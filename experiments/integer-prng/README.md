@@ -62,7 +62,28 @@ pub fn xorshift32_next(state: NonZeroU32) -> NonZeroU32 {
 }
 ```
 
-WESL has no such type. There the contract becomes a comment, and the host checks seeds before upload.
+WGSL has no type that excludes zero, so the requirement `state != 0u` cannot be stated in the shader's types. The generator moves the check to the host: `lake exe generate rust-host` emits a Rust function that is the only intended way to build the GPU seed buffer, and it accepts only `NonZeroU32` seeds.
+
+```rust
+/// ... every word of the returned buffer satisfies `state != 0u` by the Rust type system ...
+pub fn gpu_seed_buffer(seeds: &[NonZeroU32]) -> Vec<u32> {
+    seeds.iter().map(|s| s.get()).collect()
+}
+```
+
+On the Rust host path, the requirement is therefore enforced by the parameter type, as for `xorshift32_next`. A caller that writes the GPU buffer directly (for example from JavaScript, as the GPU test here does) bypasses this, and for that path the requirement remains an assumption.
+
+## Layer fingerprints: which layer changed
+
+The generated code depends on three layers, and the manifest records a SHA-256 fingerprint of each so that a change can be traced to the layer it came from:
+
+- model: `reprStr` of the operation list `xorshift32`;
+- contract: `reprStr` of `stepContract`;
+- mapping: the templates that turn operations and contract predicates into Rust, the Rust host helper and WESL (`mappingText` in `Main.lean`).
+
+`lake exe generate layer NAME` prints the canonical text of a layer and `lake exe generate fingerprints` prints the three digests. SHA-256 is implemented in `Main.lean`, because Lean 4.19 core has none; this keeps the manifest self-contained. The implementation is checked against FIPS 180-4 test vectors at build time, and `check.sh` recomputes every fingerprint from `generate layer` with `sha256sum`.
+
+Mutation testing uses the fingerprints to check that each mutant alters what it is meant to alter: for every mutant, `lake exe generate mutant-fingerprints I` must give a different model fingerprint and the same contract and mapping fingerprints as the model. The mutant's code and its fingerprints are computed from the same (operation list, contract) pair.
 
 ## How the generated code is checked against the model
 
@@ -99,12 +120,15 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | For a nonzero input, the API output is nonzero | proven | `stepContract_sound` |
 | The emitted Rust step maps nonzero `u32` to nonzero `u32`, and `xorshift32_next` agrees with the raw step | tested | `oracle_cpu.rs` on the oracle inputs (default); `api_cpu.rs` on all 2³² − 1 nonzero inputs (`check.sh --exhaustive`) |
 | The oracle tests detect small changes to the operation list | tested | 14 / 14 mutants detected (shift ±1, direction flipped, operation deleted, adjacent operations swapped) |
-| Only nonzero seeds reach the step | assumed | Rust `NonZeroU32`; on the GPU, the host's check |
+| Each mutant changes only the model layer | tested | 14 / 14 mutants: model fingerprint differs, contract and mapping fingerprints equal (SHA-256; equal digests are read as equal texts) |
+| Rust callers can pass only nonzero states to `xorshift32_next` and only nonzero seeds to `gpu_seed_buffer` | assumed | the Rust type system (`NonZeroU32` cannot hold 0 outside `unsafe` code); `check.sh` checks that rustc rejects a `&[u32]` argument |
+| Callers that write the GPU seed buffer directly pass only nonzero seeds | assumed | nothing: WGSL cannot express `state != 0u`; the GPU test here takes this path with seeds 1, 42 and 0xdeadbeef |
+| The generated host helper compiles without warnings and passes seeds through unchanged | tested | `rustc --crate-type lib -Dwarnings`; `host_cpu.rs` on seeds 1, 42 and 0xdeadbeef |
 | GPU output equals the Lean reference | tested | same seeds, on WebGPU with SwiftShader and with an AMD RDNA 2 GPU via Vulkan |
 
 ## Reproduce
 
-Requires Lean 4.19.0 (no mathlib), Rust, Python 3, Node.js, and Chrome with WebGPU.
+Requires Lean 4.19.0 (no mathlib), Rust, `sha256sum`, Python 3, Node.js, and Chrome with WebGPU.
 
 Run the default CPU checks (all steps below except the exhaustive and GPU ones) with `bash check.sh`, in about 10 seconds. `bash check.sh --exhaustive` also runs the two checks over all 2^32 states. The script exits nonzero and names the failed step on the first failure.
 
@@ -117,6 +141,17 @@ mkdir -p out
 lake exe generate rust > out/xorshift32.rs
 lake exe generate wesl > out/xorshift32.wesl
 lake exe generate manifest > out/manifest.json
+
+# Layer fingerprints: each must equal the manifest's `layers` entry
+lake exe generate fingerprints
+for l in model contract mapping; do lake exe generate layer $l | sha256sum; done
+
+# Host helper for the GPU path: must compile without warnings
+lake exe generate rust-host > out/xorshift32_host.rs
+rustc --edition=2021 --crate-type lib -Dwarnings --crate-name xorshift32_host \
+  out/xorshift32_host.rs -o out/libxorshift32_host.rlib
+rustc --edition=2021 host_cpu.rs --extern xorshift32_host=out/libxorshift32_host.rlib -o out/host_cpu && ./out/host_cpu
+rustc --edition=2021 host_reject_u32.rs --extern xorshift32_host=out/libxorshift32_host.rlib  # must fail (E0308)
 
 # CPU sequence against the Lean reference
 rustc --edition=2021 -O sequence_cpu.rs -o out/sequence_cpu
@@ -136,6 +171,7 @@ rustc --edition=2021 -O oracle_cpu.rs --extern xorshift32_api=out/libxorshift32_
 # Mutation testing: each mutant must make oracle_cpu exit with code 1
 lake exe generate mutants                          # index and description of each mutant
 lake exe generate mutant 0 > out/mutant0.rs        # then build and run as above
+lake exe generate mutant-fingerprints 0            # model differs; contract and mapping equal
 
 # Exhaustive (check.sh --exhaustive)
 rustc --edition=2021 -O api_cpu.rs -o out/api_cpu && ./out/api_cpu        # every nonzero input
