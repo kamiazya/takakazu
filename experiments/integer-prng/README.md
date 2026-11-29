@@ -64,17 +64,41 @@ pub fn xorshift32_next(state: NonZeroU32) -> NonZeroU32 {
 
 WESL has no such type. There the contract becomes a comment, and the host checks seeds before upload.
 
+## How the generated code is checked against the model
+
+The Lean model is the reference (oracle). `lake exe generate oracle` evaluates `IntegerPrng.step` in compiled Lean on a list of inputs and writes one `input expected` pair per line, in hex. The inputs are:
+
+- boundary values: 0, 1, 2, 0x7fffffff, 0x80000000, 0xffffffff, and every 2^k and 2^k − 1 for k = 0..31 (64 distinct values);
+- 100000 pseudo-random words: the upper 32 bits of splitmix64 outputs from seed 20240601. The generator is written in Lean, is unrelated to xorshift32, and the seed is recorded in the file header.
+
+`oracle_cpu.rs` (no external crates) links the generated Rust API and, for every input in the file, checks:
+
+1. differential: `xorshift32_step(input)` equals the oracle's expected value;
+2. property: a nonzero input gives a nonzero output (what `stepContract_sound` proves for the model);
+3. API: for a nonzero input, `xorshift32_next` equals the raw step.
+
+It also checks that every required boundary value is in the file and that the line count matches the header. It prints the file name, the file's SHA-256 (cross-checked with `sha256sum` by `check.sh`), the number of inputs and the seed, so the log shows which inputs were tested.
+
+Mutation testing checks that these tests can fail. `lake exe generate mutants` lists 14 altered operation lists (each shift amount +1 and −1, each shift direction flipped, each operation deleted, each pair of adjacent operations swapped), and `lake exe generate mutant I` emits the Rust API for mutant `I`. Each mutant is run through the same tests; `check.sh` fails unless every mutant is detected (exits with a failed check). Detection of these 14 mutants says nothing about other kinds of faults.
+
+These are tests on a finite set of inputs, not a proof that the generated code equals the model. The checks that enumerate all 2^32 states are kept, but only run with `check.sh --exhaustive`.
+
 ## Claims
+
+The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is generated from `Main.lean`. If they ever disagree, the manifest is authoritative; regenerate it and update this table.
+
 
 | Claim | Status | Evidence |
 |---|---|---|
 | The step is injective on 32-bit states | proven | `step_injective` (bv_decide; trusts the `Lean.ofReduceBool` axiom) |
 | Zero maps to zero; a nonzero state never becomes zero | proven | `step_zero`, `step_ne_zero` |
 | Rust and WGSL `u32` shift and xor match `BitVec 32` | assumed | target language rules |
-| From seed 1, the period is exactly 2³² − 1 | tested | `period_cpu.rs`, iterating every state on the CPU |
-| CPU output equals the Lean reference | tested | 1024 outputs from seeds 1, 42 and 0xdeadbeef |
+| From seed 1, the period is exactly 2³² − 1 | tested | `period_cpu.rs`, iterating every state on the CPU (`check.sh --exhaustive`) |
+| CPU output sequence equals the Lean reference | tested | 1024 outputs from seeds 1, 42 and 0xdeadbeef |
+| The generated Rust step equals the Lean model (the oracle) | tested | `oracle_cpu.rs` on 64 boundary inputs and 100000 splitmix64 inputs from seed 20240601; other inputs are not checked by default |
 | For a nonzero input, the API output is nonzero | proven | `stepContract_sound` |
-| The emitted Rust step maps every nonzero `u32` to a nonzero `u32` | tested | `api_cpu.rs`, all 2³² − 1 nonzero inputs |
+| The emitted Rust step maps nonzero `u32` to nonzero `u32`, and `xorshift32_next` agrees with the raw step | tested | `oracle_cpu.rs` on the oracle inputs (default); `api_cpu.rs` on all 2³² − 1 nonzero inputs (`check.sh --exhaustive`) |
+| The oracle tests detect small changes to the operation list | tested | 14 / 14 mutants detected (shift ±1, direction flipped, operation deleted, adjacent operations swapped) |
 | Only nonzero seeds reach the step | assumed | Rust `NonZeroU32`; on the GPU, the host's check |
 | GPU output equals the Lean reference | tested | same seeds, on WebGPU with SwiftShader and with an AMD RDNA 2 GPU via Vulkan |
 
@@ -82,7 +106,7 @@ WESL has no such type. There the contract becomes a comment, and the host checks
 
 Requires Lean 4.19.0 (no mathlib), Rust, Python 3, Node.js, and Chrome with WebGPU.
 
-Run every CPU check (all steps below except the GPU ones) with `bash check.sh`; it exits nonzero and names the failed step on the first failure.
+Run the default CPU checks (all steps below except the exhaustive and GPU ones) with `bash check.sh`, in about 10 seconds. `bash check.sh --exhaustive` also runs the two checks over all 2^32 states. The script exits nonzero and names the failed step on the first failure.
 
 ```sh
 lake build                       # checks the proofs; takes seconds, no mathlib
@@ -92,19 +116,28 @@ lake exe generate rust > out/xorshift32.rs
 lake exe generate wesl > out/xorshift32.wesl
 lake exe generate manifest > out/manifest.json
 
-# CPU against the Lean reference
+# CPU sequence against the Lean reference
 rustc --edition=2021 -O sequence_cpu.rs -o out/sequence_cpu
 for s in 1 42 3735928559; do
   lake exe generate reference $s 1024 > out/ref_$s.txt
   ./out/sequence_cpu $s 1024 | cmp - out/ref_$s.txt
 done
 
-# Contract: generated safe API, checked on every nonzero input
+# Differential and property tests against the Lean oracle
 lake exe generate rust-api > out/xorshift32_api.rs
-rustc --edition=2021 -O api_cpu.rs -o out/api_cpu && ./out/api_cpu
+lake exe generate oracle > out/oracle.txt          # or: generate oracle SEED COUNT
+rustc --edition=2021 -O --crate-type=rlib --crate-name xorshift32_api \
+  out/xorshift32_api.rs -o out/libxorshift32_api.rlib
+rustc --edition=2021 -O oracle_cpu.rs --extern xorshift32_api=out/libxorshift32_api.rlib -o out/oracle_cpu
+./out/oracle_cpu out/oracle.txt
 
-# Full period from seed 1 (about 8 seconds)
-rustc --edition=2021 -O period_cpu.rs -o out/period_cpu && ./out/period_cpu
+# Mutation testing: each mutant must make oracle_cpu exit with code 1
+lake exe generate mutants                          # index and description of each mutant
+lake exe generate mutant 0 > out/mutant0.rs        # then build and run as above
+
+# Exhaustive (check.sh --exhaustive)
+rustc --edition=2021 -O api_cpu.rs -o out/api_cpu && ./out/api_cpu        # every nonzero input
+rustc --edition=2021 -O period_cpu.rs -o out/period_cpu && ./out/period_cpu  # full period, about 8 seconds
 
 # GPU against the Lean reference
 npm install puppeteer-core
