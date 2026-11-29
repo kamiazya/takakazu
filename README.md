@@ -148,6 +148,10 @@ Progress and open questions are tracked in the issue tracker, not in this file.
 
 At this stage the project does not accept external pull requests. Issues that report problems or ask questions are welcome.
 
+## Warranty
+
+takakazu is provided without warranty, as stated in sections 15 and 16 of the AGPL. The claims that takakazu reports are records of evidence, not warranties. This covers claims marked proven, tested, assumed, unknown or refuted, and any manifest it writes. A claim marked proven can still be wrong, for example because of a bug in takakazu or a mismatch in its assumptions.
+
 ## License
 
 takakazu itself is licensed under [AGPL-3.0-only](LICENSE), with the [takakazu Output Exception](OUTPUT-EXCEPTION.md):

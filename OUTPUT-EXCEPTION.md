@@ -7,7 +7,7 @@ This is an additional permission under section 7 of the GNU Affero General Publi
 ## 1. Definitions
 
 - "Output" means the code and other files that takakazu generates from your input. Output can contain portions of takakazu itself, such as fixed text, comments, code templates and runtime code that takakazu copies into it.
-- "Runtime Library" means any file that takakazu provides for inclusion in, or linking with, the Output, and any modified version of such a file, as long as that file, or its accompanying source or license notice, states that it is covered by this exception.
+- "Runtime Library" means any file that takakazu provides for inclusion in, or linking with, the Output, and any modified version of such a file that retains this exception, as long as the file, or its accompanying source or license notice, states that it is covered by this exception.
 
 ## 2. Permission to use the Output and the Runtime Library
 
@@ -23,7 +23,7 @@ The parts of the Output that are derived from your input belong to whoever holds
 
 ## 4. No warranty and no liability for the Output and the Runtime Library
 
-This section is a disclaimer of warranty and limitation of liability under section 7(a) of the AGPL, in addition to sections 15 and 16 of the AGPL, which continue to apply to takakazu, including the Runtime Library.
+To the extent permitted by section 7(a) of the AGPL, the following disclaimer of warranty and limitation of liability apply to the Output and the Runtime Library, in addition to sections 15 and 16 of the AGPL, which continue to apply to takakazu, including the Runtime Library.
 
 The Output and the Runtime Library are provided "as is", without warranty of any kind, express or implied. This includes, but is not limited to, the warranties of merchantability, fitness for a particular purpose, non-infringement and correctness.
 
