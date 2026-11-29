@@ -1,10 +1,22 @@
 #!/usr/bin/env bash
-# Run every CPU check of the integer-prng experiment (the GPU checks are not included).
+# Run the CPU checks of the integer-prng experiment (the GPU checks are not included).
 # Exit code 0 means every check passed. On the first failure, print which check
 # failed and exit with a nonzero code.
 #
-# Usage: bash experiments/integer-prng/check.sh
+# Default: proofs, code generation, the Lean reference sequences, differential and
+# property tests against the Lean oracle, and mutation testing of those tests.
+# --exhaustive: additionally run the checks that enumerate all 2^32 states
+# (the contract on every nonzero u32, and the full period from seed 1).
+#
+# Usage: bash experiments/integer-prng/check.sh [--exhaustive]
 set -euo pipefail
+
+exhaustive=0
+case "${1:-}" in
+  "") ;;
+  --exhaustive) exhaustive=1 ;;
+  *) echo "usage: check.sh [--exhaustive]" >&2; exit 2 ;;
+esac
 
 cd "$(dirname "$0")"
 if [ -d "$HOME/.elan/bin" ]; then
@@ -72,13 +84,62 @@ for s in 1 42 3735928559; do
   echo "seed $s: 1024 outputs match"
 done
 
-step "contract: generated safe API on every nonzero input"
-rustc --edition=2021 -O api_cpu.rs -o out/api_cpu
-./out/api_cpu
+step "oracle: differential and property tests against the Lean model"
+lake exe generate oracle > out/oracle.txt
+rustc --edition=2021 -O --crate-type=rlib --crate-name xorshift32_api \
+  out/xorshift32_api.rs -o out/libxorshift32_api.rlib
+rustc --edition=2021 -O oracle_cpu.rs --extern xorshift32_api=out/libxorshift32_api.rlib -o out/oracle_cpu
+./out/oracle_cpu out/oracle.txt | tee out/oracle_cpu.log
+if command -v sha256sum >/dev/null; then
+  # Cross-check the digest printed by oracle_cpu.rs with an independent tool.
+  expected=$(sha256sum out/oracle.txt | cut -d' ' -f1)
+  grep -qx "oracle sha256: $expected" out/oracle_cpu.log \
+    || { echo "oracle_cpu SHA-256 differs from sha256sum ($expected)" >&2; exit 1; }
+fi
 
-step "full period from seed 1"
-rustc --edition=2021 -O period_cpu.rs -o out/period_cpu
-./out/period_cpu
+step "mutation testing: every mutant must fail the oracle tests"
+rm -rf out/mutants
+mkdir -p out/mutants
+lake exe generate mutants > out/mutants/list.txt
+total=0
+detected=0
+while IFS=$'\t' read -r idx desc; do
+  total=$((total + 1))
+  d="out/mutants/$idx"
+  mkdir -p "$d"
+  lake exe generate mutant "$idx" > "$d/xorshift32_api.rs"
+  rustc --edition=2021 -O --crate-type=rlib --crate-name xorshift32_api \
+    "$d/xorshift32_api.rs" -o "$d/libxorshift32_api.rlib"
+  rustc --edition=2021 -O oracle_cpu.rs --extern xorshift32_api="$d/libxorshift32_api.rlib" -o "$d/oracle_cpu"
+  set +e
+  "./$d/oracle_cpu" out/oracle.txt > "$d/log.txt" 2>&1
+  rc=$?
+  set -e
+  # Exit code 1 is a failed check. Any other code (bad oracle, crash) is not a detection.
+  if [ "$rc" -eq 1 ]; then
+    detected=$((detected + 1))
+    echo "mutant $idx detected: $desc"
+  else
+    echo "mutant $idx NOT detected (exit code $rc): $desc"
+  fi
+done < out/mutants/list.txt
+echo "mutants detected: $detected / $total"
+[ "$total" -gt 0 ] || { echo "no mutants were generated" >&2; exit 1; }
+[ "$detected" -eq "$total" ] || { echo "some mutants were not detected" >&2; exit 1; }
+
+if [ "$exhaustive" -eq 1 ]; then
+  step "exhaustive: generated safe API on every nonzero input"
+  rustc --edition=2021 -O api_cpu.rs -o out/api_cpu
+  ./out/api_cpu
+
+  step "exhaustive: full period from seed 1"
+  rustc --edition=2021 -O period_cpu.rs -o out/period_cpu
+  ./out/period_cpu
+fi
 
 current=""
-echo "All CPU checks passed."
+if [ "$exhaustive" -eq 1 ]; then
+  echo "All CPU checks passed, including the exhaustive ones."
+else
+  echo "All default CPU checks passed (exhaustive checks skipped; run with --exhaustive)."
+fi
