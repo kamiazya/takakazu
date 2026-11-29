@@ -1,0 +1,9 @@
+name = "integer-prng"
+defaultTargets = ["IntegerPrng", "generate"]
+
+[[lean_lib]]
+name = "IntegerPrng"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
