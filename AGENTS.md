@@ -5,3 +5,4 @@
 - Do not weaken a requirement to make a check pass. Report it as unmet.
 - Do not commit generated build output (`.lake/`, `out/`). Record how to regenerate it instead.
 - Write README and design documents about the intended final design and its principles, not about current status. Current status, progress and open questions belong in issues. A status line in a document goes stale and has to be maintained.
+- The README may also be shown on package registries such as crates.io or npm, which do not render mermaid. Use images stored in this repository (`docs/assets/`, SVG with plain text labels and a white background) and real sample code and output. Keep image alt text descriptive. Take samples from code that actually runs, and update them when the code changes.
