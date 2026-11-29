@@ -1,50 +1,122 @@
+<div align="center">
+
 # takakazu
 
-takakazu is a model compiler. A model author describes a mathematical problem in Lean: the relations that hold, the domain of each input, and the properties the result must have. takakazu derives a method of computation from that description, carries it through a finite-precision model of the machine, and emits Rust and WESL code.
+**A model compiler from Lean mathematics to Rust and WESL, with a claim and its evidence for every guarantee.**
 
-Every output comes with a record of what is claimed about it, under which conditions, and on what evidence. A user of the generated code can tell three things apart: what is proven, what was only tested on some platform, and what is still unknown.
+<img src="docs/assets/overview.svg" alt="The model author writes relations, domains and required properties. takakazu turns them into Rust and WESL code, a manifest of claims, and a list of unmet requirements." width="820" />
 
-## What the author writes, and what the user gets
+</div>
 
-```mermaid
-flowchart LR
-  subgraph author["Model author writes"]
-    R["Relations<br/>β·λ⁴ = k"]
-    D["Domains<br/>0 < λ"]
-    Q["Required properties<br/>error bound, determinism"]
-  end
-  subgraph user["User receives"]
-    C["Rust and WESL code"]
-    M["Manifest: each claim with<br/>status, evidence, scope"]
-    U["Unmet requirements,<br/>reported rather than hidden"]
-  end
-  author --> T["takakazu"] --> user
+---
+
+## Key ideas ✨
+
+- 📐 **Write the mathematics, not the procedure.**
+  - The author states relations, input domains and required properties in Lean.
+  - Solving steps, evaluation order and rounding are decisions of the compiler, and each one is recorded.
+- 🧾 **A claim for every guarantee.**
+  - Each property of the output is marked proven, tested, assumed, unknown or refuted.
+  - Each mark comes with its evidence, such as a theorem name or the platforms and inputs of a test.
+- 🚫 **Requirements are never silently weakened.**
+  - If you require a proven error bound and none exists, the build reports it as unmet.
+- 🔢 **Real numbers and machine numbers are kept apart.**
+  - A theorem over ℝ says nothing about f32 results.
+  - The finite computational model makes rounding, overflow and evaluation order explicit.
+- 🖥️ **CPU and GPU from one model.**
+  - The same model produces Rust for the CPU and WESL for the GPU.
+- 📦 **No runtime dependency.**
+  - Generated code is usable and distributable without takakazu.
+
+## Example 🔍
+
+The example below comes from the [derive-rayleigh experiment](experiments/derive-rayleigh/). It computes the Rayleigh scattering coefficient of air at sea level.
+
+### 1. The author writes a relation and a domain
+
+The author writes no solving steps and no evaluation order.
+
+```lean
+-- β · λ⁴ = k   (λ in µm, β in 1/km)
+def skyRel : Rel := ⟨.mul (.var .beta) (.pow (.var .lam) 4), .var .k⟩
 ```
 
-The author does not write solving steps, evaluation order, or rounding strategy. Those are decisions of the compiler, and each one is recorded so that it can be inspected.
+### 2. takakazu derives a formula and proves when it holds
 
-## Pipeline
+A solving rule turns `x · c = r` into `x = r / c` and emits the side condition `c ≠ 0`. Lean proves that the author's domain discharges the condition. It also proves that the result fails without the condition.
 
-```mermaid
-flowchart TB
-  L["Lean-embedded modelling language<br/>typed syntax with real-number semantics"]
-  X["Mathematical transformation<br/>solving, simplification, discretisation, approximation<br/>each step carries its side conditions"]
-  F["Finite computational model<br/>number formats, rounding, overflow, special values,<br/>evaluation order, determinism"]
-  I["Formal core IR<br/>finite model plus the claims attached to it"]
-  B["Staged lowering and backends<br/>Rust, WESL"]
-  L --> X --> F --> I --> B
-  CAS["CAS or AI<br/>propose candidates"] -.-> X
-  LEAN["Lean<br/>checks proofs"] -.-> X
-  LEAN -.-> F
+```lean
+theorem sky_equiv (ρ : Var → ℝ) (hlam : 0 < ρ .lam) :
+    skyRel.Holds ρ ↔ ρ .beta = ρ .k / ρ .lam ^ 4
+
+theorem sky_equiv_needs_condition :
+    ¬ ∀ ρ : Var → ℝ, skyRel.Holds ρ ↔ ρ .beta = ρ .k / ρ .lam ^ 4
 ```
 
-- **Mathematical transformation.** A transformation is valid only under conditions. For example, solving `a·x = y` for `x` needs `a ≠ 0`. Each transformation states its side conditions and passes them on. A computer algebra system or an AI may propose candidate transformations and proofs. Lean decides whether a proof holds.
-- **Finite computational model.** A theorem over the real numbers says nothing about f32 results. The finite model makes number formats, rounding, overflow and evaluation order explicit, so that claims about the executed code are stated about the right object.
-- **Lowering and backends.** Lowering may only choose transformations that preserve the properties that were required.
+### 3. The formula is lowered to Rust and WESL
 
-## Guarantees per property
+```console
+$ lake exe generate rust
+```
 
-Guarantees are not one global level. Each property of the output has its own status.
+```rust
+pub fn rayleigh(wavelength_nm: f32) -> f32 {
+    (0.00124062) / ((((wavelength_nm) / (1000.0)) * ((wavelength_nm) / (1000.0))) * (((wavelength_nm) / (1000.0)) * ((wavelength_nm) / (1000.0))))
+}
+```
+
+```console
+$ lake exe generate wesl
+```
+
+```wgsl
+fn rayleigh(wavelength_nm: f32) -> f32 {
+    return (0.00124062) / ((((wavelength_nm) / (1000.0)) * ((wavelength_nm) / (1000.0))) * (((wavelength_nm) / (1000.0)) * ((wavelength_nm) / (1000.0))));
+}
+```
+
+### 4. Every claim comes with its status and evidence
+
+```console
+$ lake exe generate manifest
+```
+
+```json
+{"claim": "real_model_equivalence", "status": "proven",  "evidence": "DeriveRayleigh.sky_equiv"}
+{"claim": "f32_literal_rounding",   "status": "assumed", "evidence": "target language rules"}
+{"claim": "bounded_numeric_error",  "status": "unknown", "evidence": "none"}
+{"claim": "finite_on_positive_inputs", "status": "refuted",
+ "scope": "positive f32 inputs whose λ^4 underflows to 0 give +inf"}
+```
+
+### 5. Unmet requirements fail the build
+
+```console
+$ lake exe generate check real_model_equivalence=proven,bounded_numeric_error=proven,finite_on_positive_inputs=tested
+requirements unmet:
+  bounded_numeric_error: required proven, actual unknown (no bound on |f32 result − real formula| has been established)
+  finite_on_positive_inputs: required tested, actual refuted (positive f32 inputs whose λ^4 underflows to 0 give +inf)
+$ echo $?
+1
+```
+
+## How it works ⚙️
+
+<div align="center">
+<img src="docs/assets/pipeline.svg" alt="Pipeline: modelling language in Lean, mathematical transformation with side conditions, finite computational model, formal core IR with claims, lowering to Rust and WESL. A CAS or an AI proposes transformations; Lean checks the proofs." width="560" />
+</div>
+
+1. **Modelling language.** The model is a typed syntax tree embedded in Lean, with a meaning over the real numbers.
+2. **Mathematical transformation.** This stage covers solving, simplification, discretisation and approximation.
+   - Each step states the conditions under which it is valid and passes them on.
+   - A computer algebra system or an AI may propose candidate steps. Lean decides whether a proof holds.
+3. **Finite computational model.** This stage fixes number formats, rounding, overflow, special values and evaluation order. Claims about executed code are stated against this model, not against ℝ.
+4. **Formal core IR.** The IR holds the finite model together with the claims attached to it.
+5. **Lowering and backends.** Lowering may choose only transformations that preserve the required properties. The backends emit Rust and WESL.
+
+## Guarantees 🛡️
+
+Each property of the output has its own status. There is no single global level.
 
 | Status | Meaning |
 |---|---|
@@ -56,19 +128,19 @@ Guarantees are not one global level. Each property of the output has its own sta
 | unknown | Not established |
 | refuted | A counterexample is known |
 
-A requirement such as "error bound proven" is either met or reported as unmet. The compiler never silently relaxes a requirement to make a build succeed.
-
 Requirement profiles can be combined. Examples are research use, formal verification, determinism across CPU and GPU, and bounded numerical error.
 
 ## Non-goals
 
 - Compiling arbitrary Lean programs. Only models written in the modelling language are compiled.
 - Verifying the compiler itself end to end.
-- Being a runtime dependency. Generated code is usable and distributable without takakazu.
 
-## Repository layout
+## Repository layout 🗂️
 
-- `experiments/`: self-contained experiments. Each one tests one part of the pipeline and has its own README with claims and reproduction steps.
+| Path | Contents |
+|---|---|
+| `experiments/` | Self-contained experiments. Each one tests one part of the pipeline and has its own claims and reproduction steps. |
+| `docs/assets/` | Images used in this README |
 
 Progress and open questions are tracked in the issue tracker, not in this file.
 
