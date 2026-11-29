@@ -4,24 +4,31 @@
 
 This is an additional permission under section 7 of the GNU Affero General Public License, version 3 ("AGPL"). It applies to takakazu as a whole.
 
-## 1. Permission to use the output
+## 1. Definitions
 
-"Output" means the code and other files that takakazu generates from your input. Output can contain portions of takakazu itself, such as fixed text, comments, code templates and runtime code that takakazu copies into it.
+- "Output" means the code and other files that takakazu generates from your input. Output can contain portions of takakazu itself, such as fixed text, comments, code templates and runtime code that takakazu copies into it.
+- "Runtime Library" means any file that takakazu provides for inclusion in, or linking with, the Output, as long as that file states that it is covered by this exception.
 
-As a special exception, you may create a larger work that contains part or all of the Output and distribute that work under terms of your choice. This includes the portions of takakazu that takakazu copies into the Output. One exception applies: if that larger work is itself a code generator that uses those portions of takakazu as templates for its own output, this permission does not apply to it.
+## 2. Permission to use the Output and the Runtime Library
 
-## 2. Ownership
+As a special exception, you may use, copy, modify and distribute the Output and the Runtime Library, and offer their functionality to users over a network, under terms of your choice. This applies whether you use them standalone or as part of a larger work. It also covers the portions of takakazu that takakazu copies into the Output.
+
+This permission does not apply to a work that is itself a code generator and uses those portions of takakazu, or the Runtime Library, as templates that it copies into its own output. A generated program that merely contains such portions for its own operation is not affected by this limitation.
+
+## 3. Ownership
 
 The parts of the Output that are derived from your input belong to whoever holds the rights in that input. The authors of takakazu claim no rights in them.
 
-## 3. No warranty and no liability for the Output
+## 4. No warranty and no liability for the Output and the Runtime Library
 
-The Output is provided "as is", without warranty of any kind, express or implied. This includes, but is not limited to, the warranties of merchantability, fitness for a particular purpose and correctness.
+The Output and the Runtime Library are provided "as is", without warranty of any kind, express or implied. This includes, but is not limited to, the warranties of merchantability, fitness for a particular purpose, non-infringement and correctness.
 
 Claims that takakazu reports about the Output are records of evidence, not warranties. This covers claims marked proven, tested, assumed, unknown or refuted, and any manifest that takakazu writes.
 
-You are responsible for checking whether the Output is suitable for your use. To the extent permitted by applicable law, the authors and copyright holders of takakazu are not liable for any damages arising from the Output or its use.
+You are responsible for checking whether the Output and the Runtime Library are suitable for your use. To the extent permitted by applicable law, the authors and copyright holders of takakazu are not liable for any damages arising from the Output, the Runtime Library or their use.
 
-## 4. Modified versions
+Terms that you choose under section 2 cannot grant any warranty or accept any liability on behalf of the authors of takakazu.
+
+## 5. Modified versions
 
 If you modify takakazu, you may extend this exception to your version, but you are not obliged to do so. If you do not wish to, delete this exception from your version.
