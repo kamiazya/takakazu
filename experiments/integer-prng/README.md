@@ -82,6 +82,8 @@ WESL has no such type. There the contract becomes a comment, and the host checks
 
 Requires Lean 4.19.0 (no mathlib), Rust, Python 3, Node.js, and Chrome with WebGPU.
 
+Run every CPU check (all steps below except the GPU ones) with `bash check.sh`; it exits nonzero and names the failed step on the first failure.
+
 ```sh
 lake build                       # checks the proofs; takes seconds, no mathlib
 lake env lean Axioms.lean
