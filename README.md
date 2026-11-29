@@ -152,6 +152,6 @@ At this stage the project does not accept external pull requests. Issues that re
 
 takakazu itself is licensed under [AGPL-3.0-only](LICENSE), with the [takakazu Output Exception](OUTPUT-EXCEPTION.md):
 
-- You may use, copy, modify and distribute the code that takakazu generates, and offer it over a network, under terms of your choice. This includes the fixed text and templates that takakazu copies into it, and any runtime library marked as covered by the exception. The one exception is building another code generator that copies those templates into its own output.
+- You may use, copy, modify and distribute the code that takakazu generates, and offer it over a network, under terms of your choice. This includes the fixed text and templates that takakazu copies into it, and any runtime library marked as covered by the exception when it is included in or linked with the generated code. The runtime library on its own stays under the AGPL with the exception. The one exception is building another code generator that copies those templates into its own output.
 - The parts of the output that come from your input are yours.
 - The output comes with no warranty. The claims that takakazu reports are evidence records, not guarantees.
