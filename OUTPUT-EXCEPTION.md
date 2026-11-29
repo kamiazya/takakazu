@@ -15,10 +15,12 @@ This is an additional permission under section 7 of the GNU Affero General Publi
 
 As a special exception, you have permission to use, modify, propagate and convey the Output, modified or unmodified, and to offer its functionality to users over a network, under terms of your choice. ("Propagate" and "convey" have the meanings given in the AGPL.) This applies whether you use the Output standalone or as part of a larger work. It also covers the portions of takakazu that takakazu copies into the Output, and the Runtime Library to the extent that it is included in, or linked with, the Output. This permission applies to Output produced by takakazu or by a modified version of takakazu that keeps this exception, whether or not that modified version has been published.
 
-If the Output you convey, or offer over a network, contains modified takakazu code, this permission applies only if you make the source code of that modified takakazu code available, under the AGPL with this exception, to everyone who receives the Output or interacts with it remotely through a computer network, in the manner specified in section 6 or section 13 of the AGPL, respectively. "Modified takakazu code" means either of the following:
+If the Output you convey, or offer over a network, contains or is linked with "Modified takakazu Code", this permission applies only if you make the source code of that Modified takakazu Code available, under the AGPL with this exception, to everyone who receives the Output or interacts with it remotely through a computer network, in the manner specified in section 6 or section 13 of the AGPL, respectively. "Modified takakazu Code" means either of the following:
 
 - a modified version of the Runtime Library that the Output includes or is linked with. For this, the source code to share is the Corresponding Source (as defined in the AGPL) of that modified Runtime Library alone.
-- portions that a modified version of takakazu copies into the Output (fixed text, comments, code templates) and that differ from what the unmodified takakazu would copy. For this, the source code to share is the modified templates and fixed text in that modified version of takakazu.
+- portions that a modified version of takakazu copies into the Output (such as fixed text, comments, code templates and runtime code) and that differ from what the unmodified takakazu would copy. For this, the source code to share is the modified portions (such as templates, fixed text and runtime code) in that modified version of takakazu.
+
+Edits that you make directly to the Output after takakazu has generated it are not Modified takakazu Code. They are covered by the first paragraph of this section and stay under terms of your choice.
 
 Changes to other parts of takakazu, which are not copied into the Output, do not need to be shared under this section. The rest of the Output, including its own source code and build scripts, stays under terms of your choice.
 
