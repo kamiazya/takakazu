@@ -1,36 +1,76 @@
 # takakazu
 
-takakazu is a research project for a model compiler. A model author states mathematical relations, input domains and required properties in Lean. takakazu derives a computation from them and lowers it to finite-precision Rust and WESL code. Along with the code, it emits a record of what is claimed about that code, under which conditions, and on what evidence.
+takakazu is a model compiler. A model author describes a mathematical problem in Lean: the relations that hold, the domain of each input, and the properties the result must have. takakazu derives a method of computation from that description, carries it through a finite-precision model of the machine, and emits Rust and WESL code.
 
-The goal is not to compile arbitrary Lean programs, nor to verify the whole compiler. The goal is that a user of the generated code can tell three things apart: what is proven over the real numbers, what has only been tested on a given platform, and what is still unknown, such as floating-point error bounds.
+Every output comes with a record of what is claimed about it, under which conditions, and on what evidence. A user of the generated code can tell three things apart: what is proven, what was only tested on some platform, and what is still unknown.
 
-## Status
-
-This is an early research prototype. Nothing here is a stable API.
-
-| Experiment | What it shows |
-|---|---|
-| [derive-rayleigh](experiments/derive-rayleigh/) | From the relation `β · λ⁴ = k` and the domain `0 < λ`, a solving rule derives `β = k / λ⁴`. Lean proves the rule sound under its side condition `λ⁴ ≠ 0`. Generated Rust and WESL come with a per-claim manifest. A `check` command reports unmet requirements instead of weakening them. |
-
-## Design direction
-
-The pipeline under study:
+## What the author writes, and what the user gets
 
 ```mermaid
 flowchart LR
-  A["Model in Lean<br/>relations, domains, properties"] --> B["Mathematical transformation<br/>with side conditions"]
-  B --> C["Finite computational model<br/>number types, rounding, order"]
-  C --> D["Rust / WESL code"]
-  B -.-> E["Claims and evidence<br/>proven / tested / assumed / unknown / refuted"]
-  C -.-> E
-  D -.-> E
+  subgraph author["Model author writes"]
+    R["Relations<br/>β·λ⁴ = k"]
+    D["Domains<br/>0 < λ"]
+    Q["Required properties<br/>error bound, determinism"]
+  end
+  subgraph user["User receives"]
+    C["Rust and WESL code"]
+    M["Manifest: each claim with<br/>status, evidence, scope"]
+    U["Unmet requirements,<br/>reported rather than hidden"]
+  end
+  author --> T["takakazu"] --> user
 ```
 
-Open design questions include the following:
-- the surface syntax of the modelling language
-- the intermediate representation
-- how a user-facing API contract, such as input ranges, is separated from the computational model
-- how guarantees compose
+The author does not write solving steps, evaluation order, or rounding strategy. Those are decisions of the compiler, and each one is recorded so that it can be inspected.
+
+## Pipeline
+
+```mermaid
+flowchart TB
+  L["Lean-embedded modelling language<br/>typed syntax with real-number semantics"]
+  X["Mathematical transformation<br/>solving, simplification, discretisation, approximation<br/>each step carries its side conditions"]
+  F["Finite computational model<br/>number formats, rounding, overflow, special values,<br/>evaluation order, determinism"]
+  I["Formal core IR<br/>finite model plus the claims attached to it"]
+  B["Staged lowering and backends<br/>Rust, WESL"]
+  L --> X --> F --> I --> B
+  CAS["CAS or AI<br/>propose candidates"] -.-> X
+  LEAN["Lean<br/>checks proofs"] -.-> X
+  LEAN -.-> F
+```
+
+- **Mathematical transformation.** A transformation is valid only under conditions. For example, solving `a·x = y` for `x` needs `a ≠ 0`. Each transformation states its side conditions and passes them on. A computer algebra system or an AI may propose candidate transformations and proofs. Lean decides whether a proof holds.
+- **Finite computational model.** A theorem over the real numbers says nothing about f32 results. The finite model makes number formats, rounding, overflow and evaluation order explicit, so that claims about the executed code are stated about the right object.
+- **Lowering and backends.** Lowering may only choose transformations that preserve the properties that were required.
+
+## Guarantees per property
+
+Guarantees are not one global level. Each property of the output has its own status.
+
+| Status | Meaning |
+|---|---|
+| proven | A Lean theorem, named in the manifest |
+| certified | A checkable certificate produced for this output |
+| runtime checked | Checked by code that runs with the output |
+| tested | Observed on stated platforms and inputs; says nothing beyond them |
+| assumed | Taken as given, such as target language rules |
+| unknown | Not established |
+| refuted | A counterexample is known |
+
+A requirement such as "error bound proven" is either met or reported as unmet. The compiler never silently relaxes a requirement to make a build succeed.
+
+Requirement profiles can be combined. Examples are research use, formal verification, determinism across CPU and GPU, and bounded numerical error.
+
+## Non-goals
+
+- Compiling arbitrary Lean programs. Only models written in the modelling language are compiled.
+- Verifying the compiler itself end to end.
+- Being a runtime dependency. Generated code is usable and distributable without takakazu.
+
+## Repository layout
+
+- `experiments/`: self-contained experiments. Each one tests one part of the pipeline and has its own README with claims and reproduction steps.
+
+Progress and open questions are tracked in the issue tracker, not in this file.
 
 ## License
 
