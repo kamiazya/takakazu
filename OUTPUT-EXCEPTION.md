@@ -7,11 +7,11 @@ This is an additional permission under section 7 of the GNU Affero General Publi
 ## 1. Definitions
 
 - "Output" means the code and other files that takakazu generates from your input. Output can contain portions of takakazu itself, such as fixed text, comments, code templates and runtime code that takakazu copies into it.
-- "Runtime Library" means any file that takakazu provides for inclusion in, or linking with, the Output, as long as that file, or its accompanying source or license notice, states that it is covered by this exception.
+- "Runtime Library" means any file that takakazu provides for inclusion in, or linking with, the Output, and any modified version of such a file, as long as that file, or its accompanying source or license notice, states that it is covered by this exception.
 
 ## 2. Permission to use the Output and the Runtime Library
 
-As a special exception, you have permission to use, modify, propagate and convey the Output, modified or unmodified, and to offer its functionality to users over a network, under terms of your choice. ("Propagate" and "convey" have the meanings given in the AGPL.) This applies whether you use the Output standalone or as part of a larger work. It also covers the portions of takakazu that takakazu copies into the Output, and the Runtime Library to the extent that it is included in, or linked with, the Output.
+As a special exception, you have permission to use, modify, propagate and convey the Output, modified or unmodified, and to offer its functionality to users over a network, under terms of your choice. ("Propagate" and "convey" have the meanings given in the AGPL.) This applies whether you use the Output standalone or as part of a larger work. It also covers the portions of takakazu that takakazu copies into the Output, and the Runtime Library to the extent that it is included in, or linked with, the Output. This permission applies to Output produced by takakazu or by a modified version of takakazu that keeps this exception, whether or not that modified version has been published.
 
 This permission does not cover the Runtime Library on its own. Using, modifying, propagating or conveying the Runtime Library separately from the Output remains subject to the AGPL with this exception.
 
