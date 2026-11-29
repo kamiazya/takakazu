@@ -1,8 +1,10 @@
 # takakazu Output Exception
 
-`SPDX-License-Identifier: AGPL-3.0-only WITH LicenseRef-takakazu-output-exception`
+`SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-with-takakazu-output-exception`
 
-This is an additional permission under section 7 of the GNU Affero General Public License, version 3 ("AGPL"). It applies to takakazu as a whole.
+SPDX 2.x allows only listed exceptions after `WITH`, so the AGPL with this exception is identified as a single custom license. In SPDX 3.0 syntax, the same terms would be written `AGPL-3.0-only WITH AdditionRef-takakazu-output-exception`.
+
+This is an additional permission under section 7 of the GNU Affero General Public License, version 3 ("AGPL"). It applies to takakazu and to any other work that its copyright holders make available under the AGPL with this exception. It does not apply to third-party code that is included in takakazu under the AGPL without this exception.
 
 ## 1. Definitions
 
@@ -13,7 +15,7 @@ This is an additional permission under section 7 of the GNU Affero General Publi
 
 As a special exception, you have permission to use, modify, propagate and convey the Output, modified or unmodified, and to offer its functionality to users over a network, under terms of your choice. ("Propagate" and "convey" have the meanings given in the AGPL.) This applies whether you use the Output standalone or as part of a larger work. It also covers the portions of takakazu that takakazu copies into the Output, and the Runtime Library to the extent that it is included in, or linked with, the Output. This permission applies to Output produced by takakazu or by a modified version of takakazu that keeps this exception, whether or not that modified version has been published.
 
-If the Output you convey, or offer over a network, includes or is linked with a modified version of the Runtime Library, this permission applies only if you make the Corresponding Source (as defined in the AGPL) of that modified Runtime Library itself available, under the AGPL with this exception, to everyone who receives the Output or interacts with it remotely through a computer network. The rest of the Output, including its own source code and build scripts, stays under terms of your choice.
+If the Output you convey, or offer over a network, includes or is linked with a modified version of the Runtime Library, this permission applies only if you make the Corresponding Source (as defined in the AGPL) for that modified Runtime Library alone available, under the AGPL with this exception, to everyone who receives the Output or interacts with it remotely through a computer network, in the manner specified in section 6 or section 13 of the AGPL, respectively. The rest of the Output, including its own source code and build scripts, stays under terms of your choice.
 
 This permission does not cover the Runtime Library on its own. Using, modifying, propagating or conveying the Runtime Library separately from the Output remains subject to the AGPL with this exception.
 
