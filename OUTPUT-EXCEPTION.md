@@ -13,6 +13,8 @@ This is an additional permission under section 7 of the GNU Affero General Publi
 
 As a special exception, you have permission to use, modify, propagate and convey the Output, modified or unmodified, and to offer its functionality to users over a network, under terms of your choice. ("Propagate" and "convey" have the meanings given in the AGPL.) This applies whether you use the Output standalone or as part of a larger work. It also covers the portions of takakazu that takakazu copies into the Output, and the Runtime Library to the extent that it is included in, or linked with, the Output. This permission applies to Output produced by takakazu or by a modified version of takakazu that keeps this exception, whether or not that modified version has been published.
 
+If the Output you convey, or offer over a network, includes or is linked with a modified version of the Runtime Library, this permission applies only if you make the Corresponding Source (as defined in the AGPL) of that modified Runtime Library available, under the AGPL with this exception, to everyone who receives the Output or interacts with it remotely through a computer network. The rest of the Output stays under terms of your choice.
+
 This permission does not cover the Runtime Library on its own. Using, modifying, propagating or conveying the Runtime Library separately from the Output remains subject to the AGPL with this exception.
 
 This permission does not apply to a work that is itself a code generator and uses those portions of takakazu, or the Runtime Library, as templates that it copies into its own output. A generated program that merely contains such portions for its own operation is not affected by this limitation.
