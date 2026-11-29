@@ -108,6 +108,8 @@ Requires Lean 4.19.0 (no mathlib), Rust, Python 3, Node.js, and Chrome with WebG
 
 Run the default CPU checks (all steps below except the exhaustive and GPU ones) with `bash check.sh`, in about 10 seconds. `bash check.sh --exhaustive` also runs the two checks over all 2^32 states. The script exits nonzero and names the failed step on the first failure.
 
+CI runs the default checks on every pull request that changes this experiment (`.github/workflows/integer-prng.yml`); pushes to `main` also run the exhaustive checks.
+
 ```sh
 lake build                       # checks the proofs; takes seconds, no mathlib
 lake env lean Axioms.lean
