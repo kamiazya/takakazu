@@ -1,20 +1,26 @@
 import Evidentc.Template
+import Evidentc.Target.Binary32
 
 /-!
-# A Rust AST for a small `u32` subset, its semantics and its printer
+# A Rust AST for small `u32` and `f32` subsets, their semantics and the printer
 
-A typed target for generators that emit Rust. The AST covers a small subset of Rust: a
-function with one `u32` parameter and a `u32` result, `let mut` bindings, compound
-assignments such as `x ^= e`, the binary operators `^`, `<<` and `>>`, variables and
-integer literals, and a tail expression. It grows only when a generator needs more.
+A typed target for generators that emit Rust. The AST covers two small subsets of Rust.
+The `u32` subset: a function with one `u32` parameter and a `u32` result, `let mut`
+bindings, compound assignments such as `x ^= e`, the binary operators `^`, `<<` and `>>`,
+variables and integer literals, and a tail expression. The `f32` subset: a function with
+one `f32` parameter and an `f32` result whose body is a single tail expression built from
+the binary operators `*` and `/`, the parameter, decimal literals such as `1000.0`, and
+parentheses. It grows only when a generator needs more.
 Lowerings from a model to this AST, and the proofs that they preserve the model's
 meaning, belong to the generator that defines the model.
 
-## Semantics
+## Semantics of the `u32` subset
 
 `FnDef.eval` gives the value the function returns, as `Option (BitVec 32)`; `none`
 means the program is rejected or has no defined result. Every value has Rust type `u32`.
-What the semantics assumes about Rust (from the Rust reference, not proven here):
+The `f32` constructs (`*`, `/` and decimal literals) are not given a `u32` value; `(e)`
+denotes `e`. What the semantics assumes about Rust (from the Rust reference, not proven
+here):
 
 * `a ^ b` on `u32` is bitwise xor;
 * `a << b` and `a >> b` on `u32` with `b < 32` are the logical shifts of `BitVec 32`
@@ -29,6 +35,28 @@ What the semantics assumes about Rust (from the Rust reference, not proven here)
   code (rustc infers `i32`); its value is below 32 whenever the semantics gives a result;
 * reading a variable reads the innermost binding with that name; a compound assignment
   needs a mutable binding.
+
+## Semantics of the `f32` subset
+
+`FnDef.evalF32 ops` gives the value the function returns, as `Option F`, where `F` and
+`ops : Binary32Ops F` are an abstract carrier of `f32` values and its operations
+(`Evidentc.Binary32Ops`). Rounding is a parameter, not a definition: nothing about it is
+proven. It gives a value only to a function whose parameter and result types are `f32`
+and whose body is a single tail expression. What the semantics assumes about Rust (not
+proven here):
+
+* `a * b` and `a / b` on `f32` are `ops.mul a b` and `ops.div a b`, functions of their
+  operands. The intended instance is IEEE-754 binary32 with round-to-nearest-even, which
+  is what the Rust reference documents for `f32` arithmetic; that a given compiler and
+  machine behave like this is an assumption, recorded by the generator as a claim. NaN
+  payloads are not modelled;
+* a decimal literal `m / 10 ^ e`, printed without a suffix (as in `1000.0`) and inferred
+  to have type `f32`, denotes `ops.ofDecimal m e`. The semantics does not check that the
+  literal is inferred to be `f32` rather than `f64`; every operand in this subset is
+  `f32`, so rustc infers `f32`;
+* `(e)` denotes `e`, and reading a variable reads the innermost binding with that name;
+* the `u32` constructs (`^`, `<<`, `>>` and integer literals) are not given an `f32`
+  value, and neither is a function with statements.
 
 Types are not checked beyond this: the semantics does not model a Rust type checker.
 Whether printed text parses and type-checks is not proven here; a generator that uses
@@ -49,17 +77,28 @@ open Evidentc.Template (fill)
 
 inductive Ty where
   | u32
+  | f32
   deriving Repr, DecidableEq
 
 inductive BinOp where
   | xor
   | shl
   | shr
+  /-- `*`, given a value on `f32` only. -/
+  | mul
+  /-- `/`, given a value on `f32` only. -/
+  | div
   deriving Repr, DecidableEq
 
 inductive Expr where
   | var (name : String)
   | lit (n : Nat)
+  /-- An `f32` decimal literal: digits `m` with `e` digits after the decimal point, which
+  denotes `m / 10 ^ e`. Printed without a suffix, as in `1000.0` (`m = 10000`, `e = 1`);
+  with `e = 0` it is printed with a trailing point, as in `5.`. -/
+  | f32Lit (m e : Nat)
+  /-- `(e)`. -/
+  | paren (e : Expr)
   | bin (op : BinOp) (lhs rhs : Expr)
   deriving Repr, DecidableEq
 
@@ -70,7 +109,7 @@ inductive Stmt where
   | opAssign (op : BinOp) (name : String) (rhs : Expr)
   deriving Repr, DecidableEq
 
-/-- `pub fn name(param: paramTy) -> retTy { body; result }` -/
+/-- `pub fn name(param: paramTy) -> retTy { body; result }`; the body may be empty. -/
 structure FnDef where
   name : String
   param : String
@@ -80,7 +119,7 @@ structure FnDef where
   result : Expr
   deriving Repr, DecidableEq
 
-/-! ## Semantics -/
+/-! ## Semantics of the `u32` subset -/
 
 /-- A binding: name, whether it is mutable, and its value. The head is innermost. -/
 abbrev Env := List (String × Bool × BitVec 32)
@@ -98,10 +137,14 @@ def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .xor, a, b => some (a ^^^ b)
   | .shl, a, b => if b.toNat < 32 then some (a <<< b.toNat) else none
   | .shr, a, b => if b.toNat < 32 then some (a >>> b.toNat) else none
+  | .mul, _, _ => none
+  | .div, _, _ => none
 
 def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .var n => (env.lookup n).map (·.2)
   | .lit n => if n < 2 ^ 32 then some (BitVec.ofNat 32 n) else none
+  | .f32Lit _ _ => none
+  | .paren a => a.eval env
   | .bin op a b => do op.apply (← a.eval env) (← b.eval env)
 
 def Stmt.exec (env : Env) : Stmt → Option Env
@@ -123,35 +166,69 @@ def FnDef.eval (f : FnDef) (arg : BitVec 32) : Option (BitVec 32) := do
   let env ← execStmts [(f.param, false, arg)] f.body
   f.result.eval env
 
+/-! ## Semantics of the `f32` subset -/
+
+section F32
+
+variable {F : Type} (ops : Binary32Ops F)
+
+/-- The value of an `f32` expression; `env` binds names to values, the head innermost. -/
+def Expr.evalF32 (env : List (String × F)) : Expr → Option F
+  | .var n => env.lookup n
+  | .lit _ => none
+  | .f32Lit m e => some (ops.ofDecimal m e)
+  | .paren a => a.evalF32 env
+  | .bin .mul a b => do pure (ops.mul (← a.evalF32 env) (← b.evalF32 env))
+  | .bin .div a b => do pure (ops.div (← a.evalF32 env) (← b.evalF32 env))
+  | .bin _ _ _ => none
+
+/-- The value `f(arg)` returns, for a function `f32 -> f32` whose body is a single tail
+expression. -/
+def FnDef.evalF32 (f : FnDef) (arg : F) : Option F :=
+  if f.paramTy = .f32 ∧ f.retTy = .f32 ∧ f.body = [] then
+    f.result.evalF32 ops [(f.param, arg)]
+  else none
+
+end F32
+
 /-! ## Printer -/
 
-/-- Printer rules. Each is a template; together with `BinOp.token` and `Ty.token` they
-are all the text the printer adds. -/
+/-- Printer rules. Each is a template; together with `BinOp.token`, `Ty.token`, the digits
+of literals (`Evidentc.decimalParts` for `f32` literals) and the line break after each
+statement line, they are all the text the printer adds. -/
 def fnTemplate : String :=
-  "pub fn $fn_name($param_name: $param_type) -> $return_type {\n$body\n    $result\n}"
+  "pub fn $fn_name($param_name: $param_type) -> $return_type {\n$body    $result\n}"
 def stmtLineTemplate : String := "    $stmt"
 def letMutTemplate : String := "let mut $name = $init;"
 def opAssignTemplate : String := "$name $op= $rhs;"
 def binTemplate : String := "$lhs $op $rhs"
 def parenTemplate : String := "($expr)"
+def f32LitTemplate : String := "$int.$frac"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
   | .shl => "<<"
   | .shr => ">>"
+  | .mul => "*"
+  | .div => "/"
 
 def Ty.token : Ty → String
   | .u32 => "u32"
+  | .f32 => "f32"
 
-def allBinOps : List BinOp := [.xor, .shl, .shr]
+def allBinOps : List BinOp := [.xor, .shl, .shr, .mul, .div]
 example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide
-def allTys : List Ty := [.u32]
-example : ∀ t : Ty, t ∈ allTys := by intro t; cases t; decide
+def allTys : List Ty := [.u32, .f32]
+example : ∀ t : Ty, t ∈ allTys := by intro t; cases t <;> decide
 
 /-- An operand of a binary operator: compound operands are parenthesized. -/
 def Expr.print : Expr → String
   | .var n => n
   | .lit n => toString n
+  | .f32Lit m e =>
+    let (i, f) := decimalParts m e
+    fill f32LitTemplate [("int", i), ("frac", f)]
+  | .paren a => fill parenTemplate [("expr", a.print)]
   | .bin op a b =>
     let operand (e : Expr) (s : String) : String :=
       match e with
@@ -166,9 +243,14 @@ def Stmt.print : Stmt → String
 def FnDef.print (f : FnDef) : String :=
   fill fnTemplate [("fn_name", f.name), ("param_name", f.param), ("param_type", f.paramTy.token),
     ("return_type", f.retTy.token),
-    ("body", "\n".intercalate (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)])),
+    ("body", String.join (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)] ++ "\n")),
     ("result", f.result.print)]
 
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3)"
+#guard (Expr.bin .div (.paren (.f32Lit 124062 8)) (.paren (.var "x"))).print = "(0.00124062) / (x)"
+#guard (FnDef.mk "f" "x" .f32 .f32 [] (.bin .mul (.var "x") (.f32Lit 10000 1))).print =
+  "pub fn f(x: f32) -> f32 {\n    x * 1000.0\n}"
+#guard (FnDef.mk "f" "x" .u32 .u32 [.letMut "y" (.var "x")] (.var "y")).print =
+  "pub fn f(x: u32) -> u32 {\n    let mut y = x;\n    y\n}"
 
 end Evidentc.Rust

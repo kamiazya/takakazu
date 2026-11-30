@@ -8,16 +8,19 @@ The author writes only the relation `β · λ⁴ = k` and the domain `0 < λ` (�
 flowchart LR
   R["Relation<br/>β·λ⁴ = k, 0 < λ"] -->|"solveMul"| S["β = k / λ⁴<br/>side condition λ⁴ ≠ 0"]
   S -->|"lower"| F["f32 expression<br/>k / ((nm/1000)²)²"]
-  F -->|"emit"| O["rayleigh.rs<br/>rayleigh.wesl"]
+  F -->|"rustFnOf, wgslFnOf"| A["Rust and WGSL ASTs<br/>(shared library)"]
+  A -->|"print"| O["rayleigh.rs<br/>rayleigh.wesl"]
   S -.->|"proven over ℝ"| M["manifest.json<br/>per-claim status"]
   F -.->|"real reading proven;<br/>f32 error unknown"| M
+  A -.->|"denote the f32 expression<br/>for any binary32 rounding (proven);<br/>IEEE-754 rounding assumed for Rust,<br/>unknown for WGSL"| M
 ```
 
 ## Files
 
 - `DeriveRayleigh/Model.lean`: the expression syntax, the solving rule and its soundness proof, the sky model, and a control case showing the equivalence fails without the side condition.
 - `DeriveRayleigh/Lower.lean`: lowering to an f32 expression, and a proof that the lowered expression, read over ℝ without rounding, equals the derived formula.
-- `Main.lean`: the generator (`rust`, `wesl`, `manifest`, `check claim=level,...`) and this experiment's claims. The claim model, the manifest's JSON rendering and the requirement checker behind `check` come from the shared `Evidentc` library at the repository root (`Evidentc/Claim.lean`, `Evidentc/Json.lean`), which `lakefile.toml` requires as a path dependency.
+- `DeriveRayleigh/Emit.lean`: the checked lowerings of the f32 expression to the shared Rust and WGSL ASTs (`Evidentc/Target/Rust.lean`, `Evidentc/Target/Wgsl.lean`), whose printers write the emitted code. Proofs that each AST denotes the f32 expression for every binary32 interface (`Evidentc.Binary32Ops`, `Evidentc/Target/Binary32.lean`), and that with exact real arithmetic in place of binary32 both ASTs return the derived formula.
+- `Main.lean`: the generator (`rust`, `wesl`, `manifest`, `check claim=level,...`), which prints the Rust and WGSL ASTs, and this experiment's claims. The claim model, the manifest's JSON rendering and the requirement checker behind `check` come from the shared `Evidentc` library at the repository root (`Evidentc/Claim.lean`, `Evidentc/Json.lean`), which `lakefile.toml` requires as a path dependency.
 - `Axioms.lean`: prints the axioms each theorem depends on.
 - `check.sh`: runs the steps under Reproduce and checks their results. It builds the emitted Rust and validates the emitted WESL through the shared checker `scripts/check-generated.sh` at the repository root.
 - `edge_cpu.rs`: evaluates the generated Rust at 11 visible wavelengths (415–685 nm) and at edge inputs.
@@ -29,7 +32,13 @@ flowchart LR
 | For 0 < λ over ℝ, the relation and the derived formula are equivalent | proven | `sky_equiv` |
 | Without the side condition the equivalence is false | proven | `sky_equiv_needs_condition` |
 | The lowered expression read over ℝ equals the derived formula | proven | `sky_lower_real` |
-| Decimal literals are rounded once to the nearest f32 | assumed | target language rules |
+| The Rust AST returns the f32 expression's value, for every binary32 interface (rounding is a parameter) | proven | `rustFnOf_evalF32` |
+| The WGSL AST returns the f32 expression's value, for every binary32 interface (rounding is a parameter) | proven | `wgslFnOf_evalF32` |
+| Read with exact real arithmetic in place of binary32, both ASTs return the derived formula | proven | `sky_ast_exact` |
+| Rust `f32` `*`, `/` and literal conversion are IEEE-754 binary32 with round-to-nearest-even | assumed | Rust reference |
+| WGSL `f32` `*`, `/` and literal conversion are IEEE-754 binary32 with round-to-nearest-even | unknown | not assumed: the WGSL specification does not guarantee it (no fixed rounding mode, 2.5 ULP division, subnormals may be flushed) |
+| In Rust, decimal literals are rounded once to the nearest f32 | assumed | Rust reference |
+| In WGSL, the literals evaluate to the nearest f32 to their decimal values | unknown | WGSL converts literals through AbstractFloat and does not fix the rounding |
 | Bound on the f32 error | unknown | none |
 | Finite for every positive f32 input | refuted | tiny inputs underflow λ⁴ to 0 and give +inf |
 | Finite at the 11 sampled visible wavelengths | tested | CPU runs |

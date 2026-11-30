@@ -1,21 +1,27 @@
 import Evidentc.Template
+import Evidentc.Target.Binary32
 
 /-!
-# A WGSL AST for a small `u32` subset, its semantics and its printer
+# A WGSL AST for small `u32` and `f32` subsets, their semantics and the printer
 
 A typed target for generators that emit WGSL (or WESL that uses no WESL-only syntax).
-The AST covers a small subset of WGSL: a function with one `u32` parameter and a `u32`
-result, function-scope `var` declarations with an initializer, assignments `x = e;`, the
-binary operators `^`, `<<` and `>>`, variables and `u32` literals such as `13u`, and a
-final `return e;`. It grows only when a generator needs more. Lowerings from a model to
+The AST covers two small subsets of WGSL. The `u32` subset: a function with one `u32`
+parameter and a `u32` result, function-scope `var` declarations with an initializer,
+assignments `x = e;`, the binary operators `^`, `<<` and `>>`, variables and `u32`
+literals such as `13u`, and a final `return e;`. The `f32` subset: a function with one
+`f32` parameter and an `f32` result whose body is a single `return e;`, where `e` is built
+from the binary operators `*` and `/`, the parameter, decimal literals such as `1000.0`,
+and parentheses. It grows only when a generator needs more. Lowerings from a model to
 this AST, and the proofs that they preserve the model's meaning, belong to the generator
 that defines the model.
 
-## Semantics
+## Semantics of the `u32` subset
 
 `FnDef.eval` gives the value the function returns, as `Option (BitVec 32)`; `none`
 means the program is rejected or has no defined result. Every value has WGSL type `u32`.
-What the semantics assumes about WGSL (from the WGSL specification, not proven here):
+The `f32` constructs (`*`, `/` and decimal literals) are not given a `u32` value; `(e)`
+denotes `e`. What the semantics assumes about WGSL (from the WGSL specification, not
+proven here):
 
 * `a ^ b` on `u32` is bitwise exclusive or;
 * `a << b` and `a >> b` on `u32` with `b < 32` are the logical shifts of `BitVec 32`
@@ -38,6 +44,32 @@ What the semantics assumes about WGSL (from the WGSL specification, not proven h
 * `return e;` ends the function with the value of `e`. It is the last statement of the
   function body and the only `return`.
 
+## Semantics of the `f32` subset
+
+`FnDef.evalF32 ops` gives the value the function returns, as `Option F`, where `F` and
+`ops : Binary32Ops F` are an abstract carrier of `f32` values and its operations
+(`Evidentc.Binary32Ops`). Rounding is a parameter, not a definition: nothing about it is
+proven. It gives a value only to a function whose parameter and result types are `f32`
+and whose body is a single `return e;`. What the semantics assumes about WGSL (not proven
+here):
+
+* `a * b` and `a / b` on `f32` are `ops.mul a b` and `ops.div a b`, functions of their
+  operands. This is an idealization of WGSL. The WGSL specification fixes no rounding
+  mode (a result may be rounded up or down), requires only 2.5 ULP accuracy for `x / y`,
+  allows subnormal inputs and outputs to be flushed to zero, and allows an implementation
+  to assume that no overflow, infinity or NaN occurs at run time (the result is then an
+  indeterminate value). Reading `ops` as IEEE-754 binary32 with round-to-nearest-even is
+  therefore an assumption stronger than the specification guarantees; a generator records
+  it as a claim;
+* a decimal literal `m / 10 ^ e`, printed without a suffix (as in `1000.0`), is an
+  `AbstractFloat` that is converted to `f32` where it meets an `f32` operand. It denotes
+  `ops.ofDecimal m e`. The specification rounds through `AbstractFloat`, so the literal
+  may be rounded twice, and fixes no rounding direction; the semantics does not model
+  this and does not check that the literal is converted to `f32`;
+* `(e)` denotes `e`, and reading a variable reads the innermost binding with that name;
+* the `u32` constructs (`^`, `<<`, `>>` and `u32` literals) are not given an `f32` value,
+  and neither is a function with statements.
+
 Types are not checked beyond this: the semantics does not model a WGSL type checker, and
 the uniformity analysis and resource rules of WGSL do not arise in this subset. Whether
 printed text parses and validates is not proven here; a generator that uses this AST
@@ -58,18 +90,29 @@ open Evidentc.Template (fill)
 
 inductive Ty where
   | u32
+  | f32
   deriving Repr, DecidableEq
 
 inductive BinOp where
   | xor
   | shl
   | shr
+  /-- `*`, given a value on `f32` only. -/
+  | mul
+  /-- `/`, given a value on `f32` only. -/
+  | div
   deriving Repr, DecidableEq
 
 inductive Expr where
   | var (name : String)
   /-- A `u32` literal, printed with the suffix `u`, as in `13u`. -/
   | lit (n : Nat)
+  /-- An `f32` decimal literal: digits `m` with `e` digits after the decimal point, which
+  denotes `m / 10 ^ e`. Printed without a suffix, as in `1000.0` (`m = 10000`, `e = 1`);
+  with `e = 0` it is printed with a trailing point, as in `5.`. -/
+  | f32Lit (m e : Nat)
+  /-- `(e)`. -/
+  | paren (e : Expr)
   | bin (op : BinOp) (lhs rhs : Expr)
   deriving Repr, DecidableEq
 
@@ -80,7 +123,7 @@ inductive Stmt where
   | assign (name : String) (rhs : Expr)
   deriving Repr, DecidableEq
 
-/-- `fn name(param: paramTy) -> retTy { body; return result; }` -/
+/-- `fn name(param: paramTy) -> retTy { body; return result; }`; the body may be empty. -/
 structure FnDef where
   name : String
   param : String
@@ -90,7 +133,7 @@ structure FnDef where
   result : Expr
   deriving Repr, DecidableEq
 
-/-! ## Semantics -/
+/-! ## Semantics of the `u32` subset -/
 
 /-- A binding: name, whether it is a `var` (assignable), and its value. The head is
 innermost. -/
@@ -109,10 +152,14 @@ def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .xor, a, b => some (a ^^^ b)
   | .shl, a, b => if b.toNat < 32 then some (a <<< b.toNat) else none
   | .shr, a, b => if b.toNat < 32 then some (a >>> b.toNat) else none
+  | .mul, _, _ => none
+  | .div, _, _ => none
 
 def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .var n => (env.lookup n).map (·.2)
   | .lit n => if n < 2 ^ 32 then some (BitVec.ofNat 32 n) else none
+  | .f32Lit _ _ => none
+  | .paren a => a.eval env
   | .bin op a b => do op.apply (← a.eval env) (← b.eval env)
 
 def Stmt.exec (env : Env) : Stmt → Option Env
@@ -133,12 +180,38 @@ def FnDef.eval (f : FnDef) (arg : BitVec 32) : Option (BitVec 32) := do
   let env ← execStmts [(f.param, false, arg)] f.body
   f.result.eval env
 
+/-! ## Semantics of the `f32` subset -/
+
+section F32
+
+variable {F : Type} (ops : Binary32Ops F)
+
+/-- The value of an `f32` expression; `env` binds names to values, the head innermost. -/
+def Expr.evalF32 (env : List (String × F)) : Expr → Option F
+  | .var n => env.lookup n
+  | .lit _ => none
+  | .f32Lit m e => some (ops.ofDecimal m e)
+  | .paren a => a.evalF32 env
+  | .bin .mul a b => do pure (ops.mul (← a.evalF32 env) (← b.evalF32 env))
+  | .bin .div a b => do pure (ops.div (← a.evalF32 env) (← b.evalF32 env))
+  | .bin _ _ _ => none
+
+/-- The value `f(arg)` returns, for a function `f32 -> f32` whose body is a single
+`return e;`. -/
+def FnDef.evalF32 (f : FnDef) (arg : F) : Option F :=
+  if f.paramTy = .f32 ∧ f.retTy = .f32 ∧ f.body = [] then
+    f.result.evalF32 ops [(f.param, arg)]
+  else none
+
+end F32
+
 /-! ## Printer -/
 
-/-- Printer rules. Each is a template; together with `BinOp.token`, `Ty.token` and
-`Ty.literalSuffix` they are all the text the printer adds. -/
+/-- Printer rules. Each is a template; together with `BinOp.token`, `Ty.token`,
+`Ty.literalSuffix`, the digits of literals (`Evidentc.decimalParts` for `f32` literals)
+and the line break after each statement line, they are all the text the printer adds. -/
 def fnTemplate : String :=
-  "fn $fn_name($param_name: $param_type) -> $return_type {\n$body\n$return\n}"
+  "fn $fn_name($param_name: $param_type) -> $return_type {\n$body$return\n}"
 def stmtLineTemplate : String := "    $stmt"
 def varDeclTemplate : String := "var $name = $init;"
 def assignTemplate : String := "$name = $rhs;"
@@ -146,28 +219,38 @@ def returnTemplate : String := "return $expr;"
 def binTemplate : String := "$lhs $op $rhs"
 def parenTemplate : String := "($expr)"
 def litTemplate : String := "$digits$suffix"
+def f32LitTemplate : String := "$int.$frac"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
   | .shl => "<<"
   | .shr => ">>"
+  | .mul => "*"
+  | .div => "/"
 
 def Ty.token : Ty → String
   | .u32 => "u32"
+  | .f32 => "f32"
 
-/-- The suffix of an integer literal of this type. -/
+/-- The suffix of a literal of this type. The printer uses it for `u32` literals only:
+`f32` literals (`Expr.f32Lit`) are printed without a suffix. -/
 def Ty.literalSuffix : Ty → String
   | .u32 => "u"
+  | .f32 => "f"
 
-def allBinOps : List BinOp := [.xor, .shl, .shr]
+def allBinOps : List BinOp := [.xor, .shl, .shr, .mul, .div]
 example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide
-def allTys : List Ty := [.u32]
-example : ∀ t : Ty, t ∈ allTys := by intro t; cases t; decide
+def allTys : List Ty := [.u32, .f32]
+example : ∀ t : Ty, t ∈ allTys := by intro t; cases t <;> decide
 
 /-- An operand of a binary operator: compound operands are parenthesized. -/
 def Expr.print : Expr → String
   | .var n => n
   | .lit n => fill litTemplate [("digits", toString n), ("suffix", Ty.u32.literalSuffix)]
+  | .f32Lit m e =>
+    let (i, f) := decimalParts m e
+    fill f32LitTemplate [("int", i), ("frac", f)]
+  | .paren a => fill parenTemplate [("expr", a.print)]
   | .bin op a b =>
     let operand (e : Expr) (s : String) : String :=
       match e with
@@ -183,11 +266,16 @@ def FnDef.print (f : FnDef) : String :=
   let line (s : String) : String := fill stmtLineTemplate [("stmt", s)]
   fill fnTemplate [("fn_name", f.name), ("param_name", f.param), ("param_type", f.paramTy.token),
     ("return_type", f.retTy.token),
-    ("body", "\n".intercalate (f.body.map fun s => line s.print)),
+    ("body", String.join (f.body.map fun s => line s.print ++ "\n")),
     ("return", line (fill returnTemplate [("expr", f.result.print)]))]
 
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3u)"
 #guard (Stmt.assign "x" (.bin .xor (.var "x") (.bin .shr (.var "x") (.lit 17)))).print =
   "x = x ^ (x >> 17u);"
+#guard (Expr.bin .div (.paren (.f32Lit 124062 8)) (.paren (.var "x"))).print = "(0.00124062) / (x)"
+#guard (FnDef.mk "f" "x" .f32 .f32 [] (.bin .mul (.var "x") (.f32Lit 10000 1))).print =
+  "fn f(x: f32) -> f32 {\n    return x * 1000.0;\n}"
+#guard (FnDef.mk "f" "x" .u32 .u32 [.varDecl "y" (.var "x")] (.var "y")).print =
+  "fn f(x: u32) -> u32 {\n    var y = x;\n    return y;\n}"
 
 end Evidentc.Wgsl

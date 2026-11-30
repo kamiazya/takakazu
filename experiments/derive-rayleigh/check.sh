@@ -82,8 +82,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 5 ]; then
-  echo "expected axiom reports for 5 theorems, got $reports" >&2
+if [ "$reports" -ne 10 ]; then
+  echo "expected axiom reports for 10 theorems, got $reports" >&2
   exit 1
 fi
 

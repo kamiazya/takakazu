@@ -3,6 +3,7 @@ import Evidentc.Json
 import Evidentc.Claim
 import Evidentc.Fingerprint
 import Evidentc.Template
+import Evidentc.Target.Binary32
 import Evidentc.Target.Rust
 import Evidentc.Target.Wgsl
 import Evidentc.ContractTarget
@@ -20,10 +21,15 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Fingerprint`: layers with a canonical text, their SHA-256 fingerprints and
   their manifest rendering;
 * `Evidentc.Template`: `$name` placeholder templates, used by the printers;
-* `Evidentc.Target.Rust` (namespace `Evidentc.Rust`): a Rust AST for a small `u32`
-  subset, its semantics on `BitVec 32` and its printer;
-* `Evidentc.Target.Wgsl` (namespace `Evidentc.Wgsl`): a WGSL AST for a small `u32`
-  subset, its semantics on `BitVec 32` and its printer;
+* `Evidentc.Target.Binary32`: an abstract interface to binary32 arithmetic
+  (`Binary32Ops`), over which the `f32` subsets of the target ASTs get their semantics,
+  and the text of decimal literals;
+* `Evidentc.Target.Rust` (namespace `Evidentc.Rust`): a Rust AST for small `u32` and
+  `f32` subsets, their semantics (on `BitVec 32`, and on an abstract `Binary32Ops`) and
+  its printer;
+* `Evidentc.Target.Wgsl` (namespace `Evidentc.Wgsl`): a WGSL AST for small `u32` and
+  `f32` subsets, their semantics (on `BitVec 32`, and on an abstract `Binary32Ops`) and
+  its printer;
 * `Evidentc.ContractTarget`: how each predicate of the contract language
   (`EvidentStd.StatePred`) is represented in Rust and in WGSL.
 
