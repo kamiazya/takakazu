@@ -9,9 +9,8 @@
 #   axioms of the layout theorems;
 # * crate drift: crates/evident-kernels equals what generate-crate.sh produces, with its
 #   hand-kept Cargo.toml and Cargo.lock, and Cargo.lock is up to date with Cargo.toml
-#   (every cargo command runs with --locked);
-# * the differences from the per-model crates are only those that compare-legacy.sh
-#   explains (it passes on the regenerated crate and rejects a changed shift amount);
+#   (every cargo command runs with --locked); this is the check that the committed crate is
+#   up to date with the generators of the per-model experiments;
 # * layout: the WESL package in src/shaders, read into the package model of
 #   Evidentc.Wesl, passes checkLayout and equals kernelsPackage up to the function bodies
 #   (and the check rejects a wildcard import, an entry point and a non-public function);
@@ -101,27 +100,6 @@ if ! diff -r --exclude=target out/crate "$crate"; then
 fi
 echo "crates/evident-kernels matches the generator output"
 
-step "differences from the per-model crates: only those compare-legacy.sh explains"
-bash compare-legacy.sh "$crate"
-# Teeth: a copy of the regenerated crate passes; the same copy with a changed shift amount
-# in a WESL module is not explained.
-rm -rf out/legacy-teeth
-cp -r out/crate out/legacy-teeth
-bash compare-legacy.sh out/legacy-teeth > out/legacy-teeth-before.log 2>&1 \
-  || { cat out/legacy-teeth-before.log >&2; echo "compare-legacy.sh rejected the unchanged copy" >&2; exit 1; }
-sed -i 's/>> 17u/>> 16u/' out/legacy-teeth/src/shaders/random/xorshift32.wesl
-set +e
-bash compare-legacy.sh out/legacy-teeth > out/legacy-teeth.log 2>&1
-rc=$?
-set -e
-unexplained=$(grep -c UNEXPLAINED out/legacy-teeth.log || true)
-if [ "$rc" -eq 0 ] || [ "$unexplained" -lt 1 ]; then
-  cat out/legacy-teeth.log >&2
-  echo "compare-legacy.sh did not reject a changed shift amount (exit code $rc, $unexplained unexplained)" >&2
-  exit 1
-fi
-echo "compare-legacy.sh passes the unchanged copy and rejects a changed shift amount: exit code $rc, $unexplained unexplained"
-
 step "layout: src/shaders read into the package model passes checkLayout and equals kernelsPackage"
 lake exe generate layout "$crate/src/shaders"
 # Teeth: each mutated copy of the package must be rejected, with the expected message.
@@ -194,9 +172,9 @@ RUSTFLAGS=-Dwarnings cargo hack test --locked --manifest-path "$crate/Cargo.toml
 RUSTFLAGS=-Dwarnings cargo hack test --locked --manifest-path "$crate/Cargo.toml" --target-dir "$target" --all-features
 
 step "vectors and oracle of the per-model experiments, against the crate"
-# The crate as an rlib (release, all features), and one shim crate per old crate name that
-# re-exports the module of evident-kernels, so that the test programs of the experiments
-# compile unchanged.
+# The crate as an rlib (release, all features), and one shim crate per crate name that the
+# test programs of the experiments link against, re-exporting the module of
+# evident-kernels, so that those programs compile unchanged.
 RUSTFLAGS=-Dwarnings cargo build --locked --release --manifest-path "$crate/Cargo.toml" --target-dir "$target" \
   --all-features --message-format=json > out/cargo-release.json
 rlib=$(python3 -c '

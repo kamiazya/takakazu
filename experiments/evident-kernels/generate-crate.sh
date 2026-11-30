@@ -28,7 +28,8 @@
 #   build.rs          packages src/shaders as the WESL package `evident_kernels` with the
 #                     `wesl` crate
 #
-# experiments/evident-kernels/check.sh compares the result with the per-model crates.
+# experiments/evident-kernels/check.sh regenerates the crate and fails when it differs from
+# the committed one.
 #
 # Usage: bash experiments/evident-kernels/generate-crate.sh [DIR]
 # DIR defaults to crates/evident-kernels at the repository root. Commit the result.

@@ -190,9 +190,9 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | The generated host helper compiles without warnings and passes seeds through unchanged | tested | `rustc --crate-type lib -Dwarnings` (`scripts/check-generated.sh`); `host_cpu.rs` on seeds 1, 42 and 0xdeadbeef |
 | GPU output equals the Lean reference | tested | same seeds, on WebGPU with SwiftShader and with an AMD RDNA 2 GPU via Vulkan |
 
-## The crate: `crates/xorshift32`
+## The crate files
 
-The generated code is distributed as the Rust crate `crates/xorshift32/` at the repository root. Unlike `out/`, it is committed, so that a release can be attributed to the changes under its path. `bash generate-crate.sh` regenerates every file of it except `Cargo.toml` (package metadata and version, written by hand):
+The generated code is distributed as the module `random::xorshift32` of the Rust crate `crates/evident-kernels/` at the repository root. Unlike `out/`, that crate is committed, so that a release can be attributed to the changes under its path. `bash generate-crate.sh DIR` writes the files of this model into `DIR`; `experiments/evident-kernels/generate-crate.sh` runs it and moves them into the crate (`src/random/xorshift32.rs`, `src/random/xorshift32/host.rs`, `src/shaders/random/xorshift32.wesl` with `public` functions, and `manifests/random/xorshift32.json` with the claims about the WESL module as the crate ships it):
 
 | File | Source |
 |---|---|
@@ -201,7 +201,7 @@ The generated code is distributed as the Rust crate `crates/xorshift32/` at the 
 | `xorshift32.wgsl` | `generate wesl` (plain WGSL) |
 | `manifest.json` | `generate manifest`, with the claims and the layer fingerprints |
 
-`check.sh` regenerates the crate into `out/crate`, fails with the diff when it differs from the committed files, and builds the committed crate with `cargo build --offline`.
+`check.sh` runs `generate-crate.sh out/crate` and compiles `out/crate/src/lib.rs` with its host module. `experiments/evident-kernels/check.sh` regenerates `crates/evident-kernels/` and fails when it differs from the committed crate.
 
 The layer fingerprints in the manifest decide the version bump that a release needs. `scripts/required-bump --version VERSION OLD_DIR NEW_DIR` compares the crate as last released (at version `VERSION`) with the crate now, and prints one word:
 
@@ -212,7 +212,7 @@ The layer fingerprints in the manifest decide the version bump that a release ne
 | mapping, with changed generated code | patch |
 | mapping, with identical generated code | none (no release) |
 
-Before 1.0 (`VERSION` 0.y.z), a breaking change is printed as `minor`. When no fingerprint changed but the generated code did, the fingerprints missed a change (for example the `pub mod host;` line, which is not in the mapping layer), and the script exits with code 1 so that the bump is decided by hand. `check.sh` tests it on each row, from version 1.2.3 and 0.4.0: the model row with mutant 0, the other rows with small edits of the layer texts and the generated files.
+Before 1.0 (`VERSION` 0.y.z), a breaking change is printed as `minor`. When no fingerprint changed but the generated code did, the fingerprints missed a change (for example the `pub mod host;` line, which is not in the mapping layer), and the script exits with code 1 so that the bump is decided by hand. `check.sh` tests it on each row, from version 1.2.3 and 0.4.0, with `out/crate` as the old directory: the model row with mutant 0, the other rows with small edits of the layer texts and the generated files.
 
 ## Reproduce
 
@@ -278,11 +278,9 @@ lake exe generate mutants                          # index and description of ea
 lake exe generate mutant 0 > out/mutant0.rs        # then build and run as above
 lake exe generate mutant-fingerprints 0            # model differs; contract and mapping equal
 
-# The committed crate must equal the regenerated one and build
+# The files that experiments/evident-kernels/generate-crate.sh moves into the crate must build
 bash generate-crate.sh out/crate
-diff -r --exclude=Cargo.toml --exclude=Cargo.lock --exclude=target out/crate ../../crates/xorshift32
-cargo build --offline --manifest-path ../../crates/xorshift32/Cargo.toml --target-dir out/cargo-target
-python3 ../../scripts/required-bump --version 0.0.1 ../../crates/xorshift32 out/crate   # none
+rustc --edition=2021 -Dwarnings --crate-type lib out/crate/src/lib.rs --out-dir out/crate-build
 
 # Exhaustive (check.sh --exhaustive)
 rustc --edition=2021 -O api_cpu.rs -o out/api_cpu && ./out/api_cpu        # every nonzero input

@@ -10,14 +10,10 @@ on:
       - ".github/workflows/evident-kernels.yml"
       # The committed crate, which check.sh compares with the generator output.
       - "crates/evident-kernels/**"
-      # The generators that generate-crate.sh runs, and their per-model crates, which
-      # compare-legacy.sh compares with.
+      # The generators that generate-crate.sh runs.
       - "experiments/integer-prng/**"
       - "experiments/chip-word/**"
       - "experiments/crc16/**"
-      - "crates/xorshift32/**"
-      - "crates/xorshift32-chip-word/**"
-      - "crates/crc16-ccitt-false/**"
       - "scripts/check-generated.sh"
       # The shared evidentc library and evident-std.
       - "Evidentc/**"

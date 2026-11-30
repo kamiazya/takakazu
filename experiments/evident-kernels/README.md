@@ -24,7 +24,9 @@ import evident_kernels::random::xorshift32::xorshift32_step;
 
 The build script packages `src/shaders` with the `wesl` crate (version `=0.6.0`, MSRV 1.97.1); the package holds every module whatever the features. `shaders::PACKAGE` has the type `StaticPackage` of wesl-core 0.1.0, on which wesl 0.6 depends, so a consumer needs `wesl` 0.6 (tested with 0.6.0); a wesl version that depends on another wesl-core does not accept it.
 
-`bash experiments/evident-kernels/generate-crate.sh` writes every file of the crate except `Cargo.toml` (written by hand) and `Cargo.lock` (kept by cargo; both committed). It runs the generators of the per-model experiments (`experiments/integer-prng`, `experiments/chip-word`, `experiments/crc16`) through their own `generate-crate.sh` and moves their files into place. The Rust modules are copied unchanged. In each WESL module, `fn ` at the start of a line becomes `public fn `, because WESL lets another package import only a `public` declaration. In each manifest, the claim `wesl_output_validates`, which is about the per-model output without `public`, is replaced by two claims about the module as the crate ships it (`lake exe generate manifest`): `wesl_output_validates` (tested: naga on the module with `public` removed) and `wesl_package_links` (tested: linked with wesl 0.6.0 and validated with naga). The script also writes `src/lib.rs`, `src/random.rs`, `src/checksum.rs` and `build.rs`. `bash experiments/evident-kernels/compare-legacy.sh` lists, for every file of the per-model crates, where it is in this crate and whether it is copied unchanged, only gained `public`, or (for a manifest) differs only in those two claims. It fails on any other difference.
+`bash experiments/evident-kernels/generate-crate.sh` writes every file of the crate except `Cargo.toml` (written by hand) and `Cargo.lock` (kept by cargo; both committed). It runs the generators of the per-model experiments (`experiments/integer-prng`, `experiments/chip-word`, `experiments/crc16`) through their own `generate-crate.sh` and moves their files into place. The Rust modules are copied unchanged. In each WESL module, `fn ` at the start of a line becomes `public fn `, because WESL lets another package import only a `public` declaration. In each manifest, the claim `wesl_output_validates`, which is about the per-model output without `public`, is replaced by two claims about the module as the crate ships it (`lake exe generate manifest`): `wesl_output_validates` (tested: naga on the module with `public` removed) and `wesl_package_links` (tested: linked with wesl 0.6.0 and validated with naga). The script also writes `src/lib.rs`, `src/random.rs`, `src/checksum.rs` and `build.rs`.
+
+The per-model experiments no longer have crates of their own; their `generate-crate.sh` takes the output directory as a required argument and is run only by this script.
 
 The chip word is a model file of its own, `random/chip_word`, not part of `random/xorshift32`, as in `Evidentc.Wesl.emittedPackage`: it is a separate model with its own reference (`ChipWord.chips`) and claims. Its functions are straight-line programs that repeat the xorshift32 step inline and import nothing. Importing `xorshift32_step` instead would need function calls, which the WGSL AST semantics does not have, so the value theorems of the package model (`Evidentc.Wesl.link_eval`, `Evidentc.Wesl.strip_eval`) would not cover it.
 
@@ -39,8 +41,7 @@ The chip word is a model file of its own, `random/chip_word`, not part of `rando
 `bash experiments/evident-kernels/check.sh` (Rust 1.97.1 or later, cargo-hack, naga-cli, network access to crates.io; the evident-kernels workflow runs it without `--exhaustive`). Every cargo command runs with `--locked`, against the committed `Cargo.lock` of the crate and of `link-check/`. It does the following:
 
 - builds the Lean library (the scanner fixtures and `kernelsPackage_layout`) and checks that the layout theorems depend on `propext` and `Quot.sound` only;
-- regenerates the crate into `out/crate`, adds the committed `Cargo.toml` and `Cargo.lock`, checks with `cargo metadata --locked` that the lockfile matches, and fails if the result differs from the committed crate;
-- runs `compare-legacy.sh`, and checks that it passes on a copy of the regenerated crate and rejects the same copy with a changed shift amount;
+- regenerates the crate into `out/crate`, adds the committed `Cargo.toml` and `Cargo.lock`, checks with `cargo metadata --locked` that the lockfile matches, and fails if the result differs from the committed crate (so a change to the generator of any per-model experiment that changes its output fails here until the crate is regenerated);
 - `lake exe generate layout crates/evident-kernels/src/shaders`: reads the package into the model, runs `checkLayout`, and requires that it equals `kernelsPackage` up to the function bodies and that each module file contains the printed text of its ASTs. Copies of the package with a wildcard import, an entry point or a function without `public` must be rejected;
 - validates each WESL module with naga once `public` is removed;
 - for each module, links the entry `lake exe generate entry <domain>/<model>` with the `wesl` compiler through the crate's `shaders::PACKAGE` (`link-check/`). The entry imports every exported name of the module and calls each one from a compute entry point. The check requires the link to keep as many package functions as `Evidentc.Wesl.Package.link`, and validates the linked WGSL with naga. An entry that imports a name the module does not declare must fail to link;
@@ -48,3 +49,22 @@ The chip word is a model file of its own, `random/chip_word`, not part of `rando
 - runs the vector and oracle tests of the per-model experiments, unchanged, against the crate's modules: the xorshift32 reference sequences and oracle, the host helper (including the rejection of `&[u32]`), and the chip-word and CRC-16 reference vectors. With `--exhaustive` it also runs the checks over every nonzero `u32` and the full period from seed 1.
 
 The proofs, the mutation testing and the claims of each model are checked by the experiment of that model. The WESL functions are validated and linked, not run on a GPU. That the `wesl` compiler links as `Evidentc.Wesl.Package.link` does is tested only on the number of functions kept for these three entries.
+
+## Record: comparison with the former per-model crates
+
+Before this crate replaced them, the repository had one crate per model: `crates/xorshift32/`, `crates/xorshift32-chip-word/` and `crates/crc16-ccitt-false/` (Rust module, plain WGSL file, manifest and a hand-written `Cargo.toml` each). A script, `compare-legacy.sh`, mapped every file of those crates other than `Cargo.toml` to its place in this crate and failed on any difference it could not explain. Its last run, on a tree with both this crate and the former crates (commit `3fc9c13f793d9f98f4492298835d6b323da1311c` on `main`), passed with exit code 0:
+
+| Former file | File here | Relation |
+|---|---|---|
+| `xorshift32/src/lib.rs` | `src/random/xorshift32.rs` | same bytes |
+| `xorshift32/src/host.rs` | `src/random/xorshift32/host.rs` | same bytes |
+| `xorshift32-chip-word/src/lib.rs` | `src/random/chip_word.rs` | same bytes |
+| `crc16-ccitt-false/src/lib.rs` | `src/checksum/crc16_ccitt_false.rs` | same bytes |
+| `xorshift32/xorshift32.wgsl` | `src/shaders/random/xorshift32.wesl` | `fn ` at the start of a line replaced by `public fn `, nothing else |
+| `xorshift32-chip-word/xorshift32_chip_word.wgsl` | `src/shaders/random/chip_word.wesl` | same as above |
+| `crc16-ccitt-false/crc16_ccitt_false.wgsl` | `src/shaders/checksum/crc16_ccitt_false.wesl` | same as above |
+| `xorshift32/manifest.json` | `manifests/random/xorshift32.json` | equal except the claim lines `wesl_output_validates` (replaced) and `wesl_package_links` (added); one line of each |
+| `xorshift32-chip-word/manifest.json` | `manifests/random/chip_word.json` | same as above |
+| `crc16-ccitt-false/manifest.json` | `manifests/checksum/crc16_ccitt_false.json` | same as above |
+
+The files of this crate that no former crate had are `Cargo.toml`, `Cargo.lock`, `build.rs`, `src/lib.rs`, `src/random.rs` and `src/checksum.rs`. The comparison covered that one tree only. The former crates and the script remain in the repository history before the commit that removed them.
