@@ -17,6 +17,10 @@ inductive Op where
   | xorShr (k : Nat)
   deriving Repr, DecidableEq
 
+/-- The shift amount of an operation. -/
+def Op.shift : Op → Nat
+  | .xorShl k | .xorShr k => k
+
 def Op.eval : Op → BitVec 32 → BitVec 32
   | .xorShl k, x => x ^^^ (x <<< k)
   | .xorShr k, x => x ^^^ (x >>> k)
