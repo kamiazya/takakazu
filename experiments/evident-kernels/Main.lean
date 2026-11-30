@@ -11,6 +11,11 @@ Usage:
   `<domain>/<model>` per line.
 * `lake exe generate entry <domain>/<model>`: the link entry of that module
   (`EvidentKernels.entry`).
+* `lake exe generate asts`: the Rust and WGSL ASTs of the kernels in the canonical form of
+  `EvidentKernels.Canonical`, one line `<rust|wgsl> <domain>/<model> <function> <form>` per
+  function, which `printer-check` compares with the parsed text.
+* `lake exe generate printed (rust | wgsl) <domain>/<model>`: the functions of that module
+  as printed from their ASTs, separated by blank lines.
 * `lake exe generate layout DIR`: read every file under DIR (the package root,
   `src/shaders` of the crate) into the package model, and fail unless `checkLayout` holds,
   the package equals `kernelsPackage` up to the function bodies, and every module file
@@ -116,10 +121,35 @@ where
     ⟨"gpu_values_other_platforms", .unknown, "none",
       s!"the values that the WESL functions compute on GPUs, drivers, browsers or wgpu versions other than those named in the supports of {c}, or on inputs outside the tested ones, are not tested"⟩
 
+/-- The names of the functions of module `p` printed from ASTs (`Canonical.kernels`). -/
+def kernelNames (p : ModPath) : String :=
+  match Canonical.kernels.find? (·.1 == p) with
+  | some (_, fs, _) => ", ".intercalate (fs.map (·.name))
+  | none => ""
+
+/-- The check of the printer of `lang` (`rust` or `wgsl`) on the kernels, by printer-check. -/
+def printerEvidence (lang : String) : String :=
+  let (parser, file) := if lang == "rust" then
+      ("syn 2.0.119 (syn::parse_file)", "src/<domain>/<model>.rs")
+    else
+      ("naga 30.0.2 (naga::front::wgsl::parse_str, then the naga validator)",
+        "src/shaders/<domain>/<model>.wesl with `public ` removed before `fn` at the start of each line")
+  s!"experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): `lake exe generate asts` writes each {lang} AST of the kernels in the canonical form of EvidentKernels.Canonical; printer-check parses {file} with {parser}, writes the function of the same name in the same form and requires the two to be equal. The same check on `lake exe generate printed {lang}` passes, and on that text changed as three broken printers would print it (the tokens of << and >> swapped; parentheses dropped; for WGSL, the suffix u of literals dropped) fails on the functions that check.sh lists"
+
+/-- The scope of the Rust printer check on module `p`. -/
+def rustPrinterScope (p : ModPath) : String :=
+  s!"the Rust functions {kernelNames p} in src/{p.text}.rs parse with syn to the Rust ASTs they are printed from: the same name, parameters and their types, result type, statements in order (let mut, assignment, compound assignment and its operator) and expression trees (operators, operands and their grouping, literal values; an integer literal has no suffix). Parentheses are compared through the tree they give, not as text; comments, layout and the other items of the file are not compared. Says nothing about other ASTs (for those the claim stays assumed), or about rustc where it would parse the text differently from syn"
+
+/-- The scope of the WGSL printer check on module `p`. -/
+def wgslPrinterScope (p : ModPath) : String :=
+  s!"the WGSL functions {kernelNames p} in src/shaders/{p.text}.wesl, with `public` removed, parse with naga to the WGSL ASTs they are printed from: the same name, parameters and their types, result type, var declarations, assignments and return in source order, and expression trees (operators, operands and their grouping, literal values with the type naga gives them). The comparison is on naga's IR, after its type inference and constant evaluation, so two texts with the same IR are not told apart (for example a shift amount without the suffix u, which WGSL converts to u32). Says nothing about other ASTs (for those the claim stays assumed), other naga versions or other WGSL implementations"
+
 /-- Further supports of a claim of the per-model manifest of `p`, from the tests of this
 crate. -/
 def furtherSupports (p : ModPath) (n : Nat) : String → List EvidentStd.Assurance.Support
   | "gpu_matches_lean" => [⟨.tested, lavapipeEvidence, lavapipeScope p n, []⟩]
+  | "rust_printer_faithful" => [⟨.tested, printerEvidence "rust", rustPrinterScope p, []⟩]
+  | "wgsl_printer_faithful" => [⟨.tested, printerEvidence "wgsl", wgslPrinterScope p, []⟩]
   | _ => []
 
 /-- The claim that the crate's tests detect the mutants of the kernels of `p` in `target`
@@ -223,7 +253,21 @@ def main (args : List String) : IO UInt32 := do
     IO.print (entry kernelsPackage m)
     pure 0
   | ["layout", dir] => layout dir
+  | ["asts"] =>
+    for (p, rust, wgsl) in Canonical.kernels do
+      for f in rust do IO.println s!"rust {p.text} {f.name} {f.canonical}"
+      for f in wgsl do IO.println s!"wgsl {p.text} {f.name} {f.canonical}"
+    pure 0
+  | ["printed", lang, path] =>
+    let some (_, rust, wgsl) := Canonical.kernels.find? (·.1.text == path)
+      | IO.eprintln s!"no module {path}"; pure 2
+    let fs ← match lang with
+      | "rust" => pure rust
+      | "wgsl" => pure wgsl
+      | _ => IO.eprintln s!"unknown language {lang}"; return 2
+    IO.println ("\n\n".intercalate (fs.map (·.text)))
+    pure 0
   | _ =>
-    IO.eprintln ("usage: generate (modules | entry DOMAIN/MODEL | layout DIR | " ++
+    IO.eprintln ("usage: generate (modules | entry DOMAIN/MODEL | layout DIR | asts | printed (rust | wgsl) DOMAIN/MODEL | " ++
       "manifest DOMAIN/MODEL FILE VECTORS RUST-COUNTS WESL-COUNTS | report DIR)")
     pure 2

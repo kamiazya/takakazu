@@ -1,0 +1,17 @@
+# The check of the Rust and WGSL printers of evidentc on the kernels of
+# crates/evident-kernels, used by check.sh: it parses the printed text back (syn for Rust,
+# naga for WGSL) and compares the result with the AST it was printed from. Not distributed.
+[package]
+name = "evident-kernels-printer-check"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.97.1"
+license = "LicenseRef-AGPL-3.0-only-with-takakazu-output-exception"
+publish = false
+
+[dependencies]
+# The Rust parser: full syntax trees, no proc-macro support.
+syn = { version = "=2.0.119", default-features = false, features = ["full", "parsing"] }
+# The WGSL front end and validator, the version that crates/evident-kernels tests with and
+# that naga-cli 30.0.2 (check.sh) is built on.
+naga = { version = "=30.0.2", features = ["wgsl-in"] }

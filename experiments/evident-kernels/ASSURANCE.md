@@ -14,7 +14,7 @@ None.
 
 ## `checksum/crc16_ccitt_false`
 
-19 claims, 19 supports.
+19 claims, 21 supports.
 
 | Target | Layer | Claims | proven | tested | assumed | unknown | refuted |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -22,15 +22,15 @@ None.
 | shared | lowering | 1 | 1 | 0 | 0 | 0 | 0 |
 | rust | model | 0 | 0 | 0 | 0 | 0 | 0 |
 | rust | lowering | 2 | 2 | 0 | 0 | 0 | 0 |
-| rust | printing | 2 | 0 | 1 | 1 | 0 | 0 |
+| rust | printing | 2 | 0 | 2 | 1 | 0 | 0 |
 | rust | linking | 0 | 0 | 0 | 0 | 0 | 0 |
 | rust | execution | 3 | 0 | 2 | 1 | 0 | 0 |
 | wesl | model | 0 | 0 | 0 | 0 | 0 | 0 |
 | wesl | lowering | 2 | 2 | 0 | 0 | 0 | 0 |
-| wesl | printing | 2 | 0 | 1 | 1 | 0 | 0 |
+| wesl | printing | 2 | 0 | 2 | 1 | 0 | 0 |
 | wesl | linking | 1 | 0 | 1 | 0 | 0 | 0 |
 | wesl | execution | 4 | 0 | 2 | 1 | 1 | 0 |
-| total |  | 19 | 6 | 8 | 4 | 1 | 0 |
+| total |  | 19 | 6 | 10 | 4 | 1 | 0 |
 
 | Claim | Target | Layer | Supports |
 | --- | --- | --- | --- |
@@ -41,9 +41,9 @@ None.
 | `rust_ast_denotes_model` | rust | lowering | proven |
 | `wgsl_ast_denotes_model` | wesl | lowering | proven |
 | `rust_semantics_faithful` | rust | execution | assumed |
-| `rust_printer_faithful` | rust | printing | assumed |
+| `rust_printer_faithful` | rust | printing | assumed, tested |
 | `wgsl_semantics_faithful` | wesl | execution | assumed |
-| `wgsl_printer_faithful` | wesl | printing | assumed |
+| `wgsl_printer_faithful` | wesl | printing | assumed, tested |
 | `rust_output_parses` | rust | printing | tested |
 | `wesl_output_validates` | wesl | printing | tested |
 | `wesl_package_links` | wesl | linking | tested |
@@ -56,7 +56,7 @@ None.
 
 ## `random/chip_word`
 
-19 claims, 19 supports.
+19 claims, 21 supports.
 
 | Target | Layer | Claims | proven | tested | assumed | unknown | refuted |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -64,15 +64,15 @@ None.
 | shared | lowering | 1 | 1 | 0 | 0 | 0 | 0 |
 | rust | model | 0 | 0 | 0 | 0 | 0 | 0 |
 | rust | lowering | 2 | 2 | 0 | 0 | 0 | 0 |
-| rust | printing | 2 | 0 | 1 | 1 | 0 | 0 |
+| rust | printing | 2 | 0 | 2 | 1 | 0 | 0 |
 | rust | linking | 0 | 0 | 0 | 0 | 0 | 0 |
 | rust | execution | 3 | 0 | 2 | 1 | 0 | 0 |
 | wesl | model | 0 | 0 | 0 | 0 | 0 | 0 |
 | wesl | lowering | 2 | 2 | 0 | 0 | 0 | 0 |
-| wesl | printing | 2 | 0 | 1 | 1 | 0 | 0 |
+| wesl | printing | 2 | 0 | 2 | 1 | 0 | 0 |
 | wesl | linking | 1 | 0 | 1 | 0 | 0 | 0 |
 | wesl | execution | 4 | 0 | 2 | 1 | 1 | 0 |
-| total |  | 19 | 6 | 8 | 4 | 1 | 0 |
+| total |  | 19 | 6 | 10 | 4 | 1 | 0 |
 
 | Claim | Target | Layer | Supports |
 | --- | --- | --- | --- |
@@ -83,9 +83,9 @@ None.
 | `rust_ast_denotes_model` | rust | lowering | proven |
 | `wgsl_ast_denotes_model` | wesl | lowering | proven |
 | `rust_semantics_faithful` | rust | execution | assumed |
-| `rust_printer_faithful` | rust | printing | assumed |
+| `rust_printer_faithful` | rust | printing | assumed, tested |
 | `wgsl_semantics_faithful` | wesl | execution | assumed |
-| `wgsl_printer_faithful` | wesl | printing | assumed |
+| `wgsl_printer_faithful` | wesl | printing | assumed, tested |
 | `rust_output_parses` | rust | printing | tested |
 | `wesl_output_validates` | wesl | printing | tested |
 | `wesl_package_links` | wesl | linking | tested |
@@ -98,7 +98,7 @@ None.
 
 ## `random/xorshift32`
 
-27 claims, 28 supports.
+27 claims, 30 supports.
 
 | Target | Layer | Claims | proven | tested | assumed | unknown | refuted |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -106,15 +106,15 @@ None.
 | shared | lowering | 1 | 1 | 0 | 0 | 0 | 0 |
 | rust | model | 0 | 0 | 0 | 0 | 0 | 0 |
 | rust | lowering | 1 | 1 | 0 | 0 | 0 | 0 |
-| rust | printing | 2 | 0 | 1 | 1 | 0 | 0 |
+| rust | printing | 2 | 0 | 2 | 1 | 0 | 0 |
 | rust | linking | 1 | 0 | 0 | 1 | 0 | 0 |
 | rust | execution | 8 | 0 | 7 | 1 | 0 | 0 |
 | wesl | model | 0 | 0 | 0 | 0 | 0 | 0 |
 | wesl | lowering | 1 | 1 | 0 | 0 | 0 | 0 |
-| wesl | printing | 2 | 0 | 1 | 1 | 0 | 0 |
+| wesl | printing | 2 | 0 | 2 | 1 | 0 | 0 |
 | wesl | linking | 1 | 0 | 1 | 0 | 0 | 0 |
 | wesl | execution | 5 | 0 | 3 | 2 | 1 | 0 |
-| total |  | 27 | 7 | 14 | 6 | 1 | 0 |
+| total |  | 27 | 7 | 16 | 6 | 1 | 0 |
 
 | Claim | Target | Layer | Supports |
 | --- | --- | --- | --- |
@@ -124,13 +124,13 @@ None.
 | `ir_lowering_exact` | shared | lowering | proven |
 | `rust_ast_denotes_model` | rust | lowering | proven |
 | `rust_semantics_faithful` | rust | execution | assumed |
-| `rust_printer_faithful` | rust | printing | assumed |
+| `rust_printer_faithful` | rust | printing | assumed, tested |
 | `rust_output_parses` | rust | printing | tested |
 | `wesl_output_validates` | wesl | printing | tested |
 | `wesl_package_links` | wesl | linking | tested |
 | `wgsl_ast_denotes_model` | wesl | lowering | proven |
 | `wgsl_semantics_faithful` | wesl | execution | assumed |
-| `wgsl_printer_faithful` | wesl | printing | assumed |
+| `wgsl_printer_faithful` | wesl | printing | assumed, tested |
 | `period_full` | rust | execution | tested |
 | `cpu_matches_lean` | rust | execution | tested |
 | `cpu_step_matches_oracle` | rust | execution | tested |

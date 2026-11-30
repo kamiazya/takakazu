@@ -22,7 +22,9 @@
 # `public`, is replaced by `wesl_output_validates` and `wesl_package_links` about the module
 # here; the claim `gpu_values`, about per-model WGSL that is not run, by the GPU test of this
 # crate on lavapipe (`gpu_values`, and `gpu_values_other_platforms`, unknown); the GPU test
-# is a further support of `gpu_matches_lean`; the claims `rust_tests_detect_mutants` and
+# is a further support of `gpu_matches_lean`; the check of the printers on the kernels
+# (printer-check in check.sh) is a further support of `rust_printer_faithful` and
+# `wgsl_printer_faithful`; the claims `rust_tests_detect_mutants` and
 # `wesl_tests_detect_mutants` record the mutation testing of the crate's tests, with the
 # counts of `mutants.py --counts`; and every claim gets its target and layer. From the
 # manifests, `lake exe generate report` writes the assurance report (REPORT below). Apart
@@ -219,8 +221,10 @@ cat > "$c/src/lib.rs" <<'RS'
 //! `manifests/<domain>/<model>.json`, each claim with its target (`rust`, `wesl` or
 //! `shared`) and layer. The claims about the WESL modules (`wesl_output_validates`,
 //! `wesl_package_links`), about the GPU test (`gpu_values`, `gpu_values_other_platforms`,
-//! and the further supports of `gpu_matches_lean`) and about the mutation testing of the
-//! tests (`rust_tests_detect_mutants`, `wesl_tests_detect_mutants`) are about this crate;
+//! and the further supports of `gpu_matches_lean`), about the printed kernels (the further
+//! supports of `rust_printer_faithful` and `wgsl_printer_faithful`) and about the mutation
+//! testing of the tests (`rust_tests_detect_mutants`, `wesl_tests_detect_mutants`) are
+//! about this crate;
 //! the other claims are those of the model's own generator, whose output differs from the
 //! modules here only in that the WESL functions are `public`.
 //!
