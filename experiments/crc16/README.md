@@ -1,0 +1,42 @@
+# crc16
+
+Generate a CRC-16/CCITT-FALSE kernel over six bytes from a Lean model, as Rust and WESL functions:
+
+```rust
+pub fn crc16_ccitt_false_magic_id(magic: u32, id: u32) -> u32
+```
+
+The six bytes are the low 16 bits of `magic`, then the 32 bits of `id`, both big-endian. The CRC (polynomial `0x1021`, initial value `0xFFFF`, no reflection, final xor `0`) is returned in the low 16 bits; the high 16 bits are zero.
+
+## Straight-line IR
+
+The kernel is written in a small IR for straight-line programs over several named `u32` variables (`Crc16/Ir.lean`): parameters, `decl v e` and `assign v e` statements, and a result expression. Expressions are variables, 32-bit literals, `a ^ b`, and `a << k` and `a >> k` by constants. Masking and bit tests are written with shifts. The semantics is `BitVec 32`.
+
+`Ir.Program.checked` requires every shift amount to be below 32 and the left operand of every shift to read a variable (so that no shift is a WGSL const-expression). The lowerings to the shared Rust and WGSL ASTs (`Evidentc.Rust.U32FnDef`, `Evidentc.Wgsl.U32FnDef`) are checked with it, and proven for every checked program and every list of arguments:
+
+```lean
+theorem Ir.Program.toRust_eval (name : String) (p : Ir.Program) (h : p.checked = true)
+    (args : List (BitVec 32)) : (p.toRust name).eval args = p.eval args
+
+theorem Ir.Program.toWgsl_eval (name : String) (p : Ir.Program) (h : p.checked = true)
+    (args : List (BitVec 32)) : (p.toWgsl name).eval args = p.eval args
+```
+
+## Reference and equivalence
+
+The reference (`Crc16/Model.lean`) is the textbook bitwise loop: xor each byte into the high byte of the register, then eight times shift left and xor the polynomial when the bit shifted out is set. `crc16_check` checks the standard check value `0x29B1` over `"123456789"` by evaluation in the kernel (`decide`).
+
+The IR program `crcProgram` uses the branch-free byte update of the same CRC. `crcProgram_eval` proves that it returns the reference on every input:
+
+```lean
+theorem crcProgram_eval (magic id : BitVec 32) :
+    crcProgram.eval [magic, id] = some (crcMagicId magic id)
+```
+
+Its proof evaluates the program block by block, and uses `bv_decide` for the byte update (`stepU32_eq`, over the 24 bits of a register and a byte) and for the byte extraction (`bytes_eq`). It therefore trusts the Lean compiler through `Lean.ofReduceBool`, as do `crcRust_eval` and `crcWgsl_eval` (`Crc16/Kernel.lean`), which compose it with the lowering theorems. The lowering theorems do not.
+
+Not proven: that the AST semantics agree with rustc and with WGSL implementations on this subset (taken from the Rust reference and the WGSL specification), and that the printers print text that parses back to the same AST.
+
+## Checks
+
+`bash experiments/crc16/check.sh` builds the proofs, prints their axioms (and fails if a lowering theorem uses `Lean.ofReduceBool`), generates `out/crc16.rs`, `out/crc16.wesl` and `out/vectors.txt`, compiles the Rust with rustc and validates the WESL with naga through `scripts/check-generated.sh` (with a shift by 32 that must be rejected), checks the Lean reference vectors against Python's `binascii.crc_hqx`, and runs the compiled Rust function on a fixed vector (bytes `52 4B 00 00 00 01`, CRC `0x1872`) and on the reference vectors. The WESL function is validated, not run.

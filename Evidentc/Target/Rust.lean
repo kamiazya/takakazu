@@ -5,9 +5,10 @@ import Evidentc.Target.Binary32
 # A Rust AST for small `u32` and `f32` subsets, their semantics and the printer
 
 A typed target for generators that emit Rust. The AST covers two small subsets of Rust.
-The `u32` subset: a function with one `u32` parameter and a `u32` result, `let mut`
-bindings, compound assignments such as `x ^= e`, the binary operators `^`, `<<` and `>>`,
-variables and integer literals, and a tail expression. The `f32` subset: a function with
+The `u32` subset: a function with one `u32` parameter and a `u32` result (`FnDef`), or
+with any number of `u32` parameters and a `u32` result (`U32FnDef`), `let mut` bindings,
+assignments `x = e` and compound assignments such as `x ^= e`, the binary operators `^`,
+`<<` and `>>`, variables and integer literals, and a tail expression. The `f32` subset: a function with
 one `f32` parameter and an `f32` result whose body is a single tail expression built from
 the binary operators `*` and `/`, the parameter, decimal literals such as `1000.0`, and
 parentheses. It grows only when a generator needs more.
@@ -16,8 +17,8 @@ meaning, belong to the generator that defines the model.
 
 ## Semantics of the `u32` subset
 
-`FnDef.eval` gives the value the function returns, as `Option (BitVec 32)`; `none`
-means the program is rejected or has no defined result. Every value has Rust type `u32`.
+`FnDef.eval` and `U32FnDef.eval` give the value the function returns, as
+`Option (BitVec 32)`; `none` means the program is rejected or has no defined result. Every value has Rust type `u32`.
 The `f32` constructs (`*`, `/` and decimal literals) are not given a `u32` value; `(e)`
 denotes `e`. What the semantics assumes about Rust (from the Rust reference, not proven
 here):
@@ -33,8 +34,11 @@ here):
 * an integer literal denotes its value; a literal of `2^32` or more is not given a value.
   When the right operand of a shift is an integer literal, it is untyped in the printed
   code (rustc infers `i32`); its value is below 32 whenever the semantics gives a result;
-* reading a variable reads the innermost binding with that name; a compound assignment
-  needs a mutable binding.
+* reading a variable reads the innermost binding with that name; an assignment and a
+  compound assignment need a mutable binding;
+* the parameters of a function are immutable bindings of the arguments. A function whose
+  parameter names are not distinct (rustc rejects it), or a call with a number of
+  arguments other than the number of parameters, is not given a value.
 
 ## Semantics of the `f32` subset
 
@@ -64,7 +68,7 @@ this AST checks it by running rustc on its output.
 
 ## Printer
 
-`FnDef.print` turns the AST into Rust source through the templates below, filled by
+`FnDef.print` and `U32FnDef.print` turn the AST into Rust source through the templates below, filled by
 `Evidentc.Template.fill`. The printer is not proven to produce text that parses to the
 same AST.
 
@@ -107,6 +111,8 @@ inductive Stmt where
   | letMut (name : String) (init : Expr)
   /-- `name op= rhs;` -/
   | opAssign (op : BinOp) (name : String) (rhs : Expr)
+  /-- `name = rhs;` -/
+  | assign (name : String) (rhs : Expr)
   deriving Repr, DecidableEq
 
 /-- `pub fn name(param: paramTy) -> retTy { body; result }`; the body may be empty. -/
@@ -115,6 +121,15 @@ structure FnDef where
   param : String
   paramTy : Ty
   retTy : Ty
+  body : List Stmt
+  result : Expr
+  deriving Repr, DecidableEq
+
+/-- `pub fn name(p1: u32, p2: u32, ...) -> u32 { body; result }`: every parameter and the
+result have type `u32`; the body may be empty. -/
+structure U32FnDef where
+  name : String
+  params : List String
   body : List Stmt
   result : Expr
   deriving Repr, DecidableEq
@@ -156,6 +171,12 @@ def Stmt.exec (env : Env) : Stmt → Option Env
       let w ← op.apply old r
       pure (env.set n w)
     else none
+  | .assign n rhs => do
+    let (mu, _) ← env.lookup n
+    if mu then
+      let w ← rhs.eval env
+      pure (env.set n w)
+    else none
 
 def execStmts (env : Env) : List Stmt → Option Env
   | [] => some env
@@ -165,6 +186,19 @@ def execStmts (env : Env) : List Stmt → Option Env
 def FnDef.eval (f : FnDef) (arg : BitVec 32) : Option (BitVec 32) := do
   let env ← execStmts [(f.param, false, arg)] f.body
   f.result.eval env
+
+/-- The environment at the start of the body: each parameter bound, immutably, to its
+argument. -/
+def paramEnv (params : List String) (args : List (BitVec 32)) : Env :=
+  (params.zip args).map fun (n, v) => (n, false, v)
+
+/-- The value `f(args)` returns; `none` if the parameter names are not distinct or the
+number of arguments is not the number of parameters. -/
+def U32FnDef.eval (f : U32FnDef) (args : List (BitVec 32)) : Option (BitVec 32) :=
+  if f.params.Nodup ∧ args.length = f.params.length then do
+    let env ← execStmts (paramEnv f.params args) f.body
+    f.result.eval env
+  else none
 
 /-! ## Semantics of the `f32` subset -/
 
@@ -193,14 +227,19 @@ end F32
 
 /-! ## Printer -/
 
-/-- Printer rules. Each is a template; together with `BinOp.token`, `Ty.token`, the digits
-of literals (`Evidentc.decimalParts` for `f32` literals) and the line break after each
-statement line, they are all the text the printer adds. -/
+/-- Printer rules. Each is a template (`paramSeparator` is fixed text between parameters);
+together with `BinOp.token`, `Ty.token`, the digits of literals (`Evidentc.decimalParts`
+for `f32` literals) and the line break after each statement line, they are all the text the
+printer adds. -/
 def fnTemplate : String :=
   "pub fn $fn_name($param_name: $param_type) -> $return_type {\n$body    $result\n}"
 def stmtLineTemplate : String := "    $stmt"
 def letMutTemplate : String := "let mut $name = $init;"
 def opAssignTemplate : String := "$name $op= $rhs;"
+def assignTemplate : String := "$name = $rhs;"
+def u32FnTemplate : String := "pub fn $fn_name($params) -> $return_type {\n$body    $result\n}"
+def paramTemplate : String := "$param_name: $param_type"
+def paramSeparator : String := ", "
 def binTemplate : String := "$lhs $op $rhs"
 def parenTemplate : String := "($expr)"
 def f32LitTemplate : String := "$int.$frac"
@@ -239,10 +278,19 @@ def Expr.print : Expr → String
 def Stmt.print : Stmt → String
   | .letMut n e => fill letMutTemplate [("name", n), ("init", e.print)]
   | .opAssign op n rhs => fill opAssignTemplate [("name", n), ("op", op.token), ("rhs", rhs.print)]
+  | .assign n rhs => fill assignTemplate [("name", n), ("rhs", rhs.print)]
 
 def FnDef.print (f : FnDef) : String :=
   fill fnTemplate [("fn_name", f.name), ("param_name", f.param), ("param_type", f.paramTy.token),
     ("return_type", f.retTy.token),
+    ("body", String.join (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)] ++ "\n")),
+    ("result", f.result.print)]
+
+def U32FnDef.print (f : U32FnDef) : String :=
+  let params := f.params.map fun p =>
+    fill paramTemplate [("param_name", p), ("param_type", Ty.u32.token)]
+  fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
+    ("return_type", Ty.u32.token),
     ("body", String.join (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)] ++ "\n")),
     ("result", f.result.print)]
 
@@ -252,5 +300,11 @@ def FnDef.print (f : FnDef) : String :=
   "pub fn f(x: f32) -> f32 {\n    x * 1000.0\n}"
 #guard (FnDef.mk "f" "x" .u32 .u32 [.letMut "y" (.var "x")] (.var "y")).print =
   "pub fn f(x: u32) -> u32 {\n    let mut y = x;\n    y\n}"
+#guard (U32FnDef.mk "f" ["a", "b"] [.letMut "y" (.var "a"), .assign "y" (.var "b")] (.var "y")).print =
+  "pub fn f(a: u32, b: u32) -> u32 {\n    let mut y = a;\n    y = b;\n    y\n}"
+#guard (U32FnDef.mk "f" ["a", "b"] [.letMut "y" (.var "a"), .assign "y" (.var "b")] (.var "y")).eval
+  [1, 2] = some 2
+#guard (U32FnDef.mk "f" ["a", "a"] [] (.var "a")).eval [1, 2] = none
+#guard (U32FnDef.mk "f" ["a", "b"] [.assign "a" (.var "b")] (.var "a")).eval [1, 2] = none
 
 end Evidentc.Rust

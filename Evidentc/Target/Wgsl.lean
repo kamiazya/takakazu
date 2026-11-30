@@ -6,7 +6,8 @@ import Evidentc.Target.Binary32
 
 A typed target for generators that emit WGSL (or WESL that uses no WESL-only syntax).
 The AST covers two small subsets of WGSL. The `u32` subset: a function with one `u32`
-parameter and a `u32` result, function-scope `var` declarations with an initializer,
+parameter and a `u32` result (`FnDef`), or with any number of `u32` parameters and a `u32`
+result (`U32FnDef`), function-scope `var` declarations with an initializer,
 assignments `x = e;`, the binary operators `^`, `<<` and `>>`, variables and `u32`
 literals such as `13u`, and a final `return e;`. The `f32` subset: a function with one
 `f32` parameter and an `f32` result whose body is a single `return e;`, where `e` is built
@@ -17,8 +18,8 @@ that defines the model.
 
 ## Semantics of the `u32` subset
 
-`FnDef.eval` gives the value the function returns, as `Option (BitVec 32)`; `none`
-means the program is rejected or has no defined result. Every value has WGSL type `u32`.
+`FnDef.eval` and `U32FnDef.eval` give the value the function returns, as
+`Option (BitVec 32)`; `none` means the program is rejected or has no defined result. Every value has WGSL type `u32`.
 The `f32` constructs (`*`, `/` and decimal literals) are not given a `u32` value; `(e)`
 denotes `e`. What the semantics assumes about WGSL (from the WGSL specification, not
 proven here):
@@ -41,6 +42,9 @@ proven here):
 * reading a variable reads the innermost binding with that name; an assignment needs a
   `var` binding (a function parameter cannot be assigned); `var x = e;` takes the type
   of `e`, which is `u32` here;
+* the parameters of a function are bindings of the arguments that cannot be assigned. A
+  function whose parameter names are not distinct (a shader-creation error), or a call
+  with a number of arguments other than the number of parameters, is not given a value;
 * `return e;` ends the function with the value of `e`. It is the last statement of the
   function body and the only `return`.
 
@@ -77,7 +81,7 @@ checks it by running a WGSL validator (such as naga) on its output.
 
 ## Printer
 
-`FnDef.print` turns the AST into WGSL source through the templates below, filled by
+`FnDef.print` and `U32FnDef.print` turn the AST into WGSL source through the templates below, filled by
 `Evidentc.Template.fill`. The printer is not proven to produce text that parses to the
 same AST.
 
@@ -133,6 +137,15 @@ structure FnDef where
   result : Expr
   deriving Repr, DecidableEq
 
+/-- `fn name(p1: u32, p2: u32, ...) -> u32 { body; return result; }`: every parameter and
+the result have type `u32`; the body may be empty. -/
+structure U32FnDef where
+  name : String
+  params : List String
+  body : List Stmt
+  result : Expr
+  deriving Repr, DecidableEq
+
 /-! ## Semantics of the `u32` subset -/
 
 /-- A binding: name, whether it is a `var` (assignable), and its value. The head is
@@ -180,6 +193,19 @@ def FnDef.eval (f : FnDef) (arg : BitVec 32) : Option (BitVec 32) := do
   let env ← execStmts [(f.param, false, arg)] f.body
   f.result.eval env
 
+/-- The environment at the start of the body: each parameter bound, not assignable, to its
+argument. -/
+def paramEnv (params : List String) (args : List (BitVec 32)) : Env :=
+  (params.zip args).map fun (n, v) => (n, false, v)
+
+/-- The value `f(args)` returns; `none` if the parameter names are not distinct or the
+number of arguments is not the number of parameters. -/
+def U32FnDef.eval (f : U32FnDef) (args : List (BitVec 32)) : Option (BitVec 32) :=
+  if f.params.Nodup ∧ args.length = f.params.length then do
+    let env ← execStmts (paramEnv f.params args) f.body
+    f.result.eval env
+  else none
+
 /-! ## Semantics of the `f32` subset -/
 
 section F32
@@ -207,15 +233,19 @@ end F32
 
 /-! ## Printer -/
 
-/-- Printer rules. Each is a template; together with `BinOp.token`, `Ty.token`,
-`Ty.literalSuffix`, the digits of literals (`Evidentc.decimalParts` for `f32` literals)
-and the line break after each statement line, they are all the text the printer adds. -/
+/-- Printer rules. Each is a template (`paramSeparator` is fixed text between parameters);
+together with `BinOp.token`, `Ty.token`, `Ty.literalSuffix`, the digits of literals
+(`Evidentc.decimalParts` for `f32` literals) and the line break after each statement line,
+they are all the text the printer adds. -/
 def fnTemplate : String :=
   "fn $fn_name($param_name: $param_type) -> $return_type {\n$body$return\n}"
 def stmtLineTemplate : String := "    $stmt"
 def varDeclTemplate : String := "var $name = $init;"
 def assignTemplate : String := "$name = $rhs;"
 def returnTemplate : String := "return $expr;"
+def u32FnTemplate : String := "fn $fn_name($params) -> $return_type {\n$body$return\n}"
+def paramTemplate : String := "$param_name: $param_type"
+def paramSeparator : String := ", "
 def binTemplate : String := "$lhs $op $rhs"
 def parenTemplate : String := "($expr)"
 def litTemplate : String := "$digits$suffix"
@@ -269,6 +299,15 @@ def FnDef.print (f : FnDef) : String :=
     ("body", String.join (f.body.map fun s => line s.print ++ "\n")),
     ("return", line (fill returnTemplate [("expr", f.result.print)]))]
 
+def U32FnDef.print (f : U32FnDef) : String :=
+  let line (s : String) : String := fill stmtLineTemplate [("stmt", s)]
+  let params := f.params.map fun p =>
+    fill paramTemplate [("param_name", p), ("param_type", Ty.u32.token)]
+  fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
+    ("return_type", Ty.u32.token),
+    ("body", String.join (f.body.map fun s => line s.print ++ "\n")),
+    ("return", line (fill returnTemplate [("expr", f.result.print)]))]
+
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3u)"
 #guard (Stmt.assign "x" (.bin .xor (.var "x") (.bin .shr (.var "x") (.lit 17)))).print =
   "x = x ^ (x >> 17u);"
@@ -277,5 +316,11 @@ def FnDef.print (f : FnDef) : String :=
   "fn f(x: f32) -> f32 {\n    return x * 1000.0;\n}"
 #guard (FnDef.mk "f" "x" .u32 .u32 [.varDecl "y" (.var "x")] (.var "y")).print =
   "fn f(x: u32) -> u32 {\n    var y = x;\n    return y;\n}"
+#guard (U32FnDef.mk "f" ["a", "b"] [.varDecl "y" (.var "a"), .assign "y" (.var "b")] (.var "y")).print =
+  "fn f(a: u32, b: u32) -> u32 {\n    var y = a;\n    y = b;\n    return y;\n}"
+#guard (U32FnDef.mk "f" ["a", "b"] [.varDecl "y" (.var "a"), .assign "y" (.var "b")] (.var "y")).eval
+  [1, 2] = some 2
+#guard (U32FnDef.mk "f" ["a", "a"] [] (.var "a")).eval [1, 2] = none
+#guard (U32FnDef.mk "f" ["a", "b"] [.assign "a" (.var "b")] (.var "a")).eval [1, 2] = none
 
 end Evidentc.Wgsl
