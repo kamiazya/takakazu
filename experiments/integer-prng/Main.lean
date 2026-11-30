@@ -116,14 +116,16 @@ def mappingText : String :=
     sec "lower.probe.wgsl-text" mappingProbeWgsl.print,
     sec "rust.print.fn" Rust.fnTemplate, sec "rust.print.stmt-line" Rust.stmtLineTemplate,
     sec "rust.print.let-mut" Rust.letMutTemplate, sec "rust.print.op-assign" Rust.opAssignTemplate,
-    sec "rust.print.bin" Rust.binTemplate, sec "rust.print.paren" Rust.parenTemplate] ++
+    sec "rust.print.bin" Rust.binTemplate, sec "rust.print.paren" Rust.parenTemplate,
+    sec "rust.print.f32-lit" Rust.f32LitTemplate] ++
   String.join (Rust.allBinOps.map fun o => sec s!"rust.print.binop.{reprStr o}" o.token) ++
   String.join (Rust.allTys.map fun t => sec s!"rust.print.ty.{reprStr t}" t.token) ++
   String.join [
     sec "wgsl.print.fn" Wgsl.fnTemplate, sec "wgsl.print.stmt-line" Wgsl.stmtLineTemplate,
     sec "wgsl.print.var-decl" Wgsl.varDeclTemplate, sec "wgsl.print.assign" Wgsl.assignTemplate,
     sec "wgsl.print.return" Wgsl.returnTemplate, sec "wgsl.print.bin" Wgsl.binTemplate,
-    sec "wgsl.print.paren" Wgsl.parenTemplate, sec "wgsl.print.lit" Wgsl.litTemplate] ++
+    sec "wgsl.print.paren" Wgsl.parenTemplate, sec "wgsl.print.lit" Wgsl.litTemplate,
+    sec "wgsl.print.f32-lit" Wgsl.f32LitTemplate] ++
   String.join (Wgsl.allBinOps.map fun o => sec s!"wgsl.print.binop.{reprStr o}" o.token) ++
   String.join (Wgsl.allTys.map fun t =>
     sec s!"wgsl.print.ty.{reprStr t}" t.token ++
