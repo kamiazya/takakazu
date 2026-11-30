@@ -13,7 +13,11 @@ defines:
 * `Claim`, a claim with the ids of its premises and its named assumptions;
 * `combineStatus`, `combineAssumptions` and `derive`, the conclusion of a step from
   premise claims;
-* `Requirement`, `Profile` and `check`, the check of a set of claims against a profile.
+* `Requirement`, `Profile` and `check`, the check of a set of claims against a profile;
+* `Support` and `Conclusion`, a conclusion with several independent supports (a proof
+  under named assumptions, a test on a stated range), `deriveSupports`, and
+  `SupportRequirement` and `checkSupports`, the check of conclusions against a profile
+  (the section "Supports" below, with its own list of theorems).
 
 What is proven, by theorem:
 
@@ -386,5 +390,354 @@ theorem Requirement.Satisfied.mono {cs cs' : List Claim} {r : Requirement}
 theorem check_mono {cs cs' : List Claim} {p : Profile} (hs : Strengthened cs cs')
     (h : check cs p = .met) : check cs' p = .met :=
   check_met_iff.2 fun r hr => (check_met_iff.1 h r hr).mono hs
+
+/-! ## Supports: independent evidence for one conclusion
+
+A single status cannot say "proven under the assumptions `A`, and tested on the range
+`R`". The two are independent: either one supports the conclusion on its own, and neither
+range contains the other. A `Conclusion` therefore has a list of `Support`s, each with its
+own status, evidence, scope (for a test, the range) and assumptions.
+
+The two ways of combining evidence are kept apart:
+
+* *all premises are needed* (a derivation step): a derived support takes one support of
+  each premise, the meet of their statuses and the union of their assumptions
+  (`Support.combine`, `deriveSupports`). This is `combineStatus` and
+  `combineAssumptions` applied to one choice; for premises with one support each it is
+  exactly them (`deriveSupports_ofClaim`);
+* *any one support suffices* (independent evidence): the supports are kept side by side
+  in a list (`Conclusion.addSupports`); they are never merged into one status.
+
+A requirement (`SupportRequirement`) is met by a conclusion when one of its supports
+reaches the required status and rests on no assumption outside the requirement's
+`allowed` list (`SupportRequirement.Meets`).
+
+What is proven, by theorem:
+
+* adding supports never turns "met" into "unmet": `SupportRequirement.Satisfied.mono`,
+  `checkSupports_mono`, `Extended.addSupports`, and for derived conclusions
+  `deriveSupports_mono`;
+* no derived support is stronger than the support it takes from any premise
+  (`deriveSupports_le`), so a derived support meets a requirement only if every premise
+  has a support that meets it (`deriveSupports_no_silent_weakening`), and every support
+  of an independent combination is one of the supports combined, unchanged
+  (`mem_addSupports`);
+* every choice of one support per premise yields a derived support
+  (`combine_mem_deriveSupports`), and a premise whose supports are all refuted makes
+  every derived support refuted (`deriveSupports_refuted`);
+* the check is sound and complete: `checkSupports_eq_nil_iff`, `mem_checkSupports`.
+
+What the model does not contain: as with claims, whether a support's evidence is what its
+status says, and the meaning of its scope. The check does not reject a conclusion that
+has a refuted support next to one that meets the requirement: a refuted support stays in
+the list, where it can be read, but a refuted derived support only says that one
+derivation failed, not that the conclusion is false.
+-/
+
+/-- One support of a conclusion: a status, its evidence, its scope (what exactly it
+covers; for a test, the range of inputs) and the names of the assumptions it rests on. -/
+structure Support where
+  status : Status
+  evidence : String
+  scope : String
+  assumptions : List String
+  deriving Repr
+
+/-- `s.Le t`: `t` is at least as strong as `s`: its status is at least `s`'s and it rests
+on no assumption that `s` does not rest on. -/
+def Support.Le (s t : Support) : Prop :=
+  s.status ≤ t.status ∧ ∀ a ∈ t.assumptions, a ∈ s.assumptions
+
+/-- A claim as a support: its status, evidence and scope, and the assumptions it passes
+on (`Claim.carried`, which names an `assumed` claim itself). -/
+def Claim.support (c : Claim) : Support where
+  status := c.status
+  evidence := c.evidence
+  scope := c.scope
+  assumptions := c.carried
+
+/-- A conclusion: an id (unique within a set of conclusions) and its independent
+supports. A conclusion with no support is not established. -/
+structure Conclusion where
+  id : String
+  supports : List Support
+  deriving Repr
+
+/-- A claim as a conclusion with one support. -/
+def Conclusion.ofClaim (c : Claim) : Conclusion :=
+  ⟨c.id, [c.support]⟩
+
+/-- Record independent supports `ss` for `c`, after its own. -/
+def Conclusion.addSupports (c : Conclusion) (ss : List Support) : Conclusion :=
+  { c with supports := c.supports ++ ss }
+
+/-- Every way to choose one element from each list, in the order of the lists. -/
+def choices {α : Type} : List (List α) → List (List α)
+  | [] => [[]]
+  | l :: ls => l.flatMap fun a => (choices ls).map (a :: ·)
+
+/-- The support derived from `ss`, one support of each premise: the meet of their
+statuses and the union of their assumptions, in the order of `ss`. -/
+def Support.combine (evidence scope : String) (ss : List Support) : Support where
+  status := ss.foldr (fun s t => s.status.meet t) .proven
+  evidence := evidence
+  scope := scope
+  assumptions := ss.flatMap (·.assumptions)
+
+/-- The supports of a conclusion derived from the premises `ps`, all of which are needed:
+one for each choice of one support per premise. A conclusion with no premise, or with a
+premise that has no support, has no derived support. -/
+def deriveSupports (evidence scope : String) (ps : List Conclusion) : List Support :=
+  if ps.isEmpty then [] else
+    (choices (ps.map (·.supports))).map (Support.combine evidence scope)
+
+/-- The conclusion `id` derived from the premises `ps`. -/
+def Conclusion.derive (id evidence scope : String) (ps : List Conclusion) : Conclusion :=
+  ⟨id, deriveSupports evidence scope ps⟩
+
+/-- The conclusion `id` derived from the conclusions of `cs` named by `premiseIds`, or
+`none` when one of them is missing: a missing premise is refused, not dropped. -/
+def Conclusion.deriveFrom (cs : List Conclusion) (id evidence scope : String)
+    (premiseIds : List String) : Option Conclusion :=
+  (premiseIds.mapM fun i => cs.find? (·.id == i)).map (Conclusion.derive id evidence scope)
+
+theorem mem_choices_of_mem {α : Type} {c : List α} {ls : List (List α)} {l : List α}
+    (hc : c ∈ choices ls) (hl : l ∈ ls) : ∃ a ∈ l, a ∈ c := by
+  induction ls generalizing c with
+  | nil => cases hl
+  | cons m ms ih =>
+    simp only [choices, List.mem_flatMap, List.mem_map] at hc
+    obtain ⟨a, ha, c', hc', rfl⟩ := hc
+    cases hl with
+    | head => exact ⟨a, ha, List.mem_cons_self ..⟩
+    | tail _ hl =>
+      obtain ⟨b, hb, hbc⟩ := ih hc' hl
+      exact ⟨b, hb, List.mem_cons_of_mem _ hbc⟩
+
+theorem combine_status_le {e sc : String} {ss : List Support} {t : Support} (h : t ∈ ss) :
+    (Support.combine e sc ss).status ≤ t.status := by
+  induction ss with
+  | nil => cases h
+  | cons u us ih =>
+    simp only [Support.combine, List.foldr_cons] at *
+    cases h with
+    | head => exact Status.meet_le_left _ _
+    | tail _ h => exact Status.le_trans (Status.meet_le_right _ _) (ih h)
+
+theorem combine_le {e sc : String} {ss : List Support} {t : Support} (h : t ∈ ss) :
+    (Support.combine e sc ss).Le t :=
+  ⟨combine_status_le h, fun a ha => by
+    simp only [Support.combine, List.mem_flatMap]
+    exact ⟨t, h, ha⟩⟩
+
+theorem mem_deriveSupports {e sc : String} {ps : List Conclusion} {s : Support} :
+    s ∈ deriveSupports e sc ps ↔
+      ps ≠ [] ∧ ∃ c ∈ choices (ps.map (·.supports)), Support.combine e sc c = s := by
+  unfold deriveSupports
+  cases ps <;> simp
+
+/-- Every choice of one support per premise yields a derived support. -/
+theorem combine_mem_deriveSupports {e sc : String} {ps : List Conclusion} {c : List Support}
+    (hne : ps ≠ []) (hc : c ∈ choices (ps.map (·.supports))) :
+    Support.combine e sc c ∈ deriveSupports e sc ps :=
+  mem_deriveSupports.2 ⟨hne, c, hc, rfl⟩
+
+/-- No derived support is stronger than the support it takes from any premise: for each
+premise there is a support of that premise that is at least as strong. -/
+theorem deriveSupports_le {e sc : String} {ps : List Conclusion} {s : Support} {p : Conclusion}
+    (hs : s ∈ deriveSupports e sc ps) (hp : p ∈ ps) : ∃ t ∈ p.supports, s.Le t := by
+  obtain ⟨_, c, hc, rfl⟩ := mem_deriveSupports.1 hs
+  obtain ⟨t, ht, htc⟩ := mem_choices_of_mem hc (List.mem_map_of_mem hp)
+  exact ⟨t, ht, combine_le htc⟩
+
+/-- Security: a premise whose supports are all refuted makes every derived support
+refuted. -/
+theorem deriveSupports_refuted {e sc : String} {ps : List Conclusion} {s : Support}
+    {p : Conclusion} (hs : s ∈ deriveSupports e sc ps) (hp : p ∈ ps)
+    (hr : ∀ t ∈ p.supports, t.status = .refuted) : s.status = .refuted := by
+  obtain ⟨t, ht, hle, _⟩ := deriveSupports_le hs hp
+  rw [hr t ht] at hle
+  exact Status.le_antisymm hle (Status.refuted_le _)
+
+/-- Every support of an independent combination is one of the supports combined,
+unchanged. -/
+theorem mem_addSupports {c : Conclusion} {ss : List Support} {s : Support} :
+    s ∈ (c.addSupports ss).supports ↔ s ∈ c.supports ∨ s ∈ ss := by
+  simp [Conclusion.addSupports]
+
+theorem choices_singletons (cs : List Claim) :
+    choices (cs.map fun c => [c.support]) = [cs.map Claim.support] := by
+  induction cs with
+  | nil => rfl
+  | cons c cs ih => simp [choices, ih]
+
+/-- For premises with one support each (claims), derivation is `combineStatus` and
+`combineAssumptions`: the support model extends the claim model. -/
+theorem deriveSupports_ofClaim {e sc : String} {ps : List Claim} (hne : ps ≠ []) :
+    deriveSupports e sc (ps.map Conclusion.ofClaim) =
+      [{ status := combineStatus ps, evidence := e, scope := sc,
+         assumptions := combineAssumptions ps }] := by
+  have hne' : (ps.map Conclusion.ofClaim).isEmpty = false := by cases ps <;> simp_all
+  have hps : ps.isEmpty = false := by cases ps <;> simp_all
+  have hmap : (ps.map Conclusion.ofClaim).map (·.supports) = ps.map fun c => [c.support] := by
+    simp [Function.comp_def, Conclusion.ofClaim]
+  have hst : (ps.map Claim.support).foldr (fun s t => s.status.meet t) Status.proven =
+      meetAll ps := by
+    simp [meetAll, List.foldr_map, Claim.support]
+  simp only [deriveSupports, hne', hmap, choices_singletons, combineStatus, hps,
+    Bool.false_eq_true, if_false, List.map_cons, List.map_nil, Support.combine, hst,
+    combineAssumptions, List.flatMap_map]
+  rfl
+
+/-! ## Requirements on supports -/
+
+/-- A requirement on a conclusion: one of its supports must reach the status `required`
+and rest on no assumption outside `allowed`. With `allowed = []`, an assumption-free
+support is required. -/
+structure SupportRequirement where
+  conclusion : String
+  required : Status
+  allowed : List String
+  deriving DecidableEq, Repr
+
+/-- The support `s` meets the requirement `r`. -/
+def SupportRequirement.Meets (r : SupportRequirement) (s : Support) : Prop :=
+  r.required ≤ s.status ∧ ∀ a ∈ s.assumptions, a ∈ r.allowed
+
+/-- The computable form of `SupportRequirement.Meets`. -/
+def SupportRequirement.meets (r : SupportRequirement) (s : Support) : Bool :=
+  r.required.ble s.status && s.assumptions.all (· ∈ r.allowed)
+
+theorem SupportRequirement.meets_iff (r : SupportRequirement) (s : Support) :
+    r.meets s = true ↔ r.Meets s := by
+  simp only [meets, Meets, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq]; rfl
+
+/-- A support that meets a requirement still meets it when replaced by one at least as
+strong. -/
+theorem SupportRequirement.Meets.mono {r : SupportRequirement} {s t : Support}
+    (hst : s.Le t) (h : r.Meets s) : r.Meets t :=
+  ⟨Status.le_trans h.1 hst.1, fun a ha => h.2 a (hst.2 a ha)⟩
+
+/-- Security: no silent weakening by derivation. If a derived support meets `r`, so does
+some support of every premise; if no support of one premise meets `r`, no derived
+support does. -/
+theorem deriveSupports_no_silent_weakening {e sc : String} {ps : List Conclusion}
+    {p : Conclusion} {r : SupportRequirement} (hp : p ∈ ps)
+    (hnone : ∀ t ∈ p.supports, ¬ r.Meets t) :
+    ∀ s ∈ deriveSupports e sc ps, ¬ r.Meets s := fun s hs hm => by
+  obtain ⟨t, ht, hle⟩ := deriveSupports_le hs hp
+  exact hnone t ht (hm.mono hle)
+
+/-- A support profile: requirements on conclusions. -/
+abbrev SupportProfile := List SupportRequirement
+
+/-- `r` is satisfied by `cs`: the conclusion of `cs` with id `r.conclusion` (the first)
+exists and one of its supports meets `r`. -/
+def SupportRequirement.Satisfied (cs : List Conclusion) (r : SupportRequirement) : Prop :=
+  ∃ c, cs.find? (·.id == r.conclusion) = some c ∧ ∃ s ∈ c.supports, r.Meets s
+
+/-- The computable form of `SupportRequirement.Satisfied`. -/
+def SupportRequirement.holds (cs : List Conclusion) (r : SupportRequirement) : Bool :=
+  match cs.find? (·.id == r.conclusion) with
+  | none => false
+  | some c => c.supports.any r.meets
+
+theorem SupportRequirement.holds_iff (cs : List Conclusion) (r : SupportRequirement) :
+    r.holds cs = true ↔ r.Satisfied cs := by
+  unfold holds Satisfied
+  cases cs.find? (·.id == r.conclusion) with
+  | none => simp
+  | some c => simp [SupportRequirement.meets_iff]
+
+/-- Check the conclusions `cs` against the profile `p`: the requirements of `p` that `cs`
+does not satisfy, in the order of `p`. The profile is met exactly when this is empty. -/
+def checkSupports (cs : List Conclusion) (p : SupportProfile) : List SupportRequirement :=
+  p.filter fun r => !r.holds cs
+
+theorem mem_checkSupports {cs : List Conclusion} {p : SupportProfile}
+    {r : SupportRequirement} : r ∈ checkSupports cs p ↔ r ∈ p ∧ ¬ r.Satisfied cs := by
+  simp [checkSupports, ← SupportRequirement.holds_iff]
+
+/-- Soundness and completeness: nothing is reported exactly when every requirement of the
+profile is satisfied. -/
+theorem checkSupports_eq_nil_iff {cs : List Conclusion} {p : SupportProfile} :
+    checkSupports cs p = [] ↔ ∀ r ∈ p, r.Satisfied cs := by
+  rw [List.eq_nil_iff_forall_not_mem]
+  constructor
+  · intro h r hr
+    exact Classical.byContradiction fun hs => h r (mem_checkSupports.2 ⟨hr, hs⟩)
+  · intro h r hr
+    exact (mem_checkSupports.1 hr).2 (h r (mem_checkSupports.1 hr).1)
+
+/-- `Extended cs cs'`: `cs'` lists the same ids in the same order as `cs`, each with every
+support it had in `cs` and possibly more. -/
+inductive Extended : List Conclusion → List Conclusion → Prop
+  | nil : Extended [] []
+  | cons {c c' : Conclusion} {cs cs' : List Conclusion} :
+      c.id = c'.id → (∀ s ∈ c.supports, s ∈ c'.supports) → Extended cs cs' →
+      Extended (c :: cs) (c' :: cs')
+
+theorem Extended.refl : (cs : List Conclusion) → Extended cs cs
+  | [] => .nil
+  | _ :: cs => .cons rfl (fun _ h => h) (Extended.refl cs)
+
+/-- Adding independent supports to one conclusion of a list extends the list. -/
+theorem Extended.addSupports (cs ds : List Conclusion) (c : Conclusion) (ss : List Support) :
+    Extended (cs ++ c :: ds) (cs ++ c.addSupports ss :: ds) := by
+  induction cs with
+  | nil =>
+    exact .cons rfl (fun _ h => mem_addSupports.2 (.inl h)) (Extended.refl ds)
+  | cons _ _ ih => exact .cons rfl (fun _ h => h) ih
+
+theorem SupportRequirement.Satisfied.mono {cs cs' : List Conclusion} {r : SupportRequirement}
+    (hx : Extended cs cs') (h : r.Satisfied cs) : r.Satisfied cs' := by
+  induction hx with
+  | nil => exact h
+  | @cons c c' _ _ hid hsub _ ih =>
+    obtain ⟨d, hd, hreq⟩ := h
+    by_cases hc : (c.id == r.conclusion) = true
+    · have hc' : (c'.id == r.conclusion) = true := hid ▸ hc
+      simp only [List.find?_cons, hc] at hd
+      cases hd
+      obtain ⟨s, hs, hm⟩ := hreq
+      exact ⟨c', by simp [List.find?_cons, hc'], s, hsub s hs, hm⟩
+    · have hc0 : (c.id == r.conclusion) = false := by simpa using hc
+      have hc' : (c'.id == r.conclusion) = false := hid ▸ hc0
+      simp only [List.find?_cons, hc0] at hd
+      obtain ⟨d', hd', hreq'⟩ := ih ⟨d, hd, hreq⟩
+      exact ⟨d', by simp [List.find?_cons, hc', hd'], hreq'⟩
+
+/-- Monotonicity: adding supports never turns "met" into "unmet". -/
+theorem checkSupports_mono {cs cs' : List Conclusion} {p : SupportProfile}
+    (hx : Extended cs cs') (h : checkSupports cs p = []) : checkSupports cs' p = [] :=
+  checkSupports_eq_nil_iff.2 fun r hr => (checkSupports_eq_nil_iff.1 h r hr).mono hx
+
+/-- `Extended` relates premise lists of the same length, position by position. -/
+theorem Extended.length_eq {ps ps' : List Conclusion} (hx : Extended ps ps') :
+    ps.length = ps'.length := by
+  induction hx with
+  | nil => rfl
+  | cons _ _ _ ih => simp [ih]
+
+theorem choices_mono {ps ps' : List Conclusion} (hx : Extended ps ps') {c : List Support}
+    (hc : c ∈ choices (ps.map (·.supports))) : c ∈ choices (ps'.map (·.supports)) := by
+  induction hx generalizing c with
+  | nil => exact hc
+  | cons _ hsub _ ih =>
+    simp only [List.map_cons, choices, List.mem_flatMap, List.mem_map] at hc ⊢
+    obtain ⟨a, ha, c', hc', rfl⟩ := hc
+    exact ⟨a, hsub a ha, c', ih hc', rfl⟩
+
+/-- Monotonicity of derivation: adding supports to the premises never removes a derived
+support. -/
+theorem deriveSupports_mono {e sc : String} {ps ps' : List Conclusion} (hx : Extended ps ps')
+    {s : Support} (hs : s ∈ deriveSupports e sc ps) : s ∈ deriveSupports e sc ps' := by
+  obtain ⟨hne, c, hc, rfl⟩ := mem_deriveSupports.1 hs
+  have hne' : ps' ≠ [] := by
+    intro h
+    have := hx.length_eq
+    simp [h] at this
+    exact hne this
+  exact mem_deriveSupports.2 ⟨hne', c, choices_mono hx hc, rfl⟩
 
 end EvidentStd.Assurance

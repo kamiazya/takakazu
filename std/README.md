@@ -6,8 +6,11 @@ that model authors import. It defines the contract language: what `requires` and
 model proves to discharge its contract. It also defines the assurance model
 (`EvidentStd.Assurance`): the statuses of a claim (proven, tested, assumed, unknown,
 refuted) and their partial order, how the status and assumptions of a conclusion follow
-from its premises, and the check of a set of claims against a requirement profile. Its
-Lean namespace is `EvidentStd`.
+from its premises, and the check of a set of claims against a requirement profile. A
+conclusion can have several independent supports (for example a proof under named
+assumptions and a test on a stated range); a requirement is checked against each of them,
+and adding a support never turns a met requirement into an unmet one. Its Lean namespace
+is `EvidentStd`.
 
 It depends on Lean core only. It does not depend on mathlib, so that integer models stay
 light, and it does not depend on the generator. How each predicate is represented in a
