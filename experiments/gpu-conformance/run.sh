@@ -4,7 +4,7 @@
 #
 # Usage: bash run.sh [RANDOM_COUNT]
 #
-# Requires Rust 1.97.1 or later, network access to crates.io (cargo runs with --locked
+# Requires Rust 1.97.1 or later, python3, network access to crates.io (cargo runs with --locked
 # against the committed Cargo.lock), the Vulkan loader and lavapipe (on Debian and Ubuntu:
 # apt-get install mesa-vulkan-drivers libvulkan1). LVP_ICD overrides the path of the
 # lavapipe ICD file.
@@ -15,7 +15,10 @@
 # mismatched word in each set of xorshift32_step and none elsewhere. Then the opt-in GPU
 # test of the crate (cargo test --features gpu-test), which must run all 4 functions, and
 # its negative control: a copy of the crate with one changed WESL constant must fail exactly
-# that module's GPU test.
+# that module's GPU test. Last, mutation testing of that GPU test
+# (experiments/evident-kernels/mutants.py wesl): each mutant of a WESL kernel (one operator or
+# one integer constant replaced) must fail the GPU test of its model, and no test of another
+# model, unless mutants.py lists it as equivalent.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -102,3 +105,6 @@ if [ "$code" = 0 ] || [ "$failed" != "random_xorshift32_tests::wesl_on_gpu_match
   exit 1
 fi
 echo "crate gpu-test negative control: only $failed failed"
+
+echo "== crate gpu-test mutation testing"
+python3 ../evident-kernels/mutants.py wesl --crate "$crate" --work out/mutants-wesl --target-dir target
