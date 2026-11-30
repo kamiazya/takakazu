@@ -96,13 +96,12 @@ fn xorshift32_step(state: u32) -> u32 {
 
 ## Contract: what the API promises
 
-The model's `step` is defined on every 32-bit state. The user-facing API adds a contract: the state must be nonzero, and the result is nonzero. The contract is kept separate from the computational model.
+The model's `step` is defined on every 32-bit state. The user-facing API adds a contract: the state must be nonzero, and the result is nonzero. The contract is kept separate from the computational model. It is written in the contract language of evident-std (`std/` at the repository root, namespace `EvidentStd`), which defines what requires and ensures mean, the predicates a contract can name, and the soundness statement `Contract.Sound`: every input that satisfies `requires` gives an output that satisfies `ensures`.
 
 ```lean
 def stepContract : Contract := ⟨.nonzero, .nonzero⟩
 
-theorem stepContract_sound (x : BitVec 32) (h : stepContract.requires.holds x) :
-    stepContract.ensures.holds (step x)
+theorem stepContract_sound : stepContract.Sound step
 ```
 
 Because the output promise is proven, the generator emits a Rust API whose types carry it. No runtime check is needed:
@@ -137,7 +136,7 @@ The generated code depends on three layers, and the manifest records a SHA-256 f
 
 - model: `reprStr` of the operation list `xorshift32`;
 - contract: `reprStr` of `stepContract`;
-- mapping: everything the generator adds between the model and contract and the output (`mappingText` in `Main.lean`). For the lowerings, which are functions rather than text, it contains their output on a fixed probe operation list with one operation of each kind: the core IR, the Rust AST and the WGSL AST (`reprStr`), and the printed Rust and WGSL functions. It also contains every printer template and token of the shared library's Rust and WGSL printers, which this generator's output depends on, and the remaining fixed text: the Rust doc lines, the safe API and host helper templates, the WESL step template (its header comments), and the Rust and WESL text of each contract predicate. A change to a lowering that shows only on operation lists unlike the probe would not change this fingerprint; the meaning of the lowerings is fixed by the theorems above instead.
+- mapping: everything the generator adds between the model and contract and the output (`mappingText` in `Main.lean`). For the lowerings, which are functions rather than text, it contains their output on a fixed probe operation list with one operation of each kind: the core IR, the Rust AST and the WGSL AST (`reprStr`), and the printed Rust and WGSL functions. It also contains every printer template and token of the shared library's Rust and WGSL printers, which this generator's output depends on, and the remaining fixed text: the Rust doc lines, the safe API and host helper templates, the WESL step template (its header comments), and the Rust type and WESL text of each contract predicate, which the shared library defines (`Evidentc/ContractTarget.lean`). A change to a lowering that shows only on operation lists unlike the probe would not change this fingerprint; the meaning of the lowerings is fixed by the theorems above instead.
 
 `lake exe generate layer NAME` prints the canonical text of a layer and `lake exe generate fingerprints` prints the three digests. SHA-256 and the layer fingerprints come from the shared `Evidentc` library at the repository root (`Evidentc/Sha256.lean`, `Evidentc/Fingerprint.lean`), which implements SHA-256 because Lean 4.19 core has none; this keeps the manifest self-contained. The implementation is checked against FIPS 180-4 test vectors when the library is built, and `check.sh` recomputes every fingerprint from `generate layer` with `sha256sum`. The layer texts themselves, including `mappingText`, are defined by this experiment's `Main.lean`.
 
@@ -224,6 +223,7 @@ Run the default CPU checks (all steps below except the exhaustive and GPU ones) 
 CI runs the default checks on every pull request (`.github/workflows/integer-prng.yml`); pushes to `main` that change this experiment or the shared library also run the exhaustive checks.
 
 ```sh
+(cd ../../std && lake build)     # evident-std on its own (Lean core only)
 (cd ../.. && lake build)         # the shared evidentc library on its own (no mathlib)
 lake build                       # checks the proofs; takes seconds, no mathlib
 lake env lean Axioms.lean

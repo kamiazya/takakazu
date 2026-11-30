@@ -1,7 +1,12 @@
-# The shared evidentc library. It depends on Lean core only (no mathlib), so that an
-# experiment without mathlib stays light. Experiments require it as a path dependency.
+# The shared evidentc library. It depends on Lean core and evident-std only (no mathlib), so
+# that an experiment without mathlib stays light. Experiments require it as a path dependency.
 name = "evidentc"
 defaultTargets = ["Evidentc"]
+
+# evident-std, the model-facing standard library (Lean core only), for the contract language.
+[[require]]
+name = "evident-std"
+path = "std"
 
 [[lean_lib]]
 name = "Evidentc"

@@ -3,8 +3,8 @@
   "state": "u32",
   "layers": {
     "model": {"sha256": "bfd20297a1ee12c084eda310c244f7ca46a310cab984c732f2836cd5876c50a4", "source": "reprStr IntegerPrng.xorshift32"},
-    "contract": {"sha256": "f5ef9dd5c28e87af528143d6748a7986fb2854077cb2d286143f6bab0f4188d5", "source": "reprStr IntegerPrng.stepContract"},
-    "mapping": {"sha256": "b29d02aa976c6759d0fbc8e0dc5826764899701551384563f147f41c0d4c422c", "source": "mappingText in Main.lean: lowerings and Rust and WGSL AST printers on a probe operation list, Rust and WGSL printer templates, Rust step, API, host and WESL step templates, predicate texts"}
+    "contract": {"sha256": "09c7451220d3f657ef520d9f0e71110e4a5b0073ee234168da7c0f169b3b4790", "source": "reprStr IntegerPrng.stepContract"},
+    "mapping": {"sha256": "5e4f62f05d3fc12ddfd51998065686213943be05e8b4dabe39fc7c8c32cd8578", "source": "mappingText in Main.lean: lowerings and Rust and WGSL AST printers on a probe operation list, Rust and WGSL printer templates, Rust step, API, host and WESL step templates, predicate texts"}
   },
   "claims": [
     {"claim": "step_injective", "status": "proven", "evidence": "IntegerPrng.step_injective (bv_decide; trusts the Lean.ofReduceBool axiom)", "scope": "over all 32-bit states, step a = step b implies a = b"},

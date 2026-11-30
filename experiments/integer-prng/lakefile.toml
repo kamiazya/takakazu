@@ -6,6 +6,12 @@ defaultTargets = ["IntegerPrng", "generate"]
 name = "evidentc"
 path = "../.."
 
+# evident-std, the model-facing standard library (Lean core only); the model's contract
+# is written in its contract language.
+[[require]]
+name = "evident-std"
+path = "../../std"
+
 [[lean_lib]]
 name = "IntegerPrng"
 
