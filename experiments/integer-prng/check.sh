@@ -65,8 +65,8 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms: $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -c 'depends on axioms')" -ne 8 ]; then
-  echo "expected axiom reports for 8 theorems" >&2
+if [ "$(echo "$axioms" | grep -c 'depends on axioms')" -ne 14 ]; then
+  echo "expected axiom reports for 14 theorems" >&2
   exit 1
 fi
 # Only the bv_decide proofs may trust the compiler (Lean.ofReduceBool).
@@ -97,7 +97,7 @@ for name in xorshift32 xorshift32_api xorshift32_host; do
   echo "out/$name.rs: rustc --crate-type lib -Dwarnings ok"
 done
 
-step "naga validates the emitted WESL as WGSL"
+step "naga validates the emitted WESL as WGSL (printed from the WGSL AST)"
 # The emitted WESL uses no WESL-only feature (no imports, no conditional compilation), so
 # it is plain WGSL. naga does not recognise the .wesl extension; --input-kind wgsl makes it
 # parse the file as WGSL, so any WESL-only syntax would be rejected here rather than skipped.

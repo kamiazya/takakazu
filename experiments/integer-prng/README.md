@@ -43,7 +43,32 @@ theorem xorshift32Rust_eval (x : BitVec 32) : xorshift32Rust.eval x = some (step
 
 Two links in this chain are not proven: that the AST semantics agrees with rustc on this subset (taken from the Rust reference), and that the printer prints text that rustc parses back to the same AST. `check.sh` compiles every emitted Rust file with rustc, and the oracle tests below compare the compiled code with the model.
 
-The doc comments and the safe API and host helper around the step are fixed text in the generator. The WESL step is still produced from one template per operation.
+The doc comments and the safe API and host helper around the step are fixed text in the generator.
+
+## From the model to WESL: the same core IR, a WGSL AST, printer
+
+The WESL step is lowered from the same core IR to a WGSL AST (`IntegerPrng/WgslLower.lean`): a function with one `u32` parameter, `var x = state;`, one `x = x ^ (x << ku);` or `x = x ^ (x >> ku);` per instruction, and `return x;`. The checked lowering `wgslStepOf` refuses a model with a shift of 32 or more. The WGSL AST, its semantics and its printer live in the shared library (`Takakazu/Target/Wgsl.lean`, namespace `Takakazu.Wgsl`). The emitted file uses no WESL-only syntax, so the WGSL subset is all it needs.
+
+The WGSL AST semantics (`Takakazu.Wgsl.FnDef.eval`) models WGSL `u32` arithmetic: `^` is xor, `<<` and `>>` by an amount below 32 are logical shifts, and a shift by 32 or more has no value, because WGSL makes a constant shift amount of 32 or more on `u32` a shader-creation error (naga rejects it). As for Rust, the lowering is proven for every operation list:
+
+```lean
+-- The WGSL AST of the IR program returns the model's value when every shift is below 32.
+theorem Ir.lower_toWgsl_eval (name : String) (ops : List Op) (h : ∀ op ∈ ops, op.shift < 32)
+    (x : BitVec 32) : ((Ir.lower ops).toWgsl name).eval x = some (evalOps ops x)
+
+-- Whenever the checked lowering succeeds, the WGSL AST returns the model's value,
+theorem wgslStepOf_eval (ops : List Op) (f : FnDef) (hf : wgslStepOf ops = .ok f)
+    (x : BitVec 32) : f.eval x = some (evalOps ops x)
+
+-- and it succeeds exactly when every shift is below 32.
+theorem wgslStepOf_ok_iff (ops : List Op) :
+    (∃ f, wgslStepOf ops = .ok f) ↔ ∀ op ∈ ops, op.shift < 32
+
+-- The instance for the published model.
+theorem xorshift32Wgsl_eval (x : BitVec 32) : xorshift32Wgsl.eval x = some (step x)
+```
+
+As for Rust, two links are not proven: that the AST semantics agrees with WGSL on this subset (taken from the WGSL specification), and that the printer prints text that a WGSL implementation parses back to the same AST. `check.sh` validates the emitted file with naga. The header comments of the WESL file, including its `requires` and `ensures` lines, are fixed text around the printed function.
 
 Generated Rust:
 
@@ -112,7 +137,7 @@ The generated code depends on three layers, and the manifest records a SHA-256 f
 
 - model: `reprStr` of the operation list `xorshift32`;
 - contract: `reprStr` of `stepContract`;
-- mapping: everything the generator adds between the model and contract and the output (`mappingText` in `Main.lean`). For the lowerings, which are functions rather than text, it contains their output on a fixed probe operation list with one operation of each kind: the core IR, the Rust AST (`reprStr`) and the printed function. It also contains every Rust printer template and token of the shared library's printer, which this generator's output depends on, and the remaining fixed text: the Rust doc lines, the safe API and host helper templates, the WESL templates, and the Rust and WESL text of each contract predicate. A change to a lowering that shows only on operation lists unlike the probe would not change this fingerprint; the meaning of the lowerings is fixed by the theorems above instead.
+- mapping: everything the generator adds between the model and contract and the output (`mappingText` in `Main.lean`). For the lowerings, which are functions rather than text, it contains their output on a fixed probe operation list with one operation of each kind: the core IR, the Rust AST and the WGSL AST (`reprStr`), and the printed Rust and WGSL functions. It also contains every printer template and token of the shared library's Rust and WGSL printers, which this generator's output depends on, and the remaining fixed text: the Rust doc lines, the safe API and host helper templates, the WESL step template (its header comments), and the Rust and WESL text of each contract predicate. A change to a lowering that shows only on operation lists unlike the probe would not change this fingerprint; the meaning of the lowerings is fixed by the theorems above instead.
 
 `lake exe generate layer NAME` prints the canonical text of a layer and `lake exe generate fingerprints` prints the three digests. SHA-256 and the layer fingerprints come from the shared `Takakazu` library at the repository root (`Takakazu/Sha256.lean`, `Takakazu/Fingerprint.lean`), which implements SHA-256 because Lean 4.19 core has none; this keeps the manifest self-contained. The implementation is checked against FIPS 180-4 test vectors when the library is built, and `check.sh` recomputes every fingerprint from `generate layer` with `sha256sum`. The layer texts themselves, including `mappingText`, are defined by this experiment's `Main.lean`.
 
@@ -151,7 +176,9 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | The Rust AST semantics agrees with rustc on the emitted subset (`u32` xor, shifts by constants below 32, `let mut`, compound assignment) | assumed | Rust reference |
 | The printed Rust is the AST the proofs are about | assumed | not proven; rustc compiles every emitted Rust file (`check.sh`) |
 | The emitted WESL is plain WGSL that naga parses and validates | tested | `naga --input-kind wgsl` (naga-cli 30.0.2) in `check.sh`; a copy with a shift by `32u` is rejected |
-| WGSL `u32` shift and xor match `BitVec 32` | assumed | WGSL rules; the WESL step is produced from templates |
+| For any operation list with shifts below 32, the WGSL AST from the checked lowering returns the model's value on every input; for `xorshift32` it returns `step` | proven | `Ir.lower_toWgsl_eval`, `wgslStepOf_eval`, `wgslStepOf_ok_iff`, `xorshift32Wgsl_eval` (semantics `Takakazu.Wgsl.FnDef.eval`) |
+| The WGSL AST semantics agrees with WGSL on the emitted subset (`u32` xor, shifts of a `var` by `u32` literals below 32, `var`, assignment, `return`) | assumed | WGSL specification |
+| The printed WESL is the AST the proofs are about | assumed | not proven; naga validates the emitted file (`check.sh`) |
 | From seed 1, the period is exactly 2³² − 1 | tested | `period_cpu.rs`, iterating every state on the CPU (`check.sh --exhaustive`) |
 | CPU output sequence equals the Lean reference | tested | 1024 outputs from seeds 1, 42 and 0xdeadbeef |
 | The generated Rust step equals the Lean model (the oracle) | tested | `oracle_cpu.rs` on 64 boundary inputs and 100000 splitmix64 inputs from seed 20240601; other inputs are not checked by default |
