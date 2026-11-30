@@ -10,6 +10,7 @@ import Evidentc.ContractTarget
 import Evidentc.Ir
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
+import Evidentc.Wesl.Package
 
 /-!
 # evidentc
@@ -40,7 +41,14 @@ final public name is chosen). It holds what generators share regardless of their
   `Ir.Program.checked`;
 * `Evidentc.Ir.RustLower` and `Evidentc.Ir.WgslLower`: its lowerings to the Rust and WGSL
   ASTs, proven to preserve the value of every checked program on every list of arguments
-  (`Ir.Program.toRust_eval`, `Ir.Program.toWgsl_eval`).
+  (`Ir.Program.toRust_eval`, `Ir.Program.toWgsl_eval`);
+* `Evidentc.Wesl.Package` (namespace `Evidentc.Wesl`): a model of a WESL package
+  (modules, declarations, imports, exports), its layout rule `Layout` with the checker
+  `checkLayout` (`checkLayout_iff`), and a model of linking (resolution, stripping,
+  renaming), with the theorems that every module of a package that follows the rule
+  links on its own (`link_standalone`), that renaming is injective (`QName.mangle_inj`),
+  and that stripping keeps the value of every kept `u32` function (`strip_eval`). That
+  the real `wesl` linker links like this model is an assumption.
 
 Other lowerings from a model to a target AST stay with the generator that defines the model.
 
