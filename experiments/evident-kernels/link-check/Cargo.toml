@@ -1,0 +1,13 @@
+# A consumer of the WESL package of crates/evident-kernels, used by check.sh: it links WESL
+# entry modules that import from the package with the wesl compiler. Not distributed.
+[package]
+name = "evident-kernels-link-check"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.97.1"
+license = "LicenseRef-AGPL-3.0-only-with-takakazu-output-exception"
+publish = false
+
+[dependencies]
+evident-kernels = { path = "../../../crates/evident-kernels" }
+wesl = "=0.6.0"
