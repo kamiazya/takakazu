@@ -39,4 +39,8 @@ Not proven: that the AST semantics agree with rustc and with WGSL implementation
 
 ## Checks
 
-`bash experiments/crc16/check.sh` builds the proofs, prints their axioms (and fails if a lowering theorem uses `Lean.ofReduceBool`), generates `out/crc16.rs`, `out/crc16.wesl` and `out/vectors.txt`, compiles the Rust with rustc and validates the WESL with naga through `scripts/check-generated.sh` (with a shift by 32 that must be rejected), checks the Lean reference vectors against Python's `binascii.crc_hqx`, and runs the compiled Rust function on a fixed vector (bytes `52 4B 00 00 00 01`, CRC `0x1872`) and on the reference vectors. The WESL function is validated, not run.
+`bash experiments/crc16/check.sh` builds the proofs, prints their axioms (and fails if a lowering theorem uses `Lean.ofReduceBool`), generates `out/crc16.rs`, `out/crc16.wesl` and `out/vectors.txt`, compiles the Rust with rustc and validates the WESL with naga through `scripts/check-generated.sh` (with a shift by 32 that must be rejected), checks the Lean reference vectors against Python's `binascii.crc_hqx`, and runs the compiled Rust function on a fixed vector (bytes `52 4B 00 00 00 01`, CRC `0x1872`) and on the reference vectors. The WESL function is validated, not run. Finally it regenerates the crate into `out/crate` and fails if it differs from the committed `crates/crc16-ccitt-false/` (except the hand-written `Cargo.toml`), builds and tests that crate with cargo, and checks that `scripts/required-bump` refuses it with exit code 2, because its manifest has no layer fingerprints.
+
+## Crate
+
+`bash experiments/crc16/generate-crate.sh` writes every file of `crates/crc16-ccitt-false/` except `Cargo.toml`: `src/lib.rs` (`generate rust`, then a unit test for magic `0x524B`, id `1`, CRC `0x1872`), `crc16_ccitt_false.wgsl` (`generate wesl`) and `manifest.json` (`generate manifest`, the claims). Commit the result.

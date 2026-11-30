@@ -27,7 +27,9 @@ every bump that needs a release is printed as patch, so the version stays at 0.0
 Exits with code 1, printing nothing on standard output, when no layer fingerprint changed
 but the generated code did: the fingerprints missed a change (for example to a lowering
 that does not show on the probe operation list, or to text added outside the mapping
-layer), so the bump must be decided by hand. Exits with code 2 on bad usage or input.
+layer), so the bump must be decided by hand. Exits with code 2 on bad usage or input,
+including a manifest without layer fingerprints (no "layers" key), whose bump must also be
+decided by hand.
 """
 
 import hashlib
@@ -50,6 +52,8 @@ def layers(crate_dir):
     try:
         with open(path, encoding="utf-8") as f:
             manifest = json.load(f)
+        if isinstance(manifest, dict) and "layers" not in manifest:
+            fail(f"{path} has no layer fingerprints (no \"layers\" key); decide the bump by hand")
         return {name: layer["sha256"] for name, layer in manifest["layers"].items()}
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         fail(f"cannot read the layer fingerprints from {path}: {e}")
