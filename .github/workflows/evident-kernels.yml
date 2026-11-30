@@ -1,0 +1,101 @@
+name: evident-kernels
+
+on:
+  # Runs on every pull request so that it can be a required status check.
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "experiments/evident-kernels/**"
+      - ".github/workflows/evident-kernels.yml"
+      # The committed crate, which check.sh compares with the generator output.
+      - "crates/evident-kernels/**"
+      # The generators that generate-crate.sh runs, and their per-model crates, which
+      # compare-legacy.sh compares with.
+      - "experiments/integer-prng/**"
+      - "experiments/chip-word/**"
+      - "experiments/crc16/**"
+      - "crates/xorshift32/**"
+      - "crates/xorshift32-chip-word/**"
+      - "crates/crc16-ccitt-false/**"
+      - "scripts/check-generated.sh"
+      # The shared evidentc library and evident-std.
+      - "Evidentc/**"
+      - "Evidentc.lean"
+      - "lakefile.toml"
+      - "lean-toolchain"
+      - "lake-manifest.json"
+      - "std/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The MSRV of wesl 0.6.0, which the crate builds its WESL package with.
+  RUST_TOOLCHAIN: 1.97.1
+  # WGSL validator used by check.sh; bump the version here to change it.
+  NAGA_CLI_VERSION: 30.0.2
+  CARGO_HACK_VERSION: 0.6.46
+
+jobs:
+  check:
+    name: checks (layout, linking, generated crate, feature combinations, test vectors)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache elan and Lake build outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.elan
+            .lake
+            experiments/evident-kernels/.lake
+            experiments/integer-prng/.lake
+            experiments/chip-word/.lake
+            experiments/crc16/.lake
+          key: evident-kernels-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'experiments/*/lean-toolchain', 'experiments/*/lake-manifest.json') }}
+
+      - name: Install elan (toolchain from lean-toolchain)
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
+
+      - name: Cache naga-cli and cargo-hack
+        id: tools-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/tools
+          key: tools-${{ runner.os }}-naga-${{ env.NAGA_CLI_VERSION }}-hack-${{ env.CARGO_HACK_VERSION }}-rust-${{ env.RUST_TOOLCHAIN }}
+
+      - name: Install naga-cli and cargo-hack
+        run: |
+          if [ "${{ steps.tools-cache.outputs.cache-hit }}" != "true" ]; then
+            cargo install naga-cli --locked --version "$NAGA_CLI_VERSION" --root "$HOME/.local/tools"
+            cargo install cargo-hack --locked --version "$CARGO_HACK_VERSION" --root "$HOME/.local/tools"
+          fi
+          echo "$HOME/.local/tools/bin" >> "$GITHUB_PATH"
+
+      - name: Show tool versions
+        run: |
+          lean --version
+          rustc --version
+          cargo --version
+          cargo hack --version
+          naga --version
+          python3 --version
+
+      - name: Run checks
+        run: bash experiments/evident-kernels/check.sh

@@ -1,0 +1,29 @@
+name = "evident-kernels"
+defaultTargets = ["EvidentKernels", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib): the WESL package model
+# (Evidentc.Wesl.Package).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# The experiments whose kernels the package holds; only their libraries (the WGSL ASTs of
+# the kernels) are imported.
+[[require]]
+name = "integer-prng"
+path = "../integer-prng"
+
+[[require]]
+name = "chip-word"
+path = "../chip-word"
+
+[[require]]
+name = "crc16"
+path = "../crc16"
+
+[[lean_lib]]
+name = "EvidentKernels"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

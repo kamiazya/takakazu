@@ -1,0 +1,50 @@
+# evident-kernels
+
+Generate one crate, `crates/evident-kernels/`, that holds the kernels of several models, both as Rust modules and as the WESL package `evident_kernels`, and check that package against the WESL package model of the evidentc library (`Evidentc/Wesl/Package.lean`).
+
+## The crate
+
+| Model | Rust module (Cargo feature) | WESL module | Manifest |
+|---|---|---|---|
+| xorshift32 step, safe API, GPU host helper | `random::xorshift32` (`random`) | `src/shaders/random/xorshift32.wesl` | `manifests/random/xorshift32.json` |
+| xorshift32 chip word and state after 32 steps | `random::chip_word` (`random`) | `src/shaders/random/chip_word.wesl` | `manifests/random/chip_word.json` |
+| CRC-16/CCITT-FALSE over a magic and an id | `checksum::crc16_ccitt_false` (`checksum`) | `src/shaders/checksum/crc16_ccitt_false.wesl` | `manifests/checksum/crc16_ccitt_false.json` |
+
+A Rust user enables the features of the domains it needs. A shader author adds the package to the `wesl` compiler and imports single items:
+
+```rust
+let mut options = wesl::CompileOptions::default();
+options.dependencies = vec![&evident_kernels::shaders::PACKAGE];
+let wgsl = wesl::Compiler::new(options).compile("shaders/main.wesl")?.to_string();
+```
+
+```wgsl
+import evident_kernels::random::xorshift32::xorshift32_step;
+```
+
+The build script packages `src/shaders` with the `wesl` crate (version `=0.6.0`, MSRV 1.97.1); the package holds every module whatever the features. `shaders::PACKAGE` has the type `StaticPackage` of wesl-core 0.1.0, on which wesl 0.6 depends, so a consumer needs `wesl` 0.6 (tested with 0.6.0); a wesl version that depends on another wesl-core does not accept it.
+
+`bash experiments/evident-kernels/generate-crate.sh` writes every file of the crate except `Cargo.toml` (written by hand) and `Cargo.lock` (kept by cargo; both committed). It runs the generators of the per-model experiments (`experiments/integer-prng`, `experiments/chip-word`, `experiments/crc16`) through their own `generate-crate.sh` and moves their files into place. The Rust modules are copied unchanged. In each WESL module, `fn ` at the start of a line becomes `public fn `, because WESL lets another package import only a `public` declaration. In each manifest, the claim `wesl_output_validates`, which is about the per-model output without `public`, is replaced by two claims about the module as the crate ships it (`lake exe generate manifest`): `wesl_output_validates` (tested: naga on the module with `public` removed) and `wesl_package_links` (tested: linked with wesl 0.6.0 and validated with naga). The script also writes `src/lib.rs`, `src/random.rs`, `src/checksum.rs` and `build.rs`. `bash experiments/evident-kernels/compare-legacy.sh` lists, for every file of the per-model crates, where it is in this crate and whether it is copied unchanged, only gained `public`, or (for a manifest) differs only in those two claims. It fails on any other difference.
+
+The chip word is a model file of its own, `random/chip_word`, not part of `random/xorshift32`, as in `Evidentc.Wesl.emittedPackage`: it is a separate model with its own reference (`ChipWord.chips`) and claims. Its functions are straight-line programs that repeat the xorshift32 step inline and import nothing. Importing `xorshift32_step` instead would need function calls, which the WGSL AST semantics does not have, so the value theorems of the package model (`Evidentc.Wesl.link_eval`, `Evidentc.Wesl.strip_eval`) would not cover it.
+
+## The package model
+
+`EvidentKernels.kernelsPackage` is `Evidentc.Wesl.emittedPackage` on the WGSL ASTs that the generators print. `EvidentKernels.kernelsPackage_layout` proves that it satisfies the layout rule (`Evidentc.Wesl.Layout`), as an instance of `Evidentc.Wesl.emittedPackage_layout`.
+
+`EvidentKernels.Scan` reads WESL text into the package model. It is a scanner for a subset of WESL, not a parser, and nothing about it is proven. Its `#guard` fixtures check that it reads imports, declarations, visibility and references, and that the layout rule then rejects a wildcard import, an import of a non-public declaration, an entry point, a module-scope `var`, an `override`, an import cycle, a name both declared and imported, a file outside `<domain>/<model>.wesl`, an external import, a qualified reference and conditional translation. Exported names are the `public` declarations. References are approximated as the identifiers that name a declaration or an import of the module, so an unresolved name is left to the WESL and WGSL tools.
+
+## Checks
+
+`bash experiments/evident-kernels/check.sh` (Rust 1.97.1 or later, cargo-hack, naga-cli, network access to crates.io; the evident-kernels workflow runs it without `--exhaustive`). Every cargo command runs with `--locked`, against the committed `Cargo.lock` of the crate and of `link-check/`. It does the following:
+
+- builds the Lean library (the scanner fixtures and `kernelsPackage_layout`) and checks that the layout theorems depend on `propext` and `Quot.sound` only;
+- regenerates the crate into `out/crate`, adds the committed `Cargo.toml` and `Cargo.lock`, checks with `cargo metadata --locked` that the lockfile matches, and fails if the result differs from the committed crate;
+- runs `compare-legacy.sh`, and checks that it passes on a copy of the regenerated crate and rejects the same copy with a changed shift amount;
+- `lake exe generate layout crates/evident-kernels/src/shaders`: reads the package into the model, runs `checkLayout`, and requires that it equals `kernelsPackage` up to the function bodies and that each module file contains the printed text of its ASTs. Copies of the package with a wildcard import, an entry point or a function without `public` must be rejected;
+- validates each WESL module with naga once `public` is removed;
+- for each module, links the entry `lake exe generate entry <domain>/<model>` with the `wesl` compiler through the crate's `shaders::PACKAGE` (`link-check/`). The entry imports every exported name of the module and calls each one from a compute entry point. The check requires the link to keep as many package functions as `Evidentc.Wesl.Package.link`, and validates the linked WGSL with naga. An entry that imports a name the module does not declare must fail to link;
+- `cargo build` and `cargo test` of the crate, and `cargo hack test` with `--each-feature` and with `--all-features`;
+- runs the vector and oracle tests of the per-model experiments, unchanged, against the crate's modules: the xorshift32 reference sequences and oracle, the host helper (including the rejection of `&[u32]`), and the chip-word and CRC-16 reference vectors. With `--exhaustive` it also runs the checks over every nonzero `u32` and the full period from seed 1.
+
+The proofs, the mutation testing and the claims of each model are checked by the experiment of that model. The WESL functions are validated and linked, not run on a GPU. That the `wesl` compiler links as `Evidentc.Wesl.Package.link` does is tested only on the number of functions kept for these three entries.
