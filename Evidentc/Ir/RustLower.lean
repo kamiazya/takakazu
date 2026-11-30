@@ -1,4 +1,4 @@
-import Crc16.Ir
+import Evidentc.Ir
 import Evidentc.Target.Rust
 
 /-!
@@ -23,9 +23,7 @@ arguments, the Rust AST returns what the IR program returns (both `none` include
 same statement for its output, and `toRust?_ok_iff` says when it succeeds.
 -/
 
-namespace Crc16
-
-open Evidentc
+namespace Evidentc
 
 def Ir.Expr.toRust : Ir.Expr → Rust.Expr
   | .var n => .var n
@@ -44,7 +42,7 @@ def Ir.Program.toRust (name : String) (p : Ir.Program) : Rust.U32FnDef where
   body := p.body.map Ir.Stmt.toRust
   result := p.result.toRust
 
-theorem lookup_toRust (env : Rust.Env) (n : String) :
+theorem Ir.lookup_toRust (env : Rust.Env) (n : String) :
     Rust.Env.lookup env n = Ir.Env.lookup env n := by
   induction env with
   | nil => rfl
@@ -52,7 +50,7 @@ theorem lookup_toRust (env : Rust.Env) (n : String) :
     obtain ⟨m, mu, v⟩ := b
     simp only [Rust.Env.lookup, Ir.Env.lookup, ih]
 
-theorem set_toRust (env : Rust.Env) (n : String) (w : BitVec 32) :
+theorem Ir.set_toRust (env : Rust.Env) (n : String) (w : BitVec 32) :
     Rust.Env.set env n w = Ir.Env.set env n w := by
   induction env with
   | nil => rfl
@@ -63,7 +61,7 @@ theorem set_toRust (env : Rust.Env) (n : String) (w : BitVec 32) :
 theorem Ir.Expr.toRust_eval (env : Ir.Env) :
     ∀ e : Ir.Expr, e.checked = true → Rust.Expr.eval env e.toRust = Ir.Expr.eval env e
   | .var n, _ => by
-    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, lookup_toRust]
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, Ir.lookup_toRust]
   | .lit v, _ => by
     simp [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, v.isLt]
   | .xor a b, h => by
@@ -101,9 +99,9 @@ theorem Ir.Stmt.toRust_exec (env : Ir.Env) (s : Ir.Stmt) (h : s.expr.checked = t
     simp only [Ir.Stmt.toRust, Rust.Stmt.exec, Ir.Stmt.exec, e.toRust_eval env h]
   | assign n e =>
     simp only [Ir.Stmt.toRust, Rust.Stmt.exec, Ir.Stmt.exec, e.toRust_eval env h,
-      lookup_toRust, set_toRust]
+      Ir.lookup_toRust, Ir.set_toRust]
 
-theorem execStmts_toRust (ss : List Ir.Stmt) (h : ∀ s ∈ ss, s.expr.checked = true)
+theorem Ir.execStmts_toRust (ss : List Ir.Stmt) (h : ∀ s ∈ ss, s.expr.checked = true)
     (env : Ir.Env) : Rust.execStmts env (ss.map Ir.Stmt.toRust) = Ir.execStmts env ss := by
   induction ss generalizing env with
   | nil => rfl
@@ -122,7 +120,7 @@ theorem Ir.Program.toRust_eval (name : String) (p : Ir.Program) (h : p.checked =
   simp only [Rust.U32FnDef.eval, Ir.Program.eval, Ir.Program.toRust]
   split
   · show (Rust.execStmts (Ir.paramEnv p.params args) _ >>= _) = _
-    rw [execStmts_toRust _ h.1]
+    rw [Ir.execStmts_toRust _ h.1]
     cases Ir.execStmts (Ir.paramEnv p.params args) p.body with
     | none => rfl
     | some env => exact p.result.toRust_eval env h.2
@@ -158,4 +156,4 @@ theorem Ir.Program.toRust?_ok_iff (name : String) (p : Ir.Program) :
     rw [if_pos h]
     exact ⟨_, rfl⟩
 
-end Crc16
+end Evidentc

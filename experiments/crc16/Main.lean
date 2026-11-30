@@ -44,12 +44,12 @@ def vectorInputs : List (BitVec 32 × BitVec 32) :=
 -- Evidence names below must exist; the build fails if a theorem is renamed or removed.
 example := @crc16_check
 example := @crcProgram_eval
-example := @Ir.Program.toRust_eval
-example := @Ir.Program.toRust?_eval
-example := @Ir.Program.toRust?_ok_iff
-example := @Ir.Program.toWgsl_eval
-example := @Ir.Program.toWgsl?_eval
-example := @Ir.Program.toWgsl?_ok_iff
+example := @Crc16.Ir.Program.toRust_eval
+example := @Crc16.Ir.Program.toRust?_eval
+example := @Crc16.Ir.Program.toRust?_ok_iff
+example := @Crc16.Ir.Program.toWgsl_eval
+example := @Crc16.Ir.Program.toWgsl?_eval
+example := @Crc16.Ir.Program.toWgsl?_ok_iff
 example := @crcRust_eval
 example := @crcWgsl_eval
 

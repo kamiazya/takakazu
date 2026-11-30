@@ -7,6 +7,9 @@ import Evidentc.Target.Binary32
 import Evidentc.Target.Rust
 import Evidentc.Target.Wgsl
 import Evidentc.ContractTarget
+import Evidentc.Ir
+import Evidentc.Ir.RustLower
+import Evidentc.Ir.WgslLower
 
 /-!
 # evidentc
@@ -31,9 +34,15 @@ final public name is chosen). It holds what generators share regardless of their
   `f32` subsets, their semantics (on `BitVec 32`, and on an abstract `Binary32Ops`) and
   its printer;
 * `Evidentc.ContractTarget`: how each predicate of the contract language
-  (`EvidentStd.StatePred`) is represented in Rust and in WGSL.
+  (`EvidentStd.StatePred`) is represented in Rust and in WGSL;
+* `Evidentc.Ir` (namespace `Evidentc.Ir`): a straight-line IR over several `u32`
+  variables (`^`, `<<` and `>>` by constants), its `BitVec 32` semantics, and
+  `Ir.Program.checked`;
+* `Evidentc.Ir.RustLower` and `Evidentc.Ir.WgslLower`: its lowerings to the Rust and WGSL
+  ASTs, proven to preserve the value of every checked program on every list of arguments
+  (`Ir.Program.toRust_eval`, `Ir.Program.toWgsl_eval`).
 
-Lowerings from a model to a target AST stay with the generator that defines the model.
+Other lowerings from a model to a target AST stay with the generator that defines the model.
 
 It depends on Lean core and on evident-std (`EvidentStd`, in `std/`), which depends on
 Lean core only.

@@ -1,0 +1,19 @@
+import ChipWord
+#print axioms Evidentc.Ir.Program.toRust_eval
+#print axioms Evidentc.Ir.Program.toRust?_eval
+#print axioms Evidentc.Ir.Program.toRust?_ok_iff
+#print axioms Evidentc.Ir.Program.toWgsl_eval
+#print axioms Evidentc.Ir.Program.toWgsl?_eval
+#print axioms Evidentc.Ir.Program.toWgsl?_ok_iff
+#print axioms ChipWord.chips_vectors
+#print axioms ChipWord.chipWordProgram_checked
+#print axioms ChipWord.state32Program_checked
+#print axioms ChipWord.stepLoop
+#print axioms ChipWord.chipLoop
+#print axioms ChipWord.state32Program_eval
+#print axioms ChipWord.wAcc_eq_chips
+#print axioms ChipWord.chipWordProgram_eval
+#print axioms ChipWord.state32Rust_eval
+#print axioms ChipWord.state32Wgsl_eval
+#print axioms ChipWord.chipWordRust_eval
+#print axioms ChipWord.chipWordWgsl_eval

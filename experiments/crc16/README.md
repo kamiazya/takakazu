@@ -10,7 +10,7 @@ The six bytes are the low 16 bits of `magic`, then the 32 bits of `id`, both big
 
 ## Straight-line IR
 
-The kernel is written in a small IR for straight-line programs over several named `u32` variables (`Crc16/Ir.lean`): parameters, `decl v e` and `assign v e` statements, and a result expression. Expressions are variables, 32-bit literals, `a ^ b`, and `a << k` and `a >> k` by constants. Masking and bit tests are written with shifts. The semantics is `BitVec 32`.
+The kernel is written in a small IR for straight-line programs over several named `u32` variables (`Evidentc.Ir`, in `Evidentc/Ir.lean` of the shared evidentc library, with its lowerings in `Evidentc/Ir/`): parameters, `decl v e` and `assign v e` statements, and a result expression. Expressions are variables, 32-bit literals, `a ^ b`, and `a << k` and `a >> k` by constants. Masking and bit tests are written with shifts. The semantics is `BitVec 32`.
 
 `Ir.Program.checked` requires every shift amount to be below 32 and the left operand of every shift to read a variable (so that no shift is a WGSL const-expression). The lowerings to the shared Rust and WGSL ASTs (`Evidentc.Rust.U32FnDef`, `Evidentc.Wgsl.U32FnDef`) are checked with it, and proven for every checked program and every list of arguments:
 
@@ -21,6 +21,8 @@ theorem Ir.Program.toRust_eval (name : String) (p : Ir.Program) (h : p.checked =
 theorem Ir.Program.toWgsl_eval (name : String) (p : Ir.Program) (h : p.checked = true)
     (args : List (BitVec 32)) : (p.toWgsl name).eval args = p.eval args
 ```
+
+`Crc16/Kernel.lean` restates these and the checked-lowering theorems as `Crc16.Ir.Program.toRust_eval` and so on, the names that the crate's manifest cites.
 
 ## Reference and equivalence
 

@@ -1,4 +1,4 @@
-import Crc16.Ir
+import Evidentc.Ir
 import Std.Tactic.BVDecide
 
 /-!
@@ -22,6 +22,8 @@ the Lean compiler through `Lean.ofReduceBool`.
 -/
 
 namespace Crc16
+
+open Evidentc
 
 /-! ## Reference -/
 
@@ -112,17 +114,6 @@ def stepU32 (c b : BitVec 32) : BitVec 32 :=
   (((c <<< 24) >>> 16) ^^^ ((x <<< 28) >>> 16)) ^^^ ((x <<< 5) ^^^ x)
 
 open Ir in
-theorem execStmts_append (env : Env) (l₁ l₂ : List Stmt) :
-    execStmts env (l₁ ++ l₂) = (execStmts env l₁).bind (execStmts · l₂) := by
-  induction l₁ generalizing env with
-  | nil => rfl
-  | cons s l₁ ih =>
-    simp only [List.cons_append, execStmts, Option.bind_eq_bind]
-    cases Stmt.exec env s with
-    | none => rfl
-    | some env' => exact ih env'
-
-open Ir in
 /-- The environment after `c` is declared. -/
 def env0 (c magic id : BitVec 32) : Env := [("c", true, c), ("magic", false, magic), ("id", false, id)]
 
@@ -170,7 +161,7 @@ theorem crcProgram_eval_stepU32 (magic id : BitVec 32) :
         (byteOf id 0)) (byteOf id 8)) (byteOf id 16)) (byteOf id 24)) := by
   have h0 : Ir.execStmts (Ir.paramEnv ["magic", "id"] [magic, id]) [.decl "c" (.lit 0xFFFF)] =
       some (env0 0xFFFF magic id) := rfl
-  simp only [crcProgram, Ir.Program.eval, execStmts_append, h0, Option.some_bind,
+  simp only [crcProgram, Ir.Program.eval, Ir.execStmts_append, h0, Option.some_bind,
     byteStmts_first, byteStmts_next, byteExpr_env0, byteExpr_env1_magic, byteExpr_env1_id,
     Option.map_some', Option.bind_eq_bind]
   rfl
