@@ -21,6 +21,8 @@ Prints one word on standard output and the reason on standard error:
   none, with identical generated code        none
 
 When VERSION is below 1.0.0, a breaking change (major) is printed as minor.
+When VERSION is 0.0.x (a public preview, used until the project has its final public name),
+every bump that needs a release is printed as patch, so the version stays at 0.0.x.
 
 Exits with code 1, printing nothing on standard output, when no layer fingerprint changed
 but the generated code did: the fingerprints missed a change (for example to a lowering
@@ -75,6 +77,7 @@ def main(argv):
     if not m:
         fail(f"VERSION must be MAJOR.MINOR.PATCH, got {version!r}")
     pre_1_0 = int(m.group(1)) == 0
+    preview = pre_1_0 and int(m.group(2)) == 0
     for d in (old_dir, new_dir):
         if not os.path.isdir(d):
             fail(f"not a directory: {d}")
@@ -99,6 +102,9 @@ def main(argv):
         fail("no layer fingerprint changed but the generated code did; decide the bump by hand", 1)
     else:
         bump, reason = "none", "no layer changed and the generated code is identical"
+    if preview and bump != "none":
+        reason += f"; version {version} is a 0.0.x preview, so every release is a patch bump"
+        bump = "patch"
     print(reason, file=sys.stderr)
     print(bump)
 
