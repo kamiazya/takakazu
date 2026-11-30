@@ -15,8 +15,11 @@ the contract (`stepContract`) on one side and the emitted text on the other.
 
 * Rust step: the model is lowered to the core IR (`IntegerPrng.Ir.lower`), the IR to a
   Rust AST (`IntegerPrng.Ir.Program.toRust`, checked by `IntegerPrng.rustStepOf`), and
-  the AST is printed by `IntegerPrng.Rust.FnDef.print` through its templates. The
-  function body is printed from the AST; only the doc comment line is a template here.
+  the AST is printed by `Takakazu.Rust.FnDef.print` through its templates. The Rust AST
+  and its printer come from the shared library (`Takakazu.Target.Rust`), but they are
+  part of this generator's mapping all the same: a change to a printer template changes
+  the output. The function body is printed from the AST; only the doc comment line is a
+  template here.
 * Rust API, Rust host helper and WESL: templates with `$` placeholders. WESL is still
   produced from one template per operation.
 * Contract predicates: their Rust type and their WESL text.
@@ -92,15 +95,20 @@ def mappingProbeRust : Rust.FnDef := (Ir.lower mappingProbe).toRust "xorshift32_
 
 * the lowerings, as their output on `mappingProbe`: the IR program (`reprStr`), the Rust
   AST (`reprStr`) and the printed Rust function;
-* the Rust printer rules: every printer template and the token of every operator and
-  type;
+* the Rust printer rules of the shared library (`Takakazu.Rust`): every printer template
+  and the token of every operator and type;
 * the remaining fixed text: Rust step doc line and step template, Rust API and host
   templates, WESL templates, and the Rust and WESL text of every contract predicate.
 
 The lowerings are covered through a probe, not through their source: a change that
 alters their output only on operation lists unlike `mappingProbe` (for example only for
 some shift amounts) would not change this text. Their meaning is fixed by proof
-(`IntegerPrng.Ir.eval_lower`, `IntegerPrng.rustStepOf_eval`). -/
+(`IntegerPrng.Ir.eval_lower`, `IntegerPrng.rustStepOf_eval`).
+
+`reprStr` prints fully qualified constructor names, which also name the operator and type
+sections, so the text records the namespace of the IR and of the Rust AST: moving either
+to another namespace changes this text and its fingerprint even if nothing printed
+changes. -/
 def mappingText : String :=
   let sec (name body : String) := s!"## {name}\n{body}\n"
   String.join [
@@ -285,10 +293,10 @@ def claims : List Claim := [
   ⟨"ir_lowering_exact", .proven, "IntegerPrng.Ir.eval_lower",
     "for every operation list, the core IR program lowered from it computes evalOps on every 32-bit input; no bound on the shifts is needed"⟩,
   ⟨"rust_ast_denotes_model", .proven, "IntegerPrng.rustStepOf_eval, IntegerPrng.rustStepOf_ok_iff, IntegerPrng.xorshift32Rust_eval",
-    "for every operation list whose shifts are all below 32, the checked lowering succeeds and the Rust AST it produces returns evalOps on every input under the semantics IntegerPrng.Rust.FnDef.eval; for xorshift32 it returns IntegerPrng.step. Lists with a shift of 32 or more are refused"⟩,
+    "for every operation list whose shifts are all below 32, the checked lowering succeeds and the Rust AST it produces returns evalOps on every input under the semantics Takakazu.Rust.FnDef.eval; for xorshift32 it returns IntegerPrng.step. Lists with a shift of 32 or more are refused"⟩,
   ⟨"rust_semantics_faithful", .assumed, "Rust reference",
-    "IntegerPrng.Rust.FnDef.eval agrees with rustc on the emitted subset: u32 xor, u32 << and >> by a constant below 32 (logical shifts), let mut, compound assignment, tail expression"⟩,
-  ⟨"rust_printer_faithful", .assumed, "none: IntegerPrng.Rust.FnDef.print is not proven to print text that parses back to the same AST",
+    "Takakazu.Rust.FnDef.eval agrees with rustc on the emitted subset: u32 xor, u32 << and >> by a constant below 32 (logical shifts), let mut, compound assignment, tail expression"⟩,
+  ⟨"rust_printer_faithful", .assumed, "none: Takakazu.Rust.FnDef.print is not proven to print text that parses back to the same AST",
     "the printed Rust step is the AST that the proofs are about; check.sh only checks that rustc parses and type-checks the printed files"⟩,
   ⟨"rust_output_parses", .tested, "check.sh: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`, `generate rust-api` and `generate rust-host`",
     "the emitted Rust files parse and type-check without warnings on the rustc used"⟩,

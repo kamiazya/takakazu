@@ -1,10 +1,12 @@
 /-!
-# A Rust AST for the subset the generator emits, its semantics and its printer
+# A Rust AST for a small `u32` subset, its semantics and its printer
 
-The AST covers exactly what the generated `xorshift32_step` uses: a function with one
-`u32` parameter and a `u32` result, `let mut` bindings, compound assignments such as
-`x ^= e`, the binary operators `^`, `<<` and `>>`, variables and integer literals, and a
-tail expression.
+A typed target for generators that emit Rust. The AST covers a small subset of Rust: a
+function with one `u32` parameter and a `u32` result, `let mut` bindings, compound
+assignments such as `x ^= e`, the binary operators `^`, `<<` and `>>`, variables and
+integer literals, and a tail expression. It grows only when a generator needs more.
+Lowerings from a model to this AST, and the proofs that they preserve the model's
+meaning, belong to the generator that defines the model.
 
 ## Semantics
 
@@ -21,22 +23,24 @@ What the semantics assumes about Rust (from the Rust reference, not proven here)
   semantics returns `none` for it, so a theorem that concludes `some` also shows that
   no such shift is evaluated;
 * an integer literal denotes its value; a literal of `2^32` or more is not given a value.
-  The right operand of a shift is an untyped integer literal in the emitted code (rustc
-  infers `i32`); its value is below 32 whenever the semantics gives a result;
+  When the right operand of a shift is an integer literal, it is untyped in the printed
+  code (rustc infers `i32`); its value is below 32 whenever the semantics gives a result;
 * reading a variable reads the innermost binding with that name; a compound assignment
   needs a mutable binding.
 
 Types are not checked beyond this: the semantics does not model a Rust type checker.
-Whether the printed text parses and type-checks is checked by running rustc on it
-(`check.sh`), not proven.
+Whether printed text parses and type-checks is not proven here; a generator that uses
+this AST checks it by running rustc on its output.
 
 ## Printer
 
 `FnDef.print` turns the AST into Rust source through the templates below. The printer
 is not proven to produce text that parses to the same AST.
+
+This module depends on Lean core only.
 -/
 
-namespace IntegerPrng.Rust
+namespace Takakazu.Rust
 
 inductive Ty where
   | u32
@@ -178,4 +182,4 @@ def FnDef.print (f : FnDef) : String :=
 #guard fill "$a-$ab-$b" [("a", "$b"), ("ab", "X")] = "$b-X-$b"
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3)"
 
-end IntegerPrng.Rust
+end Takakazu.Rust
