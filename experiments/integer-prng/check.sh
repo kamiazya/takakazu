@@ -3,8 +3,9 @@
 # Exit code 0 means every check passed. On the first failure, print which check
 # failed and exit with a nonzero code.
 #
-# Default: proofs, code generation, the Lean reference sequences, differential and
-# property tests against the Lean oracle, layer fingerprints, the generated host helper,
+# Default: proofs, code generation, rustc on every emitted Rust file, the Lean reference
+# sequences, differential and property tests against the Lean oracle, layer fingerprints,
+# the generated host helper,
 # and mutation testing of those tests (including which layer fingerprints each mutant
 # changes).
 # --exhaustive: additionally run the checks that enumerate all 2^32 states
@@ -59,19 +60,36 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms: $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -c 'depends on axioms')" -ne 2 ]; then
-  echo "expected axiom reports for 2 theorems" >&2
+if [ "$(echo "$axioms" | grep -c 'depends on axioms')" -ne 8 ]; then
+  echo "expected axiom reports for 8 theorems" >&2
+  exit 1
+fi
+# Only the bv_decide proofs may trust the compiler (Lean.ofReduceBool).
+if echo "$axioms" | grep -v -e "^'IntegerPrng.step_injective'" -e "^'IntegerPrng.step_ne_zero'" \
+  | grep -q 'Lean.ofReduceBool'; then
+  echo "a lowering theorem depends on Lean.ofReduceBool" >&2
   exit 1
 fi
 
-step "code generation (rust, rust-api, wesl, manifest)"
+step "code generation (rust, rust-api, rust-host, wesl, manifest)"
 mkdir -p out
 lake exe generate rust > out/xorshift32.rs
 lake exe generate rust-api > out/xorshift32_api.rs
+lake exe generate rust-host > out/xorshift32_host.rs
 lake exe generate wesl > out/xorshift32.wesl
 lake exe generate manifest > out/manifest.json
-for f in out/xorshift32.rs out/xorshift32_api.rs out/xorshift32.wesl out/manifest.json; do
+for f in out/xorshift32.rs out/xorshift32_api.rs out/xorshift32_host.rs out/xorshift32.wesl out/manifest.json; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+
+step "rustc parses and compiles every emitted Rust file (printed from the Rust AST)"
+# A full library build, not --emit=metadata: rustc's deny-by-default arithmetic_overflow
+# lint, which rejects a constant shift of 32 or more on u32 (an assumption of the Rust
+# AST semantics), runs only when MIR is built.
+for name in xorshift32 xorshift32_api xorshift32_host; do
+  rustc --edition=2021 --crate-type lib -Dwarnings --crate-name "$name" \
+    "out/$name.rs" -o "out/lib$name.rlib"
+  echo "out/$name.rs: rustc --crate-type lib -Dwarnings ok"
 done
 
 step "layer fingerprints: manifest, generate fingerprints and sha256sum agree"
@@ -87,11 +105,7 @@ while read -r name hash; do
 done < out/fingerprints.txt
 [ "$layers" -eq 3 ] || { echo "expected 3 layers, got $layers" >&2; exit 1; }
 
-step "host helper: generate rust-host compiles and enforces NonZeroU32"
-lake exe generate rust-host > out/xorshift32_host.rs
-rustc --edition=2021 --crate-type lib -Dwarnings --crate-name xorshift32_host \
-  out/xorshift32_host.rs -o out/libxorshift32_host.rlib
-echo "rustc --crate-type lib -Dwarnings: ok"
+step "host helper: generate rust-host enforces NonZeroU32"
 rustc --edition=2021 -Dwarnings host_cpu.rs --extern xorshift32_host=out/libxorshift32_host.rlib -o out/host_cpu
 ./out/host_cpu
 set +e

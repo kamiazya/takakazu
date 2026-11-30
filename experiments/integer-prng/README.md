@@ -12,6 +12,37 @@ def xorshift32 : List Op := [.xorShl 13, .xorShr 17, .xorShl 5]
 theorem step_injective (a b : BitVec 32) (h : step a = step b) : a = b
 ```
 
+## From the model to Rust: core IR, Rust AST, printer
+
+The Rust step is not built from text templates. The generator lowers the model in two typed steps and prints only at the end:
+
+1. model to core IR (`IntegerPrng/Ir.lean`): each operation becomes an instruction `x := x ^ (x << k)` or `x := x ^ (x >> k)` on a 32-bit word, with `BitVec 32` semantics;
+2. core IR to Rust AST (`IntegerPrng/RustLower.lean`): a function with one `u32` parameter, `let mut x = state;`, one `x ^= x << k;` or `x ^= x >> k;` per instruction, and the tail expression `x`. The lowering `rustStepOf` is checked: it refuses a model with a shift of 32 or more;
+3. Rust AST to text (`IntegerPrng/Rust.lean`): a small printer with one template per construct.
+
+The Rust AST covers exactly the subset the generator emits and has its own semantics on `BitVec 32` (`IntegerPrng.Rust.FnDef.eval`). It models Rust `u32` arithmetic: `^` is xor, `<<` and `>>` by an amount below 32 are logical shifts, and a shift by 32 or more has no value, because rustc rejects such a constant shift on `u32`. Both lowerings are proven for every operation list, not only for `xorshift32`:
+
+```lean
+-- The core IR program has the model's semantics.
+theorem Ir.eval_lower (ops : List Op) (x : BitVec 32) :
+    (lower ops).eval x = evalOps ops x
+
+-- Whenever the checked lowering succeeds, the Rust AST returns the model's value.
+theorem rustStepOf_eval (ops : List Op) (f : FnDef) (hf : rustStepOf ops = .ok f)
+    (x : BitVec 32) : f.eval x = some (evalOps ops x)
+
+-- It succeeds exactly when every shift is below 32.
+theorem rustStepOf_ok_iff (ops : List Op) :
+    (∃ f, rustStepOf ops = .ok f) ↔ ∀ op ∈ ops, op.shift < 32
+
+-- The instance for the published model.
+theorem xorshift32Rust_eval (x : BitVec 32) : xorshift32Rust.eval x = some (step x)
+```
+
+Two links in this chain are not proven: that the AST semantics agrees with rustc on this subset (taken from the Rust reference), and that the printer prints text that rustc parses back to the same AST. `check.sh` compiles every emitted Rust file with rustc, and the oracle tests below compare the compiled code with the model.
+
+The doc comments and the safe API and host helper around the step are fixed text in the generator. The WESL step is still produced from one template per operation.
+
 Generated Rust:
 
 ```rust
@@ -79,7 +110,7 @@ The generated code depends on three layers, and the manifest records a SHA-256 f
 
 - model: `reprStr` of the operation list `xorshift32`;
 - contract: `reprStr` of `stepContract`;
-- mapping: the templates that turn operations and contract predicates into Rust, the Rust host helper and WESL (`mappingText` in `Main.lean`).
+- mapping: everything the generator adds between the model and contract and the output (`mappingText` in `Main.lean`). For the lowerings, which are functions rather than text, it contains their output on a fixed probe operation list with one operation of each kind: the core IR, the Rust AST (`reprStr`) and the printed function. It also contains every Rust printer template and token, and the remaining fixed text: the Rust doc lines, the safe API and host helper templates, the WESL templates, and the Rust and WESL text of each contract predicate. A change to a lowering that shows only on operation lists unlike the probe would not change this fingerprint; the meaning of the lowerings is fixed by the theorems above instead.
 
 `lake exe generate layer NAME` prints the canonical text of a layer and `lake exe generate fingerprints` prints the three digests. SHA-256 is implemented in `Main.lean`, because Lean 4.19 core has none; this keeps the manifest self-contained. The implementation is checked against FIPS 180-4 test vectors at build time, and `check.sh` recomputes every fingerprint from `generate layer` with `sha256sum`.
 
@@ -113,7 +144,11 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 |---|---|---|
 | The step is injective on 32-bit states | proven | `step_injective` (bv_decide; trusts the `Lean.ofReduceBool` axiom) |
 | Zero maps to zero; a nonzero state never becomes zero | proven | `step_zero`, `step_ne_zero` |
-| Rust and WGSL `u32` shift and xor match `BitVec 32` | assumed | target language rules |
+| The core IR lowered from any operation list has the model's semantics | proven | `Ir.eval_lower` |
+| For any operation list with shifts below 32, the Rust AST from the checked lowering returns the model's value on every input; for `xorshift32` it returns `step` | proven | `rustStepOf_eval`, `rustStepOf_ok_iff`, `xorshift32Rust_eval` (semantics `Rust.FnDef.eval`) |
+| The Rust AST semantics agrees with rustc on the emitted subset (`u32` xor, shifts by constants below 32, `let mut`, compound assignment) | assumed | Rust reference |
+| The printed Rust is the AST the proofs are about | assumed | not proven; rustc compiles every emitted Rust file (`check.sh`) |
+| WGSL `u32` shift and xor match `BitVec 32` | assumed | WGSL rules; the WESL step is produced from templates |
 | From seed 1, the period is exactly 2³² − 1 | tested | `period_cpu.rs`, iterating every state on the CPU (`check.sh --exhaustive`) |
 | CPU output sequence equals the Lean reference | tested | 1024 outputs from seeds 1, 42 and 0xdeadbeef |
 | The generated Rust step equals the Lean model (the oracle) | tested | `oracle_cpu.rs` on 64 boundary inputs and 100000 splitmix64 inputs from seed 20240601; other inputs are not checked by default |
@@ -141,6 +176,10 @@ mkdir -p out
 lake exe generate rust > out/xorshift32.rs
 lake exe generate wesl > out/xorshift32.wesl
 lake exe generate manifest > out/manifest.json
+
+# Every emitted Rust file must compile as a library without warnings. A full build, not
+# --emit=metadata: rustc's check for constant shifts of 32 or more on u32 runs only then.
+rustc --edition=2021 --crate-type lib -Dwarnings out/xorshift32.rs -o out/libxorshift32.rlib
 
 # Layer fingerprints: each must equal the manifest's `layers` entry
 lake exe generate fingerprints
