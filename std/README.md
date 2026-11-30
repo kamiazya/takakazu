@@ -8,9 +8,11 @@ model proves to discharge its contract. It also defines the assurance model
 refuted) and their partial order, how the status and assumptions of a conclusion follow
 from its premises, and the check of a set of claims against a requirement profile. A
 conclusion can have several independent supports (for example a proof under named
-assumptions and a test on a stated range); a requirement is checked against each of them,
-and adding a support never turns a met requirement into an unmet one. Its Lean namespace
-is `EvidentStd`.
+assumptions and a test on a stated range); a requirement is met when one of them meets it
+and none of them is refuted. Adding a support that is not refuted never turns a met
+requirement into an unmet one; adding a refuted support makes every requirement on that
+conclusion unmet, since a refutation is evidence that the conclusion is false. Its Lean
+namespace is `EvidentStd`.
 
 It depends on Lean core only. It does not depend on mathlib, so that integer models stay
 light, and it does not depend on the generator. How each predicate is represented in a

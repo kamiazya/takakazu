@@ -1,4 +1,5 @@
 import IntegerPrng
+import EvidentStd.Assurance
 #print axioms IntegerPrng.step_injective
 #print axioms IntegerPrng.step_ne_zero
 #print axioms IntegerPrng.Ir.eval_lower
@@ -13,3 +14,19 @@ import IntegerPrng
 #print axioms IntegerPrng.wgslStepOf_eval
 #print axioms IntegerPrng.wgslStepOf_ok_iff
 #print axioms IntegerPrng.xorshift32Wgsl_eval
+#print axioms EvidentStd.Assurance.deriveSupports_le
+#print axioms EvidentStd.Assurance.deriveSupports_refuted
+#print axioms EvidentStd.Assurance.mem_addSupports
+#print axioms EvidentStd.Assurance.combine_mem_deriveSupports
+#print axioms EvidentStd.Assurance.deriveSupports_ofClaim
+#print axioms EvidentStd.Assurance.SupportRequirement.Meets.mono
+#print axioms EvidentStd.Assurance.deriveSupports_no_silent_weakening
+#print axioms EvidentStd.Assurance.SupportRequirement.holds_iff
+#print axioms EvidentStd.Assurance.checkSupports_eq_nil_iff
+#print axioms EvidentStd.Assurance.mem_checkSupports
+#print axioms EvidentStd.Assurance.not_satisfied_of_refuted
+#print axioms EvidentStd.Assurance.checkSupports_addSupports_refuted
+#print axioms EvidentStd.Assurance.Extended.addSupports
+#print axioms EvidentStd.Assurance.SupportRequirement.Satisfied.mono
+#print axioms EvidentStd.Assurance.checkSupports_mono
+#print axioms EvidentStd.Assurance.deriveSupports_mono

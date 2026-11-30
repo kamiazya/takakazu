@@ -69,7 +69,7 @@ step "lake build of the shared evidentc library alone (repository root, no mathl
 step "lake build (checks the proofs)"
 lake build
 
-step "axioms of the main theorems"
+step "axioms of the main theorems and of the assurance model of evident-std"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
 if echo "$axioms" | grep -q sorryAx; then
@@ -82,8 +82,8 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms: $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -c 'depends on axioms')" -ne 14 ]; then
-  echo "expected axiom reports for 14 theorems" >&2
+if [ "$(echo "$axioms" | grep -cE 'depends on axioms|does not depend on any axioms')" -ne 30 ]; then
+  echo "expected axiom reports for 30 theorems" >&2
   exit 1
 fi
 # Only the bv_decide proofs may trust the compiler (Lean.ofReduceBool).

@@ -408,15 +408,21 @@ The two ways of combining evidence are kept apart:
 * *any one support suffices* (independent evidence): the supports are kept side by side
   in a list (`Conclusion.addSupports`); they are never merged into one status.
 
-A requirement (`SupportRequirement`) is met by a conclusion when one of its supports
-reaches the required status and rests on no assumption outside the requirement's
-`allowed` list (`SupportRequirement.Meets`).
+A requirement (`SupportRequirement`) is met by a conclusion when none of its supports is
+refuted and one of them reaches the required status and rests on no assumption outside
+the requirement's `allowed` list (`SupportRequirement.Meets`). The check fails closed on
+refutation: a refuted support is evidence that the conclusion is false, so no other
+support can outweigh it. This includes a refuted derived support, which comes from a
+refuted support of a premise.
 
 What is proven, by theorem:
 
-* adding supports never turns "met" into "unmet": `SupportRequirement.Satisfied.mono`,
-  `checkSupports_mono`, `Extended.addSupports`, and for derived conclusions
-  `deriveSupports_mono`;
+* adding supports that are not refuted never turns "met" into "unmet":
+  `SupportRequirement.Satisfied.mono`, `checkSupports_mono`, `Extended.addSupports`;
+  adding supports to premises never removes a derived support (`deriveSupports_mono`);
+* security, fail closed: a conclusion with a refuted support meets no requirement
+  (`not_satisfied_of_refuted`), so adding a refuted support makes every requirement on
+  that conclusion unmet (`checkSupports_addSupports_refuted`);
 * no derived support is stronger than the support it takes from any premise
   (`deriveSupports_le`), so a derived support meets a requirement only if every premise
   has a support that meets it (`deriveSupports_no_silent_weakening`), and every support
@@ -428,10 +434,7 @@ What is proven, by theorem:
 * the check is sound and complete: `checkSupports_eq_nil_iff`, `mem_checkSupports`.
 
 What the model does not contain: as with claims, whether a support's evidence is what its
-status says, and the meaning of its scope. The check does not reject a conclusion that
-has a refuted support next to one that meets the requirement: a refuted support stays in
-the list, where it can be read, but a refuted derived support only says that one
-derivation failed, not that the conclusion is false.
+status says, and the meaning of its scope.
 -/
 
 /-- One support of a conclusion: a status, its evidence, its scope (what exactly it
@@ -632,15 +635,17 @@ theorem deriveSupports_no_silent_weakening {e sc : String} {ps : List Conclusion
 abbrev SupportProfile := List SupportRequirement
 
 /-- `r` is satisfied by `cs`: the conclusion of `cs` with id `r.conclusion` (the first)
-exists and one of its supports meets `r`. -/
+exists, none of its supports is refuted (fail closed), and one of its supports meets
+`r`. -/
 def SupportRequirement.Satisfied (cs : List Conclusion) (r : SupportRequirement) : Prop :=
-  ∃ c, cs.find? (·.id == r.conclusion) = some c ∧ ∃ s ∈ c.supports, r.Meets s
+  ∃ c, cs.find? (·.id == r.conclusion) = some c ∧
+    (∀ s ∈ c.supports, s.status ≠ .refuted) ∧ ∃ s ∈ c.supports, r.Meets s
 
 /-- The computable form of `SupportRequirement.Satisfied`. -/
 def SupportRequirement.holds (cs : List Conclusion) (r : SupportRequirement) : Bool :=
   match cs.find? (·.id == r.conclusion) with
   | none => false
-  | some c => c.supports.any r.meets
+  | some c => c.supports.all (·.status != .refuted) && c.supports.any r.meets
 
 theorem SupportRequirement.holds_iff (cs : List Conclusion) (r : SupportRequirement) :
     r.holds cs = true ↔ r.Satisfied cs := by
@@ -648,6 +653,16 @@ theorem SupportRequirement.holds_iff (cs : List Conclusion) (r : SupportRequirem
   cases cs.find? (·.id == r.conclusion) with
   | none => simp
   | some c => simp [SupportRequirement.meets_iff]
+
+/-- Security, fail closed: a conclusion with a refuted support satisfies no requirement,
+whatever its other supports. -/
+theorem not_satisfied_of_refuted {cs : List Conclusion} {r : SupportRequirement}
+    {c : Conclusion} {s : Support} (hc : cs.find? (·.id == r.conclusion) = some c)
+    (hs : s ∈ c.supports) (hr : s.status = .refuted) : ¬ r.Satisfied cs := by
+  rintro ⟨d, hd, hno, _⟩
+  rw [hc] at hd
+  cases hd
+  exact hno s hs hr
 
 /-- Check the conclusions `cs` against the profile `p`: the requirements of `p` that `cs`
 does not satisfy, in the order of `p`. The profile is met exactly when this is empty. -/
@@ -669,45 +684,69 @@ theorem checkSupports_eq_nil_iff {cs : List Conclusion} {p : SupportProfile} :
   · intro h r hr
     exact (mem_checkSupports.1 hr).2 (h r (mem_checkSupports.1 hr).1)
 
+/-- Security, fail closed: adding a refuted support to a conclusion makes every
+requirement on it unmet (the conclusion is the first with its id). -/
+theorem checkSupports_addSupports_refuted {cs ds : List Conclusion} {c : Conclusion}
+    {ss : List Support} {s : Support} {p : SupportProfile} {r : SupportRequirement}
+    (hpre : ∀ d ∈ cs, d.id ≠ c.id) (hs : s ∈ ss) (hr : s.status = .refuted) (hrp : r ∈ p)
+    (hrc : r.conclusion = c.id) : r ∈ checkSupports (cs ++ c.addSupports ss :: ds) p := by
+  have hnone : cs.find? (·.id == r.conclusion) = none :=
+    List.find?_eq_none.2 fun d hd => by simpa [hrc] using hpre d hd
+  have hfind : (cs ++ c.addSupports ss :: ds).find? (·.id == r.conclusion) =
+      some (c.addSupports ss) := by
+    rw [hrc] at hnone ⊢
+    simp [List.find?_append, hnone, List.find?_cons, Conclusion.addSupports]
+  exact mem_checkSupports.2
+    ⟨hrp, not_satisfied_of_refuted hfind (mem_addSupports.2 (.inr hs)) hr⟩
+
 /-- `Extended cs cs'`: `cs'` lists the same ids in the same order as `cs`, each with every
-support it had in `cs` and possibly more. -/
+support it had in `cs` and possibly more, none of them refuted: every refuted support of
+`cs'` was already in `cs`. -/
 inductive Extended : List Conclusion → List Conclusion → Prop
   | nil : Extended [] []
   | cons {c c' : Conclusion} {cs cs' : List Conclusion} :
-      c.id = c'.id → (∀ s ∈ c.supports, s ∈ c'.supports) → Extended cs cs' →
+      c.id = c'.id → (∀ s ∈ c.supports, s ∈ c'.supports) →
+      (∀ s ∈ c'.supports, s.status = .refuted → s ∈ c.supports) → Extended cs cs' →
       Extended (c :: cs) (c' :: cs')
 
 theorem Extended.refl : (cs : List Conclusion) → Extended cs cs
   | [] => .nil
-  | _ :: cs => .cons rfl (fun _ h => h) (Extended.refl cs)
+  | _ :: cs => .cons rfl (fun _ h => h) (fun _ h _ => h) (Extended.refl cs)
 
-/-- Adding independent supports to one conclusion of a list extends the list. -/
-theorem Extended.addSupports (cs ds : List Conclusion) (c : Conclusion) (ss : List Support) :
+/-- Adding independent supports that are not refuted to one conclusion of a list extends
+the list. -/
+theorem Extended.addSupports (cs ds : List Conclusion) (c : Conclusion) (ss : List Support)
+    (hss : ∀ s ∈ ss, s.status ≠ .refuted) :
     Extended (cs ++ c :: ds) (cs ++ c.addSupports ss :: ds) := by
   induction cs with
   | nil =>
-    exact .cons rfl (fun _ h => mem_addSupports.2 (.inl h)) (Extended.refl ds)
-  | cons _ _ ih => exact .cons rfl (fun _ h => h) ih
+    refine .cons rfl (fun _ h => mem_addSupports.2 (.inl h)) (fun s h hr => ?_)
+      (Extended.refl ds)
+    rcases mem_addSupports.1 h with h | h
+    · exact h
+    · exact absurd hr (hss s h)
+  | cons _ _ ih => exact .cons rfl (fun _ h => h) (fun _ h _ => h) ih
 
 theorem SupportRequirement.Satisfied.mono {cs cs' : List Conclusion} {r : SupportRequirement}
     (hx : Extended cs cs') (h : r.Satisfied cs) : r.Satisfied cs' := by
   induction hx with
   | nil => exact h
-  | @cons c c' _ _ hid hsub _ ih =>
+  | @cons c c' _ _ hid hsub hnew _ ih =>
     obtain ⟨d, hd, hreq⟩ := h
     by_cases hc : (c.id == r.conclusion) = true
     · have hc' : (c'.id == r.conclusion) = true := hid ▸ hc
       simp only [List.find?_cons, hc] at hd
       cases hd
-      obtain ⟨s, hs, hm⟩ := hreq
-      exact ⟨c', by simp [List.find?_cons, hc'], s, hsub s hs, hm⟩
+      obtain ⟨hno, s, hs, hm⟩ := hreq
+      exact ⟨c', by simp [List.find?_cons, hc'],
+        fun t ht hr => hno t (hnew t ht hr) hr, s, hsub s hs, hm⟩
     · have hc0 : (c.id == r.conclusion) = false := by simpa using hc
       have hc' : (c'.id == r.conclusion) = false := hid ▸ hc0
       simp only [List.find?_cons, hc0] at hd
       obtain ⟨d', hd', hreq'⟩ := ih ⟨d, hd, hreq⟩
       exact ⟨d', by simp [List.find?_cons, hc', hd'], hreq'⟩
 
-/-- Monotonicity: adding supports never turns "met" into "unmet". -/
+/-- Monotonicity: adding supports that are not refuted never turns "met" into "unmet". -/
 theorem checkSupports_mono {cs cs' : List Conclusion} {p : SupportProfile}
     (hx : Extended cs cs') (h : checkSupports cs p = []) : checkSupports cs' p = [] :=
   checkSupports_eq_nil_iff.2 fun r hr => (checkSupports_eq_nil_iff.1 h r hr).mono hx
@@ -717,19 +756,20 @@ theorem Extended.length_eq {ps ps' : List Conclusion} (hx : Extended ps ps') :
     ps.length = ps'.length := by
   induction hx with
   | nil => rfl
-  | cons _ _ _ ih => simp [ih]
+  | cons _ _ _ _ ih => simp [ih]
 
 theorem choices_mono {ps ps' : List Conclusion} (hx : Extended ps ps') {c : List Support}
     (hc : c ∈ choices (ps.map (·.supports))) : c ∈ choices (ps'.map (·.supports)) := by
   induction hx generalizing c with
   | nil => exact hc
-  | cons _ hsub _ ih =>
+  | cons _ hsub _ _ ih =>
     simp only [List.map_cons, choices, List.mem_flatMap, List.mem_map] at hc ⊢
     obtain ⟨a, ha, c', hc', rfl⟩ := hc
     exact ⟨a, hsub a ha, c', ih hc', rfl⟩
 
 /-- Monotonicity of derivation: adding supports to the premises never removes a derived
-support. -/
+support. It can add derived supports, and one of them is refuted when it takes a refuted
+support of another premise; the check then fails closed. -/
 theorem deriveSupports_mono {e sc : String} {ps ps' : List Conclusion} (hx : Extended ps ps')
     {s : Support} (hs : s ∈ deriveSupports e sc ps) : s ∈ deriveSupports e sc ps' := by
   obtain ⟨hne, c, hc, rfl⟩ := mem_deriveSupports.1 hs
