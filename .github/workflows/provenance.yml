@@ -1,0 +1,48 @@
+name: provenance
+
+# Signs build provenance for the generated artifacts with GitHub artifact attestations
+# (SLSA Build L2). Runs only on main, never on pull requests, because the job holds the
+# OIDC token that the signature is bound to.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - ".github/workflows/provenance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  attest:
+    name: package and attest generated crates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Requests the OIDC token that Sigstore binds the attestation to.
+      id-token: write
+      # Stores the attestation in this repository.
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Package crates
+        run: |
+          rustc --version
+          cargo --version
+          for dir in crates/*/; do
+            (cd "$dir" && cargo package --locked)
+          done
+          ls -l crates/*/target/package/*.crate
+
+      - name: Attest crates, WGSL and manifests
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            crates/*/target/package/*.crate
+            crates/*/*.wgsl
+            crates/*/manifest.json
