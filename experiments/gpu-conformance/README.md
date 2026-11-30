@@ -1,0 +1,47 @@
+# gpu-conformance
+
+Run each function of the WESL package `evident_kernels` (`crates/evident-kernels`) as a compute shader through wgpu, and compare every output word with the Rust module of the same crate on the same inputs.
+
+The run uses Mesa lavapipe, a Vulkan driver that runs on the CPU (llvmpipe), so it needs no GPU hardware. A result on lavapipe says nothing about any other driver or GPU.
+
+## How it works
+
+Each file in `shaders/` is a WESL entry that imports one function from the package and applies it to every item of an input buffer:
+
+| Entry | Imported function | Rust function compared |
+|---|---|---|
+| `xorshift32_step.wesl` | `evident_kernels::random::xorshift32::xorshift32_step` | `random::xorshift32::xorshift32_step` |
+| `xorshift32_chip_word.wesl` | `evident_kernels::random::chip_word::xorshift32_chip_word` | `random::chip_word::xorshift32_chip_word` |
+| `xorshift32_state32.wesl` | `evident_kernels::random::chip_word::xorshift32_state32` | `random::chip_word::xorshift32_state32` |
+| `crc16_ccitt_false_magic_id.wesl` | `evident_kernels::checksum::crc16_ccitt_false::crc16_ccitt_false_magic_id` | `checksum::crc16_ccitt_false::crc16_ccitt_false_magic_id` |
+
+The program (`src/main.rs`) links each entry with the `wesl` compiler (`=0.6.0`) through `evident_kernels::shaders::PACKAGE`, as a consumer of the crate would, passes the linked WGSL to wgpu (`=30.0.2`, Vulkan backend only), dispatches it, reads the output buffer back, and compares it word by word with the Rust function on the same items. It runs two input sets per function:
+
+- `vectors`: the inputs of the CPU tests of the per-model experiments. For `xorshift32_step`, the 1024 states from each of the seeds 1, 42 and 0xdeadbeef whose steps are the reference sequences of `experiments/integer-prng`, and 0, 0xffffffff and 0x80000000 (3075 items). For the chip word and state32, the seeds of `lake exe generate vectors` of `experiments/chip-word` (1006 items). For the CRC, the (magic, id) pairs of `lake exe generate vectors` of `experiments/crc16` (1006 items). The program builds these inputs itself from the definitions in those experiments (`vectorSeeds`, `vectorInputs`); it does not read the Lean output. It also checks the documented known values of the chip word (0xd5976a94 gives 0x5b8ee2c9 and state 0xb66351fb; 0xb66351fb gives 0x41648457) and of the CRC (magic 0x524B, id 1 gives 0x1872) on the Rust module.
+- `random`: 4194304 items by default (the first argument changes it), whose words come from splitmix64 with a fixed seed per function. The CRC takes two words per item.
+
+The dispatch uses workgroups of 64 and a two-dimensional grid when more than 1024 workgroups are needed, so the `random` set covers the two-dimensional path and the `vectors` set covers a last, partly filled workgroup.
+
+For each function and set the program prints the number of items, the number of mismatched words, and FNV-1a 64 hashes of the input words, of the Rust output and of the GPU output, so that a run can be compared with another one.
+
+## Running
+
+```sh
+apt-get install mesa-vulkan-drivers libvulkan1   # Debian or Ubuntu
+bash experiments/gpu-conformance/run.sh
+```
+
+Requires Rust 1.97.1 or later and network access to crates.io; cargo runs with `--locked` against the committed `Cargo.lock`. `run.sh` makes lavapipe the only driver the Vulkan loader sees (`VK_DRIVER_FILES` and `VK_ICD_FILENAMES`, set to `/usr/share/vulkan/icd.d/lvp_icd.json` or to `LVP_ICD`), prints the package versions of the driver and the loader, and runs the program, which prints the wgpu adapter. Then it runs a negative control: a copy of the entries in which `xorshift32_step` flips bit 0 of item 7 must make the program exit with code 1, with exactly one mismatched word in each set of `xorshift32_step` and none in the other functions.
+
+The program exits with 0 when every word matched, 1 when one did not, and 2 on a usage or setup error (no Vulkan adapter, a failed link). `run.sh` exits nonzero if the comparison or the negative control fails.
+
+## Claims
+
+| Claim | Status | Scope and evidence |
+|---|---|---|
+| On lavapipe, the GPU output of each of the four package functions equals the Rust module of the crate on every input of the `vectors` and `random` sets | tested | `run.sh` with the default count. Driver: Mesa lavapipe, package `mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5 (Ubuntu 24.04), driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", Vulkan loader `libvulkan1` 1.3.275.0-1build1. Adapter: "llvmpipe (LLVM 20.1.2, 256 bits)", device type CPU, vendor 0x10005, Vulkan backend of wgpu 30.0.2. Inputs: the `vectors` set (3075, 1006, 1006 and 1006 items) and 4194304 `random` items per function; 0 mismatched words in each of the 8 runs |
+| The comparison detects a single wrong output word | tested | the negative control of `run.sh`, on the same driver: one flipped bit in item 7 of `xorshift32_step` is reported once in each set, and the program exits with 1 |
+| The GPU output equals the Rust module on inputs outside these sets | unknown | not tested; the sets are finite samples of the input space (2^32 words, or 2^64 pairs for the CRC) |
+| The GPU output equals the Rust module on any other driver, on GPU hardware, or with another wgpu version | unknown | not tested here |
+
+The value theorems of each model (for example `Crc16.crcWgsl_eval` and `ChipWord.chipWordWgsl_eval`) are about the WGSL AST under the semantics of the evidentc library. This test is about what one Vulkan driver computes from the WGSL that wgpu and naga translate; it does not check that semantics.
