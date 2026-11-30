@@ -20,19 +20,16 @@ the contract (`stepContract`) on one side and the emitted text on the other.
   part of this generator's mapping all the same: a change to a printer template changes
   the output. The function body is printed from the AST; only the doc comment line is a
   template here.
-* Rust API, Rust host helper and WESL: templates with `$` placeholders. WESL is still
-  produced from one template per operation.
+* WESL step: the same core IR is lowered to a WGSL AST (`IntegerPrng.Ir.Program.toWgsl`,
+  checked by `IntegerPrng.wgslStepOf`), printed by `Takakazu.Wgsl.FnDef.print` from the
+  shared library (`Takakazu.Target.Wgsl`). The header comment lines (including the
+  requires and ensures lines) are fixed text in `weslTemplate` around the printed
+  function.
+* Rust API and Rust host helper: templates with `$` placeholders.
 * Contract predicates: their Rust type and their WESL text.
 
 `mappingText` is the canonical text of the mapping layer; see its doc comment for what it
 contains. -/
-
-def weslShlTemplate : String := "    x = x ^ (x << $ku);"
-def weslShrTemplate : String := "    x = x ^ (x >> $ku);"
-
-def Op.wesl : Op → String
-  | .xorShl k => weslShlTemplate.replace "$k" (toString k)
-  | .xorShr k => weslShrTemplate.replace "$k" (toString k)
 
 /-- The shift amounts, as in "13, 17, 5"; used in headers so they follow the model. -/
 def shiftsText (ops : List Op) : String := ", ".intercalate (ops.map (toString ·.shift))
@@ -71,7 +68,7 @@ def weslTemplate : String :=
   "// requires: $wesl_requires (enforced on the Rust host path by the parameter type of\n" ++
   "// gpu_seed_buffer; an assumption for any caller that writes the buffer directly)\n" ++
   "// ensures: result != 0u (proven: IntegerPrng.stepContract_sound)\n" ++
-  "fn xorshift32_step(state: u32) -> u32 {\n    var x = state;\n$ops\n    return x;\n}"
+  "$fn"
 
 /-- How a contract predicate becomes a Rust type. -/
 def IntegerPrng.StatePred.rustType : StatePred → String
@@ -91,24 +88,32 @@ def mappingProbe : List Op := [.xorShl 1, .xorShr 2]
 /-- The Rust AST of `mappingProbe`, through the same lowerings as the model. -/
 def mappingProbeRust : Rust.FnDef := (Ir.lower mappingProbe).toRust "xorshift32_step"
 
+/-- The WGSL AST of `mappingProbe`, through the same lowerings as the model. -/
+def mappingProbeWgsl : Wgsl.FnDef := (Ir.lower mappingProbe).toWgsl "xorshift32_step"
+
 /-- Canonical text of the mapping layer:
 
 * the lowerings, as their output on `mappingProbe`: the IR program (`reprStr`), the Rust
-  AST (`reprStr`) and the printed Rust function;
+  AST (`reprStr`) and the printed Rust function, the WGSL AST (`reprStr`) and the printed
+  WGSL function;
 * the Rust printer rules of the shared library (`Takakazu.Rust`): every printer template
   and the token of every operator and type;
+* the WGSL printer rules of the shared library (`Takakazu.Wgsl`): every printer template,
+  the token of every operator and type, and the literal suffix of every type;
 * the remaining fixed text: Rust step doc line and step template, Rust API and host
-  templates, WESL templates, and the Rust and WESL text of every contract predicate.
+  templates, the WESL step template (header comments around the printed function), and
+  the Rust and WESL text of every contract predicate.
 
 The lowerings are covered through a probe, not through their source: a change that
 alters their output only on operation lists unlike `mappingProbe` (for example only for
 some shift amounts) would not change this text. Their meaning is fixed by proof
-(`IntegerPrng.Ir.eval_lower`, `IntegerPrng.rustStepOf_eval`).
+(`IntegerPrng.Ir.eval_lower`, `IntegerPrng.rustStepOf_eval`,
+`IntegerPrng.wgslStepOf_eval`).
 
 `reprStr` prints fully qualified constructor names, which also name the operator and type
-sections, so the text records the namespace of the IR and of the Rust AST: moving either
-to another namespace changes this text and its fingerprint even if nothing printed
-changes. -/
+sections, so the text records the namespace of the IR and of the Rust and WGSL ASTs:
+moving any of them to another namespace changes this text and its fingerprint even if
+nothing printed changes. -/
 def mappingText : String :=
   let sec (name body : String) := s!"## {name}\n{body}\n"
   String.join [
@@ -116,17 +121,26 @@ def mappingText : String :=
     sec "lower.probe.ir" (reprStr (Ir.lower mappingProbe)),
     sec "lower.probe.rust-ast" (reprStr mappingProbeRust),
     sec "lower.probe.rust-text" mappingProbeRust.print,
+    sec "lower.probe.wgsl-ast" (reprStr mappingProbeWgsl),
+    sec "lower.probe.wgsl-text" mappingProbeWgsl.print,
     sec "rust.print.fn" Rust.fnTemplate, sec "rust.print.stmt-line" Rust.stmtLineTemplate,
     sec "rust.print.let-mut" Rust.letMutTemplate, sec "rust.print.op-assign" Rust.opAssignTemplate,
     sec "rust.print.bin" Rust.binTemplate, sec "rust.print.paren" Rust.parenTemplate] ++
   String.join (Rust.allBinOps.map fun o => sec s!"rust.print.binop.{reprStr o}" o.token) ++
   String.join (Rust.allTys.map fun t => sec s!"rust.print.ty.{reprStr t}" t.token) ++
   String.join [
+    sec "wgsl.print.fn" Wgsl.fnTemplate, sec "wgsl.print.stmt-line" Wgsl.stmtLineTemplate,
+    sec "wgsl.print.var-decl" Wgsl.varDeclTemplate, sec "wgsl.print.assign" Wgsl.assignTemplate,
+    sec "wgsl.print.return" Wgsl.returnTemplate, sec "wgsl.print.bin" Wgsl.binTemplate,
+    sec "wgsl.print.paren" Wgsl.parenTemplate, sec "wgsl.print.lit" Wgsl.litTemplate] ++
+  String.join (Wgsl.allBinOps.map fun o => sec s!"wgsl.print.binop.{reprStr o}" o.token) ++
+  String.join (Wgsl.allTys.map fun t =>
+    sec s!"wgsl.print.ty.{reprStr t}" t.token ++
+    sec s!"wgsl.print.lit-suffix.{reprStr t}" t.literalSuffix) ++
+  String.join [
     sec "rust.step.doc" rustStepDocTemplate, sec "rust.step" rustStepTemplate,
     sec "rust.api.header" rustApiHeaderTemplate, sec "rust.api" rustApiTemplate,
-    sec "rust.host" rustHostTemplate,
-    sec "wesl.op.xorShl" weslShlTemplate, sec "wesl.op.xorShr" weslShrTemplate,
-    sec "wesl.step" weslTemplate] ++
+    sec "rust.host" rustHostTemplate, sec "wesl.step" weslTemplate] ++
   String.join (allPreds.map fun p =>
     sec s!"pred.{reprStr p}.rust" p.rustType ++ sec s!"pred.{reprStr p}.wesl" p.weslText)
 
@@ -140,7 +154,7 @@ testing passes altered operation lists with the same contract. -/
 checked lowering `rustStepOf`. Fails if a shift amount is 32 or more. -/
 def rustOf (doc : String) (ops : List Op) : Except String String := do
   let f ← rustStepOf ops
-  pure (Rust.fill rustStepTemplate [("doc", doc), ("fn", f.print)])
+  pure (Template.fill rustStepTemplate [("doc", doc), ("fn", f.print)])
 
 def rustDocOf (ops : List Op) : String := rustStepDocTemplate.replace "$shifts" (shiftsText ops)
 
@@ -162,11 +176,15 @@ def rustHostOf (c : Contract) : String :=
 
 def rustHost : String := rustHostOf stepContract
 
-def weslOf (c : Contract) (ops : List Op) : String :=
-  weslTemplate.replace "$ops" ("\n".intercalate (ops.map Op.wesl))
-    |>.replace "$wesl_requires" c.requires.weslText |>.replace "$shifts" (shiftsText ops)
+/-- The WESL step for contract `c` and an operation list: the header comment lines of
+`weslTemplate` and the printed WGSL AST from the checked lowering `wgslStepOf`. Fails if a
+shift amount is 32 or more. -/
+def weslOf (c : Contract) (ops : List Op) : Except String String := do
+  let f ← wgslStepOf ops
+  pure (Template.fill weslTemplate [("shifts", shiftsText ops),
+    ("wesl_requires", c.requires.weslText), ("fn", f.print)])
 
-def wesl : String := weslOf stepContract xorshift32
+def wesl : Except String String := weslOf stepContract xorshift32
 
 /-! ## Layer fingerprints
 
@@ -184,7 +202,7 @@ contract; mutants reuse them, but only their fingerprints are printed. -/
 def layersOf (ops : List Op) (c : Contract) : List Layer := [
   ⟨"model", reprStr ops, "reprStr IntegerPrng.xorshift32"⟩,
   ⟨"contract", reprStr c, "reprStr IntegerPrng.stepContract"⟩,
-  ⟨"mapping", mappingText, "mappingText in Main.lean: lowerings and Rust AST printer on a probe operation list, Rust printer templates, Rust step, API, host and WESL templates, predicate texts"⟩]
+  ⟨"mapping", mappingText, "mappingText in Main.lean: lowerings and Rust and WGSL AST printers on a probe operation list, Rust and WGSL printer templates, Rust step, API, host and WESL step templates, predicate texts"⟩]
 
 def fingerprintsOf (ops : List Op) (c : Contract) : List (String × String) :=
   fingerprints (layersOf ops c)
@@ -284,6 +302,10 @@ example := @Ir.eval_lower
 example := @rustStepOf_eval
 example := @rustStepOf_ok_iff
 example := @xorshift32Rust_eval
+example := @Ir.lower_toWgsl_eval
+example := @wgslStepOf_eval
+example := @wgslStepOf_ok_iff
+example := @xorshift32Wgsl_eval
 
 def claims : List Claim := [
   ⟨"step_injective", .proven, "IntegerPrng.step_injective (bv_decide; trusts the Lean.ofReduceBool axiom)",
@@ -302,8 +324,12 @@ def claims : List Claim := [
     "the emitted Rust files parse and type-check without warnings on the rustc used"⟩,
   ⟨"wesl_output_validates", .tested, "check.sh: naga --input-kind wgsl (naga-cli 30.0.2, the WGSL front end and validator of wgpu) on `generate wesl`; the same file with a shift amount replaced by 32u must be rejected",
     "the emitted WESL uses no WESL-only syntax and parses and validates as a WGSL module with the naga version used. Says nothing about other WGSL implementations (for example a browser's) or about the values computed on a GPU"⟩,
-  ⟨"wgsl_lowering_exact", .assumed, "WGSL rules",
-    "WGSL u32 shifts by constants below 32 and xor are exact and identical to BitVec 32; the WESL step is produced from templates, not from an AST"⟩,
+  ⟨"wgsl_ast_denotes_model", .proven, "IntegerPrng.Ir.lower_toWgsl_eval, IntegerPrng.wgslStepOf_eval, IntegerPrng.wgslStepOf_ok_iff, IntegerPrng.xorshift32Wgsl_eval",
+    "for every operation list whose shifts are all below 32, the checked lowering succeeds and the WGSL AST it produces returns evalOps on every input under the semantics Takakazu.Wgsl.FnDef.eval; for xorshift32 it returns IntegerPrng.step. Lists with a shift of 32 or more are refused"⟩,
+  ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification",
+    "Takakazu.Wgsl.FnDef.eval agrees with WGSL on the emitted subset: u32 xor, u32 << and >> of a var by a u32 literal below 32 (logical shifts), u32 literals, var declaration, assignment, return. A const-expression shift amount of 32 or more is a shader-creation error in WGSL and has no value in the semantics; const-evaluation rules for a constant left operand of a shift are not modelled (the emitted code has none)"⟩,
+  ⟨"wgsl_printer_faithful", .assumed, "none: Takakazu.Wgsl.FnDef.print is not proven to print text that parses back to the same AST",
+    "the printed WESL step is the AST that the proofs are about; check.sh only checks that naga parses and validates the printed file"⟩,
   ⟨"period_full", .tested, "period_cpu.rs (check.sh --exhaustive)",
     "from seed 1 the sequence returns to 1 after exactly 2^32 - 1 steps on the CPU"⟩,
   ⟨"cpu_matches_lean", .tested, "compare against `generate reference`", "first 1024 outputs from seeds 1, 42, 0xdeadbeef"⟩,
@@ -356,7 +382,7 @@ def oracle (seed count : Nat) : IO UInt32 := do
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["rust"] => IO.println (← IO.ofExcept rust); pure 0
-  | ["wesl"] => IO.println wesl; pure 0
+  | ["wesl"] => IO.println (← IO.ofExcept wesl); pure 0
   | ["rust-api"] => IO.println (← IO.ofExcept rustApi); pure 0
   | ["manifest"] => IO.println manifest; pure 0
   | ["rust-host"] => IO.println rustHost; pure 0

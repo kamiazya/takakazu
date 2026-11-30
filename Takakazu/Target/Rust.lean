@@ -1,3 +1,5 @@
+import Takakazu.Template
+
 /-!
 # A Rust AST for a small `u32` subset, its semantics and its printer
 
@@ -34,13 +36,16 @@ this AST checks it by running rustc on its output.
 
 ## Printer
 
-`FnDef.print` turns the AST into Rust source through the templates below. The printer
-is not proven to produce text that parses to the same AST.
+`FnDef.print` turns the AST into Rust source through the templates below, filled by
+`Takakazu.Template.fill`. The printer is not proven to produce text that parses to the
+same AST.
 
 This module depends on Lean core only.
 -/
 
 namespace Takakazu.Rust
+
+open Takakazu.Template (fill)
 
 inductive Ty where
   | u32
@@ -120,21 +125,6 @@ def FnDef.eval (f : FnDef) (arg : BitVec 32) : Option (BitVec 32) := do
 
 /-! ## Printer -/
 
-/-- Replace each `$name` placeholder (lowercase letters and `_`) found in `subst` in one
-left-to-right pass. Substituted text is not scanned again; an unknown placeholder is
-kept. -/
-partial def fill (tpl : String) (subst : List (String × String)) : String :=
-  let isName (c : Char) : Bool := c.isLower || c == '_'
-  let rec go : List Char → String → String
-    | [], acc => acc
-    | '$' :: rest, acc =>
-      let name := String.mk (rest.takeWhile isName)
-      match subst.lookup name with
-      | some v => go (rest.dropWhile isName) (acc ++ v)
-      | none => go rest (acc.push '$')
-    | c :: rest, acc => go rest (acc.push c)
-  go tpl.toList ""
-
 /-- Printer rules. Each is a template; together with `BinOp.token` and `Ty.token` they
 are all the text the printer adds. -/
 def fnTemplate : String :=
@@ -179,7 +169,6 @@ def FnDef.print (f : FnDef) : String :=
     ("body", "\n".intercalate (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)])),
     ("result", f.result.print)]
 
-#guard fill "$a-$ab-$b" [("a", "$b"), ("ab", "X")] = "$b-X-$b"
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3)"
 
 end Takakazu.Rust
