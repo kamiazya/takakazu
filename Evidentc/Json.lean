@@ -11,7 +11,7 @@ generator, not taken from user input, and contain no control characters. `str` d
 check this.
 -/
 
-namespace Takakazu.Json
+namespace Evidentc.Json
 
 /-- A JSON string literal. Escapes `\` and `"` only; see the module doc. -/
 def str (s : String) : String := "\"" ++ (s.replace "\\" "\\\\" |>.replace "\"" "\\\"") ++ "\""
@@ -32,9 +32,9 @@ def arrayLines (depth : Nat) (items : List String) : String :=
 def inlineObject (members : List (String × String)) : String :=
   "{" ++ ", ".intercalate (members.map fun (k, v) => str k ++ ": " ++ v) ++ "}"
 
-end Takakazu.Json
+end Evidentc.Json
 
-#guard Takakazu.Json.str "a\"b\\c" = "\"a\\\"b\\\\c\""
-#guard Takakazu.Json.inlineObject [("a", "1"), ("b", Takakazu.Json.str "x")] = "{\"a\": 1, \"b\": \"x\"}"
-#guard Takakazu.Json.objectLines 0 [("a", Takakazu.Json.arrayLines 1 ["1", "2"])] =
+#guard Evidentc.Json.str "a\"b\\c" = "\"a\\\"b\\\\c\""
+#guard Evidentc.Json.inlineObject [("a", "1"), ("b", Evidentc.Json.str "x")] = "{\"a\": 1, \"b\": \"x\"}"
+#guard Evidentc.Json.objectLines 0 [("a", Evidentc.Json.arrayLines 1 ["1", "2"])] =
   "{\n  \"a\": [\n    1,\n    2\n  ]\n}"

@@ -1,4 +1,4 @@
-import Takakazu.Template
+import Evidentc.Template
 
 /-!
 # A Rust AST for a small `u32` subset, its semantics and its printer
@@ -37,15 +37,15 @@ this AST checks it by running rustc on its output.
 ## Printer
 
 `FnDef.print` turns the AST into Rust source through the templates below, filled by
-`Takakazu.Template.fill`. The printer is not proven to produce text that parses to the
+`Evidentc.Template.fill`. The printer is not proven to produce text that parses to the
 same AST.
 
 This module depends on Lean core only.
 -/
 
-namespace Takakazu.Rust
+namespace Evidentc.Rust
 
-open Takakazu.Template (fill)
+open Evidentc.Template (fill)
 
 inductive Ty where
   | u32
@@ -171,4 +171,4 @@ def FnDef.print (f : FnDef) : String :=
 
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3)"
 
-end Takakazu.Rust
+end Evidentc.Rust

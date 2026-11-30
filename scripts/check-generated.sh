@@ -48,7 +48,7 @@ stem_of() {
 
 # A full library build, not --emit=metadata: rustc's deny-by-default arithmetic_overflow
 # lint, which rejects a constant shift of 32 or more on u32 (an assumption of the Rust AST
-# semantics in Takakazu/Target/Rust.lean), runs only when MIR is built.
+# semantics in Evidentc/Target/Rust.lean), runs only when MIR is built.
 rust_build() {
   local out="$1" file="$2" stem
   stem=$(stem_of "$file")

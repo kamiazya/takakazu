@@ -1,15 +1,15 @@
 import DeriveRayleigh
-import Takakazu
+import Evidentc
 
 /-!
 Generator. Code is produced by running `solveMul` on the author's relation and then
 `lower`, not from a hand-written formula. The manifest lists each claim with its status
 and evidence; `check` reports claims whose status does not satisfy the request. The claim
-model, the manifest's JSON and the requirement checker come from the shared `Takakazu`
+model, the manifest's JSON and the requirement checker come from the shared `Evidentc`
 library.
 -/
 
-open DeriveRayleigh Takakazu
+open DeriveRayleigh Evidentc
 
 -- Evidence names below must exist; the build fails if a theorem is renamed or removed.
 example := @sky_equiv

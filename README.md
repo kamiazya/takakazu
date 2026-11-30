@@ -139,7 +139,7 @@ Requirement profiles can be combined. Examples are research use, formal verifica
 
 | Path | Contents |
 |---|---|
-| `Takakazu/` | The shared Lean library that every generator builds on: SHA-256, layer fingerprints, the claim model (status, evidence, scope), manifest rendering, the requirement checker, and typed targets (`Takakazu/Target/`: Rust and WGSL ASTs, each with its semantics and printer). Lowerings from a model to a target stay in the experiment that defines the model. It depends on Lean core only, not on mathlib. |
+| `Evidentc/` | The evidentc library (working name), the shared Lean library that every generator builds on: SHA-256, layer fingerprints, the claim model (status, evidence, scope), manifest rendering, the requirement checker, and typed targets (`Evidentc/Target/`: Rust and WGSL ASTs, each with its semantics and printer). Lowerings from a model to a target stay in the experiment that defines the model. It depends on Lean core only, not on mathlib. |
 | `experiments/` | Experiments that use the shared library. Each one tests one part of the pipeline and has its own model, claims and reproduction steps. |
 | `scripts/` | Scripts shared by the experiments. `check-generated.sh` builds emitted Rust with rustc and validates emitted WGSL with naga, with the same flags for every experiment; its self-test checks that it rejects a `u32` shift by 32 in both languages and fails when rustc or naga is missing. |
 | `docs/assets/` | Images used in this README |

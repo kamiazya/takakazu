@@ -4,7 +4,7 @@
 # and exit with a nonzero code.
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
-# build the shared takakazu library on its own, fetch the mathlib build cache, build the
+# build the shared evidentc library on its own, fetch the mathlib build cache, build the
 # DeriveRayleigh library (checks the proofs), axioms of the theorems, code generation
 # (rust, wesl, manifest), rustc on the emitted Rust and naga on the emitted WESL (through
 # the shared checker), the requirement checker (`generate check`), and edge_cpu.rs.
@@ -51,7 +51,7 @@ checker=../../scripts/check-generated.sh
 step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
 bash "$checker" self-test out/check-generated-self-test
 
-step "lake build of the shared takakazu library alone (repository root, no mathlib)"
+step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 # Builds the library as its own package, so it cannot use anything (such as mathlib) that
 # only an experiment requires. Its #guard test vectors run during this build.
 (cd ../.. && lake build)

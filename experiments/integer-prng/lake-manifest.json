@@ -3,7 +3,7 @@
  "packages":
  [{"type": "path",
    "scope": "",
-   "name": "takakazu",
+   "name": "evidentc",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
    "dir": "./../..",

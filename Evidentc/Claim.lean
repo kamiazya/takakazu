@@ -1,4 +1,4 @@
-import Takakazu.Json
+import Evidentc.Json
 
 /-!
 # Claims, their manifest rendering, and the requirement checker
@@ -18,7 +18,7 @@ A requirement asks that a claim reach a level (`Level`): proven, or at least tes
 the claims do not meet.
 -/
 
-namespace Takakazu
+namespace Evidentc
 
 inductive Status where
   | proven
@@ -112,14 +112,14 @@ def runCheck (claims : List Claim) (spec : String) : IO UInt32 := do
     for u in unmet do IO.eprintln s!"  {u}"
     pure 1
 
-end Takakazu
+end Evidentc
 
-open Takakazu in
+open Evidentc in
 #guard Claim.json ⟨"c", .unknown, "none", "a \"b\""⟩ =
   "{\"claim\": \"c\", \"status\": \"unknown\", \"evidence\": \"none\", \"scope\": \"a \\\"b\\\"\"}"
-open Takakazu in
+open Evidentc in
 #guard unmetRequirements [⟨"a", .proven, "", "sa"⟩, ⟨"b", .refuted, "", "sb"⟩]
     "a=proven,b=tested,c=tested" matches
   .ok ["b: required tested, actual refuted (sb)", "c: no such claim"]
-open Takakazu in
+open Evidentc in
 #guard unmetRequirements [] "a=assumed" matches .error "unknown level assumed"
