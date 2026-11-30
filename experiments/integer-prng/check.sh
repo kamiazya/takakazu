@@ -267,10 +267,14 @@ mapping-code 1.2.3 patch
 mapping-code 0.4.0 patch
 mapping-same 1.2.3 none
 mapping-same 0.4.0 none
+model 0.0.3 patch
+contract 0.0.3 patch
+mapping-code 0.0.3 patch
+mapping-same 0.0.3 none
 unattributed 1.2.3 exit1
 EOF
-echo "required-bump cases passed: $cases / 10"
-[ "$cases" -eq 10 ] || { echo "expected 10 required-bump cases" >&2; exit 1; }
+echo "required-bump cases passed: $cases / 14"
+[ "$cases" -eq 14 ] || { echo "expected 14 required-bump cases" >&2; exit 1; }
 
 if [ "$exhaustive" -eq 1 ]; then
   step "exhaustive: generated safe API on every nonzero input"

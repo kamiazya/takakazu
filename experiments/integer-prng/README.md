@@ -282,7 +282,7 @@ lake exe generate mutant-fingerprints 0            # model differs; contract and
 bash generate-crate.sh out/crate
 diff -r --exclude=Cargo.toml --exclude=Cargo.lock --exclude=target out/crate ../../crates/xorshift32
 cargo build --offline --manifest-path ../../crates/xorshift32/Cargo.toml --target-dir out/cargo-target
-python3 ../../scripts/required-bump --version 0.1.0 ../../crates/xorshift32 out/crate   # none
+python3 ../../scripts/required-bump --version 0.0.1 ../../crates/xorshift32 out/crate   # none
 
 # Exhaustive (check.sh --exhaustive)
 rustc --edition=2021 -O api_cpu.rs -o out/api_cpu && ./out/api_cpu        # every nonzero input
