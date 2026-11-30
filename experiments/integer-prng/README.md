@@ -41,7 +41,7 @@ theorem rustStepOf_ok_iff (ops : List Op) :
 theorem xorshift32Rust_eval (x : BitVec 32) : xorshift32Rust.eval x = some (step x)
 ```
 
-Two links in this chain are not proven: that the AST semantics agrees with rustc on this subset (taken from the Rust reference), and that the printer prints text that rustc parses back to the same AST. `check.sh` compiles every emitted Rust file with rustc, and the oracle tests below compare the compiled code with the model.
+Two links in this chain are not proven: that the AST semantics agrees with rustc on this subset (taken from the Rust reference), and that the printer prints text that rustc parses back to the same AST. `check.sh` compiles every emitted Rust file with rustc through the shared checker `scripts/check-generated.sh` at the repository root, and the oracle tests below compare the compiled code with the model.
 
 The doc comments and the safe API and host helper around the step are fixed text in the generator.
 
@@ -68,7 +68,7 @@ theorem wgslStepOf_ok_iff (ops : List Op) :
 theorem xorshift32Wgsl_eval (x : BitVec 32) : xorshift32Wgsl.eval x = some (step x)
 ```
 
-As for Rust, two links are not proven: that the AST semantics agrees with WGSL on this subset (taken from the WGSL specification), and that the printer prints text that a WGSL implementation parses back to the same AST. `check.sh` validates the emitted file with naga. The header comments of the WESL file, including its `requires` and `ensures` lines, are fixed text around the printed function.
+As for Rust, two links are not proven: that the AST semantics agrees with WGSL on this subset (taken from the WGSL specification), and that the printer prints text that a WGSL implementation parses back to the same AST. `check.sh` validates the emitted file with naga, through the same shared checker. The header comments of the WESL file, including its `requires` and `ensures` lines, are fixed text around the printed function.
 
 Generated Rust:
 
@@ -174,8 +174,8 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | The core IR lowered from any operation list has the model's semantics | proven | `Ir.eval_lower` |
 | For any operation list with shifts below 32, the Rust AST from the checked lowering returns the model's value on every input; for `xorshift32` it returns `step` | proven | `rustStepOf_eval`, `rustStepOf_ok_iff`, `xorshift32Rust_eval` (semantics `Takakazu.Rust.FnDef.eval`) |
 | The Rust AST semantics agrees with rustc on the emitted subset (`u32` xor, shifts by constants below 32, `let mut`, compound assignment) | assumed | Rust reference |
-| The printed Rust is the AST the proofs are about | assumed | not proven; rustc compiles every emitted Rust file (`check.sh`) |
-| The emitted WESL is plain WGSL that naga parses and validates | tested | `naga --input-kind wgsl` (naga-cli 30.0.2) in `check.sh`; a copy with a shift by `32u` is rejected |
+| The printed Rust is the AST the proofs are about | assumed | not proven; rustc compiles every emitted Rust file and rejects the step with a shift amount replaced by 32 (`check.sh`, through `scripts/check-generated.sh`) |
+| The emitted WESL is plain WGSL that naga parses and validates | tested | `naga --input-kind wgsl` (naga-cli 30.0.2) in `check.sh`, through `scripts/check-generated.sh`; a copy with a shift by `32u` is rejected |
 | For any operation list with shifts below 32, the WGSL AST from the checked lowering returns the model's value on every input; for `xorshift32` it returns `step` | proven | `Ir.lower_toWgsl_eval`, `wgslStepOf_eval`, `wgslStepOf_ok_iff`, `xorshift32Wgsl_eval` (semantics `Takakazu.Wgsl.FnDef.eval`) |
 | The WGSL AST semantics agrees with WGSL on the emitted subset (`u32` xor, shifts of a `var` by `u32` literals below 32, `var`, assignment, `return`) | assumed | WGSL specification |
 | The printed WESL is the AST the proofs are about | assumed | not proven; naga validates the emitted file (`check.sh`) |
@@ -188,7 +188,7 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | Each mutant changes only the model layer | tested | 14 / 14 mutants: model fingerprint differs, contract and mapping fingerprints equal (SHA-256; equal digests are read as equal texts) |
 | Rust callers can pass only nonzero states to `xorshift32_next` and only nonzero seeds to `gpu_seed_buffer` | assumed | the Rust type system (`NonZeroU32` cannot hold 0 outside `unsafe` code); `check.sh` checks that rustc rejects a `&[u32]` argument |
 | Callers that write the GPU seed buffer directly pass only nonzero seeds | assumed | nothing: WGSL cannot express `state != 0u`; the GPU test here takes this path with seeds 1, 42 and 0xdeadbeef |
-| The generated host helper compiles without warnings and passes seeds through unchanged | tested | `rustc --crate-type lib -Dwarnings`; `host_cpu.rs` on seeds 1, 42 and 0xdeadbeef |
+| The generated host helper compiles without warnings and passes seeds through unchanged | tested | `rustc --crate-type lib -Dwarnings` (`scripts/check-generated.sh`); `host_cpu.rs` on seeds 1, 42 and 0xdeadbeef |
 | GPU output equals the Lean reference | tested | same seeds, on WebGPU with SwiftShader and with an AMD RDNA 2 GPU via Vulkan |
 
 ## Reproduce
@@ -208,12 +208,21 @@ lake exe generate rust > out/xorshift32.rs
 lake exe generate wesl > out/xorshift32.wesl
 lake exe generate manifest > out/manifest.json
 
-# The emitted WESL must validate as WGSL with naga (cargo install naga-cli --locked --version 30.0.2)
-naga --input-kind wgsl out/xorshift32.wesl
+# The shared checker of emitted code; its self-test shows that it rejects a u32 shift by 32
+# in Rust and in WGSL, and fails when rustc or naga is missing
+bash ../../scripts/check-generated.sh self-test out/check-generated-self-test
 
-# Every emitted Rust file must compile as a library without warnings. A full build, not
-# --emit=metadata: rustc's check for constant shifts of 32 or more on u32 runs only then.
-rustc --edition=2021 --crate-type lib -Dwarnings out/xorshift32.rs -o out/libxorshift32.rlib
+# The emitted WESL must validate as WGSL with naga (cargo install naga-cli --locked --version 30.0.2):
+# naga --input-kind wgsl. The second command requires that a copy with a shift by 32u is rejected.
+bash ../../scripts/check-generated.sh wgsl out/xorshift32.wesl
+bash ../../scripts/check-generated.sh wgsl-shift32 out out/xorshift32.wesl
+
+# Every emitted Rust file must compile as a library without warnings: rustc --edition=2021
+# --crate-type lib -Dwarnings, a full build, not --emit=metadata, because rustc's check for
+# constant shifts of 32 or more on u32 runs only then. The second command requires that a
+# copy with a shift by 32 is rejected.
+bash ../../scripts/check-generated.sh rust out out/xorshift32.rs
+bash ../../scripts/check-generated.sh rust-shift32 out out/xorshift32.rs
 
 # Layer fingerprints: each must equal the manifest's `layers` entry
 lake exe generate fingerprints
@@ -221,8 +230,7 @@ for l in model contract mapping; do lake exe generate layer $l | sha256sum; done
 
 # Host helper for the GPU path: must compile without warnings
 lake exe generate rust-host > out/xorshift32_host.rs
-rustc --edition=2021 --crate-type lib -Dwarnings --crate-name xorshift32_host \
-  out/xorshift32_host.rs -o out/libxorshift32_host.rlib
+bash ../../scripts/check-generated.sh rust out out/xorshift32_host.rs   # writes out/libxorshift32_host.rlib
 rustc --edition=2021 host_cpu.rs --extern xorshift32_host=out/libxorshift32_host.rlib -o out/host_cpu && ./out/host_cpu
 rustc --edition=2021 host_reject_u32.rs --extern xorshift32_host=out/libxorshift32_host.rlib  # must fail (E0308)
 
