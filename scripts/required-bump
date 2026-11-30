@@ -4,12 +4,32 @@
 Usage: required-bump --version VERSION OLD_DIR NEW_DIR
 
 OLD_DIR is the crate as last released (for example a checkout of the release tag) and
-VERSION is its version (MAJOR.MINOR.PATCH). NEW_DIR is the crate now. Each directory holds
-manifest.json, written by the generator, with the layer fingerprints under "layers".
+VERSION is its version (MAJOR.MINOR.PATCH). NEW_DIR is the crate now. Both directories
+have the same layout, one of the two below.
 
-The generated code is every file in the directory except manifest.json (its claims are
-evidence records, not code), Cargo.toml and Cargo.lock (written by hand or by cargo), and
-target/ (build output).
+One model per crate: the directory holds manifest.json, written by the generator, with
+the layer fingerprints under "layers". The generated code is every file in the directory
+except manifest.json (its claims are evidence records, not code), Cargo.toml and
+Cargo.lock (written by hand or by cargo), and target/ (build output).
+
+Several models per crate (crates/evident-kernels): the directory holds one manifest per
+model, manifests/<domain>/<model>.json, and no manifest.json. The generated files of a
+model are its manifest, its Rust module src/<domain>/<model>.rs with the directory
+src/<domain>/<model>/ if any, and its WESL module src/shaders/<domain>/<model>.wesl; its
+generated code is the same files without the manifest. Every other file except
+Cargo.toml, Cargo.lock and target/ (for example src/lib.rs, src/<domain>.rs and build.rs)
+is shared by the models. A bump is decided for each model, and the largest is printed as
+the bump of the crate:
+
+  model                                      bump
+  added (only in NEW_DIR)                    minor
+  removed (only in OLD_DIR)                  major
+  in both                                    by its layers, as in the table below
+
+A model in both directories whose manifest has no layer fingerprints in either directory
+has bump none if its generated files (manifest included) are identical; otherwise its bump
+cannot be decided (exit code 2). A change of the shared files is put down to the added and
+removed models; when no model was added or removed, no fingerprint covers it (exit code 1).
 
 Prints one word on standard output and the reason on standard error:
 
@@ -20,7 +40,8 @@ Prints one word on standard output and the reason on standard error:
   mapping, with identical generated code     none (no release)
   none, with identical generated code        none
 
-When VERSION is below 1.0.0, a breaking change (major) is printed as minor.
+When VERSION is below 1.0.0, a breaking change (major) is printed as minor and an addition
+(minor) as patch.
 When VERSION is 0.0.x (a public preview, used until the project has its final public name),
 every bump that needs a release is printed as patch, so the version stays at 0.0.x.
 
@@ -29,7 +50,7 @@ but the generated code did: the fingerprints missed a change (for example to a l
 that does not show on the probe operation list, or to text added outside the mapping
 layer), so the bump must be decided by hand. Exits with code 2 on bad usage or input,
 including a manifest without layer fingerprints (no "layers" key), whose bump must also be
-decided by hand.
+decided by hand (with several models per crate, only when the files of that model changed).
 """
 
 import hashlib
@@ -39,7 +60,9 @@ import re
 import sys
 
 NOT_CODE_FILES = {"manifest.json", "Cargo.toml", "Cargo.lock"}
+NOT_GENERATED_FILES = {"Cargo.toml", "Cargo.lock"}
 NOT_CODE_DIRS = {"target"}
+ORDER = ["none", "patch", "minor", "major"]
 
 
 def fail(message, code=2):
@@ -47,30 +70,130 @@ def fail(message, code=2):
     sys.exit(code)
 
 
-def layers(crate_dir):
-    path = os.path.join(crate_dir, "manifest.json")
+def layers(path):
+    """The layer fingerprints of the manifest at path, or None if it has no "layers" key."""
     try:
         with open(path, encoding="utf-8") as f:
             manifest = json.load(f)
         if isinstance(manifest, dict) and "layers" not in manifest:
-            fail(f"{path} has no layer fingerprints (no \"layers\" key); decide the bump by hand")
+            return None
         return {name: layer["sha256"] for name, layer in manifest["layers"].items()}
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         fail(f"cannot read the layer fingerprints from {path}: {e}")
 
 
-def code_digests(crate_dir):
+def required_layers(path):
+    found = layers(path)
+    if found is None:
+        fail(f"{path} has no layer fingerprints (no \"layers\" key); decide the bump by hand")
+    return found
+
+
+def file_digests(crate_dir, skip_files):
+    """SHA-256 of each file under crate_dir by relative path, except the top-level files in
+    skip_files and the top-level directories in NOT_CODE_DIRS."""
     digests = {}
     for root, dirs, files in os.walk(crate_dir):
         if root == crate_dir:
             dirs[:] = [d for d in dirs if d not in NOT_CODE_DIRS]
         for name in files:
-            if root == crate_dir and name in NOT_CODE_FILES:
+            if root == crate_dir and name in skip_files:
                 continue
             path = os.path.join(root, name)
             with open(path, "rb") as f:
                 digests[os.path.relpath(path, crate_dir)] = hashlib.sha256(f.read()).hexdigest()
     return digests
+
+
+def layer_bump(old, new, code_changed, what):
+    """(bump, reason) from the layer fingerprints, before the version rules. Exits with code
+    1 when no fingerprint changed but the code did."""
+    if set(old) != set(new):
+        fail(f"{what}: the manifests name different layers: {sorted(old)} and {sorted(new)}")
+    changed = [name for name in sorted(old) if old[name] != new[name]]
+    breaking = [name for name in ("model", "contract") if name in changed]
+    if breaking:
+        return "major", f"{' and '.join(breaking)} layer changed: breaking change"
+    if changed:
+        if code_changed:
+            return "patch", f"{', '.join(changed)} layer changed and the generated code changed"
+        return "none", f"{', '.join(changed)} layer changed but the generated code is identical"
+    if code_changed:
+        fail(f"{what}: no layer fingerprint changed but the generated code did; decide the bump by hand", 1)
+    return "none", "no layer changed and the generated code is identical"
+
+
+def single_model(old_dir, new_dir):
+    old = required_layers(os.path.join(old_dir, "manifest.json"))
+    new = required_layers(os.path.join(new_dir, "manifest.json"))
+    code_changed = file_digests(old_dir, NOT_CODE_FILES) != file_digests(new_dir, NOT_CODE_FILES)
+    return layer_bump(old, new, code_changed, "the crate")
+
+
+def models(crate_dir):
+    """The models <domain>/<model> with a manifest in crate_dir/manifests."""
+    root = os.path.join(crate_dir, "manifests")
+    found = set()
+    for domain in os.listdir(root):
+        if not os.path.isdir(os.path.join(root, domain)):
+            fail(f"not a domain directory of manifests: {os.path.join(root, domain)}")
+        for name in os.listdir(os.path.join(root, domain)):
+            if not name.endswith(".json"):
+                fail(f"not a model manifest (<model>.json): {os.path.join(root, domain, name)}")
+            found.add(f"{domain}/{name[:-len('.json')]}")
+    return found
+
+
+def model_files(digests, model):
+    """The digests of the generated files of model, and of its generated code (the same
+    files without the manifest)."""
+    domain, name = model.split("/")
+    manifest = os.path.join("manifests", domain, name + ".json")
+    code = {os.path.join("src", domain, name + ".rs"),
+            os.path.join("src", "shaders", domain, name + ".wesl")}
+    rust_dir = os.path.join("src", domain, name) + os.sep
+    own = {p: d for p, d in digests.items()
+           if p == manifest or p in code or p.startswith(rust_dir)}
+    return own, {p: d for p, d in own.items() if p != manifest}
+
+
+def several_models(old_dir, new_dir):
+    old_models, new_models = models(old_dir), models(new_dir)
+    old_files = file_digests(old_dir, NOT_GENERATED_FILES)
+    new_files = file_digests(new_dir, NOT_GENERATED_FILES)
+    results = []
+    old_owned, new_owned = set(), set()
+    for model in sorted(old_models | new_models):
+        old_own, old_code = model_files(old_files, model)
+        new_own, new_code = model_files(new_files, model)
+        old_owned |= set(old_own)
+        new_owned |= set(new_own)
+        if model not in old_models:
+            results.append(("minor", f"{model}: added"))
+        elif model not in new_models:
+            results.append(("major", f"{model}: removed: breaking change"))
+        else:
+            old_layers = layers(os.path.join(old_dir, "manifests", model + ".json"))
+            new_layers = layers(os.path.join(new_dir, "manifests", model + ".json"))
+            if old_layers is None or new_layers is None:
+                if old_own != new_own:
+                    fail(f"{model}: a manifest has no layer fingerprints (no \"layers\" key) and the "
+                         "generated files of the model changed; decide the bump by hand")
+                results.append(("none", f"{model}: no layer fingerprints, generated files identical"))
+            else:
+                bump, reason = layer_bump(old_layers, new_layers, old_code != new_code, model)
+                results.append((bump, f"{model}: {reason}"))
+    old_shared = {p: d for p, d in old_files.items() if p not in old_owned}
+    new_shared = {p: d for p, d in new_files.items() if p not in new_owned}
+    if old_shared != new_shared:
+        if old_models == new_models:
+            fail("no model was added or removed but a file shared by the models changed; "
+                 "decide the bump by hand", 1)
+        results.append(("none", "shared files changed with the added or removed models"))
+    if not results:
+        fail("no model manifest in manifests/<domain>/")
+    bump = max((b for b, _ in results), key=ORDER.index)
+    return bump, "; ".join(reason for _, reason in results)
 
 
 def main(argv):
@@ -82,30 +205,23 @@ def main(argv):
         fail(f"VERSION must be MAJOR.MINOR.PATCH, got {version!r}")
     pre_1_0 = int(m.group(1)) == 0
     preview = pre_1_0 and int(m.group(2)) == 0
+    single = []
     for d in (old_dir, new_dir):
         if not os.path.isdir(d):
             fail(f"not a directory: {d}")
+        has_manifest = os.path.exists(os.path.join(d, "manifest.json"))
+        if has_manifest == os.path.isdir(os.path.join(d, "manifests")):
+            fail(f"{d} must hold either manifest.json or manifests/<domain>/<model>.json")
+        single.append(has_manifest)
+    if single[0] != single[1]:
+        fail(f"{old_dir} and {new_dir} have different layouts (manifest.json and manifests/)")
 
-    old, new = layers(old_dir), layers(new_dir)
-    if set(old) != set(new):
-        fail(f"the manifests name different layers: {sorted(old)} and {sorted(new)}")
-    changed = [name for name in sorted(old) if old[name] != new[name]]
-    code_changed = code_digests(old_dir) != code_digests(new_dir)
-
-    breaking = [name for name in ("model", "contract") if name in changed]
-    if breaking:
-        bump = "minor" if pre_1_0 else "major"
-        note = f"; before 1.0 (version {version}) a breaking change is a minor bump" if pre_1_0 else ""
-        reason = f"{' and '.join(breaking)} layer changed: breaking change{note}"
-    elif changed:
-        if code_changed:
-            bump, reason = "patch", f"{', '.join(changed)} layer changed and the generated code changed"
-        else:
-            bump, reason = "none", f"{', '.join(changed)} layer changed but the generated code is identical"
-    elif code_changed:
-        fail("no layer fingerprint changed but the generated code did; decide the bump by hand", 1)
-    else:
-        bump, reason = "none", "no layer changed and the generated code is identical"
+    bump, reason = (single_model if single[0] else several_models)(old_dir, new_dir)
+    if pre_1_0 and bump in ("major", "minor"):
+        lower = "minor" if bump == "major" else "patch"
+        kind = "a breaking change" if bump == "major" else "an addition"
+        reason += f"; before 1.0 (version {version}) {kind} is a {lower} bump"
+        bump = lower
     if preview and bump != "none":
         reason += f"; version {version} is a 0.0.x preview, so every release is a patch bump"
         bump = "patch"
