@@ -1,2 +1,4 @@
 .lake/
 out/
+target/
+Cargo.lock

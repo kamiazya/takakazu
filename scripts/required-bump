@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Print the version bump that a generated crate needs between two of its states.
+
+Usage: required-bump --version VERSION OLD_DIR NEW_DIR
+
+OLD_DIR is the crate as last released (for example a checkout of the release tag) and
+VERSION is its version (MAJOR.MINOR.PATCH). NEW_DIR is the crate now. Each directory holds
+manifest.json, written by the generator, with the layer fingerprints under "layers".
+
+The generated code is every file in the directory except manifest.json (its claims are
+evidence records, not code), Cargo.toml and Cargo.lock (written by hand or by cargo), and
+target/ (build output).
+
+Prints one word on standard output and the reason on standard error:
+
+  changed layer                              bump
+  model                                      major
+  contract (in either direction)             major
+  mapping, with changed generated code       patch
+  mapping, with identical generated code     none (no release)
+  none, with identical generated code        none
+
+When VERSION is below 1.0.0, a breaking change (major) is printed as minor.
+
+Exits with code 1, printing nothing on standard output, when no layer fingerprint changed
+but the generated code did: the fingerprints missed a change (for example to a lowering
+that does not show on the probe operation list, or to text added outside the mapping
+layer), so the bump must be decided by hand. Exits with code 2 on bad usage or input.
+"""
+
+import hashlib
+import json
+import os
+import re
+import sys
+
+NOT_CODE_FILES = {"manifest.json", "Cargo.toml", "Cargo.lock"}
+NOT_CODE_DIRS = {"target"}
+
+
+def fail(message, code=2):
+    print(f"required-bump: {message}", file=sys.stderr)
+    sys.exit(code)
+
+
+def layers(crate_dir):
+    path = os.path.join(crate_dir, "manifest.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            manifest = json.load(f)
+        return {name: layer["sha256"] for name, layer in manifest["layers"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        fail(f"cannot read the layer fingerprints from {path}: {e}")
+
+
+def code_digests(crate_dir):
+    digests = {}
+    for root, dirs, files in os.walk(crate_dir):
+        if root == crate_dir:
+            dirs[:] = [d for d in dirs if d not in NOT_CODE_DIRS]
+        for name in files:
+            if root == crate_dir and name in NOT_CODE_FILES:
+                continue
+            path = os.path.join(root, name)
+            with open(path, "rb") as f:
+                digests[os.path.relpath(path, crate_dir)] = hashlib.sha256(f.read()).hexdigest()
+    return digests
+
+
+def main(argv):
+    if len(argv) != 4 or argv[0] != "--version":
+        fail("usage: required-bump --version VERSION OLD_DIR NEW_DIR")
+    version, old_dir, new_dir = argv[1], argv[2], argv[3]
+    m = re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version)
+    if not m:
+        fail(f"VERSION must be MAJOR.MINOR.PATCH, got {version!r}")
+    pre_1_0 = int(m.group(1)) == 0
+    for d in (old_dir, new_dir):
+        if not os.path.isdir(d):
+            fail(f"not a directory: {d}")
+
+    old, new = layers(old_dir), layers(new_dir)
+    if set(old) != set(new):
+        fail(f"the manifests name different layers: {sorted(old)} and {sorted(new)}")
+    changed = [name for name in sorted(old) if old[name] != new[name]]
+    code_changed = code_digests(old_dir) != code_digests(new_dir)
+
+    breaking = [name for name in ("model", "contract") if name in changed]
+    if breaking:
+        bump = "minor" if pre_1_0 else "major"
+        note = f"; before 1.0 (version {version}) a breaking change is a minor bump" if pre_1_0 else ""
+        reason = f"{' and '.join(breaking)} layer changed: breaking change{note}"
+    elif changed:
+        if code_changed:
+            bump, reason = "patch", f"{', '.join(changed)} layer changed and the generated code changed"
+        else:
+            bump, reason = "none", f"{', '.join(changed)} layer changed but the generated code is identical"
+    elif code_changed:
+        fail("no layer fingerprint changed but the generated code did; decide the bump by hand", 1)
+    else:
+        bump, reason = "none", "no layer changed and the generated code is identical"
+    print(reason, file=sys.stderr)
+    print(bump)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -8,8 +8,10 @@
 # Rust file and naga on the emitted WESL (through the shared checker, each also with a
 # u32 shift by 32 that must be rejected), the Lean reference sequences, differential
 # and property tests against the Lean oracle, layer fingerprints, the generated host
-# helper, and mutation testing of those tests (including which layer fingerprints each
-# mutant changes).
+# helper, mutation testing of those tests (including which layer fingerprints each
+# mutant changes), the drift check of the committed crate crates/xorshift32 (it must equal
+# what generate-crate.sh produces, and cargo must build it), and the tests of
+# scripts/required-bump.
 # --exhaustive: additionally run the checks that enumerate all 2^32 states
 # (the contract on every nonzero u32, and the full period from seed 1).
 #
@@ -44,7 +46,7 @@ step() {
 
 # rustc and naga are required too; the self-test of the shared checker, the first step,
 # fails with exit code 127 if either is missing.
-for tool in lake cmp sha256sum; do
+for tool in lake cmp sha256sum diff cargo python3; do
   command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
 done
 
@@ -106,6 +108,19 @@ step "naga validates the emitted WESL as WGSL (printed from the WGSL AST; shared
 bash "$checker" wgsl out/xorshift32.wesl
 # Teeth: the same file with its first shift amount replaced by 32u must be rejected.
 bash "$checker" wgsl-shift32 out out/xorshift32.wesl
+
+step "crate drift: crates/xorshift32 equals what generate-crate.sh produces, and cargo builds it"
+crate=../../crates/xorshift32
+rm -rf out/crate
+bash generate-crate.sh out/crate
+# Cargo.toml is written by hand; Cargo.lock and target/ are cargo's (ignored by git).
+if ! diff -r --exclude=Cargo.toml --exclude=Cargo.lock --exclude=target out/crate "$crate"; then
+  echo "crates/xorshift32 is out of date with the generator (diff above: regenerated, then committed)." >&2
+  echo "Run: bash experiments/integer-prng/generate-crate.sh, and commit the result." >&2
+  exit 1
+fi
+echo "crates/xorshift32 matches the generator output"
+RUSTFLAGS=-Dwarnings cargo build --offline --manifest-path "$crate/Cargo.toml" --target-dir out/cargo-target
 
 step "layer fingerprints: manifest, generate fingerprints and sha256sum agree"
 lake exe generate fingerprints > out/fingerprints.txt
@@ -204,6 +219,52 @@ echo "mutants detected: $detected / $total"
 [ "$detected" -eq "$total" ] || { echo "some mutants were not detected" >&2; exit 1; }
 echo "mutants changing only the model layer: $isolated / $total"
 [ "$isolated" -eq "$total" ] || { echo "some mutants changed a layer other than the model, or not the model" >&2; exit 1; }
+
+step "required bump: scripts/required-bump on one change per row of its table"
+# Fixtures are copies of the regenerated crate (out/crate). The model case uses mutant 0's
+# fingerprint and code; the contract and mapping cases are small edits of the layer texts,
+# hashed with sha256sum, with the generated code edited to match.
+bump=../../scripts/required-bump
+b=out/bump
+rm -rf "$b"
+mkdir -p "$b"
+set_layer() { # DIR LAYER SHA256
+  sed -i "s/\"$2\": {\"sha256\": \"[0-9a-f]*\"/\"$2\": {\"sha256\": \"$3\"/" "$1/manifest.json"
+  grep -q "\"$2\": {\"sha256\": \"$3\"" "$1/manifest.json" || { echo "could not set layer $2 in $1" >&2; exit 1; }
+}
+for c in same model contract mapping-code mapping-same unattributed; do cp -r out/crate "$b/$c"; done
+set_layer "$b/model" model "$(sed -n 's/^model //p' out/mutants/0/fingerprints.txt)"
+{ cat out/mutants/0/xorshift32_api.rs; printf '\npub mod host;\n'; } > "$b/model/src/lib.rs"
+set_layer "$b/contract" contract "$(lake exe generate layer contract \
+  | sed 's/ensures := IntegerPrng.StatePred.nonzero/ensures := IntegerPrng.StatePred.any/' | sha256sum | cut -d' ' -f1)"
+set_layer "$b/mapping-code" mapping "$(lake exe generate layer mapping | sed 's/do not edit\./do not modify./' | sha256sum | cut -d' ' -f1)"
+sed -i 's/do not edit\./do not modify./' "$b/mapping-code/src/lib.rs" "$b/mapping-code/src/host.rs" "$b/mapping-code/xorshift32.wgsl"
+set_layer "$b/mapping-same" mapping "$({ lake exe generate layer mapping; echo; } | sha256sum | cut -d' ' -f1)"
+sed -i 's/do not edit\./do not modify./' "$b/unattributed/src/lib.rs"
+cases=0
+while read -r c version want; do
+  set +e
+  got=$(python3 "$bump" --version "$version" out/crate "$b/$c" 2> "$b/$c.$version.log")
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || got="exit$rc"
+  [ "$got" = "$want" ] || { cat "$b/$c.$version.log" >&2; echo "required-bump $c from $version: got $got, expected $want" >&2; exit 1; }
+  cases=$((cases + 1))
+  echo "$c from $version: $got ($(cat "$b/$c.$version.log"))"
+done <<'EOF'
+same 1.2.3 none
+model 1.2.3 major
+model 0.4.0 minor
+contract 1.2.3 major
+contract 0.4.0 minor
+mapping-code 1.2.3 patch
+mapping-code 0.4.0 patch
+mapping-same 1.2.3 none
+mapping-same 0.4.0 none
+unattributed 1.2.3 exit1
+EOF
+echo "required-bump cases passed: $cases / 10"
+[ "$cases" -eq 10 ] || { echo "expected 10 required-bump cases" >&2; exit 1; }
 
 if [ "$exhaustive" -eq 1 ]; then
   step "exhaustive: generated safe API on every nonzero input"
