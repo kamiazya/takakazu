@@ -1,0 +1,64 @@
+name: gpu-conformance
+
+# Runs every WESL kernel through wgpu on Mesa lavapipe (a Vulkan driver that runs on the
+# CPU) and compares each output word with the Rust module. Not a required check, so the
+# path filter applies to pull requests too.
+on:
+  pull_request:
+    paths:
+      - "experiments/gpu-conformance/**"
+      - ".github/workflows/gpu-conformance.yml"
+      - "crates/evident-kernels/**"
+      - "experiments/evident-kernels/**"
+      - "experiments/integer-prng/**"
+      - "experiments/chip-word/**"
+      - "experiments/crc16/**"
+      - "Evidentc/**"
+      - "std/**"
+  push:
+    branches: [main]
+    paths:
+      - "experiments/gpu-conformance/**"
+      - ".github/workflows/gpu-conformance.yml"
+      - "crates/evident-kernels/**"
+      - "experiments/evident-kernels/**"
+      - "experiments/integer-prng/**"
+      - "experiments/chip-word/**"
+      - "experiments/crc16/**"
+      - "Evidentc/**"
+      - "std/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The MSRV of wesl 0.6.0.
+  RUST_TOOLCHAIN: 1.97.1
+
+jobs:
+  lavapipe:
+    name: GPU conformance on lavapipe
+    # Pinned so that the Mesa version only changes with the image.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
+
+      - name: Install lavapipe and the Vulkan loader
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+          dpkg-query -W -f='${Package} ${Version}\n' mesa-vulkan-drivers libvulkan1
+
+      # run.sh exits non-zero when the lavapipe ICD or a Vulkan adapter is missing, so the
+      # job fails instead of skipping.
+      - name: Run GPU conformance
+        run: bash experiments/gpu-conformance/run.sh
