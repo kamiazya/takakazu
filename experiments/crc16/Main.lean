@@ -4,9 +4,10 @@ import Evidentc
 /-!
 Generator. The Rust and WESL functions are printed from the ASTs `Crc16.crcRust` and
 `Crc16.crcWgsl`, which come from the straight-line program `Crc16.crcProgram` through the
-checked lowerings. Test vectors are computed from the reference `Crc16.crcMagicId`.
+checked lowerings. Test vectors are computed from the reference `Crc16.crcMagicId`. The
+manifest lists the claims about the generated code; it has no layer fingerprints.
 
-Usage: `lake exe generate (rust | wesl | vectors)`.
+Usage: `lake exe generate (rust | wesl | vectors | manifest)`.
 -/
 
 open Crc16 Evidentc
@@ -40,6 +41,56 @@ def vectorInputs : List (BitVec 32 × BitVec 32) :=
     | n + 1, x => let a := next x; let b := next a; (a, b) :: go n b
   edges ++ go 1000 1
 
+-- Evidence names below must exist; the build fails if a theorem is renamed or removed.
+example := @crc16_check
+example := @crcProgram_eval
+example := @Ir.Program.toRust_eval
+example := @Ir.Program.toRust?_eval
+example := @Ir.Program.toRust?_ok_iff
+example := @Ir.Program.toWgsl_eval
+example := @Ir.Program.toWgsl?_eval
+example := @Ir.Program.toWgsl?_ok_iff
+example := @crcRust_eval
+example := @crcWgsl_eval
+
+def claims : List Claim := [
+  ⟨"reference_check_value", .proven, "Crc16.crc16_check (decide)",
+    "the reference Crc16.crc16 over the ASCII bytes of \"123456789\" is 0x29B1, the standard check value of CRC-16/CCITT-FALSE"⟩,
+  ⟨"program_matches_reference", .proven, "Crc16.crcProgram_eval (through Crc16.stepU32_eq and Crc16.bytes_eq, bv_decide; trusts the Lean.ofReduceBool axiom)",
+    "the straight-line program Crc16.crcProgram returns Crc16.crcMagicId magic id on every pair of 32-bit inputs"⟩,
+  ⟨"rust_lowering_exact", .proven, "Crc16.Ir.Program.toRust_eval, Crc16.Ir.Program.toRust?_eval, Crc16.Ir.Program.toRust?_ok_iff",
+    "for every program whose shift amounts are all below 32 and whose shifts all read a variable (Ir.Program.checked), the Rust AST lowered from it returns what the program returns on every list of arguments; the checked lowering refuses every other program"⟩,
+  ⟨"wgsl_lowering_exact", .proven, "Crc16.Ir.Program.toWgsl_eval, Crc16.Ir.Program.toWgsl?_eval, Crc16.Ir.Program.toWgsl?_ok_iff",
+    "for every program whose shift amounts are all below 32 and whose shifts all read a variable (Ir.Program.checked), the WGSL AST lowered from it returns what the program returns on every list of arguments; the checked lowering refuses every other program"⟩,
+  ⟨"rust_ast_denotes_model", .proven, "Crc16.crcRust_eval (trusts the Lean.ofReduceBool axiom through Crc16.crcProgram_eval)",
+    "the Rust AST of crc16_ccitt_false_magic_id returns Crc16.crcMagicId magic id on every pair of 32-bit inputs under the semantics Evidentc.Rust.U32FnDef.eval"⟩,
+  ⟨"wgsl_ast_denotes_model", .proven, "Crc16.crcWgsl_eval (trusts the Lean.ofReduceBool axiom through Crc16.crcProgram_eval)",
+    "the WGSL AST of crc16_ccitt_false_magic_id returns Crc16.crcMagicId magic id on every pair of 32-bit inputs under the semantics Evidentc.Wgsl.U32FnDef.eval"⟩,
+  ⟨"rust_semantics_faithful", .assumed, "Rust reference",
+    "Evidentc.Rust.U32FnDef.eval agrees with rustc on the emitted subset: u32 parameters, u32 literals, u32 xor, u32 << and >> by a constant below 32 (logical shifts), let mut, assignment, tail expression"⟩,
+  ⟨"rust_printer_faithful", .assumed, "none: Evidentc.Rust.U32FnDef.print is not proven to print text that parses back to the same AST",
+    "the printed Rust function is the AST that the proofs are about; check.sh only checks that rustc parses and type-checks the printed file"⟩,
+  ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification",
+    "Evidentc.Wgsl.U32FnDef.eval agrees with WGSL on the emitted subset: u32 parameters, u32 literals, u32 xor, u32 << and >> of a variable expression by a u32 literal below 32 (logical shifts), var declaration, assignment, return"⟩,
+  ⟨"wgsl_printer_faithful", .assumed, "none: Evidentc.Wgsl.U32FnDef.print is not proven to print text that parses back to the same AST",
+    "the printed WESL function is the AST that the proofs are about; check.sh only checks that naga parses and validates the printed file"⟩,
+  ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`; scripts/check-generated.sh rust-shift32: the same file with its first shift amount replaced by 32 must be rejected",
+    "the emitted Rust file parses and type-checks without warnings on the rustc used"⟩,
+  ⟨"wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate wesl`; scripts/check-generated.sh wgsl-shift32: the same file with its first shift amount replaced by 32u must be rejected",
+    "the emitted WESL uses no WESL-only syntax and parses and validates as a WGSL module with the naga version used. Says nothing about other WGSL implementations or about the values computed on a GPU"⟩,
+  ⟨"reference_matches_crc_hqx", .tested, "check_vectors.py: Python's binascii.crc_hqx(data, 0xFFFF), an implementation independent of this repository, against `generate vectors`",
+    s!"Crc16.crcMagicId evaluated by compiled Lean equals crc_hqx on {vectorInputs.length} inputs (6 edge cases and {vectorInputs.length - 6} xorshift32-spread pairs); crc_hqx gives 0x29B1 over \"123456789\""⟩,
+  ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors`, and a fixed vector computed with crc_hqx",
+    s!"the compiled Rust crc16_ccitt_false_magic_id equals the reference on the {vectorInputs.length} vector inputs, and gives 0x1872 for magic 0x524B, id 1 (bytes 52 4B 00 00 00 01)"⟩,
+  ⟨"gpu_values", .unknown, "none: the WESL function is validated, not run",
+    "the values the WGSL function computes on a GPU are not tested"⟩
+]
+
+def manifest : String :=
+  Json.objectLines 0 [
+    ("model", Json.str "CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, no reflection, xorout 0) over the low 16 bits of magic, then id, both big-endian"),
+    ("claims", claimsJson 1 claims)]
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["rust"] =>
@@ -52,6 +103,7 @@ def main (args : List String) : IO UInt32 := do
     for (m, i) in vectorInputs do
       IO.println s!"{m.toNat} {i.toNat} {(crcMagicId m i).toNat}"
     pure 0
+  | ["manifest"] => IO.println manifest; pure 0
   | _ =>
-    IO.eprintln "usage: generate (rust | wesl | vectors)"
+    IO.eprintln "usage: generate (rust | wesl | vectors | manifest)"
     pure 2
