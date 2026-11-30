@@ -18,9 +18,11 @@ The Rust step is not built from text templates. The generator lowers the model i
 
 1. model to core IR (`IntegerPrng/Ir.lean`): each operation becomes an instruction `x := x ^ (x << k)` or `x := x ^ (x >> k)` on a 32-bit word, with `BitVec 32` semantics;
 2. core IR to Rust AST (`IntegerPrng/RustLower.lean`): a function with one `u32` parameter, `let mut x = state;`, one `x ^= x << k;` or `x ^= x >> k;` per instruction, and the tail expression `x`. The lowering `rustStepOf` is checked: it refuses a model with a shift of 32 or more;
-3. Rust AST to text (`IntegerPrng/Rust.lean`): a small printer with one template per construct.
+3. Rust AST to text: a small printer with one template per construct.
 
-The Rust AST covers exactly the subset the generator emits and has its own semantics on `BitVec 32` (`IntegerPrng.Rust.FnDef.eval`). It models Rust `u32` arithmetic: `^` is xor, `<<` and `>>` by an amount below 32 are logical shifts, and a shift by 32 or more has no value, because rustc rejects such a constant shift on `u32`. Both lowerings are proven for every operation list, not only for `xorshift32`:
+The Rust AST, its semantics and its printer are not specific to this model, so they live in the shared `Takakazu` library at the repository root (`Takakazu/Target/Rust.lean`, namespace `Takakazu.Rust`). This experiment keeps what mentions its model: the core IR (`IntegerPrng/Ir.lean`), the lowering of the IR to the Rust AST and the proofs about both lowerings (`IntegerPrng/RustLower.lean`).
+
+The Rust AST covers exactly the subset the generator emits and has its own semantics on `BitVec 32` (`Takakazu.Rust.FnDef.eval`). It models Rust `u32` arithmetic: `^` is xor, `<<` and `>>` by an amount below 32 are logical shifts, and a shift by 32 or more has no value, because rustc rejects such a constant shift on `u32`. Both lowerings are proven for every operation list, not only for `xorshift32`:
 
 ```lean
 -- The core IR program has the model's semantics.
@@ -110,7 +112,7 @@ The generated code depends on three layers, and the manifest records a SHA-256 f
 
 - model: `reprStr` of the operation list `xorshift32`;
 - contract: `reprStr` of `stepContract`;
-- mapping: everything the generator adds between the model and contract and the output (`mappingText` in `Main.lean`). For the lowerings, which are functions rather than text, it contains their output on a fixed probe operation list with one operation of each kind: the core IR, the Rust AST (`reprStr`) and the printed function. It also contains every Rust printer template and token, and the remaining fixed text: the Rust doc lines, the safe API and host helper templates, the WESL templates, and the Rust and WESL text of each contract predicate. A change to a lowering that shows only on operation lists unlike the probe would not change this fingerprint; the meaning of the lowerings is fixed by the theorems above instead.
+- mapping: everything the generator adds between the model and contract and the output (`mappingText` in `Main.lean`). For the lowerings, which are functions rather than text, it contains their output on a fixed probe operation list with one operation of each kind: the core IR, the Rust AST (`reprStr`) and the printed function. It also contains every Rust printer template and token of the shared library's printer, which this generator's output depends on, and the remaining fixed text: the Rust doc lines, the safe API and host helper templates, the WESL templates, and the Rust and WESL text of each contract predicate. A change to a lowering that shows only on operation lists unlike the probe would not change this fingerprint; the meaning of the lowerings is fixed by the theorems above instead.
 
 `lake exe generate layer NAME` prints the canonical text of a layer and `lake exe generate fingerprints` prints the three digests. SHA-256 and the layer fingerprints come from the shared `Takakazu` library at the repository root (`Takakazu/Sha256.lean`, `Takakazu/Fingerprint.lean`), which implements SHA-256 because Lean 4.19 core has none; this keeps the manifest self-contained. The implementation is checked against FIPS 180-4 test vectors when the library is built, and `check.sh` recomputes every fingerprint from `generate layer` with `sha256sum`. The layer texts themselves, including `mappingText`, are defined by this experiment's `Main.lean`.
 
@@ -145,7 +147,7 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | The step is injective on 32-bit states | proven | `step_injective` (bv_decide; trusts the `Lean.ofReduceBool` axiom) |
 | Zero maps to zero; a nonzero state never becomes zero | proven | `step_zero`, `step_ne_zero` |
 | The core IR lowered from any operation list has the model's semantics | proven | `Ir.eval_lower` |
-| For any operation list with shifts below 32, the Rust AST from the checked lowering returns the model's value on every input; for `xorshift32` it returns `step` | proven | `rustStepOf_eval`, `rustStepOf_ok_iff`, `xorshift32Rust_eval` (semantics `Rust.FnDef.eval`) |
+| For any operation list with shifts below 32, the Rust AST from the checked lowering returns the model's value on every input; for `xorshift32` it returns `step` | proven | `rustStepOf_eval`, `rustStepOf_ok_iff`, `xorshift32Rust_eval` (semantics `Takakazu.Rust.FnDef.eval`) |
 | The Rust AST semantics agrees with rustc on the emitted subset (`u32` xor, shifts by constants below 32, `let mut`, compound assignment) | assumed | Rust reference |
 | The printed Rust is the AST the proofs are about | assumed | not proven; rustc compiles every emitted Rust file (`check.sh`) |
 | The emitted WESL is plain WGSL that naga parses and validates | tested | `naga --input-kind wgsl` (naga-cli 30.0.2) in `check.sh`; a copy with a shift by `32u` is rejected |

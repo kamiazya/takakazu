@@ -1,8 +1,12 @@
 import IntegerPrng.Ir
-import IntegerPrng.Rust
+import Takakazu.Target.Rust
 
 /-!
 # Lowering the core IR to the Rust AST
+
+The Rust AST, its semantics and its printer are in the shared library
+(`Takakazu.Rust`, module `Takakazu.Target.Rust`); this file holds only the lowering of
+this experiment's core IR to it and the proofs about that lowering.
 
 An IR program becomes
 
@@ -23,7 +27,7 @@ model with a shift of 32 or more. `rustStepOf_eval` composes both lowerings with
 
 namespace IntegerPrng
 
-open Rust
+open Takakazu.Rust
 
 def Ir.Dir.toRust : Ir.Dir → BinOp
   | .left => .shl
