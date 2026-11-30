@@ -1,0 +1,20 @@
+name = "chip-word"
+defaultTargets = ["ChipWord", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# The xorshift32 model of the integer-prng experiment; only IntegerPrng.Model (the step and
+# its proofs) is imported.
+[[require]]
+name = "integer-prng"
+path = "../integer-prng"
+
+[[lean_lib]]
+name = "ChipWord"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

@@ -1,6 +1,6 @@
 import Crc16.Model
-import Crc16.RustLower
-import Crc16.WgslLower
+import Evidentc.Ir.RustLower
+import Evidentc.Ir.WgslLower
 
 /-!
 # The CRC kernel in Rust and WGSL
@@ -10,11 +10,44 @@ import Crc16.WgslLower
 (`Ir.Program.toRust?_eval`, `Ir.Program.toWgsl?_eval`) with `crcProgram_eval`: each AST
 returns `crcMagicId magic id` on every `magic` and `id`. Through `crcProgram_eval` they
 trust `Lean.ofReduceBool` (`bv_decide`).
+
+The straight-line IR and its lowerings live in the evidentc library (`Evidentc.Ir`,
+`Evidentc.Ir.RustLower`, `Evidentc.Ir.WgslLower`). The theorems `Crc16.Ir.Program.toRust_eval`
+and the five after it restate the lowering theorems of that library under the names that
+the crate's manifest cites; each is proven by the library theorem of the same suffix.
 -/
 
 namespace Crc16
 
 open Evidentc
+
+/-! ## The lowering theorems, under the names the manifest cites -/
+
+theorem Ir.Program.toRust_eval (name : String) (p : Ir.Program) (h : p.checked = true)
+    (args : List (BitVec 32)) : (p.toRust name).eval args = p.eval args :=
+  Evidentc.Ir.Program.toRust_eval name p h args
+
+theorem Ir.Program.toRust?_eval (name : String) (p : Ir.Program) (f : Rust.U32FnDef)
+    (hf : p.toRust? name = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args :=
+  Evidentc.Ir.Program.toRust?_eval name p f hf args
+
+theorem Ir.Program.toRust?_ok_iff (name : String) (p : Ir.Program) :
+    (∃ f, p.toRust? name = .ok f) ↔ p.checked = true :=
+  Evidentc.Ir.Program.toRust?_ok_iff name p
+
+theorem Ir.Program.toWgsl_eval (name : String) (p : Ir.Program) (h : p.checked = true)
+    (args : List (BitVec 32)) : (p.toWgsl name).eval args = p.eval args :=
+  Evidentc.Ir.Program.toWgsl_eval name p h args
+
+theorem Ir.Program.toWgsl?_eval (name : String) (p : Ir.Program) (f : Wgsl.U32FnDef)
+    (hf : p.toWgsl? name = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args :=
+  Evidentc.Ir.Program.toWgsl?_eval name p f hf args
+
+theorem Ir.Program.toWgsl?_ok_iff (name : String) (p : Ir.Program) :
+    (∃ f, p.toWgsl? name = .ok f) ↔ p.checked = true :=
+  Evidentc.Ir.Program.toWgsl?_ok_iff name p
+
+/-! ## The kernel -/
 
 def crcFnName : String := "crc16_ccitt_false_magic_id"
 

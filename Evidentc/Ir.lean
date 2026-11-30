@@ -19,7 +19,7 @@ lowerings are checked with it.
 This module depends on Lean core only.
 -/
 
-namespace Crc16.Ir
+namespace Evidentc.Ir
 
 inductive Expr where
   | var (name : String)
@@ -78,6 +78,17 @@ def execStmts (env : Env) : List Stmt → Option Env
   | [] => some env
   | s :: ss => do execStmts (← s.exec env) ss
 
+/-- Running two lists of statements one after the other. -/
+theorem execStmts_append (env : Env) (l₁ l₂ : List Stmt) :
+    execStmts env (l₁ ++ l₂) = (execStmts env l₁).bind (execStmts · l₂) := by
+  induction l₁ generalizing env with
+  | nil => rfl
+  | cons s l₁ ih =>
+    simp only [List.cons_append, execStmts, Option.bind_eq_bind]
+    cases Stmt.exec env s with
+    | none => rfl
+    | some env' => exact ih env'
+
 /-- The environment at the start of the body: each parameter bound, immutably, to its
 argument. -/
 def paramEnv (params : List String) (args : List (BitVec 32)) : Env :=
@@ -129,4 +140,4 @@ theorem shiftAmount (k : Nat) (h : k < 32) : (BitVec.ofNat 32 k).toNat = k := by
 #guard (Program.mk ["a"] [] (.shl (.lit 1) 3)).checked = false
 #guard (Program.mk ["a"] [] (.shr (.shl (.var "a") 16) 24)).checked = true
 
-end Crc16.Ir
+end Evidentc.Ir

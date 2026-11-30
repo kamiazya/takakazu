@@ -1,4 +1,4 @@
-import Crc16.Ir
+import Evidentc.Ir
 import Evidentc.Target.Wgsl
 
 /-!
@@ -25,9 +25,7 @@ arguments, the WGSL AST returns what the IR program returns (both `none` include
 same statement for its output, and `toWgsl?_ok_iff` says when it succeeds.
 -/
 
-namespace Crc16
-
-open Evidentc
+namespace Evidentc
 
 def Ir.Expr.toWgsl : Ir.Expr → Wgsl.Expr
   | .var n => .var n
@@ -46,7 +44,7 @@ def Ir.Program.toWgsl (name : String) (p : Ir.Program) : Wgsl.U32FnDef where
   body := p.body.map Ir.Stmt.toWgsl
   result := p.result.toWgsl
 
-theorem lookup_toWgsl (env : Wgsl.Env) (n : String) :
+theorem Ir.lookup_toWgsl (env : Wgsl.Env) (n : String) :
     Wgsl.Env.lookup env n = Ir.Env.lookup env n := by
   induction env with
   | nil => rfl
@@ -54,7 +52,7 @@ theorem lookup_toWgsl (env : Wgsl.Env) (n : String) :
     obtain ⟨m, mu, v⟩ := b
     simp only [Wgsl.Env.lookup, Ir.Env.lookup, ih]
 
-theorem set_toWgsl (env : Wgsl.Env) (n : String) (w : BitVec 32) :
+theorem Ir.set_toWgsl (env : Wgsl.Env) (n : String) (w : BitVec 32) :
     Wgsl.Env.set env n w = Ir.Env.set env n w := by
   induction env with
   | nil => rfl
@@ -65,7 +63,7 @@ theorem set_toWgsl (env : Wgsl.Env) (n : String) (w : BitVec 32) :
 theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
     ∀ e : Ir.Expr, e.checked = true → Wgsl.Expr.eval env e.toWgsl = Ir.Expr.eval env e
   | .var n, _ => by
-    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, Ir.Expr.eval, lookup_toWgsl]
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, Ir.Expr.eval, Ir.lookup_toWgsl]
   | .lit v, _ => by
     simp [Ir.Expr.toWgsl, Wgsl.Expr.eval, Ir.Expr.eval, v.isLt]
   | .xor a b, h => by
@@ -103,9 +101,9 @@ theorem Ir.Stmt.toWgsl_exec (env : Ir.Env) (s : Ir.Stmt) (h : s.expr.checked = t
     simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.exec, Ir.Stmt.exec, e.toWgsl_eval env h]
   | assign n e =>
     simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.exec, Ir.Stmt.exec, e.toWgsl_eval env h,
-      lookup_toWgsl, set_toWgsl]
+      Ir.lookup_toWgsl, Ir.set_toWgsl]
 
-theorem execStmts_toWgsl (ss : List Ir.Stmt) (h : ∀ s ∈ ss, s.expr.checked = true)
+theorem Ir.execStmts_toWgsl (ss : List Ir.Stmt) (h : ∀ s ∈ ss, s.expr.checked = true)
     (env : Ir.Env) : Wgsl.execStmts env (ss.map Ir.Stmt.toWgsl) = Ir.execStmts env ss := by
   induction ss generalizing env with
   | nil => rfl
@@ -124,7 +122,7 @@ theorem Ir.Program.toWgsl_eval (name : String) (p : Ir.Program) (h : p.checked =
   simp only [Wgsl.U32FnDef.eval, Ir.Program.eval, Ir.Program.toWgsl]
   split
   · show (Wgsl.execStmts (Ir.paramEnv p.params args) _ >>= _) = _
-    rw [execStmts_toWgsl _ h.1]
+    rw [Ir.execStmts_toWgsl _ h.1]
     cases Ir.execStmts (Ir.paramEnv p.params args) p.body with
     | none => rfl
     | some env => exact p.result.toWgsl_eval env h.2
@@ -160,4 +158,4 @@ theorem Ir.Program.toWgsl?_ok_iff (name : String) (p : Ir.Program) :
     rw [if_pos h]
     exact ⟨_, rfl⟩
 
-end Crc16
+end Evidentc
