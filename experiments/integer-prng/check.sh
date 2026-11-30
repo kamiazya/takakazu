@@ -3,7 +3,8 @@
 # Exit code 0 means every check passed. On the first failure, print which check
 # failed and exit with a nonzero code.
 #
-# Default: proofs, code generation, rustc on every emitted Rust file, the Lean reference
+# Default: proofs, code generation, rustc on every emitted Rust file, naga on the emitted
+# WESL, the Lean reference
 # sequences, differential and property tests against the Lean oracle, layer fingerprints,
 # the generated host helper,
 # and mutation testing of those tests (including which layer fingerprints each mutant
@@ -40,7 +41,7 @@ step() {
   echo "==> $1"
 }
 
-for tool in lake rustc cmp sha256sum; do
+for tool in lake rustc naga cmp sha256sum; do
   command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
 done
 
@@ -91,6 +92,27 @@ for name in xorshift32 xorshift32_api xorshift32_host; do
     "out/$name.rs" -o "out/lib$name.rlib"
   echo "out/$name.rs: rustc --crate-type lib -Dwarnings ok"
 done
+
+step "naga validates the emitted WESL as WGSL"
+# The emitted WESL uses no WESL-only feature (no imports, no conditional compilation), so
+# it is plain WGSL. naga does not recognise the .wesl extension; --input-kind wgsl makes it
+# parse the file as WGSL, so any WESL-only syntax would be rejected here rather than skipped.
+naga --input-kind wgsl out/xorshift32.wesl
+echo "out/xorshift32.wesl: naga --input-kind wgsl ok"
+# Teeth: the same file with the first shift amount replaced by 32u must be rejected.
+sed -E '0,/<< [0-9]+u/s//<< 32u/' out/xorshift32.wesl > out/xorshift32_reject_shift32.wgsl
+grep -q '<< 32u' out/xorshift32_reject_shift32.wgsl \
+  || { echo "could not build the shift-by-32 variant: no '<< Nu' in out/xorshift32.wesl" >&2; exit 1; }
+set +e
+naga out/xorshift32_reject_shift32.wgsl > out/xorshift32_reject_shift32.log 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 0 ] || ! grep -q 'Shift amount exceeds the bit width' out/xorshift32_reject_shift32.log; then
+  cat out/xorshift32_reject_shift32.log >&2
+  echo "naga did not reject a u32 shift by 32u" >&2
+  exit 1
+fi
+echo "x << 32u on u32 rejected by naga: Shift amount exceeds the bit width"
 
 step "layer fingerprints: manifest, generate fingerprints and sha256sum agree"
 lake exe generate fingerprints > out/fingerprints.txt

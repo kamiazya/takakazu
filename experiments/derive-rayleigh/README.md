@@ -19,6 +19,7 @@ flowchart LR
 - `DeriveRayleigh/Lower.lean`: lowering to an f32 expression, and a proof that the lowered expression, read over ℝ without rounding, equals the derived formula.
 - `Main.lean`: the generator (`rust`, `wesl`, `manifest`, `check claim=level,...`).
 - `Axioms.lean`: prints the axioms each theorem depends on.
+- `check.sh`: runs the steps under Reproduce and checks their results.
 - `edge_cpu.rs`: evaluates the generated Rust at 11 visible wavelengths (415–685 nm) and at edge inputs.
 
 ## Claims
@@ -35,16 +36,20 @@ flowchart LR
 
 ## Reproduce
 
-Requires Lean 4.19.0, mathlib v4.19.0 (pinned in `lake-manifest.json`), and Rust.
+Requires Lean 4.19.0, mathlib v4.19.0 (pinned in `lake-manifest.json`), Rust, and naga-cli 30.0.2 (`cargo install naga-cli --locked --version 30.0.2`).
+
+`bash check.sh` runs all the steps below and exits nonzero, naming the failed step, on the first failure. It asserts that `generate check` with the requirements below exits with code 1 and names `bounded_numeric_error`; that exit is expected, because the requirement is unmet. CI runs `check.sh` on every pull request (`.github/workflows/derive-rayleigh.yml`).
 
 ```sh
 lake exe cache get
-lake build                      # checks proofs and builds the generator
+lake build                      # checks the proofs (builds the library; `lake exe` builds the generator)
 lake env lean Axioms.lean
 mkdir -p out
 lake exe generate rust > out/rayleigh.rs
 lake exe generate wesl > out/rayleigh.wesl
 lake exe generate manifest > out/manifest.json
+rustc --edition=2021 --crate-type lib -Dwarnings out/rayleigh.rs -o out/librayleigh.rlib
+naga --input-kind wgsl out/rayleigh.wesl   # the WESL is plain WGSL; naga does not know .wesl
 lake exe generate check real_model_equivalence=proven,bounded_numeric_error=proven   # exits 1: requirements unmet
 rustc --edition=2021 -Dwarnings -O edge_cpu.rs -o out/edge_cpu && ./out/edge_cpu
 ```
