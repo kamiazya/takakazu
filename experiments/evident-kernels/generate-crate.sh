@@ -16,11 +16,17 @@
 #        manifests/checksum/crc16_ccitt_false.json
 #
 # The Rust modules are copied unchanged. In each WESL module, `fn ` at the start of a line
-# becomes `public fn `: WESL lets another package import only a `public` declaration. In each
-# manifest, the claim `wesl_output_validates`, which is about the per-model output without
-# `public`, is replaced by the claims about the module as this crate ships it
-# (`lake exe generate manifest` of this experiment: `wesl_output_validates` and
-# `wesl_package_links`). Apart from these, the files below are the only text this script adds:
+# becomes `public fn `: WESL lets another package import only a `public` declaration. Each
+# manifest is the per-model one as this crate ships it (`lake exe generate manifest` of this
+# experiment): the claim `wesl_output_validates`, which is about the per-model output without
+# `public`, is replaced by `wesl_output_validates` and `wesl_package_links` about the module
+# here; the claim `gpu_values`, about per-model WGSL that is not run, by the GPU test of this
+# crate on lavapipe (`gpu_values`, and `gpu_values_other_platforms`, unknown); the GPU test
+# is a further support of `gpu_matches_lean`; the claims `rust_tests_detect_mutants` and
+# `wesl_tests_detect_mutants` record the mutation testing of the crate's tests, with the
+# counts of `mutants.py --counts`; and every claim gets its target and layer. From the
+# manifests, `lake exe generate report` writes the assurance report (REPORT below). Apart
+# from these, the files below are the only text this script adds:
 #
 #   src/lib.rs        the domain modules, each behind its Cargo feature, and the WESL package
 #   src/random.rs     the modules of the random domain
@@ -47,8 +53,9 @@
 # experiments/evident-kernels/check.sh regenerates the crate and fails when it differs from
 # the committed one.
 #
-# Usage: bash experiments/evident-kernels/generate-crate.sh [DIR]
-# DIR defaults to crates/evident-kernels at the repository root. Commit the result.
+# Usage: bash experiments/evident-kernels/generate-crate.sh [DIR [REPORT]]
+# DIR defaults to crates/evident-kernels at the repository root, and REPORT, the assurance
+# report, to experiments/evident-kernels/ASSURANCE.md. Commit the result.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -56,9 +63,11 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 dest="${1:-$here/../../crates/evident-kernels}"
+report="${2:-$here/ASSURANCE.md}"
 
 mkdir -p "$dest"
 dest="$(cd "$dest" && pwd)"
+report="$(cd "$(dirname "$report")" && pwd)/$(basename "$report")"
 # Generate into a temporary directory first, so that a failing generator leaves the crate
 # unchanged.
 tmp="$(mktemp -d)"
@@ -77,23 +86,15 @@ wesl_module() {
   grep -q '^public fn ' "$2" || { echo "generate-crate.sh: no function in $1" >&2; exit 1; }
 }
 
-# manifest MODULE SRC DEST: the per-model manifest with the claims about the WESL module.
-manifest() {
-  (cd "$here" && lake exe generate manifest "$1" "$2") > "$3"
-}
-
 cp "$tmp/xorshift32/src/lib.rs" "$c/src/random/xorshift32.rs"
 cp "$tmp/xorshift32/src/host.rs" "$c/src/random/xorshift32/host.rs"
 wesl_module "$tmp/xorshift32/xorshift32.wgsl" "$c/src/shaders/random/xorshift32.wesl"
-manifest random/xorshift32 "$tmp/xorshift32/manifest.json" "$c/manifests/random/xorshift32.json"
 
 cp "$tmp/chip_word/src/lib.rs" "$c/src/random/chip_word.rs"
 wesl_module "$tmp/chip_word/xorshift32_chip_word.wgsl" "$c/src/shaders/random/chip_word.wesl"
-manifest random/chip_word "$tmp/chip_word/manifest.json" "$c/manifests/random/chip_word.json"
 
 cp "$tmp/crc16/src/lib.rs" "$c/src/checksum/crc16_ccitt_false.rs"
 wesl_module "$tmp/crc16/crc16_ccitt_false.wgsl" "$c/src/shaders/checksum/crc16_ccitt_false.wesl"
-manifest checksum/crc16_ccitt_false "$tmp/crc16/manifest.json" "$c/manifests/checksum/crc16_ccitt_false.json"
 
 # model_tests MODULE FEATURE RADIX WIDTH VECTORS-DOC FUNCTION...: the test module
 # src/MODULE/tests.rs of the model MODULE (<domain>/<model>). Each line of vectors.txt holds
@@ -171,6 +172,19 @@ RS
 for m in random/xorshift32 random/chip_word checksum/crc16_ccitt_false; do
   (cd "$here" && lake exe generate entry "$m") > "$c/src/$m/link_entry.wesl"
 done
+# The manifests: each per-model manifest as the crate ships it (`lake exe generate
+# manifest`), with the counts of the mutants that mutants.py selects by default.
+python3 "$here/mutants.py" rust --crate "$c" --counts > "$tmp/mutants-rust.txt"
+python3 "$here/mutants.py" wesl --crate "$c" --counts > "$tmp/mutants-wesl.txt"
+manifest() { # MODULE SRC
+  (cd "$here" && lake exe generate manifest "$1" "$2" "$c/src/$1/vectors.txt" \
+    "$tmp/mutants-rust.txt" "$tmp/mutants-wesl.txt") > "$c/manifests/$1.json"
+}
+manifest random/xorshift32 "$tmp/xorshift32/manifest.json"
+manifest random/chip_word "$tmp/chip_word/manifest.json"
+manifest checksum/crc16_ccitt_false "$tmp/crc16/manifest.json"
+(cd "$here" && lake exe generate report "$c/manifests") > "$tmp/ASSURANCE.md"
+
 model_tests random/xorshift32 random 16 2 \
   '`lake exe generate oracle 20240601 1024` of
 //! experiments/integer-prng: after the `#` header, one line `input expected` (hex) per input,
@@ -202,10 +216,13 @@ cat > "$c/src/lib.rs" <<'RS'
 //! `import evident_kernels::random::xorshift32::xorshift32_step;`.
 //!
 //! What is proven, tested and assumed about each model is listed in
-//! `manifests/<domain>/<model>.json`. The claims about the WESL modules
-//! (`wesl_output_validates`, `wesl_package_links`) are about the modules as this crate
-//! ships them; the other claims are those of the model's own generator, whose output
-//! differs from the modules here only in that the WESL functions are `public`.
+//! `manifests/<domain>/<model>.json`, each claim with its target (`rust`, `wesl` or
+//! `shared`) and layer. The claims about the WESL modules (`wesl_output_validates`,
+//! `wesl_package_links`), about the GPU test (`gpu_values`, `gpu_values_other_platforms`,
+//! and the further supports of `gpu_matches_lean`) and about the mutation testing of the
+//! tests (`rust_tests_detect_mutants`, `wesl_tests_detect_mutants`) are about this crate;
+//! the other claims are those of the model's own generator, whose output differs from the
+//! modules here only in that the WESL functions are `public`.
 //!
 //! [`shaders::PACKAGE`] has the type `StaticPackage` of wesl-core 0.1.0, on which wesl 0.6
 //! depends, so a consumer needs `wesl` 0.6 (tested with 0.6.0). A wesl version that depends
@@ -502,6 +519,8 @@ fn main() {
 }
 RS
 
-# Replace the generated files of the crate, keeping Cargo.toml and cargo's files.
+# Replace the generated files of the crate, keeping Cargo.toml and cargo's files, and the
+# assurance report.
 rm -rf "$dest/src" "$dest/manifests" "$dest/build.rs"
 mv "$c/src" "$c/manifests" "$c/build.rs" "$dest/"
+mv "$tmp/ASSURANCE.md" "$report"

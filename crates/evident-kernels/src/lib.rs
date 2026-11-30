@@ -11,10 +11,13 @@
 //! `import evident_kernels::random::xorshift32::xorshift32_step;`.
 //!
 //! What is proven, tested and assumed about each model is listed in
-//! `manifests/<domain>/<model>.json`. The claims about the WESL modules
-//! (`wesl_output_validates`, `wesl_package_links`) are about the modules as this crate
-//! ships them; the other claims are those of the model's own generator, whose output
-//! differs from the modules here only in that the WESL functions are `public`.
+//! `manifests/<domain>/<model>.json`, each claim with its target (`rust`, `wesl` or
+//! `shared`) and layer. The claims about the WESL modules (`wesl_output_validates`,
+//! `wesl_package_links`), about the GPU test (`gpu_values`, `gpu_values_other_platforms`,
+//! and the further supports of `gpu_matches_lean`) and about the mutation testing of the
+//! tests (`rust_tests_detect_mutants`, `wesl_tests_detect_mutants`) are about this crate;
+//! the other claims are those of the model's own generator, whose output differs from the
+//! modules here only in that the WESL functions are `public`.
 //!
 //! [`shaders::PACKAGE`] has the type `StaticPackage` of wesl-core 0.1.0, on which wesl 0.6
 //! depends, so a consumer needs `wesl` 0.6 (tested with 0.6.0). A wesl version that depends

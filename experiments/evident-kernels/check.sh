@@ -10,7 +10,8 @@
 # * crate drift: crates/evident-kernels equals what generate-crate.sh produces, with its
 #   hand-kept Cargo.toml and Cargo.lock, and Cargo.lock is up to date with Cargo.toml
 #   (every cargo command runs with --locked); this is the check that the committed crate is
-#   up to date with the generators of the per-model experiments;
+#   up to date with the generators of the per-model experiments; and ASSURANCE.md equals
+#   the assurance report that generate-crate.sh writes from the manifests;
 # * required bump: scripts/required-bump on copies of the crate, each with one change
 #   (layer fingerprints, generated code, an added or a removed model, a model without
 #   layer fingerprints, a shared file), from versions 1.2.3, 0.4.0 and 0.0.1;
@@ -96,8 +97,8 @@ if [ "$(echo "$axioms" | grep -c 'depends on axioms: \[propext, Quot.sound\]$')"
 fi
 
 step "crate drift: crates/evident-kernels equals what generate-crate.sh produces"
-rm -rf out/crate
-bash generate-crate.sh out/crate
+rm -rf out/crate out/ASSURANCE.md
+bash generate-crate.sh out/crate out/ASSURANCE.md
 # Cargo.toml is written by hand and Cargo.lock is kept by cargo; both are committed. The
 # generator writes neither, so they are copied, and --locked fails if Cargo.lock does not
 # match Cargo.toml. target/ is cargo's build output.
@@ -109,6 +110,12 @@ if ! diff -r --exclude=target out/crate "$crate"; then
   exit 1
 fi
 echo "crates/evident-kernels matches the generator output"
+if ! diff out/ASSURANCE.md ASSURANCE.md; then
+  echo "experiments/evident-kernels/ASSURANCE.md is out of date with the manifests (diff above: regenerated, then committed)." >&2
+  echo "Run: bash experiments/evident-kernels/generate-crate.sh, and commit the result." >&2
+  exit 1
+fi
+echo "ASSURANCE.md matches the report of the manifests"
 
 step "required bump: scripts/required-bump on the per-model manifests of the crate"
 # Fixtures are copies of the regenerated crate (out/crate, equal to the committed crate),
