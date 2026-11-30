@@ -8,6 +8,8 @@ Cargo.lock
 # The link check of its WESL package pins its dependencies too, so that check.sh can run
 # cargo with --locked.
 !/experiments/evident-kernels/link-check/Cargo.lock
+# So does the printer check of the same crate.
+!/experiments/evident-kernels/printer-check/Cargo.lock
 # The GPU conformance test pins its dependencies (wgpu among them), so that run.sh can run
 # cargo with --locked.
 !/experiments/gpu-conformance/Cargo.lock

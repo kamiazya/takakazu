@@ -1,0 +1,120 @@
+import Evidentc.Target.Rust
+import Evidentc.Target.Wgsl
+import IntegerPrng.RustLower
+import EvidentKernels.Package
+
+/-!
+# The Rust and WGSL ASTs of the kernels in a canonical form
+
+`check.sh` checks the printers `Evidentc.Rust` and `Evidentc.Wgsl` on the kernels of the
+crate by parsing the printed text back (`printer-check/`: syn for Rust, naga for WGSL)
+and comparing the result with the AST it was printed from. Both sides are written in the
+canonical form below, an S-expression, and compared as text.
+
+The form keeps what decides the meaning of the function and drops the rest:
+
+* a function: `(fn NAME (params (P TY) ...) (ret TY) (body S ...) (result E))`;
+* a Rust statement: `(let_mut N E)`, `(assign N E)`, `(op_assign OP N E)`;
+  a WGSL statement: `(var N E)`, `(assign N E)`;
+* an expression: `(var N)`, `(bin OP A B)` with `OP` one of `xor shl shr mul div`, an
+  integer literal `(lit N)` in Rust (printed without a suffix) and `(lit u32 N)` in WGSL
+  (printed with the suffix `u`), and a decimal literal `(f32 M E)` (digits `M`, `E` digits
+  after the point). `(e)` is written as `e`: parentheses are compared through the tree
+  they give, not as text. The printer parenthesizes every compound operand, so a missing
+  parenthesis shows as a different tree wherever it changes the grouping.
+
+Nothing here is proven; the form is checked against the printed text by `printer-check`.
+-/
+
+namespace EvidentKernels.Canonical
+
+open Evidentc
+
+def binOp : Rust.BinOp → String
+  | .xor => "xor" | .shl => "shl" | .shr => "shr" | .mul => "mul" | .div => "div"
+
+def wgslBinOp : Wgsl.BinOp → String
+  | .xor => "xor" | .shl => "shl" | .shr => "shr" | .mul => "mul" | .div => "div"
+
+def rustTy : Rust.Ty → String
+  | .u32 => "u32" | .f32 => "f32"
+
+def wgslTy : Wgsl.Ty → String
+  | .u32 => "u32" | .f32 => "f32"
+
+def fnForm (name : String) (params : List (String × String)) (ret : String)
+    (body : List String) (result : String) : String :=
+  s!"(fn {name} (params{String.join (params.map fun (p, t) => s!" ({p} {t})")}) (ret {ret}) " ++
+  s!"(body{String.join (body.map (" " ++ ·))}) (result {result}))"
+
+def rustExpr : Rust.Expr → String
+  | .var n => s!"(var {n})"
+  | .lit n => s!"(lit {n})"
+  | .f32Lit m e => s!"(f32 {m} {e})"
+  | .paren a => rustExpr a
+  | .bin op a b => s!"(bin {binOp op} {rustExpr a} {rustExpr b})"
+
+def rustStmt : Rust.Stmt → String
+  | .letMut n e => s!"(let_mut {n} {rustExpr e})"
+  | .assign n e => s!"(assign {n} {rustExpr e})"
+  | .opAssign op n e => s!"(op_assign {binOp op} {n} {rustExpr e})"
+
+def rustFn (f : Rust.FnDef) : String :=
+  fnForm f.name [(f.param, rustTy f.paramTy)] (rustTy f.retTy) (f.body.map rustStmt)
+    (rustExpr f.result)
+
+def rustU32Fn (f : Rust.U32FnDef) : String :=
+  fnForm f.name (f.params.map (·, "u32")) "u32" (f.body.map rustStmt) (rustExpr f.result)
+
+def wgslExpr : Wgsl.Expr → String
+  | .var n => s!"(var {n})"
+  | .lit n => s!"(lit u32 {n})"
+  | .f32Lit m e => s!"(f32 {m} {e})"
+  | .paren a => wgslExpr a
+  | .bin op a b => s!"(bin {wgslBinOp op} {wgslExpr a} {wgslExpr b})"
+
+def wgslStmt : Wgsl.Stmt → String
+  | .varDecl n e => s!"(var {n} {wgslExpr e})"
+  | .assign n e => s!"(assign {n} {wgslExpr e})"
+
+def wgslFn (f : Wgsl.FnDef) : String :=
+  fnForm f.name [(f.param, wgslTy f.paramTy)] (wgslTy f.retTy) (f.body.map wgslStmt)
+    (wgslExpr f.result)
+
+def wgslU32Fn (f : Wgsl.U32FnDef) : String :=
+  fnForm f.name (f.params.map (·, "u32")) "u32" (f.body.map wgslStmt) (wgslExpr f.result)
+
+#guard rustFn ⟨"f", "x", .u32, .u32, [.letMut "y" (.var "x"), .opAssign .xor "y" (.bin .shl (.var "y") (.lit 3))],
+    .var "y"⟩ =
+  "(fn f (params (x u32)) (ret u32) (body (let_mut y (var x)) (op_assign xor y (bin shl (var y) (lit 3)))) (result (var y)))"
+#guard wgslU32Fn ⟨"g", ["a", "b"], [.varDecl "c" (.lit 7)], .bin .xor (.paren (.var "a")) (.var "c")⟩ =
+  "(fn g (params (a u32) (b u32)) (ret u32) (body (var c (lit u32 7))) (result (bin xor (var a) (var c))))"
+
+/-- A function printed from an AST: its name, its text (`print` of the AST) and the AST in
+canonical form. -/
+structure Printed where
+  name : String
+  text : String
+  canonical : String
+
+def ofRust (f : Rust.FnDef) : Printed := ⟨f.name, f.print, rustFn f⟩
+def ofRustU32 (f : Rust.U32FnDef) : Printed := ⟨f.name, f.print, rustU32Fn f⟩
+def ofWgsl (f : Wgsl.FnDef) : Printed := ⟨f.name, f.print, wgslFn f⟩
+def ofWgslU32 (f : Wgsl.U32FnDef) : Printed := ⟨f.name, f.print, wgslU32Fn f⟩
+
+/-- The kernels of each module of the crate: the Rust functions printed into
+`src/<domain>/<model>.rs` and the WGSL functions printed into
+`src/shaders/<domain>/<model>.wesl`, each from its AST, in the order of the file. -/
+def kernels : List (Evidentc.Wesl.ModPath × List Printed × List Printed) := [
+  (⟨"random", "xorshift32"⟩, [ofRust IntegerPrng.xorshift32Rust], [ofWgsl IntegerPrng.xorshift32Wgsl]),
+  (⟨"random", "chip_word"⟩, [ofRustU32 ChipWord.chipWordRust, ofRustU32 ChipWord.state32Rust],
+    [ofWgslU32 ChipWord.chipWordWgsl, ofWgslU32 ChipWord.state32Wgsl]),
+  (⟨"checksum", "crc16_ccitt_false"⟩, [ofRustU32 Crc16.crcRust], [ofWgslU32 Crc16.crcWgsl])]
+
+-- Every module of the package, with the same WGSL functions as `printedFns`, and a Rust
+-- function of the same name for each.
+#guard kernels.map (·.1) = kernelsPackage.modules.map (·.path)
+#guard kernels.map (fun (_, _, w) => w.map (·.text)) = printedFns.map (·.2)
+#guard kernels.all fun (_, r, w) => r.map (·.name) == w.map (·.name)
+
+end EvidentKernels.Canonical

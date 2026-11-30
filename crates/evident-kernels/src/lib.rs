@@ -14,8 +14,10 @@
 //! `manifests/<domain>/<model>.json`, each claim with its target (`rust`, `wesl` or
 //! `shared`) and layer. The claims about the WESL modules (`wesl_output_validates`,
 //! `wesl_package_links`), about the GPU test (`gpu_values`, `gpu_values_other_platforms`,
-//! and the further supports of `gpu_matches_lean`) and about the mutation testing of the
-//! tests (`rust_tests_detect_mutants`, `wesl_tests_detect_mutants`) are about this crate;
+//! and the further supports of `gpu_matches_lean`), about the printed kernels (the further
+//! supports of `rust_printer_faithful` and `wgsl_printer_faithful`) and about the mutation
+//! testing of the tests (`rust_tests_detect_mutants`, `wesl_tests_detect_mutants`) are
+//! about this crate;
 //! the other claims are those of the model's own generator, whose output differs from the
 //! modules here only in that the WESL functions are `public`.
 //!
