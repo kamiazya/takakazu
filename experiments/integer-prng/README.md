@@ -191,9 +191,33 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | The generated host helper compiles without warnings and passes seeds through unchanged | tested | `rustc --crate-type lib -Dwarnings` (`scripts/check-generated.sh`); `host_cpu.rs` on seeds 1, 42 and 0xdeadbeef |
 | GPU output equals the Lean reference | tested | same seeds, on WebGPU with SwiftShader and with an AMD RDNA 2 GPU via Vulkan |
 
+## The crate: `crates/xorshift32`
+
+The generated code is distributed as the Rust crate `crates/xorshift32/` at the repository root. Unlike `out/`, it is committed, so that a release can be attributed to the changes under its path. `bash generate-crate.sh` regenerates every file of it except `Cargo.toml` (package metadata and version, written by hand):
+
+| File | Source |
+|---|---|
+| `src/lib.rs` | `generate rust-api`, followed by `pub mod host;` |
+| `src/host.rs` | `generate rust-host` |
+| `xorshift32.wgsl` | `generate wesl` (plain WGSL) |
+| `manifest.json` | `generate manifest`, with the claims and the layer fingerprints |
+
+`check.sh` regenerates the crate into `out/crate`, fails with the diff when it differs from the committed files, and builds the committed crate with `cargo build --offline`.
+
+The layer fingerprints in the manifest decide the version bump that a release needs. `scripts/required-bump --version VERSION OLD_DIR NEW_DIR` compares the crate as last released (at version `VERSION`) with the crate now, and prints one word:
+
+| Changed layer | Required bump |
+|---|---|
+| model | major |
+| contract (in either direction) | major |
+| mapping, with changed generated code | patch |
+| mapping, with identical generated code | none (no release) |
+
+Before 1.0 (`VERSION` 0.y.z), a breaking change is printed as `minor`. When no fingerprint changed but the generated code did, the fingerprints missed a change (for example the `pub mod host;` line, which is not in the mapping layer), and the script exits with code 1 so that the bump is decided by hand. `check.sh` tests it on each row, from version 1.2.3 and 0.4.0: the model row with mutant 0, the other rows with small edits of the layer texts and the generated files.
+
 ## Reproduce
 
-Requires Lean 4.19.0 (no mathlib), Rust, naga-cli 30.0.2, `sha256sum`, Python 3, Node.js, and Chrome with WebGPU.
+Requires Lean 4.19.0 (no mathlib), Rust with Cargo, naga-cli 30.0.2, `sha256sum`, Python 3, Node.js, and Chrome with WebGPU.
 
 Run the default CPU checks (all steps below except the exhaustive and GPU ones) with `bash check.sh`, in about 10 seconds. `bash check.sh --exhaustive` also runs the two checks over all 2^32 states. The script exits nonzero and names the failed step on the first failure.
 
@@ -253,6 +277,12 @@ rustc --edition=2021 -O oracle_cpu.rs --extern xorshift32_api=out/libxorshift32_
 lake exe generate mutants                          # index and description of each mutant
 lake exe generate mutant 0 > out/mutant0.rs        # then build and run as above
 lake exe generate mutant-fingerprints 0            # model differs; contract and mapping equal
+
+# The committed crate must equal the regenerated one and build
+bash generate-crate.sh out/crate
+diff -r --exclude=Cargo.toml --exclude=Cargo.lock --exclude=target out/crate ../../crates/xorshift32
+cargo build --offline --manifest-path ../../crates/xorshift32/Cargo.toml --target-dir out/cargo-target
+python3 ../../scripts/required-bump --version 0.1.0 ../../crates/xorshift32 out/crate   # none
 
 # Exhaustive (check.sh --exhaustive)
 rustc --edition=2021 -O api_cpu.rs -o out/api_cpu && ./out/api_cpu        # every nonzero input

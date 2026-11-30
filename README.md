@@ -140,8 +140,9 @@ Requirement profiles can be combined. Examples are research use, formal verifica
 | Path | Contents |
 |---|---|
 | `Evidentc/` | The evidentc library (working name), the shared Lean library that every generator builds on: SHA-256, layer fingerprints, the claim model (status, evidence, scope), manifest rendering, the requirement checker, and typed targets (`Evidentc/Target/`: Rust and WGSL ASTs, each with its semantics and printer). Lowerings from a model to a target stay in the experiment that defines the model. It depends on Lean core only, not on mathlib. |
+| `crates/` | Distributable Rust crates, one per model, generated from the model and committed (`crates/xorshift32/`: Rust step, safe API, GPU host helper, WGSL file and manifest). Only `Cargo.toml` is written by hand; CI fails when the other files differ from what the generator produces. Not yet published. |
 | `experiments/` | Experiments that use the shared library. Each one tests one part of the pipeline and has its own model, claims and reproduction steps. |
-| `scripts/` | Scripts shared by the experiments. `check-generated.sh` builds emitted Rust with rustc and validates emitted WGSL with naga, with the same flags for every experiment; its self-test checks that it rejects a `u32` shift by 32 in both languages and fails when rustc or naga is missing. |
+| `scripts/` | Scripts shared by the experiments. `check-generated.sh` builds emitted Rust with rustc and validates emitted WGSL with naga, with the same flags for every experiment; its self-test checks that it rejects a `u32` shift by 32 in both languages and fails when rustc or naga is missing. `required-bump` prints the version bump (`major`, `minor`, `patch` or `none`) that a generated crate needs, from the layer fingerprints in its manifest and whether its generated code changed. |
 | `docs/assets/` | Images used in this README |
 
 Progress and open questions are tracked in the issue tracker, not in this file.

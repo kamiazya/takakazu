@@ -10,6 +10,10 @@ on:
       - ".github/workflows/integer-prng.yml"
       # The shared checker of emitted Rust and WGSL, which check.sh calls.
       - "scripts/check-generated.sh"
+      # The committed crate, which check.sh compares with the generator output, and the
+      # required-bump script, which check.sh tests.
+      - "crates/xorshift32/**"
+      - "scripts/required-bump"
       # The shared evidentc library at the repository root, which the experiment requires.
       - "Evidentc/**"
       - "Evidentc.lean"
@@ -76,6 +80,8 @@ jobs:
           lean --version
           lake --version
           rustc --version
+          cargo --version
+          python3 --version
           naga --version
 
       - name: Run default checks
@@ -131,6 +137,8 @@ jobs:
           lean --version
           lake --version
           rustc --version
+          cargo --version
+          python3 --version
           naga --version
 
       - name: Run default and exhaustive checks
