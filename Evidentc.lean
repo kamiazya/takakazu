@@ -21,7 +21,8 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Sha256`: SHA-256 (FIPS 180-4), checked against standard test vectors;
 * `Evidentc.Json`: the small JSON writer used for manifests;
 * `Evidentc.Claim`: claims with a status, evidence and scope, their manifest rendering,
-  and the requirement checker;
+  and the requirement checker, over the assurance model of evident-std
+  (`EvidentStd.Assurance`);
 * `Evidentc.Fingerprint`: layers with a canonical text, their SHA-256 fingerprints and
   their manifest rendering;
 * `Evidentc.Template`: `$name` placeholder templates, used by the printers;

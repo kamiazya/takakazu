@@ -350,6 +350,29 @@ def claims : List Claim := [
     "first 1024 outputs from seeds 1, 42, 0xdeadbeef are bit-identical to the Lean reference"⟩
 ]
 
+/-- The conclusion "the generated Rust step equals the model", derived from the claims
+above with the assurance model of evident-std (`EvidentStd.Assurance.deriveFrom`). The
+step from the premises is the chaining of their statements: the printed text is the
+Rust AST (`rust_printer_faithful`), rustc computes what `Evidentc.Rust.FnDef.eval` says
+of that AST (`rust_semantics_faithful`), and that is `IntegerPrng.step`
+(`rust_ast_denotes_model`). The tested claims about the emitted Rust
+(`rust_output_parses`, `cpu_step_matches_oracle`) corroborate it but are not premises;
+as premises they would lower the conclusion to `unknown`, since tested and assumed are
+incomparable. The conclusion is not emitted in the manifest. -/
+def rustStepEqualsModel : Option Assurance.Claim :=
+  Assurance.deriveFrom (claims.map Claim.toStd) "rust_step_equals_model"
+    "derived from the premises by EvidentStd.Assurance.deriveFrom"
+    "the Rust xorshift32_step printed by `generate rust`, compiled by rustc, returns IntegerPrng.step on every u32 input"
+    ["rust_ast_denotes_model", "rust_semantics_faithful", "rust_printer_faithful"]
+
+-- The derived status is `assumed`: proven under the two assumptions below, and no more.
+example : rustStepEqualsModel.map (·.status) = some .assumed := by decide
+example : rustStepEqualsModel.map (·.assumptions) =
+    some ["rust_semantics_faithful", "rust_printer_faithful"] := by decide
+example : rustStepEqualsModel.map (·.premises) =
+    some ["rust_ast_denotes_model", "rust_semantics_faithful", "rust_printer_faithful"] := by
+  decide
+
 def manifest : String :=
   Json.objectLines 0 [
     ("model", Json.str s!"xorshift32 ({shiftsText xorshift32})"),

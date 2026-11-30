@@ -1,4 +1,5 @@
 import Evidentc.Json
+import EvidentStd.Assurance
 
 /-!
 # Claims, their manifest rendering, and the requirement checker
@@ -13,20 +14,20 @@ A claim is one property of a generator's output, with:
 The status is the generator's record of the evidence, not a guarantee. A generator lists
 its claims and renders them into its manifest with `claimsJson`.
 
+The statuses, their order, how claims combine and the requirement check are the
+assurance model of evident-std (`EvidentStd.Assurance`). `Status` is its type. A
+manifest claim has no premises and no assumptions; `Claim.toStd` reads it as a claim of
+that model.
+
 A requirement asks that a claim reach a level (`Level`): proven, or at least tested.
-`runCheck` reads requirements as `claim=level,claim=level` and reports every one that
-the claims do not meet.
+`runCheck` reads requirements as `claim=level,claim=level`, checks them with
+`EvidentStd.Assurance.check`, and reports every one that the claims do not meet.
 -/
 
 namespace Evidentc
 
-inductive Status where
-  | proven
-  | tested
-  | assumed
-  | unknown
-  | refuted
-  deriving BEq, DecidableEq, Repr
+/-- The status of a claim, as defined by evident-std. -/
+abbrev Status := EvidentStd.Assurance.Status
 
 /-- The status as written in manifests. -/
 def Status.text : Status → String
@@ -41,6 +42,12 @@ structure Claim where
   status : Status
   evidence : String
   scope : String
+
+/-- A manifest claim as a claim of the assurance model, with no premises and no
+assumptions. -/
+def Claim.toStd (c : Claim) : EvidentStd.Assurance.Claim :=
+  { id := c.id, status := c.status, evidence := c.evidence, scope := c.scope,
+    premises := [], assumptions := [] }
 
 /-- One claim as an inline JSON object with the keys `claim`, `status`, `evidence` and
 `scope`, in this order. -/
@@ -70,11 +77,21 @@ def Level.parse : String → Option Level
   | "tested" => some .tested
   | _ => none
 
-/-- Whether a claim with status `s` meets level `l`: proven meets both levels, tested
-meets only tested, and no other status meets any level. -/
-def Level.satisfiedBy : Level → Status → Bool
-  | .proven, s => s == .proven
-  | .tested, s => s == .proven || s == .tested
+/-- The status that a level requires. -/
+def Level.toStatus : Level → Status
+  | .proven => .proven
+  | .tested => .tested
+
+/-- Whether a claim with status `s` meets level `l`: `s` is at least as strong as the
+level's status in the order of evident-std. -/
+def Level.satisfiedBy (l : Level) (s : Status) : Bool :=
+  l.toStatus.ble s
+
+theorem Level.satisfiedBy_iff (l : Level) (s : Status) :
+    l.satisfiedBy s = true ↔ l.toStatus ≤ s := Iff.rfl
+
+theorem Level.toStatus_text (l : Level) : l.toStatus.text = l.text := by
+  cases l <;> rfl
 
 theorem Level.satisfiedBy_proven (s : Status) : Level.proven.satisfiedBy s = true ↔ s = .proven := by
   cases s <;> decide
@@ -83,22 +100,49 @@ theorem Level.satisfiedBy_tested (s : Status) :
     Level.tested.satisfiedBy s = true ↔ s = .proven ∨ s = .tested := by
   cases s <;> decide
 
-/-- The requirements in `spec` (`claim=level,claim=level`) that `claims` do not meet,
-one message each, in the order of `spec`. An error for a malformed item or an unknown
-level; nothing is reported for the items before it. -/
-def unmetRequirements (claims : List Claim) (spec : String) : Except String (List String) := do
-  let mut unmet : List String := []
-  for item in spec.splitOn "," do
+/-- The profile written as `spec` (`claim=level,claim=level`), in its order. An error
+for the first malformed item or unknown level. -/
+def parseProfile (spec : String) : Except String EvidentStd.Assurance.Profile :=
+  (spec.splitOn ",").mapM fun item =>
     match item.splitOn "=" with
     | [id, lvl] =>
-      let some req := Level.parse lvl | throw s!"unknown level {lvl}"
-      match claims.find? (·.id == id) with
-      | none => unmet := unmet ++ [s!"{id}: no such claim"]
-      | some c =>
-        if !req.satisfiedBy c.status then
-          unmet := unmet ++ [s!"{id}: required {req.text}, actual {c.status.text} ({c.scope})"]
+      match Level.parse lvl with
+      | some l => pure { claim := id, required := l.toStatus }
+      | none => throw s!"unknown level {lvl}"
     | _ => throw s!"bad requirement {item}"
-  return unmet
+
+/-- The message for a requirement that `claims` do not meet. -/
+def unmetMessage (claims : List Claim) (r : EvidentStd.Assurance.Requirement) : String :=
+  match claims.find? (·.id == r.claim) with
+  | none => s!"{r.claim}: no such claim"
+  | some c =>
+    s!"{r.claim}: required {Status.text r.required}, actual {c.status.text} ({c.scope})"
+
+/-- The requirements in `spec` (`claim=level,claim=level`) that `claims` do not meet,
+one message each, in the order of `spec`: the failing requirements of
+`EvidentStd.Assurance.check`. An error for a malformed item or an unknown level;
+nothing is reported then. -/
+def unmetRequirements (claims : List Claim) (spec : String) : Except String (List String) := do
+  let p ← parseProfile spec
+  match EvidentStd.Assurance.check (claims.map Claim.toStd) p with
+  | .met => pure []
+  | .unmet f => pure (f.map (unmetMessage claims))
+
+/-- `unmetRequirements` reports nothing exactly when every requirement of the parsed
+profile is satisfied in the assurance model. -/
+theorem unmetRequirements_eq_nil_iff {claims : List Claim} {spec : String}
+    {p : EvidentStd.Assurance.Profile} (hp : parseProfile spec = .ok p) :
+    unmetRequirements claims spec = .ok [] ↔
+      ∀ r ∈ p, r.Satisfied (claims.map Claim.toStd) := by
+  rw [← EvidentStd.Assurance.check_met_iff]
+  simp only [unmetRequirements, hp, bind, Except.bind]
+  cases h : EvidentStd.Assurance.check (claims.map Claim.toStd) p with
+  | met => simp [pure, Except.pure]
+  | unmet f =>
+    have hne := (EvidentStd.Assurance.check_unmet_iff.1 h).2
+    cases f with
+    | nil => exact absurd rfl hne
+    | cons _ _ => simp [pure, Except.pure]
 
 /-- The `check` command of a generator: prints `requirements met` and returns 0, or
 prints every unmet requirement to standard error and returns 1. A malformed `spec` is

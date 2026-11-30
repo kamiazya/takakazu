@@ -3,7 +3,11 @@
 evident-std (a working name until the final public name is chosen) is the Lean library
 that model authors import. It defines the contract language: what `requires` and
 `ensures` mean, which predicates a contract can name, and the soundness statement that a
-model proves to discharge its contract. Its Lean namespace is `EvidentStd`.
+model proves to discharge its contract. It also defines the assurance model
+(`EvidentStd.Assurance`): the statuses of a claim (proven, tested, assumed, unknown,
+refuted) and their partial order, how the status and assumptions of a conclusion follow
+from its premises, and the check of a set of claims against a requirement profile. Its
+Lean namespace is `EvidentStd`.
 
 It depends on Lean core only. It does not depend on mathlib, so that integer models stay
 light, and it does not depend on the generator. How each predicate is represented in a
