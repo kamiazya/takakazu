@@ -11,6 +11,9 @@
 #   hand-kept Cargo.toml and Cargo.lock, and Cargo.lock is up to date with Cargo.toml
 #   (every cargo command runs with --locked); this is the check that the committed crate is
 #   up to date with the generators of the per-model experiments;
+# * required bump: scripts/required-bump on copies of the crate, each with one change
+#   (layer fingerprints, generated code, an added or a removed model, a model without
+#   layer fingerprints, a shared file), from versions 1.2.3, 0.4.0 and 0.0.1;
 # * layout: the WESL package in src/shaders, read into the package model of
 #   Evidentc.Wesl, passes checkLayout and equals kernelsPackage up to the function bodies
 #   (and the check rejects a wildcard import, an entry point and a non-public function);
@@ -99,6 +102,124 @@ if ! diff -r --exclude=target out/crate "$crate"; then
   exit 1
 fi
 echo "crates/evident-kernels matches the generator output"
+
+step "required bump: scripts/required-bump on the per-model manifests of the crate"
+# Fixtures are copies of the regenerated crate (out/crate, equal to the committed crate),
+# each with one change. A changed layer gets the SHA-256 of an arbitrary text, since the
+# script only compares fingerprints; the Rust module and WESL module are edited to match.
+bump=../../scripts/required-bump
+b=out/bump
+rm -rf "$b"
+mkdir -p "$b"
+x=manifests/random/xorshift32.json
+set_layer() { # DIR LAYER
+  local h
+  h=$(echo "edited $2" | sha256sum | cut -d' ' -f1)
+  sed -i "s/\"$2\": {\"sha256\": \"[0-9a-f]*\"/\"$2\": {\"sha256\": \"$h\"/" "$1/$x"
+  grep -q "\"$2\": {\"sha256\": \"$h\"" "$1/$x" || { echo "could not set layer $2 in $1/$x" >&2; exit 1; }
+}
+edit_code() { # DIR FILE...
+  local d="$1"
+  shift
+  for f in "$@"; do
+    printf '// edited\n' >> "$d/$f"
+  done
+}
+add_model() { # DIR: random/xorshift32_copy, a copy of random/xorshift32
+  cp "$1/src/random/xorshift32.rs" "$1/src/random/xorshift32_copy.rs"
+  cp -r "$1/src/random/xorshift32" "$1/src/random/xorshift32_copy"
+  cp "$1/src/shaders/random/xorshift32.wesl" "$1/src/shaders/random/xorshift32_copy.wesl"
+  cp "$1/$x" "$1/manifests/random/xorshift32_copy.json"
+  printf 'pub mod xorshift32_copy;\n' >> "$1/src/random.rs"
+}
+remove_chip_word() { # DIR: removes random/chip_word, whose manifest has no fingerprints
+  rm "$1/src/random/chip_word.rs" "$1/src/shaders/random/chip_word.wesl" "$1/manifests/random/chip_word.json"
+  sed -i '/^pub mod chip_word;$/d' "$1/src/random.rs"
+}
+for c in same model mapping-code mapping-same unattributed added removed mapping-added mapping-removed \
+  no-fp-code no-fp-manifest no-fp-wesl shared; do
+  cp -r out/crate "$b/$c"
+done
+set_layer "$b/model" model
+edit_code "$b/model" src/random/xorshift32.rs src/shaders/random/xorshift32.wesl
+set_layer "$b/mapping-code" mapping
+edit_code "$b/mapping-code" src/random/xorshift32/host.rs
+set_layer "$b/mapping-same" mapping
+edit_code "$b/unattributed" src/random/xorshift32/host.rs
+add_model "$b/added"
+remove_chip_word "$b/removed"
+set_layer "$b/mapping-added" mapping
+edit_code "$b/mapping-added" src/random/xorshift32.rs
+add_model "$b/mapping-added"
+set_layer "$b/mapping-removed" mapping
+edit_code "$b/mapping-removed" src/random/xorshift32.rs
+remove_chip_word "$b/mapping-removed"
+edit_code "$b/no-fp-code" src/checksum/crc16_ccitt_false.rs
+sed -i 's/"status": "tested"/"status": "assumed"/' "$b/no-fp-manifest/manifests/random/chip_word.json"
+cmp -s "$b/no-fp-manifest/manifests/random/chip_word.json" out/crate/manifests/random/chip_word.json \
+  && { echo "could not edit the chip_word manifest" >&2; exit 1; }
+edit_code "$b/no-fp-wesl" src/shaders/random/chip_word.wesl
+edit_code "$b/shared" src/lib.rs
+# The fixtures must keep the layout the script reads: one manifest per model, and only
+# random/xorshift32 with layer fingerprints.
+grep -q '"layers"' out/crate/manifests/random/chip_word.json out/crate/manifests/checksum/crc16_ccitt_false.json \
+  && { echo "chip_word or crc16_ccitt_false now has layer fingerprints; update the fixtures" >&2; exit 1; }
+grep -q '"layers"' "out/crate/$x" || { echo "random/xorshift32 has no layer fingerprints" >&2; exit 1; }
+cases=0
+while read -r c version want; do
+  set +e
+  got=$(python3 "$bump" --version "$version" out/crate "$b/$c" 2> "$b/$c.$version.log")
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || got="exit$rc"
+  [ "$got" = "$want" ] || { cat "$b/$c.$version.log" >&2; echo "required-bump $c from $version: got $got, expected $want" >&2; exit 1; }
+  if [ "$rc" -ne 0 ] && [ -n "$(python3 "$bump" --version "$version" out/crate "$b/$c" 2> /dev/null)" ]; then
+    echo "required-bump $c from $version: exit code $rc with output on stdout" >&2
+    exit 1
+  fi
+  cases=$((cases + 1))
+  echo "$c from $version: $got ($(cat "$b/$c.$version.log"))"
+done <<'EOF'
+same 1.2.3 none
+same 0.0.1 none
+model 1.2.3 major
+model 0.4.0 minor
+model 0.0.1 patch
+mapping-code 1.2.3 patch
+mapping-code 0.0.1 patch
+mapping-same 1.2.3 none
+mapping-same 0.0.1 none
+unattributed 1.2.3 exit1
+added 1.2.3 minor
+added 0.4.0 patch
+added 0.0.1 patch
+removed 1.2.3 major
+removed 0.4.0 minor
+removed 0.0.1 patch
+mapping-added 1.2.3 minor
+mapping-removed 1.2.3 major
+no-fp-code 1.2.3 exit2
+no-fp-code 0.0.1 exit2
+no-fp-manifest 1.2.3 exit2
+no-fp-wesl 0.0.1 exit2
+shared 1.2.3 exit1
+EOF
+echo "required-bump cases passed: $cases / 23"
+[ "$cases" -eq 23 ] || { echo "expected 23 required-bump cases" >&2; exit 1; }
+for c in no-fp-code no-fp-manifest; do
+  grep -q 'no layer fingerprints' "$b/$c.1.2.3.log" \
+    || { cat "$b/$c.1.2.3.log" >&2; echo "required-bump $c: no message about missing layer fingerprints" >&2; exit 1; }
+done
+# Two layouts at once: a one-model crate (manifest.json) against this crate is refused.
+mkdir -p "$b/single"
+cp "out/crate/$x" "$b/single/manifest.json"
+set +e
+python3 "$bump" --version 1.2.3 "$b/single" out/crate > "$b/single.out" 2> "$b/single.log"
+rc=$?
+set -e
+[ "$rc" -eq 2 ] && [ ! -s "$b/single.out" ] \
+  || { cat "$b/single.log" >&2; echo "required-bump accepted two layouts (exit code $rc)" >&2; exit 1; }
+echo "single against several models: exit code 2 ($(cat "$b/single.log"))"
 
 step "layout: src/shaders read into the package model passes checkLayout and equals kernelsPackage"
 lake exe generate layout "$crate/src/shaders"

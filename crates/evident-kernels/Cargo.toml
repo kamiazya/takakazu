@@ -6,8 +6,9 @@
 # runs cargo with --locked.
 #
 # The manifests under manifests/ list the claims about each model. Only that of
-# random/xorshift32 has layer fingerprints; scripts/required-bump does not read this
-# crate's layout, so decide the version bump by hand.
+# random/xorshift32 has layer fingerprints. scripts/required-bump reads every manifest and
+# prints the largest bump of the models; it refuses (exit code 2) when the files of a model
+# without layer fingerprints changed, and then the version bump is decided by hand.
 [package]
 name = "evident-kernels"
 version = "0.0.1"
