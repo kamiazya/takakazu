@@ -4,10 +4,11 @@
 # and exit with a nonzero code.
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
-# build the shared evidentc library on its own, fetch the mathlib build cache, build the
-# DeriveRayleigh library (checks the proofs), axioms of the theorems, code generation
-# (rust, wesl, manifest), rustc on the emitted Rust and naga on the emitted WESL (through
-# the shared checker), the requirement checker (`generate check`), and edge_cpu.rs.
+# build evident-std and the shared evidentc library each on its own, fetch the mathlib
+# build cache, build the DeriveRayleigh library (checks the proofs), axioms of the
+# theorems, code generation (rust, wesl, manifest), rustc on the emitted Rust and naga on
+# the emitted WESL (through the shared checker), the requirement checker (`generate
+# check`), and edge_cpu.rs.
 #
 # Building the generator executable compiles the C code of every mathlib module it
 # imports; without a warm .lake directory this takes more than ten minutes.
@@ -50,6 +51,11 @@ checker=../../scripts/check-generated.sh
 
 step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
 bash "$checker" self-test out/check-generated-self-test
+
+step "lake build of evident-std alone (std/, Lean core only)"
+# The model-facing standard library, built as its own package, so it cannot use the
+# generator or anything (such as mathlib) that only an experiment requires.
+(cd ../../std && lake build)
 
 step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 # Builds the library as its own package, so it cannot use anything (such as mathlib) that

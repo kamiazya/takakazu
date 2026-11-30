@@ -5,6 +5,7 @@ import Evidentc.Fingerprint
 import Evidentc.Template
 import Evidentc.Target.Rust
 import Evidentc.Target.Wgsl
+import Evidentc.ContractTarget
 
 /-!
 # evidentc
@@ -22,9 +23,12 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Target.Rust` (namespace `Evidentc.Rust`): a Rust AST for a small `u32`
   subset, its semantics on `BitVec 32` and its printer;
 * `Evidentc.Target.Wgsl` (namespace `Evidentc.Wgsl`): a WGSL AST for a small `u32`
-  subset, its semantics on `BitVec 32` and its printer.
+  subset, its semantics on `BitVec 32` and its printer;
+* `Evidentc.ContractTarget`: how each predicate of the contract language
+  (`EvidentStd.StatePred`) is represented in Rust and in WGSL.
 
 Lowerings from a model to a target AST stay with the generator that defines the model.
 
-It depends on Lean core only.
+It depends on Lean core and on evident-std (`EvidentStd`, in `std/`), which depends on
+Lean core only.
 -/

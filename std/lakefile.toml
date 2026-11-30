@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# evident-std (working name): the standard library that models import. It depends on Lean
+# core only: not on mathlib, so that integer models stay light, and not on the generator.
+name = "evident-std"
+defaultTargets = ["EvidentStd"]
+
+[[lean_lib]]
+name = "EvidentStd"

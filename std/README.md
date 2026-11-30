@@ -1,0 +1,30 @@
+# evident-std
+
+evident-std (a working name until the final public name is chosen) is the Lean library
+that model authors import. It defines the contract language: what `requires` and
+`ensures` mean, which predicates a contract can name, and the soundness statement that a
+model proves to discharge its contract. Its Lean namespace is `EvidentStd`.
+
+It depends on Lean core only. It does not depend on mathlib, so that integer models stay
+light, and it does not depend on the generator. How each predicate is represented in a
+target language is part of the generator, not of this library.
+
+To use it from a Lake package, require it as a dependency:
+
+```toml
+[[require]]
+name = "evident-std"
+path = "path/to/std"
+```
+
+## License
+
+This directory is licensed separately from the rest of the repository. Every file in it
+is licensed under either of
+
+- the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), or
+- the MIT license ([LICENSE-MIT](LICENSE-MIT)),
+
+at your option (`SPDX-License-Identifier: MIT OR Apache-2.0`). The generator, takakazu,
+is licensed under AGPL-3.0-only with the takakazu Output Exception (see `LICENSE` and
+`OUTPUT-EXCEPTION.md` at the repository root); those terms do not apply to this directory.

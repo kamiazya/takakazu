@@ -20,6 +20,8 @@ on:
       - "lakefile.toml"
       - "lean-toolchain"
       - "lake-manifest.json"
+      # evident-std, which the shared library requires.
+      - "std/**"
   workflow_dispatch:
 
 permissions:

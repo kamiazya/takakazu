@@ -4,14 +4,14 @@
 # failed and exit with a nonzero code.
 #
 # Default: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
-# the shared evidentc library on its own, proofs, code generation, rustc on every emitted
-# Rust file and naga on the emitted WESL (through the shared checker, each also with a
-# u32 shift by 32 that must be rejected), the Lean reference sequences, differential
-# and property tests against the Lean oracle, layer fingerprints, the generated host
-# helper, mutation testing of those tests (including which layer fingerprints each
-# mutant changes), the drift check of the committed crate crates/xorshift32 (it must equal
-# what generate-crate.sh produces, and cargo must build it), and the tests of
-# scripts/required-bump.
+# evident-std and the shared evidentc library each on its own, proofs, code generation,
+# rustc on every emitted Rust file and naga on the emitted WESL (through the shared
+# checker, each also with a u32 shift by 32 that must be rejected), the Lean reference
+# sequences, differential and property tests against the Lean oracle, layer fingerprints,
+# the generated host helper, mutation testing of those tests (including which layer
+# fingerprints each mutant changes), the drift check of the committed crate
+# crates/xorshift32 (it must equal what generate-crate.sh produces, and cargo must build
+# it), and the tests of scripts/required-bump.
 # --exhaustive: additionally run the checks that enumerate all 2^32 states
 # (the contract on every nonzero u32, and the full period from seed 1).
 #
@@ -55,6 +55,11 @@ checker=../../scripts/check-generated.sh
 
 step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
 bash "$checker" self-test out/check-generated-self-test
+
+step "lake build of evident-std alone (std/, Lean core only)"
+# The model-facing standard library, built as its own package, so it cannot use the
+# generator or anything (such as mathlib) that only an experiment requires.
+(cd ../../std && lake build)
 
 step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 # Builds the library as its own package, so it cannot use anything (such as mathlib) that
@@ -235,8 +240,9 @@ set_layer() { # DIR LAYER SHA256
 for c in same model contract mapping-code mapping-same unattributed; do cp -r out/crate "$b/$c"; done
 set_layer "$b/model" model "$(sed -n 's/^model //p' out/mutants/0/fingerprints.txt)"
 { cat out/mutants/0/xorshift32_api.rs; printf '\npub mod host;\n'; } > "$b/model/src/lib.rs"
-set_layer "$b/contract" contract "$(lake exe generate layer contract \
-  | sed 's/ensures := IntegerPrng.StatePred.nonzero/ensures := IntegerPrng.StatePred.any/' | sha256sum | cut -d' ' -f1)"
+# Any edit of the contract text will do; appending a line keeps the fixture independent of
+# how the contract is printed (namespaces, predicate names).
+set_layer "$b/contract" contract "$({ lake exe generate layer contract; echo 'edited'; } | sha256sum | cut -d' ' -f1)"
 set_layer "$b/mapping-code" mapping "$(lake exe generate layer mapping | sed 's/do not edit\./do not modify./' | sha256sum | cut -d' ' -f1)"
 sed -i 's/do not edit\./do not modify./' "$b/mapping-code/src/lib.rs" "$b/mapping-code/src/host.rs" "$b/mapping-code/xorshift32.wgsl"
 set_layer "$b/mapping-same" mapping "$({ lake exe generate layer mapping; echo; } | sha256sum | cut -d' ' -f1)"
