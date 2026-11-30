@@ -3,12 +3,11 @@
 # Exit code 0 means every check passed. On the first failure, print which check
 # failed and exit with a nonzero code.
 #
-# Default: proofs, code generation, rustc on every emitted Rust file, naga on the emitted
-# WESL, the Lean reference
-# sequences, differential and property tests against the Lean oracle, layer fingerprints,
-# the generated host helper,
-# and mutation testing of those tests (including which layer fingerprints each mutant
-# changes).
+# Default: the shared takakazu library on its own, proofs, code generation, rustc on every
+# emitted Rust file, naga on the emitted WESL, the Lean reference sequences, differential
+# and property tests against the Lean oracle, layer fingerprints, the generated host
+# helper, and mutation testing of those tests (including which layer fingerprints each
+# mutant changes).
 # --exhaustive: additionally run the checks that enumerate all 2^32 states
 # (the contract on every nonzero u32, and the full period from seed 1).
 #
@@ -44,6 +43,11 @@ step() {
 for tool in lake rustc naga cmp sha256sum; do
   command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
 done
+
+step "lake build of the shared takakazu library alone (repository root, no mathlib)"
+# Builds the library as its own package, so it cannot use anything (such as mathlib) that
+# only an experiment requires. Its #guard test vectors run during this build.
+(cd ../.. && lake build)
 
 step "lake build (checks the proofs)"
 lake build

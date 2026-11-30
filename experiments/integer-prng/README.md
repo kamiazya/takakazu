@@ -112,7 +112,7 @@ The generated code depends on three layers, and the manifest records a SHA-256 f
 - contract: `reprStr` of `stepContract`;
 - mapping: everything the generator adds between the model and contract and the output (`mappingText` in `Main.lean`). For the lowerings, which are functions rather than text, it contains their output on a fixed probe operation list with one operation of each kind: the core IR, the Rust AST (`reprStr`) and the printed function. It also contains every Rust printer template and token, and the remaining fixed text: the Rust doc lines, the safe API and host helper templates, the WESL templates, and the Rust and WESL text of each contract predicate. A change to a lowering that shows only on operation lists unlike the probe would not change this fingerprint; the meaning of the lowerings is fixed by the theorems above instead.
 
-`lake exe generate layer NAME` prints the canonical text of a layer and `lake exe generate fingerprints` prints the three digests. SHA-256 is implemented in `Main.lean`, because Lean 4.19 core has none; this keeps the manifest self-contained. The implementation is checked against FIPS 180-4 test vectors at build time, and `check.sh` recomputes every fingerprint from `generate layer` with `sha256sum`.
+`lake exe generate layer NAME` prints the canonical text of a layer and `lake exe generate fingerprints` prints the three digests. SHA-256 and the layer fingerprints come from the shared `Takakazu` library at the repository root (`Takakazu/Sha256.lean`, `Takakazu/Fingerprint.lean`), which implements SHA-256 because Lean 4.19 core has none; this keeps the manifest self-contained. The implementation is checked against FIPS 180-4 test vectors when the library is built, and `check.sh` recomputes every fingerprint from `generate layer` with `sha256sum`. The layer texts themselves, including `mappingText`, are defined by this experiment's `Main.lean`.
 
 Mutation testing uses the fingerprints to check that each mutant alters what it is meant to alter: for every mutant, `lake exe generate mutant-fingerprints I` must give a different model fingerprint and the same contract and mapping fingerprints as the model. The mutant's code and its fingerprints are computed from the same (operation list, contract) pair.
 
@@ -168,9 +168,10 @@ Requires Lean 4.19.0 (no mathlib), Rust, naga-cli 30.0.2, `sha256sum`, Python 3,
 
 Run the default CPU checks (all steps below except the exhaustive and GPU ones) with `bash check.sh`, in about 10 seconds. `bash check.sh --exhaustive` also runs the two checks over all 2^32 states. The script exits nonzero and names the failed step on the first failure.
 
-CI runs the default checks on every pull request that changes this experiment (`.github/workflows/integer-prng.yml`); pushes to `main` also run the exhaustive checks.
+CI runs the default checks on every pull request (`.github/workflows/integer-prng.yml`); pushes to `main` that change this experiment or the shared library also run the exhaustive checks.
 
 ```sh
+(cd ../.. && lake build)         # the shared takakazu library on its own (no mathlib)
 lake build                       # checks the proofs; takes seconds, no mathlib
 lake env lean Axioms.lean
 mkdir -p out

@@ -1,98 +1,12 @@
 import IntegerPrng
+import Takakazu
 
 /-!
 Generator. Code is produced from the operation list `xorshift32`, not from a
 hand-written function. Every operation maps to one statement in each target.
 -/
 
-open IntegerPrng
-
-/-! ## SHA-256
-
-Lean 4.19 core has no SHA-256, so it is implemented here (FIPS 180-4) to put layer
-fingerprints in the manifest. The `#guard`s below check standard test vectors at build
-time, and `check.sh` cross-checks every layer fingerprint with `sha256sum`. -/
-
-namespace Sha256
-
-def k : Array UInt32 := #[
-  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]
-
-def h0 : Array UInt32 := #[
-  0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
-
-def rotr (x : UInt32) (n : UInt32) : UInt32 := (x >>> n) ||| (x <<< (32 - n))
-
-/-- Message padding: 0x80, zeros, then the bit length as a 64-bit big-endian word. -/
-def pad (msg : ByteArray) : ByteArray := Id.run do
-  let bitLen : UInt64 := (msg.size * 8).toUInt64
-  let mut b := msg.push 0x80
-  while b.size % 64 != 56 do
-    b := b.push 0
-  for i in [0:8] do
-    b := b.push (bitLen >>> (8 * (7 - i)).toUInt64).toUInt8
-  return b
-
-def compress (h : Array UInt32) (b : ByteArray) (off : Nat) : Array UInt32 := Id.run do
-  let mut w : Array UInt32 := #[]
-  for t in [0:16] do
-    let i := off + 4 * t
-    w := w.push ((b[i]!.toUInt32 <<< 24) ||| (b[i+1]!.toUInt32 <<< 16) |||
-      (b[i+2]!.toUInt32 <<< 8) ||| b[i+3]!.toUInt32)
-  for t in [16:64] do
-    let s0 := rotr w[t-15]! 7 ^^^ rotr w[t-15]! 18 ^^^ (w[t-15]! >>> 3)
-    let s1 := rotr w[t-2]! 17 ^^^ rotr w[t-2]! 19 ^^^ (w[t-2]! >>> 10)
-    w := w.push (w[t-16]! + s0 + w[t-7]! + s1)
-  let mut a := h[0]!
-  let mut b' := h[1]!
-  let mut c := h[2]!
-  let mut d := h[3]!
-  let mut e := h[4]!
-  let mut f := h[5]!
-  let mut g := h[6]!
-  let mut hh := h[7]!
-  for t in [0:64] do
-    let S1 := rotr e 6 ^^^ rotr e 11 ^^^ rotr e 25
-    let ch := (e &&& f) ^^^ (~~~e &&& g)
-    let t1 := hh + S1 + ch + k[t]! + w[t]!
-    let S0 := rotr a 2 ^^^ rotr a 13 ^^^ rotr a 22
-    let maj := (a &&& b') ^^^ (a &&& c) ^^^ (b' &&& c)
-    let t2 := S0 + maj
-    hh := g
-    g := f
-    f := e
-    e := d + t1
-    d := c
-    c := b'
-    b' := a
-    a := t1 + t2
-  return #[h[0]! + a, h[1]! + b', h[2]! + c, h[3]! + d, h[4]! + e, h[5]! + f, h[6]! + g, h[7]! + hh]
-
-def hex32 (x : UInt32) : String :=
-  let s := (Nat.toDigits 16 x.toNat).asString
-  "".pushn '0' (8 - s.length) ++ s
-
-/-- Lowercase hex SHA-256 of the UTF-8 bytes of `s`. -/
-def hex (s : String) : String := Id.run do
-  let b := pad s.toUTF8
-  let mut h := h0
-  for i in [0:b.size / 64] do
-    h := compress h b (64 * i)
-  return String.join (h.toList.map hex32)
-
-end Sha256
-
-#guard Sha256.hex "" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-#guard Sha256.hex "abc" = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-#guard Sha256.hex "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" =
-  "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+open IntegerPrng Takakazu
 
 /-! ## Mapping: from the model and the contract to target code
 
@@ -248,28 +162,24 @@ def wesl : String := weslOf stepContract xorshift32
 
 /-! ## Layer fingerprints
 
-Three layers, each with a canonical text and its SHA-256:
+Three layers (`Takakazu.Layer`), each with a canonical text and its SHA-256:
 
 * model: `reprStr` of the operation list;
 * contract: `reprStr` of the contract;
 * mapping: `mappingText`.
 
 `generate layer NAME` prints the canonical text (without a trailing newline), so the
-fingerprint can be recomputed outside Lean. -/
+fingerprint can be recomputed outside Lean. The sources name the published model and
+contract; mutants reuse them, but only their fingerprints are printed. -/
 
-def layerTexts (ops : List Op) (c : Contract) : List (String × String) :=
-  [("model", reprStr ops), ("contract", reprStr c), ("mapping", mappingText)]
-
-def layerSources : List (String × String) :=
-  [("model", "reprStr IntegerPrng.xorshift32"), ("contract", "reprStr IntegerPrng.stepContract"),
-   ("mapping", "mappingText in Main.lean: lowerings and Rust AST printer on a probe operation list, Rust printer templates, Rust step, API, host and WESL templates, predicate texts")]
+/-- The three layers of the generator for operation list `ops` and contract `c`. -/
+def layersOf (ops : List Op) (c : Contract) : List Layer := [
+  ⟨"model", reprStr ops, "reprStr IntegerPrng.xorshift32"⟩,
+  ⟨"contract", reprStr c, "reprStr IntegerPrng.stepContract"⟩,
+  ⟨"mapping", mappingText, "mappingText in Main.lean: lowerings and Rust AST printer on a probe operation list, Rust printer templates, Rust step, API, host and WESL templates, predicate texts"⟩]
 
 def fingerprintsOf (ops : List Op) (c : Contract) : List (String × String) :=
-  (layerTexts ops c).map fun (n, t) => (n, Sha256.hex t)
-
-def printFingerprints (fs : List (String × String)) : IO UInt32 := do
-  for (n, h) in fs do IO.println s!"{n} {h}"
-  pure 0
+  fingerprints (layersOf ops c)
 
 /-! ## Oracle inputs
 
@@ -367,63 +277,56 @@ example := @rustStepOf_eval
 example := @rustStepOf_ok_iff
 example := @xorshift32Rust_eval
 
-def claims : List (String × String × String × String) := [
-  ("step_injective", "proven", "IntegerPrng.step_injective (bv_decide; trusts the Lean.ofReduceBool axiom)",
-    "over all 32-bit states, step a = step b implies a = b"),
-  ("zero_fixed", "proven", "IntegerPrng.step_zero", "step 0 = 0, so seeds must be nonzero"),
-  ("nonzero_preserved", "proven", "IntegerPrng.step_ne_zero (bv_decide; trusts the Lean.ofReduceBool axiom)", "a nonzero state never becomes 0"),
-  ("ir_lowering_exact", "proven", "IntegerPrng.Ir.eval_lower",
-    "for every operation list, the core IR program lowered from it computes evalOps on every 32-bit input; no bound on the shifts is needed"),
-  ("rust_ast_denotes_model", "proven", "IntegerPrng.rustStepOf_eval, IntegerPrng.rustStepOf_ok_iff, IntegerPrng.xorshift32Rust_eval",
-    "for every operation list whose shifts are all below 32, the checked lowering succeeds and the Rust AST it produces returns evalOps on every input under the semantics IntegerPrng.Rust.FnDef.eval; for xorshift32 it returns IntegerPrng.step. Lists with a shift of 32 or more are refused"),
-  ("rust_semantics_faithful", "assumed", "Rust reference",
-    "IntegerPrng.Rust.FnDef.eval agrees with rustc on the emitted subset: u32 xor, u32 << and >> by a constant below 32 (logical shifts), let mut, compound assignment, tail expression"),
-  ("rust_printer_faithful", "assumed", "none: IntegerPrng.Rust.FnDef.print is not proven to print text that parses back to the same AST",
-    "the printed Rust step is the AST that the proofs are about; check.sh only checks that rustc parses and type-checks the printed files"),
-  ("rust_output_parses", "tested", "check.sh: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`, `generate rust-api` and `generate rust-host`",
-    "the emitted Rust files parse and type-check without warnings on the rustc used"),
-  ("wesl_output_validates", "tested", "check.sh: naga --input-kind wgsl (naga-cli 30.0.2, the WGSL front end and validator of wgpu) on `generate wesl`; the same file with a shift amount replaced by 32u must be rejected",
-    "the emitted WESL uses no WESL-only syntax and parses and validates as a WGSL module with the naga version used. Says nothing about other WGSL implementations (for example a browser's) or about the values computed on a GPU"),
-  ("wgsl_lowering_exact", "assumed", "WGSL rules",
-    "WGSL u32 shifts by constants below 32 and xor are exact and identical to BitVec 32; the WESL step is produced from templates, not from an AST"),
-  ("period_full", "tested", "period_cpu.rs (check.sh --exhaustive)",
-    "from seed 1 the sequence returns to 1 after exactly 2^32 - 1 steps on the CPU"),
-  ("cpu_matches_lean", "tested", "compare against `generate reference`", "first 1024 outputs from seeds 1, 42, 0xdeadbeef"),
-  ("cpu_step_matches_oracle", "tested",
+def claims : List Claim := [
+  ⟨"step_injective", .proven, "IntegerPrng.step_injective (bv_decide; trusts the Lean.ofReduceBool axiom)",
+    "over all 32-bit states, step a = step b implies a = b"⟩,
+  ⟨"zero_fixed", .proven, "IntegerPrng.step_zero", "step 0 = 0, so seeds must be nonzero"⟩,
+  ⟨"nonzero_preserved", .proven, "IntegerPrng.step_ne_zero (bv_decide; trusts the Lean.ofReduceBool axiom)", "a nonzero state never becomes 0"⟩,
+  ⟨"ir_lowering_exact", .proven, "IntegerPrng.Ir.eval_lower",
+    "for every operation list, the core IR program lowered from it computes evalOps on every 32-bit input; no bound on the shifts is needed"⟩,
+  ⟨"rust_ast_denotes_model", .proven, "IntegerPrng.rustStepOf_eval, IntegerPrng.rustStepOf_ok_iff, IntegerPrng.xorshift32Rust_eval",
+    "for every operation list whose shifts are all below 32, the checked lowering succeeds and the Rust AST it produces returns evalOps on every input under the semantics IntegerPrng.Rust.FnDef.eval; for xorshift32 it returns IntegerPrng.step. Lists with a shift of 32 or more are refused"⟩,
+  ⟨"rust_semantics_faithful", .assumed, "Rust reference",
+    "IntegerPrng.Rust.FnDef.eval agrees with rustc on the emitted subset: u32 xor, u32 << and >> by a constant below 32 (logical shifts), let mut, compound assignment, tail expression"⟩,
+  ⟨"rust_printer_faithful", .assumed, "none: IntegerPrng.Rust.FnDef.print is not proven to print text that parses back to the same AST",
+    "the printed Rust step is the AST that the proofs are about; check.sh only checks that rustc parses and type-checks the printed files"⟩,
+  ⟨"rust_output_parses", .tested, "check.sh: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`, `generate rust-api` and `generate rust-host`",
+    "the emitted Rust files parse and type-check without warnings on the rustc used"⟩,
+  ⟨"wesl_output_validates", .tested, "check.sh: naga --input-kind wgsl (naga-cli 30.0.2, the WGSL front end and validator of wgpu) on `generate wesl`; the same file with a shift amount replaced by 32u must be rejected",
+    "the emitted WESL uses no WESL-only syntax and parses and validates as a WGSL module with the naga version used. Says nothing about other WGSL implementations (for example a browser's) or about the values computed on a GPU"⟩,
+  ⟨"wgsl_lowering_exact", .assumed, "WGSL rules",
+    "WGSL u32 shifts by constants below 32 and xor are exact and identical to BitVec 32; the WESL step is produced from templates, not from an AST"⟩,
+  ⟨"period_full", .tested, "period_cpu.rs (check.sh --exhaustive)",
+    "from seed 1 the sequence returns to 1 after exactly 2^32 - 1 steps on the CPU"⟩,
+  ⟨"cpu_matches_lean", .tested, "compare against `generate reference`", "first 1024 outputs from seeds 1, 42, 0xdeadbeef"⟩,
+  ⟨"cpu_step_matches_oracle", .tested,
     "oracle_cpu.rs against `generate oracle` (the oracle is IntegerPrng.step evaluated by compiled Lean)",
-    s!"generated Rust xorshift32_step equals the model on {boundaryInputs.length} boundary inputs (0, 1, 2, 0x7fffffff, 0x80000000, 0xffffffff, 2^k and 2^k - 1 for k = 0..31) and {oracleDefaultCount} splitmix64 inputs from seed {oracleDefaultSeed}; not checked on other inputs by default"),
-  ("contract_output_nonzero", "proven", "IntegerPrng.stepContract_sound",
-    "xorshift32_next: for a nonzero input the output is nonzero, so the Rust result type NonZeroU32 needs no runtime check"),
-  ("contract_input_enforced", "assumed",
+    s!"generated Rust xorshift32_step equals the model on {boundaryInputs.length} boundary inputs (0, 1, 2, 0x7fffffff, 0x80000000, 0xffffffff, 2^k and 2^k - 1 for k = 0..31) and {oracleDefaultCount} splitmix64 inputs from seed {oracleDefaultSeed}; not checked on other inputs by default"⟩,
+  ⟨"contract_output_nonzero", .proven, "IntegerPrng.stepContract_sound",
+    "xorshift32_next: for a nonzero input the output is nonzero, so the Rust result type NonZeroU32 needs no runtime check"⟩,
+  ⟨"contract_input_enforced", .assumed,
     "Rust type system: core::num::NonZeroU32 cannot hold 0 outside unsafe code. check.sh compiles the generated `rust-host` (gpu_seed_buffer) with -Dwarnings and checks that rustc rejects a &[u32] argument (E0308)",
-    "Rust callers only: xorshift32_next and gpu_seed_buffer accept only NonZeroU32, so on these paths the contract's requires (state != 0) is enforced by the type of the parameter, not by a runtime check. Holds unless unsafe code (e.g. NonZeroU32::new_unchecked(0)) breaks the NonZeroU32 invariant"),
-  ("contract_input_wgsl_direct", "assumed", "none: WGSL cannot express state != 0u in a type",
-    "a caller that writes the GPU seed buffer without gpu_seed_buffer must ensure state != 0u itself; nothing checks it. The GPU test in this experiment (gpu.html.in, seeds 1, 42, 0xdeadbeef written from JavaScript) takes this direct path"),
-  ("host_helper_compiles", "tested", "check.sh: rustc --edition=2021 --crate-type lib -Dwarnings on `generate rust-host`; host_cpu.rs links it",
-    "the generated gpu_seed_buffer compiles without warnings on the rustc used, and returns the seeds 1, 42, 0xdeadbeef unchanged as u32 words"),
-  ("generated_code_keeps_nonzero", "tested", "oracle_cpu.rs on the oracle inputs (default); api_cpu.rs on every nonzero u32 (check.sh --exhaustive)",
-    "the emitted Rust step maps each tested nonzero u32 to a nonzero u32, and xorshift32_next agrees with the raw step on the same inputs"),
-  ("oracle_tests_detect_mutants", "tested", "check.sh mutation step: `generate mutants`, `generate mutant I`, oracle_cpu.rs",
-    s!"each of the {mutants.length} mutants of the operation list (shift +1/-1, direction flipped, operation deleted, adjacent operations swapped) fails the oracle tests; check.sh fails unless all are detected. Says nothing about mutations outside this list"),
-  ("mutants_change_only_model_layer", "tested", "check.sh mutation step: `generate fingerprints` and `generate mutant-fingerprints I`",
-    s!"for each of the {mutants.length} mutants, the model fingerprint differs from the model's and the contract and mapping fingerprints are equal to the model's. Fingerprints are SHA-256 of the canonical layer texts; equal fingerprints are read as equal texts (a SHA-256 collision is not ruled out)"),
-  ("gpu_matches_lean", "tested", "run_gpu.mjs + compare_gpu.py (Google Chrome 153.0.8010.52, WebGPU: SwiftShader and AMD RDNA 2 via Vulkan)",
-    "first 1024 outputs from seeds 1, 42, 0xdeadbeef are bit-identical to the Lean reference")
+    "Rust callers only: xorshift32_next and gpu_seed_buffer accept only NonZeroU32, so on these paths the contract's requires (state != 0) is enforced by the type of the parameter, not by a runtime check. Holds unless unsafe code (e.g. NonZeroU32::new_unchecked(0)) breaks the NonZeroU32 invariant"⟩,
+  ⟨"contract_input_wgsl_direct", .assumed, "none: WGSL cannot express state != 0u in a type",
+    "a caller that writes the GPU seed buffer without gpu_seed_buffer must ensure state != 0u itself; nothing checks it. The GPU test in this experiment (gpu.html.in, seeds 1, 42, 0xdeadbeef written from JavaScript) takes this direct path"⟩,
+  ⟨"host_helper_compiles", .tested, "check.sh: rustc --edition=2021 --crate-type lib -Dwarnings on `generate rust-host`; host_cpu.rs links it",
+    "the generated gpu_seed_buffer compiles without warnings on the rustc used, and returns the seeds 1, 42, 0xdeadbeef unchanged as u32 words"⟩,
+  ⟨"generated_code_keeps_nonzero", .tested, "oracle_cpu.rs on the oracle inputs (default); api_cpu.rs on every nonzero u32 (check.sh --exhaustive)",
+    "the emitted Rust step maps each tested nonzero u32 to a nonzero u32, and xorshift32_next agrees with the raw step on the same inputs"⟩,
+  ⟨"oracle_tests_detect_mutants", .tested, "check.sh mutation step: `generate mutants`, `generate mutant I`, oracle_cpu.rs",
+    s!"each of the {mutants.length} mutants of the operation list (shift +1/-1, direction flipped, operation deleted, adjacent operations swapped) fails the oracle tests; check.sh fails unless all are detected. Says nothing about mutations outside this list"⟩,
+  ⟨"mutants_change_only_model_layer", .tested, "check.sh mutation step: `generate fingerprints` and `generate mutant-fingerprints I`",
+    s!"for each of the {mutants.length} mutants, the model fingerprint differs from the model's and the contract and mapping fingerprints are equal to the model's. Fingerprints are SHA-256 of the canonical layer texts; equal fingerprints are read as equal texts (a SHA-256 collision is not ruled out)"⟩,
+  ⟨"gpu_matches_lean", .tested, "run_gpu.mjs + compare_gpu.py (Google Chrome 153.0.8010.52, WebGPU: SwiftShader and AMD RDNA 2 via Vulkan)",
+    "first 1024 outputs from seeds 1, 42, 0xdeadbeef are bit-identical to the Lean reference"⟩
 ]
 
-def jsonStr (s : String) : String := "\"" ++ (s.replace "\\" "\\\\" |>.replace "\"" "\\\"") ++ "\""
-
 def manifest : String :=
-  let cs := claims.map fun (n, st, ev, sc) =>
-    "    {\"claim\": " ++ jsonStr n ++ ", \"status\": " ++ jsonStr st ++ ", \"evidence\": " ++
-    jsonStr ev ++ ", \"scope\": " ++ jsonStr sc ++ "}"
-  let fs := fingerprintsOf xorshift32 stepContract
-  let ls := fs.map fun (n, h) =>
-    "    " ++ jsonStr n ++ ": {\"sha256\": " ++ jsonStr h ++ ", \"source\": " ++
-    jsonStr ((layerSources.lookup n).getD "") ++ "}"
-  "{\n  \"model\": " ++ jsonStr s!"xorshift32 ({shiftsText xorshift32})" ++ ",\n  \"state\": \"u32\",\n" ++
-  "  \"layers\": {\n" ++ ",\n".intercalate ls ++ "\n  },\n" ++
-  "  \"claims\": [\n" ++ ",\n".intercalate cs ++ "\n  ]\n}"
+  Json.objectLines 0 [
+    ("model", Json.str s!"xorshift32 ({shiftsText xorshift32})"),
+    ("state", Json.str "u32"),
+    ("layers", layersJson 1 (layersOf xorshift32 stepContract)),
+    ("claims", claimsJson 1 claims)]
 
 def hex (x : BitVec 32) : String :=
   let s := (Nat.toDigits 16 x.toNat).asString
@@ -450,10 +353,7 @@ def main (args : List String) : IO UInt32 := do
   | ["manifest"] => IO.println manifest; pure 0
   | ["rust-host"] => IO.println rustHost; pure 0
   | ["fingerprints"] => printFingerprints (fingerprintsOf xorshift32 stepContract)
-  | ["layer", name] =>
-    let some t := (layerTexts xorshift32 stepContract).lookup name
-      | throw (IO.userError s!"no layer {name}")
-    IO.print t; pure 0
+  | ["layer", name] => printLayerText (layersOf xorshift32 stepContract) name
   | ["reference", seed, n] =>
     let some s := seed.toNat? | throw (IO.userError s!"bad seed {seed}")
     let some k := n.toNat? | throw (IO.userError s!"bad count {n}")

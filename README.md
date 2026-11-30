@@ -139,7 +139,8 @@ Requirement profiles can be combined. Examples are research use, formal verifica
 
 | Path | Contents |
 |---|---|
-| `experiments/` | Self-contained experiments. Each one tests one part of the pipeline and has its own claims and reproduction steps. |
+| `Takakazu/` | The shared Lean library that every generator builds on: SHA-256, layer fingerprints, the claim model (status, evidence, scope), manifest rendering and the requirement checker. It depends on Lean core only, not on mathlib. |
+| `experiments/` | Experiments that use the shared library. Each one tests one part of the pipeline and has its own model, claims and reproduction steps. |
 | `docs/assets/` | Images used in this README |
 
 Progress and open questions are tracked in the issue tracker, not in this file.
