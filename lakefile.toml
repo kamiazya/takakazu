@@ -1,7 +1,7 @@
-# The shared takakazu library. It depends on Lean core only (no mathlib), so that an
+# The shared evidentc library. It depends on Lean core only (no mathlib), so that an
 # experiment without mathlib stays light. Experiments require it as a path dependency.
-name = "takakazu"
-defaultTargets = ["Takakazu"]
+name = "evidentc"
+defaultTargets = ["Evidentc"]
 
 [[lean_lib]]
-name = "Takakazu"
+name = "Evidentc"

@@ -1,0 +1,30 @@
+import Evidentc.Sha256
+import Evidentc.Json
+import Evidentc.Claim
+import Evidentc.Fingerprint
+import Evidentc.Template
+import Evidentc.Target.Rust
+import Evidentc.Target.Wgsl
+
+/-!
+# evidentc
+
+The shared library of the takakazu generators, named evidentc (a working name until the
+final public name is chosen). It holds what generators share regardless of their model:
+
+* `Evidentc.Sha256`: SHA-256 (FIPS 180-4), checked against standard test vectors;
+* `Evidentc.Json`: the small JSON writer used for manifests;
+* `Evidentc.Claim`: claims with a status, evidence and scope, their manifest rendering,
+  and the requirement checker;
+* `Evidentc.Fingerprint`: layers with a canonical text, their SHA-256 fingerprints and
+  their manifest rendering;
+* `Evidentc.Template`: `$name` placeholder templates, used by the printers;
+* `Evidentc.Target.Rust` (namespace `Evidentc.Rust`): a Rust AST for a small `u32`
+  subset, its semantics on `BitVec 32` and its printer;
+* `Evidentc.Target.Wgsl` (namespace `Evidentc.Wgsl`): a WGSL AST for a small `u32`
+  subset, its semantics on `BitVec 32` and its printer.
+
+Lowerings from a model to a target AST stay with the generator that defines the model.
+
+It depends on Lean core only.
+-/

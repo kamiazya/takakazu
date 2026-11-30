@@ -1,11 +1,11 @@
 import IntegerPrng.Ir
-import Takakazu.Target.Wgsl
+import Evidentc.Target.Wgsl
 
 /-!
 # Lowering the core IR to the WGSL AST
 
 The WGSL AST, its semantics and its printer are in the shared library
-(`Takakazu.Wgsl`, module `Takakazu.Target.Wgsl`); this file holds only the lowering of
+(`Evidentc.Wgsl`, module `Evidentc.Target.Wgsl`); this file holds only the lowering of
 this experiment's core IR to it and the proofs about that lowering.
 
 An IR program becomes
@@ -30,7 +30,7 @@ model with a shift of 32 or more. `wgslStepOf_eval` composes both lowerings with
 
 namespace IntegerPrng
 
-open Takakazu.Wgsl
+open Evidentc.Wgsl
 
 def Ir.Dir.toWgsl : Ir.Dir → BinOp
   | .left => .shl

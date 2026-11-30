@@ -2,12 +2,12 @@
 # SHA-256
 
 Lean 4.19 core has no SHA-256, so it is implemented here (FIPS 180-4). Generators use it
-for layer fingerprints in their manifests (`Takakazu.Fingerprint`). The `#guard`s at the
+for layer fingerprints in their manifests (`Evidentc.Fingerprint`). The `#guard`s at the
 end check standard test vectors at build time. The experiments' `check.sh` scripts
 additionally cross-check the fingerprints they print with `sha256sum`.
 -/
 
-namespace Takakazu.Sha256
+namespace Evidentc.Sha256
 
 def k : Array UInt32 := #[
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -81,11 +81,11 @@ def hex (s : String) : String := Id.run do
     h := compress h b (64 * i)
   return String.join (h.toList.map hex32)
 
-end Takakazu.Sha256
+end Evidentc.Sha256
 
 -- Standard test vectors: the empty message and "abc" (one block after padding), and a
 -- 56-byte message (two blocks after padding).
-#guard Takakazu.Sha256.hex "" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-#guard Takakazu.Sha256.hex "abc" = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-#guard Takakazu.Sha256.hex "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" =
+#guard Evidentc.Sha256.hex "" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+#guard Evidentc.Sha256.hex "abc" = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+#guard Evidentc.Sha256.hex "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" =
   "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"

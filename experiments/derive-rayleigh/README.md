@@ -17,7 +17,7 @@ flowchart LR
 
 - `DeriveRayleigh/Model.lean`: the expression syntax, the solving rule and its soundness proof, the sky model, and a control case showing the equivalence fails without the side condition.
 - `DeriveRayleigh/Lower.lean`: lowering to an f32 expression, and a proof that the lowered expression, read over ℝ without rounding, equals the derived formula.
-- `Main.lean`: the generator (`rust`, `wesl`, `manifest`, `check claim=level,...`) and this experiment's claims. The claim model, the manifest's JSON rendering and the requirement checker behind `check` come from the shared `Takakazu` library at the repository root (`Takakazu/Claim.lean`, `Takakazu/Json.lean`), which `lakefile.toml` requires as a path dependency.
+- `Main.lean`: the generator (`rust`, `wesl`, `manifest`, `check claim=level,...`) and this experiment's claims. The claim model, the manifest's JSON rendering and the requirement checker behind `check` come from the shared `Evidentc` library at the repository root (`Evidentc/Claim.lean`, `Evidentc/Json.lean`), which `lakefile.toml` requires as a path dependency.
 - `Axioms.lean`: prints the axioms each theorem depends on.
 - `check.sh`: runs the steps under Reproduce and checks their results. It builds the emitted Rust and validates the emitted WESL through the shared checker `scripts/check-generated.sh` at the repository root.
 - `edge_cpu.rs`: evaluates the generated Rust at 11 visible wavelengths (415–685 nm) and at edge inputs.
@@ -41,7 +41,7 @@ Requires Lean 4.19.0, mathlib v4.19.0 (pinned in `lake-manifest.json`), Rust, an
 `bash check.sh` runs all the steps below and exits nonzero, naming the failed step, on the first failure. It asserts that `generate check` with the requirements below exits with code 1 and names `bounded_numeric_error`; that exit is expected, because the requirement is unmet. CI runs `check.sh` on every pull request (`.github/workflows/derive-rayleigh.yml`).
 
 ```sh
-(cd ../.. && lake build)        # the shared takakazu library on its own (no mathlib)
+(cd ../.. && lake build)        # the shared evidentc library on its own (no mathlib)
 lake exe cache get
 lake build                      # checks the proofs (builds DeriveRayleigh; `lake exe` builds the generator)
 lake env lean Axioms.lean

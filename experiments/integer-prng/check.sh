@@ -4,7 +4,7 @@
 # failed and exit with a nonzero code.
 #
 # Default: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
-# the shared takakazu library on its own, proofs, code generation, rustc on every emitted
+# the shared evidentc library on its own, proofs, code generation, rustc on every emitted
 # Rust file and naga on the emitted WESL (through the shared checker, each also with a
 # u32 shift by 32 that must be rejected), the Lean reference sequences, differential
 # and property tests against the Lean oracle, layer fingerprints, the generated host
@@ -54,7 +54,7 @@ checker=../../scripts/check-generated.sh
 step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
 bash "$checker" self-test out/check-generated-self-test
 
-step "lake build of the shared takakazu library alone (repository root, no mathlib)"
+step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 # Builds the library as its own package, so it cannot use anything (such as mathlib) that
 # only an experiment requires. Its #guard test vectors run during this build.
 (cd ../.. && lake build)

@@ -1,5 +1,5 @@
-import Takakazu.Sha256
-import Takakazu.Json
+import Evidentc.Sha256
+import Evidentc.Json
 
 /-!
 # Layer fingerprints
@@ -14,7 +14,7 @@ layer's text covers, and so what its fingerprint can detect, is up to the genera
 `source` field says where the text comes from.
 -/
 
-namespace Takakazu
+namespace Evidentc
 
 structure Layer where
   name : String
@@ -48,4 +48,4 @@ def layersJson (depth : Nat) (ls : List Layer) : String :=
   Json.objectLines depth (ls.map fun l =>
     (l.name, Json.inlineObject [("sha256", Json.str l.sha256), ("source", Json.str l.source)]))
 
-end Takakazu
+end Evidentc

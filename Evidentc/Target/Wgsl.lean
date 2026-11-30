@@ -1,4 +1,4 @@
-import Takakazu.Template
+import Evidentc.Template
 
 /-!
 # A WGSL AST for a small `u32` subset, its semantics and its printer
@@ -46,15 +46,15 @@ checks it by running a WGSL validator (such as naga) on its output.
 ## Printer
 
 `FnDef.print` turns the AST into WGSL source through the templates below, filled by
-`Takakazu.Template.fill`. The printer is not proven to produce text that parses to the
+`Evidentc.Template.fill`. The printer is not proven to produce text that parses to the
 same AST.
 
 This module depends on Lean core only.
 -/
 
-namespace Takakazu.Wgsl
+namespace Evidentc.Wgsl
 
-open Takakazu.Template (fill)
+open Evidentc.Template (fill)
 
 inductive Ty where
   | u32
@@ -190,4 +190,4 @@ def FnDef.print (f : FnDef) : String :=
 #guard (Stmt.assign "x" (.bin .xor (.var "x") (.bin .shr (.var "x") (.lit 17)))).print =
   "x = x ^ (x >> 17u);"
 
-end Takakazu.Wgsl
+end Evidentc.Wgsl

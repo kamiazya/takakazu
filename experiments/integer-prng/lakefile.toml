@@ -1,9 +1,9 @@
 name = "integer-prng"
 defaultTargets = ["IntegerPrng", "generate"]
 
-# The shared takakazu library at the repository root (no mathlib).
+# The shared evidentc library at the repository root (no mathlib).
 [[require]]
-name = "takakazu"
+name = "evidentc"
 path = "../.."
 
 [[lean_lib]]

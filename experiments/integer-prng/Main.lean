@@ -1,12 +1,12 @@
 import IntegerPrng
-import Takakazu
+import Evidentc
 
 /-!
 Generator. Code is produced from the operation list `xorshift32`, not from a
 hand-written function. Every operation maps to one statement in each target.
 -/
 
-open IntegerPrng Takakazu
+open IntegerPrng Evidentc
 
 /-! ## Mapping: from the model and the contract to target code
 
@@ -15,14 +15,14 @@ the contract (`stepContract`) on one side and the emitted text on the other.
 
 * Rust step: the model is lowered to the core IR (`IntegerPrng.Ir.lower`), the IR to a
   Rust AST (`IntegerPrng.Ir.Program.toRust`, checked by `IntegerPrng.rustStepOf`), and
-  the AST is printed by `Takakazu.Rust.FnDef.print` through its templates. The Rust AST
-  and its printer come from the shared library (`Takakazu.Target.Rust`), but they are
+  the AST is printed by `Evidentc.Rust.FnDef.print` through its templates. The Rust AST
+  and its printer come from the shared library (`Evidentc.Target.Rust`), but they are
   part of this generator's mapping all the same: a change to a printer template changes
   the output. The function body is printed from the AST; only the doc comment line is a
   template here.
 * WESL step: the same core IR is lowered to a WGSL AST (`IntegerPrng.Ir.Program.toWgsl`,
-  checked by `IntegerPrng.wgslStepOf`), printed by `Takakazu.Wgsl.FnDef.print` from the
-  shared library (`Takakazu.Target.Wgsl`). The header comment lines (including the
+  checked by `IntegerPrng.wgslStepOf`), printed by `Evidentc.Wgsl.FnDef.print` from the
+  shared library (`Evidentc.Target.Wgsl`). The header comment lines (including the
   requires and ensures lines) are fixed text in `weslTemplate` around the printed
   function.
 * Rust API and Rust host helper: templates with `$` placeholders.
@@ -96,9 +96,9 @@ def mappingProbeWgsl : Wgsl.FnDef := (Ir.lower mappingProbe).toWgsl "xorshift32_
 * the lowerings, as their output on `mappingProbe`: the IR program (`reprStr`), the Rust
   AST (`reprStr`) and the printed Rust function, the WGSL AST (`reprStr`) and the printed
   WGSL function;
-* the Rust printer rules of the shared library (`Takakazu.Rust`): every printer template
+* the Rust printer rules of the shared library (`Evidentc.Rust`): every printer template
   and the token of every operator and type;
-* the WGSL printer rules of the shared library (`Takakazu.Wgsl`): every printer template,
+* the WGSL printer rules of the shared library (`Evidentc.Wgsl`): every printer template,
   the token of every operator and type, and the literal suffix of every type;
 * the remaining fixed text: Rust step doc line and step template, Rust API and host
   templates, the WESL step template (header comments around the printed function), and
@@ -188,7 +188,7 @@ def wesl : Except String String := weslOf stepContract xorshift32
 
 /-! ## Layer fingerprints
 
-Three layers (`Takakazu.Layer`), each with a canonical text and its SHA-256:
+Three layers (`Evidentc.Layer`), each with a canonical text and its SHA-256:
 
 * model: `reprStr` of the operation list;
 * contract: `reprStr` of the contract;
@@ -315,20 +315,20 @@ def claims : List Claim := [
   ⟨"ir_lowering_exact", .proven, "IntegerPrng.Ir.eval_lower",
     "for every operation list, the core IR program lowered from it computes evalOps on every 32-bit input; no bound on the shifts is needed"⟩,
   ⟨"rust_ast_denotes_model", .proven, "IntegerPrng.rustStepOf_eval, IntegerPrng.rustStepOf_ok_iff, IntegerPrng.xorshift32Rust_eval",
-    "for every operation list whose shifts are all below 32, the checked lowering succeeds and the Rust AST it produces returns evalOps on every input under the semantics Takakazu.Rust.FnDef.eval; for xorshift32 it returns IntegerPrng.step. Lists with a shift of 32 or more are refused"⟩,
+    "for every operation list whose shifts are all below 32, the checked lowering succeeds and the Rust AST it produces returns evalOps on every input under the semantics Evidentc.Rust.FnDef.eval; for xorshift32 it returns IntegerPrng.step. Lists with a shift of 32 or more are refused"⟩,
   ⟨"rust_semantics_faithful", .assumed, "Rust reference",
-    "Takakazu.Rust.FnDef.eval agrees with rustc on the emitted subset: u32 xor, u32 << and >> by a constant below 32 (logical shifts), let mut, compound assignment, tail expression"⟩,
-  ⟨"rust_printer_faithful", .assumed, "none: Takakazu.Rust.FnDef.print is not proven to print text that parses back to the same AST",
+    "Evidentc.Rust.FnDef.eval agrees with rustc on the emitted subset: u32 xor, u32 << and >> by a constant below 32 (logical shifts), let mut, compound assignment, tail expression"⟩,
+  ⟨"rust_printer_faithful", .assumed, "none: Evidentc.Rust.FnDef.print is not proven to print text that parses back to the same AST",
     "the printed Rust step is the AST that the proofs are about; check.sh only checks that rustc parses and type-checks the printed files"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`, `generate rust-api` and `generate rust-host`; scripts/check-generated.sh rust-shift32: `generate rust` with its first shift amount replaced by 32 must be rejected (arithmetic_overflow)",
     "the emitted Rust files parse and type-check without warnings on the rustc used"⟩,
   ⟨"wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2, the WGSL front end and validator of wgpu) on `generate wesl`; scripts/check-generated.sh wgsl-shift32: the same file with its first shift amount replaced by 32u must be rejected",
     "the emitted WESL uses no WESL-only syntax and parses and validates as a WGSL module with the naga version used. Says nothing about other WGSL implementations (for example a browser's) or about the values computed on a GPU"⟩,
   ⟨"wgsl_ast_denotes_model", .proven, "IntegerPrng.Ir.lower_toWgsl_eval, IntegerPrng.wgslStepOf_eval, IntegerPrng.wgslStepOf_ok_iff, IntegerPrng.xorshift32Wgsl_eval",
-    "for every operation list whose shifts are all below 32, the checked lowering succeeds and the WGSL AST it produces returns evalOps on every input under the semantics Takakazu.Wgsl.FnDef.eval; for xorshift32 it returns IntegerPrng.step. Lists with a shift of 32 or more are refused"⟩,
+    "for every operation list whose shifts are all below 32, the checked lowering succeeds and the WGSL AST it produces returns evalOps on every input under the semantics Evidentc.Wgsl.FnDef.eval; for xorshift32 it returns IntegerPrng.step. Lists with a shift of 32 or more are refused"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification",
-    "Takakazu.Wgsl.FnDef.eval agrees with WGSL on the emitted subset: u32 xor, u32 << and >> of a var by a u32 literal below 32 (logical shifts), u32 literals, var declaration, assignment, return. A const-expression shift amount of 32 or more is a shader-creation error in WGSL and has no value in the semantics; const-evaluation rules for a constant left operand of a shift are not modelled (the emitted code has none)"⟩,
-  ⟨"wgsl_printer_faithful", .assumed, "none: Takakazu.Wgsl.FnDef.print is not proven to print text that parses back to the same AST",
+    "Evidentc.Wgsl.FnDef.eval agrees with WGSL on the emitted subset: u32 xor, u32 << and >> of a var by a u32 literal below 32 (logical shifts), u32 literals, var declaration, assignment, return. A const-expression shift amount of 32 or more is a shader-creation error in WGSL and has no value in the semantics; const-evaluation rules for a constant left operand of a shift are not modelled (the emitted code has none)"⟩,
+  ⟨"wgsl_printer_faithful", .assumed, "none: Evidentc.Wgsl.FnDef.print is not proven to print text that parses back to the same AST",
     "the printed WESL step is the AST that the proofs are about; check.sh only checks that naga parses and validates the printed file"⟩,
   ⟨"period_full", .tested, "period_cpu.rs (check.sh --exhaustive)",
     "from seed 1 the sequence returns to 1 after exactly 2^32 - 1 steps on the CPU"⟩,
