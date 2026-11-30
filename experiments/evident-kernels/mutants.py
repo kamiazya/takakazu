@@ -25,7 +25,15 @@ detection. Every mutant must be detected or be covered by EQUIVALENT, every muta
 EQUIVALENT must survive, and with --all every entry of EQUIVALENT must cover a mutant;
 otherwise the exit code is 1. The output ends with the mutation score of each kernel.
 
+`--counts` prints, without running anything, one line `<domain>/<model> function mutants
+equivalent` per kernel of the selection: the number of its mutants and how many of them
+EQUIVALENT covers. When a run of the same selection passes, every other mutant was detected,
+so these are the counts of that run. experiments/evident-kernels/generate-crate.sh records
+them for the default selection in the manifest of each model (the claims
+rust_tests_detect_mutants and wesl_tests_detect_mutants).
+
 Usage: mutants.py {rust,wesl} --crate DIR --work DIR --target-dir DIR [--all] [--list]
+       mutants.py {rust,wesl} --crate DIR [--all] --counts
 """
 import argparse
 import hashlib
@@ -197,18 +205,30 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("target", choices=["rust", "wesl"])
     ap.add_argument("--crate", required=True)
-    ap.add_argument("--work", required=True)
-    ap.add_argument("--target-dir", required=True)
+    ap.add_argument("--work")
+    ap.add_argument("--target-dir")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--counts", action="store_true")
     a = ap.parse_args()
     target = a.target
     mutants = enumerate_mutants(a.crate, target, a.all)
+    if a.counts:
+        counts = {}
+        for m in mutants:
+            c = counts.setdefault((m["model"], m["function"]), [0, 0])
+            c[0] += 1
+            c[1] += equivalent(target, m) is not None
+        for (model, function), (n, e) in counts.items():
+            print(f"{model} {function} {n} {e}")
+        return 0
     if a.list:
         for k, m in enumerate(mutants):
             print(f"{k}\t{m['file']}:{m['line'] + 1}:{m['column'] + 1}\t{m['function']}\t"
                   f"{m['token']} -> {m['replacement']}\t{m['mutated']}")
         return 0
+    if a.work is None or a.target_dir is None:
+        ap.error("--work and --target-dir are required unless --list or --counts is given")
     vector_test = "rust_matches_lean_vectors" if target == "rust" else "wesl_on_gpu_matches_lean_vectors"
 
     shutil.rmtree(a.work, ignore_errors=True)

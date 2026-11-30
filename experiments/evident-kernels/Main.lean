@@ -1,5 +1,6 @@
 import EvidentKernels
 import Evidentc.Claim
+import Evidentc.Report
 
 /-!
 Checks of the WESL package of the evident-kernels crate against the package model.
@@ -14,9 +15,13 @@ Usage:
   `src/shaders` of the crate) into the package model, and fail unless `checkLayout` holds,
   the package equals `kernelsPackage` up to the function bodies, and every module file
   contains the printed text of each of its WGSL ASTs.
-* `lake exe generate manifest <domain>/<model> FILE`: the per-model manifest FILE with
-  the claim `wesl_output_validates` replaced by the claims about the WESL module as the
-  crate ships it (`weslClaims`).
+* `lake exe generate manifest <domain>/<model> FILE VECTORS RUST-COUNTS WESL-COUNTS`: the
+  per-model manifest FILE as the crate ships it (`manifest`): the claims about the WESL
+  module and the GPU test as the crate ships them, the mutation testing of the crate's
+  tests (from the `mutants.py --counts` output in RUST-COUNTS and WESL-COUNTS), and the
+  target and layer of every claim. VECTORS is the test vector file of the model.
+* `lake exe generate report DIR`: the assurance report (Markdown) of the manifests under
+  DIR (`<domain>/<model>.json`).
 -/
 
 open Evidentc.Wesl EvidentKernels
@@ -68,24 +73,147 @@ def weslClaims (p : ModPath) : List Evidentc.Claim := [
     s!"experiments/evident-kernels/check.sh: link-check links the entry `generate entry {p.text}`, which imports every public function of this module from evident_kernels::shaders::PACKAGE, with the wesl crate 0.6.0 (default CompileOptions), and requires as many package functions in the result as Evidentc.Wesl.Package.link keeps; naga --input-kind wgsl (naga-cli 30.0.2) validates the linked WGSL",
     "importing all public functions of this module into one entry links with wesl 0.6.0 and the linked WGSL validates with the naga version used. Says nothing about other entries, other WESL linkers or versions, or the values computed on a GPU"⟩]
 
-/-- The per-model manifest at `src` with its line for the claim `wesl_output_validates`
-replaced by `weslClaims p`, one claim per line. -/
-def manifest (p : ModPath) (src : System.FilePath) : IO UInt32 := do
+open Evidentc.Report (Target Layer ManifestClaim)
+
+/-- The target and the layer of each claim id of the manifests (`Evidentc.Report`). A
+claim is in the layer of the last step of the pipeline that its scope or evidence covers;
+an assumption that the semantics of a target AST agrees with the language is in the layer
+`execution`. A claim id that is not listed here is refused by `manifest`. -/
+def classify : String → Option (Target × Layer)
+  | "step_injective" | "zero_fixed" | "nonzero_preserved" | "contract_output_nonzero"
+  | "reference_vectors" | "reference_check_value" | "reference_matches_python"
+  | "reference_matches_crc_hqx" | "mutants_change_only_model_layer" => some (.shared, .model)
+  | "ir_lowering_exact" | "program_matches_reference" => some (.shared, .lowering)
+  | "rust_lowering_exact" | "rust_ast_denotes_model" => some (.rust, .lowering)
+  | "wgsl_lowering_exact" | "wgsl_ast_denotes_model" => some (.wesl, .lowering)
+  | "rust_printer_faithful" | "rust_output_parses" => some (.rust, .printing)
+  | "wgsl_printer_faithful" | "wesl_output_validates" => some (.wesl, .printing)
+  | "contract_input_enforced" => some (.rust, .linking)
+  | "wesl_package_links" => some (.wesl, .linking)
+  | "rust_semantics_faithful" | "period_full" | "cpu_matches_lean" | "cpu_step_matches_oracle"
+  | "cpu_matches_reference" | "host_helper_compiles" | "generated_code_keeps_nonzero"
+  | "oracle_tests_detect_mutants" | "rust_tests_detect_mutants" => some (.rust, .execution)
+  | "wgsl_semantics_faithful" | "contract_input_wgsl_direct" | "gpu_matches_lean" | "gpu_values"
+  | "gpu_values_other_platforms" | "wesl_tests_detect_mutants" => some (.wesl, .execution)
+  | _ => none
+
+/-- The GPU test of this crate on lavapipe, as run by experiments/gpu-conformance/run.sh. -/
+def lavapipeEvidence : String :=
+  "cargo test --features gpu-test of this crate (wesl_on_gpu_matches_lean_vectors, which links the entry that imports the function from evident_kernels::shaders::PACKAGE with wesl 0.6.0 and runs it as a compute shader with wgpu 30.0.2, Vulkan backend), run by experiments/gpu-conformance/run.sh on Mesa lavapipe (the llvmpipe Vulkan driver, which runs on the CPU; tested with mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\"); run.sh fails unless the test ran all functions of the package, none skipped"
+
+/-- The scope of the GPU test of module `p` on lavapipe, on `n` vectors. -/
+def lavapipeScope (p : ModPath) (n : Nat) : String :=
+  s!"on lavapipe, each function of src/shaders/{p.text}.wesl returns the Lean reference on every one of the {n} rows of src/{p.text}/vectors.txt. Says nothing about other inputs, GPU hardware, other drivers or other wgpu versions"
+
+/-- The claim `gpu_values` of the per-model manifest, about the per-model WGSL that is not
+run, replaced by the GPU test of the module as this crate ships it, and the claim that the
+values elsewhere are not tested. -/
+def gpuClaims (p : ModPath) (n : Nat) : List Evidentc.Claim := [
+  ⟨"gpu_values", .tested, lavapipeEvidence, lavapipeScope p n⟩,
+  gpuElsewhere "gpu_values"]
+where
+  gpuElsewhere (c : String) : Evidentc.Claim :=
+    ⟨"gpu_values_other_platforms", .unknown, "none",
+      s!"the values that the WESL functions compute on GPUs, drivers, browsers or wgpu versions other than those named in the supports of {c}, or on inputs outside the tested ones, are not tested"⟩
+
+/-- Further supports of a claim of the per-model manifest of `p`, from the tests of this
+crate. -/
+def furtherSupports (p : ModPath) (n : Nat) : String → List EvidentStd.Assurance.Support
+  | "gpu_matches_lean" => [⟨.tested, lavapipeEvidence, lavapipeScope p n, []⟩]
+  | _ => []
+
+/-- The claim that the crate's tests detect the mutants of the kernels of `p` in `target`
+(`rust` or `wesl`) that `mutants.py` selects by default, from `mutants.py --counts`: one
+`(function, mutants, equivalent)` per kernel. -/
+def mutantClaim (p : ModPath) (target : String) (rows : List (String × Nat × Nat)) :
+    Evidentc.Claim :=
+  let rust := target == "rust"
+  let file := if rust then s!"src/{p.text}.rs" else s!"src/shaders/{p.text}.wesl"
+  let test := if rust then "rust_matches_lean_vectors" else "wesl_on_gpu_matches_lean_vectors"
+  let run := if rust then
+      "experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): cargo test --features random,checksum"
+    else
+      s!"experiments/gpu-conformance/run.sh on Mesa lavapipe (see gpu_values or gpu_matches_lean): cargo test --features gpu-test"
+  let counts := "; ".intercalate (rows.map fun (f, m, e) =>
+    s!"{f}: {m} mutants, {m - e} detected, {e} equivalent")
+  ⟨s!"{target}_tests_detect_mutants", .tested,
+    s!"experiments/evident-kernels/mutants.py {target}, run by {run} on each mutated copy of the crate; the script fails unless every mutant fails the test {test} of this model and no test of another model, except the mutants it lists as equivalent, which must survive. The counts are those of mutants.py {target} --counts",
+    s!"the mutants of the kernels in {file} that mutants.py selects by default (one operator or one integer constant replaced in one line, at one occurrence of each distinct line): {counts}. Mutation score: every mutant not listed as equivalent is detected. The equivalent mutants are argued by hand to return the same value on every input, not proven. Says nothing about other kinds of faults (a deleted line, a wrong variable, two changes at once), or about the other occurrences of a line (mutants.py --all, not run in CI)"⟩
+
+/-- `mutants.py --counts` output for module `p`: `(function, mutants, equivalent)` for each
+of its kernels, in order. -/
+def readCounts (p : ModPath) (path : System.FilePath) : IO (List (String × Nat × Nat)) := do
+  let rows ← (← IO.FS.lines path).toList.filterMapM fun l =>
+    match l.splitOn " " with
+    | [m, f, n, e] =>
+      if m != p.text then pure none else
+      match n.toNat?, e.toNat? with
+      | some n, some e => pure (some (f, n, e))
+      | _, _ => throw (IO.userError s!"{path}: bad line {l}")
+    | _ => throw (IO.userError s!"{path}: bad line {l}")
+  if rows.isEmpty then throw (IO.userError s!"{path}: no kernel of {p.text}")
+  pure rows
+
+/-- The per-model manifest at `src` as this crate ships it, one claim per line: the claim
+`wesl_output_validates` replaced by `weslClaims p`, the claim `gpu_values` (if any) by
+`gpuClaims`, the further supports of `furtherSupports`, the claims about the mutation
+testing of the crate's tests (`mutantClaim`, from the `mutants.py --counts` output in
+`rustCounts` and `weslCounts`), and, for each claim, its target and layer (`classify`).
+`vectors` is the test vector file of the model, whose rows the GPU test runs. Fails on a
+claim that `classify` does not know. -/
+def manifest (p : ModPath) (src vectors rustCounts weslCounts : System.FilePath) :
+    IO UInt32 := do
   let lines := (← IO.FS.readFile src).splitOn "\n"
-  let isOld (l : String) := l.startsWith "    {\"claim\": \"wesl_output_validates\""
-  unless (lines.filter isOld).length == 1 do
-    IO.eprintln s!"{src}: expected one line for the claim wesl_output_validates"
+  let isClaim (l : String) := l.startsWith "    {\"claim\": "
+  let before := lines.takeWhile (!isClaim ·)
+  let claimLines := (lines.drop before.length).takeWhile isClaim
+  let after := lines.drop (before.length + claimLines.length)
+  let claims ← claimLines.mapM fun l =>
+    IO.ofExcept (Lean.Json.parse (l.trimRight.dropRightWhile (· == ',')) >>= Evidentc.Report.parseClaim)
+  unless (claims.filter (·.id == "wesl_output_validates")).length == 1 do
+    IO.eprintln s!"{src}: expected one claim wesl_output_validates"
     return 1
-  let repl := (weslClaims p).map fun c => s!"    {c.json},"
-  IO.print ("\n".intercalate (lines.flatMap fun l => if isOld l then repl else [l]))
+  let n := ((← IO.FS.lines vectors).filter fun l => !l.startsWith "#").size
+  let gpu := if claims.any (·.id == "gpu_values") then [] else [gpuClaims.gpuElsewhere "gpu_matches_lean"]
+  let claims := claims.flatMap (fun c =>
+      if c.id == "wesl_output_validates" then weslClaims p
+      else if c.id == "gpu_values" then gpuClaims p n
+      else [c]) ++ gpu ++
+    [mutantClaim p "rust" (← readCounts p rustCounts), mutantClaim p "wesl" (← readCounts p weslCounts)]
+  let mut out := #[]
+  for c in claims do
+    let some (t, l) := classify c.id
+      | IO.eprintln s!"{src}: no target and layer for the claim {c.id}"; return 1
+    out := out.push (ManifestClaim.json ⟨c, t, l, furtherSupports p n c.id⟩)
+  unless after.head? == some "  ]" do
+    IO.eprintln s!"{src}: expected the claims to end the manifest"
+    return 1
+  IO.print ("\n".intercalate (before ++ [",\n".intercalate (out.toList.map ("    " ++ ·))] ++ after))
+  pure 0
+
+/-- The assurance report of the manifests under `dir` (`<domain>/<model>.json`), in the
+order of their paths (`Evidentc.Report.report`). -/
+def report (dir : System.FilePath) : IO UInt32 := do
+  let mut ms := #[]
+  for d in ← dir.readDir do
+    for f in ← d.path.readDir do
+      unless f.fileName.endsWith ".json" do
+        IO.eprintln s!"not a manifest: {f.path}"; return 1
+      match Evidentc.Report.parseManifest (← IO.FS.readFile f.path) with
+      | .ok cs => ms := ms.push (s!"{d.fileName}/{f.fileName.dropRight 5}", cs)
+      | .error e => IO.eprintln s!"{f.path}: {e}"; return 1
+  IO.print (Evidentc.Report.report "Assurance report: crates/evident-kernels"
+    "the manifests crates/evident-kernels/manifests/<domain>/<model>.json by `lake exe generate report` of experiments/evident-kernels"
+    (ms.qsort (·.1 < ·.1)).toList)
   pure 0
 
 def main (args : List String) : IO UInt32 := do
   match args with
-  | ["manifest", path, src] =>
+  | ["manifest", path, src, vectors, rustCounts, weslCounts] =>
     let some m := kernelsPackage.modules.find? (·.path.text == path)
       | IO.eprintln s!"no module {path}"; pure 2
-    manifest m.path src
+    manifest m.path src vectors rustCounts weslCounts
+  | ["report", dir] => report dir
   | ["modules"] =>
     for m in kernelsPackage.modules do IO.println m.path.text
     pure 0
@@ -96,5 +224,6 @@ def main (args : List String) : IO UInt32 := do
     pure 0
   | ["layout", dir] => layout dir
   | _ =>
-    IO.eprintln "usage: generate (modules | entry DOMAIN/MODEL | layout DIR | manifest DOMAIN/MODEL FILE)"
+    IO.eprintln ("usage: generate (modules | entry DOMAIN/MODEL | layout DIR | " ++
+      "manifest DOMAIN/MODEL FILE VECTORS RUST-COUNTS WESL-COUNTS | report DIR)")
     pure 2

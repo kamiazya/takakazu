@@ -1,6 +1,7 @@
 import Evidentc.Sha256
 import Evidentc.Json
 import Evidentc.Claim
+import Evidentc.Report
 import Evidentc.Fingerprint
 import Evidentc.Template
 import Evidentc.Target.Binary32
@@ -23,6 +24,9 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Claim`: claims with a status, evidence and scope, their manifest rendering,
   and the requirement checker, over the assurance model of evident-std
   (`EvidentStd.Assurance`);
+* `Evidentc.Report`: manifest claims with a target, a layer and further independent
+  supports, read from a manifest (with `Lean.Json`), and the assurance report that counts
+  their supports by status for each kernel, target and layer;
 * `Evidentc.Fingerprint`: layers with a canonical text, their SHA-256 fingerprints and
   their manifest rendering;
 * `Evidentc.Template`: `$name` placeholder templates, used by the printers;
