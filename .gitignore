@@ -5,3 +5,6 @@ Cargo.lock
 # The library crate with dependencies pins them, so that cargo package --locked and the
 # provenance of its .crate are reproducible.
 !/crates/evident-kernels/Cargo.lock
+# The link check of its WESL package pins its dependencies too, so that check.sh can run
+# cargo with --locked.
+!/experiments/evident-kernels/link-check/Cargo.lock

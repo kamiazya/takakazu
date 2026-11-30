@@ -7,9 +7,11 @@
 # Default:
 # * lake build (the scanner of WESL text with its fixtures, kernelsPackage_layout) and the
 #   axioms of the layout theorems;
-# * crate drift: crates/evident-kernels equals what generate-crate.sh produces;
+# * crate drift: crates/evident-kernels equals what generate-crate.sh produces, with its
+#   hand-kept Cargo.toml and Cargo.lock, and Cargo.lock is up to date with Cargo.toml
+#   (every cargo command runs with --locked);
 # * the differences from the per-model crates are only those that compare-legacy.sh
-#   explains (and compare-legacy.sh rejects an unexplained change);
+#   explains (it passes on the regenerated crate and rejects a changed shift amount);
 # * layout: the WESL package in src/shaders, read into the package model of
 #   Evidentc.Wesl, passes checkLayout and equals kernelsPackage up to the function bodies
 #   (and the check rejects a wildcard import, an entry point and a non-public function);
@@ -87,8 +89,12 @@ fi
 step "crate drift: crates/evident-kernels equals what generate-crate.sh produces"
 rm -rf out/crate
 bash generate-crate.sh out/crate
-# Cargo.toml is written by hand; Cargo.lock and target/ are cargo's (ignored by git).
-if ! diff -r --exclude=Cargo.toml --exclude=Cargo.lock --exclude=target out/crate "$crate"; then
+# Cargo.toml is written by hand and Cargo.lock is kept by cargo; both are committed. The
+# generator writes neither, so they are copied, and --locked fails if Cargo.lock does not
+# match Cargo.toml. target/ is cargo's build output.
+cp "$crate/Cargo.toml" "$crate/Cargo.lock" out/crate/
+cargo metadata --locked --format-version 1 --manifest-path out/crate/Cargo.toml > /dev/null
+if ! diff -r --exclude=target out/crate "$crate"; then
   echo "crates/evident-kernels is out of date with the generator (diff above: regenerated, then committed)." >&2
   echo "Run: bash experiments/evident-kernels/generate-crate.sh, and commit the result." >&2
   exit 1
@@ -97,16 +103,24 @@ echo "crates/evident-kernels matches the generator output"
 
 step "differences from the per-model crates: only those compare-legacy.sh explains"
 bash compare-legacy.sh "$crate"
-# Teeth: a change in a WESL module beyond the `public` prefix is not explained.
+# Teeth: a copy of the regenerated crate passes; the same copy with a changed shift amount
+# in a WESL module is not explained.
 rm -rf out/legacy-teeth
 cp -r out/crate out/legacy-teeth
+bash compare-legacy.sh out/legacy-teeth > out/legacy-teeth-before.log 2>&1 \
+  || { cat out/legacy-teeth-before.log >&2; echo "compare-legacy.sh rejected the unchanged copy" >&2; exit 1; }
 sed -i 's/>> 17u/>> 16u/' out/legacy-teeth/src/shaders/random/xorshift32.wesl
-if bash compare-legacy.sh out/legacy-teeth > out/legacy-teeth.log 2>&1; then
+set +e
+bash compare-legacy.sh out/legacy-teeth > out/legacy-teeth.log 2>&1
+rc=$?
+set -e
+unexplained=$(grep -c UNEXPLAINED out/legacy-teeth.log || true)
+if [ "$rc" -eq 0 ] || [ "$unexplained" -lt 1 ]; then
   cat out/legacy-teeth.log >&2
-  echo "compare-legacy.sh accepted a changed shift amount" >&2
+  echo "compare-legacy.sh did not reject a changed shift amount (exit code $rc, $unexplained unexplained)" >&2
   exit 1
 fi
-echo "compare-legacy.sh rejects a changed shift amount: $(grep -c UNEXPLAINED out/legacy-teeth.log) unexplained"
+echo "compare-legacy.sh passes the unchanged copy and rejects a changed shift amount: exit code $rc, $unexplained unexplained"
 
 step "layout: src/shaders read into the package model passes checkLayout and equals kernelsPackage"
 lake exe generate layout "$crate/src/shaders"
@@ -151,7 +165,7 @@ modules=$(lake exe generate modules)
 for m in $modules; do
   lake exe generate entry "$m" > "out/link/${m//\//_}.wesl"
 done
-RUSTFLAGS=-Dwarnings cargo build --manifest-path link-check/Cargo.toml --target-dir "$target"
+RUSTFLAGS=-Dwarnings cargo build --locked --manifest-path link-check/Cargo.toml --target-dir "$target"
 link_check="$target/debug/evident-kernels-link-check"
 "$link_check" out/link out/link/*.wesl
 [ "$(ls out/link/*.wgsl | wc -l)" -eq "$(echo "$modules" | wc -l)" ] \
@@ -172,18 +186,18 @@ for t in missing count; do
 done
 
 step "cargo build and test of the crate (all features)"
-RUSTFLAGS=-Dwarnings cargo build --manifest-path "$crate/Cargo.toml" --target-dir "$target" --all-features
-RUSTFLAGS=-Dwarnings cargo test --manifest-path "$crate/Cargo.toml" --target-dir "$target" --all-features
+RUSTFLAGS=-Dwarnings cargo build --locked --manifest-path "$crate/Cargo.toml" --target-dir "$target" --all-features
+RUSTFLAGS=-Dwarnings cargo test --locked --manifest-path "$crate/Cargo.toml" --target-dir "$target" --all-features
 
 step "cargo hack test --each-feature and --all-features"
-RUSTFLAGS=-Dwarnings cargo hack test --manifest-path "$crate/Cargo.toml" --target-dir "$target" --each-feature
-RUSTFLAGS=-Dwarnings cargo hack test --manifest-path "$crate/Cargo.toml" --target-dir "$target" --all-features
+RUSTFLAGS=-Dwarnings cargo hack test --locked --manifest-path "$crate/Cargo.toml" --target-dir "$target" --each-feature
+RUSTFLAGS=-Dwarnings cargo hack test --locked --manifest-path "$crate/Cargo.toml" --target-dir "$target" --all-features
 
 step "vectors and oracle of the per-model experiments, against the crate"
 # The crate as an rlib (release, all features), and one shim crate per old crate name that
 # re-exports the module of evident-kernels, so that the test programs of the experiments
 # compile unchanged.
-RUSTFLAGS=-Dwarnings cargo build --release --manifest-path "$crate/Cargo.toml" --target-dir "$target" \
+RUSTFLAGS=-Dwarnings cargo build --locked --release --manifest-path "$crate/Cargo.toml" --target-dir "$target" \
   --all-features --message-format=json > out/cargo-release.json
 rlib=$(python3 -c '
 import json, sys

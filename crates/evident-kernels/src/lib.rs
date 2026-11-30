@@ -11,9 +11,14 @@
 //! `import evident_kernels::random::xorshift32::xorshift32_step;`.
 //!
 //! What is proven, tested and assumed about each model is listed in
-//! `manifests/<domain>/<model>.json`. Each manifest is about the output of the model's own
-//! generator; here the WESL module of a model differs from that output only in that its
-//! functions are `public`, and the Rust module not at all.
+//! `manifests/<domain>/<model>.json`. The claims about the WESL modules
+//! (`wesl_output_validates`, `wesl_package_links`) are about the modules as this crate
+//! ships them; the other claims are those of the model's own generator, whose output
+//! differs from the modules here only in that the WESL functions are `public`.
+//!
+//! [`shaders::PACKAGE`] has the type `StaticPackage` of wesl-core 0.1.0, on which wesl 0.6
+//! depends, so a consumer needs `wesl` 0.6 (tested with 0.6.0). A wesl version that depends
+//! on another wesl-core does not accept it.
 
 #[cfg(feature = "random")]
 pub mod random;
