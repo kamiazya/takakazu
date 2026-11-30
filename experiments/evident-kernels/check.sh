@@ -28,6 +28,9 @@
 #   only where a Vulkan adapter is found, and otherwise prints that it was skipped);
 # * teeth: in a copy of the crate, a changed Rust constant and a link entry that imports an
 #   undeclared name make exactly the two generated tests that cover them fail;
+# * mutation testing (mutants.py rust): each mutant of a generated Rust kernel (one operator
+#   or one integer constant replaced) must fail the vector test of its model in the crate's
+#   cargo test, and no test of another model, unless mutants.py lists it as equivalent;
 # * the vector and oracle tests of the per-model experiments, run against the crate: the
 #   xorshift32 reference sequences (seeds 1, 42, 3735928559), the xorshift32 oracle, the
 #   host helper (and its rejection of &[u32]), and the chip-word and CRC-16 vectors.
@@ -324,6 +327,10 @@ if [ "$rc" -eq 0 ] || [ "$failed" != "$expected_failed" ]; then
   exit 1
 fi
 echo "failed as expected:" $failed
+
+step "mutation testing: every Rust mutant of the kernels must fail the crate's tests or be a listed equivalent"
+# The WESL mutants are run by experiments/gpu-conformance/run.sh, which needs a Vulkan driver.
+python3 mutants.py rust --crate "$crate" --work out/mutants-rust --target-dir "$target"
 
 step "vectors and oracle of the per-model experiments, against the crate"
 # The crate as an rlib (release, all features), and one shim crate per crate name that the

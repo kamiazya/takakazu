@@ -1,0 +1,293 @@
+#!/usr/bin/env python3
+"""Mutation testing of the tests that crates/evident-kernels ships.
+
+Each mutant is a copy of one generated kernel (a function of a Rust module, or of a WESL
+module under src/shaders) with one operator or one integer constant replaced:
+
+* `^` by `|` and by `&`; `^=` by `|=` and by `&=`; `<<` by `>>` and `>>` by `<<`;
+* a shift amount n by n - 1 (if n > 0) and by n + 1 (if n < 31);
+* any other integer constant n by n - 1 (if n > 0) and by n + 1.
+
+The kernels are the functions of each WESL module and the Rust functions of the same names
+(so not `xorshift32_next`, which calls `xorshift32_step`, nor the host helper). By default,
+for each kernel and each distinct line of its body, every mutant of that line is made at one
+occurrence of the line, the occurrence SHA-256(path, function, line) mod (number of
+occurrences); `--all` makes every mutant of every occurrence. Both are deterministic.
+
+Target `rust` runs `cargo test --features random,checksum` (RUSTFLAGS=-Dwarnings) on a copy
+of the crate with the mutated Rust module; target `wesl` runs `cargo test --features gpu-test
+-- --test-threads=1` on a copy with the mutated WESL module, which needs a Vulkan adapter
+(lavapipe in experiments/gpu-conformance/run.sh). A mutant is detected when the crate
+compiles, cargo test exits with code 101, the vector test of the mutated model
+(`rust_matches_lean_vectors` or `wesl_on_gpu_matches_lean_vectors`) fails, and no test of
+another model fails. A mutant that fails to compile is an error of this script, not a
+detection. Every mutant must be detected or be covered by EQUIVALENT, every mutant covered by
+EQUIVALENT must survive, and with --all every entry of EQUIVALENT must cover a mutant;
+otherwise the exit code is 1. The output ends with the mutation score of each kernel.
+
+Usage: mutants.py {rust,wesl} --crate DIR --work DIR --target-dir DIR [--all] [--list]
+"""
+import argparse
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+# The models: Rust module, WESL module and the prefixes of their tests in `cargo test`.
+MODELS = [
+    ("random/xorshift32", "src/random/xorshift32.rs", "src/shaders/random/xorshift32.wesl",
+     ("random_xorshift32_tests::", "random::xorshift32::")),
+    ("random/chip_word", "src/random/chip_word.rs", "src/shaders/random/chip_word.wesl",
+     ("random_chip_word_tests::", "random::chip_word::")),
+    ("checksum/crc16_ccitt_false", "src/checksum/crc16_ccitt_false.rs",
+     "src/shaders/checksum/crc16_ccitt_false.wesl",
+     ("checksum_crc16_ccitt_false_tests::", "checksum::crc16_ccitt_false::")),
+]
+
+# Mutants that no test can detect, because the mutated function returns the same value as
+# the original on every input (argued below by hand, not proven). Each entry: function,
+# original line and mutated line of the Rust module (stripped; the WESL lines are the same
+# with `u` after each integer literal and `var` for `let mut`), the occurrences of the line
+# in the function that it covers (None: all, 0: the first, -1: the last), and the reason.
+_EQUIVALENT = [
+    ("xorshift32_chip_word", "let mut w = 0;", "let mut w = 1;", None,
+     "w is shifted left by 1 thirty-two times before it is returned, so its initial value is "
+     "shifted out of the 32-bit word and never reaches the result"),
+    ("xorshift32_chip_word", "w = (w << 1) ^ (x >> 31);", "w = (w << 1) | (x >> 31);", None,
+     "bit 0 of w << 1 is 0 and x >> 31 is 0 or 1, so the operands have no set bit in common "
+     "and a ^ b = a | b"),
+    ("xorshift32_chip_word", "w = (w << 1) ^ (x >> 31);", "w = (w >> 1) ^ (x >> 31);", 0,
+     "in the first round w is 0, so w >> 1 = w << 1 = 0"),
+    ("xorshift32_chip_word", "w = (w << 1) ^ (x >> 31);", "w = (w << 0) ^ (x >> 31);", 0,
+     "in the first round w is 0, so w << 0 = w << 1 = 0"),
+    ("xorshift32_chip_word", "w = (w << 1) ^ (x >> 31);", "w = (w << 2) ^ (x >> 31);", 0,
+     "in the first round w is 0, so w << 2 = w << 1 = 0"),
+    ("xorshift32_chip_word", "x = x ^ (x >> 17);", "x = x | (x >> 17);", -1,
+     "in the last round the result reads only bit 31 of x ^ (x << 5), which is bit 31 xor "
+     "bit 26 of this line's value; x >> 17 < 2^15, so x | (x >> 17) and x ^ (x >> 17) differ "
+     "only in bits 0 to 14"),
+    ("xorshift32_chip_word", "x = x ^ (x >> 17);", "x = x ^ (x >> 16);", -1,
+     "in the last round the result reads only bits 31 and 26 of this line's value (see the "
+     "previous entry); x >> 16 < 2^16 and x >> 17 < 2^15, so the two values differ only in "
+     "bits 0 to 15"),
+    ("xorshift32_chip_word", "x = x ^ (x >> 17);", "x = x ^ (x >> 18);", -1,
+     "in the last round the result reads only bits 31 and 26 of this line's value (see the "
+     "previous entries); x >> 18 < 2^14 and x >> 17 < 2^15, so the two values differ only in "
+     "bits 0 to 14"),
+]
+
+
+def _wesl(line):
+    return re.sub(r"(?<![A-Za-z0-9_])(\d+)(?![A-Za-z0-9_])", r"\1u", line.replace("let mut ", "var "))
+
+
+# Key: (target, function, original line, mutated line, occurrence).
+EQUIVALENT = {}
+for _f, _o, _m, _occ, _why in _EQUIVALENT:
+    EQUIVALENT[("rust", _f, _o, _m, _occ)] = _why
+    EQUIVALENT[("wesl", _f, _wesl(_o), _wesl(_m), _occ)] = _why
+
+
+def equivalent(target, m):
+    """The key of EQUIVALENT that covers mutant m, or None."""
+    for occ in (None, 0, -1):
+        if occ is not None and m["occurrence"] != (occ if occ >= 0 else m["occurrences"] + occ):
+            continue
+        key = (target, m["function"], m["original"], m["mutated"], occ)
+        if key in EQUIVALENT:
+            return key
+    return None
+
+
+OP = re.compile(r"\^=|<<|>>|\^|(?<![A-Za-z0-9_])\d+u?(?![A-Za-z0-9_])")
+
+
+def line_mutants(line):
+    """Yields (column, original token, replacement) for each mutant of one line."""
+    for m in OP.finditer(line):
+        tok = m.group(0)
+        if tok == "^":
+            yield from ((m.start(), tok, r) for r in ("|", "&"))
+        elif tok == "^=":
+            yield from ((m.start(), tok, r) for r in ("|=", "&="))
+        elif tok == "<<":
+            yield m.start(), tok, ">>"
+        elif tok == ">>":
+            yield m.start(), tok, "<<"
+        else:
+            suffix = "u" if tok.endswith("u") else ""
+            n = int(tok.rstrip("u"))
+            shift = re.search(r"(<<|>>)\s*$", line[:m.start()]) is not None
+            if n > 0:
+                yield m.start(), tok, f"{n - 1}{suffix}"
+            if not shift or n < 31:
+                yield m.start(), tok, f"{n + 1}{suffix}"
+
+
+def kernels(path, text, names):
+    """Yields (function, [line indices of its body]) for the functions `names` in `text`."""
+    lines = text.split("\n")
+    fn = re.compile(r"^(?:pub |public )?fn (\w+)\(")
+    i = 0
+    while i < len(lines):
+        m = fn.match(lines[i])
+        if m and (names is None or m.group(1) in names):
+            start = i + 1
+            end = start
+            while lines[end] != "}":
+                end += 1
+            yield m.group(1), list(range(start, end))
+            i = end
+        i += 1
+
+
+def enumerate_mutants(crate, target, select_all):
+    """The mutants of `target`, in a fixed order: dicts with model, file, function, line
+    index, column, original token, replacement, original and mutated line."""
+    out = []
+    for model, rs, wesl, prefixes in MODELS:
+        wesl_text = open(os.path.join(crate, wesl)).read()
+        names = [f for f, _ in kernels(wesl, wesl_text, None)]
+        path = rs if target == "rust" else wesl
+        text = open(os.path.join(crate, path)).read()
+        lines = text.split("\n")
+        found = []
+        for function, body in kernels(path, text, names):
+            found.append(function)
+            groups = {}
+            for i in body:
+                if any(True for _ in line_mutants(lines[i])):
+                    groups.setdefault(lines[i].strip(), []).append(i)
+            for key, occ in groups.items():
+                chosen = occ
+                if not select_all:
+                    h = hashlib.sha256(f"{path}\n{function}\n{key}".encode()).hexdigest()
+                    chosen = [occ[int(h, 16) % len(occ)]]
+                for i in chosen:
+                    for col, tok, rep in line_mutants(lines[i]):
+                        mutated = lines[i][:col] + rep + lines[i][col + len(tok):]
+                        out.append(dict(model=model, file=path, function=function, line=i,
+                                        column=col, token=tok, replacement=rep,
+                                        original=lines[i].strip(), mutated=mutated.strip(),
+                                        occurrence=occ.index(i), occurrences=len(occ),
+                                        prefixes=prefixes))
+        if sorted(found) != sorted(names):
+            sys.exit(f"{path}: kernels {found}, expected {names}")
+    return out
+
+
+def cargo_test(target, work, target_dir):
+    manifest = os.path.join(work, "Cargo.toml")
+    env = dict(os.environ)
+    if target == "rust":
+        env["RUSTFLAGS"] = "-Dwarnings"
+        cmd = ["cargo", "test", "--locked", "--manifest-path", manifest, "--target-dir", target_dir,
+               "--features", "random,checksum", "--no-fail-fast"]
+    else:
+        cmd = ["cargo", "test", "--locked", "--manifest-path", manifest, "--target-dir", target_dir,
+               "--features", "gpu-test", "--no-fail-fast", "--", "--test-threads=1"]
+    p = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    failed = re.findall(r"^test (\S+) \.\.\. FAILED$", p.stdout, re.M)
+    return p, failed
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("target", choices=["rust", "wesl"])
+    ap.add_argument("--crate", required=True)
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--target-dir", required=True)
+    ap.add_argument("--all", action="store_true")
+    ap.add_argument("--list", action="store_true")
+    a = ap.parse_args()
+    target = a.target
+    mutants = enumerate_mutants(a.crate, target, a.all)
+    if a.list:
+        for k, m in enumerate(mutants):
+            print(f"{k}\t{m['file']}:{m['line'] + 1}:{m['column'] + 1}\t{m['function']}\t"
+                  f"{m['token']} -> {m['replacement']}\t{m['mutated']}")
+        return 0
+    vector_test = "rust_matches_lean_vectors" if target == "rust" else "wesl_on_gpu_matches_lean_vectors"
+
+    shutil.rmtree(a.work, ignore_errors=True)
+    os.makedirs(a.work)
+    for f in ("Cargo.toml", "Cargo.lock", "build.rs", "src", "manifests"):
+        src = os.path.join(a.crate, f)
+        (shutil.copytree if os.path.isdir(src) else shutil.copy)(src, os.path.join(a.work, f))
+
+    p, failed = cargo_test(target, a.work, a.target_dir)
+    if p.returncode != 0 or failed:
+        sys.stdout.write(p.stdout + p.stderr)
+        sys.exit("the unmutated copy of the crate does not pass its tests")
+    if target == "wesl":
+        matched = len(re.findall(r"^evident-kernels gpu-test: .* matched", p.stderr, re.M))
+        if "gpu-test: SKIPPED" in p.stderr or matched != 4:
+            sys.stdout.write(p.stderr)
+            sys.exit("the GPU test did not run all 4 functions on the unmutated copy")
+    print(f"unmutated copy passes; {len(mutants)} {target} mutants "
+          f"({'every occurrence' if a.all else 'one occurrence per distinct line'})")
+
+    originals = {}
+    survived = []
+    unexpected = []
+    stats = {}
+    for k, m in enumerate(mutants):
+        path = os.path.join(a.work, m["file"])
+        if path not in originals:
+            originals[path] = open(path).read()
+        lines = originals[path].split("\n")
+        i, col = m["line"], m["column"]
+        lines[i] = lines[i][:col] + m["replacement"] + lines[i][col + len(m["token"]):]
+        with open(path, "w") as f:
+            f.write("\n".join(lines))
+        p, failed = cargo_test(target, a.work, a.target_dir)
+        with open(path, "w") as f:
+            f.write(originals[path])
+        if "Compiling evident-kernels" not in p.stderr:
+            sys.stdout.write(p.stderr)
+            sys.exit(f"mutant {k}: cargo did not recompile the crate")
+        if p.returncode not in (0, 101) or (p.returncode == 101 and not failed):
+            sys.stdout.write(p.stdout + p.stderr)
+            sys.exit(f"mutant {k} did not build or the tests did not run (exit code {p.returncode})")
+        where = f"{m['file']}:{i + 1}:{col + 1} {m['function']}: {m['token']} -> {m['replacement']}"
+        own = [t for t in failed if t.startswith(m["prefixes"])]
+        other = [t for t in failed if t not in own]
+        key = equivalent(target, m)
+        s = stats.setdefault(m["function"], [0, 0, 0])
+        s[0] += 1
+        if other:
+            unexpected.append(f"mutant {k} ({where}) failed tests of another model: {other}")
+        if m["prefixes"][0] + vector_test in failed:
+            s[1] += 1
+            if key is not None:
+                unexpected.append(f"mutant {k} ({where}) is listed as equivalent but was detected")
+            print(f"mutant {k} detected: {where}")
+        elif key is not None:
+            s[2] += 1
+            survived.append(key)
+            print(f"mutant {k} survived, equivalent: {where}: {EQUIVALENT[key]}")
+        else:
+            unexpected.append(f"mutant {k} ({where}) NOT detected: `{m['mutated']}`; failed: {failed}")
+            print(f"mutant {k} NOT detected: {where}")
+
+    if a.all:
+        for key in EQUIVALENT:
+            if key[0] == target and key not in survived:
+                unexpected.append(f"equivalent mutant {key} was not generated")
+    print(f"mutation score ({target}): function, mutants, detected, equivalent")
+    total = [0, 0, 0]
+    for function, s in stats.items():
+        print(f"  {function} {s[0]} {s[1]} {s[2]}")
+        total = [x + y for x, y in zip(total, s)]
+    print(f"  total {total[0]} {total[1]} {total[2]}")
+    if total[0] == 0:
+        unexpected.append("no mutants were generated")
+    for u in unexpected:
+        print(u, file=sys.stderr)
+    return 1 if unexpected else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

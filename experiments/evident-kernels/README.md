@@ -56,9 +56,60 @@ The chip word is a model file of its own, `random/chip_word`, not part of `rando
 - for each module, links the entry `lake exe generate entry <domain>/<model>` with the `wesl` compiler through the crate's `shaders::PACKAGE` (`link-check/`). The entry imports every exported name of the module and calls each one from a compute entry point. The check requires the link to keep as many package functions as `Evidentc.Wesl.Package.link`, and validates the linked WGSL with naga. An entry that imports a name the module does not declare must fail to link;
 - `cargo build` and `cargo test` of the crate, and `cargo hack test` with `--each-feature` and with `--all-features`, which run the generated tests (the GPU test only where a Vulkan adapter is found; the evident-kernels workflow has none, so there it prints that it skipped);
 - in a copy of the crate, changes the first shift amount of `xorshift32_step` in the Rust module from 13 to 12 and makes the link entry of `checksum/crc16_ccitt_false` import an undeclared name, and requires that exactly the two generated tests that cover them fail. The same check for the GPU test, with a changed WESL constant, is in `experiments/gpu-conformance/run.sh`, which runs on lavapipe;
+- mutation testing of the crate's tests on the Rust kernels (`mutants.py rust`, see [Mutation testing](#mutation-testing));
 - runs the vector and oracle tests of the per-model experiments, unchanged, against the crate's modules: the xorshift32 reference sequences and oracle, the host helper (including the rejection of `&[u32]`), and the chip-word and CRC-16 reference vectors. With `--exhaustive` it also runs the checks over every nonzero `u32` and the full period from seed 1.
 
-The proofs, the mutation testing and the claims of each model are checked by the experiment of that model. In this check the WESL functions are validated and linked, not run on a GPU. That the `wesl` compiler links as `Evidentc.Wesl.Package.link` does is tested only on the number of functions kept for these three entries.
+The proofs, the mutation testing of the model-level oracles and the claims of each model are checked by the experiment of that model. In this check the WESL functions are validated and linked, not run on a GPU. That the `wesl` compiler links as `Evidentc.Wesl.Package.link` does is tested only on the number of functions kept for these three entries.
+
+## Mutation testing
+
+`mutants.py` checks that the tests the crate ships fail when a generated kernel is wrong. A mutant is a copy of the crate in which one line of one kernel has one operator or one integer constant replaced: `^` by `|` and by `&`, `^=` by `|=` and by `&=`, `<<` by `>>` and `>>` by `<<`, a shift amount n by n − 1 and n + 1 (within 0 to 31), and any other integer constant n by n − 1 and n + 1. The kernels are the four functions of the WESL package and the Rust functions of the same names: `xorshift32_step`, `xorshift32_chip_word`, `xorshift32_state32` and `crc16_ccitt_false_magic_id` (not `xorshift32_next` or the host helper, which are not generated from a kernel AST).
+
+- `mutants.py rust` (run by `check.sh`) mutates the Rust modules and runs `cargo test --features random,checksum` on each copy.
+- `mutants.py wesl` (run by `experiments/gpu-conformance/run.sh`, on lavapipe) mutates `src/shaders/<domain>/<model>.wesl` and runs `cargo test --features gpu-test` on each copy, so that the WESL function runs on the Vulkan adapter.
+
+A mutant counts as detected only if the copy compiles, `cargo test` exits with code 101, the vector test of the mutated model (`rust_matches_lean_vectors` or `wesl_on_gpu_matches_lean_vectors`) is among the failed tests, and no test of another model failed. A mutant that does not compile stops the script with an error; it is not counted. The script also requires that the unmutated copy passes (and, for `wesl`, that the GPU test ran all 4 functions and did not skip), and that cargo recompiled the crate for each mutant.
+
+The kernels are unrolled, so most lines repeat (32 rounds in the chip word and state32, 6 bytes in the CRC). By default the script makes every mutant of each distinct line of a kernel at one occurrence of that line, chosen as SHA-256(path, function, line) mod (number of occurrences); this is the run in CI, 144 mutants per target. `--all` makes every mutant at every occurrence (1421 per target); it took about 20 minutes (Rust) and 34 minutes (WESL) on 4 CPU cores and is not run in CI. Both selections are deterministic; `--list` prints them.
+
+### Equivalent mutants
+
+A surviving mutant must be listed in `EQUIVALENT` in `mutants.py`, with a reason, and every listed mutant that is generated must survive. The listed mutants return the same value as the original on every input. The arguments below are by hand; they are not proven in Lean. The WESL lines are the same with `u` after each integer literal and `var` for `let mut`.
+
+| Function | Line (Rust) | Mutant | Occurrence | Why the result is unchanged |
+|---|---|---|---|---|
+| `xorshift32_chip_word` | `let mut w = 0;` | `0` → `1` | the only one | w is shifted left by 1 thirty-two times before it is returned, so its initial value leaves the 32-bit word |
+| `xorshift32_chip_word` | `w = (w << 1) ^ (x >> 31);` | `^` → `\|` | all 32 | bit 0 of `w << 1` is 0 and `x >> 31` is 0 or 1, so the operands share no set bit and a ^ b = a \| b |
+| `xorshift32_chip_word` | `w = (w << 1) ^ (x >> 31);` | `<<` → `>>`, `1` → `0`, `1` → `2` | the first | w is 0 in the first round, so every shift of it is 0 |
+| `xorshift32_chip_word` | `x = x ^ (x >> 17);` | `^` → `\|`, `17` → `16`, `17` → `18` | the last | after this line the result reads only bit 31 of `x ^ (x << 5)`, that is bits 31 and 26 of this line's value; each mutant changes only bits 0 to 15 of it (`x >> 16` < 2^16) |
+
+The default selection generates the first two rows (one mutant each); the occurrences that it picks for the other two rows are not the equivalent ones.
+
+### Results
+
+Mutation score: detected / (mutants − equivalent). Rust: `RUSTUP_TOOLCHAIN=1.97.1`, x86_64 Linux. WESL: the GPU test on Mesa lavapipe 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2), adapter "llvmpipe (LLVM 20.1.2, 256 bits)", wgpu 30.0.2. Crate as of this commit; each count is printed at the end of the script's output (`mutation score`).
+
+Default selection (CI):
+
+| Kernel | Rust: mutants / detected / equivalent | WESL: mutants / detected / equivalent | Score (both) |
+|---|---|---|---|
+| `xorshift32_step` | 15 / 15 / 0 | 15 / 15 / 0 | 100% |
+| `xorshift32_chip_word` | 23 / 21 / 2 | 23 / 21 / 2 | 100% |
+| `xorshift32_state32` | 15 / 15 / 0 | 15 / 15 / 0 | 100% |
+| `crc16_ccitt_false_magic_id` | 91 / 91 / 0 | 91 / 91 / 0 | 100% |
+| total | 144 / 142 / 2 | 144 / 142 / 2 | 100% |
+
+Every occurrence (`--all`, run once, not in CI):
+
+| Kernel | Rust: mutants / detected / equivalent | WESL: mutants / detected / equivalent | Score (both) |
+|---|---|---|---|
+| `xorshift32_step` | 15 / 15 / 0 | 15 / 15 / 0 | 100% |
+| `xorshift32_chip_word` | 705 / 666 / 39 | 705 / 666 / 39 | 100% |
+| `xorshift32_state32` | 480 / 480 / 0 | 480 / 480 / 0 | 100% |
+| `crc16_ccitt_false_magic_id` | 221 / 221 / 0 | 221 / 221 / 0 | 100% |
+| total | 1421 / 1382 / 39 | 1421 / 1382 / 39 | 100% |
+
+What this shows: each of these mutants, if it were the generated code, would be caught by the crate's tests on the test vectors (`vectors.txt`) or is equivalent. It says nothing about other kinds of faults (a deleted or reordered line, a wrong variable, a change to two places at once), and the vectors remain a finite sample of the inputs. The scores are recorded here and not in the manifests: they are evidence about the tests of the crate, not a claim about a model.
 
 ## Record: comparison with the former per-model crates
 

@@ -35,6 +35,8 @@ Requires Rust 1.97.1 or later and network access to crates.io; cargo runs with `
 
 Then `run.sh` runs the crate's own opt-in GPU test, `cargo test --features gpu-test` of `crates/evident-kernels`, on the same driver. That test compares each WESL function with the test vectors that the Lean generators print (`vectors.txt` of each model), not with the Rust module. `run.sh` requires that it runs all 4 functions (no `SKIPPED` line) and passes, and then that a copy of the crate whose `src/shaders/random/xorshift32.wesl` has its first shift amount changed from `13u` to `12u` fails exactly the test `random_xorshift32_tests::wesl_on_gpu_matches_lean_vectors`.
 
+Last, `run.sh` runs the mutation testing of that GPU test, `python3 ../evident-kernels/mutants.py wesl`: 144 copies of the crate, each with one operator or one integer constant of one WESL kernel replaced, must each fail the GPU test of the mutated model and no test of another model, except the mutants that the script lists as equivalent (they return the same value on every input). The mutants, the rule for counting a detection and the scores are in [the evident-kernels README](../evident-kernels/README.md#mutation-testing). `run.sh` therefore needs `python3`.
+
 The program exits with 0 when every word matched, 1 when one did not, and 2 on a usage or setup error (no Vulkan adapter, a failed link). `run.sh` exits nonzero if the comparison or the negative control fails.
 
 ## Claims
@@ -45,6 +47,7 @@ The program exits with 0 when every word matched, 1 when one did not, and 2 on a
 | The comparison detects a single wrong output word | tested | the negative control of `run.sh`, on the same driver: one flipped bit in item 7 of `xorshift32_step` is reported once in each set, and the program exits with 1 |
 | On lavapipe, each of the four package functions equals the Lean test vectors of its model in the crate's `gpu-test` | tested | `run.sh`, same driver and adapter: 1088 vectors for `xorshift32_step`, 1006 for each of the chip word, state32 and the CRC |
 | The crate's `gpu-test` detects a changed WESL constant | tested | `run.sh`, same driver: with the first shift amount of `xorshift32.wesl` changed from `13u` to `12u`, exactly the GPU test of `random/xorshift32` fails. Says nothing about other changes |
+| The crate's `gpu-test` detects each single-operator or single-constant mutant of the four WESL kernels, except the ones listed as equivalent | tested | `run.sh`, same driver: 144 mutants (one occurrence of each distinct line), 142 detected, 2 listed as equivalent (argued by hand, not proven). Says nothing about other kinds of faults |
 | The GPU output equals the Rust module on inputs outside these sets | unknown | not tested; the sets are finite samples of the input space (2^32 words, or 2^64 pairs for the CRC) |
 | The GPU output equals the Rust module on any other driver, on GPU hardware, or with another wgpu version | unknown | not tested here |
 
