@@ -3,10 +3,11 @@
 # Exit code 0 means every check passed. On the first failure, print which check failed
 # and exit with a nonzero code.
 #
-# Steps: build the shared takakazu library on its own, fetch the mathlib build cache,
-# build the DeriveRayleigh library (checks the proofs), axioms of the theorems, code
-# generation (rust, wesl, manifest), rustc on the emitted Rust, naga on
-# the emitted WESL, the requirement checker (`generate check`), and edge_cpu.rs.
+# Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
+# build the shared takakazu library on its own, fetch the mathlib build cache, build the
+# DeriveRayleigh library (checks the proofs), axioms of the theorems, code generation
+# (rust, wesl, manifest), rustc on the emitted Rust and naga on the emitted WESL (through
+# the shared checker), the requirement checker (`generate check`), and edge_cpu.rs.
 #
 # Building the generator executable compiles the C code of every mathlib module it
 # imports; without a warm .lake directory this takes more than ten minutes.
@@ -38,9 +39,17 @@ step() {
   echo "==> $1"
 }
 
-for tool in lake rustc naga; do
+# rustc and naga are required too; the self-test of the shared checker, the first step,
+# fails with exit code 127 if either is missing, before the long mathlib build.
+for tool in lake; do
   command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
 done
+
+# The shared checker of emitted Rust and WGSL; see its header for the modes.
+checker=../../scripts/check-generated.sh
+
+step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
+bash "$checker" self-test out/check-generated-self-test
 
 step "lake build of the shared takakazu library alone (repository root, no mathlib)"
 # Builds the library as its own package, so it cannot use anything (such as mathlib) that
@@ -81,18 +90,11 @@ for f in out/rayleigh.rs out/rayleigh.wesl out/manifest.json; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
 
-step "rustc compiles the emitted Rust"
-# A full library build, not --emit=metadata, so that lints that run on MIR also run.
-rustc --edition=2021 --crate-type lib -Dwarnings --crate-name rayleigh \
-  out/rayleigh.rs -o out/librayleigh.rlib
-echo "out/rayleigh.rs: rustc --crate-type lib -Dwarnings ok"
+step "rustc compiles the emitted Rust (shared checker, full library build)"
+bash "$checker" rust out out/rayleigh.rs
 
-step "naga validates the emitted WESL as WGSL"
-# The emitted WESL uses no WESL-only feature, so it is plain WGSL. naga does not recognise
-# the .wesl extension; --input-kind wgsl makes it parse the file as WGSL, so any WESL-only
-# syntax would be rejected here rather than skipped.
-naga --input-kind wgsl out/rayleigh.wesl
-echo "out/rayleigh.wesl: naga --input-kind wgsl ok"
+step "naga validates the emitted WESL as WGSL (shared checker)"
+bash "$checker" wgsl out/rayleigh.wesl
 
 step "generate check: a requirement that holds is met, the README's example is unmet"
 # A requirement whose claim is proven must be met (exit code 0).

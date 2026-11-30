@@ -19,7 +19,7 @@ flowchart LR
 - `DeriveRayleigh/Lower.lean`: lowering to an f32 expression, and a proof that the lowered expression, read over ℝ without rounding, equals the derived formula.
 - `Main.lean`: the generator (`rust`, `wesl`, `manifest`, `check claim=level,...`) and this experiment's claims. The claim model, the manifest's JSON rendering and the requirement checker behind `check` come from the shared `Takakazu` library at the repository root (`Takakazu/Claim.lean`, `Takakazu/Json.lean`), which `lakefile.toml` requires as a path dependency.
 - `Axioms.lean`: prints the axioms each theorem depends on.
-- `check.sh`: runs the steps under Reproduce and checks their results.
+- `check.sh`: runs the steps under Reproduce and checks their results. It builds the emitted Rust and validates the emitted WESL through the shared checker `scripts/check-generated.sh` at the repository root.
 - `edge_cpu.rs`: evaluates the generated Rust at 11 visible wavelengths (415–685 nm) and at edge inputs.
 
 ## Claims
@@ -49,8 +49,9 @@ mkdir -p out
 lake exe generate rust > out/rayleigh.rs
 lake exe generate wesl > out/rayleigh.wesl
 lake exe generate manifest > out/manifest.json
-rustc --edition=2021 --crate-type lib -Dwarnings out/rayleigh.rs -o out/librayleigh.rlib
-naga --input-kind wgsl out/rayleigh.wesl   # the WESL is plain WGSL; naga does not know .wesl
+bash ../../scripts/check-generated.sh self-test out/check-generated-self-test   # rejects a u32 shift by 32 in Rust and WGSL
+bash ../../scripts/check-generated.sh rust out out/rayleigh.rs   # rustc --edition=2021 --crate-type lib -Dwarnings, a full build
+bash ../../scripts/check-generated.sh wgsl out/rayleigh.wesl     # naga --input-kind wgsl: the WESL is plain WGSL; naga does not know .wesl
 lake exe generate check real_model_equivalence=proven,bounded_numeric_error=proven   # exits 1: requirements unmet
 rustc --edition=2021 -Dwarnings -O edge_cpu.rs -o out/edge_cpu && ./out/edge_cpu
 ```

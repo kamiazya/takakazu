@@ -8,6 +8,8 @@ on:
     paths:
       - "experiments/derive-rayleigh/**"
       - ".github/workflows/derive-rayleigh.yml"
+      # The shared checker of emitted Rust and WGSL, which check.sh calls.
+      - "scripts/check-generated.sh"
       # The shared takakazu library at the repository root, which the experiment requires.
       - "Takakazu/**"
       - "Takakazu.lean"

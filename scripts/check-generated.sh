@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# Shared checker for the target code that the experiments emit. Every experiment's check.sh
+# calls this script instead of running rustc and naga with its own flags, so the flags and
+# the negative tests live in one place.
+#
+# Usage:
+#   check-generated.sh rust OUT_DIR FILE.rs...
+#       Build each file as a Rust library (full build, -Dwarnings) into OUT_DIR/lib<stem>.rlib,
+#       where <stem> is the file name without .rs; it is also the crate name.
+#   check-generated.sh wgsl FILE...
+#       Parse and validate each file as WGSL with naga, whatever its extension (.wesl too).
+#   check-generated.sh rust-shift32 OUT_DIR FILE.rs...
+#       Copy each file to OUT_DIR/<stem>_shift32.rs with its first `<< N` replaced by `<< 32`,
+#       and require that the rust mode rejects the copy through rustc's arithmetic_overflow lint.
+#   check-generated.sh wgsl-shift32 OUT_DIR FILE...
+#       Copy each file to OUT_DIR/<stem>_shift32.wgsl with its first `<< Nu` replaced by
+#       `<< 32u`, and require that naga rejects the copy (Shift amount exceeds the bit width).
+#   check-generated.sh self-test OUT_DIR
+#       Check this script on fixtures written to OUT_DIR: a u32 shift by 31 passes and a
+#       u32 shift by 32 is rejected, in Rust and in WGSL; and each mode fails with exit
+#       code 127 when rustc or naga is not on PATH.
+#
+# Exit code 0 means every file passed. A missing tool is an error (exit code 127), never a
+# skipped check. Requires rustc (rust modes) and naga-cli (wgsl modes); GNU sed for the
+# shift32 modes.
+set -euo pipefail
+
+usage() {
+  sed -n '6,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  exit 2
+}
+
+# Uses only shell builtins, so it also works when PATH holds nothing (see self-test).
+require() {
+  local tool
+  for tool in "$@"; do
+    command -v "$tool" >/dev/null 2>&1 || {
+      echo "check-generated.sh: required tool not found: $tool" >&2
+      exit 127
+    }
+  done
+}
+
+stem_of() {
+  local name="${1##*/}"
+  echo "${name%.*}"
+}
+
+# A full library build, not --emit=metadata: rustc's deny-by-default arithmetic_overflow
+# lint, which rejects a constant shift of 32 or more on u32 (an assumption of the Rust AST
+# semantics in Takakazu/Target/Rust.lean), runs only when MIR is built.
+rust_build() {
+  local out="$1" file="$2" stem
+  stem=$(stem_of "$file")
+  rustc --edition=2021 --crate-type lib -Dwarnings --crate-name "$stem" \
+    "$file" -o "$out/lib$stem.rlib"
+}
+
+# The emitted WESL uses no WESL-only feature (no imports, no conditional compilation), so it
+# is plain WGSL. naga does not recognise the .wesl extension; --input-kind wgsl makes it
+# parse the file as WGSL, so any WESL-only syntax is rejected here rather than skipped.
+wgsl_validate() {
+  naga --input-kind wgsl "$1"
+}
+
+# expect_reject RC LOG PATTERN WHAT: require that a command exited with a nonzero status RC
+# and wrote PATTERN to LOG.
+expect_reject() {
+  local rc="$1" log="$2" pattern="$3" what="$4"
+  if [ "$rc" -eq 0 ] || ! grep -q -- "$pattern" "$log"; then
+    cat "$log" >&2
+    echo "check-generated.sh: not rejected as expected ($pattern): $what" >&2
+    exit 1
+  fi
+}
+
+mode="${1:-}"
+[ -n "$mode" ] || usage
+shift
+
+case "$mode" in
+  rust)
+    [ "$#" -ge 2 ] || usage
+    require rustc
+    out="$1"; shift
+    mkdir -p "$out"
+    for f in "$@"; do
+      rust_build "$out" "$f"
+      echo "$f: rustc --edition=2021 --crate-type lib -Dwarnings ok"
+    done
+    ;;
+
+  wgsl)
+    [ "$#" -ge 1 ] || usage
+    require naga
+    for f in "$@"; do
+      wgsl_validate "$f"
+      echo "$f: naga --input-kind wgsl ok"
+    done
+    ;;
+
+  rust-shift32)
+    [ "$#" -ge 2 ] || usage
+    require rustc sed grep
+    out="$1"; shift
+    mkdir -p "$out"
+    for f in "$@"; do
+      stem=$(stem_of "$f")
+      variant="$out/${stem}_shift32.rs"
+      sed -E '0,/<< [0-9]+/s//<< 32/' "$f" > "$variant"
+      grep -q '<< 32' "$variant" \
+        || { echo "check-generated.sh: could not build the shift-by-32 variant: no '<< N' in $f" >&2; exit 1; }
+      set +e
+      rust_build "$out" "$variant" > "$variant.log" 2>&1
+      rc=$?
+      set -e
+      expect_reject "$rc" "$variant.log" 'arithmetic_overflow' \
+        "$variant (rustc should deny a u32 shift by 32)"
+      echo "$f with << 32: rejected by rustc (arithmetic_overflow)"
+    done
+    ;;
+
+  wgsl-shift32)
+    [ "$#" -ge 2 ] || usage
+    require naga sed grep
+    out="$1"; shift
+    mkdir -p "$out"
+    for f in "$@"; do
+      stem=$(stem_of "$f")
+      variant="$out/${stem}_shift32.wgsl"
+      sed -E '0,/<< [0-9]+u/s//<< 32u/' "$f" > "$variant"
+      grep -q '<< 32u' "$variant" \
+        || { echo "check-generated.sh: could not build the shift-by-32 variant: no '<< Nu' in $f" >&2; exit 1; }
+      set +e
+      wgsl_validate "$variant" > "$variant.log" 2>&1
+      rc=$?
+      set -e
+      expect_reject "$rc" "$variant.log" 'Shift amount exceeds the bit width' \
+        "$variant (naga should reject a u32 shift by 32u)"
+      echo "$f with << 32u: rejected by naga (Shift amount exceeds the bit width)"
+    done
+    ;;
+
+  self-test)
+    [ "$#" -eq 1 ] || usage
+    require rustc naga sed grep mkdir rm
+    out="$1"
+    self="${BASH_SOURCE[0]}"
+    rm -rf "$out"
+    mkdir -p "$out/nobin"
+
+    # Fixtures in the form the generators emit: a u32 shift by a constant below 32.
+    cat > "$out/fixture_shift.rs" <<'EOF'
+pub fn fixture_step(state: u32) -> u32 {
+    let mut x = state;
+    x ^= x << 31;
+    x
+}
+EOF
+    cat > "$out/fixture_shift.wesl" <<'EOF'
+fn fixture_step(state: u32) -> u32 {
+    var x = state;
+    x = x ^ (x << 31u);
+    return x;
+}
+EOF
+
+    # Positive controls: the fixtures pass, so a rejection below is caused by the shift amount.
+    "$BASH" "$self" rust "$out" "$out/fixture_shift.rs"
+    "$BASH" "$self" wgsl "$out/fixture_shift.wesl"
+    # Negative tests: the same fixtures with the shift amount 32 are rejected.
+    "$BASH" "$self" rust-shift32 "$out" "$out/fixture_shift.rs"
+    "$BASH" "$self" wgsl-shift32 "$out" "$out/fixture_shift.wesl"
+
+    # A missing tool is an error with exit code 127 and a message, not a skipped check.
+    expect_missing() {
+      local tool="$1" log="$out/missing_$1_$2.log" rc
+      shift
+      set +e
+      PATH="$out/nobin" "$BASH" "$self" "$@" > "$log" 2>&1
+      rc=$?
+      set -e
+      if [ "$rc" -ne 127 ] || ! grep -q "required tool not found: $tool" "$log"; then
+        cat "$log" >&2
+        echo "check-generated.sh: mode $1 without $tool on PATH exited with $rc, expected 127 and a message" >&2
+        exit 1
+      fi
+      echo "mode $1 without $tool on PATH: exit code 127, required tool not found"
+    }
+    expect_missing rustc rust "$out" "$out/fixture_shift.rs"
+    expect_missing naga wgsl "$out/fixture_shift.wesl"
+    expect_missing rustc rust-shift32 "$out" "$out/fixture_shift.rs"
+    expect_missing naga wgsl-shift32 "$out" "$out/fixture_shift.wesl"
+
+    echo "check-generated.sh self-test passed"
+    ;;
+
+  *)
+    usage
+    ;;
+esac
