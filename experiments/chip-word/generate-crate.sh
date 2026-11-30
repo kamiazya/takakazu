@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Regenerate the xorshift32-chip-word crate from the model: every file of the crate except
-# Cargo.toml, which is written by hand (package metadata and the release version).
+# Write the files of the chip-word model from the generator into DIR, for
+# experiments/evident-kernels/generate-crate.sh, which moves them into crates/evident-kernels.
 #
 #   src/lib.rs                   `generate rust` (the two functions), then unit tests
 #   xorshift32_chip_word.wgsl    `generate wesl` (plain WGSL, no WESL-only syntax)
@@ -12,12 +12,14 @@
 # the Lean reference (ChipWord.chips_vectors) and against a Python implementation
 # (check_vectors.py).
 #
-# Usage: bash experiments/chip-word/generate-crate.sh [DIR]
-# DIR defaults to crates/xorshift32-chip-word at the repository root. Commit the result.
+# Usage: bash experiments/chip-word/generate-crate.sh DIR
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-dest="${1:-$here/../../crates/xorshift32-chip-word}"
+case "$#" in
+  1) dest="$1" ;;
+  *) echo "usage: generate-crate.sh DIR" >&2; exit 2 ;;
+esac
 if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
@@ -25,7 +27,7 @@ fi
 mkdir -p "$dest/src"
 dest="$(cd "$dest" && pwd)"
 cd "$here"
-# Write to temporary files first, so that a failing generator leaves the crate unchanged.
+# Write to temporary files first, so that a failing generator leaves DIR unchanged.
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 lake exe generate rust > "$tmp/lib.rs"

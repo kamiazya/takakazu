@@ -9,9 +9,9 @@
 # checker, each also with a u32 shift by 32 that must be rejected), the Lean reference
 # sequences, differential and property tests against the Lean oracle, layer fingerprints,
 # the generated host helper, mutation testing of those tests (including which layer
-# fingerprints each mutant changes), the drift check of the committed crate
-# crates/xorshift32 (it must equal what generate-crate.sh produces, and cargo must build
-# it), and the tests of scripts/required-bump.
+# fingerprints each mutant changes), the output of generate-crate.sh (rustc must build it;
+# experiments/evident-kernels/check.sh compares it, moved into crates/evident-kernels, with
+# the committed crate), and the tests of scripts/required-bump on that output.
 # --exhaustive: additionally run the checks that enumerate all 2^32 states
 # (the contract on every nonzero u32, and the full period from seed 1).
 #
@@ -46,7 +46,7 @@ step() {
 
 # rustc and naga are required too; the self-test of the shared checker, the first step,
 # fails with exit code 127 if either is missing.
-for tool in lake cmp sha256sum diff cargo python3; do
+for tool in lake cmp sha256sum python3; do
   command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
 done
 
@@ -114,18 +114,13 @@ bash "$checker" wgsl out/xorshift32.wesl
 # Teeth: the same file with its first shift amount replaced by 32u must be rejected.
 bash "$checker" wgsl-shift32 out out/xorshift32.wesl
 
-step "crate drift: crates/xorshift32 equals what generate-crate.sh produces, and cargo builds it"
-crate=../../crates/xorshift32
+step "generate-crate.sh output: rustc builds src/lib.rs with its host module"
+# The files that experiments/evident-kernels/generate-crate.sh moves into
+# crates/evident-kernels; its check.sh compares them with the committed crate. The
+# required-bump step below uses them as its base.
 rm -rf out/crate
 bash generate-crate.sh out/crate
-# Cargo.toml is written by hand; Cargo.lock and target/ are cargo's (ignored by git).
-if ! diff -r --exclude=Cargo.toml --exclude=Cargo.lock --exclude=target out/crate "$crate"; then
-  echo "crates/xorshift32 is out of date with the generator (diff above: regenerated, then committed)." >&2
-  echo "Run: bash experiments/integer-prng/generate-crate.sh, and commit the result." >&2
-  exit 1
-fi
-echo "crates/xorshift32 matches the generator output"
-RUSTFLAGS=-Dwarnings cargo build --offline --manifest-path "$crate/Cargo.toml" --target-dir out/cargo-target
+rustc --edition=2021 -Dwarnings --crate-type lib out/crate/src/lib.rs --out-dir out/crate-build
 
 step "layer fingerprints: manifest, generate fingerprints and sha256sum agree"
 lake exe generate fingerprints > out/fingerprints.txt

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Regenerate the crc16-ccitt-false crate from the model: every file of the crate except
-# Cargo.toml, which is written by hand (package metadata and the release version).
+# Write the files of the CRC-16 model from the generator into DIR, for
+# experiments/evident-kernels/generate-crate.sh, which moves them into crates/evident-kernels.
 #
 #   src/lib.rs                 `generate rust` (the CRC function), then a unit test
 #   crc16_ccitt_false.wgsl     `generate wesl` (plain WGSL, no WESL-only syntax)
@@ -10,12 +10,14 @@
 # expected value 0x1872 (bytes 52 4B 00 00 00 01) was computed with Python's
 # binascii.crc_hqx(data, 0xFFFF), not with the Lean model.
 #
-# Usage: bash experiments/crc16/generate-crate.sh [DIR]
-# DIR defaults to crates/crc16-ccitt-false at the repository root. Commit the result.
+# Usage: bash experiments/crc16/generate-crate.sh DIR
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-dest="${1:-$here/../../crates/crc16-ccitt-false}"
+case "$#" in
+  1) dest="$1" ;;
+  *) echo "usage: generate-crate.sh DIR" >&2; exit 2 ;;
+esac
 if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
@@ -23,7 +25,7 @@ fi
 mkdir -p "$dest/src"
 dest="$(cd "$dest" && pwd)"
 cd "$here"
-# Write to temporary files first, so that a failing generator leaves the crate unchanged.
+# Write to temporary files first, so that a failing generator leaves DIR unchanged.
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 lake exe generate rust > "$tmp/lib.rs"

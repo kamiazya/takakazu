@@ -10,9 +10,7 @@ on:
       - ".github/workflows/crc16.yml"
       # The shared checker of emitted Rust and WGSL, which check.sh calls.
       - "scripts/check-generated.sh"
-      # The committed crate, which check.sh compares with the generator output, and the
-      # required-bump script, which check.sh runs on it.
-      - "crates/crc16-ccitt-false/**"
+      # The required-bump script, which check.sh runs on the output of generate-crate.sh.
       - "scripts/required-bump"
       # The shared evidentc library at the repository root, which the experiment requires.
       - "Evidentc/**"

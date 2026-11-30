@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Regenerate the xorshift32 crate from the model: every file of the crate except Cargo.toml,
-# which is written by hand (package metadata and the release version).
+# Write the files of the xorshift32 model from the generator into DIR, for
+# experiments/evident-kernels/generate-crate.sh, which moves them into crates/evident-kernels.
 #
 #   src/lib.rs        `generate rust-api` (the step and the safe API), then `pub mod host;`
 #   src/host.rs       `generate rust-host` (the GPU seed buffer helper)
@@ -10,12 +10,14 @@
 # The `pub mod host;` line is the only text this script adds. It is not part of the mapping
 # layer fingerprint.
 #
-# Usage: bash experiments/integer-prng/generate-crate.sh [DIR]
-# DIR defaults to crates/xorshift32 at the repository root. Commit the result.
+# Usage: bash experiments/integer-prng/generate-crate.sh DIR
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-dest="${1:-$here/../../crates/xorshift32}"
+case "$#" in
+  1) dest="$1" ;;
+  *) echo "usage: generate-crate.sh DIR" >&2; exit 2 ;;
+esac
 if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
@@ -23,7 +25,7 @@ fi
 mkdir -p "$dest/src"
 dest="$(cd "$dest" && pwd)"
 cd "$here"
-# Write to temporary files first, so that a failing generator leaves the crate unchanged.
+# Write to temporary files first, so that a failing generator leaves DIR unchanged.
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 lake exe generate rust-api > "$tmp/lib.rs"

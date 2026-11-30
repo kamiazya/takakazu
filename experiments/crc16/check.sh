@@ -8,10 +8,11 @@
 # theorems, code generation (rust, wesl, vectors), rustc on the emitted Rust and naga on
 # the emitted WESL (through the shared checker, each also with a u32 shift by 32 that must
 # be rejected), the Lean reference vectors against Python's binascii.crc_hqx, and the
-# emitted Rust function against a fixed vector and the reference vectors, and the drift
-# check of the committed crate crates/crc16-ccitt-false (it must equal what
-# generate-crate.sh produces, cargo must build it and pass its unit test, and
+# emitted Rust function against a fixed vector and the reference vectors, and the output of
+# generate-crate.sh (rustc must build its src/lib.rs and pass its unit test, and
 # scripts/required-bump must refuse it because its manifest has no layer fingerprints).
+# experiments/evident-kernels/check.sh compares that output, moved into
+# crates/evident-kernels, with the committed crate.
 #
 # Usage: bash experiments/crc16/check.sh
 set -euo pipefail
@@ -42,7 +43,7 @@ step() {
 
 # rustc and naga are required too; the self-test of the shared checker, the first step,
 # fails with exit code 127 if either is missing.
-for tool in lake python3 diff cargo; do
+for tool in lake python3; do
   command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
 done
 
@@ -115,21 +116,17 @@ step "emitted Rust against a fixed vector and the Lean reference vectors"
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern crc16=out/libcrc16.rlib -o out/vectors_cpu
 ./out/vectors_cpu out/vectors.txt
 
-step "crate drift: crates/crc16-ccitt-false equals what generate-crate.sh produces, and cargo builds and tests it"
-crate=../../crates/crc16-ccitt-false
-rm -rf out/crate
-bash generate-crate.sh out/crate
-# Cargo.toml is written by hand; Cargo.lock and target/ are cargo's (ignored by git).
-if ! diff -r --exclude=Cargo.toml --exclude=Cargo.lock --exclude=target out/crate "$crate"; then
-  echo "crates/crc16-ccitt-false is out of date with the generator (diff above: regenerated, then committed)." >&2
-  echo "Run: bash experiments/crc16/generate-crate.sh, and commit the result." >&2
-  exit 1
-fi
-echo "crates/crc16-ccitt-false matches the generator output"
-RUSTFLAGS=-Dwarnings cargo build --offline --manifest-path "$crate/Cargo.toml" --target-dir out/cargo-target
-RUSTFLAGS=-Dwarnings cargo test --offline --manifest-path "$crate/Cargo.toml" --target-dir out/cargo-target
+step "generate-crate.sh output: rustc builds src/lib.rs and passes its unit test"
+# The files that experiments/evident-kernels/generate-crate.sh moves into
+# crates/evident-kernels; its check.sh compares them with the committed crate.
+crate=out/crate
+rm -rf "$crate"
+bash generate-crate.sh "$crate"
+rustc --edition=2021 -Dwarnings --crate-type lib "$crate/src/lib.rs" --out-dir out/crate-build
+rustc --edition=2021 -Dwarnings --test "$crate/src/lib.rs" -o out/crate-build/unit-tests
+./out/crate-build/unit-tests
 
-step "required bump: scripts/required-bump refuses the crate (manifest without layer fingerprints)"
+step "required bump: scripts/required-bump refuses the generated files (manifest without layer fingerprints)"
 set +e
 python3 ../../scripts/required-bump --version 0.0.1 "$crate" "$crate" > out/required-bump.out 2> out/required-bump.log
 rc=$?
