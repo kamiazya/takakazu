@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Run the checks of the derive-rayleigh experiment.
+# Exit code 0 means every check passed. On the first failure, print which check failed
+# and exit with a nonzero code.
+#
+# Steps: fetch the mathlib build cache, build the library (checks the proofs), axioms of
+# the theorems, code generation (rust, wesl, manifest), rustc on the emitted Rust, naga on
+# the emitted WESL, the requirement checker (`generate check`), and edge_cpu.rs.
+#
+# Building the generator executable compiles the C code of every mathlib module it
+# imports; without a warm .lake directory this takes more than ten minutes.
+#
+# Usage: bash experiments/derive-rayleigh/check.sh
+set -euo pipefail
+
+case "${1:-}" in
+  "") ;;
+  *) echo "usage: check.sh" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+if [ -d "$HOME/.elan/bin" ]; then
+  export PATH="$HOME/.elan/bin:$PATH"
+fi
+
+current=""
+on_exit() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL: ${current:-setup} (exit code $status)" >&2
+  fi
+}
+trap on_exit EXIT
+
+step() {
+  current="$1"
+  echo "==> $1"
+}
+
+for tool in lake rustc naga; do
+  command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
+done
+
+step "lake exe cache get (mathlib build cache)"
+lake exe cache get
+
+step "lake build (checks the proofs)"
+lake build
+
+step "axioms of the theorems"
+axioms=$(lake env lean Axioms.lean)
+echo "$axioms"
+if echo "$axioms" | grep -q sorryAx; then
+  echo "a theorem depends on sorryAx" >&2
+  exit 1
+fi
+allowed='propext|Classical.choice|Quot.sound'
+unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
+if [ -n "$unexpected" ]; then
+  echo "unexpected axioms: $unexpected" >&2
+  exit 1
+fi
+reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
+if [ "$reports" -ne 5 ]; then
+  echo "expected axiom reports for 5 theorems, got $reports" >&2
+  exit 1
+fi
+
+step "code generation (rust, wesl, manifest)"
+mkdir -p out
+lake exe generate rust > out/rayleigh.rs
+lake exe generate wesl > out/rayleigh.wesl
+lake exe generate manifest > out/manifest.json
+for f in out/rayleigh.rs out/rayleigh.wesl out/manifest.json; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+
+step "rustc compiles the emitted Rust"
+# A full library build, not --emit=metadata, so that lints that run on MIR also run.
+rustc --edition=2021 --crate-type lib -Dwarnings --crate-name rayleigh \
+  out/rayleigh.rs -o out/librayleigh.rlib
+echo "out/rayleigh.rs: rustc --crate-type lib -Dwarnings ok"
+
+step "naga validates the emitted WESL as WGSL"
+# The emitted WESL uses no WESL-only feature, so it is plain WGSL. naga does not recognise
+# the .wesl extension; --input-kind wgsl makes it parse the file as WGSL, so any WESL-only
+# syntax would be rejected here rather than skipped.
+naga --input-kind wgsl out/rayleigh.wesl
+echo "out/rayleigh.wesl: naga --input-kind wgsl ok"
+
+step "generate check: a requirement that holds is met, the README's example is unmet"
+# A requirement whose claim is proven must be met (exit code 0).
+lake exe generate check real_model_equivalence=proven
+# The README's example asks for a proven bound on the f32 error, which is unknown. The
+# checker must refuse it: exit code exactly 1, naming bounded_numeric_error. This asserts
+# the expected failure; it does not turn the unmet requirement into a pass.
+set +e
+lake exe generate check real_model_equivalence=proven,bounded_numeric_error=proven \
+  > out/check_unmet.log 2>&1
+rc=$?
+set -e
+cat out/check_unmet.log
+if [ "$rc" -ne 1 ] || ! grep -q '^requirements unmet:' out/check_unmet.log \
+  || ! grep -q 'bounded_numeric_error: required proven, actual unknown' out/check_unmet.log \
+  || grep -q 'real_model_equivalence:' out/check_unmet.log; then
+  echo "generate check did not report exactly bounded_numeric_error as unmet with exit code 1 (exit code $rc)" >&2
+  exit 1
+fi
+echo "generate check: bounded_numeric_error unmet (exit code 1), as expected"
+
+step "edge_cpu.rs: 11 visible wavelengths and edge inputs"
+rustc --edition=2021 -Dwarnings -O edge_cpu.rs -o out/edge_cpu
+./out/edge_cpu | tee out/edge_cpu.txt
+visible=$(grep -cE '^[0-9]+,' out/edge_cpu.txt || true)
+[ "$visible" -eq 11 ] || { echo "expected 11 visible wavelengths, got $visible" >&2; exit 1; }
+if grep -E '^[0-9]+,' out/edge_cpu.txt | grep -qiE 'inf|nan'; then
+  echo "a visible wavelength gave a non-finite value" >&2
+  exit 1
+fi
+echo "visible wavelengths: 11 / 11 finite"
+# The refutation of finite_on_positive_inputs: some positive input gives a non-finite value.
+grep -q '^edge,min_subnormal,.*,finite=false$' out/edge_cpu.txt \
+  || { echo "expected the smallest subnormal input to give a non-finite value" >&2; exit 1; }
+echo "edge min_subnormal: non-finite, as the refuted claim states"
+
+current=""
+echo "All derive-rayleigh checks passed."

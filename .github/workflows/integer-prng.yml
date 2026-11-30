@@ -15,6 +15,8 @@ permissions:
 
 env:
   EXPERIMENT_DIR: experiments/integer-prng
+  # WGSL validator used by check.sh; bump the version here to change it.
+  NAGA_CLI_VERSION: 30.0.2
 
 jobs:
   check:
@@ -40,6 +42,21 @@ jobs:
           fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
+      - name: Cache naga-cli
+        id: naga-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/naga
+          key: naga-cli-${{ runner.os }}-${{ env.NAGA_CLI_VERSION }}
+
+      - name: Install naga-cli
+        run: |
+          if [ "${{ steps.naga-cache.outputs.cache-hit }}" != "true" ]; then
+            cargo install naga-cli --locked --version "$NAGA_CLI_VERSION" --root "$HOME/.local/naga"
+          fi
+          test "$("$HOME/.local/naga/bin/naga" --version)" = "$NAGA_CLI_VERSION"
+          echo "$HOME/.local/naga/bin" >> "$GITHUB_PATH"
+
       - name: Show tool versions
         run: |
           cd "$EXPERIMENT_DIR"
@@ -47,6 +64,7 @@ jobs:
           lean --version
           lake --version
           rustc --version
+          naga --version
 
       - name: Run default checks
         run: bash experiments/integer-prng/check.sh
@@ -75,6 +93,21 @@ jobs:
           fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
+      - name: Cache naga-cli
+        id: naga-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/naga
+          key: naga-cli-${{ runner.os }}-${{ env.NAGA_CLI_VERSION }}
+
+      - name: Install naga-cli
+        run: |
+          if [ "${{ steps.naga-cache.outputs.cache-hit }}" != "true" ]; then
+            cargo install naga-cli --locked --version "$NAGA_CLI_VERSION" --root "$HOME/.local/naga"
+          fi
+          test "$("$HOME/.local/naga/bin/naga" --version)" = "$NAGA_CLI_VERSION"
+          echo "$HOME/.local/naga/bin" >> "$GITHUB_PATH"
+
       - name: Show tool versions
         run: |
           cd "$EXPERIMENT_DIR"
@@ -82,6 +115,7 @@ jobs:
           lean --version
           lake --version
           rustc --version
+          naga --version
 
       - name: Run default and exhaustive checks
         run: bash experiments/integer-prng/check.sh --exhaustive

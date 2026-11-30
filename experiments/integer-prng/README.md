@@ -148,6 +148,7 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | For any operation list with shifts below 32, the Rust AST from the checked lowering returns the model's value on every input; for `xorshift32` it returns `step` | proven | `rustStepOf_eval`, `rustStepOf_ok_iff`, `xorshift32Rust_eval` (semantics `Rust.FnDef.eval`) |
 | The Rust AST semantics agrees with rustc on the emitted subset (`u32` xor, shifts by constants below 32, `let mut`, compound assignment) | assumed | Rust reference |
 | The printed Rust is the AST the proofs are about | assumed | not proven; rustc compiles every emitted Rust file (`check.sh`) |
+| The emitted WESL is plain WGSL that naga parses and validates | tested | `naga --input-kind wgsl` (naga-cli 30.0.2) in `check.sh`; a copy with a shift by `32u` is rejected |
 | WGSL `u32` shift and xor match `BitVec 32` | assumed | WGSL rules; the WESL step is produced from templates |
 | From seed 1, the period is exactly 2³² − 1 | tested | `period_cpu.rs`, iterating every state on the CPU (`check.sh --exhaustive`) |
 | CPU output sequence equals the Lean reference | tested | 1024 outputs from seeds 1, 42 and 0xdeadbeef |
@@ -163,7 +164,7 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 
 ## Reproduce
 
-Requires Lean 4.19.0 (no mathlib), Rust, `sha256sum`, Python 3, Node.js, and Chrome with WebGPU.
+Requires Lean 4.19.0 (no mathlib), Rust, naga-cli 30.0.2, `sha256sum`, Python 3, Node.js, and Chrome with WebGPU.
 
 Run the default CPU checks (all steps below except the exhaustive and GPU ones) with `bash check.sh`, in about 10 seconds. `bash check.sh --exhaustive` also runs the two checks over all 2^32 states. The script exits nonzero and names the failed step on the first failure.
 
@@ -176,6 +177,9 @@ mkdir -p out
 lake exe generate rust > out/xorshift32.rs
 lake exe generate wesl > out/xorshift32.wesl
 lake exe generate manifest > out/manifest.json
+
+# The emitted WESL must validate as WGSL with naga (cargo install naga-cli --locked --version 30.0.2)
+naga --input-kind wgsl out/xorshift32.wesl
 
 # Every emitted Rust file must compile as a library without warnings. A full build, not
 # --emit=metadata: rustc's check for constant shifts of 32 or more on u32 runs only then.
