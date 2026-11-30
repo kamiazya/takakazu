@@ -23,7 +23,11 @@
 #   many package functions as the Lean linking model, and the WGSL result passes naga
 #   (and an import of a name the module does not declare fails to link);
 # * cargo build and test of the crate, and cargo hack test with --each-feature and
-#   --all-features;
+#   --all-features (the generated tests: the Rust functions against the Lean test vectors,
+#   the link of each WESL module with wesl, validated with naga; the opt-in GPU test runs
+#   only where a Vulkan adapter is found, and otherwise prints that it was skipped);
+# * teeth: in a copy of the crate, a changed Rust constant and a link entry that imports an
+#   undeclared name make exactly the two generated tests that cover them fail;
 # * the vector and oracle tests of the per-model experiments, run against the crate: the
 #   xorshift32 reference sequences (seeds 1, 42, 3735928559), the xorshift32 oracle, the
 #   host helper (and its rejection of &[u32]), and the chip-word and CRC-16 vectors.
@@ -291,6 +295,35 @@ RUSTFLAGS=-Dwarnings cargo test --locked --manifest-path "$crate/Cargo.toml" --t
 step "cargo hack test --each-feature and --all-features"
 RUSTFLAGS=-Dwarnings cargo hack test --locked --manifest-path "$crate/Cargo.toml" --target-dir "$target" --each-feature
 RUSTFLAGS=-Dwarnings cargo hack test --locked --manifest-path "$crate/Cargo.toml" --target-dir "$target" --all-features
+
+step "teeth: the crate's generated tests fail on a changed Rust constant and on a bad link entry"
+# A copy of the regenerated crate (out/crate) with two changes: the first shift amount of
+# xorshift32_step (13) set to 12, and the link entry of crc16_ccitt_false importing a name
+# the module does not declare. Exactly the two generated tests that cover them must fail.
+# (The opt-in GPU test is checked the same way, with a changed WESL constant, by
+# experiments/gpu-conformance/run.sh, which needs a Vulkan driver.)
+rm -rf out/teeth
+cp -r out/crate out/teeth
+sed -i '0,/x \^= x << 13;/s//x ^= x << 12;/' out/teeth/src/random/xorshift32.rs
+grep -q 'x ^= x << 12;' out/teeth/src/random/xorshift32.rs || { echo "could not change the Rust constant" >&2; exit 1; }
+sed -i 's/::crc16_ccitt_false_magic_id;/::crc16_ccitt_false_nope;/' out/teeth/src/checksum/crc16_ccitt_false/link_entry.wesl
+grep -q '::crc16_ccitt_false_nope;' out/teeth/src/checksum/crc16_ccitt_false/link_entry.wesl \
+  || { echo "could not change the link entry" >&2; exit 1; }
+set +e
+RUSTFLAGS=-Dwarnings cargo test --locked --manifest-path out/teeth/Cargo.toml --target-dir "$target" \
+  --features random,checksum --no-fail-fast > out/teeth.log 2>&1
+rc=$?
+set -e
+failed=$(grep -E '^test .* \.\.\. FAILED$' out/teeth.log | sed -E 's/^test (.*) \.\.\. FAILED$/\1/' | sort)
+expected_failed="checksum_crc16_ccitt_false_tests::wesl_module_links_and_validates
+random_xorshift32_tests::rust_matches_lean_vectors"
+if [ "$rc" -eq 0 ] || [ "$failed" != "$expected_failed" ]; then
+  cat out/teeth.log >&2
+  echo "expected exactly these tests to fail (exit code $rc):" >&2
+  echo "$expected_failed" >&2
+  exit 1
+fi
+echo "failed as expected:" $failed
 
 step "vectors and oracle of the per-model experiments, against the crate"
 # The crate as an rlib (release, all features), and one shim crate per crate name that the

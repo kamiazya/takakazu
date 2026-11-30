@@ -29,10 +29,24 @@ publish = false
 [features]
 random = []
 checksum = []
+# Opt-in, for the tests only: `cargo test --features gpu-test` also runs each WESL function
+# with wgpu (Vulkan backend) and compares it with the Lean test vectors. Without a Vulkan
+# adapter that test writes a message to standard error and checks nothing.
+gpu-test = ["dep:wgpu", "dep:pollster"]
 
 [dependencies]
 # The types of the WESL package (StaticPackage), the version that wesl 0.6.0 uses.
 wesl-core = "=0.1.0"
+# Used only by the tests, with the feature gpu-test (a feature cannot enable a
+# dev-dependency). The Vulkan backend only, with the WGSL front end.
+wgpu = { version = "=30.0.2", optional = true, default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
+pollster = { version = "=1.0.3", optional = true }
+
+[dev-dependencies]
+# The tests link each WESL module with wesl and validate the result with naga; naga is the
+# version that wgpu 30.0.2 uses and that naga-cli 30.0.2 (check.sh) is built on.
+wesl = "=0.6.0"
+naga = { version = "=30.0.2", features = ["wgsl-in"] }
 
 [build-dependencies]
 # Packages src/shaders in build.rs.
