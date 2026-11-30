@@ -33,6 +33,8 @@ bash experiments/gpu-conformance/run.sh
 
 Requires Rust 1.97.1 or later and network access to crates.io; cargo runs with `--locked` against the committed `Cargo.lock`. `run.sh` makes lavapipe the only driver the Vulkan loader sees (`VK_DRIVER_FILES` and `VK_ICD_FILENAMES`, set to `/usr/share/vulkan/icd.d/lvp_icd.json` or to `LVP_ICD`), prints the package versions of the driver and the loader, and runs the program, which prints the wgpu adapter. Then it runs a negative control: a copy of the entries in which `xorshift32_step` flips bit 0 of item 7 must make the program exit with code 1, with exactly one mismatched word in each set of `xorshift32_step` and none in the other functions.
 
+Then `run.sh` runs the crate's own opt-in GPU test, `cargo test --features gpu-test` of `crates/evident-kernels`, on the same driver. That test compares each WESL function with the test vectors that the Lean generators print (`vectors.txt` of each model), not with the Rust module. `run.sh` requires that it runs all 4 functions (no `SKIPPED` line) and passes, and then that a copy of the crate whose `src/shaders/random/xorshift32.wesl` has its first shift amount changed from `13u` to `12u` fails exactly the test `random_xorshift32_tests::wesl_on_gpu_matches_lean_vectors`.
+
 The program exits with 0 when every word matched, 1 when one did not, and 2 on a usage or setup error (no Vulkan adapter, a failed link). `run.sh` exits nonzero if the comparison or the negative control fails.
 
 ## Claims
@@ -41,6 +43,8 @@ The program exits with 0 when every word matched, 1 when one did not, and 2 on a
 |---|---|---|
 | On lavapipe, the GPU output of each of the four package functions equals the Rust module of the crate on every input of the `vectors` and `random` sets | tested | `run.sh` with the default count. Driver: Mesa lavapipe, package `mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5 (Ubuntu 24.04), driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", Vulkan loader `libvulkan1` 1.3.275.0-1build1. Adapter: "llvmpipe (LLVM 20.1.2, 256 bits)", device type CPU, vendor 0x10005, Vulkan backend of wgpu 30.0.2. Inputs: the `vectors` set (3075, 1006, 1006 and 1006 items) and 4194304 `random` items per function; 0 mismatched words in each of the 8 runs |
 | The comparison detects a single wrong output word | tested | the negative control of `run.sh`, on the same driver: one flipped bit in item 7 of `xorshift32_step` is reported once in each set, and the program exits with 1 |
+| On lavapipe, each of the four package functions equals the Lean test vectors of its model in the crate's `gpu-test` | tested | `run.sh`, same driver and adapter: 1088 vectors for `xorshift32_step`, 1006 for each of the chip word, state32 and the CRC |
+| The crate's `gpu-test` detects a changed WESL constant | tested | `run.sh`, same driver: with the first shift amount of `xorshift32.wesl` changed from `13u` to `12u`, exactly the GPU test of `random/xorshift32` fails. Says nothing about other changes |
 | The GPU output equals the Rust module on inputs outside these sets | unknown | not tested; the sets are finite samples of the input space (2^32 words, or 2^64 pairs for the CRC) |
 | The GPU output equals the Rust module on any other driver, on GPU hardware, or with another wgpu version | unknown | not tested here |
 

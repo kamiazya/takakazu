@@ -12,7 +12,10 @@
 # Steps: build; run every entry in shaders/ on both input sets and require every output
 # word to equal the Rust module (exit code 0); then a negative control: a copy of the
 # entries in which xorshift32_step flips bit 0 of item 7 must fail with exactly one
-# mismatched word in each set of xorshift32_step and none elsewhere.
+# mismatched word in each set of xorshift32_step and none elsewhere. Then the opt-in GPU
+# test of the crate (cargo test --features gpu-test), which must run all 4 functions, and
+# its negative control: a copy of the crate with one changed WESL constant must fail exactly
+# that module's GPU test.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -65,3 +68,37 @@ if [ "$mismatch_lines" != "$expected" ]; then
   exit 1
 fi
 echo "negative control: the flipped bit was found, once in each set of xorshift32_step"
+
+# The crate's own opt-in GPU test (cargo test --features gpu-test of crates/evident-kernels),
+# on the same driver: it must run (not print that it skipped) and match on all 4 functions.
+# Then a copy of the crate whose WESL module random/xorshift32 has its first shift amount
+# changed from 13u to 12u must make exactly the GPU test of that module fail.
+crate=../../crates/evident-kernels
+echo "== crate gpu-test"
+cargo test --locked --manifest-path "$crate/Cargo.toml" --target-dir target --features gpu-test \
+  -- --test-threads=1 > out/crate-gpu-test.txt 2>&1 || { cat out/crate-gpu-test.txt; echo "crate gpu-test failed" >&2; exit 1; }
+grep 'evident-kernels gpu-test:' out/crate-gpu-test.txt
+if grep -q 'gpu-test: SKIPPED' out/crate-gpu-test.txt \
+  || [ "$(grep -c 'evident-kernels gpu-test: .* matched' out/crate-gpu-test.txt)" -ne 4 ]; then
+  echo "crate gpu-test: expected 4 functions run and matched, none skipped" >&2
+  exit 1
+fi
+
+echo "== crate gpu-test negative control"
+rm -rf out/crate-mutant
+mkdir -p out/crate-mutant
+cp -r "$crate/Cargo.toml" "$crate/Cargo.lock" "$crate/build.rs" "$crate/src" "$crate/manifests" out/crate-mutant/
+sed -i '0,/x << 13u/s//x << 12u/' out/crate-mutant/src/shaders/random/xorshift32.wesl
+grep -q 'x << 12u' out/crate-mutant/src/shaders/random/xorshift32.wesl
+set +e
+cargo test --locked --manifest-path out/crate-mutant/Cargo.toml --target-dir target --features gpu-test \
+  --no-fail-fast -- --test-threads=1 > out/crate-mutant.txt 2>&1
+code=$?
+set -e
+failed=$(grep -E '^test .* \.\.\. FAILED$' out/crate-mutant.txt | sed -E 's/^test (.*) \.\.\. FAILED$/\1/')
+if [ "$code" = 0 ] || [ "$failed" != "random_xorshift32_tests::wesl_on_gpu_matches_lean_vectors" ]; then
+  cat out/crate-mutant.txt
+  echo "crate gpu-test negative control: exit code $code, failed tests: $failed" >&2
+  exit 1
+fi
+echo "crate gpu-test negative control: only $failed failed"
