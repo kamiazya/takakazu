@@ -148,6 +148,18 @@ Requirement profiles can be combined. Examples are research use, formal verifica
 
 Progress and open questions are tracked in the issue tracker, not in this file.
 
+## Verifying artifacts 🔏
+
+On every push to `main` that changes `crates/`, the `provenance` workflow packages each crate with `cargo package --locked` and signs [SLSA build provenance](https://slsa.dev/spec/v1.0/provenance) for each `.crate` file, WGSL file and `manifest.json` with GitHub artifact attestations. To check that a file you have came from that workflow in this repository:
+
+```sh
+gh attestation verify crates/xorshift32/xorshift32.wgsl \
+  --repo kamiazya/takakazu \
+  --signer-workflow kamiazya/takakazu/.github/workflows/provenance.yml
+```
+
+A `.crate` file is checked the same way after you run `cargo package --locked` in the crate directory. The digest matches only when your Cargo version packages the crate the same way as the one in the workflow log.
+
 ## Contributing
 
 At this stage the project does not accept external pull requests. Issues that report problems or ask questions are welcome.
