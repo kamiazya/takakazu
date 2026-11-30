@@ -2,3 +2,6 @@
 out/
 target/
 Cargo.lock
+# The library crate with dependencies pins them, so that cargo package --locked and the
+# provenance of its .crate are reproducible.
+!/crates/evident-kernels/Cargo.lock
