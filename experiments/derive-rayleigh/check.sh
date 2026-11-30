@@ -3,8 +3,9 @@
 # Exit code 0 means every check passed. On the first failure, print which check failed
 # and exit with a nonzero code.
 #
-# Steps: fetch the mathlib build cache, build the library (checks the proofs), axioms of
-# the theorems, code generation (rust, wesl, manifest), rustc on the emitted Rust, naga on
+# Steps: build the shared takakazu library on its own, fetch the mathlib build cache,
+# build the DeriveRayleigh library (checks the proofs), axioms of the theorems, code
+# generation (rust, wesl, manifest), rustc on the emitted Rust, naga on
 # the emitted WESL, the requirement checker (`generate check`), and edge_cpu.rs.
 #
 # Building the generator executable compiles the C code of every mathlib module it
@@ -40,6 +41,11 @@ step() {
 for tool in lake rustc naga; do
   command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
 done
+
+step "lake build of the shared takakazu library alone (repository root, no mathlib)"
+# Builds the library as its own package, so it cannot use anything (such as mathlib) that
+# only an experiment requires. Its #guard test vectors run during this build.
+(cd ../.. && lake build)
 
 step "lake exe cache get (mathlib build cache)"
 lake exe cache get

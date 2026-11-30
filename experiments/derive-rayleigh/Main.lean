@@ -1,33 +1,15 @@
 import DeriveRayleigh
+import Takakazu
 
 /-!
 Generator. Code is produced by running `solveMul` on the author's relation and then
 `lower`, not from a hand-written formula. The manifest lists each claim with its status
-and evidence; `--require` reports claims whose status does not satisfy the request.
+and evidence; `check` reports claims whose status does not satisfy the request. The claim
+model, the manifest's JSON and the requirement checker come from the shared `Takakazu`
+library.
 -/
 
-open DeriveRayleigh
-
-inductive Status where
-  | proven
-  | tested
-  | assumed
-  | unknown
-  | refuted
-  deriving BEq, Repr
-
-def Status.text : Status → String
-  | .proven => "proven"
-  | .tested => "tested"
-  | .assumed => "assumed"
-  | .unknown => "unknown"
-  | .refuted => "refuted"
-
-structure Claim where
-  name : String
-  status : Status
-  evidence : String
-  scope : String
+open DeriveRayleigh Takakazu
 
 -- Evidence names below must exist; the build fails if a theorem is renamed or removed.
 example := @sky_equiv
@@ -52,37 +34,26 @@ def claims : List Claim := [
     "finite values at the 11 sampled wavelengths only"⟩
 ]
 
-def satisfies (required : Status) (actual : Status) : Bool :=
-  match required with
-  | .proven => actual == .proven
-  | .tested => actual == .proven || actual == .tested
-  | _ => true
-
 def generated : Except String FExpr := do
   let some sol := solveMul .beta skyRel | throw "no solving rule applies to the relation"
   let some f := lower skyBinding sol.value | throw "the derived formula cannot be lowered"
   pure f
 
-def jsonStr (s : String) : String :=
-  "\"" ++ (s.replace "\\" "\\\\" |>.replace "\"" "\\\"") ++ "\""
-
 def manifest (expr : String) : String :=
-  let cs := claims.map fun c =>
-    "    {\"claim\": " ++ jsonStr c.name ++ ", \"status\": " ++ jsonStr c.status.text ++
-    ", \"evidence\": " ++ jsonStr c.evidence ++ ", \"scope\": " ++ jsonStr c.scope ++ "}"
-  "{\n" ++
-  "  \"model\": \"sky rayleigh, sea level\",\n" ++
-  "  \"relation\": \"beta * lam^4 = k\",\n" ++
-  "  \"domain\": \"0 < lam (µm)\",\n" ++
-  "  \"derivation\": [{\"rule\": \"solveMul\", \"result\": \"beta = k / lam^4\", \"side_condition\": \"lam^4 != 0\", \"discharged_by\": \"DeriveRayleigh.sky_nonzero from 0 < lam\"}],\n" ++
-  "  \"lowering\": {\"target\": \"f32\", \"lam\": \"wavelength_nm / 1000.0\", \"k\": \"0.00124062\", \"pow4\": \"square twice, no sharing\", \"reassociation\": \"none\"},\n" ++
-  "  \"expression\": " ++ jsonStr expr ++ ",\n" ++
-  "  \"claims\": [\n" ++ ",\n".intercalate cs ++ "\n  ]\n}"
-
-def parseStatus : String → Option Status
-  | "proven" => some .proven
-  | "tested" => some .tested
-  | _ => none
+  Json.objectLines 0 [
+    ("model", Json.str "sky rayleigh, sea level"),
+    ("relation", Json.str "beta * lam^4 = k"),
+    ("domain", Json.str "0 < lam (µm)"),
+    ("derivation", "[" ++ Json.inlineObject [
+      ("rule", Json.str "solveMul"), ("result", Json.str "beta = k / lam^4"),
+      ("side_condition", Json.str "lam^4 != 0"),
+      ("discharged_by", Json.str "DeriveRayleigh.sky_nonzero from 0 < lam")] ++ "]"),
+    ("lowering", Json.inlineObject [
+      ("target", Json.str "f32"), ("lam", Json.str "wavelength_nm / 1000.0"),
+      ("k", Json.str "0.00124062"), ("pow4", Json.str "square twice, no sharing"),
+      ("reassociation", Json.str "none")]),
+    ("expression", Json.str expr),
+    ("claims", claimsJson 1 claims)]
 
 def main (args : List String) : IO UInt32 := do
   let f ← match generated with
@@ -95,24 +66,7 @@ def main (args : List String) : IO UInt32 := do
   | ["wesl"] =>
     IO.println ("fn rayleigh(wavelength_nm: f32) -> f32 {\n    return " ++ expr ++ ";\n}"); pure 0
   | ["manifest"] => IO.println (manifest expr); pure 0
-  | ["check", spec] =>
-    -- spec: claim=level,claim=level  (level: proven | tested)
-    let mut unmet : List String := []
-    for item in spec.splitOn "," do
-      match item.splitOn "=" with
-      | [name, lvl] =>
-        let some req := parseStatus lvl | throw (IO.userError s!"unknown level {lvl}")
-        match claims.find? (·.name == name) with
-        | none => unmet := unmet ++ [s!"{name}: no such claim"]
-        | some c =>
-          if !satisfies req c.status then
-            unmet := unmet ++ [s!"{name}: required {lvl}, actual {c.status.text} ({c.scope})"]
-      | _ => throw (IO.userError s!"bad requirement {item}")
-    if unmet.isEmpty then
-      IO.println "requirements met"; pure 0
-    else
-      IO.eprintln "requirements unmet:"
-      for u in unmet do IO.eprintln s!"  {u}"
-      pure 1
+  -- spec: claim=level,claim=level  (level: proven | tested)
+  | ["check", spec] => runCheck claims spec
   | _ =>
     IO.eprintln "usage: generate (rust | wesl | manifest | check claim=level,...)"; pure 2

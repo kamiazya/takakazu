@@ -1,6 +1,11 @@
 name = "integer-prng"
 defaultTargets = ["IntegerPrng", "generate"]
 
+# The shared takakazu library at the repository root (no mathlib).
+[[require]]
+name = "takakazu"
+path = "../.."
+
 [[lean_lib]]
 name = "IntegerPrng"
 

@@ -8,6 +8,12 @@ on:
     paths:
       - "experiments/derive-rayleigh/**"
       - ".github/workflows/derive-rayleigh.yml"
+      # The shared takakazu library at the repository root, which the experiment requires.
+      - "Takakazu/**"
+      - "Takakazu.lean"
+      - "lakefile.toml"
+      - "lean-toolchain"
+      - "lake-manifest.json"
   workflow_dispatch:
 
 permissions:
@@ -28,14 +34,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # .lake holds mathlib (downloaded by `lake exe cache get`) and the object files of
-      # the generator executable, whose cold build takes more than ten minutes.
+      # the generator executable, whose cold build takes more than ten minutes. The root
+      # .lake holds the build of the shared takakazu library (a path dependency). Lake
+      # rebuilds whatever changed since the cache was saved, so the key only needs to
+      # change with the toolchains and the dependency manifests.
       - name: Cache elan and Lake build outputs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.elan
+            .lake
             experiments/derive-rayleigh/.lake
-          key: derive-rayleigh-${{ runner.os }}-${{ hashFiles('experiments/derive-rayleigh/lean-toolchain', 'experiments/derive-rayleigh/lake-manifest.json') }}
+          key: derive-rayleigh-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'experiments/derive-rayleigh/lean-toolchain', 'experiments/derive-rayleigh/lake-manifest.json') }}
 
       - name: Install elan (toolchain from lean-toolchain)
         run: |
