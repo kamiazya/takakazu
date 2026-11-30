@@ -42,7 +42,7 @@ The chip word is a model file of its own, `random/chip_word`, not part of `rando
 
 `lake exe generate manifest` turns the manifest of a per-model experiment into the manifest of the crate:
 
-- the claim `wesl_output_validates`, which is about the per-model output without `public`, is replaced by two claims about the module as the crate ships it: `wesl_output_validates` (tested: naga on the module with `public` removed) and `wesl_package_links` (tested: linked with wesl 0.6.0 and validated with naga);
+- the claim `wesl_output_validates`, which is about the per-model output without `public`, is replaced by two claims about the module as the crate ships it: `wesl_output_validates` (tested: naga on the module with `public` removed, and the [WGSL grammar check](#wgsl-grammar-check)) and `wesl_package_links` (tested: linked with wesl 0.6.0 and validated with naga);
 - the claim `gpu_values` of chip-word and crc16 (unknown: the per-model WGSL is validated, not run) is replaced by `gpu_values` (tested: the crate's GPU test on lavapipe, on every row of the model's `vectors.txt`, as run by `experiments/gpu-conformance/run.sh`) and `gpu_values_other_platforms` (unknown: other GPUs, drivers and inputs). For xorshift32, the same GPU test is a further support of `gpu_matches_lean` (tested in a browser by the integer-prng experiment), and `gpu_values_other_platforms` is added;
 - the [printer check](#printer-check) is a further support (tested) of `rust_printer_faithful` and `wgsl_printer_faithful`, with the kernels of the module as its scope. The claims themselves, that the printers are faithful on every AST, stay assumed;
 - `rust_tests_detect_mutants` and `wesl_tests_detect_mutants` record the [mutation testing](#mutation-testing) of the crate's tests for each kernel of the model, with the counts of the default selection that `mutants.py --counts` prints. The status `tested` rests on `check.sh` (Rust) and `gpu-conformance/run.sh` (WESL), which fail unless every mutant that is not listed as equivalent is detected and every listed one survives; when they pass, the detected mutants are exactly the counted ones less the equivalent ones;
@@ -66,7 +66,7 @@ A claim with a further independent support lists it under `further_supports`; th
 - regenerates the crate into `out/crate`, adds the committed `Cargo.toml` and `Cargo.lock`, checks with `cargo metadata --locked` that the lockfile matches, and fails if the result differs from the committed crate (so a change to the generator of any per-model experiment that changes its output fails here until the crate is regenerated), or if the assurance report differs from `ASSURANCE.md`;
 - runs `scripts/required-bump` with `out/crate` as the old directory against copies of it, each with one change, and checks the printed bump or exit code (23 cases, from versions 1.2.3, 0.4.0 and 0.0.1): a changed model layer, a changed mapping layer with and without changed code, code changed without a changed fingerprint (exit code 1), an added model (`random/xorshift32_copy`), a removed model (`random/chip_word`, which has no layer fingerprints), a changed file of a model without layer fingerprints (exit code 2: Rust module, WESL module or manifest), and a changed shared file (`src/lib.rs`, exit code 1). A one-model crate (`manifest.json`) against this crate must be refused with exit code 2;
 - `lake exe generate layout crates/evident-kernels/src/shaders`: reads the package into the model, runs `checkLayout`, and requires that it equals `kernelsPackage` up to the function bodies and that each module file contains the printed text of its ASTs. Copies of the package with a wildcard import, an entry point or a function without `public` must be rejected;
-- validates each WESL module with naga once `public` is removed;
+- validates each WESL module with naga once `public` is removed (the [WGSL grammar check](#wgsl-grammar-check) reads it too, in the printer check);
 - the [printer check](#printer-check);
 - for each module, links the entry `lake exe generate entry <domain>/<model>` with the `wesl` compiler through the crate's `shaders::PACKAGE` (`link-check/`). The entry imports every exported name of the module and calls each one from a compute entry point. The check requires the link to keep as many package functions as `Evidentc.Wesl.Package.link`, and validates the linked WGSL with naga. An entry that imports a name the module does not declare must fail to link;
 - `cargo build` and `cargo test` of the crate, and `cargo hack test` with `--each-feature` and with `--all-features`, which run the generated tests (the GPU test only where a Vulkan adapter is found; the evident-kernels workflow has none, so there it prints that it skipped);
@@ -82,9 +82,61 @@ The proofs are about the Rust and WGSL ASTs; the files hold the text that `Evide
 
 - `lake exe generate asts` writes each Rust and WGSL AST of the kernels in a canonical form (`EvidentKernels.Canonical`): an S-expression of the function's name, parameters and their types, result type, statements in order, and expression trees (operators, operands and their grouping, literal values). Parentheses are not in the form; they show through the tree they give;
 - `printer-check/` (syn `=2.0.119`, naga `=30.0.2`) parses `src/<domain>/<model>.rs` with syn, and `src/shaders/<domain>/<model>.wesl` with `public` removed with naga's WGSL front end and validator, writes the function of the same name in the same form, and requires the two to be equal. For WGSL the form is built from naga's IR, after type inference and constant evaluation: a literal has the type naga gives it, and declarations and statements are put in source order by their spans;
-- the same check runs on the text that the printers print for the ASTs alone (`lake exe generate printed`), and, as teeth, on that text changed as three broken printers would print it: the tokens of `<<` and `>>` swapped, parentheses dropped, and the suffix `u` of WGSL literals dropped. Each must fail on exactly the functions that `check.sh` lists. A change that gives the same tree is not a wrong printer for that function and is not detected: Rust and naga group `x ^ x << 13` as `x ^ (x << 13)`, so dropped parentheses are caught only in `crc16_ccitt_false_magic_id`, where they change the grouping of `^`; and naga converts the unsuffixed literal of `x << 13` to `u32`, so the dropped suffix is caught only where it makes a `var` an `i32`.
+- `lake exe generate wgsl-grammar` reads the same WGSL files with the productions of the WGSL grammar (the [WGSL grammar check](#wgsl-grammar-check)), writes each function in the same form, with the type that the suffix of a literal gives it (`13u` is `(lit u32 13)`, `13` is `(lit abstract_int 13)`), and requires it to equal the AST;
+- the same checks run on the text that the printers print for the ASTs alone (`lake exe generate printed`), and, as teeth, on that text changed as three broken printers would print it: the tokens of `<<` and `>>` swapped, parentheses dropped, and the suffix `u` of WGSL literals dropped. Each must fail on exactly the functions that `check.sh` lists. printer-check does not detect a change that gives the same tree: Rust and naga group `x ^ x << 13` as `x ^ (x << 13)`, so printer-check catches dropped parentheses only in `crc16_ccitt_false_magic_id`, where they change the grouping of `^`; and naga converts the unsuffixed literal of `x << 13` to `u32`, so printer-check catches the dropped suffix only where it makes a `var` an `i32`. The WGSL grammar check fails on all four WGSL functions for each of the three broken printers: on the dropped parentheses with a parse error, on the other two with a different form.
 
-This tests the printers on these eight functions, as parsed by these versions of syn and naga. It says nothing about other ASTs, and rustc or another WGSL implementation could read the text differently.
+This tests the printers on these eight functions, as parsed by these versions of syn and naga and, for WGSL, by the grammar check. It says nothing about other ASTs, and rustc or another WGSL implementation could read the text differently. No other WGSL implementation, such as Tint, was run.
+
+## WGSL grammar check
+
+naga 30.0.2 accepts `x ^ x << 13u` and `x << 1u << 2u` (checked with naga-cli 30.0.2 on a file holding them), which the WGSL grammar rejects. The rule, from the WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, <https://www.w3.org/TR/2026/CRD-WGSL-20261128/>), § 8.19 Expression Grammar Summary:
+
+```
+shift_expression :
+    additive_expression
+  | unary_expression _shift_left unary_expression
+  | unary_expression _shift_right unary_expression
+
+binary_xor_expression :
+    unary_expression
+  | binary_xor_expression '^' unary_expression
+
+bitwise_expression :
+    binary_and_expression '&' unary_expression
+  | binary_or_expression '|' unary_expression
+  | binary_xor_expression '^' unary_expression
+```
+
+Every operand of `^` is a `unary_expression`, and so is each operand of `<<` and `>>`; a shift expression is a `unary_expression` only inside a `paren_expression` (`'(' expression ')'`). So `x ^ x << 13u` and `x << 13u ^ x` are not WGSL, and `x ^ (x << 13u)` is. The non-normative § 8.20 Operator Precedence and Associativity says the same in its table: a shift "requires parentheses" and binds "Unary"; binary XOR binds "Unary".
+
+The suffix: an integer literal with the suffix `u` has type `u32`, and one without a suffix has type `AbstractInt` (§ 3.5.2 Numeric Literals). The shift `e1 << e2` with `e1: u32` takes `e2: u32` (§ 8.10 Bit Expressions), and an `AbstractInt` has a feasible automatic conversion to `u32` (§ 6.1.2 Conversion Rank), so `x << 13` is valid WGSL with the same value as `x << 13u`, and naga's IR, after its type inference, holds the same `u32` literal for both. That is why printer-check cannot see a dropped suffix in `xorshift32_step`. A `var` without a type takes the concretization of the type of its initializer (§ 7 Variable and Value Declarations), `i32` for `AbstractInt`, so `var c = 65535;` makes `c` an `i32`, and naga rejects the `^` of an `i32` and a `u32`; that is where printer-check sees it. The grammar check keeps the suffix in its form, so it sees every dropped suffix, as a form that differs from the AST.
+
+`EvidentKernels.WgslGrammar` reads WGSL text with the productions of the grammar restricted to the forms that `Evidentc.Wgsl` prints for the `u32` subset, and writes each function in the canonical form of `EvidentKernels.Canonical`. A text that needs any other production is rejected, even where it is valid WGSL: the check is strict, not complete. Each restricted production derives only what the production of the specification derives, so a text it accepts is a WGSL `translation_unit` (syntax only: types and the other rules are left to naga), and the tree it writes is the one the grammar gives. Its `#guard` fixtures check that it rejects `x ^ x << 13u`, `x << 13u ^ x`, `x << 1u << 2u` and a CRC-16 line without parentheses, and that it reads the printed text of every WGSL kernel as its AST. The subset:
+
+| Subset (`EvidentKernels.WgslGrammar`) | Rule of the specification | Restriction |
+|---|---|---|
+| comments removed first | § 3.1 Parsing, § 3.3 Comments | line-ending comments only; a block comment is rejected |
+| blankspace | § 3.2 Blankspace and Line Breaks | none |
+| the longest token at each position | § 3.1 Parsing (longest token candidate), § 16.3 Syntactic Tokens | the parser accepts only `( ) { } , : ; = -> ^ << >>`; no `<` or `>` alone, so the template list discovery of § 3.9 finds none |
+| identifier | § 3.7 `ident`, `ident_pattern_token`; § 16.1 Keyword Summary; § 16.2 Reserved Words | ASCII `[A-Za-z_][A-Za-z0-9_]*` only; a keyword, a reserved word, `_` and a name starting with `__` are rejected |
+| integer literal | § 3.5.2 `decimal_int_literal` | decimal only (`/0[iu]?/`, `/[1-9][0-9]*[iu]?/`); hexadecimal and floating point literals are rejected, and so is a `u` or `i` literal out of range |
+| `function_decl*` | § 2 `translation_unit`, `global_decl` | no directives, no other declarations |
+| `'fn' ident '(' param (',' param)* ')' '->' ident compound` | § 11.1 `function_decl`, `function_header`, `param_list` | no attributes, a result type, no trailing comma |
+| `ident ':' ident` | § 11.1 `param`; § 6.9 `type_specifier`, `template_elaborated_ident` | no attributes, no template list |
+| `'{' statement* '}'` | § 9.1 `compound_statement` | no attributes |
+| `'var' ident '=' expression ';'` | § 9.6 `statement`; § 7.4 `variable_or_value_statement`, `variable_decl`, `optionally_typed_ident` | no template list, no type |
+| `ident '=' expression ';'` | § 9.6 `statement`, `variable_updating_statement`; § 9.2 `assignment_statement`; § 8.19 `lhs_expression`, `core_lhs_expression` | the left-hand side is an `ident`; `=` only |
+| `'return' expression ';'` | § 9.6 `statement`; § 9.4.10 `return_statement` | with an expression, as the last statement of the body |
+| `unary ('^' unary)+` | § 8.19 `expression` → `bitwise_expression` → `binary_xor_expression '^' unary_expression` | grouped to the left, as `binary_xor_expression` is left recursive |
+| `unary ('<<' \| '>>') unary` | § 8.19 `expression` → `relational_expression` → `shift_expression` | no comparison |
+| `unary` | § 8.19 `expression` → `relational_expression` → `shift_expression` → `additive_expression` → `multiplicative_expression` → `unary_expression` | no `+ - * / %` |
+| `ident`, `int_literal`, `'(' expression ')'` | § 8.19 `unary_expression` → `singular_expression` → `primary_expression` (`template_elaborated_ident`, `literal`, `paren_expression`) | no unary operator, no component or swizzle, no call, no template list, no bool or float literal |
+
+The `f32` subset of `Evidentc.Wgsl` (`*`, `/`, decimal literals) is not in the subset; no kernel of this crate uses it.
+
+Assumed, not checked: that the productions are copied correctly from the specification (by hand, from the version named above), and that the WGSL grammar is unambiguous, so that the tree written is the only one (§ 3.1 says it is parsed with an LALR(1) parser). Nothing about the check is proven.
+
+Why a grammar check in Lean and not a second WGSL implementation: Tint, the WGSL front end of Dawn, is a large C++ build that CI would have to build or download, and it would test one more implementation rather than the rule. The parser of wgsl-analyzer and the grammar of tree-sitter-wgsl are third-party grammars, not the specification; whether they reject `x ^ x << 13u` was not tried. The Lean check adds no dependency (the `lake build` that `check.sh` already runs builds it), and each of its productions is set against a rule of the specification in the table above. It checks syntax only; a second implementation would also check types and the other rules, which here rest on naga alone.
 
 ## Mutation testing
 

@@ -23,9 +23,9 @@
 # here; the claim `gpu_values`, about per-model WGSL that is not run, by the GPU test of this
 # crate on lavapipe (`gpu_values`, and `gpu_values_other_platforms`, unknown); the GPU test
 # is a further support of `gpu_matches_lean`; the check of the printers on the kernels
-# (printer-check in check.sh) is a further support of `rust_printer_faithful` and
-# `wgsl_printer_faithful`; the claims `rust_tests_detect_mutants` and
-# `wesl_tests_detect_mutants` record the mutation testing of the crate's tests, with the
+# (printer-check, and for WGSL the WGSL grammar check, in check.sh) is a further support of
+# `rust_printer_faithful` and `wgsl_printer_faithful`; the claims `rust_tests_detect_mutants`
+# and `wesl_tests_detect_mutants` record the mutation testing of the crate's tests, with the
 # counts of `mutants.py --counts`; and every claim gets its target and layer. From the
 # manifests, `lake exe generate report` writes the assurance report (REPORT below). Apart
 # from these, the files below are the only text this script adds:

@@ -7,8 +7,8 @@ import EvidentKernels.Package
 # The Rust and WGSL ASTs of the kernels in a canonical form
 
 `check.sh` checks the printers `Evidentc.Rust` and `Evidentc.Wgsl` on the kernels of the
-crate by parsing the printed text back (`printer-check/`: syn for Rust, naga for WGSL)
-and comparing the result with the AST it was printed from. Both sides are written in the
+crate by parsing the printed text back (`printer-check/`: syn for Rust, naga for WGSL;
+and `EvidentKernels.WgslGrammar`, the WGSL grammar, for WGSL) and comparing the result with the AST it was printed from. Both sides are written in the
 canonical form below, an S-expression, and compared as text.
 
 The form keeps what decides the meaning of the function and drops the rest:

@@ -14,6 +14,11 @@ Usage:
 * `lake exe generate asts`: the Rust and WGSL ASTs of the kernels in the canonical form of
   `EvidentKernels.Canonical`, one line `<rust|wgsl> <domain>/<model> <function> <form>` per
   function, which `printer-check` compares with the parsed text.
+* `lake exe generate wgsl-grammar DIR`: read each WGSL function of the kernels from
+  DIR/<domain>/<model>.wesl (with `public ` removed before `fn` at the start of each line)
+  with the WGSL grammar subset of `EvidentKernels.WgslGrammar`, and compare it with its
+  AST in canonical form. Prints one line per function, `ok`, `MISMATCH` or `ERROR`, then
+  `wgsl <domain>/<model> <function>`, as printer-check does; fails unless all are ok.
 * `lake exe generate printed (rust | wgsl) <domain>/<model>`: the functions of that module
   as printed from their ASTs, separated by blank lines.
 * `lake exe generate layout DIR`: read every file under DIR (the package root,
@@ -67,13 +72,49 @@ def layout (root : System.FilePath) : IO UInt32 := do
     IO.println s!"{p.text}.wesl contains the printed ASTs of its {fns.length} functions"
   pure 0
 
+/-- The WGSL functions of the kernels read from `root` with the WGSL grammar subset
+(`WgslGrammar.translationUnit`) and compared with their ASTs in canonical form. A file
+must hold exactly the functions of its module, in order. -/
+def wgslGrammar (root : System.FilePath) : IO UInt32 := do
+  let mut total := 0
+  let mut ok := 0
+  for (p, _, fns) in Canonical.kernels do
+    let path := root / p.domain / (p.model ++ ".wesl")
+    let parsed ← try
+        pure (WgslGrammar.translationUnit (WgslGrammar.stripPublic (← IO.FS.readFile path)))
+      catch e => pure (.error s!"cannot read {path}: {e}")
+    let parsed := parsed.bind fun got =>
+      if got.map (·.1) == fns.map (·.name) then .ok got
+      else .error s!"the file holds the functions {got.map (·.1)}, not {fns.map (·.name)}"
+    for f in fns do
+      total := total + 1
+      match parsed with
+      | .ok got =>
+        let form := (got.lookup f.name).getD ""
+        if form == f.canonical then
+          ok := ok + 1
+          IO.println s!"ok wgsl {p.text} {f.name}"
+        else
+          IO.println s!"MISMATCH wgsl {p.text} {f.name}"
+          IO.println s!"  AST:    {f.canonical}"
+          IO.println s!"  parsed: {form}"
+      | .error e =>
+        IO.println s!"ERROR wgsl {p.text} {f.name}"
+        IO.println s!"  {e}"
+  IO.println s!"{ok} of {total} functions match the AST they were printed from (WGSL grammar subset)"
+  pure (if ok == total then 0 else 1)
+
+/-- The check of WGSL text against the grammar of the WGSL specification. -/
+def wgslGrammarCheck : String :=
+  "EvidentKernels.WgslGrammar: the productions of the WGSL grammar (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/; tokens § 3, expressions § 8.19, statements § 9.6, functions § 11.1) restricted to the forms that the printer uses, listed in experiments/evident-kernels/README.md; it rejects any text outside them"
+
 /-- The claims about the WESL module at `p` as this crate ships it, which replace the claim
 `wesl_output_validates` of the per-model manifest: that claim is about the per-model
 generator's output, which has no `public`. -/
 def weslClaims (p : ModPath) : List Evidentc.Claim := [
   ⟨"wesl_output_validates", .tested,
-    s!"experiments/evident-kernels/check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on src/shaders/{p.text}.wesl with `public ` removed before `fn` at the start of each line; compare-legacy.sh checks that this text equals the per-model generator's `generate wesl` output",
-    s!"src/shaders/{p.text}.wesl uses the WESL-only keyword `public` and is not itself a WGSL module; with `public ` removed it parses and validates as a WGSL module with the naga version used. Says nothing about other WGSL implementations or about the values computed on a GPU"⟩,
+    s!"experiments/evident-kernels/check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on src/shaders/{p.text}.wesl with `public ` removed before `fn` at the start of each line; compare-legacy.sh checks that this text equals the per-model generator's `generate wesl` output. check.sh also runs `lake exe generate wgsl-grammar`, which reads the same text with {wgslGrammarCheck}",
+    s!"src/shaders/{p.text}.wesl uses the WESL-only keyword `public` (a reserved word of WGSL) and is not itself a WGSL module; with `public ` removed it parses and validates as a WGSL module with the naga version used, and the grammar check derives it from the productions of the WGSL grammar (syntax only: no types, no other rules of the specification). Front ends run: naga 30.0.2 and that grammar check; no other WGSL implementation, such as Tint, was run. The grammar check assumes that its productions are copied correctly from the specification and that the WGSL grammar is unambiguous; neither is proven. Says nothing about other WGSL implementations or about the values computed on a GPU"⟩,
   ⟨"wesl_package_links", .tested,
     s!"experiments/evident-kernels/check.sh: link-check links the entry `generate entry {p.text}`, which imports every public function of this module from evident_kernels::shaders::PACKAGE, with the wesl crate 0.6.0 (default CompileOptions), and requires as many package functions in the result as Evidentc.Wesl.Package.link keeps; naga --input-kind wgsl (naga-cli 30.0.2) validates the linked WGSL",
     "importing all public functions of this module into one entry links with wesl 0.6.0 and the linked WGSL validates with the naga version used. Says nothing about other entries, other WESL linkers or versions, or the values computed on a GPU"⟩]
@@ -127,14 +168,20 @@ def kernelNames (p : ModPath) : String :=
   | some (_, fs, _) => ", ".intercalate (fs.map (·.name))
   | none => ""
 
-/-- The check of the printer of `lang` (`rust` or `wgsl`) on the kernels, by printer-check. -/
+/-- The check of the printer of `lang` (`rust` or `wgsl`) on the kernels, by printer-check
+and, for WGSL, by the grammar check. -/
 def printerEvidence (lang : String) : String :=
   let (parser, file) := if lang == "rust" then
       ("syn 2.0.119 (syn::parse_file)", "src/<domain>/<model>.rs")
     else
       ("naga 30.0.2 (naga::front::wgsl::parse_str, then the naga validator)",
         "src/shaders/<domain>/<model>.wesl with `public ` removed before `fn` at the start of each line")
-  s!"experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): `lake exe generate asts` writes each {lang} AST of the kernels in the canonical form of EvidentKernels.Canonical; printer-check parses {file} with {parser}, writes the function of the same name in the same form and requires the two to be equal. The same check on `lake exe generate printed {lang}` passes, and on that text changed as three broken printers would print it (the tokens of << and >> swapped; parentheses dropped; for WGSL, the suffix u of literals dropped) fails on the functions that check.sh lists"
+  let grammar := if lang == "rust" then "" else
+      s!"; `lake exe generate wgsl-grammar` reads the same file with {wgslGrammarCheck}, writes each function in the same form (a literal with the type its suffix gives: 13u is u32, 13 is AbstractInt) and requires it to equal the AST"
+  let teeth := if lang == "rust" then "fails on the functions that check.sh lists" else
+      "fails in printer-check on the functions that check.sh lists, and in the grammar check on every function"
+  let (same, pass) := if lang == "rust" then ("The same check", "passes") else ("The same checks", "pass")
+  s!"experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): `lake exe generate asts` writes each {lang} AST of the kernels in the canonical form of EvidentKernels.Canonical; printer-check parses {file} with {parser}, writes the function of the same name in the same form and requires the two to be equal{grammar}. {same} on `lake exe generate printed {lang}` {pass}, and on that text changed as three broken printers would print it (the tokens of << and >> swapped; parentheses dropped; for WGSL, the suffix u of literals dropped) {teeth}"
 
 /-- The scope of the Rust printer check on module `p`. -/
 def rustPrinterScope (p : ModPath) : String :=
@@ -142,7 +189,7 @@ def rustPrinterScope (p : ModPath) : String :=
 
 /-- The scope of the WGSL printer check on module `p`. -/
 def wgslPrinterScope (p : ModPath) : String :=
-  s!"the WGSL functions {kernelNames p} in src/shaders/{p.text}.wesl, with `public` removed, parse with naga to the WGSL ASTs they are printed from: the same name, parameters and their types, result type, var declarations, assignments and return in source order, and expression trees (operators, operands and their grouping, literal values with the type naga gives them). The comparison is on naga's IR, after its type inference and constant evaluation, so two texts with the same IR are not told apart (for example a shift amount without the suffix u, which WGSL converts to u32). Says nothing about other ASTs (for those the claim stays assumed), other naga versions or other WGSL implementations"
+  s!"the WGSL functions {kernelNames p} in src/shaders/{p.text}.wesl, with `public` removed, parse with naga to the WGSL ASTs they are printed from: the same name, parameters and their types, result type, var declarations, assignments and return in source order, and expression trees (operators, operands and their grouping, literal values with the type naga gives them). The comparison is on naga's IR, after its type inference and constant evaluation, and naga accepts text that the WGSL grammar rejects (x ^ x << 13u), so the same text is also read with the productions of the WGSL grammar (the subset of EvidentKernels.WgslGrammar), which give the same trees, with every literal suffixed u as printed. Front ends that checked the text: naga 30.0.2 and that grammar check (syntax only); no other WGSL implementation, such as Tint, was run. The grammar check assumes that its productions are copied correctly from the specification and that the WGSL grammar is unambiguous; neither is proven. Says nothing about other ASTs (for those the claim stays assumed), other naga versions or other WGSL implementations"
 
 /-- Further supports of a claim of the per-model manifest of `p`, from the tests of this
 crate. -/
@@ -253,6 +300,7 @@ def main (args : List String) : IO UInt32 := do
     IO.print (entry kernelsPackage m)
     pure 0
   | ["layout", dir] => layout dir
+  | ["wgsl-grammar", dir] => wgslGrammar dir
   | ["asts"] =>
     for (p, rust, wgsl) in Canonical.kernels do
       for f in rust do IO.println s!"rust {p.text} {f.name} {f.canonical}"
@@ -268,6 +316,6 @@ def main (args : List String) : IO UInt32 := do
     IO.println ("\n\n".intercalate (fs.map (·.text)))
     pure 0
   | _ =>
-    IO.eprintln ("usage: generate (modules | entry DOMAIN/MODEL | layout DIR | asts | printed (rust | wgsl) DOMAIN/MODEL | " ++
+    IO.eprintln ("usage: generate (modules | entry DOMAIN/MODEL | layout DIR | asts | wgsl-grammar DIR | printed (rust | wgsl) DOMAIN/MODEL | " ++
       "manifest DOMAIN/MODEL FILE VECTORS RUST-COUNTS WESL-COUNTS | report DIR)")
     pure 2

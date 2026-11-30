@@ -21,10 +21,11 @@
 # * naga validates each WESL module with `public` removed (plain WGSL);
 # * printers: each Rust kernel, parsed with syn, and each WESL kernel (with `public`
 #   removed), parsed and validated with naga, equals the AST it was printed from, compared in
-#   the canonical form of EvidentKernels.Canonical (printer-check); the same holds for the
-#   text the printers print for the ASTs alone, and that text changed as three broken
-#   printers would print it (shift tokens swapped, parentheses dropped, WGSL literal suffix
-#   dropped) fails on exactly the functions listed;
+#   the canonical form of EvidentKernels.Canonical (printer-check); each WESL kernel read
+#   with the rules of the WGSL grammar (a subset, EvidentKernels.WgslGrammar) equals it as
+#   well; the same holds for the text the printers print for the ASTs alone, and that text
+#   changed as three broken printers would print it (shift tokens swapped, parentheses
+#   dropped, WGSL literal suffix dropped) fails on exactly the functions listed;
 # * link: for each module, the entry that imports all its exported names (`generate entry`)
 #   is linked with the wesl compiler against the package as the crate ships it, keeps as
 #   many package functions as the Lean linking model, and the WGSL result passes naga
@@ -277,7 +278,7 @@ for f in "$crate"/src/shaders/*/*.wesl; do
 done
 bash "$checker" wgsl out/plain/*.wesl
 
-step "printers: the Rust and WESL kernels parsed back (syn, naga) equal the ASTs they were printed from"
+step "printers: the Rust and WESL kernels parsed back (syn, naga, WGSL grammar) equal the ASTs they were printed from"
 # `generate asts` writes each AST in the canonical form of EvidentKernels.Canonical;
 # printer-check parses the crate's files and writes the functions in the same form.
 p=out/printer
@@ -289,21 +290,28 @@ modules=$(lake exe generate modules)
 RUSTFLAGS=-Dwarnings cargo build --locked --manifest-path printer-check/Cargo.toml --target-dir "$target"
 printer_check="$target/debug/evident-kernels-printer-check"
 "$printer_check" "$p/asts.txt" "$crate/src" "$crate/src/shaders"
+# The WESL kernels read with the productions of the WGSL grammar (a subset), which, unlike
+# naga, rejects `x ^ x << 13u` and keeps the suffix of a literal.
+lake exe generate wgsl-grammar "$crate/src/shaders"
 # The same on the text that the printers print for the ASTs, alone; then teeth: that text
 # as three broken printers would print it must fail on exactly the functions listed. The
 # changes are made on the body lines (four spaces of indent), where every `<<`, `>>`,
 # parenthesis and literal suffix comes from BinOp.token, parenTemplate and
 # Ty.literalSuffix: the tokens of << and >> swapped; parenTemplate without parentheses;
 # the suffix u of WGSL literals dropped. Where a change gives the same tree it is not a
-# wrong printer for that function and is not detected: Rust and naga group
-# `x ^ x << 13` as `x ^ (x << 13)`, and naga converts the literal of `x << 13` to u32.
+# wrong printer for that function and printer-check does not detect it: Rust and naga
+# group `x ^ x << 13` as `x ^ (x << 13)`, and naga converts the literal of `x << 13` to
+# u32. For WGSL the grammar check (GRAMMAR-FAILURES) must fail on every function: the WGSL
+# grammar has no `x ^ x << 13u` (an operand of ^ or of a shift is a unary_expression), and
+# its form keeps the suffix of a literal.
 for m in $modules; do
   mkdir -p "$p/printed/rust/$(dirname "$m")" "$p/printed/wgsl/$(dirname "$m")"
   lake exe generate printed rust "$m" > "$p/printed/rust/$m.rs"
   lake exe generate printed wgsl "$m" > "$p/printed/wgsl/$m.wesl"
 done
 "$printer_check" "$p/asts.txt" "$p/printed/rust" "$p/printed/wgsl"
-printer_teeth() { # LANG CHANGE SED-SCRIPT EXPECTED-FAILURES
+lake exe generate wgsl-grammar "$p/printed/wgsl"
+printer_teeth() { # LANG CHANGE SED-SCRIPT EXPECTED-FAILURES [GRAMMAR-FAILURES, for wgsl]
   local d="$p/$1-$2" ext=rs failed rc
   [ "$1" = wgsl ] && ext=wesl
   cp -r "$p/printed" "$d"
@@ -323,6 +331,19 @@ printer_teeth() { # LANG CHANGE SED-SCRIPT EXPECTED-FAILURES
     exit 1
   fi
   echo "printer teeth $1 $2: fails on" $(echo "$failed" | cut -d' ' -f1,4)
+  [ "$1" = wgsl ] || return 0
+  set +e
+  lake exe generate wgsl-grammar "$d/wgsl" > "$d.grammar.log" 2>&1
+  rc=$?
+  set -e
+  failed=$(grep -E '^(MISMATCH|ERROR) ' "$d.grammar.log" | sort)
+  if [ "$rc" -ne 1 ] || [ "$failed" != "$5" ]; then
+    cat "$d.grammar.log" >&2
+    echo "grammar teeth $2: expected exit code 1 and these failures:" >&2
+    echo "$5" >&2
+    exit 1
+  fi
+  echo "grammar teeth $2: fails on" $(echo "$failed" | cut -d' ' -f1,4)
 }
 swap='/^    /{s/<</\x01/g;s/>>/<</g;s/\x01/>>/g}'
 parens='/^    /s/[()]//g'
@@ -333,11 +354,12 @@ all4() { # STATUS LANG
 }
 printer_teeth rust swap-shifts "$swap" "$(all4 MISMATCH rust)"
 printer_teeth rust drop-parens "$parens" "MISMATCH rust checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"
-printer_teeth wgsl swap-shifts "$swap" "$(all4 MISMATCH wgsl)"
-printer_teeth wgsl drop-parens "$parens" "MISMATCH wgsl checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"
+printer_teeth wgsl swap-shifts "$swap" "$(all4 MISMATCH wgsl)" "$(all4 MISMATCH wgsl)"
+printer_teeth wgsl drop-parens "$parens" "MISMATCH wgsl checksum/crc16_ccitt_false crc16_ccitt_false_magic_id" \
+  "$(all4 ERROR wgsl)"
 # A `var` initialized with an unsuffixed literal is an i32, which naga then rejects.
 printer_teeth wgsl drop-suffix '/^    /s/\([0-9]\)u\b/\1/g' \
-  "$(all4 ERROR wgsl | grep -v xorshift32_step)"
+  "$(all4 ERROR wgsl | grep -v xorshift32_step)" "$(all4 MISMATCH wgsl)"
 
 step "link: each module's exports imported by an entry, linked with wesl 0.6.0, validated by naga"
 rm -rf out/link
