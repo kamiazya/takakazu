@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Runs the GPU conformance test on Mesa lavapipe (the llvmpipe Vulkan driver, which runs on
+# the CPU), so that no GPU hardware is needed.
+#
+# Usage: bash run.sh [RANDOM_COUNT]
+#
+# Requires Rust 1.97.1 or later, network access to crates.io (cargo runs with --locked
+# against the committed Cargo.lock), the Vulkan loader and lavapipe (on Debian and Ubuntu:
+# apt-get install mesa-vulkan-drivers libvulkan1). LVP_ICD overrides the path of the
+# lavapipe ICD file.
+#
+# Steps: build; run every entry in shaders/ on both input sets and require every output
+# word to equal the Rust module (exit code 0); then a negative control: a copy of the
+# entries in which xorshift32_step flips bit 0 of item 7 must fail with exactly one
+# mismatched word in each set of xorshift32_step and none elsewhere.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+icd="${LVP_ICD:-/usr/share/vulkan/icd.d/lvp_icd.json}"
+if [ ! -f "$icd" ]; then
+  echo "lavapipe ICD not found: $icd (install mesa-vulkan-drivers, or set LVP_ICD)" >&2
+  exit 2
+fi
+# Only lavapipe is visible to the Vulkan loader (VK_DRIVER_FILES for loaders since 1.3.207,
+# VK_ICD_FILENAMES for older ones).
+export VK_DRIVER_FILES="$icd" VK_ICD_FILENAMES="$icd"
+echo "ICD: $icd"
+if command -v dpkg-query > /dev/null; then
+  dpkg-query -W -f='package: ${Package} ${Version}\n' mesa-vulkan-drivers libvulkan1 || true
+fi
+
+cargo build --release --locked
+bin=target/release/evident-kernels-gpu-conformance
+
+echo "== conformance"
+"$bin" ${1:+"$1"}
+
+echo "== negative control"
+mkdir -p out/mutant
+cp shaders/*.wesl out/mutant/
+sed -i 's/output\[i\] = xorshift32_step(input\[i\]);/output[i] = xorshift32_step(input[i]) ^ select(0u, 1u, i == 7u);/' \
+  out/mutant/xorshift32_step.wesl
+grep -q 'select(0u, 1u, i == 7u)' out/mutant/xorshift32_step.wesl
+set +e
+"$bin" 1024 out/mutant > out/mutant.txt
+code=$?
+set -e
+cat out/mutant.txt
+if [ "$code" != 1 ]; then
+  echo "negative control: exit code $code, expected 1" >&2
+  exit 1
+fi
+mismatch_lines=$(grep -E '^[a-z0-9_]+ (vectors|random): ' out/mutant.txt | sed -E 's/^([a-z0-9_]+ [a-z]+): [0-9]+ items, ([0-9]+) mismatched.*/\1 \2/')
+expected="xorshift32_step vectors 1
+xorshift32_step random 1
+xorshift32_chip_word vectors 0
+xorshift32_chip_word random 0
+xorshift32_state32 vectors 0
+xorshift32_state32 random 0
+crc16_ccitt_false_magic_id vectors 0
+crc16_ccitt_false_magic_id random 0"
+if [ "$mismatch_lines" != "$expected" ]; then
+  echo "negative control: mismatch counts differ from the expected ones:" >&2
+  echo "$mismatch_lines" >&2
+  exit 1
+fi
+echo "negative control: the flipped bit was found, once in each set of xorshift32_step"

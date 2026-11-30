@@ -1,0 +1,17 @@
+# Runs the WESL functions of the evident_kernels package (crates/evident-kernels) as wgpu
+# compute shaders and compares every output word with the crate's Rust modules. Not
+# distributed.
+[package]
+name = "evident-kernels-gpu-conformance"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.97.1"
+license = "LicenseRef-AGPL-3.0-only-with-takakazu-output-exception"
+publish = false
+
+[dependencies]
+evident-kernels = { path = "../../crates/evident-kernels", features = ["random", "checksum"] }
+wesl = "=0.6.0"
+# The Vulkan backend only, with the WGSL front end.
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
+pollster = "=1.0.3"
