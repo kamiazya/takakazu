@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# Run the checks of the wave-grid experiment.
+# Exit code 0 means every check passed. On the first failure, print which check failed
+# and exit with a nonzero code.
+#
+# Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
+# evident-std and the shared evidentc library each on its own (no mathlib), the mathlib build
+# cache, proofs (the
+# library WaveGrid on Lean core, and WaveEnergy on mathlib), axioms of the theorems (none may
+# trust Lean.ofReduceBool); then, for the default parameters, code generation (rust, wesl,
+# vectors, manifest) under the requirement stability=proven and the other proven claims,
+# rustc on the emitted Rust and naga on the emitted WESL (through the shared checker), the
+# Lean reference vectors against a Python implementation, and the emitted Rust function
+# against the reference vectors; rustc and naga on the emitted code for grids of 3 to 5 cells
+# a side and for coefficients of both signs; last, the refusal: with C² ≥ 1/2, the generator
+# must print nothing and exit with 1 when stability=proven is required, and must still
+# generate without the requirement.
+#
+# Usage: bash experiments/wave-grid/check.sh
+set -euo pipefail
+
+case "${1:-}" in
+  "") ;;
+  *) echo "usage: check.sh" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+if [ -d "$HOME/.elan/bin" ]; then
+  export PATH="$HOME/.elan/bin:$PATH"
+fi
+
+current=""
+on_exit() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL: ${current:-setup} (exit code $status)" >&2
+  fi
+}
+trap on_exit EXIT
+
+step() {
+  current="$1"
+  echo "==> $1"
+}
+
+# rustc and naga are required too; the self-test of the shared checker, the first step,
+# fails with exit code 127 if either is missing.
+for tool in lake python3; do
+  command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
+done
+
+checker=../../scripts/check-generated.sh
+
+step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
+bash "$checker" self-test out/check-generated-self-test
+
+step "lake build of evident-std alone (std/, Lean core only)"
+(cd ../../std && lake build)
+
+step "lake build of the shared evidentc library alone (repository root, no mathlib)"
+(cd ../.. && lake build)
+
+step "lake exe cache get (mathlib build cache)"
+# The download of the cache tool (leantar) has failed transiently in CI with a short non-archive
+# response; a failed download leaves a broken archive that the next attempt would reuse. Retry
+# up to three times, removing that archive before each retry.
+mathlib_cache="${XDG_CACHE_HOME:-$HOME/.cache}/mathlib"
+for attempt in 1 2 3; do
+  if lake exe cache get; then break; fi
+  if [ "$attempt" = 3 ]; then echo "lake exe cache get failed 3 times" >&2; exit 1; fi
+  rm -f "$mathlib_cache"/leantar-*.tar.gz
+  echo "lake exe cache get failed; retrying in $((attempt * 20))s" >&2
+  sleep $((attempt * 20))
+done
+
+step "lake build (checks the proofs: WaveGrid on Lean core, WaveEnergy on mathlib)"
+lake build
+
+step "axioms of the theorems"
+axioms=$(lake env lean Axioms.lean)
+echo "$axioms"
+if echo "$axioms" | grep -q sorryAx; then
+  echo "a theorem depends on sorryAx" >&2
+  exit 1
+fi
+allowed='propext|Classical.choice|Quot.sound'
+unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
+if [ -n "$unexpected" ]; then
+  echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
+  exit 1
+fi
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 44 ]; then
+  echo "expected axiom reports for 44 theorems" >&2
+  exit 1
+fi
+
+require=stability=proven,program_matches_stencil=proven,indices_in_range=proven,rust_ast_denotes_model=proven,wgsl_ast_denotes_model=proven
+dir=out/default
+gen=(lake exe generate --require "$require")
+
+step "code generation (rust, wesl, vectors, manifest; requires $require)"
+mkdir -p "$dir"
+"${gen[@]}" rust > "$dir/wave_grid.rs"
+"${gen[@]}" wesl > "$dir/wave_grid.wesl"
+"${gen[@]}" vectors > "$dir/vectors.txt"
+"${gen[@]}" manifest > "$dir/manifest.json"
+for f in "$dir/wave_grid.rs" "$dir/wave_grid.wesl" "$dir/vectors.txt" "$dir/manifest.json"; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$dir/manifest.json"
+
+step "rustc compiles the emitted Rust (shared checker, full library build)"
+bash "$checker" rust "$dir" "$dir/wave_grid.rs"
+
+step "naga validates the emitted WESL as WGSL (shared checker)"
+bash "$checker" wgsl "$dir/wave_grid.wesl"
+
+step "Lean reference vectors against a Python implementation"
+python3 check_vectors.py "$dir/vectors.txt"
+
+step "emitted Rust against the Lean reference vectors"
+rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern wave_grid="$dir/libwave_grid.rlib" \
+  -o "$dir/vectors_cpu"
+"./$dir/vectors_cpu" "$dir/vectors.txt"
+
+step "rustc and naga accept the emitted code for other grids and coefficients"
+# n = 3 has a single interior cell; C² = 3/4 makes B negative and β = 3/2 makes D negative,
+# which take the other branches of WaveGrid.addTerm; C² = 1/3 gives literals that are not
+# exact decimals.
+for opts in "--n 3" "--n 4" "--n 5" "--c2 3/4" "--beta 3/2" "--c2 1/3 --beta 1/7"; do
+  sub=out/other/$(echo "$opts" | tr -d '-' | tr ' /' '_-')
+  mkdir -p "$sub"
+  # shellcheck disable=SC2086
+  lake exe generate $opts rust > "$sub/wave_grid.rs"
+  # shellcheck disable=SC2086
+  lake exe generate $opts wesl > "$sub/wave_grid.wesl"
+  bash "$checker" rust "$sub" "$sub/wave_grid.rs"
+  bash "$checker" wgsl "$sub/wave_grid.wesl"
+done
+
+step "the generator refuses C² ≥ 1/2 when stability=proven is required"
+# expect_refusal ARGS...: exit code exactly 1, nothing on standard output, and the unmet
+# requirement stability on standard error. This asserts an expected failure; it does not
+# turn an unmet requirement into a pass.
+expect_refusal() {
+  set +e
+  lake exe generate "$@" > out/refusal.out 2> out/refusal.err
+  local rc=$?
+  set -e
+  cat out/refusal.err
+  if [ "$rc" -ne 1 ] || [ -s out/refusal.out ] \
+    || ! grep -q '^  stability: required proven, actual unknown' out/refusal.err; then
+    echo "generate $* did not refuse with exit code 1 and the unmet claim stability (exit code $rc)" >&2
+    exit 1
+  fi
+}
+expect_refusal --c2 3/4 --require stability=proven rust
+expect_refusal --c2 1/2 --require stability=proven wesl
+expect_refusal --c2 1/2 check stability=proven
+# Controls: a C² just below 1/2 is accepted, and C² = 3/4 generates when nothing is required,
+# so the refusal above comes from the requirement.
+lake exe generate --c2 49/100 --require stability=proven rust > out/edge.rs
+[ -s out/edge.rs ] || { echo "C² = 49/100 generated nothing" >&2; exit 1; }
+lake exe generate --c2 3/4 rust > out/violating.rs
+[ -s out/violating.rs ] || { echo "C² = 3/4 without a requirement generated nothing" >&2; exit 1; }
+echo "refusal: C² = 3/4 and C² = 1/2 refused under stability=proven; C² = 49/100 accepted"
+
+current=""
+echo "All wave-grid checks passed."

@@ -23,6 +23,9 @@ rayleigh = []
 # Builds the binary heat (src/bin/heat.rs), which compiles in the Rust functions that
 # experiments/heat-grid generates into its out/ directory; run-heat.sh runs it.
 heat = []
+# Builds the binary wave (src/bin/wave.rs), which compiles in the Rust function that
+# experiments/wave-grid generates into its out/ directory; run-wave.sh runs it.
+wave = []
 
 [[bin]]
 name = "rayleigh"
@@ -31,3 +34,7 @@ required-features = ["rayleigh"]
 [[bin]]
 name = "heat"
 required-features = ["heat"]
+
+[[bin]]
+name = "wave"
+required-features = ["wave"]

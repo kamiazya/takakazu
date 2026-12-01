@@ -27,6 +27,11 @@ same functions:
 A program whose every access is in range therefore has the same result under every `Oob`;
 `Evidentc.Ir.IndexedProgram.runWith_eq_run` proves this for every checked indexed program.
 
+`OobOf α` is the same for arrays of values of any type `α`, for the arrays of `f32` values of
+`Evidentc.Ir.F32IndexedProgram`, whose values are those of a binary32 interface
+(`Evidentc.Binary32Ops`): `OobOf.load`, `OobOf.store` and their theorems are those of `Oob`.
+For `α = BitVec 32` the two have the same functions; `Oob` is kept for the `u32` programs.
+
 This module depends on Lean core only.
 -/
 
@@ -74,11 +79,45 @@ theorem Oob.store_eq (o : Oob) {a : List (BitVec 32)} {k v : BitVec 32}
     (h : k.toNat < a.length) : o.store a k v = some (a.set k.toNat v) := by
   simp only [Oob.store, if_pos h]
 
+/-- What an access out of range does, for an array of values of type `α`: as `Oob`. -/
+structure OobOf (α : Type) where
+  read : List α → Nat → Option α
+  write : List α → Nat → α → Option (List α)
+
+/-- Every access out of range stops the program. -/
+def OobOf.trap {α : Type} : OobOf α := ⟨fun _ _ => none, fun _ _ _ => none⟩
+
+/-- Element `k` of `a`, or what `o` says when `k` is out of range. -/
+def OobOf.load {α : Type} (o : OobOf α) (a : List α) (k : BitVec 32) : Option α :=
+  if k.toNat < a.length then a[k.toNat]? else o.read a k.toNat
+
+/-- `a` with element `k` replaced by `v`, or what `o` says when `k` is out of range. -/
+def OobOf.store {α : Type} (o : OobOf α) (a : List α) (k : BitVec 32) (v : α) : Option (List α) :=
+  if k.toNat < a.length then some (a.set k.toNat v) else o.write a k.toNat v
+
+theorem OobOf.load_of_lt {α : Type} (o o' : OobOf α) {a : List α} {k : BitVec 32}
+    (h : k.toNat < a.length) : o.load a k = o'.load a k := by
+  simp only [OobOf.load, if_pos h]
+
+theorem OobOf.store_of_lt {α : Type} (o o' : OobOf α) {a : List α} {k : BitVec 32} {v : α}
+    (h : k.toNat < a.length) : o.store a k v = o'.store a k v := by
+  simp only [OobOf.store, if_pos h]
+
+theorem OobOf.load_eq {α : Type} (o : OobOf α) {a : List α} {k : BitVec 32} (h : k.toNat < a.length) :
+    o.load a k = some a[k.toNat] := by
+  simp only [OobOf.load, if_pos h, List.getElem?_eq_getElem h]
+
+theorem OobOf.store_eq {α : Type} (o : OobOf α) {a : List α} {k : BitVec 32} {v : α}
+    (h : k.toNat < a.length) : o.store a k v = some (a.set k.toNat v) := by
+  simp only [OobOf.store, if_pos h]
+
 #guard Oob.trap.load [1, 2] 1 = some 2
 #guard Oob.trap.load [1, 2] 2 = none
 #guard Oob.zeroSkip.load [1, 2] 2 = some 0
 #guard Oob.trap.store [1, 2] 0 7 = some [7, 2]
 #guard Oob.trap.store [1, 2] 2 7 = none
 #guard Oob.zeroSkip.store [1, 2] 2 7 = some [1, 2]
+#guard (OobOf.trap : OobOf Nat).load [1, 2] 2 = none
+#guard (OobOf.trap : OobOf Nat).store [1, 2] 1 7 = some [1, 7]
 
 end Evidentc
