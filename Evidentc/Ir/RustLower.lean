@@ -14,11 +14,13 @@ pub fn NAME(p1: u32, p2: u32) -> u32 {
 }
 ```
 
-`^`, `<<` and `>>` map to the same Rust operator, `+` and `*` to the method calls
+`^`, `<<`, `>>` and `%` map to the same Rust operator, `+` and `*` to the method calls
 `a.wrapping_add(b)` and `a.wrapping_mul(b)`, a rotation to `a.rotate_left(k)`, a literal
-to its value, and a shift or rotation amount `k` to the integer literal `k`. The checked
-lowering requires the left operand of `+`, `*` and a rotation to read a variable, so the
-receiver of every method call has type `u32` (see `Ir.Expr.checked`).
+to its value, and a shift or rotation amount `k` to the integer literal `k`; `select op a b
+t f` maps to the `if` expression `if a op b { t } else { f }`. The checked lowering
+requires the left operand of `+`, `*` and a rotation to read a variable, so the receiver of
+every method call has type `u32`, and the divisor of every `%` to be non-zero
+(`Ir.Expr.nonZero`), so no `%` panics (see `Ir.Expr.checked`).
 
 `Ir.Program.toRust_eval` proves that, for every checked program and every list of
 arguments, the Rust AST returns what the IR program returns (both `none` included).
@@ -75,6 +77,14 @@ lowering and its theorems.
 
 namespace Evidentc
 
+def Ir.CmpOp.toRust : Ir.CmpOp → Rust.CmpOp
+  | .eq => .eq
+  | .lt => .lt
+
+theorem Ir.CmpOp.apply_toRust (op : Ir.CmpOp) (x y : BitVec 32) :
+    op.toRust.apply x y = op.apply x y := by
+  cases op <;> rfl
+
 def Ir.Expr.toRust : Ir.Expr → Rust.Expr
   | .var n => .var n
   | .lit v => .lit v.toNat
@@ -84,6 +94,8 @@ def Ir.Expr.toRust : Ir.Expr → Rust.Expr
   | .add a b => .method .wrappingAdd a.toRust b.toRust
   | .mul a b => .method .wrappingMul a.toRust b.toRust
   | .rotl a k => .method .rotateLeft a.toRust (.lit k)
+  | .rem a b => .bin .rem a.toRust b.toRust
+  | .select op a b t f => .ifElse op.toRust a.toRust b.toRust t.toRust f.toRust
 
 def Ir.Stmt.toRust : Ir.Stmt → Rust.Stmt
   | .decl n e => .letMut n e.toRust
@@ -113,8 +125,10 @@ theorem Ir.set_toRust (env : Rust.Env) (n : String) (w : BitVec 32) :
 
 theorem Ir.Expr.hasVar_toRust : ∀ e : Ir.Expr, e.toRust.hasVar = e.hasVar
   | .var _ | .lit _ => rfl
-  | .xor a b | .add a b | .mul a b => by
+  | .xor a b | .add a b | .mul a b | .rem a b => by
     simp only [Ir.Expr.toRust, Rust.Expr.hasVar, Ir.Expr.hasVar, a.hasVar_toRust, b.hasVar_toRust]
+  | .select _ _ _ t f => by
+    simp only [Ir.Expr.toRust, Rust.Expr.hasVar, Ir.Expr.hasVar, t.hasVar_toRust, f.hasVar_toRust]
   | .shl a _ | .shr a _ | .rotl a _ => by
     simp only [Ir.Expr.toRust, Rust.Expr.hasVar, Ir.Expr.hasVar, a.hasVar_toRust, Bool.or_false]
 
@@ -172,6 +186,24 @@ theorem Ir.Expr.toRust_eval (env : Ir.Env) :
       show (if (BitVec.ofNat 32 k).toNat < 32 then some (x.rotateLeft (BitVec.ofNat 32 k).toNat)
         else none) = some (x.rotateLeft k)
       rw [Ir.shiftAmount k h.1.1.2, if_pos h.1.1.2]
+  | .rem a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.toRust_eval env h.1.2,
+      b.toRust_eval env h.2]
+    cases ha : Ir.Expr.eval env a with
+    | none => rfl
+    | some x =>
+      cases hb : Ir.Expr.eval env b with
+      | none => rfl
+      | some y =>
+        have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y h.1.1 hb
+        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        rw [if_neg hy]
+  | .select op a b t f, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.toRust_eval env h.1.1.1,
+      b.toRust_eval env h.1.1.2, t.toRust_eval env h.1.2, f.toRust_eval env h.2,
+      Ir.CmpOp.apply_toRust]
 
 theorem Ir.Stmt.toRust_exec (env : Ir.Env) (s : Ir.Stmt) (h : s.expr.checked = true) :
     Rust.Stmt.exec env s.toRust = Ir.Stmt.exec env s := by
@@ -197,7 +229,7 @@ theorem Ir.execStmts_toRust (ss : List Ir.Stmt) (h : ∀ s ∈ ss, s.expr.checke
 IR program returns. -/
 theorem Ir.Program.toRust_eval (name : String) (p : Ir.Program) (h : p.checked = true)
     (args : List (BitVec 32)) : (p.toRust name).eval args = p.eval args := by
-  simp only [Ir.Program.checked, Bool.and_eq_true, List.all_eq_true] at h
+  have h := Ir.Program.checked_parts h
   simp only [Rust.U32FnDef.eval, Ir.Program.eval, Ir.Program.toRust]
   split
   · show (Rust.execStmts (Ir.paramEnv p.params args) _ >>= _) = _

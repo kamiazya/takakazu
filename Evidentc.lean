@@ -50,7 +50,8 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.ContractTarget`: how each predicate of the contract language
   (`EvidentStd.StatePred`) is represented in Rust and in WGSL;
 * `Evidentc.Ir` (namespace `Evidentc.Ir`): a straight-line IR over several `u32`
-  variables (`^`, `<<` and `>>` by constants, wrapping `+` and `*`, rotations), its
+  variables (`^`, `<<` and `>>` by constants, wrapping `+` and `*`, rotations, `%` by a
+  divisor proven non-zero, and `select` on an unsigned comparison `==` or `<`), its
   `BitVec 32` semantics, and `Ir.Program.checked`; programs with several result words
   (`Ir.ArrayProgram`), with `Ir.ArrayProgram.checked` and, for a state update,
   `Ir.ArrayProgram.inPlaceChecked`; and programs with an `f32` result

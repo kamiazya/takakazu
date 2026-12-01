@@ -15,18 +15,26 @@
 #   check-generated.sh wgsl-shift32 OUT_DIR FILE...
 #       Copy each file to OUT_DIR/<stem>_shift32.wgsl with its first `<< Nu` replaced by
 #       `<< 32u`, and require that naga rejects the copy (Shift amount exceeds the bit width).
+#   check-generated.sh rust-rem0 OUT_DIR FILE.rs...
+#       Copy each file to OUT_DIR/<stem>_rem0.rs with its first ` % ` outside a comment line
+#       replaced by ` % 0 * `, which makes the divisor of that remainder the constant 0, and
+#       require that the rust mode rejects the copy through rustc's unconditional_panic lint.
+#   check-generated.sh wgsl-rem0 OUT_DIR FILE...
+#       Copy each file to OUT_DIR/<stem>_rem0.wgsl with its first ` % ` outside a comment
+#       line replaced by ` % 0u * `, and require that naga rejects the copy (Division by zero).
 #   check-generated.sh self-test OUT_DIR
 #       Check this script on fixtures written to OUT_DIR: a u32 shift by 31 passes and a
-#       u32 shift by 32 is rejected, in Rust and in WGSL; and each mode fails with exit
+#       u32 shift by 32 is rejected, and a u32 remainder by a non-zero divisor passes and one
+#       by the constant 0 is rejected, in Rust and in WGSL; and each mode fails with exit
 #       code 127 when rustc or naga is not on PATH.
 #
 # Exit code 0 means every file passed. A missing tool is an error (exit code 127), never a
 # skipped check. Requires rustc (rust modes) and naga-cli (wgsl modes); GNU sed for the
-# shift32 modes.
+# shift32 and rem0 modes.
 set -euo pipefail
 
 usage() {
-  sed -n '6,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '6,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -141,6 +149,48 @@ case "$mode" in
     done
     ;;
 
+  rust-rem0)
+    [ "$#" -ge 2 ] || usage
+    require rustc sed grep
+    out="$1"; shift
+    mkdir -p "$out"
+    for f in "$@"; do
+      stem=$(stem_of "$f")
+      variant="$out/${stem}_rem0.rs"
+      sed -E '\#^[[:space:]]*//#b; 0,/ % /s// % 0 * /' "$f" > "$variant"
+      grep -q ' % 0 \* ' "$variant" \
+        || { echo "check-generated.sh: could not build the remainder-by-0 variant: no ' % ' in $f" >&2; exit 1; }
+      set +e
+      rust_build "$out" "$variant" > "$variant.log" 2>&1
+      rc=$?
+      set -e
+      expect_reject "$rc" "$variant.log" 'unconditional_panic' \
+        "$variant (rustc should deny a u32 remainder by the constant 0)"
+      echo "$f with % 0: rejected by rustc (unconditional_panic)"
+    done
+    ;;
+
+  wgsl-rem0)
+    [ "$#" -ge 2 ] || usage
+    require naga sed grep
+    out="$1"; shift
+    mkdir -p "$out"
+    for f in "$@"; do
+      stem=$(stem_of "$f")
+      variant="$out/${stem}_rem0.wgsl"
+      sed -E '\#^[[:space:]]*//#b; 0,/ % /s// % 0u * /' "$f" > "$variant"
+      grep -q ' % 0u \* ' "$variant" \
+        || { echo "check-generated.sh: could not build the remainder-by-0 variant: no ' % ' in $f" >&2; exit 1; }
+      set +e
+      wgsl_validate "$variant" > "$variant.log" 2>&1
+      rc=$?
+      set -e
+      expect_reject "$rc" "$variant.log" 'Division by zero' \
+        "$variant (naga should reject a u32 remainder by the constant 0u)"
+      echo "$f with % 0u: rejected by naga (Division by zero)"
+    done
+    ;;
+
   self-test)
     [ "$#" -eq 1 ] || usage
     require rustc naga sed grep mkdir rm
@@ -165,12 +215,28 @@ fn fixture_step(state: u32) -> u32 {
 }
 EOF
 
-    # Positive controls: the fixtures pass, so a rejection below is caused by the shift amount.
-    "$BASH" "$self" rust "$out" "$out/fixture_shift.rs"
-    "$BASH" "$self" wgsl "$out/fixture_shift.wesl"
-    # Negative tests: the same fixtures with the shift amount 32 are rejected.
+    # Fixtures with a u32 remainder by a non-zero divisor, in the form the generators emit.
+    cat > "$out/fixture_rem.rs" <<'EOF'
+pub fn fixture_rem(r: u32, b: u32) -> u32 {
+    r % (if b == 0 { 1 } else { b })
+}
+EOF
+    cat > "$out/fixture_rem.wesl" <<'EOF'
+fn fixture_rem(r: u32, b: u32) -> u32 {
+    return r % select(b, 1u, b == 0u);
+}
+EOF
+
+    # Positive controls: the fixtures pass, so a rejection below is caused by the shift amount
+    # or the divisor.
+    "$BASH" "$self" rust "$out" "$out/fixture_shift.rs" "$out/fixture_rem.rs"
+    "$BASH" "$self" wgsl "$out/fixture_shift.wesl" "$out/fixture_rem.wesl"
+    # Negative tests: the same fixtures with the shift amount 32, or the divisor 0, are
+    # rejected.
     "$BASH" "$self" rust-shift32 "$out" "$out/fixture_shift.rs"
     "$BASH" "$self" wgsl-shift32 "$out" "$out/fixture_shift.wesl"
+    "$BASH" "$self" rust-rem0 "$out" "$out/fixture_rem.rs"
+    "$BASH" "$self" wgsl-rem0 "$out" "$out/fixture_rem.wesl"
 
     # A missing tool is an error with exit code 127 and a message, not a skipped check.
     expect_missing() {
@@ -191,6 +257,8 @@ EOF
     expect_missing naga wgsl "$out/fixture_shift.wesl"
     expect_missing rustc rust-shift32 "$out" "$out/fixture_shift.rs"
     expect_missing naga wgsl-shift32 "$out" "$out/fixture_shift.wesl"
+    expect_missing rustc rust-rem0 "$out" "$out/fixture_rem.rs"
+    expect_missing naga wgsl-rem0 "$out" "$out/fixture_rem.wesl"
 
     echo "check-generated.sh self-test passed"
     ;;
