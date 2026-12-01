@@ -14,8 +14,10 @@ it does not parse or print WESL text.
 * A module is identified by its path `<domain>/<model>` (`ModPath`), the file
   `<domain>/<model>.wesl` of the package.
 * A module has declarations (`Decl`): a kind (`DeclKind`), a name, the names its body
-  refers to, and, for a function in the `u32` subset of the WGSL AST, its AST
-  (`Evidentc.Wgsl.U32FnDef`).
+  refers to, and, for a function of the WGSL AST, its AST (`FnBody`): a function in the
+  `u32` subset (`Evidentc.Wgsl.U32FnDef`), a function that returns an array of `u32` words
+  (`Evidentc.Wgsl.ArrayFnDef`), or one that updates an array through a pointer
+  (`Evidentc.Wgsl.InPlaceFnDef`).
 * A module has imports (`Import`): an item import of a fully qualified name (module path
   and declaration name), which binds the declaration name in the module, or a wildcard
   import of a module.
@@ -68,21 +70,22 @@ Theorems:
   result resolves to a declaration in the result, and the names in the result are
   distinct;
 * `link_eval` and `strip_eval`: whenever linking succeeds, a kept function evaluated by
-  its linked name in the stripped result (`evalFn`) returns what its AST returns under
-  `Evidentc.Wgsl.U32FnDef.eval`, and what it returns in the unstripped linked package
-  (`Package.linkAll`).
+  its linked name in the stripped result (`evalFn`) returns what its AST returns
+  (`FnBody.eval`: `Evidentc.Wgsl.U32FnDef.eval` as a one-word list,
+  `Evidentc.Wgsl.ArrayFnDef.eval`, or the words `Evidentc.Wgsl.InPlaceFnDef.run` leaves in
+  the array), and what it returns in the unstripped linked package (`Package.linkAll`).
 
 ## The packages Evident emits
 
 `Package.ofKernels` turns a list of modules, each a path and a list of functions without
-references (`KernelFn`: a name, and an AST when the function is in the `u32` subset), into a
-package; `ofKernels_layout` proves it satisfies the rule when the paths are distinct and
+references (`KernelFn`: a name, and its AST), into a package; `ofKernels_layout` proves it satisfies the rule when the paths are distinct and
 the function names in each module are distinct.
 `emittedPackage` is the package of the kernels the generators emit: the xorshift32 step in
 `random/xorshift32`, the chip word and the state after 32 steps in `random/chip_word`,
 the xoshiro128++ and xoshiro128** output functions in `random/xoshiro128_output`, the
 xoshiro128 state update in `random/xoshiro128_state` (two functions with several result
-words, which have no AST in this model), and the CRC-16 in `checksum/crc16_ccitt_false`. `emittedPackage_layout` proves that it
+words: one returns an array, one updates an array in place), and the CRC-16 in
+`checksum/crc16_ccitt_false`. `emittedPackage_layout` proves that it
 satisfies the rule for every function body. The generators print each kernel as WESL
 text from the same ASTs; that the printed files are the modules of this package (paths,
 names, no imports) is not proven here.
@@ -96,12 +99,9 @@ names, no imports) is not proven here.
   only needs some injective renaming.
 * The WGSL AST semantics has no calls between functions, and a function body reads only
   its parameters and local variables (a module-scope `const` it names has no value). So
-  the value theorems cover the call-free `u32` fragment: there, a
-  function's value does not depend on other declarations, and the theorems show that
-  linking finds the same function under its linked name. A function with several result
-  words (an array result, or an update through a pointer) has no AST in a declaration, so
-  these theorems do not cover it; its value is covered by the lowering theorems of the IR
-  alone. When the AST gains calls,
+  the value theorems cover call-free functions: there, a function's value does not depend
+  on other declarations, and the theorems show that linking finds the same function under
+  its linked name. When the AST gains calls,
   `strip_eval` has to be restated over an environment of functions.
 * Left out compared with the WESL specification: `package::`, `super::` and external
   package roots in import paths, `as` aliases, import collections (`import a::{b, c}`),
@@ -120,7 +120,7 @@ This module depends on Lean core and on `Evidentc.Target.Wgsl` only.
 
 namespace Evidentc.Wesl
 
-open Evidentc.Wgsl (U32FnDef FnDef)
+open Evidentc.Wgsl (U32FnDef FnDef ArrayFnDef InPlaceFnDef)
 
 /-! ## The package model -/
 
@@ -153,13 +153,44 @@ def DeclKind.allowed : DeclKind → Bool
   | .fn | .struct | .const | .alias => true
   | .varBinding | .entryPoint | .override => false
 
+/-- The AST of a function: in the `u32` subset, or with several result words, returned as an
+array or stored back into an array through a pointer. -/
+inductive FnBody where
+  | u32 (f : U32FnDef)
+  | array (f : ArrayFnDef)
+  | inPlace (f : InPlaceFnDef)
+  deriving Repr, DecidableEq
+
+/-- The name inside the AST. -/
+def FnBody.name : FnBody → String
+  | .u32 f | .array f | .inPlace f => f.name
+
+/-- The AST with the name `n`. -/
+def FnBody.withName (n : String) : FnBody → FnBody
+  | .u32 f => .u32 { f with name := n }
+  | .array f => .array { f with name := n }
+  | .inPlace f => .inPlace { f with name := n }
+
+/-- The words a function returns on `args`: the value of a `u32` function as one word, the
+words of a returned array, or, for an update in place, the words it leaves in an array that
+holds `args`. -/
+def FnBody.eval : FnBody → List (BitVec 32) → Option (List (BitVec 32))
+  | .u32 f, args => (f.eval args).map ([·])
+  | .array f, args => f.eval args
+  | .inPlace f, s => f.run s
+
+/-- The name inside the AST does not change its value. -/
+theorem FnBody.eval_withName (n : String) (b : FnBody) (args : List (BitVec 32)) :
+    (b.withName n).eval args = b.eval args := by
+  cases b <;> rfl
+
 /-- A declaration: its kind, its name, the names its body refers to (unqualified, resolved
-in its module), and its AST if it is a function in the `u32` subset. -/
+in its module), and its AST if it is a function. -/
 structure Decl where
   kind : DeclKind
   name : String
   refs : List String
-  body : Option U32FnDef := none
+  body : Option FnBody := none
   deriving Repr, DecidableEq
 
 inductive Import where
@@ -644,7 +675,7 @@ def Package.linkDecl (pkg : Package) (q : QName) : Option Decl :=
   (pkg.decl? q).map fun p =>
     { kind := p.2.kind, name := q.mangle,
       refs := p.2.refs.filterMap fun r => (p.1.resolve r).map QName.mangle,
-      body := p.2.body.map fun f => { f with name := q.mangle } }
+      body := p.2.body.map (·.withName q.mangle) }
 
 /-- Link the entry that imports `entry`: the kept declarations, renamed. -/
 def Package.link (pkg : Package) (entry : List QName) : Option (List Decl) :=
@@ -655,16 +686,16 @@ def Package.link (pkg : Package) (entry : List QName) : Option (List Decl) :=
 /-- Every declaration of the package, renamed, without stripping. -/
 def Package.linkAll (pkg : Package) : List Decl := pkg.qnames.filterMap pkg.linkDecl
 
-/-- The value of the function named `name` in a linked declaration list, under the
-semantics of the `u32` subset of the WGSL AST. -/
-def evalFn (ds : List Decl) (name : String) (args : List (BitVec 32)) : Option (BitVec 32) :=
+/-- The words of the function named `name` in a linked declaration list (`FnBody.eval`). -/
+def evalFn (ds : List Decl) (name : String) (args : List (BitVec 32)) :
+    Option (List (BitVec 32)) :=
   (ds.find? fun d => decide (d.name = name)).bind fun d => d.body.bind (·.eval args)
 
 theorem Package.linkDecl_spec {pkg : Package} {q : QName} {D : Decl}
     (h : pkg.linkDecl q = some D) : ∃ m d, pkg.decl? q = some (m, d) ∧
       D = { kind := d.kind, name := q.mangle,
             refs := d.refs.filterMap fun r => (m.resolve r).map QName.mangle,
-            body := d.body.map fun f => { f with name := q.mangle } } := by
+            body := d.body.map (·.withName q.mangle) } := by
   simp only [Package.linkDecl, Option.map_eq_some'] at h
   obtain ⟨⟨m, d⟩, h1, rfl⟩ := h
   exact ⟨m, d, h1, rfl⟩
@@ -825,11 +856,13 @@ theorem evalFn_linkDecl (pkg : Package) {q : QName} {m : Module} {d : Decl}
   cases hd'
   unfold evalFn
   rw [e, Option.some_bind]
-  cases d.body <;> rfl
+  cases d.body with
+  | none => rfl
+  | some b => exact b.eval_withName q.mangle args
 
 /-- Stripping and renaming do not change the value of a kept function: evaluated by its
 linked name in the result of a successful link, a reachable function returns what its AST
-returns under `Evidentc.Wgsl.U32FnDef.eval`. -/
+returns (`FnBody.eval`). -/
 theorem link_eval {pkg : Package} {entry : List QName} {ds : List Decl}
     (h : pkg.link entry = some ds) {q : QName} (hr : pkg.Reachable entry q) {m : Module}
     {d : Decl} (hd : pkg.decl? q = some (m, d)) (args : List (BitVec 32)) :
@@ -914,18 +947,22 @@ theorem link_standalone {pkg : Package} (hl : Layout pkg) {m : Module} (hm : m �
 
 /-! ## The packages Evident emits -/
 
-/-- A function of a kernel module: its name, and its AST when it is in the `u32` subset of
-the WGSL AST. A function outside that subset, such as one that returns an array or updates an
-array through a pointer, has no AST here, so the value theorems of linking (`link_eval`,
-`strip_eval`) say nothing about it; the layout rule and the other linking theorems hold for
-it as for any declaration. -/
+/-- A function of a kernel module: its name, and its AST. A function without an AST is a
+declaration that the value theorems of linking (`link_eval`, `strip_eval`) say nothing
+about; the layout rule and the other linking theorems hold for it as for any declaration. -/
 structure KernelFn where
   name : String
-  body : Option U32FnDef := none
+  body : Option FnBody := none
   deriving Repr, DecidableEq
 
 /-- A function in the `u32` subset, with its AST. -/
-def KernelFn.ofU32 (f : U32FnDef) : KernelFn := ⟨f.name, some f⟩
+def KernelFn.ofU32 (f : U32FnDef) : KernelFn := ⟨f.name, some (.u32 f)⟩
+
+/-- A function that returns an array, with its AST. -/
+def KernelFn.ofArray (f : ArrayFnDef) : KernelFn := ⟨f.name, some (.array f)⟩
+
+/-- A function that updates an array through a pointer, with its AST. -/
+def KernelFn.ofInPlace (f : InPlaceFnDef) : KernelFn := ⟨f.name, some (.inPlace f)⟩
 
 /-- A function without references to other declarations. -/
 def fnDecl (f : KernelFn) : Decl := { kind := .fn, name := f.name, refs := [], body := f.body }
@@ -990,33 +1027,35 @@ next state and as an update in place (`random/xoshiro128_state`), and CRC-16/CCI
 a magic and an id (`checksum/crc16_ccitt_false`). Each declaration gets the name its
 generator prints; the generators' ASTs already carry these names (`xorshift32_step`,
 `xorshift32_chip_word`, `xorshift32_state32`, `xoshiro128pp_output`, `xoshiro128ss_output`,
-`crc16_ccitt_false_magic_id`), which this library does not check. The two functions of
+`xoshiro128_next`, `xoshiro128_advance`, `crc16_ccitt_false_magic_id`), which this library
+does not check. The two functions of
 `random/xoshiro128_state` (`xoshiro128_next`, `xoshiro128_advance`) return an array and
-update an array through a pointer, so they are outside the `u32` subset and have no AST here
-(`KernelFn`). -/
-def emittedPackage (step : FnDef) (chipWord state32 plusPlus starStar crc : U32FnDef) :
-    Package :=
+update an array through a pointer. -/
+def emittedPackage (step : FnDef) (chipWord state32 plusPlus starStar : U32FnDef)
+    (next : ArrayFnDef) (advance : InPlaceFnDef) (crc : U32FnDef) : Package :=
   .ofKernels [
     (⟨"random", "xorshift32"⟩, [.ofU32 { (fnDefToU32 step) with name := "xorshift32_step" }]),
     (⟨"random", "chip_word"⟩, [.ofU32 { chipWord with name := "xorshift32_chip_word" },
       .ofU32 { state32 with name := "xorshift32_state32" }]),
     (⟨"random", "xoshiro128_output"⟩, [.ofU32 { plusPlus with name := "xoshiro128pp_output" },
       .ofU32 { starStar with name := "xoshiro128ss_output" }]),
-    (⟨"random", "xoshiro128_state"⟩, [{ name := "xoshiro128_next" },
-      { name := "xoshiro128_advance" }]),
+    (⟨"random", "xoshiro128_state"⟩, [.ofArray { next with name := "xoshiro128_next" },
+      .ofInPlace { advance with name := "xoshiro128_advance" }]),
     (⟨"checksum", "crc16_ccitt_false"⟩,
       [.ofU32 { crc with name := "crc16_ccitt_false_magic_id" }])]
 
 /-- The emitted package satisfies the layout rule, whatever the function bodies. -/
-theorem emittedPackage_layout (step : FnDef) (chipWord state32 plusPlus starStar crc : U32FnDef) :
-    Layout (emittedPackage step chipWord state32 plusPlus starStar crc) := by
+theorem emittedPackage_layout (step : FnDef) (chipWord state32 plusPlus starStar : U32FnDef)
+    (next : ArrayFnDef) (advance : InPlaceFnDef) (crc : U32FnDef) :
+    Layout (emittedPackage step chipWord state32 plusPlus starStar next advance crc) := by
   apply ofKernels_layout
   · simp only [List.map_cons, List.map_nil]
     decide
   · intro k hk
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
     rcases hk with rfl | rfl | rfl | rfl | rfl <;>
-      simp only [List.map_cons, List.map_nil, KernelFn.ofU32] <;> decide
+      simp only [List.map_cons, List.map_nil, KernelFn.ofU32, KernelFn.ofArray,
+        KernelFn.ofInPlace] <;> decide
 
 /-! ## Tests -/
 
@@ -1028,7 +1067,7 @@ private def modA : Module :=
 
 private def modB : Module :=
   { path := ⟨"d", "b"⟩,
-    decls := [{ kind := .fn, name := "g", refs := [], body := some testFn },
+    decls := [{ kind := .fn, name := "g", refs := [], body := some (.u32 testFn) },
       { kind := .const, name := "unused", refs := [] }],
     imports := [], exports := ["g"] }
 
@@ -1043,6 +1082,15 @@ private def modB : Module :=
 -- Linking `d/a::f` keeps `f` and `g`, strips `unused`, and renames the reference.
 #guard (Package.link ⟨[modA, modB]⟩ [⟨⟨"d", "a"⟩, "f"⟩]).map (·.map fun d => (d.name, d.refs)) =
   some [("d_0b_0g", []), ("d_0a_0f", ["d_0b_0g"])]
-#guard evalFn ((Package.link ⟨[modA, modB]⟩ [⟨⟨"d", "b"⟩, "g"⟩]).getD []) "d_0b_0g" [7] = some 7
+#guard evalFn ((Package.link ⟨[modA, modB]⟩ [⟨⟨"d", "b"⟩, "g"⟩]).getD []) "d_0b_0g" [7] = some [7]
+-- A function with several result words keeps its value under its linked name.
+private def swapFn : InPlaceFnDef := ⟨"g", "s", ["a", "b"], [], [.var "b", .var "a"]⟩
+
+private def modC : Module :=
+  { path := ⟨"d", "c"⟩,
+    decls := [{ kind := .fn, name := "g", refs := [], body := some (.inPlace swapFn) }],
+    imports := [], exports := ["g"] }
+
+#guard evalFn ((Package.link ⟨[modC]⟩ [⟨⟨"d", "c"⟩, "g"⟩]).getD []) "d_0c_0g" [1, 2] = some [2, 1]
 
 end Evidentc.Wesl
