@@ -328,31 +328,51 @@ def F32Program.declNamesFresh (p : F32Program) : Bool :=
   decide p.declNames.Nodup &&
     p.declNames.all fun n => !(p.params.map (·.1)).contains n && !(p.body.map (·.name)).contains n
 
+/-- The expression reads the `f32` variable `n`. -/
+def FExpr.reads (n : String) : FExpr → Bool
+  | .var m => m == n
+  | .lit _ _ | .ofU32 _ => false
+  | .add a b | .sub a b | .mul a b | .div a b => a.reads n || b.reads n
+
+/-- Every declaration of `ds` is read by a later declaration or by the result `r`. -/
+def declsRead (r : FExpr) : List (String × FExpr) → Bool
+  | [] => true
+  | (n, _) :: ds => (ds.any (·.2.reads n) || r.reads n) && declsRead r ds
+
+/-- Every `f32` declaration is read by a later declaration or by the result. -/
+def F32Program.declsUsed (p : F32Program) : Bool :=
+  declsRead p.result p.decls
+
 /-- Every statement is checked (`Expr.checked`), no statement names an `f32` parameter,
-every declaration and the result are `FExpr.checked`, and the declaration names are fresh
-(`declNamesFresh`).
+every declaration and the result are `FExpr.checked`, the declaration names are fresh
+(`declNamesFresh`), and every declaration is read by a later declaration or by the result
+(`declsUsed`).
 
 The rules on names are for Rust and WGSL, where names of both types share one scope, unlike
 the IR, where the environments are separate: a `u32` declaration with the name of an `f32`
 parameter, or an `f32` declaration with the name of a `u32` variable, would shadow it there.
 WGSL also rejects a second declaration of a name in the function's scope, which a
 declaration with the name of a parameter or of another declaration would be (naga 30.0.2
-reports a redefinition for both). -/
+reports a redefinition for both).
+
+The rule on reads is for Rust: a `let` that nothing reads draws rustc's `unused_variables`
+lint, which `-D warnings` makes an error. Parameters and `u32` statements that nothing reads
+draw the same lint and are not rejected here. -/
 def F32Program.checked (p : F32Program) : Bool :=
   p.body.all (fun s => s.expr.checked && !p.f32Params.contains s.name) &&
-    p.decls.all (·.2.checked) && p.declNamesFresh && p.result.checked
+    p.decls.all (·.2.checked) && p.declNamesFresh && p.declsUsed && p.result.checked
 
 theorem F32Program.checked_body {p : F32Program} (h : p.checked = true) :
     ∀ s ∈ p.body, s.expr.checked = true := fun s hs => by
   simp only [F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
-  have := h.1.1.1 s hs
+  have := h.1.1.1.1 s hs
   simp only [Bool.and_eq_true] at this
   exact this.1
 
 theorem F32Program.checked_decls {p : F32Program} (h : p.checked = true) :
     ∀ d ∈ p.decls, d.2.checked = true := by
   simp only [F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
-  exact h.1.1.2
+  exact h.1.1.1.2
 
 theorem F32Program.checked_result {p : F32Program} (h : p.checked = true) :
     p.result.checked = true := by
@@ -364,7 +384,8 @@ def F32Program.uncheckedMessage : String :=
   Program.uncheckedMessage ++ ", or an f32 literal has more than 20 digits or exceeds the " ++
   "largest finite f32, or an f32 +, -, *, / has no variable in either operand, or a " ++
   "conversion to f32 has no variable, or a statement names an f32 parameter, or an f32 " ++
-  "declaration names a parameter, a u32 statement or another f32 declaration"
+  "declaration names a parameter, a u32 statement or another f32 declaration, or an f32 " ++
+  "declaration is read by neither a later declaration nor the result"
 
 #guard (F32Program.mk [("x", .u32)] [] [] (.mul (.ofU32 (.shr (.var "x") 8)) (.lit 59604644775390625 24))).eval
   [.inl 0xFFFFFFFF] = some 0x3F7FFFFF
@@ -396,7 +417,15 @@ def F32Program.uncheckedMessage : String :=
 #guard (F32Program.mk [("a", .u32), ("w", .f32)] [.decl "t" (.var "a")] [("t", .var "w")]
   (.var "t")).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [("x", .var "w"), ("x", .var "w")] (.var "x")).checked = false
--- A declaration is checked like the result.
-#guard (F32Program.mk [("w", .f32)] [] [("x", .mul (.lit 2 0) (.lit 3 0))] (.var "w")).checked = false
+-- Every declaration is read by a later declaration or by the result.
+#guard (F32Program.mk [("w", .f32)] [] [("x", .div (.var "w") (.lit 10000 1))]
+  (.mul (.var "w") (.var "w"))).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [("x", .div (.var "w") (.lit 10000 1)),
+  ("y", .mul (.var "x") (.var "x"))] (.mul (.var "x") (.var "w"))).checked = false
+-- A declaration is checked like the result (here it is read, so only its check fails).
+#guard (F32Program.mk [("w", .f32)] [] [("x", .mul (.lit 2 0) (.lit 3 0))]
+  (.mul (.var "x") (.var "w"))).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [("x", .mul (.lit 2 0) (.var "w"))]
+  (.mul (.var "x") (.var "w"))).checked = true
 
 end Evidentc.Ir
