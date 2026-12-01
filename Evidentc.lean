@@ -5,11 +5,13 @@ import Evidentc.Report
 import Evidentc.Fingerprint
 import Evidentc.Template
 import Evidentc.Target.Binary32
+import Evidentc.Target.Loop
 import Evidentc.Target.Rust
 import Evidentc.Target.Wgsl
 import Evidentc.Target.WgslPredeclared
 import Evidentc.ContractTarget
 import Evidentc.Ir
+import Evidentc.Ir.Loop
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
 import Evidentc.Wesl.Package
@@ -38,6 +40,9 @@ final public name is chosen). It holds what generators share regardless of their
   every rounding function that keeps representable values (`Binary32.KeepsRepresentable`,
   `Binary32.mulWith_eq_of_exact` and its siblings); and the text
   of decimal literals;
+* `Evidentc.Target.Loop`: the iteration of a step a constant number of times by structural
+  recursion on the count (`forRange`) and the block scope of a loop body (`dropScope`), which
+  the semantics of the IR and of both target ASTs share;
 * `Evidentc.Target.Rust` (namespace `Evidentc.Rust`): a Rust AST for small `u32` and
   `f32` subsets, their semantics (on `BitVec 32`, and on any `Binary32Ops`) and its
   printer;
@@ -49,15 +54,20 @@ final public name is chosen). It holds what generators share regardless of their
   names of parameters and declarations;
 * `Evidentc.ContractTarget`: how each predicate of the contract language
   (`EvidentStd.StatePred`) is represented in Rust and in WGSL;
-* `Evidentc.Ir` (namespace `Evidentc.Ir`): a straight-line IR over several `u32`
-  variables (`^`, `<<` and `>>` by constants, wrapping `+` and `*`, rotations, `%` by a
-  divisor proven non-zero, and `select` on an unsigned comparison `==` or `<`), its
+* `Evidentc.Ir` (namespace `Evidentc.Ir`): an IR over several `u32` variables (`^`, `<<`
+  and `>>` by constants, wrapping `+` and `*`, rotations, `%` by a divisor proven non-zero,
+  and `select` on an unsigned comparison `==` or `<`), with the constant-bound loop
+  `for i in 0..N { ... }` (a literal `N`, no `break`, a readable `u32` counter, block-scoped
+  declarations), its
   `BitVec 32` semantics, and `Ir.Program.checked`; programs with several result words
   (`Ir.ArrayProgram`), with `Ir.ArrayProgram.checked` and, for a state update,
   `Ir.ArrayProgram.inPlaceChecked`; and programs with an `f32` result
   (`Ir.F32Program`: `f32` `+`, `-`, `*`, `/`, decimal literals, the conversion from
   `u32`, and `f32` declarations, each evaluated once), whose semantics is `Binary32.rne`,
   with `Ir.F32Program.checked`;
+* `Evidentc.Ir.Loop`: a loop of assignments is its body unrolled, with the counter replaced
+  by each value (`Ir.Stmt.exec_loop_unroll`), and a loop whose body does not read the
+  counter is the body repeated (`Ir.unroll_of_not_reads`);
 * `Evidentc.Ir.RustLower` and `Evidentc.Ir.WgslLower`: its lowerings to the Rust and WGSL
   ASTs, proven to preserve the value of every checked program on every list of arguments
   (`Ir.Program.toRust_eval`, `Ir.Program.toWgsl_eval`; for programs with several result

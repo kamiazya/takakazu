@@ -10,6 +10,9 @@ A program becomes one WGSL function (`Evidentc.Wgsl.U32FnDef`):
 fn NAME(p1: u32, p2: u32) -> u32 {
     var v = e;   -- Ir.Stmt.decl
     v = e;       -- Ir.Stmt.assign
+    for (var i = 0u; i < Nu; i++) {   -- Ir.Stmt.loop
+        ...
+    }
     return result;
 }
 ```
@@ -18,7 +21,10 @@ fn NAME(p1: u32, p2: u32) -> u32 {
 wrap), a literal to a `u32` literal such as `65535u`, and a shift amount `k` to the `u32`
 literal `ku`. `select op a b t f` maps to the built-in function call `select(f, t, a op b)`,
 whose second argument is the value when the condition holds (§ 17.3.3 select of the WGSL
-specification); the checked lowering requires the divisor of every `%` to be non-zero
+specification), and `loop i n body` to `for (var i = 0u; i < nu; i++) { body }` (see
+`Evidentc.Wgsl` for its semantics, which needs a count below `2^32` and a body that does not
+declare `i`, as `Ir.Stmt.checked` requires, and for why such a loop keeps control flow
+uniform, § 15.2 Uniformity); the checked lowering requires the divisor of every `%` to be non-zero
 (`Ir.Expr.nonZero`), so no `%` by zero, which WGSL makes a shader-creation error for a
 constant divisor and `0` otherwise, arises. WGSL has no rotation operator; a rotation of `a` left by `k` becomes
 `(a << ku) ^ (a >> (32 - k)u)`, which equals it when `0 < k < 32`
@@ -124,9 +130,39 @@ def Ir.Expr.toWgsl : Ir.Expr → Wgsl.Expr
   | .rem a b => .bin .rem a.toWgsl b.toWgsl
   | .select op a b t f => .select op.toWgsl a.toWgsl b.toWgsl t.toWgsl f.toWgsl
 
+mutual
 def Ir.Stmt.toWgsl : Ir.Stmt → Wgsl.Stmt
   | .decl n e => .varDecl n e.toWgsl
   | .assign n e => .assign n e.toWgsl
+  | .loop i n body => .forRange i n (Ir.stmtsToWgsl body)
+
+/-- `Ir.Stmt.toWgsl` of every statement (`Ir.stmtsToWgsl_eq`: it is `List.map`). -/
+def Ir.stmtsToWgsl : List Ir.Stmt → List Wgsl.Stmt
+  | [] => []
+  | s :: ss => s.toWgsl :: Ir.stmtsToWgsl ss
+end
+
+theorem Ir.stmtsToWgsl_eq : ∀ ss : List Ir.Stmt, Ir.stmtsToWgsl ss = ss.map Ir.Stmt.toWgsl
+  | [] => rfl
+  | s :: ss => by rw [Ir.stmtsToWgsl, Ir.stmtsToWgsl_eq ss, List.map_cons]
+
+mutual
+theorem Ir.Stmt.declNames_toWgsl : ∀ s : Ir.Stmt, Wgsl.Stmt.declNames s.toWgsl = Ir.Stmt.declNames s
+  | .decl _ _ | .assign _ _ => rfl
+  | .loop i _ body => by
+    simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.declNames, Ir.Stmt.declNames, Ir.stmtsToWgsl_eq,
+      Ir.declNames_toWgsl body]
+
+theorem Ir.declNames_toWgsl : ∀ ss : List Ir.Stmt,
+    Wgsl.declNames (ss.map Ir.Stmt.toWgsl) = Ir.declNames ss
+  | [] => rfl
+  | .decl _ _ :: ss | .assign _ _ :: ss => by
+    simp only [List.map_cons, Ir.Stmt.toWgsl, Wgsl.declNames, Ir.declNames, Ir.declNames_toWgsl ss]
+  | .loop i c body :: ss => by
+    rw [List.map_cons, Ir.declNames]
+    show Wgsl.Stmt.declNames (Ir.Stmt.toWgsl (.loop i c body)) ++ _ = _
+    rw [Ir.Stmt.declNames_toWgsl, Ir.declNames_toWgsl ss]
+end
 
 def Ir.Program.toWgsl (name : String) (p : Ir.Program) : Wgsl.U32FnDef where
   name := name
@@ -254,25 +290,39 @@ theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
       b.toWgsl_eval env h.1.1.2, t.toWgsl_eval env h.1.2, f.toWgsl_eval env h.2,
       Ir.CmpOp.apply_toWgsl]
 
-theorem Ir.Stmt.toWgsl_exec (env : Ir.Env) (s : Ir.Stmt) (h : s.expr.checked = true) :
-    Wgsl.Stmt.exec env s.toWgsl = Ir.Stmt.exec env s := by
-  cases s with
-  | decl n e =>
+mutual
+/-- A checked statement runs in WGSL as in the IR. For a loop, both run the same iterations
+(`Evidentc.forRange`), with the counter bound to the same value and the same bindings dropped
+after each (`Evidentc.dropScope`); the count is below `2^32` and the body does not declare the
+counter, so `Wgsl.Stmt.exec` gives the loop a value. -/
+theorem Ir.Stmt.toWgsl_exec : ∀ (s : Ir.Stmt), s.checked = true → ∀ env : Ir.Env,
+    Wgsl.Stmt.exec env s.toWgsl = Ir.Stmt.exec env s
+  | .decl n e, h, env => by
     simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.exec, Ir.Stmt.exec, e.toWgsl_eval env h]
-  | assign n e =>
+  | .assign n e, h, env => by
     simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.exec, Ir.Stmt.exec, e.toWgsl_eval env h,
       Ir.lookup_toWgsl, Ir.set_toWgsl]
+  | .loop i n body, h, env => by
+    simp only [Ir.Stmt.checked, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
+    have ih := Ir.execStmts_toWgsl body h.2
+    have hc : n < 2 ^ 32 ∧ i ∉ Wgsl.declNames (body.map Ir.Stmt.toWgsl) := by
+      rw [Ir.declNames_toWgsl]
+      refine ⟨h.1.1, fun hm => ?_⟩
+      have := h.1.2
+      simp [hm] at this
+    simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.exec, Ir.Stmt.exec, if_pos hc, Ir.stmtsToWgsl_eq, ih]
 
-theorem Ir.execStmts_toWgsl (ss : List Ir.Stmt) (h : ∀ s ∈ ss, s.expr.checked = true)
-    (env : Ir.Env) : Wgsl.execStmts env (ss.map Ir.Stmt.toWgsl) = Ir.execStmts env ss := by
-  induction ss generalizing env with
-  | nil => rfl
-  | cons s ss ih =>
-    simp only [List.map_cons, Wgsl.execStmts, Ir.execStmts,
-      Ir.Stmt.toWgsl_exec env s (h s (List.mem_cons_self ..))]
+/-- Checked statements run in WGSL as in the IR, on every environment. -/
+theorem Ir.execStmts_toWgsl : ∀ (ss : List Ir.Stmt), Ir.stmtsChecked ss = true → ∀ env : Ir.Env,
+    Wgsl.execStmts env (ss.map Ir.Stmt.toWgsl) = Ir.execStmts env ss
+  | [], _, _ => rfl
+  | s :: ss, h, env => by
+    simp only [Ir.stmtsChecked, Bool.and_eq_true] at h
+    simp only [List.map_cons, Wgsl.execStmts, Ir.execStmts, Ir.Stmt.toWgsl_exec s h.1 env]
     cases Ir.Stmt.exec env s with
     | none => rfl
-    | some env' => exact ih (fun t ht => h t (List.mem_cons_of_mem _ ht)) env'
+    | some env' => exact Ir.execStmts_toWgsl ss h.2 env'
+end
 
 /-- For every checked program and every list of arguments, the WGSL AST returns what the
 IR program returns. -/
@@ -321,18 +371,34 @@ theorem Ir.Expr.toWgsl_noConstArith :
       b.toWgsl_noConstArith h.1.1.2, t.toWgsl_noConstArith h.1.2, f.toWgsl_noConstArith h.2,
       Bool.and_self]
 
+mutual
+/-- In the lowering of a checked statement, no `+` or `*` is a const-expression; in a loop,
+none in its body. -/
+theorem Ir.Stmt.toWgsl_noConstArith : ∀ s : Ir.Stmt, s.checked = true → s.toWgsl.noConstArith = true
+  | .decl _ e, h | .assign _ e, h => e.toWgsl_noConstArith h
+  | .loop _ _ body, h => by
+    simp only [Ir.Stmt.checked, Bool.and_eq_true] at h
+    simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.noConstArith, Ir.stmtsToWgsl_eq,
+      Ir.stmts_toWgsl_noConstArith body h.2]
+
+/-- In the lowering of checked statements, no `+` or `*` is a const-expression. -/
+theorem Ir.stmts_toWgsl_noConstArith : ∀ ss : List Ir.Stmt, Ir.stmtsChecked ss = true →
+    Wgsl.stmtsNoConstArith (ss.map Ir.Stmt.toWgsl) = true
+  | [], _ => rfl
+  | s :: ss, h => by
+    simp only [Ir.stmtsChecked, Bool.and_eq_true] at h
+    simp only [List.map_cons, Wgsl.stmtsNoConstArith, Ir.Stmt.toWgsl_noConstArith s h.1,
+      Ir.stmts_toWgsl_noConstArith ss h.2, Bool.and_self]
+end
+
 /-- In the WGSL AST lowered from a checked program, no `+` or `*` is a const-expression, so
 no overflow of a const-expression can arise: each `+` and `*` has an operand that reads a
 variable (a parameter or a `var`), and wraps at run time. -/
 theorem Ir.Program.toWgsl_noConstArith (name : String) (p : Ir.Program) (h : p.checked = true) :
     (p.toWgsl name).noConstArith = true := by
   have h := Ir.Program.checked_parts h
-  simp only [Wgsl.U32FnDef.noConstArith, Ir.Program.toWgsl, Bool.and_eq_true, List.all_eq_true,
-    List.mem_map]
-  refine ⟨?_, p.result.toWgsl_noConstArith h.2⟩
-  rintro _ ⟨s, hs, rfl⟩
-  cases s with
-  | decl _ e | assign _ e => exact e.toWgsl_noConstArith (h.1 _ hs)
+  simp only [Wgsl.U32FnDef.noConstArith, Ir.Program.toWgsl, Ir.stmts_toWgsl_noConstArith _ h.1,
+    p.result.toWgsl_noConstArith h.2, Bool.and_self]
 
 /-- The checked lowering: refuses a program that is not `Ir.Program.checked`: one with a
 shift of 32 or more, a rotation by 0 or by 32 or more, or a shift, rotation, `+` or `*`
@@ -404,13 +470,6 @@ theorem Ir.mapM_toWgsl (env : Ir.Env) :
     simp only [List.map_cons, List.mapM_cons, e.toWgsl_eval env (h e (List.mem_cons_self ..)),
       Ir.mapM_toWgsl env es (fun e' he' => h e' (List.mem_cons_of_mem _ he'))]
 
-theorem Ir.declNames_toWgsl : ∀ ss : List Ir.Stmt,
-    Wgsl.declNames (ss.map Ir.Stmt.toWgsl) = Ir.declNames ss
-  | [] => rfl
-  | .decl n _ :: ss => by
-    simp only [List.map_cons, Ir.Stmt.toWgsl, Wgsl.declNames, Ir.declNames, Ir.declNames_toWgsl ss]
-  | .assign _ _ :: ss => by
-    simp only [List.map_cons, Ir.Stmt.toWgsl, Wgsl.declNames, Ir.declNames, Ir.declNames_toWgsl ss]
 
 /-- For every checked program and every list of arguments, the WGSL AST returns the words
 the IR program returns. -/
@@ -429,12 +488,6 @@ theorem Ir.ArrayProgram.toWgsl_eval (name : String) (p : Ir.ArrayProgram) (h : p
     | some env => exact Ir.mapM_toWgsl env p.results hr
   · rw [if_neg (fun h' => hp ⟨h'.1, h'.2.1⟩), if_neg hp]
 
-theorem Ir.stmts_toWgsl_noConstArith (ss : List Ir.Stmt) (h : ∀ s ∈ ss, s.expr.checked = true) :
-    (ss.map Ir.Stmt.toWgsl).all (·.expr.noConstArith) = true := by
-  simp only [List.all_eq_true, List.mem_map]
-  rintro _ ⟨s, hs, rfl⟩
-  cases s with
-  | decl _ e | assign _ e => exact e.toWgsl_noConstArith (h _ hs)
 
 theorem Ir.exprs_toWgsl_noConstArith (es : List Ir.Expr) (h : ∀ e ∈ es, e.checked = true) :
     (es.map Ir.Expr.toWgsl).all (·.noConstArith) = true := by
@@ -759,10 +812,8 @@ theorem Ir.F32Program.toWgsl_noConstArith (name : String) (p : Ir.F32Program)
     (h : p.checked = true) : (p.toWgsl name).noConstArith = true := by
   simp only [Wgsl.F32FnDef.noConstArith, Ir.F32Program.toWgsl, Bool.and_eq_true,
     List.all_eq_true, List.mem_map]
-  refine ⟨⟨?_, ?_⟩, p.result.toWgsl_noConstArith (Ir.F32Program.checked_result h)⟩
-  · rintro _ ⟨s, hs, rfl⟩
-    cases s with
-    | decl _ e | assign _ e => exact e.toWgsl_noConstArith (Ir.F32Program.checked_body h _ hs)
+  refine ⟨⟨Ir.stmts_toWgsl_noConstArith _ (Ir.F32Program.checked_body h), ?_⟩,
+    p.result.toWgsl_noConstArith (Ir.F32Program.checked_result h)⟩
   · rintro _ ⟨⟨n, e⟩, hd, rfl⟩
     exact e.toWgsl_noConstArith (Ir.F32Program.checked_decls h _ hd)
 
@@ -812,5 +863,16 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.pow "x" 4).toWgsl =
   (Ir.FExpr.mul (.mul (.var "x") (.var "x")) (.mul (.var "x") (.var "x"))).toWgsl
 #guard (Ir.FExpr.pow "x" 5).toWgsl.print = "(((x) * (x)) * ((x) * (x))) * (x)"
+
+-- A state update in place whose body is a loop (`Ir.ArrayProgram.toWgslInPlace_run`).
+#guard ((Ir.ArrayProgram.mk ["a", "b"] [.decl "x" (.var "a"), .decl "y" (.var "b"),
+  .loop "i" 3 [.assign "x" (.add (.var "x") (.var "y")), .assign "y" (.xor (.var "y") (.var "i"))]]
+  [.var "x", .var "y"]).toWgslInPlace "f" "state").run [1, 2] = some [8, 1]
+#guard ((Ir.ArrayProgram.mk ["a", "b"] [.decl "x" (.var "a"), .decl "y" (.var "b"),
+  .loop "i" 3 [.assign "x" (.add (.var "x") (.var "y")), .assign "y" (.xor (.var "y") (.var "i"))]]
+  [.var "x", .var "y"]).toWgslInPlace "f" "state").print =
+  "fn f(state: ptr<function, array<u32, 2>>) {\n    let a = (*state)[0u];\n    let b = (*state)[1u];\n" ++
+  "    var x = a;\n    var y = b;\n    for (var i = 0u; i < 3u; i++) {\n        x = x + y;\n        y = y ^ i;\n" ++
+  "    }\n    *state = array<u32, 2>(x, y);\n}"
 
 end Evidentc
