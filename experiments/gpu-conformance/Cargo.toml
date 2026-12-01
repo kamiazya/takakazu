@@ -15,3 +15,12 @@ wesl = "=0.6.0"
 # The Vulkan backend only, with the WGSL front end.
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
 pollster = "=1.0.3"
+
+[features]
+# Builds the binary rayleigh (src/bin/rayleigh.rs), which compiles in the Rust function that
+# experiments/derive-rayleigh generates into its out/ directory; run-rayleigh.sh runs it.
+rayleigh = []
+
+[[bin]]
+name = "rayleigh"
+required-features = ["rayleigh"]
