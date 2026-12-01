@@ -83,7 +83,8 @@ def orShared (sh : FExpr → Option String) (e : FExpr) (r : Option Ir.FExpr) : 
 /-- The square of a translated operand `r`: the IR's power `x ^ 2` if `r` is the variable
 `x`, `x ^ (2k)` if `r` is `x ^ k` with `1 ≤ k` and `2k ≤ 16` (the exponents that
 `Evidentc.Ir.FExpr.checked` admits), else `(r) * (r)`. Each is `r * r`, rounded once
-(`squareIr_evalWith`), and each prints as `(r) * (r)`. -/
+(`squareIr_evalWith`). For rayleigh, the printed code is the same as the explicit product
+`(r) * (r)` (checked by `skyProgram`'s output; not proven for every `r`). -/
 def squareIr : Ir.FExpr → Ir.FExpr
   | .var n => .pow n 2
   | .pow n k => if 1 ≤ k ∧ 2 * k ≤ 16 then .pow n (2 * k) else .mul (.pow n k) (.pow n k)

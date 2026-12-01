@@ -17,7 +17,7 @@ its claims and renders them into its manifest with `claimsJson`.
 A claim about code whose bits depend on the build profile is a `BuildProfileClaim`: a claim
 with the build profile it holds for, such as `release` or `debug`. Rust's `f32::powi`, for
 instance, has a precision that the standard library leaves unspecified, and an optimised build
-may evaluate `powi` of a constant at compile time, in `f64`, with one rounding, so a reference
+may evaluate `powi` of a constant at compile time in `f64` and round the result to `f32`, so a reference
 implementation that calls it has no single value: a comparison with it is a property of one
 build profile. Such a property is claimed once per build profile, each claim with its own id,
 which ends with `_` and the build profile (`BuildProfileClaim.idNamesBuildProfile`), and its
@@ -103,10 +103,11 @@ def withBuildProfiles (cs : List Claim) (ps : List BuildProfileClaim) : List Cla
   cs ++ ps.map BuildProfileClaim.toClaim
 
 /-- Every id of the claims and the build-profile claims is used once, and every build-profile
-claim's id names its build profile. A generator checks its claims with it (`#guard`). -/
+claim has a non-empty build profile that its id names. The manifest functions do not check
+it; by convention each generator checks its claims with it (`#guard`). -/
 def claimsWellFormed (cs : List Claim) (ps : List BuildProfileClaim) : Bool :=
   decide ((withBuildProfiles cs ps).map (·.id)).Nodup &&
-    ps.all BuildProfileClaim.idNamesBuildProfile
+    ps.all (fun p => !p.buildProfile.isEmpty && p.idNamesBuildProfile)
 
 /-- Build-profile claims change no requirement on an id that none of them has: such a requirement is
 satisfied with them exactly when it is satisfied by the other claims alone. -/

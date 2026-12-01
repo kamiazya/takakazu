@@ -223,7 +223,9 @@ for profile in release debug; do
   grep -qx 'runtime,count=166994945,differ=0,reference_over_bound=0' out/reference_cpu_$profile.txt \
     || { echo "$profile: expected the same bits and the bound on every input from 1 to 10^6" >&2; exit 1; }
 done
-# Claim powi_reference_bits_release (refuted): 455 of the 1000 constants differ.
+# Claim powi_reference_bits_release (refuted): 455 of the 1000 constants differ. The count
+# depends on rustc/LLVM and the target (pinned by ci.json's rust-toolchain, x86_64); when the
+# pin is raised, update this count and the claim's evidence and scope in Main.lean.
 grep -qx 'constants,count=1000,differ=455,reference_over_bound=0' out/reference_cpu_release.txt \
   || { echo "release: expected 455 of 1000 constant wavelengths to differ, within the bound" >&2; exit 1; }
 # Claim powi_reference_bits_debug (tested): none of them differs.
