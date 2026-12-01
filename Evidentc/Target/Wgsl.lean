@@ -126,7 +126,8 @@ file holding it). The argument, on the desugared form of § 9.4.4:
   control flow is uniform at the loop, and the `if !(i < Nu) { break; }` of the desugaring
   branches the same way in every invocation (§ 15.2.6 Uniformity Rules for Statements, the
   rules for `if` and `break`);
-* the body has no `break`, `continue`, `return` or function call, only declarations,
+* the body has no `break`, `continue`, `return` or user-defined function call (the built-in
+  `select` that the IR's `select` prints to has no uniformity requirement), only declarations,
   assignments and nested loops of the same form, whose behavior (§ 9.7 Statements Behavior
   Analysis) is {Next}. By the rule for `loop { s1 continuing { s2 } }` whose `s1` has a
   behavior that intersects {Next, Continue} and does not contain Return (§ 15.2.6), the

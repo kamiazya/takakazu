@@ -47,9 +47,10 @@ as it does not reject other unread variables.
 and the counter, whose values are `0` to `n - 1`, is a `u32` that never wraps. It also
 rejects a body that declares the counter's name: WGSL keeps such a declaration apart from the
 counter that the loop increments only by renaming it (§ 9.4.4 For Statement), and the WGSL AST
-semantics gives it no value, so that the printed code does not depend on that renaming. `Evidentc.Ir.Loop` proves that a loop is its body unrolled
-`n` times (`Ir.Stmt.exec_loop_unroll`), so that a loop-free program and the theorems about it
-can stand in for the loop.
+semantics gives it no value, so that the printed code does not depend on that renaming. `Evidentc.Ir.Loop` proves that a loop whose body consists of assignments
+(`assignsOnly`) is its body unrolled `n` times (`Ir.Stmt.exec_loop_unroll`), so that a loop-free
+program and the theorems about it can stand in for such a loop; a body with declarations or
+nested loops has the per-iteration forms (`exec_loop`, `exec_loop_succ`) instead.
 
 ## Several result words
 
