@@ -7,7 +7,8 @@ import Evidentc.Target.Loop
 
 A typed target for generators that emit Rust. The AST covers two small subsets of Rust.
 The `u32` subset: a function with one `u32` parameter and a `u32` result (`FnDef`), or
-with any number of `u32` parameters and a `u32` result (`U32FnDef`), `let mut` bindings,
+with any number of `u32` parameters and a `u32` result (`U32FnDef`), `let mut` and `let`
+bindings,
 assignments `x = e` and compound assignments such as `x ^= e`, the binary operators `^`,
 `<<`, `>>` and `%`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
 `a.rotate_left(b)`, the `if` expression `if a == b { t } else { f }` and
@@ -75,7 +76,9 @@ documentation of the standard library, not proven here):
   When the right operand of a shift is an integer literal, it is untyped in the printed
   code (rustc infers `i32`); its value is below 32 whenever the semantics gives a result;
 * reading a variable reads the innermost binding with that name; an assignment and a
-  compound assignment need a mutable binding;
+  compound assignment need a mutable binding. `let mut x = e;` binds `x` mutably and
+  `let x = e;` immutably, to the value of `e` (Let statements, Identifier patterns); an
+  assignment to an immutable binding is rejected by rustc (E0384);
 * the parameters of a function are immutable bindings of the arguments. A function whose
   parameter names are not distinct (rustc rejects it), or a call with a number of
   arguments other than the number of parameters, is not given a value;
@@ -232,6 +235,8 @@ inductive Expr where
 inductive Stmt where
   /-- `let mut name = init;` -/
   | letMut (name : String) (init : Expr)
+  /-- `let name = init;`, an immutable binding. -/
+  | letImm (name : String) (init : Expr)
   /-- `name op= rhs;` -/
   | opAssign (op : BinOp) (name : String) (rhs : Expr)
   /-- `name = rhs;` -/
@@ -248,6 +253,9 @@ def Stmt.decEq : (a b : Stmt) → Decidable (a = b)
   | .letMut n e, .letMut n' e' =>
     if h : n = n' ∧ e = e' then isTrue (by rw [h.1, h.2])
     else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
+  | .letImm n e, .letImm n' e' =>
+    if h : n = n' ∧ e = e' then isTrue (by rw [h.1, h.2])
+    else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
   | .opAssign o n e, .opAssign o' n' e' =>
     if h : o = o' ∧ n = n' ∧ e = e' then isTrue (by rw [h.1, h.2.1, h.2.2])
     else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl, rfl⟩)
@@ -260,10 +268,13 @@ def Stmt.decEq : (a b : Stmt) → Decidable (a = b)
       if h : i = i' ∧ n = n' then isTrue (by rw [h.1, h.2, hb])
       else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
     | isFalse hb => isFalse (by intro h'; cases h'; exact hb rfl)
-  | .letMut .., .opAssign .. | .letMut .., .assign .. | .letMut .., .forRange ..
-  | .opAssign .., .letMut .. | .opAssign .., .assign .. | .opAssign .., .forRange ..
-  | .assign .., .letMut .. | .assign .., .opAssign .. | .assign .., .forRange ..
-  | .forRange .., .letMut .. | .forRange .., .opAssign .. | .forRange .., .assign .. =>
+  | .letMut .., .letImm .. | .letMut .., .opAssign .. | .letMut .., .assign ..
+  | .letMut .., .forRange .. | .letImm .., .letMut .. | .letImm .., .opAssign ..
+  | .letImm .., .assign .. | .letImm .., .forRange .. | .opAssign .., .letMut ..
+  | .opAssign .., .letImm .. | .opAssign .., .assign .. | .opAssign .., .forRange ..
+  | .assign .., .letMut .. | .assign .., .letImm .. | .assign .., .opAssign ..
+  | .assign .., .forRange .. | .forRange .., .letMut .. | .forRange .., .letImm ..
+  | .forRange .., .opAssign .. | .forRange .., .assign .. =>
     isFalse (by intro h; cases h)
 /-- Decidable equality of lists of statements. -/
 def Stmt.decEqList : (a b : List Stmt) → Decidable (a = b)
@@ -388,6 +399,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
 mutual
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .letMut n e => do pure ((n, true, ← e.eval env) :: env)
+  | .letImm n e => do pure ((n, false, ← e.eval env) :: env)
   | .opAssign op n rhs => do
     let (mu, old) ← env.lookup n
     if mu then
@@ -441,17 +453,17 @@ def ArrayFnDef.eval (f : ArrayFnDef) (args : List (BitVec 32)) : Option (List (B
   else none
 
 mutual
-/-- The names that the statement declares: with `let mut`, or as the pattern of a `for` loop
-and in its body. -/
+/-- The names that the statement declares: with `let mut` or `let`, or as the pattern of a
+`for` loop and in its body. -/
 def Stmt.declNames : Stmt → List String
-  | .letMut n _ => [n]
+  | .letMut n _ | .letImm n _ => [n]
   | .opAssign _ _ _ | .assign _ _ => []
   | .forRange i _ body => i :: declNames body
 
 /-- The names that the statements declare, in order, including those in loop bodies. -/
 def declNames : List Stmt → List String
   | [] => []
-  | .letMut n _ :: ss => n :: declNames ss
+  | .letMut n _ :: ss | .letImm n _ :: ss => n :: declNames ss
   | .opAssign _ _ _ :: ss | .assign _ _ :: ss => declNames ss
   | .forRange i c body :: ss => (Stmt.forRange i c body).declNames ++ declNames ss
 end
@@ -530,6 +542,7 @@ def fnTemplate : String :=
   "pub fn $fn_name($param_name: $param_type) -> $return_type {\n$body    $result\n}"
 def stmtLineTemplate : String := "    $stmt"
 def letMutTemplate : String := "let mut $name = $init;"
+def letTemplate : String := "let $name = $init;"
 def letF32Template : String := "let $name: $type = $init;"
 def opAssignTemplate : String := "$name $op= $rhs;"
 def assignTemplate : String := "$name = $rhs;"
@@ -622,6 +635,7 @@ mutual
 a loop its header, the lines of its body each indented by `stmtLineTemplate`, and `}`. -/
 def Stmt.lines : Stmt → List String
   | .letMut n e => [fill letMutTemplate [("name", n), ("init", e.print)]]
+  | .letImm n e => [fill letTemplate [("name", n), ("init", e.print)]]
   | .opAssign op n rhs => [fill opAssignTemplate [("name", n), ("op", op.token), ("rhs", rhs.print)]]
   | .assign n rhs => [fill assignTemplate [("name", n), ("rhs", rhs.print)]]
   | .forRange i n body =>
@@ -703,6 +717,13 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (U32FnDef.mk "f" ["a", "b"] [.letMut "y" (.var "a"), .assign "y" (.var "b")] (.var "y")).eval
   [1, 2] = some 2
 #guard (U32FnDef.mk "f" ["a", "a"] [] (.var "a")).eval [1, 2] = none
+-- `let` binds immutably: reading it is reading the value, assigning it has no value (E0384).
+#guard (U32FnDef.mk "f" ["a", "b"] [.letImm "y" (.bin .xor (.var "a") (.var "b"))] (.var "y")).print =
+  "pub fn f(a: u32, b: u32) -> u32 {\n    let y = a ^ b;\n    y\n}"
+#guard (U32FnDef.mk "f" ["a", "b"] [.letImm "y" (.bin .xor (.var "a") (.var "b"))] (.var "y")).eval
+  [1, 3] = some 2
+#guard (U32FnDef.mk "f" ["a", "b"] [.letImm "y" (.var "a"), .assign "y" (.var "b")] (.var "y")).eval
+  [1, 2] = none
 #guard (Expr.method .wrappingAdd (.method .rotateLeft (.method .wrappingAdd (.var "a") (.var "b"))
   (.lit 7)) (.var "a")).print = "a.wrapping_add(b).rotate_left(7).wrapping_add(a)"
 #guard (Expr.bin .xor (.method .wrappingMul (.bin .xor (.var "x") (.lit 1)) (.lit 3)) (.var "y")).print =
@@ -783,6 +804,8 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
   "for i in 0..2u32 {\n    for j in 0..3u32 {\n        s = j;\n    }\n}"
 -- A `let mut` in a loop body is a declared name, for the in-place function's reference.
 #guard (InPlaceFnDef.mk "f" "state" ["a"] [.forRange "i" 1 [.letMut "state" (.var "a")]] [.var "a"]).run [5]
+  = none
+#guard (InPlaceFnDef.mk "f" "state" ["a"] [.forRange "i" 1 [.letImm "state" (.var "a")]] [.var "a"]).run [5]
   = none
 
 end Evidentc.Rust

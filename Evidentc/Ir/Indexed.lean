@@ -408,10 +408,72 @@ def iStmtsChecked (len : Nat) (ctx : Ctx) : List IStmt → Bool
   | s :: ss => s.checked len ctx && iStmtsChecked len ctx ss
 end
 
+mutual
+/-- The statement assigns the binding of `n` that is in scope before it (as `Stmt.assigns`). -/
+def IStmt.assigns (n : String) : IStmt → Bool
+  | .stmt s => s.assigns n
+  | .load _ _ | .store _ _ => false
+  | .loop i _ body => i != n && iAssigned n body
+
+/-- The statements assign the binding of `n` that is in scope before them, before a
+declaration or a load of `n` among them hides it (as `assigned`). -/
+def iAssigned (n : String) : List IStmt → Bool
+  | [] => false
+  | .stmt (.decl m _) :: ss | .load m _ :: ss => m != n && iAssigned n ss
+  | .stmt (.assign m _) :: ss => m == n || iAssigned n ss
+  | .stmt (.loop i c body) :: ss => (Stmt.loop i c body).assigns n || iAssigned n ss
+  | .store e v :: ss => (IStmt.store e v).assigns n || iAssigned n ss
+  | .loop i c body :: ss => (IStmt.loop i c body).assigns n || iAssigned n ss
+end
+
+mutual
+/-- The value of the binding of `n` in scope before the statement may be read (as
+`Stmt.live`); a store reads its index and its value. -/
+def IStmt.live (n : String) (k : Bool) : IStmt → Bool
+  | .stmt s => s.live n k
+  | .load m e => e.reads n || (m != n && k)
+  | .store e v => e.reads n || v.reads n || k
+  | .loop i _ body => (i != n && iLive n false body) || k
+
+/-- The value of the binding of `n` in scope before the statements may be read (as `live`). -/
+def iLive (n : String) (k : Bool) : List IStmt → Bool
+  | [] => k
+  | s :: ss => s.live n (iLive n k ss)
+end
+
+mutual
+/-- The value that the statement writes may be read (as `Stmt.valuesRead`); a load writes the
+value it reads from the array. -/
+def IStmt.valuesRead (after : String → Bool) : IStmt → Bool
+  | .stmt s => s.valuesRead after
+  | .load m _ => after m
+  | .store _ _ => true
+  | .loop i _ body =>
+    iValuesRead (fun m => (i != m && iLive m false body) || after m) (fun _ => false) [i] body
+
+/-- The value of every declaration, assignment and load of the block may be read (as
+`valuesRead`). -/
+def iValuesRead (outer inner : String → Bool) (locals : List String) : List IStmt → Bool
+  | [] => true
+  | s :: ss =>
+    let locals' := match s with
+      | .stmt (.decl m _) | .load m _ => m :: locals
+      | _ => locals
+    s.valuesRead (fun n => iLive n (if locals'.contains n then inner n else outer n) ss) &&
+      iValuesRead outer inner locals' ss
+end
+
+/-- Every declaration, assignment and load of the body writes a value that may be read by a
+later statement (`iValuesRead`; the program has no result expression). -/
+def IndexedProgram.valuesRead (p : IndexedProgram) : Bool :=
+  iValuesRead (fun _ => false) (fun _ => false) [] p.body
+
 /-- The program is checked: its body is checked for `len` words with no counter in scope,
 `1 ≤ len < 2^32`, the names that the body declares are distinct and each is
 `Target.validName` (an identifier in Rust and WGSL, see `Evidentc.Target.Identifier`, and not a
-predeclared identifier of WGSL).
+predeclared identifier of WGSL), and every declaration, assignment and load writes a value that
+a later statement may read (`valuesRead`, for rustc's `unused_variables` and
+`unused_assignments` lints; a loop counter that nothing reads is not rejected).
 
 The length is printed as the length of the array type, `[u32; N]` in Rust and
 `array<u32, N>` in WGSL, which must be at least `1` in WGSL (§ 6.2.9 Array Types), and every
@@ -421,7 +483,7 @@ predeclared identifier could shadow `select`, which a printed expression may nam
 rejects the whole list (see `Evidentc.Target.WgslPredeclared`). -/
 def IndexedProgram.checked (p : IndexedProgram) : Bool :=
   decide (0 < p.len) && decide (p.len < 2 ^ 32) && iStmtsChecked p.len [] p.body &&
-    decide (iDeclNames p.body).Nodup && (iDeclNames p.body).all Target.validName
+    decide (iDeclNames p.body).Nodup && (iDeclNames p.body).all Target.validName && p.valuesRead
 
 /-- The check before a lowering with the array named `state`: the program is checked, and
 `state` is not declared by the body (which would shadow the array) and is `Target.validName`. -/
@@ -435,13 +497,14 @@ def IndexedProgram.uncheckedMessage : String :=
   "scope, or a scalar statement is a loop, or a loop count is 2^32 or more, or the length " ++
   "is 0 or 2^32 or more, or the body declares a name twice, or a declared name or the " ++
   "state name is not a lower snake case ASCII identifier, or is a keyword or reserved word " ++
-  "of Rust or WGSL or a predeclared WGSL identifier, or the body declares the state name"
+  "of Rust or WGSL or a predeclared WGSL identifier, or the body declares the state name, " ++
+  "or a declaration, an assignment or a load writes a value that no later statement reads"
 
 theorem IndexedProgram.checked_parts {p : IndexedProgram} (h : p.checked = true) :
     0 < p.len ∧ p.len < 2 ^ 32 ∧ iStmtsChecked p.len [] p.body = true ∧
       (iDeclNames p.body).Nodup := by
   simp only [IndexedProgram.checked, Bool.and_eq_true, decide_eq_true_eq] at h
-  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2⟩
+  exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2⟩
 
 theorem IndexedProgram.stateChecked_parts {p : IndexedProgram} {state : String}
     (h : p.stateChecked state = true) : p.checked = true ∧ state ∉ iDeclNames p.body := by
@@ -824,44 +887,46 @@ private def rotateLeftWords : IndexedProgram :=
 #guard rotateLeftWords.run [1, 2, 3] = some [2, 3, 1]
 #guard rotateLeftWords.run [1, 2] = none
 -- An index past the end has no bound within the length.
-#guard (IndexedProgram.mk 3 [.loop "i" 3 [.load "x" (.add (.var "i") (.lit 1))]]).checked = false
-#guard (IndexedProgram.mk 3 [.load "x" (.lit 3)]).checked = false
-#guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).checked
+#guard (IndexedProgram.mk 3 [.loop "i" 3 [.load "x" (.add (.var "i") (.lit 1)), .store (.lit 0) (.var "x")]]).checked = false
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 3), .store (.lit 0) (.var "x")]).checked = false
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 2), .store (.lit 0) (.var "x")]).checked
 -- A loop must not assign its own counter: WGSL would run the assignment, the model stops.
 #guard (IndexedProgram.mk 3 [.loop "i" 2 [.stmt (.assign "i" (.lit 5))]]).checked = false
 -- Predeclared WGSL identifiers are refused as declared names, counters and the state name.
-#guard (IndexedProgram.mk 3 [.load "select" (.lit 2)]).checked = false
-#guard (IndexedProgram.mk 3 [.stmt (.decl "u32" (.lit 2))]).checked = false
-#guard (IndexedProgram.mk 3 [.stmt (.decl "y" (.lit 2))]).checked
+#guard (IndexedProgram.mk 3 [.load "select" (.lit 2), .store (.lit 0) (.var "select")]).checked = false
+#guard (IndexedProgram.mk 3 [.stmt (.decl "u32" (.lit 2)), .store (.lit 0) (.var "u32")]).checked = false
+#guard (IndexedProgram.mk 3 [.stmt (.decl "y" (.lit 2)), .store (.lit 0) (.var "y")]).checked
 #guard (IndexedProgram.mk 3 [.loop "min" 2 []]).checked = false
 #guard (IndexedProgram.mk 3 [.loop "m" 2 []]).checked
-#guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).stateChecked "state"
-#guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).stateChecked "array" = false
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 2), .store (.lit 0) (.var "x")]).stateChecked "state"
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 2), .store (.lit 0) (.var "x")]).stateChecked "array" = false
 -- Names that are not identifiers, or are keywords or reserved words of Rust or WGSL.
-#guard (IndexedProgram.mk 3 [.load "let" (.lit 2)]).checked = false
-#guard (IndexedProgram.mk 3 [.stmt (.decl "a b" (.lit 2))]).checked = false
+#guard (IndexedProgram.mk 3 [.load "let" (.lit 2), .store (.lit 0) (.var "let")]).checked = false
+#guard (IndexedProgram.mk 3 [.stmt (.decl "a b" (.lit 2)), .store (.lit 0) (.var "a b")]).checked = false
 #guard (IndexedProgram.mk 3 [.loop "struct" 2 []]).checked = false
-#guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).stateChecked "type" = false
-#guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).stateChecked "1a" = false
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 2), .store (.lit 0) (.var "x")]).stateChecked "type" = false
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 2), .store (.lit 0) (.var "x")]).stateChecked "1a" = false
 -- An index that is not a counter, a literal, or a sum, product or select of those has no bound.
-#guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.var "x")]).checked = false
-#guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.rem (.var "x") (.lit 3))]).checked = false
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.var "x"), .store (.lit 0) (.var "y")]).checked = false
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.rem (.var "x") (.lit 3)), .store (.lit 0) (.var "y")]).checked = false
 -- A clamped index: `select (i + 1 < 3) (i + 1) 2`.
 #guard (IndexedProgram.mk 3 [.loop "i" 3 [.load "x" (.select .lt (.add (.var "i") (.lit 1)) (.lit 3)
-  (.add (.var "i") (.lit 1)) (.lit 2))]]).checked
+  (.add (.var "i") (.lit 1)) (.lit 2)), .store (.lit 0) (.var "x")]]).checked
 #guard (IndexedProgram.mk 3 [.loop "i" 3 [.load "x" (.select .lt (.add (.var "i") (.lit 1)) (.lit 4)
-  (.add (.var "i") (.lit 1)) (.lit 2))]]).checked = false
+  (.add (.var "i") (.lit 1)) (.lit 2)), .store (.lit 0) (.var "x")]]).checked = false
 #guard (IndexedProgram.mk 4 [.loop "i" 3 [.load "x" (.select .lt (.add (.var "i") (.lit 1)) (.lit 3)
-  (.add (.var "i") (.lit 1)) (.lit 2))]]).checked
+  (.add (.var "i") (.lit 1)) (.lit 2)), .store (.lit 0) (.var "x")]]).checked
 -- A counter shadowed by a declaration is rejected, as is a scalar loop.
-#guard (IndexedProgram.mk 3 [.loop "i" 2 [.stmt (.decl "j" (.var "i")), .loop "j" 1 []]]).checked = false
-#guard (IndexedProgram.mk 3 [.stmt (.decl "j" (.lit 0)), .loop "i" 2 [.stmt (.decl "i" (.var "j"))]]).checked
+#guard (IndexedProgram.mk 3 [.loop "i" 2 [.stmt (.decl "j" (.var "i")), .store (.lit 0) (.var "j"), .loop "j" 1 []]]).checked = false
+#guard (IndexedProgram.mk 3 [.stmt (.decl "j" (.lit 0)), .loop "i" 2 [.stmt (.decl "i" (.var "j")), .store (.lit 0) (.var "i")]]).checked
   = false
 #guard (IndexedProgram.mk 3 [.stmt (.loop "i" 2 [])]).checked = false
 -- An index below a value: `(i + 1) - 1`, written as the wrapping sum `(i + 1) + (2^32 - 1)`, is
 -- proven in range from the lower end `1` of `i + 1`; `i - 1` itself is not, since `i` starts at `0`.
-#guard (IndexedProgram.mk 3 [.loop "i" 2 [.load "x" (.add (.add (.var "i") (.lit 1)) (.lit 0xFFFFFFFF))]]).checked
-#guard (IndexedProgram.mk 3 [.loop "i" 2 [.load "x" (.add (.var "i") (.lit 0xFFFFFFFF))]]).checked = false
+#guard (IndexedProgram.mk 3 [.loop "i" 2 [.load "x" (.add (.add (.var "i") (.lit 1)) (.lit 0xFFFFFFFF)),
+  .store (.lit 0) (.var "x")]]).checked
+#guard (IndexedProgram.mk 3 [.loop "i" 2 [.load "x" (.add (.var "i") (.lit 0xFFFFFFFF)),
+  .store (.lit 0) (.var "x")]]).checked = false
 #guard (Expr.bound [("i", 2)] (.add (.add (.var "i") (.lit 1)) (.lit 0xFFFFFFFF))) = some (0, 2)
 #guard (Expr.bound [("i", 2)] (.add (.var "i") (.lit 0xFFFFFFFF))) = none
 -- Cells 1 and 2 of 3 take the value of their left neighbour `(i + 1) - 1`, left to right, so
@@ -874,11 +939,13 @@ private def rotateLeftWords : IndexedProgram :=
 #guard (Expr.bound [("i", 2), ("j", 2)] (.add (.mul (.add (.var "j") (.lit 1)) (.lit 4))
   (.add (.var "i") (.lit 1)))) = some (5, 11)
 #guard (IndexedProgram.mk 16 [.loop "j" 2 [.loop "i" 2 (
-  [0xFFFFFFFF, 1, 0xFFFFFFFC, 4].map fun d =>
-    .load s!"n{d.toNat}" (.add (.add (.mul (.add (.var "j") (.lit 1)) (.lit 4)) (.add (.var "i") (.lit 1)))
-      (.lit d)))]]).checked
+  ([0xFFFFFFFF, 1, 0xFFFFFFFC, 4].map fun d =>
+    IStmt.load s!"n{d.toNat}" (.add (.add (.mul (.add (.var "j") (.lit 1)) (.lit 4)) (.add (.var "i") (.lit 1)))
+      (.lit d))) ++
+  [IStmt.store (.lit 0) (.xor (.xor (.var "n4294967295") (.var "n1")) (.xor (.var "n4294967292") (.var "n4")))])]]).checked
 #guard (IndexedProgram.mk 16 [.loop "j" 2 [.loop "i" 2 [.load "x"
-  (.add (.add (.mul (.add (.var "j") (.lit 1)) (.lit 4)) (.add (.var "i") (.lit 1))) (.lit 6))]]]).checked
+  (.add (.add (.mul (.add (.var "j") (.lit 1)) (.lit 4)) (.add (.var "i") (.lit 1))) (.lit 6)),
+  .store (.lit 0) (.var "x")]]]).checked
   = false
 -- A product that can wrap has no interval.
 #guard (Expr.bound [("i", 2 ^ 16 + 1)] (.mul (.var "i") (.var "i"))) = none

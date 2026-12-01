@@ -18,6 +18,7 @@ import Evidentc.Target.WgslF32Indexed
 import Evidentc.ContractTarget
 import Evidentc.Ir
 import Evidentc.Ir.Loop
+import Evidentc.Ir.Let
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
 import Evidentc.Ir.Indexed
@@ -94,6 +95,9 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Ir.Loop`: a loop of assignments is its body unrolled, with the counter replaced
   by each value (`Ir.Stmt.exec_loop_unroll`), and a loop whose body does not read the
   counter is the body repeated (`Ir.unroll_of_not_reads`);
+* `Evidentc.Ir.Let`: a declaration that no later statement of its block assigns
+  (`Ir.assigned`, `Ir.iAssigned`) bound immutably, as the lowerings print it (`let` in Rust
+  and WGSL), changes no value (`Ir.execLet_rel`, `Ir.execILet_rel`);
 * `Evidentc.Ir.RustLower` and `Evidentc.Ir.WgslLower`: its lowerings to the Rust and WGSL
   ASTs, proven to preserve the value of every checked program on every list of arguments
   (`Ir.Program.toRust_eval`, `Ir.Program.toWgsl_eval`; for programs with several result

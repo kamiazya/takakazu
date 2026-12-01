@@ -14,10 +14,11 @@ canonical form below, an S-expression, and compared as text.
 The form keeps what decides the meaning of the function and drops the rest:
 
 * a function: `(fn NAME (params (P TY) ...) (ret TY) (body S ...) (result E))`;
-* a Rust statement: `(let_mut N E)`, `(assign N E)`, `(op_assign OP N E)`, and a loop
+* a Rust statement: `(let_mut N E)`, `(let N E)` (`let N = E;`), `(assign N E)`,
+  `(op_assign OP N E)`, and a loop
   `(for I (range A B) (body S ...))` (`for I in A..B { S ... }`, with `I` an immutable
   binding);
-  a WGSL statement: `(var N E)`, `(assign N E)`, and a loop
+  a WGSL statement: `(var N E)`, `(let N E)` (`let N = E;`), `(assign N E)`, and a loop
   `(for (var I E) C (increment I) (body S ...))` (`for (var I = E; C; I++) { S ... }`);
 * a function with several result words: the result type `(array u32 N)` and the result
   `(array E ...)` in Rust (`-> [u32; N]`, tail `[E, ...]`) and `(array u32 N E ...)` in WGSL
@@ -89,6 +90,7 @@ def rustU32Lit (n : Nat) : String := s!"(lit {n} u32)"
 
 partial def rustStmt : Rust.Stmt → String
   | .letMut n e => s!"(let_mut {n} {rustExpr e})"
+  | .letImm n e => s!"(let {n} {rustExpr e})"
   | .assign n e => s!"(assign {n} {rustExpr e})"
   | .opAssign op n e => s!"(op_assign {binOp op} {n} {rustExpr e})"
   | .forRange i n body =>
@@ -128,6 +130,7 @@ def wgslExpr : Wgsl.Expr → String
 
 partial def wgslStmt : Wgsl.Stmt → String
   | .varDecl n e => s!"(var {n} {wgslExpr e})"
+  | .letDecl n e => s!"(let {n} {wgslExpr e})"
   | .assign n e => s!"(assign {n} {wgslExpr e})"
   | .forRange i n body =>
     s!"(for (var {i} {wgslExpr (.lit 0)}) (cmp lt (var {i}) {wgslExpr (.lit n)}) (increment {i}) " ++

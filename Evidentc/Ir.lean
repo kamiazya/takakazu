@@ -40,8 +40,9 @@ updates the variables declared before the loop by assignment, which persists. A 
 statement like the others, so a state-update program (`ArrayProgram`, in place or not) may
 contain loops that update its variables, and loops may be nested. A counter that the body does
 not read is best named with a leading `_` (as `_k`): rustc's `unused_variables` lint, which
-`-D warnings` makes an error, reports an unread `for` pattern; the check does not reject it,
-as it does not reject other unread variables.
+`-D warnings` makes an error, reports an unread `for` pattern; the check does not reject it, as
+it does not reject unread parameters (it rejects unread declarations and assignments,
+`valuesRead`).
 
 `Stmt.checked` bounds the counter: `n < 2^32`, so that `n` is a `u32` literal in both targets
 and the counter, whose values are `0` to `n - 1`, is a `u32` that never wraps. It also
@@ -324,7 +325,10 @@ parses as an identifier in both (`Evidentc.Target.Identifier`), and not a predec
 identifier of WGSL (`Wgsl.predeclared`): a printed `select` names the predeclared `select`,
 which such a name would shadow (§ 5 Declaration and Scope). The rule rejects the whole
 predeclared list, not only the names whose shadowing breaks the printed code;
-`Evidentc.Target.WgslPredeclared` gives the reasons.
+`Evidentc.Target.WgslPredeclared` gives the reasons. Both also require that every declaration
+and assignment writes a value that may be read (`Program.valuesRead`, `ArrayProgram.valuesRead`;
+see `valuesRead`), for rustc's `unused_variables` and `unused_assignments` lints; parameters
+and loop counters that nothing reads are not rejected.
 
 The bounds are what the lowering proofs need: Rust and WGSL reject a constant shift of 32
 or more on `u32`, and the WGSL lowering writes a rotation by `k` with a shift by `32 - k`.
@@ -371,15 +375,109 @@ theorem stmtsChecked_iff (ss : List Stmt) :
   | nil => simp [stmtsChecked]
   | cons s ss ih => simp [stmtsChecked, ih]
 
+/-! ## Which bindings are assigned, and which values are read
+
+Two analyses of the statements, both by name and aware of shadowing: a declaration of `n`
+hides the earlier binding of `n` for the rest of its block, and the counter of a loop hides
+it in the body.
+
+* `assigned n ss`: some statement of `ss` assigns the binding of `n` that is in scope before
+  `ss`, including in a loop body, which may run several times. The lowerings print a
+  declaration that no later statement of its block assigns as an immutable binding (`let` in
+  Rust and WGSL; `Evidentc.Ir.Let`), so that rustc's `unused_mut` lint has nothing to report.
+* `live n k ss`: the value that the binding of `n` in scope before `ss` holds may be read:
+  `ss` reads it before it assigns `n` or declares `n` again, or `ss` does neither and `k`,
+  which says whether the value is read after `ss`. A loop may run zero times, and its body
+  may run again after it ends, as rustc's liveness analysis assumes; the count is not
+  consulted. `valuesRead` requires that the value of every declaration and every assignment
+  may be read in this sense: otherwise rustc reports an unread variable (`unused_variables`)
+  or an unread assignment (`unused_assignments`), which `-D warnings` makes an error. That
+  the analysis reports everything rustc reports is tested on the emitted code (rustc with
+  `-D warnings`), not proven; it does not model rustc. -/
+
+/-- The expression reads the variable `n`. -/
+def Expr.reads (n : String) : Expr → Bool
+  | .var m => m == n
+  | .lit _ => false
+  | .xor a b | .add a b | .mul a b | .rem a b => a.reads n || b.reads n
+  | .shl a _ | .shr a _ | .rotl a _ => a.reads n
+  | .select _ a b t f => a.reads n || b.reads n || t.reads n || f.reads n
+
+mutual
+/-- The statement assigns the binding of `n` that is in scope before it: it is an assignment
+to `n`, or a loop whose counter is not `n` and whose body assigns that binding. -/
+def Stmt.assigns (n : String) : Stmt → Bool
+  | .decl _ _ => false
+  | .assign m _ => m == n
+  | .loop i _ body => i != n && assigned n body
+
+/-- The statements assign the binding of `n` that is in scope before them, before a
+declaration of `n` among them hides it. -/
+def assigned (n : String) : List Stmt → Bool
+  | [] => false
+  | .decl m _ :: ss => m != n && assigned n ss
+  | .assign m _ :: ss => m == n || assigned n ss
+  | .loop i c body :: ss => (Stmt.loop i c body).assigns n || assigned n ss
+end
+
+mutual
+/-- The value of the binding of `n` in scope before the statement may be read: by the
+statement, or, if the statement neither assigns nor declares `n`, after it (`k`). A loop
+reads it if its body reads it before assigning or declaring `n`; it may run zero times. -/
+def Stmt.live (n : String) (k : Bool) : Stmt → Bool
+  | .decl m e | .assign m e => e.reads n || (m != n && k)
+  | .loop i _ body => (i != n && live n false body) || k
+
+/-- The value of the binding of `n` in scope before the statements may be read: by one of
+them before `n` is assigned or declared again, or, if neither happens, after them (`k`). -/
+def live (n : String) (k : Bool) : List Stmt → Bool
+  | [] => k
+  | s :: ss => s.live n (live n k ss)
+end
+
+mutual
+/-- The value that the statement writes may be read, where `after m` says whether the value
+of the binding of `m` in scope after the statement may be read. In a loop, the body is
+checked with its own block: a name that the body declares (or its counter) is dropped at the
+end of the body, and a name declared before the loop is read after the body by the next
+iteration or after the loop. -/
+def Stmt.valuesRead (after : String → Bool) : Stmt → Bool
+  | .decl m _ | .assign m _ => after m
+  | .loop i _ body =>
+    valuesRead (fun m => (i != m && live m false body) || after m) (fun _ => false) [i] body
+
+/-- The value of every declaration and assignment in the block `ss` may be read (`live`).
+`outer m` says whether the value of a binding of `m` from before the block may be read after
+it, `inner m` the same for a binding that the block declares, and `locals` lists the names
+the block has declared so far. -/
+def valuesRead (outer inner : String → Bool) (locals : List String) : List Stmt → Bool
+  | [] => true
+  | .decl m e :: ss =>
+    (Stmt.decl m e).valuesRead (fun n => live n (if (m :: locals).contains n then inner n else outer n) ss) &&
+      valuesRead outer inner (m :: locals) ss
+  | .assign m e :: ss =>
+    (Stmt.assign m e).valuesRead (fun n => live n (if locals.contains n then inner n else outer n) ss) &&
+      valuesRead outer inner locals ss
+  | .loop i c body :: ss =>
+    (Stmt.loop i c body).valuesRead
+        (fun n => live n (if locals.contains n then inner n else outer n) ss) &&
+      valuesRead outer inner locals ss
+end
+
+/-- Every declaration and assignment of the body writes a value that may be read, by a later
+statement or by the result. -/
+def Program.valuesRead (p : Program) : Bool :=
+  Ir.valuesRead p.result.reads p.result.reads [] p.body
+
 def Program.checked (p : Program) : Bool :=
   stmtsChecked p.body && p.result.checked &&
-    (p.params ++ declNames p.body).all Target.validName
+    (p.params ++ declNames p.body).all Target.validName && p.valuesRead
 
 /-- The parts of `Program.checked` that the lowering proofs use, as propositions. -/
 theorem Program.checked_parts {p : Program} (h : p.checked = true) :
     stmtsChecked p.body = true ∧ p.result.checked = true := by
   simp only [Program.checked, Bool.and_eq_true] at h
-  exact h.1
+  exact h.1.1
 
 /-- The error of the checked lowerings on a program that is not checked. -/
 def Program.uncheckedMessage : String :=
@@ -388,7 +486,8 @@ def Program.uncheckedMessage : String :=
   "a non-zero literal, a select of two non-zero values, or a guard if a == 0 then t else a, " ++
   "or a loop count is 2^32 or more, or a loop body declares the loop's counter, " ++
   "or a parameter or declared name is not a lower snake case ASCII identifier, or is a " ++
-  "keyword or reserved word of Rust or WGSL, or is a predeclared WGSL identifier"
+  "keyword or reserved word of Rust or WGSL, or is a predeclared WGSL identifier, " ++
+  "or a declaration or an assignment writes a value that no later statement or result reads"
 
 /-- Where a non-zero expression has a value, the value is not `0`. -/
 theorem Expr.nonZero_eval (env : Env) :
@@ -527,11 +626,40 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
   (.var "s")).checked = false
 #guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" (2 ^ 32 - 1) [.assign "s" (.var "i")]]
   (.var "s")).checked
-#guard (Program.mk ["a"] [.loop "i" 2 [.decl "i" (.var "a")]] (.var "a")).checked = false
-#guard (Program.mk ["a"] [.loop "i" 2 [.loop "j" 2 [.decl "i" (.var "a")]]] (.var "a")).checked = false
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 2 [.decl "i" (.var "a"), .assign "s" (.var "i")]]
+  (.var "s")).checked = false
+#guard (Program.mk ["a"] [.decl "s" (.var "a"),
+  .loop "i" 2 [.loop "j" 2 [.decl "i" (.var "a"), .assign "s" (.var "i")]]] (.var "s")).checked = false
 #guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 2 [.assign "s" (.shl (.var "s") 32)]]
   (.var "s")).checked = false
 #guard (Program.mk ["a"] [.loop "select" 2 []] (.var "a")).checked = false
+-- Which bindings a block assigns: also in a loop body, but not after a declaration of the same
+-- name, and not in a body whose counter has that name.
+#guard assigned "x" [.loop "i" 2 [.assign "x" (.var "i")]]
+#guard !assigned "x" [.loop "i" 2 [.decl "x" (.var "i"), .assign "x" (.var "i")]]
+#guard !assigned "x" [.loop "x" 2 [.assign "x" (.lit 0)]]
+#guard !assigned "x" [.decl "x" (.lit 0), .assign "x" (.lit 1)]
+#guard assigned "x" [.decl "y" (.lit 0), .assign "x" (.var "y")]
+-- Every declaration and assignment writes a value that a later statement or the result may
+-- read. Rejected: a declaration that nothing reads, an assignment that nothing reads, and an
+-- initializer that is overwritten before it is read.
+#guard (Program.mk ["a"] [.decl "t" (.var "a")] (.var "a")).checked = false
+#guard (Program.mk ["a"] [.decl "t" (.var "a"), .assign "t" (.xor (.var "t") (.lit 1))] (.var "a")).checked
+  = false
+#guard (Program.mk ["a"] [.decl "t" (.var "a"), .assign "t" (.lit 1)] (.var "t")).checked = false
+#guard (Program.mk ["a"] [.decl "t" (.var "a"), .assign "t" (.xor (.var "t") (.lit 1))] (.var "t")).checked
+-- A value assigned in a loop body may be read by the next iteration or after the loop; the
+-- value before the loop may be read after it, since the loop may run zero times.
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 4 [.assign "s" (.add (.var "i") (.lit 1))]]
+  (.var "s")).checked
+#guard (Program.mk ["a"] [.decl "s" (.lit 0), .decl "t" (.lit 0),
+  .loop "i" 2 [.assign "s" (.var "t"), .assign "t" (.var "i")]] (.var "s")).checked
+-- A value assigned to a name that the body declares is dropped with it; a counter of an
+-- enclosing loop is not a name of the body.
+#guard (Program.mk ["a"] [.loop "i" 2 [.decl "t" (.var "i"), .assign "t" (.xor (.var "t") (.var "a"))]]
+  (.var "a")).checked = false
+#guard (Program.mk ["a"] [.decl "t" (.var "a"),
+  .loop "i" 2 [.decl "t" (.var "i"), .assign "t" (.xor (.var "t") (.lit 1))]] (.var "t")).checked = false
 
 /-! ## Several result words
 
@@ -593,6 +721,11 @@ theorem ArrayProgram.length_eval (p : ArrayProgram) (args : List (BitVec 32)) (w
       exact length_of_mapM_eq_some _ _ _ h
   · cases h
 
+/-- Every declaration and assignment of the body writes a value that may be read, by a later
+statement or by a result (`Ir.valuesRead`). -/
+def ArrayProgram.valuesRead (p : ArrayProgram) : Bool :=
+  Ir.valuesRead (fun n => p.results.any (·.reads n)) (fun n => p.results.any (·.reads n)) [] p.body
+
 /-- Every statement and every result is checked (`Expr.checked`), there is at least one
 result, the names that the body declares are distinct and none is a parameter, and every
 parameter and declared name is `Target.validName` (an identifier in Rust and WGSL, see
@@ -609,7 +742,7 @@ WGSL AST give such a program a value; the rule is about the printed text. -/
 def ArrayProgram.checked (p : ArrayProgram) : Bool :=
   stmtsChecked p.body && p.results.all (·.checked) && !p.results.isEmpty &&
     decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·) &&
-    (p.params ++ declNames p.body).all Target.validName
+    (p.params ++ declNames p.body).all Target.validName && p.valuesRead
 
 /-- The parts of `ArrayProgram.checked`, as propositions. -/
 theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
@@ -617,8 +750,8 @@ theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
       p.results ≠ [] ∧ (declNames p.body).Nodup ∧ (∀ n ∈ declNames p.body, n ∉ p.params) := by
   simp only [ArrayProgram.checked, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true',
     List.isEmpty_eq_false_iff, decide_eq_true_eq] at h
-  refine ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, fun n hn hp => ?_⟩
-  have := h.1.2 n hn
+  refine ⟨h.1.1.1.1.1.1, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, fun n hn hp => ?_⟩
+  have := h.1.1.2 n hn
   simp [hp] at this
 
 /-- The error of the checked lowerings on an `ArrayProgram` that is not checked. -/
@@ -999,10 +1132,23 @@ def declsRead (r : FExpr) : List (String × FExpr) → Bool
 def F32Program.declsUsed (p : F32Program) : Bool :=
   declsRead p.result p.decls
 
+/-- The expression reads the `u32` variable `n`, in a conversion to `f32`. -/
+def FExpr.readsU32 (n : String) : FExpr → Bool
+  | .var _ | .lit _ _ | .pow _ _ => false
+  | .ofU32 a => a.reads n
+  | .add a b | .sub a b | .mul a b | .div a b => a.readsU32 n || b.readsU32 n
+
+/-- Every declaration and assignment of the `u32` statements writes a value that may be read,
+by a later statement, an `f32` declaration or the result (`Ir.valuesRead`). -/
+def F32Program.valuesRead (p : F32Program) : Bool :=
+  let after (n : String) := p.decls.any (·.2.readsU32 n) || p.result.readsU32 n
+  Ir.valuesRead after after [] p.body
+
 /-- Every statement is checked (`Stmt.checked`), no statement names an `f32` parameter,
 every declaration and the result are `FExpr.checked`, the declaration names are fresh
 (`declNamesFresh`), every declaration is read by a later declaration or by the result
-(`declsUsed`), and every parameter and declared name (of either type, loop counters included)
+(`declsUsed`), every `u32` declaration and assignment writes a value that may be read
+(`valuesRead`), and every parameter and declared name (of either type, loop counters included)
 is `Target.validName` (an identifier in Rust and WGSL, see `Evidentc.Target.Identifier`, and not
 a predeclared identifier of WGSL): a printed conversion `f32(...)` names the predeclared `f32`,
 and the rule rejects the whole predeclared list (see `Evidentc.Target.WgslPredeclared`).
@@ -1014,28 +1160,30 @@ WGSL also rejects a second declaration of a name in the function's scope, which 
 declaration with the name of a parameter or of another declaration would be (naga 30.0.2
 reports a redefinition for both).
 
-The rule on reads is for Rust: a `let` that nothing reads draws rustc's `unused_variables`
-lint, which `-D warnings` makes an error. Parameters and `u32` statements that nothing reads
-draw the same lint and are not rejected here. -/
+The rules on reads are for Rust: a `let` that nothing reads draws rustc's `unused_variables`
+lint, and an assignment whose value nothing reads its `unused_assignments` lint, which
+`-D warnings` makes errors. Parameters and loop counters that nothing reads draw the first
+lint and are not rejected here. -/
 def F32Program.checked (p : F32Program) : Bool :=
   ((stmtsChecked p.body && (stmtNames p.body).all (!p.f32Params.contains ·)) &&
     p.decls.all (·.2.checked) && p.declNamesFresh && p.declsUsed && p.result.checked) &&
-    (p.params.map (·.1) ++ Ir.declNames p.body ++ p.declNames).all Target.validName
+    (p.params.map (·.1) ++ Ir.declNames p.body ++ p.declNames).all Target.validName &&
+    p.valuesRead
 
 theorem F32Program.checked_body {p : F32Program} (h : p.checked = true) :
     stmtsChecked p.body = true := by
   simp only [F32Program.checked, Bool.and_eq_true] at h
-  exact h.1.1.1.1.1.1
+  exact h.1.1.1.1.1.1.1
 
 theorem F32Program.checked_decls {p : F32Program} (h : p.checked = true) :
     ∀ d ∈ p.decls, d.2.checked = true := by
   simp only [F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
-  exact h.1.1.1.1.2
+  exact h.1.1.1.1.1.2
 
 theorem F32Program.checked_result {p : F32Program} (h : p.checked = true) :
     p.result.checked = true := by
   simp only [F32Program.checked, Bool.and_eq_true] at h
-  exact h.1.2
+  exact h.1.1.2
 
 /-- The error of the checked lowerings on an `F32Program` that is not checked. -/
 def F32Program.uncheckedMessage : String :=
