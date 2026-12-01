@@ -2,3 +2,5 @@ import DeriveRayleigh.Model
 import DeriveRayleigh.Lower
 import DeriveRayleigh.Emit
 import DeriveRayleigh.F32Example
+import DeriveRayleigh.Binary32Real
+import DeriveRayleigh.ErrorBound
