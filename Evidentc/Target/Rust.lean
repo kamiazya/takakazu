@@ -35,8 +35,10 @@ documentation of the standard library, not proven here):
 * a method call is given a value only when its receiver reads a variable. The receiver
   of a method call must have a known type, and an integer literal without a suffix, or
   an expression of such literals, has none: rustc rejects `5.wrapping_add(x)` and
-  `(1 ^ 2).wrapping_add(x)` (error E0689). An expression that reads a `u32` variable has
-  type `u32`;
+  `(1 ^ 2).wrapping_add(x)` (error E0689). `Expr.hasVar` is an approximation: it also counts
+  a variable in a shift amount, so `(1 << x).wrapping_add(y)`, which rustc rejects (E0689),
+  is given a value. Programs lowered from the IR never have it, because their shift amounts
+  are constants and the left operand of every shift, `+` and `*` reads a variable;
 * a shift by 32 or more is not given a value: a constant shift amount of 32 or more on
   `u32` is rejected by rustc (the deny-by-default `arithmetic_overflow` lint), and a
   run-time one panics with overflow checks on and masks the amount with them off. The
