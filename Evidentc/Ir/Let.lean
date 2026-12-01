@@ -25,6 +25,12 @@ innermost bindings differ in mutability only for names that the statements do no
 binding in one and an immutable one in the other. `IStmt` has the same: `execILet`,
 `execILet_rel`, `execILet_dropScope`.
 
+The theorems are about runs: an assignment that never runs (in a loop of count 0) cannot
+make a run fail. That the printed code compiles, where rustc rejects an assignment to an
+immutable binding whether it runs or not (E0384), follows from `assigned` being a syntactic
+check that counts every assignment in a loop body regardless of the count; the theorems do
+not state it.
+
 This module depends on Lean core only.
 -/
 
