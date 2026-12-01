@@ -34,7 +34,8 @@ final public name is chosen). It holds what generators share regardless of their
   which the `f32` parts of the IR and of the target ASTs get their semantics; a finite model
   of IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with
   exactness predicates and the theorems that an exact operation gives the same bits under
-  every faithful rounding (`Binary32.mulWith_eq_of_exact` and its siblings); and the text
+  every rounding function that keeps representable values (`Binary32.KeepsRepresentable`,
+  `Binary32.mulWith_eq_of_exact` and its siblings); and the text
   of decimal literals;
 * `Evidentc.Target.Rust` (namespace `Evidentc.Rust`): a Rust AST for small `u32` and
   `f32` subsets, their semantics (on `BitVec 32`, and on any `Binary32Ops`) and its

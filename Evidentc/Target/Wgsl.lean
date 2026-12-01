@@ -97,7 +97,7 @@ above) guarantees in these ways:
   differently. Round-to-nearest-even is one of the allowed results; a result that is
   exact (`Binary32.addExact` and its siblings) is the only allowed one, apart from the
   flushing of subnormals and the sign of zero below (`Binary32.mulWith_eq_of_exact` and its
-  siblings, for every faithful rounding);
+  siblings, for every rounding function that keeps representable values);
 * division (§ 15.7.4.1): `x / y` is accurate to 2.5 ULP for `|y|` in `[2^-126, 2^126]`, and
   its accuracy is undefined outside that range. It need not be correctly rounded, even
   when the exact quotient is representable;

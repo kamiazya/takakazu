@@ -21,7 +21,8 @@ flowchart LR
 - `DeriveRayleigh/Model.lean`: the expression syntax, the solving rule and its soundness proof, the sky model, and a control case showing the equivalence fails without the side condition.
 - `DeriveRayleigh/Lower.lean`: lowering to an f32 expression, and a proof that the lowered expression, read over ℝ without rounding, equals the derived formula.
 - `DeriveRayleigh/Emit.lean`: the translation of the f32 expression to an `f32` program of the shared IR (`Evidentc.Ir.F32Program`, `Evidentc/Ir.lean`), whose semantics is IEEE 754 binary32 with round-to-nearest-even (`Evidentc.Binary32.rne`, `Evidentc/Target/Binary32.lean`), and its lowering by the shared checked lowerings (`Evidentc/Ir/RustLower.lean`, `Evidentc/Ir/WgslLower.lean`) to the shared Rust and WGSL ASTs, whose printers write the emitted code. Proofs that the IR program returns the f32 expression read in binary32 with round-to-nearest-even, that each AST denotes the f32 expression for every binary32 interface (`Evidentc.Binary32Ops`), and that with exact real arithmetic in place of binary32 both ASTs return the derived formula.
-- `Main.lean`: the generator (`rust`, `wesl`, `manifest`, `check claim=level,...`), which prints the Rust and WGSL ASTs, and this experiment's claims. The claim model, the manifest's JSON rendering and the requirement checker behind `check` come from the shared `Evidentc` library at the repository root (`Evidentc/Claim.lean`, `Evidentc/Json.lean`), which `lakefile.toml` requires as a path dependency.
+- `DeriveRayleigh/F32Example.lean`: an `f32` program of the shared IR, not part of the model, that uses every `f32` construct of the IR (`+`, `-`, `*`, `/`, a literal, `u32` to `f32` conversions, and `u32` statements). `check.sh` lowers it with the shared checked lowerings, prints it (`lake exe generate f32-example rust|wesl`) and checks the Rust with rustc and the WGSL with naga, as it does for the Rayleigh function, which uses only `*`, `/` and literals.
+- `Main.lean`: the generator (`rust`, `wesl`, `manifest`, `check claim=level,...`, `f32-example rust|wesl`), which prints the Rust and WGSL ASTs, and this experiment's claims. The claim model, the manifest's JSON rendering and the requirement checker behind `check` come from the shared `Evidentc` library at the repository root (`Evidentc/Claim.lean`, `Evidentc/Json.lean`), which `lakefile.toml` requires as a path dependency.
 - `Axioms.lean`: prints the axioms each theorem depends on.
 - `check.sh`: runs the steps under Reproduce and checks their results. It builds the emitted Rust and validates the emitted WESL through the shared checker `scripts/check-generated.sh` at the repository root.
 - `edge_cpu.rs`: evaluates the generated Rust at 11 visible wavelengths (415–685 nm) and at edge inputs.
@@ -64,6 +65,10 @@ lake exe generate manifest > out/manifest.json
 bash ../../scripts/check-generated.sh self-test out/check-generated-self-test   # rejects a u32 shift by 32 in Rust and WGSL
 bash ../../scripts/check-generated.sh rust out out/rayleigh.rs   # rustc --edition=2021 --crate-type lib -Dwarnings, a full build
 bash ../../scripts/check-generated.sh wgsl out/rayleigh.wesl     # naga --input-kind wgsl: the WESL is plain WGSL; naga does not know .wesl
+lake exe generate f32-example rust > out/f32_example.rs     # +, -, *, /, literal, u32 to f32, u32 statements
+lake exe generate f32-example wesl > out/f32_example.wesl
+bash ../../scripts/check-generated.sh rust out out/f32_example.rs
+bash ../../scripts/check-generated.sh wgsl out/f32_example.wesl
 lake exe generate check real_model_equivalence=proven,bounded_numeric_error=proven   # exits 1: requirements unmet
 rustc --edition=2021 -Dwarnings -O edge_cpu.rs -o out/edge_cpu && ./out/edge_cpu
 ```

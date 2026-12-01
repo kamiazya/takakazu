@@ -92,10 +92,16 @@ def main (args : List String) : IO UInt32 := do
     | .ok fs => pure fs
     | .error e => throw (IO.userError e)
   match args with
+  | ["f32-example", target] =>
+    match f32ExampleAsts, target with
+    | .ok (er, _), "rust" => IO.println er.print; pure 0
+    | .ok (_, ew), "wesl" => IO.println ew.print; pure 0
+    | .error e, _ => IO.eprintln e; pure 1
+    | _, _ => IO.eprintln "usage: generate f32-example (rust | wesl)"; pure 2
   | ["rust"] => IO.println r.print; pure 0
   | ["wesl"] => IO.println w.print; pure 0
   | ["manifest"] => IO.println (manifest r.result.print); pure 0
   -- spec: claim=level,claim=level  (level: proven | tested)
   | ["check", spec] => runCheck claims spec
   | _ =>
-    IO.eprintln "usage: generate (rust | wesl | manifest | check claim=level,...)"; pure 2
+    IO.eprintln "usage: generate (rust | wesl | manifest | check claim=level,... | f32-example (rust | wesl))"; pure 2

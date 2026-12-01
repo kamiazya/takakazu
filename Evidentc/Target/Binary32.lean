@@ -18,7 +18,8 @@ that can be reasoned about in a package that depends on Lean core only:
 * Lean core (v4.19.0) has `Float32` (`Init/Data/Float32.lean`), whose operations are opaque
   `@[extern]` functions: no proof can rest on their behaviour. Its `Float32.ofBits` and
   `Float32.toBits` are used below, in tests only, to compare this model with the build
-  machine's floating point unit;
+  machine's floating point arithmetic on a fixed list of 419 inputs (every ordered pair of
+  them for `+`, `-`, `*`, `/`; see the tests at the end);
 * Batteries (`Batteries/Lean/Float.lean`) has helpers for the 64-bit `Float`
   (`Float.toRatParts`), not a model of rounding;
 * mathlib (`Mathlib/Data/FP/Basic.lean`, at the version pinned by the experiments) has an
@@ -38,16 +39,25 @@ and targets differ, so a statement about a NaN result says only that it is a NaN
 
 An operation is exact when its real result is a finite binary32 value, so nothing is
 rounded (`Binary32.exactRat`; per operation `Binary32.addExact`, `Binary32.mulExact`,
-`Binary32.divExact`, `Binary32.ofU32Exact`, `Binary32.ofDecimalExact`). Each operation is
-also defined for an arbitrary rounding function (`Binary32.Rounding`; for example
-`Binary32.mulWith`), and the round-to-nearest-even operation is the instance with
-`Binary32.ofRat`. A rounding function is `Binary32.Faithful` when it maps every
-representable value to itself, as every IEEE 754 rounding direction and WGSL's "rounded up
-or down" (WGSL § 15.7.4) do. `Binary32.mulWith_eq_of_exact` and its siblings prove that an
-exact operation gives the same bits under every faithful rounding function. What that
-covers is limited: it does not cover flushing subnormals to zero, a zero whose sign is
-ignored, or an operation whose accuracy is looser than correct rounding (WGSL's `x / y`
-is 2.5 ULP).
+`Binary32.divExact`, `Binary32.ofU32Exact`, `Binary32.ofDecimalExact`). `Binary32.addExact`
+also leaves out a zero sum of operands with different signs, such as `x + (-x)`, whose sign
+depends on the rounding direction (IEEE 754 § 6.3: `-0` under roundTowardNegative, `+0`
+under the others). Each operation is also defined for an arbitrary rounding function
+(`Binary32.Rounding`; for example `Binary32.mulWith`), and the round-to-nearest-even
+operation is the instance with `Binary32.ofRat`. A rounding function
+`Binary32.KeepsRepresentable` maps every representable value to itself; it constrains
+nothing else (see its documentation; it is weaker than faithful rounding). Every IEEE 754
+rounding direction and WGSL's "rounded up or down" (WGSL § 15.7.4) satisfy it.
+`Binary32.mulWith_eq_of_exact` and its siblings prove that an exact operation gives the
+same bits under every rounding function that keeps representable values; since every IEEE
+754 rounding direction gives an exact operation its exact result (with the zero signs of
+§ 6.3 for the zero sums that `Binary32.addExact` admits, which are the same in every
+direction), each of them gives these bits. The rounding function decides only the
+rounding of an inexact result: the zero sign of `Binary32.addWith` is fixed, and is the one
+of roundTiesToEven, so `addWith rnd` is not IEEE 754 addition under roundTowardNegative on
+the zero sums that `Binary32.addExact` leaves out. What the theorems cover is limited: they
+do not cover flushing subnormals to zero, a zero whose sign is ignored, or an operation
+whose accuracy is looser than correct rounding (WGSL's `x / y` is 2.5 ULP).
 
 ## Decimal literal text
 
@@ -166,11 +176,18 @@ def exactRat (p q : Nat) : Bool :=
   let b := roundMag p q
   b < infMag && units (BitVec.ofNat 32 b) * q == p
 
-/-- A rounding function that maps every representable value to itself, with the given sign. -/
-def Faithful (rnd : Rounding) : Prop :=
+/-- The rounding function maps every representable value to itself, with the given sign.
+
+This is all it requires: it says nothing about a value that is not representable, so a
+function that returns a NaN, or any other bits, for every inexact value satisfies it. It is
+weaker than faithful rounding in the usual sense (the result is one of the two binary32
+values next to the exact one); every faithful rounding, and so every IEEE 754 rounding
+direction, satisfies it. Only the theorems about exact operations use it, and they need no
+more. -/
+def KeepsRepresentable (rnd : Rounding) : Prop :=
   ∀ neg p q, exactRat p q = true → rnd neg p q = ofRat neg p q
 
-theorem ofRat_faithful : Faithful ofRat := fun _ _ _ _ => rfl
+theorem ofRat_keepsRepresentable : KeepsRepresentable ofRat := fun _ _ _ _ => rfl
 
 /-! ## Operations, for every rounding function -/
 
@@ -178,11 +195,15 @@ theorem ofRat_faithful : Faithful ofRat := fun _ _ _ _ => rfl
 def signedUnits (x : BitVec 32) : Int := if signBit x then -(units x : Int) else units x
 
 /-- The sum `s` (in units) of two finite values rounded by `rnd`; an exact zero sum is `-0`
-is `-0` when `negZero` (both addends are negative), else `+0` (IEEE 754 § 6.3). -/
+when `negZero` (both addends are negative), else `+0`, whatever `rnd` is. These are the zero
+signs of IEEE 754 § 6.3 under every rounding direction except roundTowardNegative, which
+gives `-0` for an exact zero sum of addends with different signs; `rnd` is not consulted for
+a zero sum, so this function does not model that case. -/
 def roundSum (rnd : Rounding) (s : Int) (negZero : Bool) : BitVec 32 :=
   if s = 0 then zero negZero else rnd (decide (s < 0)) s.natAbs 1
 
-/-- `x + y` (IEEE 754 § 5.4.1 addition, with the zero signs of § 6.3). -/
+/-- `x + y` (IEEE 754 § 5.4.1 addition, with the zero signs of § 6.3 for every rounding
+direction except roundTowardNegative; see `roundSum`). -/
 def addWith (rnd : Rounding) (x y : BitVec 32) : BitVec 32 :=
   if isNaN x || isNaN y then nan
   else if isInf x then (if isInf y && signBit x != signBit y then nan else x)
@@ -233,10 +254,14 @@ def rne : Binary32Ops (BitVec 32) where
 
 /-! ## Exact operations -/
 
-/-- `x + y` is exact: both are finite and their sum is zero or a finite binary32 value. -/
+/-- `x + y` is exact: both are finite, and their sum is either a nonzero finite binary32
+value, or zero with addends of the same sign (both `+0` or both `-0`). A zero sum of addends
+with different signs, such as `x + (-x)`, is left out: its sign depends on the rounding
+direction (IEEE 754 § 6.3). -/
 def addExact (x y : BitVec 32) : Bool :=
   isFinite x && isFinite y &&
-    (signedUnits x + signedUnits y == 0 || exactRat (signedUnits x + signedUnits y).natAbs 1)
+    (if signedUnits x + signedUnits y = 0 then signBit x == signBit y
+     else exactRat (signedUnits x + signedUnits y).natAbs 1)
 
 /-- `x - y` is exact. -/
 def subExact (x y : BitVec 32) : Bool := addExact x (neg y)
@@ -264,10 +289,11 @@ theorem not_isInf_of_isFinite {x : BitVec 32} (h : isFinite x = true) : isInf x 
   simp only [isFinite, bne_iff_ne, ne_eq] at h
   simp [isInf, h]
 
-/-- An exact `x + y` gives the same bits under every faithful rounding function. -/
-theorem addWith_eq_of_exact (rnd : Rounding) (hr : Faithful rnd) (x y : BitVec 32)
+/-- An exact `x + y` gives the same bits under every rounding function that keeps
+representable values. -/
+theorem addWith_eq_of_exact (rnd : Rounding) (hr : KeepsRepresentable rnd) (x y : BitVec 32)
     (h : addExact x y = true) : addWith rnd x y = add x y := by
-  simp only [addExact, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+  simp only [addExact, Bool.and_eq_true] at h
   obtain ⟨⟨hx, hy⟩, hs⟩ := h
   simp only [add, addWith, not_isNaN_of_isFinite hx, not_isNaN_of_isFinite hy,
     not_isInf_of_isFinite hx, not_isInf_of_isFinite hy, Bool.false_or, Bool.false_eq_true,
@@ -277,17 +303,18 @@ theorem addWith_eq_of_exact (rnd : Rounding) (hr : Faithful rnd) (x y : BitVec 3
   split
   · rfl
   · next hz =>
-    rcases hs with hs | hs
-    · exact absurd hs hz
-    · exact hr _ _ _ hs
+    rw [if_neg hz] at hs
+    exact hr _ _ _ hs
 
-/-- An exact `x - y` gives the same bits under every faithful rounding function. -/
-theorem subWith_eq_of_exact (rnd : Rounding) (hr : Faithful rnd) (x y : BitVec 32)
+/-- An exact `x - y` gives the same bits under every rounding function that keeps
+representable values. -/
+theorem subWith_eq_of_exact (rnd : Rounding) (hr : KeepsRepresentable rnd) (x y : BitVec 32)
     (h : subExact x y = true) : subWith rnd x y = sub x y :=
   addWith_eq_of_exact rnd hr x (neg y) h
 
-/-- An exact `x * y` gives the same bits under every faithful rounding function. -/
-theorem mulWith_eq_of_exact (rnd : Rounding) (hr : Faithful rnd) (x y : BitVec 32)
+/-- An exact `x * y` gives the same bits under every rounding function that keeps
+representable values. -/
+theorem mulWith_eq_of_exact (rnd : Rounding) (hr : KeepsRepresentable rnd) (x y : BitVec 32)
     (h : mulExact x y = true) : mulWith rnd x y = mul x y := by
   simp only [mulExact, Bool.and_eq_true] at h
   obtain ⟨⟨hx, hy⟩, hs⟩ := h
@@ -296,8 +323,9 @@ theorem mulWith_eq_of_exact (rnd : Rounding) (hr : Faithful rnd) (x y : BitVec 3
     if_false]
   exact hr _ _ _ hs
 
-/-- An exact `x / y` gives the same bits under every faithful rounding function. -/
-theorem divWith_eq_of_exact (rnd : Rounding) (hr : Faithful rnd) (x y : BitVec 32)
+/-- An exact `x / y` gives the same bits under every rounding function that keeps
+representable values. -/
+theorem divWith_eq_of_exact (rnd : Rounding) (hr : KeepsRepresentable rnd) (x y : BitVec 32)
     (h : divExact x y = true) : divWith rnd x y = div x y := by
   simp only [divExact, Bool.and_eq_true, Bool.not_eq_true'] at h
   obtain ⟨⟨⟨hx, hy⟩, hz⟩, hs⟩ := h
@@ -306,14 +334,15 @@ theorem divWith_eq_of_exact (rnd : Rounding) (hr : Faithful rnd) (x y : BitVec 3
     if_false]
   exact hr _ _ _ hs
 
-/-- An exact conversion from `u32` gives the same bits under every faithful rounding
-function. -/
-theorem ofU32With_eq_of_exact (rnd : Rounding) (hr : Faithful rnd) (n : BitVec 32)
+/-- An exact conversion from `u32` gives the same bits under every rounding function that
+keeps representable values. -/
+theorem ofU32With_eq_of_exact (rnd : Rounding) (hr : KeepsRepresentable rnd) (n : BitVec 32)
     (h : ofU32Exact n = true) : ofU32With rnd n = ofU32 n :=
   hr _ _ _ h
 
-/-- An exact decimal literal gives the same bits under every faithful rounding function. -/
-theorem ofDecimalWith_eq_of_exact (rnd : Rounding) (hr : Faithful rnd) (m e : Nat)
+/-- An exact decimal literal gives the same bits under every rounding function that keeps
+representable values. -/
+theorem ofDecimalWith_eq_of_exact (rnd : Rounding) (hr : KeepsRepresentable rnd) (m e : Nat)
     (h : ofDecimalExact m e = true) : ofDecimalWith rnd m e = ofDecimal m e :=
   hr _ _ _ h
 
@@ -359,6 +388,15 @@ def literalOk (m e : Nat) : Bool := m < 10 ^ 20 && m * 2 ^ 149 ≤ maxUnits * 10
 #guard mul 0x7F800000 0x00000000 = nan
 #guard add 0x80000000 0x80000000 = 0x80000000
 #guard add 0x3F800000 0xBF800000 = 0x00000000
+-- A zero sum of addends with different signs is not exact (its sign depends on the
+-- rounding direction); one of addends with the same sign is.
+#guard addExact 0x3F800000 0xBF800000 = false
+#guard addExact 0x00000000 0x80000000 = false
+#guard subExact 0x3F800000 0x3F800000 = false
+#guard addExact 0x80000000 0x80000000 = true
+#guard addExact 0x00000000 0x00000000 = true
+#guard addExact 0x3F800000 0x3F800000 = true
+#guard addExact 0x3F800000 0x33800000 = false
 #guard sub 0x3F800000 0x3F800000 = 0x00000000
 #guard mul 0x00000001 0x3F000000 = 0x00000000
 #guard mul 0x00000003 0x3F000000 = 0x00000002
@@ -402,8 +440,12 @@ private def testInputs : List (BitVec 32) :=
   special ++ go 400 0x9E3779B9
 
 -- The model agrees with the build machine's binary32 `+`, `-`, `*`, `/` on every pair of the
--- test inputs, and with its conversion from `u32` on each input. This is a test on finitely
--- many inputs, run where the library is built; it is not a proof.
+-- test inputs, and with its conversion from `u32` on each input: 419 inputs, so 175,561
+-- ordered pairs and 702,244 comparisons of the four operations, and 419 conversions. This is
+-- a test on these finitely many inputs, run by `lake build` on whichever machine builds the
+-- library (in CI, x86_64 Linux); it is not a proof, and nothing in this repository compares
+-- the model with hardware on more inputs.
+#guard testInputs.length = 419
 #guard testInputs.all fun x => testInputs.all fun y =>
   agrees add Float32.add x y && agrees sub Float32.sub x y &&
     agrees mul Float32.mul x y && agrees div Float32.div x y
@@ -411,7 +453,7 @@ private def testInputs : List (BitVec 32) :=
   ofU32 x == BitVec.ofNat 32 (UInt32.ofNat x.toNat).toFloat32.toBits.toNat
 
 -- The map of a random word to [0, 1), `(x >> 8) as f32 * 2^-24`: on the test inputs both
--- operations are exact, so every faithful rounding gives the same bits
+-- operations are exact, so every rounding that keeps representable values gives the same bits
 -- (`ofU32With_eq_of_exact`, `mulWith_eq_of_exact`). A test, not a proof for every `x`.
 #guard testInputs.all fun x =>
   ofU32Exact (x >>> 8) && mulExact (ofU32 (x >>> 8)) (ofDecimal 59604644775390625 24)

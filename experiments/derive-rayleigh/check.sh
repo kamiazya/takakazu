@@ -7,8 +7,9 @@
 # build evident-std and the shared evidentc library each on its own, fetch the mathlib
 # build cache, build the DeriveRayleigh library (checks the proofs), axioms of the
 # theorems, code generation (rust, wesl, manifest), rustc on the emitted Rust and naga on
-# the emitted WESL (through the shared checker), the requirement checker (`generate
-# check`), and edge_cpu.rs.
+# the emitted WESL (through the shared checker), the same for an f32 example program of the
+# shared IR that uses every f32 construct (`generate f32-example`), the requirement checker
+# (`generate check`), and edge_cpu.rs.
 #
 # Building the generator executable compiles the C code of every mathlib module it
 # imports; without a warm .lake directory this takes more than ten minutes.
@@ -101,6 +102,23 @@ bash "$checker" rust out out/rayleigh.rs
 
 step "naga validates the emitted WESL as WGSL (shared checker)"
 bash "$checker" wgsl out/rayleigh.wesl
+
+step "f32 example of the shared IR (+, -, *, /, literal, u32 to f32, u32 statements): rustc and naga"
+# The Rayleigh function uses only *, / and literals; this program, lowered with the same
+# shared checked lowerings, covers the other f32 constructs (DeriveRayleigh/F32Example.lean).
+lake exe generate f32-example rust > out/f32_example.rs
+lake exe generate f32-example wesl > out/f32_example.wesl
+# The printed text must hold every construct, so a smaller example cannot pass unnoticed.
+for pattern in ') + (' ') - (' ') * (' ') / (' ' as f32)' 'let mut t = ' 't = t.wrapping_add('; do
+  grep -qF -- "$pattern" out/f32_example.rs \
+    || { echo "out/f32_example.rs does not contain: $pattern" >&2; exit 1; }
+done
+for pattern in ') + (' ') - (' ') * (' ') / (' '(f32(t))' '(f32(a >> 8u))' 'var t = ' 't = t + ('; do
+  grep -qF -- "$pattern" out/f32_example.wesl \
+    || { echo "out/f32_example.wesl does not contain: $pattern" >&2; exit 1; }
+done
+bash "$checker" rust out out/f32_example.rs
+bash "$checker" wgsl out/f32_example.wesl
 
 step "generate check: a requirement that holds is met, the README's example is unmet"
 # A requirement whose claim is proven must be met (exit code 0).

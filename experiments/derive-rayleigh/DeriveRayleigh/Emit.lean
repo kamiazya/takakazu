@@ -13,7 +13,7 @@ semantics and printers, the IR and the lowering proofs are in the shared library
 holds only the translation of this experiment's f32 expression to the IR and the proofs
 about it. The shared lowering parenthesizes each operand of `*` and `/`, so the printed code
 keeps the parenthesization of the earlier generators and can be compared byte for byte.
-`x ^ 2` (`square`) becomes `x * x`, with no sharing.
+`x ^ 2` (`square`) becomes `(x) * (x)`, with no sharing.
 
 The IR's `f32` semantics is stated for every binary32 interface (`Evidentc.Binary32Ops`);
 the IR's own semantics is the instance `Evidentc.Binary32.rne`, IEEE 754 binary32 with

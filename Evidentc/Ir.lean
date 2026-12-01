@@ -313,7 +313,7 @@ def F32Program.checked (p : F32Program) : Bool :=
 
 /-- The error of the checked lowerings on an `F32Program` that is not checked. -/
 def F32Program.uncheckedMessage : String :=
-  Program.uncheckedMessage ++ ", or an f32 literal has 20 digits or more or exceeds the " ++
+  Program.uncheckedMessage ++ ", or an f32 literal has more than 20 digits or exceeds the " ++
   "largest finite f32, or an f32 +, -, *, / has no variable in either operand, or a " ++
   "conversion to f32 has no variable, or a statement names an f32 parameter"
 
