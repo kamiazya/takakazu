@@ -392,6 +392,8 @@ it in the body.
   consulted. `valuesRead` requires that the value of every declaration and every assignment
   may be read in this sense: otherwise rustc reports an unread variable (`unused_variables`)
   or an unread assignment (`unused_assignments`), which `-D warnings` makes an error. That
+  An assignment of a variable to itself (`x = x`) is also rejected: rustc reports it
+  (`self_assignment`). That
   the analysis reports everything rustc reports is tested on the emitted code (rustc with
   `-D warnings`), not proven; it does not model rustc. -/
 
@@ -442,7 +444,8 @@ checked with its own block: a name that the body declares (or its counter) is dr
 end of the body, and a name declared before the loop is read after the body by the next
 iteration or after the loop. -/
 def Stmt.valuesRead (after : String → Bool) : Stmt → Bool
-  | .decl m _ | .assign m _ => after m
+  | .decl m _ => after m
+  | .assign m e => after m && e != .var m
   | .loop i _ body =>
     valuesRead (fun m => (i != m && live m false body) || after m) (fun _ => false) [i] body
 
@@ -593,6 +596,8 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
 #guard (Program.mk ["u32"] [] (.var "u32")).checked = false
 #guard (Program.mk ["a"] [.decl "min" (.var "a")] (.var "min")).checked = false
 #guard (Program.mk ["a"] [.decl "mn" (.var "a")] (.var "mn")).checked
+-- An assignment of a variable to itself is rejected (rustc: self_assignment).
+#guard (Program.mk ["a", "b"] [.decl "y" (.var "b"), .assign "y" (.var "y")] (.xor (.var "a") (.var "y"))).checked = false
 -- Names that are not identifiers, or are keywords or reserved words of Rust or WGSL
 -- (`Evidentc.Target.Identifier`): the IR gives a value, the printed code would not parse.
 #guard (Program.mk ["let"] [] (.var "let")).eval [1] = some 1

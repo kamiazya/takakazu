@@ -198,6 +198,13 @@ case "$mode" in
     [ "$#" -eq 1 ] || usage
     require rustc naga sed grep mkdir rm cmp
     out="$1"
+    # The directory is removed and recreated: refuse an empty path, the root and the current
+    # directory, so that a missing argument cannot write fixtures to / or delete the work tree.
+    case "$out" in
+      "" | / | . | ./ | .. | ../) echo "self-test: refusing output directory '$out'" >&2; exit 2 ;;
+    esac
+    [ "$(cd "$(dirname -- "$out")" 2>/dev/null && pwd -P)/$(basename -- "$out")" != "$(pwd -P)" ] || {
+      echo "self-test: refusing the current directory as output directory" >&2; exit 2; }
     self="${BASH_SOURCE[0]}"
     rm -rf "$out"
     mkdir -p "$out/nobin"
