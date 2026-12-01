@@ -1,5 +1,7 @@
+import Evidentc.Target.Binary32
+
 /-!
-# A straight-line IR over several `u32` variables
+# A straight-line IR over several `u32` variables, with `f32` results
 
 A program has named `u32` parameters, a body of statements and a result expression. A
 statement declares a new mutable variable (`decl`) or assigns to one (`assign`). An
@@ -16,6 +18,22 @@ that name; an assignment needs a mutable binding; parameters are immutable. A pr
 whose parameter names are not distinct, or a call with the wrong number of arguments, has
 no value. The IR does not bound the shift and rotation amounts; `Program.checked` does,
 and the target lowerings are checked with it.
+
+## `f32`
+
+A program with an `f32` result (`F32Program`) has typed parameters (`Ty`: `u32` or
+`f32`), a body of `u32` statements as above, and an `f32` result expression (`FExpr`): an
+`f32` parameter, a decimal literal `m / 10 ^ e`, `a + b`, `a - b`, `a * b`, `a / b`, or the
+conversion of a `u32` expression to `f32`. `u32` values and `f32` values live in separate
+environments; `u32` statements cannot read or assign `f32` parameters, and there are no
+`f32` variables other than the parameters.
+
+The semantics of the `f32` part is stated for every `Binary32Ops` (`F32Program.evalWith`).
+`F32Program.eval` is the IR's semantics: the instance `Binary32.rne`, a finite model of
+IEEE 754 binary32 with round-to-nearest-even on bit patterns, where every operation and
+every literal is rounded once. Not ℝ: a theorem about `F32Program.eval` is about binary32
+results, including rounding, overflow to infinity, NaN and signed zeros.
+`F32Program.checked` is the check before lowering (see there).
 
 This module depends on Lean core only.
 -/
@@ -183,5 +201,134 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
 #guard (Program.mk ["a"] [] (.mul (.var "a") (.mul (.lit 2) (.lit 3)))).checked = false
 #guard (Program.mk ["a"] [] (.rotl (.var "a") 0)).checked = false
 #guard (Program.mk ["a"] [] (.rotl (.var "a") 32)).checked = false
+
+/-! ## `f32` -/
+
+inductive Ty where
+  | u32
+  | f32
+  deriving Repr, DecidableEq
+
+/-- An `f32` expression. -/
+inductive FExpr where
+  /-- An `f32` parameter. -/
+  | var (name : String)
+  /-- The decimal `m / 10 ^ e`, written with `e` digits after the decimal point and rounded
+  to `f32` once. -/
+  | lit (m e : Nat)
+  | add (a b : FExpr)
+  | sub (a b : FExpr)
+  | mul (a b : FExpr)
+  | div (a b : FExpr)
+  /-- The `u32` value of `a` converted to `f32`. -/
+  | ofU32 (a : Expr)
+  deriving Repr, DecidableEq
+
+structure F32Program where
+  params : List (String × Ty)
+  body : List Stmt
+  result : FExpr
+  deriving Repr, DecidableEq
+
+section F32
+
+variable {F : Type} (ops : Binary32Ops F)
+
+/-- The value of an `f32` expression: `env` holds the `u32` variables, `fenv` the `f32`
+parameters. -/
+def FExpr.evalWith (env : Env) (fenv : List (String × F)) : FExpr → Option F
+  | .var n => fenv.lookup n
+  | .lit m e => some (ops.ofDecimal m e)
+  | .add a b => do pure (ops.add (← a.evalWith env fenv) (← b.evalWith env fenv))
+  | .sub a b => do pure (ops.sub (← a.evalWith env fenv) (← b.evalWith env fenv))
+  | .mul a b => do pure (ops.mul (← a.evalWith env fenv) (← b.evalWith env fenv))
+  | .div a b => do pure (ops.div (← a.evalWith env fenv) (← b.evalWith env fenv))
+  | .ofU32 a => do pure (ops.ofU32 (← a.eval env))
+
+/-- The environments at the start of the body: each `u32` parameter bound, immutably, to
+its argument (`.inl`), and each `f32` parameter to its argument (`.inr`). An argument of
+the wrong type, or a different number of arguments, has none. -/
+def bindParams : List (String × Ty) → List (BitVec 32 ⊕ F) → Option (Env × List (String × F))
+  | [], [] => some ([], [])
+  | (n, .u32) :: ps, .inl v :: as => do
+    let (env, fenv) ← bindParams ps as
+    pure ((n, false, v) :: env, fenv)
+  | (n, .f32) :: ps, .inr x :: as => do
+    let (env, fenv) ← bindParams ps as
+    pure (env, (n, x) :: fenv)
+  | _, _ => none
+
+/-- The value the program returns on `args`, over the binary32 interface `ops`. -/
+def F32Program.evalWith (p : F32Program) (args : List (BitVec 32 ⊕ F)) : Option F :=
+  if (p.params.map (·.1)).Nodup then do
+    let (env, fenv) ← bindParams p.params args
+    let env ← execStmts env p.body
+    p.result.evalWith ops env fenv
+  else none
+
+end F32
+
+/-- The value the program returns on `args` (`u32` arguments and `f32` bit patterns), in
+IEEE 754 binary32 with round-to-nearest-even (`Binary32.rne`). -/
+def F32Program.eval (p : F32Program) (args : List (BitVec 32 ⊕ BitVec 32)) : Option (BitVec 32) :=
+  p.evalWith Binary32.rne args
+
+/-- The expression reads a variable: an `f32` parameter, or a `u32` variable in a
+conversion. -/
+def FExpr.hasVar : FExpr → Bool
+  | .var _ => true
+  | .lit _ _ => false
+  | .add a b | .sub a b | .mul a b | .div a b => a.hasVar || b.hasVar
+  | .ofU32 a => a.hasVar
+
+/-- Every literal is `Binary32.literalOk`; every `+`, `-`, `*` and `/` has an operand that
+reads a variable; the operand of every conversion reads a variable and is
+`Expr.checked`.
+
+The literal bound keeps every literal finite in every rounding direction and within the
+20 significant digits that WGSL keeps. The rule on operands keeps every `f32` operation and
+conversion out of WGSL's const-expressions, which WGSL evaluates before the shader runs,
+in `AbstractFloat` (binary64) when every operand is a literal, and where an overflow is a
+shader-creation error; it also keeps the operand of a conversion from being an integer
+literal, whose type Rust infers as `i32`. -/
+def FExpr.checked : FExpr → Bool
+  | .var _ => true
+  | .lit m e => Binary32.literalOk m e
+  | .add a b | .sub a b | .mul a b | .div a b => (a.hasVar || b.hasVar) && a.checked && b.checked
+  | .ofU32 a => a.hasVar && a.checked
+
+/-- The names of the `f32` parameters. -/
+def F32Program.f32Params (p : F32Program) : List String :=
+  (p.params.filter (·.2 == .f32)).map (·.1)
+
+def Stmt.name : Stmt → String
+  | .decl n _ | .assign n _ => n
+
+/-- Every statement is checked (`Expr.checked`), no statement names an `f32` parameter, and
+the result is `FExpr.checked`. A `u32` declaration with the name of an `f32` parameter
+would shadow it in Rust and WGSL, where names share one scope, but not in the IR, where
+the environments are separate. -/
+def F32Program.checked (p : F32Program) : Bool :=
+  p.body.all (fun s => s.expr.checked && !p.f32Params.contains s.name) && p.result.checked
+
+/-- The error of the checked lowerings on an `F32Program` that is not checked. -/
+def F32Program.uncheckedMessage : String :=
+  Program.uncheckedMessage ++ ", or an f32 literal has more than 20 digits or exceeds the " ++
+  "largest finite f32, or an f32 +, -, *, / has no variable in either operand, or a " ++
+  "conversion to f32 has no variable, or a statement names an f32 parameter"
+
+#guard (F32Program.mk [("x", .u32)] [] (.mul (.ofU32 (.shr (.var "x") 8)) (.lit 59604644775390625 24))).eval
+  [.inl 0xFFFFFFFF] = some 0x3F7FFFFF
+#guard (F32Program.mk [("w", .f32)] [] (.div (.var "w") (.lit 10000 1))).eval [.inr 0x447A0000] =
+  some 0x3F800000
+#guard (F32Program.mk [("w", .f32)] [] (.add (.var "w") (.lit 1 1))).eval [.inl 0] = none
+#guard (F32Program.mk [("w", .f32), ("w", .u32)] [] (.var "w")).eval [.inr 0, .inl 0] = none
+#guard (F32Program.mk [("a", .f32), ("b", .f32)] [] (.sub (.var "a") (.var "b"))).eval
+  [.inr 0x3F800000, .inr 0x3F800000] = some 0
+#guard (F32Program.mk [("w", .f32)] [] (.mul (.lit 2 0) (.lit 3 0))).checked = false
+#guard (F32Program.mk [("w", .f32)] [] (.mul (.var "w") (.lit (10 ^ 20) 0))).checked = false
+#guard (F32Program.mk [("w", .f32)] [.decl "w" (.lit 0)] (.var "w")).checked = false
+#guard (F32Program.mk [("x", .u32)] [] (.ofU32 (.lit 5))).checked = false
+#guard (F32Program.mk [("x", .u32)] [.decl "y" (.var "x")] (.ofU32 (.var "y"))).checked = true
 
 end Evidentc.Ir

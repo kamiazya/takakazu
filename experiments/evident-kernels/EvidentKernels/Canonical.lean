@@ -16,8 +16,8 @@ The form keeps what decides the meaning of the function and drops the rest:
 * a function: `(fn NAME (params (P TY) ...) (ret TY) (body S ...) (result E))`;
 * a Rust statement: `(let_mut N E)`, `(assign N E)`, `(op_assign OP N E)`;
   a WGSL statement: `(var N E)`, `(assign N E)`;
-* an expression: `(var N)`, `(bin OP A B)` with `OP` one of `xor shl shr add mul div`
-  (`add` in WGSL only), a Rust method call `(method M R A)` (`R.M(A)`, with `M` one of
+* an expression: `(var N)`, `(bin OP A B)` with `OP` one of `xor shl shr add sub mul div`,
+  a conversion to `f32` `(as_f32 E)` (Rust `E as f32`, WGSL `f32(E)`), a Rust method call `(method M R A)` (`R.M(A)`, with `M` one of
   `wrapping_add wrapping_mul rotate_left`), an integer literal `(lit N)` in Rust (printed
   without a suffix) and `(lit u32 N)` in WGSL (printed with the suffix `u`), and a decimal
   literal `(f32 M E)` (digits `M`, `E` digits after the point). `(e)` is written as `e`: parentheses are compared through the tree
@@ -32,10 +32,12 @@ namespace EvidentKernels.Canonical
 open Evidentc
 
 def binOp : Rust.BinOp → String
-  | .xor => "xor" | .shl => "shl" | .shr => "shr" | .mul => "mul" | .div => "div"
+  | .xor => "xor" | .shl => "shl" | .shr => "shr" | .add => "add" | .sub => "sub" | .mul => "mul"
+  | .div => "div"
 
 def wgslBinOp : Wgsl.BinOp → String
-  | .xor => "xor" | .shl => "shl" | .shr => "shr" | .add => "add" | .mul => "mul" | .div => "div"
+  | .xor => "xor" | .shl => "shl" | .shr => "shr" | .add => "add" | .sub => "sub" | .mul => "mul"
+  | .div => "div"
 
 def rustTy : Rust.Ty → String
   | .u32 => "u32" | .f32 => "f32"
@@ -55,6 +57,7 @@ def rustExpr : Rust.Expr → String
   | .paren a => rustExpr a
   | .bin op a b => s!"(bin {binOp op} {rustExpr a} {rustExpr b})"
   | .method m r a => s!"(method {m.token} {rustExpr r} {rustExpr a})"
+  | .asF32 a => s!"(as_f32 {rustExpr a})"
 
 def rustStmt : Rust.Stmt → String
   | .letMut n e => s!"(let_mut {n} {rustExpr e})"
@@ -74,6 +77,7 @@ def wgslExpr : Wgsl.Expr → String
   | .f32Lit m e => s!"(f32 {m} {e})"
   | .paren a => wgslExpr a
   | .bin op a b => s!"(bin {wgslBinOp op} {wgslExpr a} {wgslExpr b})"
+  | .f32Of a => s!"(as_f32 {wgslExpr a})"
 
 def wgslStmt : Wgsl.Stmt → String
   | .varDecl n e => s!"(var {n} {wgslExpr e})"

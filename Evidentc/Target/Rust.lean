@@ -10,9 +10,10 @@ with any number of `u32` parameters and a `u32` result (`U32FnDef`), `let mut` b
 assignments `x = e` and compound assignments such as `x ^= e`, the binary operators `^`,
 `<<` and `>>`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
 `a.rotate_left(b)`, variables and integer literals, and a tail expression. The `f32` subset: a function with
-one `f32` parameter and an `f32` result whose body is a single tail expression built from
-the binary operators `*` and `/`, the parameter, decimal literals such as `1000.0`, and
-parentheses. It grows only when a generator needs more.
+`u32` and `f32` parameters and an `f32` result (`F32FnDef`), whose body is `u32` statements as
+above and whose tail expression is built from the binary operators `+`, `-`, `*` and `/`, the
+`f32` parameters, decimal literals such as `1000.0`, the conversion `e as f32` of a `u32`
+expression, and parentheses. It grows only when a generator needs more.
 Lowerings from a model to this AST, and the proofs that they preserve the model's
 meaning, belong to the generator that defines the model.
 
@@ -20,8 +21,8 @@ meaning, belong to the generator that defines the model.
 
 `FnDef.eval` and `U32FnDef.eval` give the value the function returns, as
 `Option (BitVec 32)`; `none` means the program is rejected or has no defined result. Every value has Rust type `u32`.
-The `f32` constructs (`*`, `/` and decimal literals) are not given a `u32` value; `(e)`
-denotes `e`. What the semantics assumes about Rust (from the Rust reference and the
+The `f32` constructs (`+`, `-`, `*`, `/` as binary operators, decimal literals and
+`e as f32`) are not given a `u32` value; `(e)` denotes `e`. What the semantics assumes about Rust (from the Rust reference and the
 documentation of the standard library, not proven here):
 
 * `a ^ b` on `u32` is bitwise xor;
@@ -55,25 +56,34 @@ documentation of the standard library, not proven here):
 
 ## Semantics of the `f32` subset
 
-`FnDef.evalF32 ops` gives the value the function returns, as `Option F`, where `F` and
-`ops : Binary32Ops F` are an abstract carrier of `f32` values and its operations
-(`Evidentc.Binary32Ops`). Rounding is a parameter, not a definition: nothing about it is
-proven. It gives a value only to a function whose parameter and result types are `f32`
-and whose body is a single tail expression. What the semantics assumes about Rust (not
-proven here):
+`F32FnDef.evalF32 ops` gives the value the function returns, as `Option F`, where `F` and
+`ops : Binary32Ops F` are a carrier of `f32` values and its operations
+(`Evidentc.Binary32Ops`). The semantics holds for every instance; the intended one is
+`Evidentc.Binary32.rne`, IEEE 754 binary32 with round-to-nearest-even. Arguments are
+`.inl v` for a `u32` parameter and `.inr x` for an `f32` parameter; the `u32` parameters and
+statements are evaluated as in the `u32` subset, and the `f32` parameters are kept apart,
+in a list of (name, value). What the semantics assumes about Rust (not proven here):
 
-* `a * b` and `a / b` on `f32` are `ops.mul a b` and `ops.div a b`, functions of their
-  operands. The intended instance is IEEE-754 binary32 with round-to-nearest-even, which
-  is what the Rust reference documents for `f32` arithmetic; that a given compiler and
-  machine behave like this is an assumption, recorded by the generator as a claim. NaN
-  payloads are not modelled;
+* `a + b`, `a - b`, `a * b` and `a / b` on `f32` are `ops.add a b`, `ops.sub a b`,
+  `ops.mul a b` and `ops.div a b`, and `e as f32` on a `u32` value is `ops.ofU32 e`:
+  functions of their operands. With `ops = Binary32.rne` this is IEEE 754 binary32 with
+  round-to-nearest-even, which is what the Rust reference documents for `f32` arithmetic
+  and for `as` casts from integers. That a given compiler and machine behave like this is
+  an assumption, recorded by the generator as a claim. It does not hold on targets whose
+  `f32` arithmetic is not IEEE 754 (for example x87 without SSE2). rustc does not contract
+  `a * b + c` into a fused multiply-add. The bits of a NaN result are not modelled: Rust
+  does not fix them, and `Binary32.rne` returns one quiet NaN;
+* `e as f32` is given a value only when `e` reads a variable: an integer literal without a
+  suffix is inferred as `i32` there;
 * a decimal literal `m / 10 ^ e`, printed without a suffix (as in `1000.0`) and inferred
-  to have type `f32`, denotes `ops.ofDecimal m e`. The semantics does not check that the
-  literal is inferred to be `f32` rather than `f64`; every operand in this subset is
-  `f32`, so rustc infers `f32`;
-* `(e)` denotes `e`, and reading a variable reads the innermost binding with that name;
+  to have type `f32`, denotes `ops.ofDecimal m e`. It is given a value only when
+  `Binary32.literalOk m e` (stricter than rustc, which rejects a literal that rounds to
+  infinity). The semantics does not check that the literal is inferred to be `f32` rather
+  than `f64`; every operand of `f32` operators is `f32` in this subset, so rustc infers `f32`;
+* `(e)` denotes `e`, and reading an `f32` variable reads the innermost `f32` binding with
+  that name;
 * the `u32` constructs (`^`, `<<`, `>>`, the method calls and integer literals) are not
-  given an `f32` value, and neither is a function with statements.
+  given an `f32` value.
 
 Types are not checked beyond this: the semantics does not model a Rust type checker.
 Whether printed text parses and type-checks is not proven here; a generator that uses
@@ -81,7 +91,7 @@ this AST checks it by running rustc on its output.
 
 ## Printer
 
-`FnDef.print` and `U32FnDef.print` turn the AST into Rust source through the templates below, filled by
+`FnDef.print`, `U32FnDef.print` and `F32FnDef.print` turn the AST into Rust source through the templates below, filled by
 `Evidentc.Template.fill`. The printer is not proven to produce text that parses to the
 same AST.
 
@@ -101,6 +111,10 @@ inductive BinOp where
   | xor
   | shl
   | shr
+  /-- `+`, given a value on `f32` only. -/
+  | add
+  /-- `-`, given a value on `f32` only. -/
+  | sub
   /-- `*`, given a value on `f32` only. -/
   | mul
   /-- `/`, given a value on `f32` only. -/
@@ -129,6 +143,8 @@ inductive Expr where
   | bin (op : BinOp) (lhs rhs : Expr)
   /-- `receiver.method(arg)` -/
   | method (m : Method) (receiver arg : Expr)
+  /-- `e as f32`, the conversion of a `u32` value. -/
+  | asF32 (e : Expr)
   deriving Repr, DecidableEq
 
 inductive Stmt where
@@ -159,6 +175,15 @@ structure U32FnDef where
   result : Expr
   deriving Repr, DecidableEq
 
+/-- `pub fn name(p1: T1, p2: T2, ...) -> f32 { body; result }`: parameters of type `u32` or
+`f32`, `u32` statements, and an `f32` result; the body may be empty. -/
+structure F32FnDef where
+  name : String
+  params : List (String × Ty)
+  body : List Stmt
+  result : Expr
+  deriving Repr, DecidableEq
+
 /-! ## Semantics of the `u32` subset -/
 
 /-- A binding: name, whether it is mutable, and its value. The head is innermost. -/
@@ -177,8 +202,7 @@ def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .xor, a, b => some (a ^^^ b)
   | .shl, a, b => if b.toNat < 32 then some (a <<< b.toNat) else none
   | .shr, a, b => if b.toNat < 32 then some (a >>> b.toNat) else none
-  | .mul, _, _ => none
-  | .div, _, _ => none
+  | .add, _, _ | .sub, _, _ | .mul, _, _ | .div, _, _ => none
 
 def Method.apply : Method → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .wrappingAdd, a, b => some (a + b)
@@ -191,6 +215,7 @@ def Expr.hasVar : Expr → Bool
   | .lit _ | .f32Lit _ _ => false
   | .paren a => a.hasVar
   | .bin _ a b | .method _ a b => a.hasVar || b.hasVar
+  | .asF32 a => a.hasVar
 
 def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .var n => (env.lookup n).map (·.2)
@@ -199,6 +224,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .paren a => a.eval env
   | .bin op a b => do op.apply (← a.eval env) (← b.eval env)
   | .method m r a => if r.hasVar then do m.apply (← r.eval env) (← a.eval env) else none
+  | .asF32 _ => none
 
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .letMut n e => do pure ((n, true, ← e.eval env) :: env)
@@ -244,22 +270,41 @@ section F32
 
 variable {F : Type} (ops : Binary32Ops F)
 
-/-- The value of an `f32` expression; `env` binds names to values, the head innermost. -/
-def Expr.evalF32 (env : List (String × F)) : Expr → Option F
-  | .var n => env.lookup n
+/-- The value of an `f32` expression: `env` holds the `u32` variables, `fenv` the `f32`
+ones, the head innermost. -/
+def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
+  | .var n => fenv.lookup n
   | .lit _ => none
-  | .f32Lit m e => some (ops.ofDecimal m e)
-  | .paren a => a.evalF32 env
-  | .bin .mul a b => do pure (ops.mul (← a.evalF32 env) (← b.evalF32 env))
-  | .bin .div a b => do pure (ops.div (← a.evalF32 env) (← b.evalF32 env))
+  | .f32Lit m e => if Binary32.literalOk m e then some (ops.ofDecimal m e) else none
+  | .paren a => a.evalF32 env fenv
+  | .bin .add a b => do pure (ops.add (← a.evalF32 env fenv) (← b.evalF32 env fenv))
+  | .bin .sub a b => do pure (ops.sub (← a.evalF32 env fenv) (← b.evalF32 env fenv))
+  | .bin .mul a b => do pure (ops.mul (← a.evalF32 env fenv) (← b.evalF32 env fenv))
+  | .bin .div a b => do pure (ops.div (← a.evalF32 env fenv) (← b.evalF32 env fenv))
   | .bin _ _ _ => none
   | .method _ _ _ => none
+  | .asF32 a => if a.hasVar then do pure (ops.ofU32 (← a.eval env)) else none
 
-/-- The value `f(arg)` returns, for a function `f32 -> f32` whose body is a single tail
-expression. -/
-def FnDef.evalF32 (f : FnDef) (arg : F) : Option F :=
-  if f.paramTy = .f32 ∧ f.retTy = .f32 ∧ f.body = [] then
-    f.result.evalF32 ops [(f.param, arg)]
+/-- The environments at the start of the body: each `u32` parameter bound, immutably, to
+its argument (`.inl`), and each `f32` parameter to its argument (`.inr`). An argument of
+the wrong type, or a different number of arguments, has none. -/
+def bindParams : List (String × Ty) → List (BitVec 32 ⊕ F) → Option (Env × List (String × F))
+  | [], [] => some ([], [])
+  | (n, .u32) :: ps, .inl v :: as => do
+    let (env, fenv) ← bindParams ps as
+    pure ((n, false, v) :: env, fenv)
+  | (n, .f32) :: ps, .inr x :: as => do
+    let (env, fenv) ← bindParams ps as
+    pure (env, (n, x) :: fenv)
+  | _, _ => none
+
+/-- The value `f(args)` returns; `none` if the parameter names are not distinct, or the
+arguments do not match the parameters in number and type. -/
+def F32FnDef.evalF32 (f : F32FnDef) (args : List (BitVec 32 ⊕ F)) : Option F :=
+  if (f.params.map (·.1)).Nodup then do
+    let (env, fenv) ← bindParams f.params args
+    let env ← execStmts env f.body
+    f.result.evalF32 ops env fenv
   else none
 
 end F32
@@ -283,11 +328,14 @@ def binTemplate : String := "$lhs $op $rhs"
 def parenTemplate : String := "($expr)"
 def f32LitTemplate : String := "$int.$frac"
 def methodTemplate : String := "$receiver.$method($arg)"
+def asF32Template : String := "$expr as f32"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
   | .shl => "<<"
   | .shr => ">>"
+  | .add => "+"
+  | .sub => "-"
   | .mul => "*"
   | .div => "/"
 
@@ -300,7 +348,7 @@ def Ty.token : Ty → String
   | .u32 => "u32"
   | .f32 => "f32"
 
-def allBinOps : List BinOp := [.xor, .shl, .shr, .mul, .div]
+def allBinOps : List BinOp := [.xor, .shl, .shr, .add, .sub, .mul, .div]
 example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide
 def allMethods : List Method := [.wrappingAdd, .wrappingMul, .rotateLeft]
 example : ∀ m : Method, m ∈ allMethods := by intro m; cases m <;> decide
@@ -328,6 +376,11 @@ def Expr.print : Expr → String
       | .bin .. => fill parenTemplate [("expr", r.print)]
       | _ => r.print
     fill methodTemplate [("receiver", receiver), ("method", m.token), ("arg", a.print)]
+  | .asF32 a =>
+    let operand := match a with
+      | .bin .. => fill parenTemplate [("expr", a.print)]
+      | _ => a.print
+    fill asF32Template [("expr", operand)]
 
 def Stmt.print : Stmt → String
   | .letMut n e => fill letMutTemplate [("name", n), ("init", e.print)]
@@ -345,6 +398,14 @@ def U32FnDef.print (f : U32FnDef) : String :=
     fill paramTemplate [("param_name", p), ("param_type", Ty.u32.token)]
   fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
     ("return_type", Ty.u32.token),
+    ("body", String.join (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)] ++ "\n")),
+    ("result", f.result.print)]
+
+def F32FnDef.print (f : F32FnDef) : String :=
+  let params := f.params.map fun (p, t) =>
+    fill paramTemplate [("param_name", p), ("param_type", t.token)]
+  fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
+    ("return_type", Ty.f32.token),
     ("body", String.join (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)] ++ "\n")),
     ("result", f.result.print)]
 
@@ -368,5 +429,13 @@ def U32FnDef.print (f : U32FnDef) : String :=
 #guard (U32FnDef.mk "f" ["a"] [] (.method .rotateLeft (.var "a") (.lit 32))).eval [3] = none
 #guard (U32FnDef.mk "f" ["a"] [] (.method .wrappingAdd (.lit 5) (.var "a"))).eval [3] = none
 #guard (U32FnDef.mk "f" ["a", "b"] [.assign "a" (.var "b")] (.var "a")).eval [1, 2] = none
+
+#guard (F32FnDef.mk "f" [("x", .u32), ("y", .f32)] [.letMut "z" (.var "x")]
+  (.bin .add (.asF32 (.bin .shr (.var "z") (.lit 8))) (.paren (.var "y")))).print =
+  "pub fn f(x: u32, y: f32) -> f32 {\n    let mut z = x;\n    (z >> 8) as f32 + (y)\n}"
+#guard (F32FnDef.mk "f" [("x", .u32)] [] (.bin .mul (.asF32 (.var "x")) (.f32Lit 5 1))).evalF32
+  Binary32.rne [.inl 3] = some 0x3FC00000
+#guard (F32FnDef.mk "f" [("x", .u32)] [] (.asF32 (.lit 3))).evalF32 Binary32.rne [.inl 3] = none
+#guard (F32FnDef.mk "f" [("x", .u32)] [] (.asF32 (.var "x"))).evalF32 Binary32.rne [.inr 3] = none
 
 end Evidentc.Rust
