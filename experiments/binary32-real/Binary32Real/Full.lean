@@ -146,7 +146,7 @@ theorem roundMag_full (p q : ℕ) (hq : 0 < q) (hhi : 2 * p < (2 ^ 25 - 1) * (q 
       omega
   refine ⟨s, if d < 2 * r ∨ (2 * r = d ∧ m₀ % 2 = 1) then m₀ + 1 else m₀,
     ?_, ?_, hs253, ?_, ?_, ?_, ?_, ?_⟩
-  · simp only [roundMag]
+  · simp only [roundMag, log2_eq]
     rw [← hN, ← hL, ← hs, ← hd, ← hm₀, ← hr₀]
     apply min_eq_left
     split_ifs <;> simp only [infMag] <;> omega

@@ -85,7 +85,7 @@ theorem roundMag_spec (p q : ℕ) (hq : 0 < q) (hlo : 2 ^ 23 * q ≤ p) (hhi : p
   have hr := Nat.mod_lt p hd0
   refine ⟨s, if d < 2 * (p % d) ∨ (2 * (p % d) = d ∧ p / d % 2 = 1) then p / d + 1 else p / d,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · simp only [roundMag]
+  · simp only [roundMag, log2_eq]
     rw [← hN, ← hL, ← hs, ← hd]
     apply min_eq_left
     have : s ≤ 252 := by omega
