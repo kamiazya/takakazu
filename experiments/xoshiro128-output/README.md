@@ -11,7 +11,7 @@ xoshiro128++ and xoshiro128** (Blackman and Vigna, "Scrambled linear pseudorando
 
 ## Straight-line IR
 
-Both functions are programs of the straight-line IR of the shared evidentc library (`Evidentc.Ir`, in `Evidentc/Ir.lean`, with its lowerings in `Evidentc/Ir/`), and use its wrapping `+` and `*` and its rotation by a constant. The lowerings print them as follows (from `generate rust` and `generate wesl`):
+Both functions are straight-line programs of the IR of the shared evidentc library (`Evidentc.Ir`, in `Evidentc/Ir.lean`, with its lowerings in `Evidentc/Ir/`), and use its wrapping `+` and `*` and its rotation by a constant. The lowerings print them as follows (from `generate rust` and `generate wesl`):
 
 ```rust
 pub fn xoshiro128pp_output(s0: u32, s3: u32) -> u32 {

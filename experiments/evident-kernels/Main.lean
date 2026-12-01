@@ -141,7 +141,8 @@ def classify : String → Option (Target × Layer)
   | "cpu_matches_reference" | "host_helper_compiles" | "generated_code_keeps_nonzero"
   | "oracle_tests_detect_mutants" | "rust_tests_detect_mutants" => some (.rust, .execution)
   | "wgsl_semantics_faithful" | "contract_input_wgsl_direct" | "gpu_matches_lean" | "gpu_values"
-  | "gpu_values_other_platforms" | "wesl_tests_detect_mutants" => some (.wesl, .execution)
+  | "gpu_values_other_platforms" | "wesl_tests_detect_mutants" | "wgsl_uniform_control_flow" =>
+    some (.wesl, .execution)
   | _ => none
 
 /-- The GPU test of this crate on lavapipe, as run by experiments/gpu-conformance/run.sh. -/
@@ -169,6 +170,13 @@ def kernelNames (p : ModPath) : String :=
   | some (_, fs, _) => ", ".intercalate (fs.map (·.name))
   | none => ""
 
+/-- The functions of module `p` have a loop: the canonical form of one of their ASTs holds a
+`for` statement. The scopes of the printer checks name loops only for such a module. -/
+def hasLoop (p : ModPath) : Bool :=
+  match Canonical.kernels.find? (·.1 == p) with
+  | some (_, fs, ws) => (fs ++ ws).any fun f => (f.canonical.splitOn "(for ").length > 1
+  | none => false
+
 /-- The check of the printer of `lang` (`rust` or `wgsl`) on the kernels, by printer-check
 and, for WGSL, by the grammar check. -/
 def printerEvidence (lang : String) : String :=
@@ -188,11 +196,11 @@ def printerEvidence (lang : String) : String :=
 
 /-- The scope of the Rust printer check on module `p`. -/
 def rustPrinterScope (p : ModPath) : String :=
-  s!"the Rust functions {kernelNames p} in src/{p.text}.rs parse with syn to the Rust ASTs they are printed from: the same name, parameters and their types (an array [u32; N] and a reference &mut to one included), result type, statements in order (let mut, let, assignment, compound assignment and its operator, assignment through a reference) and expression trees (operators, method calls with their receiver and argument, if expressions with their comparison and their two values, array expressions and their elements, indexing, operands and their grouping, literal values; an integer literal has no suffix). Parentheses are compared through the tree they give, not as text; comments, layout and the other items of the file are not compared. Says nothing about other ASTs (for those the claim stays assumed), or about rustc where it would parse the text differently from syn"
+  s!"the Rust functions {kernelNames p} in src/{p.text}.rs parse with syn to the Rust ASTs they are printed from: the same name, parameters and their types (an array [u32; N] and a reference &mut to one included), result type, statements in order (let mut, let, assignment, compound assignment and its operator, assignment through a reference{if hasLoop p then ", for loops with their pattern, range bounds and body" else ""}) and expression trees (operators, method calls with their receiver and argument, if expressions with their comparison and their two values, array expressions and their elements, indexing, operands and their grouping, literal values; an integer literal has no suffix). Parentheses are compared through the tree they give, not as text; comments, layout and the other items of the file are not compared. Says nothing about other ASTs (for those the claim stays assumed), or about rustc where it would parse the text differently from syn"
 
 /-- The scope of the WGSL printer check on module `p`. -/
 def wgslPrinterScope (p : ModPath) : String :=
-  s!"the WGSL functions {kernelNames p} in src/shaders/{p.text}.wesl, with `public` removed, parse with naga to the WGSL ASTs they are printed from: the same name, parameters and their types (array<u32, N> and ptr<function, array<u32, N>> included), result type, var and let declarations, assignments, stores through a pointer and return in source order, and expression trees (operators, operands and their grouping, select calls with their comparison and which value is taken when it holds, array value constructors and their arguments, indirection and indexing, literal values with the type naga gives them). The comparison is on naga's IR, after its type inference and constant evaluation, and naga accepts text that the WGSL grammar rejects (x ^ x << 13u), so the same text is also read with the productions of the WGSL grammar (the subset of EvidentKernels.WgslGrammar), which give the same trees, with every literal suffixed u as printed. Front ends that checked the text: naga 30.0.2 and that grammar check (syntax only); no other WGSL implementation, such as Tint, was run. The grammar check assumes that its productions are copied correctly from the specification and that the WGSL grammar is unambiguous; neither is proven. Says nothing about other ASTs (for those the claim stays assumed), other naga versions or other WGSL implementations"
+  s!"the WGSL functions {kernelNames p} in src/shaders/{p.text}.wesl, with `public` removed, parse with naga to the WGSL ASTs they are printed from: the same name, parameters and their types (array<u32, N> and ptr<function, array<u32, N>> included), result type, var and let declarations, assignments, stores through a pointer{if hasLoop p then ", for loops (their initializer, condition, increment and body)" else ""} and return in source order, and expression trees (operators, operands and their grouping, select calls with their comparison and which value is taken when it holds, array value constructors and their arguments, indirection and indexing, literal values with the type naga gives them). The comparison is on naga's IR, after its type inference and constant evaluation, and naga accepts text that the WGSL grammar rejects (x ^ x << 13u), so the same text is also read with the productions of the WGSL grammar (the subset of EvidentKernels.WgslGrammar), which give the same trees, with every literal suffixed u as printed. Front ends that checked the text: naga 30.0.2 and that grammar check (syntax only); no other WGSL implementation, such as Tint, was run. The grammar check assumes that its productions are copied correctly from the specification and that the WGSL grammar is unambiguous; neither is proven. Says nothing about other ASTs (for those the claim stays assumed), other naga versions or other WGSL implementations"
 
 /-- Further supports of a claim of the per-model manifest of `p`, from the tests of this
 crate. -/

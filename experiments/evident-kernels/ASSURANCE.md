@@ -99,7 +99,7 @@ None.
 
 ## `random/chip_word`
 
-19 claims, 21 supports.
+20 claims, 22 supports.
 
 | Target | Layer | Claims | proven | tested | assumed | unknown | refuted |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -114,8 +114,8 @@ None.
 | wesl | lowering | 2 | 2 | 0 | 0 | 0 | 0 |
 | wesl | printing | 2 | 0 | 2 | 1 | 0 | 0 |
 | wesl | linking | 1 | 0 | 1 | 0 | 0 | 0 |
-| wesl | execution | 4 | 0 | 2 | 1 | 1 | 0 |
-| total |  | 19 | 6 | 10 | 4 | 1 | 0 |
+| wesl | execution | 5 | 0 | 2 | 2 | 1 | 0 |
+| total |  | 20 | 6 | 10 | 5 | 1 | 0 |
 
 | Claim | Target | Layer | Supports |
 | --- | --- | --- | --- |
@@ -128,6 +128,7 @@ None.
 | `rust_semantics_faithful` | rust | execution | assumed |
 | `rust_printer_faithful` | rust | printing | assumed, tested |
 | `wgsl_semantics_faithful` | wesl | execution | assumed |
+| `wgsl_uniform_control_flow` | wesl | execution | assumed |
 | `wgsl_printer_faithful` | wesl | printing | assumed, tested |
 | `rust_output_parses` | rust | printing | tested |
 | `wesl_output_validates` | wesl | printing | tested |

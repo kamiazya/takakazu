@@ -1,5 +1,6 @@
 import Evidentc.Template
 import Evidentc.Target.Binary32
+import Evidentc.Target.Loop
 
 /-!
 # A Rust AST for small `u32` and `f32` subsets, their semantics and the printer
@@ -10,7 +11,9 @@ with any number of `u32` parameters and a `u32` result (`U32FnDef`), `let mut` b
 assignments `x = e` and compound assignments such as `x ^= e`, the binary operators `^`,
 `<<`, `>>` and `%`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
 `a.rotate_left(b)`, the `if` expression `if a == b { t } else { f }` and
-`if a < b { t } else { f }`, variables and integer literals, and a tail expression. The `f32` subset: a function with
+`if a < b { t } else { f }`, variables and integer literals, the loop
+`for i in 0..Nu32 { ... }` with a literal count `N` and no `break`, and a tail expression.
+The `f32` subset: a function with
 `u32` and `f32` parameters and an `f32` result (`F32FnDef`), whose body is `u32` statements as
 above followed by immutable `f32` bindings `let x: f32 = e;`, and whose tail expression and
 binding initializers are built from the binary operators `+`, `-`, `*` and `/`, the `f32`
@@ -75,7 +78,22 @@ documentation of the standard library, not proven here):
   compound assignment need a mutable binding;
 * the parameters of a function are immutable bindings of the arguments. A function whose
   parameter names are not distinct (rustc rejects it), or a call with a number of
-  arguments other than the number of parameters, is not given a value.
+  arguments other than the number of parameters, is not given a value;
+* `for i in 0..Nu32 { body }`, with `N` an integer literal below `2^32`, runs the block
+  `body` `N` times, the `k`-th time (from `0`) with `i` bound, immutably, to `k`, each time on
+  the variables as the previous time left them (Loops and other breakable expressions,
+  Iterator loops: the pattern `i` is bound to each value the iterator yields; the iterator of
+  the range expression `0..Nu32`, of type `std::ops::Range<u32>`, yields `0`, `1`, ...,
+  `N - 1` in this order, Range expressions and the documentation of `Range`). The body is a
+  block expression, so the `let` bindings it makes are local to one run (Block expressions,
+  and the scopes of the Rust reference: a binding's scope ends with its block), while an
+  assignment to a variable declared before the loop changes that variable. The body here has
+  no `break`, `continue` or `return`, so the loop runs exactly `N` times and its value is
+  `()`. The semantics runs the iterations with `Evidentc.forRange`, which recurses on `N`,
+  and drops the bindings of each run with `Evidentc.dropScope`. A count of `2^32` or more is
+  not given a value: the literal `Nu32` would be out of range for `u32`, which rustc rejects
+  (the deny-by-default `overflowing_literals` lint). An assignment to `i` in the body has no
+  value (the binding is immutable; rustc rejects it, E0384).
 
 ## Semantics of the functions with several result words
 
@@ -218,7 +236,47 @@ inductive Stmt where
   | opAssign (op : BinOp) (name : String) (rhs : Expr)
   /-- `name = rhs;` -/
   | assign (name : String) (rhs : Expr)
-  deriving Repr, DecidableEq
+  /-- `for var in 0..countu32 { body }` -/
+  | forRange (var : String) (count : Nat) (body : List Stmt)
+  deriving Repr
+
+/- `deriving DecidableEq` does not handle the nested occurrence `List Stmt` in Lean v4.19.0,
+so the instance is written out, by structural recursion. -/
+mutual
+/-- Decidable equality of statements. -/
+def Stmt.decEq : (a b : Stmt) → Decidable (a = b)
+  | .letMut n e, .letMut n' e' =>
+    if h : n = n' ∧ e = e' then isTrue (by rw [h.1, h.2])
+    else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
+  | .opAssign o n e, .opAssign o' n' e' =>
+    if h : o = o' ∧ n = n' ∧ e = e' then isTrue (by rw [h.1, h.2.1, h.2.2])
+    else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl, rfl⟩)
+  | .assign n e, .assign n' e' =>
+    if h : n = n' ∧ e = e' then isTrue (by rw [h.1, h.2])
+    else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
+  | .forRange i n b, .forRange i' n' b' =>
+    match Stmt.decEqList b b' with
+    | isTrue hb =>
+      if h : i = i' ∧ n = n' then isTrue (by rw [h.1, h.2, hb])
+      else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
+    | isFalse hb => isFalse (by intro h'; cases h'; exact hb rfl)
+  | .letMut .., .opAssign .. | .letMut .., .assign .. | .letMut .., .forRange ..
+  | .opAssign .., .letMut .. | .opAssign .., .assign .. | .opAssign .., .forRange ..
+  | .assign .., .letMut .. | .assign .., .opAssign .. | .assign .., .forRange ..
+  | .forRange .., .letMut .. | .forRange .., .opAssign .. | .forRange .., .assign .. =>
+    isFalse (by intro h; cases h)
+/-- Decidable equality of lists of statements. -/
+def Stmt.decEqList : (a b : List Stmt) → Decidable (a = b)
+  | [], [] => isTrue rfl
+  | [], _ :: _ | _ :: _, [] => isFalse (by intro h; cases h)
+  | s :: ss, t :: ts =>
+    match Stmt.decEq s t, Stmt.decEqList ss ts with
+    | isTrue h₁, isTrue h₂ => isTrue (by rw [h₁, h₂])
+    | isFalse h₁, _ => isFalse (by intro h; cases h; exact h₁ rfl)
+    | _, isFalse h₂ => isFalse (by intro h; cases h; exact h₂ rfl)
+end
+
+instance : DecidableEq Stmt := Stmt.decEq
 
 /-- `pub fn name(param: paramTy) -> retTy { body; result }`; the body may be empty. -/
 structure FnDef where
@@ -327,6 +385,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
     let vf ← f.eval env
     pure (if op.apply x y then vt else vf)
 
+mutual
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .letMut n e => do pure ((n, true, ← e.eval env) :: env)
   | .opAssign op n rhs => do
@@ -342,10 +401,16 @@ def Stmt.exec (env : Env) : Stmt → Option Env
       let w ← rhs.eval env
       pure (env.set n w)
     else none
+  | .forRange i n body =>
+    if n < 2 ^ 32 then
+      forRange
+        (fun k e => (execStmts ((i, false, BitVec.ofNat 32 k) :: e) body).map (dropScope e)) n env
+    else none
 
 def execStmts (env : Env) : List Stmt → Option Env
   | [] => some env
   | s :: ss => do execStmts (← s.exec env) ss
+end
 
 /-- The value `f(arg)` returns. -/
 def FnDef.eval (f : FnDef) (arg : BitVec 32) : Option (BitVec 32) := do
@@ -375,11 +440,21 @@ def ArrayFnDef.eval (f : ArrayFnDef) (args : List (BitVec 32)) : Option (List (B
     f.results.mapM (·.eval env)
   else none
 
-/-- The names that the statements declare with `let mut`, in order. -/
+mutual
+/-- The names that the statement declares: with `let mut`, or as the pattern of a `for` loop
+and in its body. -/
+def Stmt.declNames : Stmt → List String
+  | .letMut n _ => [n]
+  | .opAssign _ _ _ | .assign _ _ => []
+  | .forRange i _ body => i :: declNames body
+
+/-- The names that the statements declare, in order, including those in loop bodies. -/
 def declNames : List Stmt → List String
   | [] => []
   | .letMut n _ :: ss => n :: declNames ss
-  | _ :: ss => declNames ss
+  | .opAssign _ _ _ :: ss | .assign _ _ :: ss => declNames ss
+  | .forRange i c body :: ss => (Stmt.forRange i c body).declNames ++ declNames ss
+end
 
 /-- The words that `f(state)` leaves in the array `state`, whose words are `s` in order;
 `none` if the bound names are not distinct, if `s`, the bindings and the stored elements do
@@ -472,6 +547,8 @@ def elemSeparator : String := ", "
 def inPlaceFnTemplate : String := "pub fn $fn_name($state: &mut $state_type) {\n$body    *$state = $result;\n}"
 def loadTemplate : String := "let $name = $state[$index];"
 def ifElseTemplate : String := "if $lhs $op $rhs { $if_true } else { $if_false }"
+def forTemplate : String := "for $var in 0..$count$count_type {"
+def blockEndTemplate : String := "}"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
@@ -540,15 +617,35 @@ def Expr.print : Expr → String
     fill ifElseTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print),
       ("if_true", t.print), ("if_false", f.print)]
 
-def Stmt.print : Stmt → String
-  | .letMut n e => fill letMutTemplate [("name", n), ("init", e.print)]
-  | .opAssign op n rhs => fill opAssignTemplate [("name", n), ("op", op.token), ("rhs", rhs.print)]
-  | .assign n rhs => fill assignTemplate [("name", n), ("rhs", rhs.print)]
+mutual
+/-- The lines of a statement, without the indentation of the block it is in: one line, or for
+a loop its header, the lines of its body each indented by `stmtLineTemplate`, and `}`. -/
+def Stmt.lines : Stmt → List String
+  | .letMut n e => [fill letMutTemplate [("name", n), ("init", e.print)]]
+  | .opAssign op n rhs => [fill opAssignTemplate [("name", n), ("op", op.token), ("rhs", rhs.print)]]
+  | .assign n rhs => [fill assignTemplate [("name", n), ("rhs", rhs.print)]]
+  | .forRange i n body =>
+    fill forTemplate [("var", i), ("count", (Expr.lit n).print), ("count_type", Ty.u32.token)] ::
+      ((stmtsLines body).map fun l => fill stmtLineTemplate [("stmt", l)]) ++ [blockEndTemplate]
+
+/-- The lines of the statements, in order. -/
+def stmtsLines : List Stmt → List String
+  | [] => []
+  | s :: ss => s.lines ++ stmtsLines ss
+end
+
+/-- The statement as text, its lines separated by line breaks. -/
+def Stmt.print (s : Stmt) : String := "\n".intercalate s.lines
+
+/-- The statements of a function body: each line indented by `stmtLineTemplate` and ended by
+a line break. -/
+def bodyText (ss : List Stmt) : String :=
+  String.join ((stmtsLines ss).map fun l => fill stmtLineTemplate [("stmt", l)] ++ "\n")
 
 def FnDef.print (f : FnDef) : String :=
   fill fnTemplate [("fn_name", f.name), ("param_name", f.param), ("param_type", f.paramTy.token),
     ("return_type", f.retTy.token),
-    ("body", String.join (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)] ++ "\n")),
+    ("body", bodyText f.body),
     ("result", f.result.print)]
 
 def U32FnDef.print (f : U32FnDef) : String :=
@@ -556,7 +653,7 @@ def U32FnDef.print (f : U32FnDef) : String :=
     fill paramTemplate [("param_name", p), ("param_type", Ty.u32.token)]
   fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
     ("return_type", Ty.u32.token),
-    ("body", String.join (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)] ++ "\n")),
+    ("body", bodyText f.body),
     ("result", f.result.print)]
 
 def F32FnDef.print (f : F32FnDef) : String :=
@@ -567,7 +664,7 @@ def F32FnDef.print (f : F32FnDef) : String :=
     fill letF32Template [("name", n), ("type", Ty.f32.token), ("init", e.print)]
   fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
     ("return_type", Ty.f32.token),
-    ("body", String.join (f.body.map fun s => line s.print) ++ String.join (lets.map line)),
+    ("body", bodyText f.body ++ String.join (lets.map line)),
     ("result", f.result.print)]
 
 /-- `[u32; n]`. -/
@@ -583,7 +680,7 @@ def ArrayFnDef.print (f : ArrayFnDef) : String :=
     fill paramTemplate [("param_name", p), ("param_type", Ty.u32.token)]
   fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
     ("return_type", arrayType f.results.length),
-    ("body", String.join (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)] ++ "\n")),
+    ("body", bodyText f.body),
     ("result", arrayPrint f.results)]
 
 def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
@@ -592,7 +689,7 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
     fill loadTemplate [("name", n), ("state", f.state), ("index", (Expr.lit i).print)]
   fill inPlaceFnTemplate [("fn_name", f.name), ("state", f.state),
     ("state_type", arrayType f.results.length),
-    ("body", String.join (loads.map line) ++ String.join (f.body.map fun s => line s.print)),
+    ("body", String.join (loads.map line) ++ bodyText f.body),
     ("result", arrayPrint f.results)]
 
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3)"
@@ -668,5 +765,24 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (InPlaceFnDef.mk "f" "state" ["state"] [] [.var "state"]).run [5] = none
 #guard (InPlaceFnDef.mk "f" "state" ["a"] [.letMut "state" (.var "a")] [.var "a"]).run [5] = none
 #guard (InPlaceFnDef.mk "f" "state" ["a"] [] [.var "state"]).run [5] = none
+
+-- `for`: `s` gets `a + 0 + 1 + 2 + 3`; the body's `let mut` is gone after each run.
+#guard (ArrayFnDef.mk "f" ["a"] [.letMut "s" (.var "a"),
+  .forRange "i" 4 [.letMut "t" (.var "i"), .assign "s" (.method .wrappingAdd (.var "s") (.var "t"))]]
+  [.var "s"]).print =
+  "pub fn f(a: u32) -> [u32; 1] {\n    let mut s = a;\n    for i in 0..4u32 {\n" ++
+  "        let mut t = i;\n        s = s.wrapping_add(t);\n    }\n    [s]\n}"
+#guard (ArrayFnDef.mk "f" ["a"] [.letMut "s" (.var "a"),
+  .forRange "i" 4 [.letMut "t" (.var "i"), .assign "s" (.method .wrappingAdd (.var "s") (.var "t"))]]
+  [.var "s"]).eval [10] = some [16]
+#guard (ArrayFnDef.mk "f" ["a"] [.forRange "i" 4 [.letMut "t" (.var "i")]] [.var "t"]).eval [10] = none
+#guard (ArrayFnDef.mk "f" ["a"] [.forRange "i" 4 [.assign "i" (.var "a")]] [.var "a"]).eval [10] = none
+#guard (ArrayFnDef.mk "f" ["a"] [.letMut "s" (.var "a"), .forRange "i" (2 ^ 32) []] [.var "s"]).eval [10] =
+  none
+#guard (Stmt.forRange "i" 2 [.forRange "j" 3 [.assign "s" (.var "j")]]).print =
+  "for i in 0..2u32 {\n    for j in 0..3u32 {\n        s = j;\n    }\n}"
+-- A `let mut` in a loop body is a declared name, for the in-place function's reference.
+#guard (InPlaceFnDef.mk "f" "state" ["a"] [.forRange "i" 1 [.letMut "state" (.var "a")]] [.var "a"]).run [5]
+  = none
 
 end Evidentc.Rust

@@ -1,11 +1,13 @@
 import Evidentc.Target.Binary32
 import Evidentc.Target.WgslPredeclared
+import Evidentc.Target.Loop
 
 /-!
-# A straight-line IR over several `u32` variables, with `f32` results
+# An IR over several `u32` variables, with constant-bound loops and `f32` results
 
 A program has named `u32` parameters, a body of statements and a result expression. A
-statement declares a new mutable variable (`decl`) or assigns to one (`assign`). An
+statement declares a new mutable variable (`decl`), assigns to one (`assign`), or runs a
+list of statements a constant number of times (`loop`, see below). An
 expression is a variable, a 32-bit literal, `a ^ b`, `a << k` or `a >> k` (logical), the
 wrapping sum `a + b` and product `a * b` (modulo `2^32`), `a` rotated left by `k`, where the
 shift and rotation amount `k` is a constant, the remainder `a % b` of unsigned division by a
@@ -13,7 +15,7 @@ divisor that is proven non-zero (`Expr.nonZero`), or `select op a b t f`, which 
 the unsigned comparison `a op b` (`==` or `<`, `CmpOp`) holds and `f` otherwise. A
 `select` evaluates all four operands and has no branch: it is a value chosen by a
 comparison, which is how a fallback taken on a condition is written. There are no
-branches and no loops.
+branches, and the only loop is the constant-bound `loop`.
 Masking and bit tests are written with shifts: `(x << k) >> k` keeps the low `32 - k`
 bits, and `(x << j) >> 31` is bit `31 - j`.
 
@@ -24,6 +26,31 @@ that name; an assignment needs a mutable binding; parameters are immutable. A pr
 whose parameter names are not distinct, or a call with the wrong number of arguments, has
 no value. The IR does not bound the shift and rotation amounts; `Program.checked` does,
 and the target lowerings are checked with it.
+
+## Loops
+
+`loop i n body` is `for i in 0..n { body }` with `n` a literal: the body runs `n` times, the
+`k`-th time (from `0`) with `i` bound, immutably, to the `u32` value `k`, and each time on the
+variables as the previous time left them. There is no `break`, `continue` or early return, so
+`n` is the number of iterations, and the semantics (`forRange`, structural recursion on `n`)
+terminates by construction. The body reads the counter like any variable; it cannot assign
+it (the binding is immutable, so an assignment has no value). The names that the body
+declares are dropped at the end of each iteration (block scope, `dropScope`); the body
+updates the variables declared before the loop by assignment, which persists. A loop is a
+statement like the others, so a state-update program (`ArrayProgram`, in place or not) may
+contain loops that update its variables, and loops may be nested. A counter that the body does
+not read is best named with a leading `_` (as `_k`): rustc's `unused_variables` lint, which
+`-D warnings` makes an error, reports an unread `for` pattern; the check does not reject it,
+as it does not reject other unread variables.
+
+`Stmt.checked` bounds the counter: `n < 2^32`, so that `n` is a `u32` literal in both targets
+and the counter, whose values are `0` to `n - 1`, is a `u32` that never wraps. It also
+rejects a body that declares the counter's name: WGSL keeps such a declaration apart from the
+counter that the loop increments only by renaming it (§ 9.4.4 For Statement), and the WGSL AST
+semantics gives it no value, so that the printed code does not depend on that renaming. `Evidentc.Ir.Loop` proves that a loop whose body consists of assignments
+(`assignsOnly`) is its body unrolled `n` times (`Ir.Stmt.exec_loop_unroll`), so that a loop-free
+program and the theorems about it can stand in for such a loop; a body with declarations or
+nested loops has the per-iteration forms (`exec_loop`, `exec_loop_succ`) instead.
 
 ## Several result words
 
@@ -118,7 +145,43 @@ inductive Stmt where
   | decl (name : String) (init : Expr)
   /-- Assign to a mutable variable. -/
   | assign (name : String) (rhs : Expr)
-  deriving Repr, DecidableEq
+  /-- `for var in 0..count { body }`: run `body` `count` times, with `var` bound, immutably, to
+  `0`, `1`, ..., `count - 1`; the names that `body` declares are dropped after each run. -/
+  | loop (var : String) (count : Nat) (body : List Stmt)
+  deriving Repr
+
+/- `deriving DecidableEq` does not handle the nested occurrence `List Stmt` in Lean v4.19.0
+("default handlers have not been implemented yet"), so the instance is written out, by
+structural recursion. -/
+mutual
+/-- Decidable equality of statements. -/
+def Stmt.decEq : (a b : Stmt) → Decidable (a = b)
+  | .decl n e, .decl n' e' =>
+    if h : n = n' ∧ e = e' then isTrue (by rw [h.1, h.2])
+    else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
+  | .assign n e, .assign n' e' =>
+    if h : n = n' ∧ e = e' then isTrue (by rw [h.1, h.2])
+    else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
+  | .loop i n b, .loop i' n' b' =>
+    match Stmt.decEqList b b' with
+    | isTrue hb =>
+      if h : i = i' ∧ n = n' then isTrue (by rw [h.1, h.2, hb])
+      else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
+    | isFalse hb => isFalse (by intro h'; cases h'; exact hb rfl)
+  | .decl .., .assign .. | .decl .., .loop .. | .assign .., .decl .. | .assign .., .loop ..
+  | .loop .., .decl .. | .loop .., .assign .. => isFalse (by intro h; cases h)
+/-- Decidable equality of lists of statements. -/
+def Stmt.decEqList : (a b : List Stmt) → Decidable (a = b)
+  | [], [] => isTrue rfl
+  | [], _ :: _ | _ :: _, [] => isFalse (by intro h; cases h)
+  | s :: ss, t :: ts =>
+    match Stmt.decEq s t, Stmt.decEqList ss ts with
+    | isTrue h₁, isTrue h₂ => isTrue (by rw [h₁, h₂])
+    | isFalse h₁, _ => isFalse (by intro h; cases h; exact h₁ rfl)
+    | _, isFalse h₂ => isFalse (by intro h; cases h; exact h₂ rfl)
+end
+
+instance : DecidableEq Stmt := Stmt.decEq
 
 structure Program where
   params : List String
@@ -157,6 +220,8 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
     let vf ← f.eval env
     pure (if op.apply x y then vt else vf)
 
+mutual
+/-- A loop runs `loopIter i body k` for `k = 0, ..., count - 1` (`forRange`; `Stmt.exec_loop`). -/
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .decl n e => do pure ((n, true, ← e.eval env) :: env)
   | .assign n rhs => do
@@ -165,10 +230,24 @@ def Stmt.exec (env : Env) : Stmt → Option Env
       let w ← rhs.eval env
       pure (env.set n w)
     else none
+  | .loop i n body =>
+    forRange (fun k e => (execStmts ((i, false, BitVec.ofNat 32 k) :: e) body).map (dropScope e))
+      n env
 
 def execStmts (env : Env) : List Stmt → Option Env
   | [] => some env
   | s :: ss => do execStmts (← s.exec env) ss
+end
+
+/-- One iteration of `loop i n body`, the `k`-th: `body` with `i` bound to `k`, then the
+bindings it declared (and that of `i`) dropped. -/
+def loopIter (i : String) (body : List Stmt) (k : Nat) (env : Env) : Option Env :=
+  (execStmts ((i, false, BitVec.ofNat 32 k) :: env) body).map (dropScope env)
+
+/-- A loop runs its iterations one after the other. -/
+theorem Stmt.exec_loop (env : Env) (i : String) (n : Nat) (body : List Stmt) :
+    (Stmt.loop i n body).exec env = forRange (loopIter i body) n env := by
+  simp only [Stmt.exec]; rfl
 
 /-- Running two lists of statements one after the other. -/
 theorem execStmts_append (env : Env) (l₁ l₂ : List Stmt) :
@@ -215,11 +294,26 @@ def Expr.nonZero : Expr → Bool
   | .select op a b t f => t.nonZero && (f.nonZero || (op == .eq && b == .lit 0 && f == a))
   | _ => false
 
-/-- The names that the statements declare, in order. -/
+mutual
+/-- The names that the statement declares: a declared variable, or the counter of a loop
+and the names its body declares. -/
+def Stmt.declNames : Stmt → List String
+  | .decl n _ => [n]
+  | .assign _ _ => []
+  | .loop i _ body => i :: declNames body
+
+/-- The names that the statements declare, in order, including those inside loops (which
+are in an inner scope). -/
 def declNames : List Stmt → List String
   | [] => []
   | .decl n _ :: ss => n :: declNames ss
   | .assign _ _ :: ss => declNames ss
+  | .loop i c body :: ss => (Stmt.loop i c body).declNames ++ declNames ss
+end
+
+/- `decl` and `assign` recurse on the rest directly, as before loops were added, so that `decide`
+on a long body does not nest an append per statement (which reaches the maximum recursion depth
+of the elaborator). -/
 
 /-- Every shift amount is below 32, every rotation amount is between 1 and 31, the left
 operand of every shift, rotation, `+` and `*` reads a variable, and the divisor of every `%`
@@ -249,17 +343,38 @@ def Expr.checked : Expr → Bool
   | .rem a b => b.nonZero && a.checked && b.checked
   | .select _ a b t f => a.checked && b.checked && t.checked && f.checked
 
-def Stmt.expr : Stmt → Expr
-  | .decl _ e | .assign _ e => e
+mutual
+/-- The expression of a declaration or an assignment is `Expr.checked`; a loop has a count
+below `2^32`, a body that does not declare the counter's name, and a checked body.
+
+The count is printed as a `u32` literal in both targets (`32u32` in Rust, `32u` in WGSL),
+which must be below `2^32`, and the counter takes the values `0` to `count - 1` as a `u32`.
+In WGSL the counter is a `var` that the loop increments; the semantics of the WGSL AST gives a
+body that declares its name no value (see `Evidentc.Wgsl`), so the check rejects it. -/
+def Stmt.checked : Stmt → Bool
+  | .decl _ e | .assign _ e => e.checked
+  | .loop i n body => decide (n < 2 ^ 32) && !(declNames body).contains i && stmtsChecked body
+
+/-- Every statement is `Stmt.checked`. -/
+def stmtsChecked : List Stmt → Bool
+  | [] => true
+  | s :: ss => s.checked && stmtsChecked ss
+end
+
+theorem stmtsChecked_iff (ss : List Stmt) :
+    stmtsChecked ss = true ↔ ∀ s ∈ ss, s.checked = true := by
+  induction ss with
+  | nil => simp [stmtsChecked]
+  | cons s ss ih => simp [stmtsChecked, ih]
 
 def Program.checked (p : Program) : Bool :=
-  p.body.all (·.expr.checked) && p.result.checked &&
+  stmtsChecked p.body && p.result.checked &&
     (p.params ++ declNames p.body).all (!Wgsl.predeclared.contains ·)
 
 /-- The parts of `Program.checked` that the lowering proofs use, as propositions. -/
 theorem Program.checked_parts {p : Program} (h : p.checked = true) :
-    (∀ s ∈ p.body, s.expr.checked = true) ∧ p.result.checked = true := by
-  simp only [Program.checked, Bool.and_eq_true, List.all_eq_true] at h
+    stmtsChecked p.body = true ∧ p.result.checked = true := by
+  simp only [Program.checked, Bool.and_eq_true] at h
   exact h.1
 
 /-- The error of the checked lowerings on a program that is not checked. -/
@@ -267,6 +382,7 @@ def Program.uncheckedMessage : String :=
   "a shift amount is 32 or more, a rotation amount is 0 or 32 or more, a shift, " ++
   "rotation, + or * has no variable in its left operand, or the divisor of a % is not " ++
   "a non-zero literal, a select of two non-zero values, or a guard if a == 0 then t else a, " ++
+  "or a loop count is 2^32 or more, or a loop body declares the loop's counter, " ++
   "or a parameter or declared name is a predeclared WGSL identifier"
 
 /-- Where a non-zero expression has a value, the value is not `0`. -/
@@ -366,6 +482,35 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
 #guard (Program.mk ["select", "b"] [] (.select .lt (.var "select") (.var "b") (.lit 1) (.lit 0))).checked
   = false
 #guard (Program.mk ["a"] [.decl "u32" (.var "a")] (.var "u32")).checked = false
+-- Loops: `s = a; for i in 0..4 { s = s + i }` gives `a + 0 + 1 + 2 + 3`.
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 4 [.assign "s" (.add (.var "s") (.var "i"))]]
+  (.var "s")).eval [10] = some 16
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 4 [.assign "s" (.add (.var "s") (.var "i"))]]
+  (.var "s")).checked
+-- Zero iterations leave the variables as they are.
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 0 [.assign "s" (.lit 0)]] (.var "s")).eval [7] =
+  some 7
+-- Block scope: `t` is declared in each iteration and is gone after the loop.
+#guard (Program.mk ["a"] [.decl "s" (.var "a"),
+  .loop "i" 3 [.decl "t" (.mul (.var "s") (.lit 2)), .assign "s" (.add (.var "t") (.var "i"))]]
+  (.var "s")).eval [1] = some 12
+#guard (Program.mk ["a"] [.loop "i" 3 [.decl "t" (.var "i")]] (.var "t")).eval [1] = none
+#guard (Program.mk ["a"] [.loop "i" 3 [.decl "t" (.var "i")]] (.var "i")).eval [1] = none
+-- The counter cannot be assigned.
+#guard (Program.mk ["a"] [.loop "i" 3 [.assign "i" (.var "a")]] (.var "a")).eval [1] = none
+-- Nested loops: `s` counts `2 * 3` iterations.
+#guard (Program.mk ["a"] [.decl "s" (.lit 0),
+  .loop "i" 2 [.loop "j" 3 [.assign "s" (.add (.var "s") (.lit 1))]]] (.var "s")).eval [0] = some 6
+-- The check: a count below `2^32`, no declaration of the counter in the body, a checked body.
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" (2 ^ 32) [.assign "s" (.var "i")]]
+  (.var "s")).checked = false
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" (2 ^ 32 - 1) [.assign "s" (.var "i")]]
+  (.var "s")).checked
+#guard (Program.mk ["a"] [.loop "i" 2 [.decl "i" (.var "a")]] (.var "a")).checked = false
+#guard (Program.mk ["a"] [.loop "i" 2 [.loop "j" 2 [.decl "i" (.var "a")]]] (.var "a")).checked = false
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 2 [.assign "s" (.shl (.var "s") 32)]]
+  (.var "s")).checked = false
+#guard (Program.mk ["a"] [.loop "select" 2 []] (.var "a")).checked = false
 
 /-! ## Several result words
 
@@ -439,13 +584,13 @@ name would shadow (§ 5 Declaration and Scope; see `Evidentc.Target.WgslPredecla
 rule rejects every predeclared name, not only these two. The semantics of the IR and of the
 WGSL AST give such a program a value; the rule is about the printed text. -/
 def ArrayProgram.checked (p : ArrayProgram) : Bool :=
-  p.body.all (·.expr.checked) && p.results.all (·.checked) && !p.results.isEmpty &&
+  stmtsChecked p.body && p.results.all (·.checked) && !p.results.isEmpty &&
     decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·) &&
     (p.params ++ declNames p.body).all (!Wgsl.predeclared.contains ·)
 
 /-- The parts of `ArrayProgram.checked`, as propositions. -/
 theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
-    (∀ s ∈ p.body, s.expr.checked = true) ∧ (∀ e ∈ p.results, e.checked = true) ∧
+    stmtsChecked p.body = true ∧ (∀ e ∈ p.results, e.checked = true) ∧
       p.results ≠ [] ∧ (declNames p.body).Nodup ∧ (∀ n ∈ declNames p.body, n ∉ p.params) := by
   simp only [ArrayProgram.checked, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true',
     List.isEmpty_eq_false_iff, decide_eq_true_eq] at h
@@ -508,6 +653,16 @@ def ArrayProgram.inPlaceUncheckedMessage : String :=
 #guard (ArrayProgram.mk ["ptr"] [] [.var "ptr"]).checked = false
 #guard (ArrayProgram.mk ["a"] [.decl "u32" (.var "a")] [.var "u32"]).checked = false
 #guard (ArrayProgram.mk ["a"] [] [.var "a"]).inPlaceChecked "array" = false
+-- Loop counters and the names declared in loop bodies are declared names.
+#guard (ArrayProgram.mk ["a"] [.decl "s" (.var "a"), .loop "i" 2 [.assign "s" (.var "i")]]
+  [.var "s"]).checked
+#guard (ArrayProgram.mk ["a"] [.loop "a" 2 []] [.var "a"]).checked = false
+#guard (ArrayProgram.mk ["a"] [.loop "i" 2 [], .loop "i" 2 []] [.var "a"]).checked = false
+#guard (ArrayProgram.mk ["a"] [.decl "t" (.var "a"), .loop "i" 2 [.decl "t" (.var "i")]] [.var "a"]).checked
+  = false
+#guard (ArrayProgram.mk ["a"] [.loop "state" 2 []] [.var "a"]).inPlaceChecked "state" = false
+#guard (ArrayProgram.mk ["a"] [.loop "i" 2 [.decl "state" (.var "i")]] [.var "a"]).inPlaceChecked "state"
+  = false
 
 /-! ## `f32` -/
 
@@ -776,8 +931,19 @@ def FExpr.checked : FExpr → Bool
 def F32Program.f32Params (p : F32Program) : List String :=
   (p.params.filter (·.2 == .f32)).map (·.1)
 
-def Stmt.name : Stmt → String
-  | .decl n _ | .assign n _ => n
+mutual
+/-- The names that the statement declares or assigns, including the counter of a loop and
+the names in its body. -/
+def Stmt.names : Stmt → List String
+  | .decl n _ | .assign n _ => [n]
+  | .loop i _ body => i :: stmtNames body
+
+/-- The names that the statements declare or assign. -/
+def stmtNames : List Stmt → List String
+  | [] => []
+  | .decl n _ :: ss | .assign n _ :: ss => n :: stmtNames ss
+  | .loop i c body :: ss => (Stmt.loop i c body).names ++ stmtNames ss
+end
 
 /-- The names of the `f32` declarations. -/
 def F32Program.declNames (p : F32Program) : List String :=
@@ -787,7 +953,7 @@ def F32Program.declNames (p : F32Program) : List String :=
 of a `u32` statement. -/
 def F32Program.declNamesFresh (p : F32Program) : Bool :=
   decide p.declNames.Nodup &&
-    p.declNames.all fun n => !(p.params.map (·.1)).contains n && !(p.body.map (·.name)).contains n
+    p.declNames.all fun n => !(p.params.map (·.1)).contains n && !(stmtNames p.body).contains n
 
 /-- The expression reads the `f32` variable `n`. -/
 def FExpr.reads (n : String) : FExpr → Bool
@@ -805,7 +971,7 @@ def declsRead (r : FExpr) : List (String × FExpr) → Bool
 def F32Program.declsUsed (p : F32Program) : Bool :=
   declsRead p.result p.decls
 
-/-- Every statement is checked (`Expr.checked`), no statement names an `f32` parameter,
+/-- Every statement is checked (`Stmt.checked`), no statement names an `f32` parameter,
 every declaration and the result are `FExpr.checked`, the declaration names are fresh
 (`declNamesFresh`), and every declaration is read by a later declaration or by the result
 (`declsUsed`).
@@ -821,16 +987,14 @@ The rule on reads is for Rust: a `let` that nothing reads draws rustc's `unused_
 lint, which `-D warnings` makes an error. Parameters and `u32` statements that nothing reads
 draw the same lint and are not rejected here. -/
 def F32Program.checked (p : F32Program) : Bool :=
-  (p.body.all (fun s => s.expr.checked && !p.f32Params.contains s.name) &&
+  ((stmtsChecked p.body && (stmtNames p.body).all (!p.f32Params.contains ·)) &&
     p.decls.all (·.2.checked) && p.declNamesFresh && p.declsUsed && p.result.checked) &&
     (p.params.map (·.1) ++ Ir.declNames p.body ++ p.declNames).all (!Wgsl.predeclared.contains ·)
 
 theorem F32Program.checked_body {p : F32Program} (h : p.checked = true) :
-    ∀ s ∈ p.body, s.expr.checked = true := fun s hs => by
-  simp only [F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
-  have := h.1.1.1.1.1 s hs
-  simp only [Bool.and_eq_true] at this
-  exact this.1
+    stmtsChecked p.body = true := by
+  simp only [F32Program.checked, Bool.and_eq_true] at h
+  exact h.1.1.1.1.1.1
 
 theorem F32Program.checked_decls {p : F32Program} (h : p.checked = true) :
     ∀ d ∈ p.decls, d.2.checked = true := by
@@ -893,6 +1057,11 @@ def F32Program.uncheckedMessage : String :=
   (.mul (.var "x") (.var "w"))).checked = true
 -- Predeclared WGSL identifiers are refused as names of parameters and declarations.
 #guard (F32Program.mk [("f32", .f32)] [] [] (.var "f32")).checked = false
+-- A loop counter or a name in a loop body is a `u32` name like the others.
+#guard (F32Program.mk [("w", .f32)] [.loop "w" 2 []] [] (.var "w")).checked = false
+#guard (F32Program.mk [("w", .f32), ("a", .u32)] [.loop "i" 2 [.decl "w" (.var "a")]] [] (.var "w")).checked
+  = false
+#guard (F32Program.mk [("w", .f32)] [.loop "i" 2 []] [("i", .var "w")] (.var "i")).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [("select", .var "w")] (.var "select")).checked = false
 -- Powers: the tree of `powSq`.
 #guard powSq (fun a b => s!"({a} * {b})") "1" "x" 4 = "((x * x) * (x * x))"

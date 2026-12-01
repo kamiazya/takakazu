@@ -44,7 +44,7 @@ assert!(value.expect("64 tries rejected") < 10);
 
 ## The comparison, `select` and `%` of the IR
 
-The try uses the comparison, the branch-free `select` and the remainder of the straight-line IR of the shared evidentc library (`Evidentc/Ir.lean`):
+The try uses the comparison, the branch-free `select` and the remainder of the IR of the shared evidentc library (`Evidentc/Ir.lean`):
 
 - `select op a b t f` is `t` if the unsigned comparison `a op b` (`==` or `<`) holds and `f` otherwise. All four operands are evaluated; there is no branch, so a value chosen on a condition, such as a fallback, is a `select`.
 - `a % b` needs a divisor that `Ir.Expr.nonZero` shows to be non-zero: a literal other than 0, a `select` of two non-zero values, or the guard `select .eq a (.lit 0) t a`, that is `if a == 0 then t else a`, with `t` non-zero. `Ir.Expr.checked` requires it, and the lowering theorems use it through `Ir.Expr.nonZero_eval`: in Rust, `a % 0` panics and a constant divisor of 0 is a compile error; in WGSL, `a % 0u` is a shader-creation error when the divisor is a const-expression and 0 otherwise (§ 8.8 Arithmetic Expressions of the WGSL specification, W3C Candidate Recommendation Draft, 28 November 2026). The IR gives `a % 0` the value `a` (`BitVec.umod`), so without the rule the lowering theorems would be false.
@@ -79,15 +79,13 @@ The reference (`BoundedU32/Model.lean`) is the try of the C code above on `BitVe
 
 So when the caller's candidates are uniform and independent, the value of the first accepted try is uniform below the bound. Not proven: that the caller's candidates are uniform and independent, how many tries are needed (each is accepted with probability above 1/2), that the AST semantics agree with rustc and with WGSL implementations (the assumptions are listed in `Evidentc/Target/Rust.lean` and `Evidentc/Target/Wgsl.lean`), that the printers print text that parses back to the same AST, and that the reference is the OpenBSD code (it is transcribed by hand; `check_vectors.py` checks it against a Python transcription of the same lines). No proof uses `bv_decide`, so none trusts the compiler through `Lean.ofReduceBool`. `count_accepted` and its lemmas were written here after a search of Lean core (`Init.Data.List.Count`, `Init.Data.List.Range`, `Init.Data.List.Nat.Range`) found no statement on the number of elements with a given residue in a range.
 
-## Why the loop is not in the IR
+## Why the rejection loop stays in the caller
 
-The rejection loop stays in the caller. Bounded loops are not in the IR, for these reasons:
+The IR has a loop with a constant bound, `for i in 0..N` with `N` a literal and no `break` (`Ir.Stmt.loop` in `Evidentc/Ir.lean`): its semantics iterates the body `N` times by structural recursion on `N`, so it terminates by construction and `N` is its number of iterations; the counter is a `u32` that the body reads and cannot assign, and the names declared in the body are dropped after each iteration (block scope). The rejection loop still stays in the caller, for these reasons:
 
 - The loop that this kernel needs has no bound. A uniform integer below a bound needs as many tries as it takes; the number is finite with probability 1, but no constant bounds it. A constant-bound loop `for i in 0..N` cannot express it: after `N` rejected tries it must return a value that is not uniform, or report failure, so the uniformity that `count_accepted` gives would not hold for its result.
-- A constant-bound loop over this IR adds no expressiveness. Without indexing by the counter, `break` or data-dependent bounds, `for i in 0..N { body }` equals the body written `N` times, which the IR already expresses, and `select` gives each iteration its early exit as a value. A loop construct would only make the printed code shorter, at the cost of a block scope, an iteration semantics and their lowering proofs in both targets.
-- On a GPU, a loop whose number of iterations depends on the data makes the invocations of a workgroup diverge, and WGSL rejects a call of a function that requires uniform control flow, such as a barrier or a derivative, where the control flow may not be uniform (§ 15.2 Uniformity). A kernel without a loop has no control flow, so it adds no such restriction to its caller, which decides how to loop.
-
-When a model needs a loop, its termination and bound would be stated in the IR's syntax: `for i in 0..N` with `N` a literal and no `break`, whose semantics iterates the body `N` times by structural recursion on `N`, so that it terminates by construction and `N` is the bound; the counter cannot be assigned, and the names declared in the body are dropped after each iteration (block scope). A loop that runs until a condition holds, as here, would need fuel, with `none` when it runs out, and a theorem that bounds the probability of running out, which is outside what the semantics of the IR can state.
+- A loop that runs until a condition holds would need fuel, with `none` when it runs out, and a theorem that bounds the probability of running out, which is outside what the semantics of the IR can state.
+- On a GPU, a loop whose number of iterations depends on the data makes the invocations of a workgroup diverge, and WGSL rejects a call of a function that requires uniform control flow, such as a barrier or a derivative, where the control flow may not be uniform (§ 15.2 Uniformity). The constant-bound loop of the IR does not have this problem (its condition reads only the counter; see `Evidentc/Target/Wgsl.lean`), and neither does this kernel, which has no control flow, so it adds no restriction to its caller, which decides how to loop.
 
 ## Checks
 

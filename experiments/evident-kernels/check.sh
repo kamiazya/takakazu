@@ -310,7 +310,10 @@ lake exe generate wgsl-grammar "$crate/src/shaders"
 # the two values of every select (its first two arguments) in WGSL and of every if in Rust
 # swapped, as a printer that took select for a C conditional would print them; the
 # comparison tokens < and == swapped; the suffix u of WGSL literals dropped. Only
-# random/bounded_u32 has a select, an if or a comparison. Where a change gives the same tree it is not a
+# random/bounded_u32 has a select or an if; it and the loop conditions of random/chip_word in
+# WGSL (`_k < 32u`, from the for template) have a comparison. The increment `++` of a WGSL loop
+# comes from the for template, not from the token of +, so the swap of + and * leaves it as it
+# is. Where a change gives the same tree it is not a
 # wrong printer for that function and printer-check does not detect it: Rust and naga
 # group `x ^ x << 13` as `x ^ (x << 13)`, and naga converts the literal of `x << 13`, of
 # `s1 * 5` and of the index in `(*state)[0]` to u32; the Rust xoshiro128 output kernels have
@@ -380,6 +383,9 @@ all8() { # STATUS LANG: the functions with shifts
 bounded() { # STATUS LANG: the function with %, select or if, and comparisons
   echo "$1 $2 random/bounded_u32 bounded_u32_try"
 }
+chip() { # STATUS LANG: the two functions with a loop
+  printf '%s\n' "$1 $2 random/chip_word xorshift32_chip_word" "$1 $2 random/chip_word xorshift32_state32"
+}
 all9() { # STATUS LANG
   { all8 "$1" "$2"; bounded "$1" "$2"; } | sort
 }
@@ -390,7 +396,9 @@ all9() { # STATUS LANG
 # The try of random/bounded_u32 has no shift; without parentheses its method call and its
 # if expressions (Rust) and its select calls and array constructor (WGSL) no longer parse;
 # it has a wrapping_add (Rust) and a + (WGSL). Without the suffix u, naga makes the select of
-# 1 and 0 an i32, which the array<u32, 2> constructor rejects.
+# 1 and 0 an i32, which the array<u32, 2> constructor rejects. The loops of random/chip_word
+# have no parentheses in Rust (`for _k in 0..32u32`); in WGSL, `for (...)` without parentheses
+# no longer parses, and the condition `_k < 32u` with == in place of < gives another tree.
 printer_teeth rust swap-shifts "$swap" "$({ all4 MISMATCH rust; state MISMATCH rust; } | sort)"
 printer_teeth rust drop-parens "$parens" \
   "$({ echo "MISMATCH rust checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; xoshiro ERROR rust; state ERROR rust; bounded ERROR rust; } | sort)"
@@ -401,15 +409,15 @@ printer_teeth rust swap-choice '/^    /s/{ \([^{}]*\) } else { \([^{}]*\) }/{ \2
 printer_teeth rust swap-compare '/^    /{s/ < /\x01/g;s/ == / < /g;s/\x01/ == /g}' "$(bounded MISMATCH rust)"
 printer_teeth wgsl swap-shifts "$swap" "$(all8 MISMATCH wgsl)" "$(all8 MISMATCH wgsl)"
 printer_teeth wgsl drop-parens "$parens" \
-  "$({ echo "MISMATCH wgsl checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; xoshiro ERROR wgsl; state ERROR wgsl; bounded ERROR wgsl; } | sort)" \
+  "$({ echo "MISMATCH wgsl checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; chip ERROR wgsl; xoshiro ERROR wgsl; state ERROR wgsl; bounded ERROR wgsl; } | sort)" \
   "$(all9 ERROR wgsl)"
-printer_teeth wgsl swap-arith '/^    /{s/+/\x01/g;s/\*/+/g;s/\x01/*/g}' \
+printer_teeth wgsl swap-arith '/^    /{s/++/\x02/g;s/+/\x01/g;s/\*/+/g;s/\x01/*/g;s/\x02/++/g}' \
   "$({ xoshiro MISMATCH wgsl; state ERROR wgsl; bounded MISMATCH wgsl; } | sort)" \
   "$({ xoshiro MISMATCH wgsl; state ERROR wgsl; bounded MISMATCH wgsl; } | sort)"
 printer_teeth wgsl swap-choice '/^    /s/select(\([^,()]*\), \([^,()]*\),/select(\2, \1,/g' \
   "$(bounded MISMATCH wgsl)" "$(bounded MISMATCH wgsl)"
 printer_teeth wgsl swap-compare '/^    /{s/ < /\x01/g;s/ == / < /g;s/\x01/ == /g}' \
-  "$(bounded MISMATCH wgsl)" "$(bounded MISMATCH wgsl)"
+  "$({ chip MISMATCH wgsl; bounded MISMATCH wgsl; } | sort)" "$({ chip MISMATCH wgsl; bounded MISMATCH wgsl; } | sort)"
 # A `var` initialized with an unsuffixed literal is an i32, which naga then rejects.
 printer_teeth wgsl drop-suffix '/^    /s/\([0-9]\)u\b/\1/g' \
   "$({ all4 ERROR wgsl | grep -v xorshift32_step; bounded ERROR wgsl; } | sort)" "$(all9 MISMATCH wgsl)"

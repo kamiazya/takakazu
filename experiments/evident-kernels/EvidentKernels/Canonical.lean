@@ -14,8 +14,11 @@ canonical form below, an S-expression, and compared as text.
 The form keeps what decides the meaning of the function and drops the rest:
 
 * a function: `(fn NAME (params (P TY) ...) (ret TY) (body S ...) (result E))`;
-* a Rust statement: `(let_mut N E)`, `(assign N E)`, `(op_assign OP N E)`;
-  a WGSL statement: `(var N E)`, `(assign N E)`;
+* a Rust statement: `(let_mut N E)`, `(assign N E)`, `(op_assign OP N E)`, and a loop
+  `(for I (range A B) (body S ...))` (`for I in A..B { S ... }`, with `I` an immutable
+  binding);
+  a WGSL statement: `(var N E)`, `(assign N E)`, and a loop
+  `(for (var I E) C (increment I) (body S ...))` (`for (var I = E; C; I++) { S ... }`);
 * a function with several result words: the result type `(array u32 N)` and the result
   `(array E ...)` in Rust (`-> [u32; N]`, tail `[E, ...]`) and `(array u32 N E ...)` in WGSL
   (`-> array<u32, N>`, `return array<u32, N>(E, ...);`); a function that updates an array in
@@ -80,10 +83,16 @@ def rustExpr : Rust.Expr → String
   | .ifElse op a b t f =>
     s!"(if (cmp {rustCmpOp op} {rustExpr a} {rustExpr b}) {rustExpr t} {rustExpr f})"
 
-def rustStmt : Rust.Stmt → String
+/-- The integer literal `nu32` of a Rust range bound: `(lit N u32)`, as syn writes a literal
+with a suffix. -/
+def rustU32Lit (n : Nat) : String := s!"(lit {n} u32)"
+
+partial def rustStmt : Rust.Stmt → String
   | .letMut n e => s!"(let_mut {n} {rustExpr e})"
   | .assign n e => s!"(assign {n} {rustExpr e})"
   | .opAssign op n e => s!"(op_assign {binOp op} {n} {rustExpr e})"
+  | .forRange i n body =>
+    s!"(for {i} (range {rustExpr (.lit 0)} {rustU32Lit n}) (body{String.join (body.map (" " ++ rustStmt ·))}))"
 
 def rustFn (f : Rust.FnDef) : String :=
   fnForm f.name [(f.param, rustTy f.paramTy)] (rustTy f.retTy) (f.body.map rustStmt)
@@ -117,9 +126,12 @@ def wgslExpr : Wgsl.Expr → String
   | .select op a b t f =>
     s!"(select (cmp {wgslCmpOp op} {wgslExpr a} {wgslExpr b}) {wgslExpr t} {wgslExpr f})"
 
-def wgslStmt : Wgsl.Stmt → String
+partial def wgslStmt : Wgsl.Stmt → String
   | .varDecl n e => s!"(var {n} {wgslExpr e})"
   | .assign n e => s!"(assign {n} {wgslExpr e})"
+  | .forRange i n body =>
+    s!"(for (var {i} {wgslExpr (.lit 0)}) (cmp lt (var {i}) {wgslExpr (.lit n)}) (increment {i}) " ++
+      s!"(body{String.join (body.map (" " ++ wgslStmt ·))}))"
 
 def wgslFn (f : Wgsl.FnDef) : String :=
   fnForm f.name [(f.param, wgslTy f.paramTy)] (wgslTy f.retTy) (f.body.map wgslStmt)
@@ -196,6 +208,10 @@ def kernels : List (Evidentc.Wesl.ModPath × List Printed × List Printed) := [
   "(bin rem (var r) (if (cmp eq (var b) (lit 0)) (lit 1) (var b)))"
 #guard wgslExpr (.bin .rem (.var "r") (.select .eq (.var "b") (.lit 0) (.lit 1) (.var "b"))) =
   "(bin rem (var r) (select (cmp eq (var b) (lit u32 0)) (lit u32 1) (var b)))"
+#guard rustStmt (.forRange "i" 4 [.assign "s" (.var "i")]) =
+  "(for i (range (lit 0) (lit 4 u32)) (body (assign s (var i))))"
+#guard wgslStmt (.forRange "i" 4 [.assign "s" (.var "i")]) =
+  "(for (var i (lit u32 0)) (cmp lt (var i) (lit u32 4)) (increment i) (body (assign s (var i))))"
 #guard wgslArrayFn ⟨"g", ["a"], [], [.var "a", .lit 3]⟩ =
   "(fn g (params (a u32)) (ret (array u32 2)) (body) (result (array u32 2 (var a) (lit u32 3))))"
 

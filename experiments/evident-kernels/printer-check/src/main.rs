@@ -115,7 +115,7 @@ type Forms = BTreeMap<String, Result<String, String>>;
 
 mod rust {
     use super::{fn_form, Forms};
-    use syn::{BinOp, Expr, FnArg, Item, Lit, Pat, ReturnType, Stmt, Type, UnOp, Visibility};
+    use syn::{BinOp, Expr, FnArg, Item, Lit, Pat, RangeLimits, ReturnType, Stmt, Type, UnOp, Visibility};
 
     /// The top-level functions `names` of the Rust file `text`, parsed with syn.
     pub fn functions(text: &str, names: &[&str]) -> Result<Forms, String> {
@@ -167,8 +167,10 @@ mod rust {
                 (ty(t)?, body, expr(result)?)
             }
             ReturnType::Default => {
-                if let Some(Stmt::Expr(_, None)) = f.block.stmts.last() {
-                    return Err("a tail expression in a function without a result type".into());
+                if let Some(Stmt::Expr(e, None)) = f.block.stmts.last() {
+                    if !matches!(e, Expr::ForLoop(_)) {
+                        return Err("a tail expression in a function without a result type".into());
+                    }
                 }
                 ("none".to_string(), &f.block.stmts[..], "none".to_string())
             }
@@ -247,7 +249,24 @@ mod rust {
                 };
                 Ok(format!("(op_assign {op} {} {})", place(&b.left)?, expr(&b.right)?))
             }
-            _ => Err("a statement other than `let mut`, `let`, an assignment or a compound assignment".into()),
+            // `for i in a..b { ... }`: an immutable identifier pattern, a half-open range and a
+            // block of statements, written `(for I (range A B) (body S ...))`.
+            Stmt::Expr(Expr::ForLoop(l), None) if l.attrs.is_empty() && l.label.is_none() => {
+                let i = ident_pat(&l.pat, false)?;
+                let Expr::Range(range) = &*l.expr else {
+                    return Err("a for loop over something other than a range".into());
+                };
+                let (Some(start), RangeLimits::HalfOpen(_), Some(end)) = (&range.start, &range.limits, &range.end) else {
+                    return Err("a for loop over a range other than a..b".into());
+                };
+                if !range.attrs.is_empty() {
+                    return Err("a range with an attribute".into());
+                }
+                let body = l.body.stmts.iter().map(stmt).collect::<Result<Vec<_>, _>>()?;
+                let body: String = body.iter().map(|s| format!(" {s}")).collect();
+                Ok(format!("(for {i} (range {} {}) (body{body}))", expr(start)?, expr(end)?))
+            }
+            _ => Err("a statement other than `let mut`, `let`, an assignment, a compound assignment or a for loop".into()),
         }
     }
 
@@ -359,8 +378,8 @@ mod rust {
 mod wgsl {
     use super::{fn_form, Forms, HashSet};
     use naga::{
-        AddressSpace, ArraySize, BinaryOperator, Expression, Function, Handle, Literal, LocalVariable, Module, Scalar, Span,
-        Statement, TypeInner,
+        AddressSpace, ArraySize, BinaryOperator, Block, Expression, Function, Handle, Literal, LocalVariable, Module, Scalar,
+        Span, Statement, TypeInner,
     };
 
     /// The functions of the WGSL text, parsed and validated with naga. Every function of the
@@ -412,6 +431,14 @@ mod wgsl {
     /// in source order by their spans; the first store to a variable without initializer is
     /// its declaration. A function without a result type has `none` as its result type and
     /// result; naga may end its body with a `return;`, which is not in the form.
+    ///
+    /// A loop `for (var i = E; C; i++) { S ... }` is, in naga 30.0.2, a local variable `i`
+    /// with the constant initializer `E`, whose span is inside the loop, and a `Loop` whose
+    /// body is the emitted condition `C`, `if C {} else { break; }` and a block with the
+    /// statements `S ...`, whose continuing block is the store `i = i + 1u`, and which has no
+    /// `break if`. It is written `(for (var I E) C (increment I) (body S ...))`, at the start of
+    /// the loop. Any other loop, and a local variable with a constant initializer elsewhere in
+    /// a loop, is an error.
     fn function(module: &Module, f: &Function) -> Result<String, String> {
         let mut params = Vec::new();
         for a in &f.arguments {
@@ -426,65 +453,30 @@ mod wgsl {
             _ => return Err("a result with a binding".into()),
         };
         let reader = Reader { module, f, params: &params };
-        // (source position, statement in canonical form); the return is kept apart.
-        let mut stmts: Vec<(usize, String)> = Vec::new();
-        let mut declared: HashSet<Handle<LocalVariable>> = HashSet::new();
+        let mut ctx = Ctx::default();
         for (h, v) in f.local_variables.iter() {
             if let Some(init) = v.init {
                 let form = format!("(var {} {})", reader.local(h)?, reader.expr(init)?);
-                stmts.push((start(f.local_variables.get_span(h))?, form));
-                declared.insert(h);
+                ctx.inits.push((h, start(f.local_variables.get_span(h))?, form));
+                ctx.declared.insert(h);
             }
         }
-        // The expressions emitted since the last store or return: each store or return must
-        // use exactly these, so that every read happens at the statement that uses it.
-        let mut emitted: HashSet<Handle<Expression>> = HashSet::new();
-        let mut result = None;
-        let mut returned = false;
-        for (s, span) in f.body.span_iter() {
-            if returned {
-                return Err("a statement after the return".into());
-            }
-            match s {
-                Statement::Emit(range) => {
-                    emitted.extend(range.clone());
-                    // Each `let` in the range: its initializer is used here.
-                    for h in range.clone() {
-                        if let Some(name) = f.named_expressions.get(&h) {
-                            let form = format!("(let {name} {})", reader.unnamed(h)?);
-                            reader.take_emitted_unnamed(h, &mut emitted)?;
-                            stmts.push((start(f.expressions.get_span(h))?, form));
-                        }
-                    }
-                }
-                Statement::Store { pointer, value } => {
-                    let form = reader.expr(*value)?;
-                    reader.take_emitted(*value, &mut emitted)?;
-                    match f.expressions[*pointer] {
-                        Expression::LocalVariable(v) => {
-                            let kind = if declared.insert(v) { "var" } else { "assign" };
-                            stmts.push((start(*span)?, format!("({kind} {} {form})", reader.local(v)?)));
-                        }
-                        Expression::FunctionArgument(i) => {
-                            stmts.push((start(*span)?, format!("(assign_deref {} {form})", params[i as usize].0)));
-                        }
-                        _ => return Err("a store to something other than a local variable or a parameter".into()),
-                    }
-                }
-                Statement::Return { value: Some(v) } => {
-                    let form = reader.expr(*v)?;
-                    reader.take_emitted(*v, &mut emitted)?;
-                    result = Some(form);
-                    returned = true;
-                }
-                Statement::Return { value: None } if f.result.is_none() => returned = true,
-                _ => return Err(format!("a statement other than a store or a return: {s:?}")),
-            }
-        }
-        if !emitted.is_empty() {
+        let mut stmts = reader.block(&f.body, true, &mut ctx)?;
+        if !ctx.emitted.is_empty() {
             return Err("expressions emitted that no statement uses".into());
         }
-        let result = match (result, &f.result) {
+        // The variables with a constant initializer that are not the counter of a loop are
+        // declarations of the function body, at their own position.
+        for (h, p, form) in &ctx.inits {
+            if ctx.counters.contains(h) {
+                continue;
+            }
+            if ctx.loops.iter().any(|(a, b)| a <= p && p < b) {
+                return Err(format!("the variable {} with a constant initializer inside a loop", reader.local(*h)?));
+            }
+            stmts.push((*p, form.clone()));
+        }
+        let result = match (ctx.result, &f.result) {
             (Some(r), Some(_)) => r,
             (None, None) => "none".to_string(),
             _ => return Err("no return in a function with a result type".into()),
@@ -494,6 +486,23 @@ mod wgsl {
         Ok(fn_form(f.name.as_deref().unwrap_or(""), &params, &ret, &body, &result))
     }
 
+    /// What `Reader::block` keeps between the statements of a function.
+    #[derive(Default)]
+    struct Ctx {
+        /// The local variables with a constant initializer: handle, source position, form.
+        inits: Vec<(Handle<LocalVariable>, usize, String)>,
+        /// The local variables declared so far (by an initializer or a first store).
+        declared: HashSet<Handle<LocalVariable>>,
+        /// The expressions emitted since the last statement: each statement must use exactly
+        /// these, so that every read happens at the statement that uses it.
+        emitted: HashSet<Handle<Expression>>,
+        /// The counters of the loops read so far, and the source ranges of the loops.
+        counters: Vec<Handle<LocalVariable>>,
+        loops: Vec<(usize, usize)>,
+        result: Option<String>,
+        returned: bool,
+    }
+
     struct Reader<'a> {
         module: &'a Module,
         f: &'a Function,
@@ -501,6 +510,125 @@ mod wgsl {
     }
 
     impl Reader<'_> {
+        /// The statements of a block in canonical form, each with its source position. A
+        /// `return` is allowed only in the function body (`top`), as its last statement.
+        fn block(&self, b: &Block, top: bool, ctx: &mut Ctx) -> Result<Vec<(usize, String)>, String> {
+            let f = self.f;
+            let mut stmts = Vec::new();
+            for (s, span) in b.span_iter() {
+                if ctx.returned {
+                    return Err("a statement after the return".into());
+                }
+                match s {
+                    Statement::Emit(range) => {
+                        ctx.emitted.extend(range.clone());
+                        // Each `let` in the range: its initializer is used here.
+                        for h in range.clone() {
+                            if let Some(name) = f.named_expressions.get(&h) {
+                                let form = format!("(let {name} {})", self.unnamed(h)?);
+                                self.take_emitted_unnamed(h, &mut ctx.emitted)?;
+                                stmts.push((start(f.expressions.get_span(h))?, form));
+                            }
+                        }
+                    }
+                    Statement::Store { pointer, value } => {
+                        let form = self.expr(*value)?;
+                        self.take_emitted(*value, &mut ctx.emitted)?;
+                        match f.expressions[*pointer] {
+                            Expression::LocalVariable(v) => {
+                                let kind = if ctx.declared.insert(v) { "var" } else { "assign" };
+                                stmts.push((start(*span)?, format!("({kind} {} {form})", self.local(v)?)));
+                            }
+                            Expression::FunctionArgument(i) => {
+                                stmts.push((start(*span)?, format!("(assign_deref {} {form})", self.params[i as usize].0)));
+                            }
+                            _ => return Err("a store to something other than a local variable or a parameter".into()),
+                        }
+                    }
+                    Statement::Loop { body, continuing, break_if: None } => {
+                        let range = span.to_range().ok_or("a loop without a source span")?;
+                        stmts.push((range.start, self.for_loop(body, continuing, (range.start, range.end), ctx)?));
+                    }
+                    Statement::Return { value: Some(v) } if top => {
+                        let form = self.expr(*v)?;
+                        self.take_emitted(*v, &mut ctx.emitted)?;
+                        ctx.result = Some(form);
+                        ctx.returned = true;
+                    }
+                    Statement::Return { value: None } if top && f.result.is_none() => ctx.returned = true,
+                    _ => return Err(format!("a statement other than a store, a for loop or a return: {s:?}")),
+                }
+            }
+            Ok(stmts)
+        }
+
+        /// The loop of a `for (var i = E; C; i++) { ... }` statement (see `function`).
+        fn for_loop(&self, body: &Block, continuing: &Block, span: (usize, usize), ctx: &mut Ctx) -> Result<String, String> {
+            let f = self.f;
+            let stmts: Vec<&Statement> = body.iter().collect();
+            let k = stmts.iter().take_while(|s| matches!(s, Statement::Emit(_))).count();
+            for s in &stmts[..k] {
+                if let Statement::Emit(range) = s {
+                    ctx.emitted.extend(range.clone());
+                }
+            }
+            let (cond, inner) = match &stmts[k..] {
+                [Statement::If { condition, accept, reject }, rest @ ..]
+                    if accept.is_empty() && matches!(reject.iter().collect::<Vec<_>>()[..], [Statement::Break]) =>
+                {
+                    (*condition, rest)
+                }
+                _ => return Err("a loop that does not start with the condition of a for loop".into()),
+            };
+            let cond_form = self.expr(cond)?;
+            self.take_emitted(cond, &mut ctx.emitted)?;
+            // The counter: the variable that the condition loads, with a constant initializer
+            // whose span is inside the loop.
+            let counter = match &f.expressions[cond] {
+                Expression::Binary { left, .. } => match f.expressions[*left] {
+                    Expression::Load { pointer } => match f.expressions[pointer] {
+                        Expression::LocalVariable(v) => v,
+                        _ => return Err("a loop condition that does not read a local variable".into()),
+                    },
+                    _ => return Err("a loop condition whose left operand is not a variable".into()),
+                },
+                _ => return Err("a loop condition that is not a comparison".into()),
+            };
+            let Some((_, p, init)) = ctx.inits.iter().find(|(h, _, _)| *h == counter) else {
+                return Err("a loop counter without a constant initializer".into());
+            };
+            if !(span.0 <= *p && *p < span.1) {
+                return Err("a loop counter declared outside its loop".into());
+            }
+            let init = init.clone();
+            ctx.counters.push(counter);
+            ctx.loops.push(span);
+            // The body: one block of statements (none when the body is empty).
+            let mut body_stmts = match inner {
+                [] => Vec::new(),
+                [Statement::Block(b)] => self.block(b, false, ctx)?,
+                _ => return Err("a for loop whose body is not one block".into()),
+            };
+            body_stmts.sort_by_key(|(p, _)| *p);
+            // The update: `i = i + 1u`, written `(increment I)`.
+            let mut update = continuing.iter();
+            let i = self.local(counter)?;
+            match (update.next(), update.next(), update.next()) {
+                (Some(Statement::Emit(range)), Some(Statement::Store { pointer, value }), None)
+                    if matches!(f.expressions[*pointer], Expression::LocalVariable(v) if v == counter) =>
+                {
+                    ctx.emitted.extend(range.clone());
+                    if self.expr(*value)? != format!("(bin add (var {i}) (lit u32 1))") {
+                        return Err("a for loop whose update is not an increment of its counter".into());
+                    }
+                    self.take_emitted(*value, &mut ctx.emitted)?;
+                }
+                _ => return Err("a for loop whose continuing block is not an increment of its counter".into()),
+            }
+            let body: String = body_stmts.iter().map(|(_, s)| format!(" {s}")).collect();
+            Ok(format!("(for {init} {cond_form} (increment {i}) (body{body}))"))
+        }
+
         fn local(&self, v: Handle<LocalVariable>) -> Result<String, String> {
             self.f.local_variables[v].name.clone().ok_or_else(|| "a variable without a name".into())
         }

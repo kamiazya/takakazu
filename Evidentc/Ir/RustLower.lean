@@ -10,6 +10,9 @@ A program becomes one Rust function (`Evidentc.Rust.U32FnDef`):
 pub fn NAME(p1: u32, p2: u32) -> u32 {
     let mut v = e;   -- Ir.Stmt.decl
     v = e;           -- Ir.Stmt.assign
+    for i in 0..Nu32 {   -- Ir.Stmt.loop
+        ...
+    }
     result
 }
 ```
@@ -17,7 +20,10 @@ pub fn NAME(p1: u32, p2: u32) -> u32 {
 `^`, `<<`, `>>` and `%` map to the same Rust operator, `+` and `*` to the method calls
 `a.wrapping_add(b)` and `a.wrapping_mul(b)`, a rotation to `a.rotate_left(k)`, a literal
 to its value, and a shift or rotation amount `k` to the integer literal `k`; `select op a b
-t f` maps to the `if` expression `if a op b { t } else { f }`. The checked lowering
+t f` maps to the `if` expression `if a op b { t } else { f }`, and `loop i n body` to
+`for i in 0..nu32 { body }`, whose range of `u32` yields the counter's values `0` to `n - 1`
+and whose body is a block, so its `let` bindings are dropped after each iteration as in the
+IR. The checked lowering
 requires the left operand of `+`, `*` and a rotation to read a variable, so the receiver of
 every method call has type `u32`, and the divisor of every `%` to be non-zero
 (`Ir.Expr.nonZero`), so no `%` panics (see `Ir.Expr.checked`).
@@ -101,9 +107,21 @@ def Ir.Expr.toRust : Ir.Expr → Rust.Expr
   | .rem a b => .bin .rem a.toRust b.toRust
   | .select op a b t f => .ifElse op.toRust a.toRust b.toRust t.toRust f.toRust
 
+mutual
 def Ir.Stmt.toRust : Ir.Stmt → Rust.Stmt
   | .decl n e => .letMut n e.toRust
   | .assign n e => .assign n e.toRust
+  | .loop i n body => .forRange i n (Ir.stmtsToRust body)
+
+/-- `Ir.Stmt.toRust` of every statement (`Ir.stmtsToRust_eq`: it is `List.map`). -/
+def Ir.stmtsToRust : List Ir.Stmt → List Rust.Stmt
+  | [] => []
+  | s :: ss => s.toRust :: Ir.stmtsToRust ss
+end
+
+theorem Ir.stmtsToRust_eq : ∀ ss : List Ir.Stmt, Ir.stmtsToRust ss = ss.map Ir.Stmt.toRust
+  | [] => rfl
+  | s :: ss => by rw [Ir.stmtsToRust, Ir.stmtsToRust_eq ss, List.map_cons]
 
 def Ir.Program.toRust (name : String) (p : Ir.Program) : Rust.U32FnDef where
   name := name
@@ -209,25 +227,34 @@ theorem Ir.Expr.toRust_eval (env : Ir.Env) :
       b.toRust_eval env h.1.1.2, t.toRust_eval env h.1.2, f.toRust_eval env h.2,
       Ir.CmpOp.apply_toRust]
 
-theorem Ir.Stmt.toRust_exec (env : Ir.Env) (s : Ir.Stmt) (h : s.expr.checked = true) :
-    Rust.Stmt.exec env s.toRust = Ir.Stmt.exec env s := by
-  cases s with
-  | decl n e =>
+mutual
+/-- A checked statement runs in Rust as in the IR. For a loop, both run the same iterations
+(`Evidentc.forRange`), with the counter bound to the same value and the same bindings dropped
+after each (`Evidentc.dropScope`); the count is below `2^32`, so `Rust.Stmt.exec` gives the loop
+a value. -/
+theorem Ir.Stmt.toRust_exec : ∀ (s : Ir.Stmt), s.checked = true → ∀ env : Ir.Env,
+    Rust.Stmt.exec env s.toRust = Ir.Stmt.exec env s
+  | .decl n e, h, env => by
     simp only [Ir.Stmt.toRust, Rust.Stmt.exec, Ir.Stmt.exec, e.toRust_eval env h]
-  | assign n e =>
+  | .assign n e, h, env => by
     simp only [Ir.Stmt.toRust, Rust.Stmt.exec, Ir.Stmt.exec, e.toRust_eval env h,
       Ir.lookup_toRust, Ir.set_toRust]
+  | .loop i n body, h, env => by
+    simp only [Ir.Stmt.checked, Bool.and_eq_true, decide_eq_true_eq] at h
+    have ih := Ir.execStmts_toRust body h.2
+    simp only [Ir.Stmt.toRust, Rust.Stmt.exec, Ir.Stmt.exec, if_pos h.1.1, Ir.stmtsToRust_eq, ih]
 
-theorem Ir.execStmts_toRust (ss : List Ir.Stmt) (h : ∀ s ∈ ss, s.expr.checked = true)
-    (env : Ir.Env) : Rust.execStmts env (ss.map Ir.Stmt.toRust) = Ir.execStmts env ss := by
-  induction ss generalizing env with
-  | nil => rfl
-  | cons s ss ih =>
-    simp only [List.map_cons, Rust.execStmts, Ir.execStmts,
-      Ir.Stmt.toRust_exec env s (h s (List.mem_cons_self ..))]
+/-- Checked statements run in Rust as in the IR, on every environment. -/
+theorem Ir.execStmts_toRust : ∀ (ss : List Ir.Stmt), Ir.stmtsChecked ss = true → ∀ env : Ir.Env,
+    Rust.execStmts env (ss.map Ir.Stmt.toRust) = Ir.execStmts env ss
+  | [], _, _ => rfl
+  | s :: ss, h, env => by
+    simp only [Ir.stmtsChecked, Bool.and_eq_true] at h
+    simp only [List.map_cons, Rust.execStmts, Ir.execStmts, Ir.Stmt.toRust_exec s h.1 env]
     cases Ir.Stmt.exec env s with
     | none => rfl
-    | some env' => exact ih (fun t ht => h t (List.mem_cons_of_mem _ ht)) env'
+    | some env' => exact Ir.execStmts_toRust ss h.2 env'
+end
 
 /-- For every checked program and every list of arguments, the Rust AST returns what the
 IR program returns. -/
@@ -301,13 +328,23 @@ theorem Ir.mapM_toRust (env : Ir.Env) :
     simp only [List.map_cons, List.mapM_cons, e.toRust_eval env (h e (List.mem_cons_self ..)),
       Ir.mapM_toRust env es (fun e' he' => h e' (List.mem_cons_of_mem _ he'))]
 
+mutual
+theorem Ir.Stmt.declNames_toRust : ∀ s : Ir.Stmt, Rust.Stmt.declNames s.toRust = Ir.Stmt.declNames s
+  | .decl _ _ | .assign _ _ => rfl
+  | .loop i _ body => by
+    simp only [Ir.Stmt.toRust, Rust.Stmt.declNames, Ir.Stmt.declNames, Ir.stmtsToRust_eq,
+      Ir.declNames_toRust body]
+
 theorem Ir.declNames_toRust : ∀ ss : List Ir.Stmt,
     Rust.declNames (ss.map Ir.Stmt.toRust) = Ir.declNames ss
   | [] => rfl
-  | .decl n _ :: ss => by
+  | .decl _ _ :: ss | .assign _ _ :: ss => by
     simp only [List.map_cons, Ir.Stmt.toRust, Rust.declNames, Ir.declNames, Ir.declNames_toRust ss]
-  | .assign _ _ :: ss => by
-    simp only [List.map_cons, Ir.Stmt.toRust, Rust.declNames, Ir.declNames, Ir.declNames_toRust ss]
+  | .loop i c body :: ss => by
+    rw [List.map_cons, Ir.declNames]
+    show Rust.Stmt.declNames (Ir.Stmt.toRust (.loop i c body)) ++ _ = _
+    rw [Ir.Stmt.declNames_toRust, Ir.declNames_toRust ss]
+end
 
 /-- For every checked program and every list of arguments, the Rust AST returns the words
 the IR program returns. -/
@@ -578,5 +615,20 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.pow "x" 4).toRust =
   (Ir.FExpr.mul (.mul (.var "x") (.var "x")) (.mul (.var "x") (.var "x"))).toRust
 #guard (Ir.FExpr.pow "x" 5).toRust.print = "(((x) * (x)) * ((x) * (x))) * (x)"
+
+-- A state update in place whose body is a loop: the loop updates `x` and `y`, declared before it,
+-- and the words left in the array are the IR's result (`Ir.ArrayProgram.toRustInPlace_run`).
+#guard ((Ir.ArrayProgram.mk ["a", "b"] [.decl "x" (.var "a"), .decl "y" (.var "b"),
+  .loop "i" 3 [.assign "x" (.add (.var "x") (.var "y")), .assign "y" (.xor (.var "y") (.var "i"))]]
+  [.var "x", .var "y"]).toRustInPlace "f" "state").run [1, 2] = some [8, 1]
+#guard (Ir.ArrayProgram.mk ["a", "b"] [.decl "x" (.var "a"), .decl "y" (.var "b"),
+  .loop "i" 3 [.assign "x" (.add (.var "x") (.var "y")), .assign "y" (.xor (.var "y") (.var "i"))]]
+  [.var "x", .var "y"]).eval [1, 2] = some [8, 1]
+#guard ((Ir.ArrayProgram.mk ["a", "b"] [.decl "x" (.var "a"), .decl "y" (.var "b"),
+  .loop "i" 3 [.assign "x" (.add (.var "x") (.var "y")), .assign "y" (.xor (.var "y") (.var "i"))]]
+  [.var "x", .var "y"]).toRustInPlace "f" "state").print =
+  "pub fn f(state: &mut [u32; 2]) {\n    let a = state[0];\n    let b = state[1];\n    let mut x = a;\n" ++
+  "    let mut y = b;\n    for i in 0..3u32 {\n        x = x.wrapping_add(y);\n        y = y ^ i;\n    }\n" ++
+  "    *state = [x, y];\n}"
 
 end Evidentc

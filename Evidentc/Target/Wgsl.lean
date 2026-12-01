@@ -1,5 +1,6 @@
 import Evidentc.Template
 import Evidentc.Target.Binary32
+import Evidentc.Target.Loop
 
 /-!
 # A WGSL AST for small `u32` and `f32` subsets, their semantics and the printer
@@ -10,7 +11,8 @@ parameter and a `u32` result (`FnDef`), or with any number of `u32` parameters a
 result (`U32FnDef`), function-scope `var` declarations with an initializer,
 assignments `x = e;`, the binary operators `^`, `<<`, `>>`, `+`, `*` and `%`, the built-in
 function `select(f, t, a == b)` and `select(f, t, a < b)`, variables and `u32` literals such
-as `13u`, and a final `return e;`. The `f32` subset: a function with
+as `13u`, the loop `for (var i = 0u; i < Nu; i++) { ... }` with a literal count `N` and no
+`break`, and a final `return e;`. The `f32` subset: a function with
 `u32` and `f32` parameters and an `f32` result (`F32FnDef`), whose body is `u32` statements as
 above followed by `f32` value declarations `let x: f32 = e;`, and whose `return e;` and
 declaration initializers are built from the binary operators `+`, `-`, `*` and `/`, the `f32`
@@ -85,7 +87,59 @@ Candidate Recommendation Draft, 28 November 2026,
   function whose parameter names are not distinct (a shader-creation error), or a call
   with a number of arguments other than the number of parameters, is not given a value;
 * `return e;` ends the function with the value of `e`. It is the last statement of the
-  function body and the only `return`.
+  function body and the only `return`;
+* `for (var i = 0u; i < Nu; i++) { body }`, with `N` an integer literal below `2^32`, runs
+  `body` `N` times, the `k`-th time (from `0`) with `i` holding `k`, each time on the
+  variables as the previous time left them. § 9.4.4 For Statement desugars it to
+  `{ var i = 0u; loop { if !(i < Nu) { break; } body continuing { i++; } } }`: the
+  initializer runs once, the condition is checked before each run of the body, and the update
+  `i++` (§ 9.3 Increment and Decrement Statements) runs after it (§ 9.4.3 Loop Statement,
+  § 9.4.9 Continuing Statement), so `i` takes the values `0` to `N`, and the body runs for `0`
+  to `N - 1`; `i` never wraps, since `N < 2^32`. The body is a compound statement whose
+  declarations are made anew in each iteration and are in scope until the end of the body
+  (§ 9.4.4: "each new iteration creates a new instance of the variable"); an assignment to a
+  variable declared before the loop changes that variable. The body here has no `break`,
+  `continue` or `return`. The semantics runs the iterations with `Evidentc.forRange`, which
+  recurses on `N`, binds `i` to `k` for the `k`-th run, and drops the declarations of each run
+  with `Evidentc.dropScope`. It is stricter than WGSL, never more permissive, in two ways:
+  `i` is bound so that it cannot be assigned (in WGSL it is a `var`, and an assignment in the
+  body would change the number of iterations), so a body that assigns `i` has no value; and a
+  body that declares the name `i` (anywhere, also in a nested loop) has no value. The
+  specification keeps such a declaration apart from the loop's `i` ("Desugaring will rename
+  identifiers declared in the body as needed to ensure all identifiers in the update_part
+  still resolve to the same declarations", § 9.4.4; naga 30.0.2 accepts it), but the printed
+  code should not depend on an implementation doing that renaming. A count of `2^32` or more
+  is not given a value (`Nu` would not be a `u32` literal).
+
+## Uniformity
+
+A loop of this subset does not make control flow non-uniform (§ 15.2 Uniformity). Read
+against the specification, not proven and not tested: the uniformity analysis is not
+modelled here, and naga 30.0.2 does not check it (it accepts the example of § 15.2.10.4
+Uniformity in a Loop, which the specification gives as invalid, with naga-cli 30.0.2 on a
+file holding it). The argument, on the desugared form of § 9.4.4:
+
+* the condition `i < Nu` reads only `i` and a literal. The value analysis of function-scope
+  variables (§ 15.2.5 Function-scope Variable Value Analysis) gives `i` the values that reach
+  it: the initializer `0u` and the update `i++`, which reads only `i`; the body does not
+  assign `i` (the semantics gives such a body no value). So the condition is uniform when
+  control flow is uniform at the loop, and the `if !(i < Nu) { break; }` of the desugaring
+  branches the same way in every invocation (§ 15.2.6 Uniformity Rules for Statements, the
+  rules for `if` and `break`);
+* the body has no `break`, `continue`, `return` or user-defined function call (the built-in
+  `select` that the IR's `select` prints to has no uniformity requirement), only declarations,
+  assignments and nested loops of the same form, whose behavior (§ 9.7 Statements Behavior
+  Analysis) is {Next}. By the rule for `loop { s1 continuing { s2 } }` whose `s1` has a
+  behavior that intersects {Next, Continue} and does not contain Return (§ 15.2.6), the
+  control flow after the loop is the control flow before it ("When the whole loop has
+  behavior {Next}, we assume any control flow divergence is resolved by the time the loop
+  ends").
+
+So a function of this subset may be called where uniform control flow is required, and leaves
+control flow at its call site as uniform as it was, as for a function without a loop. What
+needs care in WGSL, a loop whose exit depends on a non-uniform value (such as the `break` on
+`local_invocation_index` in the example of § 15.2.10.4), cannot be written in this AST: the
+only loop is the one above, whose count is a literal.
 
 ## Semantics of the functions with several result words
 
@@ -200,8 +254,9 @@ a correctly rounded result, within any ULP bound, and an indeterminate value may
 value; but WGSL also allows the others listed above, and reassociation or fusion may
 change the result of a whole expression.
 
-Types are not checked beyond this: the semantics does not model a WGSL type checker, and
-the uniformity analysis and resource rules of WGSL do not arise in this subset. Whether
+Types are not checked beyond this: the semantics does not model a WGSL type checker or the
+uniformity analysis (see Uniformity above), and the resource rules of WGSL do not arise in
+this subset. Whether
 printed text parses and validates is not proven here; a generator that uses this AST
 checks it by running a WGSL validator (such as naga) on its output.
 
@@ -269,7 +324,42 @@ inductive Stmt where
   | varDecl (name : String) (init : Expr)
   /-- `name = rhs;` -/
   | assign (name : String) (rhs : Expr)
-  deriving Repr, DecidableEq
+  /-- `for (var var = 0u; var < countu; var++) { body }` -/
+  | forRange (var : String) (count : Nat) (body : List Stmt)
+  deriving Repr
+
+/- `deriving DecidableEq` does not handle the nested occurrence `List Stmt` in Lean v4.19.0,
+so the instance is written out, by structural recursion. -/
+mutual
+/-- Decidable equality of statements. -/
+def Stmt.decEq : (a b : Stmt) → Decidable (a = b)
+  | .varDecl n e, .varDecl n' e' =>
+    if h : n = n' ∧ e = e' then isTrue (by rw [h.1, h.2])
+    else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
+  | .assign n e, .assign n' e' =>
+    if h : n = n' ∧ e = e' then isTrue (by rw [h.1, h.2])
+    else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
+  | .forRange i n b, .forRange i' n' b' =>
+    match Stmt.decEqList b b' with
+    | isTrue hb =>
+      if h : i = i' ∧ n = n' then isTrue (by rw [h.1, h.2, hb])
+      else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
+    | isFalse hb => isFalse (by intro h'; cases h'; exact hb rfl)
+  | .varDecl .., .assign .. | .varDecl .., .forRange .. | .assign .., .varDecl ..
+  | .assign .., .forRange .. | .forRange .., .varDecl .. | .forRange .., .assign .. =>
+    isFalse (by intro h; cases h)
+/-- Decidable equality of lists of statements. -/
+def Stmt.decEqList : (a b : List Stmt) → Decidable (a = b)
+  | [], [] => isTrue rfl
+  | [], _ :: _ | _ :: _, [] => isFalse (by intro h; cases h)
+  | s :: ss, t :: ts =>
+    match Stmt.decEq s t, Stmt.decEqList ss ts with
+    | isTrue h₁, isTrue h₂ => isTrue (by rw [h₁, h₂])
+    | isFalse h₁, _ => isFalse (by intro h; cases h; exact h₁ rfl)
+    | _, isFalse h₂ => isFalse (by intro h; cases h; exact h₂ rfl)
+end
+
+instance : DecidableEq Stmt := Stmt.decEq
 
 /-- `fn name(param: paramTy) -> retTy { body; return result; }`; the body may be empty. -/
 structure FnDef where
@@ -374,17 +464,44 @@ def Expr.noConstArith : Expr → Bool
   | .f32Of a => a.noConstArith
   | .select _ a b t f => a.noConstArith && b.noConstArith && t.noConstArith && f.noConstArith
 
-def Stmt.expr : Stmt → Expr
-  | .varDecl _ e | .assign _ e => e
+mutual
+/-- No `+` or `*` in the statement is a const-expression (`Expr.noConstArith`); for a loop, in
+its body (its condition `i < Nu` and update `i++` read the variable `i`). -/
+def Stmt.noConstArith : Stmt → Bool
+  | .varDecl _ e | .assign _ e => e.noConstArith
+  | .forRange _ _ body => stmtsNoConstArith body
+
+/-- `Stmt.noConstArith` of every statement. -/
+def stmtsNoConstArith : List Stmt → Bool
+  | [] => true
+  | s :: ss => s.noConstArith && stmtsNoConstArith ss
+end
 
 /-- No `+` or `*` in the function is a const-expression (`Expr.noConstArith`). -/
 def U32FnDef.noConstArith (f : U32FnDef) : Bool :=
-  f.body.all (·.expr.noConstArith) && f.result.noConstArith
+  stmtsNoConstArith f.body && f.result.noConstArith
 
 /-- No `+`, `-`, `*` or `/` in the function is a const-expression (`Expr.noConstArith`): in
 the statements, the declarations and the result. -/
 def F32FnDef.noConstArith (f : F32FnDef) : Bool :=
-  f.body.all (·.expr.noConstArith) && f.lets.all (·.2.noConstArith) && f.result.noConstArith
+  stmtsNoConstArith f.body && f.lets.all (·.2.noConstArith) && f.result.noConstArith
+
+mutual
+/-- The names that the statement declares: with `var`, or as the counter of a `for` loop and
+in its body. -/
+def Stmt.declNames : Stmt → List String
+  | .varDecl n _ => [n]
+  | .assign _ _ => []
+  | .forRange i _ body => i :: declNames body
+
+/-- The names that the statements declare with `var`, in order, including the counters of
+loops and the names in their bodies. -/
+def declNames : List Stmt → List String
+  | [] => []
+  | .varDecl n _ :: ss => n :: declNames ss
+  | .assign _ _ :: ss => declNames ss
+  | .forRange i c body :: ss => (Stmt.forRange i c body).declNames ++ declNames ss
+end
 
 def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .var n => (env.lookup n).map (·.2)
@@ -402,6 +519,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
     let vf ← f.eval env
     pure (if op.apply x y then vt else vf)
 
+mutual
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .varDecl n e => do pure ((n, true, ← e.eval env) :: env)
   | .assign n rhs => do
@@ -410,10 +528,16 @@ def Stmt.exec (env : Env) : Stmt → Option Env
       let w ← rhs.eval env
       pure (env.set n w)
     else none
+  | .forRange i n body =>
+    if n < 2 ^ 32 ∧ i ∉ declNames body then
+      forRange
+        (fun k e => (execStmts ((i, false, BitVec.ofNat 32 k) :: e) body).map (dropScope e)) n env
+    else none
 
 def execStmts (env : Env) : List Stmt → Option Env
   | [] => some env
   | s :: ss => do execStmts (← s.exec env) ss
+end
 
 /-- The value `f(arg)` returns. -/
 def FnDef.eval (f : FnDef) (arg : BitVec 32) : Option (BitVec 32) := do
@@ -434,12 +558,6 @@ def U32FnDef.eval (f : U32FnDef) (args : List (BitVec 32)) : Option (BitVec 32) 
   else none
 
 /-! ## Semantics of the functions with several result words -/
-
-/-- The names that the statements declare with `var`, in order. -/
-def declNames : List Stmt → List String
-  | [] => []
-  | .varDecl n _ :: ss => n :: declNames ss
-  | .assign _ _ :: ss => declNames ss
 
 /-- The words `f(args)` returns; `none` if the parameter names are not distinct, the number
 of arguments is not the number of parameters, there is no result, or a name that the body
@@ -466,11 +584,11 @@ def InPlaceFnDef.run (f : InPlaceFnDef) (s : List (BitVec 32)) : Option (List (B
 
 /-- No `+` or `*` in the function is a const-expression (`Expr.noConstArith`). -/
 def ArrayFnDef.noConstArith (f : ArrayFnDef) : Bool :=
-  f.body.all (·.expr.noConstArith) && f.results.all (·.noConstArith)
+  stmtsNoConstArith f.body && f.results.all (·.noConstArith)
 
 /-- No `+` or `*` in the function is a const-expression (`Expr.noConstArith`). -/
 def InPlaceFnDef.noConstArith (f : InPlaceFnDef) : Bool :=
-  f.body.all (·.expr.noConstArith) && f.results.all (·.noConstArith)
+  stmtsNoConstArith f.body && f.results.all (·.noConstArith)
 
 /-! ## Semantics of the `f32` subset -/
 
@@ -557,6 +675,8 @@ def addressSpace : String := "function"
 def loadTemplate : String := "let $name = (*$state)[$index];"
 def storeTemplate : String := "*$state = $value;"
 def selectTemplate : String := "select($if_false, $if_true, $lhs $op $rhs)"
+def forTemplate : String := "for (var $var = $start; $var < $count; $var++) {"
+def blockEndTemplate : String := "}"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
@@ -613,15 +733,35 @@ def Expr.print : Expr → String
     fill selectTemplate [("if_false", f.print), ("if_true", t.print), ("lhs", operand a a.print),
       ("op", op.token), ("rhs", operand b b.print)]
 
-def Stmt.print : Stmt → String
-  | .varDecl n e => fill varDeclTemplate [("name", n), ("init", e.print)]
-  | .assign n rhs => fill assignTemplate [("name", n), ("rhs", rhs.print)]
+mutual
+/-- The lines of a statement, without the indentation of the block it is in: one line, or for
+a loop its header, the lines of its body each indented by `stmtLineTemplate`, and `}`. -/
+def Stmt.lines : Stmt → List String
+  | .varDecl n e => [fill varDeclTemplate [("name", n), ("init", e.print)]]
+  | .assign n rhs => [fill assignTemplate [("name", n), ("rhs", rhs.print)]]
+  | .forRange i n body =>
+    fill forTemplate [("var", i), ("start", (Expr.lit 0).print), ("count", (Expr.lit n).print)] ::
+      ((stmtsLines body).map fun l => fill stmtLineTemplate [("stmt", l)]) ++ [blockEndTemplate]
+
+/-- The lines of the statements, in order. -/
+def stmtsLines : List Stmt → List String
+  | [] => []
+  | s :: ss => s.lines ++ stmtsLines ss
+end
+
+/-- The statement as text, its lines separated by line breaks. -/
+def Stmt.print (s : Stmt) : String := "\n".intercalate s.lines
+
+/-- The statements of a function body: each line indented by `stmtLineTemplate` and ended by
+a line break. -/
+def bodyText (ss : List Stmt) : String :=
+  String.join ((stmtsLines ss).map fun l => fill stmtLineTemplate [("stmt", l)] ++ "\n")
 
 def FnDef.print (f : FnDef) : String :=
   let line (s : String) : String := fill stmtLineTemplate [("stmt", s)]
   fill fnTemplate [("fn_name", f.name), ("param_name", f.param), ("param_type", f.paramTy.token),
     ("return_type", f.retTy.token),
-    ("body", String.join (f.body.map fun s => line s.print ++ "\n")),
+    ("body", bodyText f.body),
     ("return", line (fill returnTemplate [("expr", f.result.print)]))]
 
 def U32FnDef.print (f : U32FnDef) : String :=
@@ -630,7 +770,7 @@ def U32FnDef.print (f : U32FnDef) : String :=
     fill paramTemplate [("param_name", p), ("param_type", Ty.u32.token)]
   fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
     ("return_type", Ty.u32.token),
-    ("body", String.join (f.body.map fun s => line s.print ++ "\n")),
+    ("body", bodyText f.body),
     ("return", line (fill returnTemplate [("expr", f.result.print)]))]
 
 def F32FnDef.print (f : F32FnDef) : String :=
@@ -641,7 +781,7 @@ def F32FnDef.print (f : F32FnDef) : String :=
     fill letTemplate [("name", n), ("type", Ty.f32.token), ("init", e.print)]
   fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
     ("return_type", Ty.f32.token),
-    ("body", String.join (f.body.map fun s => line s.print ++ "\n") ++
+    ("body", bodyText f.body ++
       String.join (lets.map fun l => line l ++ "\n")),
     ("return", line (fill returnTemplate [("expr", f.result.print)]))]
 
@@ -660,7 +800,7 @@ def ArrayFnDef.print (f : ArrayFnDef) : String :=
     fill paramTemplate [("param_name", p), ("param_type", Ty.u32.token)]
   fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
     ("return_type", arrayType f.results.length),
-    ("body", String.join (f.body.map fun s => line s.print ++ "\n")),
+    ("body", bodyText f.body),
     ("return", line (fill returnTemplate [("expr", arrayPrint f.results)]))]
 
 def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
@@ -670,7 +810,7 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
   fill inPlaceFnTemplate [("fn_name", f.name), ("state", f.state),
     ("address_space", addressSpace), ("state_type", arrayType f.results.length),
     ("body", String.join (loads.map (line · ++ "\n")) ++
-      String.join (f.body.map fun s => line s.print ++ "\n")),
+      bodyText f.body),
     ("store", line (fill storeTemplate [("state", f.state), ("value", arrayPrint f.results)]))]
 
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3u)"
@@ -754,5 +894,27 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 -- A `select` whose condition reads a variable is not a const-expression.
 #guard (U32FnDef.mk "f" ["a"] [] (.bin .add (.select .lt (.var "a") (.lit 2) (.lit 1) (.lit 0)) (.lit 1))).eval
   [1] = some 2
+
+-- `for`: `s` gets `a + 0 + 1 + 2 + 3`; the body's `var` is gone after each run.
+#guard (ArrayFnDef.mk "f" ["a"] [.varDecl "s" (.var "a"),
+  .forRange "i" 4 [.varDecl "t" (.var "i"), .assign "s" (.bin .add (.var "s") (.var "t"))]]
+  [.var "s"]).print =
+  "fn f(a: u32) -> array<u32, 1> {\n    var s = a;\n    for (var i = 0u; i < 4u; i++) {\n" ++
+  "        var t = i;\n        s = s + t;\n    }\n    return array<u32, 1>(s);\n}"
+#guard (ArrayFnDef.mk "f" ["a"] [.varDecl "s" (.var "a"),
+  .forRange "i" 4 [.varDecl "t" (.var "i"), .assign "s" (.bin .add (.var "s") (.var "t"))]]
+  [.var "s"]).eval [10] = some [16]
+#guard (U32FnDef.mk "f" ["a"] [.forRange "i" 4 [.varDecl "t" (.var "i")]] (.var "t")).eval [10] = none
+-- Stricter than WGSL: the counter is not assigned, and its name is not declared in the body.
+#guard (U32FnDef.mk "f" ["a"] [.forRange "i" 4 [.assign "i" (.var "a")]] (.var "a")).eval [10] = none
+#guard (U32FnDef.mk "f" ["a"] [.forRange "i" 4 [.varDecl "i" (.var "a")]] (.var "a")).eval [10] = none
+#guard (U32FnDef.mk "f" ["a"] [.forRange "i" (2 ^ 32) []] (.var "a")).eval [10] = none
+#guard (Stmt.forRange "i" 2 [.forRange "j" 3 [.assign "s" (.var "j")]]).print =
+  "for (var i = 0u; i < 2u; i++) {\n    for (var j = 0u; j < 3u; j++) {\n        s = j;\n    }\n}"
+-- A const-expression `+` in a loop body is found.
+#guard (U32FnDef.mk "f" ["a"] [.forRange "i" 2 [.varDecl "t" (.bin .add (.lit 1) (.lit 2))]] (.var "a")
+  ).noConstArith = false
+#guard (U32FnDef.mk "f" ["a"] [.forRange "i" 2 [.varDecl "t" (.bin .add (.var "i") (.lit 2))]] (.var "a")
+  ).noConstArith
 
 end Evidentc.Wgsl

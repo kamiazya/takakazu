@@ -4,7 +4,8 @@ import Evidentc
 /-!
 Generator. The Rust and WESL functions are printed from the ASTs `ChipWord.chipWordRust`,
 `ChipWord.state32Rust`, `ChipWord.chipWordWgsl` and `ChipWord.state32Wgsl`, which come from
-the straight-line programs `ChipWord.chipWordProgram` and `ChipWord.state32Program` through
+the programs `ChipWord.chipWordProgram` and `ChipWord.state32Program` (each a loop of 32
+iterations) through
 the checked lowerings of the evidentc library. Test vectors are computed from the reference
 `ChipWord.chips` and `ChipWord.state32`. The manifest lists the claims about the generated
 code; it has no layer fingerprints.
@@ -51,6 +52,11 @@ example := @chips_vectors
 example := @chipWordProgram_eval
 example := @state32Program_eval
 example := @wAcc_eq_chips
+example := @chipWordProgram_unrolled
+example := @state32Program_unrolled
+example := @Evidentc.Ir.Stmt.exec_loop_unroll
+example := @Evidentc.Ir.execStmts_loop_unroll
+example := @Evidentc.Ir.unroll_of_not_reads
 example := @Evidentc.Ir.Program.toRust_eval
 example := @Evidentc.Ir.Program.toRust?_eval
 example := @Evidentc.Ir.Program.toRust?_ok_iff
@@ -67,22 +73,24 @@ example := @state32Wgsl_eval
 def claims : List Claim := [
   ⟨"reference_vectors", .proven, "ChipWord.chips_vectors (decide)",
     "the reference gives chip word 0x5b8ee2c9 and state 0xb66351fb for seed 0xd5976a94, and chip word 0x41648457 for seed 0xb66351fb"⟩,
-  ⟨"program_matches_reference", .proven, "ChipWord.chipWordProgram_eval (through ChipWord.wAcc_eq_chips, bv_decide; trusts the Lean.ofReduceBool axiom), ChipWord.state32Program_eval",
-    "the straight-line programs ChipWord.chipWordProgram and ChipWord.state32Program return ChipWord.chips seed and ChipWord.state32 seed on every 32-bit seed; both are defined from IntegerPrng.step"⟩,
+  ⟨"program_matches_reference", .proven, "ChipWord.chipWordProgram_eval (through ChipWord.wAcc_eq_chips, bv_decide; trusts the Lean.ofReduceBool axiom), ChipWord.state32Program_eval, through ChipWord.chipWordProgram_unrolled and ChipWord.state32Program_unrolled (Evidentc.Ir.execStmts_loop_unroll, Evidentc.Ir.unroll_of_not_reads)",
+    "the programs ChipWord.chipWordProgram and ChipWord.state32Program, each a loop of 32 iterations, return ChipWord.chips seed and ChipWord.state32 seed on every 32-bit seed; both are defined from IntegerPrng.step"⟩,
   ⟨"rust_lowering_exact", .proven, "Evidentc.Ir.Program.toRust_eval, Evidentc.Ir.Program.toRust?_eval, Evidentc.Ir.Program.toRust?_ok_iff",
-    "for every program whose shift amounts are all below 32, whose rotation amounts are all between 1 and 31, and whose shifts, rotations, + and * all read a variable in their left operand, whose every % has a divisor that Ir.Expr.nonZero shows to be non-zero, and whose parameter and declared names are not predeclared WGSL identifiers (Ir.Program.checked), the Rust AST lowered from it returns what the program returns on every list of arguments; the checked lowering refuses every other program"⟩,
+    "for every program whose shift amounts are all below 32, whose rotation amounts are all between 1 and 31, and whose shifts, rotations, + and * all read a variable in their left operand, whose every % has a divisor that Ir.Expr.nonZero shows to be non-zero, whose every loop has a count below 2^32 and a body that does not declare the loop's counter, and whose parameter and declared names are not predeclared WGSL identifiers (Ir.Program.checked), the Rust AST lowered from it returns what the program returns on every list of arguments; the checked lowering refuses every other program"⟩,
   ⟨"wgsl_lowering_exact", .proven, "Evidentc.Ir.Program.toWgsl_eval, Evidentc.Ir.Program.toWgsl?_eval, Evidentc.Ir.Program.toWgsl?_ok_iff, Evidentc.Ir.Program.toWgsl_noConstArith, Evidentc.Ir.Program.toWgsl?_noConstArith",
-    "for every program whose shift amounts are all below 32, whose rotation amounts are all between 1 and 31, and whose shifts, rotations, + and * all read a variable in their left operand, whose every % has a divisor that Ir.Expr.nonZero shows to be non-zero, and whose parameter and declared names are not predeclared WGSL identifiers (Ir.Program.checked), the WGSL AST lowered from it returns what the program returns on every list of arguments, and every + and * of it has an operand that reads a variable, so none is a const-expression and no const-expression can overflow (Evidentc.Wgsl.U32FnDef.noConstArith); the checked lowering refuses every other program"⟩,
+    "for every program whose shift amounts are all below 32, whose rotation amounts are all between 1 and 31, and whose shifts, rotations, + and * all read a variable in their left operand, whose every % has a divisor that Ir.Expr.nonZero shows to be non-zero, whose every loop has a count below 2^32 and a body that does not declare the loop's counter, and whose parameter and declared names are not predeclared WGSL identifiers (Ir.Program.checked), the WGSL AST lowered from it returns what the program returns on every list of arguments, and every + and * of it has an operand that reads a variable, so none is a const-expression and no const-expression can overflow (Evidentc.Wgsl.U32FnDef.noConstArith); the checked lowering refuses every other program"⟩,
   ⟨"rust_ast_denotes_model", .proven, "ChipWord.chipWordRust_eval (trusts the Lean.ofReduceBool axiom through ChipWord.chipWordProgram_eval), ChipWord.state32Rust_eval",
     "the Rust ASTs of xorshift32_chip_word and xorshift32_state32 return ChipWord.chips seed and ChipWord.state32 seed on every 32-bit seed under the semantics Evidentc.Rust.U32FnDef.eval"⟩,
   ⟨"wgsl_ast_denotes_model", .proven, "ChipWord.chipWordWgsl_eval (trusts the Lean.ofReduceBool axiom through ChipWord.chipWordProgram_eval), ChipWord.state32Wgsl_eval",
     "the WGSL ASTs of xorshift32_chip_word and xorshift32_state32 return ChipWord.chips seed and ChipWord.state32 seed on every 32-bit seed under the semantics Evidentc.Wgsl.U32FnDef.eval"⟩,
   ⟨"rust_semantics_faithful", .assumed, "Rust reference",
-    "Evidentc.Rust.U32FnDef.eval agrees with rustc on the emitted subset: u32 parameters, u32 literals, u32 xor, u32 << and >> by a constant below 32 (logical shifts), let mut, assignment, tail expression"⟩,
+    "Evidentc.Rust.U32FnDef.eval agrees with rustc on the emitted subset: u32 parameters, u32 literals, u32 xor, u32 << and >> by a constant below 32 (logical shifts), let mut, assignment, a for loop over the range 0..32u32 with a block body and no break, tail expression"⟩,
   ⟨"rust_printer_faithful", .assumed, "none: Evidentc.Rust.U32FnDef.print is not proven to print text that parses back to the same AST",
     "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc parses and type-checks the printed file"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification",
-    "Evidentc.Wgsl.U32FnDef.eval agrees with WGSL on the emitted subset: u32 parameters, u32 literals, u32 xor, u32 << and >> of a variable expression by a u32 literal below 32 (logical shifts), var declaration, assignment, return"⟩,
+    "Evidentc.Wgsl.U32FnDef.eval agrees with WGSL on the emitted subset: u32 parameters, u32 literals, u32 xor, u32 << and >> of a variable expression by a u32 literal below 32 (logical shifts), var declaration, assignment, a for loop for (var _k = 0u; _k < 32u; _k++) whose body neither assigns nor declares _k and has no break, return"⟩,
+  ⟨"wgsl_uniform_control_flow", .assumed, "WGSL specification, § 9.4.4 For Statement, § 9.7 Statements Behavior Analysis, § 15.2.5 Function-scope Variable Value Analysis and § 15.2.6 Uniformity Rules for Statements, as read in Evidentc.Wgsl (Uniformity); not checked: naga 30.0.2 does not reject the non-uniform loop example of § 15.2.10.4",
+    "the loops of the WGSL functions keep control flow uniform under the uniformity analysis of WGSL (§ 15.2): the loop condition reads only the counter, which only its initializer 0u and its update change, and the body has no break, continue, return or call, so a caller may call the functions where uniform control flow is required and control flow after a call is as uniform as before it"⟩,
   ⟨"wgsl_printer_faithful", .assumed, "none: Evidentc.Wgsl.U32FnDef.print is not proven to print text that parses back to the same AST",
     "the printed WESL functions are the ASTs that the proofs are about; check.sh only checks that naga parses and validates the printed file"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`; scripts/check-generated.sh rust-shift32: the same file with its first shift amount replaced by 32 must be rejected",

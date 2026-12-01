@@ -337,11 +337,32 @@ template list, no type), or with `'let' optionally_typed_ident '=' expression` a
 `optionally_typed_ident` restricted to `ident` (no type, § 7.2.3);
 `variable_updating_statement ';'` with `assignment_statement → lhs_expression '='
 expression` and `lhs_expression` restricted to an `ident` or to `'*' lhs_expression` with
-an `ident` (§ 9.2.1); and `return_statement ';'` with an expression, which must be the last
-statement. The statements in canonical form, and the returned expression, or `none` when
-the body ends without a `return`. -/
+an `ident` (§ 9.2.1); `for_statement` (§ 9.4.4) restricted to `'for' '(' for_header ')'
+compound_statement` (no attributes), with `for_header → for_init ';' expression ';'
+for_update`, `for_init` restricted to `'var' ident '=' expression` (as above), `for_update`
+to `increment_statement → lhs_expression '++'` with an `ident` (§ 9.3), and the body a
+`compound_statement` of these statements without a `return`; and `return_statement ';'` with
+an expression, which must be the last statement. The statements in canonical form, and the
+returned expression, or `none` when the body ends without a `return`. -/
 partial def body (acc : Array String) : P (Array String × String) := do
   match ← next "a statement" with
+  | .kw "for" =>
+    expect (.sym "(")
+    expect (.kw "var")
+    let i ← ident
+    expect (.sym "=")
+    let init ← expression
+    expect (.sym ";")
+    let cond ← expression
+    expect (.sym ";")
+    let j ← ident
+    expect (.sym "++")
+    expect (.sym ")")
+    expect (.sym "{")
+    let (stmts, result) ← body #[]
+    unless result == "none" do throw "a return in the body of a for loop (not in the subset)"
+    body (acc.push (s!"(for (var {i} {init}) {cond} (increment {j}) (body" ++
+      String.join (stmts.toList.map (" " ++ ·)) ++ "))"))
   | .kw "var" =>
     let n ← ident
     expect (.sym "=")
@@ -371,7 +392,7 @@ partial def body (acc : Array String) : P (Array String × String) := do
     expect (.sym "}")
     pure (acc, e)
   | .sym "}" => pure (acc, "none")
-  | u => throw s!"expected 'var', 'let', an assignment, 'return' or '}}', found {u.show}"
+  | u => throw s!"expected 'var', 'let', 'for', an assignment, 'return' or '}}', found {u.show}"
 
 /-- `param`, restricted to `ident ':' type_specifier` (no attributes), with the types of
 `typeSpec`. -/
@@ -517,6 +538,19 @@ def expr (text : String) : Except String String := do
 #guard (translationUnit "fn f(x: u32) -> u32 { return x; x = x; }").toOption.isNone
 #guard (translationUnit "fn f(x: u32) -> u32 { var y: u32 = x; return y; }").toOption.isNone
 #guard (translationUnit "/* c */ fn f(x: u32) -> u32 { return x; }").toOption.isNone
+-- `for` with a `var` initializer, a condition and an increment (§ 9.4.4, § 9.3).
+#guard (translationUnit ("fn f(x: u32) -> u32 {\n    var s = x;\n    for (var i = 0u; i < 4u; i++) {\n" ++
+  "        s = s ^ i;\n    }\n    return s;\n}")).toOption == some [("f",
+  "(fn f (params (x u32)) (ret u32) (body (var s (var x)) (for (var i (lit u32 0)) " ++
+  "(cmp lt (var i) (lit u32 4)) (increment i) (body (assign s (bin xor (var s) (var i)))))) (result (var s)))")]
+-- Outside the subset: a for loop without its parts, with `+=` or `i = i + 1u` as the update, with a
+-- `let` initializer, with a return in its body, or with parentheses around the header missing.
+#guard (translationUnit "fn f(x: u32) -> u32 { for (;;) { } return x; }").toOption.isNone
+#guard (translationUnit "fn f(x: u32) -> u32 { for (var i = 0u; i < 4u; i += 1u) { } return x; }").toOption.isNone
+#guard (translationUnit "fn f(x: u32) -> u32 { for (var i = 0u; i < 4u; i = i + 1u) { } return x; }").toOption.isNone
+#guard (translationUnit "fn f(x: u32) -> u32 { for (let i = 0u; i < 4u; i++) { } return x; }").toOption.isNone
+#guard (translationUnit "fn f(x: u32) -> u32 { for (var i = 0u; i < 4u; i++) { return x; } return x; }").toOption.isNone
+#guard (translationUnit "fn f(x: u32) -> u32 { for var i = 0u; i < 4u; i++ { } return x; }").toOption.isNone
 -- The printed text of every WGSL kernel reads back as the AST it was printed from.
 #guard Canonical.kernels.all fun (_, _, w) =>
   (translationUnit ("\n\n".intercalate (w.map (·.text)))).toOption ==

@@ -26,7 +26,7 @@ s[3] = rotl(s[3], 11);
 
 ## Several result words
 
-The update is one program of the straight-line IR of the shared evidentc library with several result words (`Evidentc.Ir.ArrayProgram`, in `Evidentc/Ir.lean`): its parameters are the four words of the state, its body copies them into four variables and updates them as the C code does, and its results are the four variables. Each word of the next state is computed once. Without several result words, each word would need a program of its own, which recomputes the words it shares with the others, and the code that calls the four programs and stores the new state would be outside any proof.
+The update is one straight-line program of the IR of the shared evidentc library with several result words (`Evidentc.Ir.ArrayProgram`, in `Evidentc/Ir.lean`): its parameters are the four words of the state, its body copies them into four variables and updates them as the C code does, and its results are the four variables. Each word of the next state is computed once. Without several result words, each word would need a program of its own, which recomputes the words it shares with the others, and the code that calls the four programs and stores the new state would be outside any proof.
 
 The lowerings print it as follows (from `generate rust` and `generate wesl`, the doc comments left out):
 
