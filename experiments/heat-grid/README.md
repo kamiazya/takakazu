@@ -25,11 +25,47 @@ on `u32` cells, with `+` and `*` modulo `2^32` and a logical right shift (the ex
 - `held` (Dirichlet): the end cells `u[0]` and `u[n-1]` keep their values; every other cell is updated with its two neighbours.
 - `reflecting` (zero flux): every cell is updated, and the missing neighbour of an end cell is the cell itself (`u[-1] = u[0]`, `u[n] = u[n-1]`).
 
-A Lean function (`HeatGrid.program`, in `HeatGrid/Model.lean`) builds a straight-line program of the IR with several result words (`Evidentc.Ir.ArrayProgram`) from the parameters `(n, p, s, boundary)`: the `n` cells are its parameters, and the `n` cells of the next state its results. The checked lowerings of the evidentc library turn it into a function that returns the next state and a function that updates the state in place. The shipped parameters (`HeatGrid.defaultParams`) are 8 cells, `p = 64`, `s = 8` (`r = 1/4`), held ends; `generate` takes `--n`, `--p`, `--s` and `--boundary` to change them (`1 ≤ n ≤ 64`, `s < 32`). With the shipped parameters, `generate rust` prints (doc comments left out):
+Two Lean functions build programs of the IR from the parameters `(n, p, s, boundary)`:
+
+- `HeatGrid.program` (`HeatGrid/Model.lean`), a straight-line program with several result words (`Evidentc.Ir.ArrayProgram`): the `n` cells are its parameters, and the `n` cells of the next state its results. The checked lowerings of the evidentc library turn it into `heat_step`, which returns the next state.
+- `HeatGrid.loopProgram` (`HeatGrid/Loop.lean`), an indexed program (`Evidentc.Ir.IndexedProgram`) that updates the array of cells in place with a loop over the interior cells: in iteration `i` it reads cells `i + 1` and `i + 2`, writes cell `i + 1`, and carries the old value of the left neighbour in a variable, since that cell was already replaced. The boundary rule is written out with accesses at constant indices: held ends are not written; with reflecting ends, the old end cells and their neighbours are read before the loop and the two end cells are written after it. The checked lowerings of indexed programs turn it into `heat_advance`. Its size does not grow with the grid.
+
+The shipped parameters (`HeatGrid.defaultParams`) are 8 cells, `p = 64`, `s = 8` (`r = 1/4`), held ends; `generate` takes `--n`, `--p`, `--s` and `--boundary` to change them (`1 ≤ n ≤ 64`, `s < 32`; the bound on `n` is that of the unrolled `heat_step`, whose parameter names are proven distinct by evaluation up to 64 cells). With the shipped parameters, `generate rust` prints (doc comments left out):
 
 ```rust
 pub fn heat_step(u0: u32, u1: u32, u2: u32, u3: u32, u4: u32, u5: u32, u6: u32, u7: u32) -> [u32; 8] {
     [u0, u0.wrapping_mul(64).wrapping_add(u1.wrapping_mul(128)).wrapping_add(u2.wrapping_mul(64)) >> 8, u1.wrapping_mul(64).wrapping_add(u2.wrapping_mul(128)).wrapping_add(u3.wrapping_mul(64)) >> 8, u2.wrapping_mul(64).wrapping_add(u3.wrapping_mul(128)).wrapping_add(u4.wrapping_mul(64)) >> 8, u3.wrapping_mul(64).wrapping_add(u4.wrapping_mul(128)).wrapping_add(u5.wrapping_mul(64)) >> 8, u4.wrapping_mul(64).wrapping_add(u5.wrapping_mul(128)).wrapping_add(u6.wrapping_mul(64)) >> 8, u5.wrapping_mul(64).wrapping_add(u6.wrapping_mul(128)).wrapping_add(u7.wrapping_mul(64)) >> 8, u7]
+}
+
+pub fn heat_advance(state: &mut [u32; 8]) {
+    let first = state[0];
+    let mut prev = first;
+    for i in 0..6u32 {
+        let c = state[i.wrapping_add(1) as usize];
+        let r = state[i.wrapping_add(2) as usize];
+        state[i.wrapping_add(1) as usize] = prev.wrapping_mul(64).wrapping_add(c.wrapping_mul(128)).wrapping_add(r.wrapping_mul(64)) >> 8;
+        prev = c;
+    }
+}
+```
+
+and `generate --boundary reflecting wesl` prints, for `heat_advance`:
+
+```wgsl
+fn heat_advance(state: ptr<function, array<u32, 8>>) {
+    let first = (*state)[0u];
+    let second = (*state)[1u];
+    let penult = (*state)[6u];
+    let last = (*state)[7u];
+    var prev = first;
+    for (var i = 0u; i < 6u; i++) {
+        let c = (*state)[i + 1u];
+        let r = (*state)[i + 2u];
+        (*state)[i + 1u] = (((prev * 64u) + (c * 128u)) + (r * 64u)) >> 8u;
+        prev = c;
+    }
+    (*state)[0u] = (((first * 64u) + (first * 128u)) + (second * 64u)) >> 8u;
+    (*state)[7u] = (((penult * 64u) + (last * 128u)) + (last * 64u)) >> 8u;
 }
 ```
 
@@ -38,12 +74,14 @@ pub fn heat_step(u0: u32, u1: u32, u2: u32, u3: u32, u4: u32, u5: u32, u6: u32, 
 | Theorem | Statement |
 |---|---|
 | `program_eval` | for every parameters with `n ≤ 64` and every state `u` of `n` cells, the program returns `next P u`, the step above on `BitVec 32`, including wraparound |
-| `stepRust_eval`, `stepWgsl_eval`, `advanceRust_run`, `advanceWgsl_run` | whenever the checked lowerings succeed, the Rust and WGSL ASTs of `heat_step` return, and those of `heat_advance` leave in the array, `next P u` on every state `u` of `n` cells (with `Evidentc.Ir.ArrayProgram.toRust?_eval` and its siblings) |
+| `loopProgram_run` | for every parameters with `1 ≤ n < 2^32` and every array `u` of `n` cells, the loop program leaves `next P u` in the array, with held and with reflecting ends |
+| `loopProgram_eq_program` | for `1 ≤ n ≤ 64`, the loop program and the unrolled program agree on every list of words |
+| `stepRust_eval`, `stepWgsl_eval`, `advanceRust_run`, `advanceWgsl_run` | whenever the checked lowerings succeed, the Rust and WGSL ASTs of `heat_step` return, and those of `heat_advance` leave in the array, `next P u` on every state `u` of `n` cells (with `Evidentc.Ir.ArrayProgram.toRust?_eval`, `Evidentc.Ir.IndexedProgram.toRust?_run` and their siblings); the WGSL `heat_advance` does so for every outcome of an out-of-bounds access that WGSL allows, because the check of the IR proves every index below `n` (`Evidentc.Ir.IndexedProgram.runWith_eq_run`), and the Rust one panics on no index |
 | `cellNext_toNat` | under the side condition `2p ≤ 2^s` (`r ≤ 1/2`) and `s < 32`, on a state whose cells are all below `2^(32 - s)`, every cell of the `u32` step equals the exact step over the naturals (`idealCell`): no wraparound |
 | `maxPrinciple` | under the same conditions, if every cell lies in `[m, M]` with `M < 2^(32 - s)`, every cell of the next state lies in `[m, M]` (the discrete maximum principle) |
 | `maxPrinciple_steps` | the same after any number of steps, each step exact |
 | `violating_example` | with `p = 9`, `s = 4` (`2p > 2^s`), held ends and 8 cells, a single cell of value 1 becomes `0x0FFFFFFF`: without the side condition the principle fails |
-| `defaultParams_stable`, `default_lowerings` | the shipped step size meets the side condition, and its program passes the checks of the lowerings; changing `defaultParams` to a step size with `2p > 2^s` fails the build |
+| `defaultParams_stable`, `default_lowerings` | the shipped step size meets the side condition, and its programs pass the checks of the lowerings, with held and with reflecting ends; changing `defaultParams` to a step size with `2p > 2^s` fails the build |
 
 The side condition makes the three weights `p`, `2^s - 2p`, `p` non-negative with sum `2^s`, so each new cell is a weighted mean of old cells, rounded down; the bound on the cells keeps the weighted sum below `2^32`. The proofs use Lean core only and no `bv_decide`; none trusts `Lean.ofReduceBool`. Lean core has no injectivity theorem for `Nat.repr` (searched in `Init/Data/Nat`, `Init/Data/List` and `Init/Data/Repr.lean` of Lean v4.19.0), so the distinct parameter names are proven by evaluation for `n ≤ 64` (`names_nodup`).
 
@@ -69,6 +107,6 @@ requirements unmet for 8 cells, r = p / 2^s with p = 9, s = 4, boundary rule hel
 
 ## Checks
 
-`bash experiments/heat-grid/check.sh` builds the proofs, prints the axioms of 30 theorems (and fails on `sorryAx` or `Lean.ofReduceBool`), and then, for held and for reflecting ends, under `--require stability=proven,...`: generates `out/<boundary>/heat_grid.rs`, `heat_grid.wesl`, `vectors.txt` and `manifest.json`, compiles the Rust with rustc and validates the WESL with naga through `scripts/check-generated.sh`, checks the 1012 Lean reference vectors (12 edge cases, 500 states with every cell below `2^(32 - s)` and 500 with arbitrary words; a row is a state and the next state) against the Python implementation in `check_vectors.py`, which also checks the maximum principle on the in-range rows, and runs the compiled `heat_step` and `heat_advance` on them. Last, it checks the refusal: `p = 9, s = 4` and `p = 129, s = 8` must exit with 1 and print nothing under `stability=proven`, while `p = 128, s = 8` (`2p = 2^s`) is accepted and `p = 129` without the requirement generates.
+`bash experiments/heat-grid/check.sh` builds the proofs, prints the axioms of 44 theorems (and fails on `sorryAx` or `Lean.ofReduceBool`), and then, for held and for reflecting ends, under `--require stability=proven,...`: generates `out/<boundary>/heat_grid.rs`, `heat_grid.wesl`, `vectors.txt` and `manifest.json`, compiles the Rust with rustc and validates the WESL with naga through `scripts/check-generated.sh`, checks the 1012 Lean reference vectors (12 edge cases, 500 states with every cell below `2^(32 - s)` and 500 with arbitrary words; a row is a state and the next state) against the Python implementation in `check_vectors.py`, which also checks the maximum principle on the in-range rows, and runs the compiled `heat_step` and `heat_advance` on them. It also compiles and validates the emitted code for grids of 1 to 4 cells with both boundary rules, which take the branches of `loopProgram` without a loop. Last, it checks the refusal: `p = 9, s = 4` and `p = 129, s = 8` must exit with 1 and print nothing under `stability=proven`, while `p = 128, s = 8` (`2p = 2^s`) is accepted and `p = 129` without the requirement generates.
 
 `experiments/gpu-conformance/run-heat.sh`, run by hand after `check.sh`, runs the WGSL functions on Mesa lavapipe and compares every output word with the Rust functions (claim `cpu_gpu_agreement`; see the README there).

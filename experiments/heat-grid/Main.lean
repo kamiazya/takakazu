@@ -3,8 +3,9 @@ import Evidentc
 
 /-!
 Generator. The Rust and WESL functions are printed from the ASTs that the checked lowerings
-of the evidentc library produce from the straight-line program `HeatGrid.program P`, where
-`P` is `HeatGrid.defaultParams` unless options change it. Test vectors are computed from the
+of the evidentc library produce from the straight-line program `HeatGrid.program P`
+(`heat_step`) and from the indexed program `HeatGrid.loopProgram P`, a loop over the cells
+(`heat_advance`), where `P` is `HeatGrid.defaultParams` unless options change it. Test vectors are computed from the
 reference `HeatGrid.next`. The manifest lists the claims about the generated code for `P`;
 it has no layer fingerprints.
 
@@ -64,12 +65,16 @@ example := @advanceRust_run
 example := @advanceWgsl_run
 example := @defaultParams_stable
 example := @default_lowerings
+example := @loopProgram_run
+example := @loopProgram_eq_program
 example := @Evidentc.Ir.ArrayProgram.toRust?_eval
-example := @Evidentc.Ir.ArrayProgram.toRustInPlace?_run
 example := @Evidentc.Ir.ArrayProgram.toWgsl?_eval
-example := @Evidentc.Ir.ArrayProgram.toWgslInPlace?_run
 example := @Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith
-example := @Evidentc.Ir.ArrayProgram.toWgslInPlace?_noConstArith
+example := @Evidentc.Ir.IndexedProgram.toRust?_run
+example := @Evidentc.Ir.IndexedProgram.toWgsl?_run
+example := @Evidentc.Ir.IndexedProgram.toWgsl?_noConstArith
+example := @Evidentc.Ir.IndexedProgram.runWith_eq_run
+example := @Evidentc.Ir.Expr.bound_sound
 
 /-- The states of the test vectors: edge cases, then states spread by a xorshift32
 sequence, half with every cell below `2^(32 - s)` (where the stability theorems apply) and
@@ -119,24 +124,28 @@ def claims (P : Params) : List Claim :=
   [
   ⟨"program_matches_reference", .proven, "HeatGrid.program_eval (with HeatGrid.names_nodup)",
     s!"the straight-line program HeatGrid.program P returns the {P.n} cells of HeatGrid.next P u on every state u of {P.n} u32 cells, for every P with at most {maxCells} cells; HeatGrid.next is the step {formula P}, with the boundary rule {P.boundary.text}"⟩,
+  ⟨"loop_matches_model", .proven, "HeatGrid.loopProgram_run, HeatGrid.loopProgram_eq_program",
+    s!"the indexed program HeatGrid.loopProgram P, a loop over the interior cells that reads cells i + 1 and i + 2 and writes cell i + 1, with the boundary rule {P.boundary.text} written as accesses at constant indices, leaves the {P.n} cells of HeatGrid.next P u in every array u of {P.n} u32 cells, for every P with 1 ≤ n < 2^32; and for n ≤ {maxCells} it agrees with the unrolled program HeatGrid.program P on every list of words"⟩,
+  ⟨"indices_in_range", .proven, "Evidentc.Ir.IndexedProgram.runWith_eq_run, Evidentc.Ir.Expr.bound_sound, Evidentc.Ir.IndexedProgram.toRust?_run, Evidentc.Ir.IndexedProgram.toWgsl?_run",
+    "every index of heat_advance is below the length of the array: the checked lowering bounds each index from the loop count (the counter i is below n - 2, so i + 1 and i + 2 are below n) or as a constant below n, and refuses the program otherwise. The result is the same under every behavior of an access out of range, so the Rust function never panics on an index, and the WGSL function never makes an out-of-bounds access, whatever outcome of one WGSL would allow"⟩,
   stabilityClaim P,
   ⟨"stability_condition_needed", .proven, "HeatGrid.violating_example (decide)",
     "with 8 cells, held ends, p = 9 and s = 4 (2p = 18 > 16), the state with 1 at cell 3 and 0 elsewhere becomes 0x0FFFFFFF at cell 3 after one step: without the side condition, the maximum principle fails even for cells far below 2^(32 - s). Only this step size is proven to fail; for others the claim stability records what the generator found"⟩,
-  ⟨"rust_lowering_exact", .proven, "Evidentc.Ir.ArrayProgram.toRust?_eval, Evidentc.Ir.ArrayProgram.toRustInPlace?_run",
-    "whenever the checked lowerings succeed, the Rust function that returns [u32; N] returns the words the program returns on every list of arguments, and the Rust function that updates &mut [u32; N] leaves in the array the words the program returns on the words of the array; the generator refuses a program that fails the checks"⟩,
-  ⟨"wgsl_lowering_exact", .proven, "Evidentc.Ir.ArrayProgram.toWgsl?_eval, Evidentc.Ir.ArrayProgram.toWgslInPlace?_run, Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith, Evidentc.Ir.ArrayProgram.toWgslInPlace?_noConstArith",
-    "whenever the checked lowerings succeed, the WGSL function that returns array<u32, N> returns the words the program returns on every list of arguments, and the WGSL function that updates the array behind ptr<function, array<u32, N>> leaves in it the words the program returns on its words; every + and * has an operand that reads a variable, so none is a const-expression"⟩,
+  ⟨"rust_lowering_exact", .proven, "Evidentc.Ir.ArrayProgram.toRust?_eval, Evidentc.Ir.IndexedProgram.toRust?_run",
+    "whenever the checked lowerings succeed, the Rust function that returns [u32; N] returns the words the straight-line program returns on every list of arguments, and the Rust function that updates &mut [u32; N] leaves in the array the words the indexed program leaves, on every array; the generator refuses a program that fails the checks"⟩,
+  ⟨"wgsl_lowering_exact", .proven, "Evidentc.Ir.ArrayProgram.toWgsl?_eval, Evidentc.Ir.IndexedProgram.toWgsl?_run, Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith, Evidentc.Ir.IndexedProgram.toWgsl?_noConstArith",
+    "whenever the checked lowerings succeed, the WGSL function that returns array<u32, N> returns the words the straight-line program returns on every list of arguments, and the WGSL function that updates the array behind ptr<function, array<u32, N>> leaves in it the words the indexed program leaves, on every array and for every outcome of an out-of-bounds access; every + and * has an operand that reads a variable, so none is a const-expression"⟩,
   ⟨"rust_ast_denotes_model", .proven, "HeatGrid.stepRust_eval, HeatGrid.advanceRust_run",
-    s!"the Rust AST of heat_step returns the cells of HeatGrid.next P u on every state u of {P.n} cells under Evidentc.Rust.ArrayFnDef.eval, and the Rust AST of heat_advance leaves them in the array under Evidentc.Rust.InPlaceFnDef.run"⟩,
+    s!"the Rust AST of heat_step returns the cells of HeatGrid.next P u on every state u of {P.n} cells under Evidentc.Rust.ArrayFnDef.eval, and the Rust AST of heat_advance leaves them in the array under Evidentc.Rust.IndexedFnDef.run"⟩,
   ⟨"wgsl_ast_denotes_model", .proven, "HeatGrid.stepWgsl_eval, HeatGrid.advanceWgsl_run",
-    s!"the WGSL AST of heat_step returns the cells of HeatGrid.next P u on every state u of {P.n} cells under Evidentc.Wgsl.ArrayFnDef.eval, and the WGSL AST of heat_advance leaves them in the array behind its pointer under Evidentc.Wgsl.InPlaceFnDef.run"⟩,
-  ⟨"rust_semantics_faithful", .assumed, "Rust reference (Array expressions, Array and slice indexing expressions, Assignment expressions) and the documentation of the u32 methods of the Rust standard library",
-    "Evidentc.Rust.ArrayFnDef.eval and Evidentc.Rust.InPlaceFnDef.run agree with rustc on the emitted subset: u32 parameters, u32 literals, the u32 methods wrapping_add and wrapping_mul (modulo 2^32) on a receiver that reads a variable, >> by a literal below 32 (logical shift), an array expression of u32 values as the tail expression of a function returning [u32; N], and, in place, a parameter &mut [u32; N], let bindings of its words read with literal indices below N, and the store *state = [...] of the whole array"⟩,
-  ⟨"rust_printer_faithful", .assumed, "none: Evidentc.Rust.ArrayFnDef.print and Evidentc.Rust.InPlaceFnDef.print are not proven to print text that parses back to the same AST",
+    s!"the WGSL AST of heat_step returns the cells of HeatGrid.next P u on every state u of {P.n} cells under Evidentc.Wgsl.ArrayFnDef.eval, and the WGSL AST of heat_advance leaves them in the array behind its pointer under Evidentc.Wgsl.IndexedFnDef.run, for every outcome of an out-of-bounds access"⟩,
+  ⟨"rust_semantics_faithful", .assumed, "Rust reference (Array expressions, Array and slice indexing expressions, Assignment expressions, Type cast expressions, Iterator loops, Range expressions, Block expressions) and the documentation of the u32 methods of the Rust standard library",
+    "Evidentc.Rust.ArrayFnDef.eval and Evidentc.Rust.IndexedFnDef.run agree with rustc on the emitted subset: u32 parameters, u32 literals, the u32 methods wrapping_add and wrapping_mul (modulo 2^32) on a receiver that reads a variable, >> by a literal below 32 (logical shift), an array expression of u32 values as the tail expression of a function returning [u32; N], and, in place, a parameter &mut [u32; N], let bindings of its words read as state[k] with a literal k or state[e as usize] with a u32 expression e, assignments state[k] = v to single words, let mut and assignment of a u32 variable, and the loop for i in 0..Mu32 { ... }; an index out of range panics"⟩,
+  ⟨"rust_printer_faithful", .assumed, "none: Evidentc.Rust.ArrayFnDef.print and Evidentc.Rust.IndexedFnDef.print are not proven to print text that parses back to the same AST",
     "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc parses and type-checks the printed file"⟩,
-  ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 + and * (modulo 2^32), § 8.1.1 const Expressions, § 8.10 Bit Expressions for >>, § 6.2.9 Array Types and § 17.1.2.1 for array<u32, N>(...), § 9.4.10 Return Statement, § 6.5.3 Reference and Pointer Types and § 14.3 Address Spaces for ptr<function, array<u32, N>>, § 8.15 Indirection Expression, § 8.5.3 Array Access Expression, § 7.2.3 let Declarations, § 9.2.1 Simple Assignment",
-    "Evidentc.Wgsl.ArrayFnDef.eval and Evidentc.Wgsl.InPlaceFnDef.run agree with WGSL on the emitted subset: u32 parameters, u32 literals, u32 + and * modulo 2^32 with an operand that reads a variable (not a const-expression), u32 >> of a variable expression by a u32 literal below 32 (logical shift), return of array<u32, N>(...), and, in place, a parameter ptr<function, array<u32, N>>, let declarations of the words read as (*state)[iu] with i below N, and the store *state = array<u32, N>(...) of the whole array"⟩,
-  ⟨"wgsl_printer_faithful", .assumed, "none: Evidentc.Wgsl.ArrayFnDef.print and Evidentc.Wgsl.InPlaceFnDef.print are not proven to print text that parses back to the same AST",
+  ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 + and * (modulo 2^32), § 8.1.1 const Expressions, § 8.10 Bit Expressions for >>, § 6.2.9 Array Types and § 17.1.2.1 for array<u32, N>(...), § 9.4.10 Return Statement, § 6.5.3 Reference and Pointer Types and § 14.3 Address Spaces for ptr<function, array<u32, N>>, § 8.15 Indirection Expression, § 8.5.3 Array Access Expression, § 6.5.5 Valid and Invalid Memory References, § 6.5.7 Out-of-Bounds Access, § 7.2.3 let Declarations, § 7.3 var Declarations, § 9.2.1 Simple Assignment, § 9.4.4 For Statement",
+    "Evidentc.Wgsl.ArrayFnDef.eval and Evidentc.Wgsl.IndexedFnDef.run agree with WGSL on the emitted subset: u32 parameters, u32 literals, u32 + and * modulo 2^32 with an operand that reads a variable (not a const-expression), u32 >> of a variable expression by a u32 literal below 32 (logical shift), return of array<u32, N>(...), and, in place, a parameter ptr<function, array<u32, N>>, let declarations of the words read as (*state)[e] with a u32 expression e, assignments (*state)[e] = v to single words, var declarations and assignments of u32 variables, and the loop for (var i = 0u; i < Mu; i++) { ... }; an access out of range has one of the outcomes of § 6.5.7, which the semantics takes as a parameter"⟩,
+  ⟨"wgsl_printer_faithful", .assumed, "none: Evidentc.Wgsl.ArrayFnDef.print and Evidentc.Wgsl.IndexedFnDef.print are not proven to print text that parses back to the same AST",
     "the printed WESL functions are the ASTs that the proofs are about; check.sh only checks that naga parses and validates the printed file"⟩,
   testedOr ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`",
     "the emitted Rust file parses and type-checks without warnings on the rustc used"⟩,
@@ -146,31 +155,32 @@ def claims (P : Params) : List Claim :=
     s!"HeatGrid.next evaluated by compiled Lean equals the Python implementation on the {(vectorStates P).length} states of `generate vectors`"⟩,
   testedOr ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors`",
     s!"the compiled Rust heat_step and heat_advance equal the reference on the {(vectorStates P).length} states of `generate vectors`"⟩,
-  testedOr ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-heat.sh (run by hand, not in CI): the emitted WGSL heat_step and heat_advance on Mesa lavapipe 25.2.8 (llvmpipe, LLVM 20.1.2, a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the first shift amount of the WGSL changed from 8 to 7 fails",
+  testedOr ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-heat.sh (run by hand, not in CI): the emitted WGSL heat_step and heat_advance on Mesa lavapipe 25.2.8 (llvmpipe, LLVM 20.1.2, a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the first shift amount of the WGSL changed from 8 to 7 fails, and one with the right-neighbour index i + 2 of the loop of heat_advance changed to i + 1 fails for heat_advance only",
     s!"bitwise: on the {(vectorStates P).length} states of `generate vectors`, 1048576 states of splitmix64 words and 1048576 states of splitmix64 words shifted right by s, every output word of both functions was equal to the CPU (0 mismatched words), with held and with reflecting ends. Says nothing about other inputs, drivers or GPU hardware"⟩,
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL functions compute on other drivers or on GPU hardware are not tested"⟩
   ]
 
-def rustText (P : Params) (step : Rust.ArrayFnDef) (adv : Rust.InPlaceFnDef) : String :=
+def rustText (P : Params) (step : Rust.ArrayFnDef) (adv : Rust.IndexedFnDef) : String :=
   "//! One explicit step of the 1-D heat equation on a grid of " ++ toString P.n ++ " u32 cells, in fixed\n" ++
   "//! point. Generated by takakazu; do not edit.\n//!\n" ++
   "//! " ++ formula P ++ ".\n//! Boundary rule: " ++ boundaryText P.boundary ++ ".\n\n" ++
   "/// The cells after one step, from the cells `u0` to `u" ++ toString (P.n - 1) ++ "`. Lean theorem\n" ++
   "/// HeatGrid.stepRust_eval: the Rust AST of this function returns HeatGrid.next on every state.\n" ++
   step.print ++ "\n\n" ++
-  "/// Replaces the cells in `state` by the cells after one step, as `heat_step` does. Lean\n" ++
-  "/// theorem HeatGrid.advanceRust_run: the Rust AST of this function leaves HeatGrid.next in\n" ++
-  "/// the array, on every state.\n" ++
+  "/// Replaces the cells in `state` by the cells after one step, as `heat_step` does, with a\n" ++
+  "/// loop over the cells. Lean theorem HeatGrid.advanceRust_run: the Rust AST of this function\n" ++
+  "/// leaves HeatGrid.next in the array, on every state, and no index is out of range.\n" ++
   adv.print ++ "\n"
 
-def weslText (P : Params) (step : Wgsl.ArrayFnDef) (adv : Wgsl.InPlaceFnDef) : String :=
+def weslText (P : Params) (step : Wgsl.ArrayFnDef) (adv : Wgsl.IndexedFnDef) : String :=
   "// One explicit step of the 1-D heat equation on a grid of " ++ toString P.n ++ " u32 cells, in fixed\n" ++
   "// point. Generated by takakazu; do not edit.\n//\n" ++
   "// " ++ formula P ++ ".\n// Boundary rule: " ++ boundaryText P.boundary ++ ".\n//\n" ++
   "// heat_step returns the cells after one step, and heat_advance replaces the cells behind its\n" ++
-  "// pointer by them. Lean theorems HeatGrid.stepWgsl_eval and HeatGrid.advanceWgsl_run: the\n" ++
-  "// WGSL ASTs of these functions return, and leave in the array, HeatGrid.next on every state.\n" ++
+  "// pointer by them, with a loop over the cells. Lean theorems HeatGrid.stepWgsl_eval and\n" ++
+  "// HeatGrid.advanceWgsl_run: the WGSL ASTs of these functions return, and leave in the array,\n" ++
+  "// HeatGrid.next on every state; no index of heat_advance is out of range.\n" ++
   step.print ++ "\n\n" ++ adv.print ++ "\n"
 
 def manifest (P : Params) : String :=
@@ -219,8 +229,8 @@ def main (args : List String) : IO UInt32 := do
     return 2
   let prog := program P
   let lowered : Except String _ := do
-    pure (← prog.toRust? stepFnName, ← prog.toRustInPlace? advanceFnName stateName,
-      ← prog.toWgsl? stepFnName, ← prog.toWgslInPlace? advanceFnName stateName)
+    pure (← prog.toRust? stepFnName, ← (loopProgram P).toRust? advanceFnName stateName,
+      ← prog.toWgsl? stepFnName, ← (loopProgram P).toWgsl? advanceFnName stateName)
   let (rStep, rAdv, wStep, wAdv) ← match lowered with
     | .ok r => pure r
     | .error e => IO.eprintln s!"the checked lowering refused the program: {e}"; return 1
