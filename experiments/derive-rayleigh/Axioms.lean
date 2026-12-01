@@ -35,4 +35,5 @@ import DeriveRayleigh
 #print axioms DeriveRayleigh.skyProgram_eq
 #print axioms DeriveRayleigh.sky_wgsl_error_shared
 #print axioms DeriveRayleigh.sky_cpu_gpu_shared
+#print axioms DeriveRayleigh.skyProgram_ofIr
 #print axioms Binary32Real.Expr.AllowedLet.subst

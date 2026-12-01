@@ -48,8 +48,8 @@ on the derivation of a result.
   proven for the inlined expression holds for the shared one. Over a binary32 interface,
   which is a function of its operands, the two have the same value (`Expr.evalF32_subst`).
   The bound of the inlined expression does not use that every use sees one rounding, which
-  can lose precision (in `d / d` the shared rounding cancels), though not when every use
-  multiplies, as in a power of `d`.
+  can lose precision (in `d / d` the shared rounding cancels). When every use multiplies, as
+  in a power of `d`, it appears to lose nothing; that is an observation, not a theorem here.
 -/
 
 set_option exponentiation.threshold 512
@@ -65,7 +65,7 @@ inductive Expr where
   | lit (m e : ℕ)
   | mul (a b : Expr)
   | div (a b : Expr)
-  deriving Repr
+  deriving Repr, DecidableEq
 
 /-- The real reading of the expression, without rounding, on real inputs `v`. -/
 noncomputable def Expr.evalReal (v : String → ℝ) : Expr → ℝ

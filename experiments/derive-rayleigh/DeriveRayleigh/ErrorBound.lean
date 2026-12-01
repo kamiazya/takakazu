@@ -50,6 +50,8 @@ error model, the four uses can no longer round differently: the results of the g
 are those of `let lambda_um = d; e` (`Binary32Real.Expr.AllowedLet`), one result of `d` shared
 by every use, and these are among the results of the expression with `d` inlined, where each
 occurrence chooses independently (`Binary32Real.Expr.AllowedLet.subst`, `skyLetBody_subst`).
+The declaration and the result used there are the IR program's, translated to
+`Binary32Real.Expr` by `Binary32Real.ofIrProgram` (`skyProgram_ofIr`, by `decide`).
 So `sky_wgsl_error_shared` and `sky_cpu_gpu_shared` give the generated code the bounds of
 `sky_wgsl_error` and `sky_cpu_gpu`. The bounds do not get smaller: they come from the
 inlined expression, where the rounding of `λ` counts four times, and counting it once would
@@ -244,15 +246,26 @@ theorem sky_wgsl_error (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toRe
 
 /-! ### The generated code, with `λ` computed once -/
 
-/-- The declaration of the generated code, `lambda_um = wavelength_nm / 1000.0`. -/
+/-- The declaration of the generated code, `lambda_um = wavelength_nm / 1000.0`; the IR
+program's declaration, translated (`skyProgram_ofIr`). -/
 def skyLetDecl : Binary32Real.Expr := skyShared.2.toExpr
 
-/-- The result of the generated code, which reads `lambda_um` at each use of `λ`; the same
-shape as the result of the IR program (`skyProgram_eq`). -/
+/-- The result of the generated code, which reads `lambda_um` at each use of `λ`; the IR
+program's result, translated (`skyProgram_ofIr`). -/
 def skyLetBody : Binary32Real.Expr :=
   .div (.lit 124062 8)
     (.mul (.mul (.input "lambda_um") (.input "lambda_um"))
       (.mul (.input "lambda_um") (.input "lambda_um")))
+
+/-- **The analysed declaration and result are those of the IR program**: translating the
+declarations and the result of `skyProgram` (the program that the Rust and WGSL code is
+lowered from) to `Binary32Real.Expr` gives exactly `lambda_um = skyLetDecl` and
+`skyLetBody`. So `sky_wgsl_error_shared` and `sky_cpu_gpu_shared` are about the emitted
+program, as `skyExpr := skyFinite.toExpr` makes `sky_wgsl_error` about the lowered
+expression. -/
+theorem skyProgram_ofIr :
+    skyProgram.bind Binary32Real.ofIrProgram = some ([(skyShared.1, skyLetDecl)], skyLetBody) := by
+  decide
 
 /-- Inlining the declaration gives the analysed expression. -/
 theorem skyLetBody_subst : skyLetBody.subst skyShared.1 skyLetDecl = skyExpr := rfl
