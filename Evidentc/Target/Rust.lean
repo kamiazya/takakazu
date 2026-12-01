@@ -44,8 +44,8 @@ documentation of the standard library, not proven here):
   evaluates both and gives no value when either has none. For the expressions of this subset
   that is stricter than Rust, never more permissive: an operand that has no value in the
   semantics is rejected by rustc (an unbound name, a literal of `2^32` or more, a constant
-  shift of 32 or more, a method call on a receiver of unknown type) or panics (a shift or a
-  `%` by a run-time value), and Rust need not evaluate it. The type of the `if` expression
+  shift of 32 or more, a method call on a receiver of unknown type) or panics (a `%` by a run-time zero; a shift by a run-time
+  amount of 32 or more panics with overflow checks on and is masked with them off), and Rust need not evaluate it. The type of the `if` expression
   is the type of `t` and `f`, so `Expr.hasVar` counts the variables of `t` and `f`, not of
   the comparison: an `if` of two literals has the type of an unsuffixed literal and is not
   given a value as the receiver of a method call;
