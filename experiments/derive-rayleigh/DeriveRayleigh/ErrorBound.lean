@@ -39,6 +39,23 @@ nothing here formalizes WGSL's ULP or its rounding directions. Reassociation and
 `*` and `/` (for example `(a*b)/c` to `(a/c)*b`), which this set does not cover; the bound
 assumes the expression is evaluated in the order written (claim `wgsl_f32_ast_semantics_scope`).
 There is no addition to fuse, and every value on the domain is normal.
+
+## `λ` computed once
+
+The generated code computes `λ = wavelength_nm / 1000.0` once, as the declaration
+`lambda_um`, and reads it at each of the four uses of `λ` (`skyProgram_eq`). Under
+round-to-nearest-even this changes no value: the IR program returns the expression read in
+`Binary32.rne` (`sky_ir_eval`), so `sky_f32_error` is about the generated code. Under WGSL's
+error model, the four uses can no longer round differently: the results of the generated code
+are those of `let lambda_um = d; e` (`Binary32Real.Expr.AllowedLet`), one result of `d` shared
+by every use, and these are among the results of the expression with `d` inlined, where each
+occurrence chooses independently (`Binary32Real.Expr.AllowedLet.subst`, `skyLetBody_subst`).
+So `sky_wgsl_error_shared` and `sky_cpu_gpu_shared` give the generated code the bounds of
+`sky_wgsl_error` and `sky_cpu_gpu`. The bounds do not get smaller: they come from the
+inlined expression, where the rounding of `λ` counts four times, and counting it once would
+give the same interval, because the factor `(1 + δ)^4` of one shared rounding has the same
+extremes, at `δ = ±ε`, as the product of four independent factors `1 + δᵢ` (an observation,
+not a theorem here).
 -/
 
 set_option exponentiation.threshold 512
@@ -225,6 +242,35 @@ theorem sky_wgsl_error (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toRe
   refine ⟨hf, le_trans he (mul_le_mul_of_nonneg_right sky_wgsl_bound_le ?_)⟩
   exact (sky_evalReal_pos _ h1).le
 
+/-! ### The generated code, with `λ` computed once -/
+
+/-- The declaration of the generated code, `lambda_um = wavelength_nm / 1000.0`. -/
+def skyLetDecl : Binary32Real.Expr := skyShared.2.toExpr
+
+/-- The result of the generated code, which reads `lambda_um` at each use of `λ`; the same
+shape as the result of the IR program (`skyProgram_eq`). -/
+def skyLetBody : Binary32Real.Expr :=
+  .div (.lit 124062 8)
+    (.mul (.mul (.input "lambda_um") (.input "lambda_um"))
+      (.mul (.input "lambda_um") (.input "lambda_um")))
+
+/-- Inlining the declaration gives the analysed expression. -/
+theorem skyLetBody_subst : skyLetBody.subst skyShared.1 skyLetDecl = skyExpr := rfl
+
+/-- **Claim `wgsl_numeric_error_bound`, for the generated code.** On finite inputs
+`1 ≤ x ≤ 10^6` (nm), every result that the WGSL error model allows for the generated code,
+where `lambda_um` is evaluated once and its one result read at every use, is finite and
+within `33.0001 · u` relative of the derived formula. -/
+theorem sky_wgsl_error_shared (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toReal x)
+    (h2 : toReal x ≤ 10 ^ 6) (z : BitVec 32)
+    (hz : Binary32Real.Expr.AllowedLet wgslAllowed (fun _ => x) skyShared.1 skyLetDecl skyLetBody
+      z) :
+    isFinite z = true ∧ |toReal z - skySolution.value.eval (skyEnv (toReal x))| ≤
+      330001 / 10000 * u * skySolution.value.eval (skyEnv (toReal x)) := by
+  have h := hz.subst
+  rw [skyLetBody_subst] at h
+  exact sky_wgsl_error x hx h1 h2 z h
+
 /-- **Claim `cpu_gpu_agreement`.** On finite inputs `1 ≤ x ≤ 10^6` (nm), every result that
 the WGSL error model allows for the sky expression is within `43 · u` (about
 `2.56 · 10^-6`) relative of the binary32 round-to-nearest-even result, which the Rust code
@@ -256,5 +302,19 @@ theorem sky_cpu_gpu (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toReal 
         nlinarith [mul_nonneg (mul_nonneg u_pos.le hv.le) key]
     _ ≤ 43 * u * |c| := by
         apply mul_le_mul_of_nonneg_left hc'; positivity
+
+/-- **Claim `cpu_gpu_agreement`, for the generated code.** On finite inputs `1 ≤ x ≤ 10^6`
+(nm), every result that the WGSL error model allows for the generated code, where
+`lambda_um` is evaluated once, is within `43 · u` relative of the binary32
+round-to-nearest-even result. -/
+theorem sky_cpu_gpu_shared (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toReal x)
+    (h2 : toReal x ≤ 10 ^ 6) (z : BitVec 32)
+    (hz : Binary32Real.Expr.AllowedLet wgslAllowed (fun _ => x) skyShared.1 skyLetDecl skyLetBody
+      z) :
+    |toReal z - toReal (skyFinite.evalF32 Binary32.rne x)| ≤
+      43 * u * |toReal (skyFinite.evalF32 Binary32.rne x)| := by
+  have h := hz.subst
+  rw [skyLetBody_subst] at h
+  exact sky_cpu_gpu x hx h1 h2 z h
 
 end DeriveRayleigh

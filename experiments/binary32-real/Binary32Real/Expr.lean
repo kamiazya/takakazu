@@ -40,6 +40,16 @@ on the derivation of a result.
   interval analysis does not track.
 * Inputs are taken as exact: the bound is against the real reading at the real values of
   the f32 inputs.
+* Shared subexpressions: generated code can compute a subexpression `d` once, as a
+  declaration `let n = d`, and read `n` at every use. `Expr.AllowedLet` is the semantics of
+  `let n = d; e`, where `d` returns one allowed result that every read of `n` sees.
+  `Expr.AllowedLet.subst` proves that each such result is a result of the inlined expression
+  `e.subst n d`, in which each occurrence of `d` chooses independently, so every bound
+  proven for the inlined expression holds for the shared one. Over a binary32 interface,
+  which is a function of its operands, the two have the same value (`Expr.evalF32_subst`).
+  The bound of the inlined expression does not use that every use sees one rounding, which
+  can lose precision (in `d / d` the shared rounding cancels), though not when every use
+  multiplies, as in a power of `d`.
 -/
 
 set_option exponentiation.threshold 512
@@ -104,6 +114,74 @@ theorem Expr.allowed_rne (σ : String → BitVec 32) (e : Expr) :
   | lit m e => exact .lit m e _ rfl
   | mul a b iha ihb => exact .mul a b _ _ _ iha ihb rfl
   | div a b iha ihb => exact .div a b _ _ _ iha ihb rfl
+
+/-! ## Shared subexpressions -/
+
+/-- `e.subst n d` is `e` with every input named `n` replaced by `d`: the inlining of the
+declaration `let n = d` into `e`. -/
+def Expr.subst : Expr → String → Expr → Expr
+  | .input m, n, d => if m = n then d else .input m
+  | .lit m k, _, _ => .lit m k
+  | .mul a b, n, d => .mul (a.subst n d) (b.subst n d)
+  | .div a b, n, d => .div (a.subst n d) (b.subst n d)
+
+/-- `z` is a result that `let n = d; e` may return on inputs `σ`: `d` is evaluated once, to
+one result `y` that `A` allows, and `e` reads `y` at every use of `n`. -/
+def Expr.AllowedLet (A : AllowedOps) (σ : String → BitVec 32) (n : String) (d e : Expr)
+    (z : BitVec 32) : Prop :=
+  ∃ y, d.Allowed A σ y ∧ e.Allowed A (Function.update σ n y) z
+
+/-- Inlining keeps a result: if `d` may return `y` and `e` may return `z` when `n` is `y`,
+then `e.subst n d` may return `z`, each occurrence of `d` choosing `y`. -/
+theorem Expr.allowed_subst (A : AllowedOps) (σ : String → BitVec 32) (n : String) (d : Expr)
+    {y : BitVec 32} (hd : d.Allowed A σ y) {e : Expr} {z : BitVec 32}
+    (he : e.Allowed A (Function.update σ n y) z) : (e.subst n d).Allowed A σ z := by
+  induction he with
+  | input m =>
+    by_cases hm : m = n
+    · subst hm
+      simp only [Expr.subst, if_true, Function.update_self]
+      exact hd
+    · simp only [Expr.subst, hm, if_false, ne_eq, not_false_eq_true, Function.update_of_ne]
+      exact .input m
+  | lit m k z hz => exact .lit m k z hz
+  | mul a b ya yb z _ _ hz iha ihb => exact .mul _ _ ya yb z iha ihb hz
+  | div a b ya yb z _ _ hz iha ihb => exact .div _ _ ya yb z iha ihb hz
+
+/-- **The results of a shared subexpression are results of its inlining**: every result of
+`let n = d; e` is a result of `e.subst n d`, so a bound on the results of the inlined
+expression bounds those of the shared one. -/
+theorem Expr.AllowedLet.subst {A : AllowedOps} {σ : String → BitVec 32} {n : String}
+    {d e : Expr} {z : BitVec 32} (h : Expr.AllowedLet A σ n d e z) :
+    (e.subst n d).Allowed A σ z := by
+  obtain ⟨y, hd, he⟩ := h
+  exact Expr.allowed_subst A σ n d hd he
+
+/-- Over a binary32 interface, inlining does not change the value: computing `d` once and
+at each use give the same result. -/
+theorem Expr.evalF32_subst {F : Type} (ops : Binary32Ops F) (σ : String → F) (n : String)
+    (d e : Expr) :
+    (e.subst n d).evalF32 ops σ = e.evalF32 ops (Function.update σ n (d.evalF32 ops σ)) := by
+  induction e with
+  | input m =>
+    by_cases hm : m = n
+    · subst hm; simp [Expr.subst, Expr.evalF32]
+    · simp [Expr.subst, Expr.evalF32, hm]
+  | lit m k => rfl
+  | mul a b iha ihb => simp only [Expr.subst, Expr.evalF32, iha, ihb]
+  | div a b iha ihb => simp only [Expr.subst, Expr.evalF32, iha, ihb]
+
+/-- Over ℝ, inlining does not change the value. -/
+theorem Expr.evalReal_subst (v : String → ℝ) (n : String) (d e : Expr) :
+    (e.subst n d).evalReal v = e.evalReal (Function.update v n (d.evalReal v)) := by
+  induction e with
+  | input m =>
+    by_cases hm : m = n
+    · subst hm; simp [Expr.subst, Expr.evalReal]
+    · simp [Expr.subst, Expr.evalReal, hm]
+  | lit m k => rfl
+  | mul a b iha ihb => simp only [Expr.subst, Expr.evalReal, iha, ihb]
+  | div a b iha ihb => simp only [Expr.subst, Expr.evalReal, iha, ihb]
 
 /-! ## Error models -/
 

@@ -6,14 +6,23 @@ import Evidentc.Ir.WgslLower
 # Lowering the f32 expression through the shared IR to the Rust and WGSL ASTs
 
 The f32 expression becomes an `f32` program of the shared IR (`Evidentc.Ir.F32Program`)
-with one `f32` parameter and no statements, and the shared checked lowerings
-(`Evidentc.Ir.F32Program.toRust?`, `Evidentc.Ir.F32Program.toWgsl?`) turn it into
-`rayleigh(wavelength_nm: f32) -> f32` (a `return` in WGSL). The Rust and WGSL ASTs, their
-semantics and printers, the IR and the lowering proofs are in the shared library; this file
-holds only the translation of this experiment's f32 expression to the IR and the proofs
-about it. The shared lowering parenthesizes each operand of `*` and `/`, so the printed code
-keeps the parenthesization of the earlier generators and can be compared byte for byte.
-`x ^ 2` (`square`) becomes `(x) * (x)`, with no sharing.
+with one `f32` parameter, no `u32` statements, and optionally one `f32` declaration for a
+shared subexpression (`irProgramOf`): for the sky model, the binding of `λ`
+(`skyShared`), so `wavelength_nm / 1000.0` is computed once and every occurrence reads the
+declaration `lambda_um`. The shared checked lowerings (`Evidentc.Ir.F32Program.toRust?`,
+`Evidentc.Ir.F32Program.toWgsl?`) turn it into `rayleigh(wavelength_nm: f32) -> f32`, with
+`let lambda_um: f32 = ...;` (a `return` in WGSL). The Rust and WGSL ASTs, their semantics and
+printers, the IR and the lowering proofs are in the shared library; this file holds only the
+translation of this experiment's f32 expression to the IR and the proofs about it. The
+shared lowering parenthesizes each operand of `*` and `/`. `x ^ 2` (`square`) becomes
+`(x) * (x)`, with `x` evaluated twice unless `x` is the shared subexpression.
+
+Every binary32 interface `ops` is a function of its operands, so computing the shared
+subexpression once gives the same value as computing it at each occurrence:
+`irProgramOf_evalWith` concludes the same value, the expression read over `ops`, with or
+without the declaration. (Under an arithmetic that may round two occurrences of one
+operation differently, as WGSL may, the declaration removes that freedom; see
+`DeriveRayleigh.ErrorBound`.)
 
 The IR's `f32` semantics is stated for every binary32 interface (`Evidentc.Binary32Ops`);
 the IR's own semantics is the instance `Evidentc.Binary32.rne`, IEEE 754 binary32 with
@@ -59,68 +68,153 @@ theorem sky_evalF32 {F : Type} (ops : Binary32Ops F) (x : F) :
 
 /-! ## The shared IR -/
 
-/-- The IR's `f32` expression; fails on an input not named `param`. -/
-def FExpr.toIr (param : String) : FExpr → Option Ir.FExpr
-  | .input n => if n = param then some (.var n) else none
-  | .lit m e => some (.lit m e)
-  | .mul a b => do pure (.mul (← a.toIr param) (← b.toIr param))
-  | .div a b => do pure (.div (← a.toIr param) (← b.toIr param))
-  | .square a => do
-    let r ← a.toIr param
-    pure (.mul r r)
+/-- The variable `n` if `sh` chooses the name `n` for `e`, else `r`. -/
+def orShared (sh : FExpr → Option String) (e : FExpr) (r : Option Ir.FExpr) : Option Ir.FExpr :=
+  match sh e with
+  | some n => some (.var n)
+  | none => r
 
-/-- The IR program `fn(param: f32) -> f32 { e }`. -/
-def irProgramOf (param : String) (e : FExpr) : Option Ir.F32Program := do
-  let r ← e.toIr param
-  pure { params := [(param, .f32)], body := [], decls := [], result := r }
+/-- The IR's `f32` expression; fails on an input not named `param`. A subexpression `e` with
+`sh e = some n` becomes the variable `n` (a declaration) instead of being translated. -/
+def FExpr.toIrWith (param : String) (sh : FExpr → Option String) : FExpr → Option Ir.FExpr
+  | .input n => orShared sh (.input n) (if n = param then some (.var n) else none)
+  | .lit m k => orShared sh (.lit m k) (some (.lit m k))
+  | .mul a b => orShared sh (.mul a b)
+      (do pure (.mul (← a.toIrWith param sh) (← b.toIrWith param sh)))
+  | .div a b => orShared sh (.div a b)
+      (do pure (.div (← a.toIrWith param sh) (← b.toIrWith param sh)))
+  | .square a => orShared sh (.square a) (do
+      let r ← a.toIrWith param sh
+      pure (.mul r r))
 
-theorem FExpr.toIr_evalWith {F : Type} (ops : Binary32Ops F) (param : String) (x : F) :
-    ∀ (e : FExpr) (r : Ir.FExpr), e.toIr param = some r →
-      r.evalWith ops [] [(param, x)] = some (e.evalF32 ops x) := by
+/-- The translation reads the expression's value, when the `f32` environment binds `param`
+to `x` and every name that `sh` chooses for a subexpression to that subexpression's value. -/
+theorem FExpr.toIrWith_evalWith {F : Type} (ops : Binary32Ops F) (param : String)
+    (sh : FExpr → Option String) (x : F) (fenv : List (String × F))
+    (hp : fenv.lookup param = some x)
+    (hsh : ∀ e n, sh e = some n → fenv.lookup n = some (e.evalF32 ops x)) :
+    ∀ (e : FExpr) (r : Ir.FExpr), e.toIrWith param sh = some r →
+      r.evalWith ops [] fenv = some (e.evalF32 ops x) := by
+  have shared : ∀ (e : FExpr) (r : Ir.FExpr) (n : String), sh e = some n →
+      some (Ir.FExpr.var n) = some r → r.evalWith ops [] fenv = some (e.evalF32 ops x) := by
+    intro e r n hs h
+    cases h
+    exact hsh e n hs
   intro e
   induction e with
   | input n =>
     intro r h
-    by_cases hn : n = param
-    · subst hn
-      simp only [FExpr.toIr, if_true, Option.some.injEq] at h
-      subst h
-      simp [Ir.FExpr.evalWith, FExpr.evalF32, List.lookup]
-    · simp [FExpr.toIr, hn] at h
-  | lit m e =>
+    cases hs : sh (.input n) with
+    | some m => simp only [FExpr.toIrWith, orShared, hs] at h; exact shared _ r m hs h
+    | none =>
+      simp only [FExpr.toIrWith, orShared, hs] at h
+      by_cases hn : n = param
+      · subst hn
+        simp only [if_true, Option.some.injEq] at h
+        subst h
+        simp [Ir.FExpr.evalWith, FExpr.evalF32, hp]
+      · simp [hn] at h
+  | lit m k =>
     intro r h
-    simp only [FExpr.toIr, Option.some.injEq] at h
-    subst h
-    rfl
+    cases hs : sh (.lit m k) with
+    | some n => simp only [FExpr.toIrWith, orShared, hs] at h; exact shared _ r n hs h
+    | none =>
+      simp only [FExpr.toIrWith, orShared, hs, Option.some.injEq] at h
+      subst h
+      rfl
   | mul a b iha ihb =>
     intro r h
-    cases ha : a.toIr param <;> cases hb : b.toIr param <;>
-      simp [FExpr.toIr, ha, hb] at h
-    subst h
-    simp [Ir.FExpr.evalWith, FExpr.evalF32, iha _ ha, ihb _ hb]
+    cases hs : sh (.mul a b) with
+    | some n => simp only [FExpr.toIrWith, orShared, hs] at h; exact shared _ r n hs h
+    | none =>
+      simp only [FExpr.toIrWith, orShared, hs] at h
+      cases ha : a.toIrWith param sh <;> cases hb : b.toIrWith param sh <;> simp [ha, hb] at h
+      subst h
+      simp [Ir.FExpr.evalWith, FExpr.evalF32, iha _ ha, ihb _ hb]
   | div a b iha ihb =>
     intro r h
-    cases ha : a.toIr param <;> cases hb : b.toIr param <;>
-      simp [FExpr.toIr, ha, hb] at h
-    subst h
-    simp [Ir.FExpr.evalWith, FExpr.evalF32, iha _ ha, ihb _ hb]
+    cases hs : sh (.div a b) with
+    | some n => simp only [FExpr.toIrWith, orShared, hs] at h; exact shared _ r n hs h
+    | none =>
+      simp only [FExpr.toIrWith, orShared, hs] at h
+      cases ha : a.toIrWith param sh <;> cases hb : b.toIrWith param sh <;> simp [ha, hb] at h
+      subst h
+      simp [Ir.FExpr.evalWith, FExpr.evalF32, iha _ ha, ihb _ hb]
   | square a iha =>
     intro r h
-    cases ha : a.toIr param <;> simp [FExpr.toIr, ha] at h
-    subst h
-    simp [Ir.FExpr.evalWith, FExpr.evalF32, iha _ ha]
+    cases hs : sh (.square a) with
+    | some n => simp only [FExpr.toIrWith, orShared, hs] at h; exact shared _ r n hs h
+    | none =>
+      simp only [FExpr.toIrWith, orShared, hs] at h
+      cases ha : a.toIrWith param sh <;> simp [ha] at h
+      subst h
+      simp [Ir.FExpr.evalWith, FExpr.evalF32, iha _ ha]
 
-/-- The IR program returns the f32 expression's value over every binary32 interface. -/
-theorem irProgramOf_evalWith {F : Type} (param : String) (e : FExpr) (p : Ir.F32Program)
-    (hp : irProgramOf param e = some p) (ops : Binary32Ops F) (x : F) :
+/-- The IR program `fn(param: f32) -> f32 { e }`, or, with `share = some (n, d)`,
+`fn(param: f32) -> f32 { let n = d; e }` where every occurrence of `d` in `e` reads `n`, so
+`d` is computed once. Fails if `n` is `param`. -/
+def irProgramOf (param : String) (share : Option (String × FExpr)) (e : FExpr) :
+    Option Ir.F32Program :=
+  match share with
+  | none => do
+    let r ← e.toIrWith param fun _ => none
+    pure { params := [(param, .f32)], body := [], decls := [], result := r }
+  | some (n, d) =>
+    if n = param then none
+    else do
+      let rd ← d.toIrWith param fun _ => none
+      let r ← e.toIrWith param fun e' => if e' = d then some n else none
+      pure { params := [(param, .f32)], body := [], decls := [(n, rd)], result := r }
+
+/-- The IR program returns the f32 expression's value over every binary32 interface; with a
+shared subexpression too, whose one value every occurrence reads. -/
+theorem irProgramOf_evalWith {F : Type} (param : String) (share : Option (String × FExpr))
+    (e : FExpr) (p : Ir.F32Program) (hp : irProgramOf param share e = some p)
+    (ops : Binary32Ops F) (x : F) :
     p.evalWith ops [.inr x] = some (e.evalF32 ops x) := by
-  cases hr : e.toIr param <;> simp [irProgramOf, hr] at hp
-  subst hp
-  simp [Ir.F32Program.evalWith, Ir.bindParams, Ir.execStmts, Ir.execFDecls,
-    FExpr.toIr_evalWith ops param x e _ hr]
+  have hl : [(param, x)].lookup param = some x := by simp [List.lookup]
+  cases share with
+  | none =>
+    cases hr : e.toIrWith param (fun _ => none) <;> simp [irProgramOf, hr] at hp
+    subst hp
+    simp [Ir.F32Program.evalWith, Ir.bindParams, Ir.execStmts, Ir.execFDecls,
+      FExpr.toIrWith_evalWith ops param _ x _ hl (fun _ _ h => by simp at h) e _ hr]
+  | some nd =>
+    obtain ⟨n, d⟩ := nd
+    by_cases hn : n = param
+    · simp [irProgramOf, hn] at hp
+    · cases hd : d.toIrWith param (fun _ => none) <;>
+        cases hr : e.toIrWith param (fun e' => if e' = d then some n else none) <;>
+        simp [irProgramOf, hn, hd, hr] at hp
+      subst hp
+      have hdv := FExpr.toIrWith_evalWith ops param _ x _ hl (fun _ _ h => by simp at h) d _ hd
+      have hl2 : ((n, d.evalF32 ops x) :: [(param, x)]).lookup param = some x := by
+        have hb : (param == n) = false := by simp [Ne.symm hn]
+        simp [List.lookup, hb]
+      have hsh : ∀ e' m, (if e' = d then some n else none) = some m →
+          ((n, d.evalF32 ops x) :: [(param, x)]).lookup m = some (e'.evalF32 ops x) := by
+        intro e' m h
+        by_cases he : e' = d
+        · subst he
+          simp only [if_true, Option.some.injEq] at h
+          subst h
+          simp [List.lookup]
+        · simp [he] at h
+      have hrv := FExpr.toIrWith_evalWith ops param _ x _ hl2 hsh e _ hr
+      simp [Ir.F32Program.evalWith, Ir.bindParams, Ir.execStmts, Ir.execFDecls, hdv, hrv]
 
 /-- The sky model's IR program. -/
-def skyProgram : Option Ir.F32Program := irProgramOf "wavelength_nm" skyFinite
+def skyProgram : Option Ir.F32Program := irProgramOf "wavelength_nm" (some skyShared) skyFinite
+
+/-- The sky model's IR program: `lambda_um = wavelength_nm / 1000.0` is declared once, and the
+result reads it at each of the four uses of `λ`. -/
+theorem skyProgram_eq : skyProgram = some
+    { params := [("wavelength_nm", .f32)], body := [],
+      decls := [("lambda_um", .div (.var "wavelength_nm") (.lit 10000 1))],
+      result := .div (.lit 124062 8)
+        (.mul (.mul (.var "lambda_um") (.var "lambda_um"))
+          (.mul (.var "lambda_um") (.var "lambda_um"))) } := by
+  decide
 
 /-- Claim `ir_denotes_f32_expression_rne`: the shared IR program of the sky expression
 returns, under the IR's semantics (`Evidentc.Ir.F32Program.eval`, IEEE 754 binary32 with
@@ -128,13 +222,15 @@ round-to-nearest-even), the f32 expression read in `Evidentc.Binary32.rne`, on e
 bit pattern. -/
 theorem sky_ir_eval : ∃ p, skyProgram = some p ∧
     ∀ x : BitVec 32, p.eval [.inr x] = some (skyFinite.evalF32 Binary32.rne x) :=
-  ⟨_, rfl, fun x => irProgramOf_evalWith "wavelength_nm" skyFinite _ rfl Binary32.rne x⟩
+  ⟨_, rfl, fun x => irProgramOf_evalWith "wavelength_nm" (some skyShared) skyFinite _ rfl Binary32.rne x⟩
 
 /-! ## Rust -/
 
-/-- The checked lowering through the shared IR to `pub fn name(param: f32) -> f32 { e }`. -/
-def rustFnOf (name param : String) (e : FExpr) : Option Rust.F32FnDef := do
-  let p ← irProgramOf param e
+/-- The checked lowering through the shared IR to `pub fn name(param: f32) -> f32 { e }`, or
+with `share`, `pub fn name(param: f32) -> f32 { let n: f32 = d; e }`. -/
+def rustFnOf (name param : String) (share : Option (String × FExpr)) (e : FExpr) :
+    Option Rust.F32FnDef := do
+  let p ← irProgramOf param share e
   match p.toRust? name with
   | .ok f => some f
   | .error _ => none
@@ -142,10 +238,11 @@ def rustFnOf (name param : String) (e : FExpr) : Option Rust.F32FnDef := do
 /-- Claim `rust_ast_denotes_f32_expression`: whenever the checked lowering succeeds, the
 Rust AST returns the f32 expression's value on every input, for every binary32 interface
 `ops`. -/
-theorem rustFnOf_evalF32 {F : Type} (name param : String) (e : FExpr) (f : Rust.F32FnDef)
-    (hf : rustFnOf name param e = some f) (ops : Binary32Ops F) (x : F) :
+theorem rustFnOf_evalF32 {F : Type} (name param : String) (share : Option (String × FExpr))
+    (e : FExpr) (f : Rust.F32FnDef) (hf : rustFnOf name param share e = some f)
+    (ops : Binary32Ops F) (x : F) :
     f.evalF32 ops [.inr x] = some (e.evalF32 ops x) := by
-  cases hp : irProgramOf param e with
+  cases hp : irProgramOf param share e with
   | none => simp [rustFnOf, hp] at hf
   | some p =>
     cases hr : p.toRust? name with
@@ -154,13 +251,15 @@ theorem rustFnOf_evalF32 {F : Type} (name param : String) (e : FExpr) (f : Rust.
       simp only [rustFnOf, hp, hr, Option.bind_eq_bind, Option.some_bind,
         Option.some.injEq] at hf
       subst hf
-      rw [Ir.F32Program.toRust?_eval ops name p g hr, irProgramOf_evalWith param e p hp]
+      rw [Ir.F32Program.toRust?_eval ops name p g hr, irProgramOf_evalWith param share e p hp]
 
 /-! ## WGSL -/
 
-/-- The checked lowering through the shared IR to `fn name(param: f32) -> f32 { return e; }`. -/
-def wgslFnOf (name param : String) (e : FExpr) : Option Wgsl.F32FnDef := do
-  let p ← irProgramOf param e
+/-- The checked lowering through the shared IR to `fn name(param: f32) -> f32 { return e; }`,
+or with `share`, `fn name(param: f32) -> f32 { let n: f32 = d; return e; }`. -/
+def wgslFnOf (name param : String) (share : Option (String × FExpr)) (e : FExpr) :
+    Option Wgsl.F32FnDef := do
+  let p ← irProgramOf param share e
   match p.toWgsl? name with
   | .ok f => some f
   | .error _ => none
@@ -168,10 +267,11 @@ def wgslFnOf (name param : String) (e : FExpr) : Option Wgsl.F32FnDef := do
 /-- Claim `wgsl_ast_denotes_f32_expression`: whenever the checked lowering succeeds, the
 WGSL AST returns the f32 expression's value on every input, for every binary32 interface
 `ops`, and no `*` or `/` of it is a const-expression. -/
-theorem wgslFnOf_evalF32 {F : Type} (name param : String) (e : FExpr) (f : Wgsl.F32FnDef)
-    (hf : wgslFnOf name param e = some f) (ops : Binary32Ops F) (x : F) :
+theorem wgslFnOf_evalF32 {F : Type} (name param : String) (share : Option (String × FExpr))
+    (e : FExpr) (f : Wgsl.F32FnDef) (hf : wgslFnOf name param share e = some f)
+    (ops : Binary32Ops F) (x : F) :
     f.evalF32 ops [.inr x] = some (e.evalF32 ops x) ∧ f.noConstArith = true := by
-  cases hp : irProgramOf param e with
+  cases hp : irProgramOf param share e with
   | none => simp [wgslFnOf, hp] at hf
   | some p =>
     cases hr : p.toWgsl? name with
@@ -180,7 +280,8 @@ theorem wgslFnOf_evalF32 {F : Type} (name param : String) (e : FExpr) (f : Wgsl.
       simp only [wgslFnOf, hp, hr, Option.bind_eq_bind, Option.some_bind,
         Option.some.injEq] at hf
       subst hf
-      exact ⟨by rw [Ir.F32Program.toWgsl?_eval ops name p g hr, irProgramOf_evalWith param e p hp],
+      exact ⟨by rw [Ir.F32Program.toWgsl?_eval ops name p g hr,
+        irProgramOf_evalWith param share e p hp],
         Ir.F32Program.toWgsl?_noConstArith name p g hr⟩
 
 /-! ## The sky model -/
@@ -190,14 +291,14 @@ expression succeed, and read with exact real arithmetic in place of binary32, th
 and WGSL ASTs return the derived formula `k / λ ^ 4` with `λ = nm / 1000` and
 `k = 0.00124062`. -/
 theorem sky_ast_exact :
-    ∃ fr fw, rustFnOf "rayleigh" "wavelength_nm" skyFinite = some fr ∧
-      wgslFnOf "rayleigh" "wavelength_nm" skyFinite = some fw ∧
+    ∃ fr fw, rustFnOf "rayleigh" "wavelength_nm" (some skyShared) skyFinite = some fr ∧
+      wgslFnOf "rayleigh" "wavelength_nm" (some skyShared) skyFinite = some fw ∧
       ∀ nm : ℝ, fr.evalF32 exactOps [.inr nm] = some (skySolution.value.eval (skyEnv nm)) ∧
         fw.evalF32 exactOps [.inr nm] = some (skySolution.value.eval (skyEnv nm)) := by
   refine ⟨_, _, rfl, rfl, fun nm => ⟨?_, ?_⟩⟩
-  · rw [rustFnOf_evalF32 "rayleigh" "wavelength_nm" skyFinite _ rfl, FExpr.evalF32_exact,
-      sky_lower_real]
-  · rw [(wgslFnOf_evalF32 "rayleigh" "wavelength_nm" skyFinite _ rfl exactOps nm).1,
+  · rw [rustFnOf_evalF32 "rayleigh" "wavelength_nm" (some skyShared) skyFinite _ rfl,
       FExpr.evalF32_exact, sky_lower_real]
+  · rw [(wgslFnOf_evalF32 "rayleigh" "wavelength_nm" (some skyShared) skyFinite _ rfl exactOps
+      nm).1, FExpr.evalF32_exact, sky_lower_real]
 
 end DeriveRayleigh
