@@ -47,13 +47,19 @@ final public name is chosen). It holds what generators share regardless of their
   (`EvidentStd.StatePred`) is represented in Rust and in WGSL;
 * `Evidentc.Ir` (namespace `Evidentc.Ir`): a straight-line IR over several `u32`
   variables (`^`, `<<` and `>>` by constants, wrapping `+` and `*`, rotations), its
-  `BitVec 32` semantics, and `Ir.Program.checked`; and programs with an `f32` result
+  `BitVec 32` semantics, and `Ir.Program.checked`; programs with several result words
+  (`Ir.ArrayProgram`), with `Ir.ArrayProgram.checked` and, for a state update,
+  `Ir.ArrayProgram.inPlaceChecked`; and programs with an `f32` result
   (`Ir.F32Program`: `f32` `+`, `-`, `*`, `/`, decimal literals, the conversion from
   `u32`, and `f32` declarations, each evaluated once), whose semantics is `Binary32.rne`,
   with `Ir.F32Program.checked`;
 * `Evidentc.Ir.RustLower` and `Evidentc.Ir.WgslLower`: its lowerings to the Rust and WGSL
   ASTs, proven to preserve the value of every checked program on every list of arguments
-  (`Ir.Program.toRust_eval`, `Ir.Program.toWgsl_eval`, and for `f32` programs, over every
+  (`Ir.Program.toRust_eval`, `Ir.Program.toWgsl_eval`; for programs with several result
+  words, as an array, `Ir.ArrayProgram.toRust_eval` and `Ir.ArrayProgram.toWgsl_eval`, and as
+  an update of the state in place, through `&mut [u32; N]` in Rust and
+  `ptr<function, array<u32, N>>` in WGSL, `Ir.ArrayProgram.toRustInPlace_run` and
+  `Ir.ArrayProgram.toWgslInPlace_run`; and for `f32` programs, over every
   binary32 interface, `Ir.F32Program.toRust_evalF32`, `Ir.F32Program.toWgsl_evalF32`);
 * `Evidentc.Wesl.Package` (namespace `Evidentc.Wesl`): a model of a WESL package
   (modules, declarations, imports, exports), its layout rule `Layout` with the checker

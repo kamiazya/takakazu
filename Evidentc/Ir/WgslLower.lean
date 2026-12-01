@@ -31,6 +31,46 @@ arguments, the WGSL AST returns what the IR program returns (both `none` include
 `Ir.Program.toWgsl?` is the checked lowering the generator uses; `toWgsl?_eval` is the
 same statement for its output, and `toWgsl?_ok_iff` says when it succeeds.
 
+## Several result words
+
+An `Ir.ArrayProgram` becomes a function that returns an array (`Evidentc.Wgsl.ArrayFnDef`):
+
+```
+fn NAME(p1: u32, p2: u32) -> array<u32, N> {
+    var v = e;
+    return array<u32, N>(r1, ..., rN);
+}
+```
+
+or, when its parameters and results are the words of a state, a function that updates the
+state through a pointer (`Evidentc.Wgsl.InPlaceFnDef`):
+
+```
+fn NAME(state: ptr<function, array<u32, N>>) {
+    let p1 = (*state)[0u];
+    let p2 = (*state)[1u];
+    var v = e;
+    *state = array<u32, N>(r1, ..., rN);
+}
+```
+
+A fixed-size array is the one type for several words that both targets have without a
+declaration of its own: a WGSL structure would be a module-scope declaration that the
+function and its callers name (and that the WESL package would export), and Rust tuples
+have no WGSL counterpart. The array is also the type of the state in the in-place form.
+
+`Ir.ArrayProgram.toWgsl_eval` proves that, for every checked program and every list of
+arguments, the WGSL AST returns the words the IR program returns, and
+`Ir.ArrayProgram.toWgslInPlace_run` that, for every program that passes
+`Ir.ArrayProgram.inPlaceChecked` and every array, the in-place function leaves in the array
+the words the IR program returns on the words of the array: for a state-update program, the
+stored state is the next state. `Ir.ArrayProgram.checked` requires at least one result (WGSL
+has no array of zero elements) and fresh names for the declarations of the body (WGSL
+rejects a second declaration of a name in the function's scope).
+`toWgsl_noConstArith` and `toWgslInPlace_noConstArith` prove that no `+` or `*` is a
+const-expression. `toWgsl?`, `toWgslInPlace?` and their `_eval`, `_run`, `_noConstArith`
+and `_ok_iff` theorems are the checked lowerings.
+
 ## `f32`
 
 An `Ir.F32Program` becomes `fn NAME(p1: T1, ...) -> f32 { ...; return result; }`
@@ -270,6 +310,195 @@ theorem Ir.Program.toWgsl?_noConstArith (name : String) (p : Ir.Program) (f : Wg
 theorem Ir.Program.toWgsl?_ok_iff (name : String) (p : Ir.Program) :
     (∃ f, p.toWgsl? name = .ok f) ↔ p.checked = true := by
   unfold Ir.Program.toWgsl?
+  constructor
+  · intro ⟨f, hf⟩
+    split at hf
+    · assumption
+    · cases hf
+  · intro h
+    rw [if_pos h]
+    exact ⟨_, rfl⟩
+
+/-! ## Several result words -/
+
+/-- An `Ir.ArrayProgram` as a WGSL function that returns `array<u32, N>`. -/
+def Ir.ArrayProgram.toWgsl (name : String) (p : Ir.ArrayProgram) : Wgsl.ArrayFnDef where
+  name := name
+  params := p.params
+  body := p.body.map Ir.Stmt.toWgsl
+  results := p.results.map Ir.Expr.toWgsl
+
+/-- An `Ir.ArrayProgram` as a WGSL function that updates the array behind
+`state: ptr<function, array<u32, N>>`: the parameters are bound to the words of the array,
+and the results are stored back. -/
+def Ir.ArrayProgram.toWgslInPlace (name state : String) (p : Ir.ArrayProgram) :
+    Wgsl.InPlaceFnDef where
+  name := name
+  state := state
+  loads := p.params
+  body := p.body.map Ir.Stmt.toWgsl
+  results := p.results.map Ir.Expr.toWgsl
+
+theorem Ir.mapM_toWgsl (env : Ir.Env) :
+    ∀ es : List Ir.Expr, (∀ e ∈ es, e.checked = true) →
+      (es.map Ir.Expr.toWgsl).mapM (Wgsl.Expr.eval env) = es.mapM (Ir.Expr.eval env)
+  | [], _ => rfl
+  | e :: es, h => by
+    simp only [List.map_cons, List.mapM_cons, e.toWgsl_eval env (h e (List.mem_cons_self ..)),
+      Ir.mapM_toWgsl env es (fun e' he' => h e' (List.mem_cons_of_mem _ he'))]
+
+theorem Ir.declNames_toWgsl : ∀ ss : List Ir.Stmt,
+    Wgsl.declNames (ss.map Ir.Stmt.toWgsl) = Ir.declNames ss
+  | [] => rfl
+  | .decl n _ :: ss => by
+    simp only [List.map_cons, Ir.Stmt.toWgsl, Wgsl.declNames, Ir.declNames, Ir.declNames_toWgsl ss]
+  | .assign _ _ :: ss => by
+    simp only [List.map_cons, Ir.Stmt.toWgsl, Wgsl.declNames, Ir.declNames, Ir.declNames_toWgsl ss]
+
+/-- For every checked program and every list of arguments, the WGSL AST returns the words
+the IR program returns. -/
+theorem Ir.ArrayProgram.toWgsl_eval (name : String) (p : Ir.ArrayProgram) (h : p.checked = true)
+    (args : List (BitVec 32)) : (p.toWgsl name).eval args = p.eval args := by
+  obtain ⟨hb, hr, hne, hnd, hdp⟩ := Ir.ArrayProgram.checked_parts h
+  have hne' : p.results.map Ir.Expr.toWgsl ≠ [] := by simpa using hne
+  simp only [Wgsl.ArrayFnDef.eval, Ir.ArrayProgram.eval, Ir.ArrayProgram.toWgsl,
+    Ir.declNames_toWgsl]
+  by_cases hp : p.params.Nodup ∧ args.length = p.params.length
+  · rw [if_pos ⟨hp.1, hp.2, hne', hnd, hdp⟩, if_pos hp]
+    show (Wgsl.execStmts (Ir.paramEnv p.params args) _ >>= _) = _
+    rw [Ir.execStmts_toWgsl _ hb]
+    cases Ir.execStmts (Ir.paramEnv p.params args) p.body with
+    | none => rfl
+    | some env => exact Ir.mapM_toWgsl env p.results hr
+  · rw [if_neg (fun h' => hp ⟨h'.1, h'.2.1⟩), if_neg hp]
+
+theorem Ir.stmts_toWgsl_noConstArith (ss : List Ir.Stmt) (h : ∀ s ∈ ss, s.expr.checked = true) :
+    (ss.map Ir.Stmt.toWgsl).all (·.expr.noConstArith) = true := by
+  simp only [List.all_eq_true, List.mem_map]
+  rintro _ ⟨s, hs, rfl⟩
+  cases s with
+  | decl _ e | assign _ e => exact e.toWgsl_noConstArith (h _ hs)
+
+theorem Ir.exprs_toWgsl_noConstArith (es : List Ir.Expr) (h : ∀ e ∈ es, e.checked = true) :
+    (es.map Ir.Expr.toWgsl).all (·.noConstArith) = true := by
+  simp only [List.all_eq_true, List.mem_map]
+  rintro _ ⟨e, he, rfl⟩
+  exact e.toWgsl_noConstArith (h e he)
+
+/-- In the WGSL AST lowered from a checked program, no `+` or `*` is a const-expression. -/
+theorem Ir.ArrayProgram.toWgsl_noConstArith (name : String) (p : Ir.ArrayProgram)
+    (h : p.checked = true) : (p.toWgsl name).noConstArith = true := by
+  obtain ⟨hb, hr, -⟩ := Ir.ArrayProgram.checked_parts h
+  simp only [Wgsl.ArrayFnDef.noConstArith, Ir.ArrayProgram.toWgsl,
+    Ir.stmts_toWgsl_noConstArith _ hb, Ir.exprs_toWgsl_noConstArith _ hr, Bool.and_self]
+
+/-- The checked lowering: refuses a program that is not `Ir.ArrayProgram.checked`. -/
+def Ir.ArrayProgram.toWgsl? (name : String) (p : Ir.ArrayProgram) : Except String Wgsl.ArrayFnDef :=
+  if p.checked then .ok (p.toWgsl name)
+  else .error Ir.ArrayProgram.uncheckedMessage
+
+/-- Whenever the checked lowering succeeds, the WGSL AST returns the words the IR program
+returns, on every list of arguments. -/
+theorem Ir.ArrayProgram.toWgsl?_eval (name : String) (p : Ir.ArrayProgram) (f : Wgsl.ArrayFnDef)
+    (hf : p.toWgsl? name = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args := by
+  unfold Ir.ArrayProgram.toWgsl? at hf
+  split at hf
+  · next h =>
+    cases hf
+    exact p.toWgsl_eval name h args
+  · cases hf
+
+/-- Whenever the checked lowering succeeds, no `+` or `*` of the WGSL AST is a
+const-expression. -/
+theorem Ir.ArrayProgram.toWgsl?_noConstArith (name : String) (p : Ir.ArrayProgram)
+    (f : Wgsl.ArrayFnDef) (hf : p.toWgsl? name = .ok f) : f.noConstArith = true := by
+  unfold Ir.ArrayProgram.toWgsl? at hf
+  split at hf
+  · next h =>
+    cases hf
+    exact p.toWgsl_noConstArith name h
+  · cases hf
+
+/-- The checked lowering succeeds exactly on checked programs. -/
+theorem Ir.ArrayProgram.toWgsl?_ok_iff (name : String) (p : Ir.ArrayProgram) :
+    (∃ f, p.toWgsl? name = .ok f) ↔ p.checked = true := by
+  unfold Ir.ArrayProgram.toWgsl?
+  constructor
+  · intro ⟨f, hf⟩
+    split at hf
+    · assumption
+    · cases hf
+  · intro h
+    rw [if_pos h]
+    exact ⟨_, rfl⟩
+
+/-- For every program that passes the in-place check and every array `s`, the WGSL
+function that updates the array behind its pointer leaves in it the words the IR program
+returns on the words of `s` (both `none` included). For a state-update program, the stored
+state is the next state. -/
+theorem Ir.ArrayProgram.toWgslInPlace_run (name state : String) (p : Ir.ArrayProgram)
+    (h : p.inPlaceChecked state = true) (s : List (BitVec 32)) :
+    (p.toWgslInPlace name state).run s = p.eval s := by
+  obtain ⟨hc, hlen, hsp, hsd⟩ := Ir.ArrayProgram.inPlaceChecked_parts h
+  obtain ⟨hb, hr, hne, hnd, hdp⟩ := Ir.ArrayProgram.checked_parts hc
+  have hpne : p.params ≠ [] := by
+    intro he
+    rw [he, List.length_nil, List.length_eq_zero_iff] at hlen
+    exact hne hlen
+  simp only [Wgsl.InPlaceFnDef.run, Ir.ArrayProgram.eval, Ir.ArrayProgram.toWgslInPlace,
+    List.length_map, Ir.declNames_toWgsl]
+  by_cases hp : p.params.Nodup ∧ s.length = p.params.length
+  · rw [if_pos ⟨hp.1, hp.2, hlen, hpne, hsp, hsd, hnd, hdp⟩, if_pos hp]
+    show (Wgsl.execStmts (Ir.paramEnv p.params s) _ >>= _) = _
+    rw [Ir.execStmts_toWgsl _ hb]
+    cases Ir.execStmts (Ir.paramEnv p.params s) p.body with
+    | none => rfl
+    | some env => exact Ir.mapM_toWgsl env p.results hr
+  · rw [if_neg (fun h' => hp ⟨h'.1, h'.2.1⟩), if_neg hp]
+
+/-- In the in-place WGSL AST lowered from a checked program, no `+` or `*` is a
+const-expression. -/
+theorem Ir.ArrayProgram.toWgslInPlace_noConstArith (name state : String) (p : Ir.ArrayProgram)
+    (h : p.checked = true) : (p.toWgslInPlace name state).noConstArith = true := by
+  obtain ⟨hb, hr, -⟩ := Ir.ArrayProgram.checked_parts h
+  simp only [Wgsl.InPlaceFnDef.noConstArith, Ir.ArrayProgram.toWgslInPlace,
+    Ir.stmts_toWgsl_noConstArith _ hb, Ir.exprs_toWgsl_noConstArith _ hr, Bool.and_self]
+
+/-- The checked in-place lowering: refuses a program that is not
+`Ir.ArrayProgram.inPlaceChecked` for the state name. -/
+def Ir.ArrayProgram.toWgslInPlace? (name state : String) (p : Ir.ArrayProgram) :
+    Except String Wgsl.InPlaceFnDef :=
+  if p.inPlaceChecked state then .ok (p.toWgslInPlace name state)
+  else .error Ir.ArrayProgram.inPlaceUncheckedMessage
+
+/-- Whenever the checked in-place lowering succeeds, the WGSL function leaves in every array
+the words the IR program returns on its words. -/
+theorem Ir.ArrayProgram.toWgslInPlace?_run (name state : String) (p : Ir.ArrayProgram)
+    (f : Wgsl.InPlaceFnDef) (hf : p.toWgslInPlace? name state = .ok f) (s : List (BitVec 32)) :
+    f.run s = p.eval s := by
+  unfold Ir.ArrayProgram.toWgslInPlace? at hf
+  split at hf
+  · next h =>
+    cases hf
+    exact p.toWgslInPlace_run name state h s
+  · cases hf
+
+/-- Whenever the checked in-place lowering succeeds, no `+` or `*` of the WGSL AST is a
+const-expression. -/
+theorem Ir.ArrayProgram.toWgslInPlace?_noConstArith (name state : String) (p : Ir.ArrayProgram)
+    (f : Wgsl.InPlaceFnDef) (hf : p.toWgslInPlace? name state = .ok f) : f.noConstArith = true := by
+  unfold Ir.ArrayProgram.toWgslInPlace? at hf
+  split at hf
+  · next h =>
+    cases hf
+    exact p.toWgslInPlace_noConstArith name state (Ir.ArrayProgram.inPlaceChecked_parts h).1
+  · cases hf
+
+/-- The checked in-place lowering succeeds exactly on the programs that pass the in-place
+check. -/
+theorem Ir.ArrayProgram.toWgslInPlace?_ok_iff (name state : String) (p : Ir.ArrayProgram) :
+    (∃ f, p.toWgslInPlace? name state = .ok f) ↔ p.inPlaceChecked state = true := by
+  unfold Ir.ArrayProgram.toWgslInPlace?
   constructor
   · intro ⟨f, hf⟩
     split at hf

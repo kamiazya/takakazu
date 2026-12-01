@@ -14,7 +14,13 @@ assignments `x = e;`, the binary operators `^`, `<<`, `>>`, `+` and `*`, variabl
 above followed by `f32` value declarations `let x: f32 = e;`, and whose `return e;` and
 declaration initializers are built from the binary operators `+`, `-`, `*` and `/`, the `f32`
 parameters and declarations, decimal literals such as `1000.0`, the conversion `f32(e)` of a
-`u32` expression, and parentheses. It grows only when a generator needs more. Lowerings from a model to
+`u32` expression, and parentheses. Functions with several `u32` result words: a function
+with `u32` parameters that returns an array (`ArrayFnDef`,
+`fn f(p: u32, ...) -> array<u32, N> { ...; return array<u32, N>(e1, ..., eN); }`), and a
+function that updates an array through a pointer (`InPlaceFnDef`,
+`fn f(state: ptr<function, array<u32, N>>) { let p = (*state)[0u]; ...;
+*state = array<u32, N>(e1, ..., eN); }`), both with `u32` statements as above. It grows only
+when a generator needs more. Lowerings from a model to
 this AST, and the proofs that they preserve the model's meaning, belong to the generator
 that defines the model.
 
@@ -61,6 +67,47 @@ Candidate Recommendation Draft, 28 November 2026,
   with a number of arguments other than the number of parameters, is not given a value;
 * `return e;` ends the function with the value of `e`. It is the last statement of the
   function body and the only `return`.
+
+## Semantics of the functions with several result words
+
+`ArrayFnDef.eval` gives the words the function returns, as `Option (List (BitVec 32))`, and
+`InPlaceFnDef.run` gives the words that the function leaves in the array that its pointer
+argument points to. Statements and expressions are evaluated as in the `u32` subset. What
+the semantics says about WGSL (the version cited above):
+
+* `array<u32, N>` is a fixed-size array of `N` `u32` elements, at indices `0` to `N - 1`;
+  `N` must be greater than zero (§ 6.2.9 Array Types). It is constructible (§ 6.2.12
+  Constructible Types), so it may be the return type of a function (§ 11.1 Declaring a
+  User-defined Function, § 11.4 Restrictions on Functions). The functions are given a
+  value only when they have at least one result;
+* `array<u32, N>(e1, ..., eN)` is the array of the values of `e1`, ..., `eN` (§ 17.1.2.1
+  array, a value constructor built-in function; `N` is printed as the number of arguments,
+  so the types agree). The semantics evaluates the arguments from left to right; they have
+  no side effects here, so the order does not change the value;
+* `return e;` with `e` of type `array<u32, N>` ends the function with that array value
+  (§ 9.4.10 Return Statement);
+* in `InPlaceFnDef`, the parameter `state: ptr<function, array<u32, N>>` is a pointer to an
+  array of `N` words in the `function` address space, whose access mode is `read_write`
+  (§ 6.5.3 Reference and Pointer Types, § 14.3 Address Spaces; a function parameter may
+  have a pointer type, § 11.4). `*state` is the reference to that array (§ 8.15 Indirection
+  Expression), `(*state)[iu]` with `i < N` the reference to element `i` (§ 8.5.3 Array Access
+  Expression; an index that is a const-expression outside `[0, N - 1]` is a
+  shader-creation error), and `let x = (*state)[iu];` binds `x` to the value loaded from it
+  (§ 7.2.3 let Declarations, and the Load Rule of § 6.5.8). The function prints one such
+  `let` for each word, in order. `*state = array<u32, N>(...);` evaluates the reference,
+  then the value, then writes the value to the whole array (§ 9.2.1 Simple Assignment), so
+  the caller's variable holds the stored words when the function returns. Nothing else in
+  the function reads or writes the array;
+* a name may be declared once in the function's scope (§ 5 Declaration and Scope: two
+  declarations must not have the same name and the same end of scope); the parameters and
+  the declarations in the function body end at the end of the body. The functions are given
+  a value only when the names that the body declares are distinct and differ from the
+  parameters (and, in `InPlaceFnDef`, from the names bound to the words, which are
+  declarations of the body too). The `u32` subset above does not check this for `U32FnDef`;
+  naga reports such a redefinition;
+* the in-place function is also given a value only when the array has as many words as
+  there are bindings and stored elements. An expression that reads the pointer itself has
+  no value (it is not bound in the environment).
 
 ## Semantics of the `f32` subset
 
@@ -140,7 +187,7 @@ checks it by running a WGSL validator (such as naga) on its output.
 
 ## Printer
 
-`FnDef.print`, `U32FnDef.print` and `F32FnDef.print` turn the AST into WGSL source through the templates below, filled by
+`FnDef.print`, `U32FnDef.print`, `F32FnDef.print`, `ArrayFnDef.print` and `InPlaceFnDef.print` turn the AST into WGSL source through the templates below, filled by
 `Evidentc.Template.fill`. The printer is not proven to produce text that parses to the
 same AST.
 
@@ -220,6 +267,27 @@ structure F32FnDef where
   body : List Stmt
   lets : List (String × Expr)
   result : Expr
+  deriving Repr, DecidableEq
+
+/-- `fn name(p1: u32, p2: u32, ...) -> array<u32, N> { body; return array<u32, N>(r1, ...,
+rN); }`, with `N` the number of results; the body may be empty. -/
+structure ArrayFnDef where
+  name : String
+  params : List String
+  body : List Stmt
+  results : List Expr
+  deriving Repr, DecidableEq
+
+/-- `fn name(state: ptr<function, array<u32, N>>) { let l1 = (*state)[0u]; ...;
+let lN = (*state)[(N - 1)u]; body; *state = array<u32, N>(r1, ..., rN); }`, with `N` the
+number of results: the words of the array are bound to the names `loads`, in order, and the
+results are stored back into the array; the body may be empty. -/
+structure InPlaceFnDef where
+  name : String
+  state : String
+  loads : List String
+  body : List Stmt
+  results : List Expr
   deriving Repr, DecidableEq
 
 /-! ## Semantics of the `u32` subset -/
@@ -320,6 +388,45 @@ def U32FnDef.eval (f : U32FnDef) (args : List (BitVec 32)) : Option (BitVec 32) 
     f.result.eval env
   else none
 
+/-! ## Semantics of the functions with several result words -/
+
+/-- The names that the statements declare with `var`, in order. -/
+def declNames : List Stmt → List String
+  | [] => []
+  | .varDecl n _ :: ss => n :: declNames ss
+  | .assign _ _ :: ss => declNames ss
+
+/-- The words `f(args)` returns; `none` if the parameter names are not distinct, the number
+of arguments is not the number of parameters, there is no result, or a name that the body
+declares is declared twice or is a parameter. -/
+def ArrayFnDef.eval (f : ArrayFnDef) (args : List (BitVec 32)) : Option (List (BitVec 32)) :=
+  if f.params.Nodup ∧ args.length = f.params.length ∧ f.results ≠ [] ∧
+      (declNames f.body).Nodup ∧ (∀ n ∈ declNames f.body, n ∉ f.params) then do
+    let env ← execStmts (paramEnv f.params args) f.body
+    f.results.mapM (·.eval env)
+  else none
+
+/-- The words that `f(&a)` leaves in the array `a`, whose words are `s` in order; `none` if
+the bound names are not distinct, if `s`, the bindings and the stored elements do not have
+the same, nonzero, number of words, if the name of the pointer is a bound name or is
+declared in the body, or if a name that the body declares is declared twice or is a bound
+name. -/
+def InPlaceFnDef.run (f : InPlaceFnDef) (s : List (BitVec 32)) : Option (List (BitVec 32)) :=
+  if f.loads.Nodup ∧ s.length = f.loads.length ∧ f.results.length = f.loads.length ∧
+      f.loads ≠ [] ∧ f.state ∉ f.loads ∧ f.state ∉ declNames f.body ∧
+      (declNames f.body).Nodup ∧ (∀ n ∈ declNames f.body, n ∉ f.loads) then do
+    let env ← execStmts (paramEnv f.loads s) f.body
+    f.results.mapM (·.eval env)
+  else none
+
+/-- No `+` or `*` in the function is a const-expression (`Expr.noConstArith`). -/
+def ArrayFnDef.noConstArith (f : ArrayFnDef) : Bool :=
+  f.body.all (·.expr.noConstArith) && f.results.all (·.noConstArith)
+
+/-- No `+` or `*` in the function is a const-expression (`Expr.noConstArith`). -/
+def InPlaceFnDef.noConstArith (f : InPlaceFnDef) : Bool :=
+  f.body.all (·.expr.noConstArith) && f.results.all (·.noConstArith)
+
 /-! ## Semantics of the `f32` subset -/
 
 section F32
@@ -395,6 +502,14 @@ def parenTemplate : String := "($expr)"
 def litTemplate : String := "$digits$suffix"
 def f32LitTemplate : String := "$int.$frac"
 def f32OfTemplate : String := "f32($expr)"
+def arrayTypeTemplate : String := "array<$elem_type, $len>"
+def arrayTemplate : String := "$array_type($elems)"
+def elemSeparator : String := ", "
+def inPlaceFnTemplate : String :=
+  "fn $fn_name($state: ptr<$address_space, $state_type>) {\n$body$store\n}"
+def addressSpace : String := "function"
+def loadTemplate : String := "let $name = (*$state)[$index];"
+def storeTemplate : String := "*$state = $value;"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
@@ -468,6 +583,34 @@ def F32FnDef.print (f : F32FnDef) : String :=
       String.join (lets.map fun l => line l ++ "\n")),
     ("return", line (fill returnTemplate [("expr", f.result.print)]))]
 
+/-- `array<u32, n>`. -/
+def arrayType (n : Nat) : String :=
+  fill arrayTypeTemplate [("elem_type", Ty.u32.token), ("len", toString n)]
+
+/-- `array<u32, N>(e1, ..., eN)`. -/
+def arrayPrint (es : List Expr) : String :=
+  fill arrayTemplate [("array_type", arrayType es.length),
+    ("elems", elemSeparator.intercalate (es.map (·.print)))]
+
+def ArrayFnDef.print (f : ArrayFnDef) : String :=
+  let line (s : String) : String := fill stmtLineTemplate [("stmt", s)]
+  let params := f.params.map fun p =>
+    fill paramTemplate [("param_name", p), ("param_type", Ty.u32.token)]
+  fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
+    ("return_type", arrayType f.results.length),
+    ("body", String.join (f.body.map fun s => line s.print ++ "\n")),
+    ("return", line (fill returnTemplate [("expr", arrayPrint f.results)]))]
+
+def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
+  let line (s : String) : String := fill stmtLineTemplate [("stmt", s)]
+  let loads := (f.loads.zip (List.range f.loads.length)).map fun (n, i) =>
+    fill loadTemplate [("name", n), ("state", f.state), ("index", (Expr.lit i).print)]
+  fill inPlaceFnTemplate [("fn_name", f.name), ("state", f.state),
+    ("address_space", addressSpace), ("state_type", arrayType f.results.length),
+    ("body", String.join (loads.map (line · ++ "\n")) ++
+      String.join (f.body.map fun s => line s.print ++ "\n")),
+    ("store", line (fill storeTemplate [("state", f.state), ("value", arrayPrint f.results)]))]
+
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3u)"
 #guard (Stmt.assign "x" (.bin .xor (.var "x") (.bin .shr (.var "x") (.lit 17)))).print =
   "x = x ^ (x >> 17u);"
@@ -511,5 +654,26 @@ def F32FnDef.print (f : F32FnDef) : String :=
 -- A declaration whose initializer is a const-expression `*` makes the function fail the check.
 #guard (F32FnDef.mk "f" [("w", .f32)] [] [("x", .bin .mul (.f32Lit 2 0) (.f32Lit 3 0))]
   (.var "w")).noConstArith = false
+
+#guard (ArrayFnDef.mk "f" ["a", "b"] [.varDecl "y" (.bin .xor (.var "a") (.var "b"))]
+  [.var "y", .bin .shl (.var "a") (.lit 1)]).print =
+  "fn f(a: u32, b: u32) -> array<u32, 2> {\n    var y = a ^ b;\n" ++
+  "    return array<u32, 2>(y, a << 1u);\n}"
+#guard (ArrayFnDef.mk "f" ["a", "b"] [.varDecl "y" (.bin .xor (.var "a") (.var "b"))]
+  [.var "y", .bin .shl (.var "a") (.lit 1)]).eval [5, 3] = some [6, 10]
+#guard (ArrayFnDef.mk "f" ["a"] [] []).eval [5] = none
+#guard (ArrayFnDef.mk "f" ["a"] [.varDecl "a" (.var "a")] [.var "a"]).eval [5] = none
+#guard (ArrayFnDef.mk "f" ["a"] [.varDecl "y" (.var "a"), .varDecl "y" (.var "a")] [.var "y"]).eval [5] = none
+#guard (InPlaceFnDef.mk "f" "state" ["a", "b"] [.varDecl "y" (.bin .xor (.var "a") (.var "b"))]
+  [.var "y", .var "a"]).print =
+  "fn f(state: ptr<function, array<u32, 2>>) {\n    let a = (*state)[0u];\n" ++
+  "    let b = (*state)[1u];\n    var y = a ^ b;\n    *state = array<u32, 2>(y, a);\n}"
+#guard (InPlaceFnDef.mk "f" "state" ["a", "b"] [.varDecl "y" (.bin .xor (.var "a") (.var "b"))]
+  [.var "y", .var "a"]).run [5, 3] = some [6, 5]
+#guard (InPlaceFnDef.mk "f" "state" ["a", "b"] [] [.var "a", .var "b"]).run [5] = none
+#guard (InPlaceFnDef.mk "f" "state" [] [] []).run [] = none
+#guard (InPlaceFnDef.mk "f" "state" ["state"] [] [.var "state"]).run [5] = none
+#guard (InPlaceFnDef.mk "f" "state" ["a"] [.varDecl "a" (.var "a")] [.var "a"]).run [5] = none
+#guard (InPlaceFnDef.mk "f" "state" ["a"] [] [.bin .add (.lit 1) (.lit 2)]).noConstArith = false
 
 end Evidentc.Wgsl

@@ -19,6 +19,15 @@ whose parameter names are not distinct, or a call with the wrong number of argum
 no value. The IR does not bound the shift and rotation amounts; `Program.checked` does,
 and the target lowerings are checked with it.
 
+## Several result words
+
+A program with several result words (`ArrayProgram`) has a list of result expressions in
+place of one, and returns the list of their values (`ArrayProgram.eval`;
+`ArrayProgram.length_eval`: as many words as results). Shared subexpressions are computed
+once in the body, and the results read the variables. A state-update function is such a
+program whose parameters and results are the words of the state, in the same order; it can
+also be lowered to an update in place (`ArrayProgram.inPlaceChecked`).
+
 ## `f32`
 
 A program with an `f32` result (`F32Program`) has typed parameters (`Ty`: `u32` or
@@ -206,6 +215,136 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
 #guard (Program.mk ["a"] [] (.mul (.var "a") (.mul (.lit 2) (.lit 3)))).checked = false
 #guard (Program.mk ["a"] [] (.rotl (.var "a") 0)).checked = false
 #guard (Program.mk ["a"] [] (.rotl (.var "a") 32)).checked = false
+
+/-! ## Several result words
+
+A program with several result words (`ArrayProgram`) has named `u32` parameters and a body
+of statements as `Program`, and a list of result expressions in place of one: it returns
+the list of their values, evaluated in order after the body. The targets return the words
+as a fixed-size array, `[u32; N]` in Rust and `array<u32, N>` in WGSL, where `N` is the
+number of results (`Evidentc.Ir.RustLower`, `Evidentc.Ir.WgslLower`).
+
+A state-update function is such a program whose parameters are the words of the state and
+whose results are the words of the next state, in the same order. It can also be lowered to
+an update in place, where the words are read from the state array and the results are
+stored back into it: `&mut [u32; N]` in Rust, `ptr<function, array<u32, N>>` in WGSL.
+`ArrayProgram.inPlaceChecked` is the check before that lowering. -/
+
+structure ArrayProgram where
+  params : List String
+  body : List Stmt
+  results : List Expr
+  deriving Repr, DecidableEq
+
+/-- The words the program returns on `args`, one for each result expression, in order. -/
+def ArrayProgram.eval (p : ArrayProgram) (args : List (BitVec 32)) : Option (List (BitVec 32)) :=
+  if p.params.Nodup ∧ args.length = p.params.length then do
+    let env ← execStmts (paramEnv p.params args) p.body
+    p.results.mapM (·.eval env)
+  else none
+
+/-- `List.mapM` in `Option` keeps the length. (Lean core has `List.mapM_cons` and its
+siblings in `Init.Data.List.Monadic`, but no statement about the length of the result.) -/
+theorem length_of_mapM_eq_some {α β : Type} (f : α → Option β) :
+    ∀ (l : List α) (r : List β), l.mapM f = some r → r.length = l.length
+  | [], r, h => by
+    simp only [List.mapM_nil] at h
+    cases h
+    rfl
+  | a :: l, r, h => by
+    simp only [List.mapM_cons] at h
+    cases hf : f a with
+    | none => simp [hf] at h
+    | some b =>
+      cases hl : l.mapM f with
+      | none => simp [hf, hl] at h
+      | some bs =>
+        simp only [hf, hl, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+          Option.some.injEq] at h
+        subst h
+        simp [length_of_mapM_eq_some f l bs hl]
+
+/-- A program returns as many words as it has results. -/
+theorem ArrayProgram.length_eval (p : ArrayProgram) (args : List (BitVec 32)) (ws : List (BitVec 32))
+    (h : p.eval args = some ws) : ws.length = p.results.length := by
+  unfold ArrayProgram.eval at h
+  split at h
+  · cases he : execStmts (paramEnv p.params args) p.body with
+    | none => simp [he] at h
+    | some env =>
+      simp only [he, Option.bind_eq_bind, Option.some_bind] at h
+      exact length_of_mapM_eq_some _ _ _ h
+  · cases h
+
+/-- The names that the statements declare, in order. -/
+def declNames : List Stmt → List String
+  | [] => []
+  | .decl n _ :: ss => n :: declNames ss
+  | .assign _ _ :: ss => declNames ss
+
+/-- Every statement and every result is checked (`Expr.checked`), there is at least one
+result, and the names that the body declares are distinct and none is a parameter.
+
+WGSL needs both rules on names: an array type has at least one element (§ 6.2.9 Array
+Types of the WGSL specification), and a second declaration of a name in the function's
+scope, including one with the name of a parameter, is a shader-creation error. -/
+def ArrayProgram.checked (p : ArrayProgram) : Bool :=
+  p.body.all (·.expr.checked) && p.results.all (·.checked) && !p.results.isEmpty &&
+    decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·)
+
+/-- The parts of `ArrayProgram.checked`, as propositions. -/
+theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
+    (∀ s ∈ p.body, s.expr.checked = true) ∧ (∀ e ∈ p.results, e.checked = true) ∧
+      p.results ≠ [] ∧ (declNames p.body).Nodup ∧ (∀ n ∈ declNames p.body, n ∉ p.params) := by
+  simp only [ArrayProgram.checked, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true',
+    List.isEmpty_eq_false_iff, decide_eq_true_eq] at h
+  refine ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, fun n hn hp => ?_⟩
+  have := h.2 n hn
+  simp [hp] at this
+
+/-- The error of the checked lowerings on an `ArrayProgram` that is not checked. -/
+def ArrayProgram.uncheckedMessage : String :=
+  Program.uncheckedMessage ++ ", or there is no result, or the body declares a name twice " ++
+  "or declares the name of a parameter"
+
+/-- The check before the in-place lowering, where `state` is the name of the state array:
+the program is checked, it has as many results as parameters (the words read from the
+state and the words stored back), and `state` is neither a parameter nor declared by the
+body, so that every read and the store of the state reach the array. -/
+def ArrayProgram.inPlaceChecked (p : ArrayProgram) (state : String) : Bool :=
+  p.checked && p.results.length == p.params.length && !p.params.contains state &&
+    !(declNames p.body).contains state
+
+/-- The parts of `ArrayProgram.inPlaceChecked`, as propositions. -/
+theorem ArrayProgram.inPlaceChecked_parts {p : ArrayProgram} {state : String}
+    (h : p.inPlaceChecked state = true) :
+    p.checked = true ∧ p.results.length = p.params.length ∧ state ∉ p.params ∧
+      state ∉ declNames p.body := by
+  simp only [ArrayProgram.inPlaceChecked, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at h
+  refine ⟨h.1.1.1, h.1.1.2, fun hs => ?_, fun hs => ?_⟩
+  · have := h.1.2
+    simp [hs] at this
+  · have := h.2
+    simp [hs] at this
+
+/-- The error of the checked in-place lowerings. -/
+def ArrayProgram.inPlaceUncheckedMessage : String :=
+  ArrayProgram.uncheckedMessage ++ ", or the number of results is not the number of " ++
+  "parameters, or the state name is a parameter or is declared by the body"
+
+#guard (ArrayProgram.mk ["a", "b"] [.decl "y" (.xor (.var "a") (.var "b"))]
+  [.var "y", .rotl (.var "a") 1]).eval [5, 3] = some [6, 10]
+#guard (ArrayProgram.mk ["a"] [] [.var "a"]).eval [5, 3] = none
+#guard (ArrayProgram.mk ["a"] [] [.var "a", .var "b"]).eval [5] = none
+#guard (ArrayProgram.mk ["a"] [] [.var "a"]).checked = true
+#guard (ArrayProgram.mk ["a"] [] []).checked = false
+#guard (ArrayProgram.mk ["a"] [] [.shl (.var "a") 32]).checked = false
+#guard (ArrayProgram.mk ["a"] [.decl "a" (.var "a")] [.var "a"]).checked = false
+#guard (ArrayProgram.mk ["a"] [.decl "y" (.var "a"), .decl "y" (.var "a")] [.var "y"]).checked = false
+#guard (ArrayProgram.mk ["a", "b"] [] [.var "b", .var "a"]).inPlaceChecked "state" = true
+#guard (ArrayProgram.mk ["a", "b"] [] [.var "b"]).inPlaceChecked "state" = false
+#guard (ArrayProgram.mk ["a", "state"] [] [.var "a", .var "a"]).inPlaceChecked "state" = false
+#guard (ArrayProgram.mk ["a"] [.decl "state" (.var "a")] [.var "state"]).inPlaceChecked "state" = false
 
 /-! ## `f32` -/
 
