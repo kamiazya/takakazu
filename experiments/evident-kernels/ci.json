@@ -5,7 +5,8 @@
     "chip-word",
     "crc16",
     "xoshiro128-output",
-    "xoshiro128-state"
+    "xoshiro128-state",
+    "bounded-u32"
   ],
   "tools": [
     "naga-cli",

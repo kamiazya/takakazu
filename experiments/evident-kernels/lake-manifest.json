@@ -3,6 +3,13 @@
  "packages":
  [{"type": "path",
    "scope": "",
+   "name": "«bounded-u32»",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "./../bounded-u32",
+   "configFile": "lakefile.toml"},
+  {"type": "path",
+   "scope": "",
    "name": "crc16",
    "manifestFile": "lake-manifest.json",
    "inherited": false,

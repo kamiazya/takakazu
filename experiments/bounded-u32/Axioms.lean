@@ -1,0 +1,23 @@
+import BoundedU32
+#print axioms BoundedU32.reference_vectors
+#print axioms BoundedU32.tryProgram_checked
+#print axioms BoundedU32.xor_add_eq_neg
+#print axioms BoundedU32.tryProgram_eval
+#print axioms BoundedU32.min_toNat
+#print axioms BoundedU32.accept_iff
+#print axioms BoundedU32.value_toNat
+#print axioms BoundedU32.countP_range'_mod_block
+#print axioms BoundedU32.countP_range'_mod
+#print axioms BoundedU32.count_accepted
+#print axioms Evidentc.Ir.Expr.nonZero_eval
+#print axioms Evidentc.Ir.ArrayProgram.toRust_eval
+#print axioms Evidentc.Ir.ArrayProgram.toRust?_eval
+#print axioms Evidentc.Ir.ArrayProgram.toRust?_ok_iff
+#print axioms Evidentc.Ir.ArrayProgram.toWgsl_eval
+#print axioms Evidentc.Ir.ArrayProgram.toWgsl?_eval
+#print axioms Evidentc.Ir.ArrayProgram.toWgsl?_ok_iff
+#print axioms Evidentc.Ir.ArrayProgram.toWgsl_noConstArith
+#print axioms Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith
+#print axioms BoundedU32.tryRust_eval
+#print axioms BoundedU32.tryWgsl_eval
+#print axioms BoundedU32.tryWgsl_noConstArith

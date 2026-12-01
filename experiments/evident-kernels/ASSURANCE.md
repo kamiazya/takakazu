@@ -54,6 +54,49 @@ None.
 | `rust_tests_detect_mutants` | rust | execution | tested |
 | `wesl_tests_detect_mutants` | wesl | execution | tested |
 
+## `random/bounded_u32`
+
+20 claims, 22 supports.
+
+| Target | Layer | Claims | proven | tested | assumed | unknown | refuted |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| shared | model | 3 | 2 | 1 | 0 | 0 | 0 |
+| shared | lowering | 1 | 1 | 0 | 0 | 0 | 0 |
+| rust | model | 0 | 0 | 0 | 0 | 0 | 0 |
+| rust | lowering | 2 | 2 | 0 | 0 | 0 | 0 |
+| rust | printing | 2 | 0 | 2 | 1 | 0 | 0 |
+| rust | linking | 0 | 0 | 0 | 0 | 0 | 0 |
+| rust | execution | 3 | 0 | 2 | 1 | 0 | 0 |
+| wesl | model | 0 | 0 | 0 | 0 | 0 | 0 |
+| wesl | lowering | 2 | 2 | 0 | 0 | 0 | 0 |
+| wesl | printing | 2 | 0 | 2 | 1 | 0 | 0 |
+| wesl | linking | 1 | 0 | 1 | 0 | 0 | 0 |
+| wesl | execution | 4 | 0 | 2 | 1 | 1 | 0 |
+| total |  | 20 | 7 | 10 | 4 | 1 | 0 |
+
+| Claim | Target | Layer | Supports |
+| --- | --- | --- | --- |
+| `reference_vectors` | shared | model | proven |
+| `program_matches_reference` | shared | lowering | proven |
+| `accepted_values_uniform` | shared | model | proven |
+| `rust_lowering_exact` | rust | lowering | proven |
+| `wgsl_lowering_exact` | wesl | lowering | proven |
+| `rust_ast_denotes_model` | rust | lowering | proven |
+| `wgsl_ast_denotes_model` | wesl | lowering | proven |
+| `rust_semantics_faithful` | rust | execution | assumed |
+| `rust_printer_faithful` | rust | printing | assumed, tested |
+| `wgsl_semantics_faithful` | wesl | execution | assumed |
+| `wgsl_printer_faithful` | wesl | printing | assumed, tested |
+| `rust_output_parses` | rust | printing | tested |
+| `wesl_output_validates` | wesl | printing | tested |
+| `wesl_package_links` | wesl | linking | tested |
+| `reference_matches_python` | shared | model | tested |
+| `cpu_matches_reference` | rust | execution | tested |
+| `gpu_values` | wesl | execution | tested |
+| `gpu_values_other_platforms` | wesl | execution | unknown |
+| `rust_tests_detect_mutants` | rust | execution | tested |
+| `wesl_tests_detect_mutants` | wesl | execution | tested |
+
 ## `random/chip_word`
 
 19 claims, 21 supports.

@@ -24,9 +24,10 @@
 #   the canonical form of EvidentKernels.Canonical (printer-check); each WESL kernel read
 #   with the rules of the WGSL grammar (a subset, EvidentKernels.WgslGrammar) equals it as
 #   well; the same holds for the text the printers print for the ASTs alone, and that text
-#   changed as four broken printers would print it (shift tokens swapped, parentheses
+#   changed as six broken printers would print it (shift tokens swapped, parentheses
 #   dropped, the WGSL tokens + and * or the Rust methods wrapping_add and wrapping_mul
-#   swapped, WGSL literal suffix dropped) fails on exactly the functions listed;
+#   swapped, the two values of a WGSL select or a Rust if swapped, the comparison tokens <
+#   and == swapped, WGSL literal suffix dropped) fails on exactly the functions listed;
 # * link: for each module, the entry that imports all its exported names (`generate entry`)
 #   is linked with the wesl compiler against the package as the crate ships it, keeps as
 #   many package functions as the Lean linking model, and the WGSL result passes naga
@@ -43,7 +44,7 @@
 # * the vector and oracle tests of the per-model experiments, run against the crate: the
 #   xorshift32 reference sequences (seeds 1, 42, 3735928559), the xorshift32 oracle, the
 #   host helper (and its rejection of &[u32]), and the chip-word, xoshiro128 output,
-#   xoshiro128 state update and CRC-16 vectors.
+#   xoshiro128 state update, bounded u32 and CRC-16 vectors.
 # --exhaustive: additionally the exhaustive xorshift32 checks (every nonzero u32, and the
 # full period from seed 1) against the crate.
 #
@@ -186,8 +187,9 @@ edit_code "$b/shared" src/lib.rs
 # The fixtures must keep the layout the script reads: one manifest per model, and only
 # random/xorshift32 with layer fingerprints.
 grep -q '"layers"' out/crate/manifests/random/chip_word.json out/crate/manifests/random/xoshiro128_output.json \
-  out/crate/manifests/random/xoshiro128_state.json out/crate/manifests/checksum/crc16_ccitt_false.json \
-  && { echo "chip_word, xoshiro128_output, xoshiro128_state or crc16_ccitt_false now has layer fingerprints; update the fixtures" >&2; exit 1; }
+  out/crate/manifests/random/xoshiro128_state.json out/crate/manifests/random/bounded_u32.json \
+  out/crate/manifests/checksum/crc16_ccitt_false.json \
+  && { echo "chip_word, xoshiro128_output, xoshiro128_state, bounded_u32 or crc16_ccitt_false now has layer fingerprints; update the fixtures" >&2; exit 1; }
 grep -q '"layers"' "out/crate/$x" || { echo "random/xorshift32 has no layer fingerprints" >&2; exit 1; }
 cases=0
 while read -r c version want; do
@@ -289,7 +291,7 @@ rm -rf "$p"
 mkdir -p "$p"
 lake exe generate asts > "$p/asts.txt"
 modules=$(lake exe generate modules)
-[ "$(wc -l < "$p/asts.txt")" -eq 16 ] || { echo "expected 16 kernel ASTs (8 Rust, 8 WGSL)" >&2; exit 1; }
+[ "$(wc -l < "$p/asts.txt")" -eq 18 ] || { echo "expected 18 kernel ASTs (9 Rust, 9 WGSL)" >&2; exit 1; }
 RUSTFLAGS=-Dwarnings cargo build --locked --manifest-path printer-check/Cargo.toml --target-dir "$target"
 printer_check="$target/debug/evident-kernels-printer-check"
 "$printer_check" "$p/asts.txt" "$crate/src" "$crate/src/shaders"
@@ -297,14 +299,18 @@ printer_check="$target/debug/evident-kernels-printer-check"
 # naga, rejects `x ^ x << 13u` and keeps the suffix of a literal.
 lake exe generate wgsl-grammar "$crate/src/shaders"
 # The same on the text that the printers print for the ASTs, alone; then teeth: that text
-# as four broken printers would print it must fail on exactly the functions listed. The
+# as six broken printers would print it must fail on exactly the functions listed. The
 # changes are made on the body lines (four spaces of indent), where every `<<`, `>>`, `+`,
-# `*`, method name, parenthesis and literal suffix comes from BinOp.token, Method.token,
-# parenTemplate, methodTemplate and Ty.literalSuffix: the tokens of << and >> swapped;
+# `*`, `<`, `==`, method name, parenthesis, value of a select or an if, and literal suffix
+# comes from BinOp.token, CmpOp.token, Method.token, parenTemplate, methodTemplate,
+# selectTemplate, ifElseTemplate and Ty.literalSuffix: the tokens of << and >> swapped;
 # parenTemplate without parentheses (in Rust this also drops the parentheses of
 # methodTemplate, so the method calls of the xoshiro128 kernels no longer parse); the
 # tokens of + and * swapped in WGSL, and the methods wrapping_add and wrapping_mul in Rust;
-# the suffix u of WGSL literals dropped. Where a change gives the same tree it is not a
+# the two values of every select (its first two arguments) in WGSL and of every if in Rust
+# swapped, as a printer that took select for a C conditional would print them; the
+# comparison tokens < and == swapped; the suffix u of WGSL literals dropped. Only
+# random/bounded_u32 has a select, an if or a comparison. Where a change gives the same tree it is not a
 # wrong printer for that function and printer-check does not detect it: Rust and naga
 # group `x ^ x << 13` as `x ^ (x << 13)`, and naga converts the literal of `x << 13`, of
 # `s1 * 5` and of the index in `(*state)[0]` to u32; the Rust xoshiro128 output kernels have
@@ -368,27 +374,45 @@ state() { # STATUS LANG: the two functions with several result words
   printf '%s\n' "$1 $2 random/xoshiro128_state xoshiro128_advance" \
     "$1 $2 random/xoshiro128_state xoshiro128_next"
 }
-all8() { # STATUS LANG
+all8() { # STATUS LANG: the functions with shifts
   { all4 "$1" "$2"; xoshiro "$1" "$2"; state "$1" "$2"; } | sort
+}
+bounded() { # STATUS LANG: the function with %, select or if, and comparisons
+  echo "$1 $2 random/bounded_u32 bounded_u32_try"
+}
+all9() { # STATUS LANG
+  { all8 "$1" "$2"; bounded "$1" "$2"; } | sort
 }
 # The state update has a shift in both languages; without parentheses its method call
 # (Rust), its array constructor and its indirection (WGSL) no longer parse; and the token *
 # of its indirection, swapped with +, no longer parses either, which makes the whole file of
 # random/xoshiro128_state, and so both its functions, an error. It has no + or * otherwise.
+# The try of random/bounded_u32 has no shift; without parentheses its method call and its
+# if expressions (Rust) and its select calls and array constructor (WGSL) no longer parse;
+# it has a wrapping_add (Rust) and a + (WGSL). Without the suffix u, naga makes the select of
+# 1 and 0 an i32, which the array<u32, 2> constructor rejects.
 printer_teeth rust swap-shifts "$swap" "$({ all4 MISMATCH rust; state MISMATCH rust; } | sort)"
 printer_teeth rust drop-parens "$parens" \
-  "$({ echo "MISMATCH rust checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; xoshiro ERROR rust; state ERROR rust; } | sort)"
+  "$({ echo "MISMATCH rust checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; xoshiro ERROR rust; state ERROR rust; bounded ERROR rust; } | sort)"
 printer_teeth rust swap-arith '/^    /{s/wrapping_add/\x01/g;s/wrapping_mul/wrapping_add/g;s/\x01/wrapping_mul/g}' \
-  "$(xoshiro MISMATCH rust)"
+  "$({ xoshiro MISMATCH rust; bounded MISMATCH rust; } | sort)"
+printer_teeth rust swap-choice '/^    /s/{ \([^{}]*\) } else { \([^{}]*\) }/{ \2 } else { \1 }/g' \
+  "$(bounded MISMATCH rust)"
+printer_teeth rust swap-compare '/^    /{s/ < /\x01/g;s/ == / < /g;s/\x01/ == /g}' "$(bounded MISMATCH rust)"
 printer_teeth wgsl swap-shifts "$swap" "$(all8 MISMATCH wgsl)" "$(all8 MISMATCH wgsl)"
 printer_teeth wgsl drop-parens "$parens" \
-  "$({ echo "MISMATCH wgsl checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; xoshiro ERROR wgsl; state ERROR wgsl; } | sort)" \
-  "$(all8 ERROR wgsl)"
+  "$({ echo "MISMATCH wgsl checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; xoshiro ERROR wgsl; state ERROR wgsl; bounded ERROR wgsl; } | sort)" \
+  "$(all9 ERROR wgsl)"
 printer_teeth wgsl swap-arith '/^    /{s/+/\x01/g;s/\*/+/g;s/\x01/*/g}' \
-  "$({ xoshiro MISMATCH wgsl; state ERROR wgsl; } | sort)" "$({ xoshiro MISMATCH wgsl; state ERROR wgsl; } | sort)"
+  "$({ xoshiro MISMATCH wgsl; state ERROR wgsl; bounded MISMATCH wgsl; } | sort)" \
+  "$({ xoshiro MISMATCH wgsl; state ERROR wgsl; bounded MISMATCH wgsl; } | sort)"
+printer_teeth wgsl swap-choice '/^    /s/select(\([^,()]*\), \([^,()]*\),/select(\2, \1,/g' \
+  "$(bounded MISMATCH wgsl)" "$(bounded MISMATCH wgsl)"
+printer_teeth wgsl swap-compare '/^    /{s/ < /\x01/g;s/ == / < /g;s/\x01/ == /g}' \
+  "$(bounded MISMATCH wgsl)" "$(bounded MISMATCH wgsl)"
 # A `var` initialized with an unsuffixed literal is an i32, which naga then rejects.
 printer_teeth wgsl drop-suffix '/^    /s/\([0-9]\)u\b/\1/g' \
-  "$(all4 ERROR wgsl | grep -v xorshift32_step)" "$(all8 MISMATCH wgsl)"
+  "$({ all4 ERROR wgsl | grep -v xorshift32_step; bounded ERROR wgsl; } | sort)" "$(all9 MISMATCH wgsl)"
 
 step "link: each module's exports imported by an entry, linked with wesl 0.6.0, validated by naga"
 rm -rf out/link
@@ -486,6 +510,7 @@ shim xorshift32_host random::xorshift32::host
 shim chip_word random::chip_word
 shim xoshiro128_output random::xoshiro128_output
 shim xoshiro128_state random::xoshiro128_state
+shim bounded_u32 random::bounded_u32
 shim crc16 checksum::crc16_ccitt_false
 link=(-L dependency="$deps" -L dependency="$t")
 # Programs that include out/<file>.rs by #[path]: copied next to an out/ directory whose
@@ -547,6 +572,12 @@ current="xoshiro128 state update vectors"
 rustc --edition=2021 -Dwarnings -O ../xoshiro128-state/vectors_cpu.rs --extern xoshiro128_state="$t/libxoshiro128_state.rlib" \
   "${link[@]}" -o "$t/xoshiro_state_vectors_cpu"
 "$t/xoshiro_state_vectors_cpu" "$t/xoshiro_state_vectors.txt"
+
+current="bounded u32 vectors"
+(cd ../bounded-u32 && lake exe generate vectors) > "$t/bounded_vectors.txt"
+rustc --edition=2021 -Dwarnings -O ../bounded-u32/vectors_cpu.rs --extern bounded_u32="$t/libbounded_u32.rlib" \
+  "${link[@]}" -o "$t/bounded_vectors_cpu"
+"$t/bounded_vectors_cpu" "$t/bounded_vectors.txt"
 
 current="CRC-16 vectors"
 (cd ../crc16 && lake exe generate vectors) > "$t/crc_vectors.txt"

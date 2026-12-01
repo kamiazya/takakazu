@@ -84,8 +84,9 @@ the function names in each module are distinct.
 `random/xorshift32`, the chip word and the state after 32 steps in `random/chip_word`,
 the xoshiro128++ and xoshiro128** output functions in `random/xoshiro128_output`, the
 xoshiro128 state update in `random/xoshiro128_state` (two functions with several result
-words: one returns an array, one updates an array in place), and the CRC-16 in
-`checksum/crc16_ccitt_false`. `emittedPackage_layout` proves that it
+words: one returns an array, one updates an array in place), one try of a uniform integer
+below a bound in `random/bounded_u32` (a function with two result words, which returns an
+array), and the CRC-16 in `checksum/crc16_ccitt_false`. `emittedPackage_layout` proves that it
 satisfies the rule for every function body. The generators print each kernel as WESL
 text from the same ASTs; that the printed files are the modules of this package (paths,
 names, no imports) is not proven here.
@@ -1023,16 +1024,19 @@ theorem fnDefToU32_eval (f : FnDef) (a : BitVec 32) : (fnDefToU32 f).eval [a] = 
 step (`random/xorshift32`), the xorshift32 chip word and the state after 32 steps
 (`random/chip_word`), the xoshiro128++ and xoshiro128** output functions
 (`random/xoshiro128_output`), the xoshiro128 state update as a function that returns the
-next state and as an update in place (`random/xoshiro128_state`), and CRC-16/CCITT-FALSE over
-a magic and an id (`checksum/crc16_ccitt_false`). Each declaration gets the name its
+next state and as an update in place (`random/xoshiro128_state`), one try of a uniform integer
+below a bound (`random/bounded_u32`), and CRC-16/CCITT-FALSE over a magic and an id
+(`checksum/crc16_ccitt_false`). Each declaration gets the name its
 generator prints; the generators' ASTs already carry these names (`xorshift32_step`,
 `xorshift32_chip_word`, `xorshift32_state32`, `xoshiro128pp_output`, `xoshiro128ss_output`,
-`xoshiro128_next`, `xoshiro128_advance`, `crc16_ccitt_false_magic_id`), which this library
+`xoshiro128_next`, `xoshiro128_advance`, `bounded_u32_try`, `crc16_ccitt_false_magic_id`), which this library
 does not check. The two functions of
 `random/xoshiro128_state` (`xoshiro128_next`, `xoshiro128_advance`) return an array and
-update an array through a pointer. -/
+update an array through a pointer, and the function of `random/bounded_u32`
+(`bounded_u32_try`) returns an array. -/
 def emittedPackage (step : FnDef) (chipWord state32 plusPlus starStar : U32FnDef)
-    (next : ArrayFnDef) (advance : InPlaceFnDef) (crc : U32FnDef) : Package :=
+    (next : ArrayFnDef) (advance : InPlaceFnDef) (tryFn : ArrayFnDef) (crc : U32FnDef) :
+    Package :=
   .ofKernels [
     (⟨"random", "xorshift32"⟩, [.ofU32 { (fnDefToU32 step) with name := "xorshift32_step" }]),
     (⟨"random", "chip_word"⟩, [.ofU32 { chipWord with name := "xorshift32_chip_word" },
@@ -1041,19 +1045,20 @@ def emittedPackage (step : FnDef) (chipWord state32 plusPlus starStar : U32FnDef
       .ofU32 { starStar with name := "xoshiro128ss_output" }]),
     (⟨"random", "xoshiro128_state"⟩, [.ofArray { next with name := "xoshiro128_next" },
       .ofInPlace { advance with name := "xoshiro128_advance" }]),
+    (⟨"random", "bounded_u32"⟩, [.ofArray { tryFn with name := "bounded_u32_try" }]),
     (⟨"checksum", "crc16_ccitt_false"⟩,
       [.ofU32 { crc with name := "crc16_ccitt_false_magic_id" }])]
 
 /-- The emitted package satisfies the layout rule, whatever the function bodies. -/
 theorem emittedPackage_layout (step : FnDef) (chipWord state32 plusPlus starStar : U32FnDef)
-    (next : ArrayFnDef) (advance : InPlaceFnDef) (crc : U32FnDef) :
-    Layout (emittedPackage step chipWord state32 plusPlus starStar next advance crc) := by
+    (next : ArrayFnDef) (advance : InPlaceFnDef) (tryFn : ArrayFnDef) (crc : U32FnDef) :
+    Layout (emittedPackage step chipWord state32 plusPlus starStar next advance tryFn crc) := by
   apply ofKernels_layout
   · simp only [List.map_cons, List.map_nil]
     decide
   · intro k hk
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
-    rcases hk with rfl | rfl | rfl | rfl | rfl <;>
+    rcases hk with rfl | rfl | rfl | rfl | rfl | rfl <;>
       simp only [List.map_cons, List.map_nil, KernelFn.ofU32, KernelFn.ofArray,
         KernelFn.ofInPlace] <;> decide
 
