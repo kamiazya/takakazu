@@ -45,6 +45,10 @@ example := @DeriveRayleigh.sky_wgsl_error_shared
 example := @DeriveRayleigh.sky_cpu_gpu_shared
 example := @DeriveRayleigh.skyProgram_ofIr
 example := @Binary32Real.Expr.AllowedLet.subst
+example := @Evidentc.Ir.FExpr.pow_evalWith_powTree
+example := @Evidentc.Ir.FExpr.powTree_four
+example := @Evidentc.Ir.FExpr.toRust_pow
+example := @Evidentc.Ir.FExpr.toWgsl_pow
 
 def claims : List Claim := [
   ⟨"real_model_equivalence", .proven, "DeriveRayleigh.sky_equiv",
@@ -53,8 +57,8 @@ def claims : List Claim := [
     "the equivalence is false without λ^4 ≠ 0 (λ = 0, k = 0, β = 1)"⟩,
   ⟨"lowering_preserves_real_semantics", .proven, "DeriveRayleigh.sky_lower_real",
     "read over ℝ without rounding, the emitted expression equals k/λ^4 with λ = nm/1000, k = 0.00124062"⟩,
-  ⟨"ir_denotes_f32_expression_rne", .proven, "DeriveRayleigh.sky_ir_eval",
-    "the f32 expression is translated to an f32 program of the shared IR (Evidentc.Ir.F32Program), whose semantics (Evidentc.Ir.F32Program.eval) is IEEE 754 binary32 with round-to-nearest-even on bit patterns (Evidentc.Binary32.rne); the program declares λ = wavelength_nm / 1000.0 once, as lambda_um, and reads it at each of the four uses of λ (DeriveRayleigh.skyProgram_eq); on every input bit pattern it returns the f32 expression read in Evidentc.Binary32.rne, one rounding per literal and per operation, and the same value as computing λ at each use, since Binary32.rne is a function of its operands"⟩,
+  ⟨"ir_denotes_f32_expression_rne", .proven, "DeriveRayleigh.sky_ir_eval, Evidentc.Ir.FExpr.pow_evalWith_powTree",
+    "the f32 expression is translated to an f32 program of the shared IR (Evidentc.Ir.F32Program), whose semantics (Evidentc.Ir.F32Program.eval) is IEEE 754 binary32 with round-to-nearest-even on bit patterns (Evidentc.Binary32.rne); the program declares λ = wavelength_nm / 1000.0 once, as lambda_um, and computes λ^4 as the IR's power lambda_um ^ 4 (DeriveRayleigh.skyProgram_eq), which means the product tree (lambda_um * lambda_um) * (lambda_um * lambda_um), three roundings (Evidentc.Ir.FExpr.pow_evalWith_powTree, Evidentc.Ir.FExpr.powTree_four), and which both lowerings write out as that tree (Evidentc.Ir.FExpr.toRust_pow, Evidentc.Ir.FExpr.toWgsl_pow); on every input bit pattern it returns the f32 expression read in Evidentc.Binary32.rne, one rounding per literal and per operation, and the same value as computing λ at each use, since Binary32.rne is a function of its operands"⟩,
   ⟨"rust_ast_denotes_f32_expression", .proven, "DeriveRayleigh.rustFnOf_evalF32, Evidentc.Ir.F32Program.toRust?_eval",
     "lowered through the shared IR and its checked Rust lowering, for every binary32 interface ops (Evidentc.Binary32Ops, Evidentc.Binary32.rne included), the Rust AST's f32 semantics returns the f32 expression read over ops, on every input"⟩,
   ⟨"wgsl_ast_denotes_f32_expression", .proven, "DeriveRayleigh.wgslFnOf_evalF32, Evidentc.Ir.F32Program.toWgsl?_eval, Evidentc.Ir.F32Program.toWgsl?_noConstArith",
@@ -91,6 +95,29 @@ def claims : List Claim := [
     "finite values at the 11 sampled wavelengths only"⟩
 ]
 
+/-- Claims about a hand-written reference, `0.00124062 / (x / 1000.0).powi(4)`, whose bits
+depend on the build profile: Rust leaves the precision of `f32::powi` unspecified, and an
+optimised build evaluates `powi` of a constant at compile time. One claim per build profile
+(`Evidentc.BuildProfileClaim`); `reference_cpu.rs` is the evidence, and `check.sh` checks the
+counts in the scopes. -/
+def buildProfileClaims : List BuildProfileClaim := [
+  { id := "powi_reference_bits_release", buildProfile := "release", status := .refuted,
+    evidence := "reference_cpu.rs (this experiment), run by check.sh: rustc -C opt-level=3 (the optimisation level of Cargo's release profile), rustc 1.97.1 on x86_64 Linux",
+    scope := "the generated rayleigh returns the bits of the hand-written reference 0.00124062 / (x / 1000.0).powi(4): refuted in this build, where they differ at 455 of the 1000 wavelengths 1, 2, ..., 1000 nm written as constants (the optimiser evaluates the reference's powi of a constant at compile time, computing λ^4 in f64 and rounding it to f32, instead of rounding each of the three f32 products); they are the same on every f32 input from 1 to 10^6 (166994945 inputs) read at run time" },
+  { id := "powi_reference_bits_debug", buildProfile := "debug", status := .tested,
+    evidence := "reference_cpu.rs (this experiment), run by check.sh: rustc -C opt-level=0 -C debug-assertions=on -C overflow-checks=on (the optimisation and checks of Cargo's dev profile), rustc 1.97.1 on x86_64 Linux",
+    scope := "the generated rayleigh returns the bits of the hand-written reference 0.00124062 / (x / 1000.0).powi(4) at the 1000 wavelengths 1, 2, ..., 1000 nm written as constants and on every f32 input from 1 to 10^6 (166994945 inputs) read at run time, in this build only; the standard library does not specify what powi computes" },
+  { id := "powi_reference_within_bound_release", buildProfile := "release", status := .tested,
+    evidence := "reference_cpu.rs (this experiment), run by check.sh: rustc -C opt-level=3, rustc 1.97.1 on x86_64 Linux",
+    scope := "the hand-written reference 0.00124062 / (x / 1000.0).powi(4), in this build, is finite and within the bound of bounded_numeric_error of k/λ^4 computed in f64 (plus 2^-49 for the f64 formula's own error) at the 1000 constant wavelengths 1, 2, ..., 1000 nm and on every f32 input from 1 to 10^6 read at run time" },
+  { id := "powi_reference_within_bound_debug", buildProfile := "debug", status := .tested,
+    evidence := "reference_cpu.rs (this experiment), run by check.sh: rustc -C opt-level=0 -C debug-assertions=on -C overflow-checks=on, rustc 1.97.1 on x86_64 Linux",
+    scope := "the hand-written reference 0.00124062 / (x / 1000.0).powi(4), in this build, is finite and within the bound of bounded_numeric_error of k/λ^4 computed in f64 (plus 2^-49 for the f64 formula's own error) at the 1000 constant wavelengths 1, 2, ..., 1000 nm and on every f32 input from 1 to 10^6 read at run time" }
+]
+
+-- Every claim id is used once, and each profile claim's id names its profile.
+#guard claimsWellFormed claims buildProfileClaims
+
 /-- The claims of the f32 example program (`DeriveRayleigh.f32Example`), a control: no bound
 on its error has been established, so a requirement of `bounded_numeric_error=proven` must
 fail for it. -/
@@ -124,11 +151,11 @@ def manifest (expr : String) : String :=
       ("discharged_by", Json.str "DeriveRayleigh.sky_nonzero from 0 < lam")] ++ "]"),
     ("lowering", Json.inlineObject [
       ("target", Json.str "f32"), ("lam", Json.str "wavelength_nm / 1000.0"),
-      ("k", Json.str "0.00124062"), ("pow4", Json.str "square twice"),
+      ("k", Json.str "0.00124062"), ("pow4", Json.str "the IR power lambda_um ^ 4, the product tree (lambda_um * lambda_um) * (lambda_um * lambda_um)"),
       ("shared", Json.str "lam computed once, as lambda_um; the squares are not shared"),
       ("reassociation", Json.str "none")]),
     ("expression", Json.str expr),
-    ("claims", claimsJson 1 claims)]
+    ("claims", claimsJsonWithBuildProfiles 1 claims buildProfileClaims)]
 
 def main (args : List String) : IO UInt32 := do
   let (r, w) ← match generatedAsts with
@@ -148,6 +175,6 @@ def main (args : List String) : IO UInt32 := do
     let lets := r.lets.map fun (n, e) => s!"let {n}: f32 = {e.print}; "
     IO.println (manifest (String.join lets ++ r.result.print)); pure 0
   -- spec: claim=level,claim=level  (level: proven | tested)
-  | ["check", spec] => runCheck claims spec
+  | ["check", spec] => runCheck (withBuildProfiles claims buildProfileClaims) spec
   | _ =>
     IO.eprintln "usage: generate (rust | wesl | manifest | check claim=level,... | f32-example (rust | wesl | check claim=level,...))"; pure 2

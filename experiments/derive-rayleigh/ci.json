@@ -4,6 +4,7 @@
     "binary32-real"
   ],
   "tools": [
-    "naga-cli"
+    "naga-cli",
+    "rust-toolchain"
   ]
 }

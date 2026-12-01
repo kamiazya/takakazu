@@ -14,6 +14,22 @@ A claim is one property of a generator's output, with:
 The status is the generator's record of the evidence, not a guarantee. A generator lists
 its claims and renders them into its manifest with `claimsJson`.
 
+A claim about code whose bits depend on the build profile is a `BuildProfileClaim`: a claim
+with the build profile it holds for, such as `release` or `debug`. Rust's `f32::powi`, for
+instance, has a precision that the standard library leaves unspecified, and an optimised build
+may evaluate `powi` of a constant at compile time in `f64` and round the result to `f32`, so a reference
+implementation that calls it has no single value: a comparison with it is a property of one
+build profile. Such a property is claimed once per build profile, each claim with its own id,
+which ends with `_` and the build profile (`BuildProfileClaim.idNamesBuildProfile`), and its
+own status, evidence and scope. Build-profile claims are listed in the manifest's `claims`
+array with the other claims, with the extra key `build_profile`
+(`claimsJsonWithBuildProfiles`), and the requirement checker reads them by id like every claim
+(`withBuildProfiles`). A requirement therefore names the build profile it needs:
+build-profile claims never meet or fail a requirement on any other id
+(`satisfied_withBuildProfiles`), so a property that holds in one build profile does not meet a
+requirement on the code in general. (A build profile is not a requirement profile, the list
+of requirements below.)
+
 The statuses, their order, how claims combine and the requirement check are the
 assurance model of evident-std (`EvidentStd.Assurance`). `Status` is its type. A
 manifest claim has no premises and no assumptions; `Claim.toStd` reads it as a claim of
@@ -55,9 +71,58 @@ def Claim.json (c : Claim) : String :=
   Json.inlineObject [("claim", Json.str c.id), ("status", Json.str c.status.text),
     ("evidence", Json.str c.evidence), ("scope", Json.str c.scope)]
 
+/-- A claim that holds for one build profile (for example `release` or `debug`) of the code
+it is about, for code whose bits depend on the build profile. Its id names the build profile
+(`BuildProfileClaim.idNamesBuildProfile`), so each build profile has its own claim. -/
+structure BuildProfileClaim extends Claim where
+  buildProfile : String
+
+/-- The id ends with `_` and the build profile, as in `matches_reference_release`. -/
+def BuildProfileClaim.idNamesBuildProfile (c : BuildProfileClaim) : Bool :=
+  c.id.endsWith ("_" ++ c.buildProfile)
+
+/-- One claim as an inline JSON object with the keys `claim`, `status`, `build_profile`,
+`evidence` and `scope`, in this order. -/
+def BuildProfileClaim.json (c : BuildProfileClaim) : String :=
+  Json.inlineObject [("claim", Json.str c.id), ("status", Json.str c.status.text),
+    ("build_profile", Json.str c.buildProfile), ("evidence", Json.str c.evidence),
+    ("scope", Json.str c.scope)]
+
 /-- The claims as a multi-line JSON array at nesting depth `depth`, one claim per line. -/
 def claimsJson (depth : Nat) (cs : List Claim) : String :=
   Json.arrayLines depth (cs.map Claim.json)
+
+/-- The claims, then the build-profile claims, as one multi-line JSON array at nesting depth
+`depth`, one claim per line. -/
+def claimsJsonWithBuildProfiles (depth : Nat) (cs : List Claim) (ps : List BuildProfileClaim) :
+    String :=
+  Json.arrayLines depth (cs.map Claim.json ++ ps.map BuildProfileClaim.json)
+
+/-- The claims and the build-profile claims, as the requirement checker reads them. -/
+def withBuildProfiles (cs : List Claim) (ps : List BuildProfileClaim) : List Claim :=
+  cs ++ ps.map BuildProfileClaim.toClaim
+
+/-- Every id of the claims and the build-profile claims is used once, and every build-profile
+claim has a non-empty build profile that its id names. The manifest functions do not check
+it; by convention each generator checks its claims with it (`#guard`). -/
+def claimsWellFormed (cs : List Claim) (ps : List BuildProfileClaim) : Bool :=
+  decide ((withBuildProfiles cs ps).map (·.id)).Nodup &&
+    ps.all (fun p => !p.buildProfile.isEmpty && p.idNamesBuildProfile)
+
+/-- Build-profile claims change no requirement on an id that none of them has: such a requirement is
+satisfied with them exactly when it is satisfied by the other claims alone. -/
+theorem satisfied_withBuildProfiles {cs : List Claim} {ps : List BuildProfileClaim}
+    {r : EvidentStd.Assurance.Requirement} (h : ∀ p ∈ ps, p.id ≠ r.claim) :
+    r.Satisfied ((withBuildProfiles cs ps).map Claim.toStd) ↔ r.Satisfied (cs.map Claim.toStd) := by
+  have hnone :
+      ((ps.map BuildProfileClaim.toClaim).map Claim.toStd).find? (·.id == r.claim) = none := by
+    rw [List.find?_eq_none]
+    intro c hc
+    simp only [List.map_map, List.mem_map, Function.comp_apply] at hc
+    obtain ⟨p, hp, rfl⟩ := hc
+    simpa [Claim.toStd] using h p hp
+  simp only [EvidentStd.Assurance.Requirement.Satisfied, withBuildProfiles, List.map_append,
+    List.find?_append, hnone, Option.or_none]
 
 /-! ## Requirements -/
 
@@ -167,3 +232,28 @@ open Evidentc in
   .ok ["b: required tested, actual refuted (sb)", "c: no such claim"]
 open Evidentc in
 #guard unmetRequirements [] "a=assumed" matches .error "unknown level assumed"
+-- One claim per build profile: the same comparison, met in one profile and refuted in the
+-- other, renders with its build profile, and the checker reads each by its own id. A
+-- requirement that names no build profile finds no claim.
+open Evidentc in
+private def profileClaimsExample : List BuildProfileClaim := [
+  { id := "c_release", status := .tested, evidence := "e", scope := "sr",
+    buildProfile := "release" },
+  { id := "c_debug", status := .refuted, evidence := "e", scope := "sd", buildProfile := "debug" }]
+open Evidentc in
+#guard profileClaimsExample.map BuildProfileClaim.json = [
+  "{\"claim\": \"c_release\", \"status\": \"tested\", \"build_profile\": \"release\", " ++
+    "\"evidence\": \"e\", \"scope\": \"sr\"}",
+  "{\"claim\": \"c_debug\", \"status\": \"refuted\", \"build_profile\": \"debug\", " ++
+    "\"evidence\": \"e\", \"scope\": \"sd\"}"]
+open Evidentc in
+#guard unmetRequirements (withBuildProfiles [⟨"a", .proven, "", "sa"⟩] profileClaimsExample)
+    "a=proven,c_release=tested,c_debug=tested,c=tested" matches
+  .ok ["c_debug: required tested, actual refuted (sd)", "c: no such claim"]
+open Evidentc in
+#guard claimsWellFormed [⟨"a", .proven, "", "sa"⟩] profileClaimsExample
+open Evidentc in
+#guard !claimsWellFormed [⟨"c_debug", .proven, "", "sa"⟩] profileClaimsExample
+open Evidentc in
+#guard !claimsWellFormed []
+  [{ id := "c_release", status := .tested, evidence := "e", scope := "s", buildProfile := "debug" }]

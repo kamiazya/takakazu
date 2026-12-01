@@ -37,3 +37,6 @@ import DeriveRayleigh
 #print axioms DeriveRayleigh.sky_cpu_gpu_shared
 #print axioms DeriveRayleigh.skyProgram_ofIr
 #print axioms Binary32Real.Expr.AllowedLet.subst
+#print axioms Evidentc.Ir.FExpr.pow_evalWith_powTree
+#print axioms Evidentc.Ir.FExpr.toRust_pow
+#print axioms Evidentc.Ir.FExpr.toWgsl_pow

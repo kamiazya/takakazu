@@ -11,8 +11,9 @@
 # the emitted WESL (through the shared checker), the same for an f32 example program of the
 # shared IR that uses every f32 construct (`generate f32-example`), the requirement checker
 # (`generate check`, and `generate f32-example check` for a control model with no error
-# bound), and edge_cpu.rs (sampled and edge inputs, and every f32 input from 1 to 10^6
-# against the proven error bound).
+# bound), edge_cpu.rs (sampled and edge inputs, and every f32 input from 1 to 10^6
+# against the proven error bound), and reference_cpu.rs (a hand-written powi reference,
+# built as a release and a debug build, one claim per build profile).
 #
 # Building the generator executable compiles the C code of every mathlib module it
 # imports; without a warm .lake directory this takes more than ten minutes.
@@ -96,8 +97,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 38 ]; then
-  echo "expected axiom reports for 38 theorems, got $reports" >&2
+if [ "$reports" -ne 41 ]; then
+  echo "expected axiom reports for 41 theorems, got $reports" >&2
   exit 1
 fi
 
@@ -116,19 +117,19 @@ bash "$checker" rust out out/rayleigh.rs
 step "naga validates the emitted WESL as WGSL (shared checker)"
 bash "$checker" wgsl out/rayleigh.wesl
 
-step "f32 example of the shared IR (+, -, *, /, literal, u32 to f32, u32 statements, f32 let): rustc and naga"
-# The Rayleigh function uses only *, / and literals; this program, lowered with the same
+step "f32 example of the shared IR (+, -, *, /, literal, u32 to f32, power, u32 statements, f32 let): rustc and naga"
+# The Rayleigh function uses only *, /, a power and literals; this program, lowered with the same
 # shared checked lowerings, covers the other f32 constructs (DeriveRayleigh/F32Example.lean).
 lake exe generate f32-example rust > out/f32_example.rs
 lake exe generate f32-example wesl > out/f32_example.wesl
 # The printed text must hold every construct, so a smaller example cannot pass unnoticed.
 for pattern in ') + (' ') - (' ') * (' ') / (' ' as f32)' 'let mut t = ' 't = t.wrapping_add(' \
-  '    let v: f32 = (t as f32) * (w);' ' - (v)'; do
+  '    let v: f32 = (t as f32) * (w);' ' - (v)' '(((v) * (v)) * (v)) + ('; do
   grep -qF -- "$pattern" out/f32_example.rs \
     || { echo "out/f32_example.rs does not contain: $pattern" >&2; exit 1; }
 done
 for pattern in ') + (' ') - (' ') * (' ') / (' '(f32(t))' '(f32(a >> 8u))' 'var t = ' 't = t + (' \
-  '    let v: f32 = (f32(t)) * (w);' ' - (v)'; do
+  '    let v: f32 = (f32(t)) * (w);' ' - (v)' '(((v) * (v)) * (v)) + ('; do
   grep -qF -- "$pattern" out/f32_example.wesl \
     || { echo "out/f32_example.wesl does not contain: $pattern" >&2; exit 1; }
 done
@@ -166,6 +167,23 @@ expect_unmet out/check_unmet.log 'finite_on_positive_inputs: required tested, ac
 expect_unmet out/check_control.log 'bounded_numeric_error: required proven, actual unknown' \
   f32-example check bounded_numeric_error=proven
 echo "generate check: bounded_numeric_error met for rayleigh, unmet for the control (exit code 1), as expected"
+# Claims per build profile: the debug claim is met, the release claim is refuted, and a
+# requirement that names no build profile finds no claim.
+lake exe generate check powi_reference_bits_debug=tested,powi_reference_within_bound_release=tested,powi_reference_within_bound_debug=tested
+expect_unmet out/check_release.log 'powi_reference_bits_release: required tested, actual refuted' \
+  check powi_reference_bits_debug=tested,powi_reference_bits_release=tested
+set +e
+lake exe generate check powi_reference_bits=tested > out/check_profile_free.log 2>&1
+rc=$?
+set -e
+cat out/check_profile_free.log
+if [ "$rc" -ne 1 ] || ! grep -qx '  powi_reference_bits: no such claim' out/check_profile_free.log; then
+  echo "a requirement without a build profile was not reported as 'no such claim' (exit code $rc)" >&2
+  exit 1
+fi
+grep -qF '"claim": "powi_reference_bits_release", "status": "refuted", "build_profile": "release"' out/manifest.json \
+  || { echo "out/manifest.json does not list powi_reference_bits_release with its build profile" >&2; exit 1; }
+echo "generate check: one claim per build profile, a requirement without one unmet, as expected"
 
 step "edge_cpu.rs: 11 visible wavelengths, edge inputs, every input from 1 to 10^6"
 rustc --edition=2021 -Dwarnings -O edge_cpu.rs -o out/edge_cpu
@@ -185,6 +203,35 @@ echo "edge min_subnormal: non-finite, as the refuted claim states"
 grep -qE '^exhaustive,count=166994945,over_bound=0,' out/edge_cpu.txt \
   || { echo "expected 166994945 inputs in [1, 10^6], none over the bound" >&2; exit 1; }
 echo "inputs 1 to 10^6: 166994945 / 166994945 within the proven bound"
+
+step "reference_cpu.rs: a powi reference in a release and a debug build"
+# The 1000 wavelengths 1, 2, ..., 1000 nm, written as constants.
+{
+  echo '{'
+  for nm in $(seq 1 1000); do
+    echo "    constants.add($nm.0, reference($nm.0), rayleigh::rayleigh($nm.0));"
+  done
+  echo '}'
+} > out/reference_constants.rs
+rustc --edition=2021 -Dwarnings -C opt-level=3 reference_cpu.rs -o out/reference_cpu_release
+rustc --edition=2021 -Dwarnings -C opt-level=0 -C debug-assertions=on -C overflow-checks=on \
+  reference_cpu.rs -o out/reference_cpu_debug
+for profile in release debug; do
+  ./out/reference_cpu_$profile | tee out/reference_cpu_$profile.txt
+  # Claims powi_reference_within_bound_<profile>, and the run-time half of
+  # powi_reference_bits_<profile>.
+  grep -qx 'runtime,count=166994945,differ=0,reference_over_bound=0' out/reference_cpu_$profile.txt \
+    || { echo "$profile: expected the same bits and the bound on every input from 1 to 10^6" >&2; exit 1; }
+done
+# Claim powi_reference_bits_release (refuted): 455 of the 1000 constants differ. The count
+# depends on rustc/LLVM and the target (pinned by ci.json's rust-toolchain, x86_64); when the
+# pin is raised, update this count and the claim's evidence and scope in Main.lean.
+grep -qx 'constants,count=1000,differ=455,reference_over_bound=0' out/reference_cpu_release.txt \
+  || { echo "release: expected 455 of 1000 constant wavelengths to differ, within the bound" >&2; exit 1; }
+# Claim powi_reference_bits_debug (tested): none of them differs.
+grep -qx 'constants,count=1000,differ=0,reference_over_bound=0' out/reference_cpu_debug.txt \
+  || { echo "debug: expected the same bits at the 1000 constant wavelengths" >&2; exit 1; }
+echo "powi reference: release differs at 455 / 1000 constants, debug at 0; both within the bound"
 
 current=""
 echo "All derive-rayleigh checks passed."
