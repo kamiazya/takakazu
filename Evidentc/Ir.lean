@@ -39,7 +39,8 @@ also be lowered to an update in place (`ArrayProgram.inPlaceChecked`).
 A program with an `f32` result (`F32Program`) has typed parameters (`Ty`: `u32` or
 `f32`), a body of `u32` statements as above, a list of `f32` declarations, and an `f32`
 result expression (`FExpr`): an `f32` variable, a decimal literal `m / 10 ^ e`, `a + b`,
-`a - b`, `a * b`, `a / b`, or the conversion of a `u32` expression to `f32`. An `f32`
+`a - b`, `a * b`, `a / b`, the conversion of a `u32` expression to `f32`, or `x ^ n`, an
+`f32` variable `x` raised to a constant natural number `n`. An `f32`
 variable is an `f32` parameter or a declaration. A declaration `(n, e)` binds `n`,
 immutably, to the value of `e`, which reads the `u32` variables after the statements, the
 `f32` parameters and the earlier declarations. The semantics evaluates each declaration once
@@ -54,6 +55,22 @@ IEEE 754 binary32 with round-to-nearest-even on bit patterns, where every operat
 every literal is rounded once. Not ℝ: a theorem about `F32Program.eval` is about binary32
 results, including rounding, overflow to infinity, NaN and signed zeros.
 `F32Program.checked` is the check before lowering (see there).
+
+## Powers
+
+`x ^ n`, for an `f32` variable `x` and a constant natural number `n`, is not one operation
+with its own rounding: it means a fixed tree of `*` (`powSq`, exponentiation by squaring,
+read from the most significant bit): `x ^ 1 = x`, `x ^ (2k) = x ^ k * x ^ k` and
+`x ^ (2k + 1) = x ^ (2k) * x` (`powSq_succ_succ`), so `x ^ 4 = (x * x) * (x * x)` and
+`x ^ 5 = ((x * x) * (x * x)) * x`, each product rounded once. `FExpr.powTree x n` is that
+tree as an expression without powers (`FExpr.powTree_four`, ...), and a power has the value of
+its tree over every binary32 interface (`FExpr.pow_evalWith_powTree`; for `x ^ 4`,
+`FExpr.pow_four_evalWith`). The Rust and WGSL lowerings of a power are the lowerings of its
+tree (`Ir.FExpr.toRust_pow`, `Ir.FExpr.toWgsl_pow`), so both targets round the same products
+as the IR; neither Rust's `f32::powi`, whose precision the standard library leaves
+unspecified, nor WGSL's `pow` is used. `F32Program.checked` admits `2 ≤ n ≤ 16` only: `x ^ 0`
+and `x ^ 1` are written `1.0` and `x`, and the printed tree has `n` leaves. A power of an
+arbitrary expression is written with a declaration: `let y = e; y ^ n`.
 
 This module depends on Lean core only.
 -/
@@ -494,6 +511,116 @@ def ArrayProgram.inPlaceUncheckedMessage : String :=
 
 /-! ## `f32` -/
 
+/-- `powSq` with an explicit bound `fuel` on the recursion depth; `powSq` passes `n`, which is
+enough. (Structural recursion on `fuel`, so that the kernel reduces it on literals.) -/
+def powSq.go {α : Type} (mul : α → α → α) (one x : α) : Nat → Nat → α
+  | 0, _ => one
+  | _ + 1, 0 => one
+  | _ + 1, 1 => x
+  | fuel + 1, n + 2 =>
+    if (n + 2) % 2 = 0 then
+      mul (powSq.go mul one x fuel ((n + 2) / 2)) (powSq.go mul one x fuel ((n + 2) / 2))
+    else mul (powSq.go mul one x fuel (n + 1)) x
+
+/-- `x ^ n` as a tree of `mul`, by squaring, read from the most significant bit of `n`:
+`x ^ 0 = one`, `x ^ 1 = x`, `x ^ (2k) = mul (x ^ k) (x ^ k)` for `k ≥ 1`, and
+`x ^ (2k + 1) = mul (x ^ (2k)) x` for `k ≥ 1` (`powSq_succ_succ`). Over expressions it
+builds the tree; over values it evaluates it.
+
+Mathlib has `npowRec` (`x ^ (n + 1) = x ^ n * x`), `npowRec'` (the same without the
+factor `1`) and `npowBinRec` (by squaring, from the least significant bit, starting from
+`1`); none is this tree, and Evidentc depends on Lean core only. -/
+def powSq {α : Type} (mul : α → α → α) (one x : α) (n : Nat) : α :=
+  powSq.go mul one x n n
+
+/-- The recursion depth does not matter once it is at least the exponent. -/
+theorem powSq.go_fuel {α : Type} (mul : α → α → α) (one x : α) :
+    ∀ f₁ f₂ n, n ≤ f₁ → n ≤ f₂ → powSq.go mul one x f₁ n = powSq.go mul one x f₂ n
+  | 0, 0, _, _, _ => rfl
+  | 0, _ + 1, n, h, _ => by cases Nat.le_zero.mp h; rfl
+  | _ + 1, 0, n, _, h => by cases Nat.le_zero.mp h; rfl
+  | _ + 1, _ + 1, 0, _, _ => rfl
+  | _ + 1, _ + 1, 1, _, _ => rfl
+  | f₁ + 1, f₂ + 1, n + 2, h₁, h₂ => by
+    simp only [powSq.go]
+    rw [powSq.go_fuel mul one x f₁ f₂ ((n + 2) / 2) (by omega) (by omega),
+      powSq.go_fuel mul one x f₁ f₂ (n + 1) (by omega) (by omega)]
+
+theorem powSq_zero {α : Type} (mul : α → α → α) (one x : α) : powSq mul one x 0 = one := rfl
+
+theorem powSq_one {α : Type} (mul : α → α → α) (one x : α) : powSq mul one x 1 = x := rfl
+
+/-- The tree of `powSq`, one level: squaring for an even exponent, one more factor `x` on the
+right for an odd one. -/
+theorem powSq_succ_succ {α : Type} (mul : α → α → α) (one x : α) (n : Nat) :
+    powSq mul one x (n + 2) =
+      if (n + 2) % 2 = 0 then
+        mul (powSq mul one x ((n + 2) / 2)) (powSq mul one x ((n + 2) / 2))
+      else mul (powSq mul one x (n + 1)) x := by
+  simp only [powSq, powSq.go]
+  rw [powSq.go_fuel mul one x (n + 1) ((n + 2) / 2) ((n + 2) / 2) (by omega) (by omega),
+    powSq.go_fuel mul one x (n + 1) (n + 1) (n + 1) (by omega) (by omega)]
+
+/-- A property of `x` that every `mul` keeps holds of `x ^ n` for `n ≥ 1`, whose tree does not
+contain `one`. -/
+theorem powSq_induction {α : Type} (mul : α → α → α) (one x : α) (P : α → Prop) (hx : P x)
+    (hmul : ∀ a b, P a → P b → P (mul a b)) (n : Nat) (hn : 1 ≤ n) : P (powSq mul one x n) := by
+  suffices ∀ fuel n, 1 ≤ n → n ≤ fuel → P (powSq.go mul one x fuel n) from this n n hn (Nat.le_refl n)
+  intro fuel
+  induction fuel with
+  | zero => intro n h₁ h₂; omega
+  | succ fuel ih =>
+    intro n h₁ h₂
+    match n, h₁ with
+    | 1, _ => exact hx
+    | n + 2, _ =>
+      simp only [powSq.go]
+      split
+      · exact hmul _ _ (ih _ (by omega) (by omega)) (ih _ (by omega) (by omega))
+      · exact hmul _ _ (ih _ (by omega) (by omega)) hx
+
+/-- A map `f` that takes `mul` to `mul'` on the products of the tree (those of values with
+the property `P`, which `x` has and `mul` keeps) takes `x ^ n` to `f x ^ n`, the same tree. -/
+theorem powSq_map {α β : Type} (mul : α → α → α) (mul' : β → β → β) (f : α → β) (one x : α)
+    (P : α → Prop) (hx : P x) (hmul : ∀ a b, P a → P b → P (mul a b))
+    (hf : ∀ a b, P a → P b → f (mul a b) = mul' (f a) (f b)) (n : Nat) :
+    f (powSq mul one x n) = powSq mul' (f one) (f x) n := by
+  suffices ∀ fuel n, n ≤ fuel →
+      f (powSq.go mul one x fuel n) = powSq.go mul' (f one) (f x) fuel n from
+    this n n (Nat.le_refl n)
+  intro fuel
+  induction fuel with
+  | zero => intro n _; rfl
+  | succ fuel ih =>
+    intro n hn
+    match n with
+    | 0 | 1 => rfl
+    | n + 2 =>
+      have hP : ∀ k, 1 ≤ k → k ≤ fuel → P (powSq.go mul one x fuel k) := fun k h₁ h₂ => by
+        have := powSq_induction mul one x P hx hmul k h₁
+        rwa [powSq, powSq.go_fuel mul one x k fuel k (Nat.le_refl k) h₂] at this
+      simp only [powSq.go]
+      split
+      · rw [hf _ _ (hP _ (by omega) (by omega)) (hP _ (by omega) (by omega)), ih _ (by omega)]
+      · rw [hf _ _ (hP _ (by omega) (by omega)) hx, ih _ (by omega)]
+
+/-- The product of two optional values, `none` if either is `none`. -/
+def optMul {F : Type} (mul : F → F → F) (a b : Option F) : Option F := do
+  pure (mul (← a) (← b))
+
+/-- The tree over optional values: `none` if `x` is `none` (and `n ≥ 1`), else the tree over
+the value. -/
+theorem powSq_optMul {F : Type} (mul : F → F → F) (one : F) (x : Option F) (n : Nat)
+    (hn : 1 ≤ n) :
+    powSq (optMul mul) (some one) x n = x.map (powSq mul one · n) := by
+  cases x with
+  | none =>
+    exact powSq_induction (optMul mul) (some one) none (· = none) rfl
+      (fun a b ha _ => by simp [optMul, ha]) n hn
+  | some v =>
+    exact (powSq_map mul (optMul mul) some one v (fun _ => True) trivial (fun _ _ _ _ => trivial)
+      (fun _ _ _ _ => rfl) n).symm
+
 inductive Ty where
   | u32
   | f32
@@ -512,6 +639,9 @@ inductive FExpr where
   | div (a b : FExpr)
   /-- The `u32` value of `a` converted to `f32`. -/
   | ofU32 (a : Expr)
+  /-- `x ^ n` for the `f32` variable `x`: the tree of `*` of `powSq`, each product rounded
+  once. -/
+  | pow (x : String) (n : Nat)
   deriving Repr, DecidableEq
 
 structure F32Program where
@@ -521,6 +651,26 @@ structure F32Program where
   decls : List (String × FExpr)
   result : FExpr
   deriving Repr, DecidableEq
+
+/-- The explicit product tree of `x ^ n`, an expression without powers: the tree of `powSq`
+with `*` at each node, the variable `x` at each leaf, and the literal `1.0` for `n = 0`.
+`x ^ n` means this tree (`FExpr.pow_evalWith_powTree`), and both lowerings print it
+(`Ir.FExpr.toRust_pow`, `Ir.FExpr.toWgsl_pow`). -/
+def FExpr.powTree (x : String) (n : Nat) : FExpr :=
+  powSq .mul (.lit 1 0) (.var x) n
+
+theorem FExpr.powTree_two (x : String) : FExpr.powTree x 2 = .mul (.var x) (.var x) := rfl
+
+theorem FExpr.powTree_three (x : String) :
+    FExpr.powTree x 3 = .mul (.mul (.var x) (.var x)) (.var x) := rfl
+
+/-- `x ^ 4 = (x * x) * (x * x)`: three products, the square computed twice. -/
+theorem FExpr.powTree_four (x : String) :
+    FExpr.powTree x 4 = .mul (.mul (.var x) (.var x)) (.mul (.var x) (.var x)) := rfl
+
+theorem FExpr.powTree_five (x : String) :
+    FExpr.powTree x 5 = .mul (.mul (.mul (.var x) (.var x)) (.mul (.var x) (.var x))) (.var x) :=
+  rfl
 
 section F32
 
@@ -536,6 +686,7 @@ def FExpr.evalWith (env : Env) (fenv : List (String × F)) : FExpr → Option F
   | .mul a b => do pure (ops.mul (← a.evalWith env fenv) (← b.evalWith env fenv))
   | .div a b => do pure (ops.div (← a.evalWith env fenv) (← b.evalWith env fenv))
   | .ofU32 a => do pure (ops.ofU32 (← a.eval env))
+  | .pow x n => do pure (powSq ops.mul (ops.ofDecimal 1 0) (← fenv.lookup x) n)
 
 /-- The environments at the start of the body: each `u32` parameter bound, immutably, to
 its argument (`.inl`), and each `f32` parameter to its argument (`.inr`). An argument of
@@ -565,6 +716,27 @@ def F32Program.evalWith (p : F32Program) (args : List (BitVec 32 ⊕ F)) : Optio
     p.result.evalWith ops env fenv
   else none
 
+/-- A power means its explicit product tree, over every binary32 interface: for `n ≥ 1`,
+`x ^ n` has the value of `FExpr.powTree x n`, with each product rounded once by `ops.mul`.
+(`x ^ 0` is `1.0` once `x` is bound; `FExpr.checked` admits `2 ≤ n ≤ 16` only.) -/
+theorem FExpr.pow_evalWith_powTree (env : Env) (fenv : List (String × F)) (x : String)
+    (n : Nat) (hn : 1 ≤ n) :
+    (FExpr.pow x n).evalWith ops env fenv = (FExpr.powTree x n).evalWith ops env fenv := by
+  have hone : (FExpr.lit 1 0).evalWith ops env fenv = some (ops.ofDecimal 1 0) := rfl
+  rw [FExpr.powTree, powSq_map _ (optMul ops.mul) (FExpr.evalWith ops env fenv) _ _
+    (fun _ => True) trivial (fun _ _ _ _ => trivial) (fun _ _ _ _ => rfl), hone,
+    powSq_optMul _ _ _ _ hn]
+  simp only [FExpr.evalWith]
+  cases fenv.lookup x <;> rfl
+
+/-- The value of `x ^ 4` over every binary32 interface: `(x * x) * (x * x)`, three roundings
+by `ops.mul`; none if `x` is unbound. -/
+theorem FExpr.pow_four_evalWith (env : Env) (fenv : List (String × F)) (x : String) :
+    (FExpr.pow x 4).evalWith ops env fenv =
+      (fenv.lookup x).map fun v => ops.mul (ops.mul v v) (ops.mul v v) := by
+  simp only [FExpr.evalWith]
+  cases fenv.lookup x <;> rfl
+
 end F32
 
 /-- The value the program returns on `args` (`u32` arguments and `f32` bit patterns), in
@@ -579,22 +751,26 @@ def FExpr.hasVar : FExpr → Bool
   | .lit _ _ => false
   | .add a b | .sub a b | .mul a b | .div a b => a.hasVar || b.hasVar
   | .ofU32 a => a.hasVar
+  | .pow _ n => n != 0
 
 /-- Every literal is `Binary32.literalOk`; every `+`, `-`, `*` and `/` has an operand that
 reads a variable; the operand of every conversion reads a variable and is
-`Expr.checked`.
+`Expr.checked`; the exponent of every power is between 2 and 16.
 
 The literal bound keeps every literal finite in every rounding direction and within the
 20 significant digits that WGSL keeps. The rule on operands keeps every `f32` operation and
 conversion out of WGSL's const-expressions, which WGSL evaluates before the shader runs,
 in `AbstractFloat` (binary64) when every operand is a literal, and where an overflow is a
 shader-creation error; it also keeps the operand of a conversion from being an integer
-literal, whose type Rust infers as `i32`. -/
+literal, whose type Rust infers as `i32`. The tree of a power with `n ≥ 1` reads `x` at each
+leaf, so each of its products reads a variable too; `x ^ 0` and `x ^ 1` are written `1.0`
+and `x` instead, and the bound 16 bounds the printed tree, which has `n` leaves. -/
 def FExpr.checked : FExpr → Bool
   | .var _ => true
   | .lit m e => Binary32.literalOk m e
   | .add a b | .sub a b | .mul a b | .div a b => (a.hasVar || b.hasVar) && a.checked && b.checked
   | .ofU32 a => a.hasVar && a.checked
+  | .pow _ n => decide (2 ≤ n) && decide (n ≤ 16)
 
 /-- The names of the `f32` parameters. -/
 def F32Program.f32Params (p : F32Program) : List String :=
@@ -618,6 +794,7 @@ def FExpr.reads (n : String) : FExpr → Bool
   | .var m => m == n
   | .lit _ _ | .ofU32 _ => false
   | .add a b | .sub a b | .mul a b | .div a b => a.reads n || b.reads n
+  | .pow m k => m == n && k != 0
 
 /-- Every declaration of `ds` is read by a later declaration or by the result `r`. -/
 def declsRead (r : FExpr) : List (String × FExpr) → Bool
@@ -669,7 +846,8 @@ theorem F32Program.checked_result {p : F32Program} (h : p.checked = true) :
 def F32Program.uncheckedMessage : String :=
   Program.uncheckedMessage ++ ", or an f32 literal has more than 20 digits or exceeds the " ++
   "largest finite f32, or an f32 +, -, *, / has no variable in either operand, or a " ++
-  "conversion to f32 has no variable, or a statement names an f32 parameter, or an f32 " ++
+  "conversion to f32 has no variable, or the exponent of a power is not between 2 and 16, " ++
+  "or a statement names an f32 parameter, or an f32 " ++
   "declaration names a parameter, a u32 statement or another f32 declaration, or an f32 " ++
   "declaration is read by neither a later declaration nor the result"
 
@@ -716,5 +894,25 @@ def F32Program.uncheckedMessage : String :=
 -- Predeclared WGSL identifiers are refused as names of parameters and declarations.
 #guard (F32Program.mk [("f32", .f32)] [] [] (.var "f32")).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [("select", .var "w")] (.var "select")).checked = false
+-- Powers: the tree of `powSq`.
+#guard powSq (fun a b => s!"({a} * {b})") "1" "x" 4 = "((x * x) * (x * x))"
+#guard powSq (fun a b => s!"({a} * {b})") "1" "x" 5 = "(((x * x) * (x * x)) * x)"
+#guard powSq (fun a b => s!"({a} * {b})") "1" "x" 7 = "((((x * x) * x) * ((x * x) * x)) * x)"
+#guard powSq (fun a b => s!"({a} * {b})") "1" "x" 1 = "x"
+#guard powSq (fun a b => s!"({a} * {b})") "1" "x" 0 = "1"
+-- `x ^ 4` is `(x * x) * (x * x)` in binary32: 1.1 ^ 4 (0x3F8CCCCD), as the explicit tree.
+#guard (F32Program.mk [("x", .f32)] [] [] (.pow "x" 4)).eval [.inr 0x3F8CCCCD] =
+  (F32Program.mk [("x", .f32)] [] [] (.mul (.mul (.var "x") (.var "x"))
+    (.mul (.var "x") (.var "x")))).eval [.inr 0x3F8CCCCD]
+#guard (F32Program.mk [("x", .f32)] [] [] (.pow "x" 3)).eval [.inr 0x40000000] = some 0x41000000
+#guard (F32Program.mk [("x", .f32)] [] [] (.pow "y" 3)).eval [.inr 0x40000000] = none
+#guard (F32Program.mk [("x", .f32)] [] [] (.pow "x" 2)).checked = true
+#guard (F32Program.mk [("x", .f32)] [] [] (.pow "x" 16)).checked = true
+#guard (F32Program.mk [("x", .f32)] [] [] (.pow "x" 1)).checked = false
+#guard (F32Program.mk [("x", .f32)] [] [] (.pow "x" 0)).checked = false
+#guard (F32Program.mk [("x", .f32)] [] [] (.pow "x" 17)).checked = false
+-- A declaration read only by a power is read.
+#guard (F32Program.mk [("w", .f32)] [] [("y", .div (.var "w") (.lit 10000 1))]
+  (.pow "y" 4)).checked = true
 
 end Evidentc.Ir
