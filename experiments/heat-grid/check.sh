@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Run the checks of the heat-grid experiment.
+# Exit code 0 means every check passed. On the first failure, print which check failed
+# and exit with a nonzero code.
+#
+# Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
+# evident-std and the shared evidentc library each on its own, proofs, axioms of the
+# theorems (none may trust Lean.ofReduceBool); then, for the default parameters with held
+# ends and with reflecting ends, code generation (rust, wesl, vectors, manifest) under the
+# requirement stability=proven, rustc on the emitted Rust and naga on the emitted WESL
+# (through the shared checker), the Lean reference vectors against a Python implementation,
+# and the emitted Rust functions against the reference vectors; last, the refusal: with a
+# step size that violates the side condition 2p <= 2^s, the generator must print nothing and
+# exit with 1 when stability=proven is required, and must still generate without the
+# requirement.
+#
+# Usage: bash experiments/heat-grid/check.sh
+set -euo pipefail
+
+case "${1:-}" in
+  "") ;;
+  *) echo "usage: check.sh" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+if [ -d "$HOME/.elan/bin" ]; then
+  export PATH="$HOME/.elan/bin:$PATH"
+fi
+
+current=""
+on_exit() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL: ${current:-setup} (exit code $status)" >&2
+  fi
+}
+trap on_exit EXIT
+
+step() {
+  current="$1"
+  echo "==> $1"
+}
+
+# rustc and naga are required too; the self-test of the shared checker, the first step,
+# fails with exit code 127 if either is missing.
+for tool in lake python3; do
+  command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
+done
+
+checker=../../scripts/check-generated.sh
+
+step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
+bash "$checker" self-test out/check-generated-self-test
+
+step "lake build of evident-std alone (std/, Lean core only)"
+(cd ../../std && lake build)
+
+step "lake build of the shared evidentc library alone (repository root, no mathlib)"
+(cd ../.. && lake build)
+
+step "lake build (checks the proofs, and that the default step size meets the side condition)"
+lake build
+
+step "axioms of the theorems"
+axioms=$(lake env lean Axioms.lean)
+echo "$axioms"
+if echo "$axioms" | grep -q sorryAx; then
+  echo "a theorem depends on sorryAx" >&2
+  exit 1
+fi
+allowed='propext|Classical.choice|Quot.sound'
+unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
+if [ -n "$unexpected" ]; then
+  echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
+  exit 1
+fi
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 30 ]; then
+  echo "expected axiom reports for 30 theorems" >&2
+  exit 1
+fi
+
+require=stability=proven,program_matches_reference=proven,rust_ast_denotes_model=proven,wgsl_ast_denotes_model=proven
+for boundary in held reflecting; do
+  dir=out/$boundary
+  gen=(lake exe generate --boundary "$boundary" --require "$require")
+
+  step "code generation, $boundary ends (rust, wesl, vectors, manifest; requires $require)"
+  mkdir -p "$dir"
+  "${gen[@]}" rust > "$dir/heat_grid.rs"
+  "${gen[@]}" wesl > "$dir/heat_grid.wesl"
+  "${gen[@]}" vectors > "$dir/vectors.txt"
+  "${gen[@]}" manifest > "$dir/manifest.json"
+  for f in "$dir/heat_grid.rs" "$dir/heat_grid.wesl" "$dir/vectors.txt" "$dir/manifest.json"; do
+    [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+  done
+
+  step "rustc compiles the emitted Rust, $boundary ends (shared checker, full library build)"
+  bash "$checker" rust "$dir" "$dir/heat_grid.rs"
+
+  step "naga validates the emitted WESL as WGSL, $boundary ends (shared checker)"
+  bash "$checker" wgsl "$dir/heat_grid.wesl"
+
+  step "Lean reference vectors against a Python implementation, $boundary ends"
+  python3 check_vectors.py "$dir/vectors.txt"
+
+  step "emitted Rust against the Lean reference vectors, $boundary ends"
+  rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern heat_grid="$dir/libheat_grid.rlib" \
+    -o "$dir/vectors_cpu"
+  "./$dir/vectors_cpu" "$dir/vectors.txt"
+done
+
+step "the generator refuses a step size that violates 2p <= 2^s when stability=proven is required"
+# expect_refusal ARGS...: exit code exactly 1, nothing on standard output, and the unmet
+# requirement stability on standard error. This asserts an expected failure; it does not
+# turn an unmet requirement into a pass.
+expect_refusal() {
+  set +e
+  lake exe generate "$@" > out/refusal.out 2> out/refusal.err
+  local rc=$?
+  set -e
+  cat out/refusal.err
+  if [ "$rc" -ne 1 ] || [ -s out/refusal.out ] \
+    || ! grep -q '^  stability: required proven, actual refuted' out/refusal.err; then
+    echo "generate $* did not refuse with exit code 1 and the unmet claim stability (exit code $rc)" >&2
+    exit 1
+  fi
+}
+# p = 9, s = 4 (2p = 18 > 16), the step size of HeatGrid.violating_example; and p = 129,
+# s = 8 (2p = 258 > 256), one above the largest step size that meets the side condition.
+expect_refusal --p 9 --s 4 --require stability=proven rust
+expect_refusal --p 129 --require stability=proven wesl
+expect_refusal --p 129 --boundary reflecting check stability=proven
+# Controls: the largest step size that meets the side condition (p = 128, 2p = 2^s) is
+# accepted, and the violating one generates when nothing is required, so the refusal above
+# comes from the requirement.
+lake exe generate --p 128 --require stability=proven rust > out/edge.rs
+[ -s out/edge.rs ] || { echo "p = 128 generated nothing" >&2; exit 1; }
+lake exe generate --p 129 rust > out/violating.rs
+[ -s out/violating.rs ] || { echo "p = 129 without a requirement generated nothing" >&2; exit 1; }
+echo "refusal: p = 9, s = 4 and p = 129, s = 8 refused under stability=proven; p = 128 accepted"
+
+current=""
+echo "All heat-grid checks passed."

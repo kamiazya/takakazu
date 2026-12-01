@@ -20,7 +20,14 @@ pollster = "=1.0.3"
 # Builds the binary rayleigh (src/bin/rayleigh.rs), which compiles in the Rust function that
 # experiments/derive-rayleigh generates into its out/ directory; run-rayleigh.sh runs it.
 rayleigh = []
+# Builds the binary heat (src/bin/heat.rs), which compiles in the Rust functions that
+# experiments/heat-grid generates into its out/ directory; run-heat.sh runs it.
+heat = []
 
 [[bin]]
 name = "rayleigh"
 required-features = ["rayleigh"]
+
+[[bin]]
+name = "heat"
+required-features = ["heat"]

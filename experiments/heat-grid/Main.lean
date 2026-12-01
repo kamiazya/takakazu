@@ -1,0 +1,243 @@
+import HeatGrid
+import Evidentc
+
+/-!
+Generator. The Rust and WESL functions are printed from the ASTs that the checked lowerings
+of the evidentc library produce from the straight-line program `HeatGrid.program P`, where
+`P` is `HeatGrid.defaultParams` unless options change it. Test vectors are computed from the
+reference `HeatGrid.next`. The manifest lists the claims about the generated code for `P`;
+it has no layer fingerprints.
+
+Usage:
+
+```
+generate [--n N] [--p P] [--s S] [--boundary held|reflecting] [--require SPEC]
+  (rust | wesl | vectors | manifest | check SPEC)
+```
+
+`SPEC` is `claim=level,claim=level` (level `proven` or `tested`). With `--require`, the
+generator prints nothing and exits with 1 when the claims for `P` do not meet `SPEC`: for
+example `--require stability=proven` refuses a step size with `2p > 2^s`, because the claim
+`stability` is proven only under that side condition. Parameters outside the model
+(`n = 0`, `n > HeatGrid.maxCells`, `s ≥ 32`) exit with 2.
+-/
+
+open HeatGrid Evidentc
+
+/-- The parameters for which check.sh runs the tests (rustc, naga, the Python
+implementation, the compiled Rust against the vectors). Claims of status tested hold for
+these only. -/
+def testedParams : List Params := [defaultParams, { defaultParams with boundary := .reflecting }]
+
+def HeatGrid.Params.describe (P : Params) : String :=
+  s!"{P.n} cells, r = p / 2^s with p = {P.p}, s = {P.s}, boundary rule {P.boundary.text}"
+
+def boundaryText : Boundary → String
+  | .held => "held (Dirichlet): the end cells u[0] and u[n-1] keep their values; every other cell is updated with its two neighbours"
+  | .reflecting => "reflecting (zero flux): every cell is updated, and the missing neighbour of an end cell is the cell itself (u[-1] = u[0], u[n] = u[n-1])"
+
+def formula (P : Params) : String :=
+  s!"u'[i] = (u[i-1] * {P.p} + u[i] * (2^{P.s} - 2 * {P.p}) + u[i+1] * {P.p}) >> {P.s} on u32 cells, with wrapping + and * (modulo 2^32) and a logical shift"
+
+/-- A state of one cell of value 1 at cell `c` and 0 elsewhere. -/
+def spike (P : Params) (c : Nat) : List (BitVec 32) :=
+  (List.range P.n).map fun i => if i = c then 1 else 0
+
+/-- For a step size that violates the side condition: the first updated cell `c` where one
+step on `spike P c` leaves a cell above 1, with that state after the step. The spike lies in
+`[0, 1]`, and `1 < 2^(32 - s)`. -/
+def counterexample (P : Params) : Option (Nat × List (BitVec 32)) :=
+  (List.range P.n).findSome? fun c =>
+    let v := next P (spike P c)
+    if (stencil P c).isSome && v.any (·.toNat > 1) then some (c, v) else none
+
+-- Evidence names below must exist; the build fails if a theorem is renamed or removed.
+example := @program_eval
+example := @names_nodup
+example := @cellNext_toNat
+example := @maxPrinciple
+example := @maxPrinciple_steps
+example := @violating_example
+example := @stepRust_eval
+example := @stepWgsl_eval
+example := @advanceRust_run
+example := @advanceWgsl_run
+example := @defaultParams_stable
+example := @default_lowerings
+example := @Evidentc.Ir.ArrayProgram.toRust?_eval
+example := @Evidentc.Ir.ArrayProgram.toRustInPlace?_run
+example := @Evidentc.Ir.ArrayProgram.toWgsl?_eval
+example := @Evidentc.Ir.ArrayProgram.toWgslInPlace?_run
+example := @Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith
+example := @Evidentc.Ir.ArrayProgram.toWgslInPlace?_noConstArith
+
+/-- The states of the test vectors: edge cases, then states spread by a xorshift32
+sequence, half with every cell below `2^(32 - s)` (where the stability theorems apply) and
+half with arbitrary words (where the step wraps). -/
+def vectorStates (P : Params) : List (List (BitVec 32)) :=
+  let top : BitVec 32 := BitVec.ofNat 32 (2 ^ (32 - P.s) - 1)
+  let const (v : BitVec 32) := List.replicate P.n v
+  let alt := (List.range P.n).map fun i => if i % 2 = 0 then top else 0
+  let edges := [const 0, const top, const 0xffffffff, alt] ++ (List.range P.n).map (spike P)
+  let next32 (x : BitVec 32) : BitVec 32 :=
+    let x := x ^^^ (x <<< 13); let x := x ^^^ (x >>> 17); x ^^^ (x <<< 5)
+  let rec words : Nat → BitVec 32 → List (BitVec 32) × BitVec 32
+    | 0, x => ([], x)
+    | k + 1, x => let y := next32 x; let (ws, z) := words k y; (y :: ws, z)
+  let rec go : Nat → Bool → BitVec 32 → List (List (BitVec 32))
+    | 0, _, _ => []
+    | k + 1, inRange, x =>
+      let (ws, z) := words P.n x
+      (if inRange then ws.map (fun w : BitVec 32 => w >>> P.s) else ws) :: go k (!inRange) z
+  edges ++ go 1000 true 0x2545F491
+
+/-- The claim `stability` for `P`: proven when the generator finds `2p ≤ 2^s`, refuted by a
+counterexample that the generator evaluates when it does not, and unknown when no
+counterexample of that form exists (for example with held ends and fewer than 3 cells,
+where no cell is updated). -/
+def stabilityClaim (P : Params) : Claim :=
+  if P.stable then
+    ⟨"stability", .proven,
+      s!"HeatGrid.maxPrinciple, HeatGrid.maxPrinciple_steps, HeatGrid.cellNext_toNat; their side condition 2p ≤ 2^s (here 2 * {P.p} ≤ 2^{P.s}) and s < 32 were checked by the generator",
+      s!"for every m ≤ M < 2^(32 - s) = 2^{32 - P.s} and every state of {P.n} u32 cells that all lie in [m, M], every cell after one step, and after any number of steps, lies in [m, M] (the discrete maximum principle; the cells therefore never leave the range), and every step equals the exact step over the naturals, (p * u[i-1] + (2^s - 2p) * u[i] + p * u[i+1]) / 2^s rounded down, with no wraparound. Says nothing about states with a cell of 2^(32 - s) or more"⟩
+  else
+    match counterexample P with
+    | some (c, v) =>
+      ⟨"stability", .refuted,
+        s!"the generator evaluated HeatGrid.next (compiled code, not checked by the Lean kernel) on the state with 1 at cell {c} and 0 elsewhere (all cells in [0, 1], below 2^(32 - s)); the side condition 2p ≤ 2^s fails (2 * {P.p} > 2^{P.s}); HeatGrid.violating_example proves such a failure for p = 9, s = 4",
+        s!"the next state is {v.map (·.toNat)}, with a cell above 1, the largest old cell: the discrete maximum principle fails for this step size"⟩
+    | none =>
+      ⟨"stability", .unknown,
+        s!"none: the side condition 2p ≤ 2^s of HeatGrid.maxPrinciple fails (2 * {P.p} > 2^{P.s}), and no single-cell counterexample was found",
+        "the discrete maximum principle is neither proven nor refuted for this step size"⟩
+
+def claims (P : Params) : List Claim :=
+  let tested := testedParams.contains P
+  let testedOr (c : Claim) : Claim :=
+    if tested then c else
+      ⟨c.id, .unknown, "none: check.sh tests other parameters (HeatGrid.defaultParams with held and with reflecting ends)", "not tested for these parameters"⟩
+  [
+  ⟨"program_matches_reference", .proven, "HeatGrid.program_eval (with HeatGrid.names_nodup)",
+    s!"the straight-line program HeatGrid.program P returns the {P.n} cells of HeatGrid.next P u on every state u of {P.n} u32 cells, for every P with at most {maxCells} cells; HeatGrid.next is the step {formula P}, with the boundary rule {P.boundary.text}"⟩,
+  stabilityClaim P,
+  ⟨"stability_condition_needed", .proven, "HeatGrid.violating_example (decide)",
+    "with 8 cells, held ends, p = 9 and s = 4 (2p = 18 > 16), the state with 1 at cell 3 and 0 elsewhere becomes 0x0FFFFFFF at cell 3 after one step: without the side condition, the maximum principle fails even for cells far below 2^(32 - s). Only this step size is proven to fail; for others the claim stability records what the generator found"⟩,
+  ⟨"rust_lowering_exact", .proven, "Evidentc.Ir.ArrayProgram.toRust?_eval, Evidentc.Ir.ArrayProgram.toRustInPlace?_run",
+    "whenever the checked lowerings succeed, the Rust function that returns [u32; N] returns the words the program returns on every list of arguments, and the Rust function that updates &mut [u32; N] leaves in the array the words the program returns on the words of the array; the generator refuses a program that fails the checks"⟩,
+  ⟨"wgsl_lowering_exact", .proven, "Evidentc.Ir.ArrayProgram.toWgsl?_eval, Evidentc.Ir.ArrayProgram.toWgslInPlace?_run, Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith, Evidentc.Ir.ArrayProgram.toWgslInPlace?_noConstArith",
+    "whenever the checked lowerings succeed, the WGSL function that returns array<u32, N> returns the words the program returns on every list of arguments, and the WGSL function that updates the array behind ptr<function, array<u32, N>> leaves in it the words the program returns on its words; every + and * has an operand that reads a variable, so none is a const-expression"⟩,
+  ⟨"rust_ast_denotes_model", .proven, "HeatGrid.stepRust_eval, HeatGrid.advanceRust_run",
+    s!"the Rust AST of heat_step returns the cells of HeatGrid.next P u on every state u of {P.n} cells under Evidentc.Rust.ArrayFnDef.eval, and the Rust AST of heat_advance leaves them in the array under Evidentc.Rust.InPlaceFnDef.run"⟩,
+  ⟨"wgsl_ast_denotes_model", .proven, "HeatGrid.stepWgsl_eval, HeatGrid.advanceWgsl_run",
+    s!"the WGSL AST of heat_step returns the cells of HeatGrid.next P u on every state u of {P.n} cells under Evidentc.Wgsl.ArrayFnDef.eval, and the WGSL AST of heat_advance leaves them in the array behind its pointer under Evidentc.Wgsl.InPlaceFnDef.run"⟩,
+  ⟨"rust_semantics_faithful", .assumed, "Rust reference (Array expressions, Array and slice indexing expressions, Assignment expressions) and the documentation of the u32 methods of the Rust standard library",
+    "Evidentc.Rust.ArrayFnDef.eval and Evidentc.Rust.InPlaceFnDef.run agree with rustc on the emitted subset: u32 parameters, u32 literals, the u32 methods wrapping_add and wrapping_mul (modulo 2^32) on a receiver that reads a variable, >> by a literal below 32 (logical shift), an array expression of u32 values as the tail expression of a function returning [u32; N], and, in place, a parameter &mut [u32; N], let bindings of its words read with literal indices below N, and the store *state = [...] of the whole array"⟩,
+  ⟨"rust_printer_faithful", .assumed, "none: Evidentc.Rust.ArrayFnDef.print and Evidentc.Rust.InPlaceFnDef.print are not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc parses and type-checks the printed file"⟩,
+  ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 + and * (modulo 2^32), § 8.1.1 const Expressions, § 8.10 Bit Expressions for >>, § 6.2.9 Array Types and § 17.1.2.1 for array<u32, N>(...), § 9.4.10 Return Statement, § 6.5.3 Reference and Pointer Types and § 14.3 Address Spaces for ptr<function, array<u32, N>>, § 8.15 Indirection Expression, § 8.5.3 Array Access Expression, § 7.2.3 let Declarations, § 9.2.1 Simple Assignment",
+    "Evidentc.Wgsl.ArrayFnDef.eval and Evidentc.Wgsl.InPlaceFnDef.run agree with WGSL on the emitted subset: u32 parameters, u32 literals, u32 + and * modulo 2^32 with an operand that reads a variable (not a const-expression), u32 >> of a variable expression by a u32 literal below 32 (logical shift), return of array<u32, N>(...), and, in place, a parameter ptr<function, array<u32, N>>, let declarations of the words read as (*state)[iu] with i below N, and the store *state = array<u32, N>(...) of the whole array"⟩,
+  ⟨"wgsl_printer_faithful", .assumed, "none: Evidentc.Wgsl.ArrayFnDef.print and Evidentc.Wgsl.InPlaceFnDef.print are not proven to print text that parses back to the same AST",
+    "the printed WESL functions are the ASTs that the proofs are about; check.sh only checks that naga parses and validates the printed file"⟩,
+  testedOr ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`",
+    "the emitted Rust file parses and type-checks without warnings on the rustc used"⟩,
+  testedOr ⟨"wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate wesl`",
+    "the emitted WESL uses no WESL-only syntax and parses and validates as a WGSL module with the naga version used. Says nothing about other WGSL implementations or about the values computed on a GPU"⟩,
+  testedOr ⟨"reference_matches_python", .tested, "check_vectors.py: a direct Python implementation of the step and the boundary rule against `generate vectors`",
+    s!"HeatGrid.next evaluated by compiled Lean equals the Python implementation on the {(vectorStates P).length} states of `generate vectors`"⟩,
+  testedOr ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors`",
+    s!"the compiled Rust heat_step and heat_advance equal the reference on the {(vectorStates P).length} states of `generate vectors`"⟩,
+  testedOr ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-heat.sh (run by hand, not in CI): the emitted WGSL heat_step and heat_advance on Mesa lavapipe 25.2.8 (llvmpipe, LLVM 20.1.2, a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the first shift amount of the WGSL changed from 8 to 7 fails",
+    s!"bitwise: on the {(vectorStates P).length} states of `generate vectors`, 1048576 states of splitmix64 words and 1048576 states of splitmix64 words shifted right by s, every output word of both functions was equal to the CPU (0 mismatched words), with held and with reflecting ends. Says nothing about other inputs, drivers or GPU hardware"⟩,
+  ⟨"gpu_values_other_platforms", .unknown, "none",
+    "the values the WGSL functions compute on other drivers or on GPU hardware are not tested"⟩
+  ]
+
+def rustText (P : Params) (step : Rust.ArrayFnDef) (adv : Rust.InPlaceFnDef) : String :=
+  "//! One explicit step of the 1-D heat equation on a grid of " ++ toString P.n ++ " u32 cells, in fixed\n" ++
+  "//! point. Generated by takakazu; do not edit.\n//!\n" ++
+  "//! " ++ formula P ++ ".\n//! Boundary rule: " ++ boundaryText P.boundary ++ ".\n\n" ++
+  "/// The cells after one step, from the cells `u0` to `u" ++ toString (P.n - 1) ++ "`. Lean theorem\n" ++
+  "/// HeatGrid.stepRust_eval: the Rust AST of this function returns HeatGrid.next on every state.\n" ++
+  step.print ++ "\n\n" ++
+  "/// Replaces the cells in `state` by the cells after one step, as `heat_step` does. Lean\n" ++
+  "/// theorem HeatGrid.advanceRust_run: the Rust AST of this function leaves HeatGrid.next in\n" ++
+  "/// the array, on every state.\n" ++
+  adv.print ++ "\n"
+
+def weslText (P : Params) (step : Wgsl.ArrayFnDef) (adv : Wgsl.InPlaceFnDef) : String :=
+  "// One explicit step of the 1-D heat equation on a grid of " ++ toString P.n ++ " u32 cells, in fixed\n" ++
+  "// point. Generated by takakazu; do not edit.\n//\n" ++
+  "// " ++ formula P ++ ".\n// Boundary rule: " ++ boundaryText P.boundary ++ ".\n//\n" ++
+  "// heat_step returns the cells after one step, and heat_advance replaces the cells behind its\n" ++
+  "// pointer by them. Lean theorems HeatGrid.stepWgsl_eval and HeatGrid.advanceWgsl_run: the\n" ++
+  "// WGSL ASTs of these functions return, and leave in the array, HeatGrid.next on every state.\n" ++
+  step.print ++ "\n\n" ++ adv.print ++ "\n"
+
+def manifest (P : Params) : String :=
+  Json.objectLines 0 [
+    ("model", Json.str "one explicit (forward Euler, central difference) step of the 1-D heat equation in fixed point"),
+    ("parameters", Json.inlineObject [
+      ("cells", toString P.n), ("p", toString P.p), ("s", toString P.s),
+      ("boundary", Json.str P.boundary.text)]),
+    ("step", Json.str (formula P)),
+    ("boundary_rule", Json.str (boundaryText P.boundary)),
+    ("side_condition", Json.inlineObject [
+      ("condition", Json.str "2p <= 2^s (r = p / 2^s <= 1/2), s < 32"),
+      ("holds", if P.stable then "true" else "false"),
+      ("input_range", Json.str s!"every cell below 2^(32 - s) = {2 ^ (32 - P.s)}")]),
+    ("claims", claimsJson 1 (claims P))]
+
+structure Options where
+  params : Params := defaultParams
+  require : Option String := none
+
+partial def parseOptions (o : Options) : List String → Except String (Options × List String)
+  | "--n" :: v :: rest => do parseOptions { o with params.n := ← nat v } rest
+  | "--p" :: v :: rest => do parseOptions { o with params.p := ← nat v } rest
+  | "--s" :: v :: rest => do parseOptions { o with params.s := ← nat v } rest
+  | "--boundary" :: "held" :: rest => parseOptions { o with params.boundary := .held } rest
+  | "--boundary" :: "reflecting" :: rest => parseOptions { o with params.boundary := .reflecting } rest
+  | "--require" :: spec :: rest => parseOptions { o with require := some spec } rest
+  | args => pure (o, args)
+where
+  nat (v : String) : Except String Nat :=
+    match v.toNat? with
+    | some k => pure k
+    | none => throw s!"not a natural number: {v}"
+
+def usage : String :=
+  "usage: generate [--n N] [--p P] [--s S] [--boundary held|reflecting] [--require SPEC] " ++
+  "(rust | wesl | vectors | manifest | check SPEC)"
+
+def main (args : List String) : IO UInt32 := do
+  let (o, cmd) ← match parseOptions {} args with
+    | .ok r => pure r
+    | .error e => IO.eprintln e; IO.eprintln usage; return 2
+  let P := o.params
+  if P.n = 0 ∨ P.n > maxCells ∨ P.s ≥ 32 then
+    IO.eprintln s!"parameters outside the model: need 1 ≤ n ≤ {maxCells} and s < 32 ({P.describe})"
+    return 2
+  let prog := program P
+  let lowered : Except String _ := do
+    pure (← prog.toRust? stepFnName, ← prog.toRustInPlace? advanceFnName stateName,
+      ← prog.toWgsl? stepFnName, ← prog.toWgslInPlace? advanceFnName stateName)
+  let (rStep, rAdv, wStep, wAdv) ← match lowered with
+    | .ok r => pure r
+    | .error e => IO.eprintln s!"the checked lowering refused the program: {e}"; return 1
+  if let some spec := o.require then
+    let unmet ← IO.ofExcept (unmetRequirements (claims P) spec)
+    unless unmet.isEmpty do
+      IO.eprintln s!"requirements unmet for {P.describe}; nothing generated:"
+      for u in unmet do IO.eprintln s!"  {u}"
+      return 1
+  match cmd with
+  | ["rust"] => IO.print (rustText P rStep rAdv); pure 0
+  | ["wesl"] => IO.print (weslText P wStep wAdv); pure 0
+  | ["vectors"] =>
+    IO.println s!"params {P.n} {P.p} {P.s} {P.boundary.text}"
+    for u in vectorStates P do
+      IO.println (" ".intercalate ((u ++ next P u).map (toString ·.toNat)))
+    pure 0
+  | ["manifest"] => IO.println (manifest P); pure 0
+  | ["check", spec] => runCheck (claims P) spec
+  | _ => IO.eprintln usage; pure 2
