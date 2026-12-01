@@ -10,16 +10,20 @@ as real numbers (`toReal`) and proves the standard model of floating point arith
 if the exact result `t` of an operation lies in `[2^-126, 2^127)` in magnitude (no underflow
 to subnormals, no overflow), the rounded result is `t · (1 + δ)` with `|δ| ≤ u = 2^-24`
 (`ofRat_rel`), and it is exactly `t` when `t` is representable with that exponent
-(`ofRat_exact`). The per-operation forms are `mul_rel`, `div_rel`, `add_rel` and
+(`ofRat_exact`). The per-operation forms are `mul_rel`, `div_rel`, `add_rel`, `sub_rel` and
 `ofDecimal_rel`.
 
-The upper end `2^127` leaves out the top binade `[2^127, 2^128)` of the finite range, where
-the model also holds below the overflow threshold; it is not needed here.
+The range `[2^-126, 2^127)` is the one that the composition in `Binary32Real.Expr` uses.
+`Binary32Real.Full` extends the model to every finite result: the top binade
+`[2^127, 2^128 - 2^103)` keeps the relative bound, and a subnormal result gets an absolute
+error term of at most `2^-150`.
 
 Searched before writing (AGENTS.md): Lean core v4.19.0 has the `Nat.log2` lemmas used below
-(`Nat.le_log2`, `Nat.log2_lt`, `Nat.log2_self_le`, `Nat.lt_log2_self`). mathlib v4.19.0
-(grep for `IEEE`, `roundoff`, `unit roundoff`, `machine epsilon`, `relative error`,
-`rounding error`, `ulp`, `roundNearest`) has no unit roundoff and no standard model;
+(`Nat.le_log2`, `Nat.log2_lt`, `Nat.log2_self_le`, `Nat.lt_log2_self`) and the `Nat.testBit`
+lemmas used for negation (`Nat.testBit_two_pow_mul_add`, `Nat.testBit_two_pow`,
+`BitVec.toNat_xor`). mathlib v4.19.0 (grep for `IEEE`, `roundoff`, `unit roundoff`,
+`machine epsilon`, `relative error`, `rounding error`, `ulp`, `roundNearest`, `subnormal`,
+`denormal`, `standard model`) has no unit roundoff and no standard model;
 `Mathlib/Data/FP/Basic.lean` has unsafe operations only, and `Mathlib/Algebra/Order/Round.lean`
 rounds to integers. Batteries has nothing on rounding error. The names follow the usual
 textbook ones (Higham, *Accuracy and Stability of Numerical Algorithms*, § 2.2: `u` and
@@ -359,5 +363,68 @@ theorem ofDecimal_exact (m e : ℕ) (hdvd : 10 ^ e ∣ m) (h1 : 10 ^ e ≤ m) (h
   refine ⟨hf, hz, ?_⟩
   unfold ofDecimal ofDecimalWith
   rw [hv]; unfold sgn; simp; field_simp; ring
+
+/-! ## Negation and subtraction -/
+
+theorem neg_toNat (x : BitVec 32) : (neg x).toNat = (x.toNat + 2 ^ 31) % 2 ^ 32 := by
+  unfold neg
+  rw [BitVec.toNat_xor]
+  have hx := x.isLt
+  obtain ⟨b, a, ha, hb, hxe⟩ : ∃ b a, a < 2 ^ 31 ∧ b < 2 ∧ x.toNat = 2 ^ 31 * b + a :=
+    ⟨x.toNat / 2 ^ 31, x.toNat % 2 ^ 31, Nat.mod_lt _ (by norm_num), by omega, by omega⟩
+  have hr : (x.toNat + 2 ^ 31) % 2 ^ 32 = 2 ^ 31 * (1 - b) + a := by omega
+  rw [hr, hxe]
+  apply Nat.eq_of_testBit_eq
+  intro i
+  have hc : BitVec.toNat (2147483648 : BitVec 32) = 2 ^ 31 := by decide
+  rw [hc, Nat.testBit_xor, Nat.testBit_two_pow_mul_add _ ha, Nat.testBit_two_pow_mul_add _ ha,
+    Nat.testBit_two_pow]
+  split
+  · have : ¬ 31 = i := by omega
+    simp [this]
+  · rcases Nat.lt_or_ge 31 i with h | h
+    · have : i - 31 ≠ 0 := by omega
+      have h31 : ¬ 31 = i := by omega
+      interval_cases b <;> simp [Nat.testBit, this, h31, Nat.shiftRight_eq_div_pow] <;>
+        rw [Nat.div_eq_of_lt (Nat.one_lt_two_pow this)]
+    · have : i = 31 := by omega
+      subst this; interval_cases b <;> simp
+
+theorem expField_neg (x : BitVec 32) : expField (neg x) = expField x := by
+  have := x.isLt; unfold expField; rw [neg_toNat]; omega
+
+theorem fracField_neg (x : BitVec 32) : fracField (neg x) = fracField x := by
+  have := x.isLt; unfold fracField; rw [neg_toNat]; omega
+
+theorem signBit_neg (x : BitVec 32) : signBit (neg x) = !signBit x := by
+  have := x.isLt; unfold signBit; rw [neg_toNat]
+  by_cases h : 2 ^ 31 ≤ x.toNat
+  · have : ¬ 2 ^ 31 ≤ (x.toNat + 2 ^ 31) % 2 ^ 32 := by omega
+    rw [decide_eq_true h, decide_eq_false this]; rfl
+  · have : 2 ^ 31 ≤ (x.toNat + 2 ^ 31) % 2 ^ 32 := by omega
+    rw [decide_eq_false h, decide_eq_true this]; rfl
+
+theorem isFinite_neg (x : BitVec 32) : isFinite (neg x) = isFinite x := by
+  simp only [isFinite, expField_neg]
+
+theorem toReal_neg (x : BitVec 32) : toReal (neg x) = -toReal x := by
+  unfold toReal signedUnits units
+  rw [signBit_neg, expField_neg, fracField_neg]
+  cases signBit x <;> simp <;> ring
+
+/-- **The standard model for `-`**: for finite `x`, `y` whose exact difference is in
+`[2^-126, 2^127)` in magnitude, `Binary32.sub x y` is finite, nonzero, and equal to
+`(x - y) · (1 + δ)` with `|δ| ≤ u`. Subtraction is addition of the negation, so this is
+`add_rel` for `x + (-y)`. A relative bound on an expression with a subtraction does not
+follow, because `x - y` may cancel. -/
+theorem sub_rel (x y : BitVec 32) (hx : isFinite x = true) (hy : isFinite y = true)
+    (h : InRange (toReal x - toReal y)) :
+    isFinite (sub x y) = true ∧ isZero (sub x y) = false ∧
+      ∃ δ : ℝ, |δ| ≤ u ∧ toReal (sub x y) = (toReal x - toReal y) * (1 + δ) := by
+  have e : sub x y = add x (neg y) := rfl
+  have hn : toReal x - toReal y = toReal x + toReal (neg y) := by rw [toReal_neg]; ring
+  rw [e, hn]
+  rw [hn] at h
+  exact add_rel x (neg y) hx (by rw [isFinite_neg]; exact hy) h
 
 end Binary32Real

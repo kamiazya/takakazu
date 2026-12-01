@@ -5,7 +5,8 @@
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
 # build evident-std and the shared evidentc library each on its own, fetch the mathlib
-# build cache, build the DeriveRayleigh library (checks the proofs), axioms of the
+# build cache, build the DeriveRayleigh library and the Binary32Real package it requires
+# (experiments/binary32-real; checks the proofs), axioms of the
 # theorems, code generation (rust, wesl, manifest), rustc on the emitted Rust and naga on
 # the emitted WESL (through the shared checker), the same for an f32 example program of the
 # shared IR that uses every f32 construct (`generate f32-example`), the requirement checker
@@ -66,7 +67,17 @@ step "lake build of the shared evidentc library alone (repository root, no mathl
 (cd ../.. && lake build)
 
 step "lake exe cache get (mathlib build cache)"
-lake exe cache get
+# The download of the cache tool (leantar) has failed transiently in CI with a short non-archive
+# response; a failed download leaves a broken archive that the next attempt would reuse. Retry
+# up to three times, removing that archive before each retry.
+mathlib_cache="${XDG_CACHE_HOME:-$HOME/.cache}/mathlib"
+for attempt in 1 2 3; do
+  if lake exe cache get; then break; fi
+  if [ "$attempt" = 3 ]; then echo "lake exe cache get failed 3 times" >&2; exit 1; fi
+  rm -f "$mathlib_cache"/leantar-*.tar.gz
+  echo "lake exe cache get failed; retrying in $((attempt * 20))s" >&2
+  sleep $((attempt * 20))
+done
 
 step "lake build (checks the proofs)"
 lake build
@@ -85,8 +96,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 27 ]; then
-  echo "expected axiom reports for 27 theorems, got $reports" >&2
+if [ "$reports" -ne 33 ]; then
+  echo "expected axiom reports for 33 theorems, got $reports" >&2
   exit 1
 fi
 

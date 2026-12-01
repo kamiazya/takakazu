@@ -1,0 +1,61 @@
+# binary32-real
+
+The Lean package `Binary32Real`: IEEE 754 binary32 with round-to-nearest-even, as the shared library defines it on bit patterns (`Evidentc.Binary32`, Lean core only), read over ℝ, and the error bounds of f32 expressions composed from it.
+
+A model whose generated f32 code needs a proven error bound requires this package instead of proving rounding lemmas of its own. It depends on mathlib and on the shared evidentc library. evidentc and evident-std depend on neither mathlib nor this package, so models without floating point error bounds stay light; `check.sh` checks this.
+
+## Modules
+
+| Module | Contents |
+|---|---|
+| `Binary32Real/Basic.lean` | `toReal`, the unit roundoff `u = 2^-24`, and the standard model on the normal range: if the exact result `t` of `+`, `-`, `*`, `/` or a decimal literal has `2^-126 ≤ \|t\| < 2^127` (`InRange`), the result is finite, nonzero and `t·(1+δ)` with `\|δ\| ≤ u` (`ofRat_rel`, `add_rel`, `sub_rel`, `mul_rel`, `div_rel`, `ofDecimal_rel`); an integer literal below `2^24` is exact (`ofRat_exact`, `ofDecimal_exact`); negation flips the sign of the real value (`toReal_neg`). |
+| `Binary32Real/Full.lean` | The standard model with underflow over every finite result: if `\|t\| < 2^128 − 2^103` (`overflowThreshold`), the result is finite and `t·(1+δ) + η` with `\|δ\| ≤ u` and `\|η\| ≤ 2^-150`, where `η = 0` for a normal `t` (the top binade `[2^127, 2^128)` included) and `δ = 0` for a subnormal or zero `t` (`Rounded`, `ofRat_err`, `add_err`, `sub_err`, `mul_err`, `div_err`, `ofDecimal_err`; `Rounded.rel`, `Rounded.abs_of_lt`, `Rounded.abs_sub_le`). |
+| `Binary32Real/Expr.lean` | f32 expressions over named inputs (`Expr`: inputs, decimal literals, `*`, `/`), their allowed-results semantics (`Expr.Allowed`: each operation occurrence may return any result an arithmetic allows), per-operation error models (`ErrorModel`, `AllowedOps.Within`; `rneAllowed_within` for round-to-nearest-even), and the composition of their bounds into an interval `[L, H]` for the ratio of the computed value to the real value (`Expr.bounds`, `Expr.allowed_rel`), under a side condition that keeps every intermediate value in range (`Expr.Safe`). |
+| `Binary32Real/Interval.lean` | The side condition from bounds on the inputs: interval arithmetic on positive values (`Expr.ival`) and the range conditions on those intervals (`Expr.SafeOn`), which are inequalities between numbers that `norm_num` closes for a concrete model. `Expr.safeOn_spec` proves that they imply `Expr.Safe` on the whole input box; `Expr.allowed_error_on` and `Expr.rne_error_on` give the error bound `\|z − r\| ≤ max (H − 1) (1 − L) · r`. |
+| `Binary32Real/Example/IdealGas.lean` | A small model with two inputs, the density of air `p · M / (R · T)` on `1000 ≤ p ≤ 10^6` Pa and `100 ≤ T ≤ 1000` K: its side condition by `norm_num` alone (`gas_safeOn`), a control box on which it fails (`gas_not_safeOn_wide`), and its f32 error bound, below `5.0001·u` (`gas_f32_error`). |
+
+## Using it in a model
+
+1. Require the package in the experiment's `lakefile.toml` as a path dependency, and name it in the experiment's `ci.json`, so that CI caches its build with the experiment's:
+
+   ```toml
+   [[require]]
+   name = "binary32_real"
+   path = "../binary32-real"
+   ```
+
+   ```json
+   { "lake-dependencies": ["binary32-real"], "tools": ["naga-cli", "mathlib-cache"] }
+   ```
+
+2. Write the lowered f32 expression as a `Binary32Real.Expr`, or translate the experiment's own expression type into it, proving that the f32 reading and the real reading are unchanged (as `experiments/derive-rayleigh` does with `FExpr.toExpr`).
+3. Give the input box as intervals and close `Expr.SafeOn` with `norm_num [Expr.SafeOn, Expr.ival, Expr.bounds, litExact, InRange, rneModel, u, abs_of_pos]` and the expression's definition.
+4. Apply `Expr.rne_error_on` (binary32 with round-to-nearest-even) or `Expr.allowed_error_on` (any arithmetic that meets an error model), and bound `max (H − 1) (1 − L)` by `norm_num`.
+
+## Scope
+
+What the composition (`Expr.allowed_rel` and the interval side condition) covers, and what it leaves out:
+
+- **Covered:** products, quotients and decimal literals; every intermediate result normal and below `2^127`; positive inputs and literals for the interval side condition; any arithmetic that meets a relative error model on that range (binary32 with round-to-nearest-even, and over-approximations of looser ones such as WGSL's).
+- **Subnormal results:** covered for single operations, with an absolute error term of at most `2^-150` (`Binary32Real.Full`). Out of scope for the composition: a subnormal intermediate result has no relative bound, and composing its absolute error through later operations needs an error term that the interval of ratios does not track. `Expr.Safe` requires every intermediate value to be at least `2^-126`.
+- **The top binade `[2^127, 2^128 − 2^103)`:** covered for single operations, with the relative bound (`Binary32Real.Full`). Out of scope for the composition, whose range ends at `2^127`; the gap is one binade.
+- **Overflow** (a result of magnitude at least `2^128 − 2^103`, which rounds to `±∞`): out of scope; no relative or absolute bound holds.
+- **Addition and subtraction:** covered for single operations (`add_rel`, `sub_rel`, `add_err`, `sub_err`), not composed: `x − y`, or `x + y` with operands of different signs, may cancel, so no relative interval for the result follows from intervals for its operands.
+- **Inputs of either sign, zero, infinite or NaN inputs:** out of scope for the interval side condition (`Expr.SafeOn` needs positive input intervals) and for the composition (`Expr.allowed_rel` needs finite inputs).
+- **Inputs are taken as exact:** a bound is against the real reading at the real values of the f32 inputs.
+
+## Searched before writing
+
+As AGENTS.md asks, mathlib v4.19.0, Lean core and Batteries were searched before defining anything new; each module records what it searched for. In short: mathlib has no unit roundoff, no standard model and no IEEE 754 or subnormal model (`Mathlib/Data/FP/Basic.lean` has unsafe operations only); its interval multiplication (`NonemptyInterval` in `Mathlib/Algebra/Order/Interval/Basic.lean`) needs an ordered monoid with monotone multiplication, which ℝ is not; and it has no graded monad. The names follow Higham, *Accuracy and Stability of Numerical Algorithms*, § 2.1–§ 2.2.
+
+## Reproduce
+
+Requires Lean 4.19.0 and mathlib v4.19.0 (pinned in `lake-manifest.json`). `bash check.sh` runs these steps and exits nonzero, naming the failed step, on the first failure. CI runs it on every pull request (the `check (binary32-real)` job of `.github/workflows/experiments.yml`).
+
+```sh
+(cd ../../std && lake build)    # evident-std on its own (Lean core only)
+(cd ../.. && lake build)        # the shared evidentc library on its own (no mathlib)
+lake exe cache get
+lake build                      # checks the proofs, the example model included
+lake env lean Axioms.lean       # only propext, Classical.choice and Quot.sound
+```

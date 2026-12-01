@@ -30,10 +30,12 @@ example := @Binary32Real.ofRat_exact
 example := @Binary32Real.mul_rel
 example := @Binary32Real.div_rel
 example := @Binary32Real.add_rel
+example := @Binary32Real.sub_rel
 example := @Binary32Real.ofDecimal_rel
 example := @Binary32Real.ofDecimal_exact
-example := @DeriveRayleigh.rneAllowed_within
-example := @DeriveRayleigh.FExpr.allowed_rel
+example := @Binary32Real.rneAllowed_within
+example := @Binary32Real.Expr.allowed_rel
+example := @Binary32Real.ofRat_err
 example := @DeriveRayleigh.sky_f32_error
 example := @DeriveRayleigh.sky_rne_bound_lt
 example := @DeriveRayleigh.sky_wgsl_error
@@ -64,9 +66,9 @@ def claims : List Claim := [
     "where the WGSL AST's f32 semantics with Evidentc.Binary32.rne can differ from a WGSL implementation of rayleigh: WGSL fixes no rounding mode for * (§ 15.7.2, § 15.7.4.1, rounded up or down), / is 2.5 ULP for |y| in [2^-126, 2^126] and undefined outside (§ 15.7.4.1), subnormal inputs and outputs may be flushed to zero (§ 15.7.2), the sign of zero may be ignored (§ 15.7.2), an overflow, infinity or NaN at run time gives an indeterminate value (§ 15.7.2, § 15.7.3), operations may be reassociated or fused (§ 15.7.5), and literals are converted through AbstractFloat, each step rounded up or down (§ 3.5.2, § 15.7.6). Outside these cases the semantics is assumed to be what WGSL computes; the proven claims about the WGSL AST carry over to a WGSL implementation only within that scope"⟩,
   ⟨"wgsl_f32_literal_rounding", .unknown, "none: WGSL converts literals through AbstractFloat and does not fix the rounding",
     "whether the WGSL literals 0.00124062 and 1000.0 evaluate to the nearest f32 to their decimal values"⟩,
-  ⟨"f32_standard_model", .proven, "Binary32Real.ofRat_rel, Binary32Real.ofRat_exact, Binary32Real.mul_rel, Binary32Real.div_rel, Binary32Real.add_rel, Binary32Real.ofDecimal_rel, Binary32Real.ofDecimal_exact",
-    "for Evidentc.Binary32 (round-to-nearest-even) read over ℝ: if the exact result t of +, *, / or a decimal literal has 2^-126 ≤ |t| < 2^127, the result is finite, nonzero, and equal to t·(1+δ) with |δ| ≤ u = 2^-24; a decimal literal whose value is an integer in [1, 2^24) is exact. Not covered: subnormal results, the top binade [2^127, 2^128), overflow, subtraction (not used here)"⟩,
-  ⟨"bounded_numeric_error", .proven, "DeriveRayleigh.sky_f32_error, DeriveRayleigh.sky_rne_bound_lt (from f32_standard_model, composed by DeriveRayleigh.FExpr.allowed_rel)",
+  ⟨"f32_standard_model", .proven, "Binary32Real.ofRat_rel, Binary32Real.ofRat_exact, Binary32Real.mul_rel, Binary32Real.div_rel, Binary32Real.add_rel, Binary32Real.sub_rel, Binary32Real.ofDecimal_rel, Binary32Real.ofDecimal_exact (package experiments/binary32-real)",
+    "for Evidentc.Binary32 (round-to-nearest-even) read over ℝ: if the exact result t of +, -, *, / or a decimal literal has 2^-126 ≤ |t| < 2^127, the result is finite, nonzero, and equal to t·(1+δ) with |δ| ≤ u = 2^-24; a decimal literal whose value is an integer in [1, 2^24) is exact. This is the range that the error composition uses. Results in the top binade [2^127, 2^128 − 2^103) and subnormal results (with an absolute error of at most 2^-150) are covered by Binary32Real.ofRat_err, which this experiment does not use; overflow is not covered"⟩,
+  ⟨"bounded_numeric_error", .proven, "DeriveRayleigh.sky_f32_error, DeriveRayleigh.sky_rne_bound_lt (from f32_standard_model, composed by Binary32Real.Expr.allowed_rel)",
     "for every finite f32 input x with 1 ≤ x ≤ 10^6 (wavelength in nm), the f32 expression read in Evidentc.Binary32.rne (the IR's semantics, sky_ir_eval) is finite and |result − k/λ^4| ≤ ((1+u)^2/(1−u)^7 − 1)·k/λ^4 with λ = x/1000, k = 0.00124062, u = 2^-24; the bound is below 9.0000026·u < 5.37e-7. The input is taken as exact. It carries over to the Rust code under rust_f32_is_ieee_binary32 (assumed), and not to WGSL (see wgsl_numeric_error_bound)"⟩,
   ⟨"rust_error_within_bound", .tested, "edge_cpu.rs (this experiment), run by check.sh: rustc -O, on the machine that runs check.sh (in CI, x86_64 Linux)",
     "the compiled Rust rayleigh on every f32 input from 1 to 10^6 (166994945 inputs) is finite and within the bound of bounded_numeric_error of k/λ^4 computed in f64 (plus 2^-49 for the f64 reference's own error); the largest observed relative error was 7.95·u on x86_64 Linux"⟩,

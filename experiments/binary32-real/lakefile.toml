@@ -1,0 +1,20 @@
+# Binary32Real: IEEE 754 binary32 (the shared library's `Evidentc.Binary32`) read over ℝ, the
+# standard model of rounding, and error bounds for f32 expressions composed from it. It
+# depends on mathlib and on the shared evidentc library; evidentc and evident-std do not
+# depend on mathlib or on this package. Models that need a proven f32 error bound require it
+# as a path dependency (as experiments/derive-rayleigh does).
+name = "binary32_real"
+defaultTargets = ["Binary32Real"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "Binary32Real"
