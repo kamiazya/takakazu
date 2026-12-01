@@ -18,6 +18,10 @@ name = "chip-word"
 path = "../chip-word"
 
 [[require]]
+name = "xoshiro128-output"
+path = "../xoshiro128-output"
+
+[[require]]
 name = "crc16"
 path = "../crc16"
 

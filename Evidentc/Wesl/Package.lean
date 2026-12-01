@@ -79,7 +79,8 @@ without references, into a package; `ofKernels_layout` proves it satisfies the r
 the paths are distinct and the function names in each module are distinct.
 `emittedPackage` is the package of the kernels the generators emit: the xorshift32 step in
 `random/xorshift32`, the chip word and the state after 32 steps in `random/chip_word`,
-and the CRC-16 in `checksum/crc16_ccitt_false`. `emittedPackage_layout` proves that it
+the xoshiro128++ and xoshiro128** output functions in `random/xoshiro128_output`, and the
+CRC-16 in `checksum/crc16_ccitt_false`. `emittedPackage_layout` proves that it
 satisfies the rule for every function body. The generators print each kernel as WESL
 text from the same ASTs; that the printed files are the modules of this package (paths,
 names, no imports) is not proven here.
@@ -965,26 +966,31 @@ theorem fnDefToU32_eval (f : FnDef) (a : BitVec 32) : (fnDefToU32 f).eval [a] = 
 
 /-- The package of the kernels the generators emit, from their WGSL ASTs: the xorshift32
 step (`random/xorshift32`), the xorshift32 chip word and the state after 32 steps
-(`random/chip_word`), and CRC-16/CCITT-FALSE over a magic and an id
+(`random/chip_word`), the xoshiro128++ and xoshiro128** output functions
+(`random/xoshiro128_output`), and CRC-16/CCITT-FALSE over a magic and an id
 (`checksum/crc16_ccitt_false`). Each declaration gets the name its generator prints; the
 generators' ASTs already carry these names (`xorshift32_step`, `xorshift32_chip_word`,
-`xorshift32_state32`, `crc16_ccitt_false_magic_id`), which this library does not check. -/
-def emittedPackage (step : FnDef) (chipWord state32 crc : U32FnDef) : Package :=
+`xorshift32_state32`, `xoshiro128pp_output`, `xoshiro128ss_output`,
+`crc16_ccitt_false_magic_id`), which this library does not check. -/
+def emittedPackage (step : FnDef) (chipWord state32 plusPlus starStar crc : U32FnDef) :
+    Package :=
   .ofKernels [
     (⟨"random", "xorshift32"⟩, [{ (fnDefToU32 step) with name := "xorshift32_step" }]),
     (⟨"random", "chip_word"⟩, [{ chipWord with name := "xorshift32_chip_word" },
       { state32 with name := "xorshift32_state32" }]),
+    (⟨"random", "xoshiro128_output"⟩, [{ plusPlus with name := "xoshiro128pp_output" },
+      { starStar with name := "xoshiro128ss_output" }]),
     (⟨"checksum", "crc16_ccitt_false"⟩, [{ crc with name := "crc16_ccitt_false_magic_id" }])]
 
 /-- The emitted package satisfies the layout rule, whatever the function bodies. -/
-theorem emittedPackage_layout (step : FnDef) (chipWord state32 crc : U32FnDef) :
-    Layout (emittedPackage step chipWord state32 crc) := by
+theorem emittedPackage_layout (step : FnDef) (chipWord state32 plusPlus starStar crc : U32FnDef) :
+    Layout (emittedPackage step chipWord state32 plusPlus starStar crc) := by
   apply ofKernels_layout
   · simp only [List.map_cons, List.map_nil]
     decide
   · intro k hk
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
-    rcases hk with rfl | rfl | rfl <;> simp only [List.map_cons, List.map_nil] <;> decide
+    rcases hk with rfl | rfl | rfl | rfl <;> simp only [List.map_cons, List.map_nil] <;> decide
 
 /-! ## Tests -/
 

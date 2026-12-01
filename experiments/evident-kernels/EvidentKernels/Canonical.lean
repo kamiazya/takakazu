@@ -16,10 +16,11 @@ The form keeps what decides the meaning of the function and drops the rest:
 * a function: `(fn NAME (params (P TY) ...) (ret TY) (body S ...) (result E))`;
 * a Rust statement: `(let_mut N E)`, `(assign N E)`, `(op_assign OP N E)`;
   a WGSL statement: `(var N E)`, `(assign N E)`;
-* an expression: `(var N)`, `(bin OP A B)` with `OP` one of `xor shl shr mul div`, an
-  integer literal `(lit N)` in Rust (printed without a suffix) and `(lit u32 N)` in WGSL
-  (printed with the suffix `u`), and a decimal literal `(f32 M E)` (digits `M`, `E` digits
-  after the point). `(e)` is written as `e`: parentheses are compared through the tree
+* an expression: `(var N)`, `(bin OP A B)` with `OP` one of `xor shl shr add mul div`
+  (`add` in WGSL only), a Rust method call `(method M R A)` (`R.M(A)`, with `M` one of
+  `wrapping_add wrapping_mul rotate_left`), an integer literal `(lit N)` in Rust (printed
+  without a suffix) and `(lit u32 N)` in WGSL (printed with the suffix `u`), and a decimal
+  literal `(f32 M E)` (digits `M`, `E` digits after the point). `(e)` is written as `e`: parentheses are compared through the tree
   they give, not as text. The printer parenthesizes every compound operand, so a missing
   parenthesis shows as a different tree wherever it changes the grouping.
 
@@ -34,7 +35,7 @@ def binOp : Rust.BinOp → String
   | .xor => "xor" | .shl => "shl" | .shr => "shr" | .mul => "mul" | .div => "div"
 
 def wgslBinOp : Wgsl.BinOp → String
-  | .xor => "xor" | .shl => "shl" | .shr => "shr" | .mul => "mul" | .div => "div"
+  | .xor => "xor" | .shl => "shl" | .shr => "shr" | .add => "add" | .mul => "mul" | .div => "div"
 
 def rustTy : Rust.Ty → String
   | .u32 => "u32" | .f32 => "f32"
@@ -53,6 +54,7 @@ def rustExpr : Rust.Expr → String
   | .f32Lit m e => s!"(f32 {m} {e})"
   | .paren a => rustExpr a
   | .bin op a b => s!"(bin {binOp op} {rustExpr a} {rustExpr b})"
+  | .method m r a => s!"(method {m.token} {rustExpr r} {rustExpr a})"
 
 def rustStmt : Rust.Stmt → String
   | .letMut n e => s!"(let_mut {n} {rustExpr e})"
@@ -87,6 +89,8 @@ def wgslU32Fn (f : Wgsl.U32FnDef) : String :=
 #guard rustFn ⟨"f", "x", .u32, .u32, [.letMut "y" (.var "x"), .opAssign .xor "y" (.bin .shl (.var "y") (.lit 3))],
     .var "y"⟩ =
   "(fn f (params (x u32)) (ret u32) (body (let_mut y (var x)) (op_assign xor y (bin shl (var y) (lit 3)))) (result (var y)))"
+#guard rustExpr (.method .rotateLeft (.method .wrappingAdd (.var "a") (.var "b")) (.lit 7)) =
+  "(method rotate_left (method wrapping_add (var a) (var b)) (lit 7))"
 #guard wgslU32Fn ⟨"g", ["a", "b"], [.varDecl "c" (.lit 7)], .bin .xor (.paren (.var "a")) (.var "c")⟩ =
   "(fn g (params (a u32) (b u32)) (ret u32) (body (var c (lit u32 7))) (result (bin xor (var a) (var c))))"
 
@@ -109,6 +113,9 @@ def kernels : List (Evidentc.Wesl.ModPath × List Printed × List Printed) := [
   (⟨"random", "xorshift32"⟩, [ofRust IntegerPrng.xorshift32Rust], [ofWgsl IntegerPrng.xorshift32Wgsl]),
   (⟨"random", "chip_word"⟩, [ofRustU32 ChipWord.chipWordRust, ofRustU32 ChipWord.state32Rust],
     [ofWgslU32 ChipWord.chipWordWgsl, ofWgslU32 ChipWord.state32Wgsl]),
+  (⟨"random", "xoshiro128_output"⟩,
+    [ofRustU32 Xoshiro128Output.plusPlusRust, ofRustU32 Xoshiro128Output.starStarRust],
+    [ofWgslU32 Xoshiro128Output.plusPlusWgsl, ofWgslU32 Xoshiro128Output.starStarWgsl]),
   (⟨"checksum", "crc16_ccitt_false"⟩, [ofRustU32 Crc16.crcRust], [ofWgslU32 Crc16.crcWgsl])]
 
 -- Every module of the package, with the same WGSL functions as `printedFns`, and a Rust

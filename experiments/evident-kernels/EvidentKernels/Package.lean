@@ -1,6 +1,7 @@
 import Evidentc.Wesl.Package
 import IntegerPrng.WgslLower
 import ChipWord.Kernel
+import Xoshiro128Output.Kernel
 import Crc16.Kernel
 
 /-!
@@ -8,7 +9,8 @@ import Crc16.Kernel
 
 `kernelsPackage` is `Evidentc.Wesl.emittedPackage` on the WGSL ASTs that the generators
 print: `IntegerPrng.xorshift32Wgsl` in `random/xorshift32`, `ChipWord.chipWordWgsl` and
-`ChipWord.state32Wgsl` in `random/chip_word`, and `Crc16.crcWgsl` in
+`ChipWord.state32Wgsl` in `random/chip_word`, `Xoshiro128Output.plusPlusWgsl` and
+`Xoshiro128Output.starStarWgsl` in `random/xoshiro128_output`, and `Crc16.crcWgsl` in
 `checksum/crc16_ccitt_false`. `kernelsPackage_layout` is the instance of
 `Evidentc.Wesl.emittedPackage_layout`: the package satisfies the layout rule.
 
@@ -36,17 +38,22 @@ def packageName : String := "evident_kernels"
 example : IntegerPrng.xorshift32Wgsl.name = "xorshift32_step" := rfl
 example : ChipWord.chipWordWgsl.name = "xorshift32_chip_word" := rfl
 example : ChipWord.state32Wgsl.name = "xorshift32_state32" := rfl
+example : Xoshiro128Output.plusPlusWgsl.name = "xoshiro128pp_output" := rfl
+example : Xoshiro128Output.starStarWgsl.name = "xoshiro128ss_output" := rfl
 example : Crc16.crcWgsl.name = "crc16_ccitt_false_magic_id" := rfl
 
 def kernelsPackage : Package :=
-  emittedPackage IntegerPrng.xorshift32Wgsl ChipWord.chipWordWgsl ChipWord.state32Wgsl Crc16.crcWgsl
+  emittedPackage IntegerPrng.xorshift32Wgsl ChipWord.chipWordWgsl ChipWord.state32Wgsl
+    Xoshiro128Output.plusPlusWgsl Xoshiro128Output.starStarWgsl Crc16.crcWgsl
 
-theorem kernelsPackage_layout : Layout kernelsPackage := emittedPackage_layout _ _ _ _
+theorem kernelsPackage_layout : Layout kernelsPackage := emittedPackage_layout _ _ _ _ _ _
 
 /-- The printed functions of each module, in the order of its declarations. -/
 def printedFns : List (ModPath × List String) := [
   (⟨"random", "xorshift32"⟩, [IntegerPrng.xorshift32Wgsl.print]),
   (⟨"random", "chip_word"⟩, [ChipWord.chipWordWgsl.print, ChipWord.state32Wgsl.print]),
+  (⟨"random", "xoshiro128_output"⟩,
+    [Xoshiro128Output.plusPlusWgsl.print, Xoshiro128Output.starStarWgsl.print]),
   (⟨"checksum", "crc16_ccitt_false"⟩, [Crc16.crcWgsl.print])]
 
 #guard printedFns.map (·.1) = kernelsPackage.modules.map (·.path)

@@ -13,8 +13,11 @@
 //   the 1024 states from seeds 1, 42 and 0xdeadbeef whose steps are the reference
 //   sequences, and 0, 0xffffffff, 0x80000000. Chip word and state32: the seeds of
 //   `generate vectors` of experiments/chip-word (6 edge cases and 1000 xorshift32-spread
-//   seeds). CRC: the inputs of `generate vectors` of experiments/crc16 (6 edge cases and
-//   1000 xorshift32-spread pairs). The documented known values of the chip word and the
+//   seeds). xoshiro128pp_output: the pairs of `generate vectors` of
+//   experiments/xoshiro128-output (8 known values and edge cases and 1000 xorshift32-spread
+//   pairs); xoshiro128ss_output: the first word of each of those pairs. CRC: the inputs of
+//   `generate vectors` of experiments/crc16 (6 edge cases and 1000 xorshift32-spread
+//   pairs). The documented known values of the chip word, the xoshiro128 outputs and the
 //   CRC are also checked against the Rust module.
 // * random: RANDOM_COUNT items (default 4194304) of words from splitmix64 with a fixed
 //   seed, different for each function.
@@ -28,6 +31,7 @@ use std::process::exit;
 use evident_kernels::checksum::crc16_ccitt_false::crc16_ccitt_false_magic_id;
 use evident_kernels::random::chip_word::{xorshift32_chip_word, xorshift32_state32};
 use evident_kernels::random::xorshift32::xorshift32_step;
+use evident_kernels::random::xoshiro128_output::{xoshiro128pp_output, xoshiro128ss_output};
 use wgpu::util::DeviceExt;
 
 /// A function of the package: its name (also the entry file stem), the number of input
@@ -38,11 +42,13 @@ struct Kernel {
     rust: fn(&[u32]) -> u32,
 }
 
-const KERNELS: [Kernel; 4] = [
+const KERNELS: [Kernel; 6] = [
     Kernel { name: "xorshift32_step", arity: 1, rust: |a| xorshift32_step(a[0]) },
     Kernel { name: "xorshift32_chip_word", arity: 1, rust: |a| xorshift32_chip_word(a[0]) },
     Kernel { name: "xorshift32_state32", arity: 1, rust: |a| xorshift32_state32(a[0]) },
     Kernel { name: "crc16_ccitt_false_magic_id", arity: 2, rust: |a| crc16_ccitt_false_magic_id(a[0], a[1]) },
+    Kernel { name: "xoshiro128pp_output", arity: 2, rust: |a| xoshiro128pp_output(a[0], a[1]) },
+    Kernel { name: "xoshiro128ss_output", arity: 1, rust: |a| xoshiro128ss_output(a[0]) },
 ];
 
 const WORKGROUP: u32 = 64;
@@ -59,6 +65,28 @@ fn spread(x: u32) -> u32 {
     let x = x ^ (x << 13);
     let x = x ^ (x >> 17);
     x ^ (x << 5)
+}
+
+/// experiments/xoshiro128-output: vectorInputs, as pairs (a, b).
+fn xoshiro_pairs() -> Vec<[u32; 2]> {
+    let mut v = vec![
+        [1, 4],
+        [2, 0],
+        [0x9e37_79b9, 0x7f4a_7c15],
+        [0, 0],
+        [0xffff_ffff, 0xffff_ffff],
+        [0x8000_0000, 0x8000_0000],
+        [0xffff_ffff, 1],
+        [0x3333_3333, 0xcccc_cccd],
+    ];
+    let mut x = 0x2545_f491u32;
+    for _ in 0..1000 {
+        let a = spread(x);
+        let b = spread(a);
+        v.push([a, b]);
+        x = b;
+    }
+    v
 }
 
 /// The input words of the vectors set of a function.
@@ -86,6 +114,8 @@ fn vectors(name: &str) -> Vec<u32> {
             }
             v
         }
+        "xoshiro128pp_output" => xoshiro_pairs().concat(),
+        "xoshiro128ss_output" => xoshiro_pairs().iter().map(|p| p[0]).collect(),
         "crc16_ccitt_false_magic_id" => {
             // experiments/crc16: vectorInputs, flattened as magic, id.
             let mut v = vec![
@@ -219,6 +249,10 @@ fn main() {
         (xorshift32_chip_word(0xd597_6a94), 0x5b8e_e2c9u32, "chip word of 0xd5976a94"),
         (xorshift32_state32(0xd597_6a94), 0xb663_51fb, "state32 of 0xd5976a94"),
         (xorshift32_chip_word(0xb663_51fb), 0x4164_8457, "chip word of 0xb66351fb"),
+        (xoshiro128pp_output(1, 4), 0x281, "xoshiro128++ of s0 = 1, s3 = 4"),
+        (xoshiro128ss_output(2), 0x2d00, "xoshiro128** of s1 = 2"),
+        (xoshiro128pp_output(0x9e37_79b9, 0x7f4a_7c15), 0x5f32_60c7, "xoshiro128++ of s0 = 0x9e3779b9, s3 = 0x7f4a7c15"),
+        (xoshiro128ss_output(0x9e37_79b9), 0xe032_c2e3, "xoshiro128** of s1 = 0x9e3779b9"),
         (crc16_ccitt_false_magic_id(0x524B, 1), 0x1872, "CRC of magic 0x524B, id 1"),
     ];
     for (got, want, what) in known {

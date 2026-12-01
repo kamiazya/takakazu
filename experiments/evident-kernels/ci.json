@@ -1,5 +1,14 @@
 {
   "timeout-minutes": 30,
-  "lake-dependencies": ["integer-prng", "chip-word", "crc16"],
-  "tools": ["naga-cli", "cargo-hack", "rust-toolchain"]
+  "lake-dependencies": [
+    "integer-prng",
+    "chip-word",
+    "crc16",
+    "xoshiro128-output"
+  ],
+  "tools": [
+    "naga-cli",
+    "cargo-hack",
+    "rust-toolchain"
+  ]
 }

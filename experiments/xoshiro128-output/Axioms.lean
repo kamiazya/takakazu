@@ -1,0 +1,20 @@
+import Xoshiro128Output
+#print axioms Xoshiro128Output.reference_vectors
+#print axioms Xoshiro128Output.plusPlusProgram_checked
+#print axioms Xoshiro128Output.starStarProgram_checked
+#print axioms Xoshiro128Output.rotateLeft_eq_rotl
+#print axioms Xoshiro128Output.plusPlusProgram_eval
+#print axioms Xoshiro128Output.starStarProgram_eval
+#print axioms Evidentc.Ir.rotateLeft_eq_xor
+#print axioms Evidentc.Ir.Program.toRust_eval
+#print axioms Evidentc.Ir.Program.toRust?_eval
+#print axioms Evidentc.Ir.Program.toRust?_ok_iff
+#print axioms Evidentc.Ir.Program.toWgsl_eval
+#print axioms Evidentc.Ir.Program.toWgsl?_eval
+#print axioms Evidentc.Ir.Program.toWgsl?_ok_iff
+#print axioms Evidentc.Ir.Program.toWgsl_noConstArith
+#print axioms Evidentc.Ir.Program.toWgsl?_noConstArith
+#print axioms Xoshiro128Output.plusPlusRust_eval
+#print axioms Xoshiro128Output.plusPlusWgsl_eval
+#print axioms Xoshiro128Output.starStarRust_eval
+#print axioms Xoshiro128Output.starStarWgsl_eval

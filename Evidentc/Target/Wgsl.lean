@@ -8,8 +8,8 @@ A typed target for generators that emit WGSL (or WESL that uses no WESL-only syn
 The AST covers two small subsets of WGSL. The `u32` subset: a function with one `u32`
 parameter and a `u32` result (`FnDef`), or with any number of `u32` parameters and a `u32`
 result (`U32FnDef`), function-scope `var` declarations with an initializer,
-assignments `x = e;`, the binary operators `^`, `<<` and `>>`, variables and `u32`
-literals such as `13u`, and a final `return e;`. The `f32` subset: a function with one
+assignments `x = e;`, the binary operators `^`, `<<`, `>>`, `+` and `*`, variables and
+`u32` literals such as `13u`, and a final `return e;`. The `f32` subset: a function with one
 `f32` parameter and an `f32` result whose body is a single `return e;`, where `e` is built
 from the binary operators `*` and `/`, the parameter, decimal literals such as `1000.0`,
 and parentheses. It grows only when a generator needs more. Lowerings from a model to
@@ -20,11 +20,23 @@ that defines the model.
 
 `FnDef.eval` and `U32FnDef.eval` give the value the function returns, as
 `Option (BitVec 32)`; `none` means the program is rejected or has no defined result. Every value has WGSL type `u32`.
-The `f32` constructs (`*`, `/` and decimal literals) are not given a `u32` value; `(e)`
-denotes `e`. What the semantics assumes about WGSL (from the WGSL specification, not
-proven here):
+The `f32` constructs (`/` and decimal literals) are not given a `u32` value; `(e)`
+denotes `e`. What the semantics assumes about WGSL (from the WGSL specification, W3C
+Candidate Recommendation Draft, 28 November 2026,
+<https://www.w3.org/TR/2026/CRD-WGSL-20261128/>, not proven here):
 
-* `a ^ b` on `u32` is bitwise exclusive or;
+* `a ^ b` on `u32` is bitwise exclusive or (§ 8.10 Bit Expressions);
+* `a + b` and `a * b` on `u32` are addition and multiplication (§ 8.8 Arithmetic
+  Expressions) modulo `2^32`: "Expressions on concrete integer types that overflow
+  produce a result that is modulo 2^bitwidth" (§ 6.2.3 Integer Types);
+* `a + b` and `a * b` are given a value only when one of their operands reads a
+  variable, that is, when the expression is not a const-expression (§ 8.1.1). That
+  version of the specification gives an overflowing concrete integer const-expression
+  the wrapped value too (§ 6.2.3; § 6.2.1 has the example `-1 * i32(-2147483648)`, which
+  "does not result in a shader-creation error"), and naga 30.0.2 accepts
+  `4294967295u + 1u`. The rule here keeps the emitted code independent of how an
+  implementation evaluates such a constant; it is stricter than WGSL, never more
+  permissive;
 * `a << b` and `a >> b` on `u32` with `b < 32` are the logical shifts of `BitVec 32`
   (bits shifted out are discarded, `>>` on an unsigned type fills with zeros);
 * a shift by 32 or more is not given a value. WGSL makes a shift amount that is a
@@ -71,8 +83,8 @@ here):
   may be rounded twice, and fixes no rounding direction; the semantics does not model
   this and does not check that the literal is converted to `f32`;
 * `(e)` denotes `e`, and reading a variable reads the innermost binding with that name;
-* the `u32` constructs (`^`, `<<`, `>>` and `u32` literals) are not given an `f32` value,
-  and neither is a function with statements.
+* the `u32` constructs (`^`, `<<`, `>>`, `+` and `u32` literals) are not given an `f32`
+  value, and neither is a function with statements.
 
 Types are not checked beyond this: the semantics does not model a WGSL type checker, and
 the uniformity analysis and resource rules of WGSL do not arise in this subset. Whether
@@ -101,7 +113,9 @@ inductive BinOp where
   | xor
   | shl
   | shr
-  /-- `*`, given a value on `f32` only. -/
+  /-- `+`, given a value on `u32` only. -/
+  | add
+  /-- `*`, on `u32` and on `f32`. -/
   | mul
   /-- `/`, given a value on `f32` only. -/
   | div
@@ -165,15 +179,44 @@ def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .xor, a, b => some (a ^^^ b)
   | .shl, a, b => if b.toNat < 32 then some (a <<< b.toNat) else none
   | .shr, a, b => if b.toNat < 32 then some (a >>> b.toNat) else none
-  | .mul, _, _ => none
+  | .add, a, b => some (a + b)
+  | .mul, a, b => some (a * b)
   | .div, _, _ => none
+
+/-- `+` and `*`, which can overflow. -/
+def BinOp.canOverflow : BinOp → Bool
+  | .add | .mul => true
+  | _ => false
+
+/-- The expression reads a variable, so it is not a const-expression. -/
+def Expr.hasVar : Expr → Bool
+  | .var _ => true
+  | .lit _ | .f32Lit _ _ => false
+  | .paren a => a.hasVar
+  | .bin _ a b => a.hasVar || b.hasVar
+
+/-- No `+` or `*` in the expression is a const-expression: each has an operand that reads a
+variable. A `u32` overflow can then only happen at run time, where it wraps. -/
+def Expr.noConstArith : Expr → Bool
+  | .var _ | .lit _ | .f32Lit _ _ => true
+  | .paren a => a.noConstArith
+  | .bin op a b => (!op.canOverflow || a.hasVar || b.hasVar) && a.noConstArith && b.noConstArith
+
+def Stmt.expr : Stmt → Expr
+  | .varDecl _ e | .assign _ e => e
+
+/-- No `+` or `*` in the function is a const-expression (`Expr.noConstArith`). -/
+def U32FnDef.noConstArith (f : U32FnDef) : Bool :=
+  f.body.all (·.expr.noConstArith) && f.result.noConstArith
 
 def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .var n => (env.lookup n).map (·.2)
   | .lit n => if n < 2 ^ 32 then some (BitVec.ofNat 32 n) else none
   | .f32Lit _ _ => none
   | .paren a => a.eval env
-  | .bin op a b => do op.apply (← a.eval env) (← b.eval env)
+  | .bin op a b =>
+    if op.canOverflow && !a.hasVar && !b.hasVar then none
+    else do op.apply (← a.eval env) (← b.eval env)
 
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .varDecl n e => do pure ((n, true, ← e.eval env) :: env)
@@ -255,6 +298,7 @@ def BinOp.token : BinOp → String
   | .xor => "^"
   | .shl => "<<"
   | .shr => ">>"
+  | .add => "+"
   | .mul => "*"
   | .div => "/"
 
@@ -268,7 +312,7 @@ def Ty.literalSuffix : Ty → String
   | .u32 => "u"
   | .f32 => "f"
 
-def allBinOps : List BinOp := [.xor, .shl, .shr, .mul, .div]
+def allBinOps : List BinOp := [.xor, .shl, .shr, .add, .mul, .div]
 example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide
 def allTys : List Ty := [.u32, .f32]
 example : ∀ t : Ty, t ∈ allTys := by intro t; cases t <;> decide
@@ -321,6 +365,16 @@ def U32FnDef.print (f : U32FnDef) : String :=
 #guard (U32FnDef.mk "f" ["a", "b"] [.varDecl "y" (.var "a"), .assign "y" (.var "b")] (.var "y")).eval
   [1, 2] = some 2
 #guard (U32FnDef.mk "f" ["a", "a"] [] (.var "a")).eval [1, 2] = none
+#guard (Expr.bin .add (.bin .mul (.var "x") (.lit 5)) (.var "y")).print = "(x * 5u) + y"
+#guard (U32FnDef.mk "f" ["a"] [] (.bin .add (.var "a") (.lit 1))).eval [0xFFFFFFFF] = some 0
+#guard (U32FnDef.mk "f" ["a"] [] (.bin .mul (.lit 65536) (.var "a"))).eval [65537] = some 65536
+-- `+` and `*` of two const-expressions are not given a value.
+#guard (U32FnDef.mk "f" ["a"] [] (.bin .add (.lit 1) (.lit 2))).eval [0] = none
+#guard (U32FnDef.mk "f" ["a"] [] (.bin .mul (.var "a") (.paren (.bin .mul (.lit 2) (.lit 3))))).eval [1] = none
+#guard (U32FnDef.mk "f" ["a"] [] (.bin .xor (.lit 1) (.lit 2))).eval [0] = some 3
+#guard (U32FnDef.mk "f" ["a"] [] (.bin .add (.lit 1) (.lit 2))).noConstArith = false
+#guard (U32FnDef.mk "f" ["a"] [.varDecl "y" (.bin .mul (.lit 2) (.lit 3))] (.var "a")).noConstArith = false
+#guard (U32FnDef.mk "f" ["a"] [] (.bin .mul (.lit 3) (.bin .add (.var "a") (.lit 1)))).noConstArith = true
 #guard (U32FnDef.mk "f" ["a", "b"] [.assign "a" (.var "b")] (.var "a")).eval [1, 2] = none
 
 end Evidentc.Wgsl

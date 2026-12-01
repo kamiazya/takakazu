@@ -57,6 +57,8 @@ example := @Evidentc.Ir.Program.toRust?_ok_iff
 example := @Evidentc.Ir.Program.toWgsl_eval
 example := @Evidentc.Ir.Program.toWgsl?_eval
 example := @Evidentc.Ir.Program.toWgsl?_ok_iff
+example := @Evidentc.Ir.Program.toWgsl_noConstArith
+example := @Evidentc.Ir.Program.toWgsl?_noConstArith
 example := @chipWordRust_eval
 example := @chipWordWgsl_eval
 example := @state32Rust_eval
@@ -68,9 +70,9 @@ def claims : List Claim := [
   ⟨"program_matches_reference", .proven, "ChipWord.chipWordProgram_eval (through ChipWord.wAcc_eq_chips, bv_decide; trusts the Lean.ofReduceBool axiom), ChipWord.state32Program_eval",
     "the straight-line programs ChipWord.chipWordProgram and ChipWord.state32Program return ChipWord.chips seed and ChipWord.state32 seed on every 32-bit seed; both are defined from IntegerPrng.step"⟩,
   ⟨"rust_lowering_exact", .proven, "Evidentc.Ir.Program.toRust_eval, Evidentc.Ir.Program.toRust?_eval, Evidentc.Ir.Program.toRust?_ok_iff",
-    "for every program whose shift amounts are all below 32 and whose shifts all read a variable (Ir.Program.checked), the Rust AST lowered from it returns what the program returns on every list of arguments; the checked lowering refuses every other program"⟩,
-  ⟨"wgsl_lowering_exact", .proven, "Evidentc.Ir.Program.toWgsl_eval, Evidentc.Ir.Program.toWgsl?_eval, Evidentc.Ir.Program.toWgsl?_ok_iff",
-    "for every program whose shift amounts are all below 32 and whose shifts all read a variable (Ir.Program.checked), the WGSL AST lowered from it returns what the program returns on every list of arguments; the checked lowering refuses every other program"⟩,
+    "for every program whose shift amounts are all below 32, whose rotation amounts are all between 1 and 31, and whose shifts, rotations, + and * all read a variable in their left operand (Ir.Program.checked), the Rust AST lowered from it returns what the program returns on every list of arguments; the checked lowering refuses every other program"⟩,
+  ⟨"wgsl_lowering_exact", .proven, "Evidentc.Ir.Program.toWgsl_eval, Evidentc.Ir.Program.toWgsl?_eval, Evidentc.Ir.Program.toWgsl?_ok_iff, Evidentc.Ir.Program.toWgsl_noConstArith, Evidentc.Ir.Program.toWgsl?_noConstArith",
+    "for every program whose shift amounts are all below 32, whose rotation amounts are all between 1 and 31, and whose shifts, rotations, + and * all read a variable in their left operand (Ir.Program.checked), the WGSL AST lowered from it returns what the program returns on every list of arguments, and every + and * of it has an operand that reads a variable, so none is a const-expression and no const-expression can overflow (Evidentc.Wgsl.U32FnDef.noConstArith); the checked lowering refuses every other program"⟩,
   ⟨"rust_ast_denotes_model", .proven, "ChipWord.chipWordRust_eval (trusts the Lean.ofReduceBool axiom through ChipWord.chipWordProgram_eval), ChipWord.state32Rust_eval",
     "the Rust ASTs of xorshift32_chip_word and xorshift32_state32 return ChipWord.chips seed and ChipWord.state32 seed on every 32-bit seed under the semantics Evidentc.Rust.U32FnDef.eval"⟩,
   ⟨"wgsl_ast_denotes_model", .proven, "ChipWord.chipWordWgsl_eval (trusts the Lean.ofReduceBool axiom through ChipWord.chipWordProgram_eval), ChipWord.state32Wgsl_eval",

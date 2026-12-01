@@ -87,7 +87,7 @@ def mappingProbeWgsl : Wgsl.FnDef := (Ir.lower mappingProbe).toWgsl "xorshift32_
   AST (`reprStr`) and the printed Rust function, the WGSL AST (`reprStr`) and the printed
   WGSL function;
 * the Rust printer rules of the shared library (`Evidentc.Rust`): every printer template
-  and the token of every operator and type;
+  and the token of every operator, method and type;
 * the WGSL printer rules of the shared library (`Evidentc.Wgsl`): every printer template,
   the token of every operator and type, and the literal suffix of every type;
 * the remaining fixed text: Rust step doc line and step template, Rust API and host
@@ -117,8 +117,9 @@ def mappingText : String :=
     sec "rust.print.fn" Rust.fnTemplate, sec "rust.print.stmt-line" Rust.stmtLineTemplate,
     sec "rust.print.let-mut" Rust.letMutTemplate, sec "rust.print.op-assign" Rust.opAssignTemplate,
     sec "rust.print.bin" Rust.binTemplate, sec "rust.print.paren" Rust.parenTemplate,
-    sec "rust.print.f32-lit" Rust.f32LitTemplate] ++
+    sec "rust.print.f32-lit" Rust.f32LitTemplate, sec "rust.print.method" Rust.methodTemplate] ++
   String.join (Rust.allBinOps.map fun o => sec s!"rust.print.binop.{reprStr o}" o.token) ++
+  String.join (Rust.allMethods.map fun m => sec s!"rust.print.method.{reprStr m}" m.token) ++
   String.join (Rust.allTys.map fun t => sec s!"rust.print.ty.{reprStr t}" t.token) ++
   String.join [
     sec "wgsl.print.fn" Wgsl.fnTemplate, sec "wgsl.print.stmt-line" Wgsl.stmtLineTemplate,
