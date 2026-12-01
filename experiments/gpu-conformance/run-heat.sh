@@ -8,9 +8,11 @@
 #
 # Requires what run.sh requires, and out/held and out/reflecting of experiments/heat-grid
 # (run its check.sh first). Steps: build the binary heat (cargo feature heat), run it for
-# each boundary rule on the vectors, random and in-range sets (exit code 0), then a negative
-# control: a copy of the held WGSL whose first shift amount `>> 8u` is changed to `>> 7u` must
-# make it exit with 1.
+# each boundary rule on the vectors, random and in-range sets (exit code 0), then two negative
+# controls: a copy of the held WGSL whose first shift amount `>> 8u` (in heat_step) is changed
+# to `>> 7u` must make it exit with 1, and so must a copy whose loop in heat_advance reads
+# `(*state)[i + 1u]` where it reads the right neighbour `(*state)[i + 2u]`, with mismatches
+# reported for heat_advance only.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -55,3 +57,20 @@ if [ "$code" != 1 ]; then
   exit 1
 fi
 echo "negative control: the changed shift amount was found"
+
+echo "== negative control in the loop of heat_advance"
+# Read the cell itself where the right neighbour (*state)[i + 2u] is read: the loop of
+# heat_advance must then be reported with mismatched words, and heat_step not.
+sed 's/(\*state)\[i + 2u\]/(*state)[i + 1u]/' "$gen/held/heat_grid.wesl" > out/heat_index_mutant.wesl
+grep -q 'let r = (\*state)\[i + 1u\]' out/heat_index_mutant.wesl
+set +e
+"$bin" held out/heat_index_mutant.wesl "$gen/held/vectors.txt" 1024 > out/heat_index_mutant.txt
+code=$?
+set -e
+grep -E '^held heat_' out/heat_index_mutant.txt
+if [ "$code" != 1 ] || grep -qE '^held heat_advance .* 0 mismatched words' out/heat_index_mutant.txt \
+  || grep -qE '^held heat_step .* [1-9][0-9]* mismatched words' out/heat_index_mutant.txt; then
+  echo "negative control in the loop: exit code $code, expected 1 with mismatches in heat_advance only" >&2
+  exit 1
+fi
+echo "negative control in the loop: the changed index was found"

@@ -6,14 +6,19 @@ import Evidentc.Fingerprint
 import Evidentc.Template
 import Evidentc.Target.Binary32
 import Evidentc.Target.Loop
+import Evidentc.Target.Memory
 import Evidentc.Target.Rust
 import Evidentc.Target.Wgsl
 import Evidentc.Target.WgslPredeclared
+import Evidentc.Target.RustIndexed
+import Evidentc.Target.WgslIndexed
 import Evidentc.ContractTarget
 import Evidentc.Ir
 import Evidentc.Ir.Loop
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
+import Evidentc.Ir.Indexed
+import Evidentc.Ir.IndexedLower
 import Evidentc.Wesl.Package
 
 /-!
@@ -43,12 +48,19 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Target.Loop`: the iteration of a step a constant number of times by structural
   recursion on the count (`forRange`) and the block scope of a loop body (`dropScope`), which
   the semantics of the IR and of both target ASTs share;
+* `Evidentc.Target.Memory`: a read and a write of one word of an array by a run-time index,
+  and the behavior of an access out of range as a parameter (`Oob`), which the indexed
+  programs of the IR and both target ASTs share;
 * `Evidentc.Target.Rust` (namespace `Evidentc.Rust`): a Rust AST for small `u32` and
   `f32` subsets, their semantics (on `BitVec 32`, and on any `Binary32Ops`) and its
   printer;
 * `Evidentc.Target.Wgsl` (namespace `Evidentc.Wgsl`): a WGSL AST for small `u32` and
   `f32` subsets, their semantics (on `BitVec 32`, and on any `Binary32Ops`, with the
   differences from WGSL's floating point rules listed) and its printer;
+* `Evidentc.Target.RustIndexed` and `Evidentc.Target.WgslIndexed`: functions that update an
+  array in place, `&mut [u32; N]` and `ptr<function, array<u32, N>>`, by reading and writing
+  single words at run-time indices, with their semantics (Rust panics out of range; WGSL's
+  out-of-bounds outcomes are the parameter) and printers;
 * `Evidentc.Target.WgslPredeclared`: the predeclared identifiers of WGSL
   (`Wgsl.predeclared`), which `Ir.ArrayProgram.checked` and `inPlaceChecked` refuse as
   names of parameters and declarations;
@@ -76,6 +88,14 @@ final public name is chosen). It holds what generators share regardless of their
   `ptr<function, array<u32, N>>` in WGSL, `Ir.ArrayProgram.toRustInPlace_run` and
   `Ir.ArrayProgram.toWgslInPlace_run`; and for `f32` programs, over every
   binary32 interface, `Ir.F32Program.toRust_evalF32`, `Ir.F32Program.toWgsl_evalF32`);
+* `Evidentc.Ir.Indexed`: indexed programs (`Ir.IndexedProgram`), which update one array of
+  words in place with `load` and `store` at index expressions, and loops over them; every index
+  of a checked program is proven below the length of the array, from the loop bounds
+  (`Ir.Expr.bound_sound`), so the result does not depend on what an access out of range
+  would do (`Ir.IndexedProgram.runWith_eq_run`);
+* `Evidentc.Ir.IndexedLower`: their lowerings to Rust and WGSL, proven to leave the same words
+  in every array (`Ir.IndexedProgram.toRust_run`; `Ir.IndexedProgram.toWgsl_run`, for every
+  out-of-bounds outcome that WGSL allows);
 * `Evidentc.Wesl.Package` (namespace `Evidentc.Wesl`): a model of a WESL package
   (modules, declarations, imports, exports), its layout rule `Layout` with the checker
   `checkLayout` (`checkLayout_iff`), and a model of linking (resolution, stripping,

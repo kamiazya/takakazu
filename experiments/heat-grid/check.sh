@@ -9,7 +9,8 @@
 # ends and with reflecting ends, code generation (rust, wesl, vectors, manifest) under the
 # requirement stability=proven, rustc on the emitted Rust and naga on the emitted WESL
 # (through the shared checker), the Lean reference vectors against a Python implementation,
-# and the emitted Rust functions against the reference vectors; last, the refusal: with a
+# and the emitted Rust functions against the reference vectors; rustc and naga on the
+# emitted code for grids of 1 to 4 cells; last, the refusal: with a
 # step size that violates the side condition 2p <= 2^s, the generator must print nothing and
 # exit with 1 when stability=proven is required, and must still generate without the
 # requirement.
@@ -74,12 +75,12 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 30 ]; then
-  echo "expected axiom reports for 30 theorems" >&2
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 44 ]; then
+  echo "expected axiom reports for 44 theorems" >&2
   exit 1
 fi
 
-require=stability=proven,program_matches_reference=proven,rust_ast_denotes_model=proven,wgsl_ast_denotes_model=proven
+require=stability=proven,program_matches_reference=proven,loop_matches_model=proven,indices_in_range=proven,rust_ast_denotes_model=proven,wgsl_ast_denotes_model=proven
 for boundary in held reflecting; do
   dir=out/$boundary
   gen=(lake exe generate --boundary "$boundary" --require "$require")
@@ -107,6 +108,20 @@ for boundary in held reflecting; do
   rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern heat_grid="$dir/libheat_grid.rlib" \
     -o "$dir/vectors_cpu"
   "./$dir/vectors_cpu" "$dir/vectors.txt"
+done
+
+step "rustc and naga accept the emitted code for grids of 1 to 4 cells, held and reflecting ends"
+# Small grids take the other branches of HeatGrid.loopProgram: no loop below 3 cells, and
+# with one cell both end writes of the reflecting rule are to cell 0.
+for boundary in held reflecting; do
+  for n in 1 2 3 4; do
+    dir=out/small/$boundary-$n
+    mkdir -p "$dir"
+    lake exe generate --n "$n" --boundary "$boundary" rust > "$dir/heat_grid.rs"
+    lake exe generate --n "$n" --boundary "$boundary" wesl > "$dir/heat_grid.wesl"
+    bash "$checker" rust "$dir" "$dir/heat_grid.rs"
+    bash "$checker" wgsl "$dir/heat_grid.wesl"
+  done
 done
 
 step "the generator refuses a step size that violates 2p <= 2^s when stability=proven is required"
