@@ -60,7 +60,7 @@ A claim with a further independent support lists it under `further_supports`; th
 
 ## Checks
 
-`bash experiments/evident-kernels/check.sh` (Rust 1.97.1 or later, cargo-hack, naga-cli, network access to crates.io; the evident-kernels workflow runs it without `--exhaustive`). Every cargo command runs with `--locked`, against the committed `Cargo.lock` of the crate and of `link-check/`. It does the following:
+`bash experiments/evident-kernels/check.sh` (Rust 1.97.1 or later, cargo-hack, naga-cli, network access to crates.io; the `check (evident-kernels)` job of the experiments workflow runs it without `--exhaustive`). Every cargo command runs with `--locked`, against the committed `Cargo.lock` of the crate and of `link-check/`. It does the following:
 
 - builds the Lean library (the scanner fixtures and `kernelsPackage_layout`) and checks that the layout theorems depend on `propext` and `Quot.sound` only;
 - regenerates the crate into `out/crate`, adds the committed `Cargo.toml` and `Cargo.lock`, checks with `cargo metadata --locked` that the lockfile matches, and fails if the result differs from the committed crate (so a change to the generator of any per-model experiment that changes its output fails here until the crate is regenerated), or if the assurance report differs from `ASSURANCE.md`;
@@ -69,7 +69,7 @@ A claim with a further independent support lists it under `further_supports`; th
 - validates each WESL module with naga once `public` is removed (the [WGSL grammar check](#wgsl-grammar-check) reads it too, in the printer check);
 - the [printer check](#printer-check);
 - for each module, links the entry `lake exe generate entry <domain>/<model>` with the `wesl` compiler through the crate's `shaders::PACKAGE` (`link-check/`). The entry imports every exported name of the module and calls each one from a compute entry point. The check requires the link to keep as many package functions as `Evidentc.Wesl.Package.link`, and validates the linked WGSL with naga. An entry that imports a name the module does not declare must fail to link;
-- `cargo build` and `cargo test` of the crate, and `cargo hack test` with `--each-feature` and with `--all-features`, which run the generated tests (the GPU test only where a Vulkan adapter is found; the evident-kernels workflow has none, so there it prints that it skipped);
+- `cargo build` and `cargo test` of the crate, and `cargo hack test` with `--each-feature` and with `--all-features`, which run the generated tests (the GPU test only where a Vulkan adapter is found; the `check (evident-kernels)` job of the experiments workflow has none, so there it prints that it skipped);
 - in a copy of the crate, changes the first shift amount of `xorshift32_step` in the Rust module from 13 to 12 and makes the link entry of `checksum/crc16_ccitt_false` import an undeclared name, and requires that exactly the two generated tests that cover them fail. The same check for the GPU test, with a changed WESL constant, is in `experiments/gpu-conformance/run.sh`, which runs on lavapipe;
 - mutation testing of the crate's tests on the Rust kernels (`mutants.py rust`, see [Mutation testing](#mutation-testing));
 - runs the vector and oracle tests of the per-model experiments, unchanged, against the crate's modules: the xorshift32 reference sequences and oracle, the host helper (including the rejection of `&[u32]`), and the chip-word and CRC-16 reference vectors. With `--exhaustive` it also runs the checks over every nonzero `u32` and the full period from seed 1.

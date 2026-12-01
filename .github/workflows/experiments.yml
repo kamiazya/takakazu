@@ -1,0 +1,207 @@
+name: experiments
+
+# Runs experiments/<name>/check.sh for every experiment that has one. Adding an experiment
+# needs no edit here: the discover job finds it, and its optional ci.json selects the
+# timeout, the Lake directories to cache and the tools to install (see AGENTS.md and
+# scripts/experiments-matrix.py). The final job, `experiments`, is the required check.
+on:
+  # Runs on every pull request so that it can be a required status check.
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "experiments/**"
+      - ".github/workflows/experiments.yml"
+      # The generated crates, which check.sh of evident-kernels compares with the generator output.
+      - "crates/**"
+      # The shared checker of emitted Rust and WGSL, the required-bump script and the
+      # discovery script.
+      - "scripts/**"
+      # The shared evidentc library at the repository root, which the experiments require.
+      - "Evidentc/**"
+      - "Evidentc.lean"
+      - "lakefile.toml"
+      - "lean-toolchain"
+      - "lake-manifest.json"
+      # evident-std, which the shared library requires.
+      - "std/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The tools that ci.json can select. Bump a version here to change it for every experiment.
+  # WGSL validator used by check.sh.
+  NAGA_CLI_VERSION: 30.0.2
+  CARGO_HACK_VERSION: 0.6.46
+  # The MSRV of wesl 0.6.0, which the evident-kernels crate builds its WESL package with.
+  RUST_TOOLCHAIN: 1.97.1
+
+jobs:
+  discover:
+    name: discover experiments
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Fails on an unknown key, a wrong type or a tool outside the allowlist in any ci.json.
+      - name: List experiments and validate ci.json
+        id: list
+        run: |
+          python3 scripts/experiments-matrix.py . > "$RUNNER_TEMP/matrix"
+          cat "$RUNNER_TEMP/matrix"
+          cat "$RUNNER_TEMP/matrix" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: check (${{ matrix.experiment }})
+    needs: discover
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout-minutes }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    env:
+      EXPERIMENT_DIR: experiments/${{ matrix.experiment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The key covers the toolchains and the dependency manifests of the root package, the
+      # experiment and its lake-dependencies. Lake rebuilds whatever changed since the cache
+      # was saved, so the key only needs to change with those files.
+      - name: Compute the Lake cache key
+        id: lake-key
+        env:
+          LAKE_DIRS: ${{ matrix.lake-dirs }}
+        run: |
+          files=(lean-toolchain lake-manifest.json)
+          for dir in $LAKE_DIRS; do
+            for file in lean-toolchain lake-manifest.json; do
+              if [ -f "$dir/$file" ]; then files+=("$dir/$file"); fi
+            done
+          done
+          sha256sum "${files[@]}"
+          echo "hash=$(sha256sum "${files[@]}" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      # The root .lake holds the build of the shared evidentc library (a path dependency), and
+      # the .lake of each lake-dependency the build of its model.
+      - name: Cache elan and Lake build outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.elan
+            .lake
+            ${{ matrix.lake-paths }}
+          key: ${{ matrix.experiment }}-${{ runner.os }}-lake-${{ steps.lake-key.outputs.hash }}
+
+      - name: Install elan (toolchain from lean-toolchain)
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Install Rust ${{ env.RUST_TOOLCHAIN }}
+        if: matrix.rust-toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
+
+      - name: Cache naga-cli
+        if: matrix.naga-cli
+        id: naga-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/naga
+          key: naga-cli-${{ runner.os }}-${{ env.NAGA_CLI_VERSION }}
+
+      - name: Install naga-cli
+        if: matrix.naga-cli
+        env:
+          CACHE_HIT: ${{ steps.naga-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" != "true" ]; then
+            cargo install naga-cli --locked --version "$NAGA_CLI_VERSION" --root "$HOME/.local/naga"
+          fi
+          test "$("$HOME/.local/naga/bin/naga" --version)" = "$NAGA_CLI_VERSION"
+          echo "$HOME/.local/naga/bin" >> "$GITHUB_PATH"
+
+      - name: Cache cargo-hack
+        if: matrix.cargo-hack
+        id: hack-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/cargo-hack
+          key: cargo-hack-${{ runner.os }}-${{ env.CARGO_HACK_VERSION }}
+
+      - name: Install cargo-hack
+        if: matrix.cargo-hack
+        env:
+          CACHE_HIT: ${{ steps.hack-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" != "true" ]; then
+            cargo install cargo-hack --locked --version "$CARGO_HACK_VERSION" --root "$HOME/.local/cargo-hack"
+          fi
+          echo "$HOME/.local/cargo-hack/bin" >> "$GITHUB_PATH"
+
+      - name: Show tool versions
+        env:
+          NAGA: ${{ matrix.naga-cli }}
+          HACK: ${{ matrix.cargo-hack }}
+        run: |
+          cd "$EXPERIMENT_DIR"
+          cat lean-toolchain
+          lean --version
+          lake --version
+          rustc --version
+          cargo --version
+          python3 --version
+          if [ "$NAGA" = "true" ]; then naga --version; fi
+          if [ "$HACK" = "true" ]; then cargo hack --version; fi
+
+      # Downloads the prebuilt mathlib into the experiment's .lake. check.sh runs the same
+      # command again, which then finds the files present.
+      - name: Fetch the mathlib build cache
+        if: matrix.mathlib-cache
+        run: |
+          cd "$EXPERIMENT_DIR"
+          lake exe cache get
+
+      # exhaustive-args are validated by the discover job (each matches ^--[a-z0-9-]+$), so
+      # word splitting is safe. They are used only on pushes to main and manual runs.
+      - name: Run checks
+        env:
+          EXHAUSTIVE_ARGS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && matrix.exhaustive-args || '' }}
+        run: |
+          # shellcheck disable=SC2086
+          bash "$EXPERIMENT_DIR/check.sh" $EXHAUSTIVE_ARGS
+
+  # The single check that a ruleset requires: it fails unless discovery and every
+  # experiment job succeeded, also when some of them failed or were cancelled.
+  experiments:
+    name: experiments
+    needs: [discover, check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every experiment job to succeed
+        env:
+          DISCOVER: ${{ needs.discover.result }}
+          CHECK: ${{ needs.check.result }}
+        run: |
+          echo "discover: $DISCOVER, check: $CHECK"
+          test "$DISCOVER" = success
+          test "$CHECK" = success

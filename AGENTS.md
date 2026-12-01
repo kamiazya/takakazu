@@ -4,10 +4,33 @@
 - Keep claims honest. Distinguish proven (with the theorem name), tested (with platform and inputs), assumed, unknown, and refuted. Do not present a test over finitely many inputs as a guarantee.
 - Do not weaken a requirement to make a check pass. Report it as unmet.
 - Do not commit generated build output (`.lake/`, `out/`). Record how to regenerate it instead.
-- The one exception is the distributable crates under `crates/`: each is generated from one or more models and committed, so that releases can be attributed by path. Do not edit their generated files by hand; regenerate them with the experiment's command (for `crates/evident-kernels/`, `bash experiments/evident-kernels/generate-crate.sh`, which runs the `generate-crate.sh` of the experiments integer-prng, chip-word and crc16) and commit the result. CI regenerates each crate and fails when it differs from the committed files (for `crates/evident-kernels/`, the evident-kernels workflow runs `experiments/evident-kernels/check.sh`, without `--exhaustive`). Only `Cargo.toml`, the package metadata and version, is written by hand; `Cargo.lock` is committed too and kept by cargo.
+- The one exception is the distributable crates under `crates/`: each is generated from one or more models and committed, so that releases can be attributed by path. Do not edit their generated files by hand; regenerate them with the experiment's command (for `crates/evident-kernels/`, `bash experiments/evident-kernels/generate-crate.sh`, which runs the `generate-crate.sh` of the experiments integer-prng, chip-word and crc16) and commit the result. CI regenerates each crate and fails when it differs from the committed files (for `crates/evident-kernels/`, the `check (evident-kernels)` job of the experiments workflow runs `experiments/evident-kernels/check.sh`, without `--exhaustive`). Only `Cargo.toml`, the package metadata and version, is written by hand; `Cargo.lock` is committed too and kept by cargo.
 - Write README and design documents about the intended final design and its principles, not about current status. Current status, progress and open questions belong in issues. A status line in a document goes stale and has to be maintained.
 - The README may also be shown on package registries such as crates.io or npm, which do not render mermaid. Use images stored in this repository (`docs/assets/`, SVG with plain text labels and a white background) and real sample code and output. Keep image alt text descriptive. Take samples from code that actually runs, and update them when the code changes.
 - Never put links to AI assistant sessions (for example `claude.ai/code/session_...` or a `Claude-Session:` trailer) in commit messages, pull requests, issues or files. They point to private conversations. Run `git config core.hooksPath .githooks` once per clone; the commit-msg hook strips such lines, and CI rejects pull requests that contain them.
 - Keep runtime library files in a dedicated `runtime/` directory, separate from the generator's own source, so that it is obvious which files are the Runtime Library under the Output Exception. Fixed text hard-coded in the generator is not Runtime Library.
 - Every file that takakazu copies into its output, or that is meant to be included in or linked with the output (templates, runtime library files), must start with `SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-with-takakazu-output-exception`. Fixed text embedded in the generator's source is covered because the exception applies to takakazu as a whole.
 - Before defining a new mathematical concept or proving a general lemma, search mathlib and Lean core (Std, Batteries) for an existing definition: grep a pinned copy under an experiment's `.lake/packages/mathlib/`, a shallow clone of the latest mathlib4, or the search tools Loogle and LeanSearch. Reuse what exists. Evidentc and evident-std depend on Lean core only, so a mathlib theorem is used in a package that depends on mathlib (as `experiments/derive-rayleigh` does), and the core refers to it by theorem name as evidence. When nothing fits, write down what was searched for, and follow mathlib's naming and conventions so that the definition can be replaced later.
+
+## Adding an experiment
+
+An experiment is a directory `experiments/<name>/` (lowercase letters, digits and hyphens) with a `check.sh` that exits nonzero on any failure. `.github/workflows/experiments.yml` finds every such directory and runs `bash experiments/<name>/check.sh` in its own job, `check (<name>)`; the job `experiments`, which fails unless every one of those jobs succeeded, is the required status check. Adding an experiment therefore needs no workflow edit. Do not add a workflow per experiment.
+
+What differs from the defaults goes in an optional `experiments/<name>/ci.json`. Every key is optional; an unknown key, a wrong type or a tool outside the list fails the `discover experiments` job (`python3 scripts/experiments-matrix.py` runs the same validation locally):
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `timeout-minutes` | `15` | Job timeout, an integer from 1 to 360. |
+| `lake-dependencies` | `[]` | Other experiments that this one uses as Lake path dependencies. Their `.lake` is cached with the experiment's own, and their `lean-toolchain` and `lake-manifest.json` are part of the cache key (the root package's and the experiment's always are). |
+| `tools` | `["naga-cli"]` | Tools to install, from `naga-cli`, `cargo-hack`, `rust-toolchain` (sets `RUSTUP_TOOLCHAIN` for the job) and `mathlib-cache` (runs `lake exe cache get` in the experiment before `check.sh`). The list replaces the default, so keep `naga-cli` if `check.sh` needs it. The versions are pinned in the workflow; `ci.json` only selects among them, and a new tool needs a workflow edit. |
+| `exhaustive-args` | `[]` | Arguments, each matching `^--[a-z0-9][a-z0-9-]*$`, with which `check.sh` runs instead of none on pushes to `main` and manual runs (for example `["--exhaustive"]`). Pull requests run `check.sh` without arguments, so these checks must include the default ones. |
+
+For example, `experiments/evident-kernels/ci.json`:
+
+```json
+{
+  "timeout-minutes": 30,
+  "lake-dependencies": ["integer-prng", "chip-word", "crc16"],
+  "tools": ["naga-cli", "cargo-hack", "rust-toolchain"]
+}
+```
