@@ -304,12 +304,12 @@ def Ctx.fresh (ctx : Ctx) (n : String) : Bool := (List.lookup n ctx).isNone
 mutual
 /-- The statement is checked for an array of `len` words, with the counters `ctx` in scope:
 its expressions are `Expr.checked`, its indices are below `len` (`Expr.inBounds`), what it
-declares is not a counter in scope, a scalar statement is a declaration or an assignment, and
+declares or assigns is not a counter in scope, a scalar statement is a declaration or an assignment, and
 a loop has a count below `2^32` and a checked body, in which its counter is in scope and which
 does not declare its counter. -/
 def IStmt.checked (len : Nat) (ctx : Ctx) : IStmt → Bool
   | .stmt (.decl n e) => e.checked && ctx.fresh n
-  | .stmt (.assign _ e) => e.checked
+  | .stmt (.assign n e) => e.checked && ctx.fresh n
   | .stmt (.loop ..) => false
   | .load n e => e.checked && e.inBounds ctx len && ctx.fresh n
   | .store e v => e.checked && v.checked && e.inBounds ctx len
@@ -740,6 +740,8 @@ private def rotateLeftWords : IndexedProgram :=
 #guard (IndexedProgram.mk 3 [.loop "i" 3 [.load "x" (.add (.var "i") (.lit 1))]]).checked = false
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 3)]).checked = false
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).checked
+-- A loop must not assign its own counter: WGSL would run the assignment, the model stops.
+#guard (IndexedProgram.mk 3 [.loop "i" 2 [.stmt (.assign "i" (.lit 5))]]).checked = false
 -- An index that is not a counter, a literal, a sum of those or a select of those has no bound.
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.var "x")]).checked = false
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.rem (.var "x") (.lit 3))]).checked = false

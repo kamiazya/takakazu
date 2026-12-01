@@ -37,7 +37,8 @@ Draft, 28 November 2026, as in `Evidentc.Wgsl`; not proven here):
   let Declarations, the Load Rule of § 6.5.8), and `(*state)[k] = v;` evaluates the
   reference, then the value, and writes the value to element `k` (§ 9.2.1 Simple Assignment);
 * when `k` is outside `[0, N - 1]`: if the index is a const-expression, the program is a
-  shader-creation error; otherwise `(*state)[k]` evaluates to an invalid memory reference
+  shader-creation error, which this semantics does not model (it treats such an index like
+  any other, through `o`; a checked program has no out-of-range index); otherwise `(*state)[k]` evaluates to an invalid memory reference
   (§ 8.5.3, § 6.5.5 Valid and Invalid Memory References), and a load or store through it is
   an out-of-bounds access, a dynamic error whose outcomes include, but are not limited to,
   a trap, a load that returns a value from any location of the originating variable or the

@@ -96,9 +96,9 @@ theorem Ir.IStmt.toRust_exec (len : Nat) : ∀ (ctx : Ir.Ctx) (s : Ir.IStmt), s.
     simp only [Ir.IStmt.toRust, Rust.IStmt.exec, Ir.IStmt.exec,
       Ir.Stmt.toRust_exec (.decl n e) h.1 st.1]
   | _, .stmt (.assign n e), h, st => by
-    simp only [Ir.IStmt.checked] at h
+    simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toRust, Rust.IStmt.exec, Ir.IStmt.exec,
-      Ir.Stmt.toRust_exec (.assign n e) h st.1]
+      Ir.Stmt.toRust_exec (.assign n e) h.1 st.1]
   | _, .stmt (.loop ..), h, _ => by simp [Ir.IStmt.checked] at h
   | _, .load n e, h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
@@ -219,9 +219,9 @@ theorem Ir.IStmt.toWgsl_exec (o : Oob) (len : Nat) : ∀ (ctx : Ir.Ctx) (s : Ir.
     simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.exec, Ir.IStmt.exec,
       Ir.Stmt.toWgsl_exec (.decl n e) h.1 st.1]
   | _, .stmt (.assign n e), h, st => by
-    simp only [Ir.IStmt.checked] at h
+    simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.exec, Ir.IStmt.exec,
-      Ir.Stmt.toWgsl_exec (.assign n e) h st.1]
+      Ir.Stmt.toWgsl_exec (.assign n e) h.1 st.1]
   | _, .stmt (.loop ..), h, _ => by simp [Ir.IStmt.checked] at h
   | _, .load n e, h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
@@ -276,7 +276,9 @@ theorem Ir.IStmt.toWgsl_noConstArith (len : Nat) : ∀ (ctx : Ir.Ctx) (s : Ir.IS
   | _, .stmt (.decl _ e), h => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     exact e.toWgsl_noConstArith h.1
-  | _, .stmt (.assign _ e), h => e.toWgsl_noConstArith h
+  | _, .stmt (.assign _ e), h => by
+    simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
+    exact e.toWgsl_noConstArith h.1
   | _, .stmt (.loop ..), h => by simp [Ir.IStmt.checked] at h
   | _, .load _ e, h => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h

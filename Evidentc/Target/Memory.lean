@@ -17,8 +17,9 @@ same functions:
   from any location of the originating variable, and a store to any location of the
   originating variable or none at all (WGSL Candidate Recommendation Draft,
   28 November 2026, § 8.5.3 Array Access Expression and § 6.5.7 Out-of-Bounds Access). An
-  `Oob` that depends on the array, the index and the stored value models each such outcome,
-  one access at a time.
+  `Oob` that depends on the array, the index and the stored value models the outcomes
+  listed there, one access at a time; it does not model every outcome the specification
+  allows.
 * `Oob.load o a k` and `Oob.store o a k v` are a read and a write of word `k` of `a`: in
   range they are the word and the array with that word replaced, whatever `o` is
   (`Oob.load_of_lt`, `Oob.store_of_lt`); out of range they are what `o` says.
