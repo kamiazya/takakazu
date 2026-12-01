@@ -182,7 +182,9 @@ scope, `1 ≤ len < 2^32`, the names of the arrays and the declared names are di
 is a predeclared identifier of WGSL.
 
 The length is printed as the length of the array types, `[f32; N]` in Rust and
-`array<f32, N>` in WGSL, which must be at least `1` in WGSL (§ 6.2.9 Array Types). -/
+`array<f32, N>` in WGSL, which must be at least `1` in WGSL (§ 6.2.9 Array Types). A declared
+name that is a predeclared identifier could shadow `f32` or `select`, which a printed
+expression may name; the rule rejects the whole list (see `Evidentc.Target.WgslPredeclared`). -/
 def F32IndexedProgram.checked (p : F32IndexedProgram) : Bool :=
   decide (0 < p.len) && decide (p.len < 2 ^ 32) && fStmtsChecked p.len (p.arrays.map (·.2)) [] p.body &&
     decide p.names.Nodup && p.names.all (!Wgsl.predeclared.contains ·)
@@ -343,6 +345,9 @@ private def middleSum : F32IndexedProgram :=
 #guard (F32IndexedProgram.mk 3 [("a", true)] [.load "a" 0 (.lit 2)]).checked = false
 #guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "i" 2 [.load "i" 0 (.var "i")]]).checked = false
 #guard (F32IndexedProgram.mk 3 [("f32", true)] [.load "x" 0 (.lit 2)]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "f32" 0 (.lit 2)]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "select" 2 []]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "i" 2 [.load "x" 0 (.var "i")]]).checked
 -- An access out of range: no value under `OobOf.trap`.
 #guard (F32IndexedProgram.mk 2 [("a", true)] [.load "x" 0 (.lit 5), .store 0 (.lit 0) (.var "x")]).run
   [[1, 2]] = none

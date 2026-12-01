@@ -70,8 +70,10 @@ final public name is chosen). It holds what generators share regardless of their
   `ptr<function, array<f32, N>>`, at run-time indices, with their semantics over every
   binary32 interface and printers;
 * `Evidentc.Target.WgslPredeclared`: the predeclared identifiers of WGSL
-  (`Wgsl.predeclared`), which `Ir.ArrayProgram.checked` and `inPlaceChecked` refuse as
-  names of parameters and declarations;
+  (`Wgsl.predeclared`), which every check of the IR (`Ir.Program.checked`,
+  `Ir.F32Program.checked`, `Ir.ArrayProgram.checked` and `inPlaceChecked`,
+  `Ir.IndexedProgram.checked` and `stateChecked`, `Ir.F32IndexedProgram.checked`) refuses as
+  names of parameters, declarations and arrays, and why it refuses the whole list;
 * `Evidentc.ContractTarget`: how each predicate of the contract language
   (`EvidentStd.StatePred`) is represented in Rust and in WGSL;
 * `Evidentc.Ir` (namespace `Evidentc.Ir`): an IR over several `u32` variables (`^`, `<<`

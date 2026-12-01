@@ -319,8 +319,9 @@ of the elaborator). -/
 operand of every shift, rotation, `+` and `*` reads a variable, and the divisor of every `%`
 is non-zero (`Expr.nonZero`). `Program.checked` also requires that no parameter or declared
 name is a predeclared identifier of WGSL (`Wgsl.predeclared`), as `ArrayProgram.checked`
-does: the printed functions name the predeclared `u32` and `select`, which such a name would
-shadow (§ 5 Declaration and Scope).
+does: a printed `select` names the predeclared `select`, which such a name would shadow
+(§ 5 Declaration and Scope). The rule rejects the whole list, not only the names whose
+shadowing breaks the printed code; `Evidentc.Target.WgslPredeclared` gives the reasons.
 
 The bounds are what the lowering proofs need: Rust and WGSL reject a constant shift of 32
 or more on `u32`, and the WGSL lowering writes a rotation by `k` with a shift by `32 - k`.
@@ -482,6 +483,13 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
 #guard (Program.mk ["select", "b"] [] (.select .lt (.var "select") (.var "b") (.lit 1) (.lit 0))).checked
   = false
 #guard (Program.mk ["a"] [.decl "u32" (.var "a")] (.var "u32")).checked = false
+#guard (Program.mk ["f32"] [] (.var "f32")).checked = false
+-- The whole list is rejected, also names whose shadowing leaves the printed function valid
+-- (naga 30.0.2 accepts `fn f(u32: u32) -> u32 { return u32; }`): see
+-- `Evidentc.Target.WgslPredeclared`.
+#guard (Program.mk ["u32"] [] (.var "u32")).checked = false
+#guard (Program.mk ["a"] [.decl "min" (.var "a")] (.var "min")).checked = false
+#guard (Program.mk ["a"] [.decl "mn" (.var "a")] (.var "mn")).checked
 -- Loops: `s = a; for i in 0..4 { s = s + i }` gives `a + 0 + 1 + 2 + 3`.
 #guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 4 [.assign "s" (.add (.var "s") (.var "i"))]]
   (.var "s")).eval [10] = some 16
@@ -581,7 +589,8 @@ WGSL specification); a second declaration of a name in the function's scope, inc
 with the name of a parameter, is a shader-creation error; and the printed functions name the
 predeclared `array` and `u32` in their bodies, which a parameter or declaration with that
 name would shadow (§ 5 Declaration and Scope; see `Evidentc.Target.WgslPredeclared`). The
-rule rejects every predeclared name, not only these two. The semantics of the IR and of the
+rule rejects every predeclared name, not only these two (see `Evidentc.Target.WgslPredeclared`
+for why). The semantics of the IR and of the
 WGSL AST give such a program a value; the rule is about the printed text. -/
 def ArrayProgram.checked (p : ArrayProgram) : Bool :=
   stmtsChecked p.body && p.results.all (·.checked) && !p.results.isEmpty &&
@@ -973,8 +982,10 @@ def F32Program.declsUsed (p : F32Program) : Bool :=
 
 /-- Every statement is checked (`Stmt.checked`), no statement names an `f32` parameter,
 every declaration and the result are `FExpr.checked`, the declaration names are fresh
-(`declNamesFresh`), and every declaration is read by a later declaration or by the result
-(`declsUsed`).
+(`declNamesFresh`), every declaration is read by a later declaration or by the result
+(`declsUsed`), and no parameter or declared name (of either type, loop counters included) is a
+predeclared identifier of WGSL (`Wgsl.predeclared`): a printed conversion `f32(...)` names the
+predeclared `f32`, and the rule rejects the whole list (see `Evidentc.Target.WgslPredeclared`).
 
 The rules on names are for Rust and WGSL, where names of both types share one scope, unlike
 the IR, where the environments are separate: a `u32` declaration with the name of an `f32`
@@ -1057,6 +1068,7 @@ def F32Program.uncheckedMessage : String :=
   (.mul (.var "x") (.var "w"))).checked = true
 -- Predeclared WGSL identifiers are refused as names of parameters and declarations.
 #guard (F32Program.mk [("f32", .f32)] [] [] (.var "f32")).checked = false
+#guard (F32Program.mk [("x", .u32)] [.decl "f32" (.var "x")] [] (.ofU32 (.var "f32"))).checked = false
 -- A loop counter or a name in a loop body is a `u32` name like the others.
 #guard (F32Program.mk [("w", .f32)] [.loop "w" 2 []] [] (.var "w")).checked = false
 #guard (F32Program.mk [("w", .f32), ("a", .u32)] [.loop "i" 2 [.decl "w" (.var "a")]] [] (.var "w")).checked
