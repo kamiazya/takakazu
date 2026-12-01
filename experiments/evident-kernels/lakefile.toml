@@ -22,6 +22,10 @@ name = "xoshiro128-output"
 path = "../xoshiro128-output"
 
 [[require]]
+name = "xoshiro128-state"
+path = "../xoshiro128-state"
+
+[[require]]
 name = "crc16"
 path = "../crc16"
 

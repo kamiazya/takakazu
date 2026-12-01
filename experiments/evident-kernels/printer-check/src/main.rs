@@ -115,7 +115,7 @@ type Forms = BTreeMap<String, Result<String, String>>;
 
 mod rust {
     use super::{fn_form, Forms};
-    use syn::{BinOp, Expr, FnArg, Item, Lit, Pat, ReturnType, Stmt, Type, Visibility};
+    use syn::{BinOp, Expr, FnArg, Item, Lit, Pat, ReturnType, Stmt, Type, UnOp, Visibility};
 
     /// The top-level functions `names` of the Rust file `text`, parsed with syn.
     pub fn functions(text: &str, names: &[&str]) -> Result<Forms, String> {
@@ -157,15 +157,24 @@ mod rust {
             };
             params.push((ident_pat(&t.pat, false)?, ty(&t.ty)?));
         }
-        let ret = match &s.output {
-            ReturnType::Type(_, t) => ty(t)?,
-            ReturnType::Default => return Err("no result type".into()),
-        };
-        let Some((Stmt::Expr(result, None), body)) = f.block.stmts.split_last() else {
-            return Err("the body does not end with a tail expression".into());
+        // A function without a result type (one that updates an array in place) has no tail
+        // expression; its form has `none` for both.
+        let (ret, body, result) = match &s.output {
+            ReturnType::Type(_, t) => {
+                let Some((Stmt::Expr(result, None), body)) = f.block.stmts.split_last() else {
+                    return Err("the body does not end with a tail expression".into());
+                };
+                (ty(t)?, body, expr(result)?)
+            }
+            ReturnType::Default => {
+                if let Some(Stmt::Expr(_, None)) = f.block.stmts.last() {
+                    return Err("a tail expression in a function without a result type".into());
+                }
+                ("none".to_string(), &f.block.stmts[..], "none".to_string())
+            }
         };
         let body = body.iter().map(stmt).collect::<Result<Vec<_>, _>>()?;
-        Ok(fn_form(&s.ident.to_string(), &params, &ret, &body, &expr(result)?))
+        Ok(fn_form(&s.ident.to_string(), &params, &ret, &body, &result))
     }
 
     /// A plain identifier pattern, with `mut` exactly when `mutable`.
@@ -183,6 +192,9 @@ mod rust {
         }
     }
 
+    /// A type: a single identifier, an array `[T; N]` with an integer literal `N`, written
+    /// `(array T N)`, or a reference `&mut T` (`(ref_mut T)`) or `&T` (`(ref T)`) without a
+    /// lifetime.
     fn ty(t: &Type) -> Result<String, String> {
         match t {
             Type::Path(p) if p.qself.is_none() => p
@@ -190,22 +202,40 @@ mod rust {
                 .get_ident()
                 .map(|i| i.to_string())
                 .ok_or_else(|| "a type other than a single identifier".into()),
-            _ => Err("a type other than a single identifier".into()),
+            Type::Array(a) => match &a.len {
+                Expr::Lit(syn::ExprLit { lit: Lit::Int(n), attrs }) if attrs.is_empty() => {
+                    let suffix = if n.suffix().is_empty() { String::new() } else { n.suffix().to_string() };
+                    Ok(format!("(array {} {}{suffix})", ty(&a.elem)?, n.base10_digits()))
+                }
+                _ => Err("an array type whose length is not an integer literal".into()),
+            },
+            Type::Reference(r) if r.lifetime.is_none() => {
+                Ok(format!("({} {})", if r.mutability.is_some() { "ref_mut" } else { "ref" }, ty(&r.elem)?))
+            }
+            _ => Err("a type other than an identifier, an array or a reference".into()),
         }
     }
 
     fn stmt(s: &Stmt) -> Result<String, String> {
         match s {
             Stmt::Local(l) if l.attrs.is_empty() => {
-                let name = ident_pat(&l.pat, true)?;
+                // `let mut x = e;` or `let x = e;`
+                let (kind, name) = match ident_pat(&l.pat, true) {
+                    Ok(n) => ("let_mut", n),
+                    Err(_) => ("let", ident_pat(&l.pat, false)?),
+                };
                 match &l.init {
-                    Some(init) if init.diverge.is_none() => Ok(format!("(let_mut {name} {})", expr(&init.expr)?)),
-                    _ => Err(format!("`let mut {name}` without a plain initializer")),
+                    Some(init) if init.diverge.is_none() => Ok(format!("({kind} {name} {})", expr(&init.expr)?)),
+                    _ => Err(format!("`let {name}` without a plain initializer")),
                 }
             }
-            Stmt::Expr(Expr::Assign(a), Some(_)) if a.attrs.is_empty() => {
-                Ok(format!("(assign {} {})", place(&a.left)?, expr(&a.right)?))
-            }
+            // `*x = e;`
+            Stmt::Expr(Expr::Assign(a), Some(_)) if a.attrs.is_empty() => match &*a.left {
+                Expr::Unary(u) if u.attrs.is_empty() && matches!(u.op, UnOp::Deref(_)) => {
+                    Ok(format!("(assign_deref {} {})", place(&u.expr)?, expr(&a.right)?))
+                }
+                _ => Ok(format!("(assign {} {})", place(&a.left)?, expr(&a.right)?)),
+            },
             Stmt::Expr(Expr::Binary(b), Some(_)) if b.attrs.is_empty() => {
                 let op = match b.op {
                     BinOp::BitXorAssign(_) => "xor",
@@ -217,7 +247,7 @@ mod rust {
                 };
                 Ok(format!("(op_assign {op} {} {})", place(&b.left)?, expr(&b.right)?))
             }
-            _ => Err("a statement other than `let mut`, an assignment or a compound assignment".into()),
+            _ => Err("a statement other than `let mut`, `let`, an assignment or a compound assignment".into()),
         }
     }
 
@@ -248,6 +278,11 @@ mod rust {
                 };
                 Ok(format!("(bin {op} {} {})", expr(&b.left)?, expr(&b.right)?))
             }
+            Expr::Array(a) if a.attrs.is_empty() => {
+                let elems = a.elems.iter().map(|e| expr(e).map(|f| format!(" {f}"))).collect::<Result<String, _>>()?;
+                Ok(format!("(array{elems})"))
+            }
+            Expr::Index(i) if i.attrs.is_empty() => Ok(format!("(index {} {})", expr(&i.expr)?, expr(&i.index)?)),
             Expr::MethodCall(m) if m.attrs.is_empty() && m.turbofish.is_none() => {
                 let [arg] = m.args.iter().collect::<Vec<_>>()[..] else {
                     return Err(format!("the method call {} with other than one argument", m.method));
@@ -275,7 +310,7 @@ mod rust {
                 _ => Err("a literal other than an integer or a float".into()),
             },
             _ => Err(
-                "an expression other than a variable, a literal, a parenthesized or a binary expression, or a method call"
+                "an expression other than a variable, a literal, a parenthesized or a binary expression, a method call, an array or an index"
                     .into(),
             ),
         }
@@ -284,7 +319,10 @@ mod rust {
 
 mod wgsl {
     use super::{fn_form, Forms, HashSet};
-    use naga::{BinaryOperator, Expression, Function, Handle, Literal, LocalVariable, Module, Scalar, Span, Statement, TypeInner};
+    use naga::{
+        AddressSpace, ArraySize, BinaryOperator, Expression, Function, Handle, Literal, LocalVariable, Module, Scalar, Span,
+        Statement, TypeInner,
+    };
 
     /// The functions of the WGSL text, parsed and validated with naga. Every function of the
     /// module must be one of `names`.
@@ -315,6 +353,8 @@ mod wgsl {
             TypeInner::Scalar(Scalar::U32) => "u32".into(),
             TypeInner::Scalar(Scalar::I32) => "i32".into(),
             TypeInner::Scalar(Scalar::F32) => "f32".into(),
+            TypeInner::Array { base, size: ArraySize::Constant(n), .. } => format!("(array {} {n})", ty(module, base)),
+            TypeInner::Pointer { base, space: AddressSpace::Function } => format!("(ptr function {})", ty(module, base)),
             ref other => format!("{other:?}").replace(' ', ""),
         }
     }
@@ -327,9 +367,12 @@ mod wgsl {
 
     /// The function in canonical form. naga keeps a `var` whose initializer is a constant
     /// as a local variable with that initializer and no statement, and turns any other
-    /// `var` into a local variable without initializer and a store. The declarations and
-    /// statements are put back in source order by their spans; the first store to a
-    /// variable without initializer is its declaration.
+    /// `var` into a local variable without initializer and a store. A `let` is a named
+    /// expression, emitted where the `let` is; a read of it is the same expression. A store
+    /// through a pointer parameter is `*p = e;`. The declarations and statements are put back
+    /// in source order by their spans; the first store to a variable without initializer is
+    /// its declaration. A function without a result type has `none` as its result type and
+    /// result; naga may end its body with a `return;`, which is not in the form.
     fn function(module: &Module, f: &Function) -> Result<String, String> {
         let mut params = Vec::new();
         for a in &f.arguments {
@@ -340,9 +383,10 @@ mod wgsl {
         }
         let ret = match &f.result {
             Some(r) if r.binding.is_none() => ty(module, r.ty),
-            _ => return Err("no result type, or a result with a binding".into()),
+            None => "none".to_string(),
+            _ => return Err("a result with a binding".into()),
         };
-        let reader = Reader { f, params: &params };
+        let reader = Reader { module, f, params: &params };
         // (source position, statement in canonical form); the return is kept apart.
         let mut stmts: Vec<(usize, String)> = Vec::new();
         let mut declared: HashSet<Handle<LocalVariable>> = HashSet::new();
@@ -357,36 +401,62 @@ mod wgsl {
         // use exactly these, so that every read happens at the statement that uses it.
         let mut emitted: HashSet<Handle<Expression>> = HashSet::new();
         let mut result = None;
+        let mut returned = false;
         for (s, span) in f.body.span_iter() {
-            if result.is_some() {
+            if returned {
                 return Err("a statement after the return".into());
             }
             match s {
-                Statement::Emit(range) => emitted.extend(range.clone()),
+                Statement::Emit(range) => {
+                    emitted.extend(range.clone());
+                    // Each `let` in the range: its initializer is used here.
+                    for h in range.clone() {
+                        if let Some(name) = f.named_expressions.get(&h) {
+                            let form = format!("(let {name} {})", reader.unnamed(h)?);
+                            reader.take_emitted_unnamed(h, &mut emitted)?;
+                            stmts.push((start(f.expressions.get_span(h))?, form));
+                        }
+                    }
+                }
                 Statement::Store { pointer, value } => {
-                    let Expression::LocalVariable(v) = f.expressions[*pointer] else {
-                        return Err("a store to something other than a local variable".into());
-                    };
                     let form = reader.expr(*value)?;
                     reader.take_emitted(*value, &mut emitted)?;
-                    let kind = if declared.insert(v) { "var" } else { "assign" };
-                    stmts.push((start(*span)?, format!("({kind} {} {form})", reader.local(v)?)));
+                    match f.expressions[*pointer] {
+                        Expression::LocalVariable(v) => {
+                            let kind = if declared.insert(v) { "var" } else { "assign" };
+                            stmts.push((start(*span)?, format!("({kind} {} {form})", reader.local(v)?)));
+                        }
+                        Expression::FunctionArgument(i) => {
+                            stmts.push((start(*span)?, format!("(assign_deref {} {form})", params[i as usize].0)));
+                        }
+                        _ => return Err("a store to something other than a local variable or a parameter".into()),
+                    }
                 }
                 Statement::Return { value: Some(v) } => {
                     let form = reader.expr(*v)?;
                     reader.take_emitted(*v, &mut emitted)?;
                     result = Some(form);
+                    returned = true;
                 }
+                Statement::Return { value: None } if f.result.is_none() => returned = true,
                 _ => return Err(format!("a statement other than a store or a return: {s:?}")),
             }
         }
-        let result = result.ok_or("no return")?;
+        if !emitted.is_empty() {
+            return Err("expressions emitted that no statement uses".into());
+        }
+        let result = match (result, &f.result) {
+            (Some(r), Some(_)) => r,
+            (None, None) => "none".to_string(),
+            _ => return Err("no return in a function with a result type".into()),
+        };
         stmts.sort_by_key(|(p, _)| *p);
         let body: Vec<String> = stmts.into_iter().map(|(_, s)| s).collect();
         Ok(fn_form(f.name.as_deref().unwrap_or(""), &params, &ret, &body, &result))
     }
 
     struct Reader<'a> {
+        module: &'a Module,
         f: &'a Function,
         params: &'a [(String, String)],
     }
@@ -396,12 +466,45 @@ mod wgsl {
             self.f.local_variables[v].name.clone().ok_or_else(|| "a variable without a name".into())
         }
 
+        /// An expression; a named expression (a `let`) is a read of its name.
         fn expr(&self, h: Handle<Expression>) -> Result<String, String> {
+            match self.f.named_expressions.get(&h) {
+                Some(name) => Ok(format!("(var {name})")),
+                None => self.unnamed(h),
+            }
+        }
+
+        /// An element of a pointer parameter to an array: `(*p)[i]`, an `AccessIndex` or an
+        /// `Access` on the parameter.
+        fn element(&self, h: Handle<Expression>) -> Result<String, String> {
+            let (base, index) = match self.f.expressions[h] {
+                Expression::AccessIndex { base, index } => (base, format!("(lit u32 {index})")),
+                Expression::Access { base, index } => (base, self.expr(index)?),
+                _ => return Err("a load from something other than a local variable or an array element".into()),
+            };
+            match self.f.expressions[base] {
+                Expression::FunctionArgument(i) => {
+                    Ok(format!("(index (deref (var {})) {index})", self.params[i as usize].0))
+                }
+                _ => Err("an element of something other than a pointer parameter".into()),
+            }
+        }
+
+        /// The expression itself, also when it is named.
+        fn unnamed(&self, h: Handle<Expression>) -> Result<String, String> {
             match &self.f.expressions[h] {
                 Expression::FunctionArgument(i) => Ok(format!("(var {})", self.params[*i as usize].0)),
                 Expression::Load { pointer } => match self.f.expressions[*pointer] {
                     Expression::LocalVariable(v) => Ok(format!("(var {})", self.local(v)?)),
-                    _ => Err("a load from something other than a local variable".into()),
+                    _ => self.element(*pointer),
+                },
+                Expression::Compose { ty: t, components } => match self.module.types[*t].inner {
+                    TypeInner::Array { base, size: ArraySize::Constant(n), .. } => {
+                        let elems =
+                            components.iter().map(|c| self.expr(*c).map(|f| format!(" {f}"))).collect::<Result<String, _>>()?;
+                        Ok(format!("(array {} {n}{elems})", ty(self.module, base)))
+                    }
+                    _ => Err("a value constructor of a type other than a fixed-size array".into()),
                 },
                 Expression::Binary { op, left, right } => {
                     let op = match op {
@@ -428,34 +531,71 @@ mod wgsl {
         }
 
         /// Removes from `emitted` the expressions of the tree at `h` that naga emits (all
-        /// but literals, arguments and variable references). Fails if one of them was not
-        /// emitted since the last statement, or if other emitted expressions remain.
+        /// but literals, arguments, variable references and named expressions, which their
+        /// `let` uses). Fails if one of them was not emitted since the last statement, or if
+        /// other emitted expressions remain.
         fn take_emitted(&self, h: Handle<Expression>, emitted: &mut HashSet<Handle<Expression>>) -> Result<(), String> {
-            let mut stack = vec![h];
-            while let Some(e) = stack.pop() {
+            self.take(h, emitted, false)?;
+            if emitted.is_empty() {
+                Ok(())
+            } else {
+                Err("expressions emitted before a statement that does not use them".into())
+            }
+        }
+
+        /// Removes the expressions of the tree of the initializer of a `let` at `h`.
+        fn take_emitted_unnamed(
+            &self,
+            h: Handle<Expression>,
+            emitted: &mut HashSet<Handle<Expression>>,
+        ) -> Result<(), String> {
+            self.take(h, emitted, true)
+        }
+
+        fn take(&self, h: Handle<Expression>, emitted: &mut HashSet<Handle<Expression>>, root_named: bool) -> Result<(), String> {
+            let mut stack = vec![(h, root_named)];
+            while let Some((e, own)) = stack.pop() {
+                if !own && self.f.named_expressions.contains_key(&e) {
+                    continue;
+                }
                 match &self.f.expressions[e] {
                     Expression::Literal(_) | Expression::FunctionArgument(_) | Expression::LocalVariable(_) => {}
                     Expression::Load { pointer } => {
                         if !emitted.remove(&e) {
                             return Err("a load not emitted right before the statement that uses it".into());
                         }
-                        stack.push(*pointer);
+                        stack.push((*pointer, false));
                     }
                     Expression::Binary { left, right, .. } => {
                         if !emitted.remove(&e) {
                             return Err("an operation not emitted right before the statement that uses it".into());
                         }
-                        stack.push(*left);
-                        stack.push(*right);
+                        stack.push((*left, false));
+                        stack.push((*right, false));
+                    }
+                    Expression::AccessIndex { base, .. } => {
+                        if !emitted.remove(&e) {
+                            return Err("an element access not emitted right before the statement that uses it".into());
+                        }
+                        stack.push((*base, false));
+                    }
+                    Expression::Access { base, index } => {
+                        if !emitted.remove(&e) {
+                            return Err("an element access not emitted right before the statement that uses it".into());
+                        }
+                        stack.push((*base, false));
+                        stack.push((*index, false));
+                    }
+                    Expression::Compose { components, .. } => {
+                        if !emitted.remove(&e) {
+                            return Err("a value constructor not emitted right before the statement that uses it".into());
+                        }
+                        stack.extend(components.iter().map(|c| (*c, false)));
                     }
                     other => return Err(format!("the expression {other:?}")),
                 }
             }
-            if emitted.is_empty() {
-                Ok(())
-            } else {
-                Err("expressions emitted before a statement that does not use them".into())
-            }
+            Ok(())
         }
     }
 }

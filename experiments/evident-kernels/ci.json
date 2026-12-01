@@ -4,7 +4,8 @@
     "integer-prng",
     "chip-word",
     "crc16",
-    "xoshiro128-output"
+    "xoshiro128-output",
+    "xoshiro128-state"
   ],
   "tools": [
     "naga-cli",

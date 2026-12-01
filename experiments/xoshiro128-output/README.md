@@ -7,7 +7,7 @@ pub fn xoshiro128pp_output(s0: u32, s3: u32) -> u32 // rotl(s0 + s3, 7) + s0
 pub fn xoshiro128ss_output(s1: u32) -> u32          // rotl(s1 * 5, 7) * 9
 ```
 
-xoshiro128++ and xoshiro128** (Blackman and Vigna, "Scrambled linear pseudorandom number generators", ACM Transactions on Mathematical Software 47(4), 2021) have a state of four `u32` words `s[0..3]` with the same linear update; each output is a function of the state before the update. `s0`, `s1` and `s3` are the words `s[0]`, `s[1]` and `s[3]`. The model is these two output functions, not the state update. The `+` and `*` wrap (modulo `2^32`), and `rotl(x, k) = (x << k) | (x >> (32 - k))`.
+xoshiro128++ and xoshiro128** (Blackman and Vigna, "Scrambled linear pseudorandom number generators", ACM Transactions on Mathematical Software 47(4), 2021) have a state of four `u32` words `s[0..3]` with the same linear update; each output is a function of the state before the update. `s0`, `s1` and `s3` are the words `s[0]`, `s[1]` and `s[3]`. The model is these two output functions, not the state update, which is the experiment `xoshiro128-state`. The `+` and `*` wrap (modulo `2^32`), and `rotl(x, k) = (x << k) | (x >> (32 - k))`.
 
 ## Straight-line IR
 

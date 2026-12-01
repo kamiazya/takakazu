@@ -42,8 +42,8 @@
 #   cargo test, and no test of another model, unless mutants.py lists it as equivalent;
 # * the vector and oracle tests of the per-model experiments, run against the crate: the
 #   xorshift32 reference sequences (seeds 1, 42, 3735928559), the xorshift32 oracle, the
-#   host helper (and its rejection of &[u32]), and the chip-word, xoshiro128 output and
-#   CRC-16 vectors.
+#   host helper (and its rejection of &[u32]), and the chip-word, xoshiro128 output,
+#   xoshiro128 state update and CRC-16 vectors.
 # --exhaustive: additionally the exhaustive xorshift32 checks (every nonzero u32, and the
 # full period from seed 1) against the crate.
 #
@@ -186,8 +186,8 @@ edit_code "$b/shared" src/lib.rs
 # The fixtures must keep the layout the script reads: one manifest per model, and only
 # random/xorshift32 with layer fingerprints.
 grep -q '"layers"' out/crate/manifests/random/chip_word.json out/crate/manifests/random/xoshiro128_output.json \
-  out/crate/manifests/checksum/crc16_ccitt_false.json \
-  && { echo "chip_word, xoshiro128_output or crc16_ccitt_false now has layer fingerprints; update the fixtures" >&2; exit 1; }
+  out/crate/manifests/random/xoshiro128_state.json out/crate/manifests/checksum/crc16_ccitt_false.json \
+  && { echo "chip_word, xoshiro128_output, xoshiro128_state or crc16_ccitt_false now has layer fingerprints; update the fixtures" >&2; exit 1; }
 grep -q '"layers"' "out/crate/$x" || { echo "random/xorshift32 has no layer fingerprints" >&2; exit 1; }
 cases=0
 while read -r c version want; do
@@ -289,7 +289,7 @@ rm -rf "$p"
 mkdir -p "$p"
 lake exe generate asts > "$p/asts.txt"
 modules=$(lake exe generate modules)
-[ "$(wc -l < "$p/asts.txt")" -eq 12 ] || { echo "expected 12 kernel ASTs (6 Rust, 6 WGSL)" >&2; exit 1; }
+[ "$(wc -l < "$p/asts.txt")" -eq 16 ] || { echo "expected 16 kernel ASTs (8 Rust, 8 WGSL)" >&2; exit 1; }
 RUSTFLAGS=-Dwarnings cargo build --locked --manifest-path printer-check/Cargo.toml --target-dir "$target"
 printer_check="$target/debug/evident-kernels-printer-check"
 "$printer_check" "$p/asts.txt" "$crate/src" "$crate/src/shaders"
@@ -306,8 +306,9 @@ lake exe generate wgsl-grammar "$crate/src/shaders"
 # tokens of + and * swapped in WGSL, and the methods wrapping_add and wrapping_mul in Rust;
 # the suffix u of WGSL literals dropped. Where a change gives the same tree it is not a
 # wrong printer for that function and printer-check does not detect it: Rust and naga
-# group `x ^ x << 13` as `x ^ (x << 13)`, and naga converts the literal of `x << 13` and
-# of `s1 * 5` to u32; the Rust xoshiro128 kernels have no shift. For WGSL the grammar check
+# group `x ^ x << 13` as `x ^ (x << 13)`, and naga converts the literal of `x << 13`, of
+# `s1 * 5` and of the index in `(*state)[0]` to u32; the Rust xoshiro128 output kernels have
+# no shift, and no kernel but those has a wrapping method. For WGSL the grammar check
 # (GRAMMAR-FAILURES) must fail on every function that the change reaches: the WGSL grammar
 # has no `x ^ x << 13u` (an operand of ^ or of a shift is a unary_expression), and its
 # form keeps the suffix of a literal.
@@ -363,22 +364,31 @@ xoshiro() { # STATUS LANG
   printf '%s\n' "$1 $2 random/xoshiro128_output xoshiro128pp_output" \
     "$1 $2 random/xoshiro128_output xoshiro128ss_output"
 }
-all6() { # STATUS LANG
-  { all4 "$1" "$2"; xoshiro "$1" "$2"; } | sort
+state() { # STATUS LANG: the two functions with several result words
+  printf '%s\n' "$1 $2 random/xoshiro128_state xoshiro128_advance" \
+    "$1 $2 random/xoshiro128_state xoshiro128_next"
 }
-printer_teeth rust swap-shifts "$swap" "$(all4 MISMATCH rust)"
+all8() { # STATUS LANG
+  { all4 "$1" "$2"; xoshiro "$1" "$2"; state "$1" "$2"; } | sort
+}
+# The state update has a shift in both languages; without parentheses its method call
+# (Rust), its array constructor and its indirection (WGSL) no longer parse; and the token *
+# of its indirection, swapped with +, no longer parses either, which makes the whole file of
+# random/xoshiro128_state, and so both its functions, an error. It has no + or * otherwise.
+printer_teeth rust swap-shifts "$swap" "$({ all4 MISMATCH rust; state MISMATCH rust; } | sort)"
 printer_teeth rust drop-parens "$parens" \
-  "$({ echo "MISMATCH rust checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; xoshiro ERROR rust; } | sort)"
+  "$({ echo "MISMATCH rust checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; xoshiro ERROR rust; state ERROR rust; } | sort)"
 printer_teeth rust swap-arith '/^    /{s/wrapping_add/\x01/g;s/wrapping_mul/wrapping_add/g;s/\x01/wrapping_mul/g}' \
   "$(xoshiro MISMATCH rust)"
-printer_teeth wgsl swap-shifts "$swap" "$(all6 MISMATCH wgsl)" "$(all6 MISMATCH wgsl)"
+printer_teeth wgsl swap-shifts "$swap" "$(all8 MISMATCH wgsl)" "$(all8 MISMATCH wgsl)"
 printer_teeth wgsl drop-parens "$parens" \
-  "$({ echo "MISMATCH wgsl checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; xoshiro ERROR wgsl; } | sort)" \
-  "$(all6 ERROR wgsl)"
-printer_teeth wgsl swap-arith '/^    /{s/+/\x01/g;s/\*/+/g;s/\x01/*/g}' "$(xoshiro MISMATCH wgsl)" "$(xoshiro MISMATCH wgsl)"
+  "$({ echo "MISMATCH wgsl checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; xoshiro ERROR wgsl; state ERROR wgsl; } | sort)" \
+  "$(all8 ERROR wgsl)"
+printer_teeth wgsl swap-arith '/^    /{s/+/\x01/g;s/\*/+/g;s/\x01/*/g}' \
+  "$({ xoshiro MISMATCH wgsl; state ERROR wgsl; } | sort)" "$({ xoshiro MISMATCH wgsl; state ERROR wgsl; } | sort)"
 # A `var` initialized with an unsuffixed literal is an i32, which naga then rejects.
 printer_teeth wgsl drop-suffix '/^    /s/\([0-9]\)u\b/\1/g' \
-  "$(all4 ERROR wgsl | grep -v xorshift32_step)" "$(all6 MISMATCH wgsl)"
+  "$(all4 ERROR wgsl | grep -v xorshift32_step)" "$(all8 MISMATCH wgsl)"
 
 step "link: each module's exports imported by an entry, linked with wesl 0.6.0, validated by naga"
 rm -rf out/link
@@ -475,6 +485,7 @@ shim xorshift32_api random::xorshift32
 shim xorshift32_host random::xorshift32::host
 shim chip_word random::chip_word
 shim xoshiro128_output random::xoshiro128_output
+shim xoshiro128_state random::xoshiro128_state
 shim crc16 checksum::crc16_ccitt_false
 link=(-L dependency="$deps" -L dependency="$t")
 # Programs that include out/<file>.rs by #[path]: copied next to an out/ directory whose
@@ -530,6 +541,12 @@ current="xoshiro128 output vectors"
 rustc --edition=2021 -Dwarnings -O ../xoshiro128-output/vectors_cpu.rs --extern xoshiro128_output="$t/libxoshiro128_output.rlib" \
   "${link[@]}" -o "$t/xoshiro_vectors_cpu"
 "$t/xoshiro_vectors_cpu" "$t/xoshiro_vectors.txt"
+
+current="xoshiro128 state update vectors"
+(cd ../xoshiro128-state && lake exe generate vectors) > "$t/xoshiro_state_vectors.txt"
+rustc --edition=2021 -Dwarnings -O ../xoshiro128-state/vectors_cpu.rs --extern xoshiro128_state="$t/libxoshiro128_state.rlib" \
+  "${link[@]}" -o "$t/xoshiro_state_vectors_cpu"
+"$t/xoshiro_state_vectors_cpu" "$t/xoshiro_state_vectors.txt"
 
 current="CRC-16 vectors"
 (cd ../crc16 && lake exe generate vectors) > "$t/crc_vectors.txt"

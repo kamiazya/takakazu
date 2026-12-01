@@ -24,14 +24,19 @@ Unlike naga's IR, the form keeps the suffix of a literal: `13u` is `(lit u32 13)
 `(lit abstract_int 13)` (an `AbstractInt`, WGSL § 3.5.2), so a dropped suffix shows even
 where WGSL would convert the literal to `u32`.
 
-Tokens (WGSL § 3.1, § 3.3, § 3.5.2, § 3.7, § 16): comments are removed first; a block
-comment is not in the subset. At each position the lexer takes the longest WGSL token, or
-stops when that token is not in the subset (a floating point or hexadecimal literal, an
-identifier with a non-ASCII code point, a reserved word). Since the parser accepts `<` and
-`>` only inside `<<`, `>>` and `->`, and the template list discovery of WGSL § 3.9 pops a
-candidate `ident <` at once when the next code point is `<`, an accepted text has no
-template list, and the longest token is also the token that the context-aware tokenizer of
-§ 3.1 returns.
+Tokens (WGSL § 3.1, § 3.3, § 3.5.2, § 3.7, § 3.9, § 16): comments are removed first; a
+block comment is not in the subset. At each position the lexer takes the longest WGSL token,
+or stops when that token is not in the subset (a floating point or hexadecimal literal, an
+identifier with a non-ASCII code point, a reserved word). Template lists (§ 3.9 Template
+Lists) are in the subset only after the identifiers `array` and `ptr`, with `<` right after
+the identifier: there the lexer marks `<` as `_template_args_start`, and each `>` up to the
+matching one as `_template_args_end`, as the template list discovery of § 3.9 does (so the
+`>>` that ends `ptr<function, array<u32, 4>>` is two template ends, not a shift). Inside a
+template list the parser accepts only identifiers, decimal integer literals, `,` and nested
+template lists, which have no `<` or `>` of their own, so the discovery finds the same
+`>`. Elsewhere the parser accepts `<` and `>` only inside `<<`, `>>` and `->`, and the
+discovery pops a candidate `ident <` at once when the next code point is `<`, so there the
+longest token is also the token that the context-aware tokenizer of § 3.1 returns.
 
 What is assumed, not checked: that the WGSL grammar is unambiguous (§ 3.1 says it is
 parsed with an LALR(1) parser), so that the tree written here is the only one; and that the
@@ -48,6 +53,10 @@ inductive Tok where
   /-- An integer literal: its value and its suffix (`""`, `"i"` or `"u"`). -/
   | int (n : Nat) (suffix : String)
   | sym (s : String)
+  /-- `_template_args_start` (§ 3.9). -/
+  | tmplStart
+  /-- `_template_args_end` (§ 3.9). -/
+  | tmplEnd
   deriving Repr, DecidableEq, Inhabited
 
 def Tok.show : Tok → String
@@ -55,6 +64,8 @@ def Tok.show : Tok → String
   | .kw s => s!"the keyword {s}"
   | .int n s => s!"the literal {n}{s}"
   | .sym s => s!"'{s}'"
+  | .tmplStart => "the start of a template list"
+  | .tmplEnd => "the end of a template list"
 
 /-- Blankspace, WGSL § 3.2. -/
 def blank (c : Char) : Bool :=
@@ -103,14 +114,24 @@ def syms : List String :=
 
 def identChar (c : Char) : Bool := c.isAlphanum || c == '_'
 
-/-- The tokens of `cs`, comments and blankspace removed. -/
-partial def lex (cs : List Char) (acc : Array Tok := #[]) : Except String (Array Tok) :=
+/-- The identifiers after which a template list is in the subset (type-generators, § 6.10). -/
+def templated : List String := ["array", "ptr"]
+
+/-- The tokens of `cs`, comments and blankspace removed. `depth` is the number of template
+lists open. -/
+partial def lex (cs : List Char) (acc : Array Tok := #[]) (depth : Nat := 0) :
+    Except String (Array Tok) :=
   match cs with
-  | [] => .ok acc
-  | '/' :: '/' :: rest => lex (rest.dropWhile (!lineBreak ·)) acc
+  | [] => if depth == 0 then .ok acc else .error "a template list is not closed"
+  | '/' :: '/' :: rest => lex (rest.dropWhile (!lineBreak ·)) acc depth
   | '/' :: '*' :: _ => .error "a block comment (not in the subset)"
+  | '>' :: rest =>
+    if depth > 0 then lex rest (acc.push .tmplEnd) (depth - 1)
+    else match syms.find? (·.toList.isPrefixOf cs) with
+      | some s => lex (cs.drop s.length) (acc.push (.sym s)) depth
+      | none => .error "'>' does not start a WGSL token in the subset"
   | c :: rest =>
-    if blank c then lex rest acc
+    if blank c then lex rest acc depth
     else if c.isDigit then
       let digits := cs.takeWhile Char.isDigit
       let rest := cs.drop digits.length
@@ -126,21 +147,27 @@ partial def lex (cs : List Char) (acc : Array Tok := #[]) : Except String (Array
           | 'u' :: r => ("u", r)
           | 'i' :: r => ("i", r)
           | r => ("", r)
-        lex rest (acc.push (.int s.toNat! suffix))
+        lex rest (acc.push (.int s.toNat! suffix)) depth
     else if c.isAlpha || c == '_' then
       let w := cs.takeWhile identChar
       let rest := cs.drop w.length
       let s := String.mk w
       if rest.head?.any (fun d => d.toNat ≥ 0x80 && !blank d) then
         .error s!"a non-ASCII code point after {s} (not in the subset)"
-      else if s == "_" then lex rest (acc.push (.sym "_"))
+      else if s == "_" then lex rest (acc.push (.sym "_")) depth
       else if s.startsWith "__" then .error s!"{s} starts with __ (WGSL § 3.7)"
-      else if keywords.contains s then lex rest (acc.push (.kw s))
+      else if keywords.contains s then lex rest (acc.push (.kw s)) depth
       else if reserved.contains s then .error s!"{s} is a reserved word (WGSL § 16.2)"
-      else lex rest (acc.push (.ident s))
+      else match rest with
+        | '<' :: r =>
+          if r.head? == some '<' || r.head? == some '=' then lex rest (acc.push (.ident s)) depth
+          else if templated.contains s then
+            lex r ((acc.push (.ident s)).push .tmplStart) (depth + 1)
+          else .error s!"a template list after {s} (not in the subset)"
+        | _ => lex rest (acc.push (.ident s)) depth
     else
       match syms.find? (·.toList.isPrefixOf cs) with
-      | some s => lex (cs.drop s.length) (acc.push (.sym s))
+      | some s => lex (cs.drop s.length) (acc.push (.sym s)) depth
       | none => .error s!"{c.quote} does not start a WGSL token in the subset"
 
 abbrev P := StateT (List Tok) (Except String)
@@ -168,13 +195,75 @@ def literal (n : Nat) : String → Except String String
   | "i" => if n < 2 ^ 31 then .ok s!"(lit i32 {n})" else .error s!"{n}i does not fit i32 (WGSL § 3.5.2)"
   | _ => .ok s!"(lit abstract_int {n})"
 
+/-- The element count of an array type: a decimal integer literal (`template_arg_expression`
+restricted to a literal). Without a suffix, the form is the number; a suffixed literal keeps
+its suffix in the form, so that a printer that adds one shows. -/
+def elementCount : P String := do
+  match ← next "an element count" with
+  | .int n "" => pure (toString n)
+  | .int n sfx => pure s!"{n}{sfx}"
+  | u => throw s!"expected an element count, found {u.show}"
+
+/-- `type_specifier → template_elaborated_ident`, restricted to an identifier without a
+template list (`u32`), `array` with the template list `<T, N>` (§ 6.2.9; `T` a type of the
+subset, `N` an element count), and `ptr` with the template list `<function, T>` (§ 6.5.3,
+§ 14.3; the address space `function`, no access mode), as a form: `u32`,
+`(array u32 4)`, `(ptr function (array u32 4))`. -/
+partial def typeSpec : P String := do
+  match ← next "a type" with
+  | .ident "array" =>
+    expect .tmplStart
+    let t ← typeSpec
+    expect (.sym ",")
+    let n ← elementCount
+    expect .tmplEnd
+    pure s!"(array {t} {n})"
+  | .ident "ptr" =>
+    expect .tmplStart
+    expect (.ident "function")
+    expect (.sym ",")
+    let t ← typeSpec
+    expect .tmplEnd
+    pure s!"(ptr function {t})"
+  | .ident s => pure s
+  | u => throw s!"expected a type, found {u.show}"
+
 mutual
-  /-- `unary_expression → singular_expression → primary_expression` (no
-  `component_or_swizzle_specifier`), and `primary_expression` restricted to
-  `template_elaborated_ident` without `template_list`, `literal → int_literal →
-  decimal_int_literal`, and `paren_expression`. -/
+  /-- `unary_expression`, restricted to `'*' unary_expression` (indirection, § 8.15) and
+  `singular_expression → primary_expression component_or_swizzle_specifier?`, where
+  `component_or_swizzle_specifier` is restricted to one `'[' expression ']'` (§ 8.5.3), and
+  `primary_expression` to `template_elaborated_ident` without `template_list`, `literal →
+  int_literal → decimal_int_literal`, `paren_expression`, and `call_expression → call_phrase
+  → template_elaborated_ident argument_expression_list` with the identifier `array` and its
+  template list (the value constructor of § 17.1.2.1), whose arguments have no trailing
+  comma. -/
   partial def unary : P String := do
+    if (← peek) == some (.sym "*") then
+      discard (next "'*'")
+      return s!"(deref {← unary})"
+    let p ← primary
+    if (← peek) == some (.sym "[") then
+      discard (next "'['")
+      let i ← expression
+      expect (.sym "]")
+      pure s!"(index {p} {i})"
+    else pure p
+
+  partial def primary : P String := do
     match ← next "an operand" with
+    | .ident "array" =>
+      expect .tmplStart
+      let t ← typeSpec
+      expect (.sym ",")
+      let n ← elementCount
+      expect .tmplEnd
+      expect (.sym "(")
+      let mut args := #[← expression]
+      while (← peek) == some (.sym ",") do
+        discard (next "','")
+        args := args.push (← expression)
+      expect (.sym ")")
+      pure s!"(array {t} {n}{String.join (args.toList.map (" " ++ ·))})"
     | .ident s => pure s!"(var {s})"
     | .int n sfx => liftM (m := Except String) (literal n sfx)
     | .sym "(" =>
@@ -214,10 +303,13 @@ end
 
 /-- `statement*` of the function body, then `}`: `variable_or_value_statement ';'` with
 `variable_decl '=' expression` and `variable_decl` restricted to `'var' ident` (no
-template list, no type), `variable_updating_statement ';'` with
-`assignment_statement → lhs_expression '=' expression` and `lhs_expression` restricted to
-an `ident`, and `return_statement ';'` with an expression, which must be the last
-statement. The statements in canonical form, and the returned expression. -/
+template list, no type), or with `'let' optionally_typed_ident '=' expression` and
+`optionally_typed_ident` restricted to `ident` (no type, § 7.2.3);
+`variable_updating_statement ';'` with `assignment_statement → lhs_expression '='
+expression` and `lhs_expression` restricted to an `ident` or to `'*' lhs_expression` with
+an `ident` (§ 9.2.1); and `return_statement ';'` with an expression, which must be the last
+statement. The statements in canonical form, and the returned expression, or `none` when
+the body ends without a `return`. -/
 partial def body (acc : Array String) : P (Array String × String) := do
   match ← next "a statement" with
   | .kw "var" =>
@@ -226,30 +318,44 @@ partial def body (acc : Array String) : P (Array String × String) := do
     let e ← expression
     expect (.sym ";")
     body (acc.push s!"(var {n} {e})")
+  | .kw "let" =>
+    let n ← ident
+    expect (.sym "=")
+    let e ← expression
+    expect (.sym ";")
+    body (acc.push s!"(let {n} {e})")
   | .ident n =>
     expect (.sym "=")
     let e ← expression
     expect (.sym ";")
     body (acc.push s!"(assign {n} {e})")
+  | .sym "*" =>
+    let n ← ident
+    expect (.sym "=")
+    let e ← expression
+    expect (.sym ";")
+    body (acc.push s!"(assign_deref {n} {e})")
   | .kw "return" =>
     let e ← expression
     expect (.sym ";")
     expect (.sym "}")
     pure (acc, e)
-  | u => throw s!"expected 'var', an assignment or 'return', found {u.show}"
+  | .sym "}" => pure (acc, "none")
+  | u => throw s!"expected 'var', 'let', an assignment, 'return' or '}}', found {u.show}"
 
-/-- `param`, restricted to `ident ':' type_specifier`, with `type_specifier →
-template_elaborated_ident` without `template_list` (no attributes). -/
+/-- `param`, restricted to `ident ':' type_specifier` (no attributes), with the types of
+`typeSpec`. -/
 def param : P (String × String) := do
   let n ← ident
   expect (.sym ":")
-  pure (n, ← ident)
+  pure (n, ← typeSpec)
 
 /-- `function_decl`, restricted to `function_header compound_statement` (no attributes),
-with `function_header` restricted to `'fn' ident '(' param_list? ')' '->'
-template_elaborated_ident` (a result type, no attributes, no trailing comma in
-`param_list`) and `compound_statement` to `'{' statement* '}'`. The name and the function
-in canonical form. -/
+with `function_header` restricted to `'fn' ident '(' param_list? ')' ('->'
+type_specifier)?` (no attributes, no trailing comma in `param_list`; the result type as in
+`typeSpec`) and `compound_statement` to `'{' statement* '}'`. A function with a result type
+must end with a `return`, and one without must have none (the form writes `none` for both).
+The name and the function in canonical form. -/
 def function : P (String × String) := do
   expect (.kw "fn")
   let name ← ident
@@ -261,10 +367,14 @@ def function : P (String × String) := do
       discard (next "','")
       params := params.push (← param)
   expect (.sym ")")
-  expect (.sym "->")
-  let ret ← ident
+  let ret ← if (← peek) == some (.sym "->") then do
+      discard (next "'->'")
+      typeSpec
+    else pure "none"
   expect (.sym "{")
   let (stmts, result) ← body #[]
+  if (ret == "none") != (result == "none") then
+    throw s!"the function {name} has {if ret == "none" then "no " else ""}result type but {if result == "none" then "no " else "a "}return"
   pure (name, fnForm name params.toList ret stmts.toList result)
 
 /-- `function_decl*` up to the end of the tokens. -/
@@ -326,6 +436,28 @@ def expr (text : String) : Except String String := do
 #guard (expr "public").toOption.isNone
 #guard (expr "__x").toOption.isNone
 #guard (expr "f(x)").toOption.isNone
+-- Arrays, indirection and indexing (§ 3.9, § 6.2.9, § 8.5.3, § 8.15, § 17.1.2.1).
+#guard (expr "(*state)[0u]").toOption == some "(index (deref (var state)) (lit u32 0))"
+#guard (expr "*state[0u]").toOption == some "(deref (index (var state) (lit u32 0)))"
+#guard (expr "array<u32, 2>(a, b ^ c)").toOption ==
+  some "(array u32 2 (var a) (bin xor (var b) (var c)))"
+#guard (expr "array<u32, 2u>(a, b)").toOption == some "(array u32 2u (var a) (var b))"
+#guard (expr "array<u32, 2>(a, b,)").toOption.isNone
+#guard (expr "array(a, b)").toOption.isNone
+#guard (expr "vec2<u32>(a, b)").toOption.isNone
+#guard (expr "a < b").toOption.isNone
+#guard (translationUnit ("fn f(state: ptr<function, array<u32, 2>>) {\n    let a = (*state)[0u];\n" ++
+  "    *state = array<u32, 2>(a, a);\n}")).toOption == some [("f",
+  "(fn f (params (state (ptr function (array u32 2)))) (ret none) (body " ++
+  "(let a (index (deref (var state)) (lit u32 0))) (assign_deref state (array u32 2 (var a) (var a)))) " ++
+  "(result none))")]
+#guard (translationUnit "fn f(a: u32) -> array<u32, 1> { return array<u32, 1>(a); }").toOption ==
+  some [("f", "(fn f (params (a u32)) (ret (array u32 1)) (body) (result (array u32 1 (var a))))")]
+-- A result type needs a return, and a return needs a result type.
+#guard (translationUnit "fn f(a: u32) -> u32 { }").toOption.isNone
+#guard (translationUnit "fn f(a: u32) { return a; }").toOption.isNone
+#guard (translationUnit "fn f(p: ptr<private, array<u32, 2>>) { }").toOption.isNone
+#guard (translationUnit "fn f(p: ptr<function, array<u32, 2>) { }").toOption.isNone
 #guard (translationUnit "fn f(x: u32) -> u32 { return x; } // end").toOption ==
   some [("f", "(fn f (params (x u32)) (ret u32) (body) (result (var x)))")]
 #guard (translationUnit "fn f(x: u32) -> u32 { return x; x = x; }").toOption.isNone

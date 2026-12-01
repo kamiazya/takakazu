@@ -11,9 +11,10 @@
 #
 # Steps: build; run every entry in shaders/ on both input sets and require every output
 # word to equal the Rust module (exit code 0); then a negative control: a copy of the
-# entries in which xorshift32_step flips bit 0 of item 7 must fail with exactly one
-# mismatched word in each set of xorshift32_step and none elsewhere. Then the opt-in GPU
-# test of the crate (cargo test --features gpu-test), which must run all 6 functions, and
+# entries in which xorshift32_step flips bit 0 of item 7, and xoshiro128_next, which writes
+# four words per item, flips bit 0 of word 2 of item 7, must fail with exactly one
+# mismatched word in each set of these two functions and none elsewhere. Then the opt-in GPU
+# test of the crate (cargo test --features gpu-test), which must run all 8 functions, and
 # its negative control: a copy of the crate with one changed WESL constant must fail exactly
 # that module's GPU test. Last, mutation testing of that GPU test
 # (experiments/evident-kernels/mutants.py wesl): each mutant of a WESL kernel (one operator or
@@ -47,6 +48,9 @@ cp shaders/*.wesl out/mutant/
 sed -i 's/output\[i\] = xorshift32_step(input\[i\]);/output[i] = xorshift32_step(input[i]) ^ select(0u, 1u, i == 7u);/' \
   out/mutant/xorshift32_step.wesl
 grep -q 'select(0u, 1u, i == 7u)' out/mutant/xorshift32_step.wesl
+sed -i 's/output\[4u \* i + 2u\] = next\[2\];/output[4u * i + 2u] = next[2] ^ select(0u, 1u, i == 7u);/' \
+  out/mutant/xoshiro128_next.wesl
+grep -q 'select(0u, 1u, i == 7u)' out/mutant/xoshiro128_next.wesl
 set +e
 "$bin" 1024 out/mutant > out/mutant.txt
 code=$?
@@ -68,16 +72,24 @@ crc16_ccitt_false_magic_id random 0
 xoshiro128pp_output vectors 0
 xoshiro128pp_output random 0
 xoshiro128ss_output vectors 0
-xoshiro128ss_output random 0"
+xoshiro128ss_output random 0
+xoshiro128_next vectors 1
+xoshiro128_next random 1
+xoshiro128_advance vectors 0
+xoshiro128_advance random 0"
 if [ "$mismatch_lines" != "$expected" ]; then
   echo "negative control: mismatch counts differ from the expected ones:" >&2
   echo "$mismatch_lines" >&2
   exit 1
 fi
-echo "negative control: the flipped bit was found, once in each set of xorshift32_step"
+if ! grep -q '^  item 7, word 2: ' out/mutant.txt; then
+  echo "negative control: the flipped word of xoshiro128_next was not reported as item 7, word 2" >&2
+  exit 1
+fi
+echo "negative control: the flipped bits were found, once in each set of xorshift32_step and of xoshiro128_next (item 7, word 2)"
 
 # The crate's own opt-in GPU test (cargo test --features gpu-test of crates/evident-kernels),
-# on the same driver: it must run (not print that it skipped) and match on all 6 functions.
+# on the same driver: it must run (not print that it skipped) and match on all 8 functions.
 # Then a copy of the crate whose WESL module random/xorshift32 has its first shift amount
 # changed from 13u to 12u must make exactly the GPU test of that module fail.
 crate=../../crates/evident-kernels
@@ -86,8 +98,8 @@ cargo test --locked --manifest-path "$crate/Cargo.toml" --target-dir target --fe
   -- --test-threads=1 > out/crate-gpu-test.txt 2>&1 || { cat out/crate-gpu-test.txt; echo "crate gpu-test failed" >&2; exit 1; }
 grep 'evident-kernels gpu-test:' out/crate-gpu-test.txt
 if grep -q 'gpu-test: SKIPPED' out/crate-gpu-test.txt \
-  || [ "$(grep -c 'evident-kernels gpu-test: .* matched' out/crate-gpu-test.txt)" -ne 6 ]; then
-  echo "crate gpu-test: expected 6 functions run and matched, none skipped" >&2
+  || [ "$(grep -c 'evident-kernels gpu-test: .* matched' out/crate-gpu-test.txt)" -ne 8 ]; then
+  echo "crate gpu-test: expected 8 functions run and matched, none skipped" >&2
   exit 1
 fi
 

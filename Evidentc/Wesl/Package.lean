@@ -74,13 +74,15 @@ Theorems:
 
 ## The packages Evident emits
 
-`Package.ofKernels` turns a list of modules, each a path and a list of `u32` functions
-without references, into a package; `ofKernels_layout` proves it satisfies the rule when
-the paths are distinct and the function names in each module are distinct.
+`Package.ofKernels` turns a list of modules, each a path and a list of functions without
+references (`KernelFn`: a name, and an AST when the function is in the `u32` subset), into a
+package; `ofKernels_layout` proves it satisfies the rule when the paths are distinct and
+the function names in each module are distinct.
 `emittedPackage` is the package of the kernels the generators emit: the xorshift32 step in
 `random/xorshift32`, the chip word and the state after 32 steps in `random/chip_word`,
-the xoshiro128++ and xoshiro128** output functions in `random/xoshiro128_output`, and the
-CRC-16 in `checksum/crc16_ccitt_false`. `emittedPackage_layout` proves that it
+the xoshiro128++ and xoshiro128** output functions in `random/xoshiro128_output`, the
+xoshiro128 state update in `random/xoshiro128_state` (two functions with several result
+words, which have no AST in this model), and the CRC-16 in `checksum/crc16_ccitt_false`. `emittedPackage_layout` proves that it
 satisfies the rule for every function body. The generators print each kernel as WESL
 text from the same ASTs; that the printed files are the modules of this package (paths,
 names, no imports) is not proven here.
@@ -96,7 +98,10 @@ names, no imports) is not proven here.
   its parameters and local variables (a module-scope `const` it names has no value). So
   the value theorems cover the call-free `u32` fragment: there, a
   function's value does not depend on other declarations, and the theorems show that
-  linking finds the same function under its linked name. When the AST gains calls,
+  linking finds the same function under its linked name. A function with several result
+  words (an array result, or an update through a pointer) has no AST in a declaration, so
+  these theorems do not cover it; its value is covered by the lowering theorems of the IR
+  alone. When the AST gains calls,
   `strip_eval` has to be restated over an environment of functions.
 * Left out compared with the WESL specification: `package::`, `super::` and external
   package roots in import paths, `as` aliases, import collections (`import a::{b, c}`),
@@ -909,19 +914,32 @@ theorem link_standalone {pkg : Package} (hl : Layout pkg) {m : Module} (hm : m �
 
 /-! ## The packages Evident emits -/
 
-/-- A `u32` function without references to other declarations. -/
-def fnDecl (f : U32FnDef) : Decl := { kind := .fn, name := f.name, refs := [], body := some f }
+/-- A function of a kernel module: its name, and its AST when it is in the `u32` subset of
+the WGSL AST. A function outside that subset, such as one that returns an array or updates an
+array through a pointer, has no AST here, so the value theorems of linking (`link_eval`,
+`strip_eval`) say nothing about it; the layout rule and the other linking theorems hold for
+it as for any declaration. -/
+structure KernelFn where
+  name : String
+  body : Option U32FnDef := none
+  deriving Repr, DecidableEq
 
-/-- A module of `u32` functions, all exported, without imports. -/
-def kernelModule (p : ModPath) (fs : List U32FnDef) : Module :=
+/-- A function in the `u32` subset, with its AST. -/
+def KernelFn.ofU32 (f : U32FnDef) : KernelFn := ⟨f.name, some f⟩
+
+/-- A function without references to other declarations. -/
+def fnDecl (f : KernelFn) : Decl := { kind := .fn, name := f.name, refs := [], body := f.body }
+
+/-- A module of functions, all exported, without imports. -/
+def kernelModule (p : ModPath) (fs : List KernelFn) : Module :=
   { path := p, decls := fs.map fnDecl, imports := [], exports := fs.map (·.name) }
 
-def Package.ofKernels (ks : List (ModPath × List U32FnDef)) : Package :=
+def Package.ofKernels (ks : List (ModPath × List KernelFn)) : Package :=
   ⟨ks.map fun k => kernelModule k.1 k.2⟩
 
 /-- A package of kernel modules satisfies the layout rule when the module paths are
 distinct and the function names in each module are distinct. -/
-theorem ofKernels_layout {ks : List (ModPath × List U32FnDef)} (hp : (ks.map (·.1)).Nodup)
+theorem ofKernels_layout {ks : List (ModPath × List KernelFn)} (hp : (ks.map (·.1)).Nodup)
     (hn : ∀ k ∈ ks, (k.2.map (·.name)).Nodup) : Layout (Package.ofKernels ks) := by
   have hl : ∀ ms : List Module, (∀ m ∈ ms, m.imports = []) → ImportsLater ms := by
     intro ms h
@@ -967,20 +985,27 @@ theorem fnDefToU32_eval (f : FnDef) (a : BitVec 32) : (fnDefToU32 f).eval [a] = 
 /-- The package of the kernels the generators emit, from their WGSL ASTs: the xorshift32
 step (`random/xorshift32`), the xorshift32 chip word and the state after 32 steps
 (`random/chip_word`), the xoshiro128++ and xoshiro128** output functions
-(`random/xoshiro128_output`), and CRC-16/CCITT-FALSE over a magic and an id
-(`checksum/crc16_ccitt_false`). Each declaration gets the name its generator prints; the
-generators' ASTs already carry these names (`xorshift32_step`, `xorshift32_chip_word`,
-`xorshift32_state32`, `xoshiro128pp_output`, `xoshiro128ss_output`,
-`crc16_ccitt_false_magic_id`), which this library does not check. -/
+(`random/xoshiro128_output`), the xoshiro128 state update as a function that returns the
+next state and as an update in place (`random/xoshiro128_state`), and CRC-16/CCITT-FALSE over
+a magic and an id (`checksum/crc16_ccitt_false`). Each declaration gets the name its
+generator prints; the generators' ASTs already carry these names (`xorshift32_step`,
+`xorshift32_chip_word`, `xorshift32_state32`, `xoshiro128pp_output`, `xoshiro128ss_output`,
+`crc16_ccitt_false_magic_id`), which this library does not check. The two functions of
+`random/xoshiro128_state` (`xoshiro128_next`, `xoshiro128_advance`) return an array and
+update an array through a pointer, so they are outside the `u32` subset and have no AST here
+(`KernelFn`). -/
 def emittedPackage (step : FnDef) (chipWord state32 plusPlus starStar crc : U32FnDef) :
     Package :=
   .ofKernels [
-    (⟨"random", "xorshift32"⟩, [{ (fnDefToU32 step) with name := "xorshift32_step" }]),
-    (⟨"random", "chip_word"⟩, [{ chipWord with name := "xorshift32_chip_word" },
-      { state32 with name := "xorshift32_state32" }]),
-    (⟨"random", "xoshiro128_output"⟩, [{ plusPlus with name := "xoshiro128pp_output" },
-      { starStar with name := "xoshiro128ss_output" }]),
-    (⟨"checksum", "crc16_ccitt_false"⟩, [{ crc with name := "crc16_ccitt_false_magic_id" }])]
+    (⟨"random", "xorshift32"⟩, [.ofU32 { (fnDefToU32 step) with name := "xorshift32_step" }]),
+    (⟨"random", "chip_word"⟩, [.ofU32 { chipWord with name := "xorshift32_chip_word" },
+      .ofU32 { state32 with name := "xorshift32_state32" }]),
+    (⟨"random", "xoshiro128_output"⟩, [.ofU32 { plusPlus with name := "xoshiro128pp_output" },
+      .ofU32 { starStar with name := "xoshiro128ss_output" }]),
+    (⟨"random", "xoshiro128_state"⟩, [{ name := "xoshiro128_next" },
+      { name := "xoshiro128_advance" }]),
+    (⟨"checksum", "crc16_ccitt_false"⟩,
+      [.ofU32 { crc with name := "crc16_ccitt_false_magic_id" }])]
 
 /-- The emitted package satisfies the layout rule, whatever the function bodies. -/
 theorem emittedPackage_layout (step : FnDef) (chipWord state32 plusPlus starStar crc : U32FnDef) :
@@ -990,7 +1015,8 @@ theorem emittedPackage_layout (step : FnDef) (chipWord state32 plusPlus starStar
     decide
   · intro k hk
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
-    rcases hk with rfl | rfl | rfl | rfl <;> simp only [List.map_cons, List.map_nil] <;> decide
+    rcases hk with rfl | rfl | rfl | rfl | rfl <;>
+      simp only [List.map_cons, List.map_nil, KernelFn.ofU32] <;> decide
 
 /-! ## Tests -/
 

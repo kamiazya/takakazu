@@ -1,11 +1,12 @@
 // Runs each function of the WESL package evident_kernels (crates/evident-kernels) as a wgpu
 // compute shader on the Vulkan backend, and compares every output word with the Rust
-// module of the same crate on the same inputs.
+// module of the same crate on the same inputs. A function gives one or several output words
+// per item (the state update of xoshiro128 gives the four words of the next state).
 //
 // Usage: gpu-conformance [RANDOM_COUNT [SHADER_DIR]]
 //
 // Each entry in SHADER_DIR (default: shaders/ of this experiment) imports one function from the package and applies it to every
-// input item. The entry is linked with the wesl compiler through
+// input item, writing its output words for item i at output[words * i] onwards. The entry is linked with the wesl compiler through
 // evident_kernels::shaders::PACKAGE, as a consumer of the crate would link it, and the
 // linked WGSL is passed to wgpu. Two input sets are run for each function:
 //
@@ -17,14 +18,17 @@
 //   experiments/xoshiro128-output (8 known values and edge cases and 1000 xorshift32-spread
 //   pairs); xoshiro128ss_output: the first word of each of those pairs. CRC: the inputs of
 //   `generate vectors` of experiments/crc16 (6 edge cases and 1000 xorshift32-spread
-//   pairs). The documented known values of the chip word, the xoshiro128 outputs and the
-//   CRC are also checked against the Rust module.
+//   pairs). xoshiro128_next and xoshiro128_advance: the states of `generate vectors` of
+//   experiments/xoshiro128-state (10 known values and edge cases and 1000 xorshift32-spread
+//   states). The documented known values of the chip word, the xoshiro128 outputs and state
+//   update and the CRC are also checked against the Rust module.
 // * random: RANDOM_COUNT items (default 4194304) of words from splitmix64 with a fixed
 //   seed, different for each function.
 //
 // Prints the adapter, then for each function and set the number of items, the number of
-// mismatched words and FNV-1a 64 hashes of the input and output words. Exit code 0 if
-// every word matched, 1 if one did not, 2 on a usage or setup error.
+// mismatched words, FNV-1a 64 hashes of the input and output words, and the first mismatched
+// words (item, word index, input, GPU and Rust words). Exit code 0 if every word matched, 1
+// if one did not, 2 on a usage or setup error.
 use std::path::{Path, PathBuf};
 use std::process::exit;
 
@@ -32,23 +36,46 @@ use evident_kernels::checksum::crc16_ccitt_false::crc16_ccitt_false_magic_id;
 use evident_kernels::random::chip_word::{xorshift32_chip_word, xorshift32_state32};
 use evident_kernels::random::xorshift32::xorshift32_step;
 use evident_kernels::random::xoshiro128_output::{xoshiro128pp_output, xoshiro128ss_output};
+use evident_kernels::random::xoshiro128_state::{xoshiro128_advance, xoshiro128_next};
 use wgpu::util::DeviceExt;
 
 /// A function of the package: its name (also the entry file stem), the number of input
-/// words per item, and the Rust function of the crate on one item.
+/// words per item, the number of output words per item, and the Rust reference on one item,
+/// which writes the output words of the item into a slice of `words` words.
 struct Kernel {
     name: &'static str,
     arity: usize,
-    rust: fn(&[u32]) -> u32,
+    words: usize,
+    rust: fn(&[u32], &mut [u32]),
 }
 
-const KERNELS: [Kernel; 6] = [
-    Kernel { name: "xorshift32_step", arity: 1, rust: |a| xorshift32_step(a[0]) },
-    Kernel { name: "xorshift32_chip_word", arity: 1, rust: |a| xorshift32_chip_word(a[0]) },
-    Kernel { name: "xorshift32_state32", arity: 1, rust: |a| xorshift32_state32(a[0]) },
-    Kernel { name: "crc16_ccitt_false_magic_id", arity: 2, rust: |a| crc16_ccitt_false_magic_id(a[0], a[1]) },
-    Kernel { name: "xoshiro128pp_output", arity: 2, rust: |a| xoshiro128pp_output(a[0], a[1]) },
-    Kernel { name: "xoshiro128ss_output", arity: 1, rust: |a| xoshiro128ss_output(a[0]) },
+const KERNELS: [Kernel; 8] = [
+    Kernel { name: "xorshift32_step", arity: 1, words: 1, rust: |a, o| o[0] = xorshift32_step(a[0]) },
+    Kernel { name: "xorshift32_chip_word", arity: 1, words: 1, rust: |a, o| o[0] = xorshift32_chip_word(a[0]) },
+    Kernel { name: "xorshift32_state32", arity: 1, words: 1, rust: |a, o| o[0] = xorshift32_state32(a[0]) },
+    Kernel {
+        name: "crc16_ccitt_false_magic_id",
+        arity: 2,
+        words: 1,
+        rust: |a, o| o[0] = crc16_ccitt_false_magic_id(a[0], a[1]),
+    },
+    Kernel { name: "xoshiro128pp_output", arity: 2, words: 1, rust: |a, o| o[0] = xoshiro128pp_output(a[0], a[1]) },
+    Kernel { name: "xoshiro128ss_output", arity: 1, words: 1, rust: |a, o| o[0] = xoshiro128ss_output(a[0]) },
+    Kernel {
+        name: "xoshiro128_next",
+        arity: 4,
+        words: 4,
+        rust: |a, o| o.copy_from_slice(&xoshiro128_next(a[0], a[1], a[2], a[3])),
+    },
+    Kernel {
+        name: "xoshiro128_advance",
+        arity: 4,
+        words: 4,
+        rust: |a, o| {
+            o.copy_from_slice(a);
+            xoshiro128_advance(o.try_into().unwrap());
+        },
+    },
 ];
 
 const WORKGROUP: u32 = 64;
@@ -89,6 +116,32 @@ fn xoshiro_pairs() -> Vec<[u32; 2]> {
     v
 }
 
+/// experiments/xoshiro128-state: vectorInputs, as states of four words.
+fn xoshiro_states() -> Vec<[u32; 4]> {
+    let mut v = vec![
+        [1, 2, 3, 4],
+        [0x9e37_79b9, 0x7f4a_7c15, 0xf39c_c060, 0x5ced_2a14],
+        [0xffff_ffff; 4],
+        [0, 0, 0, 0],
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+        [0, 0, 1, 0],
+        [0, 0, 0, 1],
+        [0x8000_0000; 4],
+        [0, 0x0080_0000, 0, 0],
+    ];
+    let mut x = 0x2545_f491u32;
+    for _ in 0..1000 {
+        let a = spread(x);
+        let b = spread(a);
+        let c = spread(b);
+        let d = spread(c);
+        v.push([a, b, c, d]);
+        x = d;
+    }
+    v
+}
+
 /// The input words of the vectors set of a function.
 fn vectors(name: &str) -> Vec<u32> {
     match name {
@@ -116,6 +169,7 @@ fn vectors(name: &str) -> Vec<u32> {
         }
         "xoshiro128pp_output" => xoshiro_pairs().concat(),
         "xoshiro128ss_output" => xoshiro_pairs().iter().map(|p| p[0]).collect(),
+        "xoshiro128_next" | "xoshiro128_advance" => xoshiro_states().concat(),
         "crc16_ccitt_false_magic_id" => {
             // experiments/crc16: vectorInputs, flattened as magic, id.
             let mut v = vec![
@@ -163,8 +217,8 @@ fn fnv1a(words: &[u32]) -> u64 {
     h
 }
 
-/// Runs the linked WGSL of an entry on `input` and returns one output word per item.
-fn run_gpu(device: &wgpu::Device, queue: &wgpu::Queue, wgsl: &str, input: &[u32], items: usize) -> Vec<u32> {
+/// Runs the linked WGSL of an entry on `input` and returns `words` output words per item.
+fn run_gpu(device: &wgpu::Device, queue: &wgpu::Queue, wgsl: &str, input: &[u32], items: usize, words: usize) -> Vec<u32> {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: None,
         source: wgpu::ShaderSource::Wgsl(wgsl.into()),
@@ -183,7 +237,7 @@ fn run_gpu(device: &wgpu::Device, queue: &wgpu::Queue, wgsl: &str, input: &[u32]
         contents: &bytes,
         usage: wgpu::BufferUsages::STORAGE,
     });
-    let size = (items * 4) as u64;
+    let size = (items * words * 4) as u64;
     let output_buf = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size,
@@ -253,6 +307,10 @@ fn main() {
         (xoshiro128ss_output(2), 0x2d00, "xoshiro128** of s1 = 2"),
         (xoshiro128pp_output(0x9e37_79b9, 0x7f4a_7c15), 0x5f32_60c7, "xoshiro128++ of s0 = 0x9e3779b9, s3 = 0x7f4a7c15"),
         (xoshiro128ss_output(0x9e37_79b9), 0xe032_c2e3, "xoshiro128** of s1 = 0x9e3779b9"),
+        (xoshiro128_next(1, 2, 3, 4)[0], 7, "word 0 of the state after {1, 2, 3, 4}"),
+        (xoshiro128_next(1, 2, 3, 4)[1], 0, "word 1 of the state after {1, 2, 3, 4}"),
+        (xoshiro128_next(1, 2, 3, 4)[2], 0x402, "word 2 of the state after {1, 2, 3, 4}"),
+        (xoshiro128_next(1, 2, 3, 4)[3], 0x3000, "word 3 of the state after {1, 2, 3, 4}"),
         (crc16_ccitt_false_magic_id(0x524B, 1), 0x1872, "CRC of magic 0x524B, id 1"),
     ];
     for (got, want, what) in known {
@@ -275,7 +333,8 @@ fn main() {
         info.name, info.device_type, info.driver, info.driver_info, info.backend, info.vendor, info.device
     );
     let mut limits = wgpu::Limits::default();
-    let needed = (random_count * 2 * 4) as u64;
+    // The largest buffer: four words per item (the input or the output of the state update).
+    let needed = (random_count * 4 * 4) as u64;
     limits.max_storage_buffer_binding_size = limits.max_storage_buffer_binding_size.max(needed);
     limits.max_buffer_size = limits.max_buffer_size.max(needed);
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
@@ -299,9 +358,14 @@ fn main() {
         ];
         for (set, input) in sets {
             let items = input.len() / kernel.arity;
-            let gpu = run_gpu(&device, &queue, &wgsl, &input, items);
-            let cpu: Vec<u32> = input.chunks_exact(kernel.arity).map(kernel.rust).collect();
-            let mismatched: Vec<usize> = (0..items).filter(|&i| gpu[i] != cpu[i]).collect();
+            let w = kernel.words;
+            let gpu = run_gpu(&device, &queue, &wgsl, &input, items, w);
+            let mut cpu = vec![0u32; items * w];
+            for (item, out) in input.chunks_exact(kernel.arity).zip(cpu.chunks_exact_mut(w)) {
+                (kernel.rust)(item, out);
+            }
+            // Indices of mismatched output words: word k of item i is at w * i + k.
+            let mismatched: Vec<usize> = (0..items * w).filter(|&j| gpu[j] != cpu[j]).collect();
             println!(
                 "{} {set}: {items} items, {} mismatched words, input fnv1a64 {:016x}, rust output fnv1a64 {:016x}, gpu output fnv1a64 {:016x}",
                 kernel.name,
@@ -310,9 +374,10 @@ fn main() {
                 fnv1a(&cpu),
                 fnv1a(&gpu)
             );
-            for &i in mismatched.iter().take(5) {
+            for &j in mismatched.iter().take(5) {
+                let (i, k) = (j / w, j % w);
                 let item = &input[i * kernel.arity..(i + 1) * kernel.arity];
-                println!("  item {i}: input {item:08x?}: gpu {:08x}, rust {:08x}", gpu[i], cpu[i]);
+                println!("  item {i}, word {k}: input {item:08x?}: gpu {:08x}, rust {:08x}", gpu[j], cpu[j]);
             }
             failed |= !mismatched.is_empty();
         }

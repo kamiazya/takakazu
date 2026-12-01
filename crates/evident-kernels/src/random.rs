@@ -3,3 +3,4 @@
 pub mod chip_word;
 pub mod xorshift32;
 pub mod xoshiro128_output;
+pub mod xoshiro128_state;
