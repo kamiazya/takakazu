@@ -143,6 +143,39 @@ def neg (x : BitVec 32) : BitVec 32 := x ^^^ 0x80000000
 
 /-! ## Rounding -/
 
+/-- `Nat.log2 n` for `n ≤ fuel`, by structural recursion on `fuel` (see `log2`). -/
+def log2Aux : Nat → Nat → Nat
+  | 0, _ => 0
+  | fuel + 1, n => if n ≥ 2 then log2Aux fuel (n / 2) + 1 else 0
+
+theorem log2Aux_eq : ∀ fuel n, n ≤ fuel → log2Aux fuel n = n.log2
+  | 0, n, h => by rw [Nat.le_zero.1 h, Nat.log2_zero]; rfl
+  | fuel + 1, n, h => by
+    rw [log2Aux, Nat.log2]
+    split
+    · rw [log2Aux_eq fuel (n / 2) (by omega)]
+    · rfl
+
+/-- `Nat.log2`, defined so that the kernel can evaluate it (`log2_eq`): a statement about
+finitely many results of the operations below can then be proven by `decide +kernel`, without
+`native_decide` and its axiom `Lean.ofReduceBool`.
+
+`Nat.log2` (Lean core v4.19.0, `Init/Data/Nat/Log2.lean`) is defined by well-founded
+recursion and is not among the `Nat` operations the kernel evaluates on literals, so the
+kernel does not reduce it: in v4.19.0, `decide +kernel` fails on `Nat.log2 1000000 = 19`.
+A search of Lean core and Std (v4.19.0) for a bit length or base-2 logarithm by structural
+recursion found none: the `Nat.log2` lemmas (`Nat.le_log2`, `Nat.log2_lt`, ...) are about the
+same definition, and there is no `Nat.size`, `Nat.bits` or `BitVec` leading-zero count
+(mathlib's `Nat.size` and `Nat.log` are not available here). The recursion on the fuel `n`
+takes `log2 n + 1` steps, each a kernel division of a literal by 2. Compiled code calls
+`Nat.log2` instead (`log2_eq_nat_log2`, `@[csimp]`). -/
+def log2 (n : Nat) : Nat := log2Aux n n
+
+@[csimp] theorem log2_eq_nat_log2 : @log2 = @Nat.log2 :=
+  funext fun n => log2Aux_eq n n (Nat.le_refl n)
+
+theorem log2_eq (n : Nat) : log2 n = n.log2 := log2Aux_eq n n (Nat.le_refl n)
+
 /-- The magnitude bits of the nonnegative rational `p / q` (in units of `2^-149`, `q > 0`)
 rounded to nearest, ties to even, or `infMag` on overflow.
 
@@ -156,7 +189,7 @@ exponent is unbounded until the end, so the result overflows exactly when the va
 rounded with an unbounded exponent is at least `2^128` (IEEE 754 § 7.4), and is then `+∞`,
 as roundTiesToEven requires. -/
 def roundMag (p q : Nat) : Nat :=
-  let s := (p / q).log2 - 23
+  let s := log2 (p / q) - 23
   let d := q * 2 ^ s
   let m₀ := p / d
   let r := p % d
@@ -408,6 +441,36 @@ def literalOk (m e : Nat) : Bool := m < 10 ^ 20 && m * 2 ^ 149 ≤ maxUnits * 10
 #guard literalOk 1 0
 #guard literalOk (10 ^ 20) 0 = false
 #guard literalOk (2 ^ 128) 0 = false
+
+/-! ## A finite fact checked by the kernel -/
+
+/-- The expression `(x * x + 0.1) / (x + 0.3) - 0.2` (five operations) in binary32 with
+round-to-nearest-even, at the `u32` value `n` converted to `f32`. -/
+def example5 (n : Nat) : BitVec 32 :=
+  let x := rne.ofU32 (BitVec.ofNat 32 n)
+  rne.sub (rne.div (rne.add (rne.mul x x) (rne.ofDecimal 1 1)) (rne.add x (rne.ofDecimal 3 1)))
+    (rne.ofDecimal 2 1)
+
+/-- The binary32 value `r`, positive and finite, is within relative error `4 * 2^-24` of the
+positive rational `a / b`: `|r - a / b| < 4 * 2^-24 * (a / b)`, with `r = units r * 2^-149`. -/
+def relErrBelow4u (r : BitVec 32) (a b : Nat) : Bool :=
+  !signBit r && isFinite r &&
+    (2 ^ 24 - 4) * a * 2 ^ 149 < units r * b * 2 ^ 24 &&
+    units r * b * 2 ^ 24 < (2 ^ 24 + 4) * a * 2 ^ 149
+
+/-- For `n = 1, ..., 10`, `example5 n` is within relative error `4 * 2^-24` of the exact value
+`(n^2 + 1/10) / (n + 3/10) - 1/5 = (50 n^2 - 10 n + 2) / (50 n + 15)`. Proven by
+`decide +kernel`, which has the kernel evaluate the model at the ten inputs, so the proof does
+not depend on `Lean.ofReduceBool` as one by `native_decide` would. This is a statement about
+these ten inputs only. -/
+theorem example5_relErr :
+    (List.range' 1 10).all (fun n => relErrBelow4u (example5 n) (50 * n ^ 2 - 10 * n + 2)
+      (50 * n + 15)) = true := by
+  decide +kernel
+
+/-- info: 'Evidentc.Binary32.example5_relErr' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms example5_relErr
 
 /-- The build machine's binary32 operation on bit patterns (Lean's `Float32`, an opaque
 `@[extern]` C operation), for tests only. -/
