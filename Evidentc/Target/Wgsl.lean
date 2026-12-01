@@ -11,9 +11,10 @@ result (`U32FnDef`), function-scope `var` declarations with an initializer,
 assignments `x = e;`, the binary operators `^`, `<<`, `>>`, `+` and `*`, variables and
 `u32` literals such as `13u`, and a final `return e;`. The `f32` subset: a function with
 `u32` and `f32` parameters and an `f32` result (`F32FnDef`), whose body is `u32` statements as
-above and whose `return e;` is built from the binary operators `+`, `-`, `*` and `/`, the
-`f32` parameters, decimal literals such as `1000.0`, the conversion `f32(e)` of a `u32`
-expression, and parentheses. It grows only when a generator needs more. Lowerings from a model to
+above followed by `f32` value declarations `let x: f32 = e;`, and whose `return e;` and
+declaration initializers are built from the binary operators `+`, `-`, `*` and `/`, the `f32`
+parameters and declarations, decimal literals such as `1000.0`, the conversion `f32(e)` of a
+`u32` expression, and parentheses. It grows only when a generator needs more. Lowerings from a model to
 this AST, and the proofs that they preserve the model's meaning, belong to the generator
 that defines the model.
 
@@ -84,6 +85,15 @@ are evaluated as in the `u32` subset, and the `f32` parameters are kept apart, i
   digits in `m` and at most the largest finite `f32`;
 * `(e)` denotes `e`, and reading an `f32` variable reads the innermost `f32` binding with
   that name;
+* `let x: f32 = e;` evaluates `e` once and binds `x`, which cannot
+  be assigned, to its value; the later declarations and the `return` read that value. An
+  identifier that resolves to a `let` declaration is not a const-expression (§ 8.1.1), so an
+  operation with such an operand is evaluated at run time. The declarations come after the
+  `u32` statements, so their initializers read the `u32` variables as the statements leave
+  them. The semantics keeps `u32` and `f32` variables apart; in WGSL they share one scope,
+  where a second declaration of a name, or one of the name of a parameter, is rejected
+  (naga 30.0.2 reports a redefinition), which the semantics does not model (lowerings avoid
+  it);
 * the `u32` constructs (`^`, `<<`, `>>` and `u32` literals) are not given an `f32` value.
 
 The semantics is an idealization of WGSL: WGSL allows an implementation results that are
@@ -201,12 +211,14 @@ structure U32FnDef where
   result : Expr
   deriving Repr, DecidableEq
 
-/-- `fn name(p1: T1, p2: T2, ...) -> f32 { body; return result; }`: parameters of type `u32`
-or `f32`, `u32` statements, and an `f32` result; the body may be empty. -/
+/-- `fn name(p1: T1, p2: T2, ...) -> f32 { body; lets; return result; }`: parameters of type
+`u32` or `f32`, `u32` statements, `f32` declarations `let x: f32 = e;` (`lets`, as pairs
+`(x, e)`), and an `f32` result; the body and the declarations may be empty. -/
 structure F32FnDef where
   name : String
   params : List (String × Ty)
   body : List Stmt
+  lets : List (String × Expr)
   result : Expr
   deriving Repr, DecidableEq
 
@@ -262,9 +274,10 @@ def Stmt.expr : Stmt → Expr
 def U32FnDef.noConstArith (f : U32FnDef) : Bool :=
   f.body.all (·.expr.noConstArith) && f.result.noConstArith
 
-/-- No `+`, `-`, `*` or `/` in the function is a const-expression (`Expr.noConstArith`). -/
+/-- No `+`, `-`, `*` or `/` in the function is a const-expression (`Expr.noConstArith`): in
+the statements, the declarations and the result. -/
 def F32FnDef.noConstArith (f : F32FnDef) : Bool :=
-  f.body.all (·.expr.noConstArith) && f.result.noConstArith
+  f.body.all (·.expr.noConstArith) && f.lets.all (·.2.noConstArith) && f.result.noConstArith
 
 def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .var n => (env.lookup n).map (·.2)
@@ -343,12 +356,19 @@ def bindParams : List (String × Ty) → List (BitVec 32 ⊕ F) → Option (Env 
     pure (env, (n, x) :: fenv)
   | _, _ => none
 
+/-- Run the declarations `let x: f32 = e;`: each initializer is evaluated once, and its value
+is bound in front of `fenv`. -/
+def execLets (env : Env) : List (String × Expr) → List (String × F) → Option (List (String × F))
+  | [], fenv => some fenv
+  | (n, e) :: ls, fenv => do execLets env ls ((n, ← e.evalF32 ops env fenv) :: fenv)
+
 /-- The value `f(args)` returns; `none` if the parameter names are not distinct, or the
 arguments do not match the parameters in number and type. -/
 def F32FnDef.evalF32 (f : F32FnDef) (args : List (BitVec 32 ⊕ F)) : Option F :=
   if (f.params.map (·.1)).Nodup then do
     let (env, fenv) ← bindParams f.params args
     let env ← execStmts env f.body
+    let fenv ← execLets ops env f.lets fenv
     f.result.evalF32 ops env fenv
   else none
 
@@ -364,6 +384,7 @@ def fnTemplate : String :=
   "fn $fn_name($param_name: $param_type) -> $return_type {\n$body$return\n}"
 def stmtLineTemplate : String := "    $stmt"
 def varDeclTemplate : String := "var $name = $init;"
+def letTemplate : String := "let $name: $type = $init;"
 def assignTemplate : String := "$name = $rhs;"
 def returnTemplate : String := "return $expr;"
 def u32FnTemplate : String := "fn $fn_name($params) -> $return_type {\n$body$return\n}"
@@ -439,9 +460,12 @@ def F32FnDef.print (f : F32FnDef) : String :=
   let line (s : String) : String := fill stmtLineTemplate [("stmt", s)]
   let params := f.params.map fun (p, t) =>
     fill paramTemplate [("param_name", p), ("param_type", t.token)]
+  let lets := f.lets.map fun (n, e) =>
+    fill letTemplate [("name", n), ("type", Ty.f32.token), ("init", e.print)]
   fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
     ("return_type", Ty.f32.token),
-    ("body", String.join (f.body.map fun s => line s.print ++ "\n")),
+    ("body", String.join (f.body.map fun s => line s.print ++ "\n") ++
+      String.join (lets.map fun l => line l ++ "\n")),
     ("return", line (fill returnTemplate [("expr", f.result.print)]))]
 
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3u)"
@@ -469,14 +493,23 @@ def F32FnDef.print (f : F32FnDef) : String :=
 #guard (U32FnDef.mk "f" ["a"] [] (.bin .mul (.lit 3) (.bin .add (.var "a") (.lit 1)))).noConstArith = true
 #guard (U32FnDef.mk "f" ["a", "b"] [.assign "a" (.var "b")] (.var "a")).eval [1, 2] = none
 
-#guard (F32FnDef.mk "f" [("x", .u32), ("y", .f32)] [.varDecl "z" (.var "x")]
+#guard (F32FnDef.mk "f" [("x", .u32), ("y", .f32)] [.varDecl "z" (.var "x")] []
   (.bin .add (.f32Of (.bin .shr (.var "z") (.lit 8))) (.paren (.var "y")))).print =
   "fn f(x: u32, y: f32) -> f32 {\n    var z = x;\n    return f32(z >> 8u) + (y);\n}"
-#guard (F32FnDef.mk "f" [("x", .u32)] [] (.bin .mul (.f32Of (.var "x")) (.f32Lit 5 1))).evalF32
+#guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.bin .mul (.f32Of (.var "x")) (.f32Lit 5 1))).evalF32
   Binary32.rne [.inl 3] = some 0x3FC00000
 -- An `f32` operation on two literals is a const-expression and is not given a value.
-#guard (F32FnDef.mk "f" [("x", .u32)] [] (.bin .mul (.f32Lit 2 0) (.f32Lit 3 0))).evalF32
+#guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.bin .mul (.f32Lit 2 0) (.f32Lit 3 0))).evalF32
   Binary32.rne [.inl 3] = none
-#guard (F32FnDef.mk "f" [("x", .u32)] [] (.bin .div (.f32Lit 2 0) (.f32Lit 3 0))).noConstArith = false
+#guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.bin .div (.f32Lit 2 0) (.f32Lit 3 0))).noConstArith = false
+#guard (F32FnDef.mk "f" [("w", .f32)] [] [("x", .bin .div (.paren (.var "w")) (.paren (.f32Lit 10000 1)))]
+  (.bin .mul (.paren (.var "x")) (.paren (.var "x")))).print =
+  "fn f(w: f32) -> f32 {\n    let x: f32 = (w) / (1000.0);\n    return (x) * (x);\n}"
+#guard (F32FnDef.mk "f" [("w", .f32)] [] [("x", .bin .div (.paren (.var "w")) (.paren (.f32Lit 10000 1)))]
+  (.bin .mul (.paren (.var "x")) (.paren (.var "x")))).evalF32 Binary32.rne [.inr 0x447A0000] =
+  some 0x3F800000
+-- A declaration whose initializer is a const-expression `*` makes the function fail the check.
+#guard (F32FnDef.mk "f" [("w", .f32)] [] [("x", .bin .mul (.f32Lit 2 0) (.f32Lit 3 0))]
+  (.var "w")).noConstArith = false
 
 end Evidentc.Wgsl

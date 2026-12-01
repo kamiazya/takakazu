@@ -22,11 +22,16 @@ and the target lowerings are checked with it.
 ## `f32`
 
 A program with an `f32` result (`F32Program`) has typed parameters (`Ty`: `u32` or
-`f32`), a body of `u32` statements as above, and an `f32` result expression (`FExpr`): an
-`f32` parameter, a decimal literal `m / 10 ^ e`, `a + b`, `a - b`, `a * b`, `a / b`, or the
-conversion of a `u32` expression to `f32`. `u32` values and `f32` values live in separate
-environments; `u32` statements cannot read or assign `f32` parameters, and there are no
-`f32` variables other than the parameters.
+`f32`), a body of `u32` statements as above, a list of `f32` declarations, and an `f32`
+result expression (`FExpr`): an `f32` variable, a decimal literal `m / 10 ^ e`, `a + b`,
+`a - b`, `a * b`, `a / b`, or the conversion of a `u32` expression to `f32`. An `f32`
+variable is an `f32` parameter or a declaration. A declaration `(n, e)` binds `n`,
+immutably, to the value of `e`, which reads the `u32` variables after the statements, the
+`f32` parameters and the earlier declarations. The semantics evaluates each declaration once
+(`execFDecls`), and every read of `n` reads that one value, so a subexpression that is
+used several times can be computed once. `u32` values and `f32` values live in separate
+environments; `u32` statements cannot read or assign `f32` variables, and `f32` variables
+cannot be assigned.
 
 The semantics of the `f32` part is stated for every `Binary32Ops` (`F32Program.evalWith`).
 `F32Program.eval` is the IR's semantics: the instance `Binary32.rne`, a finite model of
@@ -211,7 +216,7 @@ inductive Ty where
 
 /-- An `f32` expression. -/
 inductive FExpr where
-  /-- An `f32` parameter. -/
+  /-- An `f32` parameter or declaration. -/
   | var (name : String)
   /-- The decimal `m / 10 ^ e`, written with `e` digits after the decimal point and rounded
   to `f32` once. -/
@@ -227,6 +232,8 @@ inductive FExpr where
 structure F32Program where
   params : List (String × Ty)
   body : List Stmt
+  /-- `f32` declarations `(name, init)`, in order, after the `u32` statements. -/
+  decls : List (String × FExpr)
   result : FExpr
   deriving Repr, DecidableEq
 
@@ -235,7 +242,7 @@ section F32
 variable {F : Type} (ops : Binary32Ops F)
 
 /-- The value of an `f32` expression: `env` holds the `u32` variables, `fenv` the `f32`
-parameters. -/
+variables, the head innermost. -/
 def FExpr.evalWith (env : Env) (fenv : List (String × F)) : FExpr → Option F
   | .var n => fenv.lookup n
   | .lit m e => some (ops.ofDecimal m e)
@@ -258,11 +265,18 @@ def bindParams : List (String × Ty) → List (BitVec 32 ⊕ F) → Option (Env 
     pure (env, (n, x) :: fenv)
   | _, _ => none
 
+/-- Run the `f32` declarations: each initializer is evaluated once, and its value is bound
+in front of `fenv`, where the later declarations and the result read it. -/
+def execFDecls (env : Env) : List (String × FExpr) → List (String × F) → Option (List (String × F))
+  | [], fenv => some fenv
+  | (n, e) :: ds, fenv => do execFDecls env ds ((n, ← e.evalWith ops env fenv) :: fenv)
+
 /-- The value the program returns on `args`, over the binary32 interface `ops`. -/
 def F32Program.evalWith (p : F32Program) (args : List (BitVec 32 ⊕ F)) : Option F :=
   if (p.params.map (·.1)).Nodup then do
     let (env, fenv) ← bindParams p.params args
     let env ← execStmts env p.body
+    let fenv ← execFDecls ops env p.decls fenv
     p.result.evalWith ops env fenv
   else none
 
@@ -304,31 +318,85 @@ def F32Program.f32Params (p : F32Program) : List String :=
 def Stmt.name : Stmt → String
   | .decl n _ | .assign n _ => n
 
-/-- Every statement is checked (`Expr.checked`), no statement names an `f32` parameter, and
-the result is `FExpr.checked`. A `u32` declaration with the name of an `f32` parameter
-would shadow it in Rust and WGSL, where names share one scope, but not in the IR, where
-the environments are separate. -/
+/-- The names of the `f32` declarations. -/
+def F32Program.declNames (p : F32Program) : List String :=
+  p.decls.map (·.1)
+
+/-- The names of the `f32` declarations are distinct, and none is the name of a parameter or
+of a `u32` statement. -/
+def F32Program.declNamesFresh (p : F32Program) : Bool :=
+  decide p.declNames.Nodup &&
+    p.declNames.all fun n => !(p.params.map (·.1)).contains n && !(p.body.map (·.name)).contains n
+
+/-- Every statement is checked (`Expr.checked`), no statement names an `f32` parameter,
+every declaration and the result are `FExpr.checked`, and the declaration names are fresh
+(`declNamesFresh`).
+
+The rules on names are for Rust and WGSL, where names of both types share one scope, unlike
+the IR, where the environments are separate: a `u32` declaration with the name of an `f32`
+parameter, or an `f32` declaration with the name of a `u32` variable, would shadow it there.
+WGSL also rejects a second declaration of a name in the function's scope, which a
+declaration with the name of a parameter or of another declaration would be (naga 30.0.2
+reports a redefinition for both). -/
 def F32Program.checked (p : F32Program) : Bool :=
-  p.body.all (fun s => s.expr.checked && !p.f32Params.contains s.name) && p.result.checked
+  p.body.all (fun s => s.expr.checked && !p.f32Params.contains s.name) &&
+    p.decls.all (·.2.checked) && p.declNamesFresh && p.result.checked
+
+theorem F32Program.checked_body {p : F32Program} (h : p.checked = true) :
+    ∀ s ∈ p.body, s.expr.checked = true := fun s hs => by
+  simp only [F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
+  have := h.1.1.1 s hs
+  simp only [Bool.and_eq_true] at this
+  exact this.1
+
+theorem F32Program.checked_decls {p : F32Program} (h : p.checked = true) :
+    ∀ d ∈ p.decls, d.2.checked = true := by
+  simp only [F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
+  exact h.1.1.2
+
+theorem F32Program.checked_result {p : F32Program} (h : p.checked = true) :
+    p.result.checked = true := by
+  simp only [F32Program.checked, Bool.and_eq_true] at h
+  exact h.2
 
 /-- The error of the checked lowerings on an `F32Program` that is not checked. -/
 def F32Program.uncheckedMessage : String :=
   Program.uncheckedMessage ++ ", or an f32 literal has more than 20 digits or exceeds the " ++
   "largest finite f32, or an f32 +, -, *, / has no variable in either operand, or a " ++
-  "conversion to f32 has no variable, or a statement names an f32 parameter"
+  "conversion to f32 has no variable, or a statement names an f32 parameter, or an f32 " ++
+  "declaration names a parameter, a u32 statement or another f32 declaration"
 
-#guard (F32Program.mk [("x", .u32)] [] (.mul (.ofU32 (.shr (.var "x") 8)) (.lit 59604644775390625 24))).eval
+#guard (F32Program.mk [("x", .u32)] [] [] (.mul (.ofU32 (.shr (.var "x") 8)) (.lit 59604644775390625 24))).eval
   [.inl 0xFFFFFFFF] = some 0x3F7FFFFF
-#guard (F32Program.mk [("w", .f32)] [] (.div (.var "w") (.lit 10000 1))).eval [.inr 0x447A0000] =
+#guard (F32Program.mk [("w", .f32)] [] [] (.div (.var "w") (.lit 10000 1))).eval [.inr 0x447A0000] =
   some 0x3F800000
-#guard (F32Program.mk [("w", .f32)] [] (.add (.var "w") (.lit 1 1))).eval [.inl 0] = none
-#guard (F32Program.mk [("w", .f32), ("w", .u32)] [] (.var "w")).eval [.inr 0, .inl 0] = none
-#guard (F32Program.mk [("a", .f32), ("b", .f32)] [] (.sub (.var "a") (.var "b"))).eval
+#guard (F32Program.mk [("w", .f32)] [] [] (.add (.var "w") (.lit 1 1))).eval [.inl 0] = none
+#guard (F32Program.mk [("w", .f32), ("w", .u32)] [] [] (.var "w")).eval [.inr 0, .inl 0] = none
+#guard (F32Program.mk [("a", .f32), ("b", .f32)] [] [] (.sub (.var "a") (.var "b"))).eval
   [.inr 0x3F800000, .inr 0x3F800000] = some 0
-#guard (F32Program.mk [("w", .f32)] [] (.mul (.lit 2 0) (.lit 3 0))).checked = false
-#guard (F32Program.mk [("w", .f32)] [] (.mul (.var "w") (.lit (10 ^ 20) 0))).checked = false
-#guard (F32Program.mk [("w", .f32)] [.decl "w" (.lit 0)] (.var "w")).checked = false
-#guard (F32Program.mk [("x", .u32)] [] (.ofU32 (.lit 5))).checked = false
-#guard (F32Program.mk [("x", .u32)] [.decl "y" (.var "x")] (.ofU32 (.var "y"))).checked = true
+#guard (F32Program.mk [("w", .f32)] [] [] (.mul (.lit 2 0) (.lit 3 0))).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [] (.mul (.var "w") (.lit (10 ^ 20) 0))).checked = false
+#guard (F32Program.mk [("w", .f32)] [.decl "w" (.lit 0)] [] (.var "w")).checked = false
+#guard (F32Program.mk [("x", .u32)] [] [] (.ofU32 (.lit 5))).checked = false
+#guard (F32Program.mk [("x", .u32)] [.decl "y" (.var "x")] [] (.ofU32 (.var "y"))).checked = true
+-- f32 declarations: `x = w / 1000` once, then `x * x`; a declaration reads earlier ones.
+#guard (F32Program.mk [("w", .f32)] [] [("x", .div (.var "w") (.lit 10000 1))]
+  (.mul (.var "x") (.var "x"))).eval [.inr 0x447A0000] = some 0x3F800000
+#guard (F32Program.mk [("w", .f32)] [] [("x", .div (.var "w") (.lit 10000 1)),
+  ("y", .mul (.var "x") (.var "x"))] (.mul (.var "y") (.var "w"))).eval [.inr 0x447A0000] =
+  some 0x447A0000
+#guard (F32Program.mk [("w", .f32)] [] [("x", .div (.var "w") (.lit 10000 1)),
+  ("y", .mul (.var "x") (.var "x"))] (.mul (.var "y") (.var "w"))).checked = true
+-- A declaration cannot read a later one.
+#guard (F32Program.mk [("w", .f32)] [] [("y", .mul (.var "x") (.var "w")),
+  ("x", .var "w")] (.var "y")).eval [.inr 0x447A0000] = none
+-- Declaration names: not a parameter, not a u32 statement, not another declaration.
+#guard (F32Program.mk [("w", .f32)] [] [("w", .mul (.var "w") (.var "w"))] (.var "w")).checked = false
+#guard (F32Program.mk [("a", .u32), ("w", .f32)] [] [("a", .var "w")] (.var "a")).checked = false
+#guard (F32Program.mk [("a", .u32), ("w", .f32)] [.decl "t" (.var "a")] [("t", .var "w")]
+  (.var "t")).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [("x", .var "w"), ("x", .var "w")] (.var "x")).checked = false
+-- A declaration is checked like the result.
+#guard (F32Program.mk [("w", .f32)] [] [("x", .mul (.lit 2 0) (.lit 3 0))] (.var "w")).checked = false
 
 end Evidentc.Ir

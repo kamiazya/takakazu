@@ -28,7 +28,9 @@ same statement for its output, and `toRust?_ok_iff` says when it succeeds.
 ## `f32`
 
 An `Ir.F32Program` becomes `pub fn NAME(p1: T1, ...) -> f32 { ...; result }`
-(`Evidentc.Rust.F32FnDef`) with the same statements. `+`, `-`, `*` and `/` map to the same
+(`Evidentc.Rust.F32FnDef`) with the same statements, followed by one immutable binding
+`let x: f32 = e;` per `f32` declaration, in order (`let`, not `let mut`, since an `f32`
+declaration is never assigned, so rustc's `unused_mut` lint has nothing to report). `+`, `-`, `*` and `/` map to the same
 Rust operator with each operand parenthesized, as in `(a) * (b)`, so the evaluation order of
 the IR is visible in the text; a literal maps to a decimal literal such as `1000.0`, and the
 conversion of a `u32` expression `e` to `e as f32`.
@@ -224,6 +226,7 @@ def Ir.F32Program.toRust (name : String) (p : Ir.F32Program) : Rust.F32FnDef whe
   name := name
   params := p.params.map fun (n, t) => (n, t.toRust)
   body := p.body.map Ir.Stmt.toRust
+  lets := p.decls.map fun (n, e) => (n, e.toRust)
   result := p.result.toRust
 
 theorem Ir.FExpr.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
@@ -259,16 +262,28 @@ theorem Ir.bindParams_toRust {F : Type} :
     simp only [List.map_cons, Ir.Ty.toRust, Rust.bindParams, Ir.bindParams] at ih ⊢
     rw [ih]
 
+/-- The bindings `let x: f32 = e;` lowered from checked declarations bind what the
+declarations bind. -/
+theorem Ir.execFDecls_toRust {F : Type} (ops : Binary32Ops F) (env : Ir.Env) :
+    ∀ (ds : List (String × Ir.FExpr)), (∀ d ∈ ds, d.2.checked = true) →
+      ∀ fenv : List (String × F),
+        Rust.execLets ops env (ds.map fun (n, e) => (n, e.toRust)) fenv =
+          Ir.execFDecls ops env ds fenv
+  | [], _, _ => rfl
+  | (n, e) :: ds, h, fenv => by
+    simp only [List.map_cons, Rust.execLets, Ir.execFDecls,
+      e.toRust_evalF32 ops env fenv (h (n, e) (List.mem_cons_self ..))]
+    cases Ir.FExpr.evalWith ops env fenv e with
+    | none => rfl
+    | some x =>
+      exact Ir.execFDecls_toRust ops env ds (fun d hd => h d (List.mem_cons_of_mem _ hd)) _
+
 /-- For every checked program, every binary32 interface `ops` and every list of arguments,
 the Rust AST returns what the IR program returns over `ops`. -/
 theorem Ir.F32Program.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (name : String)
     (p : Ir.F32Program) (h : p.checked = true) (args : List (BitVec 32 ⊕ F)) :
     (p.toRust name).evalF32 ops args = p.evalWith ops args := by
-  simp only [Ir.F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
-  have hs : ∀ s ∈ p.body, s.expr.checked = true := fun s hs => by
-    have := h.1 s hs
-    simp only [Bool.and_eq_true] at this
-    exact this.1
+  have hs := Ir.F32Program.checked_body h
   simp only [Rust.F32FnDef.evalF32, Ir.F32Program.evalWith, Ir.F32Program.toRust, List.map_map]
   have hn : List.map ((·.1) ∘ fun (x : String × Ir.Ty) => (x.1, x.2.toRust)) p.params =
       p.params.map (·.1) := rfl
@@ -281,7 +296,12 @@ theorem Ir.F32Program.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (name : St
       rw [Ir.execStmts_toRust _ hs]
       cases Ir.execStmts ef.1 p.body with
       | none => rfl
-      | some env => exact p.result.toRust_evalF32 ops env ef.2 h.2
+      | some env =>
+        show (Rust.execLets ops env _ ef.2 >>= _) = (Ir.execFDecls ops env p.decls ef.2 >>= _)
+        rw [Ir.execFDecls_toRust ops env _ (Ir.F32Program.checked_decls h)]
+        cases Ir.execFDecls ops env p.decls ef.2 with
+        | none => rfl
+        | some fenv => exact p.result.toRust_evalF32 ops env fenv (Ir.F32Program.checked_result h)
   · rfl
 
 /-- For every checked program and every list of arguments, the Rust AST read in IEEE 754

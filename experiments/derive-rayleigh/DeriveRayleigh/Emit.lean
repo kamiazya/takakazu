@@ -72,7 +72,7 @@ def FExpr.toIr (param : String) : FExpr → Option Ir.FExpr
 /-- The IR program `fn(param: f32) -> f32 { e }`. -/
 def irProgramOf (param : String) (e : FExpr) : Option Ir.F32Program := do
   let r ← e.toIr param
-  pure { params := [(param, .f32)], body := [], result := r }
+  pure { params := [(param, .f32)], body := [], decls := [], result := r }
 
 theorem FExpr.toIr_evalWith {F : Type} (ops : Binary32Ops F) (param : String) (x : F) :
     ∀ (e : FExpr) (r : Ir.FExpr), e.toIr param = some r →
@@ -116,7 +116,7 @@ theorem irProgramOf_evalWith {F : Type} (param : String) (e : FExpr) (p : Ir.F32
     p.evalWith ops [.inr x] = some (e.evalF32 ops x) := by
   cases hr : e.toIr param <;> simp [irProgramOf, hr] at hp
   subst hp
-  simp [Ir.F32Program.evalWith, Ir.bindParams, Ir.execStmts,
+  simp [Ir.F32Program.evalWith, Ir.bindParams, Ir.execStmts, Ir.execFDecls,
     FExpr.toIr_evalWith ops param x e _ hr]
 
 /-- The sky model's IR program. -/

@@ -34,12 +34,14 @@ same statement for its output, and `toWgsl?_ok_iff` says when it succeeds.
 ## `f32`
 
 An `Ir.F32Program` becomes `fn NAME(p1: T1, ...) -> f32 { ...; return result; }`
-(`Evidentc.Wgsl.F32FnDef`) with the same statements. `+`, `-`, `*` and `/` map to the same
+(`Evidentc.Wgsl.F32FnDef`) with the same statements, followed by one value declaration
+`let x: f32 = e;` per `f32` declaration, in order. A `let` declaration is not a
+const-expression, so an operation that reads one is evaluated at run time. `+`, `-`, `*` and `/` map to the same
 WGSL operator with each operand parenthesized, as in `(a) * (b)`; a literal maps to a
 decimal literal such as `1000.0` (an `AbstractFloat` converted to `f32`), and the
 conversion of a `u32` expression `e` to `f32(e)`. `Ir.FExpr.checked` requires every `f32`
-operation to have an operand that reads a variable, so none is a const-expression
-(`Ir.F32Program.toWgsl_noConstArith`).
+operation to have an operand that reads a variable, so none is a const-expression, in the
+statements, the declarations or the result (`Ir.F32Program.toWgsl_noConstArith`).
 
 `Ir.F32Program.toWgsl_evalF32` proves that, for every checked program, every binary32
 interface `ops` and every list of arguments, the WGSL AST returns what the IR program
@@ -296,6 +298,7 @@ def Ir.F32Program.toWgsl (name : String) (p : Ir.F32Program) : Wgsl.F32FnDef whe
   name := name
   params := p.params.map fun (n, t) => (n, t.toWgsl)
   body := p.body.map Ir.Stmt.toWgsl
+  lets := p.decls.map fun (n, e) => (n, e.toWgsl)
   result := p.result.toWgsl
 
 theorem Ir.FExpr.hasVar_toWgsl : ∀ e : Ir.FExpr, e.toWgsl.hasVar = e.hasVar
@@ -343,17 +346,21 @@ theorem Ir.bindParams_toWgsl {F : Type} :
     simp only [List.map_cons, Ir.Ty.toWgsl, Wgsl.bindParams, Ir.bindParams] at ih ⊢
     rw [ih]
 
-theorem Ir.F32Program.checked_body {p : Ir.F32Program} (h : p.checked = true) :
-    ∀ s ∈ p.body, s.expr.checked = true := fun s hs => by
-  simp only [Ir.F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
-  have := h.1 s hs
-  simp only [Bool.and_eq_true] at this
-  exact this.1
-
-theorem Ir.F32Program.checked_result {p : Ir.F32Program} (h : p.checked = true) :
-    p.result.checked = true := by
-  simp only [Ir.F32Program.checked, Bool.and_eq_true] at h
-  exact h.2
+/-- The declarations `let x: f32 = e;` lowered from checked declarations bind what the
+declarations bind. -/
+theorem Ir.execFDecls_toWgsl {F : Type} (ops : Binary32Ops F) (env : Ir.Env) :
+    ∀ (ds : List (String × Ir.FExpr)), (∀ d ∈ ds, d.2.checked = true) →
+      ∀ fenv : List (String × F),
+        Wgsl.execLets ops env (ds.map fun (n, e) => (n, e.toWgsl)) fenv =
+          Ir.execFDecls ops env ds fenv
+  | [], _, _ => rfl
+  | (n, e) :: ds, h, fenv => by
+    simp only [List.map_cons, Wgsl.execLets, Ir.execFDecls,
+      e.toWgsl_evalF32 ops env fenv (h (n, e) (List.mem_cons_self ..))]
+    cases Ir.FExpr.evalWith ops env fenv e with
+    | none => rfl
+    | some x =>
+      exact Ir.execFDecls_toWgsl ops env ds (fun d hd => h d (List.mem_cons_of_mem _ hd)) _
 
 /-- For every checked program, every binary32 interface `ops` and every list of arguments,
 the WGSL AST returns what the IR program returns over `ops`. -/
@@ -372,7 +379,12 @@ theorem Ir.F32Program.toWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (name : St
       rw [Ir.execStmts_toWgsl _ (Ir.F32Program.checked_body h)]
       cases Ir.execStmts ef.1 p.body with
       | none => rfl
-      | some env => exact p.result.toWgsl_evalF32 ops env ef.2 (Ir.F32Program.checked_result h)
+      | some env =>
+        show (Wgsl.execLets ops env _ ef.2 >>= _) = (Ir.execFDecls ops env p.decls ef.2 >>= _)
+        rw [Ir.execFDecls_toWgsl ops env _ (Ir.F32Program.checked_decls h)]
+        cases Ir.execFDecls ops env p.decls ef.2 with
+        | none => rfl
+        | some fenv => exact p.result.toWgsl_evalF32 ops env fenv (Ir.F32Program.checked_result h)
   · rfl
 
 /-- For every checked program and every list of arguments, the WGSL AST read in IEEE 754
@@ -399,16 +411,19 @@ theorem Ir.FExpr.toWgsl_noConstArith :
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.noConstArith, a.toWgsl_noConstArith h.2]
 
 /-- In the WGSL AST lowered from a checked `f32` program, no `+`, `-`, `*` or `/` is a
-const-expression: each has an operand that reads a variable, so each `f32` operation is
-evaluated at run time in `f32`, and each `u32` `+` and `*` wraps at run time. -/
+const-expression: each, in the statements, the declarations and the result, has an operand
+that reads a variable, so each `f32` operation is evaluated at run time in `f32`, and each
+`u32` `+` and `*` wraps at run time. -/
 theorem Ir.F32Program.toWgsl_noConstArith (name : String) (p : Ir.F32Program)
     (h : p.checked = true) : (p.toWgsl name).noConstArith = true := by
   simp only [Wgsl.F32FnDef.noConstArith, Ir.F32Program.toWgsl, Bool.and_eq_true,
     List.all_eq_true, List.mem_map]
-  refine ⟨?_, p.result.toWgsl_noConstArith (Ir.F32Program.checked_result h)⟩
-  rintro _ ⟨s, hs, rfl⟩
-  cases s with
-  | decl _ e | assign _ e => exact e.toWgsl_noConstArith (Ir.F32Program.checked_body h _ hs)
+  refine ⟨⟨?_, ?_⟩, p.result.toWgsl_noConstArith (Ir.F32Program.checked_result h)⟩
+  · rintro _ ⟨s, hs, rfl⟩
+    cases s with
+    | decl _ e | assign _ e => exact e.toWgsl_noConstArith (Ir.F32Program.checked_body h _ hs)
+  · rintro _ ⟨⟨n, e⟩, hd, rfl⟩
+    exact e.toWgsl_noConstArith (Ir.F32Program.checked_decls h _ hd)
 
 /-- The checked lowering: refuses a program that is not `Ir.F32Program.checked`. -/
 def Ir.F32Program.toWgsl? (name : String) (p : Ir.F32Program) : Except String Wgsl.F32FnDef :=
