@@ -9,7 +9,9 @@
 # theorems, code generation (rust, wesl, manifest), rustc on the emitted Rust and naga on
 # the emitted WESL (through the shared checker), the same for an f32 example program of the
 # shared IR that uses every f32 construct (`generate f32-example`), the requirement checker
-# (`generate check`), and edge_cpu.rs.
+# (`generate check`, and `generate f32-example check` for a control model with no error
+# bound), and edge_cpu.rs (sampled and edge inputs, and every f32 input from 1 to 10^6
+# against the proven error bound).
 #
 # Building the generator executable compiles the C code of every mathlib module it
 # imports; without a warm .lake directory this takes more than ten minutes.
@@ -83,8 +85,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 14 ]; then
-  echo "expected axiom reports for 14 theorems, got $reports" >&2
+if [ "$reports" -ne 27 ]; then
+  echo "expected axiom reports for 27 theorems, got $reports" >&2
   exit 1
 fi
 
@@ -120,27 +122,39 @@ done
 bash "$checker" rust out out/f32_example.rs
 bash "$checker" wgsl out/f32_example.wesl
 
-step "generate check: a requirement that holds is met, the README's example is unmet"
-# A requirement whose claim is proven must be met (exit code 0).
-lake exe generate check real_model_equivalence=proven
-# The README's example asks for a proven bound on the f32 error, which is unknown. The
-# checker must refuse it: exit code exactly 1, naming bounded_numeric_error. This asserts
-# the expected failure; it does not turn the unmet requirement into a pass.
-set +e
-lake exe generate check real_model_equivalence=proven,bounded_numeric_error=proven \
-  > out/check_unmet.log 2>&1
-rc=$?
-set -e
-cat out/check_unmet.log
-if [ "$rc" -ne 1 ] || ! grep -q '^requirements unmet:' out/check_unmet.log \
-  || ! grep -q 'bounded_numeric_error: required proven, actual unknown' out/check_unmet.log \
-  || grep -q 'real_model_equivalence:' out/check_unmet.log; then
-  echo "generate check did not report exactly bounded_numeric_error as unmet with exit code 1 (exit code $rc)" >&2
-  exit 1
-fi
-echo "generate check: bounded_numeric_error unmet (exit code 1), as expected"
+step "generate check: proven requirements are met, unmet ones fail, the control model has no bound"
+# Requirements whose claims are proven must be met (exit code 0), including the bound on
+# the f32 error (DeriveRayleigh.sky_f32_error).
+lake exe generate check real_model_equivalence=proven,bounded_numeric_error=proven
+# expect_unmet LOG CLAIM_LINE ARGS...: the checker must refuse, with exit code exactly 1,
+# report exactly one unmet requirement, and that line must be CLAIM_LINE. This asserts an
+# expected failure; it does not turn an unmet requirement into a pass.
+expect_unmet() {
+  local log="$1" line="$2"
+  shift 2
+  set +e
+  lake exe generate "$@" > "$log" 2>&1
+  local rc=$?
+  set -e
+  cat "$log"
+  local unmet
+  unmet=$(grep -c '^  [a-z_]*: required' "$log" || true)
+  if [ "$rc" -ne 1 ] || ! grep -q '^requirements unmet:' "$log" || [ "$unmet" -ne 1 ] \
+    || ! grep -qF "$line" "$log"; then
+    echo "generate $* did not report exactly '$line' as unmet with exit code 1 (exit code $rc)" >&2
+    exit 1
+  fi
+}
+# The README's example: the bound is met, finiteness on every positive input is refuted.
+expect_unmet out/check_unmet.log 'finite_on_positive_inputs: required tested, actual refuted' \
+  check real_model_equivalence=proven,bounded_numeric_error=proven,finite_on_positive_inputs=tested
+# The control: the f32 example program has no established bound, so the same requirement
+# fails for it.
+expect_unmet out/check_control.log 'bounded_numeric_error: required proven, actual unknown' \
+  f32-example check bounded_numeric_error=proven
+echo "generate check: bounded_numeric_error met for rayleigh, unmet for the control (exit code 1), as expected"
 
-step "edge_cpu.rs: 11 visible wavelengths and edge inputs"
+step "edge_cpu.rs: 11 visible wavelengths, edge inputs, every input from 1 to 10^6"
 rustc --edition=2021 -Dwarnings -O edge_cpu.rs -o out/edge_cpu
 ./out/edge_cpu | tee out/edge_cpu.txt
 visible=$(grep -cE '^[0-9]+,' out/edge_cpu.txt || true)
@@ -154,6 +168,10 @@ echo "visible wavelengths: 11 / 11 finite"
 grep -q '^edge,min_subnormal,.*,finite=false$' out/edge_cpu.txt \
   || { echo "expected the smallest subnormal input to give a non-finite value" >&2; exit 1; }
 echo "edge min_subnormal: non-finite, as the refuted claim states"
+# Claim rust_error_within_bound: every f32 input from 1 to 10^6 within the proven bound.
+grep -qE '^exhaustive,count=166994945,over_bound=0,' out/edge_cpu.txt \
+  || { echo "expected 166994945 inputs in [1, 10^6], none over the bound" >&2; exit 1; }
+echo "inputs 1 to 10^6: 166994945 / 166994945 within the proven bound"
 
 current=""
 echo "All derive-rayleigh checks passed."

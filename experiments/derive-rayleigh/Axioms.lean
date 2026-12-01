@@ -13,3 +13,16 @@ import DeriveRayleigh
 #print axioms Evidentc.Ir.F32Program.toRust?_eval
 #print axioms Evidentc.Ir.F32Program.toWgsl?_eval
 #print axioms Evidentc.Ir.F32Program.toWgsl?_noConstArith
+#print axioms Binary32Real.ofRat_rel
+#print axioms Binary32Real.ofRat_exact
+#print axioms Binary32Real.mul_rel
+#print axioms Binary32Real.div_rel
+#print axioms Binary32Real.add_rel
+#print axioms Binary32Real.ofDecimal_rel
+#print axioms Binary32Real.ofDecimal_exact
+#print axioms DeriveRayleigh.rneAllowed_within
+#print axioms DeriveRayleigh.FExpr.allowed_rel
+#print axioms DeriveRayleigh.sky_f32_error
+#print axioms DeriveRayleigh.sky_rne_bound_lt
+#print axioms DeriveRayleigh.sky_wgsl_error
+#print axioms DeriveRayleigh.sky_cpu_gpu

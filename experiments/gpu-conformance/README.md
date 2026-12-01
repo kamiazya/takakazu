@@ -54,3 +54,15 @@ The program exits with 0 when every word matched, 1 when one did not, and 2 on a
 | The GPU output equals the Rust module on any other driver, on GPU hardware, or with another wgpu version | unknown | not tested here |
 
 The value theorems of each model (for example `Crc16.crcWgsl_eval` and `ChipWord.chipWordWgsl_eval`) are about the WGSL AST under the semantics of the evidentc library. This test is about what one Vulkan driver computes from the WGSL that wgpu and naga translate; it does not check that semantics.
+
+## An f32 function within a tolerance: rayleigh
+
+`run-rayleigh.sh` runs a second, opt-in program (`src/bin/rayleigh.rs`, built with the cargo feature `rayleigh`). It runs the WGSL function `rayleigh` that `experiments/derive-rayleigh` generates (`out/rayleigh.wesl`), wrapped in a compute entry, on every f32 input from 1 to 10^6 (166994945 inputs), and compares each result with the generated Rust function (`out/rayleigh.rs`, compiled into the program) on the CPU. Unlike the functions above, an f32 function need not give the same bits on a GPU: WGSL fixes no rounding direction and allows 2.5 ULP for division. The comparison therefore uses the tolerance that `DeriveRayleigh.sky_cpu_gpu` proves under an error model of WGSL: the GPU result must be finite and within `43·u` (`u = 2^-24`, about `2.56·10^-6`) relative of the CPU result. The program also reports how many results are bit-identical and the largest relative error against the formula `k / (x / 1000)^4` evaluated in f64. Then a negative control: a copy of the WGSL with the constant `0.00124062` changed to `0.00124063` (a relative change of about `8·10^-6`) must make the program exit with 1.
+
+Run `experiments/derive-rayleigh/check.sh` first, so that its `out/` holds the generated files; `run-rayleigh.sh` exits with 2 if they are missing. It uses the same lavapipe setup as `run.sh`.
+
+| Claim | Status | Scope and evidence |
+|---|---|---|
+| On lavapipe, the WGSL `rayleigh` result is finite and within `43·u` relative of the Rust result on every f32 input from 1 to 10^6 | tested | `run-rayleigh.sh`. Driver: Mesa lavapipe, package `mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5 (Ubuntu 24.04), adapter "llvmpipe (LLVM 20.1.2, 256 bits)", Vulkan backend of wgpu 30.0.2; Rust 1.97.1 with `-O` (cargo release profile) on x86_64 Linux. 166994945 inputs, 0 outside the tolerance, all 166994945 bit-identical; largest relative error against the f64 formula `7.95·u` |
+| The comparison detects a wrong constant | tested | the negative control of `run-rayleigh.sh`, on the same driver: every input is reported outside the tolerance and the program exits with 1 |
+| The WGSL result is within the tolerance on another driver or on GPU hardware | unknown | not tested here; `DeriveRayleigh.sky_cpu_gpu` proves the tolerance for every result its WGSL error model allows, and that model is assumed (claim `wgsl_error_model` of derive-rayleigh) |

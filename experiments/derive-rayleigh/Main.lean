@@ -25,6 +25,19 @@ example := @sky_ir_eval
 example := @Evidentc.Ir.F32Program.toRust?_eval
 example := @Evidentc.Ir.F32Program.toWgsl?_eval
 example := @Evidentc.Ir.F32Program.toWgsl?_noConstArith
+example := @Binary32Real.ofRat_rel
+example := @Binary32Real.ofRat_exact
+example := @Binary32Real.mul_rel
+example := @Binary32Real.div_rel
+example := @Binary32Real.add_rel
+example := @Binary32Real.ofDecimal_rel
+example := @Binary32Real.ofDecimal_exact
+example := @DeriveRayleigh.rneAllowed_within
+example := @DeriveRayleigh.FExpr.allowed_rel
+example := @DeriveRayleigh.sky_f32_error
+example := @DeriveRayleigh.sky_rne_bound_lt
+example := @DeriveRayleigh.sky_wgsl_error
+example := @DeriveRayleigh.sky_cpu_gpu
 
 def claims : List Claim := [
   ⟨"real_model_equivalence", .proven, "DeriveRayleigh.sky_equiv",
@@ -51,12 +64,32 @@ def claims : List Claim := [
     "where the WGSL AST's f32 semantics with Evidentc.Binary32.rne can differ from a WGSL implementation of rayleigh: WGSL fixes no rounding mode for * (§ 15.7.2, § 15.7.4.1, rounded up or down), / is 2.5 ULP for |y| in [2^-126, 2^126] and undefined outside (§ 15.7.4.1), subnormal inputs and outputs may be flushed to zero (§ 15.7.2), the sign of zero may be ignored (§ 15.7.2), an overflow, infinity or NaN at run time gives an indeterminate value (§ 15.7.2, § 15.7.3), operations may be reassociated or fused (§ 15.7.5), and literals are converted through AbstractFloat, each step rounded up or down (§ 3.5.2, § 15.7.6). Outside these cases the semantics is assumed to be what WGSL computes; the proven claims about the WGSL AST carry over to a WGSL implementation only within that scope"⟩,
   ⟨"wgsl_f32_literal_rounding", .unknown, "none: WGSL converts literals through AbstractFloat and does not fix the rounding",
     "whether the WGSL literals 0.00124062 and 1000.0 evaluate to the nearest f32 to their decimal values"⟩,
-  ⟨"bounded_numeric_error", .unknown, "none",
-    "no bound on |f32 result − real formula| has been established"⟩,
+  ⟨"f32_standard_model", .proven, "Binary32Real.ofRat_rel, Binary32Real.ofRat_exact, Binary32Real.mul_rel, Binary32Real.div_rel, Binary32Real.add_rel, Binary32Real.ofDecimal_rel, Binary32Real.ofDecimal_exact",
+    "for Evidentc.Binary32 (round-to-nearest-even) read over ℝ: if the exact result t of +, *, / or a decimal literal has 2^-126 ≤ |t| < 2^127, the result is finite, nonzero, and equal to t·(1+δ) with |δ| ≤ u = 2^-24; a decimal literal whose value is an integer in [1, 2^24) is exact. Not covered: subnormal results, the top binade [2^127, 2^128), overflow, subtraction (not used here)"⟩,
+  ⟨"bounded_numeric_error", .proven, "DeriveRayleigh.sky_f32_error, DeriveRayleigh.sky_rne_bound_lt (from f32_standard_model, composed by DeriveRayleigh.FExpr.allowed_rel)",
+    "for every finite f32 input x with 1 ≤ x ≤ 10^6 (wavelength in nm), the f32 expression read in Evidentc.Binary32.rne (the IR's semantics, sky_ir_eval) is finite and |result − k/λ^4| ≤ ((1+u)^2/(1−u)^7 − 1)·k/λ^4 with λ = x/1000, k = 0.00124062, u = 2^-24; the bound is below 9.0000026·u < 5.37e-7. The input is taken as exact. It carries over to the Rust code under rust_f32_is_ieee_binary32 (assumed), and not to WGSL (see wgsl_numeric_error_bound)"⟩,
+  ⟨"rust_error_within_bound", .tested, "edge_cpu.rs (this experiment), run by check.sh: rustc -O, on the machine that runs check.sh (in CI, x86_64 Linux)",
+    "the compiled Rust rayleigh on every f32 input from 1 to 10^6 (166994945 inputs) is finite and within the bound of bounded_numeric_error of k/λ^4 computed in f64 (plus 2^-49 for the f64 reference's own error); the largest observed relative error was 7.95·u on x86_64 Linux"⟩,
+  ⟨"wgsl_error_model", .assumed, "WGSL specification (W3C CRD, 28 November 2026) § 3.5.2, § 15.7.2, § 15.7.4.1, § 15.7.6; the argument in DeriveRayleigh/ErrorBound.lean",
+    "on normal values, every result that WGSL allows is in DeriveRayleigh.wgslAllowed: x * y is rounded up or down (within 2u·|t|, since both neighbours of a normal t are within one spacing ≤ 2^-23·|t|), x / y is within 2.5 ULP for |y| in [2^-126, 2^126] (within 5u·|t|), a decimal literal goes through AbstractFloat (binary64) and then f32, each step rounded up or down (within 2u + 2^-51), and an integer literal below 2^24 is kept. Reassociation and fusion (§ 15.7.5) are not modelled; the expression has no addition to fuse. Flushed subnormals do not arise on the domain, where every value is normal"⟩,
+  ⟨"wgsl_numeric_error_bound", .proven, "DeriveRayleigh.sky_wgsl_error (with DeriveRayleigh.wgslAllowed_within, DeriveRayleigh.sky_wgsl_bound_le)",
+    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows for the expression, each operation occurrence choosing its result independently, is finite and within 33.0001·u (about 1.97e-6) relative of k/λ^4; it applies to a WGSL implementation under wgsl_error_model and wgsl_f32_ast_semantics_scope (assumed)"⟩,
+  ⟨"cpu_gpu_agreement_model", .proven, "DeriveRayleigh.sky_cpu_gpu",
+    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows is within 43·u (about 2.56e-6) relative of the Evidentc.Binary32.rne result; this is the tolerance between the GPU (WGSL) and the CPU (Rust) under wgsl_error_model, wgsl_f32_ast_semantics_scope (evaluation in the order written, no reassociation of * and / under § 15.7.5) and rust_f32_is_ieee_binary32 (all assumed)"⟩,
+  ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-rayleigh.sh (run by hand, not in CI): the emitted WGSL on Mesa lavapipe 25.2.8 (llvmpipe, LLVM 20.1.2, a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with k changed to 0.00124063 fails",
+    "tolerance 43·u (u = 2^-24, about 2.56e-6) relative to the CPU result, the bound of cpu_gpu_agreement_model: on every f32 input from 1 to 10^6 (166994945 inputs) the GPU result is finite and within it; all 166994945 results were bit-identical on this platform. Says nothing about other drivers or GPU hardware"⟩,
   ⟨"finite_on_positive_inputs", .refuted, "edge_cpu.rs (this experiment)",
     "positive f32 inputs whose λ^4 underflows to 0 give +inf"⟩,
   ⟨"finite_on_visible_band", .tested, "CPU and WebGPU (software renderer) runs of an earlier hand-written generator, 11 points 415–685 nm",
     "finite values at the 11 sampled wavelengths only"⟩
+]
+
+/-- The claims of the f32 example program (`DeriveRayleigh.f32Example`), a control: no bound
+on its error has been established, so a requirement of `bounded_numeric_error=proven` must
+fail for it. -/
+def f32ExampleClaims : List Claim := [
+  ⟨"bounded_numeric_error", .unknown, "none",
+    "no bound on the f32 error of f32_ops has been established (it subtracts, so no relative bound follows from the standard model)"⟩
 ]
 
 def generated : Except String FExpr := do
@@ -92,6 +125,7 @@ def main (args : List String) : IO UInt32 := do
     | .ok fs => pure fs
     | .error e => throw (IO.userError e)
   match args with
+  | ["f32-example", "check", spec] => runCheck f32ExampleClaims spec
   | ["f32-example", target] =>
     match f32ExampleAsts, target with
     | .ok (er, _), "rust" => IO.println er.print; pure 0
@@ -104,4 +138,4 @@ def main (args : List String) : IO UInt32 := do
   -- spec: claim=level,claim=level  (level: proven | tested)
   | ["check", spec] => runCheck claims spec
   | _ =>
-    IO.eprintln "usage: generate (rust | wesl | manifest | check claim=level,... | f32-example (rust | wesl))"; pure 2
+    IO.eprintln "usage: generate (rust | wesl | manifest | check claim=level,... | f32-example (rust | wesl | check claim=level,...))"; pure 2
