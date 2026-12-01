@@ -8,7 +8,7 @@ import Evidentc.Target.Loop
 A typed target for generators that emit WGSL (or WESL that uses no WESL-only syntax).
 The AST covers two small subsets of WGSL. The `u32` subset: a function with one `u32`
 parameter and a `u32` result (`FnDef`), or with any number of `u32` parameters and a `u32`
-result (`U32FnDef`), function-scope `var` declarations with an initializer,
+result (`U32FnDef`), function-scope `var` and `let` declarations with an initializer,
 assignments `x = e;`, the binary operators `^`, `<<`, `>>`, `+`, `*` and `%`, the built-in
 function `select(f, t, a == b)` and `select(f, t, a < b)`, variables and `u32` literals such
 as `13u`, the loop `for (var i = 0u; i < Nu; i++) { ... }` with a literal count `N` and no
@@ -82,7 +82,9 @@ Candidate Recommendation Draft, 28 November 2026,
   irrelevant keeps the left operand of every shift a variable;
 * reading a variable reads the innermost binding with that name; an assignment needs a
   `var` binding (a function parameter cannot be assigned); `var x = e;` takes the type
-  of `e`, which is `u32` here;
+  of `e`, which is `u32` here. `let x = e;` declares a value of the type of `e` that cannot be
+  assigned (§ 7.4 Value Declarations, let-declaration); it is not a const-declaration, so an
+  expression that reads it is not a const-expression (§ 8.1.1);
 * the parameters of a function are bindings of the arguments that cannot be assigned. A
   function whose parameter names are not distinct (a shader-creation error), or a call
   with a number of arguments other than the number of parameters, is not given a value;
@@ -322,6 +324,8 @@ inductive Expr where
 inductive Stmt where
   /-- `var name = init;` -/
   | varDecl (name : String) (init : Expr)
+  /-- `let name = init;`, a value that cannot be assigned. -/
+  | letDecl (name : String) (init : Expr)
   /-- `name = rhs;` -/
   | assign (name : String) (rhs : Expr)
   /-- `for (var var = 0u; var < countu; var++) { body }` -/
@@ -336,6 +340,9 @@ def Stmt.decEq : (a b : Stmt) → Decidable (a = b)
   | .varDecl n e, .varDecl n' e' =>
     if h : n = n' ∧ e = e' then isTrue (by rw [h.1, h.2])
     else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
+  | .letDecl n e, .letDecl n' e' =>
+    if h : n = n' ∧ e = e' then isTrue (by rw [h.1, h.2])
+    else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
   | .assign n e, .assign n' e' =>
     if h : n = n' ∧ e = e' then isTrue (by rw [h.1, h.2])
     else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
@@ -345,8 +352,10 @@ def Stmt.decEq : (a b : Stmt) → Decidable (a = b)
       if h : i = i' ∧ n = n' then isTrue (by rw [h.1, h.2, hb])
       else isFalse (by intro h'; cases h'; exact h ⟨rfl, rfl⟩)
     | isFalse hb => isFalse (by intro h'; cases h'; exact hb rfl)
-  | .varDecl .., .assign .. | .varDecl .., .forRange .. | .assign .., .varDecl ..
-  | .assign .., .forRange .. | .forRange .., .varDecl .. | .forRange .., .assign .. =>
+  | .varDecl .., .letDecl .. | .varDecl .., .assign .. | .varDecl .., .forRange ..
+  | .letDecl .., .varDecl .. | .letDecl .., .assign .. | .letDecl .., .forRange ..
+  | .assign .., .varDecl .. | .assign .., .letDecl .. | .assign .., .forRange ..
+  | .forRange .., .varDecl .. | .forRange .., .letDecl .. | .forRange .., .assign .. =>
     isFalse (by intro h; cases h)
 /-- Decidable equality of lists of statements. -/
 def Stmt.decEqList : (a b : List Stmt) → Decidable (a = b)
@@ -468,7 +477,7 @@ mutual
 /-- No `+` or `*` in the statement is a const-expression (`Expr.noConstArith`); for a loop, in
 its body (its condition `i < Nu` and update `i++` read the variable `i`). -/
 def Stmt.noConstArith : Stmt → Bool
-  | .varDecl _ e | .assign _ e => e.noConstArith
+  | .varDecl _ e | .letDecl _ e | .assign _ e => e.noConstArith
   | .forRange _ _ body => stmtsNoConstArith body
 
 /-- `Stmt.noConstArith` of every statement. -/
@@ -487,18 +496,18 @@ def F32FnDef.noConstArith (f : F32FnDef) : Bool :=
   stmtsNoConstArith f.body && f.lets.all (·.2.noConstArith) && f.result.noConstArith
 
 mutual
-/-- The names that the statement declares: with `var`, or as the counter of a `for` loop and
-in its body. -/
+/-- The names that the statement declares: with `var` or `let`, or as the counter of a `for`
+loop and in its body. -/
 def Stmt.declNames : Stmt → List String
-  | .varDecl n _ => [n]
+  | .varDecl n _ | .letDecl n _ => [n]
   | .assign _ _ => []
   | .forRange i _ body => i :: declNames body
 
-/-- The names that the statements declare with `var`, in order, including the counters of
+/-- The names that the statements declare with `var` or `let`, in order, including the counters of
 loops and the names in their bodies. -/
 def declNames : List Stmt → List String
   | [] => []
-  | .varDecl n _ :: ss => n :: declNames ss
+  | .varDecl n _ :: ss | .letDecl n _ :: ss => n :: declNames ss
   | .assign _ _ :: ss => declNames ss
   | .forRange i c body :: ss => (Stmt.forRange i c body).declNames ++ declNames ss
 end
@@ -522,6 +531,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
 mutual
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .varDecl n e => do pure ((n, true, ← e.eval env) :: env)
+  | .letDecl n e => do pure ((n, false, ← e.eval env) :: env)
   | .assign n rhs => do
     let (mu, _) ← env.lookup n
     if mu then
@@ -655,6 +665,7 @@ def fnTemplate : String :=
   "fn $fn_name($param_name: $param_type) -> $return_type {\n$body$return\n}"
 def stmtLineTemplate : String := "    $stmt"
 def varDeclTemplate : String := "var $name = $init;"
+def letDeclTemplate : String := "let $name = $init;"
 def letTemplate : String := "let $name: $type = $init;"
 def assignTemplate : String := "$name = $rhs;"
 def returnTemplate : String := "return $expr;"
@@ -738,6 +749,7 @@ mutual
 a loop its header, the lines of its body each indented by `stmtLineTemplate`, and `}`. -/
 def Stmt.lines : Stmt → List String
   | .varDecl n e => [fill varDeclTemplate [("name", n), ("init", e.print)]]
+  | .letDecl n e => [fill letDeclTemplate [("name", n), ("init", e.print)]]
   | .assign n rhs => [fill assignTemplate [("name", n), ("rhs", rhs.print)]]
   | .forRange i n body =>
     fill forTemplate [("var", i), ("start", (Expr.lit 0).print), ("count", (Expr.lit n).print)] ::
@@ -826,6 +838,14 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (U32FnDef.mk "f" ["a", "b"] [.varDecl "y" (.var "a"), .assign "y" (.var "b")] (.var "y")).eval
   [1, 2] = some 2
 #guard (U32FnDef.mk "f" ["a", "a"] [] (.var "a")).eval [1, 2] = none
+-- `let` declares a value: reading it is reading the value, assigning it has no value.
+#guard (U32FnDef.mk "f" ["a", "b"] [.letDecl "y" (.bin .xor (.var "a") (.var "b"))] (.var "y")).print =
+  "fn f(a: u32, b: u32) -> u32 {\n    let y = a ^ b;\n    return y;\n}"
+#guard (U32FnDef.mk "f" ["a", "b"] [.letDecl "y" (.bin .xor (.var "a") (.var "b"))] (.var "y")).eval
+  [1, 3] = some 2
+#guard (U32FnDef.mk "f" ["a", "b"] [.letDecl "y" (.var "a"), .assign "y" (.var "b")] (.var "y")).eval
+  [1, 2] = none
+#guard (U32FnDef.mk "f" ["a"] [.forRange "i" 2 [.letDecl "i" (.var "a")]] (.var "a")).eval [1] = none
 #guard (Expr.bin .add (.bin .mul (.var "x") (.lit 5)) (.var "y")).print = "(x * 5u) + y"
 #guard (U32FnDef.mk "f" ["a"] [] (.bin .add (.var "a") (.lit 1))).eval [0xFFFFFFFF] = some 0
 #guard (U32FnDef.mk "f" ["a"] [] (.bin .mul (.lit 65536) (.var "a"))).eval [65537] = some 65536

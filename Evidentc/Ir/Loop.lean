@@ -42,14 +42,6 @@ def Expr.subst (n : String) (v : BitVec 32) : Expr → Expr
   | .rem a b => .rem (a.subst n v) (b.subst n v)
   | .select op a b t f => .select op (a.subst n v) (b.subst n v) (t.subst n v) (f.subst n v)
 
-/-- The expression reads the variable `n`. -/
-def Expr.reads (n : String) : Expr → Bool
-  | .var m => m == n
-  | .lit _ => false
-  | .xor a b | .add a b | .mul a b | .rem a b => a.reads n || b.reads n
-  | .shl a _ | .shr a _ | .rotl a _ => a.reads n
-  | .select _ a b t f => a.reads n || b.reads n || t.reads n || f.reads n
-
 theorem lookup_cons_ne (env : Env) {n m : String} (mu : Bool) (v : BitVec 32) (h : n ≠ m) :
     Env.lookup ((n, mu, v) :: env) m = Env.lookup env m := by
   simp [Env.lookup, h]

@@ -1,4 +1,4 @@
-import Evidentc.Ir
+import Evidentc.Ir.Let
 import Evidentc.Target.Wgsl
 
 /-!
@@ -8,7 +8,8 @@ A program becomes one WGSL function (`Evidentc.Wgsl.U32FnDef`):
 
 ```
 fn NAME(p1: u32, p2: u32) -> u32 {
-    var v = e;   -- Ir.Stmt.decl
+    let t = e;   -- Ir.Stmt.decl that no later statement of its block assigns
+    var v = e;   -- any other Ir.Stmt.decl
     v = e;       -- Ir.Stmt.assign
     for (var i = 0u; i < Nu; i++) {   -- Ir.Stmt.loop
         ...
@@ -35,6 +36,11 @@ program (`Evidentc.Wgsl.U32FnDef.noConstArith`): every `+` and `*` of the WGSL A
 operand that reads a variable, so no overflow of a const-expression can arise, and `+` and
 `*` wrap at run time. A `+` or `*` of two const-expressions also has no value under
 `Evidentc.Wgsl.Expr.eval`.
+
+A declaration is printed as the value declaration `let` when no later statement of its block
+assigns it (`Ir.assigned`, `Ir.stmtsToWgsl`), as in Rust; `Ir.Stmt.toWgsl` on a single statement
+prints `var`. The binding differs from the IR's only in mutability, which no statement uses
+(`Evidentc.Ir.Let`): `Ir.execStmts_stmtsToWgsl` runs the block as `Ir.execLet`.
 
 `Ir.Program.toWgsl_eval` proves that, for every checked program and every list of
 arguments, the WGSL AST returns what the IR program returns (both `none` included).
@@ -131,27 +137,44 @@ def Ir.Expr.toWgsl : Ir.Expr → Wgsl.Expr
   | .select op a b t f => .select op.toWgsl a.toWgsl b.toWgsl t.toWgsl f.toWgsl
 
 mutual
+/-- A statement on its own: a declaration as `var`. In a block, `Ir.stmtsToWgsl` prints a
+declaration that no later statement of the block assigns as `let`. -/
 def Ir.Stmt.toWgsl : Ir.Stmt → Wgsl.Stmt
   | .decl n e => .varDecl n e.toWgsl
   | .assign n e => .assign n e.toWgsl
   | .loop i n body => .forRange i n (Ir.stmtsToWgsl body)
 
-/-- `Ir.Stmt.toWgsl` of every statement (`Ir.stmtsToWgsl_eq`: it is `List.map`). -/
+/-- `Ir.Stmt.toWgsl` of every statement of a block, except that a declaration of `n` that no
+later statement of the block assigns (`Ir.assigned`) becomes `let n = e;`. -/
 def Ir.stmtsToWgsl : List Ir.Stmt → List Wgsl.Stmt
   | [] => []
-  | s :: ss => s.toWgsl :: Ir.stmtsToWgsl ss
+  | .decl n e :: ss =>
+    (if Ir.assigned n ss then .varDecl n e.toWgsl else .letDecl n e.toWgsl) :: Ir.stmtsToWgsl ss
+  | .assign n e :: ss => (Ir.Stmt.assign n e).toWgsl :: Ir.stmtsToWgsl ss
+  | .loop i c body :: ss => (Ir.Stmt.loop i c body).toWgsl :: Ir.stmtsToWgsl ss
 end
-
-theorem Ir.stmtsToWgsl_eq : ∀ ss : List Ir.Stmt, Ir.stmtsToWgsl ss = ss.map Ir.Stmt.toWgsl
-  | [] => rfl
-  | s :: ss => by rw [Ir.stmtsToWgsl, Ir.stmtsToWgsl_eq ss, List.map_cons]
 
 mutual
 theorem Ir.Stmt.declNames_toWgsl : ∀ s : Ir.Stmt, Wgsl.Stmt.declNames s.toWgsl = Ir.Stmt.declNames s
   | .decl _ _ | .assign _ _ => rfl
   | .loop i _ body => by
-    simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.declNames, Ir.Stmt.declNames, Ir.stmtsToWgsl_eq,
-      Ir.declNames_toWgsl body]
+    simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.declNames, Ir.Stmt.declNames, Ir.declNames_stmtsToWgsl body]
+
+/-- The lowered block declares the names that the IR block declares, with `var` or `let`. -/
+theorem Ir.declNames_stmtsToWgsl : ∀ ss : List Ir.Stmt,
+    Wgsl.declNames (Ir.stmtsToWgsl ss) = Ir.declNames ss
+  | [] => rfl
+  | .decl n _ :: ss => by
+    rw [Ir.stmtsToWgsl, Ir.declNames, ← Ir.declNames_stmtsToWgsl ss]
+    split <;> rfl
+  | .assign _ _ :: ss => by
+    simp only [Ir.stmtsToWgsl, Ir.Stmt.toWgsl, Wgsl.declNames, Ir.declNames,
+      Ir.declNames_stmtsToWgsl ss]
+  | .loop i c body :: ss => by
+    rw [Ir.stmtsToWgsl, Ir.declNames]
+    show Wgsl.Stmt.declNames (Ir.Stmt.toWgsl (.loop i c body)) ++ _ = _
+    rw [Ir.Stmt.declNames_toWgsl, Ir.declNames_stmtsToWgsl ss]
+end
 
 theorem Ir.declNames_toWgsl : ∀ ss : List Ir.Stmt,
     Wgsl.declNames (ss.map Ir.Stmt.toWgsl) = Ir.declNames ss
@@ -162,12 +185,11 @@ theorem Ir.declNames_toWgsl : ∀ ss : List Ir.Stmt,
     rw [List.map_cons, Ir.declNames]
     show Wgsl.Stmt.declNames (Ir.Stmt.toWgsl (.loop i c body)) ++ _ = _
     rw [Ir.Stmt.declNames_toWgsl, Ir.declNames_toWgsl ss]
-end
 
 def Ir.Program.toWgsl (name : String) (p : Ir.Program) : Wgsl.U32FnDef where
   name := name
   params := p.params
-  body := p.body.map Ir.Stmt.toWgsl
+  body := Ir.stmtsToWgsl p.body
   result := p.result.toWgsl
 
 theorem Ir.lookup_toWgsl (env : Wgsl.Env) (n : String) :
@@ -304,15 +326,36 @@ theorem Ir.Stmt.toWgsl_exec : ∀ (s : Ir.Stmt), s.checked = true → ∀ env : 
       Ir.lookup_toWgsl, Ir.set_toWgsl]
   | .loop i n body, h, env => by
     simp only [Ir.Stmt.checked, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
-    have ih := Ir.execStmts_toWgsl body h.2
-    have hc : n < 2 ^ 32 ∧ i ∉ Wgsl.declNames (body.map Ir.Stmt.toWgsl) := by
-      rw [Ir.declNames_toWgsl]
+    have ih := Ir.execStmts_stmtsToWgsl body h.2
+    have hc : n < 2 ^ 32 ∧ i ∉ Wgsl.declNames (Ir.stmtsToWgsl body) := by
+      rw [Ir.declNames_stmtsToWgsl]
       refine ⟨h.1.1, fun hm => ?_⟩
       have := h.1.2
       simp [hm] at this
-    simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.exec, Ir.Stmt.exec, if_pos hc, Ir.stmtsToWgsl_eq, ih]
+    simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.exec, Ir.Stmt.exec, if_pos hc, ih, Ir.execLet_dropScope]
 
-/-- Checked statements run in WGSL as in the IR, on every environment. -/
+/-- Checked statements, printed as a block (`Ir.stmtsToWgsl`), run in WGSL as `Ir.execLet`
+runs them: a declaration printed as `let` binds immutably. -/
+theorem Ir.execStmts_stmtsToWgsl : ∀ (ss : List Ir.Stmt), Ir.stmtsChecked ss = true →
+    ∀ env : Ir.Env, Wgsl.execStmts env (Ir.stmtsToWgsl ss) = Ir.execLet env ss
+  | [], _, _ => rfl
+  | .decl n e :: ss, h, env => by
+    simp only [Ir.stmtsChecked, Ir.Stmt.checked, Bool.and_eq_true] at h
+    have ih := Ir.execStmts_stmtsToWgsl ss h.2
+    cases ha : Ir.assigned n ss <;>
+      simp only [Ir.stmtsToWgsl, ha, Wgsl.execStmts, Wgsl.Stmt.exec, Ir.execLet, e.toWgsl_eval env h.1,
+        if_true, if_false, Bool.false_eq_true, ih] <;>
+      cases Ir.Expr.eval env e <;> rfl
+  | .assign n e :: ss, h, env | .loop n _ e :: ss, h, env => by
+    simp only [Ir.stmtsChecked, Bool.and_eq_true] at h
+    simp only [Ir.stmtsToWgsl, Wgsl.execStmts, Ir.execLet, Ir.Stmt.toWgsl_exec _ h.1 env]
+    cases Ir.Stmt.exec env _ with
+    | none => rfl
+    | some env' => exact Ir.execStmts_stmtsToWgsl ss h.2 env'
+end
+
+/-- Checked statements, each printed on its own (`Ir.Stmt.toWgsl`, declarations as `var`),
+run in WGSL as in the IR, on every environment. -/
 theorem Ir.execStmts_toWgsl : ∀ (ss : List Ir.Stmt), Ir.stmtsChecked ss = true → ∀ env : Ir.Env,
     Wgsl.execStmts env (ss.map Ir.Stmt.toWgsl) = Ir.execStmts env ss
   | [], _, _ => rfl
@@ -322,7 +365,17 @@ theorem Ir.execStmts_toWgsl : ∀ (ss : List Ir.Stmt), Ir.stmtsChecked ss = true
     cases Ir.Stmt.exec env s with
     | none => rfl
     | some env' => exact Ir.execStmts_toWgsl ss h.2 env'
-end
+
+/-- The lowered block runs in WGSL as the IR runs it, up to the mutability of the bindings
+that `let` makes: an expression has the same value after both. -/
+theorem Ir.execStmts_stmtsToWgsl_eval (ss : List Ir.Stmt) (h : Ir.stmtsChecked ss = true)
+    (env : Ir.Env) (x : Ir.Expr) (hx : x.checked = true) :
+    (Wgsl.execStmts env (Ir.stmtsToWgsl ss)).bind (Wgsl.Expr.eval · x.toWgsl) =
+      (Ir.execStmts env ss).bind (Ir.Expr.eval · x) := by
+  rw [Ir.execStmts_stmtsToWgsl ss h env, ← Ir.execLet_bind_eval]
+  congr 1
+  funext r
+  exact x.toWgsl_eval r hx
 
 /-- For every checked program and every list of arguments, the WGSL AST returns what the
 IR program returns. -/
@@ -331,11 +384,7 @@ theorem Ir.Program.toWgsl_eval (name : String) (p : Ir.Program) (h : p.checked =
   have h := Ir.Program.checked_parts h
   simp only [Wgsl.U32FnDef.eval, Ir.Program.eval, Ir.Program.toWgsl]
   split
-  · show (Wgsl.execStmts (Ir.paramEnv p.params args) _ >>= _) = _
-    rw [Ir.execStmts_toWgsl _ h.1]
-    cases Ir.execStmts (Ir.paramEnv p.params args) p.body with
-    | none => rfl
-    | some env => exact p.result.toWgsl_eval env h.2
+  · exact Ir.execStmts_stmtsToWgsl_eval p.body h.1 _ p.result h.2
   · rfl
 
 /-- In the lowering of a checked expression, no `+` or `*` is a const-expression. -/
@@ -378,10 +427,24 @@ theorem Ir.Stmt.toWgsl_noConstArith : ∀ s : Ir.Stmt, s.checked = true → s.to
   | .decl _ e, h | .assign _ e, h => e.toWgsl_noConstArith h
   | .loop _ _ body, h => by
     simp only [Ir.Stmt.checked, Bool.and_eq_true] at h
-    simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.noConstArith, Ir.stmtsToWgsl_eq,
-      Ir.stmts_toWgsl_noConstArith body h.2]
+    simp only [Ir.Stmt.toWgsl, Wgsl.Stmt.noConstArith, Ir.stmtsToWgsl_noConstArith body h.2]
 
-/-- In the lowering of checked statements, no `+` or `*` is a const-expression. -/
+/-- In the lowering of a checked block, no `+` or `*` is a const-expression. -/
+theorem Ir.stmtsToWgsl_noConstArith : ∀ ss : List Ir.Stmt, Ir.stmtsChecked ss = true →
+    Wgsl.stmtsNoConstArith (Ir.stmtsToWgsl ss) = true
+  | [], _ => rfl
+  | .decl n e :: ss, h => by
+    simp only [Ir.stmtsChecked, Ir.Stmt.checked, Bool.and_eq_true] at h
+    rw [Ir.stmtsToWgsl, Wgsl.stmtsNoConstArith, Ir.stmtsToWgsl_noConstArith ss h.2, Bool.and_true]
+    split <;> exact e.toWgsl_noConstArith h.1
+  | .assign n e :: ss, h | .loop n _ e :: ss, h => by
+    simp only [Ir.stmtsChecked, Bool.and_eq_true] at h
+    simp only [Ir.stmtsToWgsl, Wgsl.stmtsNoConstArith, Ir.Stmt.toWgsl_noConstArith _ h.1,
+      Ir.stmtsToWgsl_noConstArith ss h.2, Bool.and_self]
+end
+
+/-- In the lowering of checked statements, each on its own, no `+` or `*` is a
+const-expression. -/
 theorem Ir.stmts_toWgsl_noConstArith : ∀ ss : List Ir.Stmt, Ir.stmtsChecked ss = true →
     Wgsl.stmtsNoConstArith (ss.map Ir.Stmt.toWgsl) = true
   | [], _ => rfl
@@ -389,7 +452,6 @@ theorem Ir.stmts_toWgsl_noConstArith : ∀ ss : List Ir.Stmt, Ir.stmtsChecked ss
     simp only [Ir.stmtsChecked, Bool.and_eq_true] at h
     simp only [List.map_cons, Wgsl.stmtsNoConstArith, Ir.Stmt.toWgsl_noConstArith s h.1,
       Ir.stmts_toWgsl_noConstArith ss h.2, Bool.and_self]
-end
 
 /-- In the WGSL AST lowered from a checked program, no `+` or `*` is a const-expression, so
 no overflow of a const-expression can arise: each `+` and `*` has an operand that reads a
@@ -397,7 +459,7 @@ variable (a parameter or a `var`), and wraps at run time. -/
 theorem Ir.Program.toWgsl_noConstArith (name : String) (p : Ir.Program) (h : p.checked = true) :
     (p.toWgsl name).noConstArith = true := by
   have h := Ir.Program.checked_parts h
-  simp only [Wgsl.U32FnDef.noConstArith, Ir.Program.toWgsl, Ir.stmts_toWgsl_noConstArith _ h.1,
+  simp only [Wgsl.U32FnDef.noConstArith, Ir.Program.toWgsl, Ir.stmtsToWgsl_noConstArith _ h.1,
     p.result.toWgsl_noConstArith h.2, Bool.and_self]
 
 /-- The checked lowering: refuses a program that is not `Ir.Program.checked`: one with a
@@ -448,7 +510,7 @@ theorem Ir.Program.toWgsl?_ok_iff (name : String) (p : Ir.Program) :
 def Ir.ArrayProgram.toWgsl (name : String) (p : Ir.ArrayProgram) : Wgsl.ArrayFnDef where
   name := name
   params := p.params
-  body := p.body.map Ir.Stmt.toWgsl
+  body := Ir.stmtsToWgsl p.body
   results := p.results.map Ir.Expr.toWgsl
 
 /-- An `Ir.ArrayProgram` as a WGSL function that updates the array behind
@@ -459,7 +521,7 @@ def Ir.ArrayProgram.toWgslInPlace (name state : String) (p : Ir.ArrayProgram) :
   name := name
   state := state
   loads := p.params
-  body := p.body.map Ir.Stmt.toWgsl
+  body := Ir.stmtsToWgsl p.body
   results := p.results.map Ir.Expr.toWgsl
 
 theorem Ir.mapM_toWgsl (env : Ir.Env) :
@@ -470,6 +532,16 @@ theorem Ir.mapM_toWgsl (env : Ir.Env) :
     simp only [List.map_cons, List.mapM_cons, e.toWgsl_eval env (h e (List.mem_cons_self ..)),
       Ir.mapM_toWgsl env es (fun e' he' => h e' (List.mem_cons_of_mem _ he'))]
 
+/-- `Ir.execStmts_stmtsToWgsl_eval` for a list of expressions. -/
+theorem Ir.execStmts_stmtsToWgsl_mapM (ss : List Ir.Stmt) (h : Ir.stmtsChecked ss = true)
+    (env : Ir.Env) (xs : List Ir.Expr) (hx : ∀ x ∈ xs, x.checked = true) :
+    (Wgsl.execStmts env (Ir.stmtsToWgsl ss)).bind (fun r => (xs.map Ir.Expr.toWgsl).mapM (·.eval r)) =
+      (Ir.execStmts env ss).bind (fun r => xs.mapM (·.eval r)) := by
+  rw [Ir.execStmts_stmtsToWgsl ss h env, ← Ir.execLet_bind_mapM]
+  congr 1
+  funext r
+  exact Ir.mapM_toWgsl r xs hx
+
 
 /-- For every checked program and every list of arguments, the WGSL AST returns the words
 the IR program returns. -/
@@ -478,14 +550,10 @@ theorem Ir.ArrayProgram.toWgsl_eval (name : String) (p : Ir.ArrayProgram) (h : p
   obtain ⟨hb, hr, hne, hnd, hdp⟩ := Ir.ArrayProgram.checked_parts h
   have hne' : p.results.map Ir.Expr.toWgsl ≠ [] := by simpa using hne
   simp only [Wgsl.ArrayFnDef.eval, Ir.ArrayProgram.eval, Ir.ArrayProgram.toWgsl,
-    Ir.declNames_toWgsl]
+    Ir.declNames_stmtsToWgsl]
   by_cases hp : p.params.Nodup ∧ args.length = p.params.length
   · rw [if_pos ⟨hp.1, hp.2, hne', hnd, hdp⟩, if_pos hp]
-    show (Wgsl.execStmts (Ir.paramEnv p.params args) _ >>= _) = _
-    rw [Ir.execStmts_toWgsl _ hb]
-    cases Ir.execStmts (Ir.paramEnv p.params args) p.body with
-    | none => rfl
-    | some env => exact Ir.mapM_toWgsl env p.results hr
+    exact Ir.execStmts_stmtsToWgsl_mapM p.body hb _ p.results hr
   · rw [if_neg (fun h' => hp ⟨h'.1, h'.2.1⟩), if_neg hp]
 
 
@@ -500,7 +568,7 @@ theorem Ir.ArrayProgram.toWgsl_noConstArith (name : String) (p : Ir.ArrayProgram
     (h : p.checked = true) : (p.toWgsl name).noConstArith = true := by
   obtain ⟨hb, hr, -⟩ := Ir.ArrayProgram.checked_parts h
   simp only [Wgsl.ArrayFnDef.noConstArith, Ir.ArrayProgram.toWgsl,
-    Ir.stmts_toWgsl_noConstArith _ hb, Ir.exprs_toWgsl_noConstArith _ hr, Bool.and_self]
+    Ir.stmtsToWgsl_noConstArith _ hb, Ir.exprs_toWgsl_noConstArith _ hr, Bool.and_self]
 
 /-- The checked lowering: refuses a program that is not `Ir.ArrayProgram.checked`. -/
 def Ir.ArrayProgram.toWgsl? (name : String) (p : Ir.ArrayProgram) : Except String Wgsl.ArrayFnDef :=
@@ -556,14 +624,10 @@ theorem Ir.ArrayProgram.toWgslInPlace_run (name state : String) (p : Ir.ArrayPro
     rw [he, List.length_nil, List.length_eq_zero_iff] at hlen
     exact hne hlen
   simp only [Wgsl.InPlaceFnDef.run, Ir.ArrayProgram.eval, Ir.ArrayProgram.toWgslInPlace,
-    List.length_map, Ir.declNames_toWgsl]
+    List.length_map, Ir.declNames_stmtsToWgsl]
   by_cases hp : p.params.Nodup ∧ s.length = p.params.length
   · rw [if_pos ⟨hp.1, hp.2, hlen, hpne, hsp, hsd, hnd, hdp⟩, if_pos hp]
-    show (Wgsl.execStmts (Ir.paramEnv p.params s) _ >>= _) = _
-    rw [Ir.execStmts_toWgsl _ hb]
-    cases Ir.execStmts (Ir.paramEnv p.params s) p.body with
-    | none => rfl
-    | some env => exact Ir.mapM_toWgsl env p.results hr
+    exact Ir.execStmts_stmtsToWgsl_mapM p.body hb _ p.results hr
   · rw [if_neg (fun h' => hp ⟨h'.1, h'.2.1⟩), if_neg hp]
 
 /-- In the in-place WGSL AST lowered from a checked program, no `+` or `*` is a
@@ -572,7 +636,7 @@ theorem Ir.ArrayProgram.toWgslInPlace_noConstArith (name state : String) (p : Ir
     (h : p.checked = true) : (p.toWgslInPlace name state).noConstArith = true := by
   obtain ⟨hb, hr, -⟩ := Ir.ArrayProgram.checked_parts h
   simp only [Wgsl.InPlaceFnDef.noConstArith, Ir.ArrayProgram.toWgslInPlace,
-    Ir.stmts_toWgsl_noConstArith _ hb, Ir.exprs_toWgsl_noConstArith _ hr, Bool.and_self]
+    Ir.stmtsToWgsl_noConstArith _ hb, Ir.exprs_toWgsl_noConstArith _ hr, Bool.and_self]
 
 /-- The checked in-place lowering: refuses a program that is not
 `Ir.ArrayProgram.inPlaceChecked` for the state name. -/
@@ -676,7 +740,7 @@ theorem Ir.FExpr.toWgsl_pow (x : String) (n : Nat) :
 def Ir.F32Program.toWgsl (name : String) (p : Ir.F32Program) : Wgsl.F32FnDef where
   name := name
   params := p.params.map fun (n, t) => (n, t.toWgsl)
-  body := p.body.map Ir.Stmt.toWgsl
+  body := Ir.stmtsToWgsl p.body
   lets := p.decls.map fun (n, e) => (n, e.toWgsl)
   result := p.result.toWgsl
 
@@ -767,15 +831,16 @@ theorem Ir.F32Program.toWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (name : St
     | none => rfl
     | some ef =>
       show (Wgsl.execStmts ef.1 _ >>= _) = (Ir.execStmts ef.1 p.body >>= _)
-      rw [Ir.execStmts_toWgsl _ (Ir.F32Program.checked_body h)]
-      cases Ir.execStmts ef.1 p.body with
+      rw [Ir.execStmts_stmtsToWgsl _ (Ir.F32Program.checked_body h)]
+      refine Ir.rel_bind_eq (Ir.execLet_rel ef.1 p.body) fun a env hv => ?_
+      show (Wgsl.execLets ops a _ ef.2 >>= _) = (Ir.execFDecls ops env p.decls ef.2 >>= _)
+      rw [Ir.execFDecls_toWgsl ops a _ (Ir.F32Program.checked_decls h), Ir.execFDecls_vals ops hv]
+      cases Ir.execFDecls ops env p.decls ef.2 with
       | none => rfl
-      | some env =>
-        show (Wgsl.execLets ops env _ ef.2 >>= _) = (Ir.execFDecls ops env p.decls ef.2 >>= _)
-        rw [Ir.execFDecls_toWgsl ops env _ (Ir.F32Program.checked_decls h)]
-        cases Ir.execFDecls ops env p.decls ef.2 with
-        | none => rfl
-        | some fenv => exact p.result.toWgsl_evalF32 ops env fenv (Ir.F32Program.checked_result h)
+      | some fenv =>
+        show Wgsl.Expr.evalF32 ops a fenv p.result.toWgsl = Ir.FExpr.evalWith ops env fenv p.result
+        rw [← Ir.FExpr.evalWith_vals ops hv]
+        exact p.result.toWgsl_evalF32 ops a fenv (Ir.F32Program.checked_result h)
   · rfl
 
 /-- For every checked program and every list of arguments, the WGSL AST read in IEEE 754
@@ -812,7 +877,7 @@ theorem Ir.F32Program.toWgsl_noConstArith (name : String) (p : Ir.F32Program)
     (h : p.checked = true) : (p.toWgsl name).noConstArith = true := by
   simp only [Wgsl.F32FnDef.noConstArith, Ir.F32Program.toWgsl, Bool.and_eq_true,
     List.all_eq_true, List.mem_map]
-  refine ⟨⟨Ir.stmts_toWgsl_noConstArith _ (Ir.F32Program.checked_body h), ?_⟩,
+  refine ⟨⟨Ir.stmtsToWgsl_noConstArith _ (Ir.F32Program.checked_body h), ?_⟩,
     p.result.toWgsl_noConstArith (Ir.F32Program.checked_result h)⟩
   · rintro _ ⟨⟨n, e⟩, hd, rfl⟩
     exact e.toWgsl_noConstArith (Ir.F32Program.checked_decls h _ hd)
@@ -874,5 +939,17 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
   "fn f(state: ptr<function, array<u32, 2>>) {\n    let a = (*state)[0u];\n    let b = (*state)[1u];\n" ++
   "    var x = a;\n    var y = b;\n    for (var i = 0u; i < 3u; i++) {\n        x = x + y;\n        y = y ^ i;\n" ++
   "    }\n    *state = array<u32, 2>(x, y);\n}"
+
+-- Named temporaries, which no later statement assigns, print as `let`; `s`, which the loop
+-- assigns, as `var`. The value is the IR's (`Ir.Program.toWgsl_eval`).
+#guard ((Ir.Program.mk ["a", "b"] [.decl "t" (.xor (.var "a") (.var "b")), .decl "s" (.var "t"),
+  .loop "i" 2 [.decl "u" (.add (.var "s") (.var "i")), .assign "s" (.xor (.var "u") (.var "t"))]]
+  (.var "s")).toWgsl "f").print =
+  "fn f(a: u32, b: u32) -> u32 {\n    let t = a ^ b;\n    var s = t;\n" ++
+  "    for (var i = 0u; i < 2u; i++) {\n        let u = s + i;\n        s = u ^ t;\n    }\n" ++
+  "    return s;\n}"
+#guard ((Ir.Program.mk ["a", "b"] [.decl "t" (.xor (.var "a") (.var "b")), .decl "s" (.var "t"),
+  .loop "i" 2 [.decl "u" (.add (.var "s") (.var "i")), .assign "s" (.xor (.var "u") (.var "t"))]]
+  (.var "s")).toWgsl "f").eval [5, 3] = some 7
 
 end Evidentc

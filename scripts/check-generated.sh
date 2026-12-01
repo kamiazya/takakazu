@@ -25,7 +25,10 @@
 #   check-generated.sh self-test OUT_DIR
 #       Check this script on fixtures written to OUT_DIR: a u32 shift by 31 passes and a
 #       u32 shift by 32 is rejected, and a u32 remainder by a non-zero divisor passes and one
-#       by the constant 0 is rejected, in Rust and in WGSL; and each mode fails with exit
+#       by the constant 0 is rejected, in Rust and in WGSL; a function with named temporaries
+#       bound with `let` passes, and the rust mode rejects it with a temporary bound with
+#       `let mut` (unused_mut), with an assignment that nothing reads (unused_assignments) and
+#       with a temporary that nothing reads (unused_variables); and each mode fails with exit
 #       code 127 when rustc or naga is not on PATH.
 #
 # Exit code 0 means every file passed. A missing tool is an error (exit code 127), never a
@@ -34,7 +37,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '6,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '6,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -193,8 +196,15 @@ case "$mode" in
 
   self-test)
     [ "$#" -eq 1 ] || usage
-    require rustc naga sed grep mkdir rm
+    require rustc naga sed grep mkdir rm cmp
     out="$1"
+    # The directory is removed and recreated: refuse an empty path, the root and the current
+    # directory, so that a missing argument cannot write fixtures to / or delete the work tree.
+    case "$out" in
+      "" | / | . | ./ | .. | ../) echo "self-test: refusing output directory '$out'" >&2; exit 2 ;;
+    esac
+    [ "$(cd "$(dirname -- "$out")" 2>/dev/null && pwd -P)/$(basename -- "$out")" != "$(pwd -P)" ] || {
+      echo "self-test: refusing the current directory as output directory" >&2; exit 2; }
     self="${BASH_SOURCE[0]}"
     rm -rf "$out"
     mkdir -p "$out/nobin"
@@ -227,16 +237,66 @@ fn fixture_rem(r: u32, b: u32) -> u32 {
 }
 EOF
 
-    # Positive controls: the fixtures pass, so a rejection below is caused by the shift amount
-    # or the divisor.
-    "$BASH" "$self" rust "$out" "$out/fixture_shift.rs" "$out/fixture_rem.rs"
-    "$BASH" "$self" wgsl "$out/fixture_shift.wesl" "$out/fixture_rem.wesl"
+    # A function with named temporaries, as the lowerings print it: the text that the #guard
+    # in Evidentc/Ir/RustLower.lean (and Evidentc/Ir/WgslLower.lean) checks the printer prints
+    # for the same IR program. A declaration that no later statement assigns is a `let`.
+    cat > "$out/fixture_let.rs" <<'EOF'
+pub fn f(a: u32, b: u32) -> u32 {
+    let t = a ^ b;
+    let mut s = t;
+    for i in 0..2u32 {
+        let u = s.wrapping_add(i);
+        s = u ^ t;
+    }
+    s
+}
+EOF
+    cat > "$out/fixture_let.wesl" <<'EOF'
+fn f(a: u32, b: u32) -> u32 {
+    let t = a ^ b;
+    var s = t;
+    for (var i = 0u; i < 2u; i++) {
+        let u = s + i;
+        s = u ^ t;
+    }
+    return s;
+}
+EOF
+
+    # Positive controls: the fixtures pass, so a rejection below is caused by the shift amount,
+    # the divisor, or the lint that the variant of fixture_let.rs draws.
+    "$BASH" "$self" rust "$out" "$out/fixture_shift.rs" "$out/fixture_rem.rs" "$out/fixture_let.rs"
+    "$BASH" "$self" wgsl "$out/fixture_shift.wesl" "$out/fixture_rem.wesl" "$out/fixture_let.wesl"
     # Negative tests: the same fixtures with the shift amount 32, or the divisor 0, are
     # rejected.
     "$BASH" "$self" rust-shift32 "$out" "$out/fixture_shift.rs"
     "$BASH" "$self" wgsl-shift32 "$out" "$out/fixture_shift.wesl"
     "$BASH" "$self" rust-rem0 "$out" "$out/fixture_rem.rs"
     "$BASH" "$self" wgsl-rem0 "$out" "$out/fixture_rem.wesl"
+
+    # Negative tests of -Dwarnings: fixture_let.rs with the temporary `t` bound with `let mut`
+    # (unused_mut), with an assignment to `s` before the loop, so that the value `s` is
+    # declared with is never read (unused_assignments), and with a temporary that nothing
+    # reads (unused_variables).
+    expect_lint() {
+      local name="$1" lint="$2" script="$3" variant log rc
+      variant="$out/$name.rs"
+      log="$out/$name.log"
+      sed -e "$script" "$out/fixture_let.rs" > "$variant"
+      if cmp -s "$variant" "$out/fixture_let.rs"; then
+        echo "check-generated.sh: could not build the variant $name of fixture_let.rs" >&2
+        exit 1
+      fi
+      set +e
+      rust_build "$out" "$variant" > "$log" 2>&1
+      rc=$?
+      set -e
+      expect_reject "$rc" "$log" "$lint" "$variant (rustc -Dwarnings should deny $lint)"
+      echo "fixture_let.rs variant $name: rejected by rustc ($lint)"
+    }
+    expect_lint fixture_let_mut unused_mut 's/let t = /let mut t = /'
+    expect_lint fixture_unread_assign unused_assignments 's/^    let mut s = t;$/&\n    s = a;/'
+    expect_lint fixture_unread_let unused_variables 's/^    let t = a ^ b;$/&\n    let w = t;/'
 
     # A missing tool is an error with exit code 127 and a message, not a skipped check.
     expect_missing() {

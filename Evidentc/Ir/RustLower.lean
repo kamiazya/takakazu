@@ -1,4 +1,4 @@
-import Evidentc.Ir
+import Evidentc.Ir.Let
 import Evidentc.Target.Rust
 
 /-!
@@ -8,7 +8,8 @@ A program becomes one Rust function (`Evidentc.Rust.U32FnDef`):
 
 ```
 pub fn NAME(p1: u32, p2: u32) -> u32 {
-    let mut v = e;   -- Ir.Stmt.decl
+    let t = e;       -- Ir.Stmt.decl that no later statement of its block assigns
+    let mut v = e;   -- any other Ir.Stmt.decl
     v = e;           -- Ir.Stmt.assign
     for i in 0..Nu32 {   -- Ir.Stmt.loop
         ...
@@ -27,6 +28,13 @@ IR. The checked lowering
 requires the left operand of `+`, `*` and a rotation to read a variable, so the receiver of
 every method call has type `u32`, and the divisor of every `%` to be non-zero
 (`Ir.Expr.nonZero`), so no `%` panics (see `Ir.Expr.checked`).
+
+A declaration is printed as the immutable binding `let` when no later statement of its block
+assigns it (`Ir.assigned`, `Ir.stmtsToRust`), so that rustc's `unused_mut` lint has nothing to
+report; `Ir.Stmt.toRust` on a single statement prints `let mut`. The binding then differs from
+the IR's only in mutability, which no statement uses (`Evidentc.Ir.Let`, `Ir.execLet_rel`):
+`Ir.execStmts_stmtsToRust` runs the block as `Ir.execLet`, and `Ir.execStmts_stmtsToRust_eval`
+gives every expression the IR's value after it.
 
 `Ir.Program.toRust_eval` proves that, for every checked program and every list of
 arguments, the Rust AST returns what the IR program returns (both `none` included).
@@ -108,25 +116,27 @@ def Ir.Expr.toRust : Ir.Expr → Rust.Expr
   | .select op a b t f => .ifElse op.toRust a.toRust b.toRust t.toRust f.toRust
 
 mutual
+/-- A statement on its own: a declaration as `let mut`. In a block, `Ir.stmtsToRust` prints
+a declaration that no later statement of the block assigns as `let`. -/
 def Ir.Stmt.toRust : Ir.Stmt → Rust.Stmt
   | .decl n e => .letMut n e.toRust
   | .assign n e => .assign n e.toRust
   | .loop i n body => .forRange i n (Ir.stmtsToRust body)
 
-/-- `Ir.Stmt.toRust` of every statement (`Ir.stmtsToRust_eq`: it is `List.map`). -/
+/-- `Ir.Stmt.toRust` of every statement of a block, except that a declaration of `n` that no
+later statement of the block assigns (`Ir.assigned`) becomes `let n = e;`. -/
 def Ir.stmtsToRust : List Ir.Stmt → List Rust.Stmt
   | [] => []
-  | s :: ss => s.toRust :: Ir.stmtsToRust ss
+  | .decl n e :: ss =>
+    (if Ir.assigned n ss then .letMut n e.toRust else .letImm n e.toRust) :: Ir.stmtsToRust ss
+  | .assign n e :: ss => (Ir.Stmt.assign n e).toRust :: Ir.stmtsToRust ss
+  | .loop i c body :: ss => (Ir.Stmt.loop i c body).toRust :: Ir.stmtsToRust ss
 end
-
-theorem Ir.stmtsToRust_eq : ∀ ss : List Ir.Stmt, Ir.stmtsToRust ss = ss.map Ir.Stmt.toRust
-  | [] => rfl
-  | s :: ss => by rw [Ir.stmtsToRust, Ir.stmtsToRust_eq ss, List.map_cons]
 
 def Ir.Program.toRust (name : String) (p : Ir.Program) : Rust.U32FnDef where
   name := name
   params := p.params
-  body := p.body.map Ir.Stmt.toRust
+  body := Ir.stmtsToRust p.body
   result := p.result.toRust
 
 theorem Ir.lookup_toRust (env : Rust.Env) (n : String) :
@@ -231,7 +241,8 @@ mutual
 /-- A checked statement runs in Rust as in the IR. For a loop, both run the same iterations
 (`Evidentc.forRange`), with the counter bound to the same value and the same bindings dropped
 after each (`Evidentc.dropScope`); the count is below `2^32`, so `Rust.Stmt.exec` gives the loop
-a value. -/
+a value. The body's declarations that are printed as `let` bind immutably, which changes no
+value and is dropped with them (`Ir.execLet_dropScope`). -/
 theorem Ir.Stmt.toRust_exec : ∀ (s : Ir.Stmt), s.checked = true → ∀ env : Ir.Env,
     Rust.Stmt.exec env s.toRust = Ir.Stmt.exec env s
   | .decl n e, h, env => by
@@ -241,10 +252,31 @@ theorem Ir.Stmt.toRust_exec : ∀ (s : Ir.Stmt), s.checked = true → ∀ env : 
       Ir.lookup_toRust, Ir.set_toRust]
   | .loop i n body, h, env => by
     simp only [Ir.Stmt.checked, Bool.and_eq_true, decide_eq_true_eq] at h
-    have ih := Ir.execStmts_toRust body h.2
-    simp only [Ir.Stmt.toRust, Rust.Stmt.exec, Ir.Stmt.exec, if_pos h.1.1, Ir.stmtsToRust_eq, ih]
+    have ih := Ir.execStmts_stmtsToRust body h.2
+    simp only [Ir.Stmt.toRust, Rust.Stmt.exec, Ir.Stmt.exec, if_pos h.1.1, ih, Ir.execLet_dropScope]
 
-/-- Checked statements run in Rust as in the IR, on every environment. -/
+/-- Checked statements, printed as a block (`Ir.stmtsToRust`), run in Rust as `Ir.execLet`
+runs them: a declaration printed as `let` binds immutably. -/
+theorem Ir.execStmts_stmtsToRust : ∀ (ss : List Ir.Stmt), Ir.stmtsChecked ss = true →
+    ∀ env : Ir.Env, Rust.execStmts env (Ir.stmtsToRust ss) = Ir.execLet env ss
+  | [], _, _ => rfl
+  | .decl n e :: ss, h, env => by
+    simp only [Ir.stmtsChecked, Ir.Stmt.checked, Bool.and_eq_true] at h
+    have ih := Ir.execStmts_stmtsToRust ss h.2
+    cases ha : Ir.assigned n ss <;>
+      simp only [Ir.stmtsToRust, ha, Rust.execStmts, Rust.Stmt.exec, Ir.execLet, e.toRust_eval env h.1,
+        if_true, if_false, Bool.false_eq_true, ih] <;>
+      cases Ir.Expr.eval env e <;> rfl
+  | .assign n e :: ss, h, env | .loop n _ e :: ss, h, env => by
+    simp only [Ir.stmtsChecked, Bool.and_eq_true] at h
+    simp only [Ir.stmtsToRust, Rust.execStmts, Ir.execLet, Ir.Stmt.toRust_exec _ h.1 env]
+    cases Ir.Stmt.exec env _ with
+    | none => rfl
+    | some env' => exact Ir.execStmts_stmtsToRust ss h.2 env'
+end
+
+/-- Checked statements, each printed on its own (`Ir.Stmt.toRust`, declarations as
+`let mut`), run in Rust as in the IR, on every environment. -/
 theorem Ir.execStmts_toRust : ∀ (ss : List Ir.Stmt), Ir.stmtsChecked ss = true → ∀ env : Ir.Env,
     Rust.execStmts env (ss.map Ir.Stmt.toRust) = Ir.execStmts env ss
   | [], _, _ => rfl
@@ -254,7 +286,17 @@ theorem Ir.execStmts_toRust : ∀ (ss : List Ir.Stmt), Ir.stmtsChecked ss = true
     cases Ir.Stmt.exec env s with
     | none => rfl
     | some env' => exact Ir.execStmts_toRust ss h.2 env'
-end
+
+/-- The lowered block runs in Rust as the IR runs it, up to the mutability of the bindings
+that `let` makes: an expression has the same value after both. -/
+theorem Ir.execStmts_stmtsToRust_eval (ss : List Ir.Stmt) (h : Ir.stmtsChecked ss = true)
+    (env : Ir.Env) (x : Ir.Expr) (hx : x.checked = true) :
+    (Rust.execStmts env (Ir.stmtsToRust ss)).bind (Rust.Expr.eval · x.toRust) =
+      (Ir.execStmts env ss).bind (Ir.Expr.eval · x) := by
+  rw [Ir.execStmts_stmtsToRust ss h env, ← Ir.execLet_bind_eval]
+  congr 1
+  funext r
+  exact x.toRust_eval r hx
 
 /-- For every checked program and every list of arguments, the Rust AST returns what the
 IR program returns. -/
@@ -263,11 +305,7 @@ theorem Ir.Program.toRust_eval (name : String) (p : Ir.Program) (h : p.checked =
   have h := Ir.Program.checked_parts h
   simp only [Rust.U32FnDef.eval, Ir.Program.eval, Ir.Program.toRust]
   split
-  · show (Rust.execStmts (Ir.paramEnv p.params args) _ >>= _) = _
-    rw [Ir.execStmts_toRust _ h.1]
-    cases Ir.execStmts (Ir.paramEnv p.params args) p.body with
-    | none => rfl
-    | some env => exact p.result.toRust_eval env h.2
+  · exact Ir.execStmts_stmtsToRust_eval p.body h.1 _ p.result h.2
   · rfl
 
 /-- The checked lowering: refuses a program that is not `Ir.Program.checked`: one with a
@@ -307,7 +345,7 @@ theorem Ir.Program.toRust?_ok_iff (name : String) (p : Ir.Program) :
 def Ir.ArrayProgram.toRust (name : String) (p : Ir.ArrayProgram) : Rust.ArrayFnDef where
   name := name
   params := p.params
-  body := p.body.map Ir.Stmt.toRust
+  body := Ir.stmtsToRust p.body
   results := p.results.map Ir.Expr.toRust
 
 /-- An `Ir.ArrayProgram` as a Rust function that updates the array `state: &mut [u32; N]` in
@@ -317,7 +355,7 @@ def Ir.ArrayProgram.toRustInPlace (name state : String) (p : Ir.ArrayProgram) :
   name := name
   state := state
   loads := p.params
-  body := p.body.map Ir.Stmt.toRust
+  body := Ir.stmtsToRust p.body
   results := p.results.map Ir.Expr.toRust
 
 theorem Ir.mapM_toRust (env : Ir.Env) :
@@ -328,12 +366,37 @@ theorem Ir.mapM_toRust (env : Ir.Env) :
     simp only [List.map_cons, List.mapM_cons, e.toRust_eval env (h e (List.mem_cons_self ..)),
       Ir.mapM_toRust env es (fun e' he' => h e' (List.mem_cons_of_mem _ he'))]
 
+/-- `Ir.execStmts_stmtsToRust_eval` for a list of expressions. -/
+theorem Ir.execStmts_stmtsToRust_mapM (ss : List Ir.Stmt) (h : Ir.stmtsChecked ss = true)
+    (env : Ir.Env) (xs : List Ir.Expr) (hx : ∀ x ∈ xs, x.checked = true) :
+    (Rust.execStmts env (Ir.stmtsToRust ss)).bind (fun r => (xs.map Ir.Expr.toRust).mapM (·.eval r)) =
+      (Ir.execStmts env ss).bind (fun r => xs.mapM (·.eval r)) := by
+  rw [Ir.execStmts_stmtsToRust ss h env, ← Ir.execLet_bind_mapM]
+  congr 1
+  funext r
+  exact Ir.mapM_toRust r xs hx
+
 mutual
 theorem Ir.Stmt.declNames_toRust : ∀ s : Ir.Stmt, Rust.Stmt.declNames s.toRust = Ir.Stmt.declNames s
   | .decl _ _ | .assign _ _ => rfl
   | .loop i _ body => by
-    simp only [Ir.Stmt.toRust, Rust.Stmt.declNames, Ir.Stmt.declNames, Ir.stmtsToRust_eq,
-      Ir.declNames_toRust body]
+    simp only [Ir.Stmt.toRust, Rust.Stmt.declNames, Ir.Stmt.declNames, Ir.declNames_stmtsToRust body]
+
+/-- The lowered block declares the names that the IR block declares, with `let mut` or `let`. -/
+theorem Ir.declNames_stmtsToRust : ∀ ss : List Ir.Stmt,
+    Rust.declNames (Ir.stmtsToRust ss) = Ir.declNames ss
+  | [] => rfl
+  | .decl n _ :: ss => by
+    rw [Ir.stmtsToRust, Ir.declNames, ← Ir.declNames_stmtsToRust ss]
+    split <;> rfl
+  | .assign _ _ :: ss => by
+    simp only [Ir.stmtsToRust, Ir.Stmt.toRust, Rust.declNames, Ir.declNames,
+      Ir.declNames_stmtsToRust ss]
+  | .loop i c body :: ss => by
+    rw [Ir.stmtsToRust, Ir.declNames]
+    show Rust.Stmt.declNames (Ir.Stmt.toRust (.loop i c body)) ++ _ = _
+    rw [Ir.Stmt.declNames_toRust, Ir.declNames_stmtsToRust ss]
+end
 
 theorem Ir.declNames_toRust : ∀ ss : List Ir.Stmt,
     Rust.declNames (ss.map Ir.Stmt.toRust) = Ir.declNames ss
@@ -344,7 +407,6 @@ theorem Ir.declNames_toRust : ∀ ss : List Ir.Stmt,
     rw [List.map_cons, Ir.declNames]
     show Rust.Stmt.declNames (Ir.Stmt.toRust (.loop i c body)) ++ _ = _
     rw [Ir.Stmt.declNames_toRust, Ir.declNames_toRust ss]
-end
 
 /-- For every checked program and every list of arguments, the Rust AST returns the words
 the IR program returns. -/
@@ -353,11 +415,7 @@ theorem Ir.ArrayProgram.toRust_eval (name : String) (p : Ir.ArrayProgram) (h : p
   obtain ⟨hb, hr, -⟩ := Ir.ArrayProgram.checked_parts h
   simp only [Rust.ArrayFnDef.eval, Ir.ArrayProgram.eval, Ir.ArrayProgram.toRust]
   split
-  · show (Rust.execStmts (Ir.paramEnv p.params args) _ >>= _) = _
-    rw [Ir.execStmts_toRust _ hb]
-    cases Ir.execStmts (Ir.paramEnv p.params args) p.body with
-    | none => rfl
-    | some env => exact Ir.mapM_toRust env p.results hr
+  · exact Ir.execStmts_stmtsToRust_mapM p.body hb _ p.results hr
   · rfl
 
 /-- The checked lowering: refuses a program that is not `Ir.ArrayProgram.checked`. -/
@@ -400,14 +458,10 @@ theorem Ir.ArrayProgram.toRustInPlace_run (name state : String) (p : Ir.ArrayPro
   obtain ⟨hc, hlen, hsp, hsd⟩ := Ir.ArrayProgram.inPlaceChecked_parts h
   obtain ⟨hb, hr, -⟩ := Ir.ArrayProgram.checked_parts hc
   simp only [Rust.InPlaceFnDef.run, Ir.ArrayProgram.eval, Ir.ArrayProgram.toRustInPlace,
-    List.length_map, Ir.declNames_toRust]
+    List.length_map, Ir.declNames_stmtsToRust]
   by_cases hp : p.params.Nodup ∧ s.length = p.params.length
   · rw [if_pos ⟨hp.1, hp.2, hlen, hsp, hsd⟩, if_pos hp]
-    show (Rust.execStmts (Ir.paramEnv p.params s) _ >>= _) = _
-    rw [Ir.execStmts_toRust _ hb]
-    cases Ir.execStmts (Ir.paramEnv p.params s) p.body with
-    | none => rfl
-    | some env => exact Ir.mapM_toRust env p.results hr
+    exact Ir.execStmts_stmtsToRust_mapM p.body hb _ p.results hr
   · rw [if_neg (fun h' => hp ⟨h'.1, h'.2.1⟩), if_neg hp]
 
 /-- The checked in-place lowering: refuses a program that is not
@@ -490,7 +544,7 @@ theorem Ir.FExpr.toRust_pow (x : String) (n : Nat) :
 def Ir.F32Program.toRust (name : String) (p : Ir.F32Program) : Rust.F32FnDef where
   name := name
   params := p.params.map fun (n, t) => (n, t.toRust)
-  body := p.body.map Ir.Stmt.toRust
+  body := Ir.stmtsToRust p.body
   lets := p.decls.map fun (n, e) => (n, e.toRust)
   result := p.result.toRust
 
@@ -561,15 +615,16 @@ theorem Ir.F32Program.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (name : St
     | none => rfl
     | some ef =>
       show (Rust.execStmts ef.1 _ >>= _) = (Ir.execStmts ef.1 p.body >>= _)
-      rw [Ir.execStmts_toRust _ hs]
-      cases Ir.execStmts ef.1 p.body with
+      rw [Ir.execStmts_stmtsToRust _ hs]
+      refine Ir.rel_bind_eq (Ir.execLet_rel ef.1 p.body) fun a env hv => ?_
+      show (Rust.execLets ops a _ ef.2 >>= _) = (Ir.execFDecls ops env p.decls ef.2 >>= _)
+      rw [Ir.execFDecls_toRust ops a _ (Ir.F32Program.checked_decls h), Ir.execFDecls_vals ops hv]
+      cases Ir.execFDecls ops env p.decls ef.2 with
       | none => rfl
-      | some env =>
-        show (Rust.execLets ops env _ ef.2 >>= _) = (Ir.execFDecls ops env p.decls ef.2 >>= _)
-        rw [Ir.execFDecls_toRust ops env _ (Ir.F32Program.checked_decls h)]
-        cases Ir.execFDecls ops env p.decls ef.2 with
-        | none => rfl
-        | some fenv => exact p.result.toRust_evalF32 ops env fenv (Ir.F32Program.checked_result h)
+      | some fenv =>
+        show Rust.Expr.evalF32 ops a fenv p.result.toRust = Ir.FExpr.evalWith ops env fenv p.result
+        rw [← Ir.FExpr.evalWith_vals ops hv]
+        exact p.result.toRust_evalF32 ops a fenv (Ir.F32Program.checked_result h)
   · rfl
 
 /-- For every checked program and every list of arguments, the Rust AST read in IEEE 754
@@ -630,5 +685,22 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
   "pub fn f(state: &mut [u32; 2]) {\n    let a = state[0];\n    let b = state[1];\n    let mut x = a;\n" ++
   "    let mut y = b;\n    for i in 0..3u32 {\n        x = x.wrapping_add(y);\n        y = y ^ i;\n    }\n" ++
   "    *state = [x, y];\n}"
+
+-- Named temporaries, which no later statement assigns, print as `let`; `s`, which the loop
+-- assigns, as `let mut`. The value is the IR's (`Ir.Program.toRust_eval`).
+#guard (Ir.Program.mk ["a", "b"] [.decl "t" (.xor (.var "a") (.var "b")), .decl "s" (.var "t"),
+  .loop "i" 2 [.decl "u" (.add (.var "s") (.var "i")), .assign "s" (.xor (.var "u") (.var "t"))]]
+  (.var "s")).checked
+#guard ((Ir.Program.mk ["a", "b"] [.decl "t" (.xor (.var "a") (.var "b")), .decl "s" (.var "t"),
+  .loop "i" 2 [.decl "u" (.add (.var "s") (.var "i")), .assign "s" (.xor (.var "u") (.var "t"))]]
+  (.var "s")).toRust "f").print =
+  "pub fn f(a: u32, b: u32) -> u32 {\n    let t = a ^ b;\n    let mut s = t;\n" ++
+  "    for i in 0..2u32 {\n        let u = s.wrapping_add(i);\n        s = u ^ t;\n    }\n    s\n}"
+#guard ((Ir.Program.mk ["a", "b"] [.decl "t" (.xor (.var "a") (.var "b")), .decl "s" (.var "t"),
+  .loop "i" 2 [.decl "u" (.add (.var "s") (.var "i")), .assign "s" (.xor (.var "u") (.var "t"))]]
+  (.var "s")).toRust "f").eval [5, 3] = some 7
+#guard (Ir.Program.mk ["a", "b"] [.decl "t" (.xor (.var "a") (.var "b")), .decl "s" (.var "t"),
+  .loop "i" 2 [.decl "u" (.add (.var "s") (.var "i")), .assign "s" (.xor (.var "u") (.var "t"))]]
+  (.var "s")).eval [5, 3] = some 7
 
 end Evidentc

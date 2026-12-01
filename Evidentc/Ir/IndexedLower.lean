@@ -18,7 +18,10 @@ pub fn NAME(state: &mut [u32; N]) {         fn NAME(state: ptr<function, array<u
 ```
 
 (`Evidentc.Rust.IndexedFnDef`, `Evidentc.Wgsl.IndexedFnDef`): a scalar statement is lowered
-as by `Ir.Stmt.toRust` and `Ir.Stmt.toWgsl`, an expression as by `Ir.Expr.toRust` and
+as by `Ir.Stmt.toRust` and `Ir.Stmt.toWgsl`, except that a declaration that no later statement
+of its block assigns (`Ir.iAssigned`) is printed as `let` (`Ir.iStmtsToRust`,
+`Ir.iStmtsToWgsl`; its meaning is `Ir.execILet`, which changes no value, `Evidentc.Ir.Let`),
+an expression as by `Ir.Expr.toRust` and
 `Ir.Expr.toWgsl`, a `load` to an immutable binding of the indexed word, a `store` to an
 assignment to it, and a `loop` to the target's counted loop.
 
@@ -53,30 +56,54 @@ def Ir.IStmt.toRust : Ir.IStmt → Rust.IStmt
   | .store e v => .store e.toRust v.toRust
   | .loop i n body => .forRange i n (Ir.iStmtsToRust body)
 
-/-- `Ir.IStmt.toRust` of every statement (`Ir.iStmtsToRust_eq`: it is `List.map`). -/
+/-- `Ir.IStmt.toRust` of every statement of a block, except that a declaration of `n` that no
+later statement of the block assigns (`Ir.iAssigned`) becomes `let n = e;`. -/
 def Ir.iStmtsToRust : List Ir.IStmt → List Rust.IStmt
   | [] => []
-  | s :: ss => s.toRust :: Ir.iStmtsToRust ss
+  | .stmt (.decl n e) :: ss =>
+    .stmt (if Ir.iAssigned n ss then .letMut n e.toRust else .letImm n e.toRust) ::
+      Ir.iStmtsToRust ss
+  | .stmt (.assign n e) :: ss => (Ir.IStmt.stmt (.assign n e)).toRust :: Ir.iStmtsToRust ss
+  | .stmt (.loop i c body) :: ss => (Ir.IStmt.stmt (.loop i c body)).toRust :: Ir.iStmtsToRust ss
+  | .load n e :: ss => (Ir.IStmt.load n e).toRust :: Ir.iStmtsToRust ss
+  | .store e v :: ss => (Ir.IStmt.store e v).toRust :: Ir.iStmtsToRust ss
+  | .loop i c body :: ss => (Ir.IStmt.loop i c body).toRust :: Ir.iStmtsToRust ss
 end
-
-theorem Ir.iStmtsToRust_eq : ∀ ss : List Ir.IStmt, Ir.iStmtsToRust ss = ss.map Ir.IStmt.toRust
-  | [] => rfl
-  | s :: ss => by rw [Ir.iStmtsToRust, Ir.iStmtsToRust_eq ss, List.map_cons]
 
 /-- An indexed program as a Rust function that updates `state: &mut [u32; N]` in place. -/
 def Ir.IndexedProgram.toRust (name state : String) (p : Ir.IndexedProgram) : Rust.IndexedFnDef where
   name := name
   state := state
   len := p.len
-  body := p.body.map Ir.IStmt.toRust
+  body := Ir.iStmtsToRust p.body
 
 mutual
 theorem Ir.IStmt.declNames_toRust : ∀ s : Ir.IStmt, Rust.IStmt.declNames s.toRust = Ir.IStmt.declNames s
   | .stmt s => Ir.Stmt.declNames_toRust s
   | .load _ _ | .store _ _ => rfl
   | .loop i _ body => by
-    simp only [Ir.IStmt.toRust, Rust.IStmt.declNames, Ir.IStmt.declNames, Ir.iStmtsToRust_eq,
-      Ir.iDeclNames_toRust body]
+    simp only [Ir.IStmt.toRust, Rust.IStmt.declNames, Ir.IStmt.declNames, Ir.iDeclNames_iStmtsToRust body]
+
+/-- The lowered block declares the names that the IR block declares. -/
+theorem Ir.iDeclNames_iStmtsToRust : ∀ ss : List Ir.IStmt,
+    Rust.iDeclNames (Ir.iStmtsToRust ss) = Ir.iDeclNames ss
+  | [] => rfl
+  | .stmt (.decl n _) :: ss => by
+    rw [Ir.iStmtsToRust, Rust.iDeclNames, Ir.iDeclNames, Ir.iDeclNames_iStmtsToRust ss]
+    split <;> rfl
+  | .stmt (.assign n e) :: ss => by
+    rw [Ir.iStmtsToRust, Rust.iDeclNames, Ir.iDeclNames, Ir.iDeclNames_iStmtsToRust ss]
+    rfl
+  | .stmt (.loop i c body) :: ss => by
+    rw [Ir.iStmtsToRust, Rust.iDeclNames, Ir.iDeclNames, Ir.iDeclNames_iStmtsToRust ss]
+    exact congrArg (· ++ _) (Ir.Stmt.declNames_toRust (.loop i c body))
+  | .load n e :: ss | .store n e :: ss => by
+    rw [Ir.iStmtsToRust, Rust.iDeclNames, Ir.iDeclNames, Ir.iDeclNames_iStmtsToRust ss]
+    rfl
+  | .loop i c body :: ss => by
+    rw [Ir.iStmtsToRust, Rust.iDeclNames, Ir.iDeclNames, Ir.iDeclNames_iStmtsToRust ss,
+      Ir.IStmt.declNames_toRust (.loop i c body)]
+end
 
 theorem Ir.iDeclNames_toRust : ∀ ss : List Ir.IStmt,
     Rust.iDeclNames (ss.map Ir.IStmt.toRust) = Ir.iDeclNames ss
@@ -84,7 +111,6 @@ theorem Ir.iDeclNames_toRust : ∀ ss : List Ir.IStmt,
   | s :: ss => by
     simp only [List.map_cons, Rust.iDeclNames, Ir.iDeclNames, Ir.IStmt.declNames_toRust s,
       Ir.iDeclNames_toRust ss]
-end
 
 mutual
 /-- A checked indexed statement runs in Rust as in the IR, where an access out of range has
@@ -109,9 +135,35 @@ theorem Ir.IStmt.toRust_exec (len : Nat) : ∀ (ctx : Ir.Ctx) (s : Ir.IStmt), s.
       v.toRust_eval st.1 h.1.2]
   | ctx, .loop i n body, h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true, decide_eq_true_eq] at h
-    have ih := Ir.execIStmts_toRust len ((i, n) :: ctx) body h.2
-    simp only [Ir.IStmt.toRust, Rust.IStmt.exec, Ir.IStmt.exec, if_pos h.1.1.1, Ir.iStmtsToRust_eq, ih]
+    have ih := Ir.execIStmts_iStmtsToRust len ((i, n) :: ctx) body h.2
+    simp only [Ir.IStmt.toRust, Rust.IStmt.exec, Ir.IStmt.exec, if_pos h.1.1.1, ih,
+      Ir.execILet_dropScope]
 
+/-- Checked indexed statements, printed as a block (`Ir.iStmtsToRust`), run in Rust as
+`Ir.execILet` runs them. -/
+theorem Ir.execIStmts_iStmtsToRust (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
+    Ir.iStmtsChecked len ctx ss = true →
+    ∀ st, Rust.execIStmts st (Ir.iStmtsToRust ss) = Ir.execILet Oob.trap st ss
+  | _, [], _, _ => rfl
+  | ctx, .stmt (.decl n e) :: ss, h, st => by
+    simp only [Ir.iStmtsChecked, Ir.IStmt.checked, Bool.and_eq_true] at h
+    have ih := Ir.execIStmts_iStmtsToRust len ctx ss h.2
+    cases ha : Ir.iAssigned n ss <;>
+      simp only [Ir.iStmtsToRust, ha, Rust.execIStmts, Rust.IStmt.exec, Rust.Stmt.exec, Ir.execILet,
+        e.toRust_eval st.1 h.1.1, if_true, if_false, Bool.false_eq_true, ih] <;>
+      cases Ir.Expr.eval st.1 e <;> rfl
+  | _, .stmt (.loop ..) :: _, h, _ => by simp [Ir.iStmtsChecked, Ir.IStmt.checked] at h
+  | ctx, .stmt (.assign n e) :: ss, h, st | ctx, .load n e :: ss, h, st
+  | ctx, .store n e :: ss, h, st | ctx, .loop n _ e :: ss, h, st => by
+    simp only [Ir.iStmtsChecked, Bool.and_eq_true] at h
+    simp only [Ir.iStmtsToRust, Rust.execIStmts, Ir.execILet, Ir.IStmt.toRust_exec len ctx _ h.1 st]
+    cases Ir.IStmt.exec Oob.trap st _ with
+    | none => rfl
+    | some st' => exact Ir.execIStmts_iStmtsToRust len ctx ss h.2 st'
+end
+
+/-- Checked indexed statements, each lowered on its own (declarations as `let mut`), run in
+Rust as in the IR. -/
 theorem Ir.execIStmts_toRust (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
     Ir.iStmtsChecked len ctx ss = true →
     ∀ st, Rust.execIStmts st (ss.map Ir.IStmt.toRust) = Ir.execIStmts Oob.trap st ss
@@ -122,7 +174,6 @@ theorem Ir.execIStmts_toRust (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStm
     cases Ir.IStmt.exec Oob.trap st s with
     | none => rfl
     | some st' => exact Ir.execIStmts_toRust len ctx ss h.2 st'
-end
 
 /-- For every program that passes the check with the array named `state`, and every array
 `s`, the Rust function leaves in `s` the words that the IR program leaves (both `none`
@@ -134,9 +185,9 @@ theorem Ir.IndexedProgram.toRust_run (name state : String) (p : Ir.IndexedProgra
   obtain ⟨hc, hst⟩ := Ir.IndexedProgram.stateChecked_parts h
   obtain ⟨-, -, hb, -⟩ := Ir.IndexedProgram.checked_parts hc
   simp only [Rust.IndexedFnDef.run, Ir.IndexedProgram.run, Ir.IndexedProgram.runWith,
-    Ir.IndexedProgram.toRust, Ir.iDeclNames_toRust]
+    Ir.IndexedProgram.toRust, Ir.iDeclNames_iStmtsToRust]
   by_cases hs : s.length = p.len
-  · rw [if_pos ⟨hs, hst⟩, if_pos hs, Ir.execIStmts_toRust p.len [] p.body hb]
+  · rw [if_pos ⟨hs, hst⟩, if_pos hs, Ir.execIStmts_iStmtsToRust p.len [] p.body hb, Ir.execILet_words]
   · rw [if_neg (fun h' => hs h'.1), if_neg hs]
 
 /-- The checked lowering: refuses a program that is not `Ir.IndexedProgram.stateChecked`. -/
@@ -176,15 +227,19 @@ def Ir.IStmt.toWgsl : Ir.IStmt → Wgsl.IStmt
   | .store e v => .store e.toWgsl v.toWgsl
   | .loop i n body => .forRange i n (Ir.iStmtsToWgsl body)
 
-/-- `Ir.IStmt.toWgsl` of every statement (`Ir.iStmtsToWgsl_eq`: it is `List.map`). -/
+/-- `Ir.IStmt.toWgsl` of every statement of a block, except that a declaration of `n` that no
+later statement of the block assigns (`Ir.iAssigned`) becomes `let n = e;`. -/
 def Ir.iStmtsToWgsl : List Ir.IStmt → List Wgsl.IStmt
   | [] => []
-  | s :: ss => s.toWgsl :: Ir.iStmtsToWgsl ss
+  | .stmt (.decl n e) :: ss =>
+    .stmt (if Ir.iAssigned n ss then .varDecl n e.toWgsl else .letDecl n e.toWgsl) ::
+      Ir.iStmtsToWgsl ss
+  | .stmt (.assign n e) :: ss => (Ir.IStmt.stmt (.assign n e)).toWgsl :: Ir.iStmtsToWgsl ss
+  | .stmt (.loop i c body) :: ss => (Ir.IStmt.stmt (.loop i c body)).toWgsl :: Ir.iStmtsToWgsl ss
+  | .load n e :: ss => (Ir.IStmt.load n e).toWgsl :: Ir.iStmtsToWgsl ss
+  | .store e v :: ss => (Ir.IStmt.store e v).toWgsl :: Ir.iStmtsToWgsl ss
+  | .loop i c body :: ss => (Ir.IStmt.loop i c body).toWgsl :: Ir.iStmtsToWgsl ss
 end
-
-theorem Ir.iStmtsToWgsl_eq : ∀ ss : List Ir.IStmt, Ir.iStmtsToWgsl ss = ss.map Ir.IStmt.toWgsl
-  | [] => rfl
-  | s :: ss => by rw [Ir.iStmtsToWgsl, Ir.iStmtsToWgsl_eq ss, List.map_cons]
 
 /-- An indexed program as a WGSL function that updates the array behind
 `state: ptr<function, array<u32, N>>`. -/
@@ -192,15 +247,35 @@ def Ir.IndexedProgram.toWgsl (name state : String) (p : Ir.IndexedProgram) : Wgs
   name := name
   state := state
   len := p.len
-  body := p.body.map Ir.IStmt.toWgsl
+  body := Ir.iStmtsToWgsl p.body
 
 mutual
 theorem Ir.IStmt.declNames_toWgsl : ∀ s : Ir.IStmt, Wgsl.IStmt.declNames s.toWgsl = Ir.IStmt.declNames s
   | .stmt s => Ir.Stmt.declNames_toWgsl s
   | .load _ _ | .store _ _ => rfl
   | .loop i _ body => by
-    simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.declNames, Ir.IStmt.declNames, Ir.iStmtsToWgsl_eq,
-      Ir.iDeclNames_toWgsl body]
+    simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.declNames, Ir.IStmt.declNames, Ir.iDeclNames_iStmtsToWgsl body]
+
+/-- The lowered block declares the names that the IR block declares. -/
+theorem Ir.iDeclNames_iStmtsToWgsl : ∀ ss : List Ir.IStmt,
+    Wgsl.iDeclNames (Ir.iStmtsToWgsl ss) = Ir.iDeclNames ss
+  | [] => rfl
+  | .stmt (.decl n _) :: ss => by
+    rw [Ir.iStmtsToWgsl, Wgsl.iDeclNames, Ir.iDeclNames, Ir.iDeclNames_iStmtsToWgsl ss]
+    split <;> rfl
+  | .stmt (.assign n e) :: ss => by
+    rw [Ir.iStmtsToWgsl, Wgsl.iDeclNames, Ir.iDeclNames, Ir.iDeclNames_iStmtsToWgsl ss]
+    rfl
+  | .stmt (.loop i c body) :: ss => by
+    rw [Ir.iStmtsToWgsl, Wgsl.iDeclNames, Ir.iDeclNames, Ir.iDeclNames_iStmtsToWgsl ss]
+    exact congrArg (· ++ _) (Ir.Stmt.declNames_toWgsl (.loop i c body))
+  | .load n e :: ss | .store n e :: ss => by
+    rw [Ir.iStmtsToWgsl, Wgsl.iDeclNames, Ir.iDeclNames, Ir.iDeclNames_iStmtsToWgsl ss]
+    rfl
+  | .loop i c body :: ss => by
+    rw [Ir.iStmtsToWgsl, Wgsl.iDeclNames, Ir.iDeclNames, Ir.iDeclNames_iStmtsToWgsl ss,
+      Ir.IStmt.declNames_toWgsl (.loop i c body)]
+end
 
 theorem Ir.iDeclNames_toWgsl : ∀ ss : List Ir.IStmt,
     Wgsl.iDeclNames (ss.map Ir.IStmt.toWgsl) = Ir.iDeclNames ss
@@ -208,7 +283,6 @@ theorem Ir.iDeclNames_toWgsl : ∀ ss : List Ir.IStmt,
   | s :: ss => by
     simp only [List.map_cons, Wgsl.iDeclNames, Ir.iDeclNames, Ir.IStmt.declNames_toWgsl s,
       Ir.iDeclNames_toWgsl ss]
-end
 
 mutual
 /-- A checked indexed statement runs in WGSL as in the IR, for every behavior out of range. -/
@@ -232,14 +306,39 @@ theorem Ir.IStmt.toWgsl_exec (o : Oob) (len : Nat) : ∀ (ctx : Ir.Ctx) (s : Ir.
       v.toWgsl_eval st.1 h.1.2]
   | ctx, .loop i n body, h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
-    have ih := Ir.execIStmts_toWgsl o len ((i, n) :: ctx) body h.2
-    have hc : n < 2 ^ 32 ∧ i ∉ Wgsl.iDeclNames (body.map Ir.IStmt.toWgsl) := by
-      rw [Ir.iDeclNames_toWgsl]
+    have ih := Ir.execIStmts_iStmtsToWgsl o len ((i, n) :: ctx) body h.2
+    have hc : n < 2 ^ 32 ∧ i ∉ Wgsl.iDeclNames (Ir.iStmtsToWgsl body) := by
+      rw [Ir.iDeclNames_iStmtsToWgsl]
       refine ⟨h.1.1.1, fun hm => ?_⟩
       have := h.1.2
       simp [hm] at this
-    simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.exec, Ir.IStmt.exec, if_pos hc, Ir.iStmtsToWgsl_eq, ih]
+    simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.exec, Ir.IStmt.exec, if_pos hc, ih, Ir.execILet_dropScope]
 
+/-- Checked indexed statements, printed as a block (`Ir.iStmtsToWgsl`), run in WGSL as
+`Ir.execILet` runs them, for every behavior out of range. -/
+theorem Ir.execIStmts_iStmtsToWgsl (o : Oob) (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
+    Ir.iStmtsChecked len ctx ss = true →
+    ∀ st, Wgsl.execIStmts o st (Ir.iStmtsToWgsl ss) = Ir.execILet o st ss
+  | _, [], _, _ => rfl
+  | ctx, .stmt (.decl n e) :: ss, h, st => by
+    simp only [Ir.iStmtsChecked, Ir.IStmt.checked, Bool.and_eq_true] at h
+    have ih := Ir.execIStmts_iStmtsToWgsl o len ctx ss h.2
+    cases ha : Ir.iAssigned n ss <;>
+      simp only [Ir.iStmtsToWgsl, ha, Wgsl.execIStmts, Wgsl.IStmt.exec, Wgsl.Stmt.exec, Ir.execILet,
+        e.toWgsl_eval st.1 h.1.1, if_true, if_false, Bool.false_eq_true, ih] <;>
+      cases Ir.Expr.eval st.1 e <;> rfl
+  | _, .stmt (.loop ..) :: _, h, _ => by simp [Ir.iStmtsChecked, Ir.IStmt.checked] at h
+  | ctx, .stmt (.assign n e) :: ss, h, st | ctx, .load n e :: ss, h, st
+  | ctx, .store n e :: ss, h, st | ctx, .loop n _ e :: ss, h, st => by
+    simp only [Ir.iStmtsChecked, Bool.and_eq_true] at h
+    simp only [Ir.iStmtsToWgsl, Wgsl.execIStmts, Ir.execILet, Ir.IStmt.toWgsl_exec o len ctx _ h.1 st]
+    cases Ir.IStmt.exec o st _ with
+    | none => rfl
+    | some st' => exact Ir.execIStmts_iStmtsToWgsl o len ctx ss h.2 st'
+end
+
+/-- Checked indexed statements, each lowered on its own (declarations as `var`), run in WGSL
+as in the IR, for every behavior out of range. -/
 theorem Ir.execIStmts_toWgsl (o : Oob) (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
     Ir.iStmtsChecked len ctx ss = true →
     ∀ st, Wgsl.execIStmts o st (ss.map Ir.IStmt.toWgsl) = Ir.execIStmts o st ss
@@ -250,7 +349,6 @@ theorem Ir.execIStmts_toWgsl (o : Oob) (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : Li
     cases Ir.IStmt.exec o st s with
     | none => rfl
     | some st' => exact Ir.execIStmts_toWgsl o len ctx ss h.2 st'
-end
 
 /-- For every program that passes the check with the array named `state`, every array `s` and
 every behavior `o` of an access out of range, the WGSL function leaves in `s` the words that
@@ -265,9 +363,10 @@ theorem Ir.IndexedProgram.toWgsl_run (name state : String) (p : Ir.IndexedProgra
   obtain ⟨hpos, -, hb, hnd⟩ := Ir.IndexedProgram.checked_parts hc
   rw [← p.runWith_eq_run o hc]
   simp only [Wgsl.IndexedFnDef.run, Ir.IndexedProgram.runWith, Ir.IndexedProgram.toWgsl,
-    Ir.iDeclNames_toWgsl]
+    Ir.iDeclNames_iStmtsToWgsl]
   by_cases hs : s.length = p.len
-  · rw [if_pos ⟨hs, hpos, hnd, hst⟩, if_pos hs, Ir.execIStmts_toWgsl o p.len [] p.body hb]
+  · rw [if_pos ⟨hs, hpos, hnd, hst⟩, if_pos hs, Ir.execIStmts_iStmtsToWgsl o p.len [] p.body hb,
+      Ir.execILet_words]
   · rw [if_neg (fun h' => hs h'.1), if_neg hs]
 
 mutual
@@ -289,9 +388,28 @@ theorem Ir.IStmt.toWgsl_noConstArith (len : Nat) : ∀ (ctx : Ir.Ctx) (s : Ir.IS
       v.toWgsl_noConstArith h.1.2, Bool.and_self]
   | ctx, .loop i n body, h => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
-    simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.noConstArith, Ir.iStmtsToWgsl_eq,
-      Ir.iStmts_toWgsl_noConstArith len ((i, n) :: ctx) body h.2]
+    simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.noConstArith,
+      Ir.iStmtsToWgsl_noConstArith len ((i, n) :: ctx) body h.2]
 
+/-- In the lowering of a checked block, no `+` or `*` is a const-expression. -/
+theorem Ir.iStmtsToWgsl_noConstArith (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
+    Ir.iStmtsChecked len ctx ss = true → Wgsl.iStmtsNoConstArith (Ir.iStmtsToWgsl ss) = true
+  | _, [], _ => rfl
+  | ctx, .stmt (.decl n e) :: ss, h => by
+    simp only [Ir.iStmtsChecked, Ir.IStmt.checked, Bool.and_eq_true] at h
+    rw [Ir.iStmtsToWgsl, Wgsl.iStmtsNoConstArith, Ir.iStmtsToWgsl_noConstArith len ctx ss h.2,
+      Bool.and_true]
+    split <;> exact e.toWgsl_noConstArith h.1.1
+  | _, .stmt (.loop ..) :: _, h => by simp [Ir.iStmtsChecked, Ir.IStmt.checked] at h
+  | ctx, .stmt (.assign n e) :: ss, h | ctx, .load n e :: ss, h
+  | ctx, .store n e :: ss, h | ctx, .loop n _ e :: ss, h => by
+    simp only [Ir.iStmtsChecked, Bool.and_eq_true] at h
+    simp only [Ir.iStmtsToWgsl, Wgsl.iStmtsNoConstArith, Ir.IStmt.toWgsl_noConstArith len ctx _ h.1,
+      Ir.iStmtsToWgsl_noConstArith len ctx ss h.2, Bool.and_self]
+end
+
+/-- In the lowering of checked indexed statements, each on its own, no `+` or `*` is a
+const-expression. -/
 theorem Ir.iStmts_toWgsl_noConstArith (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
     Ir.iStmtsChecked len ctx ss = true → Wgsl.iStmtsNoConstArith (ss.map Ir.IStmt.toWgsl) = true
   | _, [], _ => rfl
@@ -299,13 +417,12 @@ theorem Ir.iStmts_toWgsl_noConstArith (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : Lis
     simp only [Ir.iStmtsChecked, Bool.and_eq_true] at h
     simp only [List.map_cons, Wgsl.iStmtsNoConstArith, Ir.IStmt.toWgsl_noConstArith len ctx s h.1,
       Ir.iStmts_toWgsl_noConstArith len ctx ss h.2, Bool.and_self]
-end
 
 /-- In the WGSL function lowered from a checked program, no `+` or `*` is a const-expression. -/
 theorem Ir.IndexedProgram.toWgsl_noConstArith (name state : String) (p : Ir.IndexedProgram)
     (h : p.checked = true) : (p.toWgsl name state).noConstArith = true := by
   obtain ⟨-, -, hb, -⟩ := Ir.IndexedProgram.checked_parts h
-  exact Ir.iStmts_toWgsl_noConstArith p.len [] p.body hb
+  exact Ir.iStmtsToWgsl_noConstArith p.len [] p.body hb
 
 /-- The checked lowering: refuses a program that is not `Ir.IndexedProgram.stateChecked`. -/
 def Ir.IndexedProgram.toWgsl? (name state : String) (p : Ir.IndexedProgram) :
