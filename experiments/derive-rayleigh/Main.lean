@@ -124,7 +124,7 @@ def manifest (expr : String) : String :=
       ("discharged_by", Json.str "DeriveRayleigh.sky_nonzero from 0 < lam")] ++ "]"),
     ("lowering", Json.inlineObject [
       ("target", Json.str "f32"), ("lam", Json.str "wavelength_nm / 1000.0"),
-      ("k", Json.str "0.00124062"), ("pow4", Json.str "square twice"),
+      ("k", Json.str "0.00124062"), ("pow4", Json.str "the IR power lambda_um ^ 4, the tree (x * x) * (x * x)"),
       ("shared", Json.str "lam computed once, as lambda_um; the squares are not shared"),
       ("reassociation", Json.str "none")]),
     ("expression", Json.str expr),

@@ -6,13 +6,15 @@ import Evidentc.Ir
 
 `Expr.ofIr` translates an `f32` expression of the shared IR (`Evidentc.Ir.FExpr`) to an
 `Expr`: a variable (an `f32` parameter or declaration) becomes the input of that name, and
-literals, `*` and `/` are kept. `+`, `-` and the conversion from `u32` have no `Expr`
+literals, `*` and `/` are kept, and a power becomes its tree of `*`. `+`, `-` and the conversion from `u32` have no `Expr`
 counterpart, so an expression that contains one has no translation. `ofIrProgram` translates
 the declarations and the result of an `F32Program`.
 
 The translation keeps the value: whenever the IR expression has a value over a binary32
 interface, it is the value of the translation, on inputs that agree with the IR's `f32`
-environment (`Expr.ofIr_evalWith`). For a program with one `f32` parameter, no `u32`
+environment (`Expr.ofIr_evalWith`). A power `x ^ n` becomes its tree of `*`
+(`Evidentc.Ir.powSq`), with the input `x` at each leaf, so each product of the tree is an
+operation of the translation, as it is one of the generated code. For a program with one `f32` parameter, no `u32`
 statements and one declaration `let n = d; r`, the IR's value is the value of the
 translation of `r` with `n` read as the one value of the translation of `d`
 (`ofIrProgram_evalWith_let`), which is the reading of `Expr.AllowedLet` with one allowed
@@ -33,6 +35,7 @@ def Expr.ofIr : Ir.FExpr → Option Expr
   | .lit m e => some (.lit m e)
   | .mul a b => do pure (.mul (← Expr.ofIr a) (← Expr.ofIr b))
   | .div a b => do pure (.div (← Expr.ofIr a) (← Expr.ofIr b))
+  | .pow x n => some (Evidentc.Ir.powSq Expr.mul (.lit 1 0) (.input x) n)
   | .add _ _ | .sub _ _ | .ofU32 _ => none
 
 /-- The IR's `f32` declarations, each initializer translated by `Expr.ofIr`. -/
@@ -79,6 +82,19 @@ theorem Expr.ofIr_evalWith {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
       simp [Ir.FExpr.evalWith, hva, hvb] at hx
     subst hx
     simp [Expr.evalF32, iha _ ha _ hva, ihb _ hb _ hvb]
+  | pow n k =>
+    intro e' h x hx
+    simp only [Expr.ofIr, Option.some.injEq] at h
+    subst h
+    simp only [Ir.FExpr.evalWith] at hx
+    cases hl : fenv.lookup n with
+    | none => rw [hl] at hx; cases hx
+    | some v =>
+      rw [hl] at hx
+      cases hx
+      rw [Ir.powSq_map Expr.mul ops.mul (Expr.evalF32 ops σ) _ _ (fun _ => True) trivial
+        (fun _ _ _ _ => trivial) (fun _ _ _ _ => rfl)]
+      simp only [Expr.evalF32, hσ n v hl]
   | add a b => intro e' h; simp [Expr.ofIr] at h
   | sub a b => intro e' h; simp [Expr.ofIr] at h
   | ofU32 a => intro e' h; simp [Expr.ofIr] at h

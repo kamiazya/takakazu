@@ -15,7 +15,10 @@ declaration `lambda_um`. The shared checked lowerings (`Evidentc.Ir.F32Program.t
 printers, the IR and the lowering proofs are in the shared library; this file holds only the
 translation of this experiment's f32 expression to the IR and the proofs about it. The
 shared lowering parenthesizes each operand of `*` and `/`. `x ^ 2` (`square`) becomes
-`(x) * (x)`, with `x` evaluated twice unless `x` is the shared subexpression.
+`(x) * (x)`, with `x` evaluated twice unless `x` is the shared subexpression. The square of
+a variable is the IR's power `x ^ 2`, and the square of `x ^ k` is `x ^ (2k)` (`squareIr`),
+so `λ ^ 4` is the IR's `lambda_um ^ 4`, whose tree `(x * x) * (x * x)` (`Evidentc.Ir.powSq`)
+is the same products and the same printed text as squaring twice.
 
 Every binary32 interface `ops` is a function of its operands, so computing the shared
 subexpression once gives the same value as computing it at each occurrence:
@@ -74,6 +77,41 @@ def orShared (sh : FExpr → Option String) (e : FExpr) (r : Option Ir.FExpr) : 
   | some n => some (.var n)
   | none => r
 
+/-- The square of a translated operand `r`: the IR's power `x ^ 2` if `r` is the variable
+`x`, `x ^ (2k)` if `r` is `x ^ k` with `1 ≤ k` and `2k ≤ 16` (the exponents that
+`Evidentc.Ir.FExpr.checked` admits), else `(r) * (r)`. Each is `r * r`, rounded once
+(`squareIr_evalWith`), and each prints as `(r) * (r)`. -/
+def squareIr : Ir.FExpr → Ir.FExpr
+  | .var n => .pow n 2
+  | .pow n k => if 1 ≤ k ∧ 2 * k ≤ 16 then .pow n (2 * k) else .mul (.pow n k) (.pow n k)
+  | r => .mul r r
+
+theorem squareIr_evalWith {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
+    (fenv : List (String × F)) (r : Ir.FExpr) (y : F) (h : r.evalWith ops env fenv = some y) :
+    (squareIr r).evalWith ops env fenv = some (ops.mul y y) := by
+  unfold squareIr
+  split
+  · simp only [Ir.FExpr.evalWith] at h ⊢
+    rw [h]
+    try rfl
+  · rename_i n k
+    split
+    · next hk =>
+      simp only [Ir.FExpr.evalWith] at h ⊢
+      cases hl : fenv.lookup n with
+      | none => rw [hl] at h; cases h
+      | some v =>
+        rw [hl] at h
+        cases h
+        obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
+        show some (Ir.powSq ops.mul (ops.ofDecimal 1 0) v (2 * (j + 1))) = _
+        rw [show 2 * (j + 1) = 2 * j + 2 by omega, Ir.powSq_succ_succ, if_pos (by omega),
+          show (2 * j + 2) / 2 = j + 1 by omega]
+    · rw [Ir.FExpr.evalWith, h]
+      rfl
+  · rw [Ir.FExpr.evalWith, h]
+    rfl
+
 /-- The IR's `f32` expression; fails on an input not named `param`. A subexpression `e` with
 `sh e = some n` becomes the variable `n` (a declaration) instead of being translated. -/
 def FExpr.toIrWith (param : String) (sh : FExpr → Option String) : FExpr → Option Ir.FExpr
@@ -85,7 +123,7 @@ def FExpr.toIrWith (param : String) (sh : FExpr → Option String) : FExpr → O
       (do pure (.div (← a.toIrWith param sh) (← b.toIrWith param sh)))
   | .square a => orShared sh (.square a) (do
       let r ← a.toIrWith param sh
-      pure (.mul r r))
+      pure (squareIr r))
 
 /-- The translation reads the expression's value, when the `f32` environment binds `param`
 to `x` and every name that `sh` chooses for a subexpression to that subexpression's value. -/
@@ -148,7 +186,7 @@ theorem FExpr.toIrWith_evalWith {F : Type} (ops : Binary32Ops F) (param : String
       simp only [FExpr.toIrWith, orShared, hs] at h
       cases ha : a.toIrWith param sh <;> simp [ha] at h
       subst h
-      simp [Ir.FExpr.evalWith, FExpr.evalF32, iha _ ha]
+      exact squareIr_evalWith ops [] fenv _ _ (iha _ ha)
 
 /-- The IR program `fn(param: f32) -> f32 { e }`, or, with `share = some (n, d)`,
 `fn(param: f32) -> f32 { let n = d; e }` where every occurrence of `d` in `e` reads `n`, so
@@ -207,13 +245,12 @@ theorem irProgramOf_evalWith {F : Type} (param : String) (share : Option (String
 def skyProgram : Option Ir.F32Program := irProgramOf "wavelength_nm" (some skyShared) skyFinite
 
 /-- The sky model's IR program: `lambda_um = wavelength_nm / 1000.0` is declared once, and the
-result reads it at each of the four uses of `λ`. -/
+result reads it at each of the four leaves of the IR's power `lambda_um ^ 4`, the tree
+`(lambda_um * lambda_um) * (lambda_um * lambda_um)`. -/
 theorem skyProgram_eq : skyProgram = some
     { params := [("wavelength_nm", .f32)], body := [],
       decls := [("lambda_um", .div (.var "wavelength_nm") (.lit 10000 1))],
-      result := .div (.lit 124062 8)
-        (.mul (.mul (.var "lambda_um") (.var "lambda_um"))
-          (.mul (.var "lambda_um") (.var "lambda_um"))) } := by
+      result := .div (.lit 124062 8) (.pow "lambda_um" 4) } := by
   decide
 
 /-- Claim `ir_denotes_f32_expression_rne`: the shared IR program of the sky expression

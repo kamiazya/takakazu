@@ -63,8 +63,11 @@ An `Ir.F32Program` becomes `pub fn NAME(p1: T1, ...) -> f32 { ...; result }`
 `let x: f32 = e;` per `f32` declaration, in order (`let`, not `let mut`, since an `f32`
 declaration is never assigned, so rustc's `unused_mut` lint has nothing to report). `+`, `-`, `*` and `/` map to the same
 Rust operator with each operand parenthesized, as in `(a) * (b)`, so the evaluation order of
-the IR is visible in the text; a literal maps to a decimal literal such as `1000.0`, and the
-conversion of a `u32` expression `e` to `e as f32`.
+the IR is visible in the text; a literal maps to a decimal literal such as `1000.0`, the
+conversion of a `u32` expression `e` to `e as f32`, and a power `x ^ n` to the tree of
+`Ir.powSq` written out with `*`, as in `((x) * (x)) * ((x) * (x))` for `n = 4`
+(`Ir.FExpr.powToRust`). The tree fixes the products and their order; Rust's `f32::powi`,
+whose precision the standard library leaves unspecified, is not used.
 
 `Ir.F32Program.toRust_evalF32` proves that, for every checked program, every binary32
 interface `ops` and every list of arguments, the Rust AST returns what the IR program
@@ -376,6 +379,11 @@ def Ir.Ty.toRust : Ir.Ty → Rust.Ty
   | .u32 => .u32
   | .f32 => .f32
 
+/-- `x ^ n` as the Rust expression of the tree of `Ir.powSq`: each product `(a) * (b)`, each
+leaf `x`, and `1.0` for `n = 0`. -/
+def Ir.FExpr.powToRust (x : String) (n : Nat) : Rust.Expr :=
+  Ir.powSq (fun a b => .bin .mul (.paren a) (.paren b)) (.f32Lit 1 0) (.var x) n
+
 def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
   | .var n => .var n
   | .lit m e => .f32Lit m e
@@ -384,6 +392,20 @@ def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
   | .mul a b => .bin .mul (.paren a.toRust) (.paren b.toRust)
   | .div a b => .bin .div (.paren a.toRust) (.paren b.toRust)
   | .ofU32 a => .asF32 a.toRust
+  | .pow x n => Ir.FExpr.powToRust x n
+
+/-- The tree of a power, read by the Rust AST: the IR's value of `x ^ n` for `n ≥ 1`. -/
+theorem Ir.FExpr.powToRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
+    (fenv : List (String × F)) (x : String) (n : Nat) (hn : 1 ≤ n) :
+    Rust.Expr.evalF32 ops env fenv (Ir.FExpr.powToRust x n) = (Ir.FExpr.pow x n).evalWith ops env fenv := by
+  have hone : Rust.Expr.evalF32 ops env fenv (.f32Lit 1 0) = some (ops.ofDecimal 1 0) := by
+    simp only [Rust.Expr.evalF32]
+    rw [if_pos (by decide)]
+  rw [Ir.FExpr.powToRust, Ir.powSq_map _ (Ir.optMul ops.mul) (Rust.Expr.evalF32 ops env fenv)
+    _ _ (fun _ => True) trivial
+    (fun _ _ _ _ => trivial) (fun _ _ _ _ => rfl), hone, Ir.powSq_optMul _ _ _ _ hn]
+  simp only [Ir.FExpr.evalWith, Rust.Expr.evalF32]
+  cases fenv.lookup x <;> rfl
 
 def Ir.F32Program.toRust (name : String) (p : Ir.F32Program) : Rust.F32FnDef where
   name := name
@@ -408,6 +430,9 @@ theorem Ir.FExpr.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, Ir.FExpr.evalWith, a.hasVar_toRust, h.1,
       if_true, a.toRust_eval env h.2]
+  | .pow x n, h => by
+    simp only [Ir.FExpr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
+    exact Ir.FExpr.powToRust_evalF32 ops env fenv x n (by omega)
 
 theorem Ir.bindParams_toRust {F : Type} :
     ∀ (ps : List (String × Ir.Ty)) (args : List (BitVec 32 ⊕ F)),
@@ -503,5 +528,12 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
   · intro h
     rw [if_pos h]
     exact ⟨_, rfl⟩
+
+-- `x ^ 4` prints as the tree `(x * x) * (x * x)`, the same text as the explicit products;
+-- `x ^ 5` multiplies that by `x` on the right.
+#guard (Ir.FExpr.pow "x" 4).toRust.print = "((x) * (x)) * ((x) * (x))"
+#guard (Ir.FExpr.pow "x" 4).toRust =
+  (Ir.FExpr.mul (.mul (.var "x") (.var "x")) (.mul (.var "x") (.var "x"))).toRust
+#guard (Ir.FExpr.pow "x" 5).toRust.print = "(((x) * (x)) * ((x) * (x))) * (x)"
 
 end Evidentc

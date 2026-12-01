@@ -78,8 +78,12 @@ An `Ir.F32Program` becomes `fn NAME(p1: T1, ...) -> f32 { ...; return result; }`
 `let x: f32 = e;` per `f32` declaration, in order. A `let` declaration is not a
 const-expression, so an operation that reads one is evaluated at run time. `+`, `-`, `*` and `/` map to the same
 WGSL operator with each operand parenthesized, as in `(a) * (b)`; a literal maps to a
-decimal literal such as `1000.0` (an `AbstractFloat` converted to `f32`), and the
-conversion of a `u32` expression `e` to `f32(e)`. `Ir.FExpr.checked` requires every `f32`
+decimal literal such as `1000.0` (an `AbstractFloat` converted to `f32`), the
+conversion of a `u32` expression `e` to `f32(e)`, and a power `x ^ n` to the tree of
+`Ir.powSq` written out with `*`, as in `((x) * (x)) * ((x) * (x))` for `n = 4`
+(`Ir.FExpr.powToWgsl`), the tree of the Rust lowering; WGSL's `pow` is not used. Where WGSL
+allows each operation to round differently, it allows that for each written product,
+including the copies of a repeated subtree. `Ir.FExpr.checked` requires every `f32`
 operation to have an operand that reads a variable, so none is a const-expression, in the
 statements, the declarations or the result (`Ir.F32Program.toWgsl_noConstArith`).
 
@@ -514,6 +518,11 @@ def Ir.Ty.toWgsl : Ir.Ty → Wgsl.Ty
   | .u32 => .u32
   | .f32 => .f32
 
+/-- `x ^ n` as the WGSL expression of the tree of `Ir.powSq`: each product `(a) * (b)`, each
+leaf `x`, and `1.0` for `n = 0`. -/
+def Ir.FExpr.powToWgsl (x : String) (n : Nat) : Wgsl.Expr :=
+  Ir.powSq (fun a b => .bin .mul (.paren a) (.paren b)) (.f32Lit 1 0) (.var x) n
+
 def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
   | .var n => .var n
   | .lit m e => .f32Lit m e
@@ -522,6 +531,31 @@ def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
   | .mul a b => .bin .mul (.paren a.toWgsl) (.paren b.toWgsl)
   | .div a b => .bin .div (.paren a.toWgsl) (.paren b.toWgsl)
   | .ofU32 a => .f32Of a.toWgsl
+  | .pow x n => Ir.FExpr.powToWgsl x n
+
+/-- For `n ≥ 1`, every product of the tree of a power reads a variable, and none is a
+const-expression. -/
+theorem Ir.FExpr.powToWgsl_hasVar_noConstArith (x : String) (n : Nat) (hn : 1 ≤ n) :
+    (Ir.FExpr.powToWgsl x n).hasVar = true ∧ (Ir.FExpr.powToWgsl x n).noConstArith = true :=
+  Ir.powSq_induction _ _ _ (fun e : Wgsl.Expr => e.hasVar = true ∧ e.noConstArith = true) ⟨rfl, rfl⟩
+    (fun a b ha hb => by
+      simp [Wgsl.Expr.hasVar, Wgsl.Expr.noConstArith, ha.1, ha.2, hb.2]) n hn
+
+/-- The tree of a power, read by the WGSL AST: the IR's value of `x ^ n` for `n ≥ 1`. -/
+theorem Ir.FExpr.powToWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
+    (fenv : List (String × F)) (x : String) (n : Nat) (hn : 1 ≤ n) :
+    Wgsl.Expr.evalF32 ops env fenv (Ir.FExpr.powToWgsl x n) =
+      (Ir.FExpr.pow x n).evalWith ops env fenv := by
+  have hone : Wgsl.Expr.evalF32 ops env fenv (.f32Lit 1 0) = some (ops.ofDecimal 1 0) := by
+    simp only [Wgsl.Expr.evalF32]
+    rw [if_pos (by decide)]
+  rw [Ir.FExpr.powToWgsl, Ir.powSq_map _ (Ir.optMul ops.mul) (Wgsl.Expr.evalF32 ops env fenv)
+    _ _ (fun e : Wgsl.Expr => e.hasVar = true) rfl
+    (fun a b ha _ => by simp [Wgsl.Expr.hasVar, ha])
+    (fun a b ha _ => by simp [Wgsl.Expr.evalF32, Wgsl.Expr.hasVar, ha, Ir.optMul]),
+    hone, Ir.powSq_optMul _ _ _ _ hn]
+  simp only [Ir.FExpr.evalWith, Wgsl.Expr.evalF32]
+  cases fenv.lookup x <;> rfl
 
 def Ir.F32Program.toWgsl (name : String) (p : Ir.F32Program) : Wgsl.F32FnDef where
   name := name
@@ -537,6 +571,11 @@ theorem Ir.FExpr.hasVar_toWgsl : ∀ e : Ir.FExpr, e.toWgsl.hasVar = e.hasVar
       b.hasVar_toWgsl]
   | .ofU32 a => by
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, Ir.FExpr.hasVar, a.hasVar_toWgsl]
+  | .pow x n => by
+    simp only [Ir.FExpr.toWgsl, Ir.FExpr.hasVar]
+    cases n with
+    | zero => rfl
+    | succ n => exact (Ir.FExpr.powToWgsl_hasVar_noConstArith x (n + 1) (by omega)).1
 
 theorem Ir.FExpr.toWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     (fenv : List (String × F)) :
@@ -558,6 +597,9 @@ theorem Ir.FExpr.toWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
   | .ofU32 a, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, Ir.FExpr.evalWith, a.toWgsl_eval env h.2]
+  | .pow x n, h => by
+    simp only [Ir.FExpr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
+    exact Ir.FExpr.powToWgsl_evalF32 ops env fenv x n (by omega)
 
 theorem Ir.bindParams_toWgsl {F : Type} :
     ∀ (ps : List (String × Ir.Ty)) (args : List (BitVec 32 ⊕ F)),
@@ -638,6 +680,9 @@ theorem Ir.FExpr.toWgsl_noConstArith :
   | .ofU32 a, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.noConstArith, a.toWgsl_noConstArith h.2]
+  | .pow x n, h => by
+    simp only [Ir.FExpr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
+    exact (Ir.FExpr.powToWgsl_hasVar_noConstArith x n (by omega)).2
 
 /-- In the WGSL AST lowered from a checked `f32` program, no `+`, `-`, `*` or `/` is a
 const-expression: each, in the statements, the declarations and the result, has an operand
@@ -694,5 +739,11 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
   · intro h
     rw [if_pos h]
     exact ⟨_, rfl⟩
+
+-- The tree of the Rust lowering.
+#guard (Ir.FExpr.pow "x" 4).toWgsl.print = "((x) * (x)) * ((x) * (x))"
+#guard (Ir.FExpr.pow "x" 4).toWgsl =
+  (Ir.FExpr.mul (.mul (.var "x") (.var "x")) (.mul (.var "x") (.var "x"))).toWgsl
+#guard (Ir.FExpr.pow "x" 5).toWgsl.print = "(((x) * (x)) * ((x) * (x))) * (x)"
 
 end Evidentc

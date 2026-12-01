@@ -14,6 +14,12 @@ A claim is one property of a generator's output, with:
 The status is the generator's record of the evidence, not a guarantee. A generator lists
 its claims and renders them into its manifest with `claimsJson`.
 
+A claim about code whose bits depend on the build profile names the profile it holds for
+(`ProfileClaim`). Rust's `f32::powi`, for instance, has a precision that the standard library
+leaves unspecified, so a reference implementation that calls it has no fixed value: a
+comparison with it is a property of one build profile, such as `release` or `debug`, and a
+manifest lists one claim per profile, each with its own id and status.
+
 The statuses, their order, how claims combine and the requirement check are the
 assurance model of evident-std (`EvidentStd.Assurance`). `Status` is its type. A
 manifest claim has no premises and no assumptions; `Claim.toStd` reads it as a claim of
@@ -54,6 +60,19 @@ def Claim.toStd (c : Claim) : EvidentStd.Assurance.Claim :=
 def Claim.json (c : Claim) : String :=
   Json.inlineObject [("claim", Json.str c.id), ("status", Json.str c.status.text),
     ("evidence", Json.str c.evidence), ("scope", Json.str c.scope)]
+
+/-- A claim that holds for one build profile (for example `release` or `debug`) of the code
+it is about, for code whose bits depend on the profile. The id is unique within the
+manifest, as for every claim, so each profile has its own claim. -/
+structure ProfileClaim extends Claim where
+  profile : String
+
+/-- One claim as an inline JSON object with the keys `claim`, `status`, `profile`, `evidence`
+and `scope`, in this order. -/
+def ProfileClaim.json (c : ProfileClaim) : String :=
+  Json.inlineObject [("claim", Json.str c.id), ("status", Json.str c.status.text),
+    ("profile", Json.str c.profile), ("evidence", Json.str c.evidence),
+    ("scope", Json.str c.scope)]
 
 /-- The claims as a multi-line JSON array at nesting depth `depth`, one claim per line. -/
 def claimsJson (depth : Nat) (cs : List Claim) : String :=
@@ -167,3 +186,19 @@ open Evidentc in
   .ok ["b: required tested, actual refuted (sb)", "c: no such claim"]
 open Evidentc in
 #guard unmetRequirements [] "a=assumed" matches .error "unknown level assumed"
+-- One claim per build profile: the same comparison, met in one profile and refuted in the
+-- other, renders with its profile, and the checker reads each by its own id.
+open Evidentc in
+private def profileClaimsExample : List ProfileClaim := [
+  { id := "c_release", status := .tested, evidence := "e", scope := "sr", profile := "release" },
+  { id := "c_debug", status := .refuted, evidence := "e", scope := "sd", profile := "debug" }]
+open Evidentc in
+#guard profileClaimsExample.map ProfileClaim.json = [
+  "{\"claim\": \"c_release\", \"status\": \"tested\", \"profile\": \"release\", " ++
+    "\"evidence\": \"e\", \"scope\": \"sr\"}",
+  "{\"claim\": \"c_debug\", \"status\": \"refuted\", \"profile\": \"debug\", " ++
+    "\"evidence\": \"e\", \"scope\": \"sd\"}"]
+open Evidentc in
+#guard unmetRequirements (profileClaimsExample.map ProfileClaim.toClaim)
+    "c_release=tested,c_debug=tested" matches
+  .ok ["c_debug: required tested, actual refuted (sd)"]
