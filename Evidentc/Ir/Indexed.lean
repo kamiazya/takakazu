@@ -416,7 +416,8 @@ The length is printed as the length of the array type, `[u32; N]` in Rust and
 `array<u32, N>` in WGSL, which must be at least `1` in WGSL (§ 6.2.9 Array Types), and every
 index is a `u32` below it. The rules on names are those of `ArrayProgram.checked`: WGSL
 rejects a second declaration of a name in a function's scope, and a declared name that is a
-predeclared identifier would shadow `u32` or `array`, which the printed function names. -/
+predeclared identifier could shadow `select`, which a printed expression may name; the rule
+rejects the whole list (see `Evidentc.Target.WgslPredeclared`). -/
 def IndexedProgram.checked (p : IndexedProgram) : Bool :=
   decide (0 < p.len) && decide (p.len < 2 ^ 32) && iStmtsChecked p.len [] p.body &&
     decide (iDeclNames p.body).Nodup && (iDeclNames p.body).all (!Wgsl.predeclared.contains ·)
@@ -827,6 +828,14 @@ private def rotateLeftWords : IndexedProgram :=
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).checked
 -- A loop must not assign its own counter: WGSL would run the assignment, the model stops.
 #guard (IndexedProgram.mk 3 [.loop "i" 2 [.stmt (.assign "i" (.lit 5))]]).checked = false
+-- Predeclared WGSL identifiers are refused as declared names, counters and the state name.
+#guard (IndexedProgram.mk 3 [.load "select" (.lit 2)]).checked = false
+#guard (IndexedProgram.mk 3 [.stmt (.decl "u32" (.lit 2))]).checked = false
+#guard (IndexedProgram.mk 3 [.stmt (.decl "y" (.lit 2))]).checked
+#guard (IndexedProgram.mk 3 [.loop "min" 2 []]).checked = false
+#guard (IndexedProgram.mk 3 [.loop "m" 2 []]).checked
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).stateChecked "state"
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).stateChecked "array" = false
 -- An index that is not a counter, a literal, or a sum, product or select of those has no bound.
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.var "x")]).checked = false
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.rem (.var "x") (.lit 3))]).checked = false

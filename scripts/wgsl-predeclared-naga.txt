@@ -1,0 +1,16 @@
+# 30.0.2; 268 predeclared names from Evidentc/Target/WgslPredeclared.lean
+# context: accepted rejected: rejected names
+param: 268 0: 
+var: 268 0: 
+let-f32: 268 0: 
+counter: 268 0: 
+ptr-param: 268 0: 
+ptr-param-then-ptr-param: 268 0: 
+load: 268 0: 
+param-then-select: 267 1: select
+var-then-select: 267 1: select
+param-then-f32: 267 1: f32
+var-then-f32: 267 1: f32
+param-then-array: 266 2: u32 array
+var-then-array: 266 2: u32 array
+ptr-param-then-array: 266 2: u32 array

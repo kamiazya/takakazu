@@ -28,7 +28,44 @@ that draft, which agree with the Candidate Recommendation Draft of 28 November 2
 A name that a later version adds is not in the list; one that it removes is still rejected,
 which is only stricter. Keywords and reserved words (§ 3.6 Keywords, § 3.7 Identifiers,
 § 16 Keyword and Token Summary) are not predeclared names: they cannot be identifiers at all,
-and are not listed.
+and are not listed. Whether a name is a WGSL identifier at all (not a keyword or reserved word,
+and of the form of § 3.7) is a separate rule, which `predeclared` does not cover.
+
+## The checks reject the whole list
+
+Every check of the IR that names are printed by (`Ir.Program.checked`, `Ir.F32Program.checked`,
+`Ir.ArrayProgram.checked` and `inPlaceChecked`, `Ir.IndexedProgram.checked` and
+`stateChecked`, `Ir.F32IndexedProgram.checked`) rejects a parameter, declaration, loop counter
+or array name in `predeclared`, not only the names whose shadowing breaks the printed code.
+
+Shadowing alone is valid WGSL. § 5 allows a declaration with the name of a predeclared object
+("a user-specified declaration at module-scope or inside a function can have the same name as
+a predeclared object"); a formal parameter is in scope in the function body only (§ 5,
+§ 11.1 Declaring a User-defined Function), so the types of the function header still denote
+the predeclared types; and the scope of a `let` or `var` begins after the end of its
+declaration (§ 5, § 7 Variable and Value Declarations), so its own type does too. What breaks
+is a use: a name in the body, after the declaration, that the printer means as the predeclared
+object. The printers name four predeclared objects in a body: `u32` and `array` (in
+`array<u32, N>(...)`), `f32` (in `f32(...)`) and `select`; `ptr` and `function` appear only in
+function headers.
+
+`scripts/wgsl-predeclared-naga.py` tests this with naga 30.0.2 (result in
+`scripts/wgsl-predeclared-naga.txt`): it puts each of the 268 names in 14 small shaders in the
+printed forms. naga accepted every name as a `u32` parameter, a `var`, a `let` with type `f32`,
+a loop counter, a loaded `let`, and a pointer parameter (also before a second pointer
+parameter whose type names `ptr` and `function`). After the declaration, a `select(...)`
+rejected exactly `select`, an `f32(...)` exactly `f32`, and an `array<u32, 1>(...)` exactly
+`u32` and `array`. This is a test of one implementation on 14 forms, not a proof.
+
+A narrow rule, rejecting only those four names, would hold only while the printers emit no
+other predeclared name in a body. Nothing proves that: the semantics of the WGSL AST resolves
+names without the predeclared objects and gives a shadowing program a value, so the lowering
+theorems say nothing about the printed text here, and a template that adds, say, `min` or
+`bitcast` would make the narrow rule accept a program whose printed code is invalid. Header
+scoping is also tested on naga only. The whole list needs neither assumption; it rejects some
+programs that print to valid WGSL (a parameter `u32` of a `Program`, or `min` anywhere), which
+a model avoids by renaming, and it applies to the Rust lowerings as well, since one check
+serves both targets.
 
 This module depends on Lean core only.
 -/
