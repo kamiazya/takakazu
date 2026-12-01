@@ -9,7 +9,8 @@ module under src/shaders) with one operator or one integer constant replaced:
   in Rust, `wrapping_add` by `wrapping_sub`
   and by `wrapping_mul`, `wrapping_mul` by `wrapping_add`, and `rotate_left` by
   `rotate_right`;
-* `%` by `/`; the comparison `<` by `<=`, and `==` by `!=`;
+* `%` by `/`; the comparison `<` by `<=`, and `==` by `!=`; in WESL, the increment `++` of a
+  loop counter by `--`;
 * a shift amount n by n - 1 (if n > 0) and by n + 1 (if n < 31);
 * an array index n (`state[n]` in Rust, `(*state)[nu]` in WESL) by n - 1 (if n > 0) and by
   n + 1 (if n + 1 is below the length N of the array in the function's signature,
@@ -17,7 +18,11 @@ module under src/shaders) with one operator or one integer constant replaced:
 * any other integer constant n by n - 1 (if n > 0) and by n + 1 (if n + 1 is below 2^32: a
   u32 literal of 2^32 does not compile), except the element count N of an array type
   (`array<u32, N>` in a WESL body), which is part of the type, not of the computation: a
-  wrong one does not compile.
+  wrong one does not compile. The constants include the bounds of a loop: the start `0` and
+  the count `Nu32` of a Rust `for i in 0..Nu32`, and the initializer `0u` and the count `Nu` of
+  a WESL `for (var i = 0u; i < Nu; i++)`.
+
+A line of a loop body is one line of the text, so its mutant changes every iteration.
 
 The kernels are the functions of each WESL module and the Rust functions of the same names
 (so not `xorshift32_next`, which calls `xorshift32_step`, nor the host helper). By default,
@@ -86,24 +91,6 @@ _EQUIVALENT = [
     ("xorshift32_chip_word", "w = (w << 1) ^ (x >> 31);", "w = (w << 1) | (x >> 31);", None,
      "bit 0 of w << 1 is 0 and x >> 31 is 0 or 1, so the operands have no set bit in common "
      "and a ^ b = a | b"),
-    ("xorshift32_chip_word", "w = (w << 1) ^ (x >> 31);", "w = (w >> 1) ^ (x >> 31);", 0,
-     "in the first round w is 0, so w >> 1 = w << 1 = 0"),
-    ("xorshift32_chip_word", "w = (w << 1) ^ (x >> 31);", "w = (w << 0) ^ (x >> 31);", 0,
-     "in the first round w is 0, so w << 0 = w << 1 = 0"),
-    ("xorshift32_chip_word", "w = (w << 1) ^ (x >> 31);", "w = (w << 2) ^ (x >> 31);", 0,
-     "in the first round w is 0, so w << 2 = w << 1 = 0"),
-    ("xorshift32_chip_word", "x = x ^ (x >> 17);", "x = x | (x >> 17);", -1,
-     "in the last round the result reads only bit 31 of x ^ (x << 5), which is bit 31 xor "
-     "bit 26 of this line's value; x >> 17 < 2^15, so x | (x >> 17) and x ^ (x >> 17) differ "
-     "only in bits 0 to 14"),
-    ("xorshift32_chip_word", "x = x ^ (x >> 17);", "x = x ^ (x >> 16);", -1,
-     "in the last round the result reads only bits 31 and 26 of this line's value (see the "
-     "previous entry); x >> 16 < 2^16 and x >> 17 < 2^15, so the two values differ only in "
-     "bits 0 to 15"),
-    ("xorshift32_chip_word", "x = x ^ (x >> 17);", "x = x ^ (x >> 18);", -1,
-     "in the last round the result reads only bits 31 and 26 of this line's value (see the "
-     "previous entries); x >> 18 < 2^14 and x >> 17 < 2^15, so the two values differ only in "
-     "bits 0 to 14"),
 ]
 
 
@@ -184,13 +171,13 @@ def equivalent(target, m):
     return None
 
 
-OP = re.compile(r"\^=|<<|>>|\^|\+|\*|%|(?<= )<(?= )|==|\b(?:wrapping_add|wrapping_mul|rotate_left)\b"
-                r"|(?<![A-Za-z0-9_])\d+u?(?![A-Za-z0-9_])")
+OP = re.compile(r"\^=|<<|>>|\^|\+\+|\+|\*|%|(?<= )<(?= )|==|\b(?:wrapping_add|wrapping_mul|rotate_left)\b"
+                r"|(?<![A-Za-z0-9_])\d+(?:u32|u)?(?![A-Za-z0-9_])")
 
 # Replacements of the operators other than the integer constants.
 REPLACEMENTS = {
     "^": ("|", "&"), "^=": ("|=", "&="), "<<": (">>",), ">>": ("<<",),
-    "+": ("-", "*"), "*": ("+",), "%": ("/",), "<": ("<=",), "==": ("!=",),
+    "+": ("-", "*"), "*": ("+",), "%": ("/",), "<": ("<=",), "==": ("!=",), "++": ("--",),
     "wrapping_add": ("wrapping_sub", "wrapping_mul"), "wrapping_mul": ("wrapping_add",),
     "rotate_left": ("rotate_right",),
 }
@@ -209,8 +196,9 @@ def line_mutants(line, length=None):
             before = line[:m.start()]
             if re.search(r"(array<\w+,\s*|\[\w+;\s*)$", before):
                 continue  # the element count of an array type
-            suffix = "u" if tok.endswith("u") else ""
-            n = int(tok.rstrip("u"))
+            suffix = re.search(r"u32$|u$", tok)
+            suffix = suffix.group(0) if suffix else ""
+            n = int(tok[:len(tok) - len(suffix)])
             shift = re.search(r"(<<|>>)\s*$", before) is not None
             index = re.search(r"\[\s*$", before) is not None and line[m.end():].lstrip().startswith("]")
             if index and length is None:

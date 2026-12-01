@@ -76,8 +76,8 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms: $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 18 ]; then
-  echo "expected axiom reports for 18 theorems" >&2
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 24 ]; then
+  echo "expected axiom reports for 24 theorems" >&2
   exit 1
 fi
 # Only the bv_decide proof (wAcc_eq_chips) and the theorems built on it may trust the

@@ -5,9 +5,15 @@ import ChipWord
 #print axioms Evidentc.Ir.Program.toWgsl_eval
 #print axioms Evidentc.Ir.Program.toWgsl?_eval
 #print axioms Evidentc.Ir.Program.toWgsl?_ok_iff
+#print axioms Evidentc.Ir.Program.toWgsl_noConstArith
+#print axioms Evidentc.Ir.Stmt.exec_loop_unroll
+#print axioms Evidentc.Ir.execStmts_loop_unroll
+#print axioms Evidentc.Ir.unroll_of_not_reads
 #print axioms ChipWord.chips_vectors
 #print axioms ChipWord.chipWordProgram_checked
 #print axioms ChipWord.state32Program_checked
+#print axioms ChipWord.chipWordProgram_unrolled
+#print axioms ChipWord.state32Program_unrolled
 #print axioms ChipWord.stepLoop
 #print axioms ChipWord.chipLoop
 #print axioms ChipWord.state32Program_eval
