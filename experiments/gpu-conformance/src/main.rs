@@ -1,7 +1,8 @@
 // Runs each function of the WESL package evident_kernels (crates/evident-kernels) as a wgpu
 // compute shader on the Vulkan backend, and compares every output word with the Rust
 // module of the same crate on the same inputs. A function gives one or several output words
-// per item (the state update of xoshiro128 gives the four words of the next state).
+// per item (the state update of xoshiro128 gives the four words of the next state, and one
+// try of a uniform integer below a bound gives the value and whether it is accepted).
 //
 // Usage: gpu-conformance [RANDOM_COUNT [SHADER_DIR]]
 //
@@ -20,8 +21,12 @@
 //   `generate vectors` of experiments/crc16 (6 edge cases and 1000 xorshift32-spread
 //   pairs). xoshiro128_next and xoshiro128_advance: the states of `generate vectors` of
 //   experiments/xoshiro128-state (10 known values and edge cases and 1000 xorshift32-spread
-//   states). The documented known values of the chip word, the xoshiro128 outputs and state
-//   update and the CRC are also checked against the Rust module.
+//   states). bounded_u32_try: the pairs of a candidate and a bound of `generate vectors` of
+//   experiments/bounded-u32 (144 edge cases, among them the candidates at and below the
+//   threshold of 16 bounds, and 1000 xorshift32-spread pairs with the bound shifted right by
+//   0 to 31 bits). The documented known values of the chip word, the xoshiro128 outputs and
+//   state update, the try of a bounded integer and the CRC are also checked against the
+//   Rust module.
 // * random: RANDOM_COUNT items (default 4194304) of words from splitmix64 with a fixed
 //   seed, different for each function.
 //
@@ -33,6 +38,7 @@ use std::path::{Path, PathBuf};
 use std::process::exit;
 
 use evident_kernels::checksum::crc16_ccitt_false::crc16_ccitt_false_magic_id;
+use evident_kernels::random::bounded_u32::bounded_u32_try;
 use evident_kernels::random::chip_word::{xorshift32_chip_word, xorshift32_state32};
 use evident_kernels::random::xorshift32::xorshift32_step;
 use evident_kernels::random::xoshiro128_output::{xoshiro128pp_output, xoshiro128ss_output};
@@ -49,7 +55,7 @@ struct Kernel {
     rust: fn(&[u32], &mut [u32]),
 }
 
-const KERNELS: [Kernel; 8] = [
+const KERNELS: [Kernel; 9] = [
     Kernel { name: "xorshift32_step", arity: 1, words: 1, rust: |a, o| o[0] = xorshift32_step(a[0]) },
     Kernel { name: "xorshift32_chip_word", arity: 1, words: 1, rust: |a, o| o[0] = xorshift32_chip_word(a[0]) },
     Kernel { name: "xorshift32_state32", arity: 1, words: 1, rust: |a, o| o[0] = xorshift32_state32(a[0]) },
@@ -76,6 +82,7 @@ const KERNELS: [Kernel; 8] = [
             xoshiro128_advance(o.try_into().unwrap());
         },
     },
+    Kernel { name: "bounded_u32_try", arity: 2, words: 2, rust: |a, o| o.copy_from_slice(&bounded_u32_try(a[0], a[1])) },
 ];
 
 const WORKGROUP: u32 = 64;
@@ -142,6 +149,32 @@ fn xoshiro_states() -> Vec<[u32; 4]> {
     v
 }
 
+/// experiments/bounded-u32: vectorInputs, as pairs (candidate, bound): for each bound, the
+/// candidates 0 and 1, the threshold 2^32 mod bound and its neighbours, the bound and the
+/// bound minus 1, 0x7fffffff and 0xffffffff; then xorshift32-spread pairs, with the bound
+/// shifted right by 0 to 31 bits.
+fn bounded_pairs() -> Vec<[u32; 2]> {
+    let bounds = [
+        0u32, 1, 2, 3, 5, 6, 7, 10, 1000, 0x10000, 0x7fff_ffff, 0x8000_0000, 0x8000_0001, 0xaaaa_aaab,
+        0xffff_fffe, 0xffff_ffff,
+    ];
+    let mut v = Vec::new();
+    for b in bounds {
+        let t = if b < 2 { 0 } else { b.wrapping_neg() % b };
+        for r in [0, 1, t.wrapping_sub(1), t, t.wrapping_add(1), b, b.wrapping_sub(1), 0x7fff_ffff, 0xffff_ffff] {
+            v.push([r, b]);
+        }
+    }
+    let mut x = 0x2545_f491u32;
+    for k in 0..1000u32 {
+        let a = spread(x);
+        let b = spread(a);
+        v.push([a, b >> (k % 32)]);
+        x = b;
+    }
+    v
+}
+
 /// The input words of the vectors set of a function.
 fn vectors(name: &str) -> Vec<u32> {
     match name {
@@ -170,6 +203,7 @@ fn vectors(name: &str) -> Vec<u32> {
         "xoshiro128pp_output" => xoshiro_pairs().concat(),
         "xoshiro128ss_output" => xoshiro_pairs().iter().map(|p| p[0]).collect(),
         "xoshiro128_next" | "xoshiro128_advance" => xoshiro_states().concat(),
+        "bounded_u32_try" => bounded_pairs().concat(),
         "crc16_ccitt_false_magic_id" => {
             // experiments/crc16: vectorInputs, flattened as magic, id.
             let mut v = vec![
@@ -311,6 +345,9 @@ fn main() {
         (xoshiro128_next(1, 2, 3, 4)[1], 0, "word 1 of the state after {1, 2, 3, 4}"),
         (xoshiro128_next(1, 2, 3, 4)[2], 0x402, "word 2 of the state after {1, 2, 3, 4}"),
         (xoshiro128_next(1, 2, 3, 4)[3], 0x3000, "word 3 of the state after {1, 2, 3, 4}"),
+        (bounded_u32_try(1, 3)[0], 1, "value of the candidate 1 below the bound 3"),
+        (bounded_u32_try(1, 3)[1], 1, "the candidate 1 is accepted for the bound 3"),
+        (bounded_u32_try(0, 3)[1], 0, "the candidate 0 is rejected for the bound 3"),
         (crc16_ccitt_false_magic_id(0x524B, 1), 0x1872, "CRC of magic 0x524B, id 1"),
     ];
     for (got, want, what) in known {

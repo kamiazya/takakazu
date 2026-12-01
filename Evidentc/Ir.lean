@@ -7,8 +7,13 @@ import Evidentc.Target.WgslPredeclared
 A program has named `u32` parameters, a body of statements and a result expression. A
 statement declares a new mutable variable (`decl`) or assigns to one (`assign`). An
 expression is a variable, a 32-bit literal, `a ^ b`, `a << k` or `a >> k` (logical), the
-wrapping sum `a + b` and product `a * b` (modulo `2^32`), or `a` rotated left by `k`,
-where the shift and rotation amount `k` is a constant. There are no branches and no loops.
+wrapping sum `a + b` and product `a * b` (modulo `2^32`), `a` rotated left by `k`, where the
+shift and rotation amount `k` is a constant, the remainder `a % b` of unsigned division by a
+divisor that is proven non-zero (`Expr.nonZero`), or `select op a b t f`, which is `t` if
+the unsigned comparison `a op b` (`==` or `<`, `CmpOp`) holds and `f` otherwise. A
+`select` evaluates all four operands and has no branch: it is a value chosen by a
+comparison, which is how a fallback taken on a condition is written. There are no
+branches and no loops.
 Masking and bit tests are written with shifts: `(x << k) >> k` keeps the low `32 - k`
 bits, and `(x << j) >> 31` is bit `31 - j`.
 
@@ -55,6 +60,20 @@ This module depends on Lean core only.
 
 namespace Evidentc.Ir
 
+/-- A comparison of two `u32` values, as unsigned integers. `a != b`, `a <= b`, `a > b` and
+`a >= b` are written with these and the order of the operands or of the two values of a
+`select`. -/
+inductive CmpOp where
+  /-- `a == b` -/
+  | eq
+  /-- `a < b`, unsigned. -/
+  | lt
+  deriving Repr, DecidableEq
+
+def CmpOp.apply : CmpOp → BitVec 32 → BitVec 32 → Bool
+  | .eq, a, b => a == b
+  | .lt, a, b => a.ult b
+
 inductive Expr where
   | var (name : String)
   | lit (v : BitVec 32)
@@ -69,6 +88,12 @@ inductive Expr where
   | mul (a b : Expr)
   /-- `a` rotated left by `k` bits. -/
   | rotl (a : Expr) (k : Nat)
+  /-- `a % b`, the remainder of the unsigned division of `a` by `b`. `Expr.checked` requires
+  `b` to be non-zero (`Expr.nonZero`). -/
+  | rem (a b : Expr)
+  /-- `t` if `a op b` holds, and `f` otherwise. All four operands are evaluated; there is no
+  branch. -/
+  | select (op : CmpOp) (a b t f : Expr)
   deriving Repr, DecidableEq
 
 inductive Stmt where
@@ -107,6 +132,13 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .add a b => do pure ((← a.eval env) + (← b.eval env))
   | .mul a b => do pure ((← a.eval env) * (← b.eval env))
   | .rotl a k => do pure ((← a.eval env).rotateLeft k)
+  | .rem a b => do pure ((← a.eval env) % (← b.eval env))
+  | .select op a b t f => do
+    let x ← a.eval env
+    let y ← b.eval env
+    let vt ← t.eval env
+    let vf ← f.eval env
+    pure (if op.apply x y then vt else vf)
 
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .decl n e => do pure ((n, true, ← e.eval env) :: env)
@@ -146,15 +178,38 @@ def Program.eval (p : Program) (args : List (BitVec 32)) : Option (BitVec 32) :=
 
 /-! ## The check before lowering -/
 
-/-- The expression reads a variable. -/
+/-- The expression reads a variable, where a `select` counts only its two values `t` and
+`f`, not its comparison: in Rust, the type of `if c { t } else { f }` is the type of its
+values, so a `select` of two literals has the type of an unsuffixed integer literal, like
+a literal (see `Evidentc.Rust`). -/
 def Expr.hasVar : Expr → Bool
   | .var _ => true
   | .lit _ => false
-  | .xor a b | .add a b | .mul a b => a.hasVar || b.hasVar
+  | .xor a b | .add a b | .mul a b | .rem a b => a.hasVar || b.hasVar
   | .shl a _ | .shr a _ | .rotl a _ => a.hasVar
+  | .select _ _ _ t f => t.hasVar || f.hasVar
 
-/-- Every shift amount is below 32, every rotation amount is between 1 and 31, and the left
-operand of every shift, rotation, `+` and `*` reads a variable.
+/-- The expression is non-zero wherever it has a value (`Expr.nonZero_eval`): a literal other
+than `0`; a `select` whose two values are non-zero; or the guard
+`select .eq a (.lit 0) t a`, that is `if a == 0 then t else a`, with `t` non-zero, where `a`
+is any expression. This is the condition on the divisor of `%`. -/
+def Expr.nonZero : Expr → Bool
+  | .lit v => v != 0
+  | .select op a b t f => t.nonZero && (f.nonZero || (op == .eq && b == .lit 0 && f == a))
+  | _ => false
+
+/-- The names that the statements declare, in order. -/
+def declNames : List Stmt → List String
+  | [] => []
+  | .decl n _ :: ss => n :: declNames ss
+  | .assign _ _ :: ss => declNames ss
+
+/-- Every shift amount is below 32, every rotation amount is between 1 and 31, the left
+operand of every shift, rotation, `+` and `*` reads a variable, and the divisor of every `%`
+is non-zero (`Expr.nonZero`). `Program.checked` also requires that no parameter or declared
+name is a predeclared identifier of WGSL (`Wgsl.predeclared`), as `ArrayProgram.checked`
+does: the printed functions name the predeclared `u32` and `select`, which such a name would
+shadow (§ 5 Declaration and Scope).
 
 The bounds are what the lowering proofs need: Rust and WGSL reject a constant shift of 32
 or more on `u32`, and the WGSL lowering writes a rotation by `k` with a shift by `32 - k`.
@@ -162,24 +217,67 @@ A left operand that reads a variable keeps every shift, `+` and `*` out of WGSL'
 const-expressions, whose extra rules on shifted-out bits and on overflow the WGSL AST
 semantics does not give a value (see `Evidentc.Wgsl`); for a rotation, `+` and `*` it is
 also the receiver of a Rust method call, whose type must be `u32` rather than an integer
-literal of unknown type (see `Evidentc.Rust`). -/
+literal of unknown type (see `Evidentc.Rust`). The divisor rule is for both targets: in
+Rust, `a % 0` panics, and a constant divisor of `0` is rejected by rustc; in WGSL, `a % 0u`
+is a shader-creation error when the divisor is a const-expression, and `0` otherwise (§ 8.8
+Arithmetic Expressions of the WGSL specification). The target semantics give `%` by zero no
+value, and the IR gives it `a` (`BitVec.umod`), so the lowering theorems use the rule
+through `Expr.nonZero_eval`. -/
 def Expr.checked : Expr → Bool
   | .var _ | .lit _ => true
   | .xor a b => a.checked && b.checked
   | .shl a k | .shr a k => decide (k < 32) && a.hasVar && a.checked
   | .add a b | .mul a b => a.hasVar && a.checked && b.checked
   | .rotl a k => decide (0 < k) && decide (k < 32) && a.hasVar && a.checked
+  | .rem a b => b.nonZero && a.checked && b.checked
+  | .select _ a b t f => a.checked && b.checked && t.checked && f.checked
 
 def Stmt.expr : Stmt → Expr
   | .decl _ e | .assign _ e => e
 
 def Program.checked (p : Program) : Bool :=
-  p.body.all (·.expr.checked) && p.result.checked
+  p.body.all (·.expr.checked) && p.result.checked &&
+    (p.params ++ declNames p.body).all (!Wgsl.predeclared.contains ·)
+
+/-- The parts of `Program.checked` that the lowering proofs use, as propositions. -/
+theorem Program.checked_parts {p : Program} (h : p.checked = true) :
+    (∀ s ∈ p.body, s.expr.checked = true) ∧ p.result.checked = true := by
+  simp only [Program.checked, Bool.and_eq_true, List.all_eq_true] at h
+  exact h.1
 
 /-- The error of the checked lowerings on a program that is not checked. -/
 def Program.uncheckedMessage : String :=
-  "a shift amount is 32 or more, a rotation amount is 0 or 32 or more, or a shift, " ++
-  "rotation, + or * has no variable in its left operand"
+  "a shift amount is 32 or more, a rotation amount is 0 or 32 or more, a shift, " ++
+  "rotation, + or * has no variable in its left operand, or the divisor of a % is not " ++
+  "a non-zero literal, a select of two non-zero values, or a guard if a == 0 then t else a, " ++
+  "or a parameter or declared name is a predeclared WGSL identifier"
+
+/-- Where a non-zero expression has a value, the value is not `0`. -/
+theorem Expr.nonZero_eval (env : Env) :
+    ∀ (e : Expr) (v : BitVec 32), e.nonZero = true → e.eval env = some v → v ≠ 0
+  | .lit w, v, h, he => by
+    simp only [Expr.nonZero, bne_iff_ne, ne_eq] at h
+    simp only [Expr.eval, Option.some.injEq] at he
+    exact he ▸ h
+  | .select op a b t f, v, h, he => by
+    simp only [Expr.nonZero, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+      Option.some.injEq] at he
+    obtain ⟨x, hx, y, hy, vt, ht, vf, hf, rfl⟩ := he
+    by_cases hc : op.apply x y = true
+    · rw [if_pos hc]
+      exact Expr.nonZero_eval env t vt h.1 ht
+    · rw [if_neg hc]
+      rcases h.2 with hfz | ⟨⟨rfl, rfl⟩, rfl⟩
+      · exact Expr.nonZero_eval env f vf hfz hf
+      · rw [hx, Option.some.injEq] at hf
+        subst hf
+        simp only [Expr.eval, Option.some.injEq] at hy
+        subst hy
+        simpa [CmpOp.apply] using hc
+  | .var _, _, h, _ | .xor _ _, _, h, _ | .shl _ _, _, h, _ | .shr _ _, _, h, _
+  | .add _ _, _, h, _ | .mul _ _, _, h, _ | .rotl _ _, _, h, _ | .rem _ _, _, h, _ => by
+    simp [Expr.nonZero] at h
 
 /-- A shift amount below 32, as a 32-bit literal, has its own value; used by the lowering
 proofs. -/
@@ -216,6 +314,41 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
 #guard (Program.mk ["a"] [] (.mul (.var "a") (.mul (.lit 2) (.lit 3)))).checked = false
 #guard (Program.mk ["a"] [] (.rotl (.var "a") 0)).checked = false
 #guard (Program.mk ["a"] [] (.rotl (.var "a") 32)).checked = false
+-- `%`: the divisor must be non-zero; `%` by zero has the value of `BitVec.umod`.
+#guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.lit 7))).eval [100, 0] = some 2
+#guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.lit 7))).checked = true
+#guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.lit 0))).checked = false
+#guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.var "b"))).checked = false
+#guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.var "b"))).eval [5, 0] = some 5
+-- The guard `if b == 0 then 1 else b` is non-zero.
+#guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.select .eq (.var "b") (.lit 0) (.lit 1) (.var "b")))).checked
+#guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.select .eq (.var "b") (.lit 0) (.lit 1) (.var "b")))).eval
+  [100, 7] = some 2
+#guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.select .eq (.var "b") (.lit 0) (.lit 1) (.var "b")))).eval
+  [100, 0] = some 0
+-- Not a guard: the comparison is with 1, or the value when the comparison fails is not `b`.
+#guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.select .eq (.var "b") (.lit 1) (.lit 1) (.var "b")))).checked
+  = false
+#guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.select .eq (.var "b") (.lit 0) (.lit 1) (.var "a")))).checked
+  = false
+#guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.select .lt (.var "b") (.lit 0) (.lit 1) (.var "b")))).checked
+  = false
+-- `select`: unsigned comparison.
+#guard (Program.mk ["a", "b"] [] (.select .lt (.var "a") (.var "b") (.lit 1) (.lit 0))).eval
+  [0xFFFFFFFF, 1] = some 0
+#guard (Program.mk ["a", "b"] [] (.select .lt (.var "a") (.var "b") (.lit 1) (.lit 0))).eval [1, 2] = some 1
+#guard (Program.mk ["a", "b"] [] (.select .eq (.var "a") (.var "b") (.var "a") (.lit 9))).eval [3, 3] = some 3
+-- A `select` of two literals is not a variable operand of `+`.
+#guard (Program.mk ["a", "b"] [] (.add (.select .lt (.var "a") (.var "b") (.lit 1) (.lit 0)) (.var "a"))).checked
+  = false
+#guard (Program.mk ["a", "b"] [] (.add (.select .lt (.var "a") (.var "b") (.var "a") (.lit 0)) (.var "a"))).checked
+-- Predeclared WGSL identifiers: a parameter `select` would shadow the built-in that a `select`
+-- is printed with.
+#guard (Program.mk ["select", "b"] [] (.select .lt (.var "select") (.var "b") (.lit 1) (.lit 0))).eval
+  [1, 2] = some 1
+#guard (Program.mk ["select", "b"] [] (.select .lt (.var "select") (.var "b") (.lit 1) (.lit 0))).checked
+  = false
+#guard (Program.mk ["a"] [.decl "u32" (.var "a")] (.var "u32")).checked = false
 
 /-! ## Several result words
 
@@ -276,12 +409,6 @@ theorem ArrayProgram.length_eval (p : ArrayProgram) (args : List (BitVec 32)) (w
       simp only [he, Option.bind_eq_bind, Option.some_bind] at h
       exact length_of_mapM_eq_some _ _ _ h
   · cases h
-
-/-- The names that the statements declare, in order. -/
-def declNames : List Stmt → List String
-  | [] => []
-  | .decl n _ :: ss => n :: declNames ss
-  | .assign _ _ :: ss => declNames ss
 
 /-- Every statement and every result is checked (`Expr.checked`), there is at least one
 result, the names that the body declares are distinct and none is a parameter, and no
@@ -517,25 +644,26 @@ The rule on reads is for Rust: a `let` that nothing reads draws rustc's `unused_
 lint, which `-D warnings` makes an error. Parameters and `u32` statements that nothing reads
 draw the same lint and are not rejected here. -/
 def F32Program.checked (p : F32Program) : Bool :=
-  p.body.all (fun s => s.expr.checked && !p.f32Params.contains s.name) &&
-    p.decls.all (·.2.checked) && p.declNamesFresh && p.declsUsed && p.result.checked
+  (p.body.all (fun s => s.expr.checked && !p.f32Params.contains s.name) &&
+    p.decls.all (·.2.checked) && p.declNamesFresh && p.declsUsed && p.result.checked) &&
+    (p.params.map (·.1) ++ Ir.declNames p.body ++ p.declNames).all (!Wgsl.predeclared.contains ·)
 
 theorem F32Program.checked_body {p : F32Program} (h : p.checked = true) :
     ∀ s ∈ p.body, s.expr.checked = true := fun s hs => by
   simp only [F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
-  have := h.1.1.1.1 s hs
+  have := h.1.1.1.1.1 s hs
   simp only [Bool.and_eq_true] at this
   exact this.1
 
 theorem F32Program.checked_decls {p : F32Program} (h : p.checked = true) :
     ∀ d ∈ p.decls, d.2.checked = true := by
   simp only [F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
-  exact h.1.1.1.2
+  exact h.1.1.1.1.2
 
 theorem F32Program.checked_result {p : F32Program} (h : p.checked = true) :
     p.result.checked = true := by
   simp only [F32Program.checked, Bool.and_eq_true] at h
-  exact h.2
+  exact h.1.2
 
 /-- The error of the checked lowerings on an `F32Program` that is not checked. -/
 def F32Program.uncheckedMessage : String :=
@@ -585,5 +713,8 @@ def F32Program.uncheckedMessage : String :=
   (.mul (.var "x") (.var "w"))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [("x", .mul (.lit 2 0) (.var "w"))]
   (.mul (.var "x") (.var "w"))).checked = true
+-- Predeclared WGSL identifiers are refused as names of parameters and declarations.
+#guard (F32Program.mk [("f32", .f32)] [] [] (.var "f32")).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [("select", .var "w")] (.var "select")).checked = false
 
 end Evidentc.Ir

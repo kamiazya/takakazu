@@ -274,9 +274,24 @@ mod rust {
                     BinOp::Shr(_) => "shr",
                     BinOp::Mul(_) => "mul",
                     BinOp::Div(_) => "div",
-                    _ => return Err("a binary operator other than ^, <<, >>, * and /".into()),
+                    BinOp::Rem(_) => "rem",
+                    _ => return Err("a binary operator other than ^, <<, >>, *, / and %".into()),
                 };
                 Ok(format!("(bin {op} {} {})", expr(&b.left)?, expr(&b.right)?))
+            }
+            // `if a < b { t } else { f }`: a comparison as the condition, and one expression
+            // in each block.
+            Expr::If(i) if i.attrs.is_empty() => {
+                let Some((_, else_branch)) = &i.else_branch else {
+                    return Err("an `if` without `else`".into());
+                };
+                let Expr::Block(f) = &**else_branch else {
+                    return Err("an `else if`".into());
+                };
+                if !f.attrs.is_empty() || f.label.is_some() {
+                    return Err("an `else` block with an attribute or a label".into());
+                }
+                Ok(format!("(if {} {} {})", comparison(&i.cond)?, block(&i.then_branch)?, block(&f.block)?))
             }
             Expr::Array(a) if a.attrs.is_empty() => {
                 let elems = a.elems.iter().map(|e| expr(e).map(|f| format!(" {f}"))).collect::<Result<String, _>>()?;
@@ -310,9 +325,33 @@ mod rust {
                 _ => Err("a literal other than an integer or a float".into()),
             },
             _ => Err(
-                "an expression other than a variable, a literal, a parenthesized or a binary expression, a method call, an array or an index"
+                "an expression other than a variable, a literal, a parenthesized or a binary expression, an if expression, a method call, an array or an index"
                     .into(),
             ),
+        }
+    }
+
+    /// The condition of an `if`: `a == b` or `a < b`, written `(cmp eq A B)` or
+    /// `(cmp lt A B)`.
+    fn comparison(e: &Expr) -> Result<String, String> {
+        match e {
+            Expr::Binary(b) if b.attrs.is_empty() => {
+                let op = match b.op {
+                    BinOp::Eq(_) => "eq",
+                    BinOp::Lt(_) => "lt",
+                    _ => return Err("a condition other than a comparison == or <".into()),
+                };
+                Ok(format!("(cmp {op} {} {})", expr(&b.left)?, expr(&b.right)?))
+            }
+            _ => Err("a condition that is not a comparison".into()),
+        }
+    }
+
+    /// A block that holds one tail expression and nothing else.
+    fn block(b: &syn::Block) -> Result<String, String> {
+        match &b.stmts[..] {
+            [Stmt::Expr(e, None)] => expr(e),
+            _ => Err("a block of an `if` that is not one tail expression".into()),
         }
     }
 }
@@ -507,17 +546,27 @@ mod wgsl {
                     _ => Err("a value constructor of a type other than a fixed-size array".into()),
                 },
                 Expression::Binary { op, left, right } => {
-                    let op = match op {
-                        BinaryOperator::ExclusiveOr => "xor",
-                        BinaryOperator::ShiftLeft => "shl",
-                        BinaryOperator::ShiftRight => "shr",
-                        BinaryOperator::Add => "add",
-                        BinaryOperator::Multiply => "mul",
-                        BinaryOperator::Divide => "div",
+                    let (kind, op) = match op {
+                        BinaryOperator::ExclusiveOr => ("bin", "xor"),
+                        BinaryOperator::ShiftLeft => ("bin", "shl"),
+                        BinaryOperator::ShiftRight => ("bin", "shr"),
+                        BinaryOperator::Add => ("bin", "add"),
+                        BinaryOperator::Multiply => ("bin", "mul"),
+                        BinaryOperator::Divide => ("bin", "div"),
+                        BinaryOperator::Modulo => ("bin", "rem"),
+                        BinaryOperator::Equal => ("cmp", "eq"),
+                        BinaryOperator::Less => ("cmp", "lt"),
                         other => return Err(format!("the binary operator {other:?}")),
                     };
-                    Ok(format!("(bin {op} {} {})", self.expr(*left)?, self.expr(*right)?))
+                    Ok(format!("({kind} {op} {} {})", self.expr(*left)?, self.expr(*right)?))
                 }
+                // `select(f, t, c)`: naga's `accept` is the value when `c` holds.
+                Expression::Select { condition, accept, reject } => Ok(format!(
+                    "(select {} {} {})",
+                    self.expr(*condition)?,
+                    self.expr(*accept)?,
+                    self.expr(*reject)?
+                )),
                 Expression::Literal(l) => Ok(match l {
                     Literal::U32(n) => format!("(lit u32 {n})"),
                     Literal::I32(n) => format!("(lit i32 {n})"),
@@ -591,6 +640,14 @@ mod wgsl {
                             return Err("a value constructor not emitted right before the statement that uses it".into());
                         }
                         stack.extend(components.iter().map(|c| (*c, false)));
+                    }
+                    Expression::Select { condition, accept, reject } => {
+                        if !emitted.remove(&e) {
+                            return Err("a select not emitted right before the statement that uses it".into());
+                        }
+                        stack.push((*condition, false));
+                        stack.push((*accept, false));
+                        stack.push((*reject, false));
                     }
                     other => return Err(format!("the expression {other:?}")),
                 }

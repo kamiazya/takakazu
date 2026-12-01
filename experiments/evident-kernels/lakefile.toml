@@ -26,6 +26,10 @@ name = "xoshiro128-state"
 path = "../xoshiro128-state"
 
 [[require]]
+name = "bounded-u32"
+path = "../bounded-u32"
+
+[[require]]
 name = "crc16"
 path = "../crc16"
 

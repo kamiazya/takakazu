@@ -8,8 +8,9 @@ A typed target for generators that emit Rust. The AST covers two small subsets o
 The `u32` subset: a function with one `u32` parameter and a `u32` result (`FnDef`), or
 with any number of `u32` parameters and a `u32` result (`U32FnDef`), `let mut` bindings,
 assignments `x = e` and compound assignments such as `x ^= e`, the binary operators `^`,
-`<<` and `>>`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
-`a.rotate_left(b)`, variables and integer literals, and a tail expression. The `f32` subset: a function with
+`<<`, `>>` and `%`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
+`a.rotate_left(b)`, the `if` expression `if a == b { t } else { f }` and
+`if a < b { t } else { f }`, variables and integer literals, and a tail expression. The `f32` subset: a function with
 `u32` and `f32` parameters and an `f32` result (`F32FnDef`), whose body is `u32` statements as
 above followed by immutable `f32` bindings `let x: f32 = e;`, and whose tail expression and
 binding initializers are built from the binary operators `+`, `-`, `*` and `/`, the `f32`
@@ -32,6 +33,22 @@ The `f32` constructs (`+`, `-`, `*`, `/` as binary operators, decimal literals a
 documentation of the standard library, not proven here):
 
 * `a ^ b` on `u32` is bitwise xor;
+* `a % b` on `u32` is the remainder of unsigned division when `b` is not `0`. When `b` is
+  `0`, Rust panics ("attempt to calculate the remainder with a divisor of zero"), whatever
+  the overflow checks, and rustc rejects a constant divisor of `0` (the deny-by-default
+  `unconditional_panic` lint); the semantics gives it no value (Arithmetic and Logical
+  Binary Operators, and the documentation of `u32`);
+* `a == b` and `a < b` on `u32` are equality and the unsigned order (Comparison Operators),
+  and `if c { t } else { f }`, with `c` such a comparison, is `t` when `c` is true and `f`
+  otherwise (If expressions). Rust evaluates only one of `t` and `f`; the semantics
+  evaluates both and gives no value when either has none. For the expressions of this subset
+  that is stricter than Rust, never more permissive: an operand that has no value in the
+  semantics is rejected by rustc (an unbound name, a literal of `2^32` or more, a constant
+  shift of 32 or more, a method call on a receiver of unknown type) or panics (a `%` by a run-time zero; a shift by a run-time
+  amount of 32 or more panics with overflow checks on and is masked with them off), and Rust need not evaluate it. The type of the `if` expression
+  is the type of `t` and `f`, so `Expr.hasVar` counts the variables of `t` and `f`, not of
+  the comparison: an `if` of two literals has the type of an unsuffixed literal and is not
+  given a value as the receiver of a method call;
 * `a << b` and `a >> b` on `u32` with `b < 32` are the logical shifts of `BitVec 32`
   (bits shifted out are discarded, `>>` on an unsigned type fills with zeros);
 * `a.wrapping_add(b)` and `a.wrapping_mul(b)` on `u32` are `a + b` and `a * b` modulo
@@ -117,8 +134,8 @@ in a list of (name, value). What the semantics assumes about Rust (not proven he
   The semantics keeps `u32` and `f32` variables apart; in Rust they share one scope, so a
   binding with the name of a `u32` variable would shadow it, which the semantics does not
   model (lowerings avoid it);
-* the `u32` constructs (`^`, `<<`, `>>`, the method calls and integer literals) are not
-  given an `f32` value.
+* the `u32` constructs (`^`, `<<`, `>>`, `%`, the method calls, the `if` expression and
+  integer literals) are not given an `f32` value.
 
 Types are not checked beyond this: the semantics does not model a Rust type checker.
 Whether printed text parses and type-checks is not proven here; a generator that uses
@@ -154,6 +171,16 @@ inductive BinOp where
   | mul
   /-- `/`, given a value on `f32` only. -/
   | div
+  /-- `%`, given a value on `u32` only. -/
+  | rem
+  deriving Repr, DecidableEq
+
+/-- A comparison operator. -/
+inductive CmpOp where
+  /-- `==` -/
+  | eq
+  /-- `<` -/
+  | lt
   deriving Repr, DecidableEq
 
 /-- A method of `u32` with one argument. -/
@@ -180,6 +207,8 @@ inductive Expr where
   | method (m : Method) (receiver arg : Expr)
   /-- `e as f32`, the conversion of a `u32` value. -/
   | asF32 (e : Expr)
+  /-- `if a op b { t } else { f }` -/
+  | ifElse (op : CmpOp) (a b t f : Expr)
   deriving Repr, DecidableEq
 
 inductive Stmt where
@@ -261,20 +290,27 @@ def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .xor, a, b => some (a ^^^ b)
   | .shl, a, b => if b.toNat < 32 then some (a <<< b.toNat) else none
   | .shr, a, b => if b.toNat < 32 then some (a >>> b.toNat) else none
+  | .rem, a, b => if b = 0 then none else some (a % b)
   | .add, _, _ | .sub, _, _ | .mul, _, _ | .div, _, _ => none
+
+def CmpOp.apply : CmpOp → BitVec 32 → BitVec 32 → Bool
+  | .eq, a, b => a == b
+  | .lt, a, b => a.ult b
 
 def Method.apply : Method → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .wrappingAdd, a, b => some (a + b)
   | .wrappingMul, a, b => some (a * b)
   | .rotateLeft, a, b => if b.toNat < 32 then some (a.rotateLeft b.toNat) else none
 
-/-- The expression reads a variable. -/
+/-- The expression reads a variable; for an `if`, one of its two values does (its type is
+theirs). -/
 def Expr.hasVar : Expr → Bool
   | .var _ => true
   | .lit _ | .f32Lit _ _ => false
   | .paren a => a.hasVar
   | .bin _ a b | .method _ a b => a.hasVar || b.hasVar
   | .asF32 a => a.hasVar
+  | .ifElse _ _ _ t f => t.hasVar || f.hasVar
 
 def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .var n => (env.lookup n).map (·.2)
@@ -284,6 +320,12 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .bin op a b => do op.apply (← a.eval env) (← b.eval env)
   | .method m r a => if r.hasVar then do m.apply (← r.eval env) (← a.eval env) else none
   | .asF32 _ => none
+  | .ifElse op a b t f => do
+    let x ← a.eval env
+    let y ← b.eval env
+    let vt ← t.eval env
+    let vf ← f.eval env
+    pure (if op.apply x y then vt else vf)
 
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .letMut n e => do pure ((n, true, ← e.eval env) :: env)
@@ -370,6 +412,7 @@ def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
   | .bin _ _ _ => none
   | .method _ _ _ => none
   | .asF32 a => if a.hasVar then do pure (ops.ofU32 (← a.eval env)) else none
+  | .ifElse _ _ _ _ _ => none
 
 /-- The environments at the start of the body: each `u32` parameter bound, immutably, to
 its argument (`.inl`), and each `f32` parameter to its argument (`.inr`). An argument of
@@ -428,6 +471,7 @@ def arrayTemplate : String := "[$elems]"
 def elemSeparator : String := ", "
 def inPlaceFnTemplate : String := "pub fn $fn_name($state: &mut $state_type) {\n$body    *$state = $result;\n}"
 def loadTemplate : String := "let $name = $state[$index];"
+def ifElseTemplate : String := "if $lhs $op $rhs { $if_true } else { $if_false }"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
@@ -437,6 +481,11 @@ def BinOp.token : BinOp → String
   | .sub => "-"
   | .mul => "*"
   | .div => "/"
+  | .rem => "%"
+
+def CmpOp.token : CmpOp → String
+  | .eq => "=="
+  | .lt => "<"
 
 def Method.token : Method → String
   | .wrappingAdd => "wrapping_add"
@@ -447,16 +496,19 @@ def Ty.token : Ty → String
   | .u32 => "u32"
   | .f32 => "f32"
 
-def allBinOps : List BinOp := [.xor, .shl, .shr, .add, .sub, .mul, .div]
+def allBinOps : List BinOp := [.xor, .shl, .shr, .add, .sub, .mul, .div, .rem]
 example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide
+def allCmpOps : List CmpOp := [.eq, .lt]
+example : ∀ o : CmpOp, o ∈ allCmpOps := by intro o; cases o <;> decide
 def allMethods : List Method := [.wrappingAdd, .wrappingMul, .rotateLeft]
 example : ∀ m : Method, m ∈ allMethods := by intro m; cases m <;> decide
 def allTys : List Ty := [.u32, .f32]
 example : ∀ t : Ty, t ∈ allTys := by intro t; cases t <;> decide
 
-/-- An operand of a binary operator, and the receiver of a method call, is parenthesized
-when it is a binary operation. A method call binds tighter than every binary operator, so
-it needs no parentheses as an operand. -/
+/-- An operand of a binary operator or of a comparison, the receiver of a method call and
+the operand of `as` are parenthesized when they are a binary operation or an `if`
+expression. A method call binds tighter than every binary operator, so it needs no
+parentheses as an operand. -/
 def Expr.print : Expr → String
   | .var n => n
   | .lit n => toString n
@@ -467,19 +519,26 @@ def Expr.print : Expr → String
   | .bin op a b =>
     let operand (e : Expr) (s : String) : String :=
       match e with
-      | .bin .. => fill parenTemplate [("expr", s)]
+      | .bin .. | .ifElse .. => fill parenTemplate [("expr", s)]
       | _ => s
     fill binTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print)]
   | .method m r a =>
     let receiver := match r with
-      | .bin .. => fill parenTemplate [("expr", r.print)]
+      | .bin .. | .ifElse .. => fill parenTemplate [("expr", r.print)]
       | _ => r.print
     fill methodTemplate [("receiver", receiver), ("method", m.token), ("arg", a.print)]
   | .asF32 a =>
     let operand := match a with
-      | .bin .. => fill parenTemplate [("expr", a.print)]
+      | .bin .. | .ifElse .. => fill parenTemplate [("expr", a.print)]
       | _ => a.print
     fill asF32Template [("expr", operand)]
+  | .ifElse op a b t f =>
+    let operand (e : Expr) (s : String) : String :=
+      match e with
+      | .bin .. | .ifElse .. => fill parenTemplate [("expr", s)]
+      | _ => s
+    fill ifElseTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print),
+      ("if_true", t.print), ("if_false", f.print)]
 
 def Stmt.print : Stmt → String
   | .letMut n e => fill letMutTemplate [("name", n), ("init", e.print)]
@@ -556,6 +615,22 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (U32FnDef.mk "f" ["a"] [] (.method .rotateLeft (.var "a") (.lit 32))).eval [3] = none
 #guard (U32FnDef.mk "f" ["a"] [] (.method .wrappingAdd (.lit 5) (.var "a"))).eval [3] = none
 #guard (U32FnDef.mk "f" ["a", "b"] [.assign "a" (.var "b")] (.var "a")).eval [1, 2] = none
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 7] = some 2
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 0] = none
+#guard (Expr.bin .rem (.var "r") (.ifElse .eq (.var "b") (.lit 0) (.lit 1) (.var "b"))).print =
+  "r % (if b == 0 { 1 } else { b })"
+#guard (Expr.ifElse .lt (.bin .xor (.var "a") (.var "b")) (.var "t") (.lit 0) (.lit 1)).print =
+  "if (a ^ b) < t { 0 } else { 1 }"
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.ifElse .lt (.var "a") (.var "b") (.lit 1) (.lit 0))).eval
+  [0xFFFFFFFF, 1] = some 0
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.ifElse .eq (.var "a") (.var "b") (.var "a") (.lit 9))).eval
+  [3, 3] = some 3
+-- Both values of an `if` are evaluated: a `%` by zero in the value not taken has no value.
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.ifElse .eq (.var "b") (.lit 0) (.lit 1)
+  (.bin .rem (.var "a") (.var "b")))).eval [5, 0] = none
+-- An `if` of two literals is not a receiver with a type.
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.method .wrappingAdd (.ifElse .lt (.var "a") (.var "b") (.lit 1)
+  (.lit 0)) (.var "a"))).eval [1, 2] = none
 
 #guard (F32FnDef.mk "f" [("x", .u32), ("y", .f32)] [.letMut "z" (.var "x")] []
   (.bin .add (.asF32 (.bin .shr (.var "z") (.lit 8))) (.paren (.var "y")))).print =

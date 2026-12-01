@@ -9,13 +9,15 @@ module under src/shaders) with one operator or one integer constant replaced:
   in Rust, `wrapping_add` by `wrapping_sub`
   and by `wrapping_mul`, `wrapping_mul` by `wrapping_add`, and `rotate_left` by
   `rotate_right`;
+* `%` by `/`; the comparison `<` by `<=`, and `==` by `!=`;
 * a shift amount n by n - 1 (if n > 0) and by n + 1 (if n < 31);
 * an array index n (`state[n]` in Rust, `(*state)[nu]` in WESL) by n - 1 (if n > 0) and by
   n + 1 (if n + 1 is below the length N of the array in the function's signature,
   `[u32; N]` or `array<u32, N>`); an index outside the array does not compile;
-* any other integer constant n by n - 1 (if n > 0) and by n + 1, except the element count N
-  of an array type (`array<u32, N>` in a WESL body), which is part of the type, not of the
-  computation: a wrong one does not compile.
+* any other integer constant n by n - 1 (if n > 0) and by n + 1 (if n + 1 is below 2^32: a
+  u32 literal of 2^32 does not compile), except the element count N of an array type
+  (`array<u32, N>` in a WESL body), which is part of the type, not of the computation: a
+  wrong one does not compile.
 
 The kernels are the functions of each WESL module and the Rust functions of the same names
 (so not `xorshift32_next`, which calls `xorshift32_step`, nor the host helper). By default,
@@ -64,6 +66,9 @@ MODELS = [
     ("random/xoshiro128_state", "src/random/xoshiro128_state.rs",
      "src/shaders/random/xoshiro128_state.wesl",
      ("random_xoshiro128_state_tests::", "random::xoshiro128_state::")),
+    ("random/bounded_u32", "src/random/bounded_u32.rs",
+     "src/shaders/random/bounded_u32.wesl",
+     ("random_bounded_u32_tests::", "random::bounded_u32::")),
     ("checksum/crc16_ccitt_false", "src/checksum/crc16_ccitt_false.rs",
      "src/shaders/checksum/crc16_ccitt_false.wesl",
      ("checksum_crc16_ccitt_false_tests::", "checksum::crc16_ccitt_false::")),
@@ -111,6 +116,17 @@ _ROTATION_OR = ("the operands of ^ are the two halves of a rotation by 7, (a << 
 _ROTATION_OR_11 = ("the operands of ^ are the two halves of a rotation by 11, (a3 << 11u) and "
                    "(a3 >> 21u); bits 0 to 10 of the first and bits 11 to 31 of the second are 0, "
                    "so they have no set bit in common and a ^ b = a | b")
+_GUARD_VALUE = ("the divisor is 0 only when bound is 0, where the original divides by 1; r % 1u is 0, and WGSL "
+                "gives u32 % 0u at run time the value 0 (§ 8.8 Arithmetic Expressions), so both are 0. The "
+                "IR rejects this program (the divisor is not Ir.Expr.nonZero), and in Rust it panics")
+_GUARD_VALUE_EQ1 = ("bound == 1u instead of bound == 0u: for bound 1 the select gives 1u, which is bound; for bound "
+                    "0 the divisor is 0, and r % 0u is 0 at run time in WGSL (§ 8.8), as r % 1u is")
+_GUARD_THRESHOLD = ("the divisor is 0 only when bound is 0, where the dividend (bound ^ 4294967295u) + 1u is 0; "
+                    "0u % 1u and 0u % 0u (at run time, § 8.8) are both 0")
+_GUARD_THRESHOLD_2 = ("the divisor is 2 instead of 1 only when bound is 0, where the dividend "
+                      "(bound ^ 4294967295u) + 1u is 0, and 0u % 2u = 0u % 1u = 0")
+_GUARD_THRESHOLD_EQ1 = ("bound == 1u instead of bound == 0u: for bound 1 the select gives 1u, which is bound; for "
+                        "bound 0 the dividend is 0, and 0u % 0u is 0 at run time in WGSL (§ 8.8), as 0u % 1u is")
 _EQUIVALENT_WESL = [
     ("xoshiro128pp_output", "return (((s0 + s3) << 7u) ^ ((s0 + s3) >> 25u)) + s0;",
      "return (((s0 + s3) << 7u) | ((s0 + s3) >> 25u)) + s0;", None, _ROTATION_OR),
@@ -120,6 +136,25 @@ _EQUIVALENT_WESL = [
      "a3 = (a3 << 11u) | (a3 >> 21u);", None, _ROTATION_OR_11),
     ("xoshiro128_advance", "a3 = (a3 << 11u) ^ (a3 >> 21u);",
      "a3 = (a3 << 11u) | (a3 >> 21u);", None, _ROTATION_OR_11),
+    ("bounded_u32_try", 'return array<u32, 2>(r % select(bound, 1u, bound == 0u), select(1u, 0u, r < (((bound ^ 4294967295u) + 1u) % select(bound, 1u, bound == 0u))));',
+     'return array<u32, 2>(r % select(bound, 0u, bound == 0u), select(1u, 0u, r < (((bound ^ 4294967295u) + 1u) % select(bound, 1u, bound == 0u))));', None, _GUARD_VALUE),
+    ("bounded_u32_try", 'return array<u32, 2>(r % select(bound, 1u, bound == 0u), select(1u, 0u, r < (((bound ^ 4294967295u) + 1u) % select(bound, 1u, bound == 0u))));',
+     'return array<u32, 2>(r % select(bound, 1u, bound == 1u), select(1u, 0u, r < (((bound ^ 4294967295u) + 1u) % select(bound, 1u, bound == 0u))));', None, _GUARD_VALUE_EQ1),
+    ("bounded_u32_try", 'return array<u32, 2>(r % select(bound, 1u, bound == 0u), select(1u, 0u, r < (((bound ^ 4294967295u) + 1u) % select(bound, 1u, bound == 0u))));',
+     'return array<u32, 2>(r % select(bound, 1u, bound == 0u), select(1u, 0u, r < (((bound ^ 4294967295u) + 1u) % select(bound, 0u, bound == 0u))));', None, _GUARD_THRESHOLD),
+    ("bounded_u32_try", 'return array<u32, 2>(r % select(bound, 1u, bound == 0u), select(1u, 0u, r < (((bound ^ 4294967295u) + 1u) % select(bound, 1u, bound == 0u))));',
+     'return array<u32, 2>(r % select(bound, 1u, bound == 0u), select(1u, 0u, r < (((bound ^ 4294967295u) + 1u) % select(bound, 2u, bound == 0u))));', None, _GUARD_THRESHOLD_2),
+    ("bounded_u32_try", 'return array<u32, 2>(r % select(bound, 1u, bound == 0u), select(1u, 0u, r < (((bound ^ 4294967295u) + 1u) % select(bound, 1u, bound == 0u))));',
+     'return array<u32, 2>(r % select(bound, 1u, bound == 0u), select(1u, 0u, r < (((bound ^ 4294967295u) + 1u) % select(bound, 1u, bound == 1u))));', None, _GUARD_THRESHOLD_EQ1),
+]
+
+# Equivalent mutants of Rust lines whose WESL counterpart is written differently (an `if`
+# expression in Rust, `select` in WESL). Entries as in _EQUIVALENT.
+_EQUIVALENT_RUST = [
+    ("bounded_u32_try", '[r % (if bound == 0 { 1 } else { bound }), if r < ((bound ^ 4294967295).wrapping_add(1) % (if bound == 0 { 1 } else { bound })) { 0 } else { 1 }]',
+     '[r % (if bound == 0 { 1 } else { bound }), if r < ((bound ^ 4294967295).wrapping_add(1) % (if bound == 0 { 2 } else { bound })) { 0 } else { 1 }]', None,
+     "the divisor is 2 instead of 1 only when bound is 0, where the dividend "
+     "(bound ^ 4294967295).wrapping_add(1) is 0, and 0 % 2 = 0 % 1 = 0"),
 ]
 
 
@@ -134,6 +169,8 @@ for _f, _o, _m, _occ, _why in _EQUIVALENT:
     EQUIVALENT[("wesl", _f, _wesl(_o), _wesl(_m), _occ)] = _why
 for _f, _o, _m, _occ, _why in _EQUIVALENT_WESL:
     EQUIVALENT[("wesl", _f, _o, _m, _occ)] = _why
+for _f, _o, _m, _occ, _why in _EQUIVALENT_RUST:
+    EQUIVALENT[("rust", _f, _o, _m, _occ)] = _why
 
 
 def equivalent(target, m):
@@ -147,13 +184,13 @@ def equivalent(target, m):
     return None
 
 
-OP = re.compile(r"\^=|<<|>>|\^|\+|\*|\b(?:wrapping_add|wrapping_mul|rotate_left)\b"
+OP = re.compile(r"\^=|<<|>>|\^|\+|\*|%|(?<= )<(?= )|==|\b(?:wrapping_add|wrapping_mul|rotate_left)\b"
                 r"|(?<![A-Za-z0-9_])\d+u?(?![A-Za-z0-9_])")
 
 # Replacements of the operators other than the integer constants.
 REPLACEMENTS = {
     "^": ("|", "&"), "^=": ("|=", "&="), "<<": (">>",), ">>": ("<<",),
-    "+": ("-", "*"), "*": ("+",),
+    "+": ("-", "*"), "*": ("+",), "%": ("/",), "<": ("<=",), "==": ("!=",),
     "wrapping_add": ("wrapping_sub", "wrapping_mul"), "wrapping_mul": ("wrapping_add",),
     "rotate_left": ("rotate_right",),
 }
@@ -180,7 +217,7 @@ def line_mutants(line, length=None):
                 sys.exit(f"an array index in a function without an array in its signature: {line!r}")
             if n > 0:
                 yield m.start(), tok, f"{n - 1}{suffix}"
-            if (not shift or n < 31) and (not index or n + 1 < length):
+            if (not shift or n < 31) and (not index or n + 1 < length) and n + 1 < 2 ** 32:
                 yield m.start(), tok, f"{n + 1}{suffix}"
 
 
@@ -298,9 +335,9 @@ def main():
         sys.exit("the unmutated copy of the crate does not pass its tests")
     if target == "wesl":
         matched = len(re.findall(r"^evident-kernels gpu-test: .* matched", p.stderr, re.M))
-        if "gpu-test: SKIPPED" in p.stderr or matched != 8:
+        if "gpu-test: SKIPPED" in p.stderr or matched != 9:
             sys.stdout.write(p.stderr)
-            sys.exit("the GPU test did not run all 8 functions on the unmutated copy")
+            sys.exit("the GPU test did not run all 9 functions on the unmutated copy")
     print(f"unmutated copy passes; {len(mutants)} {target} mutants "
           f"({'every occurrence' if a.all else 'one occurrence per distinct line'})")
 

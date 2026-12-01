@@ -34,9 +34,15 @@ matching one as `_template_args_end`, as the template list discovery of § 3.9 d
 `>>` that ends `ptr<function, array<u32, 4>>` is two template ends, not a shift). Inside a
 template list the parser accepts only identifiers, decimal integer literals, `,` and nested
 template lists, which have no `<` or `>` of their own, so the discovery finds the same
-`>`. Elsewhere the parser accepts `<` and `>` only inside `<<`, `>>` and `->`, and the
-discovery pops a candidate `ident <` at once when the next code point is `<`, so there the
-longest token is also the token that the context-aware tokenizer of § 3.1 returns.
+`>`. Elsewhere the parser accepts `>` only inside `>>` and `->`, and `<` only inside `<<`
+and as the comparison `a < b` (§ 8.9) between two `unary_expression`s, which the subset
+writes only as an `expression`: the argument of a call or an expression in parentheses. The
+discovery pops a candidate `ident <` at once when the next code point is `<`; a candidate
+`ident <` of a comparison is popped by the `)` that closes the enclosing call or
+parentheses, and no `>` comes before it at its nesting depth, because the right operand is a
+`unary_expression`, whose `>` tokens are all inside parentheses or template lists of their
+own. So there the longest token is also the token that the context-aware tokenizer of § 3.1
+returns, and `<` of a comparison is `_less_than`.
 
 What is assumed, not checked: that the WGSL grammar is unambiguous (§ 3.1 says it is
 parsed with an LALR(1) parser), so that the tree written here is the only one; and that the
@@ -235,8 +241,10 @@ mutual
   `primary_expression` to `template_elaborated_ident` without `template_list`, `literal →
   int_literal → decimal_int_literal`, `paren_expression`, and `call_expression → call_phrase
   → template_elaborated_ident argument_expression_list` with the identifier `array` and its
-  template list (the value constructor of § 17.1.2.1), whose arguments have no trailing
-  comma. -/
+  template list (the value constructor of § 17.1.2.1), or with the identifier `select` and
+  no template list and three arguments (§ 17.3.3), whose arguments have no trailing comma.
+  `select(f, t, c)` is written `(select C T F)`: the condition, the value when it holds, and
+  the value otherwise. -/
   partial def unary : P String := do
     if (← peek) == some (.sym "*") then
       discard (next "'*'")
@@ -264,6 +272,15 @@ mutual
         args := args.push (← expression)
       expect (.sym ")")
       pure s!"(array {t} {n}{String.join (args.toList.map (" " ++ ·))})"
+    | .ident "select" =>
+      expect (.sym "(")
+      let f ← expression
+      expect (.sym ",")
+      let t ← expression
+      expect (.sym ",")
+      let c ← expression
+      expect (.sym ")")
+      pure s!"(select {c} {t} {f})"
     | .ident s => pure s!"(var {s})"
     | .int n sfx => liftM (m := Except String) (literal n sfx)
     | .sym "(" =>
@@ -279,11 +296,14 @@ mutual
   `unary_expression ('<<' | '>>') unary_expression` or `additive_expression`, and
   `additive_expression` is restricted to `additive_expression '+' multiplicative_expression`
   with each `multiplicative_expression → unary_expression` (a chain of `+`), to
-  `multiplicative_expression → multiplicative_expression '*' unary_expression` (a chain of
-  `*`), or to `multiplicative_expression → unary_expression`. A chain of one operator is
-  grouped to the left, as both productions are left recursive; `+` and `*` are not mixed
-  without parentheses. Any other token after the expression ends it, and the caller
-  rejects it unless it may follow. -/
+  `multiplicative_expression → multiplicative_expression multiplicative_operator
+  unary_expression` with `multiplicative_operator` one of `*` and `%` (a chain of `*` and
+  `%`), or to `multiplicative_expression → unary_expression`; and to
+  `relational_expression → shift_expression ('<' | '==') shift_expression` with each
+  `shift_expression` restricted to `unary_expression` (§ 8.9), written `(cmp lt A B)` and
+  `(cmp eq A B)`. A chain is grouped to the left, as the productions are left recursive;
+  `+` is not mixed with `*` or `%` without parentheses. Any other token after the expression
+  ends it, and the caller rejects it unless it may follow. -/
   partial def expression : P String := do
     let a ← unary
     let chain (tok op : String) : P String := do
@@ -292,10 +312,20 @@ mutual
         discard (next s!"'{tok}'")
         acc := s!"(bin {op} {acc} {← unary})"
       pure acc
+    let multiplicative : P String := do
+      let mut acc := a
+      repeat
+        match ← peek with
+        | some (.sym "*") => discard (next "'*'"); acc := s!"(bin mul {acc} {← unary})"
+        | some (.sym "%") => discard (next "'%'"); acc := s!"(bin rem {acc} {← unary})"
+        | _ => break
+      pure acc
     match ← peek with
     | some (.sym "^") => chain "^" "xor"
     | some (.sym "+") => chain "+" "add"
-    | some (.sym "*") => chain "*" "mul"
+    | some (.sym "*") | some (.sym "%") => multiplicative
+    | some (.sym "<") => discard (next "'<'"); pure s!"(cmp lt {a} {← unary})"
+    | some (.sym "==") => discard (next "'=='"); pure s!"(cmp eq {a} {← unary})"
     | some (.sym "<<") => discard (next "'<<'"); pure s!"(bin shl {a} {← unary})"
     | some (.sym ">>") => discard (next "'>>'"); pure s!"(bin shr {a} {← unary})"
     | _ => pure a
@@ -426,8 +456,32 @@ def expr (text : String) : Except String String := do
 #guard (expr "a + b * c").toOption.isNone
 #guard (expr "a * b + c").toOption.isNone
 #guard (expr "a - b").toOption.isNone
+-- `%` is multiplicative, a comparison is between two unary_expressions, and select takes the
+-- value when the condition fails first (§ 8.8, § 8.9, § 17.3.3).
+#guard (expr "a % b % c").toOption == some "(bin rem (bin rem (var a) (var b)) (var c))"
+#guard (expr "a * b % c").toOption == some "(bin rem (bin mul (var a) (var b)) (var c))"
+#guard (expr "a + b % c").toOption.isNone
+#guard (expr "x < y").toOption == some "(cmp lt (var x) (var y))"
+#guard (expr "x == 0u").toOption == some "(cmp eq (var x) (lit u32 0))"
+#guard (expr "(x ^ y) < (z % 3u)").toOption ==
+  some "(cmp lt (bin xor (var x) (var y)) (bin rem (var z) (lit u32 3)))"
+#guard (expr "x ^ y < z").toOption.isNone
+#guard (expr "x < y ^ z").toOption.isNone
+#guard (expr "x < y << 2u").toOption.isNone
+#guard (expr "x < y < z").toOption.isNone
+#guard (expr "x<y").toOption.isNone
+#guard (expr "x <= y").toOption.isNone
+#guard (expr "x != y").toOption.isNone
+#guard (expr "select(b, 1u, b == 0u)").toOption ==
+  some "(select (cmp eq (var b) (lit u32 0)) (lit u32 1) (var b))"
+#guard (expr "r % select(b, 1u, b == 0u)").toOption ==
+  some "(bin rem (var r) (select (cmp eq (var b) (lit u32 0)) (lit u32 1) (var b)))"
+#guard (expr "select(1u, 0u, r < (x % y))").toOption ==
+  some "(select (cmp lt (var r) (bin rem (var x) (var y))) (lit u32 0) (lit u32 1))"
+#guard (expr "select(1u, 0u)").toOption.isNone
+#guard (expr "select(1u, 0u, a, b)").toOption.isNone
+#guard (expr "select<u32>(1u, 0u, a)").toOption.isNone
 -- Outside the subset or not WGSL tokens.
-#guard (expr "x < y").toOption.isNone
 #guard (expr "012u").toOption.isNone
 #guard (expr "0x1u").toOption.isNone
 #guard (expr "1.0").toOption.isNone
@@ -445,7 +499,7 @@ def expr (text : String) : Except String String := do
 #guard (expr "array<u32, 2>(a, b,)").toOption.isNone
 #guard (expr "array(a, b)").toOption.isNone
 #guard (expr "vec2<u32>(a, b)").toOption.isNone
-#guard (expr "a < b").toOption.isNone
+#guard (expr "a < b < c").toOption.isNone
 #guard (translationUnit ("fn f(state: ptr<function, array<u32, 2>>) {\n    let a = (*state)[0u];\n" ++
   "    *state = array<u32, 2>(a, a);\n}")).toOption == some [("f",
   "(fn f (params (state (ptr function (array u32 2)))) (ret none) (body " ++

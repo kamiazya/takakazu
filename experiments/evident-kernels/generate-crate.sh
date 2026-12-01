@@ -17,6 +17,9 @@
 #   experiments/xoshiro128-state  src/lib.rs, xoshiro128_state.wgsl, manifest.json
 #     -> src/random/xoshiro128_state.rs, src/shaders/random/xoshiro128_state.wesl,
 #        manifests/random/xoshiro128_state.json
+#   experiments/bounded-u32  src/lib.rs, bounded_u32.wgsl, manifest.json
+#     -> src/random/bounded_u32.rs, src/shaders/random/bounded_u32.wesl,
+#        manifests/random/bounded_u32.json
 #   experiments/crc16          src/lib.rs, crc16_ccitt_false.wgsl, manifest.json
 #     -> src/checksum/crc16_ccitt_false.rs, src/shaders/checksum/crc16_ccitt_false.wesl,
 #        manifests/checksum/crc16_ccitt_false.json
@@ -51,6 +54,7 @@
 #     random/chip_word: `lake exe generate vectors` of experiments/chip-word
 #     random/xoshiro128_output: `lake exe generate vectors` of experiments/xoshiro128-output
 #     random/xoshiro128_state: `lake exe generate vectors` of experiments/xoshiro128-state
+#     random/bounded_u32: `lake exe generate vectors` of experiments/bounded-u32
 #     checksum/crc16_ccitt_false: `lake exe generate vectors` of experiments/crc16
 #   src/<domain>/<model>/link_entry.wesl `lake exe generate entry <domain>/<model>` of this
 #                                        experiment
@@ -86,11 +90,12 @@ bash "$here/../integer-prng/generate-crate.sh" "$tmp/xorshift32"
 bash "$here/../chip-word/generate-crate.sh" "$tmp/chip_word"
 bash "$here/../xoshiro128-output/generate-crate.sh" "$tmp/xoshiro128_output"
 bash "$here/../xoshiro128-state/generate-crate.sh" "$tmp/xoshiro128_state"
+bash "$here/../bounded-u32/generate-crate.sh" "$tmp/bounded_u32"
 bash "$here/../crc16/generate-crate.sh" "$tmp/crc16"
 
 c="$tmp/crate"
 mkdir -p "$c/src/random/xorshift32" "$c/src/random/chip_word" "$c/src/random/xoshiro128_output" \
-  "$c/src/random/xoshiro128_state" \
+  "$c/src/random/xoshiro128_state" "$c/src/random/bounded_u32" \
   "$c/src/checksum/crc16_ccitt_false" \
   "$c/src/shaders/random" "$c/src/shaders/checksum" "$c/manifests/random" "$c/manifests/checksum"
 
@@ -112,6 +117,9 @@ wesl_module "$tmp/xoshiro128_output/xoshiro128_output.wgsl" "$c/src/shaders/rand
 
 cp "$tmp/xoshiro128_state/src/lib.rs" "$c/src/random/xoshiro128_state.rs"
 wesl_module "$tmp/xoshiro128_state/xoshiro128_state.wgsl" "$c/src/shaders/random/xoshiro128_state.wesl"
+
+cp "$tmp/bounded_u32/src/lib.rs" "$c/src/random/bounded_u32.rs"
+wesl_module "$tmp/bounded_u32/bounded_u32.wgsl" "$c/src/shaders/random/bounded_u32.wesl"
 
 cp "$tmp/crc16/src/lib.rs" "$c/src/checksum/crc16_ccitt_false.rs"
 wesl_module "$tmp/crc16/crc16_ccitt_false.wgsl" "$c/src/shaders/checksum/crc16_ccitt_false.wesl"
@@ -203,9 +211,10 @@ RS
 (cd "$here/../chip-word" && lake exe generate vectors) > "$c/src/random/chip_word/vectors.txt"
 (cd "$here/../xoshiro128-output" && lake exe generate vectors) > "$c/src/random/xoshiro128_output/vectors.txt"
 (cd "$here/../xoshiro128-state" && lake exe generate vectors) > "$c/src/random/xoshiro128_state/vectors.txt"
+(cd "$here/../bounded-u32" && lake exe generate vectors) > "$c/src/random/bounded_u32/vectors.txt"
 (cd "$here/../crc16" && lake exe generate vectors) > "$c/src/checksum/crc16_ccitt_false/vectors.txt"
 for m in random/xorshift32 random/chip_word random/xoshiro128_output random/xoshiro128_state \
-  checksum/crc16_ccitt_false; do
+  random/bounded_u32 checksum/crc16_ccitt_false; do
   (cd "$here" && lake exe generate entry "$m") > "$c/src/$m/link_entry.wesl"
 done
 # The manifests: each per-model manifest as the crate ships it (`lake exe generate
@@ -220,6 +229,7 @@ manifest random/xorshift32 "$tmp/xorshift32/manifest.json"
 manifest random/chip_word "$tmp/chip_word/manifest.json"
 manifest random/xoshiro128_output "$tmp/xoshiro128_output/manifest.json"
 manifest random/xoshiro128_state "$tmp/xoshiro128_state/manifest.json"
+manifest random/bounded_u32 "$tmp/bounded_u32/manifest.json"
 manifest checksum/crc16_ccitt_false "$tmp/crc16/manifest.json"
 (cd "$here" && lake exe generate report "$c/manifests") > "$tmp/ASSURANCE.md"
 
@@ -245,6 +255,11 @@ model_tests random/xoshiro128_state random 10 8 \
 //! one line `s0 s1 s2 s3 n0 n1 n2 n3` (decimal) per state, where n0 to n3 are the words of
 //! Xoshiro128State.next of the state s0 to s3, evaluated by compiled Lean.' \
   xoshiro128_next:4:4:4:Array xoshiro128_advance:4:4:4:InPlace
+model_tests random/bounded_u32 random 10 4 \
+  '`lake exe generate vectors` of experiments/bounded-u32: one
+//! line `r bound value accepted` (decimal) per pair of a candidate and a bound, where value
+//! and accepted are the words of BoundedU32.tryWords r bound, evaluated by compiled Lean.' \
+  bounded_u32_try:2:2:2:Array
 model_tests checksum/crc16_ccitt_false checksum 10 3 \
   '`lake exe generate vectors` of experiments/crc16: one
 //! line `magic id crc` (decimal) per input, from Crc16.crcMagicId evaluated by compiled
@@ -256,9 +271,9 @@ cat > "$c/src/lib.rs" <<'RS'
 //! takakazu; do not edit.
 //!
 //! Rust: one module per model, each domain behind the Cargo feature of the same name:
-//! `random::xorshift32`, `random::chip_word`, `random::xoshiro128_output` and
-//! `random::xoshiro128_state` (feature `random`), and `checksum::crc16_ccitt_false` (feature
-//! `checksum`).
+//! `random::xorshift32`, `random::chip_word`, `random::xoshiro128_output`,
+//! `random::xoshiro128_state` and `random::bounded_u32` (feature `random`), and
+//! `checksum::crc16_ccitt_false` (feature `checksum`).
 //!
 //! WESL: the same models as the WESL package `evident_kernels`, one module per model
 //! (`src/shaders/<domain>/<model>.wesl`), whatever the features. Add [`shaders::PACKAGE`]
@@ -319,6 +334,10 @@ mod random_xoshiro128_output_tests;
 #[cfg(test)]
 #[path = "random/xoshiro128_state/tests.rs"]
 mod random_xoshiro128_state_tests;
+
+#[cfg(test)]
+#[path = "random/bounded_u32/tests.rs"]
+mod random_bounded_u32_tests;
 
 #[cfg(test)]
 #[path = "checksum/crc16_ccitt_false/tests.rs"]
@@ -592,6 +611,7 @@ RS
 cat > "$c/src/random.rs" <<'RS'
 //! Random number generation. Generated by takakazu; do not edit.
 
+pub mod bounded_u32;
 pub mod chip_word;
 pub mod xorshift32;
 pub mod xoshiro128_output;

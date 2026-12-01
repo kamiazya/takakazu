@@ -25,7 +25,11 @@ The form keeps what decides the meaning of the function and drops the rest:
   `(index (var S) (lit I))` in Rust (`S[I]`) and `(index (deref (var S)) (lit u32 I))` in
   WGSL (`(*S)[Iu]`), and the last statement `(assign_deref S E)` (`*S = E;`), which stores
   an array;
-* an expression: `(var N)`, `(bin OP A B)` with `OP` one of `xor shl shr add sub mul div`,
+* an expression: `(var N)`, `(bin OP A B)` with `OP` one of `xor shl shr add sub mul div rem`,
+  a choice between two values on a comparison, `(if (cmp OP A B) T F)` in Rust
+  (`if A OP B { T } else { F }`) and `(select (cmp OP A B) T F)` in WGSL
+  (`select(F, T, A OP B)`), with `OP` one of `eq lt` and `T` the value when the comparison
+  holds,
   a conversion to `f32` `(as_f32 E)` (Rust `E as f32`, WGSL `f32(E)`), a Rust method call `(method M R A)` (`R.M(A)`, with `M` one of
   `wrapping_add wrapping_mul rotate_left`), an integer literal `(lit N)` in Rust (printed
   without a suffix) and `(lit u32 N)` in WGSL (printed with the suffix `u`), and a decimal
@@ -42,11 +46,17 @@ open Evidentc
 
 def binOp : Rust.BinOp → String
   | .xor => "xor" | .shl => "shl" | .shr => "shr" | .add => "add" | .sub => "sub" | .mul => "mul"
-  | .div => "div"
+  | .div => "div" | .rem => "rem"
 
 def wgslBinOp : Wgsl.BinOp → String
   | .xor => "xor" | .shl => "shl" | .shr => "shr" | .add => "add" | .sub => "sub" | .mul => "mul"
-  | .div => "div"
+  | .div => "div" | .rem => "rem"
+
+def rustCmpOp : Rust.CmpOp → String
+  | .eq => "eq" | .lt => "lt"
+
+def wgslCmpOp : Wgsl.CmpOp → String
+  | .eq => "eq" | .lt => "lt"
 
 def rustTy : Rust.Ty → String
   | .u32 => "u32" | .f32 => "f32"
@@ -67,6 +77,8 @@ def rustExpr : Rust.Expr → String
   | .bin op a b => s!"(bin {binOp op} {rustExpr a} {rustExpr b})"
   | .method m r a => s!"(method {m.token} {rustExpr r} {rustExpr a})"
   | .asF32 a => s!"(as_f32 {rustExpr a})"
+  | .ifElse op a b t f =>
+    s!"(if (cmp {rustCmpOp op} {rustExpr a} {rustExpr b}) {rustExpr t} {rustExpr f})"
 
 def rustStmt : Rust.Stmt → String
   | .letMut n e => s!"(let_mut {n} {rustExpr e})"
@@ -102,6 +114,8 @@ def wgslExpr : Wgsl.Expr → String
   | .paren a => wgslExpr a
   | .bin op a b => s!"(bin {wgslBinOp op} {wgslExpr a} {wgslExpr b})"
   | .f32Of a => s!"(as_f32 {wgslExpr a})"
+  | .select op a b t f =>
+    s!"(select (cmp {wgslCmpOp op} {wgslExpr a} {wgslExpr b}) {wgslExpr t} {wgslExpr f})"
 
 def wgslStmt : Wgsl.Stmt → String
   | .varDecl n e => s!"(var {n} {wgslExpr e})"
@@ -166,6 +180,7 @@ def kernels : List (Evidentc.Wesl.ModPath × List Printed × List Printed) := [
   (⟨"random", "xoshiro128_state"⟩,
     [ofRustArray Xoshiro128State.nextRust, ofRustInPlace Xoshiro128State.advanceRust],
     [ofWgslArray Xoshiro128State.nextWgsl, ofWgslInPlace Xoshiro128State.advanceWgsl]),
+  (⟨"random", "bounded_u32"⟩, [ofRustArray BoundedU32.tryRust], [ofWgslArray BoundedU32.tryWgsl]),
   (⟨"checksum", "crc16_ccitt_false"⟩, [ofRustU32 Crc16.crcRust], [ofWgslU32 Crc16.crcWgsl])]
 
 -- Every module of the package, with the same WGSL functions as `printedFns`, and a Rust
@@ -177,6 +192,10 @@ def kernels : List (Evidentc.Wesl.ModPath × List Printed × List Printed) := [
 #guard rustInPlaceFn ⟨"f", "s", ["a"], [], [.var "a"]⟩ =
   "(fn f (params (s (ref_mut (array u32 1)))) (ret none) (body (let a (index (var s) (lit 0))) " ++
   "(assign_deref s (array (var a)))) (result none))"
+#guard rustExpr (.bin .rem (.var "r") (.ifElse .eq (.var "b") (.lit 0) (.lit 1) (.var "b"))) =
+  "(bin rem (var r) (if (cmp eq (var b) (lit 0)) (lit 1) (var b)))"
+#guard wgslExpr (.bin .rem (.var "r") (.select .eq (.var "b") (.lit 0) (.lit 1) (.var "b"))) =
+  "(bin rem (var r) (select (cmp eq (var b) (lit u32 0)) (lit u32 1) (var b)))"
 #guard wgslArrayFn ⟨"g", ["a"], [], [.var "a", .lit 3]⟩ =
   "(fn g (params (a u32)) (ret (array u32 2)) (body) (result (array u32 2 (var a) (lit u32 3))))"
 

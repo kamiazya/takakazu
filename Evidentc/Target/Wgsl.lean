@@ -8,8 +8,9 @@ A typed target for generators that emit WGSL (or WESL that uses no WESL-only syn
 The AST covers two small subsets of WGSL. The `u32` subset: a function with one `u32`
 parameter and a `u32` result (`FnDef`), or with any number of `u32` parameters and a `u32`
 result (`U32FnDef`), function-scope `var` declarations with an initializer,
-assignments `x = e;`, the binary operators `^`, `<<`, `>>`, `+` and `*`, variables and
-`u32` literals such as `13u`, and a final `return e;`. The `f32` subset: a function with
+assignments `x = e;`, the binary operators `^`, `<<`, `>>`, `+`, `*` and `%`, the built-in
+function `select(f, t, a == b)` and `select(f, t, a < b)`, variables and `u32` literals such
+as `13u`, and a final `return e;`. The `f32` subset: a function with
 `u32` and `f32` parameters and an `f32` result (`F32FnDef`), whose body is `u32` statements as
 above followed by `f32` value declarations `let x: f32 = e;`, and whose `return e;` and
 declaration initializers are built from the binary operators `+`, `-`, `*` and `/`, the `f32`
@@ -34,6 +35,24 @@ Candidate Recommendation Draft, 28 November 2026,
 <https://www.w3.org/TR/2026/CRD-WGSL-20261128/>, not proven here):
 
 * `a ^ b` on `u32` is bitwise exclusive or (§ 8.10 Bit Expressions);
+* `a % b` on `u32` is the remainder of unsigned division when `b` is not `0` (§ 8.8
+  Arithmetic Expressions: "the integer r such that e1 = q × e2 + r, where q is an integer and
+  0 ≤ r < e2"). When `b` is `0`, it is a shader-creation error if `b` is a const-expression,
+  a pipeline-creation error if `b` is an override-expression, and `0` otherwise (§ 8.8). The
+  semantics gives `%` by zero no value, which for a run-time divisor is stricter than WGSL,
+  never more permissive. It cannot overflow, so a `%` of two const-expressions is given a
+  value (its divisor is then a non-zero constant whenever it has one);
+* `a == b` and `a < b` on `u32` are `bool` values: equality and the unsigned order (§ 8.9
+  Comparison Expressions);
+* `select(f, t, c)` is `t` when the `bool` `c` is true, and `f` otherwise (§ 17.3.3 select:
+  "Returns t when cond is true, and f otherwise"; the value when the condition holds is the
+  second argument, not the first as in a C conditional expression). It is a function call,
+  so its three arguments are evaluated, from left to right (§ 11.2 Function Calls), and
+  there is no branch; the semantics evaluates all of them and gives no value when one has
+  none. The condition is printed as a comparison of two `u32` expressions. A `select` reads a
+  variable, and so is not a const-expression, when one of its arguments does (§ 8.1.1: a
+  const-expression has only identifiers that resolve to const-declarations or
+  const-functions, and `select` is a const-function);
 * `a + b` and `a * b` on `u32` are addition and multiplication (§ 8.8 Arithmetic
   Expressions) modulo `2^32`: "Expressions on concrete integer types that overflow
   produce a result that is modulo 2^bitwidth" (§ 6.2.3 Integer Types);
@@ -141,7 +160,8 @@ are evaluated as in the `u32` subset, and the `f32` parameters are kept apart, i
   where a second declaration of a name, or one of the name of a parameter, is rejected
   (naga 30.0.2 reports a redefinition), which the semantics does not model (lowerings avoid
   it);
-* the `u32` constructs (`^`, `<<`, `>>` and `u32` literals) are not given an `f32` value.
+* the `u32` constructs (`^`, `<<`, `>>`, `%`, `select` and `u32` literals) are not given an
+  `f32` value.
 
 The semantics is an idealization of WGSL: WGSL allows an implementation results that are
 not `ops` of the operands for any single `ops`. With `ops = Binary32.rne` (IEEE 754 binary32,
@@ -215,6 +235,16 @@ inductive BinOp where
   | mul
   /-- `/`, given a value on `f32` only. -/
   | div
+  /-- `%`, given a value on `u32` only. -/
+  | rem
+  deriving Repr, DecidableEq
+
+/-- A comparison operator on `u32`, which gives a `bool`. -/
+inductive CmpOp where
+  /-- `==` -/
+  | eq
+  /-- `<` -/
+  | lt
   deriving Repr, DecidableEq
 
 inductive Expr where
@@ -230,6 +260,8 @@ inductive Expr where
   | bin (op : BinOp) (lhs rhs : Expr)
   /-- `f32(e)`, the conversion of a `u32` value. -/
   | f32Of (e : Expr)
+  /-- `select(f, t, a op b)`: `t` if `a op b`, otherwise `f`. -/
+  | select (op : CmpOp) (a b t f : Expr)
   deriving Repr, DecidableEq
 
 inductive Stmt where
@@ -311,7 +343,12 @@ def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .shr, a, b => if b.toNat < 32 then some (a >>> b.toNat) else none
   | .add, a, b => some (a + b)
   | .mul, a, b => some (a * b)
+  | .rem, a, b => if b = 0 then none else some (a % b)
   | .sub, _, _ | .div, _, _ => none
+
+def CmpOp.apply : CmpOp → BitVec 32 → BitVec 32 → Bool
+  | .eq, a, b => a == b
+  | .lt, a, b => a.ult b
 
 /-- `+`, `-`, `*` and `/`, which can overflow (`+` and `*` on `u32`, all four on `f32`). -/
 def BinOp.canOverflow : BinOp → Bool
@@ -325,6 +362,7 @@ def Expr.hasVar : Expr → Bool
   | .paren a => a.hasVar
   | .bin _ a b => a.hasVar || b.hasVar
   | .f32Of a => a.hasVar
+  | .select _ a b t f => a.hasVar || b.hasVar || t.hasVar || f.hasVar
 
 /-- No `+`, `-`, `*` or `/` in the expression is a const-expression: each has an operand that reads a
 variable. A `u32` overflow can then only happen at run time, where it wraps, and an `f32`
@@ -334,6 +372,7 @@ def Expr.noConstArith : Expr → Bool
   | .paren a => a.noConstArith
   | .bin op a b => (!op.canOverflow || a.hasVar || b.hasVar) && a.noConstArith && b.noConstArith
   | .f32Of a => a.noConstArith
+  | .select _ a b t f => a.noConstArith && b.noConstArith && t.noConstArith && f.noConstArith
 
 def Stmt.expr : Stmt → Expr
   | .varDecl _ e | .assign _ e => e
@@ -356,6 +395,12 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
     if op.canOverflow && !a.hasVar && !b.hasVar then none
     else do op.apply (← a.eval env) (← b.eval env)
   | .f32Of _ => none
+  | .select op a b t f => do
+    let x ← a.eval env
+    let y ← b.eval env
+    let vt ← t.eval env
+    let vf ← f.eval env
+    pure (if op.apply x y then vt else vf)
 
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .varDecl n e => do pure ((n, true, ← e.eval env) :: env)
@@ -449,6 +494,7 @@ def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
       | .div => do pure (ops.div (← a.evalF32 env fenv) (← b.evalF32 env fenv))
       | _ => none
   | .f32Of a => do pure (ops.ofU32 (← a.eval env))
+  | .select _ _ _ _ _ => none
 
 /-- The environments at the start of the body: each `u32` parameter bound, not assignable,
 to its argument (`.inl`), and each `f32` parameter to its argument (`.inr`). An argument of
@@ -510,6 +556,7 @@ def inPlaceFnTemplate : String :=
 def addressSpace : String := "function"
 def loadTemplate : String := "let $name = (*$state)[$index];"
 def storeTemplate : String := "*$state = $value;"
+def selectTemplate : String := "select($if_false, $if_true, $lhs $op $rhs)"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
@@ -519,6 +566,11 @@ def BinOp.token : BinOp → String
   | .sub => "-"
   | .mul => "*"
   | .div => "/"
+  | .rem => "%"
+
+def CmpOp.token : CmpOp → String
+  | .eq => "=="
+  | .lt => "<"
 
 def Ty.token : Ty → String
   | .u32 => "u32"
@@ -530,12 +582,15 @@ def Ty.literalSuffix : Ty → String
   | .u32 => "u"
   | .f32 => "f"
 
-def allBinOps : List BinOp := [.xor, .shl, .shr, .add, .sub, .mul, .div]
+def allBinOps : List BinOp := [.xor, .shl, .shr, .add, .sub, .mul, .div, .rem]
 example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide
+def allCmpOps : List CmpOp := [.eq, .lt]
+example : ∀ o : CmpOp, o ∈ allCmpOps := by intro o; cases o <;> decide
 def allTys : List Ty := [.u32, .f32]
 example : ∀ t : Ty, t ∈ allTys := by intro t; cases t <;> decide
 
-/-- An operand of a binary operator: compound operands are parenthesized. -/
+/-- An operand of a binary operator or of a comparison: compound operands (binary
+operations) are parenthesized. A `select` is a call expression, which needs none. -/
 def Expr.print : Expr → String
   | .var n => n
   | .lit n => fill litTemplate [("digits", toString n), ("suffix", Ty.u32.literalSuffix)]
@@ -550,6 +605,13 @@ def Expr.print : Expr → String
       | _ => s
     fill binTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print)]
   | .f32Of a => fill f32OfTemplate [("expr", a.print)]
+  | .select op a b t f =>
+    let operand (e : Expr) (s : String) : String :=
+      match e with
+      | .bin .. => fill parenTemplate [("expr", s)]
+      | _ => s
+    fill selectTemplate [("if_false", f.print), ("if_true", t.print), ("lhs", operand a a.print),
+      ("op", op.token), ("rhs", operand b b.print)]
 
 def Stmt.print : Stmt → String
   | .varDecl n e => fill varDeclTemplate [("name", n), ("init", e.print)]
@@ -675,5 +737,22 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (InPlaceFnDef.mk "f" "state" ["state"] [] [.var "state"]).run [5] = none
 #guard (InPlaceFnDef.mk "f" "state" ["a"] [.varDecl "a" (.var "a")] [.var "a"]).run [5] = none
 #guard (InPlaceFnDef.mk "f" "state" ["a"] [] [.bin .add (.lit 1) (.lit 2)]).noConstArith = false
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 7] = some 2
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 0] = none
+#guard (U32FnDef.mk "f" ["a"] [] (.bin .rem (.lit 7) (.lit 4))).eval [0] = some 3
+#guard (Expr.bin .rem (.var "r") (.select .eq (.var "b") (.lit 0) (.lit 1) (.var "b"))).print =
+  "r % select(b, 1u, b == 0u)"
+#guard (Expr.select .lt (.bin .xor (.var "a") (.var "b")) (.var "t") (.lit 0) (.lit 1)).print =
+  "select(1u, 0u, (a ^ b) < t)"
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.select .lt (.var "a") (.var "b") (.lit 1) (.lit 0))).eval
+  [0xFFFFFFFF, 1] = some 0
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.select .eq (.var "a") (.var "b") (.var "a") (.lit 9))).eval
+  [3, 3] = some 3
+-- All three arguments of `select` are evaluated.
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.select .eq (.var "b") (.lit 0) (.lit 1)
+  (.bin .rem (.var "a") (.var "b")))).eval [5, 0] = none
+-- A `select` whose condition reads a variable is not a const-expression.
+#guard (U32FnDef.mk "f" ["a"] [] (.bin .add (.select .lt (.var "a") (.lit 2) (.lit 1) (.lit 0)) (.lit 1))).eval
+  [1] = some 2
 
 end Evidentc.Wgsl

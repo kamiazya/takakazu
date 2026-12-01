@@ -14,9 +14,13 @@ fn NAME(p1: u32, p2: u32) -> u32 {
 }
 ```
 
-`^`, `<<`, `>>`, `+` and `*` map to the same WGSL operator (on `u32`, `+` and `*` wrap),
-a literal to a `u32` literal such as `65535u`, and a shift amount `k` to the `u32`
-literal `ku`. WGSL has no rotation operator; a rotation of `a` left by `k` becomes
+`^`, `<<`, `>>`, `+`, `*` and `%` map to the same WGSL operator (on `u32`, `+` and `*`
+wrap), a literal to a `u32` literal such as `65535u`, and a shift amount `k` to the `u32`
+literal `ku`. `select op a b t f` maps to the built-in function call `select(f, t, a op b)`,
+whose second argument is the value when the condition holds (§ 17.3.3 select of the WGSL
+specification); the checked lowering requires the divisor of every `%` to be non-zero
+(`Ir.Expr.nonZero`), so no `%` by zero, which WGSL makes a shader-creation error for a
+constant divisor and `0` otherwise, arises. WGSL has no rotation operator; a rotation of `a` left by `k` becomes
 `(a << ku) ^ (a >> (32 - k)u)`, which equals it when `0 < k < 32`
 (`Ir.rotateLeft_eq_xor`). The checked lowering also requires the left operand of every
 shift, rotation, `+` and `*` to read a variable, so none of them is a const-expression
@@ -95,6 +99,14 @@ reassociation and fusion, literals), see `Evidentc.Wgsl`.
 
 namespace Evidentc
 
+def Ir.CmpOp.toWgsl : Ir.CmpOp → Wgsl.CmpOp
+  | .eq => .eq
+  | .lt => .lt
+
+theorem Ir.CmpOp.apply_toWgsl (op : Ir.CmpOp) (x y : BitVec 32) :
+    op.toWgsl.apply x y = op.apply x y := by
+  cases op <;> rfl
+
 def Ir.Expr.toWgsl : Ir.Expr → Wgsl.Expr
   | .var n => .var n
   | .lit v => .lit v.toNat
@@ -104,6 +116,8 @@ def Ir.Expr.toWgsl : Ir.Expr → Wgsl.Expr
   | .add a b => .bin .add a.toWgsl b.toWgsl
   | .mul a b => .bin .mul a.toWgsl b.toWgsl
   | .rotl a k => .bin .xor (.bin .shl a.toWgsl (.lit k)) (.bin .shr a.toWgsl (.lit (32 - k)))
+  | .rem a b => .bin .rem a.toWgsl b.toWgsl
+  | .select op a b t f => .select op.toWgsl a.toWgsl b.toWgsl t.toWgsl f.toWgsl
 
 def Ir.Stmt.toWgsl : Ir.Stmt → Wgsl.Stmt
   | .decl n e => .varDecl n e.toWgsl
@@ -131,15 +145,25 @@ theorem Ir.set_toWgsl (env : Wgsl.Env) (n : String) (w : BitVec 32) :
     obtain ⟨m, mu, v⟩ := b
     simp only [Wgsl.Env.set, Ir.Env.set, ih]
 
-theorem Ir.Expr.hasVar_toWgsl : ∀ e : Ir.Expr, e.toWgsl.hasVar = e.hasVar
-  | .var _ | .lit _ => rfl
-  | .xor a b | .add a b | .mul a b => by
-    simp only [Ir.Expr.toWgsl, Wgsl.Expr.hasVar, Ir.Expr.hasVar, a.hasVar_toWgsl, b.hasVar_toWgsl]
-  | .shl a _ | .shr a _ => by
-    simp only [Ir.Expr.toWgsl, Wgsl.Expr.hasVar, Ir.Expr.hasVar, a.hasVar_toWgsl, Bool.or_false]
-  | .rotl a _ => by
-    simp only [Ir.Expr.toWgsl, Wgsl.Expr.hasVar, Ir.Expr.hasVar, a.hasVar_toWgsl, Bool.or_false,
-      Bool.or_self]
+/-- An expression that reads a variable in the IR's sense reads one in WGSL. The converse
+fails for a `select` whose comparison alone reads a variable: it is not a const-expression in
+WGSL, but `Ir.Expr.hasVar`, which is also about Rust types, does not count it. -/
+theorem Ir.Expr.hasVar_toWgsl : ∀ e : Ir.Expr, e.hasVar = true → e.toWgsl.hasVar = true
+  | .var _, _ => rfl
+  | .lit _, h => by simp [Ir.Expr.hasVar] at h
+  | .xor a b, h | .add a b, h | .mul a b, h | .rem a b, h => by
+    simp only [Ir.Expr.hasVar, Bool.or_eq_true] at h
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.hasVar, Bool.or_eq_true]
+    exact h.imp a.hasVar_toWgsl b.hasVar_toWgsl
+  | .shl a _, h | .shr a _, h | .rotl a _, h => by
+    simp only [Ir.Expr.hasVar] at h
+    simp [Ir.Expr.toWgsl, Wgsl.Expr.hasVar, a.hasVar_toWgsl h]
+  | .select _ _ _ t f, h => by
+    simp only [Ir.Expr.hasVar, Bool.or_eq_true] at h
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.hasVar, Bool.or_eq_true]
+    rcases h with ht | hf
+    · exact Or.inl (Or.inr (t.hasVar_toWgsl ht))
+    · exact Or.inr (f.hasVar_toWgsl hf)
 
 theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
     ∀ e : Ir.Expr, e.checked = true → Wgsl.Expr.eval env e.toWgsl = Ir.Expr.eval env e
@@ -179,13 +203,13 @@ theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
       rw [Ir.shiftAmount k h.1.1, if_pos h.1.1]
   | .add a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
-    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, a.hasVar_toWgsl, h.1.1, Bool.not_true,
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, a.hasVar_toWgsl h.1.1, Bool.not_true,
       Bool.and_false, Bool.false_and, Bool.false_eq_true, if_false, Ir.Expr.eval,
       a.toWgsl_eval env h.1.2, b.toWgsl_eval env h.2, Wgsl.BinOp.apply]
     rfl
   | .mul a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
-    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, a.hasVar_toWgsl, h.1.1, Bool.not_true,
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, a.hasVar_toWgsl h.1.1, Bool.not_true,
       Bool.and_false, Bool.false_and, Bool.false_eq_true, if_false, Ir.Expr.eval,
       a.toWgsl_eval env h.1.2, b.toWgsl_eval env h.2, Wgsl.BinOp.apply]
     rfl
@@ -206,6 +230,24 @@ theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
       simp only [Wgsl.BinOp.apply, Ir.shiftAmount k h.1.1.2, Ir.shiftAmount (32 - k) hs,
         if_pos h.1.1.2, if_pos hs, Option.bind_eq_bind, Option.some_bind,
         Ir.rotateLeft_eq_xor x k h.1.1.2]
+  | .rem a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, Wgsl.BinOp.canOverflow, Bool.false_and,
+      Bool.false_eq_true, if_false, Ir.Expr.eval, a.toWgsl_eval env h.1.2, b.toWgsl_eval env h.2]
+    cases ha : Ir.Expr.eval env a with
+    | none => rfl
+    | some x =>
+      cases hb : Ir.Expr.eval env b with
+      | none => rfl
+      | some y =>
+        have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y h.1.1 hb
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        rw [if_neg hy]
+  | .select op a b t f, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, Ir.Expr.eval, a.toWgsl_eval env h.1.1.1,
+      b.toWgsl_eval env h.1.1.2, t.toWgsl_eval env h.1.2, f.toWgsl_eval env h.2,
+      Ir.CmpOp.apply_toWgsl]
 
 theorem Ir.Stmt.toWgsl_exec (env : Ir.Env) (s : Ir.Stmt) (h : s.expr.checked = true) :
     Wgsl.Stmt.exec env s.toWgsl = Ir.Stmt.exec env s := by
@@ -231,7 +273,7 @@ theorem Ir.execStmts_toWgsl (ss : List Ir.Stmt) (h : ∀ s ∈ ss, s.expr.checke
 IR program returns. -/
 theorem Ir.Program.toWgsl_eval (name : String) (p : Ir.Program) (h : p.checked = true)
     (args : List (BitVec 32)) : (p.toWgsl name).eval args = p.eval args := by
-  simp only [Ir.Program.checked, Bool.and_eq_true, List.all_eq_true] at h
+  have h := Ir.Program.checked_parts h
   simp only [Wgsl.U32FnDef.eval, Ir.Program.eval, Ir.Program.toWgsl]
   split
   · show (Wgsl.execStmts (Ir.paramEnv p.params args) _ >>= _) = _
@@ -256,20 +298,30 @@ theorem Ir.Expr.toWgsl_noConstArith :
       Bool.true_or, Bool.true_and, a.toWgsl_noConstArith h.2, Bool.and_true]
   | .add a b, h | .mul a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
-    simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, a.hasVar_toWgsl, h.1.1, Bool.or_true,
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, a.hasVar_toWgsl h.1.1, Bool.or_true,
       Bool.true_or, Bool.true_and, a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2,
       Bool.and_self]
   | .rotl a _, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
     simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false,
       Bool.true_or, Bool.true_and, a.toWgsl_noConstArith h.2, Bool.and_true]
+  | .rem a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false,
+      Bool.true_or, Bool.true_and, a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2,
+      Bool.and_self]
+  | .select _ a b t f, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, a.toWgsl_noConstArith h.1.1.1,
+      b.toWgsl_noConstArith h.1.1.2, t.toWgsl_noConstArith h.1.2, f.toWgsl_noConstArith h.2,
+      Bool.and_self]
 
 /-- In the WGSL AST lowered from a checked program, no `+` or `*` is a const-expression, so
 no overflow of a const-expression can arise: each `+` and `*` has an operand that reads a
 variable (a parameter or a `var`), and wraps at run time. -/
 theorem Ir.Program.toWgsl_noConstArith (name : String) (p : Ir.Program) (h : p.checked = true) :
     (p.toWgsl name).noConstArith = true := by
-  simp only [Ir.Program.checked, Bool.and_eq_true, List.all_eq_true] at h
+  have h := Ir.Program.checked_parts h
   simp only [Wgsl.U32FnDef.noConstArith, Ir.Program.toWgsl, Bool.and_eq_true, List.all_eq_true,
     List.mem_map]
   refine ⟨?_, p.result.toWgsl_noConstArith h.2⟩
@@ -530,13 +582,17 @@ def Ir.F32Program.toWgsl (name : String) (p : Ir.F32Program) : Wgsl.F32FnDef whe
   lets := p.decls.map fun (n, e) => (n, e.toWgsl)
   result := p.result.toWgsl
 
-theorem Ir.FExpr.hasVar_toWgsl : ∀ e : Ir.FExpr, e.toWgsl.hasVar = e.hasVar
-  | .var _ | .lit _ _ => rfl
-  | .add a b | .sub a b | .mul a b | .div a b => by
-    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, Ir.FExpr.hasVar, a.hasVar_toWgsl,
-      b.hasVar_toWgsl]
-  | .ofU32 a => by
-    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, Ir.FExpr.hasVar, a.hasVar_toWgsl]
+/-- An `f32` expression that reads a variable in the IR's sense reads one in WGSL. -/
+theorem Ir.FExpr.hasVar_toWgsl : ∀ e : Ir.FExpr, e.hasVar = true → e.toWgsl.hasVar = true
+  | .var _, _ => rfl
+  | .lit _ _, h => by simp [Ir.FExpr.hasVar] at h
+  | .add a b, h | .sub a b, h | .mul a b, h | .div a b, h => by
+    simp only [Ir.FExpr.hasVar, Bool.or_eq_true] at h
+    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, Bool.or_eq_true]
+    exact h.imp a.hasVar_toWgsl b.hasVar_toWgsl
+  | .ofU32 a, h => by
+    simp only [Ir.FExpr.hasVar] at h
+    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, a.hasVar_toWgsl h]
 
 theorem Ir.FExpr.toWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     (fenv : List (String × F)) :
@@ -548,12 +604,12 @@ theorem Ir.FExpr.toWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, h, if_true, Ir.FExpr.evalWith]
   | .add a b, h | .sub a b, h | .mul a b, h | .div a b, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, Bool.or_eq_true] at h
-    have hv : (!a.hasVar && !b.hasVar) = false := by
+    have hv : (!a.toWgsl.hasVar && !b.toWgsl.hasVar) = false := by
       cases h.1.1 with
-      | inl ha => simp [ha]
-      | inr hb => simp [hb]
-    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, Wgsl.Expr.hasVar, a.hasVar_toWgsl,
-      b.hasVar_toWgsl, hv, Bool.false_eq_true, if_false, Ir.FExpr.evalWith,
+      | inl ha => simp [a.hasVar_toWgsl ha]
+      | inr hb => simp [b.hasVar_toWgsl hb]
+    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, Wgsl.Expr.hasVar, hv, Bool.false_eq_true,
+      if_false, Ir.FExpr.evalWith,
       a.toWgsl_evalF32 ops env fenv h.1.2, b.toWgsl_evalF32 ops env fenv h.2]
   | .ofU32 a, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
@@ -631,8 +687,8 @@ theorem Ir.FExpr.toWgsl_noConstArith :
   | .add a b, h | .sub a b, h | .mul a b, h | .div a b, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, Bool.or_eq_true] at h
     have hv : (a.toWgsl.paren.hasVar || b.toWgsl.paren.hasVar) = true := by
-      simp only [Wgsl.Expr.hasVar, a.hasVar_toWgsl, b.hasVar_toWgsl, Bool.or_eq_true]
-      exact h.1.1
+      simp only [Wgsl.Expr.hasVar, Bool.or_eq_true]
+      exact h.1.1.imp a.hasVar_toWgsl b.hasVar_toWgsl
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.noConstArith, Bool.or_assoc, hv, Bool.or_true,
       Bool.true_and, a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2, Bool.and_self]
   | .ofU32 a, h => by
