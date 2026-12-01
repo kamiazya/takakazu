@@ -20,6 +20,12 @@ import Binary32Real
 #print axioms Binary32Real.Expr.allowed_rne
 #print axioms Binary32Real.rneAllowed_within
 #print axioms Binary32Real.Expr.allowed_rel
+#print axioms Binary32Real.Expr.allowed_subst
+#print axioms Binary32Real.Expr.AllowedLet.subst
+#print axioms Binary32Real.Expr.evalF32_subst
+#print axioms Binary32Real.Expr.evalReal_subst
+#print axioms Binary32Real.Expr.ofIr_evalWith
+#print axioms Binary32Real.ofIrProgram_evalWith_let
 #print axioms Binary32Real.Expr.safeOn_spec
 #print axioms Binary32Real.Expr.allowed_error_on
 #print axioms Binary32Real.Expr.rne_error_on

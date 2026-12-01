@@ -48,8 +48,9 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Ir` (namespace `Evidentc.Ir`): a straight-line IR over several `u32`
   variables (`^`, `<<` and `>>` by constants, wrapping `+` and `*`, rotations), its
   `BitVec 32` semantics, and `Ir.Program.checked`; and programs with an `f32` result
-  (`Ir.F32Program`: `f32` `+`, `-`, `*`, `/`, decimal literals and the conversion from
-  `u32`), whose semantics is `Binary32.rne`, with `Ir.F32Program.checked`;
+  (`Ir.F32Program`: `f32` `+`, `-`, `*`, `/`, decimal literals, the conversion from
+  `u32`, and `f32` declarations, each evaluated once), whose semantics is `Binary32.rne`,
+  with `Ir.F32Program.checked`;
 * `Evidentc.Ir.RustLower` and `Evidentc.Ir.WgslLower`: its lowerings to the Rust and WGSL
   ASTs, proven to preserve the value of every checked program on every list of arguments
   (`Ir.Program.toRust_eval`, `Ir.Program.toWgsl_eval`, and for `f32` programs, over every

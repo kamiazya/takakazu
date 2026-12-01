@@ -11,9 +11,10 @@ assignments `x = e` and compound assignments such as `x ^= e`, the binary operat
 `<<` and `>>`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
 `a.rotate_left(b)`, variables and integer literals, and a tail expression. The `f32` subset: a function with
 `u32` and `f32` parameters and an `f32` result (`F32FnDef`), whose body is `u32` statements as
-above and whose tail expression is built from the binary operators `+`, `-`, `*` and `/`, the
-`f32` parameters, decimal literals such as `1000.0`, the conversion `e as f32` of a `u32`
-expression, and parentheses. It grows only when a generator needs more.
+above followed by immutable `f32` bindings `let x: f32 = e;`, and whose tail expression and
+binding initializers are built from the binary operators `+`, `-`, `*` and `/`, the `f32`
+parameters and bindings, decimal literals such as `1000.0`, the conversion `e as f32` of a
+`u32` expression, and parentheses. It grows only when a generator needs more.
 Lowerings from a model to this AST, and the proofs that they preserve the model's
 meaning, belong to the generator that defines the model.
 
@@ -82,6 +83,12 @@ in a list of (name, value). What the semantics assumes about Rust (not proven he
   than `f64`; every operand of `f32` operators is `f32` in this subset, so rustc infers `f32`;
 * `(e)` denotes `e`, and reading an `f32` variable reads the innermost `f32` binding with
   that name;
+* `let x: f32 = e;` evaluates `e` once and binds `x`, immutably, to its value; the later
+  bindings and the tail expression read that value. The bindings come after the `u32`
+  statements, so their initializers read the `u32` variables as the statements leave them.
+  The semantics keeps `u32` and `f32` variables apart; in Rust they share one scope, so a
+  binding with the name of a `u32` variable would shadow it, which the semantics does not
+  model (lowerings avoid it);
 * the `u32` constructs (`^`, `<<`, `>>`, the method calls and integer literals) are not
   given an `f32` value.
 
@@ -175,12 +182,14 @@ structure U32FnDef where
   result : Expr
   deriving Repr, DecidableEq
 
-/-- `pub fn name(p1: T1, p2: T2, ...) -> f32 { body; result }`: parameters of type `u32` or
-`f32`, `u32` statements, and an `f32` result; the body may be empty. -/
+/-- `pub fn name(p1: T1, p2: T2, ...) -> f32 { body; lets; result }`: parameters of type
+`u32` or `f32`, `u32` statements, `f32` bindings `let x: f32 = e;` (`lets`, as pairs
+`(x, e)`), and an `f32` result; the body and the bindings may be empty. -/
 structure F32FnDef where
   name : String
   params : List (String × Ty)
   body : List Stmt
+  lets : List (String × Expr)
   result : Expr
   deriving Repr, DecidableEq
 
@@ -298,12 +307,19 @@ def bindParams : List (String × Ty) → List (BitVec 32 ⊕ F) → Option (Env 
     pure (env, (n, x) :: fenv)
   | _, _ => none
 
+/-- Run the bindings `let x: f32 = e;`: each initializer is evaluated once, and its value is
+bound in front of `fenv`. -/
+def execLets (env : Env) : List (String × Expr) → List (String × F) → Option (List (String × F))
+  | [], fenv => some fenv
+  | (n, e) :: ls, fenv => do execLets env ls ((n, ← e.evalF32 ops env fenv) :: fenv)
+
 /-- The value `f(args)` returns; `none` if the parameter names are not distinct, or the
 arguments do not match the parameters in number and type. -/
 def F32FnDef.evalF32 (f : F32FnDef) (args : List (BitVec 32 ⊕ F)) : Option F :=
   if (f.params.map (·.1)).Nodup then do
     let (env, fenv) ← bindParams f.params args
     let env ← execStmts env f.body
+    let fenv ← execLets ops env f.lets fenv
     f.result.evalF32 ops env fenv
   else none
 
@@ -319,6 +335,7 @@ def fnTemplate : String :=
   "pub fn $fn_name($param_name: $param_type) -> $return_type {\n$body    $result\n}"
 def stmtLineTemplate : String := "    $stmt"
 def letMutTemplate : String := "let mut $name = $init;"
+def letF32Template : String := "let $name: $type = $init;"
 def opAssignTemplate : String := "$name $op= $rhs;"
 def assignTemplate : String := "$name = $rhs;"
 def u32FnTemplate : String := "pub fn $fn_name($params) -> $return_type {\n$body    $result\n}"
@@ -404,9 +421,12 @@ def U32FnDef.print (f : U32FnDef) : String :=
 def F32FnDef.print (f : F32FnDef) : String :=
   let params := f.params.map fun (p, t) =>
     fill paramTemplate [("param_name", p), ("param_type", t.token)]
+  let line (s : String) : String := fill stmtLineTemplate [("stmt", s)] ++ "\n"
+  let lets := f.lets.map fun (n, e) =>
+    fill letF32Template [("name", n), ("type", Ty.f32.token), ("init", e.print)]
   fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
     ("return_type", Ty.f32.token),
-    ("body", String.join (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)] ++ "\n")),
+    ("body", String.join (f.body.map fun s => line s.print) ++ String.join (lets.map line)),
     ("result", f.result.print)]
 
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3)"
@@ -430,12 +450,21 @@ def F32FnDef.print (f : F32FnDef) : String :=
 #guard (U32FnDef.mk "f" ["a"] [] (.method .wrappingAdd (.lit 5) (.var "a"))).eval [3] = none
 #guard (U32FnDef.mk "f" ["a", "b"] [.assign "a" (.var "b")] (.var "a")).eval [1, 2] = none
 
-#guard (F32FnDef.mk "f" [("x", .u32), ("y", .f32)] [.letMut "z" (.var "x")]
+#guard (F32FnDef.mk "f" [("x", .u32), ("y", .f32)] [.letMut "z" (.var "x")] []
   (.bin .add (.asF32 (.bin .shr (.var "z") (.lit 8))) (.paren (.var "y")))).print =
   "pub fn f(x: u32, y: f32) -> f32 {\n    let mut z = x;\n    (z >> 8) as f32 + (y)\n}"
-#guard (F32FnDef.mk "f" [("x", .u32)] [] (.bin .mul (.asF32 (.var "x")) (.f32Lit 5 1))).evalF32
+#guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.bin .mul (.asF32 (.var "x")) (.f32Lit 5 1))).evalF32
   Binary32.rne [.inl 3] = some 0x3FC00000
-#guard (F32FnDef.mk "f" [("x", .u32)] [] (.asF32 (.lit 3))).evalF32 Binary32.rne [.inl 3] = none
-#guard (F32FnDef.mk "f" [("x", .u32)] [] (.asF32 (.var "x"))).evalF32 Binary32.rne [.inr 3] = none
+#guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.asF32 (.lit 3))).evalF32 Binary32.rne [.inl 3] = none
+#guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.asF32 (.var "x"))).evalF32 Binary32.rne [.inr 3] = none
+#guard (F32FnDef.mk "f" [("w", .f32)] [] [("x", .bin .div (.paren (.var "w")) (.paren (.f32Lit 10000 1)))]
+  (.bin .mul (.paren (.var "x")) (.paren (.var "x")))).print =
+  "pub fn f(w: f32) -> f32 {\n    let x: f32 = (w) / (1000.0);\n    (x) * (x)\n}"
+#guard (F32FnDef.mk "f" [("w", .f32)] [] [("x", .bin .div (.paren (.var "w")) (.paren (.f32Lit 10000 1)))]
+  (.bin .mul (.paren (.var "x")) (.paren (.var "x")))).evalF32 Binary32.rne [.inr 0x447A0000] =
+  some 0x3F800000
+-- A binding cannot read a later one.
+#guard (F32FnDef.mk "f" [("w", .f32)] [] [("y", .var "x"), ("x", .var "w")] (.var "y")).evalF32
+  Binary32.rne [.inr 0x447A0000] = none
 
 end Evidentc.Rust

@@ -40,6 +40,11 @@ example := @DeriveRayleigh.sky_f32_error
 example := @DeriveRayleigh.sky_rne_bound_lt
 example := @DeriveRayleigh.sky_wgsl_error
 example := @DeriveRayleigh.sky_cpu_gpu
+example := @DeriveRayleigh.skyProgram_eq
+example := @DeriveRayleigh.sky_wgsl_error_shared
+example := @DeriveRayleigh.sky_cpu_gpu_shared
+example := @DeriveRayleigh.skyProgram_ofIr
+example := @Binary32Real.Expr.AllowedLet.subst
 
 def claims : List Claim := [
   ⟨"real_model_equivalence", .proven, "DeriveRayleigh.sky_equiv",
@@ -49,7 +54,7 @@ def claims : List Claim := [
   ⟨"lowering_preserves_real_semantics", .proven, "DeriveRayleigh.sky_lower_real",
     "read over ℝ without rounding, the emitted expression equals k/λ^4 with λ = nm/1000, k = 0.00124062"⟩,
   ⟨"ir_denotes_f32_expression_rne", .proven, "DeriveRayleigh.sky_ir_eval",
-    "the f32 expression is translated to an f32 program of the shared IR (Evidentc.Ir.F32Program), whose semantics (Evidentc.Ir.F32Program.eval) is IEEE 754 binary32 with round-to-nearest-even on bit patterns (Evidentc.Binary32.rne); on every input bit pattern it returns the f32 expression read in Evidentc.Binary32.rne, one rounding per literal and per operation"⟩,
+    "the f32 expression is translated to an f32 program of the shared IR (Evidentc.Ir.F32Program), whose semantics (Evidentc.Ir.F32Program.eval) is IEEE 754 binary32 with round-to-nearest-even on bit patterns (Evidentc.Binary32.rne); the program declares λ = wavelength_nm / 1000.0 once, as lambda_um, and reads it at each of the four uses of λ (DeriveRayleigh.skyProgram_eq); on every input bit pattern it returns the f32 expression read in Evidentc.Binary32.rne, one rounding per literal and per operation, and the same value as computing λ at each use, since Binary32.rne is a function of its operands"⟩,
   ⟨"rust_ast_denotes_f32_expression", .proven, "DeriveRayleigh.rustFnOf_evalF32, Evidentc.Ir.F32Program.toRust?_eval",
     "lowered through the shared IR and its checked Rust lowering, for every binary32 interface ops (Evidentc.Binary32Ops, Evidentc.Binary32.rne included), the Rust AST's f32 semantics returns the f32 expression read over ops, on every input"⟩,
   ⟨"wgsl_ast_denotes_f32_expression", .proven, "DeriveRayleigh.wgslFnOf_evalF32, Evidentc.Ir.F32Program.toWgsl?_eval, Evidentc.Ir.F32Program.toWgsl?_noConstArith",
@@ -74,10 +79,10 @@ def claims : List Claim := [
     "the compiled Rust rayleigh on every f32 input from 1 to 10^6 (166994945 inputs) is finite and within the bound of bounded_numeric_error of k/λ^4 computed in f64 (plus 2^-49 for the f64 reference's own error); the largest observed relative error was 7.95·u on x86_64 Linux"⟩,
   ⟨"wgsl_error_model", .assumed, "WGSL specification (W3C CRD, 28 November 2026) § 3.5.2, § 15.7.2, § 15.7.4.1, § 15.7.6; the argument in DeriveRayleigh/ErrorBound.lean",
     "on normal values, every result that WGSL allows is in DeriveRayleigh.wgslAllowed: x * y is rounded up or down (within 2u·|t|, since both neighbours of a normal t are within one spacing ≤ 2^-23·|t|), x / y is within 2.5 ULP for |y| in [2^-126, 2^126] (within 5u·|t|), a decimal literal goes through AbstractFloat (binary64) and then f32, each step rounded up or down (within 2u + 2^-51), and an integer literal below 2^24 is kept. Reassociation and fusion (§ 15.7.5) are not modelled; the expression has no addition to fuse. Flushed subnormals do not arise on the domain, where every value is normal"⟩,
-  ⟨"wgsl_numeric_error_bound", .proven, "DeriveRayleigh.sky_wgsl_error (with DeriveRayleigh.wgslAllowed_within, DeriveRayleigh.sky_wgsl_bound_le)",
-    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows for the expression, each operation occurrence choosing its result independently, is finite and within 33.0001·u (about 1.97e-6) relative of k/λ^4; it applies to a WGSL implementation under wgsl_error_model and wgsl_f32_ast_semantics_scope (assumed)"⟩,
-  ⟨"cpu_gpu_agreement_model", .proven, "DeriveRayleigh.sky_cpu_gpu",
-    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows is within 43·u (about 2.56e-6) relative of the Evidentc.Binary32.rne result; this is the tolerance between the GPU (WGSL) and the CPU (Rust) under wgsl_error_model, wgsl_f32_ast_semantics_scope (evaluation in the order written, no reassociation of * and / under § 15.7.5) and rust_f32_is_ieee_binary32 (all assumed)"⟩,
+  ⟨"wgsl_numeric_error_bound", .proven, "DeriveRayleigh.sky_wgsl_error, DeriveRayleigh.sky_wgsl_error_shared (with DeriveRayleigh.wgslAllowed_within, DeriveRayleigh.sky_wgsl_bound_le, Binary32Real.Expr.AllowedLet.subst, DeriveRayleigh.skyProgram_ofIr)",
+    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows for the expression, each operation occurrence choosing its result independently, is finite and within 33.0001·u (about 1.97e-6) relative of k/λ^4; so is every result of the generated code, which evaluates lambda_um = x / 1000.0 once and reads its one result at all four uses (sky_wgsl_error_shared: those results are among the former; its declaration and result are the IR program's, translated to Binary32Real.Expr, by skyProgram_ofIr). Whether sharing could make the bound smaller is not proven here; that it does not (one rounding of λ raised to the 4th power has the same extremes as four independent ones) is an observation, not a theorem. It applies to a WGSL implementation under wgsl_error_model and wgsl_f32_ast_semantics_scope (assumed)"⟩,
+  ⟨"cpu_gpu_agreement_model", .proven, "DeriveRayleigh.sky_cpu_gpu, DeriveRayleigh.sky_cpu_gpu_shared (with DeriveRayleigh.skyProgram_ofIr)",
+    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows, for the expression and for the generated code with lambda_um computed once, is within 43·u (about 2.56e-6) relative of the Evidentc.Binary32.rne result; this is the tolerance between the GPU (WGSL) and the CPU (Rust) under wgsl_error_model, wgsl_f32_ast_semantics_scope (evaluation in the order written, no reassociation of * and / under § 15.7.5) and rust_f32_is_ieee_binary32 (all assumed)"⟩,
   ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-rayleigh.sh (run by hand, not in CI): the emitted WGSL on Mesa lavapipe 25.2.8 (llvmpipe, LLVM 20.1.2, a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with k changed to 0.00124063 fails",
     "tolerance 43·u (u = 2^-24, about 2.56e-6) relative to the CPU result, the bound of cpu_gpu_agreement_model: on every f32 input from 1 to 10^6 (166994945 inputs) the GPU result is finite and within it; all 166994945 results were bit-identical on this platform. Says nothing about other drivers or GPU hardware"⟩,
   ⟨"finite_on_positive_inputs", .refuted, "edge_cpu.rs (this experiment)",
@@ -102,8 +107,10 @@ def generated : Except String FExpr := do
 /-- The checked lowerings to the Rust and WGSL ASTs. -/
 def generatedAsts : Except String (Rust.F32FnDef × Wgsl.F32FnDef) := do
   let f ← generated
-  let some r := rustFnOf "rayleigh" "wavelength_nm" f | throw "the f32 expression cannot be lowered to Rust"
-  let some w := wgslFnOf "rayleigh" "wavelength_nm" f | throw "the f32 expression cannot be lowered to WGSL"
+  let some r := rustFnOf "rayleigh" "wavelength_nm" (some skyShared) f
+    | throw "the f32 expression cannot be lowered to Rust"
+  let some w := wgslFnOf "rayleigh" "wavelength_nm" (some skyShared) f
+    | throw "the f32 expression cannot be lowered to WGSL"
   pure (r, w)
 
 def manifest (expr : String) : String :=
@@ -117,7 +124,8 @@ def manifest (expr : String) : String :=
       ("discharged_by", Json.str "DeriveRayleigh.sky_nonzero from 0 < lam")] ++ "]"),
     ("lowering", Json.inlineObject [
       ("target", Json.str "f32"), ("lam", Json.str "wavelength_nm / 1000.0"),
-      ("k", Json.str "0.00124062"), ("pow4", Json.str "square twice, no sharing"),
+      ("k", Json.str "0.00124062"), ("pow4", Json.str "square twice"),
+      ("shared", Json.str "lam computed once, as lambda_um; the squares are not shared"),
       ("reassociation", Json.str "none")]),
     ("expression", Json.str expr),
     ("claims", claimsJson 1 claims)]
@@ -136,7 +144,9 @@ def main (args : List String) : IO UInt32 := do
     | _, _ => IO.eprintln "usage: generate f32-example (rust | wesl)"; pure 2
   | ["rust"] => IO.println r.print; pure 0
   | ["wesl"] => IO.println w.print; pure 0
-  | ["manifest"] => IO.println (manifest r.result.print); pure 0
+  | ["manifest"] =>
+    let lets := r.lets.map fun (n, e) => s!"let {n}: f32 = {e.print}; "
+    IO.println (manifest (String.join lets ++ r.result.print)); pure 0
   -- spec: claim=level,claim=level  (level: proven | tested)
   | ["check", spec] => runCheck claims spec
   | _ =>

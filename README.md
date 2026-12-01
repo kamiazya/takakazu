@@ -61,7 +61,8 @@ $ lake exe generate rust
 
 ```rust
 pub fn rayleigh(wavelength_nm: f32) -> f32 {
-    (0.00124062) / ((((wavelength_nm) / (1000.0)) * ((wavelength_nm) / (1000.0))) * (((wavelength_nm) / (1000.0)) * ((wavelength_nm) / (1000.0))))
+    let lambda_um: f32 = (wavelength_nm) / (1000.0);
+    (0.00124062) / (((lambda_um) * (lambda_um)) * ((lambda_um) * (lambda_um)))
 }
 ```
 
@@ -71,7 +72,8 @@ $ lake exe generate wesl
 
 ```wgsl
 fn rayleigh(wavelength_nm: f32) -> f32 {
-    return (0.00124062) / ((((wavelength_nm) / (1000.0)) * ((wavelength_nm) / (1000.0))) * (((wavelength_nm) / (1000.0)) * ((wavelength_nm) / (1000.0))));
+    let lambda_um: f32 = (wavelength_nm) / (1000.0);
+    return (0.00124062) / (((lambda_um) * (lambda_um)) * ((lambda_um) * (lambda_um)));
 }
 ```
 

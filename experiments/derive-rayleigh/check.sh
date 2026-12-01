@@ -96,8 +96,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 33 ]; then
-  echo "expected axiom reports for 33 theorems, got $reports" >&2
+if [ "$reports" -ne 38 ]; then
+  echo "expected axiom reports for 38 theorems, got $reports" >&2
   exit 1
 fi
 
@@ -116,17 +116,19 @@ bash "$checker" rust out out/rayleigh.rs
 step "naga validates the emitted WESL as WGSL (shared checker)"
 bash "$checker" wgsl out/rayleigh.wesl
 
-step "f32 example of the shared IR (+, -, *, /, literal, u32 to f32, u32 statements): rustc and naga"
+step "f32 example of the shared IR (+, -, *, /, literal, u32 to f32, u32 statements, f32 let): rustc and naga"
 # The Rayleigh function uses only *, / and literals; this program, lowered with the same
 # shared checked lowerings, covers the other f32 constructs (DeriveRayleigh/F32Example.lean).
 lake exe generate f32-example rust > out/f32_example.rs
 lake exe generate f32-example wesl > out/f32_example.wesl
 # The printed text must hold every construct, so a smaller example cannot pass unnoticed.
-for pattern in ') + (' ') - (' ') * (' ') / (' ' as f32)' 'let mut t = ' 't = t.wrapping_add('; do
+for pattern in ') + (' ') - (' ') * (' ') / (' ' as f32)' 'let mut t = ' 't = t.wrapping_add(' \
+  '    let v: f32 = (t as f32) * (w);' ' - (v)'; do
   grep -qF -- "$pattern" out/f32_example.rs \
     || { echo "out/f32_example.rs does not contain: $pattern" >&2; exit 1; }
 done
-for pattern in ') + (' ') - (' ') * (' ') / (' '(f32(t))' '(f32(a >> 8u))' 'var t = ' 't = t + ('; do
+for pattern in ') + (' ') - (' ') * (' ') / (' '(f32(t))' '(f32(a >> 8u))' 'var t = ' 't = t + (' \
+  '    let v: f32 = (f32(t)) * (w);' ' - (v)'; do
   grep -qF -- "$pattern" out/f32_example.wesl \
     || { echo "out/f32_example.wesl does not contain: $pattern" >&2; exit 1; }
 done

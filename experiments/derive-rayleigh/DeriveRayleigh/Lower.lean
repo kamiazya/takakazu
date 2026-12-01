@@ -5,7 +5,10 @@ import DeriveRayleigh.Model
 
 Choices made here belong to the lowering stage, not to the author's relation:
 * binding: `λ` is supplied as `wavelength_nm / 1000.0`, `k` as the literal `0.00124062`;
-* `x ^ 4` is computed as `(x * x) * (x * x)` (square twice), with no sharing;
+* `x ^ 4` is computed as `(x * x) * (x * x)` (square twice);
+* the binding of `λ` is computed once: the generated code declares it as `lambda_um` and
+  every occurrence reads that declaration (`skyShared`, used by the emitter); the squares are
+  not shared;
 * literals are decimals `m / 10 ^ e`, emitted as decimal text and rounded to f32 by the
   target compiler.
 
@@ -22,7 +25,7 @@ inductive FExpr where
   | mul (a b : FExpr)
   | div (a b : FExpr)
   | square (a : FExpr)
-  deriving Repr
+  deriving Repr, DecidableEq
 
 noncomputable def FExpr.evalReal (x : ℝ) : FExpr → ℝ
   | .input _ => x
@@ -56,6 +59,12 @@ def skyFinite : FExpr :=
 
 theorem sky_lower : lower skyBinding skySolution.value = some skyFinite := by
   rfl
+
+/-- The subexpression that the generated code computes once: the binding of `λ`, declared
+as `lambda_um`. -/
+def skyShared : String × FExpr := ("lambda_um", .div (.input "wavelength_nm") (.lit 10000 1))
+
+theorem skyShared_binding : skyBinding .lam = some skyShared.2 := rfl
 
 /-- The real environment that the binding stands for. -/
 noncomputable def skyEnv (nm : ℝ) : Var → ℝ
