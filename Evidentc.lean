@@ -10,6 +10,7 @@ import Evidentc.Target.Memory
 import Evidentc.Target.Rust
 import Evidentc.Target.Wgsl
 import Evidentc.Target.WgslPredeclared
+import Evidentc.Target.Identifier
 import Evidentc.Target.RustIndexed
 import Evidentc.Target.WgslIndexed
 import Evidentc.Target.RustF32Indexed
@@ -74,6 +75,9 @@ final public name is chosen). It holds what generators share regardless of their
   `Ir.F32Program.checked`, `Ir.ArrayProgram.checked` and `inPlaceChecked`,
   `Ir.IndexedProgram.checked` and `stateChecked`, `Ir.F32IndexedProgram.checked`) refuses as
   names of parameters, declarations and arrays, and why it refuses the whole list;
+* `Evidentc.Target.Identifier`: the rule `Target.validName` on every name that the checks of
+  the IR print: a lower snake case ASCII identifier that is not a keyword or reserved word of
+  Rust or WGSL, nor a predeclared WGSL identifier, with the sources and the reasons;
 * `Evidentc.ContractTarget`: how each predicate of the contract language
   (`EvidentStd.StatePred`) is represented in Rust and in WGSL;
 * `Evidentc.Ir` (namespace `Evidentc.Ir`): an IR over several `u32` variables (`^`, `<<`

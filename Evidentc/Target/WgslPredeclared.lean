@@ -29,7 +29,9 @@ A name that a later version adds is not in the list; one that it removes is stil
 which is only stricter. Keywords and reserved words (§ 3.6 Keywords, § 3.7 Identifiers,
 § 16 Keyword and Token Summary) are not predeclared names: they cannot be identifiers at all,
 and are not listed. Whether a name is a WGSL identifier at all (not a keyword or reserved word,
-and of the form of § 3.7) is a separate rule, which `predeclared` does not cover.
+and of the form of § 3.7) is a separate rule, `Evidentc.Target.isIdentifier` in
+`Evidentc.Target.Identifier`, which the checks apply together with this list
+(`Evidentc.Target.validName`).
 
 ## The checks reject the whole list
 

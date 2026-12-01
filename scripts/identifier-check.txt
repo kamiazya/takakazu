@@ -1,0 +1,26 @@
+# naga 30.0.2; rustc 1.97.1 (8bab26f4f 2026-07-14); lists from Evidentc/Target/Identifier.lean
+# list, check: accepted rejected: the minority (accepted: ... or rejected: ...)
+wgslKeywords, naga param: 0 26: accepted: 
+wgslKeywords, naga var: 0 26: accepted: 
+wgslKeywords, rustc 2021: 11 15: accepted: alias case const_assert continuing default diagnostic discard enable requires switch var
+wgslKeywords, rustc 2024: 11 15: accepted: alias case const_assert continuing default diagnostic discard enable requires switch var
+wgslReserved, naga param: 0 146: accepted: 
+wgslReserved, naga var: 0 146: accepted: 
+wgslReserved, rustc 2021: 112 34: rejected: NULL Self abstract as async await become crate do enum extern final impl macro match mod move mut priv pub ref self static super trait try type typeof unsafe unsized use virtual where yield
+wgslReserved, rustc 2024: 112 34: rejected: NULL Self abstract as async await become crate do enum extern final impl macro match mod move mut priv pub ref self static super trait try type typeof unsafe unsized use virtual where yield
+rustKeywords, naga param: 4 49: accepted: dyn in box gen
+rustKeywords, naga var: 4 49: accepted: dyn in box gen
+rustKeywords, rustc 2021: 1 52: accepted: gen
+rustKeywords, rustc 2024: 0 53: accepted: 
+rustWeakKeywords, naga param: 2 2: accepted: raw safe
+rustWeakKeywords, naga var: 2 2: accepted: raw safe
+rustWeakKeywords, rustc 2021: 4 0: rejected: 
+rustWeakKeywords, rustc 2024: 4 0: rejected: 
+OTHER, naga param: 10 3: rejected: _ __x 1a
+OTHER, naga var: 10 3: rejected: _ __x 1a
+OTHER, rustc 2021: 2 11: accepted: __x x__
+OTHER, rustc 2024: 2 11: accepted: __x x__
+SAMPLE, naga param: 18 0: rejected: 
+SAMPLE, naga var: 18 0: rejected: 
+SAMPLE, rustc 2021: 18 0: rejected: 
+SAMPLE, rustc 2024: 18 0: rejected: 

@@ -66,7 +66,7 @@ array (`Expr.inBounds`), every expression to be `Expr.checked`, the length to be
 and `2^32 - 1`, no statement to declare the name of a counter in scope (so that a counter
 read by an index is the counter), scalar statements to be declarations and assignments (a
 loop is written as an indexed loop), the counts below `2^32`, the declared names distinct and
-none a predeclared identifier of WGSL, as for `ArrayProgram.checked`.
+each `Target.validName`, as for `ArrayProgram.checked`.
 
 `IndexedProgram.runWith_eq_run` proves that a checked program has the same result under
 every `Oob`: no access of a checked program is out of range. In particular, whenever `run`
@@ -409,8 +409,9 @@ def iStmtsChecked (len : Nat) (ctx : Ctx) : List IStmt → Bool
 end
 
 /-- The program is checked: its body is checked for `len` words with no counter in scope,
-`1 ≤ len < 2^32`, the names that the body declares are distinct and none is a predeclared
-identifier of WGSL.
+`1 ≤ len < 2^32`, the names that the body declares are distinct and each is
+`Target.validName` (an identifier in Rust and WGSL, see `Evidentc.Target.Identifier`, and not a
+predeclared identifier of WGSL).
 
 The length is printed as the length of the array type, `[u32; N]` in Rust and
 `array<u32, N>` in WGSL, which must be at least `1` in WGSL (§ 6.2.9 Array Types), and every
@@ -420,13 +421,12 @@ predeclared identifier could shadow `select`, which a printed expression may nam
 rejects the whole list (see `Evidentc.Target.WgslPredeclared`). -/
 def IndexedProgram.checked (p : IndexedProgram) : Bool :=
   decide (0 < p.len) && decide (p.len < 2 ^ 32) && iStmtsChecked p.len [] p.body &&
-    decide (iDeclNames p.body).Nodup && (iDeclNames p.body).all (!Wgsl.predeclared.contains ·)
+    decide (iDeclNames p.body).Nodup && (iDeclNames p.body).all Target.validName
 
 /-- The check before a lowering with the array named `state`: the program is checked, and
-`state` is not declared by the body (which would shadow the array) and is not a predeclared
-identifier of WGSL. -/
+`state` is not declared by the body (which would shadow the array) and is `Target.validName`. -/
 def IndexedProgram.stateChecked (p : IndexedProgram) (state : String) : Bool :=
-  p.checked && !(iDeclNames p.body).contains state && !Wgsl.predeclared.contains state
+  p.checked && !(iDeclNames p.body).contains state && Target.validName state
 
 /-- The error of the checked lowerings of indexed programs. -/
 def IndexedProgram.uncheckedMessage : String :=
@@ -434,7 +434,8 @@ def IndexedProgram.uncheckedMessage : String :=
   "below the length of the array, or a statement declares the name of a loop counter in " ++
   "scope, or a scalar statement is a loop, or a loop count is 2^32 or more, or the length " ++
   "is 0 or 2^32 or more, or the body declares a name twice, or a declared name or the " ++
-  "state name is a predeclared WGSL identifier, or the body declares the state name"
+  "state name is not a lower snake case ASCII identifier, or is a keyword or reserved word " ++
+  "of Rust or WGSL or a predeclared WGSL identifier, or the body declares the state name"
 
 theorem IndexedProgram.checked_parts {p : IndexedProgram} (h : p.checked = true) :
     0 < p.len ∧ p.len < 2 ^ 32 ∧ iStmtsChecked p.len [] p.body = true ∧
@@ -836,6 +837,12 @@ private def rotateLeftWords : IndexedProgram :=
 #guard (IndexedProgram.mk 3 [.loop "m" 2 []]).checked
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).stateChecked "state"
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).stateChecked "array" = false
+-- Names that are not identifiers, or are keywords or reserved words of Rust or WGSL.
+#guard (IndexedProgram.mk 3 [.load "let" (.lit 2)]).checked = false
+#guard (IndexedProgram.mk 3 [.stmt (.decl "a b" (.lit 2))]).checked = false
+#guard (IndexedProgram.mk 3 [.loop "struct" 2 []]).checked = false
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).stateChecked "type" = false
+#guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).stateChecked "1a" = false
 -- An index that is not a counter, a literal, or a sum, product or select of those has no bound.
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.var "x")]).checked = false
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.rem (.var "x") (.lit 3))]).checked = false
@@ -868,7 +875,7 @@ private def rotateLeftWords : IndexedProgram :=
   (.add (.var "i") (.lit 1)))) = some (5, 11)
 #guard (IndexedProgram.mk 16 [.loop "j" 2 [.loop "i" 2 (
   [0xFFFFFFFF, 1, 0xFFFFFFFC, 4].map fun d =>
-    .load s!"n{d}" (.add (.add (.mul (.add (.var "j") (.lit 1)) (.lit 4)) (.add (.var "i") (.lit 1)))
+    .load s!"n{d.toNat}" (.add (.add (.mul (.add (.var "j") (.lit 1)) (.lit 4)) (.add (.var "i") (.lit 1)))
       (.lit d)))]]).checked
 #guard (IndexedProgram.mk 16 [.loop "j" 2 [.loop "i" 2 [.load "x"
   (.add (.add (.mul (.add (.var "j") (.lit 1)) (.lit 4)) (.add (.var "i") (.lit 1))) (.lit 6))]]]).checked

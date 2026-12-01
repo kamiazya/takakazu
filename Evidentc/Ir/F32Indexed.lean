@@ -41,7 +41,7 @@ cell `c ≥ 1`, see `Expr.bound`), every stored value to be `FExpr.checked`, eve
 a statement names to exist, every array that is stored to be writable, the length to be
 between `1` and `2^32 - 1`, the counts below `2^32`, no loop body to declare its counter,
 and the names of the arrays and of all declarations (counters and loaded values) together to
-be distinct and none a predeclared identifier of WGSL. In Rust and WGSL the counters, the
+be distinct and each `Target.validName`. In Rust and WGSL the counters, the
 loaded values and the arrays share one scope, so distinct names keep every read of a name
 the read that the IR makes.
 
@@ -178,8 +178,9 @@ def F32IndexedProgram.names (p : F32IndexedProgram) : List String :=
   p.arrays.map (·.1) ++ fDeclNames p.body
 
 /-- The program is checked: its body is checked for arrays of `len` values with no counter in
-scope, `1 ≤ len < 2^32`, the names of the arrays and the declared names are distinct and none
-is a predeclared identifier of WGSL.
+scope, `1 ≤ len < 2^32`, the names of the arrays and the declared names are distinct and each
+is `Target.validName` (an identifier in Rust and WGSL, see `Evidentc.Target.Identifier`, and
+not a predeclared identifier of WGSL).
 
 The length is printed as the length of the array types, `[f32; N]` in Rust and
 `array<f32, N>` in WGSL, which must be at least `1` in WGSL (§ 6.2.9 Array Types). A declared
@@ -187,7 +188,7 @@ name that is a predeclared identifier could shadow `f32` or `select`, which a pr
 expression may name; the rule rejects the whole list (see `Evidentc.Target.WgslPredeclared`). -/
 def F32IndexedProgram.checked (p : F32IndexedProgram) : Bool :=
   decide (0 < p.len) && decide (p.len < 2 ^ 32) && fStmtsChecked p.len (p.arrays.map (·.2)) [] p.body &&
-    decide p.names.Nodup && p.names.all (!Wgsl.predeclared.contains ·)
+    decide p.names.Nodup && p.names.all Target.validName
 
 /-- The error of the checked lowerings of `f32` indexed programs. -/
 def F32IndexedProgram.uncheckedMessage : String :=
@@ -196,7 +197,8 @@ def F32IndexedProgram.uncheckedMessage : String :=
   "statement names an array that does not exist or stores to an array that is not writable, " ++
   "or a loop count is 2^32 or more, or a loop body declares its counter, or the length is 0 " ++
   "or 2^32 or more, or the names of the arrays and the declared names are not distinct, or " ++
-  "one of them is a predeclared WGSL identifier"
+  "one of them is not a lower snake case ASCII identifier, or is a keyword or reserved word " ++
+  "of Rust or WGSL or a predeclared WGSL identifier"
 
 theorem F32IndexedProgram.checked_parts {p : F32IndexedProgram} (h : p.checked = true) :
     0 < p.len ∧ p.len < 2 ^ 32 ∧ fStmtsChecked p.len (p.arrays.map (·.2)) [] p.body = true ∧
@@ -347,6 +349,11 @@ private def middleSum : F32IndexedProgram :=
 #guard (F32IndexedProgram.mk 3 [("f32", true)] [.load "x" 0 (.lit 2)]).checked = false
 #guard (F32IndexedProgram.mk 3 [("a", true)] [.load "f32" 0 (.lit 2)]).checked = false
 #guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "select" 2 []]).checked = false
+-- Names that are not identifiers, or are keywords or reserved words of Rust or WGSL.
+#guard (F32IndexedProgram.mk 3 [("fn", true)] [.load "x" 0 (.lit 2)]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "a b" 0 (.lit 2)]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "loop" 2 []]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "__x" 0 (.lit 2)]).checked = false
 #guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "i" 2 [.load "x" 0 (.var "i")]]).checked
 -- An access out of range: no value under `OobOf.trap`.
 #guard (F32IndexedProgram.mk 2 [("a", true)] [.load "x" 0 (.lit 5), .store 0 (.lit 0) (.var "x")]).run

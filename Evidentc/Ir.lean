@@ -1,5 +1,5 @@
 import Evidentc.Target.Binary32
-import Evidentc.Target.WgslPredeclared
+import Evidentc.Target.Identifier
 import Evidentc.Target.Loop
 
 /-!
@@ -317,11 +317,14 @@ of the elaborator). -/
 
 /-- Every shift amount is below 32, every rotation amount is between 1 and 31, the left
 operand of every shift, rotation, `+` and `*` reads a variable, and the divisor of every `%`
-is non-zero (`Expr.nonZero`). `Program.checked` also requires that no parameter or declared
-name is a predeclared identifier of WGSL (`Wgsl.predeclared`), as `ArrayProgram.checked`
-does: a printed `select` names the predeclared `select`, which such a name would shadow
-(§ 5 Declaration and Scope). The rule rejects the whole list, not only the names whose
-shadowing breaks the printed code; `Evidentc.Target.WgslPredeclared` gives the reasons.
+is non-zero (`Expr.nonZero`). `Program.checked` also requires that every parameter and
+declared name is `Target.validName`, as `ArrayProgram.checked` does: a lower snake case ASCII
+identifier that is not a keyword or reserved word of Rust or WGSL, so that the printed name
+parses as an identifier in both (`Evidentc.Target.Identifier`), and not a predeclared
+identifier of WGSL (`Wgsl.predeclared`): a printed `select` names the predeclared `select`,
+which such a name would shadow (§ 5 Declaration and Scope). The rule rejects the whole
+predeclared list, not only the names whose shadowing breaks the printed code;
+`Evidentc.Target.WgslPredeclared` gives the reasons.
 
 The bounds are what the lowering proofs need: Rust and WGSL reject a constant shift of 32
 or more on `u32`, and the WGSL lowering writes a rotation by `k` with a shift by `32 - k`.
@@ -370,7 +373,7 @@ theorem stmtsChecked_iff (ss : List Stmt) :
 
 def Program.checked (p : Program) : Bool :=
   stmtsChecked p.body && p.result.checked &&
-    (p.params ++ declNames p.body).all (!Wgsl.predeclared.contains ·)
+    (p.params ++ declNames p.body).all Target.validName
 
 /-- The parts of `Program.checked` that the lowering proofs use, as propositions. -/
 theorem Program.checked_parts {p : Program} (h : p.checked = true) :
@@ -384,7 +387,8 @@ def Program.uncheckedMessage : String :=
   "rotation, + or * has no variable in its left operand, or the divisor of a % is not " ++
   "a non-zero literal, a select of two non-zero values, or a guard if a == 0 then t else a, " ++
   "or a loop count is 2^32 or more, or a loop body declares the loop's counter, " ++
-  "or a parameter or declared name is a predeclared WGSL identifier"
+  "or a parameter or declared name is not a lower snake case ASCII identifier, or is a " ++
+  "keyword or reserved word of Rust or WGSL, or is a predeclared WGSL identifier"
 
 /-- Where a non-zero expression has a value, the value is not `0`. -/
 theorem Expr.nonZero_eval (env : Env) :
@@ -490,6 +494,15 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
 #guard (Program.mk ["u32"] [] (.var "u32")).checked = false
 #guard (Program.mk ["a"] [.decl "min" (.var "a")] (.var "min")).checked = false
 #guard (Program.mk ["a"] [.decl "mn" (.var "a")] (.var "mn")).checked
+-- Names that are not identifiers, or are keywords or reserved words of Rust or WGSL
+-- (`Evidentc.Target.Identifier`): the IR gives a value, the printed code would not parse.
+#guard (Program.mk ["let"] [] (.var "let")).eval [1] = some 1
+#guard ["let", "a b", "fn", "loop", "struct", "type", "1a", "", "_", "__x", "A", "None", "δ"].all
+  fun n => !(Program.mk [n] [] (.var n)).checked
+#guard ["let", "a b", "in", "gen"].all
+  fun n => !(Program.mk ["a"] [.decl n (.var "a")] (.var n)).checked
+#guard !(Program.mk ["a"] [.decl "s" (.var "a"), .loop "loop" 2 []] (.var "s")).checked
+#guard ["a", "s0", "_a", "x_1", "state"].all fun n => (Program.mk [n] [] (.var n)).checked
 -- Loops: `s = a; for i in 0..4 { s = s + i }` gives `a + 0 + 1 + 2 + 3`.
 #guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 4 [.assign "s" (.add (.var "s") (.var "i"))]]
   (.var "s")).eval [10] = some 16
@@ -581,8 +594,9 @@ theorem ArrayProgram.length_eval (p : ArrayProgram) (args : List (BitVec 32)) (w
   · cases h
 
 /-- Every statement and every result is checked (`Expr.checked`), there is at least one
-result, the names that the body declares are distinct and none is a parameter, and no
-parameter or declared name is a predeclared identifier of WGSL (`Wgsl.predeclared`).
+result, the names that the body declares are distinct and none is a parameter, and every
+parameter and declared name is `Target.validName` (an identifier in Rust and WGSL, see
+`Evidentc.Target.Identifier`, and not a predeclared identifier of WGSL, `Wgsl.predeclared`).
 
 WGSL needs these rules: an array type has at least one element (§ 6.2.9 Array Types of the
 WGSL specification); a second declaration of a name in the function's scope, including one
@@ -595,7 +609,7 @@ WGSL AST give such a program a value; the rule is about the printed text. -/
 def ArrayProgram.checked (p : ArrayProgram) : Bool :=
   stmtsChecked p.body && p.results.all (·.checked) && !p.results.isEmpty &&
     decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·) &&
-    (p.params ++ declNames p.body).all (!Wgsl.predeclared.contains ·)
+    (p.params ++ declNames p.body).all Target.validName
 
 /-- The parts of `ArrayProgram.checked`, as propositions. -/
 theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
@@ -610,18 +624,17 @@ theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
 /-- The error of the checked lowerings on an `ArrayProgram` that is not checked. -/
 def ArrayProgram.uncheckedMessage : String :=
   Program.uncheckedMessage ++ ", or there is no result, or the body declares a name twice " ++
-  "or declares the name of a parameter, or a parameter or declared name is a predeclared " ++
-  "WGSL identifier"
+  "or declares the name of a parameter"
 
 /-- The check before the in-place lowering, where `state` is the name of the state array:
 the program is checked, it has as many results as parameters (the words read from the
 state and the words stored back), `state` is neither a parameter nor declared by the
-body, so that every read and the store of the state reach the array, and `state` is not a
-predeclared identifier of WGSL (as the names in `ArrayProgram.checked`: the stored value is
-printed as `array<u32, N>(...)` in the scope of the parameter `state`). -/
+body, so that every read and the store of the state reach the array, and `state` is
+`Target.validName` (as the names in `ArrayProgram.checked`: it is printed as the name of a
+parameter, and the stored value is printed as `array<u32, N>(...)` in its scope). -/
 def ArrayProgram.inPlaceChecked (p : ArrayProgram) (state : String) : Bool :=
   p.checked && p.results.length == p.params.length && !p.params.contains state &&
-    !(declNames p.body).contains state && !Wgsl.predeclared.contains state
+    !(declNames p.body).contains state && Target.validName state
 
 /-- The parts of `ArrayProgram.inPlaceChecked`, as propositions. -/
 theorem ArrayProgram.inPlaceChecked_parts {p : ArrayProgram} {state : String}
@@ -638,7 +651,8 @@ theorem ArrayProgram.inPlaceChecked_parts {p : ArrayProgram} {state : String}
 /-- The error of the checked in-place lowerings. -/
 def ArrayProgram.inPlaceUncheckedMessage : String :=
   ArrayProgram.uncheckedMessage ++ ", or the number of results is not the number of " ++
-  "parameters, or the state name is a parameter, is declared by the body or is a " ++
+  "parameters, or the state name is a parameter, is declared by the body, is not a lower " ++
+  "snake case ASCII identifier, or is a keyword or reserved word of Rust or WGSL or a " ++
   "predeclared WGSL identifier"
 
 #guard (ArrayProgram.mk ["a", "b"] [.decl "y" (.xor (.var "a") (.var "b"))]
@@ -662,6 +676,11 @@ def ArrayProgram.inPlaceUncheckedMessage : String :=
 #guard (ArrayProgram.mk ["ptr"] [] [.var "ptr"]).checked = false
 #guard (ArrayProgram.mk ["a"] [.decl "u32" (.var "a")] [.var "u32"]).checked = false
 #guard (ArrayProgram.mk ["a"] [] [.var "a"]).inPlaceChecked "array" = false
+#guard (ArrayProgram.mk ["fn"] [] [.var "fn"]).checked = false
+#guard (ArrayProgram.mk ["a"] [.decl "a b" (.var "a")] [.var "a b"]).checked = false
+#guard ["struct", "type", "1a", "", "_", "__x", "S"].all
+  fun n => !(ArrayProgram.mk ["a"] [] [.var "a"]).inPlaceChecked n
+#guard (ArrayProgram.mk ["a"] [] [.var "a"]).inPlaceChecked "s"
 -- Loop counters and the names declared in loop bodies are declared names.
 #guard (ArrayProgram.mk ["a"] [.decl "s" (.var "a"), .loop "i" 2 [.assign "s" (.var "i")]]
   [.var "s"]).checked
@@ -983,9 +1002,10 @@ def F32Program.declsUsed (p : F32Program) : Bool :=
 /-- Every statement is checked (`Stmt.checked`), no statement names an `f32` parameter,
 every declaration and the result are `FExpr.checked`, the declaration names are fresh
 (`declNamesFresh`), every declaration is read by a later declaration or by the result
-(`declsUsed`), and no parameter or declared name (of either type, loop counters included) is a
-predeclared identifier of WGSL (`Wgsl.predeclared`): a printed conversion `f32(...)` names the
-predeclared `f32`, and the rule rejects the whole list (see `Evidentc.Target.WgslPredeclared`).
+(`declsUsed`), and every parameter and declared name (of either type, loop counters included)
+is `Target.validName` (an identifier in Rust and WGSL, see `Evidentc.Target.Identifier`, and not
+a predeclared identifier of WGSL): a printed conversion `f32(...)` names the predeclared `f32`,
+and the rule rejects the whole predeclared list (see `Evidentc.Target.WgslPredeclared`).
 
 The rules on names are for Rust and WGSL, where names of both types share one scope, unlike
 the IR, where the environments are separate: a `u32` declaration with the name of an `f32`
@@ -1000,7 +1020,7 @@ draw the same lint and are not rejected here. -/
 def F32Program.checked (p : F32Program) : Bool :=
   ((stmtsChecked p.body && (stmtNames p.body).all (!p.f32Params.contains ·)) &&
     p.decls.all (·.2.checked) && p.declNamesFresh && p.declsUsed && p.result.checked) &&
-    (p.params.map (·.1) ++ Ir.declNames p.body ++ p.declNames).all (!Wgsl.predeclared.contains ·)
+    (p.params.map (·.1) ++ Ir.declNames p.body ++ p.declNames).all Target.validName
 
 theorem F32Program.checked_body {p : F32Program} (h : p.checked = true) :
     stmtsChecked p.body = true := by
@@ -1069,6 +1089,11 @@ def F32Program.uncheckedMessage : String :=
 -- Predeclared WGSL identifiers are refused as names of parameters and declarations.
 #guard (F32Program.mk [("f32", .f32)] [] [] (.var "f32")).checked = false
 #guard (F32Program.mk [("x", .u32)] [.decl "f32" (.var "x")] [] (.ofU32 (.var "f32"))).checked = false
+-- Names that are not identifiers, or are keywords or reserved words of Rust or WGSL.
+#guard (F32Program.mk [("let", .f32)] [] [] (.var "let")).checked = false
+#guard (F32Program.mk [("x", .u32)] [.decl "a b" (.var "x")] [] (.ofU32 (.var "a b"))).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [("type", .var "w")] (.var "type")).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [("v", .var "w")] (.var "v")).checked
 -- A loop counter or a name in a loop body is a `u32` name like the others.
 #guard (F32Program.mk [("w", .f32)] [.loop "w" 2 []] [] (.var "w")).checked = false
 #guard (F32Program.mk [("w", .f32), ("a", .u32)] [.loop "i" 2 [.decl "w" (.var "a")]] [] (.var "w")).checked
