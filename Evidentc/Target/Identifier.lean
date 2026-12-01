@@ -1,0 +1,162 @@
+import Evidentc.Target.WgslPredeclared
+
+/-!
+# The names that the printers may emit as identifiers
+
+Every name of an IR program (a parameter, a declaration, a loop counter, an array) is printed
+verbatim as an identifier of a Rust function and of a WGSL function. `validName` is the rule
+that every check of the IR applies to these names (`Ir.Program.checked`,
+`Ir.F32Program.checked`, `Ir.ArrayProgram.checked` and `inPlaceChecked`,
+`Ir.IndexedProgram.checked` and `stateChecked`, `Ir.F32IndexedProgram.checked`): a name is
+accepted only if
+
+* it is a lower snake case ASCII name (`isLowerSnake`): it is not empty, its characters are
+  `a` to `z`, `0` to `9` and `_`, it does not start with a digit, it is not `_`, and it does
+  not contain two consecutive underscores;
+* it is not a keyword or reserved word of WGSL (`wgslKeywords`, `wgslReserved`) or of Rust
+  (`rustKeywords`, `rustWeakKeywords`);
+* it is not a predeclared identifier of WGSL (`Wgsl.predeclared`, see
+  `Evidentc.Target.WgslPredeclared`).
+
+## Sources
+
+WGSL: the W3C Candidate Recommendation Draft of 28 November 2026
+(<https://www.w3.org/TR/2026/CRD-WGSL-20261128/>, read on 2026-12-01). § 3.7 Identifiers gives
+the grammar `ident_pattern_token`, `/([_\p{XID_Start}][\p{XID_Continue}]+)|([\p{XID_Start}])/u`,
+on Unicode 14.0.0, and three exceptions: an identifier must not have the spelling of a keyword
+or a reserved word, must not be `_`, and must not start with `__`. § 3.6 Keywords refers to
+§ 16.1 Keyword Summary for the keywords; § 16.2 Reserved Words lists the reserved words ("A
+WGSL module must not contain a reserved word").
+
+Rust: the Rust Reference (<https://doc.rust-lang.org/reference/>, chapters Identifiers and
+Keywords, read on 2026-12-01). Identifiers are `IDENTIFIER_OR_KEYWORD`,
+`( XID_Start | _ ) XID_Continue*` on Unicode 17.0 with NFC normalization, except a strict or
+reserved keyword (`NON_KEYWORD_IDENTIFIER`); a raw identifier `r#...` may be a keyword, but the
+printers do not emit raw identifiers. The generated crates use the 2021 edition (`edition` in
+their `Cargo.toml`, and `rustc --edition=2021` in the checks). The lists below are those of the
+Reference, which cover every edition: they include the 2018 keywords `async`, `await`, `dyn` and
+`try` and the 2024 reserved keyword `gen`, and `_`, which the Reference lists as a strict
+keyword. Rejecting a word that a 2021 compiler would accept is only stricter. The weak keywords
+(`macro_rules`, `raw`, `safe`, `union`; `'static` is not an identifier) are identifiers in the
+positions of the printed names, and are rejected too, for the same reason.
+
+## Why lower snake case ASCII
+
+The rule is narrower than either language, on purpose:
+
+* ASCII only. The two languages use different versions of Unicode (14.0.0 for WGSL, 17.0 for
+  Rust), and Rust compares identifiers after NFC normalization while WGSL compares code points
+  (§ 3.7.1 Identifier Comparison), so two names that are distinct in WGSL may be one name in
+  Rust. rustc also lints some non-ASCII names: with `-Dwarnings`, rustc 1.97.1 rejects a
+  parameter `δ` (`mixed_script_confusables`). Restricting to ASCII avoids these differences.
+* No uppercase letter. rustc's `non_snake_case` lint reports a variable or parameter with an
+  uppercase letter, which the checks of the printed Rust (`rustc -Dwarnings`) make an error.
+  The prelude names a Rust binding cannot take (the variants `None`, `Some`, `Ok`, `Err`:
+  "function parameters cannot shadow tuple variants", and `None` as a pattern) are uppercase,
+  so the rule also rejects them. The same lint reports two consecutive underscores inside a
+  name; WGSL forbids them at the start; the rule forbids them anywhere.
+* `_` is neither a WGSL identifier (§ 3.7) nor a Rust one (a strict keyword).
+
+Every name that the rule accepts is therefore an ASCII `ident_pattern_token` of WGSL that is
+not a keyword, a reserved word, `_` or `__`-prefixed, and an `IDENTIFIER` of Rust that is not
+a keyword. This is read off the two grammars above, not proven in Lean: neither grammar is
+formalized here. `scripts/identifier-check.py` tests the lists against naga 30.0.2 and
+rustc 1.97.1 (result in `scripts/identifier-check.txt`): naga rejected every WGSL keyword and
+reserved word as the name of a parameter and of a `var`; rustc (`-Dwarnings`, editions 2021
+and 2024) rejected every Rust strict and reserved keyword as the name of a parameter, except
+`gen` under the 2021 edition; and both accepted the 18 names of the last `#guard` below. This
+is a test of two implementations on finitely many names and two or one forms, not a proof.
+
+A name that a later version of either language makes a keyword is not in the lists; one that
+it removes is still rejected, which is only stricter.
+
+This module depends on Lean core only.
+-/
+
+namespace Evidentc.Target
+
+/-- The keywords of WGSL (§ 16.1 Keyword Summary). -/
+def wgslKeywords : List String := [
+    "alias", "break", "case", "const", "const_assert", "continue", "continuing", "default",
+    "diagnostic", "discard", "else", "enable", "false", "fn", "for", "if", "let", "loop",
+    "override", "requires", "return", "struct", "switch", "true", "var", "while"
+  ]
+
+/-- The reserved words of WGSL (§ 16.2 Reserved Words). -/
+def wgslReserved : List String := [
+    "NULL", "Self", "abstract", "active", "alignas", "alignof", "as", "asm", "asm_fragment",
+    "async", "attribute", "auto", "await", "become", "cast", "catch", "class", "co_await",
+    "co_return", "co_yield", "coherent", "column_major", "common", "compile",
+    "compile_fragment", "concept", "const_cast", "consteval", "constexpr", "constinit",
+    "crate", "debugger", "decltype", "delete", "demote", "demote_to_helper", "do",
+    "dynamic_cast", "enum", "explicit", "export", "extends", "extern", "external",
+    "fallthrough", "filter", "final", "finally", "friend", "from", "fxgroup", "get", "goto",
+    "groupshared", "highp", "impl", "implements", "import", "inline", "instanceof",
+    "interface", "layout", "lowp", "macro", "macro_rules", "match", "mediump", "meta", "mod",
+    "module", "move", "mut", "mutable", "namespace", "new", "nil", "noexcept", "noinline",
+    "nointerpolation", "non_coherent", "noncoherent", "noperspective", "null", "nullptr", "of",
+    "operator", "package", "packoffset", "partition", "pass", "patch", "pixelfragment",
+    "precise", "precision", "premerge", "priv", "protected", "pub", "public", "readonly",
+    "ref", "regardless", "register", "reinterpret_cast", "require", "resource", "restrict",
+    "self", "set", "shared", "sizeof", "smooth", "snorm", "static", "static_assert",
+    "static_cast", "std", "subroutine", "super", "target", "template", "this", "thread_local",
+    "throw", "trait", "try", "type", "typedef", "typeid", "typename", "typeof", "union",
+    "unless", "unorm", "unsafe", "unsized", "use", "using", "varying", "virtual", "volatile",
+    "wgsl", "where", "with", "writeonly", "yield"
+  ]
+
+/-- The strict and reserved keywords of Rust, of every edition (Rust Reference, Keywords). -/
+def rustKeywords : List String := [
+    -- Strict keywords
+    "_", "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum",
+    "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move",
+    "mut", "pub", "ref", "return", "self", "Self", "static", "struct", "super", "trait", "true",
+    "type", "unsafe", "use", "where", "while",
+    -- Reserved keywords
+    "abstract", "become", "box", "do", "final", "gen", "macro", "override", "priv", "try",
+    "typeof", "unsized", "virtual", "yield"
+  ]
+
+/-- The weak keywords of Rust that are spelled as identifiers (Rust Reference, Keywords). -/
+def rustWeakKeywords : List String := ["macro_rules", "raw", "safe", "union"]
+
+/-- `n` is not empty, consists of `a` to `z`, `0` to `9` and `_`, does not start with a digit,
+is not `_`, and has no two consecutive underscores. -/
+def isLowerSnake (n : String) : Bool :=
+  match n.toList with
+  | [] => false
+  | c :: cs =>
+    (c.isLower || c == '_') && cs.all (fun c => c.isLower || c.isDigit || c == '_') &&
+      n != "_" && !((c :: cs).zip cs).contains ('_', '_')
+
+/-- `n` is a lower snake case ASCII name that is not a keyword or reserved word of WGSL or
+Rust. -/
+def isIdentifier (n : String) : Bool :=
+  isLowerSnake n && !wgslKeywords.contains n && !wgslReserved.contains n &&
+    !rustKeywords.contains n && !rustWeakKeywords.contains n
+
+/-- The rule on every name that the IR checks print: an identifier (`isIdentifier`) that is not
+a predeclared identifier of WGSL (`Wgsl.predeclared`). -/
+def validName (n : String) : Bool :=
+  isIdentifier n && !Wgsl.predeclared.contains n
+
+#guard wgslKeywords.length = 26 && wgslKeywords.Nodup
+#guard wgslReserved.length = 146 && wgslReserved.Nodup
+#guard rustKeywords.length = 53 && rustKeywords.Nodup
+#guard rustWeakKeywords.Nodup
+-- Keywords and reserved words are not predeclared names (§ 16, § 6.10).
+#guard (wgslKeywords ++ wgslReserved).all (!Wgsl.predeclared.contains ·)
+-- Every listed word is rejected.
+#guard (wgslKeywords ++ wgslReserved ++ rustKeywords ++ rustWeakKeywords).all (!validName ·)
+#guard ["let", "fn", "loop", "struct", "type", "var", "in", "gen", "try", "dyn", "box", "union",
+  "match", "self", "mod"].all (!validName ·)
+-- Not identifiers, or not lower snake case ASCII.
+#guard ["", "_", "__x", "__", "a__b", "x__", "a b", "a-b", "a.b", "1a", "0", "A", "Foo", "aB",
+  "None", "Some", "Ok", "Err", "δ", "é", "a\n"].all (!validName ·)
+-- Predeclared names.
+#guard ["u32", "f32", "array", "select", "min", "ptr", "function"].all (!validName ·)
+-- Ordinary names.
+#guard ["a", "x", "s0", "s1", "i", "j", "state", "seed", "_a", "a_", "_0", "a_b", "x_1_y",
+  "wavelength_nm", "centre", "prev", "next", "old"].all validName
+
+end Evidentc.Target
