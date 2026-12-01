@@ -11,6 +11,9 @@
 #   experiments/chip-word      src/lib.rs, xorshift32_chip_word.wgsl, manifest.json
 #     -> src/random/chip_word.rs, src/shaders/random/chip_word.wesl,
 #        manifests/random/chip_word.json
+#   experiments/xoshiro128-output  src/lib.rs, xoshiro128_output.wgsl, manifest.json
+#     -> src/random/xoshiro128_output.rs, src/shaders/random/xoshiro128_output.wesl,
+#        manifests/random/xoshiro128_output.json
 #   experiments/crc16          src/lib.rs, crc16_ccitt_false.wgsl, manifest.json
 #     -> src/checksum/crc16_ccitt_false.rs, src/shaders/checksum/crc16_ccitt_false.wesl,
 #        manifests/checksum/crc16_ccitt_false.json
@@ -43,6 +46,7 @@
 #   src/<domain>/<model>/vectors.txt     test vectors printed by the model's Lean generator:
 #     random/xorshift32: `lake exe generate oracle 20240601 1024` of experiments/integer-prng
 #     random/chip_word: `lake exe generate vectors` of experiments/chip-word
+#     random/xoshiro128_output: `lake exe generate vectors` of experiments/xoshiro128-output
 #     checksum/crc16_ccitt_false: `lake exe generate vectors` of experiments/crc16
 #   src/<domain>/<model>/link_entry.wesl `lake exe generate entry <domain>/<model>` of this
 #                                        experiment
@@ -76,10 +80,12 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 bash "$here/../integer-prng/generate-crate.sh" "$tmp/xorshift32"
 bash "$here/../chip-word/generate-crate.sh" "$tmp/chip_word"
+bash "$here/../xoshiro128-output/generate-crate.sh" "$tmp/xoshiro128_output"
 bash "$here/../crc16/generate-crate.sh" "$tmp/crc16"
 
 c="$tmp/crate"
-mkdir -p "$c/src/random/xorshift32" "$c/src/random/chip_word" "$c/src/checksum/crc16_ccitt_false" \
+mkdir -p "$c/src/random/xorshift32" "$c/src/random/chip_word" "$c/src/random/xoshiro128_output" \
+  "$c/src/checksum/crc16_ccitt_false" \
   "$c/src/shaders/random" "$c/src/shaders/checksum" "$c/manifests/random" "$c/manifests/checksum"
 
 # wesl_module SRC DEST: the per-model WGSL file as a WESL module whose functions are public.
@@ -94,6 +100,9 @@ wesl_module "$tmp/xorshift32/xorshift32.wgsl" "$c/src/shaders/random/xorshift32.
 
 cp "$tmp/chip_word/src/lib.rs" "$c/src/random/chip_word.rs"
 wesl_module "$tmp/chip_word/xorshift32_chip_word.wgsl" "$c/src/shaders/random/chip_word.wesl"
+
+cp "$tmp/xoshiro128_output/src/lib.rs" "$c/src/random/xoshiro128_output.rs"
+wesl_module "$tmp/xoshiro128_output/xoshiro128_output.wgsl" "$c/src/shaders/random/xoshiro128_output.wesl"
 
 cp "$tmp/crc16/src/lib.rs" "$c/src/checksum/crc16_ccitt_false.rs"
 wesl_module "$tmp/crc16/crc16_ccitt_false.wgsl" "$c/src/shaders/checksum/crc16_ccitt_false.wesl"
@@ -170,8 +179,9 @@ RS
 
 (cd "$here/../integer-prng" && lake exe generate oracle 20240601 1024) > "$c/src/random/xorshift32/vectors.txt"
 (cd "$here/../chip-word" && lake exe generate vectors) > "$c/src/random/chip_word/vectors.txt"
+(cd "$here/../xoshiro128-output" && lake exe generate vectors) > "$c/src/random/xoshiro128_output/vectors.txt"
 (cd "$here/../crc16" && lake exe generate vectors) > "$c/src/checksum/crc16_ccitt_false/vectors.txt"
-for m in random/xorshift32 random/chip_word checksum/crc16_ccitt_false; do
+for m in random/xorshift32 random/chip_word random/xoshiro128_output checksum/crc16_ccitt_false; do
   (cd "$here" && lake exe generate entry "$m") > "$c/src/$m/link_entry.wesl"
 done
 # The manifests: each per-model manifest as the crate ships it (`lake exe generate
@@ -184,6 +194,7 @@ manifest() { # MODULE SRC
 }
 manifest random/xorshift32 "$tmp/xorshift32/manifest.json"
 manifest random/chip_word "$tmp/chip_word/manifest.json"
+manifest random/xoshiro128_output "$tmp/xoshiro128_output/manifest.json"
 manifest checksum/crc16_ccitt_false "$tmp/crc16/manifest.json"
 (cd "$here" && lake exe generate report "$c/manifests") > "$tmp/ASSURANCE.md"
 
@@ -198,6 +209,12 @@ model_tests random/chip_word random 10 3 \
 //! line `seed chip state32` (decimal) per seed, from ChipWord.chips and ChipWord.state32
 //! evaluated by compiled Lean.' \
   xorshift32_chip_word:1:1 xorshift32_state32:1:2
+model_tests random/xoshiro128_output random 10 4 \
+  '`lake exe generate vectors` of experiments/xoshiro128-output:
+//! one line `a b plusplus starstar` (decimal) per input, where plusplus is
+//! Xoshiro128Output.plusPlus a b and starstar is Xoshiro128Output.starStar a, evaluated by
+//! compiled Lean.' \
+  xoshiro128pp_output:2:2 xoshiro128ss_output:1:3
 model_tests checksum/crc16_ccitt_false checksum 10 3 \
   '`lake exe generate vectors` of experiments/crc16: one
 //! line `magic id crc` (decimal) per input, from Crc16.crcMagicId evaluated by compiled
@@ -209,8 +226,8 @@ cat > "$c/src/lib.rs" <<'RS'
 //! takakazu; do not edit.
 //!
 //! Rust: one module per model, each domain behind the Cargo feature of the same name:
-//! `random::xorshift32` and `random::chip_word` (feature `random`), and
-//! `checksum::crc16_ccitt_false` (feature `checksum`).
+//! `random::xorshift32`, `random::chip_word` and `random::xoshiro128_output` (feature
+//! `random`), and `checksum::crc16_ccitt_false` (feature `checksum`).
 //!
 //! WESL: the same models as the WESL package `evident_kernels`, one module per model
 //! (`src/shaders/<domain>/<model>.wesl`), whatever the features. Add [`shaders::PACKAGE`]
@@ -263,6 +280,10 @@ mod random_xorshift32_tests;
 #[cfg(test)]
 #[path = "random/chip_word/tests.rs"]
 mod random_chip_word_tests;
+
+#[cfg(test)]
+#[path = "random/xoshiro128_output/tests.rs"]
+mod random_xoshiro128_output_tests;
 
 #[cfg(test)]
 #[path = "checksum/crc16_ccitt_false/tests.rs"]
@@ -499,6 +520,7 @@ cat > "$c/src/random.rs" <<'RS'
 
 pub mod chip_word;
 pub mod xorshift32;
+pub mod xoshiro128_output;
 RS
 
 cat > "$c/src/checksum.rs" <<'RS'

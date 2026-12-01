@@ -248,6 +248,12 @@ mod rust {
                 };
                 Ok(format!("(bin {op} {} {})", expr(&b.left)?, expr(&b.right)?))
             }
+            Expr::MethodCall(m) if m.attrs.is_empty() && m.turbofish.is_none() => {
+                let [arg] = m.args.iter().collect::<Vec<_>>()[..] else {
+                    return Err(format!("the method call {} with other than one argument", m.method));
+                };
+                Ok(format!("(method {} {} {})", m.method, expr(&m.receiver)?, expr(arg)?))
+            }
             Expr::Lit(l) if l.attrs.is_empty() => match &l.lit {
                 // base10_digits is the value in decimal, whatever the base of the text.
                 Lit::Int(i) if i.suffix().is_empty() => Ok(format!("(lit {})", i.base10_digits())),
@@ -268,7 +274,10 @@ mod rust {
                 }
                 _ => Err("a literal other than an integer or a float".into()),
             },
-            _ => Err("an expression other than a variable, a literal, a parenthesized or a binary expression".into()),
+            _ => Err(
+                "an expression other than a variable, a literal, a parenthesized or a binary expression, or a method call"
+                    .into(),
+            ),
         }
     }
 }
@@ -399,6 +408,7 @@ mod wgsl {
                         BinaryOperator::ExclusiveOr => "xor",
                         BinaryOperator::ShiftLeft => "shl",
                         BinaryOperator::ShiftRight => "shr",
+                        BinaryOperator::Add => "add",
                         BinaryOperator::Multiply => "mul",
                         BinaryOperator::Divide => "div",
                         other => return Err(format!("the binary operator {other:?}")),

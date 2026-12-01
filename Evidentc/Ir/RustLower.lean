@@ -14,8 +14,11 @@ pub fn NAME(p1: u32, p2: u32) -> u32 {
 }
 ```
 
-Every operator maps to the same Rust operator, a literal to its value, and a shift amount
-`k` to the integer literal `k`.
+`^`, `<<` and `>>` map to the same Rust operator, `+` and `*` to the method calls
+`a.wrapping_add(b)` and `a.wrapping_mul(b)`, a rotation to `a.rotate_left(k)`, a literal
+to its value, and a shift or rotation amount `k` to the integer literal `k`. The checked
+lowering requires the left operand of `+`, `*` and a rotation to read a variable, so the
+receiver of every method call has type `u32` (see `Ir.Expr.checked`).
 
 `Ir.Program.toRust_eval` proves that, for every checked program and every list of
 arguments, the Rust AST returns what the IR program returns (both `none` included).
@@ -31,6 +34,9 @@ def Ir.Expr.toRust : Ir.Expr → Rust.Expr
   | .xor a b => .bin .xor a.toRust b.toRust
   | .shl a k => .bin .shl a.toRust (.lit k)
   | .shr a k => .bin .shr a.toRust (.lit k)
+  | .add a b => .method .wrappingAdd a.toRust b.toRust
+  | .mul a b => .method .wrappingMul a.toRust b.toRust
+  | .rotl a k => .method .rotateLeft a.toRust (.lit k)
 
 def Ir.Stmt.toRust : Ir.Stmt → Rust.Stmt
   | .decl n e => .letMut n e.toRust
@@ -57,6 +63,13 @@ theorem Ir.set_toRust (env : Rust.Env) (n : String) (w : BitVec 32) :
   | cons b env ih =>
     obtain ⟨m, mu, v⟩ := b
     simp only [Rust.Env.set, Ir.Env.set, ih]
+
+theorem Ir.Expr.hasVar_toRust : ∀ e : Ir.Expr, e.toRust.hasVar = e.hasVar
+  | .var _ | .lit _ => rfl
+  | .xor a b | .add a b | .mul a b => by
+    simp only [Ir.Expr.toRust, Rust.Expr.hasVar, Ir.Expr.hasVar, a.hasVar_toRust, b.hasVar_toRust]
+  | .shl a _ | .shr a _ | .rotl a _ => by
+    simp only [Ir.Expr.toRust, Rust.Expr.hasVar, Ir.Expr.hasVar, a.hasVar_toRust, Bool.or_false]
 
 theorem Ir.Expr.toRust_eval (env : Ir.Env) :
     ∀ e : Ir.Expr, e.checked = true → Rust.Expr.eval env e.toRust = Ir.Expr.eval env e
@@ -91,6 +104,27 @@ theorem Ir.Expr.toRust_eval (env : Ir.Env) :
       show (if (BitVec.ofNat 32 k).toNat < 32 then some (x >>> (BitVec.ofNat 32 k).toNat)
         else none) = some (x >>> k)
       rw [Ir.shiftAmount k h.1.1, if_pos h.1.1]
+  | .add a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.hasVar_toRust, h.1.1, if_true,
+      a.toRust_eval env h.1.2, b.toRust_eval env h.2, Rust.Method.apply]
+    rfl
+  | .mul a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.hasVar_toRust, h.1.1, if_true,
+      a.toRust_eval env h.1.2, b.toRust_eval env h.2, Rust.Method.apply]
+    rfl
+  | .rotl a k, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
+    have hk : k < 2 ^ 32 := Nat.lt_trans h.1.1.2 (by decide)
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.hasVar_toRust, h.1.2, if_true,
+      a.toRust_eval env h.2, hk]
+    cases Ir.Expr.eval env a with
+    | none => rfl
+    | some x =>
+      show (if (BitVec.ofNat 32 k).toNat < 32 then some (x.rotateLeft (BitVec.ofNat 32 k).toNat)
+        else none) = some (x.rotateLeft k)
+      rw [Ir.shiftAmount k h.1.1.2, if_pos h.1.1.2]
 
 theorem Ir.Stmt.toRust_exec (env : Ir.Env) (s : Ir.Stmt) (h : s.expr.checked = true) :
     Rust.Stmt.exec env s.toRust = Ir.Stmt.exec env s := by
@@ -126,11 +160,12 @@ theorem Ir.Program.toRust_eval (name : String) (p : Ir.Program) (h : p.checked =
     | some env => exact p.result.toRust_eval env h.2
   · rfl
 
-/-- The checked lowering: refuses a program with a shift of 32 or more, or with a shift
+/-- The checked lowering: refuses a program that is not `Ir.Program.checked`: one with a
+shift of 32 or more, a rotation by 0 or by 32 or more, or a shift, rotation, `+` or `*`
 whose left operand reads no variable. -/
 def Ir.Program.toRust? (name : String) (p : Ir.Program) : Except String Rust.U32FnDef :=
   if p.checked then .ok (p.toRust name)
-  else .error "a shift amount is 32 or more, or a shift has no variable operand"
+  else .error Ir.Program.uncheckedMessage
 
 /-- Whenever the checked lowering succeeds, the Rust AST returns what the IR program
 returns, on every list of arguments. -/

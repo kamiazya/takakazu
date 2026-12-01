@@ -2,8 +2,8 @@
 //! takakazu; do not edit.
 //!
 //! Rust: one module per model, each domain behind the Cargo feature of the same name:
-//! `random::xorshift32` and `random::chip_word` (feature `random`), and
-//! `checksum::crc16_ccitt_false` (feature `checksum`).
+//! `random::xorshift32`, `random::chip_word` and `random::xoshiro128_output` (feature
+//! `random`), and `checksum::crc16_ccitt_false` (feature `checksum`).
 //!
 //! WESL: the same models as the WESL package `evident_kernels`, one module per model
 //! (`src/shaders/<domain>/<model>.wesl`), whatever the features. Add [`shaders::PACKAGE`]
@@ -56,6 +56,10 @@ mod random_xorshift32_tests;
 #[cfg(test)]
 #[path = "random/chip_word/tests.rs"]
 mod random_chip_word_tests;
+
+#[cfg(test)]
+#[path = "random/xoshiro128_output/tests.rs"]
+mod random_xoshiro128_output_tests;
 
 #[cfg(test)]
 #[path = "checksum/crc16_ccitt_false/tests.rs"]

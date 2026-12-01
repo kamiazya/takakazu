@@ -59,7 +59,7 @@ theorem Ir.Instr.toWgsl_exec (i : Ir.Instr) (h : i.shift < 32) (s v : BitVec 32)
   rcases i with ⟨d, k⟩
   cases d <;>
     simp_all [Ir.Instr.toWgsl, Ir.Instr.eval, Ir.Dir.toWgsl, Stmt.exec, Expr.eval, wgslBodyEnv,
-      Env.lookup, Env.set, BinOp.apply]
+      Env.lookup, Env.set, BinOp.apply, BinOp.canOverflow]
 
 theorem Ir.Instr.toWgsl_exec_none (i : Ir.Instr) (h : ¬ i.shift < 32) (s v : BitVec 32) :
     i.toWgsl.exec (wgslBodyEnv s v) = none := by
@@ -70,11 +70,11 @@ theorem Ir.Instr.toWgsl_exec_none (i : Ir.Instr) (h : ¬ i.shift < 32) (s v : Bi
       simp [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
     cases d <;>
       simp [Ir.Instr.toWgsl, Ir.Dir.toWgsl, Stmt.exec, Expr.eval, wgslBodyEnv,
-        Env.lookup, BinOp.apply, hlt, hnat, h]
+        Env.lookup, BinOp.apply, BinOp.canOverflow, hlt, hnat, h]
   · have hlt' : ¬ k < 4294967296 := hlt
     cases d <;>
       simp [Ir.Instr.toWgsl, Ir.Dir.toWgsl, Stmt.exec, Expr.eval, wgslBodyEnv, Env.lookup,
-        BinOp.apply, hlt']
+        BinOp.apply, BinOp.canOverflow, hlt']
 
 theorem execStmts_toWgsl (p : Ir.Program) (h : Ir.Program.ShiftsBelow p) (s v : BitVec 32) :
     execStmts (wgslBodyEnv s v) (p.map Ir.Instr.toWgsl) = some (wgslBodyEnv s (p.eval v)) := by

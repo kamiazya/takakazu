@@ -5,6 +5,9 @@ Each mutant is a copy of one generated kernel (a function of a Rust module, or o
 module under src/shaders) with one operator or one integer constant replaced:
 
 * `^` by `|` and by `&`; `^=` by `|=` and by `&=`; `<<` by `>>` and `>>` by `<<`;
+* in WESL, `+` by `-` and by `*`, and `*` by `+`; in Rust, `wrapping_add` by `wrapping_sub`
+  and by `wrapping_mul`, `wrapping_mul` by `wrapping_add`, and `rotate_left` by
+  `rotate_right`;
 * a shift amount n by n - 1 (if n > 0) and by n + 1 (if n < 31);
 * any other integer constant n by n - 1 (if n > 0) and by n + 1.
 
@@ -49,6 +52,9 @@ MODELS = [
      ("random_xorshift32_tests::", "random::xorshift32::")),
     ("random/chip_word", "src/random/chip_word.rs", "src/shaders/random/chip_word.wesl",
      ("random_chip_word_tests::", "random::chip_word::")),
+    ("random/xoshiro128_output", "src/random/xoshiro128_output.rs",
+     "src/shaders/random/xoshiro128_output.wesl",
+     ("random_xoshiro128_output_tests::", "random::xoshiro128_output::")),
     ("checksum/crc16_ccitt_false", "src/checksum/crc16_ccitt_false.rs",
      "src/shaders/checksum/crc16_ccitt_false.wesl",
      ("checksum_crc16_ccitt_false_tests::", "checksum::crc16_ccitt_false::")),
@@ -87,6 +93,20 @@ _EQUIVALENT = [
 ]
 
 
+# Equivalent mutants of WESL lines that have no Rust counterpart: the rotation, which the
+# Rust module writes as rotate_left and the WESL module as (a << k) ^ (a >> (32 - k)).
+# Entries as in _EQUIVALENT, with the original and mutated line of the WESL module.
+_ROTATION_OR = ("the operands of ^ are the two halves of a rotation by 7, (a << 7u) and "
+                "(a >> 25u); bits 0 to 6 of the first and bits 7 to 31 of the second are 0, so "
+                "they have no set bit in common and a ^ b = a | b")
+_EQUIVALENT_WESL = [
+    ("xoshiro128pp_output", "return (((s0 + s3) << 7u) ^ ((s0 + s3) >> 25u)) + s0;",
+     "return (((s0 + s3) << 7u) | ((s0 + s3) >> 25u)) + s0;", None, _ROTATION_OR),
+    ("xoshiro128ss_output", "return (((s1 * 5u) << 7u) ^ ((s1 * 5u) >> 25u)) * 9u;",
+     "return (((s1 * 5u) << 7u) | ((s1 * 5u) >> 25u)) * 9u;", None, _ROTATION_OR),
+]
+
+
 def _wesl(line):
     return re.sub(r"(?<![A-Za-z0-9_])(\d+)(?![A-Za-z0-9_])", r"\1u", line.replace("let mut ", "var "))
 
@@ -96,6 +116,8 @@ EQUIVALENT = {}
 for _f, _o, _m, _occ, _why in _EQUIVALENT:
     EQUIVALENT[("rust", _f, _o, _m, _occ)] = _why
     EQUIVALENT[("wesl", _f, _wesl(_o), _wesl(_m), _occ)] = _why
+for _f, _o, _m, _occ, _why in _EQUIVALENT_WESL:
+    EQUIVALENT[("wesl", _f, _o, _m, _occ)] = _why
 
 
 def equivalent(target, m):
@@ -109,21 +131,24 @@ def equivalent(target, m):
     return None
 
 
-OP = re.compile(r"\^=|<<|>>|\^|(?<![A-Za-z0-9_])\d+u?(?![A-Za-z0-9_])")
+OP = re.compile(r"\^=|<<|>>|\^|\+|\*|\b(?:wrapping_add|wrapping_mul|rotate_left)\b"
+                r"|(?<![A-Za-z0-9_])\d+u?(?![A-Za-z0-9_])")
+
+# Replacements of the operators other than the integer constants.
+REPLACEMENTS = {
+    "^": ("|", "&"), "^=": ("|=", "&="), "<<": (">>",), ">>": ("<<",),
+    "+": ("-", "*"), "*": ("+",),
+    "wrapping_add": ("wrapping_sub", "wrapping_mul"), "wrapping_mul": ("wrapping_add",),
+    "rotate_left": ("rotate_right",),
+}
 
 
 def line_mutants(line):
     """Yields (column, original token, replacement) for each mutant of one line."""
     for m in OP.finditer(line):
         tok = m.group(0)
-        if tok == "^":
-            yield from ((m.start(), tok, r) for r in ("|", "&"))
-        elif tok == "^=":
-            yield from ((m.start(), tok, r) for r in ("|=", "&="))
-        elif tok == "<<":
-            yield m.start(), tok, ">>"
-        elif tok == ">>":
-            yield m.start(), tok, "<<"
+        if tok in REPLACEMENTS:
+            yield from ((m.start(), tok, r) for r in REPLACEMENTS[tok])
         else:
             suffix = "u" if tok.endswith("u") else ""
             n = int(tok.rstrip("u"))
@@ -243,9 +268,9 @@ def main():
         sys.exit("the unmutated copy of the crate does not pass its tests")
     if target == "wesl":
         matched = len(re.findall(r"^evident-kernels gpu-test: .* matched", p.stderr, re.M))
-        if "gpu-test: SKIPPED" in p.stderr or matched != 4:
+        if "gpu-test: SKIPPED" in p.stderr or matched != 6:
             sys.stdout.write(p.stderr)
-            sys.exit("the GPU test did not run all 4 functions on the unmutated copy")
+            sys.exit("the GPU test did not run all 6 functions on the unmutated copy")
     print(f"unmutated copy passes; {len(mutants)} {target} mutants "
           f"({'every occurrence' if a.all else 'one occurrence per distinct line'})")
 

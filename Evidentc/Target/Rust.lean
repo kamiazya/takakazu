@@ -8,7 +8,8 @@ A typed target for generators that emit Rust. The AST covers two small subsets o
 The `u32` subset: a function with one `u32` parameter and a `u32` result (`FnDef`), or
 with any number of `u32` parameters and a `u32` result (`U32FnDef`), `let mut` bindings,
 assignments `x = e` and compound assignments such as `x ^= e`, the binary operators `^`,
-`<<` and `>>`, variables and integer literals, and a tail expression. The `f32` subset: a function with
+`<<` and `>>`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
+`a.rotate_left(b)`, variables and integer literals, and a tail expression. The `f32` subset: a function with
 one `f32` parameter and an `f32` result whose body is a single tail expression built from
 the binary operators `*` and `/`, the parameter, decimal literals such as `1000.0`, and
 parentheses. It grows only when a generator needs more.
@@ -20,12 +21,22 @@ meaning, belong to the generator that defines the model.
 `FnDef.eval` and `U32FnDef.eval` give the value the function returns, as
 `Option (BitVec 32)`; `none` means the program is rejected or has no defined result. Every value has Rust type `u32`.
 The `f32` constructs (`*`, `/` and decimal literals) are not given a `u32` value; `(e)`
-denotes `e`. What the semantics assumes about Rust (from the Rust reference, not proven
-here):
+denotes `e`. What the semantics assumes about Rust (from the Rust reference and the
+documentation of the standard library, not proven here):
 
 * `a ^ b` on `u32` is bitwise xor;
 * `a << b` and `a >> b` on `u32` with `b < 32` are the logical shifts of `BitVec 32`
   (bits shifted out are discarded, `>>` on an unsigned type fills with zeros);
+* `a.wrapping_add(b)` and `a.wrapping_mul(b)` on `u32` are `a + b` and `a * b` modulo
+  `2^32`, and `a.rotate_left(b)` with `b < 32` is `a` rotated left by `b` bits (the
+  `u32` methods of the Rust standard library; `rotate_left` takes its amount as a `u32`).
+  A rotation by 32 or more is not given a value, although Rust defines it; this is
+  stricter than Rust, never more permissive;
+* a method call is given a value only when its receiver reads a variable. The receiver
+  of a method call must have a known type, and an integer literal without a suffix, or
+  an expression of such literals, has none: rustc rejects `5.wrapping_add(x)` and
+  `(1 ^ 2).wrapping_add(x)` (error E0689). An expression that reads a `u32` variable has
+  type `u32`;
 * a shift by 32 or more is not given a value: a constant shift amount of 32 or more on
   `u32` is rejected by rustc (the deny-by-default `arithmetic_overflow` lint), and a
   run-time one panics with overflow checks on and masks the amount with them off. The
@@ -59,8 +70,8 @@ proven here):
   literal is inferred to be `f32` rather than `f64`; every operand in this subset is
   `f32`, so rustc infers `f32`;
 * `(e)` denotes `e`, and reading a variable reads the innermost binding with that name;
-* the `u32` constructs (`^`, `<<`, `>>` and integer literals) are not given an `f32`
-  value, and neither is a function with statements.
+* the `u32` constructs (`^`, `<<`, `>>`, the method calls and integer literals) are not
+  given an `f32` value, and neither is a function with statements.
 
 Types are not checked beyond this: the semantics does not model a Rust type checker.
 Whether printed text parses and type-checks is not proven here; a generator that uses
@@ -94,6 +105,16 @@ inductive BinOp where
   | div
   deriving Repr, DecidableEq
 
+/-- A method of `u32` with one argument. -/
+inductive Method where
+  /-- `wrapping_add` -/
+  | wrappingAdd
+  /-- `wrapping_mul` -/
+  | wrappingMul
+  /-- `rotate_left` -/
+  | rotateLeft
+  deriving Repr, DecidableEq
+
 inductive Expr where
   | var (name : String)
   | lit (n : Nat)
@@ -104,6 +125,8 @@ inductive Expr where
   /-- `(e)`. -/
   | paren (e : Expr)
   | bin (op : BinOp) (lhs rhs : Expr)
+  /-- `receiver.method(arg)` -/
+  | method (m : Method) (receiver arg : Expr)
   deriving Repr, DecidableEq
 
 inductive Stmt where
@@ -155,12 +178,25 @@ def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .mul, _, _ => none
   | .div, _, _ => none
 
+def Method.apply : Method → BitVec 32 → BitVec 32 → Option (BitVec 32)
+  | .wrappingAdd, a, b => some (a + b)
+  | .wrappingMul, a, b => some (a * b)
+  | .rotateLeft, a, b => if b.toNat < 32 then some (a.rotateLeft b.toNat) else none
+
+/-- The expression reads a variable. -/
+def Expr.hasVar : Expr → Bool
+  | .var _ => true
+  | .lit _ | .f32Lit _ _ => false
+  | .paren a => a.hasVar
+  | .bin _ a b | .method _ a b => a.hasVar || b.hasVar
+
 def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .var n => (env.lookup n).map (·.2)
   | .lit n => if n < 2 ^ 32 then some (BitVec.ofNat 32 n) else none
   | .f32Lit _ _ => none
   | .paren a => a.eval env
   | .bin op a b => do op.apply (← a.eval env) (← b.eval env)
+  | .method m r a => if r.hasVar then do m.apply (← r.eval env) (← a.eval env) else none
 
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .letMut n e => do pure ((n, true, ← e.eval env) :: env)
@@ -215,6 +251,7 @@ def Expr.evalF32 (env : List (String × F)) : Expr → Option F
   | .bin .mul a b => do pure (ops.mul (← a.evalF32 env) (← b.evalF32 env))
   | .bin .div a b => do pure (ops.div (← a.evalF32 env) (← b.evalF32 env))
   | .bin _ _ _ => none
+  | .method _ _ _ => none
 
 /-- The value `f(arg)` returns, for a function `f32 -> f32` whose body is a single tail
 expression. -/
@@ -228,7 +265,7 @@ end F32
 /-! ## Printer -/
 
 /-- Printer rules. Each is a template (`paramSeparator` is fixed text between parameters);
-together with `BinOp.token`, `Ty.token`, the digits of literals (`Evidentc.decimalParts`
+together with `BinOp.token`, `Method.token`, `Ty.token`, the digits of literals (`Evidentc.decimalParts`
 for `f32` literals) and the line break after each statement line, they are all the text the
 printer adds. -/
 def fnTemplate : String :=
@@ -243,6 +280,7 @@ def paramSeparator : String := ", "
 def binTemplate : String := "$lhs $op $rhs"
 def parenTemplate : String := "($expr)"
 def f32LitTemplate : String := "$int.$frac"
+def methodTemplate : String := "$receiver.$method($arg)"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
@@ -251,16 +289,25 @@ def BinOp.token : BinOp → String
   | .mul => "*"
   | .div => "/"
 
+def Method.token : Method → String
+  | .wrappingAdd => "wrapping_add"
+  | .wrappingMul => "wrapping_mul"
+  | .rotateLeft => "rotate_left"
+
 def Ty.token : Ty → String
   | .u32 => "u32"
   | .f32 => "f32"
 
 def allBinOps : List BinOp := [.xor, .shl, .shr, .mul, .div]
 example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide
+def allMethods : List Method := [.wrappingAdd, .wrappingMul, .rotateLeft]
+example : ∀ m : Method, m ∈ allMethods := by intro m; cases m <;> decide
 def allTys : List Ty := [.u32, .f32]
 example : ∀ t : Ty, t ∈ allTys := by intro t; cases t <;> decide
 
-/-- An operand of a binary operator: compound operands are parenthesized. -/
+/-- An operand of a binary operator, and the receiver of a method call, is parenthesized
+when it is a binary operation. A method call binds tighter than every binary operator, so
+it needs no parentheses as an operand. -/
 def Expr.print : Expr → String
   | .var n => n
   | .lit n => toString n
@@ -274,6 +321,11 @@ def Expr.print : Expr → String
       | .bin .. => fill parenTemplate [("expr", s)]
       | _ => s
     fill binTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print)]
+  | .method m r a =>
+    let receiver := match r with
+      | .bin .. => fill parenTemplate [("expr", r.print)]
+      | _ => r.print
+    fill methodTemplate [("receiver", receiver), ("method", m.token), ("arg", a.print)]
 
 def Stmt.print : Stmt → String
   | .letMut n e => fill letMutTemplate [("name", n), ("init", e.print)]
@@ -305,6 +357,14 @@ def U32FnDef.print (f : U32FnDef) : String :=
 #guard (U32FnDef.mk "f" ["a", "b"] [.letMut "y" (.var "a"), .assign "y" (.var "b")] (.var "y")).eval
   [1, 2] = some 2
 #guard (U32FnDef.mk "f" ["a", "a"] [] (.var "a")).eval [1, 2] = none
+#guard (Expr.method .wrappingAdd (.method .rotateLeft (.method .wrappingAdd (.var "a") (.var "b"))
+  (.lit 7)) (.var "a")).print = "a.wrapping_add(b).rotate_left(7).wrapping_add(a)"
+#guard (Expr.bin .xor (.method .wrappingMul (.bin .xor (.var "x") (.lit 1)) (.lit 3)) (.var "y")).print =
+  "(x ^ 1).wrapping_mul(3) ^ y"
+#guard (U32FnDef.mk "f" ["a"] [] (.method .wrappingMul (.var "a") (.lit 65536))).eval [65537] = some 65536
+#guard (U32FnDef.mk "f" ["a"] [] (.method .rotateLeft (.var "a") (.lit 31))).eval [3] = some 0x80000001
+#guard (U32FnDef.mk "f" ["a"] [] (.method .rotateLeft (.var "a") (.lit 32))).eval [3] = none
+#guard (U32FnDef.mk "f" ["a"] [] (.method .wrappingAdd (.lit 5) (.var "a"))).eval [3] = none
 #guard (U32FnDef.mk "f" ["a", "b"] [.assign "a" (.var "b")] (.var "a")).eval [1, 2] = none
 
 end Evidentc.Rust

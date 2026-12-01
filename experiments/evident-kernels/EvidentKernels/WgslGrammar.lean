@@ -187,18 +187,26 @@ mutual
   `bitwise_expression → binary_xor_expression '^' unary_expression` (with
   `binary_xor_expression` left recursive, ending in `unary_expression`) and
   `relational_expression → shift_expression`, where `shift_expression` is
-  `unary_expression ('<<' | '>>') unary_expression` or
-  `additive_expression → multiplicative_expression → unary_expression`. Any other token
-  after the expression ends it, and the caller rejects it unless it may follow. -/
+  `unary_expression ('<<' | '>>') unary_expression` or `additive_expression`, and
+  `additive_expression` is restricted to `additive_expression '+' multiplicative_expression`
+  with each `multiplicative_expression → unary_expression` (a chain of `+`), to
+  `multiplicative_expression → multiplicative_expression '*' unary_expression` (a chain of
+  `*`), or to `multiplicative_expression → unary_expression`. A chain of one operator is
+  grouped to the left, as both productions are left recursive; `+` and `*` are not mixed
+  without parentheses. Any other token after the expression ends it, and the caller
+  rejects it unless it may follow. -/
   partial def expression : P String := do
     let a ← unary
-    match ← peek with
-    | some (.sym "^") =>
+    let chain (tok op : String) : P String := do
       let mut acc := a
-      while (← peek) == some (.sym "^") do
-        discard (next "'^'")
-        acc := s!"(bin xor {acc} {← unary})"
+      while (← peek) == some (.sym tok) do
+        discard (next s!"'{tok}'")
+        acc := s!"(bin {op} {acc} {← unary})"
       pure acc
+    match ← peek with
+    | some (.sym "^") => chain "^" "xor"
+    | some (.sym "+") => chain "+" "add"
+    | some (.sym "*") => chain "*" "mul"
     | some (.sym "<<") => discard (next "'<<'"); pure s!"(bin shl {a} {← unary})"
     | some (.sym ">>") => discard (next "'>>'"); pure s!"(bin shr {a} {← unary})"
     | _ => pure a
@@ -287,14 +295,28 @@ def expr (text : String) : Except String String := do
 #guard (expr "(c >> 8u) ^ ((magic << 16u) >> 24u)").toOption ==
   some "(bin xor (bin shr (var c) (lit u32 8)) (bin shr (bin shl (var magic) (lit u32 16)) (lit u32 24)))"
 #guard (expr "((x))").toOption == some "(var x)"
+#guard (expr "(((s0 + s3) << 7u) ^ ((s0 + s3) >> 25u)) + s0").toOption ==
+  some ("(bin add (bin xor (bin shl (bin add (var s0) (var s3)) (lit u32 7)) " ++
+    "(bin shr (bin add (var s0) (var s3)) (lit u32 25))) (var s0))")
+#guard (expr "a + b + c").toOption == some "(bin add (bin add (var a) (var b)) (var c))"
+#guard (expr "a * b * 9u").toOption == some "(bin mul (bin mul (var a) (var b)) (lit u32 9))"
 -- An operand of `^` is a unary_expression, and so are both operands of a shift
 -- (WGSL § 8.19): these are not WGSL, although naga 30.0.2 accepts the first three.
 #guard (expr "x ^ x << 13u").toOption.isNone
 #guard (expr "x << 13u ^ x").toOption.isNone
 #guard (expr "x << 1u << 2u").toOption.isNone
 #guard (expr "c >> 8u ^ magic << 16u >> 24u").toOption.isNone
+-- An operand of `^` is a unary_expression, and so is each operand of a shift, so an
+-- additive or multiplicative expression there needs parentheses (WGSL § 8.19).
+#guard (expr "x ^ y + z").toOption.isNone
+#guard (expr "x + y ^ z").toOption.isNone
+#guard (expr "x + y << 7u").toOption.isNone
+#guard (expr "x << 7u + y").toOption.isNone
+-- Valid WGSL, but outside the subset: `+` and `*` mixed without parentheses, and `-`.
+#guard (expr "a + b * c").toOption.isNone
+#guard (expr "a * b + c").toOption.isNone
+#guard (expr "a - b").toOption.isNone
 -- Outside the subset or not WGSL tokens.
-#guard (expr "x + 1u").toOption.isNone
 #guard (expr "x < y").toOption.isNone
 #guard (expr "012u").toOption.isNone
 #guard (expr "0x1u").toOption.isNone

@@ -13,7 +13,7 @@
 # word to equal the Rust module (exit code 0); then a negative control: a copy of the
 # entries in which xorshift32_step flips bit 0 of item 7 must fail with exactly one
 # mismatched word in each set of xorshift32_step and none elsewhere. Then the opt-in GPU
-# test of the crate (cargo test --features gpu-test), which must run all 4 functions, and
+# test of the crate (cargo test --features gpu-test), which must run all 6 functions, and
 # its negative control: a copy of the crate with one changed WESL constant must fail exactly
 # that module's GPU test. Last, mutation testing of that GPU test
 # (experiments/evident-kernels/mutants.py wesl): each mutant of a WESL kernel (one operator or
@@ -64,7 +64,11 @@ xorshift32_chip_word random 0
 xorshift32_state32 vectors 0
 xorshift32_state32 random 0
 crc16_ccitt_false_magic_id vectors 0
-crc16_ccitt_false_magic_id random 0"
+crc16_ccitt_false_magic_id random 0
+xoshiro128pp_output vectors 0
+xoshiro128pp_output random 0
+xoshiro128ss_output vectors 0
+xoshiro128ss_output random 0"
 if [ "$mismatch_lines" != "$expected" ]; then
   echo "negative control: mismatch counts differ from the expected ones:" >&2
   echo "$mismatch_lines" >&2
@@ -73,7 +77,7 @@ fi
 echo "negative control: the flipped bit was found, once in each set of xorshift32_step"
 
 # The crate's own opt-in GPU test (cargo test --features gpu-test of crates/evident-kernels),
-# on the same driver: it must run (not print that it skipped) and match on all 4 functions.
+# on the same driver: it must run (not print that it skipped) and match on all 6 functions.
 # Then a copy of the crate whose WESL module random/xorshift32 has its first shift amount
 # changed from 13u to 12u must make exactly the GPU test of that module fail.
 crate=../../crates/evident-kernels
@@ -82,8 +86,8 @@ cargo test --locked --manifest-path "$crate/Cargo.toml" --target-dir target --fe
   -- --test-threads=1 > out/crate-gpu-test.txt 2>&1 || { cat out/crate-gpu-test.txt; echo "crate gpu-test failed" >&2; exit 1; }
 grep 'evident-kernels gpu-test:' out/crate-gpu-test.txt
 if grep -q 'gpu-test: SKIPPED' out/crate-gpu-test.txt \
-  || [ "$(grep -c 'evident-kernels gpu-test: .* matched' out/crate-gpu-test.txt)" -ne 4 ]; then
-  echo "crate gpu-test: expected 4 functions run and matched, none skipped" >&2
+  || [ "$(grep -c 'evident-kernels gpu-test: .* matched' out/crate-gpu-test.txt)" -ne 6 ]; then
+  echo "crate gpu-test: expected 6 functions run and matched, none skipped" >&2
   exit 1
 fi
 
