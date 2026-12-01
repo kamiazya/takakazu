@@ -9,3 +9,7 @@ import DeriveRayleigh
 #print axioms DeriveRayleigh.rustFnOf_evalF32
 #print axioms DeriveRayleigh.wgslFnOf_evalF32
 #print axioms DeriveRayleigh.sky_ast_exact
+#print axioms DeriveRayleigh.sky_ir_eval
+#print axioms Evidentc.Ir.F32Program.toRust?_eval
+#print axioms Evidentc.Ir.F32Program.toWgsl?_eval
+#print axioms Evidentc.Ir.F32Program.toWgsl?_noConstArith

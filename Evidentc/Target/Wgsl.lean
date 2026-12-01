@@ -9,10 +9,11 @@ The AST covers two small subsets of WGSL. The `u32` subset: a function with one 
 parameter and a `u32` result (`FnDef`), or with any number of `u32` parameters and a `u32`
 result (`U32FnDef`), function-scope `var` declarations with an initializer,
 assignments `x = e;`, the binary operators `^`, `<<`, `>>`, `+` and `*`, variables and
-`u32` literals such as `13u`, and a final `return e;`. The `f32` subset: a function with one
-`f32` parameter and an `f32` result whose body is a single `return e;`, where `e` is built
-from the binary operators `*` and `/`, the parameter, decimal literals such as `1000.0`,
-and parentheses. It grows only when a generator needs more. Lowerings from a model to
+`u32` literals such as `13u`, and a final `return e;`. The `f32` subset: a function with
+`u32` and `f32` parameters and an `f32` result (`F32FnDef`), whose body is `u32` statements as
+above and whose `return e;` is built from the binary operators `+`, `-`, `*` and `/`, the
+`f32` parameters, decimal literals such as `1000.0`, the conversion `f32(e)` of a `u32`
+expression, and parentheses. It grows only when a generator needs more. Lowerings from a model to
 this AST, and the proofs that they preserve the model's meaning, belong to the generator
 that defines the model.
 
@@ -20,7 +21,7 @@ that defines the model.
 
 `FnDef.eval` and `U32FnDef.eval` give the value the function returns, as
 `Option (BitVec 32)`; `none` means the program is rejected or has no defined result. Every value has WGSL type `u32`.
-The `f32` constructs (`/` and decimal literals) are not given a `u32` value; `(e)`
+The `f32` constructs (`-`, `/`, decimal literals and `f32(e)`) are not given a `u32` value; `(e)`
 denotes `e`. What the semantics assumes about WGSL (from the WGSL specification, W3C
 Candidate Recommendation Draft, 28 November 2026,
 <https://www.w3.org/TR/2026/CRD-WGSL-20261128/>, not proven here):
@@ -62,29 +63,65 @@ Candidate Recommendation Draft, 28 November 2026,
 
 ## Semantics of the `f32` subset
 
-`FnDef.evalF32 ops` gives the value the function returns, as `Option F`, where `F` and
-`ops : Binary32Ops F` are an abstract carrier of `f32` values and its operations
-(`Evidentc.Binary32Ops`). Rounding is a parameter, not a definition: nothing about it is
-proven. It gives a value only to a function whose parameter and result types are `f32`
-and whose body is a single `return e;`. What the semantics assumes about WGSL (not proven
-here):
+`F32FnDef.evalF32 ops` gives the value the function returns, as `Option F`, where `F` and
+`ops : Binary32Ops F` are a carrier of `f32` values and its operations
+(`Evidentc.Binary32Ops`). The semantics holds for every instance. Arguments are `.inl v` for
+a `u32` parameter and `.inr x` for an `f32` parameter; the `u32` parameters and statements
+are evaluated as in the `u32` subset, and the `f32` parameters are kept apart, in a list of
+(name, value). What the semantics says about WGSL:
 
-* `a * b` and `a / b` on `f32` are `ops.mul a b` and `ops.div a b`, functions of their
-  operands. This is an idealization of WGSL. The WGSL specification fixes no rounding
-  mode (a result may be rounded up or down), requires only 2.5 ULP accuracy for `x / y`,
-  allows subnormal inputs and outputs to be flushed to zero, and allows an implementation
-  to assume that no overflow, infinity or NaN occurs at run time (the result is then an
-  indeterminate value). Reading `ops` as IEEE-754 binary32 with round-to-nearest-even is
-  therefore an assumption stronger than the specification guarantees; a generator records
-  it as a claim;
+* `a + b`, `a - b`, `a * b` and `a / b` on `f32` are `ops.add a b`, `ops.sub a b`,
+  `ops.mul a b` and `ops.div a b`, and `f32(e)` on a `u32` value is `ops.ofU32 e`
+  (§ 17.1.2.4), each a function of its operands;
+* `+`, `-`, `*` and `/` are given a value only when one of their operands reads a variable,
+  that is, when the expression is not a const-expression (§ 8.1.1), as for `u32`. A
+  const-expression is evaluated before the shader runs; with only literals as operands it
+  is evaluated in `AbstractFloat` (binary64, § 6.2.1) and converted afterwards, and an
+  overflow is a shader-creation error (§ 15.7.2);
 * a decimal literal `m / 10 ^ e`, printed without a suffix (as in `1000.0`), is an
   `AbstractFloat` that is converted to `f32` where it meets an `f32` operand. It denotes
-  `ops.ofDecimal m e`. The specification rounds through `AbstractFloat`, so the literal
-  may be rounded twice, and fixes no rounding direction; the semantics does not model
-  this and does not check that the literal is converted to `f32`;
-* `(e)` denotes `e`, and reading a variable reads the innermost binding with that name;
-* the `u32` constructs (`^`, `<<`, `>>`, `+` and `u32` literals) are not given an `f32`
-  value, and neither is a function with statements.
+  `ops.ofDecimal m e` and is given a value only when `Binary32.literalOk m e`: at most 20
+  digits in `m` and at most the largest finite `f32`;
+* `(e)` denotes `e`, and reading an `f32` variable reads the innermost `f32` binding with
+  that name;
+* the `u32` constructs (`^`, `<<`, `>>` and `u32` literals) are not given an `f32` value.
+
+The semantics is an idealization of WGSL: WGSL allows an implementation results that are
+not `ops` of the operands for any single `ops`. With `ops = Binary32.rne` (IEEE 754 binary32,
+round-to-nearest-even), it differs from what the WGSL specification (the version cited
+above) guarantees in these ways:
+
+* rounding (§ 15.7.2, § 15.7.4): no rounding mode is specified. A correctly rounded
+  operation (`+`, `-`, `*`, conversion from `u32`; § 15.7.4.1, § 15.7.6) may round the
+  exact result up or down, and different instances of one conversion may choose
+  differently. Round-to-nearest-even is one of the allowed results; a result that is
+  exact (`Binary32.addExact` and its siblings) is the only allowed one, apart from the
+  flushing of subnormals and the sign of zero below (`Binary32.mulWith_eq_of_exact` and its
+  siblings, for every faithful rounding);
+* division (§ 15.7.4.1): `x / y` is accurate to 2.5 ULP for `|y|` in `[2^-126, 2^126]`, and
+  its accuracy is undefined outside that range. It need not be correctly rounded, even
+  when the exact quotient is representable;
+* subnormals (§ 15.7.2): any input or output of these operations may be flushed to zero;
+* signed zeros (§ 15.7.2): an implementation may ignore the sign of a zero;
+* overflow, infinities and NaN (§ 15.7.2 Finite Math Assumption, § 15.7.3): at run time an
+  implementation may assume none occurs; a result that overflows, or is an infinity or a
+  NaN, is then an indeterminate value. An overflow between the largest finite value and
+  `2^128` may round to either;
+* reassociation and fusion (§ 15.7.5): an implementation may reorder operations, as in
+  `(a * b) / c` to `(a / c) * b`, and may fuse operations (such as `a * b + c` into one
+  fused multiply-add) when the result is at least as accurate. The semantics evaluates the
+  tree as written, rounding after every operation;
+* literals (§ 3.5.2, § 15.7.6): a literal's decimal value is converted to `AbstractFloat`
+  and then to `f32`, each step rounding up or down, so a literal whose value is not an
+  `f32` value may round to either neighbour; one that is an `f32` value
+  (`Binary32.ofDecimalExact`) is that value.
+
+A generator records this as an assumed claim with its scope. Read against the text of the
+specification (not proven): for each single operation of a function accepted by this
+semantics, the `Binary32.rne` result is one of the results that WGSL allows, because it is
+a correctly rounded result, within any ULP bound, and an indeterminate value may be any
+value; but WGSL also allows the others listed above, and reassociation or fusion may
+change the result of a whole expression.
 
 Types are not checked beyond this: the semantics does not model a WGSL type checker, and
 the uniformity analysis and resource rules of WGSL do not arise in this subset. Whether
@@ -93,7 +130,7 @@ checks it by running a WGSL validator (such as naga) on its output.
 
 ## Printer
 
-`FnDef.print` and `U32FnDef.print` turn the AST into WGSL source through the templates below, filled by
+`FnDef.print`, `U32FnDef.print` and `F32FnDef.print` turn the AST into WGSL source through the templates below, filled by
 `Evidentc.Template.fill`. The printer is not proven to produce text that parses to the
 same AST.
 
@@ -113,8 +150,10 @@ inductive BinOp where
   | xor
   | shl
   | shr
-  /-- `+`, given a value on `u32` only. -/
+  /-- `+`, on `u32` and on `f32`. -/
   | add
+  /-- `-`, given a value on `f32` only. -/
+  | sub
   /-- `*`, on `u32` and on `f32`. -/
   | mul
   /-- `/`, given a value on `f32` only. -/
@@ -132,6 +171,8 @@ inductive Expr where
   /-- `(e)`. -/
   | paren (e : Expr)
   | bin (op : BinOp) (lhs rhs : Expr)
+  /-- `f32(e)`, the conversion of a `u32` value. -/
+  | f32Of (e : Expr)
   deriving Repr, DecidableEq
 
 inductive Stmt where
@@ -160,6 +201,15 @@ structure U32FnDef where
   result : Expr
   deriving Repr, DecidableEq
 
+/-- `fn name(p1: T1, p2: T2, ...) -> f32 { body; return result; }`: parameters of type `u32`
+or `f32`, `u32` statements, and an `f32` result; the body may be empty. -/
+structure F32FnDef where
+  name : String
+  params : List (String × Ty)
+  body : List Stmt
+  result : Expr
+  deriving Repr, DecidableEq
+
 /-! ## Semantics of the `u32` subset -/
 
 /-- A binding: name, whether it is a `var` (assignable), and its value. The head is
@@ -181,11 +231,11 @@ def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .shr, a, b => if b.toNat < 32 then some (a >>> b.toNat) else none
   | .add, a, b => some (a + b)
   | .mul, a, b => some (a * b)
-  | .div, _, _ => none
+  | .sub, _, _ | .div, _, _ => none
 
-/-- `+` and `*`, which can overflow. -/
+/-- `+`, `-`, `*` and `/`, which can overflow (`+` and `*` on `u32`, all four on `f32`). -/
 def BinOp.canOverflow : BinOp → Bool
-  | .add | .mul => true
+  | .add | .sub | .mul | .div => true
   | _ => false
 
 /-- The expression reads a variable, so it is not a const-expression. -/
@@ -194,19 +244,26 @@ def Expr.hasVar : Expr → Bool
   | .lit _ | .f32Lit _ _ => false
   | .paren a => a.hasVar
   | .bin _ a b => a.hasVar || b.hasVar
+  | .f32Of a => a.hasVar
 
-/-- No `+` or `*` in the expression is a const-expression: each has an operand that reads a
-variable. A `u32` overflow can then only happen at run time, where it wraps. -/
+/-- No `+`, `-`, `*` or `/` in the expression is a const-expression: each has an operand that reads a
+variable. A `u32` overflow can then only happen at run time, where it wraps, and an `f32`
+operation is evaluated in `f32` at run time, not in `AbstractFloat` before the shader runs. -/
 def Expr.noConstArith : Expr → Bool
   | .var _ | .lit _ | .f32Lit _ _ => true
   | .paren a => a.noConstArith
   | .bin op a b => (!op.canOverflow || a.hasVar || b.hasVar) && a.noConstArith && b.noConstArith
+  | .f32Of a => a.noConstArith
 
 def Stmt.expr : Stmt → Expr
   | .varDecl _ e | .assign _ e => e
 
 /-- No `+` or `*` in the function is a const-expression (`Expr.noConstArith`). -/
 def U32FnDef.noConstArith (f : U32FnDef) : Bool :=
+  f.body.all (·.expr.noConstArith) && f.result.noConstArith
+
+/-- No `+`, `-`, `*` or `/` in the function is a const-expression (`Expr.noConstArith`). -/
+def F32FnDef.noConstArith (f : F32FnDef) : Bool :=
   f.body.all (·.expr.noConstArith) && f.result.noConstArith
 
 def Expr.eval (env : Env) : Expr → Option (BitVec 32)
@@ -217,6 +274,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .bin op a b =>
     if op.canOverflow && !a.hasVar && !b.hasVar then none
     else do op.apply (← a.eval env) (← b.eval env)
+  | .f32Of _ => none
 
 def Stmt.exec (env : Env) : Stmt → Option Env
   | .varDecl n e => do pure ((n, true, ← e.eval env) :: env)
@@ -255,21 +313,43 @@ section F32
 
 variable {F : Type} (ops : Binary32Ops F)
 
-/-- The value of an `f32` expression; `env` binds names to values, the head innermost. -/
-def Expr.evalF32 (env : List (String × F)) : Expr → Option F
-  | .var n => env.lookup n
+/-- The value of an `f32` expression: `env` holds the `u32` variables, `fenv` the `f32`
+ones, the head innermost. -/
+def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
+  | .var n => fenv.lookup n
   | .lit _ => none
-  | .f32Lit m e => some (ops.ofDecimal m e)
-  | .paren a => a.evalF32 env
-  | .bin .mul a b => do pure (ops.mul (← a.evalF32 env) (← b.evalF32 env))
-  | .bin .div a b => do pure (ops.div (← a.evalF32 env) (← b.evalF32 env))
-  | .bin _ _ _ => none
+  | .f32Lit m e => if Binary32.literalOk m e then some (ops.ofDecimal m e) else none
+  | .paren a => a.evalF32 env fenv
+  | .bin op a b =>
+    if !a.hasVar && !b.hasVar then none
+    else match op with
+      | .add => do pure (ops.add (← a.evalF32 env fenv) (← b.evalF32 env fenv))
+      | .sub => do pure (ops.sub (← a.evalF32 env fenv) (← b.evalF32 env fenv))
+      | .mul => do pure (ops.mul (← a.evalF32 env fenv) (← b.evalF32 env fenv))
+      | .div => do pure (ops.div (← a.evalF32 env fenv) (← b.evalF32 env fenv))
+      | _ => none
+  | .f32Of a => do pure (ops.ofU32 (← a.eval env))
 
-/-- The value `f(arg)` returns, for a function `f32 -> f32` whose body is a single
-`return e;`. -/
-def FnDef.evalF32 (f : FnDef) (arg : F) : Option F :=
-  if f.paramTy = .f32 ∧ f.retTy = .f32 ∧ f.body = [] then
-    f.result.evalF32 ops [(f.param, arg)]
+/-- The environments at the start of the body: each `u32` parameter bound, not assignable,
+to its argument (`.inl`), and each `f32` parameter to its argument (`.inr`). An argument of
+the wrong type, or a different number of arguments, has none. -/
+def bindParams : List (String × Ty) → List (BitVec 32 ⊕ F) → Option (Env × List (String × F))
+  | [], [] => some ([], [])
+  | (n, .u32) :: ps, .inl v :: as => do
+    let (env, fenv) ← bindParams ps as
+    pure ((n, false, v) :: env, fenv)
+  | (n, .f32) :: ps, .inr x :: as => do
+    let (env, fenv) ← bindParams ps as
+    pure (env, (n, x) :: fenv)
+  | _, _ => none
+
+/-- The value `f(args)` returns; `none` if the parameter names are not distinct, or the
+arguments do not match the parameters in number and type. -/
+def F32FnDef.evalF32 (f : F32FnDef) (args : List (BitVec 32 ⊕ F)) : Option F :=
+  if (f.params.map (·.1)).Nodup then do
+    let (env, fenv) ← bindParams f.params args
+    let env ← execStmts env f.body
+    f.result.evalF32 ops env fenv
   else none
 
 end F32
@@ -293,12 +373,14 @@ def binTemplate : String := "$lhs $op $rhs"
 def parenTemplate : String := "($expr)"
 def litTemplate : String := "$digits$suffix"
 def f32LitTemplate : String := "$int.$frac"
+def f32OfTemplate : String := "f32($expr)"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
   | .shl => "<<"
   | .shr => ">>"
   | .add => "+"
+  | .sub => "-"
   | .mul => "*"
   | .div => "/"
 
@@ -312,7 +394,7 @@ def Ty.literalSuffix : Ty → String
   | .u32 => "u"
   | .f32 => "f"
 
-def allBinOps : List BinOp := [.xor, .shl, .shr, .add, .mul, .div]
+def allBinOps : List BinOp := [.xor, .shl, .shr, .add, .sub, .mul, .div]
 example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide
 def allTys : List Ty := [.u32, .f32]
 example : ∀ t : Ty, t ∈ allTys := by intro t; cases t <;> decide
@@ -331,6 +413,7 @@ def Expr.print : Expr → String
       | .bin .. => fill parenTemplate [("expr", s)]
       | _ => s
     fill binTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print)]
+  | .f32Of a => fill f32OfTemplate [("expr", a.print)]
 
 def Stmt.print : Stmt → String
   | .varDecl n e => fill varDeclTemplate [("name", n), ("init", e.print)]
@@ -349,6 +432,15 @@ def U32FnDef.print (f : U32FnDef) : String :=
     fill paramTemplate [("param_name", p), ("param_type", Ty.u32.token)]
   fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
     ("return_type", Ty.u32.token),
+    ("body", String.join (f.body.map fun s => line s.print ++ "\n")),
+    ("return", line (fill returnTemplate [("expr", f.result.print)]))]
+
+def F32FnDef.print (f : F32FnDef) : String :=
+  let line (s : String) : String := fill stmtLineTemplate [("stmt", s)]
+  let params := f.params.map fun (p, t) =>
+    fill paramTemplate [("param_name", p), ("param_type", t.token)]
+  fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
+    ("return_type", Ty.f32.token),
     ("body", String.join (f.body.map fun s => line s.print ++ "\n")),
     ("return", line (fill returnTemplate [("expr", f.result.print)]))]
 
@@ -376,5 +468,15 @@ def U32FnDef.print (f : U32FnDef) : String :=
 #guard (U32FnDef.mk "f" ["a"] [.varDecl "y" (.bin .mul (.lit 2) (.lit 3))] (.var "a")).noConstArith = false
 #guard (U32FnDef.mk "f" ["a"] [] (.bin .mul (.lit 3) (.bin .add (.var "a") (.lit 1)))).noConstArith = true
 #guard (U32FnDef.mk "f" ["a", "b"] [.assign "a" (.var "b")] (.var "a")).eval [1, 2] = none
+
+#guard (F32FnDef.mk "f" [("x", .u32), ("y", .f32)] [.varDecl "z" (.var "x")]
+  (.bin .add (.f32Of (.bin .shr (.var "z") (.lit 8))) (.paren (.var "y")))).print =
+  "fn f(x: u32, y: f32) -> f32 {\n    var z = x;\n    return f32(z >> 8u) + (y);\n}"
+#guard (F32FnDef.mk "f" [("x", .u32)] [] (.bin .mul (.f32Of (.var "x")) (.f32Lit 5 1))).evalF32
+  Binary32.rne [.inl 3] = some 0x3FC00000
+-- An `f32` operation on two literals is a const-expression and is not given a value.
+#guard (F32FnDef.mk "f" [("x", .u32)] [] (.bin .mul (.f32Lit 2 0) (.f32Lit 3 0))).evalF32
+  Binary32.rne [.inl 3] = none
+#guard (F32FnDef.mk "f" [("x", .u32)] [] (.bin .div (.f32Lit 2 0) (.f32Lit 3 0))).noConstArith = false
 
 end Evidentc.Wgsl

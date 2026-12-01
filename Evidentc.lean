@@ -30,23 +30,29 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Fingerprint`: layers with a canonical text, their SHA-256 fingerprints and
   their manifest rendering;
 * `Evidentc.Template`: `$name` placeholder templates, used by the printers;
-* `Evidentc.Target.Binary32`: an abstract interface to binary32 arithmetic
-  (`Binary32Ops`), over which the `f32` subsets of the target ASTs get their semantics,
-  and the text of decimal literals;
+* `Evidentc.Target.Binary32`: an interface to binary32 arithmetic (`Binary32Ops`), over
+  which the `f32` parts of the IR and of the target ASTs get their semantics; a finite model
+  of IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with
+  exactness predicates and the theorems that an exact operation gives the same bits under
+  every faithful rounding (`Binary32.mulWith_eq_of_exact` and its siblings); and the text
+  of decimal literals;
 * `Evidentc.Target.Rust` (namespace `Evidentc.Rust`): a Rust AST for small `u32` and
-  `f32` subsets, their semantics (on `BitVec 32`, and on an abstract `Binary32Ops`) and
-  its printer;
+  `f32` subsets, their semantics (on `BitVec 32`, and on any `Binary32Ops`) and its
+  printer;
 * `Evidentc.Target.Wgsl` (namespace `Evidentc.Wgsl`): a WGSL AST for small `u32` and
-  `f32` subsets, their semantics (on `BitVec 32`, and on an abstract `Binary32Ops`) and
-  its printer;
+  `f32` subsets, their semantics (on `BitVec 32`, and on any `Binary32Ops`, with the
+  differences from WGSL's floating point rules listed) and its printer;
 * `Evidentc.ContractTarget`: how each predicate of the contract language
   (`EvidentStd.StatePred`) is represented in Rust and in WGSL;
 * `Evidentc.Ir` (namespace `Evidentc.Ir`): a straight-line IR over several `u32`
-  variables (`^`, `<<` and `>>` by constants), its `BitVec 32` semantics, and
-  `Ir.Program.checked`;
+  variables (`^`, `<<` and `>>` by constants, wrapping `+` and `*`, rotations), its
+  `BitVec 32` semantics, and `Ir.Program.checked`; and programs with an `f32` result
+  (`Ir.F32Program`: `f32` `+`, `-`, `*`, `/`, decimal literals and the conversion from
+  `u32`), whose semantics is `Binary32.rne`, with `Ir.F32Program.checked`;
 * `Evidentc.Ir.RustLower` and `Evidentc.Ir.WgslLower`: its lowerings to the Rust and WGSL
   ASTs, proven to preserve the value of every checked program on every list of arguments
-  (`Ir.Program.toRust_eval`, `Ir.Program.toWgsl_eval`);
+  (`Ir.Program.toRust_eval`, `Ir.Program.toWgsl_eval`, and for `f32` programs, over every
+  binary32 interface, `Ir.F32Program.toRust_evalF32`, `Ir.F32Program.toWgsl_evalF32`);
 * `Evidentc.Wesl.Package` (namespace `Evidentc.Wesl`): a model of a WESL package
   (modules, declarations, imports, exports), its layout rule `Layout` with the checker
   `checkLayout` (`checkLayout_iff`), and a model of linking (resolution, stripping,

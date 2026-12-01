@@ -24,6 +24,20 @@ receiver of every method call has type `u32` (see `Ir.Expr.checked`).
 arguments, the Rust AST returns what the IR program returns (both `none` included).
 `Ir.Program.toRust?` is the checked lowering the generator uses; `toRust?_eval` is the
 same statement for its output, and `toRust?_ok_iff` says when it succeeds.
+
+## `f32`
+
+An `Ir.F32Program` becomes `pub fn NAME(p1: T1, ...) -> f32 { ...; result }`
+(`Evidentc.Rust.F32FnDef`) with the same statements. `+`, `-`, `*` and `/` map to the same
+Rust operator with each operand parenthesized, as in `(a) * (b)`, so the evaluation order of
+the IR is visible in the text; a literal maps to a decimal literal such as `1000.0`, and the
+conversion of a `u32` expression `e` to `e as f32`.
+
+`Ir.F32Program.toRust_evalF32` proves that, for every checked program, every binary32
+interface `ops` and every list of arguments, the Rust AST returns what the IR program
+returns over `ops`; `Ir.F32Program.toRust_eval` is the case `ops = Binary32.rne`, the IR's
+semantics. `Ir.F32Program.toRust?`, `toRust?_eval` and `toRust?_ok_iff` are the checked
+lowering and its theorems.
 -/
 
 namespace Evidentc
@@ -182,6 +196,122 @@ theorem Ir.Program.toRust?_eval (name : String) (p : Ir.Program) (f : Rust.U32Fn
 theorem Ir.Program.toRust?_ok_iff (name : String) (p : Ir.Program) :
     (∃ f, p.toRust? name = .ok f) ↔ p.checked = true := by
   unfold Ir.Program.toRust?
+  constructor
+  · intro ⟨f, hf⟩
+    split at hf
+    · assumption
+    · cases hf
+  · intro h
+    rw [if_pos h]
+    exact ⟨_, rfl⟩
+
+/-! ## `f32` -/
+
+def Ir.Ty.toRust : Ir.Ty → Rust.Ty
+  | .u32 => .u32
+  | .f32 => .f32
+
+def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
+  | .var n => .var n
+  | .lit m e => .f32Lit m e
+  | .add a b => .bin .add (.paren a.toRust) (.paren b.toRust)
+  | .sub a b => .bin .sub (.paren a.toRust) (.paren b.toRust)
+  | .mul a b => .bin .mul (.paren a.toRust) (.paren b.toRust)
+  | .div a b => .bin .div (.paren a.toRust) (.paren b.toRust)
+  | .ofU32 a => .asF32 a.toRust
+
+def Ir.F32Program.toRust (name : String) (p : Ir.F32Program) : Rust.F32FnDef where
+  name := name
+  params := p.params.map fun (n, t) => (n, t.toRust)
+  body := p.body.map Ir.Stmt.toRust
+  result := p.result.toRust
+
+theorem Ir.FExpr.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
+    (fenv : List (String × F)) :
+    ∀ e : Ir.FExpr, e.checked = true →
+      Rust.Expr.evalF32 ops env fenv e.toRust = e.evalWith ops env fenv
+  | .var n, _ => rfl
+  | .lit m e, h => by
+    simp only [Ir.FExpr.checked] at h
+    simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, h, if_true, Ir.FExpr.evalWith]
+  | .add a b, h | .sub a b, h | .mul a b, h | .div a b, h => by
+    simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
+    simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, Ir.FExpr.evalWith,
+      a.toRust_evalF32 ops env fenv h.1.2, b.toRust_evalF32 ops env fenv h.2]
+  | .ofU32 a, h => by
+    simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
+    simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, Ir.FExpr.evalWith, a.hasVar_toRust, h.1,
+      if_true, a.toRust_eval env h.2]
+
+theorem Ir.bindParams_toRust {F : Type} :
+    ∀ (ps : List (String × Ir.Ty)) (args : List (BitVec 32 ⊕ F)),
+      Rust.bindParams (ps.map fun (n, t) => (n, t.toRust)) args = Ir.bindParams ps args
+  | [], [] => rfl
+  | [], _ :: _ => rfl
+  | (_, .u32) :: _, [] | (_, .f32) :: _, [] => rfl
+  | (_, .u32) :: _, .inr _ :: _ | (_, .f32) :: _, .inl _ :: _ => rfl
+  | (n, .u32) :: ps, .inl v :: as => by
+    have ih := Ir.bindParams_toRust ps as
+    simp only [List.map_cons, Ir.Ty.toRust, Rust.bindParams, Ir.bindParams] at ih ⊢
+    rw [ih]
+  | (n, .f32) :: ps, .inr x :: as => by
+    have ih := Ir.bindParams_toRust ps as
+    simp only [List.map_cons, Ir.Ty.toRust, Rust.bindParams, Ir.bindParams] at ih ⊢
+    rw [ih]
+
+/-- For every checked program, every binary32 interface `ops` and every list of arguments,
+the Rust AST returns what the IR program returns over `ops`. -/
+theorem Ir.F32Program.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (name : String)
+    (p : Ir.F32Program) (h : p.checked = true) (args : List (BitVec 32 ⊕ F)) :
+    (p.toRust name).evalF32 ops args = p.evalWith ops args := by
+  simp only [Ir.F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
+  have hs : ∀ s ∈ p.body, s.expr.checked = true := fun s hs => by
+    have := h.1 s hs
+    simp only [Bool.and_eq_true] at this
+    exact this.1
+  simp only [Rust.F32FnDef.evalF32, Ir.F32Program.evalWith, Ir.F32Program.toRust, List.map_map]
+  have hn : List.map ((·.1) ∘ fun (x : String × Ir.Ty) => (x.1, x.2.toRust)) p.params =
+      p.params.map (·.1) := rfl
+  rw [hn, Ir.bindParams_toRust]
+  split
+  · cases Ir.bindParams p.params args with
+    | none => rfl
+    | some ef =>
+      show (Rust.execStmts ef.1 _ >>= _) = (Ir.execStmts ef.1 p.body >>= _)
+      rw [Ir.execStmts_toRust _ hs]
+      cases Ir.execStmts ef.1 p.body with
+      | none => rfl
+      | some env => exact p.result.toRust_evalF32 ops env ef.2 h.2
+  · rfl
+
+/-- For every checked program and every list of arguments, the Rust AST read in IEEE 754
+binary32 with round-to-nearest-even returns what the IR program returns. -/
+theorem Ir.F32Program.toRust_eval (name : String) (p : Ir.F32Program) (h : p.checked = true)
+    (args : List (BitVec 32 ⊕ BitVec 32)) :
+    (p.toRust name).evalF32 Binary32.rne args = p.eval args :=
+  p.toRust_evalF32 Binary32.rne name h args
+
+/-- The checked lowering: refuses a program that is not `Ir.F32Program.checked`. -/
+def Ir.F32Program.toRust? (name : String) (p : Ir.F32Program) : Except String Rust.F32FnDef :=
+  if p.checked then .ok (p.toRust name)
+  else .error Ir.F32Program.uncheckedMessage
+
+/-- Whenever the checked lowering succeeds, the Rust AST returns what the IR program
+returns, over every binary32 interface and on every list of arguments. -/
+theorem Ir.F32Program.toRust?_eval {F : Type} (ops : Binary32Ops F) (name : String)
+    (p : Ir.F32Program) (f : Rust.F32FnDef) (hf : p.toRust? name = .ok f)
+    (args : List (BitVec 32 ⊕ F)) : f.evalF32 ops args = p.evalWith ops args := by
+  unfold Ir.F32Program.toRust? at hf
+  split at hf
+  · next h =>
+    cases hf
+    exact p.toRust_evalF32 ops name h args
+  · cases hf
+
+/-- The checked lowering succeeds exactly on checked programs. -/
+theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
+    (∃ f, p.toRust? name = .ok f) ↔ p.checked = true := by
+  unfold Ir.F32Program.toRust?
   constructor
   · intro ⟨f, hf⟩
     split at hf
