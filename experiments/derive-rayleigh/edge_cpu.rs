@@ -1,4 +1,6 @@
-// Evaluates the generated function at 11 visible wavelengths (415–685 nm) and at edge inputs.
+// Evaluates the generated function at 11 visible wavelengths (415–685 nm) and at edge inputs,
+// and on every f32 input from 1 to 10^6 (nm) compares it with the formula k / (x / 1000)^4
+// evaluated in f64 (claim rust_error_within_bound).
 #[path = "out/rayleigh.rs"]
 mod rayleigh;
 
@@ -18,4 +20,25 @@ fn main() {
         let y = rayleigh::rayleigh(x);
         println!("edge,{name},{x:e},{y:e},finite={}", y.is_finite());
     }
+    // Every f32 input in [1, 10^6]: the relative error against the formula in f64 must be at
+    // most the proven bound (1 + u)^2 / (1 - u)^7 - 1 (DeriveRayleigh.sky_f32_error). The f64
+    // reference has a relative error below 2^-49 (six f64 roundings, each at most 2^-53),
+    // which is added to the bound.
+    let u = 2f64.powi(-24);
+    let bound = (1.0 + u).powi(2) / (1.0 - u).powi(7) - 1.0 + 2f64.powi(-49);
+    let (lo, hi) = (1.0f32.to_bits(), 1.0e6f32.to_bits());
+    let (mut count, mut over, mut max_rel) = (0u64, 0u64, 0f64);
+    for bits in lo..=hi {
+        let x = f32::from_bits(bits);
+        let y = rayleigh::rayleigh(x);
+        let lam = f64::from(x) / 1000.0;
+        let exact = 0.00124062f64 / (lam * lam * (lam * lam));
+        let rel = ((f64::from(y) - exact) / exact).abs();
+        if !y.is_finite() || !(rel <= bound) {
+            over += 1;
+        }
+        max_rel = max_rel.max(rel);
+        count += 1;
+    }
+    println!("exhaustive,count={count},over_bound={over},max_rel_over_u={:.6}", max_rel / u);
 }

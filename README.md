@@ -84,7 +84,9 @@ $ lake exe generate manifest
 ```json
 {"claim": "real_model_equivalence", "status": "proven",  "evidence": "DeriveRayleigh.sky_equiv"}
 {"claim": "f32_literal_rounding",   "status": "assumed", "evidence": "target language rules"}
-{"claim": "bounded_numeric_error",  "status": "unknown", "evidence": "none"}
+{"claim": "bounded_numeric_error",  "status": "proven",  "evidence": "DeriveRayleigh.sky_f32_error, ...",
+ "scope": "for every finite f32 input x with 1 ≤ x ≤ 10^6 ... |result − k/λ^4| ≤ ((1+u)^2/(1−u)^7 − 1)·k/λ^4 ... u = 2^-24 ..."}
+{"claim": "cpu_gpu_agreement",      "status": "tested",  "evidence": "experiments/gpu-conformance/run-rayleigh.sh: WGSL on Mesa lavapipe ..."}
 {"claim": "finite_on_positive_inputs", "status": "refuted",
  "scope": "positive f32 inputs whose λ^4 underflows to 0 give +inf"}
 ```
@@ -94,8 +96,12 @@ $ lake exe generate manifest
 ```console
 $ lake exe generate check real_model_equivalence=proven,bounded_numeric_error=proven,finite_on_positive_inputs=tested
 requirements unmet:
-  bounded_numeric_error: required proven, actual unknown (no bound on |f32 result − real formula| has been established)
   finite_on_positive_inputs: required tested, actual refuted (positive f32 inputs whose λ^4 underflows to 0 give +inf)
+$ echo $?
+1
+$ lake exe generate f32-example check bounded_numeric_error=proven
+requirements unmet:
+  bounded_numeric_error: required proven, actual unknown (no bound on the f32 error of f32_ops has been established (it subtracts, so no relative bound follows from the standard model))
 $ echo $?
 1
 ```
