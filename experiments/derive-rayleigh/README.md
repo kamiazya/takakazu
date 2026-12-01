@@ -47,7 +47,7 @@ flowchart LR
 
 Requires Lean 4.19.0, mathlib v4.19.0 (pinned in `lake-manifest.json`), Rust, and naga-cli 30.0.2 (`cargo install naga-cli --locked --version 30.0.2`).
 
-`bash check.sh` runs all the steps below and exits nonzero, naming the failed step, on the first failure. It asserts that `generate check` with the requirements below exits with code 1 and names `bounded_numeric_error`; that exit is expected, because the requirement is unmet. CI runs `check.sh` on every pull request (`.github/workflows/derive-rayleigh.yml`).
+`bash check.sh` runs all the steps below and exits nonzero, naming the failed step, on the first failure. It asserts that `generate check` with the requirements below exits with code 1 and names `bounded_numeric_error`; that exit is expected, because the requirement is unmet. CI runs `check.sh` on every pull request (the `check (derive-rayleigh)` job of `.github/workflows/experiments.yml`).
 
 ```sh
 (cd ../.. && lake build)        # the shared evidentc library on its own (no mathlib)

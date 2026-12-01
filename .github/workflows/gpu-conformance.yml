@@ -6,25 +6,19 @@ name: gpu-conformance
 on:
   pull_request:
     paths:
-      - "experiments/gpu-conformance/**"
+      # Every experiment, so that a new one is covered without a workflow edit.
+      - "experiments/**"
       - ".github/workflows/gpu-conformance.yml"
       - "crates/evident-kernels/**"
-      - "experiments/evident-kernels/**"
-      - "experiments/integer-prng/**"
-      - "experiments/chip-word/**"
-      - "experiments/crc16/**"
       - "Evidentc/**"
       - "std/**"
   push:
     branches: [main]
     paths:
-      - "experiments/gpu-conformance/**"
+      # Every experiment, so that a new one is covered without a workflow edit.
+      - "experiments/**"
       - ".github/workflows/gpu-conformance.yml"
       - "crates/evident-kernels/**"
-      - "experiments/evident-kernels/**"
-      - "experiments/integer-prng/**"
-      - "experiments/chip-word/**"
-      - "experiments/crc16/**"
       - "Evidentc/**"
       - "std/**"
   workflow_dispatch:

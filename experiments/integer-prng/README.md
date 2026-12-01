@@ -220,7 +220,7 @@ Requires Lean 4.19.0 (no mathlib), Rust with Cargo, naga-cli 30.0.2, `sha256sum`
 
 Run the default CPU checks (all steps below except the exhaustive and GPU ones) with `bash check.sh`, in about 10 seconds. `bash check.sh --exhaustive` also runs the two checks over all 2^32 states. The script exits nonzero and names the failed step on the first failure.
 
-CI runs the default checks on every pull request (`.github/workflows/integer-prng.yml`); pushes to `main` that change this experiment or the shared library also run the exhaustive checks.
+CI runs the default checks on every pull request (the `check (integer-prng)` job of `.github/workflows/experiments.yml`); on pushes to `main` that change an experiment or the shared library, and on manual runs, the same job runs `check.sh --exhaustive` instead, which includes the default checks.
 
 ```sh
 (cd ../../std && lake build)     # evident-std on its own (Lean core only)
