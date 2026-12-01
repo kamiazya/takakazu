@@ -12,8 +12,8 @@ import Crc16.Kernel
 print: `IntegerPrng.xorshift32Wgsl` in `random/xorshift32`, `ChipWord.chipWordWgsl` and
 `ChipWord.state32Wgsl` in `random/chip_word`, `Xoshiro128Output.plusPlusWgsl` and
 `Xoshiro128Output.starStarWgsl` in `random/xoshiro128_output`, `Xoshiro128State.nextWgsl` and
-`Xoshiro128State.advanceWgsl` in `random/xoshiro128_state` (declarations without an AST in
-the package model, which has ASTs for the `u32` subset only), and `Crc16.crcWgsl` in
+`Xoshiro128State.advanceWgsl` in `random/xoshiro128_state` (a function that returns an array
+and one that updates an array in place), and `Crc16.crcWgsl` in
 `checksum/crc16_ccitt_false`. `kernelsPackage_layout` is the instance of
 `Evidentc.Wesl.emittedPackage_layout`: the package satisfies the layout rule.
 
@@ -49,9 +49,10 @@ example : Xoshiro128State.advanceWgsl.name = "xoshiro128_advance" := rfl
 
 def kernelsPackage : Package :=
   emittedPackage IntegerPrng.xorshift32Wgsl ChipWord.chipWordWgsl ChipWord.state32Wgsl
-    Xoshiro128Output.plusPlusWgsl Xoshiro128Output.starStarWgsl Crc16.crcWgsl
+    Xoshiro128Output.plusPlusWgsl Xoshiro128Output.starStarWgsl Xoshiro128State.nextWgsl
+    Xoshiro128State.advanceWgsl Crc16.crcWgsl
 
-theorem kernelsPackage_layout : Layout kernelsPackage := emittedPackage_layout _ _ _ _ _ _
+theorem kernelsPackage_layout : Layout kernelsPackage := emittedPackage_layout _ _ _ _ _ _ _ _
 
 /-- The printed functions of each module, in the order of its declarations. -/
 def printedFns : List (ModPath × List String) := [
@@ -71,33 +72,20 @@ def Module.eraseBodies (m : Module) : Module :=
 
 def _root_.Evidentc.Wesl.ModPath.text (p : ModPath) : String := s!"{p.domain}/{p.model}"
 
-/-- How the entry calls a function of the package that has no AST in the package model: one
-with several result words, which returns an array of `words` words from `params` words, or
-updates an array of `words` words in place. -/
-inductive MultiWordCall where
-  | array (params words : Nat)
-  | inPlace (words : Nat)
-
-/-- The functions with several result words, from their WGSL ASTs. -/
-def multiWordCalls : List (String × MultiWordCall) := [
-  (Xoshiro128State.nextWgsl.name,
-    .array Xoshiro128State.nextWgsl.params.length Xoshiro128State.nextWgsl.results.length),
-  (Xoshiro128State.advanceWgsl.name, .inPlace Xoshiro128State.advanceWgsl.results.length)]
-
-/-- The call of export number `i`, named `n`, in the entry: the call of a function with an
-AST in the package model writes its result to `io[i]`; a function that returns an array
-writes its first word there, and a function that updates an array in place is called on a
-`var` holding the first words of `io` and writes the first word of the array there. -/
+/-- The call of export number `i`, named `n`, in the entry, from the shape of its AST in the
+package model: a `u32` function writes its result to `io[i]`; a function that returns an
+array writes its first word there, and a function that updates an array in place is called
+on a `var` holding the first words of `io` and writes the first word of the array there. -/
 def entryCall (m : Module) (n : String) (i : Nat) : Option String :=
   let ios (k : Nat) := ", ".intercalate ((List.range k).map fun j => s!"io[{j}]")
-  match (m.decls.find? (·.name == n)).bind (·.body), multiWordCalls.lookup n with
-  | some f, _ => some s!"    io[{i}] = {n}({ios f.params.length});\n"
-  | none, some (.array params _) =>
-    some s!"    let r{i} = {n}({ios params});\n    io[{i}] = r{i}[0];\n"
-  | none, some (.inPlace words) =>
-    some (s!"    var s{i} = array<u32, {words}>({ios words});\n    {n}(&s{i});\n" ++
-      s!"    io[{i}] = s{i}[0];\n")
-  | none, none => none
+  match (m.decls.find? (·.name == n)).bind (·.body) with
+  | some (.u32 f) => some s!"    io[{i}] = {n}({ios f.params.length});\n"
+  | some (.array f) =>
+    some s!"    let r{i} = {n}({ios f.params.length});\n    io[{i}] = r{i}[0];\n"
+  | some (.inPlace f) =>
+    some (s!"    var s{i} = array<u32, {f.results.length}>({ios f.results.length});\n" ++
+      s!"    {n}(&s{i});\n    io[{i}] = s{i}[0];\n")
+  | none => none
 
 /-- The entry for module `m`: an import of each exported name, and a compute entry point
 that calls each exported function on words of a storage buffer (`entryCall`). The first line

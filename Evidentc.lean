@@ -7,6 +7,7 @@ import Evidentc.Template
 import Evidentc.Target.Binary32
 import Evidentc.Target.Rust
 import Evidentc.Target.Wgsl
+import Evidentc.Target.WgslPredeclared
 import Evidentc.ContractTarget
 import Evidentc.Ir
 import Evidentc.Ir.RustLower
@@ -43,6 +44,9 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Target.Wgsl` (namespace `Evidentc.Wgsl`): a WGSL AST for small `u32` and
   `f32` subsets, their semantics (on `BitVec 32`, and on any `Binary32Ops`, with the
   differences from WGSL's floating point rules listed) and its printer;
+* `Evidentc.Target.WgslPredeclared`: the predeclared identifiers of WGSL
+  (`Wgsl.predeclared`), which `Ir.ArrayProgram.checked` and `inPlaceChecked` refuse as
+  names of parameters and declarations;
 * `Evidentc.ContractTarget`: how each predicate of the contract language
   (`EvidentStd.StatePred`) is represented in Rust and in WGSL;
 * `Evidentc.Ir` (namespace `Evidentc.Ir`): a straight-line IR over several `u32`
@@ -66,7 +70,7 @@ final public name is chosen). It holds what generators share regardless of their
   `checkLayout` (`checkLayout_iff`), and a model of linking (resolution, stripping,
   renaming), with the theorems that every module of a package that follows the rule
   links on its own (`link_standalone`), that renaming is injective (`QName.mangle_inj`),
-  and that stripping keeps the value of every kept `u32` function (`strip_eval`). That
+  and that stripping keeps the value of every kept function (`strip_eval`). That
   the real `wesl` linker links like this model is an assumption.
 
 Other lowerings from a model to a target AST stay with the generator that defines the model.

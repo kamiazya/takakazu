@@ -1,4 +1,5 @@
 import Evidentc.Target.Binary32
+import Evidentc.Target.WgslPredeclared
 
 /-!
 # A straight-line IR over several `u32` variables, with `f32` results
@@ -283,14 +284,20 @@ def declNames : List Stmt → List String
   | .assign _ _ :: ss => declNames ss
 
 /-- Every statement and every result is checked (`Expr.checked`), there is at least one
-result, and the names that the body declares are distinct and none is a parameter.
+result, the names that the body declares are distinct and none is a parameter, and no
+parameter or declared name is a predeclared identifier of WGSL (`Wgsl.predeclared`).
 
-WGSL needs both rules on names: an array type has at least one element (§ 6.2.9 Array
-Types of the WGSL specification), and a second declaration of a name in the function's
-scope, including one with the name of a parameter, is a shader-creation error. -/
+WGSL needs these rules: an array type has at least one element (§ 6.2.9 Array Types of the
+WGSL specification); a second declaration of a name in the function's scope, including one
+with the name of a parameter, is a shader-creation error; and the printed functions name the
+predeclared `array` and `u32` in their bodies, which a parameter or declaration with that
+name would shadow (§ 5 Declaration and Scope; see `Evidentc.Target.WgslPredeclared`). The
+rule rejects every predeclared name, not only these two. The semantics of the IR and of the
+WGSL AST give such a program a value; the rule is about the printed text. -/
 def ArrayProgram.checked (p : ArrayProgram) : Bool :=
   p.body.all (·.expr.checked) && p.results.all (·.checked) && !p.results.isEmpty &&
-    decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·)
+    decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·) &&
+    (p.params ++ declNames p.body).all (!Wgsl.predeclared.contains ·)
 
 /-- The parts of `ArrayProgram.checked`, as propositions. -/
 theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
@@ -298,22 +305,25 @@ theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
       p.results ≠ [] ∧ (declNames p.body).Nodup ∧ (∀ n ∈ declNames p.body, n ∉ p.params) := by
   simp only [ArrayProgram.checked, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true',
     List.isEmpty_eq_false_iff, decide_eq_true_eq] at h
-  refine ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, fun n hn hp => ?_⟩
-  have := h.2 n hn
+  refine ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, fun n hn hp => ?_⟩
+  have := h.1.2 n hn
   simp [hp] at this
 
 /-- The error of the checked lowerings on an `ArrayProgram` that is not checked. -/
 def ArrayProgram.uncheckedMessage : String :=
   Program.uncheckedMessage ++ ", or there is no result, or the body declares a name twice " ++
-  "or declares the name of a parameter"
+  "or declares the name of a parameter, or a parameter or declared name is a predeclared " ++
+  "WGSL identifier"
 
 /-- The check before the in-place lowering, where `state` is the name of the state array:
 the program is checked, it has as many results as parameters (the words read from the
-state and the words stored back), and `state` is neither a parameter nor declared by the
-body, so that every read and the store of the state reach the array. -/
+state and the words stored back), `state` is neither a parameter nor declared by the
+body, so that every read and the store of the state reach the array, and `state` is not a
+predeclared identifier of WGSL (as the names in `ArrayProgram.checked`: the stored value is
+printed as `array<u32, N>(...)` in the scope of the parameter `state`). -/
 def ArrayProgram.inPlaceChecked (p : ArrayProgram) (state : String) : Bool :=
   p.checked && p.results.length == p.params.length && !p.params.contains state &&
-    !(declNames p.body).contains state
+    !(declNames p.body).contains state && !Wgsl.predeclared.contains state
 
 /-- The parts of `ArrayProgram.inPlaceChecked`, as propositions. -/
 theorem ArrayProgram.inPlaceChecked_parts {p : ArrayProgram} {state : String}
@@ -321,16 +331,17 @@ theorem ArrayProgram.inPlaceChecked_parts {p : ArrayProgram} {state : String}
     p.checked = true ∧ p.results.length = p.params.length ∧ state ∉ p.params ∧
       state ∉ declNames p.body := by
   simp only [ArrayProgram.inPlaceChecked, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at h
-  refine ⟨h.1.1.1, h.1.1.2, fun hs => ?_, fun hs => ?_⟩
-  · have := h.1.2
+  refine ⟨h.1.1.1.1, h.1.1.1.2, fun hs => ?_, fun hs => ?_⟩
+  · have := h.1.1.2
     simp [hs] at this
-  · have := h.2
+  · have := h.1.2
     simp [hs] at this
 
 /-- The error of the checked in-place lowerings. -/
 def ArrayProgram.inPlaceUncheckedMessage : String :=
   ArrayProgram.uncheckedMessage ++ ", or the number of results is not the number of " ++
-  "parameters, or the state name is a parameter or is declared by the body"
+  "parameters, or the state name is a parameter, is declared by the body or is a " ++
+  "predeclared WGSL identifier"
 
 #guard (ArrayProgram.mk ["a", "b"] [.decl "y" (.xor (.var "a") (.var "b"))]
   [.var "y", .rotl (.var "a") 1]).eval [5, 3] = some [6, 10]
@@ -345,6 +356,14 @@ def ArrayProgram.inPlaceUncheckedMessage : String :=
 #guard (ArrayProgram.mk ["a", "b"] [] [.var "b"]).inPlaceChecked "state" = false
 #guard (ArrayProgram.mk ["a", "state"] [] [.var "a", .var "a"]).inPlaceChecked "state" = false
 #guard (ArrayProgram.mk ["a"] [.decl "state" (.var "a")] [.var "state"]).inPlaceChecked "state" = false
+-- Predeclared WGSL identifiers: the IR gives a value, but `array<u32, 1>(array)` would call
+-- the parameter.
+#guard (ArrayProgram.mk ["array"] [] [.var "array"]).eval [5] = some [5]
+#guard (ArrayProgram.mk ["array"] [] [.var "array"]).checked = false
+#guard (ArrayProgram.mk ["a"] [.decl "array" (.var "a")] [.var "array"]).checked = false
+#guard (ArrayProgram.mk ["ptr"] [] [.var "ptr"]).checked = false
+#guard (ArrayProgram.mk ["a"] [.decl "u32" (.var "a")] [.var "u32"]).checked = false
+#guard (ArrayProgram.mk ["a"] [] [.var "a"]).inPlaceChecked "array" = false
 
 /-! ## `f32` -/
 
