@@ -1,0 +1,26 @@
+# wave-grid: one step of a damped 2-D wave equation on a small grid of f32 cells, as Rust and
+# WESL functions. The library WaveGrid (the program, the generator) depends on the shared
+# evidentc library only (Lean core); the library WaveEnergy (the energy stability of the
+# exact real-number step) depends on mathlib.
+name = "wave-grid"
+defaultTargets = ["WaveGrid", "WaveEnergy", "generate"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "WaveGrid"
+
+[[lean_lib]]
+name = "WaveEnergy"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

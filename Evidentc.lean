@@ -12,6 +12,8 @@ import Evidentc.Target.Wgsl
 import Evidentc.Target.WgslPredeclared
 import Evidentc.Target.RustIndexed
 import Evidentc.Target.WgslIndexed
+import Evidentc.Target.RustF32Indexed
+import Evidentc.Target.WgslF32Indexed
 import Evidentc.ContractTarget
 import Evidentc.Ir
 import Evidentc.Ir.Loop
@@ -19,6 +21,8 @@ import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
 import Evidentc.Ir.Indexed
 import Evidentc.Ir.IndexedLower
+import Evidentc.Ir.F32Indexed
+import Evidentc.Ir.F32IndexedLower
 import Evidentc.Wesl.Package
 
 /-!
@@ -48,9 +52,9 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Target.Loop`: the iteration of a step a constant number of times by structural
   recursion on the count (`forRange`) and the block scope of a loop body (`dropScope`), which
   the semantics of the IR and of both target ASTs share;
-* `Evidentc.Target.Memory`: a read and a write of one word of an array by a run-time index,
-  and the behavior of an access out of range as a parameter (`Oob`), which the indexed
-  programs of the IR and both target ASTs share;
+* `Evidentc.Target.Memory`: a read and a write of one element of an array by a run-time
+  index, and the behavior of an access out of range as a parameter (`Oob` for words, `OobOf`
+  for elements of any type), which the indexed programs of the IR and both target ASTs share;
 * `Evidentc.Target.Rust` (namespace `Evidentc.Rust`): a Rust AST for small `u32` and
   `f32` subsets, their semantics (on `BitVec 32`, and on any `Binary32Ops`) and its
   printer;
@@ -61,6 +65,10 @@ final public name is chosen). It holds what generators share regardless of their
   array in place, `&mut [u32; N]` and `ptr<function, array<u32, N>>`, by reading and writing
   single words at run-time indices, with their semantics (Rust panics out of range; WGSL's
   out-of-bounds outcomes are the parameter) and printers;
+* `Evidentc.Target.RustF32Indexed` and `Evidentc.Target.WgslF32Indexed`: functions that read
+  and write single `f32` values of several arrays, `&[f32; N]` or `&mut [f32; N]` and
+  `ptr<function, array<f32, N>>`, at run-time indices, with their semantics over every
+  binary32 interface and printers;
 * `Evidentc.Target.WgslPredeclared`: the predeclared identifiers of WGSL
   (`Wgsl.predeclared`), which `Ir.ArrayProgram.checked` and `inPlaceChecked` refuse as
   names of parameters and declarations;
@@ -90,12 +98,21 @@ final public name is chosen). It holds what generators share regardless of their
   binary32 interface, `Ir.F32Program.toRust_evalF32`, `Ir.F32Program.toWgsl_evalF32`);
 * `Evidentc.Ir.Indexed`: indexed programs (`Ir.IndexedProgram`), which update one array of
   words in place with `load` and `store` at index expressions, and loops over them; every index
-  of a checked program is proven below the length of the array, from the loop bounds
-  (`Ir.Expr.bound_sound`), so the result does not depend on what an access out of range
-  would do (`Ir.IndexedProgram.runWith_eq_run`);
+  of a checked program is proven within the length of the array, from an interval computed
+  from the loop bounds, whose lower end lets an index go below a value, as `c - 1` for
+  `c ≥ 1` (`Ir.Expr.bound_sound`), so the result does not depend on what an access out of
+  range would do (`Ir.IndexedProgram.runWith_eq_run`);
 * `Evidentc.Ir.IndexedLower`: their lowerings to Rust and WGSL, proven to leave the same words
   in every array (`Ir.IndexedProgram.toRust_run`; `Ir.IndexedProgram.toWgsl_run`, for every
   out-of-bounds outcome that WGSL allows);
+* `Evidentc.Ir.F32Indexed`: `f32` indexed programs (`Ir.F32IndexedProgram`), which read and
+  write single `f32` values of several arrays at checked indices, as a stencil reads the
+  current and previous fields of a grid and writes the next one; their semantics is over
+  every binary32 interface, the IR's being `Binary32.rne`, and the result does not depend on
+  what an access out of range would do (`Ir.F32IndexedProgram.runWith_eq_run`);
+* `Evidentc.Ir.F32IndexedLower`: their lowerings to Rust and WGSL, proven to leave the same
+  arrays over every binary32 interface (`Ir.F32IndexedProgram.toRust_runWith`;
+  `Ir.F32IndexedProgram.toWgsl_runWith`, for every out-of-bounds outcome);
 * `Evidentc.Wesl.Package` (namespace `Evidentc.Wesl`): a model of a WESL package
   (modules, declarations, imports, exports), its layout rule `Layout` with the checker
   `checkLayout` (`checkLayout_iff`), and a model of linking (resolution, stripping,

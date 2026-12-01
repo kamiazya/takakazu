@@ -41,15 +41,25 @@ of a grid and a loop over the interior cells, or it clamps an index explicitly, 
 
 ## The check
 
-`Expr.bound ctx e` is a number `b` such that every value of `e` is below `b`, computed from
-the counters in scope (`Ctx`: each counter with its loop count): a literal `v` is below
-`v + 1`, a counter of a loop of count `n` is below `n`, `a + b` is below `x + y - 1` when `a`
-and `b` are below `x` and `y` and that sum cannot wrap (`x + y ≤ 2^32 + 1`), and a `select`
-is below the larger bound of its two values, where the first value of the clamp
-`select .lt a (.lit m) a f` is below `m` whatever `a` is (`Expr.guardBound`): the clamp bounds an
-index that has no bound of its own. Other expressions have no bound.
+`Expr.bound ctx e` is an interval `[lo, hi)` that holds every value of `e`, computed from
+the counters in scope (`Ctx`: each counter with its loop count): a literal `v` is in
+`[v, v + 1)`, a counter of a loop of count `n` in `[0, n)`; `a + b` is in
+`[la + lb, ha + hb - 1)` when no sum of values of `a` and `b` can wrap, and in that interval
+shifted down by `2^32` when every such sum wraps exactly once; `a * b` is in
+`[la * lb, (ha - 1) * (hb - 1) + 1)` when no product can wrap; and a `select` is in the union
+of the intervals of its two values, where the first value of the clamp
+`select .lt a (.lit m) a f` is in `[0, m)` whatever `a` is (`Expr.guardBound`): the clamp
+bounds an index that has no bound of its own. Other expressions have no interval.
 `Expr.bound_sound` proves it, on every environment in which the counters of `ctx` are bound,
 immutably, to values below their counts (`Holds`).
+
+The lower end of the interval is what lets an index go below a value: the IR has no
+subtraction, and `e - k`, for a constant `k`, is the wrapping sum `e + (2^32 - k)`, which is
+`e - k` whenever `e ≥ k`. The analysis proves that sum in range when the interval of `e`
+starts at `k` or above, as for `(i + 1) + (2^32 - 1)`, which is `i`, or, on a grid of rows of
+`N` cells, for the neighbour `c + (2^32 - N)` of a cell `c = (j + 1) * N + (i + 1)` in the
+row above. A counter's own interval starts at `0`, so `i + (2^32 - 1)` has no interval and is
+rejected: it wraps to `2^32 - 1` at `i = 0`.
 
 `IndexedProgram.checked` requires every index to have a bound at most the length of the
 array (`Expr.inBounds`), every expression to be `Expr.checked`, the length to be between `1`
@@ -182,35 +192,70 @@ theorem Expr.guardBound_sound (env : Env) :
   | .lt, _, .rotl _ _, _, _, _, _, _, hg, _, _, _, _ | .lt, _, .rem _ _, _, _, _, _, _, hg, _, _, _, _
   | .lt, _, .select .., _, _, _, _, _, hg, _, _, _, _ => by simp [Expr.guardBound] at hg
 
-/-- An exclusive upper bound of the values of the expression, from the counters in scope
-(`Expr.bound_sound`); `none` when there is none of this form. -/
-def Expr.bound (ctx : Ctx) : Expr → Option Nat
-  | .lit v => some (v.toNat + 1)
-  | .var n => List.lookup n ctx
+/-- `x % 2^32` for `2^32 ≤ x < 2^33`: the sum of two words that wraps once. -/
+theorem mod_two_pow_32_of_wrap {x : Nat} (h1 : 2 ^ 32 ≤ x) (h2 : x < 2 ^ 32 + 2 ^ 32) :
+    x % 2 ^ 32 = x - 2 ^ 32 := by
+  rw [Nat.mod_eq_sub_mod h1, Nat.mod_eq_of_lt (by omega)]
+
+/-- An interval `[lo, hi)` that holds every value of the expression, from the counters in
+scope (`Expr.bound_sound`); `none` when there is none of this form.
+
+* A literal `v` is in `[v, v + 1)`, and a counter of a loop of count `n` in `[0, n)`.
+* `a + b`, with `a` in `[la, ha)` and `b` in `[lb, hb)`: when no sum of such values reaches
+  `2^32` (`ha + hb ≤ 2^32 + 1`), the sum does not wrap and is in `[la + lb, ha + hb - 1)`;
+  when every such sum reaches `2^32` (`2^32 ≤ la + lb`), it wraps exactly once, and the
+  wrapped sum is in `[la + lb - 2^32, ha + hb - 1 - 2^32)`. The second case is the index
+  below a value: `e - k`, for a constant `k ≥ 1`, is written as the wrapping sum
+  `e + (2^32 - k)`, which is `e - k` whenever `e ≥ k`, and the interval of `e` proves it, as
+  for `(i + 1) + (2^32 - 1)`, which is `i`. Otherwise there is no interval.
+* `a * b`, with `a` in `[la, ha)` and `b` in `[lb, hb)`: when the largest product
+  `(ha - 1) * (hb - 1)` is below `2^32`, nothing wraps and the product is in
+  `[la * lb, (ha - 1) * (hb - 1) + 1)`, as for the start `j * N` of row `j` of a grid.
+* `select op a c t f`: the union of the intervals of its two values, where the first value
+  of the clamp `select .lt a (.lit m) a f` is in `[0, m)` whatever `a` is
+  (`Expr.guardBound`).
+
+Other expressions have no interval. -/
+def Expr.bound (ctx : Ctx) : Expr → Option (Nat × Nat)
+  | .lit v => some (v.toNat, v.toNat + 1)
+  | .var n => (List.lookup n ctx).map ((0, ·))
   | .add a b =>
     match a.bound ctx, b.bound ctx with
-    | some x, some y => if x + y ≤ 2 ^ 32 + 1 then some (x + y - 1) else none
+    | some (la, ha), some (lb, hb) =>
+      if ha + hb ≤ 2 ^ 32 + 1 then some (la + lb, ha + hb - 1)
+      else if 2 ^ 32 ≤ la + lb then some (la + lb - 2 ^ 32, ha + hb - 1 - 2 ^ 32)
+      else none
+    | _, _ => none
+  | .mul a b =>
+    match a.bound ctx, b.bound ctx with
+    | some (la, ha), some (lb, hb) =>
+      if (ha - 1) * (hb - 1) < 2 ^ 32 then some (la * lb, (ha - 1) * (hb - 1) + 1) else none
     | _, _ => none
   | .select op a c t f =>
-    match (Expr.guardBound op a c t).or (t.bound ctx), f.bound ctx with
-    | some x, some y => some (max x y)
+    match ((Expr.guardBound op a c t).map ((0, ·))).or (t.bound ctx), f.bound ctx with
+    | some (lt, ht), some (lf, hf) => some (min lt lf, max ht hf)
     | _, _ => none
   | _ => none
 
-/-- Where the counters of `ctx` hold, every value of an expression with a bound is below it. -/
+/-- Where the counters of `ctx` hold, every value of an expression with an interval is in
+it. -/
 theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : Holds ctx env) :
-    ∀ (e : Expr) (b : Nat) (v : BitVec 32), e.bound ctx = some b → e.eval env = some v → v.toNat < b
-  | .lit w, b, v, hb, he => by
-    simp only [Expr.bound, Option.some.injEq] at hb
+    ∀ (e : Expr) (lo hi : Nat) (v : BitVec 32), e.bound ctx = some (lo, hi) → e.eval env = some v →
+      lo ≤ v.toNat ∧ v.toNat < hi
+  | .lit w, lo, hi, v, hb, he => by
+    simp only [Expr.bound, Option.some.injEq, Prod.mk.injEq] at hb
     simp only [Expr.eval, Option.some.injEq] at he
-    subst hb he
-    exact Nat.lt_succ_self _
-  | .var n, b, v, hb, he => by
-    obtain ⟨w, hw, hlt⟩ := hctx n b hb
+    obtain ⟨rfl, rfl⟩ := hb
+    subst he
+    exact ⟨Nat.le_refl _, Nat.lt_succ_self _⟩
+  | .var n, lo, hi, v, hb, he => by
+    simp only [Expr.bound, Option.map_eq_some', Prod.mk.injEq] at hb
+    obtain ⟨c, hc, rfl, rfl⟩ := hb
+    obtain ⟨w, hw, hlt⟩ := hctx n c hc
     simp only [Expr.eval, hw, Option.map_some', Option.some.injEq] at he
     subst he
-    exact hlt
-  | .add a c, b, v, hb, he => by
+    exact ⟨Nat.zero_le _, hlt⟩
+  | .add a c, lo, hi, v, hb, he => by
     simp only [Expr.bound] at hb
     cases ha : a.bound ctx with
     | none => rw [ha] at hb; cases hb
@@ -218,56 +263,96 @@ theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : Holds ctx env) :
       cases hc : c.bound ctx with
       | none => rw [ha, hc] at hb; cases hb
       | some y =>
+        obtain ⟨la, ha'⟩ := x
+        obtain ⟨lb, hb'⟩ := y
+        rw [ha, hc] at hb
+        simp only at hb
+        simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+          Option.some.injEq] at he
+        obtain ⟨va, hva, vc, hvc, rfl⟩ := he
+        have h1 := Expr.bound_sound ctx env hctx a la ha' va ha hva
+        have h2 := Expr.bound_sound ctx env hctx c lb hb' vc hc hvc
+        have hva' := va.isLt
+        have hvc' := vc.isLt
+        rw [BitVec.toNat_add]
+        split at hb
+        · next hxy =>
+          simp only [Option.some.injEq, Prod.mk.injEq] at hb
+          obtain ⟨rfl, rfl⟩ := hb
+          rw [Nat.mod_eq_of_lt (by omega)]
+          omega
+        · split at hb
+          · next hw =>
+            simp only [Option.some.injEq, Prod.mk.injEq] at hb
+            obtain ⟨rfl, rfl⟩ := hb
+            rw [mod_two_pow_32_of_wrap (by omega) (by omega)]
+            omega
+          · cases hb
+  | .mul a c, lo, hi, v, hb, he => by
+    simp only [Expr.bound] at hb
+    cases ha : a.bound ctx with
+    | none => rw [ha] at hb; cases hb
+    | some x =>
+      cases hc : c.bound ctx with
+      | none => rw [ha, hc] at hb; cases hb
+      | some y =>
+        obtain ⟨la, ha'⟩ := x
+        obtain ⟨lb, hb'⟩ := y
         rw [ha, hc] at hb
         simp only at hb
         split at hb
         · next hxy =>
-          simp only [Option.some.injEq] at hb
+          simp only [Option.some.injEq, Prod.mk.injEq] at hb
+          obtain ⟨rfl, rfl⟩ := hb
           simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
             Option.some.injEq] at he
           obtain ⟨va, hva, vc, hvc, rfl⟩ := he
-          have h1 := Expr.bound_sound ctx env hctx a x va ha hva
-          have h2 := Expr.bound_sound ctx env hctx c y vc hc hvc
-          rw [BitVec.toNat_add, Nat.mod_eq_of_lt (by omega)]
-          omega
+          have h1 := Expr.bound_sound ctx env hctx a la ha' va ha hva
+          have h2 := Expr.bound_sound ctx env hctx c lb hb' vc hc hvc
+          have hle : va.toNat * vc.toNat ≤ (ha' - 1) * (hb' - 1) :=
+            Nat.mul_le_mul (by omega) (by omega)
+          rw [BitVec.toNat_mul, Nat.mod_eq_of_lt (by omega)]
+          exact ⟨Nat.mul_le_mul h1.1 h2.1, by omega⟩
         · cases hb
-  | .select op a c t f, b, v, hb, he => by
+  | .select op a c t f, lo, hi, v, hb, he => by
     simp only [Expr.bound] at hb
-    cases ht : (Expr.guardBound op a c t).or (t.bound ctx) with
+    cases ht : ((Expr.guardBound op a c t).map ((0, ·))).or (t.bound ctx) with
     | none => rw [ht] at hb; cases hb
     | some x =>
       cases hf : f.bound ctx with
       | none => rw [ht, hf] at hb; cases hb
       | some y =>
+        obtain ⟨lt, ht'⟩ := x
+        obtain ⟨lf, hf'⟩ := y
         rw [ht, hf] at hb
-        simp only [Option.some.injEq] at hb
-        subst hb
+        simp only [Option.some.injEq, Prod.mk.injEq] at hb
+        obtain ⟨rfl, rfl⟩ := hb
         simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
           Option.some.injEq] at he
         obtain ⟨va, hva, vc, hvc, vt, hvt, vf, hvf, rfl⟩ := he
         split
         · next hcmp =>
-          have : vt.toNat < x := by
+          have : lt ≤ vt.toNat ∧ vt.toNat < ht' := by
             cases hg : Expr.guardBound op a c t with
             | some m =>
-              rw [hg, Option.some_or, Option.some.injEq] at ht
-              subst ht
-              exact Expr.guardBound_sound env op a c t m va vc vt hg hva hvc hvt hcmp
+              rw [hg, Option.map_some', Option.some_or, Option.some.injEq, Prod.mk.injEq] at ht
+              obtain ⟨rfl, rfl⟩ := ht
+              exact ⟨Nat.zero_le _, Expr.guardBound_sound env op a c t m va vc vt hg hva hvc hvt hcmp⟩
             | none =>
-              rw [hg, Option.none_or] at ht
-              exact Expr.bound_sound ctx env hctx t x vt ht hvt
+              rw [hg, Option.map_none', Option.none_or] at ht
+              exact Expr.bound_sound ctx env hctx t lt ht' vt ht hvt
           omega
-        · have := Expr.bound_sound ctx env hctx f y vf hf hvf
+        · have := Expr.bound_sound ctx env hctx f lf hf' vf hf hvf
           omega
-  | .xor _ _, _, _, hb, _ | .shl _ _, _, _, hb, _ | .shr _ _, _, _, hb, _
-  | .mul _ _, _, _, hb, _ | .rotl _ _, _, _, hb, _ | .rem _ _, _, _, hb, _ => by
+  | .xor _ _, _, _, _, hb, _ | .shl _ _, _, _, _, hb, _ | .shr _ _, _, _, _, hb, _
+  | .rotl _ _, _, _, _, hb, _ | .rem _ _, _, _, _, hb, _ => by
     simp [Expr.bound] at hb
 
 /-- The expression has a bound at most `len`: every value is an index into an array of `len`
 words. -/
 def Expr.inBounds (ctx : Ctx) (len : Nat) (e : Expr) : Bool :=
   match e.bound ctx with
-  | some b => decide (b ≤ len)
+  | some (_, hi) => decide (hi ≤ len)
   | none => false
 
 theorem Expr.inBounds_sound {ctx : Ctx} {env : Env} {len : Nat} {e : Expr} {v : BitVec 32}
@@ -275,8 +360,8 @@ theorem Expr.inBounds_sound {ctx : Ctx} {env : Env} {len : Nat} {e : Expr} {v : 
     v.toNat < len := by
   unfold Expr.inBounds at h
   split at h
-  · next b hb =>
-    have := Expr.bound_sound ctx env hctx e b v hb he
+  · next lo hi hb =>
+    have := Expr.bound_sound ctx env hctx e lo hi v hb he
     have := of_decide_eq_true h
     omega
   · cases h
@@ -742,7 +827,7 @@ private def rotateLeftWords : IndexedProgram :=
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 2)]).checked
 -- A loop must not assign its own counter: WGSL would run the assignment, the model stops.
 #guard (IndexedProgram.mk 3 [.loop "i" 2 [.stmt (.assign "i" (.lit 5))]]).checked = false
--- An index that is not a counter, a literal, a sum of those or a select of those has no bound.
+-- An index that is not a counter, a literal, or a sum, product or select of those has no bound.
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.var "x")]).checked = false
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.rem (.var "x") (.lit 3))]).checked = false
 -- A clamped index: `select (i + 1 < 3) (i + 1) 2`.
@@ -757,6 +842,31 @@ private def rotateLeftWords : IndexedProgram :=
 #guard (IndexedProgram.mk 3 [.stmt (.decl "j" (.lit 0)), .loop "i" 2 [.stmt (.decl "i" (.var "j"))]]).checked
   = false
 #guard (IndexedProgram.mk 3 [.stmt (.loop "i" 2 [])]).checked = false
+-- An index below a value: `(i + 1) - 1`, written as the wrapping sum `(i + 1) + (2^32 - 1)`, is
+-- proven in range from the lower end `1` of `i + 1`; `i - 1` itself is not, since `i` starts at `0`.
+#guard (IndexedProgram.mk 3 [.loop "i" 2 [.load "x" (.add (.add (.var "i") (.lit 1)) (.lit 0xFFFFFFFF))]]).checked
+#guard (IndexedProgram.mk 3 [.loop "i" 2 [.load "x" (.add (.var "i") (.lit 0xFFFFFFFF))]]).checked = false
+#guard (Expr.bound [("i", 2)] (.add (.add (.var "i") (.lit 1)) (.lit 0xFFFFFFFF))) = some (0, 2)
+#guard (Expr.bound [("i", 2)] (.add (.var "i") (.lit 0xFFFFFFFF))) = none
+-- Cells 1 and 2 of 3 take the value of their left neighbour `(i + 1) - 1`, left to right, so
+-- that the first value spreads: `[1, 2, 3]` becomes `[1, 1, 1]`.
+#guard (IndexedProgram.mk 3 [.loop "i" 2 [.load "l" (.add (.add (.var "i") (.lit 1)) (.lit 0xFFFFFFFF)),
+  .store (.add (.var "i") (.lit 1)) (.var "l")]]).run [1, 2, 3] = some [1, 1, 1]
+-- A 4 × 4 grid: the cell `c = (j + 1) * 4 + (i + 1)` of the 2 × 2 interior and its four
+-- neighbours `c - 1`, `c + 1`, `c - 4` and `c + 4` are proven in range; `c + 6`, which is 16 at
+-- the last interior cell, is not.
+#guard (Expr.bound [("i", 2), ("j", 2)] (.add (.mul (.add (.var "j") (.lit 1)) (.lit 4))
+  (.add (.var "i") (.lit 1)))) = some (5, 11)
+#guard (IndexedProgram.mk 16 [.loop "j" 2 [.loop "i" 2 (
+  [0xFFFFFFFF, 1, 0xFFFFFFFC, 4].map fun d =>
+    .load s!"n{d}" (.add (.add (.mul (.add (.var "j") (.lit 1)) (.lit 4)) (.add (.var "i") (.lit 1)))
+      (.lit d)))]]).checked
+#guard (IndexedProgram.mk 16 [.loop "j" 2 [.loop "i" 2 [.load "x"
+  (.add (.add (.mul (.add (.var "j") (.lit 1)) (.lit 4)) (.add (.var "i") (.lit 1))) (.lit 6))]]]).checked
+  = false
+-- A product that can wrap has no interval.
+#guard (Expr.bound [("i", 2 ^ 16 + 1)] (.mul (.var "i") (.var "i"))) = none
+#guard (Expr.bound [("i", 2 ^ 16 + 1)] (.mul (.var "i") (.lit 0xFFFF))) = some (0, 2 ^ 32 - 2 ^ 16 + 1)
 -- An access out of range: no value under `Oob.trap`, a value under `Oob.zeroSkip`.
 #guard (IndexedProgram.mk 2 [.load "x" (.lit 5), .store (.lit 0) (.var "x")]).run [1, 2] = none
 #guard (IndexedProgram.mk 2 [.load "x" (.lit 5), .store (.lit 0) (.var "x")]).runWith Oob.zeroSkip
