@@ -9,16 +9,16 @@
 //! experiments/evident-kernels: it imports every public function of the WESL module.
 use crate::test_support::link;
 #[cfg(any(feature = "random", feature = "gpu-test"))]
-use crate::test_support::{rows, Function};
+use crate::test_support::{rows, Function, Kind};
 
 #[cfg(any(feature = "random", feature = "gpu-test"))]
 const VECTORS: &str = include_str!("vectors.txt");
 
 /// The functions of the model: the arguments are the first columns of a row of
-/// `vectors.txt`, and `expected` is the column of the result.
+/// `vectors.txt`, and the `words` words of the result are the columns from `expected` on.
 #[cfg(any(feature = "random", feature = "gpu-test"))]
 const FUNCTIONS: [Function; 1] = [
-    Function { name: "xorshift32_step", arity: 1, expected: 1 },
+    Function { name: "xorshift32_step", arity: 1, expected: 1, words: 1, kind: Kind::Value },
 ];
 
 /// The Rust functions equal the Lean reference on every row of `vectors.txt`.
@@ -28,7 +28,7 @@ fn rust_matches_lean_vectors() {
     use crate::test_support::check_rust;
     use crate::random::xorshift32::xorshift32_step;
     let rows = rows(VECTORS, 16, 2);
-    check_rust(&rows, FUNCTIONS[0], |a| xorshift32_step(a[0]));
+    check_rust(&rows, FUNCTIONS[0], |a| vec![xorshift32_step(a[0])]);
 }
 
 /// The entry that imports every public function of the WESL module links with wesl against

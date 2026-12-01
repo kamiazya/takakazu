@@ -5,11 +5,17 @@ Each mutant is a copy of one generated kernel (a function of a Rust module, or o
 module under src/shaders) with one operator or one integer constant replaced:
 
 * `^` by `|` and by `&`; `^=` by `|=` and by `&=`; `<<` by `>>` and `>>` by `<<`;
-* in WESL, `+` by `-` and by `*`, and `*` by `+`; in Rust, `wrapping_add` by `wrapping_sub`
+* in WESL, `+` by `-` and by `*`, and `*` (a product, not the indirection `*state`) by `+`;
+  in Rust, `wrapping_add` by `wrapping_sub`
   and by `wrapping_mul`, `wrapping_mul` by `wrapping_add`, and `rotate_left` by
   `rotate_right`;
 * a shift amount n by n - 1 (if n > 0) and by n + 1 (if n < 31);
-* any other integer constant n by n - 1 (if n > 0) and by n + 1.
+* an array index n (`state[n]` in Rust, `(*state)[nu]` in WESL) by n - 1 (if n > 0) and by
+  n + 1 (if n + 1 is below the length N of the array in the function's signature,
+  `[u32; N]` or `array<u32, N>`); an index outside the array does not compile;
+* any other integer constant n by n - 1 (if n > 0) and by n + 1, except the element count N
+  of an array type (`array<u32, N>` in a WESL body), which is part of the type, not of the
+  computation: a wrong one does not compile.
 
 The kernels are the functions of each WESL module and the Rust functions of the same names
 (so not `xorshift32_next`, which calls `xorshift32_step`, nor the host helper). By default,
@@ -55,6 +61,9 @@ MODELS = [
     ("random/xoshiro128_output", "src/random/xoshiro128_output.rs",
      "src/shaders/random/xoshiro128_output.wesl",
      ("random_xoshiro128_output_tests::", "random::xoshiro128_output::")),
+    ("random/xoshiro128_state", "src/random/xoshiro128_state.rs",
+     "src/shaders/random/xoshiro128_state.wesl",
+     ("random_xoshiro128_state_tests::", "random::xoshiro128_state::")),
     ("checksum/crc16_ccitt_false", "src/checksum/crc16_ccitt_false.rs",
      "src/shaders/checksum/crc16_ccitt_false.wesl",
      ("checksum_crc16_ccitt_false_tests::", "checksum::crc16_ccitt_false::")),
@@ -99,11 +108,18 @@ _EQUIVALENT = [
 _ROTATION_OR = ("the operands of ^ are the two halves of a rotation by 7, (a << 7u) and "
                 "(a >> 25u); bits 0 to 6 of the first and bits 7 to 31 of the second are 0, so "
                 "they have no set bit in common and a ^ b = a | b")
+_ROTATION_OR_11 = ("the operands of ^ are the two halves of a rotation by 11, (a3 << 11u) and "
+                   "(a3 >> 21u); bits 0 to 10 of the first and bits 11 to 31 of the second are 0, "
+                   "so they have no set bit in common and a ^ b = a | b")
 _EQUIVALENT_WESL = [
     ("xoshiro128pp_output", "return (((s0 + s3) << 7u) ^ ((s0 + s3) >> 25u)) + s0;",
      "return (((s0 + s3) << 7u) | ((s0 + s3) >> 25u)) + s0;", None, _ROTATION_OR),
     ("xoshiro128ss_output", "return (((s1 * 5u) << 7u) ^ ((s1 * 5u) >> 25u)) * 9u;",
      "return (((s1 * 5u) << 7u) | ((s1 * 5u) >> 25u)) * 9u;", None, _ROTATION_OR),
+    ("xoshiro128_next", "a3 = (a3 << 11u) ^ (a3 >> 21u);",
+     "a3 = (a3 << 11u) | (a3 >> 21u);", None, _ROTATION_OR_11),
+    ("xoshiro128_advance", "a3 = (a3 << 11u) ^ (a3 >> 21u);",
+     "a3 = (a3 << 11u) | (a3 >> 21u);", None, _ROTATION_OR_11),
 ]
 
 
@@ -143,24 +159,37 @@ REPLACEMENTS = {
 }
 
 
-def line_mutants(line):
-    """Yields (column, original token, replacement) for each mutant of one line."""
+def line_mutants(line, length=None):
+    """Yields (column, original token, replacement) for each mutant of one line. `length` is
+    the length of the array in the function's signature, if any, which bounds the indices."""
     for m in OP.finditer(line):
         tok = m.group(0)
+        if tok == "*" and not re.search(r"[\w)\]]\s*$", line[:m.start()]):
+            continue  # the unary indirection `*state`, not a product
         if tok in REPLACEMENTS:
             yield from ((m.start(), tok, r) for r in REPLACEMENTS[tok])
         else:
+            before = line[:m.start()]
+            if re.search(r"(array<\w+,\s*|\[\w+;\s*)$", before):
+                continue  # the element count of an array type
             suffix = "u" if tok.endswith("u") else ""
             n = int(tok.rstrip("u"))
-            shift = re.search(r"(<<|>>)\s*$", line[:m.start()]) is not None
+            shift = re.search(r"(<<|>>)\s*$", before) is not None
+            index = re.search(r"\[\s*$", before) is not None and line[m.end():].lstrip().startswith("]")
+            if index and length is None:
+                sys.exit(f"an array index in a function without an array in its signature: {line!r}")
             if n > 0:
                 yield m.start(), tok, f"{n - 1}{suffix}"
-            if not shift or n < 31:
+            if (not shift or n < 31) and (not index or n + 1 < length):
                 yield m.start(), tok, f"{n + 1}{suffix}"
 
 
+ARRAY = re.compile(r"\[u32; (\d+)\]|array<u32, (\d+)>")
+
+
 def kernels(path, text, names):
-    """Yields (function, [line indices of its body]) for the functions `names` in `text`."""
+    """Yields (function, [line indices of its body], length of the array in its signature or
+    None) for the functions `names` in `text`."""
     lines = text.split("\n")
     fn = re.compile(r"^(?:pub |public )?fn (\w+)\(")
     i = 0
@@ -171,7 +200,8 @@ def kernels(path, text, names):
             end = start
             while lines[end] != "}":
                 end += 1
-            yield m.group(1), list(range(start, end))
+            a = ARRAY.search(lines[i])
+            yield m.group(1), list(range(start, end)), int(a.group(1) or a.group(2)) if a else None
             i = end
         i += 1
 
@@ -182,16 +212,16 @@ def enumerate_mutants(crate, target, select_all):
     out = []
     for model, rs, wesl, prefixes in MODELS:
         wesl_text = open(os.path.join(crate, wesl)).read()
-        names = [f for f, _ in kernels(wesl, wesl_text, None)]
+        names = [f for f, _, _ in kernels(wesl, wesl_text, None)]
         path = rs if target == "rust" else wesl
         text = open(os.path.join(crate, path)).read()
         lines = text.split("\n")
         found = []
-        for function, body in kernels(path, text, names):
+        for function, body, length in kernels(path, text, names):
             found.append(function)
             groups = {}
             for i in body:
-                if any(True for _ in line_mutants(lines[i])):
+                if any(True for _ in line_mutants(lines[i], length)):
                     groups.setdefault(lines[i].strip(), []).append(i)
             for key, occ in groups.items():
                 chosen = occ
@@ -199,7 +229,7 @@ def enumerate_mutants(crate, target, select_all):
                     h = hashlib.sha256(f"{path}\n{function}\n{key}".encode()).hexdigest()
                     chosen = [occ[int(h, 16) % len(occ)]]
                 for i in chosen:
-                    for col, tok, rep in line_mutants(lines[i]):
+                    for col, tok, rep in line_mutants(lines[i], length):
                         mutated = lines[i][:col] + rep + lines[i][col + len(tok):]
                         out.append(dict(model=model, file=path, function=function, line=i,
                                         column=col, token=tok, replacement=rep,
@@ -268,9 +298,9 @@ def main():
         sys.exit("the unmutated copy of the crate does not pass its tests")
     if target == "wesl":
         matched = len(re.findall(r"^evident-kernels gpu-test: .* matched", p.stderr, re.M))
-        if "gpu-test: SKIPPED" in p.stderr or matched != 6:
+        if "gpu-test: SKIPPED" in p.stderr or matched != 8:
             sys.stdout.write(p.stderr)
-            sys.exit("the GPU test did not run all 6 functions on the unmutated copy")
+            sys.exit("the GPU test did not run all 8 functions on the unmutated copy")
     print(f"unmutated copy passes; {len(mutants)} {target} mutants "
           f"({'every occurrence' if a.all else 'one occurrence per distinct line'})")
 

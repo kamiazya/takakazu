@@ -1,0 +1,14 @@
+name = "xoshiro128-state"
+defaultTargets = ["Xoshiro128State", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "Xoshiro128State"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

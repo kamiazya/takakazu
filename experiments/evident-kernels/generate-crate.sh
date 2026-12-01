@@ -14,6 +14,9 @@
 #   experiments/xoshiro128-output  src/lib.rs, xoshiro128_output.wgsl, manifest.json
 #     -> src/random/xoshiro128_output.rs, src/shaders/random/xoshiro128_output.wesl,
 #        manifests/random/xoshiro128_output.json
+#   experiments/xoshiro128-state  src/lib.rs, xoshiro128_state.wgsl, manifest.json
+#     -> src/random/xoshiro128_state.rs, src/shaders/random/xoshiro128_state.wesl,
+#        manifests/random/xoshiro128_state.json
 #   experiments/crc16          src/lib.rs, crc16_ccitt_false.wgsl, manifest.json
 #     -> src/checksum/crc16_ccitt_false.rs, src/shaders/checksum/crc16_ccitt_false.wesl,
 #        manifests/checksum/crc16_ccitt_false.json
@@ -47,6 +50,7 @@
 #     random/xorshift32: `lake exe generate oracle 20240601 1024` of experiments/integer-prng
 #     random/chip_word: `lake exe generate vectors` of experiments/chip-word
 #     random/xoshiro128_output: `lake exe generate vectors` of experiments/xoshiro128-output
+#     random/xoshiro128_state: `lake exe generate vectors` of experiments/xoshiro128-state
 #     checksum/crc16_ccitt_false: `lake exe generate vectors` of experiments/crc16
 #   src/<domain>/<model>/link_entry.wesl `lake exe generate entry <domain>/<model>` of this
 #                                        experiment
@@ -81,10 +85,12 @@ trap 'rm -rf "$tmp"' EXIT
 bash "$here/../integer-prng/generate-crate.sh" "$tmp/xorshift32"
 bash "$here/../chip-word/generate-crate.sh" "$tmp/chip_word"
 bash "$here/../xoshiro128-output/generate-crate.sh" "$tmp/xoshiro128_output"
+bash "$here/../xoshiro128-state/generate-crate.sh" "$tmp/xoshiro128_state"
 bash "$here/../crc16/generate-crate.sh" "$tmp/crc16"
 
 c="$tmp/crate"
 mkdir -p "$c/src/random/xorshift32" "$c/src/random/chip_word" "$c/src/random/xoshiro128_output" \
+  "$c/src/random/xoshiro128_state" \
   "$c/src/checksum/crc16_ccitt_false" \
   "$c/src/shaders/random" "$c/src/shaders/checksum" "$c/manifests/random" "$c/manifests/checksum"
 
@@ -104,26 +110,42 @@ wesl_module "$tmp/chip_word/xorshift32_chip_word.wgsl" "$c/src/shaders/random/ch
 cp "$tmp/xoshiro128_output/src/lib.rs" "$c/src/random/xoshiro128_output.rs"
 wesl_module "$tmp/xoshiro128_output/xoshiro128_output.wgsl" "$c/src/shaders/random/xoshiro128_output.wesl"
 
+cp "$tmp/xoshiro128_state/src/lib.rs" "$c/src/random/xoshiro128_state.rs"
+wesl_module "$tmp/xoshiro128_state/xoshiro128_state.wgsl" "$c/src/shaders/random/xoshiro128_state.wesl"
+
 cp "$tmp/crc16/src/lib.rs" "$c/src/checksum/crc16_ccitt_false.rs"
 wesl_module "$tmp/crc16/crc16_ccitt_false.wgsl" "$c/src/shaders/checksum/crc16_ccitt_false.wesl"
 
 # model_tests MODULE FEATURE RADIX WIDTH VECTORS-DOC FUNCTION...: the test module
 # src/MODULE/tests.rs of the model MODULE (<domain>/<model>). Each line of vectors.txt holds
 # WIDTH numbers in base RADIX: the arguments, then the expected results. Each FUNCTION is
-# NAME:ARITY:COLUMN, the function NAME of the model, its number of u32 arguments (the first
-# columns) and the column of its expected result.
+# NAME:ARITY:COLUMN or NAME:ARITY:COLUMN:WORDS:KIND, the function NAME of the model, its
+# number of u32 arguments (the first columns), the first column of its expected result, the
+# number of words of the result (default 1) and how the function gives them (default
+# Value): Value, a u32 result; Array, a [u32; WORDS] result; InPlace, an update of the
+# array &mut [u32; WORDS] that holds the arguments (ARITY = WORDS).
 model_tests() {
   local module="$1" feature="$2" radix="$3" width="$4" doc="$5"
   shift 5
-  local rust_path="${module//\//::}" functions="" calls="" names="" i=0 f name arity column args k
+  local rust_path="${module//\//::}" functions="" calls="" names="" i=0 f name arity column words kind args k call
   for f in "$@"; do
-    IFS=: read -r name arity column <<< "$f"
+    IFS=: read -r name arity column words kind <<< "$f"
+    words="${words:-1}"
+    kind="${kind:-Value}"
     args=""
     for ((k = 0; k < arity; k++)); do
       args+="${args:+, }a[$k]"
     done
-    functions+="    Function { name: \"$name\", arity: $arity, expected: $column },"$'\n'
-    calls+="    check_rust(&rows, FUNCTIONS[$i], |a| $name($args));"$'\n'
+    case "$kind" in
+      Value) call="vec![$name($args)]" ;;
+      Array) call="$name($args).to_vec()" ;;
+      InPlace)
+        [ "$arity" -eq "$words" ] || { echo "model_tests: $name: InPlace needs ARITY = WORDS" >&2; exit 1; }
+        call="{ let mut s = [$args]; $name(&mut s); s.to_vec() }" ;;
+      *) echo "model_tests: $name: unknown kind $kind" >&2; exit 1 ;;
+    esac
+    functions+="    Function { name: \"$name\", arity: $arity, expected: $column, words: $words, kind: Kind::$kind },"$'\n'
+    calls+="    check_rust(&rows, FUNCTIONS[$i], |a| $call);"$'\n'
     names+="${names:+ }$name"
     i=$((i + 1))
   done
@@ -138,13 +160,13 @@ model_tests() {
 //! experiments/evident-kernels: it imports every public function of the WESL module.
 use crate::test_support::link;
 #[cfg(any(feature = "$feature", feature = "gpu-test"))]
-use crate::test_support::{rows, Function};
+use crate::test_support::{rows, Function, Kind};
 
 #[cfg(any(feature = "$feature", feature = "gpu-test"))]
 const VECTORS: &str = include_str!("vectors.txt");
 
 /// The functions of the model: the arguments are the first columns of a row of
-/// \`vectors.txt\`, and \`expected\` is the column of the result.
+/// \`vectors.txt\`, and the \`words\` words of the result are the columns from \`expected\` on.
 #[cfg(any(feature = "$feature", feature = "gpu-test"))]
 const FUNCTIONS: [Function; $#] = [
 ${functions}];
@@ -180,8 +202,10 @@ RS
 (cd "$here/../integer-prng" && lake exe generate oracle 20240601 1024) > "$c/src/random/xorshift32/vectors.txt"
 (cd "$here/../chip-word" && lake exe generate vectors) > "$c/src/random/chip_word/vectors.txt"
 (cd "$here/../xoshiro128-output" && lake exe generate vectors) > "$c/src/random/xoshiro128_output/vectors.txt"
+(cd "$here/../xoshiro128-state" && lake exe generate vectors) > "$c/src/random/xoshiro128_state/vectors.txt"
 (cd "$here/../crc16" && lake exe generate vectors) > "$c/src/checksum/crc16_ccitt_false/vectors.txt"
-for m in random/xorshift32 random/chip_word random/xoshiro128_output checksum/crc16_ccitt_false; do
+for m in random/xorshift32 random/chip_word random/xoshiro128_output random/xoshiro128_state \
+  checksum/crc16_ccitt_false; do
   (cd "$here" && lake exe generate entry "$m") > "$c/src/$m/link_entry.wesl"
 done
 # The manifests: each per-model manifest as the crate ships it (`lake exe generate
@@ -195,6 +219,7 @@ manifest() { # MODULE SRC
 manifest random/xorshift32 "$tmp/xorshift32/manifest.json"
 manifest random/chip_word "$tmp/chip_word/manifest.json"
 manifest random/xoshiro128_output "$tmp/xoshiro128_output/manifest.json"
+manifest random/xoshiro128_state "$tmp/xoshiro128_state/manifest.json"
 manifest checksum/crc16_ccitt_false "$tmp/crc16/manifest.json"
 (cd "$here" && lake exe generate report "$c/manifests") > "$tmp/ASSURANCE.md"
 
@@ -215,6 +240,11 @@ model_tests random/xoshiro128_output random 10 4 \
 //! Xoshiro128Output.plusPlus a b and starstar is Xoshiro128Output.starStar a, evaluated by
 //! compiled Lean.' \
   xoshiro128pp_output:2:2 xoshiro128ss_output:1:3
+model_tests random/xoshiro128_state random 10 8 \
+  '`lake exe generate vectors` of experiments/xoshiro128-state:
+//! one line `s0 s1 s2 s3 n0 n1 n2 n3` (decimal) per state, where n0 to n3 are the words of
+//! Xoshiro128State.next of the state s0 to s3, evaluated by compiled Lean.' \
+  xoshiro128_next:4:4:4:Array xoshiro128_advance:4:4:4:InPlace
 model_tests checksum/crc16_ccitt_false checksum 10 3 \
   '`lake exe generate vectors` of experiments/crc16: one
 //! line `magic id crc` (decimal) per input, from Crc16.crcMagicId evaluated by compiled
@@ -226,8 +256,9 @@ cat > "$c/src/lib.rs" <<'RS'
 //! takakazu; do not edit.
 //!
 //! Rust: one module per model, each domain behind the Cargo feature of the same name:
-//! `random::xorshift32`, `random::chip_word` and `random::xoshiro128_output` (feature
-//! `random`), and `checksum::crc16_ccitt_false` (feature `checksum`).
+//! `random::xorshift32`, `random::chip_word`, `random::xoshiro128_output` and
+//! `random::xoshiro128_state` (feature `random`), and `checksum::crc16_ccitt_false` (feature
+//! `checksum`).
 //!
 //! WESL: the same models as the WESL package `evident_kernels`, one module per model
 //! (`src/shaders/<domain>/<model>.wesl`), whatever the features. Add [`shaders::PACKAGE`]
@@ -286,6 +317,10 @@ mod random_chip_word_tests;
 mod random_xoshiro128_output_tests;
 
 #[cfg(test)]
+#[path = "random/xoshiro128_state/tests.rs"]
+mod random_xoshiro128_state_tests;
+
+#[cfg(test)]
 #[path = "checksum/crc16_ccitt_false/tests.rs"]
 mod checksum_crc16_ccitt_false_tests;
 RS
@@ -298,14 +333,32 @@ use std::borrow::Cow;
 use wesl::resolver::PackageResolver;
 use wesl::syntax::{ModulePath, PathOrigin};
 
+/// How a function gives its result words. Only models of the domain `random` give an array or
+/// update one in place, so with the feature `checksum` alone those variants are not built.
+#[cfg(any(feature = "random", feature = "checksum", feature = "gpu-test"))]
+#[cfg_attr(not(any(feature = "random", feature = "gpu-test")), allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// One u32 result.
+    Value,
+    /// An array result, `[u32; N]` in Rust and `array<u32, N>` in WESL.
+    Array,
+    /// An update of the array that holds the arguments, through `&mut [u32; N]` in Rust and
+    /// `ptr<function, array<u32, N>>` in WESL.
+    InPlace,
+}
+
 /// A function of a model: its name, the number of its u32 arguments, which are the first
-/// columns of a row of test vectors, and the column of its expected result.
+/// columns of a row of test vectors, the first column of its expected result, the number of
+/// words of the result (the columns from `expected` on), and how it gives them.
 #[cfg(any(feature = "random", feature = "checksum", feature = "gpu-test"))]
 #[derive(Clone, Copy)]
 pub(crate) struct Function {
     pub name: &'static str,
     pub arity: usize,
     pub expected: usize,
+    pub words: usize,
+    pub kind: Kind,
 }
 
 /// The rows of test vectors printed by a Lean generator: one row per line of `width` numbers
@@ -332,12 +385,19 @@ pub(crate) fn rows(text: &str, radix: u32, width: usize) -> Vec<Vec<u32>> {
     rows
 }
 
-/// Checks the Rust function `rust` of `f` on every row.
+/// Checks the Rust function `rust` of `f`, which returns the words of the result, on every
+/// row.
 #[cfg(any(feature = "random", feature = "checksum"))]
-pub(crate) fn check_rust(rows: &[Vec<u32>], f: Function, rust: impl Fn(&[u32]) -> u32) {
+pub(crate) fn check_rust(rows: &[Vec<u32>], f: Function, rust: impl Fn(&[u32]) -> Vec<u32>) {
     for (n, row) in rows.iter().enumerate() {
         let args = &row[..f.arity];
-        assert_eq!(rust(args), row[f.expected], "{} on vector {n}, arguments {args:#010x?}", f.name);
+        assert_eq!(
+            rust(args),
+            &row[f.expected..f.expected + f.words],
+            "{} ({:?}) on vector {n}, arguments {args:#010x?}",
+            f.name,
+            f.kind
+        );
     }
 }
 
@@ -382,9 +442,11 @@ pub(crate) fn link(entry: &str) -> String {
 
 /// Runs each function of `functions`, from the WESL module `module` (`<domain>::<model>`), as
 /// a compute shader with wgpu on the first Vulkan adapter, on the arguments of every row, and
-/// checks each output word against the expected column. When there is no Vulkan adapter,
-/// writes a message to standard error (which the test harness does not capture) and checks
-/// nothing.
+/// checks each output word against the expected columns: the result of a `Value` function,
+/// the words of the array of an `Array` function, and the words that an `InPlace` function
+/// leaves in a function-scope `var` that holds the arguments. When there is no Vulkan
+/// adapter, writes a message to standard error (which the test harness does not capture) and
+/// checks nothing.
 #[cfg(feature = "gpu-test")]
 pub(crate) fn check_gpu(module: &str, rows: &[Vec<u32>], functions: &[Function]) {
     use std::io::Write;
@@ -406,7 +468,17 @@ pub(crate) fn check_gpu(module: &str, rows: &[Vec<u32>], functions: &[Function])
     let (device, queue) = pollster::block_on(adapter.request_device(&Default::default()))
         .unwrap_or_else(|e| panic!("cannot create a device on {:?}: {e}", info.name));
     for f in functions {
-        let args: Vec<String> = (0..f.arity).map(|k| format!("input[{}u * i + {k}u]", f.arity)).collect();
+        let args = (0..f.arity).map(|k| format!("input[{}u * i + {k}u]", f.arity)).collect::<Vec<_>>().join(", ");
+        let stores = |result: &str| {
+            (0..f.words).map(|k| format!("        output[{}u * i + {k}u] = {result}[{k}u];\n", f.words)).collect::<String>()
+        };
+        let body = match f.kind {
+            Kind::Value => format!("        output[i] = {}({args});\n", f.name),
+            Kind::Array => format!("        let r = {}({args});\n{}", f.name, stores("r")),
+            Kind::InPlace => {
+                format!("        var s = array<u32, {}>({args});\n        {}(&s);\n{}", f.words, f.name, stores("s"))
+            }
+        };
         let entry = format!(
             "import evident_kernels::{module}::{name};
 
@@ -416,22 +488,24 @@ pub(crate) fn check_gpu(module: &str, rows: &[Vec<u32>], functions: &[Function])
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {{
     let i = gid.x;
-    if i < arrayLength(&output) {{
-        output[i] = {name}({args});
-    }}
+    if i < arrayLength(&output) / {words}u {{
+{body}    }}
 }}
 ",
             name = f.name,
-            args = args.join(", ")
+            words = f.words
         );
         let wgsl = link(&entry);
         let input: Vec<u32> = rows.iter().flat_map(|r| r[..f.arity].iter().copied()).collect();
-        let output = run(&device, &queue, &wgsl, &input, rows.len());
+        let output = run(&device, &queue, &wgsl, &input, rows.len() * f.words);
         for (n, row) in rows.iter().enumerate() {
             assert_eq!(
-                output[n], row[f.expected],
+                &output[n * f.words..(n + 1) * f.words],
+                &row[f.expected..f.expected + f.words],
                 "{module}::{} on the GPU ({:?}), vector {n}, arguments {:#010x?}",
-                f.name, info.name, &row[..f.arity]
+                f.name,
+                info.name,
+                &row[..f.arity]
             );
         }
         let _ = writeln!(
@@ -447,9 +521,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {{
 }
 
 /// Runs the compute entry point `main` of `wgsl` on `input` (binding 0) and returns the
-/// `items` words of the output buffer (binding 1).
+/// `words` words of the output buffer (binding 1).
 #[cfg(feature = "gpu-test")]
-fn run(device: &wgpu::Device, queue: &wgpu::Queue, wgsl: &str, input: &[u32], items: usize) -> Vec<u32> {
+fn run(device: &wgpu::Device, queue: &wgpu::Queue, wgsl: &str, input: &[u32], words: usize) -> Vec<u32> {
     use wgpu::util::DeviceExt;
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: None,
@@ -469,7 +543,7 @@ fn run(device: &wgpu::Device, queue: &wgpu::Queue, wgsl: &str, input: &[u32], it
         contents: &bytes,
         usage: wgpu::BufferUsages::STORAGE,
     });
-    let size = (items * 4) as u64;
+    let size = (words * 4) as u64;
     let output_buf = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size,
@@ -495,7 +569,7 @@ fn run(device: &wgpu::Device, queue: &wgpu::Queue, wgsl: &str, input: &[u32], it
         let mut pass = encoder.begin_compute_pass(&Default::default());
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &bind, &[]);
-        pass.dispatch_workgroups((items as u32).div_ceil(64), 1, 1);
+        pass.dispatch_workgroups((words as u32).div_ceil(64), 1, 1);
     }
     encoder.copy_buffer_to_buffer(&output_buf, 0, &read_buf, 0, size);
     queue.submit([encoder.finish()]);
@@ -521,6 +595,7 @@ cat > "$c/src/random.rs" <<'RS'
 pub mod chip_word;
 pub mod xorshift32;
 pub mod xoshiro128_output;
+pub mod xoshiro128_state;
 RS
 
 cat > "$c/src/checksum.rs" <<'RS'

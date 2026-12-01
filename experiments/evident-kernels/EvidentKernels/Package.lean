@@ -2,6 +2,7 @@ import Evidentc.Wesl.Package
 import IntegerPrng.WgslLower
 import ChipWord.Kernel
 import Xoshiro128Output.Kernel
+import Xoshiro128State.Kernel
 import Crc16.Kernel
 
 /-!
@@ -10,7 +11,9 @@ import Crc16.Kernel
 `kernelsPackage` is `Evidentc.Wesl.emittedPackage` on the WGSL ASTs that the generators
 print: `IntegerPrng.xorshift32Wgsl` in `random/xorshift32`, `ChipWord.chipWordWgsl` and
 `ChipWord.state32Wgsl` in `random/chip_word`, `Xoshiro128Output.plusPlusWgsl` and
-`Xoshiro128Output.starStarWgsl` in `random/xoshiro128_output`, and `Crc16.crcWgsl` in
+`Xoshiro128Output.starStarWgsl` in `random/xoshiro128_output`, `Xoshiro128State.nextWgsl` and
+`Xoshiro128State.advanceWgsl` in `random/xoshiro128_state` (declarations without an AST in
+the package model, which has ASTs for the `u32` subset only), and `Crc16.crcWgsl` in
 `checksum/crc16_ccitt_false`. `kernelsPackage_layout` is the instance of
 `Evidentc.Wesl.emittedPackage_layout`: the package satisfies the layout rule.
 
@@ -41,6 +44,8 @@ example : ChipWord.state32Wgsl.name = "xorshift32_state32" := rfl
 example : Xoshiro128Output.plusPlusWgsl.name = "xoshiro128pp_output" := rfl
 example : Xoshiro128Output.starStarWgsl.name = "xoshiro128ss_output" := rfl
 example : Crc16.crcWgsl.name = "crc16_ccitt_false_magic_id" := rfl
+example : Xoshiro128State.nextWgsl.name = "xoshiro128_next" := rfl
+example : Xoshiro128State.advanceWgsl.name = "xoshiro128_advance" := rfl
 
 def kernelsPackage : Package :=
   emittedPackage IntegerPrng.xorshift32Wgsl ChipWord.chipWordWgsl ChipWord.state32Wgsl
@@ -54,6 +59,8 @@ def printedFns : List (ModPath × List String) := [
   (⟨"random", "chip_word"⟩, [ChipWord.chipWordWgsl.print, ChipWord.state32Wgsl.print]),
   (⟨"random", "xoshiro128_output"⟩,
     [Xoshiro128Output.plusPlusWgsl.print, Xoshiro128Output.starStarWgsl.print]),
+  (⟨"random", "xoshiro128_state"⟩,
+    [Xoshiro128State.nextWgsl.print, Xoshiro128State.advanceWgsl.print]),
   (⟨"checksum", "crc16_ccitt_false"⟩, [Crc16.crcWgsl.print])]
 
 #guard printedFns.map (·.1) = kernelsPackage.modules.map (·.path)
@@ -64,19 +71,44 @@ def Module.eraseBodies (m : Module) : Module :=
 
 def _root_.Evidentc.Wesl.ModPath.text (p : ModPath) : String := s!"{p.domain}/{p.model}"
 
+/-- How the entry calls a function of the package that has no AST in the package model: one
+with several result words, which returns an array of `words` words from `params` words, or
+updates an array of `words` words in place. -/
+inductive MultiWordCall where
+  | array (params words : Nat)
+  | inPlace (words : Nat)
+
+/-- The functions with several result words, from their WGSL ASTs. -/
+def multiWordCalls : List (String × MultiWordCall) := [
+  (Xoshiro128State.nextWgsl.name,
+    .array Xoshiro128State.nextWgsl.params.length Xoshiro128State.nextWgsl.results.length),
+  (Xoshiro128State.advanceWgsl.name, .inPlace Xoshiro128State.advanceWgsl.results.length)]
+
+/-- The call of export number `i`, named `n`, in the entry: the call of a function with an
+AST in the package model writes its result to `io[i]`; a function that returns an array
+writes its first word there, and a function that updates an array in place is called on a
+`var` holding the first words of `io` and writes the first word of the array there. -/
+def entryCall (m : Module) (n : String) (i : Nat) : Option String :=
+  let ios (k : Nat) := ", ".intercalate ((List.range k).map fun j => s!"io[{j}]")
+  match (m.decls.find? (·.name == n)).bind (·.body), multiWordCalls.lookup n with
+  | some f, _ => some s!"    io[{i}] = {n}({ios f.params.length});\n"
+  | none, some (.array params _) =>
+    some s!"    let r{i} = {n}({ios params});\n    io[{i}] = r{i}[0];\n"
+  | none, some (.inPlace words) =>
+    some (s!"    var s{i} = array<u32, {words}>({ios words});\n    {n}(&s{i});\n" ++
+      s!"    io[{i}] = s{i}[0];\n")
+  | none, none => none
+
 /-- The entry for module `m`: an import of each exported name, and a compute entry point
-that calls each exported function on words of a storage buffer. The first line records
-the number of declarations that `Package.link` keeps for these imports. -/
+that calls each exported function on words of a storage buffer (`entryCall`). The first line
+records the number of declarations that `Package.link` keeps for these imports. -/
 def entry (pkg : Package) (m : Module) : String :=
   let qs := m.exports.map (QName.mk m.path)
   let kept := match pkg.link qs with
     | some ds => toString ds.length
     | none => "none"
-  let calls := (m.exports.zip (List.range m.exports.length)).filterMap fun (n, i) => do
-    let d ← m.decls.find? (·.name == n)
-    let f ← d.body
-    let args := ", ".intercalate ((List.range f.params.length).map fun j => s!"io[{j}]")
-    pure s!"    io[{i}] = {n}({args});\n"
+  let calls := (m.exports.zip (List.range m.exports.length)).filterMap fun (n, i) =>
+    entryCall m n i
   s!"// lean-link-keeps: {kept}\n" ++
   String.join (m.exports.map fun n =>
     s!"import {packageName}::{m.path.domain}::{m.path.model}::{n};\n") ++
@@ -90,5 +122,16 @@ def entry (pkg : Package) (m : Module) : String :=
    "@group(0) @binding(0) var<storage, read_write> io: array<u32>;\n\n" ++
    "@compute @workgroup_size(1)\nfn main() {\n" ++
    "    io[0] = crc16_ccitt_false_magic_id(io[0], io[1]);\n}\n")
+
+#guard (kernelsPackage.modules.find? (·.path == ⟨"random", "xoshiro128_state"⟩)).map
+    (entry kernelsPackage) = some
+  ("// lean-link-keeps: 2\n" ++
+   "import evident_kernels::random::xoshiro128_state::xoshiro128_next;\n" ++
+   "import evident_kernels::random::xoshiro128_state::xoshiro128_advance;\n\n" ++
+   "@group(0) @binding(0) var<storage, read_write> io: array<u32>;\n\n" ++
+   "@compute @workgroup_size(1)\nfn main() {\n" ++
+   "    let r0 = xoshiro128_next(io[0], io[1], io[2], io[3]);\n    io[0] = r0[0];\n" ++
+   "    var s1 = array<u32, 4>(io[0], io[1], io[2], io[3]);\n    xoshiro128_advance(&s1);\n" ++
+   "    io[1] = s1[0];\n}\n")
 
 end EvidentKernels

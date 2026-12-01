@@ -16,6 +16,15 @@ The form keeps what decides the meaning of the function and drops the rest:
 * a function: `(fn NAME (params (P TY) ...) (ret TY) (body S ...) (result E))`;
 * a Rust statement: `(let_mut N E)`, `(assign N E)`, `(op_assign OP N E)`;
   a WGSL statement: `(var N E)`, `(assign N E)`;
+* a function with several result words: the result type `(array u32 N)` and the result
+  `(array E ...)` in Rust (`-> [u32; N]`, tail `[E, ...]`) and `(array u32 N E ...)` in WGSL
+  (`-> array<u32, N>`, `return array<u32, N>(E, ...);`); a function that updates an array in
+  place: the parameter `(S (ref_mut (array u32 N)))` in Rust (`S: &mut [u32; N]`) and
+  `(S (ptr function (array u32 N)))` in WGSL, `(ret none)` and `(result none)`, the
+  statements `(let N E)` (`let N = E;`), whose initializer reads a word of the array,
+  `(index (var S) (lit I))` in Rust (`S[I]`) and `(index (deref (var S)) (lit u32 I))` in
+  WGSL (`(*S)[Iu]`), and the last statement `(assign_deref S E)` (`*S = E;`), which stores
+  an array;
 * an expression: `(var N)`, `(bin OP A B)` with `OP` one of `xor shl shr add sub mul div`,
   a conversion to `f32` `(as_f32 E)` (Rust `E as f32`, WGSL `f32(E)`), a Rust method call `(method M R A)` (`R.M(A)`, with `M` one of
   `wrapping_add wrapping_mul rotate_left`), an integer literal `(lit N)` in Rust (printed
@@ -71,6 +80,21 @@ def rustFn (f : Rust.FnDef) : String :=
 def rustU32Fn (f : Rust.U32FnDef) : String :=
   fnForm f.name (f.params.map (·, "u32")) "u32" (f.body.map rustStmt) (rustExpr f.result)
 
+def rustArrayType (n : Nat) : String := s!"(array u32 {n})"
+
+def rustArray (es : List Rust.Expr) : String :=
+  s!"(array{String.join (es.map (" " ++ rustExpr ·))})"
+
+def rustArrayFn (f : Rust.ArrayFnDef) : String :=
+  fnForm f.name (f.params.map (·, "u32")) (rustArrayType f.results.length)
+    (f.body.map rustStmt) (rustArray f.results)
+
+def rustInPlaceFn (f : Rust.InPlaceFnDef) : String :=
+  let loads := (f.loads.zip (List.range f.loads.length)).map fun (n, i) =>
+    s!"(let {n} (index (var {f.state}) (lit {i})))"
+  fnForm f.name [(f.state, s!"(ref_mut {rustArrayType f.results.length})")] "none"
+    (loads ++ f.body.map rustStmt ++ [s!"(assign_deref {f.state} {rustArray f.results})"]) "none"
+
 def wgslExpr : Wgsl.Expr → String
   | .var n => s!"(var {n})"
   | .lit n => s!"(lit u32 {n})"
@@ -89,6 +113,21 @@ def wgslFn (f : Wgsl.FnDef) : String :=
 
 def wgslU32Fn (f : Wgsl.U32FnDef) : String :=
   fnForm f.name (f.params.map (·, "u32")) "u32" (f.body.map wgslStmt) (wgslExpr f.result)
+
+def wgslArrayType (n : Nat) : String := s!"(array u32 {n})"
+
+def wgslArray (es : List Wgsl.Expr) : String :=
+  s!"(array u32 {es.length}{String.join (es.map (" " ++ wgslExpr ·))})"
+
+def wgslArrayFn (f : Wgsl.ArrayFnDef) : String :=
+  fnForm f.name (f.params.map (·, "u32")) (wgslArrayType f.results.length)
+    (f.body.map wgslStmt) (wgslArray f.results)
+
+def wgslInPlaceFn (f : Wgsl.InPlaceFnDef) : String :=
+  let loads := (f.loads.zip (List.range f.loads.length)).map fun (n, i) =>
+    s!"(let {n} (index (deref (var {f.state})) (lit u32 {i})))"
+  fnForm f.name [(f.state, s!"(ptr function {wgslArrayType f.results.length})")] "none"
+    (loads ++ f.body.map wgslStmt ++ [s!"(assign_deref {f.state} {wgslArray f.results})"]) "none"
 
 #guard rustFn ⟨"f", "x", .u32, .u32, [.letMut "y" (.var "x"), .opAssign .xor "y" (.bin .shl (.var "y") (.lit 3))],
     .var "y"⟩ =
@@ -109,6 +148,10 @@ def ofRust (f : Rust.FnDef) : Printed := ⟨f.name, f.print, rustFn f⟩
 def ofRustU32 (f : Rust.U32FnDef) : Printed := ⟨f.name, f.print, rustU32Fn f⟩
 def ofWgsl (f : Wgsl.FnDef) : Printed := ⟨f.name, f.print, wgslFn f⟩
 def ofWgslU32 (f : Wgsl.U32FnDef) : Printed := ⟨f.name, f.print, wgslU32Fn f⟩
+def ofRustArray (f : Rust.ArrayFnDef) : Printed := ⟨f.name, f.print, rustArrayFn f⟩
+def ofRustInPlace (f : Rust.InPlaceFnDef) : Printed := ⟨f.name, f.print, rustInPlaceFn f⟩
+def ofWgslArray (f : Wgsl.ArrayFnDef) : Printed := ⟨f.name, f.print, wgslArrayFn f⟩
+def ofWgslInPlace (f : Wgsl.InPlaceFnDef) : Printed := ⟨f.name, f.print, wgslInPlaceFn f⟩
 
 /-- The kernels of each module of the crate: the Rust functions printed into
 `src/<domain>/<model>.rs` and the WGSL functions printed into
@@ -120,6 +163,9 @@ def kernels : List (Evidentc.Wesl.ModPath × List Printed × List Printed) := [
   (⟨"random", "xoshiro128_output"⟩,
     [ofRustU32 Xoshiro128Output.plusPlusRust, ofRustU32 Xoshiro128Output.starStarRust],
     [ofWgslU32 Xoshiro128Output.plusPlusWgsl, ofWgslU32 Xoshiro128Output.starStarWgsl]),
+  (⟨"random", "xoshiro128_state"⟩,
+    [ofRustArray Xoshiro128State.nextRust, ofRustInPlace Xoshiro128State.advanceRust],
+    [ofWgslArray Xoshiro128State.nextWgsl, ofWgslInPlace Xoshiro128State.advanceWgsl]),
   (⟨"checksum", "crc16_ccitt_false"⟩, [ofRustU32 Crc16.crcRust], [ofWgslU32 Crc16.crcWgsl])]
 
 -- Every module of the package, with the same WGSL functions as `printedFns`, and a Rust
@@ -127,5 +173,11 @@ def kernels : List (Evidentc.Wesl.ModPath × List Printed × List Printed) := [
 #guard kernels.map (·.1) = kernelsPackage.modules.map (·.path)
 #guard kernels.map (fun (_, _, w) => w.map (·.text)) = printedFns.map (·.2)
 #guard kernels.all fun (_, r, w) => r.map (·.name) == w.map (·.name)
+
+#guard rustInPlaceFn ⟨"f", "s", ["a"], [], [.var "a"]⟩ =
+  "(fn f (params (s (ref_mut (array u32 1)))) (ret none) (body (let a (index (var s) (lit 0))) " ++
+  "(assign_deref s (array (var a)))) (result none))"
+#guard wgslArrayFn ⟨"g", ["a"], [], [.var "a", .lit 3]⟩ =
+  "(fn g (params (a u32)) (ret (array u32 2)) (body) (result (array u32 2 (var a) (lit u32 3))))"
 
 end EvidentKernels.Canonical

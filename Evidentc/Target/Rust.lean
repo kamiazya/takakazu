@@ -14,7 +14,12 @@ assignments `x = e` and compound assignments such as `x ^= e`, the binary operat
 above followed by immutable `f32` bindings `let x: f32 = e;`, and whose tail expression and
 binding initializers are built from the binary operators `+`, `-`, `*` and `/`, the `f32`
 parameters and bindings, decimal literals such as `1000.0`, the conversion `e as f32` of a
-`u32` expression, and parentheses. It grows only when a generator needs more.
+`u32` expression, and parentheses. Functions with several `u32` result words: a function
+with `u32` parameters that returns an array (`ArrayFnDef`,
+`pub fn f(p: u32, ...) -> [u32; N] { ...; [e1, ..., eN] }`), and a function that updates an
+array in place through a mutable reference (`InPlaceFnDef`,
+`pub fn f(state: &mut [u32; N]) { let p = state[0]; ...; *state = [e1, ..., eN]; }`), both
+with `u32` statements as above. It grows only when a generator needs more.
 Lowerings from a model to this AST, and the proofs that they preserve the model's
 meaning, belong to the generator that defines the model.
 
@@ -54,6 +59,29 @@ documentation of the standard library, not proven here):
 * the parameters of a function are immutable bindings of the arguments. A function whose
   parameter names are not distinct (rustc rejects it), or a call with a number of
   arguments other than the number of parameters, is not given a value.
+
+## Semantics of the functions with several result words
+
+`ArrayFnDef.eval` gives the words the function returns, as `Option (List (BitVec 32))`, and
+`InPlaceFnDef.run` gives the words that the function leaves in the array it is called with.
+Statements and expressions are evaluated as in the `u32` subset. What the semantics assumes
+about Rust (from the Rust reference, not proven here):
+
+* an array expression `[e1, ..., eN]` evaluates its elements from left to right and is an
+  array of type `[u32; N]` (Array expressions). The return type `[u32; N]` is printed with
+  `N` the number of elements, so the types agree;
+* in `InPlaceFnDef`, the parameter `state: &mut [u32; N]` refers to the caller's array of
+  `N` words. `state[i]`, with `i` an integer literal below `N`, reads word `i` of that array
+  (Array and slice indexing expressions; the index auto-dereferences the reference, and
+  `u32` is `Copy`); the function prints one immutable binding `let x = state[i];` for each
+  word, in order. `*state = [e1, ..., eN];` evaluates the array expression and then
+  overwrites the whole array, so the caller's array holds `e1`, ..., `eN` when the function
+  returns. Nothing else in the function reads or writes the array;
+* the in-place function is given a value only when the array has as many words as there are
+  bindings and stored elements, the bound names are distinct, and the name of the reference
+  is neither a bound name nor declared in the body: such a binding or declaration would
+  shadow the reference, and `*state` would then not be the array. An expression that reads
+  the reference itself has no value (it is not bound in the environment).
 
 ## Semantics of the `f32` subset
 
@@ -98,7 +126,7 @@ this AST checks it by running rustc on its output.
 
 ## Printer
 
-`FnDef.print`, `U32FnDef.print` and `F32FnDef.print` turn the AST into Rust source through the templates below, filled by
+`FnDef.print`, `U32FnDef.print`, `F32FnDef.print`, `ArrayFnDef.print` and `InPlaceFnDef.print` turn the AST into Rust source through the templates below, filled by
 `Evidentc.Template.fill`. The printer is not proven to produce text that parses to the
 same AST.
 
@@ -193,6 +221,28 @@ structure F32FnDef where
   result : Expr
   deriving Repr, DecidableEq
 
+/-- `pub fn name(p1: u32, p2: u32, ...) -> [u32; N] { body; [r1, ..., rN] }`, with `N` the
+number of results: every parameter has type `u32`, and the result is an array of the
+values of the result expressions; the body may be empty. -/
+structure ArrayFnDef where
+  name : String
+  params : List String
+  body : List Stmt
+  results : List Expr
+  deriving Repr, DecidableEq
+
+/-- `pub fn name(state: &mut [u32; N]) { let l1 = state[0]; ...; let lN = state[N - 1]; body;
+*state = [r1, ..., rN]; }`, with `N` the number of results: the words of the array are
+bound, immutably, to the names `loads`, in order, and the results are stored back into the
+array; the body may be empty. -/
+structure InPlaceFnDef where
+  name : String
+  state : String
+  loads : List String
+  body : List Stmt
+  results : List Expr
+  deriving Repr, DecidableEq
+
 /-! ## Semantics of the `u32` subset -/
 
 /-- A binding: name, whether it is mutable, and its value. The head is innermost. -/
@@ -273,6 +323,33 @@ def U32FnDef.eval (f : U32FnDef) (args : List (BitVec 32)) : Option (BitVec 32) 
     f.result.eval env
   else none
 
+/-! ## Semantics of the functions with several result words -/
+
+/-- The words `f(args)` returns; `none` if the parameter names are not distinct or the
+number of arguments is not the number of parameters. -/
+def ArrayFnDef.eval (f : ArrayFnDef) (args : List (BitVec 32)) : Option (List (BitVec 32)) :=
+  if f.params.Nodup ∧ args.length = f.params.length then do
+    let env ← execStmts (paramEnv f.params args) f.body
+    f.results.mapM (·.eval env)
+  else none
+
+/-- The names that the statements declare with `let mut`, in order. -/
+def declNames : List Stmt → List String
+  | [] => []
+  | .letMut n _ :: ss => n :: declNames ss
+  | _ :: ss => declNames ss
+
+/-- The words that `f(state)` leaves in the array `state`, whose words are `s` in order;
+`none` if the bound names are not distinct, if `s`, the bindings and the stored elements do
+not have the same number of words, or if the name of the reference is a bound name or is
+declared in the body. -/
+def InPlaceFnDef.run (f : InPlaceFnDef) (s : List (BitVec 32)) : Option (List (BitVec 32)) :=
+  if f.loads.Nodup ∧ s.length = f.loads.length ∧ f.results.length = f.loads.length ∧
+      f.state ∉ f.loads ∧ f.state ∉ declNames f.body then do
+    let env ← execStmts (paramEnv f.loads s) f.body
+    f.results.mapM (·.eval env)
+  else none
+
 /-! ## Semantics of the `f32` subset -/
 
 section F32
@@ -346,6 +423,11 @@ def parenTemplate : String := "($expr)"
 def f32LitTemplate : String := "$int.$frac"
 def methodTemplate : String := "$receiver.$method($arg)"
 def asF32Template : String := "$expr as f32"
+def arrayTypeTemplate : String := "[$elem_type; $len]"
+def arrayTemplate : String := "[$elems]"
+def elemSeparator : String := ", "
+def inPlaceFnTemplate : String := "pub fn $fn_name($state: &mut $state_type) {\n$body    *$state = $result;\n}"
+def loadTemplate : String := "let $name = $state[$index];"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
@@ -429,6 +511,31 @@ def F32FnDef.print (f : F32FnDef) : String :=
     ("body", String.join (f.body.map fun s => line s.print) ++ String.join (lets.map line)),
     ("result", f.result.print)]
 
+/-- `[u32; n]`. -/
+def arrayType (n : Nat) : String :=
+  fill arrayTypeTemplate [("elem_type", Ty.u32.token), ("len", toString n)]
+
+/-- `[e1, ..., eN]`. -/
+def arrayPrint (es : List Expr) : String :=
+  fill arrayTemplate [("elems", elemSeparator.intercalate (es.map (·.print)))]
+
+def ArrayFnDef.print (f : ArrayFnDef) : String :=
+  let params := f.params.map fun p =>
+    fill paramTemplate [("param_name", p), ("param_type", Ty.u32.token)]
+  fill u32FnTemplate [("fn_name", f.name), ("params", paramSeparator.intercalate params),
+    ("return_type", arrayType f.results.length),
+    ("body", String.join (f.body.map fun s => fill stmtLineTemplate [("stmt", s.print)] ++ "\n")),
+    ("result", arrayPrint f.results)]
+
+def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
+  let line (s : String) : String := fill stmtLineTemplate [("stmt", s)] ++ "\n"
+  let loads := (f.loads.zip (List.range f.loads.length)).map fun (n, i) =>
+    fill loadTemplate [("name", n), ("state", f.state), ("index", (Expr.lit i).print)]
+  fill inPlaceFnTemplate [("fn_name", f.name), ("state", f.state),
+    ("state_type", arrayType f.results.length),
+    ("body", String.join (loads.map line) ++ String.join (f.body.map fun s => line s.print)),
+    ("result", arrayPrint f.results)]
+
 #guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3)"
 #guard (Expr.bin .div (.paren (.f32Lit 124062 8)) (.paren (.var "x"))).print = "(0.00124062) / (x)"
 #guard (FnDef.mk "f" "x" .f32 .f32 [] (.bin .mul (.var "x") (.f32Lit 10000 1))).print =
@@ -466,5 +573,25 @@ def F32FnDef.print (f : F32FnDef) : String :=
 -- A binding cannot read a later one.
 #guard (F32FnDef.mk "f" [("w", .f32)] [] [("y", .var "x"), ("x", .var "w")] (.var "y")).evalF32
   Binary32.rne [.inr 0x447A0000] = none
+
+#guard (ArrayFnDef.mk "f" ["a", "b"] [.letMut "y" (.bin .xor (.var "a") (.var "b"))]
+  [.var "y", .bin .shl (.var "a") (.lit 1)]).print =
+  "pub fn f(a: u32, b: u32) -> [u32; 2] {\n    let mut y = a ^ b;\n    [y, a << 1]\n}"
+#guard (ArrayFnDef.mk "f" ["a", "b"] [.letMut "y" (.bin .xor (.var "a") (.var "b"))]
+  [.var "y", .bin .shl (.var "a") (.lit 1)]).eval [5, 3] = some [6, 10]
+#guard (ArrayFnDef.mk "f" ["a"] [] [.var "a"]).eval [5, 3] = none
+#guard (InPlaceFnDef.mk "f" "state" ["a", "b"] [.letMut "y" (.bin .xor (.var "a") (.var "b"))]
+  [.var "y", .var "a"]).print =
+  "pub fn f(state: &mut [u32; 2]) {\n    let a = state[0];\n    let b = state[1];\n" ++
+  "    let mut y = a ^ b;\n    *state = [y, a];\n}"
+#guard (InPlaceFnDef.mk "f" "state" ["a", "b"] [.letMut "y" (.bin .xor (.var "a") (.var "b"))]
+  [.var "y", .var "a"]).run [5, 3] = some [6, 5]
+-- The array, the bindings and the stored elements must have the same number of words.
+#guard (InPlaceFnDef.mk "f" "state" ["a", "b"] [] [.var "a", .var "b"]).run [5] = none
+#guard (InPlaceFnDef.mk "f" "state" ["a", "b"] [] [.var "a"]).run [5, 3] = none
+-- A binding or a declaration that shadows the reference, or a read of the reference.
+#guard (InPlaceFnDef.mk "f" "state" ["state"] [] [.var "state"]).run [5] = none
+#guard (InPlaceFnDef.mk "f" "state" ["a"] [.letMut "state" (.var "a")] [.var "a"]).run [5] = none
+#guard (InPlaceFnDef.mk "f" "state" ["a"] [] [.var "state"]).run [5] = none
 
 end Evidentc.Rust

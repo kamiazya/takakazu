@@ -25,6 +25,37 @@ arguments, the Rust AST returns what the IR program returns (both `none` include
 `Ir.Program.toRust?` is the checked lowering the generator uses; `toRust?_eval` is the
 same statement for its output, and `toRust?_ok_iff` says when it succeeds.
 
+## Several result words
+
+An `Ir.ArrayProgram` becomes a function that returns an array (`Evidentc.Rust.ArrayFnDef`):
+
+```
+pub fn NAME(p1: u32, p2: u32) -> [u32; N] {
+    let mut v = e;
+    [r1, ..., rN]
+}
+```
+
+or, when its parameters and results are the words of a state, a function that updates the
+state in place (`Evidentc.Rust.InPlaceFnDef`):
+
+```
+pub fn NAME(state: &mut [u32; N]) {
+    let p1 = state[0];
+    let p2 = state[1];
+    let mut v = e;
+    *state = [r1, ..., rN];
+}
+```
+
+`Ir.ArrayProgram.toRust_eval` proves that, for every checked program and every list of
+arguments, the Rust AST returns the words the IR program returns.
+`Ir.ArrayProgram.toRustInPlace_run` proves that, for every program that passes
+`Ir.ArrayProgram.inPlaceChecked` and every array, the in-place function leaves in the array
+the words the IR program returns on the words of the array: for a state-update program, the
+stored state is the next state. `toRust?`, `toRustInPlace?` and their `_eval`, `_run` and
+`_ok_iff` theorems are the checked lowerings.
+
 ## `f32`
 
 An `Ir.F32Program` becomes `pub fn NAME(p1: T1, ...) -> f32 { ...; result }`
@@ -198,6 +229,138 @@ theorem Ir.Program.toRust?_eval (name : String) (p : Ir.Program) (f : Rust.U32Fn
 theorem Ir.Program.toRust?_ok_iff (name : String) (p : Ir.Program) :
     (∃ f, p.toRust? name = .ok f) ↔ p.checked = true := by
   unfold Ir.Program.toRust?
+  constructor
+  · intro ⟨f, hf⟩
+    split at hf
+    · assumption
+    · cases hf
+  · intro h
+    rw [if_pos h]
+    exact ⟨_, rfl⟩
+
+/-! ## Several result words -/
+
+/-- An `Ir.ArrayProgram` as a Rust function that returns `[u32; N]`. -/
+def Ir.ArrayProgram.toRust (name : String) (p : Ir.ArrayProgram) : Rust.ArrayFnDef where
+  name := name
+  params := p.params
+  body := p.body.map Ir.Stmt.toRust
+  results := p.results.map Ir.Expr.toRust
+
+/-- An `Ir.ArrayProgram` as a Rust function that updates the array `state: &mut [u32; N]` in
+place: the parameters are bound to the words of the array, and the results are stored back. -/
+def Ir.ArrayProgram.toRustInPlace (name state : String) (p : Ir.ArrayProgram) :
+    Rust.InPlaceFnDef where
+  name := name
+  state := state
+  loads := p.params
+  body := p.body.map Ir.Stmt.toRust
+  results := p.results.map Ir.Expr.toRust
+
+theorem Ir.mapM_toRust (env : Ir.Env) :
+    ∀ es : List Ir.Expr, (∀ e ∈ es, e.checked = true) →
+      (es.map Ir.Expr.toRust).mapM (Rust.Expr.eval env) = es.mapM (Ir.Expr.eval env)
+  | [], _ => rfl
+  | e :: es, h => by
+    simp only [List.map_cons, List.mapM_cons, e.toRust_eval env (h e (List.mem_cons_self ..)),
+      Ir.mapM_toRust env es (fun e' he' => h e' (List.mem_cons_of_mem _ he'))]
+
+theorem Ir.declNames_toRust : ∀ ss : List Ir.Stmt,
+    Rust.declNames (ss.map Ir.Stmt.toRust) = Ir.declNames ss
+  | [] => rfl
+  | .decl n _ :: ss => by
+    simp only [List.map_cons, Ir.Stmt.toRust, Rust.declNames, Ir.declNames, Ir.declNames_toRust ss]
+  | .assign _ _ :: ss => by
+    simp only [List.map_cons, Ir.Stmt.toRust, Rust.declNames, Ir.declNames, Ir.declNames_toRust ss]
+
+/-- For every checked program and every list of arguments, the Rust AST returns the words
+the IR program returns. -/
+theorem Ir.ArrayProgram.toRust_eval (name : String) (p : Ir.ArrayProgram) (h : p.checked = true)
+    (args : List (BitVec 32)) : (p.toRust name).eval args = p.eval args := by
+  obtain ⟨hb, hr, -⟩ := Ir.ArrayProgram.checked_parts h
+  simp only [Rust.ArrayFnDef.eval, Ir.ArrayProgram.eval, Ir.ArrayProgram.toRust]
+  split
+  · show (Rust.execStmts (Ir.paramEnv p.params args) _ >>= _) = _
+    rw [Ir.execStmts_toRust _ hb]
+    cases Ir.execStmts (Ir.paramEnv p.params args) p.body with
+    | none => rfl
+    | some env => exact Ir.mapM_toRust env p.results hr
+  · rfl
+
+/-- The checked lowering: refuses a program that is not `Ir.ArrayProgram.checked`. -/
+def Ir.ArrayProgram.toRust? (name : String) (p : Ir.ArrayProgram) : Except String Rust.ArrayFnDef :=
+  if p.checked then .ok (p.toRust name)
+  else .error Ir.ArrayProgram.uncheckedMessage
+
+/-- Whenever the checked lowering succeeds, the Rust AST returns the words the IR program
+returns, on every list of arguments. -/
+theorem Ir.ArrayProgram.toRust?_eval (name : String) (p : Ir.ArrayProgram) (f : Rust.ArrayFnDef)
+    (hf : p.toRust? name = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args := by
+  unfold Ir.ArrayProgram.toRust? at hf
+  split at hf
+  · next h =>
+    cases hf
+    exact p.toRust_eval name h args
+  · cases hf
+
+/-- The checked lowering succeeds exactly on checked programs. -/
+theorem Ir.ArrayProgram.toRust?_ok_iff (name : String) (p : Ir.ArrayProgram) :
+    (∃ f, p.toRust? name = .ok f) ↔ p.checked = true := by
+  unfold Ir.ArrayProgram.toRust?
+  constructor
+  · intro ⟨f, hf⟩
+    split at hf
+    · assumption
+    · cases hf
+  · intro h
+    rw [if_pos h]
+    exact ⟨_, rfl⟩
+
+/-- For every program that passes the in-place check and every array `s`, the Rust
+function that updates `s` in place leaves in it the words the IR program returns on the
+words of `s` (both `none` included, for instance when `s` does not have as many words as
+the program has parameters). For a state-update program, the stored state is the next
+state. -/
+theorem Ir.ArrayProgram.toRustInPlace_run (name state : String) (p : Ir.ArrayProgram)
+    (h : p.inPlaceChecked state = true) (s : List (BitVec 32)) :
+    (p.toRustInPlace name state).run s = p.eval s := by
+  obtain ⟨hc, hlen, hsp, hsd⟩ := Ir.ArrayProgram.inPlaceChecked_parts h
+  obtain ⟨hb, hr, -⟩ := Ir.ArrayProgram.checked_parts hc
+  simp only [Rust.InPlaceFnDef.run, Ir.ArrayProgram.eval, Ir.ArrayProgram.toRustInPlace,
+    List.length_map, Ir.declNames_toRust]
+  by_cases hp : p.params.Nodup ∧ s.length = p.params.length
+  · rw [if_pos ⟨hp.1, hp.2, hlen, hsp, hsd⟩, if_pos hp]
+    show (Rust.execStmts (Ir.paramEnv p.params s) _ >>= _) = _
+    rw [Ir.execStmts_toRust _ hb]
+    cases Ir.execStmts (Ir.paramEnv p.params s) p.body with
+    | none => rfl
+    | some env => exact Ir.mapM_toRust env p.results hr
+  · rw [if_neg (fun h' => hp ⟨h'.1, h'.2.1⟩), if_neg hp]
+
+/-- The checked in-place lowering: refuses a program that is not
+`Ir.ArrayProgram.inPlaceChecked` for the state name. -/
+def Ir.ArrayProgram.toRustInPlace? (name state : String) (p : Ir.ArrayProgram) :
+    Except String Rust.InPlaceFnDef :=
+  if p.inPlaceChecked state then .ok (p.toRustInPlace name state)
+  else .error Ir.ArrayProgram.inPlaceUncheckedMessage
+
+/-- Whenever the checked in-place lowering succeeds, the Rust function leaves in every array
+the words the IR program returns on its words. -/
+theorem Ir.ArrayProgram.toRustInPlace?_run (name state : String) (p : Ir.ArrayProgram)
+    (f : Rust.InPlaceFnDef) (hf : p.toRustInPlace? name state = .ok f) (s : List (BitVec 32)) :
+    f.run s = p.eval s := by
+  unfold Ir.ArrayProgram.toRustInPlace? at hf
+  split at hf
+  · next h =>
+    cases hf
+    exact p.toRustInPlace_run name state h s
+  · cases hf
+
+/-- The checked in-place lowering succeeds exactly on the programs that pass the in-place
+check. -/
+theorem Ir.ArrayProgram.toRustInPlace?_ok_iff (name state : String) (p : Ir.ArrayProgram) :
+    (∃ f, p.toRustInPlace? name state = .ok f) ↔ p.inPlaceChecked state = true := by
+  unfold Ir.ArrayProgram.toRustInPlace?
   constructor
   · intro ⟨f, hf⟩
     split at hf
