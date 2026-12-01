@@ -3,6 +3,13 @@
  "packages":
  [{"type": "path",
    "scope": "",
+   "name": "binary32_real",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "./../binary32-real",
+   "configFile": "lakefile.toml"},
+  {"type": "path",
+   "scope": "",
    "name": "evidentc",
    "manifestFile": "lake-manifest.json",
    "inherited": false,

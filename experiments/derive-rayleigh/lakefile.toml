@@ -11,6 +11,12 @@ rev = "v4.19.0"
 name = "evidentc"
 path = "../.."
 
+# Binary32Real: the standard model of binary32 rounding over ℝ and the composition of error
+# bounds for f32 expressions (mathlib and evidentc; experiments/binary32-real).
+[[require]]
+name = "binary32_real"
+path = "../binary32-real"
+
 [[lean_lib]]
 name = "DeriveRayleigh"
 

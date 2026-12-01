@@ -5,7 +5,8 @@
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
 # build evident-std and the shared evidentc library each on its own, fetch the mathlib
-# build cache, build the DeriveRayleigh library (checks the proofs), axioms of the
+# build cache, build the DeriveRayleigh library and the Binary32Real package it requires
+# (experiments/binary32-real; checks the proofs), axioms of the
 # theorems, code generation (rust, wesl, manifest), rustc on the emitted Rust and naga on
 # the emitted WESL (through the shared checker), the same for an f32 example program of the
 # shared IR that uses every f32 construct (`generate f32-example`), the requirement checker
@@ -85,8 +86,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 27 ]; then
-  echo "expected axiom reports for 27 theorems, got $reports" >&2
+if [ "$reports" -ne 33 ]; then
+  echo "expected axiom reports for 33 theorems, got $reports" >&2
   exit 1
 fi
 

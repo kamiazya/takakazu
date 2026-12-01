@@ -1,4 +1,5 @@
 {
   "timeout-minutes": 90,
+  "lake-dependencies": ["binary32-real"],
   "tools": ["naga-cli", "mathlib-cache"]
 }
