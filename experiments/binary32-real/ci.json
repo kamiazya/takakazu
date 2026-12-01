@@ -1,4 +1,3 @@
 {
-  "timeout-minutes": 60,
-  "tools": ["mathlib-cache"]
+  "timeout-minutes": 60
 }
