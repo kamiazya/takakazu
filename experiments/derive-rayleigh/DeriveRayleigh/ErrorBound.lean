@@ -44,8 +44,10 @@ what it permits, for values in the normal range:
   `2u + 2^-51` in all. An integer literal below `2^24` is a value of both types and is kept.
 That WGSL's results lie in these sets is assumed (claim `wgsl_error_model`), not proven:
 nothing here formalizes WGSL's ULP or its rounding directions. Reassociation and fusion
-(§ 15.7.5) and flushed subnormals are not modelled; the expression has no addition to fuse,
-and every value on the domain is normal.
+(§ 15.7.5) and flushed subnormals are not modelled. § 15.7.5 lets an implementation reorder
+`*` and `/` (for example `(a*b)/c` to `(a/c)*b`), which this set does not cover; the bound
+assumes the expression is evaluated in the order written (claim `wgsl_f32_ast_semantics_scope`).
+There is no addition to fuse, and every value on the domain is normal.
 -/
 
 namespace DeriveRayleigh

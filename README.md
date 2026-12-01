@@ -81,6 +81,8 @@ fn rayleigh(wavelength_nm: f32) -> f32 {
 $ lake exe generate manifest
 ```
 
+An excerpt; `...` marks text left out of the generator's output:
+
 ```json
 {"claim": "real_model_equivalence", "status": "proven",  "evidence": "DeriveRayleigh.sky_equiv"}
 {"claim": "f32_literal_rounding",   "status": "assumed", "evidence": "target language rules"}

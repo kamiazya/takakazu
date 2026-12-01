@@ -51,7 +51,7 @@ flowchart LR
 | WGSL's f32 results lie in `wgslAllowed` (`2u` for `*`, 2.5 ULP as `5u` for `/`, `2u + 2^-51` for literals) | assumed | WGSL § 3.5.2, § 15.7.2, § 15.7.4.1, § 15.7.6 |
 | Every result allowed by `wgslAllowed` is finite and within `33.0001·u` of `k / λ^4` on the domain | proven | `sky_wgsl_error` |
 | Every result allowed by `wgslAllowed` is within `43·u` (about `2.56·10^-6`) of the binary32 result | proven | `sky_cpu_gpu` |
-| On lavapipe, the WGSL result is within `43·u` of the Rust result on every f32 input from 1 to 10^6 | tested | `experiments/gpu-conformance/run-rayleigh.sh`; all 166994945 results were bit-identical |
+| On lavapipe, the WGSL result is within `43·u` of the Rust result on every f32 input from 1 to 10^6 | tested | `experiments/gpu-conformance/run-rayleigh.sh`, run by hand (not in CI); all 166994945 results were bit-identical |
 | Finite for every positive f32 input | refuted | tiny inputs underflow λ⁴ to 0 and give +inf |
 | Finite at the 11 sampled visible wavelengths | tested | CPU runs |
 

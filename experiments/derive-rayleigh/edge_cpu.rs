@@ -22,8 +22,9 @@ fn main() {
     }
     // Every f32 input in [1, 10^6]: the relative error against the formula in f64 must be at
     // most the proven bound (1 + u)^2 / (1 - u)^7 - 1 (DeriveRayleigh.sky_f32_error). The f64
-    // reference has a relative error below 2^-49 (six f64 roundings, each at most 2^-53),
-    // which is added to the bound.
+    // reference has a relative error below 2^-49 (five f64 roundings of at most 2^-53 each;
+    // the error of λ counts four times through λ^4, so the first-order error is 9·2^-53), which
+    // is added to the bound.
     let u = 2f64.powi(-24);
     let bound = (1.0 + u).powi(2) / (1.0 - u).powi(7) - 1.0 + 2f64.powi(-49);
     let (lo, hi) = (1.0f32.to_bits(), 1.0e6f32.to_bits());
