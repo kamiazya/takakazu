@@ -67,9 +67,11 @@ also be lowered to an update in place (`ArrayProgram.inPlaceChecked`).
 A program with an `f32` result (`F32Program`) has typed parameters (`Ty`: `u32` or
 `f32`), a body of `u32` statements as above, a list of `f32` declarations, and an `f32`
 result expression (`FExpr`): an `f32` variable, a decimal literal `m / 10 ^ e`, `a + b`,
-`a - b`, `a * b`, `a / b`, the square root `√a`, the conversion of a `u32` expression to
-`f32`, or `x ^ n`, an `f32` variable `x` raised to a constant natural number `n`. An `f32`
-variable is an `f32` parameter or a declaration. A declaration `(n, e)` binds `n`,
+`a - b`, `a * b`, `a / b`, the square root `√a`, the integer part `trunc a` (truncated toward
+zero), the conversion of a `u32` expression to `f32`, `x ^ n`, an `f32` variable `x` raised to
+a constant natural number `n`, or the `f32` value whose bit pattern is a word `w` (`FWord`):
+an `f32` variable converted to `u32` (truncated toward zero), shifted left by constants. An
+`f32` variable is an `f32` parameter or a declaration. A declaration `(n, e)` binds `n`,
 immutably, to the value of `e`, which reads the `u32` variables after the statements, the
 `f32` parameters and the earlier declarations. The semantics evaluates each declaration once
 (`execFDecls`), and every read of `n` reads that one value, so a subexpression that is
@@ -1064,6 +1066,16 @@ inductive Ty where
   | f32
   deriving Repr, DecidableEq
 
+/-- A `u32` word computed from an `f32` variable, inside an `f32` expression: the variable
+converted to `u32` (`ofF32`, truncated toward zero; `Binary32Ops.toU32`), shifted left by
+constants. Its leaves are names, so `FExpr` does not nest in it. -/
+inductive FWord where
+  /-- The `f32` variable `x` converted to `u32`, truncated toward zero. -/
+  | ofF32 (x : String)
+  /-- `w << k`. -/
+  | shl (w : FWord) (k : Nat)
+  deriving Repr, DecidableEq
+
 /-- An `f32` expression. -/
 inductive FExpr where
   /-- An `f32` parameter or declaration. -/
@@ -1082,6 +1094,12 @@ inductive FExpr where
   | pow (x : String) (n : Nat)
   /-- `√a`, rounded once (intended as IEEE 754 squareRoot, which is tested, not proven; `Binary32.sqrt` in `Binary32.rne`). -/
   | sqrt (a : FExpr)
+  /-- The integer part of `a`, truncated toward zero (`Binary32.trunc` in `Binary32.rne`,
+  which rounds nothing). -/
+  | trunc (a : FExpr)
+  /-- The `f32` value whose bit pattern is the word `w` (`Binary32.ofBits` in
+  `Binary32.rne`: no value unless the pattern is a normal number). -/
+  | ofBits (w : FWord)
   deriving Repr, DecidableEq
 
 structure F32Program where
@@ -1116,6 +1134,12 @@ section F32
 
 variable {F : Type} (ops : Binary32Ops F)
 
+/-- The value of a word: `fenv` holds the `f32` variables. A shift by `k` is `<<< k`, which
+is `0` from `k = 32` up; `FWord.checked` bounds `k` below `32`. -/
+def FWord.evalWith (fenv : List (String × F)) : FWord → Option (BitVec 32)
+  | .ofF32 x => do ops.toU32 (← fenv.lookup x)
+  | .shl w k => do pure ((← w.evalWith fenv) <<< k)
+
 /-- The value of an `f32` expression: `env` holds the `u32` variables, `fenv` the `f32`
 variables, the head innermost. -/
 def FExpr.evalWith (env : Env) (fenv : List (String × F)) : FExpr → Option F
@@ -1128,6 +1152,8 @@ def FExpr.evalWith (env : Env) (fenv : List (String × F)) : FExpr → Option F
   | .ofU32 a => do pure (ops.ofU32 (← a.eval env))
   | .pow x n => do pure (powSq ops.mul (ops.ofDecimal 1 0) (← fenv.lookup x) n)
   | .sqrt a => do pure (ops.sqrt (← a.evalWith env fenv))
+  | .trunc a => do pure (ops.trunc (← a.evalWith env fenv))
+  | .ofBits w => do ops.ofBits (← w.evalWith ops fenv)
 
 /-- The environments at the start of the body: each `u32` parameter bound, immutably, to
 its argument (`.inl`), and each `f32` parameter to its argument (`.inr`). An argument of
@@ -1193,12 +1219,21 @@ def FExpr.hasVar : FExpr → Bool
   | .add a b | .sub a b | .mul a b | .div a b => a.hasVar || b.hasVar
   | .ofU32 a => a.hasVar
   | .pow _ n => n != 0
-  | .sqrt a => a.hasVar
+  | .sqrt a | .trunc a => a.hasVar
+  | .ofBits _ => true
+
+/-- Every shift amount is below `32`: Rust rejects a constant shift of a `u32` by `32` or
+more (the deny-by-default lint `arithmetic_overflow`), and WGSL a const-expression shift
+amount that is not below the bit width (§ 8.10 Bit Expressions). The left operand of the
+shift is a conversion, which reads a variable, so the shift is never a const-expression. -/
+def FWord.checked : FWord → Bool
+  | .ofF32 _ => true
+  | .shl w k => decide (k < 32) && w.checked
 
 /-- Every literal is `Binary32.literalOk`; every `+`, `-`, `*` and `/` has an operand that
 reads a variable; the operand of every conversion reads a variable and is
-`Expr.checked`; the operand of every square root reads a variable; the exponent of every
-power is between 2 and 16.
+`Expr.checked`; the operand of every square root and truncation reads a variable; every word
+is `FWord.checked`; the exponent of every power is between 2 and 16.
 
 The literal bound keeps every literal finite in every rounding direction and within the
 20 significant digits that WGSL keeps. The rule on operands keeps every `f32` operation and
@@ -1215,7 +1250,8 @@ def FExpr.checked : FExpr → Bool
   | .add a b | .sub a b | .mul a b | .div a b => (a.hasVar || b.hasVar) && a.checked && b.checked
   | .ofU32 a => a.hasVar && a.checked
   | .pow _ n => decide (2 ≤ n) && decide (n ≤ 16)
-  | .sqrt a => a.hasVar && a.checked
+  | .sqrt a | .trunc a => a.hasVar && a.checked
+  | .ofBits w => w.checked
 
 /-- The names of the `f32` parameters. -/
 def F32Program.f32Params (p : F32Program) : List String :=
@@ -1245,15 +1281,21 @@ def F32Program.declNamesFresh (p : F32Program) : Bool :=
   decide p.declNames.Nodup &&
     p.declNames.all fun n => !(p.params.map (·.1)).contains n && !(stmtNames p.body).contains n
 
+/-- The `f32` variable of the word is in `fs`. -/
+def FWord.within (fs : List String) : FWord → Bool
+  | .ofF32 x => fs.contains x
+  | .shl w _ => w.within fs
+
 /-- Every name that the expression reads is in scope: every `f32` variable (and the base of
-every power) is in `fs`, and every `u32` variable that a conversion reads is in `us` (see
-`Expr.within`). -/
+every power, and the variable of every word) is in `fs`, and every `u32` variable that a
+conversion reads is in `us` (see `Expr.within`). -/
 def FExpr.within (us fs : List String) : FExpr → Bool
   | .var n | .pow n _ => fs.contains n
   | .lit _ _ => true
   | .add a b | .sub a b | .mul a b | .div a b => a.within us fs && b.within us fs
   | .ofU32 a => a.within us
-  | .sqrt a => a.within us fs
+  | .sqrt a | .trunc a => a.within us fs
+  | .ofBits w => w.within fs
 
 /-- Every `f32` declaration reads only names in scope, the `u32` variables `us`, the `f32`
 variables `fs` and the earlier declarations, and so does the result `r`. -/
@@ -1261,13 +1303,19 @@ def fDeclsInScope (us fs : List String) (r : FExpr) : List (String × FExpr) →
   | [] => r.within us fs
   | (n, e) :: ds => e.within us fs && fDeclsInScope us (n :: fs) r ds
 
+/-- The word reads the `f32` variable `n`. -/
+def FWord.reads (n : String) : FWord → Bool
+  | .ofF32 x => x == n
+  | .shl w _ => w.reads n
+
 /-- The expression reads the `f32` variable `n`. -/
 def FExpr.reads (n : String) : FExpr → Bool
   | .var m => m == n
   | .lit _ _ | .ofU32 _ => false
   | .add a b | .sub a b | .mul a b | .div a b => a.reads n || b.reads n
   | .pow m k => m == n && k != 0
-  | .sqrt a => a.reads n
+  | .sqrt a | .trunc a => a.reads n
+  | .ofBits w => w.reads n
 
 /-- Every declaration of `ds` is read by a later declaration or by the result `r`. -/
 def declsRead (r : FExpr) : List (String × FExpr) → Bool
@@ -1280,10 +1328,10 @@ def F32Program.declsUsed (p : F32Program) : Bool :=
 
 /-- The expression reads the `u32` variable `n`, in a conversion to `f32`. -/
 def FExpr.readsU32 (n : String) : FExpr → Bool
-  | .var _ | .lit _ _ | .pow _ _ => false
+  | .var _ | .lit _ _ | .pow _ _ | .ofBits _ => false
   | .ofU32 a => a.reads n
   | .add a b | .sub a b | .mul a b | .div a b => a.readsU32 n || b.readsU32 n
-  | .sqrt a => a.readsU32 n
+  | .sqrt a | .trunc a => a.readsU32 n
 
 /-- Every declaration and assignment of the `u32` statements writes a value that may be read,
 by a later statement, an `f32` declaration or the result (`Ir.valuesRead`). -/
@@ -1350,7 +1398,8 @@ theorem F32Program.checked_result {p : F32Program} (h : p.checked = true) :
 def F32Program.uncheckedMessage : String :=
   Program.uncheckedMessage ++ ", or an f32 literal has more than 20 digits or exceeds the " ++
   "largest finite f32, or an f32 +, -, *, / has no variable in either operand, or a " ++
-  "conversion to f32 or a square root has no variable, or the exponent of a power is not between 2 and 16, " ++
+  "conversion to f32, a square root or a truncation has no variable, or a word shifts by 32 or " ++
+  "more, or the exponent of a power is not between 2 and 16, " ++
   "or a statement names an f32 parameter, or an f32 " ++
   "declaration names a parameter, a u32 statement or another f32 declaration, or an f32 " ++
   "declaration is read by neither a later declaration nor the result, or a u32 statement " ++
@@ -1417,6 +1466,22 @@ def F32Program.uncheckedMessage : String :=
   = false
 #guard (F32Program.mk [("w", .f32)] [.loop "i" 2 []] [("i", .var "w")] (.var "i")).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [("select", .var "w")] (.var "select")).checked = false
+-- Truncation, conversion to `u32` and bit cast: `trunc(2.5) = 2`; the bits of `u32(t) << 23`
+-- for `t = 128.5` are those of `2^1`; a word that is not a normal number has no value.
+#guard (F32Program.mk [("w", .f32)] [] [] (.trunc (.var "w"))).eval [.inr 0x40200000] =
+  some 0x40000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "w") 23))).eval [.inr 0x43008000] =
+  some 0x40000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "w") 23))).eval [.inr 0x3F000000] =
+  none
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.ofF32 "w"))).eval [.inr 0x4F800000] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "w") 23))).checked
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "w") 32))).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "v") 23))).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [] (.trunc (.lit 25 1))).checked = false
+-- A declaration read only by a word is read.
+#guard (F32Program.mk [("w", .f32)] [] [("t", .mul (.var "w") (.lit 2 0))]
+  (.ofBits (.shl (.ofF32 "t") 23))).checked
 -- Powers: the tree of `powSq`.
 #guard powSq (fun a b => s!"({a} * {b})") "1" "x" 4 = "((x * x) * (x * x))"
 #guard powSq (fun a b => s!"({a} * {b})") "1" "x" 5 = "(((x * x) * (x * x)) * x)"

@@ -29,6 +29,7 @@ import Evidentc.Ir.F32IndexedLower
 import Evidentc.Ir.Rewrite
 import Evidentc.Ir.F32Rewrite
 import Evidentc.Ir.U64
+import Evidentc.Ir.Exp
 import Evidentc.Wesl.Package
 
 /-!
@@ -97,8 +98,9 @@ final public name is chosen). It holds what generators share regardless of their
   (`Ir.ArrayProgram`), with `Ir.ArrayProgram.checked` and, for a state update,
   `Ir.ArrayProgram.inPlaceChecked`; and programs with an `f32` result
   (`Ir.F32Program`: `f32` `+`, `-`, `*`, `/`, decimal literals, the conversion from
-  `u32`, and `f32` declarations, each evaluated once), whose semantics is `Binary32.rne`,
-  with `Ir.F32Program.checked`;
+  `u32`, truncation toward zero, a bit cast from a `u32` word converted from an `f32` and
+  shifted (`Ir.FWord`), defined only where Rust and WGSL agree, and `f32` declarations, each
+  evaluated once), whose semantics is `Binary32.rne`, with `Ir.F32Program.checked`;
 * `Evidentc.Ir.Loop`: a loop of assignments is its body unrolled, with the counter replaced
   by each value (`Ir.Stmt.exec_loop_unroll`), and a loop whose body does not read the
   counter is the body repeated (`Ir.unroll_of_not_reads`);
@@ -133,6 +135,10 @@ final public name is chosen). It holds what generators share regardless of their
   32 × 32 → 64 product), shifts by constants and the halves, each proven to compute the
   `BitVec 64` operation (`Ir.U64.Pair.eval_add`, `Ir.U64.Pair.eval_mul`, ...); a program built
   from them is lowered by the lowerings above, whose theorems cover it unchanged;
+* `Evidentc.Ir.Exp`: `exp` on binary32 as an `f32` program (`Ir.Exp.program`): argument
+  reduction by `ln 2` with a two-part constant, a polynomial in Horner form and a scale built by
+  a bit cast; its value is stated over every binary32 interface (`Ir.Exp.program_evalWith`);
+  its error bound against the real exponential is proven in experiments/binary32-real;
 * `Evidentc.Ir.Indexed`: indexed programs (`Ir.IndexedProgram`), which update one array of
   words in place with `load` and `store` at index expressions, and loops over them; every index
   of a checked program is proven within the length of the array, from an interval computed

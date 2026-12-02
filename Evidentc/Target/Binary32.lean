@@ -11,7 +11,10 @@ its operations are functions of their operands.
 `Binary32.rne` is the instance the IR's semantics is stated against: a finite model of
 IEEE 754-2019 binary32 on bit patterns (`BitVec 32`), with round-to-nearest-even
 (roundTiesToEven, IEEE 754 § 4.3.1) for `+`, `-`, `*`, `/`, square root, the conversion from
-`u32`, and the conversion of decimal literals. It is defined here, not taken from a library: a search
+`u32`, and the conversion of decimal literals, together with three operations that round
+nothing: the truncation of a value to an integer (`trunc`), its conversion to `u32` (`toU32`)
+and the reading of a `u32` bit pattern as a value (`ofBits`), the last two defined only where
+Rust and WGSL agree. It is defined here, not taken from a library: a search
 of Lean core, Batteries and mathlib found no binary32 model with round-to-nearest-even
 that can be reasoned about in a package that depends on Lean core only:
 
@@ -86,6 +89,15 @@ structure Binary32Ops (F : Type) where
   ofU32 : BitVec 32 → F
   /-- `f32` square root. -/
   sqrt : F → F
+  /-- The integer part, truncated toward zero, as an `f32` value. -/
+  trunc : F → F
+  /-- The conversion to `u32`, truncated toward zero; `none` where the semantics gives the
+  conversion no value (in `Binary32.rne`: NaN, infinities and values from `2^32` up, where Rust
+  and WGSL give different results). -/
+  toU32 : F → Option (BitVec 32)
+  /-- The `f32` value whose bit pattern is the `u32` value; `none` where the semantics gives it
+  no value (in `Binary32.rne`: every pattern that is not a normal number). -/
+  ofBits : BitVec 32 → Option F
 
 /-- The text of the decimal `m / 10 ^ e` with exactly `e` digits after the decimal point
 and at least one digit before it, as (digits before the point, digits after it). -/
@@ -347,6 +359,58 @@ def sqrtWith (rnd : Rounding) (x : BitVec 32) : BitVec 32 :=
     let t := natSqrt n
     rnd false (2 * t + (if t * t = n then 0 else 1)) 2
 
+/-! ## Truncation, conversion to `u32` and bit cast
+
+These three operations round nothing, so they are defined once, not for every rounding
+function. -/
+
+/-- The integer part of `x`, truncated toward zero (IEEE 754 § 5.9
+roundToIntegralTowardZero): a NaN for a NaN, `x` itself for `±∞`, and for a finite `x` the
+integer `⌊|x|⌋` with the sign of `x`, so `-0.5` gives `-0`. The integer part of a finite
+binary32 value is a binary32 value (every integer below `2^24` is one, and every value from
+`2^23` up is an integer), so `ofRat` is given a representable value and rounds nothing.
+Rust's `f32::trunc` and WGSL's `trunc` (§ 17.5.63, correctly rounded by § 15.7.4.1, so exact)
+compute it on finite normal inputs; on WGSL an infinity or a NaN may give an indeterminate
+value, the sign of a zero may be ignored and a subnormal flushed to zero, as for every
+operation (see the semantics scope in `Evidentc/Target/Wgsl.lean`). -/
+def trunc (x : BitVec 32) : BitVec 32 :=
+  if isNaN x then nan
+  else if isInf x then x
+  else ofRat (signBit x) (units x / 2 ^ 149 * 2 ^ 149) 1
+
+/-- `x` converted to `u32`, truncated toward zero, on the values where Rust's `x as u32` and
+WGSL's `u32(x)` give the same result: `⌊x⌋` for a finite `0 ≤ x < 2^32` (`-0` included),
+`0` for a finite `x < 0`, and no value (`none`) for a NaN, an infinity or a finite
+`x ≥ 2^32`.
+
+Rust (the reference of Rust 1.97.1, Numeric cast, `expr.as.numeric.float-as-int`) rounds
+toward zero, gives `0` for a NaN and saturates: `x ≥ 2^32` gives `4294967295`, and every
+`x < 0`, `-∞` included, gives `0`. WGSL (§ 17.1.2.16 and § 15.7.6) rounds toward zero and
+clamps to the `u32` values that are also `f32` values, so `x ≥ 2^32` gives `4294967040`;
+a NaN gives an indeterminate value, and under the Finite Math Assumption (§ 15.7.2) an
+infinity may too. The two agree exactly on the finite values below `2^32`, which is the
+domain here. -/
+def toU32 (x : BitVec 32) : Option (BitVec 32) :=
+  if !isFinite x then none
+  else if signBit x then some 0
+  else if units x < 2 ^ 181 then some (BitVec.ofNat 32 (units x / 2 ^ 149))
+  else none
+
+/-- The bit pattern is a normal number: its biased exponent is neither `0` (zero or a
+subnormal) nor `255` (an infinity or a NaN). -/
+def isNormal (x : BitVec 32) : Bool := expField x != 0 && expField x != 255
+
+/-- The `u32` bit pattern `w` read as an `f32` value, where it is a normal number; no value
+(`none`) for a pattern of a zero, a subnormal, an infinity or a NaN.
+
+Rust's `f32::from_bits` is a transmutation (the standard library of Rust 1.97.1: identical to
+`transmute::<u32, f32>`, with a caveat on the signalling bit of a NaN only). WGSL's
+`bitcast<f32>` (§ 17.2.1) reinterprets the bits (an `f32` is IEEE 754 binary32, § 14.4.4),
+but its result may be flushed to zero when it is subnormal (§ 15.7.2), an infinity or a NaN
+may give an indeterminate value under the Finite Math Assumption (§ 15.7.2), and the sign of
+a zero may be ignored. On normal patterns both give the value of the bits. -/
+def ofBits (w : BitVec 32) : Option (BitVec 32) := if isNormal w then some w else none
+
 /-! ## Round to nearest, ties to even -/
 
 def add : BitVec 32 → BitVec 32 → BitVec 32 := addWith ofRat
@@ -366,6 +430,9 @@ def rne : Binary32Ops (BitVec 32) where
   sub := sub
   ofU32 := ofU32
   sqrt := sqrt
+  trunc := trunc
+  toU32 := toU32
+  ofBits := ofBits
 
 /-! ## Exact operations -/
 
@@ -622,6 +689,44 @@ private def agrees1 (x : BitVec 32) : Bool :=
 #guard (List.range 4096).all fun i =>
   let h := (BitVec.ofNat 32 i * 0x9E3779B9) >>> 1
   agrees1 (if i % 2 = 0 then h else h &&& 0x007FFFFF)
+
+-- Truncation, conversion to `u32` and bit cast: special values, and agreement with the build
+-- machine's `floorf` and `ceilf` (`Float32.floor`, `Float32.ceil`; truncation is the first for
+-- `x ≥ 0` and the second for `x < 0`) and its conversion to `u32` (`Float32.toUInt32`, which
+-- truncates toward zero) on each test input and on 4096 further inputs. A test on these inputs,
+-- not a proof.
+#guard trunc 0x3FC00000 = 0x3F800000
+#guard trunc 0xBFC00000 = 0xBF800000
+#guard trunc 0x3F000000 = 0x00000000
+#guard trunc 0xBF000000 = 0x80000000
+#guard trunc 0x4B000001 = 0x4B000001
+#guard trunc 0x7F800000 = 0x7F800000
+#guard trunc 0x7FC00001 = nan
+#guard toU32 0x3FC00000 = some 1
+#guard toU32 0xC0000000 = some 0
+#guard toU32 0x80000000 = some 0
+#guard toU32 0x4F7FFFFF = some 0xFFFFFF00
+#guard toU32 0x4F800000 = none
+#guard toU32 0x7F800000 = none
+#guard toU32 0xFF800000 = none
+#guard toU32 0x7FC00000 = none
+#guard ofBits 0x3F800000 = some 0x3F800000
+#guard ofBits 0x00800000 = some 0x00800000
+#guard ofBits 0x007FFFFF = none
+#guard ofBits 0x00000000 = none
+#guard ofBits 0x7F800000 = none
+private def agreesTrunc (x : BitVec 32) : Bool :=
+  let f := Float32.ofBits (UInt32.ofNat x.toNat)
+  let a := trunc x
+  let b := BitVec.ofNat 32 (if signBit x then f.ceil else f.floor).toBits.toNat
+  let c := match toU32 x with
+    | some w => w.toNat == f.toUInt32.toNat
+    | none => !isFinite x || (!signBit x && 2 ^ 181 ≤ units x)
+  (a == b || (isNaN a && isNaN b)) && c
+#guard testInputs.all agreesTrunc
+#guard (List.range 4096).all fun i =>
+  let h := (BitVec.ofNat 32 i * 0x9E3779B9) >>> 2
+  agreesTrunc (if i % 2 = 0 then h + 0x3E000000 else h + 0xBE000000)
 
 -- The map of a random word to [0, 1), `(x >> 8) as f32 * 2^-24`: on the test inputs both
 -- operations are exact, so every rounding that keeps representable values gives the same bits

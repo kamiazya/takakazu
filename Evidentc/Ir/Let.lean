@@ -418,6 +418,8 @@ theorem FExpr.evalWith_vals {F : Type} (ops : Binary32Ops F) {r e : Env} (h : r.
     simp only [FExpr.evalWith, a.evalWith_vals ops h fenv, b.evalWith_vals ops h fenv]
   | .ofU32 a => by simp only [FExpr.evalWith, a.eval_vals h]
   | .sqrt a => by simp only [FExpr.evalWith, a.evalWith_vals ops h fenv]
+  | .trunc a => by simp only [FExpr.evalWith, a.evalWith_vals ops h fenv]
+  | .ofBits _ => rfl
 
 /-- The `f32` declarations bind the same values on `u32` environments with the same names
 and values. -/

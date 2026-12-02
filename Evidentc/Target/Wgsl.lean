@@ -17,8 +17,9 @@ as `13u`, the loop `for (var i = 0u; i < Nu; i++) { ... }` with a literal count 
 above followed by `f32` value declarations `let x: f32 = e;`, and whose `return e;` and
 declaration initializers are built from the binary operators `+`, `-`, `*` and `/`, the `f32`
 parameters and declarations, decimal literals such as `1000.0`, the square root `sqrt(e)`,
-the conversion `f32(e)` of a
-`u32` expression, and parentheses. Functions with several `u32` result words: a function
+the integer part `trunc(e)`, the conversion `f32(e)` of a `u32` expression, the value
+`bitcast<f32>(w)` of a word `w`, which is `u32(x)` (an `f32` variable converted to `u32`)
+shifted left by literals, and parentheses. Functions with several `u32` result words: a function
 with `u32` parameters that returns an array (`ArrayFnDef`,
 `fn f(p: u32, ...) -> array<u32, N> { ...; return array<u32, N>(e1, ..., eN); }`), and a
 function that updates an array through a pointer (`InPlaceFnDef`,
@@ -199,6 +200,13 @@ are evaluated as in the `u32` subset, and the `f32` parameters are kept apart, i
   (§ 17.1.2.4), and `sqrt(e)` is `ops.sqrt e` (§ 17.5.58), each a function of its operands;
 * `sqrt(e)` is given a value only when `e` reads a variable, so that it is not a
   const-expression either;
+* `trunc(e)` is `ops.trunc e` (§ 17.5.63: the nearest whole number whose magnitude is at most
+  that of `e`), given a value only when `e` reads a variable, as for `sqrt(e)`;
+* `bitcast<f32>(w)` (§ 17.2.1) is `ops.ofBits v`, where `v` is the `u32` value of the word `w`:
+  `u32(x)` for an `f32` variable `x` (§ 17.1.2.16, § 15.7.6) is `ops.toU32 x`, and `a << b` of
+  a word `a` and a `u32` expression `b` is evaluated as in the `u32` subset
+  (`Expr.evalWord`). `u32(x)` is given a value only for a variable `x`, so it is never a
+  const-expression;
 * `+`, `-`, `*` and `/` are given a value only when one of their operands reads a variable,
   that is, when the expression is not a const-expression (§ 8.1.1), as for `u32`. A
   const-expression is evaluated before the shader runs; with only literals as operands it
@@ -254,6 +262,16 @@ above) guarantees in these ways:
   `(a * b) / c` to `(a / c) * b`, and may fuse operations (such as `a * b + c` into one
   fused multiply-add) when the result is at least as accurate. The semantics evaluates the
   tree as written, rounding after every operation;
+* truncation, conversion to `u32` and bit cast: `trunc` is correctly rounded (§ 15.7.4.1),
+  and an integer part is an `f32` value, so it is exact, apart from the flushing of subnormals
+  and the sign of zero above. The conversion `u32(x)` rounds toward zero; a NaN gives an
+  indeterminate value, and a value out of range is clamped to `[0, 4294967040]`
+  (§ 15.7.6), which Rust's `x as u32` does not do from `2^32` up (it gives `4294967295`).
+  `bitcast<f32>` reinterprets the bits, but its result may be flushed to zero when it is
+  subnormal (§ 15.7.2), and an infinity or a NaN may be an indeterminate value. With
+  `ops = Binary32.rne`, `ops.toU32` and `ops.ofBits` have no value on these inputs
+  (`Binary32.toU32`, `Binary32.ofBits`), so the semantics gives a value only where WGSL's
+  result is the model's;
 * literals (§ 3.5.2, § 15.7.6): a literal's decimal value is converted to `AbstractFloat`
   and then to `f32`, each step rounding up or down, so a literal whose value is not an
   `f32` value may round to either neighbour; one that is an `f32` value
@@ -329,6 +347,12 @@ inductive Expr where
   | f32Of (e : Expr)
   /-- `sqrt(e)`, the built-in function (§ 17.5.58) on `f32`. -/
   | sqrt (e : Expr)
+  /-- `trunc(e)`, the built-in function (§ 17.5.63) on `f32`. -/
+  | trunc (e : Expr)
+  /-- `u32(e)`, the conversion of an `f32` value (§ 17.1.2.16). -/
+  | u32Of (e : Expr)
+  /-- `bitcast<f32>(e)`, the `f32` value with the bits of the `u32` value `e` (§ 17.2.1). -/
+  | bitcastF32 (e : Expr)
   /-- `select(f, t, a op b)`: `t` if `a op b`, otherwise `f`. -/
   | select (op : CmpOp) (a b t f : Expr)
   deriving Repr, DecidableEq
@@ -472,11 +496,10 @@ def Expr.hasVar : Expr → Bool
   | .lit _ | .f32Lit _ _ => false
   | .paren a => a.hasVar
   | .bin _ a b => a.hasVar || b.hasVar
-  | .f32Of a => a.hasVar
-  | .sqrt a => a.hasVar
+  | .f32Of a | .sqrt a | .trunc a | .u32Of a | .bitcastF32 a => a.hasVar
   | .select _ a b t f => a.hasVar || b.hasVar || t.hasVar || f.hasVar
 
-/-- No `+`, `-`, `*`, `/` or `sqrt` in the expression is a const-expression: each has an
+/-- No `+`, `-`, `*`, `/`, `sqrt` or `trunc` in the expression is a const-expression: each has an
 operand that reads a variable. A `u32` overflow can then only happen at run time, where it wraps, and an `f32`
 operation is evaluated in `f32` at run time, not in `AbstractFloat` before the shader runs. -/
 def Expr.noConstArith : Expr → Bool
@@ -484,7 +507,8 @@ def Expr.noConstArith : Expr → Bool
   | .paren a => a.noConstArith
   | .bin op a b => (!op.canOverflow || a.hasVar || b.hasVar) && a.noConstArith && b.noConstArith
   | .f32Of a => a.noConstArith
-  | .sqrt a => a.hasVar && a.noConstArith
+  | .sqrt a | .trunc a => a.hasVar && a.noConstArith
+  | .u32Of a | .bitcastF32 a => a.noConstArith
   | .select _ a b t f => a.noConstArith && b.noConstArith && t.noConstArith && f.noConstArith
 
 mutual
@@ -534,8 +558,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .bin op a b =>
     if op.canOverflow && !a.hasVar && !b.hasVar then none
     else do op.apply (← a.eval env) (← b.eval env)
-  | .f32Of _ => none
-  | .sqrt _ => none
+  | .f32Of _ | .sqrt _ | .trunc _ | .u32Of _ | .bitcastF32 _ => none
   | .select op a b t f => do
     let x ← a.eval env
     let y ← b.eval env
@@ -621,6 +644,15 @@ section F32
 
 variable {F : Type} (ops : Binary32Ops F)
 
+/-- The `u32` value of a word in an `f32` expression: `u32(x)` for an `f32` variable `x` is
+`ops.toU32` of its value, and `a << b` shifts the word `a` by the `u32` value of `b`. Nothing
+else is a word. -/
+def Expr.evalWord (env : Env) (fenv : List (String × F)) : Expr → Option (BitVec 32)
+  | .u32Of (.var x) => do ops.toU32 (← fenv.lookup x)
+  | .paren a => a.evalWord env fenv
+  | .bin .shl a b => do BinOp.shl.apply (← a.evalWord env fenv) (← b.eval env)
+  | _ => none
+
 /-- The value of an `f32` expression: `env` holds the `u32` variables, `fenv` the `f32`
 ones, the head innermost. -/
 def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
@@ -638,6 +670,9 @@ def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
       | _ => none
   | .f32Of a => do pure (ops.ofU32 (← a.eval env))
   | .sqrt a => if a.hasVar then do pure (ops.sqrt (← a.evalF32 env fenv)) else none
+  | .trunc a => if a.hasVar then do pure (ops.trunc (← a.evalF32 env fenv)) else none
+  | .u32Of _ => none
+  | .bitcastF32 a => do ops.ofBits (← a.evalWord ops env fenv)
   | .select _ _ _ _ _ => none
 
 /-- The environments at the start of the body: each `u32` parameter bound, not assignable,
@@ -694,6 +729,9 @@ def litTemplate : String := "$digits$suffix"
 def f32LitTemplate : String := "$int.$frac"
 def f32OfTemplate : String := "f32($expr)"
 def sqrtTemplate : String := "sqrt($expr)"
+def truncTemplate : String := "trunc($expr)"
+def u32OfTemplate : String := "u32($expr)"
+def bitcastF32Template : String := "bitcast<f32>($expr)"
 def arrayTypeTemplate : String := "array<$elem_type, $len>"
 def arrayTemplate : String := "$array_type($elems)"
 def elemSeparator : String := ", "
@@ -754,6 +792,9 @@ def Expr.print : Expr → String
     fill binTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print)]
   | .f32Of a => fill f32OfTemplate [("expr", a.print)]
   | .sqrt a => fill sqrtTemplate [("expr", a.print)]
+  | .trunc a => fill truncTemplate [("expr", a.print)]
+  | .u32Of a => fill u32OfTemplate [("expr", a.print)]
+  | .bitcastF32 a => fill bitcastF32Template [("expr", a.print)]
   | .select op a b t f =>
     let operand (e : Expr) (s : String) : String :=
       match e with
@@ -885,6 +926,15 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (F32FnDef.mk "f" [("y", .f32)] [] [] (.sqrt (.var "y"))).evalF32 Binary32.rne [.inr 0x40800000] =
   some 0x40000000
 #guard (F32FnDef.mk "f" [("y", .f32)] [] [] (.sqrt (.f32Lit 4 0))).evalF32 Binary32.rne [.inr 0] = none
+#guard (F32FnDef.mk "f" [("t", .f32)] [] []
+  (.bin .mul (.trunc (.var "t")) (.bitcastF32 (.bin .shl (.u32Of (.var "t")) (.lit 23))))).print =
+  "fn f(t: f32) -> f32 {\n    return trunc(t) * bitcast<f32>(u32(t) << 23u);\n}"
+#guard (F32FnDef.mk "f" [("t", .f32)] [] []
+  (.bin .mul (.trunc (.var "t")) (.bitcastF32 (.bin .shl (.u32Of (.var "t")) (.lit 23))))).evalF32
+  Binary32.rne [.inr 0x43008000] = some 0x43800000
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.bitcastF32 (.u32Of (.var "t")))).evalF32
+  Binary32.rne [.inr 0x4F800000] = none
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.trunc (.f32Lit 25 1))).evalF32 Binary32.rne [.inr 0] = none
 #guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.bin .mul (.f32Of (.var "x")) (.f32Lit 5 1))).evalF32
   Binary32.rne [.inl 3] = some 0x3FC00000
 -- An `f32` operation on two literals is a const-expression and is not given a value.

@@ -508,6 +508,11 @@ leaf `x`, and `1.0` for `n = 0`. -/
 def Ir.FExpr.powToRust (x : String) (n : Nat) : Rust.Expr :=
   Ir.powSq (fun a b => .bin .mul (.paren a) (.paren b)) (.f32Lit 1 0) (.var x) n
 
+/-- A word: `x as u32`, and `w << k` with the literal `k`. -/
+def Ir.FWord.toRust : Ir.FWord → Rust.Expr
+  | .ofF32 x => .asU32 (.var x)
+  | .shl w k => .bin .shl w.toRust (.lit k)
+
 def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
   | .var n => .var n
   | .lit m e => .f32Lit m e
@@ -518,6 +523,30 @@ def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
   | .ofU32 a => .asF32 a.toRust
   | .pow x n => Ir.FExpr.powToRust x n
   | .sqrt a => .sqrt a.toRust
+  | .trunc a => .trunc a.toRust
+  | .ofBits w => .fromBits w.toRust
+
+/-- A lowered word reads a variable. -/
+theorem Ir.FWord.hasVar_toRust : ∀ w : Ir.FWord, w.toRust.hasVar = true
+  | .ofF32 _ => rfl
+  | .shl w _ => by simp only [Ir.FWord.toRust, Rust.Expr.hasVar, w.hasVar_toRust, Bool.true_or]
+
+/-- A checked word, read by the Rust AST, has the IR's value. -/
+theorem Ir.FWord.toRust_evalWord {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
+    (fenv : List (String × F)) :
+    ∀ w : Ir.FWord, w.checked = true → Rust.Expr.evalWord ops env fenv w.toRust = w.evalWith ops fenv
+  | .ofF32 _, _ => rfl
+  | .shl w k, h => by
+    simp only [Ir.FWord.checked, Bool.and_eq_true, decide_eq_true_eq] at h
+    have hk : k < 2 ^ 32 := Nat.lt_trans h.1 (by decide)
+    simp only [Ir.FWord.toRust, Rust.Expr.evalWord, Rust.Expr.eval, hk, if_true,
+      w.toRust_evalWord ops env fenv h.2, Ir.FWord.evalWith]
+    cases Ir.FWord.evalWith ops fenv w with
+    | none => rfl
+    | some x =>
+      show (if (BitVec.ofNat 32 k).toNat < 32 then some (x <<< (BitVec.ofNat 32 k).toNat)
+        else none) = some (x <<< k)
+      rw [Ir.shiftAmount k h.1, if_pos h.1]
 
 /-- The tree of a power, read by the Rust AST: the IR's value of `x ^ n` for `n ≥ 1`. -/
 theorem Ir.FExpr.powToRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
@@ -559,9 +588,10 @@ theorem Ir.FExpr.hasVar_toRust : ∀ e : Ir.FExpr, e.hasVar = true → e.toRust.
   | .ofU32 a, h => by
     simp only [Ir.FExpr.hasVar] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, a.hasVar_toRust, h]
-  | .sqrt a, h => by
+  | .sqrt a, h | .trunc a, h => by
     simp only [Ir.FExpr.hasVar] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, a.hasVar_toRust h]
+  | .ofBits w, _ => by simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, w.hasVar_toRust]
   | .pow x n, h => by
     simp only [Ir.FExpr.toRust]
     cases n with
@@ -594,10 +624,14 @@ theorem Ir.FExpr.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
   | .pow x n, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     exact Ir.FExpr.powToRust_evalF32 ops env fenv x n (by omega)
-  | .sqrt a, h => by
+  | .sqrt a, h | .trunc a, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, Ir.FExpr.evalWith, a.hasVar_toRust h.1,
       if_true, a.toRust_evalF32 ops env fenv h.2]
+  | .ofBits w, h => by
+    simp only [Ir.FExpr.checked] at h
+    simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, Ir.FExpr.evalWith,
+      w.toRust_evalWord ops env fenv h]
 
 theorem Ir.bindParams_toRust {F : Type} :
     ∀ (ps : List (String × Ir.Ty)) (args : List (BitVec 32 ⊕ F)),

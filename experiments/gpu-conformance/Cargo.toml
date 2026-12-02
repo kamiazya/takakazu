@@ -32,6 +32,9 @@ splitmix64 = []
 # Builds the binary length (src/bin/length.rs), which compiles in the Rust function that
 # experiments/vector-length generates into its out/ directory; run-length.sh runs it.
 length = []
+# Builds the binary exp (src/bin/exp.rs), which compiles in the Rust function that
+# experiments/exp-f32 generates into its out/ directory; run-exp.sh runs it.
+exp = []
 
 [[bin]]
 name = "rayleigh"
@@ -52,3 +55,7 @@ required-features = ["splitmix64"]
 [[bin]]
 name = "length"
 required-features = ["length"]
+
+[[bin]]
+name = "exp"
+required-features = ["exp"]

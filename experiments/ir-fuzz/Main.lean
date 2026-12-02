@@ -161,13 +161,17 @@ partial def genFExpr (us fs : List String) : Nat → G FExpr
       let a ← genFExpr us fs d'
       let b ← genFExpr us fs d'
       let pn := (← next) % 17
-      return match (← next) % 8 with
+      let sk := (← next) % 33
+      let w : FWord := if sk == 0 then .ofF32 fv else .shl (.ofF32 fv) sk
+      return match (← next) % 10 with
       | 0 | 1 => leaf
       | 2 => .add a b
       | 3 => .sub a b
       | 4 => .mul a b
       | 5 => .div a b
       | 6 => .sqrt a
+      | 7 => .trunc a
+      | 8 => if fs.isEmpty then leaf else .ofBits w
       | _ => if fs.isEmpty then leaf else .pow fv pn
 
 def genF32 : G F32Program := do
