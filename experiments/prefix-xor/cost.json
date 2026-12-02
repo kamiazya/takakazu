@@ -1,0 +1,11 @@
+{
+  "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+  "rust": {
+    "prefix_xor": {"static": {"u32.xor": 6, "u32.shl": 5, "u32.shr": 1, "u32.eq": 1, "select": 1}, "per_call": {"u32.xor": 6, "u32.shl": 5, "u32.shr": 1, "u32.eq": 1, "select": 1}, "loops": []},
+    "prefix_xor_u64": {"static": {"u32.xor": 12, "u32.shl": 10, "u32.shr": 2, "u32.eq": 2, "select": 2}, "per_call": {"u32.xor": 12, "u32.shl": 10, "u32.shr": 2, "u32.eq": 2, "select": 2}, "loops": []}
+  },
+  "wgsl": {
+    "prefix_xor": {"static": {"u32.xor": 6, "u32.shl": 5, "u32.shr": 1, "u32.eq": 1, "select": 1}, "per_call": {"u32.xor": 6, "u32.shl": 5, "u32.shr": 1, "u32.eq": 1, "select": 1}, "loops": []},
+    "prefix_xor_u64": {"static": {"u32.xor": 12, "u32.shl": 10, "u32.shr": 2, "u32.eq": 2, "select": 2}, "per_call": {"u32.xor": 12, "u32.shl": 10, "u32.shr": 2, "u32.eq": 2, "select": 2}, "loops": []}
+  }
+}

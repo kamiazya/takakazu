@@ -38,6 +38,9 @@ exp = []
 # Builds the binary byte_eq (src/bin/byte_eq.rs), which compiles in the Rust function that
 # experiments/swar-byte-eq generates into its out/ directory; run-byte-eq.sh runs it.
 byte-eq = []
+# Builds the binary prefix_xor (src/bin/prefix_xor.rs), which compiles in the Rust functions that
+# experiments/prefix-xor generates into its out/ directory; run-prefix-xor.sh runs it.
+prefix-xor = []
 
 [[bin]]
 name = "rayleigh"
@@ -66,3 +69,7 @@ required-features = ["exp"]
 [[bin]]
 name = "byte_eq"
 required-features = ["byte-eq"]
+
+[[bin]]
+name = "prefix_xor"
+required-features = ["prefix-xor"]
