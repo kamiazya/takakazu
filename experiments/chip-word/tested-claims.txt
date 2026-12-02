@@ -1,0 +1,7 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes and records in out/tested-claims.json. check.sh fails unless each rendered text
+# below occurs in the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	equal the Python implementation on {check_vectors.py.count} seeds
+cpu_matches_reference	equal the reference on the {vectors_cpu.rs.count} vector seeds

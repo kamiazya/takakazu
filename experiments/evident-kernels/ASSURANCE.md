@@ -157,8 +157,8 @@ None.
 | wesl | lowering | 1 | 1 | 0 | 0 | 0 | 0 |
 | wesl | printing | 2 | 0 | 2 | 1 | 0 | 0 |
 | wesl | linking | 1 | 0 | 1 | 0 | 0 | 0 |
-| wesl | execution | 5 | 0 | 3 | 2 | 1 | 0 |
-| total |  | 27 | 7 | 16 | 6 | 1 | 0 |
+| wesl | execution | 5 | 0 | 2 | 2 | 2 | 0 |
+| total |  | 27 | 7 | 15 | 6 | 2 | 0 |
 
 | Claim | Target | Layer | Supports |
 | --- | --- | --- | --- |
@@ -185,7 +185,7 @@ None.
 | `generated_code_keeps_nonzero` | rust | execution | tested |
 | `oracle_tests_detect_mutants` | rust | execution | tested |
 | `mutants_change_only_model_layer` | shared | model | tested |
-| `gpu_matches_lean` | wesl | execution | tested, tested |
+| `gpu_matches_lean` | wesl | execution | unknown, tested |
 | `gpu_values_other_platforms` | wesl | execution | unknown |
 | `rust_tests_detect_mutants` | rust | execution | tested |
 | `wesl_tests_detect_mutants` | wesl | execution | tested |

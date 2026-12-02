@@ -1,0 +1,82 @@
+# The tested claims of the committed manifests of crates/evident-kernels, and the values of
+# them that check.sh observes (out/tested-claims.json) or that
+# experiments/gpu-conformance/run.sh observed on lavapipe (its committed record, which that
+# script compares with every run; it runs in the gpu-conformance workflow). Claims passed
+# through unchanged from a per-model manifest (@EXPERIMENT) are verified by the check of that
+# experiment. check.sh fails unless each rendered text below occurs in the claim. Format:
+# scripts/tested-claims.py.
+record lavapipe ../gpu-conformance/records/lavapipe.json
+rust_printer_faithful/further	experiments/evident-kernels/check.sh (rustc {rustc}, {host})
+rust_printer_faithful/further	with syn {printer-check.syn} (syn::parse_file)
+wgsl_printer_faithful/further	experiments/evident-kernels/check.sh (rustc {rustc}, {host})
+wgsl_printer_faithful/further	with naga {printer-check.naga} (naga::front::wgsl::parse_str
+wgsl_printer_faithful/further	Front ends that checked the text: naga {printer-check.naga} and that grammar check
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on src/shaders/
+wesl_output_validates	Front ends run: naga {naga-cli} and that grammar check
+wesl_package_links	with the wesl crate {link-check.wesl} (default CompileOptions)
+wesl_package_links	naga --input-kind wgsl (naga-cli {naga-cli}) validates the linked WGSL
+wesl_package_links	links with wesl {link-check.wesl} and
+gpu_values	with wesl {lavapipe.crate-test.wesl} and runs it as a compute shader with wgpu {lavapipe.crate-test.wgpu}, Vulkan backend
+gpu_values	tested with mesa-vulkan-drivers {lavapipe.package.mesa-vulkan-drivers}, adapter "{lavapipe.adapter}")
+gpu_values	recorded in experiments/gpu-conformance/records/lavapipe.json (run of {lavapipe.date})
+rust_tests_detect_mutants	run by experiments/evident-kernels/check.sh (rustc {rustc}, {host})
+wesl_tests_detect_mutants	run by experiments/gpu-conformance/run.sh on Mesa lavapipe (see gpu_values or gpu_matches_lean; recorded in experiments/gpu-conformance/records/lavapipe.json)
+[random/xorshift32]
+rust_output_parses	@integer-prng
+period_full	@integer-prng
+cpu_matches_lean	@integer-prng
+cpu_step_matches_oracle	@integer-prng
+host_helper_compiles	@integer-prng
+generated_code_keeps_nonzero	@integer-prng
+oracle_tests_detect_mutants	@integer-prng
+mutants_change_only_model_layer	@integer-prng
+gpu_matches_lean/further	with wesl {lavapipe.crate-test.wesl} and runs it as a compute shader with wgpu {lavapipe.crate-test.wgpu}, Vulkan backend
+gpu_matches_lean/further	tested with mesa-vulkan-drivers {lavapipe.package.mesa-vulkan-drivers}, adapter "{lavapipe.adapter}")
+gpu_matches_lean/further	recorded in experiments/gpu-conformance/records/lavapipe.json (run of {lavapipe.date})
+gpu_matches_lean/further	returns the Lean reference on every one of the {lavapipe.gpu-test.random::xorshift32::xorshift32_step.vectors} rows
+rust_tests_detect_mutants	xorshift32_step: {mutants-rust.xorshift32_step.mutants} mutants, {mutants-rust.xorshift32_step.detected} detected, {mutants-rust.xorshift32_step.equivalent} equivalent
+wesl_tests_detect_mutants	xorshift32_step: {lavapipe.mutants-wesl.xorshift32_step.mutants} mutants, {lavapipe.mutants-wesl.xorshift32_step.detected} detected, {lavapipe.mutants-wesl.xorshift32_step.equivalent} equivalent
+[random/chip_word]
+rust_output_parses	@chip-word
+reference_matches_python	@chip-word
+cpu_matches_reference	@chip-word
+gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.random::chip_word::xorshift32_chip_word.vectors} rows
+gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.random::chip_word::xorshift32_state32.vectors} rows
+rust_tests_detect_mutants	xorshift32_chip_word: {mutants-rust.xorshift32_chip_word.mutants} mutants, {mutants-rust.xorshift32_chip_word.detected} detected, {mutants-rust.xorshift32_chip_word.equivalent} equivalent
+rust_tests_detect_mutants	xorshift32_state32: {mutants-rust.xorshift32_state32.mutants} mutants, {mutants-rust.xorshift32_state32.detected} detected, {mutants-rust.xorshift32_state32.equivalent} equivalent
+wesl_tests_detect_mutants	xorshift32_chip_word: {lavapipe.mutants-wesl.xorshift32_chip_word.mutants} mutants, {lavapipe.mutants-wesl.xorshift32_chip_word.detected} detected, {lavapipe.mutants-wesl.xorshift32_chip_word.equivalent} equivalent
+wesl_tests_detect_mutants	xorshift32_state32: {lavapipe.mutants-wesl.xorshift32_state32.mutants} mutants, {lavapipe.mutants-wesl.xorshift32_state32.detected} detected, {lavapipe.mutants-wesl.xorshift32_state32.equivalent} equivalent
+[random/xoshiro128_output]
+rust_output_parses	@xoshiro128-output
+reference_matches_python	@xoshiro128-output
+cpu_matches_reference	@xoshiro128-output
+gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.random::xoshiro128_output::xoshiro128pp_output.vectors} rows
+gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.random::xoshiro128_output::xoshiro128ss_output.vectors} rows
+rust_tests_detect_mutants	xoshiro128pp_output: {mutants-rust.xoshiro128pp_output.mutants} mutants, {mutants-rust.xoshiro128pp_output.detected} detected, {mutants-rust.xoshiro128pp_output.equivalent} equivalent
+rust_tests_detect_mutants	xoshiro128ss_output: {mutants-rust.xoshiro128ss_output.mutants} mutants, {mutants-rust.xoshiro128ss_output.detected} detected, {mutants-rust.xoshiro128ss_output.equivalent} equivalent
+wesl_tests_detect_mutants	xoshiro128pp_output: {lavapipe.mutants-wesl.xoshiro128pp_output.mutants} mutants, {lavapipe.mutants-wesl.xoshiro128pp_output.detected} detected, {lavapipe.mutants-wesl.xoshiro128pp_output.equivalent} equivalent
+wesl_tests_detect_mutants	xoshiro128ss_output: {lavapipe.mutants-wesl.xoshiro128ss_output.mutants} mutants, {lavapipe.mutants-wesl.xoshiro128ss_output.detected} detected, {lavapipe.mutants-wesl.xoshiro128ss_output.equivalent} equivalent
+[random/xoshiro128_state]
+rust_output_parses	@xoshiro128-state
+reference_matches_python	@xoshiro128-state
+cpu_matches_reference	@xoshiro128-state
+gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.random::xoshiro128_state::xoshiro128_next.vectors} rows
+gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.random::xoshiro128_state::xoshiro128_advance.vectors} rows
+rust_tests_detect_mutants	xoshiro128_next: {mutants-rust.xoshiro128_next.mutants} mutants, {mutants-rust.xoshiro128_next.detected} detected, {mutants-rust.xoshiro128_next.equivalent} equivalent
+rust_tests_detect_mutants	xoshiro128_advance: {mutants-rust.xoshiro128_advance.mutants} mutants, {mutants-rust.xoshiro128_advance.detected} detected, {mutants-rust.xoshiro128_advance.equivalent} equivalent
+wesl_tests_detect_mutants	xoshiro128_next: {lavapipe.mutants-wesl.xoshiro128_next.mutants} mutants, {lavapipe.mutants-wesl.xoshiro128_next.detected} detected, {lavapipe.mutants-wesl.xoshiro128_next.equivalent} equivalent
+wesl_tests_detect_mutants	xoshiro128_advance: {lavapipe.mutants-wesl.xoshiro128_advance.mutants} mutants, {lavapipe.mutants-wesl.xoshiro128_advance.detected} detected, {lavapipe.mutants-wesl.xoshiro128_advance.equivalent} equivalent
+[random/bounded_u32]
+rust_output_parses	@bounded-u32
+reference_matches_python	@bounded-u32
+cpu_matches_reference	@bounded-u32
+gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.random::bounded_u32::bounded_u32_try.vectors} rows
+rust_tests_detect_mutants	bounded_u32_try: {mutants-rust.bounded_u32_try.mutants} mutants, {mutants-rust.bounded_u32_try.detected} detected, {mutants-rust.bounded_u32_try.equivalent} equivalent
+wesl_tests_detect_mutants	bounded_u32_try: {lavapipe.mutants-wesl.bounded_u32_try.mutants} mutants, {lavapipe.mutants-wesl.bounded_u32_try.detected} detected, {lavapipe.mutants-wesl.bounded_u32_try.equivalent} equivalent
+[checksum/crc16_ccitt_false]
+rust_output_parses	@crc16
+reference_matches_crc_hqx	@crc16
+cpu_matches_reference	@crc16
+gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.checksum::crc16_ccitt_false::crc16_ccitt_false_magic_id.vectors} rows
+rust_tests_detect_mutants	crc16_ccitt_false_magic_id: {mutants-rust.crc16_ccitt_false_magic_id.mutants} mutants, {mutants-rust.crc16_ccitt_false_magic_id.detected} detected, {mutants-rust.crc16_ccitt_false_magic_id.equivalent} equivalent
+wesl_tests_detect_mutants	crc16_ccitt_false_magic_id: {lavapipe.mutants-wesl.crc16_ccitt_false_magic_id.mutants} mutants, {lavapipe.mutants-wesl.crc16_ccitt_false_magic_id.detected} detected, {lavapipe.mutants-wesl.crc16_ccitt_false_magic_id.equivalent} equivalent

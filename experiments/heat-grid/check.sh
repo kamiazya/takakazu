@@ -14,6 +14,11 @@
 # step size that violates the side condition 2p <= 2^s, the generator must print nothing and
 # exit with 1 when stability=proven is required, and must still generate without the
 # requirement.
+# Last, tested claims: the manifests must state what these checks observe (tool versions,
+# counts; out/tested-claims.json) and the committed record of
+# experiments/gpu-conformance/run-heat.sh (records/heat.json), by scripts/tested-claims.py
+# verify with the rules in tested-claims.txt; a copy with a wrong count must fail that
+# verification.
 #
 # Usage: bash experiments/heat-grid/check.sh
 set -euo pipefail
@@ -49,6 +54,11 @@ for tool in lake python3; do
 done
 
 checker=../../scripts/check-generated.sh
+# What the checks observe, for the tested claims of the manifests (scripts/tested-claims.py).
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+mkdir -p out
+rm -f "$rec"
 
 step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
 bash "$checker" self-test out/check-generated-self-test
@@ -100,14 +110,19 @@ for boundary in held reflecting; do
 
   step "naga validates the emitted WESL as WGSL, $boundary ends (shared checker)"
   bash "$checker" wgsl "$dir/heat_grid.wesl"
+  python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
   step "Lean reference vectors against a Python implementation, $boundary ends"
-  python3 check_vectors.py "$dir/vectors.txt"
+  python3 check_vectors.py "$dir/vectors.txt" | tee "$dir/check_vectors.log"
+  python3 "$tc" grab "$rec" "$boundary.check_vectors.py.count" "$dir/check_vectors.log" \
+    '^Lean reference vectors equal to the Python implementation [(][a-z]+[)]: ([0-9]+);'
 
   step "emitted Rust against the Lean reference vectors, $boundary ends"
   rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern heat_grid="$dir/libheat_grid.rlib" \
     -o "$dir/vectors_cpu"
-  "./$dir/vectors_cpu" "$dir/vectors.txt"
+  "./$dir/vectors_cpu" "$dir/vectors.txt" | tee "$dir/vectors_cpu.log"
+  python3 "$tc" grab "$rec" "$boundary.vectors_cpu.rs.count" "$dir/vectors_cpu.log" \
+    'reference vectors matched by heat_step and heat_advance: ([0-9]+)$'
 done
 
 step "rustc and naga accept the emitted code for grids of 1 to 4 cells, held and reflecting ends"
@@ -153,6 +168,13 @@ lake exe generate --p 128 --require stability=proven rust > out/edge.rs
 lake exe generate --p 129 rust > out/violating.rs
 [ -s out/violating.rs ] || { echo "p = 129 without a requirement generated nothing" >&2; exit 1; }
 echo "refusal: p = 9, s = 4 and p = 129, s = 8 refused under stability=proven; p = 128 accepted"
+
+step "tested claims: the manifests state what the checks above and the record of run-heat.sh observed"
+python3 "$tc" verify "$rec" tested-claims.txt out/held/manifest.json out/reflecting/manifest.json
+# Teeth: the manifest with a wrong count of the states that vectors_cpu.rs matched must fail.
+n=$(sed -n 's/.*reference vectors matched by heat_step and heat_advance: //p' out/held/vectors_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/held/manifest.json cpu_matches_reference \
+  "on the $n states" "on the $((n + 1)) states"
 
 current=""
 echo "All heat-grid checks passed."

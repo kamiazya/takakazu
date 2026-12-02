@@ -335,7 +335,7 @@ def claims : List Claim := [
   ⟨"wgsl_printer_faithful", .assumed, "none: Evidentc.Wgsl.FnDef.print is not proven to print text that parses back to the same AST",
     "the printed WESL step is the AST that the proofs are about; check.sh only checks that naga parses and validates the printed file"⟩,
   ⟨"period_full", .tested, "period_cpu.rs (check.sh --exhaustive)",
-    "from seed 1 the sequence returns to 1 after exactly 2^32 - 1 steps on the CPU"⟩,
+    "from seed 1 the sequence returns to 1 after exactly 2^32 - 1 = 4294967295 steps on the CPU"⟩,
   ⟨"cpu_matches_lean", .tested, "compare against `generate reference`", "first 1024 outputs from seeds 1, 42, 0xdeadbeef"⟩,
   ⟨"cpu_step_matches_oracle", .tested,
     "oracle_cpu.rs against `generate oracle` (the oracle is IntegerPrng.step evaluated by compiled Lean)",
@@ -355,8 +355,8 @@ def claims : List Claim := [
     s!"each of the {mutants.length} mutants of the operation list (shift +1/-1, direction flipped, operation deleted, adjacent operations swapped) fails the oracle tests; check.sh fails unless all are detected. Says nothing about mutations outside this list"⟩,
   ⟨"mutants_change_only_model_layer", .tested, "check.sh mutation step: `generate fingerprints` and `generate mutant-fingerprints I`",
     s!"for each of the {mutants.length} mutants, the model fingerprint differs from the model's and the contract and mapping fingerprints are equal to the model's. Fingerprints are SHA-256 of the canonical layer texts; equal fingerprints are read as equal texts (a SHA-256 collision is not ruled out)"⟩,
-  ⟨"gpu_matches_lean", .tested, "run_gpu.mjs + compare_gpu.py (Google Chrome 153.0.8010.52, WebGPU: SwiftShader and AMD RDNA 2 via Vulkan)",
-    "first 1024 outputs from seeds 1, 42, 0xdeadbeef are bit-identical to the Lean reference"⟩
+  ⟨"gpu_matches_lean", .unknown, "none recorded: run_gpu.mjs + compare_gpu.py were run once by hand (Google Chrome 153.0.8010.52, WebGPU: SwiftShader and AMD RDNA 2 via Vulkan), but no record of that run exists and it has not been reproduced",
+    "whether the first 1024 outputs from seeds 1, 42, 0xdeadbeef computed by the emitted WESL on WebGPU are bit-identical to the Lean reference"⟩
 ]
 
 /-- The conclusion "the generated Rust step equals the model", derived from the claims

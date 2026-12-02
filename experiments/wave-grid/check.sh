@@ -15,6 +15,11 @@
 # a side and for coefficients of both signs; last, the refusal: with C² ≥ 1/2, the generator
 # must print nothing and exit with 1 when stability=proven is required, and must still
 # generate without the requirement.
+# Last, tested claims: the manifest must state what these checks observe (tool versions,
+# counts; out/tested-claims.json) and the committed record of
+# experiments/gpu-conformance/run-wave.sh (records/wave.json), by
+# scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong
+# count must fail that verification.
 #
 # Usage: bash experiments/wave-grid/check.sh
 set -euo pipefail
@@ -50,6 +55,11 @@ for tool in lake python3; do
 done
 
 checker=../../scripts/check-generated.sh
+# What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+mkdir -p out
+rm -f "$rec"
 
 step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
 bash "$checker" self-test out/check-generated-self-test
@@ -114,14 +124,19 @@ bash "$checker" rust "$dir" "$dir/wave_grid.rs"
 
 step "naga validates the emitted WESL as WGSL (shared checker)"
 bash "$checker" wgsl "$dir/wave_grid.wesl"
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "Lean reference vectors against a Python implementation"
-python3 check_vectors.py "$dir/vectors.txt"
+python3 check_vectors.py "$dir/vectors.txt" | tee "$dir/check_vectors.log"
+python3 "$tc" grab "$rec" check_vectors.py.count "$dir/check_vectors.log" \
+  '^all ([0-9]+) vectors equal to the Python implementation, bit for bit$'
 
 step "emitted Rust against the Lean reference vectors"
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern wave_grid="$dir/libwave_grid.rlib" \
   -o "$dir/vectors_cpu"
-"./$dir/vectors_cpu" "$dir/vectors.txt"
+"./$dir/vectors_cpu" "$dir/vectors.txt" | tee "$dir/vectors_cpu.log"
+python3 "$tc" grab "$rec" vectors_cpu.rs.count "$dir/vectors_cpu.log" \
+  '^all ([0-9]+) vectors equal to the Lean reference, bit for bit$'
 
 step "rustc and naga accept the emitted code for other grids and coefficients"
 # n = 3 has a single interior cell; C² = 3/4 makes B negative and β = 3/2 makes D negative,
@@ -164,6 +179,13 @@ lake exe generate --c2 49/100 --require stability=proven rust > out/edge.rs
 lake exe generate --c2 3/4 rust > out/violating.rs
 [ -s out/violating.rs ] || { echo "C² = 3/4 without a requirement generated nothing" >&2; exit 1; }
 echo "refusal: C² = 3/4 and C² = 1/2 refused under stability=proven; C² = 49/100 accepted"
+
+step "tested claims: the manifest states what the checks above and the record of run-wave.sh observed"
+python3 "$tc" verify "$rec" tested-claims.txt "$dir/manifest.json"
+# Teeth: the manifest with a wrong count of the pairs that vectors_cpu.rs matched must fail.
+n=$(sed -n 's/^all \([0-9]*\) vectors equal to the Lean reference.*/\1/p' "$dir/vectors_cpu.log")
+python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" cpu_matches_reference \
+  "on the $n pairs" "on the $((n + 1)) pairs"
 
 current=""
 echo "All wave-grid checks passed."

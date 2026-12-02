@@ -1,0 +1,19 @@
+{
+  "adapter": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "crate.wesl": "0.6.0",
+  "crate.wgpu": "30.0.2",
+  "date": "2026-12-02",
+  "driver-info": "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)",
+  "host": "x86_64 Linux",
+  "package.libvulkan1": "1.3.275.0-1build1",
+  "package.mesa-vulkan-drivers": "25.2.8-0ubuntu0.24.04.5",
+  "rustc": "1.97.1",
+  "wave.total.mismatched": "0",
+  "wave.total.pairs": "524496",
+  "wave.wave_step scaled.mismatched": "0",
+  "wave.wave_step scaled.pairs": "262144",
+  "wave.wave_step unit.mismatched": "0",
+  "wave.wave_step unit.pairs": "262144",
+  "wave.wave_step vectors.mismatched": "0",
+  "wave.wave_step vectors.pairs": "208"
+}

@@ -1,0 +1,16 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes and records in out/tested-claims.json. check.sh fails unless each rendered text
+# below occurs in the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`, `generate rust-api` and `generate rust-host`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}, the WGSL front end and validator of wgpu) on `generate wesl`
+# period_full is verified only when check.sh runs with --exhaustive (CI: pushes to main and
+# manual runs), which records period_cpu.rs.period; on pull requests it is reported as not
+# checked.
+period_full	if:period_cpu.rs.period after exactly 2^32 - 1 = {period_cpu.rs.period} steps
+cpu_matches_lean	first {sequence.outputs} outputs from seeds 1, 42, 0xdeadbeef
+cpu_step_matches_oracle	equals the model on {oracle.boundary} boundary inputs
+cpu_step_matches_oracle	and {oracle.random} splitmix64 inputs from seed {oracle.seed}
+host_helper_compiles	rustc --edition=2021 --crate-type lib -Dwarnings on `generate rust-host`; host_cpu.rs links it
+generated_code_keeps_nonzero	oracle_cpu.rs on the oracle inputs (default); api_cpu.rs on every nonzero u32 (check.sh --exhaustive)
+oracle_tests_detect_mutants	each of the {mutants.detected} mutants of the operation list
+mutants_change_only_model_layer	for each of the {mutants.isolated} mutants

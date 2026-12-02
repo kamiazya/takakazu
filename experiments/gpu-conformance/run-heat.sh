@@ -12,9 +12,11 @@
 # controls: a copy of the held WGSL whose first shift amount `>> 8u` (in heat_step) is changed
 # to `>> 7u` must make it exit with 1, and so must a copy whose loop in heat_advance reads
 # `(*state)[i + 1u]` where it reads the right neighbour `(*state)[i + 2u]`, with mismatches
-# reported for heat_advance only.
+# reported for heat_advance only. Last, the record of the run (record.sh): out/heat-record.json
+# must equal records/heat.json, the date apart.
 set -euo pipefail
 cd "$(dirname "$0")"
+. ./record.sh
 
 gen=../heat-grid/out
 for b in held reflecting; do
@@ -38,13 +40,13 @@ rustc --version
 cargo build --release --locked --features heat --bin heat
 bin=target/release/heat
 
+mkdir -p out
 for b in held reflecting; do
   echo "== heat ($b ends): GPU against CPU"
   "$bin" "$b" "$gen/$b/heat_grid.wesl" "$gen/$b/vectors.txt" ${1:+"$1"}
-done
+done | tee out/heat.txt
 
 echo "== negative control"
-mkdir -p out
 sed '0,/>> 8u/s//>> 7u/' "$gen/held/heat_grid.wesl" > out/heat_mutant.wesl
 grep -q '>> 7u' out/heat_mutant.wesl
 set +e
@@ -74,3 +76,9 @@ if [ "$code" != 1 ] || grep -qE '^held heat_advance .* 0 mismatched words' out/h
   exit 1
 fi
 echo "negative control in the loop: the changed index was found"
+
+echo "== record"
+record_platform out/heat-record.json out/heat.txt
+python3 "$tc" grab-all out/heat-record.json heat. out/heat.txt \
+  '^(?P<key>[a-z]+ heat_[a-z]+ [a-z-]+): (?P<states>[0-9]+) states, (?P<mismatched>[0-9]+) mismatched words'
+check_record heat out/heat-record.json

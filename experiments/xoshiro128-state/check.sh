@@ -14,6 +14,9 @@
 # unit test, and scripts/required-bump must refuse it because its manifest has no layer
 # fingerprints). experiments/evident-kernels/check.sh compares that output, moved into
 # crates/evident-kernels, with the committed crate.
+# Last, tested claims: the manifest must state what these checks observe (tool versions,
+# counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
+# tested-claims.txt; a copy with a wrong count must fail that verification.
 #
 # Usage: bash experiments/xoshiro128-state/check.sh
 set -euo pipefail
@@ -50,6 +53,11 @@ done
 
 # The shared checker of emitted Rust and WGSL; see its header for the modes.
 checker=../../scripts/check-generated.sh
+# What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+mkdir -p out
+rm -f "$rec"
 
 step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
 bash "$checker" self-test out/check-generated-self-test
@@ -104,15 +112,18 @@ bash "$checker" rust-shift32 out out/xoshiro128_state.rs
 
 step "naga validates the emitted WESL as WGSL (printed from the WGSL ASTs; shared checker)"
 bash "$checker" wgsl out/xoshiro128_state.wesl
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 # Teeth: the same file with its first shift amount replaced by 32u must be rejected.
 bash "$checker" wgsl-shift32 out out/xoshiro128_state.wesl
 
 step "known values and Lean reference vectors against a Python implementation"
-python3 check_vectors.py out/vectors.txt
+python3 check_vectors.py out/vectors.txt | tee out/check_vectors.log
+python3 "$tc" grab "$rec" check_vectors.py.count out/check_vectors.log '^Lean reference vectors equal to .*: ([0-9]+)$'
 
 step "emitted Rust against the known values and the Lean reference vectors"
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern xoshiro128_state=out/libxoshiro128_state.rlib -o out/vectors_cpu
-./out/vectors_cpu out/vectors.txt
+./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
+python3 "$tc" grab "$rec" vectors_cpu.rs.count out/vectors_cpu.log '^reference vectors matched.*: ([0-9]+)$'
 
 step "generate-crate.sh output: rustc builds src/lib.rs and passes its unit test"
 # The files that experiments/evident-kernels/generate-crate.sh moves into
@@ -135,6 +146,13 @@ if [ "$rc" -ne 2 ] || [ -s out/required-bump.out ] || ! grep -q 'no layer finger
   exit 1
 fi
 echo "required-bump: exit code 2 ($(cat out/required-bump.log))"
+
+step "tested claims: the manifest states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
+# Teeth: the manifest with a wrong count of the vectors that vectors_cpu.rs matched must fail.
+n=$(sed -n 's/^reference vectors matched.*: //p' out/vectors_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_reference \
+  "the $n vector states" "the $((n + 1)) vector states"
 
 current=""
 echo "All xoshiro128-state checks passed."
