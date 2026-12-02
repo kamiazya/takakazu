@@ -16,7 +16,10 @@ lowered function returns what the original program returns:
   the IR) and `select`. Only operations whose operands are all literals are folded, so every
   operand that has no value still has none: `Expr.eval_fold` holds in every environment,
   without any assumption. Statements are folded too, including loop bodies
-  (`execStmts_foldStmts`).
+  (`execStmts_foldStmts`). In a checked program, shifts, rotations, `+` and `*` already read
+  a variable on the left (`hasVar`), so only `^`, `%` and `select` can be folded there.
+  Folding can make an unchecked program checked (`a % (3 ^ 0)` becomes `a % 3`); the value
+  is the IR's either way, and the generators check the rewritten program.
 * **shared subexpressions** (`ArrayProgram.share`): an expression `e` that occurs in the
   results is computed once, by a declaration `t = e` appended to the body, and every
   occurrence of `e` in the results reads `t`. It applies only when no result reads `t`
