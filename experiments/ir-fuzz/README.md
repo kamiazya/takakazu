@@ -13,8 +13,8 @@ bash experiments/ir-fuzz/check.sh
 `check.sh` builds the shared library (whose `#guard` tests run during the build) and the generator, then:
 
 1. the teeth: programs that the checks reject because of scope (an assignment to a parameter, to a loop counter and to a loaded value, and reads of names that are not in scope, each in a loop of count `0`, which the IR never runs), printed without the check; rustc must reject each Rust function and naga each WGSL function (the assignment to a loop counter has no WGSL function: the printed WGSL counter is a `var`, so naga accepts the assignment);
-2. the fuzz: 60000 rounds from seed 1 (`lake exe fuzz out/fuzz 60000 1`), each with one random program of every kind; every program that the checks accept goes through rustc and naga (`compile.py check out/fuzz`);
-3. at least 100 accepted programs of every kind.
+2. the fuzz: 60000 rounds from seed 1 (`lake exe fuzz out/fuzz 60000 1`), each with one random program of every kind; every program that the checks accept goes through rustc and naga (`compile.py check out/fuzz`), and so does every accepted `Ir.Program` and `Ir.ArrayProgram` that the rewrites of `Evidentc.Ir.Rewrite` (constant folding, shared subexpressions) change, rewritten (`rw_prog_*`, `rw_arr_*`; the generator also fails if a rewritten program is not checked);
+3. at least 100 accepted programs of every kind, and at least 100 rewritten programs and arrays.
 
 The generator (`Main.lean`) is deterministic. It mostly reads names in scope and assigns mutable variables, and sometimes reads or assigns any name of a small pool on purpose: a parameter, a loop counter, a loaded value, an `f32` name, or an unbound name, often in a loop of count `0`. Names come from small pools, so repeated declarations, shadowing and unread values are frequent too.
 

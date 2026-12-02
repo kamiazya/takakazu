@@ -9,7 +9,10 @@
 # ends and with reflecting ends, code generation (rust, wesl, vectors, manifest) under the
 # requirement stability=proven, the static cost of the emitted functions against the
 # committed cost-held.json and cost-reflecting.json (scripts/cost-check.py, with its negative
-# control; and the cost of the code for 9 cells must fail that comparison), rustc on the
+# control; and the cost of the code for 9 cells must fail that comparison), the rewrites that
+# the manifest records against the declarations of the emitted code (scripts/rewrites-check.py,
+# with its negative control; and a manifest with one shared subexpression fewer must fail),
+# rustc on the
 # emitted Rust and naga on the emitted WESL
 # (through the shared checker), the Lean reference vectors against a Python implementation,
 # and the emitted Rust functions against the reference vectors; rustc and naga on the
@@ -88,8 +91,8 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 44 ]; then
-  echo "expected axiom reports for 44 theorems" >&2
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 49 ]; then
+  echo "expected axiom reports for 49 theorems" >&2
   exit 1
 fi
 
@@ -111,6 +114,9 @@ for boundary in held reflecting; do
   step "static cost, $boundary ends: the committed cost-$boundary.json equals the generator's"
   "${gen[@]}" cost > "$dir/cost.json"
   python3 ../../scripts/cost-check.py "cost-$boundary.json" "$dir/cost.json" "$dir/manifest.json"
+
+  step "rewrites, $boundary ends: the member rewrites of the manifest names the declarations of the emitted code"
+  python3 ../../scripts/rewrites-check.py "$dir/manifest.json" "$dir/heat_grid.rs" "$dir/heat_grid.wesl"
 
   step "rustc compiles the emitted Rust, $boundary ends (shared checker, full library build)"
   bash "$checker" rust "$dir" "$dir/heat_grid.rs"
@@ -145,6 +151,29 @@ fi
 grep -q 'differs from what the generator produces' out/cost-n9.log \
   || { cat out/cost-n9.log >&2; echo "cost-check.py failed for another reason" >&2; exit 1; }
 echo "cost-check.py rejects the cost of the code for 9 cells"
+
+step "rewrites, negative control: a manifest that records one shared subexpression fewer fails"
+# The record must come from what the generator applied: a manifest edited to drop the last name
+# bound in heat_step (and to count one fewer) must fail scripts/rewrites-check.py against the
+# emitted code.
+python3 - out/held/manifest.json out/rewrites-teeth.json <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+r = m["rewrites"]["heat_step"]
+assert r["bound"], "heat_step has no shared subexpression"
+r["bound"].pop()
+r["share_subexpression"] -= 1
+json.dump(m, open(sys.argv[2], "w"), indent=2)
+PY
+if python3 ../../scripts/rewrites-check.py out/rewrites-teeth.json out/held/heat_grid.rs \
+    out/held/heat_grid.wesl > out/rewrites-teeth.log 2>&1; then
+  cat out/rewrites-teeth.log >&2
+  echo "rewrites-check.py accepted a manifest that records one shared subexpression fewer" >&2
+  exit 1
+fi
+grep -q 'the manifest records' out/rewrites-teeth.log \
+  || { cat out/rewrites-teeth.log >&2; echo "rewrites-check.py failed for another reason" >&2; exit 1; }
+echo "rewrites-check.py rejects a manifest with one shared subexpression fewer"
 
 step "rustc and naga accept the emitted code for grids of 1 to 4 cells, held and reflecting ends"
 # Small grids take the other branches of HeatGrid.loopProgram: no loop below 3 cells, and

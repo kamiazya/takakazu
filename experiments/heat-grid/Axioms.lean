@@ -31,10 +31,15 @@ import HeatGrid
 #print axioms HeatGrid.loopProgram_eq_program
 #print axioms HeatGrid.defaultParams_stable
 #print axioms HeatGrid.default_lowerings
+#print axioms HeatGrid.default_rewrites_checked
 #print axioms HeatGrid.stepRust_eval
 #print axioms HeatGrid.stepWgsl_eval
 #print axioms HeatGrid.advanceRust_run
 #print axioms HeatGrid.advanceWgsl_run
+#print axioms Evidentc.Ir.ArrayProgram.rewrite_eval
+#print axioms Evidentc.Ir.ArrayProgram.rewrite_checked
+#print axioms Evidentc.Ir.ArrayProgram.rewrite_toRust?_eval
+#print axioms Evidentc.Ir.ArrayProgram.rewrite_toWgsl?_eval
 #print axioms Evidentc.Ir.ArrayProgram.toRust?_eval
 #print axioms Evidentc.Ir.ArrayProgram.toWgsl?_eval
 #print axioms Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith
