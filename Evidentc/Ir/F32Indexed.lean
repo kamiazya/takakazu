@@ -43,7 +43,8 @@ between `1` and `2^32 - 1`, the counts below `2^32`, no loop body to declare its
 and the names of the arrays and of all declarations (counters and loaded values) together to
 be distinct and each `Target.validName`. In Rust and WGSL the counters, the
 loaded values and the arrays share one scope, so distinct names keep every read of a name
-the read that the IR makes.
+the read that the IR makes. Every name that is read must be in scope, whether or not the
+statement runs (`fInScope`).
 
 `F32IndexedProgram.runWith_eq_run` proves that a checked program has the same result under
 every `OobOf`, over every binary32 interface: no access of a checked program is out of range.
@@ -202,6 +203,24 @@ def fLoadsRead : List FIStmt → Bool
   | s :: ss => (match s with | .load n _ _ => fReads n ss | _ => s.loadsRead) && fLoadsRead ss
 end
 
+mutual
+/-- The statement reads only names in scope: its index reads the `u32` names `us` (the counters
+of the enclosing loops), and its stored value the counters (in conversions) and the loaded
+values `fs`; a loop body is analysed with its counter in scope. -/
+def FIStmt.inScope (us fs : List String) : FIStmt → Bool
+  | .load _ _ e => e.within us
+  | .store _ e v => e.within us && v.within us fs
+  | .loop i _ body => fInScope (i :: us) (fs.filter (· != i)) body
+
+/-- The statements are `FIStmt.inScope`, each with the values that the earlier ones load in
+scope. -/
+def fInScope (us fs : List String) : List FIStmt → Bool
+  | [] => true
+  | s :: ss => s.inScope us fs && match s with
+    | .load n _ _ => fInScope (us.filter (· != n)) (n :: fs) ss
+    | _ => fInScope us fs ss
+end
+
 /-- The names of the arrays, then the names that the body declares. -/
 def F32IndexedProgram.names (p : F32IndexedProgram) : List String :=
   p.arrays.map (·.1) ++ fDeclNames p.body
@@ -212,6 +231,8 @@ is `Target.validName` (an identifier in Rust and WGSL, see `Evidentc.Target.Iden
 not a predeclared identifier of WGSL), and every loaded value is read by a later statement
 (`fLoadsRead`): rustc reports an unread `let` (`unused_variables`), which `-D warnings` makes
 an error. An array or a loop counter that nothing reads draws the same lint and is not rejected.
+Every name that is read is in scope (`fInScope`, starting with nothing in scope), whether or not
+the statement runs: rustc (E0425) and naga reject the printed code otherwise.
 
 The length is printed as the length of the array types, `[f32; N]` in Rust and
 `array<f32, N>` in WGSL, which must be at least `1` in WGSL (§ 6.2.9 Array Types). A declared
@@ -219,7 +240,7 @@ name that is a predeclared identifier could shadow `f32` or `select`, which a pr
 expression may name; the rule rejects the whole list (see `Evidentc.Target.WgslPredeclared`). -/
 def F32IndexedProgram.checked (p : F32IndexedProgram) : Bool :=
   decide (0 < p.len) && decide (p.len < 2 ^ 32) && fStmtsChecked p.len (p.arrays.map (·.2)) [] p.body &&
-    decide p.names.Nodup && p.names.all Target.validName && fLoadsRead p.body
+    decide p.names.Nodup && p.names.all Target.validName && fLoadsRead p.body && fInScope [] [] p.body
 
 /-- The error of the checked lowerings of `f32` indexed programs. -/
 def F32IndexedProgram.uncheckedMessage : String :=
@@ -230,13 +251,13 @@ def F32IndexedProgram.uncheckedMessage : String :=
   "or 2^32 or more, or the names of the arrays and the declared names are not distinct, or " ++
   "one of them is not a lower snake case ASCII identifier, or is a keyword or reserved word " ++
   "of Rust or WGSL or a predeclared WGSL identifier, or a loaded value is read by no later " ++
-  "statement"
+  "statement, or a statement reads a name that is not in scope, even where it never runs"
 
 theorem F32IndexedProgram.checked_parts {p : F32IndexedProgram} (h : p.checked = true) :
     0 < p.len ∧ p.len < 2 ^ 32 ∧ fStmtsChecked p.len (p.arrays.map (·.2)) [] p.body = true ∧
       p.names.Nodup := by
   simp only [F32IndexedProgram.checked, Bool.and_eq_true, decide_eq_true_eq] at h
-  exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2⟩
+  exact ⟨h.1.1.1.1.1.1, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2⟩
 
 /-! ## Every access of a checked program is in range -/
 
@@ -402,5 +423,16 @@ private def middleSum : F32IndexedProgram :=
 -- An access out of range: no value under `OobOf.trap`.
 #guard (F32IndexedProgram.mk 2 [("a", true)] [.load "x" 0 (.lit 5), .store 0 (.lit 0) (.var "x")]).run
   [[1, 2]] = none
+-- Scope: in a loop of count 0 the IR never runs the body, but the printed code reads a name
+-- that is not in scope; a value loaded in a loop body is not in scope after the loop.
+#guard (F32IndexedProgram.mk 2 [("a", true)] [.loop "_k" 0 [.store 0 (.lit 0) (.var "zz")]]).run
+  [[1, 2]] = some [[1, 2]]
+#guard (F32IndexedProgram.mk 2 [("a", true)] [.loop "_k" 0 [.store 0 (.lit 0) (.var "zz")]]).checked
+  = false
+#guard (F32IndexedProgram.mk 2 [("a", true)] [.loop "_k" 0 [.store 0 (.var "j") (.lit 1 0)]]).checked
+  = false
+#guard (F32IndexedProgram.mk 2 [("a", true)] [.loop "i" 2 [.load "x" 0 (.var "i"),
+  .store 0 (.var "i") (.var "x")], .store 0 (.lit 0) (.var "x")]).checked = false
+#guard (F32IndexedProgram.mk 2 [("a", true)] [.loop "i" 2 [.store 0 (.var "i") (.ofU32 (.var "i"))]]).checked
 
 end Evidentc.Ir

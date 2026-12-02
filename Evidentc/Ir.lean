@@ -336,7 +336,9 @@ rejects a second declaration of a name in the same scope, including one with the
 parameter (naga 30.0.2 reports a redefinition for `let x = a; var x = x ^ 1u;`), where Rust
 accepts the shadowing. The rule also rejects a declaration in a loop body with the name of an
 earlier declaration, which WGSL accepts in the inner scope; the IR gives every such program a
-value, and the rule is about the printed text.
+value, and the rule is about the printed text. Both (and `F32Program.checked`) also require
+that every name that the body or a result reads is in scope and that every assignment assigns
+a mutable variable in scope, whether or not the statement runs (`Ir.inScope`; see Scope below).
 
 The bounds are what the lowering proofs need: Rust and WGSL reject a constant shift of 32
 or more on `u32`, and the WGSL lowering writes a rotation by `k` with a shift by `32 - k`.
@@ -479,6 +481,47 @@ def valuesRead (outer inner : String → Bool) (locals : List String) : List Stm
       valuesRead outer inner locals ss
 end
 
+/-! ## Scope
+
+Every check of the IR also requires that every name that a statement or a result reads is in
+scope where it is read, and that every assignment assigns a mutable variable in scope. The
+analysis is syntactic: it does not depend on whether a statement runs, so a statement in a
+loop of count `0`, which the IR never runs, is analysed like any other. The IR's semantics
+gives a read of an unbound name, or an assignment to a parameter or a loop counter, no value
+only when the statement runs; the printed code is rejected either way (rustc 1.97.1: E0425
+for a name that is not in scope, E0384 for an assignment to an immutable binding; naga 30.0.2:
+no definition in scope, an invalid left-hand side of an assignment).
+
+In scope are the parameters, the names that the earlier statements of the enclosing blocks
+declare, and the counters of the enclosing loops; the names that a loop body declares are
+not in scope after it, nor is its counter. The mutable variables in scope are the declared
+ones (`decl`) that no counter (or load, in an indexed program) of the same name hides. -/
+
+/-- Every variable that the expression reads is in `vars`. -/
+def Expr.within (vars : List String) : Expr → Bool
+  | .var n => vars.contains n
+  | .lit _ => true
+  | .xor a b | .add a b | .mul a b | .rem a b => a.within vars && b.within vars
+  | .shl a _ | .shr a _ | .rotl a _ => a.within vars
+  | .select _ a b t f => a.within vars && b.within vars && t.within vars && f.within vars
+
+mutual
+/-- The statement reads only names in `vars` and assigns only names in `muts`, the mutable
+variables in scope; a loop body is analysed with its counter in scope, and not mutable. -/
+def Stmt.inScope (vars muts : List String) : Stmt → Bool
+  | .decl _ e => e.within vars
+  | .assign n e => muts.contains n && e.within vars
+  | .loop i _ body => inScope (i :: vars) (muts.filter (· != i)) (fun _ => true) body
+
+/-- The statements are `Stmt.inScope`, each with the names that the earlier ones declare in
+scope (and mutable), and `after` holds of the names in scope after them. -/
+def inScope (vars muts : List String) (after : List String → Bool) : List Stmt → Bool
+  | [] => after vars
+  | s :: ss => s.inScope vars muts && match s with
+    | .decl n _ => inScope (n :: vars) (n :: muts) after ss
+    | _ => inScope vars muts after ss
+end
+
 /-- Every declaration and assignment of the body writes a value that may be read, by a later
 statement or by the result. -/
 def Program.valuesRead (p : Program) : Bool :=
@@ -487,13 +530,14 @@ def Program.valuesRead (p : Program) : Bool :=
 def Program.checked (p : Program) : Bool :=
   stmtsChecked p.body && p.result.checked &&
     (p.params ++ declNames p.body).all Target.validName && p.valuesRead &&
-    decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·)
+    decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·) &&
+    Ir.inScope p.params [] (fun vs => p.result.within vs) p.body
 
 /-- The parts of `Program.checked` that the lowering proofs use, as propositions. -/
 theorem Program.checked_parts {p : Program} (h : p.checked = true) :
     stmtsChecked p.body = true ∧ p.result.checked = true := by
   simp only [Program.checked, Bool.and_eq_true] at h
-  exact h.1.1.1.1
+  exact h.1.1.1.1.1
 
 /-- The error of the checked lowerings on a program that is not checked. -/
 def Program.uncheckedMessage : String :=
@@ -505,7 +549,10 @@ def Program.uncheckedMessage : String :=
   "or a parameter or declared name is not a lower snake case ASCII identifier, or is a " ++
   "keyword or reserved word of Rust or WGSL, or is a predeclared WGSL identifier, " ++
   "or a declaration or an assignment writes a value that no later statement or result reads, " ++
-  "or the body declares a name twice or declares the name of a parameter"
+  "or the body declares a name twice or declares the name of a parameter, " ++
+  "or a statement or a result reads a name that is not in scope, or a statement assigns a " ++
+  "name that is not a mutable variable in scope (a parameter, a loop counter or an " ++
+  "undeclared name), even where the statement never runs"
 
 /-- Where a non-zero expression has a value, the value is not `0`. -/
 theorem Expr.nonZero_eval (env : Env) :
@@ -702,6 +749,27 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
   (.var "s")).checked = false
 #guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 2 [.assign "s" (.xor (.var "s") (.var "i"))],
   .loop "i" 2 [.assign "s" (.xor (.var "s") (.var "i"))]] (.var "s")).checked = false
+-- Scope: in a loop of count 0 the IR never runs the body and gives a value, but the printed
+-- code assigns a parameter (rustc E0384), reads an unbound name (E0425) or assigns the counter.
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "_k" 0 [.assign "a" (.xor (.var "a") (.lit 1))]]
+  (.xor (.var "s") (.var "a"))).eval [3] = some 0
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "_k" 0 [.assign "a" (.xor (.var "a") (.lit 1))]]
+  (.xor (.var "s") (.var "a"))).checked = false
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "_k" 0 [.assign "s" (.var "zz")]] (.var "s")).eval [3]
+  = some 3
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "_k" 0 [.assign "s" (.var "zz")]] (.var "s")).checked
+  = false
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 0 [.assign "i" (.xor (.var "i") (.var "s"))]]
+  (.var "s")).checked = false
+#guard (Program.mk ["a"] [] (.xor (.var "a") (.var "zz"))).checked = false
+-- A counter or a name declared in a loop body is not in scope after the loop.
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 0 [.assign "s" (.var "i")]]
+  (.xor (.var "s") (.var "i"))).checked = false
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 2 [.decl "t" (.var "i"), .assign "s" (.var "t")],
+  .assign "s" (.xor (.var "s") (.var "t"))] (.var "s")).checked = false
+-- A name is read only after its declaration.
+#guard (Program.mk ["a"] [.decl "s" (.var "t"), .decl "t" (.var "a")] (.xor (.var "s") (.var "t"))).checked
+  = false
 
 /-! ## Several result words
 
@@ -771,7 +839,10 @@ def ArrayProgram.valuesRead (p : ArrayProgram) : Bool :=
 /-- Every statement and every result is checked (`Expr.checked`), there is at least one
 result, the names that the body declares are distinct and none is a parameter, and every
 parameter and declared name is `Target.validName` (an identifier in Rust and WGSL, see
-`Evidentc.Target.Identifier`, and not a predeclared identifier of WGSL, `Wgsl.predeclared`).
+`Evidentc.Target.Identifier`, and not a predeclared identifier of WGSL, `Wgsl.predeclared`),
+every declaration and assignment writes a value that may be read (`valuesRead`), and every
+name that is read is in scope and every assignment assigns a mutable variable in scope
+(`Ir.inScope`), whether or not the statement runs.
 
 WGSL needs these rules: an array type has at least one element (§ 6.2.9 Array Types of the
 WGSL specification); a second declaration of a name in the function's scope, including one
@@ -784,7 +855,8 @@ WGSL AST give such a program a value; the rule is about the printed text. -/
 def ArrayProgram.checked (p : ArrayProgram) : Bool :=
   stmtsChecked p.body && p.results.all (·.checked) && !p.results.isEmpty &&
     decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·) &&
-    (p.params ++ declNames p.body).all Target.validName && p.valuesRead
+    (p.params ++ declNames p.body).all Target.validName && p.valuesRead &&
+    Ir.inScope p.params [] (fun vs => p.results.all (·.within vs)) p.body
 
 /-- The parts of `ArrayProgram.checked`, as propositions. -/
 theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
@@ -792,8 +864,8 @@ theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
       p.results ≠ [] ∧ (declNames p.body).Nodup ∧ (∀ n ∈ declNames p.body, n ∉ p.params) := by
   simp only [ArrayProgram.checked, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true',
     List.isEmpty_eq_false_iff, decide_eq_true_eq] at h
-  refine ⟨h.1.1.1.1.1.1, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, fun n hn hp => ?_⟩
-  have := h.1.1.2 n hn
+  refine ⟨h.1.1.1.1.1.1.1, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, fun n hn hp => ?_⟩
+  have := h.1.1.1.2 n hn
   simp [hp] at this
 
 /-- The error of the checked lowerings on an `ArrayProgram` that is not checked. -/
@@ -805,7 +877,9 @@ the program is checked, it has as many results as parameters (the words read fro
 state and the words stored back), `state` is neither a parameter nor declared by the
 body, so that every read and the store of the state reach the array, and `state` is
 `Target.validName` (as the names in `ArrayProgram.checked`: it is printed as the name of a
-parameter, and the stored value is printed as `array<u32, N>(...)` in its scope). -/
+parameter, and the stored value is printed as `array<u32, N>(...)` in its scope). A parameter
+that nothing reads is not rejected, as in `ArrayProgram.checked`; the in-place Rust function
+binds it with a `let` from the state, which rustc's `unused_variables` lint reports. -/
 def ArrayProgram.inPlaceChecked (p : ArrayProgram) (state : String) : Bool :=
   p.checked && p.results.length == p.params.length && !p.params.contains state &&
     !(declNames p.body).contains state && Target.validName state
@@ -865,6 +939,13 @@ def ArrayProgram.inPlaceUncheckedMessage : String :=
 #guard (ArrayProgram.mk ["a"] [.loop "state" 2 []] [.var "a"]).inPlaceChecked "state" = false
 #guard (ArrayProgram.mk ["a"] [.loop "i" 2 [.decl "state" (.var "i")]] [.var "a"]).inPlaceChecked "state"
   = false
+-- Scope: a parameter is not assigned, also in a loop that never runs; a result reads names in
+-- scope only.
+#guard (ArrayProgram.mk ["a"] [.decl "s" (.var "a"), .loop "_k" 0 [.assign "a" (.var "s")]]
+  [.var "s", .var "a"]).eval [3] = some [3, 3]
+#guard (ArrayProgram.mk ["a"] [.decl "s" (.var "a"), .loop "_k" 0 [.assign "a" (.var "s")]]
+  [.var "s", .var "a"]).checked = false
+#guard (ArrayProgram.mk ["a"] [] [.var "a", .var "b"]).checked = false
 
 /-! ## `f32` -/
 
@@ -1157,6 +1238,21 @@ def F32Program.declNamesFresh (p : F32Program) : Bool :=
   decide p.declNames.Nodup &&
     p.declNames.all fun n => !(p.params.map (·.1)).contains n && !(stmtNames p.body).contains n
 
+/-- Every name that the expression reads is in scope: every `f32` variable (and the base of
+every power) is in `fs`, and every `u32` variable that a conversion reads is in `us` (see
+`Expr.within`). -/
+def FExpr.within (us fs : List String) : FExpr → Bool
+  | .var n | .pow n _ => fs.contains n
+  | .lit _ _ => true
+  | .add a b | .sub a b | .mul a b | .div a b => a.within us fs && b.within us fs
+  | .ofU32 a => a.within us
+
+/-- Every `f32` declaration reads only names in scope, the `u32` variables `us`, the `f32`
+variables `fs` and the earlier declarations, and so does the result `r`. -/
+def fDeclsInScope (us fs : List String) (r : FExpr) : List (String × FExpr) → Bool
+  | [] => r.within us fs
+  | (n, e) :: ds => e.within us fs && fDeclsInScope us (n :: fs) r ds
+
 /-- The expression reads the `f32` variable `n`. -/
 def FExpr.reads (n : String) : FExpr → Bool
   | .var m => m == n
@@ -1185,6 +1281,15 @@ def F32Program.valuesRead (p : F32Program) : Bool :=
   let after (n : String) := p.decls.any (·.2.readsU32 n) || p.result.readsU32 n
   Ir.valuesRead after after [] p.body
 
+/-- Every name that the program reads is in scope and every assignment assigns a mutable
+variable in scope (`Ir.inScope`, `fDeclsInScope`): the `u32` statements read the `u32`
+parameters and the `u32` names in scope, the `f32` declarations and the result read the `u32`
+variables in scope after the statements (in conversions), the `f32` parameters and the earlier
+`f32` declarations. -/
+def F32Program.inScope (p : F32Program) : Bool :=
+  Ir.inScope ((p.params.filter (·.2 == .u32)).map (·.1)) []
+    (fun us => fDeclsInScope us p.f32Params p.result p.decls) p.body
+
 /-- Every statement is checked (`Stmt.checked`), no statement names an `f32` parameter,
 every declaration and the result are `FExpr.checked`, the declaration names are fresh
 (`declNamesFresh`), every declaration is read by a later declaration or by the result
@@ -1194,7 +1299,9 @@ distinct and none is a parameter, and every parameter and declared name (of eith
 loop counters included) is `Target.validName` (an identifier in Rust and WGSL, see
 `Evidentc.Target.Identifier`, and not a predeclared identifier of WGSL): a printed conversion
 `f32(...)` names the predeclared `f32`, and the rule rejects the whole predeclared list (see
-`Evidentc.Target.WgslPredeclared`).
+`Evidentc.Target.WgslPredeclared`). Every name that is read is in scope, and of the right type,
+and every assignment assigns a mutable `u32` variable in scope (`F32Program.inScope`), whether
+or not the statement runs.
 
 The rules on names are for Rust and WGSL, where names of both types share one scope, unlike
 the IR, where the environments are separate: a `u32` declaration with the name of an `f32`
@@ -1212,22 +1319,22 @@ def F32Program.checked (p : F32Program) : Bool :=
     p.decls.all (·.2.checked) && p.declNamesFresh && p.declsUsed && p.result.checked) &&
     (p.params.map (·.1) ++ Ir.declNames p.body ++ p.declNames).all Target.validName &&
     p.valuesRead && decide (Ir.declNames p.body).Nodup &&
-    (Ir.declNames p.body).all (!(p.params.map (·.1)).contains ·)
+    (Ir.declNames p.body).all (!(p.params.map (·.1)).contains ·) && p.inScope
 
 theorem F32Program.checked_body {p : F32Program} (h : p.checked = true) :
     stmtsChecked p.body = true := by
   simp only [F32Program.checked, Bool.and_eq_true] at h
-  exact h.1.1.1.1.1.1.1.1.1
+  exact h.1.1.1.1.1.1.1.1.1.1
 
 theorem F32Program.checked_decls {p : F32Program} (h : p.checked = true) :
     ∀ d ∈ p.decls, d.2.checked = true := by
   simp only [F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
-  exact h.1.1.1.1.1.1.1.2
+  exact h.1.1.1.1.1.1.1.1.2
 
 theorem F32Program.checked_result {p : F32Program} (h : p.checked = true) :
     p.result.checked = true := by
   simp only [F32Program.checked, Bool.and_eq_true] at h
-  exact h.1.1.1.1.2
+  exact h.1.1.1.1.1.2
 
 /-- The error of the checked lowerings on an `F32Program` that is not checked. -/
 def F32Program.uncheckedMessage : String :=
@@ -1236,7 +1343,8 @@ def F32Program.uncheckedMessage : String :=
   "conversion to f32 has no variable, or the exponent of a power is not between 2 and 16, " ++
   "or a statement names an f32 parameter, or an f32 " ++
   "declaration names a parameter, a u32 statement or another f32 declaration, or an f32 " ++
-  "declaration is read by neither a later declaration nor the result"
+  "declaration is read by neither a later declaration nor the result, or a u32 statement " ++
+  "reads an f32 name, or an f32 declaration or the result reads a name that is not in scope"
 
 #guard (F32Program.mk [("x", .u32)] [] [] (.mul (.ofU32 (.shr (.var "x") 8)) (.lit 59604644775390625 24))).eval
   [.inl 0xFFFFFFFF] = some 0x3F7FFFFF
@@ -1319,5 +1427,20 @@ def F32Program.uncheckedMessage : String :=
 -- A declaration read only by a power is read.
 #guard (F32Program.mk [("w", .f32)] [] [("y", .div (.var "w") (.lit 10000 1))]
   (.pow "y" 4)).checked = true
+-- Scope: a `u32` statement reads `u32` names only, also in a loop that never runs; an `f32`
+-- declaration and the result read names in scope.
+#guard (F32Program.mk [("a", .u32), ("w", .f32)] [.decl "s" (.var "a"),
+  .loop "_k" 0 [.assign "s" (.xor (.var "s") (.var "w"))]] [] (.add (.ofU32 (.var "s")) (.var "w"))).eval
+  [.inl 0, .inr 0] = some 0
+#guard (F32Program.mk [("a", .u32), ("w", .f32)] [.decl "s" (.var "a"),
+  .loop "_k" 0 [.assign "s" (.xor (.var "s") (.var "w"))]] [] (.add (.ofU32 (.var "s")) (.var "w"))).checked
+  = false
+#guard (F32Program.mk [("a", .u32), ("w", .f32)] [.decl "s" (.var "a"),
+  .loop "_k" 0 [.assign "a" (.xor (.var "s") (.lit 1))]] [] (.add (.ofU32 (.var "s")) (.var "w"))).checked
+  = false
+#guard (F32Program.mk [("w", .f32)] [] [] (.add (.var "w") (.var "v"))).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [] (.add (.var "w") (.ofU32 (.var "w")))).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [("y", .mul (.var "z") (.var "w")), ("z", .var "w")]
+  (.mul (.var "y") (.var "z"))).checked = false
 
 end Evidentc.Ir

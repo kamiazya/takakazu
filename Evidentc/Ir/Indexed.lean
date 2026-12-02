@@ -66,7 +66,9 @@ array (`Expr.inBounds`), every expression to be `Expr.checked`, the length to be
 and `2^32 - 1`, no statement to declare the name of a counter in scope (so that a counter
 read by an index is the counter), scalar statements to be declarations and assignments (a
 loop is written as an indexed loop), the counts below `2^32`, the declared names distinct and
-each `Target.validName`, as for `ArrayProgram.checked`.
+each `Target.validName`, as for `ArrayProgram.checked`, and every name that is read in scope
+and every assignment to a mutable variable in scope, whether or not the statement runs
+(`iInScope`).
 
 `IndexedProgram.runWith_eq_run` proves that a checked program has the same result under
 every `Oob`: no access of a checked program is out of range. In particular, whenever `run`
@@ -463,6 +465,26 @@ def iValuesRead (outer inner : String → Bool) (locals : List String) : List IS
       iValuesRead outer inner locals' ss
 end
 
+mutual
+/-- The statement reads only names in `vars` and assigns only names in `muts`, the mutable
+variables in scope (as `Stmt.inScope`); a load declares an immutable name, and a loop body is
+analysed with its counter in scope and not mutable. -/
+def IStmt.inScope (vars muts : List String) : IStmt → Bool
+  | .stmt s => s.inScope vars muts
+  | .load _ e => e.within vars
+  | .store e v => e.within vars && v.within vars
+  | .loop i _ body => iInScope (i :: vars) (muts.filter (· != i)) body
+
+/-- The statements are `IStmt.inScope`, each with the names that the earlier ones declare in
+scope: a declaration mutable, a load immutable (as `inScope`). -/
+def iInScope (vars muts : List String) : List IStmt → Bool
+  | [] => true
+  | s :: ss => s.inScope vars muts && match s with
+    | .stmt (.decl n _) => iInScope (n :: vars) (n :: muts) ss
+    | .load n _ => iInScope (n :: vars) (muts.filter (· != n)) ss
+    | _ => iInScope vars muts ss
+end
+
 /-- Every declaration, assignment and load of the body writes a value that may be read by a
 later statement (`iValuesRead`; the program has no result expression). -/
 def IndexedProgram.valuesRead (p : IndexedProgram) : Bool :=
@@ -471,9 +493,12 @@ def IndexedProgram.valuesRead (p : IndexedProgram) : Bool :=
 /-- The program is checked: its body is checked for `len` words with no counter in scope,
 `1 ≤ len < 2^32`, the names that the body declares are distinct and each is
 `Target.validName` (an identifier in Rust and WGSL, see `Evidentc.Target.Identifier`, and not a
-predeclared identifier of WGSL), and every declaration, assignment and load writes a value that
+predeclared identifier of WGSL), every declaration, assignment and load writes a value that
 a later statement may read (`valuesRead`, for rustc's `unused_variables` and
-`unused_assignments` lints; a loop counter that nothing reads is not rejected).
+`unused_assignments` lints; a loop counter that nothing reads is not rejected), and every name
+that is read is in scope and every assignment assigns a mutable variable in scope, not a loop
+counter or a loaded value (`iInScope`, starting with nothing in scope), whether or not the
+statement runs: rustc rejects the printed code otherwise (E0425, E0384), and so does naga.
 
 The length is printed as the length of the array type, `[u32; N]` in Rust and
 `array<u32, N>` in WGSL, which must be at least `1` in WGSL (§ 6.2.9 Array Types), and every
@@ -483,7 +508,8 @@ predeclared identifier could shadow `select`, which a printed expression may nam
 rejects the whole list (see `Evidentc.Target.WgslPredeclared`). -/
 def IndexedProgram.checked (p : IndexedProgram) : Bool :=
   decide (0 < p.len) && decide (p.len < 2 ^ 32) && iStmtsChecked p.len [] p.body &&
-    decide (iDeclNames p.body).Nodup && (iDeclNames p.body).all Target.validName && p.valuesRead
+    decide (iDeclNames p.body).Nodup && (iDeclNames p.body).all Target.validName && p.valuesRead &&
+    iInScope [] [] p.body
 
 /-- The check before a lowering with the array named `state`: the program is checked, and
 `state` is not declared by the body (which would shadow the array) and is `Target.validName`. -/
@@ -498,13 +524,16 @@ def IndexedProgram.uncheckedMessage : String :=
   "is 0 or 2^32 or more, or the body declares a name twice, or a declared name or the " ++
   "state name is not a lower snake case ASCII identifier, or is a keyword or reserved word " ++
   "of Rust or WGSL or a predeclared WGSL identifier, or the body declares the state name, " ++
-  "or a declaration, an assignment or a load writes a value that no later statement reads"
+  "or a declaration, an assignment or a load writes a value that no later statement reads, " ++
+  "or a statement reads a name that is not in scope or assigns a name that is not a mutable " ++
+  "variable in scope (a loop counter, a loaded value or an undeclared name), even where the " ++
+  "statement never runs"
 
 theorem IndexedProgram.checked_parts {p : IndexedProgram} (h : p.checked = true) :
     0 < p.len ∧ p.len < 2 ^ 32 ∧ iStmtsChecked p.len [] p.body = true ∧
       (iDeclNames p.body).Nodup := by
   simp only [IndexedProgram.checked, Bool.and_eq_true, decide_eq_true_eq] at h
-  exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2⟩
+  exact ⟨h.1.1.1.1.1.1, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2⟩
 
 theorem IndexedProgram.stateChecked_parts {p : IndexedProgram} {state : String}
     (h : p.stateChecked state = true) : p.checked = true ∧ state ∉ iDeclNames p.body := by
@@ -954,5 +983,18 @@ private def rotateLeftWords : IndexedProgram :=
 #guard (IndexedProgram.mk 2 [.load "x" (.lit 5), .store (.lit 0) (.var "x")]).run [1, 2] = none
 #guard (IndexedProgram.mk 2 [.load "x" (.lit 5), .store (.lit 0) (.var "x")]).runWith Oob.zeroSkip
   [1, 2] = some [0, 2]
+-- Scope: in a loop of count 0 the IR never runs the body, but the printed code assigns a loaded
+-- value or a counter, or reads a name that is not in scope.
+#guard (IndexedProgram.mk 2 [.load "x" (.lit 0), .loop "_k" 0 [.stmt (.assign "x" (.lit 1))],
+  .store (.lit 1) (.var "x")]).run [1, 2] = some [1, 1]
+#guard (IndexedProgram.mk 2 [.load "x" (.lit 0), .loop "_k" 0 [.stmt (.assign "x" (.lit 1))],
+  .store (.lit 1) (.var "x")]).checked = false
+#guard (IndexedProgram.mk 2 [.loop "i" 0 [.stmt (.assign "i" (.lit 1))]]).checked = false
+#guard (IndexedProgram.mk 2 [.loop "_k" 0 [.store (.lit 0) (.var "zz")]]).run [1, 2] = some [1, 2]
+#guard (IndexedProgram.mk 2 [.loop "_k" 0 [.store (.lit 0) (.var "zz")]]).checked = false
+#guard (IndexedProgram.mk 2 [.loop "i" 2 [.load "x" (.var "i"), .store (.var "i") (.var "x")],
+  .store (.lit 0) (.var "x")]).checked = false
+#guard (IndexedProgram.mk 2 [.stmt (.decl "s" (.lit 0)), .loop "i" 2 [.load "x" (.var "i"),
+  .stmt (.assign "s" (.xor (.var "s") (.var "x")))], .store (.lit 0) (.var "s")]).checked
 
 end Evidentc.Ir
