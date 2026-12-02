@@ -4,7 +4,7 @@
 #
 #   src/lib.rs          `generate rust` (the function), then unit tests
 #   bounded_u32.wgsl    `generate wesl` (plain WGSL, no WESL-only syntax)
-#   manifest.json       `generate manifest` (claims; no layer fingerprints)
+#   manifest.json       `generate manifest` (claims and static cost; no layer fingerprints)
 #
 # The unit test module at the end of src/lib.rs is the only text this script adds. Its
 # expected values are the known values: with the bound 3, the candidate 0 is rejected and 1

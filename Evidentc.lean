@@ -15,6 +15,7 @@ import Evidentc.Target.RustIndexed
 import Evidentc.Target.WgslIndexed
 import Evidentc.Target.RustF32Indexed
 import Evidentc.Target.WgslF32Indexed
+import Evidentc.Target.Cost
 import Evidentc.ContractTarget
 import Evidentc.Ir
 import Evidentc.Ir.Loop
@@ -71,6 +72,9 @@ final public name is chosen). It holds what generators share regardless of their
   and write single `f32` values of several arrays, `&[f32; N]` or `&mut [f32; N]` and
   `ptr<function, array<f32, N>>`, at run-time indices, with their semantics over every
   binary32 interface and printers;
+* `Evidentc.Target.Cost`: a static cost measure of the functions printed from these ASTs, the
+  number of operations of each kind written in each function and evaluated by one call, for
+  the member `cost` of the manifests; a static measure, not a benchmark;
 * `Evidentc.Target.WgslPredeclared`: the predeclared identifiers of WGSL
   (`Wgsl.predeclared`), which every check of the IR (`Ir.Program.checked`,
   `Ir.F32Program.checked`, `Ir.ArrayProgram.checked` and `inPlaceChecked`,

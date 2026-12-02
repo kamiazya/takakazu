@@ -89,6 +89,8 @@ Not proven: that the AST semantics agree with rustc and with WGSL implementation
 
 ## Requirements and the side condition
 
+The manifest also records the static cost of the emitted functions (`generate cost`; the operations of each kind in each Rust and WGSL function, and per call with the loop of `heat_advance` counted per iteration; a static measure, not a benchmark, see `Evidentc/Target/Cost.lean`). For the default parameters it is committed as `cost-held.json` and `cost-reflecting.json` (`lake exe generate --boundary held cost > cost-held.json`, and the same with `reflecting`), and `check.sh` fails when the generator produces something else (`scripts/cost-check.py`), so a change of the emitted code that changes the counts shows in the diff. As negative controls, the committed cost with one count changed, and the cost of the code generated for 9 cells, must fail that comparison.
+
 The manifest (`generate manifest`) records the claim `stability`. Its status depends on the chosen step size:
 
 - `proven` when `2p ≤ 2^s`, with the evidence `HeatGrid.maxPrinciple`, `HeatGrid.maxPrinciple_steps` and `HeatGrid.cellNext_toNat`; the generator decides the side condition for the given `p` and `s`, and the theorems hold for every parameters that meet it.

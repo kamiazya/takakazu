@@ -7,13 +7,14 @@ lowerings of the evidentc library produce from the `f32` indexed program `WaveGr
 where `P` is `WaveGrid.defaultParams` unless options change it. Test vectors are computed
 by evaluating the program in the IR's semantics (`Evidentc.Ir.F32IndexedProgram.run`,
 binary32 with round-to-nearest-even). The manifest lists the claims about the generated
-code for `P`.
+code for `P`, and the static cost of the emitted function (`Evidentc.Cost`), which `cost`
+prints and check.sh compares with the committed `cost.json`.
 
 Usage:
 
 ```
 generate [--n N] [--c2 NUM/DEN] [--beta NUM/DEN] [--require SPEC]
-  (rust | wesl | vectors | manifest | check SPEC)
+  (rust | wesl | vectors | manifest | cost | check SPEC)
 ```
 
 `--c2` is the Courant number squared `C² = c² Δt² / Δx²` and `--beta` the damping
@@ -172,7 +173,12 @@ def coefJson (q : Coef) : String :=
   Json.inlineObject [("exact", Json.str s!"{q.num}/{q.den}"), ("literal", Json.str (litText q)),
     ("negative", if q.neg then "true" else "false")]
 
-def manifest (P : Params) : String :=
+/-- The static cost of the emitted function (`Evidentc.Cost`), as the manifest member `cost` at
+nesting depth `depth`. -/
+def costMember (depth : Nat) (r : Rust.FIndexedFnDef) (w : Wgsl.FIndexedFnDef) : String :=
+  Cost.manifestMember depth [Cost.ofRustF32Indexed r] [Cost.ofWgslF32Indexed w]
+
+def manifest (P : Params) (cost : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "one explicit step (central differences in time and space, five-point Laplacian) of the damped 2-D wave equation u_tt + gamma u_t = c^2 (u_xx + u_yy), in f32"),
     ("parameters", Json.inlineObject [
@@ -185,6 +191,7 @@ def manifest (P : Params) : String :=
     ("courant_condition", Json.inlineObject [
       ("condition", Json.str "C^2 < 1/2"),
       ("holds", if P.courant then "true" else "false")]),
+    ("cost", cost),
     ("claims", claimsJson 1 (claims P))]
 
 structure Options where
@@ -209,7 +216,7 @@ where
 
 def usage : String :=
   "usage: generate [--n N] [--c2 NUM/DEN] [--beta NUM/DEN] [--require SPEC] " ++
-  "(rust | wesl | vectors | manifest | check SPEC)"
+  "(rust | wesl | vectors | manifest | cost | check SPEC)"
 
 def wordsText (ws : List (BitVec 32)) : String := " ".intercalate (ws.map (toString ·.toNat))
 
@@ -245,6 +252,7 @@ def main (args : List String) : IO UInt32 := do
       | some [_, w] => IO.println (wordsText u ++ " " ++ wordsText v ++ " " ++ wordsText w)
       | _ => IO.eprintln "the program gave no value on a vector"; return 1
     pure 0
-  | ["manifest"] => IO.println (manifest P); pure 0
+  | ["manifest"] => IO.println (manifest P (costMember 1 rFn wFn)); pure 0
+  | ["cost"] => IO.println (costMember 0 rFn wFn); pure 0
   | ["check", spec] => runCheck (claims P) spec
   | _ => IO.eprintln usage; pure 2

@@ -107,6 +107,8 @@ def claims : List Claim := [
 def manifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "the output functions of xoshiro128++ (rotl(s0 + s3, 7) + s0) and xoshiro128** (rotl(s1 * 5, 7) * 9) on u32 words, with wrapping + and *; not the state update"),
+    ("cost", Cost.manifestMember 1 [Cost.ofRustU32 plusPlusRust, Cost.ofRustU32 starStarRust]
+      [Cost.ofWgslU32 plusPlusWgsl, Cost.ofWgslU32 starStarWgsl]),
     ("claims", claimsJson 1 claims)]
 
 def main (args : List String) : IO UInt32 := do

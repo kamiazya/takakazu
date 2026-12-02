@@ -64,6 +64,8 @@ flowchart LR
 
 Requires Lean 4.19.0, mathlib v4.19.0 (pinned in `lake-manifest.json`), Rust, and naga-cli 30.0.2 (`cargo install naga-cli --locked --version 30.0.2`).
 
+`cost.json` is the static cost of the emitted function (`lake exe generate cost`, the member `cost` of the manifest: the operations of each kind in the Rust and WGSL `rayleigh`; a static measure, not a benchmark, see `Evidentc/Target/Cost.lean`). It is committed, and `check.sh` fails when the generator produces something else; after a change of the emitted code, regenerate it with `lake exe generate cost > cost.json` and commit it.
+
 `bash check.sh` runs all the steps below and exits nonzero, naming the failed step, on the first failure. It asserts that `generate check` meets `bounded_numeric_error=proven`, that it exits with code 1 naming only `finite_on_positive_inputs` when that refuted claim is required, that the same `bounded_numeric_error=proven` exits with code 1 for the f32 example program, which has no established bound (the control), that `powi_reference_bits_release=tested` exits with code 1 (refuted) while `powi_reference_bits_debug=tested` is met, and that `powi_reference_bits=tested`, which names no build profile, exits with code 1 (no such claim). Those exits are expected, because those requirements are unmet. CI runs `check.sh` on every pull request (the `check (derive-rayleigh)` job of `.github/workflows/experiments.yml`).
 
 ```sh
@@ -75,6 +77,8 @@ mkdir -p out
 lake exe generate rust > out/rayleigh.rs
 lake exe generate wesl > out/rayleigh.wesl
 lake exe generate manifest > out/manifest.json
+lake exe generate cost > out/cost.json    # the member cost of the manifest (static operation counts)
+python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json   # equals the committed cost.json
 bash ../../scripts/check-generated.sh self-test out/check-generated-self-test   # rejects a u32 shift by 32 in Rust and WGSL
 bash ../../scripts/check-generated.sh rust out out/rayleigh.rs   # rustc --edition=2021 --crate-type lib -Dwarnings, a full build
 bash ../../scripts/check-generated.sh wgsl out/rayleigh.wesl     # naga --input-kind wgsl: the WESL is plain WGSL; naga does not know .wesl

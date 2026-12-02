@@ -5,7 +5,7 @@
 #   src/lib.rs        `generate rust-api` (the step and the safe API), then `pub mod host;`
 #   src/host.rs       `generate rust-host` (the GPU seed buffer helper)
 #   xorshift32.wgsl   `generate wesl` (plain WGSL, no WESL-only syntax)
-#   manifest.json     `generate manifest` (claims and layer fingerprints)
+#   manifest.json     `generate manifest` (claims, layer fingerprints and static cost)
 #
 # The `pub mod host;` line is the only text this script adds. It is not part of the mapping
 # layer fingerprint.

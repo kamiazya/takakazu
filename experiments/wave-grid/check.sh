@@ -9,7 +9,8 @@
 # library WaveGrid on Lean core, and WaveEnergy on mathlib), axioms of the theorems (none may
 # trust Lean.ofReduceBool); then, for the default parameters, code generation (rust, wesl,
 # vectors, manifest) under the requirement stability=proven and the other proven claims,
-# rustc on the emitted Rust and naga on the emitted WESL (through the shared checker), the
+# the static cost of the emitted function against the committed cost.json
+# (scripts/cost-check.py, with its negative control), rustc on the emitted Rust and naga on the emitted WESL (through the shared checker), the
 # Lean reference vectors against a Python implementation, and the emitted Rust function
 # against the reference vectors; rustc and naga on the emitted code for grids of 3 to 5 cells
 # a side and for coefficients of both signs; last, the refusal: with C² ≥ 1/2, the generator
@@ -118,6 +119,10 @@ for f in "$dir/wave_grid.rs" "$dir/wave_grid.wesl" "$dir/vectors.txt" "$dir/mani
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
 python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$dir/manifest.json"
+
+step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
+"${gen[@]}" cost > "$dir/cost.json"
+python3 ../../scripts/cost-check.py cost.json "$dir/cost.json" "$dir/manifest.json"
 
 step "rustc compiles the emitted Rust (shared checker, full library build)"
 bash "$checker" rust "$dir" "$dir/wave_grid.rs"

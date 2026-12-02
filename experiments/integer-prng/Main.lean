@@ -429,6 +429,7 @@ def manifest : String :=
     ("model", Json.str s!"xorshift32 ({shiftsText xorshift32})"),
     ("state", Json.str "u32"),
     ("layers", layersJson 1 (layersOf xorshift32 stepContract)),
+    ("cost", Cost.manifestMember 1 [Cost.ofRust xorshift32Rust] [Cost.ofWgsl xorshift32Wgsl]),
     ("claims", claimsJson 1 claims)]
 
 def hex (x : BitVec 32) : String :=

@@ -1,5 +1,14 @@
 {
   "model": "one try of a uniform integer below a bound, as arc4random_uniform of OpenBSD makes it from a candidate u32 r and a bound: the value r mod bound and whether r is accepted (r >= 2^32 mod bound), with the value 0, accepted, for a bound of 0 or 1; the caller draws until a candidate is accepted",
+  "cost": {
+    "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+    "rust": {
+      "bounded_u32_try": {"static": {"u32.xor": 1, "u32.add": 1, "u32.rem": 2, "u32.eq": 2, "u32.lt": 1, "select": 3}, "per_call": {"u32.xor": 1, "u32.add": 1, "u32.rem": 2, "u32.eq": 2, "u32.lt": 1, "select": 3}, "loops": []}
+    },
+    "wgsl": {
+      "bounded_u32_try": {"static": {"u32.xor": 1, "u32.add": 1, "u32.rem": 2, "u32.eq": 2, "u32.lt": 1, "select": 3}, "per_call": {"u32.xor": 1, "u32.add": 1, "u32.rem": 2, "u32.eq": 2, "u32.lt": 1, "select": 3}, "loops": []}
+    }
+  },
   "claims": [
     {"claim": "reference_vectors", "target": "shared", "layer": "model", "status": "proven", "evidence": "BoundedU32.reference_vectors (decide)", "scope": "the reference try gives [0, 1] for the bounds 0 and 1; for the bound 3 (threshold 2^32 mod 3 = 1) it rejects the candidate 0 and accepts 1 with the value 1, and gives the value 0 for 0xffffffff; for the bound 0x80000001 (threshold 0x7fffffff) it rejects 0x7ffffffe and accepts 0x7fffffff and 0xffffffff, with the values 0x7fffffff and 0x7ffffffe"},
     {"claim": "program_matches_reference", "target": "shared", "layer": "lowering", "status": "proven", "evidence": "BoundedU32.tryProgram_eval (through BoundedU32.xor_add_eq_neg)", "scope": "the straight-line program BoundedU32.tryProgram returns the two words of BoundedU32.tryWords r bound on every candidate r and bound; the reference is one iteration of the loop of arc4random_uniform of OpenBSD (if (upper_bound < 2) return 0; min = -upper_bound % upper_bound; accept r when r >= min; return r % upper_bound), transcribed by hand, with the words [value, 1] when it returns and [r % upper_bound, 0] when it draws again"},

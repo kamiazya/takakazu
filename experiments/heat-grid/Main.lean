@@ -7,13 +7,15 @@ of the evidentc library produce from the straight-line program `HeatGrid.program
 (`heat_step`) and from the indexed program `HeatGrid.loopProgram P`, a loop over the cells
 (`heat_advance`), where `P` is `HeatGrid.defaultParams` unless options change it. Test vectors are computed from the
 reference `HeatGrid.next`. The manifest lists the claims about the generated code for `P`;
-it has no layer fingerprints.
+it has no layer fingerprints. `cost` prints the static cost of the emitted functions
+(`Evidentc.Cost`), the member `cost` of the manifest, which check.sh compares with the
+committed `cost-held.json` and `cost-reflecting.json`.
 
 Usage:
 
 ```
 generate [--n N] [--p P] [--s S] [--boundary held|reflecting] [--require SPEC]
-  (rust | wesl | vectors | manifest | check SPEC)
+  (rust | wesl | vectors | manifest | cost | check SPEC)
 ```
 
 `SPEC` is `claim=level,claim=level` (level `proven` or `tested`). With `--require`, the
@@ -183,7 +185,14 @@ def weslText (P : Params) (step : Wgsl.ArrayFnDef) (adv : Wgsl.IndexedFnDef) : S
   "// HeatGrid.next on every state; no index of heat_advance is out of range.\n" ++
   step.print ++ "\n\n" ++ adv.print ++ "\n"
 
-def manifest (P : Params) : String :=
+/-- The static cost of the emitted functions (`Evidentc.Cost`), as the manifest member `cost` at
+nesting depth `depth`. -/
+def costMember (depth : Nat) (rStep : Rust.ArrayFnDef) (rAdv : Rust.IndexedFnDef)
+    (wStep : Wgsl.ArrayFnDef) (wAdv : Wgsl.IndexedFnDef) : String :=
+  Cost.manifestMember depth [Cost.ofRustArray rStep, Cost.ofRustIndexed rAdv]
+    [Cost.ofWgslArray wStep, Cost.ofWgslIndexed wAdv]
+
+def manifest (P : Params) (cost : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "one explicit (forward Euler, central difference) step of the 1-D heat equation in fixed point"),
     ("parameters", Json.inlineObject [
@@ -195,6 +204,7 @@ def manifest (P : Params) : String :=
       ("condition", Json.str "2p <= 2^s (r = p / 2^s <= 1/2), s < 32"),
       ("holds", if P.stable then "true" else "false"),
       ("input_range", Json.str s!"every cell below 2^(32 - s) = {2 ^ (32 - P.s)}")]),
+    ("cost", cost),
     ("claims", claimsJson 1 (claims P))]
 
 structure Options where
@@ -217,7 +227,7 @@ where
 
 def usage : String :=
   "usage: generate [--n N] [--p P] [--s S] [--boundary held|reflecting] [--require SPEC] " ++
-  "(rust | wesl | vectors | manifest | check SPEC)"
+  "(rust | wesl | vectors | manifest | cost | check SPEC)"
 
 def main (args : List String) : IO UInt32 := do
   let (o, cmd) ← match parseOptions {} args with
@@ -248,6 +258,7 @@ def main (args : List String) : IO UInt32 := do
     for u in vectorStates P do
       IO.println (" ".intercalate ((u ++ next P u).map (toString ·.toNat)))
     pure 0
-  | ["manifest"] => IO.println (manifest P); pure 0
+  | ["manifest"] => IO.println (manifest P (costMember 1 rStep rAdv wStep wAdv)); pure 0
+  | ["cost"] => IO.println (costMember 0 rStep rAdv wStep wAdv); pure 0
   | ["check", spec] => runCheck (claims P) spec
   | _ => IO.eprintln usage; pure 2
