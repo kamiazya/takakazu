@@ -68,7 +68,7 @@ The tolerance of the GPU test, `17·u` relative to the CPU result, comes from th
 - **Reduction.** `t` is within `4.6·10^-5` of `x·log₂e + 127.5`, and `log₂e` within `2u` relative, so `|x - k·ln 2| ≤ 0.34662`; `kᵢ` stays in `[1, 253]`. The reduced argument is within `8.3·10^-8` (`1.39·u`) of `x - k·ln 2`.
 - **Polynomial.** Horner's form with `2u` per operation: at most `4.79·u` absolute; the coefficients rounded either way add `0.002·u`; the Taylor remainder `0.1·u`.
 - **GPU against `e^x`.** Dividing the absolute errors by `e^(-0.34662) ≥ 0.707`, adding the reduction's `1.39·u` and the last product's `2u`: within `10.4·u` relative of `e^x`.
-- **GPU against CPU.** With `Binary32Real.exp_f32_error`, the CPU result is within `6·u` of `e^x`. Their difference, relative to the CPU result, is at most `(10.33·u + 6·u) / (1 − 6·u)`, below `16.33·u`. The test uses `17·u`.
+- **GPU against CPU.** With `Binary32Real.exp_f32_error`, the CPU result is within `6·u` of `e^x`. Their difference, relative to the CPU result, is at most `(10.4·u + 6·u) / (1 − 6·u)`, below `16.5·u`. The test uses `17·u`.
 
 Outside `|x| ≤ 87` the function is not claimed to compute `e^x`, and Rust and WGSL may convert `t` differently (from `2^32` up, or at a NaN); the inputs of `generate vectors` outside the domain are run and counted, but not held to the tolerance.
 

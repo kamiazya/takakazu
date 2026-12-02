@@ -370,7 +370,9 @@ integer `⌊|x|⌋` with the sign of `x`, so `-0.5` gives `-0`. The integer part
 binary32 value is a binary32 value (every integer below `2^24` is one, and every value from
 `2^23` up is an integer), so `ofRat` is given a representable value and rounds nothing.
 Rust's `f32::trunc` and WGSL's `trunc` (§ 17.5.63, correctly rounded by § 15.7.4.1, so exact)
-compute it. -/
+compute it on finite normal inputs; on WGSL an infinity or a NaN may give an indeterminate
+value, the sign of a zero may be ignored and a subnormal flushed to zero, as for every
+operation (see the semantics scope in `Evidentc/Target/Wgsl.lean`). -/
 def trunc (x : BitVec 32) : BitVec 32 :=
   if isNaN x then nan
   else if isInf x then x
