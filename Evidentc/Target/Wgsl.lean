@@ -16,7 +16,8 @@ as `13u`, the loop `for (var i = 0u; i < Nu; i++) { ... }` with a literal count 
 `u32` and `f32` parameters and an `f32` result (`F32FnDef`), whose body is `u32` statements as
 above followed by `f32` value declarations `let x: f32 = e;`, and whose `return e;` and
 declaration initializers are built from the binary operators `+`, `-`, `*` and `/`, the `f32`
-parameters and declarations, decimal literals such as `1000.0`, the conversion `f32(e)` of a
+parameters and declarations, decimal literals such as `1000.0`, the square root `sqrt(e)`,
+the conversion `f32(e)` of a
 `u32` expression, and parentheses. Functions with several `u32` result words: a function
 with `u32` parameters that returns an array (`ArrayFnDef`,
 `fn f(p: u32, ...) -> array<u32, N> { ...; return array<u32, N>(e1, ..., eN); }`), and a
@@ -194,8 +195,10 @@ are evaluated as in the `u32` subset, and the `f32` parameters are kept apart, i
 (name, value). What the semantics says about WGSL:
 
 * `a + b`, `a - b`, `a * b` and `a / b` on `f32` are `ops.add a b`, `ops.sub a b`,
-  `ops.mul a b` and `ops.div a b`, and `f32(e)` on a `u32` value is `ops.ofU32 e`
-  (§ 17.1.2.4), each a function of its operands;
+  `ops.mul a b` and `ops.div a b`, `f32(e)` on a `u32` value is `ops.ofU32 e`
+  (§ 17.1.2.4), and `sqrt(e)` is `ops.sqrt e` (§ 17.5.58), each a function of its operands;
+* `sqrt(e)` is given a value only when `e` reads a variable, so that it is not a
+  const-expression either;
 * `+`, `-`, `*` and `/` are given a value only when one of their operands reads a variable,
   that is, when the expression is not a const-expression (§ 8.1.1), as for `u32`. A
   const-expression is evaluated before the shader runs; with only literals as operands it
@@ -234,6 +237,13 @@ above) guarantees in these ways:
 * division (§ 15.7.4.1): `x / y` is accurate to 2.5 ULP for `|y|` in `[2^-126, 2^126]`, and
   its accuracy is undefined outside that range. It need not be correctly rounded, even
   when the exact quotient is representable;
+* square root (§ 15.7.4.1, § 17.5.58): `sqrt(x)` inherits its accuracy from
+  `1.0 / inverseSqrt(x)`, where `inverseSqrt` is accurate to 2 ULP and the division to 2.5 ULP;
+  it need not be correctly rounded, even when `x` is an exact square. Its domain is
+  `[0, +∞]`; at `x = 0` the inherited expression divides by an infinite `inverseSqrt(0)`, an
+  infinity that the Finite Math Assumption lets an implementation assume away, so the
+  result at `±0` (and at subnormal inputs, which may be flushed to zero) is not pinned
+  down by the accuracy table;
 * subnormals (§ 15.7.2): any input or output of these operations may be flushed to zero;
 * signed zeros (§ 15.7.2): an implementation may ignore the sign of a zero;
 * overflow, infinities and NaN (§ 15.7.2 Finite Math Assumption, § 15.7.3): at run time an
@@ -317,6 +327,8 @@ inductive Expr where
   | bin (op : BinOp) (lhs rhs : Expr)
   /-- `f32(e)`, the conversion of a `u32` value. -/
   | f32Of (e : Expr)
+  /-- `sqrt(e)`, the built-in function (§ 17.5.58) on `f32`. -/
+  | sqrt (e : Expr)
   /-- `select(f, t, a op b)`: `t` if `a op b`, otherwise `f`. -/
   | select (op : CmpOp) (a b t f : Expr)
   deriving Repr, DecidableEq
@@ -461,16 +473,18 @@ def Expr.hasVar : Expr → Bool
   | .paren a => a.hasVar
   | .bin _ a b => a.hasVar || b.hasVar
   | .f32Of a => a.hasVar
+  | .sqrt a => a.hasVar
   | .select _ a b t f => a.hasVar || b.hasVar || t.hasVar || f.hasVar
 
-/-- No `+`, `-`, `*` or `/` in the expression is a const-expression: each has an operand that reads a
-variable. A `u32` overflow can then only happen at run time, where it wraps, and an `f32`
+/-- No `+`, `-`, `*`, `/` or `sqrt` in the expression is a const-expression: each has an
+operand that reads a variable. A `u32` overflow can then only happen at run time, where it wraps, and an `f32`
 operation is evaluated in `f32` at run time, not in `AbstractFloat` before the shader runs. -/
 def Expr.noConstArith : Expr → Bool
   | .var _ | .lit _ | .f32Lit _ _ => true
   | .paren a => a.noConstArith
   | .bin op a b => (!op.canOverflow || a.hasVar || b.hasVar) && a.noConstArith && b.noConstArith
   | .f32Of a => a.noConstArith
+  | .sqrt a => a.hasVar && a.noConstArith
   | .select _ a b t f => a.noConstArith && b.noConstArith && t.noConstArith && f.noConstArith
 
 mutual
@@ -521,6 +535,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
     if op.canOverflow && !a.hasVar && !b.hasVar then none
     else do op.apply (← a.eval env) (← b.eval env)
   | .f32Of _ => none
+  | .sqrt _ => none
   | .select op a b t f => do
     let x ← a.eval env
     let y ← b.eval env
@@ -622,6 +637,7 @@ def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
       | .div => do pure (ops.div (← a.evalF32 env fenv) (← b.evalF32 env fenv))
       | _ => none
   | .f32Of a => do pure (ops.ofU32 (← a.eval env))
+  | .sqrt a => if a.hasVar then do pure (ops.sqrt (← a.evalF32 env fenv)) else none
   | .select _ _ _ _ _ => none
 
 /-- The environments at the start of the body: each `u32` parameter bound, not assignable,
@@ -677,6 +693,7 @@ def parenTemplate : String := "($expr)"
 def litTemplate : String := "$digits$suffix"
 def f32LitTemplate : String := "$int.$frac"
 def f32OfTemplate : String := "f32($expr)"
+def sqrtTemplate : String := "sqrt($expr)"
 def arrayTypeTemplate : String := "array<$elem_type, $len>"
 def arrayTemplate : String := "$array_type($elems)"
 def elemSeparator : String := ", "
@@ -736,6 +753,7 @@ def Expr.print : Expr → String
       | _ => s
     fill binTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print)]
   | .f32Of a => fill f32OfTemplate [("expr", a.print)]
+  | .sqrt a => fill sqrtTemplate [("expr", a.print)]
   | .select op a b t f =>
     let operand (e : Expr) (s : String) : String :=
       match e with
@@ -861,6 +879,12 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (F32FnDef.mk "f" [("x", .u32), ("y", .f32)] [.varDecl "z" (.var "x")] []
   (.bin .add (.f32Of (.bin .shr (.var "z") (.lit 8))) (.paren (.var "y")))).print =
   "fn f(x: u32, y: f32) -> f32 {\n    var z = x;\n    return f32(z >> 8u) + (y);\n}"
+#guard (F32FnDef.mk "f" [("x", .u32), ("y", .f32)] [] []
+  (.bin .add (.sqrt (.f32Of (.var "x"))) (.sqrt (.bin .mul (.var "y") (.var "y"))))).print =
+  "fn f(x: u32, y: f32) -> f32 {\n    return sqrt(f32(x)) + sqrt(y * y);\n}"
+#guard (F32FnDef.mk "f" [("y", .f32)] [] [] (.sqrt (.var "y"))).evalF32 Binary32.rne [.inr 0x40800000] =
+  some 0x40000000
+#guard (F32FnDef.mk "f" [("y", .f32)] [] [] (.sqrt (.f32Lit 4 0))).evalF32 Binary32.rne [.inr 0] = none
 #guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.bin .mul (.f32Of (.var "x")) (.f32Lit 5 1))).evalF32
   Binary32.rne [.inl 3] = some 0x3FC00000
 -- An `f32` operation on two literals is a const-expression and is not given a value.

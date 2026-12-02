@@ -29,6 +29,9 @@ wave = []
 # Builds the binary splitmix64 (src/bin/splitmix64.rs), which compiles in the Rust function that
 # experiments/splitmix64 generates into its out/ directory; run-splitmix64.sh runs it.
 splitmix64 = []
+# Builds the binary length (src/bin/length.rs), which compiles in the Rust function that
+# experiments/vector-length generates into its out/ directory; run-length.sh runs it.
+length = []
 
 [[bin]]
 name = "rayleigh"
@@ -45,3 +48,7 @@ required-features = ["wave"]
 [[bin]]
 name = "splitmix64"
 required-features = ["splitmix64"]
+
+[[bin]]
+name = "length"
+required-features = ["length"]

@@ -37,7 +37,9 @@ The form keeps what decides the meaning of the function and drops the rest:
   a conversion to `f32` `(as_f32 E)` (Rust `E as f32`, WGSL `f32(E)`), a Rust method call `(method M R A)` (`R.M(A)`, with `M` one of
   `wrapping_add wrapping_mul rotate_left`), an integer literal `(lit N u32)` in Rust (printed
   with the suffix `u32`) and `(lit u32 N)` in WGSL (printed with the suffix `u`), and a decimal
-  literal `(f32 M E)` (digits `M`, `E` digits after the point). `(e)` is written as `e`: parentheses are compared through the tree
+  literal `(f32 M E)` (digits `M`, `E` digits after the point), and a square root `(sqrt E)`
+  (Rust `E.sqrt()`, WGSL `sqrt(E)`; no kernel of the crate has one, so `printer-check` never
+  meets it). `(e)` is written as `e`: parentheses are compared through the tree
   they give, not as text. The printer parenthesizes every compound operand, so a missing
   parenthesis shows as a different tree wherever it changes the grouping.
 
@@ -86,6 +88,7 @@ def rustExpr : Rust.Expr → String
   | .bin op a b => s!"(bin {binOp op} {rustExpr a} {rustExpr b})"
   | .method m r a => s!"(method {m.token} {rustExpr r} {rustExpr a})"
   | .asF32 a => s!"(as_f32 {rustExpr a})"
+  | .sqrt a => s!"(sqrt {rustExpr a})"
   | .ifElse op a b t f =>
     s!"(if (cmp {rustCmpOp op} {rustExpr a} {rustExpr b}) {rustExpr t} {rustExpr f})"
 
@@ -126,6 +129,7 @@ def wgslExpr : Wgsl.Expr → String
   | .paren a => wgslExpr a
   | .bin op a b => s!"(bin {wgslBinOp op} {wgslExpr a} {wgslExpr b})"
   | .f32Of a => s!"(as_f32 {wgslExpr a})"
+  | .sqrt a => s!"(sqrt {wgslExpr a})"
   | .select op a b t f =>
     s!"(select (cmp {wgslCmpOp op} {wgslExpr a} {wgslExpr b}) {wgslExpr t} {wgslExpr f})"
 

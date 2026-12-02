@@ -67,8 +67,8 @@ also be lowered to an update in place (`ArrayProgram.inPlaceChecked`).
 A program with an `f32` result (`F32Program`) has typed parameters (`Ty`: `u32` or
 `f32`), a body of `u32` statements as above, a list of `f32` declarations, and an `f32`
 result expression (`FExpr`): an `f32` variable, a decimal literal `m / 10 ^ e`, `a + b`,
-`a - b`, `a * b`, `a / b`, the conversion of a `u32` expression to `f32`, or `x ^ n`, an
-`f32` variable `x` raised to a constant natural number `n`. An `f32`
+`a - b`, `a * b`, `a / b`, the square root `√a`, the conversion of a `u32` expression to
+`f32`, or `x ^ n`, an `f32` variable `x` raised to a constant natural number `n`. An `f32`
 variable is an `f32` parameter or a declaration. A declaration `(n, e)` binds `n`,
 immutably, to the value of `e`, which reads the `u32` variables after the statements, the
 `f32` parameters and the earlier declarations. The semantics evaluates each declaration once
@@ -1080,6 +1080,8 @@ inductive FExpr where
   /-- `x ^ n` for the `f32` variable `x`: the tree of `*` of `powSq`, each product rounded
   once. -/
   | pow (x : String) (n : Nat)
+  /-- `√a`, rounded once (intended as IEEE 754 squareRoot, which is tested, not proven; `Binary32.sqrt` in `Binary32.rne`). -/
+  | sqrt (a : FExpr)
   deriving Repr, DecidableEq
 
 structure F32Program where
@@ -1125,6 +1127,7 @@ def FExpr.evalWith (env : Env) (fenv : List (String × F)) : FExpr → Option F
   | .div a b => do pure (ops.div (← a.evalWith env fenv) (← b.evalWith env fenv))
   | .ofU32 a => do pure (ops.ofU32 (← a.eval env))
   | .pow x n => do pure (powSq ops.mul (ops.ofDecimal 1 0) (← fenv.lookup x) n)
+  | .sqrt a => do pure (ops.sqrt (← a.evalWith env fenv))
 
 /-- The environments at the start of the body: each `u32` parameter bound, immutably, to
 its argument (`.inl`), and each `f32` parameter to its argument (`.inr`). An argument of
@@ -1190,16 +1193,19 @@ def FExpr.hasVar : FExpr → Bool
   | .add a b | .sub a b | .mul a b | .div a b => a.hasVar || b.hasVar
   | .ofU32 a => a.hasVar
   | .pow _ n => n != 0
+  | .sqrt a => a.hasVar
 
 /-- Every literal is `Binary32.literalOk`; every `+`, `-`, `*` and `/` has an operand that
 reads a variable; the operand of every conversion reads a variable and is
-`Expr.checked`; the exponent of every power is between 2 and 16.
+`Expr.checked`; the operand of every square root reads a variable; the exponent of every
+power is between 2 and 16.
 
 The literal bound keeps every literal finite in every rounding direction and within the
 20 significant digits that WGSL keeps. The rule on operands keeps every `f32` operation and
 conversion out of WGSL's const-expressions, which WGSL evaluates before the shader runs,
 in `AbstractFloat` (binary64) when every operand is a literal, and where an overflow is a
-shader-creation error; it also keeps the operand of a conversion from being an integer
+shader-creation error (`sqrt` of a literal would be one too, and Rust rejects a method call on
+a literal of ambiguous float type); it also keeps the operand of a conversion from being an integer
 literal, whose type Rust infers as `i32`. The tree of a power with `n ≥ 1` reads `x` at each
 leaf, so each of its products reads a variable too; `x ^ 0` and `x ^ 1` are written `1.0`
 and `x` instead, and the bound 16 bounds the printed tree, which has `n` leaves. -/
@@ -1209,6 +1215,7 @@ def FExpr.checked : FExpr → Bool
   | .add a b | .sub a b | .mul a b | .div a b => (a.hasVar || b.hasVar) && a.checked && b.checked
   | .ofU32 a => a.hasVar && a.checked
   | .pow _ n => decide (2 ≤ n) && decide (n ≤ 16)
+  | .sqrt a => a.hasVar && a.checked
 
 /-- The names of the `f32` parameters. -/
 def F32Program.f32Params (p : F32Program) : List String :=
@@ -1246,6 +1253,7 @@ def FExpr.within (us fs : List String) : FExpr → Bool
   | .lit _ _ => true
   | .add a b | .sub a b | .mul a b | .div a b => a.within us fs && b.within us fs
   | .ofU32 a => a.within us
+  | .sqrt a => a.within us fs
 
 /-- Every `f32` declaration reads only names in scope, the `u32` variables `us`, the `f32`
 variables `fs` and the earlier declarations, and so does the result `r`. -/
@@ -1259,6 +1267,7 @@ def FExpr.reads (n : String) : FExpr → Bool
   | .lit _ _ | .ofU32 _ => false
   | .add a b | .sub a b | .mul a b | .div a b => a.reads n || b.reads n
   | .pow m k => m == n && k != 0
+  | .sqrt a => a.reads n
 
 /-- Every declaration of `ds` is read by a later declaration or by the result `r`. -/
 def declsRead (r : FExpr) : List (String × FExpr) → Bool
@@ -1274,6 +1283,7 @@ def FExpr.readsU32 (n : String) : FExpr → Bool
   | .var _ | .lit _ _ | .pow _ _ => false
   | .ofU32 a => a.reads n
   | .add a b | .sub a b | .mul a b | .div a b => a.readsU32 n || b.readsU32 n
+  | .sqrt a => a.readsU32 n
 
 /-- Every declaration and assignment of the `u32` statements writes a value that may be read,
 by a later statement, an `f32` declaration or the result (`Ir.valuesRead`). -/
@@ -1340,7 +1350,7 @@ theorem F32Program.checked_result {p : F32Program} (h : p.checked = true) :
 def F32Program.uncheckedMessage : String :=
   Program.uncheckedMessage ++ ", or an f32 literal has more than 20 digits or exceeds the " ++
   "largest finite f32, or an f32 +, -, *, / has no variable in either operand, or a " ++
-  "conversion to f32 has no variable, or the exponent of a power is not between 2 and 16, " ++
+  "conversion to f32 or a square root has no variable, or the exponent of a power is not between 2 and 16, " ++
   "or a statement names an f32 parameter, or an f32 " ++
   "declaration names a parameter, a u32 statement or another f32 declaration, or an f32 " ++
   "declaration is read by neither a later declaration nor the result, or a u32 statement " ++

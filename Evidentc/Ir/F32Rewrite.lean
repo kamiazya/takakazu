@@ -80,6 +80,7 @@ def FExpr.expandPow : FExpr → FExpr
   | .div a b => .div a.expandPow b.expandPow
   | .ofU32 a => .ofU32 a
   | .pow x n => if 1 ≤ n then FExpr.powTree x n else .pow x n
+  | .sqrt a => .sqrt a.expandPow
 
 /-- Expanding the powers keeps the value over every interface, in every environment. -/
 theorem FExpr.evalWith_expandPow (env : Env) (fenv : List (String × F)) :
@@ -93,6 +94,8 @@ theorem FExpr.evalWith_expandPow (env : Env) (fenv : List (String × F)) :
     split
     · next h => exact (FExpr.pow_evalWith_powTree ops env fenv x n h).symm
     · rfl
+  | .sqrt a => by
+    simp only [FExpr.expandPow, FExpr.evalWith, FExpr.evalWith_expandPow env fenv a]
 
 /-! ## Occurrences and replacement -/
 
@@ -102,6 +105,7 @@ def FExpr.mentions (n : String) : FExpr → Bool
   | .var m | .pow m _ => m == n
   | .lit _ _ | .ofU32 _ => false
   | .add a b | .sub a b | .mul a b | .div a b => a.mentions n || b.mentions n
+  | .sqrt a => a.mentions n
 
 /-- `r` is `e` or has `e` as a subexpression. -/
 def FExpr.contains (r e : FExpr) : Bool :=
@@ -110,6 +114,7 @@ def FExpr.contains (r e : FExpr) : Bool :=
   | .sub a b => .sub a b == e || a.contains e || b.contains e
   | .mul a b => .mul a b == e || a.contains e || b.contains e
   | .div a b => .div a b == e || a.contains e || b.contains e
+  | .sqrt a => .sqrt a == e || a.contains e
   | r => r == e
 
 /-- Every occurrence of `e` in an expression, outermost first, replaced by `x`. -/
@@ -120,10 +125,11 @@ def FExpr.replace (r e x : FExpr) : FExpr :=
     | .sub a b => .sub (a.replace e x) (b.replace e x)
     | .mul a b => .mul (a.replace e x) (b.replace e x)
     | .div a b => .div (a.replace e x) (b.replace e x)
+    | .sqrt a => .sqrt (a.replace e x)
     | r => r
 
 /-- The non-leaf subexpressions of an expression (the expression itself included), outermost
-first: operations, conversions and powers. -/
+first: operations, square roots, conversions and powers. -/
 def FExpr.subterms : FExpr → List FExpr
   | .var _ | .lit _ _ => []
   | .ofU32 a => [.ofU32 a]
@@ -132,6 +138,7 @@ def FExpr.subterms : FExpr → List FExpr
   | .sub a b => .sub a b :: (a.subterms ++ b.subterms)
   | .mul a b => .mul a b :: (a.subterms ++ b.subterms)
   | .div a b => .div a b :: (a.subterms ++ b.subterms)
+  | .sqrt a => .sqrt a :: a.subterms
 
 theorem fenvLookup_cons_ne {α : Type} {n t : String} {v : α} {l : List (String × α)} (h : n ≠ t) :
     ((t, v) :: l).lookup n = l.lookup n := by
@@ -150,6 +157,9 @@ theorem FExpr.evalWith_cons_of_not_mentions {t : String} {v : F} (env : Env)
     simp only [FExpr.mentions, Bool.or_eq_false_iff] at h
     simp only [FExpr.evalWith, FExpr.evalWith_cons_of_not_mentions env fenv a h.1,
       FExpr.evalWith_cons_of_not_mentions env fenv b h.2]
+  | .sqrt a, h => by
+    simp only [FExpr.mentions] at h
+    simp only [FExpr.evalWith, FExpr.evalWith_cons_of_not_mentions env fenv a h]
 
 /-- Where `e` has the value `v`, replacing `e` by a variable `t` bound to `v` keeps the value
 of an expression that does not mention `t`. -/
@@ -166,6 +176,13 @@ theorem FExpr.evalWith_replace {e : FExpr} {t : String} {v : F} (env : Env)
     · next h => rw [h, he]; simp [FExpr.evalWith, List.lookup]
     · simp only [FExpr.mentions, Bool.or_eq_false_iff] at hr
       simp only [FExpr.evalWith, iha hr.1, ihb hr.2]
+  | sqrt a iha =>
+    intro hr
+    unfold FExpr.replace
+    split
+    · next h => rw [h, he]; simp [FExpr.evalWith, List.lookup]
+    · simp only [FExpr.mentions] at hr
+      simp only [FExpr.evalWith, iha hr]
   | var n | lit n _ | ofU32 n | pow n _ =>
     intro hr
     unfold FExpr.replace
@@ -187,6 +204,12 @@ theorem FExpr.evalWith_eq_none_of_contains {e : FExpr} {env : Env} {fenv : List 
     · rw [h, he]
     · simp [FExpr.evalWith, iha h]
     · cases a.evalWith ops env fenv <;> simp [FExpr.evalWith, ihb h, *]
+  | sqrt a iha =>
+    intro hr
+    simp only [FExpr.contains, Bool.or_eq_true, beq_iff_eq] at hr
+    rcases hr with h | h
+    · rw [h, he]
+    · simp [FExpr.evalWith, iha h]
   | var n | lit n _ | ofU32 n | pow n _ =>
     intro hr
     simp only [FExpr.contains, beq_iff_eq] at hr

@@ -10,8 +10,8 @@ its operations are functions of their operands.
 
 `Binary32.rne` is the instance the IR's semantics is stated against: a finite model of
 IEEE 754-2019 binary32 on bit patterns (`BitVec 32`), with round-to-nearest-even
-(roundTiesToEven, IEEE 754 § 4.3.1) for `+`, `-`, `*`, `/`, the conversion from `u32`, and
-the conversion of decimal literals. It is defined here, not taken from a library: a search
+(roundTiesToEven, IEEE 754 § 4.3.1) for `+`, `-`, `*`, `/`, square root, the conversion from
+`u32`, and the conversion of decimal literals. It is defined here, not taken from a library: a search
 of Lean core, Batteries and mathlib found no binary32 model with round-to-nearest-even
 that can be reasoned about in a package that depends on Lean core only:
 
@@ -19,7 +19,7 @@ that can be reasoned about in a package that depends on Lean core only:
   `@[extern]` functions: no proof can rest on their behaviour. Its `Float32.ofBits` and
   `Float32.toBits` are used below, in tests only, to compare this model with the build
   machine's floating point arithmetic on a fixed list of 419 inputs (every ordered pair of
-  them for `+`, `-`, `*`, `/`; see the tests at the end);
+  them for `+`, `-`, `*`, `/`, and each of them for square root; see the tests at the end);
 * Batteries (`Batteries/Lean/Float.lean`) has helpers for the 64-bit `Float`
   (`Float.toRatParts`), not a model of rounding;
 * mathlib (`Mathlib/Data/FP/Basic.lean`, at the version pinned by the experiments) has an
@@ -84,6 +84,8 @@ structure Binary32Ops (F : Type) where
   sub : F → F → F
   /-- The conversion of a `u32` value to `f32`. -/
   ofU32 : BitVec 32 → F
+  /-- `f32` square root. -/
+  sqrt : F → F
 
 /-- The text of the decimal `m / 10 ^ e` with exactly `e` digits after the decimal point
 and at least one digit before it, as (digits before the point, digits after it). -/
@@ -261,11 +263,89 @@ def divWith (rnd : Rounding) (x y : BitVec 32) : BitVec 32 :=
   else if isZero y then (if isZero x then nan else inf (signBit x != signBit y))
   else rnd (signBit x != signBit y) (units x * 2 ^ 149) (units y)
 
+/-! ## Integer square root -/
+
+/-- `⌊√n⌋` for `n ≤ fuel`, digit by digit in base 4, by structural recursion on `fuel` (see
+`natSqrt`). -/
+def sqrtAux : Nat → Nat → Nat
+  | 0, _ => 0
+  | fuel + 1, n =>
+    if n < 2 then n
+    else
+      let r := 2 * sqrtAux fuel (n / 4)
+      if (r + 1) * (r + 1) ≤ n then r + 1 else r
+
+theorem sqrtAux_spec : ∀ fuel n, n ≤ fuel →
+    sqrtAux fuel n * sqrtAux fuel n ≤ n ∧ n < (sqrtAux fuel n + 1) * (sqrtAux fuel n + 1)
+  | 0, n, h => by
+    have : n = 0 := by omega
+    subst this; simp [sqrtAux]
+  | fuel + 1, n, h => by
+    rw [sqrtAux]
+    split
+    · rename_i hn
+      have : n = 0 ∨ n = 1 := by omega
+      rcases this with rfl | rfl <;> decide
+    · obtain ⟨ih1, ih2⟩ := sqrtAux_spec fuel (n / 4) (by omega)
+      generalize sqrtAux fuel (n / 4) = r at ih1 ih2
+      have e1 : (2 * r) * (2 * r) = 4 * (r * r) := by
+        rw [Nat.mul_mul_mul_comm, Nat.mul_comm 2 2]
+      have e2 : (r + 1) * (r + 1) = r * r + 2 * r + 1 := by
+        rw [Nat.add_mul, Nat.mul_add, Nat.mul_one, Nat.one_mul]; omega
+      have e3 : (2 * r + 1) * (2 * r + 1) = 4 * (r * r) + 4 * r + 1 := by
+        rw [Nat.add_mul, Nat.mul_add, e1]; omega
+      have e4 : (2 * r + 1 + 1) * (2 * r + 1 + 1) = 4 * (r * r) + 8 * r + 4 := by
+        rw [show 2 * r + 1 + 1 = 2 * (r + 1) by omega, Nat.mul_mul_mul_comm, e2]; omega
+      simp only []
+      split <;> rename_i hc <;> simp only [e1, e3, e4] at hc ⊢ <;> omega
+
+/-- The integer square root `⌊√n⌋` (`natSqrt_spec`), defined so that the kernel can evaluate
+it, as `log2` is.
+
+Lean core (v4.19.0) has no integer square root: a search of `Init` and `Std` for `sqrt` finds
+only the opaque `Float.sqrt` and `Float32.sqrt`. Batteries has `Nat.sqrt` (Newton's method by
+well-founded recursion, `Batteries/Data/Nat/Basic.lean`), and mathlib proves its lemmas, but
+this library depends on Lean core only. The recursion takes about `log4 n` steps, each a
+kernel division of a literal by 4 and a product. -/
+def natSqrt (n : Nat) : Nat := sqrtAux n n
+
+/-- `natSqrt n` is `⌊√n⌋`: its square is at most `n`, and the square of its successor is more. -/
+theorem natSqrt_spec (n : Nat) :
+    natSqrt n * natSqrt n ≤ n ∧ n < (natSqrt n + 1) * (natSqrt n + 1) :=
+  sqrtAux_spec n n (Nat.le_refl n)
+
 /-- The `u32` value `n` converted to binary32 (IEEE 754 § 5.4.1 convertFromInt). -/
 def ofU32With (rnd : Rounding) (n : BitVec 32) : BitVec 32 := rnd false (n.toNat * 2 ^ 149) 1
 
 /-- The decimal `m / 10 ^ e` converted to binary32 (IEEE 754 § 5.12.2). -/
 def ofDecimalWith (rnd : Rounding) (m e : Nat) : BitVec 32 := rnd false (m * 2 ^ 149) (10 ^ e)
+
+/-- `√x` (IEEE 754 § 5.4.1 squareRoot, § 6.3 and § 7.2): a NaN for a NaN or for `x < 0`, `x`
+itself for `±0` and `+∞`, and otherwise `√x` rounded by `rnd`.
+
+For a positive finite `x` of `k` units, `√x` is `√n` units with `n = k · 2^149` (since
+`√(k · 2^-149) = √(k · 2^149) · 2^-149`), which is at least `2^74.5` (`k ≥ 1`) and below `2^214`
+(`k < 2^277`): the result is always normal and never overflows. `√n` is irrational unless `n`
+is a square, so it is passed to `rnd` as the rational `t + 1/2` with `t = ⌊√n⌋` when `n` is
+not a square (`(2t + 1) / 2`), and as `t` when it is (`2t / 2`). Both lie strictly inside, or
+at, the same unit interval `[t, t + 1)` as `√n`, and at this magnitude the spacing of binary32
+values is `2^51` units or more, so every binary32 value and every midpoint between two
+neighbours is an integer number of units: no rounding boundary lies strictly between `√n`
+and the rational, so round-to-nearest-even (`ofRat`) gives the binary32 value nearest to `√n`
+(and there are no ties: `t + 1/2` is not one). That argument is not a Lean theorem here. What
+is proven is the error bound: `Binary32Real.sqrt_rel` (in `experiments/binary32-real`, with
+mathlib) proves that the result is within half a spacing of `√x`, so `√x · (1 + δ)` with
+`|δ| ≤ 2^-24`. That the bits are those of IEEE 754 squareRoot with roundTiesToEven is tested
+against the build machine on finitely many inputs (the tests at the end). -/
+def sqrtWith (rnd : Rounding) (x : BitVec 32) : BitVec 32 :=
+  if isNaN x then nan
+  else if isZero x then x
+  else if signBit x then nan
+  else if isInf x then x
+  else
+    let n := units x * 2 ^ 149
+    let t := natSqrt n
+    rnd false (2 * t + (if t * t = n then 0 else 1)) 2
 
 /-! ## Round to nearest, ties to even -/
 
@@ -275,6 +355,7 @@ def mul : BitVec 32 → BitVec 32 → BitVec 32 := mulWith ofRat
 def div : BitVec 32 → BitVec 32 → BitVec 32 := divWith ofRat
 def ofU32 : BitVec 32 → BitVec 32 := ofU32With ofRat
 def ofDecimal : Nat → Nat → BitVec 32 := ofDecimalWith ofRat
+def sqrt : BitVec 32 → BitVec 32 := sqrtWith ofRat
 
 /-- IEEE 754 binary32 with round-to-nearest-even, on bit patterns. -/
 def rne : Binary32Ops (BitVec 32) where
@@ -284,6 +365,7 @@ def rne : Binary32Ops (BitVec 32) where
   add := add
   sub := sub
   ofU32 := ofU32
+  sqrt := sqrt
 
 /-! ## Exact operations -/
 
@@ -514,6 +596,32 @@ private def testInputs : List (BitVec 32) :=
     agrees mul Float32.mul x y && agrees div Float32.div x y
 #guard testInputs.all fun x =>
   ofU32 x == BitVec.ofNat 32 (UInt32.ofNat x.toNat).toFloat32.toBits.toNat
+
+-- Square root: the special values of IEEE 754 § 6.3 and § 7.2, exact squares, and agreement
+-- with the build machine's `sqrtf` (`Float32.sqrt`) on each test input and on 4096 further
+-- positive inputs, half of them subnormal. A test on these inputs, not a proof.
+#guard sqrt 0x00000000 = 0x00000000
+#guard sqrt 0x80000000 = 0x80000000
+#guard sqrt 0x7F800000 = 0x7F800000
+#guard sqrt 0xFF800000 = nan
+#guard sqrt 0xBF800000 = nan
+#guard sqrt 0x7FC00000 = nan
+#guard sqrt 0x40800000 = 0x40000000
+#guard sqrt 0x3F800000 = 0x3F800000
+#guard sqrt 0x40000000 = 0x3FB504F3
+#guard sqrt 0x00000001 = 0x1A3504F3
+#guard sqrt 0x7F7FFFFF = 0x5F7FFFFF
+#guard natSqrt 0 = 0 && natSqrt 1 = 1 && natSqrt 3 = 1 && natSqrt 4 = 2 && natSqrt 99 = 9
+#guard (List.range 2000).all fun n =>
+  natSqrt n * natSqrt n ≤ n && n < (natSqrt n + 1) * (natSqrt n + 1)
+private def agrees1 (x : BitVec 32) : Bool :=
+  let a := sqrt x
+  let b := BitVec.ofNat 32 (Float32.sqrt (Float32.ofBits (UInt32.ofNat x.toNat))).toBits.toNat
+  a == b || (isNaN a && isNaN b)
+#guard testInputs.all agrees1
+#guard (List.range 4096).all fun i =>
+  let h := (BitVec.ofNat 32 i * 0x9E3779B9) >>> 1
+  agrees1 (if i % 2 = 0 then h else h &&& 0x007FFFFF)
 
 -- The map of a random word to [0, 1), `(x >> 8) as f32 * 2^-24`: on the test inputs both
 -- operations are exact, so every rounding that keeps representable values gives the same bits
