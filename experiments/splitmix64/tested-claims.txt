@@ -1,0 +1,13 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that experiments/gpu-conformance/run-splitmix64.sh
+# observed (its committed record). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+record gpu ../gpu-conformance/records/splitmix64.json
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	equals the Python implementation on {check_vectors.py.count} states
+cpu_matches_reference	equals the reference on the {vectors_cpu.rs.count} vector states
+cpu_matches_reference	equals the native u64 implementation on the {vectors_cpu.rs.native} states of
+cpu_gpu_agreement	experiments/gpu-conformance/run-splitmix64.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/splitmix64.json (run of {gpu.date})
+cpu_gpu_agreement	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
+cpu_gpu_agreement	on the {gpu.splitmix64.vectors.states} states of `generate vectors` and {gpu.splitmix64.random.states} states of random words, every output word was equal to the CPU ({gpu.splitmix64.total.mismatched} mismatched words), and the emitted Rust equal to the native u64 implementation ({gpu.splitmix64.total.native_mismatched} mismatched words)

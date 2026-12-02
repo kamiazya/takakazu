@@ -28,6 +28,7 @@ import Evidentc.Ir.F32Indexed
 import Evidentc.Ir.F32IndexedLower
 import Evidentc.Ir.Rewrite
 import Evidentc.Ir.F32Rewrite
+import Evidentc.Ir.U64
 import Evidentc.Wesl.Package
 
 /-!
@@ -126,6 +127,12 @@ final public name is chosen). It holds what generators share regardless of their
   `Ir.F32Program.rewrite_eval`), composed with the checked lowerings
   (`Ir.F32Program.rewrite_toRust?_eval`, `Ir.F32Program.rewrite_toWgsl?_eval`); no rewrite
   that changes the rounding;
+* `Evidentc.Ir.U64`: `u64` values as pairs of `u32` words, a modelling pattern rather than a
+  type of the IR (the reasons are in the module): IR expressions for `^`, wrapping `+` with
+  carry, wrapping `*` (the upper word of a 32-bit product from 16-bit halves, as WGSL has no
+  32 × 32 → 64 product), shifts by constants and the halves, each proven to compute the
+  `BitVec 64` operation (`Ir.U64.Pair.eval_add`, `Ir.U64.Pair.eval_mul`, ...); a program built
+  from them is lowered by the lowerings above, whose theorems cover it unchanged;
 * `Evidentc.Ir.Indexed`: indexed programs (`Ir.IndexedProgram`), which update one array of
   words in place with `load` and `store` at index expressions, and loops over them; every index
   of a checked program is proven within the length of the array, from an interval computed
