@@ -26,6 +26,9 @@ heat = []
 # Builds the binary wave (src/bin/wave.rs), which compiles in the Rust function that
 # experiments/wave-grid generates into its out/ directory; run-wave.sh runs it.
 wave = []
+# Builds the binary splitmix64 (src/bin/splitmix64.rs), which compiles in the Rust function that
+# experiments/splitmix64 generates into its out/ directory; run-splitmix64.sh runs it.
+splitmix64 = []
 
 [[bin]]
 name = "rayleigh"
@@ -38,3 +41,7 @@ required-features = ["heat"]
 [[bin]]
 name = "wave"
 required-features = ["wave"]
+
+[[bin]]
+name = "splitmix64"
+required-features = ["splitmix64"]
