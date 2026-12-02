@@ -28,7 +28,7 @@ WGSL, was not taken, for these reasons:
   the IR (fresh names for the halves, a carry and the partial products of a product), where here
   it is a set of expressions whose proofs are about values only.
 * With native `u64` in Rust, the CPU and the GPU would compute through different operations
-  (one `wrapping_mul` against about twenty `u32` operations for a product), so a comparison of the two would
+  (one `wrapping_mul` against about thirty `u32` operations for a product: 9 products, 7 additions and 17 shifts in SplitMix64's `cost.json`), so a comparison of the two would
   compare two lowerings, each with its own proof and its own target semantics: a Rust AST with
   `u64` values, its printer and its cost would all be new. With pairs in both targets, the two
   functions are printed from the same program, and the existing lowering proofs cover both.
