@@ -4,8 +4,9 @@ import Evidentc
 /-!
 Generator. Code is produced by running `solveMul` on the author's relation, then `lower`,
 then the checked lowerings `rustFnOf` and `wgslFnOf`, which translate the f32 expression to
-an `f32` program of the shared IR and lower it with the shared checked lowerings to the
-Rust and WGSL ASTs, whose printers write the code; it is not written from a hand-written formula. The manifest
+an `f32` program of the shared IR, apply the exact rewrites of `Evidentc.Ir.F32Program.rewrite`
+(recorded in the member `rewrites` of the manifest), and lower it with the shared checked
+lowerings to the Rust and WGSL ASTs, whose printers write the code; it is not written from a hand-written formula. The manifest
 lists each claim with its status and evidence; `check` reports claims whose status does not
 satisfy the request; `cost` prints the static cost of the emitted functions
 (`Evidentc.Cost`), the member `cost` of the manifest, which check.sh compares with the
@@ -45,7 +46,15 @@ example := @DeriveRayleigh.sky_cpu_gpu
 example := @DeriveRayleigh.skyProgram_eq
 example := @DeriveRayleigh.sky_wgsl_error_shared
 example := @DeriveRayleigh.sky_cpu_gpu_shared
-example := @DeriveRayleigh.skyProgram_ofIr
+example := @DeriveRayleigh.skyEmitted_ofIr
+example := @DeriveRayleigh.skyProgram_rewrite
+example := @DeriveRayleigh.allowedEmitted_inlined
+example := @Binary32Real.Expr.allowed_subst
+example := @Evidentc.Ir.F32Program.rewrite_evalWith
+example := @Evidentc.Ir.F32Program.rewrite_eval
+example := @Evidentc.Ir.F32Program.rewrite_checked
+example := @Evidentc.Ir.F32Program.rewrite_toRust?_eval
+example := @Evidentc.Ir.F32Program.rewrite_toWgsl?_eval
 example := @Binary32Real.Expr.AllowedLet.subst
 example := @Evidentc.Ir.FExpr.pow_evalWith_powTree
 example := @Evidentc.Ir.FExpr.powTree_four
@@ -59,8 +68,10 @@ def claims : List Claim := [
     "the equivalence is false without λ^4 ≠ 0 (λ = 0, k = 0, β = 1)"⟩,
   ⟨"lowering_preserves_real_semantics", .proven, "DeriveRayleigh.sky_lower_real",
     "read over ℝ without rounding, the emitted expression equals k/λ^4 with λ = nm/1000, k = 0.00124062"⟩,
-  ⟨"ir_denotes_f32_expression_rne", .proven, "DeriveRayleigh.sky_ir_eval, Evidentc.Ir.FExpr.pow_evalWith_powTree",
-    "the f32 expression is translated to an f32 program of the shared IR (Evidentc.Ir.F32Program), whose semantics (Evidentc.Ir.F32Program.eval) is IEEE 754 binary32 with round-to-nearest-even on bit patterns (Evidentc.Binary32.rne); the program declares λ = wavelength_nm / 1000.0 once, as lambda_um, and computes λ^4 as the IR's power lambda_um ^ 4 (DeriveRayleigh.skyProgram_eq), which means the product tree (lambda_um * lambda_um) * (lambda_um * lambda_um), three roundings (Evidentc.Ir.FExpr.pow_evalWith_powTree, Evidentc.Ir.FExpr.powTree_four), and which both lowerings write out as that tree (Evidentc.Ir.FExpr.toRust_pow, Evidentc.Ir.FExpr.toWgsl_pow); on every input bit pattern it returns the f32 expression read in Evidentc.Binary32.rne, one rounding per literal and per operation, and the same value as computing λ at each use, since Binary32.rne is a function of its operands"⟩,
+  ⟨"ir_denotes_f32_expression_rne", .proven, "DeriveRayleigh.sky_ir_eval, Evidentc.Ir.FExpr.pow_evalWith_powTree, Evidentc.Ir.F32Program.rewrite_eval",
+    "the f32 expression is translated to an f32 program of the shared IR (Evidentc.Ir.F32Program), whose semantics (Evidentc.Ir.F32Program.eval) is IEEE 754 binary32 with round-to-nearest-even on bit patterns (Evidentc.Binary32.rne); the program declares λ = wavelength_nm / 1000.0 once, as lambda_um, and computes λ^4 as the IR's power lambda_um ^ 4 (DeriveRayleigh.skyProgram_eq), which means the product tree (lambda_um * lambda_um) * (lambda_um * lambda_um), three roundings (Evidentc.Ir.FExpr.pow_evalWith_powTree, Evidentc.Ir.FExpr.powTree_four); the code is lowered from that program after the exact rewrite of f32_rewrites_keep_bits, which computes the square lambda_um * lambda_um once, as cse_0, and the result as 0.00124062 / (cse_0 * cse_0); on every input bit pattern both programs return the f32 expression read in Evidentc.Binary32.rne, one rounding per literal and per operation of the expression, and the same value as computing λ and λ^2 at each use, since Binary32.rne is a function of its operands"⟩,
+  ⟨"f32_rewrites_keep_bits", .proven, "Evidentc.Ir.F32Program.rewrite_evalWith, Evidentc.Ir.F32Program.rewrite_eval, Evidentc.Ir.F32Program.rewrite_checked, DeriveRayleigh.skyProgram_rewrite",
+    "rayleigh is lowered from the IR program after the rewrites of Evidentc.Ir.F32Program.rewrite, listed in the member rewrites of this manifest: the power lambda_um ^ 4 written as its product tree, and its repeated square lambda_um * lambda_um computed once, as the f32 declaration cse_0 (DeriveRayleigh.skyProgram_rewrite); the rewritten program returns the same value as the original over every binary32 interface whose operations are functions of their operands, so the same bits in Evidentc.Binary32.rne on every input, NaN, infinities and signed zeros included (a NaN result is the model's single quiet NaN, so nothing is claimed about NaN payloads on a target); no rewrite that changes the rounding is applied. The static cost (member cost) has two f32 multiplications in place of three"⟩,
   ⟨"rust_ast_denotes_f32_expression", .proven, "DeriveRayleigh.rustFnOf_evalF32, Evidentc.Ir.F32Program.toRust?_eval",
     "lowered through the shared IR and its checked Rust lowering, for every binary32 interface ops (Evidentc.Binary32Ops, Evidentc.Binary32.rne included), the Rust AST's f32 semantics returns the f32 expression read over ops, on every input"⟩,
   ⟨"wgsl_ast_denotes_f32_expression", .proven, "DeriveRayleigh.wgslFnOf_evalF32, Evidentc.Ir.F32Program.toWgsl?_eval, Evidentc.Ir.F32Program.toWgsl?_noConstArith",
@@ -85,10 +96,10 @@ def claims : List Claim := [
     "the compiled Rust rayleigh on every f32 input from 1 to 10^6 (166994945 inputs) is finite and within the bound of bounded_numeric_error of k/λ^4 computed in f64 (plus 2^-49 for the f64 reference's own error); the largest observed relative error was 7.95·u on x86_64 Linux"⟩,
   ⟨"wgsl_error_model", .assumed, "WGSL specification (W3C CRD, 28 November 2026) § 3.5.2, § 15.7.2, § 15.7.4.1, § 15.7.6; the argument in DeriveRayleigh/ErrorBound.lean",
     "on normal values, every result that WGSL allows is in DeriveRayleigh.wgslAllowed: x * y is rounded up or down (within 2u·|t|, since both neighbours of a normal t are within one spacing ≤ 2^-23·|t|), x / y is within 2.5 ULP for |y| in [2^-126, 2^126] (within 5u·|t|), a decimal literal goes through AbstractFloat (binary64) and then f32, each step rounded up or down (within 2u + 2^-51), and an integer literal below 2^24 is kept. Reassociation and fusion (§ 15.7.5) are not modelled; the expression has no addition to fuse. Flushed subnormals do not arise on the domain, where every value is normal"⟩,
-  ⟨"wgsl_numeric_error_bound", .proven, "DeriveRayleigh.sky_wgsl_error, DeriveRayleigh.sky_wgsl_error_shared (with DeriveRayleigh.wgslAllowed_within, DeriveRayleigh.sky_wgsl_bound_le, Binary32Real.Expr.AllowedLet.subst, DeriveRayleigh.skyProgram_ofIr)",
-    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows for the expression, each operation occurrence choosing its result independently, is finite and within 33.0001·u (about 1.97e-6) relative of k/λ^4; so is every result of the generated code, which evaluates lambda_um = x / 1000.0 once and reads its one result at all four uses (sky_wgsl_error_shared: those results are among the former; its declaration and result are the IR program's, translated to Binary32Real.Expr, by skyProgram_ofIr). Whether sharing could make the bound smaller is not proven here; that it does not (one rounding of λ raised to the 4th power has the same extremes as four independent ones) is an observation, not a theorem. It applies to a WGSL implementation under wgsl_error_model and wgsl_f32_ast_semantics_scope (assumed)"⟩,
-  ⟨"cpu_gpu_agreement_model", .proven, "DeriveRayleigh.sky_cpu_gpu, DeriveRayleigh.sky_cpu_gpu_shared (with DeriveRayleigh.skyProgram_ofIr)",
-    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows, for the expression and for the generated code with lambda_um computed once, is within 43·u (about 2.56e-6) relative of the Evidentc.Binary32.rne result; this is the tolerance between the GPU (WGSL) and the CPU (Rust) under wgsl_error_model, wgsl_f32_ast_semantics_scope (evaluation in the order written, no reassociation of * and / under § 15.7.5) and rust_f32_is_ieee_binary32 (all assumed)"⟩,
+  ⟨"wgsl_numeric_error_bound", .proven, "DeriveRayleigh.sky_wgsl_error, DeriveRayleigh.sky_wgsl_error_shared (with DeriveRayleigh.wgslAllowed_within, DeriveRayleigh.sky_wgsl_bound_le, Binary32Real.Expr.AllowedLet.subst, Binary32Real.Expr.allowed_subst, DeriveRayleigh.allowedEmitted_inlined, DeriveRayleigh.skyEmitted_ofIr)",
+    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows for the expression, each operation occurrence choosing its result independently, is finite and within 33.0001·u (about 1.97e-6) relative of k/λ^4; so is every result of the generated code, which evaluates lambda_um = x / 1000.0 once and cse_0 = lambda_um * lambda_um once, and reads each one result at every use (sky_wgsl_error_shared: those results are among the former; its declarations and result are the rewritten IR program's, translated to Binary32Real.Expr, by skyEmitted_ofIr). Whether sharing could make the bound smaller is not proven here; that it does not (one rounding raised to a power has the same extremes as as many independent ones) is an observation, not a theorem. It applies to a WGSL implementation under wgsl_error_model and wgsl_f32_ast_semantics_scope (assumed)"⟩,
+  ⟨"cpu_gpu_agreement_model", .proven, "DeriveRayleigh.sky_cpu_gpu, DeriveRayleigh.sky_cpu_gpu_shared (with DeriveRayleigh.skyEmitted_ofIr)",
+    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows, for the expression and for the generated code with lambda_um and cse_0 each computed once, is within 43·u (about 2.56e-6) relative of the Evidentc.Binary32.rne result; this is the tolerance between the GPU (WGSL) and the CPU (Rust) under wgsl_error_model, wgsl_f32_ast_semantics_scope (evaluation in the order written, no reassociation of * and / under § 15.7.5) and rust_f32_is_ieee_binary32 (all assumed)"⟩,
   ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-rayleigh.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/rayleigh.json (run of 2026-12-02): the emitted WGSL on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with k changed to 0.00124063 fails",
     "tolerance 43·u (u = 2^-24, about 2.56e-6) relative to the CPU result, the bound of cpu_gpu_agreement_model: on every f32 input from 1 to 10^6 (166994945 inputs) the GPU result is finite and within it; all 166994945 results were bit-identical on this platform. Says nothing about other drivers or GPU hardware"⟩,
   ⟨"finite_on_positive_inputs", .refuted, "edge_cpu.rs (this experiment)",
@@ -105,7 +116,7 @@ counts in the scopes. -/
 def buildProfileClaims : List BuildProfileClaim := [
   { id := "powi_reference_bits_release", buildProfile := "release", status := .refuted,
     evidence := "reference_cpu.rs (this experiment), run by check.sh: rustc -C opt-level=3 (the optimisation level of Cargo's release profile), rustc 1.97.1 on x86_64 Linux",
-    scope := "the generated rayleigh returns the bits of the hand-written reference 0.00124062 / (x / 1000.0).powi(4): refuted in this build, where they differ at 455 of the 1000 wavelengths 1, 2, ..., 1000 nm written as constants (the optimiser evaluates the reference's powi of a constant at compile time, computing λ^4 in f64 and rounding it to f32, instead of rounding each of the three f32 products); they are the same on every f32 input from 1 to 10^6 (166994945 inputs) read at run time" },
+    scope := "the generated rayleigh returns the bits of the hand-written reference 0.00124062 / (x / 1000.0).powi(4): refuted in this build, where they differ at 455 of the 1000 wavelengths 1, 2, ..., 1000 nm written as constants (the optimiser evaluates the reference's powi of a constant at compile time, computing λ^4 in f64 and rounding it to f32, instead of rounding the f32 products λ·λ and (λ·λ)·(λ·λ)); they are the same on every f32 input from 1 to 10^6 (166994945 inputs) read at run time" },
   { id := "powi_reference_bits_debug", buildProfile := "debug", status := .tested,
     evidence := "reference_cpu.rs (this experiment), run by check.sh: rustc -C opt-level=0 -C debug-assertions=on -C overflow-checks=on (the optimisation and checks of Cargo's dev profile), rustc 1.97.1 on x86_64 Linux",
     scope := "the generated rayleigh returns the bits of the hand-written reference 0.00124062 / (x / 1000.0).powi(4) at the 1000 wavelengths 1, 2, ..., 1000 nm written as constants and on every f32 input from 1 to 10^6 (166994945 inputs) read at run time, in this build only; the standard library does not specify what powi computes" },
@@ -133,21 +144,24 @@ def generated : Except String FExpr := do
   let some f := lower skyBinding sol.value | throw "the derived formula cannot be lowered"
   pure f
 
-/-- The checked lowerings to the Rust and WGSL ASTs. -/
-def generatedAsts : Except String (Rust.F32FnDef × Wgsl.F32FnDef) := do
+/-- The checked lowerings to the Rust and WGSL ASTs, and the record of the rewrites applied
+to the IR program they are lowered from (`Evidentc.Ir.F32Program.rewrite`). -/
+def generatedAsts : Except String (Rust.F32FnDef × Wgsl.F32FnDef × Ir.Log) := do
   let f ← generated
   let some r := rustFnOf "rayleigh" "wavelength_nm" (some skyShared) f
     | throw "the f32 expression cannot be lowered to Rust"
   let some w := wgslFnOf "rayleigh" "wavelength_nm" (some skyShared) f
     | throw "the f32 expression cannot be lowered to WGSL"
-  pure (r, w)
+  let some p := irProgramOf "wavelength_nm" (some skyShared) f
+    | throw "the f32 expression cannot be translated to the IR"
+  pure (r, w, p.rewrite.2)
 
 /-- The static cost of the emitted functions (`Evidentc.Cost`), as the manifest member `cost` at
 nesting depth `depth`. -/
 def costMember (depth : Nat) (r : Rust.F32FnDef) (w : Wgsl.F32FnDef) : String :=
   Cost.manifestMember depth [Cost.ofRustF32 r] [Cost.ofWgslF32 w]
 
-def manifest (expr cost : String) : String :=
+def manifest (expr cost rewrites : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "sky rayleigh, sea level"),
     ("relation", Json.str "beta * lam^4 = k"),
@@ -158,15 +172,16 @@ def manifest (expr cost : String) : String :=
       ("discharged_by", Json.str "DeriveRayleigh.sky_nonzero from 0 < lam")] ++ "]"),
     ("lowering", Json.inlineObject [
       ("target", Json.str "f32"), ("lam", Json.str "wavelength_nm / 1000.0"),
-      ("k", Json.str "0.00124062"), ("pow4", Json.str "the IR power lambda_um ^ 4, the product tree (lambda_um * lambda_um) * (lambda_um * lambda_um)"),
-      ("shared", Json.str "lam computed once, as lambda_um; the squares are not shared"),
+      ("k", Json.str "0.00124062"), ("pow4", Json.str "the IR power lambda_um ^ 4, the product tree (lambda_um * lambda_um) * (lambda_um * lambda_um), whose square the exact rewrite computes once, as cse_0 (member rewrites)"),
+      ("shared", Json.str "lam computed once, as lambda_um; lam^2 computed once, as cse_0"),
       ("reassociation", Json.str "none")]),
     ("expression", Json.str expr),
     ("cost", cost),
+    ("rewrites", rewrites),
     ("claims", claimsJsonWithBuildProfiles 1 claims buildProfileClaims)]
 
 def main (args : List String) : IO UInt32 := do
-  let (r, w) ← match generatedAsts with
+  let (r, w, log) ← match generatedAsts with
     | .ok fs => pure fs
     | .error e => throw (IO.userError e)
   match args with
@@ -181,7 +196,8 @@ def main (args : List String) : IO UInt32 := do
   | ["wesl"] => IO.println w.print; pure 0
   | ["manifest"] =>
     let lets := r.lets.map fun (n, e) => s!"let {n}: f32 = {e.print}; "
-    IO.println (manifest (String.join lets ++ r.result.print) (costMember 1 r w)); pure 0
+    let rewrites := Ir.F32Program.rewritesMember 1 [("rayleigh", log)]
+    IO.println (manifest (String.join lets ++ r.result.print) (costMember 1 r w) rewrites); pure 0
   | ["cost"] => IO.println (costMember 0 r w); pure 0
   -- spec: claim=level,claim=level  (level: proven | tested)
   | ["check", spec] => runCheck (withBuildProfiles claims buildProfileClaims) spec

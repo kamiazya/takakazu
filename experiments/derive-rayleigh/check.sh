@@ -8,7 +8,9 @@
 # build cache, build the DeriveRayleigh library and the Binary32Real package it requires
 # (experiments/binary32-real; checks the proofs), axioms of the
 # theorems, code generation (rust, wesl, manifest), the static cost of the emitted function
-# against the committed cost.json (scripts/cost-check.py, with its negative control), rustc on the emitted Rust and naga on
+# against the committed cost.json (scripts/cost-check.py, with its negative control), the
+# record of the exact f32 rewrites against the declarations of the emitted code
+# (scripts/rewrites-check.py, with its negative control), rustc on the emitted Rust and naga on
 # the emitted WESL (through the shared checker), the same for an f32 example program of the
 # shared IR that uses every f32 construct (`generate f32-example`), the requirement checker
 # (`generate check`, and `generate f32-example check` for a control model with no error
@@ -108,8 +110,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 41 ]; then
-  echo "expected axiom reports for 41 theorems, got $reports" >&2
+if [ "$reports" -ne 49 ]; then
+  echo "expected axiom reports for 49 theorems, got $reports" >&2
   exit 1
 fi
 
@@ -125,6 +127,33 @@ done
 step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
 lake exe generate cost > out/cost.json
 python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json
+
+step "rewrites: the member rewrites of the manifest names the declarations of the emitted code"
+# The exact f32 rewrite (Evidentc.Ir.F32Program.rewrite) shares lambda_um * lambda_um as cse_0;
+# the record must name exactly the cse_ declarations of the emitted Rust and WGSL.
+python3 ../../scripts/rewrites-check.py out/manifest.json out/rayleigh.rs out/rayleigh.wesl
+grep -qF '"rayleigh": {"fold_constants": 0, "share_subexpression": 1, "bound": ["cse_0"], "rounding": "unchanged"}' \
+  out/manifest.json || { echo "out/manifest.json does not record the shared square of rayleigh" >&2; exit 1; }
+# Negative control: a manifest that records one shared subexpression fewer for rayleigh must
+# fail against the emitted code.
+python3 - out/manifest.json out/rewrites-teeth.json <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+r = m["rewrites"]["rayleigh"]
+assert r["bound"], "rayleigh has no shared subexpression"
+r["bound"].pop()
+r["share_subexpression"] -= 1
+json.dump(m, open(sys.argv[2], "w"), indent=2)
+PY
+if python3 ../../scripts/rewrites-check.py out/rewrites-teeth.json out/rayleigh.rs out/rayleigh.wesl \
+    > out/rewrites-teeth.log 2>&1; then
+  cat out/rewrites-teeth.log >&2
+  echo "rewrites-check.py accepted a manifest that records one shared subexpression fewer" >&2
+  exit 1
+fi
+grep -q 'the manifest records' out/rewrites-teeth.log \
+  || { cat out/rewrites-teeth.log >&2; echo "rewrites-check.py failed for another reason" >&2; exit 1; }
+echo "rewrites-check.py rejects a manifest with one shared subexpression fewer"
 
 step "rustc compiles the emitted Rust (shared checker, full library build)"
 bash "$checker" rust out out/rayleigh.rs

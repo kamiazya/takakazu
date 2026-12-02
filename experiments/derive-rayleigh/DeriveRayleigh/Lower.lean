@@ -8,7 +8,8 @@ Choices made here belong to the lowering stage, not to the author's relation:
 * `x ^ 4` is computed as `(x * x) * (x * x)` (square twice);
 * the binding of `λ` is computed once: the generated code declares it as `lambda_um` and
   every occurrence reads that declaration (`skyShared`, used by the emitter); the squares are
-  not shared;
+  not shared here (the exact rewrite of the shared IR, applied by the emitter, computes
+  `λ * λ` once, see `DeriveRayleigh.Emit`);
 * literals are decimals `m / 10 ^ e`, emitted as decimal text and rounded to f32 by the
   target compiler.
 

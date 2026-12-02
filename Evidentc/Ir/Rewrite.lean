@@ -43,9 +43,9 @@ The value is all that is preserved. The rewritten program is a different program
 declaration is added, and a result reads it; the cost measure of the printed functions
 (`Evidentc.Cost`) counts the operations that remain.
 
-What is not here: rewrites of `f32` programs (`x⁴` as `(x²)²`, Horner's form, division by a
-constant as a multiplication), which change the rounding of binary32 and need a statement of
-that change; rewrites of indexed programs, of loop bodies beyond folding, and of the in-place
+What is not here: rewrites of `f32` programs (`Evidentc.Ir.F32Rewrite` has those that keep
+every rounding; Horner's form and division by a constant as a multiplication change the
+rounding of binary32 and need a statement of that change); rewrites of indexed programs, of loop bodies beyond folding, and of the in-place
 lowering of a state update (`ArrayProgram.inPlaceChecked`, which the rewrite does not
 recheck).
 

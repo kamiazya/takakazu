@@ -35,7 +35,15 @@ import DeriveRayleigh
 #print axioms DeriveRayleigh.skyProgram_eq
 #print axioms DeriveRayleigh.sky_wgsl_error_shared
 #print axioms DeriveRayleigh.sky_cpu_gpu_shared
-#print axioms DeriveRayleigh.skyProgram_ofIr
+#print axioms DeriveRayleigh.skyEmitted_ofIr
+#print axioms DeriveRayleigh.skyProgram_rewrite
+#print axioms DeriveRayleigh.allowedEmitted_inlined
+#print axioms Binary32Real.Expr.allowed_subst
+#print axioms Evidentc.Ir.F32Program.rewrite_evalWith
+#print axioms Evidentc.Ir.F32Program.rewrite_eval
+#print axioms Evidentc.Ir.F32Program.rewrite_checked
+#print axioms Evidentc.Ir.F32Program.rewrite_toRust?_eval
+#print axioms Evidentc.Ir.F32Program.rewrite_toWgsl?_eval
 #print axioms Binary32Real.Expr.AllowedLet.subst
 #print axioms Evidentc.Ir.FExpr.pow_evalWith_powTree
 #print axioms Evidentc.Ir.FExpr.toRust_pow

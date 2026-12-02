@@ -1,0 +1,480 @@
+import Evidentc.Ir.Rewrite
+
+/-!
+# Rewrites of `f32` programs that keep every bit of the result
+
+A rewrite of an `F32Program` changes what is computed in binary32 unless it keeps every
+operation and its operands: reassociating `(a + b) + c` as `a + (b + c)`, or replacing
+`x / 3` by `x * (1/3)`, changes the rounding (see the negative controls at the end). The
+rewrite here keeps every rounding. It is proven to return the same value over every binary32
+interface (`Binary32Ops`) whose operations are functions of their operands
+(`F32Program.rewrite_evalWith`), so in the IR's semantics `Binary32.rne` it returns the same
+bits on every argument, NaN, infinities and signed zeros included (`F32Program.rewrite_eval`).
+A NaN result in `Binary32.rne` is the model's single quiet NaN `0x7FC00000`, so nothing is
+claimed about NaN payloads on a target:
+
+* **powers as their trees** (`FExpr.expandPow`): `x ^ n` with `n ≥ 1` already means the
+  product tree `FExpr.powTree x n` (`FExpr.pow_evalWith_powTree`), so it is replaced by that
+  tree, with the same products, each rounded once; this exposes its repeated factors, as
+  `x * x` twice in `x ^ 4 = (x * x) * (x * x)`. (`x ^ 0` is kept.)
+* **shared subexpressions** (`F32Program.share`): an expression `e` that occurs in the
+  result is computed once, by an `f32` declaration `t = e` appended to the declarations, and
+  every occurrence of `e` in the result reads `t`. The IR evaluates a declaration once and
+  every read sees that one value (`execFDecls`), and over every interface the operations are
+  functions, so a value computed once equals the value computed at each occurrence. It
+  applies only when the result does not mention `t` (`FExpr.mentions`, which counts the base
+  of every power, `x ^ 0` included, because the semantics looks it up) and contains `e`, so
+  that a result that had no value (because `e` has none) still has none
+  (`FExpr.evalWith_eq_none_of_contains`). The pass (`F32Program.shareAll`) takes the first,
+  outermost first, of the non-leaf subexpressions of the result that occur at least twice (so
+  an expression is tried before its own subexpressions), binds it to `shareName k` (`cse_0`,
+  `cse_1`, ..., as the `u32` pass does), and repeats. Unlike the `u32` pass, it does not sort
+  the candidates by size: `List.mergeSort` and `List.eraseDups` are defined by well-founded
+  recursion, and with them `decide` (Lean v4.19.0, also with `+kernel`) did not reduce the pass
+  on a concrete program; without them it does, so `decide` proves what the pass does to a
+  given program (as `skyProgram_rewrite` in `experiments/derive-rayleigh` does).
+
+`F32Program.rewrite` expands the powers of the result, then shares, keeping each sharing only
+when the program stays `F32Program.checked`; if nothing is shared, the program is returned
+unchanged, so the expansion alone is never applied. It returns the record of what it applied
+(`Log`, with no folded operations), which generators write into their manifests
+(`F32Program.rewritesMember`). Composed with the checked lowerings, the lowered functions
+return the value of the original program over every interface
+(`F32Program.rewrite_toRust?_eval`, `F32Program.rewrite_toWgsl?_eval`).
+
+Under an arithmetic that may round two occurrences of one operation differently, as WGSL
+may (it fixes no rounding direction), sharing removes that freedom: every read of `t` sees
+the one rounded value. Bounds proven for the expression with each occurrence rounded
+independently cover the shared program; `Binary32Real.Expr.AllowedLet.subst`
+(`experiments/binary32-real`) proves this for the error models used there.
+
+What is not here: rewrites that change the rounding (Horner's form, division by a constant as
+multiplication by its rounded reciprocal, reassociation), whose effect has to be stated as a
+change in the error bound over ℝ; constant folding of `f32` (a checked program has no `f32`
+operation whose operands are all literals, `FExpr.checked`); and the division by a power of
+two as a multiplication by its reciprocal, which is exact in binary32 but needs a lemma on
+`Binary32.roundMag` of scaled rationals that is not proven here.
+
+Searched before defining: the `u32` pass (`Evidentc.Ir.Rewrite`) is over `Expr`; its lemmas
+on `List.mapM` do not apply to a single `f32` result. Lean core v4.19.0 has no lemma on
+`List.lookup` past a binding of another key beyond its definition, which is unfolded below.
+
+This module depends on Lean core only.
+-/
+
+namespace Evidentc.Ir
+
+section F32Rewrite
+
+variable {F : Type} (ops : Binary32Ops F)
+
+/-! ## Powers as their trees -/
+
+/-- Every power `x ^ n` with `n ≥ 1` replaced by its product tree `FExpr.powTree x n`. -/
+def FExpr.expandPow : FExpr → FExpr
+  | .var n => .var n
+  | .lit m e => .lit m e
+  | .add a b => .add a.expandPow b.expandPow
+  | .sub a b => .sub a.expandPow b.expandPow
+  | .mul a b => .mul a.expandPow b.expandPow
+  | .div a b => .div a.expandPow b.expandPow
+  | .ofU32 a => .ofU32 a
+  | .pow x n => if 1 ≤ n then FExpr.powTree x n else .pow x n
+
+/-- Expanding the powers keeps the value over every interface, in every environment. -/
+theorem FExpr.evalWith_expandPow (env : Env) (fenv : List (String × F)) :
+    ∀ e : FExpr, e.expandPow.evalWith ops env fenv = e.evalWith ops env fenv
+  | .var _ | .lit _ _ | .ofU32 _ => rfl
+  | .add a b | .sub a b | .mul a b | .div a b => by
+    simp only [FExpr.expandPow, FExpr.evalWith, FExpr.evalWith_expandPow env fenv a,
+      FExpr.evalWith_expandPow env fenv b]
+  | .pow x n => by
+    simp only [FExpr.expandPow]
+    split
+    · next h => exact (FExpr.pow_evalWith_powTree ops env fenv x n h).symm
+    · rfl
+
+/-! ## Occurrences and replacement -/
+
+/-- The expression reads the `f32` name `n`: as a variable, or as the base of a power (also
+`x ^ 0`, whose value the semantics gives only when `x` is bound). -/
+def FExpr.mentions (n : String) : FExpr → Bool
+  | .var m | .pow m _ => m == n
+  | .lit _ _ | .ofU32 _ => false
+  | .add a b | .sub a b | .mul a b | .div a b => a.mentions n || b.mentions n
+
+/-- `r` is `e` or has `e` as a subexpression. -/
+def FExpr.contains (r e : FExpr) : Bool :=
+  match r with
+  | .add a b => .add a b == e || a.contains e || b.contains e
+  | .sub a b => .sub a b == e || a.contains e || b.contains e
+  | .mul a b => .mul a b == e || a.contains e || b.contains e
+  | .div a b => .div a b == e || a.contains e || b.contains e
+  | r => r == e
+
+/-- Every occurrence of `e` in an expression, outermost first, replaced by `x`. -/
+def FExpr.replace (r e x : FExpr) : FExpr :=
+  if r = e then x
+  else match r with
+    | .add a b => .add (a.replace e x) (b.replace e x)
+    | .sub a b => .sub (a.replace e x) (b.replace e x)
+    | .mul a b => .mul (a.replace e x) (b.replace e x)
+    | .div a b => .div (a.replace e x) (b.replace e x)
+    | r => r
+
+/-- The non-leaf subexpressions of an expression (the expression itself included), outermost
+first: operations, conversions and powers. -/
+def FExpr.subterms : FExpr → List FExpr
+  | .var _ | .lit _ _ => []
+  | .ofU32 a => [.ofU32 a]
+  | .pow x n => [.pow x n]
+  | .add a b => .add a b :: (a.subterms ++ b.subterms)
+  | .sub a b => .sub a b :: (a.subterms ++ b.subterms)
+  | .mul a b => .mul a b :: (a.subterms ++ b.subterms)
+  | .div a b => .div a b :: (a.subterms ++ b.subterms)
+
+theorem fenvLookup_cons_ne {α : Type} {n t : String} {v : α} {l : List (String × α)} (h : n ≠ t) :
+    ((t, v) :: l).lookup n = l.lookup n := by
+  have : (n == t) = false := by simp [h]
+  simp [List.lookup, this]
+
+/-- A binding of a name that the expression does not mention changes nothing. -/
+theorem FExpr.evalWith_cons_of_not_mentions {t : String} {v : F} (env : Env)
+    (fenv : List (String × F)) :
+    ∀ r : FExpr, r.mentions t = false → r.evalWith ops env ((t, v) :: fenv) = r.evalWith ops env fenv
+  | .var n, h | .pow n _, h => by
+    have hne : n ≠ t := fun h' => by simp [FExpr.mentions, h'] at h
+    simp only [FExpr.evalWith, fenvLookup_cons_ne hne]
+  | .lit _ _, _ | .ofU32 _, _ => rfl
+  | .add a b, h | .sub a b, h | .mul a b, h | .div a b, h => by
+    simp only [FExpr.mentions, Bool.or_eq_false_iff] at h
+    simp only [FExpr.evalWith, FExpr.evalWith_cons_of_not_mentions env fenv a h.1,
+      FExpr.evalWith_cons_of_not_mentions env fenv b h.2]
+
+/-- Where `e` has the value `v`, replacing `e` by a variable `t` bound to `v` keeps the value
+of an expression that does not mention `t`. -/
+theorem FExpr.evalWith_replace {e : FExpr} {t : String} {v : F} (env : Env)
+    (fenv : List (String × F)) (he : e.evalWith ops env fenv = some v) :
+    ∀ r : FExpr, r.mentions t = false →
+      (r.replace e (.var t)).evalWith ops env ((t, v) :: fenv) = r.evalWith ops env fenv := by
+  intro r
+  induction r with
+  | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb =>
+    intro hr
+    unfold FExpr.replace
+    split
+    · next h => rw [h, he]; simp [FExpr.evalWith, List.lookup]
+    · simp only [FExpr.mentions, Bool.or_eq_false_iff] at hr
+      simp only [FExpr.evalWith, iha hr.1, ihb hr.2]
+  | var n | lit n _ | ofU32 n | pow n _ =>
+    intro hr
+    unfold FExpr.replace
+    split
+    · next h => rw [h, he]; simp [FExpr.evalWith, List.lookup]
+    · exact FExpr.evalWith_cons_of_not_mentions ops env fenv _ hr
+
+/-- Where `e` has no value, neither has an expression that contains it: every operand of
+every operation is evaluated. -/
+theorem FExpr.evalWith_eq_none_of_contains {e : FExpr} {env : Env} {fenv : List (String × F)}
+    (he : e.evalWith ops env fenv = none) :
+    ∀ r : FExpr, r.contains e = true → r.evalWith ops env fenv = none := by
+  intro r
+  induction r with
+  | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb =>
+    intro hr
+    simp only [FExpr.contains, Bool.or_eq_true, beq_iff_eq] at hr
+    rcases hr with (h | h) | h
+    · rw [h, he]
+    · simp [FExpr.evalWith, iha h]
+    · cases a.evalWith ops env fenv <;> simp [FExpr.evalWith, ihb h, *]
+  | var n | lit n _ | ofU32 n | pow n _ =>
+    intro hr
+    simp only [FExpr.contains, beq_iff_eq] at hr
+    rw [hr, he]
+
+/-! ## Sharing a subexpression of the result -/
+
+/-- Running the declarations followed by one more. -/
+theorem execFDecls_append_one (env : Env) (t : String) (e : FExpr) :
+    ∀ (ds : List (String × FExpr)) (fenv : List (String × F)),
+      execFDecls ops env (ds ++ [(t, e)]) fenv =
+        (execFDecls ops env ds fenv).bind fun f => (e.evalWith ops env f).map fun v => (t, v) :: f
+  | [], fenv => by
+    simp only [List.nil_append, execFDecls, Option.some_bind]
+    cases e.evalWith ops env fenv <;> rfl
+  | (n, d) :: ds, fenv => by
+    simp only [List.cons_append, execFDecls]
+    cases d.evalWith ops env fenv with
+    | none => rfl
+    | some y => exact execFDecls_append_one env t e ds _
+
+/-- Declaring `t = e` after the declarations, then evaluating the result with `e` replaced by
+`t`, gives the value of the result, provided that it does not mention `t` and contains `e`. -/
+theorem execFDecls_share (env : Env) (e r : FExpr) (t : String) (ds : List (String × FExpr))
+    (fenv : List (String × F)) (hm : r.mentions t = false) (hc : r.contains e = true) :
+    (execFDecls ops env (ds ++ [(t, e)]) fenv).bind
+        (fun f => (r.replace e (.var t)).evalWith ops env f) =
+      (execFDecls ops env ds fenv).bind fun f => r.evalWith ops env f := by
+  rw [execFDecls_append_one]
+  cases execFDecls ops env ds fenv with
+  | none => rfl
+  | some f =>
+    simp only [Option.some_bind]
+    cases hv : e.evalWith ops env f with
+    | none => simp [FExpr.evalWith_eq_none_of_contains ops hv r hc]
+    | some v => simpa using FExpr.evalWith_replace ops env f hv r hm
+
+/-- `e` computed once, by an `f32` declaration `t = e` after the declarations, and read by
+the result in place of `e`, if the result does not mention `t` and contains `e`; the program
+unchanged otherwise. -/
+def F32Program.share (p : F32Program) (e : FExpr) (t : String) : F32Program :=
+  if !p.result.mentions t && p.result.contains e then
+    { p with decls := p.decls ++ [(t, e)], result := p.result.replace e (.var t) }
+  else p
+
+/-- The value of a program depends on its declarations and result only through
+`execFDecls` followed by the result. -/
+theorem F32Program.evalWith_congr (p q : F32Program) (hp : q.params = p.params)
+    (hb : q.body = p.body)
+    (h : ∀ env fenv, (execFDecls ops env q.decls fenv).bind (q.result.evalWith ops env) =
+      (execFDecls ops env p.decls fenv).bind (p.result.evalWith ops env))
+    (args : List (BitVec 32 ⊕ F)) : q.evalWith ops args = p.evalWith ops args := by
+  simp only [F32Program.evalWith, hp, hb]
+  split
+  · cases bindParams p.params args with
+    | none => rfl
+    | some ef =>
+      obtain ⟨env, fenv⟩ := ef
+      simp only [Option.bind_eq_bind, Option.some_bind]
+      cases execStmts env p.body with
+      | none => rfl
+      | some env' => exact h env' fenv
+  · rfl
+
+theorem F32Program.evalWith_share (p : F32Program) (e : FExpr) (t : String)
+    (args : List (BitVec 32 ⊕ F)) : (p.share e t).evalWith ops args = p.evalWith ops args := by
+  unfold F32Program.share
+  split
+  · next h =>
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+    exact F32Program.evalWith_congr ops p
+      { p with decls := p.decls ++ [(t, e)], result := p.result.replace e (.var t) } rfl rfl
+      (fun env fenv => execFDecls_share ops env e p.result t p.decls fenv h.1 h.2) args
+  · rfl
+
+/-- The non-leaf subexpressions of `r` that occur at least twice in it, outermost first (with
+repeats; the pass takes the first that it can share). -/
+def f32ShareCandidates (r : FExpr) : List FExpr :=
+  let all := r.subterms
+  all.filter fun e => 2 ≤ all.count e
+
+/-- Repeatedly share the first candidate whose sharing gives a checked program, binding the
+names `shareName k`, `shareName (k + 1)`, ...; at most `fuel` times. Returns the program and
+the names bound, in order. -/
+def F32Program.shareAll (p : F32Program) (k : Nat) : Nat → F32Program × List String
+  | 0 => (p, [])
+  | fuel + 1 =>
+    let t := shareName k
+    match (f32ShareCandidates p.result).find? (fun e => (p.share e t).checked && p.share e t != p) with
+    | some e =>
+      let r := (p.share e t).shareAll (k + 1) fuel
+      (r.1, t :: r.2)
+    | none => (p, [])
+
+theorem F32Program.evalWith_shareAll (args : List (BitVec 32 ⊕ F)) :
+    ∀ (fuel : Nat) (p : F32Program) (k : Nat),
+      (p.shareAll k fuel).1.evalWith ops args = p.evalWith ops args
+  | 0, _, _ => rfl
+  | fuel + 1, p, k => by
+    simp only [F32Program.shareAll]
+    split
+    · next e _ => rw [F32Program.evalWith_shareAll args fuel, F32Program.evalWith_share]
+    · rfl
+
+/-- When a sharing was applied, the program is checked: each one is kept only then. -/
+theorem F32Program.checked_shareAll :
+    ∀ (fuel : Nat) (p : F32Program) (k : Nat),
+      (p.shareAll k fuel).2 ≠ [] → (p.shareAll k fuel).1.checked = true
+  | 0, _, _, h => absurd rfl h
+  | fuel + 1, p, k, _ => by
+    simp only [F32Program.shareAll]
+    split
+    · next e he =>
+      have hc := List.find?_some he
+      simp only [Bool.and_eq_true] at hc
+      by_cases hn : ((p.share e (shareName k)).shareAll (k + 1) fuel).2 = []
+      · cases fuel with
+        | zero => exact hc.1
+        | succ fuel' =>
+          simp only [F32Program.shareAll] at hn ⊢
+          split
+          · next e' he' => simp [F32Program.shareAll, he'] at hn
+          · exact hc.1
+      · exact F32Program.checked_shareAll fuel _ _ hn
+    · next h => simp_all [F32Program.shareAll]
+
+/-! ## The rewrite and its record -/
+
+/-- The rewrite: the powers of the result expanded, then shared subexpressions (`shareAll`,
+bounded by the number of non-leaf subexpressions of the result, which each sharing
+decreases). If nothing is shared, the program unchanged and an empty record. -/
+def F32Program.rewrite (p : F32Program) : F32Program × Log :=
+  let q := { p with result := p.result.expandPow }
+  let r := q.shareAll 0 q.result.subterms.length
+  if r.2 = [] then (p, {}) else (r.1, ⟨0, r.2⟩)
+
+/-- **The rewritten program returns what the program returns**, over every binary32
+interface and on every list of arguments. -/
+theorem F32Program.rewrite_evalWith (p : F32Program) (args : List (BitVec 32 ⊕ F)) :
+    p.rewrite.1.evalWith ops args = p.evalWith ops args := by
+  simp only [F32Program.rewrite]
+  split
+  · rfl
+  · rw [F32Program.evalWith_shareAll]
+    exact F32Program.evalWith_congr ops p { p with result := p.result.expandPow } rfl rfl
+      (fun env fenv => by
+        cases execFDecls ops env p.decls fenv with
+        | none => rfl
+        | some f => exact FExpr.evalWith_expandPow ops env f p.result) args
+
+/-- **The rewrite keeps every bit**: in the IR's semantics, IEEE 754 binary32 with
+round-to-nearest-even (`Binary32.rne`), the rewritten program returns the same bits on every
+list of arguments, including NaN, infinities and signed zeros. NaN results are the model's
+single quiet NaN, so this says nothing about NaN payloads on a target. -/
+theorem F32Program.rewrite_eval (p : F32Program) (args : List (BitVec 32 ⊕ BitVec 32)) :
+    p.rewrite.1.eval args = p.eval args :=
+  F32Program.rewrite_evalWith Binary32.rne p args
+
+/-- A checked program stays checked. -/
+theorem F32Program.rewrite_checked (p : F32Program) (h : p.checked = true) :
+    p.rewrite.1.checked = true := by
+  simp only [F32Program.rewrite]
+  split
+  · exact h
+  · next hn => exact F32Program.checked_shareAll _ _ _ hn
+
+/-- Composed with the checked lowering: the Rust function lowered from the rewritten program
+returns what the original program returns, over every binary32 interface. -/
+theorem F32Program.rewrite_toRust?_eval (name : String) (p : F32Program) (f : Rust.F32FnDef)
+    (hf : p.rewrite.1.toRust? name = .ok f) (args : List (BitVec 32 ⊕ F)) :
+    f.evalF32 ops args = p.evalWith ops args := by
+  rw [Ir.F32Program.toRust?_eval ops name _ f hf, F32Program.rewrite_evalWith]
+
+/-- Composed with the checked lowering: the WGSL function lowered from the rewritten program
+returns what the original program returns, over every binary32 interface. -/
+theorem F32Program.rewrite_toWgsl?_eval (name : String) (p : F32Program) (f : Wgsl.F32FnDef)
+    (hf : p.rewrite.1.toWgsl? name = .ok f) (args : List (BitVec 32 ⊕ F)) :
+    f.evalF32 ops args = p.evalWith ops args := by
+  rw [Ir.F32Program.toWgsl?_eval ops name _ f hf, F32Program.rewrite_evalWith]
+
+end F32Rewrite
+
+/-- The record of one `f32` function as an inline object: as for `u32` (`Log.json`), and
+`rounding`, which is `unchanged` for every rewrite of this module. -/
+def F32Program.logJson (l : Log) : String :=
+  Json.inlineObject [("fold_constants", toString l.folded),
+    ("share_subexpression", toString l.shared.length),
+    ("bound", "[" ++ ", ".intercalate (l.shared.map Json.str) ++ "]"),
+    ("rounding", Json.str "unchanged")]
+
+/-- What the record of `f32` rewrites means, written into it. -/
+def F32Program.rewriteNote : String :=
+  "rewrites of f32 programs applied before lowering (Evidentc.Ir.F32Rewrite), proven to return the same value over every binary32 interface whose operations are functions of their operands, and so the same bits in IEEE 754 binary32 with round-to-nearest-even on every argument (Evidentc.Ir.F32Program.rewrite_evalWith, Evidentc.Ir.F32Program.rewrite_eval): rounding unchanged. share_subexpression: the subexpressions that occur more than once in the result, powers written as their product trees, computed once, by an f32 declaration of the names in bound; fold_constants is 0 (no f32 folding)"
+
+/-- The manifest member `rewrites` at nesting depth `depth` for `f32` functions: the note, then
+one line per function, in the order given. -/
+def F32Program.rewritesMember (depth : Nat) (fns : List (String × Log)) : String :=
+  Json.objectLines depth (("note", Json.str F32Program.rewriteNote) ::
+    fns.map fun (n, l) => (n, F32Program.logJson l))
+
+/-! ## Checks on small programs -/
+
+-- `w ^ 4` is `(w * w) * (w * w)`: the square is computed once, by `cse_0`.
+private def fourth : F32Program := ⟨[("w", .f32)], [], [], .div (.lit 1 0) (.pow "w" 4)⟩
+
+#guard fourth.rewrite =
+  (⟨[("w", .f32)], [], [("cse_0", .mul (.var "w") (.var "w"))],
+    .div (.lit 1 0) (.mul (.var "cse_0") (.var "cse_0"))⟩, ⟨0, ["cse_0"]⟩)
+#guard fourth.checked && fourth.rewrite.1.checked
+
+-- Nothing repeats in `w ^ 3 = (w * w) * w`: the program is left as it was, power included.
+private def cube : F32Program := ⟨[("w", .f32)], [], [], .pow "w" 3⟩
+
+#guard cube.rewrite = (cube, {})
+
+-- A repeated sum and a repeated conversion from `u32`: the sum, outermost, is shared.
+private def sums : F32Program :=
+  ⟨[("a", .u32), ("x", .f32), ("y", .f32)], [], [],
+    .mul (.add (.var "x") (.ofU32 (.var "a"))) (.sub (.add (.var "x") (.ofU32 (.var "a"))) (.var "y"))⟩
+
+#guard sums.rewrite.2 = ⟨0, ["cse_0"]⟩
+#guard sums.rewrite.1.decls = [("cse_0", .add (.var "x") (.ofU32 (.var "a")))]
+
+/-- Sample `f32` arguments: zeros of both signs, one, the smallest subnormal, the largest
+finite value, infinities, a NaN and a few ordinary values. -/
+private def sampleF32 : List (BitVec 32) :=
+  [0x00000000, 0x80000000, 0x3F800000, 0x00000001, 0x7F7FFFFF, 0x7F800000, 0xFF800000,
+    0x7FC00000, 0x3F8CCCCD, 0xC0490FDB, 0x1E3CE508]
+
+-- Same bits on the samples (a test of `rewrite_eval`, which is the proof for every argument).
+#guard sampleF32.all fun w => fourth.rewrite.1.eval [.inr w] = fourth.eval [.inr w]
+#guard [0, 1, 0xFFFFFFFF].all fun a => sampleF32.all fun x => sampleF32.all fun y =>
+  sums.rewrite.1.eval [.inl a, .inr x, .inr y] = sums.eval [.inl a, .inr x, .inr y]
+
+/-! ## Negative controls
+
+Rewrites that are not exact in binary32 change the bits on concrete arguments, so a sample
+of arguments tells them apart from the rewrite above. A test on samples is not a proof; the
+proofs are the theorems above. -/
+
+/-- On every sample, the rule returns the same bits as the program. -/
+def f32AgreesOn (rule : F32Program → F32Program) (p : F32Program)
+    (args : List (List (BitVec 32 ⊕ BitVec 32))) : Bool :=
+  args.all fun a => (rule p).eval a == p.eval a
+
+/-- Wrong: `(a + b) + c` reassociated to `a + (b + c)`. -/
+private def reassociate (p : F32Program) : F32Program :=
+  match p.result with
+  | .add (.add a b) c => { p with result := .add a (.add b c) }
+  | _ => p
+
+private def sum3 : F32Program :=
+  ⟨[("a", .f32), ("b", .f32), ("c", .f32)], [], [], .add (.add (.var "a") (.var "b")) (.var "c")⟩
+
+-- `(1 + 2^-24) + 2^-24 = 1` (each sum is a tie, rounded to the even `1`), but
+-- `1 + (2^-24 + 2^-24) = 1 + 2^-23`.
+#guard sum3.eval [.inr 0x3F800000, .inr 0x33800000, .inr 0x33800000] = some 0x3F800000
+#guard (reassociate sum3).eval [.inr 0x3F800000, .inr 0x33800000, .inr 0x33800000] =
+  some 0x3F800001
+#guard !f32AgreesOn reassociate sum3 [[.inr 0x3F800000, .inr 0x33800000, .inr 0x33800000]]
+#guard f32AgreesOn (·.rewrite.1) sum3 [[.inr 0x3F800000, .inr 0x33800000, .inr 0x33800000]]
+
+/-- Wrong: `x / 3` replaced by `x * 0.33333334`, the binary32 value nearest to `1/3`
+(`0x3EAAAAAB`), as if the reciprocal were exact. -/
+private def byReciprocal (p : F32Program) : F32Program :=
+  match p.result with
+  | .div a (.lit 3 0) => { p with result := .mul a (.lit 33333334 8) }
+  | _ => p
+
+private def third : F32Program := ⟨[("x", .f32)], [], [], .div (.var "x") (.lit 3 0)⟩
+
+#guard Binary32.ofDecimal 33333334 8 = 0x3EAAAAAB
+-- `5 / 3` rounds to `0x3FD55555`; `5 * 0x3EAAAAAB` rounds to `0x3FD55556`.
+#guard third.eval [.inr 0x40A00000] = some 0x3FD55555
+#guard (byReciprocal third).eval [.inr 0x40A00000] = some 0x3FD55556
+#guard !f32AgreesOn byReciprocal third [[.inr 0x40A00000]]
+#guard f32AgreesOn (·.rewrite.1) third [[.inr 0x40A00000]]
+
+/-- Wrong: sharing under a name that the result already reads. -/
+private def shareUnchecked (p : F32Program) (e : FExpr) (t : String) : F32Program :=
+  { p with decls := p.decls ++ [(t, e)], result := p.result.replace e (.var t) }
+
+private def taken : F32Program :=
+  ⟨[("w", .f32), ("cse_0", .f32)], [], [],
+    .add (.mul (.mul (.var "w") (.var "w")) (.var "cse_0")) (.mul (.var "w") (.var "w"))⟩
+
+#guard (shareUnchecked taken (.mul (.var "w") (.var "w")) "cse_0").eval [.inr 0x40000000, .inr 0x3F800000]
+  ≠ taken.eval [.inr 0x40000000, .inr 0x3F800000]
+#guard (taken.share (.mul (.var "w") (.var "w")) "cse_0") = taken
+
+end Evidentc.Ir

@@ -27,6 +27,7 @@ import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32Indexed
 import Evidentc.Ir.F32IndexedLower
 import Evidentc.Ir.Rewrite
+import Evidentc.Ir.F32Rewrite
 import Evidentc.Wesl.Package
 
 /-!
@@ -118,6 +119,13 @@ final public name is chosen). It holds what generators share regardless of their
   that the lowered functions return the value of the original program
   (`Ir.ArrayProgram.rewrite_toRust?_eval` and its siblings); with the record of what was
   applied, for the member `rewrites` of the manifests;
+* `Evidentc.Ir.F32Rewrite`: rewrites of `f32` programs before lowering, powers written as
+  their product trees and shared subexpressions computed once by an `f32` declaration, proven
+  to return the same value over every binary32 interface, and so the same bits in
+  `Binary32.rne` on every argument (`Ir.F32Program.rewrite_evalWith`,
+  `Ir.F32Program.rewrite_eval`), composed with the checked lowerings
+  (`Ir.F32Program.rewrite_toRust?_eval`, `Ir.F32Program.rewrite_toWgsl?_eval`); no rewrite
+  that changes the rounding;
 * `Evidentc.Ir.Indexed`: indexed programs (`Ir.IndexedProgram`), which update one array of
   words in place with `load` and `store` at index expressions, and loops over them; every index
   of a checked program is proven within the length of the array, from an interval computed
