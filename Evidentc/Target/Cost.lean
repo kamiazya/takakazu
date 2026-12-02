@@ -31,7 +31,7 @@ and the loops of the function in source order (outer before inner): for each, it
 (`for i in 0..Nu32` in Rust, `for (var i = 0u; i < Nu; i++)` in WGSL) are not counted as
 operations; the trip count stands for them.
 
-What is counted (`Op.key`): `u32` xor, shifts, rotation, wrapping `+` and `*` (in Rust the
+What is counted (`Op.key`): `u32` xor, and, or, shifts, rotation, wrapping `+` and `*` (in Rust the
 methods `wrapping_add` and `wrapping_mul`, in WGSL `+` and `*` on `u32`) and `%`; the
 comparisons `==` and `<` and the choice of one of two values (`select` in WGSL, an `if`
 expression in Rust); `f32` `+`, `-`, `*`, `/`, square root (`e.sqrt()` in Rust, `sqrt(e)`
@@ -62,7 +62,7 @@ namespace Evidentc.Cost
 
 /-- A kind of operation. -/
 inductive Op where
-  | xor | shl | shr | rotateLeft | addU32 | subU32 | mulU32 | divU32 | remU32
+  | xor | and | or | shl | shr | rotateLeft | addU32 | subU32 | mulU32 | divU32 | remU32
   | eq | lt | select
   | addF32 | subF32 | mulF32 | divF32 | sqrtF32 | truncF32
   | u32ToF32 | f32ToU32 | u32ToUsize | u32BitsToF32
@@ -71,13 +71,14 @@ inductive Op where
 
 /-- Every kind, in the order of the manifest. -/
 def Op.all : List Op :=
-  [.xor, .shl, .shr, .rotateLeft, .addU32, .subU32, .mulU32, .divU32, .remU32, .eq, .lt, .select,
-    .addF32, .subF32, .mulF32, .divF32, .sqrtF32, .truncF32, .u32ToF32, .f32ToU32, .u32ToUsize,
-    .u32BitsToF32, .load, .store]
+  [.xor, .and, .or, .shl, .shr, .rotateLeft, .addU32, .subU32, .mulU32, .divU32, .remU32, .eq, .lt,
+    .select, .addF32, .subF32, .mulF32, .divF32, .sqrtF32, .truncF32, .u32ToF32, .f32ToU32,
+    .u32ToUsize, .u32BitsToF32, .load, .store]
 
 /-- The name of the kind in the manifest. -/
 def Op.key : Op → String
-  | .xor => "u32.xor" | .shl => "u32.shl" | .shr => "u32.shr" | .rotateLeft => "u32.rotate_left"
+  | .xor => "u32.xor" | .and => "u32.and" | .or => "u32.or" | .shl => "u32.shl" | .shr => "u32.shr"
+  | .rotateLeft => "u32.rotate_left"
   | .addU32 => "u32.add" | .subU32 => "u32.sub" | .mulU32 => "u32.mul" | .divU32 => "u32.div"
   | .remU32 => "u32.rem" | .eq => "u32.eq" | .lt => "u32.lt" | .select => "select"
   | .addF32 => "f32.add" | .subF32 => "f32.sub" | .mulF32 => "f32.mul" | .divF32 => "f32.div"
@@ -111,7 +112,7 @@ def Tally.loop (d trips : Nat) (b : Tally) : Tally :=
 /-! ## Rust -/
 
 def rustBinOp : Rust.BinOp → Op
-  | .xor => .xor | .shl => .shl | .shr => .shr | .rem => .remU32
+  | .xor => .xor | .and => .and | .or => .or | .shl => .shl | .shr => .shr | .rem => .remU32
   | .add => .addF32 | .sub => .subF32 | .mul => .mulF32 | .div => .divF32
 
 def rustCmpOp : Rust.CmpOp → Op
@@ -179,7 +180,7 @@ end
 
 /-- A WGSL binary operator in an expression of type `f32` (`f32 = true`) or `u32`. -/
 def wgslBinOp (f32 : Bool) : Wgsl.BinOp → Op
-  | .xor => .xor | .shl => .shl | .shr => .shr | .rem => .remU32
+  | .xor => .xor | .and => .and | .or => .or | .shl => .shl | .shr => .shr | .rem => .remU32
   | .add => if f32 then .addF32 else .addU32
   | .sub => if f32 then .subF32 else .subU32
   | .mul => if f32 then .mulF32 else .mulU32

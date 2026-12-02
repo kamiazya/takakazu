@@ -35,6 +35,9 @@ length = []
 # Builds the binary exp (src/bin/exp.rs), which compiles in the Rust function that
 # experiments/exp-f32 generates into its out/ directory; run-exp.sh runs it.
 exp = []
+# Builds the binary byte_eq (src/bin/byte_eq.rs), which compiles in the Rust function that
+# experiments/swar-byte-eq generates into its out/ directory; run-byte-eq.sh runs it.
+byte-eq = []
 
 [[bin]]
 name = "rayleigh"
@@ -59,3 +62,7 @@ required-features = ["length"]
 [[bin]]
 name = "exp"
 required-features = ["exp"]
+
+[[bin]]
+name = "byte_eq"
+required-features = ["byte-eq"]

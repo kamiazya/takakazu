@@ -9,7 +9,7 @@ A typed target for generators that emit WGSL (or WESL that uses no WESL-only syn
 The AST covers two small subsets of WGSL. The `u32` subset: a function with one `u32`
 parameter and a `u32` result (`FnDef`), or with any number of `u32` parameters and a `u32`
 result (`U32FnDef`), function-scope `var` and `let` declarations with an initializer,
-assignments `x = e;`, the binary operators `^`, `<<`, `>>`, `+`, `*` and `%`, the built-in
+assignments `x = e;`, the binary operators `^`, `&`, `|`, `<<`, `>>`, `+`, `*` and `%`, the built-in
 function `select(f, t, a == b)` and `select(f, t, a < b)`, variables and `u32` literals such
 as `13u`, the loop `for (var i = 0u; i < Nu; i++) { ... }` with a literal count `N` and no
 `break`, and a final `return e;`. The `f32` subset: a function with
@@ -38,7 +38,11 @@ denotes `e`. What the semantics assumes about WGSL (from the WGSL specification,
 Candidate Recommendation Draft, 28 November 2026,
 <https://www.w3.org/TR/2026/CRD-WGSL-20261128/>, not proven here):
 
-* `a ^ b` on `u32` is bitwise exclusive or (§ 8.10 Bit Expressions);
+* `a ^ b`, `a & b` and `a | b` on `u32` are bitwise exclusive or, and and or (§ 8.10 Bit
+  Expressions). They cannot overflow, so they are given a value on const-expressions too.
+  The grammar does not let `^`, `&` and `|` be mixed without parentheses, and gives them only
+  unary expressions as right operands (`bitwise_expression`, § 8.19 Expression Grammar
+  Summary); the printer parenthesizes every operand that is a binary operation;
 * `a % b` on `u32` is the remainder of unsigned division when `b` is not `0` (§ 8.8
   Arithmetic Expressions: "the integer r such that e1 = q × e2 + r, where q is an integer and
   0 ≤ r < e2"). When `b` is `0`, it is a shader-creation error if `b` is a const-expression,
@@ -310,6 +314,10 @@ inductive Ty where
 
 inductive BinOp where
   | xor
+  /-- `&`, bitwise and on `u32`. -/
+  | and
+  /-- `|`, bitwise or on `u32`. -/
+  | or
   | shl
   | shr
   /-- `+`, on `u32` and on `f32`. -/
@@ -474,6 +482,8 @@ def Env.set : Env → String → BitVec 32 → Env
 
 def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .xor, a, b => some (a ^^^ b)
+  | .and, a, b => some (a &&& b)
+  | .or, a, b => some (a ||| b)
   | .shl, a, b => if b.toNat < 32 then some (a <<< b.toNat) else none
   | .shr, a, b => if b.toNat < 32 then some (a >>> b.toNat) else none
   | .add, a, b => some (a + b)
@@ -746,6 +756,8 @@ def blockEndTemplate : String := "}"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
+  | .and => "&"
+  | .or => "|"
   | .shl => "<<"
   | .shr => ">>"
   | .add => "+"
@@ -768,7 +780,7 @@ def Ty.literalSuffix : Ty → String
   | .u32 => "u"
   | .f32 => "f"
 
-def allBinOps : List BinOp := [.xor, .shl, .shr, .add, .sub, .mul, .div, .rem]
+def allBinOps : List BinOp := [.xor, .and, .or, .shl, .shr, .add, .sub, .mul, .div, .rem]
 example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide
 def allCmpOps : List CmpOp := [.eq, .lt]
 example : ∀ o : CmpOp, o ∈ allCmpOps := by intro o; cases o <;> decide
@@ -971,6 +983,9 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (InPlaceFnDef.mk "f" "state" ["state"] [] [.var "state"]).run [5] = none
 #guard (InPlaceFnDef.mk "f" "state" ["a"] [.varDecl "a" (.var "a")] [.var "a"]).run [5] = none
 #guard (InPlaceFnDef.mk "f" "state" ["a"] [] [.bin .add (.lit 1) (.lit 2)]).noConstArith = false
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .or (.bin .and (.var "a") (.var "b")) (.lit 1))).eval
+  [6, 3] = some 3
+#guard (Expr.bin .or (.bin .and (.var "a") (.var "b")) (.lit 1)).print = "(a & b) | 1u"
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 7] = some 2
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 0] = none
 #guard (U32FnDef.mk "f" ["a"] [] (.bin .rem (.lit 7) (.lit 4))).eval [0] = some 3

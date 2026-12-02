@@ -1,0 +1,14 @@
+name = "swar-byte-eq"
+defaultTargets = ["SwarByteEq", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "SwarByteEq"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

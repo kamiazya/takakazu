@@ -9,8 +9,8 @@ A typed target for generators that emit Rust. The AST covers two small subsets o
 The `u32` subset: a function with one `u32` parameter and a `u32` result (`FnDef`), or
 with any number of `u32` parameters and a `u32` result (`U32FnDef`), `let mut` and `let`
 bindings,
-assignments `x = e` and compound assignments such as `x ^= e`, the binary operators `^`,
-`<<`, `>>` and `%`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
+assignments `x = e` and compound assignments such as `x ^= e`, the binary operators `^`, `&`,
+`|`, `<<`, `>>` and `%`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
 `a.rotate_left(b)`, the `if` expression `if a == b { t } else { f }` and
 `if a < b { t } else { f }`, variables and integer literals, the loop
 `for i in 0..Nu32 { ... }` with a literal count `N` and no `break`, and a tail expression.
@@ -39,7 +39,8 @@ The `f32` constructs (`+`, `-`, `*`, `/` as binary operators, decimal literals,
 value; `(e)` denotes `e`. What the semantics assumes about Rust (from the Rust reference and the
 documentation of the standard library, not proven here):
 
-* `a ^ b` on `u32` is bitwise xor;
+* `a ^ b`, `a & b` and `a | b` on `u32` are bitwise xor, and and or (Arithmetic and Logical
+  Binary Operators);
 * `a % b` on `u32` is the remainder of unsigned division when `b` is not `0`. When `b` is
   `0`, Rust panics ("attempt to calculate the remainder with a divisor of zero"), whatever
   the overflow checks, and rustc rejects a constant divisor of `0` (the deny-by-default
@@ -206,6 +207,10 @@ inductive Ty where
 
 inductive BinOp where
   | xor
+  /-- `&`, bitwise and on `u32`. -/
+  | and
+  /-- `|`, bitwise or on `u32`. -/
+  | or
   | shl
   | shr
   /-- `+`, given a value on `f32` only. -/
@@ -389,6 +394,8 @@ def Env.set : Env → String → BitVec 32 → Env
 
 def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .xor, a, b => some (a ^^^ b)
+  | .and, a, b => some (a &&& b)
+  | .or, a, b => some (a ||| b)
   | .shl, a, b => if b.toNat < 32 then some (a <<< b.toNat) else none
   | .shr, a, b => if b.toNat < 32 then some (a >>> b.toNat) else none
   | .rem, a, b => if b = 0 then none else some (a % b)
@@ -615,6 +622,8 @@ def blockEndTemplate : String := "}"
 
 def BinOp.token : BinOp → String
   | .xor => "^"
+  | .and => "&"
+  | .or => "|"
   | .shl => "<<"
   | .shr => ">>"
   | .add => "+"
@@ -636,7 +645,7 @@ def Ty.token : Ty → String
   | .u32 => "u32"
   | .f32 => "f32"
 
-def allBinOps : List BinOp := [.xor, .shl, .shr, .add, .sub, .mul, .div, .rem]
+def allBinOps : List BinOp := [.xor, .and, .or, .shl, .shr, .add, .sub, .mul, .div, .rem]
 example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide
 def allCmpOps : List CmpOp := [.eq, .lt]
 example : ∀ o : CmpOp, o ∈ allCmpOps := by intro o; cases o <;> decide
@@ -802,6 +811,9 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (U32FnDef.mk "f" ["a"] [] (.method .rotateLeft (.var "a") (.lit 32))).eval [3] = none
 #guard (U32FnDef.mk "f" ["a"] [] (.method .wrappingAdd (.lit 5) (.var "a"))).eval [3] = none
 #guard (U32FnDef.mk "f" ["a", "b"] [.assign "a" (.var "b")] (.var "a")).eval [1, 2] = none
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .or (.bin .and (.var "a") (.var "b")) (.lit 1))).eval
+  [6, 3] = some 3
+#guard (Expr.bin .or (.bin .and (.var "a") (.var "b")) (.lit 1)).print = "(a & b) | 1u32"
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 7] = some 2
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 0] = none
 #guard (Expr.bin .rem (.var "r") (.ifElse .eq (.var "b") (.lit 0) (.lit 1) (.var "b"))).print =
