@@ -12,12 +12,13 @@ lowered function returns what the original program returns:
 
 * **constant folding** (`Expr.fold`): an operation whose operands are all literals (after
   folding them) is replaced by the literal of its value, computed with the IR's own
-  operations: `^`, `<<`, `>>`, wrapping `+` and `*`, rotation, `%` (where `a % 0 = a`, as in
-  the IR) and `select`. Only operations whose operands are all literals are folded, so every
-  operand that has no value still has none: `Expr.eval_fold` holds in every environment,
-  without any assumption. Statements are folded too, including loop bodies
-  (`execStmts_foldStmts`). In a checked program, shifts, rotations, `+` and `*` already read
-  a variable on the left (`hasVar`), so only `^`, `%` and `select` can be folded there.
+  operations: `^`, `&`, `|`, the complement, `<<`, `>>`, wrapping `+` and `*`, rotation, `%`
+  (where `a % 0 = a`, as in the IR) and `select`. Only operations whose operands are all
+  literals are folded, so every operand that has no value still has none: `Expr.eval_fold`
+  holds in every environment, without any assumption. Statements are folded too, including
+  loop bodies (`execStmts_foldStmts`). In a checked program, shifts, rotations, `+` and `*`
+  already read a variable on the left (`hasVar`), so only `^`, `&`, `|`, the complement, `%`
+  and `select` can be folded there.
   Folding can make an unchecked program checked (`a % (3 ^ 0)` becomes `a % 3`); the value
   is the IR's either way, and the generators check the rewritten program.
 * **shared subexpressions** (`ArrayProgram.share`): an expression `e` that occurs in the
@@ -133,6 +134,9 @@ def Expr.fold : Expr → Expr
   | .var n => .var n
   | .lit v => .lit v
   | .xor a b => fold2 (· ^^^ ·) .xor a.fold b.fold
+  | .and a b => fold2 (· &&& ·) .and a.fold b.fold
+  | .or a b => fold2 (· ||| ·) .or a.fold b.fold
+  | .not a => fold1 (~~~ ·) .not a.fold
   | .shl a k => fold1 (· <<< k) (.shl · k) a.fold
   | .shr a k => fold1 (· >>> k) (.shr · k) a.fold
   | .add a b => fold2 (· + ·) .add a.fold b.fold
@@ -167,6 +171,17 @@ theorem Expr.eval_fold (env : Env) : ∀ e : Expr, e.fold.eval env = e.eval env
     rw [Expr.fold, fold2_eval _ _ _ _ _ fun x y hx hy => by
       simp [Expr.eval, Expr.eval_of_asLit hx, Expr.eval_of_asLit hy]]
     simp only [Expr.eval, Expr.eval_fold env a, Expr.eval_fold env b]
+  | .and a b => by
+    rw [Expr.fold, fold2_eval _ _ _ _ _ fun x y hx hy => by
+      simp [Expr.eval, Expr.eval_of_asLit hx, Expr.eval_of_asLit hy]]
+    simp only [Expr.eval, Expr.eval_fold env a, Expr.eval_fold env b]
+  | .or a b => by
+    rw [Expr.fold, fold2_eval _ _ _ _ _ fun x y hx hy => by
+      simp [Expr.eval, Expr.eval_of_asLit hx, Expr.eval_of_asLit hy]]
+    simp only [Expr.eval, Expr.eval_fold env a, Expr.eval_fold env b]
+  | .not a => by
+    rw [Expr.fold, fold1_eval _ _ _ _ fun x hx => by simp [Expr.eval, Expr.eval_of_asLit hx]]
+    simp only [Expr.eval, Expr.eval_fold env a]
   | .shl a k => by
     rw [Expr.fold, fold1_eval _ _ _ _ fun x hx => by simp [Expr.eval, Expr.eval_of_asLit hx]]
     simp only [Expr.eval, Expr.eval_fold env a]
@@ -209,6 +224,9 @@ first. -/
 def Expr.subterms : Expr → List Expr
   | .var _ | .lit _ => []
   | .xor a b => .xor a b :: (a.subterms ++ b.subterms)
+  | .and a b => .and a b :: (a.subterms ++ b.subterms)
+  | .or a b => .or a b :: (a.subterms ++ b.subterms)
+  | .not a => .not a :: a.subterms
   | .shl a k => .shl a k :: a.subterms
   | .shr a k => .shr a k :: a.subterms
   | .add a b => .add a b :: (a.subterms ++ b.subterms)
@@ -275,6 +293,9 @@ def Expr.contains (r e : Expr) : Bool :=
   | .var n => .var n == e
   | .lit v => .lit v == e
   | .xor a b => .xor a b == e || a.contains e || b.contains e
+  | .and a b => .and a b == e || a.contains e || b.contains e
+  | .or a b => .or a b == e || a.contains e || b.contains e
+  | .not a => .not a == e || a.contains e
   | .shl a k => .shl a k == e || a.contains e
   | .shr a k => .shr a k == e || a.contains e
   | .add a b => .add a b == e || a.contains e || b.contains e
@@ -290,6 +311,9 @@ def Expr.replace (r e x : Expr) : Expr :=
   | .var n => if .var n = e then x else .var n
   | .lit v => if .lit v = e then x else .lit v
   | .xor a b => if .xor a b = e then x else .xor (a.replace e x) (b.replace e x)
+  | .and a b => if .and a b = e then x else .and (a.replace e x) (b.replace e x)
+  | .or a b => if .or a b = e then x else .or (a.replace e x) (b.replace e x)
+  | .not a => if .not a = e then x else .not (a.replace e x)
   | .shl a k => if .shl a k = e then x else .shl (a.replace e x) k
   | .shr a k => if .shr a k = e then x else .shr (a.replace e x) k
   | .add a b => if .add a b = e then x else .add (a.replace e x) (b.replace e x)
@@ -307,10 +331,10 @@ theorem Expr.eval_cons_of_not_reads {t : String} {mu : Bool} {v : BitVec 32} (en
     have hne : t ≠ n := fun h' => by simp [Expr.reads, h'] at h
     simp [Expr.eval, Env.lookup, hne]
   | .lit _, _ => rfl
-  | .xor a b, h | .add a b, h | .mul a b, h | .rem a b, h => by
+  | .xor a b, h | .and a b, h | .or a b, h | .add a b, h | .mul a b, h | .rem a b, h => by
     simp only [Expr.reads, Bool.or_eq_false_iff] at h
     simp only [Expr.eval, Expr.eval_cons_of_not_reads env a h.1, Expr.eval_cons_of_not_reads env b h.2]
-  | .shl a _, h | .shr a _, h | .rotl a _, h => by
+  | .not a, h | .shl a _, h | .shr a _, h | .rotl a _, h => by
     simp only [Expr.reads] at h
     simp only [Expr.eval, Expr.eval_cons_of_not_reads env a h]
   | .select _ a b t' f, h => by
@@ -346,6 +370,24 @@ theorem Expr.eval_replace {e : Expr} {t : String} {v : BitVec 32} (env : Env) (m
     · next h => exact Expr.eval_replace_hit mu he h
     · simp only [Expr.reads, Bool.or_eq_false_iff] at hr
       simp only [Expr.eval, Expr.eval_replace env mu he a hr.1, Expr.eval_replace env mu he b hr.2]
+  | .and a b, hr => by
+    simp only [Expr.replace]
+    split
+    · next h => exact Expr.eval_replace_hit mu he h
+    · simp only [Expr.reads, Bool.or_eq_false_iff] at hr
+      simp only [Expr.eval, Expr.eval_replace env mu he a hr.1, Expr.eval_replace env mu he b hr.2]
+  | .or a b, hr => by
+    simp only [Expr.replace]
+    split
+    · next h => exact Expr.eval_replace_hit mu he h
+    · simp only [Expr.reads, Bool.or_eq_false_iff] at hr
+      simp only [Expr.eval, Expr.eval_replace env mu he a hr.1, Expr.eval_replace env mu he b hr.2]
+  | .not a, hr => by
+    simp only [Expr.replace]
+    split
+    · next h => exact Expr.eval_replace_hit mu he h
+    · simp only [Expr.reads] at hr
+      simp only [Expr.eval, Expr.eval_replace env mu he a hr]
   | .add a b, hr => by
     simp only [Expr.replace]
     split
@@ -398,13 +440,13 @@ theorem Expr.eval_eq_none_of_contains {e : Expr} {env : Env} (he : e.eval env = 
   | .var n, hr | .lit n, hr => by
     simp only [Expr.contains, beq_iff_eq] at hr
     rw [hr, he]
-  | .xor a b, hr | .add a b, hr | .mul a b, hr | .rem a b, hr => by
+  | .xor a b, hr | .and a b, hr | .or a b, hr | .add a b, hr | .mul a b, hr | .rem a b, hr => by
     simp only [Expr.contains, Bool.or_eq_true, beq_iff_eq] at hr
     rcases hr with (h | h) | h
     · rw [h, he]
     · simp [Expr.eval, Expr.eval_eq_none_of_contains he a h]
     · cases a.eval env <;> simp [Expr.eval, Expr.eval_eq_none_of_contains he b h, *]
-  | .shl a k, hr | .shr a k, hr | .rotl a k, hr => by
+  | .not a, hr | .shl a _, hr | .shr a _, hr | .rotl a _, hr => by
     simp only [Expr.contains, Bool.or_eq_true, beq_iff_eq] at hr
     rcases hr with h | h
     · rw [h, he]
@@ -438,14 +480,14 @@ theorem Expr.eval_replace_of_lookup {e : Expr} {t : String} {v : BitVec 32} {env
     split
     · next h => rw [h, he]; exact ht
     · rfl
-  | .xor a b, hr | .add a b, hr | .mul a b, hr | .rem a b, hr => by
+  | .xor a b, hr | .and a b, hr | .or a b, hr | .add a b, hr | .mul a b, hr | .rem a b, hr => by
     simp only [Expr.replace]
     split
     · next h => rw [h, he]; exact ht
     · simp only [Expr.reads, Bool.or_eq_false_iff] at hr
       simp only [Expr.eval, Expr.eval_replace_of_lookup hl ht he a hr.1,
         Expr.eval_replace_of_lookup hl ht he b hr.2]
-  | .shl a k, hr | .shr a k, hr | .rotl a k, hr => by
+  | .not a, hr | .shl a _, hr | .shr a _, hr | .rotl a _, hr => by
     simp only [Expr.replace]
     split
     · next h => rw [h, he]; exact ht
@@ -922,6 +964,8 @@ def Log.manifestMember (depth : Nat) (fns : List (String × Log)) : String :=
 
 -- Folding: an operation of literals becomes a literal, and nothing else changes.
 #guard (Expr.xor (.var "a") (.xor (.lit 5) (.lit 3))).fold = .xor (.var "a") (.lit 6)
+#guard (Expr.and (.var "a") (.or (.lit 5) (.not (.lit 0xFFFFFFF0)))).fold =
+  .and (.var "a") (.lit 0xF)
 #guard (Expr.select .lt (.lit 1) (.lit 2) (.lit 7) (.lit 9)).fold = .lit 7
 #guard (Expr.rem (.var "a") (.lit 0)).fold = .rem (.var "a") (.lit 0)
 #guard (Expr.xor (.var "a") (.var "a")).fold = .xor (.var "a") (.var "a")

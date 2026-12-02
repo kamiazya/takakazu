@@ -8,7 +8,8 @@ import Evidentc.Target.Loop
 A program has named `u32` parameters, a body of statements and a result expression. A
 statement declares a new mutable variable (`decl`), assigns to one (`assign`), or runs a
 list of statements a constant number of times (`loop`, see below). An
-expression is a variable, a 32-bit literal, `a ^ b`, `a << k` or `a >> k` (logical), the
+expression is a variable, a 32-bit literal, the bitwise `a ^ b`, `a & b`, `a | b` and the
+complement `not a`, `a << k` or `a >> k` (logical), the
 wrapping sum `a + b` and product `a * b` (modulo `2^32`), `a` rotated left by `k`, where the
 shift and rotation amount `k` is a constant, the remainder `a % b` of unsigned division by a
 divisor that is proven non-zero (`Expr.nonZero`), or `select op a b t f`, which is `t` if
@@ -16,8 +17,8 @@ the unsigned comparison `a op b` (`==` or `<`, `CmpOp`) holds and `f` otherwise.
 `select` evaluates all four operands and has no branch: it is a value chosen by a
 comparison, which is how a fallback taken on a condition is written. There are no
 branches, and the only loop is the constant-bound `loop`.
-Masking and bit tests are written with shifts: `(x << k) >> k` keeps the low `32 - k`
-bits, and `(x << j) >> 31` is bit `31 - j`.
+Masks and bit tests are written with `&`, `|` and `not`, or with shifts: `(x << k) >> k` keeps
+the low `32 - k` bits, and `(x << j) >> 31` is bit `31 - j`.
 
 The semantics is `BitVec 32`, with an environment like the one of the target ASTs
 (`Evidentc.Rust.Env`, `Evidentc.Wgsl.Env`): a list of bindings (name, whether it is
@@ -125,6 +126,13 @@ inductive Expr where
   | var (name : String)
   | lit (v : BitVec 32)
   | xor (a b : Expr)
+  /-- `a & b`, bitwise and. -/
+  | and (a b : Expr)
+  /-- `a | b`, bitwise or. -/
+  | or (a b : Expr)
+  /-- The bitwise complement of `a` (`!a` in Rust, `~a` in WGSL); the lowerings write it as
+  `a ^ 0xFFFFFFFF` (`Ir.not_eq_xor_allOnes`). -/
+  | not (a : Expr)
   /-- `a << k` -/
   | shl (a : Expr) (k : Nat)
   /-- `a >> k`, the logical (unsigned) right shift. -/
@@ -210,6 +218,9 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .var n => (env.lookup n).map (·.2)
   | .lit v => some v
   | .xor a b => do pure ((← a.eval env) ^^^ (← b.eval env))
+  | .and a b => do pure ((← a.eval env) &&& (← b.eval env))
+  | .or a b => do pure ((← a.eval env) ||| (← b.eval env))
+  | .not a => do pure (~~~(← a.eval env))
   | .shl a k => do pure ((← a.eval env) <<< k)
   | .shr a k => do pure ((← a.eval env) >>> k)
   | .add a b => do pure ((← a.eval env) + (← b.eval env))
@@ -284,8 +295,8 @@ a literal (see `Evidentc.Rust`). -/
 def Expr.hasVar : Expr → Bool
   | .var _ => true
   | .lit _ => false
-  | .xor a b | .add a b | .mul a b | .rem a b => a.hasVar || b.hasVar
-  | .shl a _ | .shr a _ | .rotl a _ => a.hasVar
+  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b => a.hasVar || b.hasVar
+  | .not a | .shl a _ | .shr a _ | .rotl a _ => a.hasVar
   | .select _ _ _ t f => t.hasVar || f.hasVar
 
 /-- The expression is non-zero wherever it has a value (`Expr.nonZero_eval`): a literal other
@@ -359,7 +370,8 @@ limits"), which `-D warnings` makes an error, reports it (rustc 1.97.1); the `se
 second value. -/
 def Expr.checked : Expr → Bool
   | .var _ | .lit _ => true
-  | .xor a b => a.checked && b.checked
+  | .xor a b | .and a b | .or a b => a.checked && b.checked
+  | .not a => a.checked
   | .shl a k | .shr a k => decide (k < 32) && a.hasVar && a.checked
   | .add a b | .mul a b => a.hasVar && a.checked && b.checked
   | .rotl a k => decide (0 < k) && decide (k < 32) && a.hasVar && a.checked
@@ -417,8 +429,8 @@ it in the body.
 def Expr.reads (n : String) : Expr → Bool
   | .var m => m == n
   | .lit _ => false
-  | .xor a b | .add a b | .mul a b | .rem a b => a.reads n || b.reads n
-  | .shl a _ | .shr a _ | .rotl a _ => a.reads n
+  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b => a.reads n || b.reads n
+  | .not a | .shl a _ | .shr a _ | .rotl a _ => a.reads n
   | .select _ a b t f => a.reads n || b.reads n || t.reads n || f.reads n
 
 mutual
@@ -503,8 +515,9 @@ ones (`decl`) that no counter (or load, in an indexed program) of the same name 
 def Expr.within (vars : List String) : Expr → Bool
   | .var n => vars.contains n
   | .lit _ => true
-  | .xor a b | .add a b | .mul a b | .rem a b => a.within vars && b.within vars
-  | .shl a _ | .shr a _ | .rotl a _ => a.within vars
+  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b =>
+    a.within vars && b.within vars
+  | .not a | .shl a _ | .shr a _ | .rotl a _ => a.within vars
   | .select _ a b t f => a.within vars && b.within vars && t.within vars && f.within vars
 
 mutual
@@ -579,7 +592,8 @@ theorem Expr.nonZero_eval (env : Env) :
         simp only [Expr.eval, Option.some.injEq] at hy
         subst hy
         simpa [CmpOp.apply] using hc
-  | .var _, _, h, _ | .xor _ _, _, h, _ | .shl _ _, _, h, _ | .shr _ _, _, h, _
+  | .var _, _, h, _ | .xor _ _, _, h, _ | .and _ _, _, h, _ | .or _ _, _, h, _
+  | .not _, _, h, _ | .shl _ _, _, h, _ | .shr _ _, _, h, _
   | .add _ _, _, h, _ | .mul _ _, _, h, _ | .rotl _ _, _, h, _ | .rem _ _, _, h, _ => by
     simp [Expr.nonZero] at h
 
@@ -588,6 +602,12 @@ proofs. -/
 theorem shiftAmount (k : Nat) (h : k < 32) : (BitVec.ofNat 32 k).toNat = k := by
   rw [BitVec.toNat_ofNat]
   exact Nat.mod_eq_of_lt (Nat.lt_trans h (by decide))
+
+/-- The complement is the xor with the literal `0xFFFFFFFF`, which is how both lowerings write
+`Expr.not` (`BitVec.xor_allOnes` of Lean core). -/
+theorem not_eq_xor_allOnes (x : BitVec 32) : ~~~x = x ^^^ 0xFFFFFFFF := by
+  have h : (0xFFFFFFFF : BitVec 32) = BitVec.allOnes 32 := by decide
+  rw [h, BitVec.xor_allOnes]
 
 /-- A rotation left by `k < 32` is the xor of the two shifts that WGSL writes it with: the
 bits of `x <<< k` and of `x >>> (32 - k)` do not overlap. -/
@@ -605,6 +625,12 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
 #guard (Program.mk ["a", "b"] [.decl "y" (.var "a"), .assign "y" (.xor (.var "y") (.var "b"))]
   (.var "y")).eval [5, 3] = some 6
 #guard (Program.mk ["a"] [.assign "a" (.var "a")] (.var "a")).eval [5] = none
+-- Bitwise and, or and complement, on literals too (no rule on their operands).
+#guard (Program.mk ["a", "b"] [] (.and (.var "a") (.var "b"))).eval [0xF0F0, 0xFF00] = some 0xF000
+#guard (Program.mk ["a", "b"] [] (.or (.var "a") (.var "b"))).eval [0xF0F0, 0xFF00] = some 0xFFF0
+#guard (Program.mk ["a"] [] (.not (.var "a"))).eval [0x0000FFFF] = some 0xFFFF0000
+#guard (Program.mk ["a"] [] (.or (.and (.lit 6) (.lit 3)) (.not (.var "a")))).checked
+#guard (Program.mk ["a"] [] (.and (.var "a") (.shl (.lit 1) 3))).checked = false
 #guard (Program.mk ["a", "a"] [] (.var "a")).eval [5, 3] = none
 #guard (Program.mk ["a"] [] (.shl (.var "a") 32)).checked = false
 #guard (Program.mk ["a"] [] (.shl (.lit 1) 3)).checked = false

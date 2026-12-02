@@ -76,9 +76,9 @@ theorem Env.vals_set : ∀ {r e : Env}, r.vals = e.vals → ∀ (n : String) (w 
 theorem Expr.eval_vals {r e : Env} (h : r.vals = e.vals) : ∀ x : Expr, x.eval r = x.eval e
   | .var n => Env.lookup_vals h n
   | .lit _ => rfl
-  | .xor a b | .add a b | .mul a b | .rem a b => by
+  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b => by
     simp only [Expr.eval, a.eval_vals h, b.eval_vals h]
-  | .shl a _ | .shr a _ | .rotl a _ => by simp only [Expr.eval, a.eval_vals h]
+  | .not a | .shl a _ | .shr a _ | .rotl a _ => by simp only [Expr.eval, a.eval_vals h]
   | .select _ a b t f => by
     simp only [Expr.eval, a.eval_vals h, b.eval_vals h, t.eval_vals h, f.eval_vals h]
 

@@ -18,7 +18,8 @@ pub fn NAME(p1: u32, p2: u32) -> u32 {
 }
 ```
 
-`^`, `<<`, `>>` and `%` map to the same Rust operator, `+` and `*` to the method calls
+`^`, `&`, `|`, `<<`, `>>` and `%` map to the same Rust operator, the complement `not a` to
+`a ^ 4294967295u32` (`Ir.not_eq_xor_allOnes`), `+` and `*` to the method calls
 `a.wrapping_add(b)` and `a.wrapping_mul(b)`, a rotation to `a.rotate_left(k)`, a literal
 to its value, and a shift or rotation amount `k` to the integer literal `k`; `select op a b
 t f` maps to the `if` expression `if a op b { t } else { f }`, and `loop i n body` to
@@ -107,6 +108,9 @@ def Ir.Expr.toRust : Ir.Expr → Rust.Expr
   | .var n => .var n
   | .lit v => .lit v.toNat
   | .xor a b => .bin .xor a.toRust b.toRust
+  | .and a b => .bin .and a.toRust b.toRust
+  | .or a b => .bin .or a.toRust b.toRust
+  | .not a => .bin .xor a.toRust (.lit 0xFFFFFFFF)
   | .shl a k => .bin .shl a.toRust (.lit k)
   | .shr a k => .bin .shr a.toRust (.lit k)
   | .add a b => .method .wrappingAdd a.toRust b.toRust
@@ -157,11 +161,11 @@ theorem Ir.set_toRust (env : Rust.Env) (n : String) (w : BitVec 32) :
 
 theorem Ir.Expr.hasVar_toRust : ∀ e : Ir.Expr, e.toRust.hasVar = e.hasVar
   | .var _ | .lit _ => rfl
-  | .xor a b | .add a b | .mul a b | .rem a b => by
+  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b => by
     simp only [Ir.Expr.toRust, Rust.Expr.hasVar, Ir.Expr.hasVar, a.hasVar_toRust, b.hasVar_toRust]
   | .select _ _ _ t f => by
     simp only [Ir.Expr.toRust, Rust.Expr.hasVar, Ir.Expr.hasVar, t.hasVar_toRust, f.hasVar_toRust]
-  | .shl a _ | .shr a _ | .rotl a _ => by
+  | .not a | .shl a _ | .shr a _ | .rotl a _ => by
     simp only [Ir.Expr.toRust, Rust.Expr.hasVar, Ir.Expr.hasVar, a.hasVar_toRust, Bool.or_false]
 
 theorem Ir.Expr.toRust_eval (env : Ir.Env) :
@@ -174,6 +178,16 @@ theorem Ir.Expr.toRust_eval (env : Ir.Env) :
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
     simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.toRust_eval env h.1,
       b.toRust_eval env h.2, Rust.BinOp.apply]
+    rfl
+  | .and a b, h | .or a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.toRust_eval env h.1,
+      b.toRust_eval env h.2, Rust.BinOp.apply]
+    rfl
+  | .not a, h => by
+    simp only [Ir.Expr.checked] at h
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.toRust_eval env h,
+      Rust.BinOp.apply, Ir.not_eq_xor_allOnes]
     rfl
   | .shl a k, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
@@ -779,5 +793,15 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
   (.select .eq (.var "t") (.lit 0xFFFFFFFF) (.add (.var "u") (.var "a")) (.var "a"))).toRust "f").print =
   "pub fn f(a: u32) -> u32 {\n    let t = 4294967295u32;\n    let u = 5u32;\n" ++
   "    if t == 4294967295u32 { u.wrapping_add(a) } else { a }\n}"
+
+
+-- `&` and `|` print as themselves, the complement as `^` with all ones; every operand that is a
+-- binary operation is parenthesized, which WGSL requires when `&`, `|` and `^` are mixed.
+#guard ((Ir.Program.mk ["a", "b"] []
+  (.or (.and (.var "a") (.var "b")) (.not (.or (.var "a") (.lit 255))))).toRust "f").print =
+  "pub fn f(a: u32, b: u32) -> u32 {\n    (a & b) | ((a | 255u32) ^ 4294967295u32)\n}"
+#guard ((Ir.Program.mk ["a", "b"] []
+  (.or (.and (.var "a") (.var "b")) (.not (.or (.var "a") (.lit 255))))).toRust "f").eval
+  [0xF0F0F0F0, 0x0FF00FF0] = some 0x0FFF0FF0
 
 end Evidentc

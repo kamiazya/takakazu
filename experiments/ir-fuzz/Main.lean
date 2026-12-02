@@ -68,7 +68,7 @@ def leafE (vars : List String) : G Expr := do
 partial def genExpr (vars : List String) : Nat → G Expr
   | 0 => leafE vars
   | d + 1 => do
-    let k := (← next) % 12
+    let k := (← next) % 15
     let a ← genExpr vars d
     let b ← genExpr vars d
     let c ← genExpr vars d
@@ -89,6 +89,9 @@ partial def genExpr (vars : List String) : Nat → G Expr
     | 6 => .mul a b
     | 7 => .rotl a (r % 31 + 1)
     | 8 => .rem a divisor
+    | 9 => .and a b
+    | 10 => .or a b
+    | 11 => .not a
     | _ => .select op a b c e
 
 def declPool : List String := ["x", "y", "t", "a", "s"]

@@ -29,7 +29,9 @@ The form keeps what decides the meaning of the function and drops the rest:
   `(index (var S) (lit I))` in Rust (`S[I]`) and `(index (deref (var S)) (lit u32 I))` in
   WGSL (`(*S)[Iu]`), and the last statement `(assign_deref S E)` (`*S = E;`), which stores
   an array;
-* an expression: `(var N)`, `(bin OP A B)` with `OP` one of `xor shl shr add sub mul div rem`,
+* an expression: `(var N)`, `(bin OP A B)` with `OP` one of
+  `xor and or shl shr add sub mul div rem` (`printer-check` does not parse `&` or `|` yet, so a
+  crate kernel that uses `and` or `or` fails its check until it does),
   a choice between two values on a comparison, `(if (cmp OP A B) T F)` in Rust
   (`if A OP B { T } else { F }`) and `(select (cmp OP A B) T F)` in WGSL
   (`select(F, T, A OP B)`), with `OP` one of `eq lt` and `T` the value when the comparison
@@ -53,12 +55,12 @@ namespace EvidentKernels.Canonical
 open Evidentc
 
 def binOp : Rust.BinOp → String
-  | .xor => "xor" | .shl => "shl" | .shr => "shr" | .add => "add" | .sub => "sub" | .mul => "mul"
-  | .div => "div" | .rem => "rem"
+  | .xor => "xor" | .and => "and" | .or => "or" | .shl => "shl" | .shr => "shr" | .add => "add"
+  | .sub => "sub" | .mul => "mul" | .div => "div" | .rem => "rem"
 
 def wgslBinOp : Wgsl.BinOp → String
-  | .xor => "xor" | .shl => "shl" | .shr => "shr" | .add => "add" | .sub => "sub" | .mul => "mul"
-  | .div => "div" | .rem => "rem"
+  | .xor => "xor" | .and => "and" | .or => "or" | .shl => "shl" | .shr => "shr" | .add => "add"
+  | .sub => "sub" | .mul => "mul" | .div => "div" | .rem => "rem"
 
 def rustCmpOp : Rust.CmpOp → String
   | .eq => "eq" | .lt => "lt"
