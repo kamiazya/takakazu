@@ -1,6 +1,8 @@
 import Binary32Real.Basic
 import Binary32Real.Full
 import Binary32Real.Sqrt
+import Binary32Real.Convert
+import Binary32Real.Exp
 import Binary32Real.Expr
 import Binary32Real.Interval
 import Binary32Real.Ir

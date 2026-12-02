@@ -1,6 +1,6 @@
 # Square root, transcendental functions and `f64` in the IR
 
-The `f32` IR of evidentc (`Evidentc/Ir.lean`) gives every operation one meaning: IEEE 754 binary32 with round-to-nearest-even, on bit patterns (`Evidentc.Binary32.rne`). Rust and WGSL promise different things for the functions that numerical models need beyond `+`, `-`, `*` and `/`. This document records, for each function, what each target promises, and decides how the IR provides it:
+The `f32` IR of evidentc (`Evidentc/Ir.lean`) gives every operation one meaning: IEEE 754 binary32 with round-to-nearest-even, on bit patterns (`Evidentc.Binary32.rne`); an operation whose targets disagree on some inputs has no value there. Rust and WGSL promise different things for the functions that numerical models need beyond `+`, `-`, `*` and `/`. This document records, for each function, what each target promises, and decides how the IR provides it:
 
 - **(a) platform function:** lower to the target's own function, and state the accuracy the target promises as an assumed claim;
 - **(b) approximation as IR:** emit a polynomial or rational approximation built from the IR's own operations, with a proven error bound;
@@ -10,8 +10,8 @@ The `f32` IR of evidentc (`Evidentc/Ir.lean`) gives every operation one meaning:
 
 Both were read for this document, and the descriptions below are paraphrases, not quotations.
 
-- **WGSL:** W3C Candidate Recommendation Draft of 28 November 2026, <https://www.w3.org/TR/2026/CRD-WGSL-20261128/>. Sections used: § 6.2.1 Abstract Numeric Types, § 6.2.4 Floating Point Types, § 15.7.2 Differences from IEEE-754, § 15.7.3 Floating Point Rounding and Overflow, § 15.7.4 Floating Point Accuracy and § 15.7.4.1 Accuracy of Concrete Floating Point Expressions (the accuracy table), § 15.7.5 Reassociation and Fusion, § 15.7.7 Domains of Floating Point Expressions and Built-in Functions, and the built-in functions § 17.5.4 `asin`, § 17.5.11 `cos`, § 17.5.23 `exp`, § 17.5.32 `fma`, § 17.5.36 `inverseSqrt`, § 17.5.46 `pow`, § 17.5.55 `sin` and § 17.5.58 `sqrt`.
-- **Rust:** the documentation of the primitive types `f32` and `f64` in the standard library of Rust 1.97.1, <https://doc.rust-lang.org/1.97.1/std/primitive.f32.html> and <https://doc.rust-lang.org/1.97.1/std/primitive.f64.html>: for each method, the section *Precision* or *Unspecified precision*.
+- **WGSL:** W3C Candidate Recommendation Draft of 28 November 2026, <https://www.w3.org/TR/2026/CRD-WGSL-20261128/>. Sections used: § 6.2.1 Abstract Numeric Types, § 6.2.4 Floating Point Types, § 8.10 Bit Expressions, § 14.4.4 Internal Layout of Values, § 15.7.2 Differences from IEEE-754, § 15.7.3 Floating Point Rounding and Overflow, § 15.7.4 Floating Point Accuracy and § 15.7.4.1 Accuracy of Concrete Floating Point Expressions (the accuracy table), § 15.7.5 Reassociation and Fusion, § 15.7.6 Floating Point Conversion, § 15.7.7 Domains of Floating Point Expressions and Built-in Functions, the value constructor § 17.1.2.16 `u32`, the bit reinterpretation § 17.2.1 `bitcast`, and the built-in functions § 17.5.4 `asin`, § 17.5.11 `cos`, § 17.5.23 `exp`, § 17.5.32 `fma`, § 17.5.36 `inverseSqrt`, § 17.5.46 `pow`, § 17.5.52 `round`, § 17.5.55 `sin`, § 17.5.58 `sqrt` and § 17.5.63 `trunc`.
+- **Rust:** the documentation of the primitive types `f32` and `f64` in the standard library of Rust 1.97.1, <https://doc.rust-lang.org/1.97.1/std/primitive.f32.html> and <https://doc.rust-lang.org/1.97.1/std/primitive.f64.html>: for each method, the section *Precision* or *Unspecified precision*, and the methods `trunc`, `round`, `round_ties_even` and `from_bits`; and the Rust reference of Rust 1.97.1, Operator expressions, Numeric cast (`expr.as.numeric.float-as-int`), <https://doc.rust-lang.org/1.97.1/reference/expressions/operator-expr.html>.
 
 ## What the targets promise
 
@@ -46,11 +46,29 @@ In Rust, every function below except `sqrt` carries the same note: its precision
 - **Check:** the operand of a square root must read a variable (`Evidentc.Ir.FExpr.checked`). In WGSL `sqrt` of a literal is a const-expression, evaluated before the shader runs; in Rust a method call on a float literal of unknown type does not compile.
 - **Example:** `experiments/vector-length`, the length `√(x² + y²)`, with a proven bound of `(2u + u²)` relative on `2^-62 ≤ |x|, |y| ≤ 2^62` and a GPU tolerance derived by hand from the WGSL accuracy table.
 
+### Operations for argument reduction: truncation, conversion to `u32`, bit cast
+
+A reduction needs an integer near a real number, that integer as an `f32` value, and a power of two built from it. The IR has three operations for this, each defined in the binary32 model only where both targets compute the model's value, so that a program that uses one outside that domain has no value, rather than a value that holds on one target only.
+
+| Operation | IR and model | Rust | WGSL |
+|---|---|---|---|
+| Integer part, toward zero | `FExpr.trunc`; `Binary32.trunc`: `x` for `±∞`, a NaN for a NaN, otherwise `⌊|x|⌋` with the sign of `x` (IEEE 754 roundToIntegralTowardZero). Exact: no rounding. | `e.trunc()`: the integer part, truncated toward zero; *this function always returns the precise result*. | `trunc(e)` (§ 17.5.63): the nearest whole number whose magnitude is at most that of `e`; correctly rounded (§ 15.7.4.1), so exact. |
+| Conversion to `u32` | `FWord.ofF32`; `Binary32.toU32`: `⌊x⌋` for a finite `0 ≤ x < 2^32` (`-0` included), `0` for a finite `x < 0`, **no value** for a NaN, an infinity or `x ≥ 2^32`. | `x as u32` rounds toward zero, gives `0` for a NaN, and saturates: `x ≥ 2^32`, `+∞` included, gives `4294967295`, and `x < 0` gives `0` (reference, Numeric cast). | `u32(x)` rounds toward zero (§ 17.1.2.16); a NaN gives an indeterminate value; a value out of range gives the value nearest to its truncation that is also an `f32` value, so `x ≥ 2^32` gives `4294967040` (§ 15.7.6); under the Finite Math Assumption an infinity may be assumed away (§ 15.7.2). |
+| Bit cast `u32` to `f32` | `FExpr.ofBits` of a word `w`; `Binary32.ofBits`: `w` when it is the pattern of a normal number, **no value** otherwise. A word is the conversion of an `f32` variable, shifted left by constants below 32. | `f32::from_bits(w)`: identical to `transmute::<u32, f32>`, with a caveat on the signalling bit of a NaN only. | `bitcast<f32>(w)` (§ 17.2.1) reinterprets the bits of `w` (an `f32` is binary32, § 14.4.4); its result may be flushed to zero when subnormal (§ 15.7.2), and an infinity or a NaN may be an indeterminate value (§ 15.7.2). |
+
+- **Rounding of the conversion:** toward zero, which is what both conversions do. Rounding to nearest is written `trunc(t)` or `u32(t)` of `t = y + 1/2` (or of `y` plus a larger half-integer, so that `t` is positive). The IR does not take `round`: Rust's `f32::round` rounds a tie away from zero, while WGSL's `round` (§ 17.5.52) rounds a tie to even, which is Rust's `round_ties_even`; one IR operation would need two lowerings with different names. The conversion to `i32` is not added, since an exponent bias makes the reduction's integer positive.
+- **Domains:** the conversion has a value on the finite values below `2^32`, where Rust's and WGSL's results coincide; from `2^32` up Rust gives `4294967295` and WGSL `4294967040`, and at a NaN Rust gives `0` and WGSL an indeterminate value. The bit cast has a value on normal patterns, where neither flushing nor the finite math assumption applies. Where the targets differ, the IR's program has no value (`none`), and the Rust and WGSL AST semantics give none either, so the lowering theorems (`Evidentc.Ir.FWord.toRust_evalWord`, `Evidentc.Ir.FWord.toWgsl_evalWord`, and through them `Evidentc.Ir.F32Program.toRust_evalF32` and `Evidentc.Ir.F32Program.toWgsl_evalF32`) state equality over every binary32 interface. A model that uses these operations proves that its arguments stay in the domain, as the bound of `exp` below does.
+- **Checks:** the operand of `trunc` reads a variable (a method call on a float literal is rejected by rustc, and `trunc` of a literal is a WGSL const-expression); a shift amount is below 32 (`FWord.checked`; rustc's `arithmetic_overflow` lint and WGSL § 8.10 reject larger constant amounts).
+- **Tested, not proven:** that the model's `trunc` and `toU32` have the bits of the build machine's `floorf`, `ceilf` and float to `u32` conversion (`#guard` tests of `Evidentc/Target/Binary32.lean`), and of Rust's `f32::trunc` and `as u32` (`experiments/exp-f32`).
+- **Cost kinds:** `f32.trunc`, `f32_to_u32` and `u32_bits_to_f32` (`Evidentc/Target/Cost.lean`).
+
 ### `exp`: (b), an approximation as IR
 
 - **Why not (a):** Rust promises nothing, so the CPU side would rest on an unstated accuracy and need not give the same bits twice. WGSL's `3 + 2·|x|` ULP grows with `|x|`, to about 180 ULP at the largest finite results.
 - **Why (b):** a range reduction `x = k·ln 2 + r`, a polynomial in `r` and a scaling by `2^k` are ordinary operations, so the error has a proven bound and the CPU result has fixed bits.
-- **Needs:** rounding to an integer (`round` or `floor`), a conversion from `f32` to an integer, and building `2^k` from its exponent bits. Until the IR has these, `exp` is left out (c).
+- **Program:** `Evidentc.Ir.Exp.program`, on `|x| ≤ 87`: `t = x·log₂e + 127.5`, `k = trunc(t) - 127`, `r = (x - k·ln2Hi) - k·ln2Lo` with `ln2Hi = 22713/2^15` (so that `k·ln2Hi` is exact for `|k| ≤ 126`, a Cody–Waite split), the Taylor polynomial of degree 7 of `e^r` in Horner's form, and `p · bitcast<f32>(u32(t) << 23)`, which scales by `2^k`. The interval keeps `k + 127` between `1` and `253`, so `2^k` and `e^x` are normal numbers.
+- **Bound:** for every finite `x` with `|x| ≤ 87`, the program returns a finite `z` with `|z - e^x| ≤ 6·u·e^x`, `u = 2^-24`, against mathlib's `Real.exp` (`Binary32Real.exp_f32_error`, in `experiments/binary32-real`). The proof covers the reduction (the exactness of `trunc(t) - 127` and of `k·ln2Hi` for each of the 253 values of `k`, decided by the kernel), the rounding of the remaining operations, the Taylor remainder (`Real.exp_bound`) and the rounding of the coefficients; no part of it is assumed.
+- **On the GPU:** WGSL may round each operation up or down and may reassociate `(x - k·ln2Hi) - k·ln2Lo` (§ 15.7.5), which would lose the exactness of the reduction; a tolerance of `17·u` against the CPU result is derived by hand, without that reassociation, and is not a theorem (`experiments/exp-f32`).
 
 ### `pow` with a real exponent: (c) as a primitive
 
@@ -61,7 +79,7 @@ In Rust, every function below except `sqrt` carries the same note: its precision
 
 - **Why not (a):** Rust promises nothing. WGSL promises only an absolute error of `2^-11` (about `4.9·10^-4`), only on `[-π, π]`. Near a zero of the function that is no relative bound at all, and outside `[-π, π]` there is no bound.
 - **Why (b):** a polynomial on a domain the model states, such as `[-π, π]` or a smaller one, has a proven bound from the accuracy of `+` and `*`, on both targets.
-- **Needs:** a reduction of a wider argument, which needs rounding to an integer as for `exp`. Without it, only models whose inputs stay in the polynomial's domain can use it.
+- **Needs:** a reduction of a wider argument by multiples of `π/2`, with the truncation and conversion above, and the choice of a quadrant, which a word with a mask and an `f32` `select` would express; the IR has neither yet. Without them, only models whose inputs stay in the polynomial's domain can use it.
 
 ### `asin`: (b), an approximation as IR
 

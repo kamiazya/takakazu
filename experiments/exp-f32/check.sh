@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# Run the checks of the exp-f32 experiment.
+# Exit code 0 means every check passed. On the first failure, print which check failed
+# and exit with a nonzero code.
+#
+# Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
+# evident-std and the shared evidentc library each on its own (Lean core only; its #guard tests
+# compare Evidentc.Binary32.trunc and toU32 with the build machine's floorf, ceilf and float to
+# u32 conversion), the mathlib build cache, the proofs (the error bound with mathlib, through
+# experiments/binary32-real), axioms of the theorems (none may trust Lean.ofReduceBool), code
+# generation (rust, wesl, vectors, convert-vectors, manifest), the static cost of the emitted
+# function against the committed cost.json (scripts/cost-check.py, with its negative control),
+# rustc on the emitted Rust and naga on the emitted WESL (through the shared checker), the Lean
+# vectors against a Python implementation with exact rational arithmetic and against e^x to 60
+# digits (and a changed vector that it must reject), the requirement checker (the proven bound
+# met, the tolerance on the GPU, which is not proven, unmet), and the emitted Rust against the
+# Lean vectors, f32::trunc and `as u32` against the Lean conversion vectors, and the emitted
+# Rust against the proven bound on every f32 value with |x| <= 87.
+# Last, tested claims: the manifest must state what these checks observe (tool versions,
+# counts; out/tested-claims.json) and the committed record of
+# experiments/gpu-conformance/run-exp.sh (records/exp.json), by scripts/tested-claims.py verify
+# with the rules in tested-claims.txt; a copy with a wrong count must fail that verification.
+#
+# The generator imports ExpF32.Kernel only (Lean core and evidentc), so building it does not
+# compile mathlib's C code; the error bound (Binary32Real.exp_f32_error in
+# experiments/binary32-real) is checked by `lake build` with the mathlib cache.
+#
+# Usage: bash experiments/exp-f32/check.sh
+set -euo pipefail
+
+case "${1:-}" in
+  "") ;;
+  *) echo "usage: check.sh" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+if [ -d "$HOME/.elan/bin" ]; then
+  export PATH="$HOME/.elan/bin:$PATH"
+fi
+
+current=""
+on_exit() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL: ${current:-setup} (exit code $status)" >&2
+  fi
+}
+trap on_exit EXIT
+
+step() {
+  current="$1"
+  echo "==> $1"
+}
+
+# rustc and naga are required too; the self-test of the shared checker, the first step,
+# fails with exit code 127 if either is missing.
+for tool in lake python3; do
+  command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
+done
+
+checker=../../scripts/check-generated.sh
+# What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+mkdir -p out
+rm -f "$rec"
+
+step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
+bash "$checker" self-test out/check-generated-self-test
+
+step "lake build of evident-std alone (std/, Lean core only)"
+(cd ../../std && lake build)
+
+step "lake build of the shared evidentc library alone (repository root, no mathlib)"
+# Its #guard tests include Evidentc.Binary32.trunc and toU32 against the build machine.
+(cd ../.. && lake build)
+
+step "lake exe cache get (mathlib build cache)"
+# Retry as experiments/binary32-real/check.sh does: the download of the cache tool has failed
+# transiently in CI, leaving a broken archive that the next attempt would reuse.
+mathlib_cache="${XDG_CACHE_HOME:-$HOME/.cache}/mathlib"
+for attempt in 1 2 3; do
+  if lake exe cache get; then break; fi
+  if [ "$attempt" = 3 ]; then echo "lake exe cache get failed 3 times" >&2; exit 1; fi
+  rm -f "$mathlib_cache"/leantar-*.tar.gz
+  echo "lake exe cache get failed; retrying in $((attempt * 20))s" >&2
+  sleep $((attempt * 20))
+done
+
+step "lake build (checks the proofs, the error bound included)"
+lake build
+
+step "axioms of the theorems"
+axioms=$(lake env lean Axioms.lean)
+echo "$axioms"
+if echo "$axioms" | grep -q sorryAx; then
+  echo "a theorem depends on sorryAx" >&2
+  exit 1
+fi
+allowed='propext|Classical.choice|Quot.sound'
+unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
+if [ -n "$unexpected" ]; then
+  echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
+  exit 1
+fi
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 15 ]; then
+  echo "expected axiom reports for 15 theorems" >&2
+  exit 1
+fi
+
+step "code generation (rust, wesl, vectors, convert-vectors, manifest)"
+lake exe generate rust > out/exp_f32.rs
+lake exe generate wesl > out/exp_f32.wesl
+lake exe generate vectors > out/vectors.txt
+lake exe generate convert-vectors > out/convert_vectors.txt
+lake exe generate manifest > out/manifest.json
+for f in out/exp_f32.rs out/exp_f32.wesl out/vectors.txt out/convert_vectors.txt out/manifest.json; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+# The reduction is printed with trunc, the conversion to u32 and the bit cast.
+grep -qF 'let k: f32 = (t.trunc()) - (127.0);' out/exp_f32.rs \
+  || { echo "out/exp_f32.rs does not truncate t" >&2; exit 1; }
+grep -qF '(p) * (f32::from_bits((t as u32) << 23u32))' out/exp_f32.rs \
+  || { echo "out/exp_f32.rs does not scale by f32::from_bits" >&2; exit 1; }
+grep -qF 'let k: f32 = (trunc(t)) - (127.0);' out/exp_f32.wesl \
+  || { echo "out/exp_f32.wesl does not truncate t" >&2; exit 1; }
+grep -qF 'return (p) * (bitcast<f32>(u32(t) << 23u));' out/exp_f32.wesl \
+  || { echo "out/exp_f32.wesl does not scale by bitcast<f32>" >&2; exit 1; }
+# The literals of the Python implementation are those of the emitted code.
+for lit in 1.4426950408889634 127.5 0.693145751953125 0.0000014286068203094172 \
+    0.16666666666666666 0.041666666666666664 0.008333333333333333 0.001388888888888889 \
+    0.0001984126984126984; do
+  grep -qF "($lit)" out/exp_f32.rs || { echo "out/exp_f32.rs lacks the literal $lit" >&2; exit 1; }
+  grep -qF "\"$lit\"" check_vectors.py || { echo "check_vectors.py lacks the literal $lit" >&2; exit 1; }
+done
+
+step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
+lake exe generate cost > out/cost.json
+python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json
+
+step "rustc compiles the emitted Rust (printed from the Rust AST; shared checker, full library build)"
+bash "$checker" rust out out/exp_f32.rs
+
+step "naga validates the emitted WESL as WGSL (printed from the WGSL AST; shared checker)"
+bash "$checker" wgsl out/exp_f32.wesl
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
+
+step "Lean vectors against a Python implementation with exact rational arithmetic, and against e^x"
+python3 check_vectors.py out/vectors.txt | tee out/check_vectors.log
+python3 "$tc" grab "$rec" check_vectors.py.count out/check_vectors.log '^Lean vectors equal to .*: ([0-9]+)$'
+python3 "$tc" grab "$rec" check_vectors.py.domain out/check_vectors.log '^vectors with .* \(60 digits\): ([0-9]+), largest'
+# Teeth: the vectors with the result for x = 1.0 (0x3F800000, a line "1065353216 z") moved up by
+# one unit in the last place must be rejected.
+awk '$1 == 1065353216 { $2 = $2 + 1 } { print }' out/vectors.txt > out/vectors_teeth.txt
+cmp -s out/vectors.txt out/vectors_teeth.txt \
+  && { echo "the negative control did not change the vectors" >&2; exit 1; }
+if python3 check_vectors.py out/vectors_teeth.txt > out/check_vectors_teeth.log 2>&1; then
+  echo "check_vectors.py accepted a changed result" >&2
+  exit 1
+fi
+grep -q '^mismatch: x=0x3f800000' out/check_vectors_teeth.log \
+  || { cat out/check_vectors_teeth.log >&2; echo "check_vectors.py failed for another reason" >&2; exit 1; }
+echo "check_vectors.py rejects a result one unit in the last place off"
+
+step "generate check: the proven bound is met; the GPU tolerance, which is not proven, is not"
+lake exe generate check ir_value=proven,bounded_numeric_error=proven,rust_ast_denotes_program=proven
+set +e
+lake exe generate check bounded_numeric_error=proven,gpu_tolerance_from_wgsl=proven > out/check_unmet.log 2>&1
+rc=$?
+set -e
+cat out/check_unmet.log
+if [ "$rc" -ne 1 ] || ! grep -qF 'gpu_tolerance_from_wgsl: required proven, actual unknown' out/check_unmet.log \
+  || [ "$(grep -c '^  [a-z_0-9]*: required' out/check_unmet.log || true)" -ne 1 ]; then
+  echo "generate check did not report exactly gpu_tolerance_from_wgsl as unmet with exit code 1 (exit code $rc)" >&2
+  exit 1
+fi
+echo "generate check: gpu_tolerance_from_wgsl unmet (exit code 1), as expected"
+
+step "emitted Rust against the Lean vectors, f32::trunc and as u32 against the model, and the bound"
+rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern exp_f32=out/libexp_f32.rlib -o out/vectors_cpu
+./out/vectors_cpu out/vectors.txt out/convert_vectors.txt | tee out/vectors_cpu.log
+python3 "$tc" grab "$rec" vectors_cpu.rs.count out/vectors_cpu.log '^reference vectors matched .*: ([0-9]+) \('
+python3 "$tc" grab "$rec" vectors_cpu.rs.convert out/vectors_cpu.log '^convert vectors matched by f32::trunc: ([0-9]+),'
+python3 "$tc" grab-all "$rec" vectors_cpu.rs. out/vectors_cpu.log \
+  '^(?P<key>bound): (?P<values>[0-9]+) values, (?P<outside>[0-9]+) outside .*, largest relative error (?P<max_u>[0-9.]+) u$'
+
+step "tested claims: the manifest states what the checks above and the record of run-exp.sh observed"
+python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
+# Teeth: the manifest with a wrong count of the vectors that vectors_cpu.rs matched must fail.
+n=$(sed -n 's/^reference vectors matched[^:]*: \([0-9]*\) (.*/\1/p' out/vectors_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_reference \
+  "the $n vector inputs" "the $((n + 1)) vector inputs"
+
+current=""
+echo "All exp-f32 checks passed."

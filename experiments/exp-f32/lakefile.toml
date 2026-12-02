@@ -1,0 +1,29 @@
+name = "exp_f32"
+defaultTargets = ["ExpF32", "generate"]
+
+# mathlib, for the error bound over ℝ (Binary32Real.exp_f32_error in experiments/binary32-real,
+# which Axioms.lean checks). The generator imports ExpF32.Kernel only, which depends on Lean
+# core and evidentc.
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib); it defines the program
+# (Evidentc.Ir.Exp).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# Binary32Real: the standard model of binary32 rounding over ℝ and the error bound of the
+# program (mathlib and evidentc; experiments/binary32-real).
+[[require]]
+name = "binary32_real"
+path = "../binary32-real"
+
+[[lean_lib]]
+name = "ExpF32"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

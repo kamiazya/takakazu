@@ -1,0 +1,17 @@
+import ExpF32
+import Binary32Real.Exp
+#print axioms Evidentc.Ir.Exp.program_checked
+#print axioms Evidentc.Ir.Exp.program_evalWith
+#print axioms Evidentc.Ir.Exp.program_eval
+#print axioms ExpF32.expRust_evalF32
+#print axioms ExpF32.expWgsl_evalF32
+#print axioms ExpF32.expWgsl_noConstArith
+#print axioms Evidentc.Ir.F32Program.toRust?_eval
+#print axioms Evidentc.Ir.F32Program.toWgsl?_eval
+#print axioms Evidentc.Ir.FWord.toRust_evalWord
+#print axioms Evidentc.Ir.FWord.toWgsl_evalWord
+#print axioms Binary32Real.reduce
+#print axioms Binary32Real.reduced
+#print axioms Binary32Real.poly
+#print axioms Binary32Real.approx
+#print axioms Binary32Real.exp_f32_error

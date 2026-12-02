@@ -693,6 +693,11 @@ leaf `x`, and `1.0` for `n = 0`. -/
 def Ir.FExpr.powToWgsl (x : String) (n : Nat) : Wgsl.Expr :=
   Ir.powSq (fun a b => .bin .mul (.paren a) (.paren b)) (.f32Lit 1 0) (.var x) n
 
+/-- A word: `u32(x)`, and `w << k` with the literal `k`. -/
+def Ir.FWord.toWgsl : Ir.FWord → Wgsl.Expr
+  | .ofF32 x => .u32Of (.var x)
+  | .shl w k => .bin .shl w.toWgsl (.lit k)
+
 def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
   | .var n => .var n
   | .lit m e => .f32Lit m e
@@ -703,6 +708,33 @@ def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
   | .ofU32 a => .f32Of a.toWgsl
   | .pow x n => Ir.FExpr.powToWgsl x n
   | .sqrt a => .sqrt a.toWgsl
+  | .trunc a => .trunc a.toWgsl
+  | .ofBits w => .bitcastF32 w.toWgsl
+
+/-- A lowered word reads a variable, and has no const-expression. -/
+theorem Ir.FWord.hasVar_noConstArith_toWgsl :
+    ∀ w : Ir.FWord, w.toWgsl.hasVar = true ∧ w.toWgsl.noConstArith = true
+  | .ofF32 _ => ⟨rfl, rfl⟩
+  | .shl w _ => by
+    simp [Ir.FWord.toWgsl, Wgsl.Expr.hasVar, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow,
+      (w.hasVar_noConstArith_toWgsl).1, (w.hasVar_noConstArith_toWgsl).2]
+
+/-- A checked word, read by the WGSL AST, has the IR's value. -/
+theorem Ir.FWord.toWgsl_evalWord {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
+    (fenv : List (String × F)) :
+    ∀ w : Ir.FWord, w.checked = true → Wgsl.Expr.evalWord ops env fenv w.toWgsl = w.evalWith ops fenv
+  | .ofF32 _, _ => rfl
+  | .shl w k, h => by
+    simp only [Ir.FWord.checked, Bool.and_eq_true, decide_eq_true_eq] at h
+    have hk : k < 2 ^ 32 := Nat.lt_trans h.1 (by decide)
+    simp only [Ir.FWord.toWgsl, Wgsl.Expr.evalWord, Wgsl.Expr.eval, hk, if_true,
+      w.toWgsl_evalWord ops env fenv h.2, Ir.FWord.evalWith]
+    cases Ir.FWord.evalWith ops fenv w with
+    | none => rfl
+    | some x =>
+      show (if (BitVec.ofNat 32 k).toNat < 32 then some (x <<< (BitVec.ofNat 32 k).toNat)
+        else none) = some (x <<< k)
+      rw [Ir.shiftAmount k h.1, if_pos h.1]
 
 /-- For `n ≥ 1`, every product of the tree of a power reads a variable, and none is a
 const-expression. -/
@@ -756,9 +788,11 @@ theorem Ir.FExpr.hasVar_toWgsl : ∀ e : Ir.FExpr, e.hasVar = true → e.toWgsl.
   | .ofU32 a, h => by
     simp only [Ir.FExpr.hasVar] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, a.hasVar_toWgsl h]
-  | .sqrt a, h => by
+  | .sqrt a, h | .trunc a, h => by
     simp only [Ir.FExpr.hasVar] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, a.hasVar_toWgsl h]
+  | .ofBits w, _ => by
+    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, (w.hasVar_noConstArith_toWgsl).1]
   | .pow x n, h => by
     simp only [Ir.FExpr.toWgsl]
     cases n with
@@ -788,10 +822,14 @@ theorem Ir.FExpr.toWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
   | .pow x n, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     exact Ir.FExpr.powToWgsl_evalF32 ops env fenv x n (by omega)
-  | .sqrt a, h => by
+  | .sqrt a, h | .trunc a, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, Ir.FExpr.evalWith, a.hasVar_toWgsl h.1,
       if_true, a.toWgsl_evalF32 ops env fenv h.2]
+  | .ofBits w, h => by
+    simp only [Ir.FExpr.checked] at h
+    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, Ir.FExpr.evalWith,
+      w.toWgsl_evalWord ops env fenv h]
 
 theorem Ir.bindParams_toWgsl {F : Type} :
     ∀ (ps : List (String × Ir.Ty)) (args : List (BitVec 32 ⊕ F)),
@@ -858,8 +896,8 @@ theorem Ir.F32Program.toWgsl_eval (name : String) (p : Ir.F32Program) (h : p.che
     (p.toWgsl name).evalF32 Binary32.rne args = p.eval args :=
   p.toWgsl_evalF32 Binary32.rne name h args
 
-/-- In the lowering of a checked `f32` expression, no `+`, `-`, `*`, `/` or `sqrt` is a
-const-expression. -/
+/-- In the lowering of a checked `f32` expression, no `+`, `-`, `*`, `/`, `sqrt` or `trunc` is
+a const-expression. -/
 theorem Ir.FExpr.toWgsl_noConstArith :
     ∀ e : Ir.FExpr, e.checked = true → e.toWgsl.noConstArith = true
   | .var _, _ | .lit _ _, _ => rfl
@@ -876,13 +914,15 @@ theorem Ir.FExpr.toWgsl_noConstArith :
   | .pow x n, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     exact (Ir.FExpr.powToWgsl_hasVar_noConstArith x n (by omega)).2
-  | .sqrt a, h => by
+  | .sqrt a, h | .trunc a, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.noConstArith, a.hasVar_toWgsl h.1,
       a.toWgsl_noConstArith h.2, Bool.and_self]
+  | .ofBits w, _ => by
+    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.noConstArith, (w.hasVar_noConstArith_toWgsl).2]
 
-/-- In the WGSL AST lowered from a checked `f32` program, no `+`, `-`, `*`, `/` or `sqrt` is a
-const-expression: each, in the statements, the declarations and the result, has an operand
+/-- In the WGSL AST lowered from a checked `f32` program, no `+`, `-`, `*`, `/`, `sqrt` or
+`trunc` is a const-expression: each, in the statements, the declarations and the result, has an operand
 that reads a variable, so each `f32` operation is evaluated at run time in `f32`, and each
 `u32` `+` and `*` wraps at run time. -/
 theorem Ir.F32Program.toWgsl_noConstArith (name : String) (p : Ir.F32Program)

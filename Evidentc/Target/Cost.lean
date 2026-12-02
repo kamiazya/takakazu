@@ -34,10 +34,11 @@ operations; the trip count stands for them.
 What is counted (`Op.key`): `u32` xor, shifts, rotation, wrapping `+` and `*` (in Rust the
 methods `wrapping_add` and `wrapping_mul`, in WGSL `+` and `*` on `u32`) and `%`; the
 comparisons `==` and `<` and the choice of one of two values (`select` in WGSL, an `if`
-expression in Rust); `f32` `+`, `-`, `*`, `/` and square root (`e.sqrt()` in Rust, `sqrt(e)`
-in WGSL); the conversions `u32` to `f32`
-(`e as f32`, `f32(e)`) and, in Rust, `u32` to `usize` (`e as usize`, printed for an array
-index that is not a literal); and loads and stores of array elements, one per element:
+expression in Rust); `f32` `+`, `-`, `*`, `/`, square root (`e.sqrt()` in Rust, `sqrt(e)`
+in WGSL) and truncation (`e.trunc()`, `trunc(e)`); the conversions `u32` to `f32`
+(`e as f32`, `f32(e)`), `f32` to `u32` (`e as u32`, `u32(e)`) and, in Rust, `u32` to `usize`
+(`e as usize`, printed for an array index that is not a literal); the reading of a `u32` bit
+pattern as an `f32` value (`f32::from_bits(e)`, `bitcast<f32>(e)`); and loads and stores of array elements, one per element:
 `*state = [...]` stores all `N` elements of the array. Not counted: reading a variable, a
 literal, a parenthesis, a declaration or an assignment of a value, building an array value,
 the parameters and the return.
@@ -63,15 +64,16 @@ namespace Evidentc.Cost
 inductive Op where
   | xor | shl | shr | rotateLeft | addU32 | subU32 | mulU32 | divU32 | remU32
   | eq | lt | select
-  | addF32 | subF32 | mulF32 | divF32 | sqrtF32
-  | u32ToF32 | u32ToUsize
+  | addF32 | subF32 | mulF32 | divF32 | sqrtF32 | truncF32
+  | u32ToF32 | f32ToU32 | u32ToUsize | u32BitsToF32
   | load | store
   deriving Repr, DecidableEq
 
 /-- Every kind, in the order of the manifest. -/
 def Op.all : List Op :=
   [.xor, .shl, .shr, .rotateLeft, .addU32, .subU32, .mulU32, .divU32, .remU32, .eq, .lt, .select,
-    .addF32, .subF32, .mulF32, .divF32, .sqrtF32, .u32ToF32, .u32ToUsize, .load, .store]
+    .addF32, .subF32, .mulF32, .divF32, .sqrtF32, .truncF32, .u32ToF32, .f32ToU32, .u32ToUsize,
+    .u32BitsToF32, .load, .store]
 
 /-- The name of the kind in the manifest. -/
 def Op.key : Op → String
@@ -79,8 +81,9 @@ def Op.key : Op → String
   | .addU32 => "u32.add" | .subU32 => "u32.sub" | .mulU32 => "u32.mul" | .divU32 => "u32.div"
   | .remU32 => "u32.rem" | .eq => "u32.eq" | .lt => "u32.lt" | .select => "select"
   | .addF32 => "f32.add" | .subF32 => "f32.sub" | .mulF32 => "f32.mul" | .divF32 => "f32.div"
-  | .sqrtF32 => "f32.sqrt"
-  | .u32ToF32 => "u32_to_f32" | .u32ToUsize => "u32_to_usize"
+  | .sqrtF32 => "f32.sqrt" | .truncF32 => "f32.trunc"
+  | .u32ToF32 => "u32_to_f32" | .f32ToU32 => "f32_to_u32" | .u32ToUsize => "u32_to_usize"
+  | .u32BitsToF32 => "u32_bits_to_f32"
   | .load => "load" | .store => "store"
 
 /-- A loop: its depth, its trip count and the operations written in its body. -/
@@ -126,6 +129,9 @@ def rustExpr : Rust.Expr → List Op
   | .method m r a => rustMethod m :: rustExpr r ++ rustExpr a
   | .asF32 a => .u32ToF32 :: rustExpr a
   | .sqrt a => .sqrtF32 :: rustExpr a
+  | .trunc a => .truncF32 :: rustExpr a
+  | .asU32 a => .f32ToU32 :: rustExpr a
+  | .fromBits a => .u32BitsToF32 :: rustExpr a
   | .ifElse op a b t f => rustCmpOp op :: .select :: rustExpr a ++ rustExpr b ++ rustExpr t ++ rustExpr f
 
 /-- An array index as `Rust.Expr.indexText` prints it: a literal as itself, any other
@@ -183,13 +189,17 @@ def wgslCmpOp : Wgsl.CmpOp → Op
   | .eq => .eq | .lt => .lt
 
 /-- The operations of a WGSL expression of type `f32` (`f32 = true`) or `u32`. The operands
-of a conversion `f32(e)` and of a comparison are `u32`. -/
+of a conversion `f32(e)`, of a bit cast `bitcast<f32>(e)` and of a comparison are `u32`; the
+operands of `u32(e)`, `sqrt(e)` and `trunc(e)` are `f32`. -/
 def wgslExpr (f32 : Bool) : Wgsl.Expr → List Op
   | .var _ | .lit _ | .f32Lit _ _ => []
   | .paren a => wgslExpr f32 a
   | .bin op a b => wgslBinOp f32 op :: wgslExpr f32 a ++ wgslExpr f32 b
   | .f32Of a => .u32ToF32 :: wgslExpr false a
   | .sqrt a => .sqrtF32 :: wgslExpr true a
+  | .trunc a => .truncF32 :: wgslExpr true a
+  | .u32Of a => .f32ToU32 :: wgslExpr true a
+  | .bitcastF32 a => .u32BitsToF32 :: wgslExpr false a
   | .select op a b t f =>
     wgslCmpOp op :: .select :: wgslExpr false a ++ wgslExpr false b ++ wgslExpr f32 t ++ wgslExpr f32 f
 
