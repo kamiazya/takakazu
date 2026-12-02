@@ -26,6 +26,7 @@ import Evidentc.Ir.Indexed
 import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32Indexed
 import Evidentc.Ir.F32IndexedLower
+import Evidentc.Ir.Rewrite
 import Evidentc.Wesl.Package
 
 /-!
@@ -110,6 +111,13 @@ final public name is chosen). It holds what generators share regardless of their
   `ptr<function, array<u32, N>>` in WGSL, `Ir.ArrayProgram.toRustInPlace_run` and
   `Ir.ArrayProgram.toWgslInPlace_run`; and for `f32` programs, over every
   binary32 interface, `Ir.F32Program.toRust_evalF32`, `Ir.F32Program.toWgsl_evalF32`);
+* `Evidentc.Ir.Rewrite`: rewrites of `u32` programs before lowering, constant folding and
+  shared subexpressions computed once, each proven to keep the value of the program on every
+  list of arguments in `BitVec 32` (`Ir.ArrayProgram.rewrite_eval`, `Ir.Program.rewrite_eval`)
+  and applied only where the result stays checked (`Ir.ArrayProgram.rewrite_checked`), so
+  that the lowered functions return the value of the original program
+  (`Ir.ArrayProgram.rewrite_toRust?_eval` and its siblings); with the record of what was
+  applied, for the member `rewrites` of the manifests;
 * `Evidentc.Ir.Indexed`: indexed programs (`Ir.IndexedProgram`), which update one array of
   words in place with `load` and `store` at index expressions, and loops over them; every index
   of a checked program is proven within the length of the array, from an interval computed

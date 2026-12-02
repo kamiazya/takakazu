@@ -2,6 +2,7 @@ import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
 import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32IndexedLower
+import Evidentc.Ir.Rewrite
 
 /-!
 # A fuzz of the checked lowerings
@@ -19,7 +20,9 @@ Names are drawn from small pools, so repeated declarations, shadowing and unread
 frequent too.
 
 Usage: `fuzz OUT_DIR COUNT SEED` writes the files of `COUNT` rounds (one program of each kind
-per round) to `OUT_DIR` and prints how many programs of each kind the checks accepted.
+per round) to `OUT_DIR` and prints how many programs of each kind the checks accepted, and how
+many accepted `Ir.Program`s and `Ir.ArrayProgram`s the rewrites of `Evidentc.Ir.Rewrite`
+changed (each written once more, rewritten).
 `fuzz --teeth OUT_DIR` writes programs that the checks reject, printed without the check, which
 rustc and naga must reject.
 -/
@@ -248,7 +251,11 @@ def genF32Indexed : G F32IndexedProgram := do
 def emit (dir name ext text : String) : IO Unit :=
   IO.FS.writeFile s!"{dir}/{name}.{ext}" (text ++ "\n")
 
-/-- One round: one program of each kind; write those that the checks accept, and count them. -/
+/-- One round: one program of each kind; write those that the checks accept, and count them.
+For an accepted `Ir.Program` or `Ir.ArrayProgram` that the rewrites of `Evidentc.Ir.Rewrite`
+change, also write the lowering of the rewritten program (`rw_prog_*`, `rw_arr_*`), and count
+it; the rewritten program must be checked (`Ir.Program.rewrite_checked`,
+`Ir.ArrayProgram.rewrite_checked`). -/
 def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := do
   let p ← genProgram
   let q ← genArray
@@ -261,10 +268,22 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
       counts := counts.modify 0 (· + 1)
       emit out s!"prog_{k}" "rs" (p.toRust s!"prog_{k}").print
       emit out s!"prog_{k}" "wgsl" (p.toWgsl s!"prog_{k}").print
+      let r := p.rewrite.1
+      if r != p then
+        unless r.checked do throw (IO.userError s!"the rewrite of prog_{k} is not checked")
+        counts := counts.modify 6 (· + 1)
+        emit out s!"rw_prog_{k}" "rs" (r.toRust s!"rw_prog_{k}").print
+        emit out s!"rw_prog_{k}" "wgsl" (r.toWgsl s!"rw_prog_{k}").print
     if q.checked then
       counts := counts.modify 1 (· + 1)
       emit out s!"arr_{k}" "rs" (q.toRust s!"arr_{k}").print
       emit out s!"arr_{k}" "wgsl" (q.toWgsl s!"arr_{k}").print
+      let r := q.rewrite.1
+      if r != q then
+        unless r.checked do throw (IO.userError s!"the rewrite of arr_{k} is not checked")
+        counts := counts.modify 7 (· + 1)
+        emit out s!"rw_arr_{k}" "rs" (r.toRust s!"rw_arr_{k}").print
+        emit out s!"rw_arr_{k}" "wgsl" (r.toWgsl s!"rw_arr_{k}").print
     if q.inPlaceChecked "state" then
       counts := counts.modify 2 (· + 1)
       emit out s!"inpl_{k}" "rs" (q.toRustInPlace s!"inpl_{k}" "state").print
@@ -316,12 +335,13 @@ def main (args : List String) : IO UInt32 := do
     let (some count, some seed) := (count.toNat?, seed.toNat?)
       | IO.eprintln "COUNT and SEED must be natural numbers"; return 2
     let mut state := seed
-    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0]
+    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0]
     for k in [0:count] do
       let (act, s) := (round out k counts).run state
       counts ← act
       state := s
     IO.println s!"accepted: program {counts[0]!}, array {counts[1]!}, in place {counts[2]!}, \
       f32 {counts[3]!}, indexed {counts[4]!}, f32 indexed {counts[5]!}"
+    IO.println s!"rewritten: program {counts[6]!}, array {counts[7]!}"
     return 0
   | _ => IO.eprintln "usage: fuzz OUT_DIR COUNT SEED | fuzz --teeth OUT_DIR"; return 2

@@ -12,7 +12,10 @@
 # Ir.F32IndexedProgram); the Rust and WGSL printed for every program that the checks accept
 # must compile with rustc -D warnings and validate with naga, apart from the allowances listed
 # in compile.py (an unread parameter or loop counter), and every kind must have at least
-# MIN_ACCEPTED accepted programs. The run is deterministic: the same seed gives the same
+# MIN_ACCEPTED accepted programs. Every accepted Ir.Program and Ir.ArrayProgram that the
+# rewrites of Evidentc.Ir.Rewrite (constant folding, shared subexpressions) change is written
+# once more, rewritten, and must pass the same way; at least MIN_ACCEPTED of each must have been
+# rewritten. The run is deterministic: the same seed gives the same
 # programs.
 #
 # Usage: bash experiments/ir-fuzz/check.sh
@@ -75,6 +78,13 @@ counts=$(sed -n 's/^accepted: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | t
 [ "$(echo "$counts" | wc -l)" -eq 6 ] || { echo "expected six counts" >&2; exit 1; }
 for c in $counts; do
   [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "a kind has $c accepted programs" >&2; exit 1; }
+done
+
+step "fuzz: at least $MIN_ACCEPTED rewritten programs and arrays, through rustc and naga above"
+rewritten=$(sed -n 's/^rewritten: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | tr -d ' ')
+[ "$(echo "$rewritten" | wc -l)" -eq 2 ] || { echo "expected two counts of rewritten programs" >&2; exit 1; }
+for c in $rewritten; do
+  [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c programs of a kind were rewritten" >&2; exit 1; }
 done
 
 current=""
