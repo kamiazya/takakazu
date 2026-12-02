@@ -173,6 +173,35 @@ def fStmtsChecked (len : Nat) (ws : List Bool) (ctx : Ctx) : List FIStmt → Boo
   | s :: ss => s.checked len ws ctx && fStmtsChecked len ws ctx ss
 end
 
+mutual
+/-- The statement reads the loaded value `n`: it stores a value that reads it, or it is a loop
+whose body does. -/
+def FIStmt.reads (n : String) : FIStmt → Bool
+  | .load _ _ _ => false
+  | .store _ _ v => v.reads n
+  | .loop _ _ body => fReads n body
+
+/-- One of the statements reads the loaded value `n`. -/
+def fReads (n : String) : List FIStmt → Bool
+  | [] => false
+  | s :: ss => s.reads n || fReads n ss
+end
+
+mutual
+/-- Every value that the statement loads is read (`fLoadsRead`), in a loop body by a later
+statement of the body. -/
+def FIStmt.loadsRead : FIStmt → Bool
+  | .load _ _ _ | .store _ _ _ => true
+  | .loop _ _ body => fLoadsRead body
+
+/-- Every value that the statements load is read by a later statement of the same block. The
+declared names are distinct (`F32IndexedProgram.checked`), so a later read of the name is a read
+of that value. -/
+def fLoadsRead : List FIStmt → Bool
+  | [] => true
+  | s :: ss => (match s with | .load n _ _ => fReads n ss | _ => s.loadsRead) && fLoadsRead ss
+end
+
 /-- The names of the arrays, then the names that the body declares. -/
 def F32IndexedProgram.names (p : F32IndexedProgram) : List String :=
   p.arrays.map (·.1) ++ fDeclNames p.body
@@ -180,7 +209,9 @@ def F32IndexedProgram.names (p : F32IndexedProgram) : List String :=
 /-- The program is checked: its body is checked for arrays of `len` values with no counter in
 scope, `1 ≤ len < 2^32`, the names of the arrays and the declared names are distinct and each
 is `Target.validName` (an identifier in Rust and WGSL, see `Evidentc.Target.Identifier`, and
-not a predeclared identifier of WGSL).
+not a predeclared identifier of WGSL), and every loaded value is read by a later statement
+(`fLoadsRead`): rustc reports an unread `let` (`unused_variables`), which `-D warnings` makes
+an error. An array or a loop counter that nothing reads draws the same lint and is not rejected.
 
 The length is printed as the length of the array types, `[f32; N]` in Rust and
 `array<f32, N>` in WGSL, which must be at least `1` in WGSL (§ 6.2.9 Array Types). A declared
@@ -188,7 +219,7 @@ name that is a predeclared identifier could shadow `f32` or `select`, which a pr
 expression may name; the rule rejects the whole list (see `Evidentc.Target.WgslPredeclared`). -/
 def F32IndexedProgram.checked (p : F32IndexedProgram) : Bool :=
   decide (0 < p.len) && decide (p.len < 2 ^ 32) && fStmtsChecked p.len (p.arrays.map (·.2)) [] p.body &&
-    decide p.names.Nodup && p.names.all Target.validName
+    decide p.names.Nodup && p.names.all Target.validName && fLoadsRead p.body
 
 /-- The error of the checked lowerings of `f32` indexed programs. -/
 def F32IndexedProgram.uncheckedMessage : String :=
@@ -198,13 +229,14 @@ def F32IndexedProgram.uncheckedMessage : String :=
   "or a loop count is 2^32 or more, or a loop body declares its counter, or the length is 0 " ++
   "or 2^32 or more, or the names of the arrays and the declared names are not distinct, or " ++
   "one of them is not a lower snake case ASCII identifier, or is a keyword or reserved word " ++
-  "of Rust or WGSL or a predeclared WGSL identifier"
+  "of Rust or WGSL or a predeclared WGSL identifier, or a loaded value is read by no later " ++
+  "statement"
 
 theorem F32IndexedProgram.checked_parts {p : F32IndexedProgram} (h : p.checked = true) :
     0 < p.len ∧ p.len < 2 ^ 32 ∧ fStmtsChecked p.len (p.arrays.map (·.2)) [] p.body = true ∧
       p.names.Nodup := by
   simp only [F32IndexedProgram.checked, Bool.and_eq_true, decide_eq_true_eq] at h
-  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2⟩
+  exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2⟩
 
 /-! ## Every access of a checked program is in range -/
 
@@ -341,20 +373,32 @@ private def middleSum : F32IndexedProgram :=
 -- A store to an array that is not writable, an array that does not exist, an index out of
 -- range, a name declared twice, an array named like a declaration: refused.
 #guard (F32IndexedProgram.mk 3 [("a", false)] [.store 0 (.lit 0) (.lit 1 0)]).checked = false
-#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "x" 1 (.lit 0)]).checked = false
-#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "x" 0 (.lit 3)]).checked = false
-#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "x" 0 (.lit 2), .load "x" 0 (.lit 1)]).checked = false
-#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "a" 0 (.lit 2)]).checked = false
-#guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "i" 2 [.load "i" 0 (.var "i")]]).checked = false
-#guard (F32IndexedProgram.mk 3 [("f32", true)] [.load "x" 0 (.lit 2)]).checked = false
-#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "f32" 0 (.lit 2)]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "x" 1 (.lit 0), .store 0 (.lit 0) (.var "x")]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "x" 0 (.lit 3), .store 0 (.lit 0) (.var "x")]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "x" 0 (.lit 2), .load "x" 0 (.lit 1),
+  .store 0 (.lit 0) (.var "x")]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "a" 0 (.lit 2), .store 0 (.lit 0) (.var "a")]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "i" 2 [.load "i" 0 (.var "i"), .store 0 (.lit 0) (.var "i")]]).checked = false
+#guard (F32IndexedProgram.mk 3 [("f32", true)] [.load "x" 0 (.lit 2), .store 0 (.lit 0) (.var "x")]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "f32" 0 (.lit 2), .store 0 (.lit 0) (.var "f32")]).checked = false
 #guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "select" 2 []]).checked = false
 -- Names that are not identifiers, or are keywords or reserved words of Rust or WGSL.
-#guard (F32IndexedProgram.mk 3 [("fn", true)] [.load "x" 0 (.lit 2)]).checked = false
-#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "a b" 0 (.lit 2)]).checked = false
+#guard (F32IndexedProgram.mk 3 [("fn", true)] [.load "x" 0 (.lit 2), .store 0 (.lit 0) (.var "x")]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "a b" 0 (.lit 2), .store 0 (.lit 0) (.var "a b")]).checked = false
 #guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "loop" 2 []]).checked = false
-#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "__x" 0 (.lit 2)]).checked = false
-#guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "i" 2 [.load "x" 0 (.var "i")]]).checked
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "__x" 0 (.lit 2), .store 0 (.lit 0) (.var "__x")]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "i" 2 [.load "x" 0 (.var "i"),
+  .store 0 (.var "i") (.var "x")]]).checked
+-- A loaded value that no later statement reads (rustc: unused_variables), also in a loop body
+-- where only the next iteration's statements would follow.
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "x" 0 (.lit 2)]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "x" 0 (.lit 2), .store 0 (.lit 1) (.var "x")]).checked
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.store 0 (.lit 1) (.lit 1 0), .load "x" 0 (.lit 2)]).checked
+  = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.loop "i" 2 [.store 0 (.var "i") (.lit 1 0),
+  .load "x" 0 (.var "i")]]).checked = false
+#guard (F32IndexedProgram.mk 3 [("a", true)] [.load "x" 0 (.lit 2),
+  .loop "i" 2 [.store 0 (.var "i") (.var "x")]]).checked
 -- An access out of range: no value under `OobOf.trap`.
 #guard (F32IndexedProgram.mk 2 [("a", true)] [.load "x" 0 (.lit 5), .store 0 (.lit 0) (.var "x")]).run
   [[1, 2]] = none

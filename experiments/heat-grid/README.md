@@ -34,16 +34,16 @@ The shipped parameters (`HeatGrid.defaultParams`) are 8 cells, `p = 64`, `s = 8`
 
 ```rust
 pub fn heat_step(u0: u32, u1: u32, u2: u32, u3: u32, u4: u32, u5: u32, u6: u32, u7: u32) -> [u32; 8] {
-    [u0, u0.wrapping_mul(64).wrapping_add(u1.wrapping_mul(128)).wrapping_add(u2.wrapping_mul(64)) >> 8, u1.wrapping_mul(64).wrapping_add(u2.wrapping_mul(128)).wrapping_add(u3.wrapping_mul(64)) >> 8, u2.wrapping_mul(64).wrapping_add(u3.wrapping_mul(128)).wrapping_add(u4.wrapping_mul(64)) >> 8, u3.wrapping_mul(64).wrapping_add(u4.wrapping_mul(128)).wrapping_add(u5.wrapping_mul(64)) >> 8, u4.wrapping_mul(64).wrapping_add(u5.wrapping_mul(128)).wrapping_add(u6.wrapping_mul(64)) >> 8, u5.wrapping_mul(64).wrapping_add(u6.wrapping_mul(128)).wrapping_add(u7.wrapping_mul(64)) >> 8, u7]
+    [u0, u0.wrapping_mul(64u32).wrapping_add(u1.wrapping_mul(128u32)).wrapping_add(u2.wrapping_mul(64u32)) >> 8u32, u1.wrapping_mul(64u32).wrapping_add(u2.wrapping_mul(128u32)).wrapping_add(u3.wrapping_mul(64u32)) >> 8u32, u2.wrapping_mul(64u32).wrapping_add(u3.wrapping_mul(128u32)).wrapping_add(u4.wrapping_mul(64u32)) >> 8u32, u3.wrapping_mul(64u32).wrapping_add(u4.wrapping_mul(128u32)).wrapping_add(u5.wrapping_mul(64u32)) >> 8u32, u4.wrapping_mul(64u32).wrapping_add(u5.wrapping_mul(128u32)).wrapping_add(u6.wrapping_mul(64u32)) >> 8u32, u5.wrapping_mul(64u32).wrapping_add(u6.wrapping_mul(128u32)).wrapping_add(u7.wrapping_mul(64u32)) >> 8u32, u7]
 }
 
 pub fn heat_advance(state: &mut [u32; 8]) {
     let first = state[0];
     let mut prev = first;
     for i in 0..6u32 {
-        let c = state[i.wrapping_add(1) as usize];
-        let r = state[i.wrapping_add(2) as usize];
-        state[i.wrapping_add(1) as usize] = prev.wrapping_mul(64).wrapping_add(c.wrapping_mul(128)).wrapping_add(r.wrapping_mul(64)) >> 8;
+        let c = state[i.wrapping_add(1u32) as usize];
+        let r = state[i.wrapping_add(2u32) as usize];
+        state[i.wrapping_add(1u32) as usize] = prev.wrapping_mul(64u32).wrapping_add(c.wrapping_mul(128u32)).wrapping_add(r.wrapping_mul(64u32)) >> 8u32;
         prev = c;
     }
 }

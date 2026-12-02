@@ -317,8 +317,9 @@ on a long body does not nest an append per statement (which reaches the maximum 
 of the elaborator). -/
 
 /-- Every shift amount is below 32, every rotation amount is between 1 and 31, the left
-operand of every shift, rotation, `+` and `*` reads a variable, and the divisor of every `%`
-is non-zero (`Expr.nonZero`). `Program.checked` also requires that every parameter and
+operand of every shift, rotation, `+` and `*` reads a variable, the divisor of every `%`
+is non-zero (`Expr.nonZero`), and no comparison `a < b` of a `select` has the literal `0` as
+`b` or the literal `2^32 - 1` as `a`. `Program.checked` also requires that every parameter and
 declared name is `Target.validName`, as `ArrayProgram.checked` does: a lower snake case ASCII
 identifier that is not a keyword or reserved word of Rust or WGSL, so that the printed name
 parses as an identifier in both (`Evidentc.Target.Identifier`), and not a predeclared
@@ -328,7 +329,14 @@ predeclared list, not only the names whose shadowing breaks the printed code;
 `Evidentc.Target.WgslPredeclared` gives the reasons. Both also require that every declaration
 and assignment writes a value that may be read (`Program.valuesRead`, `ArrayProgram.valuesRead`;
 see `valuesRead`), for rustc's `unused_variables` and `unused_assignments` lints; parameters
-and loop counters that nothing reads are not rejected.
+and loop counters that nothing reads are not rejected. Both (and `F32Program.checked`, for
+its `u32` statements) also require that the names the body declares (loop counters and the
+names declared in loop bodies included) are distinct and that none is a parameter: WGSL
+rejects a second declaration of a name in the same scope, including one with the name of a
+parameter (naga 30.0.2 reports a redefinition for `let x = a; var x = x ^ 1u;`), where Rust
+accepts the shadowing. The rule also rejects a declaration in a loop body with the name of an
+earlier declaration, which WGSL accepts in the inner scope; the IR gives every such program a
+value, and the rule is about the printed text.
 
 The bounds are what the lowering proofs need: Rust and WGSL reject a constant shift of 32
 or more on `u32`, and the WGSL lowering writes a rotation by `k` with a shift by `32 - k`.
@@ -341,7 +349,10 @@ Rust, `a % 0` panics, and a constant divisor of `0` is rejected by rustc; in WGS
 is a shader-creation error when the divisor is a const-expression, and `0` otherwise (§ 8.8
 Arithmetic Expressions of the WGSL specification). The target semantics give `%` by zero no
 value, and the IR gives it `a` (`BitVec.umod`), so the lowering theorems use the rule
-through `Expr.nonZero_eval`. -/
+through `Expr.nonZero_eval`. The rule on comparisons is for Rust: such a comparison is
+always false, and rustc's `unused_comparisons` lint ("comparison is useless due to type
+limits"), which `-D warnings` makes an error, reports it (rustc 1.97.1); the `select` is its
+second value. -/
 def Expr.checked : Expr → Bool
   | .var _ | .lit _ => true
   | .xor a b => a.checked && b.checked
@@ -349,7 +360,8 @@ def Expr.checked : Expr → Bool
   | .add a b | .mul a b => a.hasVar && a.checked && b.checked
   | .rotl a k => decide (0 < k) && decide (k < 32) && a.hasVar && a.checked
   | .rem a b => b.nonZero && a.checked && b.checked
-  | .select _ a b t f => a.checked && b.checked && t.checked && f.checked
+  | .select op a b t f => a.checked && b.checked && t.checked && f.checked &&
+    !(op == .lt && (b == .lit 0 || a == .lit 0xFFFFFFFF))
 
 mutual
 /-- The expression of a declaration or an assignment is `Expr.checked`; a loop has a count
@@ -474,23 +486,26 @@ def Program.valuesRead (p : Program) : Bool :=
 
 def Program.checked (p : Program) : Bool :=
   stmtsChecked p.body && p.result.checked &&
-    (p.params ++ declNames p.body).all Target.validName && p.valuesRead
+    (p.params ++ declNames p.body).all Target.validName && p.valuesRead &&
+    decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·)
 
 /-- The parts of `Program.checked` that the lowering proofs use, as propositions. -/
 theorem Program.checked_parts {p : Program} (h : p.checked = true) :
     stmtsChecked p.body = true ∧ p.result.checked = true := by
   simp only [Program.checked, Bool.and_eq_true] at h
-  exact h.1.1
+  exact h.1.1.1.1
 
 /-- The error of the checked lowerings on a program that is not checked. -/
 def Program.uncheckedMessage : String :=
   "a shift amount is 32 or more, a rotation amount is 0 or 32 or more, a shift, " ++
   "rotation, + or * has no variable in its left operand, or the divisor of a % is not " ++
   "a non-zero literal, a select of two non-zero values, or a guard if a == 0 then t else a, " ++
+  "or a comparison a < b has the literal 0 as b or the literal 2^32 - 1 as a, " ++
   "or a loop count is 2^32 or more, or a loop body declares the loop's counter, " ++
   "or a parameter or declared name is not a lower snake case ASCII identifier, or is a " ++
   "keyword or reserved word of Rust or WGSL, or is a predeclared WGSL identifier, " ++
-  "or a declaration or an assignment writes a value that no later statement or result reads"
+  "or a declaration or an assignment writes a value that no later statement or result reads, " ++
+  "or the body declares a name twice or declares the name of a parameter"
 
 /-- Where a non-zero expression has a value, the value is not `0`. -/
 theorem Expr.nonZero_eval (env : Env) :
@@ -578,6 +593,14 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
   [0xFFFFFFFF, 1] = some 0
 #guard (Program.mk ["a", "b"] [] (.select .lt (.var "a") (.var "b") (.lit 1) (.lit 0))).eval [1, 2] = some 1
 #guard (Program.mk ["a", "b"] [] (.select .eq (.var "a") (.var "b") (.var "a") (.lit 9))).eval [3, 3] = some 3
+-- A comparison `a < 0` or `2^32 - 1 < a` is always false; rustc -D warnings rejects it
+-- (`unused_comparisons`). `a == 0`, `0 < a` and `a < 2^32 - 1` are kept.
+#guard (Program.mk ["a"] [] (.select .lt (.var "a") (.lit 0) (.lit 1) (.var "a"))).eval [5] = some 5
+#guard (Program.mk ["a"] [] (.select .lt (.var "a") (.lit 0) (.lit 1) (.var "a"))).checked = false
+#guard (Program.mk ["a"] [] (.select .lt (.lit 0xFFFFFFFF) (.var "a") (.lit 1) (.var "a"))).checked = false
+#guard (Program.mk ["a"] [] (.select .lt (.lit 0) (.var "a") (.lit 1) (.var "a"))).checked
+#guard (Program.mk ["a"] [] (.select .lt (.var "a") (.lit 0xFFFFFFFF) (.lit 1) (.var "a"))).checked
+#guard (Program.mk ["a"] [] (.select .eq (.var "a") (.lit 0) (.lit 1) (.var "a"))).checked
 -- A `select` of two literals is not a variable operand of `+`.
 #guard (Program.mk ["a", "b"] [] (.add (.select .lt (.var "a") (.var "b") (.lit 1) (.lit 0)) (.var "a"))).checked
   = false
@@ -665,6 +688,20 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
   (.var "a")).checked = false
 #guard (Program.mk ["a"] [.decl "t" (.var "a"),
   .loop "i" 2 [.decl "t" (.var "i"), .assign "t" (.xor (.var "t") (.lit 1))]] (.var "t")).checked = false
+-- A second declaration of a name, or a declaration with the name of a parameter: the IR gives
+-- a value and Rust shadows the first binding, but WGSL rejects the printed
+-- `let x = a; var x = x ^ 1u;` as a redefinition (naga 30.0.2).
+#guard (Program.mk ["a"] [.decl "x" (.var "a"), .decl "x" (.xor (.var "x") (.lit 1)),
+  .assign "x" (.xor (.var "x") (.var "a"))] (.var "x")).eval [6] = some 1
+#guard (Program.mk ["a"] [.decl "x" (.var "a"), .decl "x" (.xor (.var "x") (.lit 1)),
+  .assign "x" (.xor (.var "x") (.var "a"))] (.var "x")).checked = false
+#guard (Program.mk ["a"] [.decl "y" (.var "a"), .decl "x" (.xor (.var "y") (.lit 1)),
+  .assign "x" (.xor (.var "x") (.var "a"))] (.var "x")).checked
+#guard (Program.mk ["a"] [.decl "a" (.xor (.var "a") (.lit 1))] (.var "a")).checked = false
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "a" 2 [.assign "s" (.xor (.var "s") (.lit 1))]]
+  (.var "s")).checked = false
+#guard (Program.mk ["a"] [.decl "s" (.var "a"), .loop "i" 2 [.assign "s" (.xor (.var "s") (.var "i"))],
+  .loop "i" 2 [.assign "s" (.xor (.var "s") (.var "i"))]] (.var "s")).checked = false
 
 /-! ## Several result words
 
@@ -761,8 +798,7 @@ theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
 
 /-- The error of the checked lowerings on an `ArrayProgram` that is not checked. -/
 def ArrayProgram.uncheckedMessage : String :=
-  Program.uncheckedMessage ++ ", or there is no result, or the body declares a name twice " ++
-  "or declares the name of a parameter"
+  Program.uncheckedMessage ++ ", or there is no result"
 
 /-- The check before the in-place lowering, where `state` is the name of the state array:
 the program is checked, it has as many results as parameters (the words read from the
@@ -1153,10 +1189,12 @@ def F32Program.valuesRead (p : F32Program) : Bool :=
 every declaration and the result are `FExpr.checked`, the declaration names are fresh
 (`declNamesFresh`), every declaration is read by a later declaration or by the result
 (`declsUsed`), every `u32` declaration and assignment writes a value that may be read
-(`valuesRead`), and every parameter and declared name (of either type, loop counters included)
-is `Target.validName` (an identifier in Rust and WGSL, see `Evidentc.Target.Identifier`, and not
-a predeclared identifier of WGSL): a printed conversion `f32(...)` names the predeclared `f32`,
-and the rule rejects the whole predeclared list (see `Evidentc.Target.WgslPredeclared`).
+(`valuesRead`), the names that the `u32` statements declare (loop counters included) are
+distinct and none is a parameter, and every parameter and declared name (of either type,
+loop counters included) is `Target.validName` (an identifier in Rust and WGSL, see
+`Evidentc.Target.Identifier`, and not a predeclared identifier of WGSL): a printed conversion
+`f32(...)` names the predeclared `f32`, and the rule rejects the whole predeclared list (see
+`Evidentc.Target.WgslPredeclared`).
 
 The rules on names are for Rust and WGSL, where names of both types share one scope, unlike
 the IR, where the environments are separate: a `u32` declaration with the name of an `f32`
@@ -1173,22 +1211,23 @@ def F32Program.checked (p : F32Program) : Bool :=
   ((stmtsChecked p.body && (stmtNames p.body).all (!p.f32Params.contains ·)) &&
     p.decls.all (·.2.checked) && p.declNamesFresh && p.declsUsed && p.result.checked) &&
     (p.params.map (·.1) ++ Ir.declNames p.body ++ p.declNames).all Target.validName &&
-    p.valuesRead
+    p.valuesRead && decide (Ir.declNames p.body).Nodup &&
+    (Ir.declNames p.body).all (!(p.params.map (·.1)).contains ·)
 
 theorem F32Program.checked_body {p : F32Program} (h : p.checked = true) :
     stmtsChecked p.body = true := by
   simp only [F32Program.checked, Bool.and_eq_true] at h
-  exact h.1.1.1.1.1.1.1
+  exact h.1.1.1.1.1.1.1.1.1
 
 theorem F32Program.checked_decls {p : F32Program} (h : p.checked = true) :
     ∀ d ∈ p.decls, d.2.checked = true := by
   simp only [F32Program.checked, Bool.and_eq_true, List.all_eq_true] at h
-  exact h.1.1.1.1.1.2
+  exact h.1.1.1.1.1.1.1.2
 
 theorem F32Program.checked_result {p : F32Program} (h : p.checked = true) :
     p.result.checked = true := by
   simp only [F32Program.checked, Bool.and_eq_true] at h
-  exact h.1.1.2
+  exact h.1.1.1.1.2
 
 /-- The error of the checked lowerings on an `F32Program` that is not checked. -/
 def F32Program.uncheckedMessage : String :=
@@ -1210,6 +1249,13 @@ def F32Program.uncheckedMessage : String :=
 #guard (F32Program.mk [("w", .f32)] [] [] (.mul (.lit 2 0) (.lit 3 0))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [] (.mul (.var "w") (.lit (10 ^ 20) 0))).checked = false
 #guard (F32Program.mk [("w", .f32)] [.decl "w" (.lit 0)] [] (.var "w")).checked = false
+-- A `u32` declaration with the name of a `u32` parameter or of another declaration (a
+-- redefinition in WGSL).
+#guard (F32Program.mk [("a", .u32)] [.decl "x" (.xor (.var "a") (.lit 1))] [] (.ofU32 (.var "x"))).checked
+#guard (F32Program.mk [("a", .u32)] [.decl "a" (.xor (.var "a") (.lit 1))] [] (.ofU32 (.var "a"))).checked =
+  false
+#guard (F32Program.mk [("a", .u32)] [.decl "x" (.var "a"), .decl "x" (.xor (.var "x") (.lit 1))] []
+  (.ofU32 (.var "x"))).checked = false
 #guard (F32Program.mk [("x", .u32)] [] [] (.ofU32 (.lit 5))).checked = false
 #guard (F32Program.mk [("x", .u32)] [.decl "y" (.var "x")] [] (.ofU32 (.var "y"))).checked = true
 -- f32 declarations: `x = w / 1000` once, then `x * x`; a declaration reads earlier ones.

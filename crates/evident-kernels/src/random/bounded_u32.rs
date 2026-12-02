@@ -9,7 +9,7 @@
 /// on every candidate and bound; BoundedU32.count_accepted: each value below the bound has
 /// the same number of accepted candidates.
 pub fn bounded_u32_try(r: u32, bound: u32) -> [u32; 2] {
-    [r % (if bound == 0 { 1 } else { bound }), if r < ((bound ^ 4294967295).wrapping_add(1) % (if bound == 0 { 1 } else { bound })) { 0 } else { 1 }]
+    [r % (if bound == 0u32 { 1u32 } else { bound }), if r < ((bound ^ 4294967295u32).wrapping_add(1u32) % (if bound == 0u32 { 1u32 } else { bound })) { 0u32 } else { 1u32 }]
 }
 
 #[cfg(test)]

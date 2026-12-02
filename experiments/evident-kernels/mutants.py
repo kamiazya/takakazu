@@ -82,13 +82,14 @@ MODELS = [
 # Mutants that no test can detect, because the mutated function returns the same value as
 # the original on every input (argued below by hand, not proven). Each entry: function,
 # original line and mutated line of the Rust module (stripped; the WESL lines are the same
-# with `u` after each integer literal and `var` for `let mut`), the occurrences of the line
-# in the function that it covers (None: all, 0: the first, -1: the last), and the reason.
+# with the suffix `u` in place of `u32` on each integer literal and `var` for `let mut`), the
+# occurrences of the line in the function that it covers (None: all, 0: the first, -1: the
+# last), and the reason.
 _EQUIVALENT = [
-    ("xorshift32_chip_word", "let mut w = 0;", "let mut w = 1;", None,
+    ("xorshift32_chip_word", "let mut w = 0u32;", "let mut w = 1u32;", None,
      "w is shifted left by 1 thirty-two times before it is returned, so its initial value is "
      "shifted out of the 32-bit word and never reaches the result"),
-    ("xorshift32_chip_word", "w = (w << 1) ^ (x >> 31);", "w = (w << 1) | (x >> 31);", None,
+    ("xorshift32_chip_word", "w = (w << 1u32) ^ (x >> 31u32);", "w = (w << 1u32) | (x >> 31u32);", None,
      "bit 0 of w << 1 is 0 and x >> 31 is 0 or 1, so the operands have no set bit in common "
      "and a ^ b = a | b"),
 ]
@@ -138,15 +139,15 @@ _EQUIVALENT_WESL = [
 # Equivalent mutants of Rust lines whose WESL counterpart is written differently (an `if`
 # expression in Rust, `select` in WESL). Entries as in _EQUIVALENT.
 _EQUIVALENT_RUST = [
-    ("bounded_u32_try", '[r % (if bound == 0 { 1 } else { bound }), if r < ((bound ^ 4294967295).wrapping_add(1) % (if bound == 0 { 1 } else { bound })) { 0 } else { 1 }]',
-     '[r % (if bound == 0 { 1 } else { bound }), if r < ((bound ^ 4294967295).wrapping_add(1) % (if bound == 0 { 2 } else { bound })) { 0 } else { 1 }]', None,
+    ("bounded_u32_try", '[r % (if bound == 0u32 { 1u32 } else { bound }), if r < ((bound ^ 4294967295u32).wrapping_add(1u32) % (if bound == 0u32 { 1u32 } else { bound })) { 0u32 } else { 1u32 }]',
+     '[r % (if bound == 0u32 { 1u32 } else { bound }), if r < ((bound ^ 4294967295u32).wrapping_add(1u32) % (if bound == 0u32 { 2u32 } else { bound })) { 0u32 } else { 1u32 }]', None,
      "the divisor is 2 instead of 1 only when bound is 0, where the dividend "
      "(bound ^ 4294967295).wrapping_add(1) is 0, and 0 % 2 = 0 % 1 = 0"),
 ]
 
 
 def _wesl(line):
-    return re.sub(r"(?<![A-Za-z0-9_])(\d+)(?![A-Za-z0-9_])", r"\1u", line.replace("let mut ", "var "))
+    return re.sub(r"(?<![A-Za-z0-9_])(\d+)u32(?![A-Za-z0-9_])", r"\1u", line.replace("let mut ", "var "))
 
 
 # Key: (target, function, original line, mutated line, occurrence).

@@ -28,9 +28,9 @@ Both functions are programs in the IR of the evidentc library (`Evidentc.Ir`, se
 pub fn xorshift32_state32(seed: u32) -> u32 {
     let mut x = seed;
     for _k in 0..32u32 {
-        x = x ^ (x << 13);
-        x = x ^ (x >> 17);
-        x = x ^ (x << 5);
+        x = x ^ (x << 13u32);
+        x = x ^ (x >> 17u32);
+        x = x ^ (x << 5u32);
     }
     x
 }

@@ -15,7 +15,7 @@ Both functions are straight-line programs of the IR of the shared evidentc libra
 
 ```rust
 pub fn xoshiro128pp_output(s0: u32, s3: u32) -> u32 {
-    s0.wrapping_add(s3).rotate_left(7).wrapping_add(s0)
+    s0.wrapping_add(s3).rotate_left(7u32).wrapping_add(s0)
 }
 ```
 

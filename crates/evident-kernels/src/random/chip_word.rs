@@ -6,12 +6,12 @@
 /// ChipWord.chips on every seed (trusts bv_decide).
 pub fn xorshift32_chip_word(seed: u32) -> u32 {
     let mut x = seed;
-    let mut w = 0;
+    let mut w = 0u32;
     for _k in 0..32u32 {
-        x = x ^ (x << 13);
-        x = x ^ (x >> 17);
-        x = x ^ (x << 5);
-        w = (w << 1) ^ (x >> 31);
+        x = x ^ (x << 13u32);
+        x = x ^ (x >> 17u32);
+        x = x ^ (x << 5u32);
+        w = (w << 1u32) ^ (x >> 31u32);
     }
     w
 }
@@ -22,9 +22,9 @@ pub fn xorshift32_chip_word(seed: u32) -> u32 {
 pub fn xorshift32_state32(seed: u32) -> u32 {
     let mut x = seed;
     for _k in 0..32u32 {
-        x = x ^ (x << 13);
-        x = x ^ (x >> 17);
-        x = x ^ (x << 5);
+        x = x ^ (x << 13u32);
+        x = x ^ (x >> 17u32);
+        x = x ^ (x << 5u32);
     }
     x
 }
