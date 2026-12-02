@@ -33,21 +33,30 @@ WGSL has no 64-bit integer type, and the IR of the evidentc library has none eit
 | `a >> k`, `a << k`, `k < 64` | below 32, the halves exchange `k` bits; from 32, one half moves to the other | `Pair.eval_shr`, `Pair.eval_shl`, `ushiftRight_append_of_lt`, `ushiftRight_append_of_ge`, `shiftLeft_append_of_lt`, `shiftLeft_append_of_ge` |
 | upper and lower halves | the two expressions | `Pair.eval_hi`, `Pair.eval_lo`, `hi_append`, `lo_append`, `hi_append_lo` |
 
-All of them are in the namespace `Evidentc.Ir.U64`. Why this is a pattern and not a type of the IR is written in the module: a type would need a new lowering to pairs for WGSL anyway, with its own proof; native `u64` in Rust would make the CPU and the GPU compute through different operations, each with its own proof and target semantics; with pairs in both, the existing lowering theorems cover both functions, which are printed from one program. The price is the number of `u32` operations, which the static cost records (`cost.json`): 18 `u32` products for the two 64-bit products of the step.
+All of them are in the namespace `Evidentc.Ir.U64`. Why this is a pattern and not a type of the IR is written in the module: a type would need a new lowering to pairs for WGSL anyway, with its own proof; native `u64` in Rust would make the CPU and the GPU compute through different operations, each with its own proof and target semantics; with pairs in both, the existing lowering theorems cover both functions, which are printed from one program. The price is the number of `u32` operations, which the static cost records (`cost.json`): 14 `u32` products for the two 64-bit products of the step, 7 each, after the proven rewrite `Evidentc.Ir.ArrayProgram.rewrite` computes once the two 16-bit partial products that each product has twice as written (18 without it). What the rewrite shared is the member `rewrites` of the manifest, which `scripts/rewrites-check.py` compares with the declarations `cse_N` of the emitted code.
 
-The program (`Splitmix64/Model.lean`, `nextProgram`) declares the pairs `x = s + gamma`, `a = x ^ (x >> 30)`, `b = a * m1`, `c = b ^ (b >> 27)` and `d = c * m2`, and returns `x` and `d ^ (d >> 31)`. The lowerings print it as follows (from `generate rust` and `generate wesl`, the doc comments left out):
+The program (`Splitmix64/Model.lean`, `nextProgram`) declares the pairs `x = s + gamma`, `a = x ^ (x >> 30)`, `b = a * m1`, `c = b ^ (b >> 27)` and `d = c * m2`, and returns `x` and `d ^ (d >> 31)`. After the rewrite, which declares `cse_N` for the expressions that occur more than once (the 16-bit halves of `a_lo` and `c_lo`, the partial products that `mulHi` has twice, and the lower sum of the increment), the lowerings print it as follows (from `generate rust` and `generate wesl`, the doc comments left out):
 
 ```rust
 pub fn splitmix64_next(s_hi: u32, s_lo: u32) -> [u32; 4] {
-    let x_hi = s_hi.wrapping_add(2654435769u32).wrapping_add(if s_lo.wrapping_add(2135587861u32) < s_lo { 1u32 } else { 0u32 });
-    let x_lo = s_lo.wrapping_add(2135587861u32);
+    let cse_6 = s_lo.wrapping_add(2135587861u32);
+    let x_hi = s_hi.wrapping_add(2654435769u32).wrapping_add(if cse_6 < s_lo { 1u32 } else { 0u32 });
+    let x_lo = cse_6;
     let a_hi = x_hi ^ (x_hi >> 30u32);
     let a_lo = x_lo ^ ((x_lo >> 30u32) ^ (x_hi << 2u32));
-    let b_hi = (a_lo >> 16u32).wrapping_mul(7396u32).wrapping_add(((a_lo << 16u32) >> 16u32).wrapping_mul(7396u32) >> 16u32).wrapping_add((a_lo >> 16u32).wrapping_mul(58809u32) >> 16u32).wrapping_add((((a_lo << 16u32) >> 16u32).wrapping_mul(58809u32) >> 16u32).wrapping_add((((a_lo << 16u32) >> 16u32).wrapping_mul(7396u32) << 16u32) >> 16u32).wrapping_add(((a_lo >> 16u32).wrapping_mul(58809u32) << 16u32) >> 16u32) >> 16u32).wrapping_add(a_hi.wrapping_mul(484763065u32)).wrapping_add(a_lo.wrapping_mul(3210233709u32));
+    let cse_2 = (a_lo << 16u32) >> 16u32;
+    let cse_0 = cse_2.wrapping_mul(7396u32);
+    let cse_7 = a_lo >> 16u32;
+    let cse_3 = cse_7.wrapping_mul(58809u32);
+    let b_hi = cse_7.wrapping_mul(7396u32).wrapping_add(cse_0 >> 16u32).wrapping_add(cse_3 >> 16u32).wrapping_add((cse_2.wrapping_mul(58809u32) >> 16u32).wrapping_add((cse_0 << 16u32) >> 16u32).wrapping_add((cse_3 << 16u32) >> 16u32) >> 16u32).wrapping_add(a_hi.wrapping_mul(484763065u32)).wrapping_add(a_lo.wrapping_mul(3210233709u32));
     let b_lo = a_lo.wrapping_mul(484763065u32);
     let c_hi = b_hi ^ (b_hi >> 27u32);
     let c_lo = b_lo ^ ((b_lo >> 27u32) ^ (b_hi << 5u32));
-    let d_hi = (c_lo >> 16u32).wrapping_mul(4913u32).wrapping_add(((c_lo << 16u32) >> 16u32).wrapping_mul(4913u32) >> 16u32).wrapping_add((c_lo >> 16u32).wrapping_mul(4587u32) >> 16u32).wrapping_add((((c_lo << 16u32) >> 16u32).wrapping_mul(4587u32) >> 16u32).wrapping_add((((c_lo << 16u32) >> 16u32).wrapping_mul(4913u32) << 16u32) >> 16u32).wrapping_add(((c_lo >> 16u32).wrapping_mul(4587u32) << 16u32) >> 16u32) >> 16u32).wrapping_add(c_hi.wrapping_mul(321982955u32)).wrapping_add(c_lo.wrapping_mul(2496678331u32));
+    let cse_4 = (c_lo << 16u32) >> 16u32;
+    let cse_1 = cse_4.wrapping_mul(4913u32);
+    let cse_8 = c_lo >> 16u32;
+    let cse_5 = cse_8.wrapping_mul(4587u32);
+    let d_hi = cse_8.wrapping_mul(4913u32).wrapping_add(cse_1 >> 16u32).wrapping_add(cse_5 >> 16u32).wrapping_add((cse_4.wrapping_mul(4587u32) >> 16u32).wrapping_add((cse_1 << 16u32) >> 16u32).wrapping_add((cse_5 << 16u32) >> 16u32) >> 16u32).wrapping_add(c_hi.wrapping_mul(321982955u32)).wrapping_add(c_lo.wrapping_mul(2496678331u32));
     let d_lo = c_lo.wrapping_mul(321982955u32);
     [x_hi, x_lo, d_hi ^ (d_hi >> 31u32), d_lo ^ ((d_lo >> 31u32) ^ (d_hi << 1u32))]
 }
@@ -55,15 +64,24 @@ pub fn splitmix64_next(s_hi: u32, s_lo: u32) -> [u32; 4] {
 
 ```wgsl
 fn splitmix64_next(s_hi: u32, s_lo: u32) -> array<u32, 4> {
-    let x_hi = (s_hi + 2654435769u) + select(0u, 1u, (s_lo + 2135587861u) < s_lo);
-    let x_lo = s_lo + 2135587861u;
+    let cse_6 = s_lo + 2135587861u;
+    let x_hi = (s_hi + 2654435769u) + select(0u, 1u, cse_6 < s_lo);
+    let x_lo = cse_6;
     let a_hi = x_hi ^ (x_hi >> 30u);
     let a_lo = x_lo ^ ((x_lo >> 30u) ^ (x_hi << 2u));
-    let b_hi = ((((((a_lo >> 16u) * 7396u) + ((((a_lo << 16u) >> 16u) * 7396u) >> 16u)) + (((a_lo >> 16u) * 58809u) >> 16u)) + (((((((a_lo << 16u) >> 16u) * 58809u) >> 16u) + (((((a_lo << 16u) >> 16u) * 7396u) << 16u) >> 16u)) + ((((a_lo >> 16u) * 58809u) << 16u) >> 16u)) >> 16u)) + (a_hi * 484763065u)) + (a_lo * 3210233709u);
+    let cse_2 = (a_lo << 16u) >> 16u;
+    let cse_0 = cse_2 * 7396u;
+    let cse_7 = a_lo >> 16u;
+    let cse_3 = cse_7 * 58809u;
+    let b_hi = (((((cse_7 * 7396u) + (cse_0 >> 16u)) + (cse_3 >> 16u)) + (((((cse_2 * 58809u) >> 16u) + ((cse_0 << 16u) >> 16u)) + ((cse_3 << 16u) >> 16u)) >> 16u)) + (a_hi * 484763065u)) + (a_lo * 3210233709u);
     let b_lo = a_lo * 484763065u;
     let c_hi = b_hi ^ (b_hi >> 27u);
     let c_lo = b_lo ^ ((b_lo >> 27u) ^ (b_hi << 5u));
-    let d_hi = ((((((c_lo >> 16u) * 4913u) + ((((c_lo << 16u) >> 16u) * 4913u) >> 16u)) + (((c_lo >> 16u) * 4587u) >> 16u)) + (((((((c_lo << 16u) >> 16u) * 4587u) >> 16u) + (((((c_lo << 16u) >> 16u) * 4913u) << 16u) >> 16u)) + ((((c_lo >> 16u) * 4587u) << 16u) >> 16u)) >> 16u)) + (c_hi * 321982955u)) + (c_lo * 2496678331u);
+    let cse_4 = (c_lo << 16u) >> 16u;
+    let cse_1 = cse_4 * 4913u;
+    let cse_8 = c_lo >> 16u;
+    let cse_5 = cse_8 * 4587u;
+    let d_hi = (((((cse_8 * 4913u) + (cse_1 >> 16u)) + (cse_5 >> 16u)) + (((((cse_4 * 4587u) >> 16u) + ((cse_1 << 16u) >> 16u)) + ((cse_5 << 16u) >> 16u)) >> 16u)) + (c_hi * 321982955u)) + (c_lo * 2496678331u);
     let d_lo = c_lo * 321982955u;
     return array<u32, 4>(x_hi, x_lo, d_hi ^ (d_hi >> 31u), d_lo ^ ((d_lo >> 31u) ^ (d_hi << 1u)));
 }
@@ -76,7 +94,7 @@ The reference (`Splitmix64/Model.lean`) is `next()` of the C code, transcribed o
 | Theorem | Statement |
 |---|---|
 | `nextProgram_eval` | the program returns the halves of the next state and of the output on the halves of every state (from the theorems of `Evidentc.Ir.U64`) |
-| `nextRust_eval`, `nextWgsl_eval` | the Rust and WGSL ASTs return the same (from `Evidentc.Ir.ArrayProgram.toRust_eval`, `toWgsl_eval`) |
+| `nextRust_eval`, `nextWgsl_eval` | the Rust and WGSL ASTs return the same (from `Evidentc.Ir.ArrayProgram.rewrite_toRust?_eval`, `rewrite_toWgsl?_eval`: the rewritten program returns what `nextProgram` returns, `rewrite_eval`, and the lowerings `toRust_eval`, `toWgsl_eval`) |
 | `nextWgsl_noConstArith` | no `+` or `*` of the WGSL function is a const-expression |
 
 No proof uses `bv_decide`, so none trusts the compiler through `Lean.ofReduceBool`.
@@ -85,6 +103,6 @@ Not proven: that the AST semantics agree with rustc and with WGSL implementation
 
 ## Checks
 
-`bash experiments/splitmix64/check.sh` builds the proofs, prints their axioms (and fails if one uses `Lean.ofReduceBool`), generates `out/splitmix64.rs`, `out/splitmix64.wesl` and `out/vectors.txt` (17 known values and edge cases, among them states around the carry of the increment, and 1000 states of xorshift32-spread words; a row is the halves of a state, of the next state and of the output), compares the static cost with the committed `cost.json`, compiles the Rust with rustc and validates the WESL with naga through `scripts/check-generated.sh` (each also with a shift by 32 that must be rejected), checks the known values and the Lean reference vectors against the Python implementation, and runs the compiled Rust function on the known values, the reference vectors, and 2^25 states against a native `u64` implementation (a SplitMix64 sequence from 0, and states whose lower half is near `0x80b583eb`, from which the lower sum of the increment wraps). Last, it verifies the tested claims of the manifest against what it observed and against the committed record of the GPU run.
+`bash experiments/splitmix64/check.sh` builds the proofs, prints their axioms (and fails if one uses `Lean.ofReduceBool`), generates `out/splitmix64.rs`, `out/splitmix64.wesl` and `out/vectors.txt` (17 known values and edge cases, among them states around the carry of the increment, and 1000 states of xorshift32-spread words; a row is the halves of a state, of the next state and of the output), compares the static cost with the committed `cost.json` and the rewrites that the manifest records with the declarations of the emitted code (`scripts/rewrites-check.py`, with its negative controls), compiles the Rust with rustc and validates the WESL with naga through `scripts/check-generated.sh` (each also with a shift by 32 that must be rejected), checks the known values and the Lean reference vectors against the Python implementation, and runs the compiled Rust function on the known values, the reference vectors, and 2^25 states against a native `u64` implementation (a SplitMix64 sequence from 0, and states whose lower half is near `0x80b583eb`, from which the lower sum of the increment wraps). Last, it verifies the tested claims of the manifest against what it observed and against the committed record of the GPU run.
 
 The GPU run is by hand: `bash experiments/gpu-conformance/run-splitmix64.sh` runs the WESL function on Mesa lavapipe and compares every output word with the Rust function, with two negative controls (see the README of `experiments/gpu-conformance`).

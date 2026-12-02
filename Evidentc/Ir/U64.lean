@@ -1,4 +1,5 @@
 import Evidentc.Ir.Rewrite
+import Evidentc.Target.Cost
 
 /-!
 # `u64` values as pairs of `u32` words
@@ -28,14 +29,17 @@ WGSL, was not taken, for these reasons:
   the IR (fresh names for the halves, a carry and the partial products of a product), where here
   it is a set of expressions whose proofs are about values only.
 * With native `u64` in Rust, the CPU and the GPU would compute through different operations
-  (one `wrapping_mul` against about thirty `u32` operations for a product: 9 products, 7 additions and 17 shifts in SplitMix64's `cost.json`), so a comparison of the two would
+  (one `wrapping_mul` against about thirty `u32` operations for a product: 9 products, 7
+  additions and 17 shifts as written, and 7 products once `Ir.ArrayProgram.rewrite` computes
+  repeated subexpressions once, as in SplitMix64's `cost.json`), so a comparison of the two would
   compare two lowerings, each with its own proof and its own target semantics: a Rust AST with
   `u64` values, its printer and its cost would all be new. With pairs in both targets, the two
   functions are printed from the same program, and the existing lowering proofs cover both.
 * What a pair costs is visible: the static cost (`Evidentc.Cost`) of a generated function
   counts its `u32` operations. A product of two pairs needs 7 distinct `u32` products: 4 of
   16-bit halves for the upper word of the product of the lower halves, and 3 more; the
-  expression tree computes two of the 4 twice, so it has 9. Rust would do it with one `u64`
+  expression tree computes two of the 4 twice, so it has 9, and 7 after the rewrite
+  `Ir.ArrayProgram.rewrite` (see "Shared partial products" below). Rust would do it with one `u64`
   multiplication. If that cost matters, a native Rust path is an optimisation that can be
   added later, as a rewrite with its own proof, without changing what a model means.
 
@@ -77,7 +81,8 @@ shift, `+` and `*` has a left operand that reads a variable. An expression with 
 the left operand of `+`, `*` or a shift (for example the upper half `0` of `a.shr 40` as the
 left operand of `add`) is not checked; such a program is refused, not lowered differently.
 Expressions are trees: an operand that occurs twice is computed twice. A program declares the
-halves of intermediate values as variables (`Pair.decl`) to compute them once.
+halves of intermediate values as variables (`Pair.decl`) to compute them once, and the rewrite
+`Ir.ArrayProgram.rewrite` computes the other repeated subexpressions once.
 
 Searched before defining: Lean core v4.19.0 (`Init/Data/BitVec/Lemmas.lean`,
 `Init/Data/Nat/Bitwise`) has `BitVec.append`, `BitVec.toNat_append`, `BitVec.xor_append`,
@@ -552,5 +557,47 @@ theorem execStmts_pairDecl {env : Env} {n : String} {p : Pair} {v : BitVec 64}
       some ((n ++ "_lo", true, U64.lo v) :: (n ++ "_hi", true, U64.hi v) :: env) := by
   simp [Pair.decl, execStmts, Stmt.exec, Pair.eval_hi h, Expr.eval_cons_of_not_reads env _ hr,
     Pair.eval_lo h]
+
+
+/-! ## Shared partial products
+
+A product of two pairs computes the upper word of the product of the lower halves
+(`mulHiExpr`) from four 16-bit partial products, and the expression tree has two of them
+twice. The rewrite `Ir.ArrayProgram.rewrite` computes each of them once, also where a
+declaration and a result have them in common. In `sharedProducts`, the body declares
+`b = a * c`, and a result is the upper half of `a * e`, where `e` has the lower half of `c`:
+the two products have `mulHi a.lo c.lo` and `a.hi * c.lo` in common. The expressions have 17
+`u32` products; the rewritten program, whose value is that of the program
+(`Ir.ArrayProgram.rewrite_eval`), has 8, no two of them the same expression, and so does the
+cost of the lowered Rust and WGSL functions (`Evidentc.Cost`). The kernel evaluates the
+rewrite (`decide +kernel` below). -/
+
+/-- `b = a * c`, and the results `b` and the upper half of `a * e`, where `e = (e_hi, c_lo)`. -/
+def sharedProducts : ArrayProgram where
+  params := ["a_hi", "a_lo", "c_hi", "c_lo", "e_hi"]
+  body := Pair.decl "b" ((Pair.var "a").mul (Pair.var "c"))
+  results := [.var "b_hi", .var "b_lo", ((Pair.var "a").mul ⟨.var "e_hi", .var "c_lo"⟩).hi]
+
+/-- The products among the expressions of the declarations and the results of a program
+without loops or assignments. -/
+def products (p : ArrayProgram) : List Expr :=
+  ((p.body.filterMap fun | .decl _ x => some x | _ => none) ++ p.results).flatMap Expr.subterms
+    |>.filter fun | .mul _ _ => true | _ => false
+
+#guard (products sharedProducts).length = 17
+#guard (products sharedProducts.rewrite.1).length = 8
+#guard (products sharedProducts.rewrite.1).eraseDups.length = 8
+#guard [Cost.ofRustArray (sharedProducts.toRust "f"), Cost.ofWgslArray (sharedProducts.toWgsl "f")].map
+    (Cost.count ·.tally.ops .mulU32) = [17, 17]
+#guard [Cost.ofRustArray (sharedProducts.rewrite.1.toRust "f"),
+    Cost.ofWgslArray (sharedProducts.rewrite.1.toWgsl "f")].map (Cost.count ·.tally.ops .mulU32) = [8, 8]
+#guard [[1, 2, 3, 4, 5], [0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF],
+    [0x12345678, 0x9ABCDEF0, 0x0F1E2D3C, 0x4B5A6978, 0x87968574]].all fun args =>
+  sharedProducts.rewrite.1.eval args = sharedProducts.eval args
+
+example : sharedProducts.checked = true ∧ sharedProducts.rewrite.1.checked = true ∧
+    (products sharedProducts.rewrite.1).length = 8 ∧
+    (products sharedProducts.rewrite.1).eraseDups.length = 8 := by
+  decide +kernel
 
 end Evidentc.Ir.U64
