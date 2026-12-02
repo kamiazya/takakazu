@@ -9,7 +9,9 @@ operation and its operands: reassociating `(a + b) + c` as `a + (b + c)`, or rep
 rewrite here keeps every rounding. It is proven to return the same value over every binary32
 interface (`Binary32Ops`) whose operations are functions of their operands
 (`F32Program.rewrite_evalWith`), so in the IR's semantics `Binary32.rne` it returns the same
-bits on every argument, NaN, infinities and signed zeros included (`F32Program.rewrite_eval`):
+bits on every argument, NaN, infinities and signed zeros included (`F32Program.rewrite_eval`).
+A NaN result in `Binary32.rne` is the model's single quiet NaN `0x7FC00000`, so nothing is
+claimed about NaN payloads on a target:
 
 * **powers as their trees** (`FExpr.expandPow`): `x ^ n` with `n ≥ 1` already means the
   product tree `FExpr.powTree x n` (`FExpr.pow_evalWith_powTree`), so it is replaced by that
@@ -337,7 +339,8 @@ theorem F32Program.rewrite_evalWith (p : F32Program) (args : List (BitVec 32 ⊕
 
 /-- **The rewrite keeps every bit**: in the IR's semantics, IEEE 754 binary32 with
 round-to-nearest-even (`Binary32.rne`), the rewritten program returns the same bits on every
-list of arguments, including NaN, infinities and signed zeros. -/
+list of arguments, including NaN, infinities and signed zeros. NaN results are the model's
+single quiet NaN, so this says nothing about NaN payloads on a target. -/
 theorem F32Program.rewrite_eval (p : F32Program) (args : List (BitVec 32 ⊕ BitVec 32)) :
     p.rewrite.1.eval args = p.eval args :=
   F32Program.rewrite_evalWith Binary32.rne p args
