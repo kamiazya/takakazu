@@ -34,7 +34,8 @@ operations; the trip count stands for them.
 What is counted (`Op.key`): `u32` xor, shifts, rotation, wrapping `+` and `*` (in Rust the
 methods `wrapping_add` and `wrapping_mul`, in WGSL `+` and `*` on `u32`) and `%`; the
 comparisons `==` and `<` and the choice of one of two values (`select` in WGSL, an `if`
-expression in Rust); `f32` `+`, `-`, `*` and `/`; the conversions `u32` to `f32`
+expression in Rust); `f32` `+`, `-`, `*`, `/` and square root (`e.sqrt()` in Rust, `sqrt(e)`
+in WGSL); the conversions `u32` to `f32`
 (`e as f32`, `f32(e)`) and, in Rust, `u32` to `usize` (`e as usize`, printed for an array
 index that is not a literal); and loads and stores of array elements, one per element:
 `*state = [...]` stores all `N` elements of the array. Not counted: reading a variable, a
@@ -62,7 +63,7 @@ namespace Evidentc.Cost
 inductive Op where
   | xor | shl | shr | rotateLeft | addU32 | subU32 | mulU32 | divU32 | remU32
   | eq | lt | select
-  | addF32 | subF32 | mulF32 | divF32
+  | addF32 | subF32 | mulF32 | divF32 | sqrtF32
   | u32ToF32 | u32ToUsize
   | load | store
   deriving Repr, DecidableEq
@@ -70,7 +71,7 @@ inductive Op where
 /-- Every kind, in the order of the manifest. -/
 def Op.all : List Op :=
   [.xor, .shl, .shr, .rotateLeft, .addU32, .subU32, .mulU32, .divU32, .remU32, .eq, .lt, .select,
-    .addF32, .subF32, .mulF32, .divF32, .u32ToF32, .u32ToUsize, .load, .store]
+    .addF32, .subF32, .mulF32, .divF32, .sqrtF32, .u32ToF32, .u32ToUsize, .load, .store]
 
 /-- The name of the kind in the manifest. -/
 def Op.key : Op → String
@@ -78,6 +79,7 @@ def Op.key : Op → String
   | .addU32 => "u32.add" | .subU32 => "u32.sub" | .mulU32 => "u32.mul" | .divU32 => "u32.div"
   | .remU32 => "u32.rem" | .eq => "u32.eq" | .lt => "u32.lt" | .select => "select"
   | .addF32 => "f32.add" | .subF32 => "f32.sub" | .mulF32 => "f32.mul" | .divF32 => "f32.div"
+  | .sqrtF32 => "f32.sqrt"
   | .u32ToF32 => "u32_to_f32" | .u32ToUsize => "u32_to_usize"
   | .load => "load" | .store => "store"
 
@@ -123,6 +125,7 @@ def rustExpr : Rust.Expr → List Op
   | .bin op a b => rustBinOp op :: rustExpr a ++ rustExpr b
   | .method m r a => rustMethod m :: rustExpr r ++ rustExpr a
   | .asF32 a => .u32ToF32 :: rustExpr a
+  | .sqrt a => .sqrtF32 :: rustExpr a
   | .ifElse op a b t f => rustCmpOp op :: .select :: rustExpr a ++ rustExpr b ++ rustExpr t ++ rustExpr f
 
 /-- An array index as `Rust.Expr.indexText` prints it: a literal as itself, any other
@@ -186,6 +189,7 @@ def wgslExpr (f32 : Bool) : Wgsl.Expr → List Op
   | .paren a => wgslExpr f32 a
   | .bin op a b => wgslBinOp f32 op :: wgslExpr f32 a ++ wgslExpr f32 b
   | .f32Of a => .u32ToF32 :: wgslExpr false a
+  | .sqrt a => .sqrtF32 :: wgslExpr true a
   | .select op a b t f =>
     wgslCmpOp op :: .select :: wgslExpr false a ++ wgslExpr false b ++ wgslExpr f32 t ++ wgslExpr f32 f
 

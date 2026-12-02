@@ -14,6 +14,8 @@ import Binary32Real
 #print axioms Binary32Real.add_err
 #print axioms Binary32Real.sub_err
 #print axioms Binary32Real.ofDecimal_err
+#print axioms Binary32Real.units_lt
+#print axioms Binary32Real.sqrt_rel
 #print axioms Binary32Real.Rounded.rel
 #print axioms Binary32Real.Rounded.abs_of_lt
 #print axioms Binary32Real.Rounded.abs_sub_le

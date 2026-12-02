@@ -1,0 +1,27 @@
+name = "vector_length"
+defaultTargets = ["VectorLength", "generate"]
+
+# mathlib, for the error bound over ℝ (VectorLength/Bound.lean). The generator imports
+# VectorLength.Kernel only, which depends on Lean core and evidentc.
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# Binary32Real: the standard model of binary32 rounding over ℝ, square root included
+# (mathlib and evidentc; experiments/binary32-real).
+[[require]]
+name = "binary32_real"
+path = "../binary32-real"
+
+[[lean_lib]]
+name = "VectorLength"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

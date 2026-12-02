@@ -1,0 +1,15 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that experiments/gpu-conformance/run-length.sh observed
+# (its committed record). check.sh fails unless each rendered text below occurs in the claim.
+# Format: scripts/tested-claims.py.
+record gpu ../gpu-conformance/records/length.json
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	equals the Python implementation on {check_vectors.py.count} input pairs
+reference_matches_python	and Evidentc.Binary32.sqrt on {check_vectors.py.sqrt} bit patterns
+binary32_sqrt_matches_cpu	has the bits of Rust's f32::sqrt on {vectors_cpu.rs.sqrt} bit patterns
+cpu_matches_reference	has the bits of the IR program on the {vectors_cpu.rs.count} vector pairs
+cpu_within_bound	on {vectors_cpu.rs.bound.pairs} pseudo-random pairs of the domain of bounded_numeric_error ({vectors_cpu.rs.bound.outside} outside); the largest observed relative error was {vectors_cpu.rs.bound.max_u}·u
+cpu_gpu_agreement	experiments/gpu-conformance/run-length.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/length.json (run of {gpu.date})
+cpu_gpu_agreement	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
+cpu_gpu_agreement	on the {gpu.random.pairs} pseudo-random pairs of the domain 2^-62 ≤ |x|, |y| < 2^62 and the {gpu.vectors.domain} pairs of `generate vectors` in that domain, the GPU result is finite and within it ({gpu.total.outside} outside); all {gpu.random.identical} random pairs and all {gpu.vectors.identical} of the {gpu.vectors.pairs} vector pairs

@@ -517,6 +517,7 @@ def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
   | .div a b => .bin .div (.paren a.toRust) (.paren b.toRust)
   | .ofU32 a => .asF32 a.toRust
   | .pow x n => Ir.FExpr.powToRust x n
+  | .sqrt a => .sqrt a.toRust
 
 /-- The tree of a power, read by the Rust AST: the IR's value of `x ^ n` for `n ≥ 1`. -/
 theorem Ir.FExpr.powToRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
@@ -540,6 +541,32 @@ theorem Ir.FExpr.toRust_pow (x : String) (n : Nat) :
     (.lit 1 0) (.var x) (fun _ => True) trivial (fun _ _ _ _ => trivial)
     (fun _ _ _ _ => rfl) n]
   rfl
+
+/-- For `n ≥ 1`, the tree of a power reads a variable. -/
+theorem Ir.FExpr.powToRust_hasVar (x : String) (n : Nat) (hn : 1 ≤ n) :
+    (Ir.FExpr.powToRust x n).hasVar = true :=
+  Ir.powSq_induction _ _ _ (fun e : Rust.Expr => e.hasVar = true) rfl
+    (fun a b ha _ => by simp [Rust.Expr.hasVar, ha]) n hn
+
+/-- An `f32` expression that reads a variable in the IR's sense reads one in Rust. -/
+theorem Ir.FExpr.hasVar_toRust : ∀ e : Ir.FExpr, e.hasVar = true → e.toRust.hasVar = true
+  | .var _, _ => rfl
+  | .lit _ _, h => by simp [Ir.FExpr.hasVar] at h
+  | .add a b, h | .sub a b, h | .mul a b, h | .div a b, h => by
+    simp only [Ir.FExpr.hasVar, Bool.or_eq_true] at h
+    simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, Bool.or_eq_true]
+    exact h.imp a.hasVar_toRust b.hasVar_toRust
+  | .ofU32 a, h => by
+    simp only [Ir.FExpr.hasVar] at h
+    simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, a.hasVar_toRust, h]
+  | .sqrt a, h => by
+    simp only [Ir.FExpr.hasVar] at h
+    simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, a.hasVar_toRust h]
+  | .pow x n, h => by
+    simp only [Ir.FExpr.toRust]
+    cases n with
+    | zero => simp [Ir.FExpr.hasVar] at h
+    | succ n => exact Ir.FExpr.powToRust_hasVar x (n + 1) (by omega)
 
 def Ir.F32Program.toRust (name : String) (p : Ir.F32Program) : Rust.F32FnDef where
   name := name
@@ -567,6 +594,10 @@ theorem Ir.FExpr.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
   | .pow x n, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     exact Ir.FExpr.powToRust_evalF32 ops env fenv x n (by omega)
+  | .sqrt a, h => by
+    simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
+    simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, Ir.FExpr.evalWith, a.hasVar_toRust h.1,
+      if_true, a.toRust_evalF32 ops env fenv h.2]
 
 theorem Ir.bindParams_toRust {F : Type} :
     ∀ (ps : List (String × Ir.Ty)) (args : List (BitVec 32 ⊕ F)),
