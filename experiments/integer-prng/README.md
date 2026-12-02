@@ -188,7 +188,7 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | Rust callers can pass only nonzero states to `xorshift32_next` and only nonzero seeds to `gpu_seed_buffer` | assumed | the Rust type system (`NonZeroU32` cannot hold 0 outside `unsafe` code); `check.sh` checks that rustc rejects a `&[u32]` argument |
 | Callers that write the GPU seed buffer directly pass only nonzero seeds | assumed | nothing: WGSL cannot express `state != 0u`; the GPU test here takes this path with seeds 1, 42 and 0xdeadbeef |
 | The generated host helper compiles without warnings and passes seeds through unchanged | tested | `rustc --crate-type lib -Dwarnings` (`scripts/check-generated.sh`); `host_cpu.rs` on seeds 1, 42 and 0xdeadbeef |
-| GPU output equals the Lean reference | tested | same seeds, on WebGPU with SwiftShader and with an AMD RDNA 2 GPU via Vulkan |
+| GPU output equals the Lean reference | unknown | `run_gpu.mjs` and `compare_gpu.py` were run once by hand (same seeds, Chrome on WebGPU with SwiftShader and with an AMD RDNA 2 GPU via Vulkan), but no record of that run exists and it has not been reproduced. The emitted step is run on lavapipe by the crate's GPU test (`experiments/gpu-conformance`), a further support of this claim in the crate's manifest |
 
 ## The crate files
 
@@ -220,7 +220,7 @@ Requires Lean 4.19.0 (no mathlib), Rust with Cargo, naga-cli 30.0.2, `sha256sum`
 
 Run the default CPU checks (all steps below except the exhaustive and GPU ones) with `bash check.sh`, in about 10 seconds. `bash check.sh --exhaustive` also runs the two checks over all 2^32 states. The script exits nonzero and names the failed step on the first failure.
 
-CI runs the default checks on every pull request (the `check (integer-prng)` job of `.github/workflows/experiments.yml`); on pushes to `main` that change an experiment or the shared library, and on manual runs, the same job runs `check.sh --exhaustive` instead, which includes the default checks.
+CI runs the default checks on every pull request (the `check (integer-prng)` job of `.github/workflows/experiments.yml`); on pushes to `main` that change an experiment or the shared library, and on manual runs, the same job runs `check.sh --exhaustive` instead, which includes the default checks. The claim `period_full` is therefore verified against what `period_cpu.rs` observed (`scripts/tested-claims.py verify`) only in those `--exhaustive` runs; on pull requests `verify` reports it as not checked.
 
 ```sh
 (cd ../../std && lake build)     # evident-std on its own (Lean core only)

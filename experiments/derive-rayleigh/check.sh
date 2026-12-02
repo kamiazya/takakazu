@@ -205,6 +205,9 @@ if grep -E '^[0-9]+,' out/edge_cpu.txt | grep -qiE 'inf|nan'; then
   exit 1
 fi
 echo "visible wavelengths: 11 / 11 finite"
+# Claim finite_on_visible_band: the number of visible wavelengths with a finite value.
+finite=$(grep -E '^[0-9]+,' out/edge_cpu.txt | grep -cviE 'inf|nan' || true)
+python3 "$tc" set "$rec" visible.finite "$finite"
 # The refutation of finite_on_positive_inputs: some positive input gives a non-finite value.
 grep -q '^edge,min_subnormal,.*,finite=false$' out/edge_cpu.txt \
   || { echo "expected the smallest subnormal input to give a non-finite value" >&2; exit 1; }

@@ -91,8 +91,8 @@ def claims : List Claim := [
     "tolerance 43·u (u = 2^-24, about 2.56e-6) relative to the CPU result, the bound of cpu_gpu_agreement_model: on every f32 input from 1 to 10^6 (166994945 inputs) the GPU result is finite and within it; all 166994945 results were bit-identical on this platform. Says nothing about other drivers or GPU hardware"⟩,
   ⟨"finite_on_positive_inputs", .refuted, "edge_cpu.rs (this experiment)",
     "positive f32 inputs whose λ^4 underflows to 0 give +inf"⟩,
-  ⟨"finite_on_visible_band", .tested, "CPU and WebGPU (software renderer) runs of an earlier hand-written generator, 11 points 415–685 nm",
-    "finite values at the 11 sampled wavelengths only"⟩
+  ⟨"finite_on_visible_band", .tested, "edge_cpu.rs (this experiment), run by check.sh: rustc -O, on the machine that runs check.sh (in CI, x86_64 Linux)",
+    "the compiled Rust rayleigh gives finite values at the 11 sampled visible wavelengths 415, 445, 475, 505, 535, 550, 565, 595, 625, 655 and 685 nm only. Says nothing about other inputs or about the WGSL code"⟩
 ]
 
 /-- Claims about a hand-written reference, `0.00124062 / (x / 1000.0).powi(4)`, whose bits

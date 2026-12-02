@@ -52,7 +52,10 @@ then PREFIX.K. TEMPLATE is one of:
   @EXPERIMENT     the claim is passed through unchanged from the manifest of
                   experiments/EXPERIMENT, whose check verifies it; that experiment's rules
                   file must have a rule for it.
-  !unrecorded WHY no record of the run exists; always reported, never counted as verified.
+  !unrecorded WHY no record of the run exists; reported on every run, never counted as
+                  verified. Only for an entry that is not tested (for example unknown, with
+                  evidence that says the run was not recorded): on a tested entry it fails,
+                  since a tested entry states what a recorded run observed.
 
 Every tested entry (a claim of status tested, or a tested further support) must have at
 least one rule; a rule must name a claim of a manifest it applies to (of any status).
@@ -208,7 +211,12 @@ def verify(record_path, rules_path, manifests, quiet=False, partial=False):
                         failures.append(f"{label}: {rule['where']}: {other} has no rule for {key}")
                     continue
                 if t.startswith("!unrecorded"):
-                    notes.append(f"NOT VERIFIED, no record of the run: {label}: {t[len('!unrecorded'):].strip()}")
+                    if status == "tested":
+                        failures.append(f"{label}: {rule['where']}: tested, but the rule says no record of "
+                                        f"the run exists; record the run, or lower the status")
+                    else:
+                        notes.append(f"NOT VERIFIED, no record of the run: {label}: "
+                                     f"{t[len('!unrecorded'):].strip()}")
                     continue
                 if t.startswith("if:"):
                     cond, t = t[3:].split(" ", 1)

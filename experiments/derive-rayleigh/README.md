@@ -58,7 +58,7 @@ flowchart LR
 | Debug build: the generated Rust returns the bits of the `powi` reference | tested | `reference_cpu.rs`, `-C opt-level=0`: the same at the 1000 constant wavelengths and on every input from 1 to 10^6 |
 | Release and debug builds: the `powi` reference is within the proven bound | tested (one claim per build profile) | `reference_cpu.rs`, the 1000 constant wavelengths and every input from 1 to 10^6 |
 | Finite for every positive f32 input | refuted | tiny inputs underflow λ⁴ to 0 and give +inf |
-| Finite at the 11 sampled visible wavelengths | tested | CPU runs |
+| Finite at the 11 sampled visible wavelengths | tested | `edge_cpu.rs` (`check.sh`), the compiled Rust on the CPU; the WGSL code is not checked at these wavelengths |
 
 ## Reproduce
 

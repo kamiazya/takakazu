@@ -30,7 +30,6 @@ host_helper_compiles	@integer-prng
 generated_code_keeps_nonzero	@integer-prng
 oracle_tests_detect_mutants	@integer-prng
 mutants_change_only_model_layer	@integer-prng
-gpu_matches_lean	!unrecorded run_gpu.mjs and compare_gpu.py of experiments/integer-prng are run by hand in a browser, and no record of that run is kept
 gpu_matches_lean/further	with wesl {lavapipe.crate-test.wesl} and runs it as a compute shader with wgpu {lavapipe.crate-test.wgpu}, Vulkan backend
 gpu_matches_lean/further	tested with mesa-vulkan-drivers {lavapipe.package.mesa-vulkan-drivers}, adapter "{lavapipe.adapter}")
 gpu_matches_lean/further	recorded in experiments/gpu-conformance/records/lavapipe.json (run of {lavapipe.date})

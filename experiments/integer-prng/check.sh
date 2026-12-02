@@ -16,7 +16,9 @@
 # (the contract on every nonzero u32, and the full period from seed 1).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
-# tested-claims.txt; a copy with a wrong count must fail that verification.
+# tested-claims.txt; a copy with a wrong count must fail that verification, and so must a
+# rule that marks a tested claim as unrecorded. period_full is verified only with
+# --exhaustive, which observes the period.
 #
 # Usage: bash experiments/integer-prng/check.sh [--exhaustive]
 set -euo pipefail
@@ -303,6 +305,20 @@ python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
 n=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["oracle.random"])' "$rec")
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_step_matches_oracle \
   "and $n splitmix64" "and $((n + 1)) splitmix64"
+# Teeth: a rule that says no record of the run exists must fail on a tested claim, so that it
+# cannot silence one (here cpu_matches_lean, which keeps its own rule too).
+{ cat tested-claims.txt; printf 'cpu_matches_lean\t!unrecorded teeth\n'; } > out/tested-claims-unrecorded.txt
+set +e
+python3 "$tc" verify "$rec" out/tested-claims-unrecorded.txt out/manifest.json > out/unrecorded.log 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 1 ] || ! grep -q '^FAIL: cpu_matches_lean .*tested, but the rule says no record of the run exists' out/unrecorded.log \
+  || [ "$(grep -c '^FAIL: ' out/unrecorded.log)" -ne 1 ]; then
+  cat out/unrecorded.log >&2
+  echo "a !unrecorded rule on the tested claim cpu_matches_lean did not fail verify alone (exit code $rc)" >&2
+  exit 1
+fi
+echo "teeth: a !unrecorded rule on the tested claim cpu_matches_lean fails verification: $(grep '^FAIL: ' out/unrecorded.log)"
 
 current=""
 if [ "$exhaustive" -eq 1 ]; then
