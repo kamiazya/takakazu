@@ -40,7 +40,12 @@ lowered function returns what the original program returns:
   have in common, in a declaration and a result (`Evidentc.Ir.U64.sharedProducts`). The pass sorts the candidates with
   `Array.insertionSort`, defined by structural recursion, in place of `List.mergeSort`,
   defined by well-founded recursion, so the kernel reduces it: `decide` (also with `+kernel`)
-  evaluates the rewrite of a concrete program and its check.
+  evaluates the rewrite of a concrete program and its check. That evaluation is costly beyond
+  small programs (for SplitMix64, 18 `u32` products, it exceeds 4 GiB of memory, which the
+  check of experiments/splitmix64 asserts), so the check of a
+  rewritten program follows from the check of the program (`ArrayProgram.rewrite_checked`),
+  which `decide` evaluates on the program before the rewrite, and a name for the rewritten
+  program does not make the kernel evaluate the rewrite (see `ArrayProgram.rewrite`).
 
 `ArrayProgram.rewrite` applies the folding, then the sharing, and returns the rewritten
 program with a record of what it applied (`Log`: the number of folded operations and the
@@ -751,20 +756,39 @@ theorem ArrayProgram.eval_foldConstants (p : ArrayProgram) (args : List (BitVec 
     exact mapM_map_congr p.results fun e _ => Expr.eval_fold env e
   · rfl
 
-/-- The rewrite: folding, kept if the result is checked, then sharing (`shareAll`, bounded by
-the number of non-leaf subexpressions of the expressions it rewrites, `shareable`, which each
-sharing decreases). The record lists the bound names in the order of their declarations in
-the rewritten body, which is the order in which the lowered code declares them; a name bound
-later may be declared earlier, when its expression is part of an expression shared before. -/
-def ArrayProgram.rewrite (p : ArrayProgram) : ArrayProgram × Log :=
+/-- The rewrite and its record, computed together: folding, kept if the result is checked,
+then sharing (`shareAll`, bounded by the number of non-leaf subexpressions of the expressions
+it rewrites, `shareable`, which each sharing decreases). The record lists the bound names in
+the order of their declarations in the rewritten body, which is the order in which the
+lowered code declares them; a name bound later may be declared earlier, when its expression
+is part of an expression shared before. Use `ArrayProgram.rewrite`. -/
+def ArrayProgram.rewriteCore (p : ArrayProgram) : ArrayProgram × Log :=
   let (p1, n) := if p.foldConstants.checked then (p.foldConstants, p.foldCount) else (p, 0)
   let r := p1.shareAll 0 (p1.shareable.flatMap Expr.subterms).length
   (r.1, ⟨n, (declNames r.1.body).filter r.2.contains⟩)
 
+/-- The rewritten program (`rewriteCore`), as a definition of its own: see `rewrite`. -/
+def ArrayProgram.rewritten (p : ArrayProgram) : ArrayProgram := p.rewriteCore.1
+
+/-- The rewrite (`rewriteCore`): the rewritten program and the record of what it applied.
+
+The pair is a constructor whose first component is `p.rewritten`, a constant applied to `p`,
+so that `p.rewrite.1` reduces to `p.rewritten` without evaluating the rewrite. A program named
+by `def q := p.rewrite.1` (or `abbrev`) then unfolds to the same term as `p.rewrite.1` in a
+few steps, and the kernel checks a theorem about `q` proven by a theorem about `p.rewrite.1`
+(`rewrite_checked`, `rewrite_eval`, ...) without running the rewrite. Were the pair the result
+of the computation itself (`rewriteCore`), the kernel would compare `q` with `p.rewrite.1` by
+reducing the projection, that is, by evaluating the whole rewrite: for a program with 18
+`u32` products (two `u64` products of `Evidentc.Ir.U64`, as in experiments/splitmix64) that
+ran out of 8 GB (Lean v4.19.0 on x86_64 Linux, a run by hand). In compiled code, the rewrite is computed once per component
+that is used. -/
+def ArrayProgram.rewrite (p : ArrayProgram) : ArrayProgram × Log :=
+  (p.rewritten, p.rewriteCore.2)
+
 /-- The rewritten program returns what the program returns, on every list of arguments. -/
 theorem ArrayProgram.rewrite_eval (p : ArrayProgram) (args : List (BitVec 32)) :
     p.rewrite.1.eval args = p.eval args := by
-  simp only [ArrayProgram.rewrite]
+  simp only [ArrayProgram.rewrite, ArrayProgram.rewritten, ArrayProgram.rewriteCore]
   split
   · rw [ArrayProgram.eval_shareAll, ArrayProgram.eval_foldConstants]
   · rw [ArrayProgram.eval_shareAll]
@@ -772,7 +796,7 @@ theorem ArrayProgram.rewrite_eval (p : ArrayProgram) (args : List (BitVec 32)) :
 /-- A checked program stays checked. -/
 theorem ArrayProgram.rewrite_checked (p : ArrayProgram) (h : p.checked = true) :
     p.rewrite.1.checked = true := by
-  simp only [ArrayProgram.rewrite]
+  simp only [ArrayProgram.rewrite, ArrayProgram.rewritten, ArrayProgram.rewriteCore]
   split
   · next hf => exact ArrayProgram.checked_shareAll _ _ _ hf
   · exact ArrayProgram.checked_shareAll _ _ _ h
@@ -788,7 +812,7 @@ theorem ArrayProgram.length_shareAll :
     · rfl
 
 theorem ArrayProgram.length_rewrite (p : ArrayProgram) : p.rewrite.1.results.length = p.results.length := by
-  simp only [ArrayProgram.rewrite]
+  simp only [ArrayProgram.rewrite, ArrayProgram.rewritten, ArrayProgram.rewriteCore]
   split
   · rw [ArrayProgram.length_shareAll]; simp [ArrayProgram.foldConstants]
   · rw [ArrayProgram.length_shareAll]

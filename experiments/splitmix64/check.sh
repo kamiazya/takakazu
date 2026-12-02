@@ -4,7 +4,9 @@
 # and exit with a nonzero code.
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
-# evident-std and the shared evidentc library each on its own, proofs, axioms of the
+# evident-std and the shared evidentc library each on its own, proofs (every Lean process under
+# a bound of 4 GiB of virtual memory, with the negative control that evaluating the rewrite in
+# the kernel exceeds it), axioms of the
 # theorems (none may trust Lean.ofReduceBool), code generation (rust, wesl, vectors,
 # manifest), the static cost of the emitted function against the committed cost.json
 # (scripts/cost-check.py, with its negative control), the rewrites that the manifest records
@@ -69,8 +71,30 @@ step "lake build of evident-std alone (std/, Lean core only)"
 step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 (cd ../.. && lake build)
 
-step "lake build (checks the proofs)"
-lake build
+# The memory bound of every Lean process that builds this package: 4 GiB of virtual memory
+# (ulimit -v, in KiB). `Splitmix64.nextRewritten` names the rewritten program and theorems
+# state facts about the name; with a rewrite whose first component the kernel could only reach
+# by evaluating the whole rewrite, checking those theorems ran out of 8 GB.
+mem_kib=4194304
+step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
+(ulimit -v "$mem_kib" && lake build)
+# A cached build would skip the module; elaborate it again under the same bound.
+(ulimit -v "$mem_kib" && lake env lean Splitmix64/Kernel.lean)
+
+step "memory bound has teeth: deciding nextRewritten.checked by evaluation in the kernel exceeds it"
+cat > out/kernel-decide.lean <<'LEAN'
+import Splitmix64
+example : Splitmix64.nextRewritten.checked = true := by decide +kernel
+LEAN
+if (ulimit -v "$mem_kib" && lake env lean out/kernel-decide.lean) > out/kernel-decide.log 2>&1; then
+  echo "decide +kernel on nextRewritten.checked succeeded within the bound; the negative control has no teeth" >&2
+  exit 1
+fi
+if ! grep -q "out of memory" out/kernel-decide.log; then
+  cat out/kernel-decide.log >&2
+  echo "decide +kernel on nextRewritten.checked failed, but not by running out of memory" >&2
+  exit 1
+fi
 
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
@@ -85,8 +109,8 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 39 ]; then
-  echo "expected axiom reports for 39 theorems" >&2
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 41 ]; then
+  echo "expected axiom reports for 41 theorems" >&2
   exit 1
 fi
 

@@ -96,6 +96,8 @@ example := @nextRust_eval
 example := @nextWgsl_eval
 example := @nextWgsl_noConstArith
 example := @nextRewrite_checked
+example := @nextRewritten_checked
+example := @nextRewritten_eval
 example := @Evidentc.Ir.ArrayProgram.rewrite_eval
 example := @Evidentc.Ir.ArrayProgram.rewrite_checked
 example := @Evidentc.Ir.ArrayProgram.rewrite_toRust?_eval
@@ -108,7 +110,7 @@ def claims : List Claim := [
     "in every environment, the u32 expressions of a pair (upper half, lower half) for ^, + modulo 2^64 with the carry of the lower sum, * modulo 2^64 (the upper word of the product of the lower halves from the four products of their 16-bit halves, none of which wraps), and the shifts << and >> by every constant below 64, evaluate to the halves of the BitVec 64 operation on the values of the operand pairs (for the shifts, where the operand has a value); a literal and a pair of variables have the values of their halves, and a declaration of a pair binds its halves"⟩,
   ⟨"program_matches_reference", .proven, "Splitmix64.nextProgram_eval",
     "the program Splitmix64.nextProgram, over u32 words, returns the upper and lower halves of the next state and of the output of Splitmix64.next s on the halves of every 64-bit state s; the reference is next() of the reference C code (https://prng.di.unimi.it/splitmix.c), z = (x += 0x9e3779b97f4a7c15); z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9; z = (z ^ (z >> 27)) * 0x94d049bb133111eb; return z ^ (z >> 31), on uint64_t, transcribed by hand"⟩,
-  ⟨"rewrites_keep_value", .proven, "Evidentc.Ir.ArrayProgram.rewrite_eval, Evidentc.Ir.ArrayProgram.rewrite_checked, Splitmix64.nextRewrite_checked",
+  ⟨"rewrites_keep_value", .proven, "Evidentc.Ir.ArrayProgram.rewrite_eval, Evidentc.Ir.ArrayProgram.rewrite_checked, Splitmix64.nextRewrite_checked, Splitmix64.nextRewritten_checked, Splitmix64.nextRewritten_eval",
     "splitmix64_next is lowered from Splitmix64.nextProgram after the rewrites of Evidentc.Ir.ArrayProgram.rewrite (constant folding, and shared subexpressions computed once by a declaration, among them the products of 16-bit halves that each 64-bit product has twice), listed in the member rewrites of this manifest; the rewritten program returns the words of Splitmix64.nextProgram on every list of arguments in BitVec 32, and is checked"⟩,
   ⟨"rust_lowering_exact", .proven, "Evidentc.Ir.ArrayProgram.toRust_eval, Evidentc.Ir.ArrayProgram.toRust?_eval, Evidentc.Ir.ArrayProgram.toRust?_ok_iff",
     "for every program with several result words that is checked (Ir.ArrayProgram.checked: the conditions of Ir.Program.checked on every statement and result, at least one result, the names that the body declares distinct and not parameters, and every parameter and declared name a lower snake case ASCII identifier that is neither a keyword nor a reserved word of Rust or WGSL nor a predeclared WGSL identifier, and every declared and assigned value read later (Ir.ArrayProgram.valuesRead)), the Rust function that returns [u32; N] returns the words the program returns on every list of arguments; the checked lowering refuses every other program. The u64 values of this model are u32 pairs in the IR, so the lowering is the same as for any u32 program"⟩,

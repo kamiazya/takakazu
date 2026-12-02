@@ -30,11 +30,29 @@ def nextRewrite : Ir.ArrayProgram × Ir.Log := nextProgram.rewrite
 theorem nextRewrite_checked : nextRewrite.1.checked = true :=
   Ir.ArrayProgram.rewrite_checked _ nextProgram_checked
 
+/-- The rewritten program, by name. `Ir.ArrayProgram.rewrite` returns a pair whose first
+component is the constant `nextProgram.rewritten`, so this name unfolds to the same term as
+`nextProgram.rewrite.1` without the kernel evaluating the rewrite, and the theorems below
+state facts about the name. Deciding `nextRewritten.checked` by evaluation in the kernel
+(`decide +kernel`) evaluates the rewrite; `check.sh` shows that it exceeds the memory bound
+under which this package builds. -/
+def nextRewritten : Ir.ArrayProgram := nextProgram.rewrite.1
+
+/-- The rewritten program is checked, from `nextProgram_checked`, which `decide` shows on the
+program before the rewrite (`Ir.ArrayProgram.rewrite_checked`). -/
+theorem nextRewritten_checked : nextRewritten.checked = true :=
+  Ir.ArrayProgram.rewrite_checked _ nextProgram_checked
+
+/-- The rewritten program returns what `nextProgram` returns (`Ir.ArrayProgram.rewrite_eval`). -/
+theorem nextRewritten_eval (args : List (BitVec 32)) :
+    nextRewritten.eval args = nextProgram.eval args :=
+  Ir.ArrayProgram.rewrite_eval _ _
+
 /-- The Rust AST of the SplitMix64 step. -/
-def nextRust : Rust.ArrayFnDef := nextRewrite.1.toRust nextFnName
+def nextRust : Rust.ArrayFnDef := nextRewritten.toRust nextFnName
 
 /-- The WGSL AST of the SplitMix64 step. -/
-def nextWgsl : Wgsl.ArrayFnDef := nextRewrite.1.toWgsl nextFnName
+def nextWgsl : Wgsl.ArrayFnDef := nextRewritten.toWgsl nextFnName
 
 theorem nextProgram_toRust? : nextRewrite.1.toRust? nextFnName = .ok nextRust := by
   unfold Ir.ArrayProgram.toRust?
