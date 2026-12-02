@@ -121,6 +121,7 @@ def claims : List Claim := [
 def manifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "one try of a uniform integer below a bound, as arc4random_uniform of OpenBSD makes it from a candidate u32 r and a bound: the value r mod bound and whether r is accepted (r >= 2^32 mod bound), with the value 0, accepted, for a bound of 0 or 1; the caller draws until a candidate is accepted"),
+    ("cost", Cost.manifestMember 1 [Cost.ofRustArray tryRust] [Cost.ofWgslArray tryWgsl]),
     ("claims", claimsJson 1 claims)]
 
 def main (args : List String) : IO UInt32 := do

@@ -1,5 +1,16 @@
 {
   "model": "xorshift32 chip word: bit 31 - k is the most significant bit of the (k + 1)-th xorshift32 state (shifts 13, 17, 5) from seed, for k < 32; and the state after 32 steps",
+  "cost": {
+    "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+    "rust": {
+      "xorshift32_chip_word": {"static": {"u32.xor": 4, "u32.shl": 3, "u32.shr": 2}, "per_call": {"u32.xor": 128, "u32.shl": 96, "u32.shr": 64}, "loops": [{"depth": 0, "trips": 32, "body": {"u32.xor": 4, "u32.shl": 3, "u32.shr": 2}}]},
+      "xorshift32_state32": {"static": {"u32.xor": 3, "u32.shl": 2, "u32.shr": 1}, "per_call": {"u32.xor": 96, "u32.shl": 64, "u32.shr": 32}, "loops": [{"depth": 0, "trips": 32, "body": {"u32.xor": 3, "u32.shl": 2, "u32.shr": 1}}]}
+    },
+    "wgsl": {
+      "xorshift32_chip_word": {"static": {"u32.xor": 4, "u32.shl": 3, "u32.shr": 2}, "per_call": {"u32.xor": 128, "u32.shl": 96, "u32.shr": 64}, "loops": [{"depth": 0, "trips": 32, "body": {"u32.xor": 4, "u32.shl": 3, "u32.shr": 2}}]},
+      "xorshift32_state32": {"static": {"u32.xor": 3, "u32.shl": 2, "u32.shr": 1}, "per_call": {"u32.xor": 96, "u32.shl": 64, "u32.shr": 32}, "loops": [{"depth": 0, "trips": 32, "body": {"u32.xor": 3, "u32.shl": 2, "u32.shr": 1}}]}
+    }
+  },
   "claims": [
     {"claim": "reference_vectors", "target": "shared", "layer": "model", "status": "proven", "evidence": "ChipWord.chips_vectors (decide)", "scope": "the reference gives chip word 0x5b8ee2c9 and state 0xb66351fb for seed 0xd5976a94, and chip word 0x41648457 for seed 0xb66351fb"},
     {"claim": "program_matches_reference", "target": "shared", "layer": "lowering", "status": "proven", "evidence": "ChipWord.chipWordProgram_eval (through ChipWord.wAcc_eq_chips, bv_decide; trusts the Lean.ofReduceBool axiom), ChipWord.state32Program_eval, through ChipWord.chipWordProgram_unrolled and ChipWord.state32Program_unrolled (Evidentc.Ir.execStmts_loop_unroll, Evidentc.Ir.unroll_of_not_reads)", "scope": "the programs ChipWord.chipWordProgram and ChipWord.state32Program, each a loop of 32 iterations, return ChipWord.chips seed and ChipWord.state32 seed on every 32-bit seed; both are defined from IntegerPrng.step"},

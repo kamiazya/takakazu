@@ -90,6 +90,8 @@ What is not proven:
 
 ## Requirements and the Courant condition
 
+The manifest also records the static cost of the emitted function (`generate cost`; the operations of each kind in the Rust and WGSL `wave_step`, and per call with each loop body counted per iteration; a static measure, not a benchmark, see `Evidentc/Target/Cost.lean`). For the default parameters it is committed as `cost.json` (`lake exe generate cost > cost.json`), and `check.sh` fails when the generator produces something else (`scripts/cost-check.py`), so a change of the emitted code that changes the counts shows in the diff.
+
 The manifest (`generate manifest`) records the claim `stability`: `proven` when `C² < 1/2`, with the evidence `WaveEnergy.energy_step`, `WaveEnergy.energy_lower` and `WaveEnergy.energy_bound`, and `unknown` otherwise. `--require SPEC` (`claim=level,...`) makes every command print nothing and exit with 1 when the claims do not meet `SPEC`:
 
 ```console

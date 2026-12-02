@@ -7,7 +7,10 @@
 # evident-std and the shared evidentc library each on its own, proofs, axioms of the
 # theorems (none may trust Lean.ofReduceBool); then, for the default parameters with held
 # ends and with reflecting ends, code generation (rust, wesl, vectors, manifest) under the
-# requirement stability=proven, rustc on the emitted Rust and naga on the emitted WESL
+# requirement stability=proven, the static cost of the emitted functions against the
+# committed cost-held.json and cost-reflecting.json (scripts/cost-check.py, with its negative
+# control; and the cost of the code for 9 cells must fail that comparison), rustc on the
+# emitted Rust and naga on the emitted WESL
 # (through the shared checker), the Lean reference vectors against a Python implementation,
 # and the emitted Rust functions against the reference vectors; rustc and naga on the
 # emitted code for grids of 1 to 4 cells; last, the refusal: with a
@@ -105,6 +108,10 @@ for boundary in held reflecting; do
     [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
   done
 
+  step "static cost, $boundary ends: the committed cost-$boundary.json equals the generator's"
+  "${gen[@]}" cost > "$dir/cost.json"
+  python3 ../../scripts/cost-check.py "cost-$boundary.json" "$dir/cost.json" "$dir/manifest.json"
+
   step "rustc compiles the emitted Rust, $boundary ends (shared checker, full library build)"
   bash "$checker" rust "$dir" "$dir/heat_grid.rs"
 
@@ -124,6 +131,20 @@ for boundary in held reflecting; do
   python3 "$tc" grab "$rec" "$boundary.vectors_cpu.rs.count" "$dir/vectors_cpu.log" \
     'reference vectors matched by heat_step and heat_advance: ([0-9]+)$'
 done
+
+step "static cost, negative control: the code for 9 cells, against the committed cost for 8, fails the comparison"
+# A change of the generator's output (here through its parameters, which change the trip count
+# of the loop and the size of heat_step) must fail scripts/cost-check.py.
+lake exe generate --n 9 cost > out/cost-n9.json
+lake exe generate --n 9 manifest > out/manifest-n9.json
+if python3 ../../scripts/cost-check.py cost-held.json out/cost-n9.json out/manifest-n9.json > out/cost-n9.log 2>&1; then
+  cat out/cost-n9.log >&2
+  echo "cost-check.py accepted the cost of the code for 9 cells as the committed cost for 8" >&2
+  exit 1
+fi
+grep -q 'differs from what the generator produces' out/cost-n9.log \
+  || { cat out/cost-n9.log >&2; echo "cost-check.py failed for another reason" >&2; exit 1; }
+echo "cost-check.py rejects the cost of the code for 9 cells"
 
 step "rustc and naga accept the emitted code for grids of 1 to 4 cells, held and reflecting ends"
 # Small grids take the other branches of HeatGrid.loopProgram: no loop below 3 cells, and

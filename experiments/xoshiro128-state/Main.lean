@@ -123,6 +123,8 @@ def claims : List Claim := [
 def manifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "the state update of xoshiro128++ and xoshiro128** on four u32 words (t = s1 << 9; s2 ^= s0; s3 ^= s1; s1 ^= s2; s0 ^= s3; s2 ^= t; s3 = rotl(s3, 11)), as a function that returns the next state and as an update in place; not the output functions"),
+    ("cost", Cost.manifestMember 1 [Cost.ofRustArray nextRust, Cost.ofRustInPlace advanceRust]
+      [Cost.ofWgslArray nextWgsl, Cost.ofWgslInPlace advanceWgsl]),
     ("claims", claimsJson 1 claims)]
 
 def main (args : List String) : IO UInt32 := do

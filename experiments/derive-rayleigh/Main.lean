@@ -7,7 +7,9 @@ then the checked lowerings `rustFnOf` and `wgslFnOf`, which translate the f32 ex
 an `f32` program of the shared IR and lower it with the shared checked lowerings to the
 Rust and WGSL ASTs, whose printers write the code; it is not written from a hand-written formula. The manifest
 lists each claim with its status and evidence; `check` reports claims whose status does not
-satisfy the request. The claim model, the manifest's JSON and the requirement checker come
+satisfy the request; `cost` prints the static cost of the emitted functions
+(`Evidentc.Cost`), the member `cost` of the manifest, which check.sh compares with the
+committed `cost.json`. The claim model, the manifest's JSON and the requirement checker come
 from the shared `Evidentc` library.
 -/
 
@@ -140,7 +142,12 @@ def generatedAsts : Except String (Rust.F32FnDef × Wgsl.F32FnDef) := do
     | throw "the f32 expression cannot be lowered to WGSL"
   pure (r, w)
 
-def manifest (expr : String) : String :=
+/-- The static cost of the emitted functions (`Evidentc.Cost`), as the manifest member `cost` at
+nesting depth `depth`. -/
+def costMember (depth : Nat) (r : Rust.F32FnDef) (w : Wgsl.F32FnDef) : String :=
+  Cost.manifestMember depth [Cost.ofRustF32 r] [Cost.ofWgslF32 w]
+
+def manifest (expr cost : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "sky rayleigh, sea level"),
     ("relation", Json.str "beta * lam^4 = k"),
@@ -155,6 +162,7 @@ def manifest (expr : String) : String :=
       ("shared", Json.str "lam computed once, as lambda_um; the squares are not shared"),
       ("reassociation", Json.str "none")]),
     ("expression", Json.str expr),
+    ("cost", cost),
     ("claims", claimsJsonWithBuildProfiles 1 claims buildProfileClaims)]
 
 def main (args : List String) : IO UInt32 := do
@@ -173,8 +181,9 @@ def main (args : List String) : IO UInt32 := do
   | ["wesl"] => IO.println w.print; pure 0
   | ["manifest"] =>
     let lets := r.lets.map fun (n, e) => s!"let {n}: f32 = {e.print}; "
-    IO.println (manifest (String.join lets ++ r.result.print)); pure 0
+    IO.println (manifest (String.join lets ++ r.result.print) (costMember 1 r w)); pure 0
+  | ["cost"] => IO.println (costMember 0 r w); pure 0
   -- spec: claim=level,claim=level  (level: proven | tested)
   | ["check", spec] => runCheck (withBuildProfiles claims buildProfileClaims) spec
   | _ =>
-    IO.eprintln "usage: generate (rust | wesl | manifest | check claim=level,... | f32-example (rust | wesl | check claim=level,...))"; pure 2
+    IO.eprintln "usage: generate (rust | wesl | manifest | cost | check claim=level,... | f32-example (rust | wesl | check claim=level,...))"; pure 2

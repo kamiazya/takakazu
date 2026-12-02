@@ -1,0 +1,9 @@
+{
+  "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+  "rust": {
+    "wave_step": {"static": {"u32.add": 25, "u32.mul": 7, "f32.add": 4, "f32.sub": 1, "f32.mul": 3, "u32_to_usize": 7, "load": 6, "store": 1}, "per_call": {"u32.add": 900, "u32.mul": 252, "f32.add": 144, "f32.sub": 36, "f32.mul": 108, "u32_to_usize": 252, "load": 216, "store": 36}, "loops": [{"depth": 0, "trips": 6, "body": {"u32.add": 25, "u32.mul": 7, "f32.add": 4, "f32.sub": 1, "f32.mul": 3, "u32_to_usize": 7, "load": 6, "store": 1}}, {"depth": 1, "trips": 6, "body": {"u32.add": 25, "u32.mul": 7, "f32.add": 4, "f32.sub": 1, "f32.mul": 3, "u32_to_usize": 7, "load": 6, "store": 1}}]}
+  },
+  "wgsl": {
+    "wave_step": {"static": {"u32.add": 25, "u32.mul": 7, "f32.add": 4, "f32.sub": 1, "f32.mul": 3, "load": 6, "store": 1}, "per_call": {"u32.add": 900, "u32.mul": 252, "f32.add": 144, "f32.sub": 36, "f32.mul": 108, "load": 216, "store": 36}, "loops": [{"depth": 0, "trips": 6, "body": {"u32.add": 25, "u32.mul": 7, "f32.add": 4, "f32.sub": 1, "f32.mul": 3, "load": 6, "store": 1}}, {"depth": 1, "trips": 6, "body": {"u32.add": 25, "u32.mul": 7, "f32.add": 4, "f32.sub": 1, "f32.mul": 3, "load": 6, "store": 1}}]}
+  }
+}

@@ -4,7 +4,7 @@
 #
 #   src/lib.rs                 `generate rust` (the CRC function), then a unit test
 #   crc16_ccitt_false.wgsl     `generate wesl` (plain WGSL, no WESL-only syntax)
-#   manifest.json              `generate manifest` (claims; no layer fingerprints)
+#   manifest.json              `generate manifest` (claims and static cost; no layer fingerprints)
 #
 # The unit test module at the end of src/lib.rs is the only text this script adds. Its
 # expected value 0x1872 (bytes 52 4B 00 00 00 01) was computed with Python's

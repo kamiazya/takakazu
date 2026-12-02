@@ -4,7 +4,7 @@
 #
 #   src/lib.rs                   `generate rust` (the two functions), then unit tests
 #   xorshift32_chip_word.wgsl    `generate wesl` (plain WGSL, no WESL-only syntax)
-#   manifest.json                `generate manifest` (claims; no layer fingerprints)
+#   manifest.json                `generate manifest` (claims and static cost; no layer fingerprints)
 #
 # The unit test module at the end of src/lib.rs is the only text this script adds. Its
 # expected values are the known vectors: seed 0xd5976a94 gives chip word 0x5b8ee2c9 and

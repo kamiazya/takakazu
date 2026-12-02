@@ -91,6 +91,7 @@ def claims : List Claim := [
 def manifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, no reflection, xorout 0) over the low 16 bits of magic, then id, both big-endian"),
+    ("cost", Cost.manifestMember 1 [Cost.ofRustU32 crcRust] [Cost.ofWgslU32 crcWgsl]),
     ("claims", claimsJson 1 claims)]
 
 def main (args : List String) : IO UInt32 := do

@@ -28,6 +28,9 @@
 #   dropped, the WGSL tokens + and * or the Rust methods wrapping_add and wrapping_mul
 #   swapped, the two values of a WGSL select or a Rust if swapped, the comparison tokens <
 #   and == swapped, WGSL literal suffix dropped) fails on exactly the functions listed;
+# * static cost: the member cost of each manifest (Evidentc.Cost) names every kernel printed
+#   from an AST, in Rust and WGSL; it is compared by the crate drift check, which fails on a
+#   copy with one count changed;
 # * link: for each module, the entry that imports all its exported names (`generate entry`)
 #   is linked with the wesl compiler against the package as the crate ships it, keeps as
 #   many package functions as the Lean linking model, and the WGSL result passes naga
@@ -434,6 +437,37 @@ printer_teeth wgsl swap-compare '/^    /{s/ < /\x01/g;s/ == / < /g;s/\x01/ == /g
 # A `var` initialized with an unsuffixed literal is an i32, which naga then rejects.
 printer_teeth wgsl drop-suffix '/^    /s/\([0-9]\)u\b/\1/g' \
   "$({ all4 ERROR wgsl | grep -v xorshift32_step; bounded ERROR wgsl; } | sort)" "$(all9 MISMATCH wgsl)"
+
+step "static cost: each manifest records the cost of every kernel, and a changed count fails the crate drift check"
+# The member cost of each manifest (Evidentc.Cost, written by the per-model generators) is part
+# of the crate, so the crate drift check above compares it with what the generators produce.
+# Here: it names exactly the Rust and WGSL functions printed from ASTs (`generate asts`), and,
+# as a negative control, a copy of the regenerated crate with one count of a manifest changed
+# differs from the committed crate.
+python3 - "$p/asts.txt" "$crate/manifests" <<'PY'
+import json, os, sys
+asts, root = sys.argv[1], sys.argv[2]
+want = {}
+for line in open(asts):
+    lang, module, name = line.split(" ", 3)[:3]
+    want.setdefault(module, {"rust": [], "wgsl": []})[lang].append(name)
+for module, fns in sorted(want.items()):
+    cost = json.load(open(os.path.join(root, module + ".json")))["cost"]
+    for lang in ("rust", "wgsl"):
+        if list(cost[lang]) != fns[lang]:
+            sys.exit(f"{module}: the cost names the {lang} functions {list(cost[lang])}, not {fns[lang]}")
+    print(f"{module}: cost of {len(fns['rust'])} Rust and {len(fns['wgsl'])} WGSL functions")
+PY
+rm -rf out/cost-teeth
+cp -r out/crate out/cost-teeth
+sed -i '0,/"xorshift32_step": {"static": {"u32.xor": 3,/s//"xorshift32_step": {"static": {"u32.xor": 4,/' \
+  "out/cost-teeth/$x"
+cmp -s "out/cost-teeth/$x" "out/crate/$x" && { echo "could not change a count of the cost in $x" >&2; exit 1; }
+if diff -r --exclude=target out/cost-teeth "$crate" > out/cost-teeth.log; then
+  echo "the crate drift check accepted a manifest with a changed count of the cost" >&2
+  exit 1
+fi
+echo "crate drift check rejects $x with the count u32.xor of xorshift32_step changed from 3 to 4"
 
 step "link: each module's exports imported by an entry, linked with wesl 0.6.0, validated by naga"
 rm -rf out/link

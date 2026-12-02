@@ -108,6 +108,8 @@ def claims : List Claim := [
 def manifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "xorshift32 chip word: bit 31 - k is the most significant bit of the (k + 1)-th xorshift32 state (shifts 13, 17, 5) from seed, for k < 32; and the state after 32 steps"),
+    ("cost", Cost.manifestMember 1 [Cost.ofRustU32 chipWordRust, Cost.ofRustU32 state32Rust]
+      [Cost.ofWgslU32 chipWordWgsl, Cost.ofWgslU32 state32Wgsl]),
     ("claims", claimsJson 1 claims)]
 
 def main (args : List String) : IO UInt32 := do

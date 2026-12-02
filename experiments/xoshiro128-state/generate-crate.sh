@@ -4,7 +4,7 @@
 #
 #   src/lib.rs                 `generate rust` (the two functions), then unit tests
 #   xoshiro128_state.wgsl      `generate wesl` (plain WGSL, no WESL-only syntax)
-#   manifest.json              `generate manifest` (claims; no layer fingerprints)
+#   manifest.json              `generate manifest` (claims and static cost; no layer fingerprints)
 #
 # The unit test module at the end of src/lib.rs is the only text this script adds. Its
 # expected values are the known values: the state {1, 2, 3, 4} is followed by

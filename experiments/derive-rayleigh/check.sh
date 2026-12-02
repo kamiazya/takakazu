@@ -7,7 +7,8 @@
 # build evident-std and the shared evidentc library each on its own, fetch the mathlib
 # build cache, build the DeriveRayleigh library and the Binary32Real package it requires
 # (experiments/binary32-real; checks the proofs), axioms of the
-# theorems, code generation (rust, wesl, manifest), rustc on the emitted Rust and naga on
+# theorems, code generation (rust, wesl, manifest), the static cost of the emitted function
+# against the committed cost.json (scripts/cost-check.py, with its negative control), rustc on the emitted Rust and naga on
 # the emitted WESL (through the shared checker), the same for an f32 example program of the
 # shared IR that uses every f32 construct (`generate f32-example`), the requirement checker
 # (`generate check`, and `generate f32-example check` for a control model with no error
@@ -120,6 +121,10 @@ lake exe generate manifest > out/manifest.json
 for f in out/rayleigh.rs out/rayleigh.wesl out/manifest.json; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
+
+step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
+lake exe generate cost > out/cost.json
+python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json
 
 step "rustc compiles the emitted Rust (shared checker, full library build)"
 bash "$checker" rust out out/rayleigh.rs
