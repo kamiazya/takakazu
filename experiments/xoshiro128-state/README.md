@@ -40,8 +40,8 @@ pub fn xoshiro128_next(s0: u32, s1: u32, s2: u32, s3: u32) -> [u32; 4] {
     a3 = a3 ^ a1;
     a1 = a1 ^ a2;
     a0 = a0 ^ a3;
-    a2 = a2 ^ (s1 << 9);
-    a3 = a3.rotate_left(11);
+    a2 = a2 ^ (s1 << 9u32);
+    a3 = a3.rotate_left(11u32);
     [a0, a1, a2, a3]
 }
 
@@ -58,8 +58,8 @@ pub fn xoshiro128_advance(state: &mut [u32; 4]) {
     a3 = a3 ^ a1;
     a1 = a1 ^ a2;
     a0 = a0 ^ a3;
-    a2 = a2 ^ (s1 << 9);
-    a3 = a3.rotate_left(11);
+    a2 = a2 ^ (s1 << 9u32);
+    a3 = a3.rotate_left(11u32);
     *state = [a0, a1, a2, a3];
 }
 ```

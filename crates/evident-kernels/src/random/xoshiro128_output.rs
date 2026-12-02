@@ -5,14 +5,14 @@
 /// Xoshiro128Output.plusPlusRust_eval: the Rust AST of this function returns the reference
 /// Xoshiro128Output.plusPlus on every input.
 pub fn xoshiro128pp_output(s0: u32, s3: u32) -> u32 {
-    s0.wrapping_add(s3).rotate_left(7).wrapping_add(s0)
+    s0.wrapping_add(s3).rotate_left(7u32).wrapping_add(s0)
 }
 
 /// The xoshiro128** output of a state whose second word is `s1`: rotl(s1 * 5, 7) * 9,
 /// with wrapping u32 arithmetic. Lean theorem Xoshiro128Output.starStarRust_eval: the Rust
 /// AST of this function returns the reference Xoshiro128Output.starStar on every input.
 pub fn xoshiro128ss_output(s1: u32) -> u32 {
-    s1.wrapping_mul(5).rotate_left(7).wrapping_mul(9)
+    s1.wrapping_mul(5u32).rotate_left(7u32).wrapping_mul(9u32)
 }
 
 #[cfg(test)]

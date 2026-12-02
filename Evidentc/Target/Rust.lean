@@ -60,21 +60,24 @@ documentation of the standard library, not proven here):
   `u32` methods of the Rust standard library; `rotate_left` takes its amount as a `u32`).
   A rotation by 32 or more is not given a value, although Rust defines it; this is
   stricter than Rust, never more permissive;
-* a method call is given a value only when its receiver reads a variable. The receiver
-  of a method call must have a known type, and an integer literal without a suffix, or
-  an expression of such literals, has none: rustc rejects `5.wrapping_add(x)` and
-  `(1 ^ 2).wrapping_add(x)` (error E0689). `Expr.hasVar` is an approximation: it also counts
-  a variable in a shift amount, so `(1 << x).wrapping_add(y)`, which rustc rejects (E0689),
-  is given a value. Programs lowered from the IR never have it, because their shift amounts
-  are constants and the left operand of every shift, `+` and `*` reads a variable;
+* a method call is given a value only when its receiver reads a variable (`Expr.hasVar`,
+  which also counts a variable in a shift amount). The receiver of a method call must have a
+  known type, and an integer literal without a suffix, or an expression of such literals,
+  has none: rustc rejects `5.wrapping_add(x)` and `(1 ^ 2).wrapping_add(x)` (error E0689).
+  The printer writes every integer literal with the suffix `u32` (see below), so the rule is
+  stricter than Rust for the printed code, never more permissive;
 * a shift by 32 or more is not given a value: a constant shift amount of 32 or more on
   `u32` is rejected by rustc (the deny-by-default `arithmetic_overflow` lint), and a
   run-time one panics with overflow checks on and masks the amount with them off. The
   semantics returns `none` for it, so a theorem that concludes `some` also shows that
   no such shift is evaluated;
 * an integer literal denotes its value; a literal of `2^32` or more is not given a value.
-  When the right operand of a shift is an integer literal, it is untyped in the printed
-  code (rustc infers `i32`); its value is below 32 whenever the semantics gives a result;
+  The printer writes every integer literal of an expression with the suffix `u32` (`7u32`,
+  also as a shift amount and as the argument of `rotate_left`), so that its type is `u32`
+  whatever rustc infers from the context. Without the suffix, a literal whose type nothing
+  else fixes is inferred as `i32`: `let t = 4294967295;`, read only by comparisons with other
+  literals, is then rejected as out of range (the deny-by-default `overflowing_literals`
+  lint), and `t.wrapping_add(x)` after `let t = 5;` is rejected (error E0689);
 * reading a variable reads the innermost binding with that name; an assignment and a
   compound assignment need a mutable binding. `let mut x = e;` binds `x` mutably and
   `let x = e;` immutably, to the value of `e` (Let statements, Identifier patterns); an
@@ -141,7 +144,8 @@ in a list of (name, value). What the semantics assumes about Rust (not proven he
   `a * b + c` into a fused multiply-add. The bits of a NaN result are not modelled: Rust
   does not fix them, and `Binary32.rne` returns one quiet NaN;
 * `e as f32` is given a value only when `e` reads a variable: an integer literal without a
-  suffix is inferred as `i32` there;
+  suffix is inferred as `i32` there (the printed literals have the suffix `u32`, so the rule
+  is stricter than Rust for the printed code);
 * a decimal literal `m / 10 ^ e`, printed without a suffix (as in `1000.0`) and inferred
   to have type `f32`, denotes `ops.ofDecimal m e`. It is given a value only when
   `Binary32.literalOk m e` (stricter than rustc, which rejects a literal that rounds to
@@ -543,6 +547,7 @@ def fnTemplate : String :=
 def stmtLineTemplate : String := "    $stmt"
 def letMutTemplate : String := "let mut $name = $init;"
 def letTemplate : String := "let $name = $init;"
+def litTemplate : String := "$digits$suffix"
 def letF32Template : String := "let $name: $type = $init;"
 def opAssignTemplate : String := "$name $op= $rhs;"
 def assignTemplate : String := "$name = $rhs;"
@@ -601,7 +606,7 @@ expression. A method call binds tighter than every binary operator, so it needs 
 parentheses as an operand. -/
 def Expr.print : Expr → String
   | .var n => n
-  | .lit n => toString n
+  | .lit n => fill litTemplate [("digits", toString n), ("suffix", Ty.u32.token)]
   | .f32Lit m e =>
     let (i, f) := decimalParts m e
     fill f32LitTemplate [("int", i), ("frac", f)]
@@ -639,7 +644,7 @@ def Stmt.lines : Stmt → List String
   | .opAssign op n rhs => [fill opAssignTemplate [("name", n), ("op", op.token), ("rhs", rhs.print)]]
   | .assign n rhs => [fill assignTemplate [("name", n), ("rhs", rhs.print)]]
   | .forRange i n body =>
-    fill forTemplate [("var", i), ("count", (Expr.lit n).print), ("count_type", Ty.u32.token)] ::
+    fill forTemplate [("var", i), ("count", toString n), ("count_type", Ty.u32.token)] ::
       ((stmtsLines body).map fun l => fill stmtLineTemplate [("stmt", l)]) ++ [blockEndTemplate]
 
 /-- The lines of the statements, in order. -/
@@ -700,13 +705,13 @@ def ArrayFnDef.print (f : ArrayFnDef) : String :=
 def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
   let line (s : String) : String := fill stmtLineTemplate [("stmt", s)] ++ "\n"
   let loads := (f.loads.zip (List.range f.loads.length)).map fun (n, i) =>
-    fill loadTemplate [("name", n), ("state", f.state), ("index", (Expr.lit i).print)]
+    fill loadTemplate [("name", n), ("state", f.state), ("index", toString i)]
   fill inPlaceFnTemplate [("fn_name", f.name), ("state", f.state),
     ("state_type", arrayType f.results.length),
     ("body", String.join (loads.map line) ++ bodyText f.body),
     ("result", arrayPrint f.results)]
 
-#guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3)"
+#guard (Expr.bin .xor (.var "x") (.bin .shl (.var "x") (.lit 3))).print = "x ^ (x << 3u32)"
 #guard (Expr.bin .div (.paren (.f32Lit 124062 8)) (.paren (.var "x"))).print = "(0.00124062) / (x)"
 #guard (FnDef.mk "f" "x" .f32 .f32 [] (.bin .mul (.var "x") (.f32Lit 10000 1))).print =
   "pub fn f(x: f32) -> f32 {\n    x * 1000.0\n}"
@@ -725,9 +730,9 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (U32FnDef.mk "f" ["a", "b"] [.letImm "y" (.var "a"), .assign "y" (.var "b")] (.var "y")).eval
   [1, 2] = none
 #guard (Expr.method .wrappingAdd (.method .rotateLeft (.method .wrappingAdd (.var "a") (.var "b"))
-  (.lit 7)) (.var "a")).print = "a.wrapping_add(b).rotate_left(7).wrapping_add(a)"
+  (.lit 7)) (.var "a")).print = "a.wrapping_add(b).rotate_left(7u32).wrapping_add(a)"
 #guard (Expr.bin .xor (.method .wrappingMul (.bin .xor (.var "x") (.lit 1)) (.lit 3)) (.var "y")).print =
-  "(x ^ 1).wrapping_mul(3) ^ y"
+  "(x ^ 1u32).wrapping_mul(3u32) ^ y"
 #guard (U32FnDef.mk "f" ["a"] [] (.method .wrappingMul (.var "a") (.lit 65536))).eval [65537] = some 65536
 #guard (U32FnDef.mk "f" ["a"] [] (.method .rotateLeft (.var "a") (.lit 31))).eval [3] = some 0x80000001
 #guard (U32FnDef.mk "f" ["a"] [] (.method .rotateLeft (.var "a") (.lit 32))).eval [3] = none
@@ -736,9 +741,9 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 7] = some 2
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 0] = none
 #guard (Expr.bin .rem (.var "r") (.ifElse .eq (.var "b") (.lit 0) (.lit 1) (.var "b"))).print =
-  "r % (if b == 0 { 1 } else { b })"
+  "r % (if b == 0u32 { 1u32 } else { b })"
 #guard (Expr.ifElse .lt (.bin .xor (.var "a") (.var "b")) (.var "t") (.lit 0) (.lit 1)).print =
-  "if (a ^ b) < t { 0 } else { 1 }"
+  "if (a ^ b) < t { 0u32 } else { 1u32 }"
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.ifElse .lt (.var "a") (.var "b") (.lit 1) (.lit 0))).eval
   [0xFFFFFFFF, 1] = some 0
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.ifElse .eq (.var "a") (.var "b") (.var "a") (.lit 9))).eval
@@ -752,7 +757,7 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 
 #guard (F32FnDef.mk "f" [("x", .u32), ("y", .f32)] [.letMut "z" (.var "x")] []
   (.bin .add (.asF32 (.bin .shr (.var "z") (.lit 8))) (.paren (.var "y")))).print =
-  "pub fn f(x: u32, y: f32) -> f32 {\n    let mut z = x;\n    (z >> 8) as f32 + (y)\n}"
+  "pub fn f(x: u32, y: f32) -> f32 {\n    let mut z = x;\n    (z >> 8u32) as f32 + (y)\n}"
 #guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.bin .mul (.asF32 (.var "x")) (.f32Lit 5 1))).evalF32
   Binary32.rne [.inl 3] = some 0x3FC00000
 #guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.asF32 (.lit 3))).evalF32 Binary32.rne [.inl 3] = none
@@ -769,7 +774,7 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 
 #guard (ArrayFnDef.mk "f" ["a", "b"] [.letMut "y" (.bin .xor (.var "a") (.var "b"))]
   [.var "y", .bin .shl (.var "a") (.lit 1)]).print =
-  "pub fn f(a: u32, b: u32) -> [u32; 2] {\n    let mut y = a ^ b;\n    [y, a << 1]\n}"
+  "pub fn f(a: u32, b: u32) -> [u32; 2] {\n    let mut y = a ^ b;\n    [y, a << 1u32]\n}"
 #guard (ArrayFnDef.mk "f" ["a", "b"] [.letMut "y" (.bin .xor (.var "a") (.var "b"))]
   [.var "y", .bin .shl (.var "a") (.lit 1)]).eval [5, 3] = some [6, 10]
 #guard (ArrayFnDef.mk "f" ["a"] [] [.var "a"]).eval [5, 3] = none

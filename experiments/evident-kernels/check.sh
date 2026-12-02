@@ -464,8 +464,8 @@ step "teeth: the crate's generated tests fail on a changed Rust constant and on 
 # experiments/gpu-conformance/run.sh, which needs a Vulkan driver.)
 rm -rf out/teeth
 cp -r out/crate out/teeth
-sed -i '0,/x \^= x << 13;/s//x ^= x << 12;/' out/teeth/src/random/xorshift32.rs
-grep -q 'x ^= x << 12;' out/teeth/src/random/xorshift32.rs || { echo "could not change the Rust constant" >&2; exit 1; }
+sed -i '0,/x \^= x << 13u32;/s//x ^= x << 12u32;/' out/teeth/src/random/xorshift32.rs
+grep -q 'x ^= x << 12u32;' out/teeth/src/random/xorshift32.rs || { echo "could not change the Rust constant" >&2; exit 1; }
 sed -i 's/::crc16_ccitt_false_magic_id;/::crc16_ccitt_false_nope;/' out/teeth/src/checksum/crc16_ccitt_false/link_entry.wesl
 grep -q '::crc16_ccitt_false_nope;' out/teeth/src/checksum/crc16_ccitt_false/link_entry.wesl \
   || { echo "could not change the link entry" >&2; exit 1; }

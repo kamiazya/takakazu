@@ -148,7 +148,7 @@ def IStmt.lines (state : String) : IStmt → List String
   | .load n e => [fill loadTemplate [("name", n), ("state", state), ("index", e.indexText)]]
   | .store e v => [fill storeTemplate [("state", state), ("index", e.indexText), ("value", v.print)]]
   | .forRange i n body =>
-    fill forTemplate [("var", i), ("count", (Expr.lit n).print), ("count_type", Ty.u32.token)] ::
+    fill forTemplate [("var", i), ("count", toString n), ("count_type", Ty.u32.token)] ::
       ((iStmtsLines state body).map fun l => fill stmtLineTemplate [("stmt", l)]) ++ [blockEndTemplate]
 
 /-- The lines of the statements, in order. -/
@@ -172,7 +172,7 @@ private def shiftLeft : IndexedFnDef :=
 #guard shiftLeft.print = "pub fn shift(state: &mut [u32; 3]) {\n" ++
   "    let first = state[0];\n" ++
   "    for i in 0..2u32 {\n" ++
-  "        let next = state[i.wrapping_add(1) as usize];\n" ++
+  "        let next = state[i.wrapping_add(1u32) as usize];\n" ++
   "        state[i as usize] = next;\n" ++
   "    }\n" ++
   "    state[2] = first;\n}"
@@ -180,6 +180,6 @@ private def shiftLeft : IndexedFnDef :=
 #guard shiftLeft.run [1, 2] = none
 #guard (IndexedFnDef.mk "f" "state" 2 [.load "x" (.lit 2)]).run [1, 2] = none
 #guard (IndexedFnDef.mk "f" "state" 2 [.load "state" (.lit 1)]).run [1, 2] = none
-#guard (Expr.bin .xor (.var "i") (.lit 1)).indexText = "(i ^ 1) as usize"
+#guard (Expr.bin .xor (.var "i") (.lit 1)).indexText = "(i ^ 1u32) as usize"
 
 end Evidentc.Rust

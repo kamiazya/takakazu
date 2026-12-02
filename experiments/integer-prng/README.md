@@ -75,9 +75,9 @@ Generated Rust:
 ```rust
 pub fn xorshift32_step(state: u32) -> u32 {
     let mut x = state;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
+    x ^= x << 13u32;
+    x ^= x >> 17u32;
+    x ^= x << 5u32;
     x
 }
 ```

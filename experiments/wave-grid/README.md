@@ -35,13 +35,13 @@ The shipped parameters (`WaveGrid.defaultParams`) are an `8 × 8` grid, `C² = 1
 pub fn wave_step(cur: &[f32; 64], prev: &mut [f32; 64]) {
     for j in 0..6u32 {
         for i in 0..6u32 {
-            let centre = cur[j.wrapping_add(1).wrapping_mul(8).wrapping_add(i.wrapping_add(1)) as usize];
-            let west = cur[j.wrapping_add(1).wrapping_mul(8).wrapping_add(i.wrapping_add(1)).wrapping_add(4294967295) as usize];
-            let east = cur[j.wrapping_add(1).wrapping_mul(8).wrapping_add(i.wrapping_add(1)).wrapping_add(1) as usize];
-            let north = cur[j.wrapping_add(1).wrapping_mul(8).wrapping_add(i.wrapping_add(1)).wrapping_add(4294967288) as usize];
-            let south = cur[j.wrapping_add(1).wrapping_mul(8).wrapping_add(i.wrapping_add(1)).wrapping_add(8) as usize];
-            let old = prev[j.wrapping_add(1).wrapping_mul(8).wrapping_add(i.wrapping_add(1)) as usize];
-            prev[j.wrapping_add(1).wrapping_mul(8).wrapping_add(i.wrapping_add(1)) as usize] = (((0.2) * (((west) + (east)) + ((north) + (south)))) + ((0.8) * (centre))) - ((0.6) * (old));
+            let centre = cur[j.wrapping_add(1u32).wrapping_mul(8u32).wrapping_add(i.wrapping_add(1u32)) as usize];
+            let west = cur[j.wrapping_add(1u32).wrapping_mul(8u32).wrapping_add(i.wrapping_add(1u32)).wrapping_add(4294967295u32) as usize];
+            let east = cur[j.wrapping_add(1u32).wrapping_mul(8u32).wrapping_add(i.wrapping_add(1u32)).wrapping_add(1u32) as usize];
+            let north = cur[j.wrapping_add(1u32).wrapping_mul(8u32).wrapping_add(i.wrapping_add(1u32)).wrapping_add(4294967288u32) as usize];
+            let south = cur[j.wrapping_add(1u32).wrapping_mul(8u32).wrapping_add(i.wrapping_add(1u32)).wrapping_add(8u32) as usize];
+            let old = prev[j.wrapping_add(1u32).wrapping_mul(8u32).wrapping_add(i.wrapping_add(1u32)) as usize];
+            prev[j.wrapping_add(1u32).wrapping_mul(8u32).wrapping_add(i.wrapping_add(1u32)) as usize] = (((0.2) * (((west) + (east)) + ((north) + (south)))) + ((0.8) * (centre))) - ((0.6) * (old));
         }
     }
 }

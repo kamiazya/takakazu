@@ -35,8 +35,8 @@ The form keeps what decides the meaning of the function and drops the rest:
   (`select(F, T, A OP B)`), with `OP` one of `eq lt` and `T` the value when the comparison
   holds,
   a conversion to `f32` `(as_f32 E)` (Rust `E as f32`, WGSL `f32(E)`), a Rust method call `(method M R A)` (`R.M(A)`, with `M` one of
-  `wrapping_add wrapping_mul rotate_left`), an integer literal `(lit N)` in Rust (printed
-  without a suffix) and `(lit u32 N)` in WGSL (printed with the suffix `u`), and a decimal
+  `wrapping_add wrapping_mul rotate_left`), an integer literal `(lit N u32)` in Rust (printed
+  with the suffix `u32`) and `(lit u32 N)` in WGSL (printed with the suffix `u`), and a decimal
   literal `(f32 M E)` (digits `M`, `E` digits after the point). `(e)` is written as `e`: parentheses are compared through the tree
   they give, not as text. The printer parenthesizes every compound operand, so a missing
   parenthesis shows as a different tree wherever it changes the grouping.
@@ -73,9 +73,14 @@ def fnForm (name : String) (params : List (String × String)) (ret : String)
   s!"(fn {name} (params{String.join (params.map fun (p, t) => s!" ({p} {t})")}) (ret {ret}) " ++
   s!"(body{String.join (body.map (" " ++ ·))}) (result {result}))"
 
+/-- The integer literal `nu32`: `(lit N u32)`, as syn writes a literal with a suffix. The
+printer writes every integer literal of an expression, and the count of a range, with the
+suffix `u32`. -/
+def rustU32Lit (n : Nat) : String := s!"(lit {n} u32)"
+
 def rustExpr : Rust.Expr → String
   | .var n => s!"(var {n})"
-  | .lit n => s!"(lit {n})"
+  | .lit n => rustU32Lit n
   | .f32Lit m e => s!"(f32 {m} {e})"
   | .paren a => rustExpr a
   | .bin op a b => s!"(bin {binOp op} {rustExpr a} {rustExpr b})"
@@ -84,17 +89,13 @@ def rustExpr : Rust.Expr → String
   | .ifElse op a b t f =>
     s!"(if (cmp {rustCmpOp op} {rustExpr a} {rustExpr b}) {rustExpr t} {rustExpr f})"
 
-/-- The integer literal `nu32` of a Rust range bound: `(lit N u32)`, as syn writes a literal
-with a suffix. -/
-def rustU32Lit (n : Nat) : String := s!"(lit {n} u32)"
-
 partial def rustStmt : Rust.Stmt → String
   | .letMut n e => s!"(let_mut {n} {rustExpr e})"
   | .letImm n e => s!"(let {n} {rustExpr e})"
   | .assign n e => s!"(assign {n} {rustExpr e})"
   | .opAssign op n e => s!"(op_assign {binOp op} {n} {rustExpr e})"
   | .forRange i n body =>
-    s!"(for {i} (range {rustExpr (.lit 0)} {rustU32Lit n}) (body{String.join (body.map (" " ++ rustStmt ·))}))"
+    s!"(for {i} (range (lit 0) {rustU32Lit n}) (body{String.join (body.map (" " ++ rustStmt ·))}))"
 
 def rustFn (f : Rust.FnDef) : String :=
   fnForm f.name [(f.param, rustTy f.paramTy)] (rustTy f.retTy) (f.body.map rustStmt)
@@ -160,9 +161,9 @@ def wgslInPlaceFn (f : Wgsl.InPlaceFnDef) : String :=
 
 #guard rustFn ⟨"f", "x", .u32, .u32, [.letMut "y" (.var "x"), .opAssign .xor "y" (.bin .shl (.var "y") (.lit 3))],
     .var "y"⟩ =
-  "(fn f (params (x u32)) (ret u32) (body (let_mut y (var x)) (op_assign xor y (bin shl (var y) (lit 3)))) (result (var y)))"
+  "(fn f (params (x u32)) (ret u32) (body (let_mut y (var x)) (op_assign xor y (bin shl (var y) (lit 3 u32)))) (result (var y)))"
 #guard rustExpr (.method .rotateLeft (.method .wrappingAdd (.var "a") (.var "b")) (.lit 7)) =
-  "(method rotate_left (method wrapping_add (var a) (var b)) (lit 7))"
+  "(method rotate_left (method wrapping_add (var a) (var b)) (lit 7 u32))"
 #guard wgslU32Fn ⟨"g", ["a", "b"], [.varDecl "c" (.lit 7)], .bin .xor (.paren (.var "a")) (.var "c")⟩ =
   "(fn g (params (a u32) (b u32)) (ret u32) (body (var c (lit u32 7))) (result (bin xor (var a) (var c))))"
 
@@ -208,7 +209,7 @@ def kernels : List (Evidentc.Wesl.ModPath × List Printed × List Printed) := [
   "(fn f (params (s (ref_mut (array u32 1)))) (ret none) (body (let a (index (var s) (lit 0))) " ++
   "(assign_deref s (array (var a)))) (result none))"
 #guard rustExpr (.bin .rem (.var "r") (.ifElse .eq (.var "b") (.lit 0) (.lit 1) (.var "b"))) =
-  "(bin rem (var r) (if (cmp eq (var b) (lit 0)) (lit 1) (var b)))"
+  "(bin rem (var r) (if (cmp eq (var b) (lit 0 u32)) (lit 1 u32) (var b)))"
 #guard wgslExpr (.bin .rem (.var "r") (.select .eq (.var "b") (.lit 0) (.lit 1) (.var "b"))) =
   "(bin rem (var r) (select (cmp eq (var b) (lit u32 0)) (lit u32 1) (var b)))"
 #guard rustStmt (.forRange "i" 4 [.assign "s" (.var "i")]) =

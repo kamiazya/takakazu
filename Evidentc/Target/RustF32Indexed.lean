@@ -146,7 +146,7 @@ def FIStmt.lines (names : List String) : FIStmt → List String
   | .store a e v =>
     [fill storeTemplate [("state", names.getD a ""), ("index", e.indexText), ("value", v.print)]]
   | .forRange i n body =>
-    fill forTemplate [("var", i), ("count", (Expr.lit n).print), ("count_type", Ty.u32.token)] ::
+    fill forTemplate [("var", i), ("count", toString n), ("count_type", Ty.u32.token)] ::
       ((fStmtsLines names body).map fun l => fill stmtLineTemplate [("stmt", l)]) ++ [blockEndTemplate]
 
 /-- The lines of the statements, in order. -/
@@ -171,8 +171,8 @@ private def middleSum : FIndexedFnDef :=
 #guard middleSum.print = "pub fn middle(a: &[f32; 3], b: &mut [f32; 3]) {\n" ++
   "    for i in 0..1u32 {\n" ++
   "        let l = a[i as usize];\n" ++
-  "        let r = a[i.wrapping_add(2) as usize];\n" ++
-  "        b[i.wrapping_add(1) as usize] = (l) + (r);\n" ++
+  "        let r = a[i.wrapping_add(2u32) as usize];\n" ++
+  "        b[i.wrapping_add(1u32) as usize] = (l) + (r);\n" ++
   "    }\n}"
 #guard middleSum.run Binary32.rne [[0x3F800000, 0, 0x40000000], [0, 0, 0]] =
   some [[0x3F800000, 0, 0x40000000], [0, 0x40400000, 0]]

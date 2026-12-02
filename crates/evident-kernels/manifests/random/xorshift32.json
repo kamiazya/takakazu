@@ -4,7 +4,7 @@
   "layers": {
     "model": {"sha256": "bfd20297a1ee12c084eda310c244f7ca46a310cab984c732f2836cd5876c50a4", "source": "reprStr IntegerPrng.xorshift32"},
     "contract": {"sha256": "09c7451220d3f657ef520d9f0e71110e4a5b0073ee234168da7c0f169b3b4790", "source": "reprStr IntegerPrng.stepContract"},
-    "mapping": {"sha256": "433120a1b4bb4e191d1e1b3afcab01f594566a32293c1c1c4eb0210217fd3dce", "source": "mappingText in Main.lean: lowerings and Rust and WGSL AST printers on a probe operation list, Rust and WGSL printer templates, Rust step, API, host and WESL step templates, predicate texts"}
+    "mapping": {"sha256": "11d3ba3ad0015a3f407fe05f1106debd22fbe9b05e888be2dae796286a4d4f63", "source": "mappingText in Main.lean: lowerings and Rust and WGSL AST printers on a probe operation list, Rust and WGSL printer templates, Rust step, API, host and WESL step templates, predicate texts"}
   },
   "claims": [
     {"claim": "step_injective", "target": "shared", "layer": "model", "status": "proven", "evidence": "IntegerPrng.step_injective (bv_decide; trusts the Lean.ofReduceBool axiom)", "scope": "over all 32-bit states, step a = step b implies a = b"},

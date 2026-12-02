@@ -233,8 +233,8 @@ theorem Ir.Expr.toRust_eval (env : Ir.Env) :
         rw [if_neg hy]
   | .select op a b t f, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
-    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.toRust_eval env h.1.1.1,
-      b.toRust_eval env h.1.1.2, t.toRust_eval env h.1.2, f.toRust_eval env h.2,
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.toRust_eval env h.1.1.1.1,
+      b.toRust_eval env h.1.1.1.2, t.toRust_eval env h.1.1.2, f.toRust_eval env h.1.2,
       Ir.CmpOp.apply_toRust]
 
 mutual
@@ -702,5 +702,17 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.Program.mk ["a", "b"] [.decl "t" (.xor (.var "a") (.var "b")), .decl "s" (.var "t"),
   .loop "i" 2 [.decl "u" (.add (.var "s") (.var "i")), .assign "s" (.xor (.var "u") (.var "t"))]]
   (.var "s")).eval [5, 3] = some 7
+
+-- Every integer literal is printed with the suffix `u32`. Without it, rustc infers `i32` for
+-- `t`, which only comparisons with literals read, and rejects `4294967295` as out of range
+-- (overflowing_literals), and rejects `u.wrapping_add(a)` on the binding of an unsuffixed `5`
+-- (E0689). scripts/check-generated.sh self-test compiles this text (fixture_lit.rs) with and
+-- without the suffixes.
+#guard (Ir.Program.mk ["a"] [.decl "t" (.lit 0xFFFFFFFF), .decl "u" (.lit 5)]
+  (.select .eq (.var "t") (.lit 0xFFFFFFFF) (.add (.var "u") (.var "a")) (.var "a"))).checked
+#guard ((Ir.Program.mk ["a"] [.decl "t" (.lit 0xFFFFFFFF), .decl "u" (.lit 5)]
+  (.select .eq (.var "t") (.lit 0xFFFFFFFF) (.add (.var "u") (.var "a")) (.var "a"))).toRust "f").print =
+  "pub fn f(a: u32) -> u32 {\n    let t = 4294967295u32;\n    let u = 5u32;\n" ++
+  "    if t == 4294967295u32 { u.wrapping_add(a) } else { a }\n}"
 
 end Evidentc

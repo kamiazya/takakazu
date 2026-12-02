@@ -367,9 +367,9 @@ private def middleSum : Ir.F32IndexedProgram :=
 
 #guard (middleSum.toRust "middle").print = "pub fn middle(a: &[f32; 3], b: &mut [f32; 3]) {\n" ++
   "    for i in 0..1u32 {\n" ++
-  "        let l = a[i.wrapping_add(1).wrapping_add(4294967295) as usize];\n" ++
-  "        let r = a[i.wrapping_add(2) as usize];\n" ++
-  "        b[i.wrapping_add(1) as usize] = (l) + (r);\n" ++
+  "        let l = a[i.wrapping_add(1u32).wrapping_add(4294967295u32) as usize];\n" ++
+  "        let r = a[i.wrapping_add(2u32) as usize];\n" ++
+  "        b[i.wrapping_add(1u32) as usize] = (l) + (r);\n" ++
   "    }\n}"
 #guard (middleSum.toWgsl "middle").print =
   "fn middle(a: ptr<function, array<f32, 3>>, b: ptr<function, array<f32, 3>>) {\n" ++

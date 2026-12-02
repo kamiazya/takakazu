@@ -28,8 +28,12 @@
 #       by the constant 0 is rejected, in Rust and in WGSL; a function with named temporaries
 #       bound with `let` passes, and the rust mode rejects it with a temporary bound with
 #       `let mut` (unused_mut), with an assignment that nothing reads (unused_assignments) and
-#       with a temporary that nothing reads (unused_variables); and each mode fails with exit
-#       code 127 when rustc or naga is not on PATH.
+#       with a temporary that nothing reads (unused_variables); a function whose integer
+#       literals have the suffix u32 passes, and the rust mode rejects it without the suffixes
+#       (an out-of-range literal inferred as i32, a method call on a binding of unknown integer
+#       type: E0689) and with a comparison `t < 0u32` (unused_comparisons); naga rejects a
+#       second declaration of a name in one scope; and each mode fails with exit code 127
+#       when rustc or naga is not on PATH.
 #
 # Exit code 0 means every file passed. A missing tool is an error (exit code 127), never a
 # skipped check. Requires rustc (rust modes) and naga-cli (wgsl modes); GNU sed for the
@@ -37,7 +41,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '6,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '6,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -213,7 +217,7 @@ case "$mode" in
     cat > "$out/fixture_shift.rs" <<'EOF'
 pub fn fixture_step(state: u32) -> u32 {
     let mut x = state;
-    x ^= x << 31;
+    x ^= x << 31u32;
     x
 }
 EOF
@@ -228,7 +232,7 @@ EOF
     # Fixtures with a u32 remainder by a non-zero divisor, in the form the generators emit.
     cat > "$out/fixture_rem.rs" <<'EOF'
 pub fn fixture_rem(r: u32, b: u32) -> u32 {
-    r % (if b == 0 { 1 } else { b })
+    r % (if b == 0u32 { 1u32 } else { b })
 }
 EOF
     cat > "$out/fixture_rem.wesl" <<'EOF'
@@ -263,10 +267,45 @@ fn f(a: u32, b: u32) -> u32 {
 }
 EOF
 
+    # Integer literals with the suffix u32, as the Rust lowering prints them: the text that the
+    # #guard in Evidentc/Ir/RustLower.lean checks the printer prints. Without the suffixes
+    # (the variants below), rustc infers i32 for `t` and rejects 4294967295, and rejects the
+    # method call on `u`.
+    cat > "$out/fixture_lit.rs" <<'EOF'
+pub fn f(a: u32) -> u32 {
+    let t = 4294967295u32;
+    let u = 5u32;
+    if t == 4294967295u32 { u.wrapping_add(a) } else { a }
+}
+EOF
+
+    # Two declarations with different names, and the text that the #guard in
+    # Evidentc/Ir/WgslLower.lean checks the printer prints for a program that declares `x`
+    # twice, which Program.checked rejects: naga rejects it as a redefinition.
+    cat > "$out/fixture_decl.wesl" <<'EOF'
+fn f(a: u32) -> u32 {
+    let y = a;
+    var x = y ^ 1u;
+    x = x ^ a;
+    return x;
+}
+EOF
+    cat > "$out/fixture_redef.wesl" <<'EOF'
+fn f(a: u32) -> u32 {
+    let x = a;
+    var x = x ^ 1u;
+    x = x ^ a;
+    return x;
+}
+EOF
+
     # Positive controls: the fixtures pass, so a rejection below is caused by the shift amount,
-    # the divisor, or the lint that the variant of fixture_let.rs draws.
-    "$BASH" "$self" rust "$out" "$out/fixture_shift.rs" "$out/fixture_rem.rs" "$out/fixture_let.rs"
-    "$BASH" "$self" wgsl "$out/fixture_shift.wesl" "$out/fixture_rem.wesl" "$out/fixture_let.wesl"
+    # the divisor, the lint that the variant of fixture_let.rs or fixture_lit.rs draws, or the
+    # second declaration of `x`.
+    "$BASH" "$self" rust "$out" "$out/fixture_shift.rs" "$out/fixture_rem.rs" "$out/fixture_let.rs" \
+      "$out/fixture_lit.rs"
+    "$BASH" "$self" wgsl "$out/fixture_shift.wesl" "$out/fixture_rem.wesl" "$out/fixture_let.wesl" \
+      "$out/fixture_decl.wesl"
     # Negative tests: the same fixtures with the shift amount 32, or the divisor 0, are
     # rejected.
     "$BASH" "$self" rust-shift32 "$out" "$out/fixture_shift.rs"
@@ -297,6 +336,41 @@ EOF
     expect_lint fixture_let_mut unused_mut 's/let t = /let mut t = /'
     expect_lint fixture_unread_assign unused_assignments 's/^    let mut s = t;$/&\n    s = a;/'
     expect_lint fixture_unread_let unused_variables 's/^    let t = a ^ b;$/&\n    let w = t;/'
+
+    # Negative tests of the printing and checking rules: fixture_lit.rs without the u32
+    # suffixes of `t` (rustc infers i32 for `t` and rejects 4294967295) or of `u` (a method
+    # call on a binding of unknown integer type, E0689), and with the comparison
+    # `t < 0u32` or `4294967295u32 < t`, which Expr.checked rejects (unused_comparisons); fixture_redef.wesl, a second
+    # declaration of `x` in one scope.
+    expect_lit() {
+      local name="$1" pattern="$2" script="$3" variant log rc
+      variant="$out/$name.rs"
+      log="$out/$name.log"
+      sed -e "$script" "$out/fixture_lit.rs" > "$variant"
+      if cmp -s "$variant" "$out/fixture_lit.rs"; then
+        echo "check-generated.sh: could not build the variant $name of fixture_lit.rs" >&2
+        exit 1
+      fi
+      set +e
+      rust_build "$out" "$variant" > "$log" 2>&1
+      rc=$?
+      set -e
+      expect_reject "$rc" "$log" "$pattern" "$variant (rustc -Dwarnings should reject it)"
+      echo "fixture_lit.rs variant $name: rejected by rustc ($pattern)"
+    }
+    expect_lit fixture_lit_i32 'literal out of range for `i32`' 's/4294967295u32/4294967295/g'
+    expect_lit fixture_lit_receiver 'E0689' 's/= 5u32;/= 5;/'
+    expect_lit fixture_lit_cmp0 'comparison is useless due to type limits' \
+      's/if t == 4294967295u32/if t < 0u32/'
+    expect_lit fixture_lit_cmpmax 'comparison is useless due to type limits' \
+      's/if t == 4294967295u32/if 4294967295u32 < t/'
+    set +e
+    wgsl_validate "$out/fixture_redef.wesl" > "$out/fixture_redef.log" 2>&1
+    rc=$?
+    set -e
+    expect_reject "$rc" "$out/fixture_redef.log" 'redefinition of `x`' \
+      "$out/fixture_redef.wesl (naga should reject a second declaration of x)"
+    echo "fixture_redef.wesl: rejected by naga (redefinition of x)"
 
     # A missing tool is an error with exit code 127 and a message, not a skipped check.
     expect_missing() {

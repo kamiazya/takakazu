@@ -308,8 +308,8 @@ theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
         rw [if_neg hy]
   | .select op a b t f, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
-    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, Ir.Expr.eval, a.toWgsl_eval env h.1.1.1,
-      b.toWgsl_eval env h.1.1.2, t.toWgsl_eval env h.1.2, f.toWgsl_eval env h.2,
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, Ir.Expr.eval, a.toWgsl_eval env h.1.1.1.1,
+      b.toWgsl_eval env h.1.1.1.2, t.toWgsl_eval env h.1.1.2, f.toWgsl_eval env h.1.2,
       Ir.CmpOp.apply_toWgsl]
 
 mutual
@@ -416,8 +416,8 @@ theorem Ir.Expr.toWgsl_noConstArith :
       Bool.and_self]
   | .select _ a b t f, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
-    simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, a.toWgsl_noConstArith h.1.1.1,
-      b.toWgsl_noConstArith h.1.1.2, t.toWgsl_noConstArith h.1.2, f.toWgsl_noConstArith h.2,
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, a.toWgsl_noConstArith h.1.1.1.1,
+      b.toWgsl_noConstArith h.1.1.1.2, t.toWgsl_noConstArith h.1.1.2, f.toWgsl_noConstArith h.1.2,
       Bool.and_self]
 
 mutual
@@ -951,5 +951,15 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard ((Ir.Program.mk ["a", "b"] [.decl "t" (.xor (.var "a") (.var "b")), .decl "s" (.var "t"),
   .loop "i" 2 [.decl "u" (.add (.var "s") (.var "i")), .assign "s" (.xor (.var "u") (.var "t"))]]
   (.var "s")).toWgsl "f").eval [5, 3] = some 7
+
+-- A second declaration of `x` in the same scope: the IR gives a value, but naga rejects the
+-- printed text as a redefinition, so the check rejects the program (`Ir.Program.checked`).
+-- scripts/check-generated.sh self-test validates this text (fixture_redef.wesl), and the same
+-- with the second `x` renamed.
+#guard (Ir.Program.mk ["a"] [.decl "x" (.var "a"), .decl "x" (.xor (.var "x") (.lit 1)),
+  .assign "x" (.xor (.var "x") (.var "a"))] (.var "x")).checked = false
+#guard ((Ir.Program.mk ["a"] [.decl "x" (.var "a"), .decl "x" (.xor (.var "x") (.lit 1)),
+  .assign "x" (.xor (.var "x") (.var "a"))] (.var "x")).toWgsl "f").print =
+  "fn f(a: u32) -> u32 {\n    let x = a;\n    var x = x ^ 1u;\n    x = x ^ a;\n    return x;\n}"
 
 end Evidentc
