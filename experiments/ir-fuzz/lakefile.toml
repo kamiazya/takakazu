@@ -1,0 +1,11 @@
+name = "ir-fuzz"
+defaultTargets = ["fuzz"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_exe]]
+name = "fuzz"
+root = "Main"

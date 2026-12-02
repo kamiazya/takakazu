@@ -1,0 +1,327 @@
+import Evidentc.Ir.RustLower
+import Evidentc.Ir.WgslLower
+import Evidentc.Ir.IndexedLower
+import Evidentc.Ir.F32IndexedLower
+
+/-!
+# A fuzz of the checked lowerings
+
+Generates random programs of every kind of the IR (`Ir.Program`, `Ir.ArrayProgram` with its
+array and in-place lowerings, `Ir.F32Program`, `Ir.IndexedProgram`, `Ir.F32IndexedProgram`),
+keeps those that the checks accept, and writes the Rust and WGSL that the lowerings print, one
+file per program and target, for `compile.py` to compile with rustc and validate with naga.
+
+The generator is deterministic: a linear congruential generator from a seed given on the
+command line. It mostly reads names in scope and assigns mutable variables, and sometimes
+(on purpose) reads or assigns any name of a small pool: a parameter, a loop counter, a loaded
+value, an `f32` name or an unbound name, often in a loop of count `0`, which the IR never runs.
+Names are drawn from small pools, so repeated declarations, shadowing and unread values are
+frequent too.
+
+Usage: `fuzz OUT_DIR COUNT SEED` writes the files of `COUNT` rounds (one program of each kind
+per round) to `OUT_DIR` and prints how many programs of each kind the checks accepted.
+`fuzz --teeth OUT_DIR` writes programs that the checks reject, printed without the check, which
+rustc and naga must reject.
+-/
+
+open Evidentc Evidentc.Ir
+
+abbrev G := StateM Nat
+
+instance : Inhabited Expr := ⟨.lit 0⟩
+instance : Inhabited FExpr := ⟨.lit 0 0⟩
+instance : Inhabited CmpOp := ⟨.eq⟩
+
+/-- The next 31 pseudo-random bits (a 64-bit linear congruential generator, high bits). -/
+def next : G Nat := do
+  let s' := ((← get) * 6364136223846793005 + 1442695040888963407) % 2 ^ 64
+  set s'
+  return s' / 2 ^ 33
+
+def pick {α : Type} [Inhabited α] (xs : List α) : G α := do
+  return xs[(← next) % xs.length]!
+
+/-- True with probability `k` percent. -/
+def chance (k : Nat) : G Bool := do return (← next) % 100 < k
+
+/-- Every name that the generator uses, in scope or not. -/
+def anyName : List String := ["a", "b", "c", "w", "x", "y", "t", "s", "i", "j", "_k", "v", "zz"]
+
+/-- A name in scope (`inScope`, if any) or, sometimes, any name. -/
+def nameFrom (inScope : List String) : G String := do
+  if inScope.isEmpty || (← chance 4) then pick anyName else pick inScope
+
+def lits : List Nat :=
+  [0, 1, 2, 3, 5, 7, 31, 32, 255, 65535, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFE, 0xFFFFFFFF]
+
+def genLit : G Expr := do
+  let v ← if ← chance 70 then pick lits else next
+  return .lit (BitVec.ofNat 32 v)
+
+def leafE (vars : List String) : G Expr := do
+  if ← chance 60 then return .var (← nameFrom vars) else genLit
+
+/-- A `u32` expression of depth at most `d` over the variables `vars`. -/
+partial def genExpr (vars : List String) : Nat → G Expr
+  | 0 => leafE vars
+  | d + 1 => do
+    let k := (← next) % 12
+    let a ← genExpr vars d
+    let b ← genExpr vars d
+    let c ← genExpr vars d
+    let e ← genExpr vars d
+    let r ← next
+    let l ← pick lits
+    let op ← pick [CmpOp.eq, .lt]
+    let divisor : Expr := match r % 3 with
+      | 0 => .lit (BitVec.ofNat 32 (l + 1))
+      | 1 => .select .eq b (.lit 0) (.lit 1) b
+      | _ => .select .lt b c (.lit 3) (.lit 0xFFFFFFFF)
+    return match k with
+    | 0 | 1 => a
+    | 2 => .xor a b
+    | 3 => .shl a (r % 32)
+    | 4 => .shr a (r % 32)
+    | 5 => .add a b
+    | 6 => .mul a b
+    | 7 => .rotl a (r % 31 + 1)
+    | 8 => .rem a divisor
+    | _ => .select op a b c e
+
+def declPool : List String := ["x", "y", "t", "a", "s"]
+def ctrPool : List String := ["i", "j", "_k", "x"]
+
+/-- An assignment target: a mutable variable in scope (`muts`) or, sometimes, any name. -/
+def target (muts : List String) : G String := do
+  if muts.isEmpty || (← chance 10) then pick anyName else pick muts
+
+/-- `n` statements with loops nested at most `d` deep, over the variables `vars`, of which
+`muts` are mutable. -/
+partial def genStmts (vars muts : List String) : Nat → Nat → G (List Stmt)
+  | 0, _ => return []
+  | n + 1, d => do
+    let k := (← next) % 6
+    let s ← match d, decide (k ≥ 5) with
+      | d' + 1, true => do
+        let i ← pick ctrPool
+        let count := (← next) % 4
+        let body ← genStmts (i :: vars) (muts.filter (· != i)) ((← next) % 3 + 1) d'
+        pure (Stmt.loop i count body)
+      | _, _ =>
+        if k ≥ 2 then do pure (Stmt.assign (← target muts) (← genExpr vars 2))
+        else do pure (Stmt.decl (← pick declPool) (← genExpr vars 2))
+    let (vars', muts') := match s with
+      | .decl m _ => (m :: vars, m :: muts)
+      | _ => (vars, muts)
+    return s :: (← genStmts vars' muts' n d)
+
+/-- The names that the statements declare at the top level of their block. -/
+def topDecls (ss : List Stmt) : List String := ss.filterMap fun | .decl n _ => some n | _ => none
+
+def xorAll : List String → Expr
+  | [] => .lit 0
+  | [v] => .var v
+  | v :: vs => .xor (.var v) (xorAll vs)
+
+/-- A result: often the xor of every variable in scope, so that most declarations are read. -/
+def genResult (vars : List String) : G Expr := do
+  if ← chance 50 then return xorAll vars.eraseDups else genExpr vars 3
+
+def genProgram : G Program := do
+  let ps := ["a", "b", "c"].take ((← next) % 3 + 1)
+  let body ← genStmts ps [] ((← next) % 5 + 1) 2
+  let r ← genResult (ps ++ topDecls body)
+  return ⟨ps, body, .xor r (xorAll ps)⟩
+
+def genArray : G ArrayProgram := do
+  let ps := ["a", "b", "c"].take ((← next) % 3 + 1)
+  let body ← genStmts ps [] ((← next) % 5 + 1) 2
+  let vs := ps ++ topDecls body
+  let mut rs := []
+  for _ in [0:(← next) % 3 + 1] do
+    rs := rs ++ [← genResult vs]
+  return ⟨ps, body, rs⟩
+
+/-- An `f32` expression of depth at most `d`, over the `u32` variables `us` and the `f32`
+variables `fs`. -/
+partial def genFExpr (us fs : List String) : Nat → G FExpr
+  | d => do
+    let j := (← next) % 4
+    let m := (← next) % 100000
+    let ex := (← next) % 6
+    let ue ← genExpr us 1
+    let fv ← nameFrom fs
+    let leaf : FExpr := if j == 0 then .lit m ex else if j == 1 || fs.isEmpty then .ofU32 ue else .var fv
+    match d with
+    | 0 => return leaf
+    | d' + 1 => do
+      let a ← genFExpr us fs d'
+      let b ← genFExpr us fs d'
+      let pn := (← next) % 17
+      return match (← next) % 7 with
+      | 0 | 1 => leaf
+      | 2 => .add a b
+      | 3 => .sub a b
+      | 4 => .mul a b
+      | 5 => .div a b
+      | _ => if fs.isEmpty then leaf else .pow fv pn
+
+def genF32 : G F32Program := do
+  let ps : List (String × Ty) := [("a", .u32), ("w", .f32), ("b", .u32)].take ((← next) % 3 + 1)
+  let us := (ps.filter (·.2 == .u32)).map (·.1)
+  let fs := (ps.filter (·.2 == .f32)).map (·.1)
+  let body ← genStmts us [] ((← next) % 4) 2
+  let us' := us ++ topDecls body
+  let mut fv := fs
+  let mut decls := []
+  for _ in [0:(← next) % 3] do
+    let n ← pick ["f", "g", "x", "w", "h"]
+    decls := decls ++ [(n, ← genFExpr us' fv 2)]
+    fv := fv ++ [n]
+  let r ← genFExpr us' fv 2
+  let r := fs.foldl (fun acc f => FExpr.add acc (.var f)) r
+  let r := if us.isEmpty then r else .add r (.ofU32 (xorAll us))
+  return ⟨ps, body, decls, r⟩
+
+/-- An index into an array of `len` words: a constant, a counter, a remainder or a clamp. -/
+def genIdx (len : Nat) (ctrs vars : List String) : G Expr := do
+  let k := (← next) % 4
+  let r ← next
+  let cv ← nameFrom ctrs
+  let a ← genExpr vars 1
+  let b ← genExpr vars 1
+  return match k with
+  | 0 => .lit (BitVec.ofNat 32 (r % len))
+  | 1 => if ctrs.isEmpty then .lit 0 else .var cv
+  | 2 => .rem a (.lit (BitVec.ofNat 32 len))
+  | _ => .select .lt a b (.lit 0) (.lit (BitVec.ofNat 32 (len - 1)))
+
+partial def genIStmts (len : Nat) (ctrs vars muts : List String) : Nat → Nat → G (List IStmt)
+  | 0, _ => return []
+  | n + 1, d => do
+    let k := (← next) % 7
+    let s ← match d, k with
+      | d' + 1, 6 => do
+        let i ← pick ctrPool
+        let count := (← next) % (len + 1)
+        let body ← genIStmts len (i :: ctrs) (i :: vars) (muts.filter (· != i)) ((← next) % 3 + 1) d'
+        pure (IStmt.loop i count body)
+      | _, 0 => do pure (IStmt.load (← pick declPool) (← genIdx len ctrs vars))
+      | _, 3 => do pure (IStmt.stmt (.decl (← pick declPool) (← genExpr vars 2)))
+      | _, 4 | _, 5 => do pure (IStmt.stmt (.assign (← target muts) (← genExpr vars 2)))
+      | _, _ => do pure (IStmt.store (← genIdx len ctrs vars) (← genExpr vars 2))
+    let (vars', muts') := match s with
+      | .stmt (.decl m _) => (m :: vars, m :: muts)
+      | .load m _ => (m :: vars, muts.filter (· != m))
+      | _ => (vars, muts)
+    return s :: (← genIStmts len ctrs vars' muts' n d)
+
+def genIndexed : G IndexedProgram := do
+  let len := (← next) % 4 + 1
+  let body ← genIStmts len [] [] [] ((← next) % 5 + 1) 2
+  return ⟨len, body⟩
+
+partial def genFIStmts (len : Nat) (ctrs fs : List String) : Nat → Nat → G (List FIStmt)
+  | 0, _ => return []
+  | n + 1, d => do
+    let k := (← next) % 5
+    let arr := (← next) % 2
+    let s ← match d, k with
+      | d' + 1, 4 => do
+        let i ← pick ctrPool
+        let count := (← next) % (len + 1)
+        pure (FIStmt.loop i count (← genFIStmts len (i :: ctrs) fs ((← next) % 3 + 1) d'))
+      | _, 0 | _, 1 => do pure (FIStmt.load (← pick ["x", "y", "v", "a"]) arr (← genIdx len ctrs ctrs))
+      | _, _ => do pure (FIStmt.store arr (← genIdx len ctrs ctrs) (← genFExpr ctrs fs 2))
+    let fs' := match s with | .load m _ _ => m :: fs | _ => fs
+    return s :: (← genFIStmts len ctrs fs' n d)
+
+/-- An `f32` indexed program over a read-only `src` and a writable `dst`; the last two
+statements read `src` and write `dst`, so that both parameters are read. -/
+def genF32Indexed : G F32IndexedProgram := do
+  let len := (← next) % 4 + 1
+  let body ← genFIStmts len [] [] ((← next) % 5 + 1) 2
+  return ⟨len, [("src", false), ("dst", true)],
+    body ++ [.load "zz" 0 (.lit 0), .store 1 (.lit 0) (.var "zz")]⟩
+
+/-- Write `text` to `dir/name.ext`. -/
+def emit (dir name ext text : String) : IO Unit :=
+  IO.FS.writeFile s!"{dir}/{name}.{ext}" (text ++ "\n")
+
+/-- One round: one program of each kind; write those that the checks accept, and count them. -/
+def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := do
+  let p ← genProgram
+  let q ← genArray
+  let f ← genF32
+  let ip ← genIndexed
+  let fp ← genF32Indexed
+  return do
+    let mut counts := counts
+    if p.checked then
+      counts := counts.modify 0 (· + 1)
+      emit out s!"prog_{k}" "rs" (p.toRust s!"prog_{k}").print
+      emit out s!"prog_{k}" "wgsl" (p.toWgsl s!"prog_{k}").print
+    if q.checked then
+      counts := counts.modify 1 (· + 1)
+      emit out s!"arr_{k}" "rs" (q.toRust s!"arr_{k}").print
+      emit out s!"arr_{k}" "wgsl" (q.toWgsl s!"arr_{k}").print
+    if q.inPlaceChecked "state" then
+      counts := counts.modify 2 (· + 1)
+      emit out s!"inpl_{k}" "rs" (q.toRustInPlace s!"inpl_{k}" "state").print
+      emit out s!"inpl_{k}" "wgsl" (q.toWgslInPlace s!"inpl_{k}" "state").print
+    if f.checked then
+      counts := counts.modify 3 (· + 1)
+      emit out s!"f32_{k}" "rs" (f.toRust s!"f32_{k}").print
+      emit out s!"f32_{k}" "wgsl" (f.toWgsl s!"f32_{k}").print
+    if ip.stateChecked "state" then
+      counts := counts.modify 4 (· + 1)
+      emit out s!"idx_{k}" "rs" (ip.toRust s!"idx_{k}" "state").print
+      emit out s!"idx_{k}" "wgsl" (ip.toWgsl s!"idx_{k}" "state").print
+    if fp.checked then
+      counts := counts.modify 5 (· + 1)
+      emit out s!"fidx_{k}" "rs" (fp.toRust s!"fidx_{k}").print
+      emit out s!"fidx_{k}" "wgsl" (fp.toWgsl s!"fidx_{k}").print
+    return counts
+
+/-- Programs that the checks reject for scope alone, each with a statement in a loop of count
+`0`: printed without the check, rustc must reject every one, and naga every WGSL file. The
+assignment to a loop counter has no WGSL file: the printed WGSL counter is a `var`, so naga
+accepts the assignment (and the loop would then run differently from the IR's). -/
+def teeth (out : String) : IO Unit := do
+  let ps : List (String × Program) := [
+    ("teeth_assign_param", ⟨["a"], [.decl "s" (.var "a"),
+      .loop "_k" 0 [.assign "a" (.xor (.var "a") (.lit 1))]], .xor (.var "s") (.var "a")⟩),
+    ("teeth_read_unbound", ⟨["a"], [.decl "s" (.var "a"), .loop "_k" 0 [.assign "s" (.var "zz")]],
+      .var "s"⟩),
+    ("teeth_assign_counter", ⟨["a"], [.decl "s" (.var "a"),
+      .loop "i" 0 [.assign "i" (.xor (.var "i") (.var "s"))]], .var "s"⟩)]
+  for (n, p) in ps do
+    if p.checked then throw (IO.userError s!"{n} is checked")
+    emit out n "rs" (p.toRust n).print
+    if n != "teeth_assign_counter" then emit out n "wgsl" (p.toWgsl n).print
+  let ip : IndexedProgram := ⟨2, [.load "x" (.lit 0), .loop "_k" 0 [.stmt (.assign "x" (.lit 1))],
+    .store (.lit 1) (.var "x")]⟩
+  if ip.stateChecked "state" then throw (IO.userError "teeth_assign_load is checked")
+  emit out "teeth_assign_load" "rs" (ip.toRust "teeth_assign_load" "state").print
+  emit out "teeth_assign_load" "wgsl" (ip.toWgsl "teeth_assign_load" "state").print
+  let fp : F32IndexedProgram := ⟨2, [("dst", true)], [.loop "_k" 0 [.store 0 (.lit 0) (.var "zz")]]⟩
+  if fp.checked then throw (IO.userError "teeth_f32_unbound is checked")
+  emit out "teeth_f32_unbound" "rs" (fp.toRust "teeth_f32_unbound").print
+  emit out "teeth_f32_unbound" "wgsl" (fp.toWgsl "teeth_f32_unbound").print
+
+def main (args : List String) : IO UInt32 := do
+  match args with
+  | ["--teeth", out] => teeth out; return 0
+  | [out, count, seed] =>
+    let (some count, some seed) := (count.toNat?, seed.toNat?)
+      | IO.eprintln "COUNT and SEED must be natural numbers"; return 2
+    let mut state := seed
+    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0]
+    for k in [0:count] do
+      let (act, s) := (round out k counts).run state
+      counts ← act
+      state := s
+    IO.println s!"accepted: program {counts[0]!}, array {counts[1]!}, in place {counts[2]!}, \
+      f32 {counts[3]!}, indexed {counts[4]!}, f32 indexed {counts[5]!}"
+    return 0
+  | _ => IO.eprintln "usage: fuzz OUT_DIR COUNT SEED | fuzz --teeth OUT_DIR"; return 2
