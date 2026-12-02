@@ -2,10 +2,10 @@ import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
 
 /-!
-# An f32 program of the shared IR that uses every f32 construct, for rustc and naga
+# An f32 program of the shared IR that uses most f32 constructs, for rustc and naga
 
 `f32Example` is an `f32` program of the shared IR (`Evidentc.Ir.F32Program`) that uses
-every `f32` construct of the IR: `+`, `-`, `*`, `/`, a decimal literal, an `f32` parameter,
+every `f32` construct of the IR except `sqrt` (whose printed forms ir-fuzz compiles): `+`, `-`, `*`, `/`, a decimal literal, an `f32` parameter,
 the conversion of `u32` values to `f32`, a power (`v ^ 3`, printed as
 `((v) * (v)) * (v)`), and an `f32` declaration that the result reads twice, after `u32` statements (a declaration and an assignment) on `u32` parameters. It is not part of the Rayleigh model; it exists so that
 `check.sh` lowers it with the shared checked lowerings (`Evidentc.Ir.F32Program.toRust?`,

@@ -1080,7 +1080,7 @@ inductive FExpr where
   /-- `x ^ n` for the `f32` variable `x`: the tree of `*` of `powSq`, each product rounded
   once. -/
   | pow (x : String) (n : Nat)
-  /-- `√a`, rounded once (IEEE 754 squareRoot; `Binary32.sqrt` in `Binary32.rne`). -/
+  /-- `√a`, rounded once (intended as IEEE 754 squareRoot, which is tested, not proven; `Binary32.sqrt` in `Binary32.rne`). -/
   | sqrt (a : FExpr)
   deriving Repr, DecidableEq
 

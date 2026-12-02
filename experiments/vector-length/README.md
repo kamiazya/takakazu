@@ -52,8 +52,8 @@ On the domain, every value is normal, nothing overflows, and the spacing of `f32
 - **Products and sum:** each is rounded up or down, so each is within `2u` relative of its exact value. Both addends are positive, so the sum `s` lies in `S·[(1 − 2u)², (1 + 2u)²]` with `S = x² + y²`. A fused multiply-add (§ 15.7.5) rounds less, and stays within the same interval.
 - **Square root:** `sqrt(s)` is only as accurate as `1.0 / inverseSqrt(s)`. `inverseSqrt` is within 2 ULP, so within `4u` relative. The division is within 2.5 ULP (its divisor lies in `[2^-63, 2^63]`, inside `[2^-126, 2^126]`), so within `5u` relative.
 - **GPU against the exact length:** the GPU result lies in `√S·[(1 − 2u)(1 − 5u)/(1 + 4u), (1 + 2u)(1 + 5u)/(1 − 4u)]`.
-- **CPU against the exact length:** by `length_f32_error`, the CPU result lies in `√S·[(1 − u)², (1 + u)²]`.
-- **GPU against CPU:** their ratio differs from 1 by at most `(1 + 2u)(1 + 5u)/((1 − 4u)(1 − u)²) − 1`, which is below `13.000005·u`. The test uses `14·u`.
+- **CPU against the exact length:** by `length_f32_error`, the CPU result lies in `√S·[1 − (2u + u²), 1 + (2u + u²)]`.
+- **GPU against CPU:** their ratio differs from 1 by at most `(1 + 2u)(1 + 5u)/((1 − 4u)(1 − 2u − u²)) − 1`, about `13.0000048·u`, below `13.000005·u`. The test uses `14·u`.
 
 At `±0`, and at subnormal inputs, WGSL pins down no result, since `inverseSqrt(0)` is infinite and subnormals may be flushed. The pairs of `generate vectors` outside the domain are therefore run and counted, but not held to the tolerance.
 
