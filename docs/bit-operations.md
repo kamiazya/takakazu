@@ -32,7 +32,7 @@ Both targets define both functions on every `u32` value, with one result and no 
 
 ### Decision
 
-Both are needed, and the IR provides them as operations of its own, lowered to the targets' functions above (way (a) of [transcendentals.md](transcendentals.md): a platform function whose specification states what it computes). The reasons:
+Both are needed. The IR does not have them yet; it will provide them as operations of its own, added with the first model that uses them (below), lowered to the targets' functions above (way (a) of [transcendentals.md](transcendentals.md): a platform function whose specification states what it computes). The reasons:
 
 1. **The meaning is exact on both targets.** Unlike `exp` or `sin`, these functions are specified as exact integer results on every input, so a lowering to them needs no tolerance and no domain condition, only the assumed claim that a compiler and a driver implement the specification, as for `^` and `+`.
 2. **The IR can say it precisely.** The semantics of each is a function of `BitVec 32` with a value everywhere: the number of set bits, and the number of trailing zero bits (`32` for `0`). A lowering proof needs nothing beyond the target semantics stating the same function.
