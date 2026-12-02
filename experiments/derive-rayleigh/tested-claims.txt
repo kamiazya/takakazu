@@ -1,0 +1,21 @@
+# The claims of `lake exe generate manifest` (the tested ones, and the refuted
+# powi_reference_bits_release), and the values of them that check.sh observes
+# (out/tested-claims.json) or that experiments/gpu-conformance/run-rayleigh.sh observed (its
+# committed record). check.sh fails unless each rendered text below occurs in the claim.
+# Format: scripts/tested-claims.py.
+record gpu ../gpu-conformance/records/rayleigh.json
+rust_error_within_bound	on every f32 input from 1 to 10^6 ({edge.count} inputs) is finite and within the bound
+rust_error_within_bound	the largest observed relative error was {edge.max_rel_over_u}·u on {host}
+cpu_gpu_agreement	experiments/gpu-conformance/run-rayleigh.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/rayleigh.json (run of {gpu.date})
+cpu_gpu_agreement	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host};
+cpu_gpu_agreement	on every f32 input from 1 to 10^6 ({gpu.rayleigh.inputs} inputs) the GPU result is finite and within it; all {gpu.rayleigh.identical} results were bit-identical
+finite_on_visible_band	!unrecorded the runs of an earlier hand-written generator named in the evidence were not recorded (check.sh checks the 11 wavelengths on the CPU for the current generator only)
+powi_reference_bits_release	rustc {rustc} on {host}
+powi_reference_bits_release	differ at {release.constants.differ} of the {release.constants.count} wavelengths
+powi_reference_bits_release	from 1 to 10^6 ({release.runtime.count} inputs) read at run time
+powi_reference_bits_debug	rustc {rustc} on {host}
+powi_reference_bits_debug	at the {debug.constants.count} wavelengths 1, 2, ..., 1000 nm written as constants and on every f32 input from 1 to 10^6 ({debug.runtime.count} inputs)
+powi_reference_within_bound_release	rustc {rustc} on {host}
+powi_reference_within_bound_release	at the {release.constants.count} constant wavelengths
+powi_reference_within_bound_debug	rustc {rustc} on {host}
+powi_reference_within_bound_debug	at the {debug.constants.count} constant wavelengths

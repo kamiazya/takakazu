@@ -44,6 +44,12 @@ Last, `run.sh` runs the mutation testing of that GPU test, `python3 ../evident-k
 
 The program exits with 0 when every word matched, 1 when one did not, and 2 on a usage or setup error (no Vulkan adapter, a failed link). `run.sh` exits nonzero if the comparison or the negative control fails.
 
+## Records
+
+Each run script ends by writing what the run observed to `out/<name>-record.json` (`record.sh`, with `scripts/tested-claims.py`): the date, the host, rustc, the versions of the packages `mesa-vulkan-drivers` and `libvulkan1`, the adapter and driver that wgpu reports, the wgpu and wesl versions that cargo built, and the number of items and of mismatched words of each set (for `run.sh`, also the vectors of the crate's GPU test and the mutation scores). The script fails unless that record equals the committed one, `records/lavapipe.json` for `run.sh` and `records/heat.json`, `records/wave.json` and `records/rayleigh.json` for the others, the date apart. A run with an argument other than the default count therefore fails at that step.
+
+The manifests of `crates/evident-kernels`, `experiments/heat-grid`, `experiments/wave-grid` and `experiments/derive-rayleigh` name the committed record and the date of its run in their GPU claims, and the check of each verifies those claims against the record. `run.sh` runs in the `gpu-conformance` workflow; the other three are run by hand, so their records are only as recent as their date. When a run differs from the record (for example after a driver update), copy `out/<name>-record.json` over the record, update the claims that name it (the date and the changed values) and regenerate.
+
 ## Claims
 
 | Claim | Status | Scope and evidence |

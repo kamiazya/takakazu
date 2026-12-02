@@ -21,9 +21,11 @@
 # that module's GPU test. Last, mutation testing of that GPU test
 # (experiments/evident-kernels/mutants.py wesl): each mutant of a WESL kernel (one operator or
 # one integer constant replaced) must fail the GPU test of its model, and no test of another
-# model, unless mutants.py lists it as equivalent.
+# model, unless mutants.py lists it as equivalent. Then the record of the run (record.sh):
+# out/lavapipe-record.json must equal records/lavapipe.json, the date apart.
 set -euo pipefail
 cd "$(dirname "$0")"
+. ./record.sh
 
 icd="${LVP_ICD:-/usr/share/vulkan/icd.d/lvp_icd.json}"
 if [ ! -f "$icd" ]; then
@@ -41,11 +43,11 @@ fi
 cargo build --release --locked
 bin=target/release/evident-kernels-gpu-conformance
 
+mkdir -p out/mutant
 echo "== conformance"
-"$bin" ${1:+"$1"}
+"$bin" ${1:+"$1"} | tee out/conformance.txt
 
 echo "== negative control"
-mkdir -p out/mutant
 cp shaders/*.wesl out/mutant/
 sed -i 's/output\[i\] = xorshift32_step(input\[i\]);/output[i] = xorshift32_step(input[i]) ^ select(0u, 1u, i == 7u);/' \
   out/mutant/xorshift32_step.wesl
@@ -136,4 +138,17 @@ fi
 echo "crate gpu-test negative control: only $failed failed"
 
 echo "== crate gpu-test mutation testing"
-python3 ../evident-kernels/mutants.py wesl --crate "$crate" --work out/mutants-wesl --target-dir target
+python3 ../evident-kernels/mutants.py wesl --crate "$crate" --work out/mutants-wesl --target-dir target \
+  | tee out/mutants-wesl.txt
+
+echo "== record"
+r=out/lavapipe-record.json
+record_platform "$r" out/conformance.txt
+python3 "$tc" lock "$r" crate-test. "$crate/Cargo.lock" wgpu wesl
+python3 "$tc" grab-all "$r" conformance. out/conformance.txt \
+  '^(?P<key>[a-z0-9_]+ (vectors|random)): (?P<items>[0-9]+) items, (?P<mismatched>[0-9]+) mismatched words'
+python3 "$tc" grab-all "$r" gpu-test. out/crate-gpu-test.txt \
+  '(^|[.][.][.] )evident-kernels gpu-test: (?P<key>[a-z0-9_:]+) matched (?P<vectors>[0-9]+) vectors'
+python3 "$tc" grab-all "$r" mutants-wesl. out/mutants-wesl.txt \
+  '^  (?P<key>(?!total )[a-z0-9_]+) (?P<mutants>[0-9]+) (?P<detected>[0-9]+) (?P<equivalent>[0-9]+)$'
+check_record lavapipe "$r"

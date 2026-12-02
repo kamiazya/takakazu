@@ -45,6 +45,10 @@
 #   xorshift32 reference sequences (seeds 1, 42, 3735928559), the xorshift32 oracle, the
 #   host helper (and its rejection of &[u32]), and the chip-word, xoshiro128 output,
 #   xoshiro128 state update, bounded u32 and CRC-16 vectors.
+# * tested claims: the committed manifests of the crate state what these checks observe (tool
+#   versions, counts; out/tested-claims.json) and the committed record of
+#   experiments/gpu-conformance/run.sh (records/lavapipe.json), by scripts/tested-claims.py
+#   verify with the rules in tested-claims.txt; a manifest with a wrong count must fail it.
 # --exhaustive: additionally the exhaustive xorshift32 checks (every nonzero u32, and the
 # full period from seed 1) against the crate.
 #
@@ -94,6 +98,13 @@ checker=../../scripts/check-generated.sh
 crate=../../crates/evident-kernels
 target=out/cargo-target
 mkdir -p out
+# What the checks observe, for the tested claims of the crate's manifests
+# (scripts/tested-claims.py).
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+rm -f "$rec"
+python3 "$tc" set "$rec" rustc "$rust_version"
+python3 "$tc" set "$rec" host "$(uname -m) $(uname -s)"
 
 step "lake build (WESL scanner and its fixtures, kernelsPackage_layout)"
 lake build
@@ -282,6 +293,7 @@ for f in "$crate"/src/shaders/*/*.wesl; do
   sed 's/^public fn /fn /' "$f" > "out/plain/${rel//\//_}"
 done
 bash "$checker" wgsl out/plain/*.wesl
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "printers: the Rust and WESL kernels parsed back (syn, naga, WGSL grammar) equal the ASTs they were printed from"
 # `generate asts` writes each AST in the canonical form of EvidentKernels.Canonical;
@@ -295,6 +307,7 @@ modules=$(lake exe generate modules)
 RUSTFLAGS=-Dwarnings cargo build --locked --manifest-path printer-check/Cargo.toml --target-dir "$target"
 printer_check="$target/debug/evident-kernels-printer-check"
 "$printer_check" "$p/asts.txt" "$crate/src" "$crate/src/shaders"
+python3 "$tc" lock "$rec" printer-check. printer-check/Cargo.lock syn@2 naga
 # The WESL kernels read with the productions of the WGSL grammar (a subset), which, unlike
 # naga, rejects `x ^ x << 13u` and keeps the suffix of a literal.
 lake exe generate wgsl-grammar "$crate/src/shaders"
@@ -431,6 +444,7 @@ done
 RUSTFLAGS=-Dwarnings cargo build --locked --manifest-path link-check/Cargo.toml --target-dir "$target"
 link_check="$target/debug/evident-kernels-link-check"
 "$link_check" out/link out/link/*.wesl
+python3 "$tc" lock "$rec" link-check. link-check/Cargo.lock wesl
 [ "$(ls out/link/*.wgsl | wc -l)" -eq "$(echo "$modules" | wc -l)" ] \
   || { echo "expected one linked WGSL file per module" >&2; exit 1; }
 bash "$checker" wgsl out/link/*.wgsl
@@ -487,7 +501,9 @@ echo "failed as expected:" $failed
 
 step "mutation testing: every Rust mutant of the kernels must fail the crate's tests or be a listed equivalent"
 # The WESL mutants are run by experiments/gpu-conformance/run.sh, which needs a Vulkan driver.
-python3 mutants.py rust --crate "$crate" --work out/mutants-rust --target-dir "$target"
+python3 mutants.py rust --crate "$crate" --work out/mutants-rust --target-dir "$target" | tee out/mutants-rust.txt
+python3 "$tc" grab-all "$rec" mutants-rust. out/mutants-rust.txt \
+  '^  (?P<key>(?!total )[a-z0-9_]+) (?P<mutants>[0-9]+) (?P<detected>[0-9]+) (?P<equivalent>[0-9]+)$'
 
 step "vectors and oracle of the per-model experiments, against the crate"
 # The crate as an rlib (release, all features), and one shim crate per crate name that the
@@ -603,6 +619,14 @@ if [ "$exhaustive" -eq 1 ]; then
   rustc --edition=2021 -O "$t/redirect/period_cpu.rs" --extern evident_kernels="$rlib" "${link[@]}" -o "$t/period_cpu"
   "$t/period_cpu"
 fi
+
+step "tested claims: the committed manifests state what the checks above and the record of gpu-conformance/run.sh observed"
+python3 "$tc" verify "$rec" tested-claims.txt "$crate"/manifests/*/*.json
+# Teeth: a manifest with a wrong count of detected Rust mutants must fail.
+read -r m n < <(python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); k = "mutants-rust.xorshift32_chip_word."
+print(r[k + "mutants"], r[k + "detected"])' "$rec")
+python3 "$tc" teeth "$rec" tested-claims.txt "$crate/manifests/random/chip_word.json" rust_tests_detect_mutants \
+  "xorshift32_chip_word: $m mutants, $n detected" "xorshift32_chip_word: $m mutants, $((n - 1)) detected"
 
 current=""
 if [ "$exhaustive" -eq 1 ]; then

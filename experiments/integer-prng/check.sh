@@ -14,6 +14,9 @@
 # the committed crate), and the tests of scripts/required-bump on that output.
 # --exhaustive: additionally run the checks that enumerate all 2^32 states
 # (the contract on every nonzero u32, and the full period from seed 1).
+# Last, tested claims: the manifest must state what these checks observe (tool versions,
+# counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
+# tested-claims.txt; a copy with a wrong count must fail that verification.
 #
 # Usage: bash experiments/integer-prng/check.sh [--exhaustive]
 set -euo pipefail
@@ -52,6 +55,11 @@ done
 
 # The shared checker of emitted Rust and WGSL; see its header for the modes.
 checker=../../scripts/check-generated.sh
+# What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+mkdir -p out
+rm -f "$rec"
 
 step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
 bash "$checker" self-test out/check-generated-self-test
@@ -111,6 +119,7 @@ bash "$checker" rust-shift32 out out/xorshift32.rs
 
 step "naga validates the emitted WESL as WGSL (printed from the WGSL AST; shared checker)"
 bash "$checker" wgsl out/xorshift32.wesl
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 # Teeth: the same file with its first shift amount replaced by 32u must be rejected.
 bash "$checker" wgsl-shift32 out out/xorshift32.wesl
 
@@ -159,6 +168,7 @@ for s in 1 42 3735928559; do
   lines=$(wc -l < "out/ref_$s.txt")
   [ "$lines" -eq 1024 ] || { echo "reference for seed $s has $lines lines, expected 1024" >&2; exit 1; }
   cmp "out/cpu_$s.txt" "out/ref_$s.txt"
+  python3 "$tc" set "$rec" sequence.outputs "$lines"
   echo "seed $s: 1024 outputs match"
 done
 
@@ -172,6 +182,9 @@ rustc --edition=2021 -O oracle_cpu.rs --extern xorshift32_api=out/libxorshift32_
 expected=$(sha256sum out/oracle.txt | cut -d' ' -f1)
 grep -qx "oracle sha256: $expected" out/oracle_cpu.log \
   || { echo "oracle_cpu SHA-256 differs from sha256sum ($expected)" >&2; exit 1; }
+python3 "$tc" grab "$rec" oracle.boundary out/oracle_cpu.log '^inputs: [0-9]+ [(]([0-9]+) boundary,'
+python3 "$tc" grab "$rec" oracle.random out/oracle_cpu.log '^inputs: .* ([0-9]+) random from seed'
+python3 "$tc" grab "$rec" oracle.seed out/oracle_cpu.log '^inputs: .* random from seed ([0-9]+)[)]'
 
 step "mutation testing: every mutant must fail the oracle tests and change only the model layer"
 rm -rf out/mutants
@@ -219,6 +232,8 @@ echo "mutants detected: $detected / $total"
 [ "$detected" -eq "$total" ] || { echo "some mutants were not detected" >&2; exit 1; }
 echo "mutants changing only the model layer: $isolated / $total"
 [ "$isolated" -eq "$total" ] || { echo "some mutants changed a layer other than the model, or not the model" >&2; exit 1; }
+python3 "$tc" set "$rec" mutants.detected "$detected"
+python3 "$tc" set "$rec" mutants.isolated "$isolated"
 
 step "required bump: scripts/required-bump on one change per row of its table"
 # Fixtures are copies of the regenerated crate (out/crate). The model case uses mutant 0's
@@ -278,8 +293,16 @@ if [ "$exhaustive" -eq 1 ]; then
 
   step "exhaustive: full period from seed 1"
   rustc --edition=2021 -O period_cpu.rs -o out/period_cpu
-  ./out/period_cpu
+  ./out/period_cpu | tee out/period_cpu.log
+  python3 "$tc" grab "$rec" period_cpu.rs.period out/period_cpu.log '^period from seed 1: ([0-9]+) '
 fi
+
+step "tested claims: the manifest states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
+# Teeth: the manifest with a wrong count of the oracle's random inputs must fail.
+n=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["oracle.random"])' "$rec")
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_step_matches_oracle \
+  "and $n splitmix64" "and $((n + 1)) splitmix64"
 
 current=""
 if [ "$exhaustive" -eq 1 ]; then

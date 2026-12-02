@@ -335,7 +335,7 @@ def claims : List Claim := [
   ⟨"wgsl_printer_faithful", .assumed, "none: Evidentc.Wgsl.FnDef.print is not proven to print text that parses back to the same AST",
     "the printed WESL step is the AST that the proofs are about; check.sh only checks that naga parses and validates the printed file"⟩,
   ⟨"period_full", .tested, "period_cpu.rs (check.sh --exhaustive)",
-    "from seed 1 the sequence returns to 1 after exactly 2^32 - 1 steps on the CPU"⟩,
+    "from seed 1 the sequence returns to 1 after exactly 2^32 - 1 = 4294967295 steps on the CPU"⟩,
   ⟨"cpu_matches_lean", .tested, "compare against `generate reference`", "first 1024 outputs from seeds 1, 42, 0xdeadbeef"⟩,
   ⟨"cpu_step_matches_oracle", .tested,
     "oracle_cpu.rs against `generate oracle` (the oracle is IntegerPrng.step evaluated by compiled Lean)",

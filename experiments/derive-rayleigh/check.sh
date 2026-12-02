@@ -17,6 +17,11 @@
 #
 # Building the generator executable compiles the C code of every mathlib module it
 # imports; without a warm .lake directory this takes more than ten minutes.
+# Last, tested claims: the manifest must state what these checks observe (tool versions,
+# counts; out/tested-claims.json) and the committed record of
+# experiments/gpu-conformance/run-rayleigh.sh (records/rayleigh.json), by
+# scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong
+# count must fail that verification.
 #
 # Usage: bash experiments/derive-rayleigh/check.sh
 set -euo pipefail
@@ -53,6 +58,11 @@ done
 
 # The shared checker of emitted Rust and WGSL; see its header for the modes.
 checker=../../scripts/check-generated.sh
+# What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+mkdir -p out
+rm -f "$rec"
 
 step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
 bash "$checker" self-test out/check-generated-self-test
@@ -203,6 +213,11 @@ echo "edge min_subnormal: non-finite, as the refuted claim states"
 grep -qE '^exhaustive,count=166994945,over_bound=0,' out/edge_cpu.txt \
   || { echo "expected 166994945 inputs in [1, 10^6], none over the bound" >&2; exit 1; }
 echo "inputs 1 to 10^6: 166994945 / 166994945 within the proven bound"
+python3 "$tc" set "$rec" rustc "$(rustc --version | cut -d' ' -f2)"
+python3 "$tc" set "$rec" host "$(uname -m) $(uname -s)"
+python3 "$tc" grab "$rec" edge.count out/edge_cpu.txt '^exhaustive,count=([0-9]+),over_bound=0,'
+max_rel=$(sed -n 's/^exhaustive,.*,max_rel_over_u=//p' out/edge_cpu.txt)
+python3 "$tc" set "$rec" edge.max_rel_over_u "$(printf '%.2f' "$max_rel")"
 
 step "reference_cpu.rs: a powi reference in a release and a debug build"
 # The 1000 wavelengths 1, 2, ..., 1000 nm, written as constants.
@@ -232,6 +247,17 @@ grep -qx 'constants,count=1000,differ=455,reference_over_bound=0' out/reference_
 grep -qx 'constants,count=1000,differ=0,reference_over_bound=0' out/reference_cpu_debug.txt \
   || { echo "debug: expected the same bits at the 1000 constant wavelengths" >&2; exit 1; }
 echo "powi reference: release differs at 455 / 1000 constants, debug at 0; both within the bound"
+for profile in release debug; do
+  python3 "$tc" grab-all "$rec" "$profile." out/reference_cpu_$profile.txt \
+    '^(?P<key>runtime|constants),count=(?P<count>[0-9]+),differ=(?P<differ>[0-9]+),reference_over_bound=(?P<over>[0-9]+)$'
+done
+
+step "tested claims: the manifest states what the checks above and the record of run-rayleigh.sh observed"
+python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
+# Teeth: the manifest with a wrong count of the constant wavelengths that differ must fail.
+n=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["release.constants.differ"])' "$rec")
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json powi_reference_bits_release \
+  "differ at $n of" "differ at $((n + 1)) of"
 
 current=""
 echo "All derive-rayleigh checks passed."
