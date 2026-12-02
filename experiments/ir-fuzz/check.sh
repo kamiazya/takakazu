@@ -4,8 +4,10 @@
 # and exit with a nonzero code.
 #
 # Steps: the shared evidentc library on its own (its #guard tests run during the build), the
-# fuzz generator, the teeth (programs that the checks reject for scope, printed without the
-# check, which rustc and naga must reject: an assignment to a parameter, to a loop counter and
+# theorems about a named rewritten Ir.Program (Evidentc.Ir.U64.mixHiRewritten) checked under a
+# bound of 4 GiB of virtual memory, with the negative control that evaluating that rewrite in
+# the kernel exceeds it, the fuzz generator, the teeth (programs that the checks reject for
+# scope, printed without the check, which rustc and naga must reject: an assignment to a parameter, to a loop counter and
 # to a loaded value, and reads of unbound names, each in a loop of count 0), and the fuzz:
 # ROUNDS rounds from a fixed seed, each with a random program of every kind (Ir.Program,
 # Ir.ArrayProgram as an array and in place, Ir.F32Program, Ir.IndexedProgram,
@@ -57,6 +59,41 @@ echo "naga $(naga --version)"
 
 step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 (cd ../.. && lake build)
+
+# The memory bound of the Lean processes of the next two steps: 4 GiB of virtual memory
+# (ulimit -v, in KiB). `Evidentc.Ir.U64.mixHiRewritten` names the rewrite of an `Ir.Program`
+# and theorems state facts about the name; with a rewrite whose first component the kernel could
+# only reach by evaluating the whole rewrite, checking them ran out of 8 GiB.
+# The theorems are stated again in a file of their own: Evidentc/Ir/U64.lean also evaluates the
+# rewrite of `sharedProducts` in the kernel, which alone comes close to the bound.
+mem_kib=4194304
+step "named rewrite of an Ir.Program: the theorems about mixHiRewritten checked under $((mem_kib / 1048576)) GiB of virtual memory"
+mkdir -p out
+cat > out/named-rewrite.lean <<'LEAN'
+import Evidentc.Ir.U64
+open Evidentc.Ir in
+example : U64.mixHiRewritten.checked = true := Program.rewrite_checked _ (by decide)
+open Evidentc.Ir in
+example (args : List (BitVec 32)) : U64.mixHiRewritten.eval args = U64.mixHi.eval args :=
+  Program.rewrite_eval _ _
+LEAN
+(cd ../.. && ulimit -v "$mem_kib" && lake env lean "experiments/ir-fuzz/out/named-rewrite.lean")
+
+step "memory bound has teeth: deciding mixHiRewritten.checked by evaluation in the kernel exceeds it"
+cat > out/kernel-decide.lean <<'LEAN'
+import Evidentc.Ir.U64
+example : Evidentc.Ir.U64.mixHiRewritten.checked = true := by decide +kernel
+LEAN
+if (cd ../.. && ulimit -v "$mem_kib" && lake env lean "experiments/ir-fuzz/out/kernel-decide.lean") \
+    > out/kernel-decide.log 2>&1; then
+  echo "decide +kernel on mixHiRewritten.checked succeeded within the bound; the negative control has no teeth" >&2
+  exit 1
+fi
+if ! grep -q "out of memory" out/kernel-decide.log; then
+  cat out/kernel-decide.log >&2
+  echo "decide +kernel on mixHiRewritten.checked failed, but not by running out of memory" >&2
+  exit 1
+fi
 
 step "lake build (the fuzz generator)"
 lake build

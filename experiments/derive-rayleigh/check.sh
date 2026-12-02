@@ -4,7 +4,10 @@
 # and exit with a nonzero code.
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
-# build evident-std and the shared evidentc library each on its own, fetch the mathlib
+# build evident-std and the shared evidentc library each on its own, the module with a named
+# rewritten Ir.F32Program (Evidentc/Ir/F32Rewrite.lean) elaborated under a bound of 4 GiB of
+# virtual memory (with the negative control that evaluating that rewrite in the kernel exceeds
+# it), fetch the mathlib
 # build cache, build the DeriveRayleigh library and the Binary32Real package it requires
 # (experiments/binary32-real; checks the proofs), axioms of the
 # theorems, code generation (rust, wesl, manifest), the static cost of the emitted function
@@ -79,6 +82,31 @@ step "lake build of the shared evidentc library alone (repository root, no mathl
 # Builds the library as its own package, so it cannot use anything (such as mathlib) that
 # only an experiment requires. Its #guard test vectors run during this build.
 (cd ../.. && lake build)
+
+# The memory bound of the Lean processes of the next two steps: 4 GiB of virtual memory
+# (ulimit -v, in KiB). `Evidentc.Ir.sumOfPowersRewritten` names the rewrite of an `Ir.F32Program`
+# and theorems state facts about the name; with a rewrite whose first component the kernel could
+# only reach by evaluating the whole rewrite, checking them took a peak of 5.7 GB.
+mem_kib=4194304
+step "named rewrite of an Ir.F32Program: Evidentc/Ir/F32Rewrite.lean elaborated under $((mem_kib / 1048576)) GiB of virtual memory"
+# A cached build would skip the module; elaborate it again under the bound.
+(cd ../.. && ulimit -v "$mem_kib" && lake env lean Evidentc/Ir/F32Rewrite.lean)
+
+step "memory bound has teeth: deciding sumOfPowersRewritten.checked by evaluation in the kernel exceeds it"
+cat > out/kernel-decide.lean <<'LEAN'
+import Evidentc.Ir.F32Rewrite
+example : Evidentc.Ir.sumOfPowersRewritten.checked = true := by decide +kernel
+LEAN
+if (cd ../.. && ulimit -v "$mem_kib" && lake env lean "experiments/derive-rayleigh/out/kernel-decide.lean") \
+    > out/kernel-decide.log 2>&1; then
+  echo "decide +kernel on sumOfPowersRewritten.checked succeeded within the bound; the negative control has no teeth" >&2
+  exit 1
+fi
+if ! grep -q "out of memory" out/kernel-decide.log; then
+  cat out/kernel-decide.log >&2
+  echo "decide +kernel on sumOfPowersRewritten.checked failed, but not by running out of memory" >&2
+  exit 1
+fi
 
 step "lake exe cache get (mathlib build cache)"
 # The download of the cache tool (leantar) has failed transiently in CI with a short non-archive

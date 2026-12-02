@@ -846,8 +846,8 @@ theorem Program.toArray_eval (p : Program) (args : List (BitVec 32)) :
   · rfl
 
 /-- The rewrite of the program with the one result (`ArrayProgram.rewrite`), kept if it is
-checked. -/
-def Program.rewrite (p : Program) : Program × Log :=
+checked, and its record, computed together. Use `Program.rewrite`. -/
+def Program.rewriteCore (p : Program) : Program × Log :=
   let r := p.toArray.rewrite
   match r.1.results with
   | [x] =>
@@ -855,9 +855,20 @@ def Program.rewrite (p : Program) : Program × Log :=
     if q.checked then (q, r.2) else (p, {})
   | _ => (p, {})
 
+/-- The rewritten program (`rewriteCore`), as a definition of its own: see `rewrite`. -/
+def Program.rewritten (p : Program) : Program := p.rewriteCore.1
+
+/-- The rewrite (`rewriteCore`): the rewritten program and the record of what it applied. As
+for `ArrayProgram.rewrite`, the first component is the constant `p.rewritten`, so that a
+program named by `def q := p.rewrite.1` unfolds to `p.rewrite.1` in a few steps, and the
+kernel checks a theorem about `q` proven by `rewrite_checked` or `rewrite_eval` without
+evaluating the rewrite (`Evidentc.Ir.U64.mixHiRewritten_checked`). -/
+def Program.rewrite (p : Program) : Program × Log :=
+  (p.rewritten, p.rewriteCore.2)
+
 theorem Program.rewrite_eval (p : Program) (args : List (BitVec 32)) :
     p.rewrite.1.eval args = p.eval args := by
-  simp only [Program.rewrite]
+  simp only [Program.rewrite, Program.rewritten, Program.rewriteCore]
   split
   · next x hx =>
     split
@@ -873,7 +884,7 @@ theorem Program.rewrite_eval (p : Program) (args : List (BitVec 32)) :
   · rfl
 
 theorem Program.rewrite_checked (p : Program) (h : p.checked = true) : p.rewrite.1.checked = true := by
-  simp only [Program.rewrite]
+  simp only [Program.rewrite, Program.rewritten, Program.rewriteCore]
   split
   · split
     · next hq => exact hq
