@@ -340,7 +340,7 @@ EOF
     # Negative tests of the printing and checking rules: fixture_lit.rs without the u32
     # suffixes of `t` (rustc infers i32 for `t` and rejects 4294967295) or of `u` (a method
     # call on a binding of unknown integer type, E0689), and with the comparison
-    # `t < 0u32`, which Expr.checked rejects (unused_comparisons); fixture_redef.wesl, a second
+    # `t < 0u32` or `4294967295u32 < t`, which Expr.checked rejects (unused_comparisons); fixture_redef.wesl, a second
     # declaration of `x` in one scope.
     expect_lit() {
       local name="$1" pattern="$2" script="$3" variant log rc
@@ -362,6 +362,8 @@ EOF
     expect_lit fixture_lit_receiver 'E0689' 's/= 5u32;/= 5;/'
     expect_lit fixture_lit_cmp0 'comparison is useless due to type limits' \
       's/if t == 4294967295u32/if t < 0u32/'
+    expect_lit fixture_lit_cmpmax 'comparison is useless due to type limits' \
+      's/if t == 4294967295u32/if 4294967295u32 < t/'
     set +e
     wgsl_validate "$out/fixture_redef.wesl" > "$out/fixture_redef.log" 2>&1
     rc=$?
