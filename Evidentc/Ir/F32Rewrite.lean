@@ -315,19 +315,31 @@ theorem F32Program.checked_shareAll :
 
 /-! ## The rewrite and its record -/
 
-/-- The rewrite: the powers of the result expanded, then shared subexpressions (`shareAll`,
-bounded by the number of non-leaf subexpressions of the result, which each sharing
-decreases). If nothing is shared, the program unchanged and an empty record. -/
-def F32Program.rewrite (p : F32Program) : F32Program × Log :=
+/-- The rewrite and its record, computed together: the powers of the result expanded, then
+shared subexpressions (`shareAll`, bounded by the number of non-leaf subexpressions of the
+result, which each sharing decreases). If nothing is shared, the program unchanged and an
+empty record. Use `F32Program.rewrite`. -/
+def F32Program.rewriteCore (p : F32Program) : F32Program × Log :=
   let q := { p with result := p.result.expandPow }
   let r := q.shareAll 0 q.result.subterms.length
   if r.2 = [] then (p, {}) else (r.1, ⟨0, r.2⟩)
+
+/-- The rewritten program (`rewriteCore`), as a definition of its own: see `rewrite`. -/
+def F32Program.rewritten (p : F32Program) : F32Program := p.rewriteCore.1
+
+/-- The rewrite (`rewriteCore`): the rewritten program and the record of what it applied. As
+for `ArrayProgram.rewrite`, the first component is the constant `p.rewritten`, so that a
+program named by `def q := p.rewrite.1` unfolds to `p.rewrite.1` in a few steps, and the
+kernel checks a theorem about `q` proven by `rewrite_checked` or `rewrite_evalWith` without
+evaluating the rewrite (`sumOfPowersRewritten_checked`). -/
+def F32Program.rewrite (p : F32Program) : F32Program × Log :=
+  (p.rewritten, p.rewriteCore.2)
 
 /-- **The rewritten program returns what the program returns**, over every binary32
 interface and on every list of arguments. -/
 theorem F32Program.rewrite_evalWith (p : F32Program) (args : List (BitVec 32 ⊕ F)) :
     p.rewrite.1.evalWith ops args = p.evalWith ops args := by
-  simp only [F32Program.rewrite]
+  simp only [F32Program.rewrite, F32Program.rewritten, F32Program.rewriteCore]
   split
   · rfl
   · rw [F32Program.evalWith_shareAll]
@@ -348,7 +360,7 @@ theorem F32Program.rewrite_eval (p : F32Program) (args : List (BitVec 32 ⊕ Bit
 /-- A checked program stays checked. -/
 theorem F32Program.rewrite_checked (p : F32Program) (h : p.checked = true) :
     p.rewrite.1.checked = true := by
-  simp only [F32Program.rewrite]
+  simp only [F32Program.rewrite, F32Program.rewritten, F32Program.rewriteCore]
   split
   · exact h
   · next hn => exact F32Program.checked_shareAll _ _ _ hn
@@ -420,6 +432,34 @@ private def sampleF32 : List (BitVec 32) :=
 #guard sampleF32.all fun w => fourth.rewrite.1.eval [.inr w] = fourth.eval [.inr w]
 #guard [0, 1, 0xFFFFFFFF].all fun a => sampleF32.all fun x => sampleF32.all fun y =>
   sums.rewrite.1.eval [.inl a, .inr x, .inr y] = sums.eval [.inl a, .inr x, .inr y]
+
+/-! ## A named rewritten program
+
+`sumOfPowers` is `1 + Σ (k / 10) * (x ^ k + y ^ k)` for `k` from 2 to 16; the rewrite writes
+each power as its product tree and shares 20 subexpressions. The theorems about the name
+`sumOfPowersRewritten` follow from `F32Program.rewrite_checked` and `F32Program.rewrite_eval`,
+and the check of `sumOfPowers` is decided on the program before the rewrite, so the kernel does
+not evaluate the rewrite (`F32Program.rewrite`). With the rewrite as the pair it computes,
+checking these two theorems took 85 s and a peak of 5.7 GB of resident memory (Lean v4.19.0 on
+x86_64 Linux, a run by hand); experiments/derive-rayleigh elaborates this module under a bound
+of 4 GiB of virtual memory, with the negative control that `decide +kernel` on
+`sumOfPowersRewritten.checked` exceeds it. -/
+
+def sumOfPowers : F32Program :=
+  ⟨[("x", .f32), ("y", .f32)], [], [],
+    (List.range 15).foldl (fun acc k =>
+      .add acc (.mul (.lit (k + 2) 1) (.add (.pow "x" (k + 2)) (.pow "y" (k + 2))))) (.lit 1 0)⟩
+
+#guard sumOfPowers.rewrite.2.shared.length = 20
+
+def sumOfPowersRewritten : F32Program := sumOfPowers.rewrite.1
+
+theorem sumOfPowersRewritten_checked : sumOfPowersRewritten.checked = true :=
+  F32Program.rewrite_checked _ (by decide)
+
+theorem sumOfPowersRewritten_eval (args : List (BitVec 32 ⊕ BitVec 32)) :
+    sumOfPowersRewritten.eval args = sumOfPowers.eval args :=
+  F32Program.rewrite_eval _ _
 
 /-! ## Negative controls
 

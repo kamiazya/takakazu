@@ -600,4 +600,36 @@ example : sharedProducts.checked = true ∧ sharedProducts.rewrite.1.checked = t
     (products sharedProducts.rewrite.1).eraseDups.length = 8 := by
   decide +kernel
 
+/-! ## A named rewritten program with one result
+
+`mixHi` is the upper word of the first two steps of the mixing of SplitMix64; its
+expressions have 17 `u32` products, and its rewrite shares 11 subexpressions. The theorems
+about the name `mixHiRewritten` follow from `Program.rewrite_checked` and
+`Program.rewrite_eval`, and the check of `mixHi` is decided on the program before the rewrite,
+so the kernel does not evaluate the rewrite (`Program.rewrite`). With the rewrite as the pair
+it computes, checking these two theorems ran out of 8 GiB of virtual memory after 55 s
+(Lean v4.19.0 on x86_64 Linux, a run by hand). -/
+
+/-- The upper word of the first two steps of the mixing of SplitMix64 on
+`z = s + 0x9E3779B97F4A7C15` (`z ^ (z >> 30)` times `0xBF58476D1CE4E5B9`, then the same with
+`>> 27` and `0x94D049BB133111EB`), from the halves `s_hi` and `s_lo` of the state `s`. -/
+def mixHi : Program where
+  params := ["s_hi", "s_lo"]
+  body := Pair.decl "z" ((Pair.var "s").add (.lit 0x9E3779B97F4A7C15)) ++
+    Pair.decl "y" (((Pair.var "z").xor ((Pair.var "z").shr 30)).mul (.lit 0xBF58476D1CE4E5B9))
+  result := (((Pair.var "y").xor ((Pair.var "y").shr 27)).mul (.lit 0x94D049BB133111EB)).hi
+
+#guard (products mixHi.toArray).length = 17
+#guard mixHi.rewrite.2.shared.length = 11
+
+/-- `mixHi` after the rewrites, by name. -/
+def mixHiRewritten : Program := mixHi.rewrite.1
+
+theorem mixHiRewritten_checked : mixHiRewritten.checked = true :=
+  Program.rewrite_checked _ (by decide)
+
+theorem mixHiRewritten_eval (args : List (BitVec 32)) :
+    mixHiRewritten.eval args = mixHi.eval args :=
+  Program.rewrite_eval _ _
+
 end Evidentc.Ir.U64
