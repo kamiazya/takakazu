@@ -29,10 +29,10 @@ claimed about NaN payloads on a target:
   outermost first, of the non-leaf subexpressions of the result that occur at least twice (so
   an expression is tried before its own subexpressions), binds it to `shareName k` (`cse_0`,
   `cse_1`, ..., as the `u32` pass does), and repeats. Unlike the `u32` pass, it does not sort
-  the candidates by size: `List.mergeSort` and `List.eraseDups` are defined by well-founded
-  recursion, and with them `decide` (Lean v4.19.0, also with `+kernel`) did not reduce the pass
-  on a concrete program; without them it does, so `decide` proves what the pass does to a
-  given program (as `skyProgram_rewrite` in `experiments/derive-rayleigh` does).
+  the candidates by size. Like it, it uses no definition by well-founded recursion (such as
+  `List.mergeSort`, with which `decide` did not reduce the pass on a concrete program, Lean
+  v4.19.0), so `decide` proves what the pass does to a given program (as
+  `skyProgram_rewrite` in `experiments/derive-rayleigh` does).
 
 `F32Program.rewrite` expands the powers of the result, then shares, keeping each sharing only
 when the program stays `F32Program.checked`; if nothing is shared, the program is returned

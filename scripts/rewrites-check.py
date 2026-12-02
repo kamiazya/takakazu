@@ -6,7 +6,8 @@ Generators that lower a `u32` program after the rewrites of Evidentc/Ir/Rewrite.
 those of Evidentc/Ir/F32Rewrite.lean (`Evidentc.Ir.F32Program.rewrite`, which folds nothing),
 record what they applied in the member `rewrites` of the manifest: for each rewritten function, the number of folded
 operations (`fold_constants`), the number of shared subexpressions (`share_subexpression`)
-and the names bound to them (`bound`, `cse_0`, `cse_1`, ... in order).
+and the names bound to them (`bound`, such as `cse_0`, `cse_1`, ..., in the order in which the
+rewritten program declares them).
 
 Usage: rewrites-check.py MANIFEST RUST WGSL
 
@@ -14,8 +15,9 @@ Fails (exit code 1) unless, for every function of the member `rewrites`,
 `share_subexpression` is the length of `bound`, and the names that the function declares with
 the prefix `cse_` (`let cse_N = ...;` in Rust and in WGSL) are `bound`, in that order, in both
 the emitted Rust and the emitted WGSL; and unless no other function of either file declares
-such a name. Before comparing, it runs a negative control: the record with one more shared
-subexpression (and one more bound name) must fail.
+such a name. Before comparing, it runs negative controls: the record with one more shared
+subexpression (and one more bound name) must fail, and so must, where a function binds two or
+more names, the record with its first two names exchanged.
 
 What it does not check: `fold_constants` leaves no trace in the text (a folded operation is a
 literal), so the number is not compared with anything here; that the rewrites keep the value
@@ -97,6 +99,21 @@ def main(argv):
         return 1
     print(f"negative control: the record of {name} with one more shared subexpression fails "
           f"{len(caught)} of 2 comparisons")
+
+    # Negative control: the names of a function that binds two or more, recorded in another
+    # order, must be detected in both texts (the order is that of the declarations).
+    multi = [n for n, e in record.items() if len(set(e["bound"])) >= 2]
+    if multi:
+        edited = copy.deepcopy(record)
+        bound = edited[multi[0]]["bound"]
+        bound[0], bound[1] = bound[1], bound[0]
+        caught = failures(edited, texts)
+        if len(caught) != 2:
+            print(f"rewrites-check: negative control: the names of {multi[0]} in another order were "
+                  f"not detected in both files ({caught})", file=sys.stderr)
+            return 1
+        print(f"negative control: the record of {multi[0]} with two names exchanged fails "
+              f"{len(caught)} of 2 comparisons")
 
     found = failures(record, texts)
     for f in found:

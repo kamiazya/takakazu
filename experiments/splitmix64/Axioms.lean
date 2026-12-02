@@ -33,3 +33,8 @@ import Splitmix64
 #print axioms Splitmix64.nextRust_eval
 #print axioms Splitmix64.nextWgsl_eval
 #print axioms Splitmix64.nextWgsl_noConstArith
+#print axioms Splitmix64.nextRewrite_checked
+#print axioms Evidentc.Ir.ArrayProgram.rewrite_eval
+#print axioms Evidentc.Ir.ArrayProgram.rewrite_checked
+#print axioms Evidentc.Ir.ArrayProgram.rewrite_toRust?_eval
+#print axioms Evidentc.Ir.ArrayProgram.rewrite_toWgsl?_eval

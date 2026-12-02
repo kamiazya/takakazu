@@ -7,7 +7,9 @@
 # evident-std and the shared evidentc library each on its own, proofs, axioms of the
 # theorems (none may trust Lean.ofReduceBool), code generation (rust, wesl, vectors,
 # manifest), the static cost of the emitted function against the committed cost.json
-# (scripts/cost-check.py, with its negative control), rustc on the emitted Rust and naga on
+# (scripts/cost-check.py, with its negative control), the rewrites that the manifest records
+# against the declarations of the emitted code (scripts/rewrites-check.py, with its negative
+# control), rustc on the emitted Rust and naga on
 # the emitted WESL (through the shared checker; each also with a u32 shift by 32 that must be
 # rejected), the known values and the Lean reference vectors against a Python implementation,
 # and the emitted Rust function against the known values, the reference vectors and a native
@@ -83,8 +85,8 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 34 ]; then
-  echo "expected axiom reports for 34 theorems" >&2
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 39 ]; then
+  echo "expected axiom reports for 39 theorems" >&2
   exit 1
 fi
 
@@ -100,6 +102,9 @@ done
 step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
 lake exe generate cost > out/cost.json
 python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json
+
+step "rewrites: the member rewrites of the manifest names the declarations of the emitted code (scripts/rewrites-check.py)"
+python3 ../../scripts/rewrites-check.py out/manifest.json out/splitmix64.rs out/splitmix64.wesl
 
 step "rustc compiles the emitted Rust (printed from the Rust AST; shared checker, full library build)"
 bash "$checker" rust out out/splitmix64.rs

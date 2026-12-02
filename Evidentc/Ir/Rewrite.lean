@@ -21,17 +21,30 @@ lowered function returns what the original program returns:
   Folding can make an unchecked program checked (`a % (3 ^ 0)` becomes `a % 3`); the value
   is the IR's either way, and the generators check the rewritten program.
 * **shared subexpressions** (`ArrayProgram.share`): an expression `e` that occurs in the
-  results is computed once, by a declaration `t = e` appended to the body, and every
-  occurrence of `e` in the results reads `t`. It applies only when no result reads `t`
-  already and some result contains `e`, so that a result that had no value (because `e` has
-  none) still has none (`mapM_eval_share`). The pass (`ArrayProgram.shareAll`) takes the
-  largest expression that occurs at least twice among the non-leaf subexpressions of the
-  results, binds it to the name `cse_N` (`shareName`), and repeats; only the results are
-  rewritten, not the body.
+  declarations at the end of the body (those after its last assignment or loop,
+  `splitDecls`) or in the results is computed once, by a declaration `t = e` inserted before
+  the first of those declarations that contains `e` (or after all of them, if only results
+  contain it), and every later occurrence of `e` reads `t` (`shareBlock`). It applies only
+  when `e` does not read `t`, no declaration there declares or reads `t`, no result reads
+  `t`, and no declaration from the inserted one on declares a name that `e` reads, so that
+  `e` has the same value wherever it is replaced (`declsEval_replace`); and the first
+  declaration or result that contains `e` is evaluated right after `t = e`, so that where `e`
+  has no value, the program has none either (`declsEval_shareBlock`,
+  `ArrayProgram.eval_share`). Statements before the last assignment or loop are not rewritten:
+  a variable that an assignment or a loop changes would give `e` another value. The pass
+  (`ArrayProgram.shareAll`) takes the largest expression that occurs at least twice among the
+  non-leaf subexpressions of those declarations and the results (`shareable`), binds it to the
+  name `cse_N` (`shareName`), and repeats; the declarations it inserts are among those it
+  rewrites next, so the subexpressions of a shared expression that also occur elsewhere are
+  shared too, and so are the partial products that two `u64` products (`Evidentc.Ir.U64`)
+  have in common, in a declaration and a result (`Evidentc.Ir.U64.sharedProducts`). The pass sorts the candidates with
+  `Array.insertionSort`, defined by structural recursion, in place of `List.mergeSort`,
+  defined by well-founded recursion, so the kernel reduces it: `decide` (also with `+kernel`)
+  evaluates the rewrite of a concrete program and its check.
 
 `ArrayProgram.rewrite` applies the folding, then the sharing, and returns the rewritten
 program with a record of what it applied (`Log`: the number of folded operations and the
-names bound by sharing), which the generators write into their manifests (`Log.json`).
+names bound by sharing, in the order of their declarations), which the generators write into their manifests (`Log.json`).
 Each step is kept only when its result is `ArrayProgram.checked`, and the program is otherwise
 left as it was, so that a checked program stays checked (`ArrayProgram.rewrite_checked`):
 the checked lowerings succeed on the rewritten program, and the lowered function returns the
@@ -39,20 +52,25 @@ value of the original program (`ArrayProgram.rewrite_toRust?_eval`,
 `ArrayProgram.rewrite_toWgsl?_eval`). `Program.rewrite` does the same for a single result,
 through the program with that one result (`Program.rewrite_eval`, `Program.rewrite_checked`).
 
-The value is all that is preserved. The rewritten program is a different program: a
-declaration is added, and a result reads it; the cost measure of the printed functions
-(`Evidentc.Cost`) counts the operations that remain.
+The value is all that is preserved. The rewritten program is a different program:
+declarations are added, and later declarations and results read them; the cost measure of the
+printed functions (`Evidentc.Cost`) counts the operations that remain.
 
 What is not here: rewrites of `f32` programs (`Evidentc.Ir.F32Rewrite` has those that keep
 every rounding; Horner's form and division by a constant as a multiplication change the
-rounding of binary32 and need a statement of that change); rewrites of indexed programs, of loop bodies beyond folding, and of the in-place
-lowering of a state update (`ArrayProgram.inPlaceChecked`, which the rewrite does not
-recheck).
+rounding of binary32 and need a statement of that change); rewrites of indexed programs, of
+loop bodies beyond folding, sharing in the statements before the last assignment or loop of
+a body, and of the in-place lowering of a state update (`ArrayProgram.inPlaceChecked`, which
+the rewrite does not recheck).
 
 Searched before defining: Lean core v4.19.0 (`Init/Data/List`, `Init/Data/BitVec`) has
-`List.mapM_cons` and `List.mergeSort`, but no lemma that `List.mapM` of a mapped list equals
-`List.mapM` of a pointwise equal function, nor that it is `none` when one element is; both are
-proven below (`mapM_map_congr`, `mapM_eq_none_of_mem`).
+`List.mapM_cons`, but no lemma that `List.mapM` of a mapped list equals `List.mapM` of a
+pointwise equal function, nor that it is `none` when one element is; both are
+proven below (`mapM_map_congr`, `mapM_eq_none_of_mem`). For the candidates it has
+`List.eraseDups` and `Array.insertionSort` (stable: it moves an element only past a strictly
+smaller one), both by structural recursion, used below; with `List.mergeSort` (well-founded
+recursion) in place of `Array.insertionSort`, `decide +kernel` on the candidates of a
+concrete program got stuck (Lean v4.19.0).
 
 This module depends on Lean core only.
 -/
@@ -397,41 +415,213 @@ theorem Expr.eval_eq_none_of_contains {e : Expr} {env : Env} (he : e.eval env = 
     · cases a.eval env <;> cases b.eval env <;> cases t'.eval env <;>
         simp [Expr.eval, Expr.eval_eq_none_of_contains he f h, *]
 
-/-- Declaring `t = e`, then evaluating the results with `e` replaced by `t`, gives the values
-of the results, provided that no result reads `t` and some result contains `e` (when `e` has
-no value, neither has that result, nor the declaration). -/
-theorem mapM_eval_share (env : Env) (e : Expr) (t : String) (rs : List Expr)
-    (hr : ∀ r ∈ rs, r.reads t = false) (hc : ∃ r ∈ rs, r.contains e = true) :
-    ((Stmt.decl t e).exec env).bind (fun env' => (rs.map (·.replace e (.var t))).mapM (·.eval env')) =
-      rs.mapM (·.eval env) := by
-  cases hv : e.eval env with
-  | none =>
-    obtain ⟨r, hrm, hrc⟩ := hc
-    rw [mapM_eq_none_of_mem rs r hrm (Expr.eval_eq_none_of_contains hv r hrc)]
-    simp [Stmt.exec, hv]
-  | some v =>
-    simp only [Stmt.exec, hv, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
-    exact mapM_map_congr rs fun r hm => Expr.eval_replace env true hv r (hr r hm)
+/-- Replacing `e` by a variable `t` keeps the value of an expression that does not read `t`,
+from an environment `env` to an environment `env'` that binds every other name as `env` does
+and binds `t` to the value of `e` in `env`. -/
+theorem Expr.eval_replace_of_lookup {e : Expr} {t : String} {v : BitVec 32} {env env' : Env}
+    (hl : ∀ m, m ≠ t → env'.lookup m = env.lookup m) (ht : (env'.lookup t).map (·.2) = some v)
+    (he : e.eval env = some v) :
+    ∀ r : Expr, r.reads t = false → (r.replace e (.var t)).eval env' = r.eval env
+  | .var n, hr => by
+    simp only [Expr.replace]
+    split
+    · next h => rw [h, he]; exact ht
+    · have hne : n ≠ t := fun h' => by simp [Expr.reads, h'] at hr
+      simp only [Expr.eval, hl n hne]
+  | .lit w, _ => by
+    simp only [Expr.replace]
+    split
+    · next h => rw [h, he]; exact ht
+    · rfl
+  | .xor a b, hr | .add a b, hr | .mul a b, hr | .rem a b, hr => by
+    simp only [Expr.replace]
+    split
+    · next h => rw [h, he]; exact ht
+    · simp only [Expr.reads, Bool.or_eq_false_iff] at hr
+      simp only [Expr.eval, Expr.eval_replace_of_lookup hl ht he a hr.1,
+        Expr.eval_replace_of_lookup hl ht he b hr.2]
+  | .shl a k, hr | .shr a k, hr | .rotl a k, hr => by
+    simp only [Expr.replace]
+    split
+    · next h => rw [h, he]; exact ht
+    · simp only [Expr.reads] at hr
+      simp only [Expr.eval, Expr.eval_replace_of_lookup hl ht he a hr]
+  | .select op a b t' f, hr => by
+    simp only [Expr.replace]
+    split
+    · next h => rw [h, he]; exact ht
+    · simp only [Expr.reads, Bool.or_eq_false_iff] at hr
+      simp only [Expr.eval, Expr.eval_replace_of_lookup hl ht he a hr.1.1.1,
+        Expr.eval_replace_of_lookup hl ht he b hr.1.1.2, Expr.eval_replace_of_lookup hl ht he t' hr.1.2,
+        Expr.eval_replace_of_lookup hl ht he f hr.2]
 
-/-- A list of statements followed by one more. -/
-theorem execStmts_append_one {α : Type} (env : Env) (body : List Stmt) (s : Stmt)
-    (k : Env → Option α) :
-    (execStmts env (body ++ [s])).bind k = (execStmts env body).bind fun env' => (s.exec env').bind k := by
-  rw [execStmts_append]
-  cases execStmts env body with
-  | none => rfl
-  | some env' =>
-    simp only [Option.some_bind, execStmts, Option.bind_eq_bind]
-    cases s.exec env' <;> rfl
+/-! ## Declarations after the last assignment or loop
+
+Sharing rewrites the results and the declarations at the end of the body, after its last
+statement that is not a declaration. Those declarations run one after the other, each once,
+and nothing assigns a variable among them, so an expression has the same value at each of
+them as long as no declaration in between declares a name that it reads. The statements
+before them (assignments, loops and the declarations among them) are not rewritten: a
+variable that an assignment or a loop changes would make the value of an expression differ
+between two places. -/
+
+/-- The statements of a list of declarations. -/
+def declStmts (ds : List (String × Expr)) : List Stmt := ds.map fun d => .decl d.1 d.2
+
+/-- A body split into the statements up to its last statement that is not a declaration,
+and the declarations after it (`splitDecls_eq`). -/
+def splitDecls : List Stmt → List Stmt × List (String × Expr)
+  | [] => ([], [])
+  | .decl n x :: ss =>
+    match splitDecls ss with
+    | ([], ds) => ([], (n, x) :: ds)
+    | (s :: pre, ds) => (.decl n x :: s :: pre, ds)
+  | .assign n x :: ss => (.assign n x :: (splitDecls ss).1, (splitDecls ss).2)
+  | .loop i c body :: ss => (.loop i c body :: (splitDecls ss).1, (splitDecls ss).2)
+
+theorem splitDecls_eq : ∀ ss : List Stmt, (splitDecls ss).1 ++ declStmts (splitDecls ss).2 = ss
+  | [] => rfl
+  | .decl n x :: ss => by
+    have ih := splitDecls_eq ss
+    simp only [splitDecls]
+    split
+    · next ds h => simp only [h, List.nil_append] at ih; simp only [declStmts] at ih ⊢; simp [ih]
+    · next s pre ds h => simp only [h] at ih; simp [ih]
+  | .assign _ _ :: ss | .loop _ _ _ :: ss => by
+    simp [splitDecls, splitDecls_eq ss]
+
+/-- The values of the results `rs` after the declarations `ds`, from `env`. -/
+def declsEval (env : Env) (ds : List (String × Expr)) (rs : List Expr) : Option (List (BitVec 32)) :=
+  (execStmts env (declStmts ds)).bind fun env' => rs.mapM (·.eval env')
+
+theorem declsEval_nil (env : Env) (rs : List Expr) : declsEval env [] rs = rs.mapM (·.eval env) := rfl
+
+theorem declsEval_cons (env : Env) (n : String) (x : Expr) (ds : List (String × Expr)) (rs : List Expr) :
+    declsEval env ((n, x) :: ds) rs = (x.eval env).bind fun v => declsEval ((n, true, v) :: env) ds rs := by
+  simp only [declsEval, declStmts, List.map_cons, execStmts, Stmt.exec]
+  cases x.eval env <;> rfl
+
+/-- The value of a program whose body is `pre` followed by the declarations `ds`. -/
+theorem ArrayProgram.eval_of_body (p : ArrayProgram) (pre : List Stmt) (ds : List (String × Expr))
+    (hb : p.body = pre ++ declStmts ds) (args : List (BitVec 32)) :
+    p.eval args = if p.params.Nodup ∧ args.length = p.params.length then
+      (execStmts (paramEnv p.params args) pre).bind fun env => declsEval env ds p.results
+    else none := by
+  simp only [ArrayProgram.eval, hb, execStmts_append, declsEval]
+  split
+  · cases execStmts (paramEnv p.params args) pre <;> rfl
+  · rfl
+
+/-- The declarations and results with `e` replaced by `t`, from an environment where `t` has
+the value of `e` (and every other name the value it has without `t`), have the values of the
+original ones, provided that no declaration declares `t` or a name that `e` reads, and that
+nothing reads `t`. -/
+theorem declsEval_replace {e : Expr} {t : String} {v : BitVec 32} :
+    ∀ (ds : List (String × Expr)) (rs : List Expr) (env env' : Env),
+      (∀ m, m ≠ t → env'.lookup m = env.lookup m) → (env'.lookup t).map (·.2) = some v →
+      e.eval env = some v →
+      (∀ d ∈ ds, d.1 ≠ t ∧ d.2.reads t = false ∧ e.reads d.1 = false) →
+      (∀ r ∈ rs, r.reads t = false) →
+      declsEval env' (ds.map fun d => (d.1, d.2.replace e (.var t))) (rs.map (·.replace e (.var t))) =
+        declsEval env ds rs
+  | [], rs, env, env', hl, ht, he, _, hr => by
+    simp only [List.map_nil, declsEval_nil]
+    exact mapM_map_congr rs fun r hm => Expr.eval_replace_of_lookup hl ht he r (hr r hm)
+  | (n, x) :: ds, rs, env, env', hl, ht, he, hd, hr => by
+    obtain ⟨hnt, hxt, hen⟩ := hd (n, x) (List.mem_cons_self ..)
+    simp only [List.map_cons, declsEval_cons, Expr.eval_replace_of_lookup hl ht he x hxt]
+    cases x.eval env with
+    | none => rfl
+    | some w =>
+      refine declsEval_replace (v := v) ds rs _ _ ?_ ?_ ?_ (fun d hm => hd d (List.mem_cons_of_mem _ hm)) hr
+      · intro m hm
+        by_cases h : n = m
+        · simp [Env.lookup, h]
+        · simp [Env.lookup, h, hl m hm]
+      · simp [Env.lookup, hnt, ht]
+      · rw [Expr.eval_cons_of_not_reads env e hen]; exact he
+
+/-- `e` computed once, by a declaration `t = e` before the first declaration of `ds` whose
+expression contains `e` (or after all of them, if only the results `rs` contain it), and read
+from `t` by every later declaration and every result in place of `e`. `none` if neither a
+declaration nor a result contains `e`, or if a declaration from the inserted one on declares
+a name that `e` reads, so that `e` would have another value there. -/
+def shareBlock (e : Expr) (t : String) : List (String × Expr) → List Expr →
+    Option (List (String × Expr) × List Expr)
+  | [], rs =>
+    if rs.any (·.contains e) then some ([(t, e)], rs.map (·.replace e (.var t))) else none
+  | (n, x) :: ds, rs =>
+    if x.contains e then
+      if ((n, x) :: ds).all (fun d => !e.reads d.1) then
+        some ((t, e) :: ((n, x) :: ds).map (fun d => (d.1, d.2.replace e (.var t))),
+          rs.map (·.replace e (.var t)))
+      else none
+    else (shareBlock e t ds rs).map fun r => ((n, x) :: r.1, r.2)
+
+/-- Sharing keeps the values, provided that `e` does not read `t`, that no declaration
+declares `t`, and that no declaration or result reads `t`. Where `e` has no value, the first
+declaration or result that contains it has none either: both have no value. -/
+theorem declsEval_shareBlock (e : Expr) (t : String) (he : e.reads t = false) :
+    ∀ (ds : List (String × Expr)) (rs : List Expr) (r : List (String × Expr) × List Expr) (env : Env),
+      (∀ d ∈ ds, d.1 ≠ t ∧ d.2.reads t = false) → (∀ r ∈ rs, r.reads t = false) →
+      shareBlock e t ds rs = some r → declsEval env r.1 r.2 = declsEval env ds rs
+  | [], rs, r, env, _, hr, h => by
+    simp only [shareBlock] at h
+    split at h
+    · next hc =>
+      cases h
+      simp only [List.any_eq_true] at hc
+      obtain ⟨x, hxm, hxc⟩ := hc
+      rw [declsEval_cons]
+      cases hv : e.eval env with
+      | none =>
+        rw [declsEval_nil, mapM_eq_none_of_mem rs x hxm (Expr.eval_eq_none_of_contains hv x hxc)]
+        rfl
+      | some v =>
+        exact declsEval_replace (e := e) (t := t) [] rs env _ (fun m hm => by simp [Env.lookup, Ne.symm hm])
+          (by simp [Env.lookup]) hv (by simp) hr
+    · cases h
+  | (n, x) :: ds, rs, r, env, hd, hr, h => by
+    simp only [shareBlock] at h
+    split at h
+    · next hc =>
+      split at h
+      · next hg =>
+        cases h
+        simp only [List.all_eq_true, Bool.not_eq_true'] at hg
+        rw [declsEval_cons]
+        cases hv : e.eval env with
+        | none =>
+          rw [declsEval_cons, Expr.eval_eq_none_of_contains hv x hc]
+          rfl
+        | some v =>
+          exact declsEval_replace ((n, x) :: ds) rs env _
+            (fun m hm => by simp [Env.lookup, Ne.symm hm]) (by simp [Env.lookup]) hv
+            (fun d hm => ⟨(hd d hm).1, (hd d hm).2, hg d hm⟩) hr
+      · cases h
+    · cases h' : shareBlock e t ds rs with
+      | none => simp [h'] at h
+      | some r' =>
+        simp only [h', Option.map_some', Option.some.injEq] at h
+        subst h
+        simp only [declsEval_cons]
+        congr 1
+        funext v
+        exact declsEval_shareBlock e t he ds rs r' _ (fun d hm => hd d (List.mem_cons_of_mem _ hm)) hr h'
 
 /-! ## The passes on programs with several result words -/
 
-/-- `e` computed once, by a declaration `t = e` after the body, and read by the results in
-place of `e`, if no result reads `t` and some result contains `e`; the program unchanged
-otherwise. -/
+/-- `e` computed once by a declaration `t = e`, inserted among the declarations at the end of
+the body (`splitDecls`) before the first one that contains `e`, or after them, and read from
+`t` in place of `e` by the declarations after it and by the results (`shareBlock`); if `e`
+does not read `t`, no declaration there declares or reads `t`, and no result reads `t`. The
+program unchanged otherwise. -/
 def ArrayProgram.share (p : ArrayProgram) (e : Expr) (t : String) : ArrayProgram :=
-  if p.results.all (·.reads t == false) && p.results.any (·.contains e) then
-    { p with body := p.body ++ [.decl t e], results := p.results.map (·.replace e (.var t)) }
+  if !e.reads t && (splitDecls p.body).2.all (fun d => d.1 != t && !d.2.reads t) &&
+      p.results.all (!·.reads t) then
+    match shareBlock e t (splitDecls p.body).2 p.results with
+    | some r => ⟨p.params, (splitDecls p.body).1 ++ declStmts r.1, r.2⟩
+    | none => p
   else p
 
 theorem ArrayProgram.eval_share (p : ArrayProgram) (e : Expr) (t : String) (args : List (BitVec 32)) :
@@ -439,14 +629,17 @@ theorem ArrayProgram.eval_share (p : ArrayProgram) (e : Expr) (t : String) (args
   unfold ArrayProgram.share
   split
   · next h =>
-    simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq, List.any_eq_true] at h
-    simp only [ArrayProgram.eval]
+    simp only [Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq] at h
     split
-    · simp only [Option.bind_eq_bind]
-      rw [execStmts_append_one]
-      congr 1
-      funext env
-      exact mapM_eval_share env e t p.results h.1 h.2
+    · next r hr =>
+      rw [ArrayProgram.eval_of_body _ (splitDecls p.body).1 r.1 rfl,
+        ArrayProgram.eval_of_body p _ _ (splitDecls_eq p.body).symm]
+      simp only
+      split
+      · congr 1
+        funext env
+        exact declsEval_shareBlock e t h.1.1 _ _ r env (fun d hm => h.1.2 d hm) h.2 hr
+      · rfl
     · rfl
   · rfl
 
@@ -454,20 +647,28 @@ theorem ArrayProgram.eval_share (p : ArrayProgram) (e : Expr) (t : String) (args
 def shareName (k : Nat) : String := "cse_" ++ toString k
 
 /-- The non-leaf subexpressions that occur at least twice among `rs`, each once, largest
-first (`List.mergeSort` is stable: among those of the same size, in the order of their first
-occurrence). -/
+first, and among those of the same size in the order of their first occurrence
+(`Array.insertionSort` is stable). -/
 def shareCandidates (rs : List Expr) : List Expr :=
   let all := rs.flatMap Expr.subterms
-  ((all.eraseDups).filter (fun e => 2 ≤ all.count e)).mergeSort fun a b => b.ops ≤ a.ops
+  ((all.eraseDups.filter (fun e => 2 ≤ all.count e)).toArray.insertionSort
+    (fun a b => b.ops < a.ops)).toList
+
+/-- The expressions that sharing rewrites: those of the declarations at the end of the body
+(`splitDecls`), and the results. -/
+def ArrayProgram.shareable (p : ArrayProgram) : List Expr :=
+  (splitDecls p.body).2.map (·.2) ++ p.results
 
 /-- Repeatedly share the first candidate whose sharing gives a checked program, binding the
-names `shareName k`, `shareName (k + 1)`, ...; at most `fuel` times. Returns the program and
-the names bound, in order. -/
+names `shareName k`, `shareName (k + 1)`, ...; at most `fuel` times. The candidates are taken
+from the declarations at the end of the body and the results (`shareable`), including the
+declarations that earlier sharings inserted, so a subexpression of a shared expression is
+shared too. Returns the program and the names bound, in order. -/
 def ArrayProgram.shareAll (p : ArrayProgram) (k : Nat) : Nat → ArrayProgram × List String
   | 0 => (p, [])
   | fuel + 1 =>
     let t := shareName k
-    match (shareCandidates p.results).find? (fun e => (p.share e t).checked && p.share e t != p) with
+    match (shareCandidates p.shareable).find? (fun e => (p.share e t).checked && p.share e t != p) with
     | some e =>
       let r := (p.share e t).shareAll (k + 1) fuel
       (r.1, t :: r.2)
@@ -494,10 +695,40 @@ theorem ArrayProgram.checked_shareAll :
       exact ArrayProgram.checked_shareAll fuel _ _ this.1
     · exact h
 
+theorem shareBlock_length (e : Expr) (t : String) :
+    ∀ (ds : List (String × Expr)) (rs : List Expr) (r : List (String × Expr) × List Expr),
+      shareBlock e t ds rs = some r → r.2.length = rs.length
+  | [], rs, r, h => by
+    simp only [shareBlock] at h
+    split at h
+    · cases h; simp
+    · cases h
+  | (n, x) :: ds, rs, r, h => by
+    simp only [shareBlock] at h
+    split at h
+    · split at h
+      · cases h; simp
+      · cases h
+    · cases h' : shareBlock e t ds rs with
+      | none => simp [h'] at h
+      | some r' =>
+        simp only [h', Option.map_some', Option.some.injEq] at h
+        subst h
+        exact shareBlock_length e t ds rs r' h'
+
+theorem ArrayProgram.length_share (p : ArrayProgram) (e : Expr) (t : String) :
+    (p.share e t).results.length = p.results.length := by
+  unfold ArrayProgram.share
+  split
+  · split
+    · next r hr => exact shareBlock_length e t _ _ r hr
+    · rfl
+  · rfl
+
 /-! ## The rewrite and its record -/
 
 /-- What a rewrite applied: the number of operations folded into literals, and the names bound
-to shared subexpressions, in order. -/
+to shared subexpressions, in the order of their declarations in the rewritten program. -/
 structure Log where
   folded : Nat := 0
   shared : List String := []
@@ -521,11 +752,14 @@ theorem ArrayProgram.eval_foldConstants (p : ArrayProgram) (args : List (BitVec 
   · rfl
 
 /-- The rewrite: folding, kept if the result is checked, then sharing (`shareAll`, bounded by
-the number of non-leaf subexpressions of the results, which each sharing decreases). -/
+the number of non-leaf subexpressions of the expressions it rewrites, `shareable`, which each
+sharing decreases). The record lists the bound names in the order of their declarations in
+the rewritten body, which is the order in which the lowered code declares them; a name bound
+later may be declared earlier, when its expression is part of an expression shared before. -/
 def ArrayProgram.rewrite (p : ArrayProgram) : ArrayProgram × Log :=
   let (p1, n) := if p.foldConstants.checked then (p.foldConstants, p.foldCount) else (p, 0)
-  let r := p1.shareAll 0 (p1.results.flatMap Expr.subterms).length
-  (r.1, ⟨n, r.2⟩)
+  let r := p1.shareAll 0 (p1.shareable.flatMap Expr.subterms).length
+  (r.1, ⟨n, (declNames r.1.body).filter r.2.contains⟩)
 
 /-- The rewritten program returns what the program returns, on every list of arguments. -/
 theorem ArrayProgram.rewrite_eval (p : ArrayProgram) (args : List (BitVec 32)) :
@@ -550,11 +784,7 @@ theorem ArrayProgram.length_shareAll :
   | fuel + 1, p, k => by
     simp only [ArrayProgram.shareAll]
     split
-    · rw [ArrayProgram.length_shareAll]
-      unfold ArrayProgram.share
-      split
-      · simp
-      · rfl
+    · rw [ArrayProgram.length_shareAll, ArrayProgram.length_share]
     · rfl
 
 theorem ArrayProgram.length_rewrite (p : ArrayProgram) : p.rewrite.1.results.length = p.results.length := by
@@ -646,7 +876,7 @@ def Log.json (l : Log) : String :=
 
 /-- What the record means, written into it. -/
 def Log.note : String :=
-  "rewrites applied before lowering (Evidentc.Ir.Rewrite), each proven to keep the value of the program on every list of arguments in BitVec 32 (Evidentc.Ir.ArrayProgram.rewrite_eval, Evidentc.Ir.Program.rewrite_eval): fold_constants, the operations whose operands are all literals replaced by the literal of their value; share_subexpression, the subexpressions that occur more than once in the results computed once, by a declaration of the names in bound"
+  "rewrites applied before lowering (Evidentc.Ir.Rewrite), each proven to keep the value of the program on every list of arguments in BitVec 32 (Evidentc.Ir.ArrayProgram.rewrite_eval, Evidentc.Ir.Program.rewrite_eval): fold_constants, the operations whose operands are all literals replaced by the literal of their value; share_subexpression, the subexpressions that occur more than once in the results and the declarations after the last assignment or loop computed once, by a declaration of the names in bound, listed in the order of their declarations"
 
 /-- The manifest member `rewrites` at nesting depth `depth`: the note, then one line per
 function, in the order given. -/
@@ -685,6 +915,47 @@ private def taken : ArrayProgram :=
   ⟨["a", "cse_0"], [], [.xor (.mul (.var "a") (.var "a")) (.var "cse_0"), .mul (.var "a") (.var "a")]⟩
 
 #guard (taken.share (.mul (.var "a") (.var "a")) "cse_0") = taken
+
+-- Sharing between a declaration and a result, and inside a shared expression: `a * b` occurs
+-- in the declaration of `y` and in a result, and `(a * b) + 1` in two results. The larger is
+-- shared first (`cse_0`), after the declaration of `y`; then `a * b`, which now occurs in `y`
+-- and in `cse_0`, is declared before `y` (`cse_1`), so the record lists `cse_1` first.
+private def across : ArrayProgram :=
+  let ab : Expr := .mul (.var "a") (.var "b")
+  ⟨["a", "b"], [.decl "y" (.xor ab (.lit 7))],
+    [.var "y", .rotl (.add ab (.lit 1)) 3, .xor (.add ab (.lit 1)) (.var "b")]⟩
+
+#guard across.rewrite =
+  (⟨["a", "b"], [.decl "cse_1" (.mul (.var "a") (.var "b")), .decl "y" (.xor (.var "cse_1") (.lit 7)),
+      .decl "cse_0" (.add (.var "cse_1") (.lit 1))],
+    [.var "y", .rotl (.var "cse_0") 3, .xor (.var "cse_0") (.var "b")]⟩, ⟨0, ["cse_1", "cse_0"]⟩)
+#guard [[1, 2], [0, 0], [0xFFFFFFFF, 7]].all fun args => across.rewrite.1.eval args = across.eval args
+
+-- The rewrite reduces in the kernel (structural recursion only), so `decide` checks what it
+-- does to a concrete program, here that it shares two expressions and stays checked.
+example : across.rewrite.2.shared = ["cse_1", "cse_0"] ∧ across.rewrite.1.checked = true := by
+  decide +kernel
+
+-- An assignment ends the part of the body that sharing rewrites: `x * 3` is read by the
+-- declaration of `y` after `x = x * x`, so it is declared after the assignment, not before.
+private def reassigned : ArrayProgram :=
+  ⟨["a"], [.decl "x" (.add (.var "a") (.lit 1)), .assign "x" (.mul (.var "x") (.var "x")),
+      .decl "y" (.xor (.mul (.var "x") (.lit 3)) (.var "a"))],
+    [.var "y", .mul (.var "x") (.lit 3)]⟩
+
+#guard reassigned.checked
+#guard reassigned.rewrite.1.body.take 3 = reassigned.body.take 2 ++ [.decl "cse_0" (.mul (.var "x") (.lit 3))]
+#guard [[1], [0], [0xFFFFFFFF], [12345]].all fun args => reassigned.rewrite.1.eval args = reassigned.eval args
+
+-- A declaration that declares a name that the shared expression reads, after the place where
+-- it would be declared, stops the sharing (`shareBlock`): there, `x * 3` has another value.
+-- (Such a program, which declares `x` twice, is not checked; the pass is sound on it anyway.)
+private def shadowed : ArrayProgram :=
+  ⟨["a"], [.decl "x" (.add (.var "a") (.lit 1)), .decl "y" (.xor (.mul (.var "x") (.lit 3)) (.var "a")),
+      .decl "x" (.add (.var "a") (.lit 5))],
+    [.var "y", .mul (.var "x") (.lit 3)]⟩
+
+#guard shadowed.share (.mul (.var "x") (.lit 3)) "cse_0" = shadowed
 
 /-! ## Negative controls
 
@@ -728,5 +999,24 @@ private def shareUnchecked (p : ArrayProgram) (e : Expr) (t : String) : ArrayPro
 
 #guard (shareUnchecked taken (.mul (.var "a") (.var "a")) "cse_0").eval [3, 1] ≠ taken.eval [3, 1]
 #guard (taken.share (.mul (.var "a") (.var "a")) "cse_0").eval [3, 1] = taken.eval [3, 1]
+
+/-- Wrong: `t = e` declared before the `i`-th statement of the body, and `e` read from `t` in
+every later statement and every result, without the conditions of `shareBlock`. -/
+private def hoistAt (p : ArrayProgram) (e : Expr) (t : String) (i : Nat) : ArrayProgram :=
+  let r : Stmt → Stmt
+    | .decl n x => .decl n (x.replace e (.var t))
+    | .assign n x => .assign n (x.replace e (.var t))
+    | s => s
+  { p with body := p.body.take i ++ .decl t e :: (p.body.drop i).map r,
+           results := p.results.map (·.replace e (.var t)) }
+
+-- Hoisted past the assignment `x = x * x`, `x * 3` reads the old `x`; the pass declares it
+-- after the assignment and keeps the value.
+#guard (hoistAt reassigned (.mul (.var "x") (.lit 3)) "cse_0" 1).eval [1] ≠ reassigned.eval [1]
+#guard reassigned.rewrite.1.eval [1] = reassigned.eval [1]
+-- Hoisted past the second declaration of `x`, the result reads the first `x`; the pass does not
+-- share there.
+#guard (hoistAt shadowed (.mul (.var "x") (.lit 3)) "cse_0" 1).eval [1] ≠ shadowed.eval [1]
+#guard (shadowed.share (.mul (.var "x") (.lit 3)) "cse_0").eval [1] = shadowed.eval [1]
 
 end Evidentc.Ir
