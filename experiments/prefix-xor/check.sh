@@ -104,6 +104,37 @@ if ! grep -q "is false" out/teeth-program.log; then
   exit 1
 fi
 
+step "the u64 statement has teeth: program64 with its carry taken from bit 30 is refuted, program64 is not"
+mutant64='(ArrayProgram.mk ["q_hi", "q_lo", "s"]
+    (scanStmts "l" "q_lo" "s" "m_lo" ++ [.decl "c" (.shr (.var "m_lo") 30)] ++
+      scanStmts "h" "q_hi" "c" "m_hi")
+    program64.results)'
+for which in mutant64 program64; do
+  if [ "$which" = mutant64 ]; then p="$mutant64"; else p="program64"; fi
+  cat > "out/teeth-$which.lean" <<LEAN
+import PrefixXor
+open Evidentc.Ir PrefixXor in
+set_option maxRecDepth 100000 in
+example : $p.eval [U64.hi (0xC0000000 : BitVec 64), U64.lo (0xC0000000 : BitVec 64), 0] ≠
+    some (words64 (prefixXor (0xC0000000 : BitVec 64) false)) := by
+  decide
+LEAN
+done
+if ! (ulimit -v "$mem_kib" && lake env lean out/teeth-mutant64.lean) > out/teeth-mutant64.log 2>&1; then
+  cat out/teeth-mutant64.log >&2
+  echo "decide did not refute program64 with the carry from bit 30 on the mask 0xC0000000" >&2
+  exit 1
+fi
+if (ulimit -v "$mem_kib" && lake env lean out/teeth-program64.lean) > out/teeth-program64.log 2>&1; then
+  echo "decide refuted program64 itself on the mask 0xC0000000; the refutation proves nothing" >&2
+  exit 1
+fi
+if ! grep -q "is false" out/teeth-program64.log; then
+  cat out/teeth-program64.log >&2
+  echo "the refutation of program64 failed, but not because decide found the proposition false" >&2
+  exit 1
+fi
+
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"

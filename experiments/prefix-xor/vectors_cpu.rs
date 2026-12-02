@@ -15,9 +15,9 @@ const NATIVE_COUNT: u64 = 1 << 24;
 const BLOCK_COUNT: u64 = 1 << 16;
 const BLOCK_WORDS: usize = 8;
 
-/// The prefix XOR of the `width` bits of `q` (bit 0 first), from the state `s != 0`: the
-/// state flips at each set bit, and bit i of the mask is the state after bit i. Returns the
-/// mask and the outgoing state.
+/// The prefix XOR of the bits of the words `q` (bit 0 of `q[0]` first), from the state
+/// `s != 0`: the state flips at each set bit, and bit i of the mask is the state after
+/// bit i. Returns the mask and the outgoing state.
 fn native(q: &[u32], s: u32) -> (Vec<u32>, u32) {
     let mut state = (s != 0) as u32;
     let mut mask = vec![0u32; q.len()];
@@ -76,7 +76,8 @@ fn main() {
     }
     println!("reference vectors matched by prefix_xor and prefix_xor_u64: {count}");
 
-    // Masks with about 1 bit in 8 set (the and of three random words), to give long regions.
+    // Half of the masks are random words; the other half have about 1 bit in 8 set (the and of
+    // three random words), to give long regions.
     let mut mismatched = 0u64;
     let mut seed = 0x5058_4f52u64;
     for _ in 0..NATIVE_COUNT {
