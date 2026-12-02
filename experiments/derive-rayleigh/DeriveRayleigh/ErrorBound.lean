@@ -40,24 +40,27 @@ nothing here formalizes WGSL's ULP or its rounding directions. Reassociation and
 assumes the expression is evaluated in the order written (claim `wgsl_f32_ast_semantics_scope`).
 There is no addition to fuse, and every value on the domain is normal.
 
-## `λ` computed once
+## `λ` and `λ²` computed once
 
 The generated code computes `λ = wavelength_nm / 1000.0` once, as the declaration
-`lambda_um`, and reads it at each of the four uses of `λ` (`skyProgram_eq`). Under
-round-to-nearest-even this changes no value: the IR program returns the expression read in
-`Binary32.rne` (`sky_ir_eval`), so `sky_f32_error` is about the generated code. Under WGSL's
-error model, the four uses can no longer round differently: the results of the generated code
-are those of `let lambda_um = d; e` (`Binary32Real.Expr.AllowedLet`), one result of `d` shared
-by every use, and these are among the results of the expression with `d` inlined, where each
-occurrence chooses independently (`Binary32Real.Expr.AllowedLet.subst`, `skyLetBody_subst`).
-The declaration and the result used there are the IR program's, translated to
-`Binary32Real.Expr` by `Binary32Real.ofIrProgram` (`skyProgram_ofIr`, by `decide`).
+`lambda_um`, and its square once, as the declaration `cse_0 = lambda_um * lambda_um`, which
+the exact rewrite `Evidentc.Ir.F32Program.rewrite` adds (`skyProgram_rewrite`); the result is
+`0.00124062 / (cse_0 * cse_0)`. Under round-to-nearest-even this changes no value: the
+rewritten IR program returns the expression read in `Binary32.rne` (`sky_ir_eval`), so
+`sky_f32_error` is about the generated code. Under WGSL's error model, the uses of `λ` and of
+`λ²` can no longer round differently: the results of the generated code are those of
+`let lambda_um = d; let cse_0 = s; e` (`AllowedEmitted`), one result of `d` and one of `s`
+shared by every use, and these are among the results of the expression with both inlined,
+where each occurrence chooses independently (`Binary32Real.Expr.AllowedLet.subst`,
+`Binary32Real.Expr.allowed_subst`, `skyLetBody_subst`, `allowedEmitted_inlined`). The
+declarations and the result used there are the rewritten IR program's, translated to
+`Binary32Real.Expr` by `Binary32Real.ofIrProgram` (`skyEmitted_ofIr`, by `decide`).
 So `sky_wgsl_error_shared` and `sky_cpu_gpu_shared` give the generated code the bounds of
 `sky_wgsl_error` and `sky_cpu_gpu`. The bounds do not get smaller: they come from the
-inlined expression, where the rounding of `λ` counts four times, and counting it once would
-give the same interval, because the factor `(1 + δ)^4` of one shared rounding has the same
-extremes, at `δ = ±ε`, as the product of four independent factors `1 + δᵢ` (an observation,
-not a theorem here).
+inlined expression, where the rounding of `λ` counts four times and that of `λ²` twice, and
+counting each once would give the same interval, because a factor `(1 + δ)^k` of one shared
+rounding has the same extremes, at `δ = ±ε`, as the product of `k` independent factors
+`1 + δᵢ` (an observation, not a theorem here).
 -/
 
 set_option exponentiation.threshold 512
@@ -244,45 +247,60 @@ theorem sky_wgsl_error (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toRe
   refine ⟨hf, le_trans he (mul_le_mul_of_nonneg_right sky_wgsl_bound_le ?_)⟩
   exact (sky_evalReal_pos _ h1).le
 
-/-! ### The generated code, with `λ` computed once -/
+/-! ### The generated code, with `λ` and `λ²` computed once -/
 
-/-- The declaration of the generated code, `lambda_um = wavelength_nm / 1000.0`; the IR
-program's declaration, translated (`skyProgram_ofIr`). -/
+/-- The first declaration of the generated code, `lambda_um = wavelength_nm / 1000.0`; the
+rewritten IR program's, translated (`skyEmitted_ofIr`). -/
 def skyLetDecl : Binary32Real.Expr := skyShared.2.toExpr
 
-/-- The result of the generated code, which reads `lambda_um` at each use of `λ`; the IR
-program's result, translated (`skyProgram_ofIr`). -/
-def skyLetBody : Binary32Real.Expr :=
-  .div (.lit 124062 8)
-    (.mul (.mul (.input "lambda_um") (.input "lambda_um"))
-      (.mul (.input "lambda_um") (.input "lambda_um")))
+/-- The second declaration of the generated code, `cse_0 = lambda_um * lambda_um`, added by the
+exact rewrite (`skyProgram_rewrite`); translated (`skyEmitted_ofIr`). -/
+def skySqDecl : Binary32Real.Expr := .mul (.input "lambda_um") (.input "lambda_um")
 
-/-- **The analysed declaration and result are those of the IR program**: translating the
-declarations and the result of `skyProgram` (the program that the Rust and WGSL code is
-lowered from) to `Binary32Real.Expr` gives exactly `lambda_um = skyLetDecl` and
-`skyLetBody`. So `sky_wgsl_error_shared` and `sky_cpu_gpu_shared` are about the emitted
-program, as `skyExpr := skyFinite.toExpr` makes `sky_wgsl_error` about the lowered
-expression. -/
-theorem skyProgram_ofIr :
-    skyProgram.bind Binary32Real.ofIrProgram = some ([(skyShared.1, skyLetDecl)], skyLetBody) := by
+/-- The result of the generated code, which reads `cse_0` at each use of `λ²`; the rewritten
+IR program's result, translated (`skyEmitted_ofIr`). -/
+def skyLetBody : Binary32Real.Expr :=
+  .div (.lit 124062 8) (.mul (.input "cse_0") (.input "cse_0"))
+
+/-- **The analysed declarations and result are those of the emitted program**: translating
+the declarations and the result of `skyEmitted` (the rewritten IR program that the Rust and
+WGSL code is lowered from) to `Binary32Real.Expr` gives exactly `lambda_um = skyLetDecl`,
+`cse_0 = skySqDecl` and `skyLetBody`. So `sky_wgsl_error_shared` and `sky_cpu_gpu_shared` are
+about the emitted program, as `skyExpr := skyFinite.toExpr` makes `sky_wgsl_error` about the
+lowered expression. -/
+theorem skyEmitted_ofIr :
+    skyEmitted.bind Binary32Real.ofIrProgram =
+      some ([(skyShared.1, skyLetDecl), ("cse_0", skySqDecl)], skyLetBody) := by
   decide
 
-/-- Inlining the declaration gives the analysed expression. -/
-theorem skyLetBody_subst : skyLetBody.subst skyShared.1 skyLetDecl = skyExpr := rfl
+/-- Inlining both declarations gives the analysed expression. -/
+theorem skyLetBody_subst :
+    (skyLetBody.subst "cse_0" skySqDecl).subst skyShared.1 skyLetDecl = skyExpr := rfl
+
+/-- `z` is a result that the generated code may return on inputs `σ`: `lambda_um` is evaluated
+once, to one allowed result `y`, then `cse_0` once, reading `y`, and the result reads that one
+value of `cse_0` at both uses (`Binary32Real.Expr.AllowedLet` for the inner declaration). -/
+def AllowedEmitted (A : AllowedOps) (σ : String → BitVec 32) (z : BitVec 32) : Prop :=
+  ∃ y, skyLetDecl.Allowed A σ y ∧
+    Binary32Real.Expr.AllowedLet A (Function.update σ skyShared.1 y) "cse_0" skySqDecl skyLetBody z
+
+/-- Every result of the generated code is a result of the inlined expression, where each
+occurrence of `λ` and of `λ²` chooses independently. -/
+theorem allowedEmitted_inlined {A : AllowedOps} {σ : String → BitVec 32} {z : BitVec 32}
+    (h : AllowedEmitted A σ z) : skyExpr.Allowed A σ z := by
+  obtain ⟨y, hy, hl⟩ := h
+  rw [← skyLetBody_subst]
+  exact Binary32Real.Expr.allowed_subst A σ skyShared.1 skyLetDecl hy hl.subst
 
 /-- **Claim `wgsl_numeric_error_bound`, for the generated code.** On finite inputs
 `1 ≤ x ≤ 10^6` (nm), every result that the WGSL error model allows for the generated code,
-where `lambda_um` is evaluated once and its one result read at every use, is finite and
-within `33.0001 · u` relative of the derived formula. -/
+where `lambda_um` and `cse_0` are each evaluated once and their one result read at every use,
+is finite and within `33.0001 · u` relative of the derived formula. -/
 theorem sky_wgsl_error_shared (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toReal x)
-    (h2 : toReal x ≤ 10 ^ 6) (z : BitVec 32)
-    (hz : Binary32Real.Expr.AllowedLet wgslAllowed (fun _ => x) skyShared.1 skyLetDecl skyLetBody
-      z) :
+    (h2 : toReal x ≤ 10 ^ 6) (z : BitVec 32) (hz : AllowedEmitted wgslAllowed (fun _ => x) z) :
     isFinite z = true ∧ |toReal z - skySolution.value.eval (skyEnv (toReal x))| ≤
-      330001 / 10000 * u * skySolution.value.eval (skyEnv (toReal x)) := by
-  have h := hz.subst
-  rw [skyLetBody_subst] at h
-  exact sky_wgsl_error x hx h1 h2 z h
+      330001 / 10000 * u * skySolution.value.eval (skyEnv (toReal x)) :=
+  sky_wgsl_error x hx h1 h2 z (allowedEmitted_inlined hz)
 
 /-- **Claim `cpu_gpu_agreement`.** On finite inputs `1 ≤ x ≤ 10^6` (nm), every result that
 the WGSL error model allows for the sky expression is within `43 · u` (about
@@ -318,16 +336,12 @@ theorem sky_cpu_gpu (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toReal 
 
 /-- **Claim `cpu_gpu_agreement`, for the generated code.** On finite inputs `1 ≤ x ≤ 10^6`
 (nm), every result that the WGSL error model allows for the generated code, where
-`lambda_um` is evaluated once, is within `43 · u` relative of the binary32
+`lambda_um` and `cse_0` are each evaluated once, is within `43 · u` relative of the binary32
 round-to-nearest-even result. -/
 theorem sky_cpu_gpu_shared (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toReal x)
-    (h2 : toReal x ≤ 10 ^ 6) (z : BitVec 32)
-    (hz : Binary32Real.Expr.AllowedLet wgslAllowed (fun _ => x) skyShared.1 skyLetDecl skyLetBody
-      z) :
+    (h2 : toReal x ≤ 10 ^ 6) (z : BitVec 32) (hz : AllowedEmitted wgslAllowed (fun _ => x) z) :
     |toReal z - toReal (skyFinite.evalF32 Binary32.rne x)| ≤
-      43 * u * |toReal (skyFinite.evalF32 Binary32.rne x)| := by
-  have h := hz.subst
-  rw [skyLetBody_subst] at h
-  exact sky_cpu_gpu x hx h1 h2 z h
+      43 * u * |toReal (skyFinite.evalF32 Binary32.rne x)| :=
+  sky_cpu_gpu x hx h1 h2 z (allowedEmitted_inlined hz)
 
 end DeriveRayleigh

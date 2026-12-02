@@ -1,6 +1,7 @@
 import DeriveRayleigh.Lower
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
+import Evidentc.Ir.F32Rewrite
 
 /-!
 # Lowering the f32 expression through the shared IR to the Rust and WGSL ASTs
@@ -19,9 +20,13 @@ shared lowering parenthesizes each operand of `*` and `/`. `x ^ 2` (`square`) be
 a variable is the IR's power `x ^ 2`, and the square of `x ^ k` is `x ^ (2k)` (`squareIr`),
 so `λ ^ 4` is the IR's `lambda_um ^ 4`. Its meaning is the product tree
 `(lambda_um * lambda_um) * (lambda_um * lambda_um)` (`Evidentc.Ir.FExpr.pow_evalWith_powTree`,
-`Evidentc.Ir.FExpr.powTree_four`), the same products as squaring twice, and both lowerings
-write out that tree (`Evidentc.Ir.FExpr.toRust_pow`, `Evidentc.Ir.FExpr.toWgsl_pow`), so the
-emitted text is that of squaring twice.
+`Evidentc.Ir.FExpr.powTree_four`), the same products as squaring twice. Before lowering, the
+program goes through the exact rewrite `Evidentc.Ir.F32Program.rewrite`, which writes the
+power as that tree and computes its repeated square once, as the declaration
+`cse_0 = lambda_um * lambda_um`, with the result `0.00124062 / (cse_0 * cse_0)`
+(`skyProgram_rewrite`): the same products, each rounded once, so the same value over every
+binary32 interface (`Evidentc.Ir.F32Program.rewrite_evalWith`), with two multiplications in
+the emitted text in place of three.
 
 Every binary32 interface `ops` is a function of its operands, so computing the shared
 subexpression once gives the same value as computing it at each occurrence:
@@ -257,22 +262,44 @@ theorem skyProgram_eq : skyProgram = some
       result := .div (.lit 124062 8) (.pow "lambda_um" 4) } := by
   decide
 
-/-- Claim `ir_denotes_f32_expression_rne`: the shared IR program of the sky expression
-returns, under the IR's semantics (`Evidentc.Ir.F32Program.eval`, IEEE 754 binary32 with
-round-to-nearest-even), the f32 expression read in `Evidentc.Binary32.rne`, on every input
-bit pattern. -/
+/-- Claim `ir_denotes_f32_expression_rne`: the shared IR program of the sky expression, and
+the program after the exact rewrites (`Evidentc.Ir.F32Program.rewrite`), which the code is
+lowered from, return, under the IR's semantics (`Evidentc.Ir.F32Program.eval`, IEEE 754
+binary32 with round-to-nearest-even), the f32 expression read in `Evidentc.Binary32.rne`, on
+every input bit pattern. -/
 theorem sky_ir_eval : ∃ p, skyProgram = some p ∧
-    ∀ x : BitVec 32, p.eval [.inr x] = some (skyFinite.evalF32 Binary32.rne x) :=
-  ⟨_, rfl, fun x => irProgramOf_evalWith "wavelength_nm" (some skyShared) skyFinite _ rfl Binary32.rne x⟩
+    ∀ x : BitVec 32, p.eval [.inr x] = some (skyFinite.evalF32 Binary32.rne x) ∧
+      p.rewrite.1.eval [.inr x] = some (skyFinite.evalF32 Binary32.rne x) := by
+  refine ⟨_, rfl, fun x => ?_⟩
+  have h := irProgramOf_evalWith "wavelength_nm" (some skyShared) skyFinite _ rfl Binary32.rne x
+  exact ⟨h, by rw [Ir.F32Program.rewrite_eval]; exact h⟩
+
+/-- The program the code is lowered from: the sky model's IR program after the exact rewrites
+(`Evidentc.Ir.F32Program.rewrite`). -/
+def skyEmitted : Option Ir.F32Program := skyProgram.map (·.rewrite.1)
+
+/-- **The rewrite of the sky model's IR program**: the power `lambda_um ^ 4` is written as its
+tree `(lambda_um * lambda_um) * (lambda_um * lambda_um)`, whose square is computed once, as
+the declaration `cse_0`; the result is `0.00124062 / (cse_0 * cse_0)`, two products in place
+of three, with the same roundings (`Evidentc.Ir.F32Program.rewrite_evalWith`). The record is
+one shared subexpression, bound to `cse_0`. -/
+theorem skyProgram_rewrite : skyProgram.map (·.rewrite) = some
+    ({ params := [("wavelength_nm", .f32)], body := [],
+       decls := [("lambda_um", .div (.var "wavelength_nm") (.lit 10000 1)),
+         ("cse_0", .mul (.var "lambda_um") (.var "lambda_um"))],
+       result := .div (.lit 124062 8) (.mul (.var "cse_0") (.var "cse_0")) },
+      ⟨0, ["cse_0"]⟩) := by
+  decide
 
 /-! ## Rust -/
 
 /-- The checked lowering through the shared IR to `pub fn name(param: f32) -> f32 { e }`, or
-with `share`, `pub fn name(param: f32) -> f32 { let n: f32 = d; e }`. -/
+with `share`, `pub fn name(param: f32) -> f32 { let n: f32 = d; e }`, after the exact rewrites
+of `Evidentc.Ir.F32Program.rewrite` (which may add declarations `cse_N`). -/
 def rustFnOf (name param : String) (share : Option (String × FExpr)) (e : FExpr) :
     Option Rust.F32FnDef := do
   let p ← irProgramOf param share e
-  match p.toRust? name with
+  match p.rewrite.1.toRust? name with
   | .ok f => some f
   | .error _ => none
 
@@ -286,22 +313,24 @@ theorem rustFnOf_evalF32 {F : Type} (name param : String) (share : Option (Strin
   cases hp : irProgramOf param share e with
   | none => simp [rustFnOf, hp] at hf
   | some p =>
-    cases hr : p.toRust? name with
+    cases hr : p.rewrite.1.toRust? name with
     | error _ => simp [rustFnOf, hp, hr] at hf
     | ok g =>
       simp only [rustFnOf, hp, hr, Option.bind_eq_bind, Option.some_bind,
         Option.some.injEq] at hf
       subst hf
-      rw [Ir.F32Program.toRust?_eval ops name p g hr, irProgramOf_evalWith param share e p hp]
+      rw [Ir.F32Program.rewrite_toRust?_eval ops name p g hr,
+        irProgramOf_evalWith param share e p hp]
 
 /-! ## WGSL -/
 
 /-- The checked lowering through the shared IR to `fn name(param: f32) -> f32 { return e; }`,
-or with `share`, `fn name(param: f32) -> f32 { let n: f32 = d; return e; }`. -/
+or with `share`, `fn name(param: f32) -> f32 { let n: f32 = d; return e; }`, after the exact
+rewrites of `Evidentc.Ir.F32Program.rewrite`. -/
 def wgslFnOf (name param : String) (share : Option (String × FExpr)) (e : FExpr) :
     Option Wgsl.F32FnDef := do
   let p ← irProgramOf param share e
-  match p.toWgsl? name with
+  match p.rewrite.1.toWgsl? name with
   | .ok f => some f
   | .error _ => none
 
@@ -315,15 +344,15 @@ theorem wgslFnOf_evalF32 {F : Type} (name param : String) (share : Option (Strin
   cases hp : irProgramOf param share e with
   | none => simp [wgslFnOf, hp] at hf
   | some p =>
-    cases hr : p.toWgsl? name with
+    cases hr : p.rewrite.1.toWgsl? name with
     | error _ => simp [wgslFnOf, hp, hr] at hf
     | ok g =>
       simp only [wgslFnOf, hp, hr, Option.bind_eq_bind, Option.some_bind,
         Option.some.injEq] at hf
       subst hf
-      exact ⟨by rw [Ir.F32Program.toWgsl?_eval ops name p g hr,
+      exact ⟨by rw [Ir.F32Program.rewrite_toWgsl?_eval ops name p g hr,
         irProgramOf_evalWith param share e p hp],
-        Ir.F32Program.toWgsl?_noConstArith name p g hr⟩
+        Ir.F32Program.toWgsl?_noConstArith name p.rewrite.1 g hr⟩
 
 /-! ## The sky model -/
 
