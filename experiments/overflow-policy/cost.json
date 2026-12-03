@@ -1,0 +1,33 @@
+{
+  "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+  "rust": {
+    "u32_wrapping_add": {"static": {"u32.add": 1}, "per_call": {"u32.add": 1}, "loops": []},
+    "u32_saturating_add": {"static": {"u32.add": 2, "u32.lt": 1, "select": 1}, "per_call": {"u32.add": 2, "u32.lt": 1, "select": 1}, "loops": []},
+    "i32_saturating_add": {"static": {"u32.xor": 2, "u32.and": 1, "u32.shr": 2, "u32.add": 4, "u32.eq": 1, "select": 1}, "per_call": {"u32.xor": 2, "u32.and": 1, "u32.shr": 2, "u32.add": 4, "u32.eq": 1, "select": 1}, "loops": []},
+    "u32_to_i32_saturating": {"static": {"u32.lt": 1, "select": 1}, "per_call": {"u32.lt": 1, "select": 1}, "loops": []},
+    "i32_to_u32_saturating": {"static": {"u32.lt": 1, "select": 1}, "per_call": {"u32.lt": 1, "select": 1}, "loops": []},
+    "byte_saturating_add": {"static": {"u32.and": 4, "u32.add": 2, "u32.lt": 1, "select": 1}, "per_call": {"u32.and": 4, "u32.add": 2, "u32.lt": 1, "select": 1}, "loops": []},
+    "byte_saturating_add_full": {"static": {"u32.and": 10, "u32.add": 4, "u32.lt": 3, "select": 3}, "per_call": {"u32.and": 10, "u32.add": 4, "u32.lt": 3, "select": 3}, "loops": []},
+    "u32_checked_add": {"static": {"u32.add": 3, "u32.lt": 2, "select": 2}, "per_call": {"u32.add": 3, "u32.lt": 2, "select": 2}, "loops": []},
+    "u32_widening_add": {"static": {"u32.add": 2, "u32.lt": 1, "select": 1}, "per_call": {"u32.add": 2, "u32.lt": 1, "select": 1}, "loops": []},
+    "i32_checked_add": {"static": {"u32.xor": 4, "u32.and": 2, "u32.shr": 2, "u32.add": 5, "u32.eq": 2, "select": 2}, "per_call": {"u32.xor": 4, "u32.and": 2, "u32.shr": 2, "u32.add": 5, "u32.eq": 2, "select": 2}, "loops": []},
+    "i32_widening_add": {"static": {"u32.shr": 2, "u32.add": 4, "u32.mul": 2, "u32.lt": 1, "select": 1}, "per_call": {"u32.shr": 2, "u32.add": 4, "u32.mul": 2, "u32.lt": 1, "select": 1}, "loops": []},
+    "sign_cast_checked": {"static": {"u32.lt": 2, "select": 2}, "per_call": {"u32.lt": 2, "select": 2}, "loops": []},
+    "byte_checked_add": {"static": {"u32.and": 2, "u32.add": 1}, "per_call": {"u32.and": 2, "u32.add": 1}, "loops": []}
+  },
+  "wgsl": {
+    "u32_wrapping_add": {"static": {"u32.add": 1}, "per_call": {"u32.add": 1}, "loops": []},
+    "u32_saturating_add": {"static": {"u32.add": 2, "u32.lt": 1, "select": 1}, "per_call": {"u32.add": 2, "u32.lt": 1, "select": 1}, "loops": []},
+    "i32_saturating_add": {"static": {"u32.xor": 2, "u32.and": 1, "u32.shr": 2, "u32.add": 4, "u32.eq": 1, "select": 1}, "per_call": {"u32.xor": 2, "u32.and": 1, "u32.shr": 2, "u32.add": 4, "u32.eq": 1, "select": 1}, "loops": []},
+    "u32_to_i32_saturating": {"static": {"u32.lt": 1, "select": 1}, "per_call": {"u32.lt": 1, "select": 1}, "loops": []},
+    "i32_to_u32_saturating": {"static": {"u32.lt": 1, "select": 1}, "per_call": {"u32.lt": 1, "select": 1}, "loops": []},
+    "byte_saturating_add": {"static": {"u32.and": 4, "u32.add": 2, "u32.lt": 1, "select": 1}, "per_call": {"u32.and": 4, "u32.add": 2, "u32.lt": 1, "select": 1}, "loops": []},
+    "byte_saturating_add_full": {"static": {"u32.and": 10, "u32.add": 4, "u32.lt": 3, "select": 3}, "per_call": {"u32.and": 10, "u32.add": 4, "u32.lt": 3, "select": 3}, "loops": []},
+    "u32_checked_add": {"static": {"u32.add": 3, "u32.lt": 2, "select": 2}, "per_call": {"u32.add": 3, "u32.lt": 2, "select": 2}, "loops": []},
+    "u32_widening_add": {"static": {"u32.add": 2, "u32.lt": 1, "select": 1}, "per_call": {"u32.add": 2, "u32.lt": 1, "select": 1}, "loops": []},
+    "i32_checked_add": {"static": {"u32.xor": 4, "u32.and": 2, "u32.shr": 2, "u32.add": 5, "u32.eq": 2, "select": 2}, "per_call": {"u32.xor": 4, "u32.and": 2, "u32.shr": 2, "u32.add": 5, "u32.eq": 2, "select": 2}, "loops": []},
+    "i32_widening_add": {"static": {"u32.shr": 2, "u32.add": 4, "u32.mul": 2, "u32.lt": 1, "select": 1}, "per_call": {"u32.shr": 2, "u32.add": 4, "u32.mul": 2, "u32.lt": 1, "select": 1}, "loops": []},
+    "sign_cast_checked": {"static": {"u32.lt": 2, "select": 2}, "per_call": {"u32.lt": 2, "select": 2}, "loops": []},
+    "byte_checked_add": {"static": {"u32.and": 2, "u32.add": 1}, "per_call": {"u32.and": 2, "u32.add": 1}, "loops": []}
+  }
+}
