@@ -267,13 +267,13 @@ theorem fresh_of_eligible (he : q.outcome P = .eligible) (hr : r ∈ q.requireme
   exact ⟨hf, e, he', hs, hm, hs.1.2.1.1, hs.1.2.1.2.1⟩
 
 /-- An approval is current exactly when the assessment is eligible and the record approves
-it, bound to the same result, revision, destination, policy digest and evidence snapshot, by
-an authorized actor. -/
+it, bound to the same result, revision, destination, policy version and digest and evidence
+snapshot, by an authorized actor. -/
 theorem currentFor_iff {rec : AdmissionRecord} {a : Assessment} {auth : String → Bool} :
     rec.currentFor a auth = true ↔
       a.outcome = .eligible ∧ rec.decision = .approve ∧ rec.result = a.result ∧
         rec.revision = a.revision ∧ rec.destination = a.destination ∧
-        rec.policyDigest = a.policy.digest ∧ rec.evidenceSnapshot = a.evidenceSnapshot ∧
+        rec.policyVersion = a.policy.version ∧ rec.policyDigest = a.policy.digest ∧ rec.evidenceSnapshot = a.evidenceSnapshot ∧
         auth rec.actor = true := by
   simp [AdmissionRecord.currentFor, and_assoc]
 
@@ -284,13 +284,17 @@ theorem not_currentFor_of_revision {rec : AdmissionRecord} {a : Assessment}
   · rfl
   · exact absurd (currentFor_iff.mp hc).2.2.2.1 h
 
-/-- An approval under another policy version is stale. -/
+/-- An approval under another policy, of another version or digest, is stale. -/
 theorem not_currentFor_of_policy {rec : AdmissionRecord} {a : Assessment}
-    {auth : String → Bool} (h : rec.policyDigest ≠ a.policy.digest) :
+    {auth : String → Bool}
+    (h : rec.policyVersion ≠ a.policy.version ∨ rec.policyDigest ≠ a.policy.digest) :
     rec.currentFor a auth = false := by
   cases hc : rec.currentFor a auth
   · rfl
-  · exact absurd (currentFor_iff.mp hc).2.2.2.2.2.1 h
+  · have hp := (currentFor_iff.mp hc).2.2.2.2.2
+    rcases h with h | h
+    · exact absurd hp.1 h
+    · exact absurd hp.2.1 h
 
 /-- An approval of an assessment that is not eligible is never current. -/
 theorem not_currentFor_of_not_eligible {rec : AdmissionRecord} {a : Assessment}

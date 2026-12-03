@@ -37,7 +37,9 @@ Subcommands:
 
 A unit is a result that can be placed: the Lake package of an experiment
 (`<experiment>/package`) or a set of modules of one (`<experiment>/<name>`), listed in
-governance/units.json with the destinations it is assessed for. The dependency graph of a
+governance/units.json with the destinations it is assessed for. Those destinations are
+proposals of where to assess it, written by whoever added the unit; only the assessment of
+`assess` says whether a unit meets a destination, and only a maintainer decides one. The dependency graph of a
 set of modules starts from their imports and from the Lake requirements of the package that
 holds them, so its closure is never smaller than what that package requires.
 
@@ -47,7 +49,10 @@ boundaries):
   revision    `git rev-parse HEAD` of ROOT. Any tracked or untracked change to an input file
               (Lean, lakefile.toml, lake-manifest.json, Cargo.toml, Cargo.lock,
               tested-claims.txt, ci.json, governance/units.json) is a problem: the facts
-              would not describe the commit.
+              would not describe the commit. A changed Lake input (a Lean module,
+              lakefile.toml, lake-manifest.json) also makes the Lake package that holds it
+              incomplete, the package with the longest directory that contains it, so that
+              every closure through it is incomplete. The other inputs feed no closure.
   lakefile    Only the keys name, defaultTargets, require (name, path, git, rev), lean_lib
               (name) and lean_exe (name, root); any other key, or a lakefile.lean, is a
               problem, because it could add a dependency that this reading misses.
@@ -79,7 +84,10 @@ boundaries):
               fenced block ```placement-approval``` in the body; its actor is the author's
               login only when GitHub says the author is an owner, a member or a collaborator,
               and a review must be on the commit it approves. Whether the actor may approve is
-              decided by `assess` from --authorized.
+              decided by `assess` from --authorized. Not wired yet: on a pull request the
+              workflow's GITHUB_SHA, and so the revision read here, is the merge commit, not
+              the head that a review approves, so an approval bound to the head would never
+              be current; wiring approvals has to assess at the head or bind to the merge.
 """
 
 import json
@@ -115,17 +123,18 @@ INPUT_PATHSPECS = ["*.lean", "*lakefile.toml", "*lakefile.lean", "*lake-manifest
                    "*Cargo.toml", "*Cargo.lock", "*tested-claims.txt", "*ci.json",
                    "governance/units.json"]
 
-# The axioms a proof may use and still count as proven. Lean.ofReduceBool is the axiom of
-# native_decide and bv_decide; the project treats it as proven (docs/placement-policy.md).
-ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound", "Lean.ofReduceBool"}
+# The axioms a proof may use and still count as proven: Lean's three standard axioms.
+# Lean.ofReduceBool, the axiom of native_decide and bv_decide, trusts the compiler, so a
+# theorem that depends on it is not proven here, as the experiments' own checks treat it.
+ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 # The order of claim statuses (EvidentStd.Assurance.Status): proven is the top, refuted
 # the bottom, tested and assumed are incomparable, unknown is below both.
 STATUSES = ("proven", "tested", "assumed", "unknown", "refuted")
 CLOSURE_CRITERIA = {"evidentc-core": "core.dependency-closure",
                     "evident-std-core": "std.dependency-closure",
                     "shared-math": "math.dependency-closure"}
-APPROVAL_FIELDS = ("result", "revision", "destination", "policy-digest", "evidence-snapshot",
-                   "decision")
+APPROVAL_FIELDS = ("result", "revision", "destination", "policy-version", "policy-digest",
+                   "evidence-snapshot", "decision")
 TRUSTED_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 
@@ -221,20 +230,35 @@ class Repo:
         self.revision = git(self.root, "rev-parse", "HEAD").strip()
         dirty = git(self.root, "status", "--porcelain", "--untracked-files=all", "--",
                     *INPUT_PATHSPECS)
+        changed = []
         for line in dirty.splitlines():
             self.problem(f"{line[3:]}: changed from {self.revision[:12]} ({line[:2].strip()}); "
                          "the facts would not describe the commit")
+            changed.append(line[3:].split(" -> ")[-1])
         self.tracked = git(self.root, "ls-files").splitlines()
         self.packages = {}   # dir (relative, "" for the root) -> package
         self.edges = []
         self.cargo = []
         self.read_lake()
+        self.mark_changed(changed)
         self.read_imports()
         self.read_cargo()
         self.read_other_edges()
 
     def problem(self, message):
         self.problems.append(message)
+
+    def mark_changed(self, paths):
+        """A Lake package whose Lake inputs changed in the working tree is incomplete."""
+        for path in paths:
+            name = Path(path).name
+            if not (name.endswith(".lean") or name in ("lakefile.toml", "lake-manifest.json")):
+                continue
+            holders = [d for d in self.packages if d == "" or path.startswith(d + "/")]
+            if holders:
+                pkg = self.packages[max(holders, key=len)]
+                pkg["complete"] = False
+                pkg["changed"] = True
 
     # Lake
 
@@ -560,7 +584,7 @@ class Repo:
             "revision": self.revision,
             "packages": [{
                 "node": p["node"], "dir": p["dir"] or ".", "lake": p["lake"],
-                "complete": p["complete"],
+                "complete": p["complete"], "changed": p.get("changed", False),
                 "libs": [lib["name"] for lib in p["libs"]],
                 "exes": [e["name"] for e in p["exes"]],
                 "git": (p["manifest"] or {"git": []})["git"],
@@ -773,7 +797,8 @@ class Evidence:
 
     def axioms_status(self):
         """proven when every listed theorem depends only on ALLOWED_AXIOMS, unknown when one
-        depends on another axiom (sorryAx, for one); None when it cannot be read."""
+        depends on another axiom (sorryAx or Lean.ofReduceBool, for two); None when it cannot
+        be read or lists no theorem."""
         exp = self.unit["experiment"]
         axioms_lean = self.repo.root / "experiments" / exp / "Axioms.lean"
         if not axioms_lean.exists():
@@ -796,6 +821,9 @@ class Evidence:
             self.repo.problem(f"{exp}: axioms.txt reports other theorems than Axioms.lean")
             return None, "axiom reports do not match Axioms.lean"
         wanted = self.unit.get("theorems", printed)
+        if not wanted:
+            # No theorem is evidence of nothing, not a proof of everything.
+            return None, "no theorems"
         missing = [t for t in wanted if t not in report]
         if missing:
             self.repo.problem(f"unit {self.unit['unit']}: no axiom report for {', '.join(missing)}")
@@ -916,6 +944,9 @@ def parse_approvals(repo, path, revision):
                 repo.problem(f"{reference}: an approval block needs exactly "
                              + ", ".join(APPROVAL_FIELDS))
                 continue
+            if not re.fullmatch(r"[0-9]+", fields["policy-version"]):
+                repo.problem(f"{reference}: the policy version is not a natural number")
+                continue
             if item.get("author_association") not in TRUSTED_ASSOCIATIONS:
                 repo.problem(f"{reference}: the author is not an owner, member or collaborator")
                 continue
@@ -925,7 +956,9 @@ def parse_approvals(repo, path, revision):
                 continue
             approvals.append({
                 "result": fields["result"], "revision": {"commit": fields["revision"]},
-                "destination": fields["destination"], "policyDigest": fields["policy-digest"],
+                "destination": fields["destination"],
+                "policyVersion": int(fields["policy-version"]),
+                "policyDigest": fields["policy-digest"],
                 "evidenceSnapshot": fields["evidence-snapshot"],
                 "actor": (item.get("user") or {}).get("login", ""),
                 "decision": fields["decision"], "reference": reference,

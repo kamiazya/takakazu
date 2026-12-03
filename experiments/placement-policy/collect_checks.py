@@ -87,7 +87,8 @@ for p in problems:
     if not changed(p):
         fail(f"repository: problem: {p}")
 for pkg in facts["packages"]:
-    if not pkg["complete"]:
+    # A package with changed Lake inputs is incomplete by design; CI checks out clean.
+    if not pkg["complete"] and not pkg["changed"]:
         fail(f"repository: package {pkg['node']} is not read completely")
 units = json.loads((root / "governance" / "units.json").read_text())["units"]
 unit_experiments = {u["experiment"] for u in units}
@@ -342,8 +343,37 @@ with tempfile.TemporaryDirectory() as tmp:
         if verdict["verdict"] != "incomplete":
             fail(f"control stale manifest: {unit} → {dest} is {verdict['verdict']}, not "
                  "incomplete")
-    deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
-                 "experiments/alpha/Alpha.lean: changed from", commit_edits=False)
+    r = deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
+                     "experiments/alpha/Alpha.lean: changed from", commit_edits=False,
+                     package="alpha/package")
+    verdict, _ = closure(r, "alpha/package", "evidentc-core")
+    if verdict["verdict"] != "incomplete":
+        fail(f"control changed input: alpha/package → evidentc-core is {verdict['verdict']}, "
+             "not incomplete")
+    # A package that is read incompletely makes every closure through it incomplete, not
+    # only its own: here beta, which alpha requires.
+    r = deps_control("incomplete package required by another",
+                     {"experiments/beta/Beta.lean": "import Foo.Bar\n"},
+                     "imports Foo.Bar, of no known package", package="beta/package")
+    verdict, _ = closure(r, "alpha/package", "evidentc-core")
+    if verdict["verdict"] != "incomplete" or verdict["packages"] != ["beta/package"]:
+        fail(f"control incomplete package required by another: alpha/package → evidentc-core "
+             f"is {verdict['verdict']} {verdict['packages']}, not incomplete through beta")
+    # A git package reaches the inherited git packages of the manifest: an inherited
+    # package that shared-math does not allow makes the closure forbidden.
+    beta_manifest = json.loads(FILES["experiments/beta/lake-manifest.json"])
+    beta_manifest["packages"].append(
+        {"url": "https://example.invalid/extra", "type": "git", "subDir": None, "scope": "",
+         "rev": "4" * 40, "name": "extra", "manifestFile": "lake-manifest.json",
+         "inputRev": "main", "inherited": True, "configFile": "lakefile.toml"})
+    r = build(tmp, {"experiments/beta/lake-manifest.json": json.dumps(beta_manifest)})
+    verdict, problems = closure(r, "beta/package", "shared-math")
+    if problems or verdict["verdict"] != "forbidden" or verdict["packages"] != ["extra"]:
+        fail(f"control inherited git package: beta/package → shared-math is "
+             f"{verdict['verdict']} {verdict['packages']}, problems {problems}; mathlib "
+             "reaches the inherited package extra")
+    else:
+        print("caught: inherited git package reached through mathlib")
     r = deps_control("import of no known package",
                      {"experiments/alpha/Alpha/Core.lean": "import Foo.Bar\ntheorem Alpha.t : "
                       "1 = 1 := rfl\n"}, "imports Foo.Bar, of no known package",
@@ -393,6 +423,12 @@ with tempfile.TemporaryDirectory() as tmp:
         check=lambda c, _: None if c.get("common.semantic-assurance", {}).get("status") == "unknown"
         else f"common.semantic-assurance is {c.get('common.semantic-assurance')}")
     evidence_control(
+        "theorem that trusts Lean.ofReduceBool",
+        evidence(tmp, repo, axioms="'Alpha.t' depends on axioms: [propext, Lean.ofReduceBool]\n"),
+        None,
+        check=lambda c, _: None if c.get("common.semantic-assurance", {}).get("status") == "unknown"
+        else f"common.semantic-assurance is {c.get('common.semantic-assurance')}")
+    evidence_control(
         "missing axiom reports", evidence(tmp, repo, axioms="nothing\n"),
         "axioms.txt has 0 reports for 1",
         check=lambda c, _: None if "common.semantic-assurance" not in c
@@ -403,11 +439,31 @@ with tempfile.TemporaryDirectory() as tmp:
         check=lambda c, _: None if "model.conformance" not in c and "model.claim-scope" not in c
         else "model claims without a manifest")
 
+    # No theorem is no evidence: neither an Axioms.lean that prints nothing, nor a module
+    # unit that lists no theorem, proves anything.
+    for name, edits, unit, dest, axioms in (
+            ("Axioms.lean without theorems", {"experiments/alpha/Axioms.lean": "import Alpha\n"},
+             "alpha/package", "model-kernel", ""),
+            ("module unit without theorems", {"governance/units.json": json.dumps({
+                "schema": "takakazu.placement.units/1", "units": [
+                    {"unit": "alpha/core", "experiment": "alpha", "modules": ["Alpha.Core"],
+                     "theorems": [], "destinations": ["shared-math"], "scope": "nothing"}]})},
+             "alpha/core", "shared-math", None)):
+        r = build(tmp, edits)
+        req, _ = request(r, evidence(tmp, r, axioms=axioms, manifest=False), unit, dest)
+        if "common.semantic-assurance" in claims(req):
+            fail(f"control {name}: common.semantic-assurance is "
+                 f"{claims(req)['common.semantic-assurance']}")
+        else:
+            print(f"caught: {name}")
+    repo = build(tmp)
+
     # Approvals.
     def approval(association, commit_id=None):
         block = "\n".join(f"{k}: {v}" for k, v in (
             ("result", "alpha/core"), ("revision", head(repo)), ("destination", "shared-math"),
-            ("policy-digest", "x"), ("evidence-snapshot", "s"), ("decision", "approve")))
+            ("policy-version", "0"), ("policy-digest", "x"), ("evidence-snapshot", "s"),
+            ("decision", "approve")))
         item = {"body": f"```placement-approval\n{block}\n```",
                 "author_association": association, "user": {"login": "someone"},
                 "html_url": "https://example.invalid/review/1"}

@@ -153,13 +153,15 @@ def assess (P : Policy) : Assessment where
 end Request
 
 /-- An approval is current for an assessment when the assessment is eligible, the record
-approves, it is bound to the same result, revision, destination, policy digest and evidence
-snapshot, and its actor is authorized. A record that differs in any of them is stale. -/
+approves, it is bound to the same result, revision, destination, policy version and digest
+and evidence snapshot, and its actor is authorized. A record that differs in any of them is
+stale. -/
 def AdmissionRecord.currentFor (rec : AdmissionRecord) (a : Assessment)
     (authorized : String → Bool) : Bool :=
   a.outcome == .eligible && rec.decision == .approve && rec.result == a.result &&
     rec.revision == a.revision && rec.destination == a.destination &&
-    rec.policyDigest == a.policy.digest && rec.evidenceSnapshot == a.evidenceSnapshot &&
+    decide (rec.policyVersion = a.policy.version) && rec.policyDigest == a.policy.digest &&
+    rec.evidenceSnapshot == a.evidenceSnapshot &&
     authorized rec.actor
 
 end Governance

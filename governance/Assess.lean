@@ -145,14 +145,15 @@ def evidenceRef (j : Json) : Parse EvidenceRef := do
 
 def admissionRecord (j : Json) : Parse AdmissionRecord := do
   let w := "approval"
-  onlyKeys w j ["result", "revision", "destination", "policyDigest", "evidenceSnapshot",
-    "actor", "decision", "reference"]
+  onlyKeys w j ["result", "revision", "destination", "policyVersion", "policyDigest",
+    "evidenceSnapshot", "actor", "decision", "reference"]
   let reference ← strField w j "reference"
   let w := s!"approval {reference}"
   pure {
     result := ⟨← strField w j "result"⟩
     revision := ← revision s!"{w}.revision" (← field w j "revision")
     destination := ← destination w j "destination"
+    policyVersion := ← nat s!"{w}.policyVersion" (← field w j "policyVersion")
     policyDigest := ← strField w j "policyDigest"
     evidenceSnapshot := ← strField w j "evidenceSnapshot"
     actor := ← strField w j "actor"

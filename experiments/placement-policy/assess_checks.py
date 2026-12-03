@@ -296,6 +296,8 @@ control("evidence about a claim the policy does not know", unknown_claim,
         structural("does not know"))
 control("stale approval: another revision", stale_approval("revision", {"commit": "f" * 40}),
         approval(False))
+control("stale approval: another policy version", stale_approval("policyVersion", 1),
+        approval(False))
 control("stale approval: another policy digest", stale_approval("policyDigest", "sha256:0"),
         approval(False))
 control("stale approval: another evidence snapshot", stale_approval("evidenceSnapshot", "snapshot-0"),

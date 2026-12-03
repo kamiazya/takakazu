@@ -156,6 +156,7 @@
         "commit": "0123456789abcdef0123456789abcdef01234567"
       },
       "destination": "shared-math",
+      "policyVersion": 0,
       "policyDigest": "unpublished",
       "evidenceSnapshot": "snapshot-1",
       "actor": "maintainer",
