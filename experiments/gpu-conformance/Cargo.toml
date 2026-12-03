@@ -57,6 +57,9 @@ exact-sum = []
 # Builds the binary two_sum (src/bin/two_sum.rs), which compiles in the Rust functions that
 # experiments/two-sum generates into its out/ directory; run-two-sum.sh runs it.
 two-sum = []
+# Builds the binary float_float (src/bin/float_float.rs), which compiles in the Rust functions
+# that experiments/float-float generates into its out/ directory; run-float-float.sh runs it.
+float-float = []
 
 [[bin]]
 name = "rayleigh"
@@ -109,3 +112,7 @@ required-features = ["exact-sum"]
 [[bin]]
 name = "two_sum"
 required-features = ["two-sum"]
+
+[[bin]]
+name = "float_float"
+required-features = ["float-float"]
