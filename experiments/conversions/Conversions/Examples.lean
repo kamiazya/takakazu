@@ -108,7 +108,7 @@ theorem wgsl_spec_examples :
 
 /-! ## Fixed point -/
 
-/-- Q16.16 at the boundaries: the largest number, `2^15 - 2^-16`, rounds to `2^15` in `f32`;
+/-- Q15.16 at the boundaries: the largest number, `2^15 - 2^-16`, rounds to `2^15` in `f32`;
 `(2^24 + 1) * 2^-16` rounds to `256`; `-0.5` floors to `-1`; `2^15` in `f32` is out of range
 checked (its `x * 2^16` is `2^31`) and saturates to the largest word; `2^-16` and `-2^-16` are
 the smallest steps and `2^-17` truncates to `0`; the ends of `i16` widen to the ends of the
@@ -119,7 +119,7 @@ theorem fixed_boundaries :
     (f32ToFixChecked 0x47000000, f32ToFixSaturating 0x47000000) = (none, 2147483647) ∧
     (f32ToFix 0x37800000, f32ToFix 0xB7800000, f32ToFix 0x37000000) = (1, -1, 0) ∧
     fixOfI16 0x8000 = 0x80000000 ∧ fixOfI16 0x7FFF = 0x7FFF0000 ∧
-    fixOfQ8_8 0x8000 = 0xFF800000 := by
+    fixOfQ7_8 0x8000 = 0xFF800000 := by
   decide +kernel
 
 /-! ## Bitcasts -/
@@ -175,7 +175,7 @@ theorem rust_not_wgsl :
     wgslToI32 0x7FC00000 = none := by
   decide +kernel
 
-/-- **Floor is not truncation**: `-0.5` in Q16.16 floors to `-1` (`r >> 16`) and truncates to `0`
+/-- **Floor is not truncation**: `-0.5` in Q15.16 floors to `-1` (`r >> 16`) and truncates to `0`
 (`r / 65536` in Rust, `Int.tdiv`). -/
 theorem floor_not_trunc : fixFloor 0xFFFF8000 = -1 ∧ Int.tdiv (0xFFFF8000 : BitVec 32).toInt 65536 = 0 := by
   decide +kernel

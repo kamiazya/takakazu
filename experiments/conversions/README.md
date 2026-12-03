@@ -10,8 +10,8 @@ The Lean package `Conversions` depends on Lean core, the shared evidentc library
 
 | Kind | Predicate | Promise | Examples here |
 |---|---|---|---|
-| exact | `IsExact` | the result has the value of the input, on every input | zero and sign extension; `i16` and Q8.8 to Q16.16 |
-| rounded | `IsRounded` | on a stated domain, the result is within a stated error | integer to `f32`; `f32` to integer (toward zero); Q16.16 to `f32` and back |
+| exact | `IsExact` | the result has the value of the input, on every input | zero and sign extension; `i16` and Q7.8 to Q15.16 |
+| rounded | `IsRounded` | on a stated domain, the result is within a stated error | integer to `f32`; `f32` to integer (toward zero); Q15.16 to `f32` and back |
 | checked | `IsChecked` | `some (g x)` on a stated domain, `none` outside it, for a total exact or rounded `g` | `try_from`; `f32` to `i32` with `none` for NaN, infinities and out of range |
 | bitcast | `IsBitcast` | the bits are kept and there is a two-sided inverse; no value is promised | `f32::to_bits`, `bitcast<u32>`; `u32` and `i32` of the same word |
 
@@ -32,7 +32,7 @@ WGSL lets an inexact conversion take either neighbour, and different instances m
 
 **Bitcasts** (`Conversions/Bitcast.lean`). The model carries an `f32` as its bits, so the bitcasts to and from `u32` keep every pattern and are inverse to each other by definition (`f32_bitcast`); what that means for a target is an assumption (below). A bitcast keeps no value: the word `1` is `1` as `u32` and `2^-149` as `f32` (`bitcast_not_value`), `+0` and `-0` are equal values with different bits, and a NaN has equal bits and is not equal to itself (`feq_not_bits`). The `u32`–`i32` bitcast keeps the value exactly below `2^31` (`u32_i32_bitcast_value`).
 
-**Fixed point** (`Conversions/Fixed.lean`). Q16.16 is an `i32` word `r` of value `r / 2^16`, defined here for the conversions only. `i16` and Q8.8 to Q16.16 are exact (`fixOfI16_exact`, `fixOfQ8_8_exact`); `r >> 16` is the floor, within one unit, in the range of `i16` (`fixFloor_spec`); Q16.16 to `f32` is within `2^-24` relative and exact exactly when `|r|` fits in 24 bits (`fixToF32_spec`); `f32` to Q16.16 truncates `x · 2^16`, within `2^-16`, with a checked form (`f32ToFix_rounded`, `f32ToFixChecked_isChecked`). A Q16.16 number or an `i32` whose magnitude fits in 24 bits survives the round trip through `f32` (`fix_roundtrip`, `i32_roundtrip`).
+**Fixed point** (`Conversions/Fixed.lean`). Q15.16 is an `i32` word `r` of value `r / 2^16`, defined here for the conversions only. The names follow `experiments/fixed-point`, which does not count the sign bit: Q15.16 is its `FixedPoint.Format` signed, of width 32 with 16 fractional bits, and Q7.8 the one of width 16 with 8. That experiment proves arithmetic and rescaling between fixed-point formats on `Int` (`FixedPoint.rescale`, `rescale_widen`), but has no conversion to or from binary32, and importing it would add a second Lake path dependency on another experiment; so this file does not reuse it, and no theorem relates the conversions here to `FixedPoint.rescale`. `i16` and Q7.8 to Q15.16 are exact (`fixOfI16_exact`, `fixOfQ7_8_exact`); `r >> 16` is the floor, within one unit, in the range of `i16` (`fixFloor_spec`); Q15.16 to `f32` is within `2^-24` relative and exact exactly when `|r|` fits in 24 bits (`fixToF32_spec`); `f32` to Q15.16 truncates `x · 2^16`, within `2^-16`, with a checked form (`f32ToFix_rounded`, `f32ToFixChecked_isChecked`). A Q15.16 number or an `i32` whose magnitude fits in 24 bits survives the round trip through `f32` (`fix_roundtrip`, `i32_roundtrip`).
 
 **Boundary values** (`Conversions/Examples.lean`, every statement decided by the kernel with `decide +kernel`):
 
@@ -110,7 +110,7 @@ Each tested claim states its counts and versions, and `check.sh` verifies them a
 ## Not proven
 
 - **The targets.** That rustc's `as` and a WGSL implementation compute the modelled conversions is assumed, and tested on finitely many inputs (Rust on x86_64, one lavapipe driver). No theorem is about the Rust or WGSL prototypes.
-- **Other types and formats.** `f16`, `f64`, `u64` and `i64`, fixed-point formats other than Q16.16 and Q8.8, and fixed-point arithmetic.
+- **Other types and formats.** `f16`, `f64`, `u64` and `i64`, fixed-point formats other than Q15.16 and Q7.8 here (rescaling between any two formats and fixed-point arithmetic are in `experiments/fixed-point`, which this experiment does not import; no theorem connects the two).
 - **Other rounding.** Integer to `f32` under directed rounding is modelled only as the choices of `magDir` (proven within one ulp, not per direction); `f32` to integer other than toward zero; the inexact flag of IEEE 754's convertToIntegerExact.
 - **The IR.** The evidentc IR has only `u32` to `f32` and `f32` to `u32`; it is not extended, and `toU32_agrees` only relates the latter to the models here.
 

@@ -54,7 +54,7 @@ import Conversions
 #print axioms Conversions.feq_not_bits
 #print axioms Conversions.u32_i32_bitcast_value
 #print axioms Conversions.fixOfI16_exact
-#print axioms Conversions.fixOfQ8_8_exact
+#print axioms Conversions.fixOfQ7_8_exact
 #print axioms Conversions.fixFloor_spec
 #print axioms Conversions.fixFloor_rounded
 #print axioms Conversions.fixToF32_spec

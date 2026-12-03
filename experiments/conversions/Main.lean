@@ -58,7 +58,7 @@ def fns : List (String × (BitVec 32 → Option Int)) := [
   ("f32_to_u32_wgsl", fun x => (wgslToU32 x).map fun v => (v : Int)),
   ("f32_bits_roundtrip", fun w => some (f32ToBits (f32FromBits w)).toNat),
   ("i16_to_fix", fun w => some (fixOfI16 (w.setWidth 16)).toInt),
-  ("q8_8_to_fix", fun w => some (fixOfQ8_8 (w.setWidth 16)).toInt),
+  ("q7_8_to_fix", fun w => some (fixOfQ7_8 (w.setWidth 16)).toInt),
   ("fix_floor", fun r => some (fixFloor r)),
   ("fix_to_f32", fun r => some (fixToF32 r).toNat),
   ("f32_to_fix_checked", f32ToFixChecked),
@@ -67,7 +67,7 @@ def fns : List (String × (BitVec 32 → Option Int)) := [
 /-- Boundary words: the ends of `u8`, `i8`, `u16`, `i16`, `u32` and `i32` and their neighbours,
 `2^24` and its neighbours, and binary32 patterns: both zeros, the smallest and largest
 subnormals, the smallest normal, `±0.5`, `±1`, values just below `1` and `2`, `±3.9`, the steps
-`±2^-16` and `2^-17` of Q16.16, `2^15` and its neighbours, `2^24`, `2^31` and `2^32` and their
+`±2^-16` and `2^-17` of Q15.16, `2^15` and its neighbours, `2^24`, `2^31` and `2^32` and their
 neighbours, `±1e20`, the largest finite values, both infinities, signalling and quiet NaNs and
 NaNs with every payload bit set, of both signs. -/
 def edges : List (BitVec 32) :=
@@ -97,7 +97,7 @@ def generatedCount : Nat := 3072
 /-- Pseudo-random words from a SplitMix64 sequence with a fixed seed (used only to spread the
 inputs): two in three are the low 32 bits of a draw; one in three is a binary32 pattern with a
 random sign and significand and a biased exponent in `[123, 162]` (magnitudes from `2^-4` to
-below `2^36`, where the conversions to integers and to Q16.16 change behaviour). -/
+below `2^36`, where the conversions to integers and to Q15.16 change behaviour). -/
 def generated : List (BitVec 32) :=
   let rec go : Nat → Nat → List (BitVec 32)
     | 0, _ => []
@@ -171,7 +171,7 @@ example := @bitcast_not_value
 example := @feq_not_bits
 example := @u32_i32_bitcast_value
 example := @fixOfI16_exact
-example := @fixOfQ8_8_exact
+example := @fixOfQ7_8_exact
 example := @fixFloor_spec
 example := @fixFloor_rounded
 example := @fixToF32_spec
@@ -221,14 +221,14 @@ def claims : List Claim := [
     "in the models of Rust's as (Conversions.rustAsI32, rustAsU32: NaN gives 0, out of range and the infinities saturate) and of WGSL's i32(x), u32(x) (Conversions.wgslToI32, wgslToU32: clamp to the integers of the type that are binary32 values, then truncate; no value for a NaN or an infinity), both give the truncation wherever the checked conversion succeeds, because every binary32 value below 2^31 (2^32) truncates to at most 2^31 - 128 (2^32 - 256). Above the range Rust gives 2^31 - 1 (2^32 - 1) and WGSL 2^31 - 128 (2^32 - 256). Evidentc.Binary32.toU32, the IR's conversion, agrees with both models wherever it has a value"⟩,
   ⟨"bitcast", .proven, "Conversions.f32_bitcast (rfl in the model), Conversions.bitcast_not_value, Conversions.feq_not_bits (decide +kernel), Conversions.u32_i32_bitcast_value",
     "the bitcasts between f32 and u32 keep the bits of every pattern (both zeros, subnormals, infinities, every NaN payload) and are inverse to each other; in this model, which carries an f32 as its bits, this holds by definition, and what it says about a target is the assumption bitcast_bits. A bitcast keeps no value: the word 1 is 1 as u32 and 2^-149 as f32, so the bitcast is not exact for these readings; +0 and -0 are equal values (IEEE 754 § 5.11) with different bits, and a NaN has equal bits and is not equal to itself. The u32-i32 bitcast keeps the value exactly below 2^31"⟩,
-  ⟨"fixed_point", .proven, "Conversions.fixOfI16_exact, Conversions.fixOfQ8_8_exact, Conversions.fixFloor_spec, Conversions.fixFloor_rounded, Conversions.fixToF32_spec, Conversions.fixToF32_rounded, Conversions.f32ToFix_rounded, Conversions.f32ToFixChecked_isChecked, Conversions.truncScaled_of_exact, Conversions.fix_roundtrip, Conversions.i32_roundtrip",
-    "for Q16.16 (an i32 word r of value r / 2^16, defined in this experiment): i16 and Q8.8 to Q16.16 are exact; Q16.16 to an integer by r >> 16 is the floor, within one unit, and in the range of i16; Q16.16 to f32 (round to nearest, ties to even) is within the relative error 2^-24 and exact exactly when |r| fits in 24 bits; f32 to Q16.16 truncates x * 2^16 toward zero, within 2^-16, and its checked form is none exactly on NaN, the infinities and out of the i32 range. A Q16.16 number, and an i32, whose magnitude fits in 24 bits comes back unchanged through f32"⟩,
+  ⟨"fixed_point", .proven, "Conversions.fixOfI16_exact, Conversions.fixOfQ7_8_exact, Conversions.fixFloor_spec, Conversions.fixFloor_rounded, Conversions.fixToF32_spec, Conversions.fixToF32_rounded, Conversions.f32ToFix_rounded, Conversions.f32ToFixChecked_isChecked, Conversions.truncScaled_of_exact, Conversions.fix_roundtrip, Conversions.i32_roundtrip",
+    "for Q15.16 (an i32 word r of value r / 2^16, defined in this experiment): i16 and Q7.8 to Q15.16 are exact; Q15.16 to an integer by r >> 16 is the floor, within one unit, and in the range of i16; Q15.16 to f32 (round to nearest, ties to even) is within the relative error 2^-24 and exact exactly when |r| fits in 24 bits; f32 to Q15.16 truncates x * 2^16 toward zero, within 2^-16, and its checked form is none exactly on NaN, the infinities and out of the i32 range. A Q15.16 number, and an i32, whose magnitude fits in 24 bits comes back unchanged through f32"⟩,
   ⟨"boundary_values", .proven, "Conversions.ofU32_boundaries, Conversions.ofI32_boundaries, Conversions.toI32_boundaries, Conversions.toI32_exceptional, Conversions.toU32_boundaries, Conversions.fixed_boundaries, Conversions.bitcast_boundaries (decide +kernel)",
-    "the values at the boundaries, decided by the kernel: u32 2^24 + 1 to f32 is 2^24, 2^24 + 3 is 2^24 + 4, 2^32 - 128 and u32::MAX are 2^32; i32 2^31 - 1 to f32 is 2^31 and -2^31 is exact; f32 2^31 to i32 is 2^31 - 1 in Rust, 2^31 - 128 in WGSL and none checked, -2^31 is exact in all three, -2^31 - 256 saturates; -0, ±2^-149 and -0.99999994 give 0; every NaN tested (quiet, signalling, all payload bits set) gives 0 in Rust and no value in WGSL and checked; ±∞ saturate in Rust; f32 2^32 to u32 is u32::MAX in Rust and 2^32 - 256 in WGSL; -1.0 to u32 is none checked and 0 otherwise; the Q16.16 and bitcast boundaries of Conversions.Examples"⟩,
+    "the values at the boundaries, decided by the kernel: u32 2^24 + 1 to f32 is 2^24, 2^24 + 3 is 2^24 + 4, 2^32 - 128 and u32::MAX are 2^32; i32 2^31 - 1 to f32 is 2^31 and -2^31 is exact; f32 2^31 to i32 is 2^31 - 1 in Rust, 2^31 - 128 in WGSL and none checked, -2^31 is exact in all three, -2^31 - 256 saturates; -0, ±2^-149 and -0.99999994 give 0; every NaN tested (quiet, signalling, all payload bits set) gives 0 in Rust and no value in WGSL and checked; ±∞ saturate in Rust; f32 2^32 to u32 is u32::MAX in Rust and 2^32 - 256 in WGSL; -1.0 to u32 is none checked and 0 otherwise; the Q15.16 and bitcast boundaries of Conversions.Examples"⟩,
   ⟨"wgsl_model_matches_spec_examples", .proven, "Conversions.wgsl_spec_examples (decide +kernel)",
     "the WGSL model gives the six values of the examples in WGSL § 15.7.6 (3.9f, -1f and 1e20f to u32; -3.9f, 1e20f and -1e20f to i32) on the binary32 values of those literals, which are the round-to-nearest values of the decimals (Evidentc.Binary32.ofDecimal). This checks the model against the specification's own examples, not against an implementation"⟩,
   ⟨"negative_controls", .proven, "Conversions.narrowing_not_exact, Conversions.zeroExtend_i16_wrong, Conversions.rounding_modes_differ, Conversions.saturating_not_wrapping, Conversions.rust_not_wgsl, Conversions.floor_not_trunc, Conversions.bitcast_not_convert, Conversions.bitcast_not_value (decide +kernel)",
-    "keeping 16 bits of a u32 is not exact (0x10000 becomes 0), and zero extension of the i16 -1 gives 65535; rounding toward zero and ties to even both give 2^24 for 2^24 + 1 (a tie), ties away from zero gives 2^24 + 2, and at 2^24 + 3 toward zero gives 2^24 + 2 where ties to even gives 2^24 + 4; saturating is not wrapping (70000 to u16 is 65535 and 4464; f32 2^31 to i32 is 2^31 - 1 and, wrapped, -2^31; -40000 to i16 is -32768 and 25536); Rust's as differs from WGSL at 2^31 and 2^32; floor (r >> 16) of the Q16.16 -0.5 is -1 and truncation 0; u32 1 converted is 1.0 and bitcast is 2^-149"⟩,
+    "keeping 16 bits of a u32 is not exact (0x10000 becomes 0), and zero extension of the i16 -1 gives 65535; rounding toward zero and ties to even both give 2^24 for 2^24 + 1 (a tie), ties away from zero gives 2^24 + 2, and at 2^24 + 3 toward zero gives 2^24 + 2 where ties to even gives 2^24 + 4; saturating is not wrapping (70000 to u16 is 65535 and 4464; f32 2^31 to i32 is 2^31 - 1 and, wrapped, -2^31; -40000 to i16 is -32768 and 25536); Rust's as differs from WGSL at 2^31 and 2^32; floor (r >> 16) of the Q15.16 -0.5 is -1 and truncation 0; u32 1 converted is 1.0 and bitcast is 2^-149"⟩,
   ⟨"rust_as_semantics", .assumed, "the Rust reference (Rust 1.97.1), Type cast expressions, Numeric cast (int to int: truncation, sign extension, zero extension; int to float: round to nearest, ties to even; float to int: round toward zero, NaN to 0, saturation including the infinities); the documentation of TryFrom for the integer types, i32::clamp and the arithmetic shift >> of i32, f32::to_bits and f32::from_bits",
     "the Lean models of Rust's conversions (BitVec.setWidth and BitVec.signExtend for as between integers, Evidentc.Binary32.ofU32 and Conversions.ofI32 for as f32, Conversions.rustAsI32, rustAsU32 and f32ToFixSaturating for as i32 and as u32) are what rustc's as computes; the prototype compares them on the vectors (prototype_matches_vectors), which is a test on finitely many inputs. f32ToFixSaturating also assumes that x * 65536.0 is exact or overflows to an infinity of the sign of x"⟩,
   ⟨"wgsl_conversion_semantics", .assumed, s!"{wgslSpec}: § 15.7.6 Floating Point Conversion, § 15.7.2 Differences from IEEE-754 (the Finite Math Assumption, flushing to zero), § 17.1.2.4 f32, § 17.1.2.5 i32, § 17.1.2.16 u32, § 17.2.1 bitcast",
@@ -242,7 +242,7 @@ def claims : List Claim := [
   ⟨"prototype_matches_vectors", .tested, "prototype/conversions.rs (hand-written, not generated) through vectors_cpu.rs, with rustc 1.97.1 on x86_64 Linux",
     s!"the prototype, written with Rust's as, try_from, clamp, >> and f32::to_bits/from_bits, gives the output of every one of the {vectorCount} vector lines (0 mismatched). This tests the assumption rust_as_semantics on these inputs, including every boundary value of boundary_values"⟩,
   ⟨"prototype_mutants", .tested, "check.sh: mutated copies of prototype/conversions.rs, each compiled with rustc 1.97.1 on x86_64 Linux and run through vectors_cpu.rs",
-    "9 mutated copies each fail vectors_cpu.rs: f32 to i32 through i64 (wrapping instead of saturating), the checked upper bound with <= instead of <, i16 to i32 by zero extension, u16 saturation by masking (wrapping), u32 to f32 rounded toward zero, WGSL's clamp at 2^31 - 1 instead of 2^31 - 128, the Q16.16 floor by / instead of >>, the f32 bitcast through an addition of 0.0, and i32 to f32 through u32"⟩,
+    "9 mutated copies each fail vectors_cpu.rs: f32 to i32 through i64 (wrapping instead of saturating), the checked upper bound with <= instead of <, i16 to i32 by zero extension, u16 saturation by masking (wrapping), u32 to f32 rounded toward zero, WGSL's clamp at 2^31 - 1 instead of 2^31 - 128, the Q15.16 floor by / instead of >>, the f32 bitcast through an addition of 0.0, and i32 to f32 through u32"⟩,
   ⟨"gpu_conversions_lavapipe", .tested, "experiments/gpu-conformance/run-conversions.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/conversions.json (run of 2026-12-03): prototype/conversions.wgsl (hand-written, not generated) against prototype/conversions.rs",
     "on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against prototype/conversions.rs compiled by rustc 1.97.1 (release profile) on x86_64 Linux: on 3145 vector words and 4194304 pseudo-random words, the six WGSL functions (i32(x) and u32(x) of an f32, f32(n) of a u32 and an i32, the f32 bitcast round trip, the signed extractBits of 16 bits) gave 0 mismatched words where WGSL determines the value; the integer to f32 conversions gave round to nearest, ties to even, on every word (0, 0, 0 and 0 other neighbours), and the bitcast round trip kept every bit, subnormals and NaN payloads included (0 and 0 differences). An observation of one driver on these inputs; WGSL allows the other neighbour, flushing and indeterminate values, and no theorem is about the WGSL code"⟩,
   ⟨"gpu_out_of_range_lavapipe", .tested, "experiments/gpu-conformance/run-conversions.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/conversions.json (run of 2026-12-03), same driver and inputs as gpu_conversions_lavapipe",
@@ -250,12 +250,12 @@ def claims : List Claim := [
   ⟨"prototype_proven", .unknown, "none: prototype/conversions.rs is written by hand, not lowered from the model",
     "no theorem is about the Rust code; it is checked only by the tests above"⟩,
   ⟨"not_covered", .unknown, "none",
-    "not proven or not attempted: f16, f64, u64 and i64 and conversions through them; fixed-point formats other than Q16.16 and Q8.8, and fixed-point arithmetic; conversions under a rounding direction other than those named; the inexact flag of IEEE 754; conversion of decimal text other than the literals of wgsl_spec_examples; the behaviour of WGSL implementations other than the one lavapipe run of gpu_conversions_lavapipe (the WGSL statements are about a model of the specification); the IR of evidentc, which has u32 to f32 and f32 to u32 only, is not extended"⟩
+    "not proven or not attempted: f16, f64, u64 and i64 and conversions through them; fixed-point formats other than Q15.16 and Q7.8 (rescaling and fixed-point arithmetic are in experiments/fixed-point, not imported here, and no theorem connects the two); conversions under a rounding direction other than those named; the inexact flag of IEEE 754; conversion of decimal text other than the literals of wgsl_spec_examples; the behaviour of WGSL implementations other than the one lavapipe run of gpu_conversions_lavapipe (the WGSL statements are about a model of the specification); the IR of evidentc, which has u32 to f32 and f32 to u32 only, is not extended"⟩
 ]
 
 def manifest : String :=
   Json.objectLines 0 [
-    ("model", Json.str "exact, rounded, checked and bitcast conversions between fixed-width integers, binary32 and the fixed-point format Q16.16, with the conversions of Rust's as, of the WGSL specification and of IEEE 754 convertToIntegerTowardZero kept apart"),
+    ("model", Json.str "exact, rounded, checked and bitcast conversions between fixed-width integers, binary32 and the fixed-point format Q15.16, with the conversions of Rust's as, of the WGSL specification and of IEEE 754 convertToIntegerTowardZero kept apart"),
     ("claims", claimsJson 1 claims)]
 
 def main (args : List String) : IO UInt32 := do

@@ -34,7 +34,7 @@ fn eval(name: &str, w: u32) -> Option<Option<u32>> {
         "f32_to_u32_wgsl" => Some(f32_to_u32_wgsl(w)),
         "f32_bits_roundtrip" => some(f32_bits_roundtrip(w)),
         "i16_to_fix" => some(i16_to_fix(w)),
-        "q8_8_to_fix" => some(q8_8_to_fix(w)),
+        "q7_8_to_fix" => some(q7_8_to_fix(w)),
         "fix_floor" => some(fix_floor(w)),
         "fix_to_f32" => some(fix_to_f32(w)),
         "f32_to_fix_checked" => Some(f32_to_fix_checked(w)),

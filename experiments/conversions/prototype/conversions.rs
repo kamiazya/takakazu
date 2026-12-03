@@ -1,4 +1,4 @@
-//! Conversions between fixed-width integers, f32 and the fixed-point format Q16.16, written by
+//! Conversions between fixed-width integers, f32 and the fixed-point format Q15.16, written by
 //! hand with Rust's own operators (`as`, `TryFrom`, `clamp`, `>>`, `f32::to_bits` and
 //! `f32::from_bits`). Not generated from the model and not proven: vectors_cpu.rs compares
 //! every function with the vectors that experiments/conversions generates from its Lean
@@ -7,7 +7,7 @@
 //! Every function takes a 32-bit word and returns a 32-bit word (an f32 as its bits, an i32 or
 //! i16 as its two's complement bits sign-extended to 32, a u16 or u8 zero-extended), or `None`
 //! where a checked conversion fails or the WGSL model has no value. Functions whose input is
-//! narrower than 32 bits read the low bits of the word. A Q16.16 number is an i32 word `r` of
+//! narrower than 32 bits read the low bits of the word. A Q15.16 number is an i32 word `r` of
 //! value `r / 2^16`.
 
 /// u8 to u32, zero extension (exact).
@@ -142,27 +142,27 @@ pub fn f32_bits_roundtrip(w: u32) -> u32 {
     f32::from_bits(w).to_bits()
 }
 
-/// i16 (the low 16 bits) to Q16.16.
+/// i16 (the low 16 bits) to Q15.16.
 pub fn i16_to_fix(w: u32) -> u32 {
     (i32::from(w as u16 as i16) << 16) as u32
 }
 
-/// Q8.8 (the low 16 bits, an i16 of value q / 2^8) to Q16.16.
-pub fn q8_8_to_fix(w: u32) -> u32 {
+/// Q7.8 (the low 16 bits, an i16 of value q / 2^8) to Q15.16.
+pub fn q7_8_to_fix(w: u32) -> u32 {
     (i32::from(w as u16 as i16) << 8) as u32
 }
 
-/// Q16.16 to an integer, toward negative infinity (arithmetic shift).
+/// Q15.16 to an integer, toward negative infinity (arithmetic shift).
 pub fn fix_floor(w: u32) -> u32 {
     ((w as i32) >> 16) as u32
 }
 
-/// Q16.16 to f32: the i32 rounded to f32 (ties to even), times 2^-16 (exact).
+/// Q15.16 to f32: the i32 rounded to f32 (ties to even), times 2^-16 (exact).
 pub fn fix_to_f32(w: u32) -> u32 {
     ((w as i32) as f32 * (1.0 / 65536.0)).to_bits()
 }
 
-/// f32 to Q16.16, checked: `x * 2^16` truncated, `None` for a NaN, an infinity or out of range.
+/// f32 to Q15.16, checked: `x * 2^16` truncated, `None` for a NaN, an infinity or out of range.
 pub fn f32_to_fix_checked(w: u32) -> Option<u32> {
     let y = f32::from_bits(w) * 65536.0;
     if y >= -2147483648.0 && y < 2147483648.0 {
@@ -172,7 +172,7 @@ pub fn f32_to_fix_checked(w: u32) -> Option<u32> {
     }
 }
 
-/// f32 to Q16.16, saturating (Rust's `as` on `x * 2^16`).
+/// f32 to Q15.16, saturating (Rust's `as` on `x * 2^16`).
 pub fn f32_to_fix_saturating(w: u32) -> u32 {
     (f32::from_bits(w) * 65536.0) as i32 as u32
 }

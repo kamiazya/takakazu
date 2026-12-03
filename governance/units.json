@@ -335,6 +335,14 @@
     "model-kernel"
    ],
    "scope": "binary fixed-point formats, roundings and overflow policies, and a format derived from a range and a tolerance for a linear filter, with generated Rust and WESL kernels, Lean v4.19.0"
+  },
+  {
+   "unit": "conversions/package",
+   "experiment": "conversions",
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "exact, rounded, checked and bitcast conversions between fixed-width integers, binary32 and fixed point, with the conversions of Rust's as and of WGSL, Lean v4.19.0"
   }
  ]
 }

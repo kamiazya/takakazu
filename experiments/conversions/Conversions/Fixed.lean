@@ -2,23 +2,30 @@ import Conversions.ToFloat
 import Conversions.FloatInt
 
 /-!
-# A fixed-point format: Q16.16
+# A fixed-point format: Q15.16
 
-A minimal fixed-point format, defined here for the conversions only (no arithmetic): a Q16.16
+A minimal fixed-point format, defined here for the conversions only (no arithmetic): a Q15.16
 number is an `i32` word `r`, whose value is `r.toInt / 2^16`. It is read in units of `2^-16`
 (`r.toInt`), or in units of `2^-149` (`r.toInt * 2^133`) when it is compared with binary32.
+The names follow `experiments/fixed-point`, which does not count the sign bit: Q15.16 is its
+`FixedPoint.Format` signed, of width 32 with 16 fractional bits, and Q7.8 the one of width 16
+with 8. That experiment's `FixedPoint.rescale` (with `rescale_widen`) covers conversions between
+fixed-point formats on `Int`; it has no conversion to or from binary32, and importing it would
+add a second Lake path dependency on another experiment, so this file does not use it. The
+conversions between integers and Q15.16 here are stated on `BitVec` words and proven directly;
+no theorem relates them to `FixedPoint.rescale` (not proven).
 
-* Widening to Q16.16 is exact: an `i16` integer `n` is the word `n * 2^16` (`fixOfI16_exact`), a
-  Q8.8 number (an `i16` word `q`, value `q / 2^8`) is the word `q * 2^8` (`fixOfQ8_8_exact`).
-* Q16.16 to an integer, `r >> 16` (arithmetic shift), rounds toward negative infinity, within one
+* Widening to Q15.16 is exact: an `i16` integer `n` is the word `n * 2^16` (`fixOfI16_exact`), a
+  Q7.8 number (an `i16` word `q`, value `q / 2^8`) is the word `q * 2^8` (`fixOfQ7_8_exact`).
+* Q15.16 to an integer, `r >> 16` (arithmetic shift), rounds toward negative infinity, within one
   unit, and always fits in `i16` (`fixFloor_spec`, `fixFloor_rounded`).
-* Q16.16 to binary32 is rounded with the relative error `2^-24`, and exact exactly when `|r|`
+* Q15.16 to binary32 is rounded with the relative error `2^-24`, and exact exactly when `|r|`
   fits in 24 bits (`fixToF32_spec`, `fixToF32_rounded`); this is Rust's `r as f32 * 2^-16`, whose
   multiplication by a power of two is exact (an assumption of the prototype, tested, not proven).
-* Binary32 to Q16.16 truncates `x * 2^16` toward zero (`truncScaled 133`), within `2^-16`
+* Binary32 to Q15.16 truncates `x * 2^16` toward zero (`truncScaled 133`), within `2^-16`
   (`f32ToFix_rounded`); the checked form fails on NaN, the infinities and out of range
   (`f32ToFixChecked_isChecked`); Rust's `(x * 65536.0) as i32` is the saturating form.
-* A Q16.16 number that fits in 24 bits survives the round trip through binary32
+* A Q15.16 number that fits in 24 bits survives the round trip through binary32
   (`fix_roundtrip`), and so does an `i32` (`i32_roundtrip`).
 -/
 
@@ -28,13 +35,13 @@ namespace Conversions
 
 open Evidentc.Binary32 OverflowPolicy
 
-/-- `i16` to Q16.16: the word `n * 2^16`. -/
+/-- `i16` to Q15.16: the word `n * 2^16`. -/
 def fixOfI16 (n : BitVec 16) : BitVec 32 := BitVec.ofInt 32 (n.toInt * 2 ^ 16)
 
-/-- Q8.8 (an `i16` word, value `q / 2^8`) to Q16.16: the word `q * 2^8`. -/
-def fixOfQ8_8 (q : BitVec 16) : BitVec 32 := BitVec.ofInt 32 (q.toInt * 2 ^ 8)
+/-- Q7.8 (an `i16` word, value `q / 2^8`) to Q15.16: the word `q * 2^8`. -/
+def fixOfQ7_8 (q : BitVec 16) : BitVec 32 := BitVec.ofInt 32 (q.toInt * 2 ^ 8)
 
-/-- **`i16` to Q16.16 is exact** (values in units of `2^-16`). -/
+/-- **`i16` to Q15.16 is exact** (values in units of `2^-16`). -/
 theorem fixOfI16_exact :
     IsExact (fun n : BitVec 16 => n.toInt * 2 ^ 16) (fun r : BitVec 32 => r.toInt) fixOfI16 := by
   intro n
@@ -45,9 +52,9 @@ theorem fixOfI16_exact :
   apply Int.bmod_eq_self_of_le <;> simp only [Nat.reducePow, Nat.reduceSub, Int.reducePow] at * <;>
     omega
 
-/-- **Q8.8 to Q16.16 is exact** (values in units of `2^-16`). -/
-theorem fixOfQ8_8_exact :
-    IsExact (fun q : BitVec 16 => q.toInt * 2 ^ 8) (fun r : BitVec 32 => r.toInt) fixOfQ8_8 := by
+/-- **Q7.8 to Q15.16 is exact** (values in units of `2^-16`). -/
+theorem fixOfQ7_8_exact :
+    IsExact (fun q : BitVec 16 => q.toInt * 2 ^ 8) (fun r : BitVec 32 => r.toInt) fixOfQ7_8 := by
   intro q
   have h1 := BitVec.le_toInt q
   have h2 := BitVec.toInt_lt (x := q)
@@ -56,7 +63,7 @@ theorem fixOfQ8_8_exact :
   apply Int.bmod_eq_self_of_le <;> simp only [Nat.reducePow, Nat.reduceSub, Int.reducePow] at * <;>
     omega
 
-/-- Q16.16 to an integer, rounding toward negative infinity (Rust's `r >> 16` on `i32`). -/
+/-- Q15.16 to an integer, rounding toward negative infinity (Rust's `r >> 16` on `i32`). -/
 def fixFloor (r : BitVec 32) : Int := r.toInt / 2 ^ 16
 
 /-- `fixFloor r` is `⌊r / 2^16⌋`, and in the range of `i16`. -/
@@ -67,7 +74,7 @@ theorem fixFloor_spec (r : BitVec 32) :
   simp only [fixFloor, SInRange, Nat.reducePow, Nat.reduceSub, Int.reducePow] at *
   omega
 
-/-- **Q16.16 to an integer is rounded** within one unit (`2^16 - 1` units of `2^-16`). -/
+/-- **Q15.16 to an integer is rounded** within one unit (`2^16 - 1` units of `2^-16`). -/
 theorem fixFloor_rounded :
     IsRounded (fun _ : BitVec 32 => True) (fun r => r.toInt) (fun t => t * 2 ^ 16)
       (fun _ => 2 ^ 16 - 1) fixFloor := by
@@ -76,7 +83,7 @@ theorem fixFloor_rounded :
   simp only [Nat.reducePow, Int.reducePow] at *
   omega
 
-/-- Q16.16 to `f32`, round to nearest, ties to even. -/
+/-- Q15.16 to `f32`, round to nearest, ties to even. -/
 def fixToF32 (r : BitVec 32) : BitVec 32 :=
   ofRat (decide (r.toInt < 0)) (r.toInt.natAbs * 2 ^ 133) 1
 
@@ -104,7 +111,7 @@ theorem fixToF32_spec (r : BitVec 32) (hr : r.toInt ≠ 0) :
   generalize units (ofRat (decide (r.toInt < 0)) (r.toInt.natAbs * 2 ^ 133) 1) = u at *
   refine ⟨?_, ?_⟩ <;> split <;> omega
 
-/-- **Q16.16 to `f32` is rounded** with the relative error `2^-24`, in units of `2^-149`. -/
+/-- **Q15.16 to `f32` is rounded** with the relative error `2^-24`, in units of `2^-149`. -/
 theorem fixToF32_rounded :
     IsRounded (fun _ : BitVec 32 => True) (fun r => r.toInt * 2 ^ 133) signedUnits
       (fun r => r.toInt.natAbs * 2 ^ 133 / 2 ^ 24) fixToF32 := by
@@ -115,21 +122,21 @@ theorem fixToF32_rounded :
   · obtain ⟨_, _, h, _⟩ := fixToF32_spec r hr
     exact (Nat.le_div_iff_mul_le (Nat.pow_pos (by decide))).2 (by rw [Nat.mul_comm]; exact h)
 
-/-- `f32` to Q16.16, truncating `x * 2^16` toward zero. -/
+/-- `f32` to Q15.16, truncating `x * 2^16` toward zero. -/
 def f32ToFix (x : BitVec 32) : Int := truncScaled 133 x
 
-/-- `f32` to Q16.16, checked: `none` for a NaN, an infinity, or a value whose truncated
+/-- `f32` to Q15.16, checked: `none` for a NaN, an infinity, or a value whose truncated
 `x * 2^16` is outside the range of `i32`. -/
 def f32ToFixChecked (x : BitVec 32) : Option Int :=
   if isFinite x = true ∧ I32.InRange (f32ToFix x) then some (f32ToFix x) else none
 
-/-- **`f32` to Q16.16 is rounded** within `2^-16` (`2^133 - 1` units of `2^-149`), toward zero. -/
+/-- **`f32` to Q15.16 is rounded** within `2^-16` (`2^133 - 1` units of `2^-149`), toward zero. -/
 theorem f32ToFix_rounded :
     IsRounded (fun x => isFinite x = true) signedUnits (fun t => t * 2 ^ 133)
       (fun _ => 2 ^ 133 - 1) f32ToFix :=
   truncScaled_rounded 133
 
-/-- `f32` to Q16.16, saturating: Rust's `(x * 65536.0) as i32` (assumed: the product is exact or
+/-- `f32` to Q15.16, saturating: Rust's `(x * 65536.0) as i32` (assumed: the product is exact or
 an infinity of the same sign, so the cast sees `x * 2^16`; tested by the prototype). -/
 def f32ToFixSaturating (x : BitVec 32) : Int :=
   if isNaN x then 0
@@ -153,7 +160,7 @@ theorem truncScaled_of_exact (k : Nat) (x : BitVec 32) (v : Int) (h : signedUnit
       Int.mul_ediv_cancel _ hk, Int.neg_neg]
   · rw [h, Int.mul_ediv_cancel _ hk]
 
-/-- **Round trip of Q16.16 through `f32`**: a number whose `|r|` fits in 24 bits (every `|r| ≤
+/-- **Round trip of Q15.16 through `f32`**: a number whose `|r|` fits in 24 bits (every `|r| ≤
 2^24`, that is every value of magnitude at most 256) comes back unchanged. -/
 theorem fix_roundtrip (r : BitVec 32) (h : FitsIn24 r.toInt.natAbs) :
     f32ToFix (fixToF32 r) = r.toInt := by
