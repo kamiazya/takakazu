@@ -1,0 +1,71 @@
+{
+  "schema": "takakazu.placement.dependency-graph/1",
+  "destination": "shared-math",
+  "roots": [
+    "binary32-real/rounding"
+  ],
+  "packages": [
+    {
+      "name": "binary32-real/rounding",
+      "requires": [
+        "mathlib",
+        "evidentc"
+      ]
+    },
+    {
+      "name": "evidentc",
+      "requires": [
+        "evident-std"
+      ]
+    },
+    {
+      "name": "evident-std",
+      "requires": []
+    },
+    {
+      "name": "mathlib",
+      "requires": [
+        "plausible",
+        "LeanSearchClient",
+        "importGraph",
+        "proofwidgets",
+        "aesop",
+        "Qq",
+        "batteries",
+        "Cli"
+      ]
+    },
+    {
+      "name": "plausible",
+      "requires": []
+    },
+    {
+      "name": "LeanSearchClient",
+      "requires": []
+    },
+    {
+      "name": "importGraph",
+      "requires": []
+    },
+    {
+      "name": "proofwidgets",
+      "requires": []
+    },
+    {
+      "name": "aesop",
+      "requires": []
+    },
+    {
+      "name": "Qq",
+      "requires": []
+    },
+    {
+      "name": "batteries",
+      "requires": []
+    },
+    {
+      "name": "Cli",
+      "requires": []
+    }
+  ]
+}

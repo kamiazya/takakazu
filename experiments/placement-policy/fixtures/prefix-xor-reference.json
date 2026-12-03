@@ -1,0 +1,57 @@
+{
+  "schema": "takakazu.placement.assessment-request/1",
+  "result": "prefix-xor/reference",
+  "revision": {
+    "commit": "64fbd825e0234c61108c042a276261388aea9df6"
+  },
+  "destination": "shared-math",
+  "scope": "prefixXor and parity on BitVec n, Lean v4.19.0",
+  "evidenceSnapshot": "governance/records/assessments-64fbd82.md",
+  "evidence": [
+    {
+      "id": "reference-builds",
+      "subject": "prefix-xor/reference",
+      "revision": {
+        "commit": "64fbd825e0234c61108c042a276261388aea9df6"
+      },
+      "claim": "common.semantic-assurance",
+      "class": "mechanical",
+      "direction": "supports",
+      "status": "proven",
+      "scope": "prefixXor and parity on BitVec n, Lean v4.19.0",
+      "source": "experiments/prefix-xor/check.sh: the theorems of PrefixXor.Reference build",
+      "validation": "validated"
+    },
+    {
+      "id": "reference-ci",
+      "subject": "prefix-xor/reference",
+      "revision": {
+        "commit": "64fbd825e0234c61108c042a276261388aea9df6"
+      },
+      "claim": "common.reproducible",
+      "class": "empirical",
+      "direction": "supports",
+      "status": "tested",
+      "scope": "prefixXor and parity on BitVec n, Lean v4.19.0",
+      "source": "CI job check (prefix-xor) on 64fbd82",
+      "validation": "validated"
+    },
+    {
+      "id": "reference-closure",
+      "subject": "prefix-xor/reference",
+      "revision": {
+        "commit": "64fbd825e0234c61108c042a276261388aea9df6"
+      },
+      "claim": "math.dependency-closure",
+      "class": "mechanical",
+      "direction": "supports",
+      "status": "proven",
+      "scope": "prefixXor and parity on BitVec n, Lean v4.19.0",
+      "source": "PrefixXor.Reference imports Lean core only",
+      "validation": "validated"
+    }
+  ],
+  "observations": [
+    "common.generality (agent, unverified): used by block-scan, on any width n"
+  ]
+}
