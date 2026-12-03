@@ -29,7 +29,7 @@ By Cramer's rule, `det A · (x - x*) = adj(A) · (A x - b)`, so `|det A| · |x_i
 `refine budget A b tol`:
 
 1. **Invalid input.** If an entry or `tol` is not finite, `tol < 0`, or `det A = 0` (exactly), the outcome is `invalid`.
-2. **Factorization.** Gaussian elimination with partial pivoting in binary32, rounded to nearest: the pivot row is the one with the larger `|a_i1|`, `l = q1 / p1` and `u22 = q2 - l · p2`. If `l` or `u22` is not finite, or `u22 = 0`, the outcome is `illConditioned`: the matrix is nonsingular (step 1) but singular to binary32 elimination.
+2. **Factorization.** Gaussian elimination with partial pivoting in binary32, rounded to nearest: the pivot row is the one with the larger `|a_i1|`, `l = q1 / p1` and `u22 = q2 - l · p2`. With pivoting and valid input, `p1 ≠ 0` and `|l| ≤ 1`. If `u22` is zero or not finite (it rounded to zero, or overflowed), the outcome is `factorizationFailed`; the matrix is nonsingular (step 1). This is not a test of the condition number: the well-conditioned `[[3e38, 3e38], [-3e38, 3e38]]` gets it because `u22` overflows, while ill-conditioned matrices usually pass the factorization and end as `notConverging` or `budgetExhausted`. The condition number is not detected.
 3. **Steps.** From `x = (0, 0)`, repeat: compute the exact residual `r`; if `x` passes the test, `accepted`; if `‖r‖∞` did not decrease since the previous iterate, `notConverging`; if `budget` inner solves have run, `budgetExhausted`; otherwise round `r` to binary32, solve `L U d = P r` by forward and back substitution in binary32, and set `x := x + d` in binary32 (if that is not finite, `notConverging`).
 
 The first step solves for `b` itself, so the first iterate is the plain binary32 solve, and `refine 1` is the one-solve baseline with the exact test added. At most `budget` inner solves and `budget + 1` exact residuals run; `refine` is structural recursion on the budget, so it terminates by construction.
@@ -39,10 +39,10 @@ The first step solves for `b` itself, so the first iterate is the plain binary32
 | `accepted` | the test holds at the returned `x`, so `|x_i - x*_i| ≤ tol` |
 | `budgetExhausted` | `budget` inner solves ran; the returned `x` fails the test |
 | `notConverging` | the exact residual norm did not decrease, or an iterate overflowed; the returned `x` fails the test |
-| `illConditioned` | valid input whose binary32 factorization has a non-finite multiplier or a zero or non-finite second pivot |
+| `factorizationFailed` | valid input whose binary32 second pivot `u22` is zero or not finite |
 | `invalid` | an entry or `tol` is not finite, `tol < 0`, or `det A = 0` |
 
-`notConverging` covers both an iteration that diverges and one that has reached the accuracy binary32 iterates can attain while the test still fails: in either case another step would not help.
+`notConverging` covers both an iteration that diverges and one that has reached the accuracy binary32 iterates can attain while the test still fails: in either case another step would not help. It also occurs when the solution is outside the binary32 range, so that an iterate overflows (the third example of `outcomes_reached`).
 
 ### Escalation
 
@@ -63,7 +63,7 @@ The first step solves for `b` itself, so the first iterate is the plain binary32
 | `IterativeRefinement.accepts_of_solution` | an `x` that solves the system exactly passes the test for every tolerance |
 | `IterativeRefinement.loop_spec` | the loop returns `accepted`, `budgetExhausted` or `notConverging`; `accepted` exactly when the test holds at the returned `x`; `budgetExhausted` only after all inner solves; at most `fuel` inner solves; finite iterates |
 | `IterativeRefinement.refine_sound` | for every budget and input bit pattern, an accepted result has valid input, a finite `x`, and `|x_i - y_i| ≤ tol` for every real solution `y` |
-| `IterativeRefinement.refine_invalid_iff`, `refine_illConditioned_iff` | when each of `invalid` and `illConditioned` is returned (the table above) |
+| `IterativeRefinement.refine_invalid_iff`, `refine_factorizationFailed_iff` | when each of `invalid` and `factorizationFailed` is returned (the table above) |
 | `IterativeRefinement.refine_unmet`, `refine_steps_le` | `budgetExhausted` only after `budget` inner solves; for `budgetExhausted` and `notConverging` the input is valid and the returned `x` fails the test; at most `budget` inner solves |
 | `IterativeRefinement.solveOrExact_sound` | the escalated answer is a refined `x` within `tol`, the exact solution with `d ≠ 0`, or `invalid` exactly for invalid input |
 | `IterativeRefinement.residualF32_not_sound` | negative control: the test with the residual evaluated in binary32 accepts `x = (0x3EAAAAAB, 0)` for `A = diag(3, 1)`, `b = (1, 0)`, `tol = 2^-30`; its error `2^-25 / 3` exceeds `tol` (the binary32 residual is `0`) |
@@ -83,7 +83,7 @@ The manifest (`lake exe generate manifest`) lists the claims with their status:
 | `exact_solution` | proven | `exactSolution_spec` |
 | `accepted_results_sound` | proven | `refine_sound`, `loop_spec` |
 | `exact_solutions_accepted` | proven | `accepts_of_solution` |
-| `outcomes_distinguished` | proven | `refine_invalid_iff`, `refine_illConditioned_iff`, `refine_unmet`, `loop_spec` |
+| `outcomes_distinguished` | proven | `refine_invalid_iff`, `refine_factorizationFailed_iff`, `refine_unmet`, `loop_spec` |
 | `termination_budget` | proven | `refine_steps_le` (termination by construction, not convergence) |
 | `escalation` | proven | `solveOrExact_sound` |
 | `negative_controls` | proven | the controls above |
@@ -91,7 +91,7 @@ The manifest (`lake exe generate manifest`) lists the claims with their status:
 | `reference_vectors` | tested | the compiled Lean model on systems on the edges, diagonally dominant, uniform and with nearly dependent rows |
 | `prototype_matches_reference` | tested | the Rust prototype gives every outcome, number of inner solves and bit of `x` of the vectors |
 | `prototype_random_sound` | tested | on pseudo-random systems generated in Rust, every accepted `x` is within `tol` of the exact solution, checked separately |
-| `prototype_mutants` | tested | eight mutated prototypes each fail |
+| `prototype_mutants` | tested | nine mutated prototypes each fail, among them one that evaluates the residual in binary64 instead of exactly |
 | `cost_comparison` | tested | outcomes per family, and the work of each run (`cost.json`) |
 | `host_arithmetic` | assumed | the host's `f32` arithmetic rounds to nearest without flushing subnormals, and is not contracted to fused multiply-add |
 | `prototype_proven` | unknown | no theorem is about the Rust code |
@@ -101,11 +101,11 @@ Each tested claim states its counts, and `check.sh` verifies them against what i
 
 ## Compared with fixed precision
 
-Measured, not proven: `cost.json` is written by `vectors_cpu.rs` from the prototype and compared with the committed copy by `check.sh` (the tables below copy its counts by hand and are not themselves checked); the outcomes of the vector families are also computed by the Lean model and stated in the manifest. Two baselines: one binary32 solve (`refine 1`: the same factorization and solve, then the exact test), and the always-exact solve (Cramer's rule in exact integers, a rational result).
+Measured, not proven: `cost.json` is written by `vectors_cpu.rs` from the prototype and compared with the committed copy by `check.sh` (the tables below copy its counts by hand and are not themselves checked); the outcomes of the vector families are also computed by the Lean model and stated in the manifest. Two baselines: one binary32 solve (`refine 1`: the same factorization and solve, then the exact test), and the always-exact solve (Cramer's rule in exact integers, a rational result). The count of the always-exact solve does not include rounding its rational result to `f32`, which would need a division of wide integers.
 
 Outcomes, with the budget 8 and with the budget 1:
 
-| Systems | Count | `tol` | Accepted (8) | Not converging (8) | Ill-conditioned | Invalid | Accepted (1) |
+| Systems | Count | `tol` | Accepted (8) | Not converging (8) | Factorization failed | Invalid | Accepted (1) |
 |---|---|---|---|---|---|---|---|
 | diagonally dominant (`2 ± u` on the diagonal) | 1000 | `2^-23` | 999 | 1 | 0 | 0 | 972 |
 | uniform entries in `[-1, 1)` | 1000 | `2^-20` | 980 | 20 | 0 | 0 | 963 |
@@ -124,8 +124,8 @@ In every family `b = A x` was computed in `f32` for a known `x`, so the exact so
 
 What these counts show, on these inputs:
 
-- On well-conditioned systems one binary32 solve already passes the test for most systems; refinement adds 2 to 3 % more accepted answers for 3 to 5 % more inner solves.
-- As the rows become nearly dependent (built so that the condition number grows about like `2^k`; it is not computed), the binary32 solve fails the test more often, and refinement recovers part of the difference (273 to 376 for `k ∈ [11, 17]`). For `k ∈ [18, 24]` the test is mostly not met (24 of 500 accepted): the exact residual stops decreasing first, and the outcome is `notConverging`. The bound `‖A⁻¹‖∞ ‖r‖∞` grows with the condition number while the residual of binary32 iterates cannot shrink below the spacing of the iterates, which is the likely reason; that is not measured separately. A few matrices are singular to binary32 elimination (`illConditioned`) or exactly singular after rounding (`invalid`). These are detected outcomes, not silent failures.
+- On well-conditioned systems one binary32 solve already passes the test for most systems; refinement raises the accepted answers from 972 to 999 (diagonally dominant) and from 963 to 980 (uniform), for 1028 and 1046 inner solves instead of 1000.
+- As the rows become nearly dependent (built so that the condition number grows about like `2^k`; it is not computed), the binary32 solve fails the test more often, and refinement recovers part of the difference (273 to 376 for `k ∈ [11, 17]`). For `k ∈ [18, 24]` the test is mostly not met (24 of 500 accepted): the exact residual stops decreasing first, and the outcome is `notConverging`. The bound `‖A⁻¹‖∞ ‖r‖∞` grows with the condition number while the residual of binary32 iterates cannot shrink below the spacing of the iterates, which is the likely reason; that is not measured separately. A few matrices have a second pivot that rounds to zero in binary32 (`factorizationFailed`) or exactly singular after rounding (`invalid`). These are detected outcomes, not silent failures.
 - For a 2×2 system the always-exact solve needs fewer limb products than the exact residuals of the refinement: the exact part of the refinement is not cheaper here. The design pays off only where the exact (or high-precision) solve costs more than a few residuals, as for larger `n`, where elimination is `O(n³)` and a residual `O(n²)`; that is not measured.
 
 These are counts of operations, not times, and depend on the input distributions.

@@ -21,7 +21,7 @@ pub enum Outcome {
     Accepted,
     BudgetExhausted,
     NotConverging,
-    IllConditioned,
+    FactorizationFailed,
     Invalid,
 }
 
@@ -293,14 +293,14 @@ pub struct Factor {
     u22: f32,
 }
 
-/// Gaussian elimination with partial pivoting; None when the multiplier or the second pivot
-/// is not finite or the second pivot is zero.
+/// Gaussian elimination with partial pivoting; None when the second pivot is zero or not
+/// finite (|l| <= 1 for valid input, since p1 != 0).
 pub fn factor(s: &System) -> Option<Factor> {
     let swap = s.a11.abs() < s.a21.abs();
     let (p1, p2, q1, q2) = if swap { (s.a21, s.a22, s.a11, s.a12) } else { (s.a11, s.a12, s.a21, s.a22) };
     let l = q1 / p1;
     let u22 = q2 - l * p2;
-    if l.is_finite() && u22.is_finite() && u22 != 0.0 {
+    if u22.is_finite() && u22 != 0.0 {
         Some(Factor { swap, p1, p2, l, u22 })
     } else {
         None
@@ -337,7 +337,7 @@ pub fn refine(budget: u32, s: &System, tol: f32, ops: &mut Ops) -> Refined {
         return done(Outcome::Invalid, 0.0, 0.0, 0);
     };
     let Some(f) = factor(s) else {
-        return done(Outcome::IllConditioned, 0.0, 0.0, 0);
+        return done(Outcome::FactorizationFailed, 0.0, 0.0, 0);
     };
     let (mut x1, mut x2) = (0.0f32, 0.0f32);
     let mut prev: Option<Int> = None;
@@ -366,12 +366,6 @@ pub fn refine(budget: u32, s: &System, tol: f32, ops: &mut Ops) -> Refined {
         prev = Some(n);
         k += 1;
     }
-}
-
-/// The fixed-precision baseline in f32: one solve, with no test.
-pub fn solve_f32(s: &System) -> Option<(f32, f32)> {
-    let f = factor(s)?;
-    Some(solve(&f, s.b1, s.b2, &mut Ops::default()))
 }
 
 /// |x - n / d| <= |tol| for x in units of 2^-149: |x * d - n * 2^149| <= |tol| * |d|, exactly.

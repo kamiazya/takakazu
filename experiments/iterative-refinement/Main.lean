@@ -12,7 +12,7 @@ mathlib; the theorems are in `IterativeRefinement.Proof.*` and are named in the 
 * `solve FAM a11 a12 a21 a22 b1 b2 tol = S1 k1 y1 z1 S8 k8 y8 z8`: a system of the family
   `FAM` (seven hexadecimal words), and the status, the number of inner solves and the bits of
   the returned `x` of `refine` with the budgets 1 and 8. Statuses are written `a` (accepted),
-  `x` (budgetExhausted), `c` (notConverging), `i` (illConditioned) and `v` (invalid).
+  `x` (budgetExhausted), `c` (notConverging), `i` (factorizationFailed) and `v` (invalid).
 
 The hand-written Rust prototype is compared with these lines by `vectors_cpu.rs`; it is not
 generated from the model.
@@ -34,7 +34,7 @@ def f (n : Nat) : BitVec 32 := BitVec.ofNat 32 n
 
 def statusText : Outcome → String
   | .accepted => "a" | .budgetExhausted => "x" | .notConverging => "c"
-  | .illConditioned => "i" | .invalid => "v"
+  | .factorizationFailed => "i" | .invalid => "v"
 
 /-- SplitMix64 on natural numbers below `2^64`: the next state and the output. -/
 def splitmix64 (s : Nat) : Nat × Nat :=
@@ -100,7 +100,10 @@ def tolOf : String → BitVec 32
 /-- Systems on the edges: the inputs of the negative controls, the identity, an exactly
 representable solution with `tol = 0`, a solution that is not representable with `tol = 0`,
 a factorization with a zero second pivot, an iterate that overflows, a subnormal matrix,
-singular matrices, non-finite entries and a negative tolerance. -/
+singular matrices, non-finite entries, a negative tolerance, a well-conditioned matrix whose
+second pivot overflows (`[[3e38, 3e38], [-3e38, 3e38]]`), and systems whose solution is a sum of
+values about `2^60` apart, where a residual evaluated in binary64 instead of exactly rounds
+(`b - A x` cancels a large term and keeps a tiny one). -/
 def edgeInputs : List (System × BitVec 32) :=
   let S (a11 a12 a21 a22 b1 b2 : Nat) : System := ⟨f a11, f a12, f a21, f a22, f b1, f b2⟩
   [(S 0x40400000 0 0 0x3F800000 0x3F800000 0, f 0x30800000),
@@ -118,7 +121,12 @@ def edgeInputs : List (System × BitVec 32) :=
    (S 0x3F800000 0 0 0x3F800000 0x3F800000 0x3F800000, f 0x7F800000),
    (S 0x3F800000 0 0 0x3F800000 0x3F800000 0x3F800000, f 0xBF800000),
    (S 0x3F800000 0 0 0x3F800000 0x3F800000 0x3F800000, f 0x80000000),
-   (S 0 0x3F800000 0x3F800000 0 0x40000000 0x40400000, f 0)]
+   (S 0 0x3F800000 0x3F800000 0 0x40000000 0x40400000, f 0),
+   (S 0x7F61B1E6 0x7F61B1E6 0xFF61B1E6 0x7F61B1E6 0x7F61B1E6 0, f 0x3F800000),
+   (S 0x3F800000 0x3F800000 0 0x3F800000 0x4E800000 0x30800000, f 0x2B800000),
+   (S 0 0x3F800000 0x3F800000 0x3F800000 0x30800000 0x4E800000, f 0x2B800000),
+   (S 0x3F800000 0x3A800000 0 0x3F800000 0x53800000 0x35800000, f 0x2B800000),
+   (S 0x3F800000 0 0x3F800000 0x3F800000 0x30800000 0xCE800000, f 0x2B800000)]
 
 def families : List (String × List (System × BitVec 32)) :=
   [("edge", edgeInputs)] ++
@@ -139,19 +147,19 @@ def solveLine (fam : String) (p : System × BitVec 32) : String :=
     s!"{resultText (refine 1 s t)} {resultText (refine 8 s t)}"
 
 /-- The statuses of `refine` with the given budget on a family: accepted, budgetExhausted,
-notConverging, illConditioned, invalid. -/
+notConverging, factorizationFailed, invalid. -/
 def tally (budget : Nat) (inputs : List (System × BitVec 32)) : List Nat :=
   inputs.foldl (fun acc (s, t) =>
     let i := match (refine budget s t).status with
       | .accepted => 0 | .budgetExhausted => 1 | .notConverging => 2
-      | .illConditioned => 3 | .invalid => 4
+      | .factorizationFailed => 3 | .invalid => 4
     acc.modify i (· + 1)) [0, 0, 0, 0, 0]
 
 def tallyText (name : String) (inputs : List (System × BitVec 32)) : String :=
   let t := tally 8 inputs
   let o := tally 1 inputs
   s!"{name}: {inputs.length} systems; budget 8: {t[0]!} accepted, {t[1]!} budget exhausted, " ++
-    s!"{t[2]!} not converging, {t[3]!} ill-conditioned, {t[4]!} invalid; budget 1: {o[0]!} accepted, " ++
+    s!"{t[2]!} not converging, {t[3]!} factorization failed, {t[4]!} invalid; budget 1: {o[0]!} accepted, " ++
     s!"{o[1]!} budget exhausted, {o[2]!} not converging"
 
 def solveCount : Nat := families.foldl (fun n (_, l) => n + l.length) 0
@@ -165,8 +173,8 @@ def claims : List Claim := [
     "for every budget and every input bit pattern, an accepted result of refine has valid input (finite entries and tolerance, tol >= 0, det A != 0), a finite x, and |x_i - y_i| <= tol for the exact real solution y. Nothing about the binary32 factorization, the inner solve or the rounding of the residual is assumed: they only choose the iterates, and the test is exact"⟩,
   ⟨"exact_solutions_accepted", .proven, "IterativeRefinement.accepts_of_solution",
     "a binary32 x that solves the system exactly over the reals passes the acceptance test for every tolerance (the test is not vacuous); an x that is only close may fail it, since the test is sufficient, not necessary"⟩,
-  ⟨"outcomes_distinguished", .proven, "IterativeRefinement.refine_invalid_iff, IterativeRefinement.refine_illConditioned_iff, IterativeRefinement.refine_unmet, IterativeRefinement.verdict_accepted_iff, IterativeRefinement.verdict_cases, IterativeRefinement.loop_spec, IterativeRefinement.refine_eq",
-    "invalid exactly when an entry or tol is not finite, tol < 0, or det A = 0 (computed exactly); illConditioned exactly when the input is valid and the binary32 factorization with partial pivoting has a non-finite multiplier or a zero or non-finite second pivot (A is then nonsingular: detected, not assumed); budgetExhausted only after budget inner solves; for budgetExhausted and notConverging the input is valid and the returned x fails the acceptance test; notConverging when the exact residual norm did not decrease from one iterate to the next or an iterate was not finite; accepted exactly when the test holds at the returned x"⟩,
+  ⟨"outcomes_distinguished", .proven, "IterativeRefinement.refine_invalid_iff, IterativeRefinement.refine_factorizationFailed_iff, IterativeRefinement.refine_unmet, IterativeRefinement.verdict_accepted_iff, IterativeRefinement.verdict_cases, IterativeRefinement.loop_spec, IterativeRefinement.refine_eq",
+    "invalid exactly when an entry or tol is not finite, tol < 0, or det A = 0 (computed exactly); factorizationFailed exactly when the input is valid and the second pivot of the binary32 factorization with partial pivoting is zero or not finite (it rounded to zero or overflowed; A is then nonsingular). factorizationFailed is not a test of the condition number: a well-conditioned matrix such as [[3e38, 3e38], [-3e38, 3e38]] gets it when the pivot overflows, and ill-conditioned matrices usually end as notConverging or budgetExhausted; budgetExhausted only after budget inner solves; for budgetExhausted and notConverging the input is valid and the returned x fails the acceptance test; notConverging when the exact residual norm did not decrease from one iterate to the next or an iterate was not finite (also when the solution is outside the binary32 range); accepted exactly when the test holds at the returned x"⟩,
   ⟨"termination_budget", .proven, "IterativeRefinement.refine_steps_le, IterativeRefinement.loop_spec (refine is structural recursion on the budget: IterativeRefinement.loop (definition))",
     "refine terminates for every input and budget, and runs at most budget inner solves (and at most budget + 1 exact residuals). This is termination by construction, not convergence"⟩,
   ⟨"escalation", .proven, "IterativeRefinement.solveOrExact_sound",
@@ -182,9 +190,9 @@ def claims : List Claim := [
   ⟨"prototype_random_sound", .tested, "vectors_cpu.rs, with rustc 1.97.1 on x86_64 Linux: the prototype's accepted results against the exact solution by Cramer's rule",
     "on 65536 pseudo-random systems generated in Rust (rows scaled by 2^r with r in [-20, 20], nearly dependent rows 2^-k apart with k in [1, 30] in about half, b = A x in f32, tol = max|x_i| * 2^-t with t in [8, 24]), refine with the budget 8 accepted 16699, and every accepted x is within tol of the exact solution, checked separately from the acceptance test (0 accepted beyond tol). This tests the Rust code; the soundness of the model is the theorem refine_sound"⟩,
   ⟨"prototype_mutants", .tested, "check.sh: mutated copies of prototype/iterative_refinement.rs, each compiled with rustc 1.97.1 on x86_64 Linux and run through vectors_cpu.rs",
-    "8 mutated copies each fail vectors_cpu.rs: the conditioning factor of the test replaced by 1, the residual rounded by truncation, no pivoting, the stagnation test relaxed to a strict increase, budget exhaustion reported as accepted, a zero second pivot accepted, a carry dropped in the exact multiplication, and a borrow dropped in the exact subtraction"⟩,
+    "9 mutated copies each fail vectors_cpu.rs: the conditioning factor of the test replaced by 1, the residual rounded by truncation, no pivoting, the stagnation test relaxed to a strict increase, budget exhaustion reported as accepted, a zero second pivot accepted, a carry dropped in the exact multiplication, a borrow dropped in the exact subtraction, and the residual evaluated in binary64 instead of exactly"⟩,
   ⟨"cost_comparison", .tested, "`generate vectors` (the outcomes of refine with the budgets 8 and 1, compiled Lean) and vectors_cpu.rs (the same outcomes and the work of each run, measured on the prototype and written to cost.json, which check.sh compares with the committed one), with rustc 1.97.1 on x86_64 Linux",
-    s!"outcomes per family: {tallyText "edge" (familyOf "edge")}; {tallyText "well" (familyOf "well")}; {tallyText "uniform" (familyOf "uniform")}; {tallyText "ill_4_10" (familyOf "ill_4_10")}; {tallyText "ill_11_17" (familyOf "ill_11_17")}; {tallyText "ill_18_24" (familyOf "ill_18_24")}; and, measured on the prototype only, random (the systems of prototype_random_sound): 65536 systems; budget 8: 16699 accepted, 0 budget exhausted, 43103 not converging, 296 ill-conditioned, 5438 invalid; budget 1: 15257 accepted, 44545 budget exhausted, 0 not converging. Work measured on the prototype (limb products of the exact 64-bit-limb integers, counted on significant limbs; the always-exact baseline computes det A and Cramer's numerators, a rational result): " ++
+    s!"outcomes per family: {tallyText "edge" (familyOf "edge")}; {tallyText "well" (familyOf "well")}; {tallyText "uniform" (familyOf "uniform")}; {tallyText "ill_4_10" (familyOf "ill_4_10")}; {tallyText "ill_11_17" (familyOf "ill_11_17")}; {tallyText "ill_18_24" (familyOf "ill_18_24")}; and, measured on the prototype only, random (the systems of prototype_random_sound): 65536 systems; budget 8: 16699 accepted, 0 budget exhausted, 43103 not converging, 296 factorization failed, 5438 invalid; budget 1: 15257 accepted, 44545 budget exhausted, 0 not converging. Work measured on the prototype (limb products of the exact 64-bit-limb integers, counted on significant limbs; the always-exact baseline computes det A and Cramer's numerators, a rational result): " ++
     "well: budget 8: 1028 inner solves, 2028 exact residuals, 105708 limb products; budget 1: 1000 inner solves, 2000 exact residuals, 104000 limb products; always exact: 1000 exact solves, 54000 limb products. " ++
     "ill_11_17: budget 8: 858 inner solves, 1358 exact residuals, 80610 limb products; budget 1: 500 inner solves, 1000 exact residuals, 56982 limb products; always exact: 500 exact solves, 27000 limb products. " ++
     "random: budget 8: 128359 inner solves, 188161 exact residuals, 10936056 limb products; budget 1: 59802 inner solves, 119604 exact residuals, 6626921 limb products; always exact: 60098 exact solves, 3202379 limb products. " ++
@@ -199,7 +207,7 @@ def claims : List Claim := [
 
 def manifest : String :=
   Json.objectLines 0 [
-    ("model", Json.str "iterative refinement of a 2x2 linear system with binary32 entries: a binary32 LU factorization with partial pivoting, exact integer residuals, and an exact acceptance test that bounds the error by Cramer's rule, within a budget of inner solves, with outcomes accepted, budgetExhausted, notConverging, illConditioned and invalid, and escalation to the exact rational solution"),
+    ("model", Json.str "iterative refinement of a 2x2 linear system with binary32 entries: a binary32 LU factorization with partial pivoting, exact integer residuals, and an exact acceptance test that bounds the error by Cramer's rule, within a budget of inner solves, with outcomes accepted, budgetExhausted, notConverging, factorizationFailed and invalid, and escalation to the exact rational solution"),
     ("claims", claimsJson 1 claims)]
 
 def main (args : List String) : IO UInt32 := do

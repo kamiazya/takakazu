@@ -44,7 +44,7 @@ most `budget` steps (inner solves) run.
 | `accepted` | `x` passed the acceptance test |
 | `budgetExhausted` | `budget` inner solves ran and the last `x` did not pass |
 | `notConverging` | the exact residual did not decrease, or an iterate was not finite |
-| `illConditioned` | the binary32 factorization has a zero or non-finite pivot (`A` is not singular) |
+| `factorizationFailed` | the binary32 second pivot is zero or not finite (`A` is not singular) |
 | `invalid` | an input is not finite, `tol < 0`, or `A` is exactly singular |
 
 `solveOrExact` escalates every unmet outcome other than `invalid` to the exact rational
@@ -64,9 +64,10 @@ inductive Outcome where
   /-- The exact residual did not decrease from one iterate to the next, or an iterate was not
   finite. -/
   | notConverging
-  /-- The binary32 factorization has a zero or non-finite pivot, although `A` is not
-  singular. -/
-  | illConditioned
+  /-- The binary32 factorization failed: its second pivot is zero or not finite (rounded to
+  zero, or overflowed), although `A` is not singular. This is not a test of the condition
+  number. -/
+  | factorizationFailed
   /-- An input is not finite, the tolerance is negative, or `A` is exactly singular. -/
   | invalid
   deriving DecidableEq, Repr
@@ -142,8 +143,9 @@ structure Factor where
   u22 : BitVec 32
   deriving DecidableEq, Repr
 
-/-- Gaussian elimination with partial pivoting, rounded to nearest: `none` when the
-multiplier or the second pivot is not finite, or the second pivot is zero. -/
+/-- Gaussian elimination with partial pivoting, rounded to nearest: `none` when the second
+pivot is zero or not finite. With pivoting, `|l| ≤ 1` whenever `p1 ≠ 0`; for a valid input
+`p1 ≠ 0` (else `det A = 0`), so the multiplier is finite. -/
 def factor (s : System) : Option Factor :=
   let swap := decide (units s.a11 < units s.a21)
   let p1 := if swap then s.a21 else s.a11
@@ -152,7 +154,7 @@ def factor (s : System) : Option Factor :=
   let q2 := if swap then s.a12 else s.a22
   let l := div q1 p1
   let u22 := sub q2 (mul l p2)
-  if isFinite l && isFinite u22 && !isZero u22 then some ⟨swap, p1, p2, l, u22⟩ else none
+  if isFinite u22 && !isZero u22 then some ⟨swap, p1, p2, l, u22⟩ else none
 
 /-- The solution of `L U d = P c` by forward and back substitution, rounded to nearest. -/
 def solveF (f : Factor) (c1 c2 : BitVec 32) : BitVec 32 × BitVec 32 :=
@@ -196,7 +198,7 @@ def loop (s : System) (tol : BitVec 32) (f : Factor) :
 def refine (budget : Nat) (s : System) (tol : BitVec 32) : Result :=
   if !valid s tol then ⟨.invalid, 0, 0, 0⟩
   else match factor s with
-    | none => ⟨.illConditioned, 0, 0, 0⟩
+    | none => ⟨.factorizationFailed, 0, 0, 0⟩
     | some f => loop s tol f budget 0 0 none 0
 
 /-- An answer with escalation: the refined binary32 vector, the exact rational solution

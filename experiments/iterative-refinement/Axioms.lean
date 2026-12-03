@@ -12,7 +12,7 @@ import IterativeRefinement
 #print axioms IterativeRefinement.isFinite_zero
 #print axioms IterativeRefinement.refine_eq
 #print axioms IterativeRefinement.refine_invalid_iff
-#print axioms IterativeRefinement.refine_illConditioned_iff
+#print axioms IterativeRefinement.refine_factorizationFailed_iff
 #print axioms IterativeRefinement.refine_steps_le
 #print axioms IterativeRefinement.refine_unmet
 #print axioms IterativeRefinement.refine_sound

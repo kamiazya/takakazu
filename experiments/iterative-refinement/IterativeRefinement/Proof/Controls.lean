@@ -116,7 +116,7 @@ iterate, a singular matrix). -/
 theorem outcomes_reached :
     (refine 1 ctlDiag tolDiag).status = .budgetExhausted ∧
       (refine 8 ⟨0x40400000, 0x3F800000, 0x3F800000, 0x3EAAAAAB, 0x3F800000, 0x3F800000⟩
-        0x33800000).status = .illConditioned ∧
+        0x33800000).status = .factorizationFailed ∧
       (refine 8 ⟨0x0DA24260, 0, 0, 0x0DA24260, 0x7F000000, 0x7F000000⟩ 0x3F800000).status =
         .notConverging ∧
       (refine 8 ⟨0x3F800000, 0x40000000, 0x40000000, 0x40800000, 0x3F800000, 0x3F800000⟩

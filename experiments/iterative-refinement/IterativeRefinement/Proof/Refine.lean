@@ -86,12 +86,12 @@ theorem loop_spec (s : System) (tol : BitVec 32) (f : Factor) :
 
 theorem isFinite_zero : isFinite (0 : BitVec 32) = true := by decide
 
-/-- The outcomes `invalid` and `illConditioned`, and otherwise the loop from `x = 0`. -/
+/-- The outcomes `invalid` and `factorizationFailed`, and otherwise the loop from `x = 0`. -/
 theorem refine_eq (budget : Nat) (s : System) (tol : BitVec 32) :
     refine budget s tol =
       if valid s tol = false then ⟨.invalid, 0, 0, 0⟩
       else match factor s with
-        | none => ⟨.illConditioned, 0, 0, 0⟩
+        | none => ⟨.factorizationFailed, 0, 0, 0⟩
         | some f => loop s tol f budget 0 0 none 0 := by
   unfold refine
   cases valid s tol <;> rfl
@@ -108,10 +108,10 @@ theorem refine_invalid_iff (budget : Nat) (s : System) (tol : BitVec 32) :
     · simp
     · rcases (loop_spec s tol _ budget 0 0 none 0).1 with h | h | h <;> rw [h] <;> simp
 
-/-- **`illConditioned` exactly when the binary32 factorization fails on valid input** (so
+/-- **`factorizationFailed` exactly when the binary32 factorization fails on valid input** (so
 `A` is not singular: `valid` requires `detU s ≠ 0`). -/
-theorem refine_illConditioned_iff (budget : Nat) (s : System) (tol : BitVec 32) :
-    (refine budget s tol).status = .illConditioned ↔ valid s tol = true ∧ factor s = none := by
+theorem refine_factorizationFailed_iff (budget : Nat) (s : System) (tol : BitVec 32) :
+    (refine budget s tol).status = .factorizationFailed ↔ valid s tol = true ∧ factor s = none := by
   rw [refine_eq]
   cases hv : valid s tol
   · simp

@@ -50,7 +50,7 @@ fn status_text(o: Outcome) -> &'static str {
         Outcome::Accepted => "a",
         Outcome::BudgetExhausted => "x",
         Outcome::NotConverging => "c",
-        Outcome::IllConditioned => "i",
+        Outcome::FactorizationFailed => "i",
         Outcome::Invalid => "v",
     }
 }
@@ -71,7 +71,7 @@ impl Run {
             Outcome::Accepted => 0,
             Outcome::BudgetExhausted => 1,
             Outcome::NotConverging => 2,
-            Outcome::IllConditioned => 3,
+            Outcome::FactorizationFailed => 3,
             Outcome::Invalid => 4,
         };
         self.outcomes[i] += 1;
@@ -80,7 +80,7 @@ impl Run {
     fn json(&self) -> String {
         let o = &self.outcomes;
         format!(
-            "{{\"accepted\": {}, \"budget_exhausted\": {}, \"not_converging\": {}, \"ill_conditioned\": {}, \"invalid\": {}, \"inner_solves\": {}, \"exact_residuals\": {}, \"mul_limbs\": {}, \"add_limbs\": {}}}",
+            "{{\"accepted\": {}, \"budget_exhausted\": {}, \"not_converging\": {}, \"factorization_failed\": {}, \"invalid\": {}, \"inner_solves\": {}, \"exact_residuals\": {}, \"mul_limbs\": {}, \"add_limbs\": {}}}",
             o[0], o[1], o[2], o[3], o[4], self.ops.solves, self.ops.residuals, self.ops.mul_limbs, self.ops.add_limbs
         )
     }
@@ -113,7 +113,7 @@ impl Family {
         let (r, o) = (&self.refine.outcomes, &self.one_solve.outcomes);
         let (w8, w1) = (&self.refine.ops, &self.one_solve.ops);
         format!(
-            "cost {name}: {} systems; budget 8: {} accepted, {} budget exhausted, {} not converging, {} ill-conditioned, {} invalid; budget 1: {} accepted, {} budget exhausted, {} not converging\n\
+            "cost {name}: {} systems; budget 8: {} accepted, {} budget exhausted, {} not converging, {} factorization failed, {} invalid; budget 1: {} accepted, {} budget exhausted, {} not converging\n\
              work {name}: budget 8: {} inner solves, {} exact residuals, {} limb products; budget 1: {} inner solves, {} exact residuals, {} limb products; always exact: {} exact solves, {} limb products",
             self.systems, r[0], r[1], r[2], r[3], r[4], o[0], o[1], o[2],
             w8.solves, w8.residuals, w8.mul_limbs, w1.solves, w1.residuals, w1.mul_limbs, self.exact_solves, self.exact_ops.mul_limbs

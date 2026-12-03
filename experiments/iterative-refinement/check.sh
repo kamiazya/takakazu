@@ -13,7 +13,7 @@
 # Rust prototype (through the shared checker); the prototype against the vectors, its accepted
 # results against the exact solution on pseudo-random systems, and the measured cost
 # (vectors_cpu.rs), which must equal the committed cost.json (a copy with one count changed must
-# not); its negative control (eight mutated copies of the prototype must each fail
+# not); its negative control (nine mutated copies of the prototype must each fail
 # vectors_cpu.rs). The negative controls of the model are theorems
 # (IterativeRefinement/Proof/Controls.lean), checked by the build. Last, tested claims: the
 # manifest must state what these checks observe (tool versions, counts;
@@ -155,7 +155,7 @@ python3 "$tc" grab "$rec" vectors_cpu.rs.mismatched out/vectors_cpu.log '^vector
 python3 "$tc" grab "$rec" random.systems out/vectors_cpu.log '^random: ([0-9]+) systems, [0-9]+ accepted, [0-9]+ accepted beyond tol$'
 python3 "$tc" grab "$rec" random.accepted out/vectors_cpu.log '^random: [0-9]+ systems, ([0-9]+) accepted, [0-9]+ accepted beyond tol$'
 python3 "$tc" grab "$rec" random.beyond out/vectors_cpu.log '^random: [0-9]+ systems, [0-9]+ accepted, ([0-9]+) accepted beyond tol$'
-python3 "$tc" grab-all "$rec" cost. out/vectors_cpu.log '^cost (?P<key>[a-z0-9_]+): (?P<text>[0-9]+ systems; budget 8: [0-9]+ accepted, [0-9]+ budget exhausted, [0-9]+ not converging, [0-9]+ ill-conditioned, [0-9]+ invalid; budget 1: [0-9]+ accepted, [0-9]+ budget exhausted, [0-9]+ not converging)$'
+python3 "$tc" grab-all "$rec" cost. out/vectors_cpu.log '^cost (?P<key>[a-z0-9_]+): (?P<text>[0-9]+ systems; budget 8: [0-9]+ accepted, [0-9]+ budget exhausted, [0-9]+ not converging, [0-9]+ factorization failed, [0-9]+ invalid; budget 1: [0-9]+ accepted, [0-9]+ budget exhausted, [0-9]+ not converging)$'
 python3 "$tc" grab-all "$rec" work. out/vectors_cpu.log '^work (?P<key>[a-z0-9_]+): (?P<text>budget 8: [0-9]+ inner solves, [0-9]+ exact residuals, [0-9]+ limb products; budget 1: [0-9]+ inner solves, [0-9]+ exact residuals, [0-9]+ limb products; always exact: [0-9]+ exact solves, [0-9]+ limb products)$'
 
 step "the measured cost equals the committed cost.json"
@@ -185,7 +185,7 @@ if same_cost out/cost-teeth.json out/cost.json > /dev/null; then
 fi
 echo "a cost.json with a changed count is rejected"
 
-step "negative control: eight mutated Rust prototypes each fail vectors_cpu.rs"
+step "negative control: nine mutated Rust prototypes each fail vectors_cpu.rs"
 # mutate NAME FROM TO: a copy of the prototype with the fixed text FROM replaced by TO, which
 # must compile and make vectors_cpu exit with 1.
 mutants=0
@@ -222,6 +222,42 @@ mutate exhausted-as-accepted "return done(Outcome::BudgetExhausted, x1, x2, k);"
 mutate zero-pivot-accepted "u22.is_finite() && u22 != 0.0" "u22.is_finite()"
 mutate carry-dropped "carry = t >> 64;" "carry = t >> 65;"
 mutate borrow-dropped "borrow = (b1 | b2) as u64;" "borrow = (b1 & b2) as u64;"
+# The residual evaluated in binary64 (each value read exactly, the products exact, the sum and
+# the difference rounded) and read back as an integer, instead of computed exactly.
+residual_exact=$(cat <<'RS'
+        let r1 = self.b[0].sub(&self.a[0].mul(&x1, ops).add(&self.a[1].mul(&x2, ops), ops), ops);
+        let r2 = self.b[1].sub(&self.a[2].mul(&x1, ops).add(&self.a[3].mul(&x2, ops), ops), ops);
+RS
+)
+residual_f64=$(cat <<'RS'
+        let f = |v: &Int, s: i32| -> f64 {
+            let m: f64 = v.mag.iter().enumerate().map(|(i, &l)| l as f64 * 2f64.powi(64 * i as i32)).sum();
+            (if v.neg { -m } else { m }) * 2f64.powi(s)
+        };
+        let g = |y: f64| -> Int {
+            let y = y * 2f64.powi(298);
+            let b = y.to_bits();
+            let e = ((b >> 52) & 0x7FF) as i32;
+            let m = (b & ((1u64 << 52) - 1)) | if e == 0 { 0 } else { 1u64 << 52 };
+            let k = e.max(1) - 1075;
+            let mut mag = [0u64; W];
+            if k >= 0 {
+                let (q, o) = ((k / 64) as usize, (k % 64) as u32);
+                mag[q] = m << o;
+                if o > 0 {
+                    mag[q + 1] = m >> (64 - o);
+                }
+            } else if k > -64 {
+                mag[0] = m >> (-k) as u32;
+            }
+            Int { neg: y < 0.0, mag }
+        };
+        let (fx1, fx2) = (f(&x1, -149), f(&x2, -149));
+        let r1 = g(f(&self.b[0], -298) - (f(&self.a[0], -149) * fx1 + f(&self.a[1], -149) * fx2));
+        let r2 = g(f(&self.b[1], -298) - (f(&self.a[2], -149) * fx1 + f(&self.a[3], -149) * fx2));
+RS
+)
+mutate residual-f64 "$residual_exact" "$residual_f64"
 python3 "$tc" set "$rec" mutants.count "$mutants"
 
 step "tested claims: the manifest states what the checks above observed"
