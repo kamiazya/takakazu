@@ -60,14 +60,14 @@ only on the value of the fraction). So the rewritten program returns the same bi
 `Binary32.rne` (`F32Program.rewriteDivPow2_eval`). Unlike `F32Program.rewrite`, this is not
 proven over every interface, only over those that divide by these literals as they multiply by
 their reciprocals (`DivByReciprocalLit`, `F32Program.rewriteDivPow2_evalWith`): an arithmetic
-with another rounding of the quotient need not. Generators record the number of divisions
-replaced (`F32Program.rewritesDivPow2Member`).
+with another rounding of the quotient need not. `F32Program.rewritesDivPow2Member` gives the
+record a generator can write of the divisions replaced; no experiment writes it yet.
 
 On WGSL this rewrite changes what an implementation may return, and can only narrow it (W3C
 Candidate Recommendation Draft, 28 November 2026, § 15.7.4 and its table in § 15.7.4.1): `x / y`
 is only required to be within 2.5 ULP of the quotient for `|y|` in `[2^-126, 2^126]`, which
 contains every `c` here, while `x * y` is correctly rounded, the exact result when it is an
-`f32` value and otherwise one of its two neighbours (§ 15.7.4). Since `r` is the exact
+`f32` value and otherwise one of its two neighbours (§ 15.7.2, § 15.7.4.1). Since `r` is the exact
 reciprocal and its literal is exact, `x * r` is correctly rounded from the same quotient, so it
 is exact whenever the quotient is an `f32` value and otherwise within 1 ULP, among the values
 that `x / c` may give. In both forms a subnormal may be flushed to zero (§ 15.7.2), an overflow
@@ -707,7 +707,7 @@ def F32Program.logJsonDivPow2 (l : Log) (k : Nat) : String :=
 
 /-- What the record of `F32Program.rewriteDivPow2` means, written into it. -/
 def F32Program.rewriteDivPow2Note : String :=
-  "rewrites of f32 programs applied before lowering (Evidentc.Ir.F32Rewrite): div_by_power_of_two: divisions x / c by a literal c that is a power of two (in a checked program, from 2^-28 to 2^28: both literals have at most 20 digits) replaced by x * r with r the literal of 1 / c, both literals binary32 values exactly and both values normal; proven to return the same bits in IEEE 754 binary32 with round-to-nearest-even on every argument, NaN, infinities, signed zeros, subnormals, underflow and overflow included (Evidentc.Ir.F32Program.rewriteDivPow2_eval, from Evidentc.Binary32.div_eq_mul_of_isReciprocal), not over every binary32 interface; on WGSL, where x / y is within 2.5 ULP for |y| in [2^-126, 2^126] and x * y is correctly rounded (WGSL 15.7.4.1), each replaced division may only become more accurate, an argument by hand that is not a Lean theorem. Then the rewrites of F32Program.rewrite: share_subexpression, the subexpressions that occur more than once in the result, powers written as their product trees, computed once, by an f32 declaration of the names in bound; fold_constants is 0 (no f32 folding)"
+  "rewrites of f32 programs applied before lowering (Evidentc.Ir.F32Rewrite): div_by_power_of_two: divisions x / c by a literal c that is a power of two (in a checked program, from 2^-28 to 2^28: both literals have at most 20 digits) replaced by x * r with r the literal of 1 / c, both literals binary32 values exactly and both values normal; proven to return the same bits in IEEE 754 binary32 with round-to-nearest-even on every argument, NaN, infinities, signed zeros, subnormals, underflow and overflow included (Evidentc.Ir.F32Program.rewriteDivPow2_eval, from Evidentc.Binary32.div_eq_mul_of_isReciprocal), not over every binary32 interface; on WGSL, where x / y is within 2.5 ULP for |y| in [2^-126, 2^126] and x * y is correctly rounded (WGSL 15.7.4.1), each replaced division can only narrow the results an implementation may return (never less accurate), an argument by hand that is not a Lean theorem. Then the rewrites of F32Program.rewrite: share_subexpression, the subexpressions that occur more than once in the result, powers written as their product trees, computed once, by an f32 declaration of the names in bound; fold_constants is 0 (no f32 folding)"
 
 /-- The manifest member `rewrites` for `f32` functions rewritten by
 `F32Program.rewriteDivPow2`, as `F32Program.rewritesMember`. -/
