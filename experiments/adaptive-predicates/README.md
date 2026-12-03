@@ -102,7 +102,7 @@ Each tested claim states its counts, and `check.sh` verifies them against what i
 
 ## Cost compared with fixed precision
 
-Measured, not proven: `cost.json` is written by `vectors_cpu.rs` from the prototype and compared with the committed copy by `check.sh`; the counts of stages are also computed by the Lean model and stated in the manifest. With the budget 2:
+Measured, not proven: `cost.json` is written by `vectors_cpu.rs` from the prototype and compared with the committed copy by `check.sh` (the table below copies its counts by hand and is not itself checked); the counts of stages are also computed by the Lean model and stated in the manifest. With the budget 2:
 
 | Inputs | Count | Filter decided | Escalated to exact | Undecided |
 |---|---|---|---|---|
@@ -114,6 +114,8 @@ Measured, not proven: `cost.json` is written by `vectors_cpu.rs` from the protot
 | nearly collinear, scaled by `2^k`, generated in Rust | 1048576 | 82927 | 965649 | 0 |
 
 A filter evaluation is 10 `f32` operations (5 subtractions, 3 multiplications, 2 additions) and 2 absolute values. An exact call in the prototype is 45 limb subtractions and 90 limb products on 576-bit integers, whatever the input. The fixed-precision baseline makes one exact call per finite input; the adaptive predicate makes one filter evaluation per input in range and an exact call only for the escalated ones. On uniform inputs it makes no exact call; on collinear inputs every input pays for both stages; inputs out of the filter's range (above `2^60`) go to the exact stage directly.
+
+In the last row the scale `2^k` is drawn from `[-100, 50]` (see the manifest). Because `c` is rounded to `f32`, the exact determinant is usually tiny but not zero, so it often falls below the bound; and for scales far below `2^-60` the products underflow, the absolute term `A` dominates the bound and the filter almost never decides. The row measures these hard inputs, not typical ones.
 
 These are counts of operations on these inputs, not times. They depend on the input distribution (the nearly collinear families are built to be hard for the filter), and say nothing about the speed of the prototype's integer code, of other implementations or of other hardware.
 
