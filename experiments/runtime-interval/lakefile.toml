@@ -1,0 +1,29 @@
+# RuntimeInterval: an executable interval model on binary32 bit patterns with outward
+# (directed) rounding. The definitions (RuntimeInterval/Defs) depend on the shared evidentc
+# library only, so the generator executable compiles no mathlib code; the proofs
+# (RuntimeInterval/Proof) read the bit patterns over ℝ with experiments/binary32-real and
+# mathlib.
+name = "runtime_interval"
+defaultTargets = ["RuntimeInterval", "generate"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# Binary32Real: binary32 bit patterns read over ℝ (experiments/binary32-real).
+[[require]]
+name = "binary32_real"
+path = "../binary32-real"
+
+[[lean_lib]]
+name = "RuntimeInterval"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
