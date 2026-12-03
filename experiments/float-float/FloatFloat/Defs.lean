@@ -35,8 +35,8 @@ The operations, over every binary32 interface `ops` (`Evidentc.Binary32Ops`):
   `tl1 = xh · yl`, `tl2 = xl · yh`, `cl2 = tl1 + tl2`, `cl3 = cl1 + cl2`,
   `(zh, zl) = TwoSum(ch, cl3)`. `xl · yl` is dropped. `mulFma` takes the error term from the
   fused multiply-add of `TwoSum.TwoProd` (proven exact there; the shared IR has none), and
-  `mulDekker` from Dekker's TwoProd with Veltkamp's splitting (`TwoSum.dekkerErr`, tested in
-  `experiments/two-sum`, not proven), which the generated code uses.
+  `mulDekker` from Dekker's TwoProd with Veltkamp's splitting (`TwoSum.dekkerErr`, proven exact on a
+  range in `experiments/two-sum`, `TwoSum.dekker_exact`), which the generated code uses.
 
 Division is not defined: see the README.
 

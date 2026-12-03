@@ -11,13 +11,13 @@ Float-float (double-binary32) arithmetic: a value is a pair `(hi, lo)` of binary
 **Multiplication** (`FloatFloat.mulWith`; Algorithm 10 of the same paper with TwoSum in place of FastTwoSum): `ch = fl(xh · yh)` and its exact error `cl1` from TwoProd, `cl2 = fl(fl(xh · yl) + fl(xl · yh))`, `cl3 = cl1 + cl2`, `(zh, zl) = TwoSum(ch, cl3)`; `xl · yl` is dropped. `mulWith` takes the TwoProd error term as a parameter:
 
 - `mulFma`: TwoProd with the fused multiply-add `TwoSum.fma` of `experiments/two-sum` (2 operations for TwoProd). Proven, but model only: the shared IR has no fused multiply-add, so no code is generated for it. `vectors_cpu.rs` writes it with `f32::mul_add` and tests it against the model.
-- `mulDekker`: TwoProd without fma, Dekker 1971 with Veltkamp's splitting by `4097 = 2^12 + 1` (17 operations). This is what the generated `ff_mul_hi`, `ff_mul_lo` compute (27 operations each). Its bound is proven under the premise that Dekker's error term is exact, which `experiments/two-sum` tests on a domain and does not prove. The premise is false at the top of the theorem's range: the splitting computes `4097 · xh`, which overflows once `|xh|` exceeds about `2^116` (`2^128 / 4097`), so with `|xh| ≈ 2^117` and `yh = 1` the inputs meet `|xh · yh| ≤ 2^120` and Dekker's error term is not finite (the same kind of input as `TwoSum.dekker_examples`, where `ah · bh` overflows). The bound of the generated product is therefore meaningful only where the premise is tested: at most `|xh|, |yh| < 2^115` and `|p| < 2^126`, the domain of `dekker_two_prod_tested` of `experiments/two-sum` and of `cpu_bounds_random`; outside it nothing is claimed for the generated product. `TwoSum.twoProd_exact` is about TwoProd with the fused multiply-add and does not discharge this premise.
+- `mulDekker`: TwoProd without fma, Dekker 1971 with Veltkamp's splitting by `4097 = 2^12 + 1` (17 operations). This is what the generated `ff_mul_hi`, `ff_mul_lo` compute (27 operations each). Its bound is proven under the premise that Dekker's error term is exact (`mulDekker_error_of_exact`), and without that premise when also `|xh|, |yh| ≤ 2^115` (`mulDekker_error`), where `TwoSum.dekker_exact` of `experiments/two-sum` proves the premise. The extra bound is needed: the splitting computes `4097 · xh`, which overflows once `|xh|` exceeds about `2^116` (`2^128 / 4097`), so with `|xh| ≈ 2^117` and `yh = 1` the inputs meet `|xh · yh| ≤ 2^120` and Dekker's error term is not finite (`TwoSum.split_overflow_breaks`). The tested domain of `cpu_bounds_random` (`|xh|, |yh| < 2^115`, `|p| < 2^126`, together with the hypotheses of `mulFma_error`, so `2^-100 ≤ |xh · yh| ≤ 2^120`) lies inside the proven range.
 
-**Division and square root** are not defined. Unlike `+` and `·`, the division `fl(a / b)` has no error-free transformation with `+`, `−`, `·` alone; the usual double-word division (in the same paper) takes a binary32 quotient, computes the remainder with TwoProd and corrects it, and its relative bound needs an error analysis of that correction that is not done here. The shared IR has neither a division nor an fma, and with Dekker's TwoProd unproven, a division built on it could only be stated under one more untested premise. Left as not covered rather than stated with a weaker claim.
+**Division and square root** are not defined. Unlike `+` and `·`, the division `fl(a / b)` has no error-free transformation with `+`, `−`, `·` alone; the usual double-word division (in the same paper) takes a binary32 quotient, computes the remainder with TwoProd and corrects it, and its relative bound needs an error analysis of that correction that is not done here. The shared IR has neither a division nor an fma. Left as not covered rather than stated with a weaker claim.
 
 ## Theorems
 
-All in `FloatFloat/`, about `Evidentc.Binary32.rne`; `lake env lean Axioms.lean` prints only `propext`, `Classical.choice` and `Quot.sound` for each of the 34 listed names.
+All in `FloatFloat/`, about `Evidentc.Binary32.rne`; `lake env lean Axioms.lean` prints only `propext`, `Classical.choice` and `Quot.sound` for each of the 35 listed names.
 
 | Theorem | Statement (normalized operands `x = (xh, xl)`, `y = (yh, yl)`; real values `x = xh + xl`) |
 |---|---|
@@ -25,6 +25,7 @@ All in `FloatFloat/`, about `Evidentc.Binary32.rne`; `lake env lean Axioms.lean`
 | `mulFma_error` | if `2^-100 ≤ \|xh · yh\| ≤ 2^120`, then `mulFma x y` is normalized and `\|z − x · y\| ≤ 2^-44 · \|x · y\|` |
 | `mulWith_error` | the same for any TwoProd error term `e` with `e` finite and `fl(xh · yh) + e = xh · yh` |
 | `mulDekker_error_of_exact` | the same for `mulDekker`, under that premise for Dekker's error term |
+| `mulDekker_error` | if `2^-100 ≤ \|xh · yh\| ≤ 2^120` and `\|xh\|, \|yh\| ≤ 2^115`, then `mulDekker x y`, the generated product, is normalized and `\|z − x · y\| ≤ 2^-44 · \|x · y\|`; the premise is `TwoSum.dekker_exact` of `experiments/two-sum` |
 | `twoSum_round` | TwoSum of finite `a`, `b` with `\|a\| + \|b\| ≤ 2^126` gives finite parts, an exact sum, a normalized pair and a rounded sum (`RoundedSum`: relative error `≤ u`, exact or the summands' grid) |
 | `rn_rel`, `rn_exact_or` | the rounding error of `TwoSum.rn` is at most `2^-24 · \|z\|`, with gradual underflow (no absolute term) |
 | `addHiRust_evalF32`, … , `mulLoWgsl_evalF32` (8) | the Rust and WGSL ASTs of the checked lowerings return the IR program's value over every binary32 interface |
@@ -54,7 +55,8 @@ So float-float is **not** IEEE 754 binary64 in either direction: it represents s
 |---|---|---|
 | `add_error_bound` | proven | `add_error` |
 | `mul_fma_error_bound` | proven | `mulFma_error`; model only (the IR has no fma) |
-| `mul_dekker_conditional` | proven | `mulDekker_error_of_exact`; the premise that Dekker's TwoProd is exact is tested, not proven |
+| `mul_dekker_conditional` | proven | `mulDekker_error_of_exact`; the premise that Dekker's TwoProd is exact is proven where `\|xh\|, \|yh\| ≤ 2^115` (`dekker_two_prod_proven`) |
+| `dekker_two_prod_proven` | proven | `mulDekker_error`, from `TwoSum.dekker_exact`: the bound of the generated product without a premise, for `\|xh\|, \|yh\| ≤ 2^115` |
 | `add_controls`, `mul_controls`, `not_binary64` | proven | the table above |
 | `rust_ast_denotes_program`, `wgsl_ast_denotes_program` | proven | the eight `*_evalF32` theorems; `wgsl_noConstArith` |
 | `rust_f32_is_ieee_binary32` | assumed | the Rust reference; rustc does not reassociate or contract `f32` without fast-math flags |
@@ -67,7 +69,7 @@ So float-float is **not** IEEE 754 binary64 in either direction: it represents s
 | `cpu_throughput_measured` | tested | the comparison below |
 | `gpu_bounds_lavapipe` | refuted | see "GPU" |
 | `gpu_guard_lavapipe` | tested | see "GPU" |
-| `dekker_two_prod_proven`, `gpu_values_other_platforms`, `not_covered` | unknown | see "Not proven" |
+| `gpu_values_other_platforms`, `not_covered` | unknown | see "Not proven" |
 
 ## Assumptions on the platform
 
@@ -118,7 +120,7 @@ Double-double (pairs of binary64, about 106 bits; Bailey's QD library, Dekker 19
 
 ## Not proven
 
-- **Dekker's TwoProd** (`dekker_two_prod_proven`, unknown): its exactness on binary32 is tested in `experiments/two-sum`, not proven, so the bound of the generated product is conditional, and meaningful only on the tested range (`|xh|, |yh| < 2^115`, `|p| < 2^126`); near the top of the range of `mulDekker_error_of_exact` the premise is false (`4097 · xh` overflows). `TwoSum.twoProd_exact` is about the fma TwoProd and does not discharge it. A proof of Dekker's and Veltkamp's exactness on a narrowed range is tracked in #266.
+- **The generated product with a large high part**: `mulDekker_error` needs `|xh|, |yh| ≤ 2^115` besides the range of `mulFma_error`, because `4097 · xh` can overflow above it (`TwoSum.split_overflow_breaks` in `experiments/two-sum`); for `2^115 < |xh|` with `|xh · yh| ≤ 2^120` the bound of the generated code is not proven.
 - **Tighter constants**: the literature's bounds (Joldes, Muller and Popescu 2017; `3u² + 13u³` for the sum) are not proven; `8u²` and `16u²` are.
 - **Ranges**: inputs with `|xh| + |yh| > 2^125`, products with `|xh · yh|` above `2^120` or below `2^-100`: not covered.
 - **Division and square root**: not defined (see "Design").

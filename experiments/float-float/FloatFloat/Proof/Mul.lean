@@ -11,9 +11,10 @@ normalized pair within `2^-44 · |x · y|` of the exact product (`2^-44 = 16u²`
 `mulFma_error` discharges the hypothesis on `e` for the fused multiply-add of
 `experiments/two-sum` (`TwoSum.twoProd_exact`): `|xh · yh| ≥ 2^-100` implies its exponent
 condition (`exponent_condition`). For Dekker's TwoProd (`FloatFloat.mulDekker`, which the
-generated code computes) the hypothesis is not proven: `mulDekker_error_of_exact` states the
-bound on the inputs where Dekker's error term is exact, which `experiments/two-sum` tests and
-does not prove.
+generated code computes), `mulDekker_error_of_exact` states the bound on the inputs where
+Dekker's error term is exact, and `mulDekker_error` discharges that premise with
+`TwoSum.dekker_exact` of `experiments/two-sum` when also `|xh|, |yh| ≤ 2^115`, so that the
+splits by `4097` do not overflow.
 
 The proof (`mul_core`) follows Joldes, Muller and Popescu (2017, Algorithm 10) with a looser
 constant: `z − x·y = ε1 + ε2 + δ3 + δ4 − xl·yl`, where `ε1`, `ε2` are the rounding errors of
@@ -217,7 +218,7 @@ theorem mulFma_error {xh xl yh yl : BitVec 32}
   ring
 
 /-- The product with Dekker's TwoProd, which the generated code computes, on the inputs where
-Dekker's error term is exact (tested in `experiments/two-sum`, not proven). -/
+Dekker's error term is exact (`mulDekker_error` proves that premise on a range). -/
 theorem mulDekker_error_of_exact {xh xl yh yl : BitVec 32}
     (hx : Normalized xh xl = true) (hy : Normalized yh yl = true)
     (hlo : 1 / 2 ^ 100 ≤ |toReal xh * toReal yh|) (hhi : |toReal xh * toReal yh| ≤ 2 ^ 120)
@@ -228,5 +229,51 @@ theorem mulDekker_error_of_exact {xh xl yh yl : BitVec 32}
           (toReal xh + toReal xl) * (toReal yh + toReal yl)| ≤
         1 / 2 ^ 44 * |(toReal xh + toReal xl) * (toReal yh + toReal yl)| :=
   mulWith_error (TwoSum.dekkerErr rne) hx hy hlo hhi he
+
+/-- **The float-float product that the generated code computes** (Dekker's TwoProd with
+Veltkamp's splitting): for normalized pairs with `2^-100 ≤ |xh · yh| ≤ 2^120` and
+`|xh|, |yh| ≤ 2^115`, a normalized pair within `2^-44` relative of the exact product. The
+premise of `mulDekker_error_of_exact` is `TwoSum.dekker_exact`: `|xh| ≤ 2^115` gives
+`4097 · |xh| ≤ MAX`, the lower bound its exponent condition (`exponent_condition`) and the
+upper bound `|xh · yh| ≤ 2^127`. -/
+theorem mulDekker_error {xh xl yh yl : BitVec 32}
+    (hx : Normalized xh xl = true) (hy : Normalized yh yl = true)
+    (hlo : 1 / 2 ^ 100 ≤ |toReal xh * toReal yh|) (hhi : |toReal xh * toReal yh| ≤ 2 ^ 120)
+    (hxh : |toReal xh| ≤ 2 ^ 115) (hyh : |toReal yh| ≤ 2 ^ 115) :
+    Normalized (mulDekker rne xh xl yh yl).1 (mulDekker rne xh xl yh yl).2 = true ∧
+      |(toReal (mulDekker rne xh xl yh yl).1 + toReal (mulDekker rne xh xl yh yl).2) -
+          (toReal xh + toReal xl) * (toReal yh + toReal yl)| ≤
+        1 / 2 ^ 44 * |(toReal xh + toReal xl) * (toReal yh + toReal yl)| := by
+  obtain ⟨fxh, -, -⟩ := normalized_lo hx
+  obtain ⟨fyh, -, -⟩ := normalized_lo hy
+  have hm : maxUnits = (2 ^ 24 - 1) * 2 ^ 253 := rfl
+  have split {a : BitVec 32} (h : |toReal a| ≤ 2 ^ 115) : 4097 * units a ≤ maxUnits := by
+    rw [abs_toReal, div_le_iff₀ (by positivity)] at h
+    have h' : (units a : ℝ) ≤ 2 ^ 264 := by
+      calc (units a : ℝ) ≤ 2 ^ 115 * 2 ^ 149 := h
+        _ = 2 ^ 264 := by norm_num
+    have : units a ≤ 2 ^ 264 := by exact_mod_cast h'
+    omega
+  have hp : units xh * units yh ≤ 2 ^ 276 * 2 ^ 149 := by
+    rw [abs_mul, abs_toReal, abs_toReal] at hhi
+    have e : (units xh : ℝ) / 2 ^ 149 * ((units yh : ℝ) / 2 ^ 149) =
+        (units xh : ℝ) * units yh / 2 ^ 298 := by ring
+    rw [e, div_le_iff₀ (by positivity)] at hhi
+    have h' : ((units xh * units yh : ℕ) : ℝ) ≤ 2 ^ 418 := by
+      push_cast
+      calc (units xh : ℝ) * units yh ≤ 2 ^ 120 * 2 ^ 298 := hhi
+        _ = 2 ^ 418 := by norm_num
+    have : units xh * units yh ≤ 2 ^ 418 := by exact_mod_cast h'
+    exact Nat.le_trans this (by norm_num)
+  obtain ⟨-, fe, hrel⟩ := TwoSum.dekker_exact fxh fyh (split hxh) (split hyh) (exponent_condition hlo) hp
+  refine mulDekker_error_of_exact hx hy hlo hhi ⟨fe, ?_⟩
+  rw [toReal_def, toReal_def, toReal_def, toReal_def, div_add_div_same,
+    div_mul_div_comm, show ((2 : ℝ) ^ 149 * 2 ^ 149) = 2 ^ 149 * 2 ^ 149 from rfl]
+  have : ((signedUnits xh : ℝ) * signedUnits yh) =
+      ((signedUnits (Binary32.mul xh yh) : ℝ) + signedUnits (TwoSum.dekkerErr rne xh yh)) * 2 ^ 149 := by
+    exact_mod_cast hrel
+  rw [this]
+  field_simp
+  ring
 
 end FloatFloat

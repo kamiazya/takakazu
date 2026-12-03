@@ -31,10 +31,8 @@ def rustTemplate : String :=
   "//! returns the value of its IR program over every binary32 interface. In IEEE 754 binary32\n" ++
   "//! with round-to-nearest-even and gradual underflow, for normalized operands (hi == hi + lo):\n" ++
   "//! FloatFloat.add_error: with |xh| + |yh| <= 2^125, the sum is normalized and within\n" ++
-  "//! 2^-45 * |x + y| of x + y. FloatFloat.mulDekker_error_of_exact: with\n" ++
-  "//! 2^-100 <= |xh * yh| <= 2^120, the product is normalized and within 2^-44 * |x * y| of\n" ++
-  "//! x * y if Dekker's TwoProd of xh and yh is exact, which is tested, not proven (see the\n" ++
-  "//! manifest of experiments/float-float).\n" ++
+  "//! 2^-45 * |x + y| of x + y. FloatFloat.mulDekker_error: with 2^-100 <= |xh * yh| <= 2^120\n" ++
+  "//! and |xh|, |yh| <= 2^115, the product is normalized and within 2^-44 * |x * y| of x * y.\n" ++
   "//! This is not IEEE 754 binary64 arithmetic. The bounds assume that the compiler neither\n" ++
   "//! reassociates nor contracts f32 operations.\n\n" ++
   "$fns\n"
@@ -127,7 +125,7 @@ def claims : List Claim := [
   ⟨"mul_fma_error_bound", .proven, "FloatFloat.mulFma_error, from FloatFloat.mulWith_error, FloatFloat.mul_core, FloatFloat.exponent_condition, FloatFloat.twoSum_round, TwoSum.twoProd_exact, and Binary32Real.mul_err",
     "for every two normalized float-float values x, y with 2^-100 ≤ |xh · yh| ≤ 2^120, the product FloatFloat.mulFma (TwoProd of the high parts with the fused multiply-add TwoSum.fma, the cross products xh · yl and xl · yh rounded and summed, xl · yl dropped, TwoSum to renormalize) evaluated in Evidentc.Binary32.rne returns a normalized pair z with |z − x · y| ≤ 2^-44 · |x · y| (16u²). A model proof only: the shared IR has no fused multiply-add, so the generated code uses Dekker's TwoProd (mul_dekker_conditional)"⟩,
   ⟨"mul_dekker_conditional", .proven, "FloatFloat.mulDekker_error_of_exact, an instance of FloatFloat.mulWith_error",
-    "the generated product ff_mul_hi, ff_mul_lo (FloatFloat.mulDekker: Dekker's TwoProd with Veltkamp's splitting by 4097) meets the bound of mul_fma_error_bound on every input where Dekker's error term e of xh · yh is finite and fl(xh · yh) + e = xh · yh exactly. That premise is not proven: it is tested in experiments/two-sum (dekker_two_prod_tested) and here (cpu_bounds_random)"⟩,
+    "the generated product ff_mul_hi, ff_mul_lo (FloatFloat.mulDekker: Dekker's TwoProd with Veltkamp's splitting by 4097) meets the bound of mul_fma_error_bound on every input where Dekker's error term e of xh · yh is finite and fl(xh · yh) + e = xh · yh exactly. That premise is proven where |xh|, |yh| ≤ 2^115 (dekker_two_prod_proven), and tested in experiments/two-sum (dekker_two_prod_tested) and here (cpu_bounds_random)"⟩,
   ⟨"add_controls", .proven, "FloatFloat.sloppy_breaks, FloatFloat.naive_breaks, FloatFloat.reassoc_breaks (decide +kernel)",
     "on normalized operands where the accurate addition is exact: the sloppy addition (the low parts added with one rounding) has relative error about 2^-30 on (1, 2^-30) + (−1, 2^-60); adding high and low parts separately without renormalization gives the pair (1, 5·2^-25), which is not normalized, on (2, 2^-23) + (−1, 2^-25); and the addition with TwoSum after the rewrite (a + b) − b ↦ a, which WGSL allows, loses the low part of (2^-30, 0) + (1, 0)"⟩,
   ⟨"mul_controls", .proven, "FloatFloat.unfused_breaks (decide +kernel)",
@@ -156,8 +154,8 @@ def claims : List Claim := [
     "each of the 8 mutated copies makes vectors_cpu.rs fail (exit code 1, mismatched words against the model's vectors)"⟩,
   ⟨"cpu_throughput_measured", .tested, "vectors_cpu.rs, run by check.sh: rustc -O with rustc 1.97.1 on x86_64 Linux; the times are printed by check.sh and not stated here, since they vary between runs and machines",
     "a sum and a dot product of 65536 pseudo-random f32 values (magnitudes below 2^20, both signs) were computed in f32, in f64, in float-float (ff_add_hi, ff_add_lo; for the dot product also ff_mul_hi, ff_mul_lo) and exactly (a 640-bit integer accumulator), each timed as the fastest of 50 runs. The relative errors against the exact results were: sum f32 2.353e-6, f64 2.669e-15, float-float 3.280e-14; dot product f32 2.698e-7, f64 5.713e-15, float-float 1.065e-13. Measured, not proven; the errors are of these inputs only"⟩,
-  ⟨"dekker_two_prod_proven", .unknown, "none: tested in experiments/two-sum (dekker_two_prod_tested), not proven",
-    "Dekker's TwoProd with Veltkamp's splitting is exact on binary32 away from underflow and overflow, so that mul_dekker_conditional gives the bound of the generated product without a premise"⟩,
+  ⟨"dekker_two_prod_proven", .proven, "FloatFloat.mulDekker_error, from FloatFloat.mulDekker_error_of_exact, FloatFloat.exponent_condition and TwoSum.dekker_exact of experiments/two-sum (its claim dekker_two_prod_exact)",
+    "for every two normalized float-float values x, y with 2^-100 ≤ |xh · yh| ≤ 2^120 and |xh|, |yh| ≤ 2^115, the generated product FloatFloat.mulDekker (Dekker's TwoProd with Veltkamp's splitting by 4097) evaluated in Evidentc.Binary32.rne returns a normalized pair z with |z − x · y| ≤ 2^-44 · |x · y|, without a premise on Dekker's error term: TwoSum.dekker_exact proves it exact on these inputs. Not claimed when |xh| or |yh| exceeds 2^115, where 4097 · xh can overflow (TwoSum.split_overflow_breaks of experiments/two-sum)"⟩,
   ⟨"not_covered", .unknown, "none",
     "not proven or not attempted: division and square root (not defined; see the README), the literature's tighter constants, the bound for operands outside the stated ranges (near overflow, or |xh · yh| < 2^-100), subnormals flushed to zero, other roundings, and double-double (binary64 pairs, discussed in the README only)"⟩,
   ⟨"gpu_bounds_lavapipe", .refuted, "experiments/gpu-conformance/run-float-float.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/float-float.json (run of 2026-12-03): the emitted WGSL on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux",

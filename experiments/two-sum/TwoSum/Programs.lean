@@ -51,7 +51,7 @@ def twoProgram : F32Program where
 method with the constant `2^12 + 1 = 4097` into a high and a low half, `c = 4097 · a`,
 `ah = c − (c − a)`, `al = a − ah`, then `p = a · b` and the error term
 `(((ah · bh − p) + ah · bl) + al · bh) + al · bl`. 17 operations. Its correctness on binary32
-is not proven here (see the README); it is tested. -/
+is proven on a range in `TwoSum.Dekker` (`TwoSum.dekker_exact`), and tested on the CPU. -/
 def dekkerProgram : F32Program where
   params := [("a", .f32), ("b", .f32)]
   body := []
@@ -122,8 +122,8 @@ theorem twoProgram_exact {a b : BitVec 32} (ha : Binary32.isFinite a = true)
 /-- Dekker's TwoProd on two pairs, decided by the kernel: with `a = b = 1 + 2^-23` it recovers
 the product error `2^-46`, as the fused multiply-add does; with `a = 0x5F7FF843`,
 `b = 0xDF7FFB5C` (both near `±2^64`) the product `p` is finite, near `−MAX`, but `ah · bh`
-overflows and the error term is not finite. Correctness on binary32 is not proven here; the
-tested domain of the README keeps `|p| < 2^126`. -/
+overflows and the error term is not finite. That pair is outside the range of
+`TwoSum.dekker_exact`, which asks for `|a · b| ≤ 2^127`. -/
 theorem dekker_examples :
     HoldsProd (dekkerErr Binary32.rne 0x3F800001 0x3F800001) 0x3F800001 0x3F800001 = true ∧
       dekkerErr Binary32.rne 0x3F800001 0x3F800001 = twoProdErr 0x3F800001 0x3F800001 ∧

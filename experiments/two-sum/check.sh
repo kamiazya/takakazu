@@ -6,16 +6,18 @@
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
 # evident-std and the shared evidentc library each on its own, the proofs (every Lean process
 # under a bound of 4 GiB of virtual memory; the negative controls of TwoSum.Controls and
-# TwoSum.TwoProd are part of them), a negative control of the programs (two mutated programs,
-# FastTwoSum with z = s - b and TwoSum with da = a - bp, must pass the IR check and be refuted
-# on known pairs by evaluation in the kernel), axioms of the theorems (none may trust
+# TwoSum.TwoProd and TwoSum.Dekker are part of them), a negative control of the programs (four
+# mutated programs, FastTwoSum with z = s - b, TwoSum with da = a - bp, Dekker's TwoProd with the
+# last term al * bh and with the split constant 2049 in place of 4097, must pass the IR check and
+# be refuted on known pairs by evaluation in the kernel), axioms of the theorems (none may trust
 # Lean.ofReduceBool), code generation (rust, wesl, vectors, manifest), the static cost of the
 # emitted functions against the committed cost.json (scripts/cost-check.py, with its negative
 # control), rustc on the emitted Rust and naga on the emitted WESL (through the shared checker),
 # the vectors against a Python implementation with exact rational arithmetic (and a changed
-# vector that it must reject), the requirement checker (the proven claims met; Dekker's TwoProd,
-# which is tested, not proven, unmet), and the emitted Rust against the vectors and the exact
-# relations on 2^24 pseudo-random pairs.
+# vector that it must reject), the requirement checker (the proven claims met, Dekker's TwoProd on
+# its proven range included; the test of the compiled Dekker product, which is tested, unmet when
+# proven is required), and the emitted Rust against the vectors and the exact relations on 2^24
+# pseudo-random pairs.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
 # tested-claims.txt; a copy with a wrong count must fail that verification.
@@ -75,7 +77,7 @@ mem_kib=4194304
 step "lake build (checks the proofs and the negative controls), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (ulimit -v "$mem_kib" && lake build)
 
-step "the known pairs have teeth: two mutated programs pass the check and are refuted on them"
+step "the known pairs have teeth: four mutated programs pass the check and are refuted on them"
 cat > out/teeth-mutants.lean <<'LEAN'
 import TwoSum
 open Evidentc Evidentc.Ir Evidentc.Binary32 TwoSum
@@ -104,6 +106,34 @@ example : relHolds fastWrong 0x3F800000 0x33000000 = false := by decide +kernel
 example : relHolds twoWrong 0x3F800000 0x33000000 = false := by decide +kernel
 example : relHolds fastProgram 0x3F800000 0x33000000 = true := by decide +kernel
 example : relHolds twoProgram 0x3F800000 0x33000000 = true := by decide +kernel
+
+/-- `a · b = p + e` for the value of a program on `(a, b)`, with finite `p` and `e`. -/
+def prodHolds (p : F32Program) (a b : BitVec 32) : Bool :=
+  match p.eval [.inr a, .inr b] with
+  | some e => HoldsProd e a b
+  | none => false
+
+/-- Dekker's TwoProd with the last term `al * bh` in place of `al * bl`. -/
+def dekkerWrongTerm : F32Program := { dekkerProgram with
+  result := .add (.add (.add (.sub (.mul (.var "ah") (.var "bh")) (.var "p"))
+    (.mul (.var "ah") (.var "bl"))) (.mul (.var "al") (.var "bh"))) (.mul (.var "al") (.var "bh")) }
+
+/-- Dekker's TwoProd with the split constant `2049 = 2^11 + 1` in place of `4097`: high parts of 13
+bits, whose products need 26. -/
+def dekkerWrongSplit : F32Program := { dekkerProgram with
+  decls := [("ca", .mul (.lit 2049 0) (.var "a")), ("ah", .sub (.var "ca") (.sub (.var "ca") (.var "a"))),
+    ("al", .sub (.var "a") (.var "ah")),
+    ("cb", .mul (.lit 2049 0) (.var "b")), ("bh", .sub (.var "cb") (.sub (.var "cb") (.var "b"))),
+    ("bl", .sub (.var "b") (.var "bh")),
+    ("p", .mul (.var "a") (.var "b"))] }
+
+example : dekkerWrongTerm.checked = true := by decide
+example : dekkerWrongSplit.checked = true := by decide
+-- The mutants are refuted on pairs inside the range of dekker_exact, where the original holds.
+example : prodHolds dekkerWrongTerm 0x3F800001 0x3F800001 = false := by decide +kernel
+example : prodHolds dekkerProgram 0x3F800001 0x3F800001 = true := by decide +kernel
+example : prodHolds dekkerWrongSplit 0x3FCC3AA7 0x3FEE8CE5 = false := by decide +kernel
+example : prodHolds dekkerProgram 0x3FCC3AA7 0x3FEE8CE5 = true := by decide +kernel
 LEAN
 if ! (ulimit -v "$mem_kib" && lake env lean out/teeth-mutants.lean) > out/teeth-mutants.log 2>&1; then
   cat out/teeth-mutants.log >&2
@@ -124,8 +154,8 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 41 ]; then
-  echo "expected axiom reports for 41 theorems" >&2
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 52 ]; then
+  echo "expected axiom reports for 52 theorems" >&2
   exit 1
 fi
 
@@ -175,8 +205,8 @@ grep -q '^mismatch: a=0x3f800000 b=0x33000000' out/check_vectors_teeth.log \
   || { cat out/check_vectors_teeth.log >&2; echo "check_vectors.py failed for another reason" >&2; exit 1; }
 echo "check_vectors.py rejects a TwoSum error term set to 0"
 
-step "generate check: the proven claims are met; Dekker's TwoProd, which is tested, is not proven"
-lake exe generate check fast_two_sum_exact=proven,two_sum_exact=proven,two_prod_fma_exact=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven
+step "generate check: the proven claims are met; the test of the compiled Dekker product is not a proof"
+lake exe generate check fast_two_sum_exact=proven,two_sum_exact=proven,two_prod_fma_exact=proven,dekker_two_prod_exact=proven,dekker_two_prod_controls=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven
 set +e
 lake exe generate check two_sum_exact=proven,dekker_two_prod_tested=proven > out/check_unmet.log 2>&1
 rc=$?
