@@ -1,0 +1,62 @@
+{
+  "schema": "takakazu.placement.assessment-request/1",
+  "result": "binary32-real/rounding",
+  "revision": {
+    "commit": "64fbd825e0234c61108c042a276261388aea9df6"
+  },
+  "destination": "shared-math",
+  "scope": "binary32 standard model of rounding over Real, Lean v4.19.0",
+  "evidenceSnapshot": "governance/records/assessments-64fbd82.md",
+  "evidence": [
+    {
+      "id": "rounding-builds",
+      "subject": "binary32-real/rounding",
+      "revision": {
+        "commit": "64fbd825e0234c61108c042a276261388aea9df6"
+      },
+      "claim": "common.semantic-assurance",
+      "class": "mechanical",
+      "direction": "supports",
+      "status": "proven",
+      "scope": "binary32 standard model of rounding over Real, Lean v4.19.0",
+      "source": "experiments/binary32-real/check.sh: the theorems of Binary32Real.{Basic,Full,Sqrt,Convert,Expr,Interval,Ir,Recip} build",
+      "validation": "validated"
+    },
+    {
+      "id": "rounding-ci",
+      "subject": "binary32-real/rounding",
+      "revision": {
+        "commit": "64fbd825e0234c61108c042a276261388aea9df6"
+      },
+      "claim": "common.reproducible",
+      "class": "empirical",
+      "direction": "supports",
+      "status": "tested",
+      "scope": "binary32 standard model of rounding over Real, Lean v4.19.0",
+      "source": "CI job check (binary32-real) on 64fbd82",
+      "validation": "validated"
+    },
+    {
+      "id": "rounding-closure",
+      "subject": "binary32-real/rounding",
+      "revision": {
+        "commit": "64fbd825e0234c61108c042a276261388aea9df6"
+      },
+      "claim": "math.dependency-closure",
+      "class": "mechanical",
+      "direction": "opposes",
+      "status": "refuted",
+      "scope": "binary32 standard model of rounding over Real, Lean v4.19.0",
+      "source": "experiments/binary32-real/lakefile.toml requires evidentc as well as mathlib",
+      "validation": "validated"
+    }
+  ],
+  "observations": [
+    "common.mission (agent, unverified): reusable laws with mathlib; three models require it",
+    "common.responsibility (agent, unverified): one responsibility, binary32 read over Real",
+    "common.generality (agent, unverified): derive-rayleigh, exp-f32 and vector-length use it",
+    "common.composition (agent, unverified): no parallel copy found in the repository",
+    "common.prior-work (agent, unverified): the README records the search of mathlib, Lean core and Batteries",
+    "common.boundaries (agent, unverified): the README's Scope section"
+  ]
+}

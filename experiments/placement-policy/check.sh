@@ -7,13 +7,17 @@
 # Steps: the toolchains agree; the dependency boundary (governance requires evident-std
 # only, its modules import only Lean core, evident-std and each other, and nothing in
 # Evidentc, evident-std or an experiment requires or imports it); the build of governance
-# (every Lean process under a bound of 4 GiB of virtual memory), which proves that the policy
-# is well formed; the axioms of that theorem (it may not trust Lean.ofReduceBool); the
-# tables of the document against the data (`lake exe policy-table`), which must classify
-# every requirement as one of the kinds the document states; the negative controls of that
-# comparison (a flipped cell, a changed status, a moved kind, a reworded criterion, a changed
-# admission mode and a removed section must each be caught); and the references to the
-# document from AGENTS.md and experiments/README.md.
+# (every Lean process under a bound of 4 GiB of virtual memory), which checks every proof of
+# the checker against its specification and proves that the policy is well formed; the
+# axioms of those theorems (only propext, Classical.choice and Quot.sound; never sorryAx or
+# Lean.ofReduceBool); the policies the checker must reject (empty requirements, a
+# duplicated destination, a requirement that accepts nothing); the tables of the document
+# against the data (`lake exe policy-table`), which must classify every requirement as one
+# of the kinds the document states, and the negative controls of that comparison (a flipped
+# cell, a changed status, a moved kind, a reworded criterion, a changed admission mode and a
+# removed section must each be caught); the assessment command (`lake exe assess`) against
+# the hand assessments of governance/records/ and its negative controls (assess_checks.py);
+# and the references to the document from AGENTS.md and experiments/README.md.
 #
 # Usage: bash experiments/placement-policy/check.sh
 set -euo pipefail
@@ -86,31 +90,122 @@ if [ -n "$users" ]; then
   echo "$users" >&2
   exit 1
 fi
-importers=$(grep -rlE '^import Governance' --include='*.lean' "$root/Evidentc" "$root/std" "$root/experiments" || true)
+importers=$(grep -rlE '^import Governance' --include='*.lean' --exclude-dir=out --exclude-dir=.lake \
+  "$root/Evidentc" "$root/std" "$root/experiments" || true)
 if [ -n "$importers" ]; then
   echo "these files import governance, which nothing may depend on:" >&2
   echo "$importers" >&2
   exit 1
 fi
 
-step "lake build of governance (proves Governance.V0.policy_wellFormed)"
+step "lake build of governance (checks every proof and Governance.V0.policy_wellFormed)"
 (cd "$governance" && ulimit -v "$mem_kib" && lake build)
 
-step "axioms of Governance.V0.policy_wellFormed"
-# The file imports Governance, so it is written under governance/.lake, outside the trees
-# that the dependency boundary scans.
-axioms_file="$governance/.lake/placement-policy/Axioms.lean"
-mkdir -p "$(dirname "$axioms_file")"
-cat > "$axioms_file" <<'LEAN'
-import Governance
-#print axioms Governance.V0.policy_wellFormed
-LEAN
+step "axioms of the theorems about the checker and the policy"
+# Each theorem named in docs/placement-policy.md (Machine form): the policy is well formed; the
+# checker against its specification (soundness and completeness, the reason of every gap);
+# the precedence of the outcome; gap exactness; non-compensation and conflict safety;
+# determinism; composition and no vacuous admission; version binding; the dependency closure.
+theorems="
+V0.policy_wellFormed
+Request.outcome_eligible_iff
+Request.judge_none_iff
+Request.judge_invalidEvidence_iff
+Request.judge_unknown_iff
+Request.judge_refuted_iff
+Request.judge_conflicting_iff
+Request.judge_insufficient_iff
+Request.structural_eq_nil_iff
+Request.outcomeOf_invalid_iff
+Request.outcomeOf_conflicting_iff
+Request.outcomeOf_refuted_iff
+Request.outcomeOf_insufficient_iff
+Request.mem_gapsOf
+Request.mem_gapEvidence_invalid
+Request.mem_gapEvidence_valid
+Request.not_eligible_of_unsatisfied
+Request.outcome_of_conflicting
+Request.outcome_of_stale
+Request.assess_reorder
+Request.outcome_observations
+Request.gaps_observations
+Request.gapsOf_append
+Request.requirementsIn_ne_nil_of_eligible
+Request.fresh_of_eligible
+Request.currentFor_iff
+Request.not_currentFor_of_revision
+Request.not_currentFor_of_policy
+Request.not_currentFor_of_not_eligible
+Closure.check_ok_iff
+Closure.check_ne_failure
+Closure.closure_isSome
+Closure.mem_closure
+"
+# The generated Lean files import Governance, so they are written under governance/.lake,
+# outside the trees that the dependency boundary scans.
+generated="$governance/.lake/placement-policy"
+mkdir -p "$generated"
+{
+  echo "import Governance"
+  for t in $theorems; do echo "#print axioms Governance.$t"; done
+} > "$generated/Axioms.lean"
 axioms=$(cd "$governance" && ulimit -v "$mem_kib" && lake env lean .lake/placement-policy/Axioms.lean)
-echo "$axioms"
-if grep -q 'ofReduceBool' <<<"$axioms"; then
-  echo "the theorem trusts Lean.ofReduceBool" >&2
+echo "$axioms" | tee out/axioms.txt
+reported=$(grep -c "^'Governance\." <<<"$axioms" || true)
+expected=$(wc -w <<<"$theorems")
+if [ "$reported" -ne "$expected" ]; then
+  echo "expected the axioms of $expected theorems, got $reported" >&2
   exit 1
 fi
+# Every axiom used is one of Lean's three standard axioms: no sorry, no Lean.ofReduceBool
+# (native evaluation), and no axiom of our own.
+others=$(grep -oE '\[[^]]*\]' <<<"$axioms" | tr -d '[]' | tr ',' '\n' | tr -d ' ' \
+  | grep -vxE 'propext|Classical\.choice|Quot\.sound|' || true)
+if [ -n "$others" ]; then
+  echo "theorems depend on axioms other than propext, Classical.choice and Quot.sound:" >&2
+  sort -u <<<"$others" >&2
+  exit 1
+fi
+
+step "negative controls: policies the checker must reject"
+# A destination without requirements would make every request vacuously eligible; a
+# duplicated destination or a requirement that accepts nothing makes the policy ambiguous.
+# Each must make the outcome invalid, through the well-formedness check, while the same
+# request under V0 is not invalid.
+cat > "$generated/Controls.lean" <<'LEAN'
+import Governance
+open Governance
+
+def request : Request where
+  result := ⟨"example/eligible"⟩
+  revision := ⟨"0", none⟩
+  destination := .sharedMath
+  scope := "example scope"
+  evidenceSnapshot := "snapshot-1"
+  evidence := []
+
+def withSharedMath (f : DestinationPolicy → List DestinationPolicy) : Policy :=
+  { V0.policy with destinations := V0.policy.destinations.flatMap fun d =>
+      if d.destination = .sharedMath then f d else [d] }
+
+def emptyRequirements := withSharedMath fun d => [{ d with requirements := [] }]
+def duplicated := withSharedMath fun d => [d, d]
+def acceptsNothing := withSharedMath fun d =>
+  [{ d with requirements := d.requirements.map ({ · with accepts := [] }) }]
+
+#guard request.outcome V0.policy == .insufficient
+#guard !emptyRequirements.wellFormed
+#guard request.outcome emptyRequirements == .invalid
+#guard (request.assess emptyRequirements).structural.contains "the policy is not well formed"
+#guard !duplicated.wellFormed
+#guard request.outcome duplicated == .invalid
+#guard (request.assess duplicated).structural.contains
+  "the destination shared-math does not have exactly one policy"
+#guard !acceptsNothing.wellFormed
+#guard request.outcome acceptsNothing == .invalid
+LEAN
+(cd "$governance" && ulimit -v "$mem_kib" && lake env lean .lake/placement-policy/Controls.lean)
+echo "caught: empty requirements, duplicated destination, requirement that accepts nothing"
 
 step "the tables of docs/placement-policy.md match the policy data"
 (cd "$governance" && ulimit -v "$mem_kib" && lake exe policy-table) | sort > out/policy.tsv
@@ -176,6 +271,11 @@ import sys
 s = open(sys.argv[1]).read()
 assert "\n## Applicability\n" in s
 open(sys.argv[2], "w").write(s.replace("\n## Applicability\n", "\n## Where criteria apply\n", 1))'
+
+step "the assessment command reproduces the hand assessments and catches its controls"
+(cd "$governance" && ulimit -v "$mem_kib" && lake build assess)
+python3 -I assess_checks.py "$governance/.lake/build/bin/assess" \
+  "$governance/records/assessments-64fbd82.md" out/policy.tsv fixtures
 
 step "references: AGENTS.md and experiments/README.md point to the policy"
 for file in "$root/AGENTS.md" "$root/experiments/README.md"; do

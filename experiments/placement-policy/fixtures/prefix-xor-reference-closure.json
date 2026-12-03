@@ -1,0 +1,25 @@
+{
+  "schema": "takakazu.placement.dependency-graph/1",
+  "destination": "shared-math",
+  "roots": [
+    "prefix-xor/reference"
+  ],
+  "packages": [
+    {
+      "name": "prefix-xor/reference",
+      "requires": [
+        "evidentc"
+      ]
+    },
+    {
+      "name": "evidentc",
+      "requires": [
+        "evident-std"
+      ]
+    },
+    {
+      "name": "evident-std",
+      "requires": []
+    }
+  ]
+}
