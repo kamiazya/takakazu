@@ -1,0 +1,14 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that experiments/gpu-conformance/run-block-scan.sh
+# observed (its committed record). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+record gpu ../gpu-conformance/records/block-scan.json
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	equals the Python implementation on {check_vectors.py.count} inputs
+cpu_matches_reference	equals the reference on the {vectors_cpu.rs.count} vector inputs
+cpu_matches_reference	equals the native implementations on the {vectors_cpu.rs.native} blocks of
+cpu_matches_reference	over the 256 bytes of the {vectors_cpu.rs.texts} texts of
+cpu_gpu_agreement	experiments/gpu-conformance/run-block-scan.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/block-scan.json (run of {gpu.date})
+cpu_gpu_agreement	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
+cpu_gpu_agreement	on the {gpu.block_scan.vectors.inputs} inputs of `generate vectors` and {gpu.block_scan.random.inputs} pseudo-random inputs, every output word of both calls was equal to the CPU ({gpu.block_scan.total.mismatched} mismatched words), and the emitted Rust equal to the native implementation ({gpu.block_scan.total.native_mismatched} mismatched words)

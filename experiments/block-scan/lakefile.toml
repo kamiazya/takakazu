@@ -1,0 +1,21 @@
+name = "block-scan"
+defaultTargets = ["BlockScan", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# PrefixXor: the prefix XOR with an incoming state, its composition (PrefixXor.prefixXor_append)
+# and its program, whose statements the block step reuses (experiments/prefix-xor; Lean core and
+# evidentc only).
+[[require]]
+name = "prefix-xor"
+path = "../prefix-xor"
+
+[[lean_lib]]
+name = "BlockScan"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
