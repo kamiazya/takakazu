@@ -1,0 +1,170 @@
+{
+  "schema": "takakazu.placement.assessment-request/1",
+  "result": "example/eligible",
+  "revision": {
+    "commit": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "destination": "shared-math",
+  "scope": "example scope",
+  "evidenceSnapshot": "snapshot-1",
+  "evidence": [
+    {
+      "id": "attest-mission",
+      "subject": "example/eligible",
+      "revision": {
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "claim": "common.mission",
+      "class": "attestation",
+      "direction": "supports",
+      "status": "assumed",
+      "scope": "example scope",
+      "source": "review approving common.mission",
+      "validation": "validated"
+    },
+    {
+      "id": "attest-responsibility",
+      "subject": "example/eligible",
+      "revision": {
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "claim": "common.responsibility",
+      "class": "attestation",
+      "direction": "supports",
+      "status": "assumed",
+      "scope": "example scope",
+      "source": "review approving common.responsibility",
+      "validation": "validated"
+    },
+    {
+      "id": "attest-generality",
+      "subject": "example/eligible",
+      "revision": {
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "claim": "common.generality",
+      "class": "attestation",
+      "direction": "supports",
+      "status": "assumed",
+      "scope": "example scope",
+      "source": "review approving common.generality",
+      "validation": "validated"
+    },
+    {
+      "id": "attest-composition",
+      "subject": "example/eligible",
+      "revision": {
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "claim": "common.composition",
+      "class": "attestation",
+      "direction": "supports",
+      "status": "assumed",
+      "scope": "example scope",
+      "source": "review approving common.composition",
+      "validation": "validated"
+    },
+    {
+      "id": "attest-prior-work",
+      "subject": "example/eligible",
+      "revision": {
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "claim": "common.prior-work",
+      "class": "attestation",
+      "direction": "supports",
+      "status": "assumed",
+      "scope": "example scope",
+      "source": "review approving common.prior-work",
+      "validation": "validated"
+    },
+    {
+      "id": "attest-boundaries",
+      "subject": "example/eligible",
+      "revision": {
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "claim": "common.boundaries",
+      "class": "attestation",
+      "direction": "supports",
+      "status": "assumed",
+      "scope": "example scope",
+      "source": "review approving common.boundaries",
+      "validation": "validated"
+    },
+    {
+      "id": "attest-ownership",
+      "subject": "example/eligible",
+      "revision": {
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "claim": "common.ownership",
+      "class": "attestation",
+      "direction": "supports",
+      "status": "assumed",
+      "scope": "example scope",
+      "source": "review approving common.ownership",
+      "validation": "validated"
+    },
+    {
+      "id": "assurance",
+      "subject": "example/eligible",
+      "revision": {
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "claim": "common.semantic-assurance",
+      "class": "mechanical",
+      "direction": "supports",
+      "status": "proven",
+      "scope": "example scope",
+      "source": "proof check",
+      "validation": "validated"
+    },
+    {
+      "id": "reproducible",
+      "subject": "example/eligible",
+      "revision": {
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "claim": "common.reproducible",
+      "class": "empirical",
+      "direction": "supports",
+      "status": "tested",
+      "scope": "example scope",
+      "source": "CI run",
+      "validation": "validated"
+    },
+    {
+      "id": "closure",
+      "subject": "example/eligible",
+      "revision": {
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "claim": "math.dependency-closure",
+      "class": "mechanical",
+      "direction": "supports",
+      "status": "proven",
+      "scope": "example scope",
+      "source": "dependency closure",
+      "validation": "validated"
+    }
+  ],
+  "approvals": [
+    {
+      "result": "example/eligible",
+      "revision": {
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "destination": "shared-math",
+      "policyVersion": 0,
+      "policyDigest": "unpublished",
+      "evidenceSnapshot": "snapshot-1",
+      "actor": "maintainer",
+      "decision": "approve",
+      "reference": "approval-1"
+    }
+  ],
+  "authorizedActors": [
+    "maintainer"
+  ]
+}

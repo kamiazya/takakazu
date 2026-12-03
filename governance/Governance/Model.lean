@@ -269,12 +269,13 @@ inductive Decision where
   deriving DecidableEq, Repr
 
 /-- An approval or rejection, bound to everything it was given: the exact revision, the
-destination, the policy digest, the evidence snapshot and the actor. A change to any of
-them makes the record stale. -/
+destination, the policy version and digest, the evidence snapshot and the actor. A change to
+any of them makes the record stale. -/
 structure AdmissionRecord where
   result : ResultId
   revision : Revision
   destination : Destination
+  policyVersion : Nat
   policyDigest : String
   evidenceSnapshot : String
   actor : String

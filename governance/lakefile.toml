@@ -19,3 +19,9 @@ name = "Governance"
 [[lean_exe]]
 name = "policy-table"
 root = "PolicyTable"
+
+# Assesses one result against the policy, or checks a dependency closure, from a JSON
+# document; writes the report as canonical JSON (docs/placement-policy.md, Machine form).
+[[lean_exe]]
+name = "assess"
+root = "Assess"

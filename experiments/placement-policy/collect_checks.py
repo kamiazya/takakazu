@@ -1,0 +1,520 @@
+"""Check the collector of placement facts (scripts/placement-collect.py) on the repository and
+on small git repositories built for each case.
+
+1. The repository: every Lake package is read completely, with no problem other than a change
+   in the working tree; every experiment with a check.sh has a package unit in
+   governance/units.json; and the closures that explain the hand assessments of
+   governance/records/assessments-64fbd82.md come out the same through the collector:
+   binary32-real/rounding and prefix-xor/reference each reach exactly evident-std and
+   evidentc beyond what shared-math allows (prefix-xor/reference through the Lake
+   requirement of its package, since its own module imports Lean core only).
+2. A built repository (alpha requires beta by path, beta requires mathlib by git): the
+   positive case (its edges by kind, a closure that reaches mathlib only through beta, a
+   package that is allowed, a module unit whose closure includes the requirements of its
+   package, evidence that binds to the revision) and negative controls,
+   each of which must be caught for its intended reason: a stale manifest, a changed input,
+   an import of no known package, an unknown lakefile key, a lakefile.lean, a missing
+   Cargo.lock, CI evidence from another commit or of a failed check, an axiom outside the
+   allowed set, missing axiom reports, a missing manifest, approvals from an outside author
+   or on another commit, and failures of the collection itself (exit status 2).
+
+An incomplete reading must make a closure incomplete, never allowed; every failure here is an
+error (exit code 1), never a skipped check.
+
+Usage: python3 collect_checks.py COLLECTOR ASSESS ROOT
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+collector, assess, root = sys.argv[1:4]
+root = Path(root).resolve()
+failures = []
+
+
+def fail(message):
+    failures.append(message)
+    print(f"FAILED: {message}", file=sys.stderr)
+
+
+def collect(*args, check=True):
+    """Run the collector; return (exit, stdout, problems)."""
+    p = subprocess.run([sys.executable, "-I", collector, *args], capture_output=True, text=True)
+    problems = [line[len("problem: "):] for line in p.stderr.splitlines()
+                if line.startswith("problem: ")]
+    if check and p.returncode != 0:
+        raise RuntimeError(f"collector {' '.join(args[:1])} exited {p.returncode}: "
+                           f"{p.stderr.strip()}")
+    return p.returncode, p.stdout, problems
+
+
+def run_assess(doc):
+    p = subprocess.run([assess, "-"], input=json.dumps(doc), capture_output=True, text=True)
+    if p.returncode not in (0, 1, 2) or not p.stdout.strip():
+        raise RuntimeError(f"assess exited {p.returncode}: {p.stderr.strip()}")
+    return json.loads(p.stdout)
+
+
+def closure(repo, unit, destination):
+    _, out, problems = collect("graph", str(repo), unit, destination, "--assess", assess)
+    return run_assess(json.loads(out)), problems
+
+
+def request(repo, evidence, unit, destination, *extra):
+    _, out, problems = collect("evidence", str(repo), str(evidence), unit, destination,
+                               "--assess", assess, *extra)
+    return json.loads(out), problems
+
+
+def claims(req):
+    return {e["claim"]: e for e in req["evidence"]}
+
+
+def changed(problem):
+    return ": changed from " in problem
+
+
+# 1. The repository.
+
+_, out, problems = collect("deps", str(root))
+facts = json.loads(out)
+for p in problems:
+    if not changed(p):
+        fail(f"repository: problem: {p}")
+for pkg in facts["packages"]:
+    # A package with changed Lake inputs is incomplete by design; CI checks out clean.
+    if not pkg["complete"] and not pkg["changed"]:
+        fail(f"repository: package {pkg['node']} is not read completely")
+units = json.loads((root / "governance" / "units.json").read_text())["units"]
+unit_experiments = {u["experiment"] for u in units}
+for check in sorted((root / "experiments").glob("*/check.sh")):
+    exp = check.parent.name
+    if exp != "placement-policy" and exp not in unit_experiments:
+        fail(f"governance/units.json: no unit for the experiment {exp}")
+for unit in ("binary32-real/rounding", "prefix-xor/reference"):
+    verdict, _ = closure(root, unit, "shared-math")
+    if (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evident-std", "evidentc"]):
+        fail(f"{unit} → shared-math: {verdict['verdict']} {verdict['packages']}, the record "
+             "says forbidden through evident-std and evidentc")
+print(f"repository: {len(facts['packages'])} packages, {len(facts['edges'])} edges, "
+      f"{len(units)} units")
+
+# 2. A built repository.
+
+MATHLIB_REV = "1" * 40
+BATTERIES_REV = "2" * 40
+MATHLIB_URL = "https://github.com/leanprover-community/mathlib4"
+BATTERIES_URL = "https://github.com/leanprover-community/batteries"
+
+FILES = {
+    "lean-toolchain": "leanprover/lean4:v4.19.0\n",
+    "experiments/beta/lakefile.toml": f"""name = "beta"
+defaultTargets = ["Beta"]
+
+[[require]]
+name = "mathlib"
+git = "{MATHLIB_URL}"
+rev = "v4.19.0"
+
+[[lean_lib]]
+name = "Beta"
+""",
+    "experiments/beta/lake-manifest.json": json.dumps({
+        "version": "1.1.0", "packagesDir": ".lake/packages", "name": "beta",
+        "lakeDir": ".lake", "packages": [
+            {"url": MATHLIB_URL, "type": "git", "subDir": None, "scope": "",
+             "rev": MATHLIB_REV, "name": "mathlib", "manifestFile": "lake-manifest.json",
+             "inputRev": "v4.19.0", "inherited": False, "configFile": "lakefile.lean"},
+            {"url": BATTERIES_URL, "type": "git", "subDir": None, "scope": "",
+             "rev": BATTERIES_REV, "name": "batteries", "manifestFile": "lake-manifest.json",
+             "inputRev": "main", "inherited": True, "configFile": "lakefile.toml"}]}),
+    "experiments/beta/Beta.lean": "import Mathlib.Data.Nat.Basic\n\ndef Beta.one : Nat := 1\n",
+    "experiments/alpha/lakefile.toml": """name = "alpha"
+defaultTargets = ["Alpha"]
+
+[[require]]
+name = "beta"
+path = "../beta"
+
+[[lean_lib]]
+name = "Alpha"
+""",
+    "experiments/alpha/lake-manifest.json": json.dumps({
+        "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
+        "lakeDir": ".lake", "packages": [
+            {"type": "path", "scope": "", "name": "beta", "manifestFile": "lake-manifest.json",
+             "inherited": False, "dir": "../beta", "configFile": "lakefile.toml"},
+            {"url": MATHLIB_URL, "type": "git", "subDir": None, "scope": "",
+             "rev": MATHLIB_REV, "name": "mathlib", "manifestFile": "lake-manifest.json",
+             "inputRev": "v4.19.0", "inherited": True, "configFile": "lakefile.lean"},
+            {"url": BATTERIES_URL, "type": "git", "subDir": None, "scope": "",
+             "rev": BATTERIES_REV, "name": "batteries", "manifestFile": "lake-manifest.json",
+             "inputRev": "main", "inherited": True, "configFile": "lakefile.toml"}]}),
+    "experiments/alpha/Alpha.lean": "/- the package -/\nimport Beta\nimport Alpha.Core\n",
+    "experiments/alpha/Alpha/Core.lean": "-- no imports\ntheorem Alpha.t : 1 = 1 := rfl\n",
+    "experiments/alpha/Axioms.lean": "import Alpha\n#print axioms Alpha.t\n",
+    "experiments/alpha/check.sh": "#!/usr/bin/env bash\nexit 0\n",
+    "experiments/alpha/tested-claims.txt": "seed\t@beta\n",
+    "crates/gamma/Cargo.toml": """[package]
+name = "gamma"
+version = "0.1.0"
+
+[dependencies]
+delta = { path = "../delta" }
+
+[dev-dependencies]
+proptest = "1"
+""",
+    "crates/gamma/Cargo.lock": """version = 4
+
+[[package]]
+name = "gamma"
+version = "0.1.0"
+dependencies = ["delta", "proptest"]
+
+[[package]]
+name = "delta"
+version = "0.1.0"
+
+[[package]]
+name = "proptest"
+version = "1.0.0"
+""",
+    "governance/units.json": json.dumps({
+        "schema": "takakazu.placement.units/1", "units": [
+            {"unit": "alpha/core", "experiment": "alpha", "modules": ["Alpha.Core"],
+             "theorems": ["Alpha.t"], "destinations": ["shared-math", "evidentc-core"],
+             "scope": "a theorem about 1"},
+            {"unit": "alpha/package", "experiment": "alpha",
+             "destinations": ["evidentc-core", "model-kernel"], "scope": "the package"},
+            {"unit": "beta/package", "experiment": "beta", "destinations": ["shared-math"],
+             "scope": "a library on mathlib"}]}),
+}
+
+
+def build(tmp, edits=None, commit_edits=True):
+    """A git repository with FILES; `edits` (path -> text, or None to delete) applied in a
+    commit, or left in the working tree when commit_edits is False."""
+    repo = Path(tmp) / "repo"
+    if repo.exists():
+        shutil.rmtree(repo)
+    for path, text in FILES.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text)
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+
+    def g(*args):
+        subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True,
+                       env=env)
+
+    g("init", "-q")
+    g("add", "-A")
+    g("commit", "-q", "-m", "fixture")
+
+    def apply():
+        for path, text in (edits or {}).items():
+            if text is None:
+                (repo / path).unlink()
+            else:
+                (repo / path).parent.mkdir(parents=True, exist_ok=True)
+                (repo / path).write_text(text)
+    if edits:
+        apply()
+        if commit_edits:
+            g("add", "-A")
+            g("commit", "-q", "-m", "edit")
+    return repo
+
+
+def head(repo):
+    return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+def evidence(tmp, repo, outcome="success", sha=None, axioms=None, manifest=True):
+    where = Path(tmp) / "evidence"
+    if where.exists():
+        shutil.rmtree(where)
+    d = where / "placement-evidence-alpha"
+    (d / "out").mkdir(parents=True)
+    (d / "envelope.json").write_text(json.dumps(
+        {"experiment": "alpha", "outcome": outcome, "sha": sha or head(repo)}))
+    (d / "axioms.txt").write_text(
+        axioms if axioms is not None
+        else "'Alpha.t' depends on axioms: [propext]\n")
+    if manifest:
+        (d / "out" / "manifest.json").write_text(json.dumps({"claims": [
+            {"claim": "t", "target": "shared", "status": "proven", "scope": "1 = 1"},
+            {"claim": "t_rust", "target": "rust", "status": "tested", "scope": "1 = 1"}]}))
+    return where
+
+
+def has_problem(problems, text):
+    return any(text in p for p in problems)
+
+
+def expect_problem(name, problems, text):
+    if has_problem(problems, text):
+        print(f"caught: {name}")
+    else:
+        fail(f"control {name}: no problem containing {text!r}; got {problems}")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    # The positive case.
+    repo = build(tmp)
+    _, out, problems = collect("deps", str(repo))
+    facts = json.loads(out)
+    if problems:
+        fail(f"positive: problems {problems}")
+    edges = {(e["from"], e["to"], e["kind"]) for e in facts["edges"]}
+    want = {("alpha/package", "beta/package", "lake-path"),
+            ("alpha/package", "beta/package", "lean-import"),
+            ("beta/package", "mathlib", "lake-git"),
+            ("beta/package", "mathlib", "lean-import"),
+            ("alpha/package", "beta/package", "evidence-passthrough"),
+            ("crate:gamma", "crate:delta", "cargo-normal"),
+            ("crate:gamma", "crate:proptest", "cargo-dev")}
+    for e in sorted(want - edges):
+        fail(f"positive: no edge {e}")
+    if ("alpha/package", "mathlib", "lean-import") in edges:
+        fail("positive: alpha imports nothing of mathlib, but an import edge says so")
+    verdict, _ = closure(repo, "alpha/package", "evidentc-core")
+    if verdict["verdict"] != "forbidden" or not {"beta/package", "mathlib"} <= set(verdict["packages"]):
+        fail(f"positive: alpha/package → evidentc-core: {verdict['verdict']} "
+             f"{verdict['packages']}; mathlib is reached through beta")
+    else:
+        print("caught: mathlib reached only transitively, through beta")
+    verdict, _ = closure(repo, "beta/package", "shared-math")
+    if verdict["verdict"] != "allowed":
+        fail(f"positive: beta/package → shared-math: {verdict['verdict']} {verdict['packages']}")
+    req, _ = request(repo, evidence(tmp, repo), "beta/package", "shared-math")
+    if claims(req).get("math.dependency-closure", {}).get("status") != "proven":
+        fail(f"positive: beta/package → shared-math: closure claim {claims(req)}")
+    # Alpha.Core imports nothing, but its package requires beta, which shared-math does not
+    # allow: the closure of a module unit includes the requirements of its package.
+    verdict, _ = closure(repo, "alpha/core", "shared-math")
+    if verdict["verdict"] != "forbidden" or "beta/package" not in verdict["packages"]:
+        fail(f"positive: alpha/core → shared-math: {verdict['verdict']} {verdict['packages']}; "
+             "its package requires beta")
+    else:
+        print("caught: a module unit reaches the requirements of its package")
+    ev = evidence(tmp, repo)
+    req, problems = request(repo, ev, "alpha/core", "shared-math")
+    c = claims(req)
+    if problems:
+        fail(f"positive evidence: problems {problems}")
+    expected = {"common.reproducible": "tested", "common.semantic-assurance": "proven",
+                "math.dependency-closure": "refuted"}
+    got = {k: c[k]["status"] for k in expected if k in c}
+    if got != expected or any(c[k]["validation"] != "validated" for k in got) \
+            or any(c[k]["revision"]["commit"] != head(repo) for k in got):
+        fail(f"positive evidence: {got}, expected {expected}, validated at HEAD")
+    req, problems = request(repo, ev, "alpha/package", "model-kernel")
+    c = claims(req)
+    if (c.get("model.conformance", {}).get("status"), c.get("model.claim-scope", {}).get("status")) \
+            != ("tested", "proven"):
+        fail(f"positive evidence: model claims {c}")
+
+    # Negative controls on the reading of the repository.
+    def deps_control(name, edits, text, commit_edits=True, package=None):
+        r = build(tmp, edits, commit_edits)
+        _, out, problems = collect("deps", str(r))
+        expect_problem(name, problems, text)
+        if package:
+            pkg = {p["node"]: p for p in json.loads(out)["packages"]}[package]
+            if pkg["complete"]:
+                fail(f"control {name}: {package} is still read as complete")
+        return r
+
+    manifest = json.loads(FILES["experiments/alpha/lake-manifest.json"])
+    manifest["packages"] = [p for p in manifest["packages"] if p["name"] != "beta"]
+    r = deps_control("stale manifest", {"experiments/alpha/lake-manifest.json":
+                                        json.dumps(manifest)}, "stale: no direct entry for beta",
+                     package="alpha/package")
+    for unit, dest in (("alpha/package", "evidentc-core"), ("alpha/core", "shared-math")):
+        verdict, _ = closure(r, unit, dest)
+        if verdict["verdict"] != "incomplete":
+            fail(f"control stale manifest: {unit} → {dest} is {verdict['verdict']}, not "
+                 "incomplete")
+    r = deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
+                     "experiments/alpha/Alpha.lean: changed from", commit_edits=False,
+                     package="alpha/package")
+    verdict, _ = closure(r, "alpha/package", "evidentc-core")
+    if verdict["verdict"] != "incomplete":
+        fail(f"control changed input: alpha/package → evidentc-core is {verdict['verdict']}, "
+             "not incomplete")
+    # A package that is read incompletely makes every closure through it incomplete, not
+    # only its own: here beta, which alpha requires.
+    r = deps_control("incomplete package required by another",
+                     {"experiments/beta/Beta.lean": "import Foo.Bar\n"},
+                     "imports Foo.Bar, of no known package", package="beta/package")
+    verdict, _ = closure(r, "alpha/package", "evidentc-core")
+    if verdict["verdict"] != "incomplete" or verdict["packages"] != ["beta/package"]:
+        fail(f"control incomplete package required by another: alpha/package → evidentc-core "
+             f"is {verdict['verdict']} {verdict['packages']}, not incomplete through beta")
+    # A git package reaches the inherited git packages of the manifest: an inherited
+    # package that shared-math does not allow makes the closure forbidden.
+    beta_manifest = json.loads(FILES["experiments/beta/lake-manifest.json"])
+    beta_manifest["packages"].append(
+        {"url": "https://example.invalid/extra", "type": "git", "subDir": None, "scope": "",
+         "rev": "4" * 40, "name": "extra", "manifestFile": "lake-manifest.json",
+         "inputRev": "main", "inherited": True, "configFile": "lakefile.toml"})
+    r = build(tmp, {"experiments/beta/lake-manifest.json": json.dumps(beta_manifest)})
+    verdict, problems = closure(r, "beta/package", "shared-math")
+    if problems or verdict["verdict"] != "forbidden" or verdict["packages"] != ["extra"]:
+        fail(f"control inherited git package: beta/package → shared-math is "
+             f"{verdict['verdict']} {verdict['packages']}, problems {problems}; mathlib "
+             "reaches the inherited package extra")
+    else:
+        print("caught: inherited git package reached through mathlib")
+    r = deps_control("import of no known package",
+                     {"experiments/alpha/Alpha/Core.lean": "import Foo.Bar\ntheorem Alpha.t : "
+                      "1 = 1 := rfl\n"}, "imports Foo.Bar, of no known package",
+                     package="alpha/package")
+    verdict, _ = closure(r, "alpha/core", "shared-math")
+    if verdict["verdict"] != "incomplete":
+        fail(f"control import of no known package: alpha/core → shared-math is "
+             f"{verdict['verdict']}, not incomplete")
+    deps_control("import of a package not required",
+                 {"experiments/beta/Beta.lean": "import Alpha.Core\n"},
+                 "which the package does not require", package="beta/package")
+    deps_control("unknown lakefile key",
+                 {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
+                  + "\n[[lean_exe]]\nname = \"x\"\nroot = \"Alpha\"\nmoreReqs = 1\n"},
+                 "[[lean_exe]] with keys", package="alpha/package")
+    deps_control("lakefile.lean", {"experiments/alpha/lakefile.lean": "import Lake\n"},
+                 "lakefile.lean is not read")
+    deps_control("missing Cargo.lock", {"crates/gamma/Cargo.lock": None},
+                 "crates/gamma/Cargo.lock: stale")
+
+    # Negative controls on the evidence.
+    repo = build(tmp)
+
+    def evidence_control(name, ev, text, unit="alpha/core", dest="shared-math", check=None):
+        req, problems = request(repo, ev, unit, dest)
+        if text is not None:
+            expect_problem(name, problems, text)
+        if check is not None:
+            message = check(claims(req), req)
+            if message:
+                fail(f"control {name}: {message}")
+            elif text is None:
+                print(f"caught: {name}")
+
+    evidence_control(
+        "CI evidence from another commit", evidence(tmp, repo, sha="0" * 40),
+        "the CI evidence is from 000000000000",
+        check=lambda c, r: None if run_assess(r)["outcome"] == "invalid"
+        else "the evidence still binds to the revision")
+    evidence_control(
+        "failed check", evidence(tmp, repo, outcome="failure"), None,
+        check=lambda c, _: None if c.get("common.reproducible", {}).get("status") == "refuted"
+        else f"common.reproducible is {c.get('common.reproducible')}")
+    evidence_control(
+        "axiom outside the allowed set",
+        evidence(tmp, repo, axioms="'Alpha.t' depends on axioms: [propext, sorryAx]\n"), None,
+        check=lambda c, _: None if c.get("common.semantic-assurance", {}).get("status") == "unknown"
+        else f"common.semantic-assurance is {c.get('common.semantic-assurance')}")
+    evidence_control(
+        "theorem that trusts Lean.ofReduceBool",
+        evidence(tmp, repo, axioms="'Alpha.t' depends on axioms: [propext, Lean.ofReduceBool]\n"),
+        None,
+        check=lambda c, _: None if c.get("common.semantic-assurance", {}).get("status") == "unknown"
+        else f"common.semantic-assurance is {c.get('common.semantic-assurance')}")
+    evidence_control(
+        "missing axiom reports", evidence(tmp, repo, axioms="nothing\n"),
+        "axioms.txt has 0 reports for 1",
+        check=lambda c, _: None if "common.semantic-assurance" not in c
+        else "a semantic-assurance claim without axiom reports")
+    evidence_control(
+        "missing manifest", evidence(tmp, repo, manifest=False),
+        "manifest out/manifest.json is missing", unit="alpha/package", dest="model-kernel",
+        check=lambda c, _: None if "model.conformance" not in c and "model.claim-scope" not in c
+        else "model claims without a manifest")
+
+    # No theorem is no evidence: neither an Axioms.lean that prints nothing, nor a module
+    # unit that lists no theorem, proves anything.
+    for name, edits, unit, dest, axioms in (
+            ("Axioms.lean without theorems", {"experiments/alpha/Axioms.lean": "import Alpha\n"},
+             "alpha/package", "model-kernel", ""),
+            ("module unit without theorems", {"governance/units.json": json.dumps({
+                "schema": "takakazu.placement.units/1", "units": [
+                    {"unit": "alpha/core", "experiment": "alpha", "modules": ["Alpha.Core"],
+                     "theorems": [], "destinations": ["shared-math"], "scope": "nothing"}]})},
+             "alpha/core", "shared-math", None)):
+        r = build(tmp, edits)
+        req, _ = request(r, evidence(tmp, r, axioms=axioms, manifest=False), unit, dest)
+        if "common.semantic-assurance" in claims(req):
+            fail(f"control {name}: common.semantic-assurance is "
+                 f"{claims(req)['common.semantic-assurance']}")
+        else:
+            print(f"caught: {name}")
+    repo = build(tmp)
+
+    # Approvals.
+    def approval(association, commit_id=None):
+        block = "\n".join(f"{k}: {v}" for k, v in (
+            ("result", "alpha/core"), ("revision", head(repo)), ("destination", "shared-math"),
+            ("policy-version", "0"), ("policy-digest", "x"), ("evidence-snapshot", "s"),
+            ("decision", "approve")))
+        item = {"body": f"```placement-approval\n{block}\n```",
+                "author_association": association, "user": {"login": "someone"},
+                "html_url": "https://example.invalid/review/1"}
+        if commit_id:
+            item["commit_id"] = commit_id
+        path = Path(tmp) / "approvals.json"
+        path.write_text(json.dumps([item]))
+        return str(path)
+
+    ev = evidence(tmp, repo)
+    req, problems = request(repo, ev, "alpha/core", "shared-math",
+                            "--approvals", approval("OWNER", head(repo)), "--authorized", "someone")
+    if problems or len(req.get("approvals", [])) != 1 or req["authorizedActors"] != ["someone"]:
+        fail(f"positive approval: {req.get('approvals')}, problems {problems}")
+    req, problems = request(repo, ev, "alpha/core", "shared-math",
+                            "--approvals", approval("CONTRIBUTOR"))
+    expect_problem("approval by an outside author", problems, "is not an owner, member")
+    if req.get("approvals"):
+        fail("control approval by an outside author: the approval was kept")
+    req, problems = request(repo, ev, "alpha/core", "shared-math",
+                            "--approvals", approval("OWNER", "3" * 40))
+    expect_problem("review on another commit", problems, "the review is on 333333333333")
+
+    # Failures of the collection itself.
+    def failure(name, *args):
+        code, _, _ = collect(*args, check=False)
+        if code != 2:
+            fail(f"control {name}: exit {code}, not 2")
+        else:
+            print(f"caught: {name}")
+
+    failure("not a git repository", "deps", tmp)
+    failure("no assess command", "evidence", str(repo), str(Path(tmp) / "evidence"),
+            "alpha/core", "shared-math", "--assess", str(Path(tmp) / "missing" / "assess"))
+    failure("unknown unit", "graph", str(repo), "alpha/none", "shared-math", "--assess", assess)
+    bad = build(tmp, {"governance/units.json": json.dumps({"schema": "other", "units": []})})
+    failure("malformed units.json", "graph", str(bad), "alpha/core", "shared-math",
+            "--assess", assess)
+
+    # The report: gaps do not fail it.
+    repo = build(tmp)
+    code, _, _ = collect("report", str(repo), str(Path(tmp) / "no-evidence"),
+                         str(Path(tmp) / "report"), "--assess", assess, check=False)
+    report = json.loads((Path(tmp) / "report" / "report.json").read_text()) if code == 0 else {}
+    if code != 0 or not report.get("assessments") \
+            or all(a["outcome"] == "eligible" for a in report["assessments"]):
+        fail(f"report: exit {code}; it must succeed and record the gaps")
+    else:
+        print("caught: a report with gaps exits 0")
+
+if failures:
+    print(f"{len(failures)} failures", file=sys.stderr)
+    sys.exit(1)
+print("OK: the collector")
