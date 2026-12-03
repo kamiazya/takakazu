@@ -1,0 +1,26 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	on the {check_vectors.py.count} pairs of `generate vectors`
+reference_matches_python	the relations hold exactly on the {check_vectors.py.two} pairs with the hypotheses of two_sum_exact, the {check_vectors.py.fast} with those of fast_two_sum_exact and the {check_vectors.py.prod} with those of two_prod_fma_exact
+cpu_matches_reference	with rustc {rustc} on {host}
+cpu_matches_reference	on the {vectors_cpu.rs.count} pairs of `generate vectors`
+cpu_relation_random	with rustc {rustc} on {host}
+cpu_relation_random	on {vectors_cpu.rs.random} pseudo-random pairs
+cpu_relation_random	two_sum_err on the {vectors_cpu.rs.two} pairs with those of two_sum_exact, fast_two_sum_err on the {vectors_cpu.rs.fast} with those of fast_two_sum_exact, and fma(a, b, −p) with f32::mul_add on the {vectors_cpu.rs.prod} with those of two_prod_fma_exact, 0 failures
+cpu_relation_random	fast_two_sum_err with |a| < |b| on {vectors_cpu.rs.rev_bad} of {vectors_cpu.rs.rev} pairs, and the unfused error term a * b − p on {vectors_cpu.rs.unfused} of {vectors_cpu.rs.prod} pairs
+dekker_two_prod_tested	with rustc {rustc} on {host}
+dekker_two_prod_tested	on the {vectors_cpu.rs.dekker} pseudo-random pairs of cpu_relation_random
+record gpu ../gpu-conformance/records/two-sum.json
+gpu_sum_relation_lavapipe	experiments/gpu-conformance/run-two-sum.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/two-sum.json (run of {gpu.date})
+gpu_sum_relation_lavapipe	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
+gpu_sum_relation_lavapipe	on the {gpu.vectors.pairs} vector pairs and {gpu.random.pairs} pseudo-random pairs
+gpu_sum_relation_lavapipe	two_sum_err failed on {gpu.total.two_fail} of the {gpu.total.two} pairs with the hypotheses of two_sum_exact and fast_two_sum_err on {gpu.total.fast_fail} of the {gpu.total.fast} pairs with those of fast_two_sum_exact
+gpu_sum_relation_lavapipe	of those pairs, two_sum_err returned a zero where the CPU's error term was nonzero on {gpu.total.two_zero}, and fast_two_sum_err on {gpu.total.fast_zero}
+gpu_sum_relation_lavapipe	the GPU's a + b and a * b had the bits of the CPU's on every pair ({gpu.total.sum_words} differing words)
+gpu_sum_relation_lavapipe	({gpu.total.prod_words} differing words)
+gpu_dekker_lavapipe	recorded in experiments/gpu-conformance/records/two-sum.json (run of {gpu.date})
+gpu_dekker_lavapipe	had the bits of the CPU's on all {gpu.total.pairs} pairs ({gpu.total.dekker_words} differing words)
+gpu_dekker_lavapipe	on the {gpu.total.dekker} pairs in the domain of dekker_two_prod_tested ({gpu.total.dekker_fail} failures)

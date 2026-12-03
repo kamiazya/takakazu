@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+# Run the checks of the two-sum experiment.
+# Exit code 0 means every check passed. On the first failure, print which check failed
+# and exit with a nonzero code.
+#
+# Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
+# evident-std and the shared evidentc library each on its own, the proofs (every Lean process
+# under a bound of 4 GiB of virtual memory; the negative controls of TwoSum.Controls and
+# TwoSum.TwoProd are part of them), a negative control of the programs (two mutated programs,
+# FastTwoSum with z = s - b and TwoSum with da = a - bp, must pass the IR check and be refuted
+# on known pairs by evaluation in the kernel), axioms of the theorems (none may trust
+# Lean.ofReduceBool), code generation (rust, wesl, vectors, manifest), the static cost of the
+# emitted functions against the committed cost.json (scripts/cost-check.py, with its negative
+# control), rustc on the emitted Rust and naga on the emitted WESL (through the shared checker),
+# the vectors against a Python implementation with exact rational arithmetic (and a changed
+# vector that it must reject), the requirement checker (the proven claims met; Dekker's TwoProd,
+# which is tested, not proven, unmet), and the emitted Rust against the vectors and the exact
+# relations on 2^24 pseudo-random pairs.
+# Last, tested claims: the manifest must state what these checks observe (tool versions,
+# counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
+# tested-claims.txt; a copy with a wrong count must fail that verification.
+#
+# Usage: bash experiments/two-sum/check.sh
+set -euo pipefail
+
+case "${1:-}" in
+  "") ;;
+  *) echo "usage: check.sh" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+if [ -d "$HOME/.elan/bin" ]; then
+  export PATH="$HOME/.elan/bin:$PATH"
+fi
+
+current=""
+on_exit() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL: ${current:-setup} (exit code $status)" >&2
+  fi
+}
+trap on_exit EXIT
+
+step() {
+  current="$1"
+  echo "==> $1"
+}
+
+# rustc and naga are required too; the self-test of the shared checker, the first step,
+# fails with exit code 127 if either is missing.
+for tool in lake python3; do
+  command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
+done
+
+checker=../../scripts/check-generated.sh
+# What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+mkdir -p out
+rm -f "$rec"
+
+step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
+bash "$checker" self-test out/check-generated-self-test
+
+step "lake build of evident-std alone (std/, Lean core only)"
+(cd ../../std && lake build)
+
+step "lake build of the shared evidentc library alone (repository root, no mathlib)"
+(cd ../.. && lake build)
+
+# The memory bound of every Lean process that builds this package: 4 GiB of virtual memory
+# (ulimit -v, in KiB).
+mem_kib=4194304
+step "lake build (checks the proofs and the negative controls), every process under $((mem_kib / 1048576)) GiB of virtual memory"
+(ulimit -v "$mem_kib" && lake build)
+
+step "the known pairs have teeth: two mutated programs pass the check and are refuted on them"
+cat > out/teeth-mutants.lean <<'LEAN'
+import TwoSum
+open Evidentc Evidentc.Ir Evidentc.Binary32 TwoSum
+
+/-- `a + b = s + e` for the value of a program on `(a, b)`, with finite `s` and `e`. -/
+def relHolds (p : F32Program) (a b : BitVec 32) : Bool :=
+  match p.eval [.inr a, .inr b] with
+  | some e => Holds rne e a b
+  | none => false
+
+/-- FastTwoSum with `z = s - b` in place of `z = s - a`. -/
+def fastWrong : F32Program := { fastProgram with
+  decls := [("s", .add (.var "a") (.var "b")), ("z", .sub (.var "s") (.var "b"))] }
+
+/-- TwoSum with `da = a - bp` in place of `da = a - ap`. -/
+def twoWrong : F32Program := { twoProgram with
+  decls := [("s", .add (.var "a") (.var "b")), ("ap", .sub (.var "s") (.var "b")),
+    ("bp", .sub (.var "s") (.var "ap")), ("da", .sub (.var "a") (.var "bp")),
+    ("db", .sub (.var "b") (.var "bp"))] }
+
+example : fastWrong.checked = true := by decide
+example : twoWrong.checked = true := by decide
+-- Both mutants are refuted on the pair (1, 2^-25), where the originals hold (fastTwoSum_exact
+-- and twoSum_exact hold on every pair with their hypotheses, which this one meets).
+example : relHolds fastWrong 0x3F800000 0x33000000 = false := by decide +kernel
+example : relHolds twoWrong 0x3F800000 0x33000000 = false := by decide +kernel
+example : relHolds fastProgram 0x3F800000 0x33000000 = true := by decide +kernel
+example : relHolds twoProgram 0x3F800000 0x33000000 = true := by decide +kernel
+LEAN
+if ! (ulimit -v "$mem_kib" && lake env lean out/teeth-mutants.lean) > out/teeth-mutants.log 2>&1; then
+  cat out/teeth-mutants.log >&2
+  echo "the mutated programs were not all refuted on the known pairs" >&2
+  exit 1
+fi
+
+step "axioms of the theorems"
+axioms=$(lake env lean Axioms.lean)
+echo "$axioms"
+if echo "$axioms" | grep -q sorryAx; then
+  echo "a theorem depends on sorryAx" >&2
+  exit 1
+fi
+allowed='propext|Classical.choice|Quot.sound'
+unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
+if [ -n "$unexpected" ]; then
+  echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
+  exit 1
+fi
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 41 ]; then
+  echo "expected axiom reports for 41 theorems" >&2
+  exit 1
+fi
+
+step "code generation (rust, wesl, vectors, manifest)"
+lake exe generate rust > out/two_sum.rs
+lake exe generate wesl > out/two_sum.wesl
+lake exe generate vectors > out/vectors.txt
+lake exe generate manifest > out/manifest.json
+for f in out/two_sum.rs out/two_sum.wesl out/vectors.txt out/manifest.json; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+# The operations are printed in the order of the algorithms, without reassociation.
+grep -qF 'let z: f32 = (s) - (a);' out/two_sum.rs || { echo "out/two_sum.rs: no z = s - a" >&2; exit 1; }
+grep -qF 'let bp: f32 = (s) - (ap);' out/two_sum.rs || { echo "out/two_sum.rs: no bp = s - ap" >&2; exit 1; }
+grep -qF 'return (da) + (db);' out/two_sum.wesl || { echo "out/two_sum.wesl: no da + db" >&2; exit 1; }
+grep -qF 'let ca: f32 = (4097.) * (a);' out/two_sum.wesl || { echo "out/two_sum.wesl: no split by 4097" >&2; exit 1; }
+
+step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
+lake exe generate cost > out/cost.json
+python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json
+
+step "rustc compiles the emitted Rust (printed from the Rust AST; shared checker, full library build)"
+bash "$checker" rust out out/two_sum.rs
+python3 "$tc" set "$rec" rustc "$(rustc --version | cut -d' ' -f2)"
+python3 "$tc" set "$rec" host "$(uname -m) $(uname -s)"
+
+step "naga validates the emitted WESL as WGSL (printed from the WGSL AST; shared checker)"
+bash "$checker" wgsl out/two_sum.wesl
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
+
+step "Lean vectors against a Python implementation with exact rational arithmetic"
+python3 check_vectors.py out/vectors.txt | tee out/check_vectors.log
+python3 "$tc" grab "$rec" check_vectors.py.count out/check_vectors.log '^Lean vectors equal to the Python implementation: ([0-9]+)$'
+python3 "$tc" grab "$rec" check_vectors.py.two out/check_vectors.log '^two_sum_exact hypotheses: ([0-9]+) pairs, relation exact on each$'
+python3 "$tc" grab "$rec" check_vectors.py.fast out/check_vectors.log '^fast_two_sum_exact hypotheses: ([0-9]+) pairs, relation exact on each$'
+python3 "$tc" grab "$rec" check_vectors.py.prod out/check_vectors.log '^two_prod_fma_exact hypotheses: ([0-9]+) pairs, relation exact on each$'
+# Teeth: the vectors with the TwoSum error term of the pair (1, 2^-25) (a line
+# "1065353216 855638016 ...", whose fifth field is 2^-25) set to 0 must be rejected.
+awk '$1 == 1065353216 && $2 == 855638016 { $5 = 0 } { print }' out/vectors.txt > out/vectors_teeth.txt
+cmp -s out/vectors.txt out/vectors_teeth.txt \
+  && { echo "the negative control did not change the vectors" >&2; exit 1; }
+if python3 check_vectors.py out/vectors_teeth.txt > out/check_vectors_teeth.log 2>&1; then
+  echo "check_vectors.py accepted a changed error term" >&2
+  exit 1
+fi
+grep -q '^mismatch: a=0x3f800000 b=0x33000000' out/check_vectors_teeth.log \
+  || { cat out/check_vectors_teeth.log >&2; echo "check_vectors.py failed for another reason" >&2; exit 1; }
+echo "check_vectors.py rejects a TwoSum error term set to 0"
+
+step "generate check: the proven claims are met; Dekker's TwoProd, which is tested, is not proven"
+lake exe generate check fast_two_sum_exact=proven,two_sum_exact=proven,two_prod_fma_exact=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven
+set +e
+lake exe generate check two_sum_exact=proven,dekker_two_prod_tested=proven > out/check_unmet.log 2>&1
+rc=$?
+set -e
+cat out/check_unmet.log
+if [ "$rc" -ne 1 ] || ! grep -qF 'dekker_two_prod_tested: required proven, actual tested' out/check_unmet.log \
+  || [ "$(grep -c '^  [a-z_0-9]*: required' out/check_unmet.log || true)" -ne 1 ]; then
+  echo "generate check did not report exactly dekker_two_prod_tested as unmet with exit code 1 (exit code $rc)" >&2
+  exit 1
+fi
+echo "generate check: dekker_two_prod_tested unmet (exit code 1), as expected"
+
+step "emitted Rust against the vectors, and the exact relations on pseudo-random pairs"
+rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern two_sum=out/libtwo_sum.rlib -o out/vectors_cpu
+./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
+python3 "$tc" grab "$rec" vectors_cpu.rs.count out/vectors_cpu.log '^reference vectors matched .*: ([0-9]+) pairs$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.random out/vectors_cpu.log '^random pairs: ([0-9]+)$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.two out/vectors_cpu.log '^two_sum_err: ([0-9]+) pairs with the hypotheses of two_sum_exact, 0 relation failures$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.fast out/vectors_cpu.log '^fast_two_sum_err: ([0-9]+) pairs with the hypotheses of fast_two_sum_exact, 0 relation failures$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.rev_bad out/vectors_cpu.log '^fast_two_sum_err with .*: ([0-9]+) of [0-9]+ pairs fail$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.rev out/vectors_cpu.log '^fast_two_sum_err with .*: [0-9]+ of ([0-9]+) pairs fail$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.prod out/vectors_cpu.log '^mul_add: ([0-9]+) pairs with the hypotheses of two_prod_fma_exact, 0 relation failures$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.unfused out/vectors_cpu.log '^unfused .*: ([0-9]+) of [0-9]+ pairs fail$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.dekker out/vectors_cpu.log '^dekker_two_prod_err: ([0-9]+) pairs in the tested domain, 0 relation failures$'
+
+step "tested claims: the manifest states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
+# Teeth: the manifest with a wrong count of the pairs that vectors_cpu.rs checked must fail.
+n=$(sed -n 's/^two_sum_err: \([0-9]*\) pairs.*/\1/p' out/vectors_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_relation_random \
+  "two_sum_err on the $n pairs" "two_sum_err on the $((n + 1)) pairs"
+
+current=""
+echo "All two-sum checks passed."
