@@ -144,8 +144,8 @@ final public name is chosen). It holds what generators share regardless of their
   (`Ir.F32Program.rewriteDivRecip_eval`), with a record of every replaced division; its change
   of the error bound is proven over ℝ in `experiments/binary32-real`
   (`Binary32Real.mul_recip_rel`, `Binary32Real.mul_recip_err`, composed through
-  `Binary32Real.recipModel` for a program with one `f32` argument and no declarations, and
-  otherwise expression by expression);
+  `Binary32Real.recipModel` for a program with any parameters whose declarations and result
+  translate to `Binary32Real.Expr`, the declarations inlined, `Binary32Real.rewriteDivRecip_allowed_decls`);
 * `Evidentc.Ir.IndexedRewrite`: the same constant folding and shared subexpressions for
   indexed programs (`Ir.IndexedProgram.rewrite`: sharing within a run of declarations, loads
   and stores, which never merges loads, proven to leave the same words under every behavior

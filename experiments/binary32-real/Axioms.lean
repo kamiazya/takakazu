@@ -45,6 +45,10 @@ import Binary32Real
 #print axioms Binary32Real.Expr.evalReal_subst
 #print axioms Binary32Real.Expr.ofIr_evalWith
 #print axioms Binary32Real.ofIrProgram_evalWith_let
+#print axioms Binary32Real.argsAgree_single
+#print axioms Binary32Real.argsAgree_f32
+#print axioms Binary32Real.ofIrProgram_evalWith
+#print axioms Binary32Real.ofIrProgram_allowed_rne
 #print axioms Binary32Real.Expr.safeOn_spec
 #print axioms Binary32Real.Expr.allowed_error_on
 #print axioms Binary32Real.Expr.rne_error_on
@@ -59,6 +63,8 @@ import Binary32Real
 #print axioms Binary32Real.recipAllowed_within
 #print axioms Binary32Real.Expr.ofIr_divRecip_allowed
 #print axioms Binary32Real.rewriteDivRecip_allowed
+#print axioms Binary32Real.rewriteDivRecip_allowed_decls
 #print axioms Binary32Real.Example.perMille_f32_error
 #print axioms Binary32Real.Example.perMille_rewritten_error
 #print axioms Binary32Real.Example.perMille_rewritten_exceeds_u
+#print axioms Binary32Real.Example.scaled_rewritten_allowed

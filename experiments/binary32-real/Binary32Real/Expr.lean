@@ -47,6 +47,8 @@ on the derivation of a result.
   `e.subst n d`, in which each occurrence of `d` chooses independently, so every bound
   proven for the inlined expression holds for the shared one. Over a binary32 interface,
   which is a function of its operands, the two have the same value (`Expr.evalF32_subst`).
+  `Expr.substDecls` inlines a list of declarations, each reading the earlier ones, as an IR
+  program's (`Binary32Real.Ir`).
   The bound of the inlined expression does not use that every use sees one rounding, which
   can lose precision (in `d / d` the shared rounding cancels). When every use multiplies, as
   in a power of `d`, it appears to lose nothing; that is an observation, not a theorem here.
@@ -182,6 +184,14 @@ theorem Expr.evalReal_subst (v : String → ℝ) (n : String) (d e : Expr) :
   | lit m k => rfl
   | mul a b iha ihb => simp only [Expr.subst, Expr.evalReal, iha, ihb]
   | div a b iha ihb => simp only [Expr.subst, Expr.evalReal, iha, ihb]
+
+/-- `ds.substDecls e` is `e` with the declarations `ds` inlined, `ds` in order, each
+initializer reading the earlier declarations: `let n₁ = d₁; …; let nₖ = dₖ; e`. The later
+declarations are inlined first, so the initializers they bring in are inlined by the earlier
+ones. -/
+def Expr.substDecls : List (String × Expr) → Expr → Expr
+  | [], e => e
+  | (n, d) :: ds, e => (Expr.substDecls ds e).subst n d
 
 /-! ## Error models -/
 

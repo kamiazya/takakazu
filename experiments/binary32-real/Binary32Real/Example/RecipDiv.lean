@@ -107,4 +107,24 @@ theorem perMille_rewritten_exceeds_u :
   unfold u
   norm_num [abs_of_pos]
 
+
+/-- `fn(x: f32, y: f32) -> f32 { let q = x / 1000.0; q * y }`: two arguments and a
+declaration. -/
+def scaledIr : Ir.F32Program :=
+  ⟨[("x", .f32), ("y", .f32)], [], [("q", .div (.var "x") (.lit 1000 0))],
+    .mul (.var "q") (.var "y")⟩
+
+/-- **Declarations and several arguments**: every value of `scaledIr` rewritten by
+`F32Program.rewriteDivRecip`, in the IR's semantics, on the arguments `x` and `y`, is a result
+that `recipAllowed` allows of `(x / 1000) * y`, the declaration inlined, with the input `x`
+read as `x` and `y` as `y`; so the bounds that `Expr.allowed_rel` proves with `recipModel` for
+that expression hold for the rewritten program. -/
+theorem scaled_rewritten_allowed (x y z : BitVec 32)
+    (hz : scaledIr.rewriteDivRecip.1.eval [.inr x, .inr y] = some z) :
+    (Expr.mul (.div (.input "x") (.lit 1000 0)) (.input "y")).Allowed recipAllowed
+      (fun n => (((["x", "y"]).zip [x, y]).lookup n).getD 0) z :=
+  rewriteDivRecip_allowed_decls scaledIr [("q", .div (.input "x") (.lit 1000 0))]
+    (.mul (.input "q") (.input "y")) rfl [.inr x, .inr y] _
+    (argsAgree_f32 0 ["x", "y"] [x, y] rfl) z hz
+
 end Binary32Real.Example
