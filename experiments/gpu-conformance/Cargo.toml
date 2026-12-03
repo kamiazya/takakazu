@@ -60,6 +60,9 @@ two-sum = []
 # Builds the binary float_float (src/bin/float_float.rs), which compiles in the Rust functions
 # that experiments/float-float generates into its out/ directory; run-float-float.sh runs it.
 float-float = []
+# Builds the binary fixed_point (src/bin/fixed_point.rs), which compiles in the Rust functions
+# that experiments/fixed-point generates into its out/ directory; run-fixed-point.sh runs it.
+fixed-point = []
 
 [[bin]]
 name = "rayleigh"
@@ -116,3 +119,7 @@ required-features = ["two-sum"]
 [[bin]]
 name = "float_float"
 required-features = ["float-float"]
+
+[[bin]]
+name = "fixed_point"
+required-features = ["fixed-point"]

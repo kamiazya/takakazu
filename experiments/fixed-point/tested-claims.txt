@@ -1,0 +1,21 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that experiments/gpu-conformance/run-fixed-point.sh
+# observed (its committed record). check.sh fails unless each rendered text below occurs in the
+# claim. Format: scripts/tested-claims.py.
+record gpu ../gpu-conformance/records/fixed-point.json
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+f32_literals_nearest	the {literals.ok} decimal literals of fir_f32
+cpu_matches_vectors	with rustc {rustc} on {host}
+cpu_matches_vectors	on the {vectors.kernel} input vectors of `generate vectors`
+cpu_matches_vectors	the bits of Ir.F32Program.eval on {vectors.f32} binary32 input vectors
+cpu_matches_vectors	FixedPoint.Plan.encode on {vectors.encode} rationals, {vectors.mismatches} mismatches
+cpu_mutants	compiled with rustc {rustc} on {host}
+cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
+comparison_measured	with rustc {rustc} on {host}
+comparison_measured	on {comparison.count} pseudo-random input vectors in [-4, 4]
+comparison_measured	({comparison.above} above it, checked exactly), with largest errors {comparison.floor} (fir_floor) and {comparison.nearest} (fir_nearest); fir_f32 on the same inputs had largest error {comparison.f32}
+cpu_gpu_agreement	experiments/gpu-conformance/run-fixed-point.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/fixed-point.json (run of {gpu.date})
+cpu_gpu_agreement	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
+cpu_gpu_agreement	on the {gpu.fixed_point.vectors.inputs} input vectors of `generate vectors` and {gpu.fixed_point.random.inputs} pseudo-random input vectors
+cpu_gpu_agreement	every word was equal to the CPU ({gpu.fixed_point.total.mismatched} mismatched words)
