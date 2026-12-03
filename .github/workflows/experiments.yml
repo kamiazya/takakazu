@@ -25,6 +25,10 @@ on:
       - "lake-manifest.json"
       # evident-std, which the shared library requires.
       - "std/**"
+      # The placement policy and its machine form, which experiments/placement-policy checks.
+      - "governance/**"
+      - "docs/placement-policy.md"
+      - "AGENTS.md"
   workflow_dispatch:
 
 permissions:
