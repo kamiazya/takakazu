@@ -1,0 +1,14 @@
+name = "exact-sum"
+defaultTargets = ["ExactSum", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "ExactSum"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

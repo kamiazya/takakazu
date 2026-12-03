@@ -1,0 +1,16 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+reference_vectors	on {vectors.orients} inputs
+reference_vectors	and threshold on {vectors.thresholds} pairs
+prototype_matches_reference	with rustc {rustc} on {host}
+prototype_matches_reference	of the vectors on the {vectors_cpu.rs.orients} inputs of orient2d and the {vectors_cpu.rs.thresholds} pairs of threshold ({vectors_cpu.rs.mismatched} mismatched)
+prototype_filter_random	with rustc {rustc} on {host}
+prototype_filter_random	on {random.inputs} pseudo-random nearly collinear inputs in range
+prototype_filter_random	the filter decided {random.decided}, and every sign that it decided equals the sign of the prototype's exact stage ({random.mismatched} mismatched)
+prototype_mutants	compiled with rustc {rustc} on {host}
+prototype_mutants	{mutants.count} mutated copies each fail vectors_cpu.rs
+cost_comparison	with rustc {rustc} on {host}
+cost_comparison	uniform: {cost.uniform.text}; near: {cost.near.text}; collinear: {cost.collinear.text}; wide: {cost.wide.text}; edge: {cost.edge.text}
+cost_comparison	random_near (the inputs of prototype_filter_random): {cost.random_near.text}
+cost_comparison	an exact call is {exact.sub} limb subtractions and {exact.mul} limb products

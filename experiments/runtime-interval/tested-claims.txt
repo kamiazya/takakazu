@@ -1,0 +1,13 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+reference_vectors	the sum, difference, product and quotient of {vectors.ops} pairs of intervals
+reference_vectors	and {vectors.refines} refinements
+prototype_matches_reference	with rustc {rustc} on {host}
+prototype_matches_reference	the prototype gives the bits of the vectors on the {vectors_cpu.rs.ops} pairs of intervals and the outcomes, budgets left and pieces of the {vectors_cpu.rs.refines} refinements ({vectors_cpu.rs.mismatched} mismatched)
+prototype_directed_rounding	with rustc {rustc} on {host}
+prototype_directed_rounding	on {vectors_cpu.rs.products} pseudo-random pairs of finite values of any exponent, the product rounded down and up brackets the exact product (computed in f64, where it is exact), the two are equal or adjacent, and equal to the product when it is a binary32 value ({vectors_cpu.rs.products_bad} mismatched); the same for sums on {vectors_cpu.rs.sums} pairs whose biased exponents lie in a window of 25 ({vectors_cpu.rs.sums_bad} mismatched)
+prototype_mutants	compiled with rustc {rustc} on {host}
+prototype_mutants	{mutants.count} mutated copies each fail vectors_cpu.rs
+refinement_outcomes	with rustc {rustc} on {host}
+refinement_outcomes	x * (1 - x) on [0, 1] to width 2^-6: {ref.0_3c800000_16.text}, {ref.0_3c800000_256.text}; to width 0: {ref.0_00000000_4096.text}; 1 / (1 + x * x) on [-2, 2] to width 2^-6: {ref.1_3c800000_256.text}, {ref.1_3c800000_4096.text}.
