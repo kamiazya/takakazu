@@ -1,0 +1,21 @@
+# The placement policy of takakazu (docs/placement-policy.md) as Lean types and data.
+# Governance code stays outside Evidentc and evident-std:
+# neither depends on this package. It depends on Lean core and evident-std only (no
+# mathlib), so that it builds without any experiment.
+name = "governance"
+defaultTargets = ["Governance"]
+
+# evident-std, for the claim statuses and their precedence (EvidentStd.Assurance.Status).
+[[require]]
+name = "evident-std"
+path = "../std"
+
+[[lean_lib]]
+name = "Governance"
+
+# Prints the criteria, the applicability table and the assurance table of the current
+# policy, one fact per line, so that experiments/placement-policy/check.sh can compare them
+# with the tables of docs/placement-policy.md.
+[[lean_exe]]
+name = "policy-table"
+root = "PolicyTable"

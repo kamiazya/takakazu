@@ -1,0 +1,178 @@
+import Governance.Model
+
+/-!
+# The placement policy, version 0, as data
+
+This is the data of `docs/placement-policy.md`: the criteria with their stable identifiers,
+and, for every destination, which criteria are mandatory requirements (with the evidence
+classes and statuses that meet them) and which do not apply, with the reason. The tables of
+the document are checked against `policy` by `experiments/placement-policy/check.sh`, so the
+two cannot drift apart.
+
+The sanity theorems at the end are proven by `decide`: identifiers are unique, every managed
+destination has a mandatory requirement and accepts some status for each, and every
+criterion is classified, exactly once, for every destination.
+-/
+
+namespace Governance
+
+open EvidentStd.Assurance (Status)
+
+namespace V0
+
+private def c (name : String) : CriterionId := ⟨name⟩
+
+/-- The criteria of the policy, in the order of the document. -/
+def criteria : List Criterion :=
+  [ ⟨c "common.mission", "Serves the mission of the destination"⟩
+  , ⟨c "common.responsibility", "Has one responsibility and a stated boundary"⟩
+  , ⟨c "common.semantic-assurance", "Its claims have the assurance the destination requires"⟩
+  , ⟨c "common.generality", "Is independent of one model or generator"⟩
+  , ⟨c "common.composition", "Composes with what is already there, without a parallel copy"⟩
+  , ⟨c "common.prior-work", "Prior work and upstream equivalents were checked"⟩
+  , ⟨c "common.boundaries", "Its scope, assumptions and failure modes are stated"⟩
+  , ⟨c "common.reproducible", "Builds and checks from a clean checkout"⟩
+  , ⟨c "common.ownership", "Has a maintainer who accepts it"⟩
+  , ⟨c "common.decision", "An authorized person decided the placement"⟩
+  , ⟨c "core.dependency-closure", "Depends on Lean core and evident-std only"⟩
+  , ⟨c "std.dependency-closure", "Depends on Lean core only"⟩
+  , ⟨c "math.dependency-closure", "Depends on Lean core and mathlib only"⟩
+  , ⟨c "model.claim-scope", "Every claim names its domain and target"⟩
+  , ⟨c "model.conformance", "Generated code is checked against the model"⟩
+  , ⟨c "test.negative-controls", "Has negative controls that it must reject"⟩
+  , ⟨c "test.limits", "States what it does not detect"⟩
+  , ⟨c "external.upstream-fit", "The upstream capability covers the need"⟩
+  , ⟨c "external.adapter", "The adapter and its version pin are documented"⟩
+  , ⟨c "retain.record", "The question, the result and why it stays are recorded"⟩ ]
+
+/-- A judgement of the policy's criteria, met by an attestation (which counts as
+`assumed`), or by anything stronger. -/
+private def judged (name : String) : Requirement :=
+  { criterion := c name, claim := ⟨name⟩, accepts := [.attestation, .mechanical, .empirical],
+    meetsWith := [.assumed] }
+
+/-- A fact computed from the repository at the revision. -/
+private def computed (name : String) : Requirement :=
+  { criterion := c name, claim := ⟨name⟩, accepts := [.mechanical], meetsWith := [.proven] }
+
+/-- A fact observed on a stated scope, or computed. -/
+private def observed (name : String) : Requirement :=
+  { criterion := c name, claim := ⟨name⟩, accepts := [.mechanical, .empirical],
+    meetsWith := [.tested] }
+
+/-- The semantic assurance a destination requires of a result's claims. -/
+private def assurance (meetsWith : List Status) : Requirement :=
+  { criterion := c "common.semantic-assurance", claim := ⟨"common.semantic-assurance"⟩,
+    accepts := [.mechanical, .empirical, .attestation], meetsWith }
+
+/-- The requirements every maintained destination shares, except the assurance and the
+generality, which differ. -/
+private def maintained : List Requirement :=
+  [judged "common.mission", judged "common.responsibility", judged "common.composition",
+    judged "common.prior-work", judged "common.boundaries", observed "common.reproducible",
+    judged "common.ownership", judged "common.decision"]
+
+/-- Not applicable, with the reason. -/
+private def na (name reason : String) : NotApplicable := ⟨c name, reason⟩
+
+/-- The destination-specific criteria of the other destinations do not apply. -/
+private def others (keep : List String) : List NotApplicable :=
+  [ "core.dependency-closure", "std.dependency-closure", "math.dependency-closure"
+  , "model.claim-scope", "model.conformance", "test.negative-controls", "test.limits"
+  , "external.upstream-fit", "external.adapter", "retain.record" ].filter (· ∉ keep)
+    |>.map fun n => na n "specific to another destination"
+
+def evidentcCore : DestinationPolicy where
+  destination := .evidentcCore
+  requirements :=
+    maintained ++ [assurance [.proven], judged "common.generality",
+      computed "core.dependency-closure"]
+  notApplicable := others ["core.dependency-closure"]
+
+def evidentStdCore : DestinationPolicy where
+  destination := .evidentStdCore
+  requirements :=
+    maintained ++ [assurance [.proven], judged "common.generality",
+      computed "std.dependency-closure"]
+  notApplicable := others ["std.dependency-closure"]
+
+def sharedMath : DestinationPolicy where
+  destination := .sharedMath
+  requirements :=
+    maintained ++ [assurance [.proven], judged "common.generality",
+      computed "math.dependency-closure"]
+  notApplicable := others ["math.dependency-closure"]
+
+def modelKernel : DestinationPolicy where
+  destination := .modelKernel
+  requirements :=
+    maintained ++ [assurance [.tested], computed "model.claim-scope",
+      observed "model.conformance"]
+  notApplicable :=
+    na "common.generality" "a model kernel solves one problem by design"
+      :: others ["model.claim-scope", "model.conformance"]
+
+def testInfrastructure : DestinationPolicy where
+  destination := .testInfrastructure
+  requirements :=
+    maintained ++ [assurance [.tested], judged "common.generality",
+      observed "test.negative-controls", judged "test.limits"]
+  notApplicable := others ["test.negative-controls", "test.limits"]
+
+def externalIntegration : DestinationPolicy where
+  destination := .externalIntegration
+  requirements :=
+    maintained ++ [assurance [.tested, .assumed], judged "external.upstream-fit",
+      judged "external.adapter"]
+  notApplicable :=
+    na "common.generality" "the generality is the upstream's, not ours"
+      :: others ["external.upstream-fit", "external.adapter"]
+
+def retain : DestinationPolicy where
+  destination := .retain
+  requirements := [judged "common.decision", computed "retain.record"]
+  notApplicable :=
+    let why := "nothing enters a maintained location"
+    [ "common.mission", "common.responsibility", "common.semantic-assurance"
+    , "common.generality", "common.composition", "common.prior-work", "common.boundaries"
+    , "common.reproducible", "common.ownership" ].map (na · why)
+      ++ others ["retain.record"]
+
+/-- Version 0 of the policy. The digest is filled when the version is published. -/
+def policy : Policy where
+  version := { version := 0, digest := "unpublished" }
+  criteria := criteria
+  destinations :=
+    [evidentcCore, evidentStdCore, sharedMath, modelKernel, testInfrastructure,
+      externalIntegration, retain]
+
+end V0
+
+/-! ## Well-formedness -/
+
+/-- The criterion identifiers that a destination policy classifies, requirements first. -/
+def DestinationPolicy.classified (d : DestinationPolicy) : List String :=
+  d.requirements.map (·.criterion.name) ++ d.notApplicable.map (·.criterion.name)
+
+/-- Whether a list has no duplicates, as a Boolean. -/
+def nodup {α} [BEq α] : List α → Bool
+  | [] => true
+  | x :: xs => !xs.contains x && nodup xs
+
+/-- A policy is well formed when criterion identifiers are unique and nonempty, every
+destination appears exactly once, every managed destination has a mandatory requirement,
+every requirement accepts some evidence class and some status, and every destination
+classifies every criterion exactly once (as required or not applicable). -/
+def Policy.wellFormed (p : Policy) : Bool :=
+  let ids := p.criteria.map (·.id.name)
+  nodup ids && ids.all (· ≠ "") &&
+    (p.destinations.map (·.destination)) == Destination.all &&
+    p.destinations.all fun d =>
+      !d.requirements.isEmpty &&
+        d.requirements.all (fun r => !r.accepts.isEmpty && !r.meetsWith.isEmpty) &&
+        nodup d.classified && d.classified.length == ids.length &&
+        ids.all (d.classified.contains ·)
+
+theorem V0.policy_wellFormed : V0.policy.wellFormed = true := by decide
+
+end Governance
