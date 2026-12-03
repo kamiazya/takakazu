@@ -145,7 +145,7 @@ def claims (P : Params) : List Claim :=
   ⟨"stability_condition_needed", .proven, "HeatGrid.violating_example (decide)",
     "with 8 cells, held ends, p = 9 and s = 4 (2p = 18 > 16), the state with 1 at cell 3 and 0 elsewhere becomes 0x0FFFFFFF at cell 3 after one step: without the side condition, the maximum principle fails even for cells far below 2^(32 - s). Only this step size is proven to fail; for others the claim stability records what the generator found"⟩,
   ⟨"rewrites_keep_value", .proven, "Evidentc.Ir.ArrayProgram.rewrite_eval, Evidentc.Ir.ArrayProgram.rewrite_checked, Evidentc.Ir.IndexedProgram.rewrite_runWith, Evidentc.Ir.IndexedProgram.rewrite_stateChecked, HeatGrid.default_rewrites_checked",
-    "heat_step is lowered from HeatGrid.program P after the rewrites of Evidentc.Ir.ArrayProgram.rewrite (constant folding, and shared subexpressions computed once by a declaration), and heat_advance from HeatGrid.loopProgram P after those of Evidentc.Ir.IndexedProgram.rewrite (constant folding, and shared subexpressions within a run of declarations, loads and stores, which never merges loads), both listed in the member rewrites of this manifest; the rewritten straight-line program returns the words of HeatGrid.program P on every list of arguments in BitVec 32, and is checked whenever HeatGrid.program P is; the rewritten indexed program leaves the words of HeatGrid.loopProgram P in every array, under every behavior of an access out of range, and passes the check of the indexed lowerings whenever HeatGrid.loopProgram P does"⟩,
+    "heat_step is lowered from HeatGrid.program P after the rewrites of Evidentc.Ir.ArrayProgram.rewrite (constant folding, polynomials in one variable written in Horner's form where that lowers the static cost, and shared subexpressions computed once by a declaration), and heat_advance from HeatGrid.loopProgram P after those of Evidentc.Ir.IndexedProgram.rewrite (constant folding, and shared subexpressions within a run of declarations, loads and stores, which never merges loads), both listed in the member rewrites of this manifest; the rewritten straight-line program returns the words of HeatGrid.program P on every list of arguments in BitVec 32, and is checked whenever HeatGrid.program P is; the rewritten indexed program leaves the words of HeatGrid.loopProgram P in every array, under every behavior of an access out of range, and passes the check of the indexed lowerings whenever HeatGrid.loopProgram P does"⟩,
   ⟨"rust_lowering_exact", .proven, "Evidentc.Ir.ArrayProgram.toRust?_eval, Evidentc.Ir.IndexedProgram.toRust?_run",
     "whenever the checked lowerings succeed, the Rust function that returns [u32; N] returns the words the rewritten straight-line program returns on every list of arguments, and the Rust function that updates &mut [u32; N] leaves in the array the words the indexed program leaves, on every array; the generator refuses a program whose rewritten form fails the checks"⟩,
   ⟨"wgsl_lowering_exact", .proven, "Evidentc.Ir.ArrayProgram.toWgsl?_eval, Evidentc.Ir.IndexedProgram.toWgsl?_run, Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith, Evidentc.Ir.IndexedProgram.toWgsl?_noConstArith",
@@ -254,7 +254,8 @@ def main (args : List String) : IO UInt32 := do
   let (prog, log) := (program P).rewrite
   let (iprog, ilog) := (loopProgram P).rewrite stateName
   let rewrites := Json.objectLines 1 [
-    ("note", Json.str ("for heat_step, " ++ Ir.Log.note ++ "; for heat_advance, " ++
+    ("note", Json.str ("for heat_step, " ++ Ir.Log.note ++
+      (if log.horner = 0 then "" else Ir.Log.hornerNote) ++ "; for heat_advance, " ++
       Ir.IndexedProgram.rewriteNote)),
     (stepFnName, log.json), (advanceFnName, ilog.json)]
   let lowered : Except String _ := do

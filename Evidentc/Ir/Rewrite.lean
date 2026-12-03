@@ -1,11 +1,13 @@
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
+import Evidentc.Ir.Horner
+import Evidentc.Target.Cost
 import Evidentc.Json
 
 /-!
 # Rewrites of `u32` programs that preserve their value
 
-Two rewrites of `Ir.Program` and `Ir.ArrayProgram`, applied before lowering, each proven to
+Three rewrites of `Ir.Program` and `Ir.ArrayProgram`, applied before lowering, each proven to
 keep the value of the program on every list of arguments in the IR's semantics, which is
 `BitVec 32` (the finite model of `u32`), so that composed with the lowering theorems, the
 lowered function returns what the original program returns:
@@ -50,9 +52,25 @@ lowered function returns what the original program returns:
   which `decide` evaluates on the program before the rewrite, and a name for the rewritten
   program does not make the kernel evaluate the rewrite (see `ArrayProgram.rewrite`).
 
-`ArrayProgram.rewrite` applies the folding, then the sharing, and returns the rewritten
-program with a record of what it applied (`Log`: the number of folded operations and the
-names bound by sharing, in the order of their declarations), which the generators write into their manifests (`Log.json`).
+* **Horner's form** (`ArrayProgram.hornerForm`, from `Evidentc.Ir.Horner`): a subexpression
+  built from one variable `x`, literals, wrapping `+` and wrapping `*` computes a polynomial
+  in `x` with coefficients in `BitVec 32`, which is written as `x * (...) + c` where that has
+  no more products and no more sums, and fewer in all (`Expr.horner`), in every statement,
+  loop bodies included. `+` and `*` of `BitVec 32` form a commutative ring, so the value is
+  the same in every environment (`Expr.eval_horner`, `ArrayProgram.eval_hornerForm`). It is
+  kept only where it pays after sharing (`ArrayProgram.shareHorner`): the program in Horner's
+  form, shared, must lower to Rust and WGSL functions that the static cost measure
+  (`Evidentc.Cost`) counts no operation of any kind more often than the program shared without
+  it, in `static` and in `per_call`, and some kind less often (`ArrayProgram.cheaper`). Horner's
+  form removes the powers `x * x`, ..., which sharing could have computed once for other
+  expressions as well, so a form with fewer operations in one expression can give a program with
+  more.
+
+`ArrayProgram.rewrite` applies the folding, then the sharing, after Horner's form where it is
+kept, and returns the rewritten program with a record of what it applied (`Log`: the number of
+folded operations, the names bound by sharing, in the order of their declarations, and the
+number of subexpressions written in Horner's form), which the generators write into their
+manifests (`Log.json`, which writes the member `horner` only where it is not `0`).
 Each step is kept only when its result is `ArrayProgram.checked`, and the program is otherwise
 left as it was, so that a checked program stays checked (`ArrayProgram.rewrite_checked`):
 the checked lowerings succeed on the rewritten program, and the lowered function returns the
@@ -65,9 +83,13 @@ declarations are added, and later declarations and results read them; the cost m
 printed functions (`Evidentc.Cost`) counts the operations that remain.
 
 What is not here: rewrites of `f32` programs (`Evidentc.Ir.F32Rewrite` has those that keep
-every rounding; Horner's form and division by a constant as a multiplication change the
-rounding of binary32 and need a statement of that change); rewrites of indexed programs and
-of the in-place lowering of a state update (`Evidentc.Ir.IndexedRewrite`, which rechecks
+every rounding, and `Evidentc.Ir.F32DivRecip` the division by a constant as a multiplication,
+with its proven change of the error); Horner's form of `f32` polynomials, which changes the
+rounding (binary32 `+` and `*` are not associative and do not distribute), so that it needs a
+proven bound on that change, and the error analysis of experiments/binary32-real composes
+products, quotients and literals only (`Binary32Real.Expr` has no `+` or `-`, since a sum can
+cancel); Horner's form in indexed programs; rewrites of indexed programs and of the in-place
+lowering of a state update (`Evidentc.Ir.IndexedRewrite`, which rechecks
 `ArrayProgram.inPlaceChecked`); and, in `Program` and `ArrayProgram`, sharing in loop
 bodies and in the statements before the last assignment or loop of a body (the indexed
 programs of `Evidentc.Ir.IndexedRewrite` share within runs, loop bodies included).
@@ -792,11 +814,14 @@ theorem ArrayProgram.length_share (p : ArrayProgram) (e : Expr) (t : String) :
 
 /-! ## The rewrite and its record -/
 
-/-- What a rewrite applied: the number of operations folded into literals, and the names bound
-to shared subexpressions, in the order of their declarations in the rewritten program. -/
+/-- What a rewrite applied: the number of operations folded into literals, the names bound
+to shared subexpressions, in the order of their declarations in the rewritten program, and the
+number of polynomials written in Horner's form (`Evidentc.Ir.Horner`; `0` for the rewrites
+of `f32` and indexed programs, which do not apply it). -/
 structure Log where
   folded : Nat := 0
   shared : List String := []
+  horner : Nat := 0
   deriving Repr, DecidableEq
 
 /-- Folding of the body and the results. -/
@@ -816,16 +841,92 @@ theorem ArrayProgram.eval_foldConstants (p : ArrayProgram) (args : List (BitVec 
     exact mapM_map_congr p.results fun e _ => Expr.eval_fold env e
   · rfl
 
+/-! ## Horner's form -/
+
+/-- Horner's form (`Expr.horner`) in the body and the results. -/
+def ArrayProgram.hornerForm (p : ArrayProgram) : ArrayProgram :=
+  ⟨p.params, hornerStmts p.body, p.results.map Expr.horner⟩
+
+/-- The number of subexpressions that `hornerForm` writes in Horner's form. -/
+def ArrayProgram.hornerCount (p : ArrayProgram) : Nat :=
+  hornerStmtsCount p.body + (p.results.map Expr.hornerCount).sum
+
+theorem ArrayProgram.eval_hornerForm (p : ArrayProgram) (args : List (BitVec 32)) :
+    p.hornerForm.eval args = p.eval args := by
+  simp only [ArrayProgram.eval, ArrayProgram.hornerForm, execStmts_hornerStmts]
+  split
+  · congr 1
+    funext env
+    exact mapM_map_congr p.results fun e _ => Expr.eval_horner env e
+  · rfl
+
+/-- `a` is below `b` in the static cost measure (`Evidentc.Cost`): no kind of operation is
+counted more often in `a` than in `b`, in `static` or in `per_call`, and some kind less often. -/
+def costBelow (a b : Cost.FnCost) : Bool :=
+  Cost.Op.all.all (fun op => Cost.count a.static op ≤ Cost.count b.static op &&
+    Cost.count a.tally.ops op ≤ Cost.count b.tally.ops op) &&
+  Cost.Op.all.any (fun op => Cost.count a.static op < Cost.count b.static op ||
+    Cost.count a.tally.ops op < Cost.count b.tally.ops op)
+
+/-- The functions lowered from `q` are below those lowered from `p` in the static cost measure,
+in Rust and in WGSL (`costBelow`, on the lowerings as arrays; the name does not change the
+counts). -/
+def ArrayProgram.cheaper (q p : ArrayProgram) : Bool :=
+  costBelow (Cost.ofRustArray (q.toRust "f")) (Cost.ofRustArray (p.toRust "f")) &&
+    costBelow (Cost.ofWgslArray (q.toWgsl "f")) (Cost.ofWgslArray (p.toWgsl "f"))
+
+/-! ## Sharing, after Horner's form where it is cheaper -/
+
+/-- Sharing (`shareAll`, bounded by the number of non-leaf subexpressions of the expressions it
+rewrites, `shareable`, which each sharing decreases), and the bound names in the order of their
+declarations in the rewritten body, which is the order in which the lowered code declares
+them; a name bound later may be declared earlier, when its expression is part of an
+expression shared before. -/
+def ArrayProgram.shared (p : ArrayProgram) : ArrayProgram × List String :=
+  let r := p.shareAll 0 (p.shareable.flatMap Expr.subterms).length
+  (r.1, (declNames r.1.body).filter r.2.contains)
+
+/-- Sharing, after Horner's form where that gives a cheaper program: the program in Horner's
+form (`hornerForm`) is kept if it is checked, Horner's form applies somewhere, and, after
+sharing, its lowered functions are below those of the program shared without it in the static
+cost measure (`cheaper`); otherwise the program is shared as it is. Sharing is compared after
+the fact because Horner's form removes the powers of the variable, which sharing could have
+computed once for other expressions too. With the bound names, and the number of
+subexpressions written in Horner's form (`0` where it is not kept). -/
+def ArrayProgram.shareHorner (p : ArrayProgram) : ArrayProgram × List String × Nat :=
+  let r := p.shared
+  if 0 < p.hornerCount && p.hornerForm.checked then
+    let r2 := p.hornerForm.shared
+    if r2.1.cheaper r.1 then (r2.1, r2.2, p.hornerCount) else (r.1, r.2, 0)
+  else (r.1, r.2, 0)
+
+theorem ArrayProgram.eval_shareHorner (p : ArrayProgram) (args : List (BitVec 32)) :
+    p.shareHorner.1.eval args = p.eval args := by
+  simp only [ArrayProgram.shareHorner, ArrayProgram.shared]
+  split
+  · split
+    · rw [ArrayProgram.eval_shareAll, ArrayProgram.eval_hornerForm]
+    · rw [ArrayProgram.eval_shareAll]
+  · rw [ArrayProgram.eval_shareAll]
+
+theorem ArrayProgram.checked_shareHorner (p : ArrayProgram) (h : p.checked = true) :
+    p.shareHorner.1.checked = true := by
+  simp only [ArrayProgram.shareHorner, ArrayProgram.shared]
+  split
+  · next hh =>
+    simp only [Bool.and_eq_true] at hh
+    split
+    · exact ArrayProgram.checked_shareAll _ _ _ hh.2
+    · exact ArrayProgram.checked_shareAll _ _ _ h
+  · exact ArrayProgram.checked_shareAll _ _ _ h
+
 /-- The rewrite and its record, computed together: folding, kept if the result is checked,
-then sharing (`shareAll`, bounded by the number of non-leaf subexpressions of the expressions
-it rewrites, `shareable`, which each sharing decreases). The record lists the bound names in
-the order of their declarations in the rewritten body, which is the order in which the
-lowered code declares them; a name bound later may be declared earlier, when its expression
-is part of an expression shared before. Use `ArrayProgram.rewrite`. -/
+then sharing, after Horner's form where that is cheaper (`shareHorner`). Use
+`ArrayProgram.rewrite`. -/
 def ArrayProgram.rewriteCore (p : ArrayProgram) : ArrayProgram × Log :=
   let (p1, n) := if p.foldConstants.checked then (p.foldConstants, p.foldCount) else (p, 0)
-  let r := p1.shareAll 0 (p1.shareable.flatMap Expr.subterms).length
-  (r.1, ⟨n, (declNames r.1.body).filter r.2.contains⟩)
+  let r := p1.shareHorner
+  (r.1, ⟨n, r.2.1, r.2.2⟩)
 
 /-- The rewritten program (`rewriteCore`), as a definition of its own: see `rewrite`. -/
 def ArrayProgram.rewritten (p : ArrayProgram) : ArrayProgram := p.rewriteCore.1
@@ -850,16 +951,16 @@ theorem ArrayProgram.rewrite_eval (p : ArrayProgram) (args : List (BitVec 32)) :
     p.rewrite.1.eval args = p.eval args := by
   simp only [ArrayProgram.rewrite, ArrayProgram.rewritten, ArrayProgram.rewriteCore]
   split
-  · rw [ArrayProgram.eval_shareAll, ArrayProgram.eval_foldConstants]
-  · rw [ArrayProgram.eval_shareAll]
+  · rw [ArrayProgram.eval_shareHorner, ArrayProgram.eval_foldConstants]
+  · rw [ArrayProgram.eval_shareHorner]
 
 /-- A checked program stays checked. -/
 theorem ArrayProgram.rewrite_checked (p : ArrayProgram) (h : p.checked = true) :
     p.rewrite.1.checked = true := by
   simp only [ArrayProgram.rewrite, ArrayProgram.rewritten, ArrayProgram.rewriteCore]
   split
-  · next hf => exact ArrayProgram.checked_shareAll _ _ _ hf
-  · exact ArrayProgram.checked_shareAll _ _ _ h
+  · next hf => exact ArrayProgram.checked_shareHorner _ hf
+  · exact ArrayProgram.checked_shareHorner _ h
 
 /-- The rewrite keeps the number of results. -/
 theorem ArrayProgram.length_shareAll :
@@ -871,11 +972,20 @@ theorem ArrayProgram.length_shareAll :
     · rw [ArrayProgram.length_shareAll, ArrayProgram.length_share]
     · rfl
 
+theorem ArrayProgram.length_shareHorner (p : ArrayProgram) :
+    p.shareHorner.1.results.length = p.results.length := by
+  simp only [ArrayProgram.shareHorner, ArrayProgram.shared]
+  split
+  · split
+    · rw [ArrayProgram.length_shareAll]; simp [ArrayProgram.hornerForm]
+    · rw [ArrayProgram.length_shareAll]
+  · rw [ArrayProgram.length_shareAll]
+
 theorem ArrayProgram.length_rewrite (p : ArrayProgram) : p.rewrite.1.results.length = p.results.length := by
   simp only [ArrayProgram.rewrite, ArrayProgram.rewritten, ArrayProgram.rewriteCore]
   split
-  · rw [ArrayProgram.length_shareAll]; simp [ArrayProgram.foldConstants]
-  · rw [ArrayProgram.length_shareAll]
+  · rw [ArrayProgram.length_shareHorner]; simp [ArrayProgram.foldConstants]
+  · rw [ArrayProgram.length_shareHorner]
 
 /-- Composed with the checked lowering: the Rust function lowered from the rewritten program
 returns what the original program returns. -/
@@ -963,20 +1073,27 @@ theorem Program.rewrite_toWgsl?_eval (name : String) (p : Program) (f : Wgsl.U32
 
 /-- The record of one function as an inline object: the number of operations folded
 (`fold_constants`), the number of subexpressions shared (`share_subexpression`) and the names
-bound to them (`bound`). -/
+bound to them (`bound`), and, only where Horner's form was kept, the number of subexpressions
+written in it (`horner`), so that the record of a function without it is as before. -/
 def Log.json (l : Log) : String :=
-  Json.inlineObject [("fold_constants", toString l.folded),
+  Json.inlineObject ([("fold_constants", toString l.folded),
     ("share_subexpression", toString l.shared.length),
-    ("bound", "[" ++ ", ".intercalate (l.shared.map Json.str) ++ "]")]
+    ("bound", "[" ++ ", ".intercalate (l.shared.map Json.str) ++ "]")] ++
+    if l.horner = 0 then [] else [("horner", toString l.horner)])
 
 /-- What the record means, written into it. -/
 def Log.note : String :=
   "rewrites applied before lowering (Evidentc.Ir.Rewrite), each proven to keep the value of the program on every list of arguments in BitVec 32 (Evidentc.Ir.ArrayProgram.rewrite_eval, Evidentc.Ir.Program.rewrite_eval): fold_constants, the operations whose operands are all literals replaced by the literal of their value; share_subexpression, the subexpressions that occur more than once in the results and the declarations after the last assignment or loop computed once, by a declaration of the names in bound, listed in the order of their declarations"
 
+/-- What the member `horner` of the record means, appended to `Log.note` where a function has it. -/
+def Log.hornerNote : String :=
+  "; horner, the polynomials in one variable (sums and products of the variable and literals, with wrapping arithmetic) written in Horner's form, x * (...) + c, with the coefficients computed in BitVec 32 (Evidentc.Ir.Expr.eval_horner), kept only where the lowered functions count fewer operations (Evidentc.Ir.ArrayProgram.shareHorner); absent where none was"
+
 /-- The manifest member `rewrites` at nesting depth `depth`: the note, then one line per
 function, in the order given. -/
 def Log.manifestMember (depth : Nat) (fns : List (String × Log)) : String :=
-  Json.objectLines depth (("note", Json.str Log.note) :: fns.map fun (n, l) => (n, l.json))
+  let note := if fns.any (·.2.horner != 0) then Log.note ++ Log.hornerNote else Log.note
+  Json.objectLines depth (("note", Json.str note) :: fns.map fun (n, l) => (n, l.json))
 
 /-! ## Checks on small programs -/
 
@@ -998,7 +1115,7 @@ private def twice : ArrayProgram :=
 
 #guard twice.rewrite =
   (⟨["a", "b"], [.decl "cse_0" (.mul (.var "a") (.lit 5))],
-    [.xor (.var "cse_0") (.var "b"), .rotl (.var "cse_0") 7]⟩, ⟨0, ["cse_0"]⟩)
+    [.xor (.var "cse_0") (.var "b"), .rotl (.var "cse_0") 7]⟩, ⟨0, ["cse_0"], 0⟩)
 #guard twice.rewrite.1.checked
 #guard [[1, 2], [0, 0], [0xFFFFFFFF, 7]].all fun args => twice.rewrite.1.eval args = twice.eval args
 
@@ -1029,7 +1146,7 @@ private def across : ArrayProgram :=
 #guard across.rewrite =
   (⟨["a", "b"], [.decl "cse_1" (.mul (.var "a") (.var "b")), .decl "y" (.xor (.var "cse_1") (.lit 7)),
       .decl "cse_0" (.add (.var "cse_1") (.lit 1))],
-    [.var "y", .rotl (.var "cse_0") 3, .xor (.var "cse_0") (.var "b")]⟩, ⟨0, ["cse_1", "cse_0"]⟩)
+    [.var "y", .rotl (.var "cse_0") 3, .xor (.var "cse_0") (.var "b")]⟩, ⟨0, ["cse_1", "cse_0"], 0⟩)
 #guard [[1, 2], [0, 0], [0xFFFFFFFF, 7]].all fun args => across.rewrite.1.eval args = across.eval args
 
 -- The rewrite reduces in the kernel (structural recursion only), so `decide` checks what it
@@ -1057,6 +1174,46 @@ private def shadowed : ArrayProgram :=
     [.var "y", .mul (.var "x") (.lit 3)]⟩
 
 #guard shadowed.share (.mul (.var "x") (.lit 3)) "cse_0" = shadowed
+
+-- Horner's form: `3x³ + 5x² + 7x + 11` written as a sum of terms. As written, the lowered
+-- functions have 6 products and 3 sums; sharing alone computes `x * x` once (5 products); in
+-- Horner's form, `x * (x * (x * 3 + 5) + 7) + 11`, they have 3 products and 3 sums.
+private def cubic : Program :=
+  let x : Expr := .var "x"
+  ⟨["x"], [], .add (.add (.add (.mul (.mul (.mul x x) x) (.lit 3)) (.mul (.mul x x) (.lit 5)))
+    (.mul x (.lit 7))) (.lit 11)⟩
+
+/-- The numbers of `u32` products and sums that one call evaluates. -/
+private def mulsAdds (f : Cost.FnCost) : Nat × Nat :=
+  (Cost.count f.tally.ops .mulU32, Cost.count f.tally.ops .addU32)
+
+#guard cubic.checked
+#guard mulsAdds (Cost.ofRustU32 (cubic.toRust "f")) = (6, 3)
+#guard mulsAdds (Cost.ofRustArray (cubic.toArray.shared.1.toRust "f")) = (5, 3)
+#guard cubic.rewrite.2 = { horner := 1 }
+#guard cubic.rewrite.1.result =
+  .add (.mul (.var "x") (.add (.mul (.var "x") (.add (.mul (.var "x") (.lit 3)) (.lit 5))) (.lit 7)))
+    (.lit 11)
+#guard mulsAdds (Cost.ofRustU32 (cubic.rewrite.1.toRust "f")) = (3, 3)
+#guard mulsAdds (Cost.ofWgslU32 (cubic.rewrite.1.toWgsl "f")) = (3, 3)
+#guard cubic.rewrite.1.checked
+#guard [0, 1, 2, 0x10000, 0xFFFFFFFF].all fun v => cubic.rewrite.1.eval [v] = cubic.eval [v]
+-- The record has the member `horner`, and the note says what it means; without it, neither
+-- changes.
+#guard ((Log.manifestMember 0 [("f", cubic.rewrite.2)]).splitOn "horner").length = 4
+#guard ((Log.manifestMember 0 [("f", twice.rewrite.2)]).splitOn "horner").length = 1
+
+-- Not kept: `x³ + x²` next to `x²`. Sharing computes `x * x` once for both (2 products and 1
+-- sum); in Horner's form, `x * (x * (x + 1))`, the first no longer contains `x * x`, and the
+-- program would have 3 products.
+private def squareToo : ArrayProgram :=
+  let x : Expr := .var "x"
+  ⟨["x"], [], [.add (.mul (.mul x x) x) (.mul x x), .mul x x]⟩
+
+#guard squareToo.hornerCount = 1
+#guard squareToo.rewrite.2 = { shared := ["cse_0"] }
+#guard mulsAdds (Cost.ofRustArray (squareToo.rewrite.1.toRust "f")) = (2, 1)
+#guard mulsAdds (Cost.ofRustArray (squareToo.hornerForm.shared.1.toRust "f")) = (3, 1)
 
 /-! ## Negative controls
 

@@ -26,6 +26,7 @@ import Evidentc.Ir.Indexed
 import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32Indexed
 import Evidentc.Ir.F32IndexedLower
+import Evidentc.Ir.Horner
 import Evidentc.Ir.Rewrite
 import Evidentc.Ir.F32Rewrite
 import Evidentc.Ir.F32DivRecip
@@ -117,8 +118,15 @@ final public name is chosen). It holds what generators share regardless of their
   `ptr<function, array<u32, N>>` in WGSL, `Ir.ArrayProgram.toRustInPlace_run` and
   `Ir.ArrayProgram.toWgslInPlace_run`; and for `f32` programs, over every
   binary32 interface, `Ir.F32Program.toRust_evalF32`, `Ir.F32Program.toWgsl_evalF32`);
-* `Evidentc.Ir.Rewrite`: rewrites of `u32` programs before lowering, constant folding and
-  shared subexpressions computed once, each proven to keep the value of the program on every
+* `Evidentc.Ir.Horner`: polynomials in one `u32` variable (sums and products of the variable
+  and literals) recognized with their coefficients in `BitVec 32` (`Ir.Expr.polyIn`) and
+  written in Horner's form, `x * (...) + c`, where that has fewer operations (`Ir.Expr.horner`),
+  proven to keep the value in every environment (`Ir.Expr.eval_horner`), since wrapping `+`
+  and `*` form a commutative ring;
+* `Evidentc.Ir.Rewrite`: rewrites of `u32` programs before lowering, constant folding,
+  shared subexpressions computed once, and Horner's form (`Evidentc.Ir.Horner`) where the
+  static cost of the lowered functions is lower with it than with sharing alone
+  (`Ir.ArrayProgram.shareHorner`), each proven to keep the value of the program on every
   list of arguments in `BitVec 32` (`Ir.ArrayProgram.rewrite_eval`, `Ir.Program.rewrite_eval`)
   and applied only where the result stays checked (`Ir.ArrayProgram.rewrite_checked`), so
   that the lowered functions return the value of the original program
@@ -146,6 +154,8 @@ final public name is chosen). It holds what generators share regardless of their
   (`Binary32Real.mul_recip_rel`, `Binary32Real.mul_recip_err`, composed through
   `Binary32Real.recipModel` for a program with any parameters whose declarations and result
   translate to `Binary32Real.Expr`, the declarations inlined, `Binary32Real.rewriteDivRecip_allowed_decls`);
+  there is no `f32` Horner's form: it changes the rounding, and the error analysis of
+  `Binary32Real.Expr` composes no `+` or `-` (docs/horner-form.md);
 * `Evidentc.Ir.IndexedRewrite`: the same constant folding and shared subexpressions for
   indexed programs (`Ir.IndexedProgram.rewrite`: sharing within a run of declarations, loads
   and stores, which never merges loads, proven to leave the same words under every behavior
