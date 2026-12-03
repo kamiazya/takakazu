@@ -15,9 +15,12 @@
 # a buffer holding 0 at run time, so that the shader compiler cannot see through it (xor). Each
 # exit code, 0 when every bound held and 1 when one failed, is a result to record (WGSL allows
 # reassociation, which breaks the bounds); only a usage or setup error (exit code 2) stops the
-# script. Then a negative control: the xor copy with `c = sl + th` changed to `c = sl - th`
-# must make the bound of the sum fail on inputs of both sets. Last, the record of the run
-# (record.sh): out/float-float-record.json must equal records/float-float.json, the date apart.
+# script. Then two controls on the vectors and 65536 random inputs: the xor copy with
+# `c = sl + th` changed to `c = sl - th` must make the bound of the sum fail on inputs of both
+# sets (negative control); and a copy that XORs with the constant 0u in place of ff_guard (const),
+# whose exit code and counts are recorded. Last, the record of the run (record.sh), with the
+# counts of both controls: out/float-float-record.json must equal records/float-float.json, the
+# date apart.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./record.sh
@@ -54,12 +57,14 @@ if len(pat.findall(text)) != 74:
     sys.exit(f"expected 74 f32 declarations, found {len(pat.findall(text))}")
 text = pat.sub(lambda m: f'{m.group(1)}ff_opaque({m.group(2)});', text)
 body = {'xor': 'return bitcast<f32>(bitcast<u32>(x) ^ ff_guard);',
+        'const': 'return bitcast<f32>(bitcast<u32>(x) ^ 0u);',
         'bitcast': 'return bitcast<f32>(bitcast<u32>(x));'}[kind]
 open(dst, 'w').write(text + 'fn ff_opaque(x: f32) -> f32 {\n    ' + body + '\n}\n')
 PY
 }
 guard bitcast out/float_float_bitcast.wesl
 guard xor out/float_float_xor.wesl
+guard const out/float_float_const.wesl
 
 declare -A codes
 for variant in plain bitcast xor; do
@@ -98,9 +103,22 @@ if [ "$code" != 1 ] || grep -qE 'add 0 of' out/float-float-mutant.txt; then
 fi
 echo "negative control: the changed sum fails the bound on the GPU in both sets"
 
+echo "== control: the guard XORs with the constant 0u in place of a run-time zero"
+set +e
+"$bin" out/float_float_const.wesl "$gen/vectors.txt" 65536 > out/float-float-const.txt
+codes[const]=$?
+set -e
+grep -E '^(vectors|random) bounds' out/float-float-const.txt
+if [ "${codes[const]}" != 0 ] && [ "${codes[const]}" != 1 ]; then
+  echo "float_float (const): exit code ${codes[const]} (usage or setup error)" >&2
+  exit 1
+fi
+echo "float_float (const): exit code ${codes[const]}"
+codes[mutant]=$code
+
 echo "== record"
 record_platform out/float-float-record.json out/float-float-plain.txt
-for variant in plain bitcast xor; do
+for variant in plain bitcast xor const mutant; do
   python3 "$tc" set out/float-float-record.json "$variant.exit-code" "${codes[$variant]}"
   python3 "$tc" grab-all out/float-float-record.json "$variant." "out/float-float-$variant.txt" \
     '^(?P<key>vectors|random): (?P<inputs>[0-9]+) inputs, GPU words that differ from the CPU: ff_add_hi (?P<add_hi_words>[0-9]+), ff_add_lo (?P<add_lo_words>[0-9]+), ff_mul_hi (?P<mul_hi_words>[0-9]+), ff_mul_lo (?P<mul_lo_words>[0-9]+)$'
