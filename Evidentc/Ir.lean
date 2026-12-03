@@ -11,7 +11,9 @@ list of statements a constant number of times (`loop`, see below). An
 expression is a variable, a 32-bit literal, the bitwise `a ^ b`, `a & b`, `a | b` and the
 complement `not a`, `a << k` or `a >> k` (logical), the
 wrapping sum `a + b` and product `a * b` (modulo `2^32`), `a` rotated left by `k`, where the
-shift and rotation amount `k` is a constant, the remainder `a % b` of unsigned division by a
+shift and rotation amount `k` is a constant, the shifts `a << b` and `a >> b` (`shlBy`,
+`shrBy`) by an expression `b` that is proven below `32` (`Expr.below32`), the quotient `a / b`
+and the remainder `a % b` of unsigned division by a
 divisor that is proven non-zero (`Expr.nonZero`), or `select op a b t f`, which is `t` if
 the unsigned comparison `a op b` (`==` or `<`, `CmpOp`) holds and `f` otherwise. A
 `select` evaluates all four operands and has no branch: it is a value chosen by a
@@ -25,8 +27,26 @@ The semantics is `BitVec 32`, with an environment like the one of the target AST
 mutable, value), innermost first. Reading a variable reads the innermost binding with
 that name; an assignment needs a mutable binding; parameters are immutable. A program
 whose parameter names are not distinct, or a call with the wrong number of arguments, has
-no value. The IR does not bound the shift and rotation amounts; `Program.checked` does,
-and the target lowerings are checked with it.
+no value. The IR does not bound the shift and rotation amounts, nor exclude a divisor of
+`0` (it gives `a <<< b` and `a >>> b` the value `0` for `b ≥ 32`, and `a / 0` the value `0`
+and `a % 0` the value `a`, as `BitVec` does); `Program.checked` excludes all of these, and
+the target lowerings are checked with it.
+
+## Proven bounds
+
+The checks admit an operation whose operand must be bounded only where the bound follows from
+the syntax of the operand, by a rule proven sound:
+
+* the divisor of `/` and `%` is non-zero (`Expr.nonZero`, proven by `Expr.nonZero_eval`): a
+  non-zero literal, a `select` of two non-zero values, or the guard `if a == 0 { t } else { a }`
+  with `t` non-zero;
+* the amount of a shift by an expression is below `32` (`Expr.below32`, proven by
+  `Expr.below32_eval`): a literal below `32`, `a & b` with `a` or `b` below `32` (so `k & 31`),
+  `a % m` with a literal `0 < m ≤ 32` (so `k % 32`), or a `select` of two values below `32`.
+
+Rust panics in a debug build on a shift of `32` or more (and rustc rejects a constant one),
+and WGSL takes a shift amount that is not a const-expression modulo `32`; under the bound
+both agree with the IR.
 
 ## Loops
 
@@ -146,6 +166,16 @@ inductive Expr where
   /-- `a % b`, the remainder of the unsigned division of `a` by `b`. `Expr.checked` requires
   `b` to be non-zero (`Expr.nonZero`). -/
   | rem (a b : Expr)
+  /-- `a / b`, the quotient of the unsigned division of `a` by `b` (rounded toward zero).
+  `Expr.checked` requires `b` to be non-zero (`Expr.nonZero`), as for `%`, and `a` to read a
+  variable. -/
+  | div (a b : Expr)
+  /-- `a << b`, where the amount `b` is an expression. The IR gives `a <<< b.toNat`, which is
+  `0` for `b ≥ 32`; `Expr.checked` requires `b < 32` (`Expr.below32`). -/
+  | shlBy (a b : Expr)
+  /-- `a >> b`, the logical right shift by the expression `b`; the IR gives `a >>> b.toNat`,
+  and `Expr.checked` requires `b < 32` (`Expr.below32`). -/
+  | shrBy (a b : Expr)
   /-- `t` if `a op b` holds, and `f` otherwise. All four operands are evaluated; there is no
   branch. -/
   | select (op : CmpOp) (a b t f : Expr)
@@ -227,6 +257,9 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .mul a b => do pure ((← a.eval env) * (← b.eval env))
   | .rotl a k => do pure ((← a.eval env).rotateLeft k)
   | .rem a b => do pure ((← a.eval env) % (← b.eval env))
+  | .div a b => do pure ((← a.eval env) / (← b.eval env))
+  | .shlBy a b => do pure ((← a.eval env) <<< (← b.eval env).toNat)
+  | .shrBy a b => do pure ((← a.eval env) >>> (← b.eval env).toNat)
   | .select op a b t f => do
     let x ← a.eval env
     let y ← b.eval env
@@ -295,7 +328,8 @@ a literal (see `Evidentc.Rust`). -/
 def Expr.hasVar : Expr → Bool
   | .var _ => true
   | .lit _ => false
-  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b => a.hasVar || b.hasVar
+  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b | .div a b | .shlBy a b
+  | .shrBy a b => a.hasVar || b.hasVar
   | .not a | .shl a _ | .shr a _ | .rotl a _ => a.hasVar
   | .select _ _ _ t f => t.hasVar || f.hasVar
 
@@ -306,6 +340,19 @@ is any expression. This is the condition on the divisor of `%`. -/
 def Expr.nonZero : Expr → Bool
   | .lit v => v != 0
   | .select op a b t f => t.nonZero && (f.nonZero || (op == .eq && b == .lit 0 && f == a))
+  | _ => false
+
+/-- The expression is below `32` wherever it has a value (`Expr.below32_eval`): a literal
+below `32`; `a & b` where `a` or `b` is below `32` (the and of two words is at most each of
+them); `a % m` for a literal `m` with `0 < m ≤ 32`; or a `select` whose two values are below
+`32`. This is the condition on the amount of a shift by an expression (`shlBy`, `shrBy`): so
+`k & 31`, `k % 32` and `select .lt k (.lit 8) (.lit 3) (.lit 0)` are admitted amounts (the
+comparison is not used), and a variable on its own is not. -/
+def Expr.below32 : Expr → Bool
+  | .lit v => decide (v.toNat < 32)
+  | .and a b => a.below32 || b.below32
+  | .rem _ (.lit m) => decide (0 < m.toNat) && decide (m.toNat ≤ 32)
+  | .select _ _ _ t f => t.below32 && f.below32
   | _ => false
 
 mutual
@@ -330,8 +377,9 @@ on a long body does not nest an append per statement (which reaches the maximum 
 of the elaborator). -/
 
 /-- Every shift amount is below 32, every rotation amount is between 1 and 31, the left
-operand of every shift, rotation, `+` and `*` reads a variable, the divisor of every `%`
-is non-zero (`Expr.nonZero`), and no comparison `a < b` of a `select` has the literal `0` as
+operand of every shift (also by an expression), rotation, `+`, `*` and `/` reads a variable,
+the divisor of every `/` and `%` is non-zero (`Expr.nonZero`), the amount of every shift by an
+expression is below `32` (`Expr.below32`), and no comparison `a < b` of a `select` has the literal `0` as
 `b` or the literal `2^32 - 1` as `a`. `Program.checked` also requires that every parameter and
 declared name is `Target.validName`, as `ArrayProgram.checked` does: a lower snake case ASCII
 identifier that is not a keyword or reserved word of Rust or WGSL, so that the printed name
@@ -355,16 +403,21 @@ a mutable variable in scope, whether or not the statement runs (`Ir.inScope`; se
 
 The bounds are what the lowering proofs need: Rust and WGSL reject a constant shift of 32
 or more on `u32`, and the WGSL lowering writes a rotation by `k` with a shift by `32 - k`.
+A shift by an expression of `32` or more panics in a debug build of Rust and is taken modulo
+`32` by WGSL; the target semantics give it no value, and the lowering theorems use the bound
+through `Expr.below32_eval`.
 A left operand that reads a variable keeps every shift, `+` and `*` out of WGSL's
 const-expressions, whose extra rules on shifted-out bits and on overflow the WGSL AST
 semantics does not give a value (see `Evidentc.Wgsl`); for a rotation, `+` and `*` it is
 also the receiver of a Rust method call, whose type must be `u32` rather than an integer
 literal of unknown type (see `Evidentc.Rust`). The divisor rule is for both targets: in
-Rust, `a % 0` panics, and a constant divisor of `0` is rejected by rustc; in WGSL, `a % 0u`
-is a shader-creation error when the divisor is a const-expression, and `0` otherwise (§ 8.8
-Arithmetic Expressions of the WGSL specification). The target semantics give `%` by zero no
-value, and the IR gives it `a` (`BitVec.umod`), so the lowering theorems use the rule
-through `Expr.nonZero_eval`. The rule on comparisons is for Rust: such a comparison is
+Rust, `a % 0` and `a / 0` panic, and a constant divisor of `0` is rejected by rustc; in WGSL,
+`a % 0u` and `a / 0u` are a shader-creation error when the divisor is a const-expression, and
+`0` and `a` otherwise (§ 8.8 Arithmetic Expressions of the WGSL specification). The target
+semantics give `%` and `/` by zero no value, and the IR gives them `a` and `0`
+(`BitVec.umod`, `BitVec.udiv`), so the lowering theorems use the rule through
+`Expr.nonZero_eval`. The left operand of `/` reads a variable so that no `/` is a WGSL
+const-expression, which the WGSL AST semantics gives no value (as for `+` and `*`). The rule on comparisons is for Rust: such a comparison is
 always false, and rustc's `unused_comparisons` lint ("comparison is useless due to type
 limits"), which `-D warnings` makes an error, reports it (rustc 1.97.1); the `select` is its
 second value. -/
@@ -376,6 +429,8 @@ def Expr.checked : Expr → Bool
   | .add a b | .mul a b => a.hasVar && a.checked && b.checked
   | .rotl a k => decide (0 < k) && decide (k < 32) && a.hasVar && a.checked
   | .rem a b => b.nonZero && a.checked && b.checked
+  | .div a b => b.nonZero && a.hasVar && a.checked && b.checked
+  | .shlBy a b | .shrBy a b => b.below32 && a.hasVar && a.checked && b.checked
   | .select op a b t f => a.checked && b.checked && t.checked && f.checked &&
     !(op == .lt && (b == .lit 0 || a == .lit 0xFFFFFFFF))
 
@@ -429,7 +484,8 @@ it in the body.
 def Expr.reads (n : String) : Expr → Bool
   | .var m => m == n
   | .lit _ => false
-  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b => a.reads n || b.reads n
+  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b | .div a b | .shlBy a b
+  | .shrBy a b => a.reads n || b.reads n
   | .not a | .shl a _ | .shr a _ | .rotl a _ => a.reads n
   | .select _ a b t f => a.reads n || b.reads n || t.reads n || f.reads n
 
@@ -515,8 +571,8 @@ ones (`decl`) that no counter (or load, in an indexed program) of the same name 
 def Expr.within (vars : List String) : Expr → Bool
   | .var n => vars.contains n
   | .lit _ => true
-  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b =>
-    a.within vars && b.within vars
+  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b | .div a b | .shlBy a b
+  | .shrBy a b => a.within vars && b.within vars
   | .not a | .shl a _ | .shr a _ | .rotl a _ => a.within vars
   | .select _ a b t f => a.within vars && b.within vars && t.within vars && f.within vars
 
@@ -557,8 +613,10 @@ theorem Program.checked_parts {p : Program} (h : p.checked = true) :
 /-- The error of the checked lowerings on a program that is not checked. -/
 def Program.uncheckedMessage : String :=
   "a shift amount is 32 or more, a rotation amount is 0 or 32 or more, a shift, " ++
-  "rotation, + or * has no variable in its left operand, or the divisor of a % is not " ++
+  "rotation, +, * or / has no variable in its left operand, or the divisor of a / or % is not " ++
   "a non-zero literal, a select of two non-zero values, or a guard if a == 0 then t else a, " ++
+  "or the amount of a shift by an expression is not a literal below 32, an & with an operand " ++
+  "below 32, a % by a literal from 1 to 32, or a select of two amounts below 32, " ++
   "or a comparison a < b has the literal 0 as b or the literal 2^32 - 1 as a, " ++
   "or a loop count is 2^32 or more, or a loop body declares the loop's counter, " ++
   "or a parameter or declared name is not a lower snake case ASCII identifier, or is a " ++
@@ -594,8 +652,51 @@ theorem Expr.nonZero_eval (env : Env) :
         simpa [CmpOp.apply] using hc
   | .var _, _, h, _ | .xor _ _, _, h, _ | .and _ _, _, h, _ | .or _ _, _, h, _
   | .not _, _, h, _ | .shl _ _, _, h, _ | .shr _ _, _, h, _
-  | .add _ _, _, h, _ | .mul _ _, _, h, _ | .rotl _ _, _, h, _ | .rem _ _, _, h, _ => by
+  | .add _ _, _, h, _ | .mul _ _, _, h, _ | .rotl _ _, _, h, _ | .rem _ _, _, h, _
+  | .div _ _, _, h, _ | .shlBy _ _, _, h, _ | .shrBy _ _, _, h, _ => by
     simp [Expr.nonZero] at h
+
+/-- Where an expression that is `Expr.below32` has a value, the value is below `32`. -/
+theorem Expr.below32_eval (env : Env) :
+    ∀ (e : Expr) (v : BitVec 32), e.below32 = true → e.eval env = some v → v.toNat < 32
+  | .lit w, v, h, he => by
+    simp only [Expr.below32, decide_eq_true_eq] at h
+    simp only [Expr.eval, Option.some.injEq] at he
+    exact he ▸ h
+  | .and a b, v, h, he => by
+    simp only [Expr.below32, Bool.or_eq_true] at h
+    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+      Option.some.injEq] at he
+    obtain ⟨x, hx, y, hy, rfl⟩ := he
+    rw [BitVec.toNat_and]
+    rcases h with ha | hb
+    · exact Nat.lt_of_le_of_lt Nat.and_le_left (Expr.below32_eval env a x ha hx)
+    · exact Nat.lt_of_le_of_lt Nat.and_le_right (Expr.below32_eval env b y hb hy)
+  | .rem a (.lit m), v, h, he => by
+    simp only [Expr.below32, Bool.and_eq_true, decide_eq_true_eq] at h
+    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+      Option.some.injEq, Option.some_bind] at he
+    obtain ⟨x, _, rfl⟩ := he
+    rw [BitVec.toNat_umod]
+    exact Nat.lt_of_lt_of_le (Nat.mod_lt _ h.1) h.2
+  | .select op a b t f, v, h, he => by
+    simp only [Expr.below32, Bool.and_eq_true] at h
+    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+      Option.some.injEq] at he
+    obtain ⟨x, _, y, _, vt, ht, vf, hf, rfl⟩ := he
+    split
+    · exact Expr.below32_eval env t vt h.1 ht
+    · exact Expr.below32_eval env f vf h.2 hf
+  | .rem _ (.var _), _, h, _ | .rem _ (.xor _ _), _, h, _ | .rem _ (.and _ _), _, h, _
+  | .rem _ (.or _ _), _, h, _ | .rem _ (.not _), _, h, _ | .rem _ (.shl _ _), _, h, _
+  | .rem _ (.shr _ _), _, h, _ | .rem _ (.add _ _), _, h, _ | .rem _ (.mul _ _), _, h, _
+  | .rem _ (.rotl _ _), _, h, _ | .rem _ (.rem _ _), _, h, _ | .rem _ (.div _ _), _, h, _
+  | .rem _ (.shlBy _ _), _, h, _ | .rem _ (.shrBy _ _), _, h, _
+  | .rem _ (.select _ _ _ _ _), _, h, _
+  | .var _, _, h, _ | .xor _ _, _, h, _ | .or _ _, _, h, _ | .not _, _, h, _
+  | .shl _ _, _, h, _ | .shr _ _, _, h, _ | .add _ _, _, h, _ | .mul _ _, _, h, _
+  | .rotl _ _, _, h, _ | .div _ _, _, h, _ | .shlBy _ _, _, h, _ | .shrBy _ _, _, h, _ => by
+    simp [Expr.below32] at h
 
 /-- A shift amount below 32, as a 32-bit literal, has its own value; used by the lowering
 proofs. -/
@@ -663,6 +764,37 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
   = false
 #guard (Program.mk ["a", "b"] [] (.rem (.var "a") (.select .lt (.var "b") (.lit 0) (.lit 1) (.var "b")))).checked
   = false
+-- `/`: the divisor must be non-zero and the dividend must read a variable; `/` by zero has
+-- the value of `BitVec.udiv`.
+#guard (Program.mk ["a", "b"] [] (.div (.var "a") (.lit 7))).eval [100, 0] = some 14
+#guard (Program.mk ["a", "b"] [] (.div (.var "a") (.lit 7))).checked
+#guard (Program.mk ["a", "b"] [] (.div (.var "a") (.lit 0))).checked = false
+#guard (Program.mk ["a", "b"] [] (.div (.var "a") (.var "b"))).checked = false
+#guard (Program.mk ["a", "b"] [] (.div (.var "a") (.var "b"))).eval [5, 0] = some 0
+#guard (Program.mk ["a", "b"] [] (.div (.lit 7) (.lit 2))).checked = false
+#guard (Program.mk ["a", "b"] [] (.div (.var "a") (.select .eq (.var "b") (.lit 0) (.lit 1) (.var "b")))).checked
+#guard (Program.mk ["a", "b"] [] (.div (.var "a") (.select .eq (.var "b") (.lit 0) (.lit 1) (.var "b")))).eval
+  [100, 7] = some 14
+-- Shifts by an expression: the amount must be proven below 32 (`Expr.below32`).
+#guard (Program.mk ["a", "k"] [] (.shlBy (.var "a") (.and (.var "k") (.lit 31)))).eval [1, 35] = some 8
+#guard (Program.mk ["a", "k"] [] (.shrBy (.var "a") (.rem (.var "k") (.lit 32)))).eval [0x80, 33] = some 0x40
+#guard (Program.mk ["a", "k"] [] (.shlBy (.var "a") (.and (.var "k") (.lit 31)))).checked
+#guard (Program.mk ["a", "k"] [] (.shlBy (.var "a") (.and (.lit 24) (.var "k")))).checked
+#guard (Program.mk ["a", "k"] [] (.shrBy (.var "a") (.rem (.var "k") (.lit 32)))).checked
+#guard (Program.mk ["a", "k"] [] (.shrBy (.var "a") (.lit 31))).checked
+#guard (Program.mk ["a", "k"] []
+  (.shrBy (.var "a") (.select .lt (.var "k") (.lit 8) (.var "k") (.lit 0)))).checked = false
+#guard (Program.mk ["a", "k"] []
+  (.shrBy (.var "a") (.select .lt (.var "k") (.lit 8) (.lit 3) (.lit 0)))).checked
+-- Rejected: an unbounded amount, a literal 32, a mask that lets 32 through, `% 33`, `% 0`, and a
+-- shifted operand that reads no variable. The IR gives a shift by 32 or more the value 0.
+#guard (Program.mk ["a", "k"] [] (.shlBy (.var "a") (.var "k"))).checked = false
+#guard (Program.mk ["a", "k"] [] (.shlBy (.var "a") (.var "k"))).eval [1, 32] = some 0
+#guard (Program.mk ["a", "k"] [] (.shlBy (.var "a") (.lit 32))).checked = false
+#guard (Program.mk ["a", "k"] [] (.shlBy (.var "a") (.and (.var "k") (.lit 32)))).checked = false
+#guard (Program.mk ["a", "k"] [] (.shlBy (.var "a") (.rem (.var "k") (.lit 33)))).checked = false
+#guard (Program.mk ["a", "k"] [] (.shlBy (.var "a") (.rem (.var "k") (.lit 0)))).checked = false
+#guard (Program.mk ["a", "k"] [] (.shlBy (.lit 1) (.and (.var "k") (.lit 31)))).checked = false
 -- `select`: unsigned comparison.
 #guard (Program.mk ["a", "b"] [] (.select .lt (.var "a") (.var "b") (.lit 1) (.lit 0))).eval
   [0xFFFFFFFF, 1] = some 0

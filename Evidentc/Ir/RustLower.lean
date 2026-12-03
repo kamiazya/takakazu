@@ -18,7 +18,8 @@ pub fn NAME(p1: u32, p2: u32) -> u32 {
 }
 ```
 
-`^`, `&`, `|`, `<<`, `>>` and `%` map to the same Rust operator, the complement `not a` to
+`^`, `&`, `|`, `<<`, `>>`, `/` and `%` map to the same Rust operator (a shift by an
+expression `b` to `a << b` and `a >> b`), the complement `not a` to
 `a ^ 4294967295u32` (`Ir.not_eq_xor_allOnes`), `+` and `*` to the method calls
 `a.wrapping_add(b)` and `a.wrapping_mul(b)`, a rotation to `a.rotate_left(k)`, a literal
 to its value, and a shift or rotation amount `k` to the integer literal `k`; `select op a b
@@ -27,8 +28,10 @@ t f` maps to the `if` expression `if a op b { t } else { f }`, and `loop i n bod
 and whose body is a block, so its `let` bindings are dropped after each iteration as in the
 IR. The checked lowering
 requires the left operand of `+`, `*` and a rotation to read a variable, so the receiver of
-every method call has type `u32`, and the divisor of every `%` to be non-zero
-(`Ir.Expr.nonZero`), so no `%` panics (see `Ir.Expr.checked`).
+every method call has type `u32`, the divisor of every `/` and `%` to be non-zero
+(`Ir.Expr.nonZero`), so no `/` or `%` panics, and the amount of every shift by an expression
+to be below `32` (`Ir.Expr.below32`), so no such shift panics in a debug build or is masked in
+a release build (see `Ir.Expr.checked`).
 
 A declaration is printed as the immutable binding `let` when no later statement of its block
 assigns it (`Ir.assigned`, `Ir.stmtsToRust`), so that rustc's `unused_mut` lint has nothing to
@@ -117,6 +120,9 @@ def Ir.Expr.toRust : Ir.Expr → Rust.Expr
   | .mul a b => .method .wrappingMul a.toRust b.toRust
   | .rotl a k => .method .rotateLeft a.toRust (.lit k)
   | .rem a b => .bin .rem a.toRust b.toRust
+  | .div a b => .bin .div a.toRust b.toRust
+  | .shlBy a b => .bin .shl a.toRust b.toRust
+  | .shrBy a b => .bin .shr a.toRust b.toRust
   | .select op a b t f => .ifElse op.toRust a.toRust b.toRust t.toRust f.toRust
 
 mutual
@@ -161,7 +167,8 @@ theorem Ir.set_toRust (env : Rust.Env) (n : String) (w : BitVec 32) :
 
 theorem Ir.Expr.hasVar_toRust : ∀ e : Ir.Expr, e.toRust.hasVar = e.hasVar
   | .var _ | .lit _ => rfl
-  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b => by
+  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b | .div a b | .shlBy a b
+  | .shrBy a b => by
     simp only [Ir.Expr.toRust, Rust.Expr.hasVar, Ir.Expr.hasVar, a.hasVar_toRust, b.hasVar_toRust]
   | .select _ _ _ t f => by
     simp only [Ir.Expr.toRust, Rust.Expr.hasVar, Ir.Expr.hasVar, t.hasVar_toRust, f.hasVar_toRust]
@@ -245,6 +252,32 @@ theorem Ir.Expr.toRust_eval (env : Ir.Env) :
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y h.1.1 hb
         simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
         rw [if_neg hy]
+  | .div a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.toRust_eval env h.1.2,
+      b.toRust_eval env h.2]
+    cases Ir.Expr.eval env a with
+    | none => rfl
+    | some x =>
+      cases hb : Ir.Expr.eval env b with
+      | none => rfl
+      | some y =>
+        have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y h.1.1.1 hb
+        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        rw [if_neg hy]
+  | .shlBy a b, h | .shrBy a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.toRust_eval env h.1.2,
+      b.toRust_eval env h.2]
+    cases Ir.Expr.eval env a with
+    | none => rfl
+    | some x =>
+      cases hb : Ir.Expr.eval env b with
+      | none => rfl
+      | some y =>
+        have hy : y.toNat < 32 := Ir.Expr.below32_eval env b y h.1.1.1 hb
+        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        rw [if_pos hy]
   | .select op a b t f, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
     simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.toRust_eval env h.1.1.1.1,

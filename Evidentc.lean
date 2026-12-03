@@ -91,9 +91,9 @@ final public name is chosen). It holds what generators share regardless of their
   Rust or WGSL, nor a predeclared WGSL identifier, with the sources and the reasons;
 * `Evidentc.ContractTarget`: how each predicate of the contract language
   (`EvidentStd.StatePred`) is represented in Rust and in WGSL;
-* `Evidentc.Ir` (namespace `Evidentc.Ir`): an IR over several `u32` variables (`^`, `<<`
-  and `>>` by constants, wrapping `+` and `*`, rotations, `%` by a divisor proven non-zero,
-  and `select` on an unsigned comparison `==` or `<`), with the constant-bound loop
+* `Evidentc.Ir` (namespace `Evidentc.Ir`): an IR over several `u32` variables (`^`, `&`,
+  `|`, complement, `<<` and `>>` by constants and by an amount proven below `32`, wrapping `+`
+  and `*`, rotations, `/` and `%` by a divisor proven non-zero, and `select` on an unsigned comparison `==` or `<`), with the constant-bound loop
   `for i in 0..N { ... }` (a literal `N`, no `break`, a readable `u32` counter, block-scoped
   declarations), its
   `BitVec 32` semantics, and `Ir.Program.checked`; programs with several result words

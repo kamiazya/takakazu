@@ -76,7 +76,7 @@ def leafE (vars : List String) : G Expr := do
 partial def genExpr (vars : List String) : Nat → G Expr
   | 0 => leafE vars
   | d + 1 => do
-    let k := (← next) % 15
+    let k := (← next) % 18
     let a ← genExpr vars d
     let b ← genExpr vars d
     let c ← genExpr vars d
@@ -88,6 +88,15 @@ partial def genExpr (vars : List String) : Nat → G Expr
       | 0 => .lit (BitVec.ofNat 32 (l + 1))
       | 1 => .select .eq b (.lit 0) (.lit 1) b
       | _ => .select .lt b c (.lit 3) (.lit 0xFFFFFFFF)
+    -- Amounts of a shift by an expression: some that `Expr.below32` admits (a mask, a
+    -- remainder, a literal below 32), and some that it rejects (a mask or a remainder that lets
+    -- 32 or more through, the literal 32, an unbounded expression).
+    let amount : Expr := match r / 3 % 5 with
+      | 0 => .and b (.lit (BitVec.ofNat 32 (r % 32)))
+      | 1 => .rem b (.lit (BitVec.ofNat 32 (l % 33)))
+      | 2 => .lit (BitVec.ofNat 32 (r % 33))
+      | 3 => .select .lt b c (.lit (BitVec.ofNat 32 (r % 32))) (.and c (.lit (BitVec.ofNat 32 l)))
+      | _ => b
     return match k with
     | 0 | 1 => a
     | 2 => .xor a b
@@ -100,6 +109,9 @@ partial def genExpr (vars : List String) : Nat → G Expr
     | 9 => .and a b
     | 10 => .or a b
     | 11 => .not a
+    | 12 => .div a divisor
+    | 13 => .shlBy a amount
+    | 14 => .shrBy a amount
     | _ => .select op a b c e
 
 def declPool : List String := ["x", "y", "t", "a", "s"]
@@ -314,6 +326,26 @@ def genF32Indexed : G F32IndexedProgram := do
   return ⟨len, [("src", false), ("dst", true)],
     body ++ [.load "zz" 0 zero, .store 1 (.lit 0) last]⟩
 
+/-- The expressions of the statements, loop bodies included. -/
+partial def stmtExprs : List Stmt → List Expr
+  | [] => []
+  | .decl _ e :: ss | .assign _ e :: ss => e :: stmtExprs ss
+  | .loop _ _ body :: ss => stmtExprs body ++ stmtExprs ss
+
+/-- Which of `/`, `<<` by an expression and `>>` by an expression occur in the expressions. -/
+def opsUsed (es : List Expr) : Bool × Bool × Bool :=
+  let subs := es.flatMap Expr.subterms
+  (subs.any (fun | .div .. => true | _ => false), subs.any (fun | .shlBy .. => true | _ => false),
+    subs.any (fun | .shrBy .. => true | _ => false))
+
+/-- Count an accepted program whose expressions `es` use `/`, `<<` or `>>` by an expression, in
+the counters 18, 19 and 20. -/
+def countOps (counts : Array Nat) (es : List Expr) : Array Nat :=
+  let (d, l, r) := opsUsed es
+  let c := if d then counts.modify 18 (· + 1) else counts
+  let c := if l then c.modify 19 (· + 1) else c
+  if r then c.modify 20 (· + 1) else c
+
 /-- Write `text` to `dir/name.ext`. -/
 def emit (dir name ext text : String) : IO Unit :=
   IO.FS.writeFile s!"{dir}/{name}.{ext}" (text ++ "\n")
@@ -346,6 +378,7 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
     let mut counts := counts
     if p.checked then
       counts := counts.modify 0 (· + 1)
+      counts := countOps counts (p.result :: stmtExprs p.body)
       emit out s!"prog_{k}" "rs" (p.toRust s!"prog_{k}").print
       emit out s!"prog_{k}" "wgsl" (p.toWgsl s!"prog_{k}").print
       let r := p.rewrite.1
@@ -356,6 +389,7 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
         emit out s!"rw_prog_{k}" "wgsl" (r.toWgsl s!"rw_prog_{k}").print
     if q.checked then
       counts := counts.modify 1 (· + 1)
+      counts := countOps counts (q.results ++ stmtExprs q.body)
       emit out s!"arr_{k}" "rs" (q.toRust s!"arr_{k}").print
       emit out s!"arr_{k}" "wgsl" (q.toWgsl s!"arr_{k}").print
       let r := q.rewrite.1
@@ -461,7 +495,7 @@ def main (args : List String) : IO UInt32 := do
     let (some count, some seed) := (count.toNat?, seed.toNat?)
       | IO.eprintln "COUNT and SEED must be natural numbers"; return 2
     let mut state := seed
-    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     for k in [0:count] do
       let (act, s) := (round out k counts).run state
       counts ← act
@@ -473,5 +507,7 @@ def main (args : List String) : IO UInt32 := do
       indexed {counts[9]!}, f32 indexed {counts[10]!}, indexed runs {counts[12]!}, f32 {counts[13]!}"
     IO.println s!"divided by a power of two: f32 {counts[14]!}, f32 indexed {counts[15]!}"
     IO.println s!"divided by a rounded reciprocal: f32 {counts[16]!}, rounding changed {counts[17]!}"
+    IO.println s!"accepted u32 programs and arrays with: / {counts[18]!}, << by an expression \
+      {counts[19]!}, >> by an expression {counts[20]!}"
     return 0
   | _ => IO.eprintln "usage: fuzz OUT_DIR COUNT SEED | fuzz --teeth OUT_DIR"; return 2

@@ -30,7 +30,9 @@
 # each generator) must have been rewritten, and at least MIN_ACCEPTED Ir.F32Program and
 # Ir.F32IndexedProgram each must have had a division by a power of two replaced, and at least
 # MIN_ACCEPTED Ir.F32Program must have been rewritten by F32Program.rewriteDivRecip with a
-# reciprocal that is not exact (the rounding changed). The run is
+# reciprocal that is not exact (the rounding changed), and at least MIN_ACCEPTED accepted
+# Ir.Program and Ir.ArrayProgram together must use each of /, << by an expression and >> by
+# an expression. The run is
 # deterministic: the same seed gives the same programs.
 #
 # Usage: bash experiments/ir-fuzz/check.sh
@@ -149,6 +151,13 @@ recip=$(sed -n 's/^divided by a rounded reciprocal: //p' out/accepted.txt | grep
 [ "$(echo "$recip" | wc -l)" -eq 2 ] || { echo "expected two counts of programs with a rounded reciprocal" >&2; exit 1; }
 for c in $recip; do
   [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c f32 programs were rewritten with a rounded reciprocal" >&2; exit 1; }
+done
+
+step "fuzz: at least $MIN_ACCEPTED accepted programs and arrays with each of /, << and >> by an expression"
+newops=$(sed -n 's/^accepted u32 programs and arrays with: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | tr -d ' ')
+[ "$(echo "$newops" | wc -l)" -eq 3 ] || { echo "expected three counts of programs with / and shifts by an expression" >&2; exit 1; }
+for c in $newops; do
+  [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c accepted programs use one of /, << or >> by an expression" >&2; exit 1; }
 done
 
 current=""

@@ -44,6 +44,9 @@ prefix-xor = []
 # Builds the binary block_scan (src/bin/block_scan.rs), which compiles in the Rust function that
 # experiments/block-scan generates into its out/ directory; run-block-scan.sh runs it.
 block-scan = []
+# Builds the binary tile_pattern (src/bin/tile_pattern.rs), which compiles in the Rust function
+# that experiments/tile-pattern generates into its out/ directory; run-tile-pattern.sh runs it.
+tile-pattern = []
 
 [[bin]]
 name = "rayleigh"
@@ -80,3 +83,7 @@ required-features = ["prefix-xor"]
 [[bin]]
 name = "block_scan"
 required-features = ["block-scan"]
+
+[[bin]]
+name = "tile_pattern"
+required-features = ["tile-pattern"]

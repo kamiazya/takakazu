@@ -10,7 +10,7 @@ The `u32` subset: a function with one `u32` parameter and a `u32` result (`FnDef
 with any number of `u32` parameters and a `u32` result (`U32FnDef`), `let mut` and `let`
 bindings,
 assignments `x = e` and compound assignments such as `x ^= e`, the binary operators `^`, `&`,
-`|`, `<<`, `>>` and `%`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
+`|`, `<<`, `>>`, `/` and `%`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
 `a.rotate_left(b)`, the `if` expression `if a == b { t } else { f }` and
 `if a < b { t } else { f }`, variables and integer literals, the loop
 `for i in 0..Nu32 { ... }` with a literal count `N` and no `break`, and a tail expression.
@@ -34,7 +34,7 @@ meaning, belong to the generator that defines the model.
 
 `FnDef.eval` and `U32FnDef.eval` give the value the function returns, as
 `Option (BitVec 32)`; `none` means the program is rejected or has no defined result. Every value has Rust type `u32`.
-The `f32` constructs (`+`, `-`, `*`, `/` as binary operators, decimal literals,
+The `f32` constructs (`+`, `-` and `*` as binary operators, decimal literals,
 `e as f32`, `e.sqrt()`, `e.trunc()`, `f32::from_bits(e)` and `e as u32`) are not given a `u32`
 value; `(e)` denotes `e`. What the semantics assumes about Rust (from the Rust reference and the
 documentation of the standard library, not proven here):
@@ -46,13 +46,17 @@ documentation of the standard library, not proven here):
   the overflow checks, and rustc rejects a constant divisor of `0` (the deny-by-default
   `unconditional_panic` lint); the semantics gives it no value (Arithmetic and Logical
   Binary Operators, and the documentation of `u32`);
+* `a / b` on `u32` is the quotient of unsigned division, rounded toward zero, when `b` is not
+  `0`; by `0` Rust panics ("attempt to divide by zero") and rustc rejects a constant divisor of
+  `0` (`unconditional_panic`); the semantics gives it no value. Unsigned division cannot
+  overflow;
 * `a == b` and `a < b` on `u32` are equality and the unsigned order (Comparison Operators),
   and `if c { t } else { f }`, with `c` such a comparison, is `t` when `c` is true and `f`
   otherwise (If expressions). Rust evaluates only one of `t` and `f`; the semantics
   evaluates both and gives no value when either has none. For the expressions of this subset
   that is stricter than Rust, never more permissive: an operand that has no value in the
   semantics is rejected by rustc (an unbound name, a literal of `2^32` or more, a constant
-  shift of 32 or more, a method call on a receiver of unknown type) or panics (a `%` by a run-time zero; a shift by a run-time
+  shift of 32 or more, a method call on a receiver of unknown type) or panics (a `%` or `/` by a run-time zero; a shift by a run-time
   amount of 32 or more panics with overflow checks on and is masked with them off), and Rust need not evaluate it. The type of the `if` expression
   is the type of `t` and `f`, so `Expr.hasVar` counts the variables of `t` and `f`, not of
   the comparison: an `if` of two literals has the type of an unsuffixed literal and is not
@@ -219,7 +223,7 @@ inductive BinOp where
   | sub
   /-- `*`, given a value on `f32` only. -/
   | mul
-  /-- `/`, given a value on `f32` only. -/
+  /-- `/`, on `u32` (by a non-zero divisor; `/` by zero panics) and on `f32`. -/
   | div
   /-- `%`, given a value on `u32` only. -/
   | rem
@@ -399,7 +403,8 @@ def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .shl, a, b => if b.toNat < 32 then some (a <<< b.toNat) else none
   | .shr, a, b => if b.toNat < 32 then some (a >>> b.toNat) else none
   | .rem, a, b => if b = 0 then none else some (a % b)
-  | .add, _, _ | .sub, _, _ | .mul, _, _ | .div, _, _ => none
+  | .div, a, b => if b = 0 then none else some (a / b)
+  | .add, _, _ | .sub, _, _ | .mul, _, _ => none
 
 def CmpOp.apply : CmpOp → BitVec 32 → BitVec 32 → Bool
   | .eq, a, b => a == b
@@ -816,6 +821,11 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (Expr.bin .or (.bin .and (.var "a") (.var "b")) (.lit 1)).print = "(a & b) | 1u32"
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 7] = some 2
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 0] = none
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .div (.var "a") (.var "b"))).eval [100, 7] = some 14
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .div (.var "a") (.var "b"))).eval [100, 0] = none
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .shl (.var "a") (.var "b"))).eval [1, 31] = some 0x80000000
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .shr (.var "a") (.var "b"))).eval [1, 32] = none
+#guard (Expr.bin .shr (.var "a") (.bin .and (.var "k") (.lit 31))).print = "a >> (k & 31u32)"
 #guard (Expr.bin .rem (.var "r") (.ifElse .eq (.var "b") (.lit 0) (.lit 1) (.var "b"))).print =
   "r % (if b == 0u32 { 1u32 } else { b })"
 #guard (Expr.ifElse .lt (.bin .xor (.var "a") (.var "b")) (.var "t") (.lit 0) (.lit 1)).print =

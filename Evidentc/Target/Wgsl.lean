@@ -9,7 +9,7 @@ A typed target for generators that emit WGSL (or WESL that uses no WESL-only syn
 The AST covers two small subsets of WGSL. The `u32` subset: a function with one `u32`
 parameter and a `u32` result (`FnDef`), or with any number of `u32` parameters and a `u32`
 result (`U32FnDef`), function-scope `var` and `let` declarations with an initializer,
-assignments `x = e;`, the binary operators `^`, `&`, `|`, `<<`, `>>`, `+`, `*` and `%`, the built-in
+assignments `x = e;`, the binary operators `^`, `&`, `|`, `<<`, `>>`, `+`, `*`, `/` and `%`, the built-in
 function `select(f, t, a == b)` and `select(f, t, a < b)`, variables and `u32` literals such
 as `13u`, the loop `for (var i = 0u; i < Nu; i++) { ... }` with a literal count `N` and no
 `break`, and a final `return e;`. The `f32` subset: a function with
@@ -33,7 +33,7 @@ that defines the model.
 
 `FnDef.eval` and `U32FnDef.eval` give the value the function returns, as
 `Option (BitVec 32)`; `none` means the program is rejected or has no defined result. Every value has WGSL type `u32`.
-The `f32` constructs (`-`, `/`, decimal literals and `f32(e)`) are not given a `u32` value; `(e)`
+The `f32` constructs (`-`, decimal literals and `f32(e)`) are not given a `u32` value; `(e)`
 denotes `e`. What the semantics assumes about WGSL (from the WGSL specification, W3C
 Candidate Recommendation Draft, 28 November 2026,
 <https://www.w3.org/TR/2026/CRD-WGSL-20261128/>, not proven here):
@@ -50,6 +50,13 @@ Candidate Recommendation Draft, 28 November 2026,
   semantics gives `%` by zero no value, which for a run-time divisor is stricter than WGSL,
   never more permissive. It cannot overflow, so a `%` of two const-expressions is given a
   value (its divisor is then a non-zero constant whenever it has one);
+* `a / b` on `u32` is the quotient of unsigned division, rounded toward zero, when `b` is
+  not `0` (§ 8.8, integer division). When `b` is `0`, it is a
+  shader-creation error if `b` is a const-expression, a pipeline-creation error if `b` is an
+  override-expression, and `a` otherwise (§ 8.8). The semantics gives `/` by zero no value,
+  stricter than WGSL, never more permissive. `/` is an operator of `f32` too, so, like `+`
+  and `*`, it is given a value only when an operand reads a variable (`BinOp.canOverflow`),
+  which for `u32` is stricter than WGSL;
 * `a == b` and `a < b` on `u32` are `bool` values: equality and the unsigned order (§ 8.9
   Comparison Expressions);
 * `select(f, t, c)` is `t` when the `bool` `c` is true, and `f` otherwise (§ 17.3.3 select:
@@ -326,7 +333,8 @@ inductive BinOp where
   | sub
   /-- `*`, on `u32` and on `f32`. -/
   | mul
-  /-- `/`, given a value on `f32` only. -/
+  /-- `/`, on `u32` (by a non-zero divisor, and not as a const-expression, see `canOverflow`)
+  and on `f32`. -/
   | div
   /-- `%`, given a value on `u32` only. -/
   | rem
@@ -489,7 +497,8 @@ def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .add, a, b => some (a + b)
   | .mul, a, b => some (a * b)
   | .rem, a, b => if b = 0 then none else some (a % b)
-  | .sub, _, _ | .div, _, _ => none
+  | .div, a, b => if b = 0 then none else some (a / b)
+  | .sub, _, _ => none
 
 def CmpOp.apply : CmpOp → BitVec 32 → BitVec 32 → Bool
   | .eq, a, b => a == b
@@ -989,6 +998,12 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 7] = some 2
 #guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .rem (.var "a") (.var "b"))).eval [100, 0] = none
 #guard (U32FnDef.mk "f" ["a"] [] (.bin .rem (.lit 7) (.lit 4))).eval [0] = some 3
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .div (.var "a") (.var "b"))).eval [100, 7] = some 14
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .div (.var "a") (.var "b"))).eval [100, 0] = none
+#guard (U32FnDef.mk "f" ["a"] [] (.bin .div (.lit 7) (.lit 2))).eval [0] = none
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .shl (.var "a") (.var "b"))).eval [1, 31] = some 0x80000000
+#guard (U32FnDef.mk "f" ["a", "b"] [] (.bin .shr (.var "a") (.var "b"))).eval [1, 32] = none
+#guard (Expr.bin .shr (.var "a") (.bin .and (.var "k") (.lit 31))).print = "a >> (k & 31u)"
 #guard (Expr.bin .rem (.var "r") (.select .eq (.var "b") (.lit 0) (.lit 1) (.var "b"))).print =
   "r % select(b, 1u, b == 0u)"
 #guard (Expr.select .lt (.bin .xor (.var "a") (.var "b")) (.var "t") (.lit 0) (.lit 1)).print =
