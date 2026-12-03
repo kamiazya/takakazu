@@ -66,8 +66,9 @@ What is not here: rewrites of `f32` programs (`Evidentc.Ir.F32Rewrite` has those
 every rounding; Horner's form and division by a constant as a multiplication change the
 rounding of binary32 and need a statement of that change); rewrites of indexed programs and
 of the in-place lowering of a state update (`Evidentc.Ir.IndexedRewrite`, which rechecks
-`ArrayProgram.inPlaceChecked`); and, in these programs, sharing in loop bodies and in the
-statements before the last assignment or loop of a body.
+`ArrayProgram.inPlaceChecked`); and, in `Program` and `ArrayProgram`, sharing in loop
+bodies and in the statements before the last assignment or loop of a body (the indexed
+programs of `Evidentc.Ir.IndexedRewrite` share within runs, loop bodies included).
 
 Searched before defining: Lean core v4.19.0 (`Init/Data/List`, `Init/Data/BitVec`) has
 `List.mapM_cons`, but no lemma that `List.mapM` of a mapped list equals `List.mapM` of a

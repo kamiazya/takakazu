@@ -17,9 +17,10 @@ Fails (exit code 1) unless, for every function of the member `rewrites`,
 `share_subexpression` is the length of `bound`, and the names that the function declares with
 the prefix `cse_` (`let cse_N = ...;` in Rust and in WGSL) are `bound`, in that order, in both
 the emitted Rust and the emitted WGSL; and unless no other function of either file declares
-such a name. Before comparing, it runs negative controls: the record with one more shared
-subexpression (and one more bound name) must fail, and so must, where a function binds two or
-more names, the record with its first two names exchanged.
+such a name. When the record matches, it runs negative controls: for each recorded function,
+the record with one more shared subexpression (and one more bound name) must fail, and so
+must, where a function binds two or more names, the record with its first two names
+exchanged.
 
 What it does not check: `fold_constants` leaves no trace in the text (a folded operation is a
 literal), so the number is not compared with anything here; that the rewrites keep the value
@@ -85,22 +86,30 @@ def main(argv):
         with open(path, encoding="utf-8") as f:
             texts.append((lang, f.read()))
 
-    # Negative control: one more shared subexpression in the record must be detected, in the
-    # count and in both texts.
+    # The record is compared first: the negative controls below edit one function's record
+    # and expect exactly its two mismatches, which holds only when the rest of it matches.
+    found = failures(record, texts)
+    for f in found:
+        print(f"rewrites-check: {f}", file=sys.stderr)
+    if found:
+        return 1
+
+    # Negative control, for every recorded function: one more shared subexpression in its
+    # record must be detected, in the count and in both texts.
     # The added name is one that neither file declares.
-    edited = copy.deepcopy(record)
-    name = next(iter(edited))
     used = [int(n[4:]) for _, text in texts for n in DECL.findall(text)]
     used += [int(n[4:]) for e in record.values() for n in e["bound"] if re.fullmatch(r"cse_[0-9]+", n)]
-    edited[name]["share_subexpression"] += 1
-    edited[name]["bound"].append(f"cse_{max(used, default=-1) + 1}")
-    caught = failures(edited, texts)
-    if len(caught) != 2:
-        print(f"rewrites-check: negative control: one more shared subexpression of {name} was "
-              f"not detected in both files ({caught})", file=sys.stderr)
-        return 1
-    print(f"negative control: the record of {name} with one more shared subexpression fails "
-          f"{len(caught)} of 2 comparisons")
+    for name in record:
+        edited = copy.deepcopy(record)
+        edited[name]["share_subexpression"] += 1
+        edited[name]["bound"].append(f"cse_{max(used, default=-1) + 1}")
+        caught = failures(edited, texts)
+        if len(caught) != 2:
+            print(f"rewrites-check: negative control: one more shared subexpression of {name} was "
+                  f"not detected in both files ({caught})", file=sys.stderr)
+            return 1
+        print(f"negative control: the record of {name} with one more shared subexpression fails "
+              f"{len(caught)} of 2 comparisons")
 
     # Negative control: the names of a function that binds two or more, recorded in another
     # order, must be detected in both texts (the order is that of the declarations).
@@ -117,11 +126,6 @@ def main(argv):
         print(f"negative control: the record of {multi[0]} with two names exchanged fails "
               f"{len(caught)} of 2 comparisons")
 
-    found = failures(record, texts)
-    for f in found:
-        print(f"rewrites-check: {f}", file=sys.stderr)
-    if found:
-        return 1
     summary = ", ".join(f"{n}: {e['share_subexpression']} shared, {e['fold_constants']} folded"
                         for n, e in record.items())
     print(f"{manifest_path}: the recorded rewrites match the declarations of {rust_path} and "

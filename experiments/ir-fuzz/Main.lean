@@ -247,15 +247,18 @@ def genRun (loaded : List String) : Nat → G (List IStmt)
     else
       return .store idx (← genExpr loaded 1) :: (← genRun loaded n)
 
-/-- An indexed program: statements as `genIStmts`, or, a third of the time, a loop whose body
-is a run of `genRun`. -/
+/-- An indexed program of statements from `genIStmts`. -/
 def genIndexed : G IndexedProgram := do
   let len := (← next) % 4 + 1
-  if ← chance 33 then
-    let count := (← next) % len
-    return ⟨len, [.loop "i" count (← genRun [] ((← next) % 4 + 1))]⟩
   let body ← genIStmts len [] [] [] ((← next) % 5 + 1) 2
   return ⟨len, body⟩
+
+/-- An indexed program that is one loop whose body is a run of `genRun`. Generated in every
+round besides `genIndexed`, and counted apart, so that it does not thin the other stream. -/
+def genRunIndexed : G IndexedProgram := do
+  let len := (← next) % 4 + 1
+  let count := (← next) % len
+  return ⟨len, [.loop "i" count (← genRun [] ((← next) % 4 + 1))]⟩
 
 partial def genFIStmts (len : Nat) (ctrs fs : List String) : Nat → Nat → G (List FIStmt)
   | 0, _ => return []
@@ -294,14 +297,15 @@ change, also write the lowering of the rewritten program (`rw_prog_*`, `rw_arr_*
 it; the rewritten program must be checked (`Ir.Program.rewrite_checked`,
 `Ir.ArrayProgram.rewrite_checked`). The same for the rewrites of `Evidentc.Ir.IndexedRewrite`
 of an accepted in-place program (`rw_inpl_*`, which must pass `inPlaceChecked`), indexed
-program (`rw_idx_*`, which must pass `stateChecked`; it is changed when the record of the
-rewrite is not empty) and `f32` indexed program (`rw_fidx_*`, which must be checked). -/
+program (`rw_idx_*`, and `rw_ridx_*` for the runs of `genRunIndexed`, which must pass
+`stateChecked`; it is changed when the record of the rewrite is not empty) and `f32` indexed program (`rw_fidx_*`, which must be checked). -/
 def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := do
   let p ← genProgram
   let q ← genArray
   let f ← genF32
   let ip ← genIndexed
   let fp ← genF32Indexed
+  let rp ← genRunIndexed
   return do
     let mut counts := counts
     if p.checked then
@@ -350,6 +354,17 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
         counts := counts.modify 9 (· + 1)
         emit out s!"rw_idx_{k}" "rs" (r.toRust s!"rw_idx_{k}" "state").print
         emit out s!"rw_idx_{k}" "wgsl" (r.toWgsl s!"rw_idx_{k}" "state").print
+    if rp.stateChecked "state" then
+      counts := counts.modify 11 (· + 1)
+      emit out s!"ridx_{k}" "rs" (rp.toRust s!"ridx_{k}" "state").print
+      emit out s!"ridx_{k}" "wgsl" (rp.toWgsl s!"ridx_{k}" "state").print
+      let (r, log) := rp.rewrite "state"
+      if log != {} then
+        unless r.stateChecked "state" do
+          throw (IO.userError s!"the rewrite of ridx_{k} does not pass stateChecked")
+        counts := counts.modify 12 (· + 1)
+        emit out s!"rw_ridx_{k}" "rs" (r.toRust s!"rw_ridx_{k}" "state").print
+        emit out s!"rw_ridx_{k}" "wgsl" (r.toWgsl s!"rw_ridx_{k}" "state").print
     if fp.checked then
       counts := counts.modify 5 (· + 1)
       emit out s!"fidx_{k}" "rs" (fp.toRust s!"fidx_{k}").print
@@ -395,14 +410,15 @@ def main (args : List String) : IO UInt32 := do
     let (some count, some seed) := (count.toNat?, seed.toNat?)
       | IO.eprintln "COUNT and SEED must be natural numbers"; return 2
     let mut state := seed
-    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     for k in [0:count] do
       let (act, s) := (round out k counts).run state
       counts ← act
       state := s
     IO.println s!"accepted: program {counts[0]!}, array {counts[1]!}, in place {counts[2]!}, \
-      f32 {counts[3]!}, indexed {counts[4]!}, f32 indexed {counts[5]!}"
+      f32 {counts[3]!}, indexed {counts[4]!}, f32 indexed {counts[5]!}, \
+      indexed runs {counts[11]!}"
     IO.println s!"rewritten: program {counts[6]!}, array {counts[7]!}, in place {counts[8]!}, \
-      indexed {counts[9]!}, f32 indexed {counts[10]!}"
+      indexed {counts[9]!}, f32 indexed {counts[10]!}, indexed runs {counts[12]!}"
     return 0
   | _ => IO.eprintln "usage: fuzz OUT_DIR COUNT SEED | fuzz --teeth OUT_DIR"; return 2
