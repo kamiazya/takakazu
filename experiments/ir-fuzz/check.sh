@@ -21,11 +21,16 @@
 # the folding of the indices and the division by a power of two), and every accepted
 # Ir.F32Program that F32Program.rewriteDivPow2 of Evidentc.Ir.F32Rewrite changes (the division
 # by a power of two, then powers as product trees and shared subexpressions), is written once
-# more, rewritten, and must pass the same way. Indexed programs come from two generators
+# more, rewritten, and must pass the same way; so is every accepted Ir.F32Program that
+# F32Program.rewriteDivRecip of Evidentc.Ir.F32DivRecip changes (the division by a literal as a
+# multiplication by its rounded reciprocal, which changes the rounding, then the same exact
+# rewrites). Indexed programs come from two generators
 # counted apart (statements of genIStmts, and loops over runs of loads and stores from
 # genRun); at least MIN_ACCEPTED programs of each of these seven kinds (the indexed ones from
 # each generator) must have been rewritten, and at least MIN_ACCEPTED Ir.F32Program and
-# Ir.F32IndexedProgram each must have had a division by a power of two replaced. The run is
+# Ir.F32IndexedProgram each must have had a division by a power of two replaced, and at least
+# MIN_ACCEPTED Ir.F32Program must have been rewritten by F32Program.rewriteDivRecip with a
+# reciprocal that is not exact (the rounding changed). The run is
 # deterministic: the same seed gives the same programs.
 #
 # Usage: bash experiments/ir-fuzz/check.sh
@@ -137,6 +142,13 @@ divided=$(sed -n 's/^divided by a power of two: //p' out/accepted.txt | grep -o 
 [ "$(echo "$divided" | wc -l)" -eq 2 ] || { echo "expected two counts of divided programs" >&2; exit 1; }
 for c in $divided; do
   [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c programs of a kind had a division replaced" >&2; exit 1; }
+done
+
+step "fuzz: at least $MIN_ACCEPTED f32 programs rewritten with a rounded reciprocal, and as many with the rounding changed"
+recip=$(sed -n 's/^divided by a rounded reciprocal: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | tr -d ' ')
+[ "$(echo "$recip" | wc -l)" -eq 2 ] || { echo "expected two counts of programs with a rounded reciprocal" >&2; exit 1; }
+for c in $recip; do
+  [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c f32 programs were rewritten with a rounded reciprocal" >&2; exit 1; }
 done
 
 current=""

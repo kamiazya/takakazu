@@ -6,4 +6,6 @@ import Binary32Real.Exp
 import Binary32Real.Expr
 import Binary32Real.Interval
 import Binary32Real.Ir
+import Binary32Real.Recip
 import Binary32Real.Example.IdealGas
+import Binary32Real.Example.RecipDiv
