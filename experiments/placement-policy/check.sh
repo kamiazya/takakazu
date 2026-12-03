@@ -14,8 +14,10 @@
 # duplicated destination, a requirement that accepts nothing); the tables of the document
 # against the data (`lake exe policy-table`) and the negative controls of that comparison;
 # the assessment command (`lake exe assess`) against the hand assessments of
-# governance/records/ and its negative controls (assess_checks.py); and the references to
-# the document from AGENTS.md and experiments/README.md.
+# governance/records/ and its negative controls (assess_checks.py); the collector of
+# placement facts (scripts/placement-collect.py) on the repository and its negative controls
+# on small built repositories (collect_checks.py); and the references to the document from
+# AGENTS.md and experiments/README.md.
 #
 # Usage: bash experiments/placement-policy/check.sh
 set -euo pipefail
@@ -259,6 +261,10 @@ step "the assessment command reproduces the hand assessments and catches its con
 (cd "$governance" && ulimit -v "$mem_kib" && lake build assess)
 python3 -I assess_checks.py "$governance/.lake/build/bin/assess" \
   "$governance/records/assessments-64fbd82.md" out/policy.tsv fixtures
+
+step "the collector reads the repository completely and catches its controls"
+python3 -I collect_checks.py "$root/scripts/placement-collect.py" \
+  "$governance/.lake/build/bin/assess" "$root"
 
 step "references: AGENTS.md and experiments/README.md point to the policy"
 for file in "$root/AGENTS.md" "$root/experiments/README.md"; do

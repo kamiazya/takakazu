@@ -1,0 +1,1092 @@
+#!/usr/bin/env python3
+"""Collect the dependencies and the evidence of results, and assess them against the policy.
+
+Usage:
+  placement-collect.py deps ROOT
+  placement-collect.py graph ROOT UNIT DESTINATION
+  placement-collect.py evidence ROOT EVIDENCE_DIR UNIT DESTINATION [APPROVAL OPTIONS]
+  placement-collect.py report ROOT EVIDENCE_DIR OUT_DIR [--assess BIN] [APPROVAL OPTIONS]
+
+APPROVAL OPTIONS: --approvals FILE --authorized LOGIN[,LOGIN...] [--snapshot PATH]
+
+This script reads the repository at ROOT and the artifacts that CI saved, and writes facts
+for the checker of the placement policy (governance/, `lake exe assess`, documented in
+docs/placement-policy.md). It never decides a placement itself: every verdict comes from
+`assess`. What it can get wrong is what it reads, so every reading that is incomplete or
+out of date is reported as a problem, never as the absence of an edge or of a claim.
+
+Subcommands:
+
+  deps    Prints the dependency facts of the repository (schema
+          takakazu.placement.dependency-facts/1): the Lake packages, their requires as
+          declared in lakefile.toml and as locked in lake-manifest.json, the import edges of
+          their Lean modules, the dependencies of the Cargo packages, and the edges that are
+          not dependencies (evidence records and passthroughs of tested claims, and the CI
+          cache of ci.json). Each edge has a kind.
+  graph   Prints the dependency graph of one unit for one destination (schema
+          takakazu.placement.dependency-graph/1), the input of `assess` for a closure rule.
+  evidence
+          Prints the assessment request of one unit for one destination (schema
+          takakazu.placement.assessment-request/1), with the evidence the adapters below
+          derive and only for the criteria that apply to the destination.
+  report  Assesses every unit of governance/units.json for each of its destinations, and
+          checks the dependency closure of every Lean package of an experiment for each
+          destination with a closure rule. Writes OUT_DIR/report.json and OUT_DIR/report.md.
+          Gaps are the expected outcome of a baseline: the exit code is 0 whatever the
+          verdicts, and 2 only when the collection itself failed.
+
+A unit is a result that can be placed: the Lake package of an experiment
+(`<experiment>/package`) or a set of modules of one (`<experiment>/<name>`), listed in
+governance/units.json with the destinations it is assessed for.
+
+What is read, and the trust boundary of each reading (docs/placement-policy.md, Trust
+boundaries):
+
+  revision    `git rev-parse HEAD` of ROOT. Any tracked or untracked change to an input file
+              (Lean, lakefile.toml, lake-manifest.json, Cargo.toml, Cargo.lock,
+              tested-claims.txt, ci.json, governance/units.json) is a problem: the facts
+              would not describe the commit.
+  lakefile    Only the keys name, defaultTargets, require (name, path, git, rev), lean_lib
+              (name) and lean_exe (name, root); any other key, or a lakefile.lean, is a
+              problem, because it could add a dependency that this reading misses.
+  manifest    lake-manifest.json must agree with lakefile.toml: its name, its direct
+              (non-inherited) entries, the paths of its inherited path entries, and the git
+              packages that the path packages it reaches require. A package whose manifest
+              disagrees, or is missing while it requires something, is stale: it is left out
+              of every graph, which `assess` then reports as incomplete.
+              The git packages of a manifest are not read (they are not in the repository):
+              the package that requires one is taken to reach every inherited git package of
+              the manifest, and an inherited one every other. This can only add edges, so it
+              can make a closure forbidden that is allowed, never the reverse.
+  imports     The header of every Lean module reachable from a library or executable root
+              of the package: `prelude` and `import` lines, after comments. An import whose
+              first component is not a module of the package, of a path package it
+              requires, of a known git package (GIT_ROOTS) it requires, or of the toolchain,
+              is a problem.
+  cargo       [dependencies], [dev-dependencies] and [build-dependencies] (also under
+              [target.*]) of each Cargo.toml, and its Cargo.lock, which must exist and hold
+              every direct dependency. Cargo edges are facts only: no closure rule reads
+              them.
+  CI          For each experiment, the artifact placement-evidence-<experiment>/ of the
+              experiments workflow: envelope.json (the outcome of its check.sh, and the commit
+              it ran on), axioms.txt (the output of `lake env lean Axioms.lean` after a
+              successful check) and the claims manifests under out/. Their content is trusted
+              as written by the workflow at the commit it names; a different commit is a
+              problem, and the evidence then does not bind to the revision.
+  approvals   Reviews and comments saved from the GitHub API (a JSON list). An approval is a
+              fenced block ```placement-approval``` in the body; its actor is the author's
+              login only when GitHub says the author is an owner, a member or a collaborator,
+              and a review must be on the commit it approves. Whether the actor may approve is
+              decided by `assess` from --authorized.
+"""
+
+import json
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+FACTS_SCHEMA = "takakazu.placement.dependency-facts/1"
+GRAPH_SCHEMA = "takakazu.placement.dependency-graph/1"
+REQUEST_SCHEMA = "takakazu.placement.assessment-request/1"
+UNITS_SCHEMA = "takakazu.placement.units/1"
+REPORT_SCHEMA = "takakazu.placement.report/1"
+
+# The first component of the modules of each git package, as Lake names the package in
+# lake-manifest.json. An import of anything else that is not in the repository is a problem.
+GIT_ROOTS = {
+    "Mathlib": "mathlib", "Plausible": "plausible", "LeanSearchClient": "LeanSearchClient",
+    "ImportGraph": "importGraph", "ProofWidgets": "proofwidgets", "Aesop": "aesop", "Qq": "Qq",
+    "Batteries": "batteries", "Cli": "Cli",
+}
+# Shipped with the toolchain: no package, no edge.
+TOOLCHAIN = {"Init", "Std", "Lean", "Lake"}
+
+LAKE_KEYS = {"name", "defaultTargets", "require", "lean_lib", "lean_exe"}
+REQUIRE_KEYS = {"name", "path", "git", "rev"}
+LIB_KEYS = {"name"}
+EXE_KEYS = {"name", "root"}
+CARGO_KINDS = {"dependencies": "cargo-normal", "dev-dependencies": "cargo-dev",
+               "build-dependencies": "cargo-build"}
+INPUT_PATHSPECS = ["*.lean", "*lakefile.toml", "*lakefile.lean", "*lake-manifest.json",
+                   "*Cargo.toml", "*Cargo.lock", "*tested-claims.txt", "*ci.json",
+                   "governance/units.json"]
+
+# The axioms a proof may use and still count as proven. Lean.ofReduceBool is the axiom of
+# native_decide and bv_decide; the project treats it as proven (docs/placement-policy.md).
+ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound", "Lean.ofReduceBool"}
+# The order of claim statuses (EvidentStd.Assurance.Status): proven is the top, refuted
+# the bottom, tested and assumed are incomparable, unknown is below both.
+STATUSES = ("proven", "tested", "assumed", "unknown", "refuted")
+CLOSURE_CRITERIA = {"evidentc-core": "core.dependency-closure",
+                    "evident-std-core": "std.dependency-closure",
+                    "shared-math": "math.dependency-closure"}
+APPROVAL_FIELDS = ("result", "revision", "destination", "policy-digest", "evidence-snapshot",
+                   "decision")
+TRUSTED_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
+HEX40 = re.compile(r"^[0-9a-f]{40}$")
+
+
+class Failure(Exception):
+    """The collection itself failed (not a gap in what it collected)."""
+
+
+def status_le(a, b):
+    """a is at most b in the order of statuses."""
+    if a == b or a == "refuted" or b == "proven":
+        return True
+    return a == "unknown" and b != "refuted"
+
+
+def meet(a, b):
+    if status_le(a, b):
+        return a
+    if status_le(b, a):
+        return b
+    return "unknown"
+
+
+def git(root, *args):
+    try:
+        out = subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True,
+                             text=True)
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise Failure(f"git {' '.join(args)}: {getattr(e, 'stderr', '') or e}") from e
+    return out.stdout
+
+
+def strip_guillemets(name):
+    return name[1:-1] if name.startswith("«") and name.endswith("»") else name
+
+
+# Lean module headers
+
+def lean_header_imports(text):
+    """The modules that a Lean file imports: the `import` lines of its header, after an
+    optional `prelude`, skipping comments. Reading stops at the first other token."""
+    i, n, tokens = 0, len(text), []
+
+    def skip(i):
+        while i < n:
+            if text[i].isspace():
+                i += 1
+            elif text.startswith("--", i):
+                j = text.find("\n", i)
+                i = n if j < 0 else j + 1
+            elif text.startswith("/-", i):
+                depth, i = 1, i + 2
+                while i < n and depth:
+                    if text.startswith("/-", i):
+                        depth, i = depth + 1, i + 2
+                    elif text.startswith("-/", i):
+                        depth, i = depth - 1, i + 2
+                    else:
+                        i += 1
+            else:
+                return i
+        return i
+
+    while True:
+        i = skip(i)
+        if i >= n:
+            break
+        j = i
+        while j < n and not text[j].isspace() and not text.startswith("--", j) \
+                and not text.startswith("/-", j):
+            j += 1
+        tokens.append(text[i:j])
+        i = j
+        if len(tokens) > 1 and tokens[-2] == "import":
+            continue
+        if tokens[-1] == "import" or (len(tokens) == 1 and tokens[0] == "prelude"):
+            continue
+        tokens.pop()
+        break
+    return [tokens[k + 1] for k in range(len(tokens) - 1) if tokens[k] == "import"]
+
+
+def module_path(pkg_dir, module):
+    return pkg_dir / (module.replace(".", "/") + ".lean")
+
+
+# The repository
+
+class Repo:
+    def __init__(self, root):
+        self.root = Path(root).resolve()
+        self.problems = []
+        self.revision = git(self.root, "rev-parse", "HEAD").strip()
+        dirty = git(self.root, "status", "--porcelain", "--untracked-files=all", "--",
+                    *INPUT_PATHSPECS)
+        for line in dirty.splitlines():
+            self.problem(f"{line[3:]}: changed from {self.revision[:12]} ({line[:2].strip()}); "
+                         "the facts would not describe the commit")
+        self.tracked = git(self.root, "ls-files").splitlines()
+        self.packages = {}   # dir (relative, "" for the root) -> package
+        self.edges = []
+        self.cargo = []
+        self.read_lake()
+        self.read_imports()
+        self.read_cargo()
+        self.read_other_edges()
+
+    def problem(self, message):
+        self.problems.append(message)
+
+    # Lake
+
+    def node_of(self, rel, lake_name):
+        parts = Path(rel).parts
+        if len(parts) == 2 and parts[0] == "experiments":
+            return f"{parts[1]}/package"
+        return lake_name
+
+    def read_lake(self):
+        for f in self.tracked:
+            if Path(f).name == "lakefile.lean":
+                self.problem(f"{f}: lakefile.lean is not read; only lakefile.toml is")
+        for f in sorted(f for f in self.tracked if Path(f).name == "lakefile.toml"):
+            rel = str(Path(f).parent) if Path(f).parent != Path(".") else ""
+            try:
+                data = tomllib.loads((self.root / f).read_text())
+            except (OSError, tomllib.TOMLDecodeError) as e:
+                self.problem(f"{f}: {e}")
+                continue
+            pkg = {"dir": rel, "file": f, "lake": data.get("name"), "requires": [], "libs": [],
+                   "exes": [], "complete": True, "manifest": None}
+            for key in data:
+                if key not in LAKE_KEYS:
+                    self.problem(f"{f}: unknown key {key!r}; it could add a dependency")
+                    pkg["complete"] = False
+            if not isinstance(pkg["lake"], str):
+                self.problem(f"{f}: no package name")
+                continue
+            for table, keys, target in (("require", REQUIRE_KEYS, "requires"),
+                                        ("lean_lib", LIB_KEYS, "libs"),
+                                        ("lean_exe", EXE_KEYS, "exes")):
+                for entry in data.get(table, []):
+                    bad = [k for k in entry if k not in keys]
+                    if bad or not isinstance(entry.get("name"), str):
+                        self.problem(f"{f}: [[{table}]] with keys {sorted(entry)}; "
+                                     "expected a name and only " + ", ".join(sorted(keys)))
+                        pkg["complete"] = False
+                        continue
+                    pkg[target].append(entry)
+            for r in pkg["requires"]:
+                if ("path" in r) == ("git" in r):
+                    self.problem(f"{f}: require {r['name']} needs exactly one of path, git")
+                    pkg["complete"] = False
+            pkg["node"] = self.node_of(rel, pkg["lake"])
+            self.packages[rel] = pkg
+        by_lake = {}
+        for pkg in self.packages.values():
+            by_lake.setdefault(pkg["lake"], []).append(pkg["dir"])
+        # Resolve path requires to packages.
+        for pkg in self.packages.values():
+            for r in pkg["requires"]:
+                if "path" not in r:
+                    continue
+                target = self.rel(self.root / pkg["dir"] / r["path"])
+                other = self.packages.get(target)
+                if other is None:
+                    self.problem(f"{pkg['file']}: require {r['name']} at {r['path']}: "
+                                 "no lakefile.toml there")
+                    pkg["complete"] = False
+                elif other["lake"] != r["name"]:
+                    self.problem(f"{pkg['file']}: require {r['name']} at {r['path']} is the "
+                                 f"package {other['lake']}")
+                    pkg["complete"] = False
+                else:
+                    r["dir"] = target
+        for pkg in self.packages.values():
+            self.check_manifest(pkg)
+        for pkg in self.packages.values():
+            for r in pkg["requires"]:
+                to = self.packages[r["dir"]]["node"] if "dir" in r else r["name"]
+                kind = "lake-path" if "path" in r else "lake-git"
+                self.edges.append({"from": pkg["node"], "to": to, "kind": kind,
+                                   "detail": pkg["file"]})
+
+    def rel(self, path):
+        try:
+            rel = Path(path).resolve().relative_to(self.root)
+        except ValueError:
+            return str(path)
+        return "" if str(rel) == "." else str(rel)
+
+    def path_closure(self, pkg):
+        """The dirs of the path packages that pkg requires, transitively (pkg excluded)."""
+        seen, todo = set(), [pkg]
+        while todo:
+            p = todo.pop()
+            for r in p["requires"]:
+                if "dir" in r and r["dir"] not in seen:
+                    seen.add(r["dir"])
+                    todo.append(self.packages[r["dir"]])
+        return seen
+
+    def check_manifest(self, pkg):
+        f = f"{pkg['dir']}/lake-manifest.json" if pkg["dir"] else "lake-manifest.json"
+        path = self.root / f
+        stale = []
+        if not path.exists():
+            if pkg["requires"]:
+                stale.append("missing, while the package requires something")
+            pkg["manifest"] = {"git": []}
+        else:
+            try:
+                m = json.loads(path.read_text())
+            except (OSError, json.JSONDecodeError) as e:
+                self.problem(f"{f}: {e}")
+                pkg["complete"] = False
+                return
+            entries = m.get("packages", [])
+            if strip_guillemets(m.get("name", "")) != pkg["lake"]:
+                stale.append(f"name {m.get('name')!r}, the lakefile says {pkg['lake']!r}")
+            by_name = {strip_guillemets(e.get("name", "")): e for e in entries}
+            direct = {r["name"] for r in pkg["requires"]}
+            for r in pkg["requires"]:
+                e = by_name.get(r["name"])
+                if e is None or e.get("inherited"):
+                    stale.append(f"no direct entry for {r['name']}")
+                elif "path" in r:
+                    where = self.rel(self.root / pkg["dir"] / e.get("dir", ""))
+                    if e.get("type") != "path" or where != r.get("dir"):
+                        stale.append(f"{r['name']} at {e.get('dir')!r}, the lakefile says "
+                                     f"{r['path']!r}")
+                else:
+                    if e.get("type") != "git" or e.get("url") != r["git"]:
+                        stale.append(f"{r['name']} from {e.get('url')!r}, the lakefile says "
+                                     f"{r['git']!r}")
+                    if "rev" in r and e.get("inputRev") != r["rev"]:
+                        stale.append(f"{r['name']} at {e.get('inputRev')!r}, the lakefile "
+                                     f"says {r['rev']!r}")
+                    if not HEX40.match(str(e.get("rev", ""))):
+                        stale.append(f"{r['name']} is not locked to a commit")
+            closure = self.path_closure(pkg)
+            for name, e in by_name.items():
+                if not e.get("inherited") and name not in direct:
+                    stale.append(f"direct entry {name} that the lakefile does not require")
+                if e.get("inherited") and e.get("type") == "path":
+                    where = self.rel(self.root / pkg["dir"] / e.get("dir", ""))
+                    if where not in closure:
+                        stale.append(f"inherited {name} at {e.get('dir')!r}, which no path "
+                                     "package it requires reaches")
+                if e.get("type") == "git" and not HEX40.match(str(e.get("rev", ""))):
+                    stale.append(f"{name} is not locked to a commit")
+            for d in sorted(closure):
+                for r in self.packages[d]["requires"]:
+                    if "git" in r and by_name.get(r["name"], {}).get("type") != "git":
+                        stale.append(f"no entry for {r['name']}, which {self.packages[d]['lake']}"
+                                     " requires")
+            pkg["manifest"] = {"git": sorted(
+                ({"name": strip_guillemets(e["name"]), "rev": e.get("rev"),
+                  "inherited": bool(e.get("inherited"))}
+                 for e in entries if e.get("type") == "git"), key=lambda g: g["name"])}
+        for s in stale:
+            self.problem(f"{f}: stale: {s}")
+        if stale:
+            pkg["complete"] = False
+
+    # Lean imports
+
+    def read_imports(self):
+        lib_owner = {}
+        for pkg in self.packages.values():
+            for lib in pkg["libs"]:
+                lib_owner.setdefault(lib["name"], []).append(pkg["dir"])
+        self.lib_owner = lib_owner
+        self.module_imports = {}  # (dir, module) -> [(module, target node or None)]
+        for pkg in self.packages.values():
+            pkg["imports"] = {}  # target node -> first importing module
+            roots = [lib["name"] for lib in pkg["libs"]] + \
+                    [exe.get("root", exe["name"]) for exe in pkg["exes"]]
+            self.walk(pkg, roots, pkg["imports"])
+            for to, module in sorted(pkg["imports"].items()):
+                self.edges.append({"from": pkg["node"], "to": to, "kind": "lean-import",
+                                   "detail": module})
+
+    def own_tops(self, pkg):
+        return {lib["name"] for lib in pkg["libs"]} | \
+               {exe.get("root", exe["name"]).split(".")[0] for exe in pkg["exes"]}
+
+    def resolve_import(self, pkg, module, importer):
+        """The node an import of `module` in package pkg reaches: None for the package itself
+        or the toolchain. Records a problem and returns False when it cannot be resolved."""
+        top = module.split(".")[0]
+        where = f"{pkg['dir'] or '.'}/{importer}"
+        if top in self.own_tops(pkg):
+            if not module_path(self.root / pkg["dir"], module).exists():
+                self.problem(f"{where}: imports {module}, which has no file")
+                return False
+            return None
+        if top in TOOLCHAIN:
+            return None
+        closure = self.path_closure(pkg)
+        owners = [d for d in self.lib_owner.get(top, []) if d != pkg["dir"]]
+        if owners:
+            reach = [d for d in owners if d in closure]
+            if not reach:
+                self.problem(f"{where}: imports {module} of {self.packages[owners[0]]['lake']}, "
+                             "which the package does not require")
+                return False
+            other = self.packages[reach[0]]
+            if not module_path(self.root / other["dir"], module).exists():
+                self.problem(f"{where}: imports {module}, which has no file in {other['lake']}")
+                return False
+            return other["node"]
+        if top in GIT_ROOTS:
+            name = GIT_ROOTS[top]
+            reachable = {r["name"] for d in closure | {pkg["dir"]}
+                         for r in self.packages[d]["requires"] if "git" in r}
+            reachable |= {g["name"] for g in (pkg["manifest"] or {"git": []})["git"]}
+            if name not in reachable:
+                self.problem(f"{where}: imports {module} of {name}, which the package does "
+                             "not require")
+                return False
+            return name
+        self.problem(f"{where}: imports {module}, of no known package")
+        return False
+
+    def walk(self, pkg, roots, found, problems_complete=True):
+        """Walk the modules of pkg from roots; add to `found` each other package reached
+        (node -> first importing module). Returns False when something was not resolved."""
+        complete, seen, todo = True, set(), list(roots)
+        base = self.root / pkg["dir"]
+        while todo:
+            module = todo.pop()
+            if module in seen:
+                continue
+            seen.add(module)
+            path = module_path(base, module)
+            try:
+                text = path.read_text()
+            except OSError:
+                self.problem(f"{pkg['dir'] or '.'}: module {module} has no file")
+                complete = False
+                continue
+            for imported in lean_header_imports(text):
+                target = self.resolve_import(pkg, imported, module)
+                if target is False:
+                    complete = False
+                elif target is None:
+                    if imported.split(".")[0] in self.own_tops(pkg):
+                        todo.append(imported)
+                else:
+                    found.setdefault(target, module)
+        if not complete and problems_complete:
+            pkg["complete"] = False
+        return complete
+
+    # Cargo
+
+    def read_cargo(self):
+        for f in sorted(f for f in self.tracked if Path(f).name == "Cargo.toml"):
+            try:
+                data = tomllib.loads((self.root / f).read_text())
+            except (OSError, tomllib.TOMLDecodeError) as e:
+                self.problem(f"{f}: {e}")
+                continue
+            name = data.get("package", {}).get("name")
+            if not isinstance(name, str):
+                self.problem(f"{f}: no [package] name")
+                continue
+            node = f"crate:{name}"
+            tables = [(data, "")]
+            tables += [(t, f"target.{k}.") for k, t in data.get("target", {}).items()]
+            direct = []
+            for table, prefix in tables:
+                for section, kind in CARGO_KINDS.items():
+                    for key, spec in table.get(section, {}).items():
+                        actual = spec.get("package", key) if isinstance(spec, dict) else key
+                        dep = {"name": actual, "kind": kind,
+                               "optional": bool(isinstance(spec, dict) and spec.get("optional"))}
+                        if isinstance(spec, dict) and "path" in spec:
+                            dep["path"] = spec["path"]
+                        direct.append(dep)
+                        self.edges.append({"from": node, "to": f"crate:{actual}", "kind": kind,
+                                           "detail": f"{f} [{prefix}{section}]"})
+            lock_file = str(Path(f).parent / "Cargo.lock")
+            lock = {}
+            try:
+                for p in tomllib.loads((self.root / lock_file).read_text()).get("package", []):
+                    lock.setdefault(p["name"], set()).update(
+                        d.split(" ")[0] for d in p.get("dependencies", []))
+            except (OSError, tomllib.TOMLDecodeError) as e:
+                self.problem(f"{lock_file}: stale: {e}")
+            for dep in direct:
+                if lock and dep["name"] not in lock:
+                    self.problem(f"{lock_file}: stale: no entry for {dep['name']}, a dependency "
+                                 f"of {name}")
+            self.cargo.append({"package": node, "manifest": f, "lock": lock_file,
+                               "dependencies": direct,
+                               "locked": {k: sorted(v) for k, v in sorted(lock.items())}})
+
+    # Edges that are not dependencies
+
+    def read_other_edges(self):
+        for f in sorted(f for f in self.tracked if Path(f).name == "tested-claims.txt"):
+            exp = Path(f).parent
+            node = f"{exp.name}/package" if exp.parent == Path("experiments") else str(exp)
+            for line in (self.root / f).read_text().splitlines():
+                if line.startswith("record "):
+                    parts = line.split()
+                    if len(parts) == 3:
+                        self.edges.append({"from": node, "to": self.rel(self.root / exp / parts[2]),
+                                           "kind": "evidence-record", "detail": f})
+                elif "\t@" in line:
+                    claim, other = line.split("\t", 1)
+                    self.edges.append({"from": node, "to": f"{other[1:].strip()}/package",
+                                       "kind": "evidence-passthrough",
+                                       "detail": f"{f} ({claim})"})
+        for f in sorted(f for f in self.tracked
+                        if Path(f).name == "ci.json" and Path(f).parent.parent == Path("experiments")):
+            exp = Path(f).parent.name
+            try:
+                deps = json.loads((self.root / f).read_text()).get("lake-dependencies", [])
+            except (OSError, json.JSONDecodeError) as e:
+                self.problem(f"{f}: {e}")
+                continue
+            for d in deps:
+                self.edges.append({"from": f"{exp}/package", "to": f"{d}/package",
+                                   "kind": "ci-cache", "detail": f})
+
+    def facts(self):
+        return {
+            "schema": FACTS_SCHEMA,
+            "revision": self.revision,
+            "packages": [{
+                "node": p["node"], "dir": p["dir"] or ".", "lake": p["lake"],
+                "complete": p["complete"],
+                "libs": [lib["name"] for lib in p["libs"]],
+                "exes": [e["name"] for e in p["exes"]],
+                "git": (p["manifest"] or {"git": []})["git"],
+            } for _, p in sorted(self.packages.items())],
+            "edges": sorted(self.edges, key=lambda e: (e["from"], e["kind"], e["to"])),
+            "cargo": self.cargo,
+            "problems": self.problems,
+        }
+
+    # Units and graphs
+
+    def package_by_node(self, node):
+        for p in self.packages.values():
+            if p["node"] == node:
+                return p
+        return None
+
+    def require_nodes(self, pkg):
+        return sorted(self.packages[r["dir"]]["node"] if "dir" in r else r["name"]
+                      for r in pkg["requires"])
+
+    def graph(self, unit, destination):
+        """The dependency graph of a unit (a dict from units.json) for a destination."""
+        exp = unit["experiment"]
+        pkg = self.packages.get(f"experiments/{exp}")
+        if pkg is None:
+            raise Failure(f"unit {unit['unit']}: no Lake package experiments/{exp}")
+        entries = {}
+        if "modules" in unit:
+            found = {}
+            complete = self.walk(pkg, unit["modules"], found, problems_complete=False)
+            if complete and pkg["manifest"] is not None and self.manifest_ok(pkg):
+                entries[unit["unit"]] = sorted(found)
+            todo = sorted(found)
+        else:
+            if pkg["complete"]:
+                entries[pkg["node"]] = self.require_nodes(pkg)
+            todo = list(entries.get(pkg["node"], []))
+        git = {g["name"]: g for g in (pkg["manifest"] or {"git": []})["git"]}
+        inherited = sorted(n for n, g in git.items() if g["inherited"])
+        include_git = pkg["complete"] or ("modules" in unit and self.manifest_ok(pkg))
+        while todo:
+            node = todo.pop()
+            if node in entries:
+                continue
+            other = self.package_by_node(node)
+            if other is not None:
+                if other["complete"]:
+                    entries[node] = self.require_nodes(other)
+                    todo.extend(entries[node])
+            elif node in git and include_git:
+                entries[node] = [n for n in inherited if n != node]
+                todo.extend(entries[node])
+        root = unit["unit"] if "modules" in unit else pkg["node"]
+        return {"schema": GRAPH_SCHEMA, "destination": destination, "roots": [root],
+                "packages": [{"name": n, "requires": r} for n, r in sorted(entries.items())]}
+
+    def manifest_ok(self, pkg):
+        """The manifest of pkg agrees with its lakefile (no stale problem recorded for it)."""
+        f = f"{pkg['dir']}/lake-manifest.json" if pkg["dir"] else "lake-manifest.json"
+        return not any(p.startswith(f"{f}: stale") for p in self.problems)
+
+
+def load_units(repo):
+    path = repo.root / "governance" / "units.json"
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        raise Failure(f"governance/units.json: {e}") from e
+    if data.get("schema") != UNITS_SCHEMA or set(data) != {"schema", "units"}:
+        raise Failure(f"governance/units.json: expected the keys schema ({UNITS_SCHEMA}) and "
+                      "units")
+    keys = {"unit", "experiment", "modules", "theorems", "manifests", "destinations", "scope"}
+    units = []
+    for u in data["units"]:
+        if not set(u) <= keys or not {"unit", "experiment", "destinations", "scope"} <= set(u):
+            raise Failure(f"governance/units.json: unit {u.get('unit')!r} has keys {sorted(u)}")
+        if ("modules" in u) != ("theorems" in u):
+            raise Failure(f"governance/units.json: unit {u['unit']}: modules and theorems go "
+                          "together")
+        expected = f"{u['experiment']}/package" if "modules" not in u else None
+        if expected and u["unit"] != expected:
+            raise Failure(f"governance/units.json: the package unit of {u['experiment']} is "
+                          f"named {expected}")
+        units.append(u)
+    names = [u["unit"] for u in units]
+    if len(set(names)) != len(names):
+        raise Failure("governance/units.json: a unit is listed twice")
+    for u in units:
+        if "theorems" in u:
+            check_theorems(repo, u)
+    return units
+
+
+DECL = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable)\s+)*"
+                  r"(?:theorem|lemma|def|abbrev|instance)\s+([^\s:({\[]+)", re.M)
+
+
+def check_theorems(repo, unit):
+    """Each theorem of a module unit is declared in one of its modules (by its last name
+    component, the only part a declaration inside a namespace shows)."""
+    base = repo.root / "experiments" / unit["experiment"]
+    declared = set()
+    for m in unit["modules"]:
+        try:
+            text = module_path(base, m).read_text()
+        except OSError:
+            repo.problem(f"unit {unit['unit']}: module {m} has no file")
+            continue
+        declared |= {d.split(".")[-1] for d in DECL.findall(text)}
+    for t in unit["theorems"]:
+        if t.split(".")[-1] not in declared:
+            repo.problem(f"unit {unit['unit']}: theorem {t} is not declared in its modules")
+
+
+def find_unit(units, name):
+    for u in units:
+        if u["unit"] == name:
+            return u
+    raise Failure(f"no unit {name} in governance/units.json")
+
+
+# Evidence adapters
+
+AXIOM_REPORT = re.compile(r"(?m)^'([^\n]+?)' (?:does not depend on any axioms"
+                          r"|depends on axioms: \[([^\]]*)\])")
+
+
+def read_json(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def policy_table(assess):
+    """The criteria that apply to each destination, from the policy-table command next to
+    assess."""
+    table = Path(assess).parent / "policy-table"
+    try:
+        out = subprocess.run([str(table)], check=True, capture_output=True, text=True).stdout
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise Failure(f"{table}: {e}") from e
+    applies = {}
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if parts[0] == "applies" and parts[3] == "R":
+            applies.setdefault(parts[1], []).append(parts[2])
+    return applies
+
+
+class Evidence:
+    """The evidence of one unit, derived from the CI artifacts and the repository."""
+
+    def __init__(self, repo, evidence_dir, unit):
+        self.repo, self.unit = repo, unit
+        exp = unit["experiment"]
+        self.where = Path(evidence_dir) / f"placement-evidence-{exp}"
+        self.items = []
+        self.has_check = (repo.root / "experiments" / exp / "check.sh").exists()
+        self.envelope = read_json(self.where / "envelope.json")
+        self.ran = False
+        self.commit = repo.revision
+        if self.envelope is None:
+            if self.has_check:
+                repo.problem(f"{exp}: no envelope.json in {self.where.name}; the CI outcome of "
+                             "its check is unknown")
+        else:
+            self.commit = str(self.envelope.get("sha", ""))
+            if self.envelope.get("experiment") != exp:
+                repo.problem(f"{self.where.name}/envelope.json names the experiment "
+                             f"{self.envelope.get('experiment')!r}")
+                self.commit = ""
+            if self.commit != repo.revision:
+                repo.problem(f"{exp}: the CI evidence is from {self.commit[:12] or 'no commit'}, "
+                             f"not {repo.revision[:12]}")
+            self.ran = self.envelope.get("outcome") == "success"
+
+    def add(self, claim, cls, direction, status, source, validation=None, revision=None):
+        self.items.append({
+            "id": f"{claim}#{len(self.items) + 1}", "subject": self.unit["unit"],
+            "revision": {"commit": revision or self.commit}, "claim": claim, "class": cls,
+            "direction": direction, "status": status, "scope": self.unit["scope"],
+            "source": source,
+            "validation": validation or ("validated" if self.ran else "unverified"),
+        })
+
+    def from_status(self, claim, status, source, revision=None, validation=None):
+        cls = "mechanical" if status == "proven" else "empirical"
+        direction = "opposes" if status == "refuted" else "supports"
+        self.add(claim, cls, direction, status, source, validation, revision)
+
+    def reproducible(self):
+        if self.envelope is None:
+            return
+        outcome = self.envelope.get("outcome")
+        source = f"CI: experiments/{self.unit['experiment']}/check.sh {outcome} at {self.commit[:12]}"
+        if outcome == "success":
+            self.add("common.reproducible", "empirical", "supports", "tested", source)
+        elif outcome == "failure":
+            self.add("common.reproducible", "empirical", "opposes", "refuted", source,
+                     validation="validated")
+        else:
+            self.add("common.reproducible", "empirical", "supports", "unknown", source,
+                     validation="invalid")
+
+    def axioms_status(self):
+        """proven when every listed theorem depends only on ALLOWED_AXIOMS, unknown when one
+        depends on another axiom (sorryAx, for one); None when it cannot be read."""
+        exp = self.unit["experiment"]
+        axioms_lean = self.repo.root / "experiments" / exp / "Axioms.lean"
+        if not axioms_lean.exists():
+            return None, "no Axioms.lean"
+        printed = re.findall(r"(?m)^#print axioms (\S+)", axioms_lean.read_text())
+        try:
+            text = (self.where / "axioms.txt").read_text()
+        except OSError:
+            if self.ran:
+                self.repo.problem(f"{exp}: no axioms.txt in {self.where.name}")
+            return None, "no axioms.txt"
+        reports = AXIOM_REPORT.findall(text)
+        if len(reports) != len(printed):
+            self.repo.problem(f"{exp}: axioms.txt has {len(reports)} reports for "
+                              f"{len(printed)} #print axioms lines")
+            return None, "axiom reports do not match Axioms.lean"
+        report = dict(zip(printed, (r[1] for r in reports)))
+        names = {r[0] for r in reports}
+        if names != set(printed):
+            self.repo.problem(f"{exp}: axioms.txt reports other theorems than Axioms.lean")
+            return None, "axiom reports do not match Axioms.lean"
+        wanted = self.unit.get("theorems", printed)
+        missing = [t for t in wanted if t not in report]
+        if missing:
+            self.repo.problem(f"unit {self.unit['unit']}: no axiom report for {', '.join(missing)}")
+            return None, "theorems without an axiom report"
+        extra = sorted({a.strip() for t in wanted for a in report[t].split(",") if a.strip()}
+                       - ALLOWED_AXIOMS)
+        if extra:
+            return "unknown", f"{len(wanted)} theorems; axioms outside the allowed set: " + \
+                ", ".join(extra)
+        return "proven", f"{len(wanted)} theorems on the allowed axioms only"
+
+    def manifests(self):
+        """The claims of the unit's manifests: under out/ from the CI artifact, elsewhere from
+        the repository at the revision."""
+        exp = self.unit["experiment"]
+        paths = self.unit.get("manifests", ["out/manifest.json"] if "modules" not in self.unit
+                              else [])
+        claims, missing = [], []
+        for p in paths:
+            if p.startswith("out/"):
+                data = read_json(self.where / p)
+            else:
+                data = read_json(self.repo.root / "experiments" / exp / p)
+            if not isinstance(data, dict) or not isinstance(data.get("claims"), list):
+                missing.append(p)
+                continue
+            for c in data["claims"]:
+                claims.append((p, c))
+        return claims, missing
+
+    def assurance_and_model(self, required):
+        exp = self.unit["experiment"]
+        axioms, axioms_note = self.axioms_status()
+        claims, missing = self.manifests()
+        for p in missing:
+            if self.ran or not p.startswith("out/"):
+                self.repo.problem(f"{exp}: manifest {p} is missing or has no claims")
+        if missing:
+            claims = []  # A partial set of claims would overstate the assurance.
+        shared = [c for _, c in claims if c.get("target") == "shared"]
+        status, notes = None, []
+        if axioms is not None:
+            status, notes = axioms, [axioms_note]
+        elif self.ran:
+            notes.append(axioms_note)
+        if shared:
+            s = "proven"
+            for c in shared:
+                s = meet(s, c.get("status") if c.get("status") in STATUSES else "unknown")
+            status = s if status is None else meet(status, s)
+            notes.append(f"{len(shared)} shared claims")
+        if "common.semantic-assurance" in required and status is not None \
+                and (axioms is not None or "modules" not in self.unit):
+            self.from_status("common.semantic-assurance", status,
+                             "CI: " + "; ".join(notes) + f" at {self.commit[:12]}")
+        model = [c for _, c in claims if c.get("target") in ("rust", "wesl")]
+        if "model.conformance" in required and model:
+            s = "proven"
+            for c in model:
+                s = meet(s, c.get("status") if c.get("status") in STATUSES else "unknown")
+            self.from_status("model.conformance", s,
+                             f"CI: {len(model)} rust and wesl claims at {self.commit[:12]}")
+        if "model.claim-scope" in required and claims:
+            bad = [c.get("claim", "?") for _, c in claims
+                   if not c.get("scope") or c.get("target") not in ("shared", "rust", "wesl")]
+            source = f"manifests: {len(claims)} claims, each with a scope and a target"
+            if bad:
+                self.add("model.claim-scope", "mechanical", "opposes", "refuted",
+                         f"manifests: without a scope or a known target: {', '.join(bad)}")
+            else:
+                self.add("model.claim-scope", "mechanical", "supports", "proven", source)
+
+    def closure(self, criterion, verdict, destination):
+        source = f"assess: dependency closure for {destination}: {verdict['verdict']}"
+        if verdict["packages"]:
+            source += " (" + ", ".join(verdict["packages"]) + ")"
+        rev = self.repo.revision
+        if verdict["verdict"] == "allowed":
+            self.add(criterion, "mechanical", "supports", "proven", source, "validated", rev)
+        elif verdict["verdict"] == "forbidden":
+            self.add(criterion, "mechanical", "opposes", "refuted", source, "validated", rev)
+        else:
+            self.add(criterion, "mechanical", "supports", "unknown", source, "validated", rev)
+
+
+def run_assess(assess, document):
+    try:
+        out = subprocess.run([str(assess), "-"], input=json.dumps(document), text=True,
+                             capture_output=True)
+    except OSError as e:
+        raise Failure(f"{assess}: {e}") from e
+    if out.returncode not in (0, 1, 2) or not out.stdout.strip():
+        raise Failure(f"{assess} exited {out.returncode}: {out.stderr.strip()}")
+    try:
+        return json.loads(out.stdout), out.returncode
+    except json.JSONDecodeError as e:
+        raise Failure(f"{assess}: output is not JSON: {e}") from e
+
+
+def parse_approvals(repo, path, revision):
+    """The approvals in GitHub reviews and comments saved as a JSON list."""
+    if path is None:
+        return []
+    data = read_json(path)
+    if not isinstance(data, list):
+        raise Failure(f"{path}: expected a JSON list of reviews and comments")
+    approvals = []
+    for item in data:
+        body = item.get("body") or ""
+        for block in re.findall(r"```placement-approval\n(.*?)```", body, re.S):
+            fields = {}
+            for line in block.splitlines():
+                if ":" in line:
+                    k, v = line.split(":", 1)
+                    fields[k.strip()] = v.strip()
+            reference = item.get("html_url", "")
+            if set(fields) != set(APPROVAL_FIELDS):
+                repo.problem(f"{reference}: an approval block needs exactly "
+                             + ", ".join(APPROVAL_FIELDS))
+                continue
+            if item.get("author_association") not in TRUSTED_ASSOCIATIONS:
+                repo.problem(f"{reference}: the author is not an owner, member or collaborator")
+                continue
+            if "commit_id" in item and item["commit_id"] != fields["revision"]:
+                repo.problem(f"{reference}: the review is on {item['commit_id'][:12]}, the "
+                             f"approval names {fields['revision'][:12]}")
+                continue
+            approvals.append({
+                "result": fields["result"], "revision": {"commit": fields["revision"]},
+                "destination": fields["destination"], "policyDigest": fields["policy-digest"],
+                "evidenceSnapshot": fields["evidence-snapshot"],
+                "actor": (item.get("user") or {}).get("login", ""),
+                "decision": fields["decision"], "reference": reference,
+            })
+    return approvals
+
+
+class Collector:
+    def __init__(self, root, evidence_dir=None, assess=None, approvals=None, authorized=None,
+                 snapshot=None):
+        self.repo = Repo(root)
+        self.evidence_dir = evidence_dir
+        self.assess = assess or self.repo.root / "governance" / ".lake" / "build" / "bin" / "assess"
+        self.units = load_units(self.repo)
+        self.snapshot = snapshot or f"governance/records/baseline-{self.repo.revision[:7]}.md"
+        self.approvals = parse_approvals(self.repo, approvals, self.repo.revision)
+        self.authorized = authorized or []
+        self._applies = None
+
+    def applies(self):
+        if self._applies is None:
+            self._applies = policy_table(self.assess)
+        return self._applies
+
+    def closure(self, unit, destination):
+        graph = self.repo.graph(unit, destination)
+        verdict, _ = run_assess(self.assess, graph)
+        return graph, verdict
+
+    def request(self, unit, destination):
+        required = self.applies().get(destination)
+        if required is None:
+            raise Failure(f"no destination {destination} in the policy")
+        ev = Evidence(self.repo, self.evidence_dir, unit)
+        if "common.reproducible" in required:
+            ev.reproducible()
+        ev.assurance_and_model(required)
+        criterion = CLOSURE_CRITERIA.get(destination)
+        closure = None
+        if criterion in required:
+            _, closure = self.closure(unit, destination)
+            ev.closure(criterion, closure, destination)
+        request = {
+            "schema": REQUEST_SCHEMA, "result": unit["unit"],
+            "revision": {"commit": self.repo.revision}, "destination": destination,
+            "scope": unit["scope"], "evidenceSnapshot": self.snapshot,
+            "evidence": [e for e in ev.items if e["claim"] in required],
+            "observations": [],
+        }
+        approvals = [a for a in self.approvals
+                     if a["result"] == unit["unit"] and a["destination"] == destination]
+        if approvals:
+            request["approvals"] = approvals
+            request["authorizedActors"] = self.authorized
+        return request, closure
+
+    def report(self):
+        assessments = []
+        for unit in self.units:
+            for destination in unit["destinations"]:
+                request, closure = self.request(unit, destination)
+                result, _ = run_assess(self.assess, request)
+                assessments.append({"unit": unit["unit"], "destination": destination,
+                                    "outcome": result["outcome"],
+                                    "closure": closure, "assessment": result,
+                                    "request": request})
+        closures = []
+        for pkg in sorted(self.repo.packages.values(), key=lambda p: p["node"]):
+            if not pkg["node"].endswith("/package"):
+                continue
+            unit = {"unit": pkg["node"], "experiment": pkg["node"].split("/")[0]}
+            for destination in CLOSURE_CRITERIA:
+                _, verdict = self.closure(unit, destination)
+                closures.append({"package": pkg["node"], "destination": destination,
+                                 "verdict": verdict["verdict"], "packages": verdict["packages"]})
+        return {"schema": REPORT_SCHEMA, "revision": self.repo.revision,
+                "evidenceSnapshot": self.snapshot, "assessments": assessments,
+                "closures": closures, "problems": self.repo.problems}
+
+
+def markdown(report):
+    rev = report["revision"]
+    lines = [f"# Placement baseline at `{rev[:7]}`", "",
+             f"Generated by `scripts/placement-collect.py report` from commit `{rev}` and the "
+             "artifacts of the experiments workflow at that commit. Every verdict is that of "
+             "`lake exe assess` (governance/) under policy version 0. A gap is the expected "
+             "state of a baseline: this record says what the evidence shows, not what to do "
+             "about it.", "", "## Assessments", "",
+             "| Unit | Destination | Outcome | Gaps |", "|---|---|---|---|"]
+    for a in report["assessments"]:
+        gaps = a["assessment"].get("gaps", [])
+        text = "; ".join(f"{g['criterion']} {g['reason']}" for g in gaps) or "none"
+        lines.append(f"| `{a['unit']}` | {a['destination']} | {a['outcome']} | {text} |")
+    lines += ["", "## Dependency closures", "",
+              "Each Lean package of an experiment, against each destination with a closure "
+              "rule. `forbidden` lists the packages it reaches that the destination does not "
+              "allow; `incomplete` those it reaches without knowing what they require.", "",
+              "| Package | evidentc-core | evident-std-core | shared-math |", "|---|---|---|---|"]
+    by_pkg = {}
+    for c in report["closures"]:
+        cell = c["verdict"] + (f" ({', '.join(c['packages'])})" if c["packages"] else "")
+        by_pkg.setdefault(c["package"], {})[c["destination"]] = cell
+    for pkg, cells in by_pkg.items():
+        lines.append(f"| `{pkg}` | " + " | ".join(cells.get(d, "") for d in CLOSURE_CRITERIA) + " |")
+    lines += ["", "## Problems", "",
+              "What the collection could not read, or read as out of date. Each one leaves the "
+              "facts it concerns unknown, never absent.", ""]
+    lines += [f"- {p}" for p in report["problems"]] or ["None."]
+    return "\n".join(lines) + "\n"
+
+
+def options(args, names):
+    found, rest = {}, []
+    it = iter(args)
+    for a in it:
+        if a in names:
+            try:
+                found[a] = next(it)
+            except StopIteration:
+                raise Failure(f"{a} needs a value") from None
+        else:
+            rest.append(a)
+    return found, rest
+
+
+def main(argv):
+    opts, args = options(argv[1:], {"--assess", "--approvals", "--authorized", "--snapshot"})
+    kwargs = {"assess": opts.get("--assess"), "approvals": opts.get("--approvals"),
+              "authorized": [a for a in opts.get("--authorized", "").split(",") if a],
+              "snapshot": opts.get("--snapshot")}
+    if not args:
+        raise Failure(__doc__.split("\n\n")[1])
+    command, args = args[0], args[1:]
+    if command == "deps" and len(args) == 1:
+        repo = Repo(args[0])
+        print(json.dumps(repo.facts(), indent=1, ensure_ascii=False))
+        report_problems(repo)
+    elif command == "graph" and len(args) == 3:
+        c = Collector(args[0], **kwargs)
+        print(json.dumps(c.repo.graph(find_unit(c.units, args[1]), args[2]), indent=1))
+        report_problems(c.repo)
+    elif command == "evidence" and len(args) == 4:
+        c = Collector(args[0], evidence_dir=args[1], **kwargs)
+        request, _ = c.request(find_unit(c.units, args[2]), args[3])
+        print(json.dumps(request, indent=1, ensure_ascii=False))
+        report_problems(c.repo)
+    elif command == "report" and len(args) == 3:
+        c = Collector(args[0], evidence_dir=args[1], **kwargs)
+        report = c.report()
+        out = Path(args[2])
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n")
+        (out / "report.md").write_text(markdown(report))
+        report_problems(c.repo)
+    else:
+        raise Failure("usage: " + __doc__.split("\n\n")[1].replace("Usage:\n", ""))
+    return 0
+
+
+def report_problems(repo):
+    for p in repo.problems:
+        print(f"problem: {p}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv))
+    except Failure as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(2)

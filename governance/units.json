@@ -1,0 +1,284 @@
+{
+ "schema": "takakazu.placement.units/1",
+ "units": [
+  {
+   "unit": "binary32-real/rounding",
+   "experiment": "binary32-real",
+   "modules": [
+    "Binary32Real.Basic",
+    "Binary32Real.Full",
+    "Binary32Real.Sqrt",
+    "Binary32Real.Convert",
+    "Binary32Real.Expr",
+    "Binary32Real.Interval",
+    "Binary32Real.Ir",
+    "Binary32Real.Recip"
+   ],
+   "theorems": [
+    "Binary32Real.ofRat_rel",
+    "Binary32Real.ofRat_exact",
+    "Binary32Real.mul_rel",
+    "Binary32Real.div_rel",
+    "Binary32Real.add_rel",
+    "Binary32Real.sub_rel",
+    "Binary32Real.ofDecimal_rel",
+    "Binary32Real.ofDecimal_exact",
+    "Binary32Real.toReal_neg",
+    "Binary32Real.ofRat_err",
+    "Binary32Real.mul_err",
+    "Binary32Real.div_err",
+    "Binary32Real.add_err",
+    "Binary32Real.sub_err",
+    "Binary32Real.ofDecimal_err",
+    "Binary32Real.units_lt",
+    "Binary32Real.sqrt_rel",
+    "Binary32Real.ofRat_exactRat",
+    "Binary32Real.mul_exact",
+    "Binary32Real.add_exact",
+    "Binary32Real.sub_exact",
+    "Binary32Real.trunc_of_pos",
+    "Binary32Real.toU32_of_pos",
+    "Binary32Real.toReal_ofRat_nat",
+    "Binary32Real.floor_units",
+    "Binary32Real.ofBits_shift",
+    "Binary32Real.Rounded.rel",
+    "Binary32Real.Rounded.abs_of_lt",
+    "Binary32Real.Rounded.abs_sub_le",
+    "Binary32Real.Expr.allowed_rne",
+    "Binary32Real.rneAllowed_within",
+    "Binary32Real.Expr.allowed_rel",
+    "Binary32Real.Expr.allowed_subst",
+    "Binary32Real.Expr.AllowedLet.subst",
+    "Binary32Real.Expr.evalF32_subst",
+    "Binary32Real.Expr.evalReal_subst",
+    "Binary32Real.Expr.ofIr_evalWith",
+    "Binary32Real.ofIrProgram_evalWith_let",
+    "Binary32Real.argsAgree_single",
+    "Binary32Real.argsAgree_f32",
+    "Binary32Real.ofIrProgram_evalWith",
+    "Binary32Real.ofIrProgram_allowed_rne",
+    "Binary32Real.Expr.safeOn_spec",
+    "Binary32Real.Expr.allowed_error_on",
+    "Binary32Real.Expr.rne_error_on",
+    "Binary32Real.recip_rel",
+    "Binary32Real.mul_recip_err",
+    "Binary32Real.mul_recip_rel",
+    "Binary32Real.mul_recip_sub_div",
+    "Binary32Real.recipAllowed_within",
+    "Binary32Real.Expr.ofIr_divRecip_allowed",
+    "Binary32Real.rewriteDivRecip_allowed",
+    "Binary32Real.rewriteDivRecip_allowed_decls"
+   ],
+   "destinations": [
+    "shared-math"
+   ],
+   "scope": "binary32 standard model of rounding over Real, Lean v4.19.0"
+  },
+  {
+   "unit": "prefix-xor/reference",
+   "experiment": "prefix-xor",
+   "modules": [
+    "PrefixXor.Reference"
+   ],
+   "theorems": [
+    "PrefixXor.reference_vectors",
+    "PrefixXor.scan_snd",
+    "PrefixXor.getLsbD_scan",
+    "PrefixXor.getLsbD_prefixXor",
+    "PrefixXor.parity_eq_xor",
+    "PrefixXor.parity_append_lo",
+    "PrefixXor.parity_append_hi",
+    "PrefixXor.prefixXor_append"
+   ],
+   "destinations": [
+    "shared-math"
+   ],
+   "scope": "prefixXor and parity on BitVec n, Lean v4.19.0"
+  },
+  {
+   "unit": "block-scan/package",
+   "experiment": "block-scan",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "one step of a block-wise scanner of quoted, separated text, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "bounded-u32/package",
+   "experiment": "bounded-u32",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "one try of a uniform integer below a bound, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "chip-word/package",
+   "experiment": "chip-word",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the xorshift32 chip word and the state after 32 steps, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "crc16/package",
+   "experiment": "crc16",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "CRC-16/CCITT-FALSE over six bytes, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "derive-rayleigh/package",
+   "experiment": "derive-rayleigh",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the sea-level Rayleigh scattering coefficient of air, derived and generated as f32 code, Lean v4.19.0"
+  },
+  {
+   "unit": "exp-f32/package",
+   "experiment": "exp-f32",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "e^x on f32 as a program of the shared IR, lowered to Rust and WGSL, Lean v4.19.0"
+  },
+  {
+   "unit": "heat-grid/package",
+   "experiment": "heat-grid",
+   "manifests": [
+    "out/held/manifest.json",
+    "out/reflecting/manifest.json"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "one explicit step of the 1-D heat equation in fixed point, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "integer-prng/package",
+   "experiment": "integer-prng",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "one step of xorshift32, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "prefix-xor/package",
+   "experiment": "prefix-xor",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the prefix XOR of a bit mask on u32 and u64 masks, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "splitmix64/package",
+   "experiment": "splitmix64",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "one step of SplitMix64 over u32 words, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "swar-byte-eq/package",
+   "experiment": "swar-byte-eq",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the bytes of a packed u32 word equal to a byte, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "tile-pattern/package",
+   "experiment": "tile-pattern",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "an 8x8 bit pattern tiled over the bytes of an image word, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "vector-length/package",
+   "experiment": "vector-length",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the length of a 2-D f32 vector as a program of the shared IR, lowered to Rust and WGSL, Lean v4.19.0"
+  },
+  {
+   "unit": "wave-grid/package",
+   "experiment": "wave-grid",
+   "manifests": [
+    "out/default/manifest.json"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "one explicit step of the damped 2-D wave equation on f32 cells, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "xoshiro128-output/package",
+   "experiment": "xoshiro128-output",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the output functions of xoshiro128++ and xoshiro128**, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "xoshiro128-state/package",
+   "experiment": "xoshiro128-state",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the state update of xoshiro128++ and xoshiro128**, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "evident-kernels/package",
+   "experiment": "evident-kernels",
+   "manifests": [
+    "../../crates/evident-kernels/manifests/checksum/crc16_ccitt_false.json",
+    "../../crates/evident-kernels/manifests/random/bounded_u32.json",
+    "../../crates/evident-kernels/manifests/random/chip_word.json",
+    "../../crates/evident-kernels/manifests/random/xorshift32.json",
+    "../../crates/evident-kernels/manifests/random/xoshiro128_output.json",
+    "../../crates/evident-kernels/manifests/random/xoshiro128_state.json"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the kernels of several models in one crate, as Rust modules and the WESL package evident_kernels, Lean v4.19.0"
+  },
+  {
+   "unit": "overflow-policy/package",
+   "experiment": "overflow-policy",
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "32-bit sums and conversions under four overflow policies, for u32 and i32, Lean v4.19.0"
+  },
+  {
+   "unit": "contract-vacuity/package",
+   "experiment": "contract-vacuity",
+   "destinations": [
+    "evident-std-core"
+   ],
+   "scope": "the satisfiability of contracts proven sound, Lean v4.19.0"
+  },
+  {
+   "unit": "ir-fuzz/package",
+   "experiment": "ir-fuzz",
+   "manifests": [],
+   "destinations": [
+    "test-infrastructure"
+   ],
+   "scope": "random programs of every kind of the evidentc IR against their checked lowerings, Lean v4.19.0"
+  },
+  {
+   "unit": "gpu-conformance/package",
+   "experiment": "gpu-conformance",
+   "manifests": [],
+   "destinations": [
+    "test-infrastructure"
+   ],
+   "scope": "the WESL package evident_kernels run through wgpu against its Rust modules"
+  }
+ ]
+}

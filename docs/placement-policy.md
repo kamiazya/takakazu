@@ -230,6 +230,21 @@ The policy is only as good as its inputs. The machine form decides eligibility f
 
 A result is never trusted because it is in a destination: admitted results are reassessed when the policy or their evidence changes.
 
+The collector (`scripts/placement-collect.py`) is where repository facts and CI facts enter the machine form. It never decides a placement; every verdict comes from `assess`. What it can get wrong is what it reads, so every reading that is incomplete or out of date is reported as a problem and turns into an incomplete closure or invalid evidence, never into the absence of an edge or of a claim:
+
+| Input | What is read | Trusted as far as | Reported as a problem |
+| --- | --- | --- | --- |
+| Revision | `git rev-parse HEAD` | git | a change in the working tree to any input file |
+| `lakefile.toml` | name, targets, requires (path or git), libraries, executables | the file, at the revision | any other key, a `lakefile.lean` |
+| `lake-manifest.json` | the locked direct and inherited packages | agreement with `lakefile.toml` | a manifest that disagrees (stale) or is missing; the package then leaves every graph |
+| Lean imports | the header of every module reachable from a library or executable root | the file, at the revision | an import of no known package, of a package not required, or of a module with no file |
+| Git packages (mathlib and its dependencies) | nothing: they are not in the repository | the manifest | none; the package that requires one is taken to reach every inherited git package, which can only add edges |
+| `Cargo.toml`, `Cargo.lock` | normal, dev and build dependencies, kept apart | the files, at the revision | a missing lock, or a lock without a direct dependency |
+| CI evidence | the outcome of each `check.sh`, its axiom reports and its claim manifests, from the `experiments` workflow | the workflow at the commit it names | evidence from another commit (it then does not bind), missing or mismatched axiom reports, a missing manifest |
+| Approvals | fenced `placement-approval` blocks in reviews and comments | GitHub's record of the author and the commit | an author who is not an owner, member or collaborator; a review on another commit |
+
+Edges have kinds: Lake requires (path and git) and Lean imports are dependencies; Cargo edges are recorded but read by no closure rule; evidence records, passthroughs of tested claims and CI caches are not dependencies. The units that can be placed, and the destinations each is assessed for, are listed in `governance/units.json`.
+
 ## Machine form
 
 The package `governance/` holds the policy as Lean data (`Governance.Policy`) and its vocabulary as types (`Governance.Model`). It depends on Lean core and evident-std only, and neither evidentc nor evident-std depends on it. Its well-formedness (unique criterion identifiers, a mandatory requirement and an accepted status for every requirement, every criterion classified exactly once for every destination) is a theorem proven by `decide` (`V0.policy_wellFormed`).
@@ -257,4 +272,6 @@ The command `lake exe assess [--summary] FILE` (in `governance/`, `-` for standa
 
 An unknown schema, an unknown field and an unknown value fail closed. The exit status is 0 when the result is eligible (or the closure allowed), 1 for a valid assessment with gaps (or a forbidden closure), and 2 for invalid input, an invalid assessment, an incomplete graph or any other failure. A report of the whole repository lists gaps without failing a pull request that does not move a result.
 
-`check.sh` runs the command on the results assessed by hand in `governance/records/` (the fixtures in `experiments/placement-policy/fixtures/`) and requires the same state for every criterion and the same outcome, and runs negative controls that must each fail for their intended reason: missing evidence, tested where proven is required, refutation, conflict, a scope or revision mismatch, unverified evidence, duplicate identifiers, an unknown claim, stale or unauthorized approvals, unknown schemas and fields, dependency cycles, an incomplete graph, and policies with an empty, duplicated or unsatisfiable destination.
+The `experiments` workflow uploads the evidence of every experiment's check, and its `placement-report` job runs `scripts/placement-collect.py report` on that evidence: it assesses every unit of `governance/units.json` for each of its destinations and checks the dependency closure of every experiment package for each destination with a closure rule. The report (`report.json` and `report.md`, also in the job summary) lists gaps without failing, and the job is not a required check, so a pull request that moves no result is never blocked by it.
+
+`check.sh` runs the command on the results assessed by hand in `governance/records/` (the fixtures in `experiments/placement-policy/fixtures/`) and requires the same state for every criterion and the same outcome, and runs negative controls that must each fail for their intended reason: missing evidence, tested where proven is required, refutation, conflict, a scope or revision mismatch, unverified evidence, duplicate identifiers, an unknown claim, stale or unauthorized approvals, unknown schemas and fields, dependency cycles, an incomplete graph, and policies with an empty, duplicated or unsatisfiable destination. It also runs the collector on the repository, requiring every package to be read completely and the closures of the hand assessments to come out the same, and on small repositories built for each case, with negative controls that must each be caught: a stale manifest, a changed input, an unresolved import, an import of a package not required, an unknown lakefile key, a `lakefile.lean`, a missing `Cargo.lock`, CI evidence from another commit or of a failed check, an axiom outside the allowed set, missing axiom reports or manifests, approvals from an outside author or on another commit, and failures of the collection itself.
