@@ -47,6 +47,10 @@ block-scan = []
 # Builds the binary tile_pattern (src/bin/tile_pattern.rs), which compiles in the Rust function
 # that experiments/tile-pattern generates into its out/ directory; run-tile-pattern.sh runs it.
 tile-pattern = []
+# Builds the binary overflow_policy (src/bin/overflow_policy.rs), which compiles in the Rust
+# functions that experiments/overflow-policy generates into its out/ directory;
+# run-overflow-policy.sh runs it.
+overflow-policy = []
 
 [[bin]]
 name = "rayleigh"
@@ -87,3 +91,7 @@ required-features = ["block-scan"]
 [[bin]]
 name = "tile_pattern"
 required-features = ["tile-pattern"]
+
+[[bin]]
+name = "overflow_policy"
+required-features = ["overflow-policy"]
