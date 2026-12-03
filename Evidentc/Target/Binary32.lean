@@ -528,6 +528,85 @@ theorem ofDecimalWith_eq_of_exact (rnd : Rounding) (hr : KeepsRepresentable rnd)
     (h : ofDecimalExact m e = true) : ofDecimalWith rnd m e = ofDecimal m e :=
   hr _ _ _ h
 
+/-! ## Division by a power of two
+
+Dividing by a power of two `c` is multiplying by its reciprocal `r = 1 / c` when `r` is a
+binary32 value: both operations round the same real number `x / c = x * r`, once. In this model
+the two are given that number as different fractions (`units x * 2^149 / units c` and
+`units x * units r / 2^149`), so the proof (`div_eq_mul_of_isReciprocal`) rests on rounding
+depending only on the value of the fraction (`roundMag_mul_right`). The other cases agree too: a
+NaN `x` gives the model's NaN in both, an infinite `x` the infinity with the sign of
+`x` times that of `c` in both (`r` is finite and not zero), and a zero, subnormal, underflowing
+or overflowing quotient is the same rounding of the same number in both, its sign included.
+
+`isReciprocal c r` asks for both to be normal, of the same sign, with `units c * units r =
+2^298`, which says `c * r = 1` exactly; then both are powers of two (up to the sign), `c` from
+`2^-126` to `2^126`. The same proof would cover `c = ±2^-127`, a subnormal whose reciprocal
+`±2^127` is finite, and `c = ±2^127`, whose reciprocal is that subnormal; both are left out, so
+that the divisor and the reciprocal are normal (WGSL gives its accuracy of `x / y` for normal
+`|y|` up to `2^126` only, and may flush a subnormal to zero). -/
+
+/-- Rounding depends only on the value of the fraction: `(p * a) / (q * a)` rounds as `p / q`. -/
+theorem roundMag_mul_right (p q a : Nat) (ha : 0 < a) :
+    roundMag (p * a) (q * a) = roundMag p q := by
+  unfold roundMag
+  rw [Nat.mul_div_mul_right p q ha]
+  generalize log2 (p / q) - 23 = s
+  dsimp only
+  rw [Nat.mul_right_comm q a, Nat.mul_div_mul_right _ _ ha, Nat.mul_mod_mul_right]
+  generalize q * 2 ^ s = d
+  generalize p % d = r
+  have h1 : d * a < 2 * (r * a) ↔ d < 2 * r := by
+    rw [← Nat.mul_assoc]; exact Nat.mul_lt_mul_right ha
+  have h2 : 2 * (r * a) = d * a ↔ 2 * r = d := by
+    rw [← Nat.mul_assoc]; exact Nat.mul_right_cancel_iff ha
+  simp only [h1, h2]
+
+/-- With `uc * ur = K * K`, the quotient `u * K / uc` and the product `u * ur / K` are the same
+fraction, and round alike. -/
+theorem roundMag_div_eq_mul (u uc ur K : Nat) (hK : 0 < K) (hr : 0 < ur)
+    (h : uc * ur = K * K) : roundMag (u * K) uc = roundMag (u * ur) K := by
+  rw [← roundMag_mul_right (u * K) uc ur hr, h, Nat.mul_right_comm u K ur,
+    roundMag_mul_right _ _ K hK]
+
+/-- `r` is the reciprocal of `c`: both are normal, of the same sign, and `c * r = 1` exactly
+(their magnitudes multiply to `2^298` units squared). -/
+def isReciprocal (c r : BitVec 32) : Bool :=
+  isNormal c && isNormal r && signBit c == signBit r && units c * units r == 2 ^ 149 * 2 ^ 149
+
+theorem isNormal_parts {c : BitVec 32} (h : isNormal c = true) :
+    isNaN c = false ∧ isInf c = false ∧ isZero c = false := by
+  simp only [isNormal, Bool.and_eq_true, bne_iff_ne, ne_eq] at h
+  simp only [isNaN, isInf, isZero, expField] at *
+  refine ⟨by simp [h.2], by simp [h.2], ?_⟩
+  simp only [beq_eq_false_iff_ne, ne_eq]
+  omega
+
+theorem not_isZero_of_isInf {x : BitVec 32} (h : isInf x = true) : isZero x = false := by
+  simp only [isInf, isZero, expField, Bool.and_eq_true, beq_iff_eq] at *
+  simp only [beq_eq_false_iff_ne, ne_eq]
+  omega
+
+/-- **Dividing by a power of two is multiplying by its reciprocal**, bit for bit, with
+round-to-nearest-even, for every `x`: NaN, infinities, zeros of both signs, subnormals, and
+quotients that underflow or overflow included. -/
+theorem div_eq_mul_of_isReciprocal {c r : BitVec 32} (h : isReciprocal c r = true)
+    (x : BitVec 32) : div x c = mul x r := by
+  simp only [isReciprocal, Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨⟨hc, hr⟩, hs⟩, hu⟩ := h
+  obtain ⟨hcn, hci, hcz⟩ := isNormal_parts hc
+  obtain ⟨hrn, hri, -⟩ := isNormal_parts hr
+  have hpos : 0 < units r := by
+    apply Nat.pos_of_ne_zero; intro h0; rw [h0, Nat.mul_zero] at hu
+    exact Nat.pos_iff_ne_zero.mp (Nat.mul_pos (Nat.two_pow_pos 149) (Nat.two_pow_pos 149)) hu.symm
+  simp only [div, divWith, mul, mulWith, hcn, hrn, hci, hri, hcz, Bool.or_false, hs]
+  by_cases hn : isNaN x
+  · simp [hn]
+  · by_cases hi : isInf x
+    · simp [hn, hi, not_isZero_of_isInf hi, isNormal_parts hr]
+    · simp only [hn, hi, Bool.false_eq_true, if_false, ofRat,
+        roundMag_div_eq_mul (units x) _ _ _ (Nat.two_pow_pos 149) hpos hu]
+
 /-! ## Literals that every target accepts -/
 
 /-- The magnitude of the largest finite binary32 value, `(2 - 2^-23) * 2^127`, in units. -/
@@ -733,6 +812,23 @@ private def agreesTrunc (x : BitVec 32) : Bool :=
 -- (`ofU32With_eq_of_exact`, `mulWith_eq_of_exact`). A test, not a proof for every `x`.
 #guard testInputs.all fun x =>
   ofU32Exact (x >>> 8) && mulExact (ofU32 (x >>> 8)) (ofDecimal 59604644775390625 24)
+
+-- Reciprocals: `8` and `0.125`, `2^126` and `2^-126`, `-2` and `-0.5`; not `3` and the nearest
+-- value to `1/3`, not `2^127` (whose reciprocal is subnormal), not `2` and `-0.5`.
+#guard isReciprocal 0x41000000 0x3E000000
+#guard isReciprocal 0x7E800000 0x00800000
+#guard isReciprocal 0xC0000000 0xBF000000
+#guard !isReciprocal 0x40400000 0x3EAAAAAB
+#guard !isReciprocal 0x7F000000 0x00400000
+#guard !isReciprocal 0x40000000 0xBF000000
+-- `div_eq_mul_of_isReciprocal` on the test inputs, for `c` from `2^-126` to `2^126` and its
+-- negation (a test of the theorem, which is the proof for every `x`), with the quotients that
+-- underflow to subnormals or zero and overflow to infinity that these divisors give.
+#guard [0x00800000, 0x3F000000, 0x40000000, 0x41000000, 0x7E800000, 0xC1000000].all fun c =>
+  let r := if signBit c then 0x80000000 + (254 - expField c) * 2 ^ 23
+    else (254 - expField c) * 2 ^ 23
+  isReciprocal c (BitVec.ofNat 32 r) &&
+    testInputs.all fun x => div x c = mul x (BitVec.ofNat 32 r)
 
 end Binary32
 

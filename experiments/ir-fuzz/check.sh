@@ -15,13 +15,18 @@
 # must compile with rustc -D warnings and validate with naga, apart from the allowances listed
 # in compile.py (an unread parameter or loop counter), and every kind must have at least
 # MIN_ACCEPTED accepted programs. Every accepted Ir.Program and Ir.ArrayProgram that the
-# rewrites of Evidentc.Ir.Rewrite (constant folding, shared subexpressions) change, and every
+# rewrites of Evidentc.Ir.Rewrite (constant folding, shared subexpressions) change, every
 # accepted in-place program, Ir.IndexedProgram and Ir.F32IndexedProgram that the rewrites of
-# Evidentc.Ir.IndexedRewrite change, is written once more, rewritten, and must pass the same
-# way. Indexed programs come from two generators counted apart (statements of genIStmts, and
-# loops over runs of loads and stores from genRun); at least MIN_ACCEPTED programs of each of
-# these six kinds (the indexed ones from each generator) must have been rewritten. The run is deterministic: the same seed gives the same
-# programs.
+# Evidentc.Ir.IndexedRewrite change (for Ir.F32IndexedProgram, F32IndexedProgram.rewriteDivPow2:
+# the folding of the indices and the division by a power of two), and every accepted
+# Ir.F32Program that F32Program.rewriteDivPow2 of Evidentc.Ir.F32Rewrite changes (the division
+# by a power of two, then powers as product trees and shared subexpressions), is written once
+# more, rewritten, and must pass the same way. Indexed programs come from two generators
+# counted apart (statements of genIStmts, and loops over runs of loads and stores from
+# genRun); at least MIN_ACCEPTED programs of each of these seven kinds (the indexed ones from
+# each generator) must have been rewritten, and at least MIN_ACCEPTED Ir.F32Program and
+# Ir.F32IndexedProgram each must have had a division by a power of two replaced. The run is
+# deterministic: the same seed gives the same programs.
 #
 # Usage: bash experiments/ir-fuzz/check.sh
 set -euo pipefail
@@ -120,11 +125,18 @@ for c in $counts; do
   [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "a kind has $c accepted programs" >&2; exit 1; }
 done
 
-step "fuzz: at least $MIN_ACCEPTED rewritten programs of each of six kinds, through rustc and naga above"
+step "fuzz: at least $MIN_ACCEPTED rewritten programs of each of seven kinds, through rustc and naga above"
 rewritten=$(sed -n 's/^rewritten: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | tr -d ' ')
-[ "$(echo "$rewritten" | wc -l)" -eq 6 ] || { echo "expected six counts of rewritten programs" >&2; exit 1; }
+[ "$(echo "$rewritten" | wc -l)" -eq 7 ] || { echo "expected seven counts of rewritten programs" >&2; exit 1; }
 for c in $rewritten; do
   [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c programs of a kind were rewritten" >&2; exit 1; }
+done
+
+step "fuzz: at least $MIN_ACCEPTED f32 and f32 indexed programs with a division by a power of two replaced"
+divided=$(sed -n 's/^divided by a power of two: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | tr -d ' ')
+[ "$(echo "$divided" | wc -l)" -eq 2 ] || { echo "expected two counts of divided programs" >&2; exit 1; }
+for c in $divided; do
+  [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c programs of a kind had a division replaced" >&2; exit 1; }
 done
 
 current=""
