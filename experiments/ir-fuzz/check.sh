@@ -144,7 +144,7 @@ for c in $divided; do
   [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c programs of a kind had a division replaced" >&2; exit 1; }
 done
 
-step "fuzz: at least $MIN_ACCEPTED f32 programs rewritten with a rounded reciprocal, and as many with the rounding changed"
+step "fuzz: at least $MIN_ACCEPTED f32 programs changed by rewriteDivRecip (any of its rewrites), and as many with a division replaced by a rounded reciprocal that changes the rounding"
 recip=$(sed -n 's/^divided by a rounded reciprocal: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | tr -d ' ')
 [ "$(echo "$recip" | wc -l)" -eq 2 ] || { echo "expected two counts of programs with a rounded reciprocal" >&2; exit 1; }
 for c in $recip; do
