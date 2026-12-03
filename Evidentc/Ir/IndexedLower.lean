@@ -115,65 +115,65 @@ theorem Ir.iDeclNames_toRust : ∀ ss : List Ir.IStmt,
 mutual
 /-- A checked indexed statement runs in Rust as in the IR, where an access out of range has
 no value in both. -/
-theorem Ir.IStmt.toRust_exec (len : Nat) : ∀ (ctx : Ir.Ctx) (s : Ir.IStmt), s.checked len ctx = true →
+theorem Ir.IStmt.toRust_exec (len : Nat) : ∀ (ctx lets : Ir.Ctx) (s : Ir.IStmt), s.checked len ctx lets = true →
     ∀ st, Rust.IStmt.exec st s.toRust = Ir.IStmt.exec Oob.trap st s
-  | _, .stmt (.decl n e), h, st => by
+  | _, _, .stmt (.decl n e), h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toRust, Rust.IStmt.exec, Ir.IStmt.exec,
       Ir.Stmt.toRust_exec (.decl n e) h.1 st.1]
-  | _, .stmt (.assign n e), h, st => by
+  | _, _, .stmt (.assign n e), h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toRust, Rust.IStmt.exec, Ir.IStmt.exec,
       Ir.Stmt.toRust_exec (.assign n e) h.1 st.1]
-  | _, .stmt (.loop ..), h, _ => by simp [Ir.IStmt.checked] at h
-  | _, .load n e, h, st => by
+  | _, _, .stmt (.loop ..), h, _ => by simp [Ir.IStmt.checked] at h
+  | _, _, .load n e, h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toRust, Rust.IStmt.exec, Ir.IStmt.exec, e.toRust_eval st.1 h.1.1]
-  | _, .store e v, h, st => by
+  | _, _, .store e v, h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toRust, Rust.IStmt.exec, Ir.IStmt.exec, e.toRust_eval st.1 h.1.1,
       v.toRust_eval st.1 h.1.2]
-  | ctx, .loop i n body, h, st => by
+  | ctx, _, .loop i n body, h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true, decide_eq_true_eq] at h
-    have ih := Ir.execIStmts_iStmtsToRust len ((i, n) :: ctx) body h.2
+    have ih := Ir.execIStmts_iStmtsToRust len ((i, n) :: ctx) [] body h.2
     simp only [Ir.IStmt.toRust, Rust.IStmt.exec, Ir.IStmt.exec, if_pos h.1.1.1, ih,
       Ir.execILet_dropScope]
 
 /-- Checked indexed statements, printed as a block (`Ir.iStmtsToRust`), run in Rust as
 `Ir.execILet` runs them. -/
-theorem Ir.execIStmts_iStmtsToRust (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
-    Ir.iStmtsChecked len ctx ss = true →
+theorem Ir.execIStmts_iStmtsToRust (len : Nat) : ∀ (ctx lets : Ir.Ctx) (ss : List Ir.IStmt),
+    Ir.iStmtsChecked len ctx lets ss = true →
     ∀ st, Rust.execIStmts st (Ir.iStmtsToRust ss) = Ir.execILet Oob.trap st ss
-  | _, [], _, _ => rfl
-  | ctx, .stmt (.decl n e) :: ss, h, st => by
+  | _, _, [], _, _ => rfl
+  | ctx, _, .stmt (.decl n e) :: ss, h, st => by
     simp only [Ir.iStmtsChecked, Ir.IStmt.checked, Bool.and_eq_true] at h
-    have ih := Ir.execIStmts_iStmtsToRust len ctx ss h.2
+    have ih := Ir.execIStmts_iStmtsToRust len ctx _ ss h.2
     cases ha : Ir.iAssigned n ss <;>
       simp only [Ir.iStmtsToRust, ha, Rust.execIStmts, Rust.IStmt.exec, Rust.Stmt.exec, Ir.execILet,
         e.toRust_eval st.1 h.1.1, if_true, if_false, Bool.false_eq_true, ih] <;>
       cases Ir.Expr.eval st.1 e <;> rfl
-  | _, .stmt (.loop ..) :: _, h, _ => by simp [Ir.iStmtsChecked, Ir.IStmt.checked] at h
-  | ctx, .stmt (.assign n e) :: ss, h, st | ctx, .load n e :: ss, h, st
-  | ctx, .store n e :: ss, h, st | ctx, .loop n _ e :: ss, h, st => by
+  | _, _, .stmt (.loop ..) :: _, h, _ => by simp [Ir.iStmtsChecked, Ir.IStmt.checked] at h
+  | ctx, _, .stmt (.assign n e) :: ss, h, st | ctx, _, .load n e :: ss, h, st
+  | ctx, _, .store n e :: ss, h, st | ctx, _, .loop n _ e :: ss, h, st => by
     simp only [Ir.iStmtsChecked, Bool.and_eq_true] at h
-    simp only [Ir.iStmtsToRust, Rust.execIStmts, Ir.execILet, Ir.IStmt.toRust_exec len ctx _ h.1 st]
+    simp only [Ir.iStmtsToRust, Rust.execIStmts, Ir.execILet, Ir.IStmt.toRust_exec len ctx _ _ h.1 st]
     cases Ir.IStmt.exec Oob.trap st _ with
     | none => rfl
-    | some st' => exact Ir.execIStmts_iStmtsToRust len ctx ss h.2 st'
+    | some st' => exact Ir.execIStmts_iStmtsToRust len ctx _ ss h.2 st'
 end
 
 /-- Checked indexed statements, each lowered on its own (declarations as `let mut`), run in
 Rust as in the IR. -/
-theorem Ir.execIStmts_toRust (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
-    Ir.iStmtsChecked len ctx ss = true →
+theorem Ir.execIStmts_toRust (len : Nat) : ∀ (ctx lets : Ir.Ctx) (ss : List Ir.IStmt),
+    Ir.iStmtsChecked len ctx lets ss = true →
     ∀ st, Rust.execIStmts st (ss.map Ir.IStmt.toRust) = Ir.execIStmts Oob.trap st ss
-  | _, [], _, _ => rfl
-  | ctx, s :: ss, h, st => by
+  | _, _, [], _, _ => rfl
+  | ctx, _, s :: ss, h, st => by
     simp only [Ir.iStmtsChecked, Bool.and_eq_true] at h
-    simp only [List.map_cons, Rust.execIStmts, Ir.execIStmts, Ir.IStmt.toRust_exec len ctx s h.1 st]
+    simp only [List.map_cons, Rust.execIStmts, Ir.execIStmts, Ir.IStmt.toRust_exec len ctx _ s h.1 st]
     cases Ir.IStmt.exec Oob.trap st s with
     | none => rfl
-    | some st' => exact Ir.execIStmts_toRust len ctx ss h.2 st'
+    | some st' => exact Ir.execIStmts_toRust len ctx _ ss h.2 st'
 
 /-- For every program that passes the check with the array named `state`, and every array
 `s`, the Rust function leaves in `s` the words that the IR program leaves (both `none`
@@ -187,7 +187,7 @@ theorem Ir.IndexedProgram.toRust_run (name state : String) (p : Ir.IndexedProgra
   simp only [Rust.IndexedFnDef.run, Ir.IndexedProgram.run, Ir.IndexedProgram.runWith,
     Ir.IndexedProgram.toRust, Ir.iDeclNames_iStmtsToRust]
   by_cases hs : s.length = p.len
-  · rw [if_pos ⟨hs, hst⟩, if_pos hs, Ir.execIStmts_iStmtsToRust p.len [] p.body hb, Ir.execILet_words]
+  · rw [if_pos ⟨hs, hst⟩, if_pos hs, Ir.execIStmts_iStmtsToRust p.len [] [] p.body hb, Ir.execILet_words]
   · rw [if_neg (fun h' => hs h'.1), if_neg hs]
 
 /-- The checked lowering: refuses a program that is not `Ir.IndexedProgram.stateChecked`. -/
@@ -286,27 +286,27 @@ theorem Ir.iDeclNames_toWgsl : ∀ ss : List Ir.IStmt,
 
 mutual
 /-- A checked indexed statement runs in WGSL as in the IR, for every behavior out of range. -/
-theorem Ir.IStmt.toWgsl_exec (o : Oob) (len : Nat) : ∀ (ctx : Ir.Ctx) (s : Ir.IStmt),
-    s.checked len ctx = true → ∀ st, Wgsl.IStmt.exec o st s.toWgsl = Ir.IStmt.exec o st s
-  | _, .stmt (.decl n e), h, st => by
+theorem Ir.IStmt.toWgsl_exec (o : Oob) (len : Nat) : ∀ (ctx lets : Ir.Ctx) (s : Ir.IStmt),
+    s.checked len ctx lets = true → ∀ st, Wgsl.IStmt.exec o st s.toWgsl = Ir.IStmt.exec o st s
+  | _, _, .stmt (.decl n e), h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.exec, Ir.IStmt.exec,
       Ir.Stmt.toWgsl_exec (.decl n e) h.1 st.1]
-  | _, .stmt (.assign n e), h, st => by
+  | _, _, .stmt (.assign n e), h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.exec, Ir.IStmt.exec,
       Ir.Stmt.toWgsl_exec (.assign n e) h.1 st.1]
-  | _, .stmt (.loop ..), h, _ => by simp [Ir.IStmt.checked] at h
-  | _, .load n e, h, st => by
+  | _, _, .stmt (.loop ..), h, _ => by simp [Ir.IStmt.checked] at h
+  | _, _, .load n e, h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.exec, Ir.IStmt.exec, e.toWgsl_eval st.1 h.1.1]
-  | _, .store e v, h, st => by
+  | _, _, .store e v, h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.exec, Ir.IStmt.exec, e.toWgsl_eval st.1 h.1.1,
       v.toWgsl_eval st.1 h.1.2]
-  | ctx, .loop i n body, h, st => by
+  | ctx, _, .loop i n body, h, st => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
-    have ih := Ir.execIStmts_iStmtsToWgsl o len ((i, n) :: ctx) body h.2
+    have ih := Ir.execIStmts_iStmtsToWgsl o len ((i, n) :: ctx) [] body h.2
     have hc : n < 2 ^ 32 ∧ i ∉ Wgsl.iDeclNames (Ir.iStmtsToWgsl body) := by
       rw [Ir.iDeclNames_iStmtsToWgsl]
       refine ⟨h.1.1.1, fun hm => ?_⟩
@@ -316,39 +316,39 @@ theorem Ir.IStmt.toWgsl_exec (o : Oob) (len : Nat) : ∀ (ctx : Ir.Ctx) (s : Ir.
 
 /-- Checked indexed statements, printed as a block (`Ir.iStmtsToWgsl`), run in WGSL as
 `Ir.execILet` runs them, for every behavior out of range. -/
-theorem Ir.execIStmts_iStmtsToWgsl (o : Oob) (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
-    Ir.iStmtsChecked len ctx ss = true →
+theorem Ir.execIStmts_iStmtsToWgsl (o : Oob) (len : Nat) : ∀ (ctx lets : Ir.Ctx) (ss : List Ir.IStmt),
+    Ir.iStmtsChecked len ctx lets ss = true →
     ∀ st, Wgsl.execIStmts o st (Ir.iStmtsToWgsl ss) = Ir.execILet o st ss
-  | _, [], _, _ => rfl
-  | ctx, .stmt (.decl n e) :: ss, h, st => by
+  | _, _, [], _, _ => rfl
+  | ctx, _, .stmt (.decl n e) :: ss, h, st => by
     simp only [Ir.iStmtsChecked, Ir.IStmt.checked, Bool.and_eq_true] at h
-    have ih := Ir.execIStmts_iStmtsToWgsl o len ctx ss h.2
+    have ih := Ir.execIStmts_iStmtsToWgsl o len ctx _ ss h.2
     cases ha : Ir.iAssigned n ss <;>
       simp only [Ir.iStmtsToWgsl, ha, Wgsl.execIStmts, Wgsl.IStmt.exec, Wgsl.Stmt.exec, Ir.execILet,
         e.toWgsl_eval st.1 h.1.1, if_true, if_false, Bool.false_eq_true, ih] <;>
       cases Ir.Expr.eval st.1 e <;> rfl
-  | _, .stmt (.loop ..) :: _, h, _ => by simp [Ir.iStmtsChecked, Ir.IStmt.checked] at h
-  | ctx, .stmt (.assign n e) :: ss, h, st | ctx, .load n e :: ss, h, st
-  | ctx, .store n e :: ss, h, st | ctx, .loop n _ e :: ss, h, st => by
+  | _, _, .stmt (.loop ..) :: _, h, _ => by simp [Ir.iStmtsChecked, Ir.IStmt.checked] at h
+  | ctx, _, .stmt (.assign n e) :: ss, h, st | ctx, _, .load n e :: ss, h, st
+  | ctx, _, .store n e :: ss, h, st | ctx, _, .loop n _ e :: ss, h, st => by
     simp only [Ir.iStmtsChecked, Bool.and_eq_true] at h
-    simp only [Ir.iStmtsToWgsl, Wgsl.execIStmts, Ir.execILet, Ir.IStmt.toWgsl_exec o len ctx _ h.1 st]
+    simp only [Ir.iStmtsToWgsl, Wgsl.execIStmts, Ir.execILet, Ir.IStmt.toWgsl_exec o len ctx _ _ h.1 st]
     cases Ir.IStmt.exec o st _ with
     | none => rfl
-    | some st' => exact Ir.execIStmts_iStmtsToWgsl o len ctx ss h.2 st'
+    | some st' => exact Ir.execIStmts_iStmtsToWgsl o len ctx _ ss h.2 st'
 end
 
 /-- Checked indexed statements, each lowered on its own (declarations as `var`), run in WGSL
 as in the IR, for every behavior out of range. -/
-theorem Ir.execIStmts_toWgsl (o : Oob) (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
-    Ir.iStmtsChecked len ctx ss = true →
+theorem Ir.execIStmts_toWgsl (o : Oob) (len : Nat) : ∀ (ctx lets : Ir.Ctx) (ss : List Ir.IStmt),
+    Ir.iStmtsChecked len ctx lets ss = true →
     ∀ st, Wgsl.execIStmts o st (ss.map Ir.IStmt.toWgsl) = Ir.execIStmts o st ss
-  | _, [], _, _ => rfl
-  | ctx, s :: ss, h, st => by
+  | _, _, [], _, _ => rfl
+  | ctx, _, s :: ss, h, st => by
     simp only [Ir.iStmtsChecked, Bool.and_eq_true] at h
-    simp only [List.map_cons, Wgsl.execIStmts, Ir.execIStmts, Ir.IStmt.toWgsl_exec o len ctx s h.1 st]
+    simp only [List.map_cons, Wgsl.execIStmts, Ir.execIStmts, Ir.IStmt.toWgsl_exec o len ctx _ s h.1 st]
     cases Ir.IStmt.exec o st s with
     | none => rfl
-    | some st' => exact Ir.execIStmts_toWgsl o len ctx ss h.2 st'
+    | some st' => exact Ir.execIStmts_toWgsl o len ctx _ ss h.2 st'
 
 /-- For every program that passes the check with the array named `state`, every array `s` and
 every behavior `o` of an access out of range, the WGSL function leaves in `s` the words that
@@ -365,64 +365,64 @@ theorem Ir.IndexedProgram.toWgsl_run (name state : String) (p : Ir.IndexedProgra
   simp only [Wgsl.IndexedFnDef.run, Ir.IndexedProgram.runWith, Ir.IndexedProgram.toWgsl,
     Ir.iDeclNames_iStmtsToWgsl]
   by_cases hs : s.length = p.len
-  · rw [if_pos ⟨hs, hpos, hnd, hst⟩, if_pos hs, Ir.execIStmts_iStmtsToWgsl o p.len [] p.body hb,
+  · rw [if_pos ⟨hs, hpos, hnd, hst⟩, if_pos hs, Ir.execIStmts_iStmtsToWgsl o p.len [] [] p.body hb,
       Ir.execILet_words]
   · rw [if_neg (fun h' => hs h'.1), if_neg hs]
 
 mutual
-theorem Ir.IStmt.toWgsl_noConstArith (len : Nat) : ∀ (ctx : Ir.Ctx) (s : Ir.IStmt),
-    s.checked len ctx = true → s.toWgsl.noConstArith = true
-  | _, .stmt (.decl _ e), h => by
+theorem Ir.IStmt.toWgsl_noConstArith (len : Nat) : ∀ (ctx lets : Ir.Ctx) (s : Ir.IStmt),
+    s.checked len ctx lets = true → s.toWgsl.noConstArith = true
+  | _, _, .stmt (.decl _ e), h => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     exact e.toWgsl_noConstArith h.1
-  | _, .stmt (.assign _ e), h => by
+  | _, _, .stmt (.assign _ e), h => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     exact e.toWgsl_noConstArith h.1
-  | _, .stmt (.loop ..), h => by simp [Ir.IStmt.checked] at h
-  | _, .load _ e, h => by
+  | _, _, .stmt (.loop ..), h => by simp [Ir.IStmt.checked] at h
+  | _, _, .load _ e, h => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     exact e.toWgsl_noConstArith h.1.1
-  | _, .store e v, h => by
+  | _, _, .store e v, h => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.noConstArith, e.toWgsl_noConstArith h.1.1,
       v.toWgsl_noConstArith h.1.2, Bool.and_self]
-  | ctx, .loop i n body, h => by
+  | ctx, _, .loop i n body, h => by
     simp only [Ir.IStmt.checked, Bool.and_eq_true] at h
     simp only [Ir.IStmt.toWgsl, Wgsl.IStmt.noConstArith,
-      Ir.iStmtsToWgsl_noConstArith len ((i, n) :: ctx) body h.2]
+      Ir.iStmtsToWgsl_noConstArith len ((i, n) :: ctx) [] body h.2]
 
 /-- In the lowering of a checked block, no `+` or `*` is a const-expression. -/
-theorem Ir.iStmtsToWgsl_noConstArith (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
-    Ir.iStmtsChecked len ctx ss = true → Wgsl.iStmtsNoConstArith (Ir.iStmtsToWgsl ss) = true
-  | _, [], _ => rfl
-  | ctx, .stmt (.decl n e) :: ss, h => by
+theorem Ir.iStmtsToWgsl_noConstArith (len : Nat) : ∀ (ctx lets : Ir.Ctx) (ss : List Ir.IStmt),
+    Ir.iStmtsChecked len ctx lets ss = true → Wgsl.iStmtsNoConstArith (Ir.iStmtsToWgsl ss) = true
+  | _, _, [], _ => rfl
+  | ctx, _, .stmt (.decl n e) :: ss, h => by
     simp only [Ir.iStmtsChecked, Ir.IStmt.checked, Bool.and_eq_true] at h
-    rw [Ir.iStmtsToWgsl, Wgsl.iStmtsNoConstArith, Ir.iStmtsToWgsl_noConstArith len ctx ss h.2,
+    rw [Ir.iStmtsToWgsl, Wgsl.iStmtsNoConstArith, Ir.iStmtsToWgsl_noConstArith len ctx _ ss h.2,
       Bool.and_true]
     split <;> exact e.toWgsl_noConstArith h.1.1
-  | _, .stmt (.loop ..) :: _, h => by simp [Ir.iStmtsChecked, Ir.IStmt.checked] at h
-  | ctx, .stmt (.assign n e) :: ss, h | ctx, .load n e :: ss, h
-  | ctx, .store n e :: ss, h | ctx, .loop n _ e :: ss, h => by
+  | _, _, .stmt (.loop ..) :: _, h => by simp [Ir.iStmtsChecked, Ir.IStmt.checked] at h
+  | ctx, _, .stmt (.assign n e) :: ss, h | ctx, _, .load n e :: ss, h
+  | ctx, _, .store n e :: ss, h | ctx, _, .loop n _ e :: ss, h => by
     simp only [Ir.iStmtsChecked, Bool.and_eq_true] at h
-    simp only [Ir.iStmtsToWgsl, Wgsl.iStmtsNoConstArith, Ir.IStmt.toWgsl_noConstArith len ctx _ h.1,
-      Ir.iStmtsToWgsl_noConstArith len ctx ss h.2, Bool.and_self]
+    simp only [Ir.iStmtsToWgsl, Wgsl.iStmtsNoConstArith, Ir.IStmt.toWgsl_noConstArith len ctx _ _ h.1,
+      Ir.iStmtsToWgsl_noConstArith len ctx _ ss h.2, Bool.and_self]
 end
 
 /-- In the lowering of checked indexed statements, each on its own, no `+` or `*` is a
 const-expression. -/
-theorem Ir.iStmts_toWgsl_noConstArith (len : Nat) : ∀ (ctx : Ir.Ctx) (ss : List Ir.IStmt),
-    Ir.iStmtsChecked len ctx ss = true → Wgsl.iStmtsNoConstArith (ss.map Ir.IStmt.toWgsl) = true
-  | _, [], _ => rfl
-  | ctx, s :: ss, h => by
+theorem Ir.iStmts_toWgsl_noConstArith (len : Nat) : ∀ (ctx lets : Ir.Ctx) (ss : List Ir.IStmt),
+    Ir.iStmtsChecked len ctx lets ss = true → Wgsl.iStmtsNoConstArith (ss.map Ir.IStmt.toWgsl) = true
+  | _, _, [], _ => rfl
+  | ctx, _, s :: ss, h => by
     simp only [Ir.iStmtsChecked, Bool.and_eq_true] at h
-    simp only [List.map_cons, Wgsl.iStmtsNoConstArith, Ir.IStmt.toWgsl_noConstArith len ctx s h.1,
-      Ir.iStmts_toWgsl_noConstArith len ctx ss h.2, Bool.and_self]
+    simp only [List.map_cons, Wgsl.iStmtsNoConstArith, Ir.IStmt.toWgsl_noConstArith len ctx _ s h.1,
+      Ir.iStmts_toWgsl_noConstArith len ctx _ ss h.2, Bool.and_self]
 
 /-- In the WGSL function lowered from a checked program, no `+` or `*` is a const-expression. -/
 theorem Ir.IndexedProgram.toWgsl_noConstArith (name state : String) (p : Ir.IndexedProgram)
     (h : p.checked = true) : (p.toWgsl name state).noConstArith = true := by
   obtain ⟨-, -, hb, -⟩ := Ir.IndexedProgram.checked_parts h
-  exact Ir.iStmtsToWgsl_noConstArith p.len [] p.body hb
+  exact Ir.iStmtsToWgsl_noConstArith p.len [] [] p.body hb
 
 /-- The checked lowering: refuses a program that is not `Ir.IndexedProgram.stateChecked`. -/
 def Ir.IndexedProgram.toWgsl? (name state : String) (p : Ir.IndexedProgram) :

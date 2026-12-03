@@ -50,8 +50,14 @@ shifted down by `2^32` when every such sum wraps exactly once; `a * b` is in
 of the intervals of its two values, where the first value of the clamp
 `select .lt a (.lit m) a f` is in `[0, m)` whatever `a` is (`Expr.guardBound`): the clamp
 bounds an index that has no bound of its own. Other expressions have no interval.
-`Expr.bound_sound` proves it, on every environment in which the counters of `ctx` are bound,
-immutably, to values below their counts (`Holds`).
+`Expr.bound_sound` proves it, on every environment in which the names of `ctx` are bound to
+values below their bounds (`HoldsAny`); the counters are bound immutably (`Holds`).
+
+Within a run, a sequence of declarations, loads and stores of one block, no statement assigns
+a variable, so a declaration keeps its value up to the end of the run: the check records the
+upper end of the interval of its expression, if it has one, as the bound of the declared name
+for the rest of the run (`IStmt.lets`), and an index may read it, as in
+`let k = i + 1; state[k]`. An assignment or a loop ends the run and drops those bounds.
 
 The lower end of the interval is what lets an index go below a value: the IR has no
 subtraction, and `e - k`, for a constant `k`, is the wrapping sum `e + (2^32 - k)`, which is
@@ -73,8 +79,9 @@ and every assignment to a mutable variable in scope, whether or not the statemen
 `IndexedProgram.runWith_eq_run` proves that a checked program has the same result under
 every `Oob`: no access of a checked program is out of range. In particular, whenever `run`
 returns words (and `run` gives an access out of range no value), every access was in range.
-`IStmt.exec_inRange` is the step: the counters stay bound to values below their counts, and
-the array keeps its length.
+`IStmt.exec_inRange` is the step: the counters stay bound to values below their counts, the
+declarations of the run to values below their recorded bounds, and the array keeps its
+length.
 
 This module depends on Lean core only.
 -/
@@ -165,6 +172,18 @@ abbrev Ctx := List (String × Nat)
 def Holds (ctx : Ctx) (env : Env) : Prop :=
   ∀ n c, List.lookup n ctx = some c → ∃ v, env.lookup n = some (false, v) ∧ v.toNat < c
 
+/-- The names of `ctx` are bound in `env`, mutably or not, to values below their bounds: what
+`Expr.bound_sound` needs. The counters satisfy it (`Holds.any`), and so do the declarations
+whose bounds the check records within a run of declarations, loads and stores
+(`IStmt.lets`). -/
+def HoldsAny (ctx : Ctx) (env : Env) : Prop :=
+  ∀ n c, List.lookup n ctx = some c → ∃ mu v, env.lookup n = some (mu, v) ∧ v.toNat < c
+
+theorem Holds.any {ctx : Ctx} {env : Env} (h : Holds ctx env) : HoldsAny ctx env := by
+  intro n c hc
+  obtain ⟨v, hv, hlt⟩ := h n c hc
+  exact ⟨false, v, hv, hlt⟩
+
 /-- The clamp `select .lt a (.lit m) a f`, that is `a` if `a < m` and `f` otherwise: its first
 value, when it is chosen, is below `m`. -/
 def Expr.guardBound : CmpOp → Expr → Expr → Expr → Option Nat
@@ -241,7 +260,7 @@ def Expr.bound (ctx : Ctx) : Expr → Option (Nat × Nat)
 
 /-- Where the counters of `ctx` hold, every value of an expression with an interval is in
 it. -/
-theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : Holds ctx env) :
+theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : HoldsAny ctx env) :
     ∀ (e : Expr) (lo hi : Nat) (v : BitVec 32), e.bound ctx = some (lo, hi) → e.eval env = some v →
       lo ≤ v.toNat ∧ v.toNat < hi
   | .lit w, lo, hi, v, hb, he => by
@@ -253,7 +272,7 @@ theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : Holds ctx env) :
   | .var n, lo, hi, v, hb, he => by
     simp only [Expr.bound, Option.map_eq_some', Prod.mk.injEq] at hb
     obtain ⟨c, hc, rfl, rfl⟩ := hb
-    obtain ⟨w, hw, hlt⟩ := hctx n c hc
+    obtain ⟨_, w, hw, hlt⟩ := hctx n c hc
     simp only [Expr.eval, hw, Option.map_some', Option.some.injEq] at he
     subst he
     exact ⟨Nat.zero_le _, hlt⟩
@@ -358,7 +377,7 @@ def Expr.inBounds (ctx : Ctx) (len : Nat) (e : Expr) : Bool :=
   | none => false
 
 theorem Expr.inBounds_sound {ctx : Ctx} {env : Env} {len : Nat} {e : Expr} {v : BitVec 32}
-    (hctx : Holds ctx env) (h : e.inBounds ctx len = true) (he : e.eval env = some v) :
+    (hctx : HoldsAny ctx env) (h : e.inBounds ctx len = true) (he : e.eval env = some v) :
     v.toNat < len := by
   unfold Expr.inBounds at h
   split at h
@@ -388,26 +407,45 @@ end
 /-- `n` is not a counter in scope. -/
 def Ctx.fresh (ctx : Ctx) (n : String) : Bool := (List.lookup n ctx).isNone
 
+/-- The bounds of the declarations known after the statement, from those known before it
+(`lets`) and the counters in scope (`ctx`). A run is a sequence of declarations, loads and
+stores: none of them assigns a variable, so a declared variable keeps its value up to the end
+of the run, and the interval of its expression (`Expr.bound`, from `lets ++ ctx`), if it has
+one, bounds it there; its upper end is recorded, as for a counter. An assignment or a loop
+ends the run, and with it every recorded bound. This lets an index read a declaration, as
+`let k = i + 1; state[k]`, which the shared subexpressions of `Evidentc.Ir.IndexedRewrite`
+write. -/
+def IStmt.lets (ctx lets : Ctx) : IStmt → Ctx
+  | .stmt (.decl n e) =>
+    match e.bound (lets ++ ctx) with
+    | some (_, hi) => (n, hi) :: lets
+    | none => lets
+  | .load _ _ | .store _ _ => lets
+  | .stmt (.assign ..) | .stmt (.loop ..) | .loop .. => []
+
 mutual
-/-- The statement is checked for an array of `len` words, with the counters `ctx` in scope:
-its expressions are `Expr.checked`, its indices are below `len` (`Expr.inBounds`), what it
-declares or assigns is not a counter in scope, a scalar statement is a declaration or an assignment, and
-a loop has a count below `2^32` and a checked body, in which its counter is in scope and which
-does not declare its counter. -/
-def IStmt.checked (len : Nat) (ctx : Ctx) : IStmt → Bool
-  | .stmt (.decl n e) => e.checked && ctx.fresh n
+/-- The statement is checked for an array of `len` words, with the counters `ctx` in scope and
+the bounds `lets` of the declarations before it in its run (`IStmt.lets`): its expressions are
+`Expr.checked`, its indices are below `len` (`Expr.inBounds`, from `lets ++ ctx`), what it
+declares is neither a counter in scope nor a name of `lets`, what it assigns is not a counter
+in scope, a scalar statement is a declaration or an assignment, and a loop has a count below
+`2^32` and a checked body, in which its counter is in scope, no bound of a declaration is
+known, and which does not declare its counter. -/
+def IStmt.checked (len : Nat) (ctx lets : Ctx) : IStmt → Bool
+  | .stmt (.decl n e) => e.checked && (lets ++ ctx).fresh n
   | .stmt (.assign n e) => e.checked && ctx.fresh n
   | .stmt (.loop ..) => false
-  | .load n e => e.checked && e.inBounds ctx len && ctx.fresh n
-  | .store e v => e.checked && v.checked && e.inBounds ctx len
+  | .load n e => e.checked && e.inBounds (lets ++ ctx) len && (lets ++ ctx).fresh n
+  | .store e v => e.checked && v.checked && e.inBounds (lets ++ ctx) len
   | .loop i n body =>
     decide (n < 2 ^ 32) && ctx.fresh i && !(iDeclNames body).contains i &&
-      iStmtsChecked len ((i, n) :: ctx) body
+      iStmtsChecked len ((i, n) :: ctx) [] body
 
-/-- Every statement is `IStmt.checked`, with the same counters in scope. -/
-def iStmtsChecked (len : Nat) (ctx : Ctx) : List IStmt → Bool
+/-- Every statement is `IStmt.checked`, with the same counters in scope, and the bounds of the
+declarations before it in its run (`IStmt.lets`). -/
+def iStmtsChecked (len : Nat) (ctx lets : Ctx) : List IStmt → Bool
   | [] => true
-  | s :: ss => s.checked len ctx && iStmtsChecked len ctx ss
+  | s :: ss => s.checked len ctx lets && iStmtsChecked len ctx (s.lets ctx lets) ss
 end
 
 mutual
@@ -507,7 +545,7 @@ rejects a second declaration of a name in a function's scope, and a declared nam
 predeclared identifier could shadow `select`, which a printed expression may name; the rule
 rejects the whole list (see `Evidentc.Target.WgslPredeclared`). -/
 def IndexedProgram.checked (p : IndexedProgram) : Bool :=
-  decide (0 < p.len) && decide (p.len < 2 ^ 32) && iStmtsChecked p.len [] p.body &&
+  decide (0 < p.len) && decide (p.len < 2 ^ 32) && iStmtsChecked p.len [] [] p.body &&
     decide (iDeclNames p.body).Nodup && (iDeclNames p.body).all Target.validName && p.valuesRead &&
     iInScope [] [] p.body
 
@@ -530,7 +568,7 @@ def IndexedProgram.uncheckedMessage : String :=
   "statement never runs"
 
 theorem IndexedProgram.checked_parts {p : IndexedProgram} (h : p.checked = true) :
-    0 < p.len ∧ p.len < 2 ^ 32 ∧ iStmtsChecked p.len [] p.body = true ∧
+    0 < p.len ∧ p.len < 2 ^ 32 ∧ iStmtsChecked p.len [] [] p.body = true ∧
       (iDeclNames p.body).Nodup := by
   simp only [IndexedProgram.checked, Bool.and_eq_true, decide_eq_true_eq] at h
   exact ⟨h.1.1.1.1.1.1, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2⟩
@@ -783,28 +821,95 @@ theorem forRange_congr_inv {α : Type} (step step' : Nat → α → Option α) (
       obtain ⟨h1, h2⟩ := h n (Nat.lt_succ_self n) c (hP c hm)
       exact ⟨h1, h2⟩
 
-/-- The invariant of a checked program: the counters in scope hold, and the array has `len`
-words. -/
-def Inv (len : Nat) (ctx : Ctx) (st : Env × List (BitVec 32)) : Prop :=
-  Holds ctx st.1 ∧ st.2.length = len
+/-- `List.lookup` in an appended list: the first list first. (Lean core v4.19.0 has no such
+lemma for `List.lookup`.) -/
+theorem lookup_append (n : String) : ∀ (l₁ l₂ : Ctx),
+    List.lookup n (l₁ ++ l₂) = (List.lookup n l₁).or (List.lookup n l₂)
+  | [], _ => rfl
+  | (m, c) :: l₁, l₂ => by
+    simp only [List.cons_append, List.lookup]
+    split
+    · rfl
+    · exact lookup_append n l₁ l₂
+
+theorem Ctx.fresh_append {l₁ l₂ : Ctx} {n : String} (h : (l₁ ++ l₂).fresh n = true) :
+    l₁.fresh n = true ∧ l₂.fresh n = true := by
+  simp only [Ctx.fresh, lookup_append, Option.isNone_iff_eq_none] at h ⊢
+  cases h₁ : List.lookup n l₁ with
+  | none => rw [h₁] at h; exact ⟨rfl, h⟩
+  | some _ => rw [h₁] at h; cases h
+
+theorem HoldsAny.append {lets ctx : Ctx} {env : Env} (hl : HoldsAny lets env) (hc : Holds ctx env) :
+    HoldsAny (lets ++ ctx) env := by
+  intro n c h
+  rw [lookup_append] at h
+  cases h₁ : List.lookup n lets with
+  | none => rw [h₁] at h; exact hc.any n c h
+  | some c' =>
+    rw [h₁] at h
+    exact Option.some.inj h ▸ hl n c' h₁
+
+theorem HoldsAny.nil (env : Env) : HoldsAny [] env := fun _ _ h => by simp at h
+
+/-- A binding of a name that `l` does not bound keeps `HoldsAny l`. -/
+theorem HoldsAny.cons_fresh {l : Ctx} {env : Env} (h : HoldsAny l env) {n : String}
+    (hn : l.fresh n = true) (mu : Bool) (v : BitVec 32) : HoldsAny l ((n, mu, v) :: env) := by
+  intro m c hc
+  have hne : n ≠ m := by
+    intro he
+    subst he
+    simp [Ctx.fresh, hc] at hn
+  obtain ⟨mu', w, hw, hlt⟩ := h m c hc
+  exact ⟨mu', w, by simp [Env.lookup, hne, hw], hlt⟩
+
+/-- A binding of `n` to a value below `c` gives `n` the bound `c`. -/
+theorem HoldsAny.cons_bound {l : Ctx} {env : Env} (h : HoldsAny l env) {n : String} {c : Nat}
+    (mu : Bool) {v : BitVec 32} (hv : v.toNat < c) : HoldsAny ((n, c) :: l) ((n, mu, v) :: env) := by
+  intro m c' hc
+  by_cases hm : n = m
+  · subst hm
+    simp only [List.lookup, beq_self_eq_true, Option.some.injEq] at hc
+    subst hc
+    exact ⟨mu, v, by simp [Env.lookup], hv⟩
+  · have hc' : List.lookup m l = some c' := by
+      rw [List.lookup, beq_false_of_ne (Ne.symm hm)] at hc
+      exact hc
+    obtain ⟨mu', w, hw, hlt⟩ := h m c' hc'
+    exact ⟨mu', w, by simp [Env.lookup, hm, hw], hlt⟩
+
+/-- The invariant of a checked program: the counters in scope hold, the array has `len`
+words, and the declarations of the run hold their recorded bounds (`IStmt.lets`). -/
+def Inv (len : Nat) (ctx lets : Ctx) (st : Env × List (BitVec 32)) : Prop :=
+  Holds ctx st.1 ∧ st.2.length = len ∧ HoldsAny lets st.1
+
+theorem Inv.drop {len : Nat} {ctx lets : Ctx} {st : Env × List (BitVec 32)} (h : Inv len ctx lets st) :
+    Inv len ctx [] st := ⟨h.1, h.2.1, HoldsAny.nil _⟩
 
 mutual
-/-- A checked statement, run where the counters in scope hold and the array has `len` words,
-does the same under every two behaviors out of range (none of its accesses is out of
-range), and keeps the invariant. -/
+/-- A checked statement, run where the counters in scope hold, the array has `len` words and
+the declarations of the run hold their bounds, does the same under every two behaviors out of
+range (none of its accesses is out of range), and keeps the invariant, with the bounds known
+after it. -/
 theorem IStmt.exec_inRange (o o' : Oob) (len : Nat) :
-    ∀ (ctx : Ctx) (s : IStmt), s.checked len ctx = true → ∀ st, Inv len ctx st →
-      s.exec o st = s.exec o' st ∧ ∀ r, s.exec o st = some r → Inv len ctx r
-  | ctx, .stmt (.decl n e), h, st, hi => by
+    ∀ (ctx lets : Ctx) (s : IStmt), s.checked len ctx lets = true → ∀ st, Inv len ctx lets st →
+      s.exec o st = s.exec o' st ∧ ∀ r, s.exec o st = some r → Inv len ctx (s.lets ctx lets) r
+  | ctx, lets, .stmt (.decl n e), h, st, hi => by
     simp only [IStmt.checked, Bool.and_eq_true] at h
+    have hf := Ctx.fresh_append h.2
     refine ⟨rfl, fun r hr => ?_⟩
     simp only [IStmt.exec, Option.map_eq_some'] at hr
     obtain ⟨env', h1, rfl⟩ := hr
     simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
       Option.some.injEq] at h1
-    obtain ⟨v, -, rfl⟩ := h1
-    exact ⟨hi.1.cons h.2 true v, hi.2⟩
-  | ctx, .stmt (.assign n e), _, st, hi => by
+    obtain ⟨v, hv, rfl⟩ := h1
+    refine ⟨hi.1.cons hf.2 true v, hi.2.1, ?_⟩
+    simp only [IStmt.lets]
+    split
+    · next lo hb₁ hb =>
+      exact hi.2.2.cons_bound true
+        (Expr.bound_sound _ _ (hi.2.2.append hi.1) e lo hb₁ v hb hv).2
+    · exact hi.2.2.cons_fresh hf.1 true v
+  | ctx, lets, .stmt (.assign n e), _, st, hi => by
     refine ⟨rfl, fun r hr => ?_⟩
     simp only [IStmt.exec, Option.map_eq_some'] at hr
     obtain ⟨env', h1, rfl⟩ := hr
@@ -816,29 +921,30 @@ theorem IStmt.exec_inRange (o o' : Oob) (len : Nat) :
     | true =>
       simp only [if_true, Option.bind_eq_some, Option.pure_def, Option.some.injEq] at h1
       obtain ⟨w, -, rfl⟩ := h1
-      exact ⟨hi.1.of_same (Env.Same.set st.1 n w old hl), hi.2⟩
-  | _, .stmt (.loop ..), h, _, _ => by simp [IStmt.checked] at h
-  | ctx, .load n e, h, st, hi => by
+      exact ⟨hi.1.of_same (Env.Same.set st.1 n w old hl), hi.2.1, HoldsAny.nil _⟩
+  | _, _, .stmt (.loop ..), h, _, _ => by simp [IStmt.checked] at h
+  | ctx, lets, .load n e, h, st, hi => by
     simp only [IStmt.checked, Bool.and_eq_true] at h
+    have hf := Ctx.fresh_append h.2
     have heq : (IStmt.load n e).exec o st = (IStmt.load n e).exec o' st := by
       simp only [IStmt.exec]
       cases he : e.eval st.1 with
       | none => rfl
       | some k =>
-        have hk := Expr.inBounds_sound hi.1 h.1.2 he
+        have hk := Expr.inBounds_sound (hi.2.2.append hi.1) h.1.2 he
         simp only [Option.bind_eq_bind, Option.some_bind]
-        rw [Oob.load_of_lt o o' (hi.2 ▸ hk)]
+        rw [Oob.load_of_lt o o' (hi.2.1 ▸ hk)]
     refine ⟨heq, fun r hr => ?_⟩
     simp only [IStmt.exec, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
       Option.some.injEq] at hr
     obtain ⟨_, _, v, _, rfl⟩ := hr
-    exact ⟨hi.1.cons h.2 false v, hi.2⟩
-  | ctx, .store e x, h, st, hi => by
+    exact ⟨hi.1.cons hf.2 false v, hi.2.1, hi.2.2.cons_fresh hf.1 false v⟩
+  | ctx, lets, .store e x, h, st, hi => by
     simp only [IStmt.checked, Bool.and_eq_true] at h
     cases he : e.eval st.1 with
     | none => simp [IStmt.exec, he]
     | some k =>
-      have hk := hi.2 ▸ Expr.inBounds_sound hi.1 h.2 he
+      have hk := hi.2.1 ▸ Expr.inBounds_sound (hi.2.2.append hi.1) h.2 he
       refine ⟨?_, fun r hr => ?_⟩
       · simp only [IStmt.exec, he, Option.bind_eq_bind, Option.some_bind]
         cases x.eval st.1 with
@@ -849,32 +955,34 @@ theorem IStmt.exec_inRange (o o' : Oob) (len : Nat) :
         obtain ⟨v, _, a, ha, rfl⟩ := hr
         rw [Oob.store_eq o hk, Option.some.injEq] at ha
         subst ha
-        exact ⟨hi.1, by simp [hi.2]⟩
-  | ctx, .loop i n body, h, st, hi => by
+        exact ⟨hi.1, by simp [hi.2.1], hi.2.2⟩
+  | ctx, lets, .loop i n body, h, st, hi => by
     simp only [IStmt.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨⟨⟨hn, hfresh⟩, -⟩, hb⟩ := h
     rw [IStmt.exec_loop, IStmt.exec_loop]
-    apply forRange_congr_inv _ _ (Inv len ctx) n _ st hi
+    apply forRange_congr_inv _ _ (Inv len ctx []) n _ st hi.drop
     intro k hk a ha
-    have hbody := execIStmts_inRange o o' len ((i, n) :: ctx) body hb
-      ((i, false, BitVec.ofNat 32 k) :: a.1, a.2) ⟨ha.1.counter hk hn, ha.2⟩
+    have hbody := execIStmts_inRange o o' len ((i, n) :: ctx) [] body hb
+      ((i, false, BitVec.ofNat 32 k) :: a.1, a.2) ⟨ha.1.counter hk hn, ha.2.1, HoldsAny.nil _⟩
     refine ⟨by simp only [iLoopIter, hbody.1], fun b hab => ?_⟩
     simp only [iLoopIter, Option.map_eq_some'] at hab
     obtain ⟨r', hr', rfl⟩ := hab
     have hs := Env.Ext.dropScope (execIStmts_ext o body _ r' hr')
-    exact ⟨ha.1.of_same hs, (hbody.2 r' hr').2⟩
+    exact ⟨ha.1.of_same hs, (hbody.2 r' hr').2.1, HoldsAny.nil _⟩
 
 theorem execIStmts_inRange (o o' : Oob) (len : Nat) :
-    ∀ (ctx : Ctx) (ss : List IStmt), iStmtsChecked len ctx ss = true → ∀ st, Inv len ctx st →
-      execIStmts o st ss = execIStmts o' st ss ∧ ∀ r, execIStmts o st ss = some r → Inv len ctx r
-  | _, [], _, st, hi => ⟨rfl, fun r hr => by simp only [execIStmts, Option.some.injEq] at hr; exact hr ▸ hi⟩
-  | ctx, s :: ss, h, st, hi => by
+    ∀ (ctx lets : Ctx) (ss : List IStmt), iStmtsChecked len ctx lets ss = true → ∀ st,
+      Inv len ctx lets st →
+      execIStmts o st ss = execIStmts o' st ss ∧ ∀ r, execIStmts o st ss = some r → Inv len ctx [] r
+  | _, _, [], _, st, hi =>
+    ⟨rfl, fun r hr => by simp only [execIStmts, Option.some.injEq] at hr; exact hr ▸ hi.drop⟩
+  | ctx, lets, s :: ss, h, st, hi => by
     simp only [iStmtsChecked, Bool.and_eq_true] at h
-    obtain ⟨h1, h2⟩ := IStmt.exec_inRange o o' len ctx s h.1 st hi
+    obtain ⟨h1, h2⟩ := IStmt.exec_inRange o o' len ctx lets s h.1 st hi
     simp only [execIStmts, Option.bind_eq_bind, ← h1]
     cases hs : s.exec o st with
     | none => exact ⟨rfl, fun r hr => by cases hr⟩
-    | some st' => exact execIStmts_inRange o o' len ctx ss h.2 st' (h2 st' hs)
+    | some st' => exact execIStmts_inRange o o' len ctx _ ss h.2 st' (h2 st' hs)
 end
 
 /-- A checked program has the same result under every behavior out of range: none of its
@@ -886,8 +994,8 @@ theorem IndexedProgram.runWith_eq_run (o : Oob) (p : IndexedProgram) (h : p.chec
   simp only [IndexedProgram.run, IndexedProgram.runWith]
   split
   · next hs =>
-    rw [(execIStmts_inRange o Oob.trap p.len [] p.body hb ([], s)
-      ⟨fun n c hc => by simp at hc, hs⟩).1]
+    rw [(execIStmts_inRange o Oob.trap p.len [] [] p.body hb ([], s)
+      ⟨fun n c hc => by simp at hc, hs, HoldsAny.nil _⟩).1]
   · rfl
 
 /-- The array of a checked program keeps its length. -/
@@ -899,8 +1007,8 @@ theorem IndexedProgram.length_run (p : IndexedProgram) (h : p.checked = true)
   · next hs =>
     simp only [Option.map_eq_some'] at hr
     obtain ⟨st, hst, rfl⟩ := hr
-    exact ((execIStmts_inRange Oob.trap Oob.trap p.len [] p.body hb ([], s)
-      ⟨fun n c hc => by simp at hc, hs⟩).2 st hst).2
+    exact ((execIStmts_inRange Oob.trap Oob.trap p.len [] [] p.body hb ([], s)
+      ⟨fun n c hc => by simp at hc, hs, HoldsAny.nil _⟩).2 st hst).2.1
   · cases hr
 
 /-! ## Examples -/

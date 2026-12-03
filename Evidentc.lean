@@ -28,6 +28,7 @@ import Evidentc.Ir.F32Indexed
 import Evidentc.Ir.F32IndexedLower
 import Evidentc.Ir.Rewrite
 import Evidentc.Ir.F32Rewrite
+import Evidentc.Ir.IndexedRewrite
 import Evidentc.Ir.U64
 import Evidentc.Ir.Exp
 import Evidentc.Wesl.Package
@@ -129,6 +130,13 @@ final public name is chosen). It holds what generators share regardless of their
   `Ir.F32Program.rewrite_eval`), composed with the checked lowerings
   (`Ir.F32Program.rewrite_toRust?_eval`, `Ir.F32Program.rewrite_toWgsl?_eval`); no rewrite
   that changes the rounding;
+* `Evidentc.Ir.IndexedRewrite`: the same constant folding and shared subexpressions for
+  indexed programs (`Ir.IndexedProgram.rewrite`: sharing within a run of declarations, loads
+  and stores, which never merges loads, proven to leave the same words under every behavior
+  out of range, `Ir.IndexedProgram.rewrite_runWith`), the folding of the indices of `f32`
+  indexed programs (`Ir.F32IndexedProgram.rewrite_runWith`), and the rewrite of a state update
+  lowered in place (`Ir.ArrayProgram.rewriteInPlace_eval`), each kept only where the program
+  passes the check of its lowering, and composed with the checked lowerings;
 * `Evidentc.Ir.U64`: `u64` values as pairs of `u32` words, a modelling pattern rather than a
   type of the IR (the reasons are in the module): IR expressions for `^`, wrapping `+` with
   carry, wrapping `*` (the upper word of a 32-bit product from 16-bit halves, as WGSL has no
@@ -142,7 +150,8 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Ir.Indexed`: indexed programs (`Ir.IndexedProgram`), which update one array of
   words in place with `load` and `store` at index expressions, and loops over them; every index
   of a checked program is proven within the length of the array, from an interval computed
-  from the loop bounds, whose lower end lets an index go below a value, as `c - 1` for
+  from the loop bounds (and from the declarations before it in its run of declarations, loads
+  and stores), whose lower end lets an index go below a value, as `c - 1` for
   `c ≥ 1` (`Ir.Expr.bound_sound`), so the result does not depend on what an access out of
   range would do (`Ir.IndexedProgram.runWith_eq_run`);
 * `Evidentc.Ir.IndexedLower`: their lowerings to Rust and WGSL, proven to leave the same words

@@ -15,9 +15,12 @@
 # must compile with rustc -D warnings and validate with naga, apart from the allowances listed
 # in compile.py (an unread parameter or loop counter), and every kind must have at least
 # MIN_ACCEPTED accepted programs. Every accepted Ir.Program and Ir.ArrayProgram that the
-# rewrites of Evidentc.Ir.Rewrite (constant folding, shared subexpressions) change is written
-# once more, rewritten, and must pass the same way; at least MIN_ACCEPTED of each must have been
-# rewritten. The run is deterministic: the same seed gives the same
+# rewrites of Evidentc.Ir.Rewrite (constant folding, shared subexpressions) change, and every
+# accepted in-place program, Ir.IndexedProgram and Ir.F32IndexedProgram that the rewrites of
+# Evidentc.Ir.IndexedRewrite change, is written once more, rewritten, and must pass the same
+# way. Indexed programs come from two generators counted apart (statements of genIStmts, and
+# loops over runs of loads and stores from genRun); at least MIN_ACCEPTED programs of each of
+# these six kinds (the indexed ones from each generator) must have been rewritten. The run is deterministic: the same seed gives the same
 # programs.
 #
 # Usage: bash experiments/ir-fuzz/check.sh
@@ -112,14 +115,14 @@ python3 compile.py check out/fuzz
 
 step "fuzz: at least $MIN_ACCEPTED accepted programs of every kind"
 counts=$(sed -n 's/^accepted: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | tr -d ' ')
-[ "$(echo "$counts" | wc -l)" -eq 6 ] || { echo "expected six counts" >&2; exit 1; }
+[ "$(echo "$counts" | wc -l)" -eq 7 ] || { echo "expected seven counts" >&2; exit 1; }
 for c in $counts; do
   [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "a kind has $c accepted programs" >&2; exit 1; }
 done
 
-step "fuzz: at least $MIN_ACCEPTED rewritten programs and arrays, through rustc and naga above"
+step "fuzz: at least $MIN_ACCEPTED rewritten programs of each of six kinds, through rustc and naga above"
 rewritten=$(sed -n 's/^rewritten: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | tr -d ' ')
-[ "$(echo "$rewritten" | wc -l)" -eq 2 ] || { echo "expected two counts of rewritten programs" >&2; exit 1; }
+[ "$(echo "$rewritten" | wc -l)" -eq 6 ] || { echo "expected six counts of rewritten programs" >&2; exit 1; }
 for c in $rewritten; do
   [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c programs of a kind were rewritten" >&2; exit 1; }
 done

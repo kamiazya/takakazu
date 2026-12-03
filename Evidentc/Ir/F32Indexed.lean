@@ -291,7 +291,7 @@ theorem FIStmt.exec_inRange (o o' : OobOf F) (len : Nat) (ws : List Bool) :
       cases he : e.eval st.1 with
       | none => rfl
       | some k =>
-        have hk := Expr.inBounds_sound hi.1 h.1.2 he
+        have hk := Expr.inBounds_sound hi.1.any h.1.2 he
         simp only [Option.bind_eq_bind, Option.some_bind]
         cases ha : st.2.2[a]? with
         | none => rfl
@@ -309,7 +309,7 @@ theorem FIStmt.exec_inRange (o o' : OobOf F) (len : Nat) (ws : List Bool) :
     cases he : e.eval st.1 with
     | none => simp [FIStmt.exec, he]
     | some k =>
-      have hk := Expr.inBounds_sound hi.1 h.1.1.2 he
+      have hk := Expr.inBounds_sound hi.1.any h.1.1.2 he
       refine ⟨?_, fun r hr => ?_⟩
       · simp only [FIStmt.exec, he, Option.bind_eq_bind, Option.some_bind]
         cases x.evalWith ops st.1 st.2.1 with

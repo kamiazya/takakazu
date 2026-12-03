@@ -7,7 +7,8 @@ of the evidentc library produce from the straight-line program `HeatGrid.program
 (`heat_step`) and from the indexed program `HeatGrid.loopProgram P`, a loop over the cells
 (`heat_advance`), where `P` is `HeatGrid.defaultParams` unless options change it. Test vectors are computed from the
 reference `HeatGrid.next`. `heat_step` is lowered after the rewrites of
-`Evidentc.Ir.ArrayProgram.rewrite`, which the member `rewrites` of the manifest records. The manifest lists the claims about the generated code for `P`;
+`Evidentc.Ir.ArrayProgram.rewrite`, and `heat_advance` after those of
+`Evidentc.Ir.IndexedProgram.rewrite`, which the member `rewrites` of the manifest records. The manifest lists the claims about the generated code for `P`;
 it has no layer fingerprints. `cost` prints the static cost of the emitted functions
 (`Evidentc.Cost`), the member `cost` of the manifest, which check.sh compares with the
 committed `cost-held.json` and `cost-reflecting.json`.
@@ -75,6 +76,10 @@ example := @Evidentc.Ir.ArrayProgram.rewrite_eval
 example := @Evidentc.Ir.ArrayProgram.rewrite_checked
 example := @Evidentc.Ir.ArrayProgram.rewrite_toRust?_eval
 example := @Evidentc.Ir.ArrayProgram.rewrite_toWgsl?_eval
+example := @Evidentc.Ir.IndexedProgram.rewrite_runWith
+example := @Evidentc.Ir.IndexedProgram.rewrite_stateChecked
+example := @Evidentc.Ir.IndexedProgram.rewrite_toRust?_run
+example := @Evidentc.Ir.IndexedProgram.rewrite_toWgsl?_run
 example := @Evidentc.Ir.ArrayProgram.toRust?_eval
 example := @Evidentc.Ir.ArrayProgram.toWgsl?_eval
 example := @Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith
@@ -135,12 +140,12 @@ def claims (P : Params) : List Claim :=
   ⟨"loop_matches_model", .proven, "HeatGrid.loopProgram_run, HeatGrid.loopProgram_eq_program",
     s!"the indexed program HeatGrid.loopProgram P, a loop over the interior cells that reads cells i + 1 and i + 2 and writes cell i + 1, with the boundary rule {P.boundary.text} written as accesses at constant indices, leaves the {P.n} cells of HeatGrid.next P u in every array u of {P.n} u32 cells, for every P with 1 ≤ n < 2^32; and for n ≤ {maxCells} it agrees with the unrolled program HeatGrid.program P on every list of words"⟩,
   ⟨"indices_in_range", .proven, "Evidentc.Ir.IndexedProgram.runWith_eq_run, Evidentc.Ir.Expr.bound_sound, Evidentc.Ir.IndexedProgram.toRust?_run, Evidentc.Ir.IndexedProgram.toWgsl?_run",
-    "every index of heat_advance is below the length of the array: the checked lowering bounds each index from the loop count (the counter i is below n - 2, so i + 1 and i + 2 are below n) or as a constant below n, and refuses the program otherwise. The result is the same under every behavior of an access out of range, so the Rust function never panics on an index, and the WGSL function never makes an out-of-bounds access, whatever outcome of one WGSL would allow"⟩,
+    "every index of heat_advance is below the length of the array: the checked lowering bounds each index from the loop count (the counter i is below n - 2, so i + 1 and i + 2 are below n; i + 1 is computed once into a declaration, whose bound the check records for the rest of its run of declarations, loads and stores) or as a constant below n, and refuses the program otherwise. The result is the same under every behavior of an access out of range, so the Rust function never panics on an index, and the WGSL function never makes an out-of-bounds access, whatever outcome of one WGSL would allow"⟩,
   stabilityClaim P,
   ⟨"stability_condition_needed", .proven, "HeatGrid.violating_example (decide)",
     "with 8 cells, held ends, p = 9 and s = 4 (2p = 18 > 16), the state with 1 at cell 3 and 0 elsewhere becomes 0x0FFFFFFF at cell 3 after one step: without the side condition, the maximum principle fails even for cells far below 2^(32 - s). Only this step size is proven to fail; for others the claim stability records what the generator found"⟩,
-  ⟨"rewrites_keep_value", .proven, "Evidentc.Ir.ArrayProgram.rewrite_eval, Evidentc.Ir.ArrayProgram.rewrite_checked, HeatGrid.default_rewrites_checked",
-    "heat_step is lowered from HeatGrid.program P after the rewrites of Evidentc.Ir.ArrayProgram.rewrite (constant folding, and shared subexpressions computed once by a declaration), listed in the member rewrites of this manifest; the rewritten program returns the words of HeatGrid.program P on every list of arguments in BitVec 32, and is checked whenever HeatGrid.program P is. heat_advance is lowered from HeatGrid.loopProgram P without rewrites"⟩,
+  ⟨"rewrites_keep_value", .proven, "Evidentc.Ir.ArrayProgram.rewrite_eval, Evidentc.Ir.ArrayProgram.rewrite_checked, Evidentc.Ir.IndexedProgram.rewrite_runWith, Evidentc.Ir.IndexedProgram.rewrite_stateChecked, HeatGrid.default_rewrites_checked",
+    "heat_step is lowered from HeatGrid.program P after the rewrites of Evidentc.Ir.ArrayProgram.rewrite (constant folding, and shared subexpressions computed once by a declaration), and heat_advance from HeatGrid.loopProgram P after those of Evidentc.Ir.IndexedProgram.rewrite (constant folding, and shared subexpressions within a run of declarations, loads and stores, which never merges loads), both listed in the member rewrites of this manifest; the rewritten straight-line program returns the words of HeatGrid.program P on every list of arguments in BitVec 32, and is checked whenever HeatGrid.program P is; the rewritten indexed program leaves the words of HeatGrid.loopProgram P in every array, under every behavior of an access out of range, and passes the check of the indexed lowerings whenever HeatGrid.loopProgram P does"⟩,
   ⟨"rust_lowering_exact", .proven, "Evidentc.Ir.ArrayProgram.toRust?_eval, Evidentc.Ir.IndexedProgram.toRust?_run",
     "whenever the checked lowerings succeed, the Rust function that returns [u32; N] returns the words the rewritten straight-line program returns on every list of arguments, and the Rust function that updates &mut [u32; N] leaves in the array the words the indexed program leaves, on every array; the generator refuses a program whose rewritten form fails the checks"⟩,
   ⟨"wgsl_lowering_exact", .proven, "Evidentc.Ir.ArrayProgram.toWgsl?_eval, Evidentc.Ir.IndexedProgram.toWgsl?_run, Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith, Evidentc.Ir.IndexedProgram.toWgsl?_noConstArith",
@@ -165,7 +170,7 @@ def claims (P : Params) : List Claim :=
     s!"HeatGrid.next evaluated by compiled Lean equals the Python implementation on the {(vectorStates P).length} states of `generate vectors`"⟩,
   testedOr ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors`",
     s!"the compiled Rust heat_step and heat_advance equal the reference on the {(vectorStates P).length} states of `generate vectors`"⟩,
-  testedOr ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-heat.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/heat.json (run of 2026-12-02): the emitted WGSL heat_step and heat_advance on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the first shift amount of the WGSL changed from 8 to 7 fails, and one with the right-neighbour index i + 2 of the loop of heat_advance changed to i + 1 fails for heat_advance only",
+  testedOr ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-heat.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/heat.json (run of 2026-12-03): the emitted WGSL heat_step and heat_advance on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the first shift amount of the WGSL changed from 8 to 7 fails, and one with the right-neighbour index i + 2 of the loop of heat_advance changed to i + 1 fails for heat_advance only",
     s!"bitwise: on the {(vectorStates P).length} states of `generate vectors`, 1048576 states of splitmix64 words and 1048576 states of splitmix64 words shifted right by s, every output word of both functions was equal to the CPU (0 mismatched words), with held and with reflecting ends. Says nothing about other inputs, drivers or GPU hardware"⟩,
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL functions compute on other drivers or on GPU hardware are not tested"⟩
@@ -247,10 +252,14 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"parameters outside the model: need 1 ≤ n ≤ {maxCells} and s < 32 ({P.describe})"
     return 2
   let (prog, log) := (program P).rewrite
-  let rewrites := Ir.Log.manifestMember 1 [(stepFnName, log)]
+  let (iprog, ilog) := (loopProgram P).rewrite stateName
+  let rewrites := Json.objectLines 1 [
+    ("note", Json.str ("for heat_step, " ++ Ir.Log.note ++ "; for heat_advance, " ++
+      Ir.IndexedProgram.rewriteNote)),
+    (stepFnName, log.json), (advanceFnName, ilog.json)]
   let lowered : Except String _ := do
-    pure (← prog.toRust? stepFnName, ← (loopProgram P).toRust? advanceFnName stateName,
-      ← prog.toWgsl? stepFnName, ← (loopProgram P).toWgsl? advanceFnName stateName)
+    pure (← prog.toRust? stepFnName, ← iprog.toRust? advanceFnName stateName,
+      ← prog.toWgsl? stepFnName, ← iprog.toWgsl? advanceFnName stateName)
   let (rStep, rAdv, wStep, wAdv) ← match lowered with
     | .ok r => pure r
     | .error e => IO.eprintln s!"the checked lowering refused the program: {e}"; return 1

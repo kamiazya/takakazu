@@ -3,6 +3,7 @@ import Evidentc.Ir.WgslLower
 import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32IndexedLower
 import Evidentc.Ir.Rewrite
+import Evidentc.Ir.IndexedRewrite
 
 /-!
 # A fuzz of the checked lowerings
@@ -21,8 +22,9 @@ frequent too.
 
 Usage: `fuzz OUT_DIR COUNT SEED` writes the files of `COUNT` rounds (one program of each kind
 per round) to `OUT_DIR` and prints how many programs of each kind the checks accepted, and how
-many accepted `Ir.Program`s and `Ir.ArrayProgram`s the rewrites of `Evidentc.Ir.Rewrite`
-changed (each written once more, rewritten).
+many accepted programs the rewrites changed (each written once more, rewritten):
+`Ir.Program`s and `Ir.ArrayProgram`s (`Evidentc.Ir.Rewrite`), and in-place programs,
+`Ir.IndexedProgram`s and `Ir.F32IndexedProgram`s (`Evidentc.Ir.IndexedRewrite`).
 `fuzz --teeth OUT_DIR` writes programs that the checks reject, printed without the check, which
 rustc and naga must reject.
 -/
@@ -194,9 +196,11 @@ def genF32 : G F32Program := do
   let r := if us.isEmpty then r else .add r (.ofU32 (xorAll us))
   return ⟨ps, body, decls, r⟩
 
-/-- An index into an array of `len` words: a constant, a counter, a remainder or a clamp. -/
+/-- An index into an array of `len` words: a constant, a counter, a counter plus `1` (which
+repeats within a run, for the shared subexpressions of `Evidentc.Ir.IndexedRewrite`), a
+remainder, or a clamp, sometimes of a comparison of literals (which constant folding folds). -/
 def genIdx (len : Nat) (ctrs vars : List String) : G Expr := do
-  let k := (← next) % 4
+  let k := (← next) % 7
   let r ← next
   let cv ← nameFrom ctrs
   let a ← genExpr vars 1
@@ -205,6 +209,9 @@ def genIdx (len : Nat) (ctrs vars : List String) : G Expr := do
   | 0 => .lit (BitVec.ofNat 32 (r % len))
   | 1 => if ctrs.isEmpty then .lit 0 else .var cv
   | 2 => .rem a (.lit (BitVec.ofNat 32 len))
+  | 3 | 4 => if ctrs.isEmpty then .lit 0 else .add (.var cv) (.lit 1)
+  | 5 => .select .lt (.xor (.lit (BitVec.ofNat 32 (r % 7))) (.lit 3)) b (.lit 0)
+    (.lit (BitVec.ofNat 32 (len - 1)))
   | _ => .select .lt a b (.lit 0) (.lit (BitVec.ofNat 32 (len - 1)))
 
 partial def genIStmts (len : Nat) (ctrs vars muts : List String) : Nat → Nat → G (List IStmt)
@@ -227,10 +234,31 @@ partial def genIStmts (len : Nat) (ctrs vars muts : List String) : Nat → Nat �
       | _ => (vars, muts)
     return s :: (← genIStmts len ctrs vars' muts' n d)
 
+/-- `n` loads and stores at the indices `i + d`, `d` below `3`, ending with a store of the xor
+of the loaded values: a run in which indices repeat, for the shared subexpressions of
+`Evidentc.Ir.IndexedRewrite` (whose bounds the check then records for the rest of the run). -/
+def genRun (loaded : List String) : Nat → G (List IStmt)
+  | 0 => do return [.store (.add (.var "i") (.lit (BitVec.ofNat 32 ((← next) % 3)))) (xorAll loaded)]
+  | n + 1 => do
+    let idx : Expr := .add (.var "i") (.lit (BitVec.ofNat 32 ((← next) % 3)))
+    if ← chance 50 then
+      let m ← pick declPool
+      return .load m idx :: (← genRun (m :: loaded) n)
+    else
+      return .store idx (← genExpr loaded 1) :: (← genRun loaded n)
+
+/-- An indexed program of statements from `genIStmts`. -/
 def genIndexed : G IndexedProgram := do
   let len := (← next) % 4 + 1
   let body ← genIStmts len [] [] [] ((← next) % 5 + 1) 2
   return ⟨len, body⟩
+
+/-- An indexed program that is one loop whose body is a run of `genRun`. Generated in every
+round besides `genIndexed`, and counted apart, so that it does not thin the other stream. -/
+def genRunIndexed : G IndexedProgram := do
+  let len := (← next) % 4 + 1
+  let count := (← next) % len
+  return ⟨len, [.loop "i" count (← genRun [] ((← next) % 4 + 1))]⟩
 
 partial def genFIStmts (len : Nat) (ctrs fs : List String) : Nat → Nat → G (List FIStmt)
   | 0, _ => return []
@@ -248,12 +276,16 @@ partial def genFIStmts (len : Nat) (ctrs fs : List String) : Nat → Nat → G (
     return s :: (← genFIStmts len ctrs fs' n d)
 
 /-- An `f32` indexed program over a read-only `src` and a writable `dst`; the last two
-statements read `src` and write `dst`, so that both parameters are read. -/
+statements read `src` and write `dst`, so that both parameters are read. Half the time, the
+index `0` of the last load is written as a `select` of literals, which constant folding folds
+(`Evidentc.Ir.IndexedRewrite`). -/
 def genF32Indexed : G F32IndexedProgram := do
   let len := (← next) % 4 + 1
   let body ← genFIStmts len [] [] ((← next) % 5 + 1) 2
+  let zero : Expr :=
+    if ← chance 50 then .select .lt (.xor (.lit 1) (.lit 3)) (.lit 1) (.lit 0) (.lit 0) else .lit 0
   return ⟨len, [("src", false), ("dst", true)],
-    body ++ [.load "zz" 0 (.lit 0), .store 1 (.lit 0) (.var "zz")]⟩
+    body ++ [.load "zz" 0 zero, .store 1 (.lit 0) (.var "zz")]⟩
 
 /-- Write `text` to `dir/name.ext`. -/
 def emit (dir name ext text : String) : IO Unit :=
@@ -263,13 +295,17 @@ def emit (dir name ext text : String) : IO Unit :=
 For an accepted `Ir.Program` or `Ir.ArrayProgram` that the rewrites of `Evidentc.Ir.Rewrite`
 change, also write the lowering of the rewritten program (`rw_prog_*`, `rw_arr_*`), and count
 it; the rewritten program must be checked (`Ir.Program.rewrite_checked`,
-`Ir.ArrayProgram.rewrite_checked`). -/
+`Ir.ArrayProgram.rewrite_checked`). The same for the rewrites of `Evidentc.Ir.IndexedRewrite`
+of an accepted in-place program (`rw_inpl_*`, which must pass `inPlaceChecked`), indexed
+program (`rw_idx_*`, and `rw_ridx_*` for the runs of `genRunIndexed`, which must pass
+`stateChecked`; it is changed when the record of the rewrite is not empty) and `f32` indexed program (`rw_fidx_*`, which must be checked). -/
 def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := do
   let p ← genProgram
   let q ← genArray
   let f ← genF32
   let ip ← genIndexed
   let fp ← genF32Indexed
+  let rp ← genRunIndexed
   return do
     let mut counts := counts
     if p.checked then
@@ -296,6 +332,13 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
       counts := counts.modify 2 (· + 1)
       emit out s!"inpl_{k}" "rs" (q.toRustInPlace s!"inpl_{k}" "state").print
       emit out s!"inpl_{k}" "wgsl" (q.toWgslInPlace s!"inpl_{k}" "state").print
+      let r := (q.rewriteInPlace "state").1
+      if r != q then
+        unless r.inPlaceChecked "state" do
+          throw (IO.userError s!"the in-place rewrite of inpl_{k} does not pass inPlaceChecked")
+        counts := counts.modify 8 (· + 1)
+        emit out s!"rw_inpl_{k}" "rs" (r.toRustInPlace s!"rw_inpl_{k}" "state").print
+        emit out s!"rw_inpl_{k}" "wgsl" (r.toWgslInPlace s!"rw_inpl_{k}" "state").print
     if f.checked then
       counts := counts.modify 3 (· + 1)
       emit out s!"f32_{k}" "rs" (f.toRust s!"f32_{k}").print
@@ -304,10 +347,34 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
       counts := counts.modify 4 (· + 1)
       emit out s!"idx_{k}" "rs" (ip.toRust s!"idx_{k}" "state").print
       emit out s!"idx_{k}" "wgsl" (ip.toWgsl s!"idx_{k}" "state").print
+      let (r, log) := ip.rewrite "state"
+      if log != {} then
+        unless r.stateChecked "state" do
+          throw (IO.userError s!"the rewrite of idx_{k} does not pass stateChecked")
+        counts := counts.modify 9 (· + 1)
+        emit out s!"rw_idx_{k}" "rs" (r.toRust s!"rw_idx_{k}" "state").print
+        emit out s!"rw_idx_{k}" "wgsl" (r.toWgsl s!"rw_idx_{k}" "state").print
+    if rp.stateChecked "state" then
+      counts := counts.modify 11 (· + 1)
+      emit out s!"ridx_{k}" "rs" (rp.toRust s!"ridx_{k}" "state").print
+      emit out s!"ridx_{k}" "wgsl" (rp.toWgsl s!"ridx_{k}" "state").print
+      let (r, log) := rp.rewrite "state"
+      if log != {} then
+        unless r.stateChecked "state" do
+          throw (IO.userError s!"the rewrite of ridx_{k} does not pass stateChecked")
+        counts := counts.modify 12 (· + 1)
+        emit out s!"rw_ridx_{k}" "rs" (r.toRust s!"rw_ridx_{k}" "state").print
+        emit out s!"rw_ridx_{k}" "wgsl" (r.toWgsl s!"rw_ridx_{k}" "state").print
     if fp.checked then
       counts := counts.modify 5 (· + 1)
       emit out s!"fidx_{k}" "rs" (fp.toRust s!"fidx_{k}").print
       emit out s!"fidx_{k}" "wgsl" (fp.toWgsl s!"fidx_{k}").print
+      let (r, log) := fp.rewrite
+      if log != {} then
+        unless r.checked do throw (IO.userError s!"the rewrite of fidx_{k} is not checked")
+        counts := counts.modify 10 (· + 1)
+        emit out s!"rw_fidx_{k}" "rs" (r.toRust s!"rw_fidx_{k}").print
+        emit out s!"rw_fidx_{k}" "wgsl" (r.toWgsl s!"rw_fidx_{k}").print
     return counts
 
 /-- Programs that the checks reject for scope alone, each with a statement in a loop of count
@@ -343,13 +410,15 @@ def main (args : List String) : IO UInt32 := do
     let (some count, some seed) := (count.toNat?, seed.toNat?)
       | IO.eprintln "COUNT and SEED must be natural numbers"; return 2
     let mut state := seed
-    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0]
+    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     for k in [0:count] do
       let (act, s) := (round out k counts).run state
       counts ← act
       state := s
     IO.println s!"accepted: program {counts[0]!}, array {counts[1]!}, in place {counts[2]!}, \
-      f32 {counts[3]!}, indexed {counts[4]!}, f32 indexed {counts[5]!}"
-    IO.println s!"rewritten: program {counts[6]!}, array {counts[7]!}"
+      f32 {counts[3]!}, indexed {counts[4]!}, f32 indexed {counts[5]!}, \
+      indexed runs {counts[11]!}"
+    IO.println s!"rewritten: program {counts[6]!}, array {counts[7]!}, in place {counts[8]!}, \
+      indexed {counts[9]!}, f32 indexed {counts[10]!}, indexed runs {counts[12]!}"
     return 0
   | _ => IO.eprintln "usage: fuzz OUT_DIR COUNT SEED | fuzz --teeth OUT_DIR"; return 2
