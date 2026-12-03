@@ -40,7 +40,7 @@ A backslash that escapes the next byte, as in JSON strings, fits the same shape 
 - a computation along runs of backslashes that carries from bit to bit, for example an addition of masks whose carry runs along each run, as in simdjson (Langdale and Lemire, "Parsing Gigabytes of JSON per Second", 2019);
 - a second state bit, set when the first byte of the next block is escaped.
 
-The quote mask with the escaped quotes removed then goes through the step here unchanged. The per-block summary would map each of the two values of the incoming escape bit to a flip of the quote state and an outgoing escape bit. Functions under composition are still a monoid, but no longer the `xor` of one bit. This rule is not generated or proven here.
+When the escape acts only on quotes, as in JSON strings, the quote mask with the escaped quotes removed then goes through the step here unchanged. In formats where a backslash also escapes a separator or a line break, even outside quotes (Python's `csv` with an `escapechar`, or `\t` in some TSV variants), the separator and line-break masks need the escaped positions removed as well. The per-block summary would map each of the two values of the incoming escape bit to a flip of the quote state and an outgoing escape bit. Functions under composition are still a monoid, but no longer the `xor` of one bit. This rule is not generated or proven here.
 
 ## The program
 

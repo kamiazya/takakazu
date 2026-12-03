@@ -113,7 +113,9 @@ theorem scanBlocks_eq {n : Nat} (bs : List (Block n)) (s : Bool) :
     simp only [fold, List.foldr_nil, List.foldr_cons, act_false, act_combine]
 
 /-- A binary tree, the shape in which a list of summaries is combined: each node combines the
-results of its two subtrees, the left one first. -/
+results of its two subtrees, the left one first. It is the free magma on `α` (mathlib's
+`FreeMagma`, with `Tree.reduce` as `FreeMagma.lift`), defined here to keep the experiment free
+of mathlib. -/
 inductive Tree (α : Type) where
   | leaf (a : α)
   | node (l r : Tree α)
@@ -139,7 +141,9 @@ theorem Tree.reduce_eq {α : Type} (f : α → Bool) (t : Tree α) :
 /-- The sequential scan in terms of any grouping: for every tree whose leaves are the blocks,
 the outgoing state is the incoming state acted on by the tree's combination of their summaries;
 and for every block `j` and every tree whose leaves are the blocks before `j`, scan `j` is the
-block scanned from the incoming state acted on by that tree's combination. -/
+block scanned from the incoming state acted on by that tree's combination. A tree has at
+least one leaf, so the second part says nothing for `j = 0`; `scanBlocks_eq` covers that block
+(it is scanned from `s`). -/
 theorem scanBlocks_tree {n : Nat} (bs : List (Block n)) (s : Bool) :
     (∀ t : Tree (Block n), t.leaves = bs → (scanBlocks bs s).2 = act (t.reduce Block.summary) s) ∧
       ∀ (j : Nat) (hj : j < bs.length) (t : Tree (Block n)), t.leaves = bs.take j →
