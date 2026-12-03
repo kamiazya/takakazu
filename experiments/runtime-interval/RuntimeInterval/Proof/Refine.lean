@@ -10,7 +10,7 @@ function `f` (`Incl f F`):
   enclosure contains `f x`;
 * `refine_met_width`: if the outcome is `Refined.met`, every returned enclosure is empty or has
   finite endpoints with `hi - lo ≤ w` (as real numbers);
-* `refine_unmet_budget`: if the outcome is `Refined.unmet`, pieces wider than `w` remain and the
+* `refine_unmet_budget`: if the outcome is `Refined.unmet`, unexamined pieces remain and the
   whole budget was used: `unmet` reports a resource limit, not a width.
 
 `quad_incl` and `runge_incl` prove that the two example functions of `RuntimeInterval.Defs` are
@@ -204,8 +204,8 @@ theorem refine_met_width {F : Ival → Ival} {lo hi w : BitVec 32} {budget : ℕ
     obtain ⟨ha, hb, -, hab⟩ := widthOk_spec hpw
     exact Or.inr ⟨a, b, rfl, ha, hb, hab⟩
 
-/-- **`unmet` reports a used-up budget**: if refinement reports `unmet`, pieces wider than the
-request remain and the worklist examined all `budget` pieces it was allowed. -/
+/-- **`unmet` reports a used-up budget**: if refinement reports `unmet`, pieces not yet examined
+remain (they may already meet the width) and the worklist examined all `budget` pieces it was allowed. -/
 theorem refine_unmet_budget {F : Ival → Ival} {lo hi w : BitVec 32} {budget : ℕ}
     {d pd : List Piece} (h : refine F lo hi w budget = .unmet d pd) :
     pd ≠ [] ∧ (refineLoop F w budget [⟨lo, hi, F (.range lo hi)⟩] []).2.2 = 0 := by

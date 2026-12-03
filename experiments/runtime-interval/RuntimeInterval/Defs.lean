@@ -30,7 +30,9 @@ The lower bound of a result is the least of the lower bounds of its corners, eac
 rounding toward `-∞` (`minLo`); its upper bound is computed as the negation of the lower bound of
 the negated operation (`-(x · y) = x · (-y)`), so that one rounding function, `down`, carries
 every proof. Since `down` and `up` are symmetric (`-down(-t) = up(t)`), these are the bits of
-rounding the upper corners toward `+∞`. A corner with a zero and an infinity, which IEEE 754
+rounding the upper corners toward `+∞` at the level of the rounding function (that the
+operations commute with negation is not proven; the upper bounds are proven sound either way).
+A corner with a zero and an infinity, which IEEE 754
 makes a NaN, is `0` here: the members of an interval are real numbers, so a product with a
 member `0` is `0`.
 
@@ -48,7 +50,7 @@ value and is not enclosed.
 with `x ∈ X → f x ∈ F X`), bisecting the box until every piece's enclosure has width at most
 `w`, or until a budget of examined pieces is used up. It returns `Refined.met` with pieces
 whose widths are proven to be at most `w`, or `Refined.unmet` with the pieces examined and the
-ones still too wide, all of whose enclosures are sound.
+ones not yet examined, all of whose enclosures are sound.
 -/
 
 namespace RuntimeInterval

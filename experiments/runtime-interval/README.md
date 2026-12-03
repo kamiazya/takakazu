@@ -15,7 +15,7 @@ The shared library's binary32 model (`Evidentc.Binary32`) defines every operatio
 `Ival.range lo hi` is the set of real numbers `x` with `lo ≤ x ≤ hi`, where `lo = -∞` or `hi = +∞` leaves it unbounded; `Ival.empty` is the empty set. A range with a NaN endpoint, `lo = +∞`, `hi = -∞` or `lo > hi` has no members, and every operation replaces it by `empty` first. Results write zero endpoints as `+0`.
 
 - The lower bound of a result is the least of the lower bounds of its corners (`a + c` for a sum, the four products `a·c`, `a·d`, `b·c`, `b·d` for a product), each rounded toward `-∞`. A corner that IEEE 754 makes a NaN, `0 · ∞`, is `0`: members are real numbers, so a product with the member `0` is `0`. A NaN corner of a quotient (`∞ / ∞`) counts as `-∞`.
-- The upper bound is the negation of the lower bound of the negated operation (`x · y = -(x · (-y))`). Since `up(t) = -down(-t)` (`RuntimeInterval.up_eq_neg_down`), these are the bits of rounding the upper corners toward `+∞`, and one rounding function carries every proof.
+- The upper bound is the negation of the lower bound of the negated operation (`x · y = -(x · (-y))`). Since `up(t) = -down(-t)` (`RuntimeInterval.up_eq_neg_down`), rounding the upper corners toward `+∞` gives the same bits at the level of the rounding function; that `addWith`, `mulWith` and `divWith` commute with negation is not proven. The upper bounds are proven sound by the `*_sound` theorems either way, and one rounding function carries every proof.
 
 ### Division when the divisor contains zero
 
@@ -33,7 +33,7 @@ The theorem covers every member `y ≠ 0` of `Y`; `x / 0` has no real value and 
 
 ### Refinement
 
-`refine F lo hi w budget` encloses a function on the box `[lo, hi]` with an inclusion function `F` (an interval function with `x ∈ X → f x ∈ F X`). It keeps a worklist of pieces, each with its enclosure: a piece whose enclosure has width at most `w` (exactly, compared in units of `2^-149`) is done; any other is split at its midpoint into two pieces, each evaluated by `F`. Each examined piece costs one unit of the budget. The outcome is `met` with every piece, or `unmet` with the pieces done and the pieces still too wide, when the budget is used up. Both outcomes cover the box with sound enclosures; only `met` claims a width.
+`refine F lo hi w budget` encloses a function on the box `[lo, hi]` with an inclusion function `F` (an interval function with `x ∈ X → f x ∈ F X`). It keeps a worklist of pieces, each with its enclosure: a piece whose enclosure has width at most `w` (exactly, compared in units of `2^-149`) is done; any other is split at its midpoint into two pieces, each evaluated by `F`. Each examined piece costs one unit of the budget. The outcome is `met` with every piece, or `unmet` with the pieces done and the pieces not yet examined, when the budget is used up (a piece not yet examined may already meet the width). Both outcomes cover the box with sound enclosures; only `met` claims a width.
 
 Two inclusion functions are examples: `quad X = X · (1 - X)` for `x · (1 - x)` (`X` occurs twice, so a wide box overestimates) and `runge X = hull(1 / (1 + X · X))` for `1 / (1 + x²)` (on a box around `0`, `X · X` contains negative numbers, so the divisor contains `0` and the enclosure is a half-line until the box is split).
 
