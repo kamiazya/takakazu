@@ -26,11 +26,11 @@ leaf a chunk accumulated on its own, gives the accumulator of the whole list
   `S = 0`, `-0` when there is at least one input and every input is `-0`, else `+0`
   (the empty sum is `+0`).
 
-The zero sign is the one that a sequential sum in round-to-nearest-even gives in every order:
-a sum of `-0` and `-0` is `-0`, every other exact zero sum is `+0`, and a nonzero partial sum
-never rounds to zero, so the sequential sum is `-0` exactly when every input is `-0`. For two
-inputs the policy is IEEE 754 addition as modelled by `Evidentc.Binary32.add`
-(`reproSum_pair`).
+The zero sign is chosen to be the one that a sequential sum in round-to-nearest-even gives in
+every order: a sum of `-0` and `-0` is `-0`, every other exact zero sum is `+0`, and a nonzero
+partial sum never rounds to zero, so the sequential sum of finite values is `-0` exactly when
+every input is `-0`. That argument is not proven here for more than two inputs; for two inputs
+the policy is IEEE 754 addition as modelled by `Evidentc.Binary32.add` (`reproSum_pair`).
 
 This module depends on Lean core and the shared evidentc library only.
 -/

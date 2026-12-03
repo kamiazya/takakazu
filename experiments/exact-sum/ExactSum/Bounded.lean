@@ -23,7 +23,24 @@ flags of `Acc`.
   round bit and the sticky bit (`roundBits`); for at most `2^42` inputs it is `reproSum`
   (`Bounded.round_ofList`, `Tree.reduceBounded_perm`). Beyond the capacity the words wrap:
   `2^43` copies of the largest finite value give a negative result where the policy is `+∞`
-  (`overflow_beyond_capacity`).
+  (`overflow_beyond_capacity`). `2^42` suffices; it is not the largest count that cannot wrap
+(about `2^42 + 2^18`), and nothing is proven between `2^42` and `2^43`.
+
+## Searched before writing
+
+Lean core v4.19.0 (`Init/Data/BitVec`) has two's complement on fixed widths: `BitVec.ofInt`,
+`BitVec.toInt`, `BitVec.toInt_ofInt` (`Int.bmod`) and `BitVec.toInt_eq_toNat_cond`. The sum
+modulo `2^320` and its signed reading are those: `encode i` is `(BitVec.ofInt 320 i).toNat`
+(`encode_eq_ofInt`), and `decode` of ten 32-bit words is `BitVec.toInt` of their value
+(`decode_eq_toInt`). The accumulator is still kept as a list of 32-bit words with its own
+carry chain (`addCarry`, `addWords`), because that is the state and the addition of the Rust
+and WGSL prototypes, word by word; Lean core states `BitVec` addition on the whole width, not
+on words. A search of Lean core and Std (v4.19.0) for a multi-word (limb) natural number with
+a carry chain found none: `BitVec.carry` and `BitVec.adc` (`Init/Data/BitVec/Bitblast.lean`)
+are the carry of one bit, for bit-blasting, not of a word; `Nat.toDigits` gives digits as
+characters; `BitVec.extractLsb'` takes one slice of a `BitVec`. `val`, `toWords` and
+`addCarry` follow core's naming. mathlib is not used (see the module documentation of
+`Evidentc.Binary32` for why the shared library avoids it).
 
 This module depends on Lean core and the shared evidentc library only.
 -/
@@ -219,6 +236,22 @@ theorem decode_encode (i : Int) (h1 : -(half : Int) ≤ i) (h2 : i < half) :
   · rw [Int.emod_eq_of_lt (by omega) (by omega)] at hc
     rw [if_pos (by omega)]
     omega
+
+/-- The two's complement encoding is Lean core's `BitVec.ofInt 320`. -/
+theorem encode_eq_ofInt (i : Int) : encode i = (BitVec.ofInt 320 i).toNat := by
+  rw [BitVec.toNat_ofInt, encode, show 2 * half = 2 ^ 320 by rw [half]]
+
+/-- Ten 32-bit words read in two's complement are Lean core's `BitVec.toInt` of their value
+as a `BitVec 320`. -/
+theorem decode_eq_toInt (ws : List Nat) (hw : Words ws) (hl : ws.length = limbCount) :
+    decode ws = (BitVec.ofNat 320 (val ws)).toInt := by
+  have hv := val_lt ws hw
+  rw [hl, modulus_eq] at hv
+  have h320 : (2 : Nat) ^ 320 = 2 * half := by rw [half]
+  rw [BitVec.toInt_eq_toNat_cond, BitVec.toNat_ofNat, h320, Nat.mod_eq_of_lt hv, decode]
+  by_cases h : val ws < half
+  · rw [if_pos h, if_pos (by omega)]
+  · rw [if_neg h, if_neg (by omega)]
 
 /-! ## The bounded accumulator -/
 

@@ -14,6 +14,8 @@ import ExactSum
 #print axioms ExactSum.val_addWords
 #print axioms ExactSum.addWords_toWords
 #print axioms ExactSum.Bounded.ofAcc_add
+#print axioms ExactSum.encode_eq_ofInt
+#print axioms ExactSum.decode_eq_toInt
 #print axioms ExactSum.Bounded.ofList_eq
 #print axioms ExactSum.Bounded.ofList_perm
 #print axioms ExactSum.units_lt

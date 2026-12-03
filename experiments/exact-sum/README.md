@@ -10,7 +10,7 @@ The Lean package `ExactSum` depends on Lean core and the shared evidentc library
 
 Every finite binary32 value is an integer multiple of `2^-149`, the smallest subnormal (`Evidentc.Binary32.units`), and its magnitude is below `2^277` such units (`ExactSum.units_lt`). The exact sum of `n` finite values is therefore an integer below `n · 2^277` in magnitude. The accumulator holds:
 
-- the exact sum, as ten 32-bit words, least significant first, in two's complement modulo `2^320`. For at most `2^42` inputs the sum lies in `[-2^319, 2^319)`, so the words hold it exactly;
+- the exact sum, as ten 32-bit words, least significant first, in two's complement modulo `2^320`. For at most `2^42` inputs the sum lies in `[-2^319, 2^319)`, so the words hold it exactly. `2^42` is a bound that suffices, not the largest one: since the largest finite value is `(2^24 - 1) · 2^253` units, no list of up to about `2^42 + 2^18` inputs can leave that range, and the theorems use the rounder `2^42`;
 - five flags: a NaN was seen, `+∞` was seen, `-∞` was seen, some input was seen, some input was not `-0`.
 
 One input is added by placing its 24-bit significand at its exponent (a shift across at most two words) and adding or subtracting it with a carry or borrow chain. Two accumulators are merged by adding the words with a carry chain and or-ing the flags. Merging is associative and commutative, with the empty accumulator as identity, so a thread can accumulate any subset of the inputs in any order, and workgroups and the grid can merge the partial accumulators along any tree. The sum is rounded to `f32` once, at the end, from the bits: the significand is the 24 bits below the leading one, the round bit the next one, and the sticky bit says whether any lower bit is set.
@@ -25,7 +25,7 @@ One input is added by placing its 24-bit significand at its exponent (a shift ac
 | otherwise (`S = 0`), at least one input and every input `-0` | `-0` |
 | otherwise (`S = 0`), including the empty list | `+0` |
 
-The zero sign is the one that a sequential sum in round-to-nearest-even gives in every order: `-0 + -0` is `-0`, every other exact zero sum is `+0`, and binary32 addition never rounds a nonzero sum to zero. On two inputs the policy is IEEE 754 addition as the shared library models it (`ExactSum.reproSum_pair`). The empty sum is `+0`, a choice: IEEE 754 does not define a sum of no values, and `-0` (the identity of IEEE addition) would also be consistent. A NaN result is always `0x7FC00000`; the sign and payload of NaN inputs are not propagated.
+The zero sign is chosen to be the one that a sequential sum in round-to-nearest-even gives in every order: `-0 + -0` is `-0`, every other exact zero sum is `+0`, and binary32 addition never rounds a nonzero sum to zero, so a sequential sum of finite values is `-0` exactly when every input is `-0`. That argument is not a theorem here: only the case of two inputs is proven, where the policy is IEEE 754 addition as the shared library models it (`ExactSum.reproSum_pair`). The empty sum is `+0`, a choice: IEEE 754 does not define a sum of no values, and `-0` (the identity of IEEE addition) would also be consistent. A NaN result is always `0x7FC00000`; the sign and payload of NaN inputs are not propagated.
 
 The GPU prototype reads and writes `f32` values as their `u32` bit patterns and uses only integer arithmetic, so WGSL's latitude for floating point (rounding either way, flushing subnormals) does not affect it. Code that reads the result as an `f32` on a GPU may still flush a subnormal result to zero.
 
@@ -43,9 +43,9 @@ The GPU prototype reads and writes `f32` values as their `u32` bit patterns and 
 | `ExactSum.roundBits_eq` | rounding an integer with the round bit and the sticky bit is `Evidentc.Binary32.roundMag p 1` |
 | `ExactSum.val_addWords`, `ExactSum.addWords_toWords` | adding lists of 32-bit words with a carry chain, the last carry dropped, adds their values modulo `2^(32 n)` |
 | `ExactSum.Bounded.ofAcc_add`, `Bounded.ofList_eq`, `Bounded.ofList_perm` | the ten-word accumulator of a list is the image of the exact one, for any number of inputs, and so does not depend on the order |
-| `ExactSum.units_lt`, `ExactSum.capacity` | a finite value has fewer than `2^277` units; for at most `2^42` inputs the ten words, read in two's complement, are the exact sum |
+| `ExactSum.units_lt`, `ExactSum.capacity` | a finite value has fewer than `2^277` units; for at most `2^42` inputs (a sufficient bound, not the largest) the ten words, read in two's complement, are the exact sum |
 | `ExactSum.Bounded.round_ofList`, `ExactSum.Tree.reduceBounded_perm` | for at most `2^42` inputs the ten-word accumulator, reduced along any tree and rounded from its bits, is the policy |
-| `ExactSum.overflow_beyond_capacity` | the bound is needed: `2^43` copies of the largest finite value wrap the words and round to `-∞`, where the policy is `+∞` |
+| `ExactSum.overflow_beyond_capacity` | a bound is needed: `2^43` copies of the largest finite value wrap the words and round to `-∞`, where the policy is `+∞`. Between `2^42` and `2^43` nothing is proven either way |
 | `ExactSum.ties_order_dependent`, `cancellation_order_dependent`, `overflow_order_dependent` | the sequential binary32 sum gives different bits for `2^24 + 1 + 1`, `2^100 + 1 - 2^100` and `max + max - max` than for a permutation of each, where the policy gives one result |
 
 `check.sh` prints the axioms of these theorems: `propext`, `Classical.choice` and `Quot.sound` only. The concrete statements are decided by the kernel (`decide +kernel`), not by `native_decide`.
@@ -65,6 +65,10 @@ The manifest (`lake exe generate manifest`) lists the claims with their status. 
 
 Adding one input costs a shift and up to two carry or borrow chains over at most ten words; merging two accumulators costs ten additions with carry; the rounding runs once. No speed is measured here.
 
+## Searched before writing
+
+Lean core v4.19.0 already has two's complement on a fixed width (`BitVec.ofInt`, `BitVec.toInt`, `BitVec.toInt_ofInt`). The model proves that its encoding is `BitVec.ofInt 320` and that ten words read in two's complement are `BitVec.toInt` of their value (`ExactSum.encode_eq_ofInt`, `ExactSum.decode_eq_toInt`), but keeps the accumulator as a list of 32-bit words with its own carry chain, because that is the state and the addition of the prototypes; Lean core has the carry of one bit (`BitVec.carry`, `BitVec.adc`), not of a word, and no multi-word natural number. The rounding reuses `Evidentc.Binary32.roundMag` and `ofRat`. mathlib is not used.
+
 ## Related work
 
 - **Kulisch accumulators** (U. Kulisch and W. L. Miranker, *Computer Arithmetic in Theory and Practice*, 1981; U. Kulisch, *Computer Arithmetic and Validity*, 2nd ed., 2013). A fixed-point register wide enough for every product of two floating point numbers and for many of their sums makes the dot product exact; the result is rounded once. For binary64 products the register has about 4288 bits. This experiment is the same idea for sums of binary32 values, which need only 277 bits plus guard bits for the number of inputs: 320 bits, ten 32-bit words.
@@ -75,7 +79,7 @@ Adding one input costs a shift and up to two carry or borrow chains over at most
 
 - Only sums of binary32 values with round-to-nearest-even of the result. Not covered: binary16 and binary64, other rounding directions, dot products, flushing subnormals to zero, a NaN payload policy.
 - The prototypes are not lowered from the model, so no theorem is about them. The shifts that place a significand in the words, the borrow chain of a negative input, the two's complement negation, the leading-bit search and the extraction of the round and sticky bits are tested only. Lowering them through the shared IR would need loops over arrays of words with carries; this experiment does not change the shared IR, its types or its lowerings.
-- The capacity `2^42` inputs in total is proven for the model and not enforced by the prototypes: the Rust prototype documents it (`CAPACITY`), and the WGSL prototype takes a `u32` count, below `2^32`. Partial accumulators may hold any number of inputs, since the words are a sum modulo `2^320`; only the total matters.
+- The capacity `2^42` inputs in total is proven sufficient for the model (it is not the largest count that cannot wrap) and not enforced by the prototypes: the Rust prototype documents it (`CAPACITY`), and the WGSL prototype takes a `u32` count, below `2^32`. Partial accumulators may hold any number of inputs, since the words are a sum modulo `2^320`; only the total matters.
 - The GPU run is on one CPU Vulkan driver (lavapipe), by hand; GPU hardware and other drivers are not tested. The model proves that every reduction tree gives the same accumulator; it does not model the scheduling, memory or barriers of a GPU.
 - Rounding is proven against `Evidentc.Binary32.ofRat`, the shared library's model of round-to-nearest-even on bit patterns, not against the real numbers.
 

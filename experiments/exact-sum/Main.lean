@@ -131,6 +131,8 @@ example := @roundBits_eq
 example := @val_addWords
 example := @addWords_toWords
 example := @Bounded.ofAcc_add
+example := @encode_eq_ofInt
+example := @decode_eq_toInt
 example := @Bounded.ofList_eq
 example := @Bounded.ofList_perm
 example := @units_lt
@@ -153,10 +155,10 @@ def claims : List Claim := [
     "every reduction tree whose leaves are chunks holding, in any order and split in any way, a permutation of the inputs, each leaf accumulated on its own and each node adding the accumulators of its subtrees, gives the accumulator of the list, unbounded or in words; rounded once it gives the policy (for the words, for at most 2^42 inputs). This is the model of a thread, workgroup and grid reduction; the scheduling, memory and barriers of a GPU are not modelled"⟩,
   ⟨"final_rounding", .proven, "ExactSum.Acc.round_ofList, ExactSum.roundBits_eq, ExactSum.Bounded.round_ofList",
     "rounding the accumulator once gives the policy, whose finite nonzero case is Evidentc.Binary32.ofRat of the exact sum; the rounding from bits (significand p >> s, round bit s - 1, sticky bit below it, ties to even, overflow at the infinity's bits) is Evidentc.Binary32.roundMag p 1 for every natural number p"⟩,
-  ⟨"word_carry_chain", .proven, "ExactSum.val_addWords, ExactSum.addWords_toWords, ExactSum.Bounded.ofAcc_add, ExactSum.Bounded.ofList_eq",
-    "adding two lists of n 32-bit words least significant first, with a carry into each next word and the last carry dropped, is adding their values modulo 2^(32 n); so the bounded accumulator of a list (ten words, two's complement modulo 2^320) is the image of the exact accumulator for any number of inputs"⟩,
+  ⟨"word_carry_chain", .proven, "ExactSum.val_addWords, ExactSum.addWords_toWords, ExactSum.Bounded.ofAcc_add, ExactSum.Bounded.ofList_eq, ExactSum.encode_eq_ofInt, ExactSum.decode_eq_toInt",
+    "adding two lists of n 32-bit words least significant first, with a carry into each next word and the last carry dropped, is adding their values modulo 2^(32 n); so the bounded accumulator of a list (ten words, two's complement modulo 2^320) is the image of the exact accumulator for any number of inputs; the encoding of an integer is Lean core's BitVec.ofInt 320, and ten words read in two's complement are BitVec.toInt of their value as a BitVec 320"⟩,
   ⟨"capacity", .proven, "ExactSum.units_lt, ExactSum.capacity, ExactSum.Bounded.round_ofList, ExactSum.overflow_beyond_capacity",
-    "a finite binary32 value has fewer than 2^277 units of 2^-149; for at most 2^42 inputs the ten words read as a 320-bit two's complement integer are the exact sum, and the bounded accumulator rounds to the policy. The bound is needed: 2^43 copies of 0x7F7FFFFF wrap the words and round to -inf where the policy is +inf. The words of one input, and the words modulo 2^320, are defined from the integer value of the input; the shifts by which code places a significand in the words are not modelled"⟩,
+    "a finite binary32 value has fewer than 2^277 units of 2^-149; for at most 2^42 inputs (a sufficient bound, not the largest: no list of up to about 2^42 + 2^18 inputs leaves the range, which is not proven here) the ten words read as a 320-bit two's complement integer are the exact sum, and the bounded accumulator rounds to the policy. A bound is needed: 2^43 copies of 0x7F7FFFFF wrap the words and round to -inf where the policy is +inf; between 2^42 and 2^43 nothing is proven either way. The words of one input, and the words modulo 2^320, are defined from the integer value of the input; the shifts by which code places a significand in the words are not modelled"⟩,
   ⟨"ordinary_sum_order_dependent", .proven, "ExactSum.ties_order_dependent, ExactSum.cancellation_order_dependent, ExactSum.overflow_order_dependent (decide +kernel)",
     "the sequential binary32 sum with round-to-nearest-even (Evidentc.Binary32.add, left to right) gives different bits for a list and a permutation of it: 2^24 + 1 + 1 (ties), 2^100 + 1 - 2^100 (cancellation), max + max - max (overflow); the policy gives the exact sum rounded once on both orders"⟩,
   ⟨"reference_matches_policy", .tested, "`generate vectors` (compiled Lean): ExactSum.Bounded.round of ExactSum.Bounded.ofList against ExactSum.reproSum",
