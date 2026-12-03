@@ -1,0 +1,18 @@
+# FixedPoint: binary fixed-point formats on integers (Lean core and the shared evidentc library
+# only, no mathlib). The proofs are about Int and Nat; a value n of a format with f fractional
+# bits denotes the rational n / 2^f, and every statement about rationals is written with the
+# denominators multiplied out.
+name = "fixed-point"
+defaultTargets = ["FixedPoint", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "FixedPoint"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
