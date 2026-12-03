@@ -1,6 +1,6 @@
 # fixed-point
 
-Binary fixed-point arithmetic on integers: a format (signedness, width, fractional bits), three roundings and three overflow policies, with proofs of what a stored word denotes, of the error of encoding, adding, multiplying and rescaling, and of a format derived from an input range and a tolerance for one expression class, a linear filter. The derived format of a concrete filter is emitted as Rust and WESL kernels over `u32` words through the shared IR, proven to compute the model, tested against vectors from the Lean model, compared with exact rationals and with binary32, and run on a CPU Vulkan driver. Everything is Lean core and the shared evidentc library; no mathlib.
+Binary fixed-point arithmetic on integers: a format (signedness, width, fractional bits), three roundings and three overflow policies, with proofs of what a stored word denotes, of the error of encoding, adding, multiplying and rescaling, and of a format derived from an input range and a tolerance for one expression class, a linear filter. For a concrete filter, the derived format is computed by IR programs over `u32` words of the shared IR; the IR programs and their Rust and WGSL ASTs are proven to compute the model (the printed text, rustc and naga are not), and the printed Rust and WESL kernels are tested against vectors from the Lean model, compared with exact rationals and with binary32, and run on a CPU Vulkan driver. Everything is Lean core and the shared evidentc library; no mathlib.
 
 ## Design
 
@@ -65,7 +65,9 @@ Decided by the kernel on concrete inputs (`FixedPoint.Controls`):
 | one integer bit fewer in the output format | the result of `(−4, 4, 4, 4, −4)`, `44004 · 2^-13 ≈ 5.37`, does not fit (`output_fewer_overflows`) |
 | more fractional bits, `f = 15` | the sum of products of that input, `5767692288`, overflows the 32-bit accumulator; `accOk 15` is false (`acc_overflows_at_15`) |
 
-So for the instance, `f = 13` is the least number of fractional bits that meets the tolerance on every input in the range. In general the derivation is sufficient only.
+So for the instance, the plan with `f = 12` misses the tolerance on one concrete input for each rounding. Whether some plan with `f ≤ 11`, or another computation with fewer fractional bits, meets it is not checked; the derivation is sufficient only.
+
+**The tolerance.** `3/2000` was chosen to lie between the proven bound of `errorOk` at `f = 13` (about `1.36 · 10^-3` for nearest-even) and the error observed with `f = 12` on the control input (about `1.58 · 10^-3`), so that the control at `f = 12` exists. For other tolerances, `derive` may choose more fractional bits than needed, since its bound is not attained.
 
 check.sh adds seven mutants of the emitted Rust (a coefficient, the shift, the sign spread, the mask, the half, the parity term, an operator of `fir_f32`), each of which must fail the vectors, and the GPU run two mutants of the WGSL.
 
@@ -93,7 +95,7 @@ The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implem
 
 ## Comparison with exact values and binary32
 
-Measured by `vectors_cpu.rs` (claim `comparison_measured`), not proven. On 1048576 pseudo-random input vectors in `[-4, 4]` (rationals `a / d`, half with `d = 2^20`, half with `d = 10^6`), against the exact value computed in `i128` rational arithmetic (exact, as `experiments/exact-sum` computes exact sums; the high-precision reference of the parent issue is not used):
+Measured by `vectors_cpu.rs` (claim `comparison_measured`), not proven. On 1048576 pseudo-random input vectors in `[-4, 4]` (rationals `a / d`, half with `d = 2^20`, half with `d = 10^6`), against the exact value computed in `i128` rational arithmetic (exact, as `experiments/exact-sum` computes exact sums; no separate high-precision reference realization is used; the exact reference is `i128` rationals):
 
 | Kernel | Largest absolute error | Operations per call (`cost.json`) |
 |---|---|---|
@@ -105,7 +107,7 @@ The binary32 inputs are the binary32 values nearest to the rationals; its error 
 
 ## Not proven
 
-- That the derived format is the least that meets the tolerance, in general (`format_minimality`); for the instance the fractional bits are least by the negative controls.
+- That the derived format is the least that meets the tolerance (`format_minimality`), for the instance or in general; for the instance only the plan with `f = 12` is shown to miss it on one input, and `f ≤ 11` is not checked.
 - Other expression classes: polynomials, matrix products, recursive (IIR) filters, division and square root.
 - Generated code for the generic product with a 64-bit intermediate: `Format.mul` and `Format.rescale` are model functions with proofs; the kernel uses a 32-bit accumulator, which `derive_sound` shows sufficient for the instance.
 - Unsigned or mixed-signedness kernels, and the `trunc` rounding in a kernel.
@@ -115,7 +117,7 @@ The binary32 inputs are the binary32 values nearest to the rationals; its error 
 
 ## Related work
 
-Daisy (Darulova, Izycheva, Nasir, Ritter, Becker and Bastian, "Daisy — Framework for Analysis and Optimization of Numerical Programs", TACAS 2018) and its predecessor Rosa (Darulova and Kuncak, "Sound Compilation of Reals", POPL 2014) analyse the ranges and the roundoff errors of numerical programs, including fixed-point arithmetic, and generate fixed-point code. As their papers describe it, the fixed-point mode takes a word length, assigns integer bits from a range analysis and reports a sound bound on the roundoff error, for straight-line programs in general. This experiment covers one expression class only and goes from a tolerance to the fractional bits; its error bound and its soundness are Lean theorems rather than the output of an analyser, and the emitted kernel is proven to compute the model. Daisy was not run, and none of its results are used or claimed here.
+Daisy (Darulova, Izycheva, Nasir, Ritter, Becker and Bastian, "Daisy — Framework for Analysis and Optimization of Numerical Programs", TACAS 2018) and its predecessor Rosa (Darulova and Kuncak, "Sound Compilation of Reals", POPL 2014) analyse the ranges and the roundoff errors of numerical programs, including fixed-point arithmetic, and generate fixed-point code. As their papers describe it, the fixed-point mode takes a word length, assigns integer bits from a range analysis and reports a sound bound on the roundoff error, for straight-line programs in general. This experiment covers one expression class only and goes from a tolerance to the fractional bits; its error bound and its soundness are Lean theorems rather than the output of an analyser, and the kernel's IR programs and their Rust and WGSL ASTs are proven to compute the model. Daisy was not run, and none of its results are used or claimed here.
 
 ## Searched before writing
 
