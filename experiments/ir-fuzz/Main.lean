@@ -31,6 +31,10 @@ many accepted programs the rewrites changed (each written once more, rewritten):
 power of two was replaced; then how many accepted `Ir.F32Program`s the division by a rounded
 reciprocal (`Evidentc.Ir.F32DivRecip`) changed, and in how many of them the rounding changed (a
 replaced reciprocal that is not exact).
+Each round also writes, from a stream of its own, a program with a polynomial in one variable
+(`genPoly`), and, where the rewrite keeps Horner's form, its rewrite, and counts how many were
+accepted, how many were rewritten in Horner's form, and in how many Horner's form applies but
+is not kept.
 `fuzz --teeth OUT_DIR` writes programs that the checks reject, printed without the check, which
 rustc and naga must reject.
 -/
@@ -326,6 +330,34 @@ def genF32Indexed : G F32IndexedProgram := do
   return ⟨len, [("src", false), ("dst", true)],
     body ++ [.load "zz" 0 zero, .store 1 (.lit 0) last]⟩
 
+/-- A term `c·aᵏ` of a polynomial in `a`, written as the product `a * a * ... * c` (the
+literal last, or left out when it is `1`), with `k` from 1 to 4. -/
+def genPolyTerm : G Expr := do
+  let k := (← next) % 4 + 1
+  let c := BitVec.ofNat 32 (← pick lits)
+  let pow := (List.range (k - 1)).foldl (fun e _ => Expr.mul e (.var "a")) (.var "a")
+  return if c == 1 then pow else .mul pow (.lit c)
+
+/-- An `Ir.ArrayProgram` over `a` and `b` with a polynomial in `a` written as a sum of two to
+four terms (`genPolyTerm`) and sometimes a constant, which Horner's form of
+`Evidentc.Ir.Horner` rewrites: in a result, in a declaration, or in an assignment in a loop
+body; sometimes with a second result `a * a`, which sharing would compute once with the powers
+of the polynomial, so that Horner's form is not always kept. -/
+def genPoly : G ArrayProgram := do
+  let n := (← next) % 3 + 2
+  let mut e ← genPolyTerm
+  for _ in [0:n - 1] do
+    e := .add e (← genPolyTerm)
+  if ← chance 50 then e := .add e (← genLit)
+  let extra : List Expr := if ← chance 30 then [.mul (.var "a") (.var "a")] else []
+  let b : Expr := .var "b"
+  let count := (← next) % 3
+  return match (← next) % 3 with
+    | 0 => ⟨["a", "b"], [.decl "y" e], .xor (.var "y") b :: extra⟩
+    | 1 => ⟨["a", "b"], [.decl "s" (.lit 0), .loop "i" count [.assign "s" (.xor (.var "s") e)]],
+        .xor (.var "s") b :: extra⟩
+    | _ => ⟨["a", "b"], [], .xor e b :: extra⟩
+
 /-- The expressions of the statements, loop bodies included. -/
 partial def stmtExprs : List Stmt → List Expr
   | [] => []
@@ -345,6 +377,11 @@ def countOps (counts : Array Nat) (es : List Expr) : Array Nat :=
   let c := if d then counts.modify 18 (· + 1) else counts
   let c := if l then c.modify 19 (· + 1) else c
   if r then c.modify 20 (· + 1) else c
+
+/-- Arguments on which a program in Horner's form is compared with the program as written (a
+test on samples; the proof is `Ir.ArrayProgram.rewrite_eval`). -/
+def hornerArgs : List (List (BitVec 32)) :=
+  [[0, 0], [1, 2], [2, 0xFFFFFFFF], [0x12345, 7], [0xFFFFFFFF, 1], [0x80000000, 3]]
 
 /-- Write `text` to `dir/name.ext`. -/
 def emit (dir name ext text : String) : IO Unit :=
@@ -374,6 +411,9 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
   let ip ← genIndexed
   let fp ← genF32Indexed
   let rp ← genRunIndexed
+  -- The polynomial programs come from a stream of their own, seeded from the state, so that
+  -- the programs of the other kinds are those of the same seed without them.
+  let hp := genPoly.run' ((← get) ^^^ 0x5DEECE66D)
   return do
     let mut counts := counts
     if p.checked then
@@ -449,6 +489,22 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
         counts := counts.modify 12 (· + 1)
         emit out s!"rw_ridx_{k}" "rs" (r.toRust s!"rw_ridx_{k}" "state").print
         emit out s!"rw_ridx_{k}" "wgsl" (r.toWgsl s!"rw_ridx_{k}" "state").print
+    if hp.checked then
+      counts := counts.modify 21 (· + 1)
+      emit out s!"hp_{k}" "rs" (hp.toRust s!"hp_{k}").print
+      emit out s!"hp_{k}" "wgsl" (hp.toWgsl s!"hp_{k}").print
+      let (r, log) := hp.rewrite
+      -- Horner's form applies, but the program shared without it is not more costly.
+      if log.horner == 0 && hp.foldConstants.hornerCount != 0 then counts := counts.modify 23 (· + 1)
+      if log.horner != 0 then
+        unless r.checked do throw (IO.userError s!"the rewrite of hp_{k} is not checked")
+        unless hornerArgs.all (fun args => r.eval args == hp.eval args) do
+          throw (IO.userError s!"the rewrite of hp_{k} returns another value")
+        unless r.cheaper hp do
+          throw (IO.userError s!"the rewrite of hp_{k} is not below it in the static cost measure")
+        counts := counts.modify 22 (· + 1)
+        emit out s!"rw_hp_{k}" "rs" (r.toRust s!"rw_hp_{k}").print
+        emit out s!"rw_hp_{k}" "wgsl" (r.toWgsl s!"rw_hp_{k}").print
     if fp.checked then
       counts := counts.modify 5 (· + 1)
       emit out s!"fidx_{k}" "rs" (fp.toRust s!"fidx_{k}").print
@@ -495,7 +551,7 @@ def main (args : List String) : IO UInt32 := do
     let (some count, some seed) := (count.toNat?, seed.toNat?)
       | IO.eprintln "COUNT and SEED must be natural numbers"; return 2
     let mut state := seed
-    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     for k in [0:count] do
       let (act, s) := (round out k counts).run state
       counts ← act
@@ -509,5 +565,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"divided by a rounded reciprocal: f32 {counts[16]!}, rounding changed {counts[17]!}"
     IO.println s!"accepted u32 programs and arrays with: / {counts[18]!}, << by an expression \
       {counts[19]!}, >> by an expression {counts[20]!}"
+    IO.println s!"polynomials: accepted {counts[21]!}, in Horner's form {counts[22]!}, \
+      Horner's form not kept {counts[23]!}"
     return 0
   | _ => IO.eprintln "usage: fuzz OUT_DIR COUNT SEED | fuzz --teeth OUT_DIR"; return 2

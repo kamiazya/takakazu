@@ -13,8 +13,8 @@ Two functions per target, lowered by the checked lowerings of the evidentc libra
 
 * `heat_step`, which takes the `n` cells and returns the `n` cells of the next state as an
   array, lowered from the unrolled program `program P` after the rewrites of
-  `Evidentc.Ir.ArrayProgram.rewrite` (constant folding and shared subexpressions: a product
-  `u[j] * p` that two cells read is computed once) (`Evidentc.Ir.ArrayProgram.toRust?`,
+  `Evidentc.Ir.ArrayProgram.rewrite` (constant folding; polynomials in one variable in Horner's form where the
+  cost falls; and shared subexpressions: a product `u[j] * p` that two cells read is computed once) (`Evidentc.Ir.ArrayProgram.toRust?`,
   `toWgsl?`): `[u32; N]` in Rust, `array<u32, N>` in WGSL;
 * `heat_advance`, which updates the cells in place with a loop over the cells, lowered from
   the indexed program `loopProgram P` after the rewrites of

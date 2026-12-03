@@ -290,7 +290,7 @@ theorem skyProgram_rewrite : skyProgram.map (·.rewrite) = some
        decls := [("lambda_um", .div (.var "wavelength_nm") (.lit 10000 1)),
          ("cse_0", .mul (.var "lambda_um") (.var "lambda_um"))],
        result := .div (.lit 124062 8) (.mul (.var "cse_0") (.var "cse_0")) },
-      ⟨0, ["cse_0"]⟩) := by
+      ⟨0, ["cse_0"], 0⟩) := by
   decide
 
 /-! ## Rust -/

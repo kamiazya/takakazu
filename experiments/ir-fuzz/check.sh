@@ -32,7 +32,13 @@
 # MIN_ACCEPTED Ir.F32Program must have been rewritten by F32Program.rewriteDivRecip with a
 # reciprocal that is not exact (the rounding changed), and at least MIN_ACCEPTED accepted
 # Ir.Program and Ir.ArrayProgram together must use each of /, << by an expression and >> by
-# an expression. The run is
+# an expression. Each round also draws, from a stream of its own, an Ir.ArrayProgram with a
+# polynomial in one variable written as a sum of terms (genPoly); it is written as is, and,
+# where the rewrite of Evidentc.Ir.Rewrite keeps Horner's form, rewritten too, after the
+# generator has checked that the rewritten program is checked, returns the same words on six
+# argument lists and is below the program as written in the static cost measure; at least
+# MIN_ACCEPTED such programs must be accepted, as many rewritten in Horner's form, and as many
+# in which Horner's form applies but is not kept. The run is
 # deterministic: the same seed gives the same programs.
 #
 # Usage: bash experiments/ir-fuzz/check.sh
@@ -158,6 +164,13 @@ newops=$(sed -n 's/^accepted u32 programs and arrays with: //p' out/accepted.txt
 [ "$(echo "$newops" | wc -l)" -eq 3 ] || { echo "expected three counts of programs with / and shifts by an expression" >&2; exit 1; }
 for c in $newops; do
   [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c accepted programs use one of /, << or >> by an expression" >&2; exit 1; }
+done
+
+step "fuzz: at least $MIN_ACCEPTED accepted polynomial programs, as many rewritten in Horner's form (through rustc and naga above), and as many in which Horner's form applies but is not kept"
+poly=$(sed -n 's/^polynomials: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | tr -d ' ')
+[ "$(echo "$poly" | wc -l)" -eq 3 ] || { echo "expected three counts of polynomial programs" >&2; exit 1; }
+for c in $poly; do
+  [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c polynomial programs in one of the counts" >&2; exit 1; }
 done
 
 current=""

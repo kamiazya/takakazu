@@ -393,7 +393,7 @@ empty record. Use `F32Program.rewrite`. -/
 def F32Program.rewriteCore (p : F32Program) : F32Program × Log :=
   let q := { p with result := p.result.expandPow }
   let r := q.shareAll 0 q.result.subterms.length
-  if r.2 = [] then (p, {}) else (r.1, ⟨0, r.2⟩)
+  if r.2 = [] then (p, {}) else (r.1, ⟨0, r.2, 0⟩)
 
 /-- The rewritten program (`rewriteCore`), as a definition of its own: see `rewrite`. -/
 def F32Program.rewritten (p : F32Program) : F32Program := p.rewriteCore.1
@@ -723,7 +723,7 @@ private def fourth : F32Program := ⟨[("w", .f32)], [], [], .div (.lit 1 0) (.p
 
 #guard fourth.rewrite =
   (⟨[("w", .f32)], [], [("cse_0", .mul (.var "w") (.var "w"))],
-    .div (.lit 1 0) (.mul (.var "cse_0") (.var "cse_0"))⟩, ⟨0, ["cse_0"]⟩)
+    .div (.lit 1 0) (.mul (.var "cse_0") (.var "cse_0"))⟩, ⟨0, ["cse_0"], 0⟩)
 #guard fourth.checked && fourth.rewrite.1.checked
 
 -- Nothing repeats in `w ^ 3 = (w * w) * w`: the program is left as it was, power included.
@@ -736,7 +736,7 @@ private def sums : F32Program :=
   ⟨[("a", .u32), ("x", .f32), ("y", .f32)], [], [],
     .mul (.add (.var "x") (.ofU32 (.var "a"))) (.sub (.add (.var "x") (.ofU32 (.var "a"))) (.var "y"))⟩
 
-#guard sums.rewrite.2 = ⟨0, ["cse_0"]⟩
+#guard sums.rewrite.2 = ⟨0, ["cse_0"], 0⟩
 #guard sums.rewrite.1.decls = [("cse_0", .add (.var "x") (.ofU32 (.var "a")))]
 
 /-- Sample `f32` arguments: zeros of both signs, one, the smallest subnormal, the largest
@@ -857,7 +857,7 @@ private def eighths : F32Program :=
 
 #guard eighths.rewriteDivPow2 =
   (⟨[("w", .f32)], [], [("v", .mul (.var "w") (.lit 4 0)), ("cse_0", .mul (.var "w") (.lit 125 3))],
-    .add (.mul (.var "cse_0") (.var "cse_0")) (.var "v")⟩, ⟨0, ["cse_0"]⟩, 3)
+    .add (.mul (.var "cse_0") (.var "cse_0")) (.var "v")⟩, ⟨0, ["cse_0"], 0⟩, 3)
 #guard sampleF32.all fun w => eighths.rewriteDivPow2.1.eval [.inr w] = eighths.eval [.inr w]
 
 -- Underflow and overflow: `2^-149 / 2` is a tie between `0` and `2^-149`, rounded to the even

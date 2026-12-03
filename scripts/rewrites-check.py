@@ -9,7 +9,8 @@ or an indexed program after those of Evidentc/Ir/IndexedRewrite.lean
 record what they applied in the member `rewrites` of the manifest: for each rewritten function, the number of folded
 operations (`fold_constants`), the number of shared subexpressions (`share_subexpression`)
 and the names bound to them (`bound`, such as `cse_0`, `cse_1`, ..., in the order in which the
-rewritten program declares them).
+rewritten program declares them), and, for a `u32` function where Horner's form was kept, the
+number of polynomials written in it (`horner`).
 
 Usage: rewrites-check.py MANIFEST RUST WGSL
 
@@ -23,7 +24,7 @@ must, where a function binds two or more names, the record with its first two na
 exchanged.
 
 What it does not check: `fold_constants` leaves no trace in the text (a folded operation is a
-literal), so the number is not compared with anything here; that the rewrites keep the value
+literal), so the number is not compared with anything here, and neither is `horner`; that the rewrites keep the value
 of the program is a theorem (`Evidentc.Ir.ArrayProgram.rewrite_eval`), not something this
 script observes.
 """

@@ -62,6 +62,7 @@ the programs that read and write arrays, each proven to keep the result of the p
   (`ArrayProgram.toRustInPlace?`, `toWgslInPlace?`) is an `ArrayProgram` whose parameters are
   read from the state array before the body and whose results are stored into it after the
   body, so every read of the array precedes every write. The rewrite is `ArrayProgram.rewrite`,
+  Horner's form included, whose cost comparison is made on the array lowering, not in place,
   kept only when the rewritten program passes `ArrayProgram.inPlaceChecked` for the name of the
   array (which a name bound by sharing could otherwise declare)
   (`ArrayProgram.rewriteInPlace_inPlaceChecked`, `ArrayProgram.rewriteInPlace_eval`,
@@ -202,7 +203,7 @@ def F32IndexedProgram.foldIndices (p : F32IndexedProgram) : F32IndexedProgram :=
 /-- The rewrite and its record, computed together: the folding of the indices, kept if the
 result is checked. Use `F32IndexedProgram.rewrite`. -/
 def F32IndexedProgram.rewriteCore (p : F32IndexedProgram) : F32IndexedProgram × Log :=
-  if p.foldIndices.checked then (p.foldIndices, ⟨fFoldStmtsCount p.body, []⟩) else (p, {})
+  if p.foldIndices.checked then (p.foldIndices, ⟨fFoldStmtsCount p.body, [], 0⟩) else (p, {})
 
 /-- The rewritten program (`rewriteCore`), as a definition of its own: see
 `ArrayProgram.rewrite`. -/
@@ -995,7 +996,7 @@ def IndexedProgram.rewriteCore (state : String) (p : IndexedProgram) : IndexedPr
   let (p1, n) := if p.foldConstants.stateChecked state then (p.foldConstants, iFoldStmtsCount p.body)
     else (p, 0)
   let r := p1.shareAll state 0 (iShareFuel p1.body)
-  (r.1, ⟨n, (iDeclNames r.1.body).filter r.2.contains⟩)
+  (r.1, ⟨n, (iDeclNames r.1.body).filter r.2.contains, 0⟩)
 
 /-- The rewritten program (`rewriteCore`), as a definition of its own: see `rewrite`. -/
 def IndexedProgram.rewritten (state : String) (p : IndexedProgram) : IndexedProgram :=
@@ -1056,7 +1057,7 @@ private def sameRepr {α : Type} [Repr α] (a b : α) : Bool := reprStr a == rep
 -- Folding in an indexed program, including a loop body.
 #guard sameRepr
   ((IndexedProgram.mk 2 [.loop "i" 2 [.store (.var "i") (.xor (.lit 5) (.lit 3))]]).rewrite "state")
-  ((⟨2, [.loop "i" 2 [.store (.var "i") (.lit 6)]]⟩ : IndexedProgram), (⟨1, []⟩ : Log))
+  ((⟨2, [.loop "i" 2 [.store (.var "i") (.lit 6)]]⟩ : IndexedProgram), (⟨1, [], 0⟩ : Log))
 
 -- Sharing an index in a loop body: `i + 1` is read by a load and a store of one run; it is
 -- computed once, and the index `cse_0` is in range by the bound that the check records for it.
@@ -1068,14 +1069,14 @@ private def shiftLeft : IndexedProgram :=
 #guard sameRepr (shiftLeft.rewrite "state").1.body
   [IStmt.loop "i" 3 [.stmt (.decl "cse_0" (.add (.var "i") (.lit 1))), .load "x" (.var "cse_0"),
     .store (.var "i") (.var "x"), .store (.var "cse_0") (.lit 0)]]
-#guard (shiftLeft.rewrite "state").2 = ⟨0, ["cse_0"]⟩
+#guard (shiftLeft.rewrite "state").2 = ⟨0, ["cse_0"], 0⟩
 #guard (shiftLeft.rewrite "state").1.stateChecked "state"
 #guard [[1, 2, 3, 4], [0, 0, 0, 0], [0xFFFFFFFF, 7, 9, 11]].all fun s =>
   (shiftLeft.rewrite "state").1.run s = shiftLeft.run s
 
 -- The name of the array is not bound: with the array named `cse_0`, the sharing would declare
 -- it, and the program is left as it was.
-#guard (shiftLeft.rewrite "cse_0").2 = ⟨0, []⟩
+#guard (shiftLeft.rewrite "cse_0").2 = ⟨0, [], 0⟩
 
 -- An assignment ends a run: `i + 1` is read before and after `y = x`, in two runs; it occurs
 -- once in each, so nothing is shared.
@@ -1084,7 +1085,7 @@ private def twoRuns : IndexedProgram :=
     .stmt (.assign "y" (.xor (.var "x") (.var "y"))), .store (.add (.var "i") (.lit 1)) (.var "y")]]⟩
 
 #guard twoRuns.stateChecked "state"
-#guard (twoRuns.rewrite "state").2 = ⟨0, []⟩
+#guard (twoRuns.rewrite "state").2 = ⟨0, [], 0⟩
 
 -- A bound recorded in a run is dropped at its end: `k` declared before an assignment does not
 -- bound an index after it, so the program is rejected (as `state[k]` with no recorded bound).
@@ -1099,12 +1100,12 @@ private def twiceInPlace : ArrayProgram :=
   ⟨["a", "b"], [], [.xor (.mul (.var "a") (.lit 5)) (.var "b"), .rotl (.mul (.var "a") (.lit 5)) 7]⟩
 
 #guard twiceInPlace.inPlaceChecked "state" && twiceInPlace.inPlaceChecked "cse_0"
-#guard (twiceInPlace.rewriteInPlace "state").2 = ⟨0, ["cse_0"]⟩
+#guard (twiceInPlace.rewriteInPlace "state").2 = ⟨0, ["cse_0"], 0⟩
 #guard (twiceInPlace.rewriteInPlace "cse_0") = (twiceInPlace, {})
 
 -- `f32` indexed: an index of literals is folded.
 #guard (F32IndexedProgram.mk 4 [("src", false), ("dst", true)]
-    [.load "x" 0 (.add (.lit 1) (.lit 2)), .store 1 (.lit 0) (.var "x")]).rewrite.2 = ⟨1, []⟩
+    [.load "x" 0 (.add (.lit 1) (.lit 2)), .store 1 (.lit 0) (.var "x")]).rewrite.2 = ⟨1, [], 0⟩
 
 /-! ## Negative controls
 
