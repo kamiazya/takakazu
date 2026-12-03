@@ -1,0 +1,14 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+reference_vectors	with the budgets 1 and 8 on {vectors.solves} systems
+prototype_matches_reference	with rustc {rustc} on {host}
+prototype_matches_reference	of the vectors on the {vectors_cpu.rs.systems} systems with the budgets 1 and 8 ({vectors_cpu.rs.mismatched} mismatched)
+prototype_random_sound	with rustc {rustc} on {host}
+prototype_random_sound	on {random.systems} pseudo-random systems generated in Rust
+prototype_random_sound	refine with the budget 8 accepted {random.accepted}, and every accepted x is within tol of the exact solution, checked separately from the acceptance test ({random.beyond} accepted beyond tol)
+prototype_mutants	compiled with rustc {rustc} on {host}
+prototype_mutants	{mutants.count} mutated copies each fail vectors_cpu.rs
+cost_comparison	with rustc {rustc} on {host}
+cost_comparison	edge: {cost.edge.text}; well: {cost.well.text}; uniform: {cost.uniform.text}; ill_4_10: {cost.ill_4_10.text}; ill_11_17: {cost.ill_11_17.text}; ill_18_24: {cost.ill_18_24.text}; and, measured on the prototype only, random (the systems of prototype_random_sound): {cost.random.text}.
+cost_comparison	well: {work.well.text}. ill_11_17: {work.ill_11_17.text}. random: {work.random.text}.

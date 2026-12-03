@@ -1,0 +1,25 @@
+import IterativeRefinement
+#print axioms IterativeRefinement.cramer_err
+#print axioms IterativeRefinement.residual_eq
+#print axioms IterativeRefinement.detU_eq
+#print axioms IterativeRefinement.invNormU_eq
+#print axioms IterativeRefinement.accepts_sound
+#print axioms IterativeRefinement.exactSolution_spec
+#print axioms IterativeRefinement.accepts_of_solution
+#print axioms IterativeRefinement.verdict_accepted_iff
+#print axioms IterativeRefinement.verdict_cases
+#print axioms IterativeRefinement.loop_spec
+#print axioms IterativeRefinement.isFinite_zero
+#print axioms IterativeRefinement.refine_eq
+#print axioms IterativeRefinement.refine_invalid_iff
+#print axioms IterativeRefinement.refine_illConditioned_iff
+#print axioms IterativeRefinement.refine_steps_le
+#print axioms IterativeRefinement.refine_unmet
+#print axioms IterativeRefinement.refine_sound
+#print axioms IterativeRefinement.solveOrExact_sound
+#print axioms IterativeRefinement.err_gt
+#print axioms IterativeRefinement.ctl_bits
+#print axioms IterativeRefinement.residualF32_not_sound
+#print axioms IterativeRefinement.residualOnly_not_sound
+#print axioms IterativeRefinement.ctl_model_bits
+#print axioms IterativeRefinement.outcomes_reached
