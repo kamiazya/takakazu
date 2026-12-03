@@ -1,6 +1,6 @@
 # Bitwise operations and bit counts in the IR
 
-The `u32` IR of evidentc (`Evidentc/Ir.lean`) has the bitwise operations xor, and, or and complement, shifts and rotation by a constant. With them a program can extract and set bit fields, test flags, keep a small set in one word, and compare the four bytes of a word at once (SWAR, SIMD within a register; `experiments/swar-byte-eq`). This document records which bit operations the IR provides, and decides whether it also provides a population count and a count of trailing zeros.
+The `u32` IR of evidentc (`Evidentc/Ir.lean`) has the bitwise operations xor, and, or and complement, shifts and rotation by a constant, and shifts by an amount that the check proves below 32 (`Ir.Expr.below32`). With them a program can extract and set bit fields, test flags, keep a small set in one word, and compare the four bytes of a word at once (SWAR, SIMD within a register; `experiments/swar-byte-eq`). This document records which bit operations the IR provides, and decides whether it also provides a population count and a count of trailing zeros.
 
 ## Sources
 

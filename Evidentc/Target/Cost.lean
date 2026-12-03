@@ -32,7 +32,7 @@ and the loops of the function in source order (outer before inner): for each, it
 operations; the trip count stands for them.
 
 What is counted (`Op.key`): `u32` xor, and, or, shifts, rotation, wrapping `+` and `*` (in Rust the
-methods `wrapping_add` and `wrapping_mul`, in WGSL `+` and `*` on `u32`) and `%`; the
+methods `wrapping_add` and `wrapping_mul`, in WGSL `+` and `*` on `u32`), `/` and `%`; the
 comparisons `==` and `<` and the choice of one of two values (`select` in WGSL, an `if`
 expression in Rust); `f32` `+`, `-`, `*`, `/`, square root (`e.sqrt()` in Rust, `sqrt(e)`
 in WGSL) and truncation (`e.trunc()`, `trunc(e)`); the conversions `u32` to `f32`
@@ -50,8 +50,8 @@ of the operations, which differ between kinds and between machines, about memory
 caches and register pressure, about the bounds checks that Rust and WGSL implementations
 may add to an index that is not a constant, or about GPU occupancy.
 
-The types of the operands of a WGSL `+` or `*` decide whether it counts as `u32` or `f32`:
-expressions are counted in the type of the place they appear in (`u32` statements, indices
+The types of the operands of a WGSL `+`, `*` or `/`, and of a Rust `/`, decide whether it
+counts as `u32` or `f32`: expressions are counted in the type of the place they appear in (`u32` statements, indices
 and conversions to `f32`; `f32` declarations, results and stored values), which is how the
 lowerings of `Evidentc.Ir` print them.
 
@@ -111,9 +111,11 @@ def Tally.loop (d trips : Nat) (b : Tally) : Tally :=
 
 /-! ## Rust -/
 
-def rustBinOp : Rust.BinOp → Op
+/-- A Rust binary operator in an expression of type `f32` (`f32 = true`) or `u32`. -/
+def rustBinOp (f32 : Bool) : Rust.BinOp → Op
   | .xor => .xor | .and => .and | .or => .or | .shl => .shl | .shr => .shr | .rem => .remU32
-  | .add => .addF32 | .sub => .subF32 | .mul => .mulF32 | .div => .divF32
+  | .add => .addF32 | .sub => .subF32 | .mul => .mulF32
+  | .div => if f32 then .divF32 else .divU32
 
 def rustCmpOp : Rust.CmpOp → Op
   | .eq => .eq | .lt => .lt
@@ -121,31 +123,34 @@ def rustCmpOp : Rust.CmpOp → Op
 def rustMethod : Rust.Method → Op
   | .wrappingAdd => .addU32 | .wrappingMul => .mulU32 | .rotateLeft => .rotateLeft
 
-/-- The operations of a Rust expression. In Rust the kind does not depend on the place:
-`+`, `-`, `*` and `/` are given a value on `f32` only, the wrapping methods on `u32` only. -/
-def rustExpr : Rust.Expr → List Op
+/-- The operations of a Rust expression of type `f32` (`f32 = true`) or `u32`. Only `/`
+depends on the type: `+`, `-` and `*` are given a value on `f32` only, the wrapping methods on
+`u32` only, and `/` on both. The operands of `e as f32`, of `f32::from_bits(e)` and of a
+comparison are `u32`; the operands of `e as u32`, `e.sqrt()` and `e.trunc()` are `f32`. -/
+def rustExpr (f32 : Bool) : Rust.Expr → List Op
   | .var _ | .lit _ | .f32Lit _ _ => []
-  | .paren a => rustExpr a
-  | .bin op a b => rustBinOp op :: rustExpr a ++ rustExpr b
-  | .method m r a => rustMethod m :: rustExpr r ++ rustExpr a
-  | .asF32 a => .u32ToF32 :: rustExpr a
-  | .sqrt a => .sqrtF32 :: rustExpr a
-  | .trunc a => .truncF32 :: rustExpr a
-  | .asU32 a => .f32ToU32 :: rustExpr a
-  | .fromBits a => .u32BitsToF32 :: rustExpr a
-  | .ifElse op a b t f => rustCmpOp op :: .select :: rustExpr a ++ rustExpr b ++ rustExpr t ++ rustExpr f
+  | .paren a => rustExpr f32 a
+  | .bin op a b => rustBinOp f32 op :: rustExpr f32 a ++ rustExpr f32 b
+  | .method m r a => rustMethod m :: rustExpr false r ++ rustExpr false a
+  | .asF32 a => .u32ToF32 :: rustExpr false a
+  | .sqrt a => .sqrtF32 :: rustExpr true a
+  | .trunc a => .truncF32 :: rustExpr true a
+  | .asU32 a => .f32ToU32 :: rustExpr true a
+  | .fromBits a => .u32BitsToF32 :: rustExpr false a
+  | .ifElse op a b t f =>
+    rustCmpOp op :: .select :: rustExpr false a ++ rustExpr false b ++ rustExpr f32 t ++ rustExpr f32 f
 
 /-- An array index as `Rust.Expr.indexText` prints it: a literal as itself, any other
 expression cast to `usize`. -/
 def rustIndex : Rust.Expr → List Op
   | .lit _ => []
-  | e => .u32ToUsize :: rustExpr e
+  | e => .u32ToUsize :: rustExpr false e
 
 mutual
 /-- A Rust statement, evaluated `m` times per call, at loop depth `d`. -/
 def rustStmt (m d : Nat) : Rust.Stmt → Tally
-  | .letMut _ e | .letImm _ e | .assign _ e => .of m (rustExpr e)
-  | .opAssign op _ e => .of m (rustBinOp op :: rustExpr e)
+  | .letMut _ e | .letImm _ e | .assign _ e => .of m (rustExpr false e)
+  | .opAssign op _ e => .of m (rustBinOp false op :: rustExpr false e)
   | .forRange _ n body => .loop d n (rustStmts (m * n) (d + 1) body)
 
 def rustStmts (m d : Nat) : List Rust.Stmt → Tally
@@ -157,7 +162,7 @@ mutual
 def rustIStmt (m d : Nat) : Rust.IStmt → Tally
   | .stmt s => rustStmt m d s
   | .load _ e => .of m (.load :: rustIndex e)
-  | .store e v => .of m (.store :: rustIndex e ++ rustExpr v)
+  | .store e v => .of m (.store :: rustIndex e ++ rustExpr false v)
   | .forRange _ n body => .loop d n (rustIStmts (m * n) (d + 1) body)
 
 def rustIStmts (m d : Nat) : List Rust.IStmt → Tally
@@ -168,7 +173,7 @@ end
 mutual
 def rustFIStmt (m d : Nat) : Rust.FIStmt → Tally
   | .load _ _ e => .of m (.load :: rustIndex e)
-  | .store _ e v => .of m (.store :: rustIndex e ++ rustExpr v)
+  | .store _ e v => .of m (.store :: rustIndex e ++ rustExpr true v)
   | .forRange _ n body => .loop d n (rustFIStmts (m * n) (d + 1) body)
 
 def rustFIStmts (m d : Nat) : List Rust.FIStmt → Tally
@@ -246,21 +251,22 @@ structure FnCost where
   tally : Tally
 
 def ofRust (f : Rust.FnDef) : FnCost :=
-  ⟨f.name, rustStmts 1 0 f.body ++ .of 1 (rustExpr f.result)⟩
+  ⟨f.name, rustStmts 1 0 f.body ++ .of 1 (rustExpr (f.retTy == .f32) f.result)⟩
 
 def ofRustU32 (f : Rust.U32FnDef) : FnCost :=
-  ⟨f.name, rustStmts 1 0 f.body ++ .of 1 (rustExpr f.result)⟩
+  ⟨f.name, rustStmts 1 0 f.body ++ .of 1 (rustExpr false f.result)⟩
 
 def ofRustF32 (f : Rust.F32FnDef) : FnCost :=
-  ⟨f.name, rustStmts 1 0 f.body ++ .of 1 (f.lets.flatMap (rustExpr ·.2) ++ rustExpr f.result)⟩
+  ⟨f.name, rustStmts 1 0 f.body ++
+    .of 1 (f.lets.flatMap (rustExpr true ·.2) ++ rustExpr true f.result)⟩
 
 def ofRustArray (f : Rust.ArrayFnDef) : FnCost :=
-  ⟨f.name, rustStmts 1 0 f.body ++ .of 1 (f.results.flatMap rustExpr)⟩
+  ⟨f.name, rustStmts 1 0 f.body ++ .of 1 (f.results.flatMap (rustExpr false))⟩
 
 /-- `let l = state[i];` for each load, and `*state = [...]`, a store of every element. -/
 def ofRustInPlace (f : Rust.InPlaceFnDef) : FnCost :=
   ⟨f.name, .of 1 (f.loads.map fun _ => .load) ++ rustStmts 1 0 f.body ++
-    .of 1 (f.results.flatMap rustExpr ++ f.results.map fun _ => .store)⟩
+    .of 1 (f.results.flatMap (rustExpr false) ++ f.results.map fun _ => .store)⟩
 
 def ofRustIndexed (f : Rust.IndexedFnDef) : FnCost := ⟨f.name, rustIStmts 1 0 f.body⟩
 
@@ -378,6 +384,14 @@ private def nested : Wgsl.U32FnDef :=
     .store 1 (.var "i") (.bin .mul (.paren (.var "l")) (.f32Lit 2 0))]⟩).json =
   "{\"static\": {\"f32.mul\": 1, \"u32_to_usize\": 1, \"load\": 1, \"store\": 1}, " ++
   "\"per_call\": {\"f32.mul\": 1, \"u32_to_usize\": 1, \"load\": 1, \"store\": 1}, \"loops\": []}"
+
+-- `/` is u32 in u32 statements and f32 in f32 declarations, in Rust as in WGSL.
+#guard (ofRustU32 ⟨"q", ["a"], [], .bin .div (.var "a") (.lit 3)⟩).json =
+  "{\"static\": {\"u32.div\": 1}, \"per_call\": {\"u32.div\": 1}, \"loops\": []}"
+#guard (ofRustF32 ⟨"q", [("x", .f32)], [], [], .bin .div (.var "x") (.f32Lit 3 0)⟩).json =
+  "{\"static\": {\"f32.div\": 1}, \"per_call\": {\"f32.div\": 1}, \"loops\": []}"
+#guard (ofWgslU32 ⟨"q", ["a"], [], .bin .div (.var "a") (.lit 3)⟩).json =
+  "{\"static\": {\"u32.div\": 1}, \"per_call\": {\"u32.div\": 1}, \"loops\": []}"
 
 -- An in-place update of 4 words: 4 loads, 4 stores.
 #guard (ofRustInPlace ⟨"p", "state", ["a", "b", "c", "d"], [],

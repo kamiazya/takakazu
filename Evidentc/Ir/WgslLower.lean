@@ -18,20 +18,22 @@ fn NAME(p1: u32, p2: u32) -> u32 {
 }
 ```
 
-`^`, `&`, `|`, `<<`, `>>`, `+`, `*` and `%` map to the same WGSL operator (on `u32`, `+` and
-`*` wrap), the complement `not a` to `a ^ 4294967295u` (`Ir.not_eq_xor_allOnes`), a literal
+`^`, `&`, `|`, `<<`, `>>`, `+`, `*`, `/` and `%` map to the same WGSL operator (on `u32`, `+` and
+`*` wrap; a shift by an expression `b` to `a << b` and `a >> b`), the complement `not a` to `a ^ 4294967295u` (`Ir.not_eq_xor_allOnes`), a literal
 to a `u32` literal such as `65535u`, and a shift amount `k` to the `u32` literal `ku`.
 `select op a b t f` maps to the built-in function call `select(f, t, a op b)`, whose second
 argument is the value when the condition holds (§ 17.3.3 select of the WGSL specification),
 and `loop i n body` to `for (var i = 0u; i < nu; i++) { body }` (see
 `Evidentc.Wgsl` for its semantics, which needs a count below `2^32` and a body that does not
 declare `i`, as `Ir.Stmt.checked` requires, and for why such a loop keeps control flow
-uniform, § 15.2 Uniformity); the checked lowering requires the divisor of every `%` to be non-zero
-(`Ir.Expr.nonZero`), so no `%` by zero, which WGSL makes a shader-creation error for a
-constant divisor and `0` otherwise, arises. WGSL has no rotation operator; a rotation of `a` left by `k` becomes
+uniform, § 15.2 Uniformity); the checked lowering requires the divisor of every `/` and `%`
+to be non-zero (`Ir.Expr.nonZero`), so no `/` or `%` by zero, which WGSL makes a
+shader-creation error for a constant divisor and `a` or `0` otherwise, arises, and the amount
+of every shift by an expression to be below `32` (`Ir.Expr.below32`), so that WGSL, which
+takes a run-time amount modulo `32`, shifts by the amount itself. WGSL has no rotation operator; a rotation of `a` left by `k` becomes
 `(a << ku) ^ (a >> (32 - k)u)`, which equals it when `0 < k < 32`
 (`Ir.rotateLeft_eq_xor`). The checked lowering also requires the left operand of every
-shift, rotation, `+` and `*` to read a variable, so none of them is a const-expression
+shift, rotation, `+`, `*` and `/` to read a variable, so none of them is a const-expression
 (see `Ir.Expr.checked`). `Ir.Program.toWgsl_noConstArith` proves this for every checked
 program (`Evidentc.Wgsl.U32FnDef.noConstArith`): every `+` and `*` of the WGSL AST has an
 operand that reads a variable, so no overflow of a const-expression can arise, and `+` and
@@ -138,6 +140,9 @@ def Ir.Expr.toWgsl : Ir.Expr → Wgsl.Expr
   | .mul a b => .bin .mul a.toWgsl b.toWgsl
   | .rotl a k => .bin .xor (.bin .shl a.toWgsl (.lit k)) (.bin .shr a.toWgsl (.lit (32 - k)))
   | .rem a b => .bin .rem a.toWgsl b.toWgsl
+  | .div a b => .bin .div a.toWgsl b.toWgsl
+  | .shlBy a b => .bin .shl a.toWgsl b.toWgsl
+  | .shrBy a b => .bin .shr a.toWgsl b.toWgsl
   | .select op a b t f => .select op.toWgsl a.toWgsl b.toWgsl t.toWgsl f.toWgsl
 
 mutual
@@ -218,7 +223,8 @@ WGSL, but `Ir.Expr.hasVar`, which is also about Rust types, does not count it. -
 theorem Ir.Expr.hasVar_toWgsl : ∀ e : Ir.Expr, e.hasVar = true → e.toWgsl.hasVar = true
   | .var _, _ => rfl
   | .lit _, h => by simp [Ir.Expr.hasVar] at h
-  | .xor a b, h | .and a b, h | .or a b, h | .add a b, h | .mul a b, h | .rem a b, h => by
+  | .xor a b, h | .and a b, h | .or a b, h | .add a b, h | .mul a b, h | .rem a b, h
+  | .div a b, h | .shlBy a b, h | .shrBy a b, h => by
     simp only [Ir.Expr.hasVar, Bool.or_eq_true] at h
     simp only [Ir.Expr.toWgsl, Wgsl.Expr.hasVar, Bool.or_eq_true]
     exact h.imp a.hasVar_toWgsl b.hasVar_toWgsl
@@ -322,6 +328,33 @@ theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y h.1.1 hb
         simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
         rw [if_neg hy]
+  | .div a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, a.hasVar_toWgsl h.1.1.2, Bool.not_true,
+      Bool.and_false, Bool.false_and, Bool.false_eq_true, if_false, Ir.Expr.eval,
+      a.toWgsl_eval env h.1.2, b.toWgsl_eval env h.2]
+    cases Ir.Expr.eval env a with
+    | none => rfl
+    | some x =>
+      cases hb : Ir.Expr.eval env b with
+      | none => rfl
+      | some y =>
+        have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y h.1.1.1 hb
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        rw [if_neg hy]
+  | .shlBy a b, h | .shrBy a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, Wgsl.BinOp.canOverflow, Bool.false_and,
+      Bool.false_eq_true, if_false, Ir.Expr.eval, a.toWgsl_eval env h.1.2, b.toWgsl_eval env h.2]
+    cases Ir.Expr.eval env a with
+    | none => rfl
+    | some x =>
+      cases hb : Ir.Expr.eval env b with
+      | none => rfl
+      | some y =>
+        have hy : y.toNat < 32 := Ir.Expr.below32_eval env b y h.1.1.1 hb
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        rw [if_pos hy]
   | .select op a b t f, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
     simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, Ir.Expr.eval, a.toWgsl_eval env h.1.1.1.1,
@@ -432,6 +465,16 @@ theorem Ir.Expr.toWgsl_noConstArith :
   | .rem a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
     simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false,
+      Bool.true_or, Bool.true_and, a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2,
+      Bool.and_self]
+  | .shlBy a b, h | .shrBy a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false,
+      Bool.true_or, Bool.true_and, a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2,
+      Bool.and_self]
+  | .div a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, a.hasVar_toWgsl h.1.1.2, Bool.or_true,
       Bool.true_or, Bool.true_and, a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2,
       Bool.and_self]
   | .select _ a b t f, h => by
