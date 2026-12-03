@@ -1,0 +1,21 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+reference_vectors	{vectors.count} vector lines
+prototype_matches_vectors	with rustc {rustc} on {host}
+prototype_matches_vectors	every one of the {vectors_cpu.rs.lines} vector lines ({vectors_cpu.rs.mismatched} mismatched)
+prototype_mutants	compiled with rustc {rustc} on {host}
+prototype_mutants	{mutants.count} mutated copies each fail vectors_cpu.rs
+record gpu ../gpu-conformance/records/conversions.json
+gpu_conversions_lavapipe	recorded in experiments/gpu-conformance/records/conversions.json (run of {gpu.date})
+gpu_conversions_lavapipe	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against prototype/conversions.rs compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
+gpu_conversions_lavapipe	on {gpu.conversions.vectors.f32_to_i32.inputs} vector words and {gpu.conversions.random.f32_to_i32.inputs} pseudo-random words
+gpu_conversions_lavapipe	gave {gpu.conversions.total.mismatched} mismatched words where WGSL determines the value
+gpu_conversions_lavapipe	({gpu.conversions.vectors.u32_to_f32.allowed}, {gpu.conversions.random.u32_to_f32.allowed}, {gpu.conversions.vectors.i32_to_f32.allowed} and {gpu.conversions.random.i32_to_f32.allowed} other neighbours)
+gpu_conversions_lavapipe	({gpu.conversions.vectors.f32_bits_roundtrip.allowed} and {gpu.conversions.random.f32_bits_roundtrip.allowed} differences)
+gpu_out_of_range_lavapipe	recorded in experiments/gpu-conformance/records/conversions.json (run of {gpu.date})
+gpu_out_of_range_lavapipe	+∞ gives {gpu.observed.f32_to_i32.7f800000.out} (2^31 - 128
+gpu_out_of_range_lavapipe	-∞ gives {gpu.observed.f32_to_i32.ff800000.out}, and the NaNs 7fc00000, 7f800001, 7fffffff and ffffffff give {gpu.observed.f32_to_i32.7fc00000.out}, {gpu.observed.f32_to_i32.7f800001.out}, {gpu.observed.f32_to_i32.7fffffff.out} and {gpu.observed.f32_to_i32.ffffffff.out} (-2^31
+gpu_out_of_range_lavapipe	for f32 to u32: +∞ gives {gpu.observed.f32_to_u32.7f800000.out}, -∞ gives {gpu.observed.f32_to_u32.ff800000.out}, and the NaNs give {gpu.observed.f32_to_u32.7fc00000.out}, {gpu.observed.f32_to_u32.7f800001.out}, {gpu.observed.f32_to_u32.7fffffff.out} and {gpu.observed.f32_to_u32.ffffffff.out}
+gpu_out_of_range_lavapipe	2^31 (4f000000) to i32 gives {gpu.observed.f32_to_i32.4f000000.out} and 2^32 (4f800000) to u32 gives {gpu.observed.f32_to_u32.4f800000.out}
+gpu_out_of_range_lavapipe	Of the {gpu.nonfinite.random.f32_to_i32.inputs} non-finite pseudo-random words, {gpu.nonfinite.random.f32_to_i32.rust_as} gave Rust's as value for i32 and {gpu.nonfinite.random.f32_to_u32.rust_as} for u32
