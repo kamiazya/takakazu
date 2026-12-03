@@ -1,0 +1,26 @@
+import ExactSum
+#print axioms ExactSum.Acc.add_assoc
+#print axioms ExactSum.Acc.add_comm
+#print axioms ExactSum.Acc.zero_add
+#print axioms ExactSum.Acc.ofList_append
+#print axioms ExactSum.Acc.ofList_perm
+#print axioms ExactSum.Acc.ofList_flatten
+#print axioms ExactSum.Acc.round_ofList
+#print axioms ExactSum.Tree.reduce_perm
+#print axioms ExactSum.reproSum_perm
+#print axioms ExactSum.reproSum_pair
+#print axioms ExactSum.isNegZero_iff
+#print axioms ExactSum.roundBits_eq
+#print axioms ExactSum.val_addWords
+#print axioms ExactSum.addWords_toWords
+#print axioms ExactSum.Bounded.ofAcc_add
+#print axioms ExactSum.Bounded.ofList_eq
+#print axioms ExactSum.Bounded.ofList_perm
+#print axioms ExactSum.units_lt
+#print axioms ExactSum.capacity
+#print axioms ExactSum.Bounded.round_ofList
+#print axioms ExactSum.Tree.reduceBounded_perm
+#print axioms ExactSum.overflow_beyond_capacity
+#print axioms ExactSum.ties_order_dependent
+#print axioms ExactSum.cancellation_order_dependent
+#print axioms ExactSum.overflow_order_dependent
