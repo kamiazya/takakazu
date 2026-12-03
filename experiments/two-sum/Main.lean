@@ -27,8 +27,10 @@ def rustTemplate : String :=
   "//! exactly, as rationals, under these hypotheses, and not otherwise:\n" ++
   "//! fast_two_sum_err: a, b and a + b finite, and |b| <= |a|.\n" ++
   "//! two_sum_err: a, b, a + b and (a + b) - b finite (the last can overflow when a + b does not).\n" ++
-  "//! dekker_two_prod_err: a * b == (a * b) + e is tested on a domain, not proven (see the\n" ++
-  "//! manifest of experiments/two-sum).\n" ++
+  "//! dekker_two_prod_err: a * b == (a * b) + e holds exactly (TwoSum.dekker_exact) when a and\n" ++
+  "//! b are finite, 4097 * |a| and 4097 * |b| are at most f32::MAX, |a| * |b| <= 2^127 exactly,\n" ++
+  "//! and ulpExp|a| + ulpExp|b| >= 149 in units of 2^-149 (for normal a and b, their exponents\n" ++
+  "//! sum to at least -103); outside these hypotheses it can fail, and it can also hold.\n" ++
   "//! The relation assumes that the compiler neither reassociates nor contracts f32 operations.\n\n" ++
   "$fns\n"
 
@@ -130,6 +132,15 @@ example := @TwoSum.prod_err_rep
 example := @TwoSum.needs_exponent
 example := @TwoSum.unfused_breaks
 example := @TwoSum.prod_overflow_breaks
+example := @TwoSum.veltkamp_exact
+example := @TwoSum.veltkamp_grid
+example := @TwoSum.dekker_exact
+example := @TwoSum.dekker_grid
+example := @TwoSum.dekkerProgram_exact
+example := @TwoSum.split_overflow_breaks
+example := @TwoSum.dekker_product_overflow_breaks
+example := @TwoSum.dekker_underflow_breaks
+example := @TwoSum.dekker_examples
 example := @TwoSum.fastRust_evalF32
 example := @TwoSum.twoRust_evalF32
 example := @TwoSum.dekkerRust_evalF32
@@ -167,7 +178,11 @@ def claims : List Claim := [
     s!"the compiled fast_two_sum_err, two_sum_err and dekker_two_prod_err, Rust's a + b and a * b, and fma(a, b, −p) computed with f32::mul_add have the bits of the model (Evidentc.Binary32.rne and TwoSum.fma) on the {vectorPairs.length} pairs of `generate vectors`, zero signs included (NaN results as NaN). Says nothing about other pairs or platforms"⟩,
   ⟨"cpu_relation_random", .tested, "vectors_cpu.rs, run by check.sh: rustc -O with rustc 1.97.1 on x86_64 Linux; the exact relations checked in 640-bit integer arithmetic on the values in units of 2^-149 (2^-298 for products)",
     "on 16777216 pseudo-random pairs (SplitMix64; four kinds: any bit patterns, finite operands with biased exponents at most 26 apart, an operand and nearly its negation, operands with biased exponents in [64, 190)), the compiled functions met the exact relations on every pair with the hypotheses of the theorems: two_sum_err on the 16734333 pairs with those of two_sum_exact, fast_two_sum_err on the 8364564 with those of fast_two_sum_exact, and fma(a, b, −p) with f32::mul_add on the 10793385 with those of two_prod_fma_exact, 0 failures. The negative controls failed as they must: fast_two_sum_err with |a| < |b| on 6031469 of 8369769 pairs, and the unfused error term a * b − p on 10793369 of 10793385 pairs (rustc did not contract it into a fused multiply-add). Says nothing about other pairs or platforms"⟩,
-  ⟨"dekker_two_prod_tested", .tested, "vectors_cpu.rs, run by check.sh: rustc -O with rustc 1.97.1 on x86_64 Linux, the exact relation checked in 640-bit integer arithmetic; TwoSum.dekker_examples (decide +kernel) for the two pairs named below. Not proven: Dekker's and Veltkamp's algorithms are proven in the literature for binary formats with round to nearest away from underflow and overflow, not in this repository",
+  ⟨"dekker_two_prod_exact", .proven, "TwoSum.dekker_exact, TwoSum.dekkerProgram_exact, TwoSum.veltkamp_exact, from TwoSum.dekker_grid, TwoSum.veltkamp_grid, TwoSum.prod_err_rep, TwoSum.small_rep, TwoSum.err_rep and TwoSum.rn_near",
+    "for every pair of finite binary32 bit patterns a, b with 4097 · |a| ≤ MAX and 4097 · |b| ≤ MAX (MAX the largest finite value, so that 4097 · a and 4097 · b do not overflow), ulpExp(|a|) + ulpExp(|b|) ≥ 149 in units of 2^-149 (the exponent condition of two_prod_fma_exact; for normal operands ea + eb ≥ −103) and |a| · |b| ≤ 2^127 (exact product), the IR program dekker_two_prod_err (Veltkamp's splitting with 4097 = 2^12 + 1, 17 operations) evaluated in Evidentc.Binary32.rne returns a finite e, p = a · b is finite, and a · b = p + e exactly. Veltkamp's split alone (TwoSum.veltkamp_exact) needs only a finite a with 4097 · |a| ≤ MAX: ah and al = a − ah are finite, ah + al = a exactly, ah = k · 2^f with |k| ≤ 2^12 (at most 12 significant bits) and al = m · 2^ulpExp(|a|) with |m| ≤ 2^11 (at most 11 significant bits and a sign), subnormal a included. Not claimed outside these hypotheses (dekker_two_prod_controls); the sign of a zero e is not claimed"⟩,
+  ⟨"dekker_two_prod_controls", .proven, "TwoSum.split_overflow_breaks, TwoSum.dekker_product_overflow_breaks, TwoSum.dekker_underflow_breaks (decide +kernel)",
+    "each hypothesis of dekker_two_prod_exact is needed, on one input each, with the other hypotheses met: the bound 4097 · |a| ≤ MAX is sharp, it holds for a = 0x797FF000, where the relation holds with b = 1, and fails for the next value 0x797FF001, where 4097 · a overflows, ah is a NaN and e is not finite with b = 1; with |a · b| > 2^127 (a = 0x5F7FF843, b = 0xDF7FFB5C) p is finite and ah · bh overflows, so e is not finite; without the exponent condition (a = b = (1 + 2^-23)·2^-70) the product error lies below the smallest subnormal and the relation fails"⟩,
+  ⟨"dekker_two_prod_tested", .tested, "vectors_cpu.rs, run by check.sh: rustc -O with rustc 1.97.1 on x86_64 Linux, the exact relation checked in 640-bit integer arithmetic; TwoSum.dekker_examples (decide +kernel) for the two pairs named below. The tested domain lies inside the range of dekker_two_prod_exact, which proves the relation on the model; this claim tests the compiled code",
     "on the 10523901 pseudo-random pairs of cpu_relation_random with finite a, b and p = a * b, the exponent condition of two_prod_fma_exact, |a| < 2^115, |b| < 2^115 and |p| < 2^126, the compiled dekker_two_prod_err (Veltkamp's splitting with 4097 = 2^12 + 1, 17 operations) returned e with a · b = p + e exactly, 0 failures. Outside that domain it can fail: for a = 0x5F7FF843, b = 0xDF7FFB5C, p is finite and e is not. Says nothing about other pairs or platforms"⟩,
   ⟨"gpu_sum_relation_lavapipe", .refuted, "experiments/gpu-conformance/run-two-sum.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/two-sum.json (run of 2026-12-03): the emitted WGSL on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux",
     "on lavapipe the WGSL error terms of FastTwoSum and TwoSum do not meet a + b = s + e with the GPU's own s = a + b: on the 20576 vector pairs and 4194304 pseudo-random pairs (the four kinds of cpu_relation_random), two_sum_err failed on 3043257 of the 4204022 pairs with the hypotheses of two_sum_exact and fast_two_sum_err on 1521639 of the 2102968 pairs with those of fast_two_sum_exact; of those pairs, two_sum_err returned a zero where the CPU's error term was nonzero on 3043257, and fast_two_sum_err on 1521639; the GPU's a + b and a * b had the bits of the CPU's on every pair (0 differing words). This is what the rewrite (a + b) − a ↦ b, which WGSL allows (§ 15.7.5), produces (reassoc_fast_breaks, reassoc_two_breaks). naga-cli 30.0.2 writes the module's SPIR-V with every addition and subtraction, in order, and no NoContraction decoration. Not confirmed: a likely cause is the inexact algebraic rule (('~fadd', ('fneg', a), ('fadd', a, b)), b) of Mesa's NIR optimizer (src/compiler/nir/nir_opt_algebraic.py in Mesa 25.2.8), which may apply because nothing marks the operations exact; neither the rule's application nor wgpu's own translation was inspected. Says nothing about other drivers"⟩,

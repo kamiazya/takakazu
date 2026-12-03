@@ -13,6 +13,7 @@ import FloatFloat
 #print axioms FloatFloat.mulWith_error
 #print axioms FloatFloat.mulFma_error
 #print axioms FloatFloat.mulDekker_error_of_exact
+#print axioms FloatFloat.mulDekker_error
 #print axioms FloatFloat.sloppy_breaks
 #print axioms FloatFloat.naive_breaks
 #print axioms FloatFloat.reassoc_breaks

@@ -14,7 +14,7 @@
 # manifest); the static cost of the emitted functions against the committed cost.json
 # (scripts/cost-check.py, with its negative control); rustc on the emitted Rust and naga on the
 # emitted WESL (through the shared checker); the requirement checker (the proven claims met;
-# Dekker's TwoProd, which is not proven, unmet); the emitted Rust against the vectors, the bounds
+# not_covered, which is unknown, unmet); the emitted Rust against the vectors, the bounds
 # on pseudo-random inputs, the negative controls and the measurement (vectors_cpu.rs); and eight
 # mutated copies of the emitted Rust, each of which must make vectors_cpu.rs fail.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
@@ -118,8 +118,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 34 ]; then
-  echo "expected axiom reports for 34 theorems, got $reports" >&2
+if [ "$reports" -ne 35 ]; then
+  echo "expected axiom reports for 35 theorems, got $reports" >&2
   exit 1
 fi
 
@@ -170,19 +170,19 @@ step "naga validates the emitted WESL as WGSL (printed from the WGSL AST; shared
 bash "$checker" wgsl out/float_float.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
-step "generate check: the proven claims are met; Dekker's TwoProd, which is not proven, is not"
-lake exe generate check add_error_bound=proven,mul_fma_error_bound=proven,mul_dekker_conditional=proven,not_binary64=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven
+step "generate check: the proven claims are met; what is not covered is not"
+lake exe generate check add_error_bound=proven,mul_fma_error_bound=proven,mul_dekker_conditional=proven,dekker_two_prod_proven=proven,not_binary64=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven
 set +e
-lake exe generate check add_error_bound=proven,dekker_two_prod_proven=proven > out/check_unmet.log 2>&1
+lake exe generate check add_error_bound=proven,not_covered=proven > out/check_unmet.log 2>&1
 rc=$?
 set -e
 cat out/check_unmet.log
-if [ "$rc" -ne 1 ] || ! grep -qF 'dekker_two_prod_proven: required proven, actual unknown' out/check_unmet.log \
+if [ "$rc" -ne 1 ] || ! grep -qF 'not_covered: required proven, actual unknown' out/check_unmet.log \
   || [ "$(grep -c '^  [a-z_0-9]*: required' out/check_unmet.log || true)" -ne 1 ]; then
-  echo "generate check did not report exactly dekker_two_prod_proven as unmet with exit code 1 (exit code $rc)" >&2
+  echo "generate check did not report exactly not_covered as unmet with exit code 1 (exit code $rc)" >&2
   exit 1
 fi
-echo "generate check: dekker_two_prod_proven unmet (exit code 1), as expected"
+echo "generate check: not_covered unmet (exit code 1), as expected"
 
 step "the emitted Rust against the vectors, the bounds on pseudo-random inputs, the controls and the measurement"
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern float_float=out/libfloat_float.rlib -o out/vectors_cpu

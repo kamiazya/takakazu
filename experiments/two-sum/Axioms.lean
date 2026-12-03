@@ -40,3 +40,14 @@ import TwoSum
 #print axioms TwoSum.twoWgsl_evalF32
 #print axioms TwoSum.dekkerWgsl_evalF32
 #print axioms TwoSum.wgsl_noConstArith
+#print axioms TwoSum.ofRat_one_finite_of_le
+#print axioms TwoSum.mul_exact
+#print axioms TwoSum.veltkamp_nonneg
+#print axioms TwoSum.veltkamp_grid
+#print axioms TwoSum.veltkamp_exact
+#print axioms TwoSum.dekker_grid
+#print axioms TwoSum.dekker_exact
+#print axioms TwoSum.dekkerProgram_exact
+#print axioms TwoSum.split_overflow_breaks
+#print axioms TwoSum.dekker_product_overflow_breaks
+#print axioms TwoSum.dekker_underflow_breaks
