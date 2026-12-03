@@ -3,7 +3,9 @@ name: experiments
 # Runs experiments/<name>/check.sh for every experiment that has one. Adding an experiment
 # needs no edit here: the discover job finds it, and its optional ci.json selects the
 # timeout, the Lake directories to cache and the tools to install (see AGENTS.md and
-# scripts/experiments-matrix.py). The final job, `experiments`, is the required check.
+# scripts/experiments-matrix.py). The final job, `experiments`, is the required check; the
+# `placement-report` job, which is not required, assesses every placement unit from the
+# evidence that each check job uploads.
 on:
   # Runs on every pull request so that it can be a required status check.
   pull_request:
@@ -186,11 +188,102 @@ jobs:
       # exhaustive-args are validated by the discover job (each matches ^--[a-z0-9-]+$), so
       # word splitting is safe. They are used only on pushes to main and manual runs.
       - name: Run checks
+        id: run
         env:
           EXHAUSTIVE_ARGS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && matrix.exhaustive-args || '' }}
         run: |
           # shellcheck disable=SC2086
           bash "$EXPERIMENT_DIR/check.sh" $EXHAUSTIVE_ARGS
+
+      # The evidence of this run for the placement report (docs/placement-policy.md, Trust
+      # boundaries): the outcome of check.sh at this commit, the axiom reports of Axioms.lean
+      # and the claim manifests under out/. It is collected whatever the outcome, so that a
+      # failed check reaches the report as refuted, not as missing.
+      - name: Collect placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        env:
+          EXPERIMENT: ${{ matrix.experiment }}
+          OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          dest="$RUNNER_TEMP/placement-evidence-$EXPERIMENT"
+          mkdir -p "$dest"
+          python3 -I -c 'import json, os, sys
+          json.dump({k: os.environ[v] for k, v in
+                     (("experiment", "EXPERIMENT"), ("outcome", "OUTCOME"), ("sha", "GITHUB_SHA"))},
+                    sys.stdout)' > "$dest/envelope.json"
+          # The axioms of a build that check.sh completed; after a failure there are none.
+          if [ "$OUTCOME" = success ] && [ -f "$EXPERIMENT_DIR/Axioms.lean" ]; then
+            (cd "$EXPERIMENT_DIR" && lake env lean Axioms.lean) > "$dest/axioms.txt" || true
+          fi
+          if [ -d "$EXPERIMENT_DIR/out" ]; then
+            (cd "$EXPERIMENT_DIR" && find out -name manifest.json -print0 | xargs -0 -r cp --parents -t "$dest")
+          fi
+
+      - name: Upload placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: placement-evidence-${{ matrix.experiment }}
+          path: ${{ runner.temp }}/placement-evidence-${{ matrix.experiment }}
+          if-no-files-found: error
+          retention-days: 30
+
+  # The placement report: the assessment by governance/ of every unit of
+  # governance/units.json at this commit, from the evidence of the check jobs
+  # (scripts/placement-collect.py). It records gaps without failing, and it is not a required
+  # check: the `experiments` job does not need it.
+  placement-report:
+    name: placement report
+    needs: check
+    if: always() && needs.check.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache elan and the governance build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.elan
+            governance/.lake
+            std/.lake
+          key: placement-report-${{ runner.os }}-lake-${{ hashFiles('governance/lean-toolchain', 'governance/lake-manifest.json', 'std/lean-toolchain', 'std/lake-manifest.json') }}
+
+      - name: Install elan (toolchain from lean-toolchain)
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build the assessment command
+        run: |
+          cd governance
+          lake build assess policy-table
+
+      - name: Download the placement evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: placement-evidence-*
+          path: ${{ runner.temp }}/placement-evidence
+
+      - name: Write the placement report
+        run: |
+          python3 -I scripts/placement-collect.py report . "$RUNNER_TEMP/placement-evidence" \
+            "$RUNNER_TEMP/placement-report" --assess governance/.lake/build/bin/assess
+          cat "$RUNNER_TEMP/placement-report/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the placement report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: placement-report
+          path: ${{ runner.temp }}/placement-report
+          if-no-files-found: error
+          retention-days: 90
 
   # The single check that a ruleset requires: it fails unless discovery and every
   # experiment job succeeded, also when some of them failed or were cancelled.
