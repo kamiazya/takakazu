@@ -5,11 +5,14 @@ Prints the current policy as tab-separated lines, so that
 `experiments/placement-policy/check.sh` can compare it with the tables of
 `docs/placement-policy.md`:
 
+- `admission<TAB>destination<TAB>mode`, for every destination, with the mode as in the
+  Admission column of the document;
 - `criterion<TAB>id<TAB>statement`, for every criterion, in order;
 - `applies<TAB>destination<TAB>criterion<TAB>R|n/a`, for every destination and criterion;
 - `kind<TAB>criterion<TAB>judged|computed|observed|assurance`, for every criterion that
   some destination requires: how its requirement is met, which is the same at every
-  destination (`mixed` when it is not, which the check rejects);
+  destination (`mixed` when it is not, and `other` when a requirement is of none of the
+  kinds the document states; the check rejects both);
 - `assurance<TAB>destination<TAB>statuses`, for every destination that requires
   `common.semantic-assurance`, with the statuses that meet it, comma-separated.
 -/
@@ -24,17 +27,28 @@ def statusName : Status → String
   | .unknown => "unknown"
   | .refuted => "refuted"
 
-/-- How a requirement is met, by the evidence classes it accepts and the statuses that meet
-it, as the document names the kinds. -/
+/-- Whether two lists hold the same elements, in any order, each once. -/
+def sameSet {α} [BEq α] (a b : List α) : Bool :=
+  nodup a && nodup b && a.length == b.length && a.all (b.contains ·)
+
+def anyClass : List EvidenceClass := [.mechanical, .empirical, .attestation]
+
+/-- How a requirement is met, as the document's list of kinds states it: a requirement is of
+a kind only when it accepts exactly the classes, and is met by exactly the statuses, stated
+for that kind. The statuses of the semantic assurance are compared by the assurance lines. -/
 def kind (r : Requirement) : String :=
-  if r.criterion.name == "common.semantic-assurance" then "assurance"
+  if r.criterion.name == "common.semantic-assurance" then
+    if sameSet r.accepts anyClass then "assurance" else "other"
+  else if sameSet r.accepts anyClass && r.meetsWith == [.assumed] then "judged"
   else if r.accepts == [.mechanical] && r.meetsWith == [.proven] then "computed"
-  else if r.accepts == [.mechanical, .empirical] && r.meetsWith == [.tested] then "observed"
-  else if r.accepts.contains .attestation && r.meetsWith == [.assumed] then "judged"
+  else if sameSet r.accepts [.mechanical, .empirical] && r.meetsWith == [.tested] then
+    "observed"
   else "other"
 
 def main : IO Unit := do
   let p := V0.policy
+  for d in p.destinations do
+    IO.println s!"admission\t{d.destination.id}\t{d.admission.id}"
   for c in p.criteria do
     IO.println s!"criterion\t{c.id.name}\t{c.title}"
   for d in p.destinations do

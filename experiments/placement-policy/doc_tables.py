@@ -2,6 +2,7 @@
 
 The output has one fact per line, tab-separated:
 
+  admission  <destination>  <mode>        from the Admission column of "Destinations"
   criterion  <id>  <statement>            from the table of the section "Criteria"
   applies    <destination>  <id>  R|n/a   from the table of the section "Applicability"
   kind       <id>  <kind>                 from the list of "How a requirement is met"
@@ -81,6 +82,12 @@ def main():
     with open(sys.argv[1], encoding="utf-8") as handle:
         lines = handle.read().splitlines()
     out = []
+
+    destinations = table(section(lines, "## Destinations"), "Destinations")
+    if destinations[0] != ["Destination", "What belongs there", "Admission"]:
+        fail(f"unexpected header of Destinations: {destinations[0]}")
+    for row in destinations[1:]:
+        out.append(f"admission\t{code(row[0], 'Destinations')}\t{row[2]}")
 
     criteria = table(section(lines, "## Criteria"), "Criteria")
     if criteria[0] != ["Criterion", "Statement"]:

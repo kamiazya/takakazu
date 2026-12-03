@@ -8,7 +8,7 @@ Experiments are not a waiting room for Evidentc. A result has a destination, and
 
 - **evidentc-core**: shared compilation semantics, the checked IR, generic lowerings and target ASTs;
 - **evident-std-core**: contract and assurance semantics that do not depend on a generator;
-- **shared-math**: reusable definitions and proofs that use mathlib, as `binary32-real` is;
+- **shared-math**: reusable definitions and proofs that use mathlib, required by models as a path dependency (`binary32-real` is a candidate, which does not qualify while it also requires evidentc);
 - **model-kernel**: one problem and its computational realization, whose generated code may ship in `crates/`;
 - **test-infrastructure**: a reusable checking responsibility, such as a conformance runner or a fuzzer;
 - **external-integration**: a capability an upstream project provides, used through an adapter;

@@ -5,7 +5,9 @@ destinations are proposals, not assessments; nothing here is approved.
 
 ## Dependencies
 
-Every experiment except `contract-vacuity` requires `evidentc`. Besides that:
+Every experiment with a `lakefile.toml` except `contract-vacuity` requires `evidentc`.
+`gpu-conformance` has no `lakefile.toml`: it is a Cargo package that depends on
+`crates/evident-kernels`, the crate generated from six of the models. Besides that:
 
 | Experiment | Requires | Required by |
 |---|---|---|
@@ -21,6 +23,7 @@ Every experiment except `contract-vacuity` requires `evidentc`. Besides that:
 | `bounded-u32`, `crc16`, `xoshiro128-output`, `xoshiro128-state` | | `evident-kernels` |
 | `evident-kernels` | the six above | |
 | `contract-vacuity` | evident-std (not evidentc) | |
+| `gpu-conformance` | `crates/evident-kernels` (Cargo; no Lake package) | |
 
 Every experiment has a `check.sh` except `gpu-conformance`, which runs in its own workflow.
 `bounded-u32`, `crc16`, `heat-grid`, `xoshiro128-output` and `xoshiro128-state` have no

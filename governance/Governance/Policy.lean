@@ -33,7 +33,6 @@ def criteria : List Criterion :=
   , ⟨c "common.boundaries", "Its scope, assumptions and failure modes are stated"⟩
   , ⟨c "common.reproducible", "Builds and checks from a clean checkout"⟩
   , ⟨c "common.ownership", "Has a maintainer who accepts it"⟩
-  , ⟨c "common.decision", "An authorized person decided the placement"⟩
   , ⟨c "core.dependency-closure", "Depends on Lean core and evident-std only"⟩
   , ⟨c "std.dependency-closure", "Depends on Lean core only"⟩
   , ⟨c "math.dependency-closure", "Depends on Lean core and mathlib only"⟩
@@ -70,7 +69,7 @@ generality, which differ. -/
 private def maintained : List Requirement :=
   [judged "common.mission", judged "common.responsibility", judged "common.composition",
     judged "common.prior-work", judged "common.boundaries", observed "common.reproducible",
-    judged "common.ownership", judged "common.decision"]
+    judged "common.ownership"]
 
 /-- Not applicable, with the reason. -/
 private def na (name reason : String) : NotApplicable := ⟨c name, reason⟩
@@ -84,6 +83,7 @@ private def others (keep : List String) : List NotApplicable :=
 
 def evidentcCore : DestinationPolicy where
   destination := .evidentcCore
+  admission := .incubation
   requirements :=
     maintained ++ [assurance [.proven], judged "common.generality",
       computed "core.dependency-closure"]
@@ -91,6 +91,7 @@ def evidentcCore : DestinationPolicy where
 
 def evidentStdCore : DestinationPolicy where
   destination := .evidentStdCore
+  admission := .incubation
   requirements :=
     maintained ++ [assurance [.proven], judged "common.generality",
       computed "std.dependency-closure"]
@@ -98,6 +99,7 @@ def evidentStdCore : DestinationPolicy where
 
 def sharedMath : DestinationPolicy where
   destination := .sharedMath
+  admission := .incubation
   requirements :=
     maintained ++ [assurance [.proven], judged "common.generality",
       computed "math.dependency-closure"]
@@ -105,6 +107,7 @@ def sharedMath : DestinationPolicy where
 
 def modelKernel : DestinationPolicy where
   destination := .modelKernel
+  admission := .directOrIncubation
   requirements :=
     maintained ++ [assurance [.tested], computed "model.claim-scope",
       observed "model.conformance"]
@@ -114,6 +117,7 @@ def modelKernel : DestinationPolicy where
 
 def testInfrastructure : DestinationPolicy where
   destination := .testInfrastructure
+  admission := .directOrIncubation
   requirements :=
     maintained ++ [assurance [.tested], judged "common.generality",
       observed "test.negative-controls", judged "test.limits"]
@@ -121,6 +125,7 @@ def testInfrastructure : DestinationPolicy where
 
 def externalIntegration : DestinationPolicy where
   destination := .externalIntegration
+  admission := .directOrIncubation
   requirements :=
     maintained ++ [assurance [.tested, .assumed], judged "external.upstream-fit",
       judged "external.adapter"]
@@ -130,7 +135,8 @@ def externalIntegration : DestinationPolicy where
 
 def retain : DestinationPolicy where
   destination := .retain
-  requirements := [judged "common.decision", computed "retain.record"]
+  admission := .direct
+  requirements := [computed "retain.record"]
   notApplicable :=
     let why := "nothing enters a maintained location"
     [ "common.mission", "common.responsibility", "common.semantic-assurance"

@@ -13,9 +13,9 @@ path = "../std"
 [[lean_lib]]
 name = "Governance"
 
-# Prints the criteria, the applicability table and the assurance table of the current
-# policy, one fact per line, so that experiments/placement-policy/check.sh can compare them
-# with the tables of docs/placement-policy.md.
+# Prints the admission modes, the criteria, the applicability table, the requirement kinds
+# and the assurance table of the current policy, one fact per line, so that
+# experiments/placement-policy/check.sh can compare them with docs/placement-policy.md.
 [[lean_exe]]
 name = "policy-table"
 root = "PolicyTable"

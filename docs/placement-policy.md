@@ -32,13 +32,13 @@ A result is the unit that is assessed and placed. An experiment may hold several
 | --- | --- | --- |
 | `evidentc-core` | Shared compilation semantics, the checked IR, generic transformations and lowerings, target ASTs and printers: what every model's generated code relies on. | Incubation |
 | `evident-std-core` | Contract and assurance semantics that do not depend on a generator: the vocabulary a model uses to state what it guarantees. | Incubation |
-| `shared-math` | Reusable mathematical definitions, laws and proofs that use mathlib, required by models as a path dependency (as `experiments/binary32-real` is). | Incubation |
+| `shared-math` | Reusable mathematical definitions, laws and proofs that use mathlib, required by models as a path dependency. `experiments/binary32-real` is such a library that does not qualify as it stands: it also requires evidentc, which `math.dependency-closure` excludes. | Incubation |
 | `model-kernel` | One mathematical problem and its computational realization, with its claims and generated code. A generated crate under `crates/` is a model kernel's output. | Direct or incubation |
 | `test-infrastructure` | A reusable verification or checking responsibility: a conformance runner, a fuzzer, a mutation harness, a grammar check. | Direct or incubation |
 | `external-integration` | A capability that an upstream project already provides, used through a documented adapter instead of being rebuilt here. | Direct or incubation |
 | `retain` | A record of research that is not moved: the question, the result or counterexample, and why it stays. | Direct |
 
-**Incubation** means that a result starts as, or inside, an experiment under `experiments/`, is assessed there, and moves only once eligible and approved. **Direct admission** means that a result is placed in its destination by the pull request that creates it; it is allowed only for the destinations marked so, and only when every mandatory requirement is already met at that revision. The shared cores (`evidentc-core`, `evident-std-core`, `shared-math`) admit by incubation only: what everything else builds on is tried in an experiment first.
+**Incubation** means that a result starts as, or inside, an experiment under `experiments/`, is assessed there, and moves only once eligible and approved. **Direct admission** means that a result is placed in its destination by the pull request that creates it; it is allowed only for the destinations marked so, only when every mandatory requirement is already met at that revision, and only with a maintainer's approval of that pull request ([Lifecycle and authority](#lifecycle-and-authority)). The shared cores (`evidentc-core`, `evident-std-core`, `shared-math`) admit by incubation only: what everything else builds on is tried in an experiment first.
 
 ## Criteria
 
@@ -55,7 +55,6 @@ Every criterion has a stable identifier. A later version of the policy may add, 
 | `common.boundaries` | Its scope, assumptions and failure modes are stated |
 | `common.reproducible` | Builds and checks from a clean checkout |
 | `common.ownership` | Has a maintainer who accepts it |
-| `common.decision` | An authorized person decided the placement |
 | `core.dependency-closure` | Depends on Lean core and evident-std only |
 | `std.dependency-closure` | Depends on Lean core only |
 | `math.dependency-closure` | Depends on Lean core and mathlib only |
@@ -78,8 +77,9 @@ What each criterion asks in practice:
 - `common.boundaries`: the scope, the assumptions and what is outside the result are written where a user will read them.
 - `common.reproducible`: the checks of the result run from a clean checkout with the pinned tools, in CI or with a recorded command.
 - `common.ownership`: someone who maintains the destination has agreed to maintain the result there.
-- `common.decision`: the approval record of [Lifecycle and authority](#lifecycle-and-authority) exists and is current.
 - The dependency closures are computed over the transitive Lake requirements and the source imports of the result at its revision, not read from a declaration.
+
+The decision of a maintainer is not a criterion. Eligibility is computed before any decision and does not depend on one; the decision is the guard of the transitions `approve` and `admit` of [Lifecycle and authority](#lifecycle-and-authority), and of `retain`.
 
 ## Applicability
 
@@ -96,7 +96,6 @@ What each criterion asks in practice:
 | `common.boundaries` | R | R | R | R | R | R | n/a |
 | `common.reproducible` | R | R | R | R | R | R | n/a |
 | `common.ownership` | R | R | R | R | R | R | n/a |
-| `common.decision` | R | R | R | R | R | R | R |
 | `core.dependency-closure` | R | n/a | n/a | n/a | n/a | n/a | n/a |
 | `std.dependency-closure` | n/a | R | n/a | n/a | n/a | n/a | n/a |
 | `math.dependency-closure` | n/a | n/a | R | n/a | n/a | n/a | n/a |
@@ -112,7 +111,7 @@ The reasons for `n/a`:
 
 - A destination-specific criterion does not apply to the other destinations.
 - `common.generality` does not apply to `model-kernel`, which solves one problem by design, nor to `external-integration`, whose generality is the upstream's.
-- At `retain`, only `common.decision` and `retain.record` apply: nothing enters a maintained location, so nothing about maintaining it is required.
+- At `retain`, only `retain.record` applies: nothing enters a maintained location, so nothing about maintaining it is required.
 
 ## Requirements and evidence
 
@@ -128,7 +127,7 @@ Evidence is kept in three classes, because they establish different things:
 
 Each mandatory requirement names the proposition it asks for, the evidence classes it accepts, and the statuses that meet it. A piece of evidence meets a requirement when it is valid, of an accepted class, supports the proposition, and its status is at least one of the listed statuses. The requirements are of four kinds:
 
-- **Judged** (`common.mission`, `common.responsibility`, `common.generality`, `common.composition`, `common.prior-work`, `common.boundaries`, `common.ownership`, `common.decision`, `test.limits`, `external.upstream-fit`, `external.adapter`): accepts any class; met by `assumed` or stronger, which an attestation gives.
+- **Judged** (`common.mission`, `common.responsibility`, `common.generality`, `common.composition`, `common.prior-work`, `common.boundaries`, `common.ownership`, `test.limits`, `external.upstream-fit`, `external.adapter`): accepts any class; met by `assumed` or stronger, which an attestation gives.
 - **Computed** (`core.dependency-closure`, `std.dependency-closure`, `math.dependency-closure`, `model.claim-scope`, `retain.record`): accepts mechanical evidence only; met by `proven`, a fact computed and checked at the revision.
 - **Observed** (`common.reproducible`, `model.conformance`, `test.negative-controls`): accepts mechanical or empirical evidence; met by `tested` or stronger.
 - **Semantic assurance** (`common.semantic-assurance`): accepts any class; met by the statuses of the next table.
@@ -185,8 +184,9 @@ The outcome of an assessment follows the gaps, in this order of precedence: **in
 
 | From | Event | To | Guard |
 | --- | --- | --- | --- |
-| researching, evaluated, eligible | assess | evaluated or eligible | The assessment's outcome. |
-| eligible | approve | approved | An approval record by an authorized person, independent of the change that made the result eligible. |
+| researching, evaluated, eligible, retained | assess | evaluated or eligible | The assessment's outcome. |
+| eligible | approve | approved | An approval record by an authorized person, bound to the eligible assessment, and not given in the pull request that made the result eligible. |
+| eligible | invalidate | evaluated | The revision, the policy version or the evidence changed since the assessment. |
 | approved | admit | admitted | The approval record is current, and the pull request places exactly the approved revision. |
 | approved | invalidate | evaluated | The revision, the policy version or the evidence changed before admission. |
 | admitted | invalidate | needs revalidation | The policy version, the evidence or the result changed. |
@@ -198,7 +198,7 @@ Who may do what:
 
 - **Anyone, including an agent**, may assess a result, report its gaps, propose work and prepare a pull request that moves it.
 - **A maintainer** (the owner of the repository, or a reviewer the owner has named for a destination) approves or rejects a placement. An approval record names the result, the revision, the destination, the policy version and digest, the evidence snapshot, the actor and the decision, and is stale when any of them changes.
-- An approval is not valid for a result that became eligible only through a change to the policy, the evaluator or the evidence made in the same pull request or by the same approval: a policy change is approved on its own first, and results are then reassessed under it.
+- An approval is not valid for a result that became eligible only through a change to the policy, the evaluator or the evidence made in the same pull request: a policy change is approved on its own first, and results are then reassessed under it.
 - An agent never approves, and never counts as the authorized person of an attestation.
 
 ## Retained results
@@ -234,6 +234,14 @@ A result is never trusted because it is in a destination: admitted results are r
 
 The package `governance/` holds the policy as Lean data (`Governance.Policy`) and its vocabulary as types (`Governance.Model`). It depends on Lean core and evident-std only, and neither evidentc nor evident-std depends on it. Its well-formedness (unique criterion identifiers, a mandatory requirement and an accepted status for every requirement, every criterion classified exactly once for every destination) is a theorem proven by `decide`.
 
-`experiments/placement-policy/check.sh` builds the package and compares the criteria, the applicability table and the assurance table of this document with the data, so that the prose and the executable policy cannot drift apart. Changing one without the other fails the check.
+`experiments/placement-policy/check.sh` builds the package and compares these parts of this document with the data:
+
+- the Admission column of the table of [Destinations](#destinations);
+- the table of [Criteria](#criteria): every identifier and its statement;
+- the table of [Applicability](#applicability): every cell;
+- the list of [How a requirement is met](#how-a-requirement-is-met): which criteria are of which kind, where a requirement is of a kind only when it accepts exactly the classes and statuses stated there for the kind, and a requirement of no stated kind fails the check;
+- the assurance table after that list: the statuses for every destination.
+
+Changing one of these without the data, or the data without them, fails the check. The rest of this document (the explanations, the reasons for `n/a`, evidence validity, the assessment rules, the lifecycle) is prose that the check does not read.
 
 An assessment takes its input and writes its report as JSON with an explicit schema version: the result, its revision, the destination, the policy version and digest, the evidence snapshot with its sources, and for each criterion its status and reason, the gaps, the observations and the outcome. An unknown schema version fails closed. Its exit status is 0 when the result is eligible, 1 for a valid assessment with gaps, and 2 for invalid input or a failure of a collector or the checker. A report of the whole repository lists gaps without failing a pull request that does not move a result.

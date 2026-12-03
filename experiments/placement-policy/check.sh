@@ -9,9 +9,11 @@
 # Evidentc, evident-std or an experiment requires or imports it); the build of governance
 # (every Lean process under a bound of 4 GiB of virtual memory), which proves that the policy
 # is well formed; the axioms of that theorem (it may not trust Lean.ofReduceBool); the
-# tables of the document against the data (`lake exe policy-table`); the negative controls
-# of that comparison (a flipped cell, a changed status and a removed section must each be
-# caught); and the references to the document from AGENTS.md and experiments/README.md.
+# tables of the document against the data (`lake exe policy-table`), which must classify
+# every requirement as one of the kinds the document states; the negative controls of that
+# comparison (a flipped cell, a changed status, a moved kind, a reworded criterion, a changed
+# admission mode and a removed section must each be caught); and the references to the
+# document from AGENTS.md and experiments/README.md.
 #
 # Usage: bash experiments/placement-policy/check.sh
 set -euo pipefail
@@ -95,11 +97,15 @@ step "lake build of governance (proves Governance.V0.policy_wellFormed)"
 (cd "$governance" && ulimit -v "$mem_kib" && lake build)
 
 step "axioms of Governance.V0.policy_wellFormed"
-cat > out/Axioms.lean <<'LEAN'
+# The file imports Governance, so it is written under governance/.lake, outside the trees
+# that the dependency boundary scans.
+axioms_file="$governance/.lake/placement-policy/Axioms.lean"
+mkdir -p "$(dirname "$axioms_file")"
+cat > "$axioms_file" <<'LEAN'
 import Governance
 #print axioms Governance.V0.policy_wellFormed
 LEAN
-axioms=$(cd "$governance" && ulimit -v "$mem_kib" && lake env lean "$PWD/../experiments/placement-policy/out/Axioms.lean")
+axioms=$(cd "$governance" && ulimit -v "$mem_kib" && lake env lean .lake/placement-policy/Axioms.lean)
 echo "$axioms"
 if grep -q 'ofReduceBool' <<<"$axioms"; then
   echo "the theorem trusts Lean.ofReduceBool" >&2
@@ -109,8 +115,12 @@ fi
 step "the tables of docs/placement-policy.md match the policy data"
 (cd "$governance" && ulimit -v "$mem_kib" && lake exe policy-table) | sort > out/policy.tsv
 python3 -I doc_tables.py "$doc" | sort > out/doc.tsv
-if [ "$(grep -c '^applies' out/policy.tsv)" -ne 140 ]; then
-  echo "expected 140 applicability facts (20 criteria by 7 destinations)" >&2
+if [ "$(grep -c '^applies' out/policy.tsv)" -ne 133 ]; then
+  echo "expected 133 applicability facts (19 criteria by 7 destinations)" >&2
+  exit 1
+fi
+if grep -E '^kind	[^	]*	(mixed|other)$' out/policy.tsv >&2; then
+  echo "requirements above are of no kind that the document states" >&2
   exit 1
 fi
 diff -u out/doc.tsv out/policy.tsv
@@ -154,6 +164,13 @@ s = open(sys.argv[1]).read()
 old = "| `test.limits` | States what it does not detect |"
 assert old in s
 open(sys.argv[2], "w").write(s.replace(old, "| `test.limits` | States its limits |", 1))'
+control "changed admission mode" '
+import sys
+import re
+s = open(sys.argv[1]).read()
+t, n = re.subn(r"^(\| `shared-math` \|.*\| )Incubation \|$", r"\1Direct or incubation |", s, count=1, flags=re.M)
+assert n == 1
+open(sys.argv[2], "w").write(t)'
 control "removed section" '
 import sys
 s = open(sys.argv[1]).read()

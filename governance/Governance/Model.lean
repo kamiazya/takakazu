@@ -22,7 +22,7 @@ namespace Governance
 open EvidentStd.Assurance (Status)
 
 /-- A stable identifier of a result: `<experiment>/<unit>` for a result of an experiment
-(for example `prefix-xor/monoid`), or a path-like name for a result outside `experiments/`.
+(for example `prefix-xor/composition`), or a path-like name for a result outside `experiments/`.
 It does not change when the result moves. -/
 structure ResultId where
   name : String
@@ -152,11 +152,29 @@ structure NotApplicable where
   reason : String
   deriving Repr
 
-/-- The policy of one destination: its mandatory requirements, the criteria that do not
-apply and why, and optional objectives that guide proposals but never decide eligibility.
-A managed destination with no mandatory requirement is malformed. -/
+/-- How a result may enter a destination. By incubation, a result starts in an experiment
+and moves once eligible and approved; by direct admission, the pull request that creates the
+result places it, when every mandatory requirement is already met and a maintainer approves
+that pull request. -/
+inductive Admission where
+  | incubation
+  | directOrIncubation
+  | direct
+  deriving DecidableEq, Repr
+
+/-- The name of an admission mode, as in the Admission column of the policy document. -/
+def Admission.id : Admission → String
+  | .incubation => "Incubation"
+  | .directOrIncubation => "Direct or incubation"
+  | .direct => "Direct"
+
+/-- The policy of one destination: how a result may enter it, its mandatory requirements,
+the criteria that do not apply and why, and optional objectives that guide proposals but
+never decide eligibility. A managed destination with no mandatory requirement is
+malformed. -/
 structure DestinationPolicy where
   destination : Destination
+  admission : Admission
   requirements : List Requirement
   notApplicable : List NotApplicable
   objectives : List CriterionId := []
@@ -277,11 +295,12 @@ inductive Lifecycle where
   | withdrawn
   deriving DecidableEq, Repr
 
-/-- The events that move a result between lifecycle states. Which transitions are allowed,
-and under which guards, is part of the policy (`docs/placement-policy.md`, Lifecycle). -/
+/-- The events that move a result between lifecycle states, as named in the policy
+document. Which transitions are allowed, and under which guards, is part of the policy
+(`docs/placement-policy.md`, Lifecycle and authority): `assess` leads to `evaluated` or
+`eligible` by the assessment's outcome, so becoming eligible is not an event of its own. -/
 inductive LifecycleEvent where
   | assess
-  | becomeEligible
   | approve
   | admit
   | invalidate
