@@ -144,19 +144,20 @@ end Spec
 /-- Evidence that the precondition of `s` covers the intended domain `D`:
 
 * `proven`: a proof of `s.Covers D` (a `decide` on a finite domain is such a proof);
-* `sampled`: the inputs `xs`, each in `D` and accepted by the precondition. This is a
-  test: it says nothing about the other inputs of `D`;
+* `sampled`: the inputs `xs`, at least one, each in `D` and accepted by the
+  precondition. This is a test: it says nothing about the other inputs of `D`, and the
+  size of the sample is not judged (one input is enough for the status `tested`);
 * `none`: no evidence. -/
 inductive Coverage {α β : Type} (s : Spec α β) (D : α → Prop) where
   | proven (h : s.Covers D)
-  | sampled (xs : List α) (h : ∀ x ∈ xs, D x ∧ s.pre x)
+  | sampled (xs : List α) (ne : xs ≠ []) (h : ∀ x ∈ xs, D x ∧ s.pre x)
   | none
 
 /-- The status of coverage evidence: a proof is `proven`, a sample `tested`, none
 `unknown`. -/
 def Coverage.status {α β : Type} {s : Spec α β} {D : α → Prop} : Coverage s D → Status
   | .proven _ => .proven
-  | .sampled _ _ => .tested
+  | .sampled _ _ _ => .tested
   | .none => .unknown
 
 /-- Only a proof of coverage has the status `proven`. -/
@@ -167,18 +168,35 @@ theorem Coverage.covers_of_status {α β : Type} {s : Spec α β} {D : α → Pr
   | sampled => simp [status] at h
   | none => simp [status] at h
 
+/-- Tested coverage is not empty: some input of the intended domain is accepted by the
+precondition. A sample that is empty, or that misses the domain, cannot be built. -/
+theorem Coverage.exists_of_tested {α β : Type} {s : Spec α β} {D : α → Prop}
+    (c : Coverage s D) (h : c.status = .tested) : ∃ x, D x ∧ s.pre x := by
+  cases c with
+  | proven => simp [status] at h
+  | sampled xs ne hs =>
+    match xs, ne, hs with
+    | x :: _, _, hs => exact ⟨x, hs x (List.mem_cons_self ..)⟩
+  | none => simp [status] at h
+
 /-- A review of adequacy: whether the specification (its intended domain and its
 postcondition) says what was meant. Adequacy is not a proposition about the
 specification, so it has no proof constructor: at most a person reviews it. -/
 inductive Review where
-  | reviewed (by_ : String)
+  | reviewed (by_ : String) (named : by_ ≠ "")
   | none
-  deriving DecidableEq, Repr
 
 /-- A review is `assumed` (it rests on the reviewer's judgement), no review `unknown`. -/
 def Review.status : Review → Status
-  | .reviewed _ => .assumed
+  | .reviewed _ _ => .assumed
   | .none => .unknown
+
+/-- An `assumed` review names a reviewer: an anonymous review cannot be built. -/
+theorem Review.named_of_assumed (r : Review) (h : r.status = .assumed) :
+    ∃ n, n ≠ "" ∧ ∃ hn, r = .reviewed n hn := by
+  cases r with
+  | reviewed n hn => exact ⟨n, hn, hn, rfl⟩
+  | none => simp [status] at h
 
 /-- Adequacy is never `proven`. -/
 theorem Review.status_ne_proven (r : Review) : r.status ≠ .proven := by

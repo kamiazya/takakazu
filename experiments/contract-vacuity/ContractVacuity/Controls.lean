@@ -1,4 +1,3 @@
-import ContractVacuity.Policy
 import ContractVacuity.Vocabulary
 
 /-!
@@ -27,16 +26,9 @@ Not vacuous, but weaker than intended for the intended domain "every nonzero sta
   the strict policy accepts it unless such a review is required (`controls_strict`,
   `controls_strict_reviewed`).
 
-On a finite domain the kernel decides vacuity itself (`Spec.decideVacuous`): the same
-contract, its unsatisfiable variant and a trivial postcondition over `BitVec 6` (`smallSpec`,
-`smallUnsat`, `smallTrivial`).
+On a finite domain the kernel decides vacuity itself: `ContractVacuity/Finite.lean`.
 
-The policy controls (`controls_default`, `controls_strict`) run the default and the
-strict policy on one claim per specification, each `proven` (each is sound for some
-function: `*_sound_zero` for the vacuous ones, `others_sound` for the others), and list
-exactly what each policy reports. The
-empty profile is met by the default policy, rejected by the strict policy unless marked
-intended (`empty_default`, `empty_strict`, `empty_strict_intended`).
+The default and the strict policy on these specifications: `ContractVacuity/Profiles.lean`.
 -/
 
 open EvidentStd.Assurance
@@ -73,6 +65,29 @@ theorem emPost_vacuous : emPost.Vacuous :=
 
 theorem preImplied_vacuous : preImplied.Vacuous :=
   (Spec.vacuous_iff _).2 fun _ hx _ => hx
+
+/-- No vacuous control has a certificate, for any intended domain: the strict policy can
+never be given one for them (`Certificate.not_vacuous`). -/
+theorem unsatPre_no_certificate (D : W → Prop) : Certificate unsatPre D → False :=
+  fun c => c.not_vacuous unsatPre_vacuous
+
+theorem truePost_no_certificate (D : W → Prop) : Certificate truePost D → False :=
+  fun c => c.not_vacuous truePost_vacuous
+
+theorem emPost_no_certificate (D : W → Prop) : Certificate emPost D → False :=
+  fun c => c.not_vacuous emPost_vacuous
+
+theorem preImplied_no_certificate (D : W → Prop) : Certificate preImplied D → False :=
+  fun c => c.not_vacuous preImplied_vacuous
+
+/-- Coverage of `unsatPre` is never `tested`, for any intended domain: an empty sample,
+which every specification would pass, cannot be built, and no input is accepted. -/
+theorem unsatPre_no_tested_coverage (D : W → Prop) (c : Coverage unsatPre D) :
+    c.status ≠ .tested := fun h => by
+  obtain ⟨x, _, hx⟩ := c.exists_of_tested h
+  have := x.isLt
+  simp only [unsatPre] at hx
+  omega
 
 /-- The constant 0, which breaks "nonzero in, nonzero out". -/
 def zero : W → W := fun _ => 0
@@ -153,7 +168,7 @@ theorem halfPre_sample : ∀ x ∈ sample, nonzero x ∧ halfPre.pre x := by
 def narrowPreCertificate : Certificate narrowPre nonzero := ⟨narrowPreWitness, .none, .none⟩
 
 def halfPreCertificate : Certificate halfPre nonzero :=
-  ⟨halfPreWitness, .sampled sample halfPre_sample, .none⟩
+  ⟨halfPreWitness, .sampled sample (by simp [sample]) halfPre_sample, .none⟩
 
 def offByOnePostCertificate : Certificate offByOnePost nonzero :=
   ⟨offByOnePostWitness, .proven offByOnePost_covers, .none⟩
@@ -161,109 +176,6 @@ def offByOnePostCertificate : Certificate offByOnePost nonzero :=
 /-- `offByOnePost` after a review that (wrongly) accepts it: a review is evidence of
 status `assumed`, not proof. -/
 def offByOnePostReviewed : Certificate offByOnePost nonzero :=
-  ⟨offByOnePostWitness, .proven offByOnePost_covers, .reviewed "reviewer"⟩
-
-/-! ## A finite domain: vacuity decided by the kernel -/
-
-/-- "Nonzero in, nonzero out" over `BitVec 6`. -/
-def smallSpec : Spec (BitVec 6) (BitVec 6) := ⟨fun x => x ≠ 0, fun _ y => y ≠ 0⟩
-
-/-- Its precondition made unsatisfiable: `x > 63`. -/
-def smallUnsat : Spec (BitVec 6) (BitVec 6) := ⟨fun x => x.toNat > 63, fun _ y => y ≠ 0⟩
-
-instance : DecidablePred smallSpec.pre := fun x => inferInstanceAs (Decidable (x ≠ 0))
-instance (x y : BitVec 6) : Decidable (smallSpec.post x y) := inferInstanceAs (Decidable (y ≠ 0))
-instance : DecidablePred smallUnsat.pre := fun x => inferInstanceAs (Decidable (x.toNat > 63))
-instance (x y : BitVec 6) : Decidable (smallUnsat.post x y) := inferInstanceAs (Decidable (y ≠ 0))
-
-/-- The kernel decides that `smallSpec` is not vacuous (the enumeration stops at the input
-1 and the output 0). -/
-theorem smallSpec_not_vacuous : ¬ smallSpec.Vacuous := by
-  rw [← Spec.decideVacuous_iff]
-  decide +kernel
-
-/-- The kernel decides that `smallUnsat` is vacuous, by enumerating the 64 inputs (none
-satisfies the precondition, so no output is enumerated). -/
-theorem smallUnsat_vacuous : smallUnsat.Vacuous := by
-  rw [← Spec.decideVacuous_iff]
-  decide +kernel
-
-/-- A trivial postcondition over `BitVec 6`: `y ≠ 0 ∨ y = 0`. -/
-def smallTrivial : Spec (BitVec 6) (BitVec 6) := ⟨fun x => x ≠ 0, fun _ y => y ≠ 0 ∨ y = 0⟩
-
-instance : DecidablePred smallTrivial.pre := fun x => inferInstanceAs (Decidable (x ≠ 0))
-instance (x y : BitVec 6) : Decidable (smallTrivial.post x y) :=
-  inferInstanceAs (Decidable (y ≠ 0 ∨ y = 0))
-
-/-- The kernel decides that `smallTrivial` is vacuous, by enumerating the inputs and, at
-each of the 63 inputs that satisfy the precondition, the 64 outputs. -/
-theorem smallTrivial_vacuous : smallTrivial.Vacuous := by
-  rw [← Spec.decideVacuous_iff]
-  decide +kernel
-
-/-! ## The policies on the controls -/
-
-/-- One `proven` claim per specification: a soundness proof exists for each. -/
-def claims : List Claim :=
-  ["step", "unsatPre", "truePost", "emPost", "preImplied", "narrowPre", "halfPre",
-    "offByOnePost"].map fun id => ⟨id, .proven, s!"soundness of {id}", "", [], []⟩
-
-/-- Every specification that has a certificate. The vacuous ones have none
-(`Certificate.not_vacuous`). -/
-def certified : List Certified := [
-  ⟨"step", _, _, stepCertificate⟩,
-  ⟨"narrowPre", _, _, narrowPreCertificate⟩,
-  ⟨"halfPre", _, _, halfPreCertificate⟩,
-  ⟨"offByOnePost", _, _, offByOnePostCertificate⟩]
-
-/-- Every claim required `proven`. -/
-def requirements : Profile := claims.map fun c => ⟨c.id, .proven⟩
-
-/-- Every claim required `proven`, each with a non-vacuity requirement of proven
-coverage; adequacy not required. -/
-def profile : StrictProfile :=
-  ⟨requirements, claims.map fun c => ⟨c.id, .proven, .unknown⟩, false⟩
-
-/-- The default policy accepts every control. -/
-theorem controls_default : check claims requirements = .met := by decide
-
-/-- The strict policy rejects the four vacuous specifications and the two whose coverage
-is not proven, and accepts `step` and `offByOnePost`. -/
-theorem controls_strict : strictFailures claims certified profile =
-    ["unsatPre", "truePost", "emPost", "preImplied", "narrowPre", "halfPre"].map
-      fun id => .noCertificate ⟨id, .proven, .unknown⟩ := by
-  decide
-
-/-- With tested coverage enough, `halfPre` is accepted: the policy says what was required,
-and a test of 256 states is what it got. -/
-theorem controls_strict_tested : strictFailures claims certified
-      ⟨requirements, [⟨"halfPre", .tested, .unknown⟩], false⟩ = [] := by
-  decide
-
-/-- With a review of adequacy required, `offByOnePost` is rejected until it is reviewed,
-and accepted once it is, whether or not the review was right. -/
-theorem controls_strict_reviewed :
-    strictFailures claims certified
-        ⟨requirements, [⟨"offByOnePost", .proven, .assumed⟩], false⟩ =
-      [.noCertificate ⟨"offByOnePost", .proven, .assumed⟩] ∧
-    strictFailures claims (certified ++ [⟨"offByOnePost", _, _, offByOnePostReviewed⟩])
-        ⟨requirements, [⟨"offByOnePost", .proven, .assumed⟩], false⟩ = [] := by
-  decide
-
-/-- A non-vacuity requirement on a claim that the profile does not require is reported. -/
-theorem controls_not_required : strictFailures claims certified
-      ⟨[], [⟨"step", .proven, .unknown⟩], true⟩ =
-    [.notRequired ⟨"step", .proven, .unknown⟩] := by
-  decide
-
-/-- The default policy accepts the empty profile. -/
-theorem empty_default : check claims [] = .met := default_empty claims
-
-/-- The strict policy rejects the empty profile unless it is marked intended. -/
-theorem empty_strict : strictFailures claims certified ⟨[], [], false⟩ = [.emptyProfile] := by
-  decide
-
-theorem empty_strict_intended : strictFailures claims certified ⟨[], [], true⟩ = [] := by
-  decide
+  ⟨offByOnePostWitness, .proven offByOnePost_covers, .reviewed "reviewer" (by decide)⟩
 
 end ContractVacuity.Controls

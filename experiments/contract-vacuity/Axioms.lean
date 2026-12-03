@@ -8,6 +8,8 @@ import ContractVacuity
 #print axioms ContractVacuity.Spec.no_witness_of_vacuous
 #print axioms ContractVacuity.Spec.sound_post_false_iff
 #print axioms ContractVacuity.Coverage.covers_of_status
+#print axioms ContractVacuity.Coverage.exists_of_tested
+#print axioms ContractVacuity.Review.named_of_assumed
 #print axioms ContractVacuity.Review.status_ne_proven
 #print axioms ContractVacuity.Certificate.not_vacuous
 #print axioms ContractVacuity.BitVec.mem_enum
@@ -35,6 +37,11 @@ import ContractVacuity
 #print axioms ContractVacuity.Controls.truePost_vacuous
 #print axioms ContractVacuity.Controls.emPost_vacuous
 #print axioms ContractVacuity.Controls.preImplied_vacuous
+#print axioms ContractVacuity.Controls.unsatPre_no_certificate
+#print axioms ContractVacuity.Controls.truePost_no_certificate
+#print axioms ContractVacuity.Controls.emPost_no_certificate
+#print axioms ContractVacuity.Controls.preImplied_no_certificate
+#print axioms ContractVacuity.Controls.unsatPre_no_tested_coverage
 #print axioms ContractVacuity.Controls.unsatPre_sound_zero
 #print axioms ContractVacuity.Controls.truePost_sound_zero
 #print axioms ContractVacuity.Controls.emPost_sound_zero
@@ -46,9 +53,9 @@ import ContractVacuity
 #print axioms ContractVacuity.Controls.others_sound
 #print axioms ContractVacuity.Controls.sample_length
 #print axioms ContractVacuity.Controls.halfPre_sample
-#print axioms ContractVacuity.Controls.smallSpec_not_vacuous
-#print axioms ContractVacuity.Controls.smallUnsat_vacuous
-#print axioms ContractVacuity.Controls.smallTrivial_vacuous
+#print axioms ContractVacuity.Finite.smallSpec_not_vacuous
+#print axioms ContractVacuity.Finite.smallUnsat_vacuous
+#print axioms ContractVacuity.Finite.smallTrivial_vacuous
 #print axioms ContractVacuity.Controls.controls_default
 #print axioms ContractVacuity.Controls.controls_strict
 #print axioms ContractVacuity.Controls.controls_strict_tested

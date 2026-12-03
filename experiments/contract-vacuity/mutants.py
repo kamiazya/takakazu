@@ -37,9 +37,10 @@ MUTANTS = {
     # The strict policy ignores certificates: its characterization, the rejection of vacuous
     # and of unreviewed specifications, and the controls fail.
     "strict-ignores-certificates": (
-        ["EvidentStd.Assurance", "ContractVacuity.Spec", "ContractVacuity.Vocabulary"],
+        ["EvidentStd.Assurance", "ContractVacuity.Spec", "ContractVacuity.Vocabulary",
+         "ContractVacuity.Controls"],
         [("Policy", [("(if ks.any (r.meets ·.record) then [] else [.noCertificate r])", "[]")]),
-         ("Controls", [])],
+         ("Profiles", [])],
         ["theorem vacuityFailures_eq_nil_iff ", "theorem strict_rejects_vacuous ",
          "theorem strict_adequacy_proven ", "theorem controls_strict ",
          "theorem controls_strict_reviewed "],
@@ -47,27 +48,61 @@ MUTANTS = {
     # A review counts as proof of adequacy.
     "review-is-proof": (
         ["EvidentStd.Assurance"],
-        [("Spec", [("| .reviewed _ => .assumed", "| .reviewed _ => .proven")])],
+        [("Spec", [("| .reviewed _ _ => .assumed", "| .reviewed _ _ => .proven")])],
         ["theorem Review.status_ne_proven "],
+    ),
+    # The strict policy no longer reports an empty profile that is not marked intended.
+    "empty-profile-not-reported": (
+        ["EvidentStd.Assurance", "ContractVacuity.Spec", "ContractVacuity.Vocabulary",
+         "ContractVacuity.Controls"],
+        [("Policy", [("(if p.requirements.isEmpty && !p.allowEmpty then [.emptyProfile] else [])",
+                      "[]")]),
+         ("Profiles", [])],
+        ["theorem strictFailures_eq_nil_iff ", "theorem empty_strict "],
+    ),
+    # The strict policy no longer reports a non-vacuity requirement on a claim that the
+    # profile does not require.
+    "not-required-not-reported": (
+        ["EvidentStd.Assurance", "ContractVacuity.Spec", "ContractVacuity.Vocabulary",
+         "ContractVacuity.Controls"],
+        [("Policy", [("(if p.requires r.claim then [] else [.notRequired r])", "[]")]),
+         ("Profiles", [])],
+        ["theorem vacuityFailures_eq_nil_iff ", "theorem controls_not_required "],
+    ),
+    # A sample may be empty: tested coverage no longer implies an accepted input.
+    "empty-sample": (
+        ["EvidentStd.Assurance"],
+        [("Spec", [("  | sampled (xs : List α) (ne : xs ≠ []) (h : ∀ x ∈ xs, D x ∧ s.pre x)",
+                    "  | sampled (xs : List α) (h : ∀ x ∈ xs, D x ∧ s.pre x)"),
+                   ("| .sampled _ _ _ => .tested", "| .sampled _ _ => .tested")])],
+        ["theorem Coverage.exists_of_tested "],
+    ),
+    # A review may be anonymous.
+    "anonymous-review": (
+        ["EvidentStd.Assurance"],
+        [("Spec", [("  | reviewed (by_ : String) (named : by_ ≠ \"\")", "  | reviewed (by_ : String)"),
+                   ("| .reviewed _ _ => .assumed", "| .reviewed _ => .assumed")])],
+        ["theorem Review.named_of_assumed "],
     ),
     # A sampled coverage counts as proven coverage.
     "sample-is-proof": (
         ["EvidentStd.Assurance"],
-        [("Spec", [("| .sampled _ _ => .tested", "| .sampled _ _ => .proven")])],
+        [("Spec", [("| .sampled _ _ _ => .tested", "| .sampled _ _ _ => .proven")])],
         ["theorem Coverage.covers_of_status "],
     ),
     # The unsatisfiable precondition made satisfiable (x > 2^32 - 2 holds of 2^32 - 1).
     "unsat-control-satisfiable": (
-        ["ContractVacuity.Policy", "ContractVacuity.Vocabulary"],
+        ["ContractVacuity.Vocabulary"],
         [("Controls", [("def unsatPre : Spec W W := ⟨fun x => x.toNat > 2 ^ 32 - 1,",
                         "def unsatPre : Spec W W := ⟨fun x => x.toNat > 2 ^ 32 - 2,")])],
-        ["theorem unsatPre_vacuous ", "theorem unsatPre_post_false "],
+        ["theorem unsatPre_vacuous ", "theorem unsatPre_post_false ",
+         "theorem unsatPre_no_tested_coverage "],
     ),
     # The trivial postcondition over BitVec 6 made non-trivial: the kernel's enumeration
     # finds the output 0, so the decision of vacuity fails.
     "finite-post-not-trivial": (
-        ["ContractVacuity.Policy", "ContractVacuity.Vocabulary"],
-        [("Controls", [("fun _ y => y ≠ 0 ∨ y = 0⟩", "fun _ y => y ≠ 0 ∨ y = 1⟩"),
+        ["ContractVacuity.Spec"],
+        [("Finite", [("fun _ y => y ≠ 0 ∨ y = 0⟩", "fun _ y => y ≠ 0 ∨ y = 1⟩"),
                        ("inferInstanceAs (Decidable (y ≠ 0 ∨ y = 0))",
                         "inferInstanceAs (Decidable (y ≠ 0 ∨ y = 1))")])],
         ["theorem smallTrivial_vacuous "],

@@ -26,9 +26,9 @@ What is proven, by theorem:
   default accepts (`strict_default`), and the default is evident-std's check;
 * the empty profile: the default accepts it (`default_empty`), the strict policy exactly
   when it is marked intended and requires no non-vacuity (`strict_empty_iff`);
-* a required claim whose certified specifications are all vacuous is reported
-  (`strict_rejects_vacuous`), so every non-vacuity requirement that the strict policy
-  accepts has a non-vacuous specification behind it (`strict_not_vacuous`), and one that
+* a non-vacuity requirement is reported unless `ks` has a certified specification with
+  that claim id that is not vacuous (`strict_rejects_vacuous`): every one that the strict
+  policy accepts has such a specification in `ks` (`strict_not_vacuous`), and one that
   requires proven coverage has a proof of coverage (`strict_covers`);
 * adequacy cannot be required as `proven`: such a requirement is always reported
   (`strict_adequacy_proven`);
@@ -170,8 +170,9 @@ theorem strict_empty_iff {cs : List Claim} {ks : List Certified} {p : StrictProf
   simp only [ne_eq, not_true_eq_false, false_or, true_and, List.not_mem_nil, false_and,
     exists_false, and_false, imp_false, List.eq_nil_iff_forall_not_mem]
 
-/-- A non-vacuity requirement on a claim whose certified specifications are all vacuous is
-reported. (There are none: a vacuous specification has no certificate.) -/
+/-- A non-vacuity requirement is reported when every certified specification in `ks` with
+its claim id is vacuous (in particular when there is none; a vacuous specification has no
+certificate). What links the claim to the specification is the id only. -/
 theorem strict_rejects_vacuous {ks : List Certified} {p : StrictProfile}
     {r : VacuityRequirement} (hr : r ∈ p.nonVacuity)
     (hv : ∀ k ∈ ks, k.claim = r.claim → k.spec.Vacuous) (cs : List Claim) :
@@ -184,8 +185,9 @@ theorem strict_rejects_vacuous {ks : List Certified} {p : StrictProfile}
   simp only [strictFailures, List.mem_append, List.mem_flatMap]
   exact .inr ⟨r, hr, by simp [vacuityFailures, hno]⟩
 
-/-- Every non-vacuity requirement that the strict policy accepts has a non-vacuous
-specification with that claim id. -/
+/-- Every non-vacuity requirement that the strict policy accepts has, in `ks`, a certified
+specification with that claim id, and it is not vacuous. That this specification is the
+one the claim's evidence proves is not checked: the link is the id only. -/
 theorem strict_not_vacuous {cs : List Claim} {ks : List Certified} {p : StrictProfile}
     (h : strictFailures cs ks p = []) {r : VacuityRequirement} (hr : r ∈ p.nonVacuity) :
     ∃ k ∈ ks, k.claim = r.claim ∧ ¬ k.spec.Vacuous := by

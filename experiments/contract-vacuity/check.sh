@@ -91,14 +91,14 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 58 ]; then
-  echo "expected axiom reports for 58 theorems, got $reports" >&2
+if [ "$reports" -ne 65 ]; then
+  echo "expected axiom reports for 65 theorems, got $reports" >&2
   exit 1
 fi
 
 step "mutants: each rejected by Lean inside the declarations it is meant to break"
 (ulimit -v "$mem_kib" && python3 mutants.py out/mutants) | tee out/mutants.log
-grep -qx 'all 6 mutants rejected' out/mutants.log
+grep -qx 'all 10 mutants rejected' out/mutants.log
 
 current=""
 echo "All contract-vacuity checks passed."

@@ -2,3 +2,5 @@ import ContractVacuity.Spec
 import ContractVacuity.Policy
 import ContractVacuity.Vocabulary
 import ContractVacuity.Controls
+import ContractVacuity.Profiles
+import ContractVacuity.Finite
