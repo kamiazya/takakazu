@@ -346,8 +346,8 @@ def Expr.nonZero : Expr → Bool
 below `32`; `a & b` where `a` or `b` is below `32` (the and of two words is at most each of
 them); `a % m` for a literal `m` with `0 < m ≤ 32`; or a `select` whose two values are below
 `32`. This is the condition on the amount of a shift by an expression (`shlBy`, `shrBy`): so
-`k & 31`, `k % 32` and `select .lt k (.lit 8) k (.lit 0)` are admitted amounts, and a variable
-on its own is not. -/
+`k & 31`, `k % 32` and `select .lt k (.lit 8) (.lit 3) (.lit 0)` are admitted amounts (the
+comparison is not used), and a variable on its own is not. -/
 def Expr.below32 : Expr → Bool
   | .lit v => decide (v.toNat < 32)
   | .and a b => a.below32 || b.below32
