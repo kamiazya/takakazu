@@ -38,7 +38,7 @@ A result is the unit that is assessed and placed. An experiment may hold several
 | `external-integration` | A capability that an upstream project already provides, used through a documented adapter instead of being rebuilt here. | Direct or incubation |
 | `retain` | A record of research that is not moved: the question, the result or counterexample, and why it stays. | Direct |
 
-**Incubation** means that a result starts as, or inside, an experiment under `experiments/`, is assessed there, and moves only once eligible and approved. **Direct admission** means that a result is placed in its destination by the pull request that creates it; it is allowed only for the destinations marked so, only when every mandatory requirement is already met at that revision, and only with a maintainer's approval of that pull request ([Lifecycle and authority](#lifecycle-and-authority)). The shared cores (`evidentc-core`, `evident-std-core`, `shared-math`) admit by incubation only: what everything else builds on is tried in an experiment first.
+**Incubation** means that a result starts as, or inside, an experiment under `experiments/`, is assessed there, and moves only once eligible and approved. **Direct admission** means that a result is placed in its destination by the pull request that creates it; it is allowed only for the destinations marked so, only when every mandatory requirement is already met at that revision, and only with a maintainer's approval bound to that assessment and revision, under the event `admit directly` of [Lifecycle and authority](#lifecycle-and-authority). The shared cores (`evidentc-core`, `evident-std-core`, `shared-math`) admit by incubation only: what everything else builds on is tried in an experiment first.
 
 ## Criteria
 
@@ -185,9 +185,10 @@ The outcome of an assessment follows the gaps, in this order of precedence: **in
 | From | Event | To | Guard |
 | --- | --- | --- | --- |
 | researching, evaluated, eligible, retained | assess | evaluated or eligible | The assessment's outcome. |
-| eligible | approve | approved | An approval record by an authorized person, bound to the eligible assessment, and not given in the pull request that made the result eligible. |
+| eligible | approve | approved | An approval record by an authorized person, bound to the eligible assessment and to the revision it assessed, for a pull request that changes neither the policy nor the evaluator nor the evidence of another result. |
 | eligible | invalidate | evaluated | The revision, the policy version or the evidence changed since the assessment. |
 | approved | admit | admitted | The approval record is current, and the pull request places exactly the approved revision. |
+| (none) | admit directly | admitted | The destination allows direct admission; the pull request that creates the result has an assessment with no gap at its head revision; a maintainer's approval is bound to that assessment and revision; and the pull request changes neither the policy nor the evaluator nor the evidence of another result. |
 | approved | invalidate | evaluated | The revision, the policy version or the evidence changed before admission. |
 | admitted | invalidate | needs revalidation | The policy version, the evidence or the result changed. |
 | needs revalidation | assess | admitted or evaluated | Still eligible: stays admitted under the new assessment; otherwise evaluated, and a decision to keep, fix or withdraw is due. |
@@ -198,7 +199,7 @@ Who may do what:
 
 - **Anyone, including an agent**, may assess a result, report its gaps, propose work and prepare a pull request that moves it.
 - **A maintainer** (the owner of the repository, or a reviewer the owner has named for a destination) approves or rejects a placement. An approval record names the result, the revision, the destination, the policy version and digest, the evidence snapshot, the actor and the decision, and is stale when any of them changes.
-- An approval is not valid for a result that became eligible only through a change to the policy, the evaluator or the evidence made in the same pull request: a policy change is approved on its own first, and results are then reassessed under it.
+- An approval, for `approve` or `admit directly`, is not valid for a pull request that also changes the policy (`docs/placement-policy.md`, `governance/`), the evaluator (`experiments/placement-policy/`) or the evidence of another result: a result must not become eligible through a rule changed alongside it. A policy change is approved on its own first, and results are then reassessed under it. The pull request that creates a result may carry that result's own evidence, which is how a result placed directly meets its requirements.
 - An agent never approves, and never counts as the authorized person of an attestation.
 
 ## Retained results
@@ -239,9 +240,9 @@ The package `governance/` holds the policy as Lean data (`Governance.Policy`) an
 - the Admission column of the table of [Destinations](#destinations);
 - the table of [Criteria](#criteria): every identifier and its statement;
 - the table of [Applicability](#applicability): every cell;
-- the list of [How a requirement is met](#how-a-requirement-is-met): which criteria are of which kind, where a requirement is of a kind only when it accepts exactly the classes and statuses stated there for the kind, and a requirement of no stated kind fails the check;
+- the list of [How a requirement is met](#how-a-requirement-is-met): which criteria are of which kind. A requirement is of a kind only when it accepts exactly the classes and statuses of that kind, and a requirement of no kind fails the check. Those classes and statuses are transcribed from the list into `kind` in `governance/PolicyTable.lean`; the check compares the membership of each kind, not the sentence that defines it;
 - the assurance table after that list: the statuses for every destination.
 
-Changing one of these without the data, or the data without them, fails the check. The rest of this document (the explanations, the reasons for `n/a`, evidence validity, the assessment rules, the lifecycle) is prose that the check does not read.
+Changing one of these without the data, or the data without them, fails the check. The rest of this document (the explanations, the definitions of the kinds, the reasons for `n/a`, evidence validity, the assessment rules, the lifecycle) is prose that the check does not read.
 
 An assessment takes its input and writes its report as JSON with an explicit schema version: the result, its revision, the destination, the policy version and digest, the evidence snapshot with its sources, and for each criterion its status and reason, the gaps, the observations and the outcome. An unknown schema version fails closed. Its exit status is 0 when the result is eligible, 1 for a valid assessment with gaps, and 2 for invalid input or a failure of a collector or the checker. A report of the whole repository lists gaps without failing a pull request that does not move a result.

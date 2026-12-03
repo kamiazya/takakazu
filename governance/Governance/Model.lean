@@ -303,6 +303,8 @@ inductive LifecycleEvent where
   | assess
   | approve
   | admit
+  /-- Placement by the pull request that creates the result, where the destination allows it. -/
+  | admitDirectly
   | invalidate
   | retain
   | withdraw
