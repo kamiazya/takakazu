@@ -327,6 +327,14 @@
     "test-infrastructure"
    ],
    "scope": "the WESL package evident_kernels run through wgpu against its Rust modules"
+  },
+  {
+   "unit": "fixed-point/package",
+   "experiment": "fixed-point",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "binary fixed-point formats, roundings and overflow policies, and a format derived from a range and a tolerance for a linear filter, with generated Rust and WESL kernels, Lean v4.19.0"
   }
  ]
 }
