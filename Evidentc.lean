@@ -28,6 +28,7 @@ import Evidentc.Ir.F32Indexed
 import Evidentc.Ir.F32IndexedLower
 import Evidentc.Ir.Rewrite
 import Evidentc.Ir.F32Rewrite
+import Evidentc.Ir.F32DivRecip
 import Evidentc.Ir.IndexedRewrite
 import Evidentc.Ir.U64
 import Evidentc.Ir.Exp
@@ -134,7 +135,17 @@ final public name is chosen). It holds what generators share regardless of their
   argument (`Ir.F32Program.rewriteDivPow2_eval`, from `Binary32.div_eq_mul_of_isReciprocal`)
   but not over every interface; on WGSL, where division is within 2.5 ULP and multiplication
   correctly rounded, it can only narrow the results allowed (an argument by hand in the
-  module); no rewrite that changes the rounding in `Binary32.rne`;
+  module); the rewrites that change the rounding in `Binary32.rne` are in
+  `Evidentc.Ir.F32DivRecip`;
+* `Evidentc.Ir.F32DivRecip`: the division by a literal constant `c` as a multiplication by the
+  literal of `rne(1/c)` (`Ir.F32Program.rewriteDivRecip`), opt-in and separate from the
+  exact rewrites, because it changes the rounding: proven to return in `Binary32.rne` the bits
+  of the program with each replaced `x / c` computed as `x * rne(1/c)`
+  (`Ir.F32Program.rewriteDivRecip_eval`), with a record of every replaced division; its change
+  of the error bound is proven over ℝ in `experiments/binary32-real`
+  (`Binary32Real.mul_recip_rel`, `Binary32Real.mul_recip_err`, composed through
+  `Binary32Real.recipModel` for a program with one `f32` argument and no declarations, and
+  otherwise expression by expression);
 * `Evidentc.Ir.IndexedRewrite`: the same constant folding and shared subexpressions for
   indexed programs (`Ir.IndexedProgram.rewrite`: sharing within a run of declarations, loads
   and stores, which never merges loads, proven to leave the same words under every behavior

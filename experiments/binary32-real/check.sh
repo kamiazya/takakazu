@@ -5,8 +5,9 @@
 #
 # Steps: build evident-std and the shared evidentc library each on its own (Lean core only),
 # check that neither requires mathlib or this package, fetch the mathlib build cache, build
-# the Binary32Real library (checks the proofs, including the example model
-# Binary32Real/Example/IdealGas.lean and its control), and check the axioms of the theorems.
+# the Binary32Real library (checks the proofs, including the example models
+# Binary32Real/Example/IdealGas.lean and Binary32Real/Example/RecipDiv.lean and their controls),
+# and check the axioms of the theorems.
 #
 # Usage: bash experiments/binary32-real/check.sh
 set -euo pipefail
@@ -96,8 +97,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 53 ]; then
-  echo "expected axiom reports for 53 theorems, got $reports" >&2
+if [ "$reports" -ne 63 ]; then
+  echo "expected axiom reports for 63 theorems, got $reports" >&2
   exit 1
 fi
 

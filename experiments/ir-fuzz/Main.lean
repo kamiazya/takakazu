@@ -5,6 +5,7 @@ import Evidentc.Ir.F32IndexedLower
 import Evidentc.Ir.Rewrite
 import Evidentc.Ir.IndexedRewrite
 import Evidentc.Ir.F32Rewrite
+import Evidentc.Ir.F32DivRecip
 
 /-!
 # A fuzz of the checked lowerings
@@ -27,7 +28,9 @@ many accepted programs the rewrites changed (each written once more, rewritten):
 `Ir.Program`s and `Ir.ArrayProgram`s (`Evidentc.Ir.Rewrite`), in-place programs,
 `Ir.IndexedProgram`s and `Ir.F32IndexedProgram`s (`Evidentc.Ir.IndexedRewrite`), and
 `Ir.F32Program`s (`Evidentc.Ir.F32Rewrite`), and in how many of the `f32` ones a division by a
-power of two was replaced.
+power of two was replaced; then how many accepted `Ir.F32Program`s the division by a rounded
+reciprocal (`Evidentc.Ir.F32DivRecip`) changed, and in how many of them the rounding changed (a
+replaced reciprocal that is not exact).
 `fuzz --teeth OUT_DIR` writes programs that the checks reject, printed without the check, which
 rustc and naga must reject.
 -/
@@ -155,11 +158,13 @@ def genArray : G ArrayProgram := do
 
 /-- Divisors for `/`: powers of two that `Evidentc.Ir.F32Rewrite` rewrites as multiplications by
 their reciprocals (`2`, `4`, `8`, `16`, `1024`, `1`, `0.5`, `0.25`, `0.125`, `0.0625`, and the
-extremes `2^28` and `2^-28`), and two that it does not (`2^29`, whose reciprocal literal has 21
-digits, and `3`). -/
+extremes `2^28` and `2^-28`), and five that it does not (`2^29`, whose reciprocal literal has 21
+digits, `3`, `1000`, `0.1` and `7`), which `Evidentc.Ir.F32DivRecip` rewrites as multiplications
+by their rounded reciprocals (as it does the powers of two, with exact reciprocals). Seventeen
+literals, so that each of the 17 values of the power drawn for `pow` picks one. -/
 def divisorLits : List (Nat × Nat) :=
   [(2, 0), (4, 0), (8, 0), (16, 0), (1024, 0), (1, 0), (5, 1), (25, 2), (125, 3), (625, 4),
-    (2 ^ 28, 0), (5 ^ 28, 28), (2 ^ 29, 0), (3, 0)]
+    (2 ^ 28, 0), (5 ^ 28, 28), (2 ^ 29, 0), (3, 0), (1000, 0), (1, 1), (7, 0)]
 
 /-- An `f32` expression of depth at most `d`, over the `u32` variables `us` and the `f32`
 variables `fs`. Half of the divisions (by the parity of the shift drawn for a word) are by a
@@ -324,8 +329,12 @@ program (`rw_idx_*`, and `rw_ridx_*` for the runs of `genRunIndexed`, which must
 (`rw_fidx_*`, rewritten by `F32IndexedProgram.rewriteDivPow2`, the folding of the indices and
 the division by a power of two, which must be checked), and of an accepted `Ir.F32Program` that
 `F32Program.rewriteDivPow2` of `Evidentc.Ir.F32Rewrite` (the division by a power of two, then
-powers as product trees and shared subexpressions) changes (`rw_f32_*`, which must be checked).
-The programs in which a division was replaced are counted too. -/
+powers as product trees and shared subexpressions) changes (`rw_f32_*`, which must be checked),
+and, separately, that `F32Program.rewriteDivRecip` of `Evidentc.Ir.F32DivRecip` (the division by
+a literal as a multiplication by its rounded reciprocal, which changes the rounding, then the
+same exact rewrites) changes (`rr_f32_*`, which must be checked). The programs in which a
+division was replaced are counted too, and for `rewriteDivRecip` those in which a replaced
+reciprocal is not exact. -/
 def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := do
   let p ← genProgram
   let q ← genArray
@@ -377,6 +386,13 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
         if divs != 0 then counts := counts.modify 14 (· + 1)
         emit out s!"rw_f32_{k}" "rs" (r.toRust s!"rw_f32_{k}").print
         emit out s!"rw_f32_{k}" "wgsl" (r.toWgsl s!"rw_f32_{k}").print
+      let (r, log, sites) := f.rewriteDivRecip
+      if log != {} || sites != [] then
+        unless r.checked do throw (IO.userError s!"the reciprocal rewrite of f32_{k} is not checked")
+        counts := counts.modify 16 (· + 1)
+        if sites.any (!·.exact) then counts := counts.modify 17 (· + 1)
+        emit out s!"rr_f32_{k}" "rs" (r.toRust s!"rr_f32_{k}").print
+        emit out s!"rr_f32_{k}" "wgsl" (r.toWgsl s!"rr_f32_{k}").print
     if ip.stateChecked "state" then
       counts := counts.modify 4 (· + 1)
       emit out s!"idx_{k}" "rs" (ip.toRust s!"idx_{k}" "state").print
@@ -445,7 +461,7 @@ def main (args : List String) : IO UInt32 := do
     let (some count, some seed) := (count.toNat?, seed.toNat?)
       | IO.eprintln "COUNT and SEED must be natural numbers"; return 2
     let mut state := seed
-    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     for k in [0:count] do
       let (act, s) := (round out k counts).run state
       counts ← act
@@ -456,5 +472,6 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"rewritten: program {counts[6]!}, array {counts[7]!}, in place {counts[8]!}, \
       indexed {counts[9]!}, f32 indexed {counts[10]!}, indexed runs {counts[12]!}, f32 {counts[13]!}"
     IO.println s!"divided by a power of two: f32 {counts[14]!}, f32 indexed {counts[15]!}"
+    IO.println s!"divided by a rounded reciprocal: f32 {counts[16]!}, rounding changed {counts[17]!}"
     return 0
   | _ => IO.eprintln "usage: fuzz OUT_DIR COUNT SEED | fuzz --teeth OUT_DIR"; return 2

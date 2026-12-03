@@ -52,3 +52,13 @@ import Binary32Real
 #print axioms Binary32Real.Example.gas_not_safeOn_wide
 #print axioms Binary32Real.Example.gas_bound_le
 #print axioms Binary32Real.Example.gas_f32_error
+#print axioms Binary32Real.recip_rel
+#print axioms Binary32Real.mul_recip_err
+#print axioms Binary32Real.mul_recip_rel
+#print axioms Binary32Real.mul_recip_sub_div
+#print axioms Binary32Real.recipAllowed_within
+#print axioms Binary32Real.Expr.ofIr_divRecip_allowed
+#print axioms Binary32Real.rewriteDivRecip_allowed
+#print axioms Binary32Real.Example.perMille_f32_error
+#print axioms Binary32Real.Example.perMille_rewritten_error
+#print axioms Binary32Real.Example.perMille_rewritten_exceeds_u

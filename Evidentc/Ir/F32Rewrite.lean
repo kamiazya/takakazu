@@ -75,10 +75,11 @@ or infinity gives an indeterminate value (§ 15.7.2, § 15.7.3), and the express
 reassociated or fused (§ 15.7.5). This is an argument by hand, not a Lean theorem: the WGSL
 semantics of `Evidentc.Target.Wgsl` is stated over an interface, not against these accuracies.
 
-What is not here: rewrites that change the rounding (Horner's form, division by a constant
-other than a power of two as multiplication by its rounded reciprocal, reassociation), whose
-effect has to be stated as a change in the error bound over ℝ; and constant folding of `f32` (a
-checked program has no `f32` operation whose operands are all literals, `FExpr.checked`).
+What is not here: rewrites that change the rounding, whose effect has to be stated as a
+change in the error bound over ℝ (division by a constant as multiplication by its rounded
+reciprocal is `Evidentc.Ir.F32DivRecip`; Horner's form and reassociation are not done); and
+constant folding of `f32` (a checked program has no `f32` operation whose operands are all
+literals, `FExpr.checked`).
 
 Searched before defining: the `u32` pass (`Evidentc.Ir.Rewrite`) is over `Expr`; its lemmas
 on `List.mapM` do not apply to a single `f32` result. Lean core v4.19.0 has no lemma on
