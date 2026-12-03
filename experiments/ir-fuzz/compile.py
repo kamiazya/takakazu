@@ -14,7 +14,8 @@ program by line. A WGSL batch that naga rejects is validated again program by pr
 naga stops at the first error.
 
 Allowances: rustc's unused_variables lint on a parameter (the line of `pub fn`, or, in an
-in-place program `inpl_*`, the `let p = state[k];` that reads the parameter from the state) or a
+in-place program `inpl_*` or its rewrite `rw_inpl_*`, the `let p = state[k];` that reads the
+parameter from the state) or a
 loop counter (a `for` line). The checks do not reject a parameter or a loop counter that nothing
 reads (see Ir.Program.checked and Ir.ArrayProgram.inPlaceChecked); every other rustc error, and
 every naga error, is a rejection.
@@ -74,7 +75,8 @@ def rust_batch(work, index, progs):
     for msg, _, line in found:
         src = lines[int(line) - 1].strip()
         name = owner(starts, int(line))
-        param = src.startswith("pub fn ") or (name.startswith("inpl_") and STATE_LET.match(src))
+        param = src.startswith("pub fn ") or (
+            name.startswith(("inpl_", "rw_inpl_")) and STATE_LET.match(src))
         if msg.startswith("error: unused variable") and (param or src.startswith("for ")):
             allowed += 1
             continue

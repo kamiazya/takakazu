@@ -48,12 +48,37 @@ the one rounded value. Bounds proven for the expression with each occurrence rou
 independently cover the shared program; `Binary32Real.Expr.AllowedLet.subst`
 (`experiments/binary32-real`) proves this for the error models used there.
 
-What is not here: rewrites that change the rounding (Horner's form, division by a constant as
-multiplication by its rounded reciprocal, reassociation), whose effect has to be stated as a
-change in the error bound over ℝ; constant folding of `f32` (a checked program has no `f32`
-operation whose operands are all literals, `FExpr.checked`); and the division by a power of
-two as a multiplication by its reciprocal, which is exact in binary32 but needs a lemma on
-`Binary32.roundMag` of scaled rationals that is not proven here.
+**Division by a power of two** (`F32Program.rewriteDivPow2`) is a separate rewrite, applied
+before those of `F32Program.rewrite`: every `x / c` whose divisor is a literal `c` of a power of
+two whose reciprocal `r = 1 / c` is normal too, with both literals binary32 values exactly and
+the literal of `r` at most 20 digits (`reciprocalLit?`; in a checked program `c` is then from
+`2^-28` to `2^28`), becomes `x * r`. With round-to-nearest-even both round the same real number
+`x / c = x * r` once, and the model gives the same bits for every `x`, NaN, infinities, signed
+zeros, subnormals and results that underflow or overflow included
+(`Binary32.div_eq_mul_of_isReciprocal`, from `Binary32.roundMag_mul_right`: rounding depends
+only on the value of the fraction). So the rewritten program returns the same bits in
+`Binary32.rne` (`F32Program.rewriteDivPow2_eval`). Unlike `F32Program.rewrite`, this is not
+proven over every interface, only over those that divide by these literals as they multiply by
+their reciprocals (`DivByReciprocalLit`, `F32Program.rewriteDivPow2_evalWith`): an arithmetic
+with another rounding of the quotient need not. `F32Program.rewritesDivPow2Member` gives the
+record a generator can write of the divisions replaced; no experiment writes it yet.
+
+On WGSL this rewrite changes what an implementation may return, and can only narrow it (W3C
+Candidate Recommendation Draft, 28 November 2026, § 15.7.4 and its table in § 15.7.4.1): `x / y`
+is only required to be within 2.5 ULP of the quotient for `|y|` in `[2^-126, 2^126]`, which
+contains every `c` here, while `x * y` is correctly rounded, the exact result when it is an
+`f32` value and otherwise one of its two neighbours (§ 15.7.2, § 15.7.4.1). Since `r` is the exact
+reciprocal and its literal is exact, `x * r` is correctly rounded from the same quotient, so it
+is exact whenever the quotient is an `f32` value and otherwise within 1 ULP, among the values
+that `x / c` may give. In both forms a subnormal may be flushed to zero (§ 15.7.2), an overflow
+or infinity gives an indeterminate value (§ 15.7.2, § 15.7.3), and the expression may be
+reassociated or fused (§ 15.7.5). This is an argument by hand, not a Lean theorem: the WGSL
+semantics of `Evidentc.Target.Wgsl` is stated over an interface, not against these accuracies.
+
+What is not here: rewrites that change the rounding (Horner's form, division by a constant
+other than a power of two as multiplication by its rounded reciprocal, reassociation), whose
+effect has to be stated as a change in the error bound over ℝ; and constant folding of `f32` (a
+checked program has no `f32` operation whose operands are all literals, `FExpr.checked`).
 
 Searched before defining: the `u32` pass (`Evidentc.Ir.Rewrite`) is over `Expr`; its lemmas
 on `List.mapM` do not apply to a single `f32` result. Lean core v4.19.0 has no lemma on
@@ -426,6 +451,233 @@ theorem F32Program.rewrite_toWgsl?_eval (name : String) (p : F32Program) (f : Wg
 
 end F32Rewrite
 
+/-! ## Division by a power of two as multiplication by its reciprocal
+
+Unlike the rewrites above, this one is not proven over every interface: an interface may round
+`x / c` and `x * (1 / c)` differently. It is proven over every interface on which dividing by
+the literals that it rewrites is multiplying by their reciprocal literals
+(`DivByReciprocalLit`), and `Binary32.rne` is one (`rne_divByReciprocalLit`,
+from `Binary32.div_eq_mul_of_isReciprocal`). -/
+
+/-- A decimal literal for the reciprocal of the value of `m / 10 ^ e` in `Binary32.rne`, if
+that value is a power of two `2^k` (biased exponent `k + 127`): `5^k / 10^k` for `k ≥ 0`,
+`2^-k` for `k < 0`. Only a candidate: `reciprocalLit?` checks it. -/
+def reciprocalCandidate (m e : Nat) : Nat × Nat :=
+  let E := Binary32.expField (Binary32.ofDecimal m e)
+  if 127 ≤ E then (5 ^ (E - 127), E - 127) else (2 ^ (127 - E), 0)
+
+/-- The literal `reciprocalCandidate m e`, kept only when both literals are binary32 values
+exactly (`Binary32.ofDecimalExact`), the reciprocal literal is `Binary32.literalOk` (at most 20
+digits, so from `2^-28` to `2^66`), and the two values are reciprocals
+(`Binary32.isReciprocal`, which asks both to be normal). The proofs rest on this check only,
+not on how the candidate is computed. -/
+def reciprocalLit? (m e : Nat) : Option (Nat × Nat) :=
+  let r := reciprocalCandidate m e
+  if Binary32.ofDecimalExact m e && Binary32.ofDecimalExact r.1 r.2 &&
+      Binary32.literalOk r.1 r.2 &&
+      Binary32.isReciprocal (Binary32.ofDecimal m e) (Binary32.ofDecimal r.1 r.2) then some r
+  else none
+
+#guard reciprocalLit? 8 0 = some (125, 3)
+#guard reciprocalLit? 5 1 = some (2, 0)
+#guard reciprocalLit? 25 2 = some (4, 0)
+#guard reciprocalLit? 1 0 = some (1, 0)
+#guard reciprocalLit? 3 0 = none
+#guard reciprocalLit? 10000 1 = none
+-- `2^29` has the reciprocal `5^29 / 10^29`, whose 21 digits are more than a literal may have.
+#guard reciprocalLit? (2 ^ 28) 0 = some (5 ^ 28, 28)
+#guard reciprocalLit? (2 ^ 29) 0 = none
+
+/-- The interface divides by every literal that `reciprocalLit?` rewrites as it multiplies by
+the reciprocal literal. -/
+def DivByReciprocalLit {F : Type} (ops : Binary32Ops F) : Prop :=
+  ∀ m e m' e', reciprocalLit? m e = some (m', e') →
+    ∀ x, ops.div x (ops.ofDecimal m e) = ops.mul x (ops.ofDecimal m' e')
+
+/-- IEEE 754 binary32 with round-to-nearest-even divides by a power of two as it multiplies by
+the reciprocal (`Binary32.div_eq_mul_of_isReciprocal`). -/
+theorem rne_divByReciprocalLit : DivByReciprocalLit Binary32.rne := by
+  intro m e m' e' h x
+  simp only [reciprocalLit?] at h
+  generalize reciprocalCandidate m e = r at h
+  by_cases hc : Binary32.isReciprocal (Binary32.ofDecimal m e) (Binary32.ofDecimal r.1 r.2) = true
+  · have hx := Binary32.div_eq_mul_of_isReciprocal hc x
+    split at h
+    · cases h; exact hx
+    · cases h
+  · simp [hc] at h
+
+/-- The reciprocal literal of an expression that is a literal `reciprocalLit?` rewrites. -/
+def FExpr.reciprocalLit? : FExpr → Option (Nat × Nat)
+  | .lit m e => Ir.reciprocalLit? m e
+  | _ => none
+
+theorem FExpr.reciprocalLit?_some {b : FExpr} {r : Nat × Nat} (h : b.reciprocalLit? = some r) :
+    ∃ m e, b = .lit m e ∧ Ir.reciprocalLit? m e = some r := by
+  cases b with
+  | lit m e => exact ⟨m, e, rfl, h⟩
+  | _ => cases h
+
+/-- Every `a / c` whose divisor `c` is a literal of a power of two with a reciprocal literal
+(`reciprocalLit?`) replaced by `a * r`, `r` the reciprocal literal. -/
+def FExpr.divPow2 : FExpr → FExpr
+  | .var n => .var n
+  | .lit m e => .lit m e
+  | .add a b => .add a.divPow2 b.divPow2
+  | .sub a b => .sub a.divPow2 b.divPow2
+  | .mul a b => .mul a.divPow2 b.divPow2
+  | .div a b => match b.reciprocalLit? with
+    | some (m, e) => .mul a.divPow2 (.lit m e)
+    | none => .div a.divPow2 b.divPow2
+  | .ofU32 a => .ofU32 a
+  | .pow x n => .pow x n
+  | .sqrt a => .sqrt a.divPow2
+  | .trunc a => .trunc a.divPow2
+  | .ofBits w => .ofBits w
+
+/-- The number of divisions that `divPow2` replaces. -/
+def FExpr.divPow2Count : FExpr → Nat
+  | .add a b | .sub a b | .mul a b => a.divPow2Count + b.divPow2Count
+  | .div a b => a.divPow2Count + (match b.reciprocalLit? with
+    | some _ => 1
+    | none => b.divPow2Count)
+  | .sqrt a | .trunc a => a.divPow2Count
+  | _ => 0
+
+section DivPow2
+
+variable {F : Type} (ops : Binary32Ops F)
+
+/-- Replacing the divisions keeps the value, in every environment, over every interface that
+divides by these literals as it multiplies by their reciprocals. -/
+theorem FExpr.evalWith_divPow2 (h : DivByReciprocalLit ops) (env : Env)
+    (fenv : List (String × F)) : ∀ e : FExpr, e.divPow2.evalWith ops env fenv = e.evalWith ops env fenv
+  | .var _ | .lit _ _ | .ofU32 _ | .ofBits _ | .pow _ _ => rfl
+  | .add a b | .sub a b | .mul a b => by
+    simp only [FExpr.divPow2, FExpr.evalWith, FExpr.evalWith_divPow2 h env fenv a,
+      FExpr.evalWith_divPow2 h env fenv b]
+  | .div a b => by
+    simp only [FExpr.divPow2]
+    split
+    · next m e hb =>
+      obtain ⟨m₀, e₀, rfl, hr⟩ := FExpr.reciprocalLit?_some hb
+      simp only [FExpr.evalWith, FExpr.evalWith_divPow2 h env fenv a]
+      cases a.evalWith ops env fenv <;> simp [h m₀ e₀ m e hr]
+    · simp only [FExpr.evalWith, FExpr.evalWith_divPow2 h env fenv a,
+        FExpr.evalWith_divPow2 h env fenv b]
+  | .sqrt a => by
+    simp only [FExpr.divPow2, FExpr.evalWith, FExpr.evalWith_divPow2 h env fenv a]
+  | .trunc a => by
+    simp only [FExpr.divPow2, FExpr.evalWith, FExpr.evalWith_divPow2 h env fenv a]
+
+/-- The declarations with their divisions replaced. -/
+def divPow2Decls : List (String × FExpr) → List (String × FExpr)
+  | [] => []
+  | (n, e) :: ds => (n, e.divPow2) :: divPow2Decls ds
+
+theorem execFDecls_divPow2Decls (h : DivByReciprocalLit ops) (env : Env) :
+    ∀ (ds : List (String × FExpr)) (fenv : List (String × F)),
+      execFDecls ops env (divPow2Decls ds) fenv = execFDecls ops env ds fenv
+  | [], _ => rfl
+  | (n, e) :: ds, fenv => by
+    simp only [divPow2Decls, execFDecls, FExpr.evalWith_divPow2 ops h env fenv e]
+    cases e.evalWith ops env fenv with
+    | none => rfl
+    | some v => exact execFDecls_divPow2Decls h env ds _
+
+end DivPow2
+
+/-- The program with the divisions of its declarations and result replaced (`FExpr.divPow2`). -/
+def F32Program.divPow2 (p : F32Program) : F32Program :=
+  { p with decls := divPow2Decls p.decls, result := p.result.divPow2 }
+
+/-- The number of divisions that `F32Program.divPow2` replaces. -/
+def F32Program.divPow2Count (p : F32Program) : Nat :=
+  (p.decls.map (·.2.divPow2Count)).sum + p.result.divPow2Count
+
+theorem F32Program.evalWith_divPow2 {F : Type} (ops : Binary32Ops F) (h : DivByReciprocalLit ops)
+    (p : F32Program) (args : List (BitVec 32 ⊕ F)) :
+    p.divPow2.evalWith ops args = p.evalWith ops args :=
+  F32Program.evalWith_congr ops p p.divPow2 rfl rfl (fun env fenv => by
+    simp only [F32Program.divPow2, execFDecls_divPow2Decls ops h env]
+    cases execFDecls ops env p.decls fenv with
+    | none => rfl
+    | some f => exact FExpr.evalWith_divPow2 ops h env f p.result) args
+
+/-! ## The rewrite with division by powers of two -/
+
+/-- `F32Program.rewriteCore` after the division by powers of two, which is applied when it
+replaces a division and the program it gives is checked. Returns the rewritten program, the
+record of `rewriteCore`, and the number of divisions replaced. Use
+`F32Program.rewriteDivPow2`. -/
+def F32Program.rewriteDivPow2Core (p : F32Program) : F32Program × Log × Nat :=
+  let apply := 0 < p.divPow2Count && p.divPow2.checked
+  let q := if apply then p.divPow2 else p
+  let r := q.rewriteCore
+  (r.1, r.2, if apply then p.divPow2Count else 0)
+
+/-- The rewritten program (`rewriteDivPow2Core`), as a definition of its own (see
+`F32Program.rewrite`). -/
+def F32Program.rewrittenDivPow2 (p : F32Program) : F32Program := p.rewriteDivPow2Core.1
+
+/-- The rewrite of `F32Program.rewrite` preceded by the division by powers of two
+(`rewriteDivPow2Core`): the rewritten program, a constant applied to `p`, the record of the
+sharing, and the number of divisions replaced. -/
+def F32Program.rewriteDivPow2 (p : F32Program) : F32Program × Log × Nat :=
+  (p.rewrittenDivPow2, p.rewriteDivPow2Core.2)
+
+/-- The rewritten program returns what the program returns, on every list of arguments, over
+every binary32 interface that divides by the rewritten literals as it multiplies by their
+reciprocals. -/
+theorem F32Program.rewriteDivPow2_evalWith {F : Type} (ops : Binary32Ops F)
+    (h : DivByReciprocalLit ops) (p : F32Program) (args : List (BitVec 32 ⊕ F)) :
+    p.rewriteDivPow2.1.evalWith ops args = p.evalWith ops args := by
+  simp only [F32Program.rewriteDivPow2, F32Program.rewrittenDivPow2,
+    F32Program.rewriteDivPow2Core]
+  have hr : ∀ q : F32Program, q.rewriteCore.1.evalWith ops args = q.evalWith ops args :=
+    fun q => F32Program.rewrite_evalWith ops q args
+  split
+  · rw [hr, F32Program.evalWith_divPow2 ops h]
+  · rw [hr]
+
+/-- **Division by a power of two keeps every bit**: in the IR's semantics, IEEE 754 binary32
+with round-to-nearest-even (`Binary32.rne`), the rewritten program returns the same bits on
+every list of arguments, NaN, infinities, signed zeros, subnormals and results that underflow or
+overflow included. NaN results are the model's single quiet NaN. -/
+theorem F32Program.rewriteDivPow2_eval (p : F32Program) (args : List (BitVec 32 ⊕ BitVec 32)) :
+    p.rewriteDivPow2.1.eval args = p.eval args :=
+  F32Program.rewriteDivPow2_evalWith Binary32.rne rne_divByReciprocalLit p args
+
+/-- A checked program stays checked. -/
+theorem F32Program.rewriteDivPow2_checked (p : F32Program) (h : p.checked = true) :
+    p.rewriteDivPow2.1.checked = true := by
+  simp only [F32Program.rewriteDivPow2, F32Program.rewrittenDivPow2,
+    F32Program.rewriteDivPow2Core]
+  have hr : ∀ q : F32Program, q.checked = true → q.rewriteCore.1.checked = true :=
+    fun q hq => F32Program.rewrite_checked q hq
+  split
+  · next ha =>
+    simp only [Bool.and_eq_true] at ha
+    exact hr _ ha.2
+  · exact hr _ h
+
+/-- Composed with the checked lowering: the Rust function lowered from the rewritten program
+returns what the original program returns, over every interface of `rewriteDivPow2_evalWith`. -/
+theorem F32Program.rewriteDivPow2_toRust?_eval {F : Type} (ops : Binary32Ops F)
+    (h : DivByReciprocalLit ops) (name : String) (p : F32Program) (f : Rust.F32FnDef)
+    (hf : p.rewriteDivPow2.1.toRust? name = .ok f) (args : List (BitVec 32 ⊕ F)) :
+    f.evalF32 ops args = p.evalWith ops args := by
+  rw [Ir.F32Program.toRust?_eval ops name _ f hf, F32Program.rewriteDivPow2_evalWith ops h]
+
+/-- Composed with the checked lowering: the WGSL function lowered from the rewritten program
+returns what the original program returns, over every interface of `rewriteDivPow2_evalWith`
+(of which `Binary32.rne` is one; a WGSL implementation is not: see the module documentation). -/
+theorem F32Program.rewriteDivPow2_toWgsl?_eval {F : Type} (ops : Binary32Ops F)
+    (h : DivByReciprocalLit ops) (name : String) (p : F32Program) (f : Wgsl.F32FnDef)
+    (hf : p.rewriteDivPow2.1.toWgsl? name = .ok f) (args : List (BitVec 32 ⊕ F)) :
+    f.evalF32 ops args = p.evalWith ops args := by
+  rw [Ir.F32Program.toWgsl?_eval ops name _ f hf, F32Program.rewriteDivPow2_evalWith ops h]
+
 /-- The record of one `f32` function as an inline object: as for `u32` (`Log.json`), and
 `rounding`, which is `unchanged` for every rewrite of this module. -/
 def F32Program.logJson (l : Log) : String :=
@@ -443,6 +695,25 @@ one line per function, in the order given. -/
 def F32Program.rewritesMember (depth : Nat) (fns : List (String × Log)) : String :=
   Json.objectLines depth (("note", Json.str F32Program.rewriteNote) ::
     fns.map fun (n, l) => (n, F32Program.logJson l))
+
+/-- The record of one `f32` function rewritten by `F32Program.rewriteDivPow2`: the number of
+divisions by a power of two replaced by multiplications (`div_by_power_of_two`), then the
+members of `F32Program.logJson`. -/
+def F32Program.logJsonDivPow2 (l : Log) (k : Nat) : String :=
+  Json.inlineObject [("div_by_power_of_two", toString k), ("fold_constants", toString l.folded),
+    ("share_subexpression", toString l.shared.length),
+    ("bound", "[" ++ ", ".intercalate (l.shared.map Json.str) ++ "]"),
+    ("rounding", Json.str "unchanged in binary32 with round-to-nearest-even")]
+
+/-- What the record of `F32Program.rewriteDivPow2` means, written into it. -/
+def F32Program.rewriteDivPow2Note : String :=
+  "rewrites of f32 programs applied before lowering (Evidentc.Ir.F32Rewrite): div_by_power_of_two: divisions x / c by a literal c that is a power of two (in a checked program, from 2^-28 to 2^28: both literals have at most 20 digits) replaced by x * r with r the literal of 1 / c, both literals binary32 values exactly and both values normal; proven to return the same bits in IEEE 754 binary32 with round-to-nearest-even on every argument, NaN, infinities, signed zeros, subnormals, underflow and overflow included (Evidentc.Ir.F32Program.rewriteDivPow2_eval, from Evidentc.Binary32.div_eq_mul_of_isReciprocal), not over every binary32 interface; on WGSL, where x / y is within 2.5 ULP for |y| in [2^-126, 2^126] and x * y is correctly rounded (WGSL 15.7.4.1), each replaced division can only narrow the results an implementation may return (never less accurate), an argument by hand that is not a Lean theorem. Then the rewrites of F32Program.rewrite: share_subexpression, the subexpressions that occur more than once in the result, powers written as their product trees, computed once, by an f32 declaration of the names in bound; fold_constants is 0 (no f32 folding)"
+
+/-- The manifest member `rewrites` for `f32` functions rewritten by
+`F32Program.rewriteDivPow2`, as `F32Program.rewritesMember`. -/
+def F32Program.rewritesDivPow2Member (depth : Nat) (fns : List (String × Log × Nat)) : String :=
+  Json.objectLines depth (("note", Json.str F32Program.rewriteDivPow2Note) ::
+    fns.map fun (n, l, k) => (n, F32Program.logJsonDivPow2 l k))
 
 /-! ## Checks on small programs -/
 
@@ -561,5 +832,55 @@ private def taken : F32Program :=
 #guard (shareUnchecked taken (.mul (.var "w") (.var "w")) "cse_0").eval [.inr 0x40000000, .inr 0x3F800000]
   ≠ taken.eval [.inr 0x40000000, .inr 0x3F800000]
 #guard (taken.share (.mul (.var "w") (.var "w")) "cse_0") = taken
+
+/-! ## Division by a power of two
+
+No experiment divides an `f32` value by a power of two, so the rewrite is shown on these
+programs. -/
+
+-- `(x + y) / 2` becomes `(x + y) * 0.5`.
+private def halfSum : F32Program :=
+  ⟨[("x", .f32), ("y", .f32)], [], [], .div (.add (.var "x") (.var "y")) (.lit 2 0)⟩
+
+#guard halfSum.rewriteDivPow2 =
+  (⟨[("x", .f32), ("y", .f32)], [], [], .mul (.add (.var "x") (.var "y")) (.lit 5 1)⟩, {}, 1)
+#guard halfSum.checked && halfSum.rewriteDivPow2.1.checked
+#guard sampleF32.all fun x => sampleF32.all fun y =>
+  halfSum.rewriteDivPow2.1.eval [.inr x, .inr y] = halfSum.eval [.inr x, .inr y]
+
+-- `(w / 8) * (w / 8)` and a declaration `v = w / 0.25`: the divisions become `w * 0.125` and
+-- `w * 4`, and the repeated product is then shared.
+private def eighths : F32Program :=
+  ⟨[("w", .f32)], [], [("v", .div (.var "w") (.lit 25 2))],
+    .add (.mul (.div (.var "w") (.lit 8 0)) (.div (.var "w") (.lit 8 0))) (.var "v")⟩
+
+#guard eighths.rewriteDivPow2 =
+  (⟨[("w", .f32)], [], [("v", .mul (.var "w") (.lit 4 0)), ("cse_0", .mul (.var "w") (.lit 125 3))],
+    .add (.mul (.var "cse_0") (.var "cse_0")) (.var "v")⟩, ⟨0, ["cse_0"]⟩, 3)
+#guard sampleF32.all fun w => eighths.rewriteDivPow2.1.eval [.inr w] = eighths.eval [.inr w]
+
+-- Underflow and overflow: `2^-149 / 2` is a tie between `0` and `2^-149`, rounded to the even
+-- `+0`; `-2^-149 / 2` gives `-0`; `2^127 / 0.5` overflows to `+∞`; the same in both forms.
+#guard halfSum.eval [.inr 0x00000001, .inr 0x00000000] = some 0x00000000
+#guard halfSum.rewriteDivPow2.1.eval [.inr 0x00000001, .inr 0x00000000] = some 0x00000000
+#guard halfSum.rewriteDivPow2.1.eval [.inr 0x80000001, .inr 0x80000000] = some 0x80000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.div (.var "w") (.lit 5 1))).rewriteDivPow2.1.eval
+  [.inr 0x7F000000] = some 0x7F800000
+
+-- The theorems about a named rewritten program follow without evaluating the rewrite.
+private def halfSumRewritten : F32Program := halfSum.rewriteDivPow2.1
+
+example : halfSumRewritten.checked = true := F32Program.rewriteDivPow2_checked _ (by decide)
+example (args : List (BitVec 32 ⊕ BitVec 32)) : halfSumRewritten.eval args = halfSum.eval args :=
+  F32Program.rewriteDivPow2_eval _ _
+
+-- Not rewritten: a divisor that is not a power of two (see `byReciprocal` above), a power of
+-- two whose reciprocal literal has more than 20 digits, a literal that is not a binary32 value
+-- exactly (`0.1250000001` rounds to `2^-3`), and a divisor that is not a literal.
+#guard third.rewriteDivPow2 = (third, {}, 0)
+#guard (F32Program.mk [("w", .f32)] [] [] (.div (.var "w") (.lit (2 ^ 29) 0))).rewriteDivPow2.2.2 = 0
+#guard Binary32.ofDecimal 1250000001 10 = 0x3E000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.div (.var "w") (.lit 1250000001 10))).rewriteDivPow2.2.2 = 0
+#guard (F32Program.mk [("w", .f32), ("c", .f32)] [] [] (.div (.var "w") (.var "c"))).rewriteDivPow2.2.2 = 0
 
 end Evidentc.Ir

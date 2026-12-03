@@ -1,6 +1,7 @@
 import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32IndexedLower
 import Evidentc.Ir.Rewrite
+import Evidentc.Ir.F32Rewrite
 
 /-!
 # Rewrites of indexed and in-place programs that preserve their result
@@ -50,7 +51,12 @@ the programs that read and write arrays, each proven to keep the result of the p
   (`F32IndexedProgram.rewrite_runWith`). No shared subexpressions: an `f32` indexed program has
   no declaration of a computed value (`FIStmt` declares only loaded values and counters), so
   there is nothing to bind a shared expression to; and no `f32` folding (a checked stored
-  value has no `f32` operation whose operands are all literals, `FExpr.checked`).
+  value has no `f32` operation whose operands are all literals, `FExpr.checked`). After the
+  folding, `F32IndexedProgram.rewriteDivPow2` also replaces the divisions of the stored values
+  by a power of two with multiplications by its reciprocal (`FExpr.divPow2` of
+  `Evidentc.Ir.F32Rewrite`), kept only when the program stays checked; this is proven over the
+  interfaces of `DivByReciprocalLit`, so bit for bit in `Binary32.rne`, not over every one
+  (`F32IndexedProgram.rewriteDivPow2_runWith`, `F32IndexedProgram.rewriteDivPow2_run`).
 
 * **in-place programs** (`ArrayProgram.rewriteInPlace`): a state update lowered in place
   (`ArrayProgram.toRustInPlace?`, `toWgslInPlace?`) is an `ArrayProgram` whose parameters are
@@ -237,6 +243,149 @@ theorem F32IndexedProgram.rewrite_toWgsl?_runWith {F : Type} (ops : Binary32Ops 
     (p : F32IndexedProgram) (f : Wgsl.FIndexedFnDef) (hf : p.rewrite.1.toWgsl? name = .ok f)
     (o : OobOf F) (arrs : List (List F)) : f.run ops o arrs = p.runWith ops OobOf.trap arrs := by
   rw [Ir.F32IndexedProgram.toWgsl?_runWith ops name _ f hf, F32IndexedProgram.rewrite_runWith]
+
+/-! ## Division by a power of two in `f32` indexed programs -/
+
+mutual
+/-- The divisions by a power of two of a stored value replaced (`FExpr.divPow2`), and those of
+the statements of a loop body. -/
+def FIStmt.divPow2 : FIStmt → FIStmt
+  | .load n a e => .load n a e
+  | .store a e v => .store a e v.divPow2
+  | .loop i c body => .loop i c (fDivPow2Stmts body)
+
+def fDivPow2Stmts : List FIStmt → List FIStmt
+  | [] => []
+  | s :: ss => s.divPow2 :: fDivPow2Stmts ss
+end
+
+mutual
+/-- The number of divisions that `FIStmt.divPow2` replaces. -/
+def FIStmt.divPow2Count : FIStmt → Nat
+  | .load _ _ _ => 0
+  | .store _ _ v => v.divPow2Count
+  | .loop _ _ body => fDivPow2Count body
+
+def fDivPow2Count : List FIStmt → Nat
+  | [] => 0
+  | s :: ss => s.divPow2Count + fDivPow2Count ss
+end
+
+section F32DivPow2
+
+variable {F : Type} (ops : Binary32Ops F)
+
+mutual
+theorem FIStmt.exec_divPow2 (h : DivByReciprocalLit ops) (o : OobOf F) : ∀ (s : FIStmt) (st : FState F),
+    s.divPow2.exec ops o st = s.exec ops o st
+  | .load n a e, st => rfl
+  | .store a e v, st => by
+    simp only [FIStmt.divPow2, FIStmt.exec, FExpr.evalWith_divPow2 ops h]
+  | .loop i c body, st => by
+    have h' : ∀ k st', fLoopIter ops o i (fDivPow2Stmts body) k st' = fLoopIter ops o i body k st' := by
+      intro k st'
+      simp only [fLoopIter, execFIStmts_fDivPow2Stmts h o body]
+    simp only [FIStmt.divPow2, FIStmt.exec_loop]
+    exact congrArg (fun step => forRange step c st) (funext fun k => funext fun st' => h' k st')
+
+theorem execFIStmts_fDivPow2Stmts (h : DivByReciprocalLit ops) (o : OobOf F) : ∀ (ss : List FIStmt) (st : FState F),
+    execFIStmts ops o st (fDivPow2Stmts ss) = execFIStmts ops o st ss
+  | [], _ => rfl
+  | s :: ss, st => by
+    simp only [fDivPow2Stmts, execFIStmts, FIStmt.exec_divPow2 h o s st]
+    cases s.exec ops o st with
+    | none => rfl
+    | some st' => exact execFIStmts_fDivPow2Stmts h o ss st'
+end
+
+end F32DivPow2
+
+/-- The divisions by a power of two of the body replaced. -/
+def F32IndexedProgram.divPow2 (p : F32IndexedProgram) : F32IndexedProgram :=
+  ⟨p.len, p.arrays, fDivPow2Stmts p.body⟩
+
+/-- `F32IndexedProgram.rewriteCore` (the folding of the indices), then the division by powers
+of two (`Evidentc.Ir.F32Rewrite`), applied when it replaces a division and the program it gives
+is checked: the program, the record of the folding, and the number of divisions replaced. Use
+`F32IndexedProgram.rewriteDivPow2`. -/
+def F32IndexedProgram.rewriteDivPow2Core (p : F32IndexedProgram) : F32IndexedProgram × Log × Nat :=
+  let r := p.rewriteCore
+  if 0 < fDivPow2Count r.1.body && r.1.divPow2.checked then
+    (r.1.divPow2, r.2, fDivPow2Count r.1.body)
+  else (r.1, r.2, 0)
+
+/-- The rewritten program (`rewriteDivPow2Core`), as a definition of its own. -/
+def F32IndexedProgram.rewrittenDivPow2 (p : F32IndexedProgram) : F32IndexedProgram :=
+  p.rewriteDivPow2Core.1
+
+/-- The rewrite: the rewritten program, a constant applied to `p` (see `ArrayProgram.rewrite`),
+the record of the folding and the number of divisions replaced. -/
+def F32IndexedProgram.rewriteDivPow2 (p : F32IndexedProgram) : F32IndexedProgram × Log × Nat :=
+  (p.rewrittenDivPow2, p.rewriteDivPow2Core.2)
+
+/-- The rewritten program leaves the same arrays under every behavior out of range, over every
+binary32 interface that divides by the rewritten literals as it multiplies by their reciprocals
+(`DivByReciprocalLit`; `Binary32.rne` is one, `rne_divByReciprocalLit`). -/
+theorem F32IndexedProgram.rewriteDivPow2_runWith {F : Type} (ops : Binary32Ops F)
+    (h : DivByReciprocalLit ops) (o : OobOf F) (p : F32IndexedProgram) (arrs : List (List F)) :
+    p.rewriteDivPow2.1.runWith ops o arrs = p.runWith ops o arrs := by
+  simp only [F32IndexedProgram.rewriteDivPow2, F32IndexedProgram.rewrittenDivPow2,
+    F32IndexedProgram.rewriteDivPow2Core]
+  have hr : p.rewriteCore.1.runWith ops o arrs = p.runWith ops o arrs :=
+    F32IndexedProgram.rewrite_runWith ops o p arrs
+  split
+  · rw [← hr]
+    simp only [F32IndexedProgram.runWith, F32IndexedProgram.divPow2,
+      execFIStmts_fDivPow2Stmts ops h o]
+  · exact hr
+
+/-- In the IR's semantics (`Binary32.rne`, an access out of range has no value), the rewritten
+program leaves the same arrays, bit for bit. -/
+theorem F32IndexedProgram.rewriteDivPow2_run (p : F32IndexedProgram)
+    (arrs : List (List (BitVec 32))) : p.rewriteDivPow2.1.run arrs = p.run arrs :=
+  F32IndexedProgram.rewriteDivPow2_runWith Binary32.rne rne_divByReciprocalLit OobOf.trap p arrs
+
+theorem F32IndexedProgram.rewriteDivPow2_checked (p : F32IndexedProgram) (h : p.checked = true) :
+    p.rewriteDivPow2.1.checked = true := by
+  simp only [F32IndexedProgram.rewriteDivPow2, F32IndexedProgram.rewrittenDivPow2,
+    F32IndexedProgram.rewriteDivPow2Core]
+  split
+  · next ha =>
+    simp only [Bool.and_eq_true] at ha
+    exact ha.2
+  · exact F32IndexedProgram.rewrite_checked p h
+
+/-- Composed with the checked lowering: the Rust function lowered from the rewritten program
+leaves the arrays of the original program, over every interface of `rewriteDivPow2_runWith`. -/
+theorem F32IndexedProgram.rewriteDivPow2_toRust?_runWith {F : Type} (ops : Binary32Ops F)
+    (h : DivByReciprocalLit ops) (name : String) (p : F32IndexedProgram) (f : Rust.FIndexedFnDef)
+    (hf : p.rewriteDivPow2.1.toRust? name = .ok f) (arrs : List (List F)) :
+    f.run ops arrs = p.runWith ops OobOf.trap arrs := by
+  rw [Ir.F32IndexedProgram.toRust?_runWith ops name _ f hf,
+    F32IndexedProgram.rewriteDivPow2_runWith ops h]
+
+/-- Composed with the checked lowering: the WGSL function lowered from the rewritten program
+leaves the arrays of the original program, for every behavior out of range, over every
+interface of `rewriteDivPow2_runWith` (a WGSL implementation is not one: see
+`Evidentc.Ir.F32Rewrite`). -/
+theorem F32IndexedProgram.rewriteDivPow2_toWgsl?_runWith {F : Type} (ops : Binary32Ops F)
+    (h : DivByReciprocalLit ops) (name : String) (p : F32IndexedProgram) (f : Wgsl.FIndexedFnDef)
+    (hf : p.rewriteDivPow2.1.toWgsl? name = .ok f) (o : OobOf F) (arrs : List (List F)) :
+    f.run ops o arrs = p.runWith ops OobOf.trap arrs := by
+  rw [Ir.F32IndexedProgram.toWgsl?_runWith ops name _ f hf,
+    F32IndexedProgram.rewriteDivPow2_runWith ops h]
+
+-- A loop that halves every element: `dst[i] = src[i] / 2` becomes `dst[i] = src[i] * 0.5`.
+private def halveAll : F32IndexedProgram :=
+  ⟨2, [("src", false), ("dst", true)],
+    [.loop "i" 2 [.load "x" 0 (.var "i"), .store 1 (.var "i") (.div (.var "x") (.lit 2 0))]]⟩
+
+#guard halveAll.checked
+#guard halveAll.rewriteDivPow2.2 = ({}, 1)
+#guard reprStr halveAll.rewriteDivPow2.1.body = reprStr
+  [FIStmt.loop "i" 2 [.load "x" 0 (.var "i"), .store 1 (.var "i") (.mul (.var "x") (.lit 5 1))]]
+#guard halveAll.rewriteDivPow2.1.run [[0x00000001, 0x80000003], [0, 0]] =
+  halveAll.run [[0x00000001, 0x80000003], [0, 0]]
 
 /-! ## In-place programs -/
 

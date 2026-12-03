@@ -128,13 +128,19 @@ final public name is chosen). It holds what generators share regardless of their
   to return the same value over every binary32 interface, and so the same bits in
   `Binary32.rne` on every argument (`Ir.F32Program.rewrite_evalWith`,
   `Ir.F32Program.rewrite_eval`), composed with the checked lowerings
-  (`Ir.F32Program.rewrite_toRust?_eval`, `Ir.F32Program.rewrite_toWgsl?_eval`); no rewrite
-  that changes the rounding;
+  (`Ir.F32Program.rewrite_toRust?_eval`, `Ir.F32Program.rewrite_toWgsl?_eval`); and,
+  separately, the division by a power of two as a multiplication by its reciprocal
+  (`Ir.F32Program.rewriteDivPow2`), proven to return the same bits in `Binary32.rne` on every
+  argument (`Ir.F32Program.rewriteDivPow2_eval`, from `Binary32.div_eq_mul_of_isReciprocal`)
+  but not over every interface; on WGSL, where division is within 2.5 ULP and multiplication
+  correctly rounded, it can only narrow the results allowed (an argument by hand in the
+  module); no rewrite that changes the rounding in `Binary32.rne`;
 * `Evidentc.Ir.IndexedRewrite`: the same constant folding and shared subexpressions for
   indexed programs (`Ir.IndexedProgram.rewrite`: sharing within a run of declarations, loads
   and stores, which never merges loads, proven to leave the same words under every behavior
   out of range, `Ir.IndexedProgram.rewrite_runWith`), the folding of the indices of `f32`
-  indexed programs (`Ir.F32IndexedProgram.rewrite_runWith`), and the rewrite of a state update
+  indexed programs (`Ir.F32IndexedProgram.rewrite_runWith`) and the division of their stored
+  values by a power of two (`Ir.F32IndexedProgram.rewriteDivPow2_run`), and the rewrite of a state update
   lowered in place (`Ir.ArrayProgram.rewriteInPlace_eval`), each kept only where the program
   passes the check of its lowering, and composed with the checked lowerings;
 * `Evidentc.Ir.U64`: `u64` values as pairs of `u32` words, a modelling pattern rather than a
