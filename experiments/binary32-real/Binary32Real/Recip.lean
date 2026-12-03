@@ -36,7 +36,9 @@ and `Expr.allowed_error_on` compose a bound that holds both for the original pro
 the rewritten one. `Expr.ofIr_divRecip_allowed` proves that the value of the IR expression with
 its divisions replaced is a result that `recipAllowed` allows of the translation of the
 original expression, and `rewriteDivRecip_allowed` the same for the rewritten program of one
-`f32` parameter, without declarations. A model whose error budget was proven with `rneModel`
+`f32` parameter, without declarations. `rewriteDivRecip_allowed_decls` covers programs with
+any parameters and declarations: the rewritten program's value is a result that `recipAllowed`
+allows of the translated result with the translated declarations inlined (`Expr.substDecls`). A model whose error budget was proven with `rneModel`
 therefore recomputes it with `recipModel` to cover the rewrite.
 
 Searched before writing (AGENTS.md): mathlib v4.19.0 has no floating point reciprocal or
@@ -311,5 +313,56 @@ theorem rewriteDivRecip_allowed (param : String) (r : Ir.FExpr) (E : Expr)
       Option.pure_def] at hz
     rw [Expr.ofIr_evalWith Binary32.rne [] [(param, x)] _ hp r E h z hz]
     exact (E.allowed_rne _).recip_of_rne
+
+
+/-- **The declarations with their divisions replaced**: running `Ir.divRecipDecls ds` and then
+`r.divRecip` in `Binary32.rne`, on inputs `σ` that agree with the environment, gives a result
+that `recipAllowed` allows of `r'` with the translated declarations inlined. -/
+theorem execFDecls_divRecip_allowed (env : Ir.Env) (r : Ir.FExpr) (r' : Expr)
+    (hr : Expr.ofIr r = some r') :
+    ∀ (ds : List (String × Ir.FExpr)) (ds' : List (String × Expr)), declsOfIr ds = some ds' →
+      ∀ (fenv : List (String × BitVec 32)) (σ : String → BitVec 32),
+        (∀ n x, fenv.lookup n = some x → σ n = x) → ∀ z,
+          (Ir.execFDecls Binary32.rne env (Ir.divRecipDecls ds) fenv).bind
+              (r.divRecip.evalWith Binary32.rne env) = some z →
+          (Expr.substDecls ds' r').Allowed recipAllowed σ z
+  | [], ds', h, fenv, σ, hσ, z, hz => by
+    simp only [declsOfIr, List.mapM_nil, Option.pure_def, Option.some.injEq] at h
+    subst h
+    simp only [Ir.divRecipDecls, Ir.execFDecls, Option.bind_eq_bind, Option.some_bind] at hz
+    exact Expr.ofIr_divRecip_allowed env fenv σ hσ r r' hr z hz
+  | (n, d) :: ds, ds', h, fenv, σ, hσ, z, hz => by
+    obtain ⟨d', ds'', hd, hds, rfl⟩ := declsOfIr_cons h
+    cases hvd : d.divRecip.evalWith Binary32.rne env fenv with
+    | none => simp [Ir.divRecipDecls, Ir.execFDecls, hvd] at hz
+    | some y =>
+      have hy := Expr.ofIr_divRecip_allowed env fenv σ hσ d d' hd y hvd
+      simp only [Ir.divRecipDecls, Ir.execFDecls, hvd, Option.bind_eq_bind,
+        Option.some_bind] at hz
+      exact Expr.allowed_subst recipAllowed σ n d' hy
+        (execFDecls_divRecip_allowed env r r' hr ds ds'' hds _ _ (agree_cons hσ n y) z hz)
+
+/-- **The rewritten program, with declarations and several arguments, is allowed by
+`recipAllowed`**: if the translation of the declarations and the result of `p` is `(ds', r')`,
+every value that `F32Program.rewriteDivRecip` gives, in the IR's semantics `Binary32.rne`, on
+`args`, is a result that `recipAllowed` allows of `r'` with the declarations `ds'` inlined
+(`Expr.substDecls`), on inputs `σ` that agree with the arguments. So every bound that
+`Expr.allowed_rel` proves for the inlined expression with `recipModel` holds for the rewritten
+program. -/
+theorem rewriteDivRecip_allowed_decls (p : Ir.F32Program) (ds' : List (String × Expr))
+    (r' : Expr) (h : ofIrProgram p = some (ds', r')) (args : List (BitVec 32 ⊕ BitVec 32))
+    (σ : String → BitVec 32) (hσ : ArgsAgree p.params args σ) (z : BitVec 32)
+    (hz : p.rewriteDivRecip.1.eval args = some z) :
+    (Expr.substDecls ds' r').Allowed recipAllowed σ z := by
+  rw [Ir.F32Program.rewriteDivRecip_eval] at hz
+  unfold Ir.F32Program.divRecipResult at hz
+  split at hz
+  · have hz' : p.divRecip.evalWith Binary32.rne args = some z := by
+      rw [Ir.F32Program.evalWith_divRecip Binary32.rne Ir.rne_recipLitOk]; exact hz
+    have hp := ofIrProgram_some h
+    obtain ⟨env, fenv, env', hb, -, he⟩ := F32Program.evalWith_some _ _ _ _ hz'
+    exact execFDecls_divRecip_allowed env' p.result r' hp.2 p.decls ds' hp.1 fenv σ
+      (hσ env fenv hb) z he
+  · exact (ofIrProgram_allowed_rne p ds' r' h args σ hσ z hz).recip_of_rne
 
 end Binary32Real

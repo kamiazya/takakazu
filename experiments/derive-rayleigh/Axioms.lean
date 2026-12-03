@@ -48,3 +48,9 @@ import DeriveRayleigh
 #print axioms Evidentc.Ir.FExpr.pow_evalWith_powTree
 #print axioms Evidentc.Ir.FExpr.toRust_pow
 #print axioms Evidentc.Ir.FExpr.toWgsl_pow
+#print axioms DeriveRayleigh.skyProgram_skyIr
+#print axioms DeriveRayleigh.skyProgram_ofIr
+#print axioms DeriveRayleigh.sky_safeOn_recip
+#print axioms DeriveRayleigh.sky_recip_bound
+#print axioms DeriveRayleigh.sky_recip_error
+#print axioms Binary32Real.rewriteDivRecip_allowed_decls
