@@ -136,7 +136,6 @@ example := @i32Saturating_eval
 example := @i32Checked_eval
 example := @i32Widening_eval
 example := @programs_checked
-example := @fns_checked
 example := @u32_check_kept
 example := @byte_check_removed
 example := @u32WrappingAdd_eval
@@ -179,7 +178,7 @@ def claims : List Claim := [
   ⟨"programs_compute_policies", .proven, "OverflowPolicy.u32WrappingAdd_eval, OverflowPolicy.u32SaturatingAdd_eval, OverflowPolicy.u32CheckedAdd_eval, OverflowPolicy.u32WideningAdd_eval, OverflowPolicy.i32SaturatingAdd_eval, OverflowPolicy.i32CheckedAdd_eval, OverflowPolicy.i32WideningAdd_eval, OverflowPolicy.byteCheckedAdd_eval, OverflowPolicy.byteSaturatingAdd_eval, OverflowPolicy.byteSaturatingAddFull_eval, OverflowPolicy.programs_checked",
     "each of the 13 IR programs passes Ir.Program.checked or Ir.ArrayProgram.checked and returns its policy on every argument list of its arity"⟩,
   ⟨"checked_failure", .proven, "OverflowPolicy.u32_checked_fails, OverflowPolicy.i32_checked_fails, OverflowPolicy.cast_checked_fails (decide)",
-    "u32_checked_add(0xFFFFFFFF, 1), i32_checked_add(0x7FFFFFFF, 1) and i32_checked_add(0x80000000, 0xFFFFFFFF), and sign_cast_checked of 0x80000000 and of 0xFFFFFFFF, return [0, 0] (none), where the checked policy is none; on the same inputs the wrapping, saturating and widening programs return 0, 0xFFFFFFFF and [0, 1] (u32), and 0x80000000 and 0x7FFFFFFF or 0x80000000 (i32)"⟩,
+    "u32_checked_add(0xFFFFFFFF, 1), i32_checked_add(0x7FFFFFFF, 1) and i32_checked_add(0x80000000, 0xFFFFFFFF), and sign_cast_checked of 0x80000000 and of 0xFFFFFFFF, return [0, 0] (none), where the checked policy is none; on the same u32 inputs the wrapping, saturating and widening programs return 0, 0xFFFFFFFF and [0, 1]; on (0x7FFFFFFF, 1) the wrapping and saturating i32 programs return 0x80000000 and 0x7FFFFFFF, and on (0x80000000, 0xFFFFFFFF) the saturating one returns 0x80000000; the i32 widening program is not evaluated on them by these theorems (i32WideningAdd_eval covers every argument); u32_to_i32_saturating of 0x80000000 is 0x7FFFFFFF and i32_to_u32_saturating of 0xFFFFFFFF is 0"⟩,
   ⟨"redundant_check_removed", .proven, "OverflowPolicy.upper_eval, OverflowPolicy.fits_sum, OverflowPolicy.u32_check_kept, OverflowPolicy.byte_check_removed, OverflowPolicy.byte_checked_never_fails, OverflowPolicy.byteCheckedAdd_eval, OverflowPolicy.byteSaturatingAdd_eval",
     "OverflowPolicy.upper, a bound read off the syntax of an expression, is sound on every environment; where the bounds of the operands sum below 2^32 the lowerings drop the comparison, and the theorems of the lowerings hold for both forms. For the operands a & 255 and b & 255 the comparison is dropped (byte_checked_add returns [sum, 1], and byte_saturating_add clamps the plain u32 sum at 255, as the tile-pattern experiment writes its byte update), and the checked sum of two bytes is never none; for plain parameters it is kept"⟩,
   ⟨"rust_lowering_exact", .proven, "OverflowPolicy.rust_eval, OverflowPolicy.rustArray_eval, OverflowPolicy.u32CheckedAdd_targets, OverflowPolicy.i32SaturatingAdd_targets, from Evidentc.Ir.Program.toRust?_eval and Evidentc.Ir.ArrayProgram.toRust?_eval",
@@ -209,7 +208,7 @@ def claims : List Claim := [
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL functions compute on other drivers or on GPU hardware are not tested"⟩,
   ⟨"other_operations", .unknown, "none",
-    "subtraction, multiplication, shifts and division, other widths, and policies chosen per operation inside a larger model are not defined or lowered here"⟩
+    "subtraction, multiplication, shifts and division, other widths, the widening conversions as code (they are defined in OverflowPolicy.Policy but not lowered), and policies chosen per operation inside a larger model are not defined or lowered here"⟩
 ]
 
 /-- The static cost of the emitted functions (`Evidentc.Cost`), as the manifest member `cost`

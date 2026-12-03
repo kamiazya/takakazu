@@ -21,7 +21,6 @@ import OverflowPolicy
 #print axioms OverflowPolicy.i32Checked_eval
 #print axioms OverflowPolicy.i32Widening_eval
 #print axioms OverflowPolicy.programs_checked
-#print axioms OverflowPolicy.fns_checked
 #print axioms OverflowPolicy.u32_check_kept
 #print axioms OverflowPolicy.byte_check_removed
 #print axioms OverflowPolicy.u32WrappingAdd_eval

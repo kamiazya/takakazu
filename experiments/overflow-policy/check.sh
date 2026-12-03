@@ -7,8 +7,8 @@
 # evident-std and the shared evidentc library each on its own, proofs (every Lean process under
 # a bound of 4 GiB of virtual memory), the negative control of the policy lowerings (three
 # mutated programs, the overflow check of u32_checked_add dropped without a bound, the i32
-# saturating sum with the unsigned overflow test, and a check dropped by a bound test with <= in
-# place of <, must each pass the IR check and be refuted on known arguments by evaluation in the
+# saturating sum with the unsigned overflow test, and the checked sum that the lowering
+# checkedWith builds with the bound test of fits written with <= in place of <, must each pass the IR check and be refuted on known arguments by evaluation in the
 # kernel, where the theorems of OverflowPolicy prove the programs right), axioms of the theorems
 # (none may trust Lean.ofReduceBool), code generation (rust, wesl, vectors, manifest; `generate
 # vectors` fails unless every program equals its policy on every vector), the static cost of the
@@ -95,15 +95,23 @@ one. -/
 def unsignedTest : Program :=
   prog2 (.select .lt (.add va vb) va (.add (.shr va 31) (.lit 0x7FFFFFFF)) (.add va vb))
 
-/-- The check dropped by a bound test with `<=`: the operands `a & 0xFFFFFFFF` and `b & 1` have
-bounds summing to `2^32`, which `fits` (`<`) rejects. -/
-def offByOne : ArrayProgram :=
-  arr2 [.add (.and va (.lit 0xFFFFFFFF)) (.and vb (.lit 1)), .lit 1]
+/-- The bound test of `fits` with `<=` in place of `<`. -/
+def fitsLe (x y : Expr) : Bool := decide (upper x + upper y ≤ 2 ^ 32)
 
-example : dropped.checked = true := by decide
-example : unsignedTest.checked = true := by decide
-example : offByOne.checked = true := by decide
+/-- The checked sum of `a & 0xFFFFFFFF` and `b & 1`, built by the lowering `checkedWith` with
+the mutated test: the bounds of the operands sum to `2^32`, which `fitsLe` accepts and `fits`
+rejects, so the comparison is removed. -/
+def offByOne : ArrayProgram := arr2 (checkedWith fitsLe (.and va (.lit 0xFFFFFFFF)) (.and vb (.lit 1)))
+
+example : dropped.checked = true := by rw [dropped, arr2_checked]; decide
+example : unsignedTest.checked = true := by rw [unsignedTest, prog2_checked]; decide
+example : offByOne.checked = true := by rw [offByOne, arr2_checked]; decide
+example : fitsLe (.and va (.lit 0xFFFFFFFF)) (.and vb (.lit 1)) = true := by decide
 example : fits (.and va (.lit 0xFFFFFFFF)) (.and vb (.lit 1)) = false := by decide
+-- The mutated test removes the comparison, which fits keeps.
+example : offByOne = arr2 [.add (.and va (.lit 0xFFFFFFFF)) (.and vb (.lit 1)), .lit 1] := by
+  simp only [offByOne, checkedWith, show fitsLe (.and va (.lit 0xFFFFFFFF)) (.and vb (.lit 1)) = true
+    by decide, if_true]
 example : known.all (fun (a, b) => dropped.eval [a, b] ==
     some (checkedWords ((U32.checkedAdd a.toNat b.toNat).map (BitVec.ofNat 32)))) = false := by
   decide +kernel
@@ -135,8 +143,8 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 52 ]; then
-  echo "expected axiom reports for 52 theorems" >&2
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 51 ]; then
+  echo "expected axiom reports for 51 theorems" >&2
   exit 1
 fi
 
