@@ -77,5 +77,5 @@ python3 "$tc" grab-all out/two-sum-record.json "" out/two-sum.txt \
 python3 "$tc" grab-all out/two-sum-record.json "" out/two-sum.txt \
   '^(?P<key>vectors|random) relations on the GPU: two_sum_err (?P<two_fail>[0-9]+) of (?P<two>[0-9]+) pairs fail, fast_two_sum_err (?P<fast_fail>[0-9]+) of (?P<fast>[0-9]+) pairs fail, dekker_two_prod_err (?P<dekker_fail>[0-9]+) of (?P<dekker>[0-9]+) pairs fail$'
 python3 "$tc" grab-all out/two-sum-record.json "" out/two-sum.txt \
-  '^(?P<key>vectors|random): of those, a GPU zero where the CPU has a nonzero value: fast_two_sum_err (?P<fast_zero>[0-9]+), two_sum_err (?P<two_zero>[0-9]+)$'
+  '^(?P<key>vectors|random): of the pairs with the hypotheses, a GPU zero where the CPU'"'"'s error term is nonzero: fast_two_sum_err (?P<fast_zero>[0-9]+), two_sum_err (?P<two_zero>[0-9]+)$'
 check_record two-sum out/two-sum-record.json

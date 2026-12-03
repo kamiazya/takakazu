@@ -22,8 +22,10 @@
 // For each set it prints the number of items, the number of GPU output words that differ from
 // the CPU for each of the five outputs (NaN results compared as NaN), the number of pairs with
 // the hypotheses of each relation and the number of them on which the GPU's results fail it,
-// then the first five failures. It also counts, for the two sum error terms, the differing
-// words where the GPU returned a zero (of either sign) and the CPU a nonzero value. Exit code 0 if every relation held on the GPU's results, 1 if
+// then the first five failures. It also counts, for the two sum error terms and among the pairs
+// with the hypotheses of each, the pairs where the GPU returned a zero (of either sign) and the
+// CPU a nonzero error term (neither zero nor NaN). Exit code 0 if every relation held on the
+// GPU's results, 1 if
 // one did not, 2 on a usage or setup error. Words that differ from the CPU do not change the
 // exit code: they are what WGSL allows (it fixes no rounding mode), and the run records them.
 #[path = "../../../two-sum/out/two_sum.rs"]
@@ -223,11 +225,12 @@ fn run_gpu(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
 struct Tally {
     items: u64,
     mismatched: [u64; OUT],
-    zeroed: [u64; OUT],
     two: u64,
     two_bad: u64,
+    two_zero: u64,
     fast: u64,
     fast_bad: u64,
+    fast_zero: u64,
     dekker: u64,
     dekker_bad: u64,
     shown: u64,
@@ -250,9 +253,6 @@ fn compare(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
             for k in 0..OUT {
                 if !same(g[k], cpu[k]) {
                     t.mismatched[k] += 1;
-                    if g[k] & 0x7fff_ffff == 0 && !f32::from_bits(cpu[k]).is_nan() {
-                        t.zeroed[k] += 1;
-                    }
                 }
             }
             let (s, fast, two, p, dk) = (
@@ -271,12 +271,18 @@ fn compare(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
                         t.two_bad += 1;
                         bad.push("two_sum_err");
                     }
+                    if zeroed(g[2], cpu[2]) {
+                        t.two_zero += 1;
+                    }
                 }
                 if b.abs() <= a.abs() {
                     t.fast += 1;
                     if !sum_exact(a, b, s, fast) {
                         t.fast_bad += 1;
                         bad.push("fast_two_sum_err");
+                    }
+                    if zeroed(g[1], cpu[1]) {
+                        t.fast_zero += 1;
                     }
                 }
             }
@@ -297,12 +303,17 @@ fn compare(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
     }
 }
 
+/// The GPU word is a zero of either sign and the CPU word a nonzero value that is not NaN.
+fn zeroed(gpu: u32, cpu: u32) -> bool {
+    gpu & 0x7fff_ffff == 0 && cpu & 0x7fff_ffff != 0 && !f32::from_bits(cpu).is_nan()
+}
+
 fn report(name: &str, t: &Tally) {
     let words: Vec<String> = NAMES.iter().zip(t.mismatched).map(|(n, m)| format!("{n} {m}")).collect();
     println!("{name}: {} pairs, GPU words that differ from the CPU: {}", t.items, words.join(", "));
     println!(
-        "{name}: of those, a GPU zero where the CPU has a nonzero value: fast_two_sum_err {}, two_sum_err {}",
-        t.zeroed[1], t.zeroed[2]
+        "{name}: of the pairs with the hypotheses, a GPU zero where the CPU's error term is nonzero: fast_two_sum_err {}, two_sum_err {}",
+        t.fast_zero, t.two_zero
     );
     println!(
         "{name} relations on the GPU: two_sum_err {} of {} pairs fail, fast_two_sum_err {} of {} pairs fail, dekker_two_prod_err {} of {} pairs fail",

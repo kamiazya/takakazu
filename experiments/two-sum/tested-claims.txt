@@ -18,7 +18,7 @@ gpu_sum_relation_lavapipe	experiments/gpu-conformance/run-two-sum.sh (run by han
 gpu_sum_relation_lavapipe	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
 gpu_sum_relation_lavapipe	on the {gpu.vectors.pairs} vector pairs and {gpu.random.pairs} pseudo-random pairs
 gpu_sum_relation_lavapipe	two_sum_err failed on {gpu.total.two_fail} of the {gpu.total.two} pairs with the hypotheses of two_sum_exact and fast_two_sum_err on {gpu.total.fast_fail} of the {gpu.total.fast} pairs with those of fast_two_sum_exact
-gpu_sum_relation_lavapipe	two_sum_err returned a zero where the CPU's error term was nonzero on {gpu.total.two_zero} pairs, and fast_two_sum_err on {gpu.total.fast_zero}
+gpu_sum_relation_lavapipe	of those pairs, two_sum_err returned a zero where the CPU's error term was nonzero on {gpu.total.two_zero}, and fast_two_sum_err on {gpu.total.fast_zero}
 gpu_sum_relation_lavapipe	the GPU's a + b and a * b had the bits of the CPU's on every pair ({gpu.total.sum_words} differing words)
 gpu_sum_relation_lavapipe	({gpu.total.prod_words} differing words)
 gpu_dekker_lavapipe	recorded in experiments/gpu-conformance/records/two-sum.json (run of {gpu.date})
