@@ -41,6 +41,9 @@ byte-eq = []
 # Builds the binary prefix_xor (src/bin/prefix_xor.rs), which compiles in the Rust functions that
 # experiments/prefix-xor generates into its out/ directory; run-prefix-xor.sh runs it.
 prefix-xor = []
+# Builds the binary block_scan (src/bin/block_scan.rs), which compiles in the Rust function that
+# experiments/block-scan generates into its out/ directory; run-block-scan.sh runs it.
+block-scan = []
 
 [[bin]]
 name = "rayleigh"
@@ -73,3 +76,7 @@ required-features = ["byte-eq"]
 [[bin]]
 name = "prefix_xor"
 required-features = ["prefix-xor"]
+
+[[bin]]
+name = "block_scan"
+required-features = ["block-scan"]
