@@ -40,6 +40,10 @@ import HeatGrid
 #print axioms Evidentc.Ir.ArrayProgram.rewrite_checked
 #print axioms Evidentc.Ir.ArrayProgram.rewrite_toRust?_eval
 #print axioms Evidentc.Ir.ArrayProgram.rewrite_toWgsl?_eval
+#print axioms Evidentc.Ir.IndexedProgram.rewrite_runWith
+#print axioms Evidentc.Ir.IndexedProgram.rewrite_stateChecked
+#print axioms Evidentc.Ir.IndexedProgram.rewrite_toRust?_run
+#print axioms Evidentc.Ir.IndexedProgram.rewrite_toWgsl?_run
 #print axioms Evidentc.Ir.ArrayProgram.toRust?_eval
 #print axioms Evidentc.Ir.ArrayProgram.toWgsl?_eval
 #print axioms Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith

@@ -2,8 +2,10 @@
 """Compare the rewrites that a manifest records with the declarations in the emitted code.
 
 Generators that lower a `u32` program after the rewrites of Evidentc/Ir/Rewrite.lean
-(`Evidentc.Ir.ArrayProgram.rewrite`, `Evidentc.Ir.Program.rewrite`), or an `f32` program after
+(`Evidentc.Ir.ArrayProgram.rewrite`, `Evidentc.Ir.Program.rewrite`), an `f32` program after
 those of Evidentc/Ir/F32Rewrite.lean (`Evidentc.Ir.F32Program.rewrite`, which folds nothing),
+or an indexed program after those of Evidentc/Ir/IndexedRewrite.lean
+(`Evidentc.Ir.IndexedProgram.rewrite`, whose names may be declared in a loop body),
 record what they applied in the member `rewrites` of the manifest: for each rewritten function, the number of folded
 operations (`fold_constants`), the number of shared subexpressions (`share_subexpression`)
 and the names bound to them (`bound`, such as `cse_0`, `cse_1`, ..., in the order in which the

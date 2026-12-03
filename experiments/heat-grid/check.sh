@@ -91,8 +91,8 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 49 ]; then
-  echo "expected axiom reports for 49 theorems" >&2
+if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 53 ]; then
+  echo "expected axiom reports for 53 theorems" >&2
   exit 1
 fi
 

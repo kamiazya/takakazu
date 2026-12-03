@@ -64,10 +64,10 @@ printed functions (`Evidentc.Cost`) counts the operations that remain.
 
 What is not here: rewrites of `f32` programs (`Evidentc.Ir.F32Rewrite` has those that keep
 every rounding; Horner's form and division by a constant as a multiplication change the
-rounding of binary32 and need a statement of that change); rewrites of indexed programs, of
-loop bodies beyond folding, sharing in the statements before the last assignment or loop of
-a body, and of the in-place lowering of a state update (`ArrayProgram.inPlaceChecked`, which
-the rewrite does not recheck).
+rounding of binary32 and need a statement of that change); rewrites of indexed programs and
+of the in-place lowering of a state update (`Evidentc.Ir.IndexedRewrite`, which rechecks
+`ArrayProgram.inPlaceChecked`); and, in these programs, sharing in loop bodies and in the
+statements before the last assignment or loop of a body.
 
 Searched before defining: Lean core v4.19.0 (`Init/Data/List`, `Init/Data/BitVec`) has
 `List.mapM_cons`, but no lemma that `List.mapM` of a mapped list equals `List.mapM` of a
