@@ -62,6 +62,7 @@ the programs that read and write arrays, each proven to keep the result of the p
   (`ArrayProgram.toRustInPlace?`, `toWgslInPlace?`) is an `ArrayProgram` whose parameters are
   read from the state array before the body and whose results are stored into it after the
   body, so every read of the array precedes every write. The rewrite is `ArrayProgram.rewrite`,
+  Horner's form included, whose cost comparison is made on the array lowering, not in place,
   kept only when the rewritten program passes `ArrayProgram.inPlaceChecked` for the name of the
   array (which a name bound by sharing could otherwise declare)
   (`ArrayProgram.rewriteInPlace_inPlaceChecked`, `ArrayProgram.rewriteInPlace_eval`,

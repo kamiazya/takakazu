@@ -1087,7 +1087,7 @@ def Log.note : String :=
 
 /-- What the member `horner` of the record means, appended to `Log.note` where a function has it. -/
 def Log.hornerNote : String :=
-  "; horner, the polynomials in one variable (sums and products of the variable and literals, with wrapping arithmetic) written in Horner's form, x * (...) + c, with the coefficients computed in BitVec 32 (Evidentc.Ir.Expr.eval_horner), kept only where the lowered functions count fewer operations (Evidentc.Ir.ArrayProgram.shareHorner); absent where none was"
+  "; horner, the polynomials in one variable (sums and products of the variable and literals, with wrapping arithmetic) written in Horner's form, x * (...) + c, with the coefficients computed in BitVec 32 (Evidentc.Ir.Expr.eval_horner), kept only where, after sharing, no kind of operation counts more and one kind counts fewer in the Rust and the WGSL lowering, both statically and per call (Evidentc.Ir.ArrayProgram.shareHorner); for a polynomial of degree one this only collects like terms; absent where none was"
 
 /-- The manifest member `rewrites` at nesting depth `depth`: the note, then one line per
 function, in the order given. -/
