@@ -1,0 +1,35 @@
+# FloatFloat: float-float (double-binary32) arithmetic, a value hi + lo of two binary32 bit
+# patterns, built from the error-free transformations of experiments/two-sum. The definitions
+# (FloatFloat/Defs) depend on the shared evidentc library and experiments/two-sum only (Lean
+# core), so the generator executable compiles no mathlib code; the proofs (FloatFloat/Proof)
+# read the bit patterns over ℝ with experiments/binary32-real and mathlib.
+name = "float_float"
+defaultTargets = ["FloatFloat", "generate"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# Binary32Real: binary32 bit patterns read over ℝ (experiments/binary32-real).
+[[require]]
+name = "binary32_real"
+path = "../binary32-real"
+
+# TwoSum: the error-free transformations TwoSum and TwoProd and their grid lemmas
+# (experiments/two-sum, Lean core and evidentc only).
+[[require]]
+name = "two-sum"
+path = "../two-sum"
+
+[[lean_lib]]
+name = "FloatFloat"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

@@ -1,0 +1,32 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+cpu_matches_reference	with rustc {rustc} on {host}
+cpu_matches_reference	on the {vectors_cpu.rs.count} inputs of `generate vectors`
+cpu_matches_reference	{vectors_cpu.rs.mismatched} mismatched words
+cpu_bounds_random	with rustc {rustc} on {host}
+cpu_bounds_random	on {random.inputs} pseudo-random inputs
+cpu_bounds_random	ff_add_hi, ff_add_lo on the {random.add} inputs with those of add_error_bound
+cpu_bounds_random	the product with f32::mul_add on the {random.fma} with those of mul_fma_error_bound
+cpu_bounds_random	ff_mul_hi, ff_mul_lo (Dekker) on the {random.dekker} of them
+cpu_bounds_random	{random.failures} failures
+cpu_controls_random	with rustc {rustc} on {host}
+cpu_controls_random	on {random.sloppy} of the {random.add} inputs with the hypotheses of add_error_bound, and the naive addition returns a pair that is not normalized on {random.naive} of them
+cpu_mutants	compiled with rustc {rustc} on {host}
+cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
+cpu_throughput_measured	with rustc {rustc} on {host}
+cpu_throughput_measured	a sum and a dot product of {bench.values} pseudo-random f32 values
+cpu_throughput_measured	the fastest of {bench.reps} runs
+cpu_throughput_measured	sum {accuracy.sum}; dot product {accuracy.dot}
+record gpu ../gpu-conformance/records/float-float.json
+gpu_bounds_lavapipe	experiments/gpu-conformance/run-float-float.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/float-float.json (run of {gpu.date})
+gpu_bounds_lavapipe	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
+gpu_bounds_lavapipe	on the {gpu.plain.vectors.inputs} vector inputs and {gpu.plain.random.inputs} pseudo-random inputs
+gpu_bounds_lavapipe	the sum failed its bound on {gpu.plain.total.add_fail} of the {gpu.plain.total.add} inputs with the hypotheses of add_error_bound, and the product on {gpu.plain.total.mul_fail} of the {gpu.plain.total.mul} inputs
+gpu_bounds_lavapipe	the GPU's low part was a zero where the CPU's was not on {gpu.plain.total.add_zero} and {gpu.plain.total.mul_zero} of them; ff_mul_hi had the bits of the CPU's on every input ({gpu.plain.total.mul_hi_words} differing words)
+gpu_guard_lavapipe	recorded in experiments/gpu-conformance/records/float-float.json (run of {gpu.date})
+gpu_guard_lavapipe	had the bits of the CPU's in each output ({gpu.xor.total.add_hi_words}, {gpu.xor.total.add_lo_words}, {gpu.xor.total.mul_hi_words} and {gpu.xor.total.mul_lo_words} differing words
+gpu_guard_lavapipe	met the bounds on all {gpu.xor.total.add} and {gpu.xor.total.mul} inputs ({gpu.xor.total.add_fail} and {gpu.xor.total.mul_fail} failures)
+gpu_guard_lavapipe	the sum failed on {gpu.bitcast.total.add_fail} and the product on {gpu.bitcast.total.mul_fail}, as without a guard
