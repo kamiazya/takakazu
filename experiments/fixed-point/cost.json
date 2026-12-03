@@ -1,0 +1,13 @@
+{
+  "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+  "rust": {
+    "fir_floor": {"static": {"u32.xor": 2, "u32.shr": 2, "u32.add": 4, "u32.mul": 6}, "per_call": {"u32.xor": 2, "u32.shr": 2, "u32.add": 4, "u32.mul": 6}, "loops": []},
+    "fir_nearest": {"static": {"u32.xor": 2, "u32.and": 2, "u32.shr": 3, "u32.add": 7, "u32.mul": 6}, "per_call": {"u32.xor": 2, "u32.and": 2, "u32.shr": 3, "u32.add": 7, "u32.mul": 6}, "loops": []},
+    "fir_f32": {"static": {"f32.add": 2, "f32.sub": 2, "f32.mul": 5}, "per_call": {"f32.add": 2, "f32.sub": 2, "f32.mul": 5}, "loops": []}
+  },
+  "wgsl": {
+    "fir_floor": {"static": {"u32.xor": 2, "u32.shr": 2, "u32.add": 4, "u32.mul": 6}, "per_call": {"u32.xor": 2, "u32.shr": 2, "u32.add": 4, "u32.mul": 6}, "loops": []},
+    "fir_nearest": {"static": {"u32.xor": 2, "u32.and": 2, "u32.shr": 3, "u32.add": 7, "u32.mul": 6}, "per_call": {"u32.xor": 2, "u32.and": 2, "u32.shr": 3, "u32.add": 7, "u32.mul": 6}, "loops": []},
+    "fir_f32": {"static": {"f32.add": 2, "f32.sub": 2, "f32.mul": 5}, "per_call": {"f32.add": 2, "f32.sub": 2, "f32.mul": 5}, "loops": []}
+  }
+}
