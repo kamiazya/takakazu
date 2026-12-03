@@ -37,9 +37,9 @@ the rewritten one. `Expr.ofIr_divRecip_allowed` proves that the value of the IR 
 its divisions replaced is a result that `recipAllowed` allows of the translation of the
 original expression, and `rewriteDivRecip_allowed` the same for the rewritten program of one
 `f32` parameter, without declarations. `rewriteDivRecip_allowed_decls` covers programs with
-any parameters and declarations: the rewritten program's value is a result that `recipAllowed`
-allows of the translated result with the translated declarations inlined (`Expr.substDecls`). A model whose error budget was proven with `rneModel`
-therefore recomputes it with `recipModel` to cover the rewrite.
+any parameters whose declarations and result translate: the rewritten program's value is a
+result that `recipAllowed` allows of the translated result with the translated declarations
+inlined (`Expr.substDecls`). A model whose error budget was proven with `rneModel` therefore recomputes it with `recipModel` to cover the rewrite.
 
 Searched before writing (AGENTS.md): mathlib v4.19.0 has no floating point reciprocal or
 error bound of `x · fl(1/c)` (grep for `reciprocal` in `Mathlib/Data/FP`, `recip`, `roundoff`);
