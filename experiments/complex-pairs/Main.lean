@@ -33,8 +33,10 @@ def rustTemplate : String :=
   "//! returns the component of the pair operation over every binary32 interface. In IEEE 754\n" ++
   "//! binary32 with round-to-nearest-even and gradual underflow, ComplexPairs.add_error and\n" ++
   "//! ComplexPairs.mul_error bound the error of the sum and the product, under hypotheses\n" ++
-  "//! against overflow. No error bound of either division is proven. The bounds assume that the\n" ++
-  "//! compiler neither reassociates nor contracts f32 operations.\n\n" ++
+  "//! against overflow and, for mul_error, against underflow of the four products\n" ++
+  "//! (ComplexPairs.mul_error_underflow bounds the product without that hypothesis). No error\n" ++
+  "//! bound of either division is proven. The bounds assume that the compiler neither\n" ++
+  "//! reassociates nor contracts f32 operations.\n\n" ++
   "$fns\n"
 
 def weslTemplate : String :=
@@ -46,8 +48,8 @@ def weslTemplate : String :=
   "// the WGSL AST of each function returns the component of the pair operation over every\n" ++
   "// binary32 interface. The error bounds are proven for IEEE 754 binary32 with\n" ++
   "// round-to-nearest-even and gradual underflow only. WGSL fixes no rounding mode, may flush\n" ++
-  "// subnormals to zero and may reassociate or fuse operations (WGSL § 15.7.2, § 15.7.4,\n" ++
-  "// § 15.7.5), so the bounds are not claimed for this code.\n\n" ++
+  "// subnormals to zero and may reassociate or fuse operations (WGSL § 15.7.2, § 15.7.3,\n" ++
+  "// § 15.7.4, § 15.7.5), so the bounds are not claimed for this code.\n\n" ++
   "$fns\n"
 
 def rustFns : List String :=

@@ -141,7 +141,7 @@ The counts of the tested claims (lines, mismatches, versions) are in the manifes
 ## Assumptions on the platform
 
 - Rust: `f32` `+`, `-`, `*`, `/` are IEEE 754 binary32 with round-to-nearest-even and gradual underflow, evaluated as written (assumed; tested on the vectors with the rustc and host that the manifest names).
-- WGSL: nothing is assumed. WGSL lets each operation round up or down, lets subnormals be flushed to zero and allows reassociation and fusion (§ 15.7.2 to § 15.7.5), so the error bounds are not claimed for the WGSL output. A fused multiply-add in `a·c − b·d` changes the result.
+- WGSL: nothing is assumed. WGSL lets each operation round up or down, lets subnormals be flushed to zero and allows reassociation and fusion (§ 15.7.2, § 15.7.3, § 15.7.4, § 15.7.5), so the error bounds are not claimed for the WGSL output. A fused multiply-add in `a·c − b·d` changes the result.
 
 ## Operation counts
 

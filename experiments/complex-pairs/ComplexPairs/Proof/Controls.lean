@@ -10,7 +10,7 @@ Properties of `ℂ` that the binary32 pairs do not have:
 
 | Theorem | Property that fails | Operands | Result |
 |---|---|---|---|
-| `mul_re_cancels` | a relative error bound for the real part of a product | `(1 + 2^-12, 1) · (1 + 2^-12, 1 + 2^-11)` | computed real part `+0`, exact real part `2^-24` |
+| `mul_re_cancels` | a relative error bound with a constant below 1 for the real part of a product | `(1 + 2^-12, 1) · (1 + 2^-12, 1 + 2^-11)` | computed real part `+0`, exact real part `2^-24` |
 | `add_not_assoc` | associativity of `+` | `(1, 0)`, `(2^-24, 0)`, `(2^-24, 0)` | `1` and `1 + 2^-23` |
 | `mul_not_assoc` | associativity of `·` | `(3, 1 + 2^-23)`, `(2, 7)`, `(2, 0.1)` | the imaginary parts differ in the last bit |
 | `mul_not_distrib` | distributivity | `(0.1, 0.1) · ((1/3, −3) + (5, 2))` | both parts differ |
@@ -41,10 +41,10 @@ namespace ComplexPairs
 
 open Evidentc Evidentc.Binary32
 
-/-- **No relative error bound for the real part of a product.** For `z = (1 + 2^-12, 1)` and
-`w = (1 + 2^-12, 1 + 2^-11)`, all four finite, the computed real part of `z · w` is `+0`, while
-the exact real part `a·c − b·d` is `2^-24` (`2^274` in units of `2^-298`): `a·c` rounds to
-`1 + 2^-11 = b·d`. The relative error of the real part is `1`. -/
+/-- **No relative error bound with a constant below 1 for the real part of a product.** For
+`z = (1 + 2^-12, 1)` and `w = (1 + 2^-12, 1 + 2^-11)`, all four finite, the computed real part
+of `z · w` is `+0`, while the exact real part `a·c − b·d` is `2^-24` (`2^274` in units of
+`2^-298`): `a·c` rounds to `1 + 2^-11 = b·d`. The relative error of the real part is `1`. -/
 theorem mul_re_cancels :
     (mul rne (0x3F800800, 0x3F800000) (0x3F800800, 0x3F801000)).1 = 0x00000000 ∧
       signedUnits 0x3F800800 * signedUnits 0x3F800800 -

@@ -367,7 +367,7 @@ theorem mul_norm_error (a b c d : BitVec 32) (ha : isFinite a = true) (hb : isFi
   obtain ⟨-, -, h1, h2⟩ := mul_error a b c d ha hb hc hd hac hbd had hbc hre him
   exact norm_of_componentwise (by have := u_pos; positivity) h1 h2
 
-/-! ## The real part has no relative error bound -/
+/-! ## The real part has no relative error bound with a constant below 1 -/
 
 theorem toReal_of_units {x : BitVec 32} {n : ℤ} (h : signedUnits x = n) :
     toReal x = (n : ℝ) / 2 ^ 149 := by
