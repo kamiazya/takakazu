@@ -1,0 +1,14 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+programs_match_model	on the {vectors.count} vector argument lists
+rational_matches_model	on the {rational.count} vectors
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	on the {python.fixed} vectors of the fixed-limb programs, {python.fixed.mismatches} mismatches
+reference_matches_python	on the {python.rational} vectors of the rational operations, {python.rational.mismatches} mismatches
+cpu_matches_reference	with rustc {rustc} on {host}
+cpu_matches_reference	equal the vectors on the {cpu.vectors} vector argument lists ({cpu.vectors.mismatches} mismatches)
+cpu_matches_reference	equal the reference on the {cpu.reference} argument lists ({cpu.reference.mismatched} mismatched)
+cpu_mutants	compiled with rustc {rustc} on {host}
+cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
