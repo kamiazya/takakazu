@@ -35,6 +35,10 @@ cd "$(dirname "$0")"
 if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
+# Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
+# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
+# the reservation within the bound without limiting the threads.
+export MALLOC_ARENA_MAX=2
 
 current=""
 on_exit() {
