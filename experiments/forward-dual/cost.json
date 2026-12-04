@@ -1,0 +1,15 @@
+{
+  "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+  "rust": {
+    "poly_value": {"static": {"f32.add": 1, "f32.sub": 1, "f32.mul": 3}, "per_call": {"f32.add": 1, "f32.sub": 1, "f32.mul": 3}, "loops": []},
+    "poly_tangent": {"static": {"f32.add": 4, "f32.sub": 1, "f32.mul": 7}, "per_call": {"f32.add": 4, "f32.sub": 1, "f32.mul": 7}, "loops": []},
+    "ratio_value": {"static": {"f32.sub": 1, "f32.mul": 1, "f32.div": 1}, "per_call": {"f32.sub": 1, "f32.mul": 1, "f32.div": 1}, "loops": []},
+    "ratio_tangent": {"static": {"f32.add": 1, "f32.sub": 5, "f32.mul": 8, "f32.div": 1}, "per_call": {"f32.add": 1, "f32.sub": 5, "f32.mul": 8, "f32.div": 1}, "loops": []}
+  },
+  "wgsl": {
+    "poly_value": {"static": {"f32.add": 1, "f32.sub": 1, "f32.mul": 3}, "per_call": {"f32.add": 1, "f32.sub": 1, "f32.mul": 3}, "loops": []},
+    "poly_tangent": {"static": {"f32.add": 4, "f32.sub": 1, "f32.mul": 7}, "per_call": {"f32.add": 4, "f32.sub": 1, "f32.mul": 7}, "loops": []},
+    "ratio_value": {"static": {"f32.sub": 1, "f32.mul": 1, "f32.div": 1}, "per_call": {"f32.sub": 1, "f32.mul": 1, "f32.div": 1}, "loops": []},
+    "ratio_tangent": {"static": {"f32.add": 1, "f32.sub": 5, "f32.mul": 8, "f32.div": 1}, "per_call": {"f32.add": 1, "f32.sub": 5, "f32.mul": 8, "f32.div": 1}, "loops": []}
+  }
+}
