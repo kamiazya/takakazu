@@ -1,0 +1,39 @@
+# RuntimeMonitor: monitors generated from a decidable fragment of contracts over u32 words, with
+# Lean core and evidentc only (no mathlib). The properties of one word and the model of programs
+# whose checks stop are those of experiments/refined-values, the specification of a function is
+# that of experiments/contract-vacuity, and the lowerings of a checked program and the words of
+# a rejected result are those of experiments/overflow-policy; this package requires the three
+# for their definitions and theorems.
+name = "runtime-monitor"
+defaultTargets = ["RuntimeMonitor", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# RefinedValues: the properties NonZero and Below of a word (Pred), environments of named words
+# (Env), and programs with checks that stop (Stmt, run); experiments/refined-values.
+[[require]]
+name = "refined-values"
+path = "../refined-values"
+
+# OverflowPolicy: the Rust and WGSL ASTs of a checked program with the theorems that they
+# return what the program returns, and the [value, ok] words of a checked result
+# (experiments/overflow-policy).
+[[require]]
+name = "overflow-policy"
+path = "../overflow-policy"
+
+# ContractVacuity: a specification of a function (a precondition and a postcondition) and its
+# soundness (experiments/contract-vacuity).
+[[require]]
+name = "contract-vacuity"
+path = "../contract-vacuity"
+
+[[lean_lib]]
+name = "RuntimeMonitor"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
