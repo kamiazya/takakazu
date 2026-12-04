@@ -1,0 +1,32 @@
+# Decimal: decimal fixed-point values (an integer n with a scale s, denoting n / 10^s, in a
+# signed word) and finite decimal floating-point values (a coefficient of at most p digits and an
+# exponent), with Lean core and the shared evidentc library only (no mathlib). The proofs are
+# about Int and Nat; every statement about rationals is written with the powers of ten
+# multiplied out.
+name = "decimal"
+defaultTargets = ["Decimal", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# FixedPoint: the rounded integer quotient `divRound` (floor, truncation, nearest-even) for a
+# general positive divisor, and the range and checked overflow policy of a signed word
+# (experiments/fixed-point, Lean core and evidentc only).
+[[require]]
+name = "fixed-point"
+path = "../fixed-point"
+
+# OverflowPolicy: the checked i32 sum as an expression of the u32 IR, with its proof
+# (experiments/overflow-policy, Lean core and evidentc only).
+[[require]]
+name = "overflow-policy"
+path = "../overflow-policy"
+
+[[lean_lib]]
+name = "Decimal"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
