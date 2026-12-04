@@ -343,6 +343,14 @@
     "evidentc-core"
    ],
    "scope": "exact, rounded, checked and bitcast conversions between fixed-width integers, binary32 and fixed point, with the conversions of Rust's as and of WGSL, Lean v4.19.0"
+  },
+  {
+   "unit": "affine-forms/package",
+   "experiment": "affine-forms",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "affine forms with shared noise symbols over exact integer scalars, their sound enclosures and the comparison with exact intervals, with generated Rust and WESL for four noise symbols, Lean v4.19.0"
   }
  ]
 }
