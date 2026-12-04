@@ -347,6 +347,11 @@ def lint(root, allowed):
                 row["_allowed"] = ("exact" if re.search(r"--exact\b", options) else
                                    "+" + ",".join(extra) if extra else "base") + (
                                        f" native:{len(natives)}" if natives else "")
+                others = [a for a in extra if a != NATIVE_AXIOM]
+                if others:
+                    report("E-axioms-allowed", name, "--allowed has more than Lean's three "
+                           f"standard axioms: {', '.join(others)}. Every theorem may then "
+                           "depend on it")
                 if NATIVE_AXIOM in extra:
                     report("E-axioms-reduce", name, f"--allowed has {NATIVE_AXIOM}, which "
                            "allows it for every theorem: name the theorems that may trust "
@@ -719,6 +724,11 @@ CASES = [
     ("ofReduceBool for every theorem", [
         sh("check --count 2", "check --allowed propext,Classical.choice,Quot.sound,Lean.ofReduceBool --count 2")],
      ["E-axioms-reduce"], "--allowed has Lean.ofReduceBool"),
+    ("an axiom of the experiment among the allowed ones", [
+        sh("check --count 2", "check --allowed propext,Classical.choice,Quot.sound,@Name@.assumed --count 2")],
+     ["E-axioms-allowed"], "Bad.assumed"),
+    ("the allowed axioms not written out", [sh("check --count 2", 'check --allowed "$allowed" --count 2')],
+     ["E-axioms-allowed"], "$allowed"),
     ("ofReduceBool for every theorem, written --allowed=", [
         sh("check --count 2", "check --allowed=propext,Lean.ofReduceBool --count 2")],
      ["E-axioms-reduce"], "--allowed has Lean.ofReduceBool"),
