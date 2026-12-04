@@ -1,0 +1,23 @@
+# NttConvolution: the number-theoretic transform over the residues modulo m and the cyclic
+# convolution it realizes exactly (Lean core, the shared evidentc library and
+# experiments/modular-arithmetic only, no mathlib). The proofs are about Nat and BitVec 32.
+name = "ntt-convolution"
+defaultTargets = ["NttConvolution", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# ModularArithmetic: residues modulo m in u32 words and the one-product multiplication for
+# m ≤ 2^16 (experiments/modular-arithmetic, Lean core and evidentc only).
+[[require]]
+name = "modular-arithmetic"
+path = "../modular-arithmetic"
+
+[[lean_lib]]
+name = "NttConvolution"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
