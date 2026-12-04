@@ -1,0 +1,17 @@
+# ModularArithmetic: residues modulo m on u32 words, distinct from machine wrapping, and the
+# Chinese remainder reconstruction for two coprime moduli (Lean core and the shared evidentc
+# library only, no mathlib). The proofs are about Nat, Fin m and BitVec 32.
+name = "modular-arithmetic"
+defaultTargets = ["ModularArithmetic", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "ModularArithmetic"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
