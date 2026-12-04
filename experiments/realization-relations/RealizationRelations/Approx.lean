@@ -23,7 +23,14 @@ Obligations compose with explicit terms:
   the operation, plus the error of the operation (`approx_step`, and `approx_two_steps` for
   two operations).
 
-They are not closed the way exact ones are. `rne k` rounds a natural number to the nearest
+`double_rne_step` is an instance of `approx_step`: doubling, computed as `rne k (2 * r)`, has
+the Lipschitz constant `2` and the error of `rne k`, so a value within `e` gives a value within
+`2 * e + 2^k / 2`; the bound is attained at `k = 2`, where `3` stands for `2` within `1` and
+`rne 2 6 = 8` is `4` away from `2 * 2` (`double_rne_attained`). `double_rne_two_steps` is the
+instance of `approx_two_steps`.
+
+Rounded conversions are closed as a kind (the composite is rounded again, with a larger
+error). What is not closed is being correctly rounded. `rne k` rounds a natural number to the nearest
 multiple of `2^k`, ties to the even multiple (the tie rule `Conversions.rneUp`); it is
 correctly rounded (`rne_multiple`, `rne_nearest`, `rne_tie_even`) and rounded within half a
 step (`rne_rounded`). Rounding `5` to a multiple of `4` and then to a multiple of `8` gives
@@ -35,11 +42,12 @@ of `2^j` and then of `2^k`, `j ≤ k`, is truncating to a multiple of `2^k` (`tr
 
 **Partial.** A checked conversion (`Conversions.IsChecked`) is `some` on a domain and `none`
 outside it. Two in sequence are the checked form of the composite on the conjunction of the
-first domain and the second domain at the converted value (`IsChecked.comp`). That domain may
-be smaller than the domain of the direct conversion: `256` is rejected on the way from a
+first domain and the second domain at the converted value (`IsChecked.comp`): checked
+conversions are closed under composition. As with `Realization.pullValid` in the exact case,
+the composite domain may be smaller than the domain of the direct conversion: `256` is rejected on the way from a
 natural number to 16 bits through 8 bits and accepted directly (`checked_through_narrower`).
 
-`rne` and `truncTo` are models of this package, written for the counterexample; they are not
+`rne`, `truncTo` and `doubleRne` are models of this package, written for these examples; they are not
 the rounding of any binary format. No error bound of a binary32 operation is proven here.
 -/
 
@@ -216,6 +224,49 @@ theorem trunc_trunc {j k : Nat} (h : j ≤ k) (n : Nat) : truncTo k (truncTo j n
   have e : 2 ^ k = 2 ^ j * 2 ^ (k - j) := by rw [← Nat.pow_add]; congr 1; omega
   unfold truncTo
   rw [e, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul, Nat.mul_div_cancel _ hj]
+
+/-! ## An operation preserved approximately: doubling with rounding -/
+
+/-- Doubling a natural number and rounding the result to a multiple of `2^k`. -/
+def doubleRne (k r : Nat) : Nat := rne k (2 * r)
+
+/-- `doubleRne k` computes the double of its reading within half a step. -/
+theorem doubleRne_rounded (k : Nat) :
+    IsRounded (fun _ : Nat => True) (fun r : Nat => 2 * (r : Int)) (fun n : Nat => (n : Int))
+      (fun _ => 2 ^ k / 2) (doubleRne k) := by
+  intro r _
+  have h := rne_rounded k (2 * r) trivial
+  have h' : ((rne k (2 * r) : Int) - ((2 * r : Nat) : Int)).natAbs ≤ 2 ^ k / 2 := h
+  show ((doubleRne k r : Int) - 2 * (r : Int)).natAbs ≤ 2 ^ k / 2
+  unfold doubleRne
+  omega
+
+/-- Doubling has the Lipschitz constant `2`. -/
+theorem double_lipschitz (a b : Int) : (2 * a - 2 * b).natAbs ≤ 2 * (a - b).natAbs := by omega
+
+/-- **An instance of `approx_step`**: if `r` stands for `z` within `e`, then `doubleRne k r`
+stands for `2 * z` within `2 * e + 2^k / 2`. -/
+theorem double_rne_step (k : Nat) {r : Nat} {z : Int} {e : Nat}
+    (h : (approx (fun n : Nat => (n : Int)) e).rel r z) :
+    (approx (fun n : Nat => (n : Int)) (2 * e + 2 ^ k / 2)).rel (doubleRne k r) (2 * z) :=
+  approx_step (op := fun z => 2 * z) (L := 2) double_lipschitz (doubleRne_rounded k) h
+    trivial
+
+/-- **The bound of `double_rne_step` is attained** at `k = 2`: `3` stands for `2` within `1`,
+`doubleRne 2 3 = 8`, and `8` is `4 = 2 * 1 + 2^2 / 2` away from `2 * 2`. -/
+theorem double_rne_attained :
+    (approx (fun n : Nat => (n : Int)) 1).rel 3 2 ∧ doubleRne 2 3 = 8 ∧
+      ((doubleRne 2 3 : Int) - 2 * 2).natAbs = 4 ∧ 2 * 1 + 2 ^ 2 / 2 = 4 := by decide
+
+/-- **An instance of `approx_two_steps`**: doubling twice, within
+`2 * (2 * e + 2^k / 2) + 2^k / 2`. -/
+theorem double_rne_two_steps (k : Nat) {r : Nat} {z : Int} {e : Nat}
+    (h : (approx (fun n : Nat => (n : Int)) e).rel r z) :
+    (approx (fun n : Nat => (n : Int)) (2 * (2 * e + 2 ^ k / 2) + 2 ^ k / 2)).rel
+      (doubleRne k (doubleRne k r)) (2 * (2 * z)) :=
+  approx_two_steps (op₁ := fun z => 2 * z) (op₂ := fun z => 2 * z) (L₁ := 2) (L₂ := 2)
+    double_lipschitz double_lipschitz (doubleRne_rounded k) (doubleRne_rounded k) h
+    trivial trivial
 
 /-! ## Checked conversions -/
 

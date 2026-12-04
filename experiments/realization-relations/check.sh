@@ -87,7 +87,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 68 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 78 <<<"$axioms"
 
 step "examples and manifest"
 lake exe generate examples > out/examples.txt

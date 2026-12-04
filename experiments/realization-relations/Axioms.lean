@@ -46,6 +46,16 @@ import RealizationRelations
 #print axioms RealizationRelations.uChecked_isChecked
 #print axioms RealizationRelations.through_narrower_isChecked
 #print axioms RealizationRelations.checked_through_narrower
+#print axioms RealizationRelations.mod32_total
+#print axioms RealizationRelations.natInt_add
+#print axioms RealizationRelations.u32Int_add
+#print axioms RealizationRelations.u32Int_add_wraps
+#print axioms RealizationRelations.u32Int_add_needs_valid
+#print axioms RealizationRelations.doubleRne_rounded
+#print axioms RealizationRelations.double_lipschitz
+#print axioms RealizationRelations.double_rne_step
+#print axioms RealizationRelations.double_rne_attained
+#print axioms RealizationRelations.double_rne_two_steps
 #print axioms RealizationRelations.program_add
 #print axioms RealizationRelations.program_realizes
 #print axioms RealizationRelations.rust_ast_realizes

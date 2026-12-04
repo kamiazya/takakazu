@@ -8,7 +8,8 @@ with its own operations and laws, for example `Int` or `Nat`) and a representati
 of executable values, for example `BitVec 32`). The link is an interpretation relation
 `rel : R → D → Prop`, read "the representation value `r` stands for the domain value `d`".
 
-It is a relation, not a function in either direction: a representation value may stand for no
+It is a relation, and is not required to be a function in either direction: a representation
+value may stand for no
 domain value (a NaN, a word above a bound), for one, or for many (a word stands for every
 integer of its residue class); and a domain value may have no representative, one, or many
 (the two zeros of binary32). `Realization.ofReading` is the special case of a total function
@@ -35,8 +36,9 @@ No definition of this notion was found in Lean core (searched `Init` and `Std` f
 Mathlib has the unconditional form: `Relator.LiftFun` (`Mathlib/Logic/Relator.lean`, notation
 `R ⇒ S`) is `∀ a b, R a b → S (f a) (g b)`, so `ρ.Preserves₂ (fun _ _ => True) op impl` is
 `(ρ.rel ⇒ ρ.rel ⇒ ρ.rel) impl op`, and the uniqueness hypothesis of
-`Realization.comm_of_leftUnique` is `Relator.LeftUnique ρ.rel`. It has no domain of validity,
-and its module lists composition laws as not done. Mathlib is not used here: this package,
+`Realization.comm_of_leftUnique` is `Relator.LeftUnique ρ.rel`. This agreement is read off the
+two definitions and is not checked in Lean, since mathlib is not imported. `Relator.LiftFun`
+has no domain of validity, and its module lists composition laws as not done. Mathlib is not used here: this package,
 like the two it requires, depends on Lean core and evidentc only. The names follow mathlib's
 where they overlap, so that the definitions can be replaced.
 -/
@@ -55,7 +57,9 @@ variable {D M R R₁ R₂ : Type}
 /-- The realization of a total reading `val`: `r` stands for `val r` and for nothing else. -/
 abbrev ofReading (val : R → D) : Realization D R := ⟨fun r d => val r = d⟩
 
-/-- `impl` preserves `op` on `valid`: related arguments in `valid` give related results. -/
+/-- `impl` preserves `op` on `valid`: related arguments in `valid` give related results. The
+statement is vacuous where nothing is related (an empty relation preserves everything), so an
+instance needs a statement that values are related, as `mod32_total` is for `mod32`. -/
 def Preserves₂ (ρ : Realization D R) (valid : D → D → Prop) (op : D → D → D)
     (impl : R → R → R) : Prop :=
   ∀ r₁ r₂ d₁ d₂, ρ.rel r₁ d₁ → ρ.rel r₂ d₂ → valid d₁ d₂ → ρ.rel (impl r₁ r₂) (op d₁ d₂)

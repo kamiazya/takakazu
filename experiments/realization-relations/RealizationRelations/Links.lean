@@ -8,7 +8,8 @@ import EvidentStd.Assurance
 For one operation, `+` of integers modulo `2^32`, the chain has four links:
 
 1. domain to representation: `+` of `BitVec 32` preserves `+` of `Int` under `mod32`
-   (`mod32_add`);
+   (`mod32_add`), and every word stands for an integer (`mod32_total`), so the statements
+   below are not vacuous;
 2. representation to IR program: the program `OverflowPolicy.u32WrappingAdd` of the shared IR
    returns `a + b` (`program_add`, from `OverflowPolicy.u32WrappingAdd_eval`);
 3. IR program to target AST: the Rust and the WGSL AST lowered from the program return what
@@ -77,8 +78,9 @@ def link (id : String) (status : Status) (evidence scope : String) : Claim :=
 /-- The four links for `+` of integers modulo `2^32`, with the status `last` of the link from
 the target AST to tool behaviour. -/
 def linksWith (last : Status) (lastEvidence : String) : List Claim := [
-  link "link_domain_to_representation" .proven "RealizationRelations.mod32_add"
-    "+ of BitVec 32 preserves + of Int under the reading of a word as an integer modulo 2^32 (RealizationRelations.mod32), for all words and all integers",
+  link "link_domain_to_representation" .proven
+    "RealizationRelations.mod32_add, RealizationRelations.mod32_total"
+    "+ of BitVec 32 preserves + of Int under the reading of a word as an integer modulo 2^32 (RealizationRelations.mod32), for all words and all integers, and every word stands for an integer, so the statement is not vacuous",
   link "link_representation_to_ir" .proven
     "RealizationRelations.program_add, RealizationRelations.program_realizes, from OverflowPolicy.u32WrappingAdd_eval"
     "the program OverflowPolicy.u32WrappingAdd of the shared IR returns a + b on every pair of words under the semantics Evidentc.Ir.Program.eval, so it realizes + of integers modulo 2^32",

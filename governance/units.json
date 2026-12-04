@@ -467,7 +467,7 @@
    "unit": "realization-relations/package",
    "experiment": "realization-relations",
    "destinations": [
-    "model-kernel"
+    "evidentc-core"
    ],
    "scope": "realizations as interpretation relations between a mathematical domain and an executable representation: readings of u32 words as integers modulo 2^32, bounded natural numbers, bit sets and binary32 values, a 64-bit word as a pair of u32 words, composition of exact realizations, composition of rounded and checked conversions with explicit domain conditions and error terms, a double rounding counterexample, and the statuses of the chain of evidence from a domain to a target AST; no Rust or WESL emitted, Lean v4.19.0"
   },

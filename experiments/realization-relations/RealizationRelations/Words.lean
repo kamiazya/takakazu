@@ -33,6 +33,11 @@ of `BitVec 64` (`pairWord_add`, from `Evidentc.Ir.U64.add_append`), and so `+` o
 (`pairNat64`) preserves `+` of `Nat` where the sum is below `2^64` (`pairNat64_add`, by the
 same composition theorem) and not beyond (`pairNat64_add_wraps`).
 
+Both chains above share the first link `pairWord_add`, which has no condition. A third chain
+has its condition on the inner link: a word as a non-negative integer through the natural
+numbers (`u32Int = (natBelow (2^32)).comp natInt`), where `+` is preserved for sums below
+`2^32` (`u32Int_add`) and not beyond (`u32Int_add_wraps`, `u32Int_add_needs_valid`).
+
 **What exists elsewhere.** The other experiments state their readings as functions, one per
 experiment: `Conversions.IsExact` and its siblings take two readings into a common set of
 values; `experiments/refined-values` carries a predicate with a value (`Subtype`);
@@ -67,9 +72,14 @@ theorem mod32_sub : mod32.Preserves₂ (fun _ _ => True) (· - ·) (· - ·) := 
   show r₁ - r₂ = BitVec.ofInt 32 (d₁ - d₂)
   rw [h₁, h₂, Int.sub_eq_add_neg, BitVec.ofInt_add, BitVec.ofInt_neg, BitVec.sub_toAdd]
 
-/-- **`mod32` is not a function from words to integers, and has no order**: the word `0`
-stands for `0` and for `2^32`; and `0xFFFFFFFF` stands for `-1`, which is below `0`, while as
-unsigned words `0xFFFFFFFF < 0` is false. -/
+/-- Every word stands for an integer under `mod32` (its signed value), so the relation is not
+empty and the preservation theorems of `mod32` are not vacuous. -/
+theorem mod32_total (w : BitVec 32) : mod32.rel w w.toInt := BitVec.ofInt_toInt.symm
+
+/-- **`mod32` is not a function from words to integers**: the word `0` stands for `0` and for
+`2^32`. And one example about order: `0xFFFFFFFF` stands for `-1`, which is below `0`, while
+as unsigned words `0xFFFFFFFF < 0` is false (an example; no general statement about orders is
+proven). -/
 theorem mod32_many :
     mod32.rel 0 0 ∧ mod32.rel 0 4294967296 ∧ mod32.rel 0xFFFFFFFF (-1) ∧
       BitVec.ult (0xFFFFFFFF : BitVec 32) 0 = false := by
@@ -112,6 +122,51 @@ theorem natBelow_partial : (natBelow 10).rel 9 9 ∧ ¬ ∃ n, (natBelow 10).rel
   rintro ⟨n, h, hn⟩
   have : (10 : BitVec 32).toNat = 10 := rfl
   omega
+
+/-- A natural number as the integer it is. -/
+abbrev natInt : Realization Int Nat := Realization.ofReading fun n : Nat => (n : Int)
+
+theorem natInt_add : natInt.Preserves₂ (fun _ _ => True) (· + ·) (· + ·) := by
+  intro r₁ r₂ d₁ d₂ h₁ h₂ _
+  have h₁' : (r₁ : Int) = d₁ := h₁
+  have h₂' : (r₂ : Int) = d₂ := h₂
+  show ((r₁ + r₂ : Nat) : Int) = d₁ + d₂
+  omega
+
+/-- A word as a non-negative integer below `2^32`, through the natural numbers. -/
+abbrev u32Int : Realization Int (BitVec 32) := (natBelow (2 ^ 32)).comp natInt
+
+/-- **Third chain, with a condition on the inner link**: `+` of words is `+` of integers where
+the sum is below `2^32`, by the composition theorem from `natBelow_add` and `natInt_add`. Here
+the condition comes from the inner link (`natBelow_add`), carried back along `natInt` by
+`Realization.pullValid`; the outer link has none. -/
+theorem u32Int_add : u32Int.Preserves₂ (fun x y => x + y < 2 ^ 32) (· + ·) (· + ·) :=
+  ((natBelow_add (Nat.le_refl _)).comp natInt_add).mono fun d₁ d₂ h =>
+    ⟨trivial, fun m₁ m₂ h₁ h₂ => by
+      have h₁' : (m₁ : Int) = d₁ := h₁
+      have h₂' : (m₂ : Int) = d₂ := h₂
+      have h' : d₁ + d₂ < 2 ^ 32 := h
+      show m₁ + m₂ < 2 ^ 32
+      omega⟩
+
+/-- **Negative control: the third chain without the inner condition.** The words `0xFFFFFFFF`
+and `1` stand for the integers `4294967295` and `1`; their sum as words is `0`, which stands
+for `0` and not for `4294967296`. -/
+theorem u32Int_add_wraps :
+    u32Int.rel 0xFFFFFFFF 4294967295 ∧ u32Int.rel 1 1 ∧ (0xFFFFFFFF + 1 : BitVec 32) = 0 ∧
+      u32Int.rel 0 0 ∧ ¬ u32Int.rel (0xFFFFFFFF + 1) (4294967295 + 1) := by
+  refine ⟨⟨4294967295, by decide, rfl⟩, ⟨1, by decide, rfl⟩, by decide, ⟨0, by decide, rfl⟩, ?_⟩
+  rintro ⟨m, ⟨hm, _⟩, h⟩
+  have hm' : (0xFFFFFFFF + 1 : BitVec 32).toNat = m := hm
+  have h' : (m : Int) = 4294967295 + 1 := h
+  have h0 : (0xFFFFFFFF + 1 : BitVec 32).toNat = 0 := by decide
+  omega
+
+/-- So the condition of `u32Int_add`, which is the inner one, cannot be dropped. -/
+theorem u32Int_add_needs_valid :
+    ¬ u32Int.Preserves₂ (fun _ _ => True) (· + ·) (· + ·) :=
+  fun h => u32Int_add_wraps.2.2.2.2
+    (h _ _ _ _ u32Int_add_wraps.1 u32Int_add_wraps.2.1 trivial)
 
 /-! ## `u32` as a set of bit positions -/
 
