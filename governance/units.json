@@ -448,6 +448,14 @@
    "scope": "exact, rounded, checked and bitcast conversions between fixed-width integers, binary32 and fixed point, with the conversions of Rust's as and of WGSL, Lean v4.19.0"
   },
   {
+   "unit": "dimensioned-quantities/package",
+   "experiment": "dimensioned-quantities",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "dimensions, units and dimension-indexed quantities over exact rationals, a unit checker of expressions and its erasure to f32 programs of the shared IR, rounded integer conversions and affine units, with generated Rust and WESL for a Rayleigh scattering model, Lean v4.19.0"
+  },
+  {
    "unit": "affine-forms/package",
    "experiment": "affine-forms",
    "destinations": [
