@@ -152,3 +152,5 @@ python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_refer
 
 current=""
 echo "All splitmix64 checks passed."
+
+# Selection check: a change to this file selects splitmix64, the experiments that read it, and placement-policy.
