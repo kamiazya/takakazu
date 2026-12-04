@@ -191,9 +191,11 @@ ROOTED = re.compile(r"(?<![\w.-])experiments/([a-z0-9][a-z0-9-]*)")
 ANY_SIBLING = re.compile(r"\.\./[\"'$*{\[?%]")
 # ANY_SIBLING; the directory of the experiments itself (`..` as a word that ends a command or
 # follows an option, as in `cd ..`, `cd ../`, `pushd ..`, `git -C ..`, `find .. -name`,
-# `x=..`, `cd .. # up`, `cd .. 2>/dev/null`, `cd ..}`; `<path>/..`; a name followed by
-# `/../..`, as in `../<name>/../..` and `sub/../..`, which climbs past where it started; `".."` as an argument; the directory of $PWD; a
-# `dirname` of a `dirname`; `.parent.parent`); the root of the repository asked of git; and
+# `x=..`, `cd .. # up`, `cd .. 2>/dev/null`, `cd ..}`; `cd ..` or `pushd ..` before a
+# quote, as in `bash -c 'cd ..'`; `<path>/..`; a name followed by `/../..`, as in
+# `../<name>/../..` and `sub/../..`, which climbs past where it started; `".."` as an
+# argument; the directory of $PWD; a `dirname` of a `dirname`; `.parent.parent`); the root
+# of the repository asked of git; and
 # the directory experiments/ of the root without the name of an experiment after it. `..`
 # followed by another word that is not an option is not in this list: in prose it is a
 # range (`x0 .. x7`).
@@ -205,6 +207,7 @@ REACH = re.compile("|".join((
     ANY_SIBLING.pattern,
     r"(?:[\w-]+[ \t]+|=)(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[ \t]*(?:[\n;&|)<>#}`\\]|\d*>|-\w|$))",
     r"-\w[\w-]*[ \t]+(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[\s;&|)<>}`\\]|$)",
+    r"\b(?:cd|pushd)\s+[\"']?\.\.(?![\w./])",
     r"(?<!\.\.)/\.\.(?![\w./])",
     r"[(,/=]\s*[\"']\.\.[\"']",
     r"(?<![^\s\"'=(])(?:\.\.?/)?[\w-]+/\.\./\.\.(?![\w.])",
@@ -1001,6 +1004,7 @@ REACHES_UNNAMED = [
     ("run.sh", "cd .. 2>/dev/null", 1, "cd .."),
     ("run.sh", "cd ..}", 1, "cd .."),
     ("run.sh", "pushd .. # x", 1, "pushd .."),
+    ("run.sh", "bash -c 'cd ..'", 1, "cd .."),
     ("run.sh", "git -C .. ls-files", 1, "-C .."),
     ("run.sh", "find .. -name check.sh", 1, "find .."),
     ("run.sh", "siblings=$(realpath ..)", 1, "realpath .."),

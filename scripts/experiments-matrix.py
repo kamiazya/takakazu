@@ -207,10 +207,11 @@ ROOTED = re.compile(r"(?<![\w.-])experiments/([a-z0-9][a-z0-9-]*)")
 # given by a variable, a pattern or a format (`../%s`); the directory of the experiments
 # itself (`..` as a word that ends a command or follows an option, as in `cd ..`, `cd ../`,
 # `pushd ..`, `git -C ..`, `find .. -name`, `x=..`, `cd .. # up`, `cd .. 2>/dev/null`,
-# `cd ..}`; `<path>/..`; a name followed by `/../..`, as in `../<name>/../..` and
-# `sub/../..`, which climbs past where it started; `".."` as an argument; the directory of
-# $PWD; a `dirname` of a `dirname`; `.parent.parent`); the root of the repository asked of
-# git; and the directory experiments/ of the root without the name of an experiment after
+# `cd ..}`; `cd ..` or `pushd ..` before a quote, as in `bash -c 'cd ..'`; `<path>/..`; a
+# name followed by `/../..`, as in `../<name>/../..` and `sub/../..`, which climbs past
+# where it started; `".."` as an argument; the directory of $PWD; a `dirname` of a
+# `dirname`; `.parent.parent`); the root of the repository asked of git; and the directory
+# experiments/ of the root without the name of an experiment after
 # it. Such an experiment depends on every other one. `..` followed by another word that is
 # not an option is not in this list: in prose it is a range (`x0 .. x7`).
 # `../..`, the root of the repository, is not in this list: every check.sh builds the shared
@@ -222,6 +223,7 @@ UNRESOLVED = re.compile("|".join((
     ANY_SIBLING.pattern,
     r"(?:[\w-]+[ \t]+|=)(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[ \t]*(?:[\n;&|)<>#}`\\]|\d*>|-\w|$))",
     r"-\w[\w-]*[ \t]+(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[\s;&|)<>}`\\]|$)",
+    r"\b(?:cd|pushd)\s+[\"']?\.\.(?![\w./])",
     r"(?<!\.\.)/\.\.(?![\w./])",
     r"[(,/=]\s*[\"']\.\.[\"']",
     r"(?<![^\s\"'=(])(?:\.\.?/)?[\w-]+/\.\./\.\.(?![\w.])",
@@ -739,6 +741,7 @@ def self_test():
         ("cd-redirect", "check.sh", "cd .. 2>/dev/null\nbash base/generate.sh\n", EVERY),
         ("cd-brace", "check.sh", "cd ..}\n", EVERY),
         ("pushd-comment", "check.sh", "pushd .. # x\nbash base/generate.sh\n", EVERY),
+        ("cd-in-quotes", "check.sh", "bash -c 'cd ..'\nbash base/generate.sh\n", EVERY),
         ("git-c", "check.sh", "git -C .. ls-files\n", EVERY),
         ("find-parent", "check.sh", "find .. -name check.sh\n", EVERY),
         ("realpath", "check.sh", "siblings=$(realpath ..)\n", EVERY),
