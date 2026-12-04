@@ -43,7 +43,7 @@ Each row is one evaluation, stated as a theorem and decided by the kernel. Width
 | `x - x` | `x ∈ [4, 6]` | `[-2, 2]`, width 4 | `[0, 0]`, width 0 | `[0, 0]` | 1 | `cancel_interval`, `cancel_affine` |
 | `x · (10 - x)` | `x ∈ [4, 6]` | `[16, 36]`, width 20 | `[24, 26]`, width 2 | `[24, 25]`, width 1 | 2 | `quad_interval`, `quad_affine`, `quad_range` |
 | `x · y` | `x, y ∈ [0, 2]`, independent | `[0, 4]`, width 4 | `[-2, 4]`, width 6 | `[0, 4]` | 3 | `indep_interval`, `indep_affine` |
-| `x · x` | `x ∈ [0, 2]` | `[0, 4]`, width 4 | `[-2, 4]`, width 6 | `[0, 4]` | 2 | `indep_interval`, `square_affine` |
+| `x · x` | `x ∈ [0, 2]` | `[0, 4]`, width 4 | `[-2, 4]`, width 6 | `[0, 4]` | 2 | `indep_interval` (the interval product is the same computation as for independent factors), `square_affine` |
 | `x · x · x` | `x ∈ [0, 2]` | `[0, 8]`, width 8 | `[-6, 8]`, width 14 | `[0, 8]` | 3 | `cube_interval`, `cube_affine` |
 
 The exact ranges of the last three rows are not theorems here (the interval product of non-negative factors is its exact range by monotonicity, which is not stated in Lean).
@@ -58,7 +58,7 @@ The exact ranges of the last three rows are not theorems here (the interval prod
 
 Static counts, not timings (`cost.json`, committed and compared with the generator by `check.sh`):
 
-- **Symbols.** Each product adds one noise symbol (`mul_length`); sums and differences add none (`add_length`, `sub_length`). The column Symbols above is computed from the model. An expression with `k` products of forms over `m` input symbols needs `m + k` symbols.
+- **Symbols.** Each product adds one noise symbol (`mul_length`); sums and differences add none (`add_length`, `sub_length`). The column Symbols above is computed from the model. An expression with `k` products of forms over `m` input symbols needs `m + k` symbols. This count is read off `mul_length` informally; it is not a theorem about expressions, since no expression evaluator is defined.
 - **Operations.** Every operation visits each coefficient. For the emitted Rust with `N = 4` symbols, one call evaluates:
 
 | Function | `i32` operations per call | Interval counterpart |
@@ -143,11 +143,12 @@ The manifest (`lake exe generate manifest`) lists each claim with its status and
 - **Other operations.** Division, square root, the square as its own operation (with the remainder `[0, r²]` recentred), and the merging of symbols.
 - **The emitted code.** Its agreement with the model (tested on vectors, for Rust only), the values of the WESL, the absence of wrapping for given inputs (claim `range_i32`), and the per-call operation counts (derived, not measured).
 - **Taylor models** beyond the first-order sum, range and embedding (claim `taylor_models`).
+- **Behaviour outside the stated preconditions.** The Rust test does not tell apart variants that agree when the new symbol is fresh (for example a remainder that overwrites the coefficient where the emitted code adds to it), nor wrapping from saturating addition, because the vectors stay within the preconditions and the `i32` range. An index `fresh >= 4` is a precondition of the emitted `mul`, not a checked error.
 - **Timings and memory.** Not measured.
 
 ## Searched before writing
 
-Lean core v4.19.0 for a rational type with order lemmas (none; `Std.Internal.Rat` is internal and has no lemmas), for interval or affine arithmetic (none), and for a ring-normalizing tactic (none in core; the polynomial identities are closed with distributivity and `ac_rfl`). The repository for `interval`, `affine`, `noise` and `enclosure` in `Evidentc/`, `std/` and the experiments: `experiments/runtime-interval` (binary32 intervals with outward rounding, not usable without mathlib) and `experiments/fixed-point` (the convention of multiplying denominators out, followed here; its rounding lemmas are not needed because nothing here rounds).
+Mathlib was not searched: the package depends on Lean core and evidentc only, so a mathlib definition of intervals or rationals could not be used here, and a replacement by mathlib's definitions is left open. Lean core v4.19.0 for a rational type with order lemmas (none; `Std.Internal.Rat` is internal and has no lemmas), for interval or affine arithmetic (none), and for a ring-normalizing tactic (none in core; the polynomial identities are closed with distributivity and `ac_rfl`). The repository for `interval`, `affine`, `noise` and `enclosure` in `Evidentc/`, `std/` and the experiments: `experiments/runtime-interval` (binary32 intervals with outward rounding, not usable without mathlib) and `experiments/fixed-point` (the convention of multiplying denominators out, followed here; its rounding lemmas are not needed because nothing here rounds).
 
 ## Running
 
