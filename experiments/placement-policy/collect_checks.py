@@ -26,6 +26,7 @@ Usage: python3 collect_checks.py COLLECTOR ASSESS ROOT
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -79,6 +80,41 @@ def changed(problem):
     return ": changed from " in problem
 
 
+def incomplete_hint(problems, packages, nodes):
+    """What to do about a closure that is incomplete through the packages `nodes`, from the
+    changes that the collector reports and the packages of its facts.
+
+    The collector counts a changed Lean or Lake file for the package of the nearest directory
+    with a lakefile that git tracks: the root package for a file of a new experiment that git
+    does not track yet, which `git add` ends. Any other change to such a file, a staged one
+    too, stays a change until it is committed or reverted."""
+    dirs = {p["dir"]: p["node"] for p in packages}
+    untracked = other = False
+    for problem in problems:
+        m = re.match(r"(.*): changed from [0-9a-f]+ \((.*?)\);", problem)
+        if not m:
+            continue
+        path = m[1].split(" -> ")[-1]
+        name = Path(path).name
+        if not (name.endswith(".lean") or name in ("lakefile.toml", "lake-manifest.json")):
+            continue
+        holders = [d for d in dirs if d == "." or path.startswith(d + "/")]
+        if not holders or dirs[max(holders, key=len)] not in nodes:
+            continue
+        if m[2] == "??" and path.startswith("experiments/"):
+            untracked = True
+        else:
+            other = True
+    advice = []
+    if untracked:
+        advice.append("an untracked Lean or Lake file under experiments/ counts for the package "
+                      "around it: `git add` the new experiment before this check")
+    if other:
+        advice.append("a Lean or Lake file has a change that is not committed (staging it is "
+                      "not enough): commit or revert it before this check")
+    return "".join(f"; {a}" for a in advice)
+
+
 # 1. The repository.
 
 _, out, problems = collect("deps", str(root))
@@ -102,12 +138,8 @@ for check in sorted((root / "experiments").glob("*/check.sh")):
 for unit in ("binary32-real/rounding", "prefix-xor/reference"):
     verdict, _ = closure(root, unit, "shared-math")
     if (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evident-std", "evidentc"]):
-        # A file that git does not track yet counts for the package around it, the root
-        # package for a new experiment, whose closures are then incomplete.
-        hint = ("; the working tree has changes to Lean or Lake files, and an untracked one "
-                "counts for the package around it: `git add` a new experiment before this check"
-                if verdict["verdict"] == "incomplete" and any(changed(p) for p in problems)
-                else "")
+        hint = (incomplete_hint(problems, facts["packages"], verdict["packages"])
+                if verdict["verdict"] == "incomplete" else "")
         fail(f"{unit} → shared-math: {verdict['verdict']} {verdict['packages']}, the record "
              f"says forbidden through evident-std and evidentc{hint}")
 print(f"repository: {len(facts['packages'])} packages, {len(facts['edges'])} edges, "
@@ -359,6 +391,57 @@ with tempfile.TemporaryDirectory() as tmp:
     if verdict["verdict"] != "incomplete":
         fail(f"control changed input: alpha/package → evidentc-core is {verdict['verdict']}, "
              "not incomplete")
+    # The advice for an incomplete closure follows the changes to the packages that make it
+    # incomplete: `git add` helps only when a file under experiments/ is untracked; a change
+    # to a tracked file stays a change when it is staged; and a change that makes no package
+    # of the closure incomplete (here governance/units.json) gets no advice.
+    def advice(edits, later=None):
+        r = build(tmp, edits, commit_edits=later is not None)
+        for path, text in (later or {}).items():
+            (r / path).parent.mkdir(parents=True, exist_ok=True)
+            (r / path).write_text(text)
+        _, out, problems = collect("deps", str(r))
+        packages = json.loads(out)["packages"]
+        nodes = [p["node"] for p in packages if p["changed"]]
+        return incomplete_hint(problems, packages, nodes), nodes, problems, packages
+
+    hint, nodes, _, _ = advice({"experiments/alpha/Alpha.lean": "import Beta\n"})
+    if nodes != ["alpha/package"] or "`git add`" in hint or "commit or revert" not in hint:
+        fail(f"control advice for a changed tracked file: {hint!r} for {nodes} must say to "
+             "commit or revert, not to `git add`")
+    else:
+        print("caught: a changed tracked file gets the advice to commit or revert")
+    # A root package, as in the repository: an untracked file of a new experiment, which has
+    # no lakefile yet that git tracks, counts for it.
+    ROOT = {"lakefile.toml": 'name = "root"\n\n[[lean_lib]]\nname = "Root"\n',
+            "lake-manifest.json": json.dumps({"version": "1.1.0", "packagesDir":
+                                              ".lake/packages", "name": "root",
+                                              "lakeDir": ".lake", "packages": []}),
+            "Root.lean": "def Root.one : Nat := 1\n"}
+    NEW = {"experiments/gamma/Gamma.lean": "def Gamma.one : Nat := 1\n",
+           "governance/units.json": FILES["governance/units.json"] + "\n"}
+    hint, nodes, problems, _ = advice(ROOT, NEW)
+    if nodes != ["root"] or not has_problem(problems, "governance/units.json: changed from") \
+            or "`git add`" not in hint or "commit or revert" in hint:
+        fail(f"control advice for an untracked experiment: {hint!r} for {nodes} must say to "
+             f"`git add` it only; problems {problems}")
+    else:
+        print("caught: an untracked file of a new experiment gets the advice to git add only")
+    hint, nodes, _, _ = advice(ROOT, {**NEW, "Root.lean": "def Root.one : Nat := 2\n"})
+    if nodes != ["root"] or "`git add`" not in hint or "commit or revert" not in hint:
+        fail(f"control advice for both kinds of change: {hint!r} for {nodes} must name both")
+    else:
+        print("caught: both kinds of change get both pieces of advice")
+    hint, nodes, problems, packages = advice(
+        ROOT, {**NEW, "experiments/alpha/Alpha.lean": "import Beta\n"})
+    if sorted(nodes) != ["alpha/package", "root"] or "commit or revert" not in hint \
+            or "commit or revert" in incomplete_hint(problems, packages, ["root"]):
+        fail(f"control advice by package: {hint!r} for {nodes}; a change to alpha is a reason "
+             "for a closure that is incomplete through alpha, not through root only")
+    else:
+        print("caught: a change to a package outside the closure gets no advice")
+    if incomplete_hint(["experiments/alpha/lakefile.toml: stale"], [], ["alpha/package"]):
+        fail("control advice without a change: a hint for a problem that is not a change")
     # A package that is read incompletely makes every closure through it incomplete, not
     # only its own: here beta, which alpha requires.
     r = deps_control("incomplete package required by another",
