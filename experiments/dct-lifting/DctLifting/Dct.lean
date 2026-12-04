@@ -11,15 +11,18 @@ Every entry of `4 · C` is `2 cos(j π / 16)` for an integer `j` (`4 · C[0][n] 
 and these numbers are polynomials with integer coefficients in `c = 2 cos(π / 16)`:
 `t(0) = 2`, `t(1) = c`, `t(j + 2) = c · t(j + 1) - t(j)` gives `t(j) = 2 cos(j π / 16)`, and `c`
 is a root of `t(8) = c^8 - 8c^6 + 20c^4 - 16c^2 + 2` because `2 cos(8π/16) = 0`. So the
-orthogonality of `C` is an identity in the ring `ℤ[X] / (X^8 - 8X^6 + 20X^4 - 16X^2 + 2)`,
-whose elements are 8 integers and whose operations are computable: `Cyc` below. The identities
-`(4C)(4C)ᵀ = 16 · I` and `(4C)ᵀ(4C) = 16 · I` in that ring are decided by the kernel (`dct_rows`,
-`dct_cols`), with no real numbers and no rounding.
+orthogonality of `C` can be computed with polynomials of degree below 8 in which `X^8` is
+replaced by `8X^6 - 20X^4 + 16X^2 - 2`: `Cyc` below, 8 integers with computable operations. The
+identities `(4C)(4C)ᵀ = 16 · I` and `(4C)ᵀ(4C) = 16 · I` in the arithmetic of `Cyc` are decided
+by the kernel (`dct_rows`, `dct_cols`), with no real numbers and no rounding.
 
-This module uses Lean core only and no real numbers. What it does not say by itself is that
-the ring maps to ℝ with `X ↦ 2 cos(π/16)`; `DctLifting.Proof.Real` proves that with mathlib
-(`Cyc.eval` is multiplicative, `eval_tw`), and concludes `C · Cᵀ = 1` and `Cᵀ · C = 1` for
-the real matrix.
+`Cyc` is the arithmetic of the quotient ring `ℤ[X] / (X^8 - 8X^6 + 20X^4 - 16X^2 + 2)` by
+design, but that is not proven here: no ring axiom of `Cyc` and no isomorphism with the
+quotient is stated, and nothing below needs one. This module uses Lean core only and no real
+numbers. What it does not say by itself is that the values of `Cyc` map to ℝ with
+`X ↦ 2 cos(π/16)`; `DctLifting.Proof.Real` proves that with mathlib (`Cyc.eval` is additive
+and multiplicative, `eval_tw`), and concludes `C · Cᵀ = 1` and `Cᵀ · C = 1` for the real
+matrix.
 
 A search of mathlib (v4.19.0) for `DCT`, `discrete cosine` and `cosine transform` found no
 definition of a discrete cosine transform. `Polynomial.Chebyshev.C` is the polynomial of the
@@ -30,7 +33,8 @@ recurrence below, with `Polynomial.Chebyshev.C_two_mul_real_cos : (C ℝ n).eval
 
 namespace DctLifting
 
-/-- An element `a0 + a1 X + ... + a7 X^7` of `ℤ[X] / (X^8 - 8X^6 + 20X^4 - 16X^2 + 2)`. -/
+/-- Eight integers, read as `a0 + a1 X + ... + a7 X^7` with `X^8` replaced by
+`8X^6 - 20X^4 + 16X^2 - 2` in products. -/
 structure Cyc where
   a0 : Int
   a1 : Int
@@ -97,7 +101,7 @@ def dct4Unscaled (k n : Fin 8) : Cyc := tw ((2 * n.val + 1) * k.val)
 /-- The sum of eight elements. -/
 def sum8 (f : Fin 8 → Cyc) : Cyc := f 0 + f 1 + f 2 + f 3 + f 4 + f 5 + f 6 + f 7
 
-/-- The rows of `C` are orthonormal, `C · Cᵀ = 1`: `(4C)(4C)ᵀ = 16 · 1` in the ring. -/
+/-- The rows of `C` are orthonormal, `C · Cᵀ = 1`: `(4C)(4C)ᵀ = 16 · 1` in `Cyc`. -/
 theorem dct_rows : ∀ j k : Fin 8,
     sum8 (fun n => dct4 j n * dct4 k n) = Cyc.ofInt (if j = k then 16 else 0) := by
   decide +kernel
@@ -117,7 +121,7 @@ theorem dct_mirror : ∀ k n : Fin 8,
 up to sign (the sign is fixed over ℝ, `DctLifting.Proof.Real`). -/
 theorem tw4_sq : tw 4 * tw 4 = Cyc.ofInt 2 := by decide +kernel
 
-/-- `t(8) = 0` in the ring, as `2 cos(π / 2) = 0`. -/
+/-- `t(8) = 0` in `Cyc`, as `2 cos(π / 2) = 0`. -/
 theorem tw8 : tw 8 = Cyc.ofInt 0 := by decide +kernel
 
 /-! ## Negative control: a wrong normalization -/

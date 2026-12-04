@@ -14,8 +14,11 @@ steps is exactly reversible although `P` and `U` round.
 
 The neighbours beyond the ends of a list are given by an extension `E`. `sym` repeats the end
 sample, `s[|s|] = s[|s| - 1]` and `d[-1] = d[0]`; on the interleaved signal this is the
-whole-sample symmetric extension `x[-j] = x[j]`, `x[N-1+j] = x[N-1-j]` (`clamp_even`,
-`clamp_odd`).
+whole-sample symmetric extension `x[-j] = x[j]`, `x[N-1+j] = x[N-1-j]`: `clamp_even` and
+`clamp_odd` are the index identities, and `analysis53_high` and `analysis53_low` write both
+bands of the 5/3 transform on the samples with reflected indices (the low band for `N ≥ 2`; a
+single sample is returned unchanged, `analysis53_single`, where the update step reads the
+default `0` of the empty list of odd samples).
 
 Instances over `Int`:
 
@@ -212,6 +215,57 @@ theorem analysis53_high (x : List Int) (i : Nat) (h : 2 * i + 1 < x.length) :
   have i2 : 2 * (clamp ((x.length + 1) / 2) (i + 1)).toNat = (reflect x.length (2 * i + 2)).toNat := by
     omega
   rw [i1, i2]
+
+/-- The high-pass value at the odd position `m` of a signal, written on the samples with the
+whole-sample symmetric extension: `x[m] - ⌊(x[m-1] + x[r]) / 2⌋` with `r = reflect N (m+1)`. -/
+def highAt (x : List Int) (m : Int) : Int :=
+  x.getD m.toNat 0 - (x.getD (m - 1).toNat 0 + x.getD (reflect x.length (m + 1)).toNat 0) / 2
+
+/-- `analysis53_high` with `highAt`: the high-pass coefficient `i` is `highAt x (2i+1)`. -/
+theorem analysis53_high_eq (x : List Int) (i : Nat) (h : 2 * i + 1 < x.length) :
+    (analysis53 x).2.getD i 0 = highAt x (2 * i + 1) := by
+  have a1 : (2 * (i : Int) + 1).toNat = 2 * i + 1 := by omega
+  have a2 : (2 * (i : Int) + 1 - 1).toNat = 2 * i := by omega
+  have a3 : 2 * (i : Int) + 1 + 1 = 2 * (i : Int) + 2 := by omega
+  rw [analysis53_high x i h, highAt, a1, a2, a3]
+
+/-- The low-pass coefficient `i` of a signal of `N ≥ 2` samples, written on the samples with
+the whole-sample symmetric extension: `x[2i] + ⌊(h(2i-1) + h(2i+1) + 2) / 4⌋`, where `h(m)` is
+the high-pass value at the reflection of the odd position `m` into the signal
+(`h(-1) = h(1)`, and `h(N) = h(N-2)` for odd `N`). -/
+theorem analysis53_low (x : List Int) (i : Nat) (hN : 2 ≤ x.length) (h : 2 * i < x.length) :
+    (analysis53 x).1.getD i 0 =
+      x.getD (2 * i) 0 + (highAt x (reflect x.length (2 * i - 1)) +
+        highAt x (reflect x.length (2 * i + 1)) + 2) / 4 := by
+  have hl := split_length x
+  have hs : i < (split x).1.length := by omega
+  obtain ⟨c1, c2⟩ := clamp_odd x.length i hN (by omega) (by omega)
+  have key : ∀ j : Int, sym 0 (analysis53 x).2 j = highAt x (2 * clamp (x.length / 2) j + 1) := by
+    intro j
+    have hlen : (analysis53 x).2.length = x.length / 2 := by
+      simp [analysis53, fwd53, liftFwd, predictStep, hl.2]
+    have hk : 2 * (clamp (x.length / 2) j).toNat + 1 < x.length := by unfold clamp; omega
+    unfold sym
+    rw [hlen, analysis53_high_eq x _ hk]
+    congr 1
+    unfold clamp
+    omega
+  have e : (analysis53 x).1.getD i 0 =
+      (split x).1.getD i 0 + quarter (sym 0 (analysis53 x).2 ((i : Int) - 1))
+        (sym 0 (analysis53 x).2 i) := by
+    simp only [analysis53, fwd53, liftFwd, updateStep, List.getD_eq_getElem?_getD,
+      List.getElem?_mapIdx, List.getElem?_eq_getElem hs, Option.map_some', Option.getD_some]
+  rw [e, key, key, (split_getD 0 x i).1, quarter, c1, c2]
+
+/-- A signal of one sample is its own low-pass coefficient: there is no odd sample, the update
+step reads the default `0` of the empty list (`sym`), and `⌊(0 + 0 + 2) / 4⌋ = 0`. The
+symmetric extension of a single sample is not involved. -/
+theorem analysis53_single (a : Int) : analysis53 [a] = ([a], []) := by
+  show ([a + 0], ([] : List Int)) = ([a], [])
+  rw [Int.add_zero]
+
+/-- The empty signal has no coefficients. -/
+theorem analysis53_nil : analysis53 [] = ([], []) := rfl
 
 /-! ## The S-transform -/
 

@@ -11,6 +11,9 @@
 //    returns the samples; for N = 8 it must also agree with lift53_fwd;
 //    `q x0 .. x7 y0 .. y7 z0 .. z7`: the hand-written fixed-point DCT below returns the model's
 //    coefficients y and its inverse the model's round trip z.
+//    Then the binary64 tables that the measurements use are compared with the model: the
+//    lifting steps on unit vectors with the matrices of DctLifting.lin53_analysis and
+//    haar_analysis, and the DCT matrix, scaled by 2^13 and rounded, with qTable.
 // 2. Round trips, measured, not proven: on pseudo-random blocks of eight samples in
 //    [-511, 511] (SplitMix64), the largest |z - x| of the fixed-point DCT and of the same DCT in
 //    binary32 (f32 matrix products, the result compared without rounding to integers), the
@@ -94,6 +97,31 @@ const Q: [[i64; 8]; 8] = [
     [2276, -4017, 799, 3406, -3406, -799, 4017, -2276],
     [1567, -3784, 3784, -1567, -1567, 3784, -3784, 1567],
     [799, -2276, 3406, -4017, 4017, -3406, 2276, -799],
+];
+
+/// 8 A of one level of the 5/3 transform without rounding on eight samples
+/// (DctLifting.lin53_analysis).
+const LIN53_ANALYSIS: [[f64; 8]; 8] = [
+    [6.0, 4.0, -2.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [-1.0, 2.0, 6.0, 2.0, -1.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, -1.0, 2.0, 6.0, 2.0, -1.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, -1.0, 2.0, 5.0, 2.0],
+    [-4.0, 8.0, -4.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, -4.0, 8.0, -4.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, -4.0, 8.0, -4.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -8.0, 8.0],
+];
+
+/// 2 A of one level of the S-transform without rounding (DctLifting.haar_analysis).
+const HAAR_ANALYSIS: [[f64; 8]; 8] = [
+    [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0],
+    [-2.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, -2.0, 2.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, -2.0, 2.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -2.0, 2.0],
 ];
 
 /// a / 2^13 rounded to nearest, ties to even (FixedPoint.divRound .nearestEven a 8192).
@@ -360,8 +388,27 @@ fn main() {
         "vectors: {blocks} blocks, {words} blocks of arbitrary words, {general} signals of other lengths, {fixed} fixed-point DCT blocks, {bad} mismatches"
     );
 
-    // 2. Round trips on pseudo-random blocks in [-511, 511].
+    // The binary64 tables of the measurements against the model: one level of the lifting
+    // steps on the unit vectors gives the columns of A, compared exactly with 8 A (5/3) and
+    // 2 A (S-transform) of DctLifting.lin53_analysis and haar_analysis; the DCT matrix, scaled
+    // by 2^13 and rounded, with Q.
     let c = dct_matrix();
+    let mut table_bad = 0u64;
+    for j in 0..8 {
+        for (haar, scale, rows) in [(false, 8.0, &LIN53_ANALYSIS), (true, 2.0, &HAAR_ANALYSIS)] {
+            let mut v = [0.0f64; 8];
+            v[j] = 1.0;
+            lift_level(&mut v, 8, haar);
+            table_bad += (0..8).filter(|&i| scale * v[i] != rows[i][j]).count() as u64;
+        }
+        table_bad += (0..8).filter(|&k| (8192.0 * c[k][j]).round() != Q[k][j] as f64).count() as u64;
+    }
+    println!("tables: 192 entries of the binary64 lifting steps and DCT matrix compared with the model, {table_bad} differ");
+    if table_bad != 0 {
+        bad += 1;
+    }
+
+    // 2. Round trips on pseudo-random blocks in [-511, 511].
     let c32: [[f32; 8]; 8] = c.map(|r| r.map(|v| v as f32));
     let count = 1u64 << 20;
     let mut rng = SplitMix64(0x0DC7_5EED_2026_1204);

@@ -11,7 +11,9 @@
 # the theorems (none may trust Lean.ofReduceBool), and every theorem that a proven claim of the
 # manifest names must be among them; code generation; the static cost of the emitted functions
 # against the committed cost.json; rustc and naga on the emitted Rust and WESL (through the
-# shared checker); the table of the fixed-point DCT against the DCT matrix in floating point;
+# shared checker); the text of the emitted WESL read by a script (wesl_eval.py) against the
+# vectors, and a mutated text that must mismatch; the table of the fixed-point DCT against the
+# DCT matrix in floating point;
 # `generate check` on a met and on an unmet requirement; the emitted Rust against the vectors
 # and the measurements (vectors_cpu.rs), whose lines the README must quote; its negative control
 # (eight mutated copies of the emitted Rust must each fail vectors_cpu.rs). The negative
@@ -117,8 +119,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 68 ]; then
-  echo "expected axiom reports for 68 theorems, got $reports" >&2
+if [ "$reports" -ne 72 ]; then
+  echo "expected axiom reports for 72 theorems, got $reports" >&2
   exit 1
 fi
 
@@ -165,6 +167,27 @@ step "naga validates the emitted WESL as WGSL (printed from the WGSL AST; shared
 bash "$checker" wgsl out/dct_lifting.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
+step "the text of the emitted WESL, read by a script, against the vectors"
+# naga validates the module and nothing in this check executes it. This step reads the printed
+# expressions on their own: every `let` and every element of the returned array is evaluated as
+# written, with u32 +, ^ and >>, and compared with the words of the IR programs.
+python3 wesl_eval.py out/dct_lifting.wesl out/vectors.txt | tee out/wesl_eval.log
+python3 "$tc" grab "$rec" wesl.blocks out/wesl_eval.log '^wesl text: ([0-9]+) blocks, [0-9]+ mismatches$'
+python3 "$tc" grab "$rec" wesl.mismatches out/wesl_eval.log '^wesl text: [0-9]+ blocks, ([0-9]+) mismatches$'
+# Teeth: the text with the rounding offset of the update changed must mismatch.
+sed 's/ + 2u) + 2147483648u/ + 1u) + 2147483648u/' out/dct_lifting.wesl > out/dct_lifting_teeth.wesl
+if cmp -s out/dct_lifting.wesl out/dct_lifting_teeth.wesl; then
+  echo "the text to mutate does not occur in the emitted WESL" >&2
+  exit 1
+fi
+if python3 wesl_eval.py out/dct_lifting_teeth.wesl out/vectors.txt > out/wesl_eval_teeth.log; then
+  echo "wesl_eval.py accepted a WESL text with another rounding offset" >&2
+  exit 1
+fi
+grep -q '^wesl text: [0-9]* blocks, [1-9][0-9]* mismatches$' out/wesl_eval_teeth.log \
+  || { cat out/wesl_eval_teeth.log >&2; echo "wesl_eval.py failed for another reason" >&2; exit 1; }
+echo "a WESL text with another rounding offset is rejected"
+
 step "the table of the fixed-point DCT holds the integers nearest to 2^13 C (floating point)"
 python3 - DctLifting/FixedDct.lean vectors_cpu.rs > out/qtable.log <<'PY'
 import math, re, sys
@@ -210,6 +233,7 @@ echo "generate check: binary32_dct_error_bound unmet (exit code 1), as expected"
 step "the emitted Rust against the vectors, and the measurements"
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern dct_lifting=out/libdct_lifting.rlib -o out/vectors_cpu
 ./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
+python3 "$tc" grab "$rec" tables out/vectors_cpu.log '^tables: (.*)$'
 python3 "$tc" grab "$rec" vectors.blocks out/vectors_cpu.log '^vectors: ([0-9]+) blocks,'
 python3 "$tc" grab "$rec" vectors.words out/vectors_cpu.log '^vectors: [0-9]+ blocks, ([0-9]+) blocks of arbitrary words,'
 python3 "$tc" grab "$rec" vectors.general out/vectors_cpu.log ' ([0-9]+) signals of other lengths,'

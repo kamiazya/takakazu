@@ -3,6 +3,7 @@
 # the claim. Format: scripts/tested-claims.py.
 rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
 wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+wesl_text_matches_vectors	on the {wesl.blocks} blocks of `generate vectors` (lift53_fwd the coefficients and lift53_inv the samples), {wesl.mismatches} mismatches
 q_table_nearest	each of the {qtable.ok} entries of qTable
 cpu_matches_vectors	with rustc {rustc} on {host}
 cpu_matches_vectors	on the {vectors.blocks} blocks of eight samples
@@ -15,6 +16,7 @@ roundtrip_measured	with rustc {rustc} on {host}
 roundtrip_measured	on {roundtrip.count} pseudo-random blocks of eight integer samples in [-511, 511]
 roundtrip_measured	the emitted lift53_fwd and lift53_inv: {roundtrip.lifting}; the fixed-point DCT (the model of fixed_dct_roundtrip, written by hand in vectors_cpu.rs): {roundtrip.fixed}; the DCT in binary32: {roundtrip.f32}.
 sparsification_measured	with rustc {rustc} on {host}
+sparsification_measured	against qTable: {tables}
 sparsification_measured	ramp (0, 16, 32, 48, 64, 80, 96, 112): {sparse.ramp.text}; step (0, 0, 0, 0, 100, 100, 100, 100): {sparse.step.text}; parabola (0, 48, 80, 96, 96, 80, 48, 0): {sparse.parabola.text}; impulse (0, 0, 0, 100, 0, 0, 0, 0): {sparse.impulse.text}; alternating (50, -50, 50, -50, 50, -50, 50, -50): {sparse.alternating.text}; irregular (3, -41, 27, 58, -9, -62, 14, 35): {sparse.irregular.text}.
 dct_op_counts	with rustc {rustc} on {host}
 dct_op_counts	direct: {ops}.

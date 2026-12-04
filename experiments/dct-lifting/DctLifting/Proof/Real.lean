@@ -11,14 +11,14 @@ import DctLifting.Dct
 (`dct_mul_transpose`, `dct_transpose_mul`): the DCT-II with this scaling is orthogonal, and
 its transpose, the DCT-III with the same scaling, is its exact inverse over ℝ.
 
-The proof transports the identities that the kernel decided in the ring
-`ℤ[X] / (X^8 - 8X^6 + 20X^4 - 16X^2 + 2)` (`DctLifting.dct_rows`, `DctLifting.dct_cols`) along
-the evaluation `X ↦ 2 cos(π / 16)` (`Cyc.eval`), which is additive and multiplicative because
+The proof transports the identities that the kernel decided in the arithmetic of `DctLifting.Cyc`
+(polynomials of degree below 8 with `X^8` replaced by `8X^6 - 20X^4 + 16X^2 - 2`;
+`DctLifting.dct_rows`, `DctLifting.dct_cols`) along the evaluation `X ↦ 2 cos(π / 16)` (`Cyc.eval`), which is additive and multiplicative because
 `2 cos(π / 16)` is a root of that polynomial (`c16_root`, from `cos(π / 2) = 0` and the
 double-angle formula), and which sends `t(j)` to `2 cos(j π / 16)` (`eval_twPair`, from the
 addition formula). So `4 · C[k][n]` is the value of `dct4 k n` (`dct_entry`).
 
-Why both: the identity itself needs no real number, only that ring, and deciding it there keeps
+Why both: the identity itself needs no real number, only that arithmetic, and deciding it there keeps
 the 64 + 64 sums out of the real-number proof; ℝ and mathlib are needed only to say that the
 entries are the cosines. Nothing here is about floating point.
 -/
@@ -38,7 +38,7 @@ theorem c16_root : c16 ^ 8 = 8 * c16 ^ 6 - 20 * c16 ^ 4 + 16 * c16 ^ 2 - 2 := by
   unfold c16
   linear_combination 2 * h
 
-/-- The value of an element of the ring at `X = 2 cos(π / 16)`. -/
+/-- The value of an element of `Cyc` at `X = 2 cos(π / 16)`. -/
 noncomputable def Cyc.eval (p : Cyc) : ℝ :=
   p.a0 + p.a1 * c16 + p.a2 * c16 ^ 2 + p.a3 * c16 ^ 3 + p.a4 * c16 ^ 4 + p.a5 * c16 ^ 5 +
     p.a6 * c16 ^ 6 + p.a7 * c16 ^ 7
@@ -67,7 +67,7 @@ theorem eval_smul (n : Int) (p : Cyc) : (Cyc.smul n p).eval = n * p.eval := by
   push_cast
   ring
 
-/-- Multiplication by `X` in the ring is multiplication by `2 cos(π / 16)`. -/
+/-- Multiplication by `X` in `Cyc` is multiplication by `2 cos(π / 16)`. -/
 theorem eval_mulX (p : Cyc) : p.mulX.eval = c16 * p.eval := by
   simp only [Cyc.eval, Cyc.mulX]
   push_cast
@@ -114,7 +114,7 @@ theorem scale_zero : √2 / 4 = 1 / √8 := by
   rw [div_eq_div_iff (by norm_num) h8.ne', one_mul, ← Real.sqrt_mul (by norm_num),
     show (2 : ℝ) * 8 = 4 ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]
 
-/-- `4 · C[k][n]` is the value of the ring element `dct4 k n`. -/
+/-- `4 · C[k][n]` is the value of `dct4 k n`. -/
 theorem dct_entry (k n : Fin 8) : 4 * dct k n = (dct4 k n).eval := by
   unfold dct dct4
   by_cases hk : k = 0

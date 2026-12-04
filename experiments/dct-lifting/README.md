@@ -8,9 +8,9 @@ Two representations of a short signal other than a global Fourier basis, each wi
 
 `C[k][n] = a(k) · cos((2n + 1) k π / 16)` for `k, n = 0, ..., 7`, with `a(0) = 1/√8` and `a(k) = 1/2` for `k > 0`: the DCT-II with the orthonormal scaling. Its inverse is its transpose, the DCT-III with the same scaling.
 
-The identity `C · Cᵀ = 1` needs no real number. Every entry of `4 · C` is `2 cos(j π / 16)` for an integer `j` (`4 · C[0][n] = √2 = 2 cos(4π/16)`), and with `c = 2 cos(π/16)` these numbers satisfy `t(0) = 2`, `t(1) = c`, `t(j + 2) = c · t(j + 1) - t(j)`, where `c` is a root of `t(8) = c^8 - 8c^6 + 20c^4 - 16c^2 + 2` because `2 cos(8π/16) = 0`. So the identity lives in the ring `ℤ[X] / (X^8 - 8X^6 + 20X^4 - 16X^2 + 2)`, whose elements are eight integers (`DctLifting.Cyc`), and the Lean kernel decides it there (`dct_rows`, `dct_cols`: `(4C)(4C)ᵀ = 16 · 1` and `(4C)ᵀ(4C) = 16 · 1`), in Lean core, with exact integer arithmetic.
+The identity `C · Cᵀ = 1` needs no real number. Every entry of `4 · C` is `2 cos(j π / 16)` for an integer `j` (`4 · C[0][n] = √2 = 2 cos(4π/16)`), and with `c = 2 cos(π/16)` these numbers satisfy `t(0) = 2`, `t(1) = c`, `t(j + 2) = c · t(j + 1) - t(j)`, where `c` is a root of `t(8) = c^8 - 8c^6 + 20c^4 - 16c^2 + 2` because `2 cos(8π/16) = 0`. So the identity can be computed with polynomials of degree below 8 in which `X^8` is replaced by `8X^6 - 20X^4 + 16X^2 - 2`: eight integers with a computable sum and product (`DctLifting.Cyc`), and the Lean kernel decides it in that arithmetic (`dct_rows`, `dct_cols`: `(4C)(4C)ᵀ = 16 · 1` and `(4C)ᵀ(4C) = 16 · 1`), in Lean core, with exact integer arithmetic. `Cyc` is meant as the quotient ring `ℤ[X] / (X^8 - 8X^6 + 20X^4 - 16X^2 + 2)`, but that it is that ring is not proven, and nothing needs it.
 
-What that ring computation does not say is that its elements are the cosines. That step uses ℝ and mathlib (`DctLifting/Proof/Real.lean`): the evaluation `X ↦ 2 cos(π/16)` is additive and multiplicative (`eval_mul`, from `c16_root`) and sends `t(j)` to `2 cos(j π / 16)` (`eval_twPair`, from the addition formula), so `4 · C[k][n]` is the value of the ring element (`dct_entry`) and the two identities carry over: `dct_mul_transpose`, `dct_transpose_mul`, and `Cᵀ (C x) = x` for every real vector (`dct_reconstruct`). Both parts are kept: the ring keeps the 128 sums of products out of the real-number proof, and ℝ gives the statement its meaning. The generator does not import the mathlib part.
+What that computation does not say is that the elements of `Cyc` are the cosines. That step uses ℝ and mathlib (`DctLifting/Proof/Real.lean`): the evaluation `X ↦ 2 cos(π/16)` is additive and multiplicative (`eval_mul`, from `c16_root`) and sends `t(j)` to `2 cos(j π / 16)` (`eval_twPair`, from the addition formula), so `4 · C[k][n]` is the value of the element of `Cyc` (`dct_entry`) and the two identities carry over: `dct_mul_transpose`, `dct_transpose_mul`, and `Cᵀ (C x) = x` for every real vector (`dct_reconstruct`). Both parts are kept: `Cyc` keeps the 128 sums of products out of the real-number proof, and ℝ gives the statement its meaning. The generator does not import the mathlib part.
 
 ### Lifting
 
@@ -25,7 +25,14 @@ s[i] = x[2i]   + ⌊(d[i-1] + d[i] + 2) / 4⌋
 
 and the S-transform the instance `d = b - a`, `s = a + ⌊d / 2⌋` on pairs, where `s` is the mean `⌊(a + b) / 2⌋`.
 
-**Boundary condition.** Beyond the ends, each list repeats its end sample (`sym`): `s[|s|] = s[|s| - 1]`, `d[-1] = d[0]`, `d[|d|] = d[|d| - 1]`. On the interleaved signal of `N` samples this is the whole-sample symmetric extension `x[-j] = x[j]`, `x[N-1+j] = x[N-1-j]` (`clamp_even`, `clamp_odd`, `analysis53_high`). The S-transform reads no neighbour and has no boundary condition.
+**Boundary condition.** Beyond the ends, each list repeats its end sample (`sym`): `s[|s|] = s[|s| - 1]`, `d[-1] = d[0]`, `d[|d|] = d[|d| - 1]`. On the interleaved signal of `N ≥ 2` samples this is the whole-sample symmetric extension `x[-j] = x[j]`, `x[N-1+j] = x[N-1-j]`, proven for both bands with `r` the reflection of an index into `0, ..., N-1` (`reflect`):
+
+```
+d[i] = h(2i+1),  h(m) = x[m] - ⌊(x[m-1] + x[r(m+1)]) / 2⌋        (analysis53_high_eq)
+s[i] = x[2i] + ⌊(h(r(2i-1)) + h(r(2i+1)) + 2) / 4⌋                (analysis53_low)
+```
+
+A single sample has no neighbour to reflect, and these formulas do not describe it: there the transform is the identity, `analysis53 [a] = ([a], [])` (`analysis53_single`); it comes about because the update step reads the default `0` of the empty list `d`. The empty signal gives two empty bands (`analysis53_nil`). The S-transform reads no neighbour and has no boundary condition.
 
 **Coefficient condition.** On unbounded integers there is none: `synthesis53 (analysis53 x) = x` for every integer signal of every length. On 32-bit words there are two statements, and they have different conditions:
 
@@ -61,20 +68,21 @@ pub fn lift53_fwd(x0: u32, x1: u32, x2: u32, x3: u32, x4: u32, x5: u32, x6: u32,
 
 ## Theorems
 
-`lake env lean Axioms.lean` prints only `propext`, `Classical.choice` and `Quot.sound` for the 68 listed names. Concrete statements are decided by `decide +kernel`; nothing uses `native_decide`.
+`lake env lean Axioms.lean` prints only `propext`, `Classical.choice` and `Quot.sound` for the 72 listed names. Concrete statements are decided by `decide +kernel`; nothing uses `native_decide`.
 
 | Theorem | Statement |
 |---|---|
 | `liftInv_liftFwd`, `liftFwd_liftInv` | a predict step and an update step are undone exactly, for every `P`, `U`, extension, type with inverse `+` and `-`, and all lists |
 | `synthesis53_analysis53`, `inv53_fwd53`, `fwd53_inv53` | the reversible 5/3 transform reconstructs every integer signal of every length, and is a bijection on pairs of lists |
-| `clamp_even`, `clamp_odd`, `analysis53_high` | repeating the end samples of `s` and `d` is the whole-sample symmetric extension of `x` |
+| `clamp_even`, `clamp_odd`, `analysis53_high`, `analysis53_high_eq`, `analysis53_low` | for `N ≥ 2` samples, repeating the end samples of `s` and `d` is the whole-sample symmetric extension of `x`: both bands as formulas in `x` at reflected indices |
+| `analysis53_single`, `analysis53_nil` | one sample is returned unchanged (the update step reads the default `0` of the empty high band); the empty signal gives empty bands |
 | `invS_fwdS`, `sTransform_mean` | the S-transform reconstructs; its low-pass coefficient is `⌊(a + b) / 2⌋` |
 | `winv53_wfwd53`, `inv_fwd_words` | reconstruction on 32-bit words, for all words; the IR programs invert each other on every eight words |
 | `wfwd53_ofInt`, `wfwd53_toInt`, `fwd53_bound`, `fwdProgram_int` | for samples of magnitude at most `2^29 - 1` no operation overflows, and the words are the integer coefficients |
 | `rust_eval`, `rust_inv_fwd`, `wgsl_eval`, `wgsl_inv_fwd`, `wgsl_noConstArith` | the Rust and WGSL ASTs return what the programs return |
-| `dct_rows`, `dct_cols` | `(4C)(4C)ᵀ = 16 · 1` and `(4C)ᵀ(4C) = 16 · 1` in `ℤ[X] / (X^8 - 8X^6 + 20X^4 - 16X^2 + 2)` |
+| `dct_rows`, `dct_cols` | `(4C)(4C)ᵀ = 16 · 1` and `(4C)ᵀ(4C) = 16 · 1` in the arithmetic of `Cyc` |
 | `dct_mul_transpose`, `dct_transpose_mul`, `dct_reconstruct` | over ℝ: `C · Cᵀ = 1`, `Cᵀ · C = 1`, `Cᵀ (C x) = x` |
-| `dct_entry`, `eval_mul`, `eval_twPair`, `c16_root`, `scale_zero` | `4 · C[k][n]` is the value of the ring element at `X = 2 cos(π/16)`; `√2 / 4 = 1/√8` |
+| `dct_entry`, `eval_mul`, `eval_twPair`, `c16_root`, `scale_zero` | `4 · C[k][n]` is the value of the element of `Cyc` at `X = 2 cos(π/16)`; `√2 / 4 = 1/√8` |
 | `dct_mirror` | `C[k][7-n] = (-1)^k · C[k][n]` |
 | `fixed_roundtrip`, `fixed_not_exact` | the fixed-point DCT round trip is within `1` for `\|x[n]\| ≤ 511`, and not exact |
 | `lin53_analysis`, `lin53_synthesis`, `lin53_biorthogonal`, `lin53_not_orthogonal` | the 5/3 filters; `S · A = 1`; not orthogonal |
@@ -88,7 +96,7 @@ Decided by the kernel on concrete inputs (`DctLifting/Controls.lean`, `DctLiftin
 - **Mismatched rounding in the inverse.** For `x = (3, 1, 4, 1, 5, 9, 2, 6)`, an inverse whose update rounds toward zero returns `(2, 0, 3, 1, 5, 9, 2, 6)` (`mismatched_rounding_trunc`); one without the offset `+ 2` returns `(3, 2, 5, 2, 6, 10, 3, 7)` (`mismatched_rounding_offset`).
 - **Wrong boundary extension in the inverse.** With zeros beyond the ends it returns `(2, 1, 4, 1, 5, 9, 2, 5)`, wrong at both ends and only there (`wrong_boundary_zero`); on a ramp of twelve samples only the last sample is wrong (`wrong_boundary_ramp`); with the periodic extension `(1, 0, 4, 1, 5, 9, 2, 5)` (`wrong_boundary_periodic`). The same extension in both directions reconstructs, whatever it is (`zero_extension_consistent`): the symmetric extension is the stated condition, not the only one under which lifting inverts.
 - **Overflow.** For `(-2^29, 2^29, -2^29, 2^29)` the low-pass coefficients are `(0, 0)` and the words hold `(-2^30, -2^30)` (`overflow_at_2_pow_29`).
-- **Emitted code.** Eight mutated copies of the emitted Rust each fail the vectors (`check.sh`).
+- **Emitted code.** Eight mutated copies of the emitted Rust each fail the vectors, and the WESL text with the offset `+ 2` of the update step changed to `+ 1` fails the reading by `wesl_eval.py` (`check.sh`).
 
 ## Claims
 
@@ -103,13 +111,15 @@ Decided by the kernel on concrete inputs (`DctLifting/Controls.lean`, `DctLiftin
 | `fixed_dct_roundtrip` | proven |
 | `orthogonal_vs_biorthogonal`, `negative_controls` | proven |
 | `signed_bits_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` | assumed |
-| `rust_output_parses`, `wesl_output_validates`, `q_table_nearest`, `cpu_matches_vectors`, `cpu_mutants` | tested |
+| `rust_output_parses`, `wesl_output_validates`, `wesl_text_matches_vectors`, `q_table_nearest`, `cpu_matches_vectors`, `cpu_mutants` | tested |
 | `roundtrip_measured`, `sparsification_measured`, `dct_op_counts` | tested (measured) |
 | `binary32_dct_error_bound`, `fixed_dct_accuracy`, `cpu_gpu_agreement`, `not_covered` | unknown |
 
 ## Measurements
 
 Measured by `vectors_cpu.rs` (rustc 1.97.1, x86_64 Linux), not proven. `check.sh` fails unless this section quotes the lines that the program prints.
+
+The measurements run hand-written binary64 code, not the model. The program ties its tables to the model before it measures, and fails otherwise: one level of its lifting steps on the eight unit vectors must give the matrices `lin53_analysis` and `haar_analysis` exactly, and its DCT matrix, scaled by `2^13` and rounded, must be `qTable` (192 entries). This compares the linear maps on eight samples; that the binary64 DCT matrix is `C` beyond that rounding, and the code for the smaller levels, the inverses and the selection of coefficients, are not compared with anything.
 
 **Round trips**, on pseudo-random blocks of eight integer samples:
 
@@ -150,8 +160,10 @@ Counts of the operations of that code, not run time. `cost.json` holds the stati
 - The even/odd split of the DCT as a theorem about the transform, and any further factorization (Loeffler-style, 11 multiplications and 29 additions in the literature): the split is measured against the direct product.
 - A comparison with a DCT computed through an FFT, and any run time.
 - Generated code for the DCT, for signals of other lengths than eight samples, for several levels and for two dimensions; the irreversible 9/7 transform; DCT sizes other than 8 and types other than II and III.
+- That the 5/3 formulas of the model are those of ITU-T T.800 Annex F: checked by reading the standard only. No test vector of the standard and no independent implementation was compared.
+- That `Cyc` is the quotient ring `ℤ[X] / (X^8 - 8X^6 + 20X^4 - 16X^2 + 2)`: the proofs use its sum and product as defined, and the evaluation to ℝ.
 - Values computed on a GPU: the WESL module validates and its AST is proven to compute the IR program, and no GPU run was made (`cpu_gpu_agreement`).
-- That rustc and WGSL implementations agree with the AST semantics, and that the printers print the ASTs (the assumed claims).
+- That rustc and WGSL implementations agree with the AST semantics, and that the printers print the ASTs (the assumed claims). `wesl_eval.py` reads the emitted WESL text with its own small evaluator and reproduces the vectors (`wesl_text_matches_vectors`); that is a test of the printed text on those vectors, not a proof about the printer, and not a WGSL implementation.
 
 ## Reuse
 

@@ -8,6 +8,10 @@ import DctLifting
 #print axioms DctLifting.fwd53_inv53
 #print axioms DctLifting.merge_split
 #print axioms DctLifting.analysis53_high
+#print axioms DctLifting.analysis53_high_eq
+#print axioms DctLifting.analysis53_low
+#print axioms DctLifting.analysis53_single
+#print axioms DctLifting.analysis53_nil
 #print axioms DctLifting.clamp_even
 #print axioms DctLifting.clamp_odd
 #print axioms DctLifting.split_length
