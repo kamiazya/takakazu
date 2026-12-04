@@ -9,6 +9,7 @@
 # Evidentc, evident-std or an experiment requires or imports it); the build of governance
 # (every Lean process under a bound of 4 GiB of virtual memory), which checks every proof of
 # the checker against its specification and proves that the policy is well formed; the
+# self-test of the shared check of axiom reports (scripts/check-axioms.py); the
 # axioms of those theorems (only propext, Classical.choice and Quot.sound; never sorryAx or
 # Lean.ofReduceBool); the policies the checker must reject (empty requirements, a
 # duplicated destination, a requirement that accepts nothing); the tables of the document
@@ -102,6 +103,9 @@ fi
 
 step "lake build of governance (checks every proof and Governance.V0.policy_wellFormed)"
 (cd "$governance" && ulimit -v "$mem_kib" && lake build)
+
+step "the shared check of axiom reports catches its controls"
+python3 -I "$root/scripts/check-axioms.py" self-test
 
 step "axioms of the theorems about the checker and the policy"
 # Each theorem named in docs/placement-policy.md (Machine form): the policy is well formed; the
