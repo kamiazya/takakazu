@@ -29,6 +29,9 @@ What it does, and what it does not:
   file or a file under crates/ changed). Every other fact, and these where the data show no
   violation but do not decide the fact, is unknown with the reason: most need a trusted run of
   the head (policy, section 5, T(U)) or the platform's record (T+P), which do not exist.
+- It records in `context.digests` the SHA-256 of the classifier it ran and of the evaluator
+  (the tracked files of acceptance/) at the trusted revision (policy, section 5, "Decision
+  record"); it does not establish that the evaluator that decides was built from those files.
 - The kinds of section 6 are signals read from the files of the experiment at the head and
   the inserted unit. A signal that needs the claims of the run (which are not committed) is
   unknown, and unknown applies.
@@ -58,6 +61,7 @@ POLICY_FILE = "docs/experiment-acceptance-policy.md"
 CLASSIFIER = "scripts/classify-change.py"
 LINT = "scripts/lint-experiments.py"
 REGISTRY = "governance/units.json"
+EVALUATOR = "acceptance/"
 SPDX = "SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-with-takakazu-output-exception"
 
 # A-resources (policy, section 5): the keys and tools of ci.json that the base knows (AGENTS.md,
@@ -90,6 +94,7 @@ NOT_ESTABLISHED = [
     "no code of the head was run; facts that need a run (T(U)) are unknown",
     "the platform's record of runs and of the merge (T+P) is read only from the files given",
     "that the objects and history of the repository are the real ones is assumed",
+    "that the evaluator deciding this document is built from the sources of digests.evaluator is assumed",
 ]
 
 
@@ -157,6 +162,23 @@ def show(repo, revision, path):
 
 def fact(status, reason):
     return {"status": status, "reason": reason}
+
+
+def sha256(data):
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def digests(repo, trusted):
+    """Policy, section 5, "Decision record": the digest of the classifier (the SHA-256 of the
+    bytes run) and of the evaluator (the SHA-256 of the lines `<sha256 of the file>  <path>` of
+    the tracked files of acceptance/, sorted by path), both at the trusted revision; null when
+    the revision has none."""
+    classifier = show(repo, trusted, CLASSIFIER)
+    entries = tree(repo, trusted, EVALUATOR)
+    listing = "".join(f"{sha256(blob(repo, entries, p) or b'')}  {p}\n"
+                      for p in sorted(entries) if entries[p][1] == "blob")
+    return {"classifier": None if classifier is None else sha256(classifier),
+            "evaluator": sha256(listing.encode()) if listing else None}
 
 
 # ---------------------------------------------------------------------------------------
@@ -232,15 +254,38 @@ def inserted_units(repo, base, head):
     def units(rev):
         data = show(repo, rev, REGISTRY)
         try:
-            return json.loads(data)["units"] if data else []
+            found = json.loads(data)["units"] if data else []
         except (ValueError, KeyError, TypeError):
             return []
+        return found if isinstance(found, list) else []
     before = [json.dumps(u, sort_keys=True) for u in units(base)]
-    return [u for u in units(head) if json.dumps(u, sort_keys=True) not in before]
+    return [u for u in units(head) if json.dumps(u, sort_keys=True) not in before
+            and isinstance(u, dict)]
 
 
 # ---------------------------------------------------------------------------------------
-# Facts read from the head's files.
+# Facts read from the head's files. A value of the head may be of any JSON or TOML type; one
+# of another type than the base expects is a finding, never an exception.
+
+def lake_requires(text):
+    """The `require` tables of a lakefile.toml; ValueError when it is not TOML or `require` is
+    not a list of tables."""
+    requires = tomllib.loads(text).get("require", [])
+    if not isinstance(requires, list) or not all(isinstance(r, dict) for r in requires):
+        raise ValueError("`require` is not a list of tables")
+    return requires
+
+
+def pin(*values):
+    """A key of a pin when every value is a string or null; None otherwise, which no set of
+    pins holds, so that a value of another type is never taken for a pin of the base."""
+    return values if all(v is None or isinstance(v, str) for v in values) else None
+
+
+def strings(value):
+    """True when value is a list of strings."""
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
 
 def signals(files, name, unit, cls):
     """The signals of section 6, from the files of the experiment at the head and the unit."""
@@ -250,8 +295,8 @@ def signals(files, name, unit, cls):
     requires = set()
     if lakefile is not None:
         try:
-            for req in tomllib.loads(lakefile.decode()).get("require", []):
-                if isinstance(req, dict) and isinstance(req.get("path"), str):
+            for req in lake_requires(lakefile.decode()):
+                if isinstance(req.get("path"), str):
                     requires.add(posixpath.normpath(f"experiments/{name}/{req['path']}"))
         except (UnicodeError, ValueError):
             pass
@@ -277,8 +322,10 @@ def signals(files, name, unit, cls):
         bool(re.search(r"(?m)^record\s", claims_text)) or has(lambda p: p.startswith("records/")),
         "a committed record of a run", run_claims)
     put("tested-claim", claims in files, "tested-claims.txt", run_claims)
-    if cls == "R":
-        out["unit-theorems"] = (("present" if unit and unit.get("theorems") else "absent"),
+    if cls == "R" and unit is None:
+        out["unit-theorems"] = ("unknown", "the inserted unit could not be identified")
+    elif cls == "R":
+        out["unit-theorems"] = (("present" if unit.get("theorems") else "absent"),
                                 "the inserted unit's theorems")
     else:
         out["unit-theorems"] = ("absent", "concerns class R only")
@@ -301,12 +348,11 @@ def resources(repo, head, name, files, sizes):
         if type(timeout) is not int or not 1 <= timeout <= MAX_TIMEOUT:
             problems.append(f"timeout-minutes is {timeout!r}, not an integer from 1 to {MAX_TIMEOUT}")
         tools = ci.get("tools", [])
-        if not isinstance(tools, list) or any(t not in CI_TOOLS for t in tools):
+        if not strings(tools) or any(t not in CI_TOOLS for t in tools):
             problems.append(f"tools {tools!r} are not among those the base knows")
-        if ci.get("exhaustive-args"):
-            problems.append("exhaustive-args is set")
-        if ci.get("cache-lake-packages", False) is not False:
-            problems.append("cache-lake-packages is set")
+        for key in ("exhaustive-args", "cache-lake-packages"):  # the policy: no such key, any value
+            if key in ci:
+                problems.append(f"{key} is present ({ci[key]!r})")
     if len(sizes) > MAX_FILES:
         problems.append(f"{len(sizes)} files, more than {MAX_FILES}")
     if sum(sizes) > MAX_BYTES:
@@ -332,18 +378,18 @@ def base_pins(repo, base):
             try:
                 for pkg in json.loads(blob(repo, entries, path) or b"{}").get("packages", []):
                     if pkg.get("type") == "git":
-                        lake.add((pkg.get("url"), pkg.get("rev")))
-                        lake_inputs.add((pkg.get("url"), pkg.get("inputRev")))
-            except (ValueError, AttributeError):
+                        lake.add(pin(pkg.get("url"), pkg.get("rev")))
+                        lake_inputs.add(pin(pkg.get("url"), pkg.get("inputRev")))
+            except (ValueError, AttributeError, TypeError):
                 pass
         if path.endswith("Cargo.lock"):
             try:
                 for pkg in tomllib.loads((blob(repo, entries, path) or b"").decode()).get("package", []):
                     if "source" in pkg:
-                        cargo.add((pkg.get("name"), pkg.get("version"), pkg.get("source")))
-            except (UnicodeError, ValueError):
+                        cargo.add(pin(pkg.get("name"), pkg.get("version"), pkg.get("source")))
+            except (UnicodeError, ValueError, AttributeError, TypeError):
                 pass
-    return lake, lake_inputs, cargo, experiments
+    return lake - {None}, lake_inputs - {None}, cargo - {None}, experiments
 
 
 def closure_and_license(name, files, pins):
@@ -366,45 +412,57 @@ def closure_and_license(name, files, pins):
         text = data.decode("utf-8", "replace")
         if base_name == "lakefile.toml":
             try:
-                for req in tomllib.loads(text).get("require", []):
-                    if "path" in req and not allowed_path(req["path"], path):
+                for req in lake_requires(text):
+                    if "path" in req and not (isinstance(req["path"], str)
+                                              and allowed_path(req["path"], path)):
                         closure.append(f"{rel} requires the path {req['path']!r}, outside the root "
                                        "package, std/ and the experiments of the base")
-                    if "git" in req and (req.get("git"), req.get("rev")) not in lake_pins | lake_inputs:
+                    if "git" in req and pin(req.get("git"), req.get("rev")) not in lake_pins | lake_inputs:
                         closure.append(f"{rel} requires {req.get('git')!r} at {req.get('rev')!r}, "
                                        "which no manifest of the base pins or was asked for")
             except ValueError as e:
-                closure.append(f"{rel} is not TOML: {e}")
+                closure.append(f"{rel} is not a Lake file in TOML: {e}")
         elif base_name == "lakefile.lean":
             closure.append(f"{rel}: a Lake file in Lean is a program; its requirements are not data")
         elif base_name == "lake-manifest.json":
             try:
-                for pkg in json.loads(text).get("packages", []):
-                    if pkg.get("type") == "git" and (pkg.get("url"), pkg.get("rev")) not in lake_pins:
+                packages = json.loads(text).get("packages", [])
+                if not isinstance(packages, list) or not all(isinstance(p, dict) for p in packages):
+                    raise ValueError("`packages` is not a list of objects")
+                for pkg in packages:
+                    if pkg.get("type") == "git" and pin(pkg.get("url"), pkg.get("rev")) not in lake_pins:
                         closure.append(f"{rel} pins {pkg.get('url')!r} at {pkg.get('rev')!r}, "
                                        "which no manifest of the base pins")
                         license_.append(f"new third-party package {pkg.get('name')!r}")
-                    if pkg.get("type") == "path" and not allowed_path(pkg.get("dir", ""), path):
+                    if pkg.get("type") == "path" and not (isinstance(pkg.get("dir", ""), str)
+                                                          and allowed_path(pkg.get("dir", ""), path)):
                         closure.append(f"{rel} names the path {pkg.get('dir')!r}, outside")
             except (ValueError, AttributeError) as e:
                 closure.append(f"{rel} is not a Lake manifest: {e}")
         elif base_name == "ci.json":
             try:
-                for dep in json.loads(text).get("lake-dependencies", []):
-                    if dep not in base_experiments or dep == name:
-                        closure.append(f"ci.json names {dep!r}, not an experiment of the base")
+                deps = json.loads(text).get("lake-dependencies", [])
             except (ValueError, AttributeError):
                 closure.append("ci.json is not a JSON object")
+            else:
+                if not strings(deps):
+                    closure.append(f"ci.json: lake-dependencies {deps!r} is not a list of strings")
+                for dep in deps if strings(deps) else []:
+                    if dep not in base_experiments or dep == name:
+                        closure.append(f"ci.json names {dep!r}, not an experiment of the base")
         elif base_name == "Cargo.lock":
             try:
-                for pkg in tomllib.loads(text).get("package", []):
-                    key = (pkg.get("name"), pkg.get("version"), pkg.get("source"))
+                packages = tomllib.loads(text).get("package", [])
+                if not isinstance(packages, list) or not all(isinstance(p, dict) for p in packages):
+                    raise ValueError("`package` is not a list of tables")
+                for pkg in packages:
+                    key = pin(pkg.get("name"), pkg.get("version"), pkg.get("source"))
                     if "source" in pkg and key not in cargo_pins:
-                        closure.append(f"{rel} adds the package {key[0]} {key[1]}, which no "
-                                       "Cargo.lock of the base pins")
-                        license_.append(f"new third-party package {key[0]} {key[1]}")
+                        closure.append(f"{rel} adds the package {pkg.get('name')} {pkg.get('version')}, "
+                                       "which no Cargo.lock of the base pins")
+                        license_.append(f"new third-party package {pkg.get('name')} {pkg.get('version')}")
             except ValueError as e:
-                closure.append(f"{rel} is not TOML: {e}")
+                closure.append(f"{rel} is not a Cargo lock file: {e}")
         elif base_name == "Cargo.toml" and posixpath.join(posixpath.dirname(path), "Cargo.lock") not in files:
             closure.append(f"{rel} has no Cargo.lock beside it: cargo would resolve at run time")
         elif base_name in ("package.json", "requirements.txt", "go.mod", "pyproject.toml"):
@@ -452,8 +510,8 @@ def check_runs(path, head, name, cls):
     """A-checks from a saved response of GET /repos/{owner}/{repo}/commits/{head}/check-runs."""
     try:
         runs = json.loads(Path(path).read_text())["check_runs"]
-        if not isinstance(runs, list):
-            raise ValueError("check_runs is not a list")
+        if not isinstance(runs, list) or not all(isinstance(r, dict) for r in runs):
+            raise ValueError("check_runs is not a list of objects")
     except (OSError, ValueError, KeyError, TypeError) as e:
         return fact("unknown", f"the check runs could not be read: {e}")
     problems = []
@@ -462,7 +520,7 @@ def check_runs(path, head, name, cls):
             problems.append(f"{run.get('name')!r} ran on {run.get('head_sha')!r}, not the head")
         if run.get("status") != "completed" or run.get("conclusion") != "success":
             problems.append(f"{run.get('name')!r}: {run.get('status')}, {run.get('conclusion')}")
-    names = {run.get("name") for run in runs}
+    names = {run.get("name") for run in runs if isinstance(run.get("name"), str)}
     for required in ["experiments"] + ([f"check ({name})"] if cls == "N" and name else []):
         if required not in names:
             problems.append(f"no run {required!r}")
@@ -508,8 +566,9 @@ def collect(repo, base_arg, head_arg, tooling=None, options=None):
         trusted = commit(repo, tooling) if tooling else base
         replay = trusted if trusted != base else None
         context["tools_from"] = trusted
+        context["digests"] = digests(repo, trusted)
         policy = show(repo, trusted, POLICY_FILE)
-        document["policy_digest"] = None if policy is None else "sha256:" + hashlib.sha256(policy).hexdigest()
+        document["policy_digest"] = None if policy is None else sha256(policy)
         if show(repo, trusted, CLASSIFIER) is None:
             result = {"class": "X", "reason": {"rule": "X-input",
                                               "detail": "the trusted revision has no classifier"}}
@@ -523,6 +582,7 @@ def collect(repo, base_arg, head_arg, tooling=None, options=None):
         units = inserted_units(repo, base, head)
         if cls == "R" and len(units) == 1:
             name = units[0].get("experiment")
+            name = name if isinstance(name, str) and re.fullmatch(r"[a-z0-9-]+", name) else None
         context["experiment"] = name
         facts["A-revision"] = revision(options, base, head, replay)
         if options.get("check_runs"):
@@ -574,11 +634,19 @@ def collect(repo, base_arg, head_arg, tooling=None, options=None):
                 if axioms:
                     facts["A-axioms"] = fact("unmet", "; ".join(axioms))
         document["signals"] = [{"signal": s, "value": v, "reason": w} for s, (v, w) in sig.items()]
-    except (Unreadable, OSError, ValueError, KeyError) as e:
-        document["class"] = "X"
-        context["error"] = str(e)
-        facts = {r: fact("unknown", f"the input could not be read: {e}") for r in REQUIREMENTS}
+    except Exception as e:  # noqa: BLE001 -- any failure is class X with every fact unknown
+        return unreadable(document, e)
     document["facts"] = [{"requirement": r, **facts[r]} for r in REQUIREMENTS]
+    return document
+
+
+def unreadable(document, error):
+    """The document of a collection that failed: class X, every fact unknown, no signal."""
+    message = f"{type(error).__name__}: {error}"
+    document.update({"class": "X", "signals": [],
+                     "facts": [{"requirement": r, **fact("unknown", f"the input could not be read: {message}")}
+                               for r in REQUIREMENTS]})
+    document["context"]["error"] = message
     return document
 
 
@@ -641,7 +709,11 @@ def main(argv):
     except Unreadable as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    document = as_new(repo, newname, rest[0]) if newname else collect(repo, rest[0], rest[1], tooling, options)
+    try:
+        document = as_new(repo, newname, rest[0]) if newname else collect(repo, rest[0], rest[1], tooling, options)
+    except Exception as e:  # noqa: BLE001 -- as collect: any failure is class X, every fact unknown
+        document = unreadable({"schema": SCHEMA, "policy_version": POLICY_VERSION, "policy_digest": None,
+                               "base": None, "head": None, "context": {"not_established": NOT_ESTABLISHED}}, e)
     print(json.dumps(document, indent=1, ensure_ascii=False))
     return 0
 

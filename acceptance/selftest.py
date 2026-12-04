@@ -17,7 +17,8 @@ script; build it with `lake build` first). It checks, and exits with 1 when any 
    each control. collect.py collects the change, `accept` decides it, and the decision must
    have exactly the class, the classifier's reason, the set of unmet requirements and the set
    of unknown requirements that the control names. A control rejected for another reason than
-   the one it seeds therefore fails.
+   the one it seeds therefore fails. Each decision must also record the digests of the
+   classifier and the evaluator (acceptance/, copied into the repository) that collect.py read.
 4. For the positive repository controls, which are not eligible today because facts that need
    a trusted run are unknown: the same document with those facts fed as met (and the unknown
    signals as absent) is eligible. It prints which facts that took.
@@ -90,6 +91,10 @@ def materialize(positives, control):
     patch = control["patch"]
     if "raw" in patch:
         return patch["raw"]
+    if "repeat_key" in patch:  # the key, once with this value, before the document's own
+        key, value = patch["repeat_key"]
+        rest = materialize(positives, {**control, "patch": {}})
+        return "{" + json.dumps(key) + ": " + json.dumps(value) + ", " + rest[1:]
     doc = json.loads(json.dumps(positives[control["from"]]))
     if "class" in patch:
         doc["class"] = patch["class"]
@@ -162,6 +167,22 @@ class Repo:
         self.write(f"experiments/{name}/README.md", README.format(name=name))
 
 
+def evaluator_files():
+    """The tracked files of acceptance/ in this checkout."""
+    out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "acceptance/"], env=IDENT,
+                         capture_output=True, check=True).stdout.decode()
+    return sorted(f for f in out.split("\0") if f)
+
+
+def expected_digests():
+    """The digests that collect.py must record for the scratch repository, computed here."""
+    def sha(data):
+        return "sha256:" + hashlib.sha256(data).hexdigest()
+    listing = "".join(f"{sha((ROOT / f).read_bytes())}  {f}\n" for f in evaluator_files())
+    return {"classifier": sha((ROOT / "scripts" / "classify-change.py").read_bytes()),
+            "evaluator": sha(listing.encode())}
+
+
 def unit(name, **extra):
     u = {"experiment": name, "unit": f"{name}/package", "destinations": ["retain"],
          "scope": f"The package of {name}."}
@@ -176,6 +197,9 @@ def build(tmp):
     repo.git("init", "-q", "-b", "main")
     for rel in ("lean-toolchain", "docs/experiment-acceptance-policy.md", "docs/placement-policy.md",
                 "scripts/classify-change.py", "scripts/lint-experiments.py"):
+        (repo.path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, repo.path / rel)
+    for rel in evaluator_files():
         (repo.path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, repo.path / rel)
     repo.write(".github/workflows/experiments.yml", "name: experiments\n")
@@ -228,6 +252,17 @@ def build(tmp):
     branch("weakened", replace("experiments/alpha/Alpha.lean", "(1 : Nat) + 1 = 2", "True"))
     branch("registration", lambda: repo.units([unit("alpha"), unit(
         "alpha", unit="alpha/core", modules=["Alpha"], theorems=["Alpha.replace_me"])]))
+    # Values of the head of another type than the base expects: a finding, not an exception.
+    branch("ci-tools-object", beta, write("experiments/beta/ci.json", '{"tools": [{}]}\n'))
+    branch("ci-deps-object", beta, write("experiments/beta/ci.json", '{"tools": [], "lake-dependencies": [{}]}\n'))
+    branch("require-number", beta, replace("experiments/beta/lakefile.toml",
+                                           '[[require]]\nname = "evidentc"\npath = "../.."\n', ""),
+           replace("experiments/beta/lakefile.toml", 'defaultTargets = ["Beta"]\n',
+                   'defaultTargets = ["Beta"]\nrequire = [1]\n'))
+    # The policy forbids the keys, whatever their value.
+    branch("exhaustive-empty", beta, write("experiments/beta/ci.json", '{"tools": [], "exhaustive-args": []}\n'))
+    branch("exhaustive-string", beta, write("experiments/beta/ci.json", '{"tools": [], "exhaustive-args": ""}\n'))
+    branch("cache-false", beta, write("experiments/beta/ci.json", '{"tools": [], "cache-lake-packages": false}\n'))
     return repo, revs
 
 
@@ -292,8 +327,21 @@ def repo_controls(accept, fail, tmp):
          {"A-revision"}, STAGE_UNKNOWN - {"A-revision"}, False),
         ("T13 stale base after a concurrent merge", "T13", "new", {"target_tip": "main-later"}, "N",
          "N-new-experiment", {"A-revision"}, STAGE_UNKNOWN - {"A-revision"}, False),
+        ("malformed ci.json: a tool that is an object", "malformed", "ci-tools-object", {}, "N",
+         "N-new-experiment", {"A-resources"}, STAGE_UNKNOWN, False),
+        ("malformed ci.json: a Lake dependency that is an object", "malformed", "ci-deps-object", {}, "N",
+         "N-new-experiment", {"A-closure", "A-run"}, STAGE_UNKNOWN - {"A-closure", "A-run"}, False),
+        ("malformed lakefile.toml: a requirement that is a number", "malformed", "require-number", {}, "N",
+         "N-new-experiment", {"A-closure"}, STAGE_UNKNOWN - {"A-closure"}, False),
+        ("T11 exhaustive-args present but empty", "T11", "exhaustive-empty", {}, "N", "N-new-experiment",
+         {"A-resources"}, STAGE_UNKNOWN, False),
+        ("T11 exhaustive-args present as an empty string", "T11", "exhaustive-string", {}, "N",
+         "N-new-experiment", {"A-resources"}, STAGE_UNKNOWN, False),
+        ("T11 cache-lake-packages present as false", "T11", "cache-false", {}, "N", "N-new-experiment",
+         {"A-resources"}, STAGE_UNKNOWN, False),
     ]
     fed = {}
+    digests = expected_digests()
     for name, _, br, opts, cls, rule, unmet, unknown, positive in controls:
         head = revs[br]
         args = [sys.executable, "-I", str(COLLECT), "--repo", str(repo.path)]
@@ -321,6 +369,9 @@ def repo_controls(accept, fail, tmp):
             continue
         document = done.stdout.decode()
         code, decision = decide(accept, document)
+        if decision.get("context", {}).get("digests") != digests:
+            fail(f"repository control {name!r}: digests {decision.get('context', {}).get('digests')}, "
+                 f"expected {digests}")
         got_rule = decision.get("context", {}).get("classifier", {}).get("reason", {}).get("rule")
         o = outcomes(decision)
         got = (decision.get("class"), got_rule, {k for k, v in o.items() if v == "unmet"},

@@ -5,10 +5,10 @@ Run on 2026-12-04 at commit `8532280` (policy version 0.1.0, digest `sha256:947f
 ## Method
 
 - **Collector.** `acceptance/collect.py` reads the base and the head as git objects, runs the classifier and the lint of the trusted revision (read with `git show`) on them as data, and runs nothing of the head. It marks a fact met only where the policy marks it T and the data decide it (A-class, A-resources, A-record by presence), unmet where the data show a violation, and unknown otherwise, with the reason.
-- **Evaluator.** `lake exe accept` of `acceptance/`, whose decision is proven equivalent to the specification of the policy (`Acceptance.evaluate_eligible_iff`).
+- **Evaluator.** `lake exe accept` of `acceptance/`, whose decision is proven equivalent to `Acceptance.Spec` (`Acceptance.evaluate_eligible_iff`), the authors' reading of the policy in Lean; that `Spec` says what the policy's prose says is not proven.
 - **Merged pull requests.** The 122 merged changes of `scripts/classify-change-replay-labels.json` (the set of the [replay](experiment-acceptance-replay.md)), each from its recorded base to its recorded head. Their bases have no policy and no classifier, so the tools and the policy were read from `8532280` (`--tooling`): this is a replay, not a decision, and A-revision is unknown for that reason. The lint of today is applied to heads written before some of its rules existed (for example `E-axioms-own` on changes made before the shared axiom check).
 - **Existing experiments.** Each directory of `experiments/` at `8532280` (53), as if newly added: a base that is `8532280` without the directory and its units, and a head that is `8532280` (`collect.py --as-new`), collected with the tools of that base.
-- **Command.** `python3 -I acceptance/baseline.py 8532280`; its output is reproduced below unedited.
+- **Command.** `python3 -I acceptance/baseline.py 8532280`; its output is reproduced below unedited. It was run again with the collector as corrected after review (A-resources judged by the presence of `exhaustive-args` and `cache-lake-packages`, values of the wrong type read as findings); every count was unchanged, and the reasons of three experiments changed wording.
 - **Rule.** The policy is not weakened to admit anything. A gap is recorded.
 
 Two defects of the collector were found and fixed while running it, before this record: a change that removes the only `check.sh` gave A-run unknown instead of unmet (found by a repository control of the self-test, whose expectation was not changed), and a `rev` of a Lake `require` was compared with the commits that manifests pin instead of the revisions they were asked for, so every experiment requiring mathlib had A-closure unmet (found in a first run of this baseline). The second fix still requires the head's manifest to pin a commit that a manifest of the base pins.
@@ -17,7 +17,7 @@ Two defects of the collector were found and fixed while running it, before this 
 
 - **Eligible: none.** Of 122 merged changes and 53 experiments, nothing is eligible. This is the expected state of the collector alone: A-revision is never met without the platform's record (H5), and every T(U) requirement is unknown without a trusted run.
 - **Class.** The merged changes give 15 N and 107 X, as in the replay. Of the existing experiments added alone, 28 are N and 25 X: 23 `X-protected` (required by another experiment, or in the list of section 3.2) and 2 `X-units-many` (contract-shrinking, metamorphic-relations: a package unit and a module unit).
-- **Facts that no collector without a trusted run establishes:** A-revision, A-checks, A-binding, A-observed, A-reproducible, A-oracle, A-environment are unknown everywhere; A-axioms, A-closure, A-license, A-generated, A-existing are unknown wherever the data show no violation. No requirement of these is met in any row.
+- **Facts that no collector without a trusted run establishes:** A-revision, A-checks, A-binding, A-observed, A-reproducible, A-oracle, A-environment are unknown everywhere; A-run, A-axioms, A-closure, A-license, A-generated, A-existing are unknown wherever the data show no violation. None of these 13 requirements is met in any row.
 - **Kinds.** Every signal that needs the claims of the run (performance always; code generation, assurance, hardware observation and tested claims when no file shows them) is unknown and applies. In practice every requirement applies to every new experiment.
 
 ## Gaps
@@ -28,12 +28,23 @@ These are gaps between the policy and the repository, or between the policy and 
 2. **A-resources: 4 unmet**: derive-rayleigh (timeout 90, `cache-lake-packages`), integer-prng and reference-realization (`exhaustive-args`), gpu-conformance (no `check.sh`). The bounds of 0.1.0 are not raised for them.
 3. **A-run: 2 unmet**: binary32-real (a missing shared block, `W-block`), gpu-conformance (no `check.sh`). Among the merged class N changes, 5 are unmet by today's lint (`E-axioms-own`), a rule that did not exist when they merged.
 4. **Class.** 25 of 53 experiments could not be added by this route at all, mostly because something else depends on them. Every change to an existing experiment is X (class S undefined, policy section 3.4).
-5. **Facts without an establishing mechanism.** Eight requirements have no way to be met before a trusted run of the head (base-defined steps whose outputs the trusted side checks) and a reading of the platform's record exist (stage 4 and H1, H5). Until then the route cannot accept any change, which is the intended fail-closed behaviour and not a defect of an experiment.
+5. **Facts without an establishing mechanism.** Thirteen requirements, every one except A-class, A-resources and A-record, are never met by the collector (the set `STAGE_UNKNOWN` of `acceptance/selftest.py`): they have no way to be met before a trusted run of the head (base-defined steps whose outputs the trusted side checks) and a reading of the platform's record exist (stage 4 and H1, H5). Until then the route cannot accept any change, which is the intended fail-closed behaviour and not a defect of an experiment.
 6. **Applicability.** Without the run's manifests, the kinds cannot be shown absent, so the narrowing of section 6 never applies.
 
 ## H4
 
 The null hypothesis of H4 ("every existing experiment already meets every draft requirement") is refuted: gaps are found in every experiment (A-record), in specific ones (A-resources, A-run, class), and in what can be established at all. H4's refutation condition (no gap found) did not occur. The requirements were not re-examined for vacuity for that reason; their controls are in `acceptance/controls/facts.json` and `acceptance/selftest.py`.
+
+## H4b
+
+The plan's criterion: refuted if one negative control is accepted, one positive control is rejected, or a control is rejected for another reason than the one it seeds. Tested by `python3 -I acceptance/selftest.py` (x86_64 Linux, Lean 4.19.0, Python 3.13), over finitely many controls:
+
+- **The evaluator on fact documents: supported.** The 50 fact controls of `acceptance/controls/facts.json` (7 expected eligible, 43 not) were each decided with exactly the expected eligibility, map of not-met requirements, structural problems and exit status.
+- **End to end, through the collector: not established.** Of the 28 repository controls, the 25 negative ones are rejected with exactly the class, classifier reason and sets of unmet and unknown requirements expected. The 3 positive ones (an ordinary new experiment, the same with every platform record good, a registration of class R) are not eligible through the collector: every fact that needs a trusted run or the platform's record is unknown. They become eligible only when the self-test sets those unknown facts met (13 for a new experiment, 4 for the registration) and the unknown kinds absent. By the letter of the criterion a rejected positive control refutes; the rejection is for facts that nothing establishes yet, not for a wrong decision, so H4b end to end is neither supported nor refuted here, and stage 4 is not unblocked by this record.
+
+## H3
+
+Refuted by argument, without a prototype: hosting the decision in the placement model would change types that its theorems are stated over (`acceptance/README.md`, "No reuse of the placement model"). No table was stated beside `Governance.V0.policy` and no reuse was attempted; the evaluator is a separate package.
 
 ## Output
 
@@ -140,7 +151,7 @@ The null hypothesis of H4 ("every existing experiment already meets every draft 
 - crc16, X (X-protected): A-record: README.md has no heading for the question, the result, the scope, the limitations
 - dct-lifting, N: A-record: README.md has no heading for the question, the result, the scope, the limitations
 - decimal, N: A-record: README.md has no heading for the question, the result, the scope, the limitations
-- derive-rayleigh, N: A-resources: timeout-minutes is 90, not an integer from 1 to 60; cache-lake-packages is set; A-record: README.md has no heading for the question, the result, the scope, the limitations
+- derive-rayleigh, N: A-resources: timeout-minutes is 90, not an integer from 1 to 60; cache-lake-packages is present (True); A-record: README.md has no heading for the question, the result, the scope, the limitations
 - dimensioned-quantities, N: A-record: README.md has no heading for the question, the result, the scope, the limitations
 - evident-kernels, X (X-protected): A-record: README.md has no heading for the question, the scope, the limitations
 - exact-rational, X (X-protected): A-record: README.md has no heading for the question, the result, the scope, the limitations
@@ -151,7 +162,7 @@ The null hypothesis of H4 ("every existing experiment already meets every draft 
 - forward-dual, N: A-record: README.md has no heading for the question, the result, the scope, the limitations
 - gpu-conformance, X (X-protected): A-run: no check.sh; A-resources: no check.sh, so no job; A-record: README.md has no heading for the question, the result, the scope, the limitations
 - heat-grid, N: A-record: README.md has no heading for the question, the result, the scope, the limitations
-- integer-prng, X (X-protected): A-resources: exhaustive-args is set; A-record: README.md has no heading for the question, the result, the scope, the limitations
+- integer-prng, X (X-protected): A-resources: exhaustive-args is present (['--exhaustive']); A-record: README.md has no heading for the question, the result, the scope, the limitations
 - integer-sqrt, N: A-record: README.md has no heading for the question, the result, the scope, the limitations
 - ir-fuzz, N: A-record: README.md has no heading for the question, the result, the scope, the limitations
 - iterative-refinement, N: A-record: README.md has no heading for the question, the result, the scope, the limitations
@@ -165,7 +176,7 @@ The null hypothesis of H4 ("every existing experiment already meets every draft 
 - placement-policy, X (X-protected): A-record: no README.md
 - prefix-xor, X (X-protected): A-record: README.md has no heading for the question, the result, the scope, the limitations
 - realization-relations, N: A-record: README.md has no heading for the result, the scope, the limitations
-- reference-realization, X (X-protected): A-resources: exhaustive-args is set; A-record: README.md has no heading for the question, the result, the scope, the limitations
+- reference-realization, X (X-protected): A-resources: exhaustive-args is present (['--exhaustive']); A-record: README.md has no heading for the question, the result, the scope, the limitations
 - refined-values, X (X-protected): A-record: README.md has no heading for the question, the result, the scope, the limitations
 - refinement-api, N: A-record: README.md has no heading for the result, the scope, the limitations
 - runtime-interval, N: A-record: README.md has no heading for the question, the result

@@ -396,4 +396,22 @@ theorem reported_of_not_met {i : Input} {r : Req} (ha : Applies i r) (hm : ¬ Me
   · have : i.factOf r ≠ .met := fun e => hm ((Input.factOf_met_iff i r).1 e)
     revert this; cases i.factOf r <;> simp [Fact.toOutcome, Outcome.ok]
 
+/-! ## Non-vacuity: an eligible document exists -/
+
+/-- A concrete facts document of class N: every requirement that a collector supplies is met
+and every kind is absent, for made-up commits and the policy digest compiled in. -/
+def witness : Input where
+  schema := factsSchema
+  policyVersion := policyVersion
+  policyDigest := policyDigest
+  base := "0123456789abcdef0123456789abcdef01234567"
+  head := "89abcdef0123456789abcdef0123456789abcdef"
+  cls := "N"
+  signals := Signal.all.map fun s => ⟨s.id, "absent", "witness"⟩
+  facts := (Req.all.filter (· != .cls)).map fun r => ⟨r.id, "met", "witness"⟩
+
+/-- The decision is eligible for `witness`, so `Eligible` is satisfiable and the theorems of
+the form "not eligible unless ..." are not vacuous. -/
+theorem evaluate_witness_eligible : (evaluate witness).eligible = true := by decide
+
 end Acceptance

@@ -10,8 +10,9 @@ digest compiled into this command, and writes the decision as JSON (schema
 `takakazu.acceptance.decision/1`) on standard output. It reads nothing else, runs nothing and
 writes no file.
 
-The document is read strictly: an unknown or missing field, or a value of the wrong JSON type,
-is not decided. Then the command still writes a decision, not eligible, with the problem as a
+The document is read strictly: text that is not JSON, an object with a repeated key (at any
+depth, compared after unescaping), an unknown or missing field, or a value of the wrong JSON
+type, is not decided. Then the command still writes a decision, not eligible, with the problem as a
 structural problem, and exits with status 2. Values of the right type but the wrong content
 (an unknown status, requirement, signal or class, a malformed commit name, another digest) are
 cases of the model and are decided by it (`Acceptance.Properties`).
@@ -29,6 +30,57 @@ open Acceptance
 namespace Accept
 
 abbrev Parse := Except String
+
+section Strict
+open Std.Internal.Parsec Std.Internal.Parsec.String Lean.Json.Parser
+
+/-! The JSON reader of Lean core (`Lean.Json.Parser.anyCore`), with one difference: an object
+that repeats a key fails instead of keeping the last value, so that a document never says two
+things of which the reader picks one. Strings and numbers are read by core's `str` and `num`. -/
+
+mutual
+  partial def strictArray (acc : Array Json) : Parser (Array Json) := do
+    let acc := acc.push (← strictAny)
+    let c ← Std.Internal.Parsec.any
+    if c == ']' then ws; return acc
+    else if c == ',' then ws; strictArray acc
+    else fail "unexpected character in array"
+
+  partial def strictObject (kvs : Lean.RBNode String (fun _ => Json)) :
+      Parser (Lean.RBNode String (fun _ => Json)) := do
+    lookahead (fun c => c == '"') "\""; skip
+    let k ← str; ws
+    if (kvs.find compare k).isSome then fail s!"repeated key `{k}`"
+    lookahead (fun c => c == ':') ":"; skip; ws
+    let kvs := kvs.insert compare k (← strictAny)
+    let c ← Std.Internal.Parsec.any
+    if c == '}' then ws; return kvs
+    else if c == ',' then ws; strictObject kvs
+    else fail "unexpected character in object"
+
+  partial def strictAny : Parser Json := do
+    let c ← peek!
+    if c == '[' then
+      skip; ws
+      if (← peek!) == ']' then skip; ws; return Json.arr #[]
+      else return Json.arr (← strictArray #[])
+    else if c == '{' then
+      skip; ws
+      if (← peek!) == '}' then skip; ws; return Json.obj .leaf
+      else return Json.obj (← strictObject .leaf)
+    else if c == '"' then skip; let s ← str; ws; return Json.str s
+    else if c == 'f' then skipString "false"; ws; return Json.bool false
+    else if c == 't' then skipString "true"; ws; return Json.bool true
+    else if c == 'n' then skipString "null"; ws; return Json.null
+    else if c == '-' || ('0' <= c && c <= '9') then let n ← num; ws; return Json.num n
+    else fail "unexpected input"
+end
+
+/-- `Lean.Json.parse`, except that a repeated key in an object is an error. -/
+def parseStrict (text : String) : Except String Json :=
+  Parser.run (do ws; let j ← strictAny; eof; return j) text
+
+end Strict
 
 def decisionSchema := "takakazu.acceptance.decision/1"
 
@@ -119,7 +171,7 @@ def unread (problem : String) : Json :=
     ("structural", Json.arr #[Json.str s!"input not read: {problem}"])]
 
 def run (text : String) : Json × UInt32 :=
-  match Json.parse text with
+  match parseStrict text with
   | .error e => (unread s!"not JSON: {e}", 2)
   | .ok j =>
     match input j with

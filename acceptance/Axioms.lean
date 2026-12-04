@@ -41,3 +41,4 @@ import Acceptance
 #print axioms Acceptance.not_currentFor_of_digest_ne
 #print axioms Acceptance.results_requirements
 #print axioms Acceptance.reported_of_not_met
+#print axioms Acceptance.evaluate_witness_eligible

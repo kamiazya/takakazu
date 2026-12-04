@@ -1553,6 +1553,24 @@
    }
   },
   {
+   "name": "fail-closed: a repeated key (the class, X then N)",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "repeat_key": [
+     "class",
+     "X"
+    ]
+   },
+   "why": "a reader that keeps the last value would decide class N; the document says two things",
+   "expect": {
+    "eligible": false,
+    "exit": 2,
+    "not_met": {},
+    "structural": true
+   }
+  },
+  {
    "name": "fail-closed: a status that is not a string",
    "threat": "malformed",
    "from": "new-proof",
