@@ -39,7 +39,8 @@ step that is commented out counts as absent, and text inside a here-document cou
 code; the axioms step is recognised as a line that runs `lake env lean Axioms.lean` and a
 call `check-axioms.py check` with its options written out (lines joined at a final `\\`),
 and that the output of the first reaches the second is not checked. The theorems of
-Axioms.lean are its `#print axioms` lines outside comments. The fix for such a report is an entry in ALLOWED below, with the reason, not a change
+Axioms.lean are its `#print axioms` lines outside comments; any other line than these and
+its imports is reported. The fix for such a report is an entry in ALLOWED below, with the reason, not a change
 to the experiment.
 """
 
@@ -282,7 +283,19 @@ def lint(root, allowed):
             report("E-axioms-unused", name, "Axioms.lean exists but check.sh never runs it "
                                             "(`lake env lean Axioms.lean`)")
         else:
-            listed = re.findall(r"^[ \t]*#print axioms (\S+)", lean_code(read(axioms_file)), re.M)
+            source = lean_code(read(axioms_file))
+            listed = re.findall(r"^[ \t]*#print axioms (\S+)", source, re.M)
+            # Axioms.lean only imports and prints: a theorem that it declared itself, or an
+            # option that it set, would stand between the report and the package's theorems.
+            for number, line in enumerate(source.splitlines(), 1):
+                if line.strip() and not re.fullmatch(r"\s*(import \S+|#print axioms \S+)\s*", line):
+                    report("E-axioms-file", name, "Axioms.lean has a line that is neither an "
+                           f"import nor `#print axioms <theorem>`: line {number}: {line.strip()}")
+            for theorem in sorted(set(listed)):
+                if listed.count(theorem) > 1:
+                    report("E-axioms-twice", name, f"Axioms.lean prints {theorem} "
+                           f"{listed.count(theorem)} times, which meets --count in the place "
+                           "of another theorem")
             # The calls of the shared check, each with its options on one line.
             calls = re.findall(SHARED + r"([^\n]*)", code.replace("\\\n", " "))
             if not calls and any(has(lines, pattern) for pattern in OWN_AXIOM_CHECKS):
@@ -592,6 +605,8 @@ CASES = [
      [], None),
     ("--exact with fewer axioms", [sh("check --count 2", "check --allowed propext,Quot.sound --exact --count 2")],
      [], None),
+    ("Axioms.lean with comments and blank lines", [
+        ("Axioms.lean", "import @Name@\n", "/- The theorems. -/\nimport @Name@\n\n-- First.\n")], [], None),
     ("the shared check called through a variable", [
         sh("python3 -I ../../scripts/check-axioms.py check", 'python3 -I "$root/scripts/check-axioms.py" check')],
      [], None),
@@ -606,7 +621,7 @@ CASES = [
         ("Axioms.lean", "#print axioms @Name@.b\n", "#print axioms @Name@.b\n/- not yet proven:\n#print axioms @Name@.c\n-/\n")],
      [], None),
     ("an indented #print axioms is counted", [
-        ("Axioms.lean", "#print axioms @Name@.b\n", "section\n  #print axioms @Name@.b\nend\n")], [], None),
+        ("Axioms.lean", "#print axioms @Name@.b\n", "  #print axioms @Name@.b\n")], [], None),
     # The blocks that every check.sh has.
     ("no set", [sh("set -euo pipefail\n", "")], ["W-block"], "no line `set -euo pipefail`"),
     ("no usage", [sh('  *) echo "usage: check.sh" >&2; exit 2 ;;\n', "")], ["W-block"], "usage: check.sh"),
@@ -655,6 +670,15 @@ CASES = [
     ("a commented-out theorem of Axioms.lean still expected by --count", [
         ("Axioms.lean", "#print axioms @Name@.b\n", "-- #print axioms @Name@.b\n")],
      ["E-axioms-count"], "Axioms.lean has 1"),
+    ("a theorem printed twice in the place of another", [
+        ("Axioms.lean", "#print axioms @Name@.b\n", "#print axioms @Name@.a\n")],
+     ["E-axioms-twice"], "prints Bad.a 2 times"),
+    ("Axioms.lean declares the theorem that it prints", [
+        ("Axioms.lean", "#print axioms @Name@.b\n", "theorem @Name@.b' : True := trivial\n#print axioms @Name@.b'\n")],
+     ["E-axioms-file"], "line 3: theorem Bad.b' : True := trivial"),
+    ("Axioms.lean sets an option", [
+        ("Axioms.lean", "import @Name@\n", "import @Name@\nset_option maxRecDepth 9 in\n")],
+     ["E-axioms-file"], "line 2: set_option"),
     ("Axioms.lean never run", [sh(RUN, "")], ["E-axioms-unused"], None),
     ("no Axioms.lean", [("Axioms.lean", None, None), sh(RUN, "")], ["W-axioms"], None),
     ("no native_decide check", [sh(NODECIDE, "")], ["W-nodecide"], None),
