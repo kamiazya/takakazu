@@ -16,8 +16,9 @@ NAME is the directory name: lowercase letters, digits and hyphens. The script wr
   check.sh            the blocks that the experiments share: the frame (arguments, PATH, the
                       trap that names the failed step), the builds of evident-std and of the
                       shared library on their own, the build of the package, the search for
-                      native_decide and the shared check of axiom reports, every Lean process
-                      under a bound of 4 GiB of virtual memory
+                      native_decide in every Lean file of the directory and the shared check
+                      of axiom reports, every Lean process under a bound of 4 GiB of virtual
+                      memory
   ci.json             `{"tools": []}`: the check runs Lean and Python only
   README.md           the headings to fill in
 
@@ -27,8 +28,9 @@ that has them; `python3 -I scripts/lint-experiments.py --strict .` then reports 
 copy lacks or contradicts.
 
   --destination D  Also add the unit `NAME/package` to governance/units.json, to be assessed
-                   for the destination D (docs/placement-policy.md lists them; a destination
-                   here is a proposal, not a decision). May be given more than once. Without
+                   for the destination D, one of the table of Destinations of
+                   docs/placement-policy.md (a destination here is a proposal, not a
+                   decision). May be given more than once. Without
                    it the script prints the entry to add; `experiments/placement-policy/
                    check.sh` fails while an experiment with a check.sh has no unit.
   --scope TEXT     The `scope` of that unit: one sentence on what the package holds. Required
@@ -36,22 +38,30 @@ copy lacks or contradicts.
   --root REPO_ROOT The repository to write to. Default: the repository of this script.
 
 Exit codes: 0 when the files were written; 1 when nothing was written because NAME is not a
-valid name, `experiments/NAME` exists, the repository has no `lean-toolchain`, or
-governance/units.json cannot be extended without changing its other lines; 2 for wrong usage.
+valid name, `experiments/NAME` exists, the repository has no `lean-toolchain`, a destination
+is not one that docs/placement-policy.md defines, governance/units.json cannot be extended
+without changing its other lines, or a file could not be written; 2 for wrong usage. The
+files are written to `experiments/.NAME.new-<pid>` and renamed at the end, and that directory
+is removed on a failure, so no run leaves `experiments/NAME` with some of its files. Only a
+process that is killed leaves the directory with the other name behind.
 
 `self-test` copies the experiments of the repository (the files git would track, not build
 output) and its governance/units.json to a temporary directory, creates an experiment there,
 and fails unless: the lint (scripts/lint-experiments.py) reports no finding of any code for
 the new experiment and no finding that it did not report before; scripts/experiments-matrix.py
 accepts its ci.json; the count that check.sh passes to the shared check equals the number of
-`#print axioms` lines; check.sh is valid bash; the unit is added and every other line of
-units.json is unchanged; and an invalid name, an existing directory and a missing scope are
-each refused, writing nothing. It runs no Lean: that the package builds and that its
-check.sh passes is checked by running that check.sh.
+`#print axioms` lines; check.sh is valid bash, runs Lean under the bound of 4 GiB (read from
+check.sh, not from the lint's table) and searches a module directory and a Main.lean for
+native_decide, and no build output; the unit is added and every other line of units.json is
+unchanged; and an invalid name, an existing directory, a missing scope, a destination that
+the policy does not define and a file that cannot be written are each refused, writing
+nothing. It runs no Lean: that the package builds and that its check.sh passes is checked by
+running that check.sh.
 """
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -122,7 +132,8 @@ step "lake build (checks the proofs), every process under $((mem_kib / 1048576))
 (ulimit -v "$mem_kib" && lake build)
 
 step "no native_decide in the sources"
-if grep -rn "native_decide" @CAMEL@.lean; then
+# Every Lean file of the experiment, also a module directory or a Main.lean added later.
+if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
   echo "native_decide is not allowed (the kernel must decide concrete statements)" >&2
   exit 1
 fi
@@ -239,6 +250,22 @@ def add_unit(path, entry):
     return json.dumps(data, indent=1) + "\n"
 
 
+def policy_destinations(root):
+    """The destinations that docs/placement-policy.md defines: the first column of the table
+    of its section Destinations, which experiments/placement-policy/check.sh compares with
+    the machine form in governance/."""
+    path = Path(root) / "docs" / "placement-policy.md"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        raise Refused(f"{path}: cannot read the destinations: {error}") from None
+    section = re.search(r"^## Destinations\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    names = set(re.findall(r"^\| `([a-z0-9-]+)` \|", section[1], re.M)) if section else set()
+    if not names:
+        raise Refused(f"{path}: no table of destinations in a section Destinations")
+    return names
+
+
 def create(root, name, destinations=(), scope=None):
     """Write experiments/NAME under `root`; return the lines to print."""
     root = Path(root)
@@ -259,6 +286,11 @@ def create(root, name, destinations=(), scope=None):
     units_path = root / "governance" / "units.json"
     units_text = None
     if destinations:
+        defined = policy_destinations(root)
+        unknown = [d for d in destinations if d not in defined]
+        if unknown:
+            raise Refused(f"no destination {', '.join(unknown)}: docs/placement-policy.md "
+                          f"defines {', '.join(sorted(defined))}")
         units_text = add_unit(units_path, unit_entry(name, destinations, scope))
 
     values = {"@NAME@": name, "@CAMEL@": camel(name), "@MEM_KIB@": str(MEM_KIB),
@@ -269,15 +301,30 @@ def create(root, name, destinations=(), scope=None):
             text = text.replace(key, value)
         return text
 
-    target.mkdir(parents=True)
-    shutil.copyfile(toolchain, target / "lean-toolchain")
-    for file, text in FILES:
-        (target / fill(file)).write_text(fill(text), encoding="utf-8")
-    (target / "ci.json").write_text('{\n  "tools": []\n}\n', encoding="utf-8")
-    (target / "check.sh").chmod(0o755)
+    # Everything is written beside its place and renamed there at the end, so that a failure
+    # on the way leaves neither a directory with some of the files nor a part of units.json.
+    staged = target.with_name(f".{name}.new-{os.getpid()}")
+    units_staged = units_path.with_name(f".units.json.new-{os.getpid()}")
+    moved = False
+    try:
+        staged.mkdir(parents=True)
+        shutil.copyfile(toolchain, staged / "lean-toolchain")
+        for file, text in FILES:
+            (staged / fill(file)).write_text(fill(text), encoding="utf-8")
+        (staged / "ci.json").write_text('{\n  "tools": []\n}\n', encoding="utf-8")
+        (staged / "check.sh").chmod(0o755)
+        if units_text is not None:
+            units_staged.write_text(units_text, encoding="utf-8")
+        staged.rename(target)
+        moved = True
+        if units_text is not None:
+            units_staged.replace(units_path)
+    except BaseException:
+        shutil.rmtree(target if moved else staged, ignore_errors=True)
+        units_staged.unlink(missing_ok=True)
+        raise
     lines = [f"created experiments/{name}/: " + ", ".join(sorted(p.name for p in target.iterdir()))]
     if units_text is not None:
-        units_path.write_text(units_text, encoding="utf-8")
         lines.append(f"added the unit {name}/package to governance/units.json")
     else:
         entry = json.dumps(unit_entry(name, ["<destination>"], "<one sentence>"))
@@ -300,6 +347,8 @@ def tracked_copy(root, repo):
     shutil.copytree(root / "experiments", repo / "experiments",
                     ignore=shutil.ignore_patterns(".lake", "out", "target"))
     shutil.copyfile(root / "lean-toolchain", repo / "lean-toolchain")
+    (repo / "docs").mkdir()
+    shutil.copyfile(root / "docs" / "placement-policy.md", repo / "docs" / "placement-policy.md")
     (repo / "governance").mkdir()
     shutil.copyfile(root / "governance" / "units.json", repo / "governance" / "units.json")
 
@@ -319,14 +368,14 @@ def self_test(root):
     failures, refusals = [], []
     name, lib = "zz-scaffold-test", "ZzScaffoldTest"
 
-    def expect_refused(what, repo, *args, **kwargs):
+    def expect_refused(what, repo, *args, error=Refused, **kwargs):
         refusals.append(what)
         before = sorted(str(p) for p in repo.rglob("*"))
         units = (repo / "governance" / "units.json").read_bytes()
         try:
             create(repo, *args, **kwargs)
             failures.append(f"{what}: not refused")
-        except Refused:
+        except error:
             pass
         if (sorted(str(p) for p in repo.rglob("*")) != before
                 or (repo / "governance" / "units.json").read_bytes() != units):
@@ -346,6 +395,29 @@ def self_test(root):
         expect_refused("a scope without a destination", repo, name, scope="a scope")
         existing = sorted(p.parent.name for p in (repo / "experiments").glob("*/check.sh"))[0]
         expect_refused("an existing experiment", repo, existing)
+        expect_refused("a destination that the policy does not define", repo, name,
+                       ["model-kernel", "bogus-destination"], "a scope")
+        # The destinations are read from the table of the policy: every destination that
+        # governance/units.json uses is one of them.
+        used = {d for u in json.loads(units_before)["units"] for d in u["destinations"]}
+        if not used or not used <= policy_destinations(repo):
+            failures.append(f"units.json uses the destinations {sorted(used)}, the policy "
+                            f"defines {sorted(policy_destinations(repo))}")
+        policy = repo / "docs" / "placement-policy.md"
+        policy.rename(policy.with_name("moved.md"))
+        expect_refused("a destination when the policy cannot be read", repo, name,
+                       ["model-kernel"], "a scope")
+        policy.with_name("moved.md").rename(policy)
+        # A failure while the files are written leaves nothing: neither a directory with
+        # some of the files nor a changed units.json.
+        global FILES
+        files = FILES
+        FILES = FILES[:3] + (("no-such-directory/file", ""),) + FILES[3:]
+        try:
+            expect_refused("a file that cannot be written", repo, name, ["model-kernel"],
+                           "a scope", error=OSError)
+        finally:
+            FILES = files
 
         create(repo, name, ["model-kernel", "retain"], "a scope")
         d = repo / "experiments" / name
@@ -366,15 +438,57 @@ def self_test(root):
                             f"no longer: {sorted(before - after)}")
         if any(re.match(rf"\S+ {name}:", line) for line in after):
             failures.append("the lint reports the new experiment")
-        table = subprocess.run([sys.executable, "-I", str(scripts / "lint-experiments.py"), str(repo)],
-                               capture_output=True, text=True).stdout
-        row = next((line for line in table.splitlines() if line.startswith(name + " ")), "")
-        if not re.search(r"\s2/2\s+4G\s+base$", row):
-            failures.append("the row of the lint's table does not end with 2/2 (both Lean runs "
-                            f"of the package under the bound), 4G, base: {row!r}")
+
+        # The memory bound, read from check.sh itself and not from the lint's table: every Lean
+        # run of the package and of the shared library is under the one bound of 4 GiB, and
+        # no theorem is allowed to trust the compiler.
+        check = (d / "check.sh").read_text(encoding="utf-8")
+        runs = [line for line in check.splitlines()
+                if re.search(r"\blake (build|env)\b", line)
+                and not re.match(r"\s*(#|step |\(cd \.\./\.\./std )", line)]
+        unbound = [line for line in runs if 'ulimit -v "$mem_kib" && ' not in line]
+        if len(runs) != 3 or unbound:
+            failures.append(f"check.sh has {len(runs)} Lean runs beside that of evident-std, "
+                            f"expected 3, all under the bound; not under it: {unbound}")
+        if re.findall(r"^mem\w*_kib=(\d+)$", check, re.M) != [str(4 * 1024 * 1024)]:
+            failures.append("check.sh does not set the one bound of 4 GiB (mem_kib=4194304)")
+        if "--native" in check:
+            failures.append("check.sh allows a theorem to trust the compiler (--native)")
+
+        # The search for native_decide reads every Lean file of the experiment, also a module
+        # directory and a Main.lean added later, and no build output.
+        search = re.findall(r"^if (grep .*native_decide.*); then$", check, re.M)
+
+        def found():
+            p = subprocess.run(["bash", "-c", search[0]], cwd=d, capture_output=True, text=True)
+            return p.returncode, p.stdout
+
+        if len(search) != 1:
+            failures.append(f"check.sh has {len(search)} searches for native_decide")
+        else:
+            if found()[0] != 1:
+                failures.append(f"the search for native_decide finds one as created: {found()}")
+            (d / ".lake" / "build").mkdir(parents=True)
+            (d / ".lake" / "build" / "Old.lean").write_text("by native_decide\n")
+            if found()[0] != 1:
+                failures.append("the search for native_decide reads .lake")
+            shutil.rmtree(d / ".lake")
+            (d / lib).mkdir()
+            for added in (d / lib / "Sub.lean", d / "Main.lean", d / f"{lib}.lean"):
+                saved = added.read_text(encoding="utf-8") if added.exists() else None
+                added.write_text((saved or "") + "example : 1 = 1 := by native_decide\n",
+                                 encoding="utf-8")
+                code, out = found()
+                if code != 0 or added.name not in out:
+                    failures.append("the search for native_decide does not find one in "
+                                    f"{added.relative_to(d)} (exit code {code})")
+                if saved is None:
+                    added.unlink()
+                else:
+                    added.write_text(saved, encoding="utf-8")
+            (d / lib).rmdir()
 
         # The count of the shared check equals the number of `#print axioms` lines.
-        check = (d / "check.sh").read_text(encoding="utf-8")
         counts = re.findall(r"check-axioms\.py check --count (\d+)", check)
         printed = re.findall(r"^#print axioms \S+$", (d / "Axioms.lean").read_text(encoding="utf-8"), re.M)
         if counts != [str(len(printed))] or not printed:
@@ -442,7 +556,7 @@ def main(argv):
         return self_test(args.root)
     try:
         lines = create(args.root, args.name, args.destination, args.scope)
-    except Refused as refused:
+    except (Refused, OSError) as refused:
         print(f"new-experiment.py: {refused}", file=sys.stderr)
         return 1
     print("\n".join(lines))
