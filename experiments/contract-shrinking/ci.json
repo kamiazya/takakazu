@@ -1,0 +1,5 @@
+{
+  "timeout-minutes": 30,
+  "lake-dependencies": ["bounded-u32", "contract-vacuity"],
+  "tools": ["naga-cli", "rust-toolchain"]
+}

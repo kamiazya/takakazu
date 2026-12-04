@@ -1,0 +1,11 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+model_matches_python	on {python.count} vector lines, {python.mismatches} mismatches
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+cpu_matches_model	with rustc {rustc} on {host}
+cpu_matches_model	equal the vectors on the {cpu.vectors} vector lines ({cpu.vectors.mismatches} mismatches)
+cpu_mutants	compiled with rustc {rustc} on {host}
+cpu_mutants	each of the {mutants.count} mutated copies makes the harness fail
+identity_checked	with rustc {rustc} on {host}
+identity_checked	each of the {identity.reports} reports that the harness prints
