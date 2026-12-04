@@ -429,6 +429,9 @@ def lint(root, allowed):
         for file in USED_FILES:
             if (d / file).is_file() and not has(lines, r"(^|[\s\"'/=])" + re.escape(file) + r"\b"):
                 report("E-file-unused", name, f"{file} exists but no line of check.sh names it")
+        if (d / "tested-claims.txt").is_file() and not row["claims"]:
+            report("E-claims-verify", name, "tested-claims.txt exists but check.sh never "
+                                            "verifies the manifests against it (tested-claims.py verify)")
         if row["claims"] and not row["teeth"]:
             report("E-claims-teeth", name, "tested-claims.py verify runs without its negative "
                                            "control (tested-claims.py teeth)")
@@ -818,7 +821,10 @@ CASES = [
     ("tested-claims.txt not named", [
         sh('python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json\n', ""),
         sh('python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json c a b\n', "")],
-     ["E-file-unused"], "tested-claims.txt"),
+     ["E-claims-verify", "E-file-unused"], "tested-claims.txt"),
+    ("the negative control of the tested claims without their verification", [
+        sh('python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json\n', "")],
+     ["E-claims-verify"], "tested-claims.py verify"),
     *[(f"{file} not named", [(file, None, "x\n")], ["E-file-unused"], file)
       for file in ("cost.json", "check_vectors.py", "vectors_cpu.rs", "generate-crate.sh", "mutants.py")],
     ("naga not looked for", [sh(SELF, ""), sh(RUST, "")], ["W-tools"], "runs naga"),
