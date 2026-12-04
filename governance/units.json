@@ -472,6 +472,14 @@
    "scope": "values with evidence over u32 words (non-zero, below a bound) and binary32 values (finite, positive): introduction, propagation and conversion rules, real against rounded positivity, a model of programs with run-time checks and their erasure, and an index kernel with generated Rust and WESL with every check, with the boundary checks only and with none, Lean v4.19.0"
   },
   {
+   "unit": "complex-pairs/package",
+   "experiment": "complex-pairs",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "complex numbers as pairs of scalars over a scalar interface: sum, product, the textbook division and Smith's division read in mathlib's ℂ over exact real scalars, error bounds for the sum and the product in binary32, controls for the divisions, and generated Rust and WESL functions for each component, Lean v4.19.0"
+  },
+  {
    "unit": "affine-forms/package",
    "experiment": "affine-forms",
    "destinations": [
