@@ -16,6 +16,12 @@ reads those files (it runs nothing and writes nothing) and prints:
    experiments have and this one lacks, which may be intended; `X-stale` is an entry of
    ALLOWED that excuses nothing.
 
+It also reads the Lean sources of each experiment and of the shared packages (Evidentc,
+std, governance), without comments and string literals, for what the axioms step cannot
+see because it only prints the theorems of Axioms.lean: a declared axiom, `sorry`, a proof
+that the kernel is told to skip, and, in an experiment whose check.sh names no theorem
+with --native, native evaluation (native_decide, decide +native, bv_decide).
+
 Exit codes: 0 when the report was printed, whatever it lists; with `--strict`, 1 when it
 lists a finding whose code starts with `E` (other codes never fail). 1 when an input cannot
 be read or is malformed (no experiments/*/check.sh, bytes that are not UTF-8, a ci.json,
@@ -36,13 +42,32 @@ reported. Known cases: a memory bound is recognised on the same line, on the lin
 it, or as an earlier line that starts with `ulimit -v`, not when a function or a wrapper
 script sets it; a tool is recognised as run only when its name is followed by a space; a
 step that is commented out counts as absent, and text inside a here-document counts as
-code; the axioms step is recognised as a line that runs `lake env lean Axioms.lean` and a
-call `check-axioms.py check` with its options written out (lines joined at a final `\\`),
-and that the output of the first reaches the second is not checked. The fix for such a report is an entry in ALLOWED below, with the reason, not a change
-to the experiment.
+code, except that a `set` or an `exit` line there is not read as one of check.sh (a
+here-document is recognised by `<<WORD` or `<<-WORD`, quoted or not, and a later line that
+is WORD alone); the axioms step is recognised as a line that runs `lake env lean
+Axioms.lean` and a call `check-axioms.py check` with its options written out (lines joined
+at a final `\\`), and that the output of the first reaches the second is not checked; that
+the result of the call stops check.sh is checked only as far as these show it: the `set`
+lines that are not indented and start the line (`-e` in a group of letters, `-o errexit`;
+a `#!` line with `-e` does not count, because CI runs `bash check.sh`), a `||` on the line
+of the call, after which only `exit <1 to 255>` or `{ echo ...; exit <1 to 255>; }` is
+taken to stop check.sh (a function that exits is reported), and a line `exit` or `exit 0`
+that is not indented. So a call inside `if false` or after an indented `exit 0` is not
+reported. `exit 0` as the last line is accepted where `set -e` is in effect, because a
+failure above it has then already ended check.sh; without `set -e` it turns the status of
+the line before it into success, and is reported. The theorems of Axioms.lean are its
+`#print axioms` lines outside comments; any other line than these and its imports is
+reported. In the Lean sources, strings are read as `"..."` with `\\` escapes and the
+character literals `'"'` and `'\\"'` are skipped; a raw string (`r"..."`, `r#"..."#`) that
+holds a quote or ends with a backslash, and a string inside the braces of `s!"...{...}"`,
+are not read as Lean reads them, so a word in a string after one can be reported and a word
+in code after one can be missed. The fix for a report on text that is as intended (also a
+source that is a negative control) is an entry in ALLOWED below, with the reason, not a
+change to the experiment.
 """
 
 import json
+import os
 import re
 import sys
 import tempfile
@@ -71,6 +96,8 @@ SHARED = r"check-axioms\.py[\"']? check\b"
 OWN_AXIOM_CHECKS = (r"grep -q '?sorryAx", r"^allowed='", r"sed -n 's/\.\*depends on axioms",
                     r"grep -c (-e )?'depends on axioms")
 NATIVE_AXIOM = "Lean.ofReduceBool"
+# scripts/tested-claims.py as a word of a command: through the variable `tc` or by its path.
+TESTED_CLAIMS = r"""("\$\{?tc\}?"|tested-claims\.py["']?)"""
 # The blocks of the table: (column, pattern on the code lines of check.sh, the usual text).
 BLOCKS = [
     ("strict", r"^set -euo pipefail" + END, "set -euo pipefail"),
@@ -88,14 +115,14 @@ BLOCKS = [
     ("axioms", r"lake env lean (\S*/)?Axioms\.lean", None),
     ("shared", SHARED, None),
     ("count", r"--count \S", None),
-    ("native", r"--native \S", None),
+    ("native", r"--native[ =]\S", None),
     ("named", r"theorems named by proven claims", None),
     ("selftest", r'"\$checker" self-test', None),
     ("rust", r'"\$checker" rust ', None),
     ("wgsl", r'"\$checker" wgsl ', None),
     ("shift32", r'"\$checker" (rust|wgsl)-shift32 ', None),
-    ("claims", r'"\$tc" verify ', None),
-    ("teeth", r'"\$tc" teeth ', None),
+    ("claims", TESTED_CLAIMS + r"\s+verify\s", None),
+    ("teeth", TESTED_CLAIMS + r"\s+teeth\s", None),
     ("cost", r"cost-check\.py", None),
     ("vecpy", r"python3 check_vectors\.py", None),
     ("veccpu", r"vectors_cpu\.rs", None),
@@ -109,6 +136,28 @@ BASE_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 # Files that, when present, a line of check.sh must name (E-file-unused).
 USED_FILES = ("tested-claims.txt", "cost.json", "check_vectors.py", "vectors_cpu.rs",
               "generate-crate.sh", "mutants.py")
+# What the Lean sources must not have, outside comments and strings: (code, pattern, what).
+SOURCE_CHECKS = [
+    ("E-source-axiom", r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|unsafe|noncomputable)\s+)*axiom\s",
+     "declares an axiom, which a theorem outside Axioms.lean can use unseen"),
+    ("E-source-sorry", r"\bsorry(?:Ax)?\b",
+     "has `sorry`, which Lean accepts with a warning: a theorem outside Axioms.lean can be unproven"),
+    ("E-source-unchecked", r"debug\.skipKernelTC",
+     "sets debug.skipKernelTC, with which the kernel does not check a proof and no axiom shows it"),
+]
+NATIVE_USE = r"\bnative_decide\b|\bbv_decide\b|\bdecide\s*\+native\b|\bofReduceBool\b|\btrustCompiler\b"
+# A word that every match of SOURCE_CHECKS and NATIVE_USE holds: only lines with one are read.
+SOURCE_WORD = re.compile(r"axiom|sorry|skipKernelTC|native|bv_decide|ofReduceBool|trustCompiler")
+# Where lean_code stops: a comment, a string, or a character literal of a quote (`'"'`,
+# `'\"'`; not after a letter, digit or `'`, where the `'` ends a name such as a').
+LEAN_TOKEN = re.compile(r"""/-|--|"|(?<![\w'!?])'\\?"'""")
+LEAN_COMMENT_EDGE = re.compile(r"/-|-/")
+LEAN_STRING_REST = re.compile(r'(?:[^"\\]|\\.)*"?', re.S)
+# After the `||` that follows the shared check: what ends check.sh with a failure.
+EXIT_FAILURE = r"exit (?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-5])"
+STOPS = re.compile(r"\s*(?:%s|\{\s*(?:(?:echo|printf)\b(?:[^;&|]|>&\d)*;\s*)*%s\s*;\s*\})%s"
+                   % (EXIT_FAILURE, EXIT_FAILURE, END))
+HEREDOC = re.compile(r"""(?<!<)<<(-?)\s*(?:\\?([A-Za-z_]\w*)|'([A-Za-z_]\w*)'|"([A-Za-z_]\w*)")""")
 HOW_TO_ALLOW = ("An intended difference is recorded in ALLOWED of scripts/lint-experiments.py: "
                 '("<code>", "<experiment>"): "<the reason>".')
 
@@ -140,6 +189,107 @@ def read_json(path, kind):
 def has(lines, pattern):
     rx = re.compile(pattern)
     return any(rx.search(line) for line in lines)
+
+
+def lean_code(text):
+    """Lean source without its comments (`--` to the end of the line, `/- ... -/`, which
+    nest) and with every string literal emptied. The line breaks stay."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        token = LEAN_TOKEN.search(text, i)
+        if not token:
+            out.append(text[i:])
+            break
+        out.append(text[i:token.start()])
+        i = token.end()
+        if token.group() == "--":
+            i = text.find("\n", i)
+            if i < 0:
+                break
+        elif token.group() == "/-":
+            depth, start = 1, i
+            while depth:
+                edge = LEAN_COMMENT_EDGE.search(text, i)
+                if not edge:
+                    i = n
+                    break
+                depth += 1 if edge.group() == "/-" else -1
+                i = edge.end()
+            out.append("\n" * text.count("\n", start, i))
+        elif token.group() == '"':
+            start, i = i, LEAN_STRING_REST.match(text, i).end()
+            out.append("\n" * text.count("\n", start, i) + '""')
+        else:
+            out.append("' '")
+    return "".join(out)
+
+
+def here_document_lines(lines):
+    """For each line of a shell script, whether it is text of a here-document (or the line
+    that ends one). `<<` with no line that ends it starts none."""
+    inside, i = [False] * len(lines), 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        if line.lstrip().startswith("#"):
+            continue
+        for opener in HEREDOC.finditer(line):
+            word = opener.group(2) or opener.group(3) or opener.group(4)
+            last = next((k for k in range(i, len(lines))
+                         if (lines[k].lstrip("\t") if opener.group(1) else lines[k]) == word), None)
+            if last is None:
+                break
+            inside[i:last + 1] = [True] * (last + 1 - i)
+            i = last + 1
+    return inside
+
+
+def errexit_switch(line):
+    """True or False when the line is a `set` that turns `-e` on or off (`set -e`, `set -Eeuo
+    pipefail`, `set -o errexit`, `set +e`, `set +o errexit`), None for any other line."""
+    switch = None
+    if re.match(r"set\s", line):
+        words = [word.rstrip(";") for word in line.split()[1:]]
+        while words and re.fullmatch(r"[-+][A-Za-z]+", words[0]):
+            flags = words.pop(0)
+            if "e" in flags[1:]:
+                switch = flags[0] == "-"
+            if flags.endswith("o") and words and words.pop(0) == "errexit":
+                switch = flags[0] == "-"
+    return switch
+
+
+def lean_sources(directory):
+    """The .lean files under `directory`, as (path, code without comments and strings), not
+    those of directories whose name starts with a dot (.lake) and not those of out/."""
+    found = []
+    for folder, subdirs, files in os.walk(directory):
+        subdirs[:] = sorted(s for s in subdirs if not s.startswith(".") and s != "out")
+        found += [Path(folder) / f for f in sorted(files) if f.endswith(".lean")]
+    return [(path, lean_code(read(path))) for path in found]
+
+
+def source_findings(root, sources, native_named):
+    """(code, message) for the lines of `sources` that SOURCE_CHECKS forbid and, unless
+    check.sh names theorems with --native, for those that use native evaluation."""
+    checks = list(SOURCE_CHECKS)
+    if native_named is False:
+        checks.append(("E-source-native", NATIVE_USE,
+                       f"uses native evaluation, which trusts {NATIVE_AXIOM}, but check.sh names "
+                       "no theorem with --native: a theorem outside Axioms.lean can trust the compiler"))
+    found = []
+    for path, code in sources:
+        if not SOURCE_WORD.search(code):
+            continue
+        for number, line in enumerate(code.splitlines(), 1):
+            if not SOURCE_WORD.search(line):
+                continue
+            for finding, pattern, what in checks:
+                match = re.search(pattern, line)
+                if match:
+                    found.append((finding, f"{path.relative_to(root)}:{number}: "
+                                           f"{' '.join(match.group(0).split())}: {what}"))
+    return found
 
 
 def lakefile_facts(path):
@@ -187,6 +337,15 @@ def lint(root, allowed):
         for extra in sorted({u["experiment"] for u in units}):
             if not (exp_dir / extra).is_dir():
                 report("E-unit", extra, "governance/units.json names an experiment with no directory")
+
+    # The shared packages, under the name of their directory; the root's own .lean files
+    # (Evidentc.lean) with Evidentc. Whether they may use native evaluation is not decided here.
+    for shared in ("Evidentc", "std", "governance"):
+        sources = lean_sources(root / shared) if (root / shared).is_dir() else []
+        if shared == "Evidentc":
+            sources += [(p, lean_code(read(p))) for p in sorted(root.glob("*.lean"))]
+        for code, message in source_findings(root, sources, None):
+            report(code, shared, message)
 
     lakefiles = {name: lakefile_facts(exp_dir / name / "lakefile.toml") for name in names
                  if (exp_dir / name / "lakefile.toml").is_file()}
@@ -240,6 +399,18 @@ def lint(root, allowed):
         limits = sorted(set(re.findall(r"^mem\w*_kib=(\d+)", code, re.M)), key=int)
         row["_limits"] = ",".join(f"{int(v) // 1048576}G" for v in limits) or "-"
 
+        # Whether `set -e` is in effect, line by line (the last `set` line that is not
+        # indented decides), and the calls of the shared check where it is not.
+        raw = text.splitlines()
+        in_heredoc = here_document_lines(raw)
+        errexit, unstopped = None, []
+        for line, quoted in zip(raw, in_heredoc):
+            switch = None if quoted else errexit_switch(line)
+            if switch is not None:
+                errexit = switch
+            elif re.search(SHARED, line) and not line.lstrip().startswith("#") and not errexit:
+                unstopped.append("after `set +e`" if errexit is False else "before any `set -e`")
+
         # Axioms.
         row["_allowed"] = "-"
         axioms_file = d / "Axioms.lean"
@@ -249,7 +420,19 @@ def lint(root, allowed):
             report("E-axioms-unused", name, "Axioms.lean exists but check.sh never runs it "
                                             "(`lake env lean Axioms.lean`)")
         else:
-            listed = re.findall(r"^#print axioms (\S+)", read(axioms_file), re.M)
+            source = lean_code(read(axioms_file))
+            listed = re.findall(r"^[ \t]*#print axioms (\S+)", source, re.M)
+            # Axioms.lean only imports and prints: a theorem that it declared itself, or an
+            # option that it set, would stand between the report and the package's theorems.
+            for number, line in enumerate(source.splitlines(), 1):
+                if line.strip() and not re.fullmatch(r"\s*(import \S+|#print axioms \S+)\s*", line):
+                    report("E-axioms-file", name, "Axioms.lean has a line that is neither an "
+                           f"import nor `#print axioms <theorem>`: line {number}: {line.strip()}")
+            for theorem in sorted(set(listed)):
+                if listed.count(theorem) > 1:
+                    report("E-axioms-twice", name, f"Axioms.lean prints {theorem} "
+                           f"{listed.count(theorem)} times, which meets --count in the place "
+                           "of another theorem")
             # The calls of the shared check, each with its options on one line.
             calls = re.findall(SHARED + r"([^\n]*)", code.replace("\\\n", " "))
             if not calls and any(has(lines, pattern) for pattern in OWN_AXIOM_CHECKS):
@@ -260,14 +443,25 @@ def lint(root, allowed):
                 report("E-axioms-step", name, "check.sh runs Axioms.lean but never passes its "
                        "output to the shared check (`python3 -I ../../scripts/check-axioms.py "
                        "check --count <n>`)")
+            # The result of the shared check must stop check.sh: `set -e` in effect at the
+            # call, and after it no `||` with a command that lets check.sh go on.
+            for where in unstopped:
+                report("E-axioms-ignored", name, f"the shared check runs {where}, so check.sh "
+                                                 "goes on when it fails")
             for options in calls:
+                if "||" in options and not STOPS.fullmatch(options.split("||", 1)[1]):
+                    report("E-axioms-ignored", name, "the shared check is followed by a "
+                           "command after `||` that is not seen to end check.sh with a failure "
+                           "(`|| exit 1` and `|| { echo ...; exit 1; }` are), so check.sh goes "
+                           "on when it fails")
                 # --count: one report for each `#print axioms` line.
                 counts = re.findall(r"--count[ =](\S+)", options)
                 if not counts:
                     report("E-axioms-count", name, "the shared check runs without --count, so "
                            "a missing axiom report is not noticed")
                 for count in counts:
-                    if count != str(len(listed)):
+                    # The number, also quoted or before the `)` or `;` that ends the command.
+                    if count.rstrip(");").strip("\"'") != str(len(listed)):
                         report("E-axioms-count", name, "the number of axiom reports: check.sh "
                                f"expects --count {count}, Axioms.lean has {len(listed)} "
                                "`#print axioms` lines")
@@ -278,11 +472,18 @@ def lint(root, allowed):
                         report("E-axioms-native", name, f"--native {theorem} names no theorem "
                                "that Axioms.lean prints (`#print axioms`), so it excuses nothing")
                 allow = re.search(r"--allowed[ =](\S+)", options)
-                given = set(allow.group(1).strip("\"'").split(",")) - {""} if allow else BASE_AXIOMS
+                # The names, also quoted or before the `)` or `;` that ends the command.
+                given = (set(allow.group(1).rstrip(");").strip("\"'").split(",")) - {""} if allow
+                         else BASE_AXIOMS)
                 extra = sorted(given - BASE_AXIOMS)
                 row["_allowed"] = ("exact" if re.search(r"--exact\b", options) else
                                    "+" + ",".join(extra) if extra else "base") + (
                                        f" native:{len(natives)}" if natives else "")
+                others = [a for a in extra if a != NATIVE_AXIOM]
+                if others:
+                    report("E-axioms-allowed", name, "--allowed has more than Lean's three "
+                           f"standard axioms: {', '.join(others)}. Every theorem may then "
+                           "depend on it")
                 if NATIVE_AXIOM in extra:
                     report("E-axioms-reduce", name, f"--allowed has {NATIVE_AXIOM}, which "
                            "allows it for every theorem: name the theorems that may trust "
@@ -292,9 +493,30 @@ def lint(root, allowed):
                            "the sources for native_decide as other experiments do (a theorem "
                            "outside Axioms.lean could use it)")
 
+        for finding, message in source_findings(d, lean_sources(d), row["native"]):
+            report(finding, name, message)
+
+        # A line `exit` or `exit 0` that is not indented ends check.sh with success before the
+        # steps below it. As the last line it skips nothing; `exit 0` there still turns a
+        # failure of the line before it into success unless `set -e` has ended check.sh at it.
+        last = max((number for number, line in enumerate(raw, 1) if not in_heredoc[number - 1]
+                    and line.strip() and not line.strip().startswith("#")), default=0)
+        for number, line in enumerate(raw, 1):
+            ends = None if in_heredoc[number - 1] else re.fullmatch(r"exit( 0)?" + END, line)
+            if ends and number != last:
+                report("E-exit", name, f"check.sh line {number} is `{line}`, not inside a "
+                                       "condition: the steps below it never run")
+            elif ends and ends.group(1) and not errexit:
+                report("E-exit", name, f"check.sh line {number}, the last, is `{line}` with no "
+                       "`set -e` in effect: check.sh ends with success whatever the line "
+                       "before it returned")
+
         for file in USED_FILES:
             if (d / file).is_file() and not has(lines, r"(^|[\s\"'/=])" + re.escape(file) + r"\b"):
                 report("E-file-unused", name, f"{file} exists but no line of check.sh names it")
+        if (d / "tested-claims.txt").is_file() and not row["claims"]:
+            report("E-claims-verify", name, "tested-claims.txt exists but check.sh never "
+                                            "verifies the manifests against it (tested-claims.py verify)")
         if row["claims"] and not row["teeth"]:
             report("E-claims-teeth", name, "tested-claims.py verify runs without its negative "
                                            "control (tested-claims.py teeth)")
@@ -530,6 +752,10 @@ OWN = ('if echo "$axioms" | grep -q sorryAx; then exit 1; fi\n'
        "if [ \"$(echo \"$axioms\" | grep -c -e 'depends on axioms' -e 'does not depend on any "
        "axioms')\" -ne 2 ]; then exit 1; fi\n")
 NODECIDE = 'if grep -rn "native_decide" @Name@; then exit 1; fi\n'
+VERIFY = 'python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json\n'
+TEETH = 'python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json c a b\n'
+FINAL = 'echo "All @name@ checks passed."\n'
+STANDARD = "propext,Classical.choice,Quot.sound"
 LIB = "[[lean_lib]]"
 REQUIRE = '[[require]]\nname = "%s"\npath = %s\n\n'
 MATHLIB = '[[require]]\nname = "mathlib"\ngit = "https://example.invalid/m"\nrev = "%s"\n\n' + LIB
@@ -558,11 +784,59 @@ CASES = [
      [], None),
     ("--exact with fewer axioms", [sh("check --count 2", "check --allowed propext,Quot.sound --exact --count 2")],
      [], None),
+    ("Axioms.lean with comments and blank lines", [
+        ("Axioms.lean", "import @Name@\n", "/- The theorems. -/\nimport @Name@\n\n-- First.\n")], [], None),
+    ("set +e around another command, and set -e again", [sh(RUN, "set +e\nfalse\nrc=$?\nset -e\n" + RUN)], [], None),
+    ("set +e inside a function", [sh(RUN, "fails() {\n  set +e\n  \"$@\"\n}\n" + RUN)], [], None),
     ("the shared check called through a variable", [
         sh("python3 -I ../../scripts/check-axioms.py check", 'python3 -I "$root/scripts/check-axioms.py" check')],
      [], None),
+    ("--count with a quoted number", [sh("--count 2", '--count "2"')], [], None),
+    ("--count=2", [sh("--count 2", "--count=2")], [], None),
+    ("--count as the last word of a command substitution", [
+        sh(CHECK, 'res=$(python3 -I ../../scripts/check-axioms.py check <<<"$axioms" --count 2)\n')], [], None),
+    ("--count as the last word before `; then`", [
+        sh(CHECK, 'if ! python3 -I ../../scripts/check-axioms.py check <<<"$axioms" --count 2; then exit 1; fi\n')],
+     [], None),
+    ("a theorem in a block comment of Axioms.lean is not counted", [
+        ("Axioms.lean", "#print axioms @Name@.b\n", "#print axioms @Name@.b\n/- not yet proven:\n#print axioms @Name@.c\n-/\n")],
+     [], None),
+    ("an indented #print axioms is counted", [
+        ("Axioms.lean", "#print axioms @Name@.b\n", "  #print axioms @Name@.b\n")], [], None),
+    ("the shared check followed by `|| exit 1`", [sh(CHECK, CHECK.replace("\n", " || exit 1\n"))], [], None),
+    ("the shared check followed by `|| { echo ...; exit 1; }`", [
+        sh(CHECK, CHECK.replace("\n", ' || { echo "the axioms differ" >&2; exit 1; }\n'))], [], None),
+    ("the shared check followed by `|| exit 3`, on continued lines", [
+        sh(CHECK, NATIVE.replace('<<<"$axioms"', '<<<"$axioms" || \\\n  exit 3  # stop')), sh(NODECIDE, "")], [], None),
+    ("exit 0 as the last line", [sh(FINAL, FINAL + "exit 0\n")], [], None),
+    ("exit 0 as the last line, before a comment and a blank line", [sh(FINAL, FINAL + "exit 0  # done\n\n# The end.\n")],
+     [], None),
+    ("exit as the last line", [sh(FINAL, FINAL + "exit\n")], [], None),
+    ("--allowed as the last word before `; then`", [
+        sh(CHECK, f'if ! python3 -I ../../scripts/check-axioms.py check --count 2 <<<"$axioms" --allowed {STANDARD}; then exit 1; fi\n')],
+     [], None),
+    ("--allowed as the last word of a command substitution", [
+        sh(CHECK, f'res=$(python3 -I ../../scripts/check-axioms.py check --count 2 <<<"$axioms" --allowed {STANDARD})\n')],
+     [], None),
+    ("set +e and exit 0 in a here-document", [
+        sh(RUN, "cat > out/helper.sh <<'EOF'\nset +e\nexit 0\nEOF\ncat > out/other.sh <<-\"END\"\n\texit 0\n"
+                "exit\nset +e\n\tEND\n" + RUN)], [], None),
+    ("tested-claims.py called by its path", [
+        sh(VERIFY, VERIFY.replace('"$tc"', "../../scripts/tested-claims.py")),
+        sh(TEETH, TEETH.replace('"$tc"', "../../scripts/tested-claims.py"))], [], None),
+    ("tested-claims.py called through ${tc}", [
+        sh(VERIFY, VERIFY.replace('"$tc"', '"${tc}"')), sh(TEETH, TEETH.replace('"$tc" ', '"${tc}"  '))], [], None),
+    ("a proof by bv_decide, and theorems named by --native=", [
+        ("Model.lean", None, "theorem @Name@.a : 2 ^ 10 = 1024 := by bv_decide\n"),
+        sh(CHECK, NATIVE.replace("--native ", "--native=")), sh(NODECIDE, "")], [], None),
     # The blocks that every check.sh has.
-    ("no set", [sh("set -euo pipefail\n", "")], ["W-block"], "no line `set -euo pipefail`"),
+    ("set -Eeuo pipefail", [sh("set -euo pipefail\n", "set -Eeuo pipefail\n")], ["W-block"], "no line `set -euo pipefail`"),
+    ("set -o errexit", [sh("set -euo pipefail\n", "set -o errexit -o nounset -o pipefail\n")], ["W-block"],
+     "no line `set -euo pipefail`"),
+    ("set -uo errexit", [sh("set -euo pipefail\n", "set -uo errexit\n")], ["W-block"], "no line `set -euo pipefail`"),
+    ("set -Euo pipefail, without e", [sh("set -euo pipefail\n", "set -Euo pipefail\n")],
+     ["E-axioms-ignored", "W-block"], "before any `set -e`"),
+    ("no set", [sh("set -euo pipefail\n", "")], ["E-axioms-ignored", "W-block"], "no line `set -euo pipefail`"),
     ("no usage", [sh('  *) echo "usage: check.sh" >&2; exit 2 ;;\n', "")], ["W-block"], "usage: check.sh"),
     ("no cd", [sh('cd "$(dirname "$0")"\n', "")], ["W-block"], 'cd "$(dirname "$0")"'),
     ("no elan", [sh('  export PATH="$HOME/.elan/bin:$PATH"\n', "")], ["W-block"], ".elan/bin"),
@@ -603,6 +877,56 @@ CASES = [
     ("the reports checked with grep, not the shared check", [sh(CHECK, OWN)], ["E-axioms-own"],
      "its own grep or sed"),
     ("only a sorryAx grep", [sh(CHECK, OWN.split("\n")[0] + "\n")], ["E-axioms-own"], "its own grep or sed"),
+    ("only a list of allowed axioms", [sh(CHECK, OWN.split("\n")[1] + "\n")], ["E-axioms-own"], "its own grep or sed"),
+    ("only a sed over the reports", [sh(CHECK, "echo \"$axioms\" | sed -n 's/.*depends on axioms: \\[\\(.*\\)\\]/\\1/p'\n")],
+     ["E-axioms-own"], "its own grep or sed"),
+    ("a commented-out theorem of Axioms.lean still expected by --count", [
+        ("Axioms.lean", "#print axioms @Name@.b\n", "-- #print axioms @Name@.b\n")],
+     ["E-axioms-count"], "Axioms.lean has 1"),
+    ("a theorem printed twice in the place of another", [
+        ("Axioms.lean", "#print axioms @Name@.b\n", "#print axioms @Name@.a\n")],
+     ["E-axioms-twice"], "prints Bad.a 2 times"),
+    ("Axioms.lean declares the theorem that it prints", [
+        ("Axioms.lean", "#print axioms @Name@.b\n", "theorem @Name@.b' : True := trivial\n#print axioms @Name@.b'\n")],
+     ["E-axioms-file"], "line 3: theorem Bad.b' : True := trivial"),
+    ("Axioms.lean sets an option", [
+        ("Axioms.lean", "import @Name@\n", "import @Name@\nset_option maxRecDepth 9 in\n")],
+     ["E-axioms-file"], "line 2: set_option"),
+    ("the result of the shared check discarded", [sh(CHECK, CHECK.replace("\n", " || true\n"))],
+     ["E-axioms-ignored"], "after `||`"),
+    ("the result of the shared check discarded, on continued lines", [
+        sh(CHECK, NATIVE.replace('<<<"$axioms"', '<<<"$axioms" ||\n  echo "axioms differ"')), sh(NODECIDE, "")],
+     ["E-axioms-ignored"], "after `||`"),
+    ("the shared check after set +e", [sh(RUN, "set +e\n" + RUN)], ["E-axioms-ignored"], "set +e"),
+    ("the shared check followed by `|| exit 0`", [sh(CHECK, CHECK.replace("\n", " || exit 0\n"))],
+     ["E-axioms-ignored"], "after `||`"),
+    ("the shared check followed by `|| { echo ...; exit 0; }`", [
+        sh(CHECK, CHECK.replace("\n", ' || { echo "the axioms differ"; exit 0; }\n'))], ["E-axioms-ignored"], "after `||`"),
+    ("the shared check followed by `|| { exit 0; exit 1; }`", [
+        sh(CHECK, CHECK.replace("\n", " || { exit 0; exit 1; }\n"))], ["E-axioms-ignored"], "after `||`"),
+    ("the shared check followed by `|| { exit 1; } || true`", [
+        sh(CHECK, CHECK.replace("\n", " || { exit 1; } || true\n"))], ["E-axioms-ignored"], "after `||`"),
+    ("the shared check followed by `|| exit 1 || true`", [
+        sh(CHECK, CHECK.replace("\n", " || exit 1 || true\n"))], ["E-axioms-ignored"], "after `||`"),
+    ("the shared check followed by `|| exit 256`", [sh(CHECK, CHECK.replace("\n", " || exit 256\n"))],
+     ["E-axioms-ignored"], "after `||`"),
+    ("the shared check followed by `|| fail`", [sh(CHECK, CHECK.replace("\n", ' || fail "the axioms differ"\n'))],
+     ["E-axioms-ignored"], "after `||`"),
+    ("the shared check after set +o errexit", [sh(RUN, "set +o errexit\n" + RUN)], ["E-axioms-ignored"], "set +e"),
+    ("the shared check after set +e, which follows a here-document", [
+        sh(RUN, "cat > out/helper.sh <<'EOF'\nset -e\nEOF\nset +e\n" + RUN)], ["E-axioms-ignored"], "set +e"),
+    ("the shared check after set +e, and a here-document with set -e", [
+        sh(RUN, "set +e\ncat > out/helper.sh <<'EOF'\nset -e\nEOF\n" + RUN)], ["E-axioms-ignored"], "set +e"),
+    ("exit 0 before the last step", [sh(RUN, "exit 0\n" + RUN)], ["E-exit"], "line 30"),
+    ("exit before the last step", [sh(RUN, "exit\n" + RUN)], ["E-exit"], "line 30"),
+    ("exit 0 after a here-document", [sh(RUN, "cat > out/helper.sh <<'EOF'\nexit 0\nEOF\nexit 0\n" + RUN)],
+     ["E-exit"], "line 33"),
+    ("exit 0 after `<<` that starts no here-document", [sh(RUN, "shifted=$((1 << EOF))\nexit 0\n" + RUN)],
+     ["E-exit"], "line 31"),
+    ("exit 0 as the last line, without set -e", [sh("set -euo pipefail\n", ""), sh(FINAL, FINAL + "exit 0\n")],
+     ["E-axioms-ignored", "E-exit", "W-block"], "whatever the line before it returned"),
+    ("exit 0 as the last line, after set +e", [sh(FINAL, "set +e\n" + FINAL + "exit 0\n")],
+     ["E-exit"], "whatever the line before it returned"),
     ("Axioms.lean never run", [sh(RUN, "")], ["E-axioms-unused"], None),
     ("no Axioms.lean", [("Axioms.lean", None, None), sh(RUN, "")], ["W-axioms"], None),
     ("no native_decide check", [sh(NODECIDE, "")], ["W-nodecide"], None),
@@ -610,13 +934,63 @@ CASES = [
     ("ofReduceBool for every theorem", [
         sh("check --count 2", "check --allowed propext,Classical.choice,Quot.sound,Lean.ofReduceBool --count 2")],
      ["E-axioms-reduce"], "--allowed has Lean.ofReduceBool"),
+    ("an axiom of the experiment among the allowed ones", [
+        sh("check --count 2", "check --allowed propext,Classical.choice,Quot.sound,@Name@.assumed --count 2")],
+     ["E-axioms-allowed"], "Bad.assumed"),
+    ("an axiom of the experiment among the allowed ones, before `; then`", [
+        sh(CHECK, 'if ! python3 -I ../../scripts/check-axioms.py check --count 2 <<<"$axioms" '
+                  f"--allowed {STANDARD},@Name@.assumed; then exit 1; fi\n")],
+     ["E-axioms-allowed"], "Bad.assumed. Every"),
+    ("the allowed axioms not written out", [sh("check --count 2", 'check --allowed "$allowed" --count 2')],
+     ["E-axioms-allowed"], "$allowed"),
+    ("ofReduceBool for every theorem, written --allowed=", [
+        sh("check --count 2", "check --allowed=propext,Lean.ofReduceBool --count 2")],
+     ["E-axioms-reduce"], "--allowed has Lean.ofReduceBool"),
+    # The Lean sources.
+    ("an axiom declared in a source", [("Model.lean", None, "theorem @Name@.a : True := trivial\naxiom @Name@.assumed : False\n")],
+     ["E-source-axiom"], "Model.lean:2"),
+    ("a private axiom with an attribute, in a namespace", [
+        ("Bad/Model.lean", None, "namespace Bad\n  @[simp] private axiom assumed : False\nend Bad\n")],
+     ["E-source-axiom"], "Bad/Model.lean:2"),
+    ("a proof by sorry", [("Model.lean", None, "theorem @Name@.c : 1 + 1 = 2 := by sorry\n")],
+     ["E-source-sorry"], "Model.lean:1"),
+    ("a theorem that the kernel does not check", [
+        ("Model.lean", None, "set_option debug.skipKernelTC true in\ntheorem @Name@.c : True := trivial\n")],
+     ["E-source-unchecked"], "Model.lean:1"),
+    *[(f"a proof by {tactic} with no theorem named by --native",
+       [("Model.lean", None, f"theorem @Name@.c : 2 ^ 10 = 1024 := by\n  {tactic}\n")],
+       ["E-source-native"], f"Model.lean:2: {tactic}")
+      for tactic in ("native_decide", "decide +native", "bv_decide")],
+    ("a proof by bv_decide, and theorems named by --native", [
+        ("Model.lean", None, "theorem @Name@.a : 2 ^ 10 = 1024 := by bv_decide\n"), sh(CHECK, NATIVE)], [], None),
+    ("the words in comments, strings and longer names", [
+        ("Model.lean", None, "-- sorry: no axiom here, no native_decide\n/- axiom a : False\n/- bv_decide -/ sorry -/\n"
+                             "def note := \"axiom sorry native_decide\"\ntheorem @Name@.axiom_free : True := trivial\n"
+                             "theorem @Name@.sorry_free : True := trivial\n")], [], None),
+    ("the word in a string after a character literal of a quote", [
+        ("Model.lean", None, "def quote : Char := '\"'\ndef note := \"sorry\"\ndef escaped : Char := '\\\"'\n"
+                             "def other := \"sorry, an axiom\"\n")], [], None),
+    ("a proof by sorry after a character literal of a quote", [
+        ("Model.lean", None, "def quote : Char := '\"'\ntheorem @Name@.c : 1 = 2 := by sorry\ndef note := \"x\"\n")],
+     ["E-source-sorry"], "Model.lean:2"),
+    ("a proof by sorry after a name with a prime and a string", [
+        ("Model.lean", None, "def a' := 1\ndef f (n : Nat) (s : String) := s\ndef note := f a'\"'\"\n"
+                             "theorem @Name@.c : 1 = 2 := by sorry\n")],
+     ["E-source-sorry"], "Model.lean:4"),
+    ("a proof by sorry after a string that ends a line with a backslash", [
+        ("Model.lean", None, "def note := \"a \\\n  b\"\ntheorem @Name@.c : 1 = 2 := by sorry\n")],
+     ["E-source-sorry"], "Model.lean:3"),
+    ("an axiom in a fetched package", [(".lake/packages/dep/Dep.lean", None, "axiom Dep.assumed : False\n")], [], None),
     # Files and tools.
     ("no teeth", [sh('python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json c a b\n', "")],
      ["E-claims-teeth"], None),
     ("tested-claims.txt not named", [
         sh('python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json\n', ""),
         sh('python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json c a b\n', "")],
-     ["E-file-unused"], "tested-claims.txt"),
+     ["E-claims-verify", "E-file-unused"], "tested-claims.txt"),
+    ("the negative control of the tested claims without their verification", [
+        sh('python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json\n', "")],
+     ["E-claims-verify"], "tested-claims.py verify"),
     *[(f"{file} not named", [(file, None, "x\n")], ["E-file-unused"], file)
       for file in ("cost.json", "check_vectors.py", "vectors_cpu.rs", "generate-crate.sh", "mutants.py")],
     ("naga not looked for", [sh(SELF, ""), sh(RUST, "")], ["W-tools"], "runs naga"),
@@ -704,6 +1078,7 @@ def build(repo, bad_edits, units=("good", "mid", "bad")):
         d.mkdir(parents=True)
         for file, content in files.items():
             if content is not None:
+                (d / file).parent.mkdir(parents=True, exist_ok=True)
                 (d / file).write_text(content.replace("@name@", name).replace("@Name@", name.capitalize()))
 
 
@@ -732,7 +1107,7 @@ def self_test():
         # ALLOWED: an entry moves its finding to the intended ones with the reason, and an
         # entry that matches nothing is reported, also for an experiment that is gone.
         repo = tmp / "allowed"
-        build(repo, [sh(NODECIDE, ""), sh("set -euo pipefail\n", ""), ("README.md", None, None)],
+        build(repo, [sh(NODECIDE, ""), sh("trap on_exit EXIT\n", ""), ("README.md", None, None)],
               units=("good", "gone"))
         allowed = {("W-readme", "bad"): "the reason", ("W-nodecide", "bad"): "the reason",
                    ("W-block", "good"): "stale",
@@ -749,12 +1124,26 @@ def self_test():
         if listed != ["E-unit gone", "W-block bad", "X-stale gone", "X-stale good", "W-nodecide bad",
                       "W-readme bad"]:
             failures.append(f"ALLOWED: the report lists {listed}")
-        for text in ("experiments with a check.sh: 3", "strict 2/3", "nodecide 2/3", HOW_TO_ALLOW,
+        for text in ("experiments with a check.sh: 3", "trap 2/3", "nodecide 2/3", HOW_TO_ALLOW,
                      "findings: 4 (1 inconsistencies (E), 1 blocks or conventions that other "
                      "experiments have (W), 2 stale entries of ALLOWED (X)); intended: 2",
-                     "bad  . x x x x x x x x x . . x x x . . x x x . x x . . . . . x  2/2   4G     base"):
+                     "bad  x x x x . x x x x x . . x x x . . x x x . x x . . . . . x  2/2   4G     base"):
             if text not in report:
                 failures.append(f"ALLOWED: the report does not contain {text!r}")
+
+        # The shared packages: an axiom or a sorry in their sources, under the directory's name.
+        shared = tmp / "shared"
+        build(shared, [])
+        for path, content in (("Evidentc/Ir.lean", "axiom Evidentc.assumed : False\n"),
+                              ("std/EvidentStd/Law.lean", "theorem EvidentStd.law : 1 = 1 := by\n  sorry\n"),
+                              ("Evidentc.lean", "import Evidentc.Ir\n")):
+            (shared / path).parent.mkdir(parents=True, exist_ok=True)
+            (shared / path).write_text(content)
+        want = [("E-source-axiom", "Evidentc", "Evidentc/Ir.lean:1"), ("E-source-sorry", "std", "std/EvidentStd/Law.lean:2")]
+        _, findings, _ = lint(shared, {})
+        if [(c, n) for c, n, _ in findings] != [(c, n) for c, n, _ in want] or not all(
+                w[2] in f[2] for w, f in zip(want, findings)):
+            failures.append(f"shared packages: the findings are {findings}, expected {want}")
 
         # The command line: exit codes, --strict, and one line per unreadable input.
         out, err = Sink(), Sink()
