@@ -266,7 +266,13 @@ python3 "$tc" set "$rec" control.edge "agrees"
 
 if [ "$exhaustive" = 1 ]; then
   step "the binary32 program against the reference on the sample and every input of the binade [1, 2)"
-  lake exe generate compare --sweep > out/compare_sweep.txt
+  # Without MALLOC_ARENA_MAX=2, which is set above for the memory bounds of the Lean builds: no
+  # bound applies to this step, and its tasks allocate big integers on every core, which two
+  # arenas make them wait for. Measured twice each, alternately, on a 4-core x86_64 Linux
+  # machine shared with other builds: 787 s and 1062 s of wall time with the variable (199 s
+  # and 657 s of system time), 397 s and 309 s without it (8 s and 4 s); the same output, and a
+  # peak resident memory of 160 to 166 MiB, either way.
+  env -u MALLOC_ARENA_MAX lake exe generate compare --sweep > out/compare_sweep.txt
   tail -n 6 out/compare_sweep.txt
   summary out/compare_sweep.txt sweep
 fi

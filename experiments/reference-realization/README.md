@@ -59,8 +59,8 @@ Some plausible mistakes in the comparison would survive a test that only counts 
 | Reading of bit patterns | `decode` | `Evidentc.Binary32.signedUnits` | proven equal (`decode_val`) |
 | mathlib `Real.exp`, `Real.exp_bound` | soundness of the enclosure | `Binary32Real.exp_f32_error` (through `Binary32Real.approx`) | shared: an error there would affect both |
 | Lean 4.19.0 kernel | the proofs | the proofs | shared, as for every proof here |
-| Lean compiler and big-integer arithmetic | runs `generate compare` | runs the program's value in the same process | the tested claims trust them |
-| Summary and printing (`Summary.add`, `Q.decimal`) | aggregates the proven measures | — | not proven; the controls test them |
+| Lean compiler, big-integer arithmetic and, for the sweep, the runtime's parallel tasks | runs `generate compare` | runs the program's value in the same process | the tested claims trust them |
+| Summary and printing (`Summary.add`, `Summary.addResult`, `Q.decimal`) | aggregates the proven measures | — | not proven; the controls test them |
 | `ln 2`, the program's literals and polynomial, binary32 rounding | not used | used | independent |
 
 The production kernel is not changed and does not depend on this experiment: `check.sh` fails if any file under `crates/` or `experiments/exp-f32` names it. The reference runs only in `check.sh`, offline.
@@ -105,12 +105,13 @@ The manifest (`lake exe generate manifest`) lists every claim with its scope and
 - That `enclose` returns an enclosure for every finite input: it does for every input of the sample, which the comparison counts.
 - The compiled Rust and the WGSL of exp-f32: the comparison is with the program's value in compiled Lean, which exp-f32 ties to the ASTs by proof and to the compiled Rust by test.
 - The result of `generate compare` itself is computed by compiled code, not checked by the kernel; the theorems are about the definitions it runs.
-- The summary over the sample: the largest relative error and error in ulps, the input where the largest relative error occurs and its side, and the counts (`Summary.add`), and the decimal printing (`Q.decimal`). Each measure they aggregate is proven; the aggregation and printing are tested by the controls only.
+- The summary over the sample: the largest relative error and error in ulps, the input where the largest relative error occurs and its side, and the counts (`Summary.add`, `Summary.addResult`), and the decimal printing (`Q.decimal`). Each measure they aggregate is proven; the aggregation and printing are tested by the controls only.
 - That `ulpOf z` is the unit in the last place of `z`: a definition, tested by the one-ulp control.
+- That no run-time panic occurred in the compiled code: under Lean's defaults a panic prints a message and the computation continues with a default value, and neither the sample nor the sweep checks for one. The count of the inputs that the sweep adds to the summary guards only against a wrong number of inputs.
 
 ## Running
 
-Requires Lean 4.19.0 and mathlib v4.19.0 (pinned in `lake-manifest.json`), and Python 3. `bash check.sh` runs every step and exits nonzero, naming the failed step, on the first failure; `bash check.sh --exhaustive` adds the sweep of `[1, 2)` (about 17 minutes on one core where it was measured; the CI timeout leaves room for a slower runner). CI runs it in the `check (reference-realization)` job.
+Requires Lean 4.19.0 and mathlib v4.19.0 (pinned in `lake-manifest.json`), and Python 3. `bash check.sh` runs every step and exits nonzero, naming the failed step, on the first failure; `bash check.sh --exhaustive` adds the sweep of `[1, 2)` (parallel tasks measure the inputs, and one thread adds the measures to the summary in the order of the inputs, so that by construction the output does not depend on the number of cores; in two runs on a 4-core x86_64 Linux machine shared with other builds, the sweep took 397 s and 309 s of wall time and 1159 s and 1114 s of processor time in user mode; the CI timeout leaves room for a slower runner). CI runs it in the `check (reference-realization)` job.
 
 ```sh
 lake exe cache get

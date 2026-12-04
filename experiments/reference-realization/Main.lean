@@ -8,7 +8,9 @@ with the reference enclosure of `e^x` (`ReferenceRealization.enclose`), exactly;
 line per input of the boundary and pseudo-random sets and a summary, and exits with 1 if any
 result is outside the proven bound of exp-f32 or cannot be decided. `--perturb X D` adds `D` to
 the bit pattern of the result for the input with bits `X` (a negative control); `--sweep`
-adds every input of the binade `[1, 2)`. `edge X` prints, for the input `X`, which
+adds every input of the binade `[1, 2)`, measured by parallel tasks and added to the summary in
+the order of the inputs; it exits with 2 unless the summary received exactly the inputs of the
+binade. `edge X` prints, for the input `X`, which
 displacements of the result away from `e^x` the comparison confirms and refutes. `manifest` lists the claims; `check SPEC` checks
 requirements against them.
 
@@ -62,32 +64,72 @@ def hex (n : Nat) : String :=
   let d := Nat.toDigits 16 n
   "0x" ++ String.mk (List.replicate (8 - d.length) '0' ++ d)
 
-/-- Compare the program with the reference on the input `x`, printing a line if `line`. -/
-def runOne (perturb : Option (Nat × Int)) (line : Bool) (s : Summary) (x : BitVec 32) :
-    IO Summary := do
+/-- The measure of the program's result for the input `x` against the reference, the result
+moved by `perturb` if it names `x`; none if the program has no result or `measureWith` none. -/
+def measureOne (perturb : Option (Nat × Int)) (x : BitVec 32) : Option Measure :=
   let z? := (kernel x).map fun z => match perturb with
     | some (px, d) => if px = x.toNat then BitVec.ofInt 32 (z.toNat + d) else z
     | none => z
-  match z? >>= fun z => measureWith x z with
-  | none =>
-    if line then IO.println s!"{hex x.toNat} none"
-    pure { s with count := s.count + 1, unmeasured := s.unmeasured + 1 }
+  z? >>= fun z => measureWith x z
+
+/-- Add the outcome of one input to the summary. -/
+def Summary.addResult (s : Summary) : Option Measure → Summary
+  | none => { s with count := s.count + 1, unmeasured := s.unmeasured + 1 }
+  | some m => s.add m
+
+/-- Compare the program with the reference on the input `x`, printing its line. -/
+def runOne (perturb : Option (Nat × Int)) (s : Summary) (x : BitVec 32) : IO Summary := do
+  let m? := measureOne perturb x
+  match m? with
+  | none => IO.println s!"{hex x.toNat} none"
   | some m =>
-    if line then
-      IO.println s!"{hex x.toNat} {hex m.z.toNat} {m.signedLow.decimal 9 false} {m.signedUp.decimal 9 true}"
-    pure (s.add m)
+    IO.println s!"{hex x.toNat} {hex m.z.toNat} {m.signedLow.decimal 9 false} {m.signedUp.decimal 9 true}"
+  pure (s.addResult m?)
+
+/-- The outcomes of the `len` consecutive bit patterns from `start`, in order. -/
+def measureRange (perturb : Option (Nat × Int)) (start len : Nat) : Array (Option Measure) :=
+  (Array.range len).map fun i => measureOne perturb (BitVec.ofNat 32 (start + i))
+
+/-- The sweep measures its inputs in tasks of `sweepChunk` consecutive inputs, `sweepWindow`
+tasks at a time. Neither number changes a result: the summary adds the outcomes one by one in
+the order of the inputs, whatever the tasks. They bound the outcomes held in memory. -/
+def sweepChunk : Nat := 1024
+def sweepWindow : Nat := 64
+
+/-- The summary `s` with every input of the binade `[1, 2)` added, and the number of inputs
+added. The measures (`measureOne`, a pure function of the input) are computed by parallel tasks
+on the threads of the Lean runtime; this thread adds them to the summary with
+`Summary.addResult`, one input at a time in increasing order of the bit patterns, and counts
+them. -/
+def sweepBinade (perturb : Option (Nat × Int)) (s : Summary) : Summary × Nat := Id.run do
+  let mut s := s
+  let mut swept := 0
+  for w in [0:binadeSize:sweepChunk * sweepWindow] do
+    let stop := Nat.min binadeSize (w + sweepChunk * sweepWindow)
+    let mut tasks : Array (Task (Array (Option Measure))) := #[]
+    for c in [w:stop:sweepChunk] do
+      tasks := tasks.push (Task.spawn fun _ =>
+        measureRange perturb (binadeStart + c) (Nat.min sweepChunk (stop - c)))
+    for t in tasks do
+      for m? in t.get do
+        s := s.addResult m?
+        swept := swept + 1
+  pure (s, swept)
 
 def compare (perturb : Option (Nat × Int)) (sweep : Bool) : IO UInt32 := do
   let b := boundaryInputs
   let r := randomInputs randomCount seed
   let mut s : Summary := {}
   for x in b ++ r do
-    s ← runOne perturb true s x
+    s ← runOne perturb s x
   let mut swept := 0
   if sweep then
-    for i in [0:binadeSize] do
-      s ← runOne perturb false s (BitVec.ofNat 32 (binadeStart + i))
-    swept := binadeSize
+    (s, swept) := sweepBinade perturb s
+    -- The summary line states the number of inputs that the summary received from the sweep,
+    -- which must be the size of the binade.
+    if swept != binadeSize then
+      IO.eprintln s!"the sweep added {swept} inputs, not the {binadeSize} of the binade [1, 2)"
+      return 2
   IO.println s!"# inputs: {b.length} boundary, {r.length} pseudo-random, {swept} of the binade [1, 2)"
   IO.println s!"# measured: {s.count - s.unmeasured} of {s.count}"
   IO.println s!"# proven bound 6u: {s.within} confirmed, {s.outside} refuted, {s.undecided} undecided"
@@ -142,8 +184,8 @@ def claims : List Claim := [
     "the result for x = 1.0 moved up by one unit in the last place changes the comparison at that input only, to a signed error bracket disjoint from the unperturbed one and moved by one ulp within 1 %; the result at the input with the largest relative error moved 12 units in the last place farther from e^x is refuted by the bound (1 refuted, all other inputs confirmed, exit code 1); at that input, the result moved by d = 0, …, 16 units away from e^x is confirmed below some D ≥ 1 and refuted from D on, and the comparison agrees on each d with |z − e^x| ≤ 6·u·e^x computed independently in Python with e^x to 60 digits"⟩,
   ⟨"universal_bound", .unknown, "none here: the universal bound is the claim bounded_numeric_error of experiments/exp-f32, the theorem Binary32Real.exp_f32_error of experiments/binary32-real, whose proof does not use this reference",
     "no claim of this experiment covers an input outside its sample: sampled agreement is not a bound on every input"⟩,
-  ⟨"shared_dependencies", .assumed, "mathlib v4.19.0 (Real.exp, Real.exp_bound), used both by ReferenceRealization.enclose_sound and by Binary32Real.exp_f32_error; the Lean 4.19.0 compiler and its big integers, which run `generate compare`",
-    "the reference and the universal bound of exp-f32 share mathlib's Real.exp and its Taylor remainder bound Real.exp_bound, so an error in those would affect both; the comparison is computed by compiled Lean, not by the kernel, so its results trust the compiler and its arithmetic on big integers; each measure is proven (comparison_sound), but the summary over a sample (the largest values, where they occur, the counts; Summary.add in Main.lean) and the decimal printing (Q.decimal, rounded outward by construction) are not proven; the sample inputs near (n + 1/2)·ln 2 and n·ln 2 are chosen with a 40-digit decimal of ln 2, which no claim depends on"⟩,
+  ⟨"shared_dependencies", .assumed, "mathlib v4.19.0 (Real.exp, Real.exp_bound), used both by ReferenceRealization.enclose_sound and by Binary32Real.exp_f32_error; the Lean 4.19.0 compiler, its big integers and its task runtime, which run `generate compare`",
+    "the reference and the universal bound of exp-f32 share mathlib's Real.exp and its Taylor remainder bound Real.exp_bound, so an error in those would affect both; the comparison is computed by compiled Lean, not by the kernel, so its results trust the compiler and its arithmetic on big integers, and those of the sweep also the runtime's parallel tasks, which compute the measures that one thread then adds to the summary in the order of the inputs; each measure is proven (comparison_sound), but the summary over a sample (the largest values, where they occur, the counts; Summary.add and Summary.addResult in Main.lean) and the decimal printing (Q.decimal, rounded outward by construction) are not proven; the sample inputs near (n + 1/2)·ln 2 and n·ln 2 are chosen with a 40-digit decimal of ln 2, which no claim depends on"⟩,
   ⟨"no_runtime_dependency", .tested, "check.sh: a search of crates/ and experiments/exp-f32 for the names of this experiment and its package",
     "the production kernel is unchanged and does not use the reference: no file under crates/ or experiments/exp-f32 names it; the reference runs only in check.sh, offline"⟩,
   ⟨"compiled_code", .unknown, "none here: experiments/exp-f32 proves that its Rust and WGSL ASTs return the program's value and tests the compiled Rust against it",
