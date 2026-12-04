@@ -42,7 +42,7 @@ A result is the unit that is assessed and placed. An experiment may hold several
 
 ## Criteria
 
-Every criterion has a stable identifier. A later version of the policy may add, retire or reword criteria, but never reuses an identifier for a different requirement.
+Every criterion has a stable identifier. A later version of the policy may add, retire or reword criteria, but never reuses an identifier for a different requirement. This is version 1 of the policy (`V1.policy` in the machine form); version 1 reworded `core.dependency-closure` and `std.dependency-closure`.
 
 | Criterion | Statement |
 | --- | --- |
@@ -55,8 +55,8 @@ Every criterion has a stable identifier. A later version of the policy may add, 
 | `common.boundaries` | Its scope, assumptions and failure modes are stated |
 | `common.reproducible` | Builds and checks from a clean checkout |
 | `common.ownership` | Has a maintainer who accepts it |
-| `core.dependency-closure` | Depends on Lean core and evident-std only |
-| `std.dependency-closure` | Depends on Lean core only |
+| `core.dependency-closure` | Depends on Lean core, evident-std and evidentc only |
+| `std.dependency-closure` | Depends on Lean core and evident-std only |
 | `math.dependency-closure` | Depends on Lean core and mathlib only |
 | `model.claim-scope` | Every claim names its domain and target |
 | `model.conformance` | Generated code is checked against the model |
@@ -78,6 +78,7 @@ What each criterion asks in practice:
 - `common.reproducible`: the checks of the result run from a clean checkout with the pinned tools, in CI or with a recorded command.
 - `common.ownership`: someone who maintains the destination has agreed to maintain the result there.
 - The dependency closures are computed over the transitive Lake requirements and the source imports of the result at its revision, not read from a declaration.
+- `core.dependency-closure` and `std.dependency-closure` allow the destination's own package (evidentc, evident-std): a result for a shared core is incubated in an experiment that requires that package, and once admitted it is part of it. Allowing a package does not allow what it requires: the closure is still computed through it, so the boundaries of principle 7 hold for whatever it reaches. Version 0 of the policy did not allow the own package, so no incubated result could meet either criterion.
 
 The decision of a maintainer is not a criterion. Eligibility is computed before any decision and does not depend on one; the decision is the guard of the transitions `approve` and `admit` of [Lifecycle and authority](#lifecycle-and-authority), and of `retain`.
 
@@ -254,7 +255,7 @@ Edges have kinds: Lake requires (path and git) and Lean imports are dependencies
 
 ## Machine form
 
-The package `governance/` holds the policy as Lean data (`Governance.Policy`) and its vocabulary as types (`Governance.Model`). It depends on Lean core and evident-std only, and neither evidentc nor evident-std depends on it. Its well-formedness (unique criterion identifiers, a mandatory requirement and an accepted status for every requirement, every criterion classified exactly once for every destination) is a theorem proven by `decide` (`V0.policy_wellFormed`).
+The package `governance/` holds the policy as Lean data (`Governance.Policy`) and its vocabulary as types (`Governance.Model`). It depends on Lean core and evident-std only, and neither evidentc nor evident-std depends on it. Its well-formedness (unique criterion identifiers, a mandatory requirement and an accepted status for every requirement, every criterion classified exactly once for every destination) is a theorem proven by `decide` (`V1.policy_wellFormed`).
 
 `experiments/placement-policy/check.sh` builds the package and compares these parts of this document with the data:
 
@@ -279,6 +280,7 @@ The checker is `Governance.Evaluate`: a total Boolean computation that, given th
 | Composition by conjunction, and no vacuous admission | `Request.gapsOf_append`, `Request.requirementsIn_ne_nil_of_eligible` |
 | Version binding: an eligible result rests on evidence about this result and revision, and an approval is current only for exactly what was assessed | `Request.fresh_of_eligible`, `Request.currentFor_iff`, `Request.not_currentFor_of_revision`, `Request.not_currentFor_of_policy`, `Request.not_currentFor_of_not_eligible` |
 | The dependency closure: the check passes exactly when every package reachable from the roots is listed and allowed, and it terminates on every graph, cycles included | `Closure.check_ok_iff`, `Closure.mem_closure`, `Closure.closure_isSome`, `Closure.check_ne_failure` |
+| The closure rules of the shared cores: an experiment that requires only the destination's own package is allowed; mathlib, another experiment, the other core's package, or a requirement of the own package beyond the boundary is forbidden | `Closure.Example.evidentcCore_allows_evidentc`, `Closure.Example.evidentcCore_forbids_mathlib`, `Closure.Example.evidentcCore_forbids_experiment`, `Closure.Example.evidentcCore_forbids_through_evidentc`, `Closure.Example.evidentStdCore_allows_evidentStd`, `Closure.Example.evidentStdCore_forbids_evidentc` |
 
 The command `lake exe assess [--summary] FILE` (in `governance/`, `-` for standard input) evaluates one JSON document against the compiled policy, never a policy read from its input, and writes its report as canonical JSON (object keys in order, no whitespace, lists in a fixed order), or a human summary with `--summary`. It reads nothing else and changes nothing. The document's `schema` field selects what it is:
 
@@ -291,4 +293,4 @@ An unknown schema, an unknown field and an unknown value fail closed. The exit s
 
 The `experiments` workflow uploads the evidence of every experiment's check, and its `placement-report` job runs `scripts/placement-collect.py report` on that evidence: it assesses every unit of `governance/units.json` for each of its destinations and checks the dependency closure of every experiment package for each destination with a closure rule. The report (`report.json` and `report.md`, also in the job summary and the job log) lists gaps without failing, and the job is not a required check, so a pull request that moves no result is never blocked by it.
 
-`check.sh` runs the command on the results assessed by hand in `governance/records/` (the fixtures in `experiments/placement-policy/fixtures/`) and requires the same state for every criterion and the same outcome, and runs negative controls that must each fail for their intended reason: missing evidence, tested where proven is required, refutation, conflict, a scope or revision mismatch, unverified evidence, duplicate identifiers, an unknown claim, stale or unauthorized approvals, unknown schemas and fields, dependency cycles, an incomplete graph, and policies with an empty, duplicated or unsatisfiable destination. It also runs the collector on the repository, requiring every package to be read completely and the closures of the hand assessments to come out the same, and on small repositories built for each case, with negative controls that must each be caught: a stale manifest, a changed input (which makes every closure through its package incomplete), an unresolved import, an incomplete package required by another, an inherited git package that the destination does not allow, an import of a package not required, an unknown lakefile key, a `lakefile.lean`, a missing `Cargo.lock`, CI evidence from another commit or of a failed check, an axiom outside the allowed set (`Lean.ofReduceBool` among them), missing axiom reports or manifests, axiom reports of no theorem, approvals from an outside author or on another commit, and failures of the collection itself.
+`check.sh` runs the command on the results assessed by hand in `governance/records/` (the fixtures in `experiments/placement-policy/fixtures/`) and requires the same state for every criterion and the same outcome, and runs negative controls that must each fail for their intended reason: missing evidence, tested where proven is required, refutation, conflict, a scope or revision mismatch, unverified evidence, duplicate identifiers, an unknown claim, stale or unauthorized approvals, unknown schemas and fields, dependency cycles, an incomplete graph, mathlib or another experiment beside the own package of a shared core, and policies with an empty, duplicated or unsatisfiable destination; an experiment that requires only the own package of a shared core must be allowed. It also runs the collector on the repository, requiring every package to be read completely and the closures of the hand assessments to come out the same, and on small repositories built for each case, with negative controls that must each be caught: a stale manifest, a changed input (which makes every closure through its package incomplete), an unresolved import, an incomplete package required by another, an inherited git package that the destination does not allow, an import of a package not required, an unknown lakefile key, a `lakefile.lean`, a missing `Cargo.lock`, CI evidence from another commit or of a failed check, an axiom outside the allowed set (`Lean.ofReduceBool` among them), missing axiom reports or manifests, axiom reports of no theorem, approvals from an outside author or on another commit, and failures of the collection itself.
