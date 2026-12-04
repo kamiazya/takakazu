@@ -202,6 +202,8 @@ Who may do what:
 - An approval, for `approve` or `admit directly`, is not valid for a pull request that also changes the policy (`docs/placement-policy.md`, `governance/`), the evaluator (`experiments/placement-policy/`) or the evidence of another result: a result must not become eligible through a rule changed alongside it. A policy change is approved on its own first, and results are then reassessed under it. The pull request that creates a result may carry that result's own evidence, which is how a result placed directly meets its requirements.
 - An agent never approves, and never counts as the authorized person of an attestation.
 
+The module `Governance.Lifecycle` models this table as a transition function that rejects every event whose guard fails, and proves for every finite trace that an admitted result has an approval record current for the eligible assessment it was admitted on (`Lifecycle.admitted_safe`), that a result is validated again only through a fresh eligible assessment (`Lifecycle.validated_requires_assess`), and that each bypass transition is rejected (`Lifecycle.*_rejected*`). Where the table leaves room, the model takes the stricter reading and states it.
+
 ## Retained results
 
 A retained result keeps a record next to its experiment (its README, or a record file in the experiment's directory) with: the question; what was tried; the result or counterexample, with its claims and their statuses; why it stays rather than moves; and what would change that. A negative result (a refutation, a bound that does not carry over, an approach that failed) is retained with the same care as a positive one; it is not deleted because it did not succeed.
