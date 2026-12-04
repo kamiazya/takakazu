@@ -64,8 +64,20 @@ are not read as Lean reads them, so a word in a string after one can be reported
 in code after one can be missed. The fix for a report on text that is as intended (also a
 source that is a negative control) is an entry in ALLOWED below, with the reason, not a
 change to the experiment.
+
+It also reads every file of every directory under experiments/, with or without a check.sh,
+for text that leaves the directory without naming the experiment it goes to (E-reach; see
+REACH below for the forms, and `reach_findings` for the files that are read). The forms that
+name one, and that are not reported, are `../<name>/...`, `experiments/<name>/...` from the
+root of the repository, a `path` requirement of lakefile.toml that is another experiment, and
+in tested-claims.txt a rule `CLAIM<TAB>@<name>` and a `record` line under `../<name>/`. The
+root of the repository (`../..`, as in `../../scripts/...`) is not another experiment. A
+line that starts with `#` or `//` is taken to be a comment, also in a here-document; of a
+*.lean file only `../` before a variable or a pattern is reported, comments included. A name
+built from parts (`d=..; "$d/other"`) is not seen.
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -87,6 +99,8 @@ ALLOWED = {
     ("W-shared-build", "contract-vacuity"): "it requires evident-std only, not the shared library",
     ("W-shared-build", "ir-fuzz"): "it builds the shared library, which builds evident-std",
     ("W-shared-build", "evident-kernels"): "the experiments it requires build both on their own",
+    ("E-reach", "placement-policy"): "its check.sh runs this lint and scripts/placement-collect.py, "
+                                     "which read every experiment, on the root of the repository",
 }
 
 END = r"(\s+#.*)?$"  # A line may end with a comment.
@@ -158,6 +172,42 @@ EXIT_FAILURE = r"exit (?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-5])"
 STOPS = re.compile(r"\s*(?:%s|\{\s*(?:(?:echo|printf)\b(?:[^;&|]|>&\d)*;\s*)*%s\s*;\s*\})%s"
                    % (EXIT_FAILURE, EXIT_FAILURE, END))
 HEREDOC = re.compile(r"""(?<!<)<<(-?)\s*(?:\\?([A-Za-z_]\w*)|'([A-Za-z_]\w*)'|"([A-Za-z_]\w*)")""")
+# E-reach: text with which a file of an experiment leaves its directory without naming the
+# experiment it goes to. The selection of the experiments that a pull request can affect
+# (`read_tree` of scripts/experiments-matrix.py) reads which experiment depends on which
+# from the forms that name one, and takes an experiment with any of the text below to depend
+# on every other one. This script does not import that one; the two must agree: OUTPUT_DIRS,
+# ROOTED, ANY_SIBLING and REACH (there UNRESOLVED) are the constants of the same names in
+# that script, and `reach_findings` reports what `read_tree` collects as `unresolved`, and of
+# its doubts a `path` of lakefile.toml that it cannot resolve. A change to one side is a
+# change to both: the self-test runs `read_tree` on each of its repositories and fails where
+# the two name different experiments.
+# Directories of build output, which hold no source.
+OUTPUT_DIRS = (".lake", "out", "target", "__pycache__")
+# Another experiment named from the root of the repository.
+ROOTED = re.compile(r"(?<![\w.-])experiments/([a-z0-9][a-z0-9-]*)")
+# A sibling given by a variable or a pattern.
+ANY_SIBLING = re.compile(r"\.\./[\"'$*{\[?]")
+# ANY_SIBLING; the directory of the experiments itself (`cd ..`, `<path>/..`, the directory
+# of $PWD, `".."` as an argument, `.parent.parent`); the root of the repository asked of git;
+# and the directory experiments/ of the root without the name of an experiment after it.
+# `../..`, the root of the repository, is not in this list: every check.sh builds the shared
+# libraries there, and a path from the root into another experiment spells `experiments`.
+REACH = re.compile("|".join((
+    ANY_SIBLING.pattern,
+    r"\bcd\s+[\"']?\.\.(?![\w./])",
+    r"(?<!\.\.)/\.\.(?![\w./])",
+    r"[(,/=]\s*[\"']\.\.[\"']",
+    r"dirname\s+[\"']?\$[({]?(?:PWD|pwd)",
+    r"\$\{PWD%",
+    r"--show-toplevel",
+    r"\.parent\.parent|\.parents\[|os\.pardir",
+    r"(?<![\w.-])experiments/(?![a-z0-9])",
+    r"/experiments(?![\w/-])",
+    r"[\"']experiments[\"']",
+    r"\bcd\s+[\"']?experiments(?![\w/-])",
+)))
+CLAIMS_FILE = "tested-claims.txt"
 HOW_TO_ALLOW = ("An intended difference is recorded in ALLOWED of scripts/lint-experiments.py: "
                 '("<code>", "<experiment>"): "<the reason>".')
 
@@ -310,6 +360,104 @@ def lakefile_facts(path):
         raise InputError(path, f"not a lakefile.toml of the expected shape: {error}") from None
 
 
+def sibling_script(file):
+    """The module of the script `file`, which stands beside this script."""
+    spec = importlib.util.spec_from_file_location(file[:-3].replace("-", "_"), Path(__file__).resolve().parent / file)
+    module = importlib.util.module_from_spec(spec)
+    written, sys.dont_write_bytecode = sys.dont_write_bytecode, True  # Leave no __pycache__ in the checkout.
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = written
+    return module
+
+
+def claims_parser():
+    """`parse_rules` of scripts/tested-claims.py."""
+    return sibling_script("tested-claims.py").parse_rules
+
+
+def below_experiments(directory, path):
+    """The parts below experiments/ of `path`, written in a file of `directory` (a path from
+    the root of the repository): () for experiments/ itself, None for a path outside it."""
+    parts = Path(os.path.normpath(os.path.join(directory, path))).parts
+    return parts[1:] if parts[:1] == ("experiments",) else None
+
+
+def reach_findings(exp_dir, name, dirs):
+    """The messages of E-reach for the directory `name` of `exp_dir`, whose directories are
+    `dirs`: one for each file and each text of it that leaves the experiment without naming
+    another one. Every file is read, in every subdirectory but build output (OUTPUT_DIRS),
+    except *.md; see the comment above REACH for what must agree with this."""
+    here, found = exp_dir / name, []
+    no_name = "leaves the experiment without naming the one it goes to (`../<name>/...` names one)"
+    for folder, subfolders, files in os.walk(here):
+        subfolders[:] = sorted(d for d in subfolders if d not in OUTPUT_DIRS)
+        inside = Path(folder).relative_to(exp_dir).as_posix()
+        for file in sorted(files + subfolders):
+            path = Path(folder) / file
+            shown = path.relative_to(here).as_posix()
+            if path.is_symlink():
+                # Where it points is not read; os.walk does not enter a linked directory.
+                found.append(f"{shown} is a symbolic link, which is not followed to what it names")
+                continue
+            if file in subfolders or file.endswith(".md"):
+                continue
+            if file == "lakefile.toml":
+                # A path that Lake resolves to something under experiments/ other than
+                # another experiment. (A lakefile.toml that is not TOML is reported, for an
+                # experiment with a check.sh, as an input error.)
+                try:
+                    requires = tomllib.loads(path.read_text(encoding="utf-8")).get("require", [])
+                    paths = [r["path"] for r in requires if isinstance(r.get("path"), str)]
+                except (ValueError, TypeError, AttributeError, OSError):
+                    paths = []
+                for required in paths:
+                    parts = below_experiments(f"experiments/{name}", required)
+                    if parts is not None and not (len(parts) == 1 and parts[0] in dirs and parts[0] != name):
+                        found.append(f"{shown}: requires the path {required!r}, which is not the directory of another experiment")
+            if file == CLAIMS_FILE:
+                # The grammar of scripts/tested-claims.py, read with its own parser. A file
+                # that it rejects fails the check.sh that verifies it. A template is text
+                # that is compared, never a path that is opened.
+                try:
+                    recorded, rules = claims_parser()(str(path))
+                except (Exception, SystemExit):
+                    continue
+                for record in recorded.values():
+                    parts = below_experiments("experiments", os.path.relpath(record, exp_dir))
+                    if parts is not None and (not parts or parts[0] not in dirs):
+                        found.append(f"{shown}: reads the record {'/'.join(parts)!r}, which is in no directory of experiments/")
+                for rule in rules:
+                    if rule["template"].startswith("@"):
+                        # As tested-claims.py resolves it: ../NAME/tested-claims.txt.
+                        parts = below_experiments(f"experiments/{inside}", os.path.join("..", rule["template"][1:]))
+                        if parts is None or len(parts) != 1 or parts[0] not in dirs:
+                            found.append(f"{shown}:{rule['where'].rsplit(':', 1)[1]}: `{rule['template']}` "
+                                         "names no directory of experiments/")
+                continue
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError as error:
+                raise InputError(path, f"cannot be read: {error}") from None
+            texts = {}  # Each text once, with the line of its first occurrence.
+            if file.endswith(".lean"):
+                # The manifests of claims are Lean strings that name scripts and records in
+                # prose; of a Lean file only `../` before a variable or a pattern is read.
+                matches = [(m, no_name) for m in ANY_SIBLING.finditer(text)]
+            else:
+                # A line that is a comment (`#`, `//`) runs nothing. It is emptied, not
+                # removed, so that the line numbers stay; a text may span lines.
+                text = "\n".join("" if line.lstrip().startswith(("#", "//")) else line
+                                 for line in text.split("\n"))
+                matches = [(m, "names no directory of experiments/") for m in ROOTED.finditer(text) if m.group(1) not in dirs]
+                matches += [(m, no_name) for m in REACH.finditer(text)]
+            for match, why in sorted(matches, key=lambda pair: pair[0].start()):
+                texts.setdefault(match.group(0), (text.count("\n", 0, match.start()) + 1, why))
+            found += [f"{shown}:{number}: `{' '.join(what.split())}` {why}" for what, (number, why) in texts.items()]
+    return found
+
+
 def lint(root, allowed):
     """Return (rows, findings, intended): the block table, the findings and the findings that
     `allowed` excuses, each a sorted list of (code, experiment, message)."""
@@ -337,6 +485,13 @@ def lint(root, allowed):
         for extra in sorted({u["experiment"] for u in units}):
             if not (exp_dir / extra).is_dir():
                 report("E-unit", extra, "governance/units.json names an experiment with no directory")
+
+    # Every directory under experiments/, also one without a check.sh: another experiment may
+    # run its scripts.
+    dirs = sorted(p.name for p in exp_dir.iterdir() if p.is_dir())
+    for name in dirs:
+        for message in reach_findings(exp_dir, name, dirs):
+            report("E-reach", name, message)
 
     # The shared packages, under the name of their directory; the root's own .lean files
     # (Evidentc.lean) with Evidentc. Whether they may use native evaluation is not decided here.
@@ -766,6 +921,72 @@ def sh(old, new):
     return ("check.sh", old, new)
 
 
+# Files of an experiment that leave it and say where: (file, content). None is reported.
+REACHES_NAMED = [
+    ("run.sh", "bash ../good/generate.sh"),
+    ("run.sh", '(cd ../.. && bash experiments/good/generate.sh) && cat "$root/experiments/mid/x.txt"'),
+    ("run.sh", "cat experiments/@name@/x.txt"),
+    ("run.sh", 'python3 -I ../../scripts/check-axioms.py self-test && ls "$(dirname "$0")/../../std" ../..'),
+    ("run.sh", "bash ../gone/generate.sh"),  # A directory that does not exist is read by nobody.
+    ("run.sh", "ls my-experiments/ x.experiments/y && cd .././out && cd experiments-old && ls a/../b"),
+    ("run.sh", "# cd ..\n  # ls ../*/check.sh\n# root=$(git rev-parse --show-toplevel)"),
+    ("src/main.rs", "// include_str!(concat!(\"..\", \"/good\"))\n    // let root = \"experiments\";"),
+    ("tools/check.py", 'data = open("../good/records/a.json").read()'),
+    ("NOTES.md", "Run `cd ..` and then `ls ../*/check.sh`; see experiments/gone."),
+    ("docs/NOTES.md", 'root=$(git rev-parse --show-toplevel); ls "$root/experiments"'),
+    *[(f"{output}/run.sh", "cd ..") for output in ("out", ".lake/build", "target/debug", "tools/__pycache__")],
+    ("Bad/Claims.lean", 'def evidence := "run `cd ..`, then experiments/gone/run.sh; see \\"experiments\\""'),
+    ("Bad/Read.lean", 'def text := include_str "../good/x.txt"'),
+    ("tested-claims.txt", "c\t@good"),
+    ("tested-claims.txt", "record gpu ../good/records/a.json\nc\tran in ../$name after `cd ..`, see experiments/gone"),
+    ("tested-claims.txt", "record own records/a.json\nrecord shared ../../docs/a.json\nc\ttext"),
+    ("tested-claims.txt", "c: `cd ..`, which scripts/tested-claims.py rejects"),
+]
+# Files that leave it without naming where: (file, content, the line and the text reported).
+REACHES_UNNAMED = [
+    # A sibling given by a variable or a pattern.
+    ("run.sh", 'bash ../"$other"/generate.sh', 1, '../"'),
+    ("run.sh", "bash ../'$other'/generate.sh", 1, "../'"),
+    ("run.sh", "bash ../$other/generate.sh", 1, "../$"),
+    ("run.sh", "ls ../*/check.sh", 1, "../*"),
+    ("run.sh", "ls ../{good,mid}/check.sh", 1, "../{"),
+    ("run.sh", "ls ../[gm]*/check.sh", 1, "../["),
+    ("run.sh", "ls ../?ood/check.sh", 1, "../?"),
+    # The directory of the experiments.
+    ("run.sh", "true\ncd .. && bash good/generate.sh", 2, "cd .."),
+    ("run.sh", 'cd ".."', 1, 'cd "..'),
+    ("run.sh", 'ls "$here/.."', 1, "/.."),
+    ("tools/check.py", 'siblings = os.path.join(here, "..")', 1, ', ".."'),
+    ("tools/check.py", "siblings = os.path.join(\n    here,\n    '..', 'good')", 2, ", '..'"),
+    ("tools/check.py", 'siblings = here / ".."', 1, '/ ".."'),
+    ("run.sh", 'siblings=$(dirname "$PWD")', 1, 'dirname "$PWD'),
+    ("run.sh", "siblings=$(dirname $(pwd))", 1, "dirname $(pwd"),
+    ("run.sh", "siblings=${PWD%/*}", 1, "${PWD%"),
+    ("tools/check.py", "siblings = Path(__file__).parent.parent", 1, ".parent.parent"),
+    ("tools/check.py", "siblings = Path(__file__).resolve().parents[1]", 1, ".parents["),
+    ("tools/check.py", "siblings = os.path.join(here, os.pardir)", 1, "os.pardir"),
+    # The root of the repository asked of git, and experiments/ of the root without a name.
+    ("run.sh", "root=$(git rev-parse --show-toplevel)", 1, "--show-toplevel"),
+    ("run.sh", 'bash "$root/experiments/$other/generate.sh"', 1, "experiments/"),
+    ("run.sh", 'ls "$root/experiments"', 1, "/experiments"),
+    ("tools/check.py", 'siblings = root / "experiments" / other', 1, '"experiments"'),
+    ("src/main.rs", "let siblings = root.join('experiments');", 1, "'experiments'"),
+    ("run.sh", "(cd ../.. && cd experiments && bash good/generate.sh)", 1, "cd experiments"),
+    ("run.sh", "bash ../../experiments/gone/generate.sh", 1, "experiments/gone"),
+    # After a comment, in a file without a known type, and in a Lean file (comments included).
+    ("run.sh", "# The siblings.\n  // none\nx=1 # cd ..\ncd ..", 3, "cd .."),
+    ("data", "../$other", 1, "../$"),
+    ("Bad/Read.lean", '-- def text := include_str "../good/x.txt"\ndef path := s!"../{other}/x.txt"', 2, "../{"),
+    ("Bad/Read.lean", "-- ../$other", 1, "../$"),
+    # tested-claims.txt.
+    ("tested-claims.txt", "c\ttext\nc\t@gone", 2, "@gone"),
+    ("tested-claims.txt", "c\t@good/part", 1, "@good/part"),
+    ("tested-claims.txt", "c\t@../docs", 1, "@../docs"),
+]
+REACHES_UNNAMED += [("tested-claims.txt", f"record gpu {path}", "", f"reads the record '{shown}'")
+                    for path, shown in (("../gone/records/a.json", "gone/records/a.json"), ("../a.json", "a.json"), ("..", ""))]
+
+
 # (label, edits of experiments/bad, the codes it must give on `bad` and nothing else,
 #  a text that one of its messages must contain or None). An edit is (file, old, new): `old`
 #  must occur once; old None sets the file's content, and new None then removes the file.
@@ -1043,6 +1264,21 @@ CASES = [
     ("another revision in the manifest", [("lake-manifest.json", "aaa", "bbb")], ["E-manifest-rev"], "bbb"),
     ("README without a section", [("README.md", "## Running", "## Notes")], ["W-readme"], "## Running"),
     ("no README", [("README.md", None, None)], ["W-readme"], "no README.md"),
+    # Text that leaves the experiment: the forms that name another one, or the root.
+    *[(f"not reported in {file}: {content!r}", [(file, None, content + "\n")], [], None) for file, content in REACHES_NAMED],
+    # The forms that name none, each with the text that the message shows.
+    *[(f"reported in {file}: {content!r}", [(file, None, content + "\n")], ["E-reach"], f"{file}:{line}: `{shown}`" if line else f"{file}: {shown}")
+      for file, content, line, shown in REACHES_UNNAMED],
+    ("a path of the lakefile inside another experiment", [("lakefile.toml", LIB, REQUIRE % ("part", '"../good/part"') + LIB)],
+     ["E-reach"], "lakefile.toml: requires the path '../good/part'"),
+    ("a path of the lakefile that is the experiment itself", [("lakefile.toml", LIB, REQUIRE % ("self", '"../bad"') + LIB)],
+     ["E-ci-deps", "E-reach"], "lakefile.toml: requires the path '../bad'"),
+    ("a path of the lakefile to another experiment, from the root", [
+        ("lakefile.toml", LIB, REQUIRE % ("good", '"../../experiments/good"') + LIB)], [], None),
+    ("a path of the lakefile to another experiment, through a third", [
+        ("lakefile.toml", LIB, REQUIRE % ("mid", '"../good/../mid"') + LIB)], [], None),
+    ("one text twice in a file, and two texts", [("tools/run.sh", None, "cd ..\ncd ..\nls ../*/check.sh\n")],
+     ["E-reach", "E-reach"], "tools/run.sh:3: `../*`"),
 ]
 # (label, the path under the repository, its content, a text of the error).
 ERRORS = [
@@ -1082,6 +1318,19 @@ def build(repo, bad_edits, units=("good", "mid", "bad")):
                 (d / file).write_text(content.replace("@name@", name).replace("@Name@", name.capitalize()))
 
 
+def reach_disagreement(selector, repo, findings, intended):
+    """Where E-reach and `read_tree` of scripts/experiments-matrix.py (`selector`) differ on
+    `repo`: the experiments that only one of them names, or None. The selector names an
+    experiment that it takes to depend on every other one, or whose lakefile.toml requires a
+    path that it cannot resolve."""
+    lint_names = {name for code, name, _ in findings + intended if code == "E-reach"}
+    tree = selector.read_tree(repo)
+    selector_names = set(tree.wide) | {
+        doubt.split("/")[1] for doubt in (tree.doubt or "").split("; ")
+        if re.match(r"experiments/[^/]+/lakefile\.toml requires the path ", doubt)}
+    return sorted(lint_names ^ selector_names) or None
+
+
 class Sink:
     def __init__(self):
         self.text = ""
@@ -1092,12 +1341,16 @@ class Sink:
 
 def self_test():
     failures = []
+    selector = sibling_script("experiments-matrix.py")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         for index, (label, edits, codes, text) in enumerate(CASES):
             repo = tmp / f"case-{index}"
             build(repo, edits)
             _, findings, intended = lint(repo, {})
+            differ = reach_disagreement(selector, repo, findings, intended)
+            if differ:
+                failures.append(f"{label}: E-reach and read_tree of experiments-matrix.py differ on {differ}")
             got = sorted((code, name) for code, name, _ in findings)
             if got != sorted((code, "bad") for code in codes) or intended:
                 failures.append(f"{label}: the findings are {findings}, the case names {codes}")
@@ -1130,6 +1383,31 @@ def self_test():
                      "bad  x x x x . x x x x x . . x x x . . x x x . x x . . . . . x  2/2   4G     base"):
             if text not in report:
                 failures.append(f"ALLOWED: the report does not contain {text!r}")
+
+        # E-reach: an entry of ALLOWED excuses every file of its experiment; a directory
+        # without a check.sh is read too, under its name; a symbolic link is reported, not
+        # followed, also one to a directory.
+        repo = tmp / "reach"
+        build(repo, [("run.sh", None, "cd ..\n"), ("tools/run.py", None, "import os\nup = os.pardir\n")])
+        for path, content in (("experiments/data/run.sh", 'ls "$root/experiments"\n'),
+                              ("experiments/data/records/a.json", "{}\n")):
+            (repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (repo / path).write_text(content)
+        os.symlink("../good/check.sh", repo / "experiments" / "good" / "same.sh")
+        os.symlink("../good", repo / "experiments" / "mid" / "linked")
+        _, findings, intended = lint(repo, {("E-reach", "bad"): "the reason"})
+        want = [("E-reach", "data", "run.sh:1: `/experiments`"), ("E-reach", "good", "same.sh is a symbolic link"),
+                ("E-reach", "mid", "linked is a symbolic link")]
+        if [(c, n) for c, n, _ in findings] != [(c, n) for c, n, _ in want] or not all(
+                w[2] in f[2] for w, f in zip(want, findings)):
+            failures.append(f"E-reach: the findings are {findings}, expected {want}")
+        if [(c, n, m.split(":")[0]) for c, n, m in intended] != [("E-reach", "bad", "run.sh"), ("E-reach", "bad", "tools/run.py")]:
+            failures.append(f"E-reach: the intended findings are {intended}")
+        differ = reach_disagreement(selector, repo, findings, intended)
+        if differ:
+            failures.append(f"E-reach: it and read_tree of experiments-matrix.py differ on {differ}")
+        if run(["lint", "--strict", str(repo)], {("E-reach", "bad"): "the reason"}, Sink(), Sink()) != 1:
+            failures.append("E-reach: --strict does not fail on it")
 
         # The shared packages: an axiom or a sorry in their sources, under the directory's name.
         shared = tmp / "shared"
