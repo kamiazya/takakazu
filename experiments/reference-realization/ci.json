@@ -1,0 +1,5 @@
+{
+  "timeout-minutes": 60,
+  "tools": [],
+  "exhaustive-args": ["--exhaustive"]
+}
