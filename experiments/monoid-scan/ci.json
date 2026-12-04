@@ -1,0 +1,4 @@
+{
+  "lake-dependencies": ["block-scan", "prefix-xor"],
+  "tools": ["naga-cli", "rust-toolchain"]
+}

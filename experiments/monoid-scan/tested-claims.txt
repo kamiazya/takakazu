@@ -1,0 +1,28 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	equal the Python implementation on {python.count} lines, {python.mismatches} mismatches
+reference_matches_python	differs from the sequential scan on {python.differs.xor} lines of xor, {python.differs.add} of wrapping_add and {python.differs.sub} of wrapping_sub
+generic_rust_matches_model	compiled with rustc {rustc} on {host}
+generic_rust_matches_model	equal the vectors on the {cpu.vectors} vector lines ({cpu.vectors.mismatches} mismatches)
+generic_rust_matches_model	on {cpu.blocks} pseudo-random blocks for each of 3 instances ({cpu.blocks.mismatched} mismatched)
+generic_rust_matches_model	on {cpu.slices} pseudo-random slices of 0 to 40 words in blocks of 1 to 9 for each of 2 lawful instances ({cpu.slices.mismatched} mismatched)
+cpu_mutants	compiled with rustc {rustc} on {host}
+cpu_mutants	each of the {mutants.count} mutated copies
+plain_bound_accepts_nonlawful	compiled with rustc {rustc} on {host}
+restricted_api_rejects	rustc {rustc} on {host}
+restricted_api_rejects	which implements Monoid and not LawfulMonoid, is rejected ({reject.call})
+restricted_api_rejects	for a type of another crate is rejected ({reject.impl}: the sealed supertrait is not implemented)
+restricted_api_rejects	through its path is rejected ({reject.sealed}: its module is private)
+generator_marks_only_lawful	prints {lawful.impls} implementations of LawfulMonoid
+generator_marks_only_lawful	generic/monoid_generic.rs itself has {lawful.handwritten} implementations of LawfulMonoid
+wgsl_generic_rejected	naga --input-kind wgsl (naga-cli {naga-cli})
+wgsl_generic_rejected	{wgsl.rejected} files rejected
+monomorphized_operations	rustc {rustc} on {host}
+monomorphized_operations	scan4_xor: generic {llvm.scan4_xor.generic.ops}, emitted {llvm.scan4_xor.emitted.ops}
+monomorphized_operations	scan4_wrapping_add: generic {llvm.scan4_wrapping_add.generic.ops}, emitted {llvm.scan4_wrapping_add.emitted.ops}
+monomorphized_operations	scan4_wrapping_sub: generic {llvm.scan4_wrapping_sub.generic.ops}, emitted {llvm.scan4_wrapping_sub.emitted.ops}
+monomorphized_operations	in {llvm.same} of {llvm.compared} functions
+time_measurements	!unrecorded measure.py is run by hand on a shared machine; its record records/timing.json is one run, which CI does not repeat or compare
