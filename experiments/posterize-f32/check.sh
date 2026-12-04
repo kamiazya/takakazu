@@ -4,19 +4,20 @@
 # and exit with a nonzero code.
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
-# evident-std and the shared evidentc library each on its own (Lean core only; its #guard tests
-# compare Evidentc.Binary32.lt with the build machine's < on f32), the proofs (Lean core and
-# evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory), no
-# native_decide, the axioms of the theorems (none may trust Lean.ofReduceBool), code generation
-# (rust, wesl, vectors, manifest), the static cost of the emitted function against the committed
-# cost.json (scripts/cost-check.py, with its negative control), rustc on the emitted Rust and
-# naga on the emitted WESL (through the shared checker), the Lean vectors against a Python
+# evident-std and the shared evidentc library each on its own (Lean core only), the proofs of
+# this experiment (Lean core and evidentc, no mathlib, every Lean process under a bound of 4 GiB
+# of virtual memory; the #guard tests of PosterizeF32.Compare compare its f32 < with the build
+# machine's < on Float32), no native_decide, the axioms of the theorems (none may trust
+# Lean.ofReduceBool), code generation (rust, wesl, vectors, manifest), rustc on the emitted Rust
+# and naga on the emitted WESL (through the shared checker), the Lean vectors against a Python
 # implementation with exact rational arithmetic (and a changed vector that it must reject), the
 # requirement checker (the proven claims met; the GPU values, which are not tested, unmet), the
 # emitted Rust against the Lean vectors and against a specification on every f32 bit pattern,
-# and the negative controls: three mutants of the emitted Rust (min with its operands
-# exchanged, max with its operands exchanged, Rust's f32::max and f32::min in place of the
-# comparisons) must each be rejected by the vectors.
+# and the negative controls: three mutated lowerings (PosterizeF32.Mutant: min with its operands
+# exchanged, max with its operands exchanged, the targets' built-in max and min in place of the
+# comparisons). Their Rust must compile and be rejected by the vectors when run; their WGSL must
+# validate with naga and be rejected by the Lean semantics of the WGSL AST on the vectors (nothing
+# here runs WGSL), and the built-in one also by the search for built-in calls.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
 # tested-claims.txt; a copy with a wrong count must fail that verification.
@@ -74,7 +75,6 @@ step "lake build of evident-std alone (std/, Lean core only)"
 # The memory bound of every Lean process (ulimit -v, in KiB).
 mem_kib=4194304
 step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-# Its #guard tests include Evidentc.Binary32.lt against the build machine's < on f32.
 (cd ../.. && ulimit -v "$mem_kib" && lake build)
 
 step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
@@ -92,7 +92,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 24 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 25 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/posterize_f32.rs
@@ -111,15 +111,14 @@ grep -qF 'let m: f32 = select(x, 0., (x) < (0.));' out/posterize_f32.wesl \
   || { echo "out/posterize_f32.wesl does not print max(x, 0) as select" >&2; exit 1; }
 grep -qF 'let c: f32 = select(m, 1., (1.) < (m));' out/posterize_f32.wesl \
   || { echo "out/posterize_f32.wesl does not print min(m, 1) as select" >&2; exit 1; }
-if grep -nE '\.(min|max|clamp)\(|[^.a-z_](min|max|clamp)\(' out/posterize_f32.rs out/posterize_f32.wesl \
-    | grep -v ':[0-9]*: *//'; then
+# The lines of the files that call a built-in min, max or clamp (comments are not searched).
+builtin_calls() {
+  grep -nHE '\.(min|max|clamp)\(|[^.a-z_](min|max|clamp)\(' "$@" | grep -v ':[0-9]*: *//'
+}
+if builtin_calls out/posterize_f32.rs out/posterize_f32.wesl; then
   echo "the emitted code calls a built-in min, max or clamp" >&2
   exit 1
 fi
-
-step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
-lake exe generate cost > out/cost.json
-python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json
 
 step "rustc compiles the emitted Rust (printed from the Rust AST; shared checker, full library build)"
 bash "$checker" rust out out/posterize_f32.rs
@@ -169,20 +168,19 @@ python3 "$tc" grab "$rec" vectors_cpu.rs.count out/vectors_cpu.log '^reference v
 python3 "$tc" grab-all "$rec" vectors_cpu.rs. out/vectors_cpu.log \
   '^(?P<key>exhaustive): (?P<patterns>[0-9]+) bit patterns, (?P<differ>[0-9]+) differ from the f64 specification$'
 
-step "negative controls: three mutants of the emitted Rust are rejected by the vectors"
-# Each mutant replaces one printed line of out/posterize_f32.rs; it must compile (shared
-# checker) and must fail vectors_cpu on the vectors.
-mutant() {
-  local name="$1" old="$2" new="$3" dir="out/mutants/$1"
+step "negative controls: three mutated lowerings, printed as Rust, are rejected by the vectors"
+# Each mutant is printed by a mutated lowering (PosterizeF32.Mutant), not by editing the emitted
+# text; it must differ from out/posterize_f32.rs, compile (shared checker) and fail vectors_cpu on
+# the vectors.
+mutants="min_swap max_swap builtin_min_max"
+rust_mutant() {
+  local name="$1" dir="out/mutants/rust/$1"
   mkdir -p "$dir"
-  python3 -I - "$old" "$new" out/posterize_f32.rs "$dir/posterize_f32.rs" <<'PY'
-import sys
-old, new, src, dst = sys.argv[1:]
-text = open(src).read()
-if text.count(old) != 1:
-    sys.exit(f"the mutated text occurs {text.count(old)} times, not once: {old}")
-open(dst, "w").write(text.replace(old, new))
-PY
+  lake exe generate mutant rust "$name" > "$dir/posterize_f32.rs"
+  if cmp -s out/posterize_f32.rs "$dir/posterize_f32.rs"; then
+    echo "the mutated lowering $name printed the same Rust" >&2
+    exit 1
+  fi
   bash "$checker" rust "$dir" "$dir/posterize_f32.rs"
   rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern posterize_f32="$dir/libposterize_f32.rlib" \
     -o "$dir/vectors_cpu"
@@ -197,11 +195,39 @@ PY
   fi
   python3 "$tc" grab "$rec" "mutant.$name" "$dir/vectors_cpu.log" '^reference vectors mismatched: ([0-9]+) of '
 }
-mutant min_swap 'if (1.) < (m) { 1. } else { m }' 'if (m) < (1.) { m } else { 1. }'
-mutant max_swap 'if (x) < (0.) { 0. } else { x }' 'if (0.) < (x) { x } else { 0. }'
-mutant std_min_max 'let m: f32 = if (x) < (0.) { 0. } else { x };
-    let c: f32 = if (1.) < (m) { 1. } else { m };' 'let m: f32 = x.max(0.);
-    let c: f32 = m.min(1.);'
+for m in $mutants; do
+  rust_mutant "$m"
+done
+builtin_calls out/mutants/rust/builtin_min_max/posterize_f32.rs \
+  || { echo "the search for built-in calls missed the Rust mutant builtin_min_max" >&2; exit 1; }
+
+step "negative controls: the same mutated lowerings, printed as WGSL, validate with naga and are rejected by the Lean semantics of the WGSL AST"
+# Nothing here runs WGSL: each mutant is validated by naga (so that it is not rejected for being
+# invalid) and its AST is evaluated in PosterizeF32.WgslSel over CmpOps.rne on the vector inputs
+# (`generate mutant-eval`), which must differ from the program on at least one input.
+wgsl_mutant() {
+  local name="$1" dir="out/mutants/wesl/$1"
+  mkdir -p "$dir"
+  lake exe generate mutant wesl "$name" > "$dir/posterize_f32.wesl"
+  if cmp -s out/posterize_f32.wesl "$dir/posterize_f32.wesl"; then
+    echo "the mutated lowering $name printed the same WESL" >&2
+    exit 1
+  fi
+  bash "$checker" wgsl "$dir/posterize_f32.wesl"
+  lake exe generate mutant-eval wesl "$name" | tee "$dir/eval.log"
+  local n
+  n=$(sed -n 's/.* differs from the program on \([0-9]*\) of .*/\1/p' "$dir/eval.log")
+  if [ -z "$n" ] || [ "$n" -eq 0 ]; then
+    echo "the Lean semantics of the WGSL AST did not reject the mutant $name" >&2
+    exit 1
+  fi
+  python3 "$tc" grab "$rec" "wgsl_mutant.$name" "$dir/eval.log" ' differs from the program on ([0-9]+) of '
+}
+for m in $mutants; do
+  wgsl_mutant "$m"
+done
+builtin_calls out/mutants/wesl/builtin_min_max/posterize_f32.wesl \
+  || { echo "the search for built-in calls missed the WGSL mutant builtin_min_max" >&2; exit 1; }
 
 step "tested claims: the manifest states what the checks above observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json

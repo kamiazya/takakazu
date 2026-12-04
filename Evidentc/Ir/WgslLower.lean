@@ -773,7 +773,6 @@ def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
   | .sqrt a => .sqrt a.toWgsl
   | .trunc a => .trunc a.toWgsl
   | .ofBits w => .bitcastF32 w.toWgsl
-  | .selectLt a b t f => .select .lt (.paren a.toWgsl) (.paren b.toWgsl) t.toWgsl f.toWgsl
 
 /-- A lowered word reads a variable, and has no const-expression. -/
 theorem Ir.FWord.hasVar_noConstArith_toWgsl :
@@ -857,11 +856,6 @@ theorem Ir.FExpr.hasVar_toWgsl : ∀ e : Ir.FExpr, e.hasVar = true → e.toWgsl.
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, a.hasVar_toWgsl h]
   | .ofBits w, _ => by
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, (w.hasVar_noConstArith_toWgsl).1]
-  | .selectLt _ _ t f, h => by
-    simp only [Ir.FExpr.hasVar, Bool.or_eq_true] at h
-    rcases h with h | h
-    · simp [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, t.hasVar_toWgsl h]
-    · simp [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, f.hasVar_toWgsl h]
   | .pow x n, h => by
     simp only [Ir.FExpr.toWgsl]
     cases n with
@@ -899,15 +893,6 @@ theorem Ir.FExpr.toWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     simp only [Ir.FExpr.checked] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, Ir.FExpr.evalWith,
       w.toWgsl_evalWord ops env fenv h]
-  | .selectLt a b t f, h => by
-    simp only [Ir.FExpr.checked, Bool.and_eq_true, Bool.or_eq_true] at h
-    have hv : (a.toWgsl.paren.hasVar || b.toWgsl.paren.hasVar) = true := by
-      cases h.1.1.1.1 with
-      | inl ha => simp [Wgsl.Expr.hasVar, a.hasVar_toWgsl ha]
-      | inr hb => simp [Wgsl.Expr.hasVar, b.hasVar_toWgsl hb]
-    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, hv, if_true, Ir.FExpr.evalWith,
-      a.toWgsl_evalF32 ops env fenv h.1.1.1.2, b.toWgsl_evalF32 ops env fenv h.1.1.2,
-      t.toWgsl_evalF32 ops env fenv h.1.2, f.toWgsl_evalF32 ops env fenv h.2]
 
 theorem Ir.bindParams_toWgsl {F : Type} :
     ∀ (ps : List (String × Ir.Ty)) (args : List (BitVec 32 ⊕ F)),
@@ -998,11 +983,6 @@ theorem Ir.FExpr.toWgsl_noConstArith :
       a.toWgsl_noConstArith h.2, Bool.and_self]
   | .ofBits w, _ => by
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.noConstArith, (w.hasVar_noConstArith_toWgsl).2]
-  | .selectLt a b t f, h => by
-    simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
-    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.noConstArith, a.toWgsl_noConstArith h.1.1.1.2,
-      b.toWgsl_noConstArith h.1.1.2, t.toWgsl_noConstArith h.1.2, f.toWgsl_noConstArith h.2,
-      Bool.and_self]
 
 /-- In the WGSL AST lowered from a checked `f32` program, no `+`, `-`, `*`, `/`, `sqrt` or
 `trunc` is a const-expression: each, in the statements, the declarations and the result, has an operand
@@ -1063,13 +1043,6 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.pow "x" 4).toWgsl =
   (Ir.FExpr.mul (.mul (.var "x") (.var "x")) (.mul (.var "x") (.var "x"))).toWgsl
 #guard (Ir.FExpr.pow "x" 5).toWgsl.print = "(((x) * (x)) * ((x) * (x))) * (x)"
-
--- `min`, `max` and `clamp` print as the `select` on `<` that defines them, not as the built-in
--- `min`, `max` or `clamp`.
-#guard (Ir.FExpr.min (.var "x") (.lit 0 0)).toWgsl.print = "select(x, 0., (0.) < (x))"
-#guard (Ir.FExpr.max (.var "x") (.lit 0 0)).toWgsl.print = "select(x, 0., (x) < (0.))"
-#guard (Ir.FExpr.clamp (.var "x") (.lit 0 0) (.lit 1 0)).toWgsl.print =
-  "select(select(x, 0., (x) < (0.)), 1., (1.) < (x))"
 
 -- A state update in place whose body is a loop (`Ir.ArrayProgram.toWgslInPlace_run`).
 #guard ((Ir.ArrayProgram.mk ["a", "b"] [.decl "x" (.var "a"), .decl "y" (.var "b"),

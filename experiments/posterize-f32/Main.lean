@@ -1,18 +1,24 @@
 import PosterizeF32.Kernel
+import PosterizeF32.Mutant
 import Evidentc
 
 /-!
 Generator. The Rust and WESL functions are printed from the ASTs `PosterizeF32.posterizeRust`
-and `PosterizeF32.posterizeWgsl`, the outputs of the checked lowerings of the evidentc library
-on the `f32` program `PosterizeF32.program`, `trunc(clamp(x, 0, 1) * 4) * 0.25` with the clamp
-written as `min(max(x, 0), 1)` on the `f32` comparison and choice of the IR. Test vectors are
-computed from the IR's semantics, binary32 with round-to-nearest-even
-(`Evidentc.Ir.F32Program.eval`). The manifest lists the claims about the generated code; it has
-no layer fingerprints. `cost` prints the static cost of the emitted function
-(`Evidentc.Cost`), the member `cost` of the manifest, which check.sh compares with the committed
-`cost.json`.
+and `PosterizeF32.posterizeWgsl`, the outputs of the checked lowerings of this experiment's
+sibling IR on the program `PosterizeF32.program`, `trunc(clamp(x, 0, 1) * 4) * 0.25` with the
+clamp written as `min(max(x, 0), 1)` on the comparison and choice of the sibling IR. Test vectors
+are computed from its semantics, binary32 with round-to-nearest-even and compareQuietLess
+(`PosterizeF32.SProgram.eval`). The manifest lists the claims about the generated code; it has
+no layer fingerprints.
 
-Usage: `lake exe generate (rust | wesl | vectors | manifest | cost | check SPEC)`.
+`mutant LANG NAME` prints the code of a mutated lowering (`PosterizeF32.Mutant`, NAME one of
+min_swap, max_swap, builtin_min_max; LANG rust or wesl), and `mutant-eval LANG NAME` the number
+of vector inputs on which its AST, in the semantics of `PosterizeF32.RustSel` or
+`PosterizeF32.WgslSel` over `CmpOps.rne`, differs from the program (NaN results compared as NaN;
+no value counts as a difference).
+
+Usage: `lake exe generate (rust | wesl | vectors | manifest | check SPEC | mutant LANG NAME |
+mutant-eval LANG NAME)`.
 -/
 
 open PosterizeF32 Evidentc
@@ -22,8 +28,8 @@ def rustTemplate : String :=
   "/// trunc(clamp(x, 0, 1) * 4) * 0.25, with the clamp as max(x, 0) and then min(_, 1), each\n" ++
   "/// written as a comparison and a choice, not as f32::max and f32::min. Lean theorem\n" ++
   "/// PosterizeF32.posterizeRust_evalF32: the Rust AST of this function returns the value of\n" ++
-  "/// the IR program PosterizeF32.program over every binary32 interface. A NaN x gives a NaN,\n" ++
-  "/// and -0.0 gives -0.0.\n" ++
+  "/// the program PosterizeF32.program over every binary32 interface with a comparison, in the\n" ++
+  "/// Rust semantics extended by the comparison. A NaN x gives a NaN, and -0.0 gives -0.0.\n" ++
   "$fn\n"
 
 def weslTemplate : String :=
@@ -31,8 +37,10 @@ def weslTemplate : String :=
   "// posterize(x) is trunc(clamp(x, 0, 1) * 4) * 0.25, with the clamp as max(x, 0) and then\n" ++
   "// min(_, 1), each written as select on <, not as the built-in max, min or clamp. Lean\n" ++
   "// theorem PosterizeF32.posterizeWgsl_evalF32: the WGSL AST of this function returns the value\n" ++
-  "// of the IR program PosterizeF32.program over every binary32 interface. WGSL may treat a NaN\n" ++
-  "// or an infinity as an indeterminate value and may ignore the sign of a zero (§ 15.7.2).\n" ++
+  "// of the program PosterizeF32.program over every binary32 interface with a comparison, in the\n" ++
+  "// WGSL semantics extended by the comparison. On finite x a WGSL implementation gives that\n" ++
+  "// value apart from the flushing of subnormals and the sign of zero; it may treat a NaN or an\n" ++
+  "// infinity as an indeterminate value (§ 15.7.2).\n" ++
   "$fn\n"
 
 /-- The pseudo-random sequence that spreads the test inputs (xorshift32). -/
@@ -65,9 +73,9 @@ def vectorInputs : List (BitVec 32) := specials ++ randomInputs 20000 0x9E3779B9
 
 /-- The number of vector inputs whose result is a NaN, and of those whose result is `-0`. -/
 def nanCount : Nat :=
-  (vectorInputs.filter fun x => Binary32.isNaN (value Binary32.rne x)).length
+  (vectorInputs.filter fun x => Binary32.isNaN (value CmpOps.rne x)).length
 def negZeroCount : Nat :=
-  (vectorInputs.filter fun x => value Binary32.rne x == 0x80000000).length
+  (vectorInputs.filter fun x => value CmpOps.rne x == 0x80000000).length
 
 -- Evidence names below must exist; the build fails if a theorem is renamed or removed.
 example := @program_checked
@@ -77,29 +85,31 @@ example := @value_examples
 example := @posterizeRust_evalF32
 example := @posterizeWgsl_evalF32
 example := @posterizeWgsl_noConstArith
-example := @Evidentc.Ir.F32Program.toRust?_eval
-example := @Evidentc.Ir.F32Program.toWgsl?_eval
-example := @Evidentc.Ir.FExpr.min_evalWith
-example := @Evidentc.Ir.FExpr.max_evalWith
-example := @Evidentc.Binary32.lt_of_isNaN_left
-example := @Evidentc.Binary32.lt_of_isNaN_right
-example := @Evidentc.Binary32.lt_zero_zero
-example := @Evidentc.Binary32.lt_inf_of_isFinite
-example := @Evidentc.Binary32.neg_inf_lt_of_isFinite
+example := @SProgram.toRust?_eval
+example := @SProgram.toWgsl?_eval
+example := @SExpr.min_evalWith
+example := @SExpr.max_evalWith
+example := @SExpr.clamp_eval_min_max
+example := @F32Cmp.lt_of_isNaN_left
+example := @F32Cmp.lt_of_isNaN_right
+example := @F32Cmp.lt_zero_zero
+example := @F32Cmp.lt_inf_of_isFinite
+example := @F32Cmp.neg_inf_lt_of_isFinite
+example := @F32Cmp.lt_trans
 
 def claims : List Claim := [
   ⟨"ir_value", .proven, "PosterizeF32.program_checked, PosterizeF32.program_eval, PosterizeF32.value_examples (decide +kernel)",
-    "the f32 program PosterizeF32.program of the shared IR (m = max(x, 0); c = min(m, 1); result trunc(c * 4) * 0.25, with max(a, b) the choice of b if a < b and a otherwise, and min(a, b) of b if b < a and a otherwise, Evidentc.Ir.FExpr.max and Evidentc.Ir.FExpr.min) is checked (Evidentc.Ir.F32Program.checked) and its value in the IR's semantics (Evidentc.Ir.F32Program.eval: IEEE 754 binary32 with round-to-nearest-even on bit patterns, Evidentc.Binary32.rne) is PosterizeF32.value Binary32.rne x on every bit pattern x; on the special values it is the model's NaN for a NaN, -0 for -0, 1 for +∞, +0 for -∞, and 0.5, 0.5, 0.75, 1 and 1 for 0.5, 0.7, 0.75, 1 and 2"⟩,
-  ⟨"comparison_semantics", .proven, "Evidentc.Binary32.lt_of_isNaN_left, Evidentc.Binary32.lt_of_isNaN_right, Evidentc.Binary32.lt_zero_zero, Evidentc.Binary32.lt_inf_of_isFinite, Evidentc.Binary32.neg_inf_lt_of_isFinite, Evidentc.Ir.FExpr.min_evalWith, Evidentc.Ir.FExpr.max_evalWith",
-    "the comparison a < b of the IR is, in Evidentc.Binary32.rne, IEEE 754 compareQuietLess (Evidentc.Binary32.lt): false when a or b is a NaN, false on two zeros of either sign, and -∞ below and +∞ above every finite value; min and max choose one of their operands unchanged, the first when the operands are unordered or equal, so the clamp keeps a NaN and the sign of -0. This is neither IEEE 754 minimum, minimumNumber nor Rust's f32::min and f32::max, which return the operand that is not a NaN"⟩,
-  ⟨"rust_ast_denotes_program", .proven, "PosterizeF32.posterizeRust_evalF32, Evidentc.Ir.F32Program.toRust?_eval",
-    "lowered by the checked Rust lowering of the shared IR, for every binary32 interface ops (Evidentc.Binary32Ops, Evidentc.Binary32.rne included), the Rust AST's f32 semantics returns PosterizeF32.value ops x on every argument x, the IR program's value over ops; if (a) < (b) { t } else { f } denotes t if ops.lt a b and f otherwise"⟩,
-  ⟨"wgsl_ast_denotes_program", .proven, "PosterizeF32.posterizeWgsl_evalF32, PosterizeF32.posterizeWgsl_noConstArith, Evidentc.Ir.F32Program.toWgsl?_eval",
-    "lowered by the checked WGSL lowering of the shared IR, for every binary32 interface ops, the WGSL AST's f32 semantics returns PosterizeF32.value ops x on every argument x, and no * or trunc of it is a const-expression; select(f, t, (a) < (b)) denotes t if ops.lt a b and f otherwise"⟩,
+    "the program PosterizeF32.program of the sibling IR of this experiment (PosterizeF32.SProgram: the f32 expressions of the evidentc library, Evidentc.Ir.FExpr, as leaves of a choice on a comparison; m = max(x, 0); c = min(m, 1); result trunc(c * 4) * 0.25, with max(a, b) the choice of b if a < b and a otherwise, and min(a, b) of b if b < a and a otherwise, PosterizeF32.SExpr.max and PosterizeF32.SExpr.min) is checked (PosterizeF32.SProgram.checked) and its value (PosterizeF32.SProgram.eval: IEEE 754 binary32 with round-to-nearest-even on bit patterns, Evidentc.Binary32.rne, and compareQuietLess, PosterizeF32.CmpOps.rne) is PosterizeF32.value CmpOps.rne x on every bit pattern x; on the special values it is the model's NaN for a NaN, -0 for -0, 1 for +∞, +0 for -∞, and 0.5, 0.5, 0.75, 1 and 1 for 0.5, 0.7, 0.75, 1 and 2"⟩,
+  ⟨"comparison_semantics", .proven, "PosterizeF32.F32Cmp.lt_of_isNaN_left, PosterizeF32.F32Cmp.lt_of_isNaN_right, PosterizeF32.F32Cmp.lt_zero_zero, PosterizeF32.F32Cmp.lt_inf_of_isFinite, PosterizeF32.F32Cmp.neg_inf_lt_of_isFinite, PosterizeF32.F32Cmp.lt_trans, PosterizeF32.SExpr.min_evalWith, PosterizeF32.SExpr.max_evalWith, PosterizeF32.SExpr.clamp_eval_min_max",
+    "the comparison a < b of the sibling IR is, in PosterizeF32.CmpOps.rne, IEEE 754 compareQuietLess (PosterizeF32.F32Cmp.lt), a transitive relation: false when a or b is a NaN, false on two zeros of either sign, and -∞ below and +∞ above every finite value; min and max choose one of their operands unchanged, the first when the operands are unordered or equal, so the clamp keeps a NaN and the sign of -0. This is neither IEEE 754 minimum, minimumNumber nor Rust's f32::min and f32::max, which return the operand that is not a NaN; clamp(x, lo, hi) is min(max(x, lo), hi) unless hi < lo"⟩,
+  ⟨"rust_ast_denotes_program", .proven, "PosterizeF32.posterizeRust_evalF32, PosterizeF32.SProgram.toRust?_eval",
+    "lowered by the checked Rust lowering of the sibling IR (PosterizeF32.SProgram.toRust?, which refuses a program in which a comparison has no variable in either operand), for every interface ops with a comparison (PosterizeF32.CmpOps, CmpOps.rne included), the Rust AST returns PosterizeF32.value ops x on every argument x, the program's value over ops, in the f32 semantics of the evidentc library's Rust AST (Evidentc.Rust.Expr.evalF32) extended by one rule (PosterizeF32.RustSel.evalF32): if (a) < (b) { t } else { f } with a variable in a or b denotes t if ops.lt a b and f otherwise"⟩,
+  ⟨"wgsl_ast_denotes_program", .proven, "PosterizeF32.posterizeWgsl_evalF32, PosterizeF32.posterizeWgsl_noConstArith, PosterizeF32.SProgram.toWgsl?_eval",
+    "lowered by the checked WGSL lowering of the sibling IR (PosterizeF32.SProgram.toWgsl?), for every interface ops with a comparison, the WGSL AST returns PosterizeF32.value ops x on every argument x, in the f32 semantics of the evidentc library's WGSL AST (Evidentc.Wgsl.Expr.evalF32) extended by one rule (PosterizeF32.WgslSel.evalF32): select(f, t, (a) < (b)) with a variable in a or b denotes t if ops.lt a b and f otherwise; no * or trunc of it is a const-expression"⟩,
   ⟨"rust_f32_is_ieee_binary32", .assumed, "Rust reference of Rust 1.97.1 (f32 is IEEE 754 binary32); Rust standard library documentation of f32, Rust 1.97.1: PartialOrd for f32 is the IEEE 754 partial order (a NaN is unordered, the two zeros are equal); f32::trunc returns the integer part, truncated toward zero, and always returns the precise result",
-    "Rust f32 < is Evidentc.Binary32.lt, * is IEEE 754 binary32 multiplication with round-to-nearest-even and f32::trunc is Evidentc.Binary32.trunc, so the Rust AST's ops is Evidentc.Binary32.rne; NaN payloads are not modelled. Tested in cpu_matches_reference and cpu_exhaustive"⟩,
-  ⟨"wgsl_f32_ast_semantics_scope", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/) § 6.1.3, § 8.9, § 15.7.2, § 15.7.4.1, § 17.3.3, § 17.5.10, § 17.5.41, § 17.5.42, § 17.5.63; Evidentc.Wgsl",
-    "where the WGSL AST's f32 semantics with Evidentc.Binary32.rne can differ from a WGSL implementation of posterize: a NaN or infinite x may be an indeterminate value, and so may every result computed from it (the Finite Math Assumption, § 15.7.2), so the results for NaN and infinite inputs are excluded; the sign of a zero may be ignored (§ 15.7.2), so -0 may give +0; a subnormal x may be flushed to zero (§ 15.7.2), which gives a zero result as the model does, up to its sign. The literals 0, 1, 4 and 0.25 are f32 values, and on finite inputs every * and trunc of the program has an exact result, which every rounding that WGSL allows gives (§ 15.7.4.1; read against the specification, not proven). The built-in max, min and clamp are not used: § 17.5.41 and § 17.5.42 define max and min by < as the program does but let either operand be returned when both are subnormal, the note of § 15.7.2 says that they may not return the expected result on NaNs and infinities, and § 17.5.10 lets clamp be min(max(e, low), high) or the median of the three values. Outside these cases the semantics is assumed to be what WGSL computes"⟩,
+    "Rust f32 < is IEEE 754 compareQuietLess, PosterizeF32.F32Cmp.lt (assumed from the documentation, not proven; compared with the build machine's Float32 < by #guard on 175561 pairs only), if a < b { t } else { f } on f32 is t when a < b and f otherwise (PosterizeF32.RustSel.evalF32), * is IEEE 754 binary32 multiplication with round-to-nearest-even and f32::trunc is Evidentc.Binary32.trunc, so the Rust AST's ops is PosterizeF32.CmpOps.rne; NaN payloads are not modelled. Tested in cpu_matches_reference and cpu_exhaustive"⟩,
+  ⟨"wgsl_f32_ast_semantics_scope", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/) § 6.1.3, § 8.9, § 15.7.2, § 15.7.4.1, § 17.3.3, § 17.5.10, § 17.5.41, § 17.5.42, § 17.5.63; Evidentc.Wgsl; PosterizeF32.WgslSel",
+    "where the WGSL AST's semantics with PosterizeF32.CmpOps.rne can differ from a WGSL implementation of posterize: on finite x the WGSL result equals the model's apart from the flushing of subnormals and the sign of zero (§ 15.7.2): a subnormal x may be flushed to zero, which can change a comparison (-1e-45 < 0 is true, and false once -1e-45 is flushed; for posterize both give a zero result, up to its sign), and the sign of a zero may be ignored, so -0 may give +0; a NaN or infinite x may be an indeterminate value, and so may every result computed from it (the Finite Math Assumption, § 15.7.2), so the results for NaN and infinite inputs are excluded. select evaluates both of its values, and under the Finite Math Assumption an overflow or a NaN in the value that is not chosen can make the result indeterminate too, so select does not guard against such a value; in posterize the values of each choice are x, 0, 1 or m, which compute nothing, so this does not arise. The literals 0, 1, 4 and 0.25 are f32 values, and on finite inputs every * and trunc of the program has an exact result, which every rounding that WGSL allows gives (§ 15.7.4.1; read against the specification, not proven). The built-in max, min and clamp are not used: § 17.5.41 and § 17.5.42 define max and min by < as the program does but let either operand be returned when both are subnormal, the note of § 15.7.2 says that they may not return the expected result on NaNs and infinities, and § 17.5.10 lets clamp be min(max(e, low), high) or the median of the three values. Outside these cases the semantics is assumed to be what WGSL computes"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`",
     "the emitted Rust file parses and type-checks without warnings on the rustc used"⟩,
   ⟨"wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate wesl`",
@@ -110,24 +120,37 @@ def claims : List Claim := [
     s!"the compiled Rust posterize has the bits of the IR program on the {vectorInputs.length} vector inputs, NaN results compared as NaN and the sign of zero included. Says nothing about other platforms"⟩,
   ⟨"cpu_exhaustive", .tested, "vectors_cpu.rs, run by check.sh: rustc -O with rustc 1.97.1 on x86_64 Linux; the specification computed in f64: a NaN for a NaN, otherwise c = 1 for x > 1, 0 for x < 0 and x otherwise, and trunc(4c) / 4, which is exact in f64",
     "the compiled Rust posterize has the bits of the specification on every one of the 4294967296 f32 bit patterns (0 differ; NaN results compared as NaN, the sign of zero included). Says nothing about other platforms"⟩,
-  ⟨"negative_controls", .tested, "check.sh: three mutants of the emitted Rust, each compiled by scripts/check-generated.sh rust and run by vectors_cpu.rs against `generate vectors`, with rustc 1.97.1 on x86_64 Linux",
-    "the vectors reject each mutant: min with its operands exchanged (if (m) < (1.) { m } else { 1. }) differs on 41 of the vector inputs (the NaN inputs, which give 1), max with its operands exchanged (if (0.) < (x) { x } else { 0. }) on 42 (the NaN inputs and -0, which give +0), and Rust's f32::max and f32::min in place of the comparisons (x.max(0.), m.min(1.)), whose result on a NaN is the other operand, on 42 (the NaN inputs and -0, which gave +0 on this platform). Each exchange changes the result only where the operands are unordered or equal, so it is caught only by vectors with a NaN or -0"⟩,
+  ⟨"negative_controls", .tested, "check.sh: three mutated lowerings (PosterizeF32.Mutant, lake exe generate mutant); for Rust each printed function is compiled by scripts/check-generated.sh rust and run by vectors_cpu.rs against `generate vectors`, with rustc 1.97.1 on x86_64 Linux; for WGSL each printed function is validated by naga through scripts/check-generated.sh wgsl and its AST evaluated in PosterizeF32.WgslSel against the program on the vector inputs (`generate mutant-eval`), and the built-in mutant is also found by the search for built-in calls",
+    s!"the checks reject each mutated lowering. Rust, compiled and run: min with its operands exchanged (if (m) < (1.) \{ m } else \{ 1. }) differs on 41 of the vector inputs (the NaN inputs, which give 1), max with its operands exchanged (if (0.) < (x) \{ x } else \{ 0. }) on 42 (the NaN inputs and -0, which give +0), and the built-ins f32::max and f32::min in place of the comparisons, whose result on a NaN is the other operand, on 42 (the NaN inputs and -0, which gave +0 on this platform). WGSL, which nothing here runs: the mutants validate with naga; in the Lean semantics of the WGSL AST min_swap differs on 41 and max_swap on 42 of the vector inputs, and the built-in mutant differs on all {vectorInputs.length} of them, where it has no value (the semantics has no built-in min or max), and is rejected by the search for a built-in min, max or clamp; whether a WGSL implementation would compute a different value is not tested. Each exchange changes the result only where the operands are unordered or equal, so it is caught only by vectors with a NaN or -0"⟩,
   ⟨"gpu_values", .unknown, "none: experiments/gpu-conformance does not run this function",
     "the values the WGSL function computes on a driver or on GPU hardware are not tested"⟩
 ]
 
-/-- The static cost of the emitted function (`Evidentc.Cost`), as the manifest member `cost` at
-`depth`. -/
-def costMember (depth : Nat) : String :=
-  Cost.manifestMember depth [Cost.ofRustF32 posterizeRust] [Cost.ofWgslF32 posterizeWgsl]
-
 def manifest : String :=
   Json.objectLines 0 [
-    ("model", Json.str "posterization of an f32 value to five levels, trunc(clamp(x, 0, 1) * 4) * 0.25, with the clamp written as max and min on the f32 comparison and choice of the shared IR"),
-    ("cost", costMember 1),
+    ("model", Json.str "posterization of an f32 value to five levels, trunc(clamp(x, 0, 1) * 4) * 0.25, with the clamp written as max and min on the f32 comparison and choice of the sibling IR of this experiment"),
     ("claims", claimsJson 1 claims)]
 
 def bits (x : BitVec 32) : String := toString x.toNat
+
+/-- The result of `f` and of the program on `x` differ: not the same bits, unless both are NaN;
+no value differs from a value. -/
+def differs (f : BitVec 32 → Option (BitVec 32)) (x : BitVec 32) : Bool :=
+  match f x, program.eval [.inr x] with
+  | some a, some b => !(a == b || (Binary32.isNaN a && Binary32.isNaN b))
+  | none, none => false
+  | _, _ => true
+
+def mutantEval (lang : String) (m : Mutant) : Option (BitVec 32 → Option (BitVec 32)) :=
+  match lang with
+  | "rust" => some fun x => RustSel.fnEval CmpOps.rne (program.toRustMutant m fnName) [.inr x]
+  | "wesl" => some fun x => WgslSel.fnEval CmpOps.rne (program.toWgslMutant m fnName) [.inr x]
+  | _ => none
+
+def usage : IO UInt32 := do
+  IO.eprintln ("usage: generate (rust | wesl | vectors | manifest | check SPEC | " ++
+    "mutant (rust | wesl) NAME | mutant-eval (rust | wesl) NAME)")
+  pure 2
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -140,8 +163,25 @@ def main (args : List String) : IO UInt32 := do
       | none => IO.println s!"{bits x} none"
     pure 0
   | ["manifest"] => IO.println manifest; pure 0
-  | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
-  | _ =>
-    IO.eprintln "usage: generate (rust | wesl | vectors | manifest | cost | check SPEC)"
-    pure 2
+  | ["mutant", "rust", name] =>
+    match Mutant.ofName? name with
+    | some m =>
+      IO.print (Template.fill rustTemplate [("fn", (program.toRustMutant m fnName).print)]); pure 0
+    | none => usage
+  | ["mutant", "wesl", name] =>
+    match Mutant.ofName? name with
+    | some m =>
+      IO.print (Template.fill weslTemplate [("fn", (program.toWgslMutant m fnName).print)]); pure 0
+    | none => usage
+  | ["mutant-eval", lang, name] =>
+    match Mutant.ofName? name with
+    | some m =>
+      match mutantEval lang m with
+      | some f =>
+        let n := (vectorInputs.filter (differs f)).length
+        IO.println s!"mutant {name}, {lang} AST in the Lean semantics: differs from the program on {n} of {vectorInputs.length} vector inputs"
+        pure 0
+      | none => usage
+    | none => usage
+  | _ => usage

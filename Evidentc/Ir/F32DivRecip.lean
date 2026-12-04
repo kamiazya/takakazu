@@ -192,7 +192,6 @@ def FExpr.divRecip : FExpr → FExpr
   | .sqrt a => .sqrt a.divRecip
   | .trunc a => .trunc a.divRecip
   | .ofBits w => .ofBits w
-  | .selectLt a b t f => .selectLt a.divRecip b.divRecip t.divRecip f.divRecip
 
 /-- The reference: the same divisions as `divRecip` replaced by `a * (1 / c)`, the reciprocal
 computed by a division of literals. This is what the rewritten expression computes; it is not
@@ -211,7 +210,6 @@ def FExpr.divRecipRef : FExpr → FExpr
   | .sqrt a => .sqrt a.divRecipRef
   | .trunc a => .trunc a.divRecipRef
   | .ofBits w => .ofBits w
-  | .selectLt a b t f => .selectLt a.divRecipRef b.divRecipRef t.divRecipRef f.divRecipRef
 
 /-- A replaced division: the divisor literal `m / 10^e`, the reciprocal literal `m' / 10^e'`,
 and whether the reciprocal is exact (`Binary32.isReciprocal`), in which case the replaced
@@ -236,7 +234,6 @@ def FExpr.divRecipSites : FExpr → List RecipSite
       | none => []
     | _ => b.divRecipSites)
   | .sqrt a | .trunc a => a.divRecipSites
-  | .selectLt a b t f => a.divRecipSites ++ b.divRecipSites ++ t.divRecipSites ++ f.divRecipSites
   | _ => []
 
 section DivRecip
@@ -272,10 +269,6 @@ theorem FExpr.evalWith_divRecip (h : RecipLitOk ops) (env : Env)
   | .trunc a => by
     simp only [FExpr.divRecip, FExpr.divRecipRef, FExpr.evalWith,
       FExpr.evalWith_divRecip h env fenv a]
-  | .selectLt a b t f => by
-    simp only [FExpr.divRecip, FExpr.divRecipRef, FExpr.evalWith,
-      FExpr.evalWith_divRecip h env fenv a, FExpr.evalWith_divRecip h env fenv b,
-      FExpr.evalWith_divRecip h env fenv t, FExpr.evalWith_divRecip h env fenv f]
 
 /-- The declarations with their divisions replaced. -/
 def divRecipDecls : List (String × FExpr) → List (String × FExpr)

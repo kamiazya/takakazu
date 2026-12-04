@@ -11,5 +11,7 @@ cpu_exhaustive	with rustc {rustc} on {host}
 cpu_exhaustive	on every one of the {vectors_cpu.rs.exhaustive.patterns} f32 bit patterns ({vectors_cpu.rs.exhaustive.differ} differ
 negative_controls	with rustc {rustc} on {host}
 negative_controls	differs on {mutant.min_swap} of the vector inputs
-negative_controls	on {mutant.max_swap} (the NaN inputs and -0, which give +0), and Rust's
-negative_controls	other operand, on {mutant.std_min_max} (
+negative_controls	on {mutant.max_swap} (the NaN inputs and -0, which give +0), and the built-ins
+negative_controls	other operand, on {mutant.builtin_min_max} (
+negative_controls	min_swap differs on {wgsl_mutant.min_swap} and max_swap on {wgsl_mutant.max_swap} of the vector inputs
+negative_controls	the built-in mutant differs on all {wgsl_mutant.builtin_min_max} of them

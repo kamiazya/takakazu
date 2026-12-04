@@ -21,7 +21,7 @@ binding initializers are built from the binary operators `+`, `-`, `*` and `/`, 
 parameters and bindings, decimal literals such as `1000.0`, the conversion `e as f32` of a
 `u32` expression, the square root `e.sqrt()`, the integer part `e.trunc()`, the value
 `f32::from_bits(w)` of a word `w`, which is `x as u32` (an `f32` variable converted to `u32`)
-shifted left by literals, `if a < b { t } else { f }` on `f32` operands, and parentheses. Functions with several `u32` result words: a function
+shifted left by literals, and parentheses. Functions with several `u32` result words: a function
 with `u32` parameters that returns an array (`ArrayFnDef`,
 `pub fn f(p: u32, ...) -> [u32; N] { ...; [e1, ..., eN] }`), and a function that updates an
 array in place through a mutable reference (`InPlaceFnDef`,
@@ -184,17 +184,8 @@ in a list of (name, value). What the semantics assumes about Rust (not proven he
   The semantics keeps `u32` and `f32` variables apart; in Rust they share one scope, so a
   binding with the name of a `u32` variable would shadow it, which the semantics does not
   model (lowerings avoid it);
-* `if a < b { t } else { f }` with `f32` operands is `t` if `ops.lt a b` and `f` otherwise.
-  With `ops = Binary32.rne` this is IEEE 754 compareQuietLess (`Binary32.lt`): the standard
-  library of Rust 1.97.1 documents `PartialOrd for f32` as the IEEE 754 partial order, so `<` is
-  false when an operand is a NaN, and `-0.0 < 0.0` is false. The comparison is given a value only
-  when one of its operands reads a variable, so that the literals it compares are inferred to
-  be `f32` rather than defaulting to `f64`. Rust evaluates one of the two values; the semantics
-  evaluates both, and gives no value when one has none, which is stricter than Rust, never more
-  permissive. The value of the `if` has the type of `f32` operands, so a comparison inside an
-  `f32` expression compares `f32` values (`==` is not given an `f32` value);
-* the `u32` constructs (`^`, `<<`, `>>`, `%`, the method calls and integer literals) are not
-  given an `f32` value.
+* the `u32` constructs (`^`, `<<`, `>>`, `%`, the method calls, the `if` expression and
+  integer literals) are not given an `f32` value.
 
 Types are not checked beyond this: the semantics does not model a Rust type checker.
 Whether printed text parses and type-checks is not proven here; a generator that uses
@@ -565,15 +556,7 @@ def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
   | .trunc a => if a.hasVar then do pure (ops.trunc (← a.evalF32 env fenv)) else none
   | .asU32 _ => none
   | .fromBits a => do ops.ofBits (← a.evalWord ops env fenv)
-  | .ifElse .lt a b t f =>
-    if a.hasVar || b.hasVar then do
-      let x ← a.evalF32 env fenv
-      let y ← b.evalF32 env fenv
-      let vt ← t.evalF32 env fenv
-      let vf ← f.evalF32 env fenv
-      pure (if ops.lt x y then vt else vf)
-    else none
-  | .ifElse .eq _ _ _ _ => none
+  | .ifElse _ _ _ _ _ => none
 
 /-- The environments at the start of the body: each `u32` parameter bound, immutably, to
 its argument (`.inl`), and each `f32` parameter to its argument (`.inr`). An argument of
