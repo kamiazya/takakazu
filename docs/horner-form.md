@@ -22,3 +22,5 @@ What it would need is an error model that composes additions. The interval analy
 - **A relative bound under a side condition** that excludes cancellation, for example that every term `cᵢ·xⁱ` has the same sign on the argument range.
 
 With either, the rewrite would be opt-in and separate from the exact ones, record each rewritten polynomial with its change of the error, and the model's error budget would have to be proven for the rewritten form.
+
+<!-- Selection check: a change to this file selects no experiment. -->
