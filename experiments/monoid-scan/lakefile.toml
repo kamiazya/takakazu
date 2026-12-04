@@ -1,0 +1,22 @@
+name = "monoid-scan"
+defaultTargets = ["MonoidScan", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# BlockScan: the summary of a block of quoted text, a monoid under xor on Bool
+# (BlockScan.combine with its instances of Std.Associative and Std.LawfulIdentity), which the
+# abstract theorem here is instantiated at (experiments/block-scan; it requires
+# experiments/prefix-xor; Lean core and evidentc only).
+[[require]]
+name = "block-scan"
+path = "../block-scan"
+
+[[lean_lib]]
+name = "MonoidScan"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

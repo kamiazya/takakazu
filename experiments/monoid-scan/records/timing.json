@@ -1,0 +1,58 @@
+{
+ "date": "2026-12-04",
+ "rustc": "1.97.1",
+ "host": "x86_64 Linux",
+ "cpus": 4,
+ "repetitions": 10,
+ "blocks_per_run": 67108864,
+ "note": "one run on a machine shared with other work; times in milliseconds; an observation, not a tested claim, and no ordering is assumed",
+ "compile_ms": {
+  "generic-lib": {
+   "min": 46.1,
+   "median": 53.7,
+   "max": 77.5
+  },
+  "generic-use": {
+   "min": 25.8,
+   "median": 36.8,
+   "max": 54.2
+  },
+  "emitted-lib": {
+   "min": 26.8,
+   "median": 30.8,
+   "max": 43.3
+  }
+ },
+ "run_ms": {
+  "xor.generic": {
+   "min": 136.1,
+   "median": 173.7,
+   "max": 178.9
+  },
+  "xor.emitted": {
+   "min": 137.7,
+   "median": 177.25,
+   "max": 181.1
+  },
+  "wrapping_add.generic": {
+   "min": 137.2,
+   "median": 178.25,
+   "max": 200.8
+  },
+  "wrapping_add.emitted": {
+   "min": 140.2,
+   "median": 179.75,
+   "max": 193.4
+  },
+  "wrapping_sub.generic": {
+   "min": 148.8,
+   "median": 164.75,
+   "max": 172.4
+  },
+  "wrapping_sub.emitted": {
+   "min": 133.2,
+   "median": 171.65,
+   "max": 191.8
+  }
+ }
+}
