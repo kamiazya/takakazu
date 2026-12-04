@@ -1,0 +1,26 @@
+# ReferenceRealization: certified enclosures of e^x, computed with exact integer and rational
+# arithmetic, as a reference for the binary32 program of experiments/exp-f32. The evaluator
+# (ReferenceRealization/Enclosure) depends on Lean core only; the comparison with the binary32
+# program (ReferenceRealization/Compare) and the generator add the shared evidentc library,
+# which defines that program; the proofs (ReferenceRealization/Proof) use mathlib. The
+# generator imports no proof, so it compiles no mathlib code.
+name = "reference_realization"
+defaultTargets = ["ReferenceRealization", "generate"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib): the binary32 program
+# Evidentc.Ir.Exp.program and its value, and the claims of the manifest.
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "ReferenceRealization"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

@@ -33,12 +33,13 @@ def xorshift32 : List Op := [.xorShl 13, .xorShr 17, .xorShl 5]
 
 def step (x : BitVec 32) : BitVec 32 := evalOps xorshift32 x
 
-/-- The step written out, used to hand the statement to `bv_decide`. -/
+/-- The step written out, one operation after another. -/
 theorem step_eq (x : BitVec 32) :
     step x = let y := x ^^^ (x <<< 13); let z := y ^^^ (y >>> 17); z ^^^ (z <<< 5) := by
   rfl
 
-/-- Claim `step_injective`: different states never collide, so no state is lost. -/
+/-- Claim `step_injective`: different states never collide, so no state is lost. Proven
+with `bv_decide`, so it trusts the Lean compiler through `Lean.ofReduceBool`. -/
 theorem step_injective (a b : BitVec 32) (h : step a = step b) : a = b := by
   simp only [step_eq] at h
   bv_decide
@@ -47,10 +48,41 @@ theorem step_injective (a b : BitVec 32) (h : step a = step b) : a = b := by
 theorem step_zero : step 0 = 0 := by
   rfl
 
-/-- Claim `nonzero_preserved`: a nonzero state never becomes zero. -/
+/-- A word that `x := x ^ (x << k)` with `k > 0` sends to zero is zero: it equals itself
+shifted left by `k`, hence by `k * 32`, which is at least the width. -/
+theorem eq_zero_of_xor_shiftLeft_eq_zero {x : BitVec 32} {k : Nat} (hk : 0 < k)
+    (h : x ^^^ (x <<< k) = 0) : x = 0 := by
+  have e : x = x <<< k := BitVec.xor_eq_zero_iff.mp h
+  have rep : ∀ n : Nat, x <<< (k * n) = x := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ n ih => rw [Nat.mul_succ, BitVec.shiftLeft_add, ih, ← e]
+  rw [← rep 32]
+  exact BitVec.shiftLeft_eq_zero (Nat.le_mul_of_pos_left 32 hk)
+
+/-- The same for `x := x ^ (x >> k)` with `k > 0`. -/
+theorem eq_zero_of_xor_ushiftRight_eq_zero {x : BitVec 32} {k : Nat} (hk : 0 < k)
+    (h : x ^^^ (x >>> k) = 0) : x = 0 := by
+  have e : x = x >>> k := BitVec.xor_eq_zero_iff.mp h
+  have rep : ∀ n : Nat, x >>> (k * n) = x := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ n ih => rw [Nat.mul_succ, BitVec.shiftRight_add, ih, ← e]
+  rw [← rep 32]
+  exact BitVec.ushiftRight_eq_zero (Nat.le_mul_of_pos_left 32 hk)
+
+/-- Claim `nonzero_preserved`: a nonzero state never becomes zero. Proven without
+`bv_decide`, one operation at a time, so that it does not trust the Lean compiler
+(`Lean.ofReduceBool`); the generated `unsafe` code rests on it through
+`stepContract_sound`. -/
 theorem step_ne_zero (x : BitVec 32) (hx : x ≠ 0) : step x ≠ 0 := by
   intro h
-  exact hx (step_injective x 0 (h.trans step_zero.symm))
+  rw [step_eq] at h
+  exact hx (eq_zero_of_xor_shiftLeft_eq_zero (by decide)
+    (eq_zero_of_xor_ushiftRight_eq_zero (by decide)
+      (eq_zero_of_xor_shiftLeft_eq_zero (by decide) h)))
 
 /-- Reference sequence computed in Lean, for comparison with generated code. -/
 def sequence (seed : BitVec 32) : Nat → List (BitVec 32)
