@@ -191,6 +191,14 @@
    "scope": "arithmetic of residues modulo m on u32 (add, sub, neg, mul, pow) and reconstruction from two coprime moduli by Garner's formula, with generated Rust and WESL kernels, Lean v4.19.0"
   },
   {
+   "unit": "decimal/package",
+   "experiment": "decimal",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "decimal fixed-point values in an i32 with a scale, explicit rounding and checked overflow (add, mul, rescale, conversions from integers and digit lists), a model of finite decimal floating point, and generated Rust and WESL kernels for the scales 2 and 4, Lean v4.19.0"
+  },
+  {
    "unit": "derive-rayleigh/package",
    "experiment": "derive-rayleigh",
    "destinations": [
