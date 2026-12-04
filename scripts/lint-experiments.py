@@ -16,6 +16,12 @@ reads those files (it runs nothing and writes nothing) and prints:
    experiments have and this one lacks, which may be intended; `X-stale` is an entry of
    ALLOWED that excuses nothing.
 
+It also reads the Lean sources of each experiment and of the shared packages (Evidentc,
+std, governance), without comments and string literals, for what the axioms step cannot
+see because it only prints the theorems of Axioms.lean: a declared axiom, `sorry`, a proof
+that the kernel is told to skip, and, in an experiment whose check.sh names no theorem
+with --native, native evaluation (native_decide, decide +native, bv_decide).
+
 Exit codes: 0 when the report was printed, whatever it lists; with `--strict`, 1 when it
 lists a finding whose code starts with `E` (other codes never fail). 1 when an input cannot
 be read or is malformed (no experiments/*/check.sh, bytes that are not UTF-8, a ci.json,
@@ -48,6 +54,7 @@ to the experiment.
 """
 
 import json
+import os
 import re
 import sys
 import tempfile
@@ -114,6 +121,16 @@ BASE_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 # Files that, when present, a line of check.sh must name (E-file-unused).
 USED_FILES = ("tested-claims.txt", "cost.json", "check_vectors.py", "vectors_cpu.rs",
               "generate-crate.sh", "mutants.py")
+# What the Lean sources must not have, outside comments and strings: (code, pattern, what).
+SOURCE_CHECKS = [
+    ("E-source-axiom", r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|unsafe|noncomputable)\s+)*axiom\s",
+     "declares an axiom, which a theorem outside Axioms.lean can use unseen"),
+    ("E-source-sorry", r"\bsorry(?:Ax)?\b",
+     "has `sorry`, which Lean accepts with a warning: a theorem outside Axioms.lean can be unproven"),
+    ("E-source-unchecked", r"debug\.skipKernelTC",
+     "sets debug.skipKernelTC, with which the kernel does not check a proof and no axiom shows it"),
+]
+NATIVE_USE = r"\bnative_decide\b|\bbv_decide\b|\bdecide\s*\+native\b|\bofReduceBool\b|\btrustCompiler\b"
 HOW_TO_ALLOW = ("An intended difference is recorded in ALLOWED of scripts/lint-experiments.py: "
                 '("<code>", "<experiment>"): "<the reason>".')
 
@@ -179,6 +196,35 @@ def lean_code(text):
     return "".join(out)
 
 
+def lean_sources(directory):
+    """The .lean files under `directory`, as (path, code without comments and strings), not
+    those of directories whose name starts with a dot (.lake) and not those of out/."""
+    found = []
+    for folder, subdirs, files in os.walk(directory):
+        subdirs[:] = sorted(s for s in subdirs if not s.startswith(".") and s != "out")
+        found += [Path(folder) / f for f in sorted(files) if f.endswith(".lean")]
+    return [(path, lean_code(read(path))) for path in found]
+
+
+def source_findings(root, sources, native_named):
+    """(code, message) for the lines of `sources` that SOURCE_CHECKS forbid and, unless
+    check.sh names theorems with --native, for those that use native evaluation."""
+    checks = list(SOURCE_CHECKS)
+    if native_named is False:
+        checks.append(("E-source-native", NATIVE_USE,
+                       f"uses native evaluation, which trusts {NATIVE_AXIOM}, but check.sh names "
+                       "no theorem with --native: a theorem outside Axioms.lean can trust the compiler"))
+    found = []
+    for path, code in sources:
+        for number, line in enumerate(code.splitlines(), 1):
+            for finding, pattern, what in checks:
+                match = re.search(pattern, line)
+                if match:
+                    found.append((finding, f"{path.relative_to(root)}:{number}: "
+                                           f"{' '.join(match.group(0).split())}: {what}"))
+    return found
+
+
 def lakefile_facts(path):
     """Name, default targets, executables, mathlib revision and the experiments required by
     path (`../<name>`) of a lakefile.toml."""
@@ -224,6 +270,15 @@ def lint(root, allowed):
         for extra in sorted({u["experiment"] for u in units}):
             if not (exp_dir / extra).is_dir():
                 report("E-unit", extra, "governance/units.json names an experiment with no directory")
+
+    # The shared packages, under the name of their directory; the root's own .lean files
+    # (Evidentc.lean) with Evidentc. Whether they may use native evaluation is not decided here.
+    for shared in ("Evidentc", "std", "governance"):
+        sources = lean_sources(root / shared) if (root / shared).is_dir() else []
+        if shared == "Evidentc":
+            sources += [(p, lean_code(read(p))) for p in sorted(root.glob("*.lean"))]
+        for code, message in source_findings(root, sources, None):
+            report(code, shared, message)
 
     lakefiles = {name: lakefile_facts(exp_dir / name / "lakefile.toml") for name in names
                  if (exp_dir / name / "lakefile.toml").is_file()}
@@ -360,6 +415,9 @@ def lint(root, allowed):
                     report("W-nodecide", name, f"{NATIVE_AXIOM} is not allowed, but no step greps "
                            "the sources for native_decide as other experiments do (a theorem "
                            "outside Axioms.lean could use it)")
+
+        for finding, message in source_findings(d, lean_sources(d), row["native"]):
+            report(finding, name, message)
 
         # A line `exit` or `exit 0` that is not indented ends check.sh with success before the
         # steps below it.
@@ -732,6 +790,28 @@ CASES = [
     ("ofReduceBool for every theorem, written --allowed=", [
         sh("check --count 2", "check --allowed=propext,Lean.ofReduceBool --count 2")],
      ["E-axioms-reduce"], "--allowed has Lean.ofReduceBool"),
+    # The Lean sources.
+    ("an axiom declared in a source", [("Model.lean", None, "theorem @Name@.a : True := trivial\naxiom @Name@.assumed : False\n")],
+     ["E-source-axiom"], "Model.lean:2"),
+    ("a private axiom with an attribute, in a namespace", [
+        ("Bad/Model.lean", None, "namespace Bad\n  @[simp] private axiom assumed : False\nend Bad\n")],
+     ["E-source-axiom"], "Bad/Model.lean:2"),
+    ("a proof by sorry", [("Model.lean", None, "theorem @Name@.c : 1 + 1 = 2 := by sorry\n")],
+     ["E-source-sorry"], "Model.lean:1"),
+    ("a theorem that the kernel does not check", [
+        ("Model.lean", None, "set_option debug.skipKernelTC true in\ntheorem @Name@.c : True := trivial\n")],
+     ["E-source-unchecked"], "Model.lean:1"),
+    *[(f"a proof by {tactic} with no theorem named by --native",
+       [("Model.lean", None, f"theorem @Name@.c : 2 ^ 10 = 1024 := by\n  {tactic}\n")],
+       ["E-source-native"], f"Model.lean:2: {tactic}")
+      for tactic in ("native_decide", "decide +native", "bv_decide")],
+    ("a proof by bv_decide, and theorems named by --native", [
+        ("Model.lean", None, "theorem @Name@.a : 2 ^ 10 = 1024 := by bv_decide\n"), sh(CHECK, NATIVE)], [], None),
+    ("the words in comments, strings and longer names", [
+        ("Model.lean", None, "-- sorry: no axiom here, no native_decide\n/- axiom a : False\n/- bv_decide -/ sorry -/\n"
+                             "def note := \"axiom sorry native_decide\"\ntheorem @Name@.axiom_free : True := trivial\n"
+                             "theorem @Name@.sorry_free : True := trivial\n")], [], None),
+    ("an axiom in a fetched package", [(".lake/packages/dep/Dep.lean", None, "axiom Dep.assumed : False\n")], [], None),
     # Files and tools.
     ("no teeth", [sh('python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json c a b\n', "")],
      ["E-claims-teeth"], None),
@@ -826,6 +906,7 @@ def build(repo, bad_edits, units=("good", "mid", "bad")):
         d.mkdir(parents=True)
         for file, content in files.items():
             if content is not None:
+                (d / file).parent.mkdir(parents=True, exist_ok=True)
                 (d / file).write_text(content.replace("@name@", name).replace("@Name@", name.capitalize()))
 
 
@@ -877,6 +958,20 @@ def self_test():
                      "bad  x x x x . x x x x x . . x x x . . x x x . x x . . . . . x  2/2   4G     base"):
             if text not in report:
                 failures.append(f"ALLOWED: the report does not contain {text!r}")
+
+        # The shared packages: an axiom or a sorry in their sources, under the directory's name.
+        shared = tmp / "shared"
+        build(shared, [])
+        for path, content in (("Evidentc/Ir.lean", "axiom Evidentc.assumed : False\n"),
+                              ("std/EvidentStd/Law.lean", "theorem EvidentStd.law : 1 = 1 := by\n  sorry\n"),
+                              ("Evidentc.lean", "import Evidentc.Ir\n")):
+            (shared / path).parent.mkdir(parents=True, exist_ok=True)
+            (shared / path).write_text(content)
+        want = [("E-source-axiom", "Evidentc", "Evidentc/Ir.lean:1"), ("E-source-sorry", "std", "std/EvidentStd/Law.lean:2")]
+        _, findings, _ = lint(shared, {})
+        if [(c, n) for c, n, _ in findings] != [(c, n) for c, n, _ in want] or not all(
+                w[2] in f[2] for w, f in zip(want, findings)):
+            failures.append(f"shared packages: the findings are {findings}, expected {want}")
 
         # The command line: exit codes, --strict, and one line per unreadable input.
         out, err = Sink(), Sink()
