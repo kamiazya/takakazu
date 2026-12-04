@@ -191,6 +191,14 @@
    "scope": "arithmetic of residues modulo m on u32 (add, sub, neg, mul, pow) and reconstruction from two coprime moduli by Garner's formula, with generated Rust and WESL kernels, Lean v4.19.0"
   },
   {
+   "unit": "ntt-convolution/package",
+   "experiment": "ntt-convolution",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the direct number-theoretic transform over residues modulo m with a principal root of unity, its inverse, the convolution theorem and exact integer cyclic convolution under a coefficient bound, with generated 8-point Rust and WESL kernels modulo 65521, Lean v4.19.0"
+  },
+  {
    "unit": "decimal/package",
    "experiment": "decimal",
    "destinations": [
