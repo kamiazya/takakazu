@@ -120,9 +120,10 @@ what a dual rule returns where no derivative exists.
 | For every `e`, `valueProgram e` returns on `x` the plain evaluation of `e`, and `tangentProgram e` on `(x, dx)` the tangent of the dual evaluation at `(x, dx)`, over every binary32 interface (`Binary32Ops`) | proven | `ForwardDual.valueProgram_evalWith`, `ForwardDual.tangentProgram_evalWith` |
 | The four programs pass `Ir.F32Program.checked` | proven | `ForwardDual.programs_checked` |
 | The Rust and WGSL ASTs of a checked program return what the program returns | proven | `ForwardDual.rust_evalF32`, `ForwardDual.wgsl_evalF32`, from `Evidentc.Ir.F32Program.toRust?_eval` and `toWgsl?_eval` |
+| Composed: the Rust and WGSL ASTs of the four emitted functions return, over every binary32 interface and on every argument, the plain evaluation at `x` (value functions) and the tangent of the dual evaluation at `(x, dx)` (tangent functions) | proven | `ForwardDual.programs_emitted`, with `ForwardDual.programs_emitted_members` |
 | rustc evaluates the emitted `f32` operations as binary32 with round to nearest, ties to even, as written | assumed | Rust reference |
 | The printers print the ASTs faithfully | assumed | none (rustc and naga accept the files; the compiled Rust is tested) |
-| Nothing is assumed of the `f32` values of a WGSL implementation | assumed | WGSL fixes no rounding mode and gives `x / y` 2.5 ULP |
+| The values the WGSL functions compute on a WGSL implementation, GPU or driver | not proven, not tested | no assumption is made that an implementation's `f32` operations behave as a `Binary32Ops` instance (WGSL fixes no rounding mode, allows reassociation and gives `x / y` 2.5 ULP), and no GPU run was made |
 
 ### Numerical error in binary32: value and tangent separately
 
@@ -146,7 +147,6 @@ rounded, at another the value is correctly rounded and the tangent is not.
 | The emitted WESL validates as WGSL | tested | `check.sh`: naga on `generate wesl` |
 | The compiled Rust returns the bits of the binary32 model on the input pairs of `generate vectors` (a NaN compared as a NaN) | tested | `vectors_cpu.rs`, rustc 1.97.1 on x86_64 Linux |
 | Six mutated copies of the emitted Rust (a sign in the product rule, a dropped term of the product rule, the sign of the quotient rule, the denominator of the quotient rule not squared, a constant's tangent, a constant of the value) each fail the vectors | tested | `check.sh` |
-| Values on a GPU | not tested | no GPU run was made |
 
 The numbers of inputs and mismatches are in the manifest, which `check.sh` verifies against
 what it observes (`tested-claims.txt`).
@@ -164,7 +164,14 @@ what it observes (`tested-claims.txt`).
   or how large the error is close to a pole, is not shown.
 - **Agreement of the compiled Rust with the model** beyond the tested vectors, and the bits of
   a NaN.
-- **WGSL values.** The WGSL functions are validated by naga and never executed here.
+- **WGSL values.** The WGSL functions are validated by naga and never executed here, and
+  nothing is assumed about the `f32` operations of a WGSL implementation; the manifest records
+  this as the claim `wgsl_values` of status unknown.
+- **The sign of zero in the tests.** The test vectors hardly distinguish `+0` from `-0`: a
+  mutated `ratio_tangent` with `- (0.)` replaced by `+ (0.)` is expected to pass them, since
+  the two differ only when the term before it is `-0` (expected from the arithmetic; the mutant
+  was not run). The theorems are about every bit of
+  the result; the tests of the compiled Rust are weaker than that at signed zeros.
 - **Other nondifferentiable operations**: `min`, `max`, branches, and a kink composed with other
   operations. Only the absolute value at its own argument is treated.
 - **Outside the subset**: several variables and gradients, powers, square roots and

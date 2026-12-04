@@ -110,6 +110,8 @@ theorem poly_value_rounded_at_259 :
     HasDerivAt (fun y : ℝ => poly.eval (Arith.field ℝ) y) 201241 259 ∧
     -- the input pattern denotes 259
     Binary32.signedUnits (Binary32.ofU32 259) = 259 * 2 ^ 149 ∧
+    -- the seed pattern denotes 1
+    Binary32.signedUnits (Binary32.ofU32 1) = 1 * 2 ^ 149 ∧
     -- what the emitted functions return
     (valueProgram poly).eval [.inr (Binary32.ofU32 259)] = some 0x4B848C8C#32 ∧
     (tangentProgram poly).eval [.inr (Binary32.ofU32 259), .inr (Binary32.ofU32 1)] =
@@ -121,7 +123,7 @@ theorem poly_value_rounded_at_259 :
     -- the tangent is finite and exact
     Binary32.isFinite 0x48448640#32 = true ∧
     Binary32.signedUnits 0x48448640#32 = 201241 * 2 ^ 149 := by
-  refine ⟨by norm_num [poly], ?_, by decide +kernel, ?_, ?_, by decide +kernel,
+  refine ⟨by norm_num [poly], ?_, by decide +kernel, by decide +kernel, ?_, ?_, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
   · have h := hasDerivAt_eval poly 259 (poly_definedAt _)
     have e : poly.D.eval (Arith.field ℝ) 259 = 201241 := by norm_num [poly, Expr.D]
@@ -135,6 +137,8 @@ theorem ratio_tangent_rounded_at_66 :
     ratio.eval (Arith.field ℝ) 66 = 66 / 4355 ∧
     HasDerivAt (fun y : ℝ => ratio.eval (Arith.field ℝ) y) (-4357 / 18966025) 66 ∧
     Binary32.signedUnits (Binary32.ofU32 66) = 66 * 2 ^ 149 ∧
+    -- the seed pattern denotes 1
+    Binary32.signedUnits (Binary32.ofU32 1) = 1 * 2 ^ 149 ∧
     (valueProgram ratio).eval [.inr (Binary32.ofU32 66)] = some 0x3C784CA7#32 ∧
     (tangentProgram ratio).eval [.inr (Binary32.ofU32 66), .inr (Binary32.ofU32 1)] =
       some 0xB970E2C3#32 ∧
@@ -144,7 +148,7 @@ theorem ratio_tangent_rounded_at_66 :
     Binary32.isFinite 0xB970E2C3#32 = true ∧
     Binary32.signedUnits 0xB970E2C3#32 * 18966025 ≠ -4357 * 2 ^ 149 ∧
     0xB970E2C3#32 ≠ Binary32.ofRat true (4357 * 2 ^ 149) 18966025 := by
-  refine ⟨by norm_num [ratio], ?_, by decide +kernel, ?_, ?_, by decide +kernel,
+  refine ⟨by norm_num [ratio], ?_, by decide +kernel, by decide +kernel, ?_, ?_, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel⟩
   · have h := hasDerivAt_eval ratio 66 ((ratio_definedAt_iff _).2 ⟨by norm_num, by norm_num⟩)
     have e : ratio.D.eval (Arith.field ℝ) 66 = -4357 / 18966025 := by norm_num [ratio, Expr.D]
@@ -158,10 +162,12 @@ theorem ratio_tangent_rounded_at_66 :
 return `+∞` and `-∞`. -/
 theorem ratio_pole_binary32 :
     ¬ ratio.DefinedAt (1 : ℝ) ∧
+    -- the pattern of the point and of the seed denotes 1
+    Binary32.signedUnits (Binary32.ofU32 1) = 1 * 2 ^ 149 ∧
     (valueProgram ratio).eval [.inr (Binary32.ofU32 1)] = some (Binary32.inf false) ∧
     (tangentProgram ratio).eval [.inr (Binary32.ofU32 1), .inr (Binary32.ofU32 1)] =
       some (Binary32.inf true) := by
-  refine ⟨by simp [ratio_definedAt_iff], ?_, ?_⟩
+  refine ⟨by simp [ratio_definedAt_iff], by decide +kernel, ?_, ?_⟩
   · rw [Ir.F32Program.eval, valueProgram_evalWith]
     exact congrArg some (by decide +kernel)
   · rw [Ir.F32Program.eval, tangentProgram_evalWith]

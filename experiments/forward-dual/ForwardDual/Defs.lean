@@ -277,4 +277,39 @@ theorem wgsl_evalF32 {F : Type} (ops : Binary32Ops F) (name : String) (p : F32Pr
     (p.toWgsl name).evalF32 ops args = p.evalWith ops args :=
   p.toWgsl?_eval ops name _ (by unfold F32Program.toWgsl?; rw [if_pos h]) args
 
+/-- The emitted functions compute the dual evaluation: over every binary32 interface and on
+every argument, the Rust and the WGSL AST of each element of `programs` return the component
+of the dual evaluation that the element is named after, the plain evaluation of the expression
+at `x` for a value function and the tangent of its dual evaluation at `(x, dx)` for a tangent
+function. Composes `rust_evalF32`, `wgsl_evalF32`, `programs_checked`, `valueProgram_evalWith`
+and `tangentProgram_evalWith`. -/
+theorem programs_emitted {F : Type} (ops : Binary32Ops F) (x dx : F) :
+    programs = [("poly_value", valueProgram poly), ("poly_tangent", tangentProgram poly),
+      ("ratio_value", valueProgram ratio), ("ratio_tangent", tangentProgram ratio)] ∧
+    (∀ e ∈ [poly, ratio], ∀ name, (name, valueProgram e) ∈ programs →
+      ((valueProgram e).toRust name).evalF32 ops [.inr x] =
+        some (e.eval (Arith.ofOps ops) x) ∧
+      ((valueProgram e).toWgsl name).evalF32 ops [.inr x] =
+        some (e.eval (Arith.ofOps ops) x)) ∧
+    (∀ e ∈ [poly, ratio], ∀ name, (name, tangentProgram e) ∈ programs →
+      ((tangentProgram e).toRust name).evalF32 ops [.inr x, .inr dx] =
+        some (e.eval (Arith.ofOps ops).dual ⟨x, dx⟩).tan ∧
+      ((tangentProgram e).toWgsl name).evalF32 ops [.inr x, .inr dx] =
+        some (e.eval (Arith.ofOps ops).dual ⟨x, dx⟩).tan) := by
+  have hc : ∀ np ∈ programs, np.2.checked = true := List.all_eq_true.mp programs_checked
+  refine ⟨rfl, fun e _ name hm => ?_, fun e _ name hm => ?_⟩
+  · have h := hc _ hm
+    exact ⟨(rust_evalF32 ops name _ h _).trans (valueProgram_evalWith ops e x),
+      (wgsl_evalF32 ops name _ h _).trans (valueProgram_evalWith ops e x)⟩
+  · have h := hc _ hm
+    exact ⟨(rust_evalF32 ops name _ h _).trans (tangentProgram_evalWith ops e x dx),
+      (wgsl_evalF32 ops name _ h _).trans (tangentProgram_evalWith ops e x dx)⟩
+
+/-- The hypotheses of `programs_emitted` hold for each of the four functions. -/
+theorem programs_emitted_members :
+    ("poly_value", valueProgram poly) ∈ programs ∧ ("ratio_value", valueProgram ratio) ∈ programs ∧
+    ("poly_tangent", tangentProgram poly) ∈ programs ∧
+    ("ratio_tangent", tangentProgram ratio) ∈ programs := by
+  simp [programs]
+
 end ForwardDual

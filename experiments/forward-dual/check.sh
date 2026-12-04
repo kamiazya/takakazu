@@ -16,7 +16,7 @@
 # functions against the committed cost.json (scripts/cost-check.py); rustc on the emitted Rust
 # and naga on the emitted WESL (through the shared checker); the requirement checker (the
 # proven claims met; a bound on the tangent's binary32 error, which is not proven, unmet); the
-# emitted Rust against the vectors (vectors_cpu.rs); and six mutated copies of the emitted Rust,
+# emitted Rust against the vectors (vectors_cpu.rs, at least 4000 input pairs); and six mutated copies of the emitted Rust,
 # each of which must make vectors_cpu.rs fail.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
@@ -125,8 +125,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 23 ]; then
-  echo "expected axiom reports for 23 theorems, got $reports" >&2
+if [ "$reports" -ne 25 ]; then
+  echo "expected axiom reports for 25 theorems, got $reports" >&2
   exit 1
 fi
 
@@ -236,6 +236,12 @@ rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern forward_dual=out/libf
 ./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
 python3 "$tc" grab "$rec" vectors.inputs out/vectors_cpu.log '^vectors: ([0-9]+) inputs'
 python3 "$tc" grab "$rec" vectors.mismatches out/vectors_cpu.log ' ([0-9]+) mismatches$'
+# At least 4000 input pairs: the edge values and the pseudo-random pairs must both be present.
+n_inputs=$(sed -n 's/^vectors: \([0-9]*\) inputs.*/\1/p' out/vectors_cpu.log)
+if [ -z "$n_inputs" ] || [ "$n_inputs" -lt 4000 ]; then
+  echo "expected at least 4000 input pairs, got ${n_inputs:-none}" >&2
+  exit 1
+fi
 
 step "negative control: six mutated copies of the emitted Rust each fail vectors_cpu.rs"
 # mutate NAME FROM TO: a copy of the emitted Rust with the fixed text FROM, which must occur

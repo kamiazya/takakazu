@@ -19,6 +19,8 @@ import ForwardDual
 #print axioms ForwardDual.programs_checked
 #print axioms ForwardDual.rust_evalF32
 #print axioms ForwardDual.wgsl_evalF32
+#print axioms ForwardDual.programs_emitted
+#print axioms ForwardDual.programs_emitted_members
 #print axioms ForwardDual.poly_value_rounded_at_259
 #print axioms ForwardDual.ratio_tangent_rounded_at_66
 #print axioms ForwardDual.ratio_pole_binary32
