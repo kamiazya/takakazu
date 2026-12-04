@@ -39,9 +39,10 @@ copy lacks or contradicts.
 
 Exit codes: 0 when the files were written; 1 when nothing was written because NAME is not a
 valid name, `experiments/NAME` exists, the repository has no `lean-toolchain`, a destination
-is not one that docs/placement-policy.md defines, governance/units.json cannot be extended
-without changing its other lines (it is not what json.dumps writes with indent 1), or a
-file could not be written; 2 for wrong usage. The files are written to
+is not one that docs/placement-policy.md defines, the scope is not valid text (an argument
+with a byte that is not UTF-8), governance/units.json cannot be extended without changing
+its other lines (it is not what json.dumps writes with indent 1, or its "units" is not a
+list), or a file could not be written; 2 for wrong usage. The files are written to
 `experiments/.NAME.new-<pid>` and renamed at the end, and that directory is removed on a
 failure, so no run leaves `experiments/NAME` with some of its files. Only a process that is
 killed leaves the directory with the other name behind.
@@ -304,6 +305,10 @@ def create(root, name, destinations=(), scope=None):
         raise Refused("--destination needs --scope: one sentence on what the package holds")
     if scope and not destinations:
         raise Refused("--scope needs --destination")
+    # A byte of an argument that is not UTF-8 arrives as a lone surrogate, which no file of
+    # UTF-8 can hold; as a \\u escape it would be in units.json, where no reader expects it.
+    if scope and re.search("[\ud800-\udfff]", scope):
+        raise Refused("--scope is not valid text: it has a byte that is not UTF-8")
     units_path = root / "governance" / "units.json"
     units_text = None
     if destinations:
@@ -513,6 +518,10 @@ def run_cases(root, failures, refusals):
         expect_refused("a destination that the policy does not define",
                        "^no destination bogus-destination: ", repo, name,
                        ["model-kernel", "bogus-destination"], "a scope")
+        # A lone surrogate is what Python makes of a byte of an argument that is not UTF-8;
+        # it cannot be written to a file of UTF-8.
+        expect_refused("a scope that is not valid text", "--scope .* not valid text", repo,
+                       name, ["model-kernel"], "a scope \udcff")
         # The destinations are read from the table of the policy: every destination that
         # governance/units.json uses is one of them.
         used = {d for u in json.loads(units_before)["units"] for d in u["destinations"]}
