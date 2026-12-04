@@ -247,7 +247,7 @@ class Tree:
             if name in self.dirs:
                 self.depends[name] = self.dirs - {name}
         self.reads = {name: set((reads or {}).get(name, ())) for name in self.dirs}
-        self.wide = dict(wide or {})
+        self.wide = {name: why for name, why in (wide or {}).items() if name not in READS_EVERY_EXPERIMENT}
         self.doubt = doubt
 
 
@@ -497,7 +497,7 @@ def decide(root, event, base, head, names):
         reasons.insert(0, f"{len(changed)} changed path{'' if len(changed) == 1 else 's'} between the merge base "
                           "of the pull request and its head")
         reasons[1:1] = [f"experiments/{name} is taken to depend on every experiment: {why}"
-                        for name, why in sorted(tree.wide.items()) if name not in READS_EVERY_EXPERIMENT]
+                        for name, why in sorted(tree.wide.items())]
     if selected is None:
         return names, (f"{every}: this pull request changes something that every experiment may read, or what "
                        "it changes could not be determined."), reasons
@@ -615,10 +615,11 @@ def self_test():
     expect("the policy without its experiment", select(["governance/units.json"], bare)[0], ALL)
     expect("an experiment without placement-policy", select(["experiments/a/x"], bare)[0], ["a"])
     # An experiment that depends on every other one, and the reason for it in the log.
-    wide = Tree(checked=["a", "w"], dirs=["a", "w", "x"], depends={"w": ALL_DIRS}, wide={"w": "check.sh holds 'cd ..'"})
-    expect("depends on every experiment", select(["experiments/x/f"], wide)[0], ["w"])
-    expect("the reason for an experiment that depends on every one", select(["experiments/x/f"], wide)[1][-1],
-           "w: depends on x, as on every experiment: check.sh holds 'cd ..'")
+    wide = Tree(checked=["a", "w", PP], dirs=["a", "w", "x"], depends={"w": ALL_DIRS},
+                wide={"w": "check.sh holds 'cd ..'", PP: "check.sh holds '/experiments'"})
+    expect("depends on every experiment", select(["experiments/x/f"], wide)[0], [PP, "w"])
+    expect("the reasons for the experiments that depend on every one", select(["experiments/x/f"], wide)[1][-2:],
+           ["placement-policy: depends on x", "w: depends on x, as on every experiment: check.sh holds 'cd ..'"])
     # A record is read by those that name it, and by what depends on them; what the directory
     # of the record depends on does not reach them.
     record = Tree(checked=["r", "s", "t"], dirs=["g", "r", "s", "t"], depends={"g": {"t"}, "s": {"r"}}, reads={"r": {"g"}})
@@ -749,7 +750,7 @@ def self_test():
             expect(f"read_tree: a reason in the log for {name}", name in tree.wide, want == EVERY and name != PP)
         expect("read_tree: records read", {name: sorted(read) for name, read in tree.reads.items() if read},
                {"claims": ["records"]})
-        expect("read_tree: the reason names the file and what it holds", tree.wide["cd-parent"],
+        expect("read_tree: the reason names the file and what it holds", tree.wide.get("cd-parent"),
                "experiments/cd-parent/check.sh holds 'cd ..'")
         expect("read_tree: selection", select(["experiments/base/x"], tree)[0],
                sorted(set(every) | {"base", "uses-lib"} | {name for name, want in wants.items()
