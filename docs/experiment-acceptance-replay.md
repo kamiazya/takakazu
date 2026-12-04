@@ -1,6 +1,6 @@
 # Experiment acceptance: replay of the change classifier
 
-Run on 2026-12-04 with `scripts/classify-change.py` of policy version 0.1.0 ([policy](experiment-acceptance-policy.md), section 3), for hypothesis H2 of the [plan](experiment-acceptance-plan.md). It is a dated record and is not updated as the repository changes.
+Run on 2026-12-04 with `scripts/classify-change.py` of policy version 0.1.0 ([policy](experiment-acceptance-policy.md), section 3), for hypothesis H2 of the [plan](experiment-acceptance-plan.md). It is a dated record and is not updated as the repository changes. The sections above "Rerun under version 0.2.0" are the record of version 0.1.0; that section records the same replay with the classifier of version 0.2.0.
 
 ## Method
 
@@ -90,3 +90,26 @@ done
 ```
 
 The loop classifies the 125 commits of `main` after its root: the 119 merge commits of the set, the three commits that stand for numbers 2, 4 and 6, and three commits of no pull request (`272924c`, `c9fbfbb`, `a3cfff5`, all X). It prints 15 N and 110 X.
+
+## Rerun under version 0.2.0
+
+Run on 2026-12-04 with `scripts/classify-change.py` of policy version 0.2.0, over the same 127 changes, with the same bases and heads and the same hand labels (not changed). Version 0.2.0 differs from 0.1.0 in one rule: class N may insert module units of the new experiment beside its package unit (policy, section 3.3, and section 9, "Versions"). The results are the fields `classifier_0_2_0` and `reason_0_2_0` of `scripts/classify-change-replay-labels.json`.
+
+Merged pull requests (122):
+
+| Hand label | Classifier N | Classifier S | Classifier R | Classifier X |
+|---|---|---|---|---|
+| N (19) | 18 | 0 | 0 | 1 |
+| S (0) | 0 | 0 | 0 | 0 |
+| R (0) | 0 | 0 | 0 | 0 |
+| X (103) | 0 | 0 | 0 | 103 |
+
+Open pull requests (5): unchanged (hand N 1, classifier N 1; hand X 4, classifier X 4).
+
+- **Changed: three, 285, 303 and 304**, from `X-units-many` to N (`N-new-experiment`). Each inserts the package unit and one module unit of its new experiment (`binary-format/model`, `metamorphic-relations/relation`, `contract-shrinking/core`), which version 0.2.0 allows; no other rule fires on them.
+- **Unchanged: every other change**, with the same class and the same reason. No change labelled X by hand is classified N, S or R.
+- **Mismatches: one**, 284 (`X-protected`), for the reason given above.
+- **Proportion sent to X.** Each count of X in the table "Proportion sent to X" of version 0.1.0 falls by three, because the three changes are in every set it counts: 104 of 122 merged pull requests (85%), 22 of the last 40 (55%), 17 of the 35 merged since the registry exists (49%), and 1 of the 19 of those that add one experiment and its registration (5%).
+- **The loop of "Repeating it"** prints 18 N and 107 X with this classifier.
+
+This rerun says what version 0.2.0 does to the same past changes. The three that change were known before the rule was changed, so they do not test it independently; the rule's controls are the fixtures of `--self-test` (module units of the new experiment, positive; a module unit of another experiment, a second package unit, a module unit without its package unit, a malformed or duplicated module unit, two units in class R, negative).

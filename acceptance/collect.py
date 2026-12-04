@@ -33,8 +33,9 @@ What it does, and what it does not:
   (the tracked files of acceptance/) at the trusted revision (policy, section 5, "Decision
   record"); it does not establish that the evaluator that decides was built from those files.
 - The kinds of section 6 are signals read from the files of the experiment at the head and
-  the inserted unit. A signal that needs the claims of the run (which are not committed) is
-  unknown, and unknown applies.
+  the inserted units (in class N, the package unit and any module units of the experiment).
+  A signal that needs the claims of the run (which are not committed) is unknown, and unknown
+  applies.
 
 `--as-new NAME REV` builds, in a temporary clone that shares the objects of DIR, a base that
 is REV without experiments/NAME and its units, and a head that is REV, and collects that
@@ -56,7 +57,7 @@ import tomllib
 from pathlib import Path
 
 SCHEMA = "takakazu.acceptance.facts/1"
-POLICY_VERSION = "0.1.0"
+POLICY_VERSION = "0.2.0"
 POLICY_FILE = "docs/experiment-acceptance-policy.md"
 CLASSIFIER = "scripts/classify-change.py"
 LINT = "scripts/lint-experiments.py"
@@ -287,8 +288,12 @@ def strings(value):
     return isinstance(value, list) and all(isinstance(v, str) for v in value)
 
 
-def signals(files, name, unit, cls):
-    """The signals of section 6, from the files of the experiment at the head and the unit."""
+def signals(files, name, units, cls):
+    """The signals of section 6, from the files of the experiment at the head and the inserted
+    units of the experiment (in class N its package unit and any module units; in class R the
+    one unit, and the unit is unidentified unless exactly one was inserted)."""
+    units = [u for u in units if u.get("experiment") == name]
+    unit = units[0] if len(units) == 1 else None
     def has(pred):
         return any(pred(p[len(name) + 13:]) for p in files)
     lakefile = files.get(f"experiments/{name}/lakefile.toml")
@@ -308,13 +313,13 @@ def signals(files, name, unit, cls):
         out[signal] = ("present", why_present) if present else ("unknown", why_unknown)
 
     run_claims = "the claims of the run (its manifests under out/) are not committed and were not read"
-    put("proof", f"experiments/{name}/Axioms.lean" in files or bool(unit and unit.get("theorems")),
-        "Axioms.lean or the unit's theorems", run_claims)
+    put("proof", f"experiments/{name}/Axioms.lean" in files or any(u.get("theorems") for u in units),
+        "Axioms.lean or the theorems of an inserted unit", run_claims)
     put("code-generation",
         has(lambda p: re.fullmatch(r"cost(-.*)?\.json", p) is not None
             or p.endswith((".rs", ".wgsl", ".wesl")) or p.rsplit("/", 1)[-1] == "Cargo.toml")
-        or bool(unit and unit.get("manifests")),
-        "a cost file, Rust, WGSL, WESL, Cargo.toml or the unit's manifests", run_claims)
+        or any(u.get("manifests") for u in units),
+        "a cost file, Rust, WGSL, WESL, Cargo.toml or the manifests of an inserted unit", run_claims)
     put("assurance", "std" in requires and "." not in requires,
         "requires std/ and not the root package", run_claims)
     put("performance", False, "", run_claims)
@@ -614,7 +619,7 @@ def collect(repo, base_arg, head_arg, tooling=None, options=None):
             facts["A-resources"] = resources(repo, head, name, files, sizes)
             facts["A-closure"], facts["A-license"] = closure_and_license(name, files, base_pins(repo, base))
             facts["A-record"] = record(files, name)
-            sig = signals(files, name, units[0] if len(units) == 1 else None, cls)
+            sig = signals(files, name, units, cls)
             findings = lint_findings(repo, trusted, head)
             if f"experiments/{name}/check.sh" not in files:
                 facts["A-run"] = fact("unmet", "no check.sh")
