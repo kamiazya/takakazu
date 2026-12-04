@@ -226,6 +226,10 @@ class Refused(Exception):
     """Nothing was written."""
 
 
+class Stopped(Exception):
+    """A case of the self-test failed and the cases after it cannot run."""
+
+
 def camel(name):
     return "".join(part.capitalize() for part in name.split("-"))
 
@@ -379,9 +383,26 @@ def findings(scripts, repo):
 
 
 def self_test(root):
-    root = Path(root)
-    scripts = Path(__file__).resolve().parent
     failures, refusals = [], []
+    try:
+        run_cases(Path(root), failures, refusals)
+    except Exception as error:
+        # A case that raises is one more failure in the list, after those found before it.
+        failures.append(str(error) if isinstance(error, Stopped)
+                        else f"stopped by {type(error).__name__}: {error}")
+    for failure in failures:
+        print(f"self-test: {failure}", file=sys.stderr)
+    if failures:
+        return 1
+    print("new-experiment.py self-test passed: the created experiment is clean for the lint and "
+          f"the matrix; {len(refusals)} refusals wrote nothing")
+    return 0
+
+
+def run_cases(root, failures, refusals):
+    """The cases of the self-test: append what fails to `failures`, and the name of each
+    refusal that was tried to `refusals`."""
+    scripts = Path(__file__).resolve().parent
     name, lib = "zz-scaffold-test", "ZzScaffoldTest"
 
     def expect_refused(what, message, repo, *args, error=Refused, **kwargs):
@@ -393,7 +414,7 @@ def self_test(root):
         try:
             create(repo, *args, **kwargs)
             failures.append(f"{what}: not refused")
-        except (Refused, OSError) as refused:
+        except Exception as refused:  # any other error is this case's failure, by its name
             if not isinstance(refused, error):
                 failures.append(f"{what}: refused with {type(refused).__name__} ({refused}), "
                                 f"expected {error.__name__}")
@@ -402,6 +423,14 @@ def self_test(root):
         if (sorted(str(p) for p in repo.rglob("*")) != before
                 or (repo / "governance" / "units.json").read_bytes() != units):
             failures.append(f"{what}: refused, but something was written")
+
+    def created(what, *args):
+        """`create` succeeds; when it does not, the cases that read its files cannot run, and
+        the self-test stops with the name of this case."""
+        try:
+            return create(repo, *args)
+        except Exception as error:
+            raise Stopped(f"{what}: {type(error).__name__}: {error}") from None
 
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp) / "repo"
@@ -495,7 +524,7 @@ def self_test(root):
         finally:
             FILES = files
 
-        create(repo, name, ["model-kernel", "retain"], "a scope")
+        created("an experiment with two destinations", name, ["model-kernel", "retain"], "a scope")
         d = repo / "experiments" / name
         want = {"Axioms.lean", "README.md", f"{lib}.lean", "check.sh", "ci.json",
                 "lake-manifest.json", "lakefile.toml", "lean-toolchain"}
@@ -593,7 +622,7 @@ def self_test(root):
             failures.append("units.json: lines other than those of the new unit changed")
 
         # Without a destination: units.json is untouched and the entry is printed.
-        lines = create(repo, "zz-second")
+        lines = created("an experiment without a destination", "zz-second")
         if (repo / "governance" / "units.json").read_text(encoding="utf-8") != units_after:
             failures.append("units.json changed without --destination")
         if not any('"unit": "zz-second/package"' in line for line in lines):
@@ -612,14 +641,6 @@ def self_test(root):
             encoding="utf-8")
         expect_refused("units.json in another layout", "not in a layout", repo, "zz-third",
                        ["retain"], "a scope")
-
-    for failure in failures:
-        print(f"self-test: {failure}", file=sys.stderr)
-    if failures:
-        return 1
-    print("new-experiment.py self-test passed: the created experiment is clean for the lint and "
-          f"the matrix; {len(refusals)} refusals wrote nothing")
-    return 0
 
 
 def main(argv):
