@@ -416,7 +416,47 @@ def ofBits (w : BitVec 32) : Option (BitVec 32) := if isNormal w then some w els
 
 /-! ## Comparison
 
-`x < y` rounds nothing, so it is defined once, like the operations above. -/
+`x < y` rounds nothing, so it is defined once, like the operations above.
+
+### Prior work
+
+Searched before defining `lt`, by the names `IEEE 754`, `compareQuiet`, `binary32`, `Float32`,
+`floating point` and `Flocq`, in the Lean sources of the toolchain (v4.19.0, `Init` and `Std`),
+in Batteries (revision `f5d04a9`) and in mathlib (revision `c44e0c8`, the one the experiments
+pin). Neither gives a comparison on binary32 bit patterns that a proof can use:
+
+* Lean core: `Float32.lt` (`Init/Data/Float32.lean`) is `float32Spec.lt` of the `opaque`
+  specification `float32Spec`, and `Float32.decLt`, `Float32.ofBits` and `Float32.toBits` are
+  `@[extern]` `opaque` definitions, so the kernel can neither evaluate nor reason about them.
+  Not reused; it is the oracle of the `#guard` tests of this module only. `Std` has no file
+  on floating point.
+* Batteries: `Batteries/Lean/Float.lean` has helpers for the 64-bit `Float` (`Float.toRatParts`,
+  `Float.toStringFull`), no comparison and no binary32. Not reused.
+* mathlib: `Mathlib/Data/FP/Basic.lean` has an experimental `FP.Float` (`inf`, `nan`, `finite`)
+  with `unsafe` operations, no order, no comparison and no bit encoding; no other file matches.
+  Not reused (and this library does not depend on mathlib).
+
+Upstream equivalents, from their documentation only (no code was downloaded or run, and the
+names below were not checked against the sources):
+
+* IEEE 754-2019 § 5.11 (compareQuietLess, and the four relations less, equal, greater and
+  unordered): the specification that `lt` follows; `lt` adopts it as stated.
+* SMT-LIB theory `FloatingPoint`, `fp.lt` on `(_ FloatingPoint 8 24)` (`Float32`): false when
+  an operand is a NaN, and `-0` and `+0` equal. Its meaning is the one `lt` adopts; not reused
+  as such, since it is a logic for solvers, not a Lean definition.
+* Flocq (Coq), module `Binary`: a comparison `Bcompare` on `binary_float` that returns no
+  ordering when an operand is a NaN, and module `Bits` with the binary32 bit encoding
+  (unverified names). The same split of an encoding and a partial order; not reusable from
+  Lean.
+* CompCert, `lib/Floats.v`: `Float32.cmp` on single-precision floats, built on Flocq
+  (unverified). Not reusable from Lean.
+* Isabelle AFP entry `IEEE_Floating_Point`: an IEEE 754 model in Isabelle/HOL with its own
+  comparison predicates (names unverified). Not reusable from Lean.
+* Rust, `impl PartialOrd for f32` (`partial_cmp` returns `None` when an operand is a NaN; `<`
+  is the IEEE 754 partial order): the target whose `<` is assumed to compute `lt` (below).
+  `f32::total_cmp` (IEEE 754 totalOrder, with `-0 < +0`) is a different order and is not used.
+* WGSL § 8.9 Comparison Expressions (`<` on `f32`), with § 15.7.2 Floating Point Accuracy: the
+  other target, with the differences stated below. -/
 
 /-- `x < y` (IEEE 754 § 5.11 compareQuietLess): false when either operand is a NaN (the two are
 unordered), and otherwise the order of the values, in which `-0` and `+0` are equal, so

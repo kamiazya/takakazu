@@ -71,16 +71,11 @@ choice are `x`, `0`, `1` or `m`, which compute nothing.
 
 ## Prior work
 
-Searched for an existing definition of the binary32 comparison to reuse, by the names
-`IEEE 754`, `compareQuiet`, `binary32` and `Float32` in the Lean sources of the toolchain
-(v4.19.0) and in Batteries and mathlib at the revisions that the experiments pin: Lean core's
-`Float32.lt` is `float32Spec.lt` of an opaque specification, decided by the compiled
-`Float32.decLt` (`@[extern]`), so the kernel cannot evaluate or reason about it; it is used here
-only as the oracle of the `#guard` tests of `Evidentc.Target.Binary32`. Batteries and mathlib have
-no file that matches. The comparison is therefore defined on bit patterns, on the order
-`Evidentc.Binary32.signedUnits` of the library, and the targets' specifications are cited
-where they are used (IEEE 754 § 5.11; WGSL § 8.9, § 15.7.2, § 17.3.3, § 17.5.10, § 17.5.41,
-§ 17.5.42; the Rust documentation of `PartialOrd for f32`).
+The search for prior work on the comparison (Lean core's `Float32`, Batteries, mathlib, and
+upstream equivalents such as IEEE 754 § 5.11, SMT-LIB `fp.lt`, Flocq, CompCert, Isabelle's
+`IEEE_Floating_Point`, Rust's `PartialOrd for f32` and WGSL § 8.9) is recorded in the docstring
+section "Prior work" under "Comparison" of `Evidentc/Target/Binary32.lean`, next to
+`Evidentc.Binary32.lt`.
 
 ## Claims
 
