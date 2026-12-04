@@ -1,4 +1,5 @@
 import ModularArithmetic.Residue
 import ModularArithmetic.Crt
+import ModularArithmetic.Chain
 import ModularArithmetic.Kernel
 import ModularArithmetic.Controls

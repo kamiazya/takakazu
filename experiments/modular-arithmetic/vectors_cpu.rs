@@ -3,10 +3,13 @@
 // Usage: vectors_cpu VECTORS_FILE
 //
 // 1. Against the model: every line `NAME ARGS... RESULT` of `generate vectors` must hold for
-//    the compiled function NAME.
+//    the compiled function NAME. The vectors and the mismatches are counted for each function
+//    (`function NAME: N vectors, K mismatches`), so that check.sh can require that a mutant of
+//    one function fails on the vectors of that function and of no other.
 // 2. Against a reference written here with u64 and u128 arithmetic and the % operator, on
 //    pseudo-random inputs in the stated ranges of each function (SplitMix64): residues below
-//    the modulus, any word for the exponent of pow_m1 and for the operands of crt_mul, and the
+//    the modulus, any word for the second operand of mul_p, for the exponent of pow_m1 and for
+//    the operands of crt_mul, and the
 //    residues of a number below M1 * M2 for crt_reconstruct. A test, not a proof.
 //
 // Exit code 0 if every comparison held, 1 otherwise, 2 on a usage error.
@@ -75,6 +78,8 @@ fn main() {
 
     // 1. Against the model.
     let (mut n, mut mismatches) = (0usize, 0usize);
+    // (name, vectors, mismatches) for each function, in the order of the file.
+    let mut per_fn: Vec<(String, usize, usize)> = Vec::new();
     for line in text.lines() {
         let f: Vec<&str> = line.split(' ').collect();
         let nums: Vec<u32> = f[1..]
@@ -95,12 +100,21 @@ fn main() {
             exit(2)
         };
         n += 1;
+        if per_fn.last().map(|e| e.0.as_str()) != Some(f[0]) {
+            per_fn.push((f[0].to_string(), 0, 0));
+        }
+        let entry = per_fn.last_mut().unwrap();
+        entry.1 += 1;
         if got != *want {
+            entry.2 += 1;
             mismatches += 1;
             if mismatches <= 5 {
                 println!("  mismatch: {line}: got {got}");
             }
         }
+    }
+    for (name, count, bad) in &per_fn {
+        println!("function {name}: {count} vectors, {bad} mismatches");
     }
     println!("vectors: {n} input vectors, {mismatches} mismatches");
 
@@ -114,7 +128,9 @@ fn main() {
         check("add_p", add_p(a32, b32), (a + b) % P, &mut bad);
         check("sub_p", sub_p(a32, b32), (a + P - b) % P, &mut bad);
         check("neg_p", neg_p(a32), (P - a) % P, &mut bad);
-        check("mul_p", mul_p(a32, b32), a * b % P, &mut bad);
+        // every word as the second operand, also at or above P
+        let w = splitmix64(&mut s) >> 32;
+        check("mul_p", mul_p(a32, w as u32), (u128::from(a) * u128::from(w) % u128::from(P)) as u64, &mut bad);
         let (c, d) = (splitmix64(&mut s) % M1, splitmix64(&mut s) % M1);
         check("mul_m1", mul_m1(c as u32, d as u32), c * d % M1, &mut bad);
         let (c, d) = (splitmix64(&mut s) % M2, splitmix64(&mut s) % M2);

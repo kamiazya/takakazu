@@ -14,8 +14,9 @@
 # (scripts/cost-check.py, with its negative control); rustc on the emitted Rust and naga on the
 # emitted WESL (through the shared checker); the requirement checker (the proven claims met;
 # inverse_exists_for_coprime, which is not proven, unmet); the emitted Rust against the vectors
-# and against a 64-bit reference on pseudo-random inputs (vectors_cpu.rs); and eight mutated
-# copies of the emitted Rust, each of which must make vectors_cpu.rs fail on the vectors.
+# and against a 64-bit reference on pseudo-random inputs (vectors_cpu.rs); and fourteen mutated
+# copies of the emitted Rust, each of one function, which must make vectors_cpu.rs fail on the
+# vectors of that function and of no other.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
 # tested-claims.txt; a copy with a wrong count must fail that verification.
@@ -100,8 +101,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 52 ]; then
-  echo "expected axiom reports for 52 theorems, got $reports" >&2
+if [ "$reports" -ne 55 ]; then
+  echo "expected axiom reports for 55 theorems, got $reports" >&2
   exit 1
 fi
 
@@ -171,20 +172,27 @@ python3 "$tc" grab "$rec" reference.count out/vectors_cpu.log '^reference: ([0-9
 python3 "$tc" grab "$rec" reference.functions out/vectors_cpu.log '^reference: [0-9]+ inputs for each of ([0-9]+) functions'
 python3 "$tc" grab "$rec" reference.mismatches out/vectors_cpu.log '^reference: .*, ([0-9]+) mismatches$'
 
-step "negative control: eight mutated copies of the emitted Rust each fail vectors_cpu.rs on the vectors"
-# mutate NAME FROM TO: a copy of the emitted Rust with every occurrence of the fixed text FROM
-# replaced by TO, which must compile and make vectors_cpu exit with 1 with mismatches.
+step "negative control: fourteen mutated copies of the emitted Rust, each of one function, fail vectors_cpu.rs on the vectors of that function only"
+# mutate NAME FN FROM TO: a copy of the emitted Rust with the fixed text FROM replaced by TO in
+# the body of the function FN only (from `pub fn FN(` to the closing brace of the item), which
+# must compile and make vectors_cpu exit with 1, with mismatches on the vectors of FN and none
+# on the vectors of any other function.
 mutants=0
 mutate() {
-  local name="$1" dir="out/mutants/$1" code
+  local name="$1" fn="$2" dir="out/mutants/$1" code
   mkdir -p "$dir"
-  python3 - "$2" "$3" out/modular_arithmetic.rs "$dir/modular_arithmetic.rs" <<'PY'
+  python3 - "$fn" "$3" "$4" out/modular_arithmetic.rs "$dir/modular_arithmetic.rs" <<'PY'
 import sys
-old, new, src, dst = sys.argv[1:]
+fn, old, new, src, dst = sys.argv[1:]
 text = open(src).read()
-if text.count(old) == 0:
-    sys.exit(f"the text to mutate does not occur: {old}")
-open(dst, "w").write(text.replace(old, new))
+start = text.find(f"pub fn {fn}(")
+if start < 0:
+    sys.exit(f"no function {fn}")
+end = text.index("\n}\n", start) + 3
+body = text[start:end]
+if body.count(old) == 0:
+    sys.exit(f"the text to mutate does not occur in {fn}: {old}")
+open(dst, "w").write(text[:start] + body.replace(old, new) + text[end:])
 PY
   rustc --edition=2021 --crate-type lib -Dwarnings --crate-name modular_arithmetic "$dir/modular_arithmetic.rs" -o "$dir/libmodular_arithmetic.rlib"
   rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern modular_arithmetic="$dir/libmodular_arithmetic.rlib" -o "$dir/vectors_cpu"
@@ -192,23 +200,32 @@ PY
   "$dir/vectors_cpu" out/vectors.txt > "$dir/log" 2>&1
   code=$?
   set -e
-  if [ "$code" != 1 ] || ! grep -q '^vectors: .* [1-9][0-9]* mismatches$' "$dir/log"; then
+  if [ "$code" != 1 ] || ! grep -q "^function $fn: [0-9]* vectors, [1-9][0-9]* mismatches\$" "$dir/log" \
+    || [ "$(grep -c '^function [a-z_0-9]*: [0-9]* vectors, [1-9][0-9]* mismatches$' "$dir/log")" -ne 1 ]; then
     cat "$dir/log" >&2
-    echo "mutant $name: exit code $code, expected 1 with mismatches" >&2
+    echo "mutant $name: exit code $code, expected 1 with mismatches on the vectors of $fn and of no other function" >&2
     exit 1
   fi
   mutants=$((mutants + 1))
-  echo "mutant $name: $(grep -m1 '^vectors:' "$dir/log")"
+  echo "mutant $name: $(grep -m1 "^function $fn:" "$dir/log")"
 }
-mutate add-constant '(b ^ 4294967295u32).wrapping_add(4294967292u32)' '(b ^ 4294967295u32).wrapping_add(4294967293u32)'
-mutate sub-compare 'if a < b {' 'if b < a {'
-mutate neg-constant '(a ^ 4294967295u32).wrapping_add(4294967292u32)' '(a ^ 4294967295u32).wrapping_add(4294967291u32)'
-mutate iterations 'for _k in 0..32u32' 'for _k in 0..31u32'
-mutate ladder-shift 'y = y >> 1u32;' 'y = y >> 2u32;'
-mutate channel-modulus 'a.wrapping_mul(b) % 65519u32' 'a.wrapping_mul(b) % 65521u32'
-mutate inverse 'd.wrapping_mul(32760u32)' 'd.wrapping_mul(32761u32)'
-mutate multiplier 't.wrapping_mul(65521u32)' 't.wrapping_mul(65519u32)'
-[ "$mutants" -eq 8 ] || { echo "expected 8 mutants, ran $mutants" >&2; exit 1; }
+mutate add-constant add_p '(b ^ 4294967295u32).wrapping_add(4294967292u32)' '(b ^ 4294967295u32).wrapping_add(4294967293u32)'
+mutate sub-compare sub_p 'if a < b {' 'if b < a {'
+mutate neg-constant neg_p '(a ^ 4294967295u32).wrapping_add(4294967292u32)' '(a ^ 4294967295u32).wrapping_add(4294967291u32)'
+mutate mul-iterations mul_p 'for _k in 0..32u32' 'for _k in 0..31u32'
+mutate mul-ladder-shift mul_p 'y = y >> 1u32;' 'y = y >> 2u32;'
+# Differs from mul_p only where a partial sum is exactly the modulus, which needs b >= p.
+mutate mul-sum-compare mul_p 'if r < (x ^ 4294967295u32)' 'if r <= (x ^ 4294967295u32)'
+mutate mul-m1-modulus mul_m1 'a.wrapping_mul(b) % 65521u32' 'a.wrapping_mul(b) % 65519u32'
+mutate mul-m2-modulus mul_m2 'a.wrapping_mul(b) % 65519u32' 'a.wrapping_mul(b) % 65521u32'
+mutate pow-iterations pow_m1 'for _k in 0..32u32' 'for _k in 0..31u32'
+mutate inverse crt_reconstruct 'd.wrapping_mul(32760u32)' 'd.wrapping_mul(32761u32)'
+mutate multiplier crt_reconstruct 't.wrapping_mul(65521u32)' 't.wrapping_mul(65519u32)'
+# Differs only on the residues (65520, 0), of 2146467959.
+mutate reduction crt_reconstruct 'let s = r1 % 65519u32;' 'let s = r1;'
+mutate channel-modulus crt_mul '(b % 65519u32) % 65519u32;' '(b % 65519u32) % 65521u32;'
+mutate channel-reduction crt_mul 'let s = r1 % 65519u32;' 'let s = r1;'
+[ "$mutants" -eq 14 ] || { echo "expected 14 mutants, ran $mutants" >&2; exit 1; }
 python3 "$tc" set "$rec" mutants.count "$mutants"
 
 step "tested claims: the manifest states what the checks above observed"

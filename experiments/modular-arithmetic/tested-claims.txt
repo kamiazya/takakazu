@@ -10,4 +10,4 @@ cpu_matches_reference	with rustc {rustc} on {host}
 cpu_matches_reference	on {reference.count} pseudo-random inputs in the stated ranges for each of the {reference.functions} functions
 cpu_matches_reference	{reference.mismatches} mismatches
 cpu_mutants	compiled with rustc {rustc} on {host}
-cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
+cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail (exit code 1) with mismatches against the vectors of the changed function and of no other function

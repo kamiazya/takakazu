@@ -13,7 +13,8 @@ reconstruction (`garner`) as a program.
 
 The IR computes with `u32` words: `+` and `*` modulo `2^32`, `%`, comparisons with `select`, and
 constant-bound loops. It has no subtraction and no 64-bit type. The programs are written so that
-the values they select never wrap:
+every value they select equals the integer result; the only sums that wrap are the two's
+complement subtractions, which wrap on purpose:
 
 * `addE`, `subE`, `negE` (every `m < 2^32`): the sum is `a + b` only where `a < m - b`, and
   `a - (m - b)` elsewhere. `x - y` with `y ≤ x` is `x + (~y + 1)` with the wrapping sum, proven
@@ -412,7 +413,8 @@ theorem crtMulProg_eval' (m1 m2 u : Nat) (a b : BitVec 32) :
   simp [crtMulProg, garnerStmts, garnerResult, Program.eval, execStmts, Stmt.exec,
     Expr.eval, paramEnv, Env.lookup, subE_computes m2 _ _ _, garnerW, mulSmallE, mulSmallW]
 
-/-- The words compute Garner's formula, and no `u32` operation of the selected values wraps:
+/-- The words compute Garner's formula: every selected value equals the integer result, and
+the only sums that wrap are the two's complement subtractions of `subW`,
 for `m2 ≤ 2^16`, `u < m2` and `m1 * m2 ≤ 2^32`, on residues `r1 < m1` and `r2 < m2`. -/
 theorem garnerW_toNat {m1 m2 u : Nat} {r1 r2 : BitVec 32} (hm1 : m1 < 2 ^ 32) (hm2 : m2 ≤ 2 ^ 16)
     (hu : u < m2) (hM : m1 * m2 ≤ 2 ^ 32) (hr1 : r1.toNat < m1) (hr2 : r2.toNat < m2) :

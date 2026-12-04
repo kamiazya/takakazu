@@ -8,19 +8,19 @@ Nothing here is a cryptographic primitive, and no cryptographic property is clai
 
 **Residues.** `Residue m` is `Fin m` of Lean core: a natural number below `m`, with `+`, `-` and `*` the integer results reduced modulo `m`, and `Residue.neg`. The modulus is an index of the type, so residues of different moduli do not mix. `reduce m` maps a natural number to its residue and carries `+` and `*` over (`reduce_add`, `reduce_mul`): a computation with `+` and `*` on residues returns the residue of the integer result, however large the integers in between. A `u32` word only stores the number of a residue (`word`, for `m ≤ 2^32`); no operation on residues is defined as "the `u32` operation".
 
-**Machine wrapping is one modulus.** The `u32` sum and product are the integer results reduced modulo `2^32` (`wrap_add`, `wrap_mul`). Reducing modulo `m` after wrapping gives the residue of every integer exactly when `m` divides `2^32` (`reduce_wrapped_iff`). For every other modulus, "compute in `u32`, then `% m`" is a different function from the operation on residues, and the negative controls below give operands below the modulus where it is wrong.
+**Machine wrapping is one modulus.** The `u32` sum and product are the integer results reduced modulo `2^32` (`wrap_add`, `wrap_mul`). Reducing modulo `m` after wrapping gives the residue of every integer exactly when `m` divides `2^32` (`reduce_wrapped_iff`). That statement is about every integer `x`. On operands that are residues (below `m`) the question is only whether the integer result reaches `2^32`: the sum of two residues does for some operands exactly when `m > 2^31`, and the product when `m > 2^16`. Below those bounds "compute in `u32`, then `% m`" is the operation on residues, and the one-product `mul_m` for `m ≤ 2^16` is exactly that form; above them it is a different function, and the negative controls below give residues where it is wrong.
 
-**Which programs, and why these.** The IR has `u32` `+` and `*` modulo `2^32`, `%`, comparisons with `select`, and constant-bound loops; it has no subtraction, no 64-bit type and no upper half of a product, and WGSL has no `u64`. The set is chosen so that every proof is about values that never wrap:
+**Which programs, and why these.** The IR has `u32` `+` and `*` modulo `2^32`, `%`, comparisons with `select`, and constant-bound loops; it has no subtraction, no 64-bit type and no upper half of a product, and WGSL has no `u64`. The set is chosen so that every selected value equals the integer result; the only sums that wrap are the two's complement subtractions described below the table, which wrap on purpose:
 
 | Program | Modulus | Form |
 |---|---|---|
-| `add_m`, `sub_m`, `neg_m` | every `m < 2^32` | compare, then add or subtract: the sum is `a + b` only where `a < m - b`, and `a - (m - b)` elsewhere |
-| `mul_m` (one product) | every `m ≤ 2^16` | `(a * b) % m`; the product is below `2^32` |
+| `add_m`, `sub_m`, `neg_m` | every `0 < m < 2^32` | compare, then add or subtract: the sum is `a + b` only where `a < m - b`, and `a - (m - b)` elsewhere |
+| `mul_m` (one product) | every `0 < m ≤ 2^16` | `(a * b) % m`; the product is below `2^32` |
 | `mul_m` (double-and-add) | every `0 < m < 2^32` | a loop of 32 iterations over the bits of `b`: `r = r + x` modulo `m` where the bit is set, `x = x + x` modulo `m`; no product is formed |
 | `pow_m` | every `1 < m ≤ 2^16` | square-and-multiply, a loop of 32 iterations over the bits of the exponent |
 | `crt_reconstruct`, `crt_mul` | `m1 * u mod m2 = 1`, `u < m2 ≤ 2^16`, `m1 * m2 ≤ 2^32` (and `m1 ≤ 2^16` for `crt_mul`) | Garner's formula `r1 + m1 * (((r2 - r1) * u) mod m2)` |
 
-A subtraction `x - y` with `y ≤ x` is written `x + (~y + 1)` with the wrapping sum and proven equal to the integer difference (`toNat_add_compl`); `m - y` is `~y + (m + 1)` (`toNat_compl_add`). A `select` evaluates both of its values, so the value that is not chosen may wrap; it is discarded, and the theorems are about the chosen one. A one-product multiplication for moduli above `2^16` (Montgomery or Barrett reduction, or a 64-bit product in two words through `Evidentc.Ir.U64`) is not provided: the double-and-add form covers every modulus with one proof, at the cost given below.
+A subtraction `x - y` with `y ≤ x` is written `x + (~y + 1)` with the wrapping sum and proven equal to the integer difference (`toNat_add_compl`); `m - y` is `~y + (m + 1)` (`toNat_compl_add`). A `select` evaluates both of its values, so the value that is not chosen may wrap; it is discarded, and the theorems are about the chosen one. The theorems of `add_m`, `sub_m`, `neg_m` and the one-product `mul_m` are stated for all residues of every `m < 2^32` (or `m ≤ 2^16`); for `m = 0` there is no residue (`Fin 0` is empty) and they hold vacuously. A one-product multiplication for moduli above `2^16` (Montgomery or Barrett reduction, or a 64-bit product in two words through `Evidentc.Ir.U64`) is not provided: the double-and-add form covers every modulus with one proof, at the cost given below.
 
 **The ladder.** Double-and-add and square-and-multiply are one program, `ladderProg op init`, over an operation `op`, and one invariant, `iterW_spec`: for an operation that computes `opN` on numbers below `m` with `opN (f i % m) (f j % m) = f (i + j) % m`, after `k` iterations the variables hold `f (y % 2^k) % m`, `f (2^k) % m` and `y / 2^k`. With `f j = a * j` and the sum modulo `m` it is the product; with `f j = a ^ j` and the product modulo `m` it is the power.
 
@@ -41,7 +41,7 @@ pub fn crt_mul(a: u32, b: u32) -> u32 {
 
 ## Theorems
 
-All in `ModularArithmetic/`; `lake env lean Axioms.lean` prints only `propext`, `Classical.choice` and `Quot.sound` for each of the 52 listed names (`instance_moduli` depends on no axiom).
+All in `ModularArithmetic/`; `lake env lean Axioms.lean` lists 55 names: 54 depend on axioms among `propext`, `Classical.choice` and `Quot.sound` only (the negative controls decided by `decide +kernel` on `propext` and `Quot.sound`), and one, `instance_moduli`, depends on no axiom.
 
 | Theorem | Statement |
 |---|---|
@@ -55,6 +55,7 @@ All in `ModularArithmetic/`; `lake env lean Axioms.lean` prints only `propext`, 
 | `garner_reconstruct`, `garner_mod` | with `m1 * u % m2 = 1` and `0 < m1, m2`: `garner m1 m2 u (x % m1) (x % m2) = x` for `x < m1 * m2`, and `= x % (m1 * m2)` for every `x` |
 | `crtReconstructProg_eval` | with `m1 * u % m2 = 1`, `u < m2 ≤ 2^16`, `m1 * m2 ≤ 2^32` and `x < m1 * m2`: the program on the words of `x % m1` and `x % m2` returns the word of `x` |
 | `crtMulProg_eval`, `crtMul_instance` | with `m1, m2 ≤ 2^16` too: `(crtMulProg m1 m2 u).eval [a, b] = some (BitVec.ofNat 32 (a.toNat * b.toNat % (m1 * m2)))` for every two words |
+| `Poly.reduce_evalNat`, `Poly.garner_evalRes` | for every expression `e` of `+` and `*` over two inputs and constants: `reduce m (e.evalNat x y) = e.evalRes m (reduce m x) (reduce m y)`; with `m1 * u % m2 = 1` and `e.evalNat x y < m1 * m2`, `garner` of the values of `e` in the two channels is `e.evalNat x y` |
 | `programs_checked`, `rust_eval`, `wgsl_eval`, `wgsl_noConstArith` | the nine emitted programs pass `Ir.Program.checked`; the Rust and the WGSL AST of a checked program return what the program returns on every argument list |
 
 ## Negative controls
@@ -72,11 +73,11 @@ Decided by the kernel on concrete inputs (`ModularArithmetic.Controls`, `decide 
 
 None of `p`, `65537` and `4292870399` divides `2^32` (`moduli_not_dvd`). Each control is a single input: it shows that a hypothesis is used, not how often it matters.
 
-check.sh adds eight mutants of the emitted Rust (the constant of the sum, the comparison of the difference, the constant of the negation, the number of iterations, the shift of the ladder, a modulus of a residue channel, the inverse, the multiplier of the reconstruction), each of which must fail the vectors.
+check.sh adds fourteen mutants of the emitted Rust, each a change inside one function, and requires that the vectors of that function fail and those of every other function pass: `add_p` (the constant of the sum), `sub_p` (the comparison), `neg_p` (the constant), `mul_p` (the number of iterations; the shift of the ladder; `<` changed to `<=` in the sum, which differs only for a second operand at or above `p`), `mul_m1` and `mul_m2` (the modulus), `pow_m1` (the number of iterations), `crt_reconstruct` (the inverse; the multiplier; the reduction `r1 % 65519` dropped, which differs only on the residues `(65520, 0)` of `2146467959`) and `crt_mul` (the modulus of a residue channel; the reduction dropped).
 
 ## Parallel realization and conversion cost
 
-What is proven is about values: the residue of a sum or a product modulo each modulus depends on the residues modulo that modulus alone (`reduce_add`, `reduce_mul`), so no carry or other value passes between the residue channels, and the reconstruction is the only step that needs both (claim `channels_independent`). A computation with `+` and `*` can therefore run each channel as its own element-wise kernel, convert in at the start and out at the end, and its result is exact whenever the true result is below `m1 * m2`.
+What is proven is about values (claim `channels_independent`, `ModularArithmetic.Chain`). For every expression of `+` and `*` over two inputs and constants, the residue of its integer value is its value computed on residues, where every operation reads residues of one modulus only (`Poly.reduce_evalNat`): no carry or other value passes between the residue channels. Evaluating the expression in the two channels and reconstructing once at the end returns the integer value whenever it is below `m1 * m2` (`Poly.garner_evalRes`), and its residue modulo `m1 * m2` otherwise (`Poly.garner_evalRes_mod`). So a chain of `+` and `*` can run each channel as its own element-wise kernel, convert in at the start and out at the end. These theorems are about natural numbers and `Fin m`: no IR program is generated from such an expression, and the only emitted program that composes channels and a reconstruction is `crt_mul`, one product.
 
 What it costs is counted, not timed. `cost.json` is the static count of `u32` operations in the emitted functions (`Evidentc.Cost`; both values of a `select` are counted), checked against the generator by check.sh:
 
@@ -114,6 +115,7 @@ The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implem
 
 - That an inverse exists for every pair of coprime moduli, and a program that computes one (`inverse_exists_for_coprime`); modular inverse and division of residues, and Fermat's little theorem.
 - A one-product multiplication for moduli above `2^16`: Montgomery or Barrett reduction, or a 64-bit product in two `u32` words.
+- A generated program for a chain of `+` and `*` in residue channels: `Poly.garner_evalRes` is about the model, and only the single product `crt_mul` is emitted and proven as a program.
 - More than two moduli, and reconstruction of numbers beyond one `u32` word.
 - Signed (symmetric) residues, and the primality of any modulus (none is used).
 - Any speed: no timing on a CPU or a GPU, and no GPU run of the emitted WGSL.

@@ -17,6 +17,9 @@ import ModularArithmetic
 #print axioms ModularArithmetic.garner_mod_right
 #print axioms ModularArithmetic.garner_reconstruct
 #print axioms ModularArithmetic.garner_mod
+#print axioms ModularArithmetic.Poly.reduce_evalNat
+#print axioms ModularArithmetic.Poly.garner_evalRes_mod
+#print axioms ModularArithmetic.Poly.garner_evalRes
 #print axioms ModularArithmetic.addW_toNat
 #print axioms ModularArithmetic.subW_toNat
 #print axioms ModularArithmetic.negW_toNat
