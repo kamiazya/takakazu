@@ -99,3 +99,15 @@ import ComplexPairs
 #print axioms ComplexPairs.smithReWgsl_evalF32
 #print axioms ComplexPairs.smithImWgsl_evalF32
 #print axioms ComplexPairs.smith_wgsl_noConstArith
+#print axioms ComplexPairs.isNaN_nan
+#print axioms ComplexPairs.isNaN_neg
+#print axioms ComplexPairs.div_of_isNaN
+#print axioms ComplexPairs.mul_of_isNaN
+#print axioms ComplexPairs.add_of_isNaN
+#print axioms ComplexPairs.smithC_nan
+#print axioms ComplexPairs.smithD_nan
+#print axioms ComplexPairs.roundMag_units
+#print axioms ComplexPairs.absSel_units
+#print axioms ComplexPairs.selectLt_eq_absLe
+#print axioms ComplexPairs.divSmithSel_eq_divSmith32
+#print axioms ComplexPairs.smithProgram_eq_divSmith32

@@ -22,7 +22,7 @@ Two scalar semantics are used:
 - exact real numbers (`ComplexPairs.realOps`, with mathlib): nothing is rounded;
 - IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Evidentc.Binary32.rne`), with `Evidentc.Binary32.neg` and the comparison `ComplexPairs.absLe`.
 
-Each component of `add`, `mul`, `divNaive`, `smithC` and `smithD` is an `f32` program of the shared IR that takes the scalar components as parameters and returns one `f32`; the checked lowerings of the shared library turn it into a Rust and a WGSL function, ten of each. Smith's division with the choice is generated too (`ComplexPairs/Select.lean`, `complex_div_smith_re` and `complex_div_smith_im`): `divSmithSel` chooses `smithD` where `|c| < |d|` and `smithC` otherwise, with the `f32` comparison and choice of the shared IR (`Evidentc.Ir.FExpr.selectLt`) and each magnitude written with them (`absSel`: `0 − x` if `x < 0`, otherwise `x`). It reads `|c| < |d|` where `divSmith32` reads `absLe d c`; the two choose differently only where `c` or `d` is a NaN, and then both branches give NaNs. That `divSmithSel` has the bits of `divSmith32` is tested on the vectors (`smith_select_matches_model`), not proven. Both values of a choice are evaluated, by the IR and by WGSL's `select`: where the branch not chosen divides by zero or overflows (for one, `d = 0`), WGSL's Finite Math Assumption (§ 15.7.2) lets the result be an indeterminate value, so the WGSL functions are not claimed to compute the model there. Rust's `if` evaluates only the chosen value.
+Each component of `add`, `mul`, `divNaive`, `smithC` and `smithD` is an `f32` program of the shared IR that takes the scalar components as parameters and returns one `f32`; the checked lowerings of the shared library turn it into a Rust and a WGSL function, ten of each. Smith's division with the choice is generated too (`ComplexPairs/Select.lean`, `complex_div_smith_re` and `complex_div_smith_im`): `divSmithSel` chooses `smithD` where `|c| < |d|` and `smithC` otherwise, with the `f32` comparison and choice of the shared IR (`Evidentc.Ir.FExpr.selectLt`) and each magnitude written with them (`absSel`: `0 − x` if `x < 0`, otherwise `x`). It reads `|c| < |d|` where `divSmith32` reads `absLe d c`; the two choose differently only where `c` or `d` is a NaN, and then both branches give the pair `(NaN, NaN)` of the model. Over `Evidentc.Binary32.rne`, `divSmithSel` has the bits of `divSmith32` on every input, NaNs, infinities, both zeros and the tie `|c| = |d|` included (`divSmithSel_eq_divSmith32`, `smithProgram_eq_divSmith32`; claim `smith_select_equals_model`), and is tested on the vectors as well (`smith_select_matches_model`). Both values of a choice are evaluated, by the IR and by WGSL's `select`: where the branch not chosen divides by zero or overflows (for one, `d = 0`), WGSL's Finite Math Assumption (§ 15.7.2) lets the result be an indeterminate value, so the WGSL functions are not claimed to compute the model there. Rust's `if` evaluates only the chosen value.
 
 A sequence of complex numbers has two layouts, modelled on lists: interleaved, a list of pairs (`mulInterleaved`), and split, a list of real parts and a list of imaginary parts (`mulSplit`). The generated functions take scalars, so they serve either layout.
 
@@ -47,7 +47,16 @@ Over binary32 (`ComplexPairs/Proof/Error.lean`), with `u = 2^-24`, the real valu
 | `mul_error_underflow` | finite; `\|a·c\| + \|b·d\| ≤ 2^127` and `\|a·d\| + \|b·c\| ≤ 2^127` | both components of the product are finite; `\|re − (a·c − b·d)\| ≤ (2u + u²)·(\|a·c\| + \|b·d\|) + (2 + 2u)·2^-150`, `\|im − (a·d + b·c)\| ≤ (2u + u²)·(\|a·d\| + \|b·c\|) + (2 + 2u)·2^-150` |
 | `mul_error` | also each of the four exact products zero or at least `2^-126` in magnitude | the same without the terms `(2 + 2u)·2^-150` |
 | `mul_norm_error` | as `mul_error` | `‖fl(z·w) − z·w‖ ≤ √2·(2u + u²)·‖z‖·‖w‖` in `ℂ` |
-| `absLe_iff`, `absLe_eq_units`, `absLe_nan` | finite operands; a NaN operand | `absLe x y` is `\|x\| ≤ \|y\|` of the real values; it is false when either operand is a NaN |
+| `absLe_iff`, `absLe_eq_units`, `absLe_nan` | finite operands (`absLe_eq_units`: no NaN operand); a NaN operand | `absLe x y` is `\|x\| ≤ \|y\|` of the real values (`absLe_eq_units`: `units x ≤ units y`); it is false when either operand is a NaN |
+
+Smith's division with the choice in the IR (`ComplexPairs/Proof/Select.lean`), over `Evidentc.Binary32.rne`, on every input:
+
+| Theorem | Statement |
+|---|---|
+| `divSmithSel_eq_divSmith32` | `divSmithSel rne z w = divSmith32 z w`, bit for bit |
+| `smithProgram_eq_divSmith32` | the programs of `complex_div_smith_re` and `complex_div_smith_im` evaluate to the components of `divSmith32` |
+| `absSel_units`, `selectLt_eq_absLe` | where `x` is not a NaN, `absSel x` is not a NaN and its signed units are the units of `x`; where neither `c` nor `d` is a NaN, the comparison of `divSmithSel` is `!absLe d c` |
+| `smithC_nan`, `smithD_nan` | where `c` or `d` is a NaN, both branches are `(nan, nan)` |
 
 The componentwise bounds of the product are relative to `|a·c| + |b·d|` and `|a·d| + |b·c|`, not to the components: `mul_re_no_relative_bound` gives operands that meet every hypothesis of `mul_error` on which the computed real part is `0` and the exact real part is `2^-24`. The constant of `mul_norm_error`, `√2·(2u + u²)`, about `2.83·u`, is what the componentwise bounds give. It is not the least: Brent, Percival and Zimmermann (*Error bounds on complex floating-point multiplication*, Math. Comp. 76, 2007) prove `√5·u`, which is not proven here.
 
@@ -96,12 +105,12 @@ Mutations of the model: `wrong_sign_breaks` (the product with `a·c + b·d` retu
 | Over exact scalars, the operations are those of `ℂ` | proven | proven for the ASTs (`rust_exact`, `rust_div_exact`) | proven for the ASTs (`wgsl_exact`, `wgsl_div_exact`) |
 | Error bounds of `+` and `·` in binary32 | proven | proven for the ASTs evaluated in `rne`; that Rust's `f32` is that interface is assumed, and tested on the vectors | proven for the ASTs evaluated in `rne`; that WGSL's `f32` is that interface is unknown, so the bounds are not claimed |
 | Associativity, distributivity, the sign of a zero under conjugation | refuted in binary32 | not expected | not expected |
-| The branch of Smith's algorithm | `divSmith32`; `divSmithSel` with the IR's comparison, equal on the vectors (tested) | composed by the caller from the two branches, and generated as `complex_div_smith_re`/`_im` (both tested in `vectors_cpu.rs`) | generated as `complex_div_smith_re`/`_im`; not claimed where the branch not chosen divides by zero or overflows |
+| The branch of Smith's algorithm | `divSmith32`; `divSmithSel` with the IR's comparison, equal to it on every input (proven) | composed by the caller from the two branches, and generated as `complex_div_smith_re`/`_im` (both tested in `vectors_cpu.rs`) | generated as `complex_div_smith_re`/`_im`; not claimed where the branch not chosen divides by zero or overflows |
 | Layout independence of the product | proven on lists (`mulSplit_eq`) | no code for either layout | no code for either layout |
 
 ## Claims
 
-`lake exe generate manifest` lists the 25 claims with their status and evidence; `scripts/tested-claims.py` checks the tested ones against `tested-claims.txt` and the logs of `check.sh`.
+`lake exe generate manifest` lists the 26 claims with their status and evidence; `scripts/tested-claims.py` checks the tested ones against `tested-claims.txt` and the logs of `check.sh`.
 
 | Claim | Status | Scope and evidence |
 |---|---|---|
@@ -113,6 +122,7 @@ Mutations of the model: `wrong_sign_breaks` (the product with `a·c + b·d` retu
 | `field_laws_fail` | proven | `add_not_assoc`, `mul_not_assoc`, `mul_not_distrib`, `conj_mul_zero_sign` |
 | `division_binary32_controls` | proven | `naive_overflows`, `naive_underflows`, `smith_ratio_underflows`, `div_by_zero` |
 | `abs_le_compares_magnitudes` | proven | `absLe_iff`, `absLe_eq_units`, `absLe_nan`; finite operands, or a NaN |
+| `smith_select_equals_model` | proven | `divSmithSel_eq_divSmith32`, `smithProgram_eq_divSmith32`; every input, in `rne` |
 | `layouts_agree` | proven | `mulSplit_eq`; lists in the model |
 | `model_mutations_fail` | proven | `wrong_sign_breaks`, `inverted_breaks` |
 | `rust_ast_denotes_program`, `wgsl_ast_denotes_program` | proven | the twenty `…_evalF32` theorems, `wgsl_noConstArith` |
@@ -165,7 +175,7 @@ Each component is a function of its own, so a caller that needs both components 
 - **Outside the hypotheses.** The bounds of the sum and the product say nothing when an operand is infinite or a NaN, or when the exact sums or products exceed the stated limits (overflow). The results in those cases are those of `Evidentc.Binary32.rne`, tested against Python on the vectors only.
 - **Real numbers against binary32.** `algebraic_interpretation` and `division_exact_scalars` are about exact real scalars only. Of the laws of `ℂ`, four are refuted in binary32 on concrete operands; commutativity of the binary32 pair operations is neither proven nor refuted here.
 - **The constants.** `2u + u²` and `√2·(2u + u²)` are not the least constants; `√5·u` of the literature is not proven.
-- **The comparison `absLe`.** It is defined in this experiment, not in the shared library, and is proven to be `|x| ≤ |y|` on finite operands and false on a NaN. Its value on infinite operands is not proven (it is tested against Python on the vectors). No target code for it is generated.
+- **The comparison `absLe`.** It is defined in this experiment, not in the shared library, and is proven to be `|x| ≤ |y|` on finite operands and false on a NaN. On infinite operands it is not proven against the real values, which an infinity does not have; `absLe_eq_units` states it as the comparison of `Evidentc.Binary32.units` on every operand that is not a NaN, infinities included. No target code for it is generated.
 - **The home-made parts.** The pair operations, `realOps` and `absLe` are this experiment's definitions. What constrains them: the theorems over exact scalars for the formulas, `absLe_iff` for the comparison, and the independent Python implementation for the binary32 results on the vectors. `Evidentc.Binary32.rne` itself is the shared library's model of binary32, not proven against a reference here.
 - **Other arithmetics.** Subnormals flushed to zero, other rounding modes and a fused multiply-add are not covered.
 - **Layout.** `mulSplit_eq` is about lists in the model. No code for arrays in either layout is generated, and nothing is claimed about memory, alignment or vectorization.
@@ -188,4 +198,4 @@ Each component is a function of its own, so a caller that needs both components 
 bash experiments/complex-pairs/check.sh
 ```
 
-`check.sh` fetches the mathlib build cache, builds the definitions, the controls and the generator under a bound of 4 GiB of virtual memory and the proofs under 8 GiB, checks the axioms, emits `out/complex_pairs.rs`, `out/complex_pairs.wesl`, `out/vectors.txt`, `out/manifest.json` and `out/cost.json`, checks them (Python, rustc, naga, the cost file), runs `vectors_cpu.rs` and the 10 mutants, and verifies the tested claims. It needs rustc 1.97.1 (`RUSTUP_TOOLCHAIN=1.97.1`; the tested claims name the version) and naga-cli 30.0.2.
+`check.sh` fetches the mathlib build cache, builds the definitions, the controls and the generator under a bound of 4 GiB of virtual memory and the proofs under 8 GiB, checks the axioms, emits `out/complex_pairs.rs`, `out/complex_pairs.wesl`, `out/vectors.txt`, `out/manifest.json` and `out/cost.json`, checks them (Python, rustc, naga, the cost file), runs `vectors_cpu.rs` and the 12 mutants, and verifies the tested claims. It needs rustc 1.97.1 (`RUSTUP_TOOLCHAIN=1.97.1`; the tested claims name the version) and naga-cli 30.0.2.

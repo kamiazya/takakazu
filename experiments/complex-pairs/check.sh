@@ -114,7 +114,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_mathlib_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 100 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 112 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/complex_pairs.rs
@@ -234,7 +234,7 @@ bash "$checker" wgsl out/complex_pairs.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "generate check: the proven claims are met; what is not covered is not"
-lake exe generate check algebraic_interpretation=proven,division_exact_scalars=proven,add_error_bound=proven,mul_error_bound=proven,mul_re_not_relative=proven,field_laws_fail=proven,division_binary32_controls=proven,abs_le_compares_magnitudes=proven,layouts_agree=proven,model_mutations_fail=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven,lowering_keeps_exact_meaning=proven,lowering_keeps_error_bounds=proven
+lake exe generate check algebraic_interpretation=proven,division_exact_scalars=proven,add_error_bound=proven,mul_error_bound=proven,mul_re_not_relative=proven,field_laws_fail=proven,division_binary32_controls=proven,abs_le_compares_magnitudes=proven,layouts_agree=proven,smith_select_equals_model=proven,model_mutations_fail=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven,lowering_keeps_exact_meaning=proven,lowering_keeps_error_bounds=proven
 set +e
 lake exe generate check add_error_bound=proven,not_covered=proven > out/check_unmet.log 2>&1
 rc=$?

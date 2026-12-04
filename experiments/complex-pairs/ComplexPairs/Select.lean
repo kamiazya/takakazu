@@ -12,9 +12,10 @@ otherwise (`divSmithSel`), with each magnitude written with the same comparison 
 
 `divSmithSel` is not `divSmith` of `ComplexPairs.Defs` with `absLe`: it reads `|c| < |d|`
 where `divSmith32` reads `absLe d c`, so the two choose different branches where `c` or `d` is
-a NaN (`ops.lt` is then false). Both branches then give NaNs in binary32; that the two divisions
-agree is tested on the vectors (`generate smith-sel`, and the compiled Rust in vectors_cpu.rs),
-not proven.
+a NaN (`ops.lt` is then false). Both branches then give the pair `(nan, nan)` in
+`Evidentc.Binary32.rne`, and over `rne` the two divisions have the same bits on every input
+(`divSmithSel_eq_divSmith32` of `ComplexPairs.Proof.Select`); they are also compared on the
+vectors (`generate smith-sel`, and the compiled Rust in vectors_cpu.rs).
 
 The programs evaluate every declaration of both branches before the choice, and so does the
 WGSL `select` they are lowered to. Where the branch that is not chosen divides by zero or
