@@ -446,6 +446,32 @@
    "scope": "the satisfiability of contracts proven sound, Lean v4.19.0"
   },
   {
+   "unit": "metamorphic-relations/package",
+   "experiment": "metamorphic-relations",
+   "destinations": [
+    "test-infrastructure"
+   ],
+   "scope": "relation-based test specifications (a precondition, a source input, a follow-up input and a relation between two outputs, with no reference output) and what a run of them establishes; symmetry and monotonicity of the u32 saturating and wrapping sums, the round trip of the saturating conversions between u32 and i32, the symmetry of the binary32 sum and the round trip (x + y) - y with a tolerance derived from the rounding error bound, proven in the models and run on the generated Rust; mutants that the relations catch and mutants that they cannot catch, Lean v4.19.0"
+  },
+  {
+   "unit": "metamorphic-relations/relation",
+   "experiment": "metamorphic-relations",
+   "modules": [
+    "Metamorphic.Relation"
+   ],
+   "theorems": [
+    "Metamorphic.Spec.violations_eq_nil_iff",
+    "Metamorphic.Spec.violations_eq_nil_of_holds",
+    "Metamorphic.Spec.not_holds_of_mem_violations",
+    "Metamorphic.Spec.violations_eq_nil_of_exercised_eq_nil",
+    "Metamorphic.Spec.holds_const"
+   ],
+   "destinations": [
+    "evident-std-core"
+   ],
+   "scope": "a relation-based test specification over any types and any two functions (a precondition, a source input, a follow-up input, a relation between two outputs), and what a run over a list of test cases establishes, Lean core only, Lean v4.19.0"
+  },
+  {
    "unit": "ir-fuzz/package",
    "experiment": "ir-fuzz",
    "manifests": [],

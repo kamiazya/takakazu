@@ -1,0 +1,39 @@
+# Metamorphic: relation-based test specifications (an input transformation, its precondition
+# and a relation between the outputs of two executions), the relations proven on the models of
+# kernels of other experiments, and the mutants that the relations catch or cannot catch. Lean
+# core and evidentc only (no mathlib). The u32 kernels are those of experiments/overflow-policy;
+# the reading of a binary32 sum as a rounded integer is that of experiments/two-sum, and the
+# finiteness of a sum within a range is that of experiments/refined-values (which requires
+# experiments/conversions); this package requires them for their definitions and theorems.
+name = "metamorphic-relations"
+defaultTargets = ["Metamorphic", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# OverflowPolicy: the u32 sums under the wrapping and saturating policies and the saturating
+# conversions between u32 and i32, as programs of the shared IR (experiments/overflow-policy).
+[[require]]
+name = "overflow-policy"
+path = "../overflow-policy"
+
+# TwoSum: the bit-level sum and difference of binary32 read as rounded integers, and the bound
+# of half a spacing on the rounding error (experiments/two-sum).
+[[require]]
+name = "two-sum"
+path = "../two-sum"
+
+# RefinedValues: a sum of finite binary32 values within a range is finite
+# (experiments/refined-values).
+[[require]]
+name = "refined-values"
+path = "../refined-values"
+
+[[lean_lib]]
+name = "Metamorphic"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
