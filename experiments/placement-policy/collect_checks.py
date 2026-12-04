@@ -102,8 +102,14 @@ for check in sorted((root / "experiments").glob("*/check.sh")):
 for unit in ("binary32-real/rounding", "prefix-xor/reference"):
     verdict, _ = closure(root, unit, "shared-math")
     if (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evident-std", "evidentc"]):
+        # A file that git does not track yet counts for the package around it, the root
+        # package for a new experiment, whose closures are then incomplete.
+        hint = ("; the working tree has changes to Lean or Lake files, and an untracked one "
+                "counts for the package around it: `git add` a new experiment before this check"
+                if verdict["verdict"] == "incomplete" and any(changed(p) for p in problems)
+                else "")
         fail(f"{unit} → shared-math: {verdict['verdict']} {verdict['packages']}, the record "
-             "says forbidden through evident-std and evidentc")
+             f"says forbidden through evident-std and evidentc{hint}")
 print(f"repository: {len(facts['packages'])} packages, {len(facts['edges'])} edges, "
       f"{len(units)} units")
 
