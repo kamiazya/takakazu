@@ -38,7 +38,8 @@ script sets it; a tool is recognised as run only when its name is followed by a 
 step that is commented out counts as absent, and text inside a here-document counts as
 code; the axioms step is recognised as a line that runs `lake env lean Axioms.lean` and a
 call `check-axioms.py check` with its options written out (lines joined at a final `\\`),
-and that the output of the first reaches the second is not checked. The fix for such a report is an entry in ALLOWED below, with the reason, not a change
+and that the output of the first reaches the second is not checked. The theorems of
+Axioms.lean are its `#print axioms` lines outside comments. The fix for such a report is an entry in ALLOWED below, with the reason, not a change
 to the experiment.
 """
 
@@ -140,6 +141,38 @@ def read_json(path, kind):
 def has(lines, pattern):
     rx = re.compile(pattern)
     return any(rx.search(line) for line in lines)
+
+
+def lean_code(text):
+    """Lean source without its comments (`--` to the end of the line, `/- ... -/`, which
+    nest) and with every string literal emptied. The line breaks stay."""
+    out, i, depth, n = [], 0, 0, len(text)
+    while i < n:
+        two = text[i:i + 2]
+        if depth:
+            depth += 1 if two == "/-" else -1 if two == "-/" else 0
+            if two in ("/-", "-/"):
+                i += 2
+                continue
+        elif two == "/-":
+            depth, i = 1, i + 2
+            continue
+        elif two == "--":
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        elif text[i] == '"':
+            i += 1
+            while i < n and text[i] != '"':
+                out.append("\n" if text[i] == "\n" else "")
+                i += 2 if text[i] == "\\" else 1
+            out.append('""')
+            i += 1
+            continue
+        if not depth or text[i] == "\n":
+            out.append(text[i])
+        i += 1
+    return "".join(out)
 
 
 def lakefile_facts(path):
@@ -249,7 +282,7 @@ def lint(root, allowed):
             report("E-axioms-unused", name, "Axioms.lean exists but check.sh never runs it "
                                             "(`lake env lean Axioms.lean`)")
         else:
-            listed = re.findall(r"^#print axioms (\S+)", read(axioms_file), re.M)
+            listed = re.findall(r"^[ \t]*#print axioms (\S+)", lean_code(read(axioms_file)), re.M)
             # The calls of the shared check, each with its options on one line.
             calls = re.findall(SHARED + r"([^\n]*)", code.replace("\\\n", " "))
             if not calls and any(has(lines, pattern) for pattern in OWN_AXIOM_CHECKS):
@@ -267,7 +300,8 @@ def lint(root, allowed):
                     report("E-axioms-count", name, "the shared check runs without --count, so "
                            "a missing axiom report is not noticed")
                 for count in counts:
-                    if count != str(len(listed)):
+                    # The number, also quoted or before the `)` or `;` that ends the command.
+                    if count.rstrip(");").strip("\"'") != str(len(listed)):
                         report("E-axioms-count", name, "the number of axiom reports: check.sh "
                                f"expects --count {count}, Axioms.lean has {len(listed)} "
                                "`#print axioms` lines")
@@ -561,6 +595,18 @@ CASES = [
     ("the shared check called through a variable", [
         sh("python3 -I ../../scripts/check-axioms.py check", 'python3 -I "$root/scripts/check-axioms.py" check')],
      [], None),
+    ("--count with a quoted number", [sh("--count 2", '--count "2"')], [], None),
+    ("--count=2", [sh("--count 2", "--count=2")], [], None),
+    ("--count as the last word of a command substitution", [
+        sh(CHECK, 'res=$(python3 -I ../../scripts/check-axioms.py check <<<"$axioms" --count 2)\n')], [], None),
+    ("--count as the last word before `; then`", [
+        sh(CHECK, 'if ! python3 -I ../../scripts/check-axioms.py check <<<"$axioms" --count 2; then exit 1; fi\n')],
+     [], None),
+    ("a theorem in a block comment of Axioms.lean is not counted", [
+        ("Axioms.lean", "#print axioms @Name@.b\n", "#print axioms @Name@.b\n/- not yet proven:\n#print axioms @Name@.c\n-/\n")],
+     [], None),
+    ("an indented #print axioms is counted", [
+        ("Axioms.lean", "#print axioms @Name@.b\n", "section\n  #print axioms @Name@.b\nend\n")], [], None),
     # The blocks that every check.sh has.
     ("no set", [sh("set -euo pipefail\n", "")], ["W-block"], "no line `set -euo pipefail`"),
     ("no usage", [sh('  *) echo "usage: check.sh" >&2; exit 2 ;;\n', "")], ["W-block"], "usage: check.sh"),
@@ -603,12 +649,21 @@ CASES = [
     ("the reports checked with grep, not the shared check", [sh(CHECK, OWN)], ["E-axioms-own"],
      "its own grep or sed"),
     ("only a sorryAx grep", [sh(CHECK, OWN.split("\n")[0] + "\n")], ["E-axioms-own"], "its own grep or sed"),
+    ("only a list of allowed axioms", [sh(CHECK, OWN.split("\n")[1] + "\n")], ["E-axioms-own"], "its own grep or sed"),
+    ("only a sed over the reports", [sh(CHECK, "echo \"$axioms\" | sed -n 's/.*depends on axioms: \\[\\(.*\\)\\]/\\1/p'\n")],
+     ["E-axioms-own"], "its own grep or sed"),
+    ("a commented-out theorem of Axioms.lean still expected by --count", [
+        ("Axioms.lean", "#print axioms @Name@.b\n", "-- #print axioms @Name@.b\n")],
+     ["E-axioms-count"], "Axioms.lean has 1"),
     ("Axioms.lean never run", [sh(RUN, "")], ["E-axioms-unused"], None),
     ("no Axioms.lean", [("Axioms.lean", None, None), sh(RUN, "")], ["W-axioms"], None),
     ("no native_decide check", [sh(NODECIDE, "")], ["W-nodecide"], None),
     ("no native_decide check with --native", [sh(NODECIDE, ""), sh(CHECK, NATIVE)], [], None),
     ("ofReduceBool for every theorem", [
         sh("check --count 2", "check --allowed propext,Classical.choice,Quot.sound,Lean.ofReduceBool --count 2")],
+     ["E-axioms-reduce"], "--allowed has Lean.ofReduceBool"),
+    ("ofReduceBool for every theorem, written --allowed=", [
+        sh("check --count 2", "check --allowed=propext,Lean.ofReduceBool --count 2")],
      ["E-axioms-reduce"], "--allowed has Lean.ofReduceBool"),
     # Files and tools.
     ("no teeth", [sh('python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json c a b\n', "")],
