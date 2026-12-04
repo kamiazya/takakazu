@@ -12,18 +12,20 @@ zero), and `divByZero` for a division by zero.
 Multiplication and division add and subtract exponents. Addition is the larger exponent plus a
 table value: for `d` the difference of the exponents (in steps),
 
-* equal signs: `e = max + addTable[d]`, with `addTable[d]` the integer nearest to
+* equal signs: `e = max + addTable[d]`, with `addTable[d]` meant as the integer nearest to
   `64 · log2(1 + 2^(-d/64))`;
-* opposite signs: zero for `d = 0`, else `e = max - subTable[d]`, with `subTable[d]` the
+* opposite signs: zero for `d = 0`, else `e = max - subTable[d]`, with `subTable[d]` meant as the
   integer nearest to `-64 · log2(1 - 2^(-d/64))`;
 
-and both tables are `0` from `d = tableLen - 1 = 483` on. That the tables hold those nearest
-integers is proven in `LogDomain.Table` (integer certificates) and `LogDomain.Proof`
-(over ℝ).
+and both tables are `0` from `d = tableLen - 1 = 483` on. What is proven of the
+tables is a pair of inequalities between powers of `2^(1/64)` for every entry
+(`LogDomain.Table`, integer certificates, and `LogDomain.Proof`, over ℝ), which read in
+logarithms say that the entries are those nearest integers; that reading is not stated in
+Lean.
 
 Searched before writing (AGENTS.md): Lean core v4.19.0 and mathlib v4.19.0 have no logarithmic
 number system (searched for `LNS`, `logarithmic number`, `Gaussian logarithm`); mathlib has
-`Real.rpow` and `Real.logb`, which `LogDomain.Proof` uses for what a value denotes. The other
+`Real.rpow`, which `LogDomain.Proof` uses for what a value denotes. The other
 experiments of this repository and evidentc have no log-domain representation either (searched
 for `log-domain`, `logarithmic`, `LNS`, `log2`; the only matches are `Nat.log2` in the binary32
 conversions). The model below is therefore written here.
@@ -82,7 +84,8 @@ def div : Val → Val → Res
 /-- The length of the tables: both are `0` at `tableLen - 1` and are read as `0` beyond. -/
 def tableLen : Nat := 484
 
-/-- `addTable[d]` is the integer nearest to `64 · log2(1 + 2^(-d/64))`. -/
+/-- `addTable[d]` is meant as the integer nearest to `64 · log2(1 + 2^(-d/64))`; what is proven
+of it is `LogDomain.add_cert`. -/
 def addTable : List Nat := [
   64, 64, 63, 63, 62, 62, 61, 61, 60, 60, 59, 59, 58, 58, 57, 57, 56, 56, 55, 55, 55, 54,
   54, 53, 53, 52, 52, 51, 51, 51, 50, 50, 49, 49, 49, 48, 48, 47, 47, 47, 46, 46, 45, 45,
@@ -107,7 +110,8 @@ def addTable : List Nat := [
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]
 
-/-- `subTable[d]`, for `d ≥ 1`, is the integer nearest to `-64 · log2(1 - 2^(-d/64))`;
+/-- `subTable[d]`, for `d ≥ 1`, is meant as the integer nearest to
+`-64 · log2(1 - 2^(-d/64))` (what is proven of it is `LogDomain.sub_cert`);
 `subTable[0]` is not read (the difference of equal magnitudes is zero). -/
 def subTable : List Nat := [
   0, 418, 355, 318, 292, 272, 255, 242, 230, 219, 210, 202, 194, 187, 181, 175, 170, 165, 160, 155, 151, 147,

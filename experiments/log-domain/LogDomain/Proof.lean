@@ -260,9 +260,9 @@ theorem subOk_real {d U : ℕ} (h : subOk d U = true) :
       _ = _ := by rw [scaled]; ring
 
 /-- Every entry that the sum reads, at every difference `d` (the entries of `addTable`, and
-`0` beyond it), is an integer nearest to `64 · log2 (1 + 2^(-d/64))`:
-`step^(2T - 1) ≤ (1 + step^(-d))^2 ≤ step^(2T + 1)` for `T = addTable.getD d 0`, with the
-negative powers multiplied out. -/
+`0` beyond it), satisfies `step^(2T - 1) ≤ (1 + step^(-d))^2 ≤ step^(2T + 1)` for
+`T = addTable.getD d 0`, with the negative powers multiplied out. Read in logarithms, `T` is an
+integer nearest to `64 · log2 (1 + 2^(-d/64))`; that reading is not stated in Lean. -/
 theorem add_cert (d : ℕ) :
     step ^ (2 * addTable.getD d 0 + 2 * d) ≤ step * (step ^ d + 1) ^ 2 ∧
       (step ^ d + 1) ^ 2 ≤ step ^ (2 * addTable.getD d 0 + 1 + 2 * d) := by
@@ -291,9 +291,9 @@ theorem add_cert (d : ℕ) :
         _ = step ^ (2 * 0 + 1 + 2 * (483 + k)) := by ring
 
 /-- Every entry that the difference reads, at every `d ≥ 1` (the entries of `subTable`, and
-`0` beyond it), is an integer nearest to `-64 · log2 (1 - 2^(-d/64))`:
-`step^(-2U - 1) ≤ (1 - step^(-d))^2 ≤ step^(-2U + 1)` for `U = subTable.getD d 0`, with the
-negative powers multiplied out. -/
+`0` beyond it), satisfies `step^(-2U - 1) ≤ (1 - step^(-d))^2 ≤ step^(-2U + 1)` for
+`U = subTable.getD d 0`, with the negative powers multiplied out. Read in logarithms, `U` is an
+integer nearest to `-64 · log2 (1 - 2^(-d/64))`; that reading is not stated in Lean. -/
 theorem sub_cert (d : ℕ) (hd0 : 0 < d) :
     step ^ (2 * d) ≤ step ^ (2 * subTable.getD d 0 + 1) * (step ^ d - 1) ^ 2 ∧
       step ^ (2 * subTable.getD d 0) * (step ^ d - 1) ^ 2 ≤ step ^ (2 * d + 1) := by

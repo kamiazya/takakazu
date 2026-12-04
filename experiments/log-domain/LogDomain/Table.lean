@@ -5,15 +5,16 @@ import LogDomain.Defs
 
 `rootL / rootD ≤ 2^(1/64) ≤ rootH / rootD` (`root_enclosure`: the 64th powers enclose `2`),
 with `rootD = 2^96` and `rootH = rootL + 1`. Write `lo`, `hi` for the two rationals and `s`
-for `2^(1/64)`. An entry `T = addTable[d]` is the integer nearest to
-`64 · log2(1 + 2^(-d/64))` when `s^(2T - 1) ≤ (1 + s^(-d))^2 ≤ s^(2T + 1)`, which follows from
+for `2^(1/64)`. For an entry `T = addTable[d]`, the inequalities
+`s^(2T - 1) ≤ (1 + s^(-d))^2 ≤ s^(2T + 1)` (read in logarithms, not stated in Lean: `T` is an
+integer nearest to `64 · log2(1 + 2^(-d/64))`) follow from
 
 * `hi^(2T + 2d) ≤ lo · (lo^d + 1)^2` and
 * `(hi^d + 1)^2 ≤ lo^(2T + 1 + 2d)`;
 
-and an entry `U = subTable[d]` (`d ≥ 1`) is the integer nearest to
-`-64 · log2(1 - 2^(-d/64))` when `s^(-2U - 1) ≤ (1 - s^(-d))^2 ≤ s^(-2U + 1)`, which follows
-from
+and for an entry `U = subTable[d]` (`d ≥ 1`), the inequalities
+`s^(-2U - 1) ≤ (1 - s^(-d))^2 ≤ s^(-2U + 1)` (read in logarithms, not stated in Lean: `U` is an
+integer nearest to `-64 · log2(1 - 2^(-d/64))`) follow from
 
 * `hi^(2d) ≤ lo^(2U + 1) · (lo^d - 1)^2` and
 * `hi^(2U) · (hi^d - 1)^2 ≤ lo^(2d + 1)`.

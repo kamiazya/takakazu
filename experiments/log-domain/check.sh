@@ -115,6 +115,10 @@ for f in out/log_domain.rs out/log_domain.wesl out/vectors.txt out/manifest.json
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
 python3 "$tc" set "$rec" vectors.pairs "$(grep -c '^lns_mul ' out/vectors.txt)"
+# A lower bound written here, not taken from the generator: the 324 pairs of edge results and
+# 4000 pseudo-random pairs.
+[ "$(grep -c '^lns_mul ' out/vectors.txt)" -ge 4324 ] \
+  || { echo "out/vectors.txt: fewer than 4324 lines of lns_mul" >&2; exit 1; }
 [ "$(grep -c '^lns_div ' out/vectors.txt)" -eq "$(grep -c '^lns_mul ' out/vectors.txt)" ] \
   || { echo "out/vectors.txt: lns_mul and lns_div have different numbers of lines" >&2; exit 1; }
 [ "$(grep -c '^sum ' out/vectors.txt)" -eq "$(grep -c '^prod ' out/vectors.txt)" ] \
@@ -270,7 +274,7 @@ mutate mul-overflow lns_mul 'if 98303u32 < t {' 'if 98304u32 < t {'
 mutate mul-underflow lns_mul 'if t < 32769u32 {' 'if t < 32768u32 {'
 # lns_mul: the signs are combined by or.
 mutate mul-sign lns_mul '(a >> 16u32) ^ (b >> 16u32)' '(a >> 16u32) | (b >> 16u32)'
-# lns_mul: the bias removed from the sum of the fields is one too small.
+# lns_mul: the constant added to remove the bias from the sum of the fields is one larger.
 mutate mul-bias lns_mul 't.wrapping_add(4294934528u32)' 't.wrapping_add(4294934529u32)'
 # lns_mul: an exceptional first operand returns the second.
 mutate mul-exceptional lns_mul 'if 2147483647u32 < a { a }' 'if 2147483647u32 < a { b }'

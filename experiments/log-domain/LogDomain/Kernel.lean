@@ -14,8 +14,10 @@ A result is held in one `u32` word (`Res.toWord`):
   (division by zero), the only encodings with bit 31 set.
 
 `Res.ofWord` reads a word back, and `ofWord_toWord` proves that it returns the encoded result,
-so the encoding is injective on valid results (`toWord_injective`). Other words (bits 17 to 30
-set, or a sign with a zero exponent field) encode nothing.
+so the encoding is injective on valid results (`toWord_injective`). Other words encode
+nothing: bits 17 to 30 set, a sign with a zero exponent field, or bit 31 set in a word other
+than the three reports (`0x80000003`, `0x80010000`). The programs do not reject them, and
+return a word with bit 31 set unchanged, as they return a report.
 
 `lns_mul` and `lns_div` are programs of the IR over two words. An exceptional operand is
 returned as it is, the first operand's first (`Res.bind₂`). Otherwise the exponent fields are

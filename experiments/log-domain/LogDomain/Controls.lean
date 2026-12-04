@@ -46,8 +46,9 @@ theorem add_controls :
   decide
 
 /-- A term 482 or more steps below the running sum is absorbed (`addTable[482] = 0`,
-`addTable[481] = 1`): `1 + 2^(-482/64) = 1` in the model. So `1 + 2^(-8) - 1` is zero in the model, where the exact sum is `2^(-8)`: with
-operands of both signs the error of a sum is not bounded relative to the exact sum. -/
+`addTable[481] = 1`): `1 + 2^(-482/64) = 1` in the model. So `1 + 2^(-8) - 1` is zero in the
+model, where the exact sum is `2^(-8)`: with operands of both signs the error of a sum is not
+bounded relative to the exact sum. -/
 theorem absorption_controls :
     add (.nz false 0) (.nz false (-482)) = .ok (.nz false 0) ∧
       add (.nz false 0) (.nz false (-481)) = .ok (.nz false 1) ∧
