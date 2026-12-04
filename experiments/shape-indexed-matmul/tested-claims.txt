@@ -1,0 +1,33 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`, with rustc {rustc} on {host}
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	on {python.count} products, {python.mismatches} mismatches
+reference_matches_python	{python.controls} added lines with a wrong product
+const_generic_matches_model	compiled with rustc {rustc} on {host}
+const_generic_matches_model	equals the model on the {cpu.product} products of `generate vectors` ({cpu.product.mismatches} mismatches)
+const_generic_matches_model	on the {cpu.identity} matrices of those vectors ({cpu.identity.mismatches} mismatches)
+lowered_rust_matches_model	compiled with rustc {rustc} on {host}
+lowered_rust_matches_model	matmul_2x3_3x2 on its {cpu.lowered.2x3} vectors ({cpu.lowered.2x3.mismatches} mismatches)
+lowered_rust_matches_model	matmul_3x3_3x3 on its {cpu.lowered.3x3} vectors ({cpu.lowered.3x3.mismatches} mismatches)
+cpu_mutants	compiled with rustc {rustc} on {host}
+cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
+rust_mismatch_rejected	rustc {rustc} on {host}
+rust_mismatch_rejected	is rejected (error codes: {rust.mismatch.codes}; mismatched types
+rust_mismatch_rejected	(--emit=metadata, error codes: {rust.mismatch.metadata.codes})
+rust_shape_arithmetic	rustc {rustc} on {host}
+rust_shape_arithmetic	(flat storage, error codes: {rust.flat.codes})
+rust_shape_arithmetic	(computed shape, error codes: {rust.concat.codes})
+rust_shape_arithmetic	(feature attribute, error codes: {rust.flat_feature.codes})
+rust_shape_arithmetic	(--emit=metadata exits with {rust.concat_assert_bad.metadata.exit})
+rust_shape_arithmetic	(inline const assertion, error codes: {rust.concat_assert_bad.codes})
+wgsl_shape_generic	naga --input-kind wgsl (naga-cli {naga-cli})
+wgsl_shape_generic	found "<"; naga exits with {wgsl.generic_fn.exit})
+wgsl_shape_generic	passed into functions; naga exits with {wgsl.runtime_array.exit})
+wgsl_shape_generic	is accepted (naga exits with {wgsl.override_array.exit})
+wgsl_shape_generic	is rejected by its own parser (naga exits with {wgsl.override_array.output.exit})
+generator_refuses_mismatch	prints nothing for 2×3 · 2×2 (exit code {generator.mismatch.exit})
+generator_refuses_mismatch	for 2×3 · 3×2 (exit code {generator.matched.exit})
+lean_mismatch_rejected	lake env lean (Lean {lean}) on negative/MismatchedProduct.lean
+lean_mismatch_rejected	the file fails with exactly {negative.lean.errors} error,

@@ -1,0 +1,14 @@
+name = "shape-indexed-matmul"
+defaultTargets = ["ShapeIndexedMatmul", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "ShapeIndexedMatmul"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
