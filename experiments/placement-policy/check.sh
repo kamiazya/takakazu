@@ -157,21 +157,9 @@ mkdir -p "$generated"
 } > "$generated/Axioms.lean"
 axioms=$(cd "$governance" && ulimit -v "$mem_kib" && lake env lean .lake/placement-policy/Axioms.lean)
 echo "$axioms" | tee out/axioms.txt
-reported=$(grep -c "^'Governance\." <<<"$axioms" || true)
-expected=$(wc -w <<<"$theorems")
-if [ "$reported" -ne "$expected" ]; then
-  echo "expected the axioms of $expected theorems, got $reported" >&2
-  exit 1
-fi
-# Every axiom used is one of Lean's three standard axioms: no sorry, no Lean.ofReduceBool
-# (native evaluation), and no axiom of our own.
-others=$(grep -oE '\[[^]]*\]' <<<"$axioms" | tr -d '[]' | tr ',' '\n' | tr -d ' ' \
-  | grep -vxE 'propext|Classical\.choice|Quot\.sound|' || true)
-if [ -n "$others" ]; then
-  echo "theorems depend on axioms other than propext, Classical.choice and Quot.sound:" >&2
-  sort -u <<<"$others" >&2
-  exit 1
-fi
+# One report for each theorem, and every axiom used is one of Lean's three standard axioms:
+# no sorry, no Lean.ofReduceBool (native evaluation), and no axiom of our own.
+python3 -I "$root/scripts/check-axioms.py" check --count "$(wc -w <<<"$theorems")" out/axioms.txt
 
 step "negative controls: policies the checker must reject"
 # A destination without requirements would make every request vacuously eligible; a

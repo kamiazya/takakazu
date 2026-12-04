@@ -75,25 +75,8 @@ lake build
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-if echo "$axioms" | grep -q sorryAx; then
-  echo "a theorem depends on sorryAx" >&2
-  exit 1
-fi
-allowed='propext|Classical.choice|Quot.sound|Lean.ofReduceBool'
-unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
-if [ -n "$unexpected" ]; then
-  echo "unexpected axioms: $unexpected" >&2
-  exit 1
-fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 22 ]; then
-  echo "expected axiom reports for 22 theorems" >&2
-  exit 1
-fi
 # No proof of this experiment uses bv_decide, so no theorem may trust the compiler.
-if echo "$axioms" | grep -q 'Lean.ofReduceBool'; then
-  echo "a theorem depends on Lean.ofReduceBool" >&2
-  exit 1
-fi
+python3 -I ../../scripts/check-axioms.py check --count 22 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 mkdir -p out

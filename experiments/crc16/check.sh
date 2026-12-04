@@ -74,28 +74,14 @@ lake build
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-if echo "$axioms" | grep -q sorryAx; then
-  echo "a theorem depends on sorryAx" >&2
-  exit 1
-fi
-allowed='propext|Classical.choice|Quot.sound|Lean.ofReduceBool'
-unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
-if [ -n "$unexpected" ]; then
-  echo "unexpected axioms: $unexpected" >&2
-  exit 1
-fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 14 ]; then
-  echo "expected axiom reports for 14 theorems" >&2
-  exit 1
-fi
 # Only the bv_decide proofs (stepU32_eq, bytes_eq) and the theorems built on them may trust
 # the compiler (Lean.ofReduceBool); the lowering theorems must not.
-if echo "$axioms" | grep -v -e "^'Crc16.stepU32_eq'" -e "^'Crc16.bytes_eq'" \
-  -e "^'Crc16.crcProgram_eval'" -e "^'Crc16.crcRust_eval'" -e "^'Crc16.crcWgsl_eval'" \
-  | grep -q 'Lean.ofReduceBool'; then
-  echo "a theorem other than the CRC equivalence depends on Lean.ofReduceBool" >&2
-  exit 1
-fi
+python3 -I ../../scripts/check-axioms.py check --count 14 \
+  --native Crc16.stepU32_eq \
+  --native Crc16.bytes_eq \
+  --native Crc16.crcProgram_eval \
+  --native Crc16.crcRust_eval \
+  --native Crc16.crcWgsl_eval <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 mkdir -p out

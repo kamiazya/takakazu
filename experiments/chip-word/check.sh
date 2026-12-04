@@ -74,28 +74,13 @@ lake build
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-if echo "$axioms" | grep -q sorryAx; then
-  echo "a theorem depends on sorryAx" >&2
-  exit 1
-fi
-allowed='propext|Classical.choice|Quot.sound|Lean.ofReduceBool'
-unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
-if [ -n "$unexpected" ]; then
-  echo "unexpected axioms: $unexpected" >&2
-  exit 1
-fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 24 ]; then
-  echo "expected axiom reports for 24 theorems" >&2
-  exit 1
-fi
 # Only the bv_decide proof (wAcc_eq_chips) and the theorems built on it may trust the
 # compiler (Lean.ofReduceBool); the lowering theorems and the state theorems must not.
-if echo "$axioms" | grep -v -e "^'ChipWord.wAcc_eq_chips'" -e "^'ChipWord.chipWordProgram_eval'" \
-  -e "^'ChipWord.chipWordRust_eval'" -e "^'ChipWord.chipWordWgsl_eval'" \
-  | grep -q 'Lean.ofReduceBool'; then
-  echo "a theorem other than the chip-word equivalence depends on Lean.ofReduceBool" >&2
-  exit 1
-fi
+python3 -I ../../scripts/check-axioms.py check --count 24 \
+  --native ChipWord.wAcc_eq_chips \
+  --native ChipWord.chipWordProgram_eval \
+  --native ChipWord.chipWordRust_eval \
+  --native ChipWord.chipWordWgsl_eval <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 mkdir -p out
