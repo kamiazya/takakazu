@@ -95,7 +95,10 @@ unit_experiments = {u["experiment"] for u in units}
 for check in sorted((root / "experiments").glob("*/check.sh")):
     exp = check.parent.name
     if exp != "placement-policy" and exp not in unit_experiments:
-        fail(f"governance/units.json: no unit for the experiment {exp}")
+        fail(f"governance/units.json: no unit for the experiment {exp}, which has a check.sh: "
+             f'add {{"unit": "{exp}/package", "experiment": "{exp}", "destinations": [...], '
+             '"scope": "..."} to "units", with the destinations of docs/placement-policy.md '
+             "to assess it for (a proposal, not a decision)")
 for unit in ("binary32-real/rounding", "prefix-xor/reference"):
     verdict, _ = closure(root, unit, "shared-math")
     if (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evident-std", "evidentc"]):
