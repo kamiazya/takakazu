@@ -23,7 +23,8 @@ subtraction modulo 2³² (`subInst.expr_eval`, from `BitVec.sub_toAdd` and
 
 The law is separate evidence: a `LawfulInstance` is an `Instance` with proofs of associativity
 and of the right identity. `lawfulInstances` lists `xorLawful` and `addLawful`, and no
-`LawfulInstance` has the operation of `subInst` (`sub_not_lawful`). `program_blocked` is the
+`LawfulInstance` has the operation of `subInst` (`sub_not_lawful`). The generator reaches the
+Rust side through the names of these instances only (`lawfulInstances_names`). `program_blocked` is the
 law-dependent statement on the programs and takes a `LawfulInstance`: the second block run from
 the incoming state combined with the summary of the first block (the last word of the program
 from the identity) returns the states of the sequential scan over both blocks. For `subInst`
@@ -159,6 +160,10 @@ def instances : List Instance := [xorInst, addInst, subInst]
 
 /-- The instances with the laws: the only ones the generator marks as lawful in Rust. -/
 def lawfulInstances : List LawfulInstance := [xorLawful, addLawful]
+
+/-- The names of the lawful instances, which are all that the generator uses to choose the
+Rust type that it marks as lawful: `xor` and `wrapping_add`. -/
+theorem lawfulInstances_names : lawfulInstances.map (·.name) = ["xor", "wrapping_add"] := rfl
 
 /-- No lawful instance has the operation of the control. -/
 theorem sub_not_lawful : ¬ ∃ L : LawfulInstance, L.op = subInst.op := fun ⟨L, h⟩ =>

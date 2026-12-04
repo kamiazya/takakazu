@@ -24,10 +24,10 @@
 # without warnings; controls/plain_bound.rs, a non-lawful implementation of the plain trait and
 # a blocked scan bounded by it, compiles, and its blocked scan differs from its sequential scan
 # with the values of the Lean theorems; three files of negative/ must each fail to compile with
-# exactly the error code named, and the call that is rejected for the non-lawful type must
+# exactly one error, of the code named, at the pinned line and column, and the call that is rejected for the non-lawful type must
 # compile for a lawful one; the emitted and the generic Rust against the vectors and against
-# each other on pseudo-random inputs (vectors_cpu.rs); six mutated copies, three of the emitted
-# Rust and three of the generic Rust, which must each make vectors_cpu.rs fail on the report
+# each other on pseudo-random inputs (vectors_cpu.rs); eight mutated copies, three of the emitted
+# Rust and five of the generic Rust, which must each make vectors_cpu.rs fail on the report
 # lines of what was mutated only; and the instructions of the optimized LLVM IR of the generic
 # and of the emitted functions (count_ops.py; a difference is recorded, not failed, and a copy
 # without one instruction must be reported as different).
@@ -123,7 +123,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 46 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 47 <<<"$axioms"
 
 step "code generation (rust, wesl, lawful-impls, vectors, manifest)"
 lake exe generate rust > out/monoid_scan.rs
@@ -229,24 +229,26 @@ bash "$checker" wgsl out/monoid_scan.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "naga rejects a WGSL function with a type parameter and one with a parameter of a function type"
-# reject_wgsl FILE MESSAGE: naga must fail on FILE with the parse error MESSAGE.
+# reject_wgsl FILE MESSAGE PLACE: naga must fail on FILE with one error, the parse error
+# MESSAGE, reported at PLACE (line:column), the place of the generic form.
 rejected=0
 reject_wgsl() {
-  local file="$1" message="$2" log="out/$(basename "$1").log" code
+  local file="$1" message="$2" place="$3" log="out/$(basename "$1").log" code
   set +e
   naga --input-kind wgsl "$file" > "$log" 2>&1
   code=$?
   set -e
-  if [ "$code" -eq 0 ] || ! grep -qF "$message" "$log"; then
+  if [ "$code" -eq 0 ] || ! grep -qF "$message" "$log" || ! grep -qF "─ $file:$place" "$log" \
+    || [ "$(grep -c '^error' "$log")" -ne 1 ]; then
     cat "$log" >&2
-    echo "naga did not reject $file with: $message (exit code $code)" >&2
+    echo "naga did not reject $file with one error at $place: $message (exit code $code)" >&2
     exit 1
   fi
   rejected=$((rejected + 1))
-  echo "$file rejected by naga: $message"
+  echo "$file rejected by naga at $place: $message"
 }
-reject_wgsl negative/generic_fn.wgsl 'error: expected `(`, found "<"'
-reject_wgsl negative/fn_param.wgsl 'error: expected `,`, found "("'
+reject_wgsl negative/generic_fn.wgsl 'error: expected `(`, found "<"' 4:9
+reject_wgsl negative/fn_param.wgsl 'error: expected `,`, found "("' 7:16
 python3 "$tc" set "$rec" wgsl.rejected "$rejected"
 
 step "rustc compiles the hand-written generic Rust with the generated lawful implementations"
@@ -270,28 +272,31 @@ for expected in \
 done
 
 step "restricted API: rustc rejects a call with a non-lawful type and two implementations from outside the crate"
-# reject_rust KEY FILE CODE: rustc must fail on FILE, with errors of the code CODE and of no
-# other code. The code is recorded for the tested claims.
+# reject_rust KEY FILE CODE PLACE: rustc must fail on FILE with exactly one error (`aborting due
+# to 1 previous error`), of the code CODE, reported at PLACE (line:column) of FILE. The code is recorded for the tested claims.
 reject_rust() {
-  local key="$1" file="$2" want="$3" log="out/reject-$1.log" code codes
+  local key="$1" file="$2" want="$3" place="$4" log="out/reject-$1.log" code codes
   set +e
   rustc --edition=2021 -Dwarnings "$file" --extern monoid_generic="$generic" -o "out/reject-$key" > "$log" 2>&1
   code=$?
   set -e
   codes=$(grep -o '^error\[E[0-9]*\]' "$log" | sort -u | tr -d '\n' || true)
-  if [ "$code" -eq 0 ] || [ "$codes" != "error[$want]" ]; then
+  if [ "$code" -eq 0 ] || [ "$codes" != "error[$want]" ] \
+    || ! grep -qxF 'error: aborting due to 1 previous error' "$log" \
+    || [ "$(grep -c '^error' "$log")" -ne 2 ] \
+    || ! grep -qE "^ *--> $file:$place\$" "$log"; then
     cat "$log" >&2
-    echo "$file was not rejected with $want only (exit code $code, error codes: ${codes:-none})" >&2
+    echo "$file was not rejected with one error, $want at $place (exit code $code, error codes: ${codes:-none})" >&2
     exit 1
   fi
   python3 "$tc" set "$rec" "reject.$key" "$want"
-  echo "$file rejected by rustc: $want"
+  echo "$file rejected by rustc: $want at $place"
 }
-reject_rust call negative/call_nonlawful.rs E0277
+reject_rust call negative/call_nonlawful.rs E0277 6:40
 grep -qF 'the trait bound `WrappingSub: LawfulMonoid` is not satisfied' out/reject-call.log || { echo "negative/call_nonlawful.rs: not the missing bound LawfulMonoid" >&2; exit 1; }
-reject_rust impl negative/impl_lawful_outside.rs E0277
+reject_rust impl negative/impl_lawful_outside.rs E0277 15:23
 grep -qF 'the trait bound `LocalSub: monoid_generic::sealed::Sealed` is not satisfied' out/reject-impl.log || { echo "negative/impl_lawful_outside.rs: not the missing sealed supertrait" >&2; exit 1; }
-reject_rust sealed negative/impl_sealed_outside.rs E0603
+reject_rust sealed negative/impl_sealed_outside.rs E0603 15:22
 grep -qF 'module `sealed` is private' out/reject-sealed.log || { echo "negative/impl_sealed_outside.rs: not the private module" >&2; exit 1; }
 # The rejected call compiles and runs with a lawful type in place of the non-lawful one.
 sed 's/WrappingSub/WrappingAdd/g' negative/call_nonlawful.rs > out/call_lawful.rs
@@ -309,7 +314,7 @@ python3 "$tc" grab "$rec" cpu.blocks.mismatched out/vectors_cpu.log '^generic ag
 python3 "$tc" grab "$rec" cpu.slices out/vectors_cpu.log '^generic blocked against generic sequential: ([0-9]+) slices for each of 2 lawful instances, [0-9]+ mismatched$'
 python3 "$tc" grab "$rec" cpu.slices.mismatched out/vectors_cpu.log '^generic blocked against generic sequential: [0-9]+ slices for each of 2 lawful instances, ([0-9]+) mismatched$'
 
-step "negative control: six mutated copies, three of the emitted Rust and three of the generic Rust, fail vectors_cpu.rs on the lines of what was mutated only"
+step "negative control: eight mutated copies, three of the emitted Rust and five of the generic Rust, fail vectors_cpu.rs on the lines of what was mutated only"
 # mutate NAME (emitted|generic) FROM TO LINE...: a copy of the emitted Rust, or of the generic
 # Rust, with the fixed text FROM, which must occur exactly once in the file, replaced by TO; it
 # must compile and make vectors_cpu exit with 1, with mismatches on the vectors of exactly the
@@ -364,7 +369,12 @@ mutate generic-sub-op generic 'a.wrapping_sub(b)' 'b.wrapping_sub(a)' 'generic w
 # Generic: the incoming state of a block is the summary of the block before it alone. Only
 # scan_blocked changes, which the two lawful instances call.
 mutate generic-blocked-incoming generic 'state = M::op(state, m);' 'state = m;' 'generic xor' 'generic wrapping_add'
-[ "$mutants" -eq 6 ] || { echo "expected 6 mutants, ran $mutants" >&2; exit 1; }
+# Generic: the operation of WrappingAdd adds one more.
+mutate generic-add-op generic 'a.wrapping_add(b)' 'a.wrapping_add(b).wrapping_add(1)' 'generic wrapping_add'
+# Generic: the constant IDENTITY of Xor is 1. Only the summaries of scan_blocked start from it.
+mutate generic-xor-identity generic $'impl Monoid for Xor {\n    type T = u32;\n    const IDENTITY: u32 = 0;' \
+  $'impl Monoid for Xor {\n    type T = u32;\n    const IDENTITY: u32 = 1;' 'generic xor'
+[ "$mutants" -eq 8 ] || { echo "expected 8 mutants, ran $mutants" >&2; exit 1; }
 python3 "$tc" set "$rec" mutants.count "$mutants"
 
 step "instructions of the optimized LLVM IR: the generic scan at each instance and the emitted functions (count_ops.py)"

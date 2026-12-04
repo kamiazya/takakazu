@@ -24,6 +24,7 @@ import MonoidScan
 #print axioms MonoidScan.scanProgram_summary
 #print axioms MonoidScan.program_blocked
 #print axioms MonoidScan.sub_not_lawful
+#print axioms MonoidScan.lawfulInstances_names
 #print axioms MonoidScan.xor_checked
 #print axioms MonoidScan.add_checked
 #print axioms MonoidScan.sub_checked
