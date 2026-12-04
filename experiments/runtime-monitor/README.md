@@ -75,7 +75,7 @@ Each outcome is reported exactly under the stated condition (`observe_success_if
 | `unsupported` | no monitor was generated for the contract |
 | `unchecked` | a monitor was generated, and the policy did not ask for the call or the arguments are not those of the signature |
 
-- **The generator refuses and does not weaken.** A contract outside the fragment, or one that reads a name outside the signature, gets no monitor (`monitor?_none_of_unsupported`), no monitored kernel and no enforced kernel (`monitored?_none_of_unsupported`, `enforced?_none_of_unsupported`), and every call under it is `unsupported` under every policy (`observe_unsupported`). The binary32 form of `near` is the fixed instance (`nearF32_unsupported`).
+- **The generator refuses and does not weaken.** A contract outside the fragment gets no monitor (`monitor?_none_of_unsupported`), no monitored kernel and no enforced kernel (`monitored?_none_of_unsupported`, `enforced?_none_of_unsupported`). A contract that reads a name outside the signature gets no monitor (`monitor?_none_of_unsupported`), and one that reads a name that is neither the output nor a parameter gets no monitored kernel and no enforced kernel (`monitored?_none_of_outside_name`, `enforced?_none_of_outside_name`). Every call of a stand-alone monitor under a contract of either kind is `unsupported` under every policy (`observe_unsupported`). The binary32 form of `near` is the fixed instance (`nearF32_unsupported`).
 - **Refused inside the fragment.** The IR check can reject the expression of a contract of the fragment: `0 ≤ y` gets no monitor, because its comparison `y < 0` is always false and the check rejects such a comparison (`trivial_refused`). That outcome is `unsupported` too. Which contracts are rejected this way is not characterised.
 - **Why the binary32 tolerance is outside.** With `x = 1 + 2^-23`, `y = -2^-26` and `tol = x`, the exact difference exceeds the tolerance and the rounded binary32 difference has the bits of `tol` (`naive_f32_check_disagrees`): the check a target would run, `abs(x - y) <= tol`, reports a success that the modeled predicate denies.
 - **Not checked is not success.** With the policy off, the outcome is `unchecked` for every contract with a monitor and every arguments (`observe_off`, `judge_off`); on `(1, 3, 2)`, where `between` holds, it is `unchecked` with the policy off and `success` with it on (`off_not_success`).
@@ -103,7 +103,7 @@ Sampling guarantees nothing about a call that it does not check. Of the four cal
 - **Successes on some inputs are not that.** `between` succeeds on each of the 16 inputs of `samples` (`samples_all_success`) and is violated on `(0xFFFFFFFF, 3)`, which is not among them (`unsampled_violation`); so `between` is not sound for `midpoint` (`between_not_sound`).
 - **What holds of every input is a theorem.** `midpoint` satisfies `between` if and only if `a + b < 2^32` (`midpoint_between_iff`). That is a proof with a condition. The 16 successes are sampled observations. This experiment makes no statistical inference from them.
 - **A success may be vacuous.** On `(0, 100, 50)` `near` succeeds because its precondition fails, while its postcondition fails too (`near_vacuous_success`).
-- **A finding has no universal form.** `finding` returns a refutation if and only if some record bound to the contract and the context is a violation (`finding_refuted_iff`, `finding_refuted`), and otherwise the number of bound successes (`finding_observed`). The type `Finding` has no constructor for "holds on inputs that were not observed" (claim `finding_has_no_universal_form`, assumed: read from the definition).
+- **A finding has no universal form.** `finding` returns a refutation if and only if some record bound to the contract and the context is a violation (`finding_refuted_iff`, `finding_refuted`), and otherwise, with no bound violation, the number of bound successes and the number of bound records that are `unchecked` or `unsupported` (`finding_observed`). The type `Finding` has no constructor for "holds on inputs that were not observed" (claim `finding_has_no_universal_form`, assumed: read from the definition).
 
 ## Binding observations to an artifact and a context
 
@@ -115,7 +115,7 @@ On the CPU, `monitor_cpu.rs observe` repeats the runs that the generator lists (
 |---|---|
 | `artifact`, the SHA-256 of the emitted Rust file | verified: `check.sh` compares the hash that the generator states (`Evidentc.Sha256`) with `sha256sum` of the file, and `check_observations.py` recomputes it with `hashlib` and compares it with every record; a record with the hash of a changed file is rejected |
 | that the adapter ran code compiled from that file | by construction of `check.sh`, which hashes the file, compiles it and passes the hash; the binary does not hash its own code (claim `context_strings_recorded`, assumed) |
-| `toolchain`, `target` | recorded: the version `rustc` reports and what `uname` reports, compared only with the same strings |
+| `toolchain`, `target` | recorded: the version `rustc` reports and what `uname` reports. `check_observations.py` compares them only with the same strings that `check.sh` gathered, and rejects a record with another toolchain or another target |
 | `policy`, `call`, the inputs, the output, the outcome | tested: equal to the Lean model's and to an independent computation in Python |
 
 ## Overhead
@@ -139,14 +139,14 @@ These are counts, not times: no benchmark was run (claim `overhead_time`, unknow
 
 ## Theorems
 
-All in `RuntimeMonitor/`; `lake env lean Axioms.lean` lists 66 names, those of this package and the six theorems of `experiments/overflow-policy` that its proofs rely on, and `check.sh` accepts the 66 reports only if none depends on an axiom outside `propext`, `Classical.choice` and `Quot.sound` (so none on `Lean.ofReduceBool`).
+All in `RuntimeMonitor/`; `lake env lean Axioms.lean` lists 68 names, those of this package and the six theorems of `experiments/overflow-policy` that its proofs rely on, and `check.sh` accepts the 68 reports only if none depends on an axiom outside `propext`, `Classical.choice` and `Quot.sound` (so none on `Lean.ofReduceBool`).
 
 | Theorem | Statement |
 |---|---|
 | `Atom.within_iff_natAbs`, `Contract.imp_holds` | the tolerance atom is the absolute difference of natural numbers; `imp p q` holds if and only if `p` implies `q` |
 | `Contract.toExpr?_isSome`, `Contract.toExpr?_eval` | a verdict expression exists exactly for the fragment; its value is `1` where the contract holds and `0` where it does not, in every IR environment that agrees with the named words |
 | `monitor?_eval`, `monitor?_success_iff`, `monitor?_violation_iff`, `monitor?_eval_arity`, `monitor?_targets` | agreement of a generated monitor, in the IR and in the Rust and WGSL ASTs; no value on a list of another length |
-| `monitor?_none_of_unsupported`, `monitored?_none_of_unsupported`, `enforced?_none_of_unsupported` | no program for a contract outside the fragment |
+| `monitor?_none_of_unsupported`, `monitored?_none_of_unsupported`, `enforced?_none_of_unsupported`, `monitored?_none_of_outside_name`, `enforced?_none_of_outside_name` | no program for a contract outside the fragment, or for one that reads a name it was not given |
 | `monitored?_eval`, `enforced?_eval`, `enforced?_checkedWords` | the words of the monitored and of the enforced kernel |
 | `judge_success_iff`, `judge_violation_iff`, `judge_unsupported_iff`, `judge_unchecked_iff`, `judge_off`, `Outcome.code_injective` | each outcome exactly, for any kind of monitor; the four codes are distinct |
 | `observe_success_iff`, `observe_violation_iff`, `observe_unsupported_iff`, `observe_unchecked_iff`, `observe_off`, `observe_unsupported` | the same for a generated monitor |
@@ -167,11 +167,11 @@ Decided by the kernel (`decide` or `decide +kernel`), each with the values it ev
 `check.sh` adds controls on the tests, each of which must fail at the planted place:
 
 - five vectors with a wrong result (the weaker bound's verdict on `(0xFFFFFFFF, 3, 1)`, the mutated tolerance's verdict on `(100, 100, 117)`, a verdict `1` of the inline monitor on `(0xFFFFFFFF, 3)`, an enforced result that keeps the kernel's value there, and a midpoint without the wrap) must each fail `check_vectors.py` with exactly one mismatch, at the added line;
-- five records (a `success` for a call that the policy `off` did not check, a `success` for the violating call, a `success` for the unsupported contract, a `violation` where the contract holds, and a record with the hash of a changed artifact) must each fail `check_observations.py` with exactly one mismatch, at the added line;
+- nine records (a `success` for a call that the policy `off` did not check, a `success` for the violating call, a `success` for the unsupported contract, a `violation` where the contract holds, a record with the hash of a changed artifact, one with the toolchain `rustc-0.0.0`, one with the target `none-None`, one whose call number is `1` at the start of its run, and one with the output `3` for `(1, 3)`, whose midpoint is `2`) must each fail `check_observations.py` with exactly one mismatch, at the added line and for the planted reason;
 - five mutated copies of the emitted Rust (`monitor_between` without the lower bound of its first clause, `monitor_near` with the tolerance `17`, `monitor_near` with the precondition bound `33`, `midpoint_monitored` without the shift, `midpoint_enforced` with the default `1`) must each fail `monitor_cpu.rs` on the vectors of the changed function only;
 - the committed cost with one count changed must fail the cost check, and the manifest with one count changed must fail the verification of the tested claims.
 
-No mutant is claimed to be undetectable, and no mutant other than these five was run.
+No mutant of the emitted Rust is claimed to be undetectable, and no mutant other than these five was run. The adapter `monitor_cpu.rs` was not mutated. Three mutants of it are predicted to survive every check here; these are predictions from reading the code and the runs, not runs: removing `every != 0 &&` from `checks` (no run has the policy `every:0`; with it the mutant would divide by zero); changing the branch of `observe_call` that makes a call of `near` that was not checked `unchecked` (no run has `near` under `off` or under sampling); and changing the `_ =>` branch of `verdict` (the generated monitors return only `0` or `1`, by `monitor?_eval`, so no run reaches it).
 
 ## Claims
 
@@ -200,6 +200,7 @@ The vectors are: for `midpoint`, `midpoint_monitored` and `midpoint_enforced`, e
 - **Which contracts of the fragment are refused is not characterised.** The IR check rejects some expressions (`trivial_refused` is one instance). A refused contract is `unsupported`, never weakened; no theorem says which contracts those are.
 - **The inline monitor covers a kernel of one expression.** `monitored?_eval` and `enforced?_eval` are about a kernel that is one expression of its parameters with one output. Kernels with statements, loops, arrays or several outputs are not covered.
 - **`Outcome`, `Policy` and `finding` are home-made models.** Their theorems state each outcome and each finding exactly; that an adapter implements them is tested for the CPU adapter on 33 calls, and not proven. `check_observations.py` groups records by run; `finding` takes a list. The two are not proven equal.
+- **The core is not free of the IR in its import closure.** `check.sh` examines direct imports only. `Outcome.lean` imports nothing and `Record.lean` imports `Outcome.lean` only, so those two depend on Lean core alone. `Contract.lean` imports `RefinedValues.Erase`, which reaches `Conversions` and through it `OverflowPolicy.Policy` and the IR of the evidentc library; no definition of `Contract.lean` uses the IR, and no check establishes that.
 - **The context is recorded, not attested.** See the table above. Nothing ties a record to the binary that produced it beyond the script that ran both.
 - **No trap.** Enforcement by a panic or a trap on a target is not generated or modelled for the IR; in the reused model of `experiments/refined-values` a check stops.
 - **No time, no resource bound.** The overhead is a static count. The monitor has no loop and no allocation; nothing bounds the number of records an adapter writes, and exhaustion of memory or storage by records is not treated.

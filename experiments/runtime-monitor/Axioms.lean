@@ -11,6 +11,8 @@ import RuntimeMonitor
 #print axioms RuntimeMonitor.monitor?_none_of_unsupported
 #print axioms RuntimeMonitor.monitored?_none_of_unsupported
 #print axioms RuntimeMonitor.enforced?_none_of_unsupported
+#print axioms RuntimeMonitor.monitored?_none_of_outside_name
+#print axioms RuntimeMonitor.enforced?_none_of_outside_name
 #print axioms RuntimeMonitor.monitored?_eval
 #print axioms RuntimeMonitor.enforced?_eval
 #print axioms RuntimeMonitor.enforced?_checkedWords

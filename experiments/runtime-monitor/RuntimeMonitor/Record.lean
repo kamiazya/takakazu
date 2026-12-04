@@ -96,13 +96,15 @@ theorem finding_refuted_iff :
 records that observed nothing. -/
 theorem finding_observed {s u : Nat} (h : finding expected id os = .observed s u) :
     s = ((os.filter (·.bound expected id)).filter (·.outcome == .success)).length ∧
+      u = ((os.filter (·.bound expected id)).filter
+        (fun o => o.outcome == .unchecked || o.outcome == .unsupported)).length ∧
       ∀ o ∈ os, o.bound expected id = true → o.outcome ≠ .violation := by
   simp only [finding] at h
   split at h
   · cases h
   · next hn =>
     cases h
-    refine ⟨List.countP_eq_length_filter, fun o hm hb hv => ?_⟩
+    refine ⟨List.countP_eq_length_filter, List.countP_eq_length_filter, fun o hm hb hv => ?_⟩
     have := List.find?_eq_none.1 hn o (List.mem_filter.2 ⟨hm, hb⟩)
     simp [hv] at this
 

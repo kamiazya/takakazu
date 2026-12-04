@@ -26,7 +26,9 @@ the proved lowerings of the library give the Rust and WGSL functions:
   the second word.
 
 A contract outside the fragment gets no program (`monitor?_none_of_unsupported`,
-`monitored?_none_of_unsupported`, `enforced?_none_of_unsupported`): the generator refuses and
+`monitored?_none_of_unsupported`, `enforced?_none_of_unsupported`), and neither does one that
+reads a name it was not given (`monitor?_none_of_unsupported`, `monitored?_none_of_outside_name`,
+`enforced?_none_of_outside_name`): the generator refuses and
 does not emit a weaker check. A contract of the fragment may also be refused, when the IR check
 rejects its expression (`Kernel.lean` has fixed examples).
 
@@ -507,6 +509,28 @@ theorem enforced?_none_of_unsupported {params : List String} {out ok : String} {
     | none => rfl
     | some e => rw [hc] at this; cases this
   simp [enforced?, this]
+
+/-- No monitored kernel for a contract that reads a name that is neither the output nor a
+parameter. -/
+theorem monitored?_none_of_outside_name {params : List String} {out : String} {kernel : Expr}
+    {c : Contract} {x : String} (hx : x ∈ c.names) (ho : x ∉ out :: params) :
+    monitored? params out kernel c = none := by
+  cases h : monitored? params out kernel c with
+  | none => rfl
+  | some p =>
+    obtain ⟨-, -, -, hn, -, -⟩ := monitored?_spec h
+    exact absurd (hn x hx) ho
+
+/-- No enforced kernel for a contract that reads a name that is neither the output nor a
+parameter. -/
+theorem enforced?_none_of_outside_name {params : List String} {out ok : String} {kernel : Expr}
+    {c : Contract} {d : BitVec 32} {x : String} (hx : x ∈ c.names) (ho : x ∉ out :: params) :
+    enforced? params out ok kernel c d = none := by
+  cases h : enforced? params out ok kernel c d with
+  | none => rfl
+  | some p =>
+    obtain ⟨-, -, -, hn, -, -, -⟩ := enforced?_spec h
+    exact absurd (hn x hx) ho
 
 /-! ## Outcomes of a stand-alone monitor -/
 

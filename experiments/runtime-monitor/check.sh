@@ -9,7 +9,8 @@
 # evidentc, experiments/refined-values, experiments/overflow-policy and
 # experiments/contract-vacuity, no mathlib, every Lean process under a bound of 4 GiB of
 # virtual memory); no native_decide; the direct imports of the three files of the core
-# (Contract, Outcome, Record), which must not import the IR or a lowering; axioms of the
+# (Contract, Outcome, Record), which must not name the IR or a lowering (what they reach
+# through those imports is not examined); axioms of the
 # theorems (none may trust Lean.ofReduceBool), and every theorem that a proven claim of the
 # manifest names must be among them; code generation (rust, wesl, vectors, contracts, calls,
 # hashes, manifest; `generate vectors` fails unless every result of every program equals the
@@ -22,8 +23,8 @@
 # unmet); the emitted Rust against the vectors (monitor_cpu.rs vectors); the adapter's
 # observation records of the runs of `generate calls` (monitor_cpu.rs observe) against the
 # Lean model, and against the artifact's hash, the context and Python's int
-# (check_observations.py), with five planted records, which must each fail with exactly one
-# mismatch, at the added line; and five mutated copies of the emitted Rust, each of one
+# (check_observations.py), with nine planted records, which must each fail with exactly one
+# mismatch, at the added line and for the planted reason; and five mutated copies of the emitted Rust, each of one
 # function, which must each make monitor_cpu.rs fail on the vectors of that function only.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts, findings; out/tested-claims.json), by scripts/tested-claims.py verify with the rules
@@ -95,7 +96,7 @@ if grep -rn "native_decide" RuntimeMonitor RuntimeMonitor.lean Main.lean; then
   exit 1
 fi
 
-step "the core (Contract, Outcome, Record) imports no IR and no lowering"
+step "direct imports of the core (Contract, Outcome, Record): no IR and no lowering among them"
 # The direct imports of the three files. RefinedValues.Erase gives the properties of one word
 # and the environments; Evidentc.Target.Binary32 gives the binary32 values of the one atom
 # outside the fragment. What those modules import in turn is not examined.
@@ -107,7 +108,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 66 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 68 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, contracts, calls, hashes, manifest)"
 lake exe generate rust > out/runtime_monitor.rs
@@ -257,39 +258,52 @@ for run in sampled unsampled every4 always4 off near f32; do
   python3 "$tc" grab "$rec" "finding.$run" out/check_observations.log "^finding $run: (.*)\$"
 done
 
-step "negative control: check_observations.py rejects a success of a call that was not checked, a success of a violating call, a success of an unsupported contract, a violation where the contract holds and a record of another artifact"
-# One more record, each wrong in one way: a success recorded under the policy off; a success
-# recorded for the violating call (0xFFFFFFFF, 3); a success recorded for the contract without
-# a monitor; a violation recorded for (1, 3), where between holds; and a correct outcome with
-# the hash of out/other_artifact.rs. check_observations.py must exit with 1 and report exactly
-# one mismatch, at the number of the added line.
+step "negative control: check_observations.py rejects a success of a call that was not checked, a success of a violating call, a success of an unsupported contract, a violation where the contract holds, and a record of another artifact, toolchain or target, with a shifted call number or with a wrong output"
+# One more record, each wrong in one way, then `|` and the reason that check_observations.py
+# must give for it: a success recorded under the policy off; a success recorded for the
+# violating call (0xFFFFFFFF, 3); a success recorded for the contract without a monitor; a
+# violation recorded for (1, 3), where between holds; a correct outcome with the hash of
+# out/other_artifact.rs; with the toolchain rustc-0.0.0; with the target none-None; with the
+# call number 1 as the first call of its run; and with the output 3 for (1, 3), whose midpoint
+# is 2 (between holds of (1, 3, 3) too, so only the output is wrong).
+# check_observations.py must exit with 1 and report exactly one mismatch, at the number of the
+# added line, with that reason and no other.
 planted=$(($(wc -l < out/observations.txt) + 1))
 controls=0
-while IFS= read -r line; do
-  line=${line//@ARTIFACT@/$artifact}
-  line=${line//@OTHER@/$other}
-  line=${line//@CONTEXT@/toolchain=$toolchain target=$target}
+while IFS='|' read -r line reason; do
+  for v in line reason; do
+    t=${!v}
+    t=${t//@ARTIFACT@/$artifact}
+    t=${t//@OTHER@/$other}
+    t=${t//@TOOLCHAIN@/$toolchain}
+    t=${t//@TARGET@/$target}
+    printf -v "$v" '%s' "$t"
+  done
   { cat out/observations.txt; echo "$line"; } > out/observations_control.txt
   set +e
   python3 check_observations.py out/observations_control.txt out/runtime_monitor.rs "$toolchain" "$target" out/contracts.txt > out/check_observations_control.log 2>&1
   rc=$?
   set -e
   if [ "$rc" -ne 1 ] || ! grep -qE "^records compared with the artifact, the context and Python's int: [0-9]+, 1 mismatches\$" out/check_observations_control.log \
-    || ! grep -qF "line $planted: run control call 0: " out/check_observations_control.log; then
+    || ! grep -qxF "line $planted: run control $reason" out/check_observations_control.log; then
     cat out/check_observations_control.log >&2
-    echo "check_observations.py did not report exactly one mismatch, at line $planted (exit code $rc): $line" >&2
+    echo "check_observations.py did not report exactly one mismatch, at line $planted, as '$reason' (exit code $rc): $line" >&2
     exit 1
   fi
-  echo "check_observations.py: one mismatch at line $planted (exit code 1), as expected: $(grep -F "line $planted: " out/check_observations_control.log)"
+  echo "check_observations.py: one mismatch at line $planted (exit code 1), as expected: $reason"
   controls=$((controls + 1))
 done <<'LINES'
-run=control contract=between artifact=@ARTIFACT@ @CONTEXT@ policy=off call=0 a=1 b=3 y=2 outcome=success
-run=control contract=between artifact=@ARTIFACT@ @CONTEXT@ policy=always call=0 a=4294967295 b=3 y=1 outcome=success
-run=control contract=near_f32 artifact=@ARTIFACT@ @CONTEXT@ policy=always call=0 a=1 b=3 y=2 outcome=success
-run=control contract=between artifact=@ARTIFACT@ @CONTEXT@ policy=always call=0 a=1 b=3 y=2 outcome=violation
-run=control contract=between artifact=@OTHER@ @CONTEXT@ policy=always call=0 a=1 b=3 y=2 outcome=success
+run=control contract=between artifact=@ARTIFACT@ toolchain=@TOOLCHAIN@ target=@TARGET@ policy=off call=0 a=1 b=3 y=2 outcome=success|call 0: outcome success, Python unchecked
+run=control contract=between artifact=@ARTIFACT@ toolchain=@TOOLCHAIN@ target=@TARGET@ policy=always call=0 a=4294967295 b=3 y=1 outcome=success|call 0: outcome success, Python violation
+run=control contract=near_f32 artifact=@ARTIFACT@ toolchain=@TOOLCHAIN@ target=@TARGET@ policy=always call=0 a=1 b=3 y=2 outcome=success|call 0: outcome success, Python unsupported
+run=control contract=between artifact=@ARTIFACT@ toolchain=@TOOLCHAIN@ target=@TARGET@ policy=always call=0 a=1 b=3 y=2 outcome=violation|call 0: outcome violation, Python success
+run=control contract=between artifact=@OTHER@ toolchain=@TOOLCHAIN@ target=@TARGET@ policy=always call=0 a=1 b=3 y=2 outcome=success|call 0: artifact @OTHER@, the file has @ARTIFACT@
+run=control contract=between artifact=@ARTIFACT@ toolchain=rustc-0.0.0 target=@TARGET@ policy=always call=0 a=1 b=3 y=2 outcome=success|call 0: context rustc-0.0.0 @TARGET@, expected @TOOLCHAIN@ @TARGET@
+run=control contract=between artifact=@ARTIFACT@ toolchain=@TOOLCHAIN@ target=none-None policy=always call=0 a=1 b=3 y=2 outcome=success|call 0: context @TOOLCHAIN@ none-None, expected @TOOLCHAIN@ @TARGET@
+run=control contract=between artifact=@ARTIFACT@ toolchain=@TOOLCHAIN@ target=@TARGET@ policy=always call=1 a=1 b=3 y=2 outcome=success|call 1: call 1, expected 0
+run=control contract=between artifact=@ARTIFACT@ toolchain=@TOOLCHAIN@ target=@TARGET@ policy=always call=0 a=1 b=3 y=3 outcome=success|call 0: output 3, Python 2
 LINES
-[ "$controls" -eq 5 ] || { echo "expected 5 controls of the records, ran $controls" >&2; exit 1; }
+[ "$controls" -eq 9 ] || { echo "expected 9 controls of the records, ran $controls" >&2; exit 1; }
 python3 "$tc" set "$rec" obs.controls "$controls"
 
 step "negative control: five mutated copies of the emitted Rust, each of one function, fail monitor_cpu.rs on the vectors of that function only"
