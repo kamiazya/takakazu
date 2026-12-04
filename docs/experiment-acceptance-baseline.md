@@ -1,6 +1,6 @@
 # Experiment acceptance: baseline of the evaluator
 
-Run on 2026-12-04 at commit `8532280` (policy version 0.1.0, digest `sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9`), for hypotheses H4 and H4b of the [plan](experiment-acceptance-plan.md), with the evaluator and collector of [`acceptance/`](../acceptance/README.md). It is a dated record and is not updated as the repository changes.
+Run on 2026-12-04 at commit `8532280` (policy version 0.1.0, digest `sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9`), for hypotheses H4 and H4b of the [plan](experiment-acceptance-plan.md), with the evaluator and collector of [`acceptance/`](../acceptance/README.md). It is a dated record and is not updated as the repository changes. Everything above "Rerun under version 0.2.0" is the record of version 0.1.0; that section records the same baseline with the classifier and evaluator of version 0.2.0.
 
 ## Method
 
@@ -192,3 +192,17 @@ Refuted by argument, without a prototype: hosting the decision in the placement 
 - xoshiro128-state, X (X-protected): A-record: README.md has no heading for the question, the scope, the limitations
 
 Not decided (collector error or structural problem): none
+
+## Rerun under version 0.2.0
+
+Run on 2026-12-04, after version 0.2.0 of the policy allowed class N to insert module units of the new experiment beside its package unit (policy, section 9, "Versions").
+
+**Method.** The same command over the same sets, in a scratch clone, at a commit whose tree is that of `8532280` with the files of `acceptance/`, `scripts/classify-change.py`, its fixtures and replay labels, and `docs/experiment-acceptance-policy.md` replaced by those of version 0.2.0 (policy digest `sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234`); the lint and every experiment are those of `8532280`, so that the policy's change is the only difference. As a control, the same was done with the files of version 0.1.0: its output was byte for byte the output above. The scratch commits exist only in that clone.
+
+**Result.** Nothing is eligible, as before. The output differs from that of version 0.1.0 in these lines only:
+
+- Merged pull requests: classes `{'N': 18, 'X': 104}` (A-class met 18, unmet 104), instead of 15 and 107. The three that changed are 285, 303 and 304, from `X-units-many` to N, as in the [replay](experiment-acceptance-replay.md). Each keeps its other outcomes: 285 has A-run unmet (`E-axioms-own`) and A-record unmet, 303 and 304 have A-record unmet. Among the merged class N changes, 6 instead of 5 are unmet by today's lint.
+- Existing experiments: classes `{'N': 30, 'X': 23}` instead of 28 and 25. contract-shrinking and metamorphic-relations are N; the 23 that remain X are all `X-protected`. The table of the experiments of class N counts 30: A-resources met 29 and unmet 1, A-record unmet 30, every other requirement except A-class unknown 30.
+- Every other count, outcome and reason is unchanged. Gaps 1, 2, 3, 5 and 6 above are unchanged; gap 4 is now 23 of 53 experiments.
+
+**H4b, rerun.** `python3 -I acceptance/selftest.py` (x86_64 Linux, Lean 4.19.0, Python 3.13): the 50 fact controls pass as before; the repository controls are now 30, with a positive control (a new experiment with its package unit and a module unit) and a negative control (a new experiment with a module unit of the existing experiment, `X-units-mismatch`) added. The 26 negative ones are rejected with exactly what they expect. The 4 positive ones are not eligible through the collector, for the same reason as before, and become eligible only when the self-test sets the unknown facts met (13 for each new experiment, 4 for the registration). The conclusion on H4b above is unchanged.

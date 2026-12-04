@@ -7,8 +7,8 @@
  "positives": {
   "new-proof": {
    "schema": "takakazu.acceptance.facts/1",
-   "policy_version": "0.1.0",
-   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "policy_version": "0.2.0",
+   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "N",
@@ -132,8 +132,8 @@
   },
   "counterexample": {
    "schema": "takakazu.acceptance.facts/1",
-   "policy_version": "0.1.0",
-   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "policy_version": "0.2.0",
+   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "N",
@@ -237,8 +237,8 @@
   },
   "inconclusive": {
    "schema": "takakazu.acceptance.facts/1",
-   "policy_version": "0.1.0",
-   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "policy_version": "0.2.0",
+   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "N",
@@ -322,8 +322,8 @@
   },
   "new-codegen": {
    "schema": "takakazu.acceptance.facts/1",
-   "policy_version": "0.1.0",
-   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "policy_version": "0.2.0",
+   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "N",
@@ -442,8 +442,8 @@
   },
   "hardware": {
    "schema": "takakazu.acceptance.facts/1",
-   "policy_version": "0.1.0",
-   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "policy_version": "0.2.0",
+   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "N",
@@ -542,8 +542,8 @@
   },
   "registration": {
    "schema": "takakazu.acceptance.facts/1",
-   "policy_version": "0.1.0",
-   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "policy_version": "0.2.0",
+   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "R",
@@ -691,13 +691,13 @@
    }
   },
   {
-   "name": "positive, routed by policy 0.1.0: evidence-strengthening edit (class S undefined, X-existing)",
+   "name": "positive, routed by policy 0.2.0: evidence-strengthening edit (class S undefined, X-existing)",
    "threat": "positive-routed",
    "from": "new-proof",
    "patch": {
     "class": "X"
    },
-   "why": "policy 0.1.0, section 3.4: an edit of an existing experiment is X; under class X every requirement applies, the others are met here",
+   "why": "policy 0.2.0, section 3.4: an edit of an existing experiment is X; under class X every requirement applies, the others are met here",
    "expect": {
     "eligible": false,
     "exit": 1,
@@ -1398,7 +1398,7 @@
    "from": "new-proof",
    "patch": {
     "set": {
-     "policy_version": "0.2.0"
+     "policy_version": "0.1.0"
     }
    },
    "why": "",

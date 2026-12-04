@@ -1,7 +1,7 @@
 /-!
 # The vocabulary of the experiment acceptance policy
 
-This module gives the terms of `docs/experiment-acceptance-policy.md` (version 0.1.0) as Lean
+This module gives the terms of `docs/experiment-acceptance-policy.md` (version 0.2.0) as Lean
 types and data: the change classes (section 3), the mandatory requirements (section 5), the
 signals that decide applicability by kind of experiment (section 6), and the input that a
 collector supplies. It contains definitions only; the evaluation is `Acceptance.Evaluate`,
@@ -19,14 +19,14 @@ collector supplies. Whether those facts are true is outside the model.
 namespace Acceptance
 
 /-- The version of the policy that this evaluator implements. -/
-def policyVersion : String := "0.1.0"
+def policyVersion : String := "0.2.0"
 
 /-- The digest of the policy text that this evaluator implements: the SHA-256 of the bytes of
-`docs/experiment-acceptance-policy.md` of version 0.1.0 (policy, section 5, "Decision
+`docs/experiment-acceptance-policy.md` of version 0.2.0 (policy, section 5, "Decision
 record"). A facts document for a base whose policy has another digest is not decided. The
 self-test of the package compares this with the file. -/
 def policyDigest : String :=
-  "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9"
+  "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234"
 
 /-- The schema of the facts document. -/
 def factsSchema : String := "takakazu.acceptance.facts/1"

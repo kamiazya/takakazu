@@ -11,7 +11,8 @@ is the result). 1 on an error inside this script: it still prints the JSON objec
 X and the reason X-input. 2 on a usage error, with no JSON. A caller treats everything other
 than status 0 with a JSON object that it can parse as class X.
 
-  N  one new experiment, and its one unit in governance/units.json
+  N  one new experiment, and its units in governance/units.json: its package unit, and
+     units of sets of its modules
   R  one inserted unit in governance/units.json for an existing experiment, and nothing else
   S  an evidence-strengthening edit of one existing experiment: not defined in this version
      of the policy, so no rule gives it
@@ -58,7 +59,7 @@ import unicodedata
 from pathlib import Path
 
 SCHEMA = "takakazu.acceptance.class/1"
-POLICY_VERSION = "0.1.0"
+POLICY_VERSION = "0.2.0"
 POLICY_PATH = Path(__file__).resolve().parent.parent / "docs" / "experiment-acceptance-policy.md"
 FIXTURES_PATH = Path(__file__).resolve().parent / "classify-change-fixtures.json"
 
@@ -122,16 +123,18 @@ RULES = (
     ("X-units-schema", "X", "governance/units.json changed outside the list of units"),
     ("X-units-other-unit", "X", "an existing unit was changed, removed or reordered"),
     ("X-units-none", "X", "governance/units.json changed without a new unit"),
-    ("X-units-many", "X", "more than one unit was inserted"),
-    ("X-units-field", "X", "the inserted unit has a field that is not allowed"),
-    ("X-units-duplicate", "X", "the inserted unit has the name of an existing unit"),
-    ("X-units-protected", "X", "the inserted unit is of a protected experiment"),
+    ("X-units-many", "X", "more than one unit was inserted, and no new experiment"),
+    ("X-units-field", "X", "an inserted unit has a field that is not allowed"),
+    ("X-units-duplicate", "X", "an inserted unit has the name of an existing or another inserted unit"),
+    ("X-units-protected", "X", "an inserted unit is of a protected experiment"),
     ("X-units-unknown-experiment", "X", "the inserted unit is of no experiment"),
-    ("X-units-mismatch", "X", "the inserted unit is not the package unit of the new experiment"),
+    ("X-units-mismatch", "X", "the inserted units are not one package unit of the new experiment "
+     "and module units of it"),
     ("X-new-unregistered", "X", "the new experiment has no inserted unit"),
     ("X-new-incomplete", "X", "the new experiment lacks check.sh or README.md"),
     ("N-new-experiment", "N", "every changed path of experiments/ is added under one new experiment"),
-    ("N-registration", "N", "one inserted unit is the package unit of the new experiment"),
+    ("N-registration", "N", "the inserted units are the package unit of the new experiment and "
+     "module units of it"),
     ("R-registration", "R", "one inserted unit of an existing experiment, and no other change"),
 )
 RULE_ORDER = {rule: i for i, (rule, _, _) in enumerate(RULES)}
@@ -344,22 +347,26 @@ def classify(changes, base_experiments, base_registry, head_registry, required=N
     if len(new) > 1:
         fire("X-many-experiments", "new experiments: " + ", ".join(new))
 
-    inserted = None
+    inserted = None  # The inserted units, when the edit of the registry has the allowed shape.
     if (registry_change is not None and registry_change["status"] == "M"
             and registry_change["old_mode"] == registry_change["new_mode"]):
         inserted = registry_edit(base_registry, head_registry, fire)
     if inserted is not None:
-        experiment = inserted["experiment"]
-        if experiment in protected:
-            fire("X-units-protected", f"{inserted['unit']}: experiments/{experiment} "
-                 f"{protected[experiment]}", REGISTRY)
-        elif new:
-            if experiment not in new or "modules" in inserted:
-                fire("X-units-mismatch", f"{inserted['unit']} is not the package unit of "
-                     f"{', '.join(new)}", REGISTRY)
-        elif experiment not in base_experiments:
-            fire("X-units-unknown-experiment", f"no directory experiments/{experiment} at the "
-                 "merge base and none added", REGISTRY)
+        guarded = [u for u in inserted if u["experiment"] in protected]
+        for unit in guarded:
+            fire("X-units-protected", f"{unit['unit']}: experiments/{unit['experiment']} "
+                 f"{protected[unit['experiment']]}", REGISTRY)
+        packages = [u for u in inserted if "modules" not in u]
+        if not guarded and new:
+            # Class N: exactly one package unit, and every inserted unit of the new experiment.
+            if len(packages) != 1 or any(u["experiment"] not in new for u in inserted):
+                fire("X-units-mismatch", f"{', '.join(u['unit'] for u in inserted)}: not one "
+                     f"package unit of {', '.join(new)} and module units of it", REGISTRY)
+        elif not guarded and len(inserted) > 1:
+            fire("X-units-many", f"{len(inserted)} inserted units, and no new experiment", REGISTRY)
+        elif not guarded and inserted[0]["experiment"] not in base_experiments:
+            fire("X-units-unknown-experiment", f"no directory experiments/"
+                 f"{inserted[0]['experiment']} at the merge base and none added", REGISTRY)
     if new and registry_change is None:
         fire("X-new-unregistered", f"{REGISTRY} is not changed")
     for name in new:
@@ -371,9 +378,9 @@ def classify(changes, base_experiments, base_registry, head_registry, required=N
     if not blocking and inserted is not None:
         if new:
             fire("N-new-experiment", f"experiments/{new[0]}: {len(new_paths[new[0]])} added paths")
-            fire("N-registration", f"unit {inserted['unit']}", REGISTRY)
+            fire("N-registration", "units " + ", ".join(u["unit"] for u in inserted), REGISTRY)
         else:
-            fire("R-registration", f"unit {inserted['unit']}", REGISTRY)
+            fire("R-registration", f"unit {inserted[0]['unit']}", REGISTRY)
     if not fired:  # No rule recognized the change: unknown is X.
         fire("X-input", "no rule applies to this change")
         blocking = fired
@@ -391,8 +398,10 @@ def classify(changes, base_experiments, base_registry, head_registry, required=N
     if "path" in first:
         result["reason"]["path"] = first["path"]
     if first["effect"] != "X":
-        result["experiment"] = inserted["experiment"]
-        result["unit"] = inserted["unit"]
+        result["experiment"] = inserted[0]["experiment"]
+        # The package unit in class N, the one unit in class R; every inserted unit in units.
+        result["unit"] = (packages[0] if new else inserted[0])["unit"]
+        result["units"] = [u["unit"] for u in inserted]
     return result
 
 
@@ -436,8 +445,9 @@ def form_problem(rest):
 
 
 def registry_edit(base_registry, head_registry, fire):
-    """The one inserted unit when the edit of the registry is that and nothing else, else
-    None after firing the rule that says why."""
+    """The inserted units, in the order of the head, when the edit of the registry is the
+    insertion of one or more units of the allowed shape and nothing else, else None after
+    firing the rule that says why. Which units a class allows is decided by the caller."""
     try:
         base_schema, before = parse_registry(base_registry)
     except Unreadable as e:
@@ -459,19 +469,21 @@ def registry_edit(base_registry, head_registry, fire):
         fire("X-units-other-unit", "the units of the base are not all kept, unchanged and in "
              "order", REGISTRY)
         return None
-    if len(inserted) != 1:
-        rule = "X-units-many" if inserted else "X-units-none"
-        fire(rule, f"{len(inserted)} inserted units", REGISTRY)
+    if not inserted:
+        fire("X-units-none", "0 inserted units", REGISTRY)
         return None
-    unit = inserted[0]
-    problems = unit_problems(unit)
+    problems = [f"{u.get('unit')!r}: {p}" if len(inserted) > 1 else p
+                for u in inserted for p in unit_problems(u)]
     if problems:
         fire("X-units-field", "; ".join(problems), REGISTRY)
         return None
-    if any(u.get("unit") == unit["unit"] for u in before):
-        fire("X-units-duplicate", f"{unit['unit']} exists at the merge base", REGISTRY)
+    names = [u.get("unit") for u in before] + [u["unit"] for u in inserted]
+    twice = sorted({u["unit"] for u in inserted if names.count(u["unit"]) > 1})
+    if twice:
+        fire("X-units-duplicate", f"{', '.join(twice)} named twice in the registry of the head",
+             REGISTRY)
         return None
-    return unit
+    return inserted
 
 
 # ---------------------------------------------------------------------------------------

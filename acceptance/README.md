@@ -1,6 +1,6 @@
 # acceptance
 
-The evaluator of the [experiment acceptance policy](../docs/experiment-acceptance-policy.md) (version 0.1.0), its proofs, a collector of the facts it decides on, and the controls of both. It is **report-only**: no workflow, `check.sh`, ruleset or permission runs or reads anything here, and nothing merges by it. The hypotheses it answers (H3, H4, H4b) and the threats T1 to T13 are in the [plan](../docs/experiment-acceptance-plan.md); the baseline is in [docs/experiment-acceptance-baseline.md](../docs/experiment-acceptance-baseline.md).
+The evaluator of the [experiment acceptance policy](../docs/experiment-acceptance-policy.md) (version 0.2.0), its proofs, a collector of the facts it decides on, and the controls of both. It is **report-only**: no workflow computes a decision for a pull request, no `check.sh`, ruleset or permission reads anything here, and nothing merges by it. The workflow `.github/workflows/acceptance.yml` only builds and checks this package (section "What is tested"); it runs the code of the change it tests, so it is not the trusted side of section 4 of the policy, and it is not a required check. The hypotheses it answers (H3, H4, H4b) and the threats T1 to T13 are in the [plan](../docs/experiment-acceptance-plan.md); the baseline is in [docs/experiment-acceptance-baseline.md](../docs/experiment-acceptance-baseline.md).
 
 ## Where it lives, and why
 
@@ -28,11 +28,11 @@ What these do not say: that a fact is true of the repository; that the merge use
 
 ## What is tested
 
-`python3 -I acceptance/selftest.py` (after `lake build` in this directory):
+`python3 -I acceptance/selftest.py` (after `lake build` in this directory). The workflow `.github/workflows/acceptance.yml` runs, on a pull request or a push to `main` that changes this directory, the policy, the classifier or its fixtures: `lake build`, the axiom check of `Axioms.lean` with the shared checker (42 reports), this self-test, `scripts/classify-change.py --self-test`, and a comparison of the digest pinned in `Acceptance/Model.lean` with the SHA-256 of the policy. The self-test checks:
 
 - the policy digest compiled into the evaluator equals the SHA-256 of `docs/experiment-acceptance-policy.md`;
 - the fact controls of `controls/facts.json`: positive documents (an ordinary new experiment, an honest counterexample, a documented inconclusive result, a code-generating experiment, a hardware record, a registration of class R) and one negative control per threat and per malformation, each with the exact decision, the exact map of not-met requirements and the exit status expected;
-- repository controls: a scratch git repository with a branch per threat and per malformed value of the head (a `ci.json` tool or Lake dependency that is an object, a lakefile `require` that is a number; `exhaustive-args` and `cache-lake-packages` present with an empty or false value), collected by `collect.py` and decided by `accept`, each with the exact class, classifier reason, sets of unmet and unknown requirements, and digests of the classifier and evaluator expected; for the positive ones, the facts that would have to be met for the change to be eligible.
+- repository controls: a scratch git repository with a branch per threat and per malformed value of the head (among them a new experiment registered with a module unit, positive, and with a module unit of another experiment, negative; a `ci.json` tool or Lake dependency that is an object, a lakefile `require` that is a number; `exhaustive-args` and `cache-lake-packages` present with an empty or false value), collected by `collect.py` and decided by `accept`, each with the exact class, classifier reason, sets of unmet and unknown requirements, and digests of the classifier and evaluator expected; for the positive ones, the facts that would have to be met for the change to be eligible.
 
 ## What is assumed
 

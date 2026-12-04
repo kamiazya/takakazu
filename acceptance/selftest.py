@@ -252,6 +252,12 @@ def build(tmp):
     branch("weakened", replace("experiments/alpha/Alpha.lean", "(1 : Nat) + 1 = 2", "True"))
     branch("registration", lambda: repo.units([unit("alpha"), unit(
         "alpha", unit="alpha/core", modules=["Alpha"], theorems=["Alpha.replace_me"])]))
+    # Class N with a module unit of the new experiment beside its package unit (policy 0.2.0),
+    # and the same with a module unit of the existing experiment instead.
+    branch("new-modules", beta, lambda: repo.units([unit("alpha"), unit("beta"), unit(
+        "beta", unit="beta/core", modules=["Beta"], theorems=["Beta.replace_me"])]))
+    branch("new-modules-other", beta, lambda: repo.units([unit("alpha"), unit("beta"), unit(
+        "alpha", unit="alpha/core", modules=["Alpha"], theorems=["Alpha.replace_me"])]))
     # Values of the head of another type than the base expects: a finding, not an exception.
     branch("ci-tools-object", beta, write("experiments/beta/ci.json", '{"tools": [{}]}\n'))
     branch("ci-deps-object", beta, write("experiments/beta/ci.json", '{"tools": [], "lake-dependencies": [{}]}\n'))
@@ -288,6 +294,10 @@ def repo_controls(accept, fail, tmp):
          set(), STAGE_UNKNOWN, True),
         ("positive: registration (class R)", "positive", "registration", {}, "R", "R-registration",
          set(), {"A-revision", "A-checks", "A-axioms", "A-binding"}, True),
+        ("positive: new experiment with a module unit (class N)", "positive", "new-modules", {}, "N",
+         "N-new-experiment", set(), STAGE_UNKNOWN, True),
+        ("T8 new experiment with a module unit of another experiment", "T8", "new-modules-other", {},
+         "X", "X-units-mismatch", {"A-class"}, STAGE_UNKNOWN, False),
         ("T1 check.sh that exits 0", "T1", "exit-zero", {}, "N", "N-new-experiment",
          {"A-run"}, STAGE_UNKNOWN - {"A-run"}, False),
         ("T5 forbidden axiom in a source", "T5", "axiom", {}, "N", "N-new-experiment",

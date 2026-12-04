@@ -1,10 +1,10 @@
 # Experiment acceptance policy
 
-Version 0.1.0
+Version 0.2.0
 
 This is the single normative policy for research acceptance: which changes to `experiments/` may be accepted on `main` by a decision that CI computes, and what that decision requires. The hypotheses, the baseline and the threats T1 to T13 that it refers to are in the [plan](experiment-acceptance-plan.md); the replay of the classifier is in the [replay report](experiment-acceptance-replay.md). Rationale is in section 10 only.
 
-**Version 0.1.0 is report-only.** Its decision blocks nothing and merges nothing, and no check, ruleset or permission depends on it; every change merges under the existing rules. Making the decision required, or letting it merge, is a separately authorized configuration change (section 9). The policy does not claim to be sound: that is what hypotheses H3, H4 and H4b of the plan test.
+**Version 0.2.0 is report-only.** Its decision blocks nothing and merges nothing, and no check, ruleset or permission depends on it; every change merges under the existing rules. Making the decision required, or letting it merge, is a separately authorized configuration change (section 9). The policy does not claim to be sound: that is what hypotheses H3, H4 and H4b of the plan test.
 
 ## 1. Terms
 
@@ -33,7 +33,7 @@ Every change has exactly one class.
 
 | Class | Change | Route |
 |---|---|---|
-| N | One new experiment, and its one unit | Eligible when the requirements are met |
+| N | One new experiment, its package unit, and units of sets of its modules | Eligible when the requirements are met |
 | R | One inserted unit of an existing experiment, and nothing else | Eligible when the requirements are met |
 | S | An evidence-strengthening edit of one existing experiment | Not defined in this version: no change has class S (section 3.4) |
 | X | Anything else, and anything that could not be read | Separate authorization, always |
@@ -50,7 +50,7 @@ The classifier reads these things, as data, and nothing else:
 
 It reads them from git objects. Its result holds for a repository whose objects and history are the real ones, and it excludes what would make them differ: every git command runs without the caller's `GIT_*` variables and without user or system configuration, replace references are ignored, and a shallow repository or one with a grafts file is class X. The configuration and the object store of the evaluating clone itself belong to the trusted side (section 4).
 
-It prints one JSON object with the class, the reason, every rule that fired, the base, the head and the digest of the policy at the base (null when the base has no policy; a decision of section 5 needs a digest, a classification does not). Its exit status is 0 when it classified the change, whatever the class; 1 on an error inside the classifier, with a JSON object of class X and reason `X-input`; 2 on a usage error, with no JSON. A caller treats everything other than status 0 with a JSON object it can parse as class X.
+It prints one JSON object with the class, the reason, every rule that fired, for class N or R the experiment and the inserted units, the base, the head and the digest of the policy at the base (null when the base has no policy; a decision of section 5 needs a digest, a classification does not). Its exit status is 0 when it classified the change, whatever the class; 1 on an error inside the classifier, with a JSON object of class X and reason `X-input`; 2 on a usage error, with no JSON. A caller treats everything other than status 0 with a JSON object it can parse as class X.
 
 ### 3.2 Protected experiments
 
@@ -61,24 +61,27 @@ An experiment is **protected** when something outside its directory depends on i
 
 `placement-policy`, `evident-kernels`, `integer-prng`, `chip-word`, `xoshiro128-output`, `xoshiro128-state`, `bounded-u32`, `crc16`, `gpu-conformance`, `reference-realization`, `exp-f32`.
 
-The list is part of this policy; changing it is a change of the policy. A dependency of the second kind that arises later (a check that reads another experiment's files) is not seen by the first set and needs the list to be extended.
+The list is part of this policy; changing it is a change of the policy. The maintainer confirmed the list and the computed set as they stand for version 0.2.0. A dependency of the second kind that arises later (a check that reads another experiment's files) is not seen by the first set and needs the list to be extended.
 
 ### 3.3 Procedure
 
 Apply every rule below to the input. Each rule that fires is reported. If one or more X rules fired, the class is X and the reason is the first of them in the order of the table. If none fired, the class is N or R by the last three rows. If the input could not be read, or no rule recognizes the change, the class is X.
 
-**The allowed edit of `governance/units.json`.** The file is modified in place, with its mode unchanged. Both versions are JSON objects with exactly the members `schema` and `units`; a key given twice, a number that is not an integer (`1.5`, `1e999`, `NaN`), text that is not UTF-8 or a `units` that is not a list of objects makes the file malformed. Both versions are in the format of the repository: the text is exactly `json.dumps(value, indent=1, ensure_ascii=False)` of Python and a final newline. `schema` is unchanged. The list of the head is the list of the base with exactly one object inserted, at any position: every unit of the base is present, in the same order, with the same text (members, their order and their values). Together these mean that the textual change of the file is the lines of the inserted object and nothing else. No string of the inserted object, key or value, has a control, format, surrogate or line-separator character (Unicode categories Cc, Cf, Cs, Zl, Zp). The inserted object has:
+**The allowed edit of `governance/units.json`.** The file is modified in place, with its mode unchanged. Both versions are JSON objects with exactly the members `schema` and `units`; a key given twice, a number that is not an integer (`1.5`, `1e999`, `NaN`), text that is not UTF-8 or a `units` that is not a list of objects makes the file malformed. Both versions are in the format of the repository: the text is exactly `json.dumps(value, indent=1, ensure_ascii=False)` of Python and a final newline. `schema` is unchanged. The list of the head is the list of the base with one or more objects inserted, at any positions: every unit of the base is present, in the same order, with the same text (members, their order and their values). Together these mean that the textual change of the file is the lines of the inserted objects and nothing else. No string of an inserted object, key or value, has a control, format, surrogate or line-separator character (Unicode categories Cc, Cf, Cs, Zl, Zp). Each inserted object has:
 
 | Member | Required | Value |
 |---|---|---|
 | `experiment` | yes | the name of the experiment |
-| `unit` | yes | `<experiment>/package` when there is no `modules`; `<experiment>/<name>` with another name when there is; not the name of a unit of the base |
+| `unit` | yes | `<experiment>/package` when there is no `modules`; `<experiment>/<name>` with another name when there is; not the name of a unit of the base or of another inserted object |
 | `destinations` | yes | a non-empty list of distinct names among `evidentc-core`, `evident-std-core`, `shared-math`, `model-kernel`, `test-infrastructure`, `external-integration`, `retain` |
 | `scope` | yes | text, not blank, at most 2000 characters (one line, by the rule on characters) |
 | `manifests` | no | a list of distinct paths of the form `out/<...>.json`, inside the experiment |
 | `modules`, `theorems` | no, together | non-empty lists of distinct Lean names |
 
-No other member is allowed. In class N the inserted unit is the package unit of the new experiment (no `modules`). In class R it is a unit of an existing experiment that is not protected: its package unit when it has none, or a set of modules.
+No other member is allowed. Which inserted objects a class allows:
+
+- **Class N.** Exactly one *package unit* of the new experiment: `experiment` is the new experiment, `unit` is `<experiment>/package`, no `modules` and no `theorems`. Besides it, zero or more *module units* of the same new experiment: `experiment` is the new experiment, `unit` is `<experiment>/<name>` with a name other than `package`, and `modules` and `theorems` present. Every inserted object is one of these, each has the shape of the table, and no two have the same `unit`. Their order and positions in the list are free. A module unit of any other experiment, existing or not, a second package unit, a module unit without the package unit, and a malformed one make the change class X.
+- **Class R.** Exactly one inserted object, a unit of an existing experiment that is not protected: its package unit when it has none, or a set of modules.
 
 **Rules.**
 
@@ -111,19 +114,19 @@ No other member is allowed. In class N the inserted unit is the package unit of 
 | `X-units-schema` | `schema` changed, or is not `takakazu.placement.units/1` | X |
 | `X-units-other-unit` | A unit of the base is changed (the order of its members included), removed or moved | X |
 | `X-units-none` | The file changed and no unit is inserted | X |
-| `X-units-many` | More than one unit is inserted | X |
-| `X-units-field` | The inserted unit has a member or a value that the table above does not allow | X |
-| `X-units-duplicate` | The inserted unit has the name of a unit of the base | X |
-| `X-units-protected` | The inserted unit is of a protected experiment | X |
+| `X-units-many` | More than one unit is inserted and no new experiment is added (only class N inserts more than one) | X |
+| `X-units-field` | An inserted unit has a member or a value that the table above does not allow | X |
+| `X-units-duplicate` | An inserted unit has the name of a unit of the base or of another inserted unit | X |
+| `X-units-protected` | An inserted unit is of a protected experiment | X |
 | `X-units-unknown-experiment` | No new experiment, and the inserted unit is of no experiment of the base | X |
-| `X-units-mismatch` | A new experiment, and the inserted unit is of another experiment or has `modules` | X |
+| `X-units-mismatch` | A new experiment, and an inserted unit is of another experiment, or the inserted units do not include exactly one without `modules` | X |
 | `X-new-unregistered` | A new experiment, and `governance/units.json` is not changed | X |
 | `X-new-incomplete` | The new experiment adds no `check.sh` or no `README.md` directly in its directory | X |
 | `N-new-experiment` | No X rule fired, and every changed path other than the registry is added under one new experiment | N |
-| `N-registration` | Reported with `N-new-experiment`: the inserted unit is its package unit | N |
+| `N-registration` | Reported with `N-new-experiment`: the inserted units are its package unit and units of sets of its modules | N |
 | `R-registration` | No X rule fired, the registry is the only changed path, and the inserted unit is of an existing experiment | R |
 
-So class N is: regular files added under one new directory `experiments/<name>/`, a `check.sh` and a `README.md` among them, and the one inserted package unit of `<name>`; no path modified, removed, renamed or linked anywhere.
+So class N is: regular files added under one new directory `experiments/<name>/`, a `check.sh` and a `README.md` among them, the one inserted package unit of `<name>` and any inserted units of sets of modules of `<name>`; no path modified, removed, renamed or linked anywhere.
 
 ### 3.4 Class S is not defined in this version
 
@@ -131,7 +134,7 @@ The plan proposed class S for an edit of one existing experiment that removes no
 
 The reason is that no definition over the classifier's input is both safe and useful. A modified file cannot be judged from its path. Restricting S to added files admits almost nothing, because an added file has no effect until an existing file imports or runs it. Restricting S to added lines is unsafe: one added line can end a `check.sh` early, add an axiom, shadow a definition, widen an allowance of the axiom check or mark a claim as unrecorded. Deciding that an edited statement is not weaker is T3, which is not decidable. A later version may define S on facts that the trusted side compares between the base and the head (for example: every file that holds a listed theorem is unchanged byte for byte, and the lists of theorems, claims, controls and check steps of the head contain those of the base); that needs an evaluator of those facts, and its own controls.
 
-A consequence: an evidence-strengthening edit, which the question lists as a change that the route should accept, is not accepted by version 0.1.0. It takes separate authorization like every class X. Accepting that for this version, or requiring S before the route is used, is the maintainer's decision.
+A consequence: an evidence-strengthening edit, which the question lists as a change that the route should accept, is not accepted by version 0.2.0. It takes separate authorization like every class X. Accepting that for this version, or requiring S before the route is used, is the maintainer's decision.
 
 Until S is defined, every path under an existing experiment is class X whether the experiment is protected or not. Protection adds two things: a unit of a protected experiment cannot be registered by class R, and a new experiment cannot take a name that existing code already requires. A version that defines S must revisit both sets of section 3.2.
 
@@ -168,7 +171,7 @@ This section is a requirement on any implementation. The classifier is run from 
 | A-record | `README.md` exists; the research question, the result as supported, refuted or inconclusive, the scope and the limitations are recorded; a refuted or inconclusive result is recorded as such, not removed | T, for presence only; whether the record is honest is not decided (section 8) | — |
 | A-environment | Every tested claim is scoped to the environment its record names. No claim of status `tested` rests on an observation that the run did not make and that the trusted side cannot repeat (section 8) | T(U) | T6 |
 
-A-resources fixes the bounds of this version. They are not raised to admit an existing experiment that exceeds them; the baseline over the existing experiments (H4 of the plan) records those.
+A-resources fixes the bounds of this version; the maintainer confirmed them for version 0.2.0 as the starting values. They are not raised to admit an existing experiment that exceeds them; the baseline over the existing experiments (H4 of the plan) records those.
 
 **Research plan and result records.** A change may add, inside its experiment: a plan written before the result (question, hypotheses, what would support or refute each, method), and the record of the result (`README.md`, claims manifests produced by the run, `tested-claims.txt`, a counterexample, a statement that the result is inconclusive and why). A plan outside the experiment (under `docs/`) is class X. A record of a run that left no machine-checked observation gives its claim the status `unknown`, as `AGENTS.md` requires. No record of approval, assessment or placement is added by an eligible change (`governance/records/` is class X).
 
@@ -180,8 +183,8 @@ The kind is a set, computed by the trusted side from the files of the experiment
 
 | Kind | Applies when any of these holds | Requirements added |
 |---|---|---|
-| Mathematical proof | The experiment has an `Axioms.lean`; the unit has `theorems`; a claim has status `proven` | A-axioms, A-binding |
-| Code generation | The experiment has a `cost.json` or `cost-*.json`; it has a file `*.rs`, `*.wgsl`, `*.wesl` or `Cargo.toml`; a manifest of the run lists an emitted file or a target other than the Lean model; the unit has `manifests` | A-oracle, A-generated, A-license, A-observed |
+| Mathematical proof | The experiment has an `Axioms.lean`; an inserted unit has `theorems`; a claim has status `proven` | A-axioms, A-binding |
+| Code generation | The experiment has a `cost.json` or `cost-*.json`; it has a file `*.rs`, `*.wgsl`, `*.wesl` or `Cargo.toml`; a manifest of the run lists an emitted file or a target other than the Lean model; an inserted unit has `manifests` | A-oracle, A-generated, A-license, A-observed |
 | Assurance | A manifest of the run carries a requirement profile or a build profile of claims; the experiment requires `std/` and not the root package | A-binding, A-observed; a refutation fails closed as evident-std defines |
 | Performance | A claim or a record of the run states a measured quantity (time, rate, memory, energy); a recorded value differs between the two runs of A-reproducible | A-environment |
 | Hardware observation | The experiment commits a record of a run that CI does not make; `tested-claims.txt` has a `record` rule naming a committed file; a claim names a device, driver or adapter | A-environment |
@@ -199,7 +202,7 @@ The static operation count of `cost.json` is a property of the emitted text, not
 - **Closure.** A new experiment may require the root package, `std/` and other experiments of the base, protected ones included, without changing them. It may not add an external package, a revision or a registry that the base's manifests do not already pin, fetch at run time anything that a base-defined step does not fetch, or read a path that it constructs outside its directory in a way the collector does not see. Each of these is unmet under A-closure.
 - **Existing consumers.** Classes N and R change no existing file, so nothing that an existing experiment, `crates/`, `Evidentc/` or `std/` reads is changed. A new experiment that existing code would start to depend on needs a change to that code, which is class X.
 - **Generated and released artifacts.** `crates/` is class X whoever writes it. The experiments that generate or feed a released, attested crate, the evaluator of the placement policy, and the experiments whose committed records are evidence for others are protected (section 3.2). An eligible change commits no build output.
-- **The registry.** An eligible change inserts one unit and changes no other. Inserting a unit proposes destinations to assess; it decides nothing.
+- **The registry.** An eligible change inserts the units its class allows (section 3.3) and changes no other. Inserting a unit proposes destinations to assess; it decides nothing.
 
 ## 8. Outside the automatic envelope
 
@@ -207,7 +210,7 @@ These cannot be decided reliably. Where one arises, the change is not eligible; 
 
 - **Whether a changed statement is weaker (T3).** Any change to an existing theorem, claim, contract, control or check is class X (section 3.4).
 - **Whether a statement means what its claim says (T4).** A-binding establishes only that a proven claim names a theorem that exists and whose axioms are allowed. Acceptance says nothing about the meaning, and nothing may cite an acceptance decision as evidence of it. A unit is assessed for a destination only under the placement policy.
-- **Whether an observation is authentic (T6).** An observation that the run did not make and the trusted side cannot repeat (a device, a driver, a measurement on a machine) cannot support a claim of status `tested` in an eligible change. Such a result is recorded with status `unknown` and its record, or takes separate authorization.
+- **Whether an observation is authentic (T6).** An observation that the run did not make and the trusted side cannot repeat (a device, a driver, a measurement on a machine) cannot support a claim of status `tested` in an eligible change. Such a result is recorded with status `unknown` and its record, or takes separate authorization. The maintainer confirmed this for version 0.2.0: such a claim stays outside the automatic route.
 - **Whether a script does what it states (T1).** A-run establishes structure. A check that passes while verifying nothing is detected only through A-axioms, A-observed and A-oracle, for the facts those name.
 - **Dependencies the collector cannot see (T7)**, and a compromise of the runner inside a job (T11).
 
@@ -217,11 +220,16 @@ What a decision does not certify, in any case: novelty, importance, the author's
 
 A change to this policy, the classifier, the evaluator, the protected list or any file they read is class X. An exception for one change is a separate authorization by a person entitled to it and is recorded with the decision; an agent may propose one and never grants it. The maintainer can stop the route at any time by a configuration that the route cannot change. One false acceptance, a change found eligible that this policy should have refused, refutes the version in use: the route stops until a new version is authorized.
 
+Versions:
+
+- **0.1.0**: the first version.
+- **0.2.0**: by the maintainer's decision, class N may also insert module units of the new experiment beside its package unit (section 3.3); before, it inserted the package unit only, and a change that registered module units with a new experiment was class X. The maintainer also confirmed, with no change of rule: the protected list and the computed set of section 3.2; that a claim of status `tested` resting on a hardware record or a measurement that CI cannot repeat stays outside the automatic route (sections 6 and 8); and the bounds of A-resources (`timeout-minutes` at most 60, at most 64 files and 1 MiB, no `exhaustive-args`) as the starting values.
+
 ## 10. Rationale
 
 - Every mechanism that decides today's required check is supplied by the pull request (plan, section 2.2, main finding). Hence section 4 and the column "Established by".
 - Classes over paths answer T2, T8 and T9 without judging content (plan, section 3, and H2). Class X for the experiments of plan section 2.3 follows from their not being isolated by path.
-- The registry edit is one insertion because every other edit changes what the placement report assesses for another result (plan, row 9 of section 2.2; `AGENTS.md` forbids a pull request from changing another result's evidence).
+- The registry edit is insertion only, of the units of one experiment, because every other edit changes what the placement report assesses for another result (plan, row 9 of section 2.2; `AGENTS.md` forbids a pull request from changing another result's evidence).
 - S is undefined because the plan's refutation condition for it holds on the classifier's input (H2: "if S cannot be defined without deciding T3").
 - Requirements name facts and who establishes them because the governance model takes facts as given (plan, section 2.4); the same separation lets this policy be stated as data beside the placement policy (H3).
 - T3, T4 and T6 are outside because the plan marks them undecidable (section 3, column "Outside"; section 4, last paragraph).

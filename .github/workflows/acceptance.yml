@@ -1,0 +1,118 @@
+name: acceptance
+
+# Builds and checks the report-only evaluator of the experiment acceptance policy
+# (acceptance/, docs/experiment-acceptance-policy.md) and the change classifier
+# (scripts/classify-change.py): the Lean build, the axioms of its theorems, the controls of the
+# evaluator and of the classifier, and that the policy digest compiled into the evaluator is
+# the digest of the policy text. It decides nothing about any pull request, reads no other
+# pull request's data, and is not a required check.
+on:
+  pull_request:
+    paths:
+      - "acceptance/**"
+      - "docs/experiment-acceptance-policy.md"
+      - "scripts/classify-change.py"
+      - "scripts/classify-change-fixtures.json"
+      - "scripts/check-axioms.py"
+      - "scripts/lint-experiments.py"
+      - "scripts/new-experiment.py"
+      - ".github/workflows/acceptance.yml"
+  push:
+    branches: [main]
+    paths:
+      - "acceptance/**"
+      - "docs/experiment-acceptance-policy.md"
+      - "scripts/classify-change.py"
+      - "scripts/classify-change-fixtures.json"
+      - "scripts/check-axioms.py"
+      - "scripts/lint-experiments.py"
+      - "scripts/new-experiment.py"
+      - ".github/workflows/acceptance.yml"
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run of its previous head. Runs on main each get a
+# group of their own (the run id), so they are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  acceptance:
+    name: acceptance evaluator and classifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The toolchain is the one acceptance/lean-toolchain names. The elan cache that the
+      # experiments workflow saves on main is restored under the same key when there is one
+      # (this workflow saves no cache); elan fetches a toolchain that is missing.
+      - name: Hash the Lean toolchain versions
+        id: elan-key
+        run: |
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - name: Restore elan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ steps.elan-key.outputs.hash }}
+
+      - name: Install elan (toolchain from lean-toolchain)
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  $RUNNER_TEMP/elan-init.sh" | sha256sum -c -
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Show tool versions
+        working-directory: acceptance
+        run: |
+          cat lean-toolchain
+          lean --version
+          lake --version
+          python3 --version
+          git --version
+
+      # Fails when the digest that Acceptance.policyDigest pins is not the SHA-256 of the
+      # policy text: a change of the policy must change the evaluator's digest with it.
+      - name: Compare the pinned policy digest with the policy
+        run: |
+          pinned=$(grep -oE 'sha256:[0-9a-f]{64}' acceptance/Acceptance/Model.lean)
+          test "$(printf '%s\n' "$pinned" | wc -l)" -eq 1 || { echo "::error::Model.lean must pin exactly one digest, found: $pinned"; exit 1; }
+          actual="sha256:$(sha256sum docs/experiment-acceptance-policy.md | cut -d' ' -f1)"
+          echo "pinned in acceptance/Acceptance/Model.lean: $pinned"
+          echo "of docs/experiment-acceptance-policy.md:   $actual"
+          if [ "$pinned" != "$actual" ]; then
+            echo "::error file=acceptance/Acceptance/Model.lean::The policy digest pinned in Model.lean is not the SHA-256 of docs/experiment-acceptance-policy.md"
+            exit 1
+          fi
+
+      - name: Build
+        working-directory: acceptance
+        run: lake build
+
+      # The report of every theorem listed in Axioms.lean, checked by the shared checker:
+      # exactly this many reports, and no axiom outside propext, Classical.choice, Quot.sound.
+      - name: Print and check the axioms
+        working-directory: acceptance
+        run: |
+          lake env lean Axioms.lean > "$RUNNER_TEMP/axioms.txt"
+          cat "$RUNNER_TEMP/axioms.txt"
+          python3 -I ../scripts/check-axioms.py check --count 42 < "$RUNNER_TEMP/axioms.txt"
+
+      - name: Self-test of the evaluator and the collector
+        run: python3 -I acceptance/selftest.py
+
+      - name: Self-test of the change classifier
+        run: python3 -I scripts/classify-change.py --self-test
