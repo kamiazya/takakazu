@@ -131,11 +131,13 @@ INPUT_PATHSPECS = ["*.lean", "*lakefile.toml", "*lakefile.lean", "*lake-manifest
 # theorem that depends on it is not proven here, as the experiments' own checks treat it.
 ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 # A claims manifest has no field for the axioms of a proven claim: the generators state them in
-# the text of its evidence (`trusts the Lean.ofReduceBool axiom`, which the per-model checks
-# require exactly where a theorem depends on it). A proven claim whose evidence has the word
-# axiom or names Lean.ofReduceBool, sorryAx or Lean.trustCompiler is read as unknown. This
-# fails closed: a mention of an allowed axiom, or a sentence that denies one, also lowers the
-# claim, and nothing raises one.
+# the text of its evidence (`trusts the Lean.ofReduceBool axiom`). Only integer-prng checks that
+# the phrase is there wherever a theorem depends on the axiom (check_claim_axioms.py); the
+# generators of crc16, chip-word and swar-byte-eq write it today, but no check requires it, so a
+# generator that dropped it would make its claims read as proven here. A proven claim whose
+# evidence has the word axiom or names Lean.ofReduceBool, sorryAx or Lean.trustCompiler is read
+# as unknown. This fails closed: a mention of an allowed axiom, or a sentence that denies one,
+# also lowers the claim, and nothing raises one.
 AXIOM_MENTION = re.compile(r"\baxioms?\b|ofReduceBool|sorryAx|trustCompiler", re.I)
 # The order of claim statuses (EvidentStd.Assurance.Status): proven is the top, refuted
 # the bottom, tested and assumed are incomparable, unknown is below both.

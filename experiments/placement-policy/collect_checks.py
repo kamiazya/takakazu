@@ -558,8 +558,10 @@ with tempfile.TemporaryDirectory() as tmp:
         evidence(tmp, repo, claims=proven_claims("Alpha.t", "Alpha.t_rust (sorryAx)")), None,
         unit="alpha/package", dest="model-kernel",
         check=model_statuses(("proven", "unknown")))
-    req, _ = request(repo, evidence(tmp, repo, claims=proven_claims("Alpha.t", "Alpha.t_rust")),
-                     "alpha/package", "model-kernel")
+    allowed = evidence(tmp, repo, claims=proven_claims("Alpha.t", "Alpha.t_rust"))
+    req, problems = request(repo, allowed, "alpha/package", "model-kernel")
+    if problems:
+        fail(f"positive evidence: manifest claims on the allowed axioms: problems {problems}")
     message = model_statuses(("proven", "proven"))(claims(req), req)
     if message:
         fail(f"positive evidence: manifest claims on the allowed axioms: {message}")
