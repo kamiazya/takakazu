@@ -32,6 +32,10 @@ cd "$(dirname "$0")"
 if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
+# Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
+# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
+# the reservation within the bound without limiting the threads.
+export MALLOC_ARENA_MAX=2
 
 current=""
 on_exit() {
@@ -103,27 +107,12 @@ fi
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-if echo "$axioms" | grep -q sorryAx; then
-  echo "a theorem depends on sorryAx" >&2
-  exit 1
-fi
-allowed='propext|Classical.choice|Quot.sound|Lean.ofReduceBool'
-unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
-if [ -n "$unexpected" ]; then
-  echo "unexpected axioms: $unexpected" >&2
-  exit 1
-fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 17 ]; then
-  echo "expected axiom reports for 17 theorems" >&2
-  exit 1
-fi
 # Only the bv_decide proof (program_eval) and the theorems built on it may trust the compiler
 # (Lean.ofReduceBool); the lowering theorems and the other theorems of the model must not.
-if echo "$axioms" | grep -v -e "^'SwarByteEq.program_eval'" -e "^'SwarByteEq.byteEqRust_eval'" \
-  -e "^'SwarByteEq.byteEqWgsl_eval'" | grep -q 'Lean.ofReduceBool'; then
-  echo "a theorem other than the byte comparison equivalence depends on Lean.ofReduceBool" >&2
-  exit 1
-fi
+python3 -I ../../scripts/check-axioms.py check --count 17 \
+  --native SwarByteEq.program_eval \
+  --native SwarByteEq.byteEqRust_eval \
+  --native SwarByteEq.byteEqWgsl_eval <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/byte_eq.rs

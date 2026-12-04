@@ -115,10 +115,8 @@ lake build
 step "axioms of the layout theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-if [ "$(echo "$axioms" | grep -c 'depends on axioms: \[propext, Quot.sound\]$')" -ne 3 ]; then
-  echo "expected 3 theorems depending on propext and Quot.sound only" >&2
-  exit 1
-fi
+# Each of the 3 theorems depends on propext and Quot.sound, and on nothing else.
+python3 -I ../../scripts/check-axioms.py check --allowed propext,Quot.sound --exact --count 3 <<<"$axioms"
 
 step "crate drift: crates/evident-kernels equals what generate-crate.sh produces"
 rm -rf out/crate out/ASSURANCE.md

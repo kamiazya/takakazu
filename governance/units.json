@@ -75,6 +75,61 @@
    "scope": "binary32 standard model of rounding over Real, Lean v4.19.0"
   },
   {
+   "unit": "binary-format/package",
+   "experiment": "binary-format",
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "a binary floating-point model generic in the format (binary16, binary32, binary64) with four rounding directions, proven to agree with the binary32 model, Lean v4.19.0"
+  },
+  {
+   "unit": "binary-format/model",
+   "experiment": "binary-format",
+   "modules": [
+    "BinaryFormat.Format",
+    "BinaryFormat.Round",
+    "BinaryFormat.Encoding",
+    "BinaryFormat.Ops",
+    "BinaryFormat.Laws"
+   ],
+   "theorems": [
+    "BinaryFormat.round_canonical",
+    "BinaryFormat.round_of_not_overflows",
+    "BinaryFormat.round_of_overflows",
+    "BinaryFormat.roundUnits_nearest",
+    "BinaryFormat.roundSig_tie_even",
+    "BinaryFormat.round_tie_even",
+    "BinaryFormat.roundUnits_within",
+    "BinaryFormat.roundUnits_towardZero",
+    "BinaryFormat.roundUnits_towardNegative",
+    "BinaryFormat.roundUnits_towardPositive",
+    "BinaryFormat.round_exact",
+    "BinaryFormat.round_exact_iff",
+    "BinaryFormat.round_mul_right",
+    "BinaryFormat.roundUnits_mono",
+    "BinaryFormat.round_mono",
+    "BinaryFormat.round_neg",
+    "BinaryFormat.fields_pack",
+    "BinaryFormat.pack_fields",
+    "BinaryFormat.decode_canonical",
+    "BinaryFormat.decode_encode",
+    "BinaryFormat.encode_decode",
+    "BinaryFormat.add_canonical",
+    "BinaryFormat.sub_canonical",
+    "BinaryFormat.mul_canonical",
+    "BinaryFormat.div_canonical",
+    "BinaryFormat.convert_canonical",
+    "BinaryFormat.laws",
+    "BinaryFormat.binary16_laws",
+    "BinaryFormat.binary32_laws",
+    "BinaryFormat.binary64_laws"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "values, rounding in four directions, encoding and arithmetic for every valid binary floating-point format, Lean core only, Lean v4.19.0"
+  },
+  {
    "unit": "prefix-xor/reference",
    "experiment": "prefix-xor",
    "modules": [
@@ -128,6 +183,14 @@
    "scope": "CRC-16/CCITT-FALSE over six bytes, as Rust and WESL, Lean v4.19.0"
   },
   {
+   "unit": "modular-arithmetic/package",
+   "experiment": "modular-arithmetic",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "arithmetic of residues modulo m on u32 (add, sub, neg, mul, pow) and reconstruction from two coprime moduli by Garner's formula, with generated Rust and WESL kernels, Lean v4.19.0"
+  },
+  {
    "unit": "derive-rayleigh/package",
    "experiment": "derive-rayleigh",
    "destinations": [
@@ -136,12 +199,28 @@
    "scope": "the sea-level Rayleigh scattering coefficient of air, derived and generated as f32 code, Lean v4.19.0"
   },
   {
+   "unit": "forward-dual/package",
+   "experiment": "forward-dual",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "dual numbers and forward-mode differentiation of one-variable rational expressions, with the derivative proven over the reals with mathlib and value and tangent functions generated as Rust and WESL over binary32, Lean v4.19.0"
+  },
+  {
    "unit": "exp-f32/package",
    "experiment": "exp-f32",
    "destinations": [
     "model-kernel"
    ],
    "scope": "e^x on f32 as a program of the shared IR, lowered to Rust and WGSL, Lean v4.19.0"
+  },
+  {
+   "unit": "reference-realization/package",
+   "experiment": "reference-realization",
+   "destinations": [
+    "test-infrastructure"
+   ],
+   "scope": "certified enclosures of e^x by exact arithmetic, as a reference for the binary32 exp program of exp-f32, Lean v4.19.0"
   },
   {
    "unit": "heat-grid/package",
@@ -204,6 +283,14 @@
    "scope": "the length of a 2-D f32 vector as a program of the shared IR, lowered to Rust and WGSL, Lean v4.19.0"
   },
   {
+   "unit": "integer-sqrt/package",
+   "experiment": "integer-sqrt",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "integer square root on u32 by a fixed digit recurrence and a windowed-variance gain kernel built on it, with generated Rust and WESL kernels, Lean v4.19.0"
+  },
+  {
    "unit": "wave-grid/package",
    "experiment": "wave-grid",
    "manifests": [
@@ -213,6 +300,14 @@
     "model-kernel"
    ],
    "scope": "one explicit step of the damped 2-D wave equation on f32 cells, as Rust and WESL, Lean v4.19.0"
+  },
+  {
+   "unit": "dct-lifting/package",
+   "experiment": "dct-lifting",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the orthonormal 8-point DCT-II and DCT-III, exactly over the reals and in fixed point, and the reversible LeGall 5/3 and S-transform lifting schemes with a generated 8-sample Rust and WESL kernel, Lean v4.19.0"
   },
   {
    "unit": "xoshiro128-output/package",
@@ -343,6 +438,14 @@
     "evidentc-core"
    ],
    "scope": "exact, rounded, checked and bitcast conversions between fixed-width integers, binary32 and fixed point, with the conversions of Rust's as and of WGSL, Lean v4.19.0"
+  },
+  {
+   "unit": "affine-forms/package",
+   "experiment": "affine-forms",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "affine forms with shared noise symbols over exact integer scalars, their sound enclosures and the comparison with exact intervals, with generated Rust and WESL for four noise symbols, Lean v4.19.0"
   }
  ]
 }

@@ -1,0 +1,29 @@
+# DctLifting: the orthonormal 8-point DCT and two integer lifting transforms. The models, the
+# kernel and the negative controls depend on Lean core, the shared evidentc library and
+# experiments/fixed-point only, so the generator executable compiles no mathlib code; the proof
+# that the exact DCT matrix is the real matrix of cosines (DctLifting/Proof) uses mathlib.
+name = "dct_lifting"
+defaultTargets = ["DctLifting", "generate"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# FixedPoint: the rounded integer quotient divRound and its error (experiments/fixed-point,
+# Lean core and evidentc only).
+[[require]]
+name = "fixed-point"
+path = "../fixed-point"
+
+[[lean_lib]]
+name = "DctLifting"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

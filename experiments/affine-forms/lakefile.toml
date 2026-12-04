@@ -1,0 +1,17 @@
+# AffineForms: affine forms with shared noise symbols over the integers (Lean core and the
+# shared evidentc library only, no mathlib). A noise symbol takes a rational value e / d in
+# [-1, 1]; every statement about rationals is written with the denominators multiplied out.
+name = "affine-forms"
+defaultTargets = ["AffineForms", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "AffineForms"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

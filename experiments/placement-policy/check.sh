@@ -11,6 +11,7 @@
 # Evidentc, evident-std or an experiment requires or imports it); the build of governance
 # (every Lean process under a bound of 4 GiB of virtual memory), which checks every proof of
 # the checker against its specification and proves that the policy is well formed; the
+# self-test of the shared check of axiom reports (scripts/check-axioms.py); the
 # axioms of those theorems (only propext, Classical.choice and Quot.sound; never sorryAx or
 # Lean.ofReduceBool); the policies the checker must reject (empty requirements, a
 # duplicated destination, a requirement that accepts nothing); the tables of the document
@@ -35,6 +36,10 @@ cd "$(dirname "$0")"
 if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
+# Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
+# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
+# the reservation within the bound without limiting the threads.
+export MALLOC_ARENA_MAX=2
 
 current=""
 on_exit() {
@@ -109,6 +114,9 @@ fi
 step "lake build of governance (checks every proof and Governance.V0.policy_wellFormed)"
 (cd "$governance" && ulimit -v "$mem_kib" && lake build)
 
+step "the shared check of axiom reports catches its controls"
+python3 -I "$root/scripts/check-axioms.py" self-test
+
 step "axioms of the theorems about the checker and the policy"
 # Each theorem named in docs/placement-policy.md (Machine form): the policy is well formed; the
 # checker against its specification (soundness and completeness, the reason of every gap);
@@ -159,21 +167,9 @@ mkdir -p "$generated"
 } > "$generated/Axioms.lean"
 axioms=$(cd "$governance" && ulimit -v "$mem_kib" && lake env lean .lake/placement-policy/Axioms.lean)
 echo "$axioms" | tee out/axioms.txt
-reported=$(grep -c "^'Governance\." <<<"$axioms" || true)
-expected=$(wc -w <<<"$theorems")
-if [ "$reported" -ne "$expected" ]; then
-  echo "expected the axioms of $expected theorems, got $reported" >&2
-  exit 1
-fi
-# Every axiom used is one of Lean's three standard axioms: no sorry, no Lean.ofReduceBool
-# (native evaluation), and no axiom of our own.
-others=$(grep -oE '\[[^]]*\]' <<<"$axioms" | tr -d '[]' | tr ',' '\n' | tr -d ' ' \
-  | grep -vxE 'propext|Classical\.choice|Quot\.sound|' || true)
-if [ -n "$others" ]; then
-  echo "theorems depend on axioms other than propext, Classical.choice and Quot.sound:" >&2
-  sort -u <<<"$others" >&2
-  exit 1
-fi
+# One report for each theorem, and every axiom used is one of Lean's three standard axioms:
+# no sorry, no Lean.ofReduceBool (native evaluation), and no axiom of our own.
+python3 -I "$root/scripts/check-axioms.py" check --count "$(wc -w <<<"$theorems")" out/axioms.txt
 
 step "negative controls: policies the checker must reject"
 # A destination without requirements would make every request vacuously eligible; a

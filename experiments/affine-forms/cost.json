@@ -1,0 +1,19 @@
+{
+  "note": "static measure, not a benchmark. rust: the operations written in each emitted Rust function (static; call.rad is a call of rad) and evaluated by one call (per_call: loop bodies times their trip count 4, the operations of each called rad included), declared in the generator; check.sh counts the wrapping_* methods in the emitted text against static. Loop counters, comparisons, increments, loads and stores are not counted. symbols: the number of noise symbols (coefficients) of the form the model computes for each example; each product adds one. Says nothing about compiler optimisation or speed",
+  "rust": {
+    "add": {"static": {"i32.add": 2}, "per_call": {"i32.add": 5}, "loops": [{"depth": 0, "trips": 4, "body": {"i32.add": 1}}]},
+    "sub": {"static": {"i32.sub": 2}, "per_call": {"i32.sub": 5}, "loops": [{"depth": 0, "trips": 4, "body": {"i32.sub": 1}}]},
+    "neg": {"static": {"i32.neg": 2}, "per_call": {"i32.neg": 5}, "loops": [{"depth": 0, "trips": 4, "body": {"i32.neg": 1}}]},
+    "scale": {"static": {"i32.mul": 2}, "per_call": {"i32.mul": 5}, "loops": [{"depth": 0, "trips": 4, "body": {"i32.mul": 1}}]},
+    "rad": {"static": {"i32.add": 1, "i32.abs": 1}, "per_call": {"i32.add": 4, "i32.abs": 4}, "loops": [{"depth": 0, "trips": 4, "body": {"i32.add": 1, "i32.abs": 1}}]},
+    "to_interval": {"static": {"i32.add": 1, "i32.sub": 1, "call.rad": 1}, "per_call": {"i32.add": 5, "i32.sub": 1, "i32.abs": 4}, "loops": []},
+    "mul": {"static": {"i32.add": 2, "i32.mul": 4, "call.rad": 2}, "per_call": {"i32.add": 13, "i32.mul": 10, "i32.abs": 8}, "loops": [{"depth": 0, "trips": 4, "body": {"i32.add": 1, "i32.mul": 2}}]}
+  },
+  "symbols": {
+    "x - x": 1,
+    "x * (10 - x)": 2,
+    "x * y": 3,
+    "x * x": 2,
+    "x * x * x": 3
+  }
+}

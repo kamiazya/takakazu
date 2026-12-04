@@ -82,20 +82,8 @@ lake build
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-if echo "$axioms" | grep -q sorryAx; then
-  echo "a theorem depends on sorryAx" >&2
-  exit 1
-fi
-allowed='propext|Classical.choice|Quot.sound'
-unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
-if [ -n "$unexpected" ]; then
-  echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
-  exit 1
-fi
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 53 ]; then
-  echo "expected axiom reports for 53 theorems" >&2
-  exit 1
-fi
+# Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
+python3 -I ../../scripts/check-axioms.py check --count 53 <<<"$axioms"
 
 require=stability=proven,program_matches_reference=proven,loop_matches_model=proven,indices_in_range=proven,rust_ast_denotes_model=proven,wgsl_ast_denotes_model=proven
 for boundary in held reflecting; do

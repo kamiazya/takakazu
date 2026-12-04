@@ -1,0 +1,26 @@
+import ForwardDual
+#print axioms ForwardDual.Expr.eval_dual_val
+#print axioms ForwardDual.dual_val_eq
+#print axioms ForwardDual.eval_dual_field
+#print axioms ForwardDual.hasDerivAt_eval
+#print axioms ForwardDual.dual_tan_hasDerivAt
+#print axioms ForwardDual.dual_tan_eq_deriv
+#print axioms ForwardDual.absRule_hasDerivAt
+#print axioms ForwardDual.absRule_zero_not_derivative
+#print axioms ForwardDual.recip_not_definedAt_zero
+#print axioms ForwardDual.recip_not_differentiableAt_zero
+#print axioms ForwardDual.recip_dual_zero
+#print axioms ForwardDual.ratio_definedAt_iff
+#print axioms ForwardDual.poly_definedAt
+#print axioms ForwardDual.Expr.lower_val_evalWith
+#print axioms ForwardDual.Expr.lower_tan_evalWith
+#print axioms ForwardDual.valueProgram_evalWith
+#print axioms ForwardDual.tangentProgram_evalWith
+#print axioms ForwardDual.programs_checked
+#print axioms ForwardDual.rust_evalF32
+#print axioms ForwardDual.wgsl_evalF32
+#print axioms ForwardDual.programs_emitted
+#print axioms ForwardDual.programs_emitted_members
+#print axioms ForwardDual.poly_value_rounded_at_259
+#print axioms ForwardDual.ratio_tangent_rounded_at_66
+#print axioms ForwardDual.ratio_pole_binary32

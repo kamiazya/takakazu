@@ -4,7 +4,10 @@
 # failed and exit with a nonzero code.
 #
 # Default: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
-# evident-std and the shared evidentc library each on its own, proofs, code generation,
+# evident-std and the shared evidentc library each on its own, proofs, their axioms (only
+# step_injective may trust Lean.ofReduceBool), code generation, the proven claims of the
+# manifest against those axioms (check_claim_axioms.py, whose header gives the grammar of
+# the evidence; with changed copies of the reports and of the manifest that must fail),
 # rustc on every emitted Rust file and naga on the emitted WESL (through the shared
 # checker, each also with a u32 shift by 32 that must be rejected), the Lean reference
 # sequences, differential and property tests against the Lean oracle, layer fingerprints,
@@ -80,28 +83,17 @@ step "lake build (checks the proofs)"
 lake build
 
 step "axioms of the main theorems and of the assurance model of evident-std"
-axioms=$(lake env lean Axioms.lean)
+# Lean breaks a long report over several lines; `join` puts each report on one line, and
+# fails on a line that is not a report, so that the checks below read every report whole.
+lake env lean Axioms.lean > out/axioms-raw.txt
+axioms=$(python3 -I check_claim_axioms.py join out/axioms-raw.txt)
 echo "$axioms"
-if echo "$axioms" | grep -q sorryAx; then
-  echo "a theorem depends on sorryAx" >&2
-  exit 1
-fi
-allowed='propext|Classical.choice|Quot.sound|Lean.ofReduceBool'
-unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
-if [ -n "$unexpected" ]; then
-  echo "unexpected axioms: $unexpected" >&2
-  exit 1
-fi
-if [ "$(echo "$axioms" | grep -cE 'depends on axioms|does not depend on any axioms')" -ne 30 ]; then
-  echo "expected axiom reports for 30 theorems" >&2
-  exit 1
-fi
-# Only the bv_decide proofs may trust the compiler (Lean.ofReduceBool).
-if echo "$axioms" | grep -v -e "^'IntegerPrng.step_injective'" -e "^'IntegerPrng.step_ne_zero'" \
-  | grep -q 'Lean.ofReduceBool'; then
-  echo "a lowering theorem depends on Lean.ofReduceBool" >&2
-  exit 1
-fi
+echo "$axioms" > out/axioms.txt
+# Only the bv_decide proof (step_injective) may trust the compiler (Lean.ofReduceBool). In
+# particular step_ne_zero and stepContract_sound, on which the generated unsafe code
+# (NonZeroU32::new_unchecked) rests, and the lowering theorems must not.
+python3 -I ../../scripts/check-axioms.py check --count 32 \
+  --native IntegerPrng.step_injective <<<"$axioms"
 
 step "code generation (rust, rust-api, rust-host, wesl, manifest)"
 mkdir -p out
@@ -113,6 +105,74 @@ lake exe generate manifest > out/manifest.json
 for f in out/xorshift32.rs out/xorshift32_api.rs out/xorshift32_host.rs out/xorshift32.wesl out/manifest.json; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
+
+step "proven claims: every evidence theorem has an axiom report, and Lean.ofReduceBool is stated exactly where it is used"
+python3 -I check_claim_axioms.py check out/axioms.txt out/manifest.json
+# Teeth. claim_axioms_fails NAME AXIOMS MANIFEST PATTERN: the check on a changed input must
+# exit with code 1 and print exactly one failure, which matches PATTERN.
+claim_axioms_fails() {
+  local log="out/claim-axioms-$1.log" rc
+  set +e
+  python3 -I check_claim_axioms.py check "$2" "$3" > "$log" 2>&1
+  rc=$?
+  set -e
+  if [ "$rc" -ne 1 ] || ! grep -q "^FAIL: $4" "$log" || [ "$(grep -c '^FAIL: ' "$log")" -ne 1 ]; then
+    cat "$log" >&2
+    echo "teeth $1: expected exit code 1 and the one failure '$4' (exit code $rc)" >&2
+    exit 1
+  fi
+  echo "teeth $1: $(grep '^FAIL: ' "$log")"
+}
+# changed FILE OUT SED-SCRIPT: OUT is FILE edited by the sed script, and must differ from it.
+changed() {
+  sed "$3" "$1" > "$2"
+  ! cmp -s "$1" "$2" || { echo "teeth: the edit '$3' did not change $1" >&2; exit 1; }
+}
+t=out/claim-axioms
+# The axiom report of a theorem that a proven claim names is missing.
+changed out/axioms.txt "$t-missing.txt" "/^'IntegerPrng.stepContract_sound'/d"
+claim_axioms_fails missing "$t-missing.txt" out/manifest.json \
+  'contract_output_nonzero: no axiom report for IntegerPrng.stepContract_sound'
+# The evidence of step_injective does not state the axiom.
+changed out/manifest.json "$t-undisclosed.json" 's/ (bv_decide; trusts the Lean.ofReduceBool axiom)//'
+claim_axioms_fails undisclosed out/axioms.txt "$t-undisclosed.json" \
+  'step_injective: IntegerPrng.step_injective depends on Lean.ofReduceBool, which its note does not state'
+# The evidence mentions the axiom in a negated sentence, on a theorem that depends on it.
+changed out/manifest.json "$t-negated.json" \
+  's/(bv_decide; trusts the Lean.ofReduceBool axiom)/(does not use Lean.ofReduceBool)/'
+claim_axioms_fails negated out/axioms.txt "$t-negated.json" \
+  'step_injective: the evidence does not follow the grammar: the note of IntegerPrng.step_injective mentions Lean.ofReduceBool other than by'
+# A theorem without its namespace, after one with it.
+changed out/manifest.json "$t-unqualified.json" 's/"IntegerPrng.rustStepOf_eval, IntegerPrng.rustStepOf_ok_iff,/"IntegerPrng.rustStepOf_eval, rustStepOf_ok_iff,/'
+claim_axioms_fails unqualified out/axioms.txt "$t-unqualified.json" \
+  'rust_ast_denotes_model: the evidence does not follow the grammar: expected a theorem name with its namespace at column 30'
+# A name that ends with a subscript is read whole: the evidence of zero_fixed names
+# IntegerPrng.step_zero₂, reported with Lean.ofReduceBool, while IntegerPrng.step_zero is not.
+changed out/manifest.json "$t-subscript.json" 's/"evidence": "IntegerPrng.step_zero"/"evidence": "IntegerPrng.step_zero₂"/'
+{ cat out/axioms.txt; echo "'IntegerPrng.step_zero₂' depends on axioms: [propext, Lean.ofReduceBool]"; } > "$t-subscript.txt"
+claim_axioms_fails subscript "$t-subscript.txt" "$t-subscript.json" \
+  'zero_fixed: IntegerPrng.step_zero₂ depends on Lean.ofReduceBool, which its note does not state'
+# A report broken over several lines, as Lean prints a long one, is read as the same report:
+# joined it equals the reports above, and the check passes on the broken text.
+changed out/axioms.txt "$t-wrapped.txt" "/^'IntegerPrng.step_injective'/s/, /,\\n /g"
+[ "$(wc -l < "$t-wrapped.txt")" -eq $(( $(wc -l < out/axioms.txt) + 3 )) ] \
+  || { echo "teeth wrapped: the report of step_injective was not broken over 4 lines" >&2; exit 1; }
+python3 -I check_claim_axioms.py join "$t-wrapped.txt" | cmp - out/axioms.txt
+python3 -I check_claim_axioms.py check "$t-wrapped.txt" out/manifest.json
+echo "teeth wrapped: a report broken over 4 lines is read as the report on one line"
+# A broken report cannot hide Lean.ofReduceBool: on the report of stepContract_sound with the
+# axiom on a line of its own, the claim fails, and so does the check of the axioms step.
+changed out/axioms.txt "$t-wrapped-hidden.txt" \
+  "/^'IntegerPrng.stepContract_sound'/s/\\[propext, /[propext,\\n Lean.ofReduceBool,\\n /"
+claim_axioms_fails wrapped-hidden "$t-wrapped-hidden.txt" out/manifest.json \
+  'contract_output_nonzero: IntegerPrng.stepContract_sound depends on Lean.ofReduceBool, which its note does not state'
+python3 -I check_claim_axioms.py join "$t-wrapped-hidden.txt" | grep -v -e "^'IntegerPrng.step_injective'" \
+  | grep -q "^'IntegerPrng.stepContract_sound' .*Lean.ofReduceBool" \
+  || { echo "teeth wrapped-hidden: the joined report of stepContract_sound does not show Lean.ofReduceBool" >&2; exit 1; }
+echo "teeth wrapped-hidden: the joined reports show Lean.ofReduceBool on stepContract_sound"
+# A line that is not a report is rejected.
+{ cat out/axioms.txt; echo "Axioms.lean:1:0: warning: not a report"; } > "$t-stray.txt"
+claim_axioms_fails stray "$t-stray.txt" out/manifest.json 'axiom output rejected: not an axiom report'
 
 step "rustc compiles every emitted Rust file (printed from the Rust AST; shared checker, full library build)"
 bash "$checker" rust out out/xorshift32.rs out/xorshift32_api.rs out/xorshift32_host.rs
