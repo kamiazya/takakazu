@@ -1,0 +1,30 @@
+# LimbFloat: the product of two normal binary64 numbers on u32 words, proven to be the product of
+# the format model of experiments/binary-format at binary64, rounded to nearest-even (Lean core,
+# the shared evidentc library, experiments/binary-format and experiments/exact-rational; no
+# mathlib). The proofs are about Nat and BitVec; no statement mentions a real number.
+name = "limb-float"
+defaultTargets = ["LimbFloat", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# BinaryFormat: the model of binary floating-point arithmetic for every format, of which
+# binary64 is an instance (experiments/binary-format, Lean core only in the modules used).
+[[require]]
+name = "binary-format"
+path = "../binary-format"
+
+# ExactRational.Fixed: the product of two numbers of two u32 limbs as four limbs, as a program
+# of the u32 IR with its proof (experiments/exact-rational).
+[[require]]
+name = "exact-rational"
+path = "../exact-rational"
+
+[[lean_lib]]
+name = "LimbFloat"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
