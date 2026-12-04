@@ -13,7 +13,7 @@ The project does not accept external pull requests at this stage; issues that re
 | `governance/` | the placement policy as Lean data, and `units.json`, the list of results that can be placed |
 | `scripts/` | checkers shared by the experiments |
 | `docs/` | design documents |
-| `.github/workflows/` | CI; `experiments.yml` runs every `experiments/<name>/check.sh` |
+| `.github/workflows/` | CI; `experiments.yml` runs every `experiments/<name>/check.sh` on `main`, and on a pull request those that the change can affect |
 
 ## Tools
 
@@ -41,11 +41,13 @@ This enables `.githooks/commit-msg`, which removes from a commit message every l
 
 ```sh
 python3 scripts/experiments-matrix.py . > /dev/null   # validates every ci.json
+python3 scripts/experiments-matrix.py . --event pull_request --base origin/main --head HEAD > /dev/null
+                                                      # prints the jobs a pull request of HEAD would run, and why
 python3 -I scripts/lint-experiments.py --strict .     # what differs between the experiments; fails on a code that starts with E
 bash experiments/<name>/check.sh                      # one experiment, as CI runs it
 ```
 
-The first two run nothing of an experiment and take about a second. The lint prints, for each experiment, one line `<code> <name>: <message>` for what contradicts itself (`E`: for example a `--count` in `check.sh` that is not the number of `#print axioms` lines, or a Lake dependency missing from `ci.json`) and for a shared block that it lacks (`W`, which does not fail).
+The first three run nothing of an experiment and take about a second. The lint prints, for each experiment, one line `<code> <name>: <message>` for what contradicts itself (`E`: for example a `--count` in `check.sh` that is not the number of `#print axioms` lines, or a Lake dependency missing from `ci.json`) and for a shared block that it lacks (`W`, which does not fail).
 
 A `check.sh` takes no arguments on a pull request, prints each step, and exits nonzero on any failure. The lightest one, `experiments/contract-vacuity/check.sh`, needs Lean only and takes under a minute from an empty `.lake`. Build output (`.lake/`, `out/`, `target/`) is ignored by git.
 
@@ -74,6 +76,6 @@ Every claim has a status: proven (with the theorem name), tested (with the tools
 
 ## Pull requests
 
-- Required checks: `no-session-links` (no commit message of the pull request and not its body contains `claude.ai/code/session` or a line starting with `Claude-Session:`) and `experiments` (every `check (<name>)` job succeeded). The `gpu-conformance` workflow (check `GPU conformance on lavapipe`; only when a pull request changes `experiments/`, `crates/evident-kernels/`, `Evidentc/`, `std/` or the workflow) and `placement report` are not required.
+- Required checks: `no-session-links` (no commit message of the pull request and not its body contains `claude.ai/code/session` or a line starting with `Claude-Session:`) and `experiments` (every selected `check (<name>)` job succeeded; a pull request selects the jobs that its change can affect, none for a change to documents only, and all of them when in doubt: AGENTS.md, Adding an experiment). The `gpu-conformance` workflow (check `GPU conformance on lavapipe`; only when a pull request changes `experiments/`, `crates/evident-kernels/`, `Evidentc/`, `std/` or the workflow) and `placement report` are not required.
 - Pull requests are merged by squash only, the history of `main` is linear, and every review thread must be resolved before the merge.
 - The subject of the squashed commit on `main` is the title of the pull request (for a pull request of one commit, GitHub proposes that commit's subject instead), followed by ` (#<number>)`. Existing titles are one English sentence in the imperative, without a prefix, for example `Add a fixed-point experiment: proven arithmetic and a format derived from a range and a tolerance`. No check enforces this.

@@ -3,7 +3,9 @@ name: experiments
 # Runs experiments/<name>/check.sh for every experiment that has one. Adding an experiment
 # needs no edit here: the discover job finds it, and its optional ci.json selects the
 # timeout, the Lake build outputs to cache and the tools to install (see AGENTS.md and
-# scripts/experiments-matrix.py). The final job, `experiments`, is the required check; the
+# scripts/experiments-matrix.py). On a pull request the discover job selects the experiments
+# that the change can affect, and all of them when it cannot tell; a push to main and a
+# manual run check every experiment. The final job, `experiments`, is the required check; the
 # `placement-report` job, which is not required, assesses every placement unit from the
 # evidence that each check job uploads.
 on:
@@ -63,18 +65,41 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
+      # The numbers of selected experiments and of all experiments, and one sentence that
+      # says what is selected.
+      count: ${{ steps.list.outputs.count }}
+      total: ${{ steps.list.outputs.total }}
+      selection: ${{ steps.list.outputs.selection }}
     steps:
+      # The whole history, in this job only: the selection compares the head of a pull request
+      # with its merge base, which a shallow clone may not hold. (The script selects every
+      # experiment in a shallow clone.)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      # Before the script decides what runs: its own cases.
+      - name: Self-test of the selection
+        run: python3 -I scripts/experiments-matrix.py self-test
 
       # Fails on an unknown key, a wrong type or a tool outside the allowlist in any ci.json.
-      - name: List experiments and validate ci.json
+      # On a pull request, selects the experiments that the paths changed since the merge base
+      # can affect (the rules are in scripts/experiments-matrix.py), and every experiment when
+      # in doubt; the log gives the reason for each. Any other event selects every experiment.
+      # The revisions are those of the event; the tree that is read is the checkout, the merge
+      # of the pull request into its base.
+      - name: List experiments, validate ci.json and select the affected ones
         id: list
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          python3 scripts/experiments-matrix.py . > "$RUNNER_TEMP/matrix"
+          python3 scripts/experiments-matrix.py . --event "$EVENT" --base "$BASE" --head "$HEAD" > "$RUNNER_TEMP/matrix"
           cat "$RUNNER_TEMP/matrix"
           cat "$RUNNER_TEMP/matrix" >> "$GITHUB_OUTPUT"
+          sed -n 's/^selection=//p' "$RUNNER_TEMP/matrix" >> "$GITHUB_STEP_SUMMARY"
 
       # The script's own cases, and that it reads the pinned versions from this file.
       - name: Self-test of the tested-claims script
@@ -83,6 +108,9 @@ jobs:
   check:
     name: check (${{ matrix.experiment }})
     needs: discover
+    # A matrix without entries is an error, so a pull request that selects no experiment
+    # skips this job; the `experiments` job accepts that case only.
+    if: needs.discover.outputs.count != '0'
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.timeout-minutes }}
     strategy:
@@ -286,10 +314,11 @@ jobs:
   # The placement report: the assessment by governance/ of every unit of
   # governance/units.json at this commit, from the evidence of the check jobs
   # (scripts/placement-collect.py). It records gaps without failing, and it is not a required
-  # check: the `experiments` job does not need it.
+  # check: the `experiments` job does not need it. On a pull request it has the evidence of
+  # the selected experiments only, and its first paragraph says so.
   placement-report:
     name: placement report
-    needs: check
+    needs: [discover, check]
     if: always() && needs.check.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -349,10 +378,25 @@ jobs:
           pattern: placement-evidence-*
           path: ${{ runner.temp }}/placement-evidence
 
+      # The report starts with what this run selected, which scope.txt beside report.json
+      # repeats for a reader of the JSON. SELECTION holds fixed text and validated experiment
+      # names only.
       - name: Write the placement report
+        env:
+          SELECTION: ${{ needs.discover.outputs.selection }}
+          COUNT: ${{ needs.discover.outputs.count }}
+          TOTAL: ${{ needs.discover.outputs.total }}
         run: |
           python3 -I scripts/placement-collect.py report . "$RUNNER_TEMP/placement-evidence" \
             "$RUNNER_TEMP/placement-report" --assess governance/.lake/build/bin/assess
+          scope="**Scope of this run.** $SELECTION"
+          if [ "$COUNT" != "$TOTAL" ]; then
+            scope="$scope The units of an experiment that this run did not select have no evidence from this run: Problems lists each of them, and their assessments below are made without that evidence. This report is therefore not a baseline; the report of a run on main is."
+          fi
+          report="$RUNNER_TEMP/placement-report/report.md"
+          printf '%s\n' "$scope" > "$RUNNER_TEMP/placement-report/scope.txt"
+          printf '%s\n\n' "$scope" | cat - "$report" > "$report.new"
+          mv "$report.new" "$report"
           # The report also goes to the log, which a client can read over the REST API when it cannot fetch the artifact.
           tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/placement-report/report.md"
 
@@ -364,8 +408,10 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # The single check that a ruleset requires: it fails unless discovery and every
-  # experiment job succeeded, also when some of them failed or were cancelled.
+  # The single check that a ruleset requires: it fails unless discovery and every selected
+  # experiment job succeeded, also when some of them failed or were cancelled. When discovery
+  # selected no experiment (a pull request that changes documents only), the check job is
+  # skipped and this job succeeds; a check job skipped for any other reason fails it.
   experiments:
     name: experiments
     needs: [discover, check]
@@ -377,7 +423,14 @@ jobs:
         env:
           DISCOVER: ${{ needs.discover.result }}
           CHECK: ${{ needs.check.result }}
+          COUNT: ${{ needs.discover.outputs.count }}
+          SELECTION: ${{ needs.discover.outputs.selection }}
         run: |
-          echo "discover: $DISCOVER, check: $CHECK"
+          echo "discover: $DISCOVER, check: $CHECK, selected experiments: $COUNT"
+          echo "$SELECTION"
           test "$DISCOVER" = success
-          test "$CHECK" = success
+          if [ "$COUNT" = 0 ]; then
+            test "$CHECK" = skipped
+          else
+            test "$CHECK" = success
+          fi

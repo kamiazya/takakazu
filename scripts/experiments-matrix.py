@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""List the experiments that CI checks, validate their ci.json, and print the job matrices.
+"""List the experiments that CI checks, validate their ci.json, select the ones that a pull
+request can affect, and print the job matrix.
 
-Usage: experiments-matrix.py [REPO_ROOT]
+Usage:
+  experiments-matrix.py [REPO_ROOT] [--event EVENT] [--base REV] [--head REV]
+  experiments-matrix.py self-test
 
 An experiment is a directory experiments/<name>/ that holds check.sh. Its optional
 experiments/<name>/ci.json says how it differs from the defaults (see AGENTS.md):
@@ -21,15 +24,73 @@ experiments/<name>/ci.json says how it differs from the defaults (see AGENTS.md)
 Every key is optional; an unknown key, a wrong type or a tool outside TOOLS is an error.
 The file selects among installs that the workflow defines; it cannot add commands.
 
-Prints one line, `matrix=<json>`, a job matrix `{"include": [...]}` with one entry per
-experiment, in the format of $GITHUB_OUTPUT.
+Selection. Without --event, or with an event other than pull_request (a push to main, a
+manual run), every experiment is selected. With `--event pull_request --base REV --head REV`
+the paths that differ between the merge base of the two revisions and REV of --head decide
+(`select` below, a function of those paths and of what `read_tree` reads from REPO_ROOT):
+
+  * a path that every experiment builds against or is checked with (SHARED_DIRS,
+    SHARED_FILES) selects all experiments;
+  * a path under experiments/<name>/ selects <name>, and every experiment that depends on
+    it, directly or through others, also through a directory without check.sh. The
+    experiments of READS_EVERY_EXPERIMENT depend on every other one;
+  * the placement policy and its machine form (POLICY_DIRS, POLICY_FILES) select
+    placement-policy;
+  * a document that no check reads selects nothing: the files of DOC_FILES, and under
+    DOC_DIRS a file of a document type (DOC_SUFFIXES) only;
+  * anything else selects all experiments: a path outside these lists (any other file under
+    docs/ among them), a path under an experiments/<name>/ that the tree does not hold
+    (deleted or renamed), no changed path at all, a dependency that cannot be read (a
+    lakefile.toml that is not TOML, a lakefile.lean, a required path that does not exist, a
+    tested-claims.txt that scripts/tested-claims.py rejects), a shallow clone, a failed git
+    command.
+
+What `read_tree` reads as a dependency of experiments/<name>/ on another directory of
+experiments/:
+
+  * a `path` requirement of its lakefile.toml, resolved as a path, and `lake-dependencies`
+    of its ci.json;
+  * in its tested-claims.txt, read with the parser of scripts/tested-claims.py: a rule
+    `CLAIM<TAB>@OTHER`, and a `record` line. A record outside build output is committed data,
+    so it selects its readers when its own directory changes and not when something changes
+    that this directory depends on (the records of gpu-conformance, whose scripts name the
+    experiments whose output they run). The templates of the rules are text, not paths;
+  * in every other file that is not *.md, in every subdirectory but build output (.lake,
+    out, target), on a line that is not a comment (`#`, `//`): `../<other>`, and
+    `experiments/<other>`, the same directory named from the root. Of a *.lean file only
+    `../<other>` is read, comments included.
+
+An experiment whose files reach outside its directory without naming where (UNRESOLVED:
+`../$name`, `cd ..`, `$(dirname "$PWD")`, `git rev-parse --show-toplevel`, `.parent.parent`,
+`$root/experiments/$name`, a symbolic link, and the like) depends on every other one: a
+change to any experiment selects it, and the log names the file and the text.
+
+The selection is a decision about cost, not evidence. It does not see: a name of another
+experiment built from parts (`d=..; "$d/other"`, `"exp" + "eriments"`), a path from the
+root of the repository whose text does not hold `experiments` (`cd ../..` and then a
+variable that holds it), a file that a Lean program opens under a name other than
+`../<other>`, a file tracked under .lake/, out/ or target/, and what a line that starts
+with `#` or `//` does when it is not a comment (in a here-document). An experiment that
+reads a file in such a way is not selected, and its failure then shows on main, where
+every experiment runs.
+
+Prints, in the format of $GITHUB_OUTPUT: `matrix=<json>`, a job matrix `{"include": [...]}`
+with one entry per selected experiment (none: `{"include":[]}`, which a job must not expand);
+`count=<n>`, the number of selected experiments; `total=<n>`, the number of experiments; and
+`selection=<text>`, one sentence that says what is selected and why. The reasons, with the
+changed paths, go to stderr.
 Exits with code 1 and one message per problem on stderr if any ci.json is invalid or no
-experiment is found.
+experiment is found. Every ci.json is validated, whatever is selected.
 """
 
+import importlib.util
 import json
+import os
 import re
+import subprocess
 import sys
+import tempfile
+import tomllib
 from pathlib import Path
 
 # The installs that .github/workflows/experiments.yml knows; their versions are pinned there.
@@ -112,8 +173,754 @@ def entry(name, config):
     return result
 
 
+# What every experiment builds against or is checked with: the shared Lean libraries, the
+# shared checkers, the generated crates, and the workflows (tested-claims.py reads the pinned
+# versions from experiments.yml).
+SHARED_DIRS = ("Evidentc", "std", "scripts", "crates", ".github")
+SHARED_FILES = ("Evidentc.lean", "lakefile.toml", "lean-toolchain", "lake-manifest.json")
+# What only experiments/placement-policy/check.sh reads.
+POLICY_EXPERIMENT = "placement-policy"
+POLICY_DIRS = ("governance",)
+POLICY_FILES = ("AGENTS.md", "docs/placement-policy.md", "experiments/README.md")
+# Documents that no check reads. (A README.md inside an experiment is not one of them: the
+# lint requires its sections, and a check.sh may compare it with what it measures.) Under a
+# directory of documents only a file of a document type is one: scripts/placement-collect.py
+# reads every tracked lakefile.lean, lakefile.toml, lake-manifest.json, Cargo.toml,
+# Cargo.lock and tested-claims.txt, wherever it is, and placement-policy fails on what it
+# finds there. The types are those that docs/ holds.
+DOC_DIRS = ("docs",)
+DOC_SUFFIXES = (".md", ".svg")
+DOC_FILES = ("README.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "OUTPUT-EXCEPTION.md")
+# Experiments whose check.sh reads every experiment (the lint and the collector of placement
+# facts), so that a change to any experiment selects them.
+READS_EVERY_EXPERIMENT = (POLICY_EXPERIMENT,)
+# Directories of build output, which hold no source.
+OUTPUT_DIRS = (".lake", "out", "target", "__pycache__")
+# A file of another experiment, named from the experiment's directory or from the root.
+SIBLING = re.compile(r"\.\./([a-z0-9][a-z0-9-]*)")
+ROOTED = re.compile(r"(?<![\w.-])experiments/([a-z0-9][a-z0-9-]*)")
+# Text that reaches outside the experiment's directory without naming where: a sibling
+# given by a variable or a pattern; the directory of the experiments itself (`cd ..`,
+# `<path>/..`, the directory of $PWD, `".."` as an argument, `.parent.parent`); the root of
+# the repository asked of git; and the directory experiments/ of the root without the name
+# of an experiment after it. Such an experiment depends on every other one.
+# `../..`, the root of the repository, is not in this list: every check.sh builds the shared
+# libraries there, and a path from the root into another experiment spells `experiments`.
+ANY_SIBLING = re.compile(r"\.\./[\"'$*{\[?]")
+UNRESOLVED = re.compile("|".join((
+    ANY_SIBLING.pattern,
+    r"\bcd\s+[\"']?\.\.(?![\w./])",
+    r"(?<!\.\.)/\.\.(?![\w./])",
+    r"[(,/=]\s*[\"']\.\.[\"']",
+    r"dirname\s+[\"']?\$[({]?(?:PWD|pwd)",
+    r"\$\{PWD%",
+    r"--show-toplevel",
+    r"\.parent\.parent|\.parents\[|os\.pardir",
+    r"(?<![\w.-])experiments/(?![a-z0-9])",
+    r"/experiments(?![\w/-])",
+    r"[\"']experiments[\"']",
+    r"\bcd\s+[\"']?experiments(?![\w/-])",
+)))
+# The file of rules of tested claims, which scripts/tested-claims.py reads: its grammar is
+# read with that script's own parser, so that the two cannot disagree.
+CLAIMS_FILE = "tested-claims.txt"
+
+
+ALL_DIRS = object()
+
+
+class Tree:
+    """What `select` reads of the repository: `dirs`, the names of the directories under
+    experiments/; `checked`, those with a check.sh; `depends`, for each name of `dirs` the
+    set of names it depends on (ALL_DIRS for every other one); `reads`, for each name the
+    set of names of which it reads a committed record and nothing else; `wide`, for a name
+    that depends on every other one because of what a file holds, that reason; `doubt`, a
+    reason why the dependencies could not be read completely, or None."""
+
+    def __init__(self, checked, dirs=None, depends=None, doubt=None, reads=None, wide=None):
+        self.checked = sorted(checked)
+        self.dirs = set(dirs if dirs is not None else checked) | set(checked)
+        self.depends = {name: set() for name in self.dirs}
+        for name, deps in (depends or {}).items():
+            self.depends[name] = self.dirs - {name} if deps is ALL_DIRS else set(deps)
+        for name in READS_EVERY_EXPERIMENT:
+            if name in self.dirs:
+                self.depends[name] = self.dirs - {name}
+        self.reads = {name: set((reads or {}).get(name, ())) for name in self.dirs}
+        self.wide = {name: why for name, why in (wide or {}).items() if name not in READS_EVERY_EXPERIMENT}
+        self.doubt = doubt
+
+
+def tested_claims_parser():
+    """`parse_rules` of scripts/tested-claims.py, which stands beside this script."""
+    spec = importlib.util.spec_from_file_location("tested_claims", Path(__file__).resolve().parent / "tested-claims.py")
+    module = importlib.util.module_from_spec(spec)
+    written, sys.dont_write_bytecode = sys.dont_write_bytecode, True  # Leave no __pycache__ in the checkout.
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = written
+    return module.parse_rules
+
+
+def below_experiments(directory, path):
+    """The parts below experiments/ of `path`, written in a file of `directory` (a path from
+    the root of the repository): () for experiments/ itself, None for a path outside it."""
+    parts = Path(os.path.normpath(os.path.join(directory, path))).parts
+    return parts[1:] if parts[:1] == ("experiments",) else None
+
+
+def read_tree(root):
+    """The Tree of the working tree at `root`."""
+    experiments_dir = Path(root) / "experiments"
+    dirs = sorted(p.name for p in experiments_dir.iterdir() if p.is_dir()) if experiments_dir.is_dir() else []
+    checked = [name for name in dirs if (experiments_dir / name / "check.sh").is_file()]
+    depends, reads, wide, doubts = {}, {}, {}, []
+    parse_rules = None
+    for name in dirs:
+        here = experiments_dir / name
+        deps, records, unresolved = set(), set(), []
+
+        def refer(file, found, what):
+            """`file` names the directory `found` under experiments/."""
+            if found in dirs:
+                deps.update({found} - {name})
+            else:
+                unresolved.append(f"experiments/{name}/{file} holds {what!r}, which is not an experiment")
+
+        if (here / "lakefile.lean").exists():
+            doubts.append(f"experiments/{name}/lakefile.lean cannot be read for dependencies")
+        lakefile = here / "lakefile.toml"
+        if lakefile.is_file():
+            try:
+                requires = tomllib.loads(lakefile.read_text(encoding="utf-8")).get("require", [])
+                paths = [r["path"] for r in requires if "path" in r]
+                if not all(isinstance(path, str) for path in paths):
+                    raise ValueError("a path that is not a string")
+            except (ValueError, TypeError, UnicodeDecodeError, OSError) as error:
+                doubts.append(f"experiments/{name}/lakefile.toml cannot be read for dependencies: {error}")
+                paths = []
+            for path in paths:
+                # The path as Lake resolves it, whatever its spelling: `../base` and
+                # `../../experiments/base` are the same directory.
+                parts = below_experiments(f"experiments/{name}", path)
+                if parts is None:
+                    continue  # A path outside experiments/ is shared, and a change to it selects everything.
+                if len(parts) == 1 and parts[0] in dirs and parts[0] != name:
+                    deps.add(parts[0])
+                elif len(parts) == 1:
+                    doubts.append(f"experiments/{name}/lakefile.toml requires the path {path!r}, "
+                                  "which is not another experiment")
+                else:
+                    doubts.append(f"experiments/{name}/lakefile.toml requires the path {path!r}, "
+                                  "inside an experiment or experiments/ itself")
+        try:
+            config = json.loads((here / "ci.json").read_text(encoding="utf-8"))
+            listed = config.get("lake-dependencies", []) if isinstance(config, dict) else []
+            deps |= {dep for dep in listed if isinstance(dep, str) and dep in dirs and dep != name}
+        except (OSError, ValueError):
+            pass  # No ci.json; an invalid one fails the validation in main.
+        # Every file is read, in every subdirectory and of every type but *.md, also in a
+        # directory without check.sh: another experiment may run its scripts.
+        for folder, subfolders, files in os.walk(here):
+            subfolders[:] = [d for d in subfolders if d not in OUTPUT_DIRS]
+            inside = Path(folder).relative_to(experiments_dir).as_posix()
+            for file in sorted(files + subfolders):
+                shown = f"{inside}/{file}"[len(name) + 1:]
+                if (Path(folder) / file).is_symlink():
+                    # Where it points is not read; os.walk does not enter a linked directory.
+                    unresolved.append(f"experiments/{name}/{shown} is a symbolic link")
+                    continue
+                if file in subfolders or file.endswith(".md"):
+                    continue
+                if file == CLAIMS_FILE:
+                    # A record is data: it changes only with a change to its own directory, so
+                    # what that directory depends on does not reach the reader. A record
+                    # among build output is written by a run, so it is an ordinary dependency.
+                    # `CLAIM<TAB>@NAME` reads the rules of the experiment NAME. A template is
+                    # text that is compared, never a path that is opened.
+                    try:
+                        parse_rules = parse_rules or tested_claims_parser()
+                        recorded, rules = parse_rules(str(Path(folder) / file))
+                    except (Exception, SystemExit) as error:
+                        doubts.append(f"experiments/{name}/{shown} cannot be read for dependencies: {error}")
+                        continue
+                    for path in recorded.values():
+                        parts = below_experiments("experiments", os.path.relpath(path, experiments_dir))
+                        if parts is None:
+                            continue
+                        if not parts or parts[0] not in dirs:
+                            unresolved.append(f"experiments/{name}/{shown} reads the record {'/'.join(parts)!r}, "
+                                              "which is not in an experiment")
+                        elif set(parts) & set(OUTPUT_DIRS):
+                            deps.update({parts[0]} - {name})
+                        else:
+                            records.update({parts[0]} - {name})
+                    for rule in rules:
+                        if rule["template"].startswith("@"):
+                            # As tested-claims.py resolves it: ../NAME/tested-claims.txt.
+                            parts = below_experiments(f"experiments/{inside}", os.path.join("..", rule["template"][1:]))
+                            if parts is not None and len(parts) == 1:
+                                refer(shown, parts[0], rule["template"])
+                            else:
+                                unresolved.append(f"experiments/{name}/{shown} holds {rule['template']!r}, "
+                                                  "which is not an experiment")
+                    continue
+                try:
+                    text = (Path(folder) / file).read_text(encoding="utf-8", errors="replace")
+                except OSError as error:
+                    doubts.append(f"experiments/{name}/{shown} cannot be read: {error}")
+                    continue
+                if file.endswith(".lean"):
+                    # The manifests of claims are Lean strings that name scripts and records
+                    # in prose; of a Lean file only `../<name>` is read.
+                    code, match = text, ANY_SIBLING.search(text)
+                else:
+                    # A line that is a comment (`#`, `//`) runs nothing.
+                    code = "\n".join(line for line in text.split("\n") if not line.lstrip().startswith(("#", "//")))
+                    for found in ROOTED.findall(code):
+                        refer(shown, found, f"experiments/{found}")
+                    match = UNRESOLVED.search(code)
+                for found in SIBLING.findall(code):
+                    if found in dirs:
+                        deps.update({found} - {name})
+                if match:
+                    unresolved.append(f"experiments/{name}/{shown} holds {match.group(0)!r}")
+        depends[name] = ALL_DIRS if unresolved else deps
+        reads[name] = records - deps
+        if unresolved:
+            wide[name] = unresolved[0]
+    return Tree(checked, dirs, depends, "; ".join(doubts) or None, reads, wide)
+
+
+def select(changed, tree):
+    """Which experiments of `tree.checked` a change to the paths `changed` can affect.
+
+    Returns (names, reasons): `names` is the sorted list of selected experiments, or None for
+    all of them; `reasons` is a list of lines that say why. See the module documentation.
+    """
+    if tree.doubt:
+        return None, [f"all: {tree.doubt}"]
+    if not changed:
+        return None, ["all: no changed path was found"]
+    touched, policy, reasons = {}, [], []
+    for path in sorted(changed):
+        parts = path.split("/")
+        if not path or path.startswith("/") or "" in parts or "." in parts or ".." in parts:
+            return None, [f"all: {path!r} is not a path inside the repository"]
+        top = parts[0]
+        if path in SHARED_FILES or (top in SHARED_DIRS and len(parts) > 1):
+            return None, [f"all: {path!r} is shared by every experiment"]
+        if path in POLICY_FILES or (top in POLICY_DIRS and len(parts) > 1):
+            policy.append(path)
+        elif top == "experiments" and len(parts) > 2:
+            if parts[1] not in tree.dirs:
+                return None, [f"all: {path!r} is under experiments/{parts[1]}, which the tree does not "
+                              "hold (deleted or renamed)"]
+            touched.setdefault(parts[1], path)
+        elif top in DOC_DIRS and len(parts) > 1:
+            if not path.endswith(DOC_SUFFIXES):
+                return None, [f"all: {path!r} is under {top}/ and is not a document "
+                              f"({', '.join(DOC_SUFFIXES)}), so a check may read it"]
+            reasons.append(f"nothing: {path!r} is a document that no check reads")
+        elif path in DOC_FILES:
+            reasons.append(f"nothing: {path!r} is a document that no check reads")
+        else:
+            return None, [f"all: {path!r} is outside every classified area"]
+    selected = {}
+    if policy:
+        if POLICY_EXPERIMENT not in tree.checked:
+            return None, [f"all: {policy[0]!r} changed and there is no experiment {POLICY_EXPERIMENT}"]
+        selected[POLICY_EXPERIMENT] = f"{policy[0]!r} changed"
+    # Every directory that reaches a touched one along the dependencies, and every reader of
+    # a record of a touched one with what depends on that reader.
+    reached = {name: f"{path!r} changed" for name, path in touched.items()}
+    queue = sorted(reached)
+    while queue:
+        target = queue.pop(0)
+        for name in sorted(tree.dirs - set(reached)):
+            if target in tree.depends.get(name, ()):
+                reached[name] = f"depends on {target}"
+                if name in tree.wide:
+                    reached[name] += f", as on every experiment: {tree.wide[name]}"
+            elif target in touched and target in tree.reads.get(name, ()):
+                reached[name] = f"reads a committed record of {target}"
+            else:
+                continue
+            queue.append(name)
+    for name in sorted(reached):
+        if name in tree.checked:
+            selected.setdefault(name, reached[name])
+        else:
+            reasons.append(f"no job: experiments/{name} has no check.sh ({reached[name]})")
+    reasons += [f"{name}: {why}" for name, why in sorted(selected.items())]
+    return sorted(selected), reasons
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True).stdout
+
+
+def changed_paths(root, base, head):
+    """The paths that differ between the merge base of `base` and `head` and `head`, with a
+    rename as its two paths. Returns (paths, None), or (None, reason) when they cannot be
+    computed."""
+    for rev in (base, head):
+        if not rev or rev.startswith("-"):
+            return None, f"no revision to compare ({rev!r})"
+    try:
+        if git(root, "rev-parse", "--is-shallow-repository").strip() != b"false":
+            return None, "the clone is shallow, so the merge base cannot be trusted"
+        merge_base = git(root, "merge-base", base, head).decode().strip()
+        if not merge_base:
+            return None, "no merge base"
+        listing = git(root, "diff", "--name-only", "--no-renames", "-z", merge_base, head)
+    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError) as error:
+        detail = getattr(error, "stderr", b"") or b""
+        return None, f"git failed: {error} {detail.decode(errors='replace').strip()}".strip()
+    return [p.decode(errors="backslashreplace") for p in listing.split(b"\0") if p], None
+
+
+def decide(root, event, base, head, names):
+    """Returns (selected names, sentence for the report, reasons for the log). The sentence
+    says what is selected: it is written before any check runs."""
+    every = f"This run selects every experiment ({len(names)})"
+    if event != "pull_request":
+        why = f"the event is {event}" if event else "no event was given"
+        return names, f"{every}: {why}.", [f"all: {why}"]
+    changed, problem = changed_paths(root, base, head)
+    if changed is None:
+        selected, reasons = None, [f"all: {problem}"]
+    else:
+        tree = read_tree(root)
+        selected, reasons = select(changed, tree)
+        reasons.insert(0, f"{len(changed)} changed path{'' if len(changed) == 1 else 's'} between the merge base "
+                          "of the pull request and its head")
+        reasons[1:1] = [f"experiments/{name} is taken to depend on every experiment: {why}"
+                        for name, why in sorted(tree.wide.items())]
+    if selected is None:
+        return names, (f"{every}: this pull request changes something that every experiment may read, or what "
+                       "it changes could not be determined."), reasons
+    selected = [name for name in names if name in selected]
+    if not selected:
+        return [], (f"This run selects no experiment (of {len(names)}): this pull request changes nothing that "
+                    "one reads."), reasons
+    if len(selected) == len(names):
+        return selected, f"{every}: this pull request can affect each of them.", reasons
+    return selected, (f"This run selects {len(selected)} of {len(names)} experiments, "
+                      f"{'the one' if len(selected) == 1 else 'those'} that this pull request can affect: "
+                      f"{', '.join(selected)}. The others are checked on pushes to main."), reasons
+
+
+# The tree of the self-test: b requires a, c requires b, d reads a record of gpu, which has
+# no check.sh and whose sources name e, f runs a script of lib, which has no check.sh and
+# runs a script of e, and placement-policy reads every experiment.
+TEST_TREE = dict(checked=["a", "b", "c", "d", "e", "f", "placement-policy"],
+                 dirs=["a", "b", "c", "d", "e", "f", "gpu", "lib", "placement-policy"],
+                 depends={"b": {"a"}, "c": {"b"}, "gpu": {"e"}, "f": {"lib"}, "lib": {"e"}},
+                 reads={"d": {"gpu"}})
+ALL = None
+PP = "placement-policy"
+# (what the case shows, changed paths, selected experiments or ALL)
+SELECT_CASES = [
+    ("the shared library", ["Evidentc/Ir.lean"], ALL),
+    ("the root module of the shared library", ["Evidentc.lean"], ALL),
+    ("evident-std", ["std/EvidentStd/Basic.lean"], ALL),
+    ("a shared checker", ["scripts/check-axioms.py"], ALL),
+    ("a generated crate", ["crates/evident-kernels/src/lib.rs"], ALL),
+    ("the root lakefile", ["lakefile.toml"], ALL),
+    ("the root toolchain", ["lean-toolchain"], ALL),
+    ("the root manifest", ["lake-manifest.json"], ALL),
+    ("the workflow", [".github/workflows/experiments.yml"], ALL),
+    ("another workflow", [".github/dependabot.yml"], ALL),
+    ("one experiment", ["experiments/c/C.lean"], ["c", PP]),
+    ("one experiment, two files", ["experiments/c/C.lean", "experiments/c/check.sh"], ["c", PP]),
+    ("the README of an experiment", ["experiments/c/README.md"], ["c", PP]),
+    ("through a directory without check.sh, and not through a record", ["experiments/e/E.lean"], ["e", "f", PP]),
+    ("a directory without check.sh selects those that run it", ["experiments/lib/run.sh"], ["f", PP]),
+    ("an experiment and its dependent", ["experiments/b/B.lean"], ["b", "c", PP]),
+    ("dependents through another experiment", ["experiments/a/A.lean"], ["a", "b", "c", PP]),
+    ("a leaf has no dependents", ["experiments/c/C.lean"], ["c", PP]),
+    ("a record selects its readers", ["experiments/gpu/records/d.json"], ["d", PP]),
+    ("a record and what its directory names", ["experiments/gpu/records/d.json", "experiments/a/A.lean"],
+     ["a", "b", "c", "d", PP]),
+    ("the root README", ["README.md"], []),
+    ("documents", ["docs/horner-form.md", "docs/assets/overview.svg", "CONTRIBUTING.md", "SECURITY.md",
+                   "LICENSE", "OUTPUT-EXCEPTION.md"], []),
+    ("a lakefile under docs/, which the collector of placement facts reads", ["docs/examples/lakefile.lean"], ALL),
+    ("a document and a file under docs/ that is not one", ["docs/a.md", "docs/examples/Cargo.toml"], ALL),
+    ("a file under docs/ without an extension", ["docs/Makefile"], ALL),
+    ("a document under docs/ in other letters", ["docs/NOTES.MD"], ALL),
+    ("the machine form of the policy", ["governance/units.json"], [PP]),
+    ("the policy document", ["docs/placement-policy.md"], [PP]),
+    ("AGENTS.md", ["AGENTS.md"], [PP]),
+    ("the README of experiments/", ["experiments/README.md"], [PP]),
+    ("an unknown file at the top", ["Makefile"], ALL),
+    ("an unknown document at the top", ["NOTES.md"], ALL),
+    ("an unknown directory", ["tools/x.py"], ALL),
+    (".gitignore", [".gitignore"], ALL),
+    ("the hooks", [".githooks/commit-msg"], ALL),
+    ("another spelling of a document", ["readme.md"], ALL),
+    ("an unknown file directly under experiments/", ["experiments/Makefile"], ALL),
+    ("a file named as a shared directory", ["scripts"], ALL),
+    ("a deleted experiment", ["experiments/gone/check.sh"], ALL),
+    ("a renamed experiment", ["experiments/gone/check.sh", "experiments/c/check.sh"], ALL),
+    ("no changed path", [], ALL),
+    ("a path that leaves the repository", ["../x"], ALL),
+    ("an absolute path", ["/etc/passwd"], ALL),
+    ("an empty path", [""], ALL),
+    ("a path that leaves the documents", ["docs/../scripts/check-axioms.py"], ALL),
+    ("a path with an empty part", ["docs//x.md"], ALL),
+    ("documents and an experiment", ["README.md", "experiments/c/C.lean"], ["c", PP]),
+    ("documents, the policy and an experiment", ["docs/horner-form.md", "governance/Governance.lean",
+                                                 "experiments/b/B.lean"], ["b", "c", PP]),
+    ("two experiments", ["experiments/d/D.lean", "experiments/c/C.lean"], ["c", "d", PP]),
+    ("an experiment and a shared file", ["experiments/c/C.lean", "scripts/required-bump"], ALL),
+    ("documents and an unknown file", ["README.md", "Makefile"], ALL),
+    ("documents and a deleted experiment", ["README.md", "experiments/gone/x"], ALL),
+]
+
+
+def self_test():
+    failures, checks = [], [0]
+
+    def check(ok, message):
+        checks[0] += 1
+        if not ok:
+            failures.append(message)
+
+    def expect(what, got, want):
+        check(got == want, f"{what}: got {got!r}, expected {want!r}")
+
+    for what, changed, want in SELECT_CASES:
+        expect(what, select(changed, Tree(**TEST_TREE))[0], want)
+
+    # A file that a shared script reads wherever git tracks it is not a document, whatever
+    # directory holds it: scripts/placement-collect.py reads these names in the whole tree.
+    for file in ("lakefile.lean", "lakefile.toml", "lake-manifest.json", "Cargo.toml", "Cargo.lock",
+                 "tested-claims.txt", "ci.json", "lean-toolchain", "Example.lean", "lib.rs", "tool.py", "run.sh"):
+        expect(f"docs/examples/{file}", select([f"docs/examples/{file}"], Tree(**TEST_TREE))[0], ALL)
+    # The order of the paths does not matter.
+    expect("reversed order", select(["experiments/c/x", "README.md"], Tree(**TEST_TREE))[0], ["c", PP])
+    # A new experiment is in the tree, so it is selected, with placement-policy, which
+    # requires its entry in governance/units.json.
+    new = Tree(checked=TEST_TREE["checked"] + ["new"], dirs=TEST_TREE["dirs"] + ["new"], depends=TEST_TREE["depends"])
+    expect("a new experiment", select(["experiments/new/check.sh", "experiments/new/ci.json"], new)[0], ["new", PP])
+    expect("a new experiment and its unit", select(["experiments/new/check.sh", "governance/units.json"], new)[0],
+           ["new", PP])
+    # Dependencies that could not be read select everything, whatever changed.
+    expect("unread dependencies", select(["README.md"], Tree(**TEST_TREE, doubt="unreadable"))[0], ALL)
+    # Without placement-policy there is nothing to run for a change to the policy.
+    bare = Tree(checked=["a"], dirs=["a"])
+    expect("the policy without its experiment", select(["governance/units.json"], bare)[0], ALL)
+    expect("an experiment without placement-policy", select(["experiments/a/x"], bare)[0], ["a"])
+    # An experiment that depends on every other one, and the reason for it in the log.
+    wide = Tree(checked=["a", "w", PP], dirs=["a", "w", "x"], depends={"w": ALL_DIRS},
+                wide={"w": "check.sh holds 'cd ..'", PP: "check.sh holds '/experiments'"})
+    expect("depends on every experiment", select(["experiments/x/f"], wide)[0], [PP, "w"])
+    expect("the reasons for the experiments that depend on every one", select(["experiments/x/f"], wide)[1][-2:],
+           ["placement-policy: depends on x", "w: depends on x, as on every experiment: check.sh holds 'cd ..'"])
+    # A record is read by those that name it, and by what depends on them; what the directory
+    # of the record depends on does not reach them.
+    record = Tree(checked=["r", "s", "t"], dirs=["g", "r", "s", "t"], depends={"g": {"t"}, "s": {"r"}}, reads={"r": {"g"}})
+    expect("a record: its readers and their dependents", select(["experiments/g/records/x.json"], record)[0], ["r", "s"])
+    expect("a record: not through its directory", select(["experiments/t/x"], record)[0], ["t"])
+    # A cycle of dependencies ends.
+    cycle = Tree(checked=["a", "b"], depends={"a": {"b"}, "b": {"a"}})
+    expect("a cycle", select(["experiments/a/x"], cycle)[0], ["a", "b"])
+    # The reasons name the changed path and the dependency.
+    reasons = select(["experiments/a/A.lean"], Tree(**TEST_TREE))[1]
+    expect("reasons", [r for r in reasons if r.startswith(("a:", "c:"))],
+           ["a: 'experiments/a/A.lean' changed", "c: depends on b"])
+    expect("the reason for a reader of a record", select(["experiments/gpu/records/d.json"], Tree(**TEST_TREE))[1][-2],
+           "d: reads a committed record of gpu")
+    # The reason for everything names the kind of path, so that the log tells a shared path
+    # from one that is merely unknown.
+    for path, kind in (("scripts/check-axioms.py", "shared"), ("lakefile.toml", "shared"),
+                       ("Makefile", "outside every classified area"), ("experiments/gone/x", "deleted or renamed"),
+                       ("../x", "not a path inside the repository"),
+                       ("docs/examples/lakefile.lean", "not a document")):
+        got = select([path], Tree(**TEST_TREE))[1]
+        check(len(got) == 1 and kind in got[0], f"the reason for {path}: got {got!r}, expected one that says {kind!r}")
+
+    def write(path, text):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def run_git(repo, *args):
+        return git(repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+                   "-c", "commit.gpgsign=false", *args).decode().strip()
+
+    def commit(repo, message):
+        run_git(repo, "add", "-A")
+        run_git(repo, "commit", "-q", "--allow-empty", "-m", message)
+        return run_git(repo, "rev-parse", "HEAD")
+
+    require = '[[require]]\nname = "x"\npath = "%s"\n'
+    EVERY = "every other one"
+    # read_tree: (directory, file, text, the directories it depends on). Each directory also
+    # holds a check.sh that names nothing, except `records` and `lib`.
+    files = [
+        ("base", "check.sh", "echo ok\n", set()),
+        ("exp-f32", "check.sh", "echo ok\n", set()),
+        # Where a dependency is read from.
+        ("lake", "lakefile.toml", 'name = "lake"\n' + require % "../base" + require % "../../std", {"base"}),
+        ("toml-root", "lakefile.toml", 'name = "t"\n' + require % "../../experiments/base", {"base"}),
+        # Only the TOML parser reads this path: the text does not hold `../base`.
+        ("toml-escape", "lakefile.toml", 'name = "t"\n' + require % "..\\u002Fbase", {"base"}),
+        ("std-only", "lakefile.toml", 'name = "s"\n' + require % "../../std" + require % "../..", set()),
+        ("ci", "ci.json", '{"lake-dependencies": ["base"]}', {"base"}),
+        ("script", "check.sh", "bash ../base/generate.sh\n", {"base"}),
+        ("digits", "check.sh", "grep -q exp ../exp-f32/Main.lean\n", {"exp-f32"}),
+        ("nested", "tools/gen/run.sh", "bash ../../../base/generate.sh\n", {"base"}),
+        ("python", "gen.py", 'data = open("../base/data.json").read()\n', {"base"}),
+        ("lean-file", "Main.lean", '-- # not a comment line in Lean\n# eval include_str "../base/data.json"\n', {"base"}),
+        ("lean-any", "Main.lean", 'def data (name : String) := IO.FS.readFile s!"../{name}/data.json"\n', EVERY),
+        ("self", "check.sh", "bash ../self/x.sh\nbash ../../experiments/self/check.sh\n", set()),
+        # The rules of tested claims, in the grammar of scripts/tested-claims.py: a record is
+        # read as data, `@name` reads the rules of another experiment, a template is text.
+        ("claims", "tested-claims.txt", "record gpu ../records/r.json\n", set()),
+        ("passthrough", "tested-claims.txt",
+         "# a comment\t@lake\n\n[Section]\nclaim_x\t@base\nclaim_y\tran {gpu.count} inputs\n", {"base"}),
+        ("passthrough-missing", "tested-claims.txt", "claim_x\t@nowhere\n", EVERY),
+        ("generated-record", "tested-claims.txt", "record gen ../base/out/r.json\n", {"base"}),
+        ("claims-text", "tested-claims.txt",
+         "claim_x\texperiments/base/run.sh (by hand), see ../base/records/x.json and ../$other\n", set()),
+        # Where it is not.
+        ("readme", "README.md", "See [base](../base/README.md); run `cd .. && bash base/x.sh`.\n", set()),
+        ("output", ".lake/packages/x.sh", "bash ../base/generate.sh\n", set()),
+        ("output", "out/log.txt", "../base\n", set()),
+        ("comment", "check.sh", "# cd .. && bash base/x.sh, as experiments/base does\n  // experiments/base\n"
+         "# By hand: bash ../base/generate.sh\necho ok\n", set()),
+        ("lean-text", "Main.lean", 'def evidence := "experiments/base/run.sh, after cd .."\n', set()),
+        ("root", "check.sh", "(cd ../.. && lake build)\n(cd ../../std && lake build)\n"
+         "python3 -I ../../scripts/check-axioms.py check\nrustc --out-dir ../../target x.rs\n", set()),
+        # A file of another experiment, named from the root of the repository.
+        ("cd-root", "check.sh", "(cd ../.. && bash experiments/base/generate.sh)\n", {"base"}),
+        ("root-var", "check.sh", 'root=../..\nbash "$root/experiments/base/generate.sh"\n', {"base"}),
+        # A sibling that cannot be read from the text: the experiment depends on every other one.
+        ("any", "check.sh", 'for e in base lake; do bash "../$e/generate.sh"; done\n', EVERY),
+        ("glob", "check.sh", "cat ../*/ci.json\n", EVERY),
+        ("brace", "check.sh", "ls ../{base,lake}/check.sh\n", EVERY),
+        ("quoted", "check.sh", 'e=base\nbash ../"$e"/generate.sh\n', EVERY),
+        ("cd-parent", "check.sh", "cd .. && bash base/generate.sh\n", EVERY),
+        ("cd-quoted", "check.sh", 'cd ".."\nbash base/generate.sh\n', EVERY),
+        ("up-from-script", "check.sh", 'bash "$(dirname "$0")/.."/base/generate.sh\n', EVERY),
+        ("dirname", "check.sh", 'bash "$(dirname "$PWD")/base/generate.sh"\n', EVERY),
+        ("pwd-cut", "check.sh", 'bash "${PWD%/*}/base/generate.sh"\n', EVERY),
+        ("py-pardir", "gen.py", 'import os\nbase = os.path.join(os.pardir, "base")\n', EVERY),
+        ("toplevel", "check.sh", 'top=$(git rev-parse --show-toplevel)\n', EVERY),
+        ("root-any", "check.sh", 'root=../..\nfor e in base lake; do bash "$root/experiments/$e/x.sh"; done\n', EVERY),
+        ("root-list", "check.sh", 'ls "$root/experiments"\n', EVERY),
+        ("root-cd", "check.sh", "cd ../..\ncd experiments\nbash base/x.sh\n", EVERY),
+        ("absent", "check.sh", "bash ../../experiments/nowhere/x.sh\n", EVERY),
+        ("py-parent", "gen.py", 'from pathlib import Path\nbase = Path(__file__).parent.parent / "base"\n', EVERY),
+        ("py-parents", "gen.py", 'from pathlib import Path\nbase = Path(__file__).parents[1] / "base"\n', EVERY),
+        ("py-join", "gen.py", 'import os\nbase = os.path.join("..", "base")\n', EVERY),
+        ("py-root", "gen.py", 'base = root / "experiments" / name\n', EVERY),
+        # A directory without check.sh: the records that others read, with a script that runs
+        # the output of an experiment; and a library of scripts.
+        ("records", "run.sh", "cat ../readme/out/kernel.wgsl\n", {"readme"}),
+        ("records", "r.json", "{}", {"readme"}),
+        ("lib", "run.sh", "bash ../base/generate.sh\n", {"base"}),
+        ("uses-lib", "check.sh", "bash ../lib/run.sh\n", {"lib"}),
+    ]
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp) / "tree"
+        exp = repo / "experiments"
+        wants = {PP: EVERY}
+        for name, file, text, want in files:
+            wants[name] = want
+            if name not in ("records", "lib") and file != "check.sh":
+                write(exp / name / "check.sh", "echo ok\n")
+            write(exp / name / file, text)
+        write(exp / PP / "check.sh", "echo ok\n")
+        (exp / "link").mkdir()
+        write(exp / "link" / "check.sh", "bash run.sh\n")
+        os.symlink("../base/generate.sh", exp / "link" / "run.sh")
+        wants["link"] = EVERY
+        tree = read_tree(repo)
+        others = set(tree.dirs)
+        every = sorted(name for name, want in wants.items() if want == EVERY)
+        expect("read_tree: no doubt", tree.doubt, None)
+        expect("read_tree: directories", others, set(wants))
+        expect("read_tree: checked", tree.checked, sorted(others - {"records", "lib"}))
+        for name, want in sorted(wants.items()):
+            expect(f"read_tree: dependencies of {name}", tree.depends[name], others - {name} if want == EVERY else want)
+            expect(f"read_tree: a reason in the log for {name}", name in tree.wide, want == EVERY and name != PP)
+        expect("read_tree: records read", {name: sorted(read) for name, read in tree.reads.items() if read},
+               {"claims": ["records"]})
+        expect("read_tree: the reason names the file and what it holds", tree.wide.get("cd-parent"),
+               "experiments/cd-parent/check.sh holds 'cd ..'")
+        expect("read_tree: selection", select(["experiments/base/x"], tree)[0],
+               sorted(set(every) | {"base", "uses-lib"} | {name for name, want in wants.items()
+                                                           if want != EVERY and "base" in want and name != "lib"}))
+        expect("read_tree: a record", select(["experiments/records/r.json"], tree)[0], sorted(set(every) | {"claims"}))
+        expect("read_tree: not through a record", select(["experiments/readme/x"], tree)[0], sorted(set(every) | {"readme"}))
+        expect("read_tree: through a directory without check.sh", select(["experiments/lib/x"], tree)[0],
+               sorted(set(every) | {"uses-lib"}))
+        # What cannot be read is a doubt.
+        for what, file, text in (
+                ("a lakefile that is not TOML", "lakefile.toml", "name = "),
+                ("a lakefile.lean", "lakefile.lean", "import Lake\n"),
+                ("a required experiment that does not exist", "lakefile.toml", require % "../missing"),
+                ("a required path inside an experiment", "lakefile.toml", require % "../base/sub"),
+                ("a required path that is not a string", "lakefile.toml", '[[require]]\nname = "x"\npath = 1\n'),
+                ("rules of tested claims that tested-claims.py rejects", "tested-claims.txt", "claim_x @lake\n")):
+            write(exp / "base" / file, text)
+            tree = read_tree(repo)
+            check(bool(tree.doubt), f"read_tree: {what} is not a doubt")
+            expect(f"read_tree: {what} selects all", select(["README.md"], tree)[0], ALL)
+            (exp / "base" / file).unlink()
+        expect("read_tree: no doubt after the controls", read_tree(repo).doubt, None)
+
+        # changed_paths and the command line, on a repository with a pull request: main has
+        # moved on since the branch started, which must not count as a change of the branch.
+        repo = Path(tmp) / "git"
+        repo.mkdir()
+        run_git(repo, "init", "-q", "-b", "main")
+        for name in ("a", "b", "c", "gone", PP):
+            write(repo / "experiments" / name / "check.sh", "echo ok\n")
+        write(repo / "experiments" / "b" / "lakefile.toml", 'name = "b"\n' + require % "../a")
+        write(repo / "experiments" / "c" / "old.txt", "old\n")
+        write(repo / "README.md", "readme\n")
+        write(repo / "AGENTS.md", "agents\n")
+        start = commit(repo, "start")
+        run_git(repo, "checkout", "-q", "-b", "pr")
+        write(repo / "experiments" / "a" / "A.lean", "theorem a : True := trivial\n")
+        run_git(repo, "mv", "experiments/c/old.txt", "experiments/c/new.txt")
+        head = commit(repo, "change a, rename a file of c")
+        run_git(repo, "checkout", "-q", "main")
+        write(repo / "scripts" / "shared.py", "pass\n")
+        base = commit(repo, "main moves on")
+        run_git(repo, "checkout", "-q", "pr")
+        expect("changed_paths: against the merge base", changed_paths(repo, base, head),
+               (["experiments/a/A.lean", "experiments/c/new.txt", "experiments/c/old.txt"], None))
+        expect("changed_paths: nothing changed", changed_paths(repo, base, start), ([], None))
+        for what, args in (("an unknown revision", (base, "0" * 40)), ("no revision", ("", head)),
+                           ("an option as a revision", ("--all", head)), ("no repository", None)):
+            paths, problem = changed_paths(Path(tmp), base, head) if args is None else changed_paths(repo, *args)
+            check(paths is None and problem and (not what.endswith("revision") or "unknown" in what
+                                                 or "no revision to compare" in problem),
+                  f"changed_paths: {what} gives {paths!r} and the reason {problem!r}")
+        shallow = Path(tmp) / "shallow"
+        run_git(Path(tmp), "clone", "-q", "--depth", "1", "--branch", "pr", repo.as_uri(), str(shallow))
+        paths, problem = changed_paths(shallow, head, head)
+        check(paths is None and "shallow" in (problem or ""),
+              f"changed_paths: a shallow clone gives {paths!r} and the reason {problem!r}")
+
+        def cli(root, *args):
+            result = subprocess.run([sys.executable, "-I", __file__, str(root), *args], capture_output=True, text=True)
+            outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
+            names = [item["experiment"] for item in json.loads(outputs.get("matrix", '{"include":[]}'))["include"]]
+            return result.returncode, names, outputs, result.stderr
+
+        def pull_request(revision):
+            return cli(repo, "--event", "pull_request", "--base", base, "--head", revision)
+
+        everything = ["a", "b", "c", "gone", PP]
+        for what, args, want in (
+                ("no event", (), everything),
+                ("a push", ("--event", "push", "--base", base, "--head", head), everything),
+                ("a manual run", ("--event", "workflow_dispatch"), everything),
+                ("a pull request", ("--event", "pull_request", "--base", base, "--head", head), ["a", "b", "c", PP]),
+                ("a pull request without revisions", ("--event", "pull_request"), everything),
+                ("a pull request with an unknown base", ("--event", "pull_request", "--base", "0" * 40, "--head", head),
+                 everything)):
+            code, names, outputs, log = cli(repo, *args)
+            expect(f"command line: {what}: exit code", code, 0)
+            expect(f"command line: {what}: matrix", names, want)
+            expect(f"command line: {what}: count", outputs.get("count"), str(len(want)))
+            expect(f"command line: {what}: total", outputs.get("total"), "5")
+            check("selection:" in log and outputs.get("selection"), f"command line: {what}: no reason in the log or the outputs")
+        # The sentence says what is selected, not what was checked: it is written before any
+        # check runs, and it is shown also when a check failed.
+        expect("command line: the sentence of a push", cli(repo, "--event", "push")[2]["selection"],
+               "This run selects every experiment (5): the event is push.")
+        expect("command line: the sentence names the selection", pull_request(head)[2]["selection"],
+               "This run selects 4 of 5 experiments, those that this pull request can affect: "
+               "a, b, c, placement-policy. The others are checked on pushes to main.")
+        # A pull request of documents selects nothing, and says so.
+        run_git(repo, "checkout", "-q", "-b", "docs", start)
+        write(repo / "README.md", "another readme\n")
+        docs = commit(repo, "documents")
+        code, names, outputs, log = pull_request(docs)
+        expect("command line: documents", (code, names, outputs.get("count"), outputs.get("matrix")),
+               (0, [], "0", '{"include":[]}'))
+        expect("command line: the sentence of documents", outputs.get("selection"),
+               "This run selects no experiment (of 5): this pull request changes nothing that one reads.")
+        # One selected experiment, in the singular.
+        run_git(repo, "checkout", "-q", "-b", "policy", start)
+        write(repo / "AGENTS.md", "other agents\n")
+        code, names, outputs, log = pull_request(commit(repo, "the policy"))
+        expect("command line: the sentence of one experiment", outputs.get("selection"),
+               "This run selects 1 of 5 experiments, the one that this pull request can affect: "
+               "placement-policy. The others are checked on pushes to main.")
+        # A pull request that changes a shared file selects everything, and says why.
+        run_git(repo, "checkout", "-q", "-b", "shared", start)
+        write(repo / "scripts" / "other.py", "pass\n")
+        code, names, outputs, log = pull_request(commit(repo, "a shared file"))
+        expect("command line: a shared file", (code, names), (0, everything))
+        check(outputs.get("selection", "").startswith("This run selects every experiment (5): this pull request changes"),
+              f"command line: a shared file: the sentence is {outputs.get('selection')!r}")
+        # A pull request that can affect every experiment does not speak of the others.
+        run_git(repo, "checkout", "-q", "-b", "each", start)
+        for name in ("a", "c", "gone"):
+            write(repo / "experiments" / name / "x.txt", "x\n")
+        code, names, outputs, log = pull_request(commit(repo, "every experiment"))
+        expect("command line: every experiment, one by one", (code, names, outputs.get("selection")),
+               (0, everything, "This run selects every experiment (5): this pull request can affect each of them."))
+        # A pull request that deletes an experiment selects everything.
+        run_git(repo, "checkout", "-q", "-b", "delete", start)
+        run_git(repo, "rm", "-q", "-r", "experiments/gone")
+        deleted = commit(repo, "delete an experiment")
+        code, names, outputs, log = pull_request(deleted)
+        expect("command line: a deleted experiment", (code, names), (0, ["a", "b", "c", PP]))
+        check("deleted or renamed" in log, f"command line: a deleted experiment: the log is {log!r}")
+        # An experiment that depends on every other one is named in the log, with the reason.
+        run_git(repo, "checkout", "-q", "-b", "wide", start)
+        write(repo / "experiments" / "c" / "check.sh", "cd .. && bash a/check.sh\n")
+        write(repo / "experiments" / "b" / "B.lean", "theorem b : True := trivial\n")
+        code, names, outputs, log = pull_request(commit(repo, "an experiment that leaves its directory"))
+        expect("command line: an experiment that depends on every other one", (code, names), (0, ["b", "c", PP]))
+        check("selection: experiments/c is taken to depend on every experiment: experiments/c/check.sh holds 'cd ..'" in log,
+              f"command line: an experiment that depends on every other one: the log is {log!r}")
+        # A path with a line break reaches the log only, quoted, and no output.
+        run_git(repo, "checkout", "-q", "-b", "odd", start)
+        write(repo / "experiments" / "a" / "x\nmatrix=bad", "x\n")
+        odd = commit(repo, "a path with a line break")
+        code, names, outputs, log = pull_request(odd)
+        expect("command line: a path with a line break", (code, names, sorted(outputs)),
+               (0, ["a", "b", PP], ["count", "matrix", "selection", "total"]))
+        # An invalid ci.json fails whatever is selected.
+        write(repo / "experiments" / "c" / "ci.json", '{"unknown": 1}')
+        expect("command line: an invalid ci.json", pull_request(docs)[0], 1)
+        expect("command line: an unknown option", cli(repo, "--unknown")[0], 2)
+
+    for failure in failures:
+        print(f"FAIL: {failure}", file=sys.stderr)
+    if failures:
+        return 1
+    print(f"self-test: {checks[0]} checks passed")
+    return 0
+
+
 def main(argv):
-    root = Path(argv[1] if len(argv) > 1 else ".")
+    args = argv[1:]
+    if args == ["self-test"]:
+        return self_test()
+    options = {"--event": "", "--base": "", "--head": ""}
+    positional = []
+    while args:
+        arg = args.pop(0)
+        if arg in options and args:
+            options[arg] = args.pop(0)
+        elif arg.startswith("--") or positional:
+            print(__doc__.split("\n\n")[1], file=sys.stderr)
+            return 2
+        else:
+            positional.append(arg)
+    root = Path(positional[0] if positional else ".")
     experiments_dir = root / "experiments"
     problems, check = [], []
     for script in sorted(experiments_dir.glob("*/check.sh")):
@@ -140,7 +947,19 @@ def main(argv):
         for problem in problems:
             print(f"error: {problem}", file=sys.stderr)
         return 1
-    print("matrix=" + json.dumps({"include": check}, separators=(",", ":")))
+    names = [item["experiment"] for item in check]
+    selected, sentence, reasons = decide(root, options["--event"], options["--base"], options["--head"], names)
+    for reason in reasons:
+        print(f"selection: {reason}", file=sys.stderr)
+    print(f"selection: {sentence}", file=sys.stderr)
+    # One line each: `sentence` holds validated experiment names and fixed text only, never
+    # a path of the pull request, which could hold a line break.
+    assert "\n" not in sentence and "\r" not in sentence
+    print("matrix=" + json.dumps({"include": [item for item in check if item["experiment"] in selected]},
+                                 separators=(",", ":")))
+    print(f"count={len(selected)}")
+    print(f"total={len(names)}")
+    print(f"selection={sentence}")
     return 0
 
 
