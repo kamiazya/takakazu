@@ -1,7 +1,9 @@
 import IntegerPrng
 import EvidentStd.Assurance
 #print axioms IntegerPrng.step_injective
+#print axioms IntegerPrng.step_zero
 #print axioms IntegerPrng.step_ne_zero
+#print axioms IntegerPrng.stepContract_sound
 #print axioms IntegerPrng.Ir.eval_lower
 #print axioms IntegerPrng.Ir.Program.toRust_eval
 #print axioms IntegerPrng.Ir.Program.toRust_eval_none

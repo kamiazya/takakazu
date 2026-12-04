@@ -4,7 +4,9 @@
 # failed and exit with a nonzero code.
 #
 # Default: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
-# evident-std and the shared evidentc library each on its own, proofs, code generation,
+# evident-std and the shared evidentc library each on its own, proofs, their axioms (only
+# step_injective may trust Lean.ofReduceBool), code generation, the proven claims of the
+# manifest against those axioms (check_claim_axioms.py, with two copies that must fail),
 # rustc on every emitted Rust file and naga on the emitted WESL (through the shared
 # checker, each also with a u32 shift by 32 that must be rejected), the Lean reference
 # sequences, differential and property tests against the Lean oracle, layer fingerprints,
@@ -82,6 +84,7 @@ lake build
 step "axioms of the main theorems and of the assurance model of evident-std"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
+echo "$axioms" > out/axioms.txt
 if echo "$axioms" | grep -q sorryAx; then
   echo "a theorem depends on sorryAx" >&2
   exit 1
@@ -92,14 +95,15 @@ if [ -n "$unexpected" ]; then
   echo "unexpected axioms: $unexpected" >&2
   exit 1
 fi
-if [ "$(echo "$axioms" | grep -cE 'depends on axioms|does not depend on any axioms')" -ne 30 ]; then
-  echo "expected axiom reports for 30 theorems" >&2
+if [ "$(echo "$axioms" | grep -cE 'depends on axioms|does not depend on any axioms')" -ne 32 ]; then
+  echo "expected axiom reports for 32 theorems" >&2
   exit 1
 fi
-# Only the bv_decide proofs may trust the compiler (Lean.ofReduceBool).
-if echo "$axioms" | grep -v -e "^'IntegerPrng.step_injective'" -e "^'IntegerPrng.step_ne_zero'" \
-  | grep -q 'Lean.ofReduceBool'; then
-  echo "a lowering theorem depends on Lean.ofReduceBool" >&2
+# Only the bv_decide proof (step_injective) may trust the compiler (Lean.ofReduceBool). In
+# particular step_ne_zero and stepContract_sound, on which the generated unsafe code
+# (NonZeroU32::new_unchecked) rests, and the lowering theorems must not.
+if echo "$axioms" | grep -v -e "^'IntegerPrng.step_injective'" | grep -q 'Lean.ofReduceBool'; then
+  echo "a theorem other than step_injective depends on Lean.ofReduceBool" >&2
   exit 1
 fi
 
@@ -113,6 +117,35 @@ lake exe generate manifest > out/manifest.json
 for f in out/xorshift32.rs out/xorshift32_api.rs out/xorshift32_host.rs out/xorshift32.wesl out/manifest.json; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
+
+step "proven claims: every evidence theorem has an axiom report, and Lean.ofReduceBool is stated exactly where it is used"
+python3 check_claim_axioms.py out/axioms.txt out/manifest.json
+# Teeth: without the axiom report of a theorem that a proven claim names, the check must fail.
+grep -v "^'IntegerPrng.stepContract_sound'" out/axioms.txt > out/axioms-missing.txt
+set +e
+python3 check_claim_axioms.py out/axioms-missing.txt out/manifest.json > out/claim-axioms-missing.log
+rc=$?
+set -e
+if [ "$rc" -ne 1 ] || ! grep -q '^FAIL: contract_output_nonzero: no axiom report for IntegerPrng.stepContract_sound' out/claim-axioms-missing.log \
+  || [ "$(grep -c '^FAIL: ' out/claim-axioms-missing.log)" -ne 1 ]; then
+  cat out/claim-axioms-missing.log >&2
+  echo "a proven claim whose theorem has no axiom report did not fail alone (exit code $rc)" >&2
+  exit 1
+fi
+echo "teeth: $(grep '^FAIL: ' out/claim-axioms-missing.log)"
+# Teeth: with the trusted axiom removed from the evidence of step_injective, the check must fail.
+sed 's/ (bv_decide; trusts the Lean.ofReduceBool axiom)//' out/manifest.json > out/manifest-undisclosed.json
+set +e
+python3 check_claim_axioms.py out/axioms.txt out/manifest-undisclosed.json > out/claim-axioms-undisclosed.log
+rc=$?
+set -e
+if [ "$rc" -ne 1 ] || ! grep -q '^FAIL: step_injective: IntegerPrng.step_injective depends on Lean.ofReduceBool' out/claim-axioms-undisclosed.log \
+  || [ "$(grep -c '^FAIL: ' out/claim-axioms-undisclosed.log)" -ne 1 ]; then
+  cat out/claim-axioms-undisclosed.log >&2
+  echo "a proven claim that does not state Lean.ofReduceBool did not fail alone (exit code $rc)" >&2
+  exit 1
+fi
+echo "teeth: $(grep '^FAIL: ' out/claim-axioms-undisclosed.log)"
 
 step "rustc compiles every emitted Rust file (printed from the Rust AST; shared checker, full library build)"
 bash "$checker" rust out out/xorshift32.rs out/xorshift32_api.rs out/xorshift32_host.rs

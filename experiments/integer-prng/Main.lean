@@ -315,7 +315,7 @@ def claims : List Claim := [
   ⟨"step_injective", .proven, "IntegerPrng.step_injective (bv_decide; trusts the Lean.ofReduceBool axiom)",
     "over all 32-bit states, step a = step b implies a = b"⟩,
   ⟨"zero_fixed", .proven, "IntegerPrng.step_zero", "step 0 = 0, so seeds must be nonzero"⟩,
-  ⟨"nonzero_preserved", .proven, "IntegerPrng.step_ne_zero (bv_decide; trusts the Lean.ofReduceBool axiom)", "a nonzero state never becomes 0"⟩,
+  ⟨"nonzero_preserved", .proven, "IntegerPrng.step_ne_zero", "a nonzero state never becomes 0"⟩,
   ⟨"ir_lowering_exact", .proven, "IntegerPrng.Ir.eval_lower",
     "for every operation list, the core IR program lowered from it computes evalOps on every 32-bit input; no bound on the shifts is needed"⟩,
   ⟨"rust_ast_denotes_model", .proven, "IntegerPrng.rustStepOf_eval, IntegerPrng.rustStepOf_ok_iff, IntegerPrng.xorshift32Rust_eval",

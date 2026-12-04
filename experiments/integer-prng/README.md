@@ -104,6 +104,8 @@ def stepContract : Contract := ⟨.nonzero, .nonzero⟩
 theorem stepContract_sound : stepContract.Sound step
 ```
 
+`stepContract_sound` follows from `step_ne_zero`, which is proven one operation at a time: a word that `x ^ (x << k)` or `x ^ (x >> k)` with `k > 0` sends to zero equals itself shifted by `k`, hence by `32 * k`, so it is zero (`eq_zero_of_xor_shiftLeft_eq_zero`, `eq_zero_of_xor_ushiftRight_eq_zero`). This proof does not use `bv_decide`, so the theorem behind the `unsafe` block below depends on the axioms `propext` and `Quot.sound` only, and not on `Lean.ofReduceBool` (trust in the Lean compiler), on which `step_injective` depends. `check.sh` fails if any theorem of `Axioms.lean` other than `step_injective` depends on `Lean.ofReduceBool`, if a proven claim of the manifest names a theorem that `Axioms.lean` does not report, or if a claim's evidence does not state `Lean.ofReduceBool` exactly when one of its theorems depends on it (`check_claim_axioms.py`).
+
 Because the output promise is proven, the generator emits a Rust API whose types carry it. No runtime check is needed:
 
 ```console
@@ -169,7 +171,7 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | Claim | Status | Evidence |
 |---|---|---|
 | The step is injective on 32-bit states | proven | `step_injective` (bv_decide; trusts the `Lean.ofReduceBool` axiom) |
-| Zero maps to zero; a nonzero state never becomes zero | proven | `step_zero`, `step_ne_zero` |
+| Zero maps to zero; a nonzero state never becomes zero | proven | `step_zero`, `step_ne_zero` (no `bv_decide`; does not use `Lean.ofReduceBool`) |
 | The core IR lowered from any operation list has the model's semantics | proven | `Ir.eval_lower` |
 | For any operation list with shifts below 32, the Rust AST from the checked lowering returns the model's value on every input; for `xorshift32` it returns `step` | proven | `rustStepOf_eval`, `rustStepOf_ok_iff`, `xorshift32Rust_eval` (semantics `Evidentc.Rust.FnDef.eval`) |
 | The Rust AST semantics agrees with rustc on the emitted subset (`u32` xor, shifts by constants below 32, `let mut`, compound assignment) | assumed | Rust reference |
@@ -181,7 +183,7 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | From seed 1, the period is exactly 2³² − 1 | tested | `period_cpu.rs`, iterating every state on the CPU (`check.sh --exhaustive`) |
 | CPU output sequence equals the Lean reference | tested | 1024 outputs from seeds 1, 42 and 0xdeadbeef |
 | The generated Rust step equals the Lean model (the oracle) | tested | `oracle_cpu.rs` on 64 boundary inputs and 100000 splitmix64 inputs from seed 20240601; other inputs are not checked by default |
-| For a nonzero input, the API output is nonzero | proven | `stepContract_sound` |
+| For a nonzero input, the API output is nonzero | proven | `stepContract_sound`, from `step_ne_zero` (does not use `Lean.ofReduceBool`) |
 | The emitted Rust step maps nonzero `u32` to nonzero `u32`, and `xorshift32_next` agrees with the raw step | tested | `oracle_cpu.rs` on the oracle inputs (default); `api_cpu.rs` on all 2³² − 1 nonzero inputs (`check.sh --exhaustive`) |
 | The oracle tests detect small changes to the operation list | tested | 14 / 14 mutants detected (shift ±1, direction flipped, operation deleted, adjacent operations swapped) |
 | Each mutant changes only the model layer | tested | 14 / 14 mutants: model fingerprint differs, contract and mapping fingerprints equal (SHA-256; equal digests are read as equal texts) |
@@ -226,7 +228,7 @@ CI runs the default checks on every pull request (the `check (integer-prng)` job
 (cd ../../std && lake build)     # evident-std on its own (Lean core only)
 (cd ../.. && lake build)         # the shared evidentc library on its own (no mathlib)
 lake build                       # checks the proofs; takes seconds, no mathlib
-lake env lean Axioms.lean
+lake env lean Axioms.lean        # the axioms of the theorems; only step_injective may use Lean.ofReduceBool
 mkdir -p out
 lake exe generate rust > out/xorshift32.rs
 lake exe generate wesl > out/xorshift32.wesl
