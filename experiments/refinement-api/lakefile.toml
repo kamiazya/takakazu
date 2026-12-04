@@ -1,0 +1,32 @@
+# RefinementApi: a refined target API (a nonzero xorshift32 state) derived from a contract and
+# its evidence, with Lean core, evidentc and evident-std only (no mathlib). The step, its
+# contract and the theorem that discharges it are those of experiments/integer-prng; the
+# vocabulary of values with evidence and the theorems on rounded positivity are those of
+# experiments/refined-values, which brings experiments/overflow-policy, experiments/conversions
+# and experiments/two-sum.
+name = "refinement-api"
+defaultTargets = ["RefinementApi", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# IntegerPrng: the xorshift32 step, stepContract and stepContract_sound, and the checked
+# lowerings of the step to the Rust and WGSL ASTs (experiments/integer-prng).
+[[require]]
+name = "integer-prng"
+path = "../integer-prng"
+
+# RefinedValues: Refined, NonZero, Positive and the theorems on real against rounded
+# positivity (experiments/refined-values).
+[[require]]
+name = "refined-values"
+path = "../refined-values"
+
+[[lean_lib]]
+name = "RefinementApi"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

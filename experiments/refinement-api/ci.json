@@ -1,0 +1,5 @@
+{
+  "timeout-minutes": 30,
+  "lake-dependencies": ["integer-prng", "refined-values", "overflow-policy", "conversions", "two-sum"],
+  "tools": ["naga-cli", "rust-toolchain"]
+}

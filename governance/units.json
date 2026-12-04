@@ -592,6 +592,14 @@
    "scope": "complex numbers as pairs of scalars over a scalar interface: sum, product, the textbook division and Smith's division read in mathlib's ℂ over exact real scalars, error bounds for the sum and the product in binary32, controls for the divisions, and generated Rust and WESL functions for each component, Lean v4.19.0"
   },
   {
+   "unit": "refinement-api/package",
+   "experiment": "refinement-api",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "a refined API for the nonzero state of xorshift32 derived from a contract and its evidence (proof-backed introduction, boundary validation, invariant preservation), with a step that does not preserve the refinement as a control, generated Rust and WESL, and the loss of positivity under rounding, Lean v4.19.0"
+  },
+  {
    "unit": "affine-forms/package",
    "experiment": "affine-forms",
    "destinations": [
