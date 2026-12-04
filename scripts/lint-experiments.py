@@ -29,14 +29,16 @@ with one experiment edited, each of which must give exactly the findings (code a
 experiment) that its case names, so a finding on an unchanged experiment fails the case.
 It also checks the order of the report, the errors above and `--strict`. It exits with 1
 when a case differs. Every code has a case. No case covers the table columns limit and
-axioms beyond one row (several limits, the labels `exact` and `+<axiom>`).
+axioms beyond one row (several limits, the labels `exact`, `+<axiom>` and `native:<n>`).
 
 The checks match text, so a check.sh that reaches the same goal with other text is
 reported. Known cases: a memory bound is recognised on the same line, on the line before
 it, or as an earlier line that starts with `ulimit -v`, not when a function or a wrapper
 script sets it; a tool is recognised as run only when its name is followed by a space; a
 step that is commented out counts as absent, and text inside a here-document counts as
-code. The fix for such a report is an entry in ALLOWED below, with the reason, not a change
+code; the axioms step is recognised as a line that runs `lake env lean Axioms.lean` and a
+call `check-axioms.py check` with its options written out (lines joined at a final `\\`),
+and that the output of the first reaches the second is not checked. The fix for such a report is an entry in ALLOWED below, with the reason, not a change
 to the experiment.
 """
 
@@ -63,6 +65,12 @@ ALLOWED = {
 }
 
 END = r"(\s+#.*)?$"  # A line may end with a comment.
+# The call of the shared check of axiom reports (scripts/check-axioms.py), and the checks of
+# the reports that the experiments had of their own before it.
+SHARED = r"check-axioms\.py[\"']? check\b"
+OWN_AXIOM_CHECKS = (r"grep -q '?sorryAx", r"^allowed='", r"sed -n 's/\.\*depends on axioms",
+                    r"grep -c (-e )?'depends on axioms")
+NATIVE_AXIOM = "Lean.ofReduceBool"
 # The blocks of the table: (column, pattern on the code lines of check.sh, the usual text).
 BLOCKS = [
     ("strict", r"^set -euo pipefail" + END, "set -euo pipefail"),
@@ -78,9 +86,9 @@ BLOCKS = [
     ("cache", r"lake exe cache get", None),
     ("nodecide", r"grep -\w*r\w* (-\w+ )*[\"']?native_decide", None),
     ("axioms", r"lake env lean (\S*/)?Axioms\.lean", None),
-    ("sorry", r"grep -q sorryAx", None),
-    ("allow", r"^allowed='", None),
-    ("count", r"depends on axioms.*\)\" -ne \d+|\"\$reports\" -ne \d+", None),
+    ("shared", SHARED, None),
+    ("count", r"--count \S", None),
+    ("native", r"--native \S", None),
     ("named", r"theorems named by proven claims", None),
     ("selftest", r'"\$checker" self-test', None),
     ("rust", r'"\$checker" rust ', None),
@@ -241,40 +249,46 @@ def lint(root, allowed):
             report("E-axioms-unused", name, "Axioms.lean exists but check.sh never runs it "
                                             "(`lake env lean Axioms.lean`)")
         else:
-            listed = len(re.findall(r"^#print axioms \S+", read(axioms_file), re.M))
-            # The numbers that the count of axiom reports is compared with. In the exact
-            # form every report must be one fixed line (`depends on axioms: [..]$`), which
-            # rejects sorryAx and every other axiom by itself.
-            compared = [int(n) for n in re.findall(
-                r"depends on axioms[^\n]*\)\" -ne (\d+)|\"\$reports\" -ne (\d+)", code)
-                for n in n if n]
-            exact = has(lines, r"grep -c 'depends on axioms: \\\[[^']*\\\]\$'\)\" -ne \d+")
-            said = [int(n) for n in re.findall(r"expected axiom reports for (\d+) theorems", code)]
-            if exact:
-                row["_allowed"] = "exact"
-            for col, what in (("sorry", "a sorryAx check (`grep -q sorryAx`)"),
-                              ("allow", "a list of allowed axioms (`allowed='...'`)"),
-                              ("count", "a comparison of the number of axiom reports (`-ne <n>`)")):
-                if not row[col] and not exact:
-                    report("E-axioms-step", name, f"the axioms step lacks {what}")
-            if any(n != listed for n in compared + said):
-                report("E-axioms-count", name, "the number of axiom reports: check.sh compares with "
-                       + (", ".join(map(str, compared)) or "nothing")
-                       + (", its message says " + ", ".join(map(str, said)) if said else "")
-                       + f", Axioms.lean has {listed} `#print axioms` lines")
-            allow = re.search(r"^allowed='([^']*)'", code, re.M)
-            if allow:
-                extra = sorted(set(allow.group(1).split("|")) - BASE_AXIOMS)
-                row["_allowed"] = "+" + ",".join(extra) if extra else "base"
-                if "Lean.ofReduceBool" in extra and not has(lines, r"grep -q '?Lean\.ofReduceBool"):
-                    report("E-axioms-reduce", name, "Lean.ofReduceBool is allowed for every theorem: "
-                           "no step names the theorems that may trust the compiler")
-                if "Lean.ofReduceBool" in extra and has(
-                        lines, r"^if echo \"\$axioms\" \| grep -q 'Lean\.ofReduceBool'; then"):
-                    report("W-axioms-allow", name, "the list of allowed axioms has "
-                           "Lean.ofReduceBool, and the next step rejects it for every theorem")
-                if "Lean.ofReduceBool" not in extra and not row["nodecide"]:
-                    report("W-nodecide", name, "Lean.ofReduceBool is not allowed, but no step greps "
+            listed = re.findall(r"^#print axioms (\S+)", read(axioms_file), re.M)
+            # The calls of the shared check, each with its options on one line.
+            calls = re.findall(SHARED + r"([^\n]*)", code.replace("\\\n", " "))
+            if not calls and any(has(lines, pattern) for pattern in OWN_AXIOM_CHECKS):
+                report("E-axioms-own", name, "the axioms step checks the reports with its own "
+                       "grep or sed, not with the shared check (`python3 -I "
+                       "../../scripts/check-axioms.py check --count <n>`)")
+            elif not calls:
+                report("E-axioms-step", name, "check.sh runs Axioms.lean but never passes its "
+                       "output to the shared check (`python3 -I ../../scripts/check-axioms.py "
+                       "check --count <n>`)")
+            for options in calls:
+                # --count: one report for each `#print axioms` line.
+                counts = re.findall(r"--count[ =](\S+)", options)
+                if not counts:
+                    report("E-axioms-count", name, "the shared check runs without --count, so "
+                           "a missing axiom report is not noticed")
+                for count in counts:
+                    if count != str(len(listed)):
+                        report("E-axioms-count", name, "the number of axiom reports: check.sh "
+                               f"expects --count {count}, Axioms.lean has {len(listed)} "
+                               "`#print axioms` lines")
+                # --native: the theorems that may trust the compiler, by their full names.
+                natives = re.findall(r"--native[ =](\S+)", options)
+                for theorem in natives:
+                    if theorem.strip("\"'") not in listed:
+                        report("E-axioms-native", name, f"--native {theorem} names no theorem "
+                               "that Axioms.lean prints (`#print axioms`), so it excuses nothing")
+                allow = re.search(r"--allowed[ =](\S+)", options)
+                given = set(allow.group(1).strip("\"'").split(",")) - {""} if allow else BASE_AXIOMS
+                extra = sorted(given - BASE_AXIOMS)
+                row["_allowed"] = ("exact" if re.search(r"--exact\b", options) else
+                                   "+" + ",".join(extra) if extra else "base") + (
+                                       f" native:{len(natives)}" if natives else "")
+                if NATIVE_AXIOM in extra:
+                    report("E-axioms-reduce", name, f"--allowed has {NATIVE_AXIOM}, which "
+                           "allows it for every theorem: name the theorems that may trust "
+                           "the compiler with --native")
+                elif not natives and not row["nodecide"]:
+                    report("W-nodecide", name, f"{NATIVE_AXIOM} is not allowed, but no step greps "
                            "the sources for native_decide as other experiments do (a theorem "
                            "outside Axioms.lean could use it)")
 
@@ -483,11 +497,8 @@ mem_kib=4194304
 (ulimit -v "$mem_kib" && lake build)
 if grep -rn "native_decide" @Name@; then exit 1; fi
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
-if echo "$axioms" | grep -q sorryAx; then exit 1; fi
-allowed='propext|Classical.choice|Quot.sound'
-if [ "$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms')" -ne 2 ]; then
-  echo "expected axiom reports for 2 theorems" >&2
-fi
+echo "$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 2 <<<"$axioms"
 bash "$checker" rust out out/@name@.rs
 bash "$checker" wgsl out/@name@.wesl
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
@@ -511,11 +522,13 @@ RUST = 'bash "$checker" rust out out/@name@.rs\n'
 WGSL = 'bash "$checker" wgsl out/@name@.wesl\n'
 BUILD = '(ulimit -v "$mem_kib" && lake build)\n'
 RUN = 'axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)\n'
-SORRY = 'if echo "$axioms" | grep -q sorryAx; then exit 1; fi\n'
-ALLOW = "allowed='propext|Classical.choice|Quot.sound'\n"
-REDUCE = ALLOW.replace("'\n", "|Lean.ofReduceBool'\n")
-COUNT = ("if [ \"$(echo \"$axioms\" | grep -c -e 'depends on axioms' -e 'does not depend on any "
-         "axioms')\" -ne 2 ]; then\n  echo \"expected axiom reports for 2 theorems\" >&2\nfi\n")
+CHECK = 'python3 -I ../../scripts/check-axioms.py check --count 2 <<<"$axioms"\n'
+NATIVE = CHECK.replace(" <<<", " \\\n  --native @Name@.a \\\n  --native @Name@.b <<<")
+# The step as the experiments had it before the shared check.
+OWN = ('if echo "$axioms" | grep -q sorryAx; then exit 1; fi\n'
+       "allowed='propext|Classical.choice|Quot.sound'\n"
+       "if [ \"$(echo \"$axioms\" | grep -c -e 'depends on axioms' -e 'does not depend on any "
+       "axioms')\" -ne 2 ]; then exit 1; fi\n")
 NODECIDE = 'if grep -rn "native_decide" @Name@; then exit 1; fi\n'
 LIB = "[[lean_lib]]"
 REQUIRE = '[[require]]\nname = "%s"\npath = %s\n\n'
@@ -540,17 +553,14 @@ CASES = [
                                      sh(RUN, "axioms=$(lake env lean Axioms.lean)\n")], [], None),
     ("single-quoted TOML path", [("lakefile.toml", LIB, REQUIRE % ("good", "'../good'") + LIB),
                                  ("ci.json", "{}", '{"lake-dependencies": ["good"]}')], [], None),
-    ("the reports form of the count", [sh(COUNT, 'if [ "$reports" -ne 2 ]; then exit 1; fi\n')], [], None),
-    ("the reports form with another count", [sh(COUNT, 'if [ "$reports" -ne 5 ]; then exit 1; fi\n')],
-     ["E-axioms-count"], "compares with 5, Axioms.lean has 2"),
-    ("the exact form of the axioms step", [
-        sh(SORRY, ""), sh(ALLOW, ""), sh(NODECIDE, ""),
-        sh(COUNT, "if [ \"$(echo \"$axioms\" | grep -c 'depends on axioms: \\[propext\\]$')\" -ne 2 ]; "
-                  "then exit 1; fi\n")], [], None),
-    ("the exact form with another count", [
-        sh(SORRY, ""), sh(ALLOW, ""), sh(NODECIDE, ""),
-        sh(COUNT, "if [ \"$(echo \"$axioms\" | grep -c 'depends on axioms: \\[propext\\]$')\" -ne 3 ]; "
-                  "then exit 1; fi\n")], ["E-axioms-count"], "compares with 3, Axioms.lean has 2"),
+    ("theorems named with --native, on continued lines", [sh(CHECK, NATIVE), sh(NODECIDE, "")], [], None),
+    ("--native with a quoted name", [sh(CHECK, NATIVE.replace("--native @Name@.a", '--native "@Name@.a"'))],
+     [], None),
+    ("--exact with fewer axioms", [sh("check --count 2", "check --allowed propext,Quot.sound --exact --count 2")],
+     [], None),
+    ("the shared check called through a variable", [
+        sh("python3 -I ../../scripts/check-axioms.py check", 'python3 -I "$root/scripts/check-axioms.py" check')],
+     [], None),
     # The blocks that every check.sh has.
     ("no set", [sh("set -euo pipefail\n", "")], ["W-block"], "no line `set -euo pipefail`"),
     ("no usage", [sh('  *) echo "usage: check.sh" >&2; exit 2 ;;\n', "")], ["W-block"], "usage: check.sh"),
@@ -571,22 +581,35 @@ CASES = [
     ("no line with ulimit", [sh(BUILD, "lake build\n"), sh(RUN, "axioms=$(lake env lean Axioms.lean)\n")],
      ["W-mem"], "none of the 2"),
     # Axioms.
-    ("message with another count", [sh("for 2 theorems", "for 3 theorems")], ["E-axioms-count"],
-     "compares with 2, its message says 3, Axioms.lean has 2"),
-    ("comparison with another count", [sh("-ne 2 ]", "-ne 9 ]")], ["E-axioms-count"],
-     "compares with 9, its message says 2, Axioms.lean has 2"),
+    ("--count with another number", [sh("--count 2", "--count 9")], ["E-axioms-count"],
+     "expects --count 9, Axioms.lean has 2"),
     ("a theorem fewer in Axioms.lean", [("Axioms.lean", "#print axioms @Name@.b\n", "")],
      ["E-axioms-count"], "Axioms.lean has 1"),
-    ("no sorryAx check", [sh(SORRY, "")], ["E-axioms-step"], "sorryAx"),
-    ("no list of allowed axioms", [sh(ALLOW, "")], ["E-axioms-step"], "allowed="),
-    ("no count", [sh(COUNT, "")], ["E-axioms-step"], "-ne <n>"),
+    ("--count that is not a number", [sh("--count 2", '--count "$n"')], ["E-axioms-count"],
+     'expects --count "$n"'),
+    ("no --count", [sh(" --count 2", "")], ["E-axioms-count"], "without --count"),
+    ("no --count on continued lines", [sh(CHECK, NATIVE.replace(" --count 2", "")), sh(NODECIDE, "")],
+     ["E-axioms-count"], "without --count"),
+    ("--native with a name that Axioms.lean does not print", [
+        sh(CHECK, NATIVE.replace("--native @Name@.b", "--native @Name@.c"))],
+     ["E-axioms-native"], "--native Bad.c names no theorem"),
+    ("--native with a prefix of a name", [
+        sh(CHECK, NATIVE), ("Axioms.lean", "#print axioms @Name@.b\n", "#print axioms @Name@.b2\n")],
+     ["E-axioms-native"], "--native Bad.b names no theorem"),
+    ("the output never passed to the shared check", [sh(CHECK, "")], ["E-axioms-step"], "never passes"),
+    ("the shared check only in a comment", [sh(CHECK, "# " + CHECK)], ["E-axioms-step"], "never passes"),
+    ("another subcommand of the shared script", [sh(CHECK, "python3 -I ../../scripts/check-axioms.py self-test\n")],
+     ["E-axioms-step"], "never passes"),
+    ("the reports checked with grep, not the shared check", [sh(CHECK, OWN)], ["E-axioms-own"],
+     "its own grep or sed"),
+    ("only a sorryAx grep", [sh(CHECK, OWN.split("\n")[0] + "\n")], ["E-axioms-own"], "its own grep or sed"),
     ("Axioms.lean never run", [sh(RUN, "")], ["E-axioms-unused"], None),
     ("no Axioms.lean", [("Axioms.lean", None, None), sh(RUN, "")], ["W-axioms"], None),
     ("no native_decide check", [sh(NODECIDE, "")], ["W-nodecide"], None),
-    ("ofReduceBool for every theorem", [sh(ALLOW, REDUCE)], ["E-axioms-reduce"], None),
-    ("ofReduceBool allowed then rejected", [sh(ALLOW, REDUCE + "if echo \"$axioms\" | grep -q "
-                                               "'Lean.ofReduceBool'; then exit 1; fi\n")],
-     ["W-axioms-allow"], None),
+    ("no native_decide check with --native", [sh(NODECIDE, ""), sh(CHECK, NATIVE)], [], None),
+    ("ofReduceBool for every theorem", [
+        sh("check --count 2", "check --allowed propext,Classical.choice,Quot.sound,Lean.ofReduceBool --count 2")],
+     ["E-axioms-reduce"], "--allowed has Lean.ofReduceBool"),
     # Files and tools.
     ("no teeth", [sh('python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json c a b\n', "")],
      ["E-claims-teeth"], None),
@@ -729,7 +752,7 @@ def self_test():
         for text in ("experiments with a check.sh: 3", "strict 2/3", "nodecide 2/3", HOW_TO_ALLOW,
                      "findings: 4 (1 inconsistencies (E), 1 blocks or conventions that other "
                      "experiments have (W), 2 stale entries of ALLOWED (X)); intended: 2",
-                     "bad  . x x x x x x x x x . . x x x x . x x x . x x . . . . . x  2/2   4G     base"):
+                     "bad  . x x x x x x x x x . . x x x . . x x x . x x . . . . . x  2/2   4G     base"):
             if text not in report:
                 failures.append(f"ALLOWED: the report does not contain {text!r}")
 
