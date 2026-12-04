@@ -68,6 +68,10 @@ jobs:
           cat "$RUNNER_TEMP/matrix"
           cat "$RUNNER_TEMP/matrix" >> "$GITHUB_OUTPUT"
 
+      # The script's own cases, and that it reads the pinned versions from this file.
+      - name: Self-test of the tested-claims script
+        run: python3 -I scripts/tested-claims.py self-test
+
   check:
     name: check (${{ matrix.experiment }})
     needs: discover

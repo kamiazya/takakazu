@@ -36,6 +36,9 @@ Subcommands:
   same COMMITTED NEW
       Compare two records, ignoring the key `date`; exit code 1 when they differ. A run
       script that cannot run in CI compares its fresh record with the committed one.
+  self-test
+      Check the messages of `verify` and the reading of CI's tool versions, on small files
+      written to a temporary directory.
 
 Rules file. One rule per line, `CLAIM<TAB>TEMPLATE`; blank lines and lines starting with
 `#` are ignored. CLAIM is a claim id, or `ID/further` for the further supports of claim ID.
@@ -60,7 +63,14 @@ then PREFIX.K. TEMPLATE is one of:
 Every tested entry (a claim of status tested, or a tested further support) must have at
 least one rule; a rule must name a claim of a manifest it applies to (of any status).
 
-Usage: tested-claims.py {set,grab,grab-all,lock,verify,teeth,same} ...
+Tool versions. The claims name the versions that CI runs with (`env` in
+.github/workflows/experiments.yml) and its host. When a text that uses the recorded `rustc`,
+`naga-cli` or `host` is not in a claim, and the same text with CI's values is, `verify`
+says that the run used another tool, with both values and how to run with CI's, instead of
+the general message. When the text with CI's values is not in the claim either, the general
+message stays, with a note of the difference.
+
+Usage: tested-claims.py {set,grab,grab-all,lock,verify,teeth,same,self-test} ...
 """
 import json
 import os
@@ -175,13 +185,50 @@ def render(template, record):
     return PLACEHOLDER.sub(lambda m: record[m.group(1)], template), []
 
 
-def verify(record_path, rules_path, manifests, quiet=False, partial=False):
+WORKFLOW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows",
+                        "experiments.yml")
+# The host of the CI runners, which no file states in a form to read.
+PINNED_HOST = "x86_64 Linux"
+
+
+def pinned_values(workflow=WORKFLOW):
+    """What CI records under the keys that differ between machines, as
+    {key: (value, how to run with it)}; the host only, when the workflow cannot be read."""
+    pins = {"host": (PINNED_HOST, f"run the check on {PINNED_HOST}")}
+    try:
+        with open(workflow, encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, ValueError):
+        return pins
+    for key, variable, how in (
+            ("rustc", "RUST_TOOLCHAIN", "rustup toolchain install {v} --profile minimal, then run "
+                                        "the check with RUSTUP_TOOLCHAIN={v}"),
+            ("naga-cli", "NAGA_CLI_VERSION", "cargo install naga-cli --locked --version {v}")):
+        m = re.search(rf"^\s*{variable}:\s*[\"']?([^\s\"'#]+)[\"']?\s*(#.*)?$", text, re.M)
+        if m:
+            pins[key] = (m.group(1), how.format(v=m.group(1)))
+    return pins
+
+
+def other_tools(template, record, pins):
+    """The keys of the template whose recorded value is not CI's, each as a sentence with
+    both values and how to run with CI's; and the template rendered with CI's values."""
+    keys = [k for k in dict.fromkeys(PLACEHOLDER.findall(template))
+            if k in pins and record[k] != pins[k][0]]
+    sentences = [f"this run used {k} {record[k]}, but the claims are written for CI's {k} "
+                 f"{pins[k][0]}. To run with it: {pins[k][1]}." for k in keys]
+    return sentences, render(template, {**record, **{k: pins[k][0] for k in keys}})[0]
+
+
+def verify(record_path, rules_path, manifests, quiet=False, partial=False, pins=pinned_values):
+    # pins is called at most once, and only when a rendered text is not in its claim.
     """Returns the list of failures, each a string that starts with the claim id. With
     partial, MANIFESTS may be a part of the manifests that the rules are for: a rule that
     applies to none of them is skipped."""
     record = load_record(record_path)
     extra, rules = parse_rules(rules_path)
     failures, notes = [], []
+    loaded = []
     for prefix, path in extra.items():
         if not os.path.exists(path):
             failures.append(f"record {prefix}: {path} does not exist")
@@ -227,8 +274,20 @@ def verify(record_path, rules_path, manifests, quiet=False, partial=False):
                 if missing:
                     failures.append(f"{label}: {rule['where']}: no value is recorded for {', '.join(missing)}")
                 elif text_expected not in text:
-                    failures.append(f"{label}: {rule['where']}: the claim does not say what the check "
-                                    f"observed: expected the text {text_expected!r}")
+                    if not loaded:
+                        loaded.append(pins())
+                    sentences, with_ci = other_tools(t, record, loaded[0])
+                    general = (f"{label}: {rule['where']}: the claim does not say what the check "
+                               f"observed: expected the text {text_expected!r}")
+                    if not sentences:
+                        failures.append(general)
+                    elif with_ci in text:
+                        failures.append(f"{label}: {rule['where']}: {' '.join(sentences)} Do not edit "
+                                        f"the claim to match this machine. (The text rendered from "
+                                        f"this run, {text_expected!r}, is not in the claim.)")
+                    else:
+                        failures.append(f"{general}. The text with CI's values, {with_ci!r}, is not "
+                                        f"in the claim either. Note: {' '.join(sentences)}")
                 else:
                     checked += 1
         if not hit:
@@ -293,6 +352,78 @@ def same(committed, new):
     return 1
 
 
+def self_test():
+    """The messages of verify (the general one with CI's tools, the one that names both
+    versions when only the tools differ, the general one with a note when the claim is wrong
+    as well), and the reading of CI's values from a workflow file."""
+    pins = {"rustc": ("1.2.3", "use rustc 1.2.3"), "naga-cli": ("4.5.6", "use naga-cli 4.5.6"),
+            "host": (PINNED_HOST, "use that host")}
+    claim = {"claim": "c", "status": "tested", "scope": "on 12 inputs with rustc 1.2.3",
+             "evidence": f"with rustc 1.2.3 on {PINNED_HOST}, naga-cli 4.5.6"}
+    rules = ("c\twith rustc {rustc} on {host}\nc\tnaga-cli {naga-cli}\n"
+             "c\ton {inputs} inputs with rustc {rustc}\n")
+    ci = {"rustc": "1.2.3", "host": PINNED_HOST, "naga-cli": "4.5.6", "inputs": "12"}
+    general = "the claim does not say what the check observed: expected the text "
+    rustc = "this run used rustc 1.2.2, but the claims are written for CI's rustc 1.2.3. To run with it: use rustc 1.2.3."
+    host = "this run used host arm64 Darwin, but the claims are written for CI's host x86_64 Linux."
+    # (name, record, texts every failure has between them, texts none has, failures)
+    cases = [
+        ("the tools of CI and a true claim", ci, [], [], 0),
+        ("the tools of CI and a wrong count", {**ci, "inputs": "13"},
+         [general + "'on 13 inputs with rustc 1.2.3'"], ["this run used", "Note:"], 1),
+        ("another rustc", {**ci, "rustc": "1.2.2"},
+         [rustc + " Do not edit the claim", "'with rustc 1.2.2 on x86_64 Linux', is not in the claim",
+          "'on 12 inputs with rustc 1.2.2', is not in the claim"], [general], 2),
+        ("another naga-cli", {**ci, "naga-cli": "4.5.7"},
+         ["this run used naga-cli 4.5.7, but the claims are written for CI's naga-cli 4.5.6. "
+          "To run with it: use naga-cli 4.5.6. Do not edit"], [general, "rustc 1.2.3."], 1),
+        ("another rustc and another host", {**ci, "rustc": "1.2.2", "host": "arm64 Darwin"},
+         [rustc + " " + host], [general], 2),
+        ("another rustc and a wrong count, in one rule", {**ci, "rustc": "1.2.2", "inputs": "13"},
+         [general + "'on 13 inputs with rustc 1.2.2'. The text with CI's values, 'on 13 inputs "
+          "with rustc 1.2.3', is not in the claim either. Note: " + rustc], [], 2),
+    ]
+    with tempfile.TemporaryDirectory() as d:
+        paths = [os.path.join(d, n) for n in ("record.json", "rules.txt", "manifest.json")]
+        with open(paths[1], "w") as f:
+            f.write(rules)
+        with open(paths[2], "w") as f:
+            json.dump({"claims": [claim]}, f)
+        for name, record, present, absent, count in cases:
+            with open(paths[0], "w") as f:
+                json.dump(record, f)
+            calls = []
+            failures = verify(*paths[:2], [paths[2]], quiet=True, pins=lambda: calls.append(1) or pins)
+            got = "\n".join(failures)
+            if (len(failures) != count or len(calls) != min(count, 1)
+                    or any(p not in got for p in present) or any(a in got for a in absent)):
+                sys.exit(f"tested-claims self-test: {name}: {len(calls)} readings of CI's values, "
+                         f"unexpected failures {failures}")
+        if "Do not edit" in "\n".join(verify(*paths[:2], [paths[2]], quiet=True, pins=lambda: pins)[1:]):
+            sys.exit("tested-claims self-test: a wrong claim is reported as a difference of tools only")
+        workflow = os.path.join(d, "workflow.yml")
+        host_only = {"host": pins["host"][0]}
+        for name, content, expected in (
+                ("plain and quoted values", b'env:\n  NAGA_CLI_VERSION: 4.5.6  # naga\n  RUST_TOOLCHAIN: "1.2.3"\n',
+                 {**host_only, "rustc": "1.2.3", "naga-cli": "4.5.6"}),
+                ("invalid UTF-8", b"env:\n  RUST_TOOLCHAIN: 1.2.3\n\xff\n", host_only),
+                ("no file", None, host_only)):
+            if content is None:
+                os.remove(workflow)
+            else:
+                with open(workflow, "wb") as f:
+                    f.write(content)
+            got = {k: v[0] for k, v in pinned_values(workflow).items()}
+            if got != expected:
+                sys.exit(f"tested-claims self-test: workflow with {name}: read {got}, expected {expected}")
+    found = pinned_values()
+    for key in ("rustc", "naga-cli", "host"):
+        if key not in found:
+            sys.exit(f"tested-claims self-test: no pinned value of {key} found in {WORKFLOW}")
+    print(f"tested-claims self-test passed: {len(cases)} cases of verify, 3 of the workflow; CI's values: "
+          + ", ".join(f"{k} {v[0]}" for k, v in sorted(found.items())))
+
+
 def main(argv):
     if len(argv) < 2:
         sys.exit(__doc__)
@@ -311,6 +442,8 @@ def main(argv):
         teeth(*args)
     elif cmd == "same" and len(args) == 2:
         return same(*args)
+    elif cmd == "self-test" and not args:
+        self_test()
     else:
         sys.exit(__doc__)
     return 0
