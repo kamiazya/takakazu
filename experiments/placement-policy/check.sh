@@ -190,9 +190,13 @@ Lifecycle.admitDirectly_rejected_of_not_eligible
 Lifecycle.admitDirectly_rejected_of_unclean
 Lifecycle.assess_rejected_of_stale
 Lifecycle.revalidate_rejected_of_destination
+Lifecycle.revalidate_not_admitted_of_basis
 Lifecycle.needsRevalidation_rejects
 Lifecycle.Example.incubation_admits
 Lifecycle.Example.direct_admits
+Lifecycle.Example.sharedMath_eligible
+Lifecycle.Example.sharedMath_direct_rejected
+Lifecycle.Example.revision_change_reapproves
 Lifecycle.Example.revalidation_readmits
 "
 # The generated Lean files import Governance, so they are written under governance/.lake,
