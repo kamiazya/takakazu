@@ -191,6 +191,14 @@
    "scope": "arithmetic of residues modulo m on u32 (add, sub, neg, mul, pow) and reconstruction from two coprime moduli by Garner's formula, with generated Rust and WESL kernels, Lean v4.19.0"
   },
   {
+   "unit": "ntt-convolution/package",
+   "experiment": "ntt-convolution",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the direct number-theoretic transform over residues modulo m with a principal root of unity, its inverse, the convolution theorem and exact integer cyclic convolution under a coefficient bound, with generated 8-point Rust and WESL kernels modulo 65521, Lean v4.19.0"
+  },
+  {
    "unit": "decimal/package",
    "experiment": "decimal",
    "destinations": [
@@ -414,6 +422,14 @@
    "scope": "32-bit sums and conversions under four overflow policies, for u32 and i32, Lean v4.19.0"
   },
   {
+   "unit": "runtime-monitor/package",
+   "experiment": "runtime-monitor",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "monitors generated from a decidable fragment of contracts over u32 words (comparisons, a relation between input and output, a tolerance with an explicit bound), their agreement with the modeled predicate, the outcomes success, violation, unsupported and unchecked, opt-in policies, observation records bound to an artifact and a context, and the midpoint kernel with generated Rust and WESL with a monitor inline and with enforcement, Lean v4.19.0"
+  },
+  {
    "unit": "contract-vacuity/package",
    "experiment": "contract-vacuity",
    "destinations": [
@@ -470,6 +486,14 @@
     "model-kernel"
    ],
    "scope": "values with evidence over u32 words (non-zero, below a bound) and binary32 values (finite, positive): introduction, propagation and conversion rules, real against rounded positivity, a model of programs with run-time checks and their erasure, and an index kernel with generated Rust and WESL with every check, with the boundary checks only and with none, Lean v4.19.0"
+  },
+  {
+   "unit": "complex-pairs/package",
+   "experiment": "complex-pairs",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "complex numbers as pairs of scalars over a scalar interface: sum, product, the textbook division and Smith's division read in mathlib's ℂ over exact real scalars, error bounds for the sum and the product in binary32, controls for the divisions, and generated Rust and WESL functions for each component, Lean v4.19.0"
   },
   {
    "unit": "affine-forms/package",

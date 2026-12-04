@@ -20,6 +20,7 @@ not something to skip.
   --allowed A,B,...  The axioms a theorem may depend on. Default: Lean's three standard
                      axioms, propext,Classical.choice,Quot.sound.
   --count N          The number of reports expected: one for each `#print axioms` line.
+                     A theorem reported twice is a failure, with or without --count.
   --native NAME      A theorem that may also depend on Lean.ofReduceBool, the axiom of native
                      evaluation (native_decide, bv_decide). NAME is the full name, exactly as
                      Lean prints it. May be given more than once. No other theorem may depend
@@ -96,6 +97,12 @@ def check(text, allowed=STANDARD, count=None, native=(), exact=False):
             problems += found
         else:
             accepted.append(f"accepted: '{name}': {', '.join(axioms) or 'no axioms'}")
+    # A theorem printed twice fills the count in the place of another theorem.
+    names = [name for name, _ in reports]
+    for name in dict.fromkeys(names):
+        if names.count(name) > 1:
+            problems.append(f"'{name}' is reported {names.count(name)} times: print the axioms "
+                            "of each theorem once")
     # After text that is not a report the rest was not read, so there is no count to compare.
     if complete and count is not None and len(reports) != count:
         problems.append(f"expected axiom reports for {count} theorems, got {len(reports)}")
@@ -189,6 +196,9 @@ CASES = [
     ("--native allows Lean.ofReduceBool only, not another axiom",
      WRAPPED_NATIVE.replace(" Quot.sound]", " M.assumed]"), {"native": (WRAPPED_NATIVE_NAME,)},
      [f"'{WRAPPED_NATIVE_NAME}' depends on M.assumed"]),
+    ("a theorem reported twice, so that the count is met without another theorem",
+     GOOD.replace("'M.two' does not depend on any axioms", "'M.one' depends on axioms: [propext]"),
+     {"count": 4}, ["'M.one' is reported 2 times"]),
     ("fewer reports than expected", GOOD, {"count": 5},
      ["expected axiom reports for 5 theorems, got 4"]),
     ("more reports than expected", GOOD, {"count": 3},
