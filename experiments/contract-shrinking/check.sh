@@ -12,16 +12,18 @@
 # mathlib, every Lean process under a bound of 4 GiB of virtual memory); no native_decide;
 # axioms of the theorems (none may trust Lean.ofReduceBool), and every theorem that a proven
 # claim of the manifest names must be among them; code generation (rust, vectors, manifest);
-# the vectors against Python's int (check_vectors.py), and four vectors with a wrong outcome,
+# the vectors against Python's int (check_vectors.py), and six vectors with a wrong outcome,
 # which must each fail it with exactly one mismatch, at the added line; rustc on the emitted
 # Rust (through the shared checker); the requirement checker (the proven claims met;
 # not_covered, which is not proven, unmet); the Rust harness shrink_cpu.rs (the shrinker
 # ported by hand, on the emitted function of the mutant) against the vectors, with the
 # identity of the target and the build that this script records: the SHA-256 of the emitted
-# Rust file and the rustc version and options; the reports of the harness against that
-# identity (check_vectors.py identity), which must fail for a file with another content; and
-# five mutated copies (four of the harness, one of the emitted function), which must each
-# make the harness fail with mismatches in exactly the expected modes.
+# Rust file and the rustc version and options; the reports of the harness, as whole lines,
+# against the vectors and that identity (check_vectors.py reports), which must fail on every
+# report for a file with another content and for another build, and on one report when its
+# shrunk input is changed; the sample report of the README against the output; and seven
+# mutated copies (six of the harness, one of the emitted function), which must each make
+# the harness fail with mismatches in exactly the expected modes.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
 # tested-claims.txt; a copy with a wrong count must fail that verification.
@@ -115,7 +117,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 57 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 64 <<<"$axioms"
 
 step "code generation (rust, vectors, manifest)"
 lake exe generate rust > out/contract_shrinking.rs
@@ -128,8 +130,9 @@ done
 fault='r % (if bound.wrapping_add(1u32) == 0u32 { 1u32 } else { bound.wrapping_add(1u32) })'
 [ "$(grep -cF "$fault" out/contract_shrinking.rs)" -eq 1 ] || { echo "out/contract_shrinking.rs: the planted fault is not there once" >&2; exit 1; }
 # The outcomes of the theorems shrinkInput_11_5, fuel_exhausted, shrinkInput_deadbeff,
-# failsOnly_leaves_domain, preOnly_loses_violation, fading_not_persisting, alternating_flaky
-# and alternating_one_run, an input outside the precondition and one that does not fail.
+# failsOnly_leaves_domain, preOnly_loses_violation, fading_not_persisting, alternating_flaky,
+# alternating_one_run, parity_rejects_flaky_candidate and shrink_exact_6_5, an input outside
+# the precondition and one that does not fail.
 while IFS= read -r line; do
   grep -qxF "$line" out/vectors.txt || { echo "out/vectors.txt: missing: $line" >&2; exit 1; }
 done <<'LINES'
@@ -141,26 +144,28 @@ pre-only 11 5 16 1 = shrunk 0 1 3 local-minimum 1 1 0
 fading 11 5 16 3 = shrunk 2 2 3 local-minimum 3 1 1
 alternating 11 5 16 2 = flaky
 alternating 11 5 16 1 = shrunk 2 2 3 local-minimum 1 1 1
+parity 11 5 16 2 = shrunk 5 1 3 local-minimum 2 1 1
+exact 6 5 11 1 = shrunk 2 2 3 local-minimum 1 1 1
 checked 5 0 5 1 = outside-domain
 checked 4 5 9 1 = not-reproduced
 LINES
 
-step "every theorem named by a proven claim is listed in Axioms.lean"
+step "every theorem named by a proven or refuted claim is listed in Axioms.lean"
 python3 - out/manifest.json Axioms.lean <<'PY'
 import json, re, sys
 manifest, axioms = sys.argv[1:]
 listed = set(re.findall(r"^#print axioms (\S+)$", open(axioms).read(), re.M))
 missing, named = [], 0
 for c in json.load(open(manifest))["claims"]:
-    if c["status"] != "proven":
+    if c["status"] not in ("proven", "refuted"):
         continue
     for name in re.findall(r"((?:ContractShrinking|Evidentc)\.[A-Za-z0-9_.'?]+?)(?=[,; )]|$)", c["evidence"]):
         named += 1
         if name not in listed:
             missing.append(name)
 if missing or named == 0:
-    sys.exit(f"theorems named by proven claims but not in Axioms.lean: {missing} (named: {named})")
-print(f"theorems named by proven claims, all in Axioms.lean: {named}")
+    sys.exit(f"theorems named by proven or refuted claims but not in Axioms.lean: {missing} (named: {named})")
+print(f"theorems named by proven or refuted claims, all in Axioms.lean: {named}")
 PY
 
 step "the vectors against Python's int (check_vectors.py)"
@@ -168,11 +173,14 @@ python3 check_vectors.py vectors out/vectors.txt | tee out/check_vectors.log
 python3 "$tc" grab "$rec" python.count out/check_vectors.log "^Lean vectors compared with Python's int: ([0-9]+), [0-9]+ mismatches\$"
 python3 "$tc" grab "$rec" python.mismatches out/check_vectors.log "^Lean vectors compared with Python's int: [0-9]+, ([0-9]+) mismatches\$"
 
-step "negative control: check_vectors.py rejects a result outside the precondition, a result without the violation, a result that is not a local minimum and a flaky input reported as shrunk"
+step "negative control: check_vectors.py rejects a result outside the precondition, a result without the violation, a result that is not a local minimum, a flaky input reported as shrunk, a flaky candidate taken and a search without the predecessor candidate"
 # One more line of the vectors, each with a wrong outcome: the checked shrinker returning the
 # result of the shrinker that ignores the precondition, (0, 0); returning the result of the
 # one that ignores the violation, (0, 1); stopping at (5, 2) with `local-minimum` although
-# (2, 2) is an accepted candidate; and an input whose two runs disagree reported as shrunk.
+# (2, 2) is an accepted candidate; an input whose two runs disagree reported as shrunk; the
+# result of a shrinker that takes a candidate whose runs disagree, (2, 2) from (5, 2) under
+# the oracle of the mode parity; and the result of a shrinker whose candidates lack the
+# predecessor, which makes no step from (6, 5) in the second problem.
 # check_vectors.py must exit with 1 and report exactly one mismatch, at the number of the
 # added line.
 planted=$(($(wc -l < out/vectors.txt) + 1))
@@ -197,8 +205,10 @@ checked 11 5 16 1 = shrunk 0 0 3 local-minimum 1 0 1
 checked 11 5 16 1 = shrunk 0 1 3 local-minimum 1 1 0
 checked 11 5 16 1 = shrunk 5 2 2 local-minimum 1 1 1
 alternating 11 5 16 2 = shrunk 2 2 3 local-minimum 2 1 1
+parity 11 5 16 2 = shrunk 2 2 3 local-minimum 2 1 1
+exact 6 5 11 1 = shrunk 6 5 0 local-minimum 1 1 1
 LINES
-[ "$controls" -eq 4 ] || { echo "expected 4 controls of the vectors, ran $controls" >&2; exit 1; }
+[ "$controls" -eq 6 ] || { echo "expected 6 controls of the vectors, ran $controls" >&2; exit 1; }
 
 step "rustc compiles the emitted Rust (printed from the Rust AST; shared checker, full library build)"
 bash "$checker" rust out out/contract_shrinking.rs
@@ -206,7 +216,7 @@ python3 "$tc" set "$rec" rustc "$(rustc --version | cut -d' ' -f2)"
 python3 "$tc" set "$rec" host "$(uname -m) $(uname -s)"
 
 step "generate check: the proven claims are met; not_covered, which is not proven, is not"
-lake exe generate check accepted_shrinks_stay_counterexamples=proven,search_order_and_local_minimality=proven,measure_bounds_the_search=proven,not_globally_minimal=proven,fuel_exhaustion_reported=proven,unchecked_shrinkers_refuted=proven,contract_counterexample=proven,agreeing_runs=proven,flaky_no_persistence=proven,instance_contract_and_mutant=proven,rust_subject_exact=proven
+lake exe generate check accepted_shrinks_stay_counterexamples=proven,search_order_and_local_minimality=proven,measure_bounds_the_search=proven,fuel_exhaustion_reported=proven,contract_counterexample=proven,agreeing_runs=proven,flaky_inputs_and_candidates=proven,instance_contract_and_mutant=proven,rust_subject_exact=proven
 set +e
 lake exe generate check accepted_shrinks_stay_counterexamples=proven,not_covered=proven > out/check_unmet.log 2>&1
 rc=$?
@@ -237,29 +247,48 @@ planted_report="report original=(3735928575, 255) shrunk=(29186941, 1) steps=14 
 grep -qxF "$planted_report" out/shrink_cpu.log || { echo "out/shrink_cpu.log: missing: $planted_report" >&2; exit 1; }
 echo "$planted_report"
 
-step "identity: every report of the harness carries the SHA-256 of the emitted Rust file and the build of this run"
-python3 check_vectors.py identity out/shrink_cpu.log out/contract_shrinking.rs "$build" | tee out/identity.log
-python3 "$tc" grab "$rec" identity.reports out/identity.log '^reports with the identity of the run: ([0-9]+), 0 mismatches$'
+step "reports: every report of the harness is the report of its vector line, with the SHA-256 of the emitted Rust file and the build of this run"
+python3 check_vectors.py reports out/shrink_cpu.log out/vectors.txt out/contract_shrinking.rs "$build" | tee out/reports.log
+python3 "$tc" grab "$rec" identity.reports out/reports.log '^reports compared with the vectors and the identity of the run: ([0-9]+), 0 mismatches$'
 
-step "negative control: the identity check fails for a file with another content, and for another build"
+step "the sample report of the README is the report of this run"
+# The README shows the report of the planted counterexample, with the SHA-256 of the emitted
+# Rust file: it must be a line of the README as it is a line of the output.
+grep -qxF "$planted_report" README.md || { echo "README.md: the sample report is not: $planted_report" >&2; exit 1; }
+
+step "negative control: the check of the reports fails for a file with another content and for another build (every report), and for one changed shrunk input (that report)"
 # The same reports against a copy of the emitted file with one more line, and against the
-# build string of another compiler: each must fail with every report mismatched.
+# build string of another compiler: each must fail with every report mismatched. Then a copy
+# of the log in which the shrunk input of the planted report is (29186941, 2): exactly one
+# report must be mismatched.
 reports=$(grep -c '^report ' out/shrink_cpu.log)
 { cat out/contract_shrinking.rs; echo "// changed"; } > out/contract_shrinking_changed.rs
-for control in "out/contract_shrinking_changed.rs|$build" "out/contract_shrinking.rs|rustc 0.0.0 $rustc_flags"; do
+python3 - out/shrink_cpu.log out/shrink_cpu_changed.log <<'PY'
+import sys
+src, dst = sys.argv[1:]
+text = open(src).read()
+old = "report original=(3735928575, 255) shrunk=(29186941, 1) "
+if text.count(old) != 1:
+    sys.exit(f"the planted report occurs {text.count(old)} times in {src}")
+open(dst, "w").write(text.replace(old, old.replace("(29186941, 1)", "(29186941, 2)")))
+PY
+for control in "out/shrink_cpu.log|out/contract_shrinking_changed.rs|$build|$reports" \
+    "out/shrink_cpu.log|out/contract_shrinking.rs|rustc 0.0.0 $rustc_flags|$reports" \
+    "out/shrink_cpu_changed.log|out/contract_shrinking.rs|$build|1"; do
+  IFS='|' read -r clog cfile cbuild cwant <<<"$control"
   set +e
-  python3 check_vectors.py identity out/shrink_cpu.log "${control%%|*}" "${control#*|}" > out/identity_control.log 2>&1
+  python3 check_vectors.py reports "$clog" out/vectors.txt "$cfile" "$cbuild" > out/reports_control.log 2>&1
   rc=$?
   set -e
-  if [ "$rc" -ne 1 ] || ! grep -qxF "reports with the identity of the run: $reports, $reports mismatches" out/identity_control.log; then
-    cat out/identity_control.log >&2
-    echo "the identity check did not fail on every report for: $control (exit code $rc)" >&2
+  if [ "$rc" -ne 1 ] || ! grep -qxF "reports compared with the vectors and the identity of the run: $reports, $cwant mismatches" out/reports_control.log; then
+    cat out/reports_control.log >&2
+    echo "the check of the reports did not fail on $cwant of $reports reports for: $control (exit code $rc)" >&2
     exit 1
   fi
-  echo "identity check: $reports of $reports reports mismatched (exit code 1), as expected: $control"
+  echo "check of the reports: $cwant of $reports reports mismatched (exit code 1), as expected: $control"
 done
 
-step "negative control: five mutated copies, four of the harness and one of the emitted function, fail on the vectors in exactly the expected modes"
+step "negative control: seven mutated copies, six of the harness and one of the emitted function, fail on the vectors in exactly the expected modes"
 # mutate NAME FILE FROM TO MODES: a copy of the harness (FILE = shrink_cpu.rs) or of the
 # emitted Rust (FILE = out/contract_shrinking.rs) with the fixed text FROM, which must occur
 # exactly once, replaced by TO; it must compile and make the harness exit with 1, with
@@ -306,14 +335,21 @@ mutate bound-first shrink_cpu.rs \
     out.extend(shrink_word(x.1).into_iter().map(|c| (x.0, c)));' \
   'let mut out: Vec<Input> = shrink_word(x.1).into_iter().map(|c| (x.0, c)).collect();
     out.extend(shrink_word(x.0).into_iter().map(|c| (c, x.1)));' \
-  "checked fails-only constant fading alternating"
+  "checked fails-only constant fading alternating exact parity"
 # The rule of agreeing runs reading run 0 only.
 mutate one-run shrink_cpu.rs '(0..k).filter(|&run| oracle(mode, x, run)).count() as u64' \
-  'if k != 0 && oracle(mode, x, 0) { k } else { 0 }' "fading alternating"
+  'if k != 0 && oracle(mode, x, 0) { k } else { 0 }' "fading alternating parity"
 # The subject without the planted fault: the divisor of bounded_u32_try.
 mutate no-fault out/contract_shrinking.rs "$fault" 'r % (if bound == 0u32 { 1u32 } else { bound })' \
-  "checked fails-only constant fading alternating"
-[ "$mutants" -eq 5 ] || { echo "expected 5 mutants, ran $mutants" >&2; exit 1; }
+  "checked fails-only constant fading alternating exact parity"
+# The rule of agreeing runs accepting a candidate whose runs disagree.
+mutate accept-flaky shrink_cpu.rs 'verdict(mode, k, x) == Verdict::Reproduced)' \
+  'verdict(mode, k, x) != Verdict::NotReproduced)' "parity"
+# The candidates of a word without its predecessor. No mismatch in the six modes of the
+# first problem with oracles that agree on every input: there the vectors do not observe the
+# predecessor candidate.
+mutate no-predecessor shrink_cpu.rs '[0, w >> 1, w.wrapping_sub(1)]' '[0, w >> 1]' "exact parity"
+[ "$mutants" -eq 7 ] || { echo "expected 7 mutants, ran $mutants" >&2; exit 1; }
 python3 "$tc" set "$rec" mutants.count "$mutants"
 
 step "tested claims: the manifest states what the checks above observed"

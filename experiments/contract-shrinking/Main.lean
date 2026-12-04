@@ -11,11 +11,14 @@ A vector line is `MODE R BOUND FUEL K = OUTCOME`, numbers in decimal. MODE names
 shrinker: `checked` (`problem.shrink`), `fails-only` and `pre-only` (the negative controls
 `failsOnly` and `preOnly`), `constant` (`shrinkRuns` with an oracle that does not depend on
 the run), `fading` and `alternating` (`shrinkRuns` with `fadingOracle` and
-`alternatingOracle`). K is the number of runs behind a verdict (1 for the first three modes).
+`alternatingOracle`), `exact` (`exactProblem.shrink`, the second problem) and `parity`
+(`shrinkRuns` with `parityOracle`). K is the number of runs behind a verdict (1 for the
+modes without runs).
 OUTCOME is `outside-domain`, `not-reproduced`, `flaky`, or
 `shrunk R' BOUND' STEPS STOP RUNS PRE FAILS`, where STOP is `local-minimum` or
 `fuel-exhausted`, and PRE and FAILS are 1 or 0: whether the shrunk input satisfies the
-precondition of the contract, and whether the mutant violates the postcondition on it.
+precondition of the contract, and whether the mutant violates the postcondition on it (in the
+mode `exact`, the postcondition of `exactSpec`).
 
 Usage: `lake exe generate (rust | vectors | manifest | check SPEC)`.
 -/
@@ -38,7 +41,8 @@ def modelIdentity : Identity := ⟨"model", "none"⟩
 /-- Inputs for the vectors: fixed pairs (those of the theorems of
 `ContractShrinking.Controls`, with `(11, 5)` at the indices 1 and 10 so that it meets the
 fuel and the numbers of runs of those theorems; inputs outside the precondition, inputs on
-which the mutant does not fail, the largest words), then pairs from a xorshift32 sequence (used only to
+which the mutant does not fail, the largest words, and `(6, 5)`, whose first accepted
+candidate in the second problem is a predecessor), then pairs from a xorshift32 sequence (used only to
 spread the inputs) in three families in turn: a counterexample `(bound + j * (bound + 1),
 bound)` with a bound of a random number of bits (the bound `0` gives an input outside the
 precondition); a random candidate with such a bound; and a small pair `(r % 64, bound % 16)`. -/
@@ -46,7 +50,7 @@ def vectorInputs : List Input :=
   let fixed : List Input :=
     [(1, 1), (11, 5), (2, 2), (3, 3), (0xDEADBEFF, 0xFF), (5, 2), (5, 0), (0, 0), (4, 5), (0, 1),
      (11, 5), (0xFFFFFFFF, 0xFF), (0xFFFFFFFE, 0xFFFFFFFE), (0xFFFFFFFF, 0xFFFFFFFF),
-     (0xFFFFFFFF, 0)]
+     (0xFFFFFFFF, 0), (6, 5)]
   let next32 (x : BitVec 32) : BitVec 32 :=
     let x := x ^^^ (x <<< 13); let x := x ^^^ (x >>> 17); x ^^^ (x <<< 5)
   let rec go : Nat → BitVec 32 → List Input
@@ -77,11 +81,14 @@ def runMode (mode : String) (fuel k : Nat) (x : Input) : Option (Outcome Input) 
   | "fading" => some (shrinkRuns problem.pre fadingOracle k shrinkPair fuel modelIdentity x)
   | "alternating" =>
     some (shrinkRuns problem.pre alternatingOracle k shrinkPair fuel modelIdentity x)
+  | "exact" => some (exactProblem.shrink fuel modelIdentity x)
+  | "parity" => some (shrinkRuns problem.pre parityOracle k shrinkPair fuel modelIdentity x)
   | _ => none
 
 def bit (b : Bool) : String := if b then "1" else "0"
 
-def outcomeText : Outcome Input → String
+/-- The text of an outcome; `p` is the problem whose two predicates give PRE and FAILS. -/
+def outcomeText (p : Problem Input) : Outcome Input → String
   | .outsideDomain _ => "outside-domain"
   | .notReproduced _ => "not-reproduced"
   | .flaky _ => "flaky"
@@ -90,7 +97,7 @@ def outcomeText : Outcome Input → String
       | .localMinimum => "local-minimum"
       | .fuelExhausted => "fuel-exhausted"
     s!"shrunk {r.shrunk.1.toNat} {r.shrunk.2.toNat} {r.steps} {stop} {r.runs} " ++
-      s!"{bit (problem.pre r.shrunk)} {bit (problem.fails r.shrunk)}"
+      s!"{bit (p.pre r.shrunk)} {bit (p.fails r.shrunk)}"
 
 /-- The original input of an outcome: every outcome keeps it. -/
 def Outcome.originalInput : Outcome Input → Input
@@ -98,14 +105,17 @@ def Outcome.originalInput : Outcome Input → Input
   | .shrunk r => r.original
 
 /-- The modes of the input with index `n`, each with its fuel and its number of runs: the
-fuel is the measure of the input, except for a second `checked` line with a fuel of `n % 4`. -/
+fuel is the measure of the input, except for a second `checked` line with a fuel of `n % 4`
+and for the line `exact`, whose fuel is at most 40: in the second problem a shrink can take
+about as many steps as the bound is large, one predecessor at a time. -/
 def modesOf (n : Nat) (x : Input) : List (String × Nat × Nat) :=
   [("checked", size x, 1), ("checked", n % 4, 1), ("fails-only", size x, 1),
    ("pre-only", size x, 1), ("constant", size x, [0, 1, 4].getD (n % 3) 1),
-   ("fading", size x, 2 + n % 3), ("alternating", size x, 1 + n % 2)]
+   ("fading", size x, 2 + n % 3), ("alternating", size x, 1 + n % 2), ("exact", min (size x) 40, 1),
+   ("parity", size x, 1 + n % 2)]
 
 /-- The number of vector lines. -/
-def vectorCount : Nat := 7 * vectorInputs.length
+def vectorCount : Nat := 9 * vectorInputs.length
 
 /-- The number of reports that the Rust harness prints: one for each `checked` line whose fuel
 is the measure of the input and whose input is a counterexample. -/
@@ -162,6 +172,10 @@ example := @preOnly_loses_violation
 example := @fading_not_persisting
 example := @alternating_flaky
 example := @alternating_one_run
+example := @parity_rejects_flaky_candidate
+example := @predecessor_first
+example := @shrink_exact_6_5
+example := @noPredecessor_stuck
 example := @Evidentc.Ir.ArrayProgram.toRust?_eval
 
 def claims : List Claim := [
@@ -171,18 +185,24 @@ def claims : List Claim := [
     "a step goes to the first accepted candidate in the order of the candidate list (every candidate before it is rejected), and there is no step if and only if no candidate is accepted; a report says local-minimum if and only if no candidate of the shrunk input satisfies the precondition and fails. Local minimality is with respect to the candidate function only: it says nothing about inputs that are not candidates of the result"⟩,
   ⟨"measure_bounds_the_search", .proven, "ContractShrinking.Problem.search_steps, ContractShrinking.Problem.search_size, ContractShrinking.Problem.search_of_measure, ContractShrinking.Problem.shrink_size, ContractShrinking.Problem.shrink_of_measure",
     "the search is defined by recursion on a fuel and makes at most that many steps (bounded search, no measure needed). Given a measure into the natural numbers that every candidate of every input decreases: the measure of the shrunk input plus the number of steps is at most the measure of the original, and with a fuel of at least the measure of the input the fuel is never used up, so every report says local-minimum"⟩,
-  ⟨"not_globally_minimal", .proven, "ContractShrinking.local_not_global, ContractShrinking.deadbeff_not_global, ContractShrinking.shrinkInput_11_5, ContractShrinking.shrinkInput_deadbeff",
-    "refutation of global minimality on fixed inputs of the instance: the shrink of (11, 5) reports (2, 2) after 3 steps and the shrink of (0xDEADBEFF, 0xFF) reports (29186941, 1) after 14 steps, both local minima; no candidate of either result is a counterexample, and (1, 1) is a counterexample that is strictly smaller in the measure than both"⟩,
+  ⟨"shrunk_is_globally_minimal", .refuted, "ContractShrinking.local_not_global, ContractShrinking.deadbeff_not_global, ContractShrinking.shrinkInput_11_5, ContractShrinking.shrinkInput_deadbeff",
+    "refuted: that the shrunk input of a report is the smallest counterexample in the measure. On fixed inputs of the instance: the shrink of (11, 5) reports (2, 2) after 3 steps and the shrink of (0xDEADBEFF, 0xFF) reports (29186941, 1) after 14 steps, both local minima; no candidate of either result is a counterexample, and (1, 1) is a counterexample that is strictly smaller in the measure than both"⟩,
   ⟨"fuel_exhaustion_reported", .proven, "ContractShrinking.fuel_exhausted",
     "on the fixed input (11, 5) with a fuel of 2, the report holds (5, 2) after 2 steps and says fuel-exhausted, and (5, 2) still has the accepted candidate (2, 2)"⟩,
-  ⟨"unchecked_shrinkers_refuted", .proven, "ContractShrinking.failsOnly_leaves_domain, ContractShrinking.preOnly_loses_violation, ContractShrinking.post_bound_zero",
-    "negative controls on the fixed input (11, 5) of the instance: the shrinker that accepts a candidate by the violation alone reports (0, 0), which does not satisfy the precondition (with the bound 0 the postcondition fails for every output); the shrinker that accepts a candidate by the precondition alone reports (0, 1), on which the mutant satisfies the postcondition"⟩,
+  ⟨"violation_alone_stays_in_domain", .refuted, "ContractShrinking.failsOnly_leaves_domain, ContractShrinking.post_bound_zero",
+    "refuted: that a shrinker that accepts a candidate by the violation alone returns an input in the precondition. Negative control on the fixed input (11, 5) of the instance: it reports (0, 0), which does not satisfy the precondition (with the bound 0 the postcondition fails for every output)"⟩,
+  ⟨"precondition_alone_keeps_violation", .refuted, "ContractShrinking.preOnly_loses_violation",
+    "refuted: that a shrinker that accepts a candidate by the precondition alone returns an input that still fails. Negative control on the fixed input (11, 5) of the instance: it reports (0, 1), on which the mutant satisfies the postcondition"⟩,
+  ⟨"predecessor_candidate_redundant", .refuted, "ContractShrinking.noPredecessor_stuck, ContractShrinking.predecessor_first, ContractShrinking.shrink_exact_6_5",
+    "refuted: that the candidates 0 and half of a word give the results of the candidates 0, half and predecessor. In the second problem of the instance (the contract whose postcondition is the output of the reference, the same mutant and candidates), the candidates of (6, 5) are (0, 5), (3, 5), (5, 5), (6, 0), (6, 2), (6, 4) in this order and the first accepted one is (5, 5), the predecessor of 6; the shrink of (6, 5) reports (2, 2) after 3 steps, and without the predecessor candidate it reports (6, 5) after 0 steps"⟩,
   ⟨"contract_counterexample", .proven, "ContractShrinking.Problem.ofSpec_counterexample, ContractShrinking.Problem.ofSpec_not_sound, ContractShrinking.Problem.ofSpec_sound",
     "for a specification of experiments/contract-vacuity (ContractVacuity.Spec) with decidable conditions and a subject that is a Lean function: the original and the shrunk input of a report satisfy the precondition and the subject's output violates the postcondition on both, so a report refutes ContractVacuity.Spec.Sound for the subject, and a subject for which the specification is sound gives no report on any input"⟩,
   ⟨"agreeing_runs", .proven, "ContractShrinking.verdict_reproduced_iff, ContractShrinking.verdict_flaky_iff, ContractShrinking.verdict_deterministic, ContractShrinking.shrinkRuns_deterministic, ContractShrinking.shrinkRuns_reproduced, ContractShrinking.shrinkRuns_zero, ContractShrinking.shrinkRuns_sound, ContractShrinking.shrinkRuns_flaky_iff",
     "in a model written here of outcomes that differ between runs (an oracle from an input and a run index to Bool; the verdict of the runs 0 to k - 1 of an input): the verdict is reproduced if and only if k is not 0 and every run fails, and flaky if and only if some run fails and some does not. The outcome for an input in the precondition is flaky, with the input unchanged and nothing shrunk, if and only if its verdict is flaky; with k = 0 it is not reproduced. A report states that the original and the shrunk input each failed in every run below k, that k is not 0, and that the shrunk input satisfies the precondition. With an oracle that does not depend on the run and k not 0, the outcome equals that of the shrinker of the predicate with k recorded as the number of runs"⟩,
-  ⟨"flaky_no_persistence", .proven, "ContractShrinking.fading_not_persisting, ContractShrinking.alternating_flaky, ContractShrinking.alternating_one_run",
-    "refutation, on fixed oracles of the instance, of any guarantee beyond the observed runs: under an oracle whose failures stop after three runs, the rule of 3 agreeing runs reports (2, 2) for (11, 5) and run 3 of (2, 2) does not fail; under an oracle that fails in the runs with an even index, (11, 5) is flaky with 2 runs and is shrunk to (2, 2) with 1 run, and run 1 of (2, 2) does not fail. No probability that a later run fails is claimed for any k"⟩,
+  ⟨"reproduced_failure_persists", .refuted, "ContractShrinking.fading_not_persisting, ContractShrinking.alternating_one_run",
+    "refuted: that an input reported after k agreeing runs fails in the next run. On fixed oracles of the instance: under an oracle whose failures stop after three runs, the rule of 3 agreeing runs reports (2, 2) for (11, 5) and run 3 of (2, 2) does not fail; under an oracle that fails in the runs with an even index, (11, 5) is shrunk to (2, 2) with 1 run, and run 1 of (2, 2) does not fail. No probability that a later run fails is claimed for any k"⟩,
+  ⟨"flaky_inputs_and_candidates", .proven, "ContractShrinking.alternating_flaky, ContractShrinking.parity_rejects_flaky_candidate",
+    "on fixed oracles of the instance: under the oracle that fails in the runs with an even index, (11, 5) with 2 runs is flaky and is returned unchanged, whatever the fuel; under an oracle that fails in every run when r is odd and in run 0 only when r is even, the shrink of (11, 5) with 2 runs reports (5, 1) after 3 steps, and the first candidate of (5, 2) that the predicate accepts, (2, 2), whose two runs disagree, is not taken"⟩,
   ⟨"instance_contract_and_mutant", .proven, "ContractShrinking.reference_sound, ContractShrinking.mutantProgram_checked, ContractShrinking.mutantProgram_eq, ContractShrinking.mutantProgram_eval, ContractShrinking.mutant_accept, ContractShrinking.mutant_fails_iff, ContractShrinking.shrinkPair_decreasing, ContractShrinking.shrinkInput_sound",
     "the instance over pairs (r, bound) of u32 words: the contract (a bound that is not 0; two result words, the first below the bound) is sound for the reference BoundedU32.tryWords of experiments/bounded-u32; the mutant program of the u32 IR is BoundedU32.tryProgram with the first result r % divisor replaced by r % (bound + 1, or 1 when that is 0), is checked, returns ContractShrinking.mutantWords on every input, and keeps the second word of the reference; on an input in the precondition it violates the postcondition if and only if bound + 1 < 2^32 and r mod (bound + 1) = bound. Every candidate of a pair (0, half and the predecessor of one word, those below it; the candidate r first, then the bound) decreases the sum of the two words, so the shrinker with that sum as fuel reports, for every input, a local minimum that is a counterexample whose measure plus the number of steps is at most the measure of the original"⟩,
   ⟨"rust_subject_exact", .proven, "ContractShrinking.mutantRust_eval, from Evidentc.Ir.ArrayProgram.toRust?_eval",
@@ -198,15 +218,15 @@ def claims : List Claim := [
   ⟨"printer_faithful", .assumed, "none: Evidentc.Rust.ArrayFnDef.print is not proven to print text that parses back to the same AST",
     "the printed Rust function is the AST that the proof is about; check.sh only checks that rustc accepts the printed file and that the compiled function, inside the harness, agrees with the vectors"⟩,
   ⟨"model_matches_python", .tested, "check_vectors.py: the mutant, the contract, the candidates and the search written with Python's int, against `generate vectors` (compiled Lean)",
-    s!"the outcomes of the model equal an independent computation that shares no code with the Lean definitions on {vectorCount} vector lines, 0 mismatches ({vectorInputs.length} inputs, each in 7 lines: the checked shrinker with the measure as fuel and with a fuel of 0 to 3, the two unchecked shrinkers, and the rule of agreeing runs under an oracle that does not depend on the run with 0, 1 or 4 runs, under one whose failures stop after three runs with 2 to 4 runs, and under one that alternates with 1 or 2 runs). The vectors include every outcome, both reasons to stop, results of the unchecked shrinkers outside the precondition and without the violation. Not a statement about other inputs"⟩,
+    s!"the outcomes of the model equal an independent computation that shares no code with the Lean definitions on {vectorCount} vector lines, 0 mismatches ({vectorInputs.length} inputs, each in 9 lines: the checked shrinker with the measure as fuel and with a fuel of 0 to 3, the two unchecked shrinkers, the rule of agreeing runs under an oracle that does not depend on the run with 0, 1 or 4 runs, under one whose failures stop after three runs with 2 to 4 runs, under one that alternates with 1 or 2 runs, and under one whose runs disagree when r is even with 1 or 2 runs, and the checked shrinker of the second problem with a fuel of at most 40). The vectors include every outcome, both reasons to stop, results of the unchecked shrinkers outside the precondition and without the violation, and an input whose runs disagree under the last oracle. Not a statement about other inputs"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`",
     "the emitted Rust file parses and type-checks without warnings on the rustc used"⟩,
   ⟨"cpu_matches_model", .tested, "shrink_cpu.rs (the hand-written port of the shrinker, calling the emitted Rust function of the mutant) against `generate vectors`, with rustc 1.97.1 on x86_64 Linux",
     s!"the outcomes of the compiled harness equal the vectors on the {vectorCount} vector lines (0 mismatches). One run, on one host: an observation of this build on these inputs, not a statement about other inputs, builds or hosts, and no statistical claim"⟩,
   ⟨"cpu_mutants", .tested, "check.sh: mutated copies of shrink_cpu.rs and of the emitted Rust function, compiled with rustc 1.97.1 on x86_64 Linux and run on the vectors",
-    "each of the 5 mutated copies makes the harness fail (exit code 1) with mismatches in exactly the expected modes: the checked shrinker without the precondition (mode checked only), the checked shrinker without the violation (mode checked only), the candidates of the bound tried before those of the candidate (the search order; every mode but pre-only, whose results and numbers of steps on the vectors do not depend on the order, so the vectors do not detect this mutant in that mode), the rule of agreeing runs reading run 0 only (modes fading and alternating only), and the subject without the planted fault (every mode but pre-only, which does not look at the failure)"⟩,
-  ⟨"identity_checked", .tested, "check.sh: check_vectors.py identity on the output of shrink_cpu.rs, with rustc 1.97.1 on x86_64 Linux",
-    s!"each of the {reportCount} reports that the harness prints (one for each vector line of the checked shrinker with the measure of the input as fuel whose input is a counterexample) carries the SHA-256 of the emitted Rust file and the build string of the run, and the report of (3735928575, 255) keeps the original beside the shrunk input (29186941, 1) after 14 steps; the same check on a file with another content fails (the negative control)"⟩,
+    "each of the 7 mutated copies makes the harness fail (exit code 1) with mismatches in exactly the expected modes: the checked shrinker without the precondition (mode checked only), the checked shrinker without the violation (mode checked only), the candidates of the bound tried before those of the candidate (the search order; every mode but pre-only, whose results and numbers of steps on the vectors do not depend on the order, so the vectors do not detect this mutant in that mode), the rule of agreeing runs reading run 0 only (modes fading, alternating and parity only), the subject without the planted fault (every mode but pre-only, which does not look at the failure), the rule of agreeing runs accepting a candidate whose runs disagree (mode parity only), and the candidates of a word without its predecessor (modes exact and parity only: in the modes checked, fails-only, pre-only, constant, fading and alternating no vector line differs, so for the first problem under those oracles the vectors do not observe the predecessor candidate)"⟩,
+  ⟨"identity_checked", .tested, "check.sh: check_vectors.py reports on the output of shrink_cpu.rs, with rustc 1.97.1 on x86_64 Linux",
+    s!"each of the {reportCount} reports that the harness prints (one for each vector line of the checked shrinker with the measure of the input as fuel whose input is a counterexample) equals, as a whole line, the report of that vector line: the original input, the shrunk input, the number of steps, the reason to stop and the number of runs of the vector, then the SHA-256 of the emitted Rust file and the build string of the run; the report of (3735928575, 255) keeps the original beside the shrunk input (29186941, 1) after 14 steps. Negative controls: the same check against a file with another content and against another build string fails on every report, and with the shrunk input of one report changed it fails on that report only"⟩,
   ⟨"not_covered", .unknown, "none",
     "not proven or not attempted: a shrinker for a target that is run (the oracle of the Rust harness is the compiled function called in the same process, which is deterministic; no flaky target was run, and the flaky oracles of the vectors are functions of the run index); any probability or confidence that a failure reproduced k times fails again; global minimality, or a bound on the distance between a local and the global minimum; candidate functions for other types (lists, trees, programs of the IR) and their measures; a generator of inputs and its coverage; a search that is not greedy (backtracking, several candidates kept); the cost of the search beyond the number of steps (the number of oracle calls is not recorded); WGSL and GPU targets (no WESL is emitted and no GPU run was made)"⟩
 ]
@@ -234,7 +254,8 @@ def main (args : List String) : IO UInt32 := do
           if Outcome.originalInput o != x then
             IO.eprintln s!"{mode}: the outcome does not keep the input {x.1.toNat} {x.2.toNat}"
             return 1
-          IO.println s!"{mode} {x.1.toNat} {x.2.toNat} {fuel} {k} = {outcomeText o}"
+          let p := if mode == "exact" then exactProblem else problem
+          IO.println s!"{mode} {x.1.toNat} {x.2.toNat} {fuel} {k} = {outcomeText p o}"
         | none => IO.eprintln s!"unknown mode {mode}"; return 1
       n := n + 1
     pure 0

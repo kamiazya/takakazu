@@ -20,6 +20,11 @@ Every statement here is about fixed inputs and is decided by the kernel.
   three agreeing runs reports a shrunk input, and the fourth run of it does not fail.
 * `alternating_flaky`, `alternating_one_run`: an input whose runs alternate is `flaky` with
   two runs and is taken for a reproduced failure with one.
+* `parity_rejects_flaky_candidate`: under an oracle whose runs disagree on some inputs only,
+  a candidate whose runs disagree is not accepted, and the search goes elsewhere.
+* `predecessor_first`, `shrink_exact_6_5`, `noPredecessor_stuck`: in the second problem
+  (`exactProblem`) the predecessor `w - 1` is the first accepted candidate of `(6, 5)`, and
+  without that candidate the shrink of `(6, 5)` makes no step.
 -/
 
 namespace ContractShrinking
@@ -156,5 +161,67 @@ theorem alternating_one_run (id : Identity) :
   refine ⟨?_, by decide +kernel⟩
   rw [shrinkRuns_reproduced _ _ _ _ _ id _ (by decide +kernel) (by decide +kernel),
     search_alternating_one]
+
+/-- An oracle whose disagreement depends on the input: the failure of the mutant is observed
+in every run when the candidate `r` is odd, and in run `0` only when it is even. -/
+def parityOracle (x : Input) (i : Nat) : Bool :=
+  problem.fails x && (i == 0 || x.1.toNat % 2 == 1)
+
+theorem search_parity :
+    (Problem.ofRuns problem.pre parityOracle 2 shrinkPair).search (size (11, 5)) (11, 5) 0 =
+      ((5, 1), 3, .localMinimum) := by decide +kernel
+
+/-- A candidate whose runs disagree is rejected: with two runs under `parityOracle`, the
+shrink of `(11, 5)` reports `(5, 1)`. On its way it is at `(5, 2)`, whose first candidate
+that the predicate accepts is `(2, 2)`; the two runs of `(2, 2)` disagree, so it is not
+taken. -/
+theorem parity_rejects_flaky_candidate (id : Identity) :
+    shrinkRuns problem.pre parityOracle 2 shrinkPair (size (11, 5)) id (11, 5) =
+        .shrunk ⟨(11, 5), (5, 1), 3, .localMinimum, 2, id⟩ ∧
+      problem.step (5, 2) = some (2, 2) ∧ verdict parityOracle 2 (2, 2) = .flaky := by
+  refine ⟨?_, by decide +kernel, by decide +kernel⟩
+  rw [shrinkRuns_reproduced _ _ _ _ _ id _ (by decide +kernel) (by decide +kernel),
+    search_parity]
+
+/-! ## The predecessor candidate -/
+
+/-- In the second problem the predecessor is decisive: the candidates of `(6, 5)` are, in
+order, `(0, 5)`, `(3, 5)`, `(5, 5)` and three with a smaller bound, and the first accepted
+one is `(5, 5)`, the predecessor of the candidate `6`. -/
+theorem predecessor_first :
+    shrinkPair (6, 5) = [(0, 5), (3, 5), (5, 5), (6, 0), (6, 2), (6, 4)] ∧
+      exactProblem.step (6, 5) = some (5, 5) := by decide +kernel
+
+theorem search_exact :
+    exactProblem.search (size (6, 5)) (6, 5) 0 = ((2, 2), 3, .localMinimum) := by decide +kernel
+
+/-- In the second problem `(6, 5)` shrinks to `(2, 2)` in three steps. -/
+theorem shrink_exact_6_5 (id : Identity) :
+    exactProblem.shrink (size (6, 5)) id (6, 5) =
+      .shrunk ⟨(6, 5), (2, 2), 3, .localMinimum, 1, id⟩ := by
+  rw [exactProblem.shrink_eq _ id _ (by decide +kernel) (by decide +kernel), search_exact]
+  rfl
+
+/-- The candidates of a pair without the predecessor of a word: `0` and half of it. -/
+def shrinkPairNoPredecessor (x : Input) : List Input :=
+  let word (w : BitVec 32) : List (BitVec 32) :=
+    ([0, w >>> 1] : List (BitVec 32)).filter (fun c => decide (c < w))
+  (word x.1).map (fun c => (c, x.2)) ++ (word x.2).map (fun c => (x.1, c))
+
+/-- The second problem with the candidates that lack the predecessor. -/
+def exactNoPredecessor : Problem Input := { exactProblem with shrinks := shrinkPairNoPredecessor }
+
+theorem search_exactNoPredecessor :
+    exactNoPredecessor.search (size (6, 5)) (6, 5) 0 = ((6, 5), 0, .localMinimum) := by
+  decide +kernel
+
+/-- Negative control: without the predecessor candidate, the shrink of `(6, 5)` in the
+second problem makes no step. -/
+theorem noPredecessor_stuck (id : Identity) :
+    exactNoPredecessor.shrink (size (6, 5)) id (6, 5) =
+      .shrunk ⟨(6, 5), (6, 5), 0, .localMinimum, 1, id⟩ := by
+  rw [exactNoPredecessor.shrink_eq _ id _ (by decide +kernel) (by decide +kernel),
+    search_exactNoPredecessor]
+  rfl
 
 end ContractShrinking

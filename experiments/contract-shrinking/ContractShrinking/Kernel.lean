@@ -26,6 +26,9 @@ first, then the bound (`shrinkPair`). The measure `size` is the sum of the two w
 every candidate decreases it (`shrinkPair_decreasing`), so `shrinkInput`, which gives the
 search a fuel of the measure of the input, always stops at a local minimum
 (`shrinkInput_sound`).
+
+`exactProblem` is a second problem over the same inputs and candidates: the contract
+`exactSpec` asks for the output of the reference.
 -/
 
 namespace ContractShrinking
@@ -217,6 +220,22 @@ theorem shrinkPair_decreasing : ∀ x, ∀ c ∈ shrinkPair x, size c < size x :
 
 /-- The shrinking problem of the contract and the mutant. -/
 def problem : Problem Input := Problem.ofSpec spec mutant shrinkPair
+
+/-- A second contract with the same precondition: the output is the output of the reference.
+It is sound for the reference by definition; it is here because, with the mutant, the
+predecessor of a candidate can be the first accepted candidate
+(`ContractShrinking.predecessor_first`). -/
+def exactSpec : ContractVacuity.Spec Input (List (BitVec 32)) where
+  pre x := x.2 ≠ 0
+  post x ws := ws = reference x
+
+instance : DecidablePred exactSpec.pre := fun x => inferInstanceAs (Decidable (x.2 ≠ 0))
+
+instance (x : Input) (ws : List (BitVec 32)) : Decidable (exactSpec.post x ws) :=
+  inferInstanceAs (Decidable (ws = reference x))
+
+/-- The shrinking problem of the second contract and the mutant, with the same candidates. -/
+def exactProblem : Problem Input := Problem.ofSpec exactSpec mutant shrinkPair
 
 /-- The shrinker of the instance: the search has a fuel of the measure of the input. -/
 def shrinkInput (id : Identity) (x : Input) : Outcome Input := problem.shrink (size x) id x

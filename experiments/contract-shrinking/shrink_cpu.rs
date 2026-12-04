@@ -22,17 +22,40 @@ use std::process::exit;
 
 type Input = (u32, u32);
 
-const MODES: [&str; 6] = ["checked", "fails-only", "pre-only", "constant", "fading", "alternating"];
+const MODES: [&str; 8] = [
+    "checked",
+    "fails-only",
+    "pre-only",
+    "constant",
+    "fading",
+    "alternating",
+    "exact",
+    "parity",
+];
 
 /// The precondition of the contract: a bound that is not 0.
 fn pre(x: Input) -> bool {
     x.1 != 0
 }
 
-/// The subject violates the postcondition: its value is not below the bound.
-fn subject_fails(x: Input) -> bool {
+/// The reference, written here from the C code of arc4random_uniform: one try.
+fn reference(r: u32, bound: u32) -> [u32; 2] {
+    if bound < 2 {
+        return [0, 1];
+    }
+    let min = bound.wrapping_neg() % bound;
+    [r % bound, (r >= min) as u32]
+}
+
+/// The subject violates the postcondition of the contract of the mode: its value is not
+/// below the bound or, in the mode `exact`, its output is not the output of the reference.
+fn subject_fails(mode: usize, x: Input) -> bool {
     let words = bounded_u32_try_mutant(x.0, x.1);
-    !(words[0] < x.1)
+    if MODES[mode] == "exact" {
+        words != reference(x.0, x.1)
+    } else {
+        !(words[0] < x.1)
+    }
 }
 
 /// Whether the failure is observed on `x` in the run with index `run`.
@@ -40,9 +63,10 @@ fn oracle(mode: usize, x: Input, run: u64) -> bool {
     let observed = match MODES[mode] {
         "fading" => run < 3,
         "alternating" => run % 2 == 0,
+        "parity" => run == 0 || x.0 % 2 == 1,
         _ => true,
     };
-    observed && subject_fails(x)
+    observed && subject_fails(mode, x)
 }
 
 #[derive(PartialEq)]
@@ -116,7 +140,7 @@ fn outcome(mode: usize, x: Input, fuel: u64, k: u64) -> String {
         current.0,
         current.1,
         pre(current) as u32,
-        subject_fails(current) as u32
+        subject_fails(mode, current) as u32
     )
 }
 
@@ -131,7 +155,7 @@ fn main() {
         eprintln!("cannot read {}: {e}", args[1]);
         exit(2);
     });
-    let mut per_mode = [(0usize, 0usize); 6];
+    let mut per_mode = [(0usize, 0usize); 8];
     let (mut count, mut bad) = (0usize, 0usize);
     for (i, line) in text.lines().enumerate() {
         let n = i + 1;

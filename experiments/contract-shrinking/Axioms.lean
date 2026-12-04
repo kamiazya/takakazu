@@ -55,4 +55,11 @@ import ContractShrinking
 #print axioms ContractShrinking.alternating_flaky
 #print axioms ContractShrinking.search_alternating_one
 #print axioms ContractShrinking.alternating_one_run
+#print axioms ContractShrinking.search_parity
+#print axioms ContractShrinking.parity_rejects_flaky_candidate
+#print axioms ContractShrinking.predecessor_first
+#print axioms ContractShrinking.search_exact
+#print axioms ContractShrinking.shrink_exact_6_5
+#print axioms ContractShrinking.search_exactNoPredecessor
+#print axioms ContractShrinking.noPredecessor_stuck
 #print axioms Evidentc.Ir.ArrayProgram.toRust?_eval
