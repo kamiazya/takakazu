@@ -464,6 +464,14 @@
    "scope": "dimensions, units and dimension-indexed quantities over exact rationals, a unit checker of expressions and its erasure to f32 programs of the shared IR, rounded integer conversions and affine units, with generated Rust and WESL for a Rayleigh scattering model, Lean v4.19.0"
   },
   {
+   "unit": "refined-values/package",
+   "experiment": "refined-values",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "values with evidence over u32 words (non-zero, below a bound) and binary32 values (finite, positive): introduction, propagation and conversion rules, real against rounded positivity, a model of programs with run-time checks and their erasure, and an index kernel with generated Rust and WESL with every check, with the boundary checks only and with none, Lean v4.19.0"
+  },
+  {
    "unit": "affine-forms/package",
    "experiment": "affine-forms",
    "destinations": [

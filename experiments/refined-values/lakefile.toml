@@ -1,0 +1,38 @@
+# RefinedValues: properties of executable numeric values (a u32 word that is not zero or is below
+# a bound, a binary32 value that is finite or positive) carried as evidence with the value, with
+# Lean core and evidentc only (no mathlib). The policies of the u32 sum are those of
+# experiments/overflow-policy and the conversion of u32 to binary32 is that of
+# experiments/conversions, and the decoding of the binary32 sum is that of experiments/two-sum;
+# this package requires the three for their definitions and theorems.
+name = "refined-values"
+defaultTargets = ["RefinedValues", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# OverflowPolicy: the [value, ok] words of a checked result (experiments/overflow-policy).
+[[require]]
+name = "overflow-policy"
+path = "../overflow-policy"
+
+# Conversions: u32 to binary32, exact on the integers that fit in 24 bits
+# (experiments/conversions).
+[[require]]
+name = "conversions"
+path = "../conversions"
+
+# TwoSum: the bit-level sum and difference of binary32 read as rounded integers, and the effect
+# of negation (TwoSum.Bridge), and the rounding function that flushes subnormal results to zero
+# (TwoSum.Controls); experiments/two-sum.
+[[require]]
+name = "two-sum"
+path = "../two-sum"
+
+[[lean_lib]]
+name = "RefinedValues"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
