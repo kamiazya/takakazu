@@ -2,7 +2,7 @@ name: experiments
 
 # Runs experiments/<name>/check.sh for every experiment that has one. Adding an experiment
 # needs no edit here: the discover job finds it, and its optional ci.json selects the
-# timeout, the Lake directories to cache and the tools to install (see AGENTS.md and
+# timeout, the Lake build outputs to cache and the tools to install (see AGENTS.md and
 # scripts/experiments-matrix.py). The final job, `experiments`, is the required check; the
 # `placement-report` job, which is not required, assesses every placement unit from the
 # evidence that each check job uploads.
@@ -95,6 +95,18 @@ jobs:
         with:
           persist-credentials: false
 
+      # One toolchain for every job of this workflow: every lean-toolchain holds the same
+      # version, and elan fetches a toolchain that the cache lacks. The caches of this job are
+      # restored here and saved by the last steps, on main only: a cache that a pull request
+      # saves is readable by that pull request alone, yet it counts against the 10 GB that the
+      # caches of the repository may hold, and evicts the caches of main.
+      - name: Restore elan
+        id: elan-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'std/lean-toolchain', 'governance/lean-toolchain', 'experiments/*/lean-toolchain') }}
+
       # The key covers the toolchains and the dependency manifests of the root package, the
       # experiment and its lake-dependencies. Lake rebuilds whatever changed since the cache
       # was saved, so the key only needs to change with those files.
@@ -112,16 +124,20 @@ jobs:
           sha256sum "${files[@]}"
           echo "hash=$(sha256sum "${files[@]}" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      # The root .lake holds the build of the shared evidentc library (a path dependency), and
-      # the .lake of each lake-dependency the build of its model.
-      - name: Cache elan and Lake build outputs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The root .lake/build holds the build of the shared evidentc library (a path
+      # dependency), and lake-paths the build of the experiment and of each lake-dependency.
+      # The dependencies under .lake/packages are not cached (but see cache-lake-packages in
+      # AGENTS.md): Lake fetches them again, and replays a build of which the trace file
+      # records the same hashes of the source, the imports and the toolchain. Only the exact
+      # key is restored, so a manifest that changed starts from an empty build.
+      - name: Restore Lake build outputs
+        id: lake-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.elan
-            .lake
+            .lake/build
             ${{ matrix.lake-paths }}
-          key: ${{ matrix.experiment }}-${{ runner.os }}-lake-${{ steps.lake-key.outputs.hash }}
+          key: ${{ matrix.experiment }}-${{ runner.os }}-lake-build-${{ steps.lake-key.outputs.hash }}
 
       - name: Install elan (toolchain from lean-toolchain)
         run: |
@@ -241,6 +257,25 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Saved after a check that passed, so that no cache holds the outputs of a failed build.
+      # Every job that missed the toolchain offers the same key; the first one saves it and
+      # the others report that the key is taken, which does not fail a job.
+      - name: Save elan
+        if: github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.elan-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: ${{ steps.elan-cache.outputs.cache-primary-key }}
+
+      - name: Save Lake build outputs
+        if: github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .lake/build
+            ${{ matrix.lake-paths }}
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
+
   # The placement report: the assessment by governance/ of every unit of
   # governance/units.json at this commit, from the evidence of the check jobs
   # (scripts/placement-collect.py). It records gaps without failing, and it is not a required
@@ -256,14 +291,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Cache elan and the governance build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The toolchain that the check jobs save (the same key); this job only restores it.
+      - name: Restore elan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'std/lean-toolchain', 'governance/lean-toolchain', 'experiments/*/lean-toolchain') }}
+
+      - name: Restore the governance build
+        id: governance-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.elan
             governance/.lake
             std/.lake
-          key: placement-report-${{ runner.os }}-lake-${{ hashFiles('governance/lean-toolchain', 'governance/lake-manifest.json', 'std/lean-toolchain', 'std/lake-manifest.json') }}
+          key: placement-report-${{ runner.os }}-lake-build-${{ hashFiles('governance/lean-toolchain', 'governance/lake-manifest.json', 'std/lean-toolchain', 'std/lake-manifest.json') }}
 
       - name: Install elan (toolchain from lean-toolchain)
         run: |
@@ -278,6 +320,16 @@ jobs:
         run: |
           cd governance
           lake build assess policy-table
+
+      # On main only, as in the check jobs.
+      - name: Save the governance build
+        if: github.ref == 'refs/heads/main' && steps.governance-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            governance/.lake
+            std/.lake
+          key: ${{ steps.governance-cache.outputs.cache-primary-key }}
 
       - name: Download the placement evidence
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
