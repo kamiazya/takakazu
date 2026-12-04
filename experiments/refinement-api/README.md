@@ -66,13 +66,15 @@ Only the raw step is printed from an AST: it is the Rust AST of the checked lowe
 
 ## Theorems
 
-`lake env lean Axioms.lean` lists 41 names: the 22 of this package and 19 of `experiments/integer-prng`, `experiments/refined-values` and `experiments/conversions` that the claims rely on. `check.sh` accepts the reports only if none depends on an axiom outside `propext`, `Classical.choice` and `Quot.sound` (so none on `Lean.ofReduceBool`).
+`lake env lean Axioms.lean` lists 44 names: the 25 of this package and 19 of `experiments/integer-prng`, `experiments/refined-values` and `experiments/conversions` that the claims rely on. `check.sh` accepts the reports only if none depends on an axiom outside `propext`, `Classical.choice` and `Quot.sound` (so none on `Lean.ofReduceBool`).
 
 | Theorem | Statement |
 |---|---|
 | `derive_justified` | every entry of every derived description is justified |
 | `derive_preserving_sound` | a `preserving` entry of a derived description has a contract that is sound for its step |
 | `derive_preserving_iff` | a derived description has a `preserving` entry if and only if the request carries a proof |
+| `derive_consistent` | every derived description is consistent: its refined step, if any, has the operation list of its one raw step (`Consistent`) |
+| `mixed_justified`, `mixed_not_consistent` | the list `mixed` (the raw step of `badOps` next to the refined step of the model) has every entry justified and is not consistent |
 | `checked_justified` | a `checked` entry is justified for every predicate of the contract language (from `RefinedValues.Refined.check_isChecked`) |
 | `api_eq`, `api_justified`, `seed_holds` | the published description is the four entries above, and each is justified; `1 ≠ 0` |
 | `next_val` | on refined values the refined step is `IntegerPrng.step` lifted by its contract (`RefinedValues.Refined.map`), and its representation is the step of the representation |
@@ -90,11 +92,20 @@ Only the raw step is printed from an AST: it is the Rust AST of the checked lowe
 
 ### H11: the three ways a refinement enters and persists can each be generated from the contract
 
-**Partly supported.**
+**Partly supported; the plan's refutation condition is met on the points listed below.**
 
-- Supported: the API is derived from `stepContract` and `stepContract_sound` (`api_eq`), with a soundness theorem for the description (`derive_justified`, `derive_preserving_iff`). The checked constructor returns no value for `0`: proven for the model (`checkWord_examples`) and tested on the compiled Rust (the vector `state 0 = none`). The step that does not preserve the refinement gets no refined signature: proven (`derive_badStep`, `justified_no_badStep`), and tested three ways (`generate describe bad` prints three entries; `vectors_cpu.rs` does not compile against `generate rust bad`, E0425; `negative/BadEvidence.lean`, which claims the model's theorem for `badOps`, fails to elaborate with a type mismatch). rustc rejects an unrefined `u32` passed to `xorshift32_next` with E0308.
-- The limit that the plan asks to list, information that the contract does not hold. The contract is two predicates. The derivation also needs: the proof that the contract is sound for the step (the evidence); the value of the constant and the proof that the predicate holds of it; the names of the items; and, for Rust, how values of the type of a predicate are built and read (`new`, `new_unchecked`, `get`), which `Evidentc.ContractTarget` does not hold (it has the type name only) and which is fixed text in this generator.
-- The soundness theorem is about the description. The Rust text of the three refined items is fixed text selected by the kind of entry, not a lowering with a theorem; that it means what its entry says is tested on the vectors.
+What holds:
+
+- The description of the API is derived from `stepContract` and `stepContract_sound` (`api_eq`), and every entry of a derived description is justified (`derive_justified`); a refined step is in it exactly when the request carries a proof (`derive_preserving_iff`).
+- The checked constructor returns no value for `0`: proven for the model (`checkWord_examples`) and tested on the compiled Rust (the vector `state 0 = none`).
+- A step that does not preserve the refinement gets no refined signature: proven (`derive_badStep`, `justified_no_badStep`), and tested (`generate describe bad` prints three entries; `vectors_cpu.rs` does not compile against `generate rust bad`, E0425; `negative/BadEvidence.lean`, which claims the model's theorem for `badOps`, fails to elaborate with a type mismatch). rustc rejects an unrefined `u32` passed to `xorshift32_next` with E0308.
+
+What is refuted:
+
+- *The derivation needs information that the contract does not hold.* The contract is two predicates. The derivation also needs: the proof that the contract is sound for the step; the value of the constant and the proof that the predicate holds of it; the names of the items; and, for Rust, how values of the type of a predicate are built and read (`new`, `new_unchecked`, `get`), which `Evidentc.ContractTarget` does not hold (it has the type name only).
+- *"Not written as fixed text" does not hold for the emitted code.* The constant, the checked constructor and the refined step are fixed Rust text, one template for each kind of entry. What is derived is which entries exist and what fills the templates. No theorem relates the text of these items to their entries; they are tested on the vectors.
+
+Deviation from the plan: the plan describes this experiment as deriving the host boundary for WGSL from the contract as well. It is not derived here. The host boundary is `gpu_seed_buffer` of `experiments/integer-prng`, referred to and not generated from the description.
 
 ### H12: target type checking is not semantic proof
 
@@ -114,7 +125,7 @@ The limit: for the second mutant the mismatch is found on the raw step that the 
 - The existing theorems, cited: `RefinedValues.real_positive_not_rounded` and `RefinedValues.threshold_examples` (`1/2` unit of `2^-149` rounds to the bits `0x00000000`, `3/4` unit to `0x00000001`), `RefinedValues.mul_underflows` (`2^-100 · 2^-100`, bits `0x0D800000`, is `0x00000000`), `RefinedValues.rounded_operands_lose_positivity` (the words `2^24 + 1` and `2^24` convert to one value and their difference is `0x00000000`).
 - What the type of a rounded result may carry: not the refinement unconditionally (`round_not_preserving`, `mul_not_preserving`); the refinement under a proven side condition (`RefinedValues.positive_of_ge_min` for rounding, `mulPositive_val` with `RefinedValues.positive_mul_iff` for the product); or the refinement after a run-time check (`mul_check_examples`). A conversion to an integer loses it as well (`positive_converts_to_zero`). A refinement can also survive a rounding that changes the value: every nonzero word converts to a finite `Positive` value (`RefinedValues.positive_ofU32`), although `2^24 + 1` is rounded to the bits `0x4B800000` of `2^24` (`Conversions.ofU32_boundaries`).
 - The compiled case: `rounding_cpu.rs`, written by hand, prints the 9 pinned values from compiled Rust, and `check.sh` requires the text to equal the Lean model's. Its type `Positive` (a private field and a checked constructor) returns a product only after the check, and returns `None` for `2^-100 · 2^-100`.
-- Open: the side condition of the product relates two run-time values. Whether a Rust or WGSL type at the pinned versions can state it was not investigated (claim `target_cannot_state_side_condition`, unknown); the control uses a check.
+- Open: the side condition of the product relates two run-time values. Whether a Rust or WGSL type at the pinned versions can state it was not investigated (claim `target_side_condition_expressible`, unknown); the control uses a check.
 
 ## Negative controls
 
@@ -123,7 +134,8 @@ Decided by the kernel, each with the value it evaluates to: `badStep_one` (`1 �
 In `check.sh`:
 
 - `negative/BadEvidence.lean` must fail to elaborate with exactly one error, a type mismatch at line 18; the request for the model in the same file elaborates.
-- The description and the Rust derived for `badOps` must have no refined step, and `vectors_cpu.rs` must not compile against that Rust (E0425).
+- The description and the Rust derived for `badOps` must have no refined step, and `vectors_cpu.rs` must not compile against that Rust (E0425 at `vectors_cpu.rs:23:60`).
+- `generate rust mixed` must print nothing and exit with code 1: the generator refuses a list whose refined step is not the operation list of its raw step, although every entry of it is justified.
 - Five lines with a wrong result (`state 0 = 0`, `next 1 = 0`, `step 1 = 135201`, `next 0 = 0`, and `mul 0d800000 0d800000 = 00000001`) must each fail `check_vectors.py` with exactly one mismatch, at the added line.
 - `reject_u32.rs` must fail with exactly one error, E0308 (expected `NonZero<u32>`, found `u32`), at the marked call, and must compile without that call.
 - The two mutants above must compile and fail `vectors_cpu.rs` with the pinned first mismatch. These are all the mutants that are run. Not run, so not detected by any test here: the checked constructor without its check, and a constant whose value is `0`; no theorem covers them either, since no theorem is about the emitted text of those items.
@@ -139,7 +151,7 @@ In `check.sh`:
 | proven | `derivation_sound`, `published_api`, `non_preserving_step_refused`, `raw_step_lowering` (theorems of `experiments/integer-prng`), `rounding_loses_refinement` |
 | tested | `vectors_match_python`, `rust_output_parses`, `wesl_output_validates`, `wgsl_accepts_zero`, `cpu_matches_vectors`, `unrefined_argument_rejected`, `generator_refuses_bad_step`, `mutants_compile_and_fail_vectors`, `rounding_cpu_matches_lean` |
 | assumed | `theorem_names_are_labels`, `refined_items_not_lowered`, `wgsl_has_no_refinement_type`, `positive_is_target_comparison`, `lean_runtime_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` |
-| unknown | `target_cannot_state_side_condition`, `gpu_values`, `not_covered` |
+| unknown | `target_side_condition_expressible`, `gpu_values`, `not_covered` |
 
 The vectors are the constant, then, for each of 1064 words (64 boundary words: `0`, `1`, `2`, the powers of two, their predecessors and `2^32 - 1`; and 1000 pseudo-random words from SplitMix64), the raw step, the checked constructor and, for a nonzero word, the refined step: 3192 lines. A test over these inputs says nothing about other inputs; the theorems do.
 
@@ -151,7 +163,8 @@ The vectors are the constant, then, for each of 1064 words (64 boundary words: `
 
 ## Not proven
 
-- **The description is home-made.** `Entry`, `Entry.Justified`, `Evidence`, the requests and `derive` are written in this package. Proven about them: the meaning of `checked` is the checked form of the identity of `experiments/conversions` and holds of the check of `experiments/refined-values` (`checked_justified`); the meaning of `preserving` is `EvidentStd.Contract.Sound`; and the derivation emits a refined step exactly from a proof (`derive_preserving_iff`).
+- **The description is home-made.** `Entry`, `Entry.Justified`, `Evidence`, the requests and `derive` are written in this package. Proven about them: the meaning of `checked` is the checked form of the identity of `experiments/conversions` and holds of the check of `experiments/refined-values` (`checked_justified`); the meaning of `preserving` is `EvidentStd.Contract.Sound`; and the derivation emits a refined step exactly from a proof (`derive_preserving_iff`). `Justified` is weak where there is nothing to prove: for `raw` it is `True`; for `checked` it is a statement about Lean's `checkWord`, which holds for every predicate and says nothing about a target; for `const` it is that the predicate holds of the value; for `preserving` it is `Contract.Sound`. `derive_justified` passes on the proofs that the requests carry and adds none, and `derive_preserving_iff` does not tie the operation list or the contract of the entry to the request's.
+- **Justification is per entry.** It does not relate the entries of a list to each other, and the emitted refined step calls the raw step by name. A list whose raw step and refined step are different operation lists can have every entry justified and would put the result of one step under the theorem of another (`mixed_justified`). The generator therefore prints Rust and WGSL only for a list that passes `Consistent`, and refuses any other; every derived description passes (`derive_consistent`) and `mixed` does not (`mixed_not_consistent`). `Consistent` compares operation lists only: it does not check names, contracts or the constant.
 - **No theorem is about the emitted text of the refined items.** The constant, the checked constructor and the refined step are printed from fixed text, outside the Rust AST of the shared library. The soundness theorem says that the description is justified, not that the Rust items mean what their entries say. A refinement-carrying IR or AST is not designed here.
 - **Theorem names are labels.** The name printed in a SAFETY comment is a string carried next to the proof; nothing relates the two (`theorem_names_are_labels`). `check.sh` requires only that each printed name is listed in `Axioms.lean`.
 - **The unsafe code rests on the model, the lowering assumptions and the library.** `new_unchecked` is sound in `xorshift32_next` if the compiled raw step computes `IntegerPrng.step`. That is proven for the Rust AST and assumed for rustc and the printer.

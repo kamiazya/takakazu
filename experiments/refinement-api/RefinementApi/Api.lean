@@ -38,6 +38,20 @@ emitted only from a proof.
   derived description (`derive_badStep`) nor any justified description
   (`justified_no_badStep`) gives it a `preserving` entry.
 
+What `Justified` amounts to, entry by entry: for `raw` it is `True`; for `checked` it is a
+statement about Lean's `checkWord`, which holds for every predicate, and says nothing about a
+target; for `const` it is that the predicate holds of the value; for `preserving` it is
+`Contract.Sound`. `derive_justified` passes on the proofs that the requests carry and adds none.
+`derive_preserving_iff` says when a `preserving` entry exists, and does not tie the operation
+list or the contract of that entry to the request's.
+
+`Justified` is a property of one entry, so it does not relate the entries of a list to each
+other. A code generator calls the raw step by name from the refined step, which is right only
+when both are the same operation list: `Consistent` is that test, every derived description
+passes it (`derive_consistent`), and the list `mixed`, whose raw step is `badOps` and whose
+refined step is the model, has every entry justified and fails it (`mixed_justified`,
+`mixed_not_consistent`). The generator refuses a list that fails the test.
+
 The evidence in a request is a Lean proof term, so a request that claims evidence it does not
 have does not elaborate. The name of the theorem that a request carries next to the proof is a
 label for the emitted comment; nothing here relates the label to the proof.
@@ -160,6 +174,30 @@ theorem derive_preserving_iff (k : ConstRequest) (s : StepRequest) :
     rw [he]
     exact ⟨_, _, _, _, List.mem_singleton.2 rfl⟩
 
+/-! ## Consistency of a description -/
+
+/-- The operation lists of the raw steps of a description. -/
+def rawOps : List Entry → List (List Op)
+  | [] => []
+  | .raw _ ops :: es => ops :: rawOps es
+  | _ :: es => rawOps es
+
+/-- The operation lists of the refined steps of a description. -/
+def preservingOps : List Entry → List (List Op)
+  | [] => []
+  | .preserving _ _ ops _ :: es => ops :: preservingOps es
+  | _ :: es => preservingOps es
+
+/-- Every refined step of the description has the operation list of its one raw step. -/
+def Consistent (es : List Entry) : Bool :=
+  (preservingOps es).all fun ops => rawOps es == [ops]
+
+/-- **Every derived description is consistent**: its refined step, if it has one, is the
+operation list of its raw step. -/
+theorem derive_consistent (k : ConstRequest) (s : StepRequest) : Consistent (derive k s) = true := by
+  unfold derive StepRequest.preserving
+  cases s.evidence <;> simp [Consistent, rawOps, preservingOps]
+
 /-! ## The published API -/
 
 /-- The seed `1` is not zero. -/
@@ -268,5 +306,28 @@ theorem badApi_eq : derive seedRequest badRequest =
      .const "XORSHIFT32_SEED" 1 .nonzero "RefinementApi.seed_holds",
      .checked "xorshift32_state" .nonzero] :=
   rfl
+
+/-! ## Justified entries that do not fit together -/
+
+/-- A description that `derive` does not produce: the raw step of `badOps` next to the refined
+step of the model. -/
+def mixed : List Entry :=
+  [.raw "xorshift32_step" badOps,
+   .const "XORSHIFT32_SEED" 1 .nonzero "RefinementApi.seed_holds",
+   .checked "xorshift32_state" .nonzero,
+   .preserving "xorshift32_next" stepContract xorshift32 "IntegerPrng.stepContract_sound"]
+
+/-- Every entry of `mixed` is justified: justification is a property of one entry. -/
+theorem mixed_justified : ∀ e ∈ mixed, e.Justified := by
+  intro e he
+  simp only [mixed, List.mem_cons, List.mem_nil_iff, or_false] at he
+  rcases he with rfl | rfl | rfl | rfl
+  · trivial
+  · exact seed_holds
+  · exact checked_justified _ _
+  · exact stepContract_sound
+
+/-- `mixed` is not consistent: its refined step is not the operation list of its raw step. -/
+theorem mixed_not_consistent : Consistent mixed = false := by decide
 
 end RefinementApi

@@ -18,3 +18,4 @@ mutants_compile_and_fail_vectors	compiled with rustc {rustc} on {host}
 mutants_compile_and_fail_vectors	each of the {mutants.count} mutated copies compiles without warnings
 rounding_cpu_matches_lean	with rustc {rustc} on {host}
 rounding_cpu_matches_lean	prints the {rounding.lines} rounding lines of the Lean model
+generator_refuses_bad_step	prints nothing and exits with code {mixed.exit}

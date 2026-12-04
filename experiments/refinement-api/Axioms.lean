@@ -17,6 +17,9 @@ import IntegerPrng
 #print axioms RefinementApi.derive_badStep
 #print axioms RefinementApi.justified_no_badStep
 #print axioms RefinementApi.badApi_eq
+#print axioms RefinementApi.derive_consistent
+#print axioms RefinementApi.mixed_justified
+#print axioms RefinementApi.mixed_not_consistent
 #print axioms RefinementApi.round_not_preserving
 #print axioms RefinementApi.mul_not_preserving
 #print axioms RefinementApi.mulPositive_val

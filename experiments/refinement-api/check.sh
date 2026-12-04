@@ -13,7 +13,8 @@
 # exactly one error, a type mismatch at the request that claims evidence for the step that does
 # not preserve the refinement); code generation (rust, rust bad, wesl, describe, describe bad,
 # vectors, rounding, manifest), with the description of the non-preserving step having no
-# refined step; every theorem that a proven claim or an emitted SAFETY comment names must be
+# refined step, and `generate rust mixed` (justified entries whose refined step is not the raw
+# step) refused; every theorem that a proven claim or an emitted SAFETY comment names must be
 # in Axioms.lean; the vectors and the rounding lines against Python (check_vectors.py), and five
 # lines with a wrong result, which must each fail it with exactly one mismatch, at the added
 # line; rustc on the emitted Rust and naga on the emitted WESL (through the shared checker), and
@@ -23,7 +24,7 @@
 # step (E0308), which compiles without that call; two hand-mutated copies of the emitted Rust,
 # which must each compile without warnings, let vectors_cpu.rs compile, and make it fail at
 # `step 1` with the pinned value; rounding_cpu.rs against the rounding lines; the requirement
-# checker (the proven claims met; target_cannot_state_side_condition, which is not proven,
+# checker (the proven claims met; target_side_condition_expressible, which is not proven,
 # unmet).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
@@ -101,7 +102,7 @@ echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool); in particular not
 # IntegerPrng.stepContract_sound and RefinementApi.seed_holds, on which the emitted unsafe
 # code (NonZeroU32::new_unchecked) rests.
-python3 -I ../../scripts/check-axioms.py check --count 41 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 44 <<<"$axioms"
 
 step "negative control of the evidence: a request that claims the model's theorem for the non-preserving step does not elaborate"
 python3 "$tc" set "$rec" lean "$( (ulimit -v "$mem_kib" && lake env lean --version) | sed -n 's/^Lean (version \([0-9.]*\),.*/\1/p')"
@@ -155,6 +156,24 @@ if grep -q '^preserving' out/describe_bad.txt || grep -qF -e 'xorshift32_next' -
 fi
 grep -qxF '    x ^= x << 0u32;' out/refinement_api_bad.rs || { echo "out/refinement_api_bad.rs: not the step of badOps" >&2; exit 1; }
 python3 "$tc" set "$rec" bad.entries "$(wc -l < out/describe_bad.txt | tr -d ' ')"
+
+step "generator negative control: a list of justified entries whose refined step is not its raw step is refused"
+# RefinementApi.mixed: the raw step of badOps next to the refined step of the model. Every entry
+# is justified (RefinementApi.mixed_justified), and the refined step would call the raw step by
+# name. The generator must print nothing and exit with code 1 and its message.
+set +e
+lake exe generate rust mixed > out/refinement_api_mixed.rs 2> out/mixed.log
+code=$?
+set -e
+cat out/mixed.log
+if [ "$code" -ne 1 ] || [ -s out/refinement_api_mixed.rs ] \
+  || ! grep -qxF 'the description is not consistent: a refined step must have the operation list of the one raw step' out/mixed.log \
+  || [ "$(wc -l < out/mixed.log)" -ne 1 ]; then
+  echo "generate rust mixed: expected no output, exit code 1 and the message of the consistency test (exit code $code)" >&2
+  exit 1
+fi
+python3 "$tc" set "$rec" mixed.exit "$code"
+echo "generate rust mixed: refused (exit code 1), as expected"
 
 step "every theorem named by a proven claim or by an emitted SAFETY comment is listed in Axioms.lean"
 python3 - out/manifest.json Axioms.lean out/refinement_api.rs out/refinement_api_bad.rs <<'PY'
@@ -242,33 +261,33 @@ python3 "$tc" grab "$rec" cpu.vectors.mismatches out/vectors_cpu.log '^vectors: 
 grep -qx 'words rejected by the checked constructor: 1' out/vectors_cpu.log \
   || { echo "the checked constructor did not reject exactly one word of the vectors (0)" >&2; exit 1; }
 
-# rejected NAME CODE TEXT COMMAND...: the command (a rustc run) must fail, with exactly one
-# error, of the code CODE, whose output contains TEXT.
+# rejected NAME CODE TEXT LOCATION COMMAND...: the command (a rustc run) must exit with code 1,
+# rustc's code for a compilation error, with exactly one error, of the code CODE, whose output
+# contains TEXT and which is reported at LOCATION (file:line:column).
 rejected() {
-  local name="$1" ecode="$2" text="$3" log="out/$1.log" code
-  shift 3
+  local name="$1" ecode="$2" text="$3" where="$4" log="out/$1.log" code
+  shift 4
   set +e
   "$@" > "$log" 2>&1
   code=$?
   set -e
-  if [ "$code" -eq 0 ] || [ "$(grep -c '^error\[' "$log")" -ne 1 ] || ! grep -q "^error\[$ecode\]" "$log" \
-    || ! grep -qF "$text" "$log"; then
+  if [ "$code" -ne 1 ] || [ "$(grep -c '^error\[' "$log")" -ne 1 ] || ! grep -q "^error\[$ecode\]" "$log" \
+    || ! grep -qF "$text" "$log" || ! grep -qxF "  --> $where" "$log"; then
     cat "$log" >&2
-    echo "$name: expected rustc to fail with exactly one error, $ecode, with '$text' (exit code $code)" >&2
+    echo "$name: expected rustc to exit with code 1 and exactly one error, $ecode, with '$text' at $where (exit code $code)" >&2
     exit 1
   fi
   python3 "$tc" set "$rec" "$name.error" "$ecode"
-  echo "$name: rejected by rustc with $ecode, as expected"
+  echo "$name: rejected by rustc with $ecode at $where, as expected"
 }
 
 step "generator negative control: vectors_cpu.rs does not compile against the API of the non-preserving step"
-rejected bad_api E0425 'cannot find value `xorshift32_next` in crate `refinement_api`' \
+rejected bad_api E0425 'cannot find value `xorshift32_next` in crate `refinement_api`' vectors_cpu.rs:23:60 \
   rustc --edition=2021 vectors_cpu.rs --extern refinement_api=out/librefinement_api_bad.rlib -o out/vectors_cpu_bad
 
 step "compile-fail: an unrefined u32 passed to the refined step is rejected (E0308)"
-rejected reject_u32 E0308 'expected `NonZero<u32>`, found `u32`' \
+rejected reject_u32 E0308 'expected `NonZero<u32>`, found `u32`' reject_u32.rs:11:33 \
   rustc --edition=2021 reject_u32.rs --extern refinement_api=out/librefinement_api.rlib -o out/reject_u32
-grep -q '^  --> reject_u32.rs:11:33$' out/reject_u32.log || { cat out/reject_u32.log >&2; echo "the error is not at the marked call" >&2; exit 1; }
 # Teeth: without the marked call the file compiles, so the call is what rustc rejects.
 grep -v '// rejected$' reject_u32.rs > out/accept_state.rs
 [ "$(wc -l < out/accept_state.rs)" -eq $(( $(wc -l < reject_u32.rs) - 1 )) ] || { echo "the marked call is not exactly one line" >&2; exit 1; }
@@ -329,19 +348,19 @@ grep -qxF 'mul 0d800000 0d800000 = 00000000' out/rounding_cpu.txt || { echo "the
 grep -qxF 'mul_checked 0d800000 0d800000 = none' out/rounding_cpu.txt || { echo "the checked product is not rejected" >&2; exit 1; }
 python3 "$tc" set "$rec" rounding.lines "$(wc -l < out/rounding_cpu.txt | tr -d ' ')"
 
-step "generate check: the proven claims are met; target_cannot_state_side_condition, which is not proven, is not"
+step "generate check: the proven claims are met; target_side_condition_expressible, which is not proven, is not"
 lake exe generate check derivation_sound=proven,published_api=proven,non_preserving_step_refused=proven,raw_step_lowering=proven,rounding_loses_refinement=proven
 set +e
-lake exe generate check derivation_sound=proven,target_cannot_state_side_condition=proven > out/check_unmet.log 2>&1
+lake exe generate check derivation_sound=proven,target_side_condition_expressible=proven > out/check_unmet.log 2>&1
 rc=$?
 set -e
 cat out/check_unmet.log
-if [ "$rc" -ne 1 ] || ! grep -qF 'target_cannot_state_side_condition: required proven, actual unknown' out/check_unmet.log \
+if [ "$rc" -ne 1 ] || ! grep -qF 'target_side_condition_expressible: required proven, actual unknown' out/check_unmet.log \
   || [ "$(grep -c '^  [a-z_0-9]*: required' out/check_unmet.log || true)" -ne 1 ]; then
-  echo "generate check did not report exactly target_cannot_state_side_condition as unmet with exit code 1 (exit code $rc)" >&2
+  echo "generate check did not report exactly target_side_condition_expressible as unmet with exit code 1 (exit code $rc)" >&2
   exit 1
 fi
-echo "generate check: target_cannot_state_side_condition unmet (exit code 1), as expected"
+echo "generate check: target_side_condition_expressible unmet (exit code 1), as expected"
 
 step "tested claims: the manifest states what the checks above observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
