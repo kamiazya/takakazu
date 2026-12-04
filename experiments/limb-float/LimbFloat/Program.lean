@@ -1,4 +1,4 @@
-import LimbFloat.Words
+import LimbFloat.Agree
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
 
@@ -154,5 +154,18 @@ theorem targets_eval (args : List (BitVec 32)) :
     mulProg.toWgsl?_eval _ _ (by unfold ArrayProgram.toWgsl?; rw [if_pos mulProg_checked]; rfl) args,
     mulProg.toWgsl?_noConstArith _ _
       (by unfold ArrayProgram.toWgsl?; rw [if_pos mulProg_checked]; rfl)⟩
+
+/-- End to end, for the ASTs that are printed: on operands in the domain, the Rust AST and the
+WGSL AST, called on the two halves of each operand, return the same two words, and these two
+words joined are the encoding of the model's binary64 product, rounded to nearest with ties to
+even. -/
+theorem targets_agree {a b : BitVec 64} (h : InDomain a b) :
+    ∃ r_hi r_lo : BitVec 32,
+      rustFn.eval [hi a, lo a, hi b, lo b] = some [r_hi, r_lo] ∧
+      wgslFn.eval [hi a, lo a, hi b, lo b] = some [r_hi, r_lo] ∧
+      (r_hi ++ r_lo).toNat = BinaryFormat.encode BinaryFormat.binary64
+        (BinaryFormat.mul BinaryFormat.binary64 .nearestEven (dec a) (dec b)) :=
+  ⟨_, _, by rw [(targets_eval _).1, mulProg_eval], by rw [(targets_eval _).2.1, mulProg_eval],
+    mulBits_agrees h⟩
 
 end LimbFloat

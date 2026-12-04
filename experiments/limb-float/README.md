@@ -1,6 +1,6 @@
 # limb-float
 
-The product of two binary64 numbers computed with `u32` words only, for a target that has no 64-bit floating-point type and no 64-bit integer, proven to be the correctly rounded product of a format model on a stated domain. One operation (multiplication), one format (binary64), one rounding direction (to nearest, ties to even), and a restricted domain: both operands normal, no underflow and no overflow. The function is emitted as Rust and WESL from the evidentc IR. The proofs use Lean core, evidentc, `experiments/binary-format` and `experiments/exact-rational` (no mathlib), and are about `Nat` and `BitVec`; no statement mentions a real number.
+The product of two binary64 numbers computed with `u32` words only, for a target that has no 64-bit floating-point type and no 64-bit integer, proven to be the correctly rounded product of a format model on a stated domain. One operation (multiplication), one format (binary64), one rounding direction (to nearest, ties to even), and a restricted domain: both operands normal, their exact product at least `2^-1022` in magnitude, and the rounded product finite. The function is emitted as Rust and WESL from the evidentc IR. The proofs use Lean core, evidentc, `experiments/binary-format` and `experiments/exact-rational` (no mathlib), and are about `Nat` and `BitVec`; no statement mentions a real number.
 
 ## Design
 
@@ -42,7 +42,7 @@ The rounding part of the emitted WESL (`lake exe generate wesl`; `w0` to `w3` ar
 
 ## Theorems
 
-All in `LimbFloat/`; `lake env lean Axioms.lean` lists 62 names (52 of this package and 10 of the packages it relies on), and `check.sh` accepts the 62 reports only if none depends on an axiom outside `propext`, `Classical.choice` and `Quot.sound` (so none on `Lean.ofReduceBool`).
+All in `LimbFloat/`; `lake env lean Axioms.lean` lists 63 names (53 of this package and 10 of the packages it relies on), and `check.sh` accepts the 63 reports only if none depends on an axiom outside `propext`, `Classical.choice` and `Quot.sound` (so none on `Lean.ofReduceBool`).
 
 | Theorem | Statement |
 |---|---|
@@ -57,8 +57,9 @@ All in `LimbFloat/`; `lake env lean Axioms.lean` lists 62 names (52 of this pack
 | `roundNorm_val`, `roundWords_val` | the two words of the rounding hold the quotient of `P` by `2^(52 + n)` rounded to nearest with ties to even, and `n` is `1` exactly when `P ≥ 2^105` |
 | `mulProg_eval` | the IR program returns the two words of `mulWords` on every list of four argument words |
 | `mulProg_checked`, `targets_eval` | the program passes the IR check, so its Rust and WGSL ASTs return what it returns on every list of arguments, and the WGSL AST has no arithmetic on const-expressions |
+| `targets_agree` | end to end: for `InDomain a b`, the Rust AST and the WGSL AST on the halves of `a` and `b` return the same two words, which joined are the encoding of the model's product |
 
-`mulBits_agrees` is an equality of bit patterns. With `mulProg_eval` and `targets_eval` it gives, for the ASTs that are printed: on operands in the domain, the two words that the Rust and the WGSL AST return are the two halves of the encoding of the model's product.
+`mulBits_agrees` is an equality of bit patterns. `targets_agree` composes it with `mulProg_eval` and `targets_eval`, for the ASTs that are printed: on operands in the domain, the Rust AST and the WGSL AST, called on the two halves of each operand, return the same two words, and these two words joined are the encoding of the model's product.
 
 Relied on from other packages: `ExactRational.toNat_mul2Words` (the four limbs are the product), `Evidentc.Ir.U64.toNat_mulHi` and `Evidentc.Ir.U64.eval_mulHiExpr` (the upper word of a product of two words), `BinaryFormat.decode_encode` and `BinaryFormat.mul_canonical` (a value of the format comes back from its encoding), `BinaryFormat.Mode.up_mul_right` and `BinaryFormat.ilog2_eq`, and the lowering theorems `Evidentc.Ir.ArrayProgram.toRust?_eval`, `Evidentc.Ir.ArrayProgram.toWgsl?_eval` and `Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith`.
 
@@ -116,7 +117,7 @@ Where a hardware `f64` exists, it is faster by orders of magnitude and covers ev
 
 - `outside_domain_agrees`: the domain is sufficient, not necessary. `0 · 1`, `∞ · 1`, the quiet NaN times `1`, and one product below `2^-1022` whose significand rounds up to `2^53` give the model's bits.
 
-`check.sh` adds controls on the tests: a copy of the vectors in which the tie of line 7 is rounded up must fail `check_vectors.py` with exactly one mismatch of each of its two comparisons, both at line 7; a copy with one more line whose operands are outside the domain must be rejected at that line; nine mutated copies of the emitted Rust must each fail `vectors_cpu.rs` on the vectors; the committed cost with one count changed must fail the cost check; and the manifest with one count changed must fail the verification of the tested claims.
+`check.sh` adds controls on the tests: a copy of the vectors in which the tie of line 7 is rounded up must fail `check_vectors.py` with exactly one mismatch of each of its two comparisons, both at line 7; a copy with one more line whose operands are outside the domain must be rejected at that line; nine mutated copies of the emitted Rust must each fail `vectors_cpu.rs` on the vectors, each with at least the number of mismatches observed when the check was written (4931, 934, 2, 2, 776, 1982, 5, 4931 and 2389, in the order below); the committed cost with one count changed must fail the cost check; and the manifest with one count changed must fail the verification of the tested claims.
 
 The nine mutants: no implicit leading bit of one significand; a product of 105 bits shifted without the bit that moves from the second into the third word; the sticky word without the lowest word; the sticky word without bits 32 to 51; ties rounded up; no rounding up at all; no carry from the lower into the upper word of the rounded significand; an exponent constant one too large; and the sign of one operand only. Every one is detected by the vectors. Three differ from the function on a fraction of the operands too small for the pseudo-random families, and are detected by operands constructed for them: the sticky word without the lowest word on 2 vectors, the sticky word without bits 32 to 51 on 2, and the missing word carry on 5 (`cpu_mutants`; `check.sh` records the counts). There is no mutant of the case of a significand that rounds up to `2^53`, which has no code of its own; `pack_val` is the argument that the addition handles it, and the last case of `in_domain` and the vectors exercise it.
 
@@ -131,7 +132,7 @@ The nine mutants: no implicit leading bit of one significand; a product of 105 b
 | assumed | `u32_steps_by_construction` (read from the definitions, not a theorem), `model_is_binary64`, `lean_runtime_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` |
 | unknown | `exceptional_cases`, `other_operations`, `time_and_gpu` |
 
-The vectors are 4931 pairs of operands in the domain: the 19 cases of `Controls.inDomainCases`, every pair of 16 edge numbers that is in the domain, and the pairs in the domain among 6000 pseudo-random candidates in six families in turn (uniform fields; fraction fields of few bits; ties with a product of 105 bits; ties with a product of 106 bits; exponent fields around the lower boundary of the domain; and around the upper boundary). `vectors_cpu.rs` also compares the compiled Rust with `f64::from_bits(a) * f64::from_bits(b)` on 1048576 pairs in the domain from the same six families.
+The vectors are 4931 pairs of operands in the domain: the 19 cases of `Controls.inDomainCases`, every pair of 16 edge numbers that is in the domain, and the pairs in the domain among 6000 pseudo-random candidates in six families in turn (uniform fields; fraction fields of few bits; ties with a product of 105 bits; ties with a product of 106 bits; exponent fields around the lower boundary of the domain; and around the upper boundary). `vectors_cpu.rs` also compares the compiled Rust with `f64::from_bits(a) * f64::from_bits(b)` on 1048576 pairs in the domain from the same six families. It prints, and `check.sh` requires as minimums, how many of the operands are of the kinds that the comparisons rely on: among the vectors 1519 ties, 5 roundings up with a carry out of a lower word `0xFFFFFFFF`, 3 significands that round up to `2^53`, 368 results in the smallest normal binade and 358 in the largest finite binade; among the pairs compared with `f64` 337084 ties, 75273 and 75226 results in those two binades, and no word carry and no significand that rounds up to `2^53`, so these two kinds are compared with a platform's binary64 multiplication on the vectors only (by `check_vectors.py`, with Python's `float`).
 
 ## Reference comparisons
 

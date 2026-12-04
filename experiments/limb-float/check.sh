@@ -96,7 +96,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 62 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 63 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/limb_float.rs
@@ -211,16 +211,38 @@ python3 "$tc" grab "$rec" cpu.vectors out/vectors_cpu.log '^vectors: ([0-9]+) li
 python3 "$tc" grab "$rec" cpu.vectors.mismatches out/vectors_cpu.log '^vectors: [0-9]+ lines, ([0-9]+) mismatches$'
 python3 "$tc" grab "$rec" cpu.reference out/vectors_cpu.log '^reference comparison: ([0-9]+) pairs in the domain'
 python3 "$tc" grab "$rec" cpu.reference.mismatched out/vectors_cpu.log '^reference comparison: .*, ([0-9]+) mismatched$'
+# The kinds of operands that the comparisons rely on must not be lost by a change of the
+# generation: minimum counts, which are the counts observed when this was written.
+# family OF MIN_TIES MIN_WORD_CARRIES MIN_CARRY_OUTS MIN_SMALLEST_BINADE MIN_LARGEST_BINADE
+family() {
+  python3 - out/vectors_cpu.log "$@" <<'PY'
+import re, sys
+log, of, *minimums = sys.argv[1:]
+names = ["ties", "word carries", "significand carry-outs", "in the smallest normal binade", "in the largest finite binade"]
+pattern = f"^families of the {re.escape(of)}: " + ", ".join(f"([0-9]+) {re.escape(n)}" for n in names) + "$"
+found = re.findall(pattern, open(log).read(), re.M)
+if len(found) != 1:
+    sys.exit(f"{log}: expected one line of the families of the {of}, found {len(found)}")
+for name, count, minimum in zip(names, found[0], minimums, strict=True):
+    if int(count) < int(minimum):
+        sys.exit(f"families of the {of}: {count} {name}, expected at least {minimum}")
+print(f"families of the {of}: at least the minimum counts {' '.join(minimums)}")
+PY
+}
+family vectors 1519 5 3 368 358
+# No pair of the pseudo-random reference pairs has a word carry or a significand carry-out
+# (0 observed): those two kinds are compared on the vectors only.
+family "reference pairs" 337084 0 0 75273 75226
 
 step "negative control: nine mutated copies of the emitted Rust fail vectors_cpu.rs on the vectors"
-# mutate NAME FROM TO: a copy of the emitted Rust with the fixed text FROM, which must occur
-# exactly once, replaced by TO; it must compile and make vectors_cpu exit with 1, with
-# mismatches against the vectors.
+# mutate NAME MIN FROM TO: a copy of the emitted Rust with the fixed text FROM, which must occur
+# exactly once, replaced by TO; it must compile and make vectors_cpu exit with 1, with at least
+# MIN mismatches against the vectors (the count observed when this was written).
 mutants=0
 mutate() {
-  local name="$1" dir="out/mutants/$1" code
+  local name="$1" dir="out/mutants/$1" code found
   mkdir -p "$dir"
-  python3 - "$2" "$3" out/limb_float.rs "$dir/limb_float.rs" <<'PY'
+  python3 - "$3" "$4" out/limb_float.rs "$dir/limb_float.rs" <<'PY'
 import sys
 old, new, src, dst = sys.argv[1:]
 text = open(src).read()
@@ -234,9 +256,10 @@ PY
   "$dir/vectors_cpu" out/vectors.txt > "$dir/log" 2>&1
   code=$?
   set -e
-  if [ "$code" != 1 ] || ! grep -q '^vectors: [0-9]* lines, [1-9][0-9]* mismatches$' "$dir/log"; then
+  found=$(sed -n 's/^vectors: [0-9]* lines, \([0-9]*\) mismatches$/\1/p' "$dir/log")
+  if [ "$code" != 1 ] || [ -z "$found" ] || [ "$found" -lt "$2" ]; then
     cat "$dir/log" >&2
-    echo "mutant $name: exit code $code, expected 1 with mismatches against the vectors" >&2
+    echo "mutant $name: exit code $code with '$found' mismatches, expected 1 with at least $2 mismatches against the vectors" >&2
     exit 1
   fi
   mutants=$((mutants + 1))
@@ -244,25 +267,25 @@ PY
   python3 "$tc" grab "$rec" "mutant.$name" "$dir/log" '^vectors: [0-9]+ lines, ([0-9]+) mismatches$'
 }
 # No implicit leading bit of the significand of a.
-mutate no-implicit-bit 'let a1 = (a_hi & 1048575u32).wrapping_add(1048576u32);' 'let a1 = a_hi & 1048575u32;'
+mutate no-implicit-bit 4931 'let a1 = (a_hi & 1048575u32).wrapping_add(1048576u32);' 'let a1 = a_hi & 1048575u32;'
 # A product of 105 bits shifted without the bit that moves from the second into the third word.
-mutate shift-drops-bit 'let m2 = if nb == 0u32 { (w2 << 1u32).wrapping_add(w1 >> 31u32) } else { w2 };' 'let m2 = if nb == 0u32 { w2 << 1u32 } else { w2 };'
+mutate shift-drops-bit 934 'let m2 = if nb == 0u32 { (w2 << 1u32).wrapping_add(w1 >> 31u32) } else { w2 };' 'let m2 = if nb == 0u32 { w2 << 1u32 } else { w2 };'
 # The sticky word without the lowest word: differs only where the remainder is half a unit
 # plus bits of the lowest word only.
-mutate sticky-without-low-word 'let st = if m0 == 0u32 {' 'let st = if m0 == m0 {'
+mutate sticky-without-low-word 2 'let st = if m0 == 0u32 {' 'let st = if m0 == m0 {'
 # The sticky word without bits 32 to 51.
-mutate sticky-without-mid-bits 'if (m1 & 1048575u32) == 0u32 { 0u32 } else { 1u32 }' 'if (m1 & 0u32) == 0u32 { 0u32 } else { 1u32 }'
+mutate sticky-without-mid-bits 2 'if (m1 & 1048575u32) == 0u32 { 0u32 } else { 1u32 }' 'if (m1 & 0u32) == 0u32 { 0u32 } else { 1u32 }'
 # Ties rounded up instead of to even.
-mutate ties-up '{ if st == 0u32 { qlo & 1u32 } else { 1u32 } }' '{ if st == 0u32 { 1u32 } else { 1u32 } }'
+mutate ties-up 776 '{ if st == 0u32 { qlo & 1u32 } else { 1u32 } }' '{ if st == 0u32 { 1u32 } else { 1u32 } }'
 # No rounding up at all: the quotient truncated.
-mutate truncate 'let rlo = qlo.wrapping_add(inc);' 'let rlo = qlo.wrapping_add(inc & 0u32);'
+mutate truncate 1982 'let rlo = qlo.wrapping_add(inc);' 'let rlo = qlo.wrapping_add(inc & 0u32);'
 # No carry from the lower into the upper word of the rounded significand: differs only where
 # the lower word of the quotient is 0xFFFFFFFF and it is rounded up.
-mutate no-word-carry 'let rhi = qhi.wrapping_add(if rlo < inc { 1u32 } else { 0u32 });' 'let rhi = qhi.wrapping_add(if rlo < inc { 0u32 } else { 0u32 });'
+mutate no-word-carry 5 'let rhi = qhi.wrapping_add(if rlo < inc { 1u32 } else { 0u32 });' 'let rhi = qhi.wrapping_add(if rlo < inc { 0u32 } else { 0u32 });'
 # An exponent constant that is one too large.
-mutate exponent-off-by-one '.wrapping_add(4294966272u32)' '.wrapping_add(4294966273u32)'
+mutate exponent-off-by-one 4931 '.wrapping_add(4294966272u32)' '.wrapping_add(4294966273u32)'
 # The sign of the first operand in place of the sign of the second.
-mutate sign-of-one-operand '(a_hi >> 31u32).wrapping_add(b_hi >> 31u32)' '(a_hi >> 31u32).wrapping_add(a_hi >> 31u32)'
+mutate sign-of-one-operand 2389 '(a_hi >> 31u32).wrapping_add(b_hi >> 31u32)' '(a_hi >> 31u32).wrapping_add(a_hi >> 31u32)'
 [ "$mutants" -eq 9 ] || { echo "expected 9 mutants, ran $mutants" >&2; exit 1; }
 python3 "$tc" set "$rec" mutants.count "$mutants"
 

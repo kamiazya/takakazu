@@ -14,6 +14,12 @@
 //    is decided here with u128 arithmetic on the fields, not with the function under test and
 //    not with f64. A test, not a proof.
 //
+// For the vectors and for the pairs of 2. it prints how many are ties, round up with a carry
+// out of a lower word 0xFFFFFFFF, round the significand up to 2^53, and have a result in the
+// smallest normal or in the largest finite binade (of the expected result: the vector, or the
+// f64 product); check.sh requires minimum counts. A vector outside the domain is an input
+// error.
+//
 // Exit code 0 if every comparison held, 1 otherwise, 2 on a usage or input error.
 use std::process::exit;
 
@@ -48,6 +54,45 @@ fn in_domain(a: u64, b: u64) -> bool {
     ea + eb + n + carry <= 3069
 }
 
+/// Counts of the pairs in the domain that are of a kind which a change of the function, or of
+/// the generation of the operands, could lose without any other count changing.
+#[derive(Default)]
+struct Families {
+    /// The remainder of the product of the significands is exactly half a unit.
+    ties: u64,
+    /// Rounded up from a quotient whose lower word is 0xFFFFFFFF.
+    word_carries: u64,
+    /// The significand rounds up to 2^53.
+    carry_outs: u64,
+    /// The expected result has the exponent field 1.
+    smallest_binade: u64,
+    /// The expected result has the exponent field 2046.
+    largest_binade: u64,
+}
+
+impl Families {
+    /// Counts the pair (a, b), which is in the domain, with the expected bits `want`.
+    fn add(&mut self, a: u64, b: u64, want: u64) {
+        let frac = (1u64 << 52) - 1;
+        let p = u128::from((1 << 52) | (a & frac)) * u128::from((1 << 52) | (b & frac));
+        let shift = 52 + (p >> 105) as u64;
+        let (q, rest, half) = (p >> shift, p & ((1 << shift) - 1), 1u128 << (shift - 1));
+        let up = rest > half || (rest == half && q & 1 == 1);
+        self.ties += u64::from(rest == half);
+        self.word_carries += u64::from(up && q & 0xffff_ffff == 0xffff_ffff);
+        self.carry_outs += u64::from(up && q + 1 == 1 << 53);
+        self.smallest_binade += u64::from((want >> 52) & 0x7ff == 1);
+        self.largest_binade += u64::from((want >> 52) & 0x7ff == 2046);
+    }
+
+    fn print(&self, of: &str) {
+        println!(
+            "families of the {of}: {} ties, {} word carries, {} significand carry-outs, {} in the smallest normal binade, {} in the largest finite binade",
+            self.ties, self.word_carries, self.carry_outs, self.smallest_binade, self.largest_binade
+        );
+    }
+}
+
 /// SplitMix64, to spread the inputs.
 fn splitmix64(s: &mut u64) -> u64 {
     *s = s.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -76,7 +121,11 @@ fn candidate(n: u64, r: [u64; 4]) -> (u64, u64) {
         3 => (bits(sa, ea, (1 << 51) + 8 * (r[0] % (1 << 47)) + 4), bits(sb, eb, 3 << 50)),
         4 => {
             let e = 1 + r[2] % 1024;
-            (bits(sa, e, r[0]), bits(sb, 1023 + r[3] % 3 - e, r[1]))
+            // e is from 1 to 1024. For e = 1024 and r[3] % 3 == 0 the difference would be -1;
+            // the exponent field is then 2047, an operand that is not finite, so that the
+            // pair is outside the domain and is skipped.
+            let eb = if 1023 + r[3] % 3 >= e { 1023 + r[3] % 3 - e } else { 2047 };
+            (bits(sa, e, r[0]), bits(sb, eb, r[1]))
         }
         _ => {
             let e = 1023 + r[2] % 1024;
@@ -98,6 +147,7 @@ fn main() {
 
     // 1. Against the vectors.
     let (mut count, mut bad) = (0usize, 0usize);
+    let mut families = Families::default();
     for (i, line) in text.lines().enumerate() {
         let n = i + 1;
         let words: Vec<&str> = line.split_whitespace().collect();
@@ -114,6 +164,11 @@ fn main() {
         let a = (word(words[1]) << 32) | word(words[2]);
         let b = (word(words[3]) << 32) | word(words[4]);
         let want = (word(words[6]) << 32) | word(words[7]);
+        if !in_domain(a, b) {
+            eprintln!("line {n}: the operands are outside the domain");
+            exit(2);
+        }
+        families.add(a, b, want);
         let got = call(a, b);
         if got != want {
             if bad < 5 {
@@ -128,9 +183,11 @@ fn main() {
         exit(2);
     }
     println!("vectors: {count} lines, {bad} mismatches");
+    families.print("vectors");
 
     // 2. Against the f64 multiplication.
     let (mut compared, mut candidates, mut mismatched) = (0u64, 0u64, 0u64);
+    let mut families = Families::default();
     let mut s = 0x4c49_4d42_4350_5531u64;
     while compared < REFERENCE_COUNT {
         let r = [splitmix64(&mut s), splitmix64(&mut s), splitmix64(&mut s), splitmix64(&mut s)];
@@ -141,6 +198,7 @@ fn main() {
         }
         compared += 1;
         let want = (f64::from_bits(a) * f64::from_bits(b)).to_bits();
+        families.add(a, b, want);
         let got = call(a, b);
         if got != want {
             if mismatched < 5 {
@@ -152,6 +210,7 @@ fn main() {
     println!(
         "reference comparison: {compared} pairs in the domain of {candidates} candidates, {mismatched} mismatched"
     );
+    families.print("reference pairs");
 
     if bad != 0 || mismatched != 0 {
         println!("FAILED");
