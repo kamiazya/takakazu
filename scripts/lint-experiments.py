@@ -38,7 +38,10 @@ script sets it; a tool is recognised as run only when its name is followed by a 
 step that is commented out counts as absent, and text inside a here-document counts as
 code; the axioms step is recognised as a line that runs `lake env lean Axioms.lean` and a
 call `check-axioms.py check` with its options written out (lines joined at a final `\\`),
-and that the output of the first reaches the second is not checked. The theorems of
+and that the output of the first reaches the second is not checked; that the result of
+the call stops check.sh is checked only as far as `set -e` (the `set` lines that are not
+indented), a `||` on the line of the call and an `exit 0` that is not indented show it, so
+a call inside `if false` or after an indented `exit 0` is not reported. The theorems of
 Axioms.lean are its `#print axioms` lines outside comments; any other line than these and
 its imports is reported. The fix for such a report is an entry in ALLOWED below, with the reason, not a change
 to the experiment.
@@ -306,7 +309,21 @@ def lint(root, allowed):
                 report("E-axioms-step", name, "check.sh runs Axioms.lean but never passes its "
                        "output to the shared check (`python3 -I ../../scripts/check-axioms.py "
                        "check --count <n>`)")
+            # The result of the shared check must stop check.sh: `set -e` in effect at the
+            # call (the last `set` line that is not indented decides), and no `||` after it.
+            errexit = None
+            for line in text.splitlines():
+                switch = re.match(r"set ([-+])[a-z]*e", line)
+                if switch:
+                    errexit = switch.group(1) == "-"
+                elif re.search(SHARED, line) and not line.lstrip().startswith("#") and not errexit:
+                    report("E-axioms-ignored", name, "the shared check runs "
+                           + ("after `set +e`" if errexit is False else "before any `set -e`")
+                           + ", so check.sh goes on when it fails")
             for options in calls:
+                if "||" in options:
+                    report("E-axioms-ignored", name, "the shared check is followed by a "
+                           "command after `||`, so check.sh goes on when it fails")
                 # --count: one report for each `#print axioms` line.
                 counts = re.findall(r"--count[ =](\S+)", options)
                 if not counts:
@@ -338,6 +355,13 @@ def lint(root, allowed):
                     report("W-nodecide", name, f"{NATIVE_AXIOM} is not allowed, but no step greps "
                            "the sources for native_decide as other experiments do (a theorem "
                            "outside Axioms.lean could use it)")
+
+        # A line `exit` or `exit 0` that is not indented ends check.sh with success before the
+        # steps below it.
+        for number, line in enumerate(text.splitlines(), 1):
+            if re.fullmatch(r"exit( 0)?" + END, line):
+                report("E-exit", name, f"check.sh line {number} is `{line}`, not inside a "
+                                       "condition: the steps below it never run")
 
         for file in USED_FILES:
             if (d / file).is_file() and not has(lines, r"(^|[\s\"'/=])" + re.escape(file) + r"\b"):
@@ -607,6 +631,8 @@ CASES = [
      [], None),
     ("Axioms.lean with comments and blank lines", [
         ("Axioms.lean", "import @Name@\n", "/- The theorems. -/\nimport @Name@\n\n-- First.\n")], [], None),
+    ("set +e around another command, and set -e again", [sh(RUN, "set +e\nfalse\nrc=$?\nset -e\n" + RUN)], [], None),
+    ("set +e inside a function", [sh(RUN, "fails() {\n  set +e\n  \"$@\"\n}\n" + RUN)], [], None),
     ("the shared check called through a variable", [
         sh("python3 -I ../../scripts/check-axioms.py check", 'python3 -I "$root/scripts/check-axioms.py" check')],
      [], None),
@@ -623,7 +649,7 @@ CASES = [
     ("an indented #print axioms is counted", [
         ("Axioms.lean", "#print axioms @Name@.b\n", "  #print axioms @Name@.b\n")], [], None),
     # The blocks that every check.sh has.
-    ("no set", [sh("set -euo pipefail\n", "")], ["W-block"], "no line `set -euo pipefail`"),
+    ("no set", [sh("set -euo pipefail\n", "")], ["E-axioms-ignored", "W-block"], "no line `set -euo pipefail`"),
     ("no usage", [sh('  *) echo "usage: check.sh" >&2; exit 2 ;;\n', "")], ["W-block"], "usage: check.sh"),
     ("no cd", [sh('cd "$(dirname "$0")"\n', "")], ["W-block"], 'cd "$(dirname "$0")"'),
     ("no elan", [sh('  export PATH="$HOME/.elan/bin:$PATH"\n', "")], ["W-block"], ".elan/bin"),
@@ -679,6 +705,13 @@ CASES = [
     ("Axioms.lean sets an option", [
         ("Axioms.lean", "import @Name@\n", "import @Name@\nset_option maxRecDepth 9 in\n")],
      ["E-axioms-file"], "line 2: set_option"),
+    ("the result of the shared check discarded", [sh(CHECK, CHECK.replace("\n", " || true\n"))],
+     ["E-axioms-ignored"], "after `||`"),
+    ("the result of the shared check discarded, on continued lines", [
+        sh(CHECK, NATIVE.replace('<<<"$axioms"', '<<<"$axioms" ||\n  echo "axioms differ"')), sh(NODECIDE, "")],
+     ["E-axioms-ignored"], "after `||`"),
+    ("the shared check after set +e", [sh(RUN, "set +e\n" + RUN)], ["E-axioms-ignored"], "set +e"),
+    ("exit 0 before the last step", [sh(RUN, "exit 0\n" + RUN)], ["E-exit"], "line 30"),
     ("Axioms.lean never run", [sh(RUN, "")], ["E-axioms-unused"], None),
     ("no Axioms.lean", [("Axioms.lean", None, None), sh(RUN, "")], ["W-axioms"], None),
     ("no native_decide check", [sh(NODECIDE, "")], ["W-nodecide"], None),
@@ -811,7 +844,7 @@ def self_test():
         # ALLOWED: an entry moves its finding to the intended ones with the reason, and an
         # entry that matches nothing is reported, also for an experiment that is gone.
         repo = tmp / "allowed"
-        build(repo, [sh(NODECIDE, ""), sh("set -euo pipefail\n", ""), ("README.md", None, None)],
+        build(repo, [sh(NODECIDE, ""), sh("trap on_exit EXIT\n", ""), ("README.md", None, None)],
               units=("good", "gone"))
         allowed = {("W-readme", "bad"): "the reason", ("W-nodecide", "bad"): "the reason",
                    ("W-block", "good"): "stale",
@@ -828,10 +861,10 @@ def self_test():
         if listed != ["E-unit gone", "W-block bad", "X-stale gone", "X-stale good", "W-nodecide bad",
                       "W-readme bad"]:
             failures.append(f"ALLOWED: the report lists {listed}")
-        for text in ("experiments with a check.sh: 3", "strict 2/3", "nodecide 2/3", HOW_TO_ALLOW,
+        for text in ("experiments with a check.sh: 3", "trap 2/3", "nodecide 2/3", HOW_TO_ALLOW,
                      "findings: 4 (1 inconsistencies (E), 1 blocks or conventions that other "
                      "experiments have (W), 2 stale entries of ALLOWED (X)); intended: 2",
-                     "bad  . x x x x x x x x x . . x x x . . x x x . x x . . . . . x  2/2   4G     base"):
+                     "bad  x x x x . x x x x x . . x x x . . x x x . x x . . . . . x  2/2   4G     base"):
             if text not in report:
                 failures.append(f"ALLOWED: the report does not contain {text!r}")
 
