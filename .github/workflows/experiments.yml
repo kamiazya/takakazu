@@ -66,7 +66,7 @@ jobs:
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
       # The numbers of selected experiments and of all experiments, and one sentence that
-      # says what was selected.
+      # says what is selected.
       count: ${{ steps.list.outputs.count }}
       total: ${{ steps.list.outputs.total }}
       selection: ${{ steps.list.outputs.selection }}
@@ -378,8 +378,9 @@ jobs:
           pattern: placement-evidence-*
           path: ${{ runner.temp }}/placement-evidence
 
-      # The report starts with what this run checked. SELECTION holds fixed text and
-      # validated experiment names only.
+      # The report starts with what this run selected, which scope.txt beside report.json
+      # repeats for a reader of the JSON. SELECTION holds fixed text and validated experiment
+      # names only.
       - name: Write the placement report
         env:
           SELECTION: ${{ needs.discover.outputs.selection }}
@@ -390,9 +391,10 @@ jobs:
             "$RUNNER_TEMP/placement-report" --assess governance/.lake/build/bin/assess
           scope="**Scope of this run.** $SELECTION"
           if [ "$COUNT" != "$TOTAL" ]; then
-            scope="$scope The units of an experiment that this run did not check have no evidence from this run: Problems lists each of them, and their assessments below are made without that evidence. This report is therefore not a baseline; the report of a run on main is."
+            scope="$scope The units of an experiment that this run did not select have no evidence from this run: Problems lists each of them, and their assessments below are made without that evidence. This report is therefore not a baseline; the report of a run on main is."
           fi
           report="$RUNNER_TEMP/placement-report/report.md"
+          printf '%s\n' "$scope" > "$RUNNER_TEMP/placement-report/scope.txt"
           printf '%s\n\n' "$scope" | cat - "$report" > "$report.new"
           mv "$report.new" "$report"
           # The report also goes to the log, which a client can read over the REST API when it cannot fetch the artifact.
