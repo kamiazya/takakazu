@@ -47,6 +47,14 @@ import ExactRational
 #print axioms ExactRational.Limbs.div_length_le
 #print axioms ExactRational.Limbs.toNat_gcdFuel
 #print axioms ExactRational.Limbs.toNat_gcd
+#print axioms ExactRational.Frac.Eqv.refl
+#print axioms ExactRational.Frac.Eqv.symm
+#print axioms ExactRational.Frac.Eqv.trans
+#print axioms ExactRational.Frac.mul_congr
+#print axioms ExactRational.Frac.add_congr
+#print axioms ExactRational.Frac.add_same_den
+#print axioms ExactRational.Frac.mul_int
+#print axioms ExactRational.Frac.mul_den_eqv
 #print axioms ExactRational.Frac.reduce_parts
 #print axioms ExactRational.Frac.reduce_normal
 #print axioms ExactRational.Frac.reduce_eqv
@@ -107,6 +115,7 @@ import ExactRational
 #print axioms ExactRational.Controls.mul_max
 #print axioms ExactRational.Controls.length_bounds_reached
 #print axioms ExactRational.Controls.growth_reached
+#print axioms ExactRational.Controls.add_num_bound_reached
 #print axioms ExactRational.Controls.sub_wraps
 #print axioms ExactRational.Controls.zero_den_not_rejected
 #print axioms ExactRational.Controls.limb_div_by_zero

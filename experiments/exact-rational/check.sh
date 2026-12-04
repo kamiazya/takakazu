@@ -13,8 +13,10 @@
 # `generate vectors` fails unless every result of the two programs equals the limbs of the
 # model, and `generate rational-vectors` unless every result of Q.add, Q.mul and Q.div denotes
 # the fraction of the model); both sets of vectors against Python's int and fractions module
-# (check_vectors.py), with a negative control: a copy of the rational vectors with one result
-# that is not reduced must fail; the static cost of the emitted functions against the
+# (check_vectors.py), with negative controls: a copy of the rational vectors with one more
+# line whose result is not reduced, is a negative zero, has a zero limb at the upper end, is
+# none where a quotient exists or is a value where the divisor is zero, and a copy of the
+# fixed-limb vectors with one wrong limb, must each fail with exactly one mismatch; the static cost of the emitted functions against the
 # committed cost.json (scripts/cost-check.py, with its negative control); rustc on the emitted
 # Rust and naga on the emitted WESL (through the shared checker); the requirement checker (the
 # proven claims met; rational_target_code, which is not proven, unmet); the emitted Rust
@@ -95,7 +97,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 113 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 122 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, rational-vectors, manifest)"
 lake exe generate rust > out/exact_rational.rs
@@ -143,25 +145,43 @@ python3 "$tc" grab "$rec" python.fixed.mismatches out/check_vectors.log "^fixed-
 python3 "$tc" grab "$rec" python.rational out/check_vectors.log "^rational vectors compared with Python's fractions module: ([0-9]+), [0-9]+ mismatches\$"
 python3 "$tc" grab "$rec" python.rational.mismatches out/check_vectors.log "^rational vectors compared with Python's fractions module: [0-9]+, ([0-9]+) mismatches\$"
 
-step "negative control: check_vectors.py rejects a result that is not reduced, and a wrong limb of a sum"
-# 1/2 + 1/2 written as 2/2, a fraction of the right rational that is not in lowest terms, and
-# the first vector of add4 with its lowest result limb changed.
-{ cat out/rational_vectors.txt; echo 'q_add +1 u2 +1 u2 = +2 u2'; } > out/rational_unreduced.txt
-sed '1s/ = [0-9]* / = 12345 /' out/vectors.txt > out/vectors_wrong.txt
-cmp -s out/vectors.txt out/vectors_wrong.txt && { echo "the first vector was not changed" >&2; exit 1; }
-for pair in "out/vectors.txt out/rational_unreduced.txt rational" "out/vectors_wrong.txt out/rational_vectors.txt fixed-limb"; do
-  set -- $pair
+step "negative control: check_vectors.py rejects results that are not canonical, none confused with a value, and a wrong limb of a sum"
+# control KIND FIXED RATIONAL: check_vectors.py on the two files must exit with 1 and report
+# exactly one mismatch, among the vectors of KIND.
+control() {
+  local rc
   set +e
-  python3 check_vectors.py "$1" "$2" > out/check_vectors_control.log 2>&1
+  python3 check_vectors.py "$2" "$3" > out/check_vectors_control.log 2>&1
   rc=$?
   set -e
-  if [ "$rc" -ne 1 ] || ! grep -qE "^$3 vectors compared with .*: [0-9]+, 1 mismatches\$" out/check_vectors_control.log; then
+  if [ "$rc" -ne 1 ] || ! grep -qE "^$1 vectors compared with .*: [0-9]+, 1 mismatches\$" out/check_vectors_control.log; then
     cat out/check_vectors_control.log >&2
-    echo "check_vectors.py did not report exactly one mismatch of the $3 vectors (exit code $rc)" >&2
+    echo "check_vectors.py did not report exactly one mismatch of the $1 vectors (exit code $rc): $4" >&2
     exit 1
   fi
-  echo "check_vectors.py: one mismatch of the $3 vectors (exit code 1), as expected"
-done
+  echo "check_vectors.py: one mismatch of the $1 vectors (exit code 1), as expected: $4"
+}
+# One more line of the rational vectors, each with a result of the right rational (or of the
+# wrong kind) that is not the canonical encoding: 1/2 + 1/2 as 2/2, not in lowest terms;
+# 1/2 + (-1/2) as a negative zero; 1/2 + 1/2 with a zero limb at the upper end of the
+# denominator; (1/2) / (1/1) as none; and (1/2) / (0/1) as a value.
+controls=0
+while IFS= read -r line; do
+  { cat out/rational_vectors.txt; echo "$line"; } > out/rational_control.txt
+  control rational out/vectors.txt out/rational_control.txt "$line"
+  controls=$((controls + 1))
+done <<'LINES'
+q_add +1 u2 +1 u2 = +2 u2
+q_add +1 u2 -1 u2 = - u1
+q_add +1 u2 +1 u2 = +1 u1,0
+q_div +1 u2 +1 u1 = none
+q_div +1 u2 + u1 = + u1
+LINES
+[ "$controls" -eq 5 ] || { echo "expected 5 controls of the rational vectors, ran $controls" >&2; exit 1; }
+# The first vector of add4 with its lowest result limb changed.
+sed '1s/ = [0-9]* / = 12345 /' out/vectors.txt > out/vectors_wrong.txt
+cmp -s out/vectors.txt out/vectors_wrong.txt && { echo "the first vector was not changed" >&2; exit 1; }
+control fixed-limb out/vectors_wrong.txt out/rational_vectors.txt "the first vector of add4 with a wrong limb"
 
 step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
 lake exe generate cost > out/cost.json

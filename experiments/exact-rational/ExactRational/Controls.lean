@@ -52,11 +52,22 @@ theorem length_bounds_reached :
   decide +kernel
 
 /-- Denominators grow as their product where the operands share no factor: the sum of
-`1/(2^64 - 1)` and `1/(2^64 - 2)` has a denominator of `2 + 2` limbs and a numerator of
-`2 + 1` limbs, the bounds of `Q.add_den_length_le` and `Q.add_num_length_le`. -/
+`1/(2^64 - 1)` and `1/(2^64 - 2)` has a denominator of `2 + 2 = 4` limbs, the bound of
+`Q.add_den_length_le`. Its numerator has 3 limbs, one below the bound
+`max (1 + 2) (1 + 2) + 1 = 4` of `Q.add_num_length_le`; `add_num_bound_reached` reaches that
+bound. -/
 theorem growth_reached :
     (Q.add ⟨⟨false, [1]⟩, [0xFFFFFFFF, 0xFFFFFFFF]⟩ ⟨⟨false, [1]⟩, [0xFFFFFFFE, 0xFFFFFFFF]⟩) =
       ⟨⟨false, [0xFFFFFFFD, 0xFFFFFFFF, 1]⟩, [2, 0, 0xFFFFFFFD, 0xFFFFFFFF]⟩ := by
+  decide +kernel
+
+/-- The bound of `Q.add_num_length_le` on the numerator of a sum is reached: the sum of
+`(2^32 - 1)/(2^32 - 2)` and `(2^32 - 1)/(2^32 - 3)`, numerators and denominators of one limb,
+has a numerator of `max (1 + 1) (1 + 1) + 1 = 3` limbs; its denominator has `1 + 1 = 2`
+limbs, the bound of `Q.add_den_length_le`. -/
+theorem add_num_bound_reached :
+    (Q.add ⟨⟨false, [0xFFFFFFFF]⟩, [0xFFFFFFFE]⟩ ⟨⟨false, [0xFFFFFFFF]⟩, [0xFFFFFFFD]⟩) =
+      ⟨⟨false, [5, 0xFFFFFFF9, 1]⟩, [6, 0xFFFFFFFB]⟩ := by
   decide +kernel
 
 /-- Control: without the condition `b ≤ a`, the limb subtraction wraps (`0 - 1` gives

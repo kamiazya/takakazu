@@ -25,16 +25,29 @@ This is the definition of the type `Rat` of Batteries and mathlib (a structure o
 `den : Nat`, `den ≠ 0` and coprimality, with `Rat.add_def`, `Rat.mul_def` and `Rat.div_def`
 stating the operations as `Rat.normalize` of these formulas). That type is not in Lean core
 v4.19.0 and this package adds no dependency, so the identification with it is not proven here.
-Not proven about the model either: that `Frac.add`, `Frac.mul` and `Frac.div` respect
-`Frac.Eqv`, and the laws of a field. Where a denominator is `0` the model says nothing:
+
+The model is written here, not taken from a library, so its formulas are themselves
+definitions that a theorem about `Q` cannot check. What is proven about them: `Frac.Eqv` is
+reflexive and symmetric, and transitive through a fraction with a positive denominator
+(`Frac.Eqv.refl`, `Frac.Eqv.symm`, `Frac.Eqv.trans`); `Frac.add` and `Frac.mul` respect it
+(`Frac.add_congr`, `Frac.mul_congr`); fractions with one denominator add by their numerators
+(`Frac.add_same_den`), integers multiply as integers (`Frac.mul_int`), and a fraction times
+its denominator is its numerator (`Frac.mul_den_eqv`); the quotient times the divisor is the
+dividend (`Frac.div_mul_eqv`). The equations `(p.add q).num = p.num * q.den + q.num * p.den`
+and `(p.add q).den = p.den * q.den`, and those of `Frac.mul`, hold by definition and say
+nothing more than the definitions. Not proven: that `Frac.div` respects `Frac.Eqv`, the laws
+of a field (associativity, distributivity, inverses), and that these properties determine
+the operations. Where a denominator is `0` the model says nothing:
 `Frac.Eqv` relates every fraction to `0/0`, and `Frac.div` by a numerator `0` has the
 denominator `0` (`Frac.div_den_pos`).
 
 ## The executable realization
 
 An integer (`ZInt`) is a sign and a magnitude, a list of limbs; a rational (`Q`) is an integer
-numerator and a list of limbs as denominator. `Q.add`, `Q.mul` and `Q.div` compute with the
-limb operations of `ExactRational.Limbs` only, and reduce with the limb `gcd` and `div`.
+numerator and a list of limbs as denominator. `Q.add`, `Q.mul` and `Q.div` are written with
+the operations of `ExactRational.Limbs`, and reduce with the limb `gcd` and `div`. That they
+use nothing else is read from the definitions, not a theorem, and has one exception:
+`Limbs.gcd` bounds its steps by the `Nat` `toNat b + 1`, which is not a limb computation.
 
 * `Q.toFrac_add`, `Q.toFrac_mul`: for operands with positive denominators (normal or not), the
   result denotes `Frac.reduce` of the textbook formula, as an equality of fractions (numerator
@@ -77,6 +90,23 @@ def Eqv (p q : Frac) : Prop := p.num * q.den = q.num * p.den
 /-- A positive denominator, coprime to the numerator. -/
 def Normal (p : Frac) : Prop := 0 < p.den ∧ Nat.gcd p.num.natAbs p.den = 1
 
+theorem Eqv.refl (p : Frac) : p.Eqv p := rfl
+
+theorem Eqv.symm {p q : Frac} (h : p.Eqv q) : q.Eqv p := Eq.symm h
+
+/-- `Eqv` is transitive through a fraction with a positive denominator. (Through `0/0` it is
+not: every fraction is related to `0/0`.) -/
+theorem Eqv.trans {p q r : Frac} (hq : 0 < q.den) (h1 : p.Eqv q) (h2 : q.Eqv r) : p.Eqv r := by
+  simp only [Eqv] at h1 h2 ⊢
+  have hne : (q.den : Int) ≠ 0 := Int.ofNat_ne_zero.mpr (by omega)
+  apply Int.eq_of_mul_eq_mul_right hne
+  calc p.num * (r.den : Int) * (q.den : Int)
+      = p.num * (q.den : Int) * (r.den : Int) := by ac_rfl
+    _ = q.num * (p.den : Int) * (r.den : Int) := by rw [h1]
+    _ = q.num * (r.den : Int) * (p.den : Int) := by ac_rfl
+    _ = r.num * (q.den : Int) * (p.den : Int) := by rw [h2]
+    _ = r.num * (p.den : Int) * (q.den : Int) := by ac_rfl
+
 instance (p q : Frac) : Decidable (Eqv p q) := inferInstanceAs (Decidable (_ = _))
 instance (p : Frac) : Decidable (Normal p) := inferInstanceAs (Decidable (_ ∧ _))
 
@@ -91,6 +121,52 @@ def mul (p q : Frac) : Frac := ⟨p.num * q.num, p.den * q.den⟩
 /-- The quotient, for `q.num ≠ 0`: the sign of the divisor's numerator goes to the numerator,
 so that the denominator is positive. -/
 def div (p q : Frac) : Frac := ⟨p.num * (q.den * q.num.sign), p.den * q.num.natAbs⟩
+
+/-- The product respects `Eqv`: equivalent factors give equivalent products. -/
+theorem mul_congr {p p' q q' : Frac} (hp : p.Eqv p') (hq : q.Eqv q') :
+    (p.mul q).Eqv (p'.mul q') := by
+  simp only [Eqv] at hp hq
+  show p.num * q.num * ((p'.den * q'.den : Nat) : Int) = p'.num * q'.num * ((p.den * q.den : Nat) : Int)
+  rw [Int.natCast_mul, Int.natCast_mul]
+  calc p.num * q.num * ((p'.den : Int) * (q'.den : Int))
+      = p.num * (p'.den : Int) * (q.num * (q'.den : Int)) := by ac_rfl
+    _ = p'.num * (p.den : Int) * (q'.num * (q.den : Int)) := by rw [hp, hq]
+    _ = p'.num * q'.num * ((p.den : Int) * (q.den : Int)) := by ac_rfl
+
+/-- The sum respects `Eqv`: equivalent summands give equivalent sums. -/
+theorem add_congr {p p' q q' : Frac} (hp : p.Eqv p') (hq : q.Eqv q') :
+    (p.add q).Eqv (p'.add q') := by
+  simp only [Eqv] at hp hq
+  show (p.num * (q.den : Int) + q.num * (p.den : Int)) * ((p'.den * q'.den : Nat) : Int) =
+    (p'.num * (q'.den : Int) + q'.num * (p'.den : Int)) * ((p.den * q.den : Nat) : Int)
+  rw [Int.natCast_mul, Int.natCast_mul, Int.add_mul, Int.add_mul]
+  have e1 : p.num * (q.den : Int) * ((p'.den : Int) * (q'.den : Int)) =
+      p'.num * (q'.den : Int) * ((p.den : Int) * (q.den : Int)) := by
+    calc p.num * (q.den : Int) * ((p'.den : Int) * (q'.den : Int))
+        = p.num * (p'.den : Int) * ((q.den : Int) * (q'.den : Int)) := by ac_rfl
+      _ = p'.num * (p.den : Int) * ((q.den : Int) * (q'.den : Int)) := by rw [hp]
+      _ = p'.num * (q'.den : Int) * ((p.den : Int) * (q.den : Int)) := by ac_rfl
+  have e2 : q.num * (p.den : Int) * ((p'.den : Int) * (q'.den : Int)) =
+      q'.num * (p'.den : Int) * ((p.den : Int) * (q.den : Int)) := by
+    calc q.num * (p.den : Int) * ((p'.den : Int) * (q'.den : Int))
+        = q.num * (q'.den : Int) * ((p.den : Int) * (p'.den : Int)) := by ac_rfl
+      _ = q'.num * (q.den : Int) * ((p.den : Int) * (p'.den : Int)) := by rw [hq]
+      _ = q'.num * (p'.den : Int) * ((p.den : Int) * (q.den : Int)) := by ac_rfl
+  rw [e1, e2]
+
+/-- Fractions with one denominator add by their numerators: `a/d + b/d` is `(a + b)/d`. -/
+theorem add_same_den (a b : Int) (d : Nat) : (add ⟨a, d⟩ ⟨b, d⟩).Eqv ⟨a + b, d⟩ := by
+  show (a * (d : Int) + b * (d : Int)) * (d : Int) = (a + b) * ((d * d : Nat) : Int)
+  rw [Int.natCast_mul, ← Int.mul_assoc, Int.add_mul a b]
+
+/-- Integers multiply as integers: `a/1 · b/1 = (a·b)/1`. -/
+theorem mul_int (a b : Int) : mul ⟨a, 1⟩ ⟨b, 1⟩ = ⟨a * b, 1⟩ := rfl
+
+/-- A fraction times its denominator is its numerator: `(n/d) · (d/1)` is `n/1`. -/
+theorem mul_den_eqv (p : Frac) : (p.mul ⟨p.den, 1⟩).Eqv ⟨p.num, 1⟩ := by
+  show p.num * (p.den : Int) * ((1 : Nat) : Int) = p.num * ((p.den * 1 : Nat) : Int)
+  rw [Nat.mul_one]
+  exact Int.mul_one _
 
 /-- What `reduce` divides by, and the quotients: `num = g · k` and `den = g · d`. -/
 theorem reduce_parts (p : Frac) (h : 0 < p.den) :
