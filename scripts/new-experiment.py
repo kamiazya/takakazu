@@ -57,8 +57,9 @@ reproduces; check.sh is valid bash, runs Lean under the bound of 4 GiB (read fro
 check.sh, not from the lint's table) and searches a module directory and a Main.lean for
 native_decide, and no build output; the unit is added and every other line of units.json is
 unchanged; and an invalid name, an existing directory, a missing scope, a destination that
-the policy does not define and a file that cannot be written are each refused for that
-reason (the text of the refusal is compared), writing nothing. It runs no Lean: that the
+the policy does not define, a scope that is not valid text, a "units" that is not a list, a
+file that cannot be written and a units.json that cannot be replaced are each refused for
+that reason (the text of the refusal is compared), writing nothing. It runs no Lean: that the
 package builds and that its check.sh passes is checked by running that check.sh.
 """
 
@@ -551,6 +552,19 @@ def run_cases(root, failures, refusals):
                            "a scope", error=OSError)
         finally:
             FILES = files
+        # The same when the last step fails, the replacement of units.json: by then the
+        # directory has its final name and the new units.json is written beside the old one.
+        replace = Path.replace
+
+        def no_replace(self, target):
+            raise OSError(f"cannot replace {target}")
+
+        Path.replace = no_replace
+        try:
+            expect_refused("a units.json that cannot be replaced", "cannot replace .*units.json$",
+                           repo, name, ["model-kernel"], "a scope", error=OSError)
+        finally:
+            Path.replace = replace
 
         created("an experiment with two destinations", name, ["model-kernel", "retain"], "a scope")
         d = repo / "experiments" / name
