@@ -1,0 +1,24 @@
+# LimbFloat: binary64 multiplication emulated on u32 limbs (Lean core, the shared evidentc
+# library and the rounding of experiments/fixed-point; no mathlib). The proofs are about Nat,
+# Int and BitVec; a floating-point value is a sign, a significand and an exponent, and no
+# statement mentions a real number.
+name = "limb-float"
+defaultTargets = ["LimbFloat", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# FixedPoint.Round: the round-to-nearest-even integer quotient and its error and tie theorems
+# (experiments/fixed-point, Lean core only). Only that module is imported.
+[[require]]
+name = "fixed-point"
+path = "../fixed-point"
+
+[[lean_lib]]
+name = "LimbFloat"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
