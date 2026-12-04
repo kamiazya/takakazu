@@ -47,7 +47,7 @@ python3 -I scripts/lint-experiments.py --strict .     # what differs between the
 bash experiments/<name>/check.sh                      # one experiment, as CI runs it
 ```
 
-The first two run nothing of an experiment and take about a second. The lint prints, for each experiment, one line `<code> <name>: <message>` for what contradicts itself (`E`: for example a `--count` in `check.sh` that is not the number of `#print axioms` lines, or a Lake dependency missing from `ci.json`) and for a shared block that it lacks (`W`, which does not fail).
+The first three run nothing of an experiment and take about a second. The lint prints, for each experiment, one line `<code> <name>: <message>` for what contradicts itself (`E`: for example a `--count` in `check.sh` that is not the number of `#print axioms` lines, or a Lake dependency missing from `ci.json`) and for a shared block that it lacks (`W`, which does not fail).
 
 A `check.sh` takes no arguments on a pull request, prints each step, and exits nonzero on any failure. The lightest one, `experiments/contract-vacuity/check.sh`, needs Lean only and takes under a minute from an empty `.lake`. Build output (`.lake/`, `out/`, `target/`) is ignored by git.
 
