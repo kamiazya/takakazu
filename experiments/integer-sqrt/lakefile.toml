@@ -1,0 +1,17 @@
+# IntegerSqrt: the integer square root of a u32 and a kernel that uses it (Lean core and the
+# shared evidentc library only, no mathlib). The proofs are about Nat and BitVec 32; a statement
+# about a real square root is written over the integers, as r * r ≤ x < (r + 1) * (r + 1).
+name = "integer-sqrt"
+defaultTargets = ["IntegerSqrt", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "IntegerSqrt"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

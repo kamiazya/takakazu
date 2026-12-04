@@ -259,6 +259,14 @@
    "scope": "the length of a 2-D f32 vector as a program of the shared IR, lowered to Rust and WGSL, Lean v4.19.0"
   },
   {
+   "unit": "integer-sqrt/package",
+   "experiment": "integer-sqrt",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "integer square root on u32 by a fixed digit recurrence and a windowed-variance gain kernel built on it, with generated Rust and WESL kernels, Lean v4.19.0"
+  },
+  {
    "unit": "wave-grid/package",
    "experiment": "wave-grid",
    "manifests": [
