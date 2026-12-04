@@ -250,10 +250,10 @@ def self_test():
 
 
 def run(argv, text=None, out=sys.stdout, err=sys.stderr):
-    parser = argparse.ArgumentParser(prog="check-axioms.py")
+    parser = argparse.ArgumentParser(prog="check-axioms.py", allow_abbrev=False)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("self-test")
-    p = sub.add_parser("check")
+    p = sub.add_parser("check", allow_abbrev=False)
     p.add_argument("--allowed", default=",".join(STANDARD))
     p.add_argument("--count", type=int)
     p.add_argument("--native", action="append", default=[])
