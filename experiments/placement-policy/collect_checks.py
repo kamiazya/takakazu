@@ -15,7 +15,8 @@ on small git repositories built for each case.
    each of which must be caught for its intended reason: a stale manifest, a changed input,
    an import of no known package, an unknown lakefile key, a lakefile.lean, a missing
    Cargo.lock, CI evidence from another commit or of a failed check, an axiom outside the
-   allowed set, missing axiom reports, a missing manifest, approvals from an outside author
+   allowed set (in an axiom report, or named in the evidence of a proven manifest claim),
+   missing axiom reports, a missing manifest, approvals from an outside author
    or on another commit, and failures of the collection itself (exit status 2).
 
 An incomplete reading must make a closure incomplete, never allowed; every failure here is an
@@ -278,7 +279,8 @@ def head(repo):
                           capture_output=True, text=True).stdout.strip()
 
 
-def evidence(tmp, repo, outcome="success", sha=None, axioms=None, manifest=True):
+def evidence(tmp, repo, outcome="success", sha=None, axioms=None, manifest=True,
+             claims=None):
     where = Path(tmp) / "evidence"
     if where.exists():
         shutil.rmtree(where)
@@ -290,7 +292,7 @@ def evidence(tmp, repo, outcome="success", sha=None, axioms=None, manifest=True)
         axioms if axioms is not None
         else "'Alpha.t' depends on axioms: [propext]\n")
     if manifest:
-        (d / "out" / "manifest.json").write_text(json.dumps({"claims": [
+        (d / "out" / "manifest.json").write_text(json.dumps({"claims": claims or [
             {"claim": "t", "target": "shared", "status": "proven", "scope": "1 = 1"},
             {"claim": "t_rust", "target": "rust", "status": "tested", "scope": "1 = 1"}]}))
     return where
@@ -520,6 +522,50 @@ with tempfile.TemporaryDirectory() as tmp:
         None,
         check=lambda c, _: None if c.get("common.semantic-assurance", {}).get("status") == "unknown"
         else f"common.semantic-assurance is {c.get('common.semantic-assurance')}")
+    # A manifest records the axioms of a proven claim only in the text of its evidence (the
+    # crate manifests of crates/evident-kernels write "trusts the Lean.ofReduceBool axiom").
+    # Such a claim is not proven here, as an axiom report with that axiom is not; the same
+    # claims with evidence that names no axiom stay proven.
+    def proven_claims(shared_evidence, rust_evidence):
+        return [{"claim": "t", "target": "shared", "status": "proven", "scope": "1 = 1",
+                 "evidence": shared_evidence},
+                {"claim": "t_rust", "target": "rust", "status": "proven", "scope": "1 = 1",
+                 "evidence": rust_evidence}]
+
+    def model_statuses(want):
+        def check(c, _):
+            got = (c.get("common.semantic-assurance", {}).get("status"),
+                   c.get("model.conformance", {}).get("status"))
+            return None if got == want else \
+                f"common.semantic-assurance and model.conformance are {got}, not {want}"
+        return check
+
+    evidence_control(
+        "manifest claims that trust Lean.ofReduceBool",
+        evidence(tmp, repo, claims=proven_claims(
+            "Alpha.t (bv_decide; trusts the Lean.ofReduceBool axiom)",
+            "Alpha.t_rust (trusts the Lean.ofReduceBool axiom through Alpha.t)")), None,
+        unit="alpha/package", dest="model-kernel",
+        check=model_statuses(("unknown", "unknown")))
+    evidence_control(
+        "a shared manifest claim that trusts Lean.ofReduceBool",
+        evidence(tmp, repo, claims=proven_claims(
+            "Alpha.t (bv_decide; trusts the Lean.ofReduceBool axiom)", "Alpha.t_rust")), None,
+        unit="alpha/package", dest="model-kernel",
+        check=model_statuses(("unknown", "proven")))
+    evidence_control(
+        "a manifest claim that names sorryAx",
+        evidence(tmp, repo, claims=proven_claims("Alpha.t", "Alpha.t_rust (sorryAx)")), None,
+        unit="alpha/package", dest="model-kernel",
+        check=model_statuses(("proven", "unknown")))
+    allowed = evidence(tmp, repo, claims=proven_claims("Alpha.t", "Alpha.t_rust"))
+    req, problems = request(repo, allowed, "alpha/package", "model-kernel")
+    if problems:
+        fail(f"positive evidence: manifest claims on the allowed axioms: problems {problems}")
+    message = model_statuses(("proven", "proven"))(claims(req), req)
+    if message:
+        fail(f"positive evidence: manifest claims on the allowed axioms: {message}")
+
     evidence_control(
         "missing axiom reports", evidence(tmp, repo, axioms="nothing\n"),
         "axioms.txt has 0 reports for 1",
