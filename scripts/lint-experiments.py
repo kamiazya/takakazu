@@ -187,19 +187,27 @@ HEREDOC = re.compile(r"""(?<!<)<<(-?)\s*(?:\\?([A-Za-z_]\w*)|'([A-Za-z_]\w*)'|"(
 OUTPUT_DIRS = (".lake", "out", "target", "__pycache__")
 # Another experiment named from the root of the repository.
 ROOTED = re.compile(r"(?<![\w.-])experiments/([a-z0-9][a-z0-9-]*)")
-# A sibling given by a variable or a pattern.
-ANY_SIBLING = re.compile(r"\.\./[\"'$*{\[?]")
-# ANY_SIBLING; the directory of the experiments itself (`cd ..`, `<path>/..`, the directory
-# of $PWD, `".."` as an argument, `.parent.parent`); the root of the repository asked of git;
-# and the directory experiments/ of the root without the name of an experiment after it.
+# A sibling given by a variable, a pattern or a format (`../%s`).
+ANY_SIBLING = re.compile(r"\.\./[\"'$*{\[?%]")
+# ANY_SIBLING; the directory of the experiments itself (`..` as a word that ends a command or
+# follows an option, as in `cd ..`, `cd ../`, `pushd ..`, `git -C ..`, `find .. -name`,
+# `x=..`; `<path>/..`; a name followed by `/../..`, as in `../<name>/../..` and `sub/../..`,
+# which climbs past where it started; `".."` as an argument; the directory of $PWD; a
+# `dirname` of a `dirname`; `.parent.parent`); the root of the repository asked of git; and
+# the directory experiments/ of the root without the name of an experiment after it. `..`
+# followed by another word that is not an option is not in this list: in prose it is a
+# range (`x0 .. x7`).
 # `../..`, the root of the repository, is not in this list: every check.sh builds the shared
 # libraries there, and a path from the root into another experiment spells `experiments`.
 REACH = re.compile("|".join((
     ANY_SIBLING.pattern,
-    r"\bcd\s+[\"']?\.\.(?![\w./])",
+    r"(?:[\w-]+[ \t]+|=)(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[ \t]*(?:[\n;&|)<>]|-\w|$))",
+    r"-\w[\w-]*[ \t]+(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[\s;&|)<>]|$)",
     r"(?<!\.\.)/\.\.(?![\w./])",
     r"[(,/=]\s*[\"']\.\.[\"']",
+    r"(?<![^\s\"'=(])(?:\.\.?/)?[\w-]+/\.\./\.\.(?![\w.])",
     r"dirname\s+[\"']?\$[({]?(?:PWD|pwd)",
+    r"\bdirname[\s(\"'$]+(?:os\.path\.)?dirname\b",
     r"\$\{PWD%",
     r"--show-toplevel",
     r"\.parent\.parent|\.parents\[|os\.pardir",
@@ -953,6 +961,14 @@ REACHES_NAMED = [
     ("tested-claims.txt", "record gpu ../good/records/a.json\nc\tran in ../$name after `cd ..`, see experiments/gone"),
     ("tested-claims.txt", "record own records/a.json\nrecord shared ../../docs/a.json\nc\ttext"),
     ("tested-claims.txt", "c: `cd ..`, which scripts/tested-claims.py rejects"),
+    # Look-alikes of the forms below that stay inside the experiment or name where they go.
+    ("run.sh", "cd ../good/ && cd ../mid && cat ../good/../mid/x.txt"),
+    ("run.sh", "realpath ./src && ls sub/../src a/b/../.. ... && echo done..."),
+    ("tools/check.py", "here = os.path.dirname(os.path.abspath(__file__))"),
+    ("tools/check.py", '"""Data.\n\n.. note:: read here only\n\nEach line is `s x0 .. x7`, then c0 .. c7\n"""'),
+    ("src/main.rs", "let s = &v[..];\nlet t = b.slice(..);\nlet Foo { a, .. } = x;\nfor i in 0..n {}\nlet [a, ..] = s;"),
+    ("run.sh", "# pushd .. && git -C .. log && cd ../ && ls sub/../..\n  // find .."),
+    ("NOTES.md", "Or `pushd ..`, `cd ../`, `find ..`, `../good/../../x` and `../%s`."),
 ]
 # Files that leave it without naming where: (file, content, the line and the text reported).
 REACHES_UNNAMED = [
@@ -966,7 +982,7 @@ REACHES_UNNAMED = [
     ("run.sh", "ls ../?ood/check.sh", 1, "../?"),
     # The directory of the experiments.
     ("run.sh", "true\ncd .. && bash good/generate.sh", 2, "cd .."),
-    ("run.sh", 'cd ".."', 1, 'cd "..'),
+    ("run.sh", 'cd ".."', 1, 'cd ".."'),
     ("run.sh", 'ls "$here/.."', 1, "/.."),
     ("tools/check.py", 'siblings = os.path.join(here, "..")', 1, ', ".."'),
     ("tools/check.py", "siblings = os.path.join(\n    here,\n    '..', 'good')", 2, ", '..'"),
@@ -977,6 +993,20 @@ REACHES_UNNAMED = [
     ("tools/check.py", "siblings = Path(__file__).parent.parent", 1, ".parent.parent"),
     ("tools/check.py", "siblings = Path(__file__).resolve().parents[1]", 1, ".parents["),
     ("tools/check.py", "siblings = os.path.join(here, os.pardir)", 1, "os.pardir"),
+    ("run.sh", "cd ../ && bash good/generate.sh", 1, "cd ../"),
+    ("run.sh", "pushd .. >/dev/null", 1, "pushd .."),
+    ("run.sh", "git -C .. ls-files", 1, "-C .."),
+    ("run.sh", "find .. -name check.sh", 1, "find .."),
+    ("run.sh", "siblings=$(realpath ..)", 1, "realpath .."),
+    ("run.sh", 'ls ".."', 1, 'ls ".."'),
+    ("run.sh", "siblings=..", 1, "=.."),
+    ("tools/check.py", 'base = "../%s/x.txt" % name', 1, "../%"),
+    ("tools/check.py", 'base = "../{}/x.txt".format(name)', 1, "../{"),
+    ("tools/check.py", 'base = f"../{name}/x.txt"', 1, "../{"),
+    ("tools/check.py", "siblings = os.path.dirname(os.path.dirname(__file__))", 1, "dirname(os.path.dirname"),
+    ("run.sh", 'siblings=$(dirname "$(dirname "$0")")', 1, 'dirname "$(dirname'),
+    ("run.sh", "cat ../good/../../x", 1, "../good/../.."),
+    ("run.sh", "ls sub/../..", 1, "sub/../.."),
     # The root of the repository asked of git, and experiments/ of the root without a name.
     ("run.sh", "root=$(git rev-parse --show-toplevel)", 1, "--show-toplevel"),
     ("run.sh", 'bash "$root/experiments/$other/generate.sh"', 1, "experiments/"),

@@ -68,7 +68,8 @@ change to any experiment selects it, and the log names the file and the text.
 The selection is a decision about cost, not evidence. It does not see: a name of another
 experiment built from parts (`d=..; "$d/other"`, `"exp" + "eriments"`), a path from the
 root of the repository whose text does not hold `experiments` (`cd ../..` and then a
-variable that holds it), a file that a Lean program opens under a name other than
+variable that holds it), `..` followed by an argument that is not an option (`rsync ..
+dest`), a climb past a path of two or more names (`../a/b/../../..`), a file that a Lean program opens under a name other than
 `../<other>`, a file tracked under .lake/, out/ or target/, and what a line that starts
 with `#` or `//` does when it is not a comment (in a here-document). An experiment that
 reads a file in such a way is not selected, and its failure then shows on main, where
@@ -200,19 +201,27 @@ OUTPUT_DIRS = (".lake", "out", "target", "__pycache__")
 SIBLING = re.compile(r"\.\./([a-z0-9][a-z0-9-]*)")
 ROOTED = re.compile(r"(?<![\w.-])experiments/([a-z0-9][a-z0-9-]*)")
 # Text that reaches outside the experiment's directory without naming where: a sibling
-# given by a variable or a pattern; the directory of the experiments itself (`cd ..`,
-# `<path>/..`, the directory of $PWD, `".."` as an argument, `.parent.parent`); the root of
-# the repository asked of git; and the directory experiments/ of the root without the name
-# of an experiment after it. Such an experiment depends on every other one.
+# given by a variable, a pattern or a format (`../%s`); the directory of the experiments
+# itself (`..` as a word that ends a command or follows an option, as in `cd ..`, `cd ../`,
+# `pushd ..`, `git -C ..`, `find .. -name`, `x=..`; `<path>/..`; a name followed by `/../..`,
+# as in `../<name>/../..` and `sub/../..`, which climbs past where it started; `".."` as an
+# argument; the directory of $PWD; a `dirname` of a `dirname`; `.parent.parent`); the root
+# of the repository asked of git; and the directory experiments/ of the root without the
+# name of an experiment after it. Such an experiment depends on every other one. `..`
+# followed by another word that is not an option is not in this list: in prose it is a
+# range (`x0 .. x7`).
 # `../..`, the root of the repository, is not in this list: every check.sh builds the shared
 # libraries there, and a path from the root into another experiment spells `experiments`.
-ANY_SIBLING = re.compile(r"\.\./[\"'$*{\[?]")
+ANY_SIBLING = re.compile(r"\.\./[\"'$*{\[?%]")
 UNRESOLVED = re.compile("|".join((
     ANY_SIBLING.pattern,
-    r"\bcd\s+[\"']?\.\.(?![\w./])",
+    r"(?:[\w-]+[ \t]+|=)(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[ \t]*(?:[\n;&|)<>]|-\w|$))",
+    r"-\w[\w-]*[ \t]+(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[\s;&|)<>]|$)",
     r"(?<!\.\.)/\.\.(?![\w./])",
     r"[(,/=]\s*[\"']\.\.[\"']",
+    r"(?<![^\s\"'=(])(?:\.\.?/)?[\w-]+/\.\./\.\.(?![\w.])",
     r"dirname\s+[\"']?\$[({]?(?:PWD|pwd)",
+    r"\bdirname[\s(\"'$]+(?:os\.path\.)?dirname\b",
     r"\$\{PWD%",
     r"--show-toplevel",
     r"\.parent\.parent|\.parents\[|os\.pardir",
@@ -687,11 +696,12 @@ def self_test():
         ("claims-text", "tested-claims.txt",
          "claim_x\texperiments/base/run.sh (by hand), see ../base/records/x.json and ../$other\n", set()),
         # Where it is not.
-        ("readme", "README.md", "See [base](../base/README.md); run `cd .. && bash base/x.sh`.\n", set()),
+        ("readme", "README.md", "See [base](../base/README.md); run `cd .. && bash base/x.sh`.\n"
+         "Or `pushd ..`, `cd ../`, `find ..`, `../base/../../x` and `../%s`.\n", set()),
         ("output", ".lake/packages/x.sh", "bash ../base/generate.sh\n", set()),
         ("output", "out/log.txt", "../base\n", set()),
         ("comment", "check.sh", "# cd .. && bash base/x.sh, as experiments/base does\n  // experiments/base\n"
-         "# By hand: bash ../base/generate.sh\necho ok\n", set()),
+         "# By hand: bash ../base/generate.sh\n# pushd .. && git -C .. log && cd ../\necho ok\n", set()),
         ("lean-text", "Main.lean", 'def evidence := "experiments/base/run.sh, after cd .."\n', set()),
         ("root", "check.sh", "(cd ../.. && lake build)\n(cd ../../std && lake build)\n"
          "python3 -I ../../scripts/check-axioms.py check\nrustc --out-dir ../../target x.rs\n", set()),
@@ -718,6 +728,28 @@ def self_test():
         ("py-parents", "gen.py", 'from pathlib import Path\nbase = Path(__file__).parents[1] / "base"\n', EVERY),
         ("py-join", "gen.py", 'import os\nbase = os.path.join("..", "base")\n', EVERY),
         ("py-root", "gen.py", 'base = root / "experiments" / name\n', EVERY),
+        ("cd-slash", "check.sh", "cd ../ && bash base/generate.sh\n", EVERY),
+        ("pushd", "check.sh", "pushd .. >/dev/null\nbash base/generate.sh\n", EVERY),
+        ("git-c", "check.sh", "git -C .. ls-files\n", EVERY),
+        ("find-parent", "check.sh", "find .. -name check.sh\n", EVERY),
+        ("realpath", "check.sh", "siblings=$(realpath ..)\n", EVERY),
+        ("arg-quoted", "check.sh", 'ls ".."\n', EVERY),
+        ("assign-parent", "check.sh", "siblings=..\n", EVERY),
+        ("py-percent", "gen.py", 'base = "../%s/data.json" % name\n', EVERY),
+        ("py-format", "gen.py", 'base = "../{}/data.json".format(name)\n', EVERY),
+        ("py-fstring", "gen.py", 'base = f"../{name}/data.json"\n', EVERY),
+        ("py-dirname", "gen.py", "import os\nsiblings = os.path.dirname(os.path.dirname(__file__))\n", EVERY),
+        ("sh-dirname", "check.sh", 'siblings=$(dirname "$(dirname "$0")")\n', EVERY),
+        ("climb", "check.sh", "cat ../base/../../x\n", EVERY),
+        ("climb-sub", "check.sh", "ls sub/../..\n", EVERY),
+        # Look-alikes of those that stay inside or name where they go.
+        ("cd-sibling", "check.sh", "cd ../base/ && bash generate.sh\ncd ../exp-f32\n", {"base", "exp-f32"}),
+        ("through", "check.sh", "cat ../base/../exp-f32/x\n", {"base", "exp-f32"}),
+        ("inside", "check.sh", "realpath ./src\nls sub/../src\nls a/b/../.. ...\necho done...\n", set()),
+        ("py-dirname-one", "gen.py", "import os\nhere = os.path.dirname(os.path.abspath(__file__))\n", set()),
+        ("rust-rest", "src/main.rs", "let s = &v[..];\nlet t = b.slice(..);\nlet Foo { a, .. } = x;\n"
+         "for i in 0..n {}\nlet [a, ..] = s;\n", set()),
+        ("py-rst", "gen.py", '"""Data.\n\n.. note:: read here only\n\nEach line is `s x0 .. x7`, then c0 .. c7\n"""\n', set()),
         # A directory without check.sh: the records that others read, with a script that runs
         # the output of an experiment; and a library of scripts.
         ("records", "run.sh", "cat ../readme/out/kernel.wgsl\n", {"readme"}),
