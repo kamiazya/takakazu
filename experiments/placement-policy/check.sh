@@ -6,7 +6,8 @@
 #
 # Steps: the experiments agree with themselves (scripts/lint-experiments.py: its self-test,
 # then no finding of a code that starts with E; the other findings are printed and do not
-# fail); the toolchains agree; the dependency boundary (governance requires evident-std
+# fail), and the files that scripts/new-experiment.py creates give no finding (its
+# self-test); the toolchains agree; the dependency boundary (governance requires evident-std
 # only, its modules import only Lean core, evident-std and each other, and nothing in
 # Evidentc, evident-std or an experiment requires or imports it); the build of governance
 # (every Lean process under a bound of 4 GiB of virtual memory), which checks every proof of
@@ -70,6 +71,9 @@ mem_kib=4194304
 step "experiments: the lint's self-test, then no inconsistency inside an experiment (E codes)"
 python3 -I "$root/scripts/lint-experiments.py" --self-test
 python3 -I "$root/scripts/lint-experiments.py" --strict "$root"
+
+step "a new experiment as scripts/new-experiment.py creates it gives no finding of the lint"
+python3 -I "$root/scripts/new-experiment.py" self-test --root "$root"
 
 step "toolchains: governance, this experiment, evident-std and the root package agree"
 for file in lean-toolchain "$governance/lean-toolchain" "$root/std/lean-toolchain"; do

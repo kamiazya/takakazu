@@ -53,7 +53,7 @@ A `check.sh` takes no arguments on a pull request, prints each step, and exits n
 
 ## Adding an experiment
 
-The mechanics and the keys of `ci.json` are in [AGENTS.md](AGENTS.md), Adding an experiment. The files, and what CI does with each:
+The mechanics and the keys of `ci.json` are in [AGENTS.md](AGENTS.md), Adding an experiment. `python3 -I scripts/new-experiment.py <name>` creates `check.sh`, `ci.json`, `lean-toolchain`, `lakefile.toml`, `lake-manifest.json`, `Axioms.lean`, a library module and `README.md` under `experiments/<name>/` and changes nothing else; it prints the commands that check them and the unit to add. The unit is added to `governance/units.json` in a separate step, as an edit of that file alone (`--destination <destination> --scope "<one sentence>"` makes the script append it instead, and refuses a destination that [docs/placement-policy.md](docs/placement-policy.md) does not define). The files, and what CI does with each:
 
 | File or entry | Needed | What CI does |
 |---|---|---|
