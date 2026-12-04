@@ -1,0 +1,5 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rounding_models_match_python	on {python.count} example lines, {python.mismatches} mismatches
+proven_claims_name_no_tool	none of the {scan.proven} claims of status proven

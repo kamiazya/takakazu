@@ -1,0 +1,33 @@
+# RealizationRelations: a realization as a mathematical domain, a representation and an
+# interpretation relation between them; exact realizations and their composition, rounded and
+# checked conversions and how their domain conditions and error terms compose, and the chain of
+# evidence from a domain to a target AST, with Lean core and evidentc only (no mathlib). The
+# kinds of conversion are those of experiments/conversions, and the program of the wrapping
+# u32 sum and its lowerings are those of experiments/overflow-policy; this package requires
+# both for their definitions and theorems. It emits no Rust and no WESL.
+name = "realization-relations"
+defaultTargets = ["RealizationRelations", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# OverflowPolicy: the program u32_wrapping_add of the shared IR, its value and its Rust and
+# WGSL ASTs (experiments/overflow-policy).
+[[require]]
+name = "overflow-policy"
+path = "../overflow-policy"
+
+# Conversions: the exact, rounded, checked and bitcast kinds of conversion, and the
+# conversions between u32, binary32 and integers (experiments/conversions).
+[[require]]
+name = "conversions"
+path = "../conversions"
+
+[[lean_lib]]
+name = "RealizationRelations"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
