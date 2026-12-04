@@ -8,12 +8,14 @@ experiments/<name>/ci.json says how it differs from the defaults (see AGENTS.md)
 
   {
     "timeout-minutes": 15,                 # integer, 1 to 360
-    "lake-dependencies": ["integer-prng"], # other experiments whose .lake is cached and
-                                           # whose lean-toolchain and lake-manifest.json
-                                           # are part of the cache key
+    "lake-dependencies": ["integer-prng"], # other experiments whose .lake/build is cached
+                                           # and whose lean-toolchain and
+                                           # lake-manifest.json are part of the cache key
     "tools": ["naga-cli"],                 # from TOOLS below; replaces the default list
     "exhaustive-args": ["--exhaustive"]    # on pushes to main and manual runs, check.sh
                                            # runs with these arguments instead of none
+    "cache-lake-packages": true            # also cache the experiment's .lake/packages
+                                           # (default false)
   }
 
 Every key is optional; an unknown key, a wrong type or a tool outside TOOLS is an error.
@@ -37,6 +39,7 @@ DEFAULTS = {
     "lake-dependencies": [],
     "tools": ["naga-cli"],
     "exhaustive-args": [],
+    "cache-lake-packages": False,
 }
 MAX_TIMEOUT = 360  # The GitHub-hosted runner limit.
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -82,6 +85,9 @@ def validate(name, config, experiments_dir):
         problems.append("exhaustive-args must be a list of strings")
     else:
         problems += [f"exhaustive-args: {arg!r} does not match {ARG.pattern}" for arg in args if not ARG.match(arg)]
+
+    if not isinstance(config.get("cache-lake-packages", False), bool):
+        problems.append("cache-lake-packages must be true or false")
     return problems
 
 
@@ -89,12 +95,17 @@ def entry(name, config):
     deps = config.get("lake-dependencies", [])
     tools = config.get("tools", DEFAULTS["tools"])
     dirs = [f"experiments/{name}"] + [f"experiments/{dep}" for dep in deps]
+    packages = [f"experiments/{name}/.lake/packages"] if config.get("cache-lake-packages", False) else []
     result = {
         "experiment": name,
         "timeout-minutes": config.get("timeout-minutes", DEFAULTS["timeout-minutes"]),
-        # The directories whose .lake is cached and whose manifests are in the cache key.
+        # The directories whose manifests are in the cache key.
         "lake-dirs": " ".join(dirs),
-        "lake-paths": "\n".join(f"{d}/.lake" for d in dirs),
+        # What is cached. Build outputs only: the dependencies under .lake/packages (2 GB
+        # with mathlib) are fetched again, and Lake replays a build whose inputs have the
+        # same hashes. An experiment whose executable links mathlib keeps its packages,
+        # which hold the compiled C code of mathlib (cache-lake-packages).
+        "lake-paths": "\n".join([f"{d}/.lake/build" for d in dirs] + packages),
         "exhaustive-args": " ".join(config.get("exhaustive-args", [])),
     }
     result.update({tool: tool in tools for tool in TOOLS})

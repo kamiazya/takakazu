@@ -26,6 +26,13 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run of its previous head, which holds a runner
+# that the current one waits for. Runs on main and manual runs each get a group of their own
+# (the run id), so they are never cancelled and every commit of main keeps its result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   # The MSRV of wesl 0.6.0.
   RUST_TOOLCHAIN: 1.97.1

@@ -6,5 +6,6 @@
   "tools": [
     "naga-cli",
     "rust-toolchain"
-  ]
+  ],
+  "cache-lake-packages": true
 }
