@@ -1,0 +1,799 @@
+#!/usr/bin/env python3
+"""Report where the experiments differ from each other in ways that look unintended.
+
+Usage: lint-experiments.py [--strict] [REPO_ROOT]
+       lint-experiments.py --self-test
+
+Experiments are added by copying an older one, so their check.sh, ci.json, lakefile.toml,
+lean-toolchain and Axioms.lean share most of their text, and the copies drift. This script
+reads those files (it runs nothing and writes nothing) and prints:
+
+1. a table of which shared blocks each check.sh has;
+2. findings, one per line, `<code> <experiment>: <message>`. A code that starts with `E` is
+   an inconsistency inside one experiment, or between it and the files it must agree with
+   (for example a count in check.sh that differs from the number of theorems in
+   Axioms.lean); a code that starts with `W` is a block or a convention that some
+   experiments have and this one lacks, which may be intended; `X-stale` is an entry of
+   ALLOWED that excuses nothing.
+
+Exit codes: 0 when the report was printed, whatever it lists; with `--strict`, 1 when it
+lists a finding whose code starts with `E` (other codes never fail). 1 when an input cannot
+be read or is malformed (no experiments/*/check.sh, bytes that are not UTF-8, a ci.json,
+lake-manifest.json or governance/units.json that is not JSON of the expected shape, a
+lakefile.toml that is not TOML): one line `error: <path>: <reason>` on stderr and no report.
+2 for wrong arguments.
+
+`--self-test` builds small repositories in a temporary directory, one per case of CASES
+below: a repository of unchanged experiments, which must give no finding, and repositories
+with one experiment edited, each of which must give exactly the findings (code and
+experiment) that its case names, so a finding on an unchanged experiment fails the case.
+It also checks the order of the report, the errors above and `--strict`. It exits with 1
+when a case differs. Every code has a case. No case covers the table columns limit and
+axioms beyond one row (several limits, the labels `exact`, `+<axiom>` and `native:<n>`).
+
+The checks match text, so a check.sh that reaches the same goal with other text is
+reported. Known cases: a memory bound is recognised on the same line, on the line before
+it, or as an earlier line that starts with `ulimit -v`, not when a function or a wrapper
+script sets it; a tool is recognised as run only when its name is followed by a space; a
+step that is commented out counts as absent, and text inside a here-document counts as
+code; the axioms step is recognised as a line that runs `lake env lean Axioms.lean` and a
+call `check-axioms.py check` with its options written out (lines joined at a final `\\`),
+and that the output of the first reaches the second is not checked. The fix for such a report is an entry in ALLOWED below, with the reason, not a change
+to the experiment.
+"""
+
+import json
+import re
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+
+# Findings that are intended. Each entry: (code, experiment) -> the reason, shown in the
+# report under "intended". An entry that matches no finding is itself reported (X-stale),
+# so that the list cannot outlive what it excuses.
+ALLOWED = {
+    ("W-axioms", "ir-fuzz"): "an executable only: it has no theorems of its own",
+    ("W-axioms", "placement-policy"): "its theorems are those of governance/, whose axioms it checks",
+    ("W-readme", "placement-policy"): "documented by docs/placement-policy.md",
+    ("W-lakefile", "placement-policy"): "it builds governance/, not a package of its own",
+    ("W-block", "placement-policy"): "it ends with `OK: placement policy`",
+    ("W-shared-build", "placement-policy"): "it builds governance/, which requires evident-std only",
+    ("W-shared-build", "contract-vacuity"): "it requires evident-std only, not the shared library",
+    ("W-shared-build", "ir-fuzz"): "it builds the shared library, which builds evident-std",
+    ("W-shared-build", "evident-kernels"): "the experiments it requires build both on their own",
+}
+
+END = r"(\s+#.*)?$"  # A line may end with a comment.
+# The call of the shared check of axiom reports (scripts/check-axioms.py), and the checks of
+# the reports that the experiments had of their own before it.
+SHARED = r"check-axioms\.py[\"']? check\b"
+OWN_AXIOM_CHECKS = (r"grep -q '?sorryAx", r"^allowed='", r"sed -n 's/\.\*depends on axioms",
+                    r"grep -c (-e )?'depends on axioms")
+NATIVE_AXIOM = "Lean.ofReduceBool"
+# The blocks of the table: (column, pattern on the code lines of check.sh, the usual text).
+BLOCKS = [
+    ("strict", r"^set -euo pipefail" + END, "set -euo pipefail"),
+    ("usage", r'echo "usage: check\.sh', '*) echo "usage: check.sh" >&2; exit 2 ;;'),
+    ("cd", r'^cd "\$\(dirname "\$0"\)"' + END, 'cd "$(dirname "$0")"'),
+    ("elan", r'export PATH="\$HOME/\.elan/bin:\$PATH"', 'export PATH="$HOME/.elan/bin:$PATH"'),
+    ("trap", r"^trap on_exit EXIT" + END, "trap on_exit EXIT"),
+    ("step", r"^step\(\) \{" + END, "step() {"),
+    ("tools", r"^for tool in .*; do" + END, "for tool in lake python3; do"),
+    ("std", r"\(cd \.\./\.\./std && (ulimit -v \S+ && )?lake build\)", "(cd ../../std && lake build)"),
+    ("root", r"\(cd \.\./\.\. && (ulimit -v \S+ && )?lake build\)", "(cd ../.. && lake build)"),
+    ("mem", r"ulimit -v", None),
+    ("cache", r"lake exe cache get", None),
+    ("nodecide", r"grep -\w*r\w* (-\w+ )*[\"']?native_decide", None),
+    ("axioms", r"lake env lean (\S*/)?Axioms\.lean", None),
+    ("shared", SHARED, None),
+    ("count", r"--count \S", None),
+    ("native", r"--native \S", None),
+    ("named", r"theorems named by proven claims", None),
+    ("selftest", r'"\$checker" self-test', None),
+    ("rust", r'"\$checker" rust ', None),
+    ("wgsl", r'"\$checker" wgsl ', None),
+    ("shift32", r'"\$checker" (rust|wgsl)-shift32 ', None),
+    ("claims", r'"\$tc" verify ', None),
+    ("teeth", r'"\$tc" teeth ', None),
+    ("cost", r"cost-check\.py", None),
+    ("vecpy", r"python3 check_vectors\.py", None),
+    ("veccpu", r"vectors_cpu\.rs", None),
+    ("mutants", r"^mutate\(\) \{|mutants\.py", None),
+    ("crate", r"bash generate-crate\.sh", None),
+    ("final", r'^echo "All .*checks passed', 'echo "All <name> checks passed."'),
+]
+# Blocks that every check.sh is expected to have (W-block when missing).
+REQUIRED = ("strict", "usage", "cd", "elan", "trap", "step", "tools", "final")
+BASE_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+# Files that, when present, a line of check.sh must name (E-file-unused).
+USED_FILES = ("tested-claims.txt", "cost.json", "check_vectors.py", "vectors_cpu.rs",
+              "generate-crate.sh", "mutants.py")
+HOW_TO_ALLOW = ("An intended difference is recorded in ALLOWED of scripts/lint-experiments.py: "
+                '("<code>", "<experiment>"): "<the reason>".')
+
+
+class InputError(Exception):
+    """An input that cannot be read or has not the expected shape."""
+
+    def __init__(self, path, reason):
+        super().__init__(f"{path}: {reason}")
+
+
+def read(path):
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise InputError(path, f"cannot be read: {error}") from None
+
+
+def read_json(path, kind):
+    try:
+        data = json.loads(read(path))
+    except ValueError as error:
+        raise InputError(path, f"not valid JSON: {error}") from None
+    if not isinstance(data, kind):
+        raise InputError(path, "the top level must be a JSON " + ("object" if kind is dict else "list"))
+    return data
+
+
+def has(lines, pattern):
+    rx = re.compile(pattern)
+    return any(rx.search(line) for line in lines)
+
+
+def lakefile_facts(path):
+    """Name, default targets, executables, mathlib revision and the experiments required by
+    path (`../<name>`) of a lakefile.toml."""
+    try:
+        data = tomllib.loads(read(path))
+        requires = [r for r in data.get("require", [])]
+        return {
+            "name": data.get("name"),
+            "defaults": list(data.get("defaultTargets", [])),
+            "exes": [exe.get("name") for exe in data.get("lean_exe", [])],
+            "mathlib_rev": next((r.get("rev") for r in requires if r.get("name") == "mathlib"), None),
+            "experiments": [m.group(1) for m in (
+                re.match(r"^\.\./([a-z0-9][a-z0-9-]*)/?$", str(r.get("path", ""))) for r in requires) if m],
+        }
+    except (tomllib.TOMLDecodeError, AttributeError, TypeError) as error:
+        raise InputError(path, f"not a lakefile.toml of the expected shape: {error}") from None
+
+
+def lint(root, allowed):
+    """Return (rows, findings, intended): the block table, the findings and the findings that
+    `allowed` excuses, each a sorted list of (code, experiment, message)."""
+    root = Path(root)
+    exp_dir = root / "experiments"
+    names = sorted(p.parent.name for p in exp_dir.glob("*/check.sh"))
+    if not names:
+        raise InputError(exp_dir, "no experiments/*/check.sh found")
+    findings, rows = [], {}
+
+    def report(code, name, message):
+        findings.append((code, name, message))
+
+    root_toolchain = None
+    if (root / "lean-toolchain").is_file():
+        root_toolchain = read(root / "lean-toolchain").strip()
+    # A unit of an experiment that no longer exists. That every experiment has a unit is
+    # checked by experiments/placement-policy/collect_checks.py, not here.
+    units_path = root / "governance" / "units.json"
+    if units_path.is_file():
+        units = read_json(units_path, dict).get("units")
+        if not isinstance(units, list) or not all(
+                isinstance(u, dict) and isinstance(u.get("experiment"), str) for u in units):
+            raise InputError(units_path, '"units" must be a list of objects with an "experiment"')
+        for extra in sorted({u["experiment"] for u in units}):
+            if not (exp_dir / extra).is_dir():
+                report("E-unit", extra, "governance/units.json names an experiment with no directory")
+
+    lakefiles = {name: lakefile_facts(exp_dir / name / "lakefile.toml") for name in names
+                 if (exp_dir / name / "lakefile.toml").is_file()}
+
+    def closure(name, seen):
+        for dep in lakefiles.get(name, {"experiments": []})["experiments"]:
+            if dep not in seen:
+                seen.add(dep)
+                closure(dep, seen)
+        return seen
+
+    git_revs = {}
+    for name in names:
+        d = exp_dir / name
+        text = read(d / "check.sh")
+        numbered = [(i, line.strip()) for i, line in enumerate(text.splitlines(), 1)
+                    if line.strip() and not line.strip().startswith("#")]
+        lines = [line for _, line in numbered]
+        code = "\n".join(lines)
+        row = {col: has(lines, pattern) for col, pattern, _ in BLOCKS}
+        rows[name] = row
+
+        for col, _, usual in BLOCKS:
+            if col in REQUIRED and not row[col]:
+                report("W-block", name, f"check.sh has no line `{usual}`, which the others have")
+        missing = [usual for col, _, usual in BLOCKS if col in ("std", "root") and not row[col]]
+        if missing:
+            report("W-shared-build", name, "check.sh has no step that builds a shared package "
+                   "before its own, so a failure there is not told apart: "
+                   + " and ".join(f"`{usual}`" for usual in missing))
+
+        # Memory bound: the builds and Lean runs of the package itself.
+        own, unbounded, top_level = [], [], False
+        for index, (number, line) in enumerate(numbered):
+            if line.startswith("ulimit -v"):
+                top_level = True
+            if (re.search(r"\blake (build|env lean)\b", line)
+                    and not re.search(r"cd \.\./\.\.(/std)? &&", line)
+                    and not line.startswith(("step ", "echo "))):
+                own.append(number)
+                before = numbered[index - 1][1] if index else ""
+                if not ("ulimit -v" in line or "ulimit -v" in before or top_level):
+                    unbounded.append(f"{number}: {line}")
+        row["_mem"] = f"{len(own) - len(unbounded)}/{len(own)}"
+        if own and len(unbounded) == len(own):
+            report("W-mem", name, f"none of the {len(own)} lake build / lake env lean lines of "
+                                  "the package runs under ulimit -v")
+        elif unbounded:
+            report("W-mem-partial", name, "other lake lines of this check.sh run under ulimit -v, "
+                                          "these do not: " + "; ".join(f"line {u}" for u in unbounded))
+        limits = sorted(set(re.findall(r"^mem\w*_kib=(\d+)", code, re.M)), key=int)
+        row["_limits"] = ",".join(f"{int(v) // 1048576}G" for v in limits) or "-"
+
+        # Axioms.
+        row["_allowed"] = "-"
+        axioms_file = d / "Axioms.lean"
+        if not axioms_file.is_file():
+            report("W-axioms", name, "no Axioms.lean")
+        elif not row["axioms"]:
+            report("E-axioms-unused", name, "Axioms.lean exists but check.sh never runs it "
+                                            "(`lake env lean Axioms.lean`)")
+        else:
+            listed = re.findall(r"^#print axioms (\S+)", read(axioms_file), re.M)
+            # The calls of the shared check, each with its options on one line.
+            calls = re.findall(SHARED + r"([^\n]*)", code.replace("\\\n", " "))
+            if not calls and any(has(lines, pattern) for pattern in OWN_AXIOM_CHECKS):
+                report("E-axioms-own", name, "the axioms step checks the reports with its own "
+                       "grep or sed, not with the shared check (`python3 -I "
+                       "../../scripts/check-axioms.py check --count <n>`)")
+            elif not calls:
+                report("E-axioms-step", name, "check.sh runs Axioms.lean but never passes its "
+                       "output to the shared check (`python3 -I ../../scripts/check-axioms.py "
+                       "check --count <n>`)")
+            for options in calls:
+                # --count: one report for each `#print axioms` line.
+                counts = re.findall(r"--count[ =](\S+)", options)
+                if not counts:
+                    report("E-axioms-count", name, "the shared check runs without --count, so "
+                           "a missing axiom report is not noticed")
+                for count in counts:
+                    if count != str(len(listed)):
+                        report("E-axioms-count", name, "the number of axiom reports: check.sh "
+                               f"expects --count {count}, Axioms.lean has {len(listed)} "
+                               "`#print axioms` lines")
+                # --native: the theorems that may trust the compiler, by their full names.
+                natives = re.findall(r"--native[ =](\S+)", options)
+                for theorem in natives:
+                    if theorem.strip("\"'") not in listed:
+                        report("E-axioms-native", name, f"--native {theorem} names no theorem "
+                               "that Axioms.lean prints (`#print axioms`), so it excuses nothing")
+                allow = re.search(r"--allowed[ =](\S+)", options)
+                given = set(allow.group(1).strip("\"'").split(",")) - {""} if allow else BASE_AXIOMS
+                extra = sorted(given - BASE_AXIOMS)
+                row["_allowed"] = ("exact" if re.search(r"--exact\b", options) else
+                                   "+" + ",".join(extra) if extra else "base") + (
+                                       f" native:{len(natives)}" if natives else "")
+                if NATIVE_AXIOM in extra:
+                    report("E-axioms-reduce", name, f"--allowed has {NATIVE_AXIOM}, which "
+                           "allows it for every theorem: name the theorems that may trust "
+                           "the compiler with --native")
+                elif not natives and not row["nodecide"]:
+                    report("W-nodecide", name, f"{NATIVE_AXIOM} is not allowed, but no step greps "
+                           "the sources for native_decide as other experiments do (a theorem "
+                           "outside Axioms.lean could use it)")
+
+        for file in USED_FILES:
+            if (d / file).is_file() and not has(lines, r"(^|[\s\"'/=])" + re.escape(file) + r"\b"):
+                report("E-file-unused", name, f"{file} exists but no line of check.sh names it")
+        if row["claims"] and not row["teeth"]:
+            report("E-claims-teeth", name, "tested-claims.py verify runs without its negative "
+                                           "control (tested-claims.py teeth)")
+        # A tool that check.sh runs is either in the loop of required tools or, for rustc and
+        # naga, looked for by the self-test of the shared checker.
+        loop = re.search(r"^for tool in (.*); do", code, re.M)
+        looked_for = loop.group(1).split() if loop else []
+        for tool, through_checker in (("rustc", row["rust"]), ("naga", row["wgsl"]), ("cargo", False)):
+            runs = through_checker or has(lines, r"(^|[\s(|;&])" + tool + r" (?!--version)")
+            covered = tool in looked_for or (tool != "cargo" and row["selftest"])
+            if runs and not covered:
+                report("W-tools", name, f"check.sh runs {tool} but does not look for it first: add "
+                       f"it to `for tool in ...; do`" + ("" if tool == "cargo" else
+                       ' or run `bash "$checker" self-test ...`'))
+
+        # ci.json against the lakefile and check.sh.
+        ci_path = d / "ci.json"
+        ci = read_json(ci_path, dict) if ci_path.is_file() else {}
+        tools = ci.get("tools", ["naga-cli"])
+        deps = ci.get("lake-dependencies", [])
+        if not isinstance(tools, list) or not isinstance(deps, list):
+            raise InputError(ci_path, "tools and lake-dependencies must be lists")
+        facts = lakefiles.get(name)
+        if facts is None:
+            report("W-lakefile", name, "no lakefile.toml")
+        else:
+            direct, deps = set(facts["experiments"]), set(map(str, deps))
+            needed = closure(name, set())
+            if deps - needed:
+                report("E-ci-deps", name, "ci.json lake-dependencies not required by the lakefile: "
+                       + ", ".join(sorted(deps - needed)))
+            if direct - deps:
+                report("E-ci-deps", name, "the lakefile requires experiments that ci.json "
+                       "lake-dependencies omits (their .lake is not cached): "
+                       + ", ".join(sorted(direct - deps)))
+            elif needed - deps:
+                report("W-ci-deps", name, "experiments required through another experiment are "
+                       "not in ci.json lake-dependencies: " + ", ".join(sorted(needed - deps)))
+            if facts["name"] != name:
+                report("W-lake-name", name, f"the Lake package is named `{facts['name']}`, "
+                                            "not as the directory")
+            for exe in facts["exes"]:
+                if exe not in facts["defaults"]:
+                    report("W-lake-default", name, f"the executable `{exe}` is not in defaultTargets")
+            if facts["mathlib_rev"]:
+                if root_toolchain and not root_toolchain.endswith(":" + str(facts["mathlib_rev"])):
+                    report("E-mathlib-rev", name, f"mathlib rev {facts['mathlib_rev']} differs "
+                                                  f"from the toolchain {root_toolchain}")
+                if not row["cache"] and "mathlib-cache" not in tools:
+                    report("W-mathlib-cache", name, "mathlib is required but neither check.sh "
+                           "(`lake exe cache get`) nor ci.json (the tool mathlib-cache) fetches "
+                           "its build cache")
+                timeout = ci.get("timeout-minutes", 15)
+                if isinstance(timeout, int) and timeout < 60:
+                    report("W-timeout", name, f"mathlib is required with a timeout of {timeout} "
+                                              "minutes; the others have 60 or more")
+        uses_naga = row["selftest"] or row["wgsl"] or has(lines, r"\bnaga\b")
+        if uses_naga and "naga-cli" not in tools:
+            report("E-ci-tools", name, "check.sh runs naga but the `tools` of ci.json do not "
+                                       "have naga-cli")
+        if not uses_naga and "naga-cli" in tools:
+            report("W-ci-tools", name, "naga-cli is installed (the default of `tools` in ci.json) "
+                                       "but check.sh never runs naga")
+        if has(lines, r'"\$tc" set "\$rec" rustc ') and "rust-toolchain" not in tools:
+            report("E-ci-tools", name, "check.sh records the rustc version for the tested claims "
+                                       "but the `tools` of ci.json do not pin it (rust-toolchain)")
+
+        toolchain = d / "lean-toolchain"
+        if not toolchain.is_file():
+            if facts is not None:
+                report("E-toolchain", name, "no lean-toolchain")
+        elif root_toolchain and read(toolchain).strip() != root_toolchain:
+            report("E-toolchain", name, f"lean-toolchain is {read(toolchain).strip()}, "
+                                        f"the root has {root_toolchain}")
+
+        manifest = d / "lake-manifest.json"
+        if manifest.is_file():
+            packages = read_json(manifest, dict).get("packages", [])
+            if not isinstance(packages, list) or not all(isinstance(p, dict) for p in packages):
+                raise InputError(manifest, '"packages" must be a list of objects')
+            for pkg in packages:
+                if pkg.get("type") == "git":
+                    git_revs.setdefault(str(pkg.get("name")), {}).setdefault(
+                        str(pkg.get("rev")), []).append(name)
+        elif facts is not None:
+            report("E-manifest", name, "no lake-manifest.json")
+
+        readme = d / "README.md"
+        if not readme.is_file():
+            report("W-readme", name, "no README.md")
+        elif not re.search(r"^## (Running|Reproduce|Run|Checks)\b", read(readme), re.M):
+            report("W-readme", name, "README.md has no section on how to run the checks "
+                                     "(`## Running`, `## Reproduce`, `## Run` or `## Checks`)")
+
+    for pkg, revs in sorted(git_revs.items()):
+        if len(revs) > 1:
+            rev, minority = sorted(revs.items(), key=lambda kv: (len(kv[1]), kv[0]))[0]
+            for name in minority:
+                report("E-manifest-rev", name, f"lake-manifest.json pins {pkg} at {rev}, "
+                                               "other experiments pin another revision")
+
+    kept, intended = [], []
+    for code, name, message in findings:
+        reason = allowed.get((code, name))
+        if reason:
+            intended.append((code, name, f"{message} [{reason}]"))
+        else:
+            kept.append((code, name, message))
+    seen = {(code, name) for code, name, _ in findings}
+    for code, name in allowed:
+        if (code, name) not in seen:
+            kept.append(("X-stale", name, f"ALLOWED excuses {code}, which is not reported: "
+                                          "remove the entry"))
+    return rows, sorted(kept), sorted(intended)
+
+
+def render(rows, findings, intended):
+    out = []
+    cols = [c for c, _, _ in BLOCKS]
+    n = len(rows)
+    out.append(f"experiments with a check.sh: {n}")
+    out.append("")
+    out.append("blocks of check.sh (x: present; mem: lake lines of the package under ulimit -v)")
+    width = max(len(name) for name in rows)
+    for i in range(max(len(c) for c in cols)):
+        out.append(" " * (width + 1) + " ".join(c[i] if i < len(c) else " " for c in cols)
+                   + ("  mem   limit  axioms" if i == 0 else ""))
+    for name, row in rows.items():
+        out.append(f"{name:<{width}} " + " ".join("x" if row[c] else "." for c in cols)
+                   + f"  {row['_mem']:<5} {row['_limits']:<6} {row['_allowed']}")
+    out.append("")
+    out.append("experiments that have each block: " + ", ".join(
+        f"{c} {sum(1 for r in rows.values() if r[c])}/{n}" for c in cols))
+    out.append("")
+    by_code = {}
+    for code, _, _ in findings:
+        by_code[code] = by_code.get(code, 0) + 1
+    count = lambda letter: sum(v for k, v in by_code.items() if k[0] == letter)
+    out.append(f"findings: {len(findings)} ({count('E')} inconsistencies (E), {count('W')} blocks "
+               f"or conventions that other experiments have (W), {count('X')} stale entries of "
+               f"ALLOWED (X)); intended: {len(intended)}")
+    out += [f"  {code} x{number}" for code, number in sorted(by_code.items())]
+    out.append("")
+    out += [f"{code} {name}: {message}" for code, name, message in findings]
+    if findings:
+        out.append("")
+        out.append(HOW_TO_ALLOW)
+    if intended:
+        out.append("")
+        out.append("intended (ALLOWED):")
+        out += [f"{code} {name}: {message}" for code, name, message in intended]
+    return "\n".join(out) + "\n"
+
+
+def run(argv, allowed, out=sys.stdout, err=sys.stderr):
+    """The command line without --self-test; returns the exit code."""
+    args = argv[1:]
+    strict = "--strict" in args
+    args = [a for a in args if a != "--strict"]
+    if len(args) > 1 or any(a.startswith("-") for a in args):
+        print("usage: lint-experiments.py [--strict] [REPO_ROOT] | --self-test", file=err)
+        return 2
+    try:
+        rows, findings, intended = lint(Path(args[0] if args else "."), allowed)
+    except InputError as error:
+        print(f"error: {error}", file=err)
+        return 1
+    out.write(render(rows, findings, intended))
+    return 1 if strict and any(code.startswith("E") for code, _, _ in findings) else 0
+
+
+# The self-test. @name@ and @Name@ stand for the experiment and its library.
+BASE_CHECK = """#!/usr/bin/env bash
+# The checks of @name@.
+set -euo pipefail
+case "${1:-}" in
+  "") ;;
+  *) echo "usage: check.sh" >&2; exit 2 ;;
+esac
+cd "$(dirname "$0")"
+if [ -d "$HOME/.elan/bin" ]; then
+  export PATH="$HOME/.elan/bin:$PATH"
+fi
+current=""
+on_exit() { :; }
+trap on_exit EXIT
+step() {
+  current="$1"
+}
+for tool in lake python3; do
+  command -v "$tool" >/dev/null
+done
+checker=../../scripts/check-generated.sh
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+bash "$checker" self-test out/self-test
+(cd ../../std && lake build)
+(cd ../.. && lake build)
+mem_kib=4194304
+(ulimit -v "$mem_kib" && lake build)
+if grep -rn "native_decide" @Name@; then exit 1; fi
+axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+echo "$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 2 <<<"$axioms"
+bash "$checker" rust out out/@name@.rs
+bash "$checker" wgsl out/@name@.wesl
+python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json c a b
+echo "All @name@ checks passed."
+"""
+BASE_FILES = {
+    "check.sh": BASE_CHECK,
+    "lakefile.toml": 'name = "@name@"\ndefaultTargets = ["@Name@", "generate"]\n\n'
+                     '[[require]]\nname = "evidentc"\npath = "../.."\n\n'
+                     '[[lean_lib]]\nname = "@Name@"\n\n[[lean_exe]]\nname = "generate"\nroot = "Main"\n',
+    "ci.json": "{}",
+    "lean-toolchain": "leanprover/lean4:v4.19.0\n",
+    "README.md": "# @Name@\n\n## Running\n",
+    "Axioms.lean": "import @Name@\n#print axioms @Name@.a\n#print axioms @Name@.b\n",
+    "tested-claims.txt": "c: text\n",
+    "lake-manifest.json": '{"packages": [{"type": "git", "name": "dep", "rev": "aaa"}]}',
+}
+SELF = 'bash "$checker" self-test out/self-test\n'
+RUST = 'bash "$checker" rust out out/@name@.rs\n'
+WGSL = 'bash "$checker" wgsl out/@name@.wesl\n'
+BUILD = '(ulimit -v "$mem_kib" && lake build)\n'
+RUN = 'axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)\n'
+CHECK = 'python3 -I ../../scripts/check-axioms.py check --count 2 <<<"$axioms"\n'
+NATIVE = CHECK.replace(" <<<", " \\\n  --native @Name@.a \\\n  --native @Name@.b <<<")
+# The step as the experiments had it before the shared check.
+OWN = ('if echo "$axioms" | grep -q sorryAx; then exit 1; fi\n'
+       "allowed='propext|Classical.choice|Quot.sound'\n"
+       "if [ \"$(echo \"$axioms\" | grep -c -e 'depends on axioms' -e 'does not depend on any "
+       "axioms')\" -ne 2 ]; then exit 1; fi\n")
+NODECIDE = 'if grep -rn "native_decide" @Name@; then exit 1; fi\n'
+LIB = "[[lean_lib]]"
+REQUIRE = '[[require]]\nname = "%s"\npath = %s\n\n'
+MATHLIB = '[[require]]\nname = "mathlib"\ngit = "https://example.invalid/m"\nrev = "%s"\n\n' + LIB
+CACHE = "lake exe cache get\n" + BUILD
+
+
+def sh(old, new):
+    return ("check.sh", old, new)
+
+
+# (label, edits of experiments/bad, the codes it must give on `bad` and nothing else,
+#  a text that one of its messages must contain or None). An edit is (file, old, new): `old`
+#  must occur once; old None sets the file's content, and new None then removes the file.
+CASES = [
+    ("unchanged", [], [], None),
+    # Text that the patterns must accept.
+    ("comment after set", [sh("set -euo pipefail\n", "set -euo pipefail  # strict\n")], [], None),
+    ("grep -rnw", [sh('grep -rn "native_decide"', "grep -rnw native_decide")], [], None),
+    ("ulimit on the line before", [sh(BUILD, '(ulimit -v "$mem_kib" &&\n  lake build)\n')], [], None),
+    ("ulimit for the whole script", [sh(BUILD, 'ulimit -v "$mem_kib"\nlake build\n'),
+                                     sh(RUN, "axioms=$(lake env lean Axioms.lean)\n")], [], None),
+    ("single-quoted TOML path", [("lakefile.toml", LIB, REQUIRE % ("good", "'../good'") + LIB),
+                                 ("ci.json", "{}", '{"lake-dependencies": ["good"]}')], [], None),
+    ("theorems named with --native, on continued lines", [sh(CHECK, NATIVE), sh(NODECIDE, "")], [], None),
+    ("--native with a quoted name", [sh(CHECK, NATIVE.replace("--native @Name@.a", '--native "@Name@.a"'))],
+     [], None),
+    ("--exact with fewer axioms", [sh("check --count 2", "check --allowed propext,Quot.sound --exact --count 2")],
+     [], None),
+    ("the shared check called through a variable", [
+        sh("python3 -I ../../scripts/check-axioms.py check", 'python3 -I "$root/scripts/check-axioms.py" check')],
+     [], None),
+    # The blocks that every check.sh has.
+    ("no set", [sh("set -euo pipefail\n", "")], ["W-block"], "no line `set -euo pipefail`"),
+    ("no usage", [sh('  *) echo "usage: check.sh" >&2; exit 2 ;;\n', "")], ["W-block"], "usage: check.sh"),
+    ("no cd", [sh('cd "$(dirname "$0")"\n', "")], ["W-block"], 'cd "$(dirname "$0")"'),
+    ("no elan", [sh('  export PATH="$HOME/.elan/bin:$PATH"\n', "")], ["W-block"], ".elan/bin"),
+    ("no trap", [sh("trap on_exit EXIT\n", "")], ["W-block"], "trap on_exit EXIT"),
+    ("no step", [sh("step() {\n", "step2() {\n")], ["W-block"], "`step() {`"),
+    ("no tool loop", [sh("for tool in lake python3; do\n", "for t in lake; do\n")], ["W-block"],
+     "`for tool in lake python3; do`"),
+    ("no final line", [sh('echo "All @name@ checks passed."\n', "")], ["W-block"],
+     'echo "All <name> checks passed."'),
+    ("no std build", [sh("(cd ../../std && lake build)\n", "")], ["W-shared-build"],
+     "`(cd ../../std && lake build)`"),
+    ("no root build", [sh("(cd ../.. && lake build)\n", "")], ["W-shared-build"],
+     "`(cd ../.. && lake build)`"),
+    # Memory.
+    ("one line without ulimit", [sh(BUILD, "lake build\n")], ["W-mem-partial"], "line 28: lake build"),
+    ("no line with ulimit", [sh(BUILD, "lake build\n"), sh(RUN, "axioms=$(lake env lean Axioms.lean)\n")],
+     ["W-mem"], "none of the 2"),
+    # Axioms.
+    ("--count with another number", [sh("--count 2", "--count 9")], ["E-axioms-count"],
+     "expects --count 9, Axioms.lean has 2"),
+    ("a theorem fewer in Axioms.lean", [("Axioms.lean", "#print axioms @Name@.b\n", "")],
+     ["E-axioms-count"], "Axioms.lean has 1"),
+    ("--count that is not a number", [sh("--count 2", '--count "$n"')], ["E-axioms-count"],
+     'expects --count "$n"'),
+    ("no --count", [sh(" --count 2", "")], ["E-axioms-count"], "without --count"),
+    ("no --count on continued lines", [sh(CHECK, NATIVE.replace(" --count 2", "")), sh(NODECIDE, "")],
+     ["E-axioms-count"], "without --count"),
+    ("--native with a name that Axioms.lean does not print", [
+        sh(CHECK, NATIVE.replace("--native @Name@.b", "--native @Name@.c"))],
+     ["E-axioms-native"], "--native Bad.c names no theorem"),
+    ("--native with a prefix of a name", [
+        sh(CHECK, NATIVE), ("Axioms.lean", "#print axioms @Name@.b\n", "#print axioms @Name@.b2\n")],
+     ["E-axioms-native"], "--native Bad.b names no theorem"),
+    ("the output never passed to the shared check", [sh(CHECK, "")], ["E-axioms-step"], "never passes"),
+    ("the shared check only in a comment", [sh(CHECK, "# " + CHECK)], ["E-axioms-step"], "never passes"),
+    ("another subcommand of the shared script", [sh(CHECK, "python3 -I ../../scripts/check-axioms.py self-test\n")],
+     ["E-axioms-step"], "never passes"),
+    ("the reports checked with grep, not the shared check", [sh(CHECK, OWN)], ["E-axioms-own"],
+     "its own grep or sed"),
+    ("only a sorryAx grep", [sh(CHECK, OWN.split("\n")[0] + "\n")], ["E-axioms-own"], "its own grep or sed"),
+    ("Axioms.lean never run", [sh(RUN, "")], ["E-axioms-unused"], None),
+    ("no Axioms.lean", [("Axioms.lean", None, None), sh(RUN, "")], ["W-axioms"], None),
+    ("no native_decide check", [sh(NODECIDE, "")], ["W-nodecide"], None),
+    ("no native_decide check with --native", [sh(NODECIDE, ""), sh(CHECK, NATIVE)], [], None),
+    ("ofReduceBool for every theorem", [
+        sh("check --count 2", "check --allowed propext,Classical.choice,Quot.sound,Lean.ofReduceBool --count 2")],
+     ["E-axioms-reduce"], "--allowed has Lean.ofReduceBool"),
+    # Files and tools.
+    ("no teeth", [sh('python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json c a b\n', "")],
+     ["E-claims-teeth"], None),
+    ("tested-claims.txt not named", [
+        sh('python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json\n', ""),
+        sh('python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json c a b\n', "")],
+     ["E-file-unused"], "tested-claims.txt"),
+    *[(f"{file} not named", [(file, None, "x\n")], ["E-file-unused"], file)
+      for file in ("cost.json", "check_vectors.py", "vectors_cpu.rs", "generate-crate.sh", "mutants.py")],
+    ("naga not looked for", [sh(SELF, ""), sh(RUST, "")], ["W-tools"], "runs naga"),
+    ("rustc not looked for", [sh(SELF, ""), sh(WGSL, "naga out/x.wgsl\n"),
+                              sh("for tool in lake python3; do", "for tool in lake naga; do")],
+     ["W-tools"], "runs rustc"),
+    ("rustc run directly", [sh(SELF, ""), sh(RUST, "rustc --edition=2021 x.rs\n"),
+                            sh("for tool in lake python3; do", "for tool in lake naga; do")],
+     ["W-tools"], "runs rustc"),
+    ("cargo not looked for", [sh(RUST, RUST + "cargo test --locked\n")], ["W-tools"], "runs cargo"),
+    ("tools in the loop", [sh(SELF, ""), sh(RUST, RUST + "cargo test\n"),
+                           sh("for tool in lake python3; do", "for tool in lake rustc naga cargo; do")],
+     [], None),
+    ("naga without naga-cli", [("ci.json", "{}", '{"tools": []}')], ["E-ci-tools"], "naga-cli"),
+    ("naga-cli without naga", [sh(SELF, ""), sh(WGSL, ""),
+                               sh("for tool in lake python3; do", "for tool in lake rustc; do")],
+     ["W-ci-tools"], None),
+    ("rustc recorded but not pinned", [sh(RUST, RUST + 'python3 "$tc" set "$rec" rustc "$(rustc --version)"\n')],
+     ["E-ci-tools"], "rust-toolchain"),
+    ("rustc recorded and pinned", [sh(RUST, RUST + 'python3 "$tc" set "$rec" rustc "$(rustc --version)"\n'),
+                                   ("ci.json", "{}", '{"tools": ["naga-cli", "rust-toolchain"]}')], [], None),
+    # Lake and ci.json.
+    ("a required experiment not in ci.json", [("lakefile.toml", LIB, REQUIRE % ("good", '"../good"') + LIB)],
+     ["E-ci-deps"], "omits"),
+    ("a dependency in ci.json not required", [("ci.json", "{}", '{"lake-dependencies": ["good"]}')],
+     ["E-ci-deps"], "not required by the lakefile: good"),
+    ("a transitive dependency not in ci.json", [
+        ("lakefile.toml", LIB, REQUIRE % ("mid", '"../mid"') + LIB),
+        ("ci.json", "{}", '{"lake-dependencies": ["mid"]}')], ["W-ci-deps"], "good"),
+    ("a transitive dependency in ci.json", [
+        ("lakefile.toml", LIB, REQUIRE % ("mid", '"../mid"') + LIB),
+        ("ci.json", "{}", '{"lake-dependencies": ["mid", "good"]}')], [], None),
+    ("another package name", [("lakefile.toml", 'name = "@name@"', 'name = "bad_name"')],
+     ["W-lake-name"], "`bad_name`"),
+    ("an executable outside defaultTargets", [("lakefile.toml", '["@Name@", "generate"]', '["@Name@"]')],
+     ["W-lake-default"], "`generate`"),
+    ("mathlib at another revision", [("lakefile.toml", LIB, MATHLIB % "v4.0.0"), sh(BUILD, CACHE),
+                                     ("ci.json", "{}", '{"timeout-minutes": 60}')], ["E-mathlib-rev"], None),
+    ("mathlib without its cache", [("lakefile.toml", LIB, MATHLIB % "v4.19.0"),
+                                   ("ci.json", "{}", '{"timeout-minutes": 60}')], ["W-mathlib-cache"], None),
+    ("mathlib with the cache of ci.json", [
+        ("lakefile.toml", LIB, MATHLIB % "v4.19.0"),
+        ("ci.json", "{}", '{"timeout-minutes": 60, "tools": ["naga-cli", "mathlib-cache"]}')], [], None),
+    ("mathlib with a short timeout", [("lakefile.toml", LIB, MATHLIB % "v4.19.0"), sh(BUILD, CACHE)],
+     ["W-timeout"], "15 minutes"),
+    ("no lakefile.toml", [("lakefile.toml", None, None)], ["W-lakefile"], None),
+    ("another toolchain", [("lean-toolchain", "v4.19.0", "v4.18.0")], ["E-toolchain"], "v4.18.0"),
+    ("no lean-toolchain", [("lean-toolchain", None, None)], ["E-toolchain"], "no lean-toolchain"),
+    ("no lake-manifest.json", [("lake-manifest.json", None, None)], ["E-manifest"], None),
+    ("another revision in the manifest", [("lake-manifest.json", "aaa", "bbb")], ["E-manifest-rev"], "bbb"),
+    ("README without a section", [("README.md", "## Running", "## Notes")], ["W-readme"], "## Running"),
+    ("no README", [("README.md", None, None)], ["W-readme"], "no README.md"),
+]
+# (label, the path under the repository, its content, a text of the error).
+ERRORS = [
+    ("ci.json that is not JSON", "experiments/good/ci.json", "{", "experiments/good/ci.json: not valid JSON"),
+    ("ci.json that is a list", "experiments/good/ci.json", "[]", "ci.json: the top level must be a JSON object"),
+    ("ci.json with tools that are no list", "experiments/good/ci.json", '{"tools": 1}', "must be lists"),
+    ("units.json without units", "governance/units.json", "{}", "governance/units.json: \"units\" must be"),
+    ("check.sh that is not UTF-8", "experiments/good/check.sh", b"\xff\xfe", "check.sh: cannot be read"),
+    ("lakefile.toml that is not TOML", "experiments/good/lakefile.toml", "name = ", "lakefile.toml: not a"),
+    ("lake-manifest.json with other packages", "experiments/good/lake-manifest.json",
+     '{"packages": 1}', '"packages" must be a list'),
+]
+
+
+def build(repo, bad_edits, units=("good", "mid", "bad")):
+    """A repository of the experiments good, mid (which requires good) and bad (edited)."""
+    (repo / "governance").mkdir(parents=True)
+    (repo / "lean-toolchain").write_text("leanprover/lean4:v4.19.0\n")
+    (repo / "governance" / "units.json").write_text(json.dumps(
+        {"units": [{"unit": f"{u}/package", "experiment": u} for u in units]}))
+    mid = [("lakefile.toml", LIB, REQUIRE % ("good", '"../good"') + LIB),
+           ("ci.json", "{}", '{"lake-dependencies": ["good"]}')]
+    for name, edits in (("good", []), ("mid", mid), ("bad", bad_edits)):
+        files = dict(BASE_FILES)
+        for file, old, new in edits:
+            if old is None:
+                files[file] = new
+            elif files[file].count(old) != 1:
+                raise RuntimeError(f"the edit of {file} does not apply once: {old!r}")
+            else:
+                files[file] = files[file].replace(old, new)
+        d = repo / "experiments" / name
+        d.mkdir(parents=True)
+        for file, content in files.items():
+            if content is not None:
+                (d / file).write_text(content.replace("@name@", name).replace("@Name@", name.capitalize()))
+
+
+class Sink:
+    def __init__(self):
+        self.text = ""
+
+    def write(self, text):
+        self.text += text
+
+
+def self_test():
+    failures = []
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for index, (label, edits, codes, text) in enumerate(CASES):
+            repo = tmp / f"case-{index}"
+            build(repo, edits)
+            _, findings, intended = lint(repo, {})
+            got = sorted((code, name) for code, name, _ in findings)
+            if got != sorted((code, "bad") for code in codes) or intended:
+                failures.append(f"{label}: the findings are {findings}, the case names {codes}")
+            elif text is not None and not any(text in message for _, _, message in findings):
+                failures.append(f"{label}: no message contains {text!r}: {findings}")
+
+        # ALLOWED: an entry moves its finding to the intended ones with the reason, and an
+        # entry that matches nothing is reported, also for an experiment that is gone.
+        repo = tmp / "allowed"
+        build(repo, [sh(NODECIDE, ""), sh("set -euo pipefail\n", ""), ("README.md", None, None)],
+              units=("good", "gone"))
+        allowed = {("W-readme", "bad"): "the reason", ("W-nodecide", "bad"): "the reason",
+                   ("W-block", "good"): "stale",
+                   ("W-mem", "gone"): "stale"}
+        rows, findings, intended = lint(repo, allowed)
+        want = [("E-unit", "gone"), ("W-block", "bad"), ("X-stale", "gone"), ("X-stale", "good")]
+        if [(code, name) for code, name, _ in findings] != want:
+            failures.append(f"ALLOWED: the findings are {findings}, expected {want} in this order")
+        if [(c, n) for c, n, _ in intended] != [("W-nodecide", "bad"), ("W-readme", "bad")] or not all(
+                m.endswith("[the reason]") for _, _, m in intended):
+            failures.append(f"ALLOWED: the intended findings are {intended}")
+        report = render(rows, findings, intended)
+        listed = [line.split(":")[0] for line in report.splitlines() if re.match(r"^[EWX]-", line)]
+        if listed != ["E-unit gone", "W-block bad", "X-stale gone", "X-stale good", "W-nodecide bad",
+                      "W-readme bad"]:
+            failures.append(f"ALLOWED: the report lists {listed}")
+        for text in ("experiments with a check.sh: 3", "strict 2/3", "nodecide 2/3", HOW_TO_ALLOW,
+                     "findings: 4 (1 inconsistencies (E), 1 blocks or conventions that other "
+                     "experiments have (W), 2 stale entries of ALLOWED (X)); intended: 2",
+                     "bad  . x x x x x x x x x . . x x x . . x x x . x x . . . . . x  2/2   4G     base"):
+            if text not in report:
+                failures.append(f"ALLOWED: the report does not contain {text!r}")
+
+        # The command line: exit codes, --strict, and one line per unreadable input.
+        out, err = Sink(), Sink()
+        for args, code in (([], 0), (["--strict"], 1), (["--bogus"], 2), (["a", "b"], 2)):
+            got = run(["lint", *args, str(repo)], allowed, out, err)
+            if got != code:
+                failures.append(f"arguments {args}: exit code {got}, expected {code}")
+        clean = tmp / "case-0"
+        if run(["lint", "--strict", str(clean)], {}, out, err) != 0:
+            failures.append("--strict fails on a repository without findings")
+        build(tmp / "warn", [sh(NODECIDE, "")])
+        if run(["lint", "--strict", str(tmp / "warn")], {("W-none", "bad"): "stale"}, out, err) != 0:
+            failures.append("--strict fails on W and X findings")
+        (tmp / "empty" / "experiments").mkdir(parents=True)
+        for index, (label, path, content, text) in enumerate(
+                ERRORS + [("no experiment", None, None, "no experiments/*/check.sh found")]):
+            repo = tmp / f"error-{index}" if path else tmp / "empty"
+            if path:
+                build(repo, [])
+                (repo / path).write_bytes(content if isinstance(content, bytes) else content.encode())
+            out, err = Sink(), Sink()
+            try:
+                code = run(["lint", str(repo)], {}, out, err)
+            except Exception as error:  # A traceback is what this case forbids.
+                failures.append(f"{label}: {type(error).__name__}: {error}")
+                continue
+            lines = err.text.splitlines()
+            if code != 1 or out.text or len(lines) != 1 or not lines[0].startswith("error: ") \
+                    or text not in lines[0]:
+                failures.append(f"{label}: exit code {code}, stderr {err.text!r}, stdout {out.text!r}")
+    for failure in failures:
+        print(f"FAILED: {failure}", file=sys.stderr)
+    if failures:
+        return 1
+    print(f"lint-experiments self-test: ok ({len(CASES)} cases, {len(ERRORS) + 1} errors)")
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        sys.exit(self_test())
+    sys.exit(run(sys.argv, ALLOWED))

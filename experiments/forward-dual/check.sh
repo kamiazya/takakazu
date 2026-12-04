@@ -114,21 +114,8 @@ fi
 step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_mathlib_kib" && lake env lean Axioms.lean)
 echo "$axioms"
-if echo "$axioms" | grep -q sorryAx; then
-  echo "a theorem depends on sorryAx" >&2
-  exit 1
-fi
-allowed='propext|Classical.choice|Quot.sound'
-unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
-if [ -n "$unexpected" ]; then
-  echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
-  exit 1
-fi
-reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 25 ]; then
-  echo "expected axiom reports for 25 theorems, got $reports" >&2
-  exit 1
-fi
+# No proof here may trust the compiler (Lean.ofReduceBool).
+python3 -I ../../scripts/check-axioms.py check --count 25 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/forward_dual.rs
