@@ -90,8 +90,9 @@ A program with an `f32` result (`F32Program`) has typed parameters (`Ty`: `u32` 
 result expression (`FExpr`): an `f32` variable, a decimal literal `m / 10 ^ e`, `a + b`,
 `a - b`, `a * b`, `a / b`, the square root `√a`, the integer part `trunc a` (truncated toward
 zero), the conversion of a `u32` expression to `f32`, `x ^ n`, an `f32` variable `x` raised to
-a constant natural number `n`, or the `f32` value whose bit pattern is a word `w` (`FWord`):
-an `f32` variable converted to `u32` (truncated toward zero), shifted left by constants. An
+a constant natural number `n`, the `f32` value whose bit pattern is a word `w` (`FWord`):
+an `f32` variable converted to `u32` (truncated toward zero), shifted left by constants, or
+`selectLt a b t f`, which is `t` if `a < b` and `f` otherwise (see Comparison below). An
 `f32` variable is an `f32` parameter or a declaration. A declaration `(n, e)` binds `n`,
 immutably, to the value of `e`, which reads the `u32` variables after the statements, the
 `f32` parameters and the earlier declarations. The semantics evaluates each declaration once
@@ -106,6 +107,26 @@ IEEE 754 binary32 with round-to-nearest-even on bit patterns, where every operat
 every literal is rounded once. Not ℝ: a theorem about `F32Program.eval` is about binary32
 results, including rounding, overflow to infinity, NaN and signed zeros.
 `F32Program.checked` is the check before lowering (see there).
+
+## Comparison
+
+The one `f32` comparison is `a < b`, and its one use is the choice `selectLt a b t f` of one of
+two `f32` values, which evaluates all four operands, as the `u32` `select` does. Over every
+binary32 interface it is `Binary32Ops.lt`; in `Binary32.rne` it is IEEE 754 compareQuietLess
+(`Binary32.lt`): false when either operand is a NaN (`Binary32.lt_of_isNaN_left`,
+`Binary32.lt_of_isNaN_right`), false on two zeros of either sign (`Binary32.lt_zero_zero`), and
+otherwise the order of the values, with `-∞` below and `+∞` above every finite value
+(`Binary32.neg_inf_lt_of_isFinite`, `Binary32.lt_inf_of_isFinite`). The chosen value is returned
+unchanged, NaN, infinity or signed zero, so nothing is rounded. `a ≤ b`, `a > b` and `a ≥ b`
+are written by exchanging the operands or the two values; this changes the result only where
+an operand is a NaN, which `<` keeps apart from every other value. `min`, `max` and `clamp` are
+not primitives: they are `selectLt` (`FExpr.min`, `FExpr.max`, `FExpr.clamp`, whose values are
+`FExpr.min_evalWith`, `FExpr.max_evalWith`, `FExpr.clamp_evalWith`), with `min` and `max` as
+WGSL defines them through `<`, and both lowerings print that comparison and choice, not a
+built-in function of the target. The built-ins differ from each other and from these on a
+NaN, on two zeros of different signs and, for WGSL's `clamp`, when `lo > hi` (see
+`FExpr.min`); printing the comparison keeps the result the model's, within the scope that the
+target semantics state for `<` (`Evidentc/Target/Rust.lean`, `Evidentc/Target/Wgsl.lean`).
 
 ## Powers
 
@@ -1258,6 +1279,12 @@ inductive FExpr where
   /-- The `f32` value whose bit pattern is the word `w` (`Binary32.ofBits` in
   `Binary32.rne`: no value unless the pattern is a normal number). -/
   | ofBits (w : FWord)
+  /-- `t` if `a < b`, otherwise `f` (`Binary32Ops.lt`; in `Binary32.rne`, `Binary32.lt`, IEEE 754
+  compareQuietLess: false when `a` or `b` is a NaN, and false on two zeros of either sign). All
+  four operands are evaluated, and the value is one of `t` and `f`, unchanged: nothing is
+  rounded. `min`, `max` and `clamp` are written with it (`FExpr.min`, `FExpr.max`,
+  `FExpr.clamp`). -/
+  | selectLt (a b t f : FExpr)
   deriving Repr, DecidableEq
 
 structure F32Program where
@@ -1288,6 +1315,32 @@ theorem FExpr.powTree_five (x : String) :
     FExpr.powTree x 5 = .mul (.mul (.mul (.var x) (.var x)) (.mul (.var x) (.var x))) (.var x) :=
   rfl
 
+/-- `min a b`: `b` if `b < a`, otherwise `a`, a `selectLt` (`FExpr.min_evalWith`). It is the
+definition of `min(a, b)` in WGSL (W3C Candidate Recommendation Draft, 28 November 2026,
+§ 17.5.42) with `<` read as `Binary32Ops.lt`. In `Binary32.rne` it is `a` when either operand is
+a NaN (`Binary32.lt_of_isNaN_left`, `Binary32.lt_of_isNaN_right`) and on two zeros, whose signs
+it keeps (`Binary32.lt_zero_zero`: `min (-0) (+0)` is `-0`, `min (+0) (-0)` is `+0`). This is
+neither IEEE 754 minimum nor minimumNumber, and not Rust's `f32::min`, which returns the operand
+that is not a NaN: both lowerings print the comparison and the choice, `if b < a { b } else { a }`
+and `select(a, b, b < a)`, never a built-in `min`. `a` and `b` are each printed twice, so an
+operand that is not a variable or a literal is better bound by a declaration first. -/
+def FExpr.min (a b : FExpr) : FExpr := .selectLt b a b a
+
+/-- `max a b`: `b` if `a < b`, otherwise `a`, a `selectLt` (`FExpr.max_evalWith`); the definition
+of `max(a, b)` in WGSL (§ 17.5.41) with `<` read as `Binary32Ops.lt`. As for `FExpr.min`, in
+`Binary32.rne` it is `a` when either operand is a NaN and on two zeros, and it is printed as the
+comparison and the choice. -/
+def FExpr.max (a b : FExpr) : FExpr := .selectLt a b b a
+
+/-- `clamp x lo hi`: `hi` if `hi < x`, otherwise `lo` if `x < lo`, otherwise `x`
+(`FExpr.clamp_evalWith`). In `Binary32.rne` this is `min (max x lo) hi` unless `hi < lo`
+(`FExpr.clamp_eval_min_max`), which is one of the two values that WGSL allows its `clamp` on
+floating-point types (§ 17.5.10: `min(max(e, low), high)` or the median of the three values);
+Rust's `f32::clamp` panics when `lo > hi` and computes the same value otherwise. A NaN `x` gives
+`x`, and a NaN bound is never chosen. `x` is printed three times and `lo` and `hi` twice, so an
+operand that is not a variable or a literal is better bound by a declaration first. -/
+def FExpr.clamp (x lo hi : FExpr) : FExpr := .selectLt hi x hi (FExpr.max x lo)
+
 section F32
 
 variable {F : Type} (ops : Binary32Ops F)
@@ -1312,6 +1365,12 @@ def FExpr.evalWith (env : Env) (fenv : List (String × F)) : FExpr → Option F
   | .sqrt a => do pure (ops.sqrt (← a.evalWith env fenv))
   | .trunc a => do pure (ops.trunc (← a.evalWith env fenv))
   | .ofBits w => do ops.ofBits (← w.evalWith ops fenv)
+  | .selectLt a b t f => do
+    let x ← a.evalWith env fenv
+    let y ← b.evalWith env fenv
+    let vt ← t.evalWith env fenv
+    let vf ← f.evalWith env fenv
+    pure (if ops.lt x y then vt else vf)
 
 /-- The environments at the start of the body: each `u32` parameter bound, immutably, to
 its argument (`.inl`), and each `f32` parameter to its argument (`.inr`). An argument of
@@ -1362,12 +1421,65 @@ theorem FExpr.pow_four_evalWith (env : Env) (fenv : List (String × F)) (x : Str
   simp only [FExpr.evalWith]
   cases fenv.lookup x <;> rfl
 
+/-- `min a b` over every binary32 interface: `b` if `b < a`, otherwise `a`. -/
+theorem FExpr.min_evalWith (env : Env) (fenv : List (String × F)) (a b : FExpr) :
+    (FExpr.min a b).evalWith ops env fenv = (do
+      let x ← a.evalWith ops env fenv
+      let y ← b.evalWith ops env fenv
+      pure (if ops.lt y x then y else x)) := by
+  simp only [FExpr.min, FExpr.evalWith]
+  cases a.evalWith ops env fenv <;> cases b.evalWith ops env fenv <;> rfl
+
+/-- `max a b` over every binary32 interface: `b` if `a < b`, otherwise `a`. -/
+theorem FExpr.max_evalWith (env : Env) (fenv : List (String × F)) (a b : FExpr) :
+    (FExpr.max a b).evalWith ops env fenv = (do
+      let x ← a.evalWith ops env fenv
+      let y ← b.evalWith ops env fenv
+      pure (if ops.lt x y then y else x)) := by
+  simp only [FExpr.max, FExpr.evalWith]
+  cases a.evalWith ops env fenv <;> cases b.evalWith ops env fenv <;> rfl
+
+/-- `clamp x lo hi` over every binary32 interface: `hi` if `hi < x`, otherwise `lo` if `x < lo`,
+otherwise `x`. -/
+theorem FExpr.clamp_evalWith (env : Env) (fenv : List (String × F)) (x lo hi : FExpr) :
+    (FExpr.clamp x lo hi).evalWith ops env fenv = (do
+      let v ← x.evalWith ops env fenv
+      let l ← lo.evalWith ops env fenv
+      let h ← hi.evalWith ops env fenv
+      pure (if ops.lt h v then h else if ops.lt v l then l else v)) := by
+  simp only [FExpr.clamp, FExpr.max, FExpr.evalWith]
+  cases x.evalWith ops env fenv <;> cases lo.evalWith ops env fenv <;>
+    cases hi.evalWith ops env fenv <;> rfl
+
 end F32
 
 /-- The value the program returns on `args` (`u32` arguments and `f32` bit patterns), in
 IEEE 754 binary32 with round-to-nearest-even (`Binary32.rne`). -/
 def F32Program.eval (p : F32Program) (args : List (BitVec 32 ⊕ BitVec 32)) : Option (BitVec 32) :=
   p.evalWith Binary32.rne args
+
+/-- In `Binary32.rne`, `clamp x lo hi` is `min (max x lo) hi` whenever `hi < lo` is false (for
+`lo ≤ hi`, and when a bound is a NaN), by the transitivity of `<` (`Binary32.lt_trans`). -/
+theorem FExpr.clamp_eval_min_max (env : Env) (fenv : List (String × BitVec 32)) (x lo hi : FExpr)
+    (h : ∀ l u, lo.evalWith Binary32.rne env fenv = some l → hi.evalWith Binary32.rne env fenv = some u →
+      Binary32.lt u l = false) :
+    (FExpr.clamp x lo hi).evalWith Binary32.rne env fenv =
+      (FExpr.min (FExpr.max x lo) hi).evalWith Binary32.rne env fenv := by
+  simp only [FExpr.clamp, FExpr.min, FExpr.max, FExpr.evalWith]
+  cases hx : x.evalWith Binary32.rne env fenv <;> cases hl : lo.evalWith Binary32.rne env fenv <;>
+    cases hh : hi.evalWith Binary32.rne env fenv <;> try rfl
+  next v l u =>
+  have hul := h l u hl hh
+  show some _ = some _
+  congr 1
+  show (if Binary32.lt u v then u else if Binary32.lt v l then l else v) =
+    (if Binary32.lt u (if Binary32.lt v l then l else v) then u
+      else if Binary32.lt v l then l else v)
+  by_cases hvl : Binary32.lt v l = true
+  · by_cases huv : Binary32.lt u v = true
+    · simp [hvl, huv, Binary32.lt_trans huv hvl] at hul ⊢
+    · simp [hvl, huv, hul]
+  · simp [hvl]
 
 /-- The expression reads a variable: an `f32` parameter, or a `u32` variable in a
 conversion. -/
@@ -1379,6 +1491,7 @@ def FExpr.hasVar : FExpr → Bool
   | .pow _ n => n != 0
   | .sqrt a | .trunc a => a.hasVar
   | .ofBits _ => true
+  | .selectLt _ _ t f => t.hasVar || f.hasVar
 
 /-- Every shift amount is below `32`: Rust rejects a constant shift of a `u32` by `32` or
 more (the deny-by-default lint `arithmetic_overflow`), and WGSL a const-expression shift
@@ -1391,7 +1504,8 @@ def FWord.checked : FWord → Bool
 /-- Every literal is `Binary32.literalOk`; every `+`, `-`, `*` and `/` has an operand that
 reads a variable; the operand of every conversion reads a variable and is
 `Expr.checked`; the operand of every square root and truncation reads a variable; every word
-is `FWord.checked`; the exponent of every power is between 2 and 16.
+is `FWord.checked`; the exponent of every power is between 2 and 16; an operand of the
+comparison of every `selectLt` reads a variable.
 
 The literal bound keeps every literal finite in every rounding direction and within the
 20 significant digits that WGSL keeps. The rule on operands keeps every `f32` operation and
@@ -1401,7 +1515,11 @@ shader-creation error (`sqrt` of a literal would be one too, and Rust rejects a 
 a literal of ambiguous float type); it also keeps the operand of a conversion from being an integer
 literal, whose type Rust infers as `i32`. The tree of a power with `n ≥ 1` reads `x` at each
 leaf, so each of its products reads a variable too; `x ^ 0` and `x ^ 1` are written `1.0`
-and `x` instead, and the bound 16 bounds the printed tree, which has `n` leaves. -/
+and `x` instead, and the bound 16 bounds the printed tree, which has `n` leaves. The rule on
+comparisons keeps every comparison out of WGSL's const-expressions too, where it would compare
+`AbstractFloat` values, and gives the literal it compares the type `f32` in Rust, where a
+comparison of two literals would default to `f64`. A `selectLt` reads a variable (`hasVar`)
+when one of its two values does, which in Rust is what gives it the type `f32` by itself. -/
 def FExpr.checked : FExpr → Bool
   | .var _ => true
   | .lit m e => Binary32.literalOk m e
@@ -1410,6 +1528,7 @@ def FExpr.checked : FExpr → Bool
   | .pow _ n => decide (2 ≤ n) && decide (n ≤ 16)
   | .sqrt a | .trunc a => a.hasVar && a.checked
   | .ofBits w => w.checked
+  | .selectLt a b t f => (a.hasVar || b.hasVar) && a.checked && b.checked && t.checked && f.checked
 
 /-- The names of the `f32` parameters. -/
 def F32Program.f32Params (p : F32Program) : List String :=
@@ -1454,6 +1573,7 @@ def FExpr.within (us fs : List String) : FExpr → Bool
   | .ofU32 a => a.within us
   | .sqrt a | .trunc a => a.within us fs
   | .ofBits w => w.within fs
+  | .selectLt a b t f => a.within us fs && b.within us fs && t.within us fs && f.within us fs
 
 /-- Every `f32` declaration reads only names in scope, the `u32` variables `us`, the `f32`
 variables `fs` and the earlier declarations, and so does the result `r`. -/
@@ -1474,6 +1594,7 @@ def FExpr.reads (n : String) : FExpr → Bool
   | .pow m k => m == n && k != 0
   | .sqrt a | .trunc a => a.reads n
   | .ofBits w => w.reads n
+  | .selectLt a b t f => a.reads n || b.reads n || t.reads n || f.reads n
 
 /-- Every declaration of `ds` is read by a later declaration or by the result `r`. -/
 def declsRead (r : FExpr) : List (String × FExpr) → Bool
@@ -1490,6 +1611,7 @@ def FExpr.readsU32 (n : String) : FExpr → Bool
   | .ofU32 a => a.reads n
   | .add a b | .sub a b | .mul a b | .div a b => a.readsU32 n || b.readsU32 n
   | .sqrt a | .trunc a => a.readsU32 n
+  | .selectLt a b t f => a.readsU32 n || b.readsU32 n || t.readsU32 n || f.readsU32 n
 
 /-- Every declaration and assignment of the `u32` statements writes a value that may be read,
 by a later statement, an `f32` declaration or the result (`Ir.valuesRead`). -/
@@ -1556,7 +1678,8 @@ theorem F32Program.checked_result {p : F32Program} (h : p.checked = true) :
 def F32Program.uncheckedMessage : String :=
   Program.uncheckedMessage ++ ", or an f32 literal has more than 20 digits or exceeds the " ++
   "largest finite f32, or an f32 +, -, *, / has no variable in either operand, or a " ++
-  "conversion to f32, a square root or a truncation has no variable, or a word shifts by 32 or " ++
+  "conversion to f32, a square root or a truncation has no variable, or an f32 comparison has " ++
+  "no variable in either operand, or a word shifts by 32 or " ++
   "more, or the exponent of a power is not between 2 and 16, " ++
   "or a statement names an f32 parameter, or an f32 " ++
   "declaration names a parameter, a u32 statement or another f32 declaration, or an f32 " ++
@@ -1640,6 +1763,37 @@ def F32Program.uncheckedMessage : String :=
 -- A declaration read only by a word is read.
 #guard (F32Program.mk [("w", .f32)] [] [("t", .mul (.var "w") (.lit 2 0))]
   (.ofBits (.shl (.ofF32 "t") 23))).checked
+-- Comparison and choice (`selectLt`): `t` if `a < b`, otherwise `f`; false on a NaN and on two
+-- zeros. `w` is 0.5 (0x3F000000), -0 (0x80000000), a NaN (0x7FC00000) or -∞ (0xFF800000).
+#guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.var "w") (.lit 0 0) (.lit 1 0) (.var "w"))).eval
+  [.inr 0x3F000000] = some 0x3F000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.var "w") (.lit 0 0) (.lit 1 0) (.var "w"))).eval
+  [.inr 0x80000000] = some 0x80000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.var "w") (.lit 0 0) (.lit 1 0) (.var "w"))).eval
+  [.inr 0x7FC00000] = some 0x7FC00000
+#guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.var "w") (.lit 0 0) (.lit 1 0) (.var "w"))).eval
+  [.inr 0xFF800000] = some 0x3F800000
+#guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.var "w") (.lit 5 1) (.lit 0 0) (.lit 1 0))).checked
+#guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.lit 0 0) (.lit 5 1) (.var "w") (.var "w"))).checked =
+  false
+#guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.var "w") (.lit 0 0) (.lit 1 0) (.var "v"))).checked =
+  false
+-- `min`, `max` and `clamp` keep the first operand on a NaN and the sign of a zero: `min w 0` is
+-- `w` for `w = -0` and a NaN; `max 0 w` is `+0` for `w = -0`; `clamp w 0 1` is the NaN for a NaN,
+-- `1` for `+∞`, `+0` for `-∞`, and `w` for `-0`.
+#guard (F32Program.mk [("w", .f32)] [] [] (.min (.var "w") (.lit 0 0))).eval [.inr 0x80000000] =
+  some 0x80000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.min (.var "w") (.lit 0 0))).eval [.inr 0x7FC00000] =
+  some 0x7FC00000
+#guard (F32Program.mk [("w", .f32)] [] [] (.min (.lit 0 0) (.var "w"))).eval [.inr 0x7FC00000] =
+  some 0x00000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.max (.lit 0 0) (.var "w"))).eval [.inr 0x80000000] =
+  some 0x00000000
+#guard [(0x7FC00000, 0x7FC00000), (0x7F800000, 0x3F800000), (0xFF800000, 0x00000000),
+  (0x80000000, 0x80000000), (0x3F000000, 0x3F000000), (0x40000000, 0x3F800000)].all fun (w, r) =>
+  (F32Program.mk [("w", .f32)] [] [] (.clamp (.var "w") (.lit 0 0) (.lit 1 0))).eval [.inr w] = some r
+#guard (F32Program.mk [("w", .f32)] [] [] (.clamp (.var "w") (.lit 0 0) (.lit 1 0))).checked
+
 -- Powers: the tree of `powSq`.
 #guard powSq (fun a b => s!"({a} * {b})") "1" "x" 4 = "((x * x) * (x * x))"
 #guard powSq (fun a b => s!"({a} * {b})") "1" "x" 5 = "(((x * x) * (x * x)) * x)"

@@ -1,0 +1,15 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	has the bits of the Python implementation on {check_vectors.py.count} inputs
+reference_matches_python	{check_vectors.py.nan} NaN results, compared as NaN, and {check_vectors.py.negzero} results -0
+cpu_matches_reference	with rustc {rustc} on {host}
+cpu_matches_reference	on the {vectors_cpu.rs.count} vector inputs
+cpu_exhaustive	with rustc {rustc} on {host}
+cpu_exhaustive	on every one of the {vectors_cpu.rs.exhaustive.patterns} f32 bit patterns ({vectors_cpu.rs.exhaustive.differ} differ
+negative_controls	with rustc {rustc} on {host}
+negative_controls	differs on {mutant.min_swap} of the vector inputs
+negative_controls	on {mutant.max_swap} (the NaN inputs and -0, which give +0), and Rust's
+negative_controls	other operand, on {mutant.std_min_max} (

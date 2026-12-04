@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+# Run the checks of the posterize-f32 experiment.
+# Exit code 0 means every check passed. On the first failure, print which check failed
+# and exit with a nonzero code.
+#
+# Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
+# evident-std and the shared evidentc library each on its own (Lean core only; its #guard tests
+# compare Evidentc.Binary32.lt with the build machine's < on f32), the proofs (Lean core and
+# evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory), no
+# native_decide, the axioms of the theorems (none may trust Lean.ofReduceBool), code generation
+# (rust, wesl, vectors, manifest), the static cost of the emitted function against the committed
+# cost.json (scripts/cost-check.py, with its negative control), rustc on the emitted Rust and
+# naga on the emitted WESL (through the shared checker), the Lean vectors against a Python
+# implementation with exact rational arithmetic (and a changed vector that it must reject), the
+# requirement checker (the proven claims met; the GPU values, which are not tested, unmet), the
+# emitted Rust against the Lean vectors and against a specification on every f32 bit pattern,
+# and the negative controls: three mutants of the emitted Rust (min with its operands
+# exchanged, max with its operands exchanged, Rust's f32::max and f32::min in place of the
+# comparisons) must each be rejected by the vectors.
+# Last, tested claims: the manifest must state what these checks observe (tool versions,
+# counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
+# tested-claims.txt; a copy with a wrong count must fail that verification.
+#
+# Usage: bash experiments/posterize-f32/check.sh
+set -euo pipefail
+
+case "${1:-}" in
+  "") ;;
+  *) echo "usage: check.sh" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+if [ -d "$HOME/.elan/bin" ]; then
+  export PATH="$HOME/.elan/bin:$PATH"
+fi
+# Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
+# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
+# the reservation within the bound without limiting the threads.
+export MALLOC_ARENA_MAX=2
+
+current=""
+on_exit() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL: ${current:-setup} (exit code $status)" >&2
+  fi
+}
+trap on_exit EXIT
+
+step() {
+  current="$1"
+  echo "==> $1"
+}
+
+# rustc and naga are required too; the self-test of the shared checker, the first step,
+# fails with exit code 127 if either is missing.
+for tool in lake python3; do
+  command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
+done
+
+checker=../../scripts/check-generated.sh
+# What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+mkdir -p out
+rm -f "$rec"
+
+step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
+bash "$checker" self-test out/check-generated-self-test
+
+step "lake build of evident-std alone (std/, Lean core only)"
+(cd ../../std && lake build)
+
+# The memory bound of every Lean process (ulimit -v, in KiB).
+mem_kib=4194304
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
+# Its #guard tests include Evidentc.Binary32.lt against the build machine's < on f32.
+(cd ../.. && ulimit -v "$mem_kib" && lake build)
+
+step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
+(ulimit -v "$mem_kib" && lake build)
+
+step "no native_decide in the sources"
+# Every Lean file of the experiment, also a module directory or a Main.lean added later.
+if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
+  echo "native_decide is not allowed (the kernel must decide concrete statements)" >&2
+  exit 1
+fi
+
+step "axioms of the theorems"
+axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+echo "$axioms"
+# --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
+# compiler (Lean.ofReduceBool).
+python3 -I ../../scripts/check-axioms.py check --count 24 <<<"$axioms"
+
+step "code generation (rust, wesl, vectors, manifest)"
+lake exe generate rust > out/posterize_f32.rs
+lake exe generate wesl > out/posterize_f32.wesl
+lake exe generate vectors > out/vectors.txt
+lake exe generate manifest > out/manifest.json
+for f in out/posterize_f32.rs out/posterize_f32.wesl out/vectors.txt out/manifest.json; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+# max and min are printed as the comparison and the choice, not as built-in functions.
+grep -qF 'let m: f32 = if (x) < (0.) { 0. } else { x };' out/posterize_f32.rs \
+  || { echo "out/posterize_f32.rs does not print max(x, 0) as a comparison" >&2; exit 1; }
+grep -qF 'let c: f32 = if (1.) < (m) { 1. } else { m };' out/posterize_f32.rs \
+  || { echo "out/posterize_f32.rs does not print min(m, 1) as a comparison" >&2; exit 1; }
+grep -qF 'let m: f32 = select(x, 0., (x) < (0.));' out/posterize_f32.wesl \
+  || { echo "out/posterize_f32.wesl does not print max(x, 0) as select" >&2; exit 1; }
+grep -qF 'let c: f32 = select(m, 1., (1.) < (m));' out/posterize_f32.wesl \
+  || { echo "out/posterize_f32.wesl does not print min(m, 1) as select" >&2; exit 1; }
+if grep -nE '\.(min|max|clamp)\(|[^.a-z_](min|max|clamp)\(' out/posterize_f32.rs out/posterize_f32.wesl \
+    | grep -v ':[0-9]*: *//'; then
+  echo "the emitted code calls a built-in min, max or clamp" >&2
+  exit 1
+fi
+
+step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
+lake exe generate cost > out/cost.json
+python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json
+
+step "rustc compiles the emitted Rust (printed from the Rust AST; shared checker, full library build)"
+bash "$checker" rust out out/posterize_f32.rs
+python3 "$tc" set "$rec" rustc "$(rustc --version | cut -d' ' -f2)"
+python3 "$tc" set "$rec" host "$(uname -m) $(uname -s)"
+
+step "naga validates the emitted WESL as WGSL (printed from the WGSL AST; shared checker)"
+bash "$checker" wgsl out/posterize_f32.wesl
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
+
+step "Lean vectors against a Python implementation with exact rational arithmetic"
+python3 -I check_vectors.py out/vectors.txt | tee out/check_vectors.log
+python3 "$tc" grab "$rec" check_vectors.py.count out/check_vectors.log '^Lean vectors equal to the Python implementation: ([0-9]+) '
+python3 "$tc" grab "$rec" check_vectors.py.nan out/check_vectors.log '^Lean vectors equal to the Python implementation: [0-9]+ \(([0-9]+) NaN'
+python3 "$tc" grab "$rec" check_vectors.py.negzero out/check_vectors.log '^Lean vectors equal to the Python implementation: .*, ([0-9]+) -0\)$'
+# Teeth: the vectors with the result for x = -0 (a line "2147483648 2147483648") changed to +0
+# must be rejected.
+awk '$1 == 2147483648 { $2 = 0 } { print }' out/vectors.txt > out/vectors_teeth.txt
+cmp -s out/vectors.txt out/vectors_teeth.txt \
+  && { echo "the negative control did not change the vectors" >&2; exit 1; }
+if python3 -I check_vectors.py out/vectors_teeth.txt > out/check_vectors_teeth.log 2>&1; then
+  echo "check_vectors.py accepted a changed sign of zero" >&2
+  exit 1
+fi
+grep -q '^mismatch: x=0x80000000' out/check_vectors_teeth.log \
+  || { cat out/check_vectors_teeth.log >&2; echo "check_vectors.py failed for another reason" >&2; exit 1; }
+echo "check_vectors.py rejects +0 in place of -0"
+
+step "generate check: the proven claims are met; the GPU values, which are not tested, are not"
+lake exe generate check ir_value=proven,comparison_semantics=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven
+set +e
+lake exe generate check ir_value=proven,gpu_values=tested > out/check_unmet.log 2>&1
+rc=$?
+set -e
+cat out/check_unmet.log
+if [ "$rc" -ne 1 ] || ! grep -qF 'gpu_values: required tested, actual unknown' out/check_unmet.log \
+  || [ "$(grep -c '^  [a-z_0-9]*: required' out/check_unmet.log || true)" -ne 1 ]; then
+  echo "generate check did not report exactly gpu_values as unmet with exit code 1 (exit code $rc)" >&2
+  exit 1
+fi
+echo "generate check: gpu_values unmet (exit code 1), as expected"
+
+step "emitted Rust against the Lean vectors and against the specification on every bit pattern"
+rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern posterize_f32=out/libposterize_f32.rlib -o out/vectors_cpu
+./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
+python3 "$tc" grab "$rec" vectors_cpu.rs.count out/vectors_cpu.log '^reference vectors matched by the compiled posterize: ([0-9]+) of'
+python3 "$tc" grab-all "$rec" vectors_cpu.rs. out/vectors_cpu.log \
+  '^(?P<key>exhaustive): (?P<patterns>[0-9]+) bit patterns, (?P<differ>[0-9]+) differ from the f64 specification$'
+
+step "negative controls: three mutants of the emitted Rust are rejected by the vectors"
+# Each mutant replaces one printed line of out/posterize_f32.rs; it must compile (shared
+# checker) and must fail vectors_cpu on the vectors.
+mutant() {
+  local name="$1" old="$2" new="$3" dir="out/mutants/$1"
+  mkdir -p "$dir"
+  python3 -I - "$old" "$new" out/posterize_f32.rs "$dir/posterize_f32.rs" <<'PY'
+import sys
+old, new, src, dst = sys.argv[1:]
+text = open(src).read()
+if text.count(old) != 1:
+    sys.exit(f"the mutated text occurs {text.count(old)} times, not once: {old}")
+open(dst, "w").write(text.replace(old, new))
+PY
+  bash "$checker" rust "$dir" "$dir/posterize_f32.rs"
+  rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern posterize_f32="$dir/libposterize_f32.rlib" \
+    -o "$dir/vectors_cpu"
+  set +e
+  "./$dir/vectors_cpu" out/vectors.txt --vectors-only > "$dir/vectors_cpu.log" 2>&1
+  local rc=$?
+  set -e
+  cat "$dir/vectors_cpu.log"
+  if [ "$rc" -ne 1 ] || ! grep -q '^reference vectors mismatched: [0-9]* of ' "$dir/vectors_cpu.log"; then
+    echo "the vectors did not reject the mutant $name (exit code $rc)" >&2
+    exit 1
+  fi
+  python3 "$tc" grab "$rec" "mutant.$name" "$dir/vectors_cpu.log" '^reference vectors mismatched: ([0-9]+) of '
+}
+mutant min_swap 'if (1.) < (m) { 1. } else { m }' 'if (m) < (1.) { m } else { 1. }'
+mutant max_swap 'if (x) < (0.) { 0. } else { x }' 'if (0.) < (x) { x } else { 0. }'
+mutant std_min_max 'let m: f32 = if (x) < (0.) { 0. } else { x };
+    let c: f32 = if (1.) < (m) { 1. } else { m };' 'let m: f32 = x.max(0.);
+    let c: f32 = m.min(1.);'
+
+step "tested claims: the manifest states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
+# Teeth: the manifest with a wrong count of the vectors that vectors_cpu.rs matched must fail.
+n=$(sed -n 's/^reference vectors matched by the compiled posterize: \([0-9]*\) of.*/\1/p' out/vectors_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_reference \
+  "on the $n vector inputs" "on the $((n + 1)) vector inputs"
+
+current=""
+echo "All posterize-f32 checks passed."
