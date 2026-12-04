@@ -23,7 +23,10 @@ words (`BitVec 32`), compared as natural numbers.
   if the word is below `2^31` (`roundTrip_check_iff`), which is the precondition.
 
 `targets_hold` carries every one of these properties to the Rust and WGSL ASTs that the
-generator prints, through the checked lowerings of the evidentc library.
+generator prints, through the checked lowerings of the evidentc library, and
+`targets_roundTrip_iff` the exact domain of the round trip. The monotonicity needs the order of
+its test case: on `(2, 1, 0)`, with `a > c`, the saturating sum fails the relation
+(`satAdd_mono_needs_order`).
 -/
 
 namespace Metamorphic
@@ -166,6 +169,14 @@ theorem wrapAdd_mono_needs_pre :
   simp only [Spec.check, mono, wrapAdd_toNat]
   decide
 
+/-- **The order of the test case is needed.** The test case `(2, 1, 0)` has `a > c`, and the
+saturating sum fails the relation on it: `2 + 0 = 2` and `1 + 0 = 1`. -/
+theorem satAdd_mono_needs_order :
+    (mono always).pre (2, 1, 0) = false ∧ satAdd [2, 0] = some 2 ∧ satAdd [1, 0] = some 1 ∧
+      (mono always).check satAdd satAdd (2, 1, 0) = false := by
+  simp only [Spec.check, mono, satAdd_toNat]
+  decide
+
 /-- The precondition is not the weakest one: on `(2^32 - 1, 2^32 - 1, 1)` the follow-up sum
 overflows and the relation holds, both outputs being `0`. -/
 theorem wrapAdd_mono_pre_not_weakest :
@@ -251,6 +262,19 @@ theorem targets_hold :
     rustOf_eval _ _ hc.2.2.2.2.2.2.2.2.1, wgslOf_eval _ _ hc.2.2.2.2.2.2.2.2.1]
   exact ⟨⟨satAdd_comm, satAdd_comm⟩, ⟨wrapAdd_comm, wrapAdd_comm⟩, ⟨satAdd_mono, satAdd_mono⟩,
     ⟨wrapAdd_mono, wrapAdd_mono⟩, ⟨roundTrip_holds, roundTrip_holds⟩⟩
+
+/-- **The domain of the round trip of the emitted ASTs, exactly**: for the Rust ASTs and for
+the WGSL ASTs of the encoder and the decoder, decoding the encoded word gives the word back if
+and only if the word is below `2^31`. -/
+theorem targets_roundTrip_iff (x : W) :
+    (roundTrip.check (rustOf encodeName u32ToI32Saturating).eval
+        (rustOf decodeName i32ToU32Saturating).eval x = true ↔ x.toNat < 2 ^ 31) ∧
+    (roundTrip.check (wgslOf encodeName u32ToI32Saturating).eval
+        (wgslOf decodeName i32ToU32Saturating).eval x = true ↔ x.toNat < 2 ^ 31) := by
+  have hc := programs_checked
+  rw [rustOf_eval _ _ hc.2.2.2.2.2.2.2.1, wgslOf_eval _ _ hc.2.2.2.2.2.2.2.1,
+    rustOf_eval _ _ hc.2.2.2.2.2.2.2.2.1, wgslOf_eval _ _ hc.2.2.2.2.2.2.2.2.1]
+  exact ⟨roundTrip_check_iff x, roundTrip_check_iff x⟩
 
 /-- No `+` of the four WGSL ASTs is a const-expression. -/
 theorem wgsl_noConstArith : ∀ np ∈ u32Fns, (wgslOf np.1 np.2).noConstArith = true := by

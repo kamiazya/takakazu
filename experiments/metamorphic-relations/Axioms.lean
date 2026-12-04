@@ -9,6 +9,11 @@ import Metamorphic
 #print axioms Metamorphic.satAdd_mono
 #print axioms Metamorphic.wrapAdd_mono
 #print axioms Metamorphic.wrapAdd_mono_needs_pre
+#print axioms Metamorphic.satAdd_mono_needs_order
+#print axioms Metamorphic.targets_roundTrip_iff
+#print axioms Metamorphic.f32_targets_hold
+#print axioms Metamorphic.within_boundary
+#print axioms Metamorphic.within_off_grid
 #print axioms Metamorphic.wrapAdd_mono_pre_not_weakest
 #print axioms Metamorphic.roundTrip_check_iff
 #print axioms Metamorphic.roundTrip_holds

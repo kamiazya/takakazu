@@ -5,6 +5,7 @@
 // Usage: relations_cpu ROWS
 //        relations_cpu --counterexamples ROWS
 //        relations_cpu --outputs ROWS
+//        relations_cpu --boundary BOUNDARY
 //
 // Each line of ROWS is `name w1 w2 ...`: a specification and the words of a test case, each
 // `0x` and eight hexadecimal digits (an f32 is its bit pattern). The specifications, as in
@@ -33,6 +34,13 @@
 // nothing passes no test. With --counterexamples the precondition is not evaluated and every
 // row must violate its relation. With --outputs nothing is checked: the source output and the
 // follow-up output of every row are printed.
+//
+// Each line of BOUNDARY is `f32_add_sub_tolerance x y d verdict`: operands, a result d that is
+// given, not computed, and what the tolerance must say of it: `accept`, `reject`, or `off-grid`
+// for a result that is not a multiple of 2^-33 below 2^30, which this program reports as a
+// violation whatever the tolerance says. No compiled function runs; the rows pin the bound of
+// the tolerance as this program computes it (Lean theorems Metamorphic.within_boundary and
+// Metamorphic.within_off_grid).
 //
 // Exit code 0 if the run is as required, 1 otherwise, 2 on a usage or input error.
 use std::process::exit;
@@ -119,10 +127,62 @@ fn in_range(w: u32) -> bool {
 }
 
 fn within(x: u32, y: u32, d: u32) -> bool {
+    verdict(x, y, d) == "accept"
+}
+
+/// What the tolerance says of the result d on the operands x and y, both in the range.
+fn verdict(x: u32, y: u32, d: u32) -> &'static str {
     match (fixed(x), fixed(y), fixed(d)) {
-        (Some(fx), Some(fy), Some(fd)) => 2 * (fd - fx).abs() <= ulp(fx + fy) + ulp(fd),
-        _ => false,
+        (Some(fx), Some(fy), Some(fd)) => {
+            if 2 * (fd - fx).abs() <= ulp(fx + fy) + ulp(fd) {
+                "accept"
+            } else {
+                "reject"
+            }
+        }
+        _ => "off-grid",
     }
+}
+
+/// The mode --boundary: every line must have the verdict it states.
+fn boundary(path: &str, text: &str) -> ! {
+    let (mut rows, mut stated) = (0usize, 0usize);
+    for (i, line) in text.lines().enumerate() {
+        let n = i + 1;
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        let words: Vec<u32> = fields.iter().skip(1).take(3).filter_map(|x| word(x)).collect();
+        let ["f32_add_sub_tolerance", _, _, _, want] = fields[..] else {
+            eprintln!("line {n}: expected 'f32_add_sub_tolerance x y d verdict': {line}");
+            exit(2);
+        };
+        if words.len() != 3 || !["accept", "reject", "off-grid"].contains(&want) || !in_range(words[0]) || !in_range(words[1]) {
+            eprintln!("line {n}: expected three words, the operands in the range, and a verdict: {line}");
+            exit(2);
+        }
+        let got = verdict(words[0], words[1], words[2]);
+        rows += 1;
+        if got == want {
+            stated += 1;
+        } else {
+            println!("line {n}: {line}: the verdict is {got}");
+        }
+    }
+    if rows == 0 {
+        eprintln!("no rows in {path}");
+        exit(2);
+    }
+    println!("boundary: {rows} rows, {stated} as stated");
+    if stated != rows {
+        println!("FAILED");
+        exit(1);
+    }
+    exit(0);
+}
+
+/// A word of 32 bits written as `0x` and eight hexadecimal digits.
+fn word(x: &str) -> Option<u32> {
+    let digits = x.strip_prefix("0x").filter(|d| d.len() == 8)?;
+    u32::from_str_radix(digits, 16).ok()
 }
 
 fn evaluate(spec: usize, w: &[u32]) -> Outcome {
@@ -169,8 +229,9 @@ fn main() {
         [path] if !path.starts_with("--") => ("rows", path.to_string()),
         ["--counterexamples", path] => ("counterexamples", path.to_string()),
         ["--outputs", path] => ("outputs", path.to_string()),
+        ["--boundary", path] => ("boundary", path.to_string()),
         _ => {
-            eprintln!("usage: relations_cpu [--counterexamples | --outputs] ROWS");
+            eprintln!("usage: relations_cpu [--counterexamples | --outputs | --boundary] ROWS");
             exit(2);
         }
     };
@@ -178,6 +239,10 @@ fn main() {
         eprintln!("cannot read {path}: {e}");
         exit(2);
     });
+
+    if mode == "boundary" {
+        boundary(&path, &text);
+    }
 
     // (rows, exercised, violations) for each specification.
     let mut per_spec = [(0usize, 0usize, 0usize); 8];
@@ -188,8 +253,7 @@ fn main() {
         let name = fields.next().unwrap_or("");
         let words: Vec<u32> = fields
             .map(|x| {
-                let digits = x.strip_prefix("0x").filter(|d| d.len() == 8);
-                digits.and_then(|d| u32::from_str_radix(d, 16).ok()).unwrap_or_else(|| {
+                word(x).unwrap_or_else(|| {
                     eprintln!("line {n}: not a word of 32 bits: {x}");
                     exit(2);
                 })

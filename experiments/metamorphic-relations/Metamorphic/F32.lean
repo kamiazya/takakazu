@@ -24,7 +24,9 @@ either carries over to binary32. It proves, about the model of binary32 of the e
   binary32 values at a magnitude (`add_sub_tolerance`). The tolerance is computed from the
   inputs and the observed output, not from a reference output. On operands with a biased
   exponent in `[117, 137)` (magnitudes in `[2^-10, 2^10)`) neither operation overflows, so the
-  relation holds with a finite result on every such pair (`addSubTol_holds`).
+  relation holds with a finite result on every such pair (`addSubTol_holds`), and of the
+  emitted Rust and WGSL ASTs evaluated over the model (`f32_targets_hold`). `within_boundary`
+  fixes values at the bound: a result that meets it with equality, and the next one, rejected.
 
 The kernels are two programs of the shared IR written here, `f32_add` (`a + b`) and `f32_sub`
 (`a - b`); their semantics is the IR's (`f32Add_evalWith`, `f32Sub_evalWith`), not a model of
@@ -310,6 +312,62 @@ theorem addSubTol_holds :
   simp only [Spec.check, addSub, addFn_eq, subFn_eq, Option.isSome_some, Option.getD_some,
     Bool.true_and, within, Bool.and_eq_true, decide_eq_true_eq, ulpExpC_eq]
   exact ⟨hd, add_sub_tolerance (isFinite_of_inRange h.1) (isFinite_of_inRange h.2) hs hd⟩
+
+/-- The kernels as the emitted ASTs compute them over the model `Evidentc.Binary32.rne`. -/
+def addRustFn : BitVec 32 × BitVec 32 → Option (BitVec 32) :=
+  fun i => addRust.evalF32 Binary32.rne [.inr i.1, .inr i.2]
+def subRustFn : BitVec 32 × BitVec 32 → Option (BitVec 32) :=
+  fun i => subRust.evalF32 Binary32.rne [.inr i.1, .inr i.2]
+def addWgslFn : BitVec 32 × BitVec 32 → Option (BitVec 32) :=
+  fun i => addWgsl.evalF32 Binary32.rne [.inr i.1, .inr i.2]
+def subWgslFn : BitVec 32 × BitVec 32 → Option (BitVec 32) :=
+  fun i => subWgsl.evalF32 Binary32.rne [.inr i.1, .inr i.2]
+
+/-- **The binary32 relations hold of the emitted ASTs evaluated over the model**: the Rust and
+WGSL ASTs of `f32_add` satisfy the symmetry on every pair of bit patterns, and those of
+`f32_add` and `f32_sub` the round trip with the tolerance on every pair in the range. Nothing is
+stated about an evaluation over another binary32 interface. -/
+theorem f32_targets_hold :
+    addComm.Holds addRustFn addRustFn ∧ addComm.Holds addWgslFn addWgslFn ∧
+      (addSub bothInRange within).Holds addRustFn subRustFn ∧
+      (addSub bothInRange within).Holds addWgslFn subWgslFn := by
+  have h1 : addRustFn = fun i => addFn i.1 i.2 :=
+    funext fun i => (f32_targets Binary32.rne i.1 i.2).1
+  have h2 : subRustFn = fun i => subFn i.1 i.2 :=
+    funext fun i => (f32_targets Binary32.rne i.1 i.2).2.1
+  have h3 : addWgslFn = fun i => addFn i.1 i.2 :=
+    funext fun i => (f32_targets Binary32.rne i.1 i.2).2.2.1
+  have h4 : subWgslFn = fun i => subFn i.1 i.2 :=
+    funext fun i => (f32_targets Binary32.rne i.1 i.2).2.2.2
+  rw [h1, h2, h3, h4]
+  exact ⟨addComm_holds, addComm_holds, addSubTol_holds, addSubTol_holds⟩
+
+/-- **The tolerance at its bound, on fixed values.** With `x = 1` (`0x3F800000`) and
+`y = 2^-10` (`0x3A800000`): the result `1 + 2^-23` (`0x3F800001`) meets the bound with equality
+and is accepted, the next value `1 + 2^-22` (`0x3F800002`) is rejected; below `1`, the result
+`1 - 2^-24` (`0x3F7FFFFF`) is accepted and the next value `1 - 2^-23` (`0x3F7FFFFE`) is
+rejected. -/
+theorem within_boundary :
+    2 * (signedUnits 0x3F800001 - signedUnits 0x3F800000).natAbs =
+        2 ^ ulpExpC (signedUnits 0x3F800000 + signedUnits 0x3A800000).natAbs +
+          2 ^ ulpExpC (units 0x3F800001) ∧
+      within 0x3F800000 0x3A800000 0x3F800001 = true ∧
+      within 0x3F800000 0x3A800000 0x3F800002 = false ∧
+      within 0x3F800000 0x3A800000 0x3F7FFFFF = true ∧
+      within 0x3F800000 0x3A800000 0x3F7FFFFE = false := by
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel⟩
+
+/-- **A result that the relation accepts and that is not a multiple of `2^-33`.** With
+`x = 2^-10` (`0x3A800000`) and `y = 768` (`0x44400000`), both in the range, the relation accepts
+the result `0x3A7FFFFF`, the value below `2^-10`, whose number of units of `2^-149` is not a
+multiple of `2^116`. The model's result on these operands is `x`. -/
+theorem within_off_grid :
+    bothInRange (0x3A800000, 0x44400000) = true ∧
+      sub (add 0x3A800000 0x44400000) 0x44400000 = 0x3A800000 ∧
+      within 0x3A800000 0x44400000 0x3A7FFFFF = true ∧
+      units 0x3A7FFFFF % 2 ^ 116 ≠ 0 := by
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 /-- **A tolerance accepts more than one output.** On `x = 2^-10 (1 + 2^-23)` (`0x3A800001`) and
 `y = 1.5 · 2^9` (`0x44400000`), both in the range, the model returns `d = 2^-10`

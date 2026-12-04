@@ -20,11 +20,15 @@ is stated by the theorems below, and it is exactly a statement about the listed 
 (`violations_eq_nil_iff`): a passing run is a sampled observation, and `Spec.Holds`, the
 statement about every test case, is proven separately or not at all.
 
-Lean core, `Evidentc/`, `std/` and the other experiments were searched for an existing
-definition (`metamorphic`, `followUp`, `oracle`, a relation between two executions):
-`EvidentStd.Contract` is a precondition and a postcondition of one execution, and nothing relates
-two executions. mathlib and the property-testing library Plausible were not searched or
-evaluated; this package depends on neither.
+Searched for an existing definition of a relation between two executions, with the words
+`metamorphic`, `followUp`, `follow-up` and `oracle`: Lean core v4.19.0, `Evidentc/`, `std/` and
+the other experiments; and, in the copies that the experiments with mathlib pin (mathlib at
+revision `c44e0c8e`, Plausible at `77e08edd`, Batteries as mathlib requires it), the sources of
+mathlib, Plausible and Batteries. No match in any of them. `EvidentStd.Contract` is a
+precondition and a postcondition of one execution. Plausible's `Testable p` tests a proposition
+on generated values, with shrinking; `Spec.Holds` could be given to it as the proposition, but
+it has no notion of a source and a follow-up execution, and using it would make this module
+depend on a package outside Lean core. The search tools Loogle and LeanSearch were not used.
 -/
 
 namespace Metamorphic

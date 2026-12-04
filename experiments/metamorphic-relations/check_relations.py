@@ -28,12 +28,17 @@ The specifications (test case; precondition; source input; follow-up input; rela
 * f32_add_sub_identity: x y; both finite; as above; d has the bits of x. Refuted: it has
   counterexample rows only.
 
-Every row of ROWS must satisfy its precondition and its relation, and every specification that
+No row of ROWS and COUNTEREXAMPLES carries an output. Every row of ROWS must satisfy its precondition and its relation, and every specification that
 holds must have a row; every row of COUNTEREXAMPLES must fail its relation. For
 f32_add_sub_tolerance the script also requires what relations_cpu.rs relies on: the result is a
 multiple of 2^-33 with a magnitude below 2^30.
 
-Usage: check_relations.py ROWS COUNTEREXAMPLES. Exit code 0 if every line is as required, 1
+Every line of BOUNDARY is `f32_add_sub_tolerance x y d verdict`: operands in the range, a result
+d that is given, not computed, and what the tolerance says of it: `accept` (the relation holds
+and d is a multiple of 2^-33 below 2^30), `reject` (the relation fails) or `off-grid` (the
+relation holds and d is not such a multiple). The verdict computed here must be the stated one.
+
+Usage: check_relations.py ROWS COUNTEREXAMPLES BOUNDARY. Exit code 0 if every line is as required, 1
 otherwise, 2 on a usage or input error.
 """
 import sys
@@ -197,8 +202,8 @@ def show(name, words):
 
 
 def main():
-    if len(sys.argv) != 3:
-        print("usage: check_relations.py ROWS COUNTEREXAMPLES", file=sys.stderr)
+    if len(sys.argv) != 4:
+        print("usage: check_relations.py ROWS COUNTEREXAMPLES BOUNDARY", file=sys.stderr)
         return 2
     status = 0
 
@@ -233,6 +238,30 @@ def main():
             mismatches += 1
             print(f"line {number}: {show(name, words)}: the relation is true in Python")
     print(f"counterexamples evaluated in Python: {len(counter)}, {mismatches} mismatches")
+    if mismatches:
+        status = 1
+
+    count = mismatches = 0
+    with open(sys.argv[3]) as f:
+        for number, line in enumerate(f, 1):
+            fields = line.split()
+            try:
+                words = [int(x, 16) for x in fields[1:4]]
+            except ValueError:
+                words = []
+            if len(fields) != 5 or fields[0] != "f32_add_sub_tolerance" or len(words) != 3 \
+                    or fields[4] not in ("accept", "reject", "off-grid") \
+                    or not (in_range(words[0]) and in_range(words[1])):
+                sys.exit(f"{sys.argv[3]}: line {number}: expected 'f32_add_sub_tolerance x y d verdict'")
+            x, y, d = words
+            got = "reject" if not within(x, y, d) else "accept" if on_grid(d) else "off-grid"
+            count += 1
+            if got != fields[4]:
+                mismatches += 1
+                print(f"line {number}: {show(fields[0], words)}: the verdict is {got} in Python, stated {fields[4]}")
+    if count == 0:
+        sys.exit(f"{sys.argv[3]}: no rows")
+    print(f"boundary rows evaluated in Python: {count}, {mismatches} mismatches")
     if mismatches:
         status = 1
     return status

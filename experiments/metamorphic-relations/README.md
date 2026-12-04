@@ -31,9 +31,9 @@ The idea is metamorphic testing (Segura, Fraser, Sanchez and Ruiz-Cortés, "A Su
 | `f32_add_sub_tolerance` | `x y`; biased exponents in `[117, 137)` | `(x, y)` to `f32_add`; `(s, y)` to `f32_sub` | `d` finite and `2 |d − x| ≤ ulp(x + y) + ulp(d)` | proven under the precondition (`addSubTol_holds`) |
 | `f32_add_sub_identity` | `x y`; both finite | as above | `d` has the bits of `x` | refuted (`roundTrip_identity_refuted`) |
 
-Every "proven" above is a theorem about the model: the IR's semantics of the kernel. `targets_hold` and `f32_targets` carry the `u32` relations, and the values of `f32_add` and `f32_sub`, to the Rust and WGSL ASTs that the generator prints, through the checked lowerings of the evidentc library.
+Every "proven" above is a theorem about the model: the IR's semantics of the kernel. Through the checked lowerings of the evidentc library, the Rust and WGSL ASTs that the generator prints satisfy the five `u32` specifications (`targets_hold`), with the exact domain of the round trip (`targets_roundTrip_iff`). For binary32, the ASTs of `f32_add` and `f32_sub` return the sum and the difference of whichever binary32 interface they are evaluated over (`f32_targets`); evaluated over the model, they satisfy `f32_add_comm` and `f32_add_sub_tolerance` (`f32_targets_hold`). Nothing is proven about an evaluation over another interface, and so nothing about a target's `f32`.
 
-**Preconditions are part of the statement.** The wrapping sum is monotone only while the follow-up sum does not overflow: on `(a, c, b) = (1, 2^32 − 1, 1)` the outputs are `2` and `0` (`wrapAdd_mono_needs_pre`). The precondition is sufficient and not the weakest: on `(2^32 − 1, 2^32 − 1, 1)` it fails and the relation holds (`wrapAdd_mono_pre_not_weakest`). For the round trip the precondition is exact: `2^31` is encoded as `2^31 − 1` (`roundTrip_needs_pre`).
+**Preconditions are part of the statement.** The monotonicity needs the order of its test case: on `(a, c, b) = (2, 1, 0)` the saturating sum gives `2` and `1` (`satAdd_mono_needs_order`). The wrapping sum is monotone only while the follow-up sum does not overflow: on `(a, c, b) = (1, 2^32 − 1, 1)` the outputs are `2` and `0` (`wrapAdd_mono_needs_pre`). The precondition is sufficient and not the weakest: on `(2^32 − 1, 2^32 − 1, 1)` it fails and the relation holds (`wrapAdd_mono_pre_not_weakest`). For the round trip the precondition is exact: `2^31` is encoded as `2^31 − 1` (`roundTrip_needs_pre`).
 
 ## Floating point: no identity of the real numbers is assumed
 
@@ -42,7 +42,7 @@ Over the real numbers `(x + y) − y = x`. In binary32 it is false: with `x = 1`
 What holds instead is stated in the semantics of binary32, and proven there:
 
 - **Symmetry, bit for bit.** `Evidentc.Binary32.add x y = Evidentc.Binary32.add y x` on every pair of bit patterns, NaNs, infinities and zeros included (`add_comm`). The model has one NaN, `0x7FC00000`. IEEE 754 does not fix the sign or payload of a NaN result, so the relation of `f32_add_comm` is weaker than equal bits on purpose: equal bits, or two NaNs.
-- **A tolerance derived from the error bound.** Rounding to nearest errs by at most half a spacing (`TwoSum.two_mul_err`, from `experiments/two-sum`). Applied to the two roundings of `d = (x ⊕ y) ⊖ y`, for finite `x`, `y`, a finite sum and a finite `d`, in units of `2^-149`: `2 |d − x| ≤ 2^ulpExp|x + y| + 2^ulpExp|d|` (`add_sub_tolerance`), where `x + y` is the exact sum and `2^ulpExp|v|` the spacing of binary32 values at `|v|`. The tolerance is a function of the inputs and of the observed output, so the test still needs no reference output. For operands with biased exponents in `[117, 137)` (magnitudes in `[2^-10, 2^10)`) neither operation overflows (`finite_of_inRange`, from `RefinedValues.finite_add`), so the relation holds on every such pair. The bound is an upper bound, not the smallest one.
+- **A tolerance derived from the error bound.** Rounding to nearest errs by at most half a spacing (`TwoSum.two_mul_err`, from `experiments/two-sum`). Applied to the two roundings of `d = (x ⊕ y) ⊖ y`, for finite `x`, `y`, a finite sum and a finite `d`, in units of `2^-149`: `2 |d − x| ≤ 2^ulpExp|x + y| + 2^ulpExp|d|` (`add_sub_tolerance`), where `x + y` is the exact sum and `2^ulpExp|v|` the spacing of binary32 values at `|v|`. The tolerance is a function of the inputs and of the observed output, so the test still needs no reference output. For operands with biased exponents in `[117, 137)` (magnitudes in `[2^-10, 2^10)`) neither operation overflows (`finite_of_inRange`, from `RefinedValues.finite_add`), so the relation holds on every such pair. The bound is an upper bound, not the smallest one. `within_boundary` fixes it on values: with `x = 1` and `y = 2^-10` the result `0x3F800001` meets the bound with equality and is accepted, `0x3F800002` is rejected, `0x3F7FFFFF` is accepted and `0x3F7FFFFE` is rejected.
 
 No theorem of an existing experiment states this bound for the pair of operations; it is derived here from the per-operation lemmas of `experiments/two-sum`.
 
@@ -75,19 +75,25 @@ specification f32_add_sub_tolerance: 400 rows, 400 exercised, 0 violations
 relations: 3179 rows, 3179 exercised, 0 outside a precondition, 0 violations; 7 of 7 specifications exercised
 ```
 
-`lake exe generate counterexamples` prints the rows of the theorems on which a relation fails; the harness requires that the compiled code violates the relation on each, as the model does.
+`lake exe generate counterexamples` prints the rows of the theorems on which a relation fails; the harness requires that the compiled code violates the relation on each, as the model does. `lake exe generate boundary` prints the rows of `within_boundary` and `within_off_grid`, operands with a given result and the verdict of the tolerance on it; they run no kernel, and pin the bound that the harness and `check_relations.py` compute.
 
 ## Negative controls
 
 Decided by the kernel (`decide`, `decide +kernel`), each on fixed values:
 
-- `wrapAdd_mono_needs_pre`, `roundTrip_needs_pre`, `roundTrip_identity_refuted`: the counterexamples above.
+- `satAdd_mono_needs_order`, `wrapAdd_mono_needs_pre`, `roundTrip_needs_pre`, `roundTrip_identity_refuted`: the counterexamples above.
+- `within_boundary`: the results at the bound of the tolerance and next to it.
 - `satFirst_caught`: the saturating sum that returns its first operand on overflow fails the symmetry on `(1, 2^32 − 1)`.
 - `satZero_caught`: the one that returns `0` on overflow fails the monotonicity on `(1, 2^32 − 1, 1)`.
 - `encOr1_caught`: the encoder that sets the lowest bit fails the round trip on `2`.
 - `addTwice_caught`, `subTwice_caught`: `a + (b + b)` fails the symmetry of the binary32 sum on `(1, 2)`, and `a − (b + b)` fails the round trip with the tolerance on `(1, 2)`.
 
-`check.sh` adds controls on the tests. Five rows must each fail `check_relations.py` with exactly one mismatch at the added line. `relations_cpu.rs` must fail on the rows without those of one specification, on a row outside a precondition, and on a counterexample row whose relation holds. Five mutated copies of the emitted Rust, the functions above, must each fail on their planted row, with violations of the expected specifications and of no other.
+`check.sh` adds controls on the tests, each on fixed values:
+
+- **`check_relations.py`.** Seven added rows must each give exactly one mismatch at the added line: four outside a precondition (`a > c`, an overflowing follow-up sum, `2^31`, an operand outside the range of the tolerance), one of the refuted identity, a counterexample row whose relation holds, and a boundary row with another verdict.
+- **The preconditions in `relations_cpu.rs`.** Five rows, one for each clause of a precondition (`a ≤ c` of both monotonicities, `c + b < 2^32`, `x < 2^31`, the range of the exponents), must each be reported as outside the precondition, not as a violation and not as exercised. A run without the rows of one specification must fail, and so must a counterexample row whose relation holds.
+- **The tolerance in `relations_cpu.rs`.** Two copies of the harness, with the spacing of the tolerance doubled and halved, must each fail on the boundary rows: the first accepts the two rejected results, the second rejects the two accepted ones.
+- **Mutated kernels.** Five mutated copies of the emitted Rust, the functions above, must each fail on their planted row with the two outputs that the theorem about the mutant states, and with violations of the expected specifications and of no other.
 
 ## What a relation cannot detect
 
@@ -98,7 +104,7 @@ A relation-based test accepts every function that satisfies the relation. Each c
 - **A wrong output within the tolerance.** On `x = 0x3A800001`, `y = 0x44400000` the model returns `0x3A800000`, and the tolerance accepts both it and `x` (`tolerance_accepts_two_outputs`).
 - **A passing sample.** The first mutant above passes the symmetry on the two test cases `(1, 2)` and `(0, 2^32 − 1)` and does not satisfy it (`sample_not_proof`).
 
-`check.sh` runs the first two as mutated copies of the emitted Rust: each passes every relation, and returns another output than the emitted function on a fixed row (`(0, 0)`, and `2^31`).
+`check.sh` runs the first two as mutated copies of the emitted Rust: each passes every relation, and on a fixed row returns the outputs of its theorem, not those of the emitted function (`2^32 − 1` for `0` on `(0, 0)`; `2^31` for `2^31 − 1` on `2^31`).
 
 ## Claims
 
@@ -106,9 +112,9 @@ A relation-based test accepts every function that satisfies the relation. Each c
 
 | Status | Claims |
 |---|---|
-| proven | `relation_checker`, `u32_symmetry`, `u32_monotonicity`, `u32_round_trip`, `u32_targets`, `f32_symmetry`, `f32_tolerance`, `f32_targets`, `mutants_caught_in_model`, `blind_spots` |
+| proven | `relation_checker`, `u32_symmetry`, `u32_monotonicity`, `u32_round_trip`, `u32_targets`, `f32_symmetry`, `f32_tolerance`, `f32_tolerance_boundary`, `f32_targets`, `mutants_caught_in_model`, `blind_spots` |
 | refuted | `f32_identity_holds` (the refutation is a theorem) |
-| tested | `rows_hold_in_model` (compiled Lean), `rows_hold_in_python` (an independent evaluation), `rust_output_parses`, `wesl_output_validates`, `cpu_relations` (the compiled Rust on the test cases), `cpu_mutants`, `vacuous_run_rejected` |
+| tested | `rows_hold_in_model` (compiled Lean), `rows_hold_in_python` (an independent evaluation), `rust_output_parses`, `wesl_output_validates`, `cpu_relations` (the compiled Rust on the test cases), `cpu_mutants`, `harness_controls` |
 | assumed | `harness_matches_specification`, `lean_runtime_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` |
 | unknown | `relation_adequacy`, `statistical_inference`, `wgsl_f32_relations`, `gpu_values`, `not_covered` |
 
@@ -129,17 +135,19 @@ It needs Lean (the version of `lean-toolchain`), Python 3, rustc and naga-cli. I
 - **The harness and the mutations** are written by hand (`harness_matches_specification`). The harness states each precondition and relation in Rust; that these are the Lean ones is assumed, and supported by the second statement in Python and by the controls. A generated harness would not change this: the text of a relation in the generator is trusted as much as the text in a file, unless the relation is a term of a language with a verified printer, which this experiment does not design.
 - **Python.** `check_relations.py` trusts Python's `int` and `Fraction`.
 - **Other experiments.** The values of the `u32` kernels and their lowerings are theorems of `experiments/overflow-policy`; the rounded sum and its error bound of `experiments/two-sum`; the finiteness of a sum in a range of `experiments/refined-values`. Their names are in `Axioms.lean`, with the axioms they depend on.
-- **Resources.** Every Lean process of `check.sh` runs under 4 GiB of virtual memory and fails above it. The numbers of rows are fixed (3179 test cases, 4 counterexample rows, 7 mutated copies); nothing is searched, so no search can run out, and a run that exercises no test case of a specification fails instead of passing.
+- **Resources.** Every Lean process of `check.sh` runs under 4 GiB of virtual memory and fails above it. The numbers of rows are fixed (3179 test cases, 5 counterexample rows, 5 boundary rows, 7 mutated copies of the emitted Rust, 2 changed copies of the harness); nothing is searched, so no search can run out, and a run that exercises no test case of a specification fails instead of passing.
 
 ## Not proven
 
 - **Adequacy.** How much of a kernel's behaviour the relations determine is not measured: no mutation score over a defined set of mutants, no count of the functions a relation accepts (`relation_adequacy`).
 - **The weakest precondition** of the monotonicity of the wrapping sum is not stated.
-- **The harness is not derived from the Lean specifications**, and the integer comparison it uses for the tolerance is argued by reading: under the precondition the operands are multiples of `2^-33`; that the model's result is one too is checked by `check_relations.py` on every row and not proven; a result that is not one is reported as a violation.
+- **Tests are generated only in part.** The generator emits the kernels, the test cases, the counterexample rows, the boundary rows and the manifest of the specifications. The harness that runs them, `relations_cpu.rs`, is written by hand and is not derived from the Lean specifications; that it states the same preconditions and relations is assumed (`harness_matches_specification`).
+- **The harness is stricter than the specification of the tolerance.** It compares integers in units of `2^-33`: under the precondition the operands are multiples of `2^-33`; that the model's result is one too is checked by `check_relations.py` on every row and not proven; a result that is not one is reported as a violation. Example: with `x = 0x3A800000` and `y = 0x44400000` the relation accepts the result `0x3A7FFFFF` (`within_off_grid`), which is not a multiple of `2^-33`, and the harness reports it as a violation. That rounding the two terms of the tolerance down to multiples of `2^-33` leaves the comparison unchanged is argued by reading, not proven.
+- **Not every clause of the harness has a control.** The controls cover each clause of each precondition and the spacing of the tolerance. No control changes the comparison of a relation by itself (the `≤` of the monotonicity, the equality of the symmetry and of the round trip, the clause for two NaNs); a harness wrong there is detected only if the rows or the mutated kernels happen to show it, and no theorem covers such a harness.
 - **Relations of more than two executions.** Associativity, which also fails in binary32, is not stated as a specification.
 - **Other kernels and operations.** Nothing about kernels with loops, arrays or state; no monotonicity of a binary32 operation; no tolerance for multiplication, division or longer expressions; no relative-error tolerance over the real numbers (`experiments/binary32-real` has the standard model with mathlib, which this experiment does not use).
 - **Test generation.** The test cases are fixed lists. Generating them from a specification, shrinking a violation and a stopping rule are not attempted, and no typed record of the test evidence is produced beyond the tested claims of the manifest.
 - **GPU.** No relation is run on a GPU.
-- **Existing libraries.** mathlib and the property-testing library Plausible were not searched for a definition of a relation between two executions; `Metamorphic.Spec` is defined here.
+- **Existing libraries.** A definition of a relation between two executions was searched for (`metamorphic`, `followUp`, `follow-up`, `oracle`) in Lean core, `Evidentc/`, `std/`, the other experiments, and the sources of mathlib (revision `c44e0c8e`), Plausible (`77e08edd`) and Batteries in the copies that the experiments with mathlib pin: no match. Plausible's `Testable` tests one proposition on generated values and could run `Spec.Holds`; it is not used, because the relation module would then depend on a package outside Lean core, and the test cases here are fixed lists. Loogle and LeanSearch were not used.
 
-The generator-independent part is `Metamorphic/Relation.lean` alone. The specifications of the kernels depend on the IR of the evidentc library, and execution, files and tools are in `relations_cpu.rs`, `check_relations.py` and `check.sh`.
+The generator-independent part is `Metamorphic/Relation.lean` alone; it imports nothing, and is listed as a unit of its own (`metamorphic-relations/relation`) apart from the package. It lives in a package that requires the evidentc library and three experiments, so it cannot move as it stands without a package of its own. The specifications of the kernels depend on the IR of the evidentc library, and execution, files and tools are in `relations_cpu.rs`, `check_relations.py` and `check.sh`.
