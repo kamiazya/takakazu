@@ -40,23 +40,25 @@ copy lacks or contradicts.
 Exit codes: 0 when the files were written; 1 when nothing was written because NAME is not a
 valid name, `experiments/NAME` exists, the repository has no `lean-toolchain`, a destination
 is not one that docs/placement-policy.md defines, governance/units.json cannot be extended
-without changing its other lines, or a file could not be written; 2 for wrong usage. The
-files are written to `experiments/.NAME.new-<pid>` and renamed at the end, and that directory
-is removed on a failure, so no run leaves `experiments/NAME` with some of its files. Only a
-process that is killed leaves the directory with the other name behind.
+without changing its other lines (it is not what json.dumps writes with indent 1), or a
+file could not be written; 2 for wrong usage. The files are written to
+`experiments/.NAME.new-<pid>` and renamed at the end, and that directory is removed on a
+failure, so no run leaves `experiments/NAME` with some of its files. Only a process that is
+killed leaves the directory with the other name behind.
 
 `self-test` copies the experiments of the repository (the files git would track, not build
 output) and its governance/units.json to a temporary directory, creates an experiment there,
 and fails unless: the lint (scripts/lint-experiments.py) reports no finding of any code for
 the new experiment and no finding that it did not report before; scripts/experiments-matrix.py
 accepts its ci.json; the count that check.sh passes to the shared check equals the number of
-`#print axioms` lines; check.sh is valid bash, runs Lean under the bound of 4 GiB (read from
+`#print axioms` lines; governance/units.json of the repository is in a layout that the script
+reproduces; check.sh is valid bash, runs Lean under the bound of 4 GiB (read from
 check.sh, not from the lint's table) and searches a module directory and a Main.lean for
 native_decide, and no build output; the unit is added and every other line of units.json is
 unchanged; and an invalid name, an existing directory, a missing scope, a destination that
-the policy does not define and a file that cannot be written are each refused, writing
-nothing. It runs no Lean: that the package builds and that its check.sh passes is checked by
-running that check.sh.
+the policy does not define and a file that cannot be written are each refused for that
+reason (the text of the refusal is compared), writing nothing. It runs no Lean: that the
+package builds and that its check.sh passes is checked by running that check.sh.
 """
 
 import argparse
@@ -236,18 +238,31 @@ def unit_entry(name, destinations, scope):
 def add_unit(path, entry):
     """The text of units.json with `entry` appended, every other line unchanged."""
     try:
-        text = path.read_text(encoding="utf-8")
+        # newline="": a file with CRLF line ends is compared as it is, not as if it had LF.
+        with path.open(encoding="utf-8", newline="") as file:
+            text = file.read()
         data = json.loads(text)
         units = data["units"]
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise Refused(f"{path}: cannot be read as units.json: {error}") from None
-    if json.dumps(data, indent=1) + "\n" != text:
-        raise Refused(f"{path}: not in the layout this script writes (json.dumps, indent 1), so "
-                      "appending would change other lines; add the unit by hand")
+
+    def layout(ascii_only):
+        return json.dumps(data, indent=1, ensure_ascii=ascii_only) + "\n"
+
+    # The file is written as it is found: with the characters outside ASCII as themselves
+    # (as the file of this repository has them) or, failing that, as \u escapes.
+    for ascii_only in (False, True):
+        if layout(ascii_only) == text:
+            break
+    else:
+        raise Refused(f"{path}: not in a layout this script reproduces (json.dumps with indent "
+                      "1 and LF line ends, the characters outside ASCII either all as themselves "
+                      "or all as \\u escapes), so appending would change other lines; add the "
+                      "unit by hand")
     if any(isinstance(u, dict) and u.get("unit") == entry["unit"] for u in units):
         raise Refused(f"{path}: the unit {entry['unit']} exists")
     units.append(entry)
-    return json.dumps(data, indent=1) + "\n"
+    return layout(ascii_only)
 
 
 def policy_destinations(root):
@@ -314,7 +329,8 @@ def create(root, name, destinations=(), scope=None):
         (staged / "ci.json").write_text('{\n  "tools": []\n}\n', encoding="utf-8")
         (staged / "check.sh").chmod(0o755)
         if units_text is not None:
-            units_staged.write_text(units_text, encoding="utf-8")
+            with units_staged.open("w", encoding="utf-8", newline="") as file:
+                file.write(units_text)
         staged.rename(target)
         moved = True
         if units_text is not None:
@@ -368,15 +384,21 @@ def self_test(root):
     failures, refusals = [], []
     name, lib = "zz-scaffold-test", "ZzScaffoldTest"
 
-    def expect_refused(what, repo, *args, error=Refused, **kwargs):
+    def expect_refused(what, message, repo, *args, error=Refused, **kwargs):
+        """`create` fails with an `error` whose text matches `message`, the reason that this
+        case is about and no other, and writes nothing."""
         refusals.append(what)
         before = sorted(str(p) for p in repo.rglob("*"))
         units = (repo / "governance" / "units.json").read_bytes()
         try:
             create(repo, *args, **kwargs)
             failures.append(f"{what}: not refused")
-        except error:
-            pass
+        except (Refused, OSError) as refused:
+            if not isinstance(refused, error):
+                failures.append(f"{what}: refused with {type(refused).__name__} ({refused}), "
+                                f"expected {error.__name__}")
+            elif not re.search(message, str(refused)):
+                failures.append(f"{what}: refused for another reason: {refused}")
         if (sorted(str(p) for p in repo.rglob("*")) != before
                 or (repo / "governance" / "units.json").read_bytes() != units):
             failures.append(f"{what}: refused, but something was written")
@@ -386,16 +408,68 @@ def self_test(root):
         repo.mkdir()
         tracked_copy(root, repo)
         before = findings(scripts, repo)
-        units_before = (repo / "governance" / "units.json").read_text(encoding="utf-8")
+        units_file = repo / "governance" / "units.json"
+        units_before = units_file.read_bytes().decode("utf-8")
 
-        expect_refused("a name with an uppercase letter", repo, "Bad-Name")
-        expect_refused("a name with two hyphens in a row", repo, "bad--name")
-        expect_refused("a name that starts with a digit", repo, "2d-grid")
-        expect_refused("a destination without a scope", repo, name, ["model-kernel"])
-        expect_refused("a scope without a destination", repo, name, scope="a scope")
+        # The file of the repository is in a layout that the script reproduces. When it is
+        # not, that is the one failure to report: the cases below then run on the same units
+        # in the layout of the script, so that each still tests the refusal it is about.
+        try:
+            add_unit(units_file, unit_entry(name, ["retain"], "a scope"))
+        except Refused as refused:
+            failures.append(f"governance/units.json of the repository: {refused}")
+            units_before = json.dumps(json.loads(units_before), indent=1, ensure_ascii=False) + "\n"
+            units_file.write_bytes(units_before.encode("utf-8"))
+
+        # add_unit on files of its own, so that these cases do not depend on what the file of
+        # the repository happens to hold: characters outside ASCII stay as the file has them,
+        # and a layout that json.dumps does not reproduce is refused.
+        sample = {"schema": "s", "units": [unit_entry("a", ["retain"], "over \u2102 and \u00e9")]}
+        entry = unit_entry(name, ["retain"], "a scope with \u2102")
+        scratch = Path(tmp) / "units.json"
+        for what, text in (
+                ("characters outside ASCII as themselves",
+                 json.dumps(sample, indent=1, ensure_ascii=False) + "\n"),
+                ("characters outside ASCII as \\u escapes", json.dumps(sample, indent=1) + "\n"),
+                ("ASCII only", json.dumps({"schema": "s", "units": [unit_entry("a", ["retain"], "b")]},
+                                          indent=1) + "\n")):
+            scratch.write_bytes(text.encode("utf-8"))
+            try:
+                got = add_unit(scratch, entry)
+            except Refused as refused:
+                failures.append(f"add_unit, {what}: {refused}")
+                continue
+            old, new = text.splitlines(), got.splitlines()
+            if (json.loads(got)["units"][-1] != entry or new[:len(old) - 3] != old[:-3]
+                    or new[-2:] != old[-2:]):
+                failures.append(f"add_unit, {what}: lines other than those of the new unit changed")
+        raw = json.dumps(sample, indent=1, ensure_ascii=False) + "\n"
+        for what, text in (
+                ("CRLF line ends", raw.replace("\n", "\r\n")),
+                ("no newline at the end", raw[:-1]),
+                ("indent 2", json.dumps(sample, indent=2, ensure_ascii=False) + "\n"),
+                ("one character as itself and one as an escape", raw.replace("\u00e9", "\\u00e9"))):
+            scratch.write_bytes(text.encode("utf-8"))
+            refusals.append(f"add_unit, {what}")
+            try:
+                add_unit(scratch, entry)
+                failures.append(f"add_unit, {what}: not refused")
+            except Refused as refused:
+                if "not in a layout" not in str(refused):
+                    failures.append(f"add_unit, {what}: refused for another reason: {refused}")
+
+        expect_refused("a name with an uppercase letter", "is not a name of", repo, "Bad-Name")
+        expect_refused("a name with two hyphens in a row", "is not a name of", repo, "bad--name")
+        expect_refused("a name that starts with a digit", "starts with a digit", repo, "2d-grid")
+        expect_refused("a destination without a scope", "--destination needs --scope", repo,
+                       name, ["model-kernel"])
+        expect_refused("a scope without a destination", "--scope needs --destination", repo,
+                       name, scope="a scope")
         existing = sorted(p.parent.name for p in (repo / "experiments").glob("*/check.sh"))[0]
-        expect_refused("an existing experiment", repo, existing)
-        expect_refused("a destination that the policy does not define", repo, name,
+        expect_refused("an existing experiment", rf"experiments/{existing} exists$", repo,
+                       existing)
+        expect_refused("a destination that the policy does not define",
+                       "^no destination bogus-destination: ", repo, name,
                        ["model-kernel", "bogus-destination"], "a scope")
         # The destinations are read from the table of the policy: every destination that
         # governance/units.json uses is one of them.
@@ -405,7 +479,8 @@ def self_test(root):
                             f"defines {sorted(policy_destinations(repo))}")
         policy = repo / "docs" / "placement-policy.md"
         policy.rename(policy.with_name("moved.md"))
-        expect_refused("a destination when the policy cannot be read", repo, name,
+        expect_refused("a destination when the policy cannot be read",
+                       "cannot read the destinations", repo, name,
                        ["model-kernel"], "a scope")
         policy.with_name("moved.md").rename(policy)
         # A failure while the files are written leaves nothing: neither a directory with
@@ -414,7 +489,8 @@ def self_test(root):
         files = FILES
         FILES = FILES[:3] + (("no-such-directory/file", ""),) + FILES[3:]
         try:
-            expect_refused("a file that cannot be written", repo, name, ["model-kernel"],
+            expect_refused("a file that cannot be written", "no-such-directory", repo, name,
+                           ["model-kernel"],
                            "a scope", error=OSError)
         finally:
             FILES = files
@@ -507,7 +583,7 @@ def self_test(root):
             failures.append(f"experiments-matrix.py: exit code {p.returncode}: {p.stderr.strip()}")
 
         # units.json: the unit at the end, every other line unchanged.
-        units_after = (repo / "governance" / "units.json").read_text(encoding="utf-8")
+        units_after = units_file.read_bytes().decode("utf-8")
         added = json.loads(units_after)["units"]
         if added[:-1] != json.loads(units_before)["units"] or added[-1] != unit_entry(
                 name, ["model-kernel", "retain"], "a scope"):
@@ -527,12 +603,15 @@ def self_test(root):
 
         # The unit of a directory that is gone is not added a second time.
         shutil.rmtree(d)
-        expect_refused("a unit that exists", repo, name, ["retain"], "a scope")
+        expect_refused("a unit that exists", rf"the unit {name}/package exists$", repo, name,
+                       ["retain"], "a scope")
 
         # units.json in another layout is not rewritten.
         (repo / "governance" / "units.json").write_text(
-            json.dumps(json.loads(units_after), indent=2) + "\n", encoding="utf-8")
-        expect_refused("units.json in another layout", repo, "zz-third", ["retain"], "a scope")
+            json.dumps(json.loads(units_after), indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8")
+        expect_refused("units.json in another layout", "not in a layout", repo, "zz-third",
+                       ["retain"], "a scope")
 
     for failure in failures:
         print(f"self-test: {failure}", file=sys.stderr)
