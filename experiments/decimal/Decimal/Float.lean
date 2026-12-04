@@ -25,7 +25,7 @@ coefficients; the result has the value of the sum, with no condition (`addExact_
 **Rounding.** `roundTo p` rounds a coefficient of any length to at most `p` digits, to nearest,
 ties to even, raising the exponent by the number of digits dropped. The error is at most half
 a unit in the last place of the result (`roundTo_spec`). `Ctx.round` checks the exponent range
-and fails outside it (overflow and underflow are explicit), and `Ctx.mul` is the exact product
+and fails exactly outside it (`Ctx.round_none_iff`; overflow and underflow are explicit), and `Ctx.mul` is the exact product
 rounded (`Ctx.mul_some`).
 
 Statements about values are written in units of `10^e` for a common exponent `e`, so they are
@@ -248,6 +248,23 @@ theorem round_some (C : Ctx) (hp : 0 < C.prec) {x z : DFloat} (h : C.round x = s
     have s := roundTo_spec C.prec hp x
     exact ⟨⟨s.1, he.1, he.2⟩, s.2.1, s.2.2⟩
   · contradiction
+
+/-- Rounding fails exactly when the exponent of the rounded number is outside the exponent
+range: below `emin` or above `emax`. The exponent is that of `roundTo`, which is not
+normalized, so this is a statement about that representation, not about its cohort. -/
+theorem round_none_iff (C : Ctx) (x : DFloat) :
+    C.round x = none ↔
+      (roundTo C.prec x).exp < C.emin ∨ C.emax < (roundTo C.prec x).exp := by
+  simp only [round]
+  split
+  · rename_i he
+    constructor
+    · intro h; contradiction
+    · intro h; omega
+  · rename_i he
+    constructor
+    · intro _; omega
+    · intro _; rfl
 
 /-- The product: the exact product `(c₁ · c₂) · 10^(e₁ + e₂)` rounded to the format. -/
 def mul (C : Ctx) (x y : DFloat) : Option DFloat := C.round ⟨x.coeff * y.coeff, x.exp + y.exp⟩

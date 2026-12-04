@@ -92,7 +92,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 71 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 72 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/decimal.rs

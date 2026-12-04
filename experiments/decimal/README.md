@@ -53,7 +53,7 @@ pub fn dec4_to_dec2(x: u32) -> [u32; 2] {
 
 ## Theorems
 
-All in `Decimal/`; `lake env lean Axioms.lean` lists 71 names: 60 depend on axioms among `propext`, `Classical.choice` and `Quot.sound` only, and 11 depend on no axiom (among them the concrete instances of `Decimal.Examples`, decided by `decide +kernel`). None depends on `Lean.ofReduceBool`.
+All in `Decimal/`; `lake env lean Axioms.lean` lists 72 names: 61 depend on axioms among `propext`, `Classical.choice` and `Quot.sound` only, and 11 depend on no axiom (among them the concrete instances of `Decimal.Examples`, decided by `decide +kernel`). None depends on `Lean.ofReduceBool`.
 
 | Theorem | Statement |
 |---|---|
@@ -70,6 +70,7 @@ All in `Decimal/`; `lake env lean Axioms.lean` lists 71 names: 60 depend on axio
 | `DFloat.equiv_iff`, `equiv_refl`, `equiv_symm`, `equiv_trans`, `equiv_same_exp`, `equiv_cohort` | equality of values is an equivalence relation, the same at every common exponent, equality of coefficients at equal exponents, and holds between `c · 10^k` at `e` and `c` at `e + k` |
 | `DFloat.addExact_scaled`, `Ctx.add_some`, `Ctx.add_none_iff`, `Ctx.add_aligned` | the aligned sum has the value of the sum; the sum in a format is a number of the format with that value, and `none` exactly when its coefficient has more than `p` digits |
 | `DFloat.roundTo_spec`, `Ctx.round_some`, `Ctx.mul_some` | for `p ≥ 1`, the rounded `z` has `|z.coeff| < 10^p`, an exponent not below the input's, and `2 · |x.coeff - z.coeff · 10^(z.exp - x.exp)| ≤ 10^(z.exp - x.exp)` |
+| `Ctx.round_none_iff` | `C.round x = none` exactly when the exponent of `roundTo C.prec x` is below `emin` or above `emax` |
 | `decAdd_eval`, `decAdd_targets` | `dec2_add` returns the words of `Format.add` on every pair of words, and so do its Rust and WGSL ASTs |
 | `programs_checked`, `targets_eval` | the four programs pass the IR check, and the Rust and WGSL ASTs of each return what the program returns on every argument list |
 | `programs_known` | on 24 argument pairs and 20 arguments, `dec2_mul`, `dec4_to_dec2` and `dec2_to_dec4` return what the model specifies (a statement about those arguments only) |
@@ -117,6 +118,11 @@ The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implem
 
 - That `dec2_mul`, `dec4_to_dec2` and `dec2_to_dec4` return what `Format.mul` and `Format.rescale` specify on every argument (`mul_rescale_programs_all_arguments`): the long division in base `2^16`, the rounding of the magnitude and the range check are tested and decided on known arguments only. Only `dec2_add` is proven as a program.
 - Any code for decimal floating point: `DFloat` and `Ctx` are a model. The encodings of IEEE 754-2008 decimal32, decimal64 and decimal128, their special values, flags and the rest of their arithmetic are neither implemented nor modelled. A canonical member of a cohort is not defined, and that `roundTo` drops the least possible number of digits is not proven.
+- Normalization in `Ctx.round` and `Ctx.mul`: they fail on a representation whose exponent is outside the range even when another member of its cohort would fit. With seven digits, `⟨1000000, emin - 1⟩` rounds to `none`, although `⟨100000, emin⟩` has the same value and is a number of the format.
+- That the "digits" of a numeral are digits: `Format.ofNumeral` does not reject an entry of ten or more (`[15]` denotes `15`). Only `Format.ofNumeral_exact` assumes digits below ten.
+- A meaning for the width `0`: the bounds are written with `w - 1` on natural numbers, so the width `0` has the range `[-1, 0]` of the width `1`. "For every width" in the theorems includes that width, which is not a word.
+- Which side of the exact result `floor` and `trunc` return, as theorems of this package: `Format.mul_some` and `Format.rescale_down` bound both by one unit and do not tell them apart. `FixedPoint.divRound_floor_spec` and `FixedPoint.divRound_trunc_spec` of `experiments/fixed-point` do, for the quotient that `mul` and `rescale` are defined by.
+- That `Evidentc.Binary32.units` is the magnitude of a binary32 word: `binary32_no_tenth` is `not_dyadic` at `k = 149` applied to it, and relies on that definition of the evidentc library.
 - Division, remainder, square root and comparison of decimal values; subtraction, the directed roundings and rescalings between other scales as code (they are in the model); words other than `i32`; saturating or wrapping decimal arithmetic; half-up and half-down rounding; conversions between decimal and binary32.
 - Parsing and printing of strings: a numeral is a sign and a digit list; characters, the decimal point, leading zeros and malformed input are not modelled.
 - Statements about rationals as such: every bound is stated on integers with the powers of ten multiplied out.

@@ -2,8 +2,10 @@
 // against the test vectors of `lake exe generate vectors` (lines "name args... = value ok",
 // decimal u32 words), and against a reference written here with wider integers on 2^24
 // pseudo-random argument pairs from a splitmix64 sequence, in four families in turn: both
-// words uniform; magnitudes whose bit lengths sum to 35 to 39 (around the overflow bound of
-// the product); an odd magnitude times +-50 (a tie of the product); magnitudes below 2^16.
+// words uniform; a magnitude below 2^la and one below 2^lb, with la from 0 to 31 and
+// lb = min(31, t - la) for t from 35 to 39 (la + lb = t, around the overflow bound of the
+// product, except where the cap applies, la < t - 31, where lb = 31); an odd magnitude times
+// +-50 (a tie of the product); magnitudes below 2^16.
 // The reference: i32::checked_add; the i128 product divided by 100 with div_euclid and
 // rem_euclid and rounded to nearest, ties to even, then i32::try_from; the same rounding of
 // x / 100; i32::checked_mul by 100. Results are decoded from [value, ok] to an Option, and
