@@ -207,6 +207,14 @@
    "scope": "e^x on f32 as a program of the shared IR, lowered to Rust and WGSL, Lean v4.19.0"
   },
   {
+   "unit": "reference-realization/package",
+   "experiment": "reference-realization",
+   "destinations": [
+    "test-infrastructure"
+   ],
+   "scope": "certified enclosures of e^x by exact arithmetic, as a reference for the binary32 exp program of exp-f32, Lean v4.19.0"
+  },
+  {
    "unit": "heat-grid/package",
    "experiment": "heat-grid",
    "manifests": [
