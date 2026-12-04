@@ -60,7 +60,7 @@ Here the agreement of the inner dimensions is in the signature: the same paramet
 | `ofFlat m n A.flat = A`, and `(ofFlat m n w).flat = w` for every list `w` of `m * n` words | `Matrix.ofFlat_flat`, `Matrix.flat_ofFlat` |
 | `kernel r k c` on `A.flat ++ B.flat ++ out` leaves `A.flat ++ B.flat ++ (A * B).flat`, under every behavior of an out-of-range access, when `r * k + k * c ≤ 64` and the array has fewer than `2^32` words | `kernel_runWith_flat` (from `kernel_runWith`, `flatProduct_flat`) |
 | `kernelOf? a b` returns a program exactly when `a.cols = b.rows`, and it is `kernel a.rows a.cols b.cols` | `kernelOf?_ok_iff`, `kernelOf?_eq` |
-| the Rust and the WGSL AST lowered from `kernel r k c` leave the same words, whenever the checked lowering succeeds | `kernelRust_run`, `kernelWgsl_run`, with `Evidentc.Ir.IndexedProgram.toRust?_run`, `toWgsl?_run` |
+| the Rust and the WGSL AST lowered from `kernel r k c` leave the same words, whenever the checked lowering succeeds, `r * k + k * c ≤ 64` and the array has fewer than `2^32` words | `kernelRust_run`, `kernelWgsl_run`, with `Evidentc.Ir.IndexedProgram.toRust?_run`, `toWgsl?_run` |
 | the checked lowerings succeed for `2×3 · 3×2` and `3×3 · 3×3` | `shipped_checked` |
 
 `kernel_runWith` states the same for every array of that length, not only one written as two flat representations: the program leaves the input words followed by `flatProduct`, the product computed on the words, and `flatProduct_flat` identifies that with `(A * B).flat`.
@@ -85,17 +85,18 @@ In `check.sh`:
 
 ## What the target type systems accept
 
-Each row is a file under `negative/` compiled by `check.sh` with rustc 1.97.1 (stable, `--edition=2021`) or validated with naga-cli 30.0.2. The outcomes were observed, then pinned: a tool version that changes one fails the check. They say what these two tools do, not what the languages specify.
+Each row is a file under `negative/` compiled by `check.sh` with rustc 1.97.1 (stable, `--edition=2021`) or validated with naga-cli 30.0.2. The outcomes were observed, then pinned, each rejection with its number of errors and the locations of its diagnostics: a tool version that changes one fails the check. They say what these two tools do, not what the languages specify.
 
 | Form | File | Observed |
 |---|---|---|
 | product of `Matrix<2, 3>` and `Matrix<3, 2>` | `matched.rs` | compiles; returns `[[58, 64], [139, 154]]` |
-| product of `Matrix<2, 3>` and `Matrix<2, 2>` | `mismatch.rs` | rejected, `E0308` (mismatched types: expected `3`, found `2`); also with `--emit=metadata`, so by the type checker alone |
-| flat storage `[u32; R * C]` over const parameters | `flat_generic.rs` | rejected: `generic parameters may not be used in const operations`. This message has no error code |
-| the same with `#![feature(generic_const_exprs)]` | `flat_generic_feature.rs` | rejected, `E0554`: a feature attribute may not be used on the stable channel |
-| result type `[[u32; C]; R1 + R2]` | `concat_generic.rs` | rejected with the same message, no error code |
+| product of `Matrix<2, 3>` and `Matrix<2, 2>` | `mismatch.rs` | rejected, one error, `E0308` (mismatched types: expected `3`, found `2`), at the argument; also with `--emit=metadata`, so by the type checker alone |
+| flat storage `[u32; R * C]` over const parameters | `flat_generic.rs` | rejected: `generic parameters may not be used in const operations`, twice, at `R` and at `C`. This message has no error code |
+| the same with `#![feature(generic_const_exprs)]` and the bound `where [(); R * C]:` that the feature asks for | `flat_generic_feature.rs` | rejected, one error, `E0554`: a feature attribute may not be used on the stable channel. Without the `where` clause rustc reports a second error, `unconstrained generic constant`, which has no code |
+| result type `[[u32; C]; R1 + R2]` | `concat_generic.rs` | rejected with the same message, twice, at `R1` and at `R2`; no error code |
 | a further parameter `R` and `const { assert!(R == R1 + R2) }` in the body, used with `R = 3` for `1 + 2` | `concat_assert_ok.rs` | compiles; returns the stacked rows |
-| the same used with `R = 4` | `concat_assert_bad.rs` | passes `--emit=metadata` (exit code 0); rejected in a full build, `E0080`, when the function is instantiated |
+| the same used with `R = 4` | `concat_assert_bad.rs` | passes `--emit=metadata` (exit code 0); rejected in a full build, one error, `E0080`, at the assertion, when the function is instantiated by the call |
+| the same wrong use inside a generic library function that nothing calls | `concat_assert_uninstantiated.rs` | compiles as a library (exit code 0) |
 | WGSL function with template parameters, `fn matmul<R, C>(…)` | `generic_fn.wgsl` | rejected by naga's parser: expected `(`, found `<` |
 | WGSL parameter of type `array<u32>` | `runtime_array_param.wgsl` | rejected by naga's validator: a type that can't be passed into functions |
 | WGSL parameter of type `array<u32, N>`, `N` an `override` declaration | `override_array_param.wgsl` | accepted by naga. The WGSL that naga writes for the module, `fn first(a: array<N>)`, is rejected by naga's parser |
@@ -103,22 +104,32 @@ Each row is a file under `negative/` compiled by `check.sh` with rustc 1.97.1 (s
 Three points that the table alone does not make:
 
 - **A rejection without an error code.** rustc reports the two computed-length forms with a plain `error:`. There is no code to pin, so `check.sh` pins the message and that the diagnostics carry no `E` code.
-- **A check at compile time that is not a type error.** The inline const assertion rejects `R ≠ R1 + R2` before the program can run, but only when the function is instantiated for code generation. A type check alone (`--emit=metadata`, which is what `cargo check` asks for) accepts the wrong use. The relation between the three parameters is checked by the compiler; it is not expressed in the type of `vstack`, whose signature accepts any `R`.
+- **A check at compile time that is not a type error.** The inline const assertion rejects `R ≠ R1 + R2` before the program can run, but only when the function is instantiated for code generation. A type check alone (`--emit=metadata`, which is what `cargo check` asks for) accepts the wrong use. So does a full build of a library whose generic function makes the wrong use and is never called: the assertion is evaluated per instance, and a function with a parameter left open has none. The error then appears in whichever crate first instantiates it. The relation between the three parameters is checked by the compiler; it is not expressed in the type of `vstack`, whose signature accepts any `R`.
 - **An acceptance that is not a capability.** The WGSL specification makes a fixed-size array constructible, and so passable to a function, only when its element count is a const-expression (its sections "Constructible Types" and "Fixed-Footprint Types"), which an `override` is not. naga 30.0.2 accepts the parameter anyway and cannot write the module back as WGSL that it parses. This is recorded as the behavior of one naga version. It was not checked against another WGSL implementation, and one `override` gives one shape per pipeline, not a function usable at two shapes.
 
 WGSL's own matrix types do not apply: `matCxR<T>` has 2 to 4 columns and rows and a floating-point `T` (specification, "Matrix Types"), so there is no `u32` matrix and no shape outside that range.
 
-**Alternatives used.** For flat storage of computed length: nested arrays `[[u32; C]; R]` in the const-generic type, and, for the flat layout itself, one function per shape with the length as a literal (`[u32; 16]`). For a shape computed by arithmetic: a further const parameter with an inline const assertion, tested for the stacked rows only. For a shape-generic WGSL function: one function per shape, with the shape checked by the generator.
+### Constraints that cannot be expressed in the target types
+
+With the pinned tools, on stable Rust and in WGSL as naga validates it:
+
+- **The length of flat storage as a product of the dimensions**, `[u32; R * C]` in a Rust type with const parameters. Rejected. Alternative used: nested arrays `[[u32; C]; R]` in the const-generic type; for the flat layout itself, one function per shape with the length as a literal (`[u32; 16]`).
+- **A shape computed by arithmetic**, `R1 + R2` rows in a Rust result type. Rejected. Alternative used: a further const parameter and an inline const assertion, which is a check at instantiation and not a type (see above); tested for the stacked rows only.
+- **A WGSL function generic over the shape**: template parameters on a function, or an array parameter without a fixed length. Rejected. Alternative used: one function per shape.
+- **Agreement of the inner dimensions in WGSL**, and that the 16 words of `matmul_2x3_3x2` are a `2×3` matrix, a `3×2` matrix and their product. The parameter type `ptr<function, array<u32, 16>>` carries the total length only. Alternative used: the shape check of the generator (`kernelOf?_ok_iff`), before any code exists.
+- **Not expressible in either target, and not attempted**: the laws of the product. No type here says that `mul` is associative; that is a theorem about the model.
+
+Expressible, for contrast: agreement of the inner dimensions of a product in Rust, by one const parameter in two types (`mismatch.rs`).
 
 ## Hypotheses
 
 **H9: supported.** The signature `Matrix<R, K>::mul(&Matrix<K, C>) -> Matrix<R, C>` over nested arrays compiles on stable rustc 1.97.1. A call with mismatched inner dimensions is rejected by the type checker with `E0308`, and the matched call compiles. The model's product has the same result as the const-generic function on the 448 products of `generate vectors`, over seven shapes, and associativity and the identity laws are proven for the model (`Matrix.mul_assoc`, `Matrix.one_mul`, `Matrix.mul_one`). The limits: "accepts exactly matching inner dimensions" rests on one rejected and one accepted call and on Rust's rule that one const parameter has one value; the agreement with the model is a test on those vectors, not a theorem.
 
-**H10: partly supported.** Each candidate has a recorded rejection and an alternative that is implemented and tested, as the hypothesis says. Three of its expectations did not hold as written:
+**H10: partly supported.** Each candidate has a recorded rejection and an alternative that is implemented and tested, as the hypothesis says. Of its three expectations, one held with a caveat about the form of the evidence, and two did not hold as written:
 
-- It expected rustc to reject the flat generic form. rustc does, and likewise the computed shape, but with no error code, so the pinned evidence is a message.
-- It lists shape arithmetic among the constraints that cannot be expressed. In a type, on stable, it cannot. The constraint can still be checked at compile time, outside the type checker, by an inline const assertion (`E0080` at instantiation). Whether that counts as "expressed" depends on whether a check that `cargo check` does not run is acceptable; the experiment records both facts and does not decide.
-- It expected naga to reject a shape-generic function. naga rejects template parameters and a runtime-sized array parameter. It accepts an array parameter whose length is an `override` declaration, which the specification's text excludes. As a statement about naga 30.0.2 that expectation is refuted for this form; as a statement about WGSL it is not, and the accepted module is not one that naga can write back.
+- *Held, with a caveat.* It expected rustc to reject the flat generic form. rustc does, and likewise the computed shape. The caveat: the rejection has no error code, so the pinned evidence is a message, the number of errors and their locations.
+- *Did not hold as written.* It lists shape arithmetic among the constraints that cannot be expressed. In a type, on stable, it cannot. The constraint can still be checked at compile time, outside the type checker, by an inline const assertion (`E0080` at instantiation; nothing for a generic function that is never instantiated). Whether that counts as "expressed" depends on whether a check that `cargo check` does not run is acceptable; the experiment records both facts and does not decide.
+- *Did not hold as written.* It expected naga to reject a shape-generic function. naga rejects template parameters and a runtime-sized array parameter. It accepts an array parameter whose length is an `override` declaration, which the specification's text excludes. As a statement about naga 30.0.2 that expectation is refuted for this form; as a statement about WGSL it is not, and the accepted module is not one that naga can write back.
 
 Nothing that the plan expected to be rejected by rustc was accepted.
 

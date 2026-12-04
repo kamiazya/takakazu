@@ -1,11 +1,6 @@
 import ShapeIndexedMatmul
 import Evidentc.Ir.IndexedLower
 
-/-!
-The axioms of the theorems of this experiment, one report for each; check.sh checks them
-with scripts/check-axioms.py.
--/
-
 #print axioms ShapeIndexedMatmul.sum_zero
 #print axioms ShapeIndexedMatmul.sum_add
 #print axioms ShapeIndexedMatmul.mul_sum

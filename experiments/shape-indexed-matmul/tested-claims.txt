@@ -14,14 +14,15 @@ lowered_rust_matches_model	matmul_3x3_3x3 on its {cpu.lowered.3x3} vectors ({cpu
 cpu_mutants	compiled with rustc {rustc} on {host}
 cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
 rust_mismatch_rejected	rustc {rustc} on {host}
-rust_mismatch_rejected	is rejected (error codes: {rust.mismatch.codes}; mismatched types
+rust_mismatch_rejected	is rejected ({rust.mismatch.errors} error, error codes: {rust.mismatch.codes}; mismatched types
 rust_mismatch_rejected	(--emit=metadata, error codes: {rust.mismatch.metadata.codes})
 rust_shape_arithmetic	rustc {rustc} on {host}
-rust_shape_arithmetic	(flat storage, error codes: {rust.flat.codes})
-rust_shape_arithmetic	(computed shape, error codes: {rust.concat.codes})
-rust_shape_arithmetic	(feature attribute, error codes: {rust.flat_feature.codes})
+rust_shape_arithmetic	(flat storage, {rust.flat.errors} errors, one for each parameter, error codes: {rust.flat.codes})
+rust_shape_arithmetic	(computed shape, {rust.concat.errors} errors, error codes: {rust.concat.codes})
+rust_shape_arithmetic	(feature attribute, {rust.flat_feature.errors} error, error codes: {rust.flat_feature.codes})
 rust_shape_arithmetic	(--emit=metadata exits with {rust.concat_assert_bad.metadata.exit})
-rust_shape_arithmetic	(inline const assertion, error codes: {rust.concat_assert_bad.codes})
+rust_shape_arithmetic	(inline const assertion, {rust.concat_assert_bad.errors} error, error codes: {rust.concat_assert_bad.codes})
+rust_shape_arithmetic	(uninstantiated, rustc exits with {rust.concat_assert_uninstantiated.exit})
 wgsl_shape_generic	naga --input-kind wgsl (naga-cli {naga-cli})
 wgsl_shape_generic	found "<"; naga exits with {wgsl.generic_fn.exit})
 wgsl_shape_generic	passed into functions; naga exits with {wgsl.runtime_array.exit})

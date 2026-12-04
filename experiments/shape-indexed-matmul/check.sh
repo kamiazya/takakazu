@@ -24,12 +24,14 @@
 # exactly the comparisons that call the mutated function.
 #
 # Then the probes of the target type systems, whose outcomes are recorded as observed and
-# pinned: rustc on a product of mismatched shapes (E0308; the matched product compiles and
-# runs); rustc on flat storage [u32; R * C] and on a result type with R1 + R2 rows (rejected
-# with a message that has no error code), on the same with the unstable feature (E0554), and
-# on the alternative with an inline const assertion (the wrong use passes --emit=metadata and
-# fails code generation with E0080; the right use compiles and runs); naga on a function with
-# template parameters and on a runtime-sized array parameter (rejected), and on an array
+# pinned, each rejection with its number of errors and the locations of its diagnostics: rustc
+# on a product of mismatched shapes (E0308; the matched product compiles and runs); rustc on
+# flat storage [u32; R * C] and on a result type with R1 + R2 rows (rejected with a message
+# that has no error code), on the same with the unstable feature and the bound it asks for
+# (E0554, the only error), and on the alternative with an inline const assertion (the wrong
+# use passes --emit=metadata and fails code generation with E0080; the right use compiles and
+# runs; the wrong use in a generic function that nothing calls compiles); naga on a function
+# with template parameters and on a runtime-sized array parameter (rejected), and on an array
 # parameter whose length is an override declaration (accepted; naga's own WGSL output for it
 # is rejected). A change of rustc or naga that changes one of these fails this check: the
 # record of what is expressible is then out of date.
@@ -138,6 +140,9 @@ grep -qxF 'pub fn matmul_2x3_3x2(state: &mut [u32; 16]) {' out/shape_indexed_mat
 grep -qxF 'pub fn matmul_3x3_3x3(state: &mut [u32; 27]) {' out/shape_indexed_matmul.rs || { echo "out/shape_indexed_matmul.rs: no matmul_3x3_3x3 on 27 words" >&2; exit 1; }
 grep -qxF 'fn matmul_2x3_3x2(state: ptr<function, array<u32, 16>>) {' out/shape_indexed_matmul.wesl || { echo "out/shape_indexed_matmul.wesl: no matmul_2x3_3x2 on 16 words" >&2; exit 1; }
 grep -qxF 'fn matmul_3x3_3x3(state: ptr<function, array<u32, 27>>) {' out/shape_indexed_matmul.wesl || { echo "out/shape_indexed_matmul.wesl: no matmul_3x3_3x3 on 27 words" >&2; exit 1; }
+# At least the 448 vectors of the manifest (the manifest and the record both come from the
+# generator, so this number is pinned here).
+[ "$(wc -l < out/vectors.txt)" -ge 448 ] || { echo "out/vectors.txt: fewer than 448 vectors" >&2; exit 1; }
 # The input of the theorem kernel_example, as a vector.
 grep -qxF '2 3 2 1 2 3 4 5 6 7 8 9 10 11 12 = 58 64 139 154' out/vectors.txt || { echo "out/vectors.txt: no vector of ShapeIndexedMatmul.kernel_example" >&2; exit 1; }
 
@@ -264,8 +269,9 @@ python3 "$tc" grab "$rec" cpu.lowered.3x3.mismatches out/vectors_cpu.log '^lower
 step "negative control: six mutated copies, four of matrix.rs and two of the emitted Rust, fail vectors_cpu.rs in exactly the comparisons that call the mutated function"
 # mutate NAME FILE LABELS FROM TO: a copy of FILE (matrix.rs or the emitted Rust) with the
 # fixed text FROM, which must occur exactly once, replaced by TO; it must compile and make
-# vectors_cpu exit with 1, with mismatches in exactly the comparisons LABELS (joined with `|`):
-# those that call the mutated function. The product of matrix.rs is also called by the
+# vectors_cpu exit with 1, with mismatches in exactly the comparisons LABELS, each written
+# `label=count` with the number of mismatches observed for it (joined with `|`): those that
+# call the mutated function. The product of matrix.rs is also called by the
 # identity products.
 mutants=0
 mutate() {
@@ -289,7 +295,7 @@ PY
   "$dir/vectors_cpu" out/vectors.txt > "$dir/log" 2>&1
   code=$?
   set -e
-  failed=$(sed -n 's/^\([a-z_0-9 -]*\): [0-9]* compared, [1-9][0-9]* mismatches$/\1/p' "$dir/log" | paste -sd'|' -)
+  failed=$(sed -n 's/^\([a-z_0-9 -]*\): [0-9]* compared, \([1-9][0-9]*\) mismatches$/\1=\2/p' "$dir/log" | paste -sd'|' -)
   if [ "$code" != 1 ] || [ "$failed" != "$labels" ]; then
     cat "$dir/log" >&2
     echo "mutant $name: exit code $code with mismatches in '$failed', expected 1 with mismatches in exactly '$labels'" >&2
@@ -299,24 +305,25 @@ PY
   echo "mutant $name: mismatches in exactly: $failed"
 }
 # matrix.rs: the sum of the products is a difference.
-mutate sum-as-difference matrix.rs 'const-generic product|identity products' 'acc = acc.wrapping_add(' 'acc = acc.wrapping_sub('
+mutate sum-as-difference matrix.rs 'const-generic product=434|identity products=882' 'acc = acc.wrapping_add(' 'acc = acc.wrapping_sub('
 # matrix.rs: the left entry is read from column 0.
-mutate left-column-0 matrix.rs 'const-generic product|identity products' 'self.0[i][l].wrapping_mul(' 'self.0[i][0].wrapping_mul('
+mutate left-column-0 matrix.rs 'const-generic product=305|identity products=752' 'self.0[i][l].wrapping_mul(' 'self.0[i][0].wrapping_mul('
 # matrix.rs: the accumulator starts at 1.
-mutate accumulator-1 matrix.rs 'const-generic product|identity products' 'let mut acc = 0u32;' 'let mut acc = 1u32;'
+mutate accumulator-1 matrix.rs 'const-generic product=448|identity products=896' 'let mut acc = 0u32;' 'let mut acc = 1u32;'
 # matrix.rs: the diagonal of the identity is 2.
-mutate identity-2 matrix.rs 'identity products' 'out[i][i] = 1;' 'out[i][i] = 2;'
+mutate identity-2 matrix.rs 'identity products=882' 'out[i][i] = 1;' 'out[i][i] = 2;'
 # Emitted Rust: word 13 of matmul_2x3_3x2 multiplies w0 by w6 in place of w7.
-mutate lowered-2x3-operand shape_indexed_matmul.rs 'lowered matmul_2x3_3x2' 'state[13] = w0.wrapping_mul(w7)' 'state[13] = w0.wrapping_mul(w6)'
+mutate lowered-2x3-operand shape_indexed_matmul.rs 'lowered matmul_2x3_3x2=61' 'state[13] = w0.wrapping_mul(w7)' 'state[13] = w0.wrapping_mul(w6)'
 # Emitted Rust: word 26 of matmul_3x3_3x3 is stored to word 25.
-mutate lowered-3x3-store shape_indexed_matmul.rs 'lowered matmul_3x3_3x3' 'state[26] = ' 'state[25] = '
+mutate lowered-3x3-store shape_indexed_matmul.rs 'lowered matmul_3x3_3x3=64' 'state[26] = ' 'state[25] = '
 [ "$mutants" -eq 6 ] || { echo "expected 6 mutants, ran $mutants" >&2; exit 1; }
 python3 "$tc" set "$rec" mutants.count "$mutants"
 
 # The probes below record what the pinned tools report. probe_rustc KEY FILE ARGS...: compile
 # negative/FILE.rs against matrix.rs with ARGS; the exit code is left in $rc and the distinct
-# error codes of the diagnostics, in order, joined with `,`, or `none`, in $codes. Both are
-# recorded under rust.KEY.
+# error codes of the diagnostics, in order, joined with `,`, or `none`, in $codes, and the
+# number of errors that rustc counts (`aborting due to N previous error(s)`; 0 without that
+# line) in $errors. All three are recorded under rust.KEY.
 probe_rustc() {
   local key="$1" file="$2" log="out/probe-$1.log"
   shift 2
@@ -326,9 +333,12 @@ probe_rustc() {
   set -e
   codes=$(sed -n 's/^error\[\(E[0-9]*\)\].*/\1/p' "$log" | sort -u | paste -sd, -)
   codes=${codes:-none}
+  errors=$(sed -n 's/^error: aborting due to \([0-9]*\) previous errors\{0,1\}.*/\1/p' "$log")
+  errors=${errors:-0}
+  python3 "$tc" set "$rec" "rust.$key.errors" "$errors"
   python3 "$tc" set "$rec" "rust.$key.exit" "$rc"
   python3 "$tc" set "$rec" "rust.$key.codes" "$codes"
-  echo "rustc on negative/$file.rs ($*): exit code $rc, error codes: $codes"
+  echo "rustc on negative/$file.rs ($*): exit code $rc, errors: $errors, error codes: $codes"
 }
 # expect WHAT CONDITION...: fail with the log of the last probe unless the condition holds.
 expect() {
@@ -339,6 +349,14 @@ expect() {
     echo "not observed: $what" >&2
     exit 1
   fi
+}
+# at LOCATION...: the log of the last probe reports each LOCATION (file:line:column) after
+# rustc's `-->` or naga's `┌─`.
+at() {
+  local loc
+  for loc in "$@"; do
+    expect "a diagnostic at $loc" grep -qE "^ *(-->|┌─) $loc\$" "$log_of_probe"
+  done
 }
 
 step "probe: rustc rejects the product of a Matrix<2, 3> and a Matrix<2, 2> with E0308; the matched product compiles and runs"
@@ -351,11 +369,15 @@ probe_rustc mismatch mismatch -o out/probe-mismatch
 log_of_probe=out/probe-mismatch.log
 expect "negative/mismatch.rs rejected with exactly E0308" [ "$rc" -eq 1 ] 
 expect "negative/mismatch.rs rejected with exactly E0308" [ "$codes" = "E0308" ]
+expect "negative/mismatch.rs: one error" [ "$errors" -eq 1 ]
+at negative/mismatch.rs:8:19
 expect "the mismatch is reported as expected 3, found 2" grep -qF 'expected `3`, found `2`' "$log_of_probe"
 probe_rustc mismatch.metadata mismatch --emit=metadata -o out/probe-mismatch.rmeta
 log_of_probe=out/probe-mismatch.metadata.log
 expect "negative/mismatch.rs rejected by the type checker alone with E0308" [ "$rc" -eq 1 ]
 expect "negative/mismatch.rs rejected by the type checker alone with E0308" [ "$codes" = "E0308" ]
+expect "negative/mismatch.rs: one error from the type checker alone" [ "$errors" -eq 1 ]
+at negative/mismatch.rs:8:19
 
 step "probe: rustc on flat storage [u32; R * C] and on a result type with R1 + R2 rows over const parameters"
 generic_message='error: generic parameters may not be used in const operations'
@@ -364,15 +386,25 @@ log_of_probe=out/probe-flat.log
 expect "negative/flat_generic.rs rejected" [ "$rc" -eq 1 ]
 expect "negative/flat_generic.rs rejected with a message without an error code" [ "$codes" = "none" ]
 expect "negative/flat_generic.rs: $generic_message" grep -qxF "$generic_message" "$log_of_probe"
+# One error for each of the two parameters.
+expect "negative/flat_generic.rs: two errors" [ "$errors" -eq 2 ]
+expect "negative/flat_generic.rs: both errors are that message" [ "$(grep -cxF "$generic_message" "$log_of_probe")" -eq 2 ]
+at negative/flat_generic.rs:3:59 negative/flat_generic.rs:3:63
 probe_rustc flat_feature flat_generic_feature -o out/probe-flat-feature
 log_of_probe=out/probe-flat_feature.log
 expect "negative/flat_generic_feature.rs rejected" [ "$rc" -eq 1 ]
 expect "negative/flat_generic_feature.rs rejected with exactly E0554" [ "$codes" = "E0554" ]
+expect "negative/flat_generic_feature.rs: one error" [ "$errors" -eq 1 ]
+expect "negative/flat_generic_feature.rs: no error line without a code besides the count" [ "$(grep -c '^error: ' "$log_of_probe")" -eq 1 ]
+at negative/flat_generic_feature.rs:5:1
 probe_rustc concat concat_generic -o out/probe-concat
 log_of_probe=out/probe-concat.log
 expect "negative/concat_generic.rs rejected" [ "$rc" -eq 1 ]
 expect "negative/concat_generic.rs rejected with a message without an error code" [ "$codes" = "none" ]
 expect "negative/concat_generic.rs: $generic_message" grep -qxF "$generic_message" "$log_of_probe"
+expect "negative/concat_generic.rs: two errors" [ "$errors" -eq 2 ]
+expect "negative/concat_generic.rs: both errors are that message" [ "$(grep -cxF "$generic_message" "$log_of_probe")" -eq 2 ]
+at negative/concat_generic.rs:6:17 negative/concat_generic.rs:6:22
 
 step "probe: the alternative for a computed shape, a further const parameter with an inline const assertion"
 probe_rustc concat_assert_ok concat_assert_ok -o out/probe-concat-assert-ok
@@ -388,6 +420,14 @@ log_of_probe=out/probe-concat_assert_bad.log
 expect "negative/concat_assert_bad.rs rejected at code generation" [ "$rc" -eq 1 ]
 expect "negative/concat_assert_bad.rs rejected with exactly E0080" [ "$codes" = "E0080" ]
 expect "the failed assertion is R == R1 + R2" grep -qF 'assertion failed: R == R1 + R2' "$log_of_probe"
+expect "negative/concat_assert_bad.rs: one error" [ "$errors" -eq 1 ]
+# The assertion in matrix.rs, and the call that instantiates the function.
+at matrix.rs:50:13 negative/concat_assert_bad.rs:8:27
+# A generic function that makes the same wrong use for every number of columns, and that
+# nothing calls, is never instantiated: a full library build accepts it.
+probe_rustc concat_assert_uninstantiated concat_assert_uninstantiated --crate-type lib -Dwarnings -o out/libprobe_uninstantiated.rlib
+log_of_probe=out/probe-concat_assert_uninstantiated.log
+expect "negative/concat_assert_uninstantiated.rs compiles as a library" [ "$rc" -eq 0 ]
 
 # probe_naga KEY FILE [OUTPUT]: validate FILE with naga (and write OUTPUT); the exit code is
 # left in $rc and recorded under wgsl.KEY.exit. The log has naga's colors removed.
@@ -408,15 +448,19 @@ step "probe: naga on a function with template parameters, on a runtime-sized arr
 probe_naga generic_fn negative/generic_fn.wgsl
 expect "negative/generic_fn.wgsl rejected by the parser" [ "$rc" -eq 1 ]
 expect "negative/generic_fn.wgsl: expected (, found <" grep -qF 'error: expected `(`, found "<"' "$log_of_probe"
+at negative/generic_fn.wgsl:2:10
 probe_naga runtime_array negative/runtime_array_param.wgsl
 expect "negative/runtime_array_param.wgsl rejected by the validator" [ "$rc" -eq 255 ]
 expect "negative/runtime_array_param.wgsl: a type that can't be passed into functions" grep -qF "has a type that can't be passed into functions" "$log_of_probe"
+# naga names this file without its directory.
+at runtime_array_param.wgsl:3:1
 probe_naga override_array negative/override_array_param.wgsl out/override_array_param.out.wgsl
 expect "negative/override_array_param.wgsl accepted" [ "$rc" -eq 0 ]
 expect "naga writes the parameter as array<N>" grep -qxF 'fn first(a: array<N>) -> u32 {' out/override_array_param.out.wgsl
 probe_naga override_array.output out/override_array_param.out.wgsl
 expect "naga's WGSL output for negative/override_array_param.wgsl rejected by its parser" [ "$rc" -eq 1 ]
 expect "naga's WGSL output: Could not parse WGSL" grep -qF 'Could not parse WGSL' "$log_of_probe"
+at out/override_array_param.out.wgsl:3:19
 
 step "tested claims: the manifest states what the checks above observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
