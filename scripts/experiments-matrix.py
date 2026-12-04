@@ -63,17 +63,20 @@ experiments/:
 An experiment whose files reach outside its directory without naming where (UNRESOLVED:
 `../$name`, `cd ..`, `$(dirname "$PWD")`, `git rev-parse --show-toplevel`, `.parent.parent`,
 `$root/experiments/$name`, a symbolic link, and the like) depends on every other one: a
-change to any experiment selects it, and the log names the file and the text.
+change to any experiment selects it, and the log names the file and the text. So does one
+that climbs back past a sibling it named (`../<name>/../..`), although that reaches the
+root of the repository, which a file may: a pattern cannot count how far a path climbs, and
+a file that means the root writes `../..`.
 
 The selection is a decision about cost, not evidence. It does not see: a name of another
 experiment built from parts (`d=..; "$d/other"`, `"exp" + "eriments"`), a path from the
 root of the repository whose text does not hold `experiments` (`cd ../..` and then a
 variable that holds it), `..` followed by an argument that is not an option (`rsync ..
-dest`), a climb past a path of two or more names (`../a/b/../../..`), a file that a Lean program opens under a name other than
-`../<other>`, a file tracked under .lake/, out/ or target/, and what a line that starts
-with `#` or `//` does when it is not a comment (in a here-document). An experiment that
-reads a file in such a way is not selected, and its failure then shows on main, where
-every experiment runs.
+dest`), a climb past a path of two or more names (`a/b/../../..`, `"$here/sub/../.."`), a
+file that a Lean program opens under a name other than `../<other>`, a file tracked under
+.lake/, out/ or target/, and what a line that starts with `#` or `//` does when it is not
+a comment (in a here-document). An experiment that reads a file in such a way is not
+selected, and its failure then shows on main, where every experiment runs.
 
 Prints, in the format of $GITHUB_OUTPUT: `matrix=<json>`, a job matrix `{"include": [...]}`
 with one entry per selected experiment (none: `{"include":[]}`, which a job must not expand);
@@ -203,20 +206,22 @@ ROOTED = re.compile(r"(?<![\w.-])experiments/([a-z0-9][a-z0-9-]*)")
 # Text that reaches outside the experiment's directory without naming where: a sibling
 # given by a variable, a pattern or a format (`../%s`); the directory of the experiments
 # itself (`..` as a word that ends a command or follows an option, as in `cd ..`, `cd ../`,
-# `pushd ..`, `git -C ..`, `find .. -name`, `x=..`; `<path>/..`; a name followed by `/../..`,
-# as in `../<name>/../..` and `sub/../..`, which climbs past where it started; `".."` as an
-# argument; the directory of $PWD; a `dirname` of a `dirname`; `.parent.parent`); the root
-# of the repository asked of git; and the directory experiments/ of the root without the
-# name of an experiment after it. Such an experiment depends on every other one. `..`
-# followed by another word that is not an option is not in this list: in prose it is a
-# range (`x0 .. x7`).
+# `pushd ..`, `git -C ..`, `find .. -name`, `x=..`, `cd .. # up`, `cd .. 2>/dev/null`,
+# `cd ..}`; `<path>/..`; a name followed by `/../..`, as in `../<name>/../..` and
+# `sub/../..`, which climbs past where it started; `".."` as an argument; the directory of
+# $PWD; a `dirname` of a `dirname`; `.parent.parent`); the root of the repository asked of
+# git; and the directory experiments/ of the root without the name of an experiment after
+# it. Such an experiment depends on every other one. `..` followed by another word that is
+# not an option is not in this list: in prose it is a range (`x0 .. x7`).
 # `../..`, the root of the repository, is not in this list: every check.sh builds the shared
 # libraries there, and a path from the root into another experiment spells `experiments`.
+# `../<name>/../..` also reaches the root and is reported all the same: a pattern cannot
+# count how far a path climbs, so a file that means the root writes `../..`.
 ANY_SIBLING = re.compile(r"\.\./[\"'$*{\[?%]")
 UNRESOLVED = re.compile("|".join((
     ANY_SIBLING.pattern,
-    r"(?:[\w-]+[ \t]+|=)(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[ \t]*(?:[\n;&|)<>]|-\w|$))",
-    r"-\w[\w-]*[ \t]+(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[\s;&|)<>]|$)",
+    r"(?:[\w-]+[ \t]+|=)(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[ \t]*(?:[\n;&|)<>#}`\\]|\d*>|-\w|$))",
+    r"-\w[\w-]*[ \t]+(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[\s;&|)<>}`\\]|$)",
     r"(?<!\.\.)/\.\.(?![\w./])",
     r"[(,/=]\s*[\"']\.\.[\"']",
     r"(?<![^\s\"'=(])(?:\.\.?/)?[\w-]+/\.\./\.\.(?![\w.])",
@@ -730,6 +735,10 @@ def self_test():
         ("py-root", "gen.py", 'base = root / "experiments" / name\n', EVERY),
         ("cd-slash", "check.sh", "cd ../ && bash base/generate.sh\n", EVERY),
         ("pushd", "check.sh", "pushd .. >/dev/null\nbash base/generate.sh\n", EVERY),
+        ("cd-comment", "check.sh", "cd .. # x\nbash base/generate.sh\n", EVERY),
+        ("cd-redirect", "check.sh", "cd .. 2>/dev/null\nbash base/generate.sh\n", EVERY),
+        ("cd-brace", "check.sh", "cd ..}\n", EVERY),
+        ("pushd-comment", "check.sh", "pushd .. # x\nbash base/generate.sh\n", EVERY),
         ("git-c", "check.sh", "git -C .. ls-files\n", EVERY),
         ("find-parent", "check.sh", "find .. -name check.sh\n", EVERY),
         ("realpath", "check.sh", "siblings=$(realpath ..)\n", EVERY),
@@ -740,7 +749,8 @@ def self_test():
         ("py-fstring", "gen.py", 'base = f"../{name}/data.json"\n', EVERY),
         ("py-dirname", "gen.py", "import os\nsiblings = os.path.dirname(os.path.dirname(__file__))\n", EVERY),
         ("sh-dirname", "check.sh", 'siblings=$(dirname "$(dirname "$0")")\n', EVERY),
-        ("climb", "check.sh", "cat ../base/../../x\n", EVERY),
+        # It reaches the root, which `../..` may, and is reported: the pattern cannot count.
+        ("climb-to-root", "check.sh", "cat ../base/../../x\n", EVERY),
         ("climb-sub", "check.sh", "ls sub/../..\n", EVERY),
         # Look-alikes of those that stay inside or name where they go.
         ("cd-sibling", "check.sh", "cd ../base/ && bash generate.sh\ncd ../exp-f32\n", {"base", "exp-f32"}),

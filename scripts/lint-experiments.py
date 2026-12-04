@@ -191,18 +191,20 @@ ROOTED = re.compile(r"(?<![\w.-])experiments/([a-z0-9][a-z0-9-]*)")
 ANY_SIBLING = re.compile(r"\.\./[\"'$*{\[?%]")
 # ANY_SIBLING; the directory of the experiments itself (`..` as a word that ends a command or
 # follows an option, as in `cd ..`, `cd ../`, `pushd ..`, `git -C ..`, `find .. -name`,
-# `x=..`; `<path>/..`; a name followed by `/../..`, as in `../<name>/../..` and `sub/../..`,
-# which climbs past where it started; `".."` as an argument; the directory of $PWD; a
+# `x=..`, `cd .. # up`, `cd .. 2>/dev/null`, `cd ..}`; `<path>/..`; a name followed by
+# `/../..`, as in `../<name>/../..` and `sub/../..`, which climbs past where it started; `".."` as an argument; the directory of $PWD; a
 # `dirname` of a `dirname`; `.parent.parent`); the root of the repository asked of git; and
 # the directory experiments/ of the root without the name of an experiment after it. `..`
 # followed by another word that is not an option is not in this list: in prose it is a
 # range (`x0 .. x7`).
 # `../..`, the root of the repository, is not in this list: every check.sh builds the shared
 # libraries there, and a path from the root into another experiment spells `experiments`.
+# `../<name>/../..` also reaches the root and is reported all the same: a pattern cannot
+# count how far a path climbs, so a file that means the root writes `../..`.
 REACH = re.compile("|".join((
     ANY_SIBLING.pattern,
-    r"(?:[\w-]+[ \t]+|=)(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[ \t]*(?:[\n;&|)<>]|-\w|$))",
-    r"-\w[\w-]*[ \t]+(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[\s;&|)<>]|$)",
+    r"(?:[\w-]+[ \t]+|=)(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[ \t]*(?:[\n;&|)<>#}`\\]|\d*>|-\w|$))",
+    r"-\w[\w-]*[ \t]+(?:\.\./?|\"\.\./?\"|'\.\./?')(?=[\s;&|)<>}`\\]|$)",
     r"(?<!\.\.)/\.\.(?![\w./])",
     r"[(,/=]\s*[\"']\.\.[\"']",
     r"(?<![^\s\"'=(])(?:\.\.?/)?[\w-]+/\.\./\.\.(?![\w.])",
@@ -995,6 +997,10 @@ REACHES_UNNAMED = [
     ("tools/check.py", "siblings = os.path.join(here, os.pardir)", 1, "os.pardir"),
     ("run.sh", "cd ../ && bash good/generate.sh", 1, "cd ../"),
     ("run.sh", "pushd .. >/dev/null", 1, "pushd .."),
+    ("run.sh", "cd .. # x", 1, "cd .."),
+    ("run.sh", "cd .. 2>/dev/null", 1, "cd .."),
+    ("run.sh", "cd ..}", 1, "cd .."),
+    ("run.sh", "pushd .. # x", 1, "pushd .."),
     ("run.sh", "git -C .. ls-files", 1, "-C .."),
     ("run.sh", "find .. -name check.sh", 1, "find .."),
     ("run.sh", "siblings=$(realpath ..)", 1, "realpath .."),
@@ -1005,6 +1011,7 @@ REACHES_UNNAMED = [
     ("tools/check.py", 'base = f"../{name}/x.txt"', 1, "../{"),
     ("tools/check.py", "siblings = os.path.dirname(os.path.dirname(__file__))", 1, "dirname(os.path.dirname"),
     ("run.sh", 'siblings=$(dirname "$(dirname "$0")")', 1, 'dirname "$(dirname'),
+    # It reaches the root, which `../..` may, and is reported: the pattern cannot count.
     ("run.sh", "cat ../good/../../x", 1, "../good/../.."),
     ("run.sh", "ls sub/../..", 1, "sub/../.."),
     # The root of the repository asked of git, and experiments/ of the root without a name.
