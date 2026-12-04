@@ -9,3 +9,6 @@ import ReferenceRealization
 #print axioms ReferenceRealization.noRemainder_bits
 #print axioms ReferenceRealization.noRemainder_not_sound
 #print axioms Evidentc.Ir.Exp.program_eval
+#print axioms ReferenceRealization.measureWith_within_sound
+#print axioms ReferenceRealization.measureWith_outside_sound
+#print axioms ReferenceRealization.measureWith_brackets

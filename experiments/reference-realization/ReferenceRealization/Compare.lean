@@ -8,7 +8,7 @@ The fixed-precision realization is the binary32 program `Evidentc.Ir.Exp.program
 `experiments/exp-f32`, through its value in the IR's semantics,
 `Evidentc.Ir.Exp.value Binary32.rne` (`Evidentc.Ir.Exp.program_eval`); exp-f32 proves that its
 Rust and WGSL ASTs return that value and tests the compiled Rust against it. This module is the
-only place where the reference meets that program: `measure` reads the program's result `z`
+only place where the reference meets that program: `measureWith` reads the program's result `z`
 with `decode` (the reference's own reading of bit patterns) and compares it, exactly, with the
 enclosure `[lo, hi]` of `e^x` from `enclose`.
 
@@ -24,7 +24,9 @@ exponent `E`:
   and refuted when `distLo > 6·u·hi`; otherwise the input is undecided.
 
 Every comparison is on integers; nothing here is rounded except the decimal printing, which
-rounds each bound outward.
+rounds each bound outward. `ReferenceRealization/Proof/Compare.lean` proves these readings over
+ℝ: the confirmation and the refutation (`measureWith_within_sound`, `measureWith_outside_sound`)
+and every bracket (`measureWith_brackets`).
 
 This module depends on Lean core and evidentc.
 -/
@@ -43,7 +45,8 @@ def div (a b : Q) : Q :=
 
 def ofNat (n : Nat) : Q := ⟨n, 1⟩
 
-/-- `q ≥ 0` as a decimal with `d` digits after the point, rounded up (`up`) or down. -/
+/-- `q`, of either sign, as a decimal with `d` digits after the point, rounded up (toward
+`+∞`, `up`) or down (toward `-∞`). -/
 def decimal (q : Q) (d : Nat) (up : Bool) : String :=
   let s := q.num * (10 ^ d : Nat)
   let n := if up then ceilDiv s q.den else floorDiv s q.den
@@ -83,25 +86,18 @@ structure Measure where
 /-- The proven relative bound of exp-f32, in units of `u`. -/
 def provenU : Nat := 6
 
-/-- Compare the result `z` for the input `x` with the reference; none if `x` or `z` is not a
-finite value, `z` is not normal, or the reference has no enclosure with `lo > 0`. -/
-def measureWith (x z : BitVec 32) : Option Measure := do
-  let xd ← decode x.toNat
-  let zd ← decode z.toNat
-  let (lo, hi) ← enclose xd
-  let e := z.toNat / 2 ^ 23 % 2 ^ 8
-  if e = 0 || zd.man ≤ 0 then failure
+/-- The comparison of the result `z` (read as `zd`) for the input `x` with the enclosure
+`[lo, hi]` of `e^x`. -/
+def measureOf (x z : BitVec 32) (zd lo hi : D) : Measure :=
   let lq := lo.toQ
   let hq := hi.toQ
   let zq := zd.toQ
-  if !(Q.zero.lt lq) then failure
   let below := zq.sub lq
   let above := hq.sub zq
   let errUp := Q.max below.abs above.abs
   let distLo := Q.max Q.zero (Q.max (lq.sub zq) (zq.sub hq))
   let ulp := ulpOf z
-  some {
-    x, z
+  { x, z
     relUp := errUp.div (uQ.mul lq)
     relLow := distLo.div (uQ.mul hq)
     ulpUp := errUp.div ulp
@@ -111,6 +107,20 @@ def measureWith (x z : BitVec 32) : Option Measure := do
     widthUlp := (hq.sub lq).div ulp
     within := errUp.le ((uQ.mul lq).mul (Q.ofNat provenU))
     outside := ((uQ.mul hq).mul (Q.ofNat provenU)).lt distLo }
+
+/-- Compare the result `z` for the input `x` with the reference; none if `x` or `z` is not a
+finite value, `z` is not a positive normal value, or the reference has no enclosure with
+`lo > 0`. -/
+def measureWith (x z : BitVec 32) : Option Measure :=
+  match decode x.toNat, decode z.toNat with
+  | some xd, some zd =>
+    match enclose xd with
+    | some (lo, hi) =>
+      if (z.toNat / 2 ^ 23 % 2 ^ 8 != 0) && decide (0 < zd.man) && Q.zero.lt lo.toQ then
+        some (measureOf x z zd lo hi)
+      else none
+    | none => none
+  | _, _ => none
 
 /-- The binary32 program's result for the input `x` (`Evidentc.Ir.Exp.program_eval`). -/
 def kernel (x : BitVec 32) : Option (BitVec 32) := Ir.Exp.value Binary32.rne x

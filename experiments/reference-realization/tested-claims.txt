@@ -13,5 +13,6 @@ sampled_sweep	if:sweep.swept ({sweep.bound.confirmed} confirmed, {sweep.bound.re
 sampled_sweep	if:sweep.swept the largest relative error was between {sweep.relative.low}·u and {sweep.relative.up}·u (at x = {sweep.relative.at})
 sampled_sweep	if:sweep.swept the largest error between {sweep.ulps.low} and {sweep.ulps.up} ulp of the result
 sampled_sweep	if:sweep.swept every enclosure was narrower than 2^-{sweep.resolution} ulp of the result
-perturbation_detected	to a signed error bracket {control.ulp} from the unperturbed one
-perturbation_detected	is refuted by the bound ({control.bound}, exit code 1)
+perturbation_detected	to a signed error bracket {control.ulp} from the unperturbed one and moved by one ulp within 1 %
+perturbation_detected	is refuted by the bound ({control.bound}, all other inputs confirmed, exit code 1)
+perturbation_detected	and the comparison {control.edge} on each d with |z − e^x| ≤ 6·u·e^x computed independently in Python

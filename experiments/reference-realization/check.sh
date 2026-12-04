@@ -77,6 +77,18 @@ if [ "$imports" != "import Evidentc.Ir.Exp import ReferenceRealization.Enclosure
   echo "ReferenceRealization/Compare.lean imports something else: $imports" >&2
   exit 1
 fi
+# The evaluator uses no floating-point type, operation or literal: outside comments, no Float,
+# Float32, toFloat, ofScientific or decimal literal.
+python3 - ReferenceRealization/Enclosure.lean <<'PY'
+import re, sys
+code = open(sys.argv[1]).read()
+code = re.sub(r"/-.*?-/", "", code, flags=re.S)
+code = re.sub(r"--[^\n]*", "", code)
+hits = re.findall(r"\bFloat(?:32|64)?\b|toFloat|ofScientific|\b[0-9]+\.[0-9]+|\b[0-9]+[eE][-+]?[0-9]+\b", code)
+if hits:
+    sys.exit(f"ReferenceRealization/Enclosure.lean uses floating point outside comments: {hits}")
+print("ReferenceRealization/Enclosure.lean: no floating-point type, operation or literal outside comments")
+PY
 python3 "$tc" set "$rec" independence.imports "none"
 # No production code may use the reference: nothing under crates/ or experiments/exp-f32
 # names this experiment or its package.
@@ -132,8 +144,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 10 ]; then
-  echo "expected axiom reports for 10 theorems, got $reports" >&2
+if [ "$reports" -ne 13 ]; then
+  echo "expected axiom reports for 13 theorems, got $reports" >&2
   exit 1
 fi
 
@@ -161,7 +173,7 @@ print(f"theorems named by proven claims, all in Axioms.lean: {named}")
 PY
 
 step "generate check: the proven claims are met; the sampled agreement is not proven"
-lake exe generate check reference_enclosure_sound=proven,reference_reading=proven,negative_controls=proven,sampled_agreement=tested
+lake exe generate check reference_enclosure_sound=proven,reference_reading=proven,comparison_sound=proven,negative_controls=proven,sampled_agreement=tested
 set +e
 lake exe generate check sampled_agreement=proven > out/check_unmet.log 2>&1
 rc=$?
@@ -179,7 +191,7 @@ summary() {
   python3 "$tc" grab "$rec" "$2.swept" "$1" '^# inputs: [0-9]+ boundary, [0-9]+ pseudo-random, ([0-9]+) of'
   python3 "$tc" grab-all "$rec" "$2." "$1" '^# (?P<key>measured): (?P<n>[0-9]+) of (?P<of>[0-9]+)$'
   python3 "$tc" grab-all "$rec" "$2." "$1" '^# proven (?P<key>bound) 6u: (?P<confirmed>[0-9]+) confirmed, (?P<refuted>[0-9]+) refuted, (?P<undecided>[0-9]+) undecided$'
-  python3 "$tc" grab-all "$rec" "$2." "$1" '^# (?P<key>relative) error: largest between (?P<low>[0-9.]+) u and (?P<up>[0-9.]+) u, at x = (?P<at>0x[0-9a-f]+) \((?P<side>above|below) e\^x\)$'
+  python3 "$tc" grab-all "$rec" "$2." "$1" '^# (?P<key>relative) error: largest between (?P<low>[0-9.]+) u and (?P<up>[0-9.]+) u, at x = (?P<at>0x[0-9a-f]+) \((?P<side>above|below|inside) e\^x\)$'
   python3 "$tc" grab-all "$rec" "$2." "$1" '^# error in (?P<key>ulps) of the result: largest between (?P<low>[0-9.]+) and (?P<up>[0-9.]+)$'
   python3 "$tc" grab "$rec" "$2.resolution" "$1" '^# enclosure width: below 2\^-([0-9]+) ulp'
 }
@@ -201,28 +213,69 @@ diff = [(p, q) for p, q in zip(a, b) if p != q]
 if len(a) != len(b) or len(diff) != 1 or diff[0][0][0] != "0x3f800000":
     sys.exit(f"expected exactly the line of x = 0x3f800000 to change, got {len(diff)} changed lines")
 (x, z, lo, up), (_, z2, lo2, up2) = diff[0]
-if int(z2, 16) != int(z, 16) + 1 or not F(lo2) > F(up) or not F(lo2) - F(up) > F(9, 10):
-    sys.exit(f"the perturbed bracket [{lo2}, {up2}] is not disjoint from [{lo}, {up}] by about one ulp")
+# The bracket must move by one ulp, within 1 %: disjoint from the old one, and neither more nor
+# less (a wrong ulp(z), half or double, would move it by 2 or 0.5).
+shift_lo, shift_up = F(lo2) - F(lo), F(up2) - F(up)
+if int(z2, 16) != int(z, 16) + 1 or not F(lo2) > F(up) \
+        or not all(F(99, 100) <= s <= F(101, 100) for s in (shift_lo, shift_up)):
+    sys.exit(f"the perturbed bracket [{lo2}, {up2}] is not [{lo}, {up}] moved by one ulp")
 print(f"x = {x}: result {z} -> {z2}, signed error bracket [{lo}, {up}] -> [{lo2}, {up2}], disjoint")
 PY
 python3 "$tc" set "$rec" control.ulp "disjoint"
 
 step "negative control: a result 12 units in the last place farther from e^x is refuted by the bound"
-at=$(sed -n 's/^# relative error: .* at x = \(0x[0-9a-f]*\) (\(above\|below\) e^x)$/\1/p' out/compare.txt)
-side=$(sed -n 's/^# relative error: .* at x = 0x[0-9a-f]* (\(above\|below\) e^x)$/\1/p' out/compare.txt)
-delta=12
-[ "$side" = below ] && delta=-12
+at=$(sed -n 's/^# relative error: .* at x = \(0x[0-9a-f]*\) ([a-z]* e^x)$/\1/p' out/compare.txt)
+side=$(sed -n 's/^# relative error: .* at x = 0x[0-9a-f]* (\([a-z]*\) e^x)$/\1/p' out/compare.txt)
+case "$side" in
+  above) delta=12 ;;
+  below) delta=-12 ;;
+  *) echo "the result with the largest error lies $side the enclosure; no direction is away from e^x" >&2; exit 1 ;;
+esac
+total=$(sed -n 's/^# measured: [0-9]* of \([0-9]*\)$/\1/p' out/compare.txt)
 set +e
 lake exe generate compare --perturb "$((at))" "$delta" > out/compare_bound.txt
 rc=$?
 set -e
 tail -n 6 out/compare_bound.txt
-if [ "$rc" -ne 1 ] || ! grep -qE '^# proven bound 6u: [0-9]+ confirmed, 1 refuted, 0 undecided$' out/compare_bound.txt; then
+if [ "$rc" -ne 1 ] || ! grep -qxF "# proven bound 6u: $((total - 1)) confirmed, 1 refuted, 0 undecided" out/compare_bound.txt; then
   echo "the result moved by $delta units at x = $at was not refuted (exit code $rc)" >&2
   exit 1
 fi
 python3 "$tc" set "$rec" control.bound "1 refuted"
 echo "x = $at: the result moved by $delta units in the last place is refuted (exit code 1)"
+
+step "negative control: the edge of the bound at the input with the largest error, against Python"
+# The result moved by d = 0..16 units away from e^x: the comparison must confirm every d below
+# some D >= 1 and refute every d from D on, and agree on each d with |z - e^x| <= 6 u e^x computed
+# independently with e^x to 60 digits (Python's decimal module).
+lake exe generate edge "$((at))" > out/edge.txt
+python3 - out/edge.txt "$((at))" <<'PY'
+import struct, sys
+from decimal import Decimal, getcontext
+getcontext().prec = 60
+lines = [l.split() for l in open(sys.argv[1]) if not l.startswith("#")]
+def value(bits):
+    return Decimal(struct.unpack("<f", struct.pack("<I", bits))[0])
+x = value(int(sys.argv[2]))
+e = x.exp()
+bound = 6 * e / Decimal(2 ** 24)
+verdicts = []
+for d, bits, within, outside in lines:
+    err = abs(value(int(bits)) - e)
+    if abs(err - bound) < bound * Decimal(10) ** -30:
+        sys.exit(f"d = {d}: too close to the bound for 60 digits")
+    py_within = err <= bound
+    if (within, outside) != (str(py_within).lower(), str(not py_within).lower()):
+        sys.exit(f"d = {d}: the comparison says within={within} outside={outside}, Python {py_within}")
+    verdicts.append(py_within)
+if len(verdicts) != 17:
+    sys.exit(f"expected 17 displacements, got {len(verdicts)}")
+D = verdicts.index(False) if False in verdicts else None
+if D is None or D < 1 or any(verdicts[D:]) or not all(verdicts[:D]):
+    sys.exit(f"no edge D >= 1 with every d < D confirmed and every d >= D refuted: {verdicts}")
+print(f"edge: {D - 1} units confirmed, {D} units refuted, as Python computes")
+PY
+python3 "$tc" set "$rec" control.edge "agrees"
 
 if [ "$exhaustive" = 1 ]; then
   step "the binary32 program against the reference on the sample and every input of the binade [1, 2)"
