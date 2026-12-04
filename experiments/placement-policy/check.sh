@@ -4,7 +4,9 @@
 # Exit code 0 means every check passed. On the first failure, print which check failed
 # and exit with a nonzero code.
 #
-# Steps: the toolchains agree; the dependency boundary (governance requires evident-std
+# Steps: the experiments agree with themselves (scripts/lint-experiments.py: its self-test,
+# then no finding of a code that starts with E; the other findings are printed and do not
+# fail); the toolchains agree; the dependency boundary (governance requires evident-std
 # only, its modules import only Lean core, evident-std and each other, and nothing in
 # Evidentc, evident-std or an experiment requires or imports it); the build of governance
 # (every Lean process under a bound of 4 GiB of virtual memory), which checks every proof of
@@ -59,6 +61,10 @@ mkdir -p out
 
 # The memory bound of every Lean process: 4 GiB of virtual memory (ulimit -v, in KiB).
 mem_kib=4194304
+
+step "experiments: the lint's self-test, then no inconsistency inside an experiment (E codes)"
+python3 -I "$root/scripts/lint-experiments.py" --self-test
+python3 -I "$root/scripts/lint-experiments.py" --strict "$root"
 
 step "toolchains: governance, this experiment, evident-std and the root package agree"
 for file in lean-toolchain "$governance/lean-toolchain" "$root/std/lean-toolchain"; do
