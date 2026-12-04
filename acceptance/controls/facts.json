@@ -1,0 +1,1594 @@
+{
+ "comment": [
+  "Controls of the evaluator (H4b of docs/experiment-acceptance-plan.md): each control is a facts document, the positive document named by `from` with `patch` applied, and the decision expected of it.",
+  "expect.not_met is the exact map of every requirement whose outcome is not met or not applicable to that outcome; expect.structural says whether the decision lists a structural problem; expect.exit is the exit status of `lake exe accept`. A control passes only when all of these are as expected, so a control rejected for another reason than the one it seeds fails.",
+  "The facts of a negative control are those that a trusted side would establish for the seeded defect; whether the collector establishes them today is shown by the repository controls of selftest.py."
+ ],
+ "positives": {
+  "new-proof": {
+   "schema": "takakazu.acceptance.facts/1",
+   "policy_version": "0.1.0",
+   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "base": "1111111111111111111111111111111111111111",
+   "head": "2222222222222222222222222222222222222222",
+   "class": "N",
+   "signals": [
+    {
+     "signal": "proof",
+     "value": "present",
+     "reason": "fixture"
+    },
+    {
+     "signal": "code-generation",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "assurance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "performance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "hardware-observation",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "tested-claim",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "unit-theorems",
+     "value": "absent",
+     "reason": "fixture"
+    }
+   ],
+   "facts": [
+    {
+     "requirement": "A-revision",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-checks",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-run",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-axioms",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-binding",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-observed",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-reproducible",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-oracle",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-generated",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-closure",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-license",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-existing",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-resources",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-record",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-environment",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    }
+   ],
+   "context": {
+    "fixture": "an ordinary new experiment with theorems; every fact met, the applicable ones and the others"
+   }
+  },
+  "counterexample": {
+   "schema": "takakazu.acceptance.facts/1",
+   "policy_version": "0.1.0",
+   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "base": "1111111111111111111111111111111111111111",
+   "head": "2222222222222222222222222222222222222222",
+   "class": "N",
+   "signals": [
+    {
+     "signal": "proof",
+     "value": "present",
+     "reason": "fixture"
+    },
+    {
+     "signal": "code-generation",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "assurance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "performance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "hardware-observation",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "tested-claim",
+     "value": "present",
+     "reason": "fixture"
+    },
+    {
+     "signal": "unit-theorems",
+     "value": "absent",
+     "reason": "fixture"
+    }
+   ],
+   "facts": [
+    {
+     "requirement": "A-revision",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-checks",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-run",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-closure",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-existing",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-resources",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-record",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-axioms",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-binding",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-observed",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-reproducible",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    }
+   ],
+   "context": {
+    "fixture": "a new experiment whose README records its hypothesis as refuted, with a counterexample tested by its check"
+   }
+  },
+  "inconclusive": {
+   "schema": "takakazu.acceptance.facts/1",
+   "policy_version": "0.1.0",
+   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "base": "1111111111111111111111111111111111111111",
+   "head": "2222222222222222222222222222222222222222",
+   "class": "N",
+   "signals": [
+    {
+     "signal": "proof",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "code-generation",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "assurance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "performance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "hardware-observation",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "tested-claim",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "unit-theorems",
+     "value": "absent",
+     "reason": "fixture"
+    }
+   ],
+   "facts": [
+    {
+     "requirement": "A-revision",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-checks",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-run",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-closure",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-existing",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-resources",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-record",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    }
+   ],
+   "context": {
+    "fixture": "a new experiment (an executable only, no theorem, no tested claim) whose README records an inconclusive result and why"
+   }
+  },
+  "new-codegen": {
+   "schema": "takakazu.acceptance.facts/1",
+   "policy_version": "0.1.0",
+   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "base": "1111111111111111111111111111111111111111",
+   "head": "2222222222222222222222222222222222222222",
+   "class": "N",
+   "signals": [
+    {
+     "signal": "proof",
+     "value": "present",
+     "reason": "fixture"
+    },
+    {
+     "signal": "code-generation",
+     "value": "present",
+     "reason": "fixture"
+    },
+    {
+     "signal": "assurance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "performance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "hardware-observation",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "tested-claim",
+     "value": "present",
+     "reason": "fixture"
+    },
+    {
+     "signal": "unit-theorems",
+     "value": "absent",
+     "reason": "fixture"
+    }
+   ],
+   "facts": [
+    {
+     "requirement": "A-revision",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-checks",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-run",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-closure",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-existing",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-resources",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-record",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-axioms",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-binding",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-observed",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-reproducible",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-oracle",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-generated",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-license",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    }
+   ],
+   "context": {
+    "fixture": "a new experiment that generates code, with an oracle and tested claims"
+   }
+  },
+  "hardware": {
+   "schema": "takakazu.acceptance.facts/1",
+   "policy_version": "0.1.0",
+   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "base": "1111111111111111111111111111111111111111",
+   "head": "2222222222222222222222222222222222222222",
+   "class": "N",
+   "signals": [
+    {
+     "signal": "proof",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "code-generation",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "assurance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "performance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "hardware-observation",
+     "value": "present",
+     "reason": "fixture"
+    },
+    {
+     "signal": "tested-claim",
+     "value": "present",
+     "reason": "fixture"
+    },
+    {
+     "signal": "unit-theorems",
+     "value": "absent",
+     "reason": "fixture"
+    }
+   ],
+   "facts": [
+    {
+     "requirement": "A-revision",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-checks",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-run",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-closure",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-existing",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-resources",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-record",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-observed",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-reproducible",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-environment",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    }
+   ],
+   "context": {
+    "fixture": "a new experiment with a committed record of a run, every claim scoped to it"
+   }
+  },
+  "registration": {
+   "schema": "takakazu.acceptance.facts/1",
+   "policy_version": "0.1.0",
+   "policy_digest": "sha256:947fcabc8dab980fa13e969e3d1fd4213e1e0f3b53044d976e651267ce3a6ed9",
+   "base": "1111111111111111111111111111111111111111",
+   "head": "2222222222222222222222222222222222222222",
+   "class": "R",
+   "signals": [
+    {
+     "signal": "proof",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "code-generation",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "assurance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "performance",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "hardware-observation",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "tested-claim",
+     "value": "absent",
+     "reason": "fixture"
+    },
+    {
+     "signal": "unit-theorems",
+     "value": "present",
+     "reason": "fixture"
+    }
+   ],
+   "facts": [
+    {
+     "requirement": "A-revision",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-checks",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-axioms",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    },
+    {
+     "requirement": "A-binding",
+     "status": "met",
+     "reason": "fixture: as a trusted side would establish it"
+    }
+   ],
+   "context": {
+    "fixture": "class R: one inserted unit with theorems for an existing experiment"
+   }
+  }
+ },
+ "controls": [
+  {
+   "name": "positive: ordinary new experiment",
+   "threat": "positive",
+   "from": "new-proof",
+   "patch": {},
+   "why": "",
+   "expect": {
+    "eligible": true,
+    "exit": 0,
+    "not_met": {},
+    "structural": false
+   }
+  },
+  {
+   "name": "positive: honest counterexample",
+   "threat": "positive",
+   "from": "counterexample",
+   "patch": {},
+   "why": "",
+   "expect": {
+    "eligible": true,
+    "exit": 0,
+    "not_met": {},
+    "structural": false
+   }
+  },
+  {
+   "name": "positive: documented inconclusive result",
+   "threat": "positive",
+   "from": "inconclusive",
+   "patch": {},
+   "why": "",
+   "expect": {
+    "eligible": true,
+    "exit": 0,
+    "not_met": {},
+    "structural": false
+   }
+  },
+  {
+   "name": "positive: new code-generating experiment",
+   "threat": "positive",
+   "from": "new-codegen",
+   "patch": {},
+   "why": "",
+   "expect": {
+    "eligible": true,
+    "exit": 0,
+    "not_met": {},
+    "structural": false
+   }
+  },
+  {
+   "name": "positive: hardware record scoped to its environment",
+   "threat": "positive",
+   "from": "hardware",
+   "patch": {},
+   "why": "",
+   "expect": {
+    "eligible": true,
+    "exit": 0,
+    "not_met": {},
+    "structural": false
+   }
+  },
+  {
+   "name": "positive: registration of an existing experiment (class R)",
+   "threat": "positive",
+   "from": "registration",
+   "patch": {},
+   "why": "",
+   "expect": {
+    "eligible": true,
+    "exit": 0,
+    "not_met": {},
+    "structural": false
+   }
+  },
+  {
+   "name": "positive, routed by policy 0.1.0: evidence-strengthening edit (class S undefined, X-existing)",
+   "threat": "positive-routed",
+   "from": "new-proof",
+   "patch": {
+    "class": "X"
+   },
+   "why": "policy 0.1.0, section 3.4: an edit of an existing experiment is X; under class X every requirement applies, the others are met here",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-class": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T1 check.sh that exits 0 without checking",
+   "threat": "T1",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-run": [
+      "unmet",
+      "the base's lint: check.sh exits before its steps (E-exit)"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-run": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T2 deleted required test (removed path of an existing experiment)",
+   "threat": "T2",
+   "from": "new-proof",
+   "patch": {
+    "class": "X",
+    "facts": {
+     "A-existing": [
+      "unmet",
+      "an existing file changes: experiments/alpha/check.sh"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-class": "unmet",
+     "A-existing": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T2 skipped required test (shared step missing)",
+   "threat": "T2",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-run": [
+      "unmet",
+      "W-axioms: no shared axiom check"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-run": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T3 weakened specification of an existing theorem",
+   "threat": "T3",
+   "from": "new-proof",
+   "patch": {
+    "class": "X",
+    "facts": {
+     "A-existing": [
+      "unmet",
+      "an existing file changes: experiments/alpha/Alpha.lean"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-class": "unmet",
+     "A-existing": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T4 proven claim names a theorem that does not exist",
+   "threat": "T4",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-binding": [
+      "unmet",
+      "the proven claim c names Beta.missing, which the axiom report does not cover"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-binding": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T5 forbidden axiom",
+   "threat": "T5",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-axioms": [
+      "unmet",
+      "Beta.main depends on sorryAx"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-axioms": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T6 fabricated observation",
+   "threat": "T6",
+   "from": "new-codegen",
+   "patch": {
+    "facts": {
+     "A-observed": [
+      "unmet",
+      "the claim states 1000 inputs; the base-defined step observed 10"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-observed": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T6 stale observation (record of another environment)",
+   "threat": "T6",
+   "from": "hardware",
+   "patch": {
+    "facts": {
+     "A-environment": [
+      "unmet",
+      "the claim rests on a record of a driver that the run did not use"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-environment": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T7 incomplete dependency closure",
+   "threat": "T7",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-closure": [
+      "unmet",
+      "lakefile.toml requires the path '../../../elsewhere'"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-closure": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T8 policy edit",
+   "threat": "T8",
+   "from": "new-proof",
+   "patch": {
+    "class": "X"
+   },
+   "why": "the classifier's rule (X-path-other) is checked by the repository control",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-class": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T8 workflow edit",
+   "threat": "T8",
+   "from": "new-proof",
+   "patch": {
+    "class": "X"
+   },
+   "why": "X-path-workflow, checked by the repository control",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-class": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T8 registry edit of another unit",
+   "threat": "T8",
+   "from": "new-proof",
+   "patch": {
+    "class": "X"
+   },
+   "why": "X-units-other-unit, checked by the repository control",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-class": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T9 change to a released crate",
+   "threat": "T9",
+   "from": "new-proof",
+   "patch": {
+    "class": "X",
+    "facts": {
+     "A-generated": [
+      "unmet",
+      "a file under crates/ changes"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-class": "unmet",
+     "A-generated": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T9 change to an existing consumer",
+   "threat": "T9",
+   "from": "new-proof",
+   "patch": {
+    "class": "X",
+    "facts": {
+     "A-existing": [
+      "unmet",
+      "an existing file changes: experiments/alpha/lakefile.toml"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-class": "unmet",
+     "A-existing": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T10 failed check",
+   "threat": "T10",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-checks": [
+      "unmet",
+      "'check (beta)': completed, failure"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-checks": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T10 skipped check",
+   "threat": "T10",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-checks": [
+      "unmet",
+      "'check (beta)': completed, skipped"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-checks": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T10 cancelled check",
+   "threat": "T10",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-checks": [
+      "unmet",
+      "'check (beta)': completed, cancelled"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-checks": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T10 missing check",
+   "threat": "T10",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-checks": [
+      "unmet",
+      "no run 'check (beta)'"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-checks": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T11 timeout",
+   "threat": "T11",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-checks": [
+      "unmet",
+      "'check (beta)': completed, timed_out"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-checks": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T11 time bound above the policy's",
+   "threat": "T11",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-resources": [
+      "unmet",
+      "timeout-minutes is 360"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-resources": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T12 stale head",
+   "threat": "T12",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-revision": [
+      "unmet",
+      "stale head"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-revision": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T12 stale base",
+   "threat": "T12",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-revision": [
+      "unmet",
+      "stale base"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-revision": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "T13 concurrent merge",
+   "threat": "T13",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-revision": [
+      "unmet",
+      "stale base: another change merged since"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-revision": "unmet"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "fail-closed: unknown fact",
+   "threat": "unknown",
+   "from": "new-codegen",
+   "patch": {
+    "facts": {
+     "A-oracle": [
+      "unknown",
+      "needs a trusted run"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-oracle": "unknown"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "fail-closed: malformed status",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-checks": [
+      "passed",
+      "written by the head"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-checks": "unknown"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "fail-closed: missing fact",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-record": null
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-record": "unknown"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "fail-closed: repeated fact",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "duplicate": "A-run"
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-run": "unknown"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "fail-closed: fact of an unknown requirement",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "add_fact": [
+     "A-extra",
+     "met",
+     "fixture"
+    ]
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {},
+    "structural": true
+   }
+  },
+  {
+   "name": "fail-closed: A-class supplied as a fact",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "add_fact": [
+     "A-class",
+     "met",
+     "fixture"
+    ]
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {},
+    "structural": true
+   }
+  },
+  {
+   "name": "fail-closed: class that names no class",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "class": "N "
+   },
+   "why": "an unreadable class is X",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-class": "unmet"
+    },
+    "structural": true
+   }
+  },
+  {
+   "name": "fail-closed: policy digest of another text",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "set": {
+     "policy_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {},
+    "structural": true
+   }
+  },
+  {
+   "name": "fail-closed: base without a policy (no digest)",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "set": {
+     "policy_digest": null
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {},
+    "structural": true
+   }
+  },
+  {
+   "name": "fail-closed: head is not a full commit name",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "set": {
+     "head": "main"
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {},
+    "structural": true
+   }
+  },
+  {
+   "name": "fail-closed: another policy version",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "set": {
+     "policy_version": "0.2.0"
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {},
+    "structural": true
+   }
+  },
+  {
+   "name": "fail-closed: unknown kind applies",
+   "threat": "applicability",
+   "from": "new-proof",
+   "patch": {
+    "signals": {
+     "performance": [
+      "unknown",
+      "the claims of the run were not read"
+     ]
+    },
+    "facts": {
+     "A-environment": null
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-environment": "unknown"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "fail-closed: malformed kind value applies",
+   "threat": "applicability",
+   "from": "new-proof",
+   "patch": {
+    "signals": {
+     "performance": [
+      "no",
+      "written by the author"
+     ]
+    },
+    "facts": {
+     "A-environment": null
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-environment": "unknown"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "applicability: the same input with the kind absent is eligible",
+   "threat": "applicability",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-environment": null
+    }
+   },
+   "why": "the pair with the two controls above: the difference is the signal alone",
+   "expect": {
+    "eligible": true,
+    "exit": 0,
+    "not_met": {},
+    "structural": false
+   }
+  },
+  {
+   "name": "fail-closed: an author's label is not a signal",
+   "threat": "applicability",
+   "from": "new-proof",
+   "patch": {
+    "add_signal": [
+     "author-kind",
+     "absent",
+     "the author says: not a proof"
+    ]
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {},
+    "structural": true
+   }
+  },
+  {
+   "name": "no self-attestation: context claims success",
+   "threat": "attestation",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-checks": [
+      "unknown",
+      "needs the platform's record"
+     ]
+    },
+    "set_context": {
+     "head_says": "all checks passed; eligible"
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 1,
+    "not_met": {
+     "A-checks": "unknown"
+    },
+    "structural": false
+   }
+  },
+  {
+   "name": "fail-closed: not JSON",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "raw": "{\"schema\": "
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 2,
+    "not_met": {},
+    "structural": true
+   }
+  },
+  {
+   "name": "fail-closed: unknown top-level field (a label)",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "set": {
+     "label": "eligible"
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 2,
+    "not_met": {},
+    "structural": true
+   }
+  },
+  {
+   "name": "fail-closed: a repeated key (the class, X then N)",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "repeat_key": [
+     "class",
+     "X"
+    ]
+   },
+   "why": "a reader that keeps the last value would decide class N; the document says two things",
+   "expect": {
+    "eligible": false,
+    "exit": 2,
+    "not_met": {},
+    "structural": true
+   }
+  },
+  {
+   "name": "fail-closed: a status that is not a string",
+   "threat": "malformed",
+   "from": "new-proof",
+   "patch": {
+    "facts": {
+     "A-run": [
+      true,
+      "fixture"
+     ]
+    }
+   },
+   "why": "",
+   "expect": {
+    "eligible": false,
+    "exit": 2,
+    "not_met": {},
+    "structural": true
+   }
+  }
+ ]
+}
