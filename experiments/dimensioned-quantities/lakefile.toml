@@ -1,0 +1,22 @@
+# Dimensioned: dimensions, units and quantities over exact rationals, a dimension and unit
+# checker of expressions, and their erasure to the f32 programs of the shared IR (Lean core,
+# the shared evidentc library and the rounding lemmas of experiments/fixed-point; no mathlib).
+name = "dimensioned-quantities"
+defaultTargets = ["Dimensioned", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# FixedPoint.Round: the rounded integer quotient and its error bound.
+[[require]]
+name = "fixed-point"
+path = "../fixed-point"
+
+[[lean_lib]]
+name = "Dimensioned"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
