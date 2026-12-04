@@ -77,6 +77,7 @@ line that starts with `#` or `//` is taken to be a comment, also in a here-docum
 built from parts (`d=..; "$d/other"`) is not seen.
 """
 
+import functools
 import importlib.util
 import json
 import os
@@ -180,8 +181,8 @@ HEREDOC = re.compile(r"""(?<!<)<<(-?)\s*(?:\\?([A-Za-z_]\w*)|'([A-Za-z_]\w*)'|"(
 # ROOTED, ANY_SIBLING and REACH (there UNRESOLVED) are the constants of the same names in
 # that script, and `reach_findings` reports what `read_tree` collects as `unresolved`, and of
 # its doubts a `path` of lakefile.toml that it cannot resolve. A change to one side is a
-# change to both: the self-test runs `read_tree` on each of its repositories and fails where
-# the two name different experiments.
+# change to both: the self-test runs `read_tree` on the repository of each of CASES and on
+# its repository "reach", and fails where the two name different experiments.
 # Directories of build output, which hold no source.
 OUTPUT_DIRS = (".lake", "out", "target", "__pycache__")
 # Another experiment named from the root of the repository.
@@ -208,6 +209,8 @@ REACH = re.compile("|".join((
     r"\bcd\s+[\"']?experiments(?![\w/-])",
 )))
 CLAIMS_FILE = "tested-claims.txt"
+# Where the scripts that this one loads stand: beside it. The self-test points it elsewhere.
+SCRIPTS = Path(__file__).resolve().parent
 HOW_TO_ALLOW = ("An intended difference is recorded in ALLOWED of scripts/lint-experiments.py: "
                 '("<code>", "<experiment>"): "<the reason>".')
 
@@ -360,9 +363,9 @@ def lakefile_facts(path):
         raise InputError(path, f"not a lakefile.toml of the expected shape: {error}") from None
 
 
-def sibling_script(file):
-    """The module of the script `file`, which stands beside this script."""
-    spec = importlib.util.spec_from_file_location(file[:-3].replace("-", "_"), Path(__file__).resolve().parent / file)
+def sibling_script(path):
+    """The module of the script `path`."""
+    spec = importlib.util.spec_from_file_location(path.stem.replace("-", "_"), path)
     module = importlib.util.module_from_spec(spec)
     written, sys.dont_write_bytecode = sys.dont_write_bytecode, True  # Leave no __pycache__ in the checkout.
     try:
@@ -372,9 +375,17 @@ def sibling_script(file):
     return module
 
 
-def claims_parser():
-    """`parse_rules` of scripts/tested-claims.py."""
-    return sibling_script("tested-claims.py").parse_rules
+@functools.lru_cache(maxsize=None)
+def claims_parser(scripts):
+    """`parse_rules` of tested-claims.py in the directory `scripts`, loaded once. A script that
+    is missing or fails to load is an input error: without it the rules of every
+    tested-claims.txt would go unread, and their findings would vanish without a word."""
+    path = scripts / "tested-claims.py"
+    try:
+        return sibling_script(path).parse_rules
+    except (Exception, SystemExit) as error:
+        raise InputError(path, f"cannot be loaded, so no tested-claims.txt can be read: "
+                               f"{type(error).__name__}: {error}") from None
 
 
 def below_experiments(directory, path):
@@ -420,8 +431,9 @@ def reach_findings(exp_dir, name, dirs):
                 # The grammar of scripts/tested-claims.py, read with its own parser. A file
                 # that it rejects fails the check.sh that verifies it. A template is text
                 # that is compared, never a path that is opened.
+                parse = claims_parser(SCRIPTS)
                 try:
-                    recorded, rules = claims_parser()(str(path))
+                    recorded, rules = parse(str(path))
                 except (Exception, SystemExit):
                     continue
                 for record in recorded.values():
@@ -1340,8 +1352,9 @@ class Sink:
 
 
 def self_test():
+    global SCRIPTS  # Its last cases point it at a directory of their own.
     failures = []
-    selector = sibling_script("experiments-matrix.py")
+    selector = sibling_script(SCRIPTS / "experiments-matrix.py")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         for index, (label, edits, codes, text) in enumerate(CASES):
@@ -1451,6 +1464,29 @@ def self_test():
             lines = err.text.splitlines()
             if code != 1 or out.text or len(lines) != 1 or not lines[0].startswith("error: ") \
                     or text not in lines[0]:
+                failures.append(f"{label}: exit code {code}, stderr {err.text!r}, stdout {out.text!r}")
+
+        # A tested-claims.py that is missing or fails to load is an error that names it, not
+        # a check of tested-claims.txt that is skipped.
+        scripts = SCRIPTS
+        for label, content in (("missing tested-claims.py", None),
+                               ("tested-claims.py that raises", "raise RuntimeError('broken')\n"),
+                               ("tested-claims.py that exits", "raise SystemExit(3)\n"),
+                               ("tested-claims.py without parse_rules", "x = 1\n")):
+            SCRIPTS = tmp / label.replace(" ", "-")
+            SCRIPTS.mkdir()
+            if content is not None:
+                (SCRIPTS / "tested-claims.py").write_text(content)
+            out, err = Sink(), Sink()
+            try:
+                code = run(["lint", str(tmp / "case-0")], {}, out, err)
+            except BaseException as error:  # A traceback is what this case forbids.
+                code, err.text = None, f"{type(error).__name__}: {error}"
+            finally:
+                SCRIPTS = scripts
+            lines = err.text.splitlines()
+            if code != 1 or out.text or len(lines) != 1 or not lines[0].startswith("error: ") \
+                    or "tested-claims.py: cannot be loaded" not in lines[0]:
                 failures.append(f"{label}: exit code {code}, stderr {err.text!r}, stdout {out.text!r}")
     for failure in failures:
         print(f"FAILED: {failure}", file=sys.stderr)
