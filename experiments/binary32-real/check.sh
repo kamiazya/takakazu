@@ -86,21 +86,7 @@ lake build
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-if echo "$axioms" | grep -q sorryAx; then
-  echo "a theorem depends on sorryAx" >&2
-  exit 1
-fi
-allowed='propext|Classical.choice|Quot.sound'
-unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
-if [ -n "$unexpected" ]; then
-  echo "unexpected axioms: $unexpected" >&2
-  exit 1
-fi
-reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 69 ]; then
-  echo "expected axiom reports for 69 theorems, got $reports" >&2
-  exit 1
-fi
+python3 -I ../../scripts/check-axioms.py check --count 69 <<<"$axioms"
 
 current=""
 echo "All binary32-real checks passed."

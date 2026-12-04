@@ -44,3 +44,13 @@ For example, `experiments/evident-kernels/ci.json`:
   "tools": ["naga-cli", "cargo-hack", "rust-toolchain"]
 }
 ```
+
+An experiment that has theorems lists them in `experiments/<name>/Axioms.lean`, one `#print axioms` line for each, and its `check.sh` checks what Lean reports with the shared script `scripts/check-axioms.py`. Do not parse the reports in `check.sh`: Lean breaks a report longer than its line width over several lines, which the script reads and a pattern for one line does not.
+
+```bash
+axioms=$(lake env lean Axioms.lean)
+echo "$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 12 <<<"$axioms"
+```
+
+`--count` is the number of `#print axioms` lines. Without other options every theorem may depend on `propext`, `Classical.choice` and `Quot.sound` only. A theorem proved with `bv_decide` or `native_decide` also depends on `Lean.ofReduceBool`: name each such theorem with `--native FULL.NAME`. `sorryAx`, an axiom outside the allowed set, a wrong number of reports and any output that is not a report each fail the check. `python3 -I scripts/check-axioms.py self-test`, which `experiments/placement-policy/check.sh` runs, shows that the script rejects each of these, also in a report of several lines.
