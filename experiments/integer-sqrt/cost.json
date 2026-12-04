@@ -1,0 +1,11 @@
+{
+  "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+  "rust": {
+    "isqrt_u32": {"static": {"u32.shr": 1, "u32.add": 1, "u32.mul": 1, "u32.lt": 1, "select": 1}, "per_call": {"u32.shr": 16, "u32.add": 16, "u32.mul": 16, "u32.lt": 16, "select": 16}, "loops": [{"depth": 0, "trips": 16, "body": {"u32.shr": 1, "u32.add": 1, "u32.mul": 1, "u32.lt": 1, "select": 1}}]},
+    "window_gain": {"static": {"u32.xor": 1, "u32.shr": 1, "u32.add": 6, "u32.mul": 6, "u32.div": 2, "u32.lt": 2, "select": 2, "u32_to_usize": 1, "load": 2, "store": 1}, "per_call": {"u32.xor": 1, "u32.shr": 16, "u32.add": 117, "u32.mul": 69, "u32.div": 2, "u32.lt": 17, "select": 17, "u32_to_usize": 49, "load": 50, "store": 1}, "loops": [{"depth": 0, "trips": 49, "body": {"u32.add": 2, "u32.mul": 1, "u32_to_usize": 1, "load": 1}}, {"depth": 0, "trips": 16, "body": {"u32.shr": 1, "u32.add": 1, "u32.mul": 1, "u32.lt": 1, "select": 1}}]}
+  },
+  "wgsl": {
+    "isqrt_u32": {"static": {"u32.shr": 1, "u32.add": 1, "u32.mul": 1, "u32.lt": 1, "select": 1}, "per_call": {"u32.shr": 16, "u32.add": 16, "u32.mul": 16, "u32.lt": 16, "select": 16}, "loops": [{"depth": 0, "trips": 16, "body": {"u32.shr": 1, "u32.add": 1, "u32.mul": 1, "u32.lt": 1, "select": 1}}]},
+    "window_gain": {"static": {"u32.xor": 1, "u32.shr": 1, "u32.add": 6, "u32.mul": 6, "u32.div": 2, "u32.lt": 2, "select": 2, "load": 2, "store": 1}, "per_call": {"u32.xor": 1, "u32.shr": 16, "u32.add": 117, "u32.mul": 69, "u32.div": 2, "u32.lt": 17, "select": 17, "load": 50, "store": 1}, "loops": [{"depth": 0, "trips": 49, "body": {"u32.add": 2, "u32.mul": 1, "load": 1}}, {"depth": 0, "trips": 16, "body": {"u32.shr": 1, "u32.add": 1, "u32.mul": 1, "u32.lt": 1, "select": 1}}]}
+  }
+}
