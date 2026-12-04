@@ -100,12 +100,19 @@ jobs:
       # restored here and saved by the last steps, on main only: a cache that a pull request
       # saves is readable by that pull request alone, yet it counts against the 10 GB that the
       # caches of the repository may hold, and evicts the caches of main.
+      # The key is of the versions the lean-toolchain files name, not of the files: a new
+      # experiment with the same version keeps the key, and the cache.
+      - name: Hash the Lean toolchain versions
+        id: elan-key
+        run: |
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - name: Restore elan
         id: elan-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.elan
-          key: elan-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'std/lean-toolchain', 'governance/lean-toolchain', 'experiments/*/lean-toolchain') }}
+          key: elan-${{ runner.os }}-${{ steps.elan-key.outputs.hash }}
 
       # The key covers the toolchains and the dependency manifests of the root package, the
       # experiment and its lake-dependencies. Lake rebuilds whatever changed since the cache
@@ -292,11 +299,16 @@ jobs:
           persist-credentials: false
 
       # The toolchain that the check jobs save (the same key); this job only restores it.
+      - name: Hash the Lean toolchain versions
+        id: elan-key
+        run: |
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - name: Restore elan
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.elan
-          key: elan-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'std/lean-toolchain', 'governance/lean-toolchain', 'experiments/*/lean-toolchain') }}
+          key: elan-${{ runner.os }}-${{ steps.elan-key.outputs.hash }}
 
       - name: Restore the governance build
         id: governance-cache
