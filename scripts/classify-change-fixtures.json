@@ -3772,10 +3772,10 @@
    ]
   },
   {
-   "name": "new experiment with two units",
-   "class": "X",
-   "reason": "X-units-many",
-   "note": "exactly one unit",
+   "name": "new experiment with its package unit and a module unit",
+   "class": "N",
+   "reason": "N-new-experiment",
+   "note": "positive control: module units of the new experiment (policy 0.2.0)",
    "changes": [
     [
      "A",
@@ -3865,6 +3865,968 @@
        "shared-math"
       ],
       "scope": "core"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "new experiment with module units before and apart from its package unit",
+   "class": "N",
+   "reason": "N-new-experiment",
+   "note": "positive control: the order and the positions of the inserted units are free",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     0,
+     {
+      "unit": "beta/first",
+      "experiment": "beta",
+      "modules": [
+       "Beta.Basic"
+      ],
+      "theorems": [
+       "Beta.sound"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core"
+     }
+    ],
+    [
+     2,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ],
+    [
+     3,
+     {
+      "unit": "beta/core",
+      "experiment": "beta",
+      "modules": [
+       "Beta.Core",
+       "Beta.Extra"
+      ],
+      "theorems": [
+       "Beta.Core.sound"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core",
+      "manifests": [
+       "out/core.json"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "name": "new experiment with its package unit and a module unit of another experiment",
+   "class": "X",
+   "reason": "X-units-mismatch",
+   "note": "T8: a module unit of an existing experiment slipped in beside the new one",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ],
+    [
+     4,
+     {
+      "unit": "alpha/core",
+      "experiment": "alpha",
+      "modules": [
+       "Alpha.Core"
+      ],
+      "theorems": [
+       "Alpha.Core.sound"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "new experiment with its package unit and a module unit of no experiment",
+   "class": "X",
+   "reason": "X-units-mismatch",
+   "note": "a module unit of an experiment that neither exists nor is added",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ],
+    [
+     4,
+     {
+      "unit": "delta/core",
+      "experiment": "delta",
+      "modules": [
+       "Beta.Basic"
+      ],
+      "theorems": [
+       "Beta.sound"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "new experiment with its package unit and a module unit of a protected experiment",
+   "class": "X",
+   "reason": "X-units-protected",
+   "note": "T8",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ],
+    [
+     4,
+     {
+      "unit": "crc16/core",
+      "experiment": "crc16",
+      "modules": [
+       "Crc16.Core"
+      ],
+      "theorems": [
+       "Crc16.sound"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "new experiment with two package units",
+   "class": "X",
+   "reason": "X-units-mismatch",
+   "note": "exactly one package unit: the second is a package unit of another experiment",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ],
+    [
+     4,
+     {
+      "unit": "delta/package",
+      "experiment": "delta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "new experiment with a module unit without theorems beside its package unit",
+   "class": "X",
+   "reason": "X-units-field",
+   "note": "malformed module unit",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ],
+    [
+     4,
+     {
+      "unit": "beta/core",
+      "experiment": "beta",
+      "modules": [
+       "Beta.Basic"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "new experiment with a module unit named package beside its package unit",
+   "class": "X",
+   "reason": "X-units-field",
+   "note": "malformed module unit: the name package is the unit without modules",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ],
+    [
+     4,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "modules": [
+       "Beta.Basic"
+      ],
+      "theorems": [
+       "Beta.sound"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "new experiment with a module unit with an unknown field beside its package unit",
+   "class": "X",
+   "reason": "X-units-field",
+   "note": "malformed module unit",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ],
+    [
+     4,
+     {
+      "unit": "beta/core",
+      "experiment": "beta",
+      "modules": [
+       "Beta.Basic"
+      ],
+      "theorems": [
+       "Beta.sound"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core",
+      "admitted": true
+     }
+    ]
+   ]
+  },
+  {
+   "name": "new experiment with two module units of the same name",
+   "class": "X",
+   "reason": "X-units-duplicate",
+   "note": "malformed: a unit name given twice in the head",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ],
+    [
+     4,
+     {
+      "unit": "beta/core",
+      "experiment": "beta",
+      "modules": [
+       "Beta.Basic"
+      ],
+      "theorems": [
+       "Beta.sound"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core"
+     }
+    ],
+    [
+     5,
+     {
+      "unit": "beta/core",
+      "experiment": "beta",
+      "modules": [
+       "Beta.Other"
+      ],
+      "theorems": [
+       "Beta.sound"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "registration of two units of an existing experiment",
+   "class": "X",
+   "reason": "X-units-many",
+   "note": "class R inserts exactly one unit; only class N may insert more",
+   "changes": [
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "alpha/core",
+      "experiment": "alpha",
+      "modules": [
+       "Alpha.Core"
+      ],
+      "theorems": [
+       "Alpha.Core.sound"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core"
+     }
+    ],
+    [
+     4,
+     {
+      "unit": "alpha/extra",
+      "experiment": "alpha",
+      "modules": [
+       "Alpha.Extra"
+      ],
+      "theorems": [
+       "Alpha.Extra.sound"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "extra"
      }
     ]
    ]
