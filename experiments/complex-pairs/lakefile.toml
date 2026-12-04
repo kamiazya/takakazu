@@ -1,0 +1,29 @@
+# ComplexPairs: complex numbers as pairs (re, im) of scalars, with the scalar semantics a
+# parameter. The definitions (ComplexPairs/Defs) depend on the shared evidentc library only
+# (Lean core), so the generator executable compiles no mathlib code; the proofs
+# (ComplexPairs/Proof) read the pairs in mathlib's ℂ and the binary32 bit patterns over ℝ with
+# experiments/binary32-real.
+name = "complex_pairs"
+defaultTargets = ["ComplexPairs", "generate"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# Binary32Real: binary32 bit patterns read over ℝ (experiments/binary32-real).
+[[require]]
+name = "binary32_real"
+path = "../binary32-real"
+
+[[lean_lib]]
+name = "ComplexPairs"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

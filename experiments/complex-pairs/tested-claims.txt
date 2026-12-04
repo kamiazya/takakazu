@@ -1,0 +1,14 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+model_matches_python	on {python.count} lines, {python.mismatches} mismatches
+model_matches_python	those of add_error_bound on {python.add} lines, those of mul_error_bound on {python.mulu} lines, of which {python.mul} with no exact product underflowing, {python.failures} failures
+python_controls	rejects each of the {python.controls} planted lines
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+cpu_matches_reference	with rustc {rustc} on {host}
+cpu_matches_reference	on the {cpu.lines} lines of `generate vectors`
+cpu_matches_reference	{cpu.mismatched} mismatched words
+cpu_matches_reference	differs from the model on {cpu.inverted} lines
+cpu_mutants	compiled with rustc {rustc} on {host}
+cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
