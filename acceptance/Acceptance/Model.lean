@@ -26,7 +26,7 @@ def policyVersion : String := "0.2.0"
 record"). A facts document for a base whose policy has another digest is not decided. The
 self-test of the package compares this with the file. -/
 def policyDigest : String :=
-  "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234"
+  "sha256:09054b67f3eb10fe372e9dc3b7852e9e4e63a9c06b00f2206f9bd08eaba6b459"
 
 /-- The schema of the facts document. -/
 def factsSchema : String := "takakazu.acceptance.facts/1"

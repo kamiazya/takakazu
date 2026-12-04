@@ -8,7 +8,7 @@
   "new-proof": {
    "schema": "takakazu.acceptance.facts/1",
    "policy_version": "0.2.0",
-   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
+   "policy_digest": "sha256:09054b67f3eb10fe372e9dc3b7852e9e4e63a9c06b00f2206f9bd08eaba6b459",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "N",
@@ -133,7 +133,7 @@
   "counterexample": {
    "schema": "takakazu.acceptance.facts/1",
    "policy_version": "0.2.0",
-   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
+   "policy_digest": "sha256:09054b67f3eb10fe372e9dc3b7852e9e4e63a9c06b00f2206f9bd08eaba6b459",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "N",
@@ -238,7 +238,7 @@
   "inconclusive": {
    "schema": "takakazu.acceptance.facts/1",
    "policy_version": "0.2.0",
-   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
+   "policy_digest": "sha256:09054b67f3eb10fe372e9dc3b7852e9e4e63a9c06b00f2206f9bd08eaba6b459",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "N",
@@ -323,7 +323,7 @@
   "new-codegen": {
    "schema": "takakazu.acceptance.facts/1",
    "policy_version": "0.2.0",
-   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
+   "policy_digest": "sha256:09054b67f3eb10fe372e9dc3b7852e9e4e63a9c06b00f2206f9bd08eaba6b459",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "N",
@@ -443,7 +443,7 @@
   "hardware": {
    "schema": "takakazu.acceptance.facts/1",
    "policy_version": "0.2.0",
-   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
+   "policy_digest": "sha256:09054b67f3eb10fe372e9dc3b7852e9e4e63a9c06b00f2206f9bd08eaba6b459",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "N",
@@ -543,7 +543,7 @@
   "registration": {
    "schema": "takakazu.acceptance.facts/1",
    "policy_version": "0.2.0",
-   "policy_digest": "sha256:14368d0c0fcb875fa3c2dad4b77e427910e53e64e898b82b43d0c8e23022b234",
+   "policy_digest": "sha256:09054b67f3eb10fe372e9dc3b7852e9e4e63a9c06b00f2206f9bd08eaba6b459",
    "base": "1111111111111111111111111111111111111111",
    "head": "2222222222222222222222222222222222222222",
    "class": "R",

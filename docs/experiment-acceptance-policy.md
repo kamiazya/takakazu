@@ -140,7 +140,7 @@ Until S is defined, every path under an existing experiment is class X whether t
 
 ### 3.5 What the classifier does not establish
 
-The classifier reads paths, statuses, modes and one JSON file. It reads no Lean source, no `check.sh`, no claim, no manifest and no `ci.json`; it runs nothing; it reads no result of a check. A class N says where a change is and that the registry edit has the allowed shape. It does not say that the experiment verifies anything, that its unit names what the experiment contains, that it has no dependency outside its directory, or that its content is honest. Those are requirements of section 5.
+The classifier reads paths, statuses, modes and one JSON file. It reads no Lean source, no `check.sh`, no claim, no manifest and no `ci.json`; it runs nothing; it reads no result of a check. A class N says where a change is and that the registry edit has the allowed shape. It does not say that the experiment verifies anything, that its units name what the experiment contains (the classifier does not check that the `modules` and `theorems` of a module unit exist; module names are resolved inside `experiments/<name>/`, and whether they exist and are stated is for A-binding and the placement collector), that it has no dependency outside its directory, or that its content is honest. Those are requirements of section 5.
 
 ## 4. Where the deciding code runs
 

@@ -16,6 +16,8 @@ on:
       - "scripts/check-axioms.py"
       - "scripts/lint-experiments.py"
       - "scripts/new-experiment.py"
+      - "lean-toolchain"
+      - "docs/placement-policy.md"
       - ".github/workflows/acceptance.yml"
   push:
     branches: [main]
@@ -27,6 +29,8 @@ on:
       - "scripts/check-axioms.py"
       - "scripts/lint-experiments.py"
       - "scripts/new-experiment.py"
+      - "lean-toolchain"
+      - "docs/placement-policy.md"
       - ".github/workflows/acceptance.yml"
 
 permissions:
