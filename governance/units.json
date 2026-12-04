@@ -128,6 +128,14 @@
    "scope": "CRC-16/CCITT-FALSE over six bytes, as Rust and WESL, Lean v4.19.0"
   },
   {
+   "unit": "modular-arithmetic/package",
+   "experiment": "modular-arithmetic",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "arithmetic of residues modulo m on u32 (add, sub, neg, mul, pow) and reconstruction from two coprime moduli by Garner's formula, with generated Rust and WESL kernels, Lean v4.19.0"
+  },
+  {
    "unit": "derive-rayleigh/package",
    "experiment": "derive-rayleigh",
    "destinations": [
