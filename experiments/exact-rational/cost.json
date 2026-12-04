@@ -1,0 +1,11 @@
+{
+  "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+  "rust": {
+    "add4": {"static": {"u32.add": 23, "u32.lt": 7, "select": 7}, "per_call": {"u32.add": 23, "u32.lt": 7, "select": 7}, "loops": []},
+    "mul2": {"static": {"u32.shl": 32, "u32.shr": 72, "u32.add": 34, "u32.mul": 32, "u32.lt": 5, "select": 5}, "per_call": {"u32.shl": 32, "u32.shr": 72, "u32.add": 34, "u32.mul": 32, "u32.lt": 5, "select": 5}, "loops": []}
+  },
+  "wgsl": {
+    "add4": {"static": {"u32.add": 23, "u32.lt": 7, "select": 7}, "per_call": {"u32.add": 23, "u32.lt": 7, "select": 7}, "loops": []},
+    "mul2": {"static": {"u32.shl": 32, "u32.shr": 72, "u32.add": 34, "u32.mul": 32, "u32.lt": 5, "select": 5}, "per_call": {"u32.shl": 32, "u32.shr": 72, "u32.add": 34, "u32.mul": 32, "u32.lt": 5, "select": 5}, "loops": []}
+  }
+}

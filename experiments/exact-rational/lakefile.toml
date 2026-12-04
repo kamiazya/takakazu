@@ -1,0 +1,18 @@
+# ExactRational: natural numbers of any size as little-endian lists of u32 limbs, signed
+# integers and normalized rationals over them (Lean core and the shared evidentc library only,
+# no mathlib). The proofs are about Nat and Int; a rational is a fraction with a positive
+# denominator, and equality of fractions is written with the denominators multiplied out.
+name = "exact-rational"
+defaultTargets = ["ExactRational", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "ExactRational"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
