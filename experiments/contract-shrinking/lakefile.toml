@@ -1,0 +1,32 @@
+# ContractShrinking: a shrinker of counterexamples that accepts a candidate only when it
+# satisfies the precondition and still fails, with its proofs. The core
+# (ContractShrinking.Shrink, ContractShrinking.Runs) imports nothing outside Lean core. The
+# contracts are those of experiments/contract-vacuity (ContractVacuity.Spec), and the instance
+# is a mutant of the kernel of experiments/bounded-u32, lowered to Rust by the shared evidentc
+# library; this package requires the three for their definitions and theorems. No mathlib.
+name = "contract-shrinking"
+defaultTargets = ["ContractShrinking", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# BoundedU32: one try of a uniform integer below a bound, the kernel whose mutant is the
+# failing subject (experiments/bounded-u32).
+[[require]]
+name = "bounded-u32"
+path = "../bounded-u32"
+
+# ContractVacuity: specifications as a precondition and a postcondition, and their soundness
+# (experiments/contract-vacuity).
+[[require]]
+name = "contract-vacuity"
+path = "../contract-vacuity"
+
+[[lean_lib]]
+name = "ContractShrinking"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

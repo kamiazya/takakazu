@@ -1,0 +1,11 @@
+{
+  "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+  "rust": {
+    "matmul_2x3_3x2": {"static": {"u32.add": 8, "u32.mul": 12, "load": 12, "store": 4}, "per_call": {"u32.add": 8, "u32.mul": 12, "load": 12, "store": 4}, "loops": []},
+    "matmul_3x3_3x3": {"static": {"u32.add": 18, "u32.mul": 27, "load": 18, "store": 9}, "per_call": {"u32.add": 18, "u32.mul": 27, "load": 18, "store": 9}, "loops": []}
+  },
+  "wgsl": {
+    "matmul_2x3_3x2": {"static": {"u32.add": 8, "u32.mul": 12, "load": 12, "store": 4}, "per_call": {"u32.add": 8, "u32.mul": 12, "load": 12, "store": 4}, "loops": []},
+    "matmul_3x3_3x3": {"static": {"u32.add": 18, "u32.mul": 27, "load": 18, "store": 9}, "per_call": {"u32.add": 18, "u32.mul": 27, "load": 18, "store": 9}, "loops": []}
+  }
+}

@@ -1,0 +1,21 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+vectors_match_python	on {python.count} lines, {python.mismatches} mismatches
+vectors_match_python	so do the {python.rounding} rounding lines, {python.rounding.mismatches} mismatches
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust` and `generate rust bad`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+wgsl_accepts_zero	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl` followed by a function that returns xorshift32_step(0u)
+cpu_matches_vectors	with rustc {rustc} on {host}
+cpu_matches_vectors	equals the vectors on {cpu.vectors} lines ({cpu.vectors.mismatches} mismatches)
+unrefined_argument_rejected	rustc {rustc} on {host} on reject_u32.rs
+unrefined_argument_rejected	rejects the call with {reject_u32.error} (mismatched types
+generator_refuses_bad_step	Lean {lean} on negative/BadEvidence.lean
+generator_refuses_bad_step	the generator prints {bad.entries} entries and no refined step
+generator_refuses_bad_step	does not elaborate ({negative.evidence.errors} error, a type mismatch)
+generator_refuses_bad_step	does not compile against that Rust ({bad_api.error}
+mutants_compile_and_fail_vectors	compiled with rustc {rustc} on {host}
+mutants_compile_and_fail_vectors	each of the {mutants.count} mutated copies compiles without warnings
+rounding_cpu_matches_lean	with rustc {rustc} on {host}
+rounding_cpu_matches_lean	prints the {rounding.lines} rounding lines of the Lean model
+generator_refuses_bad_step	prints nothing and exits with code {mixed.exit}

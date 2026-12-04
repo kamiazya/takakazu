@@ -43,8 +43,11 @@ This enables `.githooks/commit-msg`, which removes from a commit message every l
 python3 scripts/experiments-matrix.py . > /dev/null   # validates every ci.json
 python3 scripts/experiments-matrix.py . --event pull_request --base origin/main --head HEAD > /dev/null
                                                       # prints the jobs a pull request of HEAD would run, and why
+python3 -I scripts/lint-experiments.py --strict .     # what differs between the experiments; fails on a code that starts with E
 bash experiments/<name>/check.sh                      # one experiment, as CI runs it
 ```
+
+The first two run nothing of an experiment and take about a second. The lint prints, for each experiment, one line `<code> <name>: <message>` for what contradicts itself (`E`: for example a `--count` in `check.sh` that is not the number of `#print axioms` lines, or a Lake dependency missing from `ci.json`) and for a shared block that it lacks (`W`, which does not fail).
 
 A `check.sh` takes no arguments on a pull request, prints each step, and exits nonzero on any failure. The lightest one, `experiments/contract-vacuity/check.sh`, needs Lean only and takes under a minute from an empty `.lake`. Build output (`.lake/`, `out/`, `target/`) is ignored by git.
 
@@ -57,9 +60,9 @@ The mechanics and the keys of `ci.json` are in [AGENTS.md](AGENTS.md), Adding an
 | File or entry | Needed | What CI does |
 |---|---|---|
 | `experiments/<name>/check.sh` | always | Found by the `discover experiments` job and run as `check (<name>)`. No workflow edit is needed. |
-| An entry in `governance/units.json`: `{"unit": "<name>/package", "experiment": "<name>", "destinations": [...], "scope": "..."}` | always, when there is a `check.sh` | Without it the job `check (placement-policy)` fails with `governance/units.json: no unit for the experiment <name>`; `check (<name>)` itself still passes. Check it locally with `bash experiments/placement-policy/check.sh`. The destinations are listed in [docs/placement-policy.md](docs/placement-policy.md). |
+| An entry in `governance/units.json`: `{"unit": "<name>/package", "experiment": "<name>", "destinations": [...], "scope": "..."}` | always, when there is a `check.sh` | Without it the job `check (placement-policy)` fails with `governance/units.json: no unit for the experiment <name>`; `check (<name>)` itself still passes. Check it locally with `bash experiments/placement-policy/check.sh` (`git add` the new experiment first, because the check reads an untracked Lean or Lake file as a change to the root package and then fails for another reason). The destinations are listed in [docs/placement-policy.md](docs/placement-policy.md). |
 | `ci.json` | when the defaults do not fit | Validated by `discover experiments`. Add `rust-toolchain` to `tools` when a tested claim names the rustc version. |
-| `lean-toolchain` | with Lean code | A copy of the root file. CI compares it with the root file for `placement-policy` only. |
+| `lean-toolchain` | with Lean code | A copy of the root file. The lint, which `check (placement-policy)` runs, fails when it differs (`E-toolchain`). |
 | `lakefile.toml`, `lake-manifest.json` | with Lean code | Read by `scripts/placement-collect.py`, which accepts only the keys `name`, `defaultTargets`, `require`, `lean_lib` and `lean_exe`, and no `lakefile.lean`; a problem it reports fails `check (placement-policy)`. |
 | `Axioms.lean` | with theorems that claims name | After a successful check, CI runs `lake env lean Axioms.lean` and stores the output as evidence for the placement report. Its absence fails nothing. |
 | `tested-claims.txt` | with claims of status `tested` | Used by the experiment's own `check.sh` through `scripts/tested-claims.py` (AGENTS.md, Tested claims). |
