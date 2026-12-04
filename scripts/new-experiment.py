@@ -249,6 +249,8 @@ def add_unit(path, entry):
         units = data["units"]
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise Refused(f"{path}: cannot be read as units.json: {error}") from None
+    if not isinstance(units, list):
+        raise Refused(f'{path}: "units" is not a list, so no unit can be appended to it')
 
     def layout(ascii_only):
         return json.dumps(data, indent=1, ensure_ascii=ascii_only) + "\n"
@@ -473,19 +475,30 @@ def run_cases(root, failures, refusals):
                     or new[-2:] != old[-2:]):
                 failures.append(f"add_unit, {what}: lines other than those of the new unit changed")
         raw = json.dumps(sample, indent=1, ensure_ascii=False) + "\n"
-        for what, text in (
-                ("CRLF line ends", raw.replace("\n", "\r\n")),
-                ("no newline at the end", raw[:-1]),
-                ("indent 2", json.dumps(sample, indent=2, ensure_ascii=False) + "\n"),
-                ("one character as itself and one as an escape", raw.replace("\u00e9", "\\u00e9"))):
+        cases = [
+            ("CRLF line ends", raw.replace("\n", "\r\n"), "not in a layout"),
+            ("no newline at the end", raw[:-1], "not in a layout"),
+            ("indent 2", json.dumps(sample, indent=2, ensure_ascii=False) + "\n", "not in a layout"),
+            ("one character as itself and one as an escape", raw.replace("\u00e9", "\\u00e9"),
+             "not in a layout")]
+        # "units" of every JSON type but a list, in the layout of the script, so that the
+        # refusal is about the type.
+        cases += [(f'"units" that is {kind}',
+                   json.dumps({"schema": "s", "units": value}, indent=1) + "\n",
+                   '"units" is not a list')
+                  for kind, value in (("a string", "a/package"), ("an object", {"unit": "a/package"}),
+                                      ("null", None), ("a number", 3))]
+        for what, text, message in cases:
             scratch.write_bytes(text.encode("utf-8"))
             refusals.append(f"add_unit, {what}")
             try:
                 add_unit(scratch, entry)
                 failures.append(f"add_unit, {what}: not refused")
             except Refused as refused:
-                if "not in a layout" not in str(refused):
+                if message not in str(refused):
                     failures.append(f"add_unit, {what}: refused for another reason: {refused}")
+            except Exception as error:
+                failures.append(f"add_unit, {what}: not refused, but {type(error).__name__}: {error}")
 
         expect_refused("a name with an uppercase letter", "is not a name of", repo, "Bad-Name")
         expect_refused("a name with two hyphens in a row", "is not a name of", repo, "bad--name")
