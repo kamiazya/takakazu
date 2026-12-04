@@ -79,7 +79,10 @@ boundaries):
               it ran on), axioms.txt (the output of `lake env lean Axioms.lean` after a
               successful check) and the claims manifests under out/. Their content is trusted
               as written by the workflow at the commit it names; a different commit is a
-              problem, and the evidence then does not bind to the revision.
+              problem, and the evidence then does not bind to the revision. A theorem
+              counts as proven only on ALLOWED_AXIOMS: in axioms.txt by its report, in a
+              manifest (under out/ or in the repository) by the evidence text of a proven
+              claim, which is read as unknown when it mentions an axiom (AXIOM_MENTION).
   approvals   Reviews and comments saved from the GitHub API (a JSON list). An approval is a
               fenced block ```placement-approval``` in the body; its actor is the author's
               login only when GitHub says the author is an owner, a member or a collaborator,
@@ -127,6 +130,13 @@ INPUT_PATHSPECS = ["*.lean", "*lakefile.toml", "*lakefile.lean", "*lake-manifest
 # Lean.ofReduceBool, the axiom of native_decide and bv_decide, trusts the compiler, so a
 # theorem that depends on it is not proven here, as the experiments' own checks treat it.
 ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+# A claims manifest has no field for the axioms of a proven claim: the generators state them in
+# the text of its evidence (`trusts the Lean.ofReduceBool axiom`, which the per-model checks
+# require exactly where a theorem depends on it). A proven claim whose evidence has the word
+# axiom or names Lean.ofReduceBool, sorryAx or Lean.trustCompiler is read as unknown. This
+# fails closed: a mention of an allowed axiom, or a sentence that denies one, also lowers the
+# claim, and nothing raises one.
+AXIOM_MENTION = re.compile(r"\baxioms?\b|ofReduceBool|sorryAx|trustCompiler", re.I)
 # The order of claim statuses (EvidentStd.Assurance.Status): proven is the top, refuted
 # the bottom, tested and assumed are incomparable, unknown is below both.
 STATUSES = ("proven", "tested", "assumed", "unknown", "refuted")
@@ -148,6 +158,15 @@ def status_le(a, b):
     if a == b or a == "refuted" or b == "proven":
         return True
     return a == "unknown" and b != "refuted"
+
+
+def manifest_status(claim):
+    """The status of a manifest claim for the report: unknown when it is not a status, or when
+    it is proven and its evidence mentions an axiom (AXIOM_MENTION)."""
+    status = claim.get("status") if claim.get("status") in STATUSES else "unknown"
+    if status == "proven" and AXIOM_MENTION.search(str(claim.get("evidence", ""))):
+        return "unknown"
+    return status
 
 
 def meet(a, b):
@@ -740,6 +759,14 @@ def policy_table(assess):
     return applies
 
 
+def axiom_note(claims):
+    """Which proven claims manifest_status reads as unknown, for the source of the evidence."""
+    lowered = [c.get("claim", "?") for c in claims
+               if c.get("status") == "proven" and manifest_status(c) == "unknown"]
+    return f" (proven, but the evidence names an axiom, so read as unknown: " \
+        f"{', '.join(lowered)})" if lowered else ""
+
+
 class Evidence:
     """The evidence of one unit, derived from the CI artifacts and the repository."""
 
@@ -872,9 +899,9 @@ class Evidence:
         if shared:
             s = "proven"
             for c in shared:
-                s = meet(s, c.get("status") if c.get("status") in STATUSES else "unknown")
+                s = meet(s, manifest_status(c))
             status = s if status is None else meet(status, s)
-            notes.append(f"{len(shared)} shared claims")
+            notes.append(f"{len(shared)} shared claims" + axiom_note(shared))
         if "common.semantic-assurance" in required and status is not None \
                 and (axioms is not None or "modules" not in self.unit):
             self.from_status("common.semantic-assurance", status,
@@ -883,9 +910,10 @@ class Evidence:
         if "model.conformance" in required and model:
             s = "proven"
             for c in model:
-                s = meet(s, c.get("status") if c.get("status") in STATUSES else "unknown")
+                s = meet(s, manifest_status(c))
             self.from_status("model.conformance", s,
-                             f"CI: {len(model)} rust and wesl claims at {self.commit[:12]}")
+                             f"CI: {len(model)} rust and wesl claims{axiom_note(model)} at "
+                             f"{self.commit[:12]}")
         if "model.claim-scope" in required and claims:
             bad = [c.get("claim", "?") for _, c in claims
                    if not c.get("scope") or c.get("target") not in ("shared", "rust", "wesl")]
