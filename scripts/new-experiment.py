@@ -257,7 +257,8 @@ def add_unit(path, entry):
         return json.dumps(data, indent=1, ensure_ascii=ascii_only) + "\n"
 
     # The file is written as it is found: with the characters outside ASCII as themselves
-    # (as the file of this repository has them) or, failing that, as \u escapes.
+    # (as the file of this repository has them) or, failing that, as \u escapes. A file of
+    # ASCII only fits both, and the order here gives it the first.
     for ascii_only in (False, True):
         if layout(ascii_only) == text:
             break
@@ -459,16 +460,18 @@ def run_cases(root, failures, refusals):
 
         # add_unit on files of its own, so that these cases do not depend on what the file of
         # the repository happens to hold: characters outside ASCII stay as the file has them,
-        # and a layout that json.dumps does not reproduce is refused.
+        # a file of ASCII only, which fits both layouts, gets them as themselves, and a layout
+        # that json.dumps does not reproduce is refused.
         sample = {"schema": "s", "units": [unit_entry("a", ["retain"], "over \u2102 and \u00e9")]}
         entry = unit_entry(name, ["retain"], "a scope with \u2102")
         scratch = Path(tmp) / "units.json"
-        for what, text in (
+        for what, text, written in (
                 ("characters outside ASCII as themselves",
-                 json.dumps(sample, indent=1, ensure_ascii=False) + "\n"),
-                ("characters outside ASCII as \\u escapes", json.dumps(sample, indent=1) + "\n"),
+                 json.dumps(sample, indent=1, ensure_ascii=False) + "\n", "\u2102"),
+                ("characters outside ASCII as \\u escapes", json.dumps(sample, indent=1) + "\n",
+                 "\\u2102"),
                 ("ASCII only", json.dumps({"schema": "s", "units": [unit_entry("a", ["retain"], "b")]},
-                                          indent=1) + "\n")):
+                                          indent=1) + "\n", "\u2102")):
             scratch.write_bytes(text.encode("utf-8"))
             try:
                 got = add_unit(scratch, entry)
@@ -479,6 +482,9 @@ def run_cases(root, failures, refusals):
             if (json.loads(got)["units"][-1] != entry or new[:len(old) - 3] != old[:-3]
                     or new[-2:] != old[-2:]):
                 failures.append(f"add_unit, {what}: lines other than those of the new unit changed")
+            if f"a scope with {written}\"" not in got:
+                failures.append(f"add_unit, {what}: the character outside ASCII of the new unit "
+                                f"is not written as {written!a}")
         raw = json.dumps(sample, indent=1, ensure_ascii=False) + "\n"
         cases = [
             ("CRLF line ends", raw.replace("\n", "\r\n"), "not in a layout"),
