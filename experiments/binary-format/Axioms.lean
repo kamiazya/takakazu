@@ -3,6 +3,8 @@ import BinaryFormat
 #print axioms BinaryFormat.round_of_not_overflows
 #print axioms BinaryFormat.round_of_overflows
 #print axioms BinaryFormat.roundUnits_nearest
+#print axioms BinaryFormat.roundSig_tie_even
+#print axioms BinaryFormat.round_tie_even
 #print axioms BinaryFormat.roundUnits_within
 #print axioms BinaryFormat.roundUnits_towardZero
 #print axioms BinaryFormat.roundUnits_towardNegative
@@ -43,6 +45,7 @@ import BinaryFormat
 #print axioms BinaryFormat.directed_examples
 #print axioms BinaryFormat.zero_sum_sign
 #print axioms BinaryFormat.convert_examples
+#print axioms BinaryFormat.coarse_examples
 #print axioms BinaryFormat.emin_off_by_one
 #print axioms BinaryFormat.binary16_differs_from_binary32
 #print axioms BinaryFormat.encoding_hypotheses_needed

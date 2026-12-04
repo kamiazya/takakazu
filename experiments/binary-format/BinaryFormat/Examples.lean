@@ -90,10 +90,14 @@ theorem directed_examples :
     bitsOf binary16 .towardZero false 1 (2 ^ 30) = 0x0000 := by
   decide +kernel
 
-/-- The sign of an exact zero sum (IEEE 754 § 6.3): `1 + (-1)` is `+0`, and `-0` under
-roundTowardNegative; `(-0) + (-0)` is `-0` in every direction. -/
+/-- The sign of an exact zero sum (IEEE 754 § 6.3): `1 + (-1)` is `+0` under roundTiesToEven,
+roundTowardZero and roundTowardPositive, and `-0` under roundTowardNegative; `(-0) + (-0)` is
+`-0`. -/
 theorem zero_sum_sign :
     add binary16 .nearestEven (decode binary16 0x3C00) (decode binary16 0xBC00) = .fin false 0 0 ∧
+    add binary16 .towardZero (decode binary16 0x3C00) (decode binary16 0xBC00) = .fin false 0 0 ∧
+    add binary16 .towardPositive (decode binary16 0x3C00) (decode binary16 0xBC00) =
+      .fin false 0 0 ∧
     add binary16 .towardNegative (decode binary16 0x3C00) (decode binary16 0xBC00) =
       .fin true 0 0 ∧
     add binary16 .towardPositive (decode binary16 0x8000) (decode binary16 0x8000) =
@@ -113,6 +117,28 @@ theorem convert_examples :
       = 0x3EAAAAAB ∧
     encode binary16 (convert binary64 binary16 .nearestEven (decode binary64 0x3FD5555555555555))
       = 0x3555 := by
+  decide +kernel
+
+/-- A format whose unit is more than one: 3 significand bits and exponents 4 and 5, so one
+unit is `2^2 = 4`. The three standard formats all have a unit below one. -/
+def coarse : Format := ⟨3, 4, 5, 2⟩
+
+/-- **A unit above one.** In `coarse` a unit is `4 / 1`. The number `4` is one unit; its
+square `16` is four units, the smallest normal value; `16 / 4` is one unit again; `4` converts
+to the binary16 pattern of `4.0` and back; and `1` is a quarter of a unit, which rounds to
+zero to nearest and to one unit toward positive. Each of these would be different if
+`unitNum` were `1` or stood on the other side of a fraction in `roundRat`, `mul`, `div` or
+`convert`. -/
+theorem coarse_examples :
+    coarse.Valid ∧ coarse.unitNum = 4 ∧ coarse.unitDen = 1 ∧
+    roundRat coarse .nearestEven false 4 1 = .fin false 1 0 ∧
+    roundRat coarse .nearestEven false 16 1 = .fin false 4 0 ∧
+    roundRat coarse .nearestEven false 1 1 = .fin false 0 0 ∧
+    roundRat coarse .towardPositive false 1 1 = .fin false 1 0 ∧
+    mul coarse .nearestEven (.fin false 1 0) (.fin false 1 0) = .fin false 4 0 ∧
+    div coarse .nearestEven (.fin false 4 0) (.fin false 1 0) = .fin false 1 0 ∧
+    encode binary16 (convert coarse binary16 .nearestEven (.fin false 1 0)) = 0x4400 ∧
+    convert binary16 coarse .nearestEven (decode binary16 0x4400) = .fin false 1 0 := by
   decide +kernel
 
 /-! ## Negative controls -/

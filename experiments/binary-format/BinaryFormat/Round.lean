@@ -12,7 +12,9 @@ of units, so the statements are in `ℕ`, with both sides multiplied by `q`:
   is at least `2^(emax + 1)`, which is an overflow (`round_of_not_overflows`,
   `round_of_overflows`; IEEE 754 § 7.4);
 * that value is within half of the spacing `2^(ulpExp F p q)` for roundTiesToEven
-  (`roundUnits_nearest`), strictly within the spacing in every direction (`roundUnits_within`),
+  (`roundUnits_nearest`), with an even significand when `p / q` is exactly halfway between two
+  neighbours (`roundSig_tie_even`, `round_tie_even`), strictly within the spacing in every
+  direction (`roundUnits_within`),
   and on the stated side for the directed ones (`roundUnits_towardZero`,
   `roundUnits_towardNegative`, `roundUnits_towardPositive`);
 * a value of the format rounds to itself in every direction (`round_exact`), and a result is
@@ -153,6 +155,43 @@ theorem roundUnits_nearest (F : Format) (neg : Bool) (p q : Nat) (hq : 0 < q) :
   generalize q * 2 ^ ulpExp F p q = d at *
   generalize d * m₀ = A at *
   rcases h with ⟨hu, hv⟩ | ⟨hu, hv⟩ <;> rw [hv] <;> simp [Mode.up] at hu <;> omega
+
+/-- **Ties go to the even significand.** When `p / q` is exactly halfway between two
+neighbours at the spacing of its binade (the remainder is half of the divisor
+`q * 2^(ulpExp F p q)`), roundTiesToEven gives the neighbour whose significand, a multiple of
+that spacing, is even. With `roundUnits_nearest`, which leaves no choice when `p / q` is not
+halfway, this determines the rounded value. -/
+theorem roundSig_tie_even (F : Format) (neg : Bool) (p q : Nat)
+    (h : 2 * (p % (q * 2 ^ ulpExp F p q)) = q * 2 ^ ulpExp F p q) :
+    roundSig F .nearestEven neg p q % 2 = 0 := by
+  unfold roundSig Mode.up
+  simp only [decide_eq_true_eq]
+  generalize q * 2 ^ ulpExp F p q = d at *
+  split <;> omega
+
+/-- **Ties go to even, in the result.** For a format with at least two significand bits, a
+finite result of roundTiesToEven on a tie has an even significand, after the renormalisation
+of a significand of `2^prec` too. (An overflowing tie gives an infinity.) -/
+theorem round_tie_even (F : Format) (hprec : 2 ≤ F.prec) (neg : Bool) (p q : Nat)
+    (h : 2 * (p % (q * 2 ^ ulpExp F p q)) = q * 2 ^ ulpExp F p q) {s : Bool} {m e : Nat}
+    (hr : round F .nearestEven neg p q = .fin s m e) : m % 2 = 0 := by
+  have hs := roundSig_tie_even F neg p q h
+  have hP : 2 ^ (F.prec - 2) * 2 = 2 ^ (F.prec - 1) := by
+    rw [← Nat.pow_succ]; congr 1; omega
+  unfold round overflow at hr
+  simp only [Mode.overflowInf, if_true] at hr
+  generalize roundSig F .nearestEven neg p q = r at hs hr
+  by_cases hr2 : r = 2 ^ F.prec
+  · rw [if_pos hr2, if_pos hr2] at hr
+    split at hr
+    · exact Val.noConfusion hr
+    · injection hr with _ hm _
+      omega
+  · rw [if_neg hr2, if_neg hr2] at hr
+    split at hr
+    · exact Val.noConfusion hr
+    · injection hr with _ hm _
+      omega
 
 /-- **Less than one unit in the last place**, in every rounding direction. -/
 theorem roundUnits_within (F : Format) (mode : Mode) (neg : Bool) (p q : Nat) (hq : 0 < q) :

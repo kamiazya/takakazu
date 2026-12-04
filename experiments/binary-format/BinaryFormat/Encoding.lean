@@ -53,7 +53,7 @@ theorem pack_fields (F : Format) (hprec : 1 ≤ F.prec) {x : Nat} (hx : x < 2 ^ 
 
 /-- A decoded pattern is a value of the format. -/
 theorem decode_canonical (F : Format) (hF : F.Valid) (x : Nat) : Canonical F (decode F x) := by
-  obtain ⟨hp, -, hs⟩ := hF
+  obtain ⟨hp, hs⟩ := hF
   have hP : 2 ^ (F.prec - 1) * 2 = 2 ^ F.prec := by
     rw [← Nat.pow_succ]; congr 1; omega
   have hT : fracField F x < 2 ^ (F.prec - 1) := Nat.mod_lt _ (Nat.pow_pos (by decide))
@@ -71,7 +71,7 @@ theorem decode_canonical (F : Format) (hF : F.Valid) (x : Nat) : Canonical F (de
 /-- **Every value of the format comes back from its encoding.** -/
 theorem decode_encode (F : Format) (hF : F.Valid) (v : Val) (hc : Canonical F v) :
     decode F (encode F v) = v := by
-  obtain ⟨hp, -, hs⟩ := hF
+  obtain ⟨hp, hs⟩ := hF
   have hP : 2 ^ (F.prec - 1) * 2 = 2 ^ F.prec := by
     rw [← Nat.pow_succ]; congr 1; omega
   have hQ : 2 ^ (F.prec - 2) * 2 = 2 ^ (F.prec - 1) := by

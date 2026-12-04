@@ -5,7 +5,7 @@
 #
 # Steps: evident-std and the shared evidentc library each on its own; the proofs (Lean core and
 # evidentc, no mathlib), every Lean process under a bound of 4 GiB of virtual memory; the
-# generic modules import neither evidentc nor mathlib; no native_decide in the sources; axioms
+# model modules import neither evidentc nor mathlib; rustc rejects f16; no native_decide in the sources; axioms
 # of the theorems (none may trust Lean.ofReduceBool), and every theorem that a proven claim of
 # the manifest names must be among them; the vectors and the manifest; Rust's f64 and f32 and
 # the binary16 reference against the vectors (vectors_cpu.rs); two negative controls of that
@@ -69,9 +69,10 @@ mem_kib=4194304
 step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (ulimit -v "$mem_kib" && lake build)
 
-step "the generic modules import Lean core and each other only"
-# Only BinaryFormat/Agree.lean and BinaryFormat/Examples.lean, which compare with
-# Evidentc.Binary32, may import anything outside this package.
+step "the model modules import Lean core and each other only"
+# The five model modules import nothing outside this package. BinaryFormat/Agree.lean and
+# BinaryFormat/Examples.lean, which compare with Evidentc.Binary32, and Main.lean, which prints
+# the claims with Evidentc.Claim, import evidentc.
 generic="Format Round Encoding Ops Laws"
 for m in $generic; do
   [ -f "BinaryFormat/$m.lean" ] || { echo "missing module: BinaryFormat/$m.lean" >&2; exit 1; }
@@ -105,8 +106,8 @@ if [ -n "$unexpected" ]; then
   exit 1
 fi
 reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
-if [ "$reports" -ne 48 ]; then
-  echo "expected axiom reports for 48 theorems, got $reports" >&2
+if [ "$reports" -ne 51 ]; then
+  echo "expected axiom reports for 51 theorems, got $reports" >&2
   exit 1
 fi
 
@@ -140,6 +141,14 @@ if missing or named == 0:
     sys.exit(f"theorems named by proven claims but not in Axioms.lean: {missing} (named: {named})")
 print(f"theorems named by proven claims, all in Axioms.lean: {named}")
 PY
+
+step "rustc rejects the type f16 as unstable (why the binary16 reference is written on bits)"
+printf 'fn main() {\n    let x: f16 = 1.0;\n    let _ = x;\n}\n' > out/f16.rs
+if rustc --edition=2021 out/f16.rs -o out/f16 2> out/f16.log; then
+  echo "rustc compiles the type f16: the claim binary16_reference says it does not" >&2
+  exit 1
+fi
+grep -q 'E0658' out/f16.log || { cat out/f16.log >&2; echo "expected error E0658" >&2; exit 1; }
 
 step "Rust's f64 and f32 and the binary16 reference against the vectors"
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs -o out/vectors_cpu

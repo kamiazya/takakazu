@@ -1,8 +1,8 @@
 # binary-format
 
-One model of binary floating-point arithmetic for every format, in Lean, and a proof that its binary32 instance is the arithmetic of the shared library's `Evidentc.Binary32`.
+One model of binary floating-point arithmetic for every valid format, in Lean, and a proof that its binary32 instance is the arithmetic of the shared library's `Evidentc.Binary32`.
 
-A format is a precision, an exponent range and an exponent field width (`BinaryFormat.Format`); `binary16`, `binary32` and `binary64` are three values of that type. Values, rounding in four directions, the interchange encoding, and addition, subtraction, multiplication, division and conversion between formats are defined once, for an arbitrary format, and their theorems are proven once. The generic modules depend on Lean core only: no mathlib, and no import of evidentc. Only the comparison with `Evidentc.Binary32` imports the shared library.
+A format is a precision, an exponent range and an exponent field width (`BinaryFormat.Format`); `binary16`, `binary32` and `binary64` are three values of that type. Values, rounding in four directions, the interchange encoding, and addition, subtraction, multiplication, division and conversion between formats are defined once, for an arbitrary format, and their theorems are proven once. The model modules (`Format`, `Round`, `Encoding`, `Ops`, `Laws`) depend on Lean core only: no mathlib, and no import of evidentc. The comparison with `Evidentc.Binary32` (`Agree`), the examples (`Examples`) and the program that prints the vectors and the claims (`Main.lean`, with `Evidentc.Claim`) import the shared library.
 
 This is a study of format semantics. Whether a target computes a format's semantics (WGSL's accuracy rules, flushed subnormals, contraction, an `f16` that is an optional extension) is a separate question and nothing here answers it.
 
@@ -38,6 +38,8 @@ Magnitudes are natural numbers of units and an exact result is a fraction `p / q
 
 ### Compared with the Fortran numeric model and with Flocq
 
+What this section says of the Fortran standard and of Flocq is written from memory and was not checked against those sources in this experiment (claim `external_sources`, assumed). No theorem or test depends on it.
+
 The Fortran numeric model describes a real kind by `RADIX`, `DIGITS`, `MINEXPONENT` and `MAXEXPONENT`, for model numbers `s · b^e · 0.f₁…f_p`; it has no subnormals, infinities, NaNs or signed zero. Because its fraction is in `[1/b, 1)`, its exponents are one more than IEEE 754's: for binary32, `MINEXPONENT` is `-125` and `MAXEXPONENT` is `128`, where IEEE 754 has `emin = -126` and `emax = 127`. Read as `emin` and `emax`, the Fortran numbers are the format `offByOne` of the negative controls below, which is valid and is not binary32.
 
 Flocq describes a format by a radix and a function from the magnitude of a number to the exponent of its last digit, defines rounding on real numbers, and proves its theorems for every such format; its `FLT` format takes the precision and the exponent of the smallest quantum (`-149` for binary32, `Format.qmin` here), and its `IEEE754.Binary` has a value type with zeros, infinities, NaNs and finite values with a proof of boundedness, close to `Val` with `Canonical`. This package follows that shape with the radix fixed at 2, rounding defined on fractions of natural numbers instead of real numbers, and the exponent function fixed to that of `FLT`.
@@ -48,20 +50,21 @@ Flocq describes a format by a radix and a function from the magnitude of a numbe
 | Fortran numeric model | `DIGITS = 24` | `MINEXPONENT = -125` | `MAXEXPONENT = 128` |
 | Flocq `FLT` | `prec = 24` | `emin = -149` (the quantum) | unbounded in `FLT`; `emax = 128` in `IEEE754.Binary` |
 
-## Theorems for every format
+## Theorems for every valid format
 
-Proven once, for every `Format` (`BinaryFormat/Round.lean`, with at least one significand bit; `BinaryFormat/Encoding.lean`, for a valid format):
+Proven once (`BinaryFormat/Round.lean`, for every `Format` with at least one significand bit, which every valid format has; `BinaryFormat/Encoding.lean`, for every valid format). A format is valid (`Format.Valid`) when it has at least two significand bits and `emax - emin + 3 = 2^ebits`, which forces `emin < emax`:
 
 - **The result is a value of the format** (`round_canonical`), and so is the result of every operation (`add_canonical`, `sub_canonical`, `mul_canonical`, `div_canonical`, `convert_canonical`).
 - **Overflow.** Unless the value rounded with an unbounded exponent (`roundUnits`) is at least `2^(emax+1)`, the result is that value (`round_of_not_overflows`); otherwise it is the infinity or the largest finite value that the direction prescribes (`round_of_overflows`).
 - **Error.** `roundUnits` is within half a unit in the last place of `p / q` under round to nearest, ties to even (`roundUnits_nearest`), strictly within one unit in every direction (`roundUnits_within`), and on the prescribed side in the directed ones (`roundUnits_towardZero`, `roundUnits_towardNegative`, `roundUnits_towardPositive`). The unit in the last place is `2^(ulpExp F p q)` units, that of the binade of `p / q`.
+- **Ties to even.** When `p / q` is exactly halfway between two neighbours, round to nearest gives the even significand (`roundSig_tie_even`), also in the finite result after renormalisation (`round_tie_even`, for at least two significand bits). With the half-unit bound, which leaves no choice elsewhere, this determines the rounded value.
 - **Exact representability.** A value of the format rounds to itself in every direction (`round_exact`), and a result equals `p / q` exactly when `p / q` is a value of the format (`round_exact_iff`).
 - **Rounding is a function of the value**: `(p · a) / (q · a)` rounds as `p / q` (`round_mul_right`).
 - **Monotonicity.** For a fixed sign and direction, the magnitude of the result does not decrease when `p / q` increases, overflow included (`roundUnits_mono`, `round_mono`).
 - **Negation.** Rounding `-x` in a direction is the negation of rounding `x` in the opposite direction (`round_neg`).
 - **Encoding.** A decoded pattern is a value of the format (`decode_canonical`); a value of the format comes back from its encoding (`decode_encode`); a pattern that is not a NaN comes back from its value (`encode_decode`).
 
-`Laws F` (`BinaryFormat/Laws.lean`) is these statements as one proposition about `F`, and `laws` proves it for every valid format. `binary16_laws`, `binary32_laws` and `binary64_laws` are `laws` applied to the format: the only new fact about each is that it is valid, which the kernel decides.
+`Laws F` (`BinaryFormat/Laws.lean`) is these statements, with the closure of conversion into `F`, as one proposition about `F`, and `laws` proves it for every valid format. `binary16_laws`, `binary32_laws` and `binary64_laws` are `laws` applied to the format: the only new fact about each is that it is valid, which the kernel decides.
 
 ```lean
 theorem binary16_laws : Laws binary16 := laws binary16 (by decide)
@@ -91,7 +94,8 @@ The domain stops there. `Evidentc.Binary32` has only round to nearest, ties to e
 `BinaryFormat/Examples.lean`, every statement decided by the kernel (`decide +kernel`):
 
 - `binary16_boundaries`, `binary32_boundaries`, `binary64_boundaries`: the patterns of `1`, `1/3`, `0.1`, ties to even, the largest finite value, the overflow threshold, the smallest subnormal and half of it;
-- `directed_examples`, `zero_sum_sign`, `convert_examples`: the directed directions on `±1/3`, overflow and underflow; the sign of an exact zero sum per direction; `1/3` converted between the formats;
+- `directed_examples`, `zero_sum_sign`, `convert_examples`: the directed directions on `±1/3`, overflow and underflow; the sign of an exact zero sum in each of the four directions; `1/3` converted between the formats;
+- `coarse_examples`: the format `⟨3, 4, 5, 2⟩`, whose unit is `4` where the three standard formats have a unit below `1`: the rounding of `1`, `4` and `16`, a product, a quotient and the conversions to and from binary16, which would differ if the worth of a unit stood on the other side of a fraction;
 - `emin_off_by_one`: the format `⟨24, -125, 128, 8⟩` is valid and decodes the subnormal pattern `0x00000001` to one unit of `2^-148`, not `2^-149`; its product of that pattern with the pattern of `2.0` is `0x00000004` where `Evidentc.Binary32.mul` gives `0x00000002`; and `⟨24, -125, 127, 8⟩` is not a valid format;
 - `binary16_differs_from_binary32`: `1 + 2^-20` is exact in binary32 and rounds to `1` in binary16; `65520` is finite in binary32 and overflows in binary16;
 - `encoding_hypotheses_needed`: a NaN with a payload, a representation that is not canonical and a 33-bit pattern do not come back through the encoding;
@@ -99,7 +103,7 @@ The domain stops there. `Evidentc.Binary32` has only round to nearest, ties to e
 
 ## Test against Rust
 
-`lake exe generate vectors` prints 50366 lines from the compiled definitions, round to nearest, ties to even: `add`, `sub`, `mul`, `div` at the three formats on every ordered pair of 46 boundary patterns and on 1500 pseudo-random pairs per format; the six conversions between the formats, with the midpoints between neighbours of the narrower format for the narrowing ones; and `u64` to binary64 and binary32. `vectors_cpu.rs` compares each line with Rust: `f64` and `f32` for binary64 and binary32, and a binary16 reference written on bits, because `f16` is not a stable type in Rust 1.97.1.
+`lake exe generate vectors` prints 50366 lines from the compiled definitions, round to nearest, ties to even: `add`, `sub`, `mul`, `div` at the three formats on every ordered pair of 46 boundary patterns and on 1500 pseudo-random pairs per format; the six conversions between the formats, with the midpoints between neighbours of the narrower format for the narrowing ones; and `u64` to binary64 and binary32. `vectors_cpu.rs` compares each line with Rust: `f64` and `f32` for binary64 and binary32, and a binary16 reference written on bits, because `f16` is not a stable type in Rust 1.97.1: rustc rejects it with error E0658, which `check.sh` checks.
 
 The binary16 reference widens both operands to `f64` exactly, applies the `f64` operation and narrows with a hand-written round to nearest, ties to even. A sum, difference or product of two binary16 values is exact in `f64` (their significands have 11 bits and their exponents span 40), so only the narrowing rounds. A quotient is rounded twice. The argument that this is harmless, which is not a theorem here: with `x = a · 2^i` and `y = b · 2^l`, `a, b < 2^11`, and a rounding boundary of binary16 `M = k · 2^j`, `k < 2^12`, the difference `x / y - M` is `(a · 2^i - k · b · 2^(j+l)) / y`; if it is not zero its numerator is a nonzero multiple of the smaller power of two, which makes `|x / y - M|` at least about `2^-24 · |x / y|`, far more than the `2^-53 · |x / y|` by which the `f64` rounding moves the quotient; and if it is zero, the quotient is `M`, which `f64` holds exactly.
 
@@ -111,17 +115,17 @@ Rust has no control of the rounding direction, so the directed directions are no
 
 | Source | License | What it has | Used here |
 |---|---|---|---|
-| Lean core `Float`, `Float32` | Apache-2.0 | opaque `@[extern]` operations | no: nothing can be proven of them |
-| Batteries `Batteries/Lean/Float.lean` | Apache-2.0 | helpers for the 64-bit `Float` | no: not a rounding model |
-| mathlib `Mathlib/Data/FP/Basic.lean` | Apache-2.0 | `FP.FloatCfg` (precision and `emax`), `FP.Float`, `FP.RMode.NE`; the operations are `unsafe`, and there is no encoding | no; `prec`, `emin`, `emax` are named alike |
-| Flocq (Coq) | LGPL, version 3 (its `COPYING`) | generic formats over any radix, rounding on reals, `IEEE754.Binary` and `IEEE754.Bits` | no code or proof is ported; the structure (`FLT`, a value type with a boundedness predicate) and the names follow it |
-| `Evidentc/Target/Binary32.lean` | this repository | binary32 on bit patterns | compared with, in `Agree.lean`; the kernel-evaluable base-2 logarithm is written again here so that the generic modules need no import |
+| Lean core `Float`, `Float32` | Apache-2.0 (not read in this experiment) | opaque `@[extern]` operations | no: nothing can be proven of them |
+| Batteries `Batteries/Lean/Float.lean` | Apache-2.0 (read by a reviewer in a pinned copy) | helpers for the 64-bit `Float` | no: not a rounding model |
+| mathlib `Mathlib/Data/FP/Basic.lean` | Apache-2.0 (read by a reviewer in a pinned copy) | `FP.FloatCfg` (precision and `emax`), `FP.Float`, `FP.RMode.NE`; the operations are `unsafe`, and there is no encoding | no; `prec`, `emin`, `emax` are named alike |
+| Flocq (Coq) | GNU LGPL, version 3 (the head of the file `COPYING` of its repository, read for this experiment; the per-file notices were not read) | from memory, not checked: generic formats over any radix, rounding on reals, `IEEE754.Binary` and `IEEE754.Bits` | no code or proof is ported; the structure (`FLT`, a value type with a boundedness predicate) and the names follow it |
+| `Evidentc/Target/Binary32.lean` | this repository | binary32 on bit patterns | compared with, in `Agree.lean`; the kernel-evaluable base-2 logarithm is written again here so that the model modules need no import |
 | `experiments/conversions` | this repository | `roundMag_one`, `magDir_spec`: `roundMag p 1` and any choice of neighbour, for `2^23 ≤ p < 2^276` | no: binary32 only, denominator 1, normal range only |
 | `experiments/runtime-interval` | this repository | `down`, `up`: directed rounding of binary32 on bits, proven sound over `ℝ` with mathlib | no: binary32 only and needs mathlib; not compared with `towardNegative` and `towardPositive` here |
 | `experiments/binary32-real` | this repository | the standard model `fl(x) = x(1 + δ)` for binary32 over `ℝ`, with mathlib | no; `neg_toNat` here follows its proof of the same name |
 | `experiments/two-sum` | this repository | error-free transformations on binary32 bit patterns | no |
 
-Other Lean 4 floating-point formalizations were not evaluated.
+What the first three rows say the libraries contain is taken from the header of `Evidentc/Target/Binary32.lean`, which records that search; it was not repeated here. Other Lean 4 floating-point formalizations were not evaluated, and no lemma of an existing experiment is reused. The question whether rounding and error lemmas can be reused without mathlib in the lightweight core is therefore answered in part only: such lemmas can be proven without mathlib, as the next paragraph says, and nothing existing was found to reuse among the sources in the table.
 
 The rounding and error lemmas of this package need no mathlib: they are stated in `ℕ` and proven with Lean core's `omega` and lemmas on `Nat`. What needs mathlib is a statement over `ℝ`, such as a relative error bound `x(1 + δ)`; `experiments/binary32-real` has those for binary32, and they are not generalised here.
 
@@ -129,7 +133,7 @@ The rounding and error lemmas of this package need no mathlib: they are stated i
 
 Nothing in `Evidentc/` or `std/` is changed. To make `Evidentc.Binary32` an instance of this model:
 
-1. **A placement decision.** The generic modules would be assessed for a destination under the placement policy and approved by a maintainer; an experiment cannot be a dependency of evidentc.
+1. **A placement decision.** The five model modules are the unit `binary-format/model` of `governance/units.json`, to be assessed for the destination `evidentc-core` under the placement policy and approved by a maintainer; an experiment cannot be a dependency of evidentc. The package as a whole has the same destination: it has no generated code, so it is not a model kernel.
 2. **A carrier.** The IR, the lowerings and their theorems are stated for `Binary32Ops (BitVec 32)` and `Binary32.rne`. Either `Binary32.add` and its siblings are redefined as `enc (add binary32 .nearestEven (dec x) (dec y))`, with `add_agrees` and its siblings turning every existing theorem into one about the new definition, or they stay and the agreement theorems move with the generic model.
 3. **The missing operations**: `sqrt`, `trunc`, `toU32` and `ofBits` for every format, and `ofU32` and `ofDecimal` as `roundRat`.
 4. **The exactness theorems.** `Binary32.mulWith_eq_of_exact` and its siblings are stated for every rounding function that keeps representable values; `round_exact` gives the same for the four directions, not for an arbitrary function. `Binary32.div_eq_mul_of_isReciprocal` would follow from `round_mul_right`.
@@ -141,7 +145,7 @@ Nothing in `Evidentc/` or `std/` is changed. To make `Evidentc.Binary32` an inst
 | Claim | Status | Evidence |
 |---|---|---|
 | `format_parameters` | proven | the definitions; `laws` |
-| `generic_rounding` | proven | `round_canonical`, `round_of_not_overflows`, `round_of_overflows`, `roundUnits_nearest`, `roundUnits_within`, the three directed ones, `round_exact`, `round_exact_iff`, `round_mul_right`, `roundUnits_mono`, `round_mono`, `round_neg` |
+| `generic_rounding` | proven | `round_canonical`, `round_of_not_overflows`, `round_of_overflows`, `roundUnits_nearest`, `roundSig_tie_even`, `round_tie_even`, `roundUnits_within`, the three directed ones, `round_exact`, `round_exact_iff`, `round_mul_right`, `roundUnits_mono`, `round_mono`, `round_neg` |
 | `generic_encoding` | proven | `fields_pack`, `pack_fields`, `decode_canonical`, `decode_encode`, `encode_decode` |
 | `generic_operations` | proven | the definitions; the five `_canonical` theorems (closure only) |
 | `instances_without_new_proof` | proven | `laws`, `binary16_laws`, `binary32_laws`, `binary64_laws` |
@@ -153,6 +157,7 @@ Nothing in `Evidentc/` or `std/` is changed. To make `Evidentc.Binary32` an inst
 | `ieee_754_reading` | assumed | IEEE 754-2019 § 3.3, § 3.4, § 3.6, § 4.3, § 5.4, § 6.1 to § 6.3, § 7.2 to § 7.4 |
 | `rust_float_semantics` | assumed | the Rust reference and the documentation of `f32` and `f64` |
 | `binary16_reference` | assumed | `half_to_f64`, `f64_to_half`; the argument above |
+| `external_sources` | assumed | the Fortran numeric model and Flocq, from memory; Flocq's `COPYING` read |
 | `reference_vectors` | tested | the compiled Lean definitions on the inputs |
 | `rust_matches_vectors` | tested | Rust on every vector line |
 | `model_mutants` | tested | four wrong models each fail |
@@ -180,4 +185,4 @@ Each tested claim states its counts and versions, and `check.sh` verifies them a
 bash experiments/binary-format/check.sh
 ```
 
-`check.sh` needs Lean (elan; the toolchain in `lean-toolchain`), Python 3 and rustc 1.97.1 (for example `RUSTUP_TOOLCHAIN=1.97.1`, the version the tested claims name). It builds evident-std, the shared library and this package (every Lean process under 4 GiB of virtual memory), checks that the generic modules import nothing outside the package, checks the axioms (`propext`, `Classical.choice` and `Quot.sound` only; `native_decide` is not used), generates the vectors and the manifest, runs the comparison with Rust and its two negative controls, and verifies the tested claims. Generated files go to `out/` and `.lake/`, which are not committed.
+`check.sh` needs Lean (elan; the toolchain in `lean-toolchain`), Python 3 and rustc 1.97.1 (for example `RUSTUP_TOOLCHAIN=1.97.1`, the version the tested claims name). It builds evident-std, the shared library and this package (every Lean process under 4 GiB of virtual memory), checks that the model modules import nothing outside the package and that rustc rejects `f16`, checks the axioms (`propext`, `Classical.choice` and `Quot.sound` only; `native_decide` is not used), generates the vectors and the manifest, runs the comparison with Rust and its two negative controls, and verifies the tested claims. Generated files go to `out/` and `.lake/`, which are not committed.

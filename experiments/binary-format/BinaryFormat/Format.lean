@@ -19,12 +19,11 @@ comparison between formats depend on.
 directions (IEEE 754 § 4.3). `decode` and `encode` are the interchange encoding of § 3.4 on
 bit patterns given as natural numbers below `2^width`.
 
-This module depends on Lean core only. A search of Lean core (v4.19.0), Batteries and mathlib
-for a model to reuse found what the shared library's `Evidentc/Target/Binary32.lean` records:
-Lean's `Float` and `Float32` are opaque, Batteries has no rounding model, and mathlib's
-`Mathlib/Data/FP/Basic.lean` (`FP.FloatCfg`, with a precision and `emax`, `emin = 1 - emax`)
-has `unsafe` operations and no encoding. The names here follow IEEE 754 and Flocq (`prec`,
-`emin`, `emax`), and `FP.FloatCfg`'s fields where they coincide.
+This module depends on Lean core only. No search of Lean core, Batteries or mathlib was made
+anew for it: the header of the shared library's `Evidentc/Target/Binary32.lean` records one
+(Lean's `Float` and `Float32` are opaque, Batteries has no rounding model, and the operations
+of mathlib's `Mathlib/Data/FP/Basic.lean` are `unsafe` and have no encoding), and this module
+relies on that record. The names `prec`, `emin` and `emax` are those of IEEE 754.
 -/
 
 namespace BinaryFormat
@@ -58,8 +57,10 @@ def width (F : Format) : Nat := F.ebits + F.prec
 
 /-- The format has an encoding: at least two significand bits (one stored bit, which tells a
 NaN from an infinity), and the exponent field holds every binade, `0` for subnormals and all
-ones for infinities and NaNs: `emax - emin + 3 = 2^ebits`. -/
-def Valid (F : Format) : Prop := 2 ≤ F.prec ∧ F.emin ≤ F.emax ∧ F.span + 3 = 2 ^ F.ebits
+ones for infinities and NaNs: `emax - emin + 3 = 2^ebits`. Since `span` is `0` when
+`emax ≤ emin` and `3` is not a power of two, this forces `emin < emax`, which is therefore not
+a separate condition. -/
+def Valid (F : Format) : Prop := 2 ≤ F.prec ∧ F.span + 3 = 2 ^ F.ebits
 
 instance (F : Format) : Decidable F.Valid := by unfold Valid; infer_instance
 

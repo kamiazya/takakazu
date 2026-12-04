@@ -28,6 +28,10 @@ structure Laws (F : Format) : Prop where
   nearest_half_ulp : ∀ neg p q, 0 < q →
     2 * (roundUnits F .nearestEven neg p q * q) ≤ 2 * p + 2 ^ ulpExp F p q * q ∧
       2 * p ≤ 2 * (roundUnits F .nearestEven neg p q * q) + 2 ^ ulpExp F p q * q
+  /-- A tie under roundTiesToEven gives an even significand. -/
+  nearest_tie_even : ∀ neg p q, 2 * (p % (q * 2 ^ ulpExp F p q)) = q * 2 ^ ulpExp F p q →
+    roundSig F .nearestEven neg p q % 2 = 0 ∧
+      ∀ s m e, round F .nearestEven neg p q = .fin s m e → m % 2 = 0
   /-- Every direction is strictly within one unit in the last place. -/
   within_ulp : ∀ mode neg p q, 0 < q →
     roundUnits F mode neg p q * q < p + 2 ^ ulpExp F p q * q ∧
@@ -66,6 +70,8 @@ structure Laws (F : Format) : Prop where
   /-- The operations give values of the format. -/
   ops_canonical : ∀ mode x y, Canonical F (add F mode x y) ∧ Canonical F (sub F mode x y) ∧
     Canonical F (mul F mode x y) ∧ Canonical F (div F mode x y)
+  /-- A conversion from any format gives a value of the format. -/
+  convert_canonical : ∀ (G : Format) mode x, Canonical F (convert G F mode x)
 
 /-- **Every valid format satisfies the laws.** -/
 theorem laws (F : Format) (hF : F.Valid) : Laws F :=
@@ -74,6 +80,8 @@ theorem laws (F : Format) (hF : F.Valid) : Laws F :=
     round_of_not_overflows := round_of_not_overflows F hprec
     round_of_overflows := round_of_overflows F hprec
     nearest_half_ulp := roundUnits_nearest F
+    nearest_tie_even := fun neg p q h => ⟨roundSig_tie_even F neg p q h,
+      fun _ _ _ hr => round_tie_even F hF.1 neg p q h hr⟩
     within_ulp := roundUnits_within F
     towardZero_le := roundUnits_towardZero F
     towardNegative_le := roundUnits_towardNegative F
@@ -88,7 +96,8 @@ theorem laws (F : Format) (hF : F.Valid) : Laws F :=
     encode_decode := fun _ hx h => encode_decode F hprec hx h
     ops_canonical := fun mode x y => ⟨add_canonical F hprec mode x y,
       sub_canonical F hprec mode x y, mul_canonical F hprec mode x y,
-      div_canonical F hprec mode x y⟩ }
+      div_canonical F hprec mode x y⟩
+    convert_canonical := fun G mode x => convert_canonical G F hprec mode x }
 
 theorem binary16_laws : Laws binary16 := laws binary16 (by decide)
 
