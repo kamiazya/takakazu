@@ -111,7 +111,7 @@ The manifest (`lake exe generate manifest`) lists every claim with its scope and
 
 ## Running
 
-Requires Lean 4.19.0 and mathlib v4.19.0 (pinned in `lake-manifest.json`), and Python 3. `bash check.sh` runs every step and exits nonzero, naming the failed step, on the first failure; `bash check.sh --exhaustive` adds the sweep of `[1, 2)` (parallel tasks measure the inputs, and one thread adds the measures to the summary in the order of the inputs, so that by construction the output does not depend on the number of cores; in two runs on a 4-core x86_64 Linux machine shared with other builds, the sweep took 397 s and 309 s of wall time and 1159 s and 1114 s of processor time in user mode; the CI timeout leaves room for a slower runner). CI runs it in the `check (reference-realization)` job.
+Requires Lean 4.19.0 and mathlib v4.19.0 (pinned in `lake-manifest.json`), and Python 3. `bash check.sh` runs every step and exits nonzero, naming the failed step, on the first failure; `bash check.sh --exhaustive` adds the sweep of `[1, 2)` (parallel tasks measure the inputs, and one thread adds the measures to the summary in the order of the inputs, so that by construction the output does not depend on the number of cores; in two runs on a 4-core x86_64 Linux machine shared with other builds, the sweep took 397 s and 309 s of wall time and 1159 s and 1114 s of processor time in user mode; in the first CI run on `main` after the change, the sweep took about 339 s and the whole job 462 s, against 1181 s and 1327 s on one thread before; the CI timeout of 30 minutes leaves room for a slower runner, and for the time of the sweep on one thread). CI runs it in the `check (reference-realization)` job.
 
 ```sh
 lake exe cache get
