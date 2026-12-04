@@ -1,0 +1,14 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+programs_match_model	on the {vectors.pairs} pairs of words of `generate vectors`
+reference_matches_python	on {python.count} lines, {python.mismatches} mismatches
+reference_matches_python	of lns_mul and lns_div ({python.lns_mul} lines each), of the model's sum of two results ({python.add} lines), of the product and the sum of a list ({python.prod} lines each) and of encode ({python.encode} lines)
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+cpu_matches_reference	with rustc {rustc} on {host}
+cpu_matches_reference	equal the vectors on the {cpu.vectors} vector lines ({cpu.vectors.mismatches} mismatches)
+cpu_matches_reference	equal the reference on the {cpu.reference} pairs of words ({cpu.reference.mismatched} mismatched)
+cpu_mutants	compiled with rustc {rustc} on {host}
+cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
+target_cost	scripts/cost-check.py, run by check.sh: the committed cost.json equals `generate cost` and the member cost of the manifest

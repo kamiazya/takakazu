@@ -1,0 +1,24 @@
+# LogDomain: a logarithmic number system (a value is zero or ±2^(e/64), held as a sign and a
+# fixed-point exponent). The model on integers, the tables, their integer certificates, the
+# concrete controls and the programs of the evidentc IR (LogDomain/Defs, Table, Controls,
+# Kernel) depend on Lean core and the shared evidentc library only, so the generator
+# executable compiles no mathlib code; the statements over ℝ (LogDomain/Proof) use mathlib.
+name = "log_domain"
+defaultTargets = ["LogDomain", "generate"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "LogDomain"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
