@@ -75,6 +75,61 @@
    "scope": "binary32 standard model of rounding over Real, Lean v4.19.0"
   },
   {
+   "unit": "binary-format/package",
+   "experiment": "binary-format",
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "a binary floating-point model generic in the format (binary16, binary32, binary64) with four rounding directions, proven to agree with the binary32 model, Lean v4.19.0"
+  },
+  {
+   "unit": "binary-format/model",
+   "experiment": "binary-format",
+   "modules": [
+    "BinaryFormat.Format",
+    "BinaryFormat.Round",
+    "BinaryFormat.Encoding",
+    "BinaryFormat.Ops",
+    "BinaryFormat.Laws"
+   ],
+   "theorems": [
+    "BinaryFormat.round_canonical",
+    "BinaryFormat.round_of_not_overflows",
+    "BinaryFormat.round_of_overflows",
+    "BinaryFormat.roundUnits_nearest",
+    "BinaryFormat.roundSig_tie_even",
+    "BinaryFormat.round_tie_even",
+    "BinaryFormat.roundUnits_within",
+    "BinaryFormat.roundUnits_towardZero",
+    "BinaryFormat.roundUnits_towardNegative",
+    "BinaryFormat.roundUnits_towardPositive",
+    "BinaryFormat.round_exact",
+    "BinaryFormat.round_exact_iff",
+    "BinaryFormat.round_mul_right",
+    "BinaryFormat.roundUnits_mono",
+    "BinaryFormat.round_mono",
+    "BinaryFormat.round_neg",
+    "BinaryFormat.fields_pack",
+    "BinaryFormat.pack_fields",
+    "BinaryFormat.decode_canonical",
+    "BinaryFormat.decode_encode",
+    "BinaryFormat.encode_decode",
+    "BinaryFormat.add_canonical",
+    "BinaryFormat.sub_canonical",
+    "BinaryFormat.mul_canonical",
+    "BinaryFormat.div_canonical",
+    "BinaryFormat.convert_canonical",
+    "BinaryFormat.laws",
+    "BinaryFormat.binary16_laws",
+    "BinaryFormat.binary32_laws",
+    "BinaryFormat.binary64_laws"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "values, rounding in four directions, encoding and arithmetic for every valid binary floating-point format, Lean core only, Lean v4.19.0"
+  },
+  {
    "unit": "prefix-xor/reference",
    "experiment": "prefix-xor",
    "modules": [
