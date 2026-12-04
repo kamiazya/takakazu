@@ -36,8 +36,8 @@ words), and the functions of words compute the transform on natural numbers (`ro
 
 `Accepts m w winv ninv` is the decidable condition of all of these, and `kernels?` returns the
 programs for accepted parameters only (`kernels?_eq_some_iff`). The emitted instance is
-`m = 65521` (the modulus `M1` of `experiments/modular-arithmetic`, the largest prime below
-`2^16`; `65520 = 2^4 * 4095`), `w = 7669`, a root of unity of order 8
+`m = 65521` (the modulus `M1` of `experiments/modular-arithmetic`, a prime below `2^16` by
+`modulus_no_small_divisor`; `65520 = 2^4 * 4095`), `w = 7669`, a root of unity of order 8
 (`instance_accepts`, `root_order`).
 -/
 
@@ -316,7 +316,7 @@ theorem kernels?_eq_some_iff (m w winv ninv : Nat) (fns : List (String × ArrayP
 
 /-! ## The emitted instance -/
 
-/-- The modulus: the largest prime below `2^16`, `ModularArithmetic.M1`. -/
+/-- The modulus: `ModularArithmetic.M1`, below `2^16` (`modulus_no_small_divisor`). -/
 def M : Nat := 65521
 /-- A root of unity of order 8 modulo `M`. -/
 def W : Nat := 7669

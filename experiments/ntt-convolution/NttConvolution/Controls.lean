@@ -16,8 +16,10 @@ what happens without each of them; every control states the values, not only tha
   the inverse transform of the transform of `0, 1` is `10, 1`. `w^n = 1` with `w ≠ 1` is not
   enough when the residues are not a field.
 * Rejected parameters (`rejected`): `kernels?` returns no program for the root of order 4,
-  for a wrong inverse of the root, for a wrong inverse of the length, and for the modulus
-  `998244353`, which is above `2^16`.
+  for a wrong inverse of the root, and for a wrong inverse of the length. For the modulus
+  `998244353` with `w = 372528824`, `winv = 509520358` and `ninv = 873463809`, the parameters
+  are admissible for the length 8 and `winv = w^7` modulo the modulus, so the only condition
+  of `Accepts` that fails is `m ≤ 2^16`, and `kernels?` returns no program.
 * The bound of the exact convolution is used (`bound_sharp`): with
   all sixteen inputs `90`, every coefficient is `64800 = 8 * 90 * 90`, below `M`, and `conv8`
   returns it; with all inputs `91` the coefficient is `66248`, above `M`, and `conv8` returns
@@ -64,7 +66,11 @@ theorem composite_modulus :
 
 theorem rejected :
     kernels? M 41224 24297 NINV = none ∧ kernels? M W (WINV + 1) NINV = none ∧
-      kernels? M W WINV (NINV + 1) = none ∧ kernels? 998244353 W WINV NINV = none := by
+      kernels? M W WINV (NINV + 1) = none ∧
+      Admissible 998244353 8 372528824 873463809 ∧
+      509520358 % 998244353 = 372528824 ^ 7 % 998244353 ∧ 0 < 998244353 ∧
+      ¬ 998244353 ≤ 2 ^ 16 ∧
+      kernels? 998244353 372528824 509520358 873463809 = none := by
   decide +kernel
 
 theorem bound_sharp :

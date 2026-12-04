@@ -22,7 +22,8 @@ over `i < n` is `0` for every `0 < e < n` (`w` is a principal `n`-th root of uni
 the three conditions are decidable and are checked by evaluation for an instance. They imply
 that `w` has order exactly `n` (`Admissible.order`).
 
-Under these conditions, for every length and modulus:
+Under these conditions, for every length and modulus (`intt_ntt`, `intt_mul_ntt` and
+`conv_exact` also need `winv = w^(n-1)` modulo `m`):
 
 * `intt_ntt`: the inverse transform of the transform is the sequence, reduced modulo `m`;
 * `ntt_cconv`: the transform of the cyclic convolution is the pointwise product of the
