@@ -1,0 +1,16 @@
+# The posterization kernel (PosterizeF32.Kernel) and its generator (Main.lean): Lean core and
+# evidentc only.
+name = "posterize-f32"
+defaultTargets = ["PosterizeF32", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "PosterizeF32"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
