@@ -5,7 +5,11 @@ Usage: classify-change.py [--repo DIR] BASE HEAD
        classify-change.py --self-test
 
 Prints one JSON object: the class (N, S, R or X), the reason, and every rule that fired.
-The exit status is 0 whenever a class was printed; the class, not the status, is the result.
+
+Exit status: 0 when the change was classified (whatever the class; the class, not the status,
+is the result). 1 on an error inside this script: it still prints the JSON object, with class
+X and the reason X-input. 2 on a usage error, with no JSON. A caller treats everything other
+than status 0 with a JSON object that it can parse as class X.
 
   N  one new experiment, and its one unit in governance/units.json
   R  one inserted unit in governance/units.json for an existing experiment, and nothing else
@@ -15,12 +19,20 @@ The exit status is 0 whenever a class was printed; the class, not the status, is
 
 What it reads, with git, from the repository in DIR (default: the current directory):
 
-  git merge-base BASE HEAD                      the revision the change is compared with
+  git merge-base --all BASE HEAD                the revision the change is compared with;
+                                                none, or more than one, is class X
   git diff --raw -z -M <merge base> HEAD        paths, statuses and file modes (the paths and
                                                 statuses of `git diff --name-status -M
                                                 BASE...HEAD`, with the modes)
-  git ls-tree <merge base> experiments/         which experiments exist before the change
-  git show <revision>:governance/units.json     the registry before and after
+  git ls-tree -r <merge base> experiments/      which experiments exist before the change, and
+                                                their ci.json and lakefile.toml, for the
+                                                experiments that others require
+  git cat-file blob ...                         those files, governance/units.json before and
+                                                after, and the policy at the merge base
+
+Every git command runs with an environment of its own (no inherited GIT_* variable, no user
+or system configuration) and with replace references off. A repository that is shallow or
+has a grafts file is class X, because its history may not be the real one.
 
 It reads these as data. It checks out nothing, and imports and runs nothing of either
 revision. It is meant to be run from a checkout of the base, never from the head: a change
@@ -36,10 +48,13 @@ Run with `python3 -I`. Standard library only.
 import hashlib
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
 import tempfile
+import traceback
+import unicodedata
 from pathlib import Path
 
 SCHEMA = "takakazu.acceptance.class/1"
@@ -50,7 +65,9 @@ FIXTURES_PATH = Path(__file__).resolve().parent / "classify-change-fixtures.json
 REGISTRY = "governance/units.json"
 REGISTRY_SCHEMA = "takakazu.placement.units/1"
 
-# Experiments that their path does not isolate (the policy, "Protected experiments").
+# Experiments that their path does not isolate, for a reason that the dependency files of the
+# base do not show (the policy, "Protected experiments"). The experiments that another one
+# requires are computed from the base and protected too: required_experiments.
 PROTECTED = frozenset({
     "placement-policy", "evident-kernels", "integer-prng", "chip-word", "xoshiro128-output",
     "xoshiro128-state", "bounded-u32", "crc16", "gpu-conformance", "reference-realization",
@@ -70,6 +87,8 @@ BUILD_OUTPUT = frozenset({"out", "target"})
 REGULAR_MODES = frozenset({"100644", "100755"})
 ABSENT_MODE = "000000"
 MAX_SCOPE = 2000
+UNSAFE_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
+POLICY_FILE = "docs/experiment-acceptance-policy.md"
 REQUIRED_FILES = ("check.sh", "README.md")
 
 # Every rule, in the order that picks the reason when several fire: the first rule of this
@@ -91,6 +110,7 @@ RULES = (
     ("X-path-core", "X", "a path of Evidentc or std/ changed"),
     ("X-path-governance", "X", "a path under governance/ other than units.json changed"),
     ("X-path-other", "X", "a path outside experiments/<name>/ changed"),
+    ("X-base-dependencies", "X", "the dependencies between the experiments of the base could not be read"),
     ("X-protected", "X", "a protected experiment changed"),
     ("X-existing", "X", "an existing experiment changed (class S is not defined)"),
     ("X-path-form", "X", "a path of the new experiment has a form that is not allowed"),
@@ -98,6 +118,7 @@ RULES = (
     ("X-units-status", "X", "governance/units.json is not modified in place"),
     ("X-units-base", "X", "governance/units.json of the base could not be read"),
     ("X-units-malformed", "X", "governance/units.json of the head is malformed"),
+    ("X-units-format", "X", "governance/units.json of the head is not in the format of the repository"),
     ("X-units-schema", "X", "governance/units.json changed outside the list of units"),
     ("X-units-other-unit", "X", "an existing unit was changed, removed or reordered"),
     ("X-units-none", "X", "governance/units.json changed without a new unit"),
@@ -144,32 +165,44 @@ def _no_constant(text):
     raise Unreadable(f"{text} is not JSON")
 
 
+def _no_float(text):
+    raise Unreadable(f"the number {text[:20]} is not an integer")
+
+
+def canonical(value):
+    """The text of a JSON value in the format the repository keeps the registry in."""
+    return json.dumps(value, indent=1, ensure_ascii=False)
+
+
+class Noncanonical(Unreadable):
+    """A registry that parses, and is not written in the format of the repository."""
+
+
 def parse_registry(data):
     """The registry as (other top-level members, list of units), or Unreadable."""
     if data is None:
         raise Unreadable("the file does not exist")
     try:
         text = data.decode("utf-8") if isinstance(data, bytes) else data
-        value = json.loads(text, object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
-    except (UnicodeDecodeError, ValueError, RecursionError) as e:
+        value = json.loads(text, object_pairs_hook=_no_duplicates, parse_constant=_no_constant,
+                           parse_float=_no_float)
+        formatted = canonical(value) + "\n"
+    except (UnicodeError, ValueError, RecursionError) as e:
         raise Unreadable(str(e)) from e
     if not isinstance(value, dict) or set(value) != {"schema", "units"}:
         raise Unreadable('expected an object with exactly "schema" and "units"')
     units = value["units"]
     if not isinstance(units, list) or not all(isinstance(u, dict) for u in units):
         raise Unreadable('"units" must be a list of objects')
+    if text != formatted:
+        raise Noncanonical("not the text of json.dumps(value, indent=1, ensure_ascii=False) "
+                           "and a final newline")
     return value["schema"], units
 
 
 def same(a, b):
-    """Equality of JSON values that keeps true, 1 and 1.0 apart."""
-    if type(a) is not type(b):
-        return False
-    if isinstance(a, dict):
-        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
-    if isinstance(a, list):
-        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
-    return a == b
+    """Equality of JSON values as texts: it keeps true and 1 apart, and the order of keys."""
+    return canonical(a) == canonical(b)
 
 
 def inserted_units(before, after):
@@ -191,9 +224,24 @@ def strings(value, pattern=None, allow_empty=False):
             and len(set(value)) == len(value))
 
 
+def all_strings(value):
+    """Every string of a JSON value, keys included."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from all_strings(item)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from all_strings(item)
+
+
 def unit_problems(unit):
     """What is not allowed in the fields of an inserted unit, as a list of texts."""
     problems = []
+    if any(unicodedata.category(c) in UNSAFE_CATEGORIES for text in all_strings(unit) for c in text):
+        problems.append("a string has a control, format or line-separator character")
     allowed = {"unit", "experiment", "destinations", "scope", "manifests", "modules", "theorems"}
     for key in sorted(set(unit) - allowed):
         problems.append(f"unknown field {key!r}")
@@ -214,9 +262,8 @@ def unit_problems(unit):
                                        and set(unit["destinations"]) <= DESTINATIONS):
         problems.append("destinations is not a list of distinct destinations of the placement policy")
     scope = unit.get("scope")
-    if "scope" in unit and not (type(scope) is str and scope.strip() and len(scope) <= MAX_SCOPE
-                                and "\n" not in scope):
-        problems.append(f"scope is not one line of text of at most {MAX_SCOPE} characters")
+    if "scope" in unit and not (type(scope) is str and scope.strip() and len(scope) <= MAX_SCOPE):
+        problems.append(f"scope is not text, not blank, of at most {MAX_SCOPE} characters")
     if "manifests" in unit and not strings(unit["manifests"], MANIFEST, allow_empty=True):
         problems.append("manifests is not a list of distinct paths out/....json")
     if ("modules" in unit) != ("theorems" in unit):
@@ -230,13 +277,15 @@ def unit_problems(unit):
 # ---------------------------------------------------------------------------------------
 # The decision. It takes data only, so that the fixtures can state every input.
 
-def classify(changes, base_experiments, base_registry, head_registry):
+def classify(changes, base_experiments, base_registry, head_registry, required=None):
     """The class of a change.
 
     changes: a list of dicts with status (one letter), old_mode, new_mode, path, and
     old_path for a rename or copy. base_experiments: the names of the directories under
     experiments/ at the merge base. base_registry, head_registry: the bytes or text of
-    governance/units.json at each revision, None where it does not exist.
+    governance/units.json at each revision, None where it does not exist. required: a dict
+    from each experiment that an experiment of the base requires to those that require it,
+    or None when that could not be read.
     """
     fired = []
 
@@ -247,6 +296,12 @@ def classify(changes, base_experiments, base_registry, head_registry):
         fired.append(entry)
 
     base_experiments = set(base_experiments)
+    if required is None:
+        fire("X-base-dependencies", "a ci.json or lakefile.toml of the base is not understood")
+        required = {}
+    protected = {name: "is in the list of the policy" for name in PROTECTED}
+    for name, users in required.items():
+        protected.setdefault(name, "is required by " + ", ".join(sorted(users)))
     new_paths = {}  # new experiment -> its added paths, relative to the experiment
     registry_change = None
     if not changes:
@@ -267,11 +322,14 @@ def classify(changes, base_experiments, base_registry, head_registry):
             rule = {"120000": "X-symlink", "160000": "X-submodule"}.get(mode, "X-mode")
             fire(rule, f"mode {mode}", path)
         for place in ([change["old_path"]] if status in ("R", "C") else []) + [path]:
-            where = locate(place, base_experiments)
+            where = locate(place, base_experiments, protected)
             if where[0] == "registry":
                 registry_change = change
                 if status != "M":
                     fire("X-units-status", f"status {status}", place)
+                elif change["old_mode"] != change["new_mode"]:
+                    fire("X-units-status", f"mode {change['old_mode']} became "
+                         f"{change['new_mode']}", place)
             elif where[0] == "new":
                 if status == "M":  # Not possible for a path absent at the base; never assumed.
                     fire("X-existing", "a modified path under a directory absent at the base", place)
@@ -287,12 +345,14 @@ def classify(changes, base_experiments, base_registry, head_registry):
         fire("X-many-experiments", "new experiments: " + ", ".join(new))
 
     inserted = None
-    if registry_change is not None and registry_change["status"] == "M":
+    if (registry_change is not None and registry_change["status"] == "M"
+            and registry_change["old_mode"] == registry_change["new_mode"]):
         inserted = registry_edit(base_registry, head_registry, fire)
     if inserted is not None:
         experiment = inserted["experiment"]
-        if experiment in PROTECTED:
-            fire("X-units-protected", f"{inserted['unit']} is of a protected experiment", REGISTRY)
+        if experiment in protected:
+            fire("X-units-protected", f"{inserted['unit']}: experiments/{experiment} "
+                 f"{protected[experiment]}", REGISTRY)
         elif new:
             if experiment not in new or "modules" in inserted:
                 fire("X-units-mismatch", f"{inserted['unit']} is not the package unit of "
@@ -336,7 +396,7 @@ def classify(changes, base_experiments, base_registry, head_registry):
     return result
 
 
-def locate(path, base_experiments):
+def locate(path, base_experiments, protected):
     """Where a path is: ("registry",), ("new", experiment, rest) or (X rule, detail)."""
     parts = path.split("/")
     if path == REGISTRY:
@@ -355,8 +415,8 @@ def locate(path, base_experiments):
     if top != "experiments" or len(parts) < 3:
         return ("X-path-other", "outside experiments/<name>/")
     name = parts[1]
-    if name in PROTECTED:
-        return ("X-protected", f"experiments/{name} is protected")
+    if name in protected:
+        return ("X-protected", f"experiments/{name} {protected[name]}")
     if name in base_experiments:
         return ("X-existing", f"experiments/{name} exists at the merge base")
     if not EXPERIMENT_NAME.match(name):
@@ -385,6 +445,9 @@ def registry_edit(base_registry, head_registry, fire):
         return None
     try:
         head_schema, after = parse_registry(head_registry)
+    except Noncanonical as e:
+        fire("X-units-format", str(e), REGISTRY)
+        return None
     except Unreadable as e:
         fire("X-units-malformed", str(e), REGISTRY)
         return None
@@ -414,21 +477,38 @@ def registry_edit(base_registry, head_registry, fire):
 # ---------------------------------------------------------------------------------------
 # Reading a repository.
 
+def git_environment():
+    """The environment of every git command: nothing inherited that could change what git
+    reads (GIT_DIR, GIT_OBJECT_DIRECTORY, GIT_CONFIG_COUNT, ...), no user or system
+    configuration, and no replace references."""
+    return {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C",
+            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1", "GIT_NO_REPLACE_OBJECTS": "1",
+            "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"}
+
+
 def git(repo, *args):
     """The standard output of a git command, as bytes; Unreadable when it fails."""
-    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull,
-               GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0", LC_ALL="C")
-    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_EXTERNAL_DIFF"):
-        env.pop(name, None)
     try:
-        done = subprocess.run(["git", "--no-pager", "-C", str(repo), *args], env=env,
-                              stdin=subprocess.DEVNULL, capture_output=True, check=False)
+        done = subprocess.run(["git", "--no-pager", "--no-replace-objects", "-C", str(repo), *args],
+                              env=git_environment(), stdin=subprocess.DEVNULL,
+                              capture_output=True, check=False)
     except OSError as e:
         raise Unreadable(f"git: {e}") from e
     if done.returncode != 0:
         message = done.stderr.decode("utf-8", "replace").strip().splitlines()
         raise Unreadable(f"git {args[0]}: {message[0] if message else done.returncode}")
     return done.stdout
+
+
+def real_history(repo):
+    """Fails unless the commits of the repository are the ones it would have when cloned in
+    full: a shallow clone and a grafts file both change which commit is a parent."""
+    if git(repo, "rev-parse", "--is-shallow-repository").strip() != b"false":
+        raise Unreadable("the repository is shallow")
+    grafts = git(repo, "rev-parse", "--path-format=absolute", "--git-path", "info/grafts")
+    if os.path.lexists(os.fsdecode(grafts.rstrip(b"\n"))):
+        raise Unreadable("the repository has a grafts file")
 
 
 def commit(repo, revision):
@@ -472,54 +552,120 @@ def read_changes(repo, base, head):
     return changes
 
 
-def read_experiments(repo, revision):
-    """The names of the directories under experiments/ at a revision."""
-    names = set()
-    for entry in git(repo, "ls-tree", "-z", revision, "experiments/").split(b"\0"):
+def read_tree(repo, revision, path):
+    """The entries under a path at a revision: a dict from path to (mode, type, object)."""
+    entries = {}
+    for entry in git(repo, "ls-tree", "-r", "-t", "-z", revision, "--", path).split(b"\0"):
         if entry:
-            meta, _, path = entry.partition(b"\t")
-            if meta.split()[1] == b"tree":
-                names.add(path.decode("utf-8", "replace").split("/", 1)[1])
-    return names
+            meta, _, name = entry.partition(b"\t")
+            mode, kind, obj = meta.split()
+            entries[name.decode("utf-8", "replace")] = (mode.decode(), kind.decode(), obj.decode())
+    return entries
 
 
-def read_registry(repo, revision):
-    """The bytes of the registry at a revision, None when the path is not a file there."""
-    listed = git(repo, "ls-tree", "-z", revision, REGISTRY)
-    if not listed or listed.split()[1] != b"blob":
+def read_blob(repo, tree, path):
+    """The bytes of a regular file of a tree read by read_tree, None when it is not one."""
+    mode, kind, obj = tree.get(path, (None, None, None))
+    if kind != "blob" or mode not in REGULAR_MODES:
         return None
-    return git(repo, "show", f"{revision}:{REGISTRY}")
+    return git(repo, "cat-file", "blob", obj)
 
 
-def policy_digest():
-    """SHA-256 of the policy beside this script, None when it is not there."""
+def experiments_of(tree):
+    """The names of the directories directly under experiments/ in a tree."""
+    return {path.split("/")[1] for path, (_, kind, _) in tree.items()
+            if kind == "tree" and path.count("/") == 1}
+
+
+def required_experiments(files):
+    """Which experiments are required by another one, from the ci.json (`lake-dependencies`)
+    and the lakefile.toml (`path` of a `require`) of each experiment: a dict from the required
+    experiment to the set of those that require it. files: a dict from experiment to a pair
+    of bytes or None. Unreadable when a file is not understood."""
     try:
-        return "sha256:" + hashlib.sha256(POLICY_PATH.read_bytes()).hexdigest()
-    except OSError:
+        import tomllib
+    except ImportError as e:  # Python before 3.11.
+        raise Unreadable("tomllib is not available") from e
+    required = {}
+    for name, (ci, lakefile) in sorted(files.items()):
+        names = []
+        try:
+            if ci is not None:
+                listed = json.loads(ci.decode("utf-8")).get("lake-dependencies", [])
+                if not isinstance(listed, list) or not all(type(d) is str for d in listed):
+                    raise ValueError("lake-dependencies is not a list of strings")
+                names += listed
+            if lakefile is not None:
+                requires = tomllib.loads(lakefile.decode("utf-8")).get("require", [])
+                for entry in requires:
+                    path = entry.get("path")
+                    if path is not None:
+                        parts = posixpath.normpath(f"experiments/{name}/{path}").split("/")
+                        if len(parts) >= 2 and parts[0] == "experiments":
+                            names.append(parts[1])
+        except (UnicodeError, ValueError, AttributeError, TypeError) as e:
+            raise Unreadable(f"experiments/{name}: {e}") from e
+        for other in names:
+            if other != name:
+                required.setdefault(other, set()).add(name)
+    return required
+
+
+def read_required(repo, tree):
+    """required_experiments of a tree read by read_tree, None when it cannot be read."""
+    files = {name: (read_blob(repo, tree, f"experiments/{name}/ci.json"),
+                    read_blob(repo, tree, f"experiments/{name}/lakefile.toml"))
+             for name in experiments_of(tree)}
+    try:
+        return required_experiments(files)
+    except Unreadable:
         return None
+
+
+def read_file(repo, revision, path):
+    """The bytes of a regular file at a revision, None when the path is not one there."""
+    return read_blob(repo, read_tree(repo, revision, path), path)
+
+
+def digest(data):
+    return None if data is None else "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def failure(detail):
+    """The result for an input that could not be read."""
+    entry = {"rule": "X-input", "effect": "X", "detail": detail}
+    return {"schema": SCHEMA, "policy_version": POLICY_VERSION, "class": "X",
+            "reason": {"rule": "X-input", "text": RULE_TEXT["X-input"], "detail": detail},
+            "rules": [entry], "not_established": list(NOT_ESTABLISHED)}
 
 
 def classify_revisions(repo, base, head):
-    identity = {"base": None, "merge_base": None, "head": None}
+    """The class of the change from BASE to HEAD in a repository, with the commits it was
+    computed for. policy_digest is the SHA-256 of the policy at the merge base, null when
+    the merge base has none or was not found."""
+    identity = {"base": None, "merge_base": None, "head": None, "policy_digest": None}
     try:
+        real_history(repo)
         identity["base"] = commit(repo, base)
         identity["head"] = commit(repo, head)
-        merge_base = git(repo, "merge-base", identity["base"],
-                         identity["head"]).decode("ascii", "replace").split()
-        if len(merge_base) != 1:
-            raise Unreadable("no single merge base")
-        identity["merge_base"] = merge_base[0]
-        result = classify(read_changes(repo, merge_base[0], identity["head"]),
-                          read_experiments(repo, merge_base[0]),
-                          read_registry(repo, merge_base[0]),
-                          read_registry(repo, identity["head"]))
+        try:
+            bases = git(repo, "merge-base", "--all", identity["base"],
+                        identity["head"]).decode("ascii", "replace").split()
+        except Unreadable:  # git merge-base fails when there is no common ancestor.
+            bases = []
+        if len(bases) != 1:
+            raise Unreadable(f"{len(bases)} merge bases: the change has no single base")
+        merge_base = identity["merge_base"] = bases[0]
+        identity["policy_digest"] = digest(read_file(repo, merge_base, POLICY_FILE))
+        tree = read_tree(repo, merge_base, "experiments/")
+        result = classify(read_changes(repo, merge_base, identity["head"]),
+                          experiments_of(tree),
+                          read_file(repo, merge_base, REGISTRY),
+                          read_file(repo, identity["head"], REGISTRY),
+                          read_required(repo, tree))
     except Unreadable as e:
-        entry = {"rule": "X-input", "effect": "X", "detail": str(e)}
-        result = {"schema": SCHEMA, "policy_version": POLICY_VERSION, "class": "X",
-                  "reason": {"rule": "X-input", "text": RULE_TEXT["X-input"], "detail": str(e)},
-                  "rules": [entry], "not_established": list(NOT_ESTABLISHED)}
+        result = failure(str(e))
     result.update(identity)
-    result["policy_digest"] = policy_digest()
     return result
 
 
@@ -538,16 +684,17 @@ def check_fixtures(fail):
             units = list(base["units"])
             for position, unit in case["insert"]:
                 units.insert(position, unit)
-            registry = json.dumps({"schema": REGISTRY_SCHEMA, "units": units})
+            registry = canonical({"schema": REGISTRY_SCHEMA, "units": units}) + "\n"
         if registry is None and "head_units" in case:
-            registry = json.dumps({"schema": case.get("head_schema", REGISTRY_SCHEMA),
-                                   "units": case["head_units"]})
+            registry = canonical({"schema": case.get("head_schema", REGISTRY_SCHEMA),
+                                  "units": case["head_units"]}) + "\n"
         changes = [{"status": c[0], "old_mode": c[1], "new_mode": c[2], "path": c[3],
                     **({"old_path": c[4]} if len(c) > 4 else {})} for c in case["changes"]]
         base_units = case.get("base_units_override", base["units"])
-        base_registry = case.get("base_registry_text", json.dumps(
-            {"schema": REGISTRY_SCHEMA, "units": base_units}))
-        result = classify(changes, base["experiments"], base_registry, registry)
+        base_registry = case.get("base_registry_text", canonical(
+            {"schema": REGISTRY_SCHEMA, "units": base_units}) + "\n")
+        required = None if case.get("required_unreadable") else base["required"]
+        result = classify(changes, base["experiments"], base_registry, registry, required)
         got = (result["class"], result["reason"]["rule"])
         blocking = sorted({r["rule"] for r in result["rules"] if r["effect"] == "X"})
         want = (case["class"], case["reason"])
@@ -565,29 +712,33 @@ def scratch_repository(tmp):
     repo.mkdir()
 
     def run(*args):
-        subprocess.run(["git", "-C", str(repo), "-c", "user.name=self-test",
-                        "-c", "user.email=self-test@example.invalid",
-                        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
-                       check=True, capture_output=True, stdin=subprocess.DEVNULL,
-                       env=dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull,
-                                GIT_CONFIG_SYSTEM=os.devnull))
+        done = subprocess.run(["git", "-C", str(repo), "-c", "user.name=self-test",
+                               "-c", "user.email=self-test@example.invalid",
+                               "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+                               *args], check=True, capture_output=True,
+                              stdin=subprocess.DEVNULL, env=git_environment())
+        return done.stdout.decode().strip()
 
     def write(path, text):
         target = repo / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
 
-    def registry(*names):
+    def registry(*names, indent=1):
         units = [{"unit": f"{n}/package", "experiment": n, "destinations": ["retain"],
                   "scope": f"the scope of {n}"} for n in names]
-        write(REGISTRY, json.dumps({"schema": REGISTRY_SCHEMA, "units": units}, indent=1) + "\n")
+        write(REGISTRY, json.dumps({"schema": REGISTRY_SCHEMA, "units": units}, indent=indent) + "\n")
 
     def experiment(name):
         write(f"experiments/{name}/check.sh", f"#!/usr/bin/env bash\necho {name}\n" + "true\n" * 40)
         write(f"experiments/{name}/README.md", f"# {name}\n" + "A line of text.\n" * 40)
 
-    def branch(name, *steps):
-        run("checkout", "-q", "-b", name, "base")
+    def beta():
+        experiment("beta")
+        registry("alpha", "crc16", "beta")
+
+    def branch(name, *steps, start="base"):
+        run("checkout", "-q", "-b", name, start)
         for step in steps:
             step()
         run("add", "-A")
@@ -596,15 +747,22 @@ def scratch_repository(tmp):
     run("init", "-q", "-b", "base")
     experiment("alpha")
     experiment("crc16")
+    experiment("lemma")
+    experiment("lemma-two")
+    write("experiments/alpha/lakefile.toml", 'name = "alpha"\n\n[[require]]\nname = "evidentc"\n'
+          'path = "../.."\n\n[[require]]\nname = "lemma"\npath = "../lemma"\n')
+    write("experiments/alpha/ci.json", '{"lake-dependencies": ["lemma-two"]}\n')
     write("experiments/unregistered/README.md", "# no unit\n")
     write("scripts/shared.py", "print('shared')\n")
+    write("README.md", "# scratch\n")
+    write(POLICY_FILE, "the policy of the base\n")
     registry("alpha", "crc16")
     run("add", "-A")
     run("commit", "-q", "-m", "base")
 
-    branch("new", lambda: experiment("beta"), lambda: registry("alpha", "crc16", "beta"))
+    branch("new", beta)
     branch("registration", lambda: registry("alpha", "unregistered", "crc16"))
-    branch("symlink", lambda: experiment("beta"), lambda: registry("alpha", "crc16", "beta"),
+    branch("symlink", beta,
            lambda: os.symlink("../../scripts/shared.py", repo / "experiments/beta/shared.py"))
     branch("moved", lambda: run("mv", "experiments/alpha", "experiments/beta"),
            lambda: registry("alpha", "crc16", "beta"))
@@ -612,41 +770,147 @@ def scratch_repository(tmp):
            lambda: write(REGISTRY, '{"schema": "takakazu.placement.units/1", "units": [}\n'))
     branch("deleted-check", lambda: (repo / "experiments/alpha/check.sh").unlink())
     branch("no-change")
+    branch("registry-mode", beta, lambda: os.chmod(repo / REGISTRY, 0o755))
+    branch("registry-format", lambda: experiment("beta"),
+           lambda: registry("alpha", "crc16", "beta", indent=2))
+    branch("required-by-lakefile", lambda: write("experiments/lemma/Extra.lean", "-- more\n"))
+    branch("required-by-ci-json", lambda: registry("alpha", "crc16", "lemma-two"))
+    branch("policy-edit", beta, lambda: write(POLICY_FILE, "the policy of the head\n"))
+    # A head whose commit is replaced, in this clone, by the commit of `new`: the root
+    # lakefile.toml it adds is seen only when replace references are ignored.
+    branch("replaced", beta, lambda: write("lakefile.toml", 'name = "root"\n'))
+    run("replace", run("rev-parse", "replaced"), run("rev-parse", "new"))
+    # Two merge bases. The target merges p1 and p2; the head also has both as parents, and
+    # the tree of p1 with a new experiment, so it drops what p2 changed. Compared with p1
+    # alone it would look like class N.
+    branch("p1", lambda: write("README.md", "# scratch, edited\n"))
+    branch("p2", lambda: write("scripts/shared.py", "print('fixed')\n"))
+    run("checkout", "-q", "-b", "two-bases-target", "p1")
+    run("merge", "-q", "--no-ff", "-m", "merge p2", "p2")
+    branch("two-bases-tree", beta, start="p1")
+    crossed = run("commit-tree", run("rev-parse", "two-bases-tree^{tree}"),
+                  "-p", "p1", "-p", "p2", "-m", "a head on both parents")
+    run("branch", "two-bases-head", crossed)
+    # A history with no commit in common with the base.
+    run("checkout", "-q", "--orphan", "unrelated")
+    run("commit", "-q", "--allow-empty", "-m", "unrelated")
     # A branch that left the base before the base moved: the merge base decides, not the tip.
     run("checkout", "-q", "base")
     write("scripts/shared.py", "print('changed on the base')\n")
     run("add", "-A")
     run("commit", "-q", "-m", "the base moves")
+    run("clone", "-q", "--depth", "1", "--no-single-branch", (repo / ".git").as_uri(),
+        str(Path(tmp) / "shallow"))
     return repo
 
 
 GIT_CONTROLS = (
-    ("new", "N", "N-new-experiment"),
-    ("registration", "R", "R-registration"),
-    ("symlink", "X", "X-symlink"),
-    ("moved", "X", "X-renamed"),
-    ("malformed", "X", "X-units-malformed"),
-    ("deleted-check", "X", "X-removed"),
-    ("no-change", "X", "X-empty"),
-    ("no-such-revision", "X", "X-input"),
+    ("base", "new", "N", "N-new-experiment"),
+    ("base", "registration", "R", "R-registration"),
+    ("base", "symlink", "X", "X-symlink"),
+    ("base", "moved", "X", "X-renamed"),
+    ("base", "malformed", "X", "X-units-malformed"),
+    ("base", "deleted-check", "X", "X-removed"),
+    ("base", "no-change", "X", "X-empty"),
+    ("base", "no-such-revision", "X", "X-input"),
+    ("base", "registry-mode", "X", "X-units-status"),
+    ("base", "registry-format", "X", "X-units-format"),
+    ("base", "required-by-lakefile", "X", "X-protected"),
+    ("base", "required-by-ci-json", "X", "X-units-protected"),
+    ("base", "policy-edit", "X", "X-path-other"),
+    ("base", "replaced", "X", "X-path-other"),
+    ("two-bases-target", "two-bases-head", "X", "X-input"),
+    ("base", "unrelated", "X", "X-input"),
 )
+
+
+def check_repositories(fail, seen):
+    """The controls that go through git, in a repository made for the test."""
+    def expect(name, result, want_class, want_rule, detail=""):
+        got = (result["class"], result["reason"]["rule"])
+        if got != (want_class, want_rule) or detail not in result["reason"]["detail"]:
+            fail(f"repository control {name}: expected {(want_class, want_rule)} {detail!r}, "
+                 f"got {got}: {result['reason']['detail']}")
+        seen.add(result["reason"]["rule"])
+
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = scratch_repository(tmp)
+        for base, head, want_class, want_rule in GIT_CONTROLS:
+            expect(head, classify_revisions(repo, base, head), want_class, want_rule)
+        expect("two merge bases, by its detail",
+               classify_revisions(repo, "two-bases-target", "two-bases-head"),
+               "X", "X-input", "2 merge bases")
+        expect("no merge base, by its detail", classify_revisions(repo, "base", "unrelated"),
+               "X", "X-input", "0 merge bases")
+        # The digest is of the policy at the merge base, whatever the head and the tip hold.
+        want = digest(b"the policy of the base\n")
+        for head in ("new", "policy-edit"):
+            if classify_revisions(repo, "base", head)["policy_digest"] != want:
+                fail(f"repository control {head}: the digest is not that of the base's policy")
+        # Variables of the caller's environment do not choose what git reads.
+        saved = dict(os.environ)
+        os.environ.update(GIT_DIR=str(Path(tmp) / "nowhere"), GIT_CONFIG_COUNT="1",
+                          GIT_CONFIG_KEY_0="diff.renames", GIT_CONFIG_VALUE_0="false",
+                          GIT_OBJECT_DIRECTORY=str(Path(tmp) / "nowhere"), GIT_NO_REPLACE_OBJECTS="0")
+        try:
+            expect("inherited environment", classify_revisions(repo, "base", "new"),
+                   "N", "N-new-experiment")
+            expect("inherited environment, replaced head",
+                   classify_revisions(repo, "base", "replaced"), "X", "X-path-other")
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+        expect("shallow clone", classify_revisions(Path(tmp) / "shallow", "origin/base", "origin/new"),
+               "X", "X-input", "shallow")
+        grafts = repo / ".git" / "info" / "grafts"
+        grafts.parent.mkdir(exist_ok=True)
+        grafts.write_text("")
+        expect("grafts file", classify_revisions(repo, "base", "new"), "X", "X-input", "grafts")
+        grafts.unlink()
+        expect("no repository", classify_revisions(Path(tmp), "base", "new"), "X", "X-input")
+
+
+def check_dependencies(fail):
+    """required_experiments on small inputs: what it reads, and that it fails closed."""
+    lakefile = b'[[require]]\nname = "root"\npath = "../.."\n\n[[require]]\nname = "b"\npath = "../b"\n'
+    got = required_experiments({"a": (b'{"lake-dependencies": ["c", "a"]}', lakefile),
+                                "b": (None, None), "c": (b"{}", b'name = "c"\n')})
+    if got != {"b": {"a"}, "c": {"a"}}:
+        fail(f"required_experiments: got {got}")
+    for name, files in (("ci.json that is not JSON", (b"{", None)),
+                        ("lake-dependencies that is not a list", (b'{"lake-dependencies": "b"}', None)),
+                        ("lakefile.toml that is not TOML", (None, b"[[require"))):
+        try:
+            required_experiments({"a": files})
+            fail(f"required_experiments: accepted a {name}")
+        except Unreadable:
+            pass
+
+
+def check_errors(fail):
+    """An error inside the script still prints a result of class X, with status 1."""
+    global classify_revisions
+    real, lines = classify_revisions, []
+
+    def broken(*_):
+        raise RuntimeError("seeded error")
+
+    classify_revisions = broken
+    try:
+        status = report(".", "base", "head", out=lines.append, err=lambda _: None)
+    finally:
+        classify_revisions = real
+    result = json.loads("\n".join(lines))
+    if status != 1 or (result["class"], result["reason"]["rule"]) != ("X", "X-input"):
+        fail("an error inside the script does not give status 1 and class X by X-input")
 
 
 def self_test():
     failures = []
     seen = check_fixtures(failures.append)
-    with tempfile.TemporaryDirectory() as tmp:
-        repo = scratch_repository(tmp)
-        for head, want_class, want_rule in GIT_CONTROLS:
-            result = classify_revisions(repo, "base", head)
-            got = (result["class"], result["reason"]["rule"])
-            if got != (want_class, want_rule):
-                failures.append(f"repository control {head}: expected {(want_class, want_rule)}, "
-                                f"got {got}: {result['reason']['detail']}")
-            seen.add(result["reason"]["rule"])
-        outside = classify_revisions(Path(tmp), "base", "new")
-        if (outside["class"], outside["reason"]["rule"]) != ("X", "X-input"):
-            failures.append("a directory that is no repository is not class X by X-input")
+    check_repositories(failures.append, seen)
+    check_dependencies(failures.append)
+    check_errors(failures.append)
     for rule in sorted(set(RULE_ORDER) - seen - {"N-registration"}):
         failures.append(f"no control has the reason {rule}")
     if POLICY_PATH.is_file():
@@ -659,12 +923,24 @@ def self_test():
         rows = [policy.find(f"| `{rule}` |") for rule, _, _ in RULES]
         if rows != sorted(rows):
             failures.append("the policy lists the rules in another order than this script")
-    for failure in failures:
-        print(f"FAIL: {failure}", file=sys.stderr)
+    for message in failures:
+        print(f"FAIL: {message}", file=sys.stderr)
     if failures:
         return 1
     print(f"OK: classify-change self-test ({len(seen)} reasons, each with a control)")
     return 0
+
+
+def report(repo, base, head, out=print, err=lambda text: print(text, file=sys.stderr)):
+    """Print the result for a change; the exit status."""
+    try:
+        result, status = classify_revisions(repo, base, head), 0
+    except Exception as e:  # Unknown is X: an error here must not look like a class.
+        err(traceback.format_exc())
+        result, status = failure(f"error inside the classifier: {type(e).__name__}"), 1
+        result.update({"base": None, "merge_base": None, "head": None, "policy_digest": None})
+    out(json.dumps(result, indent=1))
+    return status
 
 
 def main(argv):
@@ -676,8 +952,7 @@ def main(argv):
     if len(argv) != 2 or argv[0].startswith("-") or argv[1].startswith("-"):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
-    print(json.dumps(classify_revisions(repo, argv[0], argv[1]), indent=1))
-    return 0
+    return report(repo, argv[0], argv[1])
 
 
 if __name__ == "__main__":

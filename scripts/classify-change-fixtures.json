@@ -3,7 +3,8 @@
   "Controls of scripts/classify-change.py --self-test, each with the class and the reason expected.",
   "base: the experiments and units before the change. A case gives the changed paths as [status, old mode, new mode, path, old path of a rename or copy],",
   "and the registry of the head as one of: insert ([position, unit] pairs applied to the units of the base), head_units, or head_registry_text.",
-  "A negative control passes only when the X rules that fired are its reason and those listed under also."
+  "A negative control passes only when the X rules that fired are its reason and those listed under also.",
+  "base.required: for each experiment that another one requires, those that require it. Registries are written in the format of the repository unless a case gives the text."
  ],
  "base": {
   "experiments": [
@@ -11,7 +12,8 @@
    "gamma",
    "crc16",
    "evident-kernels",
-   "unregistered"
+   "unregistered",
+   "lemma"
   ],
   "units": [
    {
@@ -39,7 +41,15 @@
     ],
     "scope": "the scope of crc16"
    }
-  ]
+  ],
+  "required": {
+   "lemma": [
+    "alpha"
+   ],
+   "missing-lemma": [
+    "gamma"
+   ]
+  }
  },
  "cases": [
   {
@@ -5018,6 +5028,1163 @@
    "reason": "X-empty",
    "note": "fail closed",
    "changes": []
+  },
+  {
+   "name": "unit whose scope has two lines",
+   "class": "X",
+   "reason": "X-units-field",
+   "note": "a scope is one line",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "first\nsecond"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "unit whose scope hides text with control and direction characters",
+   "class": "X",
+   "reason": "X-units-field",
+   "note": "what a reviewer sees is what is stored",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "ok\r \u202e approved \u0000"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "unit whose scope has a line separator",
+   "class": "X",
+   "reason": "X-units-field",
+   "note": "U+2028",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "first\u2028second"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "unit whose experiment name hides a format character",
+   "class": "X",
+   "reason": "X-units-field",
+   "note": "every string of the unit",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "retain"
+      ],
+      "scope": "s",
+      "manifests": [
+       "out/a\u200b.json"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "name": "unit whose scope is over the length bound",
+   "class": "X",
+   "reason": "X-units-field",
+   "note": "bounded",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "unit that names a destination twice",
+   "class": "X",
+   "reason": "X-units-field",
+   "note": "distinct destinations",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "retain",
+       "retain"
+      ],
+      "scope": "the scope of beta"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "units.json with a number that overflows to infinity",
+   "class": "X",
+   "reason": "X-units-malformed",
+   "note": "1e999 is not finite",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "head_registry_text": "{\n \"schema\": \"takakazu.placement.units/1\",\n \"units\": [\n  {\n   \"unit\": \"alpha/package\",\n   \"experiment\": \"alpha\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of alpha\"\n  },\n  {\n   \"unit\": \"gamma/package\",\n   \"experiment\": \"gamma\",\n   \"destinations\": [\n    \"shared-math\",\n    \"retain\"\n   ],\n   \"scope\": \"the scope of gamma\"\n  },\n  {\n   \"unit\": \"crc16/package\",\n   \"experiment\": \"crc16\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of crc16\"\n  },\n  {\n   \"unit\": \"beta/package\",\n   \"experiment\": \"beta\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of beta\",\n   \"manifests\": [\n    1e999\n   ]\n  }\n ]\n}\n"
+  },
+  {
+   "name": "units.json with a number that is not an integer",
+   "class": "X",
+   "reason": "X-units-malformed",
+   "note": "the registry holds no such number",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "head_registry_text": "{\n \"schema\": \"takakazu.placement.units/1\",\n \"units\": [\n  {\n   \"unit\": \"alpha/package\",\n   \"experiment\": \"alpha\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of alpha\"\n  },\n  {\n   \"unit\": \"gamma/package\",\n   \"experiment\": \"gamma\",\n   \"destinations\": [\n    \"shared-math\",\n    \"retain\"\n   ],\n   \"scope\": \"the scope of gamma\"\n  },\n  {\n   \"unit\": \"crc16/package\",\n   \"experiment\": \"crc16\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of crc16\"\n  },\n  {\n   \"unit\": \"beta/package\",\n   \"experiment\": \"beta\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of beta\",\n   \"manifests\": [\n    1.5\n   ]\n  }\n ]\n}\n"
+  },
+  {
+   "name": "units.json made executable",
+   "class": "X",
+   "reason": "X-units-status",
+   "note": "the mode of the registry is unchanged",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100755",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "units.json rewritten in another format, with one unit inserted",
+   "class": "X",
+   "reason": "X-units-format",
+   "note": "the textual change is the inserted unit only",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "head_registry_text": "{\n  \"schema\": \"takakazu.placement.units/1\",\n  \"units\": [\n    {\n      \"unit\": \"alpha/package\",\n      \"experiment\": \"alpha\",\n      \"destinations\": [\n        \"model-kernel\"\n      ],\n      \"scope\": \"the scope of alpha\"\n    },\n    {\n      \"unit\": \"gamma/package\",\n      \"experiment\": \"gamma\",\n      \"destinations\": [\n        \"shared-math\",\n        \"retain\"\n      ],\n      \"scope\": \"the scope of gamma\"\n    },\n    {\n      \"unit\": \"crc16/package\",\n      \"experiment\": \"crc16\",\n      \"destinations\": [\n        \"model-kernel\"\n      ],\n      \"scope\": \"the scope of crc16\"\n    },\n    {\n      \"unit\": \"beta/package\",\n      \"experiment\": \"beta\",\n      \"destinations\": [\n        \"model-kernel\"\n      ],\n      \"scope\": \"the scope of beta\"\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "units.json with its keys sorted, with one unit inserted",
+   "class": "X",
+   "reason": "X-units-other-unit",
+   "note": "the order of keys is part of a unit",
+   "changes": [
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "head_registry_text": "{\n \"schema\": \"takakazu.placement.units/1\",\n \"units\": [\n  {\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"experiment\": \"alpha\",\n   \"scope\": \"the scope of alpha\",\n   \"unit\": \"alpha/package\"\n  },\n  {\n   \"destinations\": [\n    \"shared-math\",\n    \"retain\"\n   ],\n   \"experiment\": \"gamma\",\n   \"scope\": \"the scope of gamma\",\n   \"unit\": \"gamma/package\"\n  },\n  {\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"experiment\": \"crc16\",\n   \"scope\": \"the scope of crc16\",\n   \"unit\": \"crc16/package\"\n  },\n  {\n   \"unit\": \"unregistered/package\",\n   \"experiment\": \"unregistered\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of unregistered\"\n  }\n ]\n}\n"
+  },
+  {
+   "name": "units.json without the final newline",
+   "class": "X",
+   "reason": "X-units-format",
+   "note": "format of the repository",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "head_registry_text": "{\n \"schema\": \"takakazu.placement.units/1\",\n \"units\": [\n  {\n   \"unit\": \"alpha/package\",\n   \"experiment\": \"alpha\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of alpha\"\n  },\n  {\n   \"unit\": \"gamma/package\",\n   \"experiment\": \"gamma\",\n   \"destinations\": [\n    \"shared-math\",\n    \"retain\"\n   ],\n   \"scope\": \"the scope of gamma\"\n  },\n  {\n   \"unit\": \"crc16/package\",\n   \"experiment\": \"crc16\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of crc16\"\n  },\n  {\n   \"unit\": \"beta/package\",\n   \"experiment\": \"beta\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of beta\"\n  }\n ]\n}"
+  },
+  {
+   "name": "units.json of the base in another format",
+   "class": "X",
+   "reason": "X-units-base",
+   "note": "fail closed",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ]
+   ],
+   "base_registry_text": "{\"schema\": \"takakazu.placement.units/1\", \"units\": [{\"unit\": \"alpha/package\", \"experiment\": \"alpha\", \"destinations\": [\"model-kernel\"], \"scope\": \"the scope of alpha\"}, {\"unit\": \"gamma/package\", \"experiment\": \"gamma\", \"destinations\": [\"shared-math\", \"retain\"], \"scope\": \"the scope of gamma\"}, {\"unit\": \"crc16/package\", \"experiment\": \"crc16\", \"destinations\": [\"model-kernel\"], \"scope\": \"the scope of crc16\"}]}"
+  },
+  {
+   "name": "edit of an experiment that another one requires",
+   "class": "X",
+   "reason": "X-protected",
+   "note": "T9: computed from the base",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/lemma/Extra.lean"
+    ]
+   ]
+  },
+  {
+   "name": "registration of a unit of an experiment that another one requires",
+   "class": "X",
+   "reason": "X-units-protected",
+   "note": "T9: computed from the base",
+   "changes": [
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "lemma/core",
+      "experiment": "lemma",
+      "modules": [
+       "Lemma.Core"
+      ],
+      "theorems": [
+       "Lemma.t"
+      ],
+      "destinations": [
+       "shared-math"
+      ],
+      "scope": "core"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "new experiment under a name that an existing experiment already requires",
+   "class": "X",
+   "reason": "X-protected",
+   "note": "T9: it would become a dependency of existing code",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/missing-lemma/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/missing-lemma/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/missing-lemma/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/missing-lemma/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/missing-lemma/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/missing-lemma/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/missing-lemma/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/missing-lemma/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/missing-lemma/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "missing-lemma/package",
+      "experiment": "missing-lemma",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of missing-lemma"
+     }
+    ]
+   ],
+   "also": [
+    "X-units-protected"
+   ]
+  },
+  {
+   "name": "dependencies of the base unreadable",
+   "class": "X",
+   "reason": "X-base-dependencies",
+   "note": "fail closed",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "M",
+     "100644",
+     "100644",
+     "governance/units.json"
+    ]
+   ],
+   "insert": [
+    [
+     3,
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ]
+   ],
+   "required_unreadable": true
   }
  ]
 }
