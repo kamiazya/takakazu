@@ -1,0 +1,10 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+reference_vectors	{vectors.count} vector lines
+rust_matches_vectors	with rustc {rustc} on {host}
+rust_matches_vectors	every one of the {vectors_cpu.rs.lines} vector lines ({vectors_cpu.rs.mismatched} mismatched)
+model_mutants	compiled with rustc {rustc} on {host}
+model_mutants	{model_mutants.count} deliberately wrong models each fail vectors_cpu.rs
+reference_mutants	compiled with rustc {rustc} on {host}
+reference_mutants	{reference_mutants.count} mutated copies each fail on the vectors

@@ -75,6 +75,14 @@
    "scope": "binary32 standard model of rounding over Real, Lean v4.19.0"
   },
   {
+   "unit": "binary-format/package",
+   "experiment": "binary-format",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "a binary floating-point model generic in the format (binary16, binary32, binary64) with four rounding directions, proven to agree with the binary32 model, Lean v4.19.0"
+  },
+  {
    "unit": "prefix-xor/reference",
    "experiment": "prefix-xor",
    "modules": [

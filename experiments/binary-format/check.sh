@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# Run the checks of the binary-format experiment.
+# Exit code 0 means every check passed. On the first failure, print which check failed
+# and exit with a nonzero code.
+#
+# Steps: evident-std and the shared evidentc library each on its own; the proofs (Lean core and
+# evidentc, no mathlib), every Lean process under a bound of 4 GiB of virtual memory; the
+# generic modules import neither evidentc nor mathlib; no native_decide in the sources; axioms
+# of the theorems (none may trust Lean.ofReduceBool), and every theorem that a proven claim of
+# the manifest names must be among them; the vectors and the manifest; Rust's f64 and f32 and
+# the binary16 reference against the vectors (vectors_cpu.rs); two negative controls of that
+# comparison: the vectors of each deliberately wrong model must fail it, and each mutated copy
+# of vectors_cpu.rs must fail on the vectors. The negative controls of the model are theorems
+# (BinaryFormat/Examples.lean), checked by the build. Last, tested claims: the manifest must
+# state what these checks observe (tool versions, counts; out/tested-claims.json), by
+# scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count
+# must fail that verification.
+#
+# Usage: bash experiments/binary-format/check.sh
+set -euo pipefail
+
+case "${1:-}" in
+  "") ;;
+  *) echo "usage: check.sh" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+if [ -d "$HOME/.elan/bin" ]; then
+  export PATH="$HOME/.elan/bin:$PATH"
+fi
+# Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
+# reserves address space, which counts against the bounds of ulimit -v below. Two arenas keep
+# the reservation within the bounds without limiting the threads.
+export MALLOC_ARENA_MAX=2
+
+current=""
+on_exit() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL: ${current:-setup} (exit code $status)" >&2
+  fi
+}
+trap on_exit EXIT
+
+step() {
+  current="$1"
+  echo "==> $1"
+}
+
+for tool in lake python3 rustc; do
+  command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
+done
+
+# What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+mkdir -p out
+rm -f "$rec"
+
+step "lake build of evident-std alone (std/, Lean core only)"
+(cd ../../std && lake build)
+
+step "lake build of the shared evidentc library alone (repository root, no mathlib)"
+(cd ../.. && lake build)
+
+# The memory bound of every Lean process that builds this package: 4 GiB of virtual memory
+# (ulimit -v, in KiB).
+mem_kib=4194304
+step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
+(ulimit -v "$mem_kib" && lake build)
+
+step "the generic modules import Lean core and each other only"
+# Only BinaryFormat/Agree.lean and BinaryFormat/Examples.lean, which compare with
+# Evidentc.Binary32, may import anything outside this package.
+generic="Format Round Encoding Ops Laws"
+for m in $generic; do
+  [ -f "BinaryFormat/$m.lean" ] || { echo "missing module: BinaryFormat/$m.lean" >&2; exit 1; }
+  if grep -n '^import' "BinaryFormat/$m.lean" | grep -v '^[0-9]*:import BinaryFormat\.'; then
+    echo "BinaryFormat/$m.lean imports a module outside this package" >&2
+    exit 1
+  fi
+done
+if grep -rn '^import Mathlib' BinaryFormat BinaryFormat.lean Main.lean; then
+  echo "mathlib is not allowed in this package" >&2
+  exit 1
+fi
+
+step "no native_decide in the sources"
+if grep -rn "native_decide" BinaryFormat BinaryFormat.lean Main.lean; then
+  echo "native_decide is not allowed (the kernel must decide concrete statements)" >&2
+  exit 1
+fi
+
+step "axioms of the theorems"
+axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+echo "$axioms"
+if echo "$axioms" | grep -q sorryAx; then
+  echo "a theorem depends on sorryAx" >&2
+  exit 1
+fi
+allowed='propext|Classical.choice|Quot.sound'
+unexpected=$(echo "$axioms" | sed -n 's/.*depends on axioms: \[\(.*\)\]/\1/p' | tr ',' '\n' | tr -d ' ' | grep -Ev "^($allowed)$" || true)
+if [ -n "$unexpected" ]; then
+  echo "unexpected axioms (no proof here may trust Lean.ofReduceBool): $unexpected" >&2
+  exit 1
+fi
+reports=$(echo "$axioms" | grep -c -e 'depends on axioms' -e 'does not depend on any axioms' || true)
+if [ "$reports" -ne 48 ]; then
+  echo "expected axiom reports for 48 theorems, got $reports" >&2
+  exit 1
+fi
+
+step "vectors and manifest"
+lake exe generate vectors > out/vectors.txt
+lake exe generate manifest > out/manifest.json
+for f in out/vectors.txt out/manifest.json; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+python3 "$tc" set "$rec" vectors.count "$(wc -l < out/vectors.txt | tr -d ' ')"
+
+step "every theorem named by a proven claim is listed in Axioms.lean"
+# Every BinaryFormat.<name> in the evidence of a proven claim, other than a definition marked
+# "(definition)" or "(definitions)", must have an axiom report.
+python3 - out/manifest.json Axioms.lean <<'PY'
+import json, re, sys
+manifest, axioms = sys.argv[1:]
+listed = set(re.findall(r"^#print axioms (\S+)$", open(axioms).read(), re.M))
+missing, named = [], 0
+for c in json.load(open(manifest))["claims"]:
+    if c["status"] != "proven":
+        continue
+    for part in c["evidence"].split(";"):
+        if "(definition" in part:
+            continue
+        for name in re.findall(r"(BinaryFormat\.[A-Za-z0-9_.]+?)(?=[,; )]|$)", part):
+            named += 1
+            if name not in listed:
+                missing.append(name)
+if missing or named == 0:
+    sys.exit(f"theorems named by proven claims but not in Axioms.lean: {missing} (named: {named})")
+print(f"theorems named by proven claims, all in Axioms.lean: {named}")
+PY
+
+step "Rust's f64 and f32 and the binary16 reference against the vectors"
+rustc --edition=2021 -Dwarnings -O vectors_cpu.rs -o out/vectors_cpu
+python3 "$tc" set "$rec" rustc "$(rustc --version | cut -d' ' -f2)"
+python3 "$tc" set "$rec" host "$(uname -m) $(uname -s)"
+./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
+python3 "$tc" grab "$rec" vectors_cpu.rs.lines out/vectors_cpu.log '^vectors: ([0-9]+) lines, [0-9]+ functions, [0-9]+ mismatched$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.mismatched out/vectors_cpu.log '^vectors: [0-9]+ lines, [0-9]+ functions, ([0-9]+) mismatched$'
+
+# failing LOG CODE WHAT: the run that wrote LOG must have exited with 1 and reported mismatched
+# lines.
+failing() {
+  if [ "$2" != 1 ] || ! grep -qE '^vectors: [0-9]+ lines, [0-9]+ functions, [1-9][0-9]* mismatched$' "$1"; then
+    cat "$1" >&2
+    echo "$3: exit code $2, expected 1 with mismatched lines" >&2
+    exit 1
+  fi
+  echo "$3: $(grep -m1 '^vectors:' "$1")"
+}
+
+step "negative control: the vectors of each deliberately wrong model fail vectors_cpu.rs"
+model_mutants=0
+mkdir -p out/model-mutants
+for name in $(lake exe generate mutants); do
+  lake exe generate vectors-mutant "$name" > "out/model-mutants/$name.txt"
+  set +e
+  ./out/vectors_cpu "out/model-mutants/$name.txt" > "out/model-mutants/$name.log" 2>&1
+  code=$?
+  set -e
+  failing "out/model-mutants/$name.log" "$code" "wrong model $name"
+  model_mutants=$((model_mutants + 1))
+done
+python3 "$tc" set "$rec" model_mutants.count "$model_mutants"
+
+step "negative control: six mutated copies of vectors_cpu.rs each fail on the vectors"
+# mutate NAME FROM TO: a copy of vectors_cpu.rs with the fixed text FROM replaced by TO, which
+# must compile and exit with 1 on the vectors, with mismatched lines.
+reference_mutants=0
+mutate() {
+  local name="$1" dir="out/mutants/$1" code
+  mkdir -p "$dir"
+  python3 - "$2" "$3" vectors_cpu.rs "$dir/vectors_cpu.rs" <<'PY'
+import sys
+old, new, src, dst = sys.argv[1:]
+text = open(src).read()
+if text.count(old) != 1:
+    sys.exit(f"the text to mutate occurs {text.count(old)} times: {old}")
+open(dst, "w").write(text.replace(old, new))
+PY
+  rustc --edition=2021 -Dwarnings -O "$dir/vectors_cpu.rs" -o "$dir/vectors_cpu"
+  set +e
+  "$dir/vectors_cpu" out/vectors.txt > "$dir/log" 2>&1
+  code=$?
+  set -e
+  failing "$dir/log" "$code" "mutant $name"
+  reference_mutants=$((reference_mutants + 1))
+}
+mutate ties-away "let up = rem > half || (rem == half && q & 1 == 1);" "let up = rem >= half;"
+mutate truncate "let up = rem > half || (rem == half && q & 1 == 1);" "let up = rem > half && q > u64::MAX;"
+mutate subnormal-threshold "let shift = if he >= -14 { 42 }" "let shift = if he >= -15 { 42 }"
+mutate subnormal-as-normal "return sign * t * 2f64.powi(-24);" "return sign * (1024.0 + t) * 2f64.powi(-25);"
+mutate div-through-f32 "    a / b" "    f64::from(a as f32 / b as f32)"
+mutate u64-through-i64 "    w as f64" "    w as i64 as f64"
+python3 "$tc" set "$rec" reference_mutants.count "$reference_mutants"
+
+step "tested claims: the manifest states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
+# Teeth: the manifest with a wrong count of the lines that vectors_cpu.rs matched must fail.
+n=$(sed -n 's/^vectors: \([0-9]*\) lines.*/\1/p' out/vectors_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json rust_matches_vectors \
+  "every one of the $n vector lines" "every one of the $((n + 1)) vector lines"
+
+current=""
+echo "All binary-format checks passed."

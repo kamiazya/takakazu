@@ -1,0 +1,18 @@
+# Binary formats: one model of binary floating-point arithmetic for every format given by a
+# precision, an exponent range and an exponent field width (binary16, binary32, binary64 are
+# instances), with Lean core only; and its agreement at binary32 with the shared library's
+# `Evidentc.Binary32`, which is the only module that requires evidentc (no mathlib).
+name = "binary-format"
+defaultTargets = ["BinaryFormat", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "BinaryFormat"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
