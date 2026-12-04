@@ -5,3 +5,4 @@ import Governance.Evaluate
 import Governance.Spec
 import Governance.Properties
 import Governance.Closure
+import Governance.Lifecycle

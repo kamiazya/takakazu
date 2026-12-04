@@ -125,7 +125,9 @@ step "axioms of the theorems about the checker and the policy"
 # Each theorem named in docs/placement-policy.md (Machine form): the policy is well formed; the
 # checker against its specification (soundness and completeness, the reason of every gap);
 # the precedence of the outcome; gap exactness; non-compensation and conflict safety;
-# determinism; composition and no vacuous admission; version binding; the dependency closure.
+# determinism; composition and no vacuous admission; version binding; the dependency closure;
+# the lifecycle (Governance.Lifecycle): the safety invariant over finite traces, no validation
+# without a fresh assessment, the rejected bypass transitions and the concrete legal traces.
 theorems="
 V0.policy_wellFormed
 Request.outcome_eligible_iff
@@ -160,6 +162,42 @@ Closure.check_ok_iff
 Closure.check_ne_failure
 Closure.closure_isSome
 Closure.mem_closure
+Lifecycle.admitted_safe
+Lifecycle.newly_admitted
+Lifecycle.step_validated
+Lifecycle.validated_requires_assess
+Lifecycle.needsRevalidation_requires_assess
+Lifecycle.step_admitted_from
+Lifecycle.step_approved_from
+Lifecycle.researching_admitted_rejected
+Lifecycle.admit_rejected_of_not_approved
+Lifecycle.approve_rejected_of_not_eligible
+Lifecycle.approve_rejected_of_assessment
+Lifecycle.approve_rejected_of_unauthorized
+Lifecycle.approve_rejected_of_unclean
+Lifecycle.approve_rejected_of_stale
+Lifecycle.admit_rejected_of_revision
+Lifecycle.admit_rejected_of_policy
+Lifecycle.admit_rejected_of_snapshot
+Lifecycle.admit_rejected_of_unauthorized
+Lifecycle.admit_rejected_of_stale
+Lifecycle.admit_rejected_of_other_pull_request
+Lifecycle.admit_rejected_of_head
+Lifecycle.admitDirectly_rejected_of_incubation
+Lifecycle.admitDirectly_rejected_of_existing
+Lifecycle.admitDirectly_rejected_of_unauthorized
+Lifecycle.admitDirectly_rejected_of_not_eligible
+Lifecycle.admitDirectly_rejected_of_unclean
+Lifecycle.assess_rejected_of_stale
+Lifecycle.revalidate_rejected_of_destination
+Lifecycle.revalidate_not_admitted_of_basis
+Lifecycle.needsRevalidation_rejects
+Lifecycle.Example.incubation_admits
+Lifecycle.Example.direct_admits
+Lifecycle.Example.sharedMath_eligible
+Lifecycle.Example.sharedMath_direct_rejected
+Lifecycle.Example.revision_change_reapproves
+Lifecycle.Example.revalidation_readmits
 "
 # The generated Lean files import Governance, so they are written under governance/.lake,
 # outside the trees that the dependency boundary scans.
