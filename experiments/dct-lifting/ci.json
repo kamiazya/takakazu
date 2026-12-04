@@ -1,0 +1,5 @@
+{
+  "timeout-minutes": 60,
+  "lake-dependencies": ["fixed-point"],
+  "tools": ["naga-cli", "rust-toolchain"]
+}

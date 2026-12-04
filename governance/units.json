@@ -215,6 +215,14 @@
    "scope": "one explicit step of the damped 2-D wave equation on f32 cells, as Rust and WESL, Lean v4.19.0"
   },
   {
+   "unit": "dct-lifting/package",
+   "experiment": "dct-lifting",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the orthonormal 8-point DCT-II and DCT-III, exactly over the reals and in fixed point, and the reversible LeGall 5/3 and S-transform lifting schemes with a generated 8-sample Rust and WESL kernel, Lean v4.19.0"
+  },
+  {
    "unit": "xoshiro128-output/package",
    "experiment": "xoshiro128-output",
    "destinations": [
