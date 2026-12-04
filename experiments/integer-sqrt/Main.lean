@@ -193,7 +193,7 @@ def claims : List Claim := [
   ⟨"cpu_mutants", .tested, "check.sh: mutated copies of the emitted Rust (15 iterations, a start bit one lower, the bit shifted by 2, the choice inverted, n <= in place of n <, 48 samples, the sum of squares without the square, the subtraction without its + 1, the divisors 2400 and 7425, the offset 28, the clamp at 9), compiled with rustc 1.97.1 on x86_64 Linux",
     "each of the 12 mutated copies makes vectors_cpu.rs fail (exit code 1, mismatches against the model's vectors)"⟩,
   ⟨"gain_factor_bound", .unknown, "none: window_range bounds the variance by 65025 (from 49 * Q / 2401), which gives g ≤ 256",
-    "the largest gain factor for which window_gain does not wrap: the variance of 49 bytes is at most 16256 (24 samples 0 and 25 samples 255), which would admit g ≤ 513, but that bound on the variance is not proven here; gain_out_of_range shows a wrap at g = 65536 only"⟩,
+    "the largest gain factor for which window_gain does not wrap: the variance of 49 bytes is at most 255²/4, so v ≤ 16256 (the window of 24 samples 0 and 25 samples 255 reaches 16249), which would admit g ≤ 513, but that bound on the variance is not proven here; gain_out_of_range shows a wrap at g = 65536 only"⟩,
   ⟨"gpu_values", .unknown, "none: no GPU run was made for this experiment",
     "the values the WGSL functions compute on any driver or GPU hardware are not tested; naga validation says nothing about them"⟩,
   ⟨"not_covered", .unknown, "none",

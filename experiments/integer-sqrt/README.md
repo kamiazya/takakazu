@@ -38,7 +38,7 @@ The classic failure points do not arise by construction. There is no initial gue
 
 A Newton iteration was the alternative. It needs a `u32` division per step, whose divisor the IR's check must prove non-zero from the syntax (`Ir.Expr.nonZero`: a non-zero literal, or a guard `if d == 0 { 1 } else { d }`), an initial guess with a proof, and a proof of the number of steps. The recurrence needs none of these and was chosen; Newton is not attempted.
 
-**Composite kernel** (`IntegerSqrt.Gain`, `IntegerSqrt.Kernel`). For `N` samples with sum `S` and sum of squares `Q`, the population variance is `V = (N · Q - S²) / N²`. The model, for every `N`, `c`, `k`, `d`:
+**Composite kernel** (`IntegerSqrt.Gain`, `IntegerSqrt.Kernel`). For `N` samples with sum `S` and sum of squares `Q`, the population variance is `V = (N · Q - S²) / N²`. The model, for every `c` and every `N`, `k`, `d > 0`:
 
 ```
 variance = (N · Q - S²) / N²                     rounded down: v = ⌊V⌋
@@ -115,7 +115,7 @@ Decided by Lean's kernel on concrete inputs (`IntegerSqrt.Controls`, `decide +ke
 - **One iteration too few**: the program with 15 iterations returns `0` for `n = 1` and `65534` for `n = 2^32 - 1` (`too_few_iterations`); the recurrence with 15 result bits returns `32767` for `n = 2^30` (`too_few_bits`).
 - **Outside the input range**: with the factor `65536` on a window of 24 samples `0` and 25 samples `255`, `g · g` wraps to `0` and `window_gain` stores `0`, where the model's gain is `8` (`gain_out_of_range`).
 
-Tested on a CPU (`vectors_cpu.rs`): the shortcut computed with `f32::sqrt` equals the model's value on every vector and is wrong on the count of inputs that the manifest states; twelve mutated copies of the emitted Rust each fail the vectors. The vectors hold the boundaries of the root (`0` to `1024`, `k² - 1`, `k²` and `k² + 1`, the powers of two, `2^32 - 1`) and, for the gain, windows whose variance is next to a step of the gain, without which the mutants of the two divisors survived.
+Tested on a CPU (`vectors_cpu.rs`): the shortcut computed with `f32::sqrt` equals the model's value on every vector and is wrong on the count of inputs that the manifest states; twelve mutated copies of the emitted Rust each fail the vectors. The vectors hold the boundaries of the root (`0` to `1024`, `k² - 1`, `k²` and `k² + 1`, the powers of two, `2^32 - 1`) and, for the gain, windows whose variance is next to a step of the gain, without which the mutant of the variance divisor (`2400` for `2401`) survived.
 
 ## Claims
 
@@ -132,11 +132,11 @@ The manifest (`lake exe generate manifest`) lists each claim with its status and
 
 ## Not proven
 
-- The largest gain factor for which `window_gain` does not wrap (`gain_factor_bound`). `g ≤ 256` follows from the bound `v ≤ 65025`; the variance of 49 bytes is in fact at most `16256`, which would admit `g ≤ 513`, and that is not proven.
+- The largest gain factor for which `window_gain` does not wrap (`gain_factor_bound`). `g ≤ 256` follows from the bound `v ≤ 65025`; the variance of 49 bytes is in fact at most `255² / 4`, so `v ≤ 16256` (the window of 24 samples `0` and 25 samples `255` reaches `16249`), which would admit `g ≤ 513`, and that is not proven.
 - The gain at the exact variance. The kernel rounds the variance down first; `gain_brackets` bounds the difference and does not remove it.
 - Any value computed on a GPU (`gpu_values`): no GPU run was made. naga validates the emitted WESL, which says nothing about values.
 - Other widths (`u64`, or a `u32` root of a `u64` radicand), a Newton iteration, a root rounded to nearest, and fewer iterations for a radicand known to be small (`window_gain` runs all 16).
-- Other windows and constants as programs: the model is stated for every `N`, `c`, `k`, `d`; the IR program and its range are the instance.
+- Other windows and constants as programs: the model is stated for every `c` and every `N`, `k`, `d > 0`; the IR program and its range are the instance.
 - That the binary32 model's square root is the correctly rounded one (argued in `Evidentc/Target/Binary32.lean`, tested here against one CPU on the vectors).
 - Inputs outside the range: the kernel then wraps and its result is not specified.
 - The assumptions on rustc, WGSL and the printers.
