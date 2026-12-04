@@ -422,6 +422,14 @@
    "scope": "the satisfiability of contracts proven sound, Lean v4.19.0"
   },
   {
+   "unit": "metamorphic-relations/package",
+   "experiment": "metamorphic-relations",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "relation-based test specifications (a precondition, a source input, a follow-up input and a relation between two outputs, with no reference output) and what a run of them establishes; symmetry and monotonicity of the u32 saturating and wrapping sums, the round trip of the saturating conversions between u32 and i32, the symmetry of the binary32 sum and the round trip (x + y) - y with a tolerance derived from the rounding error bound, proven in the models and run on the generated Rust; mutants that the relations catch and mutants that they cannot catch, Lean v4.19.0"
+  },
+  {
    "unit": "ir-fuzz/package",
    "experiment": "ir-fuzz",
    "manifests": [],

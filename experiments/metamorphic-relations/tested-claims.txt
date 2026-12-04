@@ -1,0 +1,16 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rows_hold_in_model	each of the {rows.count} test cases of the {rows.specs} specifications that hold
+rows_hold_in_model	each of the {counter.count} counterexample rows fails its relation
+rows_hold_in_python	true on {python.rows} test cases, {python.mismatches} mismatches
+rows_hold_in_python	false on {python.counter} counterexample rows, {python.counter.mismatches} mismatches
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+cpu_relations	with rustc {rustc} on {host}
+cpu_relations	satisfy the relations on the {cpu.rows} test cases ({cpu.violations} violations, {cpu.outside} outside a precondition), with each of the {cpu.specs} specifications exercised
+cpu_relations	each of the {cpu.counter} counterexample rows ({cpu.counter.violations} violations)
+cpu_mutants	compiled with rustc {rustc} on {host}
+cpu_mutants	each of the {mutants.caught} mutated copies that a relation catches
+cpu_mutants	Each of the {mutants.blind} mutated copies that no relation catches
+vacuous_run_rejected	on {vacuous.missing} run without the rows of u32_wrapping_add_mono and on {vacuous.outside} run with the row
