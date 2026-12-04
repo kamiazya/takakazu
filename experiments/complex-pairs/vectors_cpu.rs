@@ -3,11 +3,12 @@
 // Usage: vectors_cpu VECTORS_FILE
 //
 // Every line of `generate vectors` is sixteen bit patterns: `a b c d`, then the real and the
-// imaginary part of ComplexPairs.add, mul, divNaive, smithC, smithD and divSmith32. The ten
-// compiled functions must have the bits of the first ten result words, zero signs included,
-// NaN as NaN. The last two words are compared with Smith's division composed here from the
-// emitted branches: the branch `d.abs() <= c.abs()` is not generated, because the shared IR
-// has no f32 comparison.
+// imaginary part of ComplexPairs.add, mul, divNaive, smithC, smithD and divSmith32. The first
+// ten compiled functions must have the bits of the first ten result words, zero signs included,
+// NaN as NaN, and complex_div_smith_re and complex_div_smith_im, which choose the branch of
+// Smith's algorithm themselves (ComplexPairs.divSmithSel), those of the last two. The last two
+// words are also compared with Smith's division composed here from the emitted branches by
+// `d.abs() <= c.abs()`.
 //
 // Negative control: the composition with the branch inverted must differ from the vectors on
 // at least one line.
@@ -17,7 +18,7 @@
 use complex_pairs::*;
 use std::process::exit;
 
-const NAMES: [&str; 10] = [
+const NAMES: [&str; 12] = [
     "complex_add_re",
     "complex_add_im",
     "complex_mul_re",
@@ -28,6 +29,8 @@ const NAMES: [&str; 10] = [
     "complex_div_smith_c_im",
     "complex_div_smith_d_re",
     "complex_div_smith_d_im",
+    "complex_div_smith_re",
+    "complex_div_smith_im",
 ];
 
 fn same(got: f32, want: u32) -> bool {
@@ -46,7 +49,7 @@ fn main() {
         exit(2)
     });
     let mut lines = 0u64;
-    let mut mismatches = [0u64; 10];
+    let mut mismatches = [0u64; 12];
     let mut smith_mismatches = 0u64;
     let mut inverted_differs = 0u64;
     for (number, line) in text.lines().enumerate() {
@@ -81,8 +84,10 @@ fn main() {
             complex_div_smith_c_im(a, b, c, d),
             complex_div_smith_d_re(a, b, c, d),
             complex_div_smith_d_im(a, b, c, d),
+            complex_div_smith_re(a, b, c, d),
+            complex_div_smith_im(a, b, c, d),
         ];
-        for i in 0..10 {
+        for i in 0..12 {
             if !same(got[i], words[4 + i]) {
                 mismatches[i] += 1;
             }
@@ -106,7 +111,7 @@ fn main() {
         exit(2);
     }
     let mut total = smith_mismatches;
-    for i in 0..10 {
+    for i in 0..12 {
         println!("function {}: {} vectors, {} mismatches", NAMES[i], lines, mismatches[i]);
         total += mismatches[i];
     }

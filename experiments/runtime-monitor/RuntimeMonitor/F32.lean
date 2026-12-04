@@ -7,8 +7,9 @@ import RuntimeMonitor.Contract
 represent. The check that a target would run, `abs(x - y) <= tol` in binary32 arithmetic, rounds
 the difference first, and a rounded difference can equal the tolerance where the exact one
 exceeds it: `naive_f32_check_disagrees` has such values. The model of binary32 in the evidentc
-library has no comparison and no absolute value, so a monitor that evaluates the exact
-difference would need integer arithmetic wider than a word on the units of the three values,
+library compares two values (`Evidentc.Binary32.lt`) and has no absolute value, and a comparison
+of the rounded difference is the check above, so a monitor that evaluates the exact difference
+would need integer arithmetic wider than a word on the units of the three values,
 which the `u32` IR does not provide in one expression; this experiment generates neither. The
 atom therefore gets no monitor (`RuntimeMonitor.Atom.toExpr?`), and a contract that uses it is
 reported `unsupported`.

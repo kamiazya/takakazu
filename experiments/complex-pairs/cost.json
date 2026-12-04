@@ -10,7 +10,9 @@
     "complex_div_smith_c_re": {"static": {"f32.add": 2, "f32.mul": 2, "f32.div": 2}, "per_call": {"f32.add": 2, "f32.mul": 2, "f32.div": 2}, "loops": []},
     "complex_div_smith_c_im": {"static": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "per_call": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "loops": []},
     "complex_div_smith_d_re": {"static": {"f32.add": 2, "f32.mul": 2, "f32.div": 2}, "per_call": {"f32.add": 2, "f32.mul": 2, "f32.div": 2}, "loops": []},
-    "complex_div_smith_d_im": {"static": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "per_call": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "loops": []}
+    "complex_div_smith_d_im": {"static": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "per_call": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "loops": []},
+    "complex_div_smith_re": {"static": {"select": 3, "f32.add": 4, "f32.sub": 2, "f32.mul": 4, "f32.div": 4, "f32.lt": 3}, "per_call": {"select": 3, "f32.add": 4, "f32.sub": 2, "f32.mul": 4, "f32.div": 4, "f32.lt": 3}, "loops": []},
+    "complex_div_smith_im": {"static": {"select": 3, "f32.add": 2, "f32.sub": 4, "f32.mul": 4, "f32.div": 4, "f32.lt": 3}, "per_call": {"select": 3, "f32.add": 2, "f32.sub": 4, "f32.mul": 4, "f32.div": 4, "f32.lt": 3}, "loops": []}
   },
   "wgsl": {
     "complex_add_re": {"static": {"f32.add": 1}, "per_call": {"f32.add": 1}, "loops": []},
@@ -22,6 +24,8 @@
     "complex_div_smith_c_re": {"static": {"f32.add": 2, "f32.mul": 2, "f32.div": 2}, "per_call": {"f32.add": 2, "f32.mul": 2, "f32.div": 2}, "loops": []},
     "complex_div_smith_c_im": {"static": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "per_call": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "loops": []},
     "complex_div_smith_d_re": {"static": {"f32.add": 2, "f32.mul": 2, "f32.div": 2}, "per_call": {"f32.add": 2, "f32.mul": 2, "f32.div": 2}, "loops": []},
-    "complex_div_smith_d_im": {"static": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "per_call": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "loops": []}
+    "complex_div_smith_d_im": {"static": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "per_call": {"f32.add": 1, "f32.sub": 1, "f32.mul": 2, "f32.div": 2}, "loops": []},
+    "complex_div_smith_re": {"static": {"select": 3, "f32.add": 4, "f32.sub": 2, "f32.mul": 4, "f32.div": 4, "f32.lt": 3}, "per_call": {"select": 3, "f32.add": 4, "f32.sub": 2, "f32.mul": 4, "f32.div": 4, "f32.lt": 3}, "loops": []},
+    "complex_div_smith_im": {"static": {"select": 3, "f32.add": 2, "f32.sub": 4, "f32.mul": 4, "f32.div": 4, "f32.lt": 3}, "per_call": {"select": 3, "f32.add": 2, "f32.sub": 4, "f32.mul": 4, "f32.div": 4, "f32.lt": 3}, "loops": []}
   }
 }

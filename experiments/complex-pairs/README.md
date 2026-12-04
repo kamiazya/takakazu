@@ -22,7 +22,7 @@ Two scalar semantics are used:
 - exact real numbers (`ComplexPairs.realOps`, with mathlib): nothing is rounded;
 - IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Evidentc.Binary32.rne`), with `Evidentc.Binary32.neg` and the comparison `ComplexPairs.absLe`.
 
-Each component of `add`, `mul`, `divNaive`, `smithC` and `smithD` is an `f32` program of the shared IR that takes the scalar components as parameters and returns one `f32`; the checked lowerings of the shared library turn it into a Rust and a WGSL function, ten of each. The choice between the two branches of Smith's algorithm is not generated: the shared IR has no `f32` comparison, so the caller makes it.
+Each component of `add`, `mul`, `divNaive`, `smithC` and `smithD` is an `f32` program of the shared IR that takes the scalar components as parameters and returns one `f32`; the checked lowerings of the shared library turn it into a Rust and a WGSL function, ten of each. Smith's division with the choice is generated too (`ComplexPairs/Select.lean`, `complex_div_smith_re` and `complex_div_smith_im`): `divSmithSel` chooses `smithD` where `|c| < |d|` and `smithC` otherwise, with the `f32` comparison and choice of the shared IR (`Evidentc.Ir.FExpr.selectLt`) and each magnitude written with them (`absSel`: `0 − x` if `x < 0`, otherwise `x`). It reads `|c| < |d|` where `divSmith32` reads `absLe d c`; the two choose differently only where `c` or `d` is a NaN, and then both branches give NaNs. That `divSmithSel` has the bits of `divSmith32` is tested on the vectors (`smith_select_matches_model`), not proven. Both values of a choice are evaluated, by the IR and by WGSL's `select`: where the branch not chosen divides by zero or overflows (for one, `d = 0`), WGSL's Finite Math Assumption (§ 15.7.2) lets the result be an indeterminate value, so the WGSL functions are not claimed to compute the model there. Rust's `if` evaluates only the chosen value.
 
 A sequence of complex numbers has two layouts, modelled on lists: interleaved, a list of pairs (`mulInterleaved`), and split, a list of real parts and a list of imaginary parts (`mulSplit`). The generated functions take scalars, so they serve either layout.
 
@@ -96,7 +96,7 @@ Mutations of the model: `wrong_sign_breaks` (the product with `a·c + b·d` retu
 | Over exact scalars, the operations are those of `ℂ` | proven | proven for the ASTs (`rust_exact`, `rust_div_exact`) | proven for the ASTs (`wgsl_exact`, `wgsl_div_exact`) |
 | Error bounds of `+` and `·` in binary32 | proven | proven for the ASTs evaluated in `rne`; that Rust's `f32` is that interface is assumed, and tested on the vectors | proven for the ASTs evaluated in `rne`; that WGSL's `f32` is that interface is unknown, so the bounds are not claimed |
 | Associativity, distributivity, the sign of a zero under conjugation | refuted in binary32 | not expected | not expected |
-| The branch of Smith's algorithm | `divSmith32` | not generated; composed by the caller (tested in `vectors_cpu.rs`) | not generated |
+| The branch of Smith's algorithm | `divSmith32`; `divSmithSel` with the IR's comparison, equal on the vectors (tested) | composed by the caller from the two branches, and generated as `complex_div_smith_re`/`_im` (both tested in `vectors_cpu.rs`) | generated as `complex_div_smith_re`/`_im`; not claimed where the branch not chosen divides by zero or overflows |
 | Layout independence of the product | proven on lists (`mulSplit_eq`) | no code for either layout | no code for either layout |
 
 ## Claims
@@ -124,8 +124,9 @@ Mutations of the model: `wrong_sign_breaks` (the product with `a·c + b·d` retu
 | `model_matches_python` | tested | `check_vectors.py`: the vectors against binary32 on Python's fractions, and the bounds on the lines with their hypotheses |
 | `python_controls` | tested | four planted lines, each rejected with exactly one mismatch at the planted line |
 | `rust_output_parses`, `wesl_output_validates` | tested | rustc and naga on the emitted files |
-| `cpu_matches_reference` | tested | the compiled Rust against the vectors, with Smith's division composed from its branches |
-| `cpu_mutants` | tested | ten mutated copies of the emitted Rust, one for each function |
+| `smith_select_matches_model` | tested | `generate smith-sel`: `divSmithSel` over `rne` against `divSmith32` on the vector inputs |
+| `cpu_matches_reference` | tested | the compiled Rust against the vectors, `complex_div_smith_re`/`_im` against `divSmith32`, and Smith's division composed from its branches |
+| `cpu_mutants` | tested | twelve mutated copies of the emitted Rust, one for each function |
 | `not_covered` | unknown | the list under "Not proven" |
 | `gpu_values` | unknown | the WGSL is validated, not run |
 
@@ -134,9 +135,9 @@ The counts of the tested claims (lines, mismatches, versions) are in the manifes
 ### Tests and what they do not detect
 
 - `check_vectors.py` computes every result word again from IEEE 754 on `fractions.Fraction` and shares no code with the Lean model. Its negative controls are four lines with one wrong word each, which must give exactly one mismatch at the planted line.
-- The ten mutants of the emitted Rust change an operator or the order of the operands of a `-` or a `/`, one for each function. Each must fail on the vectors of its function and of no other.
+- The twelve mutants of the emitted Rust change an operator or the order of the operands of a `-` or a `/`, or, for `complex_div_smith_re` and `complex_div_smith_im`, exchange the operands of the comparison or replace `|d|` by `d`, one for each function. Each must fail on the vectors of its function and of no other.
 - Not detected by any test, and not run as a mutant: swapping the two operands of one `+` or one `*`. IEEE 754 addition and multiplication are commutative up to the payload of a NaN, and every NaN is compared as a NaN. This is an argument in prose; no theorem of this experiment states it.
-- The inverted branch of Smith's algorithm is not a mutant of the emitted code, since the branch is not emitted. It is covered by `inverted_breaks` in the model and by the control of `vectors_cpu.rs`, where the inverted composition must differ from the vectors.
+- The inverted branch of the composition by the caller is not a mutant of the emitted code (the mutant `smith-re-branch` inverts the generated choice). It is covered by `inverted_breaks` in the model and by the control of `vectors_cpu.rs`, where the inverted composition must differ from the vectors.
 
 ## Assumptions on the platform
 
@@ -153,6 +154,7 @@ The counts of the tested claims (lines, mismatches, versions) are in the manifes
 | `complex_mul_re`, `complex_mul_im` | 1 | 2 | 0 |
 | `complex_div_naive_re`, `complex_div_naive_im` | 2 | 4 | 1 |
 | each of the four Smith branch functions | 2 | 2 | 2 |
+| `complex_div_smith_re`, `complex_div_smith_im` (and 3 `f32.lt`, 3 `select` each) | 6 | 4 | 4 |
 
 Each component is a function of its own, so a caller that needs both components of a quotient evaluates the shared subexpressions (`c·c + d·d`, or `r` and `t`) twice unless the compiler merges them. Returning both components from one function would need a structured result, which the shared IR does not have.
 
@@ -178,7 +180,7 @@ Each component is a function of its own, so a caller that needs both components 
 - `experiments/dimensioned-quantities`: instantiates the binary32 interface with exact rationals of its own (`Dimensioned.exactOps`). The reading in mathlib's `ℂ` needs `ℝ`, so `realOps` is defined here.
 - `experiments/float-float`, `experiments/two-sum`, `experiments/exact-sum`: error-free transformations, double-word sums and products and dot products of scalars. They are not used: the pair product here is the plain formula, and a compensated one is not attempted.
 - `experiments/forward-dual`: another pair structure over the scalars (a value and a tangent), for an expression language of its own; it has no multiplication of pairs as a complex product.
-- Neither the experiments nor evidentc have a complex product, a complex division, or a comparison of binary32 magnitudes.
+- Neither the experiments nor evidentc have a complex product, a complex division, or a comparison of binary32 magnitudes. evidentc has the comparison `<` of two binary32 values and the choice on it (`Evidentc.Binary32.lt`, `Evidentc.Ir.FExpr.selectLt`), from which `divSmithSel` writes the magnitudes.
 
 ## Running
 

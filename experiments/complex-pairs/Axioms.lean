@@ -92,3 +92,10 @@ import ComplexPairs
 #print axioms Binary32Real.Rounded.abs_of_lt
 #print axioms Binary32Real.Rounded.abs_sub_le
 #print axioms Binary32Real.abs_toReal
+#print axioms ComplexPairs.smithReProgram_evalWith
+#print axioms ComplexPairs.smithImProgram_evalWith
+#print axioms ComplexPairs.smithReRust_evalF32
+#print axioms ComplexPairs.smithImRust_evalF32
+#print axioms ComplexPairs.smithReWgsl_evalF32
+#print axioms ComplexPairs.smithImWgsl_evalF32
+#print axioms ComplexPairs.smith_wgsl_noConstArith

@@ -98,6 +98,9 @@ structure Binary32Ops (F : Type) where
   /-- The `f32` value whose bit pattern is the `u32` value; `none` where the semantics gives it
   no value (in `Binary32.rne`: every pattern that is not a normal number). -/
   ofBits : BitVec 32 → Option F
+  /-- The comparison `x < y` (in `Binary32.rne`: IEEE 754 compareQuietLess, `Binary32.lt`, false
+  when either operand is a NaN, and false on two zeros of either sign). -/
+  lt : F → F → Bool
 
 /-- The text of the decimal `m / 10 ^ e` with exactly `e` digits after the decimal point
 and at least one digit before it, as (digits before the point, digits after it). -/
@@ -411,6 +414,29 @@ may give an indeterminate value under the Finite Math Assumption (§ 15.7.2), an
 a zero may be ignored. On normal patterns both give the value of the bits. -/
 def ofBits (w : BitVec 32) : Option (BitVec 32) := if isNormal w then some w else none
 
+/-! ## Comparison
+
+`x < y` rounds nothing, so it is defined once, like the operations above. -/
+
+/-- `x < y` (IEEE 754 § 5.11 compareQuietLess): false when either operand is a NaN (the two are
+unordered), and otherwise the order of the values, in which `-0` and `+0` are equal, so
+`lt (zero a) (zero b)` is false for both signs (`Binary32.lt_zero_zero`), and `-∞` is below and
+`+∞` above every finite value (`Binary32.lt_inf_of_isFinite`, `Binary32.neg_inf_lt_of_isFinite`).
+The order is that of `signedUnits`, which extends to the infinities: the units of `±∞` by the
+formula for normal values, `2^23 * 2^254`, exceed those of every finite value
+(`Binary32.units_lt_units_inf`).
+
+Assumed, not proven: Rust's `<` on `f32` computes it on every pair of bit patterns (the standard
+library of Rust 1.97.1 documents `PartialOrd for f32` as the IEEE 754 partial order, under which
+a NaN is unordered and the two zeros are equal); the #guard tests of this module compare it with
+the build machine's `<` on `Float32` only. WGSL's `<` on `f32` (§ 8.9 Comparison Expressions) is
+the comparison of the values; under the Finite Math Assumption (§ 15.7.2) a NaN or an infinite
+operand may be an indeterminate value, the sign of a zero may be ignored, which does not change
+a comparison, and a subnormal operand may be flushed to zero, which can (`-1e-45 < 0` and
+`0 < 1e-45` are true, and false once the subnormal is flushed). -/
+def lt (x y : BitVec 32) : Bool :=
+  !isNaN x && !isNaN y && decide (signedUnits x < signedUnits y)
+
 /-! ## Round to nearest, ties to even -/
 
 def add : BitVec 32 → BitVec 32 → BitVec 32 := addWith ofRat
@@ -433,6 +459,7 @@ def rne : Binary32Ops (BitVec 32) where
   trunc := trunc
   toU32 := toU32
   ofBits := ofBits
+  lt := lt
 
 /-! ## Exact operations -/
 
@@ -470,6 +497,58 @@ theorem not_isNaN_of_isFinite {x : BitVec 32} (h : isFinite x = true) : isNaN x 
 theorem not_isInf_of_isFinite {x : BitVec 32} (h : isFinite x = true) : isInf x = false := by
   simp only [isFinite, bne_iff_ne, ne_eq] at h
   simp [isInf, h]
+
+/-! ## The comparison on NaN, zeros and infinities -/
+
+theorem lt_of_isNaN_left {x : BitVec 32} (h : isNaN x = true) (y : BitVec 32) : lt x y = false := by
+  simp [lt, h]
+
+theorem lt_of_isNaN_right (x : BitVec 32) {y : BitVec 32} (h : isNaN y = true) :
+    lt x y = false := by
+  simp [lt, h]
+
+/-- Two zeros are equal, whatever their signs: neither is below the other. -/
+theorem lt_zero_zero (a b : Bool) : lt (zero a) (zero b) = false := by
+  cases a <;> cases b <;> decide
+
+/-- The units of `±∞`, by the formula for normal values, exceed those of every finite value. -/
+theorem units_lt_units_inf {x : BitVec 32} (h : isFinite x = true) (neg : Bool) :
+    units x < units (inf neg) := by
+  have hinf : units (inf neg) = 2 ^ 23 * 2 ^ 254 := by cases neg <;> decide
+  rw [hinf]
+  have he : expField x < 256 := Nat.mod_lt _ (by decide)
+  have hf : fracField x < 2 ^ 23 := Nat.mod_lt _ (by decide)
+  have h255 : expField x ≠ 255 := by simpa [isFinite] using h
+  unfold units
+  split
+  · exact Nat.lt_of_lt_of_le hf (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos 254))
+  · have hp : 2 ^ (expField x - 1) ≤ 2 ^ 253 := Nat.pow_le_pow_right (by decide) (by omega)
+    calc (2 ^ 23 + fracField x) * 2 ^ (expField x - 1) ≤ (2 ^ 24 - 1) * 2 ^ 253 :=
+          Nat.mul_le_mul (by omega) hp
+      _ < 2 ^ 23 * 2 ^ 254 := by decide
+
+/-- `<` is transitive. -/
+theorem lt_trans {x y z : BitVec 32} (h₁ : lt x y = true) (h₂ : lt y z = true) : lt x z = true := by
+  simp only [lt, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h₁ h₂ ⊢
+  exact ⟨⟨h₁.1.1, h₂.1.2⟩, Int.lt_trans h₁.2 h₂.2⟩
+
+/-- Every finite value is below `+∞`. -/
+theorem lt_inf_of_isFinite {x : BitVec 32} (h : isFinite x = true) : lt x (inf false) = true := by
+  have hu := units_lt_units_inf h false
+  have hs : signBit (inf false) = false := by decide
+  have hn : isNaN (inf false) = false := by decide
+  simp only [lt, signedUnits, not_isNaN_of_isFinite h, hn, hs, Bool.not_false, Bool.true_and,
+    decide_eq_true_eq, Bool.false_eq_true, if_false]
+  split <;> omega
+
+/-- `-∞` is below every finite value. -/
+theorem neg_inf_lt_of_isFinite {x : BitVec 32} (h : isFinite x = true) : lt (inf true) x = true := by
+  have hu := units_lt_units_inf h true
+  have hs : signBit (inf true) = true := by decide
+  have hn : isNaN (inf true) = false := by decide
+  simp only [lt, signedUnits, not_isNaN_of_isFinite h, hn, hs, Bool.not_false, Bool.true_and,
+    decide_eq_true_eq, if_true]
+  split <;> omega
 
 /-- An exact `x + y` gives the same bits under every rounding function that keeps
 representable values. -/
@@ -768,6 +847,19 @@ private def agrees1 (x : BitVec 32) : Bool :=
 #guard (List.range 4096).all fun i =>
   let h := (BitVec.ofNat 32 i * 0x9E3779B9) >>> 1
   agrees1 (if i % 2 = 0 then h else h &&& 0x007FFFFF)
+
+-- Comparison: special values (unordered NaN, equal zeros, infinities, subnormals), and
+-- agreement with the build machine's `<` on binary32 (`Float32.decLt`) on every ordered pair of
+-- the test inputs, 175,561 pairs. A test on these inputs, not a proof.
+#guard lt 0x80000000 0x00000000 = false && lt 0x00000000 0x80000000 = false
+#guard lt 0x7FC00000 0x3F800000 = false && lt 0x3F800000 0x7FC00000 = false
+#guard lt 0x7FC00000 0x7FC00000 = false && lt 0xFFC00001 0x7F800000 = false
+#guard lt 0xFF800000 0x7F800000 && lt 0xFF800000 0xFF7FFFFF && lt 0x7F7FFFFF 0x7F800000
+#guard lt 0x7F800000 0x7F800000 = false && lt 0xFF800000 0xFF800000 = false
+#guard lt 0xBF800000 0x3F800000 && lt 0x80000001 0x00000000 && lt 0x00000000 0x00000001
+#guard lt 0x007FFFFF 0x00800000 && lt 0x3F800000 0x3F800001 && lt 0xBF800001 0xBF800000
+#guard testInputs.all fun x => testInputs.all fun y =>
+  lt x y == decide (Float32.ofBits (UInt32.ofNat x.toNat) < Float32.ofBits (UInt32.ofNat y.toNat))
 
 -- Truncation, conversion to `u32` and bit cast: special values, and agreement with the build
 -- machine's `floorf` and `ceilf` (`Float32.floor`, `Float32.ceil`; truncation is the first for

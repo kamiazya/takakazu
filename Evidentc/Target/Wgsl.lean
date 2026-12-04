@@ -19,7 +19,7 @@ declaration initializers are built from the binary operators `+`, `-`, `*` and `
 parameters and declarations, decimal literals such as `1000.0`, the square root `sqrt(e)`,
 the integer part `trunc(e)`, the conversion `f32(e)` of a `u32` expression, the value
 `bitcast<f32>(w)` of a word `w`, which is `u32(x)` (an `f32` variable converted to `u32`)
-shifted left by literals, and parentheses. Functions with several `u32` result words: a function
+shifted left by literals, `select(f, t, a < b)` on `f32` operands, and parentheses. Functions with several `u32` result words: a function
 with `u32` parameters that returns an array (`ArrayFnDef`,
 `fn f(p: u32, ...) -> array<u32, N> { ...; return array<u32, N>(e1, ..., eN); }`), and a
 function that updates an array through a pointer (`InPlaceFnDef`,
@@ -238,8 +238,15 @@ are evaluated as in the `u32` subset, and the `f32` parameters are kept apart, i
   where a second declaration of a name, or one of the name of a parameter, is rejected
   (naga 30.0.2 reports a redefinition), which the semantics does not model (lowerings avoid
   it);
-* the `u32` constructs (`^`, `<<`, `>>`, `%`, `select` and `u32` literals) are not given an
-  `f32` value.
+* `select(f, t, a < b)` with `f32` operands is `t` if `ops.lt a b` and `f` otherwise (§ 17.3.3
+  select, § 8.9 Comparison Expressions: `<` on `f32` compares the values). All four operands are
+  evaluated, as for `u32`. The comparison is given a value only when one of its operands reads
+  a variable, so that it is not a const-expression, which would compare `AbstractFloat`
+  (binary64) values before the shader runs; the `select` then has an argument that is not a
+  const-expression, so its literal arguments are converted to `f32` (§ 6.1.3 Overload
+  Resolution eliminates a candidate with an abstract type when another argument is not a
+  const-expression). `==` is not given an `f32` value;
+* the `u32` constructs (`^`, `<<`, `>>`, `%` and `u32` literals) are not given an `f32` value.
 
 The semantics is an idealization of WGSL: WGSL allows an implementation results that are
 not `ops` of the operands for any single `ops`. With `ops = Binary32.rne` (IEEE 754 binary32,
@@ -269,6 +276,24 @@ above) guarantees in these ways:
   implementation may assume none occurs; a result that overflows, or is an infinity or a
   NaN, is then an indeterminate value. An overflow between the largest finite value and
   `2^128` may round to either;
+* comparison and `select`: `a < b` and `select` round nothing, so on finite operands they
+  give the model's value apart from the flushing of subnormals and the sign of zero: a
+  subnormal operand may be flushed to zero, which can change a comparison (`-1e-45 < 0` is
+  true, and false once `-1e-45` is flushed), and the sign of a zero may be ignored. Where an
+  operand of `<` is a NaN or an infinity, the operand may be an indeterminate value under the
+  Finite Math Assumption (§ 15.7.2), and so may the comparison. `select` evaluates both of its
+  values (it is a function call), and an overflow or a NaN in either value, chosen or not, lets
+  the implementation treat the result as an indeterminate value, so a `select` does not guard
+  against an unchosen value that overflows or is a NaN; code that relies on choosing away such a
+  value is outside what the semantics describes on WGSL.
+  WGSL's built-in `min`, `max` and `clamp` are not used. § 17.5.42 and § 17.5.41 define
+  `min(e1, e2)` as `e2` if `e2 < e1` and `e1` otherwise, and `max(e1, e2)` as `e2` if `e1 < e2`
+  and `e1` otherwise, but either may return either value when both are subnormal, and the note of
+  § 15.7.2 warns that they "may not return the expected result due to optimizations about the
+  presence of NaNs and infinities"; § 17.5.10 lets `clamp(e, low, high)` on floating-point
+  types be either `min(max(e, low), high)` or the median of the three values, which differ when
+  `low > high`. The IR's `min`, `max` and `clamp` (`Evidentc.Ir.FExpr.min`) are printed as the
+  `select` on `<` that defines them;
 * reassociation and fusion (§ 15.7.5): an implementation may reorder operations, as in
   `(a * b) / c` to `(a / c) * b`, and may fuse operations (such as `a * b + c` into one
   fused multiply-add) when the result is at least as accurate. The semantics evaluates the
@@ -692,7 +717,15 @@ def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
   | .trunc a => if a.hasVar then do pure (ops.trunc (← a.evalF32 env fenv)) else none
   | .u32Of _ => none
   | .bitcastF32 a => do ops.ofBits (← a.evalWord ops env fenv)
-  | .select _ _ _ _ _ => none
+  | .select .lt a b t f =>
+    if a.hasVar || b.hasVar then do
+      let x ← a.evalF32 env fenv
+      let y ← b.evalF32 env fenv
+      let vt ← t.evalF32 env fenv
+      let vf ← f.evalF32 env fenv
+      pure (if ops.lt x y then vt else vf)
+    else none
+  | .select .eq _ _ _ _ => none
 
 /-- The environments at the start of the body: each `u32` parameter bound, not assignable,
 to its argument (`.inl`), and each `f32` parameter to its argument (`.inr`). An argument of

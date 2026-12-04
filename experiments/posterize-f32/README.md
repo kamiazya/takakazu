@@ -11,36 +11,35 @@ m = max(x, 0)      -- 0 if x < 0, otherwise x
 c = min(m, 1)      -- 1 if 1 < m, otherwise m
 ```
 
-## Incubating here, not in the shared IR
+## The comparison and the choice, in the shared IR
 
-The `f32` IR of the evidentc library (`Evidentc.Ir.FExpr`) has no comparison. This experiment
-does not change the library: it defines, in its own modules, a sibling IR that extends it, and
-the comparison, the choice and their lowerings live only here. Under
-[`docs/placement-policy.md`](../../docs/placement-policy.md) the shared core (`evidentc-core`)
-admits by incubation only, so they would move into `Evidentc/` only through a separate pull
-request with an assessment and a maintainer's approval, never by this experiment.
+The comparison and the choice were incubated in this experiment as a sibling IR (its modules
+`Compare`, `Select`, `SelectRust` and `SelectWgsl`) and moved into the evidentc library: the
+`f32` comparison `Evidentc.Binary32.lt` and `Binary32Ops.lt`, the choice
+`Evidentc.Ir.FExpr.selectLt` with `FExpr.min`, `FExpr.max` and `FExpr.clamp`, the Rust `if` and
+the WGSL `select` on `f32` operands in the library's target semantics, the lowerings and their
+theorems (`Evidentc.Ir.F32Program.toRust?_eval`, `toWgsl?_eval`), and the cost kind `f32.lt`.
+This experiment now uses them, and keeps the posterize kernel, its checks and the negative
+controls (mutated lowerings of the library's `f32` expressions).
 
 | Module | What it holds |
 | --- | --- |
-| `PosterizeF32/Compare.lean` | `F32Cmp.lt`, IEEE 754 compareQuietLess on bit patterns, its theorems, and `CmpOps`: `Evidentc.Binary32Ops` with a comparison (`CmpOps.rne`). |
-| `PosterizeF32/Select.lean` | The sibling IR: `SExpr` (a leaf `Evidentc.Ir.FExpr`, or `selectLt a b t f`), `SProgram` (parameters, declarations, result; no `u32` statements), its semantics, `min`, `max` and `clamp` defined on `selectLt`, and the checker `SProgram.checked`. |
-| `PosterizeF32/SelectRust.lean`, `SelectWgsl.lean` | The lowerings: leaves by the library's `FExpr.toRust` and `FExpr.toWgsl`, `selectLt` to the library's Rust `if` and WGSL `select`, printed by the library's printers; the library's target semantics extended by the comparison (`RustSel`, `WgslSel`); the lowering theorems. |
+| `PosterizeF32/Kernel.lean` | The posterize program of the library's `f32` IR and its theorems. |
 | `PosterizeF32/Mutant.lean` | Mutated lowerings, the negative controls of check.sh. |
-| `PosterizeF32/Kernel.lean` | The posterize program and its theorems. |
 
 `max` and `min` are not primitives. They are the choice `selectLt a b t f` (`t` if `a < b`,
-otherwise `f`) on the one comparison `a < b`, which in `CmpOps.rne` is IEEE 754 compareQuietLess
-(`F32Cmp.lt`): false when an operand is a NaN, false on two zeros, and `-∞` below and `+∞` above
-every finite value. `SExpr.max a b` is `b` if `a < b` and `a` otherwise, and `SExpr.min a b` is
+otherwise `f`) on the one comparison `a < b`, which in `Binary32.rne` is IEEE 754
+compareQuietLess (`Evidentc.Binary32.lt`): false when an operand is a NaN, false on two zeros, and `-∞` below and `+∞` above
+every finite value. `FExpr.max a b` is `b` if `a < b` and `a` otherwise, and `FExpr.min a b` is
 `b` if `b < a` and `a` otherwise, the definitions of WGSL's `max` and `min` (§ 17.5.41, § 17.5.42
 of the WGSL specification, W3C Candidate Recommendation Draft, 28 November 2026). Both keep their
 first operand when the operands are unordered or equal, so a NaN `x` gives a NaN and `-0` gives
-`-0`. `SExpr.clamp x lo hi` is `min (max x lo) hi` unless `hi < lo` (`SExpr.clamp_eval_min_max`);
+`-0`. `FExpr.clamp x lo hi` is `min (max x lo) hi` unless `hi < lo` (`FExpr.clamp_eval_min_max`);
 unlike Rust's `f32::clamp`, which panics when `lo > hi` or when a bound is a NaN, it never panics.
 
-The checker refuses a comparison with no variable in either operand (`SExpr.checked`, run by the
-checked lowerings `SProgram.toRust?` and `SProgram.toWgsl?`): in Rust two literals would be
-compared as `f64`, and in WGSL as a const-expression in `AbstractFloat`. The extended target
+The checker refuses a comparison with no variable in either operand (`FExpr.checked`, run by the
+checked lowerings `F32Program.toRust?` and `F32Program.toWgsl?`): in Rust two literals would be
+compared as `f64`, and in WGSL as a const-expression in `AbstractFloat`. The library's target
 semantics give such a comparison no value, so the lowering theorems depend on the check.
 
 The lowerings print the comparison and the choice, never a built-in:
@@ -70,22 +69,36 @@ overflow or a NaN in the value that is not chosen can still make the result inde
 `select` does not guard against such a value. Posterize does not hit this: the values of each
 choice are `x`, `0`, `1` or `m`, which compute nothing.
 
+## Prior work
+
+Searched for an existing definition of the binary32 comparison to reuse, by the names
+`IEEE 754`, `compareQuiet`, `binary32` and `Float32` in the Lean sources of the toolchain
+(v4.19.0) and in Batteries and mathlib at the revisions that the experiments pin: Lean core's
+`Float32.lt` is `float32Spec.lt` of an opaque specification, decided by the compiled
+`Float32.decLt` (`@[extern]`), so the kernel cannot evaluate or reason about it; it is used here
+only as the oracle of the `#guard` tests of `Evidentc.Target.Binary32`. Batteries and mathlib have
+no file that matches. The comparison is therefore defined on bit patterns, on the order
+`Evidentc.Binary32.signedUnits` of the library, and the targets' specifications are cited
+where they are used (IEEE 754 § 5.11; WGSL § 8.9, § 15.7.2, § 17.3.3, § 17.5.10, § 17.5.41,
+§ 17.5.42; the Rust documentation of `PartialOrd for f32`).
+
 ## Claims
 
 The generator writes them to `lake exe generate manifest`; check.sh checks the tested ones
 against what it observes (`tested-claims.txt`).
 
-- **proven** `ir_value`: the program is checked, and its value in `CmpOps.rne` is
+- **proven** `ir_value`: the program is checked, and its value in `Binary32.rne` is
   `PosterizeF32.value` on every bit pattern (`PosterizeF32.program_eval`), with the values on
   the special values decided by the kernel (`PosterizeF32.value_examples`).
 - **proven** `comparison_semantics`: `<` on NaN, zeros and infinities and its transitivity
-  (`F32Cmp.lt_of_isNaN_left`, `lt_of_isNaN_right`, `lt_zero_zero`, `lt_inf_of_isFinite`,
-  `neg_inf_lt_of_isFinite`, `lt_trans`), the values of `min` and `max` (`SExpr.min_evalWith`,
-  `SExpr.max_evalWith`) and `clamp` as `min (max x lo) hi` (`SExpr.clamp_eval_min_max`).
+  (`Evidentc.Binary32.lt_of_isNaN_left`, `lt_of_isNaN_right`, `lt_zero_zero`,
+  `lt_inf_of_isFinite`, `neg_inf_lt_of_isFinite`, `lt_trans`), the values of `min` and `max`
+  (`Evidentc.Ir.FExpr.min_evalWith`, `FExpr.max_evalWith`) and `clamp` as `min (max x lo) hi`
+  (`FExpr.clamp_eval_min_max`); theorems of the evidentc library, whose axioms check.sh prints.
 - **proven** `rust_ast_denotes_program`, `wgsl_ast_denotes_program`: the Rust and WGSL ASTs
-  return the program's value over every interface with a comparison
+  return the program's value over every binary32 interface
   (`PosterizeF32.posterizeRust_evalF32`, `PosterizeF32.posterizeWgsl_evalF32`), in the library's
-  target semantics extended by one rule each (`RustSel.evalF32`, `WgslSel.evalF32`).
+  target semantics (`Evidentc.Rust.F32FnDef.evalF32`, `Evidentc.Wgsl.F32FnDef.evalF32`).
 - **assumed** `rust_f32_is_ieee_binary32`: Rust's `<` on `f32` is IEEE 754 compareQuietLess
   (from the documentation of `PartialOrd for f32`; not proven, and compared with the build
   machine's `Float32` `<` by `#guard` on 175,561 pairs only), and its `*` and `f32::trunc` are the
@@ -111,8 +124,9 @@ against what it observes (`tested-claims.txt`).
   with a NaN or `-0` catch it.
 - **unknown** `gpu_values`: the WGSL function is not run on a GPU.
 
-The static cost of the emitted function (`Evidentc.Cost`) is not reported: the library's cost
-model has no kind for an `f32` comparison and would count these as `u32.lt`.
+The static cost of the emitted function (`Evidentc.Cost`, `cost.json`, checked by check.sh) counts
+each comparison as `f32.lt` and each choice as `select`: 2 of each, 2 `f32.mul` and 1
+`f32.trunc`, in Rust and in WGSL.
 
 ## Running
 
