@@ -12,7 +12,7 @@
 # claim of the manifest names must be among them; code generation (rust, wesl, vectors,
 # manifest; `generate vectors` fails unless every result of every program equals the model);
 # the vectors against Python's int (check_vectors.py), and four vectors with a wrong result,
-# which must each fail it with exactly one mismatch; the static cost of the emitted functions
+# which must each fail it with exactly one mismatch, at the added line; the static cost of the emitted functions
 # against the committed cost.json (scripts/cost-check.py, with its negative control); rustc on
 # the emitted Rust and naga on the emitted WESL (through the shared checker); the requirement
 # checker (the proven claims met; evidence_reaches_lowering, which is not proven, unmet); the
@@ -93,7 +93,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 93 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 96 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/refined_values.rs
@@ -140,7 +140,9 @@ step "negative control: check_vectors.py rejects a boundary check erased, a miss
 # One more line of the vectors, each with a wrong result: index_checked accepting a = 65536;
 # index_boundary accepting m = 0; index_erased rejecting an input outside the contract; and
 # index_checked returning a * b + a = 15 where (3 * 4 + 3) mod 5 = 0. check_vectors.py must
-# exit with 1 and report exactly one mismatch.
+# exit with 1 and report exactly one mismatch, at the number of the added line, with the
+# arguments of that line.
+planted=$(($(wc -l < out/vectors.txt) + 1))
 controls=0
 while IFS= read -r line; do
   { cat out/vectors.txt; echo "$line"; } > out/vectors_control.txt
@@ -148,12 +150,15 @@ while IFS= read -r line; do
   python3 check_vectors.py out/vectors_control.txt > out/check_vectors_control.log 2>&1
   rc=$?
   set -e
-  if [ "$rc" -ne 1 ] || ! grep -qE "^Lean vectors compared with Python's int: [0-9]+, 1 mismatches\$" out/check_vectors_control.log; then
+  # `name a b m` of the added line, as check_vectors.py prints it: `name(a, b, m)`.
+  read -r cname ca cb cm _ <<<"$line"
+  if [ "$rc" -ne 1 ] || ! grep -qE "^Lean vectors compared with Python's int: [0-9]+, 1 mismatches\$" out/check_vectors_control.log \
+    || ! grep -qF "line $planted: $cname($ca, $cb, $cm): vector " out/check_vectors_control.log; then
     cat out/check_vectors_control.log >&2
-    echo "check_vectors.py did not report exactly one mismatch (exit code $rc): $line" >&2
+    echo "check_vectors.py did not report exactly one mismatch, at line $planted (exit code $rc): $line" >&2
     exit 1
   fi
-  echo "check_vectors.py: one mismatch (exit code 1), as expected: $line"
+  echo "check_vectors.py: one mismatch at line $planted (exit code 1), as expected: $line"
   controls=$((controls + 1))
 done <<'LINES'
 index_checked 65536 0 1 = 0 1

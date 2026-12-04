@@ -1,5 +1,6 @@
 import RefinedValues.U32
 import TwoSum.Bridge
+import TwoSum.Controls
 
 /-!
 # Refinements of binary32 values, and real against rounded positivity
@@ -61,8 +62,12 @@ Searched before defining: `Evidentc.Binary32` has `isFinite`, `isNaN`, `isZero`,
 `pos` has the condition of `Positive` (its package requires mathlib, so neither is reused);
 `experiments/two-sum` has the decoding of `add` and `sub` and the lemmas on negation
 (`TwoSum.add_eq`, `TwoSum.signedUnits_neg`, reused); `experiments/conversions` has the rounding
-of an integer number of units (`Conversions.roundMag_one`, reused). No model of flushing to zero
-was found as a function; `flush` is defined here.
+of an integer number of units (`Conversions.roundMag_one`, reused), and `TwoSum.ftz`
+(`TwoSum.Controls`), a rounding function (sign, numerator and denominator to a bit pattern) that
+is round to nearest even with a subnormal result replaced by the zero of that sign. `ftz` rounds
+a fraction and so cannot be applied to a bit pattern that is already a result, such as the value
+of `sub x y`; `flush` is the same condition as a function of a bit pattern, defined here, and
+`flush_ofRat` proves that `flush` after `ofRat` is `ftz`.
 -/
 
 namespace RefinedValues
@@ -383,6 +388,23 @@ theorem flush_loses_positivity :
       flush (sub 0x00C00000 0x00800000) = 0x00000000 ∧
       ¬ Positive (flush (sub 0x00C00000 0x00800000)) := by
   decide +kernel
+
+/-- **`flush` after round to nearest even is the flushing rounding of `experiments/two-sum`.** -/
+theorem flush_ofRat (neg : Bool) (p q : Nat) : flush (ofRat neg p q) = TwoSum.ftz neg p q := by
+  have hs : signBit (ofRat neg p q) = neg := (signed_facts neg (roundMag p q) (roundMag_le p q)).2.2
+  unfold flush TwoSum.ftz
+  rw [hs]
+
+/-- **A non-zero word converts to a finite `Positive` value**, whether or not the conversion
+rounds. -/
+theorem positive_ofU32 {n : BitVec 32} (h : NonZero n) :
+    Finite (ofU32 n) ∧ Positive (ofU32 n) := by
+  obtain ⟨hf, hs, hu⟩ := ofU32_positive h
+  refine ⟨hf, (positive_iff_signedUnits hf).2 ?_⟩
+  unfold signedUnits
+  rw [hs]
+  simp only [Bool.false_eq_true, if_false]
+  omega
 
 /-- A normal value is not flushed. -/
 theorem flush_of_isNormal {x : BitVec 32} (h : isNormal x = true) : flush x = x := by

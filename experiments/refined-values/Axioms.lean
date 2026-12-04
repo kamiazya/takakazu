@@ -53,6 +53,8 @@ import RefinedValues
 #print axioms RefinedValues.positive_sub_ofU32
 #print axioms RefinedValues.flush_loses_positivity
 #print axioms RefinedValues.flush_of_isNormal
+#print axioms RefinedValues.flush_ofRat
+#print axioms RefinedValues.positive_ofU32
 #print axioms TwoSum.add_eq
 #print axioms TwoSum.sub_eq
 #print axioms TwoSum.signedUnits_neg
@@ -66,6 +68,7 @@ import RefinedValues
 #print axioms RefinedValues.erase_nil_run
 #print axioms RefinedValues.erase_incomplete
 #print axioms RefinedValues.checkFree_run
+#print axioms RefinedValues.checkFree_ne_of_rejects
 #print axioms RefinedValues.boundary_check_needed
 #print axioms RefinedValues.no_checkFree_equal
 #print axioms RefinedValues.kernelValue_exact

@@ -24,7 +24,8 @@ name = "conversions"
 path = "../conversions"
 
 # TwoSum: the bit-level sum and difference of binary32 read as rounded integers, and the effect
-# of negation (experiments/two-sum; only TwoSum.Bridge and what it imports are used).
+# of negation (TwoSum.Bridge), and the rounding function that flushes subnormal results to zero
+# (TwoSum.Controls); experiments/two-sum.
 [[require]]
 name = "two-sum"
 path = "../two-sum"

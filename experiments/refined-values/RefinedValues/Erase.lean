@@ -30,10 +30,12 @@ exactly the inputs that `ss` rejects and otherwise ends in the same environment.
 * `Γ` = the contract: the erased program equals the checked one on every input **that
   satisfies the contract**, and the theorem says nothing about any other input.
 
-**The boundary check cannot be erased.** A program with no check accepts every input
-(`checkFree_run`), so it differs from a program that begins with a check on every input that
-violates the check (`boundary_check_needed`), and each property other than the trivial bound
-`2^32` is violated by some word (`Pred.violated`): no program without checks equals a program
+**A program without checks cannot replace a program that rejects.** A program with no check
+accepts every input (`checkFree_run`), so it differs from any program on every input that the
+program rejects, wherever in the program the failing check is (`checkFree_ne_of_rejects`). In
+particular it differs from a program that begins with a check on every input that violates the
+check (`boundary_check_needed`), and each property other than the trivial bound `2^32` is
+violated by some word (`Pred.violated`): no program without checks equals a program
 that validates its input (`no_checkFree_equal`). A check can be removed only where the evidence
 exists; at the place where unvalidated data enters, there is none.
 
@@ -324,7 +326,7 @@ theorem erase_incomplete :
   simp [run, Stmt.run, Pred.holds, Env.set, Op.apply]
   decide
 
-/-! ## The boundary check cannot be erased -/
+/-! ## A program without checks cannot replace a program that rejects -/
 
 /-- The program has no check. -/
 def checkFree : List Stmt → Bool
@@ -341,6 +343,15 @@ theorem checkFree_run {ss : List Stmt} (h : checkFree ss = true) (env : Env) :
     cases s with
     | check p x => cases h
     | op dst o a b => exact ih h _
+
+/-- **A program without checks differs from any program on every input that the program
+rejects**, wherever the failing check is. -/
+theorem checkFree_ne_of_rejects {ss' : List Stmt} (h : checkFree ss' = true) {ss : List Stmt}
+    {env : Env} (hr : run env ss = none) : run env ss' ≠ run env ss := by
+  have hs := checkFree_run h env
+  intro heq
+  rw [heq, hr] at hs
+  cases hs
 
 /-- **A program without checks differs from a program that begins with a check, on every input
 that violates the check.** -/

@@ -36,8 +36,9 @@ the operation in the range where the two agree, and a counterexample without it.
 * To a narrower integer: for a word below `2^k`, the checked narrowing of
   `experiments/conversions` succeeds and keeps the value (`narrow_of_below`).
 * To binary32: a word that is at most `2^24` converts exactly (`ofU32_exact_of_below`), and a
-  non-zero word converts to a finite positive value (`ofU32_positive`); both from
-  `Conversions.ofU32_spec`.
+  non-zero word converts to a finite value with a clear sign bit and a positive number of units
+  (`ofU32_positive`); both from `Conversions.ofU32_spec`. That such a value is `Positive` is
+  `positive_ofU32` of `RefinedValues.F32`, where `Positive` is defined.
 
 Searched before defining: `EvidentStd.StatePred.nonzero` (reused as the meaning of `NonZero`);
 `Evidentc.Ir.Expr.nonZero` and `Expr.below32` (properties of the syntax of an expression, not of
@@ -192,8 +193,8 @@ theorem ofU32_exact_of_below {n : BitVec 32} (h : Below (2 ^ 24 + 1) n) :
     signedUnits (ofU32 n) = ((n.toNat * 2 ^ 149 : Nat) : Int) :=
   (Conversions.ofU32_exact_iff n).2 (Conversions.fitsIn24_of_le n.toNat (by unfold Below at h; omega))
 
-/-- **A non-zero word converts to a finite, positive, non-zero binary32 value**, whether or not
-the conversion rounds. -/
+/-- **A non-zero word converts to a finite binary32 value with a clear sign bit and a positive
+number of units**, whether or not the conversion rounds. -/
 theorem ofU32_positive {n : BitVec 32} (h : NonZero n) :
     isFinite (ofU32 n) = true ∧ signBit (ofU32 n) = false ∧ 0 < units (ofU32 n) := by
   rw [nonZero_iff_toNat] at h
