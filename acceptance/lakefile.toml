@@ -1,0 +1,15 @@
+# The decision of the experiment acceptance policy (docs/experiment-acceptance-policy.md) as
+# Lean types, a total evaluator and proofs about it. It depends on Lean core only: it does not
+# require governance/ (the placement evaluator), evident-std, Evidentc or any experiment, so
+# that neither the placement evaluator's proofs nor any experiment depend on it, and it
+# depends on nothing that a change of class N or R can edit.
+name = "acceptance"
+defaultTargets = ["Acceptance", "accept"]
+
+[[lean_lib]]
+name = "Acceptance"
+
+# Reads one facts document (JSON) and writes the decision (JSON).
+[[lean_exe]]
+name = "accept"
+root = "Main"
