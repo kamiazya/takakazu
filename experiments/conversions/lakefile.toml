@@ -1,0 +1,24 @@
+# Conversions: exact, rounded, checked and bitcast conversions between fixed-width integers,
+# binary32 (the shared library's `Evidentc.Binary32`) and a fixed-point format, with Lean core
+# and evidentc only (no mathlib). The overflow policies of the integer conversions are those of
+# experiments/overflow-policy, which this package requires for its definitions only.
+name = "conversions"
+defaultTargets = ["Conversions", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# OverflowPolicy: the wrapping, saturating and checked policies of u32 and i32
+# (experiments/overflow-policy, Lean core and evidentc only).
+[[require]]
+name = "overflow-policy"
+path = "../overflow-policy"
+
+[[lean_lib]]
+name = "Conversions"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

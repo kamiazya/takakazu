@@ -1,0 +1,4 @@
+{
+  "lake-dependencies": ["overflow-policy"],
+  "tools": ["naga-cli", "rust-toolchain"]
+}

@@ -63,6 +63,9 @@ float-float = []
 # Builds the binary fixed_point (src/bin/fixed_point.rs), which compiles in the Rust functions
 # that experiments/fixed-point generates into its out/ directory; run-fixed-point.sh runs it.
 fixed-point = []
+# Builds the binary conversions (src/bin/conversions.rs), which compiles in the hand-written Rust
+# prototype of experiments/conversions (prototype/conversions.rs); run-conversions.sh runs it.
+conversions = []
 
 [[bin]]
 name = "rayleigh"
@@ -123,3 +126,7 @@ required-features = ["float-float"]
 [[bin]]
 name = "fixed_point"
 required-features = ["fixed-point"]
+
+[[bin]]
+name = "conversions"
+required-features = ["conversions"]
