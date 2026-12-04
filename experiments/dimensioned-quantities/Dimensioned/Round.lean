@@ -19,7 +19,7 @@ no error when `q` divides `n * p` (in particular `q = 1`, a conversion to a fine
 
 Scope. The statements above are about unbounded integers. In a 32-bit word the product
 `n * p` wraps: `convU32_floor` shows that `(n * p) / q` computed on `u32` words is the floor
-conversion whenever `n * p < 2^32`, and `convU32_overflow` gives a magnitude outside that scope
+conversion whenever `0 < q` and `n * p < 2^32`, and `convU32_overflow` gives a magnitude outside that scope
 where the word computation returns another value. Rounding is not invertible
 (`round_trip_loses`). Nothing here is about binary32: the error of a conversion performed in
 `f32` is not proven in this experiment.
@@ -75,8 +75,10 @@ theorem round_trip_loses :
     convRound .nearestEven (convRound .nearestEven 1499 1 1000) 1000 1 = 1000 := by decide
 
 /-- **Scope of the word computation**: on `u32` words, `(n * p) / q` is the floor conversion
-when the product does not wrap. -/
-theorem convU32_floor (n p q : Nat) (hq32 : q < 2 ^ 32) (h : n * p < 2 ^ 32) :
+when the product does not wrap, for a divisor `0 < q`. (The proof does not use `0 < q`: Lean's
+`x / 0 = 0` makes the equation hold for `q = 0` too, where a `u32` division in Rust panics, so
+that case is left out of the statement.) -/
+theorem convU32_floor (n p q : Nat) (_hq : 0 < q) (hq32 : q < 2 ^ 32) (h : n * p < 2 ^ 32) :
     ((BitVec.ofNat 32 n * BitVec.ofNat 32 p) / BitVec.ofNat 32 q).toNat =
       (convRound .floor n p q).toNat := by
   have hmul : (BitVec.ofNat 32 n * BitVec.ofNat 32 p).toNat = n * p := by

@@ -93,7 +93,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 92 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 93 <<<"$axioms"
 
 step "negative controls of the types: a length plus a time, and a point plus a point, do not elaborate"
 python3 "$tc" set "$rec" lean "$( (ulimit -v "$mem_kib" && lake env lean --version) | sed -n 's/^Lean (version \([0-9.]*\),.*/\1/p')"

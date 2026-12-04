@@ -387,6 +387,17 @@ theorem Model.erase_sound (m : Model) (u : MUnit) (h : m.check = .ok u) (xs : Li
         exact hev
   · cases h
 
+/-- **The erased program returns a `Quantity.mag`**: the statement of `Model.erase_sound` with
+the typed quantity. If the checker accepts the model with the unit `u`, there is a quantity `q`
+of the dimension of `u` whose magnitude in the coherent unit is what the model denotes, and the
+erased program returns the magnitude of `q` in `u`. -/
+theorem Model.erase_sound_mag (m : Model) (u : MUnit) (h : m.check = .ok u) (xs : List Q)
+    (hl : xs.length = m.params.length) :
+    ∃ q : Quantity u.dim, m.den MUnit.scale xs = some q.val ∧
+      m.toIr.evalWith exactOps (xs.map Sum.inr) = some (q.mag u rfl) := by
+  obtain ⟨v, hv, he⟩ := m.erase_sound u h xs hl
+  exact ⟨⟨v⟩, hv, he⟩
+
 /-! ## The target functions -/
 
 /-- The Rust function lowered from the model's program (after the exact rewrite of the shared

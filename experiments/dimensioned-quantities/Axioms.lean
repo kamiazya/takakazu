@@ -59,6 +59,7 @@ import FixedPoint.Round
 #print axioms Dimensioned.Expr.erase_arith
 #print axioms Dimensioned.Expr.erase_sound
 #print axioms Dimensioned.Model.erase_sound
+#print axioms Dimensioned.Model.erase_sound_mag
 #print axioms Dimensioned.Model.rust_sound
 #print axioms Dimensioned.Model.wgsl_sound
 #print axioms Evidentc.Ir.F32Program.rewrite_toRust?_eval

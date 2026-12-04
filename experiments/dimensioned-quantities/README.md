@@ -1,6 +1,6 @@
 # dimensioned-quantities
 
-Quantities that carry their dimension, units with exact rational scales, and a checker of expressions with units that rejects an addition of incompatible operands and a conversion with a wrong factor. An accepted model is erased to an `f32` program of the shared IR, which has no units, and emitted as Rust and WESL through the shared checked lowerings; the units go to the manifest and to a comment. The candidate is the model of [`experiments/derive-rayleigh`](../derive-rayleigh/), whose units are prose there.
+Quantities that carry their dimension, units with exact rational scales, and a checker of expressions with units that rejects an addition of incompatible operands and a conversion with a wrong factor. An accepted model is erased to an `f32` program of the shared IR, which has no units, and emitted as Rust and WESL through the shared checked lowerings; the units go to the manifest and to a comment. The candidate is the formula of the model of [`experiments/derive-rayleigh`](../derive-rayleigh/), `β = k / λ⁴`, written again by hand with units; there the units are prose. It is not that experiment's model, and the two are not proven to emit the same code.
 
 The experiment depends on Lean core, the shared evidentc library and one module of [`experiments/fixed-point`](../fixed-point/) (`FixedPoint.Round`, the rounded integer quotient). It does not use mathlib.
 
@@ -14,7 +14,7 @@ The experiment depends on Lean core, the shared evidentc library and one module 
 
 **Scale conversion.** `convert u v x = x * scale(u) / scale(v)` is the magnitude in `v` of `x` units `u` (`mag_of_eq_convert`). It is exact, composes (`convert_trans`) and inverts (`convert_convert`).
 
-**Numerical error, and its scope.** Code holds magnitudes in a finite representation. `Dimensioned/Round.lean` covers one, integer magnitudes: for units whose ratio of scales is `p / q`, `convRound mode n p q` is `n * p / q` rounded by a mode of `FixedPoint.divRound`, and `convRound_spec` states its distance from the exact converted magnitude: at most half a unit of the target for nearest-even, at most one unit for floor and toward zero. That statement is about unbounded integers. `convU32_floor` gives the scope in which the `u32` computation `(n * p) / q` is the floor conversion (`n * p < 2^32`), and `convU32_overflow` an input outside it where it is not. The error of a conversion performed in binary32 is not proven.
+**Numerical error, and its scope.** Code holds magnitudes in a finite representation. `Dimensioned/Round.lean` covers one, integer magnitudes: for units whose ratio of scales is `p / q`, `convRound mode n p q` is `n * p / q` rounded by a mode of `FixedPoint.divRound`, and `convRound_spec` states its distance from the exact converted magnitude: at most half a unit of the target for nearest-even, at most one unit for floor and toward zero. That statement is about unbounded integers. `convU32_floor` gives the scope in which the `u32` computation `(n * p) / q` is the floor conversion (`0 < q` and `n * p < 2^32`), and `convU32_overflow` an input outside it where it is not. The error of a conversion performed in binary32 is not proven.
 
 **The checker.** `Expr` has variables, literals with a unit, `+`, `-`, `*`, `/` and an explicit conversion `conv a u p q`: "`a` in the unit `u`, which is the magnitude of `a` times `p / q`". `Expr.check` returns the unit of an expression or the reason for rejecting it. A sum needs two operands of one unit: different dimensions are a `dimMismatch`, one dimension and different scales a `unitMismatch`, and no conversion is inserted. A conversion needs a target of the operand's dimension and a written factor that is the ratio of the scales (`wrongFactor` otherwise). A model (`Model`) is a list of parameters with units, declarations, and a result with its declared unit.
 
@@ -80,7 +80,7 @@ wrong-factor: rejected by the unit checker: wrong factor: the factor of a conver
 
 ## Theorems
 
-`lake env lean Axioms.lean` lists 92 names (two of them from other packages, `FixedPoint.divRound_err`, `FixedPoint.divRound_exact`, and two from the shared library). Each depends on axioms among `propext`, `Classical.choice` and `Quot.sound` only; no proof uses `native_decide`.
+`lake env lean Axioms.lean` lists 93 names (two of them from other packages, `FixedPoint.divRound_err`, `FixedPoint.divRound_exact`, and two from the shared library). Each depends on axioms among `propext`, `Classical.choice` and `Quot.sound` only; no proof uses `native_decide`.
 
 | Theorem | Statement |
 |---|---|
@@ -90,12 +90,13 @@ wrong-factor: rejected by the unit checker: wrong factor: the factor of a conver
 | `convert_int` | if `scale(u) * q = scale(v) * p` with `q ≠ 0`, then `convert u v n = n * p / q` for an integer `n` |
 | `convRound_spec` | under the same hypothesis with `0 < q`: there is an integer `r` with `2 * |r| ≤ h * q` and `convRound mode n p q + r / q = convert u v n`, `h = 1` for nearest-even and `2` for floor and toward zero |
 | `convRound_exact`, `round_trip_loses` | no error when `q` divides `n * p`; 1499 nm to the nearest µm and back is 1000 nm |
-| `convU32_floor`, `convU32_overflow` | for `q < 2^32` and `n * p < 2^32` the `u32` computation `(n * p) / q` is `convRound floor n p q`; for 5000000 µm to nm it is not |
+| `convU32_floor`, `convU32_overflow` | for `0 < q < 2^32` and `n * p < 2^32` the `u32` computation `(n * p) / q` is `convRound floor n p q`; for 5000000 µm to nm it is not |
 | `check_add_iff`, `check_sub_iff` | `(a + b).check Γ = ok u ↔ a.check Γ = ok u ∧ b.check Γ = ok u`, and the same for `-` |
 | `check_add_dimMismatch`, `check_add_unitMismatch` | a sum of accepted operands of different dimensions is a `dimMismatch`; of one dimension and different scales a `unitMismatch` |
 | `conv_ok`, `conv_check`, `conv_wrongFactor` | `conv a u p q` is accepted, with `u`, exactly when `a` is accepted with a unit of the dimension of `u`, `p, q ≠ 0` and `scale(a) * q = scale(u) * p`; with `p, q ≠ 0` of another ratio it is a `wrongFactor` |
 | `Model.den_gauge` | if `m.check = ok u`, then for every `Gauge` `G` and every list of inputs, `m.den` under the changed base is `G (dim u)` times `m.den` under the original one |
 | `Model.erase_sound` | if `m.check = ok u` and `xs` has one magnitude per parameter, then `m.den xs = some v` and `m.toIr.evalWith exactOps xs = some (v / scale(u))` |
+| `Model.erase_sound_mag` | the same with the typed quantity: there is `q : Quantity (dim u)` with `m.den xs = some q.val` and `m.toIr.evalWith exactOps xs = some (q.mag u rfl)` |
 | `Model.rust_sound`, `Model.wgsl_sound` | the same for the function lowered from `m.toIr.rewrite.1` by `toRust?`, `toWgsl?` |
 | `rayleigh_check`, `rayleigh_toIr`, `rayleigh_den`, `rayleighRust_sound`, `rayleighWgsl_sound` | the candidate is accepted with `1/km`; its erased program; the quantity it denotes; the two statements above for the emitted functions |
 | `AffineUnit.convert_trans`, `convert_convert`, `convert_sub` | affine conversions compose and invert; `convert u v x - convert u v y` is the linear conversion of `x - y` |

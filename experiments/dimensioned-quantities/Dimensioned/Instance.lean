@@ -122,10 +122,12 @@ def missingConversion : Model :=
     resultUnit := Units.perKm }
 
 /-- The checker rejects it: the result has the dimension of `1/km` and another scale. And the
-rejection matters: on 1000 nm its erased program does not return the magnitude in `1/km` of the
-quantity the model denotes. -/
+rejection matters: on 1000 nm its erased program returns `0.00124062 / 1000⁴ = 124062 / 10²⁰`,
+which is not the magnitude in `1/km` of the quantity the model denotes. -/
 theorem missingConversion_rejected :
     missingConversion.check = .error .unitMismatch ∧
+      missingConversion.toIr.evalWith exactOps [Sum.inr 1000] =
+        some (Q.ofNat 124062 / Q.ofNat (10 ^ 20)) ∧
       missingConversion.toIr.evalWith exactOps [Sum.inr 1000] ≠
         (missingConversion.den MUnit.scale [1000]).map (· / Units.perKm.scale) := by decide
 
