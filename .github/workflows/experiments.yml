@@ -68,6 +68,10 @@ jobs:
           cat "$RUNNER_TEMP/matrix"
           cat "$RUNNER_TEMP/matrix" >> "$GITHUB_OUTPUT"
 
+      # The script's own cases, and that it reads the pinned versions from this file.
+      - name: Self-test of the tested-claims script
+        run: python3 -I scripts/tested-claims.py self-test
+
   check:
     name: check (${{ matrix.experiment }})
     needs: discover
@@ -115,6 +119,7 @@ jobs:
         run: |
           if [ ! -x "$HOME/.elan/bin/elan" ]; then
             curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  $RUNNER_TEMP/elan-init.sh" | sha256sum -c -
             sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -256,6 +261,7 @@ jobs:
         run: |
           if [ ! -x "$HOME/.elan/bin/elan" ]; then
             curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  $RUNNER_TEMP/elan-init.sh" | sha256sum -c -
             sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
