@@ -1,0 +1,453 @@
+#!/usr/bin/env python3
+"""Create the files that every new experiment starts with.
+
+Usage: new-experiment.py NAME [--destination D]... [--scope TEXT] [--root REPO_ROOT]
+       new-experiment.py self-test [--root REPO_ROOT]
+
+NAME is the directory name: lowercase letters, digits and hyphens. The script writes
+`experiments/NAME/` and nothing else, unless `--destination` is given:
+
+  lean-toolchain      a copy of the root file
+  lakefile.toml       the package NAME (named as the directory), which requires the shared
+                      evidentc library by path, with the library <CamelName>
+  lake-manifest.json  the manifest that Lake writes for that lakefile
+  <CamelName>.lean    one theorem to replace
+  Axioms.lean         `#print axioms` for that theorem
+  check.sh            the blocks that the experiments share: the frame (arguments, PATH, the
+                      trap that names the failed step), the builds of evident-std and of the
+                      shared library on their own, the build of the package, the search for
+                      native_decide and the shared check of axiom reports, every Lean process
+                      under a bound of 4 GiB of virtual memory
+  ci.json             `{"tools": []}`: the check runs Lean and Python only
+  README.md           the headings to fill in
+
+It leaves out what differs between experiments: a generator (Main.lean), vectors, tested
+claims (tested-claims.txt), a cost (cost.json), mutants. Copy those from an experiment
+that has them; `python3 -I scripts/lint-experiments.py --strict .` then reports what the
+copy lacks or contradicts.
+
+  --destination D  Also add the unit `NAME/package` to governance/units.json, to be assessed
+                   for the destination D (docs/placement-policy.md lists them; a destination
+                   here is a proposal, not a decision). May be given more than once. Without
+                   it the script prints the entry to add; `experiments/placement-policy/
+                   check.sh` fails while an experiment with a check.sh has no unit.
+  --scope TEXT     The `scope` of that unit: one sentence on what the package holds. Required
+                   with --destination.
+  --root REPO_ROOT The repository to write to. Default: the repository of this script.
+
+Exit codes: 0 when the files were written; 1 when nothing was written because NAME is not a
+valid name, `experiments/NAME` exists, the repository has no `lean-toolchain`, or
+governance/units.json cannot be extended without changing its other lines; 2 for wrong usage.
+
+`self-test` copies the experiments of the repository (the files git would track, not build
+output) and its governance/units.json to a temporary directory, creates an experiment there,
+and fails unless: the lint (scripts/lint-experiments.py) reports no finding of any code for
+the new experiment and no finding that it did not report before; scripts/experiments-matrix.py
+accepts its ci.json; the count that check.sh passes to the shared check equals the number of
+`#print axioms` lines; check.sh is valid bash; the unit is added and every other line of
+units.json is unchanged; and an invalid name, an existing directory and a missing scope are
+each refused, writing nothing. It runs no Lean: that the package builds and that its
+check.sh passes is checked by running that check.sh.
+"""
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+# The bound of virtual memory of every Lean process, in KiB (4 GiB), as in the experiments
+# that do not use mathlib.
+MEM_KIB = 4194304
+
+CHECK_SH = r"""#!/usr/bin/env bash
+# Run the checks of the @NAME@ experiment.
+# Exit code 0 means every check passed. On the first failure, print which check failed
+# and exit with a nonzero code.
+#
+# Steps: evident-std and the shared evidentc library each on its own; the proofs (Lean core
+# and evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory); no
+# native_decide; and the axioms of the theorems (none may trust Lean.ofReduceBool).
+#
+# Usage: bash experiments/@NAME@/check.sh
+set -euo pipefail
+
+case "${1:-}" in
+  "") ;;
+  *) echo "usage: check.sh" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+if [ -d "$HOME/.elan/bin" ]; then
+  export PATH="$HOME/.elan/bin:$PATH"
+fi
+# Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
+# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
+# the reservation within the bound without limiting the threads.
+export MALLOC_ARENA_MAX=2
+
+current=""
+on_exit() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL: ${current:-setup} (exit code $status)" >&2
+  fi
+}
+trap on_exit EXIT
+
+step() {
+  current="$1"
+  echo "==> $1"
+}
+
+for tool in lake python3; do
+  command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
+done
+
+mkdir -p out
+
+step "lake build of evident-std alone (std/, Lean core only)"
+(cd ../../std && lake build)
+
+# The memory bound of every Lean process (ulimit -v, in KiB).
+mem_kib=@MEM_KIB@
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
+(cd ../.. && ulimit -v "$mem_kib" && lake build)
+
+step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
+(ulimit -v "$mem_kib" && lake build)
+
+step "no native_decide in the sources"
+if grep -rn "native_decide" @CAMEL@.lean; then
+  echo "native_decide is not allowed (the kernel must decide concrete statements)" >&2
+  exit 1
+fi
+
+step "axioms of the theorems"
+axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+echo "$axioms"
+# --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
+# compiler (Lean.ofReduceBool).
+python3 -I ../../scripts/check-axioms.py check --count 1 <<<"$axioms"
+
+current=""
+echo "All @NAME@ checks passed."
+"""
+
+LAKEFILE = """# @CAMEL@: say here what the package holds and what it depends on.
+name = "@NAME@"
+defaultTargets = ["@CAMEL@"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "@CAMEL@"
+"""
+
+# What Lake v4.19.0 writes for the lakefile above (a package name with a hyphen is quoted).
+MANIFEST = """{"version": "1.1.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"type": "path",
+   "scope": "",
+   "name": "evidentc",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "./../..",
+   "configFile": "lakefile.toml"},
+  {"type": "path",
+   "scope": "",
+   "name": "«evident-std»",
+   "manifestFile": "lake-manifest.json",
+   "inherited": true,
+   "dir": "./../.././std",
+   "configFile": "lakefile.toml"}],
+ "name": "@LAKE_NAME@",
+ "lakeDir": ".lake"}
+"""
+
+LIBRARY = """/-! Replace this theorem with the model and its theorems. List every theorem that a claim
+names in Axioms.lean, one `#print axioms` line each, and keep `--count` in check.sh equal
+to the number of those lines. -/
+
+namespace @CAMEL@
+
+theorem replace_me : (1 : Nat) + 1 = 2 := rfl
+
+end @CAMEL@
+"""
+
+AXIOMS = """import @CAMEL@
+
+#print axioms @CAMEL@.replace_me
+"""
+
+README = """# @NAME@
+
+State the question of the experiment and what it shows.
+
+## Claims
+
+Each claim with its status: proven (with the theorem name), tested (with the tools, their
+versions, the platform and the numbers of inputs), assumed, unknown or refuted.
+
+## Running
+
+```sh
+bash experiments/@NAME@/check.sh
+```
+"""
+
+FILES = (("check.sh", CHECK_SH), ("lakefile.toml", LAKEFILE), ("lake-manifest.json", MANIFEST),
+         ("@CAMEL@.lean", LIBRARY), ("Axioms.lean", AXIOMS), ("README.md", README))
+
+
+class Refused(Exception):
+    """Nothing was written."""
+
+
+def camel(name):
+    return "".join(part.capitalize() for part in name.split("-"))
+
+
+def unit_entry(name, destinations, scope):
+    return {"unit": f"{name}/package", "experiment": name,
+            "destinations": list(destinations), "scope": scope}
+
+
+def add_unit(path, entry):
+    """The text of units.json with `entry` appended, every other line unchanged."""
+    try:
+        text = path.read_text(encoding="utf-8")
+        data = json.loads(text)
+        units = data["units"]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise Refused(f"{path}: cannot be read as units.json: {error}") from None
+    if json.dumps(data, indent=1) + "\n" != text:
+        raise Refused(f"{path}: not in the layout this script writes (json.dumps, indent 1), so "
+                      "appending would change other lines; add the unit by hand")
+    if any(isinstance(u, dict) and u.get("unit") == entry["unit"] for u in units):
+        raise Refused(f"{path}: the unit {entry['unit']} exists")
+    units.append(entry)
+    return json.dumps(data, indent=1) + "\n"
+
+
+def create(root, name, destinations=(), scope=None):
+    """Write experiments/NAME under `root`; return the lines to print."""
+    root = Path(root)
+    if not NAME.fullmatch(name):
+        raise Refused(f"{name!r} is not a name of lowercase letters, digits and single hyphens")
+    if not camel(name)[0].isalpha():
+        raise Refused(f"{name!r} starts with a digit, so it gives no Lean module name")
+    target = root / "experiments" / name
+    if target.exists():
+        raise Refused(f"{target} exists")
+    toolchain = root / "lean-toolchain"
+    if not toolchain.is_file():
+        raise Refused(f"{toolchain}: no such file (is {root} the repository root?)")
+    if destinations and not scope:
+        raise Refused("--destination needs --scope: one sentence on what the package holds")
+    if scope and not destinations:
+        raise Refused("--scope needs --destination")
+    units_path = root / "governance" / "units.json"
+    units_text = None
+    if destinations:
+        units_text = add_unit(units_path, unit_entry(name, destinations, scope))
+
+    values = {"@NAME@": name, "@CAMEL@": camel(name), "@MEM_KIB@": str(MEM_KIB),
+              "@LAKE_NAME@": f"«{name}»" if "-" in name else name}
+
+    def fill(text):
+        for key, value in values.items():
+            text = text.replace(key, value)
+        return text
+
+    target.mkdir(parents=True)
+    shutil.copyfile(toolchain, target / "lean-toolchain")
+    for file, text in FILES:
+        (target / fill(file)).write_text(fill(text), encoding="utf-8")
+    (target / "ci.json").write_text('{\n  "tools": []\n}\n', encoding="utf-8")
+    (target / "check.sh").chmod(0o755)
+    lines = [f"created experiments/{name}/: " + ", ".join(sorted(p.name for p in target.iterdir()))]
+    if units_text is not None:
+        units_path.write_text(units_text, encoding="utf-8")
+        lines.append(f"added the unit {name}/package to governance/units.json")
+    else:
+        entry = json.dumps(unit_entry(name, ["<destination>"], "<one sentence>"))
+        lines.append(f'add a unit to "units" of governance/units.json, or '
+                     f"experiments/placement-policy/check.sh fails: {entry}")
+    lines += ["next:",
+              f"  bash experiments/{name}/check.sh",
+              "  python3 -I scripts/lint-experiments.py --strict . "
+              f"| grep -E '^[EWX]-[a-z0-9-]+ {name}:'   # no line: nothing differs from the others",
+              "  python3 -I scripts/experiments-matrix.py . > /dev/null",
+              f"  git add experiments/{name} governance/units.json",
+              "  bash experiments/placement-policy/check.sh   # the unit, the lakefile, the lint; "
+              "it reads a new experiment only once git tracks it"]
+    return lines
+
+
+def tracked_copy(root, repo):
+    """Copy to `repo` what the lint and the matrix read of `root`: the experiments without
+    build output, the root toolchain and governance/units.json."""
+    shutil.copytree(root / "experiments", repo / "experiments",
+                    ignore=shutil.ignore_patterns(".lake", "out", "target"))
+    shutil.copyfile(root / "lean-toolchain", repo / "lean-toolchain")
+    (repo / "governance").mkdir()
+    shutil.copyfile(root / "governance" / "units.json", repo / "governance" / "units.json")
+
+
+def findings(scripts, repo):
+    """The finding lines of the lint on `repo`, as a set."""
+    p = subprocess.run([sys.executable, "-I", str(scripts / "lint-experiments.py"), str(repo)],
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError(f"lint-experiments.py exited {p.returncode}: {p.stderr.strip()}")
+    return {line for line in p.stdout.splitlines() if re.match(r"[EWX]-[a-z0-9-]+ ", line)}
+
+
+def self_test(root):
+    root = Path(root)
+    scripts = Path(__file__).resolve().parent
+    failures, refusals = [], []
+    name, lib = "zz-scaffold-test", "ZzScaffoldTest"
+
+    def expect_refused(what, repo, *args, **kwargs):
+        refusals.append(what)
+        before = sorted(str(p) for p in repo.rglob("*"))
+        units = (repo / "governance" / "units.json").read_bytes()
+        try:
+            create(repo, *args, **kwargs)
+            failures.append(f"{what}: not refused")
+        except Refused:
+            pass
+        if (sorted(str(p) for p in repo.rglob("*")) != before
+                or (repo / "governance" / "units.json").read_bytes() != units):
+            failures.append(f"{what}: refused, but something was written")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp) / "repo"
+        repo.mkdir()
+        tracked_copy(root, repo)
+        before = findings(scripts, repo)
+        units_before = (repo / "governance" / "units.json").read_text(encoding="utf-8")
+
+        expect_refused("a name with an uppercase letter", repo, "Bad-Name")
+        expect_refused("a name with two hyphens in a row", repo, "bad--name")
+        expect_refused("a name that starts with a digit", repo, "2d-grid")
+        expect_refused("a destination without a scope", repo, name, ["model-kernel"])
+        expect_refused("a scope without a destination", repo, name, scope="a scope")
+        existing = sorted(p.parent.name for p in (repo / "experiments").glob("*/check.sh"))[0]
+        expect_refused("an existing experiment", repo, existing)
+
+        create(repo, name, ["model-kernel", "retain"], "a scope")
+        d = repo / "experiments" / name
+        want = {"Axioms.lean", "README.md", f"{lib}.lean", "check.sh", "ci.json",
+                "lake-manifest.json", "lakefile.toml", "lean-toolchain"}
+        if {p.name for p in d.iterdir()} != want:
+            failures.append(f"files: {sorted(p.name for p in d.iterdir())}, expected {sorted(want)}")
+        leftover = [p.name for p in d.iterdir() if "@" in p.read_text(encoding="utf-8")]
+        if leftover:
+            failures.append(f"a placeholder is left in {leftover}")
+        if (d / "lean-toolchain").read_bytes() != (root / "lean-toolchain").read_bytes():
+            failures.append("lean-toolchain differs from the root file")
+
+        # The lint: nothing about the new experiment, and nothing new about the others.
+        after = findings(scripts, repo)
+        if after != before:
+            failures.append(f"the lint reports after the creation: {sorted(after - before)}; "
+                            f"no longer: {sorted(before - after)}")
+        if any(re.match(rf"\S+ {name}:", line) for line in after):
+            failures.append("the lint reports the new experiment")
+        table = subprocess.run([sys.executable, "-I", str(scripts / "lint-experiments.py"), str(repo)],
+                               capture_output=True, text=True).stdout
+        row = next((line for line in table.splitlines() if line.startswith(name + " ")), "")
+        if not re.search(r"\s2/2\s+4G\s+base$", row):
+            failures.append("the row of the lint's table does not end with 2/2 (both Lean runs "
+                            f"of the package under the bound), 4G, base: {row!r}")
+
+        # The count of the shared check equals the number of `#print axioms` lines.
+        check = (d / "check.sh").read_text(encoding="utf-8")
+        counts = re.findall(r"check-axioms\.py check --count (\d+)", check)
+        printed = re.findall(r"^#print axioms \S+$", (d / "Axioms.lean").read_text(encoding="utf-8"), re.M)
+        if counts != [str(len(printed))] or not printed:
+            failures.append(f"check.sh counts {counts}, Axioms.lean prints {len(printed)}")
+        p = subprocess.run(["bash", "-n", str(d / "check.sh")], capture_output=True, text=True)
+        if p.returncode != 0:
+            failures.append(f"check.sh is not valid bash: {p.stderr.strip()}")
+        p = subprocess.run(["bash", str(d / "check.sh"), "--unknown"], capture_output=True, text=True)
+        if p.returncode != 2:
+            failures.append(f"check.sh with an argument exited {p.returncode}, expected 2")
+
+        # ci.json and the name, through the script that CI runs.
+        p = subprocess.run([sys.executable, "-I", str(scripts / "experiments-matrix.py"), str(repo)],
+                           capture_output=True, text=True)
+        if p.returncode != 0 or f'"{name}"' not in p.stdout:
+            failures.append(f"experiments-matrix.py: exit code {p.returncode}: {p.stderr.strip()}")
+
+        # units.json: the unit at the end, every other line unchanged.
+        units_after = (repo / "governance" / "units.json").read_text(encoding="utf-8")
+        added = json.loads(units_after)["units"]
+        if added[:-1] != json.loads(units_before)["units"] or added[-1] != unit_entry(
+                name, ["model-kernel", "retain"], "a scope"):
+            failures.append("units.json: the unit is not appended to the unchanged list")
+        old, new = units_before.splitlines(), units_after.splitlines()
+        if not (len(new) > len(old) and new[:len(old) - 3] == old[:-3] and new[-2:] == old[-2:]):
+            failures.append("units.json: lines other than those of the new unit changed")
+
+        # Without a destination: units.json is untouched and the entry is printed.
+        lines = create(repo, "zz-second")
+        if (repo / "governance" / "units.json").read_text(encoding="utf-8") != units_after:
+            failures.append("units.json changed without --destination")
+        if not any('"unit": "zz-second/package"' in line for line in lines):
+            failures.append("the entry to add is not printed")
+        if any(re.match(r"\S+ zz-second:", line) for line in findings(scripts, repo)):
+            failures.append("the lint reports the experiment created without a destination")
+
+        # The unit of a directory that is gone is not added a second time.
+        shutil.rmtree(d)
+        expect_refused("a unit that exists", repo, name, ["retain"], "a scope")
+
+        # units.json in another layout is not rewritten.
+        (repo / "governance" / "units.json").write_text(
+            json.dumps(json.loads(units_after), indent=2) + "\n", encoding="utf-8")
+        expect_refused("units.json in another layout", repo, "zz-third", ["retain"], "a scope")
+
+    for failure in failures:
+        print(f"self-test: {failure}", file=sys.stderr)
+    if failures:
+        return 1
+    print("new-experiment.py self-test passed: the created experiment is clean for the lint and "
+          f"the matrix; {len(refusals)} refusals wrote nothing")
+    return 0
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="new-experiment.py", allow_abbrev=False)
+    parser.add_argument("name", help="the directory name, or self-test")
+    parser.add_argument("--destination", action="append", default=[])
+    parser.add_argument("--scope")
+    parser.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
+    args = parser.parse_args(argv)
+    if args.name == "self-test":
+        if args.destination or args.scope:
+            parser.error("self-test takes --root only")
+        return self_test(args.root)
+    try:
+        lines = create(args.root, args.name, args.destination, args.scope)
+    except Refused as refused:
+        print(f"new-experiment.py: {refused}", file=sys.stderr)
+        return 1
+    print("\n".join(lines))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
