@@ -18,3 +18,6 @@ gpu_values	{gpu.scalar-params.total.mismatched} mismatched values on the {gpu.sc
 gpu_values	the other {gpu.scalar-params.total.other} pairs
 gpu_values	all {gpu.scalar-params.total.identical_other} gave bit-identical results
 gpu_values	swap differs on {gpu.mutant.swap.total.mismatched} and as_element on {gpu.mutant.as_element.total.mismatched} compared values
+u32_parameter_compiled	with rustc {rustc} on {host}
+u32_parameter_compiled	on {check_gather.py.count} vectors ({check_gather.py.ks} values of k
+u32_parameter_compiled	the compiled Rust has their bits on {gather_cpu.rs.count} of

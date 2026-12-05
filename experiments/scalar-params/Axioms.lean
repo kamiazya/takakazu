@@ -20,3 +20,7 @@ import ScalarParams
 #print axioms ScalarParams.Wave.waveWgsl_runWith
 #print axioms ScalarParams.Wave.waveWgsl_noConstArith
 #print axioms ScalarParams.swap_checked
+#print axioms ScalarParams.Gather.program_checked
+#print axioms ScalarParams.Gather.gatherRust_runWith
+#print axioms ScalarParams.Gather.gatherWgsl_runWith
+#print axioms ScalarParams.Gather.gatherWgsl_noConstArith

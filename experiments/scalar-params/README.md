@@ -1,6 +1,6 @@
 # scalar-params
 
-Can an `f32` indexed program of the IR (`Evidentc.Ir.F32IndexedProgram`) take `f32` and `u32` scalar parameters, read like loaded values and bound once per run, and can its Rust and WGSL lowerings print them as function parameters with the lowering theorems carried over? This experiment answers yes, as a sibling of the library's definitions that does not change `Evidentc/`, and generates one stencil that reads three run-time coefficients.
+Can an `f32` indexed program of the IR (`Evidentc.Ir.F32IndexedProgram`) take `f32` and `u32` scalar parameters, read like loaded values and bound once per run, and can its Rust and WGSL lowerings print them as function parameters with the lowering theorems carried over? This experiment answers yes, as a sibling of the library's definitions that does not change `Evidentc/`, and generates one stencil that reads three run-time coefficients, and a small gather whose `u32` parameter is an index through a clamp and a value.
 
 ```rust
 pub fn wave_step(cur: &[f32; 64], prev: &mut [f32; 64], a: f32, b: f32, d: f32)
@@ -20,6 +20,12 @@ fn wave_step(cur: ptr<function, array<f32, 64>>, prev: ptr<function, array<f32, 
 
 The stencil (`ScalarParams/Wave.lean`) is the damped 2-D wave step of `experiments/wave-grid` on an `8 × 8` grid, with the coefficients as parameters: at each interior cell, `prev[k] = ((a * ((w + e) + (n + s))) + (b * c)) - (d * prev[k])`, each operation rounded once. The caller computes `a = C²/(1+β)`, `b = (2-4C²)/(1+β)`, `d = (1-β)/(1+β)`.
 
+`ScalarParams/Gather.lean` is the `u32` example: `dst[i] = (src[min(k, 7) + i] * s) + f32(k)` for `i < 8` on 16 cells, with `s: f32` and `k: u32`. The clamp `min(k, 7)` is `select .lt k 8 k 7`, which the check bounds; the same read at `k + i` is refused.
+
+```rust
+pub fn gather(src: &[f32; 16], dst: &mut [f32; 16], s: f32, k: u32)
+```
+
 ## Claims
 
 | Claim | Status | Evidence |
@@ -37,6 +43,7 @@ The stencil (`ScalarParams/Wave.lean`) is the damped 2-D wave step of `experimen
 | `cpu_matches_reference`: the compiled Rust equals the Lean vectors | tested | 192 of 192, rustc 1.97.1 on x86_64 Linux, NaN compared as NaN |
 | `negative_controls`: mutated lowerings are rejected | tested | `swap` (a and b exchanged in the signature): 123 of 192 vectors differ in Rust (compiled and run) and in the Lean semantics of the WGSL AST; `as_element` (`a` read as `cur[k]`): 126 and 126 |
 | `gpu_values`: on lavapipe, the WGSL function with the coefficients in a uniform binding equals the Rust function | tested | `experiments/gpu-conformance/run-scalar-params.sh`, record of 2026-12-05: 0 mismatched values on 24669 compared pairs; 24675 pairs with a non-finite or subnormal value run, not compared, all bit-identical; the mutants differ on 884702 (`swap`) and 882840 (`as_element`) values |
+| `u32_parameter_compiled`: a `u32` parameter, as a clamped index and as `f32(k)`, compiles, validates and runs | tested | `Gather.gatherRust_runWith`, `gatherWgsl_runWith` (proven); rustc 1.97.1 `-Dwarnings` and naga on `generate gather-rust`/`gather-wesl`; 35 vectors (7 values of `k` from 0 to 2^32 - 1, with `k = 2^24 + 1` and `2^32 - 1` rounded in `f32`): Lean equals Python, compiled Rust 35 of 35; a changed `k` rejected by both. The WGSL gather is not run on a GPU |
 | `uniform_binding`: a storage-buffer lowering that turns the parameters into a uniform binding | unknown | not part of the lowerings; the GPU entry point that does it is written by hand |
 | `gpu_values_other_platforms` | unknown | none |
 
@@ -48,6 +55,7 @@ The vectors include sets with a non-finite coefficient. On the CPU these are com
 - The semantics of the Rust and WGSL ASTs against rustc and WGSL implementations, including the binding of value parameters, and the printers (assumed).
 - Any rounding error bound of the `f32` step, and any stability property for given coefficients.
 - A lowering to a uniform binding, which the issue asks for together with the storage-buffer lowering; only the hand-written GPU entry point uses one.
+- For `u32` parameters: no GPU run, no mutated lowering, a loop bound is a literal of the IR, so a parameter cannot be one, and an index from a `u32` parameter without the clamp is refused by the check.
 - The negative controls are tests: the check of the IR passes a swap of two parameters of one type (`swap_checked`), and a test catches it only when the two values differ.
 
 ## Running

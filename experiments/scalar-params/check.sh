@@ -11,7 +11,9 @@
 # WESL (through the shared checker), the Lean vectors against a Python implementation of the
 # step (and a changed vector that it must reject), the requirement checker (the proven claims
 # met; the GPU values on other platforms, which are not tested, unmet), the emitted Rust
-# against the Lean vectors, and the negative controls: two mutated lowerings
+# against the Lean vectors, a u32 parameter compiled and run (the gather program: rustc, naga,
+# Python and the compiled Rust on its vectors, and a changed k they must reject), and the
+# negative controls: two mutated lowerings
 # (ScalarParams.Mutant: two parameters exchanged, a parameter read as an array element). Their
 # Rust must compile and be rejected by the vectors when run; their WGSL must validate with naga
 # and be rejected by the Lean semantics of the WGSL AST on the vectors. Last, tested claims: the
@@ -91,7 +93,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 20 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 24 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/scalar_params.rs
@@ -208,6 +210,42 @@ wgsl_mutant() {
 for m in $mutants; do
   wgsl_mutant "$m"
 done
+
+step "a u32 parameter, compiled and run: the gather program (an index through a clamp, a value through f32)"
+mkdir -p out/gather
+lake exe generate gather-rust > out/gather/scalar_params_gather.rs
+lake exe generate gather-wesl > out/gather/scalar_params_gather.wesl
+lake exe generate gather-vectors > out/gather/vectors.txt
+grep -qF 'pub fn gather(src: &[f32; 16], dst: &mut [f32; 16], s: f32, k: u32) {' out/gather/scalar_params_gather.rs \
+  || { echo "out/gather/scalar_params_gather.rs does not take k as a u32 parameter" >&2; exit 1; }
+grep -qF 's: f32, k: u32) {' out/gather/scalar_params_gather.wesl \
+  || { echo "out/gather/scalar_params_gather.wesl does not take k as a u32 parameter" >&2; exit 1; }
+bash "$checker" rust out/gather out/gather/scalar_params_gather.rs
+bash "$checker" wgsl out/gather/scalar_params_gather.wesl
+python3 -I check_gather.py out/gather/vectors.txt | tee out/gather/check_gather.log
+python3 "$tc" grab "$rec" check_gather.py.count out/gather/check_gather.log '^Lean gather vectors equal to the Python implementation: ([0-9]+) vectors'
+python3 "$tc" grab "$rec" check_gather.py.ks out/gather/check_gather.log ' ([0-9]+) values of k,'
+rustc --edition=2021 -Dwarnings -O gather_cpu.rs --extern scalar_params_gather=out/gather/libscalar_params_gather.rlib \
+  -o out/gather/gather_cpu
+./out/gather/gather_cpu out/gather/vectors.txt | tee out/gather/gather_cpu.log
+python3 "$tc" grab "$rec" gather_cpu.rs.count out/gather/gather_cpu.log '^gather vectors matched by the compiled gather: ([0-9]+) of'
+# Teeth: k of the vectors with k = 3 changed to 4 (the Lean results kept) must be rejected by both.
+awk '$2 == 3 { $2 = 4 } { print }' out/gather/vectors.txt > out/gather/vectors_teeth.txt
+cmp -s out/gather/vectors.txt out/gather/vectors_teeth.txt \
+  && { echo "the negative control did not change the gather vectors" >&2; exit 1; }
+if python3 -I check_gather.py out/gather/vectors_teeth.txt > out/gather/teeth_py.log 2>&1; then
+  echo "check_gather.py accepted a changed k" >&2; exit 1
+fi
+grep -q '^mismatch: line [0-9]*, k 4,' out/gather/teeth_py.log \
+  || { cat out/gather/teeth_py.log >&2; echo "check_gather.py failed for another reason" >&2; exit 1; }
+set +e
+./out/gather/gather_cpu out/gather/vectors_teeth.txt > out/gather/teeth_cpu.log 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 1 ] || ! grep -q '^gather vectors mismatched: [0-9]* of ' out/gather/teeth_cpu.log; then
+  cat out/gather/teeth_cpu.log >&2; echo "gather_cpu did not reject a changed k (exit code $rc)" >&2; exit 1
+fi
+echo "check_gather.py and gather_cpu reject a changed k"
 
 step "tested claims: the manifest states what the checks above and the record of run-scalar-params.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
