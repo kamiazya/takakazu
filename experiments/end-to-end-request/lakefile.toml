@@ -4,7 +4,7 @@
 # end-to-end theorem composed from their theorems; and its instances on the models that
 # model-frontend-models reads. Lean core, evidentc and those experiments; no mathlib.
 name = "end-to-end-request"
-defaultTargets = ["EndToEndRequest"]
+defaultTargets = ["EndToEndRequest", "report"]
 
 # The shared evidentc library at the repository root (no mathlib).
 [[require]]
@@ -38,3 +38,7 @@ path = "../conformance-harness"
 
 [[lean_lib]]
 name = "EndToEndRequest"
+
+[[lean_exe]]
+name = "report"
+root = "Main"
