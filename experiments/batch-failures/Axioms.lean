@@ -25,6 +25,7 @@ import BatchFailures
 #print axioms BatchFailures.gather_ok
 #print axioms BatchFailures.stage_get
 #print axioms BatchFailures.stage_no_silent_drop
+#print axioms BatchFailures.stage_invalidated_cause
 #print axioms BatchFailures.stage_done
 #print axioms BatchFailures.stage_local
 #print axioms BatchFailures.stage_run

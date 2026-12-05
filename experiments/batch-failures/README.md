@@ -6,15 +6,15 @@ concurrently and in no fixed order, and cannot stop every invocation at the firs
 This experiment asks what a batch observes, which observations are faithful to a sequential
 reference for every permitted schedule, when partial success is valid, how a failure
 propagates to a dependent computation, and which aggregations of several failures are lawful.
-It is the first phase of that question: the observation model, the aggregation laws and the
-controls. The later phases are listed under Deferred.
+It answers that question with the observation model, the aggregation laws and the controls.
+The parts of the question it leaves out are listed under Deferred.
 
 The hypotheses, the scope, the acceptance criteria and the falsification controls were fixed
 before the definitions and proofs in [PREREGISTRATION.md](PREREGISTRATION.md).
 
 The package depends on Lean core and the shared evidentc library only, by path. From evidentc
 it imports `Evidentc.Outcomes`, the scalar `Outcome`, `Decl`, `Decl.Admits`, `Satisfies` and
-`checkAt` of failure-outcomes, which moved there. No mathlib. `check.sh` enforces the
+`checkAt` of failure-outcomes. No mathlib. `check.sh` enforces the
 boundary. The summary of a group and the fold lemmas the grouping theorem needs
 (`summary`, `op_foldl`, `op_summary`) are proven in `Laws`. No second scalar error
 language is defined: an element's result is `Evidentc.Outcomes.Outcome`, its failure identity
@@ -67,8 +67,12 @@ Proven (theorem names; the axioms of each are listed in `Axioms.lean` and checke
   invalidation names a failed element in scope and replaces only a success
   (`underScope_invalidated_cause`); a success with no failure in its scope is observed
   (`underScope_ok_complete`). Element scope is the reference: `underScope_element`.
-- **Dependent stage.** An output that reads a failed input is invalidated by an input that is
-  not a success: `stage_no_silent_drop` (from `gather_error_of_failed`, `gather_error_cause`).
+- **Dependent stage.** An output that reads a failed input is not observed as a result; it is
+  invalidated by an input that is not a success: `stage_no_silent_drop` (from
+  `gather_error_of_failed`, `gather_error_cause`). The cause of an invalidated output is one of
+  its inputs, and either a failed element, whose identity and payload the previous stage
+  keeps, or an index outside the previous stage (a missing input):
+  `stage_invalidated_cause`.
   An output whose inputs all succeeded is `h vs`, where `vs` is the list of the values of its
   inputs in the order of `deps j`: `stage_done` (`gather_ok`). An output
   depends only on its inputs: `stage_local` (`gather_congr`). So partial success is valid for
@@ -101,8 +105,10 @@ Proven (theorem names; the axioms of each are listed in `Axioms.lean` and checke
   `[err a 0, ok 1]`), `anyError_not_realizes_allOrNothing`,
   `satCount_not_realizes_failureSet`. An aggregate-only observation is a valid realization of
   exactly the contracts that factor through it.
-- **Falsification controls** (`Controls`, each decided by the kernel on a concrete batch of
-  the checked reciprocal `recip`):
+- **Falsification controls** (in `Controls`, each decided by the kernel on a concrete batch of
+  the checked reciprocal `recip`, except the two refuted laws `satAdd_not_idempotent` and
+  `firstOp_not_comm`, which are in `Laws` and hold for every `cap ≥ 2` and on two optional
+  failures):
 
   | Control | Theorems |
   |---|---|
@@ -111,10 +117,10 @@ Proven (theorem names; the axioms of each are listed in `Axioms.lean` and checke
   | all-error impostor (dispatch scope where element is declared) | `dispatch_loses_success` |
   | all-success impostor | `allOk_loses` |
   | invalid partial result (default for a failed input) | `fill_drops` |
-  | order-dependent aggregation | `firstOp_not_comm`, `firstOp_schedule_dependent` |
+  | order-dependent aggregation | `firstOp_not_comm` (`Laws`), `firstOp_schedule_dependent` |
   | count overflow (wrapping) | `wrap_loses_errors` |
   | sentinel collision (sentinel inside the index range) | `sentinelInRange_collides`, `sentinelInRange_not_realizes` |
-  | duplicate processing | `satAdd_not_idempotent`, `satCount_duplicate` |
+  | duplicate processing | `satAdd_not_idempotent` (`Laws`), `satCount_duplicate` |
   | identity without a bit | `narrowUnion_lost` |
 
 Tested: nothing beyond the proofs; `check.sh` builds them (Lean 4.19.0, as pinned by
@@ -149,17 +155,15 @@ completion-order commutativity) were predicted in H6.
 Deviation from the pre-registration: none in the hypotheses. The pre-registration says
 "permitted schedule holds every index"; the theorems take `Covers` (each index occurs at
 least once), which includes permutations (`covers_of_perm`) and repetitions.
-The pre-registration names monoid-scan as a path dependency; since 2026-12-05 the lemmas
-taken from it are proven in `Laws` and it is no longer required (noted, with the date, at the
-end of PREREGISTRATION.md).
-The pre-registration names failure-outcomes as a path dependency; since 2026-12-05 the
-package imports the same definitions from the evidentc library (`Evidentc.Outcomes`, moved
-there from `FailureOutcomes.Semantics` unchanged except for the namespace) and no longer
-requires failure-outcomes (noted at the end of PREREGISTRATION.md).
+The pre-registration names monoid-scan and failure-outcomes as path dependencies. The package
+requires neither: the lemmas taken from monoid-scan are proven in `Laws`, and the definitions
+of failure-outcomes are imported from the evidentc library (`Evidentc.Outcomes`, the same
+definitions as `FailureOutcomes.Semantics` up to the namespace). The notes at the end of
+PREREGISTRATION.md record this.
 
 ## Deferred
 
-The later items of the question are not part of this phase: a declarative notation for
+These items of the question are not part of this experiment: a declarative notation for
 scope, propagation, aggregation and recovery with generated proof obligations (here
 everything is an ordinary Lean definition); Rust sequential/batch and WGSL/WESL realizations
 of the same observation contract, with value/status layouts, validity masks, group and global
