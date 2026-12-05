@@ -868,6 +868,26 @@
     "evidentc-core"
    ],
    "scope": "f32 and u32 scalar parameters of an f32 indexed program read by the per-cell WGSL compute entry point from one uniform binding, a struct with one member per parameter, with the theorem that the invocations in any order, with the values bound once, leave the arrays of the program with those values; without the wave and gather applications, Lean v4.19.0"
+  },
+  {
+   "unit": "exp-f32/log",
+   "experiment": "exp-f32",
+   "modules": [
+    "ExpF32.Log",
+    "ExpF32.LogKernel"
+   ],
+   "theorems": [
+    "ExpF32.Log.program_checked",
+    "ExpF32.Log.program_evalWith",
+    "ExpF32.Log.program_eval",
+    "ExpF32.logRust_evalF32",
+    "ExpF32.logWgsl_evalF32",
+    "ExpF32.logWgsl_noConstArith"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "ln x on f32 as a program of the shared IR from +, -, *, /, decimal literals and selectLt only (the exponent found by comparisons and exact divisions by powers of two), checked, with its value and its Rust and WGSL lowerings proven over every binary32 interface; Lean core and evidentc only (its error bound, ExpF32.LogBound.log_f32_error, needs mathlib and stays in the experiment), Lean v4.19.0"
   }
  ]
 }
