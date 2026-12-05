@@ -1,0 +1,8 @@
+# The tested claims of `lake exe report manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+elaboration_controls	(Lean {lean})
+elaboration_controls	with Lean {lean}
+emitted_code	rustc {rustc} --edition=2021 --crate-type lib -Dwarnings
+emitted_code	naga --input-kind wgsl (naga-cli {naga-cli}), on {host}
+emitted_code	accepted by rustc {rustc} with -Dwarnings and validated by naga {naga-cli}
