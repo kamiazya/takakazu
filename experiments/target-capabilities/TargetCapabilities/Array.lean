@@ -11,7 +11,7 @@ checks of its own: `ArrayProgram.checked`, before the lowerings that return `[u3
 array in place. Both are split here as the `u32` check is in `TargetCapabilities.Split`: the
 issues of the body and of every result are those of the first family, and the family adds its
 own reasons, `Reason.wgslEmptyArray` (WGSL's array type needs an element; Rust's `[u32; 0]` is
-a type), `Reason.stateArity` and `Reason.stateNameCaptured` (both targets).
+a type), `Reason.stateArity` and `Reason.stateNameCaptured` (every target, `Scope.ir`).
 
 `ArrayProgram.checked_iff_split` and `ArrayProgram.inPlaceChecked_iff_split` prove that each
 existing check is exactly the conjunction of the IR validity and the two targets' legality.
@@ -70,13 +70,13 @@ def ArrayProgram.stateIssues (p : Ir.ArrayProgram) (state : String) : List Issue
 def ArrayProgram.inPlaceIssues (p : Ir.ArrayProgram) (state : String) : List Issue :=
   ArrayProgram.issues p ++ ArrayProgram.stateIssues p state
 
-/-- No issue of both targets. -/
+/-- No issue of every target. -/
 def ArrayProgram.irValid (p : Ir.ArrayProgram) : Bool :=
   clearOf (·.scope.is .ir) (ArrayProgram.issues p)
-/-- No issue of Rust's own. -/
+/-- No issue of Rust's own (including those of Rust and WGSL). -/
 def ArrayProgram.rustLegal (p : Ir.ArrayProgram) : Bool :=
   clearOf (·.scope.is .rust) (ArrayProgram.issues p)
-/-- No issue of WGSL's own. -/
+/-- No issue of WGSL's own (including those of Rust and WGSL). -/
 def ArrayProgram.wgslLegal (p : Ir.ArrayProgram) : Bool :=
   clearOf (·.scope.is .wgsl) (ArrayProgram.issues p)
 
@@ -389,7 +389,13 @@ theorem ArrayProgram.wgslLower?_eval {name : String} {p : Ir.ArrayProgram} {f : 
     exact ArrayProgram.toWgsl_eval_of_legal name p h args
   · cases hf
 
-/-- A rejection names at least one issue, and every issue it names applies to the target. -/
+/-- Every issue that a per-target lowering names applies to its target. -/
+theorem ArrayProgram.issuesFor_appliesTo {t : Target} {p : Ir.ArrayProgram} {i : Issue}
+    (h : i ∈ ArrayProgram.issuesFor t p) : i.reason.appliesTo t = true :=
+  (List.mem_filter.mp h).2
+
+/-- A rejection names at least one issue (each applies to the target,
+`ArrayProgram.issuesFor_appliesTo`). -/
 theorem ArrayProgram.issuesFor_ne_nil {t : Target} {p : Ir.ArrayProgram}
     (h : ArrayProgram.legalFor t p = false) : ArrayProgram.issuesFor t p ≠ [] := by
   intro hnil

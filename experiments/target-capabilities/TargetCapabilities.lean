@@ -8,3 +8,4 @@ import TargetCapabilities.Negative
 import TargetCapabilities.Array
 import TargetCapabilities.ArrayDifference
 import TargetCapabilities.Declarations
+import TargetCapabilities.Open
