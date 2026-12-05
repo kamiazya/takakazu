@@ -119,8 +119,8 @@ Proven (theorem names; the axioms of each are listed in `Axioms.lean` and checke
 
   An unknown failure kind is refused by the macro (`#guard_msgs` in `DslExamples.lean`).
 
-  Of the controls above, these are not in section 5 of the pre-registration and were added
-  after it: right failure name with a wrong payload, duplicated failure names, allowed kind
+  Of the controls above, these are not among those that section 5 of the pre-registration
+  names: right failure name with a wrong payload, duplicated failure names, allowed kind
   differing from the declared one, intermediate overflow with an exact success relation, and,
   under unhandled failure, the indexed reads `zeroSkipGet` and `trapGet` (the pre-registration
   names only clamp there).
