@@ -137,16 +137,18 @@ theorem `ModelFrontendModels.byteEq_spec`, not counted.
   (`negative_controls`); tested, the elaboration controls, the runs (`execution`,
   `mutant_control`) and the counts (`reuse_counts`); assumed, that the Rust and WGSL AST
   semantics and printers agree with rustc and WGSL; unknown, the items of `not_shown`.
-- **Why it stays.** The four layers it composes are placed (the frontend, the pass contract and
-  the open adapters in evidentc-core, the comparator contracts in test-infrastructure). This
-  package is a demonstration over them, not one of them: it holds model instances (it requires
-  `model-frontend-models`, `xoshiro128-output` and `swar-byte-eq`), so its dependency closure is
-  forbidden for evidentc-core, evident-std-core and shared-math; and it is not a harness for
-  testing other code, so test-infrastructure would misdescribe it.
-- **What would change that.** Splitting the request type and `compile_sound` from the instances.
-  The request alone requires the four placed layers; with the comparator contracts it names in
-  evidentc-core it could be assessed for evidentc-core, and the instances would move with their
-  models.
+- **Why it stays.** It is a demonstration over four experiments, not one of them, and it holds
+  model instances (it requires `model-frontend-models`, and through it `xoshiro128-output` and
+  `swar-byte-eq`). The four layers are experiments whose units are proposed for evidentc-core
+  (the frontend, the pass contract, the open adapters) and test-infrastructure (the comparator
+  contracts); none of them is admitted. A package that requires an experiment has a dependency
+  closure forbidden for evidentc-core, evident-std-core and shared-math; and it is not a harness
+  for testing other code, so test-infrastructure would misdescribe it.
+- **What would change that.** Admitting the four layers into their destinations, and splitting
+  the request type and `compile_sound` from the instances. The request alone would then depend
+  on admitted code only and could be assessed for evidentc-core (with the comparator contracts
+  it names admitted there, or replaced by evidentc's own), and the instances would move with
+  their models.
 
 ## Running
 
