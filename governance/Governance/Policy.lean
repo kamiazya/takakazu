@@ -1,7 +1,7 @@
 import Governance.Model
 
 /-!
-# The placement policy, version 0, as data
+# The placement policy, version 1, as data
 
 This is the data of `docs/placement-policy.md`: the criteria with their stable identifiers,
 and, for every destination, which criteria are mandatory requirements (with the evidence
@@ -18,7 +18,7 @@ namespace Governance
 
 open EvidentStd.Assurance (Status)
 
-namespace V0
+namespace V1
 
 private def c (name : String) : CriterionId := ⟨name⟩
 
@@ -33,8 +33,8 @@ def criteria : List Criterion :=
   , ⟨c "common.boundaries", "Its scope, assumptions and failure modes are stated"⟩
   , ⟨c "common.reproducible", "Builds and checks from a clean checkout"⟩
   , ⟨c "common.ownership", "Has a maintainer who accepts it"⟩
-  , ⟨c "core.dependency-closure", "Depends on Lean core and evident-std only"⟩
-  , ⟨c "std.dependency-closure", "Depends on Lean core only"⟩
+  , ⟨c "core.dependency-closure", "Depends on Lean core, evident-std and evidentc only"⟩
+  , ⟨c "std.dependency-closure", "Depends on Lean core and evident-std only"⟩
   , ⟨c "math.dependency-closure", "Depends on Lean core and mathlib only"⟩
   , ⟨c "model.claim-scope", "Every claim names its domain and target"⟩
   , ⟨c "model.conformance", "Generated code is checked against the model"⟩
@@ -144,15 +144,17 @@ def retain : DestinationPolicy where
     , "common.reproducible", "common.ownership" ].map (na · why)
       ++ others ["retain.record"]
 
-/-- Version 0 of the policy. The digest is filled when the version is published. -/
+/-- Version 1 of the policy. Version 1 allows the destination's own package in the closures of
+`evidentc-core` and `evident-std-core` (`Closure.allowedFor`). The digest is filled when the
+version is published. -/
 def policy : Policy where
-  version := { version := 0, digest := "unpublished" }
+  version := { version := 1, digest := "unpublished" }
   criteria := criteria
   destinations :=
     [evidentcCore, evidentStdCore, sharedMath, modelKernel, testInfrastructure,
       externalIntegration, retain]
 
-end V0
+end V1
 
 /-! ## Well-formedness -/
 
@@ -179,6 +181,6 @@ def Policy.wellFormed (p : Policy) : Bool :=
         nodup d.classified && d.classified.length == ids.length &&
         ids.all (d.classified.contains ·)
 
-theorem V0.policy_wellFormed : V0.policy.wellFormed = true := by decide
+theorem V1.policy_wellFormed : V1.policy.wellFormed = true := by decide
 
 end Governance

@@ -296,7 +296,7 @@ control("evidence about a claim the policy does not know", unknown_claim,
         structural("does not know"))
 control("stale approval: another revision", stale_approval("revision", {"commit": "f" * 40}),
         approval(False))
-control("stale approval: another policy version", stale_approval("policyVersion", 1),
+control("stale approval: the previous policy version", stale_approval("policyVersion", 0),
         approval(False))
 control("stale approval: another policy digest", stale_approval("policyDigest", "sha256:0"),
         approval(False))
@@ -324,8 +324,8 @@ else:
 
 
 # Dependency closures.
-def closure_control(name, packages, roots, verdict, listed, exit_status):
-    doc = {"schema": "takakazu.placement.dependency-graph/1", "destination": "shared-math",
+def closure_control(name, packages, roots, verdict, listed, exit_status, destination="shared-math"):
+    doc = {"schema": "takakazu.placement.dependency-graph/1", "destination": destination,
            "roots": roots, "packages": [{"name": n, "requires": r} for n, r in packages]}
     code, out, err = run(doc)
     rep = json.loads(out) if out else None
@@ -345,6 +345,24 @@ closure_control("cycle through the root",
                 [("r", ["mathlib"]), ("mathlib", ["r"])], ["r"], "allowed", [], 0)
 closure_control("incomplete graph", [("r", ["mathlib", "unlisted"]), ("mathlib", [])],
                 ["r"], "incomplete", ["unlisted"], 2)
+# The shared cores allow their own package, and only through what it requires: an experiment
+# that requires evidentc (which requires evident-std) and nothing else is allowed for
+# evidentc-core; mathlib or another experiment beside it is forbidden.
+SHARED = [("evidentc", ["evident-std"]), ("evident-std", [])]
+closure_control("evidentc-core: an experiment that requires evidentc only",
+                [("e", ["evidentc"])] + SHARED, ["e"], "allowed", [], 0, "evidentc-core")
+closure_control("evidentc-core: an experiment that also requires mathlib",
+                [("e", ["evidentc", "mathlib"]), ("mathlib", ["batteries"]), ("batteries", [])] + SHARED,
+                ["e"], "forbidden", ["batteries", "mathlib"], 1, "evidentc-core")
+closure_control("evidentc-core: an experiment that also requires another experiment",
+                [("e", ["evidentc", "other/package"]), ("other/package", ["evidentc"])] + SHARED,
+                ["e"], "forbidden", ["other/package"], 1, "evidentc-core")
+closure_control("evident-std-core: an experiment that requires evident-std only",
+                [("e", ["evident-std"]), ("evident-std", [])], ["e"], "allowed", [], 0,
+                "evident-std-core")
+closure_control("evident-std-core: an experiment that requires evidentc",
+                [("e", ["evidentc"])] + SHARED, ["e"], "forbidden", ["evidentc"], 1,
+                "evident-std-core")
 code, out, err = run({"schema": "takakazu.placement.dependency-graph/1", "destination": "retain",
                       "roots": [], "packages": []})
 if code != 2 or "no dependency-closure rule" not in err:

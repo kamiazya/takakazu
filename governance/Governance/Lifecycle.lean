@@ -820,7 +820,7 @@ theorem needsRevalidation_rejects {rec : AdmissionRecord} {pr : PullRequest} {q 
 /-! ## Concrete traces
 
 Non-vacuity: the guards can be met. A result for `model-kernel` with one piece of mechanical,
-proven evidence for each requirement is eligible under `V0.policy`; it goes from researching
+proven evidence for each requirement is eligible under `V1.policy`; it goes from researching
 to admitted by incubation, and is placed by direct admission when it does not exist yet. With
 the same kind of evidence for the requirements of `shared-math`, its request for `shared-math`
 is eligible too (`sharedMath_eligible`), and placing it directly into `shared-math` is rejected
@@ -837,16 +837,16 @@ def revision : Revision := ⟨"0123456789abcdef0123456789abcdef01234567", none�
 def revision2 : Revision := ⟨"89abcdef0123456789abcdef0123456789abcdef", none⟩
 def authorized (actor : String) : Bool := actor == "owner"
 
-def world : World := ⟨V0.policy, revision, "snapshot-1"⟩
+def world : World := ⟨V1.policy, revision, "snapshot-1"⟩
 /-- The evidence changed: a new snapshot. -/
-def changed : World := ⟨V0.policy, revision, "snapshot-2"⟩
+def changed : World := ⟨V1.policy, revision, "snapshot-2"⟩
 /-- The result changed: a new revision, with its evidence on a new snapshot. -/
-def moved : World := ⟨V0.policy, revision2, "snapshot-2"⟩
+def moved : World := ⟨V1.policy, revision2, "snapshot-2"⟩
 
 /-- A request of the result at `rev` for the destination of `dp`, with one piece of mechanical,
 proven evidence for each requirement of `dp`. -/
 def request (snapshot : String) (rev : Revision := revision)
-    (dp : DestinationPolicy := V0.modelKernel) : Request where
+    (dp : DestinationPolicy := V1.modelKernel) : Request where
   result := result
   revision := rev
   destination := dp.destination
@@ -861,8 +861,8 @@ def record (actor : String) (snapshot : String) : AdmissionRecord where
   result := result
   revision := revision
   destination := .modelKernel
-  policyVersion := V0.policy.version.version
-  policyDigest := V0.policy.version.digest
+  policyVersion := V1.policy.version.version
+  policyDigest := V1.policy.version.digest
   evidenceSnapshot := snapshot
   actor := actor
   decision := .approve
@@ -892,16 +892,16 @@ theorem direct_admits : (run authorized absent
 /-- The request for `shared-math` is eligible, so the rejection below is the guard on the
 admission mode, not the outcome. -/
 theorem sharedMath_eligible :
-    (request "snapshot-1" (dp := V0.sharedMath)).outcome V0.policy = .eligible := by
+    (request "snapshot-1" (dp := V1.sharedMath)).outcome V1.policy = .eligible := by
   decide
 
 /-- Direct admission into `shared-math`, which admits by incubation only, is rejected, with an
 eligible assessment, an authorized approval current for it and a clean pull request. -/
 theorem sharedMath_direct_rejected :
     ({ record "owner" "snapshot-1" with destination := .sharedMath }).currentFor
-      ((request "snapshot-1" (dp := V0.sharedMath)).assess V0.policy) authorized ∧
+      ((request "snapshot-1" (dp := V1.sharedMath)).assess V1.policy) authorized ∧
     (step authorized world absent
-      (.admitDirectly (request "snapshot-1" (dp := V0.sharedMath))
+      (.admitDirectly (request "snapshot-1" (dp := V1.sharedMath))
         { record "owner" "snapshot-1" with destination := .sharedMath }
         { pullRequest with destination := .sharedMath })).isNone := by
   decide

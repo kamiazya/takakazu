@@ -115,7 +115,7 @@ if [ -n "$importers" ]; then
   exit 1
 fi
 
-step "lake build of governance (checks every proof and Governance.V0.policy_wellFormed)"
+step "lake build of governance (checks every proof and Governance.V1.policy_wellFormed)"
 (cd "$governance" && ulimit -v "$mem_kib" && lake build)
 
 step "the shared check of axiom reports catches its controls"
@@ -125,11 +125,12 @@ step "axioms of the theorems about the checker and the policy"
 # Each theorem named in docs/placement-policy.md (Machine form): the policy is well formed; the
 # checker against its specification (soundness and completeness, the reason of every gap);
 # the precedence of the outcome; gap exactness; non-compensation and conflict safety;
-# determinism; composition and no vacuous admission; version binding; the dependency closure;
+# determinism; composition and no vacuous admission; version binding; the dependency closure
+# and the closure rules of the shared cores on concrete graphs;
 # the lifecycle (Governance.Lifecycle): the safety invariant over finite traces, no validation
 # without a fresh assessment, the rejected bypass transitions and the concrete legal traces.
 theorems="
-V0.policy_wellFormed
+V1.policy_wellFormed
 Request.outcome_eligible_iff
 Request.judge_none_iff
 Request.judge_invalidEvidence_iff
@@ -162,6 +163,12 @@ Closure.check_ok_iff
 Closure.check_ne_failure
 Closure.closure_isSome
 Closure.mem_closure
+Closure.Example.evidentcCore_allows_evidentc
+Closure.Example.evidentcCore_forbids_mathlib
+Closure.Example.evidentcCore_forbids_experiment
+Closure.Example.evidentcCore_forbids_through_evidentc
+Closure.Example.evidentStdCore_allows_evidentStd
+Closure.Example.evidentStdCore_forbids_evidentc
 Lifecycle.admitted_safe
 Lifecycle.newly_admitted
 Lifecycle.step_validated
@@ -217,7 +224,7 @@ step "negative controls: policies the checker must reject"
 # A destination without requirements would make every request vacuously eligible; a
 # duplicated destination or a requirement that accepts nothing makes the policy ambiguous.
 # Each must make the outcome invalid, through the well-formedness check, while the same
-# request under V0 is not invalid.
+# request under V1 is not invalid.
 cat > "$generated/Controls.lean" <<'LEAN'
 import Governance
 open Governance
@@ -231,7 +238,7 @@ def request : Request where
   evidence := []
 
 def withSharedMath (f : DestinationPolicy → List DestinationPolicy) : Policy :=
-  { V0.policy with destinations := V0.policy.destinations.flatMap fun d =>
+  { V1.policy with destinations := V1.policy.destinations.flatMap fun d =>
       if d.destination = .sharedMath then f d else [d] }
 
 def emptyRequirements := withSharedMath fun d => [{ d with requirements := [] }]
@@ -239,7 +246,7 @@ def duplicated := withSharedMath fun d => [d, d]
 def acceptsNothing := withSharedMath fun d =>
   [{ d with requirements := d.requirements.map ({ · with accepts := [] }) }]
 
-#guard request.outcome V0.policy == .insufficient
+#guard request.outcome V1.policy == .insufficient
 #guard !emptyRequirements.wellFormed
 #guard request.outcome emptyRequirements == .invalid
 #guard (request.assess emptyRequirements).structural.contains "the policy is not well formed"
