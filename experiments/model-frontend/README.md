@@ -7,8 +7,8 @@ inspectable typed representation of it and the IR program, with theorems that th
 returns the definition on every input. What it does not support it refuses with an error, and
 substitutes nothing. The package depends on evidentc only; nothing under `Evidentc/` changes.
 [PREREGISTRATION.md](PREREGISTRATION.md) fixes the hypotheses, acceptance criteria and
-negative controls. The experiment `model-frontend-models` applies the frontend to existing
-models.
+negative controls. Applying the frontend to existing models is the separate experiment
+`model-frontend-models`, in its own pull request.
 
 ## The path from a definition to a target
 
@@ -21,8 +21,10 @@ p                  --existing toRust? / toWgsl?---->  Rust and WGSL ASTs,  Model
 
 `model_frontend M from f` reads `f` as elaborated and adds the model `M` and the theorem
 `M.denote_eq`, whose proof is `rfl`, checked by the kernel when the command adds it. The
-reader is therefore not trusted: a model it read wrongly would have no such theorem. The
-theorem relates the elaborated definition, not the intent of its author.
+reader is therefore not trusted: a wrong read fails with a kernel error, which fails the
+build; the unchecked constant that Lean leaves in that file's environment would show up as an
+axiom of its own and be refused by the axiom check. Every refusal of the command is raised
+before anything is added. The theorem relates the elaborated definition, not the intent of its author.
 
 | Module | What it holds |
 | --- | --- |
@@ -94,7 +96,7 @@ that errors point to the subterm (they are reported at the command).
   as pre-registered: a numeral of `Fin n` is taken modulo `n` (`(1 : Fin 1) = 0`), so a term
   that reads a variable outside its scope would elaborate and read another variable.
 - Literals include a closed `Nat.cast`: Lean elaborates some numerals in a chain of operations
-  as a cast (in the SWAR comparison of `model-frontend-models`, the `1` of `(m >>> 7) &&& 1`).
+  as a cast (in the SWAR comparison that `model-frontend-models` reads, the `1` of `(m >>> 7) &&& 1`).
 - The teeth of the elaboration controls are weaker than pre-registered. The pre-registration
   (section 4, H2) says that `check.sh` changes an expected message and the build fails. It
   changes an input instead (the call of `rotl` in `callsRotl` becomes `x.rotateLeft 7`, so the
