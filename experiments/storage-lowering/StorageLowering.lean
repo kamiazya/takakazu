@@ -5,3 +5,6 @@ import StorageLowering.Fold
 import StorageLowering.Theorem
 import StorageLowering.Stencil
 import StorageLowering.Wave
+import StorageLowering.Uniform
+import StorageLowering.UniformTheorem
+import StorageLowering.UniformWave
