@@ -14,8 +14,11 @@
 # vectors against a Python implementation with exact rational arithmetic and against e^x to 60
 # digits (and a changed vector that it must reject), the requirement checker (the proven bound
 # met, the tolerance on the GPU, which is not proven, unmet), and the emitted Rust against the
-# Lean vectors, f32::trunc and `as u32` against the Lean conversion vectors, and the emitted
-# Rust against the proven bound on every f32 value with |x| <= 87.
+# Lean vectors, f32::trunc and `as u32` against the Lean conversion vectors (f32 results with bit
+# equality up to NaN, scripts/f32_results.rs, with the counts of NaN results and of those with
+# different bits), and the emitted Rust against the proven bound on every f32 value with
+# |x| <= 87, and a control of that equality (a NaN of other bits passes; a NaN result changed to
+# +0, and a +0 result changed to a NaN, each fail with exactly one mismatch).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
 # experiments/gpu-conformance/run-exp.sh (records/exp.json), by scripts/tested-claims.py verify
@@ -171,6 +174,40 @@ python3 "$tc" grab "$rec" vectors_cpu.rs.count out/vectors_cpu.log '^reference v
 python3 "$tc" grab "$rec" vectors_cpu.rs.convert out/vectors_cpu.log '^convert vectors matched by f32::trunc: ([0-9]+),'
 python3 "$tc" grab-all "$rec" vectors_cpu.rs. out/vectors_cpu.log \
   '^(?P<key>bound): (?P<values>[0-9]+) values, (?P<outside>[0-9]+) outside .*, largest relative error (?P<max_u>[0-9.]+) u$'
+python3 "$tc" grab-all "$rec" vectors_cpu.rs.agree. out/vectors_cpu.log \
+  '^(?P<key>reference vectors|trunc vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+
+step "the equality of scripts/f32_results.rs: a NaN for a NaN passes, a NaN against a value fails both ways"
+# The comparison identifies NaNs and nothing else. The vectors of exp_f32 have no NaN result
+# where the program has a value, so the control changes the conversion vectors, whose trunc
+# results include NaNs. Three copies, each with one trunc result changed: a NaN result to
+# another NaN (sign and payload changed), which must pass with as many NaN pairs as before; a
+# NaN result to +0, and a result +0 to a NaN, which must each fail with exactly one mismatch.
+# A lowering that turned a NaN into a value or a value into a NaN would give the same pairs with
+# the operands exchanged, and the equality is symmetric.
+nan_line=$(awk '$2 == 2143289344 { print NR; exit }' out/convert_vectors.txt)
+zero_line=$(awk '$2 == "0" { print NR; exit }' out/convert_vectors.txt)
+[ -n "$nan_line" ] && [ -n "$zero_line" ] || { echo "no conversion vector with a NaN or a +0 trunc result" >&2; exit 1; }
+base_nan=$(sed -n 's/^trunc vectors: [0-9]* results compared, \([0-9]*\) both NaN.*/\1/p' out/vectors_cpu.log)
+nan_control() {
+  local name="$1" line="$2" value="$3" want_rc="$4" want="$5"
+  awk -v l="$line" -v v="$value" 'NR == l { $2 = v } { print }' out/convert_vectors.txt > "out/convert_vectors_$name.txt"
+  set +e
+  ./out/vectors_cpu out/vectors.txt "out/convert_vectors_$name.txt" > "out/vectors_cpu_$name.log" 2>&1
+  local rc=$?
+  set -e
+  grep '^trunc vectors: ' "out/vectors_cpu_$name.log"
+  if [ "$rc" -ne "$want_rc" ]; then
+    echo "vectors_cpu on $name: exit code $rc, expected $want_rc" >&2
+    exit 1
+  fi
+  grep -qE "^trunc vectors: [0-9]+ results compared, $want mismatched\$" "out/vectors_cpu_$name.log" \
+    || { echo "$name: expected '$want mismatched' in out/vectors_cpu_$name.log" >&2; exit 1; }
+}
+nan_control other_nan "$nan_line" 4290772993 0 "$base_nan both NaN \\([0-9]+ of them with different bits\\), 0"
+nan_control nan_to_value "$nan_line" 0 1 "$((base_nan - 1)) both NaN \\([0-9]+ of them with different bits\\), 1"
+nan_control value_to_nan "$zero_line" 2143289344 1 "$base_nan both NaN \\([0-9]+ of them with different bits\\), 1"
+echo "a NaN of other bits passes; a NaN result changed to +0 and a +0 result changed to a NaN each fail"
 
 step "tested claims: the manifest states what the checks above and the record of run-exp.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json

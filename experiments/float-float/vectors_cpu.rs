@@ -5,7 +5,9 @@
 // 1. Against the model: every line of `generate vectors` (xh xl yh yl, then the bits of
 //    FloatFloat.add, FloatFloat.mulDekker and FloatFloat.mulFma) must have the bits of the
 //    compiled ff_add_hi, ff_add_lo, ff_mul_hi, ff_mul_lo and of `mul_fma` below (the product
-//    with f32::mul_add for TwoProd), zero signs included, NaN as NaN.
+//    with f32::mul_add for TwoProd), under the equality of scripts/f32_results.rs (equal bits on
+//    results that are not NaN, zero signs included; a NaN for a NaN, whatever its bits). It
+//    prints how many of the compared words were NaN and how many of those differed in bits.
 // 2. The bounds on pseudo-random inputs (SplitMix64, the four kinds of `generate vectors`),
 //    checked exactly in 640-bit integer arithmetic: for normalized operands with
 //    |xh| + |yh| <= 2^125, ff_add is normalized and within 2^-45 relative of the exact sum
@@ -26,6 +28,10 @@ use std::cmp::Ordering;
 use std::hint::black_box;
 use std::process::exit;
 use std::time::Instant;
+
+#[path = "../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
 
 fn two_sum(a: f32, b: f32) -> (f32, f32) {
     let s = a + b;
@@ -227,10 +233,6 @@ fn pair(h: f32, l: f32) -> Int {
     Int::f32(h, 0).add(&Int::f32(l, 0))
 }
 
-fn same(a: f32, b: f32) -> bool {
-    a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan())
-}
-
 fn splitmix64(s: &mut u64) -> u64 {
     *s = s.wrapping_add(0x9e37_79b9_7f4a_7c15);
     let mut z = *s;
@@ -273,7 +275,8 @@ fn check_vectors(path: &str) -> u64 {
         eprintln!("{path}: {e}");
         exit(2)
     });
-    let (mut n, mut bad) = (0u64, 0u64);
+    let mut n = 0u64;
+    let mut words = Agreement::default();
     for line in text.lines() {
         let w: Vec<f32> = line
             .split_whitespace()
@@ -292,19 +295,17 @@ fn check_vectors(path: &str) -> u64 {
         let f = mul_fma(xh, xl, yh, yl);
         let got = [a.0, a.1, m.0, m.1, f.0, f.1];
         n += 1;
-        let mut wrong = 0;
+        let before = words.mismatched;
         for k in 0..6 {
-            if !same(got[k], w[4 + k]) {
-                wrong += 1;
-            }
+            words.compare_f32(got[k], w[4 + k]);
         }
-        if wrong > 0 && bad < 5 {
+        if words.mismatched > before && before < 5 {
             println!("mismatch: {line} -> {:?}", got.map(|v| v.to_bits()));
         }
-        bad += wrong;
     }
-    println!("vectors: {n} inputs, {bad} mismatched words");
-    bad
+    println!("{}", words.line("reference vector words"));
+    println!("vectors: {n} inputs, {} mismatched words", words.mismatched);
+    words.mismatched
 }
 
 #[derive(Default)]
@@ -469,6 +470,10 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 2 {
         eprintln!("usage: vectors_cpu VECTORS_FILE");
+        exit(2);
+    }
+    if let Err(e) = f32_results::self_test() {
+        eprintln!("scripts/f32_results.rs: {e}");
         exit(2);
     }
     let mut failed = check_vectors(&args[1]) > 0;

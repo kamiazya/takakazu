@@ -19,7 +19,9 @@
 # emitted WESL (through the shared checker); the requirement checker (the proven claims met;
 # not_covered, which is unknown, unmet); the emitted Rust against the vectors, with Smith's
 # division composed from its two emitted branches and the inverted branch as a negative control
-# (vectors_cpu.rs); Smith's division with the choice in the IR (ComplexPairs.Select) against
+# (vectors_cpu.rs; bit equality up to NaN, scripts/f32_results.rs, with the counts of NaN words
+# and of those with different bits); a control of that equality (a NaN of other bits matches; a
+# NaN word changed to +0, and a +0 word changed to a NaN, each mismatch); Smith's division with the choice in the IR (ComplexPairs.Select) against
 # divSmith32 on the vector inputs (`generate smith-sel`); and twelve mutated copies of the
 # emitted Rust, each of one function, which must each make vectors_cpu.rs fail on the vectors
 # of that function only.
@@ -253,6 +255,41 @@ rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern complex_pairs=out/lib
 python3 "$tc" grab "$rec" cpu.lines out/vectors_cpu.log '^vectors: ([0-9]+) lines, [0-9]+ mismatched words$'
 python3 "$tc" grab "$rec" cpu.mismatched out/vectors_cpu.log '^vectors: [0-9]+ lines, ([0-9]+) mismatched words$'
 python3 "$tc" grab "$rec" cpu.inverted out/vectors_cpu.log '^control inverted branch: differs from the vectors on ([0-9]+) lines$'
+python3 "$tc" grab-all "$rec" cpu.agree. out/vectors_cpu.log \
+  '^(?P<key>reference vector words|composition words): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+
+step "the equality of scripts/f32_results.rs: a NaN for a NaN passes, a NaN against a value fails both ways"
+# The comparison identifies NaNs and nothing else. Three copies of the vectors, each with one
+# result word of the model changed: a NaN to another NaN (sign and payload changed), which must
+# still match, with as many NaN words as before; a NaN to +0, and a +0 to a NaN, which must each
+# give exactly one mismatched word of the twelve functions and make vectors_cpu fail. A lowering
+# that turned a NaN into a value or a value into a NaN would give the same pairs with the
+# operands exchanged, and the equality is symmetric.
+nan_field=$(awk '{ for (i = 5; i <= 16; i++) if ($i == 2143289344) { print NR, i; exit } }' out/vectors.txt)
+zero_field=$(awk '{ for (i = 5; i <= 16; i++) if ($i == "0") { print NR, i; exit } }' out/vectors.txt)
+[ -n "$nan_field" ] && [ -n "$zero_field" ] || { echo "no vector word that is the model's NaN or +0" >&2; exit 1; }
+base_nan=$(sed -nE 's/^reference vector words: [0-9]+ results compared, ([0-9]+) both NaN.*/\1/p' out/vectors_cpu.log)
+nan_control() {
+  local name="$1" at="$2" value="$3" want_rc="$4" want="$5" rc
+  # shellcheck disable=SC2086
+  set -- $at
+  awk -v l="$1" -v f="$2" -v v="$value" 'NR == l { $f = v } { print }' out/vectors.txt > "out/vectors_$name.txt"
+  set +e
+  ./out/vectors_cpu "out/vectors_$name.txt" > "out/vectors_cpu_$name.log" 2>&1
+  rc=$?
+  set -e
+  grep '^reference vector words: ' "out/vectors_cpu_$name.log"
+  if [ "$rc" -ne "$want_rc" ]; then
+    echo "vectors_cpu on $name: exit code $rc, expected $want_rc" >&2
+    exit 1
+  fi
+  grep -qE "^reference vector words: [0-9]+ results compared, $want mismatched\$" "out/vectors_cpu_$name.log" \
+    || { echo "$name: expected '$want mismatched' in out/vectors_cpu_$name.log" >&2; exit 1; }
+}
+nan_control other_nan "$nan_field" 4290772993 0 "$base_nan both NaN \\([0-9]+ of them with different bits\\), 0"
+nan_control nan_to_value "$nan_field" 0 1 "$((base_nan - 1)) both NaN \\([0-9]+ of them with different bits\\), 1"
+nan_control value_to_nan "$zero_field" 2143289344 1 "$base_nan both NaN \\([0-9]+ of them with different bits\\), 1"
+echo "a NaN of other bits matches; a NaN word changed to +0 and a +0 word changed to a NaN each mismatch"
 
 step "negative control: twelve mutated copies of the emitted Rust, each of one function, fail vectors_cpu.rs on the vectors of that function only"
 # mutate NAME FN FROM TO: a copy of the emitted Rust with the fixed text FROM, which must occur

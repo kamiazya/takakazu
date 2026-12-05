@@ -60,9 +60,9 @@ included, and two NaNs equal whatever their bits; a NaN and a value that is not 
 either order. Its claim says which equality it used, and how many results were NaN and how many
 of those differed in bits; where none did, it may say that plain bit equality held on its inputs.
 For the Rust programs of the tests, the equality is defined in `scripts/f32_results.rs`. The
-comparisons of posterize-f32 and two-sum use it; the other programs that compare `f32`
-results (the GPU programs and the CPU programs of the experiments on mathlib) still define
-their own and move to it later (#358).
+comparisons of the CPU programs (`vectors_cpu.rs`) of posterize-f32, two-sum, vector-length,
+exp-f32, float-float, forward-dual, complex-pairs and exact-sum use it; the GPU programs still
+define their own and move to it later (#358).
 `Binary32.rne` keeps returning the one NaN `0x7FC00000`; the model does not change.
 
 ## Exactness

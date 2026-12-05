@@ -9,6 +9,8 @@ wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate 
 cpu_matches_reference	with rustc {rustc} on {host}
 cpu_matches_reference	on the {cpu.lines} lines of `generate vectors`
 cpu_matches_reference	{cpu.mismatched} mismatched words
+cpu_matches_reference	of the {cpu.agree.reference vector words.compared} words of the twelve functions, {cpu.agree.reference vector words.nan} were NaN on both sides, {cpu.agree.reference vector words.nan_differ} of them with different bits
+cpu_matches_reference	of the {cpu.agree.composition words.compared} words of the composition, {cpu.agree.composition words.nan} were NaN on both sides, {cpu.agree.composition words.nan_differ} of them with different bits
 cpu_matches_reference	differs from the model on {cpu.inverted} lines
 cpu_mutants	compiled with rustc {rustc} on {host}
 cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail

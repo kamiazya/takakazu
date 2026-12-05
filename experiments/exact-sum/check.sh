@@ -12,8 +12,12 @@
 # accumulator rounds to the policy on every list), the vectors against a Python implementation
 # and its negative control (a copy of the vectors with one result changed must fail), rustc on
 # the hand-written Rust prototype and naga on the hand-written WGSL prototype, the prototype
-# against the vectors, the host's f32 arithmetic and ordinary summation (vectors_cpu.rs), and
-# its negative control (three mutated copies of the prototype must each fail vectors_cpu.rs).
+# against the vectors, the host's f32 arithmetic (bit equality up to NaN, scripts/f32_results.rs,
+# with the counts of NaN results and of those with different bits) and ordinary summation
+# (vectors_cpu.rs), a control of that equality (a NaN of other bits passes; a NaN result of the
+# host changed to +0, and a result that is not a NaN changed to a NaN, each fail with exactly
+# one mismatch), and its negative control (three mutated copies of the prototype must each fail
+# vectors_cpu.rs).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
 # experiments/gpu-conformance/run-exact-sum.sh (records/exact-sum.json), by
@@ -152,6 +156,36 @@ python3 "$tc" grab "$rec" vectors_cpu.rs.pairs out/vectors_cpu.log '^pairs equal
 python3 "$tc" grab "$rec" vectors_cpu.rs.short out/vectors_cpu.log '^short lists equal to the host f64 sum converted to f32: ([0-9]+), 0 mismatched$'
 python3 "$tc" grab-all "$rec" ordinary. out/vectors_cpu.log \
   '^ordinary sums, (?P<key>[a-z]+) lists: (?P<lists>[0-9]+) lists, (?P<differ>[0-9]+) with different ordinary sums across 4 orders, (?P<from_exact>[0-9]+) with the ordinary sum in order different from the exact sum, (?P<exact_differ>[0-9]+) with different exact sums across 4 orders$'
+python3 "$tc" grab-all "$rec" vectors_cpu.rs.agree. out/vectors_cpu.log \
+  '^(?P<key>pairs|short lists): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+
+step "the equality of scripts/f32_results.rs: a NaN for a NaN passes, a NaN against a value fails both ways"
+# The comparison identifies NaNs and nothing else. The pairs run three more times, each with one
+# result of the host changed: a NaN to another NaN (sign and payload changed), which must pass
+# with as many NaN pairs as before; a NaN to +0, and a result that is not a NaN to a NaN, which
+# must each fail with exactly one mismatch. (Random bit patterns almost never sum to +0, so the
+# last control changes the first result that is not a NaN, whatever it is.) A prototype that
+# turned a NaN into a value or a value into a NaN would give the same pairs with the operands
+# exchanged, and the equality is symmetric.
+base_nan=$(sed -n 's/^pairs: [0-9]* results compared, \([0-9]*\) both NaN.*/\1/p' out/vectors_cpu.log)
+nan_control() {
+  local name="$1" want_rc="$2" want="$3" rc
+  set +e
+  ./out/vectors_cpu --pairs-control "$name" > "out/vectors_cpu_$name.log" 2>&1
+  rc=$?
+  set -e
+  grep '^pairs: ' "out/vectors_cpu_$name.log"
+  if [ "$rc" -ne "$want_rc" ]; then
+    echo "vectors_cpu --pairs-control $name: exit code $rc, expected $want_rc" >&2
+    exit 1
+  fi
+  grep -qE "^pairs: [0-9]+ results compared, $want mismatched\$" "out/vectors_cpu_$name.log" \
+    || { echo "$name: expected '$want mismatched' in out/vectors_cpu_$name.log" >&2; exit 1; }
+}
+nan_control other_nan 0 "$base_nan both NaN \\([0-9]+ of them with different bits\\), 0"
+nan_control nan_to_value 1 "$((base_nan - 1)) both NaN \\([0-9]+ of them with different bits\\), 1"
+nan_control value_to_nan 1 "$base_nan both NaN \\([0-9]+ of them with different bits\\), 1"
+echo "a NaN of other bits passes; a NaN result changed to +0 and a value changed to a NaN each fail"
 
 step "negative control: three mutated Rust prototypes each fail vectors_cpu.rs"
 # mutate NAME FROM TO: a copy of the prototype with the fixed text FROM replaced by TO, which

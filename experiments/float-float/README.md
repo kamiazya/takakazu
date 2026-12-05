@@ -62,7 +62,7 @@ So float-float is **not** IEEE 754 binary64 in either direction: it represents s
 | `rust_f32_is_ieee_binary32` | assumed | the Rust reference; rustc does not reassociate or contract `f32` without fast-math flags |
 | `wgsl_f32_is_ieee_binary32` | unknown | not assumed: WGSL allows either rounding direction per operation, flushing subnormals, reassociation and fusion (§ 15.7) |
 | `rust_output_parses`, `wesl_output_validates` | tested | rustc 1.97.1 with `-Dwarnings`; naga-cli 30.0.2 |
-| `cpu_matches_reference` | tested | `vectors_cpu.rs` (rustc 1.97.1 `-O`, x86_64 Linux): 20484 inputs of `generate vectors`, 0 mismatched words; also `f32::mul_add` against `mulFma` |
+| `cpu_matches_reference` | tested | `vectors_cpu.rs` (rustc 1.97.1 `-O`, x86_64 Linux): 20484 inputs of `generate vectors`, 0 mismatched words under bit equality up to NaN (`scripts/f32_results.rs`; 9178 of the 9614 NaN words have other bits than the model's NaN, so plain bit equality does not hold); also `f32::mul_add` against `mulFma` |
 | `cpu_bounds_random` | tested | 4194304 pseudo-random inputs, bounds checked in 640-bit integer arithmetic: sum 4129697 inputs with the hypotheses, product with `mul_add` 3189515, Dekker product 3140069 (in the domain of `dekker_two_prod_tested` of `experiments/two-sum`), 0 failures |
 | `cpu_controls_random` | tested | the sloppy addition misses the bound on 165866 inputs, the naive one is not normalized on 854499 |
 | `cpu_mutants` | tested | each of 8 mutated copies of the emitted Rust fails the vectors |

@@ -6,6 +6,7 @@ wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate 
 cpu_matches_reference	with rustc {rustc} on {host}
 cpu_matches_reference	on the {vectors_cpu.rs.count} inputs of `generate vectors`
 cpu_matches_reference	{vectors_cpu.rs.mismatched} mismatched words
+cpu_matches_reference	of the {vectors_cpu.rs.words} words compared, {vectors_cpu.rs.nan} were NaN on both sides, {vectors_cpu.rs.nan_differ} of them with different bits
 cpu_bounds_random	with rustc {rustc} on {host}
 cpu_bounds_random	on {random.inputs} pseudo-random inputs
 cpu_bounds_random	ff_add_hi, ff_add_lo on the {random.add} inputs with those of add_error_bound
