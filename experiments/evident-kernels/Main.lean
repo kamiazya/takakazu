@@ -110,12 +110,34 @@ def wgslGrammar (root : System.FilePath) : IO UInt32 := do
 def wgslGrammarCheck : String :=
   "EvidentKernels.WgslGrammar: the productions of the WGSL grammar (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/; tokens § 3, template lists § 3.9, types § 6.9, value declarations § 7.4, expressions § 8.19, statements § 9.6, functions § 11.1) restricted to the forms that the printer uses, listed in experiments/evident-kernels/README.md; it rejects any text outside them"
 
+/-- The experiment whose generator prints the WESL module at `p` (generate-crate.sh). -/
+def weslExperiment (p : ModPath) : Option String :=
+  match p.text with
+  | "random/xorshift32" => some "integer-prng"
+  | "random/chip_word" => some "chip-word"
+  | "random/xoshiro128_output" => some "xoshiro128-output"
+  | "random/xoshiro128_state" => some "xoshiro128-state"
+  | "random/bounded_u32" => some "bounded-u32"
+  | "image/tile_pattern" => some "tile-pattern"
+  | "checksum/crc16_ccitt_false" => some "crc16"
+  | _ => none
+
+#guard kernelsPackage.modules.all fun m => (weslExperiment m.path).isSome
+
+/-- The per-model generator output that generate-crate.sh writes as the WESL module at `p`. -/
+def weslSource (p : ModPath) : String :=
+  let exp := (weslExperiment p).getD "?"
+  if p == ⟨"image", "tile_pattern"⟩ then
+    s!"the output of `lake exe generate wesl-crate` and `lake exe generate wesl-masked` of experiments/{exp}, joined by a blank line (experiments/{exp}/generate-crate.sh)"
+  else
+    s!"the output of `lake exe generate wesl` of experiments/{exp}"
+
 /-- The claims about the WESL module at `p` as this crate ships it, which replace the claim
 `wesl_output_validates` of the per-model manifest: that claim is about the per-model
 generator's output, which has no `public`. -/
 def weslClaims (p : ModPath) : List Evidentc.Claim := [
   ⟨"wesl_output_validates", .tested,
-    s!"experiments/evident-kernels/check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on src/shaders/{p.text}.wesl with `public ` removed before `fn` at the start of each line; compare-legacy.sh checks that this text equals the per-model generator's `generate wesl` output. check.sh also runs `lake exe generate wgsl-grammar`, which reads the same text with {wgslGrammarCheck}",
+    s!"experiments/evident-kernels/check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on src/shaders/{p.text}.wesl with `public ` removed before `fn` at the start of each line; the crate drift check of check.sh fails unless the committed file equals what experiments/evident-kernels/generate-crate.sh writes: {weslSource p}, with `fn ` at the start of each line made `public fn `; so this text is that output. check.sh also runs `lake exe generate wgsl-grammar`, which reads the same text with {wgslGrammarCheck}",
     s!"src/shaders/{p.text}.wesl uses the WESL-only keyword `public` (a reserved word of WGSL) and is not itself a WGSL module; with `public ` removed it parses and validates as a WGSL module with the naga version used, and the grammar check derives it from the productions of the WGSL grammar (syntax only: no types, no other rules of the specification). Front ends run: naga 30.0.2 and that grammar check; no other WGSL implementation, such as Tint, was run. The grammar check assumes that its productions are copied correctly from the specification and that the WGSL grammar is unambiguous; neither is proven. Says nothing about other WGSL implementations or about the values computed on a GPU"⟩,
   ⟨"wesl_package_links", .tested,
     s!"experiments/evident-kernels/check.sh: link-check links the entry `generate entry {p.text}`, which imports every public function of this module from evident_kernels::shaders::PACKAGE, with the wesl crate 0.6.0 (default CompileOptions), and requires as many package functions in the result as Evidentc.Wesl.Package.link keeps; naga --input-kind wgsl (naga-cli 30.0.2) validates the linked WGSL",
@@ -203,7 +225,8 @@ def printerEvidence (lang : String) : String :=
   let choice := if lang == "rust" then "the two values of every if expression" else
       "the first two arguments of every select, the values when the condition fails and holds,"
   let (same, pass) := if lang == "rust" then ("The same check", "passes") else ("The same checks", "pass")
-  s!"experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): `lake exe generate asts` writes each {lang} AST of the kernels in the canonical form of EvidentKernels.Canonical; printer-check parses {file} with {parser}, writes the function of the same name in the same form and requires the two to be equal{grammar}. {same} on `lake exe generate printed {lang}` {pass}, and on that text changed as six broken printers would print it (the tokens of << and >> swapped; parentheses dropped; the tokens of + and * swapped in WGSL, and the methods wrapping_add and wrapping_mul in Rust; {choice} swapped; the comparison tokens < and == swapped; for WGSL, the suffix u of literals dropped) {teeth}"
+  let (count, suffix) := if lang == "rust" then ("eight", "") else ("nine", "the suffix u of literals dropped; ")
+  s!"experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): `lake exe generate asts` writes each {lang} AST of the kernels in the canonical form of EvidentKernels.Canonical; printer-check parses {file} with {parser}, writes the function of the same name in the same form and requires the two to be equal{grammar}. {same} on `lake exe generate printed {lang}` {pass}, and on that text changed as {count} broken printers would print it (the tokens of << and >> swapped; parentheses dropped; the tokens of + and * swapped in WGSL, and the methods wrapping_add and wrapping_mul in Rust; {choice} swapped; the comparison tokens < and == swapped; {suffix}the tokens & and | swapped; the tokens + and - swapped in WGSL, and the methods wrapping_add and wrapping_sub in Rust; the tokens / and % swapped) {teeth}"
 
 /-- The scope of the Rust printer check on module `p`. -/
 def rustPrinterScope (p : ModPath) : String :=
@@ -261,11 +284,15 @@ def mutantClaim (p : ModPath) (target : String) (rows : List (String × Nat × N
       "experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): cargo test --features random,checksum,image"
     else
       s!"experiments/gpu-conformance/run.sh on Mesa lavapipe (see {see}; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test"
+  let ops := if rust then
+      "^ by | and by &, ^= by |= and by &=, << by >> and >> by <<, & by | and | by &, the methods wrapping_add by wrapping_sub and by wrapping_mul, wrapping_mul by wrapping_add, wrapping_sub by wrapping_add and rotate_left by rotate_right, % by / and / by %, < by <= and == by !=, the two values of an if expression swapped"
+    else
+      "^ by | and by &, ^= by |= and by &=, << by >> and >> by <<, & by | and | by &, + by - and by *, - by +, * (a product) by +, % by / and / by %, < by <= and == by !=, the increment ++ of a loop by --, the first two arguments of a select swapped"
   let counts := "; ".intercalate (rows.map fun (f, m, e) =>
     s!"{f}: {m} mutants, {m - e} detected, {e} equivalent")
   ⟨s!"{target}_tests_detect_mutants", .tested,
     s!"experiments/evident-kernels/mutants.py {target}, run by {run} on each mutated copy of the crate; the script fails unless every mutant fails the test {test} of this model and no test of another model, except the mutants it lists as equivalent, which must survive. The counts are those of mutants.py {target} --counts",
-    s!"the mutants of the kernels in {file} that mutants.py selects by default (one operator or one integer constant replaced in one line, at one occurrence of each distinct line): {counts}. Mutation score: every mutant not listed as equivalent is detected. The equivalent mutants are argued by hand to return the same value on every input, not proven. Says nothing about other kinds of faults (a deleted line, a wrong variable, two changes at once), or about the other occurrences of a line (mutants.py --all, not run in CI)"⟩
+    s!"the mutants of the kernels in {file} that mutants.py selects by default (one change in one line, at one occurrence of each distinct line; the changes are exactly these: {ops}; an integer constant n by n - 1 and by n + 1, keeping a shift amount below 32 and an index inside its array; no other operator is changed): {counts}. Mutation score: every mutant not listed as equivalent is detected. The equivalent mutants are argued by hand to return the same value on every input, not proven. Says nothing about other kinds of faults (a deleted line, a wrong variable, two changes at once), or about the other occurrences of a line (mutants.py --all, not run in CI)"⟩
 
 /-- `mutants.py --counts` output for module `p`: `(function, mutants, equivalent)` for each
 of its kernels, in order. -/

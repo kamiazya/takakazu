@@ -8,8 +8,8 @@
 // min(v + a, 255), elsewhere max(v - a, 0), with a = amp & 255u. A divisor of 0 is read as
 // 1. The complement is written as ^ 4294967295u. Lean theorem TilePattern.tileWgsl_eval: the
 // WGSL AST of this function returns what the IR program TilePattern.program returns, on every
-// list of arguments; that the program is the model TilePattern.reference is tested on the
-// vectors, not proven.
+// list of arguments; Lean theorem TilePattern.program_eval: the program returns the model
+// TilePattern.reference on every input.
 public fn tile_pattern_word(g0: u32, g1: u32, w: u32, channels: u32, width: u32, scale: u32, amp: u32, word: u32) -> u32 {
     let a = amp & 255u;
     var acc = 0u;

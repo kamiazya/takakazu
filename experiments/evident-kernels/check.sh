@@ -24,10 +24,12 @@
 #   the canonical form of EvidentKernels.Canonical (printer-check); each WESL kernel read
 #   with the rules of the WGSL grammar (a subset, EvidentKernels.WgslGrammar) equals it as
 #   well; the same holds for the text the printers print for the ASTs alone, and that text
-#   changed as six broken printers would print it (shift tokens swapped, parentheses
+#   changed as nine broken printers would print it (shift tokens swapped, parentheses
 #   dropped, the WGSL tokens + and * or the Rust methods wrapping_add and wrapping_mul
 #   swapped, the two values of a WGSL select or a Rust if swapped, the comparison tokens <
-#   and == swapped, WGSL literal suffix dropped) fails on exactly the functions listed;
+#   and == swapped, WGSL literal suffix dropped, the tokens & and | swapped, the WGSL tokens
+#   + and - or the Rust methods wrapping_add and wrapping_sub swapped, the tokens / and %
+#   swapped; Rust has eight of them, without the suffix) fails on exactly the functions listed;
 # * static cost: the member cost of each manifest (Evidentc.Cost) names every kernel printed
 #   from an AST, in Rust and WGSL; it is compared by the crate drift check, which fails on a
 #   copy with one count changed;
@@ -42,7 +44,8 @@
 # * teeth: in a copy of the crate, a changed Rust constant and a link entry that imports an
 #   undeclared name make exactly the two generated tests that cover them fail;
 # * mutation testing (mutants.py rust): each mutant of a generated Rust kernel (one operator
-#   or one integer constant replaced) must fail the vector test of its model in the crate's
+#   or one integer constant replaced, or the two values of an if swapped; the list is in
+#   mutants.py) must fail the vector test of its model in the crate's
 #   cargo test, and no test of another model, unless mutants.py lists it as equivalent;
 # * the vector and oracle tests of the per-model experiments, run against the crate: the
 #   xorshift32 reference sequences (seeds 1, 42, 3735928559), the xorshift32 oracle, the
@@ -314,7 +317,8 @@ python3 "$tc" lock "$rec" printer-check. printer-check/Cargo.lock syn@2 naga
 # naga, rejects `x ^ x << 13u` and keeps the suffix of a literal.
 lake exe generate wgsl-grammar "$crate/src/shaders"
 # The same on the text that the printers print for the ASTs, alone; then teeth: that text
-# as six broken printers would print it must fail on exactly the functions listed. The
+# as broken printers would print it must fail on exactly the functions listed: the six below,
+# and three more after them. The
 # changes are made on the body lines (four spaces of indent), where every `<<`, `>>`, `+`,
 # `*`, `<`, `==`, method name, parenthesis, value of a select or an if, and literal suffix
 # comes from BinOp.token, CmpOp.token, Method.token, parenTemplate, methodTemplate,
@@ -449,6 +453,27 @@ printer_teeth wgsl swap-compare '/^    /{s/ < /\x01/g;s/ == / < /g;s/\x01/ == /g
 # A `var` initialized with an unsuffixed literal is an i32, which naga then rejects.
 printer_teeth wgsl drop-suffix '/^    /s/\([0-9]\)u\b/\1/g' \
   "$({ all4 ERROR wgsl | grep -v xorshift32_step; bounded ERROR wgsl; tile ERROR wgsl; } | sort)" "$(all11 MISMATCH wgsl)"
+# Three more broken printers, for the tokens of BinOp that only random/bounded_u32 and
+# image/tile_pattern use: & and | swapped (only image/tile_pattern has them); + and - swapped in
+# WGSL, and the methods wrapping_add and wrapping_sub in Rust (random/xoshiro128_output has an
+# addition only in xoshiro128pp_output); / and % swapped (random/bounded_u32 has only %). Each
+# changes the token of a binary operator written between spaces, so it gives another operator in
+# the tree, which naga and the grammar check both accept.
+pp() { # STATUS LANG: the output function with an addition
+  echo "$1 $2 random/xoshiro128_output xoshiro128pp_output"
+}
+for lang in rust wgsl; do
+  printer_teeth "$lang" swap-bitwise '/^    /{s/ & /\x01/g;s/ | / \& /g;s/\x01/ | /g}' \
+    "$(tile MISMATCH "$lang")" "$(tile MISMATCH "$lang")"
+  printer_teeth "$lang" swap-div '/^    /{s/ \/ /\x01/g;s/ % / \/ /g;s/\x01/ % /g}' \
+    "$({ bounded MISMATCH "$lang"; tile MISMATCH "$lang"; } | sort)" \
+    "$({ bounded MISMATCH "$lang"; tile MISMATCH "$lang"; } | sort)"
+done
+printer_teeth rust swap-sub '/^    /{s/wrapping_add/\x01/g;s/wrapping_sub/wrapping_add/g;s/\x01/wrapping_sub/g}' \
+  "$({ pp MISMATCH rust; bounded MISMATCH rust; tile MISMATCH rust; } | sort)"
+printer_teeth wgsl swap-sub '/^    /{s/ + /\x01/g;s/ - / + /g;s/\x01/ - /g}' \
+  "$({ pp MISMATCH wgsl; bounded MISMATCH wgsl; tile MISMATCH wgsl; } | sort)" \
+  "$({ pp MISMATCH wgsl; bounded MISMATCH wgsl; tile MISMATCH wgsl; } | sort)"
 
 step "static cost: each manifest records the cost of every kernel, and a changed count fails the crate drift check"
 # The member cost of each manifest (Evidentc.Cost, written by the per-model generators) is part

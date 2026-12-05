@@ -2,11 +2,16 @@
 # Write the files of the tile-pattern model from the generator into DIR, for
 # experiments/evident-kernels/generate-crate.sh, which moves them into crates/evident-kernels.
 #
-#   src/lib.rs          `generate rust` (tile_pattern_word), then `generate rust-masked`
+#   src/lib.rs          `generate rust-crate` (tile_pattern_word), then `generate rust-masked`
 #                       (tile_pattern_masked_word), then unit tests
-#   tile_pattern.wgsl   `generate wesl`, then `generate wesl-masked` (plain WGSL, no
+#   tile_pattern.wgsl   `generate wesl-crate`, then `generate wesl-masked` (plain WGSL, no
 #                       WESL-only syntax)
 #   manifest.json       `generate manifest` (claims of both functions; no layer fingerprints)
+#
+# `rust-crate` and `wesl-crate` are `rust` and `wesl` with the end of the doc comment naming the
+# theorem TilePattern.program_eval (the program returns the model on every input) in place of the
+# earlier text, which says that this is tested on the vectors; `rust` and `wesl` keep that text
+# so that the files that the runs of this experiment name do not change.
 #
 # The two functions are one model, so they share one module. A Rust file may have inner doc
 # comments (`//!`) only before its first item, so the leading `//!` lines of `generate
@@ -35,7 +40,7 @@ cd "$here"
 # Write to temporary files first, so that a failing generator leaves DIR unchanged.
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-lake exe generate rust > "$tmp/lib.rs"
+lake exe generate rust-crate > "$tmp/lib.rs"
 lake exe generate rust-masked > "$tmp/masked.rs"
 grep -q '^//!' "$tmp/masked.rs" || { echo "generate-crate.sh: no inner doc comment in rust-masked" >&2; exit 1; }
 {
@@ -88,7 +93,7 @@ mod tests {
     }
 }
 RS
-lake exe generate wesl > "$tmp/tile_pattern.wgsl"
+lake exe generate wesl-crate > "$tmp/tile_pattern.wgsl"
 echo >> "$tmp/tile_pattern.wgsl"
 lake exe generate wesl-masked >> "$tmp/tile_pattern.wgsl"
 lake exe generate manifest > "$tmp/manifest.json"

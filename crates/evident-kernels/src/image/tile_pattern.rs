@@ -8,8 +8,9 @@
 /// k < 32 and bit 63 - k of g1 otherwise. Where it is set the byte v becomes min(v + a, 255),
 /// elsewhere max(v - a, 0), with a = amp & 255. A divisor of 0 is read as 1. Lean theorem
 /// TilePattern.tileRust_eval: the Rust AST of this function returns what the IR program
-/// TilePattern.program returns, on every list of arguments; that the program is the model
-/// TilePattern.reference is tested on the vectors, not proven.
+/// TilePattern.program returns, on every list of arguments; Lean theorem
+/// TilePattern.program_eval: the program returns the model TilePattern.reference on every
+/// input.
 pub fn tile_pattern_word(g0: u32, g1: u32, w: u32, channels: u32, width: u32, scale: u32, amp: u32, word: u32) -> u32 {
     let a = amp & 255u32;
     let mut acc = 0u32;

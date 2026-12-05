@@ -20,9 +20,12 @@ gpu_values	with wesl {lavapipe.crate-test.wesl} and runs it as a compute shader 
 gpu_values	tested with mesa-vulkan-drivers {lavapipe.package.mesa-vulkan-drivers}, adapter "{lavapipe.adapter}")
 gpu_values	recorded in experiments/gpu-conformance/records/lavapipe.json (run of {lavapipe.date})
 rust_tests_detect_mutants	run by experiments/evident-kernels/check.sh (rustc {rustc}, {host})
+# The text between these two is the claims the GPU test bears on, which differ by model; each
+# section below requires the whole sentence.
 wesl_tests_detect_mutants	run by experiments/gpu-conformance/run.sh on Mesa lavapipe (see
 wesl_tests_detect_mutants	; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test
 [random/xorshift32]
+wesl_tests_detect_mutants	run by experiments/gpu-conformance/run.sh on Mesa lavapipe (see gpu_values or gpu_matches_lean; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test
 rust_output_parses	@integer-prng
 period_full	@integer-prng
 cpu_matches_lean	@integer-prng
@@ -38,6 +41,7 @@ gpu_matches_lean/further	returns the Lean reference on every one of the {lavapip
 rust_tests_detect_mutants	xorshift32_step: {mutants-rust.xorshift32_step.mutants} mutants, {mutants-rust.xorshift32_step.detected} detected, {mutants-rust.xorshift32_step.equivalent} equivalent
 wesl_tests_detect_mutants	xorshift32_step: {lavapipe.mutants-wesl.xorshift32_step.mutants} mutants, {lavapipe.mutants-wesl.xorshift32_step.detected} detected, {lavapipe.mutants-wesl.xorshift32_step.equivalent} equivalent
 [random/chip_word]
+wesl_tests_detect_mutants	run by experiments/gpu-conformance/run.sh on Mesa lavapipe (see gpu_values or gpu_matches_lean; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test
 rust_output_parses	@chip-word
 reference_matches_python	@chip-word
 cpu_matches_reference	@chip-word
@@ -48,6 +52,7 @@ rust_tests_detect_mutants	xorshift32_state32: {mutants-rust.xorshift32_state32.m
 wesl_tests_detect_mutants	xorshift32_chip_word: {lavapipe.mutants-wesl.xorshift32_chip_word.mutants} mutants, {lavapipe.mutants-wesl.xorshift32_chip_word.detected} detected, {lavapipe.mutants-wesl.xorshift32_chip_word.equivalent} equivalent
 wesl_tests_detect_mutants	xorshift32_state32: {lavapipe.mutants-wesl.xorshift32_state32.mutants} mutants, {lavapipe.mutants-wesl.xorshift32_state32.detected} detected, {lavapipe.mutants-wesl.xorshift32_state32.equivalent} equivalent
 [random/xoshiro128_output]
+wesl_tests_detect_mutants	run by experiments/gpu-conformance/run.sh on Mesa lavapipe (see gpu_values or gpu_matches_lean; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test
 rust_output_parses	@xoshiro128-output
 reference_matches_python	@xoshiro128-output
 cpu_matches_reference	@xoshiro128-output
@@ -58,6 +63,7 @@ rust_tests_detect_mutants	xoshiro128ss_output: {mutants-rust.xoshiro128ss_output
 wesl_tests_detect_mutants	xoshiro128pp_output: {lavapipe.mutants-wesl.xoshiro128pp_output.mutants} mutants, {lavapipe.mutants-wesl.xoshiro128pp_output.detected} detected, {lavapipe.mutants-wesl.xoshiro128pp_output.equivalent} equivalent
 wesl_tests_detect_mutants	xoshiro128ss_output: {lavapipe.mutants-wesl.xoshiro128ss_output.mutants} mutants, {lavapipe.mutants-wesl.xoshiro128ss_output.detected} detected, {lavapipe.mutants-wesl.xoshiro128ss_output.equivalent} equivalent
 [random/xoshiro128_state]
+wesl_tests_detect_mutants	run by experiments/gpu-conformance/run.sh on Mesa lavapipe (see gpu_values or gpu_matches_lean; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test
 rust_output_parses	@xoshiro128-state
 reference_matches_python	@xoshiro128-state
 cpu_matches_reference	@xoshiro128-state
@@ -68,6 +74,7 @@ rust_tests_detect_mutants	xoshiro128_advance: {mutants-rust.xoshiro128_advance.m
 wesl_tests_detect_mutants	xoshiro128_next: {lavapipe.mutants-wesl.xoshiro128_next.mutants} mutants, {lavapipe.mutants-wesl.xoshiro128_next.detected} detected, {lavapipe.mutants-wesl.xoshiro128_next.equivalent} equivalent
 wesl_tests_detect_mutants	xoshiro128_advance: {lavapipe.mutants-wesl.xoshiro128_advance.mutants} mutants, {lavapipe.mutants-wesl.xoshiro128_advance.detected} detected, {lavapipe.mutants-wesl.xoshiro128_advance.equivalent} equivalent
 [random/bounded_u32]
+wesl_tests_detect_mutants	run by experiments/gpu-conformance/run.sh on Mesa lavapipe (see gpu_values or gpu_matches_lean; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test
 rust_output_parses	@bounded-u32
 reference_matches_python	@bounded-u32
 cpu_matches_reference	@bounded-u32
@@ -75,6 +82,7 @@ gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.ran
 rust_tests_detect_mutants	bounded_u32_try: {mutants-rust.bounded_u32_try.mutants} mutants, {mutants-rust.bounded_u32_try.detected} detected, {mutants-rust.bounded_u32_try.equivalent} equivalent
 wesl_tests_detect_mutants	bounded_u32_try: {lavapipe.mutants-wesl.bounded_u32_try.mutants} mutants, {lavapipe.mutants-wesl.bounded_u32_try.detected} detected, {lavapipe.mutants-wesl.bounded_u32_try.equivalent} equivalent
 [checksum/crc16_ccitt_false]
+wesl_tests_detect_mutants	run by experiments/gpu-conformance/run.sh on Mesa lavapipe (see gpu_values or gpu_matches_lean; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test
 rust_output_parses	@crc16
 reference_matches_crc_hqx	@crc16
 cpu_matches_reference	@crc16
@@ -82,6 +90,7 @@ gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.che
 rust_tests_detect_mutants	crc16_ccitt_false_magic_id: {mutants-rust.crc16_ccitt_false_magic_id.mutants} mutants, {mutants-rust.crc16_ccitt_false_magic_id.detected} detected, {mutants-rust.crc16_ccitt_false_magic_id.equivalent} equivalent
 wesl_tests_detect_mutants	crc16_ccitt_false_magic_id: {lavapipe.mutants-wesl.crc16_ccitt_false_magic_id.mutants} mutants, {lavapipe.mutants-wesl.crc16_ccitt_false_magic_id.detected} detected, {lavapipe.mutants-wesl.crc16_ccitt_false_magic_id.equivalent} equivalent
 [image/tile_pattern]
+wesl_tests_detect_mutants	run by experiments/gpu-conformance/run.sh on Mesa lavapipe (see cpu_gpu_agreement and masked_gpu_values; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test
 program_matches_vectors	@tile-pattern
 rust_output_parses	@tile-pattern
 reference_matches_python	@tile-pattern

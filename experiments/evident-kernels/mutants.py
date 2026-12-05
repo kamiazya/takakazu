@@ -9,8 +9,12 @@ module under src/shaders) with one operator or one integer constant replaced:
   in Rust, `wrapping_add` by `wrapping_sub`
   and by `wrapping_mul`, `wrapping_mul` by `wrapping_add`, and `rotate_left` by
   `rotate_right`;
-* `%` by `/`; the comparison `<` by `<=`, and `==` by `!=`; in WESL, the increment `++` of a
-  loop counter by `--`;
+* the bitwise `&` by `|`, and `|` by `&`; in WESL, `-` by `+`, and in Rust, `wrapping_sub` by
+  `wrapping_add`;
+* `%` by `/`, and `/` by `%`; the comparison `<` by `<=`, and `==` by `!=`; in WESL, the
+  increment `++` of a loop counter by `--`;
+* the two values of a choice swapped: the first two arguments of a WESL `select(f, t, c)`, and
+  the two blocks of a Rust `if c { a } else { b }` whose blocks hold no braces;
 * a shift amount n by n - 1 (if n > 0) and by n + 1 (if n < 31);
 * an array index n (`state[n]` in Rust, `(*state)[nu]` in WESL) by n - 1 (if n > 0) and by
   n + 1 (if n + 1 is below the length N of the array in the function's signature,
@@ -22,7 +26,9 @@ module under src/shaders) with one operator or one integer constant replaced:
   the count `Nu32` of a Rust `for i in 0..Nu32`, and the initializer `0u` and the count `Nu` of
   a WESL `for (var i = 0u; i < Nu; i++)`.
 
-A line of a loop body is one line of the text, so its mutant changes every iteration.
+No other operator is mutated. `&`, `|`, `-` and `/` are binary operators between spaces, as
+the printers write them (not `&mut`, `||`, `->` or a comment). A line of a loop body is one line
+of the text, so its mutant changes every iteration.
 
 The kernels are the functions of each WESL module and the Rust functions of the same names
 (so not `xorshift32_next`, which calls `xorshift32_step`, nor the host helper). By default,
@@ -237,21 +243,54 @@ def equivalent(target, m):
     return None
 
 
-OP = re.compile(r"\^=|<<|>>|\^|\+\+|\+|\*|%|(?<= )<(?= )|==|\b(?:wrapping_add|wrapping_mul|rotate_left)\b"
+OP = re.compile(r"\^=|<<|>>|\^|\+\+|\+|\*|%|(?<= )<(?= )|==|(?<= )[&|/-](?= )"
+                r"|\b(?:wrapping_add|wrapping_mul|wrapping_sub|rotate_left)\b"
                 r"|(?<![A-Za-z0-9_])\d+(?:u32|u)?(?![A-Za-z0-9_])")
 
 # Replacements of the operators other than the integer constants.
 REPLACEMENTS = {
     "^": ("|", "&"), "^=": ("|=", "&="), "<<": (">>",), ">>": ("<<",),
     "+": ("-", "*"), "*": ("+",), "%": ("/",), "<": ("<=",), "==": ("!=",), "++": ("--",),
+    "&": ("|",), "|": ("&",), "-": ("+",), "/": ("%",),
     "wrapping_add": ("wrapping_sub", "wrapping_mul"), "wrapping_mul": ("wrapping_add",),
-    "rotate_left": ("rotate_right",),
+    "wrapping_sub": ("wrapping_add",), "rotate_left": ("rotate_right",),
 }
+
+
+RUST_CHOICE = re.compile(r"\{ ([^{}]*) \} else \{ ([^{}]*) \}")
+
+
+def choices(line):
+    """Yields (column, original text, text with the two values swapped) for each choice of one
+    line: each WESL call select(f, t, c), and each Rust `{ a } else { b }` of an if expression
+    (an if whose condition holds an if is found through its blocks, which hold no braces)."""
+    for m in RUST_CHOICE.finditer(line):
+        yield m.start(), m.group(0), f"{{ {m.group(2)} }} else {{ {m.group(1)} }}"
+    for m in re.finditer(r"\bselect\(", line):
+        depth, args, start = 0, [], m.end()
+        for k in range(m.end(), len(line)):
+            c = line[k]
+            if c == "(":
+                depth += 1
+            elif c == ")" and depth > 0:
+                depth -= 1
+            elif c in ",)" and depth == 0:
+                args.append(line[start:k].strip())
+                start = k + 1
+                if c == ")":
+                    break
+        else:
+            sys.exit(f"an unbalanced select: {line!r}")
+        if len(args) != 3:
+            sys.exit(f"a select without three arguments: {line!r}")
+        tok = line[m.start():k + 1]
+        yield m.start(), tok, f"select({args[1]}, {args[0]}, {args[2]})"
 
 
 def line_mutants(line, length=None):
     """Yields (column, original token, replacement) for each mutant of one line. `length` is
     the length of the array in the function's signature, if any, which bounds the indices."""
+    yield from choices(line)
     for m in OP.finditer(line):
         tok = m.group(0)
         if tok == "*" and not re.search(r"[\w)\]]\s*$", line[:m.start()]):

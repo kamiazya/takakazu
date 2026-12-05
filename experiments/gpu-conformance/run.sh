@@ -20,7 +20,8 @@
 # its negative control: a copy of the crate with one changed WESL constant must fail exactly
 # that module's GPU test. Last, mutation testing of that GPU test
 # (experiments/evident-kernels/mutants.py wesl): each mutant of a WESL kernel (one operator or
-# one integer constant replaced) must fail the GPU test of its model, and no test of another
+# one integer constant replaced, or the first two arguments of a select swapped; the list is in
+# mutants.py) must fail the GPU test of its model, and no test of another
 # model, unless mutants.py lists it as equivalent. Then the record of the run (record.sh):
 # out/lavapipe-record.json must equal records/lavapipe.json, the date apart.
 set -euo pipefail
