@@ -5,7 +5,8 @@ import FixedPoint.Kernel
 # The 5/3 transform on 32-bit words
 
 The same lifting steps over `BitVec 32`, read as `i32`, with the operations that the shared IR
-has: the wrapping sum, the complement and the logical shift. `a - b` is `a + ~b + 1` (`wsub`),
+has: the wrapping sum, the complement and the logical shift. `a - b` is `a + ~b + 1` (`wsub`,
+equal to the wrapping difference by `wsub_eq`),
 and the floor of `t / 2^k` is `((t + 2^31) >> k) + 2^32 - 2^(31-k)` (`wAsr1`, `wAsr2`): adding
 `2^31` turns the signed order of the word into the unsigned one, the logical shift is then the
 floor, and the last term removes the shifted bias (`wAsr1_toInt`, `wAsr2_toInt`).

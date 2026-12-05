@@ -31,8 +31,8 @@ and the loops of the function in source order (outer before inner): for each, it
 (`for i in 0..Nu32` in Rust, `for (var i = 0u; i < Nu; i++)` in WGSL) are not counted as
 operations; the trip count stands for them.
 
-What is counted (`Op.key`): `u32` xor, and, or, shifts, rotation, wrapping `+` and `*` (in Rust the
-methods `wrapping_add` and `wrapping_mul`, in WGSL `+` and `*` on `u32`), `/` and `%`; the
+What is counted (`Op.key`): `u32` xor, and, or, shifts, rotation, wrapping `+`, `-` and `*` (in Rust
+the methods `wrapping_add`, `wrapping_sub` and `wrapping_mul`, in WGSL `+`, `-` and `*` on `u32`), `/` and `%`; the
 comparisons `==` and `<` and the choice of one of two values (`select` in WGSL, an `if`
 expression in Rust); `f32` `<`, `+`, `-`, `*`, `/`, square root (`e.sqrt()` in Rust, `sqrt(e)`
 in WGSL) and truncation (`e.trunc()`, `trunc(e)`); the conversions `u32` to `f32`
@@ -122,7 +122,8 @@ def rustCmpOp (f32 : Bool) : Rust.CmpOp → Op
   | .eq => .eq | .lt => if f32 then .ltF32 else .lt
 
 def rustMethod : Rust.Method → Op
-  | .wrappingAdd => .addU32 | .wrappingMul => .mulU32 | .rotateLeft => .rotateLeft
+  | .wrappingAdd => .addU32 | .wrappingSub => .subU32 | .wrappingMul => .mulU32
+  | .rotateLeft => .rotateLeft
 
 /-- The operations of a Rust expression of type `f32` (`f32 = true`) or `u32`. Only `/`
 depends on the type: `+`, `-` and `*` are given a value on `f32` only, the wrapping methods on

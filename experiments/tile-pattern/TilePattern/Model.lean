@@ -27,7 +27,7 @@ the byte as `(word >> sh) & 255` and its replacement as `nb << sh`, where the am
 `sh = (j << 3) & 24` is `8j` for the loop counter `j < 4`. The amounts of the shifts by an
 expression are proven below 32 by the check (`Ir.Expr.below32`: an `&` with a literal below 32).
 The saturating update is written without a branch: `v + a`, then `select` of it and `255` by
-`v + a < 256`; `v + (!a + 1)`, the wrapping difference, and `select` of it and `0` by `v < a`.
+`v + a < 256`; `v - a`, the wrapping difference, and `select` of it and `0` by `v < a`.
 
 What is proven here: the program passes the check (`program_checked`), and it returns the
 reference on the inputs of `knownInputs` (`program_known`, by evaluation in the kernel). That
@@ -92,7 +92,7 @@ def program : Program where
       .decl "s" (.add (.var "v") (.var "a")),
       .decl "hi" (.select .lt (.var "s") (.lit 256) (.var "s") (.lit 255)),
       .decl "lo" (.select .lt (.var "v") (.var "a") (.lit 0)
-        (.add (.var "v") (.add (.not (.var "a")) (.lit 1)))),
+        (.sub (.var "v") (.var "a"))),
       .decl "nb" (.select .eq (.var "bit") (.lit 0) (.var "lo") (.var "hi")),
       .assign "acc" (.or (.var "acc") (.shlBy (.var "nb") (shiftOf (.var "j"))))]]
   result := .var "acc"

@@ -36,8 +36,9 @@ rejects its expression (`Kernel.lean` has fixed examples).
 monitor and its value); `observe_success_iff`, `observe_violation_iff`, `observe_unsupported_iff`
 and `observe_unchecked_iff` say exactly when each outcome is reported.
 
-The IR has no subtraction: `subExpr x y` is `x + ~y + 1`, with the operand that reads a variable
-first, as the IR check requires of a sum.
+`subExpr x y` is `x + ~y + 1`, with the operand that reads a variable first, as the IR check
+requires of a sum. The wrapping `-` of the IR is not used: its check needs `x` to read a
+variable, and in a contract the variable may be only in `y`.
 -/
 
 namespace RuntimeMonitor
@@ -85,7 +86,8 @@ theorem select_eval {env : Ir.Env} {op : CmpOp} {a b t f : Expr} {x y vt vf : Bi
     (Expr.select op a b t f).eval env = some (if op.apply x y then vt else vf) := by
   simp [Expr.eval, ha, hb, ht, hf]
 
-/-- `x - y` without a subtraction: `x + ~y + 1`, the operand that reads a variable first. -/
+/-- `x - y` as `x + ~y + 1`, the operand that reads a variable first (`Expr.sub` would need `x`
+to read one). -/
 def subExpr (x y : Expr) : Expr :=
   if x.hasVar then .add (.add x (.not y)) (.lit 1) else .add (.add (.not y) x) (.lit 1)
 

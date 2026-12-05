@@ -57,7 +57,7 @@ and the three terms are at most `17168 · 511`, `21641 · 2^12` and `2^25`, whos
 
 ### The kernel
 
-The 5/3 transform of eight samples is two programs of the shared IR over eight `u32` words, the two's complement bits of `i32` samples, `lift53_fwd` and `lift53_inv`. The IR has no subtraction and no arithmetic shift: `a - b` is written `a + ~b + 1`, and the floor of `t / 2^k` as `((t + 2^31) >> k) + 2^32 - 2^(31-k)` (`wAsr1_toInt`, `wAsr2_toInt`). The first lines of the emitted Rust:
+The 5/3 transform of eight samples is two programs of the shared IR over eight `u32` words, the two's complement bits of `i32` samples, `lift53_fwd` and `lift53_inv`. The IR has a wrapping `-` but no arithmetic shift. `a - b` is written `a + ~b + 1` (`wsub`, equal to the wrapping difference by `wsub_eq`), the form that the word-level lemmas are about, and the floor of `t / 2^k` as `((t + 2^31) >> k) + 2^32 - 2^(31-k)` (`wAsr1_toInt`, `wAsr2_toInt`). The first lines of the emitted Rust:
 
 ```rust
 pub fn lift53_fwd(x0: u32, x1: u32, x2: u32, x3: u32, x4: u32, x5: u32, x6: u32, x7: u32) -> [u32; 8] {

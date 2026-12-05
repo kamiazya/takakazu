@@ -38,7 +38,6 @@ import MonoidScan
 #print axioms BlockScan.false_combine
 #print axioms BlockScan.combine_false
 #print axioms BlockScan.Block.scan_inQuote
-#print axioms Evidentc.Ir.not_eq_xor_allOnes
 #print axioms Evidentc.Ir.ArrayProgram.toRust_eval
 #print axioms Evidentc.Ir.ArrayProgram.toRust?_eval
 #print axioms Evidentc.Ir.ArrayProgram.toRust?_ok_iff

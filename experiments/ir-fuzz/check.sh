@@ -163,11 +163,11 @@ for c in $recip; do
   [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c f32 programs were rewritten with a rounded reciprocal" >&2; exit 1; }
 done
 
-step "fuzz: at least $MIN_ACCEPTED accepted programs and arrays with each of /, << and >> by an expression"
+step "fuzz: at least $MIN_ACCEPTED accepted programs and arrays with each of /, << and >> by an expression, and -"
 newops=$(sed -n 's/^accepted u32 programs and arrays with: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | tr -d ' ')
-[ "$(echo "$newops" | wc -l)" -eq 3 ] || { echo "expected three counts of programs with / and shifts by an expression" >&2; exit 1; }
+[ "$(echo "$newops" | wc -l)" -eq 4 ] || { echo "expected four counts of programs with /, shifts by an expression and -" >&2; exit 1; }
 for c in $newops; do
-  [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c accepted programs use one of /, << or >> by an expression" >&2; exit 1; }
+  [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c accepted programs use one of /, << or >> by an expression, or -" >&2; exit 1; }
 done
 
 step "fuzz: at least $MIN_ACCEPTED accepted polynomial programs, as many rewritten in Horner's form (through rustc and naga above), and as many in which Horner's form applies but is not kept"

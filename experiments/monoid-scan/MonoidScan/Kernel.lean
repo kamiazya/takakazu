@@ -16,10 +16,8 @@ before lowering; each application is an ordinary program of the existing IR, and
 lowerings turn it into one concrete Rust function and one concrete WGSL function
 (`scanRust_eval`, `scanWgsl_eval`, for every instance whose program is checked).
 
-Instances: `xorInst` (`^`), `addInst` (`+` modulo 2³²) and the control `subInst`. The IR has
-no subtraction, so `subInst` writes `a - b` as `a + ~b + 1`, with the proof that it is the
-subtraction modulo 2³² (`subInst.expr_eval`, from `BitVec.sub_toAdd` and
-`BitVec.neg_eq_not_add`).
+Instances: `xorInst` (`^`), `addInst` (`+` modulo 2³²) and the control `subInst` (`-` modulo
+2³², the IR's `sub`).
 
 The law is separate evidence: a `LawfulInstance` is an `Instance` with proofs of associativity
 and of the right identity. `lawfulInstances` lists `xorLawful` and `addLawful`, and no
@@ -131,17 +129,13 @@ def addInst : Instance where
   expr := .add
   expr_eval := fun env a b x y ha hb => by simp [Expr.eval, ha, hb, add32]
 
-/-- The control: subtraction modulo 2³², written `a + ~b + 1` (the IR has no subtraction). -/
+/-- The control: subtraction modulo 2³². -/
 def subInst : Instance where
   name := "wrapping_sub"
   op := sub32
   e := 0
-  expr := fun a b => .add (.add a (.not b)) (.lit 1)
-  expr_eval := fun env a b x y ha hb => by
-    simp only [Expr.eval, ha, hb, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
-      Option.some.injEq]
-    rw [sub32, BitVec.sub_toAdd, BitVec.neg_eq_not_add, BitVec.add_assoc]
-    rfl
+  expr := .sub
+  expr_eval := fun env a b x y ha hb => by simp [Expr.eval, ha, hb, sub32]
 
 /-- Xor with its laws. -/
 def xorLawful : LawfulInstance where

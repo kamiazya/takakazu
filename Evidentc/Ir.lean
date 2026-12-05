@@ -10,8 +10,8 @@ statement declares a new mutable variable (`decl`), assigns to one (`assign`), o
 list of statements a constant number of times (`loop`, see below). An
 expression is a variable, a 32-bit literal, the bitwise `a ^ b`, `a & b`, `a | b` and the
 complement `not a`, `a << k` or `a >> k` (logical), the
-wrapping sum `a + b` and product `a * b` (modulo `2^32`), `a` rotated left by `k`, where the
-shift and rotation amount `k` is a constant, the shifts `a << b` and `a >> b` (`shlBy`,
+wrapping sum `a + b`, difference `a - b` and product `a * b` (modulo `2^32`), `a` rotated
+left by `k`, where the shift and rotation amount `k` is a constant, the shifts `a << b` and `a >> b` (`shlBy`,
 `shrBy`) by an expression `b` that is proven below `32` (`Expr.below32`), the quotient `a / b`
 and the remainder `a % b` of unsigned division by a
 divisor that is proven non-zero (`Expr.nonZero`), or `select op a b t f`, which is `t` if
@@ -180,6 +180,8 @@ inductive Expr where
   | shr (a : Expr) (k : Nat)
   /-- `a + b` modulo `2^32`. -/
   | add (a b : Expr)
+  /-- `a - b` modulo `2^32` (wrapping). -/
+  | sub (a b : Expr)
   /-- `a * b` modulo `2^32`. -/
   | mul (a b : Expr)
   /-- `a` rotated left by `k` bits. -/
@@ -275,6 +277,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .shl a k => do pure ((← a.eval env) <<< k)
   | .shr a k => do pure ((← a.eval env) >>> k)
   | .add a b => do pure ((← a.eval env) + (← b.eval env))
+  | .sub a b => do pure ((← a.eval env) - (← b.eval env))
   | .mul a b => do pure ((← a.eval env) * (← b.eval env))
   | .rotl a k => do pure ((← a.eval env).rotateLeft k)
   | .rem a b => do pure ((← a.eval env) % (← b.eval env))
@@ -349,8 +352,8 @@ a literal (see `Evidentc.Rust`). -/
 def Expr.hasVar : Expr → Bool
   | .var _ => true
   | .lit _ => false
-  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b | .div a b | .shlBy a b
-  | .shrBy a b => a.hasVar || b.hasVar
+  | .xor a b | .and a b | .or a b | .add a b | .sub a b | .mul a b | .rem a b | .div a b
+  | .shlBy a b | .shrBy a b => a.hasVar || b.hasVar
   | .not a | .shl a _ | .shr a _ | .rotl a _ => a.hasVar
   | .select _ _ _ t f => t.hasVar || f.hasVar
 
@@ -427,9 +430,9 @@ or more on `u32`, and the WGSL lowering writes a rotation by `k` with a shift by
 A shift by an expression of `32` or more panics in a debug build of Rust and is taken modulo
 `32` by WGSL; the target semantics give it no value, and the lowering theorems use the bound
 through `Expr.below32_eval`.
-A left operand that reads a variable keeps every shift, `+` and `*` out of WGSL's
+A left operand that reads a variable keeps every shift, `+`, `-` and `*` out of WGSL's
 const-expressions, whose extra rules on shifted-out bits and on overflow the WGSL AST
-semantics does not give a value (see `Evidentc.Wgsl`); for a rotation, `+` and `*` it is
+semantics does not give a value (see `Evidentc.Wgsl`); for a rotation, `+`, `-` and `*` it is
 also the receiver of a Rust method call, whose type must be `u32` rather than an integer
 literal of unknown type (see `Evidentc.Rust`). The divisor rule is for both targets: in
 Rust, `a % 0` and `a / 0` panic, and a constant divisor of `0` is rejected by rustc; in WGSL,
@@ -447,7 +450,7 @@ def Expr.checked : Expr → Bool
   | .xor a b | .and a b | .or a b => a.checked && b.checked
   | .not a => a.checked
   | .shl a k | .shr a k => decide (k < 32) && a.hasVar && a.checked
-  | .add a b | .mul a b => a.hasVar && a.checked && b.checked
+  | .add a b | .sub a b | .mul a b => a.hasVar && a.checked && b.checked
   | .rotl a k => decide (0 < k) && decide (k < 32) && a.hasVar && a.checked
   | .rem a b => b.nonZero && a.checked && b.checked
   | .div a b => b.nonZero && a.hasVar && a.checked && b.checked
@@ -505,8 +508,8 @@ it in the body.
 def Expr.reads (n : String) : Expr → Bool
   | .var m => m == n
   | .lit _ => false
-  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b | .div a b | .shlBy a b
-  | .shrBy a b => a.reads n || b.reads n
+  | .xor a b | .and a b | .or a b | .add a b | .sub a b | .mul a b | .rem a b | .div a b
+  | .shlBy a b | .shrBy a b => a.reads n || b.reads n
   | .not a | .shl a _ | .shr a _ | .rotl a _ => a.reads n
   | .select _ a b t f => a.reads n || b.reads n || t.reads n || f.reads n
 
@@ -592,8 +595,8 @@ ones (`decl`) that no counter (or load, in an indexed program) of the same name 
 def Expr.within (vars : List String) : Expr → Bool
   | .var n => vars.contains n
   | .lit _ => true
-  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b | .div a b | .shlBy a b
-  | .shrBy a b => a.within vars && b.within vars
+  | .xor a b | .and a b | .or a b | .add a b | .sub a b | .mul a b | .rem a b | .div a b
+  | .shlBy a b | .shrBy a b => a.within vars && b.within vars
   | .not a | .shl a _ | .shr a _ | .rotl a _ => a.within vars
   | .select _ a b t f => a.within vars && b.within vars && t.within vars && f.within vars
 
@@ -634,7 +637,7 @@ theorem Program.checked_parts {p : Program} (h : p.checked = true) :
 /-- The error of the checked lowerings on a program that is not checked. -/
 def Program.uncheckedMessage : String :=
   "a shift amount is 32 or more, a rotation amount is 0 or 32 or more, a shift, " ++
-  "rotation, +, * or / has no variable in its left operand, or the divisor of a / or % is not " ++
+  "rotation, +, -, * or / has no variable in its left operand, or the divisor of a / or % is not " ++
   "a non-zero literal, a select of two non-zero values, or a guard if a == 0 then t else a, " ++
   "or the amount of a shift by an expression is not a literal below 32, an & with an operand " ++
   "below 32, a % by a literal from 1 to 32, or a select of two amounts below 32, " ++
@@ -673,7 +676,7 @@ theorem Expr.nonZero_eval (env : Env) :
         simpa [CmpOp.apply] using hc
   | .var _, _, h, _ | .xor _ _, _, h, _ | .and _ _, _, h, _ | .or _ _, _, h, _
   | .not _, _, h, _ | .shl _ _, _, h, _ | .shr _ _, _, h, _
-  | .add _ _, _, h, _ | .mul _ _, _, h, _ | .rotl _ _, _, h, _ | .rem _ _, _, h, _
+  | .add _ _, _, h, _ | .sub _ _, _, h, _ | .mul _ _, _, h, _ | .rotl _ _, _, h, _ | .rem _ _, _, h, _
   | .div _ _, _, h, _ | .shlBy _ _, _, h, _ | .shrBy _ _, _, h, _ => by
     simp [Expr.nonZero] at h
 
@@ -710,12 +713,12 @@ theorem Expr.below32_eval (env : Env) :
     · exact Expr.below32_eval env f vf h.2 hf
   | .rem _ (.var _), _, h, _ | .rem _ (.xor _ _), _, h, _ | .rem _ (.and _ _), _, h, _
   | .rem _ (.or _ _), _, h, _ | .rem _ (.not _), _, h, _ | .rem _ (.shl _ _), _, h, _
-  | .rem _ (.shr _ _), _, h, _ | .rem _ (.add _ _), _, h, _ | .rem _ (.mul _ _), _, h, _
+  | .rem _ (.shr _ _), _, h, _ | .rem _ (.add _ _), _, h, _ | .rem _ (.sub _ _), _, h, _ | .rem _ (.mul _ _), _, h, _
   | .rem _ (.rotl _ _), _, h, _ | .rem _ (.rem _ _), _, h, _ | .rem _ (.div _ _), _, h, _
   | .rem _ (.shlBy _ _), _, h, _ | .rem _ (.shrBy _ _), _, h, _
   | .rem _ (.select _ _ _ _ _), _, h, _
   | .var _, _, h, _ | .xor _ _, _, h, _ | .or _ _, _, h, _ | .not _, _, h, _
-  | .shl _ _, _, h, _ | .shr _ _, _, h, _ | .add _ _, _, h, _ | .mul _ _, _, h, _
+  | .shl _ _, _, h, _ | .shr _ _, _, h, _ | .add _ _, _, h, _ | .sub _ _, _, h, _ | .mul _ _, _, h, _
   | .rotl _ _, _, h, _ | .div _ _, _, h, _ | .shlBy _ _, _, h, _ | .shrBy _ _, _, h, _ => by
     simp [Expr.below32] at h
 
@@ -763,6 +766,10 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
 #guard (Program.mk ["a"] [] (.rotl (.var "a") 31)).eval [3] = some 0x80000001
 #guard (Program.mk ["a"] [] (.mul (.rotl (.mul (.var "a") (.lit 5)) 7) (.lit 9))).checked = true
 #guard (Program.mk ["a"] [] (.add (.lit 1) (.var "a"))).checked = false
+-- `a - b` wraps modulo `2^32`, and its left operand reads a variable, as for `+` and `*`.
+#guard (Program.mk ["a", "b"] [] (.sub (.var "a") (.var "b"))).eval [3, 5] = some 0xFFFFFFFE
+#guard (Program.mk ["a", "b"] [] (.sub (.var "a") (.var "b"))).checked = true
+#guard (Program.mk ["a"] [] (.sub (.lit 0) (.var "a"))).checked = false
 #guard (Program.mk ["a"] [] (.mul (.var "a") (.mul (.lit 2) (.lit 3)))).checked = false
 #guard (Program.mk ["a"] [] (.rotl (.var "a") 0)).checked = false
 #guard (Program.mk ["a"] [] (.rotl (.var "a") 32)).checked = false

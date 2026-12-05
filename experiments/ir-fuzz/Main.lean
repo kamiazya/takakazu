@@ -80,7 +80,7 @@ def leafE (vars : List String) : G Expr := do
 partial def genExpr (vars : List String) : Nat → G Expr
   | 0 => leafE vars
   | d + 1 => do
-    let k := (← next) % 18
+    let k := (← next) % 19
     let a ← genExpr vars d
     let b ← genExpr vars d
     let c ← genExpr vars d
@@ -116,6 +116,7 @@ partial def genExpr (vars : List String) : Nat → G Expr
     | 12 => .div a divisor
     | 13 => .shlBy a amount
     | 14 => .shrBy a amount
+    | 15 => .sub a b
     | _ => .select op a b c e
 
 def declPool : List String := ["x", "y", "t", "a", "s"]
@@ -364,19 +365,21 @@ partial def stmtExprs : List Stmt → List Expr
   | .decl _ e :: ss | .assign _ e :: ss => e :: stmtExprs ss
   | .loop _ _ body :: ss => stmtExprs body ++ stmtExprs ss
 
-/-- Which of `/`, `<<` by an expression and `>>` by an expression occur in the expressions. -/
-def opsUsed (es : List Expr) : Bool × Bool × Bool :=
+/-- Which of `/`, `<<` by an expression, `>>` by an expression and `-` occur in the
+expressions. -/
+def opsUsed (es : List Expr) : Bool × Bool × Bool × Bool :=
   let subs := es.flatMap Expr.subterms
   (subs.any (fun | .div .. => true | _ => false), subs.any (fun | .shlBy .. => true | _ => false),
-    subs.any (fun | .shrBy .. => true | _ => false))
+    subs.any (fun | .shrBy .. => true | _ => false), subs.any (fun | .sub .. => true | _ => false))
 
-/-- Count an accepted program whose expressions `es` use `/`, `<<` or `>>` by an expression, in
-the counters 18, 19 and 20. -/
+/-- Count an accepted program whose expressions `es` use `/`, `<<` or `>>` by an expression, or
+`-`, in the counters 18, 19, 20 and 24. -/
 def countOps (counts : Array Nat) (es : List Expr) : Array Nat :=
-  let (d, l, r) := opsUsed es
+  let (d, l, r, s) := opsUsed es
   let c := if d then counts.modify 18 (· + 1) else counts
   let c := if l then c.modify 19 (· + 1) else c
-  if r then c.modify 20 (· + 1) else c
+  let c := if r then c.modify 20 (· + 1) else c
+  if s then c.modify 24 (· + 1) else c
 
 /-- Arguments on which a program in Horner's form is compared with the program as written (a
 test on samples; the proof is `Ir.ArrayProgram.rewrite_eval`). -/
@@ -551,7 +554,7 @@ def main (args : List String) : IO UInt32 := do
     let (some count, some seed) := (count.toNat?, seed.toNat?)
       | IO.eprintln "COUNT and SEED must be natural numbers"; return 2
     let mut state := seed
-    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     for k in [0:count] do
       let (act, s) := (round out k counts).run state
       counts ← act
@@ -564,7 +567,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"divided by a power of two: f32 {counts[14]!}, f32 indexed {counts[15]!}"
     IO.println s!"divided by a rounded reciprocal: f32 {counts[16]!}, rounding changed {counts[17]!}"
     IO.println s!"accepted u32 programs and arrays with: / {counts[18]!}, << by an expression \
-      {counts[19]!}, >> by an expression {counts[20]!}"
+      {counts[19]!}, >> by an expression {counts[20]!}, - {counts[24]!}"
     IO.println s!"polynomials: accepted {counts[21]!}, in Horner's form {counts[22]!}, \
       Horner's form not kept {counts[23]!}"
     return 0

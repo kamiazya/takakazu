@@ -18,8 +18,8 @@ fn NAME(p1: u32, p2: u32) -> u32 {
 }
 ```
 
-`^`, `&`, `|`, `<<`, `>>`, `+`, `*`, `/` and `%` map to the same WGSL operator (on `u32`, `+` and
-`*` wrap; a shift by an expression `b` to `a << b` and `a >> b`), the complement `not a` to `a ^ 4294967295u` (`Ir.not_eq_xor_allOnes`), a literal
+`^`, `&`, `|`, `<<`, `>>`, `+`, `-`, `*`, `/` and `%` map to the same WGSL operator (on `u32`, `+`,
+`-` and `*` wrap; a shift by an expression `b` to `a << b` and `a >> b`), the complement `not a` to `a ^ 4294967295u` (`Ir.not_eq_xor_allOnes`), a literal
 to a `u32` literal such as `65535u`, and a shift amount `k` to the `u32` literal `ku`.
 `select op a b t f` maps to the built-in function call `select(f, t, a op b)`, whose second
 argument is the value when the condition holds (§ 17.3.3 select of the WGSL specification),
@@ -33,11 +33,11 @@ of every shift by an expression to be below `32` (`Ir.Expr.below32`), so that WG
 takes a run-time amount modulo `32`, shifts by the amount itself. WGSL has no rotation operator; a rotation of `a` left by `k` becomes
 `(a << ku) ^ (a >> (32 - k)u)`, which equals it when `0 < k < 32`
 (`Ir.rotateLeft_eq_xor`). The checked lowering also requires the left operand of every
-shift, rotation, `+`, `*` and `/` to read a variable, so none of them is a const-expression
+shift, rotation, `+`, `-`, `*` and `/` to read a variable, so none of them is a const-expression
 (see `Ir.Expr.checked`). `Ir.Program.toWgsl_noConstArith` proves this for every checked
-program (`Evidentc.Wgsl.U32FnDef.noConstArith`): every `+` and `*` of the WGSL AST has an
-operand that reads a variable, so no overflow of a const-expression can arise, and `+` and
-`*` wrap at run time. A `+` or `*` of two const-expressions also has no value under
+program (`Evidentc.Wgsl.U32FnDef.noConstArith`): every `+`, `-` and `*` of the WGSL AST has
+an operand that reads a variable, so no overflow of a const-expression can arise, and `+`,
+`-` and `*` wrap at run time. A `+`, `-` or `*` of two const-expressions also has no value under
 `Evidentc.Wgsl.Expr.eval`.
 
 A declaration is printed as the value declaration `let` when no later statement of its block
@@ -137,6 +137,7 @@ def Ir.Expr.toWgsl : Ir.Expr → Wgsl.Expr
   | .shl a k => .bin .shl a.toWgsl (.lit k)
   | .shr a k => .bin .shr a.toWgsl (.lit k)
   | .add a b => .bin .add a.toWgsl b.toWgsl
+  | .sub a b => .bin .sub a.toWgsl b.toWgsl
   | .mul a b => .bin .mul a.toWgsl b.toWgsl
   | .rotl a k => .bin .xor (.bin .shl a.toWgsl (.lit k)) (.bin .shr a.toWgsl (.lit (32 - k)))
   | .rem a b => .bin .rem a.toWgsl b.toWgsl
@@ -223,7 +224,7 @@ WGSL, but `Ir.Expr.hasVar`, which is also about Rust types, does not count it. -
 theorem Ir.Expr.hasVar_toWgsl : ∀ e : Ir.Expr, e.hasVar = true → e.toWgsl.hasVar = true
   | .var _, _ => rfl
   | .lit _, h => by simp [Ir.Expr.hasVar] at h
-  | .xor a b, h | .and a b, h | .or a b, h | .add a b, h | .mul a b, h | .rem a b, h
+  | .xor a b, h | .and a b, h | .or a b, h | .add a b, h | .sub a b, h | .mul a b, h | .rem a b, h
   | .div a b, h | .shlBy a b, h | .shrBy a b, h => by
     simp only [Ir.Expr.hasVar, Bool.or_eq_true] at h
     simp only [Ir.Expr.toWgsl, Wgsl.Expr.hasVar, Bool.or_eq_true]
@@ -287,6 +288,12 @@ theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
         else none) = some (x >>> k)
       rw [Ir.shiftAmount k h.1.1, if_pos h.1.1]
   | .add a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, a.hasVar_toWgsl h.1.1, Bool.not_true,
+      Bool.and_false, Bool.false_and, Bool.false_eq_true, if_false, Ir.Expr.eval,
+      a.toWgsl_eval env h.1.2, b.toWgsl_eval env h.2, Wgsl.BinOp.apply]
+    rfl
+  | .sub a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
     simp only [Ir.Expr.toWgsl, Wgsl.Expr.eval, a.hasVar_toWgsl h.1.1, Bool.not_true,
       Bool.and_false, Bool.false_and, Bool.false_eq_true, if_false, Ir.Expr.eval,
@@ -453,7 +460,7 @@ theorem Ir.Expr.toWgsl_noConstArith :
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
     simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false,
       Bool.true_or, Bool.true_and, a.toWgsl_noConstArith h.2, Bool.and_true]
-  | .add a b, h | .mul a b, h => by
+  | .add a b, h | .sub a b, h | .mul a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
     simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, a.hasVar_toWgsl h.1.1, Bool.or_true,
       Bool.true_or, Bool.true_and, a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2,
@@ -1060,6 +1067,9 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
 
 -- The tree of the Rust lowering.
 #guard (Ir.FExpr.pow "x" 4).toWgsl.print = "((x) * (x)) * ((x) * (x))"
+#guard (Ir.Expr.sub (.var "a") (.lit 1)).toWgsl.print = "a - 1u"
+#guard ((Ir.Program.mk ["a", "b"] [] (.sub (.var "a") (.var "b"))).toWgsl "f").eval [3, 5] =
+  some 0xFFFFFFFE
 #guard (Ir.FExpr.pow "x" 4).toWgsl =
   (Ir.FExpr.mul (.mul (.var "x") (.var "x")) (.mul (.var "x") (.var "x"))).toWgsl
 #guard (Ir.FExpr.pow "x" 5).toWgsl.print = "(((x) * (x)) * ((x) * (x))) * (x)"

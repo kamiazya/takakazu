@@ -534,7 +534,7 @@ theorem Expr.eval_of_lookup_ne {t : String} {env' env : Env}
     have hne : n ≠ t := fun h' => by simp [Expr.reads, h'] at h
     simp only [Expr.eval, hl n hne]
   | .lit _, _ => rfl
-  | .xor a b, h | .and a b, h | .or a b, h | .add a b, h | .mul a b, h | .rem a b, h
+  | .xor a b, h | .and a b, h | .or a b, h | .add a b, h | .sub a b, h | .mul a b, h | .rem a b, h
   | .div a b, h | .shlBy a b, h | .shrBy a b, h => by
     simp only [Expr.reads, Bool.or_eq_false_iff] at h
     simp only [Expr.eval, Expr.eval_of_lookup_ne hl a h.1, Expr.eval_of_lookup_ne hl b h.2]

@@ -154,7 +154,8 @@ theorem upper_eval (env : Env) : ∀ (e : Expr) (v : BitVec 32), e.eval env = so
     simp only [upper, Nat.max_def]
     split <;> split <;> omega
   | .var _, v, _ | .xor _ _, v, _ | .or _ _, v, _ | .not _, v, _ | .shl _ _, v, _
-  | .add _ _, v, _ | .mul _ _, v, _ | .rotl _ _, v, _ | .rem _ _, v, _ | .div _ _, v, _
+  | .add _ _, v, _ | .sub _ _, v, _ | .mul _ _, v, _ | .rotl _ _, v, _ | .rem _ _, v, _
+  | .div _ _, v, _
   | .shlBy _ _, v, _ | .shrBy _ _, v, _ => by
     have := v.isLt
     simp only [upper]
