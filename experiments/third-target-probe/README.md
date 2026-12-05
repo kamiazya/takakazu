@@ -147,6 +147,12 @@ no Kotlin AST semantics and no lowering theorem. Proven: `kotlin_legality`
 input by input against the values of a count masked to five bits, computed in Lean, with no
 difference; the rotation agrees with the IR), `kotlin_negative_controls_run`.
 
+Refuted: `scope_ir_not_target_independent`, that the three programs above fail the IR validity
+of target-capabilities with the single `Scope.ir` reason of the amount bound. It held when the
+probe was made; target-capabilities later filed the amount bounds under `Scope.rustAndWgsl`, and
+`Difference.go_legal_rust_wgsl_illegal` proves that the three programs are IR-valid. Its
+finding is kept as `amount_bounds_not_every_target`.
+
 Unknown: `kotlin_unexamined` (Kotlin floating point, array bounds, boxing and Java interop of
 value classes, coroutines, Kotlin/Native and Kotlin/JS), `go_target_wide` (acceptance by the Go
 compiler of every program the legality accepts, other versions, platforms, gccgo, TinyGo).
@@ -169,9 +175,10 @@ compiler of every program the legality accepts, other versions, platforms, gccgo
 - **The amount bounds are not every target's.** The zero divisor and the loop count are needed
   by every target here; the amount bounds of shifts and rotations are restrictions that Rust and
   WGSL share and Go does not have. Kotlin keeps the shift bounds (its library masks the count)
-  and drops the rotation bound, so each target needs a different subset. A target-independent IR
-  validity keeps only the first and leaves the amount bounds to the targets that need them, as
-  target-capabilities does with `Scope.rustAndWgsl`.
+  and drops the rotation bound, so each target needs a different subset. When the probe was
+  made, target-capabilities filed the amount bounds under `Scope.ir`; a target-independent IR
+  validity keeps only the first and leaves the amount bounds to the targets that need them, which
+  target-capabilities did after the probe, with `Scope.rustAndWgsl`.
 - **The adapter interface carries only the existing targets' legality.** A Go lowering fits an
   unchanged `Adapter` by borrowing WGSL's legality, which is stricter than Go's in some places
   (`x << 40`) and weaker in others (unused declarations, Go keywords), and no diagnostic can name
@@ -219,7 +226,8 @@ prefer it.
 - **What was tried:** the Go adapter above, the Kotlin printer, two models, the difference
   programs, the negative controls.
 - **Result:** the claims above, with their statuses; `closed_adapter_carries_wgsl_legality` and
-  `amount_bounds_not_every_target` are the findings.
+  `amount_bounds_not_every_target` are the findings; `scope_ir_not_target_independent`, refuted
+  by the later change of target-capabilities, is kept with its status.
 - **Why it stays:** a probe of a target that is not to be supported; its proofs are about an
   AST that no release emits, and the changes it motivates belong in target-capabilities and the
   shared IR, not here.
@@ -243,8 +251,8 @@ prefer it.
   IR validity (`go_legal_not_irValid`). target-capabilities then moved the amount bounds to
   `Scope.rustAndWgsl`, which made that statement false; it is restated as
   `go_legal_rust_wgsl_illegal` (IR-valid, legal for Go, illegal for Rust and WGSL by the amount
-  bound alone), and the claim `scope_ir_not_target_independent` as
-  `amount_bounds_not_every_target`.
+  bound alone). The claim `scope_ir_not_target_independent` is kept with the status refuted,
+  and its finding is stated as `amount_bounds_not_every_target`.
 
 ## Running
 

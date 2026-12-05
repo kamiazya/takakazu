@@ -247,7 +247,7 @@ through the unchecked Rust lowering ("comparison is useless due to type limits")
 second family: rustc accepts what the Rust lowering emits for the program of no result word,
 and naga rejects its WGSL printed through the unchecked lowering ("array element count must be
 positive"). For the amount bounds: rustc rejects `x << 40u32` printed through the unchecked
-Rust lowering ("attempt to shift left by `40_u32`, which would overflow") and naga rejects
+Rust lowering (the lint `arithmetic_overflow`, deny by default: "attempt to shift left by `40_u32`, which would overflow") and naga rejects
 `x << 40u` printed through the unchecked WGSL lowering ("Shift amount exceeds the bit width"):
 on this program, valid for the IR, both targets need the bound that `Scope.rustAndWgsl` files
 as theirs.
