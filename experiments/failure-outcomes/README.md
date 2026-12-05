@@ -93,20 +93,29 @@ Proven (theorem names; the axioms of each are listed in `Axioms.lean` and checke
   `Finite.div4_certified`, and rejects the always-error implementation: `Finite.alwaysErr4_rejected`.
 - The notation gives the hand-written objects: `DslExamples.dslDiv_eq`, `dslClamp_eq`,
   `dslAddDiv_eq` (`rfl`).
-- Falsification controls (`FailureOutcomes/Controls.lean`, `FailureOutcomes/DslExamples.lean`),
-  each with the check returning `false` and, where a property is violated, its negation:
+- An unmet static obligation makes the whole check fail, for every implementation and list of
+  inputs: `FailureOutcomes.staticCheck_eq_true_iff_unmet_eq_nil`,
+  `FailureOutcomes.checkAll_eq_false_of_unmet`.
+- Falsification controls (`FailureOutcomes/Controls.lean`, `FailureOutcomes/DslExamples.lean`).
+  Each has a theorem that the check returns `false`: `*_rejected` (the pointwise check at a
+  counterexample) or `*_checkAll` (the whole check, for every implementation and list of inputs,
+  from `*_unmet`); and a theorem that a property fails (`*_not_*`). The exception is the last
+  row: justification is not part of the Boolean check, so only its negation is proven.
 
   | Control | Theorems |
   |---|---|
   | always-error implementation | `alwaysErrImpl_rejected`, `alwaysErrImpl_not_satisfies` |
-  | always-error declaration, with an implementation that agrees everywhere | `alwaysErrDecl_conforms`, `alwaysErrDecl_unmet`, `alwaysErrDecl_not_justified`, `alwaysErrDecl_not_successReachable` |
-  | missing case | `missingDecl_unmet`, `missingDecl_rejected`, `missingDecl_not_total`; DSL `dslDivMissing_ne`, `dslDivMissing_unmet` |
-  | unhandled failure | `unguardedClamp_rejected`, `unguardedClamp_not_satisfies`, `zeroSkipGet_rejected`, `trapGet_rejected` |
-  | overlapping failures reordered | `addDivSwapped_static` (both still reachable), `addDivSwapped_rejected`, `addDivSwapped_not_satisfies`; `getSwapped_unmet`, `getSwapped_not_nonVacuous`; DSL `dslAddDivSwapped_ne`, `dslAddDivSwapped_rejected` |
-  | unreachable required outcome | `divOverflow_unmet`, `divOverflow_not_nonVacuous`; success: `alwaysErrDecl_not_successReachable` |
-  | silently narrowed domain | `narrowed_rejected`, `narrowed_not_covers`; an `unsupported` failure: `unsupported_unmet`, `unsupported_not_justified` |
-  | incorrect predicate | `clampLe_rejected`, `clampLe_not_justified`; DSL `dslDivWrongPred_ne`, `dslDivWrongPred_unmet`, `dslDivWrongPred_rejected` |
-  | intermediate overflow with an exact success relation | `addDivExact_not_justified` |
+  | always-error declaration, with an implementation that agrees everywhere | `alwaysErrDecl_conforms`, `alwaysErrDecl_unmet`, `alwaysErrDecl_checkAll`, `alwaysErrDecl_not_justified`, `alwaysErrDecl_not_successReachable` |
+  | missing case | `missingDecl_unmet`, `missingDecl_checkAll`, `missingDecl_not_allowed`; without it in the requirement `missingDecl_rejected`, `missingDecl_not_satisfies`, `missingDecl_not_total`; DSL `dslDivMissing_ne`, `dslDivMissing_unmet`, `dslDivMissing_checkAll`, `dslDivMissing_not_allowed` |
+  | unhandled failure | `unguardedClamp_rejected`, `unguardedClamp_not_satisfies`, `zeroSkipGet_rejected`, `zeroSkipGet_not_satisfies`, `trapGet_rejected`, `trapGet_not_satisfies` |
+  | right failure name, wrong payload | `wrongPayload_rejected`, `wrongPayload_not_satisfies` |
+  | duplicated failure names | `dup_unmet`, `dup_checkAll`, `dup_not_distinct` |
+  | allowed kind differs from the declared one | `kindMismatch_unmet`, `kindMismatch_checkAll`, `kindMismatch_not_allowed` |
+  | overlapping failures reordered | `addDivSwapped_static` (both still reachable), `addDivSwapped_rejected`, `addDivSwapped_not_satisfies`; `getSwapped_unmet`, `getSwapped_checkAll`, `getSwapped_not_nonVacuous`; DSL `dslAddDivSwapped_ne`, `dslAddDivSwapped_rejected`, `dslAddDivSwapped_not_satisfies` |
+  | unreachable required outcome | `divOverflow_unmet`, `divOverflow_checkAll`, `divOverflow_not_nonVacuous`; success: `alwaysErrDecl_checkAll`, `alwaysErrDecl_not_successReachable` |
+  | silently narrowed domain | `narrowed_rejected`, `narrowed_not_covers`; an `unsupported` failure: `unsupported_unmet`, `unsupported_checkAll`, `unsupported_not_allowed`, `unsupported_not_justified` |
+  | incorrect predicate | `clampLe_rejected`, `clampLe_not_satisfies`, `clampLe_not_justified`; DSL `dslDivWrongPred_ne`, `dslDivWrongPred_unmet`, `dslDivWrongPred_checkAll`, `dslDivWrongPred_rejected`, `dslDivWrongPred_not_satisfies` |
+  | intermediate overflow with an exact success relation | `addDivExact_not_justified` (justification only) |
 
   An unknown failure kind is refused by the macro (`#guard_msgs` in `DslExamples.lean`).
 
@@ -117,8 +126,15 @@ Assumed:
   justification and the requirement catch some, not all, wrong declarations (`unsupported_static`
   shows a declaration that the check accepts when its requirement allows the extra failure).
 - The Lean kernel and the evidentc definitions used (`Expr.eval`, `Oob.load`).
+- That the required space is the intended one. Its non-emptiness is not checked: a requirement
+  with an empty space demands nothing of the domain, and the check does not reject it.
 
 Unknown, or not addressed:
+
+- Completeness of the static check. Necessity is proven for the pointwise obligation only
+  (`checkAt_of_satisfies`). The static check tests non-vacuity and success reachability at the
+  declared witnesses, so it may reject a declaration whose `NonVacuous` and `SuccessReachable`
+  hold, when a witness is badly chosen.
 
 - That the implementations here describe any executed code. The implementation is a Lean
   function; an execution that traps, panics, reads out of range or diverges cannot be

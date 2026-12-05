@@ -4,9 +4,12 @@ import FailureOutcomes.Examples
 # Falsification controls
 
 Each control is a declaration, a requirement or an implementation that the check must reject.
-For each, a theorem shows that the check returns `false` (decided by the kernel on concrete
-values) and, where the control violates a property, a theorem that the property fails, for the
-whole input space, not only at the counterexample.
+For each, a theorem shows that the check returns `false`: the pointwise check at a
+counterexample (`*_rejected`, decided by the kernel), or the whole check for every
+implementation and list of inputs (`*_checkAll`, from the unmet static obligations `*_unmet`
+by `checkAll_eq_false_of_unmet`); and a theorem that a property fails (`*_not_*`), for the whole
+input space, not only at the counterexample. Justification is not part of the Boolean check,
+so a control that violates only justification has only its negation.
 -/
 
 namespace FailureOutcomes.Controls
@@ -21,11 +24,10 @@ theorem not_satisfies_of_checkAt {α β ε : Type} [DecidableEq ε] {req : Requi
   rw [checkAt_of_satisfies hs x] at h
   cases h
 
-/-- A failure of the static check refutes the check. -/
-theorem checkAll_false_of_static {α β ε : Type} [DecidableEq ε] {req : Requirement α}
-    {d : Decl α β ε} (impl : α → Outcome β ε) (xs : List α) (h : staticCheck req d = false) :
-    checkAll req d impl xs = false := by
-  simp [checkAll, h]
+/-- A declared failure missing from the allowed ones, or the reverse, refutes `Allowed`. -/
+theorem not_allowed_of {α β ε : Type} {req : Requirement α} {d : Decl α β ε}
+    (p : String × FailureKind) (h : (p ∈ d.signature) ≠ (p ∈ req.failures)) : ¬ d.Allowed req :=
+  fun ha => h (propext (ha p))
 
 /-! ## Always-error implementation -/
 
@@ -55,6 +57,10 @@ theorem alwaysErrDecl_conforms (x : U32 × U32) :
 theorem alwaysErrDecl_unmet :
     unmet divReq alwaysErrDecl = ["success is witnessed where required"] := by decide
 
+theorem alwaysErrDecl_checkAll (impl : U32 × U32 → Outcome U32 U32) (xs : List (U32 × U32)) :
+    checkAll divReq alwaysErrDecl impl xs = false :=
+  checkAll_eq_false_of_unmet impl xs (by rw [alwaysErrDecl_unmet]; simp)
+
 theorem alwaysErrDecl_not_justified : ¬ alwaysErrDecl.Justified :=
   not_justified_of (7, 2) 3 rfl (by decide) (by decide)
 
@@ -78,12 +84,22 @@ def unguardedDivImpl (x : U32 × U32) : Outcome U32 U32 :=
 theorem missingDecl_unmet :
     unmet divReq missingDecl = ["every allowed failure is declared"] := by decide
 
+theorem missingDecl_checkAll (impl : U32 × U32 → Outcome U32 U32) (xs : List (U32 × U32)) :
+    checkAll divReq missingDecl impl xs = false :=
+  checkAll_eq_false_of_unmet impl xs (by rw [missingDecl_unmet]; simp)
+
+theorem missingDecl_not_allowed : ¬ missingDecl.Allowed divReq :=
+  not_allowed_of ("zeroDivisor", .mathematical) (by simp [Decl.signature, missingDecl, divReq])
+
 /-- With the failure also dropped from the requirement, the pointwise check finds the zero
 divisor: the IR's value `0` is not a quotient. -/
 def noFailureReq : Requirement (U32 × U32) := ⟨fun _ => true, [], true⟩
 
 theorem missingDecl_rejected : checkAt noFailureReq missingDecl unguardedDivImpl (1, 0) = false := by
   decide
+
+theorem missingDecl_not_satisfies : ¬ Satisfies noFailureReq missingDecl unguardedDivImpl :=
+  not_satisfies_of_checkAt _ missingDecl_rejected
 
 /-- And the declaration is not total: no outcome is admitted at a zero divisor. -/
 theorem missingDecl_not_total : ¬ missingDecl.Total := by
@@ -116,6 +132,9 @@ def zeroSkipGetImpl (x : List U32 × U32) : Outcome U32 (Nat × Nat) :=
 
 theorem zeroSkipGet_rejected : checkAt getReq getDecl zeroSkipGetImpl ([7], 1) = false := by decide
 
+theorem zeroSkipGet_not_satisfies : ¬ Satisfies getReq getDecl zeroSkipGetImpl :=
+  not_satisfies_of_checkAt _ zeroSkipGet_rejected
+
 /-- The same read under `Oob.trap`: out of range it has no value, which this model can only
 report as a failure that the declaration does not have. -/
 def trapGetImpl (x : List U32 × U32) : Outcome U32 (Nat × Nat) :=
@@ -124,6 +143,9 @@ def trapGetImpl (x : List U32 × U32) : Outcome U32 (Nat × Nat) :=
   | none => .err "trap" (x.2.toNat, x.1.length)
 
 theorem trapGet_rejected : checkAt getReq getDecl trapGetImpl ([7], 1) = false := by decide
+
+theorem trapGet_not_satisfies : ¬ Satisfies getReq getDecl trapGetImpl :=
+  not_satisfies_of_checkAt _ trapGet_rejected
 
 /-! ## Overlapping failures reordered -/
 
@@ -149,6 +171,10 @@ def getSwapped : Decl (List U32 × U32) U32 (Nat × Nat) :=
 theorem getSwapped_unmet :
     unmet getReq getSwapped = ["every failure case is selected at its witness"] := by decide
 
+theorem getSwapped_checkAll (impl : List U32 × U32 → Outcome U32 (Nat × Nat))
+    (xs : List (List U32 × U32)) : checkAll getReq getSwapped impl xs = false :=
+  checkAll_eq_false_of_unmet impl xs (by rw [getSwapped_unmet]; simp)
+
 theorem getSwapped_not_nonVacuous : ¬ getSwapped.NonVacuous := by
   intro h
   obtain ⟨⟨xs, i⟩, _, hx⟩ := h 1 (by decide)
@@ -169,6 +195,10 @@ def divOverflowReq : Requirement (U32 × U32) :=
 theorem divOverflow_unmet :
     unmet divOverflowReq divOverflowDecl = ["every failure case is selected at its witness"] := by
   decide
+
+theorem divOverflow_checkAll (impl : U32 × U32 → Outcome U32 U32) (xs : List (U32 × U32)) :
+    checkAll divOverflowReq divOverflowDecl impl xs = false :=
+  checkAll_eq_false_of_unmet impl xs (by rw [divOverflow_unmet]; simp)
 
 theorem divOverflow_not_nonVacuous : ¬ divOverflowDecl.NonVacuous := by
   intro h
@@ -209,6 +239,13 @@ theorem unsupported_static : staticCheck unsupportedReq unsupportedDecl = true :
 theorem unsupported_unmet :
     unmet addReq unsupportedDecl = ["every declared failure is allowed"] := by decide
 
+theorem unsupported_checkAll (impl : U32 × U32 → Outcome U32 (U32 × U32))
+    (xs : List (U32 × U32)) : checkAll addReq unsupportedDecl impl xs = false :=
+  checkAll_eq_false_of_unmet impl xs (by rw [unsupported_unmet]; simp)
+
+theorem unsupported_not_allowed : ¬ unsupportedDecl.Allowed addReq :=
+  not_allowed_of ("unsupported", .realization) (by simp [Decl.signature, unsupportedDecl, addDecl, addReq])
+
 theorem unsupported_not_justified : ¬ unsupportedDecl.Justified :=
   not_justified_of (0x80000000, 0) 0x80000000 rfl (by decide) (by decide)
 
@@ -223,6 +260,9 @@ def clampLeDecl : Decl (U32 × U32 × U32) U32 (U32 × U32) :=
 
 theorem clampLe_rejected : checkAt clampReq clampLeDecl clampImpl (5, 3, 3) = false := by decide
 
+theorem clampLe_not_satisfies : ¬ Satisfies clampReq clampLeDecl clampImpl :=
+  not_satisfies_of_checkAt _ clampLe_rejected
+
 theorem clampLe_not_justified : ¬ clampLeDecl.Justified :=
   not_justified_of (5, 3, 3) 3 rfl (by decide) (by decide)
 
@@ -236,5 +276,53 @@ def addDivExactDecl : Decl (U32 × U32 × U32) U32 Nat :=
 
 theorem addDivExact_not_justified : ¬ addDivExactDecl.Justified :=
   not_justified_of (0xFFFFFFFF, 1, 2) 0x80000000 rfl (by decide) (by decide)
+
+/-! ## Wrong payload -/
+
+/-- The right failure name with a wrong payload: `0` instead of the dividend. -/
+def wrongPayloadImpl (x : U32 × U32) : Outcome U32 U32 :=
+  if x.2 == 0 then .err "zeroDivisor" 0 else divImpl x
+
+theorem wrongPayload_rejected : checkAt divReq divDecl wrongPayloadImpl (1, 0) = false := by
+  decide
+
+theorem wrongPayload_not_satisfies : ¬ Satisfies divReq divDecl wrongPayloadImpl :=
+  not_satisfies_of_checkAt _ wrongPayload_rejected
+
+/-! ## Duplicated failure names -/
+
+/-- Two cases named `zeroDivisor`, the second for a divisor of `1`; each is selected at its
+witness, so only distinctness is unmet. -/
+def dupDecl : Decl (U32 × U32) U32 U32 :=
+  { divDecl with failures := divDecl.failures ++
+      [⟨"zeroDivisor", .mathematical, fun x => x.2 == 1, fun x => x.1, (1, 1)⟩] }
+
+theorem dup_unmet : unmet divReq dupDecl = ["failure names are distinct"] := by decide
+
+theorem dup_checkAll (impl : U32 × U32 → Outcome U32 U32) (xs : List (U32 × U32)) :
+    checkAll divReq dupDecl impl xs = false :=
+  checkAll_eq_false_of_unmet impl xs (by rw [dup_unmet]; simp)
+
+theorem dup_not_distinct : ¬ dupDecl.DistinctNames := by
+  simp [Decl.DistinctNames, dupDecl, divDecl]
+
+/-! ## Kind mismatch -/
+
+/-- A requirement that allows `zeroDivisor` as a realization failure, where `divDecl` declares
+it mathematical. -/
+def realizationDivReq : Requirement (U32 × U32) :=
+  ⟨fun _ => true, [("zeroDivisor", .realization)], true⟩
+
+theorem kindMismatch_unmet :
+    unmet realizationDivReq divDecl =
+      ["every declared failure is allowed", "every allowed failure is declared"] := by decide
+
+theorem kindMismatch_checkAll (impl : U32 × U32 → Outcome U32 U32) (xs : List (U32 × U32)) :
+    checkAll realizationDivReq divDecl impl xs = false :=
+  checkAll_eq_false_of_unmet impl xs (by rw [kindMismatch_unmet]; simp)
+
+theorem kindMismatch_not_allowed : ¬ divDecl.Allowed realizationDivReq :=
+  not_allowed_of ("zeroDivisor", .mathematical)
+    (by simp [Decl.signature, divDecl, realizationDivReq])
 
 end FailureOutcomes.Controls

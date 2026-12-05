@@ -1,5 +1,5 @@
 import FailureOutcomes.Dsl
-import FailureOutcomes.Examples
+import FailureOutcomes.Controls
 
 /-!
 # The notation against the hand-written declarations
@@ -63,8 +63,15 @@ theorem dslDivWrongPred_unmet :
       ["every failure case is selected at its witness", "success is witnessed where required"] := by
   decide
 
+theorem dslDivWrongPred_checkAll (impl : U32 × U32 → Outcome U32 U32) (xs : List (U32 × U32)) :
+    checkAll divReq dslDivWrongPred impl xs = false :=
+  checkAll_eq_false_of_unmet impl xs (by rw [dslDivWrongPred_unmet]; simp)
+
 theorem dslDivWrongPred_rejected : checkAt divReq dslDivWrongPred divImpl (1, 0) = false := by
   decide
+
+theorem dslDivWrongPred_not_satisfies : ¬ Satisfies divReq dslDivWrongPred divImpl :=
+  Controls.not_satisfies_of_checkAt _ dslDivWrongPred_rejected
 
 -- The zero-divisor case left out.
 declare_outcomes dslDivMissing : Decl (U32 × U32) U32 U32 where
@@ -79,6 +86,14 @@ theorem dslDivMissing_ne : dslDivMissing ≠ divDecl := by
 
 theorem dslDivMissing_unmet :
     unmet divReq dslDivMissing = ["every allowed failure is declared"] := by decide
+
+theorem dslDivMissing_checkAll (impl : U32 × U32 → Outcome U32 U32) (xs : List (U32 × U32)) :
+    checkAll divReq dslDivMissing impl xs = false :=
+  checkAll_eq_false_of_unmet impl xs (by rw [dslDivMissing_unmet]; simp)
+
+theorem dslDivMissing_not_allowed : ¬ dslDivMissing.Allowed divReq :=
+  Controls.not_allowed_of ("zeroDivisor", .mathematical)
+    (by simp [Decl.signature, dslDivMissing, divReq])
 
 -- The overlapping failures of `addDivDecl` written in the other order.
 declare_outcomes dslAddDivSwapped : Decl (U32 × U32 × U32) U32 Nat where
@@ -98,6 +113,9 @@ theorem dslAddDivSwapped_ne : dslAddDivSwapped ≠ addDivDecl := by
 
 theorem dslAddDivSwapped_rejected :
     checkAt addDivReq dslAddDivSwapped addDivImpl (0xFFFFFFFF, 1, 0) = false := by decide
+
+theorem dslAddDivSwapped_not_satisfies : ¬ Satisfies addDivReq dslAddDivSwapped addDivImpl :=
+  Controls.not_satisfies_of_checkAt _ dslAddDivSwapped_rejected
 
 -- An unknown kind is refused when the macro expands.
 /-- error: unknown failure kind arithmetic: expected mathematical, realization or resource -/

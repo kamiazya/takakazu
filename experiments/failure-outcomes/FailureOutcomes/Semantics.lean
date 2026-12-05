@@ -269,6 +269,26 @@ theorem staticCheck_parts {req : Requirement α} {d : Decl α β ε}
     (!req.successRequired || d.successWitnessOk) = true := by
   simpa [staticCheck, staticObligations, List.all_cons, Bool.and_eq_true] using h
 
+/-- The static check passes exactly when no static obligation is unmet. -/
+theorem staticCheck_eq_true_iff_unmet_eq_nil (req : Requirement α) (d : Decl α β ε) :
+    staticCheck req d = true ↔ unmet req d = [] := by
+  simp only [staticCheck, unmet, List.map_eq_nil_iff, List.filter_eq_nil_iff, List.all_eq_true,
+    Bool.not_eq_true', Bool.not_eq_false]
+
+/-- An unmet static obligation makes the static check fail. -/
+theorem staticCheck_eq_false_of_unmet {req : Requirement α} {d : Decl α β ε}
+    (h : unmet req d ≠ []) : staticCheck req d = false := by
+  cases hs : staticCheck req d
+  · rfl
+  · exact absurd ((staticCheck_eq_true_iff_unmet_eq_nil req d).1 hs) h
+
+/-- An unmet static obligation makes the whole check fail, for every implementation and every
+list of inputs. -/
+theorem checkAll_eq_false_of_unmet [DecidableEq ε] {req : Requirement α} {d : Decl α β ε}
+    (impl : α → Outcome β ε) (xs : List α) (h : unmet req d ≠ []) :
+    checkAll req d impl xs = false := by
+  simp [checkAll, staticCheck_eq_false_of_unmet h]
+
 /-- The pointwise obligation at a declared input, without the first conjunct. -/
 theorem checkAt_parts [DecidableEq ε] {req : Requirement α} {d : Decl α β ε}
     {impl : α → Outcome β ε} {x : α} (h : checkAt req d impl x = true) :
