@@ -90,12 +90,17 @@ def check (g : Graph) (roots allowed : List String) : Verdict :=
     else if (T.filter fun v => !roots.contains v && !allowed.contains v).isEmpty then .ok
     else .forbidden (T.filter fun v => !roots.contains v && !allowed.contains v)
 
-/-- The packages each closure criterion allows besides the result's own package, by
-destination; `none` for a destination with no closure criterion. Lean core is not a Lake
-package and never appears in the graph. -/
+/-- The packages each closure criterion allows besides the roots (the result's own package),
+by destination; `none` for a destination with no closure criterion. Lean core is not a Lake
+package and never appears in the graph.
+
+A shared core allows its own package (`evidentc`, `evident-std`): a result for it is
+incubated in an experiment that requires that package, and once admitted it is part of that
+package. Allowing a package does not allow what it requires: the check walks through it, so
+`evidentc` passes only while it requires nothing beyond `evident-std` (`Example`). -/
 def allowedFor : Destination → Option (List String)
-  | .evidentcCore => some ["evident-std"]
-  | .evidentStdCore => some []
+  | .evidentcCore => some ["evidentc", "evident-std"]
+  | .evidentStdCore => some ["evident-std"]
   | .sharedMath =>
     some ["mathlib", "plausible", "LeanSearchClient", "importGraph", "proofwidgets", "aesop",
       "Qq", "batteries", "Cli"]
@@ -256,5 +261,47 @@ theorem check_ok_iff {g : Graph} {roots allowed : List String} :
   · have h1' : (!(T.filter (!g.known ·)).isEmpty) = true := by simpa using h1
     rw [if_pos h1']
     exact iff_of_false Verdict.noConfusion fun h => h1 (hu.mpr fun v hv => (h v hv).1)
+
+/-! ## Concrete closures
+
+The rule of each shared core on small graphs. An experiment that requires the destination's
+own package, and nothing else, is allowed; one that also requires mathlib or another
+experiment is forbidden, as is one that requires the package of the other core; and an
+`evidentc` that required mathlib would make the experiment forbidden, because the check walks
+through the packages it allows. -/
+
+namespace Example
+
+/-- The shared packages as the repository has them: `evidentc` requires `evident-std`, which
+requires nothing. -/
+def shared : List (String × List String) := [("evidentc", ["evident-std"]), ("evident-std", [])]
+
+/-- The closure of the experiment package `exp/package`, which requires `reqs`, for `d`. -/
+def verdict (d : Destination) (reqs : List String)
+    (rest : List (String × List String) := shared) : Verdict :=
+  check ⟨("exp/package", reqs) :: rest⟩ ["exp/package"] ((allowedFor d).getD [])
+
+theorem evidentcCore_allows_evidentc : verdict .evidentcCore ["evidentc"] = .ok := by decide
+
+theorem evidentcCore_forbids_mathlib :
+    verdict .evidentcCore ["evidentc", "mathlib"] (("mathlib", []) :: shared) =
+      .forbidden ["mathlib"] := by decide
+
+theorem evidentcCore_forbids_experiment :
+    verdict .evidentcCore ["evidentc", "other/package"] (("other/package", ["evidentc"]) :: shared) =
+      .forbidden ["other/package"] := by decide
+
+theorem evidentcCore_forbids_through_evidentc :
+    verdict .evidentcCore ["evidentc"]
+      [("evidentc", ["evident-std", "mathlib"]), ("evident-std", []), ("mathlib", [])] =
+      .forbidden ["mathlib"] := by decide
+
+theorem evidentStdCore_allows_evidentStd : verdict .evidentStdCore ["evident-std"] = .ok := by
+  decide
+
+theorem evidentStdCore_forbids_evidentc :
+    verdict .evidentStdCore ["evidentc"] = .forbidden ["evidentc"] := by decide
+
+end Example
 
 end Governance.Closure
