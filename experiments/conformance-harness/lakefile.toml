@@ -1,0 +1,18 @@
+# ConformanceHarness: the comparator contracts, the outcome kinds and the verdict of the shared
+# conformance runner, with their theorems; `generate table` prints their decisions on fixed
+# inputs for the Rust runner to compare with, and `generate manifest` the claims. Depends on the
+# shared evidentc library only (Lean core).
+name = "conformance-harness"
+defaultTargets = ["ConformanceHarness", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "ConformanceHarness"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

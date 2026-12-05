@@ -1,0 +1,23 @@
+# The tested claims of `lake exe generate manifest` (and the refuted one that a run observes),
+# and the values of them that check.sh observes (out/tested-claims.json). check.sh fails unless
+# each rendered text below occurs in the claim. Format: scripts/tested-claims.py.
+runner_matches_lean	with rustc {rustc} on {host}
+runner_matches_lean	each of the {table.rows} rows of the table
+two_sum_rust	with rustc {rustc} on {host}
+two_sum_rust	on the {two-sum.rust.lines} lines of the vectors, accepted first by check_vectors.py of two-sum ({two-sum.oracle.count} lines equal)
+two_sum_rust	{two-sum.rust.cases} cases in six operations, {two-sum.rust.op.total.passed} passed, verdict {two-sum.rust.verdict}
+two_sum_rust	Words compared {two-sum.rust.words.compared}, NaN on both sides {two-sum.rust.words.nan}, mismatched {two-sum.rust.words.mismatched}
+two_sum_rust	counts {two-sum.vectors_cpu.words.compared} words, {two-sum.vectors_cpu.words.nan} NaN on both sides and {two-sum.vectors_cpu.words.mismatched} mismatched
+splitmix64_rust	with rustc {rustc} on {host}
+splitmix64_rust	on the {splitmix64.rust.lines} lines of the vectors, accepted first by check_vectors.py of splitmix64 ({splitmix64.oracle.count} lines equal)
+splitmix64_rust	{splitmix64.rust.cases} cases in two operations, {splitmix64.rust.op.total.passed} passed, verdict {splitmix64.rust.verdict}, {splitmix64.rust.words.compared} words compared, {splitmix64.rust.words.mismatched} mismatched
+splitmix64_rust	vectors_cpu.rs matches the same {splitmix64.vectors_cpu.matched} lines
+nan_bits_reproduced	with rustc {rustc} on {host}
+nan_bits_reproduced	The adapter observes {two-sum.rust.words.nan_differ}, vectors_cpu.rs {two-sum.vectors_cpu.words.nan_differ}.
+negative_controls	with rustc {rustc} on {host}
+negative_controls	every second case selected gives {control.skipped} skipped cases
+negative_controls	give {control.encoding.two-sum} failed cases of fast_two_sum_err and the halves of the splitmix64 state exchanged {control.encoding.splitmix64} failed cases
+agreeing_mutants	with rustc {rustc} at opt-level 0 and 3 on {host}
+agreeing_mutants	agree on all of their cases ({two-sum.mutant.agree} and {splitmix64.mutant.agree})
+agreeing_mutants	fails against the model ({two-sum.mutant.failed} and {splitmix64.mutant.failed} failed cases)
+agreeing_mutants	leaves {two-sum.mutant.weak.failed} of the {two-sum.mutant.declared.failed} failures
