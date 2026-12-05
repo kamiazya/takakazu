@@ -14,7 +14,8 @@
 # the amount `(j << 3u) & 16u` in place of `(j << 3u) & 24u`, and a copy whose pattern bit is
 # taken at the amount `k & 31u` in place of `(k ^ 4294967295u) & 31u`, must each make it exit
 # with 1 with mismatched words in both sets. Last, the record of the run (record.sh):
-# out/tile-pattern-record.json must equal records/tile-pattern.json, the date apart.
+# out/tile-pattern-record.json must equal records/tile-pattern.json, the date apart; it names
+# the sha256 of the WGSL that was run (wgsl.sha256).
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./record.sh
@@ -73,6 +74,9 @@ expect_mismatch tile_pattern_bit out/tile_pattern_bit.wesl
 
 echo "== record"
 record_platform out/tile-pattern-record.json out/tile-pattern.txt
+# The digest of the WGSL that was run, so a record names the code it was taken from.
+python3 "$tc" set out/tile-pattern-record.json wgsl.sha256 \
+  "$(sha256sum "$gen/tile_pattern.wesl" | cut -d' ' -f1)"
 python3 "$tc" grab-all out/tile-pattern-record.json tile_pattern. out/tile-pattern.txt \
   '^tile_pattern (?P<key>[a-z]+): (?P<inputs>[0-9]+) inputs, (?P<mismatched>[0-9]+) mismatched words, (?P<native_mismatched>[0-9]+) native mismatched words'
 check_record tile-pattern out/tile-pattern-record.json

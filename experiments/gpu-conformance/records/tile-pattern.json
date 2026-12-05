@@ -16,5 +16,6 @@
   "tile_pattern.total.native_mismatched": "0",
   "tile_pattern.vectors.inputs": "4102",
   "tile_pattern.vectors.mismatched": "0",
-  "tile_pattern.vectors.native_mismatched": "0"
+  "tile_pattern.vectors.native_mismatched": "0",
+  "wgsl.sha256": "44a9dae66ea030b4e58a2b125c8e011e1955911d2ba0f24f3856ada2fc5167e3"
 }
