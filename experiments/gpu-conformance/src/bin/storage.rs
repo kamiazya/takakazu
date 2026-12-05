@@ -228,6 +228,9 @@ fn main() {
         fail("usage: storage DIR8 DIR64 [RANDOM_COUNT [STEPS]]".to_string());
     }
     let count: usize = args.get(3).map_or(4096, |c| c.parse().unwrap_or_else(|_| fail(format!("not a count: {c}"))));
+    if count == 0 {
+        fail("RANDOM_COUNT must be at least 1".to_string());
+    }
     let steps: u32 = args.get(4).map_or(20, |c| c.parse().unwrap_or_else(|_| fail(format!("not a count: {c}"))));
 
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {

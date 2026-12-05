@@ -94,16 +94,36 @@ def sharedCell (P : Params) : Ir.F32IndexedProgram :=
     | .store 1 _ v => .store 1 (plus (.var "i") (P.n + 1)) v
     | s => s)
 
+/-- The program fails the per-cell check by its own-cell rule only: with its own index, the
+rule that writes and reads of stored arrays stay at the own cell fails, while the own cells
+are distinct and in range. -/
+def failsOwnCellOnly (p : Ir.F32IndexedProgram) : Bool :=
+  match ownIndex (PerCell.inner p) with
+  | some e₀ => !ownCellOnly (irStored (PerCell.inner p)) e₀ (PerCell.inner p) &&
+      cellsOk (PerCell.counters p) e₀ p.len
+  | none => false
+
+/-- The program fails the per-cell check by its distinct-cells rule only: the own-cell rule
+holds, while the own cells are not strictly increasing over the grid (or not in range). -/
+def failsCellsOnly (p : Ir.F32IndexedProgram) : Bool :=
+  match ownIndex (PerCell.inner p) with
+  | some e₀ => ownCellOnly (irStored (PerCell.inner p)) e₀ (PerCell.inner p) &&
+      !cellsOk (PerCell.counters p) e₀ p.len
+  | none => false
+
 theorem writesNeighbour_refused :
-    (writesNeighbour defaultParams).checked = true ∧ perCellChecked (writesNeighbour defaultParams) = false := by
+    (writesNeighbour defaultParams).checked = true ∧ perCellChecked (writesNeighbour defaultParams) = false ∧
+      failsOwnCellOnly (writesNeighbour defaultParams) = true := by
   decide
 
 theorem readsShifted_refused :
-    (readsShifted defaultParams).checked = true ∧ perCellChecked (readsShifted defaultParams) = false := by
+    (readsShifted defaultParams).checked = true ∧ perCellChecked (readsShifted defaultParams) = false ∧
+      failsOwnCellOnly (readsShifted defaultParams) = true := by
   decide
 
 theorem sharedCell_refused :
-    (sharedCell defaultParams).checked = true ∧ perCellChecked (sharedCell defaultParams) = false := by
+    (sharedCell defaultParams).checked = true ∧ perCellChecked (sharedCell defaultParams) = false ∧
+      failsCellsOnly (sharedCell defaultParams) = true := by
   decide
 
 /-- The kernel without the bounds check. -/
