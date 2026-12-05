@@ -17,7 +17,7 @@ accepts a program with a proof of the target's legality or rejects it with expli
 diagnostics, and Rust and WGSL adapters that reuse the shared lowerings unchanged. Nothing
 under `Evidentc/` changes, and the package depends on evidentc only; the demonstration on two
 existing models (xoshiro128-output and tile-pattern) is the separate experiment
-`target-capabilities-models`, added after this one. [PREREGISTRATION.md](PREREGISTRATION.md) fixes the hypotheses,
+[target-capabilities-models](../target-capabilities-models/README.md). [PREREGISTRATION.md](PREREGISTRATION.md) fixes the hypotheses,
 acceptance criteria and negative controls.
 
 ## The split
