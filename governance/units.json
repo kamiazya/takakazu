@@ -730,6 +730,14 @@
     "evidentc-core"
    ],
    "scope": "Per-target legality predicates with reason codes split out of the u32 Program check of the shared IR, a typed capability interface with explicit diagnostics, and Rust and WGSL adapters whose lowering theorems need only the IR validity and their own target's legality, Lean v4.19.0"
+  },
+  {
+   "unit": "conformance-harness/package",
+   "experiment": "conformance-harness",
+   "destinations": [
+    "test-infrastructure"
+   ],
+   "scope": "A shared conformance runner: typed test cases, comparator contracts and outcome kinds, with target adapters that check generated code against independently checked model vectors."
   }
  ]
 }

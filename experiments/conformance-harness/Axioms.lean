@@ -1,0 +1,23 @@
+import ConformanceHarness
+
+#print axioms ConformanceHarness.sameUpToNaN_refl
+#print axioms ConformanceHarness.sameUpToNaN_symm
+#print axioms ConformanceHarness.eq_of_sameUpToNaN
+#print axioms ConformanceHarness.sameUpToNaN_nan_value
+#print axioms ConformanceHarness.withinUlps_nan
+#print axioms ConformanceHarness.withinUlps_mono
+#print axioms ConformanceHarness.wordsAgree_length
+#print axioms ConformanceHarness.wordsAgree_mono
+#print axioms ConformanceHarness.accepts_value_length
+#print axioms ConformanceHarness.accepts_exactBits_nanEqual
+#print axioms ConformanceHarness.declaredFailure_rejects_value
+#print axioms ConformanceHarness.accepts_failure
+#print axioms ConformanceHarness.classify_passed
+#print axioms ConformanceHarness.classify_none
+#print axioms ConformanceHarness.verdict_pass_iff
+#print axioms ConformanceHarness.verdict_pass_covers
+#print axioms ConformanceHarness.verdict_pass_nonempty
+#print axioms ConformanceHarness.verdict_nil
+#print axioms ConformanceHarness.verdict_pass_outcomes
+#print axioms ConformanceHarness.verdict_skipped
+#print axioms ConformanceHarness.verdict_failed
