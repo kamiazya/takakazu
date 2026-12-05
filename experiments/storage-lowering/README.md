@@ -143,20 +143,21 @@ fn wave_step(@builtin(global_invocation_id) gid: vec3<u32>) {
 - H4: held.
 - H5: held.
 - H2 (no change elsewhere): held for this experiment.
-  - Of the 67 files that `check.sh` wrote before the addition, 65 are byte-identical after it.
+  - Of the 67 files that `check.sh` wrote before the addition, 65 are byte-identical after it when both runs use the same directory (compiled Rust libraries record their path, so a run in another directory differs in those too).
   - The two that differ are the manifest and the record. The manifest keeps its first 13 claims unchanged and gains the 10 above. The record gains new keys only.
   - The other experiments read no changed file, so their outputs were not regenerated. Only this directory and `governance/units.json` change. `experiments/gpu-conformance` reads the unchanged `out/default` files of this experiment.
   - The experiments that require mathlib were neither built nor compared.
 - H6 (GPU): unknown.
-- The controls caught every mutant, but the prediction that `swap-fields` and `same-field` differ "on at least one wave vector of every set" is **refuted** for some sets:
+- Acceptance (section 5 of the pre-registration) is **not met as written**: it requires every control to be caught as written, and the value controls are not caught on every set (below). Counted over all sets, every mutant is caught; on some sets, the value controls `swap-fields` and `same-field` are not.
+- The prediction that `swap-fields` and `same-field` differ "on at least one wave vector of every set" is **refuted** for some sets:
   - `swap-fields` differs on 0 of 208 vectors with `b` a NaN, and on 0 with `d = -∞`.
   - `same-field` differs on 0 with `d = -∞`.
   - With `d = -∞` every interior result is an infinity or a NaN whatever `a` and `b` are.
   - With `b` a NaN, exchanging `a` and `b` gives a NaN either way.
-  - The sets were kept as registered. `generate uniform-compare` requires a difference on every set whose coefficients are all finite and prints the count of each set.
+  - The sets were kept as registered. `generate uniform-compare` requires a difference on every set whose coefficients are all finite and prints the count of each set. That rule was chosen after the pre-registration: it is a regression check, not the acceptance criterion.
 
 **Not done.**
-- No run on a GPU: the environment of this work has no Vulkan driver. The condition of #357 "checked on a CPU and on lavapipe for several parameter values, including one where a coefficient is a non-finite `f32`" is met for the uniform binding on the CPU side in the Lean model and against Python only, not on lavapipe.
+- No run on a GPU: the environment of this work has no Vulkan driver. The condition of the issue on scalar parameters (kamiazya/takakazu#357) "checked on a CPU and on lavapipe for several parameter values, including one where a coefficient is a non-finite `f32`" is met for the uniform binding on the CPU side in the Lean model and against Python only, not on lavapipe.
 - No Rust: the Rust side of parameters is function parameters, in scalar-params.
 - No loop form with a uniform binding.
 - No parameter as a loop count.
