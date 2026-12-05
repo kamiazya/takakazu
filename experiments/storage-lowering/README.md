@@ -57,13 +57,8 @@ The statements are those of the loop body, lowered by the evidentc lowering of t
 
 What is not proven:
 
-- **That a GPU runs a dispatch as `Kernel.dispatch` says** (claim `invocations_modelled_sequential`, assumed). WGSL runs the invocations concurrently. The model is that the result is that of running them one after the other, each to its end, in some order; the theorem holds for every order. For the accepted programs the check rules out a data race (every invocation writes only its own cell of the stored arrays and reads them only there, and the own cells differ), so the assumption is the WGSL memory model's promise for race-free accesses, which is not formalised here. `fold_frames` also gives the form that a concurrent run would have (each own cell gets the value that its invocation computes from the initial arrays), but it is stated about sequential runs. The host is assumed to bind each array to its own
-buffer of exactly `len` values (WebGPU rejects a dispatch whose writable storage bindings
-alias) and to dispatch workgroups that cover the grid (the hypothesis `hids` of the theorem;
-ids past the grid are allowed).
-- That both forms, and every invocation, compute with the same binary32 interface `ops`. A
-  compiler that contracts a product and a sum into a fused multiply-add in one shader and not
-  in another computes with a different interface, which the model cannot express.
+- **That a GPU runs a dispatch as `Kernel.dispatch` says** (claim `invocations_modelled_sequential`, assumed). WGSL runs the invocations concurrently. The model is that the result is that of running them one after the other, each to its end, in some order; the theorem holds for every order. For the accepted programs the check rules out a data race (every invocation writes only its own cell of the stored arrays and reads them only there, and the own cells differ), so the assumption is the WGSL memory model's promise for race-free accesses, which is not formalised here. `fold_frames` also gives the form that a concurrent run would have (each own cell gets the value that its invocation computes from the initial arrays), but it is stated about sequential runs. The host is assumed to bind each array to its own buffer of exactly `len` values (WebGPU rejects a dispatch whose writable storage bindings alias) and to dispatch workgroups that cover the grid (the hypothesis `hids` of the theorem; ids past the grid are allowed).
+- That both forms, and every invocation, compute with the same binary32 interface `ops`. A compiler that contracts a product and a sum into a fused multiply-add in one shader and not in another computes with a different interface, which the model cannot express.
 - That `Kernel.invoke` is WGSL's semantics of the printed subset and that `Kernel.print` prints the kernel (claims `wgsl_semantics_faithful`, `wgsl_printer_faithful`, assumed). `check.sh` validates the printed text with naga and checks that it holds the bounds check.
 - Which binary32 interface a WGSL implementation provides (WGSL's `f32` `+`, `-`, `*` may round up or down and flush subnormals); the claim `gpu_values` records what lavapipe computed.
 

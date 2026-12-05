@@ -647,7 +647,9 @@
     "StorageLowering.checkFacts",
     "StorageLowering.frame_stmts",
     "StorageLowering.fold_eq",
-    "StorageLowering.fold_frames"
+    "StorageLowering.fold_frames",
+    "StorageLowering.execFIStmts_nestBody",
+    "StorageLowering.foldlM_filter"
    ],
    "destinations": [
     "evidentc-core"
