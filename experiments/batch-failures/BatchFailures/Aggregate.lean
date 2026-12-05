@@ -36,7 +36,7 @@ any-error and different all-or-nothing failures (`anyError_not_realizes_allOrNot
 
 namespace BatchFailures
 
-open FailureOutcomes
+open Evidentc.Outcomes
 
 variable {β ε : Type}
 

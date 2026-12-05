@@ -4,9 +4,8 @@
 # and exit with a nonzero code.
 #
 # Steps: evident-std and the shared evidentc library each on its own; the dependency boundary
-# (this package requires evidentc and experiments/failure-outcomes only, and its modules import
-# only Lean core, FailureOutcomes.Semantics and each other; a sample import of mathlib must be
-# refused); the proofs (no mathlib, every Lean
+# (this package requires evidentc only, and its modules import only Lean core,
+# Evidentc.Outcomes and each other; a sample import of mathlib must be refused); the proofs (no mathlib, every Lean
 # process under a bound of 4 GiB of virtual memory), including the falsification controls of
 # BatchFailures/Controls.lean, which are theorems; no native_decide; and the axioms of the
 # theorems (none may trust Lean.ofReduceBool).
@@ -56,20 +55,20 @@ mem_kib=4194304
 step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (cd ../.. && ulimit -v "$mem_kib" && lake build)
 
-step "dependency boundary: evidentc and failure-outcomes; imports from Lean core, one sibling module and this package"
+step "dependency boundary: evidentc only; imports from Lean core, Evidentc.Outcomes and this package"
 required=$(python3 -c 'import sys, tomllib; print(" ".join(r["name"] for r in tomllib.load(open(sys.argv[1], "rb")).get("require", [])))' lakefile.toml)
-if [ "$required" != "evidentc failure-outcomes" ]; then
-  echo "lakefile.toml must require evidentc and failure-outcomes only, got: $required" >&2
+if [ "$required" != "evidentc" ]; then
+  echo "lakefile.toml must require evidentc only, got: $required" >&2
   exit 1
 fi
-allowed_import='^import[[:space:]]+(Init|Std|Lean|FailureOutcomes\.Semantics|BatchFailures)([.[:space:]]|$)'
+allowed_import='^import[[:space:]]+(Init|Std|Lean|Evidentc\.Outcomes|BatchFailures)([.[:space:]]|$)'
 imports=$(cat BatchFailures.lean BatchFailures/*.lean | grep -E '^import[[:space:]]' || true)
 unexpected=$(echo "$imports" | grep -Ev "$allowed_import" || true)
 if [ -n "$unexpected" ]; then
-  echo "imports outside Lean core, the sibling module and this package: $unexpected" >&2
+  echo "imports outside Lean core, Evidentc.Outcomes and this package: $unexpected" >&2
   exit 1
 fi
-for sample in "import Mathlib.Logic.Basic" "import MonoidScan.Scan" "import FailureOutcomes.Examples" "import BatchFailuresExtra"; do
+for sample in "import Mathlib.Logic.Basic" "import MonoidScan.Scan" "import FailureOutcomes.Semantics" "import Evidentc.Ir" "import Evidentc.OutcomesExtra" "import BatchFailuresExtra"; do
   if echo "$sample" | grep -Eq "$allowed_import"; then
     echo "the import pattern accepts $sample" >&2
     exit 1

@@ -12,7 +12,7 @@ reciprocal on naturals, `recip x`, which fails with the identity `zero` (payload
 
 namespace BatchFailures.Controls
 
-open FailureOutcomes BatchFailures
+open Evidentc.Outcomes BatchFailures
 
 /-- The scalar computation of the controls. -/
 def recip (x : Nat) : Outcome Nat Nat := if x = 0 then .err "zero" x else .ok (100 / x)

@@ -12,13 +12,13 @@ controls. The later phases are listed under Deferred.
 The hypotheses, the scope, the acceptance criteria and the falsification controls were fixed
 before the definitions and proofs in [PREREGISTRATION.md](PREREGISTRATION.md).
 
-The package depends on Lean core, the shared evidentc library and one sibling experiment by
-path: [failure-outcomes](../failure-outcomes/README.md) (only `FailureOutcomes.Semantics`: the
-scalar `Outcome`, `Decl`, `Decl.Admits`, `Satisfies`, `checkAt`). No mathlib. `check.sh`
-enforces the boundary. The summary of a group and the fold lemmas the grouping theorem needs
+The package depends on Lean core and the shared evidentc library only, by path. From evidentc
+it imports `Evidentc.Outcomes`, the scalar `Outcome`, `Decl`, `Decl.Admits`, `Satisfies` and
+`checkAt` of failure-outcomes, which moved there. No mathlib. `check.sh` enforces the
+boundary. The summary of a group and the fold lemmas the grouping theorem needs
 (`summary`, `op_foldl`, `op_summary`) are proven in `Laws`; an earlier version took them from
 [monoid-scan](../monoid-scan/README.md) (`MonoidScan.Scan`). No second scalar error
-language is defined: an element's result is failure-outcomes' `Outcome`, its failure identity
+language is defined: an element's result is `Evidentc.Outcomes.Outcome`, its failure identity
 the name and its payload the payload of that type.
 
 ## The model
@@ -42,7 +42,7 @@ orders of whole invocations, each writing only its own cell. This is the first a
 listed under Assumed below (sequentially modelled invocations); it is not a GPU memory model.
 
 Three precedences are distinguished. Scalar precedence, inside one element, is
-failure-outcomes' first-error order of `Decl.failures`; it is already in the element's
+the first-error order of `Decl.failures` (`Evidentc.Outcomes`); it is already in the element's
 `Outcome`. Input-index precedence, across elements, picks the smallest failing index
 (`allOrNothing`, `minFailingIndex`); it is schedule independent. Completion order, across
 elements, picks the first to complete (`firstOp`, `Controls.firstByCompletion`); it is not.
@@ -131,8 +131,8 @@ Assumed:
   computation is the scalar question of failure-outcomes and is not modelled.
 - That the declaration, the scope, `deps` and the declared identity list say what is meant.
   `failureSet_bit` needs the identity to have a position below the width; nothing here checks
-  that every identity `f` can return is declared (failure-outcomes' `Satisfies.allowed` with
-  `failureSound` would give it, not combined here).
+  that every identity `f` can return is declared (`Satisfies.allowed` of `Evidentc.Outcomes`
+  with `failureSound` would give it, not combined here).
 - The Lean kernel.
 
 Unknown, or not addressed:
@@ -153,6 +153,10 @@ least once), which includes permutations (`covers_of_perm`) and repetitions.
 The pre-registration names monoid-scan as a path dependency; since 2026-12-05 the lemmas
 taken from it are proven in `Laws` and it is no longer required (noted, with the date, at the
 end of PREREGISTRATION.md).
+The pre-registration names failure-outcomes as a path dependency; since 2026-12-05 the
+package imports the same definitions from the evidentc library (`Evidentc.Outcomes`, moved
+there from `FailureOutcomes.Semantics` unchanged except for the namespace) and no longer
+requires failure-outcomes (noted at the end of PREREGISTRATION.md).
 
 ## Deferred
 

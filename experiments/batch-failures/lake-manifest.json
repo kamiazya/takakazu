@@ -3,13 +3,6 @@
  "packages":
  [{"type": "path",
    "scope": "",
-   "name": "«failure-outcomes»",
-   "manifestFile": "lake-manifest.json",
-   "inherited": false,
-   "dir": "./../failure-outcomes",
-   "configFile": "lakefile.toml"},
-  {"type": "path",
-   "scope": "",
    "name": "evidentc",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
@@ -20,7 +13,7 @@
    "name": "«evident-std»",
    "manifestFile": "lake-manifest.json",
    "inherited": true,
-   "dir": "./../failure-outcomes/./../.././std",
+   "dir": "./../.././std",
    "configFile": "lakefile.toml"}],
  "name": "«batch-failures»",
  "lakeDir": ".lake"}

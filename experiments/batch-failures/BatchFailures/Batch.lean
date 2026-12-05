@@ -1,12 +1,12 @@
-import FailureOutcomes.Semantics
+import Evidentc.Outcomes
 
 /-!
 # A batch of scalar outcomes, its sequential reference and its schedules
 
-A batch is a list of inputs `xs` and a scalar implementation `f : α → Outcome β ε` of
-failure-outcomes; the scalar outcome (a value, or a failure identified by its name with a
-payload) is reused as it is. The sequential reference (`reference`) applies `f` to every
-element in input order.
+A batch is a list of inputs `xs` and a scalar implementation `f : α → Outcome β ε` of the
+shared evidentc library (`Evidentc.Outcomes`); the scalar outcome (a value, or a failure
+identified by its name with a payload) is reused as it is. The sequential reference
+(`reference`) applies `f` to every element in input order.
 
 Concurrent execution is modelled, as in experiments/storage-lowering, by sequential orders of
 whole invocations. A schedule `σ : List Nat` is the order in which the invocations of the
@@ -25,8 +25,8 @@ Theorems:
   observation is the sequential reference (`observe_runGroups` for groupings).
 * `run_independent`, `run_ok`: a cell depends on its own element only; a successful element is
   observed with its value whatever the other elements return.
-* `run_admits`: if `f` satisfies a declaration (`FailureOutcomes.Satisfies`) and the inputs are
-  declared, every observed cell is admitted by the declaration at its input.
+* `run_admits`: if `f` satisfies a declaration (`Evidentc.Outcomes.Satisfies`) and the inputs
+  are declared, every observed cell is admitted by the declaration at its input.
 * `allOrNothing_reference`: the all-or-nothing observation (all values, or the failure at the
   smallest failing input index, with its identity, index and payload) of the reference is the
   sequential loop that stops at the first failure; `allOrNothing_run` for every schedule that
@@ -37,7 +37,7 @@ Theorems:
 
 namespace BatchFailures
 
-open FailureOutcomes
+open Evidentc.Outcomes
 
 variable {α β ε : Type}
 

@@ -27,7 +27,7 @@ output of a batch in which every element succeeded with the same values at those
 
 namespace BatchFailures
 
-open FailureOutcomes
+open Evidentc.Outcomes
 
 variable {β γ ε : Type}
 

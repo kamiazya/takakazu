@@ -123,3 +123,12 @@ group and the fold lemmas that this package used from `MonoidScan.Scan` are now
 proven in `BatchFailures.Laws` (`summary`, `op_foldl`, `op_summary`), with the statements of
 `foldl_groups` and `schedule_independent` unchanged up to that name. The remaining path
 dependencies are evidentc and failure-outcomes.
+
+## Note added 2026-12-05 (failure outcomes from evidentc)
+
+This note does not change the hypotheses, the scope, the criteria or the controls above.
+Sections 1 and 2 and the note above name failure-outcomes as a path dependency. Its semantics
+(`Outcome`, `Decl`, `Decl.Admits`, `Satisfies`, `checkAt`) moved to the shared evidentc library
+as `Evidentc.Outcomes`, unchanged except for the namespace (`FailureOutcomes` became
+`Evidentc.Outcomes`). The package now imports `Evidentc.Outcomes` and requires evidentc only;
+the statements of the theorems are unchanged up to that namespace.
