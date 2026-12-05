@@ -114,7 +114,9 @@ if (cd ../.. && ulimit -v "$mem_kib" && lake env lean "experiments/ir-fuzz/out/k
   echo "decide +kernel on mixHiRewritten.checked succeeded within the bound; the negative control has no teeth" >&2
   exit 1
 fi
-if ! grep -q "out of memory" out/kernel-decide.log; then
+# Lean reports an allocation that the bound refuses either as "out of memory" or, when the
+# allocation fails in C++ code of the runtime, as an uncaught std::bad_alloc.
+if ! grep -qE "out of memory|std::bad_alloc" out/kernel-decide.log; then
   cat out/kernel-decide.log >&2
   echo "decide +kernel on mixHiRewritten.checked failed, but not by running out of memory" >&2
   exit 1
