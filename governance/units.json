@@ -746,6 +746,14 @@
     "evidentc-core"
    ],
    "scope": "A contract for semantics-preserving passes (source and target semantics, precondition, established postcondition, relation of inputs and outputs) and its composition theorems, instantiated on the shared u32 Program rewrite and the Rust and WGSL lowerings, Lean v4.19.0"
+  },
+  {
+   "unit": "third-target-probe/package",
+   "experiment": "third-target-probe",
+   "destinations": [
+    "retain"
+   ],
+   "scope": "A bounded probe of Go as a third target of the shared u32 Program IR: a Go AST, its semantics, a lowering proven to preserve the value of every program legal for Go, a semantics and capability comparison with Rust and WGSL, and a Kotlin/JVM printer tested on vectors as a contrast, Lean v4.19.0"
   }
  ]
 }

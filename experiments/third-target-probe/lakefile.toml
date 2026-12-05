@@ -1,0 +1,31 @@
+# ThirdTargetProbe: a bounded probe of Go as a third target of the shared u32 Program IR (a Go
+# AST, its semantics, a lowering with its theorem, Go's legality on the reason codes of
+# experiments/target-capabilities; a Kotlin printer as a contrast), run on the programs of
+# experiments/xoshiro128-output and
+# experiments/tile-pattern. Each of these depends on evidentc only (no mathlib).
+name = "third-target-probe"
+defaultTargets = ["ThirdTargetProbe", "report"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[require]]
+name = "target-capabilities"
+path = "../target-capabilities"
+
+[[require]]
+name = "xoshiro128-output"
+path = "../xoshiro128-output"
+
+[[require]]
+name = "tile-pattern"
+path = "../tile-pattern"
+
+[[lean_lib]]
+name = "ThirdTargetProbe"
+
+[[lean_exe]]
+name = "report"
+root = "Main"

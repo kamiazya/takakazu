@@ -1,0 +1,19 @@
+# The tested claims of `lake exe report manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Every rule is conditional on the key go or kotlinc, which check.sh records only
+# when it runs the Go or the Kotlin steps (the pinned tool is found); without it the claims are
+# reported as not checked in that run. Format: scripts/tested-claims.py.
+go_output_builds	if:go go build and go vet ({go}, GOTOOLCHAIN=local, standard library only)
+go_models_match_vectors	if:go the compiled runner (runner/harness.go, {go})
+go_models_match_vectors	if:go on {models.xoshiro128pp_output.inputs} inputs of xoshiro128pp_output, {models.xoshiro128ss_output.inputs} inputs of xoshiro128ss_output and {models.tile_pattern_word.inputs} inputs of tile_pattern_word
+go_models_match_vectors	if:go with {models.total.mismatches} mismatches; the hand-written Go references of the xoshiro128 output functions agree on the same {handwritten.inputs} inputs, with {handwritten.mismatches} mismatches
+go_difference_runs	if:go go build and the runner ({go})
+go_difference_runs	if:go on {difference.total.inputs} vector inputs, including amounts of 32 or more, with {difference.total.mismatches} mismatches
+go_negative_controls_run	if:go check.sh ({go})
+kotlin_models_match_vectors	if:kotlinc ({kotlinc}) on `report kotlin-models`
+kotlin_models_match_vectors	if:kotlinc on {kmodels.xoshiro128pp_output.inputs} inputs of xoshiro128pp_output, {kmodels.xoshiro128ss_output.inputs} inputs of xoshiro128ss_output and {kmodels.tile_pattern_word.inputs} inputs of tile_pattern_word, with {kmodels.total.mismatches} mismatches
+kotlin_shift_masks	if:kotlinc the Kotlin runner ({kotlinc})
+kotlin_shift_masks	if:kotlinc differs from the IR on {kdifference.shift_far.mismatches} of {kdifference.shift_far.inputs} inputs and the shift by an expression on {kdifference.shift_by_any.mismatches} of {kdifference.shift_by_any.inputs}
+kotlin_shift_masks	if:kotlinc the rotation by 40 agrees on all {kdifference.rotl_far.inputs}
+kotlin_shift_masks	if:kotlinc ({kdifference.rotl_far.mismatches} mismatches)
+kotlin_negative_controls_run	if:kotlinc check.sh ({kotlinc})
