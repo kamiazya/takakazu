@@ -111,19 +111,23 @@ def place : String → Option (Target × Layer)
   | "step_injective" | "zero_fixed" | "nonzero_preserved" | "contract_output_nonzero"
   | "reference_vectors" | "reference_check_value" | "reference_matches_python"
   | "reference_matches_crc_hqx" | "mutants_change_only_model_layer"
-  | "accepted_values_uniform" => some (.shared, .model)
+  | "accepted_values_uniform" | "not_covered" => some (.shared, .model)
   | "ir_lowering_exact" | "program_matches_reference" => some (.shared, .lowering)
-  | "rust_lowering_exact" | "rust_ast_denotes_model" => some (.rust, .lowering)
-  | "wgsl_lowering_exact" | "wgsl_ast_denotes_model" => some (.wesl, .lowering)
+  | "rust_lowering_exact" | "rust_ast_denotes_model" | "rust_ast_denotes_program" =>
+    some (.rust, .lowering)
+  | "wgsl_lowering_exact" | "wgsl_ast_denotes_model" | "wgsl_ast_denotes_program" =>
+    some (.wesl, .lowering)
   | "rust_printer_faithful" | "rust_output_parses" => some (.rust, .printing)
   | "wgsl_printer_faithful" | "wesl_output_validates" => some (.wesl, .printing)
   | "contract_input_enforced" => some (.rust, .linking)
   | "wesl_package_links" => some (.wesl, .linking)
   | "rust_semantics_faithful" | "period_full" | "cpu_matches_lean" | "cpu_step_matches_oracle"
   | "cpu_matches_reference" | "host_helper_compiles" | "generated_code_keeps_nonzero"
-  | "oracle_tests_detect_mutants" | "rust_tests_detect_mutants" => some (.rust, .execution)
+  | "oracle_tests_detect_mutants" | "rust_tests_detect_mutants" | "rust_f32_is_ieee_binary32"
+  | "cpu_mutants" | "cpu_matches_vectors" => some (.rust, .execution)
   | "wgsl_semantics_faithful" | "contract_input_wgsl_direct" | "gpu_matches_lean" | "gpu_values"
-  | "gpu_values_other_platforms" | "wesl_tests_detect_mutants" | "wgsl_uniform_control_flow" =>
+  | "gpu_values_other_platforms" | "wesl_tests_detect_mutants" | "wgsl_uniform_control_flow"
+  | "wgsl_f32_is_ieee_binary32" =>
     some (.wesl, .execution)
   | _ => none
 

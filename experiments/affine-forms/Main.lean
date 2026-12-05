@@ -385,11 +385,25 @@ def claims : List Claim := [
 
 #guard claimsWellFormed claims []
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "range_i32" | "linear_operations_exact" | "multiplication_sound" | "interval_of_form"
+  | "interval_baseline_sound" | "cancellation" | "nonlinear_example" | "affine_never_wider"
+  | "symbol_growth" | "negative_controls" | "taylor_first_order" | "rounding"
+  | "expression_evaluator" | "taylor_models" => some (.shared, .model)
+  | "cost_static" => some (.rust, .printing)
+  | "cpu_enclosure_sampled" => some (.rust, .execution)
+  | "wesl_values" => some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "affine forms with shared noise symbols over the integers (centre, coefficient list by symbol number), with exact add, sub, neg and scalar multiple, a product whose nonlinear remainder is a fresh symbol, the interval of a form, an exact integer interval baseline, and a minimal first-order Taylor model"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -404,7 +418,7 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"{bad} lines with an integer outside i32"
       pure 1
     else pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>
