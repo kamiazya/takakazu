@@ -69,6 +69,8 @@ echo "== record"
 record_platform out/scalar-params-record.json out/scalar-params.txt
 python3 "$tc" grab-all out/scalar-params-record.json scalar-params. out/scalar-params.txt \
   '^wave_step (?P<key>[a-z_]+): (?P<pairs>[0-9]+) pairs, (?P<compared>[0-9]+) compared, (?P<mismatched>[0-9]+) mismatched values, (?P<identical_other>[0-9]+) of (?P<other>[0-9]+) other pairs identical'
+python3 "$tc" grab-all out/scalar-params-record.json scalar-params.agree. out/scalar-params.txt \
+  "^wave_step (?P<key>[a-z_]+ (compared|other) values): $agree_re"
 for m in swap as_element; do
   python3 "$tc" grab-all out/scalar-params-record.json "mutant.$m." "out/scalar-params-$m.txt" \
     '^wave_step (?P<key>[a-z_]+): [0-9]+ pairs, [0-9]+ compared, (?P<mismatched>[0-9]+) mismatched values'

@@ -3,8 +3,10 @@
 # Vulkan driver, which runs on the CPU) on the inputs of its `generate vectors` and on every one
 # of the 2^32 f32 bit patterns, and compares each result with the generated Rust function
 # (claim gpu_values of posterize-f32). Inputs outside the claim of the WGSL function (a NaN, an
-# infinity or a subnormal x) are run but not compared; on the others the bits must be equal, the
-# sign of a zero apart (src/bin/posterize.rs).
+# infinity or a subnormal x) are run but not compared; on the others the results must be equal
+# under the equality of scripts/f32_results.rs (the same bits on results that are not NaN; a NaN
+# for a NaN), the sign of a zero apart (src/bin/posterize.rs). The record holds the counts of that
+# equality (agree.*: results compared, both NaN, of those with different bits, mismatched).
 #
 # Usage: bash run-posterize.sh
 #
@@ -60,6 +62,8 @@ echo "== record"
 record_platform out/posterize-record.json out/posterize.txt
 python3 "$tc" grab-all out/posterize-record.json "" out/posterize.txt \
   '^(?P<key>vectors|exhaustive): (?P<items>[0-9]+) inputs, (?P<compared>[0-9]+) compared, (?P<mismatched>[0-9]+) mismatched, (?P<identical>[0-9]+) bit-identical, (?P<zero_sign>[0-9]+) differ only in the sign of zero$'
+python3 "$tc" grab-all out/posterize-record.json "agree." out/posterize.txt \
+  "^(?P<key>vectors|exhaustive) f32 results: $agree_re"
 python3 "$tc" grab-all out/posterize-record.json "mutant." out/posterize_mutant.txt \
   '^(?P<key>vectors|exhaustive): [0-9]+ inputs, [0-9]+ compared, (?P<mismatched>[0-9]+) mismatched,'
 check_record posterize out/posterize-record.json

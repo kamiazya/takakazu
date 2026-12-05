@@ -3,8 +3,14 @@
 // cell per invocation, `generate kernel`) and the loop form (`generate loop-wesl`, a function
 // over function-scope arrays, called by one invocation from an entry point that copies the
 // storage buffers in and out). It compares every output value of both with the loop form in
-// Rust on the CPU (`generate rust`), bit for bit, and on the vectors also with the values of
-// the Lean loop program (`generate vectors`). The step is f32 arithmetic (+, -, *): WGSL does
+// Rust on the CPU (`generate rust`), bit for bit up to NaN (the equality of
+// scripts/f32_results.rs: the same bits on results that are not NaN, the sign of zero included;
+// a NaN for a NaN whatever its bits), and on the vectors also with the values of the Lean loop
+// program (`generate vectors`). For each grid and set it prints, besides the mismatches, the
+// counts of that equality for the kernel and the loop form against the Rust loop form and for
+// the kernel and the Rust loop form against the Lean values (`storage nN SET kernel|loop|lean:
+// C results compared, N both NaN (D of them with different bits), M mismatched`). The step is
+// f32 arithmetic (+, -, *): WGSL does
 // not fix the rounding of these operations to round-to-nearest-even, so equal bits are what
 // this run observes, not what the specification implies.
 //
@@ -35,6 +41,9 @@
 mod w8;
 #[path = "../../../storage-lowering/out/n64/wave_loop.rs"]
 mod w64;
+#[path = "../../../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
 
 use std::process::exit;
 use std::time::Instant;
@@ -218,11 +227,16 @@ fn vectors(path: &str, n: usize) -> Vec<(Vec<u32>, Vec<u32>, Vec<u32>)> {
         .collect()
 }
 
-fn mismatches(a: &[u32], b: &[u32]) -> usize {
-    a.iter().zip(b).filter(|(x, y)| x != y).count()
+/// The number of values of `a` that differ from those of `b` under the equality of
+/// scripts/f32_results.rs, each pair counted in `agree`.
+fn mismatches(a: &[u32], b: &[u32], agree: &mut Agreement) -> usize {
+    a.iter().zip(b).filter(|(x, y)| !agree.compare(**x, **y)).count()
 }
 
 fn main() {
+    if let Err(e) = f32_results::self_test() {
+        fail(format!("scripts/f32_results.rs: {e}"));
+    }
     let args: Vec<String> = std::env::args().collect();
     if !(3..=5).contains(&args.len()) {
         fail("usage: storage DIR8 DIR64 [RANDOM_COUNT [STEPS]]".to_string());
@@ -265,20 +279,24 @@ fn main() {
             .collect();
         for (set, inputs) in [("vectors", &vec_set), ("unit", &unit_set)] {
             let (mut k_cpu, mut l_cpu, mut k_lean) = (0, 0, 0);
+            let (mut a_kernel, mut a_loop, mut a_lean) = (Agreement::default(), Agreement::default(), Agreement::default());
             for (cur, prev, next) in inputs {
                 let cpu = cpu_step(n, cur, prev);
                 let (k, _) = gpu.run(&kernel, cur, prev, 1);
                 let (l, _) = gpu.run(&looped, cur, prev, 1);
-                k_cpu += mismatches(&k, &cpu);
-                l_cpu += mismatches(&l, &cpu);
+                k_cpu += mismatches(&k, &cpu, &mut a_kernel);
+                l_cpu += mismatches(&l, &cpu, &mut a_loop);
                 if !next.is_empty() {
-                    k_lean += mismatches(&k, next) + mismatches(&cpu, next);
+                    k_lean += mismatches(&k, next, &mut a_lean) + mismatches(&cpu, next, &mut a_lean);
                 }
             }
             println!(
                 "storage n{n} {set}: {} pairs, {k_cpu} kernel mismatched, {l_cpu} loop mismatched, {k_lean} lean mismatched",
                 inputs.len()
             );
+            println!("{}", a_kernel.line(&format!("storage n{n} {set} kernel")));
+            println!("{}", a_loop.line(&format!("storage n{n} {set} loop")));
+            println!("{}", a_lean.line(&format!("storage n{n} {set} lean")));
             failed |= k_cpu + l_cpu + k_lean != 0;
         }
         if n == 8 {
@@ -286,7 +304,7 @@ fn main() {
             let mut differ = 0;
             for (cur, prev, _) in &vec_set {
                 let (m, _) = gpu.run(&mutant, cur, prev, 1);
-                if m != cpu_step(n, cur, prev) {
+                if mismatches(&m, &cpu_step(n, cur, prev), &mut Agreement::default()) != 0 {
                     differ += 1;
                 }
             }
@@ -298,7 +316,7 @@ fn main() {
         gpu.run(&looped, cur, prev, 1);
         let (k, tk) = gpu.run(&kernel, cur, prev, steps);
         let (l, tl) = gpu.run(&looped, cur, prev, steps);
-        let same = mismatches(&k, &l);
+        let same = mismatches(&k, &l, &mut Agreement::default());
         println!(
             "timing n{n}: {steps} steps, per-cell {:.3} ms per step, loop {:.3} ms per step, {same} mismatched",
             tk * 1e3 / steps as f64,

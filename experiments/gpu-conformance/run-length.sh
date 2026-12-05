@@ -59,4 +59,5 @@ echo "== record"
 record_platform out/length-record.json out/length.txt
 python3 "$tc" grab-all out/length-record.json "" out/length.txt \
   '^(?P<key>vectors|random): (?P<pairs>[0-9]+) pairs, (?P<domain>[0-9]+) in the domain, (?P<outside>[0-9]+) outside 14u, (?P<identical>[0-9]+) bit-identical, .* = (?P<max_u>[0-9.]+) u$'
+python3 "$tc" grab-all out/length-record.json "agree." out/length.txt "^(?P<key>vectors|random) f32 results: $agree_re"
 check_record length out/length-record.json

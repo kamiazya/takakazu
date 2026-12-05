@@ -14,12 +14,18 @@
 // result: the tolerance that the README of exp-f32 derives by hand from the accuracy table of
 // WGSL (§ 15.7.4.1). Inputs of `generate vectors` outside the domain are counted but not held to
 // the tolerance: the function is not claimed to compute e^x there. For each set, prints the
-// number of inputs, of inputs in the domain, of inputs outside the tolerance, of bit-identical
-// results (NaN results counted as identical when both are NaN) and the largest relative
-// difference to the CPU on the domain, in units of u. Exit code 0 if every result on the domain
-// is within the tolerance, 1 if one is not, 2 on a usage or setup error.
+// number of inputs, of inputs in the domain, of inputs outside the tolerance, of results equal
+// to the CPU's under the equality of scripts/f32_results.rs (the same bits on results that are
+// not NaN, the sign of zero included; a NaN for a NaN whatever its bits) and the largest relative
+// difference to the CPU on the domain, in units of u, then the counts of that equality over all
+// inputs of the set (`SET f32 results: C results compared, N both NaN (D of them with different
+// bits), M mismatched`). Exit code 0 if every result on the domain is within the tolerance, 1 if
+// one is not, 2 on a usage or setup error.
 #[path = "../../../exp-f32/out/exp_f32.rs"]
 mod exp_f32;
+#[path = "../../../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
 
 use std::process::exit;
 
@@ -130,6 +136,7 @@ struct Tally {
     outside: u64,
     identical: u64,
     max_diff: f64,
+    agree: Agreement,
 }
 
 /// Compares the GPU and the CPU on `input` (one word per input), in chunks.
@@ -142,7 +149,7 @@ fn compare(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
             let c = exp_f32::exp_f32(f32::from_bits(x));
             let g = f32::from_bits(gw);
             t.items += 1;
-            t.identical += u64::from(gw == c.to_bits() || (g.is_nan() && c.is_nan()));
+            t.identical += u64::from(t.agree.compare(gw, c.to_bits()));
             if in_domain(x) {
                 t.domain += 1;
                 let diff = ((f64::from(g) - f64::from(c)) / f64::from(c)).abs();
@@ -161,6 +168,9 @@ fn compare(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
 }
 
 fn main() {
+    if let Err(e) = f32_results::self_test() {
+        fail(format!("scripts/f32_results.rs: {e}"));
+    }
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 3 && args.len() != 4 {
         fail("usage: exp WGSL_FILE VECTORS_FILE [COUNT]".to_string());
@@ -216,6 +226,7 @@ fn main() {
         "vectors: {} inputs, {} in the domain, {} outside 17u, {} bit-identical, max |gpu - cpu| / |cpu| on the domain = {:.6} u",
         v.items, v.domain, v.outside, v.identical, v.max_diff
     );
+    println!("{}", v.agree.line("vectors f32 results"));
     over += v.outside;
 
     let mut seed = 0u64;
@@ -226,6 +237,7 @@ fn main() {
         "random: {} inputs, {} in the domain, {} outside 17u, {} bit-identical, max |gpu - cpu| / |cpu| on the domain = {:.6} u",
         r.items, r.domain, r.outside, r.identical, r.max_diff
     );
+    println!("{}", r.agree.line("random f32 results"));
     over += r.outside;
 
     if over > 0 {

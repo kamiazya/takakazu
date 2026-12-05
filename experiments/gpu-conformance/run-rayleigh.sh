@@ -59,4 +59,5 @@ echo "== record"
 record_platform out/rayleigh-record.json out/rayleigh.txt
 python3 "$tc" grab-all out/rayleigh-record.json "" out/rayleigh.txt \
   '^(?P<key>rayleigh): (?P<inputs>[0-9]+) inputs, (?P<outside>[0-9]+) outside 43u, (?P<identical>[0-9]+) bit-identical, .* formula = (?P<formula_error_u>[0-9.]+) u'
+python3 "$tc" grab-all out/rayleigh-record.json "agree." out/rayleigh.txt "^(?P<key>rayleigh) f32 results: $agree_re"
 check_record rayleigh out/rayleigh-record.json

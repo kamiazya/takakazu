@@ -65,6 +65,8 @@ echo "== record"
 record_platform out/storage-record.json out/storage.txt
 python3 "$tc" grab-all out/storage-record.json storage. out/storage.txt \
   '^(?P<key>storage n[0-9]+ [a-z]+): (?P<pairs>[0-9]+) pairs, (?P<kernel>[0-9]+) kernel mismatched, (?P<loop>[0-9]+) loop mismatched, (?P<lean>[0-9]+) lean mismatched$'
+python3 "$tc" grab-all out/storage-record.json storage.agree. out/storage.txt \
+  "^(?P<key>storage n[0-9]+ [a-z]+ (kernel|loop|lean)): $agree_re"
 python3 "$tc" grab-all out/storage-record.json control. out/storage.txt \
   '^(?P<key>storage n[0-9]+ control): (?P<pairs>[0-9]+) pairs, (?P<differ>[0-9]+) differ$'
 check_record storage out/storage-record.json

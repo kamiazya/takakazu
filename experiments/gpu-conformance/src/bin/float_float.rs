@@ -23,13 +23,19 @@
 //   the four kinds of `generate vectors`.
 //
 // For each set it prints the number of items, the number of GPU output words that differ from
-// the CPU for each output (NaN compared as NaN), the number of inputs with the hypotheses of each
-// bound and the number of them on which the GPU's result fails it (not normalized, or beyond the
-// bound, checked exactly in 640-bit integer arithmetic), and the number of those inputs on which
-// the GPU's low part is a zero where the CPU's is not. Exit code 0 if every bound held on the
-// GPU's results, 1 if one did not, 2 on a usage or setup error.
+// the CPU for each output under the equality of scripts/f32_results.rs (the same bits on results
+// that are not NaN, the sign of zero included; a NaN for a NaN whatever its bits), the counts of
+// that equality for each output (`SET OUTPUT: C results compared, N both NaN (D of them with
+// different bits), M mismatched`), the number of inputs with the hypotheses of each bound and the
+// number of them on which the GPU's result fails it (not normalized, or beyond the bound, checked
+// exactly in 640-bit integer arithmetic), and the number of those inputs on which the GPU's low
+// part is a zero where the CPU's is not. Exit code 0 if every bound held on the GPU's results, 1
+// if one did not, 2 on a usage or setup error.
 #[path = "../../../float-float/out/float_float.rs"]
 mod generated;
+#[path = "../../../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
 
 use std::cmp::Ordering;
 use std::process::exit;
@@ -195,10 +201,6 @@ fn normalized(h: f32, l: f32) -> bool {
     h.is_finite() && l.is_finite() && (h + l).is_finite() && h + l == h
 }
 
-fn same(a: u32, b: u32) -> bool {
-    a == b || (f32::from_bits(a).is_nan() && f32::from_bits(b).is_nan())
-}
-
 /// The GPU word is a zero of either sign and the CPU word a nonzero value that is not NaN.
 fn zeroed(gpu: u32, cpu: u32) -> bool {
     gpu & 0x7fff_ffff == 0 && cpu & 0x7fff_ffff != 0 && !f32::from_bits(cpu).is_nan()
@@ -313,6 +315,7 @@ fn run_gpu(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
 struct Tally {
     items: u64,
     mismatched: [u64; OUT],
+    agree: [Agreement; OUT],
     add: u64,
     add_bad: u64,
     add_zero: u64,
@@ -337,7 +340,7 @@ fn compare(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
             let g = &gpu[OUT * i..OUT * (i + 1)];
             t.items += 1;
             for k in 0..OUT {
-                if !same(g[k], cpu[k]) {
+                if !t.agree[k].compare(g[k], cpu[k]) {
                     t.mismatched[k] += 1;
                 }
             }
@@ -382,6 +385,9 @@ fn compare(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
 fn report(name: &str, t: &Tally) {
     let words: Vec<String> = NAMES.iter().zip(t.mismatched).map(|(n, m)| format!("{n} {m}")).collect();
     println!("{name}: {} inputs, GPU words that differ from the CPU: {}", t.items, words.join(", "));
+    for (n, a) in NAMES.iter().zip(&t.agree) {
+        println!("{}", a.line(&format!("{name} {n}")));
+    }
     println!(
         "{name} bounds on the GPU: add {} of {} inputs fail, mul {} of {} inputs fail",
         t.add_bad, t.add, t.mul_bad, t.mul
@@ -393,6 +399,9 @@ fn report(name: &str, t: &Tally) {
 }
 
 fn main() {
+    if let Err(e) = f32_results::self_test() {
+        fail(format!("scripts/f32_results.rs: {e}"));
+    }
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 3 && args.len() != 4 {
         fail("usage: float_float WGSL_FILE VECTORS_FILE [RANDOM_COUNT]".to_string());

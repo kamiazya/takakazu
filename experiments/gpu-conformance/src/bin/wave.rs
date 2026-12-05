@@ -1,6 +1,8 @@
 // Runs the WGSL function wave_step emitted by experiments/wave-grid as a wgpu compute shader on
 // the Vulkan backend, and compares every output value with the emitted Rust function on the
-// CPU, bit for bit. The step is f32 arithmetic (+, -, *): WGSL does not fix the rounding of
+// CPU, bit for bit up to NaN (the equality of scripts/f32_results.rs: the same bits on results
+// that are not NaN, the sign of zero included; a NaN for a NaN whatever its bits). The step is
+// f32 arithmetic (+, -, *): WGSL does not fix the rounding of
 // these operations to round-to-nearest-even and allows subnormal results to be flushed to
 // zero, so equal bits are what this run observes, not what the specification implies. The
 // program also reports the largest difference in units in the last place (ULP), so that a
@@ -22,10 +24,14 @@
 //
 // For each set it prints the number of pairs, the number of mismatched values, the largest
 // difference in ULP, and FNV-1a 64 hashes of the input, CPU output and GPU output words, then
-// the first five mismatched values. Exit code 0 if every value matched, 1 if one did not, 2 on
-// a usage or setup error.
+// the first five mismatched values, and the counts of that equality (`wave_step SET f32
+// results: C results compared, N both NaN (D of them with different bits), M mismatched`). Exit
+// code 0 if every value matched, 1 if one did not, 2 on a usage or setup error.
 #[path = "../../../wave-grid/out/default/wave_grid.rs"]
 mod wave;
+#[path = "../../../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
 
 use std::process::exit;
 
@@ -184,6 +190,9 @@ fn run_gpu(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
 }
 
 fn main() {
+    if let Err(e) = f32_results::self_test() {
+        fail(format!("scripts/f32_results.rs: {e}"));
+    }
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 3 && args.len() != 4 {
         fail("usage: wave WGSL_FILE VECTORS_FILE [RANDOM_COUNT]".to_string());
@@ -241,7 +250,8 @@ fn main() {
             wave::wave_step(&cur, &mut prev);
             cpu.extend(prev.iter().map(|x| x.to_bits()));
         }
-        let mismatched: Vec<usize> = (0..cpu.len()).filter(|&k| gpu[k] != cpu[k]).collect();
+        let mut agree = Agreement::default();
+        let mismatched: Vec<usize> = (0..cpu.len()).filter(|&k| !agree.compare(gpu[k], cpu[k])).collect();
         let max_ulps = mismatched
             .iter()
             .map(|&k| ulps(f32::from_bits(gpu[k]), f32::from_bits(cpu[k])))
@@ -255,6 +265,7 @@ fn main() {
             fnv1a(&cpu),
             fnv1a(&gpu)
         );
+        println!("{}", agree.line(&format!("wave_step {set} f32 results")));
         for &k in mismatched.iter().take(5) {
             println!(
                 "  pair {}, cell {}: gpu {:#010x} ({:e}), cpu {:#010x} ({:e})",

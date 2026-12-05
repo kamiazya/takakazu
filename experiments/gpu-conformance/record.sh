@@ -12,6 +12,11 @@
 # name it, and regenerate.
 tc=../../scripts/tested-claims.py
 
+# The counts that a line of Agreement::line (scripts/f32_results.rs) prints after "LABEL: ", as
+# named groups for grab-all: the results compared under bit equality up to NaN, the pairs of NaNs,
+# those of them with different bits, and the mismatched pairs.
+agree_re='(?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+
 # record_platform RECORD LOG...: start RECORD with the date (UTC), the host, rustc, the
 # versions of the driver and loader packages, the wgpu adapter and driver that the program
 # printed in each LOG, and the wgpu and wesl crates that cargo built (--locked).

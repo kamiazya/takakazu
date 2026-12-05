@@ -20,7 +20,11 @@
 //   with close exponents, an operand and nearly its negation, operands for normal products).
 //
 // For each set it prints the number of items, the number of GPU output words that differ from
-// the CPU for each of the five outputs (NaN results compared as NaN), the number of pairs with
+// the CPU for each of the five outputs under the equality of scripts/f32_results.rs (the same
+// bits on results that are not NaN, the sign of zero included; a NaN for a NaN whatever its
+// bits), the counts of that equality for each output (`SET OUTPUT: C results compared, N both
+// NaN (D of them with different bits), M mismatched`, OUTPUT sum for a + b and product for
+// a * b), the number of pairs with
 // the hypotheses of each relation and the number of them on which the GPU's results fail it,
 // then the first five failures. It also counts, for the two sum error terms and among the pairs
 // with the hypotheses of each, the pairs where the GPU returned a zero (of either sign) and the
@@ -30,6 +34,9 @@
 // exit code: they are what WGSL allows (it fixes no rounding mode), and the run records them.
 #[path = "../../../two-sum/out/two_sum.rs"]
 mod generated;
+#[path = "../../../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
 
 use std::process::exit;
 
@@ -63,6 +70,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) 
 ";
 
 const NAMES: [&str; OUT] = ["a + b", "fast_two_sum_err", "two_sum_err", "a * b", "dekker_two_prod_err"];
+/// The outputs in the lines of the equality's counts, as words that a key of a record can hold.
+const KEYS: [&str; OUT] = ["sum", "fast_two_sum_err", "two_sum_err", "product", "dekker_two_prod_err"];
 
 fn fail(msg: String) -> ! {
     eprintln!("{msg}");
@@ -131,10 +140,6 @@ fn ulp_exp(x: f32) -> u32 {
     let (_, m, k) = parts(x);
     let n_log2 = if m == 0 { 0 } else { 127 - m.leading_zeros() + k };
     n_log2.saturating_sub(23)
-}
-
-fn same(a: u32, b: u32) -> bool {
-    a == b || (f32::from_bits(a).is_nan() && f32::from_bits(b).is_nan())
 }
 
 fn splitmix64(s: &mut u64) -> u64 {
@@ -225,6 +230,7 @@ fn run_gpu(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
 struct Tally {
     items: u64,
     mismatched: [u64; OUT],
+    agree: [Agreement; OUT],
     two: u64,
     two_bad: u64,
     two_zero: u64,
@@ -251,7 +257,7 @@ fn compare(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
             let g = &gpu[OUT * i..OUT * (i + 1)];
             t.items += 1;
             for k in 0..OUT {
-                if !same(g[k], cpu[k]) {
+                if !t.agree[k].compare(g[k], cpu[k]) {
                     t.mismatched[k] += 1;
                 }
             }
@@ -311,6 +317,9 @@ fn zeroed(gpu: u32, cpu: u32) -> bool {
 fn report(name: &str, t: &Tally) {
     let words: Vec<String> = NAMES.iter().zip(t.mismatched).map(|(n, m)| format!("{n} {m}")).collect();
     println!("{name}: {} pairs, GPU words that differ from the CPU: {}", t.items, words.join(", "));
+    for (n, a) in KEYS.iter().zip(&t.agree) {
+        println!("{}", a.line(&format!("{name} {n}")));
+    }
     println!(
         "{name}: of the pairs with the hypotheses, a GPU zero where the CPU's error term is nonzero: fast_two_sum_err {}, two_sum_err {}",
         t.fast_zero, t.two_zero
@@ -322,6 +331,9 @@ fn report(name: &str, t: &Tally) {
 }
 
 fn main() {
+    if let Err(e) = f32_results::self_test() {
+        fail(format!("scripts/f32_results.rs: {e}"));
+    }
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 3 && args.len() != 4 {
         fail("usage: two_sum WGSL_FILE VECTORS_FILE [RANDOM_COUNT]".to_string());

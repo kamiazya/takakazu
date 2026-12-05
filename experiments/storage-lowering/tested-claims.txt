@@ -11,5 +11,6 @@ gpu_values	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-driver
 gpu_values	compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
 gpu_values	on {gpu.storage.total.pairs} pairs of fields
 gpu_values	the per-cell kernel left {gpu.storage.total.kernel} mismatched values and the loop form {gpu.storage.total.loop} against the Rust loop form, and {gpu.storage.total.lean} against prev after the Lean loop program
+gpu_values	compared under bit equality up to NaN, scripts/f32_results.rs; {gpu.storage.agree.total.nan} results were NaN, so this is plain bit equality
 gpu_values	differed from the CPU on {gpu.control.storage n8 control.differ} of the {gpu.control.storage n8 control.pairs} vector pairs
 same_loop_as_wave_grid	the {same.rust} lines of `generate rust` and the {same.wesl} lines of `generate loop-wesl`

@@ -1,7 +1,8 @@
 // Runs the WGSL function wave_step emitted by experiments/scalar-params (one step of a damped
 // 2-D wave equation on 8 x 8 f32 cells whose coefficients a, b and d are function parameters) as
 // a wgpu compute shader on the Vulkan backend, and compares every output value with the emitted
-// Rust function on the CPU, bit for bit (NaN compared as NaN).
+// Rust function on the CPU under the equality of scripts/f32_results.rs (the same bits on results
+// that are not NaN, the sign of zero included; a NaN for a NaN whatever its bits).
 //
 // The compute entry reads the coefficients from a uniform binding (a struct of three f32 at
 // @group(0) @binding(2)), one value for the whole dispatch, and passes them to wave_step as
@@ -23,11 +24,17 @@
 // run, and the number of them whose GPU result has the bits of the CPU result is reported.
 //
 // For each set it prints the number of pairs, of compared pairs, of mismatched values among the
-// compared pairs, of identical pairs among those not compared, and FNV-1a 64 hashes of the input,
-// CPU output and GPU output words. Exit code 0 if no compared value mismatched, 1 if one did, 2
-// on a usage or setup error.
+// compared pairs, of identical pairs (every value equal under that equality) among those not
+// compared, and FNV-1a 64 hashes of the input, CPU output and GPU output words, then the counts of
+// that equality on the values of the compared pairs and on those of the other pairs (`wave_step
+// SET compared values: C results compared, N both NaN (D of them with different bits), M
+// mismatched`, and the same with `other values`). Exit code 0 if no compared value mismatched, 1
+// if one did, 2 on a usage or setup error.
 #[path = "../../../scalar-params/out/scalar_params.rs"]
 mod scalar_params;
+#[path = "../../../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
 
 use std::process::exit;
 
@@ -203,11 +210,10 @@ fn run_gpu(
     out
 }
 
-fn same(x: u32, y: u32) -> bool {
-    x == y || (f32::from_bits(x).is_nan() && f32::from_bits(y).is_nan())
-}
-
 fn main() {
+    if let Err(e) = f32_results::self_test() {
+        fail(format!("scripts/f32_results.rs: {e}"));
+    }
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 3 && args.len() != 4 {
         fail("usage: scalar_params WGSL_FILE VECTORS_FILE [RANDOM_COUNT]".to_string());
@@ -281,12 +287,14 @@ fn main() {
         }
         let pairs = input.len() / (2 * N);
         let (mut compared, mut mismatched, mut identical_other) = (0usize, 0usize, 0usize);
+        let (mut agree_compared, mut agree_other) = (Agreement::default(), Agreement::default());
         let mut shown = 0;
         for t in 0..pairs {
             let scope = [a, b, d].iter().all(|&x| in_scope(x))
                 && input[2 * N * t..2 * N * (t + 1)].iter().all(|&w| in_scope(f32::from_bits(w)))
                 && cpu[N * t..N * (t + 1)].iter().all(|&w| in_scope(f32::from_bits(w)));
-            let bad: Vec<usize> = (N * t..N * (t + 1)).filter(|&k| !same(gpu[k], cpu[k])).collect();
+            let agree = if scope { &mut agree_compared } else { &mut agree_other };
+            let bad: Vec<usize> = (N * t..N * (t + 1)).filter(|&k| !agree.compare(gpu[k], cpu[k])).collect();
             if scope {
                 compared += 1;
                 mismatched += bad.len();
@@ -307,6 +315,8 @@ fn main() {
             fnv1a(&cpu),
             fnv1a(&gpu)
         );
+        println!("{}", agree_compared.line(&format!("wave_step {set} compared values")));
+        println!("{}", agree_other.line(&format!("wave_step {set} other values")));
         failed |= mismatched > 0;
     }
     if failed {

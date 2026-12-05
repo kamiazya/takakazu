@@ -12,12 +12,18 @@
 //
 // For every input the GPU result must be finite and within 43·u (u = 2^-24) relative of the
 // CPU result: the tolerance of DeriveRayleigh.sky_cpu_gpu. Prints the adapter, the number of
-// inputs, the number outside the tolerance, the number of bit-identical results, the largest
-// relative difference to the CPU and the largest relative error against the f64 formula,
-// both in units of u, and FNV-1a 64 hashes of the GPU and CPU outputs. Exit code 0 if every
-// result is within the tolerance, 1 if one is not, 2 on a usage or setup error.
+// inputs, the number outside the tolerance, the number of results equal to the CPU's under the
+// equality of scripts/f32_results.rs (the same bits on results that are not NaN, the sign of
+// zero included; a NaN for a NaN whatever its bits), the largest relative difference to the CPU
+// and the largest relative error against the f64 formula, both in units of u, and FNV-1a 64
+// hashes of the GPU and CPU outputs, then the counts of that equality (`rayleigh f32 results: C
+// results compared, N both NaN (D of them with different bits), M mismatched`). Exit code 0 if
+// every result is within the tolerance, 1 if one is not, 2 on a usage or setup error.
 #[path = "../../../derive-rayleigh/out/rayleigh.rs"]
 mod rayleigh;
+#[path = "../../../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
 
 use std::process::exit;
 
@@ -111,6 +117,9 @@ fn run_gpu(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
 }
 
 fn main() {
+    if let Err(e) = f32_results::self_test() {
+        fail(format!("scripts/f32_results.rs: {e}"));
+    }
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 2 {
         fail("usage: rayleigh WGSL_FILE".to_string());
@@ -148,6 +157,7 @@ fn main() {
     let tolerance = 43.0 * u;
     let (lo, hi) = (1.0f32.to_bits(), 1.0e6f32.to_bits());
     let (mut count, mut over, mut identical) = (0u64, 0u64, 0u64);
+    let mut agree = Agreement::default();
     let (mut max_diff, mut max_err) = (0f64, 0f64);
     let (mut h_gpu, mut h_cpu) = (0xcbf2_9ce4_8422_2325u64, 0xcbf2_9ce4_8422_2325u64);
     let mut start = lo;
@@ -170,7 +180,7 @@ fn main() {
                 }
                 over += 1;
             }
-            identical += u64::from(gpu[i] == cpu[i]);
+            identical += u64::from(agree.compare(gpu[i], cpu[i]));
             max_diff = max_diff.max(diff);
             max_err = max_err.max(err);
         }
@@ -185,6 +195,7 @@ fn main() {
         max_diff / u,
         max_err / u
     );
+    println!("{}", agree.line("rayleigh f32 results"));
     if over > 0 {
         println!("FAILED: some GPU results are outside the tolerance");
         exit(1);

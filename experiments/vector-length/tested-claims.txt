@@ -16,3 +16,5 @@ cpu_within_bound	on {vectors_cpu.rs.bound.pairs} pseudo-random pairs of the doma
 cpu_gpu_agreement	experiments/gpu-conformance/run-length.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/length.json (run of {gpu.date})
 cpu_gpu_agreement	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
 cpu_gpu_agreement	on the {gpu.random.pairs} pseudo-random pairs of the domain 2^-62 ≤ |x|, |y| < 2^62 and the {gpu.vectors.domain} pairs of `generate vectors` in that domain, the GPU result is finite and within it ({gpu.total.outside} outside); all {gpu.random.identical} random pairs and all {gpu.vectors.identical} of the {gpu.vectors.pairs} vector pairs
+cpu_gpu_agreement	gave equal results on this platform under bit equality up to NaN
+cpu_gpu_agreement	{gpu.agree.random.nan} random and {gpu.agree.vectors.nan} vector pairs gave a NaN on both sides, {gpu.agree.total.nan_differ} of them with different bits
