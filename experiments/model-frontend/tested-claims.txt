@@ -1,0 +1,5 @@
+# The tested claims of `lake exe report manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+elaboration_controls	(Lean {lean})
+elaboration_controls	with Lean {lean}
