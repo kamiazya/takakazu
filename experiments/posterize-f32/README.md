@@ -116,7 +116,8 @@ against what it observes (`tested-claims.txt`).
   specification's NaN `0x7FC00000`.
   `check.sh` also shows that the comparison passes a NaN of other bits and fails a NaN result
   changed to `+0` and a `+0` result changed to a NaN.
-- **tested** `negative_controls`: three mutated lowerings (`PosterizeF32.Mutant`; the lowering
+- **tested** `negative_controls_rust` and `negative_controls_wesl` (the Rust and the WGSL half
+  of one check): three mutated lowerings (`PosterizeF32.Mutant`; the lowering
   is mutated, not the emitted text): the operands of `min` exchanged, those of `max` exchanged,
   and the targets' built-in `max` and `min` in place of the comparisons. In Rust each compiles
   and fails on 41, 42 and 42 of the vector inputs: the NaN inputs for all three, and `-0` for the

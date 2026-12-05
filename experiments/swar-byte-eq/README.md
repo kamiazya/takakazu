@@ -64,6 +64,6 @@ Not proven: that the AST semantics agree with rustc and with WGSL implementation
 
 The vectors (`generate vectors`, lines `w c mask`) are 10 known values and edge cases, then, for each of the 256 byte values and each of the 16 masks, a word whose bytes equal the byte where the mask has a bit and differ from it by `0x01`, `0x80`, `0xFF` or `0x7F` elsewhere, with varying upper bits in `c`.
 
-The GPU run is by hand: `bash experiments/gpu-conformance/run-byte-eq.sh` (after this check, which leaves the generated files in `out/`) runs the WESL function on Mesa lavapipe and compares every output word with the Rust function, with two negative controls (see the README of `experiments/gpu-conformance`). Its record is `experiments/gpu-conformance/records/byte-eq.json`, which the claim `cpu_gpu_agreement` names and `check.sh` verifies.
+The GPU run is by hand: `bash experiments/gpu-conformance/run-byte-eq.sh` (after this check, which leaves the generated files in `out/`) runs the WESL function on Mesa lavapipe and compares every output word with the Rust function, with two negative controls (see the README of `experiments/gpu-conformance`). Its record is `experiments/gpu-conformance/records/byte-eq.json`, which the claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl` name and `check.sh` verifies.
 
 The claims about the generated code, each with its status, evidence and scope, are in the manifest (`lake exe generate manifest`); `check.sh` verifies the tested ones against what it and the GPU record observed.

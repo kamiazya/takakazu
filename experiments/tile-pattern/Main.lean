@@ -188,6 +188,12 @@ example := @noGuard_checked
 example := @noGuard_refuted
 example := @unboundedShift_not_checked
 
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the
+WGSL on the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
+def cpuGpuAgreement (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-tile-pattern.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/tile-pattern.json (run of 2026-12-05): the emitted WGSL tile_pattern_word on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native implementation of the model; negative controls with the byte read at a wrong position and with the bit order of the pattern reversed each fail",
+    s!"bitwise: on the {vectorInputs.length} inputs of `generate vectors` and 4194304 pseudo-random inputs, every output word was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native implementation (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩
+
 def claims : List Claim := [
   ⟨"program_checked", .proven, "TilePattern.program_checked (decide), TilePattern.unmasked_not_checked (decide)",
     "the program TilePattern.program passes Ir.Program.checked: every divisor of / and % is the guard if d == 0 { 1 } else { d } (Ir.Expr.nonZero), and the amount of every shift by an expression is an & with 31 or 24 (Ir.Expr.below32); the same program with the amount (j << 3) & 24 of its last shift written j << 3 is rejected"⟩,
@@ -225,8 +231,8 @@ def claims : List Claim := [
     s!"the vectors (the values of the program) equal the Python implementation on {vectorInputs.length} inputs ({knownInputs.length} known inputs and {generatedCount} pseudo-random ones)"⟩,
   ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors` and a native implementation in vectors_cpu.rs written from the model",
     s!"the compiled Rust tile_pattern_word equals the vectors on the {vectorInputs.length} vector inputs, and equals the native implementation on the 16777216 inputs of a pseudo-random set"⟩,
-  ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-tile-pattern.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/tile-pattern.json (run of 2026-12-05): the emitted WGSL tile_pattern_word on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native implementation of the model; negative controls with the byte read at a wrong position and with the bit order of the pattern reversed each fail",
-    s!"bitwise: on the {vectorInputs.length} inputs of `generate vectors` and 4194304 pseudo-random inputs, every output word was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native implementation (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩,
+  cpuGpuAgreement "cpu_gpu_agreement_rust",
+  cpuGpuAgreement "cpu_gpu_agreement_wesl",
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL function computes on other drivers or on GPU hardware are not tested"⟩,
   ⟨"masked_program_checked", .proven, "TilePattern.programMasked_checked (decide), TilePattern.unboundedShift_not_checked (decide)",
@@ -237,8 +243,10 @@ def claims : List Claim := [
     "the Rust AST of tile_pattern_masked_word returns TilePattern.referenceMasked on every nine words, under the semantics Evidentc.Rust.U32FnDef.eval: in particular no / or % is by zero and no shift is by 32 or more"⟩,
   ⟨"masked_wgsl_ast_denotes_model", .proven, "TilePattern.maskedWgsl_eval, TilePattern.maskedWgsl_noConstArith",
     "the WGSL AST of tile_pattern_masked_word returns TilePattern.referenceMasked on every nine words, under the semantics Evidentc.Wgsl.U32FnDef.eval: in particular no / or % is by zero and no shift is by 32 or more"⟩,
-  ⟨"masked_all_ones", .proven, "TilePattern.referenceMasked_allOnes, TilePattern.programMasked_allOnes, TilePattern.maskedRust_allOnes, TilePattern.maskedWgsl_allOnes",
-    "with mask = 0xFFFFFFFF and channels ≤ 32, TilePattern.referenceMasked is TilePattern.reference, and the masked program, Rust AST and WGSL AST return what the program, Rust AST and WGSL AST of tile_pattern_word return, on every other input"⟩,
+  ⟨"masked_all_ones_rust", .proven, "TilePattern.referenceMasked_allOnes, TilePattern.programMasked_allOnes, TilePattern.maskedRust_allOnes",
+    "with mask = 0xFFFFFFFF and channels ≤ 32, TilePattern.referenceMasked is TilePattern.reference, and the masked program and Rust AST return what the program and Rust AST of tile_pattern_word return, on every other input"⟩,
+  ⟨"masked_all_ones_wesl", .proven, "TilePattern.referenceMasked_allOnes, TilePattern.programMasked_allOnes, TilePattern.maskedWgsl_allOnes",
+    "with mask = 0xFFFFFFFF and channels ≤ 32, TilePattern.referenceMasked is TilePattern.reference, and the masked program and WGSL AST return what the program and WGSL AST of tile_pattern_word return, on every other input"⟩,
   ⟨"masked_unselected_unchanged", .proven, "TilePattern.referenceMasked_unselected, TilePattern.programMasked_unselected",
     "for every input and every j < 4, if the channel of the byte at offset 4w + j is 32 or more or its bit of mask is clear, byte j of the result of the masked model and of the masked program is byte j of word"⟩,
   ⟨"masked_known", .proven, "TilePattern.programMasked_known (decide +kernel)",
@@ -263,11 +271,30 @@ def costMember (depth : Nat) : String :=
   Cost.manifestMember depth [Cost.ofRustU32 tileRust, Cost.ofRustU32 maskedRust]
     [Cost.ofWgslU32 tileWgsl, Cost.ofWgslU32 maskedWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "masked_reference_matches_python" => some (.shared, .model)
+  | "program_checked" | "bounds_sound" | "program_matches_reference_known"
+  | "program_matches_vectors" | "masked_program_checked" | "masked_program_matches_model"
+  | "masked_known" | "masked_controls_refuted" | "masked_unselected_unchanged" =>
+    some (.shared, .lowering)
+  | "masked_rust_ast_denotes_model" | "masked_all_ones_rust" => some (.rust, .lowering)
+  | "masked_wgsl_ast_denotes_model" | "masked_all_ones_wesl" => some (.wesl, .lowering)
+  | "masked_rust_output_parses" => some (.rust, .printing)
+  | "masked_wesl_output_validates" => some (.wesl, .printing)
+  | "masked_cpu_matches_reference" | "cpu_gpu_agreement_rust" => some (.rust, .execution)
+  | "little_endian_buffer" | "masked_gpu_values" | "cpu_gpu_agreement_wesl" =>
+    some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "an 8x8 bit pattern, scaled and tiled over the pixels of an image of bytes packed in u32 words (little-endian), raising each byte where the pattern bit is set and lowering it elsewhere, saturating at 0 and 255; and the same restricted to the bytes of the channels that a 32-bit mask selects (tile_pattern_masked_word)"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -299,7 +326,7 @@ def main (args : List String) : IO UInt32 := do
         IO.eprintln s!"the masked program has no value on {args}"
         return 1
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | _ =>
     IO.eprintln "usage: generate (rust | wesl | vectors | rust-masked | wesl-masked | vectors-masked | manifest | cost)"

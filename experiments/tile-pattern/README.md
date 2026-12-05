@@ -84,7 +84,7 @@ The static cost of each (`cost.json`, `Evidentc.Cost`), per call: 16 `/`, 12 `%`
 | The program returns the reference `reference` on the five inputs of `knownInputs` | proven | `program_known` (`decide +kernel`, evaluation in the kernel) |
 | The program returns the reference on the vector inputs | tested | `generate vectors` fails otherwise (compiled Lean) |
 | The program returns the reference on every input | proven | `program_eval` (see [The masked function](#the-masked-function) for the method) |
-| On Mesa lavapipe, the WGSL function equals the Rust function on the vectors and 4194304 pseudo-random inputs, and the Rust function the native implementation | tested | `experiments/gpu-conformance/run-tile-pattern.sh`, record `records/tile-pattern.json` (claim `cpu_gpu_agreement`) |
+| On Mesa lavapipe, the WGSL function equals the Rust function on the vectors and 4194304 pseudo-random inputs, and the Rust function the native implementation | tested | `experiments/gpu-conformance/run-tile-pattern.sh`, record `records/tile-pattern.json` (claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`) |
 | The WGSL function on other drivers or GPU hardware | unknown | not tested |
 
 The reference (`TilePattern.reference`) is the model written one byte at a time on natural numbers. None of the proofs uses `bv_decide`, so none trusts the Lean compiler through `Lean.ofReduceBool`; `check.sh` fails if one does.
@@ -153,7 +153,7 @@ The vectors of the masked function (`generate vectors-masked`, lines `g0 g1 w ch
 
 The vectors (`generate vectors`, lines `g0 g1 w channels width scale amp word result`) are the known inputs, then 4096 inputs from a SplitMix64 sequence: small image dimensions and word indices for most, any words for some.
 
-The GPU run is by hand: `bash experiments/gpu-conformance/run-tile-pattern.sh` (after this check, which leaves the generated files in `out/`) runs the WESL function on Mesa lavapipe and compares every output word with the Rust function and the Rust function with a native implementation of the model, with two negative controls (see the README of `experiments/gpu-conformance`). Its record is `experiments/gpu-conformance/records/tile-pattern.json`, which the claim `cpu_gpu_agreement` names and `check.sh` verifies.
+The GPU run is by hand: `bash experiments/gpu-conformance/run-tile-pattern.sh` (after this check, which leaves the generated files in `out/`) runs the WESL function on Mesa lavapipe and compares every output word with the Rust function and the Rust function with a native implementation of the model, with two negative controls (see the README of `experiments/gpu-conformance`). Its record is `experiments/gpu-conformance/records/tile-pattern.json`, which the claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl` name and `check.sh` verifies.
 
 The same check generates and checks the masked function: `generate rust-masked`, `wesl-masked` and `vectors-masked`, rustc and naga through the shared checker, `check_vectors.py --masked` and the second part of `vectors_cpu.rs`. There is no GPU run of the masked function.
 
