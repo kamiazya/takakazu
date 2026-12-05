@@ -10,6 +10,15 @@
 # vectors (generate rust-masked, wesl-masked, vectors-masked) go through rustc, naga, the Python
 # implementation (check_vectors.py --masked, with two negative controls) and vectors_cpu.rs.
 #
+# The per-pixel function tile_pattern_masked_pixel is checked the same way: its program is
+# proven to realize the pixel model on every input (TilePattern.programPixel_eval) and the model
+# to agree with the masked word model on every pixel (TilePattern.maskedByte_eq_pixelLane,
+# TilePattern.maskedByte_highChannel), its negative controls are refuted in the build
+# (TilePattern.swapsXY_refuted, TilePattern.ignoresScale_refuted), and its Rust, WESL and vectors
+# (generate rust-pixel, wesl-pixel, vectors-pixel) go through rustc, naga, check_vectors.py
+# --pixel (with two negative controls) and vectors_cpu.rs, which also compares a host loop over
+# the pixels with the word function on pseudo-random images.
+#
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
 # evident-std and the shared evidentc library each on its own, proofs (every Lean process under
 # a bound of 4 GiB of virtual memory; among them that the check rejects the program with an
@@ -126,18 +135,22 @@ step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 34 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 50 <<<"$axioms"
 
-step "code generation (rust, wesl, vectors, the same of the masked function, manifest)"
+step "code generation (rust, wesl, vectors, the same of the masked and the pixel function, manifest)"
 lake exe generate rust > out/tile_pattern.rs
 lake exe generate wesl > out/tile_pattern.wesl
 lake exe generate vectors > out/vectors.txt
 lake exe generate rust-masked > out/tile_pattern_masked.rs
 lake exe generate wesl-masked > out/tile_pattern_masked.wesl
 lake exe generate vectors-masked > out/vectors_masked.txt
+lake exe generate rust-pixel > out/tile_pattern_pixel.rs
+lake exe generate wesl-pixel > out/tile_pattern_pixel.wesl
+lake exe generate vectors-pixel > out/vectors_pixel.txt
 lake exe generate manifest > out/manifest.json
 for f in out/tile_pattern.rs out/tile_pattern.wesl out/vectors.txt out/tile_pattern_masked.rs \
-  out/tile_pattern_masked.wesl out/vectors_masked.txt out/manifest.json; do
+  out/tile_pattern_masked.wesl out/vectors_masked.txt out/tile_pattern_pixel.rs \
+  out/tile_pattern_pixel.wesl out/vectors_pixel.txt out/manifest.json; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
 python3 "$tc" set "$rec" vectors.count "$(wc -l < out/vectors.txt | tr -d ' ')"
@@ -147,10 +160,10 @@ lake exe generate cost > out/cost.json
 python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json
 
 step "rustc compiles the emitted Rust (printed from the Rust AST; shared checker, full library build)"
-bash "$checker" rust out out/tile_pattern.rs out/tile_pattern_masked.rs
+bash "$checker" rust out out/tile_pattern.rs out/tile_pattern_masked.rs out/tile_pattern_pixel.rs
 
 step "naga validates the emitted WESL as WGSL (printed from the WGSL AST; shared checker)"
-bash "$checker" wgsl out/tile_pattern.wesl out/tile_pattern_masked.wesl
+bash "$checker" wgsl out/tile_pattern.wesl out/tile_pattern_masked.wesl out/tile_pattern_pixel.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "known values and the vectors against a Python implementation"
@@ -158,16 +171,22 @@ python3 check_vectors.py out/vectors.txt | tee out/check_vectors.log
 python3 "$tc" grab "$rec" check_vectors.py.count out/check_vectors.log '^Lean vectors equal to .*: ([0-9]+)$'
 python3 check_vectors.py --masked out/vectors_masked.txt | tee out/check_vectors_masked.log
 python3 "$tc" grab "$rec" check_vectors.py.masked out/check_vectors_masked.log '^Lean masked vectors equal to .*: ([0-9]+)$'
+python3 check_vectors.py --pixel out/vectors_pixel.txt | tee out/check_vectors_pixel.log
+python3 "$tc" grab "$rec" check_vectors.py.pixel out/check_vectors_pixel.log '^Lean pixel vectors equal to .*: ([0-9]+)$'
 
 step "emitted Rust against the vectors and a native implementation"
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern tile_pattern=out/libtile_pattern.rlib \
-  --extern tile_pattern_masked=out/libtile_pattern_masked.rlib -o out/vectors_cpu
-./out/vectors_cpu out/vectors.txt out/vectors_masked.txt | tee out/vectors_cpu.log
+  --extern tile_pattern_masked=out/libtile_pattern_masked.rlib \
+  --extern tile_pattern_pixel=out/libtile_pattern_pixel.rlib -o out/vectors_cpu
+./out/vectors_cpu out/vectors.txt out/vectors_masked.txt out/vectors_pixel.txt | tee out/vectors_cpu.log
 python3 "$tc" grab "$rec" vectors_cpu.rs.count out/vectors_cpu.log '^reference vectors matched.*: ([0-9]+)$'
 python3 "$tc" grab "$rec" vectors_cpu.rs.native out/vectors_cpu.log '^native comparison: ([0-9]+) inputs, 0 mismatched$'
 python3 "$tc" grab "$rec" vectors_cpu.rs.masked out/vectors_cpu.log '^masked vectors matched.*: ([0-9]+)$'
 python3 "$tc" grab "$rec" vectors_cpu.rs.masked_native out/vectors_cpu.log '^masked native comparison: ([0-9]+) inputs, 0 mismatched$'
 python3 "$tc" grab "$rec" vectors_cpu.rs.all_ones out/vectors_cpu.log '^masked all ones against tile_pattern_word: ([0-9]+) inputs, 0 mismatched$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.pixel out/vectors_cpu.log '^pixel vectors matched.*: ([0-9]+)$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.pixel_native out/vectors_cpu.log '^pixel native comparison: ([0-9]+) inputs, 0 mismatched$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.host_images out/vectors_cpu.log '^host loop against tile_pattern_masked_word: ([0-9]+) images, [0-9]+ bytes, 0 differing images$'
 
 step "tested claims: the manifest states what the checks above and the record of run-tile-pattern.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
