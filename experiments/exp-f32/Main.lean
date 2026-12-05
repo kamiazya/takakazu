@@ -53,8 +53,10 @@ def sincosRustTemplate : String :=
   "/// split of pi/2 in three parts), the Taylor polynomials of degree 9 of sin r and 10 of cos r,\n" ++
   "/// and the choice of the quadrant, each operation in f32. Lean theorems\n" ++
   "/// ExpF32.SinCos.sinRust_evalF32 and cosRust_evalF32: the Rust AST of each function returns\n" ++
-  "/// the value of its IR program over every binary32 interface. Outside |x| <= pi the result\n" ++
-  "/// is not claimed to be sin x or cos x.\n" ++
+  "/// the value of its IR program over every binary32 interface; ExpF32.SinCosBound.sin_f32_error\n" ++
+  "/// and cos_f32_error: in binary32 with round-to-nearest-even, for finite |x| <= pi, the\n" ++
+  "/// result is finite and within $bound relative of sin x and cos x, u = 2^-24. Outside that\n" ++
+  "/// interval the result is not claimed to be sin x or cos x.\n" ++
   "$sin\n\n$cos\n"
 
 def sincosWeslTemplate : String :=
@@ -207,6 +209,8 @@ def claims : List Claim := [
     "the values the WGSL function computes on other drivers or on GPU hardware are not tested"⟩,
   ⟨"sincos_ir_value", .proven, "ExpF32.SinCos.sinProgram_eval, ExpF32.SinCos.cosProgram_eval, ExpF32.SinCos.sinProgram_checked, ExpF32.SinCos.cosProgram_checked",
     "the f32 programs of the shared IR ExpF32.SinCos.sinProgram and cosProgram (t = x * 2/pi + 4.5; ki = trunc(t); k = ki - 4; r = ((x - k * pio2Hi) + k * pio2Mid) + k * pio2Lo; r2 = r * r; s = r - r * (r2 * ps) with ps the Taylor coefficients of sin to degree 9 in Horner's form in r2; c = 1 - r2 * pc with pc those of cos to degree 10; q = ki - 4 * trunc(ki * 0.25); the result chosen by q with selectLt among s, c, 0 - s, 0 - c) are checked (Evidentc.Ir.F32Program.checked) and their values in the IR's semantics (Evidentc.Binary32.rne) are ExpF32.SinCos.sinValue Binary32.rne x and cosValue Binary32.rne x on every bit pattern x, a value everywhere (no conversion to u32 and no bit cast)"⟩,
+  ⟨"sincos_bounded_error", .proven, "ExpF32.SinCosBound.sin_f32_error and ExpF32.SinCosBound.cos_f32_error (module ExpF32.SinCosBound, with mathlib), from the reduction, the polynomial steps with a subtraction and the Taylor remainders (Complex.exp_bound)",
+    "for every finite f32 input x with |x| ≤ π, sinProgram returns a finite z with |z − sin x| ≤ 4.2·u·|sin x| and cosProgram a finite z with |z − cos x| ≤ 4.2·u·|cos x|, u = 2^-24, against Real.sin and Real.cos of mathlib; relative, so also near the zeros of sin and cos in the domain; the input is taken as exact. It carries over to the Rust code under sincos_rust_f32_is_ieee_binary32 (assumed), and not to WGSL. It is a bound; the largest errors observed are in sincos_cpu_within_bound"⟩,
   ⟨"sincos_rust_ast_denotes_program", .proven, "ExpF32.SinCos.sinRust_evalF32, ExpF32.SinCos.cosRust_evalF32, Evidentc.Ir.F32Program.toRust?_eval",
     "lowered by the checked Rust lowering of the shared IR, for every binary32 interface ops (Evidentc.Binary32Ops, Evidentc.Binary32.rne included), the Rust ASTs of sin_f32 and cos_f32 return sinValue ops x and cosValue ops x on every argument, the IR programs' values over ops; e.trunc() denotes ops.trunc e and a < b denotes ops.lt a b"⟩,
   ⟨"sincos_wgsl_ast_denotes_program", .proven, "ExpF32.SinCos.sinWgsl_evalF32, ExpF32.SinCos.cosWgsl_evalF32, ExpF32.SinCos.sinWgsl_noConstArith, ExpF32.SinCos.cosWgsl_noConstArith, Evidentc.Ir.F32Program.toWgsl?_eval",

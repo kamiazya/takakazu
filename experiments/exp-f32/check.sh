@@ -97,7 +97,7 @@ step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 15 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 36 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, convert-vectors, manifest)"
 lake exe generate rust > out/exp_f32.rs
