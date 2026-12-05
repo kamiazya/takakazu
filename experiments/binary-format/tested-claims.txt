@@ -3,7 +3,8 @@
 # the claim. Format: scripts/tested-claims.py.
 reference_vectors	{vectors.count} vector lines
 rust_matches_vectors	with rustc {rustc} on {host}
-rust_matches_vectors	every one of the {vectors_cpu.rs.lines} vector lines ({vectors_cpu.rs.mismatched} mismatched)
+rust_matches_vectors	every one of the {vectors_cpu.rs.lines} vector lines ({vectors_cpu.rs.mismatched} mismatched) under bit equality up to NaN
+rust_matches_vectors	{vectors_cpu.rs.nan} of them are NaN in the model and in Rust: {vectors_cpu.rs.agree.binary16 results.nan} at binary16, {vectors_cpu.rs.agree.binary32 results.nan} at binary32 and {vectors_cpu.rs.agree.binary64 results.nan} at binary64, of which {vectors_cpu.rs.agree.binary16 results.nan_differ}, {vectors_cpu.rs.agree.binary32 results.nan_differ} and {vectors_cpu.rs.agree.binary64 results.nan_differ} have other bits than the model's NaN
 model_mutants	compiled with rustc {rustc} on {host}
 model_mutants	{model_mutants.count} deliberately wrong models each fail vectors_cpu.rs
 reference_mutants	compiled with rustc {rustc} on {host}

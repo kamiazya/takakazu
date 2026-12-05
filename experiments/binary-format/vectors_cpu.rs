@@ -1,6 +1,6 @@
 // Compares Rust's floating-point arithmetic with the vectors that the Lean model of
 // experiments/binary-format prints (`lake exe generate vectors`): every line `NAME A B OUT`
-// must give OUT, the bit pattern of the result in hexadecimal, or `nan` for any NaN.
+// must give OUT, the bit pattern of the result in hexadecimal, or `nan` for the model's NaN.
 //
 // binary64 and binary32 are Rust's f64 and f32. binary16 has no stable type in Rust 1.97.1
 // (`f16` is unstable), so it is a reference written here on bits: `half_to_f64` widens a
@@ -8,10 +8,24 @@
 // A binary16 operation is the f64 operation on the widened operands, narrowed (the README says
 // why rounding twice is harmless there).
 //
+// A result matches under bit equality up to NaN, the equality of scripts/f32_results.rs applied at
+// each width: the same bits when neither is a NaN, and both NaNs otherwise, whatever their bits.
+// The vectors write the model's one NaN (the positive quiet NaN of the format) as `nan`; a vector
+// may also give a NaN as a bit pattern, which the equality treats the same way. Per width, the
+// program counts the results compared, those NaN in both, and of those the ones whose bits differ
+// from the model's NaN.
+//
 // Usage: vectors_cpu VECTORS
-// Prints `vectors: N lines, F functions, M mismatched` and the first mismatches, and exits with
-// 0 when every line matched, 1 when one did not, and 2 on a usage or input error.
+// Prints `vectors: N lines, F functions, M mismatched`, one line per width in the format of
+// scripts/f32_results.rs (`binaryW results: C results compared, N both NaN (D of them with
+// different bits), M mismatched`), the total `NaN results: N both NaN (D of them with different
+// bits)`, and the first mismatches. Exits with 0 when every line matched, 1 when one did not, and
+// 2 on a usage or input error (a failing self-test of the equality included).
 use std::collections::BTreeSet;
+
+#[path = "../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
 
 /// The value of a binary16 pattern, exactly, as an f64.
 fn half_to_f64(h: u16) -> f64 {
@@ -63,16 +77,68 @@ fn f64_to_half(x: f64) -> u16 {
     sign | mag as u16
 }
 
-fn show_half(x: f64) -> String {
-    if x.is_nan() { "nan".to_string() } else { format!("{:04x}", f64_to_half(x)) }
+/// The bit pattern of a binary16 result: its narrowing, which gives a NaN as 0x7E00.
+fn half_bits(x: f64) -> u64 {
+    u64::from(f64_to_half(x))
 }
 
-fn show32(x: f32) -> String {
-    if x.is_nan() { "nan".to_string() } else { format!("{:08x}", x.to_bits()) }
+fn bits32(x: f32) -> u64 {
+    u64::from(x.to_bits())
 }
 
-fn show64(x: f64) -> String {
-    if x.is_nan() { "nan".to_string() } else { format!("{:016x}", x.to_bits()) }
+fn bits64(x: f64) -> u64 {
+    x.to_bits()
+}
+
+/// The pattern is a NaN at the width (16, 32 or 64 bits): exponent all ones, significand nonzero.
+fn is_nan(width: u32, w: u64) -> bool {
+    let sign = 1u64 << (width - 1);
+    let inf = match width {
+        16 => 0x7C00,
+        32 => 0x7F80_0000,
+        _ => 0x7FF0_0000_0000_0000,
+    };
+    w & !sign & (if width == 64 { u64::MAX } else { (1u64 << width) - 1 }) > inf
+}
+
+/// The model's NaN at the width: the positive quiet NaN that `encode` gives for `Val.nan`.
+fn model_nan(width: u32) -> u64 {
+    match width {
+        16 => 0x7E00,
+        32 => 0x7FC0_0000,
+        _ => 0x7FF8_0000_0000_0000,
+    }
+}
+
+/// The counts at one width, under the equality of scripts/f32_results.rs at that width; at 32 bits
+/// it is `f32_results::Agreement` itself.
+#[derive(Default)]
+struct Counts {
+    compared: u64,
+    nan: u64,
+    nan_bits_differ: u64,
+    mismatched: u64,
+}
+
+impl Counts {
+    fn compare(&mut self, width: u32, got: u64, want: u64) -> bool {
+        self.compared += 1;
+        let (gn, wn) = (is_nan(width, got), is_nan(width, want));
+        if gn && wn {
+            self.nan += 1;
+            self.nan_bits_differ += u64::from(got != want);
+        }
+        let ok = if gn || wn { gn && wn } else { got == want };
+        self.mismatched += u64::from(!ok);
+        ok
+    }
+
+    fn line(&self, label: &str) -> String {
+        format!(
+            "{label}: {} results compared, {} both NaN ({} of them with different bits), {} mismatched",
+            self.compared, self.nan, self.nan_bits_differ, self.mismatched
+        )
+    }
 }
 
 fn f64_div(a: f64, b: f64) -> f64 {
@@ -83,33 +149,33 @@ fn u64_to_f64(w: u64) -> f64 {
     w as f64
 }
 
-/// The expected output of the function `name` on the patterns `a` and `b`, or `None` for an
-/// unknown function.
-fn eval(name: &str, a: u64, b: u64) -> Option<String> {
+/// The width and the bit pattern of the result of the function `name` on the patterns `a` and
+/// `b`, or `None` for an unknown function.
+fn eval(name: &str, a: u64, b: u64) -> Option<(u32, u64)> {
     let (h1, h2) = (half_to_f64(a as u16), half_to_f64(b as u16));
     let (s1, s2) = (f32::from_bits(a as u32), f32::from_bits(b as u32));
     let (d1, d2) = (f64::from_bits(a), f64::from_bits(b));
     Some(match name {
-        "f16_add" => show_half(h1 + h2),
-        "f16_sub" => show_half(h1 - h2),
-        "f16_mul" => show_half(h1 * h2),
-        "f16_div" => show_half(h1 / h2),
-        "f32_add" => show32(s1 + s2),
-        "f32_sub" => show32(s1 - s2),
-        "f32_mul" => show32(s1 * s2),
-        "f32_div" => show32(s1 / s2),
-        "f64_add" => show64(d1 + d2),
-        "f64_sub" => show64(d1 - d2),
-        "f64_mul" => show64(d1 * d2),
-        "f64_div" => show64(f64_div(d1, d2)),
-        "f16_to_f32" => show32(h1 as f32),
-        "f16_to_f64" => show64(h1),
-        "f32_to_f64" => show64(f64::from(s1)),
-        "f32_to_f16" => show_half(f64::from(s1)),
-        "f64_to_f16" => show_half(d1),
-        "f64_to_f32" => show32(d1 as f32),
-        "u64_to_f64" => show64(u64_to_f64(a)),
-        "u64_to_f32" => show32(a as f32),
+        "f16_add" => (16, half_bits(h1 + h2)),
+        "f16_sub" => (16, half_bits(h1 - h2)),
+        "f16_mul" => (16, half_bits(h1 * h2)),
+        "f16_div" => (16, half_bits(h1 / h2)),
+        "f32_add" => (32, bits32(s1 + s2)),
+        "f32_sub" => (32, bits32(s1 - s2)),
+        "f32_mul" => (32, bits32(s1 * s2)),
+        "f32_div" => (32, bits32(s1 / s2)),
+        "f64_add" => (64, bits64(d1 + d2)),
+        "f64_sub" => (64, bits64(d1 - d2)),
+        "f64_mul" => (64, bits64(d1 * d2)),
+        "f64_div" => (64, bits64(f64_div(d1, d2))),
+        "f16_to_f32" => (32, bits32(h1 as f32)),
+        "f16_to_f64" => (64, bits64(h1)),
+        "f32_to_f64" => (64, bits64(f64::from(s1))),
+        "f32_to_f16" => (16, half_bits(f64::from(s1))),
+        "f64_to_f16" => (16, half_bits(d1)),
+        "f64_to_f32" => (32, bits32(d1 as f32)),
+        "u64_to_f64" => (64, bits64(u64_to_f64(a))),
+        "u64_to_f32" => (32, bits32(a as f32)),
         _ => return None,
     })
 }
@@ -120,6 +186,10 @@ fn main() {
         eprintln!("usage: vectors_cpu VECTORS");
         std::process::exit(2);
     }
+    if let Err(e) = f32_results::self_test() {
+        eprintln!("scripts/f32_results.rs: {e}");
+        std::process::exit(2);
+    }
     let text = std::fs::read_to_string(&args[1]).unwrap_or_else(|e| {
         eprintln!("cannot read {}: {e}", args[1]);
         std::process::exit(2);
@@ -127,6 +197,7 @@ fn main() {
     let mut lines = 0u64;
     let mut mismatched = 0u64;
     let mut functions = BTreeSet::new();
+    let (mut c16, mut c32, mut c64) = (Counts::default(), Agreement::default(), Counts::default());
     for line in text.lines() {
         let parts: Vec<&str> = line.split(' ').collect();
         if parts.len() != 4 {
@@ -139,20 +210,47 @@ fn main() {
             eprintln!("bad line: {line}");
             std::process::exit(2);
         };
-        let Some(got) = eval(parts[0], a, b) else {
+        let Some((width, got)) = eval(parts[0], a, b) else {
             eprintln!("unknown function: {line}");
+            std::process::exit(2);
+        };
+        // OUT is `nan` or exactly width/4 lowercase hex digits, so that no high bits are dropped.
+        let digits = (width / 4) as usize;
+        let canonical = parts[3].len() == digits && parts[3].bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'));
+        let want = if parts[3] == "nan" {
+            Ok(model_nan(width))
+        } else if canonical {
+            u64::from_str_radix(parts[3], 16)
+        } else {
+            u64::from_str_radix("", 16)
+        };
+        let Ok(want) = want else {
+            eprintln!("bad line: {line}");
             std::process::exit(2);
         };
         lines += 1;
         functions.insert(parts[0].to_string());
-        if got != parts[3] {
+        let ok = match width {
+            16 => c16.compare(16, got, want),
+            32 => c32.compare(got as u32, want as u32),
+            _ => c64.compare(64, got, want),
+        };
+        if !ok {
             mismatched += 1;
             if mismatched <= 10 {
-                eprintln!("mismatch: {line}: Rust gives {got}");
+                eprintln!("mismatch: {line}: Rust gives {got:0digits$x}");
             }
         }
     }
     println!("vectors: {lines} lines, {} functions, {mismatched} mismatched", functions.len());
+    println!("{}", c16.line("binary16 results"));
+    println!("{}", c32.line("binary32 results"));
+    println!("{}", c64.line("binary64 results"));
+    println!(
+        "NaN results: {} both NaN ({} of them with different bits)",
+        c16.nan + c32.nan + c64.nan,
+        c16.nan_bits_differ + c32.nan_bits_differ + c64.nan_bits_differ
+    );
     if lines == 0 {
         eprintln!("no vector lines");
         std::process::exit(2);

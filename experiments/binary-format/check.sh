@@ -8,9 +8,12 @@
 # model modules import neither evidentc nor mathlib; rustc rejects f16; no native_decide in the sources; axioms
 # of the theorems (none may trust Lean.ofReduceBool), and every theorem that a proven claim of
 # the manifest names must be among them; the vectors and the manifest; Rust's f64 and f32 and
-# the binary16 reference against the vectors (vectors_cpu.rs); two negative controls of that
-# comparison: the vectors of each deliberately wrong model must fail it, and each mutated copy
-# of vectors_cpu.rs must fail on the vectors. The negative controls of the model are theorems
+# the binary16 reference against the vectors (vectors_cpu.rs; bit equality up to NaN, the equality
+# of scripts/f32_results.rs at each width, with the counts of NaN results and of those with other
+# bits than the model's NaN); the equality's own control: a NaN for another NaN passes, a NaN
+# against a value fails both ways; two negative controls of that comparison: the vectors of each
+# deliberately wrong model must fail it, and each mutated copy of vectors_cpu.rs must fail on the
+# vectors. The negative controls of the model are theorems
 # (BinaryFormat/Examples.lean), checked by the build. Last, tested claims: the manifest must
 # state what these checks observe (tool versions, counts; out/tested-claims.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count
@@ -144,6 +147,56 @@ python3 "$tc" set "$rec" host "$(uname -m) $(uname -s)"
 ./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
 python3 "$tc" grab "$rec" vectors_cpu.rs.lines out/vectors_cpu.log '^vectors: ([0-9]+) lines, [0-9]+ functions, [0-9]+ mismatched$'
 python3 "$tc" grab "$rec" vectors_cpu.rs.mismatched out/vectors_cpu.log '^vectors: [0-9]+ lines, [0-9]+ functions, ([0-9]+) mismatched$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.nan out/vectors_cpu.log '^NaN results: ([0-9]+) both NaN \([0-9]+ of them with different bits\)$'
+python3 "$tc" grab-all "$rec" vectors_cpu.rs.agree. out/vectors_cpu.log \
+  '^(?P<key>binary16 results|binary32 results|binary64 results): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+
+step "the equality of scripts/f32_results.rs: a NaN for a NaN passes, a NaN against a value fails both ways"
+# nan_control NAME WIDTH LINE VALUE CODE WANT: the vectors with line LINE's result set to VALUE
+# must make vectors_cpu exit with CODE, and its line for the results of width WIDTH must match the
+# extended regular expression WANT.
+nan_control() {
+  local name="$1" width="$2" line="$3" value="$4" want_rc="$5" want="$6" rc
+  awk -v l="$line" -v v="$value" 'NR == l { $4 = v } { print }' out/vectors.txt > "out/vectors_$name.txt"
+  set +e
+  ./out/vectors_cpu "out/vectors_$name.txt" > "out/vectors_cpu_$name.log" 2>&1
+  rc=$?
+  set -e
+  grep "^binary$width results: " "out/vectors_cpu_$name.log"
+  if [ "$rc" -ne "$want_rc" ]; then
+    echo "vectors_cpu on $name: exit code $rc, expected $want_rc" >&2
+    exit 1
+  fi
+  grep -qxE "binary$width results: $want" "out/vectors_cpu_$name.log" \
+    || { echo "$name: expected 'binary$width results: $want' in out/vectors_cpu_$name.log" >&2; exit 1; }
+}
+# For each width, three copies of the vectors with one result changed: the model's NaN to a NaN of
+# the other sign and another payload, which must still match with as many NaN results; the model's
+# NaN to +0, and a +0 to the model's NaN, which must each give exactly one mismatched result and
+# make vectors_cpu fail. A Rust result that turned a NaN into a value, or a value into a NaN, gives
+# the same pairs with the sides exchanged, and the equality is symmetric.
+for width in 16 32 64; do
+  case $width in
+    16) fns='f16_[a-z]+|f32_to_f16|f64_to_f16'; zero=0000; other=fe01 ;;
+    32) fns='f32_[a-z]+|f16_to_f32|f64_to_f32|u64_to_f32'; zero=00000000; other=ffc00001 ;;
+    64) fns='f64_[a-z]+|f16_to_f64|f32_to_f64|u64_to_f64'; zero=0000000000000000; other=fff8000000000001 ;;
+  esac
+  nan_line=$(grep -n -m1 -E "^($fns) [0-9a-f]+ [-0-9a-f]+ nan\$" out/vectors.txt | cut -d: -f1)
+  zero_line=$(grep -n -m1 -E "^($fns) [0-9a-f]+ [-0-9a-f]+ $zero\$" out/vectors.txt | cut -d: -f1)
+  [ -n "$nan_line" ] && [ -n "$zero_line" ] || { echo "no binary$width vector whose result is the model's NaN or +0" >&2; exit 1; }
+  read -r n nan differ < <(sed -nE "s/^binary$width results: ([0-9]+) results compared, ([0-9]+) both NaN \(([0-9]+) of them with different bits\), 0 mismatched\$/\1 \2 \3/p" out/vectors_cpu.log)
+  [ -n "${differ:-}" ] || { echo "no counts for binary$width in out/vectors_cpu.log" >&2; exit 1; }
+  # Rust's bits at that line are not the new NaN, so the count of NaN results with other bits
+  # grows by one if they were the model's NaN and stays otherwise.
+  nan_control "other_nan$width" $width "$nan_line" $other 0 \
+    "$n results compared, $nan both NaN \\(($differ|$((differ + 1))) of them with different bits\\), 0 mismatched"
+  # The NaN removed from both sides had Rust's bits, which were the model's NaN or not, so the
+  # count of NaN results with other bits stays or drops by one.
+  nan_control "nan_to_value$width" $width "$nan_line" $zero 1 \
+    "$n results compared, $((nan - 1)) both NaN \\(($differ|$((differ - 1))) of them with different bits\\), 1 mismatched"
+  nan_control "value_to_nan$width" $width "$zero_line" nan 1 \
+    "$n results compared, $nan both NaN \\($differ of them with different bits\\), 1 mismatched"
+done
 
 # failing LOG CODE WHAT: the run that wrote LOG must have exited with 1 and reported mismatched
 # lines.
@@ -178,11 +231,15 @@ mutate() {
   local name="$1" dir="out/mutants/$1" code
   mkdir -p "$dir"
   python3 - "$2" "$3" vectors_cpu.rs "$dir/vectors_cpu.rs" <<'PY'
-import sys
+import os, sys
 old, new, src, dst = sys.argv[1:]
 text = open(src).read()
 if text.count(old) != 1:
     sys.exit(f"the text to mutate occurs {text.count(old)} times: {old}")
+# The copy lives in out/mutants/NAME, so the shared equality is included by its absolute path.
+include = '#[path = "../../scripts/f32_results.rs"]'
+shared = os.path.abspath("../../scripts/f32_results.rs")
+text = text.replace(include, f'#[path = "{shared}"]')
 open(dst, "w").write(text.replace(old, new))
 PY
   rustc --edition=2021 -Dwarnings -O "$dir/vectors_cpu.rs" -o "$dir/vectors_cpu"
