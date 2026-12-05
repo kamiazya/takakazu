@@ -110,6 +110,15 @@ theorem getNoCheck_phase1 :
       ([1, 2, 3, 4], 5) = false := by
   decide
 
+/-- The same value fails the check against phase 1's own declaration of the read
+(`Examples.getDecl`, whose payload is the index and the length as `Nat`). -/
+theorem getNoCheck_phase1Decl :
+    checkAt Examples.getReq Examples.getDecl
+      (fun x => outcomeWith (Policy.wgsl Oob.zeroSkip) getNoCheck (fun _ => (0, 0)) (0, 0)
+        (encGet x))
+      ([1, 2, 3, 4], 5) = false := by
+  decide
+
 def storeNoCheck : Program := ⟨["i"], ["xs"], [.store "xs" (.var "i") (.lit 7)], .lit 0⟩
 
 theorem storeNoCheck_rejected : storeNoCheck.safeUnder preGet = false := by decide

@@ -47,6 +47,7 @@ import FailureExecutionKernels
 #print axioms FailureExecutionKernels.Controls.getNoCheck_abn
 #print axioms FailureExecutionKernels.Controls.getNoCheck_zero
 #print axioms FailureExecutionKernels.Controls.getNoCheck_phase1
+#print axioms FailureExecutionKernels.Controls.getNoCheck_phase1Decl
 #print axioms FailureExecutionKernels.Controls.storeNoCheck_rejected
 #print axioms FailureExecutionKernels.Controls.storeNoCheck_abn
 #print axioms FailureExecutionKernels.Controls.addNoGuard_rejected

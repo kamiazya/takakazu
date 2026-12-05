@@ -848,6 +848,14 @@
     "evidentc-core"
    ],
    "scope": "a batch of u32 sums with two declared failures lowered to one u32 array by the indexed IR of evidentc: per-element status and value words that decode to the observation, a bit mask equal to failureSet and a sentinel that decodes to minFailingIndex, for every N, preserved by the Rust and WGSL lowerings; sequential execution only, Lean v4.19.0"
+  },
+  {
+   "unit": "failure-execution-kernels/package",
+   "experiment": "failure-execution-kernels",
+   "destinations": [
+    "retain"
+   ],
+   "scope": "kernels of the failure-execution language certified end to end against the phase-1 declarations of failure-outcomes, the falsification controls that separate safety, termination and correctness, and the relation of its expressions to the u32 IR and the Rust and WGSL ASTs, Lean v4.19.0"
   }
  ]
 }

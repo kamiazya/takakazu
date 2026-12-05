@@ -4,7 +4,7 @@
 # establish for its expressions. It depends on Lean core, the shared evidentc library,
 # failure-execution and failure-outcomes only (no mathlib).
 name = "failure-execution-kernels"
-defaultTargets = ["FailureExecutionKernels"]
+defaultTargets = ["FailureExecutionKernels", "report"]
 
 # The shared evidentc library at the repository root (no mathlib).
 [[require]]
@@ -25,3 +25,7 @@ path = "../failure-outcomes"
 
 [[lean_lib]]
 name = "FailureExecutionKernels"
+
+[[lean_exe]]
+name = "report"
+root = "Main"
