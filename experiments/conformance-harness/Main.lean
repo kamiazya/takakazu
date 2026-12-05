@@ -24,27 +24,9 @@ def hex (w : UInt32) : String :=
   let s := (Nat.toDigits 16 w.toNat).asString
   "0x" ++ "".pushn '0' (8 - s.length) ++ s
 
-def ConformanceHarness.Contract.name : Contract → String
-  | .exactBits => "exact-bits"
-  | .nanEqual => "nan-equal"
-  | .ulps k => s!"ulps:{k}"
-  | .declaredFailure => "declared-failure"
-
 def ConformanceHarness.Obs.name : Obs → String
   | .failure => "fail"
   | .value ws => "v:" ++ ",".intercalate (ws.map hex)
-
-def ConformanceHarness.Outcome.name : Outcome → String
-  | .passed => "passed"
-  | .failed => "failed"
-  | .unsupported => "unsupported"
-  | .skipped => "skipped"
-  | .unavailable => "unavailable"
-
-def ConformanceHarness.Verdict.name : Verdict → String
-  | .pass => "pass"
-  | .fail => "fail"
-  | .incomplete => "incomplete"
 
 def bit (b : Bool) : String := if b then "1" else "0"
 

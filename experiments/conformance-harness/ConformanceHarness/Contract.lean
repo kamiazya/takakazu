@@ -47,6 +47,14 @@ inductive Contract where
   | declaredFailure
   deriving DecidableEq, Repr
 
+/-- The name of the contract in a test specification, the table and a record (`runner/harness.rs`
+parses the same names). -/
+def Contract.name : Contract → String
+  | .exactBits => "exact-bits"
+  | .nanEqual => "nan-equal"
+  | .ulps k => s!"ulps:{k}"
+  | .declaredFailure => "declared-failure"
+
 /-- An observation of one call: the result words, or a failure that the target reported. -/
 inductive Obs where
   | value (ws : List UInt32)
