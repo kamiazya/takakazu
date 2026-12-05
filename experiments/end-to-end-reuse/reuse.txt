@@ -104,4 +104,6 @@ glue	Main.lean	describe
 glue	Main.lean	nums
 glue	Main.lean	spec
 glue	Main.lean	source
+# suites lists the suites of both models and of the mutant; it cannot be split between their after
+# groups and is counted here (README.md, deviations).
 glue	Main.lean	suites

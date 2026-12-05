@@ -64,7 +64,7 @@ verified against the claim `reuse_counts`:
 
 | Hypothesis | Outcome |
 | --- | --- |
-| H1, compilation by composition | holds (proven): four instance theorems by `compile_ok`, `compile_sound`, `denote_eq` and one theorem per model to the reference; no theorem about a program or an AST, no change to a required experiment, no target |
+| H1, compilation by composition | holds (proven): four instance theorems by `compile_ok`, `compile_sound`, `denote_eq` and one theorem per model to the reference; no theorem about a program or an AST, no change to a required experiment, no target. The boundary: `xorshift32Step_ok` and `crc_ok` evaluate the frontend's check `toChecked` on the concrete model in the kernel (by `rfl`), and the `rfl` given to `compile_ok` evaluates the check of the guarantee; these compute a check on one program, they do not reason about it |
 | H2, effort | holds for both models in lines and theorems (32 < 247 and 4 < 25; 55 < 80 and 4 < 12), and for the targets (0 declarations). With the cited lemmas about the reference, CRC-16's after is 71 lines and 6 theorems, still fewer than before |
 | H3, refusal | holds (tested): the three definitions are refused before a model exists. Deviation: `Splitmix64.mix` is refused for its result type, not its parameter (the command checks the result first) |
 | H4, execution | holds (tested) for Rust; WGSL validated by naga only, not executed |
@@ -143,6 +143,12 @@ claim names is in `Axioms.lean` and verifies the tested claims against what it o
   recorded above: a `check.sh` that reads every experiment is refused by
   `scripts/lint-experiments.py` (`E-reach`), since the selection of experiments in CI would then
   take this one to depend on all of them.
+- Section 3 puts the suites of the report in after.M. The suites of each model
+  (`xorshiftRustSuite`, `xorshiftWgslSuite`, `crcRustSuite`, `crcWgslSuite`) are in its after
+  (the mutant's declarations, a control, are in no group), but `suites`, the one
+  declaration that lists the suites of both models and of the mutant by name, is in `glue`: it
+  cannot be split between after.integer-prng and after.crc16. Its lines are in the glue count;
+  added whole to either model's after, they leave that after below its before in lines.
 - Section 3 said that the vectors script is counted in non-comment lines; it is counted in
   non-empty lines, its docstring included, an upper bound.
 
@@ -158,10 +164,23 @@ claim names is in `Axioms.lean` and verifies the tested claims against what it o
   tested, the refusals, runs and counts; assumed, the AST semantics; unknown, `not_shown`.
 - **Why it stays.** It is a measurement of the request, spanning four model experiments, and it
   holds instances for named models; it is neither a model kernel nor a reusable check.
-  `placement-collect.py graph` and `assess` find the closure for `evidentc-core` forbidden.
+  The closure rule of `evidentc-core` forbids it; the run is recorded under Placement below.
 - **What would change that.** If the request moved into a shared core and the model kernels
   obtained their programs through it, the instances here would move to those kernels and this
   package would be removed rather than proposed for another destination.
+
+## Placement
+
+Proposed for `retain` only (PREREGISTRATION.md, section 8). Run once on this branch, with
+Lean 4.19.0, from the repository root: `python3 -I scripts/placement-collect.py graph .
+end-to-end-reuse/package evidentc-core` exited 0 with a graph of 15 packages, and `lake exe
+assess` of `governance/` on that graph exited 1 with the verdict `forbidden`, caused by the 12
+experiment packages the closure reaches (`conformance-harness`, `crc16`, `end-to-end-request`,
+`integer-prng`, `model-frontend-models`, `model-frontend`, `splitmix64`, `swar-byte-eq`,
+`target-capabilities`, `transform-composition`, `two-sum`, `xoshiro128-output`). For `retain`,
+`model-kernel` and `test-infrastructure` the graph is produced (exit code 0) and `assess` exits
+2 with `the destination ... has no dependency-closure rule`. Not run by `check.sh`. This is the
+closure only; no assessment of the unit's criteria was run.
 
 ## Running
 
