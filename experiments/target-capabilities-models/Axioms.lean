@@ -1,0 +1,10 @@
+import TargetCapabilitiesModels
+
+#print axioms TargetCapabilitiesModels.plusPlus_rust
+#print axioms TargetCapabilitiesModels.starStar_rust
+#print axioms TargetCapabilitiesModels.tile_rust
+#print axioms TargetCapabilitiesModels.plusPlus_wgsl
+#print axioms TargetCapabilitiesModels.starStar_wgsl
+#print axioms TargetCapabilitiesModels.tile_wgsl
+#print axioms TargetCapabilitiesModels.noRotation_rejects_plusPlus
+#print axioms TargetCapabilitiesModels.noRotation_accepts_tile

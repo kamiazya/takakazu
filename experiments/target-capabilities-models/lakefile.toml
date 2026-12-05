@@ -1,0 +1,31 @@
+# TargetCapabilitiesModels: the Rust and WGSL adapters of target-capabilities on the u32
+# programs of xoshiro128-output and tile-pattern, against the existing checked lowerings, and
+# a WGSL backend without rotation on both.
+name = "target-capabilities-models"
+defaultTargets = ["TargetCapabilitiesModels", "report"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# The capability interface and the adapters.
+[[require]]
+name = "target-capabilities"
+path = "../target-capabilities"
+
+# The two models whose programs the adapters lower; only their libraries are imported.
+[[require]]
+name = "xoshiro128-output"
+path = "../xoshiro128-output"
+
+[[require]]
+name = "tile-pattern"
+path = "../tile-pattern"
+
+[[lean_lib]]
+name = "TargetCapabilitiesModels"
+
+[[lean_exe]]
+name = "report"
+root = "Main"
