@@ -138,6 +138,26 @@ weaker profile. An `Adapter` adds the AST, the lowering, the AST's semantics, th
 the proof obligation `sound`, so an adapter cannot be built without the proof that its
 lowering preserves the value of every legal program.
 
+A relation is a set of accepted pairs of binary32 results (`Relation.accepts`): `exact` accepts
+equal bits; `upToNaN` equal bits when neither is a NaN, and any two NaNs; `boundedUlps n` two
+results that are not NaNs and at most `n` units in the last place apart (`+0` and `-0` are 0
+apart). These are the comparator contracts `exact-bits`, `nan-equal` and `ulps:K` of
+experiments/conformance-harness, with its definitions of NaN and distance repeated here. A
+provided relation satisfies a required one exactly when it accepts no pair the required one
+rejects (`Relation.satisfies_iff_accepts`):
+
+| provided \ required | `exact` | `upToNaN` | `boundedUlps m` |
+| --- | --- | --- | --- |
+| `exact` | yes | yes | no |
+| `upToNaN` | no | yes | no |
+| `boundedUlps n` | no | no | `n ≤ m`, or `m` at least the distance from `-∞` to `+∞` |
+
+Earlier, `exact` satisfied every relation and `boundedUlps n`
+satisfied `boundedUlps m` when `n ≤ m`. The first is false: two equal NaNs are accepted by
+`exact` and rejected by every `boundedUlps`, as the harness's `ulps:K` rejects a NaN
+(`Relation.exact_nan_not_boundedUlps`). The second missed the tolerances beyond the largest
+distance between two non-NaN patterns, which accept the same pairs.
+
 For example, `lake exe report diagnostics` prints:
 
 ```text
@@ -183,6 +203,12 @@ Proven (theorems, listed in `Axioms.lean`, depending on `propext`, `Classical.ch
   `legalize_without_eq`, `legalize_without_ok`); a backend that passes the declaration check
   declares every reason its target raises (`consistent_prerequisites`, through
   `Program.issues_table`).
+- A relation satisfies another exactly when every pair of binary32 results it accepts, the other
+  accepts (`Relation.satisfies_iff_accepts`); the counterexamples are two equal NaNs for
+  `exact` against `boundedUlps` (`Relation.exact_nan_not_boundedUlps`), two NaNs with different
+  bits for `upToNaN` against `exact` (`Relation.upToNaN_nan_bits`), and `+0` against `-0` for
+  `boundedUlps` against `exact` and `upToNaN` (`Relation.boundedUlps_signed_zeros`). That the
+  definitions equal those of experiments/conformance-harness is checked by reading, not proven.
 - The adapters emit, for every checked program, the AST of the shared lowering
   (`rustAdapter_emit_checked`, `wgslAdapter_emit_checked`), and only the shared lowering of a
   legal program (`Adapter.emit_eq_lower`, `Adapter.emit_eval`).

@@ -52,6 +52,17 @@ import TargetCapabilities
 #print axioms TargetCapabilities.legalize_rejects_of_mem
 #print axioms TargetCapabilities.legalize_rejects_assurance
 #print axioms TargetCapabilities.legalize_rejects_relation
+#print axioms TargetCapabilities.F32.toNat_mask
+#print axioms TargetCapabilities.F32.isNaN_eq
+#print axioms TargetCapabilities.F32.key_eq
+#print axioms TargetCapabilities.F32.key_bounds
+#print axioms TargetCapabilities.F32.ulpDist_le_maxUlps
+#print axioms TargetCapabilities.F32.exists_ulpDist
+#print axioms TargetCapabilities.Relation.exact_nan_not_boundedUlps
+#print axioms TargetCapabilities.Relation.boundedUlps_signed_zeros
+#print axioms TargetCapabilities.Relation.upToNaN_nan_bits
+#print axioms TargetCapabilities.Relation.not_included
+#print axioms TargetCapabilities.Relation.satisfies_iff_accepts
 #print axioms TargetCapabilities.legalize_rejects_missing_assumption
 #print axioms TargetCapabilities.legalize_without_rejects
 #print axioms TargetCapabilities.flatMap_congr
