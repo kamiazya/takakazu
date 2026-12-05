@@ -3,11 +3,11 @@
   "rust": {
     "scan4_xor": {"static": {"u32.xor": 4}, "per_call": {"u32.xor": 4}, "loops": []},
     "scan4_wrapping_add": {"static": {"u32.add": 4}, "per_call": {"u32.add": 4}, "loops": []},
-    "scan4_wrapping_sub": {"static": {"u32.xor": 4, "u32.add": 8}, "per_call": {"u32.xor": 4, "u32.add": 8}, "loops": []}
+    "scan4_wrapping_sub": {"static": {"u32.sub": 4}, "per_call": {"u32.sub": 4}, "loops": []}
   },
   "wgsl": {
     "scan4_xor": {"static": {"u32.xor": 4}, "per_call": {"u32.xor": 4}, "loops": []},
     "scan4_wrapping_add": {"static": {"u32.add": 4}, "per_call": {"u32.add": 4}, "loops": []},
-    "scan4_wrapping_sub": {"static": {"u32.xor": 4, "u32.add": 8}, "per_call": {"u32.xor": 4, "u32.add": 8}, "loops": []}
+    "scan4_wrapping_sub": {"static": {"u32.sub": 4}, "per_call": {"u32.sub": 4}, "loops": []}
   }
 }

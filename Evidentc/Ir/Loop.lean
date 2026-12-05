@@ -40,6 +40,7 @@ def Expr.subst (n : String) (v : BitVec 32) : Expr → Expr
   | .shl a k => .shl (a.subst n v) k
   | .shr a k => .shr (a.subst n v) k
   | .add a b => .add (a.subst n v) (b.subst n v)
+  | .sub a b => .sub (a.subst n v) (b.subst n v)
   | .mul a b => .mul (a.subst n v) (b.subst n v)
   | .rotl a k => .rotl (a.subst n v) k
   | .rem a b => .rem (a.subst n v) (b.subst n v)
@@ -73,7 +74,7 @@ theorem Expr.eval_subst (env : Env) (n : String) (v : BitVec 32) :
     · subst h; simp [Expr.subst, Expr.eval, Env.lookup]
     · simp [Expr.subst, Expr.eval, Env.lookup, h, Ne.symm h]
   | .lit _ => rfl
-  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b | .div a b | .shlBy a b | .shrBy a b => by
+  | .xor a b | .and a b | .or a b | .add a b | .sub a b | .mul a b | .rem a b | .div a b | .shlBy a b | .shrBy a b => by
     simp only [Expr.subst, Expr.eval, a.eval_subst env n v, b.eval_subst env n v]
   | .not a | .shl a _ | .shr a _ | .rotl a _ => by
     simp only [Expr.subst, Expr.eval, a.eval_subst env n v]
@@ -88,7 +89,7 @@ theorem Expr.subst_of_not_reads (n : String) (v : BitVec 32) :
     simp only [Expr.reads, beq_eq_false_iff_ne, ne_eq] at h
     simp [Expr.subst, h]
   | .lit _, _ => rfl
-  | .xor a b, h | .and a b, h | .or a b, h | .add a b, h | .mul a b, h | .rem a b, h
+  | .xor a b, h | .and a b, h | .or a b, h | .add a b, h | .sub a b, h | .mul a b, h | .rem a b, h
   | .div a b, h | .shlBy a b, h | .shrBy a b, h => by
     simp only [Expr.reads, Bool.or_eq_false_iff] at h
     simp only [Expr.subst, a.subst_of_not_reads n v h.1, b.subst_of_not_reads n v h.2]

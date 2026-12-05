@@ -123,7 +123,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 47 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 46 <<<"$axioms"
 
 step "code generation (rust, wesl, lawful-impls, vectors, manifest)"
 lake exe generate rust > out/monoid_scan.rs
@@ -360,8 +360,8 @@ PY
 mutate emitted-xor-state emitted 'let y3 = y2 ^ x3;' 'let y3 = y1 ^ x3;' 'emitted scan4_xor'
 # Emitted scan4_wrapping_add: the second state from the incoming state.
 mutate emitted-add-state emitted 'let y1 = y0.wrapping_add(x1);' 'let y1 = s.wrapping_add(x1);' 'emitted scan4_wrapping_add'
-# Emitted scan4_wrapping_sub: the first state without the + 1 of the two's complement.
-mutate emitted-sub-one emitted 'let y0 = s.wrapping_add(x0 ^ 4294967295u32).wrapping_add(1u32);' 'let y0 = s.wrapping_add(x0 ^ 4294967295u32);' 'emitted scan4_wrapping_sub'
+# Emitted scan4_wrapping_sub: the first state with the operands exchanged.
+mutate emitted-sub-swap emitted 'let y0 = s.wrapping_sub(x0);' 'let y0 = x0.wrapping_sub(s);' 'emitted scan4_wrapping_sub'
 # Generic: the operation of Xor is or.
 mutate generic-xor-op generic 'a ^ b' 'a | b' 'generic xor'
 # Generic: the operation of WrappingSub with its arguments exchanged.

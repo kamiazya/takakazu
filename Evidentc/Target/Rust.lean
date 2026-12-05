@@ -10,8 +10,8 @@ The `u32` subset: a function with one `u32` parameter and a `u32` result (`FnDef
 with any number of `u32` parameters and a `u32` result (`U32FnDef`), `let mut` and `let`
 bindings,
 assignments `x = e` and compound assignments such as `x ^= e`, the binary operators `^`, `&`,
-`|`, `<<`, `>>`, `/` and `%`, the method calls `a.wrapping_add(b)`, `a.wrapping_mul(b)` and
-`a.rotate_left(b)`, the `if` expression `if a == b { t } else { f }` and
+`|`, `<<`, `>>`, `/` and `%`, the method calls `a.wrapping_add(b)`, `a.wrapping_sub(b)`,
+`a.wrapping_mul(b)` and `a.rotate_left(b)`, the `if` expression `if a == b { t } else { f }` and
 `if a < b { t } else { f }`, variables and integer literals, the loop
 `for i in 0..Nu32 { ... }` with a literal count `N` and no `break`, and a tail expression.
 The `f32` subset: a function with
@@ -63,8 +63,8 @@ documentation of the standard library, not proven here):
   given a value as the receiver of a method call;
 * `a << b` and `a >> b` on `u32` with `b < 32` are the logical shifts of `BitVec 32`
   (bits shifted out are discarded, `>>` on an unsigned type fills with zeros);
-* `a.wrapping_add(b)` and `a.wrapping_mul(b)` on `u32` are `a + b` and `a * b` modulo
-  `2^32`, and `a.rotate_left(b)` with `b < 32` is `a` rotated left by `b` bits (the
+* `a.wrapping_add(b)`, `a.wrapping_sub(b)` and `a.wrapping_mul(b)` on `u32` are `a + b`,
+  `a - b` and `a * b` modulo `2^32`, and `a.rotate_left(b)` with `b < 32` is `a` rotated left by `b` bits (the
   `u32` methods of the Rust standard library; `rotate_left` takes its amount as a `u32`).
   A rotation by 32 or more is not given a value, although Rust defines it; this is
   stricter than Rust, never more permissive;
@@ -250,6 +250,8 @@ inductive CmpOp where
 inductive Method where
   /-- `wrapping_add` -/
   | wrappingAdd
+  /-- `wrapping_sub` -/
+  | wrappingSub
   /-- `wrapping_mul` -/
   | wrappingMul
   /-- `rotate_left` -/
@@ -421,6 +423,7 @@ def CmpOp.apply : CmpOp → BitVec 32 → BitVec 32 → Bool
 
 def Method.apply : Method → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .wrappingAdd, a, b => some (a + b)
+  | .wrappingSub, a, b => some (a - b)
   | .wrappingMul, a, b => some (a * b)
   | .rotateLeft, a, b => if b.toNat < 32 then some (a.rotateLeft b.toNat) else none
 
@@ -660,6 +663,7 @@ def CmpOp.token : CmpOp → String
 
 def Method.token : Method → String
   | .wrappingAdd => "wrapping_add"
+  | .wrappingSub => "wrapping_sub"
   | .wrappingMul => "wrapping_mul"
   | .rotateLeft => "rotate_left"
 
@@ -671,7 +675,7 @@ def allBinOps : List BinOp := [.xor, .and, .or, .shl, .shr, .add, .sub, .mul, .d
 example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide
 def allCmpOps : List CmpOp := [.eq, .lt]
 example : ∀ o : CmpOp, o ∈ allCmpOps := by intro o; cases o <;> decide
-def allMethods : List Method := [.wrappingAdd, .wrappingMul, .rotateLeft]
+def allMethods : List Method := [.wrappingAdd, .wrappingSub, .wrappingMul, .rotateLeft]
 example : ∀ m : Method, m ∈ allMethods := by intro m; cases m <;> decide
 def allTys : List Ty := [.u32, .f32]
 example : ∀ t : Ty, t ∈ allTys := by intro t; cases t <;> decide

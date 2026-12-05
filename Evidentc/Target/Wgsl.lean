@@ -9,7 +9,7 @@ A typed target for generators that emit WGSL (or WESL that uses no WESL-only syn
 The AST covers two small subsets of WGSL. The `u32` subset: a function with one `u32`
 parameter and a `u32` result (`FnDef`), or with any number of `u32` parameters and a `u32`
 result (`U32FnDef`), function-scope `var` and `let` declarations with an initializer,
-assignments `x = e;`, the binary operators `^`, `&`, `|`, `<<`, `>>`, `+`, `*`, `/` and `%`, the built-in
+assignments `x = e;`, the binary operators `^`, `&`, `|`, `<<`, `>>`, `+`, `-`, `*`, `/` and `%`, the built-in
 function `select(f, t, a == b)` and `select(f, t, a < b)`, variables and `u32` literals such
 as `13u`, the loop `for (var i = 0u; i < Nu; i++) { ... }` with a literal count `N` and no
 `break`, and a final `return e;`. The `f32` subset: a function with
@@ -33,7 +33,7 @@ that defines the model.
 
 `FnDef.eval` and `U32FnDef.eval` give the value the function returns, as
 `Option (BitVec 32)`; `none` means the program is rejected or has no defined result. Every value has WGSL type `u32`.
-The `f32` constructs (`-`, decimal literals and `f32(e)`) are not given a `u32` value; `(e)`
+The `f32` constructs (decimal literals and `f32(e)`) are not given a `u32` value; `(e)`
 denotes `e`. What the semantics assumes about WGSL (from the WGSL specification, W3C
 Candidate Recommendation Draft, 28 November 2026,
 <https://www.w3.org/TR/2026/CRD-WGSL-20261128/>, not proven here):
@@ -68,10 +68,10 @@ Candidate Recommendation Draft, 28 November 2026,
   variable, and so is not a const-expression, when one of its arguments does (§ 8.1.1: a
   const-expression has only identifiers that resolve to const-declarations or
   const-functions, and `select` is a const-function);
-* `a + b` and `a * b` on `u32` are addition and multiplication (§ 8.8 Arithmetic
-  Expressions) modulo `2^32`: "Expressions on concrete integer types that overflow
+* `a + b`, `a - b` and `a * b` on `u32` are addition, subtraction and multiplication (§ 8.8
+  Arithmetic Expressions) modulo `2^32`: "Expressions on concrete integer types that overflow
   produce a result that is modulo 2^bitwidth" (§ 6.2.3 Integer Types);
-* `a + b` and `a * b` are given a value only when one of their operands reads a
+* `a + b`, `a - b` and `a * b` are given a value only when one of their operands reads a
   variable, that is, when the expression is not a const-expression (§ 8.1.1). That
   version of the specification gives an overflowing concrete integer const-expression
   the wrapped value too (§ 6.2.3; § 6.2.1 has the example `-1 * i32(-2147483648)`, which
@@ -354,7 +354,7 @@ inductive BinOp where
   | shr
   /-- `+`, on `u32` and on `f32`. -/
   | add
-  /-- `-`, given a value on `f32` only. -/
+  /-- `-`, on `u32` (modulo `2^32`) and on `f32`. -/
   | sub
   /-- `*`, on `u32` and on `f32`. -/
   | mul
@@ -520,16 +520,16 @@ def BinOp.apply : BinOp → BitVec 32 → BitVec 32 → Option (BitVec 32)
   | .shl, a, b => if b.toNat < 32 then some (a <<< b.toNat) else none
   | .shr, a, b => if b.toNat < 32 then some (a >>> b.toNat) else none
   | .add, a, b => some (a + b)
+  | .sub, a, b => some (a - b)
   | .mul, a, b => some (a * b)
   | .rem, a, b => if b = 0 then none else some (a % b)
   | .div, a, b => if b = 0 then none else some (a / b)
-  | .sub, _, _ => none
 
 def CmpOp.apply : CmpOp → BitVec 32 → BitVec 32 → Bool
   | .eq, a, b => a == b
   | .lt, a, b => a.ult b
 
-/-- `+`, `-`, `*` and `/`, which can overflow (`+` and `*` on `u32`, all four on `f32`). -/
+/-- `+`, `-`, `*` and `/`, which can overflow (`+`, `-` and `*` on `u32`, all four on `f32`). -/
 def BinOp.canOverflow : BinOp → Bool
   | .add | .sub | .mul | .div => true
   | _ => false

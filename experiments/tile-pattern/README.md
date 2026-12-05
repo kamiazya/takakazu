@@ -22,9 +22,9 @@ Every channel of a pixel moves by the same amount. A divisor `channels`, `width`
 
 The program (`TilePattern/Model.lean`) uses the operations of the `u32` IR of the evidentc library (`Evidentc/Ir.lean`) that this experiment exercises: the quotient `/` and the remainder `%` by a divisor that the check proves non-zero (`Ir.Expr.nonZero`), here the guard `if d == 0 { 1 } else { d }` written at each division, and the shifts `<<` and `>>` by an expression whose value the check proves below 32 (`Ir.Expr.below32`), here an `&` with the literal `31` or `24`:
 
-- the pattern bit is `(g >> ((!k) & 31)) & 1`, with `g` the word `g0` or `g1` chosen by `k < 32`; for `k < 64`, `(!k) & 31` is `31 - k` when `k < 32` and `63 - k` otherwise (the IR has no subtraction);
+- the pattern bit is `(g >> ((!k) & 31)) & 1`, with `g` the word `g0` or `g1` chosen by `k < 32`; for `k < 64`, `(!k) & 31` is `31 - k` when `k < 32` and `63 - k` otherwise (the check proves the `&` with `31` below 32, which it does not prove of a difference);
 - a loop over `j` from 0 to 3 reads the byte as `(word >> ((j << 3) & 24)) & 255` and puts the new byte back as `acc | (nb << ((j << 3) & 24))`; `(j << 3) & 24` is `8j` for `j < 4`, and the mask is what lets the check prove the amount below 32;
-- the saturating update has no branch: `s = v + a` and `select` of `s` and `255` by `s < 256`; the wrapping difference `v + (!a + 1)` and `select` of it and `0` by `v < a`; then `select` of the two by the pattern bit.
+- the saturating update has no branch: `s = v + a` and `select` of `s` and `255` by `s < 256`; the wrapping difference `v - a` and `select` of it and `0` by `v < a`; then `select` of the two by the pattern bit.
 
 The lowerings print it as follows (from `generate rust` and `generate wesl`, the doc comments left out):
 
@@ -42,7 +42,7 @@ pub fn tile_pattern_word(g0: u32, g1: u32, w: u32, channels: u32, width: u32, sc
         let v = (word >> ((j << 3u32) & 24u32)) & 255u32;
         let s = v.wrapping_add(a);
         let hi = if s < 256u32 { s } else { 255u32 };
-        let lo = if v < a { 0u32 } else { v.wrapping_add((a ^ 4294967295u32).wrapping_add(1u32)) };
+        let lo = if v < a { 0u32 } else { v.wrapping_sub(a) };
         let nb = if bit == 0u32 { lo } else { hi };
         acc = acc | (nb << ((j << 3u32) & 24u32));
     }
@@ -64,7 +64,7 @@ fn tile_pattern_word(g0: u32, g1: u32, w: u32, channels: u32, width: u32, scale:
         let v = (word >> ((j << 3u) & 24u)) & 255u;
         let s = v + a;
         let hi = select(255u, s, s < 256u);
-        let lo = select(v + ((a ^ 4294967295u) + 1u), 0u, v < a);
+        let lo = select(v - a, 0u, v < a);
         let nb = select(hi, lo, bit == 0u);
         acc = acc | (nb << ((j << 3u) & 24u));
     }

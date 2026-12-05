@@ -21,7 +21,7 @@ pub fn NAME(p1: u32, p2: u32) -> u32 {
 `^`, `&`, `|`, `<<`, `>>`, `/` and `%` map to the same Rust operator (a shift by an
 expression `b` to `a << b` and `a >> b`), the complement `not a` to
 `a ^ 4294967295u32` (`Ir.not_eq_xor_allOnes`), `+` and `*` to the method calls
-`a.wrapping_add(b)` and `a.wrapping_mul(b)`, a rotation to `a.rotate_left(k)`, a literal
+`a.wrapping_add(b)`, `a.wrapping_sub(b)` and `a.wrapping_mul(b)`, a rotation to `a.rotate_left(k)`, a literal
 to its value, and a shift or rotation amount `k` to the integer literal `k`; `select op a b
 t f` maps to the `if` expression `if a op b { t } else { f }`, and `loop i n body` to
 `for i in 0..nu32 { body }`, whose range of `u32` yields the counter's values `0` to `n - 1`
@@ -117,6 +117,7 @@ def Ir.Expr.toRust : Ir.Expr → Rust.Expr
   | .shl a k => .bin .shl a.toRust (.lit k)
   | .shr a k => .bin .shr a.toRust (.lit k)
   | .add a b => .method .wrappingAdd a.toRust b.toRust
+  | .sub a b => .method .wrappingSub a.toRust b.toRust
   | .mul a b => .method .wrappingMul a.toRust b.toRust
   | .rotl a k => .method .rotateLeft a.toRust (.lit k)
   | .rem a b => .bin .rem a.toRust b.toRust
@@ -167,7 +168,7 @@ theorem Ir.set_toRust (env : Rust.Env) (n : String) (w : BitVec 32) :
 
 theorem Ir.Expr.hasVar_toRust : ∀ e : Ir.Expr, e.toRust.hasVar = e.hasVar
   | .var _ | .lit _ => rfl
-  | .xor a b | .and a b | .or a b | .add a b | .mul a b | .rem a b | .div a b | .shlBy a b
+  | .xor a b | .and a b | .or a b | .add a b | .sub a b | .mul a b | .rem a b | .div a b | .shlBy a b
   | .shrBy a b => by
     simp only [Ir.Expr.toRust, Rust.Expr.hasVar, Ir.Expr.hasVar, a.hasVar_toRust, b.hasVar_toRust]
   | .select _ _ _ t f => by
@@ -219,6 +220,11 @@ theorem Ir.Expr.toRust_eval (env : Ir.Env) :
         else none) = some (x >>> k)
       rw [Ir.shiftAmount k h.1.1, if_pos h.1.1]
   | .add a b, h => by
+    simp only [Ir.Expr.checked, Bool.and_eq_true] at h
+    simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.hasVar_toRust, h.1.1, if_true,
+      a.toRust_eval env h.1.2, b.toRust_eval env h.2, Rust.Method.apply]
+    rfl
+  | .sub a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
     simp only [Ir.Expr.toRust, Rust.Expr.eval, Ir.Expr.eval, a.hasVar_toRust, h.1.1, if_true,
       a.toRust_eval env h.1.2, b.toRust_eval env h.2, Rust.Method.apply]
@@ -835,6 +841,9 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.Program.mk ["a", "b"] [.decl "t" (.xor (.var "a") (.var "b")), .decl "s" (.var "t"),
   .loop "i" 2 [.decl "u" (.add (.var "s") (.var "i")), .assign "s" (.xor (.var "u") (.var "t"))]]
   (.var "s")).eval [5, 3] = some 7
+#guard (Ir.Expr.sub (.var "a") (.lit 1)).toRust.print = "a.wrapping_sub(1u32)"
+#guard ((Ir.Program.mk ["a", "b"] [] (.sub (.var "a") (.var "b"))).toRust "f").eval [3, 5] =
+  some 0xFFFFFFFE
 
 -- Every integer literal is printed with the suffix `u32`. Without it, rustc infers `i32` for
 -- `t`, which only comparisons with literals read, and rejects `4294967295` as out of range

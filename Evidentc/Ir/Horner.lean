@@ -350,6 +350,7 @@ def Expr.horner : Expr → Expr
   | .mul a b => match (Expr.mul a b).hornerOf? with
     | some h => h
     | none => .mul a.horner b.horner
+  | .sub a b => .sub a.horner b.horner
   | .xor a b => .xor a.horner b.horner
   | .and a b => .and a.horner b.horner
   | .or a b => .or a.horner b.horner
@@ -372,7 +373,7 @@ def Expr.hornerCount : Expr → Nat
   | .mul a b => match (Expr.mul a b).hornerOf? with
     | some _ => 1
     | none => a.hornerCount + b.hornerCount
-  | .xor a b | .and a b | .or a b | .rem a b | .div a b | .shlBy a b | .shrBy a b =>
+  | .sub a b | .xor a b | .and a b | .or a b | .rem a b | .div a b | .shlBy a b | .shrBy a b =>
     a.hornerCount + b.hornerCount
   | .not a | .shl a _ | .shr a _ | .rotl a _ => a.hornerCount
   | .select _ a b t f => a.hornerCount + b.hornerCount + t.hornerCount + f.hornerCount
@@ -390,7 +391,7 @@ theorem Expr.eval_horner (env : Env) : ∀ e : Expr, e.horner.eval env = e.eval 
     split
     · next h hh => exact Expr.eval_hornerOf? hh env
     · simp only [Expr.eval, Expr.eval_horner env a, Expr.eval_horner env b]
-  | .xor a b | .and a b | .or a b | .rem a b | .div a b | .shlBy a b | .shrBy a b => by
+  | .sub a b | .xor a b | .and a b | .or a b | .rem a b | .div a b | .shlBy a b | .shrBy a b => by
     simp only [Expr.horner, Expr.eval, Expr.eval_horner env a, Expr.eval_horner env b]
   | .not a | .shl a _ | .shr a _ | .rotl a _ => by
     simp only [Expr.horner, Expr.eval, Expr.eval_horner env a]
