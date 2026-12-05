@@ -11,7 +11,8 @@ sum s = (a + b) mod 2^32 and is
   - else a success: status 0, value s.
 The expected words are the 2N operands, the N status words, the N value words, the bit mask
 (bit 0 for overflow, bit 1 for limit, set when some element failed with it) and the smallest
-failing index, N when nothing failed. Exit code 0 when every line agrees, 1 otherwise.
+failing index, N when nothing failed. Exit code 0 when every line agrees, 1 otherwise. On
+success it also prints how many batches have each value of the mask word.
 """
 
 import sys
@@ -53,6 +54,7 @@ def main():
         return 1
     n, bound = int(head[1]), int(head[2])
     count = 0
+    masks = {k: 0 for k in range(4)}
     for no, line in enumerate(lines[1:], start=2):
         words = [int(t) for t in line.split()]
         if len(words) != 2 * n + 4 * n + 2:
@@ -63,10 +65,13 @@ def main():
             print(f"line {no}: the Lean reference differs from the Python implementation", file=sys.stderr)
             return 1
         count += 1
+        masks[exp[4 * n]] = masks.get(exp[4 * n], 0) + 1
     if count == 0:
         print("no vectors", file=sys.stderr)
         return 1
     print(f"Lean reference vectors equal to the Python implementation: {count}")
+    for k in sorted(masks):
+        print(f"batches with the mask word {k}: {masks[k]}")
     return 0
 
 

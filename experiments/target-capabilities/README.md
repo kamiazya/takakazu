@@ -121,6 +121,25 @@ assumptions and requests, and accepts more. The WGSL adapter over the backend wi
 rejects `rotl(x, 7) + x` as unsupported, and its open form emits it
 (`Difference.toOpen_accepts_more`).
 
+An open adapter also declares the relation it offers (`offers`, a `Relation`), with the proof
+obligation `offers_sound`: on every legal program, the program's result and the AST's are
+related by `offers` (`Relation.relates`: both have no value, or both have one and
+`Relation.accepts` holds of their bit patterns). `sound`, equality of results, stays a field,
+so the relations an open adapter can offer are those that `exact` satisfies: `exact` and
+`upToNaN` (see Scope). `OpenAdapter.emitFor required` rejects every program with
+`relationTooWeak`, naming the required and the offered relation, when the offered one does not
+satisfy `required`; otherwise it decides as `emit`, and what it emits has results related to
+the program's by `required` (`OpenAdapter.emitFor_relates`). `Adapter.toOpen` offers `exact`,
+derived from the adapter's own `sound`, so the open Rust and WGSL adapters offer `exact`.
+
+They therefore reject every required `boundedUlps n`, as the table below says: `exact` does not
+satisfy `boundedUlps n`. That is not only a conservative reading for `u32` results. A
+relation compares results as binary32 bit patterns, and a `u32` word can be the pattern of a
+NaN: the identity program returns `0x7fc00000` when given it, and no `boundedUlps` relates two
+NaN patterns, so the obligation of `boundedUlps n` is false for the open Rust adapter
+(`Offered.boundedUlps_offer_refuted`). A rule that accepts `boundedUlps` for result types
+without NaNs is not added: the decision follows `Relation.satisfies` and nothing else.
+
 ## The interface
 
 A `Backend` declares a `Capability` per operation: a `Level` (native, emulated, library-backed,
@@ -265,6 +284,22 @@ Proven (theorems, listed in `Axioms.lean`, depending on `propext`, `Classical.ch
   const-expression arithmetic (`wgslOpenAdapter_noConstArith`); they decide the difference
   programs and `x << 40` with the single expected issue (`Difference.rotlZero_open`,
   `Difference.uselessComparison_open`, `Difference.shiftFar_open_rejected`).
+- The relation an open adapter offers: `exact` relates two results exactly when they are equal,
+  and a relation that another satisfies relates every pair the other relates
+  (`Relation.relates_exact_iff`, `Relation.relates_of_satisfies`, `Relation.relates_self`);
+  `emitFor` rejects, naming both relations, when the offered relation does not satisfy the
+  required one, decides as `emit` otherwise, emits only what `emit` emits, with results related
+  by the required relation, and a rejection is the relation's or has an issue
+  (`OpenAdapter.emitFor_of_not_satisfies`, `OpenAdapter.emitFor_of_satisfies`,
+  `OpenAdapter.emitFor_ok`, `OpenAdapter.emitFor_relates`, `OpenAdapter.emitFor_error`); the
+  open forms of adapters offer `exact` (`Adapter.toOpen_offers`, `openAdapters_offer`), emit the
+  shared lowering of every checked program under a required `exact` or `upToNaN`
+  (`openAdapters_emitFor_checked`) and reject every required `boundedUlps n`
+  (`openAdapters_reject_boundedUlps`). Controls: the open Rust adapter offering `upToNaN` is
+  rejected under a required `exact` (`Offered.weak_offer_rejected`); the obligation of
+  `boundedUlps n` for the open Rust adapter, and that of `exact` for the WGSL lowering under
+  Rust's legality, are refuted (`Offered.boundedUlps_offer_refuted`,
+  `Offered.wgsl_exact_under_rust_refuted`).
 
 Tested by `check.sh` (the values in the manifest are verified against what it observed by
 `scripts/tested-claims.py`): rustc (`-Dwarnings`) accepts what the Rust adapter emits for
@@ -307,6 +342,11 @@ their own checks, which share `Expr.checked` and add their own conjuncts; they a
 here. `legalize` and the adapters are typed on `Ir.Program`; the second family has per-target
 checked lowerings only. ABI, execution profile, cost and toolchain identity
 appear only as fields that the diagnostics do not inspect.
+
+An `OpenAdapter` keeps `sound`, equality of `u32` results, beside `offers`, so it can offer only
+`exact` or `upToNaN`; an adapter whose results differ from the program's, such as one of the
+`f32` families with a bounded error, needs another type, which is not defined here. The relation
+an open adapter offers is not related to the per-operation relations of a capability table.
 
 ## Deviations from the pre-registration
 

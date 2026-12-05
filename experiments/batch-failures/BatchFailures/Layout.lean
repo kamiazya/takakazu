@@ -27,8 +27,9 @@ words, and one loop that reads the status words back and folds them into the bit
 minimum failing index, which are then stored. The second loop visits element `kExpr j` at its
 iteration `j`; `forward` visits them in input order and `reverse` in reverse order, through a
 clamp that the bound analysis of the IR accepts. The variants of the falsification controls
-are the same program with another count of the second loop (`lost`), another sentinel
-(`sentinelInRange`) or an aggregate that keeps the first failure it visits (`firstVisited`).
+(another count of the second loop, another sentinel, an aggregate that keeps the first failure
+it visits) are defined with their theorems in `BatchFailures.LoweringControls`, from the same
+parts (`elemBody`, `aggBody`).
 
 The proofs are in `BatchFailures.Lowering` and `BatchFailures.LoweringControls`.
 -/
@@ -118,18 +119,9 @@ def elemBody (N : Nat) (lim : BitVec 32) : List Ir.IStmt :=
 def bitExpr : Ir.Expr :=
   .select .eq (.var "st") (lit 1) (lit 1) (.select .eq (.var "st") (lit 2) (lit 2) (lit 0))
 
-/-- The aggregate kept in the word `4N`. -/
-inductive Agg where
-  /-- The union of the bits of the identities (bitwise or). -/
-  | union
-  /-- The status of the first failing element visited (a control: not commutative). -/
-  | firstVisited
-  deriving DecidableEq, Repr
-
-/-- The update of the word `4N` (variable `mask`) by the status `st` of one element. -/
-def aggExpr : Agg → Ir.Expr
-  | .union => .or (.var "mask") bitExpr
-  | .firstVisited => .select .eq (.var "mask") (lit 0) (.var "st") (.var "mask")
+/-- The update of the word `4N` (variable `mask`) by the status `st` of one element: the union
+of the bits of the identities (bitwise or). -/
+def unionExpr : Ir.Expr := .or (.var "mask") bitExpr
 
 /-- The order of visit of the aggregation loop. -/
 inductive Order where
@@ -147,49 +139,28 @@ def kExpr (N : Nat) : Order → Ir.Expr
     .select .lt e (lit N) e (lit (N - 1))
 
 /-- One iteration of the aggregation loop: read the status of element `k` and fold it into the
-aggregate `mask` and the minimum failing index `m`. -/
-def aggBody (N : Nat) (o : Order) (g : Agg) : List Ir.IStmt :=
+aggregate `mask`, with the update `upd`, and into the minimum failing index `m`. -/
+def aggBody (N : Nat) (o : Order) (upd : Ir.Expr) : List Ir.IStmt :=
   [.stmt (.decl "k" (kExpr N o)),
    .load "st" (.add (.var "k") (lit (2 * N))),
-   .stmt (.assign "mask" (aggExpr g)),
+   .stmt (.assign "mask" upd),
    .stmt (.assign "m" (.select .eq (.var "st") (lit 0) (.var "m")
      (.select .lt (.var "k") (.var "m") (.var "k") (.var "m"))))]
 
-/-- A variant of the program: the order of visit, the aggregate, the count of the
-aggregation loop and the sentinel. -/
-structure Variant where
-  order : Order := .forward
-  agg : Agg := .union
-  /-- How many elements fewer than `N` the aggregation loop visits. -/
-  skip : Nat := 0
-  /-- How much below `N` the sentinel is. -/
-  sentinelBelow : Nat := 0
-  deriving DecidableEq, Repr
-
-/-- The program for `N` elements and the bound `lim`. -/
-def program (N : Nat) (lim : BitVec 32) (v : Variant := {}) : Ir.IndexedProgram where
+/-- The program for `N` elements and the bound `lim`, whose aggregation loop visits the
+elements in the order `o`. -/
+def program (N : Nat) (lim : BitVec 32) (o : Order := .forward) : Ir.IndexedProgram where
   len := 4 * N + 2
   body :=
     [.loop "i" N (elemBody N lim),
      .stmt (.decl "mask" (lit 0)),
-     .stmt (.decl "m" (lit (N - v.sentinelBelow))),
-     .loop "j" (N - v.skip) (aggBody N v.order v.agg),
+     .stmt (.decl "m" (lit N)),
+     .loop "j" N (aggBody N o unionExpr),
      .store (lit (4 * N)) (.var "mask"),
      .store (lit (4 * N + 1)) (.var "m")]
 
-/-- The variants that check.sh compiles and runs. -/
-def batch : Variant := {}
-def batchReverse : Variant := { order := .reverse }
-def lost : Variant := { skip := 1 }
-def sentinelInRange : Variant := { sentinelBelow := 1 }
-def firstForward : Variant := { agg := .firstVisited }
-def firstReverse : Variant := { agg := .firstVisited, order := .reverse }
-
-/-- The variants with the names of their functions in the generated code. -/
-def variants : List (String × Variant) :=
-  [("batch", batch), ("batch_reverse", batchReverse), ("batch_lost", lost),
-   ("batch_sentinel", sentinelInRange), ("first_forward", firstForward),
-   ("first_reverse", firstReverse)]
+/-- The orders with the names of their functions in the generated code. -/
+def variants : List (String × Order) := [("batch", .forward), ("batch_reverse", .reverse)]
 
 /-- The batch size and the bound of the runs. -/
 def defaultN : Nat := 8

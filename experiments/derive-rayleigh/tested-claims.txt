@@ -14,8 +14,10 @@ finite_on_visible_band	gives finite values at the {visible.finite} sampled visib
 powi_reference_bits_release	rustc {rustc} on {host}
 powi_reference_bits_release	differ at {release.constants.differ} of the {release.constants.count} wavelengths
 powi_reference_bits_release	from 1 to 10^6 ({release.runtime.count} inputs) read at run time
+powi_reference_bits_release	{release.constants.nan} of the constant results and {release.runtime.nan} of the run-time results were NaN on both sides
 powi_reference_bits_debug	rustc {rustc} on {host}
 powi_reference_bits_debug	at the {debug.constants.count} wavelengths 1, 2, ..., 1000 nm written as constants and on every f32 input from 1 to 10^6 ({debug.runtime.count} inputs)
+powi_reference_bits_debug	{debug.constants.nan} of the constant results and {debug.runtime.nan} of the run-time results were NaN on both sides, so this is plain bit equality
 powi_reference_within_bound_release	rustc {rustc} on {host}
 powi_reference_within_bound_release	at the {release.constants.count} constant wavelengths
 powi_reference_within_bound_debug	rustc {rustc} on {host}

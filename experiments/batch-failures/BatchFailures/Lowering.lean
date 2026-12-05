@@ -4,21 +4,25 @@ import Evidentc.Ir.IndexedLower
 /-!
 # The lowered batch leaves the observation and the aggregates
 
-Proofs about `BatchFailures.Layout.program`, for every `N` with `1 ≤ N` and `4N + 2 < 2^32` and
-every array of `4N + 2` words (PREREGISTRATION.md, addendum B).
+Proofs about `BatchFailures.Layout.program`, for every `N` with `4N + 2 < 2^32` (also `N = 0`)
+and every array of `4N + 2` words (PREREGISTRATION.md, addendum B).
 
-* `run_variant`: every variant of the program leaves the operand words, the status and value
-  words of the reference, and in the words `4N` and `4N + 1` the folds of its aggregate and of
-  the minimum over the elements its second loop visits (`aggWord`, `minWord`).
+* `run_loops`: the loop over the elements followed by an aggregation loop over `c ≤ N` elements,
+  in either order, whose update of the word `4N` computes a step function (`UpdEval`), leaves
+  the operand words, the status and value words of the reference, and in the words `4N` and
+  `4N + 1` the folds of the step and of the minimum over the elements it visits (`resultOf`).
+  `run_program` is its instance for `program`; the controls of `BatchFailures.LoweringControls`
+  are other instances.
 * `run_batch`: the program leaves `expected`, whose cells are the reference (`readCells_expected`),
   whose word `4N` is `failureSet names` of the reference and whose word `4N + 1` is
-  `minSentinel N` of it. `run_observe`, `run_mask_bit` and `run_sentinel_decode` restate these
-  through `observe_run`, `failureSet_bit` and `minSentinel_decode` of the first phase.
+  `minSentinel N` of it. `run_observe`, `run_mask_bit` and `run_sentinel_decode` state these of
+  the words the program leaves, through `observe_run`, `failureSet_bit` and
+  `minSentinel_decode` of the first phase.
 * `run_batchReverse`: the program whose second loop visits the elements in reverse order leaves
   the same words (`foldl_perm` with the laws of `or` and `min`).
-* `rust_run`, `wgsl_run`: whenever the checked lowerings of evidentc succeed, the Rust and WGSL
-  functions leave the same words (`toRust?_run`, `toWgsl?_run`); `lowerings_ok` decides that
-  they succeed for `N = 8`.
+* `rust_run`, `wgsl_run`, `lowered_batch`: whenever the checked lowerings of evidentc succeed,
+  the Rust and WGSL functions of the program, in either order, leave `expected`
+  (`toRust?_run`, `toWgsl?_run`); `lowerings_ok` decides that they succeed for `N = 8`.
 -/
 
 namespace BatchFailures.Layout
@@ -207,24 +211,29 @@ def bitOf (st : BitVec 32) : BitVec 32 :=
   if (st == BitVec.ofNat 32 1) = true then BitVec.ofNat 32 1
   else if (st == BitVec.ofNat 32 2) = true then BitVec.ofNat 32 2 else BitVec.ofNat 32 0
 
-/-- One step of the aggregate of the word `4N`, as `aggExpr` computes it. -/
-def aggStep : Agg → BitVec 32 → BitVec 32 → BitVec 32
-  | .union, acc, st => acc ||| bitOf st
-  | .firstVisited, acc, st => if (acc == BitVec.ofNat 32 0) = true then st else acc
+/-- One step of the union of the word `4N`, as `unionExpr` computes it. -/
+def unionStep (acc st : BitVec 32) : BitVec 32 := acc ||| bitOf st
+
+/-- The update `upd` of the aggregation loop computes `step`: in an environment where `mask`
+holds `acc` and `st` holds `st`, it evaluates to `step acc st`. -/
+def UpdEval (upd : Ir.Expr) (step : BitVec 32 → BitVec 32 → BitVec 32) : Prop :=
+  ∀ (env : Ir.Env) (acc st : BitVec 32) (mu : Bool), env.lookup "mask" = some (mu, acc) →
+    env.lookup "st" = some (false, st) → upd.eval env = some (step acc st)
 
 /-- One step of the minimum failing index, on a status word and an index, as the loop
 computes it. -/
 def minStep (m : BitVec 32) (p : BitVec 32 × BitVec 32) : BitVec 32 :=
   if (p.1 == BitVec.ofNat 32 0) = true then m else if p.2.ult m = true then p.2 else m
 
-/-- The aggregate after `c` iterations of the aggregation loop. -/
-def aggFold (v : Variant) (c : Nat) : BitVec 32 :=
-  ((List.range c).map fun j => stW N lim s (visit N v.order j)).foldl (aggStep v.agg) (BitVec.ofNat 32 0)
+/-- The aggregate after `c` iterations of the aggregation loop in the order `o` with the step
+`step`. -/
+def aggFold (o : Order) (step : BitVec 32 → BitVec 32 → BitVec 32) (c : Nat) : BitVec 32 :=
+  ((List.range c).map fun j => stW N lim s (visit N o j)).foldl step (BitVec.ofNat 32 0)
 
-/-- The minimum after `c` iterations of the aggregation loop. -/
-def minFold (v : Variant) (c : Nat) : BitVec 32 :=
-  ((List.range c).map fun j => (stW N lim s (visit N v.order j), BitVec.ofNat 32 (visit N v.order j))).foldl
-    minStep (BitVec.ofNat 32 (N - v.sentinelBelow))
+/-- The minimum after `c` iterations of the aggregation loop in the order `o`, from `m0`. -/
+def minFold (o : Order) (m0 c : Nat) : BitVec 32 :=
+  ((List.range c).map fun j => (stW N lim s (visit N o j), BitVec.ofNat 32 (visit N o j))).foldl
+    minStep (BitVec.ofNat 32 m0)
 
 theorem kExpr_eval (o : Order) (env : Ir.Env) (c : Nat) (hc : c < N) (hn : N < 2 ^ 32)
     (hj : env.lookup "j" = some (false, BitVec.ofNat 32 c)) :
@@ -249,44 +258,39 @@ theorem bitExpr_eval (env : Ir.Env) (st : BitVec 32) (h : env.lookup "st" = some
   simp only [bitExpr, Ir.Expr.eval, h, lit, Option.map_some', Option.bind_eq_bind,
     Option.some_bind, Option.pure_def, Ir.CmpOp.apply, bitOf]
 
-theorem aggExpr_eval (g : Agg) (env : Ir.Env) (acc st : BitVec 32) (mu : Bool)
-    (hm : env.lookup "mask" = some (mu, acc)) (h : env.lookup "st" = some (false, st)) :
-    (aggExpr g).eval env = some (aggStep g acc st) := by
-  cases g with
-  | union =>
-    simp only [aggExpr, Ir.Expr.eval, hm, bitExpr_eval env st h, Option.map_some',
-      Option.bind_eq_bind, Option.some_bind, Option.pure_def, aggStep]
-  | firstVisited =>
-    simp only [aggExpr, Ir.Expr.eval, hm, h, lit, Option.map_some', Option.bind_eq_bind,
-      Option.some_bind, Option.pure_def, Ir.CmpOp.apply, aggStep]
+theorem unionExpr_eval : UpdEval unionExpr unionStep := by
+  intro env acc st mu hm h
+  simp only [unionExpr, Ir.Expr.eval, hm, bitExpr_eval env st h, Option.map_some',
+    Option.bind_eq_bind, Option.some_bind, Option.pure_def, unionStep]
 
 /-- One iteration of the aggregation loop folds the status of the element it visits. -/
-theorem iter2 (v : Variant) (c : Nat) (hc : c < N) (hn : 4 * N + 2 < 2 ^ 32) :
-    Ir.iLoopIter Oob.trap "j" (aggBody N v.order v.agg) c
-      ([("m", true, minFold N lim s v c), ("mask", true, aggFold N lim s v c)], w1 N lim s N) =
-      some ([("m", true, minFold N lim s v (c + 1)), ("mask", true, aggFold N lim s v (c + 1))],
+theorem iter2 (o : Order) (upd : Ir.Expr) (step : BitVec 32 → BitVec 32 → BitVec 32)
+    (hupd : UpdEval upd step) (m0 c : Nat) (hc : c < N) (hn : 4 * N + 2 < 2 ^ 32) :
+    Ir.iLoopIter Oob.trap "j" (aggBody N o upd) c
+      ([("m", true, minFold N lim s o m0 c), ("mask", true, aggFold N lim s o step c)], w1 N lim s N) =
+      some ([("m", true, minFold N lim s o m0 (c + 1)), ("mask", true, aggFold N lim s o step (c + 1))],
         w1 N lim s N) := by
-  have hvk : visit N v.order c < N := by cases v.order <;> simp [visit] <;> omega
-  have hk := kExpr_eval N v.order
-    [("j", false, BitVec.ofNat 32 c), ("m", true, minFold N lim s v c),
-      ("mask", true, aggFold N lim s v c)] c hc (by omega) (by rfl)
-  have hidx : (BitVec.ofNat 32 (visit N v.order c) + BitVec.ofNat 32 (2 * N)).toNat =
-      visit N v.order c + 2 * N := toNat_ofNat_add (by omega)
+  have hvk : visit N o c < N := by cases o <;> simp [visit] <;> omega
+  have hk := kExpr_eval N o
+    [("j", false, BitVec.ofNat 32 c), ("m", true, minFold N lim s o m0 c),
+      ("mask", true, aggFold N lim s o step c)] c hc (by omega) (by rfl)
+  have hidx : (BitVec.ofNat 32 (visit N o c) + BitVec.ofNat 32 (2 * N)).toNat =
+      visit N o c + 2 * N := toNat_ofNat_add (by omega)
   have hld : Oob.trap.load (w1 N lim s N)
-      (BitVec.ofNat 32 (visit N v.order c) + BitVec.ofNat 32 (2 * N)) =
-      some (stW N lim s (visit N v.order c)) := by
+      (BitVec.ofNat 32 (visit N o c) + BitVec.ofNat 32 (2 * N)) =
+      some (stW N lim s (visit N o c)) := by
     rw [w1, load_map_range _ _ _ (by omega), hidx, if_pos (by omega),
-      show visit N v.order c + 2 * N - 2 * N = visit N v.order c by omega]
-  have ha := aggExpr_eval v.agg
-    [("st", false, stW N lim s (visit N v.order c)), ("k", true, BitVec.ofNat 32 (visit N v.order c)),
-      ("j", false, BitVec.ofNat 32 c), ("m", true, minFold N lim s v c),
-      ("mask", true, aggFold N lim s v c)] (aggFold N lim s v c) (stW N lim s (visit N v.order c)) true
+      show visit N o c + 2 * N - 2 * N = visit N o c by omega]
+  have ha := hupd
+    [("st", false, stW N lim s (visit N o c)), ("k", true, BitVec.ofNat 32 (visit N o c)),
+      ("j", false, BitVec.ofNat 32 c), ("m", true, minFold N lim s o m0 c),
+      ("mask", true, aggFold N lim s o step c)] (aggFold N lim s o step c) (stW N lim s (visit N o c)) true
     (by rfl) (by rfl)
-  have hagg : aggFold N lim s v (c + 1) = aggStep v.agg (aggFold N lim s v c) (stW N lim s (visit N v.order c)) := by
+  have hagg : aggFold N lim s o step (c + 1) = step (aggFold N lim s o step c) (stW N lim s (visit N o c)) := by
     simp only [aggFold, List.range_succ, List.map_append, List.foldl_append, List.map_cons,
       List.map_nil, List.foldl_cons, List.foldl_nil]
-  have hmin : minFold N lim s v (c + 1) = minStep (minFold N lim s v c)
-      (stW N lim s (visit N v.order c), BitVec.ofNat 32 (visit N v.order c)) := by
+  have hmin : minFold N lim s o m0 (c + 1) = minStep (minFold N lim s o m0 c)
+      (stW N lim s (visit N o c), BitVec.ofNat 32 (visit N o c)) := by
     simp only [minFold, List.range_succ, List.map_append, List.foldl_append, List.map_cons,
       List.map_nil, List.foldl_cons, List.foldl_nil]
   simp only [Ir.iLoopIter, aggBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hk, hld, ha,
@@ -307,40 +311,52 @@ theorem iter2 (v : Variant) (c : Nat) (hc : c < N) (hn : 4 * N + 2 < 2 ^ 32) :
     hagg, hmin, minStep]
 
 /-- The aggregation loop folds the status of every element it visits. -/
-theorem loop2 (v : Variant) (hn : 4 * N + 2 < 2 ^ 32) :
-    ∀ c, c ≤ N → forRange (Ir.iLoopIter Oob.trap "j" (aggBody N v.order v.agg)) c
-      ([("m", true, minFold N lim s v 0), ("mask", true, aggFold N lim s v 0)], w1 N lim s N) =
-      some ([("m", true, minFold N lim s v c), ("mask", true, aggFold N lim s v c)], w1 N lim s N)
+theorem loop2 (o : Order) (upd : Ir.Expr) (step : BitVec 32 → BitVec 32 → BitVec 32)
+    (hupd : UpdEval upd step) (m0 : Nat) (hn : 4 * N + 2 < 2 ^ 32) :
+    ∀ c, c ≤ N → forRange (Ir.iLoopIter Oob.trap "j" (aggBody N o upd)) c
+      ([("m", true, minFold N lim s o m0 0), ("mask", true, aggFold N lim s o step 0)], w1 N lim s N) =
+      some ([("m", true, minFold N lim s o m0 c), ("mask", true, aggFold N lim s o step c)], w1 N lim s N)
   | 0, _ => rfl
   | c + 1, hc => by
-    rw [forRange_succ, loop2 v hn c (by omega), Option.some_bind, iter2 N lim s v c (by omega) hn]
+    rw [forRange_succ, loop2 o upd step hupd m0 hn c (by omega), Option.some_bind,
+      iter2 N lim s o upd step hupd m0 c (by omega) hn]
 
 /-! ## The program -/
 
-/-- The words that a variant leaves: those of the first loop, then the aggregate and the
-minimum of the second. -/
-def result (v : Variant) : List (BitVec 32) :=
-  ((w1 N lim s N).set (4 * N) (aggFold N lim s v (N - v.skip))).set (4 * N + 1)
-    (minFold N lim s v (N - v.skip))
+/-- The words that the two loops leave when the aggregation loop visits `c` elements in the
+order `o`, folds them with `step` and starts the minimum at `m0`. -/
+def resultOf (o : Order) (step : BitVec 32 → BitVec 32 → BitVec 32) (m0 c : Nat) : List (BitVec 32) :=
+  ((w1 N lim s N).set (4 * N) (aggFold N lim s o step c)).set (4 * N + 1) (minFold N lim s o m0 c)
 
-/-- Every variant leaves `result` in every array of `4N + 2` words. -/
-theorem run_variant (v : Variant) (hn : 4 * N + 2 < 2 ^ 32) (hs : s.length = 4 * N + 2) :
-    (program N lim v).run s = some (result N lim s v) := by
+/-- The two loops leave `resultOf` in every array of `4N + 2` words, for every update of the
+aggregate that computes a step, every count `c ≤ N` and every start `m0` of the minimum. -/
+theorem run_loops (o : Order) (upd : Ir.Expr) (step : BitVec 32 → BitVec 32 → BitVec 32)
+    (hupd : UpdEval upd step) (m0 c : Nat) (hc : c ≤ N) (hn : 4 * N + 2 < 2 ^ 32)
+    (hs : s.length = 4 * N + 2) :
+    ({ len := 4 * N + 2
+       body :=
+        [.loop "i" N (elemBody N lim),
+         .stmt (.decl "mask" (lit 0)),
+         .stmt (.decl "m" (lit m0)),
+         .loop "j" c (aggBody N o upd),
+         .store (lit (4 * N)) (.var "mask"),
+         .store (lit (4 * N + 1)) (.var "m")] } : Ir.IndexedProgram).run s =
+      some (resultOf N lim s o step m0 c) := by
   have i4 : (BitVec.ofNat 32 (4 * N)).toNat = 4 * N := toNat_ofNat_lt (by omega)
   have i5 : (BitVec.ofNat 32 (4 * N + 1)).toNat = 4 * N + 1 := toNat_ofNat_lt (by omega)
   have l1 := loop1 N lim s hn N (Nat.le_refl N)
   rw [w1_zero N lim s hs] at l1
-  have l2 := loop2 N lim s v hn (N - v.skip) (by omega)
-  have e0 : minFold N lim s v 0 = BitVec.ofNat 32 (N - v.sentinelBelow) := rfl
-  have a0 : aggFold N lim s v 0 = BitVec.ofNat 32 0 := rfl
+  have l2 := loop2 N lim s o upd step hupd m0 hn c hc
+  have e0 : minFold N lim s o m0 0 = BitVec.ofNat 32 m0 := rfl
+  have a0 : aggFold N lim s o step 0 = BitVec.ofNat 32 0 := rfl
   rw [e0, a0] at l2
-  have s4 : Oob.trap.store (w1 N lim s N) (BitVec.ofNat 32 (4 * N)) (aggFold N lim s v (N - v.skip)) =
-      some ((w1 N lim s N).set (4 * N) (aggFold N lim s v (N - v.skip))) := by
+  have s4 : Oob.trap.store (w1 N lim s N) (BitVec.ofNat 32 (4 * N)) (aggFold N lim s o step c) =
+      some ((w1 N lim s N).set (4 * N) (aggFold N lim s o step c)) := by
     rw [Oob.store_eq _ (by rw [length_w1, i4]; omega), i4]
-  have s5 : Oob.trap.store ((w1 N lim s N).set (4 * N) (aggFold N lim s v (N - v.skip)))
-      (BitVec.ofNat 32 (4 * N + 1)) (minFold N lim s v (N - v.skip)) = some (result N lim s v) := by
+  have s5 : Oob.trap.store ((w1 N lim s N).set (4 * N) (aggFold N lim s o step c))
+      (BitVec.ofNat 32 (4 * N + 1)) (minFold N lim s o m0 c) = some (resultOf N lim s o step m0 c) := by
     rw [Oob.store_eq _ (by rw [List.length_set, length_w1, i5]; omega), i5]; rfl
-  simp only [Ir.IndexedProgram.run, Ir.IndexedProgram.runWith, program, if_pos hs]
+  simp only [Ir.IndexedProgram.run, Ir.IndexedProgram.runWith, if_pos hs]
   simp only [Ir.execIStmts, Ir.IStmt.exec_loop, l1, Option.bind_eq_bind, Option.some_bind]
   simp only [Ir.IStmt.exec, Ir.Stmt.exec, Ir.Expr.eval, lit, Option.map_some', Option.bind_eq_bind,
     Option.some_bind, Option.pure_def]
@@ -348,6 +364,11 @@ theorem run_variant (v : Variant) (hn : 4 * N + 2 < 2 ^ 32) (hs : s.length = 4 *
   simp only [Option.some_bind, Ir.execIStmts, Ir.IStmt.exec, Ir.Expr.eval, Ir.Env.lookup, lit,
     Option.map_some', Option.bind_eq_bind, Option.some_bind, Option.pure_def, if_true, if_false,
     show ("m" = "mask") = False by decide, s4, s5, Option.map_some]
+
+/-- The program leaves `resultOf` with the union, the sentinel `N` and every element. -/
+theorem run_program (o : Order) (hn : 4 * N + 2 < 2 ^ 32) (hs : s.length = 4 * N + 2) :
+    (program N lim o).run s = some (resultOf N lim s o unionStep N N) :=
+  run_loops N lim s o unionExpr unionStep unionExpr_eval N N (Nat.le_refl N) hn hs
 
 /-! ## The words of the batch program are those of the reference -/
 
@@ -377,24 +398,24 @@ theorem map_range_reverse {β : Type} (f : Nat → β) :
   simp only [List.length_map, List.length_range] at h1
   simp [List.getElem_reverse]
 
-theorem aggFold_union (v : Variant) (hv : v.agg = .union) (c : Nat) :
-    aggFold N lim s v c =
-      ((List.range c).map fun j => bitOf (stW N lim s (visit N v.order j))).foldl unionOp 0#32 := by
-  rw [aggFold, hv]
+theorem aggFold_union (o : Order) (c : Nat) :
+    aggFold N lim s o unionStep c =
+      ((List.range c).map fun j => bitOf (stW N lim s (visit N o j))).foldl unionOp 0#32 := by
+  rw [aggFold]
   simp only [List.foldl_map]
   rfl
 
-/-- The bit mask of the batch program (forward or reverse) is `failureSet` of the reference. -/
-theorem aggFold_eq_failureSet (v : Variant) (hv : v.agg = .union) :
-    aggFold N lim s v N = failureSet (w := 32) names (reference (elem lim) (pairs N s)) := by
+/-- The bit mask of the program (forward or reverse) is `failureSet` of the reference. -/
+theorem aggFold_eq_failureSet (o : Order) :
+    aggFold N lim s o unionStep N = failureSet (w := 32) names (reference (elem lim) (pairs N s)) := by
   have hf : (List.range N).map (fun j => bitOf (stW N lim s j)) =
       (reference (elem lim) (pairs N s)).map (idBit names) := by
     simp only [reference, pairs, List.map_map]
     apply List.map_congr_left
     intro j _
     simp only [Function.comp_apply, stW, bitOf_statusOf]
-  rw [aggFold_union N lim s v hv, failureSet, ← hf]
-  cases v.order with
+  rw [aggFold_union N lim s o, failureSet, ← hf]
+  cases o with
   | forward => rfl
   | reverse =>
     simp only [visit]
@@ -443,25 +464,24 @@ theorem zipIdx_map_range {β : Type} (g : Nat → β) (h : β × Nat → Nat) :
   intro j h1 h2
   simp [List.getElem_zipIdx]
 
-/-- The sentinel word of the batch program (forward or reverse) is `minSentinel N` of the
-reference. -/
-theorem minFold_eq_minSentinel (v : Variant) (hb : v.sentinelBelow = 0) (hn : N < 2 ^ 32) :
-    minFold N lim s v N =
+/-- The sentinel word of the program (forward or reverse) is `minSentinel N` of the reference. -/
+theorem minFold_eq_minSentinel (o : Order) (hn : N < 2 ^ 32) :
+    minFold N lim s o N N =
       BitVec.ofNat 32 (minSentinel N (reference (elem lim) (pairs N s))) := by
-  have hl : ∀ j ∈ (List.range N).map (visit N v.order), j < N := by
+  have hl : ∀ j ∈ (List.range N).map (visit N o), j < N := by
     intro j hj
     obtain ⟨k, hk, rfl⟩ := List.mem_map.1 hj
     have := List.mem_range.1 hk
-    cases v.order <;> simp [visit] <;> omega
+    cases o <;> simp [visit] <;> omega
   have key := minFold_list N lim s hn _ hl N (Nat.le_refl N)
   rw [List.map_map] at key
-  rw [minFold, hb, Nat.sub_zero]
+  rw [minFold]
   refine Eq.trans key ?_
   congr 1
   rw [minSentinel, reference, pairs]
   simp only [List.map_map]
   rw [zipIdx_map_range]
-  cases v.order with
+  cases o with
   | forward => rfl
   | reverse =>
     simp only [visit, Function.comp_def]
@@ -469,13 +489,11 @@ theorem minFold_eq_minSentinel (v : Variant) (hb : v.sentinelBelow = 0) (hn : N 
       if isErr (elem lim (cell s j, cell s (N + j))) then j else N)]
     exact foldl_perm Nat.min (List.reverse_perm _) _
 
-/-- The words of a variant with the union and the sentinel `N` that visits every element, in
-either order, are `expected`. -/
-theorem result_eq_expected (v : Variant) (hv : v.agg = .union) (hk : v.skip = 0)
-    (hb : v.sentinelBelow = 0) (hn : 4 * N + 2 < 2 ^ 32) :
-    result N lim s v = expected N lim s := by
-  rw [result, hk, Nat.sub_zero, aggFold_eq_failureSet N lim s v hv,
-    minFold_eq_minSentinel N lim s v hb (by omega), w1, set_map_range, set_map_range, expected]
+/-- The words of the program, in either order, are `expected`. -/
+theorem result_eq_expected (o : Order) (hn : 4 * N + 2 < 2 ^ 32) :
+    resultOf N lim s o unionStep N N = expected N lim s := by
+  rw [resultOf, aggFold_eq_failureSet N lim s o, minFold_eq_minSentinel N lim s o (by omega), w1,
+    set_map_range, set_map_range, expected]
   apply List.map_congr_left
   intro j hj
   have hj := List.mem_range.1 hj
@@ -493,16 +511,21 @@ theorem result_eq_expected (v : Variant) (hv : v.agg = .union) (hk : v.skip = 0)
         · rw [if_neg (by omega), if_neg h2]
           rw [if_pos (by omega), if_pos (by omega), getD_reference N lim s _ (by omega), valW]
 
+/-- The program, in either order, leaves `expected` in every array of `4N + 2` words. -/
+theorem run_expected (o : Order) (hn : 4 * N + 2 < 2 ^ 32) (hs : s.length = 4 * N + 2) :
+    (program N lim o).run s = some (expected N lim s) := by
+  rw [run_program N lim s o hn hs, result_eq_expected N lim s o hn]
+
 /-- The batch program leaves `expected` in every array of `4N + 2` words. -/
 theorem run_batch (hn : 4 * N + 2 < 2 ^ 32) (hs : s.length = 4 * N + 2) :
-    (program N lim batch).run s = some (expected N lim s) := by
-  rw [run_variant N lim s batch hn hs, result_eq_expected N lim s batch rfl rfl rfl hn]
+    (program N lim).run s = some (expected N lim s) :=
+  run_expected N lim s .forward hn hs
 
 /-- The program whose aggregation loop visits the elements in reverse order leaves the same
 words. -/
 theorem run_batchReverse (hn : 4 * N + 2 < 2 ^ 32) (hs : s.length = 4 * N + 2) :
-    (program N lim batchReverse).run s = some (expected N lim s) := by
-  rw [run_variant N lim s batchReverse hn hs, result_eq_expected N lim s batchReverse rfl rfl rfl hn]
+    (program N lim .reverse).run s = some (expected N lim s) :=
+  run_expected N lim s .reverse hn hs
 
 /-! ## The observation and the aggregates of the first phase -/
 
@@ -533,26 +556,30 @@ theorem readCells_expected : readCells N (expected N lim s) = reference (elem li
 schedule that covers the batch (`observe_run`). -/
 theorem run_observe (hn : 4 * N + 2 < 2 ^ 32) (hs : s.length = 4 * N + 2) (σ : List Nat)
     (hσ : Covers (pairs N s) σ) :
-    ∃ out, (program N lim batch).run s = some out ∧
+    ∃ out, (program N lim).run s = some out ∧
       (readCells N out).map some = observe (BatchFailures.run (elem lim) (pairs N s) σ) N := by
   refine ⟨_, run_batch N lim s hn hs, ?_⟩
   have := observe_run (elem lim) (pairs N s) σ hσ
   rw [show (pairs N s).length = N by simp [pairs]] at this
   rw [this, readCells_expected]
 
-/-- H8: bit `i` of the mask word is set exactly when some element of the reference failed with
-the identity at position `i` (`failureSet_bit`). -/
-theorem run_mask_bit (n : String) (i : Nat) (hp : pos names n = some i) (hi : i < 32) :
-    (cell (expected N lim s) (4 * N)).getLsbD i = (reference (elem lim) (pairs N s)).any (hasName n) := by
+/-- H8: in the words that the batch program leaves, bit `i` of word `4N` is set exactly when
+some element of the reference failed with the identity at position `i` (`failureSet_bit`). -/
+theorem run_mask_bit (hn : 4 * N + 2 < 2 ^ 32) (hs : s.length = 4 * N + 2) (n : String) (i : Nat)
+    (hp : pos names n = some i) (hi : i < 32) :
+    ∃ out, (program N lim).run s = some out ∧
+      (cell out (4 * N)).getLsbD i = (reference (elem lim) (pairs N s)).any (hasName n) := by
+  refine ⟨_, run_batch N lim s hn hs, ?_⟩
   rw [expected, cell_map_range _ _ _ (by omega), if_neg (by omega), if_neg (by omega),
     if_neg (by omega), if_pos rfl]
   exact failureSet_bit names _ n i hp hi
 
-/-- H8: the sentinel word decodes to the minimum failing index of the reference
-(`minSentinel_decode`). -/
-theorem run_sentinel_decode (hn : N < 2 ^ 32) :
-    decode N (cell (expected N lim s) (4 * N + 1)).toNat =
-      minFailingIndex (reference (elem lim) (pairs N s)) := by
+/-- H8: in the words that the batch program leaves, word `4N + 1` decodes to the minimum
+failing index of the reference (`minSentinel_decode`). -/
+theorem run_sentinel_decode (hn : 4 * N + 2 < 2 ^ 32) (hs : s.length = 4 * N + 2) :
+    ∃ out, (program N lim).run s = some out ∧
+      decode N (cell out (4 * N + 1)).toNat = minFailingIndex (reference (elem lim) (pairs N s)) := by
+  refine ⟨_, run_batch N lim s hn hs, ?_⟩
   have hl : (reference (elem lim) (pairs N s)).length = N := by simp [reference, pairs]
   have hle : minSentinel N (reference (elem lim) (pairs N s)) ≤ N := foldl_natMin_le _ _
   rw [expected, cell_map_range _ _ _ (by omega), if_neg (by omega), if_neg (by omega),
@@ -563,39 +590,33 @@ theorem run_sentinel_decode (hn : N < 2 ^ 32) :
 
 /-! ## The Rust and WGSL functions -/
 
-/-- H9: whenever the checked Rust lowering succeeds, the Rust function leaves the words of the
-IR program, for every variant. -/
-theorem rust_run (name : String) (v : Variant) (f : Rust.IndexedFnDef)
-    (hf : (program N lim v).toRust? name stateName = .ok f) (hn : 4 * N + 2 < 2 ^ 32)
-    (hs : s.length = 4 * N + 2) : f.run s = some (result N lim s v) := by
-  rw [Ir.IndexedProgram.toRust?_run name stateName _ f hf, run_variant N lim s v hn hs]
+/-- H9: whenever the checked Rust lowering succeeds, the Rust function of the program, in
+either order, leaves `expected`. -/
+theorem rust_run (name : String) (ord : Order) (f : Rust.IndexedFnDef)
+    (hf : (program N lim ord).toRust? name stateName = .ok f) (hn : 4 * N + 2 < 2 ^ 32)
+    (hs : s.length = 4 * N + 2) : f.run s = some (expected N lim s) := by
+  rw [Ir.IndexedProgram.toRust?_run name stateName _ f hf, run_expected N lim s ord hn hs]
 
 /-- H9: the same for the WGSL function, for every outcome `o` of an out-of-bounds access. -/
-theorem wgsl_run (name : String) (v : Variant) (f : Wgsl.IndexedFnDef)
-    (hf : (program N lim v).toWgsl? name stateName = .ok f) (o : Oob) (hn : 4 * N + 2 < 2 ^ 32)
-    (hs : s.length = 4 * N + 2) : f.run o s = some (result N lim s v) := by
-  rw [Ir.IndexedProgram.toWgsl?_run name stateName _ f hf o, run_variant N lim s v hn hs]
+theorem wgsl_run (name : String) (ord : Order) (f : Wgsl.IndexedFnDef)
+    (hf : (program N lim ord).toWgsl? name stateName = .ok f) (o : Oob) (hn : 4 * N + 2 < 2 ^ 32)
+    (hs : s.length = 4 * N + 2) : f.run o s = some (expected N lim s) := by
+  rw [Ir.IndexedProgram.toWgsl?_run name stateName _ f hf o, run_expected N lim s ord hn hs]
 
-/-- H9: the Rust and WGSL functions of the batch program, forward or reverse, leave `expected`. -/
-theorem lowered_batch (name : String) (v : Variant) (hv : v = batch ∨ v = batchReverse)
+/-- H9: the Rust and WGSL functions of the program, forward or reverse, leave `expected`. -/
+theorem lowered_batch (name : String) (ord : Order)
     (fr : Rust.IndexedFnDef) (fw : Wgsl.IndexedFnDef)
-    (hr : (program N lim v).toRust? name stateName = .ok fr)
-    (hw : (program N lim v).toWgsl? name stateName = .ok fw) (o : Oob)
+    (hr : (program N lim ord).toRust? name stateName = .ok fr)
+    (hw : (program N lim ord).toWgsl? name stateName = .ok fw) (o : Oob)
     (hn : 4 * N + 2 < 2 ^ 32) (hs : s.length = 4 * N + 2) :
-    fr.run s = some (expected N lim s) ∧ fw.run o s = some (expected N lim s) := by
-  have he : result N lim s v = expected N lim s := by
-    rcases hv with rfl | rfl
-    · exact result_eq_expected N lim s batch rfl rfl rfl hn
-    · exact result_eq_expected N lim s batchReverse rfl rfl rfl hn
-  rw [rust_run N lim s name v fr hr hn hs, wgsl_run N lim s name v fw hw o hn hs, he]
-  exact ⟨rfl, rfl⟩
+    fr.run s = some (expected N lim s) ∧ fw.run o s = some (expected N lim s) :=
+  ⟨rust_run N lim s name ord fr hr hn hs, wgsl_run N lim s name ord fw hw o hn hs⟩
 
 end Proof
 
-/-- The checked lowerings succeed for every variant with `N = 8` and the bound `1000`. -/
+/-- The checked lowerings succeed for both orders with `N = 8` and the bound `1000`. -/
 theorem lowerings_ok :
     variants.all (fun p => (program defaultN defaultLim p.2).stateChecked stateName) = true := by
   decide
-
 
 end BatchFailures.Layout

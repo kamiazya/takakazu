@@ -10,7 +10,7 @@
 # BatchFailures/Controls.lean, which are theorems; no native_decide; and the axioms of the
 # theorems (none may trust Lean.ofReduceBool). The second phase (PREREGISTRATION.md, addendum
 # B): the generated Rust (rustc) and WGSL (naga, validation only); the reference vectors against
-# check_vectors.py; driver.rs, written here, on the Rust of the batch program and of the
+# check_vectors.py, with its negative controls; driver.rs, written here, on the Rust of the batch program and of the
 # controls (verdicts pass and fail); and the tested claims of the manifest, with a teeth check.
 #
 # Usage: bash experiments/batch-failures/check.sh
@@ -107,7 +107,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 138 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 145 <<<"$axioms"
 
 step "code generation (rust, wgsl, vectors, manifest)"
 gen=out/gen
@@ -131,6 +131,38 @@ step "Lean reference vectors against the Python implementation"
 python3 -I check_vectors.py "$gen/vectors.txt" | tee "$gen/check_vectors.log"
 python3 "$tc" grab "$rec" check_vectors.count "$gen/check_vectors.log" \
   '^Lean reference vectors equal to the Python implementation: ([0-9]+)$'
+for k in 0 1 2 3; do
+  python3 "$tc" grab "$rec" "check_vectors.mask$k" "$gen/check_vectors.log" \
+    "^batches with the mask word $k: ([0-9]+)\$"
+done
+
+step "check_vectors.py, negative controls: one changed expected word fails; no vectors fails"
+# On the first batch whose mask word is 1 (overflow only), each of the expected words 16 (first
+# operand), 24 (second operand), 32 and 33 (status), 40 (value), 48 (mask) and 49 (sentinel) of
+# the line with its lowest bit flipped, and the mask word set to 3 (a limit failure reported
+# that did not occur), must each make check_vectors.py fail; so must a file with no batch.
+python3 - "$gen/vectors.txt" "$gen" <<'PY'
+import sys
+lines = open(sys.argv[1]).read().splitlines()
+no = next(k for k in range(1, len(lines)) if lines[k].split()[48] == "1")
+for name, pos, value in [("16", 16, None), ("24", 24, None), ("32", 32, None), ("33", 33, None),
+                         ("40", 40, None), ("48", 48, None), ("49", 49, None), ("mask3", 48, 3)]:
+    words = lines[no].split()
+    words[pos] = str(int(words[pos]) ^ 1 if value is None else value)
+    out = lines[:no] + [" ".join(words)] + lines[no + 1:]
+    open(f"{sys.argv[2]}/vectors-cv-{name}.txt", "w").write("\n".join(out) + "\n")
+PY
+head -1 "$gen/vectors.txt" > "$gen/vectors-cv-empty.txt"
+for name in 16 24 32 33 40 48 49 mask3 empty; do
+  rc=0
+  python3 -I check_vectors.py "$gen/vectors-cv-$name.txt" > "$gen/check_vectors-$name.log" 2>&1 || rc=$?
+  if [ "$rc" -ne 1 ]; then
+    cat "$gen/check_vectors-$name.log"
+    echo "check_vectors.py accepted the changed vectors $name (exit code $rc)" >&2
+    exit 1
+  fi
+  echo "check_vectors.py refuses the changed vectors $name: $(head -1 "$gen/check_vectors-$name.log")"
+done
 
 step "driver.rs on the emitted Rust: the batch program passes, the controls fail"
 rustc --edition=2021 -Dwarnings -O driver.rs --extern batch_failures="$gen/libbatch_failures.rlib" \

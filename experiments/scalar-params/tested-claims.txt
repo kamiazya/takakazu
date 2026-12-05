@@ -8,7 +8,8 @@ wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate 
 reference_matches_python	has the bits of the Python implementation (NaN compared as NaN) on {check_vectors.py.count} vectors
 reference_matches_python	{check_vectors.py.sets} sets of parameter values, {check_vectors.py.nonfinite} of them with a non-finite coefficient
 cpu_matches_reference	with rustc {rustc} on {host}
-cpu_matches_reference	of the IR program on the {vectors_cpu.rs.count} vectors
+cpu_matches_reference	agrees with the IR program on the {vectors_cpu.rs.count} vectors under bit equality up to NaN
+cpu_matches_reference	of the {vectors_cpu.rs.agree.reference vectors.compared} values compared, {vectors_cpu.rs.agree.reference vectors.nan} were NaN on both sides, {vectors_cpu.rs.agree.reference vectors.nan_differ} of them with different bits
 negative_controls	with rustc {rustc} on {host}
 negative_controls	differs on {mutant.swap} of the 192 vectors in Rust, compiled and run, and on {wgsl_mutant.swap} in the Lean semantics
 negative_controls	on {mutant.as_element} in Rust and {wgsl_mutant.as_element} in WGSL
@@ -22,4 +23,5 @@ gpu_values	Of the {gpu.scalar-params.agree.total.compared} values of all pairs, 
 gpu_values	swap differs on {gpu.mutant.swap.total.mismatched} and as_element on {gpu.mutant.as_element.total.mismatched} compared values
 u32_parameter_compiled	with rustc {rustc} on {host}
 u32_parameter_compiled	on {check_gather.py.count} vectors ({check_gather.py.ks} values of k
-u32_parameter_compiled	the compiled Rust has their bits on {gather_cpu.rs.count} of
+u32_parameter_compiled	the compiled Rust agrees with them on {gather_cpu.rs.count} of {gather_cpu.rs.count} under bit equality up to NaN
+u32_parameter_compiled	of the {gather_cpu.rs.agree.gather vectors.compared} values compared, {gather_cpu.rs.agree.gather vectors.nan} were NaN on both sides, {gather_cpu.rs.agree.gather vectors.nan_differ} of them with different bits, so this is plain bit equality

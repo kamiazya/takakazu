@@ -61,7 +61,7 @@ What is not proven:
 
 - **That a GPU runs a dispatch as `Kernel.dispatch` says** (claim `invocations_modelled_sequential`, assumed). WGSL runs the invocations concurrently. The model is that the result is that of running them one after the other, each to its end, in some order; the theorem holds for every order. For the accepted programs the check rules out a data race (every invocation writes only its own cell of the stored arrays and reads them only there, and the own cells differ), so the assumption is the WGSL memory model's promise for race-free accesses, which is not formalised here. `fold_frames` also gives the form that a concurrent run would have (each own cell gets the value that its invocation computes from the initial arrays), but it is stated about sequential runs. The host is assumed to bind each array to its own buffer of exactly `len` values (WebGPU rejects a dispatch whose writable storage bindings alias) and to dispatch workgroups that cover the grid (the hypothesis `hids` of the theorem; ids past the grid are allowed).
 - That both forms, and every invocation, compute with the same binary32 interface `ops`. A compiler that contracts a product and a sum into a fused multiply-add in one shader and not in another computes with a different interface, which the model cannot express.
-- That `Kernel.invoke` is WGSL's semantics of the printed subset and that `Kernel.print` prints the kernel (claims `wgsl_semantics_faithful`, `wgsl_printer_faithful`, assumed). `check.sh` validates the printed text with naga and checks that it holds the bounds check.
+- That `Kernel.invoke` is WGSL's semantics of the printed subset and that `Kernel.print` prints the kernel (claims `wgsl_semantics_faithful`, `wgsl_printer_faithful`, assumed). WGSL fixes no bit pattern of a NaN result, so the assumption takes a NaN result as any NaN, with sign and payload unspecified (`Evidentc/Target/Binary32.lean`, section NaN results). `check.sh` validates the printed text with naga and checks that it holds the bounds check.
 - Which binary32 interface a WGSL implementation provides (WGSL's `f32` `+`, `-`, `*` may round up or down and flush subnormals); the claim `gpu_values` records what lavapipe computed.
 
 ## Claims
@@ -87,6 +87,89 @@ Claims of status `tested` hold for the shipped parameters; `generate --n N manif
 
 `run-storage.sh` prints the time of one step of each form (`STEPS` dispatches in one submission, after a warm-up, wall time divided by `STEPS`). It does not record it, since it varies between runs. Three runs on 2026-12-05 on lavapipe (llvmpipe, x86_64 host), with 20, 50 and 20 steps: 8 × 8, 0.09 to 0.13 ms per step for either form; 64 × 64, 0.10 to 0.29 ms per step for the per-cell kernel and 0.42 to 0.45 ms for the loop form. These are a few observations on a CPU driver, with a spread between runs as large as the difference at 8 × 8; they say nothing about GPU hardware.
 
+## Scalar parameters in a uniform binding
+
+Pre-registered in [PREREGISTRATION.md](PREREGISTRATION.md) before any definition, proof or code of it. The per-cell lowering above takes programs without parameters. `StorageLowering/Uniform.lean` adds `f32` and `u32` scalar parameters, read by the entry point from one `var<uniform>` binding. `toUKernel?` prints the struct and the binding, then one `let` per parameter after the counters; the body is printed as before. For the wave step with its coefficients `a`, `b`, `d` as parameters (`lake exe generate uniform-kernel`, comments left out, body as in the kernel above):
+
+```wgsl
+struct Params {
+    a: f32,
+    b: f32,
+    d: f32,
+}
+
+@group(0) @binding(0) var<storage, read> cur: array<f32, 64>;
+@group(0) @binding(1) var<storage, read_write> prev: array<f32, 64>;
+@group(0) @binding(2) var<uniform> params: Params;
+
+@compute @workgroup_size(8, 8, 1)
+fn wave_step(@builtin(global_invocation_id) gid: vec3<u32>) {
+    if (gid.x >= 6u) || (gid.y >= 6u) || (gid.z >= 1u) {
+        return;
+    }
+    let j = gid.y;
+    let i = gid.x;
+    let a = params.a;
+    let b = params.b;
+    let d = params.d;
+    ...
+    prev[((j + 1u) * 8u) + (i + 1u)] = (((a) * (((west) + (east)) + ((north) + (south)))) + ((b) * (centre))) - ((d) * (old));
+}
+```
+
+**Model.** `UProgram` is a program with parameters: a list of names with type `u32` or `f32`, and an `F32IndexedProgram`. Its body reads a parameter like a loaded value or a counter. `UProgram.runWith` binds the parameters once with `Evidentc.Ir.bindParams` and runs the body. This is the definition of `ScalarParams.ParamProgram.runWith` in [scalar-params](../scalar-params/README.md), written again because an experiment that requires another one leaves the dependency closure of `evidentc-core`. That the two are the same is stated (claim `uniform_same_as_scalar_params`, assumed), not proven. `UKernel.dispatch` binds the struct's members to the arguments once, with `Evidentc.Wgsl.bindParams`, before any invocation. It then runs the invocations as `Kernel.dispatch` does, each with its counters bound above the members.
+
+**Check.** `uPerCellChecked` is `perCellChecked` with `F32IndexedProgram.checked` replaced by the check of a program with parameters. That check is scalar-params' `ParamProgram.checked` without its rule that every parameter is read: an unread `let` is not an error in WGSL. It also requires at least one parameter (WGSL has no empty struct) and refuses the names `params` and `Params`. The own cells of the grid are computed without parameter values, so an own index that reads a parameter is refused. An index of an array that the body does not store may read a `u32` parameter through the clamp of the IR's check, as the gather's `src[min(k, 7) + i]` does.
+
+**Theorems.** `toUKernel?_dispatch` (`StorageLowering/UniformTheorem.lean`) says the following. Whenever `toUKernel? name p = .ok k`, for every binary32 interface, every behavior of an access out of range, all parameter values `args`, all arrays of the program's shape and every list of ids whose ids in the grid are a permutation of the grid, `k.dispatch ops o args arrs ids = p.runWith ops OobOf.trap args arrs`. The proof is the one of `toKernel?_dispatch`, from the environments that bind the parameters instead of empty ones. The lemmas it uses hold from every environment. `eval_append` shows that the own cell, computed by the check without the parameters, has the same value with them bound below the counters. The applications are `Wave.uWave_runWith` with `Wave.default_uWave_runWith` (the wave step) and `Wave.Gather.kernel_runWith` (the gather of scalar-params, `dst[i] = (src[min(k, 7) + i] * s) + f32(k)` with `s: f32` and `k: u32`, one invocation per `i`, on one workgroup of 64). `Axioms.lean` now lists 35 theorems. The 16 new ones depend on `propext`, `Classical.choice` and `Quot.sound` at most, and none on `Lean.ofReduceBool`.
+
+**Layout (assumed, claim `uniform_layout_faithful`).** The host writes parameter `i`, the bits of its value, as a 32-bit little-endian word at byte offset `4 i`. This is the offset of the `i`-th member of a struct whose members are all `f32` or `u32` (alignment and size 4) under WGSL's memory layout. The section numbers of the specification were not checked for this README. naga validates the printed modules (claim `uniform_kernel_validates`), which does not check the offsets the host uses. Whether the buffer must be padded to a multiple of 16 bytes is not established. The hand-written entry of `experiments/gpu-conformance/src/bin/scalar_params.rs` pads three members to 16 bytes.
+
+| Claim | Status | Evidence |
+|---|---|---|
+| `uniform_per_cell_matches_program` | proven | `toUKernel?_dispatch`, with `toUKernel_valid`, `eval_append` |
+| `uniform_wave_and_gather` | proven | `Wave.uWave_runWith`, `Wave.default_uWave_runWith`, `Wave.default_uWave_lowers`, `Wave.Gather.kernel_runWith`, `Wave.Gather.lowers` (`decide`) |
+| `uniform_check_refuses` | proven | `Wave.ownReadsParam_refused`: the gather with its own cell at `i + min(k, 7)`, refused for the cells of the grid only. `Wave.paramNamedUniform_refused`: a parameter named `params`. Both by `decide`. `Wave.u32AsF32_none`: the gather kernel with `k: f32` has no value in the model |
+| `uniform_same_as_scalar_params`, `uniform_layout_faithful` | assumed | see above |
+| `uniform_kernel_validates` | tested | naga-cli 30.0.2 validates the wave kernel for sides 8, 3, 4, 5, 13 and 64, the gather kernel, and the mutants `swap-fields` (the struct lists `b` before `a`) and `same-field` (`let b = params.a;`), which naga does not catch. It rejects `u32-as-f32` (the gather with `k: f32`: an `f32` operand of the `select` of the index) |
+| `uniform_lean_kernel_matches_program` | tested | `generate uniform-compare`: the kernels in Lean equal the programs bit for bit on 1248 wave vectors (6 sets of coefficients, 3 with a non-finite coefficient, `a = +∞`, `b` a quiet NaN, `d = -∞`, each on the 208 pairs of `generate vectors`) and 35 gather vectors (7 values of `k` from 0 to 2^32 - 1, 5 sources each) |
+| `uniform_reference_matches_python` | tested | `uniform_reference.py`, written from PREREGISTRATION.md: the results of the programs equal it on all 1283 vectors, NaN compared as NaN. A copy with one result changed fails |
+| `uniform_negative_controls` | tested | in the model, `swap-fields` differs on 822 of 1248 wave vectors, `same-field` on 1030. Both differ on at least 206 of the 208 of every set whose coefficients are all finite. `u32-as-f32` has no value on 35 of 35 gather vectors |
+| `uniform_gpu_values` | unknown | not run (below) |
+
+**Pre-registration.**
+- H1: held (`toUKernel?_dispatch`).
+- H3: held.
+- H4: held.
+- H5: held.
+- H2 (no change elsewhere): held for this experiment.
+  - Of the 67 files that `check.sh` wrote before the addition, 65 are byte-identical after it when both runs use the same directory (compiled Rust libraries record their path, so a run in another directory differs in those too).
+  - The two that differ are the manifest and the record. The manifest keeps its first 13 claims unchanged and gains the 10 above. The record gains new keys only.
+  - The other experiments read no changed file, so their outputs were not regenerated. Only this directory and `governance/units.json` change. `experiments/gpu-conformance` reads the unchanged `out/default` files of this experiment.
+  - The experiments that require mathlib were neither built nor compared.
+- H6 (GPU): unknown.
+- Acceptance (section 5 of the pre-registration) is **not met as written**: it requires every control to be caught as written, and the value controls are not caught on every set (below). Counted over all sets, every mutant is caught; on some sets, the value controls `swap-fields` and `same-field` are not.
+- The prediction that `swap-fields` and `same-field` differ "on at least one wave vector of every set" is **refuted** for some sets:
+  - `swap-fields` differs on 0 of 208 vectors with `b` a NaN, and on 0 with `d = -∞`.
+  - `same-field` differs on 0 with `d = -∞`.
+  - With `d = -∞` every interior result is an infinity or a NaN whatever `a` and `b` are.
+  - With `b` a NaN, exchanging `a` and `b` gives a NaN either way.
+  - The sets were kept as registered. `generate uniform-compare` requires a difference on every set whose coefficients are all finite and prints the count of each set. That rule was chosen after the pre-registration: it is a regression check, not the acceptance criterion.
+
+**Not done.**
+- No run on a GPU: the environment of this work has no Vulkan driver. The condition of the issue on scalar parameters (kamiazya/takakazu#357) "checked on a CPU and on lavapipe for several parameter values, including one where a coefficient is a non-finite `f32`" is met for the uniform binding on the CPU side in the Lean model and against Python only, not on lavapipe.
+- No Rust: the Rust side of parameters is function parameters, in scalar-params.
+- No loop form with a uniform binding.
+- No parameter as a loop count.
+- Nothing moved into `Evidentc/`.
+
+A run on lavapipe would take these steps. It is not written as a script yet:
+1. Run `check.sh`, which writes `out/uniform/wave_kernel.wgsl`, `gather_kernel.wgsl` and the vector files.
+2. Create a uniform buffer of the parameter words in the order of the struct, padded with zero words to 16 bytes. Bind it at `@group(0) @binding(2)`, with `cur`/`src` and `prev`/`dst` as storage buffers at bindings 0 and 1.
+3. Dispatch one workgroup per entry point (the `8 × 8` and the `64` workgroup size).
+4. Compare `prev`/`dst` with the last field of each vector under bit equality up to NaN (`scripts/f32_results.rs`). Compare only the vectors whose coefficients, inputs and results are zero or normal finite values (WGSL § 15.7.2). Run and report the others, including the three sets with a non-finite coefficient.
+5. Run the mutants `swap-fields` and `same-field` the same way, to see them caught on the GPU.
+
 ## Running
 
 ```sh
@@ -94,10 +177,10 @@ bash experiments/storage-lowering/check.sh
 bash experiments/gpu-conformance/run-storage.sh   # opt-in, needs lavapipe; after check.sh
 ```
 
-`check.sh` builds evident-std, the shared library and this package (every Lean process under 4 GiB of virtual memory), searches for `native_decide`, checks the axioms of 19 theorems, generates the kernel, the kernel without the bounds check, the loop form in WGSL and Rust, the vectors and the manifest for the 8 × 8 grid, compares the loop forms with the code shown in the README of wave-grid (and a changed copy must differ), checks that the kernel has the bounds check and that the mutant differs from it only there, validates the three WGSL modules with naga and compiles the Rust with rustc (`scripts/check-generated.sh`), runs `generate compare` and `generate controls`, repeats naga and the comparison for sides 3, 4, 5, 13 and 64 (13 has ids past the grid in both directions; 64 also gives the inputs of `run-storage.sh`), and verifies the tested claims, with a copy of a wrong count that must fail.
+`check.sh` builds evident-std, the shared library and this package (every Lean process under 4 GiB of virtual memory), searches for `native_decide`, checks the axioms of 35 theorems, generates the kernel, the kernel without the bounds check, the loop form in WGSL and Rust, the vectors and the manifest for the 8 × 8 grid, compares the loop forms with the code shown in the README of wave-grid (and a changed copy must differ), checks that the kernel has the bounds check and that the mutant differs from it only there, validates the three WGSL modules with naga and compiles the Rust with rustc (`scripts/check-generated.sh`), runs `generate compare` and `generate controls`, generates the entry points with a uniform binding, their mutants and vectors and checks them (naga, `uniform_reference.py` with a changed copy that must fail, `generate uniform-compare`), repeats naga (also on the entry point with a uniform binding) and the comparison for sides 3, 4, 5, 13 and 64 (13 has ids past the grid in both directions; 64 also gives the inputs of `run-storage.sh`), and verifies the tested claims, with two copies of a wrong count that must fail.
 
 ## Open questions
 
 - The check of distinct own cells is by evaluation at every id (linear in the grid); a symbolic check (an affine index with a stride at least the count of the inner counter) would accept the same programs without enumerating them, and would also cover layouts that are not increasing in loop order.
-- Scalar parameters (a uniform binding), workgroup sizes other than the fixed default, shared memory and tiling are outside the scope, as in the request.
+- Scalar parameters in a uniform binding are added (section above), without a GPU run; workgroup sizes other than the fixed default, shared memory and tiling are outside the scope, as in the request.
 - The GPU run is by hand; wiring it into the `gpu-conformance` workflow is a change of the workflow, not made here.

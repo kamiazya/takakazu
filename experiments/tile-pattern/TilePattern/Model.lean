@@ -31,8 +31,9 @@ The saturating update is written without a branch: `v + a`, then `select` of it 
 
 What is proven here: the program passes the check (`program_checked`), and it returns the
 reference on the inputs of `knownInputs` (`program_known`, by evaluation in the kernel). That
-the program returns the reference on every input is not proven: it is tested on the vectors of
-the generator (compiled Lean against `reference`, and Python against both).
+the program returns the reference on every input is proven in `TilePattern/Proof.lean`
+(`program_eval`); it is also tested on the vectors of the generator (compiled Lean against
+`reference`, and Python against both).
 -/
 
 namespace TilePattern
