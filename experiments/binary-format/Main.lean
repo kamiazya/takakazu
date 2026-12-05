@@ -191,6 +191,9 @@ def lines (s : Setup) : List String :=
 /-- The number of vector lines. -/
 def vectorCount : Nat := (lines std).length
 
+/-- The vector lines whose result is the model's NaN, written `nan`. -/
+def nanCount : Nat := ((lines std).filter (·.endsWith " nan")).length
+
 /-- The number of functions in the vectors. -/
 def functionCount : Nat := 3 * 4 + 6 + 2
 
@@ -279,7 +282,7 @@ def claims : List Claim := [
   ⟨"reference_vectors", .tested, "`generate vectors` (compiled Lean, the definitions of BinaryFormat)",
     s!"{vectorCount} vector lines of {functionCount} functions: add, sub, mul and div at binary16, binary32 and binary64 on every ordered pair of {(edges binary64).length} boundary patterns per format and on {randomPairs} pseudo-random pairs per format; the six conversions between the three formats on the boundary patterns, {randomSingles} pseudo-random patterns each and, for the narrowing ones, the midpoints between neighbours of the narrower format and the patterns next to them; u64 to binary64 and to binary32 on {u64Inputs.length} integers. Values computed from the definitions that the theorems are about; the vectors are not a further proof"⟩,
   ⟨"rust_matches_vectors", .tested, "vectors_cpu.rs (hand-written) with rustc 1.97.1 on x86_64 Linux",
-    s!"Rust's f64 and f32 arithmetic and casts, and the binary16 reference of binary16_reference, give the output of every one of the {vectorCount} vector lines (0 mismatched), a NaN of any sign and payload counting as the model's NaN. This tests the assumptions ieee_754_reading, rust_float_semantics and binary16_reference on these inputs, for roundTiesToEven only"⟩,
+    s!"Rust's f64 and f32 arithmetic and casts, and the binary16 reference of binary16_reference, give the output of every one of the {vectorCount} vector lines (0 mismatched) under bit equality up to NaN, the equality of scripts/f32_results.rs at each width: the same bits where neither is a NaN, and a NaN of any sign and payload counting as the model's NaN; {nanCount} of them are NaN in the model and in Rust (how many of those have other bits than the model's NaN is counted in check.sh's log, not claimed). This tests the assumptions ieee_754_reading, rust_float_semantics and binary16_reference on these inputs, for roundTiesToEven only"⟩,
   ⟨"model_mutants", .tested, "check.sh: `generate vectors-mutant NAME` for each wrong model, through vectors_cpu.rs compiled with rustc 1.97.1 on x86_64 Linux",
     s!"{mutantSetups.length} deliberately wrong models each fail vectors_cpu.rs on the same inputs: the three directed rounding directions in place of roundTiesToEven, and the three formats with emin and emax one too large"⟩,
   ⟨"reference_mutants", .tested, "check.sh: mutated copies of vectors_cpu.rs, each compiled with rustc 1.97.1 on x86_64 Linux and run on the vectors",

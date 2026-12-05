@@ -4,6 +4,7 @@
 reference_vectors	{vectors.count} vector lines
 rust_matches_vectors	with rustc {rustc} on {host}
 rust_matches_vectors	every one of the {vectors_cpu.rs.lines} vector lines ({vectors_cpu.rs.mismatched} mismatched)
+rust_matches_vectors	{vectors_cpu.rs.nan} of them are NaN in the model and in Rust
 model_mutants	compiled with rustc {rustc} on {host}
 model_mutants	{model_mutants.count} deliberately wrong models each fail vectors_cpu.rs
 reference_mutants	compiled with rustc {rustc} on {host}
