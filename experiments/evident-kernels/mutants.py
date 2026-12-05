@@ -30,7 +30,7 @@ for each kernel and each distinct line of its body, every mutant of that line is
 occurrence of the line, the occurrence SHA-256(path, function, line) mod (number of
 occurrences); `--all` makes every mutant of every occurrence. Both are deterministic.
 
-Target `rust` runs `cargo test --features random,checksum` (RUSTFLAGS=-Dwarnings) on a copy
+Target `rust` runs `cargo test --features random,checksum,image` (RUSTFLAGS=-Dwarnings) on a copy
 of the crate with the mutated Rust module; target `wesl` runs `cargo test --features gpu-test
 -- --test-threads=1` on a copy with the mutated WESL module, which needs a Vulkan adapter
 (lavapipe in experiments/gpu-conformance/run.sh). A mutant is detected when the crate
@@ -74,6 +74,8 @@ MODELS = [
     ("random/bounded_u32", "src/random/bounded_u32.rs",
      "src/shaders/random/bounded_u32.wesl",
      ("random_bounded_u32_tests::", "random::bounded_u32::")),
+    ("image/tile_pattern", "src/image/tile_pattern.rs", "src/shaders/image/tile_pattern.wesl",
+     ("image_tile_pattern_tests::", "image::tile_pattern::")),
     ("checksum/crc16_ccitt_false", "src/checksum/crc16_ccitt_false.rs",
      "src/shaders/checksum/crc16_ccitt_false.wesl",
      ("checksum_crc16_ccitt_false_tests::", "checksum::crc16_ccitt_false::")),
@@ -85,6 +87,8 @@ MODELS = [
 # with the suffix `u` in place of `u32` on each integer literal and `var` for `let mut`), the
 # occurrences of the line in the function that it covers (None: all, 0: the first, -1: the
 # last), and the reason.
+_BYTE_SHIFT = ("j runs from 0 to 3, so j << 3 is 0, 8, 16 or 24, whose bit 0 is 0; 25 differs from 24 "
+               "only in bit 0, so (j << 3) & 25 = (j << 3) & 24")
 _EQUIVALENT = [
     ("xorshift32_chip_word", "let mut w = 0u32;", "let mut w = 1u32;", None,
      "w is shifted left by 1 thirty-two times before it is returned, so its initial value is "
@@ -92,6 +96,14 @@ _EQUIVALENT = [
     ("xorshift32_chip_word", "w = (w << 1u32) ^ (x >> 31u32);", "w = (w << 1u32) | (x >> 31u32);", None,
      "bit 0 of w << 1 is 0 and x >> 31 is 0 or 1, so the operands have no set bit in common "
      "and a ^ b = a | b"),
+] + [
+    (f, line, line.replace("& 24u32", "& 25u32"), None, _BYTE_SHIFT)
+    for f, line in [
+        ("tile_pattern_word", "let v = (word >> ((j << 3u32) & 24u32)) & 255u32;"),
+        ("tile_pattern_word", "acc = acc | (nb << ((j << 3u32) & 24u32));"),
+        ("tile_pattern_masked_word", "let v = (word >> ((j << 3u32) & 24u32)) & 255u32;"),
+        ("tile_pattern_masked_word", "acc = acc | (nv << ((j << 3u32) & 24u32));"),
+    ]
 ]
 
 
@@ -115,7 +127,51 @@ _GUARD_THRESHOLD_2 = ("the divisor is 2 instead of 1 only when bound is 0, where
                       "(bound ^ 4294967295u) + 1u is 0, and 0u % 2u = 0u % 1u = 0")
 _GUARD_THRESHOLD_EQ1 = ("bound == 1u instead of bound == 0u: for bound 1 the select gives 1u, which is bound; for "
                         "bound 0 the dividend is 0, and 0u % 0u is 0 at run time in WGSL (§ 8.8), as 0u % 1u is")
-_EQUIVALENT_WESL = [
+# The tile pattern: a divisor guard select(d, 1u, d == 0u) with 1u made 0u, or with its test
+# made d == 1u.
+_GUARD_DIV = ("the divisor is 0 only when {d} is 0, where the original divides by 1; WGSL gives e / 0u "
+              "at run time the value e (§ 8.8 Arithmetic Expressions), which is e / 1u; for {d} 1 the "
+              "mutated test gives 1u, which is {d}. The IR rejects this program (the divisor is not "
+              "Ir.Expr.nonZero), and in Rust it panics")
+_GUARD_REM = ("the divisor is 0 only when {d} is 0, where the original divides by 1; WGSL gives e % 0u "
+              "at run time the value 0 (§ 8.8 Arithmetic Expressions), which is e % 1u; for {d} 1 the "
+              "mutated test gives 1u, which is {d}. The IR rejects this program (the divisor is not "
+              "Ir.Expr.nonZero), and in Rust it panics")
+_SATURATE = ("s < 255u instead of s < 256u: they differ only at s = 255, where both give 255u, the value "
+             "of s")
+_LOWER = ("v <= a instead of v < a: they differ only at v = a, where both give 0u, the value of v - a")
+
+
+def _guards(f, line, d, why):
+    """The two equivalent mutants of each guard select(d, 1u, d == 0u) in `line` (of WESL
+    function f): 1u made 0u, and 0u made 1u in the test. Each guard is a distinct occurrence
+    in the line, so each mutant changes one of them."""
+    guard = f"select({d}, 1u, {d} == 0u)"
+    out = []
+    start = 0
+    while (k := line.find(guard, start)) >= 0:
+        for mutated in (f"select({d}, 0u, {d} == 0u)", f"select({d}, 1u, {d} == 1u)"):
+            out.append((f, line, line[:k] + mutated + line[k + len(guard):], None, why.format(d=d)))
+        start = k + len(guard)
+    return out
+
+
+_TILE_K = ("let k = ((x / select(scale, 1u, scale == 0u)) % 8u) + "
+           "(((y / select(scale, 1u, scale == 0u)) % 8u) * 8u);")
+_EQUIVALENT_TILE_WESL = [
+    e
+    for f in ("tile_pattern_word", "tile_pattern_masked_word")
+    for e in (
+        _guards(f, "let pixel = b / select(channels, 1u, channels == 0u);", "channels", _GUARD_DIV)
+        + _guards(f, "let x = pixel % select(width, 1u, width == 0u);", "width", _GUARD_REM)
+        + _guards(f, "let y = pixel / select(width, 1u, width == 0u);", "width", _GUARD_DIV)
+        + _guards(f, _TILE_K, "scale", _GUARD_DIV)
+        + [(f, "let hi = select(255u, s, s < 256u);", "let hi = select(255u, s, s < 255u);", None, _SATURATE),
+           (f, "let lo = select(v - a, 0u, v < a);", "let lo = select(v - a, 0u, v <= a);", None, _LOWER)]
+    )
+] + _guards("tile_pattern_masked_word", "let c = b % select(channels, 1u, channels == 0u);", "channels",
+            _GUARD_REM)
+_EQUIVALENT_WESL = _EQUIVALENT_TILE_WESL + [
     ("xoshiro128pp_output", "return (((s0 + s3) << 7u) ^ ((s0 + s3) >> 25u)) + s0;",
      "return (((s0 + s3) << 7u) | ((s0 + s3) >> 25u)) + s0;", None, _ROTATION_OR),
     ("xoshiro128ss_output", "return (((s1 * 5u) << 7u) ^ ((s1 * 5u) >> 25u)) * 9u;",
@@ -139,6 +195,15 @@ _EQUIVALENT_WESL = [
 # Equivalent mutants of Rust lines whose WESL counterpart is written differently (an `if`
 # expression in Rust, `select` in WESL). Entries as in _EQUIVALENT.
 _EQUIVALENT_RUST = [
+    (f, "let hi = if s < 256u32 { s } else { 255u32 };", "let hi = if s < 255u32 { s } else { 255u32 };", None,
+     "s < 255 instead of s < 256: they differ only at s = 255, where both give 255, the value of s")
+    for f in ("tile_pattern_word", "tile_pattern_masked_word")
+] + [
+    (f, "let lo = if v < a { 0u32 } else { v.wrapping_sub(a) };",
+     "let lo = if v <= a { 0u32 } else { v.wrapping_sub(a) };", None,
+     "v <= a instead of v < a: they differ only at v = a, where both give 0, the value of v.wrapping_sub(a)")
+    for f in ("tile_pattern_word", "tile_pattern_masked_word")
+] + [
     ("bounded_u32_try", '[r % (if bound == 0u32 { 1u32 } else { bound }), if r < ((bound ^ 4294967295u32).wrapping_add(1u32) % (if bound == 0u32 { 1u32 } else { bound })) { 0u32 } else { 1u32 }]',
      '[r % (if bound == 0u32 { 1u32 } else { bound }), if r < ((bound ^ 4294967295u32).wrapping_add(1u32) % (if bound == 0u32 { 2u32 } else { bound })) { 0u32 } else { 1u32 }]', None,
      "the divisor is 2 instead of 1 only when bound is 0, where the dividend "
@@ -273,7 +338,7 @@ def cargo_test(target, work, target_dir):
     if target == "rust":
         env["RUSTFLAGS"] = "-Dwarnings"
         cmd = ["cargo", "test", "--locked", "--manifest-path", manifest, "--target-dir", target_dir,
-               "--features", "random,checksum", "--no-fail-fast"]
+               "--features", "random,checksum,image", "--no-fail-fast"]
     else:
         cmd = ["cargo", "test", "--locked", "--manifest-path", manifest, "--target-dir", target_dir,
                "--features", "gpu-test", "--no-fail-fast", "--", "--test-threads=1"]
@@ -324,9 +389,9 @@ def main():
         sys.exit("the unmutated copy of the crate does not pass its tests")
     if target == "wesl":
         matched = len(re.findall(r"^evident-kernels gpu-test: .* matched", p.stderr, re.M))
-        if "gpu-test: SKIPPED" in p.stderr or matched != 9:
+        if "gpu-test: SKIPPED" in p.stderr or matched != 11:
             sys.stdout.write(p.stderr)
-            sys.exit("the GPU test did not run all 9 functions on the unmutated copy")
+            sys.exit("the GPU test did not run all 11 functions on the unmutated copy")
     print(f"unmutated copy passes; {len(mutants)} {target} mutants "
           f"({'every occurrence' if a.all else 'one occurrence per distinct line'})")
 

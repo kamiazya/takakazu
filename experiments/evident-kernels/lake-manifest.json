@@ -3,6 +3,13 @@
  "packages":
  [{"type": "path",
    "scope": "",
+   "name": "«tile-pattern»",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "./../tile-pattern",
+   "configFile": "lakefile.toml"},
+  {"type": "path",
+   "scope": "",
    "name": "«bounded-u32»",
    "manifestFile": "lake-manifest.json",
    "inherited": false,

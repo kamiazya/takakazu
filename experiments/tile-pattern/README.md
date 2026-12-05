@@ -155,6 +155,12 @@ The vectors (`generate vectors`, lines `g0 g1 w channels width scale amp word re
 
 The GPU run is by hand: `bash experiments/gpu-conformance/run-tile-pattern.sh` (after this check, which leaves the generated files in `out/`) runs the WESL function on Mesa lavapipe and compares every output word with the Rust function and the Rust function with a native implementation of the model, with two negative controls (see the README of `experiments/gpu-conformance`). Its record is `experiments/gpu-conformance/records/tile-pattern.json`, which the claim `cpu_gpu_agreement` names and `check.sh` verifies.
 
-The same check generates and checks the masked function: `generate rust-masked`, `wesl-masked` and `vectors-masked`, rustc and naga through the shared checker, `check_vectors.py --masked` and the second part of `vectors_cpu.rs`. There is no GPU run of the masked function.
+The same check generates and checks the masked function: `generate rust-masked`, `wesl-masked` and `vectors-masked`, rustc and naga through the shared checker, `check_vectors.py --masked` and the second part of `vectors_cpu.rs`. This experiment has no GPU run of the masked function; the GPU test of the crate below runs it.
+
+Last, `check.sh` runs `generate-crate.sh out/crate`, compiles the resulting `src/lib.rs` with rustc and runs its unit tests, validates its WGSL with naga, and checks that `scripts/required-bump` refuses the output with exit code 2, because its manifest has no layer fingerprints.
+
+## In the evident-kernels crate
+
+`bash experiments/tile-pattern/generate-crate.sh DIR` writes `src/lib.rs` (`generate rust`, then `generate rust-masked` with its leading inner doc comments made plain comments, then unit tests of the known values and of the mask of all ones), `tile_pattern.wgsl` (`generate wesl`, then `generate wesl-masked`) and `manifest.json` (`generate manifest`, the claims of both functions) into `DIR`. `experiments/evident-kernels/generate-crate.sh` runs it and moves these files into `crates/evident-kernels/` as the module `image::tile_pattern` (Cargo feature `image`), with `generate vectors` and `generate vectors-masked` as the test vectors of the two functions; `experiments/evident-kernels/check.sh` fails when the committed crate differs from that output. The crate's GPU test runs both WESL functions on lavapipe (`experiments/gpu-conformance/run.sh`).
 
 The claims about the generated code, each with its status, evidence and scope, are in the manifest (`lake exe generate manifest`); `check.sh` verifies the tested ones against what it and the GPU record observed.

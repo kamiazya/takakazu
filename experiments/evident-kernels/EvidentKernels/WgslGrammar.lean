@@ -290,19 +290,23 @@ mutual
     | u => throw s!"expected an identifier, an integer literal or '(', found {u.show}"
 
   /-- `expression`, restricted to
-  `bitwise_expression → binary_xor_expression '^' unary_expression` (with
-  `binary_xor_expression` left recursive, ending in `unary_expression`) and
+  `bitwise_expression → binary_xor_expression '^' unary_expression`,
+  `binary_and_expression '&' unary_expression` and `binary_or_expression '|'
+  unary_expression` (each left recursive, ending in `unary_expression`: a chain of one of
+  `^`, `&` and `|`) and
   `relational_expression → shift_expression`, where `shift_expression` is
   `unary_expression ('<<' | '>>') unary_expression` or `additive_expression`, and
-  `additive_expression` is restricted to `additive_expression '+' multiplicative_expression`
-  with each `multiplicative_expression → unary_expression` (a chain of `+`), to
+  `additive_expression` is restricted to `additive_expression additive_operator
+  multiplicative_expression` with `additive_operator` one of `+` and `-` and each
+  `multiplicative_expression → unary_expression` (a chain of `+` and `-`), to
   `multiplicative_expression → multiplicative_expression multiplicative_operator
-  unary_expression` with `multiplicative_operator` one of `*` and `%` (a chain of `*` and
-  `%`), or to `multiplicative_expression → unary_expression`; and to
+  unary_expression` with `multiplicative_operator` one of `*`, `/` and `%` (a chain of `*`,
+  `/` and `%`), or to `multiplicative_expression → unary_expression`; and to
   `relational_expression → shift_expression ('<' | '==') shift_expression` with each
   `shift_expression` restricted to `unary_expression` (§ 8.9), written `(cmp lt A B)` and
   `(cmp eq A B)`. A chain is grouped to the left, as the productions are left recursive;
-  `+` is not mixed with `*` or `%` without parentheses. Any other token after the expression
+  `+` and `-` are not mixed with `*`, `/` or `%` without parentheses, and none of `^`, `&`
+  and `|` with another operator. Any other token after the expression
   ends it, and the caller rejects it unless it may follow. -/
   partial def expression : P String := do
     let a ← unary
@@ -312,18 +316,24 @@ mutual
         discard (next s!"'{tok}'")
         acc := s!"(bin {op} {acc} {← unary})"
       pure acc
-    let multiplicative : P String := do
+    -- A chain of the operators `ops` (token and form) of one level of precedence.
+    let mixed (ops : List (String × String)) : P String := do
       let mut acc := a
       repeat
         match ← peek with
-        | some (.sym "*") => discard (next "'*'"); acc := s!"(bin mul {acc} {← unary})"
-        | some (.sym "%") => discard (next "'%'"); acc := s!"(bin rem {acc} {← unary})"
+        | some (.sym t) =>
+          match ops.lookup t with
+          | some op => discard (next s!"'{t}'"); acc := s!"(bin {op} {acc} {← unary})"
+          | none => break
         | _ => break
       pure acc
     match ← peek with
     | some (.sym "^") => chain "^" "xor"
-    | some (.sym "+") => chain "+" "add"
-    | some (.sym "*") | some (.sym "%") => multiplicative
+    | some (.sym "&") => chain "&" "and"
+    | some (.sym "|") => chain "|" "or"
+    | some (.sym "+") | some (.sym "-") => mixed [("+", "add"), ("-", "sub")]
+    | some (.sym "*") | some (.sym "/") | some (.sym "%") =>
+      mixed [("*", "mul"), ("/", "div"), ("%", "rem")]
     | some (.sym "<") => discard (next "'<'"); pure s!"(cmp lt {a} {← unary})"
     | some (.sym "==") => discard (next "'=='"); pure s!"(cmp eq {a} {← unary})"
     | some (.sym "<<") => discard (next "'<<'"); pure s!"(bin shl {a} {← unary})"
@@ -473,10 +483,25 @@ def expr (text : String) : Except String String := do
 #guard (expr "x + y ^ z").toOption.isNone
 #guard (expr "x + y << 7u").toOption.isNone
 #guard (expr "x << 7u + y").toOption.isNone
--- Valid WGSL, but outside the subset: `+` and `*` mixed without parentheses, and `-`.
+-- Valid WGSL, but outside the subset: `+` and `*` mixed without parentheses.
 #guard (expr "a + b * c").toOption.isNone
 #guard (expr "a * b + c").toOption.isNone
-#guard (expr "a - b").toOption.isNone
+-- `-` is additive and `/` multiplicative, grouped to the left with `+` and with `*` and `%`
+-- (§ 8.8, § 8.19).
+#guard (expr "a - b").toOption == some "(bin sub (var a) (var b))"
+#guard (expr "a + b - c").toOption == some "(bin sub (bin add (var a) (var b)) (var c))"
+#guard (expr "a / b * c").toOption == some "(bin mul (bin div (var a) (var b)) (var c))"
+#guard (expr "a - b / c").toOption.isNone
+-- `&` and `|` are bitwise like `^`: a chain of one operator, each operand a
+-- unary_expression (§ 8.10, § 8.19), so mixing them, or with another operator, needs
+-- parentheses.
+#guard (expr "a & b & 255u").toOption == some "(bin and (bin and (var a) (var b)) (lit u32 255))"
+#guard (expr "a | (b << 8u)").toOption == some "(bin or (var a) (bin shl (var b) (lit u32 8)))"
+#guard (expr "a & b | c").toOption.isNone
+#guard (expr "a | b ^ c").toOption.isNone
+#guard (expr "a & b + c").toOption.isNone
+#guard (expr "a + b & c").toOption.isNone
+#guard (expr "a & b << 2u").toOption.isNone
 -- `%` is multiplicative, a comparison is between two unary_expressions, and select takes the
 -- value when the condition fails first (§ 8.8, § 8.9, § 17.3.3).
 #guard (expr "a % b % c").toOption == some "(bin rem (bin rem (var a) (var b)) (var c))"

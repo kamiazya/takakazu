@@ -20,7 +20,8 @@ gpu_values	with wesl {lavapipe.crate-test.wesl} and runs it as a compute shader 
 gpu_values	tested with mesa-vulkan-drivers {lavapipe.package.mesa-vulkan-drivers}, adapter "{lavapipe.adapter}")
 gpu_values	recorded in experiments/gpu-conformance/records/lavapipe.json (run of {lavapipe.date})
 rust_tests_detect_mutants	run by experiments/evident-kernels/check.sh (rustc {rustc}, {host})
-wesl_tests_detect_mutants	run by experiments/gpu-conformance/run.sh on Mesa lavapipe (see gpu_values or gpu_matches_lean; recorded in experiments/gpu-conformance/records/lavapipe.json)
+wesl_tests_detect_mutants	run by experiments/gpu-conformance/run.sh on Mesa lavapipe (see
+wesl_tests_detect_mutants	; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test
 [random/xorshift32]
 rust_output_parses	@integer-prng
 period_full	@integer-prng
@@ -80,3 +81,25 @@ cpu_matches_reference	@crc16
 gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.checksum::crc16_ccitt_false::crc16_ccitt_false_magic_id.vectors} rows
 rust_tests_detect_mutants	crc16_ccitt_false_magic_id: {mutants-rust.crc16_ccitt_false_magic_id.mutants} mutants, {mutants-rust.crc16_ccitt_false_magic_id.detected} detected, {mutants-rust.crc16_ccitt_false_magic_id.equivalent} equivalent
 wesl_tests_detect_mutants	crc16_ccitt_false_magic_id: {lavapipe.mutants-wesl.crc16_ccitt_false_magic_id.mutants} mutants, {lavapipe.mutants-wesl.crc16_ccitt_false_magic_id.detected} detected, {lavapipe.mutants-wesl.crc16_ccitt_false_magic_id.equivalent} equivalent
+[image/tile_pattern]
+program_matches_vectors	@tile-pattern
+rust_output_parses	@tile-pattern
+reference_matches_python	@tile-pattern
+cpu_matches_reference	@tile-pattern
+cpu_gpu_agreement	@tile-pattern
+cpu_gpu_agreement/further	with wesl {lavapipe.crate-test.wesl} and runs it as a compute shader with wgpu {lavapipe.crate-test.wgpu}, Vulkan backend
+cpu_gpu_agreement/further	tested with mesa-vulkan-drivers {lavapipe.package.mesa-vulkan-drivers}, adapter "{lavapipe.adapter}")
+cpu_gpu_agreement/further	recorded in experiments/gpu-conformance/records/lavapipe.json (run of {lavapipe.date})
+cpu_gpu_agreement/further	returns the Lean reference on every one of the {lavapipe.gpu-test.image::tile_pattern::tile_pattern_word.vectors} rows
+masked_rust_output_parses	@tile-pattern
+masked_wesl_output_validates	@tile-pattern
+masked_reference_matches_python	@tile-pattern
+masked_cpu_matches_reference	@tile-pattern
+masked_gpu_values	with wesl {lavapipe.crate-test.wesl} and runs it as a compute shader with wgpu {lavapipe.crate-test.wgpu}, Vulkan backend
+masked_gpu_values	tested with mesa-vulkan-drivers {lavapipe.package.mesa-vulkan-drivers}, adapter "{lavapipe.adapter}")
+masked_gpu_values	recorded in experiments/gpu-conformance/records/lavapipe.json (run of {lavapipe.date})
+masked_gpu_values	returns the Lean reference on every one of the {lavapipe.gpu-test.image::tile_pattern::tile_pattern_masked_word.vectors} rows
+rust_tests_detect_mutants	tile_pattern_word: {mutants-rust.tile_pattern_word.mutants} mutants, {mutants-rust.tile_pattern_word.detected} detected, {mutants-rust.tile_pattern_word.equivalent} equivalent
+rust_tests_detect_mutants	tile_pattern_masked_word: {mutants-rust.tile_pattern_masked_word.mutants} mutants, {mutants-rust.tile_pattern_masked_word.detected} detected, {mutants-rust.tile_pattern_masked_word.equivalent} equivalent
+wesl_tests_detect_mutants	tile_pattern_word: {lavapipe.mutants-wesl.tile_pattern_word.mutants} mutants, {lavapipe.mutants-wesl.tile_pattern_word.detected} detected, {lavapipe.mutants-wesl.tile_pattern_word.equivalent} equivalent
+wesl_tests_detect_mutants	tile_pattern_masked_word: {lavapipe.mutants-wesl.tile_pattern_masked_word.mutants} mutants, {lavapipe.mutants-wesl.tile_pattern_masked_word.detected} detected, {lavapipe.mutants-wesl.tile_pattern_masked_word.equivalent} equivalent
