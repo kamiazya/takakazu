@@ -117,8 +117,10 @@ against what it observes (`tested-claims.txt`).
   mutant has no value there) and, for the built-in one, also by the search for built-in calls.
   An exchange changes the result only where the operands are unordered or equal, so only vectors
   with a NaN or `-0` catch it.
-- **tested** `gpu_values`: `experiments/gpu-conformance/run-posterize.sh` (run by hand, not in
-  CI; record `experiments/gpu-conformance/records/posterize.json`, run of 2026-12-05) runs the
+- **tested** `gpu_values`: `experiments/gpu-conformance/run-posterize.sh` (run in the
+  `gpu-conformance` workflow on pull requests that touch an experiment, the compiler or the
+  library, and on main; not a required check; record
+  `experiments/gpu-conformance/records/posterize.json`, run of 2026-12-05) runs the
   emitted WGSL on Mesa lavapipe (`mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5, adapter
   "llvmpipe (LLVM 20.1.2, 256 bits)", a Vulkan driver that runs on the CPU) through wgpu 30.0.2
   and compares it with the emitted Rust (rustc 1.97.1, release profile, x86_64 Linux) on the
@@ -145,5 +147,6 @@ It needs Lean (through elan), Python 3, rustc 1.97.1 (`RUSTUP_TOOLCHAIN=1.97.1`)
 30.0.2. The exhaustive check runs the compiled function on all 2^32 bit patterns.
 
 The GPU run is separate: after check.sh, `bash experiments/gpu-conformance/run-posterize.sh`
-(lavapipe and the Vulkan loader, as in `experiments/gpu-conformance/README.md`). check.sh verifies
-the claim `gpu_values` against its committed record, not against a new run.
+(lavapipe and the Vulkan loader, as in `experiments/gpu-conformance/README.md`). The
+`gpu-conformance` workflow runs it, and it fails when the run differs from the committed record.
+check.sh verifies the claim `gpu_values` against that record, not against a new run.
