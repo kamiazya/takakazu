@@ -214,7 +214,16 @@ fn main() {
             eprintln!("unknown function: {line}");
             std::process::exit(2);
         };
-        let want = if parts[3] == "nan" { Ok(model_nan(width)) } else { u64::from_str_radix(parts[3], 16) };
+        // OUT is `nan` or exactly width/4 lowercase hex digits, so that no high bits are dropped.
+        let digits = (width / 4) as usize;
+        let canonical = parts[3].len() == digits && parts[3].bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'));
+        let want = if parts[3] == "nan" {
+            Ok(model_nan(width))
+        } else if canonical {
+            u64::from_str_radix(parts[3], 16)
+        } else {
+            u64::from_str_radix("", 16)
+        };
         let Ok(want) = want else {
             eprintln!("bad line: {line}");
             std::process::exit(2);
@@ -229,7 +238,6 @@ fn main() {
         if !ok {
             mismatched += 1;
             if mismatched <= 10 {
-                let digits = (width / 4) as usize;
                 eprintln!("mismatch: {line}: Rust gives {got:0digits$x}");
             }
         }
