@@ -103,6 +103,13 @@ Readings where the prose leaves room, each the stricter one:
 * The document has no state "archived"; `retained` is its name for a result that stays.
 -/
 
+/- Elaborate the theorems of this module one after another. With asynchronous elaboration
+(the default) Lean 4.19 runs about one thread per theorem of the module at once, and each
+thread reserves a stack and its own region of the allocator: with the 79 theorems here that
+reserved about 4.1 GiB of virtual memory, above the bound of
+experiments/placement-policy/check.sh. One after another, the module stays below 1.5 GiB. -/
+set_option Elab.async false
+
 namespace Governance
 
 namespace Lifecycle
