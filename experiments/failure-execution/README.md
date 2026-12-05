@@ -22,7 +22,7 @@ of failure-outcomes, which moved to evidentc as `Evidentc.Outcomes` (`Outcome`, 
 `Requirement`, check and `Certified`). This package does not prove H5 (the kernels certified
 against the phase-1 declarations, `FailureOutcomes.Examples`), H6 (the relation to the Rust and
 WGSL ASTs) or H3's separation, and does not hold the falsification controls. They belong to the
-package failure-execution-kernels, which requires this package and failure-outcomes.
+intended package failure-execution-kernels, which is to require this package and failure-outcomes.
 
 ## The language and its semantics (`FailureExecution/Lang.lean`)
 
@@ -103,7 +103,7 @@ Nothing beyond the theorems. No target code is emitted, compiled or executed.
 | Event | Rust, overflow checks on (`Policy.strict`) | Rust, off (`Policy.rustRelease`) | WGSL (`Policy.wgsl o`) |
 |---|---|---|---|
 | `divZero` | panic ("attempt to divide by zero"); a constant divisor is rejected by rustc | panic | `a / 0u` is `a` at run time, a shader-creation error for a const-expression (§ 8.8; `Evidentc/Target/Wgsl.lean`) |
-| `overflow` of `addC` | panic | wraps | `+` wraps at run time (§ 6.2.3), a shader-creation error for a const-expression; WGSL has no checked `+` |
+| `overflow` of `addC` | panic | wraps | `+` wraps (§ 6.2.3), at run time and for a const-expression; evidentc gives an overflowing const-expression no value, which is stricter than WGSL; WGSL has no checked `+` |
 | `oobRead`, `oobWrite` | panic | panic | an out-of-bounds access, whose outcomes include a trap, a read of `0` or of any element, a write anywhere in the array or none (§ 6.5.7, § 8.5.3; `Evidentc/Target/Memory.lean`); `o` fixes one such behaviour for the whole program, a function of the array and the index (and of the written value) (`Oob`), not one chosen per access |
 | `uninit` | rustc rejects (E0381) | same | a `var` without initializer holds the zero value |
 | `abort` | `panic!` | same | no counterpart (no panic in WGSL) |
@@ -147,14 +147,14 @@ None of H1 to H4. H3's separation, H5 and H6 are not tested by this package (see
   declared and required space is the arrays with a `u32` length, with one failure
   (`outOfBounds`). The overlapping `empty` failure of phase 1 is not repeated there.
 - **Counter wrap.** In the semantics the counter of `loop` is `BitVec.ofNat 32 k`, which wraps
-  silently, so a wrapping counter is not an abnormal event; the control is a rejection only.
+  silently, so a wrapping counter is not an abnormal event; the intended control is a rejection only.
 - **Split** (2026-12-05). The outcome semantics of failure-outcomes moved to evidentc
   (`Evidentc.Outcomes`), so that the language, the analyses and `Realizes` depend on Lean core
-  and evidentc only. The kernels, the controls and the target relation were taken out of this
-  package into failure-execution-kernels, so acceptance criteria 2 and 3 of the
+  and evidentc only. The kernels, the controls and the target relation are outside this package and
+  intended for failure-execution-kernels, so acceptance criteria 2 and 3 of the
   pre-registration, H3's separation, H5 and H6 are outside the scope of this package. H5 there
-  is stated against the phase-1 declarations (`FailureOutcomes.Examples.divDecl`, `clampDecl`,
-  `addDecl`), imported from failure-outcomes, not copied.
+  is to be stated against the phase-1 declarations (`FailureOutcomes.Examples.divDecl`, `clampDecl`,
+  `addDecl`), to be imported from failure-outcomes, not copied.
 
 ## Deferred
 
