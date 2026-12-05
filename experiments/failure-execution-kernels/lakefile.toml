@@ -1,0 +1,27 @@
+# failure-execution-kernels: representative kernels of the language of
+# experiments/failure-execution, certified end to end against the declarations of
+# experiments/failure-outcomes, its falsification controls, and what the target ASTs of evidentc
+# establish for its expressions. It depends on Lean core, the shared evidentc library,
+# failure-execution and failure-outcomes only (no mathlib).
+name = "failure-execution-kernels"
+defaultTargets = ["FailureExecutionKernels"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# FailureExecution: the language, its semantics, the analyses and `Realizes`
+# (experiments/failure-execution; Lean core and evidentc only).
+[[require]]
+name = "failure-execution"
+path = "../failure-execution"
+
+# FailureOutcomes.Examples: the phase-1 declarations of checked division, checked addition and
+# clamp, against which the kernels are certified (experiments/failure-outcomes).
+[[require]]
+name = "failure-outcomes"
+path = "../failure-outcomes"
+
+[[lean_lib]]
+name = "FailureExecutionKernels"
