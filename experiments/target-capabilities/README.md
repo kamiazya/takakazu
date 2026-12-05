@@ -152,11 +152,13 @@ rejects (`Relation.satisfies_iff_accepts`):
 | `upToNaN` | no | yes | no |
 | `boundedUlps n` | no | no | `n ≤ m`, or `m` at least the distance from `-∞` to `+∞` |
 
-Earlier, `exact` satisfied every relation and `boundedUlps n`
-satisfied `boundedUlps m` when `n ≤ m`. The first is false: two equal NaNs are accepted by
-`exact` and rejected by every `boundedUlps`, as the harness's `ulps:K` rejects a NaN
-(`Relation.exact_nan_not_boundedUlps`). The second missed the tolerances beyond the largest
-distance between two non-NaN patterns, which accept the same pairs.
+Each "no" has a pair that the provided relation accepts and the required one rejects: two equal
+NaNs for `exact` and `upToNaN` against `boundedUlps`, as the harness's `ulps:K` rejects a NaN
+(`Relation.exact_nan_not_boundedUlps` for `exact`); two NaNs with different bits for `upToNaN` against
+`exact` (`Relation.upToNaN_nan_bits`); `+0` and `-0` for `boundedUlps` against `exact` and
+`upToNaN` (`Relation.boundedUlps_signed_zeros`). A tolerance at least the distance from `-∞` to
+`+∞` accepts every pair of non-NaN results, so it is satisfied by every `boundedUlps`. The order
+is that of binary32 results, whatever the type of the operation a request names.
 
 For example, `lake exe report diagnostics` prints:
 
