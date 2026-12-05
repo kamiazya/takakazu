@@ -13,7 +13,7 @@ always-error implementation by enumeration.
 
 namespace FailureOutcomes.Finite
 
-open FailureOutcomes.Examples
+open Evidentc.Outcomes FailureOutcomes.Examples
 
 abbrev U4 := BitVec 4
 

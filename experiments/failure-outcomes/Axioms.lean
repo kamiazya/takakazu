@@ -1,19 +1,19 @@
 import FailureOutcomes
 
-#print axioms FailureOutcomes.firstCase_eq_none_iff
-#print axioms FailureOutcomes.firstCase_of_firstIdx
-#print axioms FailureOutcomes.distinctNames_pairwise
-#print axioms FailureOutcomes.witnessesSelect_spec
-#print axioms FailureOutcomes.staticCheck_parts
-#print axioms FailureOutcomes.staticCheck_eq_true_iff_unmet_eq_nil
-#print axioms FailureOutcomes.staticCheck_eq_false_of_unmet
-#print axioms FailureOutcomes.checkAll_eq_false_of_unmet
-#print axioms FailureOutcomes.checkAt_parts
-#print axioms FailureOutcomes.satisfies_of_check
-#print axioms FailureOutcomes.checkAt_of_satisfies
-#print axioms FailureOutcomes.satisfies_of_checkAll
-#print axioms FailureOutcomes.justified_of_justifiedAll
-#print axioms FailureOutcomes.not_justified_of
+#print axioms Evidentc.Outcomes.firstCase_eq_none_iff
+#print axioms Evidentc.Outcomes.firstCase_of_firstIdx
+#print axioms Evidentc.Outcomes.distinctNames_pairwise
+#print axioms Evidentc.Outcomes.witnessesSelect_spec
+#print axioms Evidentc.Outcomes.staticCheck_parts
+#print axioms Evidentc.Outcomes.staticCheck_eq_true_iff_unmet_eq_nil
+#print axioms Evidentc.Outcomes.staticCheck_eq_false_of_unmet
+#print axioms Evidentc.Outcomes.checkAll_eq_false_of_unmet
+#print axioms Evidentc.Outcomes.checkAt_parts
+#print axioms Evidentc.Outcomes.satisfies_of_check
+#print axioms Evidentc.Outcomes.checkAt_of_satisfies
+#print axioms Evidentc.Outcomes.satisfies_of_checkAll
+#print axioms Evidentc.Outcomes.justified_of_justifiedAll
+#print axioms Evidentc.Outcomes.not_justified_of
 #print axioms FailureOutcomes.Examples.eval_div
 #print axioms FailureOutcomes.Examples.eval_add
 #print axioms FailureOutcomes.Examples.eval_carry

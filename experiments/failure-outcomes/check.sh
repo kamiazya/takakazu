@@ -8,7 +8,8 @@
 # each other; a sample import of mathlib must be refused); the proofs (every Lean process under
 # a bound of 4 GiB of virtual memory), including the falsification controls of
 # FailureOutcomes/Controls.lean and FailureOutcomes/DslExamples.lean, which are theorems; no
-# native_decide; and the axioms of the theorems (none may trust Lean.ofReduceBool).
+# native_decide; and the axioms of the theorems, also of the semantics that moved to evidentc
+# (Evidentc.Outcomes; none may trust Lean.ofReduceBool).
 #
 # Usage: bash experiments/failure-outcomes/check.sh
 set -euo pipefail
@@ -74,10 +75,11 @@ for sample in "import Mathlib.Logic.Basic" "import EvidentStd" "import FailureOu
     exit 1
   fi
 done
-# The semantics and the notation import Lean core only, so that they could move without evidentc.
-core_imports=$(cat FailureOutcomes/Semantics.lean FailureOutcomes/Dsl.lean | grep -E '^import[[:space:]]' || true)
-if echo "$core_imports" | grep -Ev '^import[[:space:]]+FailureOutcomes\.(Semantics|Dsl)$' | grep -q .; then
-  echo "Semantics.lean and Dsl.lean must import only each other: $core_imports" >&2
+# The semantics and the notation, moved to the evidentc library (Evidentc/Outcomes.lean and
+# Evidentc/Outcomes/Dsl.lean), import Lean core only.
+core_imports=$(cat ../../Evidentc/Outcomes.lean ../../Evidentc/Outcomes/Dsl.lean | grep -E '^import[[:space:]]' || true)
+if echo "$core_imports" | grep -Ev '^import[[:space:]]+Evidentc\.Outcomes$' | grep -q .; then
+  echo "Evidentc/Outcomes.lean and Evidentc/Outcomes/Dsl.lean must import only Evidentc.Outcomes: $core_imports" >&2
   exit 1
 fi
 
