@@ -11,7 +11,9 @@ of every finite trace from an initial state:
 * every admitted result has an admission: an approval record bound to the assessment it was
   admitted on (same result, revision, destination, policy version and digest, evidence
   snapshot), placed by a pull request of exactly that revision and destination that changes
-  neither the policy, the evaluator nor the evidence of another result; its present assessment
+  neither the policy, the evaluator nor the evidence of another result (of
+  `governance/units.json` it may add the unit of the result it places, and only under the
+  delegation, `unitAllowed`); its present assessment
   is at the revision and under the policy version and digest of that approval record, and
   current for the world of the step that entered `admitted`; and either the record was a
   maintainer's approval (an eligible assessment, an authorized actor) and the present
@@ -46,7 +48,9 @@ conflicting or refuted), the required checks of CI passed, a reviewer other than
 found no blocking problem at the head revision, the assessment is the one that CI's `placement
 report` job made for the pull request's current head (run on its merge commit) and the pull
 request cites by the link to that run, and the pull request states exactly the gaps of the
-assessment; and the result has no retain record. The assessment is the same computation as
+assessment; and the result has no retain record. Only such a pull request may add a unit to
+`governance/units.json`, and only the unit of the result it places (`PullRequest.clean`,
+`unitAllowed`, `units_of_clean`, `approve_rejected_of_*unit*`). The assessment is the same computation as
 always: the delegation changes who may place a result, not what the evidence shows. After the
 first release only a maintainer's approval authorizes (`*_rejected_of_unauthorized`), and a
 placement made under the delegation is not kept by a reassessment
@@ -104,8 +108,9 @@ namespace Governance
 namespace Lifecycle
 
 /-- A pull request that places or creates a result, as far as the lifecycle needs it: what it
-places, and whether it also changes the policy (`docs/placement-policy.md`, `governance/`, the
-placement rule of `AGENTS.md`), the evaluator (`experiments/placement-policy/`, and what defines
+places, which units it adds to or changes in `governance/units.json`, and whether it also
+changes the rest of the policy (`docs/placement-policy.md`, `governance/` apart from those units,
+the placement rule of `AGENTS.md`), the evaluator (`experiments/placement-policy/`, and what defines
 the required checks of CI and the evidence they produce: `.github/workflows/`,
 `scripts/experiments-matrix.py`, `scripts/placement-collect.py`, and `scripts/tested-claims.py`
 and `scripts/check-axioms.py`, which verify the evidence of every experiment's tested claims and
@@ -115,9 +120,14 @@ structure PullRequest where
   destination : Destination
   /-- The revision of the result that the pull request places. -/
   head : Revision
+  /-- The pull request changes the policy apart from the units of `governance/units.json`. -/
   changesPolicy : Bool
   changesEvaluator : Bool
   changesOtherEvidence : Bool
+  /-- The results whose units the pull request adds to `governance/units.json`. -/
+  unitsAdded : List ResultId := []
+  /-- The pull request changes or removes a unit that `governance/units.json` already has. -/
+  changesUnits : Bool := false
   /-- The author of the pull request (a person or an agent). -/
   author : String := ""
   /-- The actor of a review of the pull request that found no blocking problem, or `""` when
@@ -136,10 +146,18 @@ structure PullRequest where
   statedGaps : List (CriterionId × GapReason) := []
   deriving DecidableEq, Repr
 
+/-- The units the pull request adds to `governance/units.json` are none, or exactly one: the
+unit of the result it places. -/
+def PullRequest.addsOwnUnitAtMost (pr : PullRequest) : Bool :=
+  pr.unitsAdded == [] || pr.unitsAdded == [pr.result]
+
 /-- The pull request changes neither the policy, nor the evaluator (with what defines the
-required checks and their evidence), nor the evidence of another result. -/
+required checks and their evidence), nor the evidence of another result; of
+`governance/units.json` it changes no unit there and adds at most the unit of the result it
+places. Whether that addition is allowed is decided by `unitAllowed`. -/
 def PullRequest.clean (pr : PullRequest) : Bool :=
-  !pr.changesPolicy && !pr.changesEvaluator && !pr.changesOtherEvidence
+  !pr.changesPolicy && !pr.changesEvaluator && !pr.changesOtherEvidence && !pr.changesUnits &&
+    pr.addsOwnUnitAtMost
 
 /-- The pull request is one an approval record may be valid for: it is clean, and places
 exactly the result, destination and revision of the record. -/
@@ -217,6 +235,13 @@ version and digest), at the current revision and on the current evidence snapsho
 def _root_.Governance.Assessment.currentIn (a : Assessment) (w : World) : Bool :=
   a.policy == w.policy.version && a.revision == w.revision &&
     a.evidenceSnapshot == w.evidenceSnapshot
+
+/-- A pull request adds a unit to `governance/units.json` only under the delegation: when it adds
+one, the world is before the first release 0.1 and the pull request meets the conditions of the
+delegation for the assessment. A maintainer's approval does not cover a unit added alongside the
+placement, which is a change to the policy approved on its own. -/
+def unitAllowed (w : World) (a : Assessment) (pr : PullRequest) : Bool :=
+  pr.unitsAdded == [] || w.beforeFirstRelease && pr.delegates a
 
 /-- How the policy admits into a destination, when it has exactly one policy for it. -/
 def admissionOf (P : Policy) (d : Destination) : Option Admission :=
@@ -319,7 +344,7 @@ def step (auth : String → Bool) (w : World) (s : State) : Event → Option Sta
       if (s.stage == some .eligible || w.beforeFirstRelease) && a.currentIn w && rec.binds a &&
           grants auth rec a pr &&
           (byMaintainer auth rec a || w.beforeFirstRelease && s.retainRecord.isNone) &&
-          pr.places rec && byIncubation w.policy a.destination then
+          pr.places rec && unitAllowed w a pr && byIncubation w.policy a.destination then
         some { s with stage := some .approved, approval := some (rec, pr) }
       else none
     | _, _ => none
@@ -329,7 +354,7 @@ def step (auth : String → Bool) (w : World) (s : State) : Event → Option Sta
       if pr = pr0 then
         if a.currentIn w && rec.binds a && grants auth rec a pr &&
             (byMaintainer auth rec a || w.beforeFirstRelease && s.retainRecord.isNone) &&
-            pr.places rec then
+            pr.places rec && unitAllowed w a pr then
           some { s with stage := some .admitted, approval := none, placement := some ⟨rec, a, pr⟩ }
         else none
       else none
@@ -341,7 +366,7 @@ def step (auth : String → Bool) (w : World) (s : State) : Event → Option Sta
           grants auth rec (q.assess w.policy) pr &&
           (byMaintainer auth rec (q.assess w.policy) ||
             w.beforeFirstRelease && s.retainRecord.isNone) && pr.places rec &&
-          direct w.policy q.destination then
+          unitAllowed w (q.assess w.policy) pr && direct w.policy q.destination then
         some { s with
           stage := some .admitted, assessment := some (q.assess w.policy)
           placement := some ⟨rec, q.assess w.policy, pr⟩ }
@@ -611,7 +636,9 @@ theorem step_admitted_authority (h : step auth w s e = some s')
   all_goals simp_all
   all_goals
     rename_i hg
-    first | exact hg.1.2.imp_right And.left | exact hg.1.1.2.imp_right And.left
+    first
+      | exact hg.1.2.imp_right And.left | exact hg.1.1.2.imp_right And.left
+      | exact hg.1.1.1.2.imp_right And.left
 
 /-- **Safety.** At the end of every finite trace from an initial state whose last step is
 `(w, e)`, an admitted result has a placement whose approval record binds the assessment it was
@@ -720,8 +747,8 @@ theorem newly_admitted (h : step auth w s e = some s')
   all_goals
     rename_i hg
     first
-      | exact or_of_guard hg.1.1.2 hg.1.2
       | exact or_of_guard hg.1.1.1.2 hg.1.1.2
+      | exact or_of_guard hg.1.1.1.1.2 hg.1.1.1.2
 
 /-! ## No validation without a fresh assessment -/
 
@@ -806,7 +833,7 @@ theorem step_validated_early {x y : Lifecycle} (hs : s.stage = some x) (hx : x.v
   all_goals simp_all [Lifecycle.validated, grants]
   all_goals
     rename_i hg
-    exact ⟨_, _, ⟨rfl, rfl⟩, hg.1.1.1.1.2, or_and_of_guard hg.1.1.1.2 hg.1.1.2⟩
+    exact ⟨_, _, ⟨rfl, rfl⟩, hg.1.1.1.1.1.2, or_and_of_guard hg.1.1.1.1.2 hg.1.1.1.2⟩
 
 /-! ## Bypass transitions are rejected -/
 
@@ -881,6 +908,74 @@ theorem approve_rejected_of_unclean {rec : AdmissionRecord} {pr : PullRequest}
     (hc : pr.clean = false) : step auth w s (.approve rec pr) = none := by
   simp only [step]
   split <;> simp_all [PullRequest.places]
+
+/-! ### Units added by the pull request that places a result -/
+
+/-- A pull request that changes or removes a unit `governance/units.json` already has is not
+clean. -/
+theorem not_clean_of_changesUnits {pr : PullRequest} (h : pr.changesUnits = true) :
+    pr.clean = false := by
+  simp [PullRequest.clean, h]
+
+/-- A pull request that adds two units or more to `governance/units.json` is not clean. -/
+theorem not_clean_of_two_units {pr : PullRequest} {r r' : ResultId} {rs : List ResultId}
+    (h : pr.unitsAdded = r :: r' :: rs) : pr.clean = false := by
+  simp [PullRequest.clean, PullRequest.addsOwnUnitAtMost, h]
+
+/-- A pull request that adds the unit of a result other than the one it places is not clean. -/
+theorem not_clean_of_other_unit {pr : PullRequest} {r : ResultId} (h : r ∈ pr.unitsAdded)
+    (hr : r ≠ pr.result) : pr.clean = false := by
+  cases hu : pr.unitsAdded with
+  | nil => simp [hu] at h
+  | cons x xs =>
+    cases xs with
+    | nil =>
+      simp only [hu, List.mem_singleton] at h
+      subst h
+      simp [PullRequest.clean, PullRequest.addsOwnUnitAtMost, hu, hr]
+    | cons y ys => exact not_clean_of_two_units hu
+
+/-- What a clean pull request may do to `governance/units.json`: change no unit there, and add
+none, or only the unit of the result it places. -/
+theorem units_of_clean {pr : PullRequest} (h : pr.clean = true) :
+    pr.changesUnits = false ∧ (pr.unitsAdded = [] ∨ pr.unitsAdded = [pr.result]) := by
+  simp only [PullRequest.clean, PullRequest.addsOwnUnitAtMost, Bool.and_eq_true,
+    Bool.not_eq_true', Bool.or_eq_true, beq_iff_eq] at h
+  exact ⟨h.1.2, h.2⟩
+
+/-- `approve` for a pull request that changes or removes an existing unit of
+`governance/units.json` is rejected in every world, under the delegation or not. -/
+theorem approve_rejected_of_changesUnits {rec : AdmissionRecord} {pr : PullRequest}
+    (h : pr.changesUnits = true) : step auth w s (.approve rec pr) = none :=
+  approve_rejected_of_unclean (not_clean_of_changesUnits h)
+
+/-- `approve` for a pull request that adds two units or more is rejected in every world. -/
+theorem approve_rejected_of_two_units {rec : AdmissionRecord} {pr : PullRequest}
+    {r r' : ResultId} {rs : List ResultId} (h : pr.unitsAdded = r :: r' :: rs) :
+    step auth w s (.approve rec pr) = none :=
+  approve_rejected_of_unclean (not_clean_of_two_units h)
+
+/-- `approve` for a pull request that adds the unit of another result is rejected in every
+world. -/
+theorem approve_rejected_of_other_unit {rec : AdmissionRecord} {pr : PullRequest} {r : ResultId}
+    (h : r ∈ pr.unitsAdded) (hr : r ≠ pr.result) : step auth w s (.approve rec pr) = none :=
+  approve_rejected_of_unclean (not_clean_of_other_unit h hr)
+
+/-- `approve` for a pull request that adds a unit is rejected after the first release 0.1, even
+with a maintainer's approval: the unit is a change to the policy, approved on its own. -/
+theorem approve_rejected_of_unit_after_release {rec : AdmissionRecord} {pr : PullRequest}
+    (h : pr.unitsAdded ≠ []) (hw : w.beforeFirstRelease = false) :
+    step auth w s (.approve rec pr) = none := by
+  simp only [step]
+  split <;> simp_all [unitAllowed]
+
+/-- `approve` for a pull request that adds a unit and does not meet the conditions of the
+delegation for the assessment is rejected in every world, even with a maintainer's approval. -/
+theorem approve_rejected_of_unit_not_delegated {rec : AdmissionRecord} {pr : PullRequest}
+    {a : Assessment} (ha : s.assessment = some a) (h : pr.unitsAdded ≠ [])
+    (hd : pr.delegates a = false) : step auth w s (.approve rec pr) = none := by
+  simp only [step, ha]
+  split <;> simp_all [unitAllowed]
 
 /-- `approve` on an assessment that is no longer current (the policy, the revision or the
 evidence changed) is rejected. -/
@@ -1134,7 +1229,9 @@ theorem RetainedByMaintainer.step (hi : RetainedByMaintainer auth s)
   all_goals
     intro hr
     rename_i hg
-    exact hg.1.1.2.resolve_right fun h => hr h.2
+    first
+      | exact hg.1.1.2.resolve_right fun h => hr h.2
+      | exact hg.1.1.1.2.resolve_right fun h => hr h.2
 
 /-- **Retain stays the maintainer's.** At the end of every finite trace from an initial state,
 a result with a retain record (one that a maintainer retained, at any step of the trace) is

@@ -206,6 +206,56 @@ theorem delegated_revalidation_needs_maintainer :
       some (some .eligible) := by
   decide
 
+/-! A delegated pull request may add one unit to `governance/units.json`: the unit of the result
+it places. It may not change an existing unit, add two units or add the unit of another result;
+and a maintainer's approval, or the full rules after the first release, do not cover a unit added
+alongside the placement. -/
+
+/-- Another result, whose unit a pull request might add. -/
+def otherResult : ResultId := ⟨"example/other"⟩
+
+/-- The delegated pull request that also adds the unit of the result it places. -/
+def withOwnUnit : PullRequest := { delegatedPullRequest with unitsAdded := [result] }
+
+/-- Before the first release, a delegated pull request that adds only its own unit is approved
+and admitted. -/
+theorem delegated_admits_with_own_unit :
+    (run authorized researching (delegated early withOwnUnit)).map (·.stage) =
+      some (some .admitted) := by
+  decide
+
+/-- Adding the unit of another result: rejected. -/
+theorem delegated_rejected_of_other_unit :
+    (run authorized researching
+      (delegated early { delegatedPullRequest with unitsAdded := [otherResult] })).isNone := by
+  decide
+
+/-- Adding two units, its own among them: rejected. -/
+theorem delegated_rejected_of_two_units :
+    (run authorized researching
+      (delegated early { withOwnUnit with unitsAdded := [result, otherResult] })).isNone := by
+  decide
+
+/-- Changing an existing unit, besides adding its own: rejected. -/
+theorem delegated_rejected_of_changed_unit :
+    (run authorized researching
+      (delegated early { withOwnUnit with changesUnits := true })).isNone := by
+  decide
+
+/-- A maintainer's approval of an eligible result does not cover its own unit added alongside
+the placement: rejected after the first release, and before it too when the pull request does
+not meet the conditions of the delegation. -/
+theorem maintainer_rejected_of_own_unit :
+    (run authorized researching
+      [(world, .assess (request "snapshot-1")),
+       (world, .approve (record "owner" "snapshot-1") { pullRequest with unitsAdded := [result] })]
+      ).isNone ∧
+    (run authorized researching
+      [(early, .assess (request "snapshot-1")),
+       (early, .approve (record "owner" "snapshot-1") { pullRequest with unitsAdded := [result] })]
+      ).isNone := by
+  decide
+
 /-- A decision of the owner to retain the result. -/
 def retainDecision : DecisionRecord := { result, actor := "owner", reference := "decision" }
 
