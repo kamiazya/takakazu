@@ -95,9 +95,11 @@ theorem `ModelFrontendModels.byteEq_spec`, not counted.
   equality, so every target here provides `exact-bits` (`adapterGuarantee`), and an adapter that
   provides less (equality up to NaN, a tolerance) cannot be stated without changing
   `target-capabilities`.
-- The names of the contracts are defined in `Main.lean` of `conformance-harness`, an executable
-  root that cannot be imported, so `Main.lean` here repeats them (`contractName`, and the names
-  of outcomes and verdicts for `lean-run`).
+- Resolved: the names of the contracts, outcomes and verdicts were defined in `Main.lean` of
+  `conformance-harness`, an executable root that cannot be imported, and were repeated here.
+  They moved into its library (`Contract.name`, `Outcome.name`, `Verdict.name`, in the commit
+  "conformance-harness: move the names of contracts, outcomes and verdicts into the library"),
+  which `Main.lean` here uses.
 - Two vocabularies of guarantees disagree: `Relation.satisfies` of `target-capabilities` lets
   `exact` satisfy every bounded tolerance in ulps, while `Contract.ulps` of `conformance-harness`
   rejects NaN words that exact bits accept. `implies` here follows the contracts.

@@ -17,17 +17,9 @@ target.
 
 open Evidentc EndToEndRequest ConformanceHarness
 
-/-- The names of the contracts in a specification of `conformance-harness` (as its `Main.lean`
-names them, which is not a library module). -/
-def contractName : Contract → String
-  | .exactBits => "exact-bits"
-  | .nanEqual => "nan-equal"
-  | .ulps k => s!"ulps:{k}"
-  | .declaredFailure => "declared-failure"
-
 def describe {t : Target} : Unsupported t → String
   | .guarantee req prov =>
-    s!"unsupported: the guarantee {contractName req} is not implied by the adapter's {contractName prov}"
+    s!"unsupported: the guarantee {req.name} is not implied by the adapter's {prov.name}"
   | .frontend d => s!"unsupported: {d}"
   | .precondition d is => s!"unsupported: {d} ({is.length} issues of the adapter)"
 
@@ -66,7 +58,7 @@ def nums (xs : List Nat) : String := " ".intercalate (xs.map toString)
 
 def spec (s : Suite) : String :=
   "\n".intercalate ([s!"model {s.model}", s!"fields {s.fields}", s!"inputs {nums s.inputs}"] ++
-    s.ops.map fun (r, fs) => s!"op {r.name} {contractName r.guarantee} {nums fs}")
+    s.ops.map fun (r, fs) => s!"op {r.name} {r.guarantee.name} {nums fs}")
 
 def source (s : Suite) : Except String String := do
   let texts ← s.ops.mapM fun (r, _) =>
@@ -74,19 +66,6 @@ def source (s : Suite) : Except String String := do
     | .ok a => pure a.text
     | .error u => throw s!"{r.name}: {describe u}"
   pure ("\n\n".intercalate texts)
-
-
-def outcomeName : Outcome → String
-  | .passed => "passed"
-  | .failed => "failed"
-  | .unsupported => "unsupported"
-  | .skipped => "skipped"
-  | .unavailable => "unavailable"
-
-def verdictName : Verdict → String
-  | .pass => "pass"
-  | .fail => "fail"
-  | .incomplete => "incomplete"
 
 /-- Evaluates each request's AST, with the AST semantics of its adapter, on the lines of a
 vectors file, and decides each case with `classify` and the run with `verdict` of
@@ -125,11 +104,11 @@ def leanRun (s : Suite) (vectors : String) : Except String (List String × Strin
   let mut passed := 0
   for (((name, contract, _), _, _), (p, q)) in fns.zip counts.toList do
     passed := passed + p
-    out := out ++ [s!"op {name} ({contractName contract}): {p + q} cases: {p} passed, {q} failed, 0 unsupported, 0 skipped, 0 unavailable"]
+    out := out ++ [s!"op {name} ({contract.name}): {p + q} cases: {p} passed, {q} failed, 0 unsupported, 0 skipped, 0 unavailable"]
   let total := results.size
   out := out ++ [s!"model {s.model}: {lines.length} vectors lines, {fns.length} operations",
     s!"cases: {total}: {passed} passed, {total - passed} failed, 0 unsupported, 0 skipped, 0 unavailable",
-    s!"verdict: {verdictName (verdict (fns.map (·.1.1)) results.toList)}"]
+    s!"verdict: {(verdict (fns.map (·.1.1)) results.toList).name}"]
   pure (out, "\n".intercalate dump.toList ++ "\n")
 
 def claims : List Claim := [
