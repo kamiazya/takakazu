@@ -6,7 +6,9 @@ use: a carrier type `F` and one function per operation. The `f32` parts of the I
 (`Evidentc.Ir`) and of the Rust and WGSL ASTs (`Evidentc.Target.Rust`,
 `Evidentc.Target.Wgsl`) are given a semantics over every `Binary32Ops`, so a lowering
 theorem stated for every instance holds for whichever one a target implements, provided
-its operations are functions of their operands.
+its operations are functions of their operands. On NaN results no target is such an instance
+(see NaN results below), so the theorems carry over to a target only up to the bits of NaN
+results.
 
 `Binary32.rne` is the instance the IR's semantics is stated against: a finite model of
 IEEE 754-2019 binary32 on bit patterns (`BitVec 32`), with round-to-nearest-even
@@ -37,6 +39,31 @@ subnormal; `Binary32.units` is that integer. An exact result is a nonnegative ra
 `p / q` in these units with a sign, and `Binary32.roundMag` rounds it. NaN results are the
 single quiet NaN `0x7FC00000`: IEEE 754 does not fix the sign or payload of a NaN result,
 and targets differ, so a statement about a NaN result says only that it is a NaN.
+
+## NaN results
+
+The semantic assumption about each target treats a NaN result as a set of values: any NaN, with
+its sign and payload unspecified. For rustc, the Rust reference and the standard library leave
+the bits of a NaN that an `f32` operation produces non-deterministic, and they can depend on code
+generation, not only on the operands: LLVM may exchange the operands of a commutative operation,
+and on x86_64 the hardware returns the payload of the first NaN operand, so the same source
+expression compiled in two contexts, or in the release and the debug profiles, can give NaNs of
+different bits. For WGSL, the specification fixes no bit pattern of a NaN, and under its Finite
+Math Assumption (§ 15.7.2) a NaN result may be an indeterminate value (see `Evidentc.Target.Wgsl`
+for what that excludes). So the assumption that a target computes `Binary32.rne` reads: on every
+input where the model's result is not a NaN, the target's result has the model's bits; where the
+model's result is a NaN, the target's result is a NaN of any bits.
+
+A test that compares a target's results with the model, a reference or another function compares
+them with bit equality up to NaN: the same bits on results that are not NaN, the sign of zero
+included, and two NaNs equal whatever their bits; a NaN and a value that is not a NaN differ, in
+either order. Its claim says which equality it used, and how many results were NaN and how many
+of those differed in bits; where none did, it may say that plain bit equality held on its inputs.
+For the Rust programs of the tests, the equality is defined in `scripts/f32_results.rs`. The
+comparisons of posterize-f32 and two-sum use it; the other programs that compare `f32`
+results (the GPU programs and the CPU programs of the experiments on mathlib) still define
+their own and move to it later (#358).
+`Binary32.rne` keeps returning the one NaN `0x7FC00000`; the model does not change.
 
 ## Exactness
 

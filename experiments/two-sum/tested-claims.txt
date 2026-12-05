@@ -6,7 +6,8 @@ wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate 
 reference_matches_python	on the {check_vectors.py.count} pairs of `generate vectors`
 reference_matches_python	the relations hold exactly on the {check_vectors.py.two} pairs with the hypotheses of two_sum_exact, the {check_vectors.py.fast} with those of fast_two_sum_exact and the {check_vectors.py.prod} with those of two_prod_fma_exact
 cpu_matches_reference	with rustc {rustc} on {host}
-cpu_matches_reference	on the {vectors_cpu.rs.count} pairs of `generate vectors`
+cpu_matches_reference	on the {vectors_cpu.rs.count} pairs of `generate vectors` under bit equality up to NaN
+cpu_matches_reference	of the {vectors_cpu.rs.words} words compared, {vectors_cpu.rs.nan} were NaN on both sides, {vectors_cpu.rs.nan_differ} of them with different bits
 cpu_relation_random	with rustc {rustc} on {host}
 cpu_relation_random	on {vectors_cpu.rs.random} pseudo-random pairs
 cpu_relation_random	two_sum_err on the {vectors_cpu.rs.two} pairs with those of two_sum_exact, fast_two_sum_err on the {vectors_cpu.rs.fast} with those of fast_two_sum_exact, and fma(a, b, −p) with f32::mul_add on the {vectors_cpu.rs.prod} with those of two_prod_fma_exact, 0 failures

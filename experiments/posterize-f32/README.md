@@ -97,7 +97,8 @@ against what it observes (`tested-claims.txt`).
 - **assumed** `rust_f32_is_ieee_binary32`: Rust's `<` on `f32` is IEEE 754 compareQuietLess
   (from the documentation of `PartialOrd for f32`; not proven, and compared with the build
   machine's `Float32` `<` by `#guard` on 175,561 pairs only), and its `*` and `f32::trunc` are the
-  model's.
+  model's, up to the bits of NaN results: a NaN result is any NaN, with sign and payload
+  unspecified, so results are compared with bit equality up to NaN (`scripts/f32_results.rs`).
 - **assumed** `wgsl_f32_ast_semantics_scope`: where WGSL can differ. On finite operands the WGSL
   result equals the model's apart from the flushing of subnormals and the sign of zero: a
   subnormal may be flushed to zero, which can change a comparison (`-1e-45 < 0` is true, and
@@ -106,8 +107,15 @@ against what it observes (`tested-claims.txt`).
 - **tested** `rust_output_parses`, `wesl_output_validates`: rustc 1.97.1 and naga-cli 30.0.2.
 - **tested** `reference_matches_python`: the Lean vectors equal an implementation in Python with
   exact rational arithmetic on 20027 inputs.
-- **tested** `cpu_matches_reference`, `cpu_exhaustive`: the compiled Rust has the bits of the
-  vectors, and of a specification computed in f64 on all 2^32 bit patterns (x86_64 Linux).
+- **tested** `cpu_matches_reference`, `cpu_exhaustive`: the compiled Rust agrees with the
+  vectors, and with a specification computed in f64 on all 2^32 bit patterns (x86_64 Linux),
+  under bit equality up to NaN (`scripts/f32_results.rs`: the same bits on results that are not
+  NaN, the sign of zero included, and a NaN for a NaN). Plain bit equality does not hold: the
+  NaN argument goes through `*` and `trunc`, and 40 of the 41 NaN results of the vectors, and
+  16777213 of the 16777214 of the bit patterns, have other bits than the model's or the
+  specification's NaN `0x7FC00000`.
+  `check.sh` also shows that the comparison passes a NaN of other bits and fails a NaN result
+  changed to `+0` and a `+0` result changed to a NaN.
 - **tested** `negative_controls`: three mutated lowerings (`PosterizeF32.Mutant`; the lowering
   is mutated, not the emitted text): the operands of `min` exchanged, those of `max` exchanged,
   and the targets' built-in `max` and `min` in place of the comparisons. In Rust each compiles
