@@ -5,11 +5,13 @@
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh);
 # evident-std and the shared evidentc library each on its own; the proofs (Lean core and
-# evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory; the
-# library WaveGrid is compiled from the sources of experiments/wave-grid); no native_decide;
+# evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory); no
+# native_decide;
 # the axioms of the theorems (none may trust Lean.ofReduceBool). Then, for the shipped 8 x 8
 # grid: code generation (the per-cell kernel, the mutant without the bounds check, the loop
-# form in WGSL and Rust, vectors, manifest); the kernel has the bounds check and the mutant
+# form in WGSL and Rust, vectors, manifest); the loop forms equal the ones shown in the README
+# of experiments/wave-grid, whose program the wave program here copies, and a changed copy
+# differs (same_as_wave_grid.py); the kernel has the bounds check and the mutant
 # differs from it in those lines only; naga validates the three WGSL modules and rustc the
 # Rust; the kernel evaluated in Lean against the loop program on the vectors, and the mutant
 # differs; the negative controls are refused per cell and lowered in loop form. naga and the
@@ -70,7 +72,7 @@ mem_kib=4194304
 step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (cd ../.. && ulimit -v "$mem_kib" && lake build)
 
-step "lake build (checks the proofs, the WaveGrid library of experiments/wave-grid, the generator), every process under $((mem_kib / 1048576)) GiB of virtual memory"
+step "lake build (checks the proofs and the generator), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (ulimit -v "$mem_kib" && lake build)
 
 step "no native_decide in the sources"
@@ -85,7 +87,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 18 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 17 <<<"$axioms"
 
 dir=out/default
 mkdir -p "$dir"
@@ -101,6 +103,24 @@ for f in "$dir"/wave_kernel.wgsl "$dir"/wave_kernel_no_bounds.wgsl "$dir"/wave_l
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
 python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$dir/manifest.json"
+
+step "the loop forms equal the code shown in the README of experiments/wave-grid; a changed copy differs"
+python3 -I same_as_wave_grid.py ../wave-grid/README.md "$dir/wave_loop.rs" "$dir/wave_loop.wesl" | tee "$dir/same.log"
+python3 "$tc" grab "$rec" same.rust "$dir/same.log" 'wave_loop\.rs: equal to the rust block of wave-grid \(([0-9]+) lines\)$'
+python3 "$tc" grab "$rec" same.wesl "$dir/same.log" 'wave_loop\.wesl: equal to the wgsl block of wave-grid \(([0-9]+) lines\)$'
+# Negative control: the coefficient 0.2 changed to 0.21 in a copy of each form.
+sed 's/(0\.2)/(0.21)/' "$dir/wave_loop.rs" > "$dir/wave_loop_changed.rs"
+sed 's/(0\.2)/(0.21)/' "$dir/wave_loop.wesl" > "$dir/wave_loop_changed.wesl"
+for changed in rs wesl; do
+  if cmp -s "$dir/wave_loop.$changed" "$dir/wave_loop_changed.$changed"; then
+    echo "the changed copy of wave_loop.$changed is not changed" >&2; exit 1
+  fi
+done
+set +e
+python3 -I same_as_wave_grid.py ../wave-grid/README.md "$dir/wave_loop_changed.rs" "$dir/wave_loop_changed.wesl" 2>/dev/null
+changed_status=$?
+set -e
+[ "$changed_status" = 1 ] || { echo "the changed copies passed the comparison (exit $changed_status)" >&2; exit 1; }
 
 step "the kernel has the bounds check and storage bindings; the mutant lacks only the check"
 grep -qxF '    if (gid.x >= 6u) || (gid.y >= 6u) || (gid.z >= 1u) {' "$dir/wave_kernel.wgsl"

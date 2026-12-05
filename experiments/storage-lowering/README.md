@@ -37,7 +37,8 @@ The statements are those of the loop body, lowered by the evidentc lowering of t
   - every stored array is writable, `gid` is not a name of the program, and the name of the entry point is a valid identifier that is not the name of an array.
 
   The first three are the hypotheses of the issue: no two invocations write the same cell, and no invocation reads a cell that another writes. The workgroup size is fixed (64, 8 × 8 or 4 × 4 × 4 for one, two or three counters).
-- `StorageLowering.Wave` (`StorageLowering/Wave.lean`): the kernel of `WaveGrid.program P`, the loop program of wave-grid (whose sources this package compiles, see `lakefile.toml`; its mathlib part `WaveEnergy` is not built here), and the negative controls.
+- `StorageLowering.Wave.program P` (`StorageLowering/Stencil.lean`): the loop program of one step of the damped 2-D wave equation on an `n × n` grid (two nested loops over the interior cells; each reads `cur` at the cell and its four neighbours and `prev` at the cell, and writes `prev` at the cell with the coefficients `0.2`, `0.8` and `0.6`). It is a copy, statement for statement, of the program of [wave-grid](../wave-grid/README.md) for that experiment's shipped coefficients. That experiment requires mathlib, so this package does not import it; `check.sh` compares the loop forms that the copy prints for the 8 × 8 grid with the code that the README of wave-grid shows (`same_as_wave_grid.py`, claim `same_loop_as_wave_grid`). What the step computes, the five-point formula, is proven there (`WaveGrid.program_runWith`), not here.
+- `StorageLowering.Wave` (`StorageLowering/Wave.lean`): the kernel of `program P` and the negative controls.
 
 ## Theorems
 
@@ -47,12 +48,12 @@ The statements are those of the loop body, lowered by the evidentc lowering of t
 | `frame_stmts` (`StorageLowering/Frame.lean`) | a straight-line body that stores only at `e₀` and loads a stored array only at `e₀`, run with the same environments from two array states that agree at the cell `e₀` of the stored arrays and on every other array, fails on both or succeeds on both; the results agree at that cell and keep their own starting values everywhere else |
 | `fold_frames`, `fold_eq` (`StorageLowering/Fold.lean`) | for invocations that frame at distinct own cells, a run of a list of distinct invocations leaves, at the own cell of each, what that invocation leaves when it runs alone on the initial arrays, and the initial arrays elsewhere; so two lists with the same members leave the same arrays |
 | `execFIStmts_nestBody` | a nest of loops is the run of its innermost body once per id of the grid, in the order of the loops |
-| `Wave.kernel_next` | for every valid `P` whose lowering succeeds, every binary32 interface, every outcome out of range, all fields of `n²` values and every such list of ids, the kernel leaves `cur` unchanged and `WaveGrid.next` (the five-point step at every interior cell, the old value at the border) in `prev`; composed with `WaveGrid.program_runWith` of wave-grid |
-| `Wave.default_perCell`, `default_entryNameOk`, `default_lowers`, `default_dispatchIds`, `default_kernel_next` | the shipped 8 × 8 program passes the check, its lowering succeeds, and the dispatch of one workgroup of 8 × 8 (36 ids in the grid, 28 past it) satisfies the hypothesis of the theorem, all by `decide`; so `kernel_next` applies to the shipped kernel without trusting the compiled generator |
+| `Wave.kernel_runWith` | for every `P` whose lowering succeeds, every binary32 interface, every outcome out of range, all fields `cur` and `prev` of `n²` values and every such list of ids, the kernel's dispatch equals `(program P).runWith ops OobOf.trap [cur, prev]`; `toKernel?_dispatch` applied to the wave program |
+| `Wave.default_perCell`, `default_entryNameOk`, `default_lowers`, `default_dispatchIds`, `default_kernel_runWith` | the shipped 8 × 8 program passes the check, its lowering succeeds, and the dispatch of one workgroup of 8 × 8 (36 ids in the grid, 28 past it) satisfies the hypothesis of the theorem, all by `decide`; so `kernel_runWith` applies to the shipped kernel without trusting the compiled generator |
 | `Wave.writesNeighbour_refused`, `readsShifted_refused`, `sharedCell_refused` | negative controls, by `decide`: three programs that pass `F32IndexedProgram.checked` (so the loop form is lowered) are refused by the per-cell check, each for the stated reason only (`failsOwnCellOnly` for the first two, `failsCellsOnly` for the third): a body that also writes the neighbouring cell `k + 1`, one that reads `prev`, which it writes, at the shifted cell `k + n`, and one whose own cell `n + 1 + i` is the same for every `j` |
-| `Wave.noBounds_caught` | negative control: the kernel without the bounds check, on the order that starts with the id `(7, 7, 0)` past the grid and then holds every id of the grid (an order the theorem covers), leaves no arrays for every input and every binary32 interface when an access out of range has no value (it reads `cur[72]`), while the kernel with the check leaves the next field |
+| `Wave.noBounds_caught` | negative control: the kernel without the bounds check, on the order that starts with the id `(7, 7, 0)` past the grid and then holds every id of the grid (an order the theorem covers), leaves no arrays for every input and every binary32 interface when an access out of range has no value (it reads `cur[72]`), while the kernel with the check leaves the arrays of the loop program |
 
-`Axioms.lean`, which `check.sh` runs, lists 18 theorems; each depends on `propext`, `Classical.choice` and `Quot.sound` only, and none on `Lean.ofReduceBool`. No mathlib.
+`Axioms.lean`, which `check.sh` runs, lists 17 theorems; each depends on `propext`, `Classical.choice` and `Quot.sound` only, and none on `Lean.ofReduceBool`. No mathlib.
 
 What is not proven:
 
@@ -71,7 +72,7 @@ ids past the grid are allowed).
 | Claim | Status | Evidence |
 |---|---|---|
 | `per_cell_matches_loop` | proven | `toKernel?_dispatch`, with `frame_stmts`, `fold_eq`, `execFIStmts_nestBody` |
-| `wave_kernel_next` | proven | `Wave.kernel_next`, `Wave.default_kernel_next`, `WaveGrid.program_runWith` |
+| `wave_kernel_matches_loop` | proven | `Wave.kernel_runWith`, `Wave.default_kernel_runWith` |
 | `per_cell_check_decided` | proven | `Wave.default_perCell`, `default_entryNameOk`, `default_dispatchIds` (`decide`) |
 | `negative_controls_refused` | proven | `Wave.writesNeighbour_refused`, `readsShifted_refused`, `sharedCell_refused` (`decide`) |
 | `bounds_check_needed` | proven | `Wave.noBounds_caught`; with out-of-range reads giving `0` and writes dropped, a `#guard` on one input and the vectors (tested) |
@@ -79,6 +80,7 @@ ids past the grid are allowed).
 | `wgsl_semantics_faithful`, `wgsl_printer_faithful` | assumed | see above |
 | `kernel_validates` | tested | naga-cli 30.0.2 validates the kernel, the kernel without the bounds check (naga does not catch it) and the loop form of the 8 × 8 grid, and the kernel and the loop form for sides 3, 4, 5, 13 and 64 |
 | `lean_kernel_matches_loop` | tested | `generate compare`: the kernel evaluated in Lean over the 64 ids of one workgroup of 8 × 8 equals the loop program bit for bit on 208 pairs of fields; the kernel without the bounds check (out-of-range reads `0`, writes dropped) differs on 204 of them; also for sides 3, 4, 5, 13 (28 pairs each) and 64 (10 pairs) |
+| `same_loop_as_wave_grid` | tested | `same_as_wave_grid.py`: for the 8 × 8 grid, the 13 lines of `generate rust` and of `generate loop-wesl` equal the code blocks that the README of wave-grid shows for its `generate rust` and `generate wesl`, and copies with `0.2` changed to `0.21` differ. Printed text for one side, not a proof that the two Lean programs are equal; that README is assumed to show what wave-grid prints |
 | `gpu_values` | tested | `experiments/gpu-conformance/run-storage.sh` (by hand, not in CI), record `records/storage.json` of 2026-12-05: on Mesa lavapipe 25.2.8 through wgpu 30.0.2, the per-cell kernel and the loop form of 8 × 8 and 64 × 64 grids both equal the Rust loop form on 4380 pairs of fields (0 mismatched values) and the Lean vectors; the kernel without the bounds check differs on 204 of 208 vector pairs; a changed coefficient is caught |
 | `gpu_values_other_platforms` | unknown | other drivers and GPU hardware are not tested |
 
@@ -95,7 +97,7 @@ bash experiments/storage-lowering/check.sh
 bash experiments/gpu-conformance/run-storage.sh   # opt-in, needs lavapipe; after check.sh
 ```
 
-`check.sh` builds evident-std, the shared library and this package (every Lean process under 4 GiB of virtual memory), searches for `native_decide`, checks the axioms of 18 theorems, generates the kernel, the kernel without the bounds check, the loop form in WGSL and Rust, the vectors and the manifest for the 8 × 8 grid, checks that the kernel has the bounds check and that the mutant differs from it only there, validates the three WGSL modules with naga and compiles the Rust with rustc (`scripts/check-generated.sh`), runs `generate compare` and `generate controls`, repeats naga and the comparison for sides 3, 4, 5, 13 and 64 (13 has ids past the grid in both directions; 64 also gives the inputs of `run-storage.sh`), and verifies the tested claims, with a copy of a wrong count that must fail.
+`check.sh` builds evident-std, the shared library and this package (every Lean process under 4 GiB of virtual memory), searches for `native_decide`, checks the axioms of 17 theorems, generates the kernel, the kernel without the bounds check, the loop form in WGSL and Rust, the vectors and the manifest for the 8 × 8 grid, compares the loop forms with the code shown in the README of wave-grid (and a changed copy must differ), checks that the kernel has the bounds check and that the mutant differs from it only there, validates the three WGSL modules with naga and compiles the Rust with rustc (`scripts/check-generated.sh`), runs `generate compare` and `generate controls`, repeats naga and the comparison for sides 3, 4, 5, 13 and 64 (13 has ids past the grid in both directions; 64 also gives the inputs of `run-storage.sh`), and verifies the tested claims, with a copy of a wrong count that must fail.
 
 ## Open questions
 

@@ -1,15 +1,15 @@
 import StorageLowering.Theorem
-import WaveGrid
+import StorageLowering.Stencil
 
 /-!
-# The wave step of `experiments/wave-grid`, per cell
+# The wave step, per cell
 
-`WaveGrid.program P`, the loop program of one step of the damped 2-D wave equation, passes the
-per-cell check: its innermost body stores `prev` only at the cell `k = (j + 1) * n + (i + 1)`,
-reads `prev` only there, and reads `cur`, which it never stores, at `k` and its four
-neighbours. So the lowering gives a kernel with one invocation per interior cell, and
-`kernel_next` composes `toKernel?_dispatch` with `WaveGrid.program_runWith`: running the
-kernel once for every id leaves `cur` unchanged and the next field in `prev`.
+`program P` (`StorageLowering.Stencil`, the loop program of the wave step of
+`experiments/wave-grid`, copied), passes the per-cell check: its innermost body stores `prev`
+only at the cell `k = (j + 1) * n + (i + 1)`, reads `prev` only there, and reads `cur`, which
+it never stores, at `k` and its four neighbours. So the lowering gives a kernel with one
+invocation per interior cell, and `kernel_runWith` instantiates `toKernel?_dispatch`:
+running the kernel once for every id leaves the arrays that the loop program leaves.
 
 The negative controls are programs that pass `F32IndexedProgram.checked` (so the loop form
 is lowered) but not the per-cell check: a body that also writes the neighbouring cell
@@ -22,7 +22,7 @@ dispatch has ids past the grid, as a dispatch of whole workgroups of `8 × 8` ha
 
 namespace StorageLowering.Wave
 
-open Evidentc WaveGrid
+open Evidentc
 
 def entryName : String := "wave_step"
 
@@ -42,21 +42,20 @@ theorem default_lowers : toKernel? entryName (program defaultParams) = .ok (kern
   rw [toKernel?, default_perCell, default_entryNameOk]
   rfl
 
-/-- For every valid `P` whose lowering succeeds, every binary32 interface, every behavior out
-of range, all fields of `n²` values and every list of ids that holds each id of the grid
-once, running the kernel leaves `cur` unchanged and `WaveGrid.next` in `prev`. -/
-theorem kernel_next {F : Type} (ops : Binary32Ops F) (o : OobOf F) (P : Params) (hP : P.valid = true)
+/-- For every `P` whose lowering succeeds, every binary32 interface, every behavior out of
+range, all fields of `n²` values and every list of ids that holds each id of the grid once,
+running the kernel leaves the arrays that the loop program leaves. -/
+theorem kernel_runWith {F : Type} (ops : Binary32Ops F) (o : OobOf F) (P : Params)
     (k : Kernel) (hk : toKernel? entryName (program P) = .ok k) (cur prev : List F)
     (hc : cur.length = P.n * P.n) (hp : prev.length = P.n * P.n) (ids : List Gid)
     (hids : (ids.filter k.inGrid).Perm (gridIds k.counters)) :
-    k.dispatch ops o [cur, prev] ids = some [cur, next ops P cur prev] := by
-  rw [toKernel?_dispatch ops o entryName (program P) k hk [cur, prev] rfl
+    k.dispatch ops o [cur, prev] ids = (program P).runWith ops OobOf.trap [cur, prev] :=
+  toKernel?_dispatch ops o entryName (program P) k hk [cur, prev] rfl
     (fun a ha => by
       simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at ha
       rcases ha with rfl | rfl
       · exact hc
-      · exact hp) ids hids,
-    program_runWith ops P hP cur prev hc hp]
+      · exact hp) ids hids
 
 /-- The dispatch of one workgroup of `8 × 8` for the shipped `8 × 8` grid (`6 × 6` interior
 cells) holds each id of the grid once, and `28` ids past it. -/
@@ -65,11 +64,11 @@ theorem default_dispatchIds :
       (gridIds (kernel defaultParams).counters) :=
   List.isPerm_iff.mp (by decide)
 
-theorem default_kernel_next {F : Type} (ops : Binary32Ops F) (o : OobOf F) (cur prev : List F)
+theorem default_kernel_runWith {F : Type} (ops : Binary32Ops F) (o : OobOf F) (cur prev : List F)
     (hc : cur.length = 64) (hp : prev.length = 64) :
     (kernel defaultParams).dispatch ops o [cur, prev] (dispatchIds defaultParams) =
-      some [cur, next ops defaultParams cur prev] :=
-  kernel_next ops o defaultParams (by decide) _ default_lowers cur prev hc hp _ default_dispatchIds
+      (program defaultParams).runWith ops OobOf.trap [cur, prev] :=
+  kernel_runWith ops o defaultParams _ default_lowers cur prev hc hp _ default_dispatchIds
 
 /-! ## Negative controls -/
 
@@ -142,13 +141,14 @@ theorem body_eq : (kernel defaultParams).body = (cellBody defaultParams).map Ir.
 /-- The kernel without the bounds check is caught: on the order `pastFirst` it leaves no
 arrays at all for every input, over every binary32 interface, when an access out of range
 has no value (`OobOf.trap`): the id `(7, 7, 0)` reads `cur[72]`. The kernel with the check
-leaves the next field on the same order. -/
+leaves the arrays of the loop program on the same order. That the loop program leaves arrays
+(is not `none`) is not proven here; `generate compare` observes it on the vectors. -/
 theorem noBounds_caught {F : Type} (ops : Binary32Ops F) (cur prev : List F) (hc : cur.length = 64)
     (hp : prev.length = 64) :
     (kernel defaultParams).dispatch ops OobOf.trap [cur, prev] pastFirst =
-        some [cur, next ops defaultParams cur prev] ∧
+        (program defaultParams).runWith ops OobOf.trap [cur, prev] ∧
       (noBounds defaultParams).dispatch ops OobOf.trap [cur, prev] pastFirst = none := by
-  refine ⟨kernel_next ops _ defaultParams (by decide) _ default_lowers cur prev hc hp _ pastFirst_perm, ?_⟩
+  refine ⟨kernel_runWith ops _ defaultParams _ default_lowers cur prev hc hp _ pastFirst_perm, ?_⟩
   have hv : (noBounds defaultParams).valid = true := by decide
   rw [Kernel.dispatch, if_pos ⟨rfl, by simp [hc, hp, noBounds, kernel, toKernel, program, defaultParams], hv⟩,
     pastFirst, List.foldlM_cons]

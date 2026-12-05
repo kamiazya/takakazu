@@ -10,14 +10,6 @@ defaultTargets = ["StorageLowering", "generate"]
 name = "evidentc"
 path = "../.."
 
-# The 2-D wave step of experiments/wave-grid, compiled here from its sources: the library
-# WaveGrid of that experiment uses Lean core and evidentc only (its mathlib library,
-# WaveEnergy, is not built here).
-[[lean_lib]]
-name = "WaveGrid"
-srcDir = "../wave-grid"
-roots = ["WaveGrid"]
-
 [[lean_lib]]
 name = "StorageLowering"
 
