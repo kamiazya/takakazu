@@ -7,7 +7,7 @@
 //
 // The definitions follow the Lean definitions of ConformanceHarness (Contract.lean,
 // Verdict.lean), where their properties are proven; `self-test TABLE` compares the decisions of
-// this file with the table that `lake exe table` prints from the Lean definitions.
+// this file with the table that `lake exe generate table` prints from the Lean definitions.
 //
 // Specification file (one directive per line, `#` starts a comment):
 //
@@ -334,10 +334,7 @@ pub fn run(spec: &Spec, vectors: &str, target: &mut dyn Target, opt: &Options) -
                 }
             }
             if let Some(g) = &got {
-                let _ = writeln!(dump, "{} {} {}", n + 1, op.name, match g {
-                    Obs::Failure => "fail".to_string(),
-                    Obs::Value(v) => v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "),
-                });
+                let _ = writeln!(dump, "{}", dump_line(n + 1, &op.name, g));
             }
             if o == Outcome::Failed && shown < 5 {
                 shown += 1;
@@ -410,22 +407,52 @@ fn bit(s: &str) -> bool {
     s == "1"
 }
 
-fn parse_dump(text: &str) -> std::collections::BTreeMap<(usize, String), Obs> {
+/// One line of a dump: `LINE OP fail` for a failure, `LINE OP v W...` for a value of zero or
+/// more words (decimal).
+fn dump_line(n: usize, op: &str, o: &Obs) -> String {
+    match o {
+        Obs::Failure => format!("{n} {op} fail"),
+        Obs::Value(v) => std::iter::once(format!("{n} {op} v")).chain(v.iter().map(|x| x.to_string())).collect::<Vec<_>>().join(" "),
+    }
+}
+
+fn parse_dump(text: &str) -> Result<std::collections::BTreeMap<(usize, String), Obs>, String> {
     let mut m = std::collections::BTreeMap::new();
     for line in text.lines() {
+        let bad = || format!("not a dump line: {line:?}");
         let w: Vec<&str> = line.split(' ').collect();
-        if w.len() < 3 {
-            fail_input(format!("not a dump line: {line}"));
-        }
-        let n = w[0].parse().unwrap_or_else(|_| fail_input(format!("not a dump line: {line}")));
-        let o = if w[2] == "fail" {
-            Obs::Failure
-        } else {
-            Obs::Value(w[2..].iter().map(|t| t.parse().unwrap_or_else(|_| fail_input(format!("not a dump line: {line}")))).collect())
+        let n: usize = w.first().and_then(|t| t.parse().ok()).ok_or_else(bad)?;
+        let op = w.get(1).filter(|t| !t.is_empty()).ok_or_else(bad)?;
+        let o = match w.get(2..) {
+            Some(["fail"]) => Obs::Failure,
+            Some(["v", ws @ ..]) => Obs::Value(ws.iter().map(|t| t.parse().map_err(|_| bad())).collect::<Result<_, _>>()?),
+            _ => return Err(bad()),
         };
-        m.insert((n, w[1].to_string()), o);
+        if m.insert((n, op.to_string()), o).is_some() {
+            return Err(format!("a case twice in a dump: {line:?}"));
+        }
     }
-    m
+    Ok(m)
+}
+
+/// Writes observations as dump lines and reads them back: a value of no words, of one and of
+/// several words, and a failure must each come back unchanged, and a malformed line must be
+/// refused.
+fn dump_self_test() -> Result<(), String> {
+    let obs = [Obs::Value(vec![]), Obs::Value(vec![0]), Obs::Value(vec![1, 4294967295]), Obs::Failure];
+    let text: String = obs.iter().enumerate().map(|(i, o)| dump_line(i + 1, "op", o) + "\n").collect();
+    let back = parse_dump(&text)?;
+    for (i, o) in obs.iter().enumerate() {
+        if back.get(&(i + 1, "op".to_string())) != Some(o) {
+            return Err(format!("dump: {o:?} read back as {:?}", back.get(&(i + 1, "op".to_string()))));
+        }
+    }
+    for bad in ["1 op", "1 op 5", "1 op v x", "1 op fail 5", "x op v", "1  v", "1 op v\n1 op fail"] {
+        if parse_dump(bad).is_ok() {
+            return Err(format!("dump: the malformed text {bad:?} was read"));
+        }
+    }
+    Ok(())
 }
 
 /// Compares the observations of two targets (dumps of `run --dump`) with each other under the
@@ -433,7 +460,10 @@ fn parse_dump(text: &str) -> std::collections::BTreeMap<(usize, String), Obs> {
 /// model: two targets can agree on a wrong result. Returns whether every case of either dump is
 /// in both and agrees.
 pub fn agree(spec: &Spec, a: &str, b: &str) -> bool {
-    let (da, db) = (parse_dump(a), parse_dump(b));
+    let (da, db) = match (parse_dump(a), parse_dump(b)) {
+        (Ok(da), Ok(db)) => (da, db),
+        (Err(e), _) | (_, Err(e)) => fail_input(e),
+    };
     let (mut both, mut differ, mut one) = (0u64, 0u64, 0u64);
     for (k, oa) in &da {
         match (db.get(k), spec.ops.iter().find(|o| o.name == k.1)) {
@@ -461,6 +491,7 @@ pub fn agree(spec: &Spec, a: &str, b: &str) -> bool {
 /// Compares every decision of the table printed by the Lean definitions with this file's.
 pub fn self_test(table: &str) -> Result<usize, String> {
     f32_results::self_test().map_err(|e| format!("scripts/f32_results.rs: {e}"))?;
+    dump_self_test()?;
     let mut rows = 0;
     for line in table.lines() {
         let w: Vec<&str> = line.split(' ').collect();
@@ -508,7 +539,7 @@ pub fn main_with<T: Target>(make: impl FnOnce(&Options) -> T) {
     };
     match args.get(1).map(String::as_str) {
         Some("self-test") if args.len() == 3 => match self_test(&read(&args[2])) {
-            Ok(n) => println!("self-test: {n} rows of the Lean table decided alike"),
+            Ok(n) => println!("self-test: {n} rows of the Lean table decided alike; dump lines read back"),
             Err(e) => {
                 eprintln!("self-test: {e}");
                 exit(1)

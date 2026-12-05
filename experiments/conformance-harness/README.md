@@ -12,7 +12,7 @@ Can the conformance checks of generated code be split into parts that a model, a
 | comparison, outcomes, verdict, coverage, report | shared | `runner/harness.rs`, which uses `scripts/f32_results.rs` for equality up to NaN |
 | evidence | shared | the run's counts and the SHA-256 digests of every file it used, recorded with `scripts/tested-claims.py` and checked by `verify_record.py` |
 
-A comparator contract is one of `exact-bits`, `nan-equal` (the equality of `scripts/f32_results.rs`), `ulps:K` (at most K steps apart on the ordered line of binary32 values, never a NaN) and `declared-failure` (the model declares that the call fails, and the target must report a failure). The contract belongs to the specification, not to the adapter. Each case ends in one of five outcomes: `unavailable` (the target cannot run here), `unsupported` (the target lacks the operation), `skipped` (not executed), `failed` and `passed`. A run's verdict is `fail` when a case failed, `pass` only when every case passed and every operation of the specification has a passed case, and `incomplete` otherwise. So a run with no case, a skipped case, an unavailable target or an operation that no case covered never passes.
+A comparator contract is one of `exact-bits`, `nan-equal` (the equality of `scripts/f32_results.rs`), `ulps:K` (at most K steps apart on the ordered line of binary32 values, never a NaN) and `declared-failure` (the model declares that the call fails, and the target must report a failure). The contract belongs to the specification, not to the adapter. Each case ends in one of five outcomes: `unavailable` (the target cannot run here), `unsupported` (the target lacks the operation), `skipped` (not executed), `failed` and `passed`. A run's verdict (`verdict`, given the operations that are required) is `fail` when a case failed; `pass` when at least one operation is required, every case passed or is unsupported for an operation that is not required, and every required operation has a passed case; and `incomplete` otherwise. The runner requires every operation of the specification, so there a run passes only when every case passed. A run with no case, a skipped case, an unavailable target or a required operation that no case covered never passes.
 
 Agreement between two targets is reported (`agree`) but is not an input of a verdict: two targets can agree on a result that the model rejects.
 
@@ -37,43 +37,32 @@ How the existing programs divide the four concerns:
 
 ## Claims
 
-Proven, in Lean (`ConformanceHarness/Contract.lean`, `ConformanceHarness/Verdict.lean`); every theorem depends on `propext` and `Quot.sound` only, checked by `scripts/check-axioms.py` over `Axioms.lean`:
+The claims are in the manifest that `lake exe generate manifest` prints (`Main.lean`), each with its status: proven (with the theorem names), tested, assumed, refuted or unknown. `check.sh` verifies every tested claim, and the refuted one, against what the run observes (`tested-claims.txt`, `scripts/tested-claims.py verify`): the counts, the rustc version and the host that a claim states must be the observed ones, and a manifest with one count changed must fail. In short:
 
-- `nan-equal` is reflexive and symmetric (`sameUpToNaN_refl`, `sameUpToNaN_symm`), is bit equality where one word is not a NaN (`eq_of_sameUpToNaN`), and never equates a NaN with a value (`sameUpToNaN_nan_value`); a tolerance never accepts a NaN (`withinUlps_nan`) and grows with its bound (`withinUlps_mono`).
-- A contract never accepts word lists of different lengths (`accepts_value_length`); what `exact-bits` accepts, `nan-equal` accepts (`accepts_exactBits_nanEqual`); a declared failure is never met by a value (`declaredFailure_rejects_value`), and only a declared failure accepts a failure (`accepts_failure`).
-- A case is `passed` only if the target was available, supported the operation, selected the case, made an observation and the contract accepted it (`classify_passed`); a case that was not executed is never `passed` (`classify_none`).
-- `verdict` is `pass` exactly under its stated conditions (`verdict_pass_iff`); a passing run covers every required operation with a passed case (`verdict_pass_covers`) and has a passed case (`verdict_pass_nonempty`), so no run of zero cases passes (`verdict_nil`); it contains no failed, skipped or unavailable case (`verdict_pass_outcomes`, `verdict_skipped`); and a failed case makes the verdict `fail` (`verdict_failed`).
-
-These are statements about the Lean definitions. That the Rust runner and `verify_record.py` implement them is tested, not proven.
-
-Tested, by `check.sh` with rustc 1.97.1 on x86_64 Linux (the values that the check records in `out/tested-claims.json`):
-
-- The Rust runner decides every row of the table that the Lean definitions print (`lake exe table`, 204 rows) alike, and rejects the table with one decision changed. This compares the two implementations on these rows only.
-- two-sum, on the 20576 lines of its vectors, accepted first by its `check_vectors.py`: 123456 cases in six operations, all passed, verdict `pass`. The counts of compared words (123456), of words that are NaN on both sides (4367) and of mismatched words (0) equal those of `experiments/two-sum/vectors_cpu.rs` on the same file and the same emitted crate.
-- splitmix64, on the 1017 lines of its vectors, accepted first by its `check_vectors.py`: 2034 cases in two operations, all passed, verdict `pass`; 1017 lines matched, as by `experiments/splitmix64/vectors_cpu.rs`.
-- Every negative control below gives the stated result.
-
-Refuted, for this prototype: that the adapter reproduces the count of NaN words with different bits that `vectors_cpu.rs` reports (part of criterion 3 of the pre-registration). The adapter observes 4089, `vectors_cpu.rs` 4081, on the same vectors and the same emitted crate. The bits of a NaN result depend on code generation (`scripts/f32_results.rs`), and the two programs call the functions from different code; under `nan-equal` the difference changes no outcome. Which operations account for it was not determined.
-
-Unknown:
-
-- A WGSL adapter. The machine of the first run has no Vulkan driver, so none was written; the programs of `experiments/gpu-conformance` are unchanged.
-- Whether the split reduces the work of adding a model or a target. The two adapters have 54 and 48 lines and the specifications 14 and 9, against 249 and 107 lines of the two `vectors_cpu.rs`; but those also test relations or a native implementation on pseudo-random inputs, so the numbers do not measure the same work.
-- Whether `check.sh` passes in CI, where it builds the generators of two-sum and splitmix64 in its own job.
+- proven (`contract_properties`, `outcomes_and_verdict`): the properties of the contracts, of `classify` and of `verdict` stated above, of the Lean definitions. Every theorem named depends on `propext` and `Quot.sound` only (`scripts/check-axioms.py` over `Axioms.lean`).
+- assumed (`rust_runner_is_a_port`, `oracles_trusted`): the Rust runner and `verify_record.py` follow the Lean definitions by hand, and the expected words are trusted once a model's own oracle accepts them.
+- tested (`runner_matches_lean`, `two_sum_rust`, `splitmix64_rust`, `negative_controls`, `agreeing_mutants`): the runner decides the rows of the Lean table alike; on the vectors of two-sum and splitmix64 every case passes, and the counts of compared, NaN and mismatched words equal those of the experiments' own `vectors_cpu.rs`; the negative controls below give their stated results.
+- refuted (`nan_bits_reproduced`): that the adapter reproduces the count of NaN words with different bits that `vectors_cpu.rs` of two-sum reports. The bits of a NaN result depend on code generation (`scripts/f32_results.rs`), and the two programs call the functions from different code; under `nan-equal` the difference changes no outcome. `check.sh` fails when the two counts become equal, so that the claim is revised.
+- unknown (`not_shown`): a WGSL adapter; random inputs and relations through the runner; whether the split reduces the work of adding a model or a target.
 
 ## Negative controls
 
 | Control | How | Result |
 | --- | --- | --- |
 | stale record | the vectors changed by one word after the run | rejected by `verify_record.py`: the digest of the vectors differs |
+| record without digests | `verify_record.py` without `--file`, or without one of the six files | refused (usage error): every record is checked against all of its files |
 | fabricated record | one count raised; one passed case turned into a failed one while the verdict says `pass` | rejected by `verify_record.py` (the counts do not add up; the verdict differs from the counts) and by `tested-claims.py same` against the fresh record |
 | wrong comparator | the specification with `exact-bits` for `two_sum_err` | rejected by `verify_record.py`: the contract and the digest of the specification differ. A run under `exact-bits` fails on NaN words with other bits, the reason `nan-equal` is declared |
-| too weak a comparator | `ulps:4294967296` for `fast_two_sum_err`, on the two-sum mutant below | not wholly rejected: the tolerance hides all but 176 of the 20403 failures that `nan-equal` reports. This is why the contract belongs to the specification and is checked with the record |
+| too weak a comparator | a tolerance of 2^32 steps for `fast_two_sum_err`, on the two-sum mutant below | not wholly rejected: the tolerance hides most of the failures that `nan-equal` reports, which is why the contract belongs to the specification and is checked with the record |
 | skipped checks | every second case selected | verdict `incomplete`, skipped cases |
 | wrong encoding | operands exchanged (two-sum); halves of the state exchanged (splitmix64) | verdict `fail` |
 | missing coverage | the target without `fma_err`; an empty vectors file | verdict `incomplete`: an operation without a passed case; no case |
 | unavailable target | the target reports that it cannot run | verdict `incomplete`, unavailable cases |
-| mutant that targets agree on | FastTwoSum with `z = s - b`; SplitMix64 with the carry of the lower sum dropped; each built unoptimized and optimized, as two targets | the two targets agree on every case, and each run's verdict against the model is `fail` (20403 and 982 failed cases) |
+| mutant that targets agree on | FastTwoSum with `z = s - b`; SplitMix64 with the carry of the lower sum dropped; each built unoptimized and optimized | the two builds agree on every case, and each run's verdict against the model is `fail` |
+
+The two builds of a mutant come from one compiler and one source, so they are not independent targets. The control shows that agreement between targets is not an input of the verdict, not how often independent targets share a fault.
+
+The counts of these runs are in the claims `negative_controls` and `agreeing_mutants`.
 
 ## What it does not detect
 

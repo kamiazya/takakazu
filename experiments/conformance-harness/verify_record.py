@@ -27,15 +27,18 @@ This script rejects a record
 It cannot tell a fabricated record whose counts are consistent from a real one: that needs a
 rerun (`tested-claims.py same` against a fresh record) or the committed record of the run.
 
-Usage: verify_record.py RECORD PREFIX SPEC [--file NAME=PATH]... [--require-pass]
-Exit code 0 when the record is verified, 1 when it is rejected (each reason printed), 2 on a
-usage error.
+Usage: verify_record.py RECORD PREFIX SPEC --file NAME=PATH... [--require-pass]
+--file is required once for each of spec, vectors, oracle, artifact, harness and adapter, so that
+no digest goes unchecked. Exit code 0 when the record is verified, 1 when it is rejected (each
+reason printed), 2 on a usage error (a missing or repeated --file among them).
 """
 import hashlib
 import json
 import sys
 
 OUTCOMES = ["passed", "failed", "unsupported", "skipped", "unavailable"]
+# The files whose digests every record must name, each given once with --file.
+REQUIRED_FILES = ["spec", "vectors", "oracle", "artifact", "harness", "adapter"]
 
 
 def spec_ops(path):
@@ -55,7 +58,7 @@ def sha256(path):
 
 def main(argv):
     if len(argv) < 4:
-        print("usage: verify_record.py RECORD PREFIX SPEC [--file NAME=PATH]... [--require-pass]", file=sys.stderr)
+        print("usage: verify_record.py RECORD PREFIX SPEC --file NAME=PATH... [--require-pass]", file=sys.stderr)
         return 2
     record_path, p, spec = argv[1], argv[2], argv[3]
     require_pass = False
@@ -71,6 +74,11 @@ def main(argv):
         else:
             print(f"usage error at {args[i]!r}", file=sys.stderr)
             return 2
+    names = [nf.split("=", 1)[0] for nf in files]
+    if sorted(names) != sorted(REQUIRED_FILES):
+        print(f"usage error: --file must name each of {', '.join(REQUIRED_FILES)} once; given: {', '.join(names) or 'none'}",
+              file=sys.stderr)
+        return 2
     with open(record_path, encoding="utf-8") as f:
         rec = json.load(f)
     errors = []
