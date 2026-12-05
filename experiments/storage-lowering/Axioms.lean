@@ -6,6 +6,8 @@ import StorageLowering
 #print axioms StorageLowering.fold_eq
 #print axioms StorageLowering.foldlM_filter
 #print axioms StorageLowering.execFIStmts_nestBody
+#print axioms StorageLowering.checkFacts
+#print axioms StorageLowering.toKernel_valid
 #print axioms StorageLowering.toKernel?_dispatch
 #print axioms StorageLowering.Wave.kernel_runWith
 #print axioms StorageLowering.Wave.default_perCell

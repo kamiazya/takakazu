@@ -53,7 +53,7 @@ The statements are those of the loop body, lowered by the evidentc lowering of t
 | `Wave.writesNeighbour_refused`, `readsShifted_refused`, `sharedCell_refused` | negative controls, by `decide`: three programs that pass `F32IndexedProgram.checked` (so the loop form is lowered) are refused by the per-cell check, each for the stated reason only (`failsOwnCellOnly` for the first two, `failsCellsOnly` for the third): a body that also writes the neighbouring cell `k + 1`, one that reads `prev`, which it writes, at the shifted cell `k + n`, and one whose own cell `n + 1 + i` is the same for every `j` |
 | `Wave.noBounds_caught` | negative control: the kernel without the bounds check, on the order that starts with the id `(7, 7, 0)` past the grid and then holds every id of the grid (an order the theorem covers), leaves no arrays for every input and every binary32 interface when an access out of range has no value (it reads `cur[72]`), while the kernel with the check leaves the arrays of the loop program |
 
-`Axioms.lean`, which `check.sh` runs, lists 17 theorems; each depends on `propext`, `Classical.choice` and `Quot.sound` only, and none on `Lean.ofReduceBool`. No mathlib.
+`Axioms.lean`, which `check.sh` runs, lists 19 theorems; each depends on `propext`, `Classical.choice` and `Quot.sound` only, and none on `Lean.ofReduceBool`. No mathlib.
 
 What is not proven:
 
@@ -92,7 +92,7 @@ bash experiments/storage-lowering/check.sh
 bash experiments/gpu-conformance/run-storage.sh   # opt-in, needs lavapipe; after check.sh
 ```
 
-`check.sh` builds evident-std, the shared library and this package (every Lean process under 4 GiB of virtual memory), searches for `native_decide`, checks the axioms of 17 theorems, generates the kernel, the kernel without the bounds check, the loop form in WGSL and Rust, the vectors and the manifest for the 8 × 8 grid, compares the loop forms with the code shown in the README of wave-grid (and a changed copy must differ), checks that the kernel has the bounds check and that the mutant differs from it only there, validates the three WGSL modules with naga and compiles the Rust with rustc (`scripts/check-generated.sh`), runs `generate compare` and `generate controls`, repeats naga and the comparison for sides 3, 4, 5, 13 and 64 (13 has ids past the grid in both directions; 64 also gives the inputs of `run-storage.sh`), and verifies the tested claims, with a copy of a wrong count that must fail.
+`check.sh` builds evident-std, the shared library and this package (every Lean process under 4 GiB of virtual memory), searches for `native_decide`, checks the axioms of 19 theorems, generates the kernel, the kernel without the bounds check, the loop form in WGSL and Rust, the vectors and the manifest for the 8 × 8 grid, compares the loop forms with the code shown in the README of wave-grid (and a changed copy must differ), checks that the kernel has the bounds check and that the mutant differs from it only there, validates the three WGSL modules with naga and compiles the Rust with rustc (`scripts/check-generated.sh`), runs `generate compare` and `generate controls`, repeats naga and the comparison for sides 3, 4, 5, 13 and 64 (13 has ids past the grid in both directions; 64 also gives the inputs of `run-storage.sh`), and verifies the tested claims, with a copy of a wrong count that must fail.
 
 ## Open questions
 
