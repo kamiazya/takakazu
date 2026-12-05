@@ -8,26 +8,49 @@ events that move it and the guard of every transition. This module gives that ta
 function, `Lifecycle.step`, that returns `none` for a transition whose guard fails, and proves
 of every finite trace from an initial state:
 
-* every admitted result has an admission: an approval record that was current for the
-  eligible assessment it was admitted on (same result, revision, destination, policy version
-  and digest, evidence snapshot, by an authorized actor), placed by a pull request of exactly
-  that revision and destination that changes neither the policy, the evaluator nor the
-  evidence of another result; and its present assessment is eligible, at the revision and
-  under the policy version and digest of that approval record, and current for the world of
-  the step that entered `admitted` (`admitted_safe`, `newly_admitted`);
-* a result that is not validated (researching, evaluated, needs revalidation, retained or
-  withdrawn) becomes eligible, approved or admitted again only through an `assess` of that
-  result at the current revision and evidence snapshot under the current policy, with outcome
-  eligible (`validated_requires_assess`, `needsRevalidation_requires_assess`);
+* every admitted result has an admission: an approval record bound to the assessment it was
+  admitted on (same result, revision, destination, policy version and digest, evidence
+  snapshot), placed by a pull request of exactly that revision and destination that changes
+  neither the policy, the evaluator nor the evidence of another result; its present assessment
+  is at the revision and under the policy version and digest of that approval record, and
+  current for the world of the step that entered `admitted`; and either the record was a
+  maintainer's approval (an eligible assessment, an authorized actor) and the present
+  assessment is eligible, or that step was before the first release 0.1 and the pull request
+  met the conditions of the delegation (`admitted_safe`, `newly_admitted`);
+* in worlds after the first release 0.1, a result that is not validated (researching,
+  evaluated, needs revalidation, retained or withdrawn) becomes eligible, approved or admitted
+  again only through an `assess` of that result at the current revision and evidence snapshot
+  under the current policy, with outcome eligible (`validated_requires_assess`,
+  `needsRevalidation_requires_assess`); before it, also by an `approve` of an evaluated result
+  on its present, current assessment under the delegation (`step_validated_early`);
+* a result with a retain record is approved and placed only by a maintainer's approval, and a
+  placement into `retain` is a maintainer's (`retained_by_maintainer`,
+  `retain_placed_by_maintainer`): the delegation does not cover the decision to retain;
 * the bypass transitions are rejected (the theorems `*_rejected*` below). Of these,
-  `step_admitted_from`, `step_approved_from`, `admit_rejected_of_stale` and
-  `admit_rejected_of_other_pull_request` reject transitions that a trace from an initial state
-  can attempt. `admit_rejected_of_revision`, `_of_policy`, `_of_snapshot`, `_of_unauthorized`
-  and `approve_rejected_of_assessment` concern states that no trace from an initial state
-  reaches: in every reachable state an approved result's approval record is current for its
+  `step_admitted_from`, `step_approved_from`, `admit_rejected_of_stale`,
+  `admit_rejected_of_other_pull_request` and `admit_rejected_of_unauthorized` (an approval
+  under the delegation, admitted after the first release) reject transitions that a trace from
+  an initial state can attempt. `admit_rejected_of_revision`, `_of_policy`, `_of_snapshot` and
+  `approve_rejected_of_assessment` concern states that no trace from an initial state
+  reaches: in every reachable state an approved result's approval record binds its
   assessment, and an eligible result's assessment is eligible (`Inv.approved`,
   `Inv.eligible`). They show that `admit` and `approve` check those guards again themselves,
   as defense in depth.
+
+The delegation before the first release 0.1 (`docs/placement-policy.md`, Before 0.1): in a world
+with `beforeFirstRelease`, `approve`, `admit` and `admit directly` are also authorized, instead
+of by a maintainer's approval, by an approval record of any actor (an agent) for a pull request
+that meets the conditions of the delegation for the assessment (`PullRequest.delegates`): its
+destination is not `retain`, its outcome is eligible or insufficient (never invalid,
+conflicting or refuted), the required checks of CI passed, a reviewer other than the author
+found no blocking problem at the head revision, the assessment is the one that CI's `placement
+report` job made for the pull request's current head (run on its merge commit) and the pull
+request cites by the link to that run, and the pull request states exactly the gaps of the
+assessment; and the result has no retain record. The assessment is the same computation as
+always: the delegation changes who may place a result, not what the evidence shows. After the
+first release only a maintainer's approval authorizes (`*_rejected_of_unauthorized`), and a
+placement made under the delegation is not kept by a reassessment
+(`revalidate_not_admitted_of_delegated`).
 
 The states and events are `Governance.Lifecycle` and `Governance.LifecycleEvent` of
 `Governance.Model`, with the document's names; the assessment, its eligibility and the
@@ -35,8 +58,13 @@ currency of an approval are those of `Governance.Evaluate` (`Request.assess`,
 `AdmissionRecord.currentFor`), not redefined here.
 
 What the model takes as given (Trust boundaries): the world of each step (the policy in force,
-the result's revision and evidence snapshot) as reported by the collector, the set of
-authorized actors (an agent is never in it), and what a pull request changes.
+the result's revision and evidence snapshot, whether the first release 0.1 has been made) as
+reported by the collector, the set of authorized actors (an agent is never in it), and what a
+pull request changes, who wrote and reviewed it and at which revision, whether its CI passed,
+whether the assessment it carries is the one CI produced, and which gaps it states. In
+particular, the model does not tell a reviewer that did not write the change from one that did
+beyond comparing their names: all pull requests come from one account, so that is a recorded
+process rule (`docs/placement-policy.md`, Before 0.1), not something checked.
 
 `auth` is one set of actors for every destination: the model does not represent authority per
 destination (a reviewer the owner has named for one destination only). `auth` must therefore
@@ -60,7 +88,12 @@ Readings where the prose leaves room, each the stricter one:
   A destination that admits directly only (`retain`) then has no event that readmits the
   result: `admit directly` needs a result that does not exist yet.
 * `retain` and `withdraw` are decisions, so they need an authorized actor, like an approval;
-  `retain` also needs a nonempty reference to the retain record.
+  `retain` also needs a nonempty reference to the retain record. The delegation does not
+  cover them, nor the destination `retain`, nor a result that has a retain record.
+* Under the delegation, `approve` applies to an evaluated result as well as to an eligible one
+  (a result whose judged criteria only a maintainer can attest is never eligible), and only to
+  a result whose assessment is current. After the first release, a reassessment keeps an
+  admitted result admitted only when its placement was a maintainer's approval.
 * `assess` is not an event of `approved` (the table does not list it there): an approved
   result is first invalidated.
 * The document has no state "archived"; `retained` is its name for a result that stays.
@@ -71,8 +104,12 @@ namespace Governance
 namespace Lifecycle
 
 /-- A pull request that places or creates a result, as far as the lifecycle needs it: what it
-places, and whether it also changes the policy (`docs/placement-policy.md`, `governance/`),
-the evaluator (`experiments/placement-policy/`) or the evidence of another result. -/
+places, and whether it also changes the policy (`docs/placement-policy.md`, `governance/`, the
+placement rule of `AGENTS.md`), the evaluator (`experiments/placement-policy/`, and what defines
+the required checks of CI and the evidence they produce: `.github/workflows/`,
+`scripts/experiments-matrix.py`, `scripts/placement-collect.py`, and `scripts/tested-claims.py`
+and `scripts/check-axioms.py`, which verify the evidence of every experiment's tested claims and
+axioms) or the evidence of another result. -/
 structure PullRequest where
   result : ResultId
   destination : Destination
@@ -81,10 +118,26 @@ structure PullRequest where
   changesPolicy : Bool
   changesEvaluator : Bool
   changesOtherEvidence : Bool
+  /-- The author of the pull request (a person or an agent). -/
+  author : String := ""
+  /-- The actor of a review of the pull request that found no blocking problem, or `""` when
+  there is none: a reviewer that did not write the change. -/
+  reviewer : String := ""
+  /-- The revision that review was of, as the review recorded on the pull request names it. -/
+  reviewedAt : Option Revision := none
+  /-- The required checks of CI passed at the head of the pull request. -/
+  ciGreen : Bool := false
+  /-- The assessment that the pull request carries is the one that the `placement report` job of
+  CI made for its current head (run on the merge commit of that head, as CI checks out a pull
+  request), cited by the link to that run and unedited; a run for an earlier head does not
+  count. -/
+  ciAssessment : Bool := false
+  /-- The gaps of the assessment that the pull request states, by criterion and reason. -/
+  statedGaps : List (CriterionId × GapReason) := []
   deriving DecidableEq, Repr
 
-/-- The pull request changes neither the policy, nor the evaluator, nor the evidence of
-another result. -/
+/-- The pull request changes neither the policy, nor the evaluator (with what defines the
+required checks and their evidence), nor the evidence of another result. -/
 def PullRequest.clean (pr : PullRequest) : Bool :=
   !pr.changesPolicy && !pr.changesEvaluator && !pr.changesOtherEvidence
 
@@ -93,6 +146,39 @@ exactly the result, destination and revision of the record. -/
 def PullRequest.places (pr : PullRequest) (rec : AdmissionRecord) : Bool :=
   pr.clean && pr.result == rec.result && pr.destination == rec.destination &&
     pr.head == rec.revision
+
+/-- The record approves and is bound to the assessment: the same result, revision, destination,
+policy version and digest and evidence snapshot. Unlike `AdmissionRecord.currentFor`, it says
+nothing about the outcome or the actor. -/
+def _root_.Governance.AdmissionRecord.binds (rec : AdmissionRecord) (a : Assessment) : Bool :=
+  rec.decision == .approve && rec.result == a.result && rec.revision == a.revision &&
+    rec.destination == a.destination && decide (rec.policyVersion = a.policy.version) &&
+    rec.policyDigest == a.policy.digest && rec.evidenceSnapshot == a.evidenceSnapshot
+
+/-- The conditions of the delegation before the first release 0.1, on the pull request and the
+assessment it carries: the destination is not `retain` (a decision to retain stays the
+maintainer's), the outcome is eligible or insufficient (no invalid input, no conflict, no
+refutation), the required checks of CI passed, a reviewer other than the author found no
+blocking problem at the head revision, the assessment is the one CI made for the current head
+(run on its merge commit, cited by run link), and the pull request states exactly the gaps of
+the assessment. -/
+def PullRequest.delegates (pr : PullRequest) (a : Assessment) : Bool :=
+  a.destination != .retain &&
+    (a.outcome == .eligible || a.outcome == .insufficient) && pr.ciGreen && pr.reviewer != "" &&
+    pr.reviewer != pr.author && pr.reviewedAt == some pr.head && pr.ciAssessment &&
+    pr.statedGaps == a.gaps.map fun g => (g.criterion, g.reason)
+
+/-- A maintainer's approval, apart from the binding of the record: an eligible assessment and an
+authorized actor (an agent is never one). -/
+def byMaintainer (auth : String → Bool) (rec : AdmissionRecord) (a : Assessment) : Bool :=
+  a.outcome == .eligible && auth rec.actor
+
+/-- What authorizes a placement, apart from the binding of the record, whatever the world: a
+maintainer's approval, or the conditions of the delegation. Which of the two may authorize
+depends on the world of the step (`World.beforeFirstRelease`), which `step` checks. -/
+def grants (auth : String → Bool) (rec : AdmissionRecord) (a : Assessment)
+    (pr : PullRequest) : Bool :=
+  byMaintainer auth rec a || pr.delegates a
 
 /-- A decision of a person (to retain or to withdraw a result). -/
 structure DecisionRecord where
@@ -122,6 +208,9 @@ structure World where
   policy : Policy
   revision : Revision
   evidenceSnapshot : String
+  /-- No release 0.1 has been made yet (the repository has no tag `v0.1.0`): the maintainer's
+  delegation of approval to agents is in force. -/
+  beforeFirstRelease : Bool
 
 /-- An assessment is current for the world when it was made under the policy in force (its
 version and digest), at the current revision and on the current evidence snapshot. -/
@@ -211,7 +300,8 @@ def step (auth : String → Bool) (w : World) (s : State) : Event → Option Sta
         | some p =>
           if q.destination == p.record.destination then
             if (q.assess w.policy).outcome == .eligible then
-              if p.sameBasis (q.assess w.policy) then
+              if p.sameBasis (q.assess w.policy) &&
+                  (byMaintainer auth p.record p.assessment || w.beforeFirstRelease) then
                 some { s with stage := some .admitted, assessment := some (q.assess w.policy) }
               else
                 some { s with
@@ -225,9 +315,11 @@ def step (auth : String → Bool) (w : World) (s : State) : Event → Option Sta
     else none
   | .approve rec pr =>
     match s.stage, s.assessment with
-    | some .eligible, some a =>
-      if a.currentIn w && rec.currentFor a auth && pr.places rec &&
-          byIncubation w.policy a.destination then
+    | some .eligible, some a | some .evaluated, some a =>
+      if (s.stage == some .eligible || w.beforeFirstRelease) && a.currentIn w && rec.binds a &&
+          grants auth rec a pr &&
+          (byMaintainer auth rec a || w.beforeFirstRelease && s.retainRecord.isNone) &&
+          pr.places rec && byIncubation w.policy a.destination then
         some { s with stage := some .approved, approval := some (rec, pr) }
       else none
     | _, _ => none
@@ -235,7 +327,9 @@ def step (auth : String → Bool) (w : World) (s : State) : Event → Option Sta
     match s.stage, s.assessment, s.approval with
     | some .approved, some a, some (rec, pr0) =>
       if pr = pr0 then
-        if a.currentIn w && rec.currentFor a auth && pr.places rec then
+        if a.currentIn w && rec.binds a && grants auth rec a pr &&
+            (byMaintainer auth rec a || w.beforeFirstRelease && s.retainRecord.isNone) &&
+            pr.places rec then
           some { s with stage := some .admitted, approval := none, placement := some ⟨rec, a, pr⟩ }
         else none
       else none
@@ -243,7 +337,10 @@ def step (auth : String → Bool) (w : World) (s : State) : Event → Option Sta
   | .admitDirectly q rec pr =>
     match s.stage with
     | none =>
-      if fits s w q && rec.currentFor (q.assess w.policy) auth && pr.places rec &&
+      if fits s w q && rec.binds (q.assess w.policy) &&
+          grants auth rec (q.assess w.policy) pr &&
+          (byMaintainer auth rec (q.assess w.policy) ||
+            w.beforeFirstRelease && s.retainRecord.isNone) && pr.places rec &&
           direct w.policy q.destination then
         some { s with
           stage := some .admitted, assessment := some (q.assess w.policy)
@@ -351,14 +448,14 @@ theorem step_stage (h : step auth w s e = some s') : ∃ x, s'.stage = some x :=
 structure Inv (auth : String → Bool) (s : State) : Prop where
   assessment : ∀ a, s.assessment = some a → a.result = s.result
   placement : ∀ p, s.placement = some p →
-    p.record.currentFor p.assessment auth = true ∧ p.assessment.result = s.result ∧
-      p.pullRequest.places p.record = true
+    p.record.binds p.assessment = true ∧ grants auth p.record p.assessment p.pullRequest = true ∧
+      p.assessment.result = s.result ∧ p.pullRequest.places p.record = true
   admitted : s.stage = some .admitted → ∃ a p, s.assessment = some a ∧ s.placement = some p ∧
-    a.outcome = .eligible ∧ a.destination = p.record.destination
+    (a.outcome = .eligible ∨ a = p.assessment) ∧ a.destination = p.record.destination
   needsRevalidation : s.stage = some .needsRevalidation → ∃ p, s.placement = some p
   eligible : s.stage = some .eligible → ∃ a, s.assessment = some a ∧ a.outcome = .eligible
   approved : s.stage = some .approved → ∃ a rec pr, s.assessment = some a ∧
-    s.approval = some (rec, pr) ∧ rec.currentFor a auth = true
+    s.approval = some (rec, pr) ∧ rec.binds a = true ∧ grants auth rec a pr = true
   retained : s.stage = some .retained → ∃ d r, s.decision = some d ∧ s.retainRecord = some r ∧
     auth d.actor = true ∧ d.result = s.result ∧ r ≠ ""
   withdrawn : s.stage = some .withdrawn → ∃ d, s.decision = some d ∧ auth d.actor = true ∧
@@ -367,11 +464,40 @@ structure Inv (auth : String → Bool) (s : State) : Prop where
 theorem Inv.initial (h : Initial s) : Inv auth s := by
   cases h <;> constructor <;> simp
 
-/-- The record of a placement approves, and binds the result, revision, destination, policy
-and evidence snapshot of the assessment it was current for. -/
-theorem placement_record {rec : AdmissionRecord} {a : Assessment}
-    (h : rec.currentFor a auth = true) : rec.result = a.result ∧ rec.destination = a.destination :=
-  ⟨(Request.currentFor_iff.mp h).2.2.1, (Request.currentFor_iff.mp h).2.2.2.2.1⟩
+theorem binds_iff {rec : AdmissionRecord} {a : Assessment} :
+    rec.binds a = true ↔
+      rec.decision = .approve ∧ rec.result = a.result ∧ rec.revision = a.revision ∧
+        rec.destination = a.destination ∧ rec.policyVersion = a.policy.version ∧
+        rec.policyDigest = a.policy.digest ∧ rec.evidenceSnapshot = a.evidenceSnapshot := by
+  simp [AdmissionRecord.binds, and_assoc]
+
+/-- The conditions of the delegation: a destination other than `retain`, an outcome that is
+eligible or insufficient, green CI, a reviewer other than the author who reviewed the head
+revision, the assessment that CI made for the current head (run on its merge commit), and its
+gaps stated exactly. -/
+theorem delegates_iff {pr : PullRequest} {a : Assessment} :
+    pr.delegates a = true ↔
+      a.destination ≠ .retain ∧
+        (a.outcome = .eligible ∨ a.outcome = .insufficient) ∧ pr.ciGreen = true ∧
+        pr.reviewer ≠ "" ∧ pr.reviewer ≠ pr.author ∧ pr.reviewedAt = some pr.head ∧
+        pr.ciAssessment = true ∧
+        pr.statedGaps = a.gaps.map fun g => (g.criterion, g.reason) := by
+  simp [PullRequest.delegates, and_assoc]
+
+/-- A maintainer's approval is exactly a record that binds an eligible assessment, by an
+authorized actor. -/
+theorem currentFor_iff_binds {rec : AdmissionRecord} {a : Assessment} :
+    rec.currentFor a auth = true ↔
+      rec.binds a = true ∧ a.outcome = .eligible ∧ auth rec.actor = true := by
+  rw [Request.currentFor_iff, binds_iff]
+  constructor
+  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩; exact ⟨⟨h2, h3, h4, h5, h6, h7, h8⟩, h1, h9⟩
+  · rintro ⟨⟨h2, h3, h4, h5, h6, h7, h8⟩, h1, h9⟩; exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+
+theorem byMaintainer_iff {rec : AdmissionRecord} {a : Assessment} :
+    byMaintainer auth rec a = true ↔ a.outcome = .eligible ∧ auth rec.actor = true := by
+  simp [byMaintainer]
+
 
 @[simp] theorem assess_result {q : Request} {P : Policy} : (q.assess P).result = q.result := rfl
 @[simp] theorem assess_revision {q : Request} {P : Policy} :
@@ -387,11 +513,12 @@ theorem step_eligible (h : step auth w s e = some s') :
     s'.stage = some .eligible → ∃ a, s'.assessment = some a ∧ a.outcome = .eligible := by
   transitions e h <;> simp_all
 
-/-- A step into `approved` leaves an approval record current for the assessment. -/
+/-- A step into `approved` leaves an approval record bound to the assessment and authorized. -/
 theorem step_approved (h : step auth w s e = some s') :
     s'.stage = some .approved → ∃ a rec pr, s'.assessment = some a ∧
-      s'.approval = some (rec, pr) ∧ rec.currentFor a auth = true := by
-  transitions e h <;> simp_all
+      s'.approval = some (rec, pr) ∧ rec.binds a = true ∧ grants auth rec a pr = true := by
+  transitions e h <;> simp_all [and_assoc]
+
 
 /-- A step into `admitted` leaves a placement whose approval record is at the revision and
 under the policy version and digest of the assessment. -/
@@ -399,7 +526,7 @@ theorem step_admitted_basis (h : step auth w s e = some s') :
     s'.stage = some .admitted → ∃ a p, s'.assessment = some a ∧ s'.placement = some p ∧
       p.record.revision = a.revision ∧ p.record.policyVersion = a.policy.version ∧
       p.record.policyDigest = a.policy.digest := by
-  transitions e h <;> simp_all [Request.currentFor_iff, sameBasis_iff]
+  transitions e h <;> simp_all [binds_iff, sameBasis_iff]
 
 /-! Each field of `Inv` after a step, proved on its own so that each case split stays small. -/
 
@@ -409,27 +536,28 @@ private theorem step_inv_assessment (h1 : ∀ a, s.assessment = some a → a.res
 
 private theorem step_inv_placement (h1 : ∀ a, s.assessment = some a → a.result = s.result)
     (h2 : ∀ p, s.placement = some p →
-      p.record.currentFor p.assessment auth = true ∧ p.assessment.result = s.result ∧
-        p.pullRequest.places p.record = true)
+      p.record.binds p.assessment = true ∧ grants auth p.record p.assessment p.pullRequest = true ∧
+        p.assessment.result = s.result ∧ p.pullRequest.places p.record = true)
     (h : step auth w s e = some s') : ∀ p, s'.placement = some p →
-      p.record.currentFor p.assessment auth = true ∧ p.assessment.result = s'.result ∧
-        p.pullRequest.places p.record = true := by
+      p.record.binds p.assessment = true ∧ grants auth p.record p.assessment p.pullRequest = true ∧
+        p.assessment.result = s'.result ∧ p.pullRequest.places p.record = true := by
   transitions e h
   all_goals
     simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, decide_eq_true_eq] at *
-    simp_all [fits_iff, Request.currentFor_iff]
+    simp_all [fits_iff]
+
 
 private theorem step_inv_admitted (h : step auth w s e = some s') :
     s'.stage = some .admitted → ∃ a p, s'.assessment = some a ∧ s'.placement = some p ∧
-      a.outcome = .eligible ∧ a.destination = p.record.destination := by
+      (a.outcome = .eligible ∨ a = p.assessment) ∧ a.destination = p.record.destination := by
   transitions e h
   all_goals
     simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, decide_eq_true_eq] at *
-    simp_all [fits_iff, Request.currentFor_iff]
+    simp_all [fits_iff, binds_iff]
 
 private theorem step_inv_needsRevalidation
     (h3 : s.stage = some .admitted → ∃ a p, s.assessment = some a ∧ s.placement = some p ∧
-      a.outcome = .eligible ∧ a.destination = p.record.destination)
+      (a.outcome = .eligible ∨ a = p.assessment) ∧ a.destination = p.record.destination)
     (h : step auth w s e = some s') :
     s'.stage = some .needsRevalidation → ∃ p, s'.placement = some p := by
   transitions e h
@@ -474,25 +602,47 @@ theorem step_admitted_currentIn (h : step auth w s e = some s')
     (ha : s'.stage = some .admitted) : ∃ a, s'.assessment = some a ∧ a.currentIn w = true := by
   transitions e h <;> simp_all [currentIn_iff, fits_iff, Bool.and_eq_true]
 
+/-- A step into `admitted` is authorized by a maintainer's approval, or happens in a world
+before the first release 0.1. -/
+theorem step_admitted_authority (h : step auth w s e = some s')
+    (ha : s'.stage = some .admitted) : ∃ p, s'.placement = some p ∧
+      (byMaintainer auth p.record p.assessment = true ∨ w.beforeFirstRelease = true) := by
+  transitions e h
+  all_goals simp_all
+  all_goals
+    rename_i hg
+    first | exact hg.1.2.imp_right And.left | exact hg.1.1.2.imp_right And.left
+
 /-- **Safety.** At the end of every finite trace from an initial state whose last step is
-`(w, e)`, an admitted result has a placement whose approval record was current for the eligible
-assessment it was admitted on (the same result, revision, destination, policy version and digest
-and evidence snapshot, an approving decision, an authorized actor), placed by a clean pull
-request of exactly that result, destination and revision. Its present assessment, the latest
-one, is eligible, for the same result and destination, at the revision and under the policy
-version and digest of that approval record (only the evidence snapshot may differ from the
-record's), and current for `w`, the world of that last step, which is the step that entered
-`admitted` (no event keeps an admitted result admitted, `step_admitted_from`). It is not claimed
-to be current now, for any later world: a later change of the world is noticed only through
+`(w, e)`, an admitted result has a placement whose approval record binds the assessment it was
+admitted on (the same result, revision, destination, policy version and digest and evidence
+snapshot, an approving decision), placed by a clean pull request of exactly that result,
+destination and revision. Its present assessment, the latest one, is for the same result and
+destination, at the revision and under the policy version and digest of that approval record
+(only the evidence snapshot may differ from the record's), and current for `w`, the world of
+that last step, which is the step that entered `admitted` (no event keeps an admitted result
+admitted, `step_admitted_from`). And one of two holds:
+
+* the approval record was current for that assessment (an eligible assessment, an authorized
+  actor), and the present assessment is eligible; or
+* `w` is before the first release 0.1, the pull request met the conditions of the delegation
+  for the assessment it was admitted on (`delegates_iff`), and the present assessment is
+  eligible or is that assessment.
+
+So after the first release a result enters `admitted` only by the first. It is not claimed to
+be current now, for any later world: a later change of the world is noticed only through
 `invalidate`. -/
 theorem admitted_safe {s0 : State} {tr : List (World × Event)} (h0 : Initial s0)
     (h : run auth s0 (tr ++ [(w, e)]) = some s) (ha : s.stage = some .admitted) :
     ∃ a p, s.assessment = some a ∧ s.placement = some p ∧
-      p.record.currentFor p.assessment auth = true ∧ p.pullRequest.places p.record = true ∧
-      a.outcome = .eligible ∧ a.currentIn w = true ∧ a.result = s.result ∧
+      p.record.binds p.assessment = true ∧ p.pullRequest.places p.record = true ∧
+      a.currentIn w = true ∧ a.result = s.result ∧
       p.record.result = s.result ∧ a.destination = p.record.destination ∧
       p.record.revision = a.revision ∧ p.record.policyVersion = a.policy.version ∧
-      p.record.policyDigest = a.policy.digest := by
+      p.record.policyDigest = a.policy.digest ∧
+      (p.record.currentFor p.assessment auth = true ∧ a.outcome = .eligible ∨
+        w.beforeFirstRelease = true ∧ p.pullRequest.delegates p.assessment = true ∧
+          (a.outcome = .eligible ∨ a = p.assessment)) := by
   rw [run_append] at h
   cases hm : run auth s0 tr with
   | none => simp [hm] at h
@@ -509,28 +659,78 @@ theorem admitted_safe {s0 : State} {tr : List (World × Event)} (h0 : Initial s0
     obtain ⟨a', ha', hc⟩ := step_admitted_currentIn hs ha
     rw [hsa] at ha'
     cases ha'
-    obtain ⟨hpc, hpr, hpl⟩ := hi.placement p hsp
-    have hr := placement_record hpc
-    exact ⟨a, p, hsa, hsp, hpc, hpl, he, hc, hi.assessment a hsa, hr.1.trans hpr, hd, hrv, hpv,
-      hpd⟩
+    obtain ⟨p'', hp'', hw⟩ := step_admitted_authority hs ha
+    rw [hsp] at hp''
+    cases hp''
+    obtain ⟨hpb, hpg, hpr, hpl⟩ := hi.placement p hsp
+    have hr := binds_iff.mp hpb
+    refine ⟨a, p, hsa, hsp, hpb, hpl, hc, hi.assessment a hsa, hr.2.1.trans hpr, hd, hrv, hpv,
+      hpd, ?_⟩
+    -- A maintainer's approval, or the delegation in a world before the first release.
+    have maintainer : byMaintainer auth p.record p.assessment = true →
+        p.record.currentFor p.assessment auth = true ∧ a.outcome = .eligible := fun hm => by
+      have hm := byMaintainer_iff.mp hm
+      refine ⟨currentFor_iff_binds.mpr ⟨hpb, hm⟩, ?_⟩
+      rcases he with he | he
+      · exact he
+      · rw [he]; exact hm.1
+    simp only [grants, Bool.or_eq_true] at hpg
+    rcases hw with hw | hw
+    · exact Or.inl (maintainer hw)
+    · rcases hpg with hg | hg
+      · exact Or.inl (maintainer hg)
+      · exact Or.inr ⟨hw, hg, he⟩
+
+/-- The guards `grants` and the world of a step together: a maintainer's approval, or the
+delegation in a world before the first release. -/
+private theorem or_of_guard {M D B C : Prop} (h1 : M ∨ D) (h2 : M ∨ B ∧ C) :
+    M ∨ (B ∧ D) := by
+  rcases h1 with h1 | h1
+  · exact Or.inl h1
+  · rcases h2 with h2 | h2
+    · exact Or.inl h2
+    · exact Or.inr ⟨h2.1, h1⟩
+
+/-- The same, keeping the second part of the guard of the world. -/
+private theorem or_and_of_guard {M D B C : Prop} (h1 : M ∨ D) (h2 : M ∨ B ∧ C) :
+    M ∨ (D ∧ C) := by
+  rcases h1 with h1 | h1
+  · exact Or.inl h1
+  · rcases h2 with h2 | h2
+    · exact Or.inl h2
+    · exact Or.inr ⟨h1, h2.2⟩
 
 /-- **Newly admitted.** A step into `admitted` other than a reassessment of an admitted result
-(from `needs revalidation`) places it on exactly its present assessment, with an approval
-record current for that assessment, which is current for the world of the step, by a pull
-request that places exactly that revision. -/
+(from `needs revalidation`) places it on exactly its present assessment, which is current for
+the world of the step, with an approval record bound to that assessment, by a pull request that
+places exactly that revision; the placement is authorized by a maintainer's approval, or by the
+conditions of the delegation in a world before the first release 0.1. -/
 theorem newly_admitted (h : step auth w s e = some s')
     (hs : s.stage ≠ some .needsRevalidation) (ha : s'.stage = some .admitted) :
     ∃ p, s'.placement = some p ∧ s'.assessment = some p.assessment ∧
-      p.record.currentFor p.assessment auth = true ∧ p.assessment.currentIn w = true ∧
-      p.pullRequest.places p.record = true := by
-  transitions e h <;> simp_all [currentIn_iff, fits_iff, Bool.and_eq_true]
+      p.record.binds p.assessment = true ∧ p.assessment.currentIn w = true ∧
+      p.pullRequest.places p.record = true ∧
+      (p.record.currentFor p.assessment auth = true ∨
+        w.beforeFirstRelease = true ∧ p.pullRequest.delegates p.assessment = true) := by
+  transitions e h
+  all_goals
+    simp only [Bool.and_eq_true, Bool.or_eq_true, grants, currentFor_iff_binds,
+      byMaintainer_iff] at *
+    simp_all [currentIn_iff, fits_iff]
+  all_goals
+    rename_i hg
+    first
+      | exact or_of_guard hg.1.1.2 hg.1.2
+      | exact or_of_guard hg.1.1.1.2 hg.1.1.2
 
 /-! ## No validation without a fresh assessment -/
 
-/-- A step from a stage that is not validated into one that is happens only by an `assess` of
-the current revision and evidence snapshot, under the policy in force, with outcome eligible,
-and the new assessment is that one. -/
+/-- In a world after the first release 0.1, a step from a stage that is not validated into one
+that is happens only by an `assess` of the current revision and evidence snapshot, under the
+policy in force, with outcome eligible, and the new assessment is that one. Before the first
+release, an `approve` under the delegation also takes an evaluated result to approved. -/
 theorem step_validated {x y : Lifecycle} (hs : s.stage = some x) (hx : x.validated = false)
+    (hw : w.beforeFirstRelease = false)
     (h : step auth w s e = some s') (hy : s'.stage = some y) (hv : y.validated = true) :
     ∃ q, e = .assess q ∧ fits s w q = true ∧ (q.assess w.policy).outcome = .eligible ∧
       s'.assessment = some (q.assess w.policy) := by
@@ -539,12 +739,15 @@ theorem step_validated {x y : Lifecycle} (hs : s.stage = some x) (hx : x.validat
   all_goals subst_vars
   all_goals simp_all [Lifecycle.validated]
 
-/-- **No validation without a fresh assessment.** A trace that takes a result from a stage that
-is not validated (researching, evaluated, needs revalidation, retained, withdrawn) to one that
-is (eligible, approved, admitted) contains an `assess` of that result, of the revision and
-evidence snapshot current at that step, under the policy in force, with outcome eligible. -/
+/-- **No validation without a fresh assessment.** A trace whose worlds are all after the first
+release 0.1 that takes a result from a stage that is not validated (researching, evaluated,
+needs revalidation, retained, withdrawn) to one that is (eligible, approved, admitted) contains
+an `assess` of that result, of the revision and evidence snapshot current at that step, under
+the policy in force, with outcome eligible. Before the first release, the delegation also
+approves and admits a result whose assessment is insufficient (`admitted_safe`). -/
 theorem validated_requires_assess {x y : Lifecycle} {tr : List (World × Event)}
-    (hs : s.stage = some x) (hx : x.validated = false) (h : run auth s tr = some s')
+    (hs : s.stage = some x) (hx : x.validated = false)
+    (hw : ∀ st ∈ tr, st.1.beforeFirstRelease = false) (h : run auth s tr = some s')
     (hy : s'.stage = some y) (hv : y.validated = true) :
     ∃ pre w q post, tr = pre ++ (w, .assess q) :: post ∧ q.result = s.result ∧
       q.revision = w.revision ∧ q.evidenceSnapshot = w.evidenceSnapshot ∧
@@ -561,23 +764,49 @@ theorem validated_requires_assess {x y : Lifecycle} {tr : List (World × Event)}
       obtain ⟨z, hz⟩ := step_stage ht
       cases hzv : z.validated with
       | false =>
-        obtain ⟨pre, w, q, post, htr, h0, h1, h2, h3⟩ := ih hz hzv h
+        obtain ⟨pre, w, q, post, htr, h0, h1, h2, h3⟩ :=
+          ih hz hzv (fun st hst => hw st (List.mem_cons_of_mem _ hst)) h
         exact ⟨(w', e') :: pre, w, q, post, by simp [htr], h0.trans (step_result ht), h1, h2, h3⟩
       | true =>
-        obtain ⟨q, rfl, hf, he, _⟩ := step_validated hs hx ht hz hzv
+        obtain ⟨q, rfl, hf, he, _⟩ :=
+          step_validated hs hx (hw (w', e') (by simp)) ht hz hzv
         obtain ⟨h0, h1, h2⟩ := fits_iff.mp hf
         exact ⟨[], w', q, tr, rfl, h0, h1, h2, he⟩
 
-/-- An invalidated admitted result (`needs revalidation`) is eligible, approved or admitted
-again only after a fresh eligible assessment of that result at the current revision and
-evidence. -/
+/-- After the first release 0.1, an invalidated admitted result (`needs revalidation`) is
+eligible, approved or admitted again only after a fresh eligible assessment of that result at
+the current revision and evidence. -/
 theorem needsRevalidation_requires_assess {y : Lifecycle} {tr : List (World × Event)}
-    (hs : s.stage = some .needsRevalidation) (h : run auth s tr = some s')
+    (hs : s.stage = some .needsRevalidation) (hw : ∀ st ∈ tr, st.1.beforeFirstRelease = false)
+    (h : run auth s tr = some s')
     (hy : s'.stage = some y) (hv : y.validated = true) :
     ∃ pre w q post, tr = pre ++ (w, .assess q) :: post ∧ q.result = s.result ∧
       q.revision = w.revision ∧ q.evidenceSnapshot = w.evidenceSnapshot ∧
       (q.assess w.policy).outcome = .eligible :=
-  validated_requires_assess hs rfl h hy hv
+  validated_requires_assess hs rfl hw h hy hv
+
+/-- **Before the first release.** In any world, a step from a stage that is not validated into
+one that is happens by an `assess` as in `step_validated`, or by an `approve` of an evaluated
+result in a world before the first release 0.1, on its present assessment, current for that
+world, with an approval record bound to it, and authorized by a maintainer's approval or by the
+conditions of the delegation for a result that no maintainer retained. There is no trace form
+of this step, as there is of `validated_requires_assess`: the delegation approves an evaluated
+result on the assessment it already has, which may have been made before the trace. -/
+theorem step_validated_early {x y : Lifecycle} (hs : s.stage = some x) (hx : x.validated = false)
+    (h : step auth w s e = some s') (hy : s'.stage = some y) (hv : y.validated = true) :
+    (∃ q, e = .assess q ∧ fits s w q = true ∧ (q.assess w.policy).outcome = .eligible ∧
+      s'.assessment = some (q.assess w.policy)) ∨
+    (∃ rec pr a, e = .approve rec pr ∧ w.beforeFirstRelease = true ∧
+      s.stage = some .evaluated ∧ s.assessment = some a ∧ a.currentIn w = true ∧
+      rec.binds a = true ∧
+      (byMaintainer auth rec a = true ∨ pr.delegates a = true ∧ s.retainRecord = none)) := by
+  transitions e h
+  all_goals simp only [hs, Option.some.injEq, reduceCtorEq] at *
+  all_goals subst_vars
+  all_goals simp_all [Lifecycle.validated, grants]
+  all_goals
+    rename_i hg
+    exact ⟨_, _, ⟨rfl, rfl⟩, hg.1.1.1.1.2, or_and_of_guard hg.1.1.1.2 hg.1.1.2⟩
 
 /-! ## Bypass transitions are rejected -/
 
@@ -601,52 +830,57 @@ theorem admit_rejected_of_not_approved {pr : PullRequest} (hs : s.stage ≠ some
   · rename_i hst _ _; exact absurd hst hs
   · rfl
 
-/-- `approve` is rejected unless the result is eligible: evaluated → approved is rejected. -/
-theorem approve_rejected_of_not_eligible {rec : AdmissionRecord} {pr : PullRequest}
-    (hs : s.stage ≠ some .eligible) : step auth w s (.approve rec pr) = none := by
+/-- After the first release 0.1, `approve` is rejected unless the result is eligible: evaluated
+→ approved is rejected. -/
+theorem approve_rejected_of_not_eligible_after_release {rec : AdmissionRecord} {pr : PullRequest}
+    (hs : s.stage ≠ some .eligible) (hw : w.beforeFirstRelease = false) :
+    step auth w s (.approve rec pr) = none := by
   simp only [step]
-  split
-  · rename_i hst _; exact absurd hst hs
-  · rfl
+  split <;> simp_all
 
-/-- Only `eligible` leads to `approved`, by `approve`: every other source state, reachable or
-not, is rejected. -/
+/-- Only `eligible` leads to `approved`, by `approve`, and before the first release 0.1 also
+`evaluated`: every other source state, reachable or not, is rejected. -/
 theorem step_approved_from (h : step auth w s e = some s') (ha : s'.stage = some .approved) :
-    s.stage = some .eligible := by
+    s.stage = some .eligible ∨ (s.stage = some .evaluated ∧ w.beforeFirstRelease = true) := by
   refine Decidable.byContradiction fun hne => ?_
   transitions e h
   all_goals simp_all
 
-/-- `approve` is rejected when the assessment it is bound to is not eligible.
+/-- After the first release 0.1, `approve` is rejected when the assessment it is bound to is not
+eligible.
 
 Defense in depth: no trace from an initial state reaches an eligible state whose assessment is
-not eligible (`Inv.eligible`), and `approve` is rejected in every other state; the theorem shows
-that `approve` checks the outcome again itself. -/
+not eligible (`Inv.eligible`), and after the first release `approve` is rejected in every other
+state; the theorem shows that `approve` checks the outcome again itself. -/
 theorem approve_rejected_of_assessment {rec : AdmissionRecord} {pr : PullRequest}
-    {a : Assessment} (ha : s.assessment = some a) (he : a.outcome ≠ .eligible) :
-    step auth w s (.approve rec pr) = none := by
+    {a : Assessment} (ha : s.assessment = some a) (he : a.outcome ≠ .eligible)
+    (hw : w.beforeFirstRelease = false) : step auth w s (.approve rec pr) = none := by
   simp only [step, ha]
-  split
-  · rename_i a' _ h'; cases h'
-    simp [Request.not_currentFor_of_not_eligible he]
-  · rfl
+  split <;> simp_all [byMaintainer]
 
-/-- `approve` by an actor who is not authorized (an agent, for one) is rejected. -/
+/-- After the first release 0.1, `approve` by an actor who is not authorized (an agent, for one)
+is rejected. -/
 theorem approve_rejected_of_unauthorized {rec : AdmissionRecord} {pr : PullRequest}
-    (hu : auth rec.actor = false) : step auth w s (.approve rec pr) = none := by
+    (hu : auth rec.actor = false) (hw : w.beforeFirstRelease = false) :
+    step auth w s (.approve rec pr) = none := by
   simp only [step]
-  split
-  · simp [AdmissionRecord.currentFor, hu]
-  · rfl
+  split <;> simp_all [byMaintainer]
+
+/-- `approve` by an actor who is not authorized, for a pull request that does not meet the
+conditions of the delegation for the assessment (`delegates_iff`), is rejected in every
+world. -/
+theorem approve_rejected_of_not_delegated {rec : AdmissionRecord} {pr : PullRequest}
+    {a : Assessment} (ha : s.assessment = some a) (hu : auth rec.actor = false)
+    (hd : pr.delegates a = false) : step auth w s (.approve rec pr) = none := by
+  simp only [step, ha]
+  split <;> simp_all [grants, byMaintainer]
 
 /-- `approve` for a pull request that also changes the policy, the evaluator or the evidence
 of another result is rejected. -/
 theorem approve_rejected_of_unclean {rec : AdmissionRecord} {pr : PullRequest}
     (hc : pr.clean = false) : step auth w s (.approve rec pr) = none := by
   simp only [step]
-  split
-  · simp [PullRequest.places, hc]
-  · rfl
+  split <;> simp_all [PullRequest.places]
 
 /-- `approve` on an assessment that is no longer current (the policy, the revision or the
 evidence changed) is rejected. -/
@@ -654,14 +888,14 @@ theorem approve_rejected_of_stale {rec : AdmissionRecord} {pr : PullRequest} {a 
     (ha : s.assessment = some a) (hc : a.currentIn w = false) :
     step auth w s (.approve rec pr) = none := by
   simp only [step, ha]
-  split
-  · rename_i a' _ h'; cases h'; simp [hc]
-  · rfl
+  split <;> simp_all
 
 /-- The common shape of a rejected `admit`: a guard on the approved state fails. -/
 private theorem admit_rejected {pr pr0 : PullRequest} {rec : AdmissionRecord} {a : Assessment}
     (ha : s.assessment = some a) (hp : s.approval = some (rec, pr0))
-    (hg : (decide (pr = pr0) && a.currentIn w && rec.currentFor a auth && pr.places rec) = false) :
+    (hg : (decide (pr = pr0) && a.currentIn w && rec.binds a && grants auth rec a pr &&
+      (byMaintainer auth rec a || w.beforeFirstRelease && s.retainRecord.isNone) &&
+      pr.places rec) = false) :
     step auth w s (.admit pr) = none := by
   simp only [step, ha, hp]
   split
@@ -674,44 +908,55 @@ private theorem admit_rejected {pr pr0 : PullRequest} {rec : AdmissionRecord} {a
 
 /-- `admit` with an approval of another revision than the assessed one is rejected.
 Defense in depth: no trace from an initial state reaches an approved state whose approval record
-is not current for its assessment (`Inv.approved`), so this guard of `admit` is never the one
-that rejects in such a trace; the theorem shows that `admit` checks it again itself. -/
+does not bind its assessment (`Inv.approved`), so this guard of `admit` is never the one that
+rejects in such a trace; the theorem shows that `admit` checks it again itself. -/
 theorem admit_rejected_of_revision {pr pr0 : PullRequest} {rec : AdmissionRecord}
     {a : Assessment} (ha : s.assessment = some a) (hp : s.approval = some (rec, pr0))
     (hr : rec.revision ≠ a.revision) : step auth w s (.admit pr) = none :=
-  admit_rejected ha hp (by simp [Request.not_currentFor_of_revision hr])
+  admit_rejected ha hp (by simp [AdmissionRecord.binds, hr])
 
 /-- `admit` with an approval under another policy version or digest is rejected.
 Defense in depth: no trace from an initial state reaches an approved state whose approval record
-is not current for its assessment (`Inv.approved`), so this guard of `admit` is never the one
-that rejects in such a trace; the theorem shows that `admit` checks it again itself. -/
+does not bind its assessment (`Inv.approved`), so this guard of `admit` is never the one that
+rejects in such a trace; the theorem shows that `admit` checks it again itself. -/
 theorem admit_rejected_of_policy {pr pr0 : PullRequest} {rec : AdmissionRecord}
     {a : Assessment} (ha : s.assessment = some a) (hp : s.approval = some (rec, pr0))
     (hr : rec.policyVersion ≠ a.policy.version ∨ rec.policyDigest ≠ a.policy.digest) :
-    step auth w s (.admit pr) = none :=
-  admit_rejected ha hp (by simp [Request.not_currentFor_of_policy hr])
+    step auth w s (.admit pr) = none := by
+  have : rec.binds a = false := by
+    cases hb : rec.binds a
+    · rfl
+    · have hb := binds_iff.mp hb
+      rcases hr with hr | hr
+      · exact absurd hb.2.2.2.2.1 hr
+      · exact absurd hb.2.2.2.2.2.1 hr
+  exact admit_rejected ha hp (by simp [this])
 
 /-- `admit` with an approval on another evidence snapshot is rejected.
 Defense in depth: no trace from an initial state reaches an approved state whose approval record
-is not current for its assessment (`Inv.approved`), so this guard of `admit` is never the one
-that rejects in such a trace; the theorem shows that `admit` checks it again itself. -/
+does not bind its assessment (`Inv.approved`), so this guard of `admit` is never the one that
+rejects in such a trace; the theorem shows that `admit` checks it again itself. -/
 theorem admit_rejected_of_snapshot {pr pr0 : PullRequest} {rec : AdmissionRecord}
     {a : Assessment} (ha : s.assessment = some a) (hp : s.approval = some (rec, pr0))
-    (hr : rec.evidenceSnapshot ≠ a.evidenceSnapshot) : step auth w s (.admit pr) = none := by
-  have : rec.currentFor a auth = false := by
-    cases hc : rec.currentFor a auth
-    · rfl
-    · exact absurd (Request.currentFor_iff.mp hc).2.2.2.2.2.2.2.1 hr
-  exact admit_rejected ha hp (by simp [this])
+    (hr : rec.evidenceSnapshot ≠ a.evidenceSnapshot) : step auth w s (.admit pr) = none :=
+  admit_rejected ha hp (by simp [AdmissionRecord.binds, hr])
 
-/-- `admit` by an approval whose actor is not authorized is rejected.
-Defense in depth: no trace from an initial state reaches an approved state whose approval record
-is not current for its assessment (`Inv.approved`), so this guard of `admit` is never the one
-that rejects in such a trace; the theorem shows that `admit` checks it again itself. -/
+/-- After the first release 0.1, `admit` by an approval whose actor is not authorized is
+rejected, even when the approval was made under the delegation before the release: the full
+rules apply to every admission after it. -/
 theorem admit_rejected_of_unauthorized {pr pr0 : PullRequest} {rec : AdmissionRecord}
     {a : Assessment} (ha : s.assessment = some a) (hp : s.approval = some (rec, pr0))
-    (hu : auth rec.actor = false) : step auth w s (.admit pr) = none :=
-  admit_rejected ha hp (by simp [AdmissionRecord.currentFor, hu])
+    (hu : auth rec.actor = false) (hw : w.beforeFirstRelease = false) :
+    step auth w s (.admit pr) = none :=
+  admit_rejected ha hp (by simp [byMaintainer, hu, hw])
+
+/-- `admit` by an approval whose actor is not authorized, by a pull request that does not meet
+the conditions of the delegation for the assessment, is rejected in every world. -/
+theorem admit_rejected_of_not_delegated {pr pr0 : PullRequest} {rec : AdmissionRecord}
+    {a : Assessment} (ha : s.assessment = some a) (hp : s.approval = some (rec, pr0))
+    (hu : auth rec.actor = false) (hd : pr.delegates a = false) :
+    step auth w s (.admit pr) = none :=
+  admit_rejected ha hp (by simp [grants, byMaintainer, hu, hd])
 
 /-- `admit` when the policy, the revision or the evidence changed after the approval is
 rejected (the result must be invalidated and reassessed). A trace from an initial state can
@@ -751,22 +996,37 @@ theorem admitDirectly_rejected_of_existing {q : Request} {rec : AdmissionRecord}
     step auth w s (.admitDirectly q rec pr) = none := by
   simp only [step, hs]
 
-/-- `admit directly` with an approval by an actor who is not authorized is rejected. -/
+/-- After the first release 0.1, `admit directly` with an approval by an actor who is not
+authorized is rejected. -/
 theorem admitDirectly_rejected_of_unauthorized {q : Request} {rec : AdmissionRecord}
-    {pr : PullRequest} (hu : auth rec.actor = false) :
+    {pr : PullRequest} (hu : auth rec.actor = false) (hw : w.beforeFirstRelease = false) :
     step auth w s (.admitDirectly q rec pr) = none := by
   simp only [step]
   split
-  · simp [AdmissionRecord.currentFor, hu]
+  · simp [byMaintainer, hu, hw]
   · rfl
 
-/-- `admit directly` without an eligible assessment at the head revision is rejected. -/
-theorem admitDirectly_rejected_of_not_eligible {q : Request} {rec : AdmissionRecord}
-    {pr : PullRequest} (he : (q.assess w.policy).outcome ≠ .eligible) :
+/-- `admit directly` with an approval by an actor who is not authorized, by a pull request that
+does not meet the conditions of the delegation for the assessment, is rejected in every
+world. -/
+theorem admitDirectly_rejected_of_not_delegated {q : Request} {rec : AdmissionRecord}
+    {pr : PullRequest} (hu : auth rec.actor = false)
+    (hd : pr.delegates (q.assess w.policy) = false) :
     step auth w s (.admitDirectly q rec pr) = none := by
   simp only [step]
   split
-  · simp [Request.not_currentFor_of_not_eligible he]
+  · simp [grants, byMaintainer, hu, hd]
+  · rfl
+
+/-- After the first release 0.1, `admit directly` without an eligible assessment at the head
+revision is rejected. -/
+theorem admitDirectly_rejected_of_not_eligible {q : Request} {rec : AdmissionRecord}
+    {pr : PullRequest} (he : (q.assess w.policy).outcome ≠ .eligible)
+    (hw : w.beforeFirstRelease = false) :
+    step auth w s (.admitDirectly q rec pr) = none := by
+  simp only [step]
+  split
+  · simp [byMaintainer, he, hw]
   · rfl
 
 /-- `admit directly` by a pull request that also changes the policy, the evaluator or the
@@ -808,133 +1068,100 @@ theorem revalidate_not_admitted_of_basis {q : Request} {p : Placement}
   repeat' split at h
   all_goals first | (simp_all; done) | (injection h with h; subst h; simp)
 
+/-- After the first release 0.1, reassessing an invalidated admitted result whose placement was
+not approved by a maintainer (one admitted under the delegation) never keeps it admitted, even
+when the new assessment is eligible: it needs a maintainer's approval and a new admission. -/
+theorem revalidate_not_admitted_of_delegated {q : Request} {p : Placement}
+    (hs : s.stage = some .needsRevalidation) (hp : s.placement = some p)
+    (hm : byMaintainer auth p.record p.assessment = false) (hw : w.beforeFirstRelease = false)
+    (h : step auth w s (.assess q) = some s') : s'.stage ≠ some .admitted := by
+  simp only [step, hs, hp, hm, hw] at h
+  repeat' split at h
+  all_goals first | (simp_all; done) | (injection h with h; subst h; simp)
+
 /-- From `needs revalidation`, `approve`, `admit` and `admit directly` are rejected: the
 result is reassessed first. -/
 theorem needsRevalidation_rejects {rec : AdmissionRecord} {pr : PullRequest} {q : Request}
     (hs : s.stage = some .needsRevalidation) :
     step auth w s (.approve rec pr) = none ∧ step auth w s (.admit pr) = none ∧
       step auth w s (.admitDirectly q rec pr) = none :=
-  ⟨approve_rejected_of_not_eligible (by simp [hs]), admit_rejected_of_not_approved (by simp [hs]),
+  ⟨by simp [step, hs], admit_rejected_of_not_approved (by simp [hs]),
     admitDirectly_rejected_of_existing hs⟩
 
-/-! ## Concrete traces
+/-! ## Retain stays the maintainer's
 
-Non-vacuity: the guards can be met. A result for `model-kernel` with one piece of mechanical,
-proven evidence for each requirement is eligible under `V1.policy`; it goes from researching
-to admitted by incubation, and is placed by direct admission when it does not exist yet. With
-the same kind of evidence for the requirements of `shared-math`, its request for `shared-math`
-is eligible too (`sharedMath_eligible`), and placing it directly into `shared-math` is rejected
-by the guard that `shared-math` admits by incubation only. The result is also rejected when
-approved by an actor who is not authorized and when reassessed on its old evidence snapshot
-after an invalidation; and reassessed at a new revision after an invalidation, it is eligible,
-not admitted. -/
+The delegation does not place a result into `retain`, and does not move a result that a
+maintainer retained: once a result has a retain record, it is approved and admitted again only
+by a maintainer's approval, in every world. -/
 
-namespace Example
+/-- The delegation never covers the destination `retain`. -/
+theorem not_delegates_of_retain {pr : PullRequest} {a : Assessment}
+    (hd : a.destination = .retain) :
+    pr.delegates a = false := by
+  simp [PullRequest.delegates, hd]
 
-def result : ResultId := ⟨"example/kernel"⟩
-def revision : Revision := ⟨"0123456789abcdef0123456789abcdef01234567", none⟩
-/-- A new revision of the result. -/
-def revision2 : Revision := ⟨"89abcdef0123456789abcdef0123456789abcdef", none⟩
-def authorized (actor : String) : Bool := actor == "owner"
+/-- `approve` of a retained result (one with a retain record) without a maintainer's approval is
+rejected, in every world. -/
+theorem approve_rejected_of_retained {rec : AdmissionRecord} {pr : PullRequest} {a : Assessment}
+    (hr : s.retainRecord ≠ none) (ha : s.assessment = some a)
+    (hm : byMaintainer auth rec a = false) : step auth w s (.approve rec pr) = none := by
+  simp only [step, ha]
+  split <;> simp_all
 
-def world : World := ⟨V1.policy, revision, "snapshot-1"⟩
-/-- The evidence changed: a new snapshot. -/
-def changed : World := ⟨V1.policy, revision, "snapshot-2"⟩
-/-- The result changed: a new revision, with its evidence on a new snapshot. -/
-def moved : World := ⟨V1.policy, revision2, "snapshot-2"⟩
+/-- `admit` of a retained result without a maintainer's approval is rejected, in every world. -/
+theorem admit_rejected_of_retained {pr pr0 : PullRequest} {rec : AdmissionRecord}
+    {a : Assessment} (ha : s.assessment = some a) (hp : s.approval = some (rec, pr0))
+    (hr : s.retainRecord ≠ none) (hm : byMaintainer auth rec a = false) :
+    step auth w s (.admit pr) = none :=
+  admit_rejected ha hp (by simp [hm, Option.isNone_iff_eq_none, hr])
 
-/-- A request of the result at `rev` for the destination of `dp`, with one piece of mechanical,
-proven evidence for each requirement of `dp`. -/
-def request (snapshot : String) (rev : Revision := revision)
-    (dp : DestinationPolicy := V1.modelKernel) : Request where
-  result := result
-  revision := rev
-  destination := dp.destination
-  scope := "example scope"
-  evidenceSnapshot := snapshot
-  evidence := dp.requirements.map fun r =>
-    { id := r.criterion.name, subject := result, revision := rev, claim := r.claim,
-      evidenceClass := .mechanical, direction := .supports, status := .proven,
-      scope := "example scope", source := "example", validation := .validated }
+/-- What a retain record keeps true: every placement and every approval of the result is a
+maintainer's. -/
+def RetainedByMaintainer (auth : String → Bool) (s : State) : Prop :=
+  s.retainRecord ≠ none →
+    (∀ p, s.placement = some p → byMaintainer auth p.record p.assessment = true) ∧
+    (∀ a rec pr, s.stage = some .approved → s.assessment = some a →
+      s.approval = some (rec, pr) → byMaintainer auth rec a = true)
 
-def record (actor : String) (snapshot : String) : AdmissionRecord where
-  result := result
-  revision := revision
-  destination := .modelKernel
-  policyVersion := V1.policy.version.version
-  policyDigest := V1.policy.version.digest
-  evidenceSnapshot := snapshot
-  actor := actor
-  decision := .approve
-  reference := "review"
+theorem RetainedByMaintainer.step (hi : RetainedByMaintainer auth s)
+    (h : step auth w s e = some s') : RetainedByMaintainer auth s' := by
+  unfold RetainedByMaintainer at *
+  transitions e h
+  all_goals
+    simp only [Bool.and_eq_true, Bool.or_eq_true, Option.isNone_iff_eq_none] at *
+    simp_all
+  -- The steps into `approved` and `admit directly`: the guard of the world.
+  all_goals
+    intro hr
+    rename_i hg
+    exact hg.1.1.2.resolve_right fun h => hr h.2
 
-def pullRequest : PullRequest :=
-  ⟨result, .modelKernel, revision, false, false, false⟩
+/-- **Retain stays the maintainer's.** At the end of every finite trace from an initial state,
+a result with a retain record (one that a maintainer retained, at any step of the trace) is
+approved and placed only by a maintainer's approval: the delegation before the first release
+0.1 does not move it. -/
+theorem retained_by_maintainer {s0 : State} {tr : List (World × Event)} (h0 : Initial s0)
+    (h : run auth s0 tr = some s) : RetainedByMaintainer auth s := by
+  have base : RetainedByMaintainer auth s0 := by
+    cases h0 <;> simp [RetainedByMaintainer]
+  clear h0
+  induction tr generalizing s0 with
+  | nil => cases h; exact base
+  | cons x tr ih =>
+    obtain ⟨w', e'⟩ := x
+    simp only [Lifecycle.run] at h
+    cases hs : Lifecycle.step auth w' s0 e' with
+    | none => simp [hs] at h
+    | some t => rw [hs] at h; exact ih h (base.step hs)
 
-def researching : State := { result := result, stage := some .researching }
-def absent : State := { result := result, stage := none }
-
-def incubation : List (World × Event) :=
-  [(world, .assess (request "snapshot-1")),
-   (world, .approve (record "owner" "snapshot-1") pullRequest),
-   (world, .admit pullRequest)]
-
-/-- By incubation: researching, eligible, approved, admitted. -/
-theorem incubation_admits : (run authorized researching incubation).map (·.stage) = some (some .admitted) := by
-  decide
-
-/-- By direct admission, into `model-kernel`. -/
-theorem direct_admits : (run authorized absent
-    [(world, .admitDirectly (request "snapshot-1") (record "owner" "snapshot-1") pullRequest)]).map
-      (·.stage) = some (some .admitted) := by
-  decide
-
-/-- The request for `shared-math` is eligible, so the rejection below is the guard on the
-admission mode, not the outcome. -/
-theorem sharedMath_eligible :
-    (request "snapshot-1" (dp := V1.sharedMath)).outcome V1.policy = .eligible := by
-  decide
-
-/-- Direct admission into `shared-math`, which admits by incubation only, is rejected, with an
-eligible assessment, an authorized approval current for it and a clean pull request. -/
-theorem sharedMath_direct_rejected :
-    ({ record "owner" "snapshot-1" with destination := .sharedMath }).currentFor
-      ((request "snapshot-1" (dp := V1.sharedMath)).assess V1.policy) authorized ∧
-    (step authorized world absent
-      (.admitDirectly (request "snapshot-1" (dp := V1.sharedMath))
-        { record "owner" "snapshot-1" with destination := .sharedMath }
-        { pullRequest with destination := .sharedMath })).isNone := by
-  decide
-
-/-- An approval by an actor who is not authorized is rejected. -/
-example : (run authorized researching
-    [(world, .assess (request "snapshot-1")),
-     (world, .approve (record "agent" "snapshot-1") pullRequest)]).isNone := by
-  decide
-
-/-- After the evidence changed, the admitted result needs revalidation, a reassessment on the
-old snapshot is rejected, and one on the new snapshot readmits it. -/
-example : (run authorized researching (incubation ++ [(changed, .invalidate)])).map (·.stage) =
-    some (some .needsRevalidation) := by
-  decide
-
-example : (run authorized researching
-    (incubation ++ [(changed, .invalidate), (changed, .assess (request "snapshot-1"))])).isNone := by
-  decide
-
-/-- After the result changed to a new revision, an eligible reassessment of the new revision
-does not keep it admitted: it is eligible, and needs a new approval and admission. -/
-theorem revision_change_reapproves : (run authorized researching
-    (incubation ++ [(moved, .invalidate), (moved, .assess (request "snapshot-2" revision2))])).map
-      (·.stage) = some (some .eligible) := by
-  decide
-
-theorem revalidation_readmits : (run authorized researching
-    (incubation ++ [(changed, .invalidate), (changed, .assess (request "snapshot-2"))])).map
-      (·.stage) = some (some .admitted) := by
-  decide
-
-end Example
+/-- At the end of every finite trace from an initial state, a result placed into `retain` was
+placed by a maintainer's approval: the delegation does not cover that destination. -/
+theorem retain_placed_by_maintainer {s0 : State} {tr : List (World × Event)} (h0 : Initial s0)
+    (h : run auth s0 tr = some s) {p : Placement} (hp : s.placement = some p)
+    (hd : p.record.destination = .retain) : byMaintainer auth p.record p.assessment = true := by
+  obtain ⟨hb, hg, _, _⟩ := ((Inv.initial h0).run h).placement p hp
+  have hd' : p.assessment.destination = .retain := (binds_iff.mp hb).2.2.2.1 ▸ hd
+  simpa [grants, not_delegates_of_retain hd'] using hg
 
 end Lifecycle
 

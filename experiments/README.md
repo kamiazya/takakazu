@@ -14,7 +14,7 @@ Experiments are not a waiting room for Evidentc. A result has a destination, and
 - **external-integration**: a capability an upstream project provides, used through an adapter;
 - **retain**: the result stays here, with a record of the question, the answer and why it stays.
 
-Which destination fits, what a result must show to get there, and who decides are set by the [placement policy](../docs/placement-policy.md). In short: a result is assessed against the mandatory requirements of one destination, at one revision; an assessment with no gap makes it eligible; a maintainer approves the placement; a pull request moves it, with its consumers. An agent may assess and propose, never approve.
+Which destination fits, what a result must show to get there, and who decides are set by the [placement policy](../docs/placement-policy.md). In short: a result is assessed against the mandatory requirements of one destination, at one revision; an assessment with no gap makes it eligible; a maintainer approves the placement; a pull request moves it, with its consumers. An agent may assess and propose, never approve, except before the first release 0.1, when the maintainer delegates approval to agents under the conditions of the policy (Before 0.1), for every destination but `retain`.
 
 ## Results inside an experiment
 
