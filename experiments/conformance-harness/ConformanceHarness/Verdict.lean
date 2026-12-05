@@ -31,6 +31,14 @@ inductive Outcome where
   | unavailable
   deriving DecidableEq, Repr
 
+/-- The name of the outcome in the table and a record (`runner/harness.rs` uses the same names). -/
+def Outcome.name : Outcome → String
+  | .passed => "passed"
+  | .failed => "failed"
+  | .unsupported => "unsupported"
+  | .skipped => "skipped"
+  | .unavailable => "unavailable"
+
 /-- The outcome of one case. `got` is `none` when the case was not executed. -/
 def classify (available supported selected : Bool) (c : Contract) (want : Obs)
     (got : Option Obs) : Outcome :=
@@ -52,6 +60,12 @@ inductive Verdict where
   | fail
   | incomplete
   deriving DecidableEq, Repr
+
+/-- The name of the verdict in the table and a record (`runner/harness.rs` uses the same names). -/
+def Verdict.name : Verdict → String
+  | .pass => "pass"
+  | .fail => "fail"
+  | .incomplete => "incomplete"
 
 /-- A result that a passing run may contain. -/
 def Result.admissible (required : List String) (r : Result) : Bool :=
