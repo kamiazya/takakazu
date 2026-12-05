@@ -16,8 +16,10 @@
 # the vectors against a Python implementation with exact rational arithmetic (and a changed
 # vector that it must reject), the requirement checker (the proven claims met, Dekker's TwoProd on
 # its proven range included; the test of the compiled Dekker product, which is tested, unmet when
-# proven is required), and the emitted Rust against the vectors and the exact relations on 2^24
-# pseudo-random pairs.
+# proven is required), the emitted Rust against the vectors (bit equality up to NaN,
+# scripts/f32_results.rs, with the counts of NaN words and of those with different bits) and
+# the exact relations on 2^24 pseudo-random pairs, and a control of that equality (a NaN of
+# other bits matches; a NaN word changed to +0, and a +0 word changed to a NaN, each mismatch).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
 # tested-claims.txt; a copy with a wrong count must fail that verification.
@@ -223,6 +225,36 @@ python3 "$tc" grab "$rec" vectors_cpu.rs.rev out/vectors_cpu.log '^fast_two_sum_
 python3 "$tc" grab "$rec" vectors_cpu.rs.prod out/vectors_cpu.log '^mul_add: ([0-9]+) pairs with the hypotheses of two_prod_fma_exact, 0 relation failures$'
 python3 "$tc" grab "$rec" vectors_cpu.rs.unfused out/vectors_cpu.log '^unfused .*: ([0-9]+) of [0-9]+ pairs fail$'
 python3 "$tc" grab "$rec" vectors_cpu.rs.dekker out/vectors_cpu.log '^dekker_two_prod_err: ([0-9]+) pairs in the tested domain, 0 relation failures$'
+python3 "$tc" grab "$rec" vectors_cpu.rs.words out/vectors_cpu.log '^reference vector words: ([0-9]+) results compared, '
+python3 "$tc" grab "$rec" vectors_cpu.rs.nan out/vectors_cpu.log '^reference vector words: [0-9]+ results compared, ([0-9]+) both NaN'
+python3 "$tc" grab "$rec" vectors_cpu.rs.nan_differ out/vectors_cpu.log '^reference vector words: .* both NaN \(([0-9]+) of them with different bits\), 0 mismatched$'
+
+step "the equality of scripts/f32_results.rs: a NaN for a NaN passes, a NaN against a value fails both ways"
+# The comparison identifies NaNs and nothing else. Three copies of the vectors, each with one
+# word of the model changed: a NaN to another NaN (sign and payload changed), which must still
+# match, with as many NaN words as before; a NaN to +0, and a +0 to a NaN, which must
+# each give exactly one mismatched word. A lowering that turned a NaN into a value or a value
+# into a NaN would give the same pairs with the operands exchanged, and the equality is
+# symmetric. The runs use no random pairs, so their negative controls of the relations fail and
+# the exit code is not read; the line of the compared words is.
+nan_field=$(awk '{ for (i = 3; i <= 8; i++) if ($i == 2143289344) { print NR, i; exit } }' out/vectors.txt)
+zero_field=$(awk '{ for (i = 3; i <= 8; i++) if ($i == 0) { print NR, i; exit } }' out/vectors.txt)
+[ -n "$nan_field" ] && [ -n "$zero_field" ] || { echo "no vector word that is the model's NaN or +0" >&2; exit 1; }
+base_nan=$(sed -nE 's/^reference vector words: [0-9]+ results compared, ([0-9]+) both NaN.*/\1/p' out/vectors_cpu.log)
+nan_control() {
+  local name="$1" at="$2" value="$3" want="$4"
+  # shellcheck disable=SC2086
+  set -- $at
+  awk -v l="$1" -v f="$2" -v v="$value" 'NR == l { $f = v } { print }' out/vectors.txt > "out/vectors_$name.txt"
+  ./out/vectors_cpu "out/vectors_$name.txt" 0 > "out/vectors_cpu_$name.log" 2>&1 || true
+  grep '^reference vector words: ' "out/vectors_cpu_$name.log"
+  grep -qE "^reference vector words: [0-9]+ results compared, $want mismatched\$" "out/vectors_cpu_$name.log" \
+    || { echo "$name: expected '$want mismatched' in out/vectors_cpu_$name.log" >&2; exit 1; }
+}
+nan_control other_nan "$nan_field" 4290772993 "$base_nan both NaN \\([0-9]+ of them with different bits\\), 0"
+nan_control nan_to_value "$nan_field" 0 "$((base_nan - 1)) both NaN \\([0-9]+ of them with different bits\\), 1"
+nan_control value_to_nan "$zero_field" 2143289344 "$base_nan both NaN \\([0-9]+ of them with different bits\\), 1"
+echo "a NaN of other bits matches; a NaN word changed to +0 and a +0 word changed to a NaN each mismatch"
 
 step "tested claims: the manifest states what the checks above observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json

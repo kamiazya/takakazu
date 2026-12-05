@@ -14,8 +14,10 @@
 # implementation with exact rational arithmetic (and a changed vector that it must reject), the
 # requirement checker (the proven claims met; the GPU values on other platforms, which are not
 # tested, unmet), the
-# emitted Rust against the Lean vectors and against a specification on every f32 bit pattern,
-# and the negative controls: three mutated lowerings (PosterizeF32.Mutant: min with its operands
+# emitted Rust against the Lean vectors and against a specification on every f32 bit pattern
+# (bit equality up to NaN, scripts/f32_results.rs, with the counts of NaN results and of those
+# with different bits), a control of that equality (a NaN of other bits passes; a NaN result
+# changed to +0, and a +0 result changed to a NaN, each fail), and the negative controls: three mutated lowerings (PosterizeF32.Mutant: min with its operands
 # exchanged, max with its operands exchanged, the targets' built-in max and min in place of the
 # comparisons). Their Rust must compile and be rejected by the vectors when run; their WGSL must
 # validate with naga and be rejected by the Lean semantics of the WGSL AST on the vectors (nothing
@@ -174,6 +176,43 @@ rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern posterize_f32=out/lib
 python3 "$tc" grab "$rec" vectors_cpu.rs.count out/vectors_cpu.log '^reference vectors matched by the compiled posterize: ([0-9]+) of'
 python3 "$tc" grab-all "$rec" vectors_cpu.rs. out/vectors_cpu.log \
   '^(?P<key>exhaustive): (?P<patterns>[0-9]+) bit patterns, (?P<differ>[0-9]+) differ from the f64 specification$'
+python3 "$tc" grab-all "$rec" vectors_cpu.rs.agree. out/vectors_cpu.log \
+  '^(?P<key>reference vectors|exhaustive results): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+
+step "the equality of scripts/f32_results.rs: a NaN for a NaN passes, a NaN against a value fails both ways"
+# The comparison identifies NaNs and nothing else. Three copies of the vectors, each with one
+# expected result changed: a NaN result to another NaN (sign and payload changed), which must
+# pass with as many NaN pairs as before; a NaN result to +0, and a result +0 to a NaN,
+# which must each fail with exactly one mismatch. A lowering that turned a NaN into a value or
+# a value into a NaN would give the same pairs with the operands exchanged, and the equality is
+# symmetric. (The mutant min_swap below is such a lowering: it gives 1 for a NaN.)
+nan_line=$(awk '$2 == 2143289344 { print NR; exit }' out/vectors.txt)
+zero_line=$(awk '$2 == 0 { print NR; exit }' out/vectors.txt)
+[ -n "$nan_line" ] && [ -n "$zero_line" ] || { echo "no vector with a NaN result or a +0 result" >&2; exit 1; }
+nan_control() {
+  local name="$1" line="$2" value="$3" want_rc="$4"
+  awk -v l="$line" -v v="$value" 'NR == l { $2 = v } { print }' out/vectors.txt > "out/vectors_$name.txt"
+  set +e
+  ./out/vectors_cpu "out/vectors_$name.txt" --vectors-only > "out/vectors_cpu_$name.log" 2>&1
+  local rc=$?
+  set -e
+  cat "out/vectors_cpu_$name.log"
+  if [ "$rc" -ne "$want_rc" ]; then
+    echo "vectors_cpu on $name: exit code $rc, expected $want_rc" >&2
+    exit 1
+  fi
+}
+nan_control other_nan "$nan_line" 4290772993 0
+base_nan=$(sed -n 's/^reference vectors: [0-9]* results compared, \([0-9]*\) both NaN.*/\1/p' out/vectors_cpu.log)
+grep -q "^reference vectors: [0-9]* results compared, $base_nan both NaN ([0-9]* of them with different bits), 0 mismatched$" \
+  out/vectors_cpu_other_nan.log || { echo "another NaN was not counted as a NaN" >&2; exit 1; }
+nan_control nan_to_value "$nan_line" 0 1
+nan_control value_to_nan "$zero_line" 2143289344 1
+for name in nan_to_value value_to_nan; do
+  grep -q '^reference vectors mismatched: 1 of ' "out/vectors_cpu_$name.log" \
+    || { echo "$name: not exactly one mismatch" >&2; exit 1; }
+done
+echo "a NaN of other bits passes; a NaN result changed to +0 and a +0 result changed to a NaN each fail"
 
 step "negative controls: three mutated lowerings, printed as Rust, are rejected by the vectors"
 # Each mutant is printed by a mutated lowering (PosterizeF32.Mutant), not by editing the emitted

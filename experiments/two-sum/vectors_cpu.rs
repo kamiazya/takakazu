@@ -3,8 +3,10 @@
 //
 // 1. Against the test vectors of the Lean model (`lake exe generate vectors`: lines
 //    "a b s fast two p fma dekker" of decimal bit patterns): Rust's a + b and a * b, the three
-//    emitted functions, and fma(a, b, -p) computed with f32::mul_add, must have the bits of the
-//    model (NaN results compared as NaN).
+//    emitted functions, and fma(a, b, -p) computed with f32::mul_add, must agree with the model
+//    under the equality of scripts/f32_results.rs (equal bits on results that are not NaN, the
+//    sign of zero included; a NaN for a NaN, whatever its bits). It prints how many of the
+//    compared words were NaN and how many of those differed in bits.
 // 2. On pseudo-random pairs (four kinds: any bit patterns, finite operands with close exponents,
 //    an operand and nearly its negation, operands with exponents for normal products), the
 //    exact relations a + b = s + e and a * b = p + e, checked in 640-bit two's complement integer
@@ -24,6 +26,10 @@
 use std::process::exit;
 
 use two_sum::{dekker_two_prod_err, fast_two_sum_err, two_sum_err};
+
+#[path = "../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
 
 /// 640-bit two's complement integers, least significant limb first.
 type Wide = [u64; 10];
@@ -102,10 +108,6 @@ fn units_le(b: f32, a: f32) -> bool {
     b.abs() <= a.abs()
 }
 
-fn same(a: f32, b: u32) -> bool {
-    a.to_bits() == b || (a.is_nan() && f32::from_bits(b).is_nan())
-}
-
 /// splitmix64, a fixed pseudo-random sequence.
 struct Rng(u64);
 impl Rng {
@@ -145,12 +147,17 @@ fn main() {
         exit(2);
     }
     let count: u64 = args.get(2).map_or(1 << 24, |c| c.parse().unwrap_or_else(|_| exit(2)));
+    if let Err(e) = f32_results::self_test() {
+        eprintln!("scripts/f32_results.rs: {e}");
+        exit(2);
+    }
     let text = std::fs::read_to_string(&args[1]).unwrap_or_else(|e| {
         eprintln!("cannot read {}: {e}", args[1]);
         exit(2);
     });
     let mut ok = true;
     let mut matched = 0u64;
+    let mut words = Agreement::default();
     for line in text.lines() {
         let w: Vec<u32> = line.split_whitespace().map(|t| t.parse().unwrap_or_else(|_| exit(2))).collect();
         if w.len() != 8 {
@@ -160,7 +167,9 @@ fn main() {
         let (a, b) = (f32::from_bits(w[0]), f32::from_bits(w[1]));
         let p = a * b;
         let got = [a + b, fast_two_sum_err(a, b), two_sum_err(a, b), p, a.mul_add(b, -p), dekker_two_prod_err(a, b)];
-        if got.iter().zip(&w[2..]).all(|(g, m)| same(*g, *m)) {
+        // Every word is compared (and counted), not only up to the first that differs.
+        let agree = got.iter().zip(&w[2..]).fold(true, |ok, (g, m)| words.compare(g.to_bits(), *m) && ok);
+        if agree {
             matched += 1;
         } else {
             ok = false;
@@ -170,6 +179,7 @@ fn main() {
             }
         }
     }
+    println!("{}", words.line("reference vector words"));
     println!("reference vectors matched by a + b, the three functions, a * b and mul_add: {matched} pairs");
     if matched as usize != text.lines().count() {
         ok = false;

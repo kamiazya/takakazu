@@ -153,7 +153,11 @@ in a list of (name, value). What the semantics assumes about Rust (not proven he
   an assumption, recorded by the generator as a claim. It does not hold on targets whose
   `f32` arithmetic is not IEEE 754 (for example x87 without SSE2). rustc does not contract
   `a * b + c` into a fused multiply-add. The bits of a NaN result are not modelled: Rust
-  does not fix them, and `Binary32.rne` returns one quiet NaN;
+  does not fix them, and `Binary32.rne` returns one quiet NaN. A NaN result is assumed to be
+  any NaN, with sign and payload unspecified; its bits need not be a function of the operands
+  (rustc's code generation may exchange the operands of a commutative operation), so these
+  operations are functions of their operands only up to the bits of NaN results
+  (`Evidentc.Binary32`, section NaN results);
 * `e.sqrt()` is given a value only when `e` reads a variable: rustc rejects a method call on
   a float literal whose type is not yet inferred (error E0689);
 * `e.trunc()` is `ops.trunc e`, given a value only when `e` reads a variable, as for

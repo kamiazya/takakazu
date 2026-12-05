@@ -274,8 +274,10 @@ above) guarantees in these ways:
 * signed zeros (§ 15.7.2): an implementation may ignore the sign of a zero;
 * overflow, infinities and NaN (§ 15.7.2 Finite Math Assumption, § 15.7.3): at run time an
   implementation may assume none occurs; a result that overflows, or is an infinity or a
-  NaN, is then an indeterminate value. An overflow between the largest finite value and
-  `2^128` may round to either;
+  NaN, is then an indeterminate value. Where a NaN result is not excluded this way, it is
+  assumed to be any NaN, with sign and payload unspecified, as for Rust (`Evidentc.Binary32`,
+  section NaN results): the specification fixes no NaN bit pattern. An overflow between the
+  largest finite value and `2^128` may round to either;
 * comparison and `select`: `a < b` and `select` round nothing, so on finite operands they
   give the model's value apart from the flushing of subnormals and the sign of zero: a
   subnormal operand may be flushed to zero, which can change a comparison (`-1e-45 < 0` is

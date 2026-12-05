@@ -8,9 +8,11 @@ wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate 
 reference_matches_python	has the bits of the Python implementation on {check_vectors.py.count} inputs
 reference_matches_python	{check_vectors.py.nan} NaN results, compared as NaN, and {check_vectors.py.negzero} results -0
 cpu_matches_reference	with rustc {rustc} on {host}
-cpu_matches_reference	on the {vectors_cpu.rs.count} vector inputs
+cpu_matches_reference	on the {vectors_cpu.rs.count} vector inputs under bit equality up to NaN
+cpu_matches_reference	{vectors_cpu.rs.agree.reference vectors.nan} results were NaN on both sides, {vectors_cpu.rs.agree.reference vectors.nan_differ} of them with different bits
 cpu_exhaustive	with rustc {rustc} on {host}
-cpu_exhaustive	on every one of the {vectors_cpu.rs.exhaustive.patterns} f32 bit patterns ({vectors_cpu.rs.exhaustive.differ} differ
+cpu_exhaustive	on every one of the {vectors_cpu.rs.exhaustive.patterns} f32 bit patterns under bit equality up to NaN (scripts/f32_results.rs; {vectors_cpu.rs.exhaustive.differ} differ
+cpu_exhaustive	{vectors_cpu.rs.agree.exhaustive results.nan} results were NaN on both sides, {vectors_cpu.rs.agree.exhaustive results.nan_differ} of them with different bits
 negative_controls	with rustc {rustc} on {host}
 negative_controls	differs on {mutant.min_swap} of the vector inputs
 negative_controls	on {mutant.max_swap} (the NaN inputs and -0, which give +0), and the built-ins
