@@ -142,6 +142,9 @@ inductive Diagnostic where
   | missingAssumption (op : Op) (assumption : String)
   /-- A capability omits a reason that the target's legality raises for its operation. -/
   | falseDeclaration (op : Op) (reason : Reason)
+  /-- A capability lists a prerequisite that does not apply to the target or that the table
+  `opReasons` does not raise for its operation (`Backend.extraDiagnostics`). -/
+  | extraDeclaration (op : Op) (reason : Reason)
   deriving DecidableEq, Repr
 
 /-! ## Which operations a program uses, and which reasons each operation can raise -/
@@ -149,7 +152,7 @@ inductive Diagnostic where
 /-- Every operation. -/
 def allOps : List Op :=
   [.xor, .and, .or, .not, .shl, .shr, .add, .sub, .mul, .rotl, .rem, .div, .shlBy, .shrBy,
-    .select, .loop, .names, .bindings]
+    .select, .loop, .names, .bindings, .results, .state]
 
 theorem mem_allOps (op : Op) : op ∈ allOps := by
   cases op <;> simp [allOps]
@@ -202,6 +205,9 @@ def opReasons : Op → List Reason
   | .loop => [.loopCountRange, .wgslLoopRedeclaresCounter]
   | .names => [.nameNotLowerSnake, .rustKeyword, .wgslReservedName, .nameOutOfScope]
   | .bindings => [.rustUnusedValue, .wgslRedeclaration]
+  | .results => [.wgslEmptyArray]
+  | .state => [.stateArity, .stateNameCaptured, .nameNotLowerSnake, .rustKeyword,
+      .wgslReservedName]
 
 /-- Every reason of the list is in the table of its operation. -/
 def inTable (l : List Issue) : Bool := l.all fun i => (opReasons i.op).contains i.reason

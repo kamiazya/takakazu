@@ -111,6 +111,11 @@ def rustBackend : Backend where
     | .loop => rustCap .native [.loopCountRange]
     | .names => rustCap .native [.nameNotLowerSnake, .rustKeyword, .nameOutOfScope]
     | .bindings => rustCap .native [.rustUnusedValue]
+    | .results => ⟨.native, .exact, [], .proven,
+        ["TargetCapabilities.ArrayProgram.toRust_eval_of"], rustAssumptions⟩
+    | .state => ⟨.native, .exact,
+        [.stateArity, .stateNameCaptured, .nameNotLowerSnake, .rustKeyword], .proven,
+        ["TargetCapabilities.ArrayProgram.toRustInPlace_run_of"], rustAssumptions⟩
 
 theorem rustBackend_consistent : rustBackend.declarationDiagnostics = [] := by decide
 
@@ -148,6 +153,11 @@ def wgslBackend : Backend where
     | .loop => wgslCap .native [.loopCountRange, .wgslLoopRedeclaresCounter]
     | .names => wgslCap .native [.nameNotLowerSnake, .wgslReservedName, .nameOutOfScope]
     | .bindings => wgslCap .native [.wgslRedeclaration]
+    | .results => ⟨.native, .exact, [.wgslEmptyArray], .proven,
+        ["TargetCapabilities.ArrayProgram.toWgsl_eval_of"], wgslAssumptions⟩
+    | .state => ⟨.native, .exact,
+        [.stateArity, .stateNameCaptured, .nameNotLowerSnake, .wgslReservedName], .proven,
+        ["TargetCapabilities.ArrayProgram.toWgslInPlace_run_of"], wgslAssumptions⟩
 
 theorem wgslBackend_consistent : wgslBackend.declarationDiagnostics = [] := by decide
 

@@ -17,8 +17,10 @@ accepts a program with a proof of the target's legality or rejects it with expli
 diagnostics, and Rust and WGSL adapters that reuse the shared lowerings unchanged. Nothing
 under `Evidentc/` changes, and the package depends on evidentc only; the demonstration on two
 existing models (xoshiro128-output and tile-pattern) is the separate experiment
-[target-capabilities-models](../target-capabilities-models/README.md). [PREREGISTRATION.md](PREREGISTRATION.md) fixes the hypotheses,
-acceptance criteria and negative controls.
+[target-capabilities-models](../target-capabilities-models/README.md). The same split is applied
+to a second family, `Ir.ArrayProgram` (see [The second family](#the-second-family)).
+[PREREGISTRATION.md](PREREGISTRATION.md) fixes the hypotheses, acceptance criteria and negative
+controls, with an addendum for the second family.
 
 ## The split
 
@@ -43,7 +45,10 @@ in the order of the conjuncts of the existing check. The reasons:
 | `wgslRotationEmulation` | WGSL | yes | a rotation by 0, emulated by a shift by 32 |
 | `wgslLoopRedeclaresCounter` | WGSL | yes | a loop body that declares the counter |
 | `wgslReservedName` | WGSL | no | a WGSL keyword, reserved word or predeclared name |
-| `wgslRedeclaration` | WGSL | no | a name declared twice or with a parameter's name |
+| `wgslRedeclaration` | WGSL | no (yes for `ArrayProgram`) | a name declared twice or with a parameter's name |
+| `wgslEmptyArray` | WGSL | yes | a program of several result words with none (`ArrayProgram`) |
+| `stateArity` | both | yes | an update in place with not as many results as parameters |
+| `stateNameCaptured` | both | yes | a state array name that is a parameter or declared |
 
 The third column says which reasons the lowering theorems of the target take as hypotheses
 (`Reason.semantic`). Only sufficiency is proven: the theorems hold under these reasons, and the
@@ -59,6 +64,35 @@ operations that both targets share, with the naming and scope rules both tools e
 text: the printer writes every literal with the suffix `u32`, so rustc would accept
 `5u32.wrapping_add(x)`, but the semantics gives a method call a value only when its receiver
 reads a variable, and the lowering theorem uses that.
+
+## The second family
+
+`Ir.ArrayProgram` returns several words, as `[u32; N]` and `array<u32, N>` or by updating a
+state array in place. Its two checks, `ArrayProgram.checked` and `ArrayProgram.inPlaceChecked`,
+are split in `TargetCapabilities.Array` in the same way: the issues of the body and of every
+result are those of the first family, and the family adds `wgslEmptyArray`, `stateArity` and
+`stateNameCaptured`, raised by the operations `results` and `state`.
+
+Whether a lowering theorem needs a reason depends on the family, not on the reason alone. The
+WGSL AST semantics of the array functions gives no value to a function that declares a name
+twice or with a parameter's name; that of the one-word functions does. So `wgslRedeclaration`
+is tool-only for `Ir.Program` and needed for `Ir.ArrayProgram` (`Reason.arraySemFor`).
+
+The family has a capability difference of its own. A program of no result word is legal for
+Rust, where `[u32; 0]` is a type, and not for WGSL, whose array type needs an element.
+`lake exe report array-diagnostics` prints, through the per-target checked lowerings
+`ArrayProgram.rustLower?` and `ArrayProgram.wgslLower?`:
+
+```text
+empty_results, Rust: accepted
+empty_results, WGSL: rejected: { op := TargetCapabilities.Op.results, reason := TargetCapabilities.Reason.wgslEmptyArray }
+shadow_param, Rust: accepted
+shadow_param, WGSL: rejected: { op := TargetCapabilities.Op.bindings, reason := TargetCapabilities.Reason.wgslRedeclaration }
+```
+
+The existing check rejects `empty_results` for both targets. `shadow_param` declares `a`
+again as `a + 1`; it is the program that shows that the WGSL lowering of this family needs
+`wgslRedeclaration`.
 
 ## The interface
 
@@ -139,13 +173,37 @@ Proven (theorems, listed in `Axioms.lean`, depending on `propext`, `Classical.ch
   is not part of `Capability`; a relation up to NaN
   is refused for a request of exact; a missing assumption is named; a tested library-backed
   rotation is refused for a request of proven and accepted for tested.
+- The split of the second family is exact: `ArrayProgram.checked_iff_split` and
+  `ArrayProgram.inPlaceChecked_iff_split`.
+- Its lowerings need only the IR validity and their own target's legality:
+  `ArrayProgram.toRust_eval_of`, `ArrayProgram.toRustInPlace_run_of`,
+  `ArrayProgram.toWgsl_eval_of`, `ArrayProgram.toWgslInPlace_run_of` and
+  `ArrayProgram.toWgsl_noConstArith_of`, under the absence of the reasons that
+  `Reason.arraySemFor` selects, with the corollaries `_of_legal` for `ArrayProgram.legalFor`
+  (`ArrayProgram.legalFor_rust`, `ArrayProgram.legalFor_wgsl`) and `inPlaceLegalFor`.
+- The WGSL lowering of the family needs `wgslEmptyArray` and `wgslRedeclaration`
+  (`ArrayDifference.wgslEmptyArray_needed`, `ArrayDifference.wgslRedeclaration_needed`), and
+  the one-word WGSL AST does not need the second (`ArrayDifference.shadowParamU32_wgsl_value`).
+- The capability difference of the family (`ArrayDifference.emptyResults_rust`,
+  `ArrayDifference.emptyResults_wgsl`, `ArrayDifference.emptyResults_not_checked`), and the
+  per-target lowerings (`ArrayProgram.rustLower?_eval`, `ArrayProgram.wgslLower?_eval`,
+  `ArrayProgram.issuesFor_ne_nil`, `ArrayProgram.lower?_of_checked`); every issue of the family
+  is in the table of the declaration check (`ArrayProgram.inPlaceIssues_table`).
+- A backend that passes the declaration check and `Backend.extraDiagnostics` declares for every
+  realized operation exactly the reasons of the table that apply to its target
+  (`prerequisites_exact`); the Rust and WGSL backends pass both (`rustBackend_noExtra`,
+  `wgslBackend_noExtra`), and a WGSL backend that lists `rustUselessComparison` passes the first
+  and is flagged by the second (`Negative.wgslRustReason_flagged`).
 
 Tested by `check.sh` (the values in the manifest are verified against what it observed by
 `scripts/tested-claims.py`): rustc (`-Dwarnings`) accepts what the Rust adapter emits for
 `rotl_zero` and naga what the WGSL adapter emits for `useless_comparison`; and, as the negative
 control on emitted source, naga rejects `x` rotated by 0 printed through the unchecked WGSL
 lowering ("Shift amount exceeds the bit width") and rustc rejects `x < 0 ? x : 1` printed
-through the unchecked Rust lowering ("comparison is useless due to type limits").
+through the unchecked Rust lowering ("comparison is useless due to type limits"). For the
+second family: rustc accepts what the Rust lowering emits for the program of no result word,
+and naga rejects its WGSL printed through the unchecked lowering ("array element count must be
+positive").
 
 Assumed: that the Rust and WGSL AST semantics and printers agree with rustc and WGSL on the
 emitted subset (named in every capability as `rust_semantics_faithful`,
@@ -154,22 +212,24 @@ tool-only reasons are what the tools require.
 
 Not shown: that rustc or naga accepts every program an adapter accepts, on any version or
 other target. Conformance on the difference programs here and on two models in
-target-capabilities-models is not a target-wide guarantee. The declared `Level` is not checked
-against anything except `unsupported`. The interface records evidence by name only: whether a
+target-capabilities-models is not a target-wide guarantee, nor are the two programs of the
+second family. The declared `Level` is not checked against anything except `unsupported`. The interface records evidence by name only: whether a
 theorem or a check still exists and still holds (stale evidence) is not checked.
 
 The legality that `legalize` enforces is fixed by the target (`Program.legalFor b.target`), not
-by the backend's declarations: the declarations are checked only for missing prerequisites, so
-a declaration that names an extra reason, for example a WGSL backend that lists a Rust reason,
-is not detected, and declaring fewer reasons cannot make a target accept more. `Target` is a
+by the backend's declarations: `legalize` checks the declarations only for missing
+prerequisites, and declaring fewer reasons cannot make a target accept more. A declaration
+that names an extra reason, for example a WGSL backend that lists a Rust reason, is detected by
+`Backend.extraDiagnostics`, which `legalize` does not call. `Target` is a
 closed type with two values, so a third target needs an edit of `Target`, of
 `Reason.appliesTo` and of the reasons, not only a new backend.
 
 ## Scope
 
-The family is `Ir.Program`. `ArrayProgram`, `F32Program` and the indexed families have their own
-checks, which share `Expr.checked` and add their own conjuncts; splitting them is the same
-work per family and is not done here. ABI, execution profile, cost and toolchain identity
+The families are `Ir.Program` and `Ir.ArrayProgram`. `F32Program` and the indexed families have
+their own checks, which share `Expr.checked` and add their own conjuncts; they are not split
+here. `legalize` and the adapters are typed on `Ir.Program`; the second family has per-target
+checked lowerings only. ABI, execution profile, cost and toolchain identity
 appear only as fields that the diagnostics do not inspect.
 
 ## Deviations from the pre-registration
