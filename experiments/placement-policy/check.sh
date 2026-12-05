@@ -130,7 +130,8 @@ step "axioms of the theorems about the checker and the policy"
 # the lifecycle (Governance.Lifecycle): the safety invariant over finite traces, no validation
 # without a fresh assessment, the rejected bypass transitions and the concrete legal traces;
 # the delegation before the first release 0.1: its conditions, the rejections without them or
-# after the release, and the concrete traces that it admits and rejects.
+# after the release, what it validates before the release, that it does not cover retain, and
+# the concrete traces that it admits and rejects.
 theorems="
 V2.policy_wellFormed
 Request.outcome_eligible_iff
@@ -217,6 +218,15 @@ Lifecycle.Example.delegated_admits
 Lifecycle.Example.delegated_rejected_after_release
 Lifecycle.Example.delegated_rejected_of_self_review
 Lifecycle.Example.delegated_rejected_of_unstated_gaps
+Lifecycle.step_validated_early
+Lifecycle.delegates_of_retain
+Lifecycle.approve_rejected_of_retained
+Lifecycle.admit_rejected_of_retained
+Lifecycle.retained_by_maintainer
+Lifecycle.retain_placed_by_maintainer
+Lifecycle.Example.delegated_approval_expires
+Lifecycle.Example.delegated_revalidation_needs_maintainer
+Lifecycle.Example.delegated_rejected_of_retained
 "
 # The generated Lean files import Governance, so they are written under governance/.lake,
 # outside the trees that the dependency boundary scans.

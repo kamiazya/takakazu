@@ -6,3 +6,4 @@ import Governance.Spec
 import Governance.Properties
 import Governance.Closure
 import Governance.Lifecycle
+import Governance.LifecycleExamples
