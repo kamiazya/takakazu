@@ -41,6 +41,7 @@ import RefinedValues
 #print axioms RefinedValues.threshold_examples
 #print axioms RefinedValues.positive_of_ge_min
 #print axioms RefinedValues.positive_iff_signedUnits
+#print axioms RefinedValues.positive_iff_lt
 #print axioms RefinedValues.positive_inf
 #print axioms RefinedValues.finite_ofRat_one
 #print axioms RefinedValues.finite_add

@@ -13,8 +13,10 @@ NaN). Two properties of a bit pattern:
 * `Positive x`: not a NaN, not a zero, and the sign bit clear. `+∞` is positive
   (`positive_inf`). This is *rounded* positivity: a property of the value that the machine
   holds. For a finite value it is positivity of the represented value
-  (`positive_iff_signedUnits`). That it is what the comparison `0 < x` of a target tests is read
-  from IEEE 754 and is not a theorem: the library has no binary32 comparison.
+  (`positive_iff_signedUnits`). On every bit pattern it is the comparison `0 < x` of the
+  library, `Binary32.lt (zero false) x`, IEEE 754 compareQuietLess (`positive_iff_lt`); that a
+  target's `0 < x` computes that comparison is the library's assumption about its targets, not a
+  theorem here.
 
 *Real* positivity is a property of the mathematical quantity. The quantities here are
 non-negative rationals `p / q` in units of `2^-149` (the smallest positive binary32 value), with
@@ -57,7 +59,9 @@ finite (`finite_add`). Without a range it is not: the largest finite value plus 
 (`finite_add_overflows`).
 
 Searched before defining: `Evidentc.Binary32` has `isFinite`, `isNaN`, `isZero`, `signBit`,
-`units` and `signedUnits` (reused) and no predicate for a positive value;
+`units` and `signedUnits` (reused) and no predicate for a positive value; its comparison `lt`
+was added after `Positive`, which is kept as the definition because the proofs read its three
+conditions, and is proven equal to `0 < x` (`positive_iff_lt`);
 `experiments/runtime-interval` has `Pos` over mathlib's ℝ and the classifier `cls`, whose class
 `pos` has the condition of `Positive` (its package requires mathlib, so neither is reused);
 `experiments/two-sum` has the decoding of `add` and `sub` and the lemmas on negation
@@ -277,6 +281,36 @@ theorem positive_iff_signedUnits {x : BitVec 32} (hx : Finite x) :
       rw [hs] at h
       simp only [Bool.false_eq_true, if_false] at h
       refine ⟨not_isNaN_of_isFinite hx, ?_, hs⟩
+      cases hz : isZero x with
+      | false => rfl
+      | true => have := units_eq_zero_of_isZero hz; omega
+
+/-- **`Positive` is the comparison `0 < x`** of the shared library, on every bit pattern:
+`Binary32.lt` (IEEE 754 compareQuietLess, the `<` of `Evidentc.Ir.FExpr.selectLt`) with `+0` on
+the left. A NaN is unordered, both zeros equal `+0`, and `+∞` is above it. -/
+theorem positive_iff_lt (x : BitVec 32) : Positive x ↔ lt (zero false) x = true := by
+  have hn : isNaN (zero false) = false := by decide
+  have hs0 : signedUnits (zero false) = 0 := by decide
+  unfold lt
+  rw [hn, hs0]
+  simp only [Bool.not_false, Bool.true_and, Bool.and_eq_true, Bool.not_eq_true',
+    decide_eq_true_eq]
+  constructor
+  · rintro ⟨hnan, hz, hs⟩
+    have := units_pos_of_not_isZero hz
+    refine ⟨hnan, ?_⟩
+    unfold signedUnits
+    rw [hs]
+    simp only [Bool.false_eq_true, if_false]
+    omega
+  · rintro ⟨hnan, h⟩
+    unfold signedUnits at h
+    cases hs : signBit x with
+    | true => rw [hs] at h; simp only [if_true] at h; omega
+    | false =>
+      rw [hs] at h
+      simp only [Bool.false_eq_true, if_false] at h
+      refine ⟨hnan, ?_, hs⟩
       cases hz : isZero x with
       | false => rfl
       | true => have := units_eq_zero_of_isZero hz; omega

@@ -267,7 +267,7 @@ def claims : List Claim := [
   ⟨"target_side_condition_expressible", .unknown, "none: an argument in prose",
     "the side condition under which a product keeps positivity relates two run-time values. Whether a Rust or WGSL type at the pinned versions can state it was not investigated beyond the observation that the types used here (a private field, NonZeroU32) carry a property of one value; the hand-written Rust control therefore carries the refinement only after a run-time check (rounding_cpu_matches_lean)"⟩,
   ⟨"positive_is_target_comparison", .assumed, "IEEE 754-2019 § 5.11; the claim of the same name of experiments/refined-values",
-    "the check `x > 0.0` of rounding_cpu.rs tests Positive. Read from the standard, not a theorem: the shared library has no binary32 comparison"⟩,
+    "the check `x > 0.0` of rounding_cpu.rs tests Positive. Not a theorem: Positive is proven equal to the comparison 0 < x of the shared library (RefinedValues.positive_iff_lt), x > 0.0 is 0.0 < x (PartialOrd::gt), and that Rust's < on f32 computes that comparison is the shared library's assumption about its targets"⟩,
   ⟨"lean_runtime_assumed", .assumed, "none: the Lean compiler and runtime are not verified",
     "the theorems are about the Lean definitions as the kernel reads them. The vectors and the rounding lines come from those definitions compiled by Lean to native code; that the compiled code computes what the definitions denote is assumed; check_vectors.py compares the output with Python"⟩,
   ⟨"rust_semantics_faithful", .assumed, "Rust reference (Arithmetic and Logical Binary Operators, let statements, compound assignment); the claim of the same name of experiments/integer-prng",

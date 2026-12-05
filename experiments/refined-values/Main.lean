@@ -145,6 +145,7 @@ example := @real_positive_not_rounded
 example := @threshold_examples
 example := @positive_of_ge_min
 example := @positive_iff_signedUnits
+example := @positive_iff_lt
 example := @positive_inf
 example := @finite_ofRat_one
 example := @finite_add
@@ -230,8 +231,10 @@ def claims : List Claim := [
     "the Rust and WGSL ASTs of the three functions, produced by the checked lowerings of the shared library: index_boundary returns what index_checked returns on every argument, index_erased returns what index_checked returns on every argument that satisfies the contract, and on (65536, 0, 1) index_checked returns [0, 0] and index_erased [0, 1], in both targets; the WGSL ASTs contain no arithmetic on const-expressions"⟩,
   ⟨"ir_programs_by_construction", .assumed, "none: read from the definitions, not a theorem",
     "index_checked, index_boundary and index_erased are written by hand to follow the model programs kernel, erase [] kernel and erase contract kernel: one select for each check, in the order of the checks. There is no translation from the model's statements to the IR, so that the IR programs have the checks of the model programs is by construction. Exceptions: the IR programs compute the value before the checks, where the model checks first, and every remainder has the divisor guard, which the model does not have. What is proven is the equality of results (kernel_ir_programs)"⟩,
-  ⟨"positive_is_target_comparison", .assumed, "IEEE 754-2019 § 5.11 (comparisons: a NaN is unordered, and -0 equals +0); none in Lean: the shared library has no binary32 comparison",
-    "Positive is what the comparison 0 < x of Rust and WGSL tests on an f32. Read from the standard, not a theorem; what is proven is that Positive is positivity of the represented value for a finite x (real_vs_rounded_positivity)"⟩,
+  ⟨"positive_is_library_comparison", .proven, "RefinedValues.positive_iff_lt",
+    "for every bit pattern x, Positive x holds if and only if Evidentc.Binary32.lt (zero false) x is true: Positive is the comparison 0 < x of the shared library (IEEE 754 compareQuietLess, the comparison of Evidentc.Ir.FExpr.selectLt); so, by the definition of Positive and positive_inf, it is false on a NaN and on both zeros and true on +inf"⟩,
+  ⟨"positive_is_target_comparison", .assumed, "IEEE 754-2019 § 5.11; the assumption of the shared library that Rust's < on f32 computes Evidentc.Binary32.lt, and the WGSL scope stated there",
+    "Positive is what the comparison 0 < x of Rust tests on an f32, and of WGSL on an f32 that is neither subnormal, nor infinite, nor a NaN. Proven: Positive is the library's comparison (positive_is_library_comparison). Not a theorem: that a target's < computes that comparison. WGSL may flush a subnormal operand to zero, so 0 < x may be false there on a positive subnormal x, and may give an indeterminate value on a NaN or an infinity (WGSL § 15.7.2)"⟩,
   ⟨"evidence_reaches_lowering", .unknown, "none; RefinedValues.unguarded_rejected shows the gap for one program",
     "the IR of the shared library admits a remainder only when its divisor is non-zero by its syntax, and no evidence about a parameter reaches the check before lowering: the guard select(m == 0, 1, m) stays in index_erased although the contract gives m ≠ 0. Erasing that guard needs an IR that carries refinements, which this experiment does not design"⟩,
   ⟨"target_division_by_zero", .unknown, "none",
