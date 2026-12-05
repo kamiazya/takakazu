@@ -21,10 +21,11 @@ the reference (`underScope_element`).
 A dependent stage (`stage`) computes output `j` from the values of the inputs `deps j` of the
 previous stage (`gather`). If one of them failed, output `j` is invalidated and not observed
 as a result: a failed contribution is never dropped silently nor replaced by a default
-(`stage_no_silent_drop`). The cause is the first input, in the order of `deps j`, that is not
-a success, which need not be the failed input in question: either a failed element, whose
-identity and payload the previous stage keeps, or an index outside the previous stage, which
-`gather` reports as missing (`stage_invalidated_cause`). An output whose inputs all succeeded is computed
+(`stage_no_silent_drop`). The cause is an input in `deps j` that is not a success: either a
+failed element, whose identity and payload the previous stage keeps, or an index outside the
+previous stage, which `gather` reports as missing (`stage_invalidated_cause`). By the
+definition of `gather` it is the first such input in the order of `deps j`, so it need not be
+the failed input in question. An output whose inputs all succeeded is computed
 (`stage_done`), and its value depends only on those inputs (`stage_local`): partial success
 is mathematically valid for exactly the outputs whose inputs succeeded, and each equals the
 output of a batch in which every element succeeded with the same values at those inputs.
