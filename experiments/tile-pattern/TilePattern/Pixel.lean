@@ -112,7 +112,7 @@ def agreesPixelOn (p : Program) (args : List Nat) : Bool :=
 
 /-- Known inputs of the pixel function: the masks `0b0101`, `0b100`, `0b111`, `0b1111` and `0`;
 a pixel on either side of a cell boundary at scale 3; scale 0 and 1000; the second half of the
-pattern; amplitudes 0 and 255 and saturation at 255 and at 0. -/
+pattern; the mask with every bit set; amplitudes 0 and 255 and saturation at 255 and at 0. -/
 def knownPixelInputs : List (List Nat) := [
   [0xAA55AA55, 0xAA55AA55, 0, 0, 0b0101, 1, 16, 0x80808080],
   [0x80000000, 0, 2, 0, 0b100, 3, 0x20, 0xFF01F00E],
