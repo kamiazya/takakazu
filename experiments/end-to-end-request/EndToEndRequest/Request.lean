@@ -10,7 +10,7 @@ A `CompilationRequest` names a model (`ModelFrontend.Model`, as the frontend of
 `model-frontend` reads it from a Lean definition), a `Target`, the name of the function to emit
 and the guarantee the caller requires, a comparator contract of `conformance-harness`
 (`ConformanceHarness.Contract`). `compile` returns a `CompiledArtifact` (the IR program, the
-target AST and its printed text) or an `Unsupported` reason, and nothing else: it never picks
+program after the target's pass, the target AST and its printed text) or an `Unsupported` reason, and nothing else: it never picks
 another target, a weaker guarantee or a changed program.
 
 A `Target` is an open adapter of `target-capabilities` (`OpenAdapter`: its own legality and
@@ -38,6 +38,8 @@ Theorems:
 * `compile_guarantee_unsupported`: a guarantee that the adapter's does not imply is refused.
 * `compile_illegal_unsupported`: a model whose program, after the pass, is not legal for the
   adapter is refused.
+* `compile_frontend_unsupported`: a model that the frontend's translation refuses is refused
+  with its diagnostic.
 * `compile_ok`: a request whose guarantee is implied, whose model the frontend translates and
   whose program meets the pass's precondition compiles, to the chain's output.
 
@@ -134,6 +136,8 @@ structure CompilationRequest where
 structure CompiledArtifact (t : Target) where
   /-- The IR program that the frontend generated. -/
   program : Ir.Program
+  /-- The program after the target's pass, which the adapter lowers. -/
+  optimized : Ir.Program
   ast : t.adapter.Ast
   /-- The adapter's printer applied to `ast`. -/
   text : String
@@ -158,7 +162,7 @@ def compile (r : CompilationRequest) :
       haveI := r.target.decPre
       if r.target.pass.pre p then
         let ast := (r.target.chain r.name).run p
-        .ok ⟨p, ast, r.target.adapter.print ast⟩
+        .ok ⟨p, r.target.pass.run p, ast, r.target.adapter.print ast⟩
       else .error (.precondition r.target.preMessage (r.target.adapter.issues p))
   else .error (.guarantee r.guarantee adapterGuarantee)
 
@@ -168,7 +172,7 @@ theorem compile_ok_inv {r : CompilationRequest} {art : CompiledArtifact r.target
     (h : compile r = .ok art) :
     implies adapterGuarantee r.guarantee = true ∧ r.model.toProgram = .ok art.program ∧
       r.target.pass.pre art.program ∧ art.ast = (r.target.chain r.name).run art.program ∧
-      art.text = r.target.adapter.print art.ast := by
+      art.text = r.target.adapter.print art.ast ∧ art.optimized = r.target.pass.run art.program := by
   unfold compile at h
   split at h
   · next hg =>
@@ -178,7 +182,7 @@ theorem compile_ok_inv {r : CompilationRequest} {art : CompiledArtifact r.target
       split at h
       · next hpre =>
         cases h
-        exact ⟨hg, hp, hpre, rfl, rfl⟩
+        exact ⟨hg, hp, hpre, rfl, rfl, rfl⟩
       · cases h
   · cases h
 
@@ -192,7 +196,7 @@ theorem compile_sound {r : CompilationRequest} {art : CompiledArtifact r.target}
       r.guarantee.accepts (obs (some (r.model.denote args)))
         (obs (r.target.adapter.eval art.ast args)) = true) ∧
       art.text = r.target.adapter.print art.ast := by
-  obtain ⟨hg, hp, hpre, hast, htext⟩ := compile_ok_inv h
+  obtain ⟨hg, hp, hpre, hast, htext, -⟩ := compile_ok_inv h
   refine ⟨fun args hl => ?_, htext⟩
   have he : r.target.adapter.eval art.ast args = some (r.model.denote args) := by
     rw [hast]
@@ -224,12 +228,19 @@ theorem compile_illegal_unsupported {r : CompilationRequest} {p : Ir.Program}
     rw [hl] at this
     exact absurd this Bool.false_ne_true
 
+/-- **Refusal by the frontend.** A model that the frontend's translation refuses is refused with
+its diagnostic, whatever the target. -/
+theorem compile_frontend_unsupported {r : CompilationRequest} {d : String}
+    (hg : implies adapterGuarantee r.guarantee = true) (hp : r.model.toProgram = .error d) :
+    compile r = .error (.frontend d) := by
+  simp [compile, hg, hp]
+
 /-- A request whose guarantee is implied, whose model is translated and whose program meets the
 pass's precondition compiles to the chain's output. -/
 theorem compile_ok {r : CompilationRequest} {p : Ir.Program}
     (hg : implies adapterGuarantee r.guarantee = true) (hp : r.model.toProgram = .ok p)
     (hpre : r.target.pass.pre p) :
-    compile r = .ok ⟨p, (r.target.chain r.name).run p,
+    compile r = .ok ⟨p, r.target.pass.run p, (r.target.chain r.name).run p,
       r.target.adapter.print ((r.target.chain r.name).run p)⟩ := by
   haveI := r.target.decPre
   simp only [compile, hg, if_true, hp]

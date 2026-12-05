@@ -27,3 +27,4 @@ import EndToEndRequest
 #print axioms EndToEndRequest.Negative.rotlZero_refused
 #print axioms EndToEndRequest.Negative.rotlZero_wgsl_illegal
 #print axioms EndToEndRequest.Negative.idPass_no_bridge
+#print axioms EndToEndRequest.compile_frontend_unsupported

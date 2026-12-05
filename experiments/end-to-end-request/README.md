@@ -15,13 +15,14 @@ fixes the hypotheses, acceptance criteria and negative controls.
 ```
 CompilationRequest = model (ModelFrontend.Model) + target + function name + guarantee (ConformanceHarness.Contract)
 Target             = OpenAdapter + pass (IR to IR, exact, decidable precondition) + bridge (pass.post -> adapter.legal)
-compile request    = CompiledArtifact (program, target AST, printed text)  or  Unsupported reason
+compile request    = CompiledArtifact (program, program after the pass, target AST, printed text)  or  Unsupported reason
 ```
 
 `compile` refuses, and substitutes nothing, when:
 
 - the required guarantee is not implied by the adapter's (`Unsupported.guarantee`, with both);
-- the frontend's translation refuses the model (`Unsupported.frontend`, with its diagnostic);
+- the frontend's translation refuses the model (`Unsupported.frontend`, with its diagnostic;
+  `compile_frontend_unsupported`, for every request);
 - the program does not meet the pass's precondition (`Unsupported.precondition`, with the
   pass's diagnostic and the adapter's own issues of the program).
 
@@ -29,7 +30,9 @@ What an open adapter provides is exact: its obligation `OpenAdapter.sound` is eq
 values, so its guarantee is the contract `exactBits`. The order `implies` on contracts is proven
 sound for `Contract.accepts` (`implies_sound`): exact bits imply exact bits and equality up to
 NaN, and nothing else; a tolerance in ulps rejects NaN words that exact bits accept, and a
-declared failure is a different observation.
+declared failure is a different observation. The half of `compile_sound` about the contract is
+not separate evidence: it follows from the half about the value, since equal values give equal
+words, which exact bits accept (`exactBits_obs_some`), and from `implies_sound`.
 
 The proofs compose: the adapter is a pass whose soundness is `OpenAdapter.sound`
 (`OpenAdapter.toPass`); the target's pass followed by the adapter is `Pass.comp` with the
