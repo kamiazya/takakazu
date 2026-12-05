@@ -132,3 +132,101 @@ Sections 1 and 2 and the note above name failure-outcomes as a path dependency. 
 as `Evidentc.Outcomes`, unchanged except for the namespace (`FailureOutcomes` became
 `Evidentc.Outcomes`). The package now imports `Evidentc.Outcomes` and requires evidentc only;
 the statements of the theorems are unchanged up to that namespace.
+
+## Addendum, 2026-12-05: a lowered batch with result buffer and aggregates
+
+Written before any definition or proof of this phase. The sections and notes above are
+unchanged and still govern the first phase; this addendum adds a second phase and does not
+replace any hypothesis, criterion or control above. Of the items that section 2 leaves out,
+this phase takes up one part of "Rust and WGSL/WESL realizations and their status layouts":
+a sequential realization, in one array of `u32` words, of the per-element observation, of the
+union of failure identities as a bit mask and of the minimum failing index with a sentinel.
+Every other item left out above stays out.
+
+### B.1 Question and scope
+
+Can the observation model of the first phase be realized in the indexed `u32` programs of the
+shared evidentc library (`Evidentc.Ir.IndexedProgram`), lowered to Rust and WGSL by the checked
+lowerings of that library, with a theorem that the lowered code leaves in its buffer exactly
+the per-element observation (`observe`) and the aggregates (`failureSet`, `minSentinel`) of
+the first phase?
+
+- Element: a pair `(a, b)` of `u32` words; scalar computation `a + b` with two declared
+  failures in this order of precedence: `overflow` (the sum wraps; payload the wrapped sum),
+  then `limit` (the sum exceeds a constant bound `L`; payload the excess over `L`); otherwise
+  success with the sum. The outcome is `Evidentc.Outcomes.Outcome`, as in the first phase.
+- Layout: one array of `4N + 2` words for a batch of `N` elements: the `N` first operands, the
+  `N` second operands, `N` status words (`0` for success, `k + 1` for the identity at position
+  `k` of the declared list `[overflow, limit]`), `N` value words (the value, or the payload of a
+  failure), one bit-mask word and one sentinel word.
+- Program: one loop over the elements writes the status and value words; a second loop reads
+  the status words back and folds them into the bit mask (bitwise or) and the minimum failing
+  index, with the sentinel `N` for "no failure"; the two words are then stored.
+- Proofs for every `N` with `1 ≤ N` and `4N + 2 < 2^32`, and every content of the array
+  (the output words included, so that no initialization of the result buffer is assumed).
+  Runs with `N = 8`.
+- Execution is sequential: the Rust function takes `&mut [u32; 4N + 2]`, the WGSL function a
+  `ptr<function, array<u32, 4N + 2>>`, both called once. No storage buffer, no invocation per
+  element, no workgroup, no barrier, no atomic, and no GPU run.
+- Lean core and evidentc only, as in the first phase; the Rust driver and the independent
+  oracle are written in this experiment; nothing from another experiment is used.
+
+### B.2 Hypotheses
+
+- **H7 (the lowered buffer realizes the observation; first phase H1, H2).** For every `N` and
+  every array of `4N + 2` words, the IR program leaves the operand words unchanged, and the
+  status and value words decode to the reference over the batch of operand pairs; hence, for
+  every schedule that covers the batch, the decoded cells are the per-element observation
+  `observe (run f xs σ) N` of the first phase (`observe_run`).
+- **H8 (the lowered aggregates; first phase H5, H6 and `failureSet_bit`,
+  `minSentinel_decode`).** In the same run, the bit-mask word is `failureSet` of the reference
+  for the declared identities (so its bit `k` is set exactly when some element failed with the
+  identity at position `k`), and the sentinel word is `minSentinel N` of the reference, which
+  decodes to `minFailingIndex`. The same holds for the program whose aggregation loop visits
+  the elements in reverse order, as the laws of the first phase predict for associative,
+  commutative operations with an identity.
+- **H9 (targets).** Proven: whenever the checked lowerings of evidentc succeed, the Rust and
+  WGSL functions leave the words of the IR program (from `toRust?_run`, `toWgsl?_run`), for
+  every `N`; the lowerings succeed for `N = 8` (decided by the kernel). Tested: rustc
+  (`-Dwarnings`) compiles the Rust; a driver written in this experiment runs it on vectors
+  printed from the Lean reference and reports the verdict `pass`; a Python implementation
+  written from the specification above, not from the Lean model, computes the same words for
+  every vector; naga validates the WGSL. The WGSL is not executed.
+- **H10 (controls).** Each control of B.4 is refuted in Lean on a concrete batch decided by the
+  kernel, and the driver reports the verdict `fail` for it.
+
+### B.3 Acceptance criteria
+
+1. H7, H8 and the proven part of H9 are theorems for every `N` in the range of B.1 and every
+   array, not for samples; the lowering succeeds for `N = 8` by a theorem.
+2. The tested part of H9 and the driver verdicts of H10 are checked by `check.sh` and recorded
+   with `scripts/tested-claims.py`, with a teeth check (a recorded count changed by one must
+   fail verification).
+3. Every control of B.4 has a theorem and a driver verdict `fail`; a control that passes is
+   reported as such, not removed.
+4. The criteria 3 and 4 of section 4 apply to the new modules; every theorem and claim of the
+   first phase stays, with the same statement.
+5. The dependency closure of the unit of this phase for `evidentc-core` is `evidentc` and
+   `evident-std` only (`scripts/placement-collect.py graph`).
+
+A criterion that is not met is reported as unmet, not relaxed.
+
+### B.4 Falsification controls
+
+- **lost failure**: the aggregation loop runs over `N - 1` elements; on a batch whose only
+  failure is the last element, the bit mask and the sentinel report no failure.
+- **reordered non-commutative aggregation**: an aggregate that keeps the status of the first
+  failing element it visits (first error by completion order of the first phase), with the
+  visiting loop in reverse order; on a batch with different failures at the first and the last
+  element it reports the last identity, not the one at the minimum failing index. The same
+  aggregate visited in input order is compared as the contrast.
+- **sentinel collision**: the sentinel `N - 1`, inside the index range; a batch with no failure
+  and a batch whose only failure is the last element give the same sentinel word.
+
+### B.5 What will not be claimed
+
+Nothing about concurrent or GPU execution, the WGSL memory model, storage buffers, atomics or
+workgroups; nothing about the WGSL function's behaviour beyond the WGSL AST semantics of
+evidentc and naga's validation; nothing about other element types, other scalar computations,
+sizes other than those proven or run, sparse failure records, recovery, or the printers of the
+lowerings (which are not proven).
