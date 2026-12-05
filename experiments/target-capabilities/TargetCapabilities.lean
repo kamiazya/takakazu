@@ -1,0 +1,7 @@
+import TargetCapabilities.Split
+import TargetCapabilities.RustLegal
+import TargetCapabilities.WgslLegal
+import TargetCapabilities.Capability
+import TargetCapabilities.Adapter
+import TargetCapabilities.Difference
+import TargetCapabilities.Negative

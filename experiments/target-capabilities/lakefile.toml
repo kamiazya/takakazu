@@ -1,0 +1,18 @@
+# TargetCapabilities: the u32 Program check of the shared IR split into an IR part and one
+# legality predicate per target, with reason codes; a capability interface with explicit
+# diagnostics; and Rust and WGSL adapters over the shared lowerings. Depends on evidentc only;
+# the demonstration on existing models is experiments/target-capabilities-models.
+name = "target-capabilities"
+defaultTargets = ["TargetCapabilities", "report"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "TargetCapabilities"
+
+[[lean_exe]]
+name = "report"
+root = "Main"

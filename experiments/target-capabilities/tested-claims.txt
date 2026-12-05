@@ -1,0 +1,6 @@
+# The tested claims of `lake exe report manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+invalid_source_rejected	naga {naga-cli} rejects the WGSL of the program that the WGSL adapter rejects, and rustc {rustc} rejects the Rust of the program that the Rust adapter rejects
+rust_output_parses	rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `report rust-difference`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `report wgsl-difference`
