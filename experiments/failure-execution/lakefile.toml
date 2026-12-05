@@ -2,9 +2,9 @@
 # returned outcome apart from abnormal executions, a decidable analysis proven sound against it,
 # and its connection to the declared outcomes of evidentc's outcome semantics
 # (Evidentc.Outcomes). It depends on Lean core and the shared evidentc library only (no
-# mathlib). The kernels certified against the declarations of experiments/failure-outcomes, the
-# falsification controls and the target ASTs will be in a planned separate package,
-# experiments/failure-execution-kernels (not in the repository yet).
+# mathlib). It does not prove H5 (the kernels certified against the declarations of
+# experiments/failure-outcomes), H6 (the target ASTs) or H3's separation, nor hold the
+# falsification controls; they belong to experiments/failure-execution-kernels.
 name = "failure-execution"
 defaultTargets = ["FailureExecution"]
 

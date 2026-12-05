@@ -95,3 +95,9 @@ import FailureExecution
 #print axioms FailureExecution.admits_of_satisfies
 #print axioms FailureExecution.Realizes.exec
 #print axioms FailureExecution.realizes_of_check
+-- FailureExecution/Examples.lean
+#print axioms FailureExecution.guardedDiv_accepted
+#print axioms FailureExecution.unguardedDiv_rejected
+#print axioms FailureExecution.eagerSelect_rejected
+#print axioms FailureExecution.lazyIte_accepted
+#print axioms FailureExecution.eagerSelect_abn
