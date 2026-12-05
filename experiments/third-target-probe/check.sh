@@ -10,12 +10,18 @@
 # legality; then, only where the pinned Go toolchain is installed, the Go steps: go build and
 # go vet on the emitted models, the emitted functions against the vectors of the models, the
 # programs legal for Go outside the IR validity against the IR's values, the negative controls
-# that the Go compiler must reject, and the zero-value bypass; and the tested claims of the
-# manifest; likewise, only where the pinned Kotlin compiler is found (the variable KOTLINC, or
-# kotlinc on the PATH), the Kotlin steps: the printed models against the same vectors, the
-# printed shifts against the masking that the Kotlin library documents, and the Kotlin
-# negative controls. Without the pinned tool its steps are skipped, the check says so, and the
-# tested claims about them are reported as not checked in this run.
+# that the Go compiler must reject, and the zero-value bypass; likewise, only where the pinned
+# Kotlin compiler is found (the variable KOTLINC, or kotlinc on the PATH), the Kotlin steps:
+# the printed models against the same vectors, the printed shifts against the masking that the
+# Kotlin library documents, and the Kotlin negative controls; and the tested claims of the
+# manifest. Each run of the Go or the Kotlin steps writes what it observed to a record
+# (out/go-record.json, out/kotlin-record.json) and fails unless it equals the committed record
+# (records/go.json, records/kotlin.json), the date apart; the tested claims are verified
+# against the committed records, so a run without the tools (CI) still checks that the
+# manifest says what the recorded run observed. When a run observes something else (a new
+# version, a changed count), replace the committed record with the fresh one, update the
+# claims and their run date in Main.lean, and run again. Without the pinned tool its steps are
+# skipped, and the check says so.
 #
 # Neither Go nor Kotlin is a tool of the default CI (ci.json selects none), and nothing is
 # fetched: Go runs with GOTOOLCHAIN=local and GOPROXY=off, both on their standard libraries only.
@@ -80,7 +86,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 30 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 37 <<<"$axioms"
 
 # What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
 tc=../../scripts/tested-claims.py
@@ -88,7 +94,7 @@ rec=out/tested-claims.json
 rm -f "$rec"
 
 step "report: the Go files, the vectors, the rejected programs, the diagnostics, the manifest"
-for c in go-models go-difference kotlin-models kotlin-difference vectors-models vectors-difference rejected-overflow \
+for c in go-models go-difference kotlin-models kotlin-difference vectors-models vectors-difference vectors-difference-masked rejected-overflow \
     rejected-zero-divisor rejected-unused diagnostics manifest; do
   lake exe report "$c" > "out/$c.txt"
   [ -s "out/$c.txt" ] || { echo "empty output: report $c" >&2; exit 1; }
@@ -129,7 +135,11 @@ expect_rejected() {
 
 if [ "$go_found" = "$go_pinned" ]; then
   export GOTOOLCHAIN=local GOPROXY=off GOFLAGS= GOCACHE="$PWD/out/go-cache"
-  python3 "$tc" set "$rec" go "$go_found"
+  gorec=out/go-record.json
+  rm -f "$gorec"
+  python3 "$tc" set "$gorec" date "$(date -u +%F)"
+  python3 "$tc" set "$gorec" host "$(uname -m) $(uname -s)"
+  python3 "$tc" set "$gorec" version "$go_found"
   rm -rf out/go
   mkdir -p out/go/models out/go/difference out/go/rejected
 
@@ -141,17 +151,17 @@ if [ "$go_found" = "$go_pinned" ]; then
 
   step "the emitted Go functions against the vectors of the models"
   out/go/models-runner out/vectors-models.txt | tee out/go/models.log
-  python3 "$tc" grab-all "$rec" models. out/go/models.log \
+  python3 "$tc" grab-all "$gorec" models. out/go/models.log \
     '^function (?P<key>\S+) inputs (?P<inputs>\d+) mismatches (?P<mismatches>\d+)$'
-  python3 "$tc" grab "$rec" handwritten.inputs out/go/models.log '^handwritten inputs (\d+) '
-  python3 "$tc" grab "$rec" handwritten.mismatches out/go/models.log '^handwritten inputs \d+ mismatches (\d+)$'
+  python3 "$tc" grab "$gorec" handwritten.inputs out/go/models.log '^handwritten inputs (\d+) '
+  python3 "$tc" grab "$gorec" handwritten.mismatches out/go/models.log '^handwritten inputs \d+ mismatches (\d+)$'
 
   step "the programs legal for Go outside the IR validity: go build, the IR's values, go vet reports the shift by 40"
   cp out/go-difference.txt out/go/difference/difference.go
   cp runner/harness.go runner/table_difference.go out/go/difference/
   (cd out/go/difference && go build -o ../difference-runner difference.go harness.go table_difference.go)
   out/go/difference-runner out/vectors-difference.txt | tee out/go/difference.log
-  python3 "$tc" grab-all "$rec" difference. out/go/difference.log \
+  python3 "$tc" grab-all "$gorec" difference. out/go/difference.log \
     '^function (?P<key>\S+) inputs (?P<inputs>\d+) mismatches (?P<mismatches>\d+)$'
   expect_rejected out/go/difference-vet.log "too small for shift of 40" \
     bash -c 'cd out/go/difference && go vet difference.go harness.go table_difference.go'
@@ -175,9 +185,13 @@ if [ "$go_found" = "$go_pinned" ]; then
   done
   expect_rejected out/go/literal.log "unexported field v" \
     bash -c 'cd runner/zerovalue && go build -o /dev/null ./literal'
+  python3 "$tc" set "$gorec" controls "passed"
+
+  step "the Go run observed what records/go.json records (the date apart)"
+  python3 "$tc" same records/go.json "$gorec"
 else
   step "Go steps skipped"
-  echo "SKIPPED: the Go steps need the Go toolchain $go_pinned (found: ${go_found:-none}); the tested claims about them are not verified in this run"
+  echo "SKIPPED: the Go steps need the Go toolchain $go_pinned (found: ${go_found:-none}); the tested claims about them are verified against records/go.json only, not run again"
 fi
 
 # The Kotlin compiler the tested claims name. Another version, or none, skips the Kotlin steps.
@@ -189,7 +203,11 @@ if [ -n "$kotlinc_bin" ] && [ -x "$kotlinc_bin" ] && command -v java >/dev/null;
 fi
 
 if [ "$kotlinc_found" = "$kotlinc_pinned" ]; then
-  python3 "$tc" set "$rec" kotlinc "$kotlinc_found"
+  ktrec=out/kotlin-record.json
+  rm -f "$ktrec"
+  python3 "$tc" set "$ktrec" date "$(date -u +%F)"
+  python3 "$tc" set "$ktrec" host "$(uname -m) $(uname -s)"
+  python3 "$tc" set "$ktrec" version "$kotlinc_found"
   rm -rf out/kotlin
   mkdir -p out/kotlin/models out/kotlin/difference
 
@@ -199,7 +217,7 @@ if [ "$kotlinc_found" = "$kotlinc_pinned" ]; then
   "$kotlinc_bin" -nowarn out/kotlin/models/Kernels.kt out/kotlin/models/Harness.kt \
     out/kotlin/models/TableModels.kt -include-runtime -d out/kotlin/models.jar
   java -cp out/kotlin/models.jar HarnessKt out/vectors-models.txt | tee out/kotlin/models.log
-  python3 "$tc" grab-all "$rec" kmodels. out/kotlin/models.log \
+  python3 "$tc" grab-all "$ktrec" models. out/kotlin/models.log \
     '^function (?P<key>\S+) inputs (?P<inputs>\d+) mismatches (?P<mismatches>\d+)$'
 
   step "the printed shifts mask their count: the Kotlin difference programs against the IR's values"
@@ -209,7 +227,11 @@ if [ "$kotlinc_found" = "$kotlinc_pinned" ]; then
     out/kotlin/difference/TableDifference.kt -include-runtime -d out/kotlin/difference.jar
   java -cp out/kotlin/difference.jar HarnessKt out/vectors-difference.txt --count-mismatches \
     | tee out/kotlin/difference.log
-  python3 "$tc" grab-all "$rec" kdifference. out/kotlin/difference.log \
+  python3 "$tc" grab-all "$ktrec" difference. out/kotlin/difference.log \
+    '^function (?P<key>\S+) inputs (?P<inputs>\d+) mismatches (?P<mismatches>\d+)$'
+  java -cp out/kotlin/difference.jar HarnessKt out/vectors-difference-masked.txt \
+    | tee out/kotlin/masked.log
+  python3 "$tc" grab-all "$ktrec" masked. out/kotlin/masked.log \
     '^function (?P<key>\S+) inputs (?P<inputs>\d+) mismatches (?P<mismatches>\d+)$'
 
   step "Kotlin negative controls: division by zero, a refused value class, a wrapping constant"
@@ -219,24 +241,24 @@ if [ "$kotlinc_found" = "$kotlinc_pinned" ]; then
     'constant overflow: 0'; do
     grep -qxF -- "$line" out/kotlin/controls.log || { echo "missing: $line" >&2; exit 1; }
   done
+  python3 "$tc" set "$ktrec" controls "passed"
+
+  step "the Kotlin run observed what records/kotlin.json records (the date apart)"
+  python3 "$tc" same records/kotlin.json "$ktrec"
 else
   step "Kotlin steps skipped"
-  echo "SKIPPED: the Kotlin steps need $kotlinc_pinned and java (found: ${kotlinc_found:-none}); the tested claims about them are not verified in this run"
+  echo "SKIPPED: the Kotlin steps need $kotlinc_pinned and java (found: ${kotlinc_found:-none}); the tested claims about them are verified against records/kotlin.json only, not run again"
 fi
 
 step "tested claims: the manifest states what the checks above observed"
 cp out/manifest.txt out/manifest.json
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
-if [ "$go_found" = "$go_pinned" ]; then
-  # Teeth: the manifest with one mismatch more must fail.
-  python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json go_difference_runs \
-    "with 0 mismatches; go vet" "with 1 mismatches; go vet"
-fi
-if [ "$kotlinc_found" = "$kotlinc_pinned" ]; then
-  # Teeth: the manifest with another number of masked mismatches must fail.
-  python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json kotlin_shift_masks \
-    "differs from the IR on " "differs from the IR on 1"
-fi
+# Teeth: the manifest with one mismatch more must fail.
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json go_difference_runs \
+  "with 0 mismatches; go vet" "with 1 mismatches; go vet"
+# Teeth: the manifest with another number of masked mismatches must fail.
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json kotlin_shift_masks \
+  "differs from the IR on " "differs from the IR on 1"
 
 current=""
 echo "All third-target-probe checks passed."

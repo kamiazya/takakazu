@@ -13,8 +13,11 @@ Neither toolchain is part of the default CI and nothing is fetched: `check.sh` r
 steps only with the pinned Go (go1.24.7 linux/amd64, with `GOTOOLCHAIN=local` and
 `GOPROXY=off`), and its Kotlin steps only with the pinned compiler (kotlinc-jvm 2.1.0 on the
 JRE that its tested claims name, found through the variable `KOTLINC` or on the `PATH`), both on
-their standard libraries only. Otherwise it says that it skipped those steps, and the tested
-claims about them are reported as not checked.
+their standard libraries only. Otherwise it says that it skipped those steps. Each run of those
+steps is recorded: it fails unless what it observes equals the committed record
+(`records/go.json`, `records/kotlin.json`), the date apart, and the tested claims are verified
+against the committed records on every run, also where the tools are not installed, as in CI.
+When a run observes something else, the record is replaced and the claims updated.
 
 ## Semantics and capabilities compared
 
@@ -111,13 +114,16 @@ Proven (theorems listed in `Axioms.lean`, depending on `propext`, `Classical.cho
   and what the tile-pattern program returns (`Models.tileGo_eval`).
 - `negative_controls_lean`: the theorems of `ThirdTargetProbe.Negative` (below).
 
-Refuted: `adapter_interface_closed`, that a third target fits target-capabilities as a new
-`Backend` and `Adapter` without changing that package. `Target` is a closed type with the
-values `rust` and `wgsl`, `Capability.prerequisites` are of the closed type `Reason`, and the
-proof obligation of `Adapter` is stated over `Program.legalFor backend.target`.
+- `closed_adapter_carries_wgsl_legality`: an `Adapter` of target-capabilities with the Go
+  lowering and semantics exists without changing that package: `goViaWgsl` copies the WGSL
+  backend, and its proof obligation holds because every program legal for WGSL is ready for
+  the Go lowering theorem (`goReady_of_wgslLegal`). No `Adapter` carries Go's own legality:
+  every `Adapter`, whatever its target, rejects `x << 40`, which Go defines
+  (`adapter_rejects_shiftFar`), and `goViaWgsl` emits a program with an unused declaration,
+  which Go rejects (`goViaWgsl_emits_unused`); `Diagnostic` has no constructor for a Go reason.
 
-Tested by `check.sh`, with the pinned Go toolchain only (the counts are verified against what
-the check observed by `scripts/tested-claims.py`): `go_output_builds` (go build and go vet
+Tested by `check.sh` with the pinned Go toolchain, recorded in `records/go.json` (the counts
+are verified against the record by `scripts/tested-claims.py`): `go_output_builds` (go build and go vet
 accept the emitted models), `go_models_match_vectors` (the emitted functions and hand-written
 Go references against vectors computed in Lean from the models' references),
 `go_difference_runs` (the difference programs against the IR's values; go vet reports the
@@ -128,13 +134,15 @@ emitted subset), `go_printer_faithful`, `go_tool_only_reasons`.
 
 Kotlin: `ThirdTargetProbe.Kotlin` prints an `Ir.Program` as Kotlin on `UInt` (an `if`
 expression for `select`, `rotateLeft`, `for (i in 0u until Nu)`), with a legality `Kotlin.legal`
-on the same reason codes; there is no Kotlin AST semantics and no lowering theorem. Proven:
-`kotlin_legality` (`Difference.kotlin_legal`: the shifts by 40 and by an unbounded expression are
-illegal for Kotlin, the rotation by 40 and the models legal). Assumed:
-`kotlin_semantics_documented`. Tested: `kotlin_models_match_vectors` (the printed models against
-the same vectors as Go), `kotlin_shift_masks` (the printed shifts, without the legality, differ
-from the IR on exactly the inputs that the documented masking predicts, computed in Lean, and
-the rotation agrees), `kotlin_negative_controls_run`.
+on the same reason codes, plus a rotation count below `2^31` (a valid `Int` literal); there is
+no Kotlin AST semantics and no lowering theorem. Proven: `kotlin_legality`
+(`Difference.kotlin_legal`: the shifts by 40 and by an unbounded expression and the rotation by
+`2^31` are illegal for Kotlin, the rotation by 40 and the models legal). Assumed:
+`kotlin_semantics_documented`. Tested, recorded in `records/kotlin.json`:
+`kotlin_models_match_vectors` (the printed models against the same vectors as Go),
+`kotlin_shift_masks` (the printed shifts, without the legality, against the IR's values, and
+input by input against the values of a count masked to five bits, computed in Lean, with no
+difference; the rotation agrees with the IR), `kotlin_negative_controls_run`.
 
 Unknown: `kotlin_unexamined` (Kotlin floating point, array bounds, boxing and Java interop of
 value classes, coroutines, Kotlin/Native and Kotlin/JS), `go_target_wide` (acceptance by the Go
@@ -144,12 +152,12 @@ compiler of every program the legality accepts, other versions, platforms, gccgo
 
 | Control | Result |
 | --- | --- |
-| Zero-value bypass | `x / d` for a parameter `d` is rejected with `divisorNotNonZero` only; trusting a refined divisor type instead is refuted at `d = 0` (Go: a panic, the IR: `0`) (`zeroValue_bypass_refuted`). In Go, `var z refined.NonZeroU32` in another package holds 0 past the checked constructor and the division panics with "integer divide by zero"; a composite literal writing the unexported field is rejected by the compiler |
+| Zero-value bypass | `x / d` for a parameter `d` is rejected with `divisorNotNonZero` only, and the lowering is not exact on it at `d = 0` (Go: a panic, the IR: `0`) (`zeroValue_bypass_refuted`); this theorem does not model a refined type. That trusting a refined divisor type fails rests on the Go run: in Go, `var z refined.NonZeroU32` in another package holds 0 past the checked constructor and the division panics with "integer divide by zero"; a composite literal writing the unexported field is rejected by the compiler |
 | Dropping the zero-divisor reason | the proof obligation of an adapter with that legality is false (`no_adapter_without_divisor`) |
 | Constant overflow | rejected with `constOverflow`; the Go compiler rejects the unchecked output ("overflows uint32") |
 | Division by zero | a constant zero divisor is rejected with `divisorNotNonZero`; the compiler rejects the unchecked output ("division by zero"); the run-time panic is the zero-value control |
 | A tool-only reason | an unused declaration is rejected with `unusedVariable`; the compiler rejects the unchecked output ("declared and not used") |
-| Kotlin: shift masking | the shifts by 40 and by an expression, printed without `Kotlin.legal`, differ from the IR where the masked count differs (`kotlin_shift_masks`); `Kotlin.legal` rejects both |
+| Kotlin: shift masking | the shifts by 40 and by an expression, printed without `Kotlin.legal`, differ from the IR, and agree input by input with a count masked to five bits (`kotlin_shift_masks`); `Kotlin.legal` rejects both |
 | Kotlin: division by zero, refinement, constant overflow | `ArithmeticException`; a value class refusing 0 throws `IllegalArgumentException`; `4294967295u + 1u` compiles to `0`, where Go rejects it |
 | Unsupported capabilities | an exact binary32 multiply-add without conversions and a parallel loop are rejected as unsupported; the multiply-add with `float32(x*y)` is rejected for `proven` (its relation is only assumed); a rotation is accepted for `proven` (`requests`) |
 
@@ -158,12 +166,14 @@ compiler of every program the legality accepts, other versions, platforms, gccgo
 - **`Scope.ir` mixes two things.** The zero divisor and the loop count are needed by every
   target here; the amount bounds of shifts and rotations are restrictions that Rust and WGSL
   share and Go does not have. Kotlin keeps the shift bounds (its library masks the count) and
-  drops the rotation bound, so each target needs a different subset. A target-independent IR validity would keep only the first, and
-  move the amount bounds to the targets that need them.
-- **The adapter interface is closed.** The proof obligation, the reason type and the target
-  enumeration are fixed in one package, so a third target edits all three. Making the legality
-  a field of the adapter (as `OpenAdapter` does) is enough for the `u32` family: the existing
-  Rust and WGSL proofs fit unchanged. Diagnostics and capability tables would need the same
+  drops the rotation bound, so each target needs a different subset. A target-independent IR
+  validity would keep only the first, and move the amount bounds to the targets that need them.
+- **The adapter interface carries only the existing targets' legality.** A Go lowering fits an
+  unchanged `Adapter` by borrowing WGSL's legality, which is stricter than Go's in some places
+  (`x << 40`) and weaker in others (unused declarations, Go keywords), and no diagnostic can name
+  a Go reason. Carrying Go's own legality needs a new `Target`, new `Reason` values and cases of
+  `Reason.appliesTo`, or an interface with the legality as a field (as `OpenAdapter` does), which
+  is enough for the `u32` family: the existing Rust and WGSL proofs fit unchanged. Diagnostics and capability tables would need the same
   change: a reason type per target, or an extensible one.
 - **Go reuses the IR's proof obligations.** The Go lowering theorem needs two shared reasons
   and two of its own; the proofs follow the Rust and WGSL ones and reuse `Ir.Expr.nonZero_eval`
@@ -204,8 +214,8 @@ prefer it.
   boundaries it exposes.
 - **What was tried:** the Go adapter above, the Kotlin printer, two models, the difference
   programs, the negative controls.
-- **Result:** the claims above, with their statuses; the refuted `adapter_interface_closed` and
-  the proven `scope_ir_not_target_independent` are the findings.
+- **Result:** the claims above, with their statuses; `closed_adapter_carries_wgsl_legality` and
+  `scope_ir_not_target_independent` are the findings.
 - **Why it stays:** a probe of a target that is not to be supported; its proofs are about an
   AST that no release emits, and the changes it motivates belong in target-capabilities and the
   shared IR, not here.
@@ -214,6 +224,9 @@ prefer it.
 
 ## Deviations from the pre-registration
 
+- H3 expected that the `Adapter` of target-capabilities cannot take a Go lowering at all. It
+  can, by borrowing WGSL's legality (`goViaWgsl`); what it cannot do is carry Go's own legality
+  (`closed_adapter_carries_wgsl_legality`).
 - H4: the Go tile-pattern function is compared with vectors of the model's reference, but its
   Lean theorem is about the program's value (`tileGo_eval`): that the program returns the
   reference on every input is not proven by tile-pattern itself.

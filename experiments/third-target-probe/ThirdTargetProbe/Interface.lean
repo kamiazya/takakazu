@@ -6,10 +6,11 @@ IR validity
 
 `TargetCapabilities.Adapter` states its proof obligation over
 `Program.legalFor backend.target`, where `Target` is a closed type with the values `rust` and
-`wgsl`, and `Capability.prerequisites` is a list of the closed type `Reason`. A Go adapter
-cannot be an `Adapter` without editing those types (a new `Target` value, new `Reason`
-values, `Reason.appliesTo`), that is, without changing the package that every adapter
-depends on.
+`wgsl`, and `Capability.prerequisites` is a list of the closed type `Reason`. An `Adapter`
+with the Go lowering can borrow WGSL's legality (`ThirdTargetProbe.goViaWgsl`), but no `Adapter`
+can carry Go's own legality or name a Go reason without editing those types (a new `Target`
+value, new `Reason` values, `Reason.appliesTo`), that is, without changing the package that
+every adapter depends on (`ThirdTargetProbe.Closed`).
 
 `OpenAdapter` takes the legality predicate as a field instead. `OpenAdapter.ofAdapter` turns
 every existing `Adapter` into one with its own proof (`sound` is reused, not reproved), and

@@ -30,3 +30,10 @@ import ThirdTargetProbe
 #print axioms ThirdTargetProbe.Models.starStarGo_eval
 #print axioms ThirdTargetProbe.Models.tileGo_eval
 #print axioms ThirdTargetProbe.Difference.kotlin_legal
+#print axioms ThirdTargetProbe.goConst_of_hasVar
+#print axioms ThirdTargetProbe.goIssues_ready_of_wgsl
+#print axioms ThirdTargetProbe.stmtGoIssues_ready_of_wgsl
+#print axioms ThirdTargetProbe.stmtsGoIssues_ready_of_wgsl
+#print axioms ThirdTargetProbe.goReady_of_wgslLegal
+#print axioms ThirdTargetProbe.adapter_rejects_shiftFar
+#print axioms ThirdTargetProbe.goViaWgsl_emits_unused

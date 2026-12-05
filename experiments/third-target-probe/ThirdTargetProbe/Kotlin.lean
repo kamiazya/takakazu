@@ -78,10 +78,12 @@ def shared : Reason → Bool
   | .nameNotLowerSnake | .nameOutOfScope => true
   | _ => false
 
-/-- Legal for the Kotlin printer: no shared issue that applies to Kotlin, and no name that is a
-hard keyword. -/
+/-- Legal for the Kotlin printer: no shared issue that applies to Kotlin, no rotation count that
+is not a valid `Int` literal (`2^31` or more; Go's `countRange`, whose shift part the shared
+`shiftAmountRange` already implies), and no name that is a hard keyword. -/
 def legal (p : Ir.Program) : Bool :=
   clearOf shared (Program.issues p) &&
+    (Program.goIssues p).all (·.reason != .countRange) &&
     (p.params ++ Ir.declNames p.body).all (!keywords.contains ·)
 
 end ThirdTargetProbe.Kotlin
@@ -90,11 +92,16 @@ namespace ThirdTargetProbe.Difference
 
 open Evidentc TargetCapabilities
 
-/-- Kotlin keeps the shift-amount bounds that Go drops, and drops the rotation-amount bound:
-the shift by 40 and the shift by an unbounded expression are illegal for Kotlin, the rotation
-by 40 and the models are legal. -/
+/-- `x` rotated left by `2^31`, a count that is not a valid Kotlin `Int` literal. -/
+def rotlHuge : Ir.Program := ⟨["x"], [], .rotl (.var "x") (2 ^ 31)⟩
+
+/-- Kotlin keeps the shift-amount bounds that Go drops, and drops the rotation-amount bound
+below 32 (but not the bound of an `Int` literal): the shift by 40, the shift by an unbounded
+expression and the rotation by `2^31` are illegal for Kotlin, the rotation by 40 and the models
+are legal. -/
 theorem kotlin_legal :
     Kotlin.legal shiftFar = false ∧ Kotlin.legal shiftByAny = false ∧
+      Kotlin.legal rotlHuge = false ∧
       Kotlin.legal rotlFar = true ∧ Kotlin.legal Xoshiro128Output.plusPlusProgram = true ∧
       Kotlin.legal Xoshiro128Output.starStarProgram = true ∧
       Kotlin.legal TilePattern.program = true := by
