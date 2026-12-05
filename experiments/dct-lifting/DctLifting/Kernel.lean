@@ -11,10 +11,10 @@ Two programs over eight `u32` words, the two's complement bits of `i32` samples:
   of one level of the reversible 5/3 transform with the symmetric extension;
 * `lift53_inv`: the coefficients back to the samples.
 
-The IR has no subtraction and no arithmetic shift, so `a - b` is written `a + ~b + 1` and the
-floor of `t / 2^k` as `((t + 2^31) >> k) + (2^32 - 2^(31-k))` (`wAsr1_toInt`, `wAsr2_toInt`:
+The IR has no arithmetic shift, so the floor of `t / 2^k` is written as `((t + 2^31) >> k) + (2^32 - 2^(31-k))` (`wAsr1_toInt`, `wAsr2_toInt`:
 adding `2^31` makes the word of an `i32` its unsigned order, the logical shift is then the
-floor, and the last term removes the shifted bias).
+floor, and the last term removes the shifted bias). `a - b` is written `a + ~b + 1` (`wsub`),
+the form that the lemmas of `Word.lean` are about, although the IR also has a wrapping `-`.
 
 `fwdProgram_eval` and `invProgram_eval` prove that the programs compute the transform on words
 (`wfwd53`, `winv53`) on all words, so that `inv_fwd_words` (perfect reconstruction on every

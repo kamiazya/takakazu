@@ -140,7 +140,6 @@ example := @BlockScan.combine_assoc
 example := @BlockScan.false_combine
 example := @BlockScan.combine_false
 example := @BlockScan.Block.scan_inQuote
-example := @Evidentc.Ir.not_eq_xor_allOnes
 example := @Evidentc.Ir.ArrayProgram.toRust_eval
 example := @Evidentc.Ir.ArrayProgram.toRust?_eval
 example := @Evidentc.Ir.ArrayProgram.toRust?_ok_iff

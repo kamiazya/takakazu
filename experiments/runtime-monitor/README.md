@@ -43,7 +43,7 @@ fn midpoint_enforced(a: u32, b: u32) -> array<u32, 2> {
 }
 ```
 
-The IR has no subtraction and no boolean type: `x - y` is `x + ~y + 1`, and `and`, `or` and `not` are selects on words that are `0` or `1`. The expressions are not minimised.
+The IR has no boolean type. `x - y` is `x + ~y + 1`, not the wrapping `-` of the IR, whose check needs a first operand that reads a variable: in a contract the variable may be only in `y`, and the sum can put the operand that reads a variable first. `and`, `or` and `not` are selects on words that are `0` or `1`. `and`, `or` and `not` are selects on words that are `0` or `1`. The expressions are not minimised.
 
 ## What is reused and what is new
 
@@ -211,7 +211,7 @@ The vectors are: for `midpoint`, `midpoint_monitored` and `midpoint_enforced`, e
 ## Searched before writing
 
 - evident-std: `EvidentStd.Contract` (a pair of predicates of one state, vocabulary `nonzero`), `Contract.Sound`; `EvidentStd.Assurance` (claims, status, profiles). No relation between input and output, no outcome of an observation, no record.
-- The shared evidentc library: `Evidentc.Ir` has expressions, statements, the check and the lowerings (reused), and no formula, no subtraction and no statement that stops; `Evidentc.ContractTarget` maps the predicate `nonzero` to a Rust type; `Evidentc.Sha256`, `Evidentc.Fingerprint` (hashes of layers of a generator; `Sha256.hex` is reused); `Evidentc.Binary32` has `isFinite`, `signedUnits` and `sub` (reused); its comparison `lt` of two values (IEEE 754 compareQuietLess) was added later and does not compare an exact difference with a tolerance.
+- The shared evidentc library: `Evidentc.Ir` has expressions, statements, the check and the lowerings (reused; its wrapping `-` is not used, see above), and no formula and no statement that stops; `Evidentc.ContractTarget` maps the predicate `nonzero` to a Rust type; `Evidentc.Sha256`, `Evidentc.Fingerprint` (hashes of layers of a generator; `Sha256.hex` is reused); `Evidentc.Binary32` has `isFinite`, `signedUnits` and `sub` (reused); its comparison `lt` of two values (IEEE 754 compareQuietLess) was added later and does not compare an exact difference with a tolerance.
 - The other experiments: `refined-values` (`Pred`, `Env`, `Stmt`, `run`, `Refined.check`: reused as above); `overflow-policy` (`checkedWords` and the lowering theorems: reused); `contract-vacuity` (`Spec`, `Spec.Sound`: reused; its certificates are about vacuity of a specification, not about observed calls); `runtime-interval` computes enclosures at run time (its package requires mathlib) and has no contract language; `bounded-u32` has a `[value, accepted]` result for one operation. No experiment has a formula language over named words, an outcome type, a policy, or an observation record.
 
 ## Running

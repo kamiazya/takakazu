@@ -4,7 +4,7 @@
   "layers": {
     "model": {"sha256": "bfd20297a1ee12c084eda310c244f7ca46a310cab984c732f2836cd5876c50a4", "source": "reprStr IntegerPrng.xorshift32"},
     "contract": {"sha256": "09c7451220d3f657ef520d9f0e71110e4a5b0073ee234168da7c0f169b3b4790", "source": "reprStr IntegerPrng.stepContract"},
-    "mapping": {"sha256": "5c6a9d91681ffa7f02bbcf37b1af3c41c7cc5c0a232eff74e3ccfabad0c4acc2", "source": "mappingText in Main.lean: lowerings and Rust and WGSL AST printers on a probe operation list, Rust and WGSL printer templates, Rust step, API, host and WESL step templates, predicate texts"}
+    "mapping": {"sha256": "c0cdc647268c51ce33d4c67e1478d7807904f1a1e597d82cc221850a26ec3a3d", "source": "mappingText in Main.lean: lowerings and Rust and WGSL AST printers on a probe operation list, Rust and WGSL printer templates, Rust step, API, host and WESL step templates, predicate texts"}
   },
   "cost": {
     "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",

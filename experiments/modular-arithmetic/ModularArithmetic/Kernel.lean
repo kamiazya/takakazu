@@ -11,16 +11,18 @@ The operations of `Residue m` as programs of the evidentc IR, each proven to ret
 the residue operation for every modulus and every input of its range, and the Chinese remainder
 reconstruction (`garner`) as a program.
 
-The IR computes with `u32` words: `+` and `*` modulo `2^32`, `%`, comparisons with `select`, and
-constant-bound loops. It has no subtraction and no 64-bit type. The programs are written so that
+The IR computes with `u32` words: `+`, `-` and `*` modulo `2^32`, `%`, comparisons with `select`,
+and constant-bound loops. It has no 64-bit type. The programs are written so that
 every value they select equals the integer result; the only sums that wrap are the two's
 complement subtractions, which wrap on purpose:
 
 * `addE`, `subE`, `negE` (every `m < 2^32`): the sum is `a + b` only where `a < m - b`, and
   `a - (m - b)` elsewhere. `x - y` with `y ≤ x` is `x + (~y + 1)` with the wrapping sum, proven
   equal to the integer difference (`toNat_add_compl`), and `m - y` is `~y + (m + 1)`
-  (`toNat_compl_add`). A `select` evaluates both values; the one that is not chosen may wrap
-  and is discarded.
+  (`toNat_compl_add`). The wrapping `-` of the IR is not used: its check needs a first operand
+  that reads a variable, which the constant `m` of `m - y` is not, and both differences are
+  proven in the complement form. A `select` evaluates both values; the one that is not chosen
+  may wrap and is discarded.
 * `mulSmallE` (`m ≤ 2^16`): `(a * b) % m`, whose product is below `2^32`.
 * `ladderProg op init`: `r = init; x = a; y = b`, then 32 times: `r = op r x` if the lowest bit
   of `y` is set, `x = op x x`, `y = y >> 1`. With the sum modulo `m` and `init = 0` it is the

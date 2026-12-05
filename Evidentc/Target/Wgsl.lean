@@ -556,8 +556,8 @@ def Expr.noConstArith : Expr → Bool
   | .select _ a b t f => a.noConstArith && b.noConstArith && t.noConstArith && f.noConstArith
 
 mutual
-/-- No `+` or `*` in the statement is a const-expression (`Expr.noConstArith`); for a loop, in
-its body (its condition `i < Nu` and update `i++` read the variable `i`). -/
+/-- No `+`, `-`, `*`, `/`, `sqrt` or `trunc` in the statement is a const-expression
+(`Expr.noConstArith`); for a loop, in its body (its condition `i < Nu` and update `i++` read the variable `i`). -/
 def Stmt.noConstArith : Stmt → Bool
   | .varDecl _ e | .letDecl _ e | .assign _ e => e.noConstArith
   | .forRange _ _ body => stmtsNoConstArith body
@@ -568,7 +568,7 @@ def stmtsNoConstArith : List Stmt → Bool
   | s :: ss => s.noConstArith && stmtsNoConstArith ss
 end
 
-/-- No `+` or `*` in the function is a const-expression (`Expr.noConstArith`). -/
+/-- No `+`, `-`, `*` or `/` in the function is a const-expression (`Expr.noConstArith`). -/
 def U32FnDef.noConstArith (f : U32FnDef) : Bool :=
   stmtsNoConstArith f.body && f.result.noConstArith
 
@@ -674,11 +674,11 @@ def InPlaceFnDef.run (f : InPlaceFnDef) (s : List (BitVec 32)) : Option (List (B
     f.results.mapM (·.eval env)
   else none
 
-/-- No `+` or `*` in the function is a const-expression (`Expr.noConstArith`). -/
+/-- No `+`, `-`, `*` or `/` in the function is a const-expression (`Expr.noConstArith`). -/
 def ArrayFnDef.noConstArith (f : ArrayFnDef) : Bool :=
   stmtsNoConstArith f.body && f.results.all (·.noConstArith)
 
-/-- No `+` or `*` in the function is a const-expression (`Expr.noConstArith`). -/
+/-- No `+`, `-`, `*` or `/` in the function is a const-expression (`Expr.noConstArith`). -/
 def InPlaceFnDef.noConstArith (f : InPlaceFnDef) : Bool :=
   stmtsNoConstArith f.body && f.results.all (·.noConstArith)
 
