@@ -282,6 +282,7 @@ theorem Expr.ofIr_divRecip_allowed (env : Ir.Env) (fenv : List (String × BitVec
   | sqrt a _ => intro E h; simp [Expr.ofIr] at h
   | trunc a _ => intro E h; simp [Expr.ofIr] at h
   | ofBits w => intro E h; simp [Expr.ofIr] at h
+  | selectLt a b t f => intro E h; simp [Expr.ofIr] at h
 
 /-- **The rewritten program is allowed by `recipAllowed`**: for a program
 `fn(param: f32) -> f32 { r }` whose result translates to `E`, every value that

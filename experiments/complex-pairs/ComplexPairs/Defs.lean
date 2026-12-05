@@ -35,7 +35,8 @@ Two layouts of a sequence of complex numbers are modelled on lists: interleaved,
 pairs (`mulInterleaved`), and split, a list of real parts and a list of imaginary parts
 (`mulSplit`). `mulSplit_eq` proves that they compute the same pairs. No code for either layout
 is generated. The choice between the two branches of Smith's algorithm is not generated
-either: the shared IR has no `f32` comparison, so only `smithC` and `smithD` are programs.
+here: only `smithC` and `smithD` are programs of this module. `ComplexPairs.Select` generates
+Smith's division with the choice, on the `f32` comparison of the shared IR.
 
 This module depends on Lean core and evidentc only, so the generator compiles no mathlib code.
 -/

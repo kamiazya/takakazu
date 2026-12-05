@@ -12,3 +12,4 @@ cpu_matches_reference	{cpu.mismatched} mismatched words
 cpu_matches_reference	differs from the model on {cpu.inverted} lines
 cpu_mutants	compiled with rustc {rustc} on {host}
 cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
+smith_select_matches_model	on the {smith.count} vector inputs, {smith.differs} differ

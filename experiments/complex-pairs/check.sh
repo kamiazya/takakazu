@@ -19,8 +19,10 @@
 # emitted WESL (through the shared checker); the requirement checker (the proven claims met;
 # not_covered, which is unknown, unmet); the emitted Rust against the vectors, with Smith's
 # division composed from its two emitted branches and the inverted branch as a negative control
-# (vectors_cpu.rs); and ten mutated copies of the emitted Rust, each of one function, which
-# must each make vectors_cpu.rs fail on the vectors of that function only.
+# (vectors_cpu.rs); Smith's division with the choice in the IR (ComplexPairs.Select) against
+# divSmith32 on the vector inputs (`generate smith-sel`); and twelve mutated copies of the
+# emitted Rust, each of one function, which must each make vectors_cpu.rs fail on the vectors
+# of that function only.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
 # tested-claims.txt; a copy with a wrong count must fail that verification.
@@ -112,7 +114,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_mathlib_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 93 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 112 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/complex_pairs.rs
@@ -122,6 +124,11 @@ lake exe generate manifest > out/manifest.json
 for f in out/complex_pairs.rs out/complex_pairs.wesl out/vectors.txt out/manifest.json; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
+# Smith's division with the choice in the IR prints the comparison and the choice.
+grep -qF '    if (ac) < (ad) { (((a) * (rd)) + (b)) / (td) } else { ((a) + ((b) * (rc))) / (tc) }' out/complex_pairs.rs \
+  || { echo "out/complex_pairs.rs: complex_div_smith_re does not choose by (ac) < (ad)" >&2; exit 1; }
+grep -qF '    let ac: f32 = select(c, (0.) - (c), (c) < (0.));' out/complex_pairs.wesl \
+  || { echo "out/complex_pairs.wesl: |c| is not printed as a select" >&2; exit 1; }
 # The operations are printed in the order of the formulas, without reassociation.
 grep -qF '    ((a) * (c)) - ((b) * (d))' out/complex_pairs.rs || { echo "out/complex_pairs.rs: no a * c - b * d" >&2; exit 1; }
 grep -qF '    return ((a) * (d)) + ((b) * (c));' out/complex_pairs.wesl || { echo "out/complex_pairs.wesl: no a * d + b * c" >&2; exit 1; }
@@ -206,6 +213,13 @@ LINES
 [ "$controls" -eq 4 ] || { echo "expected 4 controls of the vectors, ran $controls" >&2; exit 1; }
 python3 "$tc" set "$rec" python.controls "$controls"
 
+step "Smith's division with the choice in the IR (divSmithSel) against divSmith32 on the vector inputs"
+lake exe generate smith-sel | tee out/smith_sel.log
+grep -qE '^divSmithSel differs from divSmith32 on 0 of [0-9]+ vector inputs$' out/smith_sel.log \
+  || { echo "divSmithSel differs from divSmith32" >&2; exit 1; }
+python3 "$tc" grab "$rec" smith.count out/smith_sel.log ' on 0 of ([0-9]+) vector inputs$'
+python3 "$tc" grab "$rec" smith.differs out/smith_sel.log ' differs from divSmith32 on ([0-9]+) of '
+
 step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
 lake exe generate cost > out/cost.json
 python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json
@@ -220,7 +234,7 @@ bash "$checker" wgsl out/complex_pairs.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "generate check: the proven claims are met; what is not covered is not"
-lake exe generate check algebraic_interpretation=proven,division_exact_scalars=proven,add_error_bound=proven,mul_error_bound=proven,mul_re_not_relative=proven,field_laws_fail=proven,division_binary32_controls=proven,abs_le_compares_magnitudes=proven,layouts_agree=proven,model_mutations_fail=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven,lowering_keeps_exact_meaning=proven,lowering_keeps_error_bounds=proven
+lake exe generate check algebraic_interpretation=proven,division_exact_scalars=proven,add_error_bound=proven,mul_error_bound=proven,mul_re_not_relative=proven,field_laws_fail=proven,division_binary32_controls=proven,abs_le_compares_magnitudes=proven,layouts_agree=proven,smith_select_equals_model=proven,model_mutations_fail=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven,lowering_keeps_exact_meaning=proven,lowering_keeps_error_bounds=proven
 set +e
 lake exe generate check add_error_bound=proven,not_covered=proven > out/check_unmet.log 2>&1
 rc=$?
@@ -240,12 +254,12 @@ python3 "$tc" grab "$rec" cpu.lines out/vectors_cpu.log '^vectors: ([0-9]+) line
 python3 "$tc" grab "$rec" cpu.mismatched out/vectors_cpu.log '^vectors: [0-9]+ lines, ([0-9]+) mismatched words$'
 python3 "$tc" grab "$rec" cpu.inverted out/vectors_cpu.log '^control inverted branch: differs from the vectors on ([0-9]+) lines$'
 
-step "negative control: ten mutated copies of the emitted Rust, each of one function, fail vectors_cpu.rs on the vectors of that function only"
+step "negative control: twelve mutated copies of the emitted Rust, each of one function, fail vectors_cpu.rs on the vectors of that function only"
 # mutate NAME FN FROM TO: a copy of the emitted Rust with the fixed text FROM, which must occur
 # exactly once in the body of the function FN (from `pub fn FN(` to the closing brace of the
 # item), replaced by TO; it must compile and make vectors_cpu exit with 1, with mismatches on
 # the vectors of FN and none on the vectors of the other functions. (A mutant of a branch of
-# Smith's algorithm also changes the composition, which is not one of the ten functions.)
+# Smith's algorithm also changes the composition, which is not one of the twelve functions.)
 mutants=0
 mutate() {
   local name="$1" fn="$2" dir="out/mutants/$1" code
@@ -292,7 +306,11 @@ mutate smith-c-re-ratio complex_div_smith_c_re 'let r: f32 = (d) / (c);' 'let r:
 mutate smith-c-im-sign complex_div_smith_c_im '((b) - ((a) * (r)))' '((b) + ((a) * (r)))'
 mutate smith-d-re-t complex_div_smith_d_re 'let t: f32 = ((c) * (r)) + (d);' 'let t: f32 = ((c) * (r)) + (c);'
 mutate smith-d-im-order complex_div_smith_d_im '(((b) * (r)) - (a))' '((a) - ((b) * (r)))'
-[ "$mutants" -eq 10 ] || { echo "expected 10 mutants, ran $mutants" >&2; exit 1; }
+# Smith's division with the choice in the IR: the operands of the comparison exchanged; |d|
+# replaced by d.
+mutate smith-re-branch complex_div_smith_re 'if (ac) < (ad)' 'if (ad) < (ac)'
+mutate smith-im-abs complex_div_smith_im 'let ad: f32 = if (d) < (0.) { (0.) - (d) } else { d };' 'let ad: f32 = d;'
+[ "$mutants" -eq 12 ] || { echo "expected 12 mutants, ran $mutants" >&2; exit 1; }
 python3 "$tc" set "$rec" mutants.count "$mutants"
 
 step "tested claims: the manifest states what the checks above observed"

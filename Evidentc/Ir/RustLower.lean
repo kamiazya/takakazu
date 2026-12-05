@@ -572,6 +572,7 @@ def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
   | .sqrt a => .sqrt a.toRust
   | .trunc a => .trunc a.toRust
   | .ofBits w => .fromBits w.toRust
+  | .selectLt a b t f => .ifElse .lt (.paren a.toRust) (.paren b.toRust) t.toRust f.toRust
 
 /-- A lowered word reads a variable. -/
 theorem Ir.FWord.hasVar_toRust : ∀ w : Ir.FWord, w.toRust.hasVar = true
@@ -639,6 +640,10 @@ theorem Ir.FExpr.hasVar_toRust : ∀ e : Ir.FExpr, e.hasVar = true → e.toRust.
     simp only [Ir.FExpr.hasVar] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, a.hasVar_toRust h]
   | .ofBits w, _ => by simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, w.hasVar_toRust]
+  | .selectLt _ _ t f, h => by
+    simp only [Ir.FExpr.hasVar, Bool.or_eq_true] at h
+    simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, Bool.or_eq_true]
+    exact h.imp t.hasVar_toRust f.hasVar_toRust
   | .pow x n, h => by
     simp only [Ir.FExpr.toRust]
     cases n with
@@ -679,6 +684,15 @@ theorem Ir.FExpr.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     simp only [Ir.FExpr.checked] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, Ir.FExpr.evalWith,
       w.toRust_evalWord ops env fenv h]
+  | .selectLt a b t f, h => by
+    simp only [Ir.FExpr.checked, Bool.and_eq_true, Bool.or_eq_true] at h
+    have hv : (a.toRust.paren.hasVar || b.toRust.paren.hasVar) = true := by
+      cases h.1.1.1.1 with
+      | inl ha => simp [Rust.Expr.hasVar, a.hasVar_toRust ha]
+      | inr hb => simp [Rust.Expr.hasVar, b.hasVar_toRust hb]
+    simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, hv, if_true, Ir.FExpr.evalWith,
+      a.toRust_evalF32 ops env fenv h.1.1.1.2, b.toRust_evalF32 ops env fenv h.1.1.2,
+      t.toRust_evalF32 ops env fenv h.1.2, f.toRust_evalF32 ops env fenv h.2]
 
 theorem Ir.bindParams_toRust {F : Type} :
     ∀ (ps : List (String × Ir.Ty)) (args : List (BitVec 32 ⊕ F)),
@@ -782,6 +796,13 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.pow "x" 4).toRust =
   (Ir.FExpr.mul (.mul (.var "x") (.var "x")) (.mul (.var "x") (.var "x"))).toRust
 #guard (Ir.FExpr.pow "x" 5).toRust.print = "(((x) * (x)) * ((x) * (x))) * (x)"
+
+-- `min`, `max` and `clamp` print as the comparison and the choice that define them, not as
+-- `f32::min`, `f32::max` or `f32::clamp`, whose results on a NaN differ.
+#guard (Ir.FExpr.min (.var "x") (.lit 0 0)).toRust.print = "if (0.) < (x) { 0. } else { x }"
+#guard (Ir.FExpr.max (.var "x") (.lit 0 0)).toRust.print = "if (x) < (0.) { 0. } else { x }"
+#guard (Ir.FExpr.clamp (.var "x") (.lit 0 0) (.lit 1 0)).toRust.print =
+  "if (1.) < (x) { 1. } else { if (x) < (0.) { 0. } else { x } }"
 
 -- A state update in place whose body is a loop: the loop updates `x` and `y`, declared before it,
 -- and the words left in the array are the IR's result (`Ir.ArrayProgram.toRustInPlace_run`).

@@ -437,14 +437,15 @@ theorem magnitude_bits (x : BitVec 32) :
   have := x.isLt
   omega
 
-/-- **`absLe` compares magnitudes.** On finite bit patterns the comparison of the magnitude
-bits is the comparison of the magnitudes in units of `2^-149`. -/
-theorem absLe_eq_units (x y : BitVec 32) (hx : isFinite x = true) (hy : isFinite y = true) :
+/-- **`absLe` compares magnitudes.** On bit patterns that are not NaNs (finite or infinite) the
+comparison of the magnitude bits is the comparison of the magnitudes in units of `2^-149`
+(`Evidentc.Binary32.units`, which gives an infinity the formula of the exponent field 255). -/
+theorem absLe_eq_units (x y : BitVec 32) (hx : isNaN x = false) (hy : isNaN y = false) :
     absLe x y = decide (units x ≤ units y) := by
   obtain ⟨ex, hfx⟩ := magnitude_bits x
   obtain ⟨ey, hfy⟩ := magnitude_bits y
   unfold absLe
-  rw [not_isNaN_of_isFinite hx, not_isNaN_of_isFinite hy, ex, ey]
+  rw [hx, hy, ex, ey]
   simp only [Bool.not_false, Bool.true_and, decide_eq_decide]
   unfold units
   rcases Nat.lt_trichotomy (expField x) (expField y) with h | h | h
@@ -471,7 +472,8 @@ theorem absLe_eq_units (x y : BitVec 32) (hx : isFinite x = true) (hy : isFinite
 /-- **`absLe` is `|x| ≤ |y|` over ℝ**, on finite bit patterns. -/
 theorem absLe_iff (x y : BitVec 32) (hx : isFinite x = true) (hy : isFinite y = true) :
     absLe x y = true ↔ |toReal x| ≤ |toReal y| := by
-  rw [absLe_eq_units x y hx hy, decide_eq_true_iff, abs_toReal, abs_toReal,
+  rw [absLe_eq_units x y (not_isNaN_of_isFinite hx) (not_isNaN_of_isFinite hy), decide_eq_true_iff,
+    abs_toReal, abs_toReal,
     div_le_div_iff_of_pos_right (by positivity)]
   exact Nat.cast_le.symm
 

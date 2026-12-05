@@ -6,10 +6,11 @@
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
 # evident-std and the shared evidentc library each on its own (Lean core only), the proofs of
 # this experiment (Lean core and evidentc, no mathlib, every Lean process under a bound of 4 GiB
-# of virtual memory; the #guard tests of PosterizeF32.Compare compare its f32 < with the build
+# of virtual memory; the #guard tests of Evidentc.Target.Binary32 compare its f32 < with the build
 # machine's < on Float32), no native_decide, the axioms of the theorems (none may trust
-# Lean.ofReduceBool), code generation (rust, wesl, vectors, manifest), rustc on the emitted Rust
-# and naga on the emitted WESL (through the shared checker), the Lean vectors against a Python
+# Lean.ofReduceBool), code generation (rust, wesl, vectors, manifest), the static cost of the
+# emitted function against the committed cost.json (scripts/cost-check.py, with its negative
+# control), rustc on the emitted Rust and naga on the emitted WESL (through the shared checker), the Lean vectors against a Python
 # implementation with exact rational arithmetic (and a changed vector that it must reject), the
 # requirement checker (the proven claims met; the GPU values, which are not tested, unmet), the
 # emitted Rust against the Lean vectors and against a specification on every f32 bit pattern,
@@ -120,6 +121,10 @@ if builtin_calls out/posterize_f32.rs out/posterize_f32.wesl; then
   exit 1
 fi
 
+step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
+lake exe generate cost > out/cost.json
+python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json
+
 step "rustc compiles the emitted Rust (printed from the Rust AST; shared checker, full library build)"
 bash "$checker" rust out out/posterize_f32.rs
 python3 "$tc" set "$rec" rustc "$(rustc --version | cut -d' ' -f2)"
@@ -203,7 +208,7 @@ builtin_calls out/mutants/rust/builtin_min_max/posterize_f32.rs \
 
 step "negative controls: the same mutated lowerings, printed as WGSL, validate with naga and are rejected by the Lean semantics of the WGSL AST"
 # Nothing here runs WGSL: each mutant is validated by naga (so that it is not rejected for being
-# invalid) and its AST is evaluated in PosterizeF32.WgslSel over CmpOps.rne on the vector inputs
+# invalid) and its AST is evaluated in the library's WGSL semantics over Binary32.rne on the vector inputs
 # (`generate mutant-eval`), which must differ from the program on at least one input.
 wgsl_mutant() {
   local name="$1" dir="out/mutants/wesl/$1"

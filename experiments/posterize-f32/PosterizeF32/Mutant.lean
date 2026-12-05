@@ -1,12 +1,15 @@
-import PosterizeF32.SelectRust
-import PosterizeF32.SelectWgsl
+import Evidentc.Ir.RustLower
+import Evidentc.Ir.WgslLower
 
 /-!
 # Mutated lowerings, the negative controls
 
-Each `Mutant` is a lowering of the sibling IR that differs from `SExpr.toRust` and `SExpr.toWgsl`
-at the choices that have the shape of `SExpr.min` (`selectLt p q p q`) or of `SExpr.max`
-(`selectLt p q q p`), and lowers every other node as they do:
+Each `Mutant` is a lowering of the evidentc library's `f32` expressions that differs from
+`Evidentc.Ir.FExpr.toRust` and `Evidentc.Ir.FExpr.toWgsl` at the choices that have the shape of
+`FExpr.min` (`selectLt p q p q`) or of `FExpr.max` (`selectLt p q q p`), and lowers every other
+node by the library's lowering. It descends only through choices: a choice inside another
+operation is lowered by the library, unmutated, which is enough for `PosterizeF32.program`, whose
+choices are the initializers of its declarations.
 
 * `minSwap` lowers `min a b` as `min b a` (the operands of `min` exchanged);
 * `maxSwap` lowers `max a b` as `max b a`;
@@ -19,14 +22,15 @@ at the choices that have the shape of `SExpr.min` (`selectLt p q p q`) or of `SE
 
 They are not checked lowerings and no theorem is about them: check.sh shows that its checks
 reject the code they print (compiled and run for Rust; for WGSL, evaluated in the WGSL AST's
-semantics of `WgslSel` and searched for a built-in call, since nothing here runs WGSL).
+semantics of the library's WGSL AST and searched for a built-in call, since nothing here runs
+WGSL).
 
 This module depends on Lean core and evidentc only.
 -/
 
 namespace PosterizeF32
 
-open Evidentc
+open Evidentc Evidentc.Ir
 
 inductive Mutant where
   | minSwap | maxSwap | builtin
@@ -40,13 +44,12 @@ def Mutant.all : List Mutant := [.minSwap, .maxSwap, .builtin]
 def Mutant.ofName? (s : String) : Option Mutant := Mutant.all.find? (·.name == s)
 
 /-- The mutated Rust lowering. -/
-def SExpr.toRustMutant (m : Mutant) : SExpr → Rust.Expr
-  | .leaf e => e.toRust
+def toRustMutant (m : Mutant) : FExpr → Rust.Expr
   | .selectLt a b t f =>
-    let a' := a.toRustMutant m
-    let b' := b.toRustMutant m
-    let t' := t.toRustMutant m
-    let f' := f.toRustMutant m
+    let a' := toRustMutant m a
+    let b' := toRustMutant m b
+    let t' := toRustMutant m t
+    let f' := toRustMutant m f
     let isMin := a == t && b == f
     let isMax := a == f && b == t
     match m with
@@ -58,15 +61,15 @@ def SExpr.toRustMutant (m : Mutant) : SExpr → Rust.Expr
       if isMin then .var s!"f32::min({b'.print}, {a'.print})"
       else if isMax then .var s!"f32::max({a'.print}, {b'.print})"
       else .ifElse .lt (.paren a') (.paren b') t' f'
+  | e => e.toRust
 
 /-- The mutated WGSL lowering. -/
-def SExpr.toWgslMutant (m : Mutant) : SExpr → Wgsl.Expr
-  | .leaf e => e.toWgsl
+def toWgslMutant (m : Mutant) : FExpr → Wgsl.Expr
   | .selectLt a b t f =>
-    let a' := a.toWgslMutant m
-    let b' := b.toWgslMutant m
-    let t' := t.toWgslMutant m
-    let f' := f.toWgslMutant m
+    let a' := toWgslMutant m a
+    let b' := toWgslMutant m b
+    let t' := toWgslMutant m t
+    let f' := toWgslMutant m f
     let isMin := a == t && b == f
     let isMax := a == f && b == t
     match m with
@@ -78,29 +81,33 @@ def SExpr.toWgslMutant (m : Mutant) : SExpr → Wgsl.Expr
       if isMin then .var s!"min({b'.print}, {a'.print})"
       else if isMax then .var s!"max({a'.print}, {b'.print})"
       else .select .lt (.paren a') (.paren b') t' f'
+  | e => e.toWgsl
 
-def SProgram.toRustMutant (m : Mutant) (name : String) (p : SProgram) : Rust.F32FnDef where
+/-- The mutated Rust function of a program without `u32` statements: `let n: f32 = e;` for each
+declaration, then the result, as `Evidentc.Ir.F32Program.toRust` prints it. -/
+def F32Program.toRustMutant (m : Mutant) (name : String) (p : F32Program) : Rust.F32FnDef where
   name := name
   params := p.params.map fun (n, t) => (n, t.toRust)
   body := []
-  lets := p.decls.map fun (n, e) => (n, e.toRustMutant m)
-  result := p.result.toRustMutant m
+  lets := p.decls.map fun (n, e) => (n, PosterizeF32.toRustMutant m e)
+  result := PosterizeF32.toRustMutant m p.result
 
-def SProgram.toWgslMutant (m : Mutant) (name : String) (p : SProgram) : Wgsl.F32FnDef where
+/-- The mutated WGSL function of a program without `u32` statements. -/
+def F32Program.toWgslMutant (m : Mutant) (name : String) (p : F32Program) : Wgsl.F32FnDef where
   name := name
   params := p.params.map fun (n, t) => (n, t.toWgsl)
   body := []
-  lets := p.decls.map fun (n, e) => (n, e.toWgslMutant m)
-  result := p.result.toWgslMutant m
+  lets := p.decls.map fun (n, e) => (n, PosterizeF32.toWgslMutant m e)
+  result := PosterizeF32.toWgslMutant m p.result
 
-private def x : SExpr := .leaf (.var "x")
-private def zero : SExpr := .leaf (.lit 0 0)
-#guard ((SExpr.min x zero).toRustMutant .minSwap).print = "if (x) < (0.) { x } else { 0. }"
-#guard ((SExpr.max x zero).toRustMutant .maxSwap).print = "if (0.) < (x) { x } else { 0. }"
-#guard (SExpr.min x zero).toRustMutant .maxSwap = (SExpr.min x zero).toRust
-#guard (SExpr.max x zero).toRustMutant .minSwap = (SExpr.max x zero).toRust
-#guard ((SExpr.min x zero).toRustMutant .builtin).print = "f32::min(x, 0.)"
-#guard ((SExpr.max x zero).toWgslMutant .builtin).print = "max(x, 0.)"
-#guard ((SExpr.min x zero).toWgslMutant .minSwap).print = "select(0., x, (x) < (0.))"
+private def x : FExpr := .var "x"
+private def zero : FExpr := .lit 0 0
+#guard (toRustMutant .minSwap (FExpr.min x zero)).print = "if (x) < (0.) { x } else { 0. }"
+#guard (toRustMutant .maxSwap (FExpr.max x zero)).print = "if (0.) < (x) { x } else { 0. }"
+#guard toRustMutant .maxSwap (FExpr.min x zero) = (FExpr.min x zero).toRust
+#guard toRustMutant .minSwap (FExpr.max x zero) = (FExpr.max x zero).toRust
+#guard (toRustMutant .builtin (FExpr.min x zero)).print = "f32::min(x, 0.)"
+#guard (toWgslMutant .builtin (FExpr.max x zero)).print = "max(x, 0.)"
+#guard (toWgslMutant .minSwap (FExpr.min x zero)).print = "select(0., x, (x) < (0.))"
 
 end PosterizeF32
