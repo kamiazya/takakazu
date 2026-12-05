@@ -1,4 +1,4 @@
-import FailureExecution.Kernels
+import FailureExecutionKernels.Kernels
 import Evidentc.Ir.WgslLower
 import Evidentc.Ir.RustLower
 
@@ -26,9 +26,9 @@ at `b = 0` (`lazy_rust_ast_none`); the checked `+`, array reads and stores, `len
 assumed in the README.
 -/
 
-namespace FailureExecution.Targets
+namespace FailureExecutionKernels.Targets
 
-open Evidentc FailureOutcomes FailureExecution FailureExecution.Kernels
+open Evidentc Evidentc.Outcomes FailureOutcomes FailureExecution FailureExecutionKernels.Kernels
 
 /-- The IR form of an expression, where it has one. -/
 def Ex.toIr : Ex → Option Ir.Expr
@@ -163,4 +163,4 @@ theorem lazy_rust_ast_none :
       (.ifElse .eq (.var "b") (.lit 0) (.lit 0) (.bin .div (.var "a") (.var "b"))) = none := by
   rfl
 
-end FailureExecution.Targets
+end FailureExecutionKernels.Targets

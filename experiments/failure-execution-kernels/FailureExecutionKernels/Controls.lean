@@ -1,4 +1,4 @@
-import FailureExecution.Kernels
+import FailureExecutionKernels.Kernels
 
 /-!
 # Falsification controls
@@ -20,9 +20,9 @@ Three controls separate the properties:
   certified: execution safety does not give the declared outcome.
 -/
 
-namespace FailureExecution.Controls
+namespace FailureExecutionKernels.Controls
 
-open Evidentc FailureOutcomes FailureExecution FailureExecution.Kernels
+open Evidentc Evidentc.Outcomes FailureOutcomes FailureExecution FailureExecutionKernels.Kernels
 
 /-- The outcome a policy returns at the bound, decoded; `abnormal` where it is not an outcome. -/
 def outcomeWith {ε : Type} (pol : Policy) (p : Program) (dec : List U32 → ε) (err : ε)
@@ -232,4 +232,4 @@ theorem clampNoGuard_not_realizes :
   rw [clampNoGuard_phase1] at this
   cases this
 
-end FailureExecution.Controls
+end FailureExecutionKernels.Controls

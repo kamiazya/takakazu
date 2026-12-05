@@ -18,9 +18,9 @@ loop that ends with a declared resource failure, the lazy conditional that guard
 and the eager `select` made safe by substituting a non-zero divisor (`select(b == 0, 1, b)`).
 -/
 
-namespace FailureExecution.Kernels
+namespace FailureExecutionKernels.Kernels
 
-open Evidentc FailureOutcomes FailureExecution
+open Evidentc Evidentc.Outcomes FailureOutcomes FailureExecution
 
 /-- Two `u32` arguments. -/
 def enc2 (x : U32 × U32) : Input := ⟨[x.1, x.2], []⟩
@@ -285,4 +285,4 @@ theorem subst_accepts : substProg.accepts pre2 = true := by decide
 theorem subst_zero : substProg.run Policy.strict substProg.bound (enc2 (5, 0)) = .ok (.ok 0) := by
   rfl
 
-end FailureExecution.Kernels
+end FailureExecutionKernels.Kernels

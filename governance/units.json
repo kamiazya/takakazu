@@ -720,7 +720,7 @@
    "destinations": [
     "evidentc-core"
    ],
-   "scope": "an execution semantics of a small u32 language separating outcomes, abnormal events and exhausted fuel, a sound safety analysis and fuel bound, linked to failure-outcomes, Lean v4.19.0"
+   "scope": "an execution semantics of a small u32 language separating outcomes, abnormal events and exhausted fuel, a sound safety analysis and fuel bound, linked to the declared outcomes of Evidentc.Outcomes, Lean v4.19.0"
   }
  ]
 }

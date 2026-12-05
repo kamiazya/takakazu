@@ -1,13 +1,14 @@
 import Evidentc.Ir
 import Evidentc.Target.Memory
-import FailureOutcomes.Semantics
+import Evidentc.Outcomes
 
 /-!
 # A small language of `u32` programs and an execution semantics with abnormal results
 
 A program has `u32` parameters, named arrays of `u32` words, a body of statements and a result
-expression. It returns an outcome of failure-outcomes (`FailureOutcomes.Outcome`): a value, or
-a declared failure (a name and a payload of words) through the statement `fail`.
+expression. It returns an outcome of evidentc's outcome semantics (`Evidentc.Outcomes.Outcome`,
+moved there from failure-outcomes): a value, or a declared failure (a name and a payload of
+words) through the statement `fail`.
 
 Expressions (`Ex`): variables, literals, wrapping `+` and `-`, a checked `+` whose overflow is
 abnormal (`addC`), `/` whose zero divisor is abnormal, the read `load arr i` of word `i` of an
@@ -45,12 +46,12 @@ README): `Policy.rustRelease` (overflow checks off: the checked `+` wraps), `Pol
 out of range does what `o` says; a variable reads its zero value). Rust with overflow checks
 on is `Policy.strict`.
 
-This module depends on Lean core, evidentc and FailureOutcomes.Semantics.
+This module depends on Lean core and evidentc (with `Evidentc.Outcomes`).
 -/
 
 namespace FailureExecution
 
-open Evidentc FailureOutcomes
+open Evidentc Evidentc.Outcomes
 
 abbrev U32 := BitVec 32
 

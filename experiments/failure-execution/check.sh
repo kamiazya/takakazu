@@ -4,11 +4,11 @@
 # and exit with a nonzero code.
 #
 # Steps: evident-std and the shared evidentc library each on its own; the dependency boundary
-# (this package requires evidentc and failure-outcomes only, and its modules import only Lean
-# core, evidentc, FailureOutcomes and each other; a sample import of mathlib must be refused);
-# the proofs (every Lean process under a bound of 4 GiB of virtual memory), including the
-# falsification controls of FailureExecution/Controls.lean, which are theorems; no
-# native_decide; and the axioms of the theorems (none may trust Lean.ofReduceBool).
+# (this package requires evidentc only, and its modules import only Lean core, evidentc and
+# each other; sample imports of mathlib and of failure-outcomes must be refused); the proofs
+# (every Lean process under a bound of 4 GiB of virtual memory); no native_decide; and the
+# axioms of the theorems (none may trust Lean.ofReduceBool). The kernels, the falsification
+# controls and the target ASTs are checked by experiments/failure-execution-kernels/check.sh.
 #
 # Usage: bash experiments/failure-execution/check.sh
 set -euo pipefail
@@ -55,20 +55,21 @@ mem_kib=4194304
 step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (cd ../.. && ulimit -v "$mem_kib" && lake build)
 
-step "dependency boundary: evidentc and failure-outcomes only, imports from Lean core, evidentc, FailureOutcomes and this package"
+step "dependency boundary: evidentc only, imports from Lean core, evidentc and this package"
 required=$(python3 -c 'import sys, tomllib; print(" ".join(r["name"] for r in tomllib.load(open(sys.argv[1], "rb")).get("require", [])))' lakefile.toml)
-if [ "$required" != "evidentc failure-outcomes" ]; then
-  echo "lakefile.toml must require evidentc and failure-outcomes only, got: $required" >&2
+if [ "$required" != "evidentc" ]; then
+  echo "lakefile.toml must require evidentc only, got: $required" >&2
   exit 1
 fi
-allowed_import='^import[[:space:]]+(Init|Std|Lean|Evidentc|FailureOutcomes|FailureExecution)([.[:space:]]|$)'
+allowed_import='^import[[:space:]]+(Init|Std|Lean|Evidentc|FailureExecution)([.[:space:]]|$)'
 imports=$(cat FailureExecution.lean FailureExecution/*.lean | grep -E '^import[[:space:]]' || true)
 unexpected=$(echo "$imports" | grep -Ev "$allowed_import" || true)
 if [ -n "$unexpected" ]; then
-  echo "imports outside Lean core, evidentc, FailureOutcomes and this package: $unexpected" >&2
+  echo "imports outside Lean core, evidentc and this package: $unexpected" >&2
   exit 1
 fi
-for sample in "import Mathlib.Logic.Basic" "import EvidentStd" "import FailureExecutionExtra" "import FailureOutcomesExtra"; do
+for sample in "import Mathlib.Logic.Basic" "import EvidentStd" "import FailureExecutionExtra" \
+    "import FailureOutcomes.Examples" "import FailureExecutionKernels"; do
   if echo "$sample" | grep -Eq "$allowed_import"; then
     echo "the import pattern accepts $sample" >&2
     exit 1
@@ -90,7 +91,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 173 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 90 <<<"$axioms"
 
 current=""
 echo "All failure-execution checks passed."

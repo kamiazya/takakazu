@@ -33,7 +33,7 @@ precondition `pre`.
 
 namespace FailureExecution
 
-open Evidentc FailureOutcomes
+open Evidentc Evidentc.Outcomes
 
 mutual
 /-- The variables that a statement assigns, loop counters included. -/

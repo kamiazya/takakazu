@@ -1,20 +1,17 @@
 # failure-execution: an execution semantics for a small language of u32 programs that keeps a
 # returned outcome apart from abnormal executions, a decidable analysis proven sound against it,
-# and the connection to the declared outcomes of experiments/failure-outcomes. It depends on Lean
-# core, the shared evidentc library and failure-outcomes only (no mathlib).
+# and its connection to the declared outcomes of evidentc's outcome semantics
+# (Evidentc.Outcomes). It depends on Lean core and the shared evidentc library only (no
+# mathlib). The kernels certified against the declarations of experiments/failure-outcomes, the
+# falsification controls and the target ASTs are in experiments/failure-execution-kernels.
 name = "failure-execution"
 defaultTargets = ["FailureExecution"]
 
-# The shared evidentc library at the repository root (no mathlib).
+# The shared evidentc library at the repository root (no mathlib), with the outcome semantics
+# Evidentc.Outcomes: declarations, requirements, the check and `Certified`.
 [[require]]
 name = "evidentc"
 path = "../.."
-
-# FailureOutcomes: declarations, requirements, the check and `Certified`, and the declarations of
-# checked division, checked addition and clamp (experiments/failure-outcomes).
-[[require]]
-name = "failure-outcomes"
-path = "../failure-outcomes"
 
 [[lean_lib]]
 name = "FailureExecution"

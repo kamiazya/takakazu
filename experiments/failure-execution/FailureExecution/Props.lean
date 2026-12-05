@@ -20,7 +20,7 @@ import FailureExecution.Lang
 
 namespace FailureExecution
 
-open Evidentc FailureOutcomes
+open Evidentc Evidentc.Outcomes
 
 /-! ## Policy independence -/
 

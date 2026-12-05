@@ -14,10 +14,16 @@ The hypotheses, the scope, the acceptance criteria and the falsification control
 before the definitions and proofs in [PREREGISTRATION.md](PREREGISTRATION.md). Deviations are
 listed below.
 
-The package depends on Lean core, the shared evidentc library and failure-outcomes only (no
-mathlib); `check.sh` enforces this. It reuses `Evidentc.Ir.CmpOp` (comparisons), `Evidentc.Oob`
-(behaviour out of range, shared with the indexed IR), the IR's lowerings to the Rust and WGSL
-ASTs, and failure-outcomes' `Outcome`, `Decl`, `Requirement`, check and `Certified`.
+The experiment is two Lake packages. This one (`FailureExecution`: the language, its
+semantics, the analyses and `Realizes`) depends on Lean core and the shared evidentc library
+only (no mathlib); `check.sh` enforces this. It reuses `Evidentc.Ir.CmpOp` (comparisons),
+`Evidentc.Oob` (behaviour out of range, shared with the indexed IR) and the outcome semantics
+of failure-outcomes, which moved to evidentc as `Evidentc.Outcomes` (`Outcome`, `Decl`,
+`Requirement`, check and `Certified`). The kernels certified against the phase-1 declarations
+(`FailureOutcomes.Examples`), the falsification controls and the relation to the Rust and WGSL
+ASTs are in [failure-execution-kernels](../failure-execution-kernels/README.md)
+(`FailureExecutionKernels.Kernels`, `.Controls`, `.Targets`), which requires this package and
+failure-outcomes; the claims below that name them are proven and checked there.
 
 ## The language and its semantics (`FailureExecution/Lang.lean`)
 
@@ -55,9 +61,10 @@ by its body. It accepts the unbounded `whileLoop` (it may be safe); the separate
 
 ### Proven
 
-Each theorem's axioms are listed by `Axioms.lean` (173 theorems) and checked by `check.sh`:
-only `propext`, `Classical.choice` and `Quot.sound`; no `Lean.ofReduceBool`, no `native_decide`,
-no `sorry`, no mathlib.
+Each theorem's axioms are listed by `Axioms.lean` (90 theorems of this package) and checked
+by `check.sh`, and those of `Kernels`, `Controls` and `Targets` by the `Axioms.lean` (83
+theorems) and `check.sh` of failure-execution-kernels: only `propext`, `Classical.choice` and
+`Quot.sound`; no `Lean.ofReduceBool`, no `native_decide`, no `sorry`, no mathlib.
 
 | Claim | Theorems |
 |---|---|
@@ -66,28 +73,11 @@ no `sorry`, no mathlib.
 | H3, safety: the analysis is sound for every program, state and fuel | `eval_sound` (expressions, also the unselected operands of an eager `select`), `exec_sound`, `run_safe` |
 | H3, bound: programs without `whileLoop` stop within `Program.bound` under every policy, safe or not | `exec_bound`, `run_bound`, `fuelBound_of_bounded` |
 | H3, together | `accepts_returns`: one outcome for every policy and every fuel at least the bound; `returns_of_safe`, `terminates_of_fuelBound` |
-| H3, separation | `Controls.spin_safe` with `Controls.spin_diverges`, `spin_not_terminates`, `spin_no_bound` (safe, diverges); `Controls.divNoGuard_bound` with `divNoGuard_not_safe` (bounded, unsafe); `Controls.clampNoGuard_accepts` with `clampNoGuard_not_realizes` (safe and bounded, wrong outcome) |
+| H3, separation; H5: kernels; H6: targets | in [failure-execution-kernels](../failure-execution-kernels/README.md) (`FailureExecutionKernels.Controls`, `.Kernels`, `.Targets`) |
 | H4: end to end | `Realizes.exec`: for every declared input, every policy and every fuel at least the bound, the run returns one outcome and the declaration admits it; `realizes_of_check` |
-| H5: kernels certified over all of their input space | `Kernels.div_realizes` (checked division vs `Examples.divDecl`), `clamp_realizes` (vs `clampDecl`), `add_realizes` (vs `addDecl`, guard `a + b < a`), `get_realizes` (indexed read with a bounds check vs `Kernels.getDecl`, arrays with a `u32` length) |
-| H5: other kernels accepted | `sum_accepts` with `sum_returns` (counted loop over an array of at least four words); `halve_accepts` (budget loop), `halve_spent` (the declared `budgetSpent` at `x = 100`), `halve_done`; `lazy_accepts`; `subst_accepts` with `subst_zero` |
-| H6: targets | `Targets.targets_agree`: an accepted expression whose IR form passes `Ir.Expr.checked` has one value under every policy, in the IR, the Rust AST and the WGSL AST; `subst_targets` for the substituted-divisor `select` at every pair of arguments |
 
-Falsification controls (`Controls.lean`; rejection by `decide`, abnormal runs by `rfl` at the
-stated input):
-
-| Control | Theorems |
-|---|---|
-| zero division, validation removed | `divNoGuard_rejected`, `divNoGuard_abn` (5 / 0); `divNoGuard_wgsl` (WGSL returns 5), `divNoGuard_phase1` (that outcome fails the phase-1 check), `divNoGuard_not_safe` |
-| zero division, refinement violated | `divRefined_accepts`, `divRefined_safe` under `ne0 b`; `divRefined_violated` (the precondition fails at `b = 0`) |
-| eager selection | `eager_rejected`, `eager_abn` (divZero at `b = 0` although `0` is selected), `eager_wgsl` (WGSL returns the intended `0`); `lazy_zero`; in the target ASTs `Targets.eager_not_checked`, `eager_wgsl_none`, `eager_rust_none` |
-| unsafe indexing | `getNoCheck_rejected`, `getNoCheck_abn`, `getNoCheck_zero` (WGSL reading `0`), `getNoCheck_phase1`; `storeNoCheck_rejected`, `storeNoCheck_abn`; `sumShort_rejected`, `sumShort_abn` (four reads, three words) |
-| arithmetic overflow | `addNoGuard_rejected`, `addNoGuard_abn`, `addNoGuard_release` (wraps to 0) |
-| uninitialized read | `uninit_rejected`, `uninit_abn`, `uninit_wgsl` (zero value) |
-| unhandled error | `abort_rejected`, `abort_abn` |
-| exhausted fuel | `sum_fuel` (fuel 3, below the bound 11, `sum_bound`) |
-| nontermination, unsupported loop | `spin_rejected`, `spin_diverges`; `halveWhile_rejected` with `halveWhile_runs` (a terminating `whileLoop` is rejected too) |
-| counter wrap, counter assigned | `wrap_rejected`, `counterAssigned_rejected` |
-| unsafe value, safe execution | `clampNoGuard_accepts`, `clampNoGuard_phase1`, `clampNoGuard_not_realizes` |
+The falsification controls (`FailureExecutionKernels/Controls.lean`; rejection by `decide`,
+abnormal runs by `rfl` at the stated input) and their table are in failure-execution-kernels.
 
 ### Tested
 
@@ -104,7 +94,8 @@ those inputs, not tests of an implementation; no target code is emitted, compile
 - **The host.** `enc` and `dec` of `Realizes` (how a declared input becomes arguments and
   arrays, and how payload words are read) are trusted host code. The host precondition must be
   established by the caller; `divRefined_violated` shows that nothing holds without it.
-- The Lean kernel, and the evidentc and failure-outcomes definitions used.
+- The Lean kernel, and the evidentc (with `Evidentc.Outcomes`) and failure-outcomes definitions
+  used.
 
 | Event | Rust, overflow checks on (`Policy.strict`) | Rust, off (`Policy.rustRelease`) | WGSL (`Policy.wgsl o`) |
 |---|---|---|---|
@@ -149,6 +140,14 @@ None of the pre-registered hypotheses.
   not repeated here.
 - **Counter wrap.** In the semantics the counter of `loop` is `BitVec.ofNat 32 k`, which wraps
   silently, so a wrapping counter is not an abnormal event; the control is a rejection only.
+- **Two packages** (2026-12-05). The outcome semantics of failure-outcomes moved to evidentc
+  (`Evidentc.Outcomes`), and `Kernels`, `Controls` and `Targets` moved to
+  [failure-execution-kernels](../failure-execution-kernels/README.md), so that the language,
+  the analyses and `Realizes` depend on Lean core and evidentc only. The theorems are unchanged
+  but for their names (`FailureExecution.Kernels.*` is now `FailureExecutionKernels.Kernels.*`,
+  likewise `Controls` and `Targets`). H5 is still certified against the phase-1 declarations
+  (`FailureOutcomes.Examples.divDecl`, `clampDecl`, `addDecl`), which the kernels package
+  imports from failure-outcomes; they are not copied.
 
 ## Deferred
 
@@ -165,4 +164,5 @@ target ASTs (with a lazy `if` in the Rust AST) is the next independent question.
 
 ```sh
 bash experiments/failure-execution/check.sh
+bash experiments/failure-execution-kernels/check.sh
 ```

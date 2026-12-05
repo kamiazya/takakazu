@@ -16,7 +16,7 @@ policy and every fuel at least `Program.bound p` return the same outcome.
 
 namespace FailureExecution
 
-open Evidentc FailureOutcomes
+open Evidentc Evidentc.Outcomes
 
 mutual
 def costSt : St → Nat

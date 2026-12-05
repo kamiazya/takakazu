@@ -27,7 +27,7 @@ all four are evaluated; for the lazy `ite`, each value is checked under what its
 
 namespace FailureExecution
 
-open Evidentc FailureOutcomes
+open Evidentc Evidentc.Outcomes
 
 inductive Fact where
   | init (x : String)

@@ -1,15 +1,15 @@
 import FailureExecution.Bound
-import FailureOutcomes.Semantics
+import Evidentc.Outcomes
 
 /-!
 # End to end: an accepted program whose outcomes satisfy a phase-1 declaration
 
-failure-outcomes certifies a Lean function `α → Outcome β ε` against a declaration
-(`Certified req d impl`). Here the function is the program's outcome in the strict semantics
-at its static fuel bound (`Program.outcome`), read through an encoding of the declared inputs
-(`enc`, the host's encoding of an input as arguments and arrays) and a decoding of the payload
-words (`dec`, the host's reading of a failure payload). Both are trusted host code, stated as
-parameters.
+The outcome semantics of failure-outcomes, now `Evidentc.Outcomes`, certifies a Lean function
+`α → Outcome β ε` against a declaration (`Certified req d impl`). Here the function is the
+program's outcome in the strict semantics at its static fuel bound (`Program.outcome`), read
+through an encoding of the declared inputs (`enc`, the host's encoding of an input as arguments
+and arrays) and a decoding of the payload words (`dec`, the host's reading of a failure
+payload). Both are trusted host code, stated as parameters.
 
 `Realizes req d p pre enc dec` says: the program is accepted (safety under `pre` and the fuel
 bound), every declared input is encoded to a state that meets `pre` (the host precondition is
@@ -22,7 +22,7 @@ target's treatment of such events.
 
 namespace FailureExecution
 
-open Evidentc FailureOutcomes
+open Evidentc Evidentc.Outcomes
 
 /-- The outcome in the strict semantics at the static bound. `abnormal` is never returned by an
 accepted program from an input that meets its precondition (`Realizes.exec`). -/
