@@ -70,6 +70,7 @@ count it apart. Three comparisons do not use it: the GPU programs exact_sum and 
 whose `f32` words are assembled from integer operations or are conversions whose open cases they
 classify themselves, and binary-format's `vectors_cpu.rs`, whose vectors write any NaN as `nan`
 without bits, so its comparison of the text is the same equality but cannot count NaN bits.
+The GPU program fixed_point compares `u32` words only and has no `f32` result to compare.
 `Binary32.rne` keeps returning the one NaN `0x7FC00000`; the model does not change.
 
 ## Exactness
