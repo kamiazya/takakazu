@@ -7,8 +7,11 @@ rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --ed
 wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
 reference_matches_python	equals the Python implementation on {check_vectors.py.count} input pairs
 reference_matches_python	and Evidentc.Binary32.sqrt on {check_vectors.py.sqrt} bit patterns
-binary32_sqrt_matches_cpu	has the bits of Rust's f32::sqrt on {vectors_cpu.rs.sqrt} bit patterns
-cpu_matches_reference	has the bits of the IR program on the {vectors_cpu.rs.count} vector pairs
+binary32_sqrt_matches_cpu	agrees with Rust's f32::sqrt on {vectors_cpu.rs.sqrt} bit patterns
+binary32_sqrt_matches_cpu	under bit equality up to NaN (scripts/f32_results.rs
+binary32_sqrt_matches_cpu	{vectors_cpu.rs.agree.sqrt vectors.nan} results were NaN on both sides, {vectors_cpu.rs.agree.sqrt vectors.nan_differ} of them with different bits
+cpu_matches_reference	agrees with the IR program on the {vectors_cpu.rs.count} vector pairs under bit equality up to NaN
+cpu_matches_reference	{vectors_cpu.rs.agree.reference vectors.nan} results were NaN on both sides, {vectors_cpu.rs.agree.reference vectors.nan_differ} of them with different bits
 cpu_within_bound	on {vectors_cpu.rs.bound.pairs} pseudo-random pairs of the domain of bounded_numeric_error ({vectors_cpu.rs.bound.outside} outside); the largest observed relative error was {vectors_cpu.rs.bound.max_u}·u
 cpu_gpu_agreement	experiments/gpu-conformance/run-length.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/length.json (run of {gpu.date})
 cpu_gpu_agreement	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}

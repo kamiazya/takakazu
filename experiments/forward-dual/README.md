@@ -145,7 +145,7 @@ rounded, at another the value is correctly rounded and the tangent is not.
 | --- | --- | --- |
 | The emitted Rust compiles without warnings | tested | `check.sh`: rustc on `generate rust` |
 | The emitted WESL validates as WGSL | tested | `check.sh`: naga on `generate wesl` |
-| The compiled Rust returns the bits of the binary32 model on the input pairs of `generate vectors` (a NaN compared as a NaN) | tested | `vectors_cpu.rs`, rustc 1.97.1 on x86_64 Linux |
+| The compiled Rust returns the bits of the binary32 model on the input pairs of `generate vectors`, a NaN compared as a NaN (bit equality up to NaN, `scripts/f32_results.rs`; both of the 2 NaN results have other bits than the model's NaN) | tested | `vectors_cpu.rs`, rustc 1.97.1 on x86_64 Linux |
 | Six mutated copies of the emitted Rust (a sign in the product rule, a dropped term of the product rule, the sign of the quotient rule, the denominator of the quotient rule not squared, a constant's tangent, a constant of the value) each fail the vectors | tested | `check.sh` |
 
 The numbers of inputs and mismatches are in the manifest, which `check.sh` verifies against

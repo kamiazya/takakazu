@@ -8,8 +8,10 @@ reference_matches_python	the words, flags and results of the vectors equal the P
 prototype_matches_reference	with rustc {rustc} on {host}
 prototype_matches_reference	the Rust accumulator gives the words, flags and result of the vectors on the {vectors_cpu.rs.count} input lists in each of 6 orders and partitions
 prototype_rounding_matches_hardware	with rustc {rustc} on {host}
-prototype_rounding_matches_hardware	the prototype's result equals the host's f32 sum a + b on {vectors_cpu.rs.pairs} pseudo-random pairs of bit patterns
+prototype_rounding_matches_hardware	the prototype's result agrees with the host's f32 sum a + b on {vectors_cpu.rs.pairs} pseudo-random pairs of bit patterns under bit equality up to NaN
+prototype_rounding_matches_hardware	{vectors_cpu.rs.agree.pairs.mismatched} mismatched): {vectors_cpu.rs.agree.pairs.nan} results were NaN on both sides, {vectors_cpu.rs.agree.pairs.nan_differ} of them with different bits
 prototype_rounding_matches_hardware	the host's conversion to f32 of the f64 sum on {vectors_cpu.rs.short} pseudo-random lists of 1 to 16 finite values
+prototype_rounding_matches_hardware	({vectors_cpu.rs.agree.short lists.mismatched} mismatched; {vectors_cpu.rs.agree.short lists.nan} results were NaN on both sides)
 ordinary_sum_comparison	with rustc {rustc} on {host}
 ordinary_sum_comparison	on {ordinary.finite.lists} lists of 1 to 1024 finite values of any exponent, the 4 ordinary sums are not all equal on {ordinary.finite.differ} lists and the ordinary sum in order differs from the exact sum on {ordinary.finite.from_exact};
 ordinary_sum_comparison	on {ordinary.cancelling.lists} lists of up to 512 values, their negations and 1 to 3 small values, shuffled, the figures are {ordinary.cancelling.differ} and {ordinary.cancelling.from_exact};

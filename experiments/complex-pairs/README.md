@@ -135,7 +135,7 @@ Mutations of the model: `wrong_sign_breaks` (the product with `a·c + b·d` retu
 | `python_controls` | tested | four planted lines, each rejected with exactly one mismatch at the planted line |
 | `rust_output_parses`, `wesl_output_validates` | tested | rustc and naga on the emitted files |
 | `smith_select_matches_model` | tested | `generate smith-sel`: `divSmithSel` over `rne` against `divSmith32` on the vector inputs |
-| `cpu_matches_reference` | tested | the compiled Rust against the vectors, `complex_div_smith_re`/`_im` against `divSmith32`, and Smith's division composed from its branches |
+| `cpu_matches_reference` | tested | the compiled Rust against the vectors, `complex_div_smith_re`/`_im` against `divSmith32`, and Smith's division composed from its branches, under bit equality up to NaN (`scripts/f32_results.rs`; 3232 of the 3813 NaN words of the twelve functions have other bits than the model's NaN, so plain bit equality does not hold) |
 | `cpu_mutants` | tested | twelve mutated copies of the emitted Rust, one for each function |
 | `not_covered` | unknown | the list under "Not proven" |
 | `gpu_values` | unknown | the WGSL is validated, not run |

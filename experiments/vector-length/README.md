@@ -21,7 +21,7 @@ fn vector_length(x: f32, y: f32) -> f32 {
 - `Main.lean`: the generator (`rust`, `wesl`, `vectors`, `sqrt-vectors`, `manifest`, `cost`, `check SPEC`). It imports `VectorLength.Kernel` only, so it does not link mathlib.
 - `Axioms.lean`: prints the axioms of the theorems, the error bound included.
 - `check_vectors.py`: an independent implementation in Python, with exact rational arithmetic and `math.isqrt`, of the program and of `Binary32.sqrt`, against the Lean vectors.
-- `vectors_cpu.rs`: the compiled Rust against the Lean vectors, Rust's `f32::sqrt` against the Lean square roots, and the compiled Rust against the proven bound on 2^26 pseudo-random pairs of the domain (with `√(x² + y²)` in `f64` as the reference).
+- `vectors_cpu.rs`: the compiled Rust against the Lean vectors, Rust's `f32::sqrt` against the Lean square roots (both under bit equality up to NaN, `scripts/f32_results.rs`: the same bits on results that are not NaN, and a NaN for a NaN; 13 of the 50 NaN results of the vectors and all 16446 of the square roots have other bits than the model's NaN, so plain bit equality does not hold), and the compiled Rust against the proven bound on 2^26 pseudo-random pairs of the domain (with `√(x² + y²)` in `f64` as the reference).
 - `cost.json`: the static cost of the emitted function (`lake exe generate cost`): one `f32.sqrt`, one `f32.add` and two `f32.mul` in each language.
 - `tested-claims.txt`: the rules that tie the tested claims of the manifest to what `check.sh` and `experiments/gpu-conformance/run-length.sh` observed (`scripts/tested-claims.py`).
 
@@ -31,7 +31,7 @@ fn vector_length(x: f32, y: f32) -> f32 {
 |---|---|---|
 | The IR program's value is `Binary32.sqrt (Binary32.add (Binary32.mul x x) (Binary32.mul y y))` | proven | `program_eval`, `program_checked` |
 | For finite `x > 0`, `Binary32.sqrt x = √x·(1+δ)`, `\|δ\| ≤ u` | proven | `Binary32Real.sqrt_rel` |
-| `Binary32.sqrt` has the bits of Rust's `f32::sqrt` | tested | `vectors_cpu.rs` on the bit patterns of `generate sqrt-vectors` (also against the build machine's `sqrtf` in the `#guard` tests of `Evidentc/Target/Binary32.lean`) |
+| `Binary32.sqrt` agrees with Rust's `f32::sqrt` (bit equality up to NaN) | tested | `vectors_cpu.rs` on the bit patterns of `generate sqrt-vectors` (also against the build machine's `sqrtf` in the `#guard` tests of `Evidentc/Target/Binary32.lean`) |
 | On `2^-62 ≤ \|x\|, \|y\| ≤ 2^62`, the IR program is within `(2u + u²)` relative of `√(x² + y²)` | proven | `length_f32_error` |
 | The Rust and WGSL ASTs return `sqrt(x * x + y * y)` over every binary32 interface | proven | `lengthRust_evalF32`, `lengthWgsl_evalF32`, `Evidentc.Ir.F32Program.toRust?_eval`, `Evidentc.Ir.F32Program.toWgsl?_eval` |
 | Rust's `+`, `*` and `f32::sqrt` are binary32 with round-to-nearest-even | assumed | Rust reference; the standard library's documentation of `f32::sqrt` (section Precision) |

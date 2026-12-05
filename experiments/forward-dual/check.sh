@@ -16,7 +16,10 @@
 # functions against the committed cost.json (scripts/cost-check.py); rustc on the emitted Rust
 # and naga on the emitted WESL (through the shared checker); the requirement checker (the
 # proven claims met; a bound on the tangent's binary32 error, which is not proven, unmet); the
-# emitted Rust against the vectors (vectors_cpu.rs, at least 4000 input pairs); and six mutated copies of the emitted Rust,
+# emitted Rust against the vectors (vectors_cpu.rs, at least 4000 input pairs; bit equality up
+# to NaN, scripts/f32_results.rs, with the counts of NaN words and of those with different
+# bits); a control of that equality (a NaN of other bits matches; a NaN word changed to +0, and
+# a +0 word changed to a NaN, each mismatch); and six mutated copies of the emitted Rust,
 # each of which must make vectors_cpu.rs fail.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
@@ -229,6 +232,42 @@ if [ -z "$n_inputs" ] || [ "$n_inputs" -lt 4000 ]; then
   echo "expected at least 4000 input pairs, got ${n_inputs:-none}" >&2
   exit 1
 fi
+python3 "$tc" grab "$rec" vectors.words out/vectors_cpu.log '^reference vector words: ([0-9]+) results compared, '
+python3 "$tc" grab "$rec" vectors.nan out/vectors_cpu.log '^reference vector words: [0-9]+ results compared, ([0-9]+) both NaN'
+python3 "$tc" grab "$rec" vectors.nan_differ out/vectors_cpu.log '^reference vector words: .* both NaN \(([0-9]+) of them with different bits\), 0 mismatched$'
+
+step "the equality of scripts/f32_results.rs: a NaN for a NaN passes, a NaN against a value fails both ways"
+# The comparison identifies NaNs and nothing else. Three copies of the vectors, each with one
+# word of the model changed: a NaN to another NaN (sign and payload changed), which must still
+# match, with as many NaN words as before; a NaN to +0, and a +0 to a NaN, which must each give
+# exactly one mismatched word and make vectors_cpu fail. A lowering that turned a NaN into a
+# value or a value into a NaN would give the same pairs with the operands exchanged, and the
+# equality is symmetric.
+nan_field=$(awk '{ for (i = 4; i <= 7; i++) if ($i == 2143289344) { print NR, i; exit } }' out/vectors.txt)
+zero_field=$(awk '{ for (i = 4; i <= 7; i++) if ($i == "0") { print NR, i; exit } }' out/vectors.txt)
+[ -n "$nan_field" ] && [ -n "$zero_field" ] || { echo "no vector word that is the model's NaN or +0" >&2; exit 1; }
+base_nan=$(sed -nE 's/^reference vector words: [0-9]+ results compared, ([0-9]+) both NaN.*/\1/p' out/vectors_cpu.log)
+nan_control() {
+  local name="$1" at="$2" value="$3" want_rc="$4" want="$5" rc
+  # shellcheck disable=SC2086
+  set -- $at
+  awk -v l="$1" -v f="$2" -v v="$value" 'NR == l { $f = v } { print }' out/vectors.txt > "out/vectors_$name.txt"
+  set +e
+  ./out/vectors_cpu "out/vectors_$name.txt" > "out/vectors_cpu_$name.log" 2>&1
+  rc=$?
+  set -e
+  grep '^reference vector words: ' "out/vectors_cpu_$name.log"
+  if [ "$rc" -ne "$want_rc" ]; then
+    echo "vectors_cpu on $name: exit code $rc, expected $want_rc" >&2
+    exit 1
+  fi
+  grep -qE "^reference vector words: [0-9]+ results compared, $want mismatched\$" "out/vectors_cpu_$name.log" \
+    || { echo "$name: expected '$want mismatched' in out/vectors_cpu_$name.log" >&2; exit 1; }
+}
+nan_control other_nan "$nan_field" 4290772993 0 "$base_nan both NaN \\([0-9]+ of them with different bits\\), 0"
+nan_control nan_to_value "$nan_field" 0 1 "$((base_nan - 1)) both NaN \\([0-9]+ of them with different bits\\), 1"
+nan_control value_to_nan "$zero_field" 2143289344 1 "$base_nan both NaN \\([0-9]+ of them with different bits\\), 1"
+echo "a NaN of other bits matches; a NaN word changed to +0 and a +0 word changed to a NaN each mismatch"
 
 step "negative control: six mutated copies of the emitted Rust each fail vectors_cpu.rs"
 # mutate NAME FROM TO: a copy of the emitted Rust with the fixed text FROM, which must occur

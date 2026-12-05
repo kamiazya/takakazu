@@ -36,7 +36,7 @@ fn exp_f32(x: f32) -> f32 {
 - `Main.lean`: the generator (`rust`, `wesl`, `vectors`, `convert-vectors`, `manifest`, `cost`, `check SPEC`). It imports `ExpF32.Kernel` only, so it does not link mathlib.
 - `Axioms.lean`: prints the axioms of the theorems, the error bound included.
 - `check_vectors.py`: an independent implementation in Python, with exact rational arithmetic, of the program (every `+`, `-`, `*` and literal rounded to nearest, ties to even; truncation, conversion and bit cast on bit patterns), against the Lean vectors; and `e^x` computed with the `decimal` module at 60 digits, against the proven bound.
-- `vectors_cpu.rs`: the compiled Rust against the Lean vectors, Rust's `f32::trunc` and `as u32` against the Lean model's `Binary32.trunc` and `Binary32.toU32`, and the compiled Rust against the proven bound on every `f32` value with `|x| ≤ 87`, with `f64::exp` as the reference.
+- `vectors_cpu.rs`: the compiled Rust against the Lean vectors, Rust's `f32::trunc` and `as u32` against the Lean model's `Binary32.trunc` and `Binary32.toU32` (the `f32` results under bit equality up to NaN, `scripts/f32_results.rs`: the same bits on results that are not NaN, and a NaN for a NaN; no result of the vectors is a NaN, so they have the model's bits, while 29 of the 30 NaN results of `f32::trunc` have other bits than the model's NaN), and the compiled Rust against the proven bound on every `f32` value with `|x| ≤ 87`, with `f64::exp` as the reference.
 - `cost.json`: the static cost of the emitted function (`lake exe generate cost`): 8 `f32.add`, 3 `f32.sub`, 11 `f32.mul`, one `f32.trunc`, one `f32_to_u32`, one `u32.shl` and one `u32_bits_to_f32` in each language.
 - `tested-claims.txt`: the rules that tie the tested claims of the manifest to what `check.sh` and `experiments/gpu-conformance/run-exp.sh` observed (`scripts/tested-claims.py`).
 
@@ -48,7 +48,7 @@ fn exp_f32(x: f32) -> f32 {
 | On finite `\|x\| ≤ 87`, the IR program returns a finite `z` with `\|z − e^x\| ≤ 6·u·e^x` | proven | `Binary32Real.exp_f32_error` |
 | The Rust and WGSL ASTs return the program's value over every binary32 interface | proven | `ExpF32.expRust_evalF32`, `ExpF32.expWgsl_evalF32`, `Evidentc.Ir.FWord.toRust_evalWord`, `Evidentc.Ir.FWord.toWgsl_evalWord` |
 | Rust's `+`, `-`, `*`, `f32::trunc`, `as u32` and `f32::from_bits` are the model's on the program's domain | assumed | Rust reference (Numeric cast) and standard library documentation of Rust 1.97.1 |
-| `Binary32.trunc` and `Binary32.toU32` have the bits of Rust's `f32::trunc` and `as u32` | tested | `vectors_cpu.rs` on the bit patterns of `generate convert-vectors` |
+| `Binary32.trunc` and `Binary32.toU32` agree with Rust's `f32::trunc` (bit equality up to NaN) and `as u32` | tested | `vectors_cpu.rs` on the bit patterns of `generate convert-vectors` |
 | WGSL's operations are binary32 with round-to-nearest-even | unknown | WGSL does not promise it |
 | Where the WGSL AST's semantics can differ from WGSL | assumed | WGSL § 14.4.4, § 15.7.2–§ 15.7.6, § 17.1.2.16, § 17.2.1, § 17.5.63 |
 | Every result the WGSL accuracy table allows, without reassociation of the reduction, is within `17·u` of the CPU result | unknown | the derivation below, by hand, not formalised |

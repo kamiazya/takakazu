@@ -6,5 +6,6 @@ wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate 
 cpu_matches_vectors	with rustc {rustc} on {host}
 cpu_matches_vectors	on the {vectors.inputs} input pairs (x, dx) of `generate vectors`
 cpu_matches_vectors	{vectors.mismatches} mismatches; a NaN
+cpu_matches_vectors	of the {vectors.words} results compared, {vectors.nan} were NaN on both sides, {vectors.nan_differ} of them with different bits
 cpu_mutants	compiled with rustc {rustc} on {host}
 cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
