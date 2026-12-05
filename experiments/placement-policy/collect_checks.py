@@ -387,21 +387,59 @@ with tempfile.TemporaryDirectory() as tmp:
             fail(f"control stale manifest: {unit} → {dest} is {verdict['verdict']}, not "
                  "incomplete")
     # A closure rule allows nodes by name, so a node name must stand for one package of the
-    # repository: a git requirement named like a package of the repository, or two packages
-    # with one node name, make the packages involved incomplete.
-    core = 'name = "evidentc"\n\n[[lean_lib]]\nname = "Evidentc"\n'
-    r = build(tmp, {"lakefile.toml": core})
+    # repository. Here alpha requires a git package named evidentc, and the repository has
+    # its own package evidentc at the root: without the check, alpha's closures would be read
+    # as allowed for evidentc-core. A git requirement named like a package of the repository,
+    # or two packages with one node name, make the packages involved incomplete, and so every
+    # closure through them, for a package unit and for a module unit alike.
+    core = {"lakefile.toml": 'name = "evidentc"\n\n[[lean_lib]]\nname = "Evidentc"\n',
+            "Evidentc.lean": "-- no imports\n"}
+    r = build(tmp, core)
     _, out, problems = collect("deps", str(r))
     if any("node name" in p or "from git has the name" in p for p in problems):
         fail(f"control node names: a root package evidentc alone is a problem: {problems}")
-    impostor = FILES["experiments/beta/lakefile.toml"].replace(
-        'name = "mathlib"\ngit', 'name = "evidentc"\ngit')
-    deps_control("git requirement named like a package of the repository",
-                 {"lakefile.toml": core, "experiments/beta/lakefile.toml": impostor},
-                 "require evidentc from git has the name of the package", package="beta/package")
-    deps_control("two packages with one node name",
-                 {"lakefile.toml": core, "std/lakefile.toml": core},
-                 "share the node name evidentc", package="evidentc")
+    git_core = "https://example.invalid/evidentc.git"
+    impostor = {**core,
+                "experiments/alpha/lakefile.toml": f"""name = "alpha"
+defaultTargets = ["Alpha"]
+
+[[require]]
+name = "evidentc"
+git = "{git_core}"
+rev = "main"
+
+[[lean_lib]]
+name = "Alpha"
+""",
+                "experiments/alpha/lake-manifest.json": json.dumps({
+                    "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
+                    "lakeDir": ".lake", "packages": [
+                        {"url": git_core, "type": "git", "subDir": None, "scope": "",
+                         "rev": MATHLIB_REV, "name": "evidentc",
+                         "manifestFile": "lake-manifest.json", "inputRev": "main",
+                         "inherited": False, "configFile": "lakefile.toml"}]}),
+                "experiments/alpha/Alpha.lean": "/- the package -/\nimport Alpha.Core\n"}
+    for name, edits, text, package in (
+            ("git requirement named like a package of the repository", impostor,
+             "require evidentc from git has the name of the package", "alpha/package"),
+            ("two packages with one node name",
+             {**impostor, "std/lakefile.toml": core["lakefile.toml"],
+              "experiments/alpha/lakefile.toml": impostor["experiments/alpha/lakefile.toml"]
+              .replace(f'git = "{git_core}"\nrev = "main"', 'path = "../../std"'),
+              "experiments/alpha/lake-manifest.json": json.dumps({
+                  "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
+                  "lakeDir": ".lake", "packages": [
+                      {"type": "path", "scope": "", "name": "evidentc",
+                       "manifestFile": "lake-manifest.json", "inherited": False,
+                       "dir": "../../std", "configFile": "lakefile.toml"}]}),
+              "std/Evidentc.lean": "-- no imports\n"},
+             "share the node name evidentc", "evidentc")):
+        r = deps_control(name, edits, text, package=package)
+        for unit in ("alpha/package", "alpha/core"):
+            verdict, _ = closure(r, unit, "evidentc-core")
+            if verdict["verdict"] != "incomplete":
+                fail(f"control {name}: {unit} → evidentc-core is {verdict['verdict']} "
+                     f"{verdict['packages']}, not incomplete")
     r = deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
                      "experiments/alpha/Alpha.lean: changed from", commit_edits=False,
                      package="alpha/package")

@@ -341,6 +341,7 @@ class Repo:
                 self.problem(f"packages {dirs} share the node name {node}")
                 for q in pkgs:
                     q["complete"] = False
+                    q["name_clash"] = True
         for pkg in self.packages.values():
             for r in pkg["requires"]:
                 if "git" in r and r["name"] in by_node:
@@ -348,6 +349,7 @@ class Repo:
                                  f"the package of this repository at "
                                  f"{by_node[r['name']][0]['dir'] or '.'}")
                     pkg["complete"] = False
+                    pkg["name_clash"] = True
         # Resolve path requires to packages.
         for pkg in self.packages.values():
             for r in pkg["requires"]:
@@ -656,7 +658,11 @@ class Repo:
         if "modules" in unit:
             found = {}
             complete = self.walk(pkg, unit["modules"], found, problems_complete=False)
-            if complete and pkg["manifest"] is not None and self.manifest_ok(pkg):
+            # A module unit is read through its own imports, not through the completeness of
+            # its package, except for a clash of node names (read_lake): the names its
+            # package requires could then stand for another package.
+            if complete and pkg["manifest"] is not None and self.manifest_ok(pkg) \
+                    and not pkg.get("name_clash"):
                 # The closure of a unit is that of its source imports and of the Lake
                 # requirements of the package that holds it (docs/placement-policy.md,
                 # Criteria): a unit that imports less than its package still builds only
