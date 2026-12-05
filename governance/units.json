@@ -826,6 +826,15 @@
     "retain"
    ],
    "scope": "The models xoshiro128 output and SWAR byte comparison passed through the model-frontend experiment: the generated u32 Programs equal the hand-written ones, so their existing Rust and WGSL lowering theorems apply, Lean v4.19.0"
+  },
+  {
+   "unit": "end-to-end-request/package",
+   "experiment": "end-to-end-request",
+   "destinations": [
+    "test-infrastructure",
+    "retain"
+   ],
+   "scope": "A strict compilation request (a model read by the model frontend, an open target adapter, a required comparator contract) that returns a compiled artifact with an end-to-end theorem composed from existing results, or an unsupported reason, demonstrated on xoshiro128 output and SWAR byte comparison for Rust and WGSL, Lean v4.19.0"
   }
  ]
 }
