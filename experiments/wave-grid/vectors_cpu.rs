@@ -1,7 +1,10 @@
 // Checks the generated wave_step (crate `wave_grid`, built from the emitted out/.../wave_grid.rs)
 // against the test vectors computed from the IR program in Lean (`lake exe generate vectors`: a
 // line "params n ...", then lines of the n * n cells of cur, of prev and of the next field, as
-// decimal f32 bit patterns).
+// decimal f32 bit patterns). Every cell of the next field is compared under the equality of
+// scripts/f32_results.rs (equal bits on results that are not NaN, the sign of zero included; a
+// NaN for a NaN, whatever its bits), and the counts are printed: the results compared, those NaN
+// on both sides and, of those, the ones with different bits.
 //
 // Usage: vectors_cpu VECTORS_FILE. Exit code 0 if every check passed, 1 if one failed, 2 on a
 // usage or input error.
@@ -9,12 +12,20 @@ use std::process::exit;
 
 use wave_grid::wave_step;
 
+#[path = "../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
+
 const N: usize = 64;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 2 {
         eprintln!("usage: vectors_cpu VECTORS_FILE");
+        exit(2);
+    }
+    if let Err(e) = f32_results::self_test() {
+        eprintln!("scripts/f32_results.rs: {e}");
         exit(2);
     }
     let text = std::fs::read_to_string(&args[1]).unwrap_or_else(|e| {
@@ -29,6 +40,8 @@ fn main() {
     }
     let mut count = 0usize;
     let mut failed = 0usize;
+    // Every cell of every vector is compared (and counted), not only up to the first that differs.
+    let mut cells = Agreement::default();
     for line in lines {
         let words: Vec<u32> = line
             .split(' ')
@@ -46,17 +59,19 @@ fn main() {
         let cur: [f32; N] = std::array::from_fn(|k| f32::from_bits(words[k]));
         let mut prev: [f32; N] = std::array::from_fn(|k| f32::from_bits(words[N + k]));
         wave_step(&cur, &mut prev);
-        let got: Vec<u32> = prev.iter().map(|x| x.to_bits()).collect();
-        if got[..] != words[2 * N..] {
-            let k = (0..N).find(|&k| got[k] != words[2 * N + k]).unwrap();
-            println!("vector {count}: cell {k}: rust {:#010x}, lean {:#010x}", got[k], words[2 * N + k]);
+        let bad: Vec<usize> = (0..N).filter(|&k| !cells.compare(prev[k].to_bits(), words[2 * N + k])).collect();
+        if let Some(&k) = bad.first() {
+            if failed < 5 {
+                println!("vector {count}: cell {k}: rust {:#010x}, lean {:#010x}", prev[k].to_bits(), words[2 * N + k]);
+            }
             failed += 1;
         }
         count += 1;
     }
+    println!("{}", cells.line("reference vectors"));
     if failed > 0 {
         println!("{failed} of {count} vectors differ");
         exit(1);
     }
-    println!("all {count} vectors equal to the Lean reference, bit for bit");
+    println!("all {count} vectors equal to the Lean reference under bit equality up to NaN");
 }
