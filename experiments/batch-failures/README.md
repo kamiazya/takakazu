@@ -16,8 +16,7 @@ The package depends on Lean core and the shared evidentc library only, by path. 
 it imports `Evidentc.Outcomes`, the scalar `Outcome`, `Decl`, `Decl.Admits`, `Satisfies` and
 `checkAt` of failure-outcomes, which moved there. No mathlib. `check.sh` enforces the
 boundary. The summary of a group and the fold lemmas the grouping theorem needs
-(`summary`, `op_foldl`, `op_summary`) are proven in `Laws`; an earlier version took them from
-[monoid-scan](../monoid-scan/README.md) (`MonoidScan.Scan`). No second scalar error
+(`summary`, `op_foldl`, `op_summary`) are proven in `Laws`. No second scalar error
 language is defined: an element's result is `Evidentc.Outcomes.Outcome`, its failure identity
 the name and its payload the payload of that type.
 
@@ -168,7 +167,7 @@ reductions, sparse failure records, initialization, bounds, atomics and the abse
 observable use of invalid payloads; workgroup synchronization (masked participation against
 early exit before a barrier); recovery and staged re-execution with compaction, capacity
 bounds and fallback; host/device transitions; measured costs; and placement of the
-components (a proposal is in the report of this phase, not in governance files).
+components.
 
 ## Running
 
