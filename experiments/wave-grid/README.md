@@ -29,8 +29,9 @@ The cells are stored row by row (cell `(r, c)` is element `r * n + c`). The bord
 
 `WaveGrid.program P` (`WaveGrid/Model.lean`) is an `f32` indexed program of the IR (`Evidentc.Ir.F32IndexedProgram`) with two arrays: `cur`, read only, and `prev`, which the step replaces by the next field. Two nested loops visit the interior cells `k = (j + 1) * n + (i + 1)`; each iteration reads `cur` at `k`, `k - 1`, `k + 1`, `k - n`, `k + n` and `prev` at `k`, and writes `prev` at `k`. An iteration reads `prev` only at its own cell before writing it, so the update in place is the step; the caller swaps the two arrays to take the next step. `k - 1` and `k - n` are the wrapping sums `k + (2^32 - 1)` and `k + (2^32 - n)`, which equal `k - 1` and `k - n` because `k ≥ n + 1`; the check of the IR proves this from the interval `[n + 1, n² - n - 1)` of `k`, which it computes from the loop counts (`Evidentc.Ir.Expr.bound`). The wrapping `-` of the IR is not used for them, because `Expr.bound` gives no interval for a difference, and an index needs one. The coefficients are the decimal literals nearest to `A`, `|B|` and `|D|` with 9 digits after the point (exact decimals for the shipped parameters), each rounded to `f32` once, and the cell is computed as written, `((A * ((w + e) + (n + s))) ± (|B| * c)) ∓ (|D| * p)`, each operation rounded once.
 
-The shipped parameters (`WaveGrid.defaultParams`) are an `8 × 8` grid, `C² = 1/4` and `β = 1/4`, so `A = 0.2`, `B = 0.8` and `D = 0.6`; `generate` takes `--n`, `--c2 NUM/DEN` and `--beta NUM/DEN` to change them (`3 ≤ n ≤ 64`). With the shipped parameters, `generate rust` prints (doc comments left out):
+The shipped parameters (`WaveGrid.defaultParams`) are an `8 × 8` grid, `C² = 1/4` and `β = 1/4`, so `A = 0.2`, `B = 0.8` and `D = 0.6`; `generate` takes `--n`, `--c2 NUM/DEN` and `--beta NUM/DEN` to change them (`3 ≤ n ≤ 64`). With the shipped parameters, `generate rust` prints, after its leading comments (`check.sh` checks that the two blocks below are the generated files without their leading comments, byte for byte):
 
+<!-- generated: rust -->
 ```rust
 pub fn wave_step(cur: &[f32; 64], prev: &mut [f32; 64]) {
     for j in 0..6u32 {
@@ -47,8 +48,9 @@ pub fn wave_step(cur: &[f32; 64], prev: &mut [f32; 64]) {
 }
 ```
 
-and `generate wesl` prints:
+and `generate wesl` prints, after its leading comments:
 
+<!-- generated: wesl -->
 ```wgsl
 fn wave_step(cur: ptr<function, array<f32, 64>>, prev: ptr<function, array<f32, 64>>) {
     for (var j = 0u; j < 6u; j++) {
@@ -104,6 +106,6 @@ Claims of status `tested` hold for the shipped parameters, which `check.sh` test
 
 ## Checks
 
-`bash experiments/wave-grid/check.sh` builds the proofs (fetching the mathlib build cache first), prints the axioms of 44 theorems (and fails on `sorryAx` or `Lean.ofReduceBool`), and then, under `--require stability=proven,program_matches_stencil=proven,...`: generates `out/default/wave_grid.rs`, `wave_grid.wesl`, `vectors.txt` and `manifest.json`, compiles the Rust with rustc and validates the WESL with naga through `scripts/check-generated.sh`, checks the 208 Lean reference vectors (8 edge cases and 200 pairs of fields of values in `[-1, 1)`; a row is `cur`, `prev` and the next field, as `f32` bit patterns, computed by evaluating the IR program in binary32 with round-to-nearest-even) against the Python implementation in `check_vectors.py`, and runs the compiled `wave_step` on them. It also compiles and validates the emitted code for `n` = 3, 4 and 5 and for coefficients of both signs. Last, it checks the refusal: `C² = 3/4` and `C² = 1/2` must exit with 1 and print nothing under `stability=proven`, while `C² = 49/100` is accepted and `C² = 3/4` without the requirement generates.
+`bash experiments/wave-grid/check.sh` builds the proofs (fetching the mathlib build cache first), prints the axioms of 44 theorems (and fails on `sorryAx` or `Lean.ofReduceBool`), and then, under `--require stability=proven,program_matches_stencil=proven,...`: generates `out/default/wave_grid.rs`, `wave_grid.wesl`, `vectors.txt` and `manifest.json`, checks that the Rust and WGSL blocks of this README marked `<!-- generated: rust -->` and `<!-- generated: wesl -->` are the generated files without their leading comments, byte for byte (`check_readme.py`; a copy of the README with one character changed in either block must fail), compiles the Rust with rustc and validates the WESL with naga through `scripts/check-generated.sh`, checks the 208 Lean reference vectors (8 edge cases and 200 pairs of fields of values in `[-1, 1)`; a row is `cur`, `prev` and the next field, as `f32` bit patterns, computed by evaluating the IR program in binary32 with round-to-nearest-even) against the Python implementation in `check_vectors.py`, and runs the compiled `wave_step` on them. It also compiles and validates the emitted code for `n` = 3, 4 and 5 and for coefficients of both signs. Last, it checks the refusal: `C² = 3/4` and `C² = 1/2` must exit with 1 and print nothing under `stability=proven`, while `C² = 49/100` is accepted and `C² = 3/4` without the requirement generates.
 
 `experiments/gpu-conformance/run-wave.sh`, run by hand after `check.sh`, runs the WGSL function on Mesa lavapipe and compares every output value with the Rust function, bit for bit (claim `cpu_gpu_agreement`; see the README there).
