@@ -14,7 +14,10 @@
 # differs (same_as_wave_grid.py); the kernel has the bounds check and the mutant
 # differs from it in those lines only; naga validates the three WGSL modules and rustc the
 # Rust; the kernel evaluated in Lean against the loop program on the vectors, and the mutant
-# differs; the negative controls are refused per cell and lowered in loop form. naga and the
+# differs; the negative controls are refused per cell and lowered in loop form. Scalar parameters
+# in a uniform binding (PREREGISTRATION.md): the kernels of the wave step and the gather and three
+# mutants, naga on them, the vectors against a Python implementation (and a changed copy), the
+# kernels evaluated in Lean against the programs, and the mutants. naga and the
 # Lean comparison also for grids of 3, 4, 5, 13 and 64 cells a side. Last, tested claims: the
 # manifest must state what these checks observe (scripts/tested-claims.py verify, with
 # tested-claims.txt), and a copy with a wrong count must fail.
@@ -87,7 +90,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 19 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 35 <<<"$axioms"
 
 dir=out/default
 mkdir -p "$dir"
@@ -151,6 +154,64 @@ python3 "$tc" grab "$rec" compare.mutant "$dir/compare.log" '^no-bounds mutant .
 step "negative controls: refused by the per-cell lowering, lowered in the loop form"
 lake exe generate controls
 
+step "scalar parameters in a uniform binding: kernels, mutants, naga, vectors, Python, Lean comparison"
+# PREREGISTRATION.md. Files of their own in out/uniform, so that the outputs above are unchanged.
+udir=out/uniform
+mkdir -p "$udir"
+lake exe generate uniform-kernel > "$udir/wave_kernel.wgsl"
+lake exe generate uniform-gather > "$udir/gather_kernel.wgsl"
+for m in swap-fields same-field u32-as-f32; do
+  lake exe generate uniform-mutant "$m" > "$udir/mutant_$m.wgsl"
+done
+lake exe generate uniform-vectors > "$udir/wave_vectors.txt"
+lake exe generate uniform-gather-vectors > "$udir/gather_vectors.txt"
+for f in "$udir"/*.wgsl "$udir"/*.txt; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+grep -qxF '@group(0) @binding(2) var<uniform> params: Params;' "$udir/wave_kernel.wgsl"
+grep -qxF '@group(0) @binding(2) var<uniform> params: Params;' "$udir/gather_kernel.wgsl"
+for l in '    let a = params.a;' '    let b = params.b;' '    let d = params.d;'; do
+  grep -qxF "$l" "$udir/wave_kernel.wgsl"
+done
+grep -qxF '    k: u32,' "$udir/gather_kernel.wgsl"
+# The text mutant differs from the kernel in its comment line and the let of b only.
+removed=$(diff "$udir/wave_kernel.wgsl" "$udir/mutant_same-field.wgsl" | grep -c '^<' || true)
+added=$(diff "$udir/wave_kernel.wgsl" "$udir/mutant_same-field.wgsl" | grep -c '^>' || true)
+[ "$removed" = 1 ] && [ "$added" = 2 ] || {
+  echo "the same-field mutant differs in $removed removed and $added added lines, expected 1 and 2" >&2
+  exit 1
+}
+grep -qxF '    let b = params.a;' "$udir/mutant_same-field.wgsl"
+# naga accepts the kernels and the two mutants that only exchange values (it cannot catch them),
+# and rejects the gather whose u32 parameter is declared f32.
+bash "$checker" wgsl "$udir/wave_kernel.wgsl" "$udir/gather_kernel.wgsl" "$udir/mutant_swap-fields.wgsl" \
+  "$udir/mutant_same-field.wgsl"
+if naga --input-kind wgsl "$udir/mutant_u32-as-f32.wgsl" > "$udir/mutant_u32-as-f32.log" 2>&1; then
+  echo "naga accepted the gather with k declared f32" >&2; exit 1
+fi
+echo "mutant_u32-as-f32.wgsl: rejected by naga"
+python3 -I uniform_reference.py "$udir/wave_vectors.txt" "$udir/gather_vectors.txt" | tee "$udir/reference.log"
+python3 "$tc" grab "$rec" uref.count "$udir/reference.log" '^all ([0-9]+) vectors agree with the Python implementation$'
+# Negative control: a copy with the last result word of the first wave vector changed must fail.
+awk 'NR == 2 { $NF = ($NF == "0") ? "1065353216" : "0" } { print }' "$udir/wave_vectors.txt" > "$udir/wave_vectors_changed.txt"
+if cmp -s "$udir/wave_vectors.txt" "$udir/wave_vectors_changed.txt"; then
+  echo "the changed copy of the wave vectors is not changed" >&2; exit 1
+fi
+set +e
+python3 -I uniform_reference.py "$udir/wave_vectors_changed.txt" "$udir/gather_vectors.txt" > "$udir/reference_changed.log"
+changed_status=$?
+set -e
+[ "$changed_status" = 1 ] || { echo "the changed wave vectors passed the Python check (exit $changed_status)" >&2; exit 1; }
+lake exe generate uniform-compare | tee "$udir/compare.log"
+python3 "$tc" grab "$rec" ucompare.count "$udir/compare.log" '^all ([0-9]+) uniform vectors equal, bit for bit$'
+python3 "$tc" grab "$rec" ucompare.wave "$udir/compare.log" '^uniform wave kernel: .* on ([0-9]+) of [0-9]+ vectors$'
+python3 "$tc" grab "$rec" ucompare.gather "$udir/compare.log" '^uniform gather kernel: .* on ([0-9]+) of [0-9]+ vectors$'
+python3 "$tc" grab "$rec" ucompare.swap "$udir/compare.log" '^swap-fields mutant: differs on ([0-9]+) of'
+python3 "$tc" grab "$rec" ucompare.same "$udir/compare.log" '^same-field mutant: differs on ([0-9]+) of'
+python3 "$tc" grab "$rec" ucompare.u32 "$udir/compare.log" '^u32-as-f32 mutant: no value on ([0-9]+) of'
+python3 "$tc" grab-all "$rec" ucompare.set. "$udir/compare.log" \
+  '^set (?P<key>[a-z_]+): swap-fields differs on (?P<swap>[0-9]+), same-field on (?P<same>[0-9]+) of'
+
 step "other grids: naga on the kernel and the loop form, and the Lean comparison"
 # 13 has 11 interior cells a side, so the workgroups of 8 x 8 hold ids past the grid in both
 # directions; 64 is the largest side of the model.
@@ -160,6 +221,9 @@ for n in 3 4 5 13 64; do
   lake exe generate --n "$n" kernel > "$sub/wave_kernel.wgsl"
   lake exe generate --n "$n" loop-wesl > "$sub/wave_loop.wesl"
   bash "$checker" wgsl "$sub/wave_kernel.wgsl" "$sub/wave_loop.wesl"
+  # The entry point with the coefficients in a uniform binding (PREREGISTRATION.md, H3).
+  lake exe generate --n "$n" uniform-kernel > "$sub/uniform_kernel.wgsl"
+  bash "$checker" wgsl "$sub/uniform_kernel.wgsl"
   if [ "$n" != 64 ]; then
     lake exe generate --n "$n" --count 20 compare
   else
@@ -176,6 +240,9 @@ python3 "$tc" verify "$rec" tested-claims.txt "$dir/manifest.json"
 count=$(sed -n 's/^all \([0-9]*\) vectors equal, bit for bit$/\1/p' "$dir/compare.log")
 python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" lean_kernel_matches_loop \
   "on the $count pairs" "on the $((count + 1)) pairs"
+swap=$(sed -n 's/^swap-fields mutant: differs on \([0-9]*\) of.*/\1/p' "$udir/compare.log")
+python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" uniform_negative_controls \
+  "on $swap of the" "on $((swap + 1)) of the"
 
 current=""
 echo "All storage-lowering checks passed."

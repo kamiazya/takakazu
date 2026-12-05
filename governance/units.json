@@ -850,11 +850,30 @@
    "scope": "a batch of u32 sums with two declared failures lowered to one u32 array by the indexed IR of evidentc: per-element status and value words that decode to the observation, a bit mask equal to failureSet and a sentinel that decodes to minFailingIndex, for every N, preserved by the Rust and WGSL lowerings; sequential execution only, Lean v4.19.0"
   },
   {
+   "unit": "storage-lowering/uniform",
+   "experiment": "storage-lowering",
+   "modules": [
+    "StorageLowering.Uniform",
+    "StorageLowering.UniformTheorem"
+   ],
+   "theorems": [
+    "StorageLowering.toUKernel?_dispatch",
+    "StorageLowering.toUKernel_valid",
+    "StorageLowering.uCheckFacts",
+    "StorageLowering.eval_append",
+    "StorageLowering.lookup_append_of_some",
+    "StorageLowering.bindCounters_append"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "f32 and u32 scalar parameters of an f32 indexed program read by the per-cell WGSL compute entry point from one uniform binding, a struct with one member per parameter, with the theorem that the invocations in any order, with the values bound once, leave the arrays of the program with those values; without the wave and gather applications, Lean v4.19.0"
+  },
+  {
    "unit": "exp-f32/sin-cos",
    "experiment": "exp-f32",
    "modules": [
-    "ExpF32.SinCos",
-    "ExpF32.SinCosBound"
+    "ExpF32.SinCos"
    ],
    "theorems": [
     "ExpF32.SinCos.sinProgram_checked",
@@ -864,14 +883,12 @@
     "ExpF32.SinCos.sinRust_evalF32",
     "ExpF32.SinCos.cosRust_evalF32",
     "ExpF32.SinCos.sinWgsl_evalF32",
-    "ExpF32.SinCos.cosWgsl_evalF32",
-    "ExpF32.SinCosBound.sin_f32_error",
-    "ExpF32.SinCosBound.cos_f32_error"
+    "ExpF32.SinCos.cosWgsl_evalF32"
    ],
    "destinations": [
-    "model-kernel"
+    "evidentc-core"
    ],
-   "scope": "sin and cos on f32 for |x| ≤ π as programs of the shared IR (Cody-Waite reduction by π/2, Taylor polynomials, quadrant chosen with selectLt), lowered to Rust and WGSL, with a relative error bound of 4.2u proven with mathlib, Lean v4.19.0"
+   "scope": "sin x and cos x on f32 for |x| ≤ π as programs of the shared IR from +, -, *, trunc, decimal literals and selectLt only (a Cody-Waite reduction by π/2, Taylor polynomials in r², the quadrant chosen by comparisons), checked, with their values and their Rust and WGSL lowerings proven over every binary32 interface; Lean core and evidentc only (their error bounds, ExpF32.SinCosBound.sin_f32_error and cos_f32_error, need mathlib and stay in the experiment), Lean v4.19.0"
   }
  ]
 }
