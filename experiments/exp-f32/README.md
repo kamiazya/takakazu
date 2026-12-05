@@ -92,6 +92,14 @@ Files: `ExpF32/SinCos.lean` (the programs, their values and the Rust and WGSL AS
 
 Negative controls (`check.sh`): with the quadrants 1 and 3 exchanged, or with the last coefficient of the `sin` polynomial dropped, the measurement finds inputs outside the bound. Without the third part of the Cody–Waite split the results have the same bits as the program on every input of the domain: `|k·pio2Lo|` is below half a unit in the last place of `r` whenever `k ≠ 0`, so this mutant is equivalent on `[-π, π]` and no check of outputs there can catch it. The third part is kept, as decided before the pre-registration; on this domain it changes no result.
 
+Deviations from [PREREGISTRATION.md](PREREGISTRATION.md), recorded here as its rule asks:
+
+- **The constant of the bound.** The prediction `C ≤ 4` (H1) is refuted. The value `4.2·u` was chosen after the proof had given about `3.83·u` and `4.13·u`, that is, after the refutation, as a round number above both; it is not a pre-registered value.
+- **The digits of the reference.** H3 names `sin` and `cos` computed with `decimal` at 60 digits; `check_sincos.py` uses 70 significant digits (the series is summed at 80 and rounded to 70). The reason was a margin: the terms of the Taylor series near `|x| = π` exceed the result, and the extra digits keep the summation's rounding far below the 60 digits named. Using more digits makes the reference more accurate, not the test weaker; the change was made when the checker was written, before any result was seen.
+- **The stop rule.** `ExpF32/SinCosBound.lean` has 1480 lines, above the guide of 1200 in section 5. The overrun was found when the proof was nearly complete (the reduction, the polynomials and the remainders were proven, and only the step back to `ρ` and the quadrant were left), so it was finished rather than stopped; no statement was weakened.
+- **H6, the manifest.** The claims and the cost of `exp_f32` keep their text (the line of `exp_f32` in `cost.json` only gains a trailing comma). The member `model` of the manifest keeps the text of `exp` and has the text of `sin` and `cos` appended after it.
+- **H5 (c).** The equivalence check (`sincos_same.rs`) runs the self-test of `scripts/f32_results.rs` and a positive control (a result with its last bit changed is reported as a mismatch) before comparing, so that "the same bits on every input" is not the output of a comparison that cannot fail.
+
 Not done: no GPU run of `sin_f32` and `cos_f32`, and no tolerance between CPU and GPU is derived for them (`sincos_gpu_values` is `unknown`).
 
 ## Reproduce

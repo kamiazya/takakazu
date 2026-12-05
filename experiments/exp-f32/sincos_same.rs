@@ -4,7 +4,10 @@
 // check.sh runs it on the mutant without the third part of the Cody-Waite split, which is
 // predicted to give the same bits on the whole domain (an equivalent mutant there).
 //
-// Usage: sincos_same. Exit code 0 if every result agrees, 1 otherwise.
+// It first runs the self-test of scripts/f32_results.rs and a positive control (a result with
+// its last bit changed must be reported as a mismatch).
+//
+// Usage: sincos_same. Exit code 0 if every result agrees, 1 otherwise, 2 if a control fails.
 use std::process::exit;
 
 #[path = "../../scripts/f32_results.rs"]
@@ -14,6 +17,18 @@ use f32_results::Agreement;
 const MAX_BITS: u32 = 0x4049_0FDA;
 
 fn main() {
+    if let Err(e) = f32_results::self_test() {
+        eprintln!("scripts/f32_results.rs: {e}");
+        exit(2);
+    }
+    // Positive control: the comparison reports a difference of one unit in the last place.
+    let mut control = Agreement::default();
+    let one = sincos_f32::sin_f32(1.0).to_bits();
+    if control.compare(sincos_mutant::sin_f32(1.0).to_bits() ^ 1, one) || control.mismatched != 1 {
+        eprintln!("control: a result changed in its last bit was not reported as a mismatch");
+        exit(2);
+    }
+    println!("control: a result changed in its last bit is reported as a mismatch");
     // The patterns 0..=MAX_BITS with either sign, split among threads; the counts are merged.
     let n = (u64::from(MAX_BITS) + 1) * 2;
     let threads = std::thread::available_parallelism().map_or(1, |p| p.get()) as u64;
