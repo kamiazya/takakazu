@@ -5,13 +5,15 @@ import Evidentc
 Report. Prints the programs of the capability difference (through the adapter that accepts
 each, and through the unchecked lowering of the target that rejects it), the diagnostics of the
 rejections, and the manifest. The demonstration on existing models is
-experiments/target-capabilities-models.
+experiments/target-capabilities-models. The `array-` commands do the same for the second
+family, `Ir.ArrayProgram`, through its per-target checked lowerings.
 
 Usage: `lake exe report (rust-difference | wgsl-difference | rust-rejected | wgsl-rejected |
-diagnostics | manifest)`.
+diagnostics | array-rust-difference | array-wgsl-rejected | array-diagnostics | manifest)`.
 -/
 
 open Evidentc Evidentc.Ir TargetCapabilities TargetCapabilities.Difference
+  TargetCapabilities.ArrayDifference
 
 def diagnosticsText (ds : List Diagnostic) : String :=
   "; ".intercalate (ds.map fun d => s!"{repr d}")
@@ -20,6 +22,11 @@ def say {α : Type} (label : String) (r : Except (List Diagnostic) α) : IO Unit
   match r with
   | .ok _ => IO.println s!"{label}: accepted"
   | .error ds => IO.println s!"{label}: rejected: {diagnosticsText ds}"
+
+def sayIssues {α : Type} (label : String) (r : Except (List Issue) α) : IO Unit :=
+  match r with
+  | .ok _ => IO.println s!"{label}: accepted"
+  | .error is => IO.println s!"{label}: rejected: {"; ".intercalate (is.map fun i => s!"{repr i}")}"
 
 def ofEmit {α : Type} : Except (List Diagnostic) α → Except String α
   | .ok f => .ok f
@@ -68,7 +75,25 @@ def claims : List Claim := [
   ⟨"wgsl_printer_faithful", .assumed, "none: Evidentc.Wgsl.U32FnDef.print is not proven",
     "the printed WGSL function is the AST that the proofs are about"⟩,
   ⟨"target_wide_acceptance", .unknown, "none",
-    "that rustc or naga accepts every program the adapters accept, on any toolchain version or other target, is not shown: adapter conformance on the difference programs here and on two models in experiments/target-capabilities-models is not a target-wide guarantee"⟩
+    "that rustc or naga accepts every program the adapters accept, on any toolchain version or other target, is not shown: adapter conformance on the difference programs here and on two models in experiments/target-capabilities-models is not a target-wide guarantee"⟩,
+  ⟨"array_split_exact", .proven, "TargetCapabilities.ArrayProgram.checked_iff_split, TargetCapabilities.ArrayProgram.inPlaceChecked_iff_split (through TargetCapabilities.ArrayProgram.checked_iff_issues, TargetCapabilities.ArrayProgram.inPlaceChecked_iff_issues, TargetCapabilities.all_checked_iff)",
+    "for every Ir.ArrayProgram and state name, Ir.ArrayProgram.checked and Ir.ArrayProgram.inPlaceChecked hold exactly when the IR validity, the Rust legality and the WGSL legality of the program (and of its state array) hold; the issues of the body and results are those of the u32 family, and the family adds wgslEmptyArray (WGSL), stateArity and stateNameCaptured (both targets)"⟩,
+  ⟨"array_lowerings_need_own_target_only", .proven, "TargetCapabilities.ArrayProgram.toRust_eval_of, TargetCapabilities.ArrayProgram.toRustInPlace_run_of, TargetCapabilities.ArrayProgram.toWgsl_eval_of, TargetCapabilities.ArrayProgram.toWgslInPlace_run_of, TargetCapabilities.ArrayProgram.toWgsl_noConstArith_of, TargetCapabilities.ArrayProgram.toRust_eval_of_legal, TargetCapabilities.ArrayProgram.toRustInPlace_run_of_legal, TargetCapabilities.ArrayProgram.toWgsl_eval_of_legal, TargetCapabilities.ArrayProgram.toWgslInPlace_run_of_legal, TargetCapabilities.ArrayProgram.legalFor_rust, TargetCapabilities.ArrayProgram.legalFor_wgsl",
+    "for every Ir.ArrayProgram with no issue that the lowering theorems of the family need for a target (Reason.arraySemFor), in particular for every program with the IR validity and that target's legality, the shared returned-array and in-place lowerings of that target return the words the program returns on every input, and the WGSL ones have no const-expression +, -, * or /; no reason of the other target is assumed"⟩,
+  ⟨"reason_need_depends_on_family", .proven, "TargetCapabilities.ArrayDifference.wgslRedeclaration_needed, TargetCapabilities.ArrayDifference.shadowParamU32_wgsl_value, TargetCapabilities.ArrayDifference.wgslEmptyArray_needed",
+    "the WGSL lowering of the array family is not value-preserving without wgslRedeclaration (a program whose only issue is a declaration of a parameter's name gets no value from the WGSL AST) nor without wgslEmptyArray (the program of no result word), while the u32 family's WGSL AST gives the same one-word program the IR's value: whether a lowering theorem needs a reason depends on the family"⟩,
+  ⟨"array_capability_difference", .proven, "TargetCapabilities.ArrayDifference.emptyResults_rust, TargetCapabilities.ArrayDifference.emptyResults_wgsl, TargetCapabilities.ArrayDifference.emptyResults_issues, TargetCapabilities.ArrayDifference.emptyResults_not_checked",
+    "the ArrayProgram of no result word is accepted by the Rust lowering of the family, whose AST returns the empty list of words as the IR does, and rejected by the WGSL lowering of the family with the single issue (results, wgslEmptyArray); the existing check rejects it for both targets"⟩,
+  ⟨"array_lowerings_checked", .proven, "TargetCapabilities.ArrayProgram.rustLower?_eval, TargetCapabilities.ArrayProgram.wgslLower?_eval, TargetCapabilities.ArrayProgram.issuesFor_ne_nil, TargetCapabilities.ArrayProgram.lower?_of_checked, TargetCapabilities.ArrayProgram.inPlaceIssues_table",
+    "what the per-target checked lowerings of the array family emit returns what the program returns; a rejection names at least one issue that applies to the target; both accept every checked program as the shared lowering; every issue of the family is in the table opReasons, so the declaration check covers it. legalize and the adapters stay typed on Ir.Program"⟩,
+  ⟨"declarations_exact", .proven, "TargetCapabilities.prerequisites_exact, TargetCapabilities.rustBackend_noExtra, TargetCapabilities.wgslBackend_noExtra, TargetCapabilities.Negative.wgslRustReason_flagged",
+    "for a backend that passes the declaration check and Backend.extraDiagnostics, the prerequisites of every realized operation are exactly the reasons of opReasons that apply to its target; the Rust and WGSL backends pass both; a WGSL backend that lists rustUselessComparison passes the first check and is flagged by the second. legalize does not call the second check"⟩,
+  ⟨"array_rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `report array-rust-difference`",
+    "the Rust file that the Rust lowering of the array family emits for the program of no result word parses and type-checks without warnings on rustc 1.97.1"⟩,
+  ⟨"array_invalid_source_rejected", .tested, "check.sh, through scripts/check-generated.sh wgsl: `report array-wgsl-rejected` (the program of no result word through the unchecked Ir.ArrayProgram.toWgsl) must fail naga with: array element count must be positive",
+    "naga 30.0.2 rejects the WGSL of the array program that the WGSL lowering of the family rejects"⟩,
+  ⟨"array_target_wide_acceptance", .unknown, "none",
+    "that rustc or naga accepts every array program that the per-target lowerings accept is not shown; the programs of the array difference are two programs"⟩
 ]
 
 def manifest : String :=
@@ -94,8 +119,20 @@ def main (args : List String) : IO UInt32 := do
     say "useless_comparison, WGSL"
       (wgslAdapter.emit wgslAssumptions [] "useless_comparison" uselessComparison)
     pure 0
+  | ["array-rust-difference"] =>
+    match ArrayProgram.rustLower? "empty_results" emptyResults with
+    | .ok f => IO.println f.print; pure 0
+    | .error _ => IO.eprintln "empty_results rejected for Rust"; pure 1
+  | ["array-wgsl-rejected"] => IO.println (emptyResults.toWgsl "empty_results").print; pure 0
+  | ["array-diagnostics"] =>
+    sayIssues "empty_results, Rust" (ArrayProgram.rustLower? "empty_results" emptyResults)
+    sayIssues "empty_results, WGSL" (ArrayProgram.wgslLower? "empty_results" emptyResults)
+    sayIssues "shadow_param, Rust" (ArrayProgram.rustLower? "shadow_param" shadowParam)
+    sayIssues "shadow_param, WGSL" (ArrayProgram.wgslLower? "shadow_param" shadowParam)
+    pure 0
   | ["manifest"] => IO.println manifest; pure 0
   | _ =>
     IO.eprintln ("usage: report (rust-difference | wgsl-difference | rust-rejected | " ++
-      "wgsl-rejected | diagnostics | manifest)")
+      "wgsl-rejected | diagnostics | array-rust-difference | array-wgsl-rejected | " ++
+      "array-diagnostics | manifest)")
     pure 2

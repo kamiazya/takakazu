@@ -106,3 +106,83 @@ Adapter conformance on two models does not show that every program the adapter a
 accepted by rustc or naga, nor anything about other targets or toolchain versions; the
 printers are not proven; the tool-only reasons are justified by the cited tool behaviour and
 tested on the emitted files, not proven.
+
+## Addendum, 2026-12-05: the second IR family
+
+Written before any definition or proof of this phase. The sections above are unchanged and
+still govern the first phase; this addendum adds a second phase and does not replace any
+hypothesis, criterion or control above.
+
+### A.1 Question and choice of family
+
+Does the split of the first phase carry over to a second IR family, with the same form
+(reason codes, an exact equivalence with the existing check, lowering theorems under the IR
+validity and the target's own legality), and does that family show a capability difference of
+its own?
+
+The family is `Evidentc.Ir.ArrayProgram`, with both of its checks: `ArrayProgram.checked`
+(the program returns `[u32; N]` or `array<u32, N>`) and `ArrayProgram.inPlaceChecked` (the
+program updates a state array in place). It was chosen over the `f32` indexed programs
+because it has the most consumers among the IR families (17 experiments, against 4 for
+`F32IndexedProgram`), because it shares `Expr` and `Stmt` with `Program`, so the reason codes
+of the first phase must compose with family-specific ones rather than be restated, and
+because it has a restriction that the `u32` family cannot express: the number of result
+words. The `f32` indexed family, whose relations to the IR depend on the floating-point
+operations, is left for a later phase.
+
+### A.2 Hypotheses
+
+- **H6 (split of `ArrayProgram`).** Issue lists `ArrayProgram.issues` and
+  `ArrayProgram.inPlaceIssues` exist, built from the issues of the first phase for the body
+  and every result, plus family reasons: a program with no result (WGSL only: an array type
+  needs at least one element), a state array whose length is not the number of parameters,
+  and a state name that is a parameter or is declared by the body (both targets). Proven:
+  `checked = true ↔ issues = []` and `checked = true ↔ irValid ∧ rustLegal ∧ wgslLegal`, for
+  both checks.
+- **H7 (per-target sufficiency).** The value-preservation theorems of the Rust lowerings
+  (`toRust`, `toRustInPlace`) hold under `irValid ∧ rustLegal`, and those of the WGSL
+  lowerings (`toWgsl`, `toWgslInPlace`, value and no const-expression `+`, `-`, `*`, `/`)
+  under `irValid ∧ wgslLegal`. Expected: the WGSL AST semantics of the array functions gives
+  no value to a function that declares a name twice or with a parameter's name, so the reason
+  `wgslRedeclaration`, which the `u32` lowering does not need, is needed here: whether a
+  lowering theorem needs a reason depends on the family, not on the reason alone. If so, it
+  is recorded with a counterexample.
+- **H8 (family-specific capability difference).** A program with no result word is legal for
+  Rust (`[u32; 0]`) and not for WGSL, with the reason code of the empty array; the existing
+  check rejects it for both targets. Proven for the predicates and for per-target checked
+  lowerings of the family; tested: rustc (`-Dwarnings`) accepts the Rust, and naga rejects
+  the WGSL printed through the unchecked lowering.
+- **H9 (a limitation of the first phase).** The README states that a declaration naming an
+  extra reason (for example a WGSL backend that lists a Rust reason) is not detected. A check
+  `Backend.extraDiagnostics` flags every prerequisite that does not apply to the backend's
+  target or that the table does not raise for its operation; the Rust and WGSL backends pass
+  it, and together with the existing declaration check the declared prerequisites of every
+  realized operation are exactly the applicable reasons of the table.
+
+### A.3 Acceptance criteria
+
+- H6, H7, H9: theorems, listed in `Axioms.lean`, depending on `propext`, `Classical.choice`
+  and `Quot.sound` only.
+- H8: theorems for the predicates and the per-target lowerings, and `check.sh` steps for the
+  tools, with the tool versions in the manifest verified by `scripts/tested-claims.py`.
+- Every theorem and claim of the first phase stays, with the same statement. The types `Op`,
+  `Reason` and `Diagnostic` may gain constructors for the new family; no existing constructor
+  changes meaning, and `legalize` is not changed.
+
+### A.4 Negative controls
+
+1. The WGSL of the program with no result, printed through the unchecked lowering, is
+   rejected by naga (`array element count must be positive`), a step `check.sh` requires to
+   fail.
+2. Without the empty-array reason, the claim that the WGSL lowering preserves the value is
+   refuted by the program with no result (the IR returns no words; the WGSL AST gives no
+   value).
+3. Without the redeclaration reason, the same claim is refuted by a program that declares a
+   name of a parameter.
+4. A WGSL backend that lists a Rust reason as a prerequisite is flagged by the new check.
+
+### A.5 What will not be claimed
+
+`legalize` and the adapters stay typed on `Ir.Program`; the second family gets per-target
+checked lowerings, not an adapter. Nothing about rustc or naga accepting every legal array
+program is claimed. The `f32` families are not split.

@@ -9,7 +9,8 @@
 # theorems (none may trust Lean.ofReduceBool); rustc and naga on what the adapters emit for the
 # programs of the capability difference; the negative control on emitted source
 # (the program each adapter rejects, printed through the unchecked lowering, must be rejected
-# by the tool for the stated reason); the diagnostics; and the tested claims of the manifest.
+# by the tool for the stated reason); the diagnostics; the same for the program of no result word
+# of the second family (ArrayProgram); and the tested claims of the manifest.
 #
 # Usage: bash experiments/target-capabilities/check.sh
 set -euo pipefail
@@ -81,10 +82,11 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 92 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 133 <<<"$axioms"
 
 step "report: the difference programs through the adapters and the unchecked lowerings, the diagnostics, the manifest"
-for c in rust-difference wgsl-difference rust-rejected wgsl-rejected diagnostics manifest; do
+for c in rust-difference wgsl-difference rust-rejected wgsl-rejected diagnostics \
+  array-rust-difference array-wgsl-rejected array-diagnostics manifest; do
   lake exe report "$c" > "out/$c.txt"
   [ -s "out/$c.txt" ] || { echo "empty output: report $c" >&2; exit 1; }
 done
@@ -92,6 +94,8 @@ cp out/rust-difference.txt out/rotl_zero.rs
 cp out/rust-rejected.txt out/useless_comparison.rs
 cp out/wgsl-difference.txt out/useless_comparison.wgsl
 cp out/wgsl-rejected.txt out/rotl_zero.wgsl
+cp out/array-rust-difference.txt out/empty_results.rs
+cp out/array-wgsl-rejected.txt out/empty_results.wgsl
 
 step "rustc compiles what the Rust adapter emits for x rotated by 0 (shared checker)"
 bash "$checker" rust out out/rotl_zero.rs
@@ -133,6 +137,22 @@ for line in \
   grep -qF -- "$line" out/diagnostics.txt || { cat out/diagnostics.txt >&2; echo "missing: $line" >&2; exit 1; }
 done
 
+step "rustc compiles what the Rust lowering of the array family emits for the program of no result word (shared checker)"
+bash "$checker" rust out out/empty_results.rs
+
+step "negative control: the array program the WGSL lowering rejects (no result word), printed through the unchecked lowering, is rejected by naga"
+expect_rejected out/empty_results.wgsl.log "array element count must be positive" \
+  bash "$checker" wgsl out/empty_results.wgsl
+
+step "array diagnostics: each rejection names the operation and the reason"
+for line in \
+  'empty_results, Rust: accepted' \
+  'empty_results, WGSL: rejected: { op := TargetCapabilities.Op.results, reason := TargetCapabilities.Reason.wgslEmptyArray }' \
+  'shadow_param, Rust: accepted' \
+  'shadow_param, WGSL: rejected: { op := TargetCapabilities.Op.bindings, reason := TargetCapabilities.Reason.wgslRedeclaration }'; do
+  grep -qxF -- "$line" out/array-diagnostics.txt || { cat out/array-diagnostics.txt >&2; echo "missing: $line" >&2; exit 1; }
+done
+
 step "tested claims: the manifest states what the checks above observed"
 cp out/manifest.txt out/manifest.json
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
@@ -140,6 +160,10 @@ python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
 v=$(rustc --version | cut -d' ' -f2)
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json invalid_source_rejected \
   "rustc $v" "rustc $v.0"
+# Teeth: the array claim with another naga version must fail.
+n=$(naga --version)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json array_invalid_source_rejected \
+  "naga $n" "naga $n.0"
 
 current=""
 echo "All target-capabilities checks passed."

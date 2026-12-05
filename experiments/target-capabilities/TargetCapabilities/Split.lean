@@ -102,22 +102,33 @@ inductive Reason where
   | wgslReservedName
   /-- A name is declared twice, or with the name of a parameter (naga: redefinition). -/
   | wgslRedeclaration
+  /-- A program of several result words has none: WGSL's array type needs at least one
+  element (naga: array element count must be positive), and the WGSL AST of the array
+  functions gives such a function no value. Rust's `[u32; 0]` is a type. -/
+  | wgslEmptyArray
+  /-- An update in place has not as many results as parameters: the words stored back are not
+  the words read from the state array. -/
+  | stateArity
+  /-- The name of the state array is a parameter or is declared by the body, so a read or the
+  store would not reach the array. -/
+  | stateNameCaptured
   deriving DecidableEq, Repr
 
 /-- Whose restriction the reason is. -/
 def Reason.scope : Reason → Scope
   | .shiftAmountRange | .rotationAmountRange | .divisorNotNonZero | .shiftByAmountRange
-  | .loopCountRange | .nameNotLowerSnake | .nameOutOfScope => .ir
+  | .loopCountRange | .nameNotLowerSnake | .nameOutOfScope | .stateArity
+  | .stateNameCaptured => .ir
   | .rustUntypedReceiver | .rustUselessComparison | .rustKeyword | .rustUnusedValue => .rust
   | .wgslConstArith | .wgslConstShift | .wgslRotationEmulation | .wgslLoopRedeclaresCounter
-  | .wgslReservedName | .wgslRedeclaration => .wgsl
+  | .wgslReservedName | .wgslRedeclaration | .wgslEmptyArray => .wgsl
 
 /-- The lowering theorems need the reason (the target AST's semantics depends on it); `false`
 means only the tool needs it, so it is tested on the emitted files, not proven. -/
 def Reason.semantic : Reason → Bool
   | .shiftAmountRange | .rotationAmountRange | .divisorNotNonZero | .shiftByAmountRange
   | .loopCountRange | .rustUntypedReceiver | .wgslConstArith | .wgslRotationEmulation
-  | .wgslLoopRedeclaresCounter => true
+  | .wgslLoopRedeclaresCounter | .wgslEmptyArray | .stateArity | .stateNameCaptured => true
   | .nameNotLowerSnake | .nameOutOfScope | .rustUselessComparison | .rustKeyword
   | .rustUnusedValue | .wgslConstShift | .wgslReservedName | .wgslRedeclaration => false
 
@@ -137,6 +148,10 @@ inductive Op where
   | names
   /-- The declarations and assignments, as bindings. -/
   | bindings
+  /-- The result words of a program of several results (`Ir.ArrayProgram`). -/
+  | results
+  /-- The state array of an update in place. -/
+  | state
   deriving DecidableEq, Repr
 
 /-- A restriction that a term does not meet: the operation and the reason. -/
