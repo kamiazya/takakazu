@@ -107,7 +107,7 @@ import ComplexPairs
 #print axioms ComplexPairs.smithC_nan
 #print axioms ComplexPairs.smithD_nan
 #print axioms ComplexPairs.roundMag_units
-#print axioms ComplexPairs.absSel_units
+#print axioms ComplexPairs.absLt_units
 #print axioms ComplexPairs.selectLt_eq_absLe
 #print axioms ComplexPairs.divSmithSel_eq_divSmith32
 #print axioms ComplexPairs.smithProgram_eq_divSmith32

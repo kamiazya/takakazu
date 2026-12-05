@@ -7,8 +7,8 @@ import ComplexPairs.Defs
 and leaves the choice between them to the caller. This module generates the division with the
 choice, on the comparison of the shared IR (`Evidentc.Ir.FExpr.selectLt`, `a < b`; in
 `Evidentc.Binary32.rne`, IEEE 754 compareQuietLess): `smithD` where `|c| < |d|` and `smithC`
-otherwise (`divSmithSel`), with each magnitude written with the same comparison (`absSel`:
-`0 − x` if `x < 0`, otherwise `x`).
+otherwise (`divSmithSel`), with each magnitude written with the same comparison
+(`Evidentc.Ir.FExpr.abs`, whose value is `Evidentc.Ir.absLt`: `0 − x` if `x < 0`, otherwise `x`).
 
 `divSmithSel` is not `divSmith` of `ComplexPairs.Defs` with `absLe`: it reads `|c| < |d|`
 where `divSmith32` reads `absLe d c`, so the two choose different branches where `c` or `d` is
@@ -38,27 +38,19 @@ section Generic
 
 variable {F : Type} (ops : Binary32Ops F)
 
-/-- `|x|` written with the comparison of the interface: `0 − x` if `x < 0`, otherwise `x`
-(in `Evidentc.Binary32.rne`, a NaN and both zeros are kept as they are). -/
-def absSel (x : F) : F :=
-  if ops.lt x (ops.ofDecimal 0 0) then ops.sub (ops.ofDecimal 0 0) x else x
-
 /-- `z / w` by Smith's algorithm with the branch chosen by the comparison of the interface:
-`smithD` if `|c| < |d|` (`absSel`, `ops.lt`), otherwise `smithC`, so `smithC` also where `c`
+`smithD` if `|c| < |d|` (`absLt`, `ops.lt`), otherwise `smithC`, so `smithC` also where `c`
 or `d` is a NaN. Each component is chosen on its own, as the generated functions do. -/
 def divSmithSel (z w : F × F) : F × F :=
-  (if ops.lt (absSel ops w.1) (absSel ops w.2) then (smithD ops z w).1 else (smithC ops z w).1,
-   if ops.lt (absSel ops w.1) (absSel ops w.2) then (smithD ops z w).2 else (smithC ops z w).2)
+  (if ops.lt (absLt ops w.1) (absLt ops w.2) then (smithD ops z w).1 else (smithC ops z w).1,
+   if ops.lt (absLt ops w.1) (absLt ops w.2) then (smithD ops z w).2 else (smithC ops z w).2)
 
 end Generic
-
-/-- `|x|` in the shared IR: `selectLt x 0 (0 − x) x`. -/
-def absExpr (n : String) : FExpr := .selectLt (v n) (.lit 0 0) (.sub (.lit 0 0) (v n)) (v n)
 
 /-- The declarations of Smith's division with the choice in the IR: both magnitudes and the
 ratio and the denominator of both branches. Every one is evaluated, whichever branch is chosen. -/
 def smithDecls : List (String × FExpr) :=
-  [("ac", absExpr "c"), ("ad", absExpr "d"),
+  [("ac", FExpr.abs (v "c")), ("ad", FExpr.abs (v "d")),
    ("rc", .div (v "d") (v "c")), ("tc", .add (v "c") (.mul (v "d") (v "rc"))),
    ("rd", .div (v "c") (v "d")), ("td", .add (.mul (v "c") (v "rd")) (v "d"))]
 
