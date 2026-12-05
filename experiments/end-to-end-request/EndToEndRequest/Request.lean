@@ -234,3 +234,16 @@ theorem compile_ok {r : CompilationRequest} {p : Ir.Program}
   haveI := r.target.decPre
   simp only [compile, hg, if_true, hp]
   rw [if_pos hpre]
+
+/-- Two compiled requests of one model, for any two targets, agree on every list of arguments of
+the length of its parameters: both return the model's denotation. Agreement says nothing about
+whether the model is the intended one. -/
+theorem compile_agree {r₁ r₂ : CompilationRequest} (hm : r₁.model = r₂.model)
+    {a₁ : CompiledArtifact r₁.target} {a₂ : CompiledArtifact r₂.target}
+    (h₁ : compile r₁ = .ok a₁) (h₂ : compile r₂ = .ok a₂) (args : List (BitVec 32))
+    (hl : args.length = r₁.model.params.length) :
+    r₁.target.adapter.eval a₁.ast args = r₂.target.adapter.eval a₂.ast args := by
+  rw [((compile_sound h₁).1 args hl).1, ((compile_sound h₂).1 args (hm ▸ hl)).1, hm]
+
+
+end EndToEndRequest
