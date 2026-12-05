@@ -754,6 +754,28 @@
     "retain"
    ],
    "scope": "Demonstration that the Rust and WGSL adapters of target-capabilities emit, for the u32 programs of xoshiro128-output and tile-pattern, the ASTs and text of the existing checked lowerings, and that a WGSL backend without rotation rejects the first and accepts the second, Lean v4.19.0"
+  },
+  {
+   "unit": "batch-failures/semantics",
+   "experiment": "batch-failures",
+   "modules": [
+    "BatchFailures.Batch",
+    "BatchFailures.Scope",
+    "BatchFailures.Laws",
+    "BatchFailures.Aggregate"
+   ],
+   "theorems": [
+    "BatchFailures.observe_run",
+    "BatchFailures.run_admits",
+    "BatchFailures.stage_no_silent_drop",
+    "BatchFailures.schedule_independent",
+    "BatchFailures.failureSet_bit",
+    "BatchFailures.minSentinel_decode"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "batch observations over scalar outcomes: per-element agreement with the sequential reference, schedule independence, invalidation scope, dependent propagation without silent drops, and lawful failure aggregates, Lean v4.19.0"
   }
  ]
 }
