@@ -21,6 +21,10 @@ program is never lowered under another target's rules, and a request is never we
 
 Theorems:
 
+* `Relation.satisfies_iff_accepts`: a provided relation satisfies a required one exactly when
+  every pair of binary32 results it accepts, the required one accepts (`Relation.accepts`).
+  `Relation.exact_nan_not_boundedUlps`: `exact` accepts two equal NaNs, which no `boundedUlps`
+  accepts, so `exact` does not satisfy `boundedUlps`.
 * `legalize_ok`: acceptance implies `Program.legalFor`, that is `Program.irValid` and the
   target's legality (`Program.legalFor_rust`, `Program.legalFor_wgsl`).
 * `legalize_error_ne_nil`: a rejection carries at least one diagnostic.
@@ -59,21 +63,55 @@ inductive Level where
   | unsupported
   deriving DecidableEq, Repr
 
-/-- The relation between the target's result and the IR's. -/
+/-- The relation between the target's result and the IR's. On binary32 results, `accepts`
+gives the pairs of bit patterns each relation accepts. -/
 inductive Relation where
-  /-- The same value on every input where the prerequisites hold. -/
+  /-- The same value on every input where the prerequisites hold: the same bits. -/
   | exact
   /-- The same value, except that any NaN may stand for any NaN (floating point). -/
   | upToNaN
-  /-- Within the given number of units in the last place (floating point). -/
+  /-- Neither result is a NaN, and they are at most `n` units in the last place apart
+  (floating point; `+0` and `-0` are `0` apart). -/
   | boundedUlps (n : Nat)
   deriving DecidableEq, Repr
 
-/-- The provided relation is at least as strong as the required one. -/
+/-! The binary32 vocabulary of `Relation.accepts`: the same definitions as the comparator
+contracts of experiments/conformance-harness (`isNaN`, `key`, `ulpDist`), repeated here so that
+this experiment depends on evidentc only. -/
+namespace F32
+
+/-- The bit pattern is a binary32 NaN: exponent field all ones, nonzero trailing significand. -/
+def isNaN (w : UInt32) : Bool := (w &&& 0x7fffffff) > 0x7f800000
+
+/-- The position of a pattern on the ordered line of binary32 values (`2^31` for both zeros).
+Meaningful for patterns that are not NaNs. -/
+def key (w : UInt32) : Nat :=
+  if w >>> 31 == 1 then 2 ^ 31 - (w &&& 0x7fffffff).toNat else 2 ^ 31 + w.toNat
+
+/-- The number of steps between two patterns on that line. -/
+def ulpDist (a b : UInt32) : Nat :=
+  if key a ≤ key b then key b - key a else key a - key b
+
+/-- The largest distance between two patterns that are not NaNs (from `-∞` to `+∞`). A
+tolerance of at least this accepts every pair of non-NaN patterns. -/
+def maxUlps : Nat := 2 * 0x7f800000
+
+end F32
+
+/-- The pairs of binary32 results (expected, observed) that the relation accepts. -/
+def Relation.accepts : Relation → UInt32 → UInt32 → Bool
+  | .exact, a, b => a == b
+  | .upToNaN, a, b => if F32.isNaN a || F32.isNaN b then F32.isNaN a && F32.isNaN b else a == b
+  | .boundedUlps n, a, b => !F32.isNaN a && !F32.isNaN b && decide (F32.ulpDist a b ≤ n)
+
+/-- The provided relation is at least as strong as the required one: every pair it accepts, the
+required one accepts too (`Relation.satisfies_iff_accepts`). `exact` does not satisfy
+`boundedUlps`, which rejects a NaN that `exact` accepts; `boundedUlps n` satisfies neither
+`exact` nor `upToNaN`, which tell `+0` from `-0`. -/
 def Relation.satisfies : Relation → Relation → Bool
-  | .exact, _ => true
+  | .exact, .exact | .exact, .upToNaN => true
   | .upToNaN, .upToNaN => true
-  | .boundedUlps n, .boundedUlps m => decide (n ≤ m)
+  | .boundedUlps n, .boundedUlps m => decide (n ≤ m ∨ F32.maxUlps ≤ m)
   | _, _ => false
 
 /-- How the relation is known. -/
@@ -519,5 +557,141 @@ theorem consistent_prerequisites (b : Backend) (hb : b.declarationDiagnostics = 
     rw [if_neg hl, List.filterMap_eq_nil_iff] at this
     have hr := this i.reason (List.elem_iff.mp htab)
     simp [ht, hn] at hr
+
+/-! ## Relations as sets of accepted pairs -/
+
+namespace F32
+
+theorem toNat_mask (w : UInt32) : (w &&& 0x7fffffff).toNat = w.toNat % 2 ^ 31 := by
+  rw [UInt32.toNat_and, show (0x7fffffff : UInt32).toNat = 2 ^ 31 - 1 from rfl,
+    Nat.and_two_pow_sub_one_eq_mod]
+
+theorem isNaN_eq (w : UInt32) : isNaN w = decide (0x7f800000 < w.toNat % 2 ^ 31) := by
+  unfold isNaN
+  rw [← toNat_mask]
+  exact Bool.eq_iff_iff.mpr (by simp [UInt32.lt_iff_toNat_lt])
+
+theorem key_eq (w : UInt32) :
+    key w = if w.toNat / 2 ^ 31 = 1 then 2 ^ 31 - w.toNat % 2 ^ 31 else 2 ^ 31 + w.toNat := by
+  have : (w >>> 31 == 1) = decide (w.toNat / 2 ^ 31 = 1) := by
+    apply Bool.eq_iff_iff.mpr
+    simp only [beq_iff_eq, decide_eq_true_eq, ← UInt32.toNat_inj, UInt32.toNat_shiftRight,
+      Nat.shiftRight_eq_div_pow]
+    rfl
+  unfold key
+  rw [this, toNat_mask]
+  by_cases h : w.toNat / 2 ^ 31 = 1 <;> simp [h]
+
+theorem key_bounds {w : UInt32} (h : isNaN w = false) :
+    2 ^ 31 - 0x7f800000 ≤ key w ∧ key w ≤ 2 ^ 31 + 0x7f800000 := by
+  rw [isNaN_eq] at h
+  have h' : ¬ 0x7f800000 < w.toNat % 2 ^ 31 := by simpa using h
+  have := UInt32.toNat_lt w
+  rw [key_eq]
+  split <;> omega
+
+theorem ulpDist_le_maxUlps {a b : UInt32} (ha : isNaN a = false) (hb : isNaN b = false) :
+    ulpDist a b ≤ maxUlps := by
+  have := key_bounds ha
+  have := key_bounds hb
+  unfold ulpDist maxUlps
+  split <;> omega
+
+theorem exists_ulpDist {d : Nat} (hd : d ≤ maxUlps) :
+    ∃ a b, isNaN a = false ∧ isNaN b = false ∧ ulpDist a b = d := by
+  unfold maxUlps at hd
+  by_cases hs : d ≤ 0x7f800000
+  · refine ⟨0, UInt32.ofNat d, rfl, ?_, ?_⟩
+    · rw [isNaN_eq, UInt32.toNat_ofNat']; simp; omega
+    · unfold ulpDist
+      rw [key_eq, key_eq, UInt32.toNat_ofNat']
+      simp
+      split <;> split <;> omega
+  · refine ⟨UInt32.ofNat (2 ^ 31 + (d - 0x7f800000)), 0x7f800000, ?_, rfl, ?_⟩
+    · rw [isNaN_eq, UInt32.toNat_ofNat']; simp; omega
+    · unfold ulpDist
+      rw [key_eq, key_eq, UInt32.toNat_ofNat']
+      simp
+      split <;> split <;> omega
+
+end F32
+
+/-- **The NaN mismatch.** `exact` accepts the pair of the same NaN bits; no `boundedUlps`
+accepts it, so `exact` does not satisfy `boundedUlps`. -/
+theorem Relation.exact_nan_not_boundedUlps (n : Nat) :
+    Relation.exact.accepts 0x7fc00000 0x7fc00000 = true ∧
+      (Relation.boundedUlps n).accepts 0x7fc00000 0x7fc00000 = false := by
+  have : F32.isNaN 0x7fc00000 = true := by decide
+  simp [Relation.accepts, this]
+
+/-- `+0` and `-0` are `0` units apart, accepted by every `boundedUlps` and rejected by `exact`
+and `upToNaN`. -/
+theorem Relation.boundedUlps_signed_zeros (n : Nat) :
+    (Relation.boundedUlps n).accepts 0 0x80000000 = true ∧
+      Relation.upToNaN.accepts 0 0x80000000 = false ∧ Relation.exact.accepts 0 0x80000000 = false := by
+  have h0 : F32.isNaN 0 = false := by decide
+  have h1 : F32.isNaN 0x80000000 = false := by decide
+  have hd : F32.ulpDist 0 0x80000000 = 0 := by decide
+  refine ⟨?_, by decide, by decide⟩
+  simp [Relation.accepts, h0, h1, hd]
+
+/-- Two NaNs with different bits: accepted by `upToNaN`, rejected by `exact`. -/
+theorem Relation.upToNaN_nan_bits :
+    Relation.upToNaN.accepts 0x7fc00000 0x7fc00001 = true ∧
+      Relation.exact.accepts 0x7fc00000 0x7fc00001 = false := by decide
+
+/-- A pair that `r` accepts and `s` rejects refutes the inclusion. -/
+theorem Relation.not_included {r s : Relation} (a b : UInt32) (h₁ : r.accepts a b = true)
+    (h₂ : s.accepts a b = false) : ¬ ∀ a b, r.accepts a b = true → s.accepts a b = true :=
+  fun h => by have := h a b h₁; rw [h₂] at this; exact Bool.false_ne_true this
+
+/-- **Relation inclusion.** `satisfies r s` holds exactly when every pair that `r` accepts, `s`
+accepts. -/
+theorem Relation.satisfies_iff_accepts (r s : Relation) :
+    r.satisfies s = true ↔ ∀ a b, r.accepts a b = true → s.accepts a b = true := by
+  cases r <;> cases s
+  case exact.exact => simp [Relation.satisfies]
+  case exact.upToNaN =>
+    simp only [Relation.satisfies, true_iff]
+    intro a b h
+    simp only [Relation.accepts, beq_iff_eq] at h
+    subst h
+    cases F32.isNaN a <;> simp [Relation.accepts]
+  case exact.boundedUlps n =>
+    simp only [Relation.satisfies, Bool.false_eq_true, false_iff]
+    exact Relation.not_included _ _ (Relation.exact_nan_not_boundedUlps n).1
+      (Relation.exact_nan_not_boundedUlps n).2
+  case upToNaN.exact =>
+    simp only [Relation.satisfies, Bool.false_eq_true, false_iff]
+    exact Relation.not_included _ _ Relation.upToNaN_nan_bits.1 Relation.upToNaN_nan_bits.2
+  case upToNaN.upToNaN => simp [Relation.satisfies]
+  case upToNaN.boundedUlps n =>
+    simp only [Relation.satisfies, Bool.false_eq_true, false_iff]
+    have : F32.isNaN 0x7fc00000 = true := by decide
+    exact Relation.not_included 0x7fc00000 0x7fc00000 (by decide) (by simp [Relation.accepts, this])
+  case boundedUlps.exact n =>
+    simp only [Relation.satisfies, Bool.false_eq_true, false_iff]
+    exact Relation.not_included _ _ (Relation.boundedUlps_signed_zeros n).1
+      (Relation.boundedUlps_signed_zeros n).2.2
+  case boundedUlps.upToNaN n =>
+    simp only [Relation.satisfies, Bool.false_eq_true, false_iff]
+    exact Relation.not_included _ _ (Relation.boundedUlps_signed_zeros n).1
+      (Relation.boundedUlps_signed_zeros n).2.1
+  case boundedUlps.boundedUlps n m =>
+    simp only [Relation.satisfies, decide_eq_true_eq]
+    constructor
+    · intro h a b hab
+      simp only [Relation.accepts, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hab ⊢
+      refine ⟨hab.1, ?_⟩
+      rcases h with h | h
+      · exact Nat.le_trans hab.2 h
+      · exact Nat.le_trans (F32.ulpDist_le_maxUlps hab.1.1 hab.1.2) h
+    · intro h
+      refine Classical.byContradiction fun hn => ?_
+      have hm : m + 1 ≤ F32.maxUlps := by omega
+      obtain ⟨a, b, ha, hb, hd⟩ := F32.exists_ulpDist hm
+      refine Relation.not_included a b ?_ ?_ h
+      · simp [Relation.accepts, ha, hb, hd]; omega
+      · simp [Relation.accepts, ha, hb, hd]
 
 end TargetCapabilities
