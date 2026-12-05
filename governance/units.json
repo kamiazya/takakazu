@@ -848,6 +848,30 @@
     "evidentc-core"
    ],
    "scope": "a batch of u32 sums with two declared failures lowered to one u32 array by the indexed IR of evidentc: per-element status and value words that decode to the observation, a bit mask equal to failureSet and a sentinel that decodes to minFailingIndex, for every N, preserved by the Rust and WGSL lowerings; sequential execution only, Lean v4.19.0"
+  },
+  {
+   "unit": "exp-f32/sin-cos",
+   "experiment": "exp-f32",
+   "modules": [
+    "ExpF32.SinCos",
+    "ExpF32.SinCosBound"
+   ],
+   "theorems": [
+    "ExpF32.SinCos.sinProgram_checked",
+    "ExpF32.SinCos.cosProgram_checked",
+    "ExpF32.SinCos.sinProgram_eval",
+    "ExpF32.SinCos.cosProgram_eval",
+    "ExpF32.SinCos.sinRust_evalF32",
+    "ExpF32.SinCos.cosRust_evalF32",
+    "ExpF32.SinCos.sinWgsl_evalF32",
+    "ExpF32.SinCos.cosWgsl_evalF32",
+    "ExpF32.SinCosBound.sin_f32_error",
+    "ExpF32.SinCosBound.cos_f32_error"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "sin and cos on f32 for |x| ≤ π as programs of the shared IR (Cody-Waite reduction by π/2, Taylor polynomials, quadrant chosen with selectLt), lowered to Rust and WGSL, with a relative error bound of 4.2u proven with mathlib, Lean v4.19.0"
   }
  ]
 }

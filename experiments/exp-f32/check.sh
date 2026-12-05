@@ -19,6 +19,13 @@
 # different bits), and the emitted Rust against the proven bound on every f32 value with
 # |x| <= 87, and a control of that equality (a NaN of other bits passes; a NaN result changed to
 # +0, and a +0 result changed to a NaN, each fail with exactly one mismatch).
+# Then sin and cos (ExpF32.SinCos, their bound ExpF32.SinCosBound): their code generation,
+# rustc and naga on the emitted code, the Lean vectors against a Python implementation with
+# exact rational arithmetic and against sin x and cos x to 70 digits (and a changed vector that
+# it must reject), the emitted Rust against the Lean vectors and against the proven bound on
+# every f32 value with |x| <= pi, and the negative controls: two mutants that must leave the
+# bound, and one, without the third part of the Cody-Waite split, that must give the same bits
+# on every input of the domain (an equivalent mutant there).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
 # experiments/gpu-conformance/run-exp.sh (records/exp.json), by scripts/tested-claims.py verify
@@ -209,12 +216,97 @@ nan_control nan_to_value "$nan_line" 0 1 "$((base_nan - 1)) both NaN \\([0-9]+ o
 nan_control value_to_nan "$zero_line" 2143289344 1 "$base_nan both NaN \\([0-9]+ of them with different bits\\), 1"
 echo "a NaN of other bits passes; a NaN result changed to +0 and a +0 result changed to a NaN each fail"
 
+step "sin and cos: code generation (rust-sincos, wesl-sincos, vectors-sincos)"
+lake exe generate rust-sincos > out/sincos_f32.rs
+lake exe generate wesl-sincos > out/sincos_f32.wesl
+lake exe generate vectors-sincos > out/vectors_sincos.txt
+for f in out/sincos_f32.rs out/sincos_f32.wesl out/vectors_sincos.txt; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+# The reduction truncates t, and the quadrant is chosen by comparisons of q.
+grep -qF 'let ki: f32 = t.trunc();' out/sincos_f32.rs \
+  || { echo "out/sincos_f32.rs does not truncate t" >&2; exit 1; }
+grep -qF 'if (q) < (0.5) { s } else' out/sincos_f32.rs \
+  || { echo "out/sincos_f32.rs does not choose sin by the quadrant" >&2; exit 1; }
+# The literals of the Python implementation are those of the emitted code.
+for lit in 0.6366197723675814 4.5 1.5707963705062866 0.00000004371138828673793 \
+    0.0000000000000017151245100058819 0.16666666666666666 0.008333333333333333 \
+    0.0001984126984126984 0.0000027557319223985893 0.041666666666666664 0.001388888888888889 \
+    0.0000248015873015873 0.0000002755731922398589; do
+  grep -qF "($lit)" out/sincos_f32.rs || { echo "out/sincos_f32.rs lacks the literal $lit" >&2; exit 1; }
+  grep -qF "\"$lit\"" check_sincos.py || { echo "check_sincos.py lacks the literal $lit" >&2; exit 1; }
+done
+
+step "sin and cos: rustc and naga on the emitted code (shared checker)"
+bash "$checker" rust out out/sincos_f32.rs
+bash "$checker" wgsl out/sincos_f32.wesl
+
+step "sin and cos: Lean vectors against a Python implementation, and against sin x, cos x to 70 digits"
+python3 check_sincos.py out/vectors_sincos.txt | tee out/check_sincos.log
+python3 "$tc" grab "$rec" check_sincos.py.count out/check_sincos.log '^Lean vectors equal to .*: ([0-9]+)$'
+python3 "$tc" grab "$rec" check_sincos.py.domain out/check_sincos.log '^vectors with .* \(70 digits\): ([0-9]+), largest'
+# Teeth: the vectors with sin(1.0) (a line "1065353216 s c") moved up by one unit in the last
+# place must be rejected.
+awk '$1 == 1065353216 { $2 = $2 + 1 } { print }' out/vectors_sincos.txt > out/vectors_sincos_teeth.txt
+cmp -s out/vectors_sincos.txt out/vectors_sincos_teeth.txt \
+  && { echo "the negative control did not change the vectors" >&2; exit 1; }
+if python3 check_sincos.py out/vectors_sincos_teeth.txt > out/check_sincos_teeth.log 2>&1; then
+  echo "check_sincos.py accepted a changed result" >&2
+  exit 1
+fi
+grep -q '^mismatch: sin x=0x3f800000' out/check_sincos_teeth.log \
+  || { cat out/check_sincos_teeth.log >&2; echo "check_sincos.py failed for another reason" >&2; exit 1; }
+echo "check_sincos.py rejects a result one unit in the last place off"
+lake exe generate check sincos_ir_value=proven,sincos_bounded_error=proven,sincos_rust_ast_denotes_program=proven
+
+step "sin and cos: the emitted Rust against the Lean vectors, and the proven bound on every f32 with |x| <= pi"
+rustc --edition=2021 -Dwarnings -O sincos_cpu.rs --extern sincos_f32=out/libsincos_f32.rlib -o out/sincos_cpu
+./out/sincos_cpu vectors out/vectors_sincos.txt | tee out/sincos_cpu_vectors.log
+python3 "$tc" grab "$rec" sincos_cpu.rs.count out/sincos_cpu_vectors.log '^vectors matched by the compiled Rust sin_f32 and cos_f32: ([0-9]+)$'
+python3 "$tc" grab-all "$rec" sincos_cpu.rs.agree. out/sincos_cpu_vectors.log \
+  '^(?P<key>sin vectors|cos vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+./out/sincos_cpu bound | tee out/sincos_cpu_bound.log
+sincos_bound_re='^bound (?P<key>sin|cos): (?P<values>[0-9]+) values, (?P<outside>[0-9]+) outside 4\.2u \+ 2\^-40, largest relative error (?P<max_u>[0-9.]+) u, (?P<max_ulp>[0-9.]+) ULP$'
+python3 "$tc" grab-all "$rec" sincos_cpu.rs.bound. out/sincos_cpu_bound.log "$sincos_bound_re"
+
+step "sin and cos: negative controls, the mutants of ExpF32.SinCosMutant"
+# The quadrants exchanged, and the last coefficient of the sin polynomial dropped: each must
+# leave the proven bound on some input (sincos_cpu.rs bound exits with 1).
+for m in quadrant no-sin9; do
+  mkdir -p "out/mutant-$m"
+  lake exe generate rust-sincos-mutant "$m" > "out/mutant-$m/sincos_f32.rs"
+  bash "$checker" rust "out/mutant-$m" "out/mutant-$m/sincos_f32.rs"
+  rustc --edition=2021 -Dwarnings -O sincos_cpu.rs --extern sincos_f32="out/mutant-$m/libsincos_f32.rlib" \
+    -o "out/mutant-$m/sincos_cpu"
+  set +e
+  "./out/mutant-$m/sincos_cpu" bound > "out/mutant-$m/bound.log" 2>&1
+  rc=$?
+  set -e
+  grep '^bound ' "out/mutant-$m/bound.log"
+  [ "$rc" -eq 1 ] || { echo "the mutant $m was not caught (exit code $rc)" >&2; exit 1; }
+  python3 "$tc" grab-all "$rec" "mutant.$m." "out/mutant-$m/bound.log" "$sincos_bound_re"
+done
+# Without the third part of the Cody-Waite split: predicted to give the same bits as the
+# program on every input of the domain, an equivalent mutant there.
+mkdir -p out/mutant-no-lo
+lake exe generate rust-sincos-mutant no-lo > out/mutant-no-lo/sincos_mutant.rs
+bash "$checker" rust out/mutant-no-lo out/mutant-no-lo/sincos_mutant.rs
+rustc --edition=2021 -Dwarnings -O sincos_same.rs --extern sincos_f32=out/libsincos_f32.rlib \
+  --extern sincos_mutant=out/mutant-no-lo/libsincos_mutant.rlib -o out/sincos_same
+./out/sincos_same | tee out/mutant-no-lo/same.log
+python3 "$tc" grab-all "$rec" mutant.no-lo. out/mutant-no-lo/same.log \
+  '^(?P<key>same sin|same cos): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+
 step "tested claims: the manifest states what the checks above and the record of run-exp.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
 # Teeth: the manifest with a wrong count of the vectors that vectors_cpu.rs matched must fail.
 n=$(sed -n 's/^reference vectors matched[^:]*: \([0-9]*\) (.*/\1/p' out/vectors_cpu.log)
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_reference \
   "the $n vector inputs" "the $((n + 1)) vector inputs"
+# Teeth: the manifest with a wrong count of the inputs of [-pi, pi] measured for sin and cos.
+n=$(sed -n 's/^bound sin: \([0-9]*\) values.*/\1/p' out/sincos_cpu_bound.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json sincos_cpu_within_bound \
+  "the $n f32 values" "the $((n + 1)) f32 values"
 
 current=""
 echo "All exp-f32 checks passed."
