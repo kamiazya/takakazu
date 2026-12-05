@@ -70,4 +70,5 @@ echo "== record"
 record_platform out/wave-record.json out/wave.txt
 python3 "$tc" grab-all out/wave-record.json wave. out/wave.txt \
   '^(?P<key>wave_step [a-z]+): (?P<pairs>[0-9]+) pairs, (?P<mismatched>[0-9]+) mismatched values'
+python3 "$tc" grab-all out/wave-record.json wave.agree. out/wave.txt "^(?P<key>wave_step [a-z]+) f32 results: $agree_re"
 check_record wave out/wave-record.json

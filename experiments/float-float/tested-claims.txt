@@ -26,8 +26,10 @@ gpu_bounds_lavapipe	experiments/gpu-conformance/run-float-float.sh (run by hand,
 gpu_bounds_lavapipe	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
 gpu_bounds_lavapipe	on the {gpu.plain.vectors.inputs} vector inputs and {gpu.plain.random.inputs} pseudo-random inputs
 gpu_bounds_lavapipe	the sum failed its bound on {gpu.plain.total.add_fail} of the {gpu.plain.total.add} inputs with the hypotheses of add_error_bound, and the product on {gpu.plain.total.mul_fail} of the {gpu.plain.total.mul} inputs
-gpu_bounds_lavapipe	the GPU's low part was a zero where the CPU's was not on {gpu.plain.total.add_zero} and {gpu.plain.total.mul_zero} of them; ff_mul_hi had the bits of the CPU's on every input ({gpu.plain.total.mul_hi_words} differing words)
+gpu_bounds_lavapipe	the GPU's low part was a zero where the CPU's was not on {gpu.plain.total.add_zero} and {gpu.plain.total.mul_zero} of them; ff_mul_hi equaled the CPU's on every input under bit equality up to NaN ({gpu.plain.total.mul_hi_words} differing words
+gpu_bounds_lavapipe	{gpu.plain.agree.vectors ff_mul_hi.nan} results on the vector inputs and {gpu.plain.agree.random ff_mul_hi.nan} on the random inputs were NaN on both sides, {gpu.plain.agree.vectors ff_mul_hi.nan_differ} and {gpu.plain.agree.random ff_mul_hi.nan_differ} of them with different bits
 gpu_guard_lavapipe	recorded in experiments/gpu-conformance/records/float-float.json (run of {gpu.date})
-gpu_guard_lavapipe	had the bits of the CPU's in each output ({gpu.xor.total.add_hi_words}, {gpu.xor.total.add_lo_words}, {gpu.xor.total.mul_hi_words} and {gpu.xor.total.mul_lo_words} differing words
+gpu_guard_lavapipe	equaled the CPU's in each output under bit equality up to NaN ({gpu.xor.total.add_hi_words}, {gpu.xor.total.add_lo_words}, {gpu.xor.total.mul_hi_words} and {gpu.xor.total.mul_lo_words} differing words
+gpu_guard_lavapipe	{gpu.xor.agree.total.nan} results were NaN on both sides, {gpu.xor.agree.total.nan_differ} of them with different bits
 gpu_guard_lavapipe	met the bounds on all {gpu.xor.total.add} and {gpu.xor.total.mul} inputs ({gpu.xor.total.add_fail} and {gpu.xor.total.mul_fail} failures)
 gpu_guard_lavapipe	the sum failed on {gpu.bitcast.total.add_fail} and the product on {gpu.bitcast.total.mul_fail}, as without a guard

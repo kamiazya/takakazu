@@ -134,9 +134,11 @@ against what it observes (`tested-claims.txt`).
   and compares it with the emitted Rust (rustc 1.97.1, release profile, x86_64 Linux) on the
   20027 vector inputs and on all 2^32 bit patterns. The inputs outside
   `wgsl_f32_ast_semantics_scope` (NaN, infinite and subnormal `x`) are run but not compared; on
-  the others (4261412866 bit patterns, 19841 vector inputs) the results must have the same bits,
-  a zero of either sign accepted for a zero. 0 mismatched; every result, the excluded inputs
-  included, was bit-identical on this driver. A negative control (the upper bound of the clamp
+  the others (4261412866 bit patterns, 19841 vector inputs) the results must be equal under bit
+  equality up to NaN (`scripts/f32_results.rs`), a zero of either sign accepted for a zero.
+  0 mismatched; every result, the excluded inputs included, was equal under that equality on
+  this driver, and the 16777214 + 41 NaN results all had the bits of the CPU's NaN, so plain bit
+  equality held too. A negative control (the upper bound of the clamp
   compared as 2) differs on 22 vector inputs and 6291457 bit patterns.
 - **unknown** `gpu_values_other_platforms`: the WGSL function is not run on another driver or on
   GPU hardware.

@@ -13,14 +13,20 @@
 // Inputs outside the claim of the WGSL function (assumption wgsl_f32_ast_semantics_scope of
 // posterize-f32) are run but not compared: a NaN or an infinite x (indeterminate under WGSL's
 // Finite Math Assumption) and a subnormal x (which WGSL may flush to zero). On every other input
-// (the zeros and the normal finite values) the GPU result must have the bits of the CPU result,
-// except that a zero may have the other sign (WGSL may ignore the sign of a zero). For each set,
-// prints the number of inputs, of compared inputs, of mismatches, of bit-identical results over
-// all inputs (NaN results counted as identical when both are NaN) and of compared results that
-// differ only in the sign of a zero. Exit code 0 if no compared input mismatched, 1 if one did, 2
-// on a usage or setup error.
+// (the zeros and the normal finite values) the GPU result must equal the CPU result under the
+// equality of scripts/f32_results.rs (the same bits on results that are not NaN, the sign of zero
+// included; a NaN for a NaN whatever its bits), except that a zero may have the other sign (WGSL
+// may ignore the sign of a zero). For each set, prints the number of inputs, of compared inputs,
+// of mismatches, of results equal under that equality over all inputs and of compared results
+// that differ only in the sign of a zero, then the counts of that equality over all inputs of the
+// set, the ones outside the claim included (`SET f32 results: C results compared, N both NaN (D
+// of them with different bits), M mismatched`). Exit code 0 if no compared input mismatched, 1
+// if one did, 2 on a usage or setup error.
 #[path = "../../../posterize-f32/out/posterize_f32.rs"]
 mod posterize_f32;
+#[path = "../../../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::{same, Agreement};
 
 use std::process::exit;
 
@@ -119,6 +125,7 @@ struct Tally {
     mismatched: u64,
     identical: u64,
     zero_sign: u64,
+    agree: Agreement,
 }
 
 /// Compares the GPU and the CPU on `input` (one word per input).
@@ -130,10 +137,10 @@ fn compare(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::ComputeP
         let cw = c.to_bits();
         let g = f32::from_bits(gw);
         t.items += 1;
-        t.identical += u64::from(gw == cw || (g.is_nan() && c.is_nan()));
+        t.identical += u64::from(t.agree.compare(gw, cw));
         if compared(x) {
             t.compared += 1;
-            if gw != cw {
+            if !same(gw, cw) {
                 if g == 0.0 && c == 0.0 {
                     t.zero_sign += 1;
                 } else {
@@ -152,9 +159,13 @@ fn report(name: &str, t: &Tally) {
         "{name}: {} inputs, {} compared, {} mismatched, {} bit-identical, {} differ only in the sign of zero",
         t.items, t.compared, t.mismatched, t.identical, t.zero_sign
     );
+    println!("{}", t.agree.line(&format!("{name} f32 results")));
 }
 
 fn main() {
+    if let Err(e) = f32_results::self_test() {
+        fail(format!("scripts/f32_results.rs: {e}"));
+    }
     let args: Vec<String> = std::env::args().collect();
     let vectors_only = match args.len() {
         3 => false,

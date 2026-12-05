@@ -61,9 +61,16 @@ either order. Its claim says which equality it used, and how many results were N
 of those differed in bits; where none did, it may say that plain bit equality held on its inputs.
 For the Rust programs of the tests, the equality is defined in `scripts/f32_results.rs`. The
 comparisons of the CPU programs (`vectors_cpu.rs`) of posterize-f32, two-sum, vector-length,
-exp-f32, float-float, forward-dual, complex-pairs and exact-sum use it; the GPU programs, and
-the CPU programs that compare `f32` among other formats (binary-format, which also compares f16
-and f64), still define their own and move to it later (#358).
+exp-f32, float-float, forward-dual, complex-pairs and exact-sum use it, and so do the programs
+of `experiments/gpu-conformance` that compare `f32` results of a WGSL function on the GPU with
+the Rust function (posterize, exp, length, rayleigh, two_sum, float_float, scalar_params, wave
+and storage). Where WGSL leaves more open than a NaN's bits (the sign of a zero, values outside
+the domain, the accuracy of a built-in), those programs accept that on top of this equality and
+count it apart. Three comparisons do not use it: the GPU programs exact_sum and conversions,
+whose `f32` words are assembled from integer operations or are conversions whose open cases they
+classify themselves, and binary-format's `vectors_cpu.rs`, whose vectors write any NaN as `nan`
+without bits, so its comparison of the text is the same equality but cannot count NaN bits.
+The GPU program fixed_point compares `u32` words only and has no `f32` result to compare.
 `Binary32.rne` keeps returning the one NaN `0x7FC00000`; the model does not change.
 
 ## Exactness

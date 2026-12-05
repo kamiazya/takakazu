@@ -59,4 +59,5 @@ echo "== record"
 record_platform out/exp-record.json out/exp.txt
 python3 "$tc" grab-all out/exp-record.json "" out/exp.txt \
   '^(?P<key>vectors|random): (?P<items>[0-9]+) inputs, (?P<domain>[0-9]+) in the domain, (?P<outside>[0-9]+) outside 17u, (?P<identical>[0-9]+) bit-identical, .* = (?P<max_u>[0-9.]+) u$'
+python3 "$tc" grab-all out/exp-record.json "agree." out/exp.txt "^(?P<key>vectors|random) f32 results: $agree_re"
 check_record exp out/exp-record.json

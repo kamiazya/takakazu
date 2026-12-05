@@ -16,7 +16,9 @@ gpu_values	recorded in experiments/gpu-conformance/records/scalar-params.json (r
 gpu_values	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
 gpu_values	{gpu.scalar-params.total.mismatched} mismatched values on the {gpu.scalar-params.total.compared} such pairs
 gpu_values	the other {gpu.scalar-params.total.other} pairs
-gpu_values	all {gpu.scalar-params.total.identical_other} gave bit-identical results
+gpu_values	all {gpu.scalar-params.total.identical_other} gave equal results under that equality
+gpu_values	the GPU result equals the CPU result under bit equality up to NaN
+gpu_values	Of the {gpu.scalar-params.agree.total.compared} values of all pairs, {gpu.scalar-params.agree.total.nan} were NaN on both sides, {gpu.scalar-params.agree.total.nan_differ} of them with different bits
 gpu_values	swap differs on {gpu.mutant.swap.total.mismatched} and as_element on {gpu.mutant.as_element.total.mismatched} compared values
 u32_parameter_compiled	with rustc {rustc} on {host}
 u32_parameter_compiled	on {check_gather.py.count} vectors ({check_gather.py.ks} values of k

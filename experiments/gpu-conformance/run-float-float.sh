@@ -126,5 +126,7 @@ for variant in plain bitcast xor const mutant; do
     '^(?P<key>vectors|random) bounds on the GPU: add (?P<add_fail>[0-9]+) of (?P<add>[0-9]+) inputs fail, mul (?P<mul_fail>[0-9]+) of (?P<mul>[0-9]+) inputs fail$'
   python3 "$tc" grab-all out/float-float-record.json "$variant." "out/float-float-$variant.txt" \
     '^(?P<key>vectors|random): of the inputs with the hypotheses, a GPU zero where the CPU'"'"'s low part is nonzero: add (?P<add_zero>[0-9]+), mul (?P<mul_zero>[0-9]+)$'
+  python3 "$tc" grab-all out/float-float-record.json "$variant.agree." "out/float-float-$variant.txt" \
+    "^(?P<key>(vectors|random) ff_(add|mul)_(hi|lo)): $agree_re"
 done
 check_record float-float out/float-float-record.json

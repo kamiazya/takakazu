@@ -9,6 +9,7 @@ rust_error_within_bound	the largest observed relative error was {edge.max_rel_ov
 cpu_gpu_agreement	experiments/gpu-conformance/run-rayleigh.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/rayleigh.json (run of {gpu.date})
 cpu_gpu_agreement	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host};
 cpu_gpu_agreement	on every f32 input from 1 to 10^6 ({gpu.rayleigh.inputs} inputs) the GPU result is finite and within it; all {gpu.rayleigh.identical} results were bit-identical
+cpu_gpu_agreement	compared under bit equality up to NaN, scripts/f32_results.rs, and {gpu.agree.total.nan} results were NaN, so this is plain bit equality
 finite_on_visible_band	gives finite values at the {visible.finite} sampled visible wavelengths
 powi_reference_bits_release	rustc {rustc} on {host}
 powi_reference_bits_release	differ at {release.constants.differ} of the {release.constants.count} wavelengths

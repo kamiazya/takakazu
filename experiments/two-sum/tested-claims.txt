@@ -22,6 +22,9 @@ gpu_sum_relation_lavapipe	two_sum_err failed on {gpu.total.two_fail} of the {gpu
 gpu_sum_relation_lavapipe	of those pairs, two_sum_err returned a zero where the CPU's error term was nonzero on {gpu.total.two_zero}, and fast_two_sum_err on {gpu.total.fast_zero}
 gpu_sum_relation_lavapipe	the GPU's a + b and a * b had the bits of the CPU's on every pair ({gpu.total.sum_words} differing words)
 gpu_sum_relation_lavapipe	({gpu.total.prod_words} differing words)
+gpu_sum_relation_lavapipe	compared under bit equality up to NaN
+gpu_sum_relation_lavapipe	the sums that were NaN on both sides ({gpu.agree.vectors sum.nan} on the vector pairs and {gpu.agree.random sum.nan} on the random pairs, {gpu.agree.vectors sum.nan_differ} and {gpu.agree.random sum.nan_differ} of them with different bits) and the products ({gpu.agree.vectors product.nan} and {gpu.agree.random product.nan}, {gpu.agree.vectors product.nan_differ} and {gpu.agree.random product.nan_differ} with different bits)
 gpu_dekker_lavapipe	recorded in experiments/gpu-conformance/records/two-sum.json (run of {gpu.date})
-gpu_dekker_lavapipe	had the bits of the CPU's on all {gpu.total.pairs} pairs ({gpu.total.dekker_words} differing words)
+gpu_dekker_lavapipe	equaled the CPU's on all {gpu.total.pairs} pairs under bit equality up to NaN
+gpu_dekker_lavapipe	{gpu.total.dekker_words} differing words): {gpu.agree.vectors dekker_two_prod_err.nan} results on the vector pairs and {gpu.agree.random dekker_two_prod_err.nan} on the random pairs were NaN on both sides, {gpu.agree.vectors dekker_two_prod_err.nan_differ} and {gpu.agree.random dekker_two_prod_err.nan_differ} of them with different bits
 gpu_dekker_lavapipe	on the {gpu.total.dekker} pairs in the domain of dekker_two_prod_tested ({gpu.total.dekker_fail} failures)
