@@ -116,8 +116,36 @@ split into two packages). In addition:
   read under the WGSL policy is shown to fail the phase-1 declaration itself, as section 5
   states; `getNoCheck_phase1` checks it against `Kernels.getDecl`.
 
+- **Controls that the analyses accept.** Three more controls do not have the form "rejected
+  by the analyses" that the `controls` claim describes for the others. The clamp without its
+  guard is accepted (`clampNoGuard_accepts`), as the pre-registration designed it; it fails the
+  phase-1 check (`clampNoGuard_phase1`). The bounded loop's program is accepted; the control is
+  its run with fuel below the bound, which stops on fuel (`sum_fuel`). The endless loop is safe
+  (`spin_safeUnder`, `spin_safe`) and is rejected only by the bound analysis (`spin_rejected`).
+
 ## Running
 
 ```sh
 bash experiments/failure-execution-kernels/check.sh
 ```
+
+## Retained record
+
+- **Question:** for the language of failure-execution, are the guarded kernels certified end to
+  end against the phase-1 declarations, do the pre-registered controls fail as intended, and do
+  safety, termination and correctness separate (H3's separation, H5, H6)?
+- **What was tried:** three kernels proven `Realizes` against the imported
+  `FailureOutcomes.Examples` declarations of division, clamp and addition; an indexed read
+  against a package-local `getDecl`; 37 control theorems; the expression fragment related to
+  evidentc's IR and its Rust and WGSL ASTs.
+- **Results:** proven `h3_separation`, `h5_certified`, `h5_indexed` (deviation: local
+  declaration), `h5_accepted`, `h6_targets`, `h6_lazy_if_not_reached`, `controls`; tested
+  `axiom_reports`; assumed `target_policies`, `host`; unknown `emitted_code`,
+  `analysis_complete`. Criterion 3 is unmet for the refined division and for the counter wrap.
+  Nothing is refuted.
+- **Why it stays:** it is evidence about a research language and its controls. Nothing here is
+  emitted code or a reusable library, and the H6 relation stops where the ASTs stop (lazy `if`,
+  the checked `+`, arrays, statements).
+- **What would change that:** a lazy `if` in evidentc's Rust AST, lowerings for statements and
+  arrays, or a decision to emit code from this language. Any of these would make the kernels
+  candidates for a model-kernel placement.
