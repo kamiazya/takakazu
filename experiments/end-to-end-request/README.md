@@ -48,18 +48,95 @@ by 0) is refused for Rust as well.
 
 `lake exe report spec SUITE` prints the test specification of `conformance-harness` for the
 requests of one model and target, with the requests' guarantees as the contracts, and
-`lake exe report source SUITE` the text of the artifacts that `compile` returns. `check.sh`
-compiles that text with rustc and runs it with the shared runner of `conformance-harness`
-(`runner/harness.rs`, included unchanged by `runner/rust_xoshiro128_output.rs`) on the vectors
-of the model's own experiment, after that experiment's independent oracle accepted them, and
-checks the record of the run with `verify_record.py` of `conformance-harness`.
+`lake exe report source SUITE` the text of the artifacts that `compile` returns. For each model,
+`check.sh`:
 
-## Claims
+- builds the vectors of the model's own experiment and runs that experiment's independent
+  oracle (`check_vectors.py`) on them first;
+- compiles the Rust text with rustc and runs it with the shared runner of `conformance-harness`
+  (`runner/harness.rs`, included unchanged by `runner/rust_xoshiro128_output.rs` and
+  `runner/rust_swar_byte_eq.rs`), and checks the record of the run with `verify_record.py` of
+  `conformance-harness`;
+- validates the WGSL text with naga (`scripts/check-generated.sh wgsl`);
+- evaluates the WGSL ASTs in Lean on the same vectors (`lake exe report lean-run`), decides
+  each case with `ConformanceHarness.classify` and the run with `ConformanceHarness.verdict`, and
+  compares the observations with those of the Rust run with the runner's `agree`. This is the
+  Lean semantics of the AST, not an execution on a GPU.
 
-`lake exe report manifest` prints the manifest, with each claim's status: proven (the theorems,
-listed in `Axioms.lean`, which `check.sh` checks), tested (verified by `scripts/tested-claims.py`
-against what `check.sh` observed), assumed (the Rust AST's semantics and printer agree with
-rustc), and unknown.
+## Negative controls
+
+| Control | Result | Where |
+| --- | --- | --- |
+| A guarantee beyond the adapter: `ulps:0` for Rust, `declared-failure` for WGSL | `Unsupported.guarantee` with the required contract and `exact-bits`; `nan-equal`, which exact bits imply, compiles | `Negative.ulps_refused`, `Negative.declaredFailure_refused`, `Negative.nanEqual_accepted` |
+| A model outside the fragment: a conditional | refused by `model_frontend`, so no model and no request | `#guard_msgs` |
+| A model the translation refuses: a `let` that binds a parameter's name again | `Unsupported.frontend` with the frontend's diagnostic | `Negative.shadow_refused` |
+| A program the route's precondition refuses: a shift by a `BitVec 32` amount; a rotation by 0 | `Unsupported.precondition` with the IR check's diagnostic and the adapter's own issues (`shiftByAmountRange` for both targets; none for Rust and `wgslRotationEmulation` for WGSL for the rotation) | `Negative.shiftBy_refused`, `Negative.rotlZero_refused`, `Negative.rotlZero_wgsl_illegal` |
+| A pass whose postcondition does not fit the adapter: the identity of `transform-composition` before the WGSL adapter | the target does not elaborate with the identity as its bridge, and no bridge exists; `check.sh` requires a copy with the rewrite and `legalFor_of_checked` in its place to fail the `#guard_msgs` | `#guard_msgs`, `Negative.idPass_no_bridge` |
+| A mutant that Rust and WGSL agree on: xoshiro128++ with a rotation by 8 | compiles for both targets, whose ASTs agree on every input (theorem) and on every case of the runs; the verdict against the model's vectors is `fail` for the Rust run and for the WGSL ASTs | `plusPlusMutant_agree`, `plusPlusMutant_ne`, claim `mutant_control` |
+| A wrong tested value | the manifest with one count changed fails verification | `tested-claims.py teeth` |
+
+## Reuse, counted
+
+`count.py` counts the declarations listed in `reuse.txt`, by group: before (what each model's
+experiment writes to reach Rust and WGSL: its IR programs, their checks, the proofs that they
+return the reference, the lowered ASTs and the lowering theorems), after (the definitions that
+`model-frontend-models` reads with the frontend, its theorems that the requests cite, and the
+requests, instance theorems and suites here), and per target (its `Target` value). `check.sh`
+also counts the lines of the Rust runner adapters. The values are in the claim `reuse_counts`,
+verified against the run. They are a proxy for the work of writing these declarations, not a
+measurement of that work: a line of a request and a line of a lowering proof are not the same
+effort, and what is listed is a choice that `reuse.txt` makes readable. For the SWAR comparison
+the before proves the byte mask, the after the SWAR definition, whose byte mask is the existing
+theorem `ModelFrontendModels.byteEq_spec`, not counted.
+
+## Limits
+
+- `OpenAdapter` has no field for the guarantee an adapter provides: its obligation `sound` is
+  equality, so every target here provides `exact-bits` (`adapterGuarantee`), and an adapter that
+  provides less (equality up to NaN, a tolerance) cannot be stated without changing
+  `target-capabilities`.
+- The names of the contracts are defined in `Main.lean` of `conformance-harness`, an executable
+  root that cannot be imported, so `Main.lean` here repeats them (`contractName`, and the names
+  of outcomes and verdicts for `lean-run`).
+- Two vocabularies of guarantees disagree: `Relation.satisfies` of `target-capabilities` lets
+  `exact` satisfy every bounded tolerance in ulps, while `Contract.ulps` of `conformance-harness`
+  rejects NaN words that exact bits accept. `implies` here follows the contracts.
+- The route requires the IR check, which is stronger than Rust's own legality: a rotation by 0,
+  which the Rust adapter would emit, is refused for Rust.
+- The package holds the requests of two models besides the request itself, so the unit depends
+  on the model experiments `xoshiro128-output` and `swar-byte-eq`; whether it is independent of
+  one model, as `common.generality` asks of `test-infrastructure`, is in doubt.
+- The WGSL artifacts are validated by naga and evaluated in Lean, not run on a GPU.
+
+## Deviations from the pre-registration
+
+- H4 allowed one instance theorem to cite `ModelFrontendModels.byteEq_spec`, which trusts
+  `Lean.ofReduceBool`. None does: the SWAR instances are stated against the SWAR definition, so
+  no theorem here is named with `--native`.
+- H5 says that the WGSL text's validation by naga is recorded as a line of the record. The record
+  holds the naga version that validated it (`naga-cli`); the validation itself is a step of
+  `check.sh` that fails when naga rejects the text.
+
+## Retain record
+
+- **Question.** Can a strict compilation request over the model frontend, the pass contract, the
+  open target adapters and the comparator contracts be stated so that a compiled artifact comes
+  with an end-to-end theorem composed from the existing theorems, with no proof per model, and a
+  request that a layer cannot meet is refused rather than weakened?
+- **What was tried.** `CompilationRequest` and `compile`, with the Rust and WGSL targets after the
+  rewrite pass, on the xoshiro128 output functions and the SWAR byte comparison, executed through
+  the runner of `conformance-harness`, with the negative controls above.
+- **Result, with the statuses of its claims** (`lake exe report manifest`): proven, the request's
+  soundness and refusals (`strict_compilation`, `strict_refusal`), the six instances by
+  composition (`instances_by_composition`) and the negative controls that are theorems
+  (`negative_controls`); tested, the elaboration controls, the runs (`execution`,
+  `mutant_control`) and the counts (`reuse_counts`); assumed, that the Rust and WGSL AST
+  semantics and printers agree with rustc and WGSL; unknown, the items of `not_shown`.
+- **Why it stays.** It composes four experiments that are not yet placed, and it holds model
+  instances; the request type itself would move with the layers it composes, not on its own.
+- **What would change that.** Placing the frontend, the pass contract and the open adapters in
+  a shared core would let the request (without its instances) be assessed for that core, and
+  the instances would move to their model kernels.
 
 ## Running
 
@@ -67,6 +144,6 @@ rustc), and unknown.
 bash experiments/end-to-end-request/check.sh
 ```
 
-It needs Lean (through elan), Python 3 and rustc at the version CI pins
-(`RUSTUP_TOOLCHAIN=1.97.1`). It builds the generator of `experiments/xoshiro128-output` for its
-vectors.
+It needs Lean (through elan), Python 3, rustc and naga-cli at the versions CI pins
+(`RUSTUP_TOOLCHAIN=1.97.1`, naga-cli 30.0.2). It builds the generators of
+`experiments/xoshiro128-output` and `experiments/swar-byte-eq` for their vectors.
