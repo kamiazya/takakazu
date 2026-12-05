@@ -1,0 +1,179 @@
+import ModelFrontend.Reify
+import ModelFrontend.Translate
+
+/-!
+# Negative controls
+
+1. **Wrong variable binding.** (a) `shadow` binds `x` again in a `let`; Lean reads it, and the
+   model keeps both names, but the translation refuses it (`shadow_rejected`) instead of
+   renaming. `scopeOuter`, written in the term language, reads the parameter `x` under a `let`
+   named `x`; the program a translation without that refusal would give (`scopeOuterNaive`)
+   reads the `let` instead, and returns another value (`scopeOuterNaive_refuted`). (b) The
+   program of `sub2` with its parameters exchanged is not the generated one
+   (`sub2_program`), and returns another value (`sub2Swapped_refuted`).
+2. **Scope and type mismatch.** (a) A variable outside its scope does not elaborate (the first
+   `#guard_msgs`). (b) A parameter of type `Bool` is refused with its name (`typed`). (c) A
+   `let` of type `Nat` is refused (`natLet`).
+3. **Silently narrowed domain.** `shiftBy` shifts by a `BitVec 32` amount that the IR check
+   cannot bound. It is translated as written, and the checked translation refuses it with the
+   check's message (`shiftBy_refused`). The masked shift `masked`, which the check accepts
+   (`masked_accepted`), returns another value on an amount of `32` (`masked_refuted`), so
+   inserting the mask would narrow the domain of the model.
+4. **Unsupported Lean terms.** A conditional (`cond`), a call of another function
+   (`callsRotl`), a `let` inside an expression (`innerLet`) and a definition not written with
+   its parameters (`pointFree`) are each refused with an error that names the term.
+-/
+
+namespace ModelFrontend.Negative
+
+open Evidentc
+
+/-! ## 1. Wrong variable binding -/
+
+/-- Binds `x` again. -/
+def shadow (x : BitVec 32) : BitVec 32 :=
+  let x := x + 1
+  x * x
+
+model_frontend shadowModel from shadow
+
+/-- The translation refuses the name bound twice. -/
+theorem shadow_rejected : shadowModel.toProgram = .error (boundTwiceMessage "x") := rfl
+
+/-- Reads the parameter `x` (index `1`) under a `let` named `x` (index `0`). -/
+def scopeOuter : Model :=
+  { params := ["x"], body := .let_ "x" (.add (.var 0) (.lit 1)) (.ret (.var 1)) }
+
+theorem scopeOuter_rejected : scopeOuter.toProgram = .error (boundTwiceMessage "x") := rfl
+
+/-- What a translation without the refusal would give for `scopeOuter`. -/
+def scopeOuterNaive : Ir.Program :=
+  { params := ["x"], body := [.decl "x" (.add (.var "x") (.lit 1))], result := .var "x" }
+
+/-- It reads the `let`, not the parameter: on `0` it returns `1`, the model `0`. -/
+theorem scopeOuterNaive_refuted : scopeOuterNaive.eval [0] ≠ some (scopeOuter.denote [0]) := by
+  decide
+
+def sub2 (a b : BitVec 32) : BitVec 32 := a - b
+
+model_frontend sub2Model from sub2
+
+theorem sub2_program :
+    sub2Model.toProgram = .ok { params := ["a", "b"], body := [], result := .sub (.var "a") (.var "b") } :=
+  rfl
+
+/-- The program of `sub2` with its parameters exchanged. -/
+def sub2Swapped : Ir.Program :=
+  { params := ["b", "a"], body := [], result := .sub (.var "a") (.var "b") }
+
+theorem sub2Swapped_refuted : sub2Swapped.eval [1, 0] ≠ some (sub2 1 0) := by decide
+
+/-! ## 2. Scope and type mismatch -/
+
+/--
+error: could not synthesize default value for parameter 'h' using tactics
+---
+error: tactic 'decide' proved that the proposition
+  1 < 1
+is false
+-/
+#guard_msgs in
+example : Exp 1 := .var 1
+
+def typed (x : BitVec 32) (b : Bool) : BitVec 32 := if b then x else 0
+
+/--
+error: model_frontend: the parameter b of ModelFrontend.Negative.typed has type
+  Bool
+the fragment accepts parameters of type BitVec 32 only
+-/
+#guard_msgs in
+model_frontend typedModel from typed
+
+def natLet (x : BitVec 32) : BitVec 32 :=
+  let k : Nat := 3
+  x <<< k
+
+/--
+error: model_frontend: in ModelFrontend.Negative.natLet, the let k has type
+  Nat
+the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
+-/
+#guard_msgs in
+model_frontend natLetModel from natLet
+
+/-! ## 3. Silently narrowed domain -/
+
+def shiftBy (x y : BitVec 32) : BitVec 32 := x <<< y
+
+model_frontend shiftByModel from shiftBy
+
+theorem shiftBy_program :
+    shiftByModel.toProgram =
+      .ok { params := ["x", "y"], body := [], result := .shlBy (.var "x") (.var "y") } :=
+  rfl
+
+/-- The checked translation refuses the shift with the check's message. -/
+theorem shiftBy_refused : shiftByModel.toChecked = .error Ir.Program.uncheckedMessage :=
+  Model.toChecked_of_not_checked shiftBy_program (by decide)
+
+def masked (x y : BitVec 32) : BitVec 32 := x <<< (y &&& 31)
+
+model_frontend maskedModel from masked
+
+/-- The masked shift as the IR writes it. -/
+def maskedProgram : Ir.Program :=
+  { params := ["x", "y"], body := [], result := .shlBy (.var "x") (.and (.var "y") (.lit 31)) }
+
+theorem masked_accepted : maskedModel.toChecked = .ok maskedProgram := rfl
+
+/-- The mask changes the value: `1 <<< 32` is `0`, `1 <<< (32 &&& 31)` is `1`. -/
+theorem masked_refuted : masked 1 32 ≠ shiftBy 1 32 := by decide
+
+/-! ## 4. Unsupported Lean terms -/
+
+def cond (x : BitVec 32) : BitVec 32 := if x < 5 then x else 0
+
+/--
+error: model_frontend: in ModelFrontend.Negative.cond, unsupported term
+  if x < 5 then x else 0
+the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
+-/
+#guard_msgs in
+model_frontend condModel from cond
+
+/-- `rotl(x, k)` as in reference C code. -/
+def rotl (x : BitVec 32) (k : Nat) : BitVec 32 := (x <<< k) ||| (x >>> (32 - k))
+
+def callsRotl (x : BitVec 32) : BitVec 32 := rotl x 7
+
+/--
+error: model_frontend: in ModelFrontend.Negative.callsRotl, unsupported term
+  rotl x 7
+the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
+-/
+#guard_msgs in
+model_frontend callsRotlModel from callsRotl
+
+def innerLet (x : BitVec 32) : BitVec 32 := (let y := x + 1; y) * 2
+
+/--
+error: model_frontend: in ModelFrontend.Negative.innerLet, a let inside an expression
+  let y := x + 1;
+  y
+is not supported; bind it before the result
+-/
+#guard_msgs in
+model_frontend innerLetModel from innerLet
+
+def pointFree : BitVec 32 → BitVec 32 := BitVec.not
+
+/--
+error: model_frontend: the value of ModelFrontend.Negative.pointFree is not written with its parameters, or its result
+  BitVec 32 → BitVec 32
+is not BitVec 32
+-/
+#guard_msgs in
+model_frontend pointFreeModel from pointFree
+
+end ModelFrontend.Negative
