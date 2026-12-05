@@ -74,7 +74,7 @@ Outside `|x| ≤ 87` the function is not claimed to compute `e^x`, and Rust and 
 
 ## The natural logarithm
 
-`ExpF32.Log.program` computes `ln x` with the IR's `+`, `-`, `*`, `/`, decimal literals and `selectLt` only, as [docs/transcendentals.md](../../docs/transcendentals.md) decides for `log`. It was pre-registered in [PREREGISTRATION.md](PREREGISTRATION.md) before it was written.
+`ExpF32.Log.program` computes `ln x` with the IR's `+`, `-`, `*`, `/`, decimal literals and `selectLt` only, as [docs/transcendentals.md](../../docs/transcendentals.md) decides for `log`. It was pre-registered in [PREREGISTRATION.md](PREREGISTRATION.md) before the Lean program, the proof and the checks were written, but after a Rust prototype had been measured; the pre-registration and the implementation were committed together, so the order is stated, not shown by git.
 
 - **Exponent.** The IR has no bit cast from `f32` to `u32`, so the exponent is found by comparisons: an input below `1` is scaled by `2^64·2^63`; seven levels `y < 2^j ? (y, e) : (y / 2^j, e + j)`, `j = 64, …, 1`, bring `y` into `[1, 2)`; a comparison with `1.41421356` (the binary32 value just below `√2`) gives `m` in `[√2/2, √2)` and `k = e - 128`. Each scaling and each sum of the exponent is exact.
 - **Series.** `f = m - 1` (exact), `s = f / (f + 2)`, `z = s·s`, `p = z·(1/3 + z·(1/5 + z·(1/7 + z/9)))`, `l = 2s + 2s·p`: the series of `2·atanh(s)` up to `s^9`.
@@ -91,12 +91,12 @@ Files: `ExpF32/Log.lean` (the program and its value, Lean core and evidentc only
 | The compiled Rust has the bits of the Lean vectors (NaN compared as NaN), and is within the bound on all 2130706432 positive normal values | tested | `log_cpu.rs` (reference `f64::ln`) |
 | WGSL computes the program's value | unknown | WGSL's division is within 2.5 ULP only, so the scalings by `2^j` need not be exact; no GPU tolerance is derived |
 
-**Outside the domain** the program has a value, which is not `ln x`: at `+0`, `-0` and the smallest subnormal `2^-149` the finite `-91.6` (not `-∞`, and not `ln 2^-149 = -103.3`), at `-1` the finite `-84.46`, at `+∞` and at a NaN a NaN (the `#guard` tests of `ExpF32/Log.lean`). A subnormal input is scaled by `2^127` but not normalised, so its result is not `ln x` either. A caller that needs `-∞`, a NaN for a negative input, or subnormal inputs handles them before the call.
+**Outside the domain** the program has a value, which is not `ln x`: at `+0`, `-0` and the smallest subnormal `2^-149` the finite `-91.6` (not `-∞`, and not `ln 2^-149 = -103.3`), at `-1` the finite `-84.46` (in the vectors, the 1013 negative inputs at or below `-2` give a NaN and the other 967 negative inputs a finite value that is not `ln x`), at `+∞` and at a NaN a NaN (the `#guard` tests of `ExpF32/Log.lean`). A subnormal input is scaled by `2^127` but not normalised, so its result is not `ln x` either. A caller that needs `-∞`, a NaN for a negative input, or subnormal inputs handles them before the call.
 
 **Against the pre-registration.**
 
 - H1 (bound, proven): met with `c = 5.5`. The terms of the proof sum to about `5.26·u` (the series part `3.25·u`, as `lm_err` states, the two sums of the reconstruction about `2·u`); `5.26` is an estimate from the proof, not a theorem.
-- H2 (measured error at most `3·u`): not refuted. On every positive normal value the largest relative error against `f64::ln` was `2.9476·u` (at `x = 0x3F8102A3`), 0 values outside the bound (x86_64 Linux, Rust 1.97.1, this run).
+- H2 (measured error at most `3·u`): not refuted. This is a reproduction of the prototype's measurement (`2.95·u`, stated in the pre-registration), not a prediction made without it. On every positive normal value the largest relative error against `f64::ln` was `2.9476·u` (at `x = 0x3F8102A3`), 0 values outside the bound (x86_64 Linux, Rust 1.97.1, this run).
 - H3 (lowering): met. rustc and naga accept the emitted code; the 8028 Lean vectors equal the Python implementation and the compiled Rust (1032 results NaN on both sides, 1031 of them with other bits than the model's NaN).
 - H4 (outside the domain): the program has a value on every bit pattern (`ExpF32.Log.program_evalWith` gives `some`); the values are recorded above.
 - Negative controls: each of the three mutants of the emitted Rust leaves the bound (the coefficient `1/5` as `1/4`: 183144509 values outside; the increment of `e` at `j = 1` as `2`: 1065353216; `ln2Lo` as `0`: 2122317824), and the Python check rejects a vector moved by one unit in the last place.

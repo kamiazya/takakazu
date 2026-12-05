@@ -715,7 +715,6 @@ theorem s_err (m : BitVec 32) (hA : 11863283 / 2 ^ 24 ≤ toReal m) (hB : toReal
     · rw [le_div_iff₀ hF2]; linarith
     · rw [div_le_iff₀ hF2]; linarith
 
-set_option maxHeartbeats 1000000 in
 /-- **The polynomial**: for a finite `s` within `2.000001·u·|σ|` of `σ`, with
 `2^-26 ≤ |σ| ≤ 0.17158`, `p` in `z = s·s` is finite and within `1.55·10^-7·σ²` of
 `σ²·Q(σ²)`, `Q(t) = 1/3 + t/5 + t²/7 + t³/9`. -/
