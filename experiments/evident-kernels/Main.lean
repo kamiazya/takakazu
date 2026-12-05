@@ -119,31 +119,7 @@ def weslClaims (p : ModPath) : List Evidentc.Claim := [
     s!"experiments/evident-kernels/check.sh: link-check links the entry `generate entry {p.text}`, which imports every public function of this module from evident_kernels::shaders::PACKAGE, with the wesl crate 0.6.0 (default CompileOptions), and requires as many package functions in the result as Evidentc.Wesl.Package.link keeps; naga --input-kind wgsl (naga-cli 30.0.2) validates the linked WGSL",
     "importing all public functions of this module into one entry links with wesl 0.6.0 and the linked WGSL validates with the naga version used. Says nothing about other entries, other WESL linkers or versions, or the values computed on a GPU"⟩]
 
-open Evidentc.Report (Target Layer ManifestClaim)
-
-/-- The target and the layer of each claim id of the manifests (`Evidentc.Report`). A
-claim is in the layer of the last step of the pipeline that its scope or evidence covers;
-an assumption that the semantics of a target AST agrees with the language is in the layer
-`execution`. A claim id that is not listed here is refused by `manifest`. -/
-def classify : String → Option (Target × Layer)
-  | "step_injective" | "zero_fixed" | "nonzero_preserved" | "contract_output_nonzero"
-  | "reference_vectors" | "reference_check_value" | "reference_matches_python"
-  | "reference_matches_crc_hqx" | "mutants_change_only_model_layer"
-  | "accepted_values_uniform" => some (.shared, .model)
-  | "ir_lowering_exact" | "program_matches_reference" => some (.shared, .lowering)
-  | "rust_lowering_exact" | "rust_ast_denotes_model" => some (.rust, .lowering)
-  | "wgsl_lowering_exact" | "wgsl_ast_denotes_model" => some (.wesl, .lowering)
-  | "rust_printer_faithful" | "rust_output_parses" => some (.rust, .printing)
-  | "wgsl_printer_faithful" | "wesl_output_validates" => some (.wesl, .printing)
-  | "contract_input_enforced" => some (.rust, .linking)
-  | "wesl_package_links" => some (.wesl, .linking)
-  | "rust_semantics_faithful" | "period_full" | "cpu_matches_lean" | "cpu_step_matches_oracle"
-  | "cpu_matches_reference" | "host_helper_compiles" | "generated_code_keeps_nonzero"
-  | "oracle_tests_detect_mutants" | "rust_tests_detect_mutants" => some (.rust, .execution)
-  | "wgsl_semantics_faithful" | "contract_input_wgsl_direct" | "gpu_matches_lean" | "gpu_values"
-  | "gpu_values_other_platforms" | "wesl_tests_detect_mutants" | "wgsl_uniform_control_flow" =>
-    some (.wesl, .execution)
-  | _ => none
+open Evidentc.Report (ManifestClaim)
 
 /-- The GPU test of this crate on lavapipe, as run by experiments/gpu-conformance/run.sh. -/
 def lavapipeEvidence : String :=
@@ -246,9 +222,9 @@ def readCounts (p : ModPath) (path : System.FilePath) : IO (List (String × Nat 
 `wesl_output_validates` replaced by `weslClaims p`, the claim `gpu_values` (if any) by
 `gpuClaims`, the further supports of `furtherSupports`, the claims about the mutation
 testing of the crate's tests (`mutantClaim`, from the `mutants.py --counts` output in
-`rustCounts` and `weslCounts`), and, for each claim, its target and layer (`classify`).
+`rustCounts` and `weslCounts`), and, for each claim, its target and layer (`Evidentc.Report.place`).
 `vectors` is the test vector file of the model, whose rows the GPU test runs. Fails on a
-claim that `classify` does not know. -/
+claim that `Evidentc.Report.place` does not place. -/
 def manifest (p : ModPath) (src vectors rustCounts weslCounts : System.FilePath) :
     IO UInt32 := do
   let lines := (← IO.FS.readFile src).splitOn "\n"
@@ -270,7 +246,7 @@ def manifest (p : ModPath) (src vectors rustCounts weslCounts : System.FilePath)
     [mutantClaim p "rust" (← readCounts p rustCounts), mutantClaim p "wesl" (← readCounts p weslCounts)]
   let mut out := #[]
   for c in claims do
-    let some (t, l) := classify c.id
+    let some (t, l) := Evidentc.Report.place c.id
       | IO.eprintln s!"{src}: no target and layer for the claim {c.id}"; return 1
     out := out.push (ManifestClaim.json ⟨c, t, l, furtherSupports p n c.id⟩)
   unless after.head? == some "  ]" do
