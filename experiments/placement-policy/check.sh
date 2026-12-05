@@ -227,6 +227,20 @@ Lifecycle.retain_placed_by_maintainer
 Lifecycle.Example.delegated_approval_expires
 Lifecycle.Example.delegated_revalidation_needs_maintainer
 Lifecycle.Example.delegated_rejected_of_retained
+Lifecycle.not_clean_of_changesUnits
+Lifecycle.not_clean_of_two_units
+Lifecycle.not_clean_of_other_unit
+Lifecycle.units_of_clean
+Lifecycle.approve_rejected_of_changesUnits
+Lifecycle.approve_rejected_of_two_units
+Lifecycle.approve_rejected_of_other_unit
+Lifecycle.approve_rejected_of_unit_after_release
+Lifecycle.approve_rejected_of_unit_not_delegated
+Lifecycle.Example.delegated_admits_with_own_unit
+Lifecycle.Example.delegated_rejected_of_other_unit
+Lifecycle.Example.delegated_rejected_of_two_units
+Lifecycle.Example.delegated_rejected_of_changed_unit
+Lifecycle.Example.maintainer_rejected_of_own_unit
 "
 # The generated Lean files import Governance, so they are written under governance/.lake,
 # outside the trees that the dependency boundary scans.
