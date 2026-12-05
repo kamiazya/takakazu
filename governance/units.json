@@ -818,6 +818,14 @@
     "evidentc-core"
    ],
    "scope": "A bounded frontend from a fragment of ordinary Lean functions on BitVec 32 to a well-scoped term language and to the shared u32 Program, with a translation proven to preserve the value and explicit diagnostics for unsupported constructs, Lean v4.19.0"
+  },
+  {
+   "unit": "model-frontend-models/package",
+   "experiment": "model-frontend-models",
+   "destinations": [
+    "retain"
+   ],
+   "scope": "The models xoshiro128 output and SWAR byte comparison passed through the model-frontend experiment: the generated u32 Programs equal the hand-written ones, so their existing Rust and WGSL lowering theorems apply, Lean v4.19.0"
   }
  ]
 }

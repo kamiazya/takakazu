@@ -1,0 +1,4 @@
+{
+  "lake-dependencies": ["model-frontend", "xoshiro128-output", "swar-byte-eq"],
+  "tools": []
+}
