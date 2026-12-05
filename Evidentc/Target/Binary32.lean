@@ -61,8 +61,9 @@ either order. Its claim says which equality it used, and how many results were N
 of those differed in bits; where none did, it may say that plain bit equality held on its inputs.
 For the Rust programs of the tests, the equality is defined in `scripts/f32_results.rs`. The
 comparisons of the CPU programs (`vectors_cpu.rs`) of posterize-f32, two-sum, vector-length,
-exp-f32, float-float, forward-dual, complex-pairs and exact-sum use it; the GPU programs still
-define their own and move to it later (#358).
+exp-f32, float-float, forward-dual, complex-pairs and exact-sum use it; the GPU programs, and
+the CPU programs that compare `f32` among other formats (binary-format, which also compares f16
+and f64), still define their own and move to it later (#358).
 `Binary32.rne` keeps returning the one NaN `0x7FC00000`; the model does not change.
 
 ## Exactness
