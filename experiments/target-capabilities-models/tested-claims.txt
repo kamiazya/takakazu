@@ -1,0 +1,7 @@
+# The tested claims of `lake exe report manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+adapters_same_text	the printed text of the {compare.functions} functions is byte-identical in each target
+rust_output_parses	rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `report rust-adapter`
+rust_output_parses	without warnings on rustc {rustc}
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `report wgsl-adapter`
