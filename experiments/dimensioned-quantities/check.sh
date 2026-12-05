@@ -17,7 +17,9 @@
 # emitted functions; the static cost of the emitted functions against the committed cost.json
 # (scripts/cost-check.py); rustc on the emitted Rust and naga on the emitted WESL (through the
 # shared checker); the requirement checker (the proven claims met; f32_numeric_error, which is
-# not proven, unmet); the emitted Rust against the vectors (vectors_cpu.rs); and three mutated
+# not proven, unmet); the emitted Rust against the vectors (vectors_cpu.rs, under bit equality
+# up to NaN, scripts/f32_results.rs, with the counts of NaN results, and a copy of the vectors
+# with one expected result changed to a NaN, which must fail); and three mutated
 # copies of the emitted Rust, which must each make vectors_cpu.rs fail.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
@@ -247,6 +249,31 @@ rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern dimensioned_quantitie
 ./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
 python3 "$tc" grab "$rec" vectors.count out/vectors_cpu.log '^vectors: ([0-9]+) input vectors'
 python3 "$tc" grab "$rec" vectors.mismatches out/vectors_cpu.log '^vectors: [0-9]+ input vectors, ([0-9]+) mismatches$'
+python3 "$tc" grab-all "$rec" vectors.agree. out/vectors_cpu.log \
+  '^(?P<key>binary32 vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+
+step "the equality of scripts/f32_results.rs: a value against a NaN fails"
+# The comparison identifies NaNs and nothing else. A copy of the vectors with the expected
+# result of the first line changed to the quiet NaN must fail with exactly one mismatch; a
+# lowering that turned a value into a NaN gives the same pair with the operands exchanged, and
+# the equality is symmetric. No expected result is a NaN (checked here), so the converse
+# controls (a NaN for another NaN passes, a NaN changed to a value fails) cannot be made from
+# these vectors; vectors_cpu.rs runs the self-test of scripts/f32_results.rs, which checks both
+# on boundary patterns, before it compares anything.
+grep -q '^binary32 vectors: [0-9]* results compared, 0 both NaN' out/vectors_cpu.log \
+  || { echo "an expected result is a NaN: add the controls for it" >&2; exit 1; }
+awk 'NR == 1 { $2 = 2143289344 } { print }' out/vectors.txt > out/vectors_value_to_nan.txt
+cmp -s out/vectors.txt out/vectors_value_to_nan.txt && { echo "the control changed nothing" >&2; exit 1; }
+set +e
+./out/vectors_cpu out/vectors_value_to_nan.txt > out/vectors_cpu_value_to_nan.log 2>&1
+rc=$?
+set -e
+grep '^binary32 vectors: ' out/vectors_cpu_value_to_nan.log
+[ "$rc" -eq 1 ] || { echo "vectors_cpu on value_to_nan: exit code $rc, expected 1" >&2; exit 1; }
+grep -qE '^binary32 vectors: [0-9]+ results compared, 0 both NaN \(0 of them with different bits\), 1 mismatched$' \
+  out/vectors_cpu_value_to_nan.log \
+  || { echo "value_to_nan: expected exactly one mismatch and no NaN pair" >&2; exit 1; }
+echo "a value changed to a NaN fails with one mismatch"
 
 step "negative control: three mutated copies of the emitted Rust each fail vectors_cpu.rs"
 # mutate NAME FROM TO: a copy of the emitted Rust with the fixed text FROM, which must occur
@@ -291,6 +318,10 @@ python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
 n=$(sed -n 's/^vectors: \([0-9]*\) input vectors.*/\1/p' out/vectors_cpu.log)
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_vectors \
   "on the $n input vectors" "on the $((n + 1)) input vectors"
+# and with a wrong count of the results compared under bit equality up to NaN.
+m=$(sed -n 's/^binary32 vectors: \([0-9]*\) results compared.*/\1/p' out/vectors_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_vectors \
+  "of the $m results compared" "of the $((m + 1)) results compared"
 
 current=""
 echo "All dimensioned-quantities checks passed."

@@ -14,7 +14,9 @@ Usage:
 
 ```
 generate [--n N] [--count C]
-  (kernel | kernel-no-bounds | loop-wesl | rust | vectors | compare | controls | manifest)
+  (kernel | kernel-no-bounds | loop-wesl | rust | vectors | compare | controls | manifest |
+   uniform-kernel | uniform-gather | uniform-mutant NAME | uniform-vectors | uniform-gather-vectors |
+   uniform-compare)
 ```
 
 * `kernel`: the per-cell entry point; `kernel-no-bounds`: the same without the bounds check
@@ -32,6 +34,22 @@ generate [--n N] [--count C]
   shifted cell, or write one cell from several invocations; each must pass the check of the
   loop form and be refused by the per-cell lowering;
 * `manifest`: the claims.
+
+With scalar parameters in a uniform binding (`StorageLowering.Uniform`, pre-registered in
+`PREREGISTRATION.md`):
+
+* `uniform-kernel`: the per-cell entry point of the wave step with the coefficients `a`, `b`,
+  `d` as `f32` parameters (`StorageLowering.Wave.uWave`), read from a uniform binding;
+  `uniform-gather`: the same for the gather with `s: f32` and `k: u32` (`Wave.Gather.program`);
+* `uniform-mutant NAME`: a negative control, `swap-fields` (the struct lists `b` before `a`),
+  `same-field` (`let b = params.a;`) or `u32-as-f32` (the gather's `k` declared `f32`);
+* `uniform-vectors`: a header line, then one line per vector: the name of the set of
+  coefficients, `a`, `b`, `d`, the cells of `cur`, of `prev` and of `prev` after the program
+  (`UProgram.run`), as decimal bit patterns; 6 sets, each with the pairs of `vectors`;
+  `uniform-gather-vectors`: a header line, then `s`, `k`, the 16 cells of `src`, of `dst` and of
+  `dst` after the program;
+* `uniform-compare`: the two kernels evaluated in Lean (`UKernel.dispatch`) against the
+  programs on those vectors, and the mutants.
 
 Exit code 2 on a usage error or parameters outside the model (`3 ≤ n ≤ 64`), 1 when a check
 of `compare` or `controls` fails or a lowering refuses the program.
@@ -52,6 +70,17 @@ example := @writesNeighbour_refused
 example := @readsShifted_refused
 example := @sharedCell_refused
 example := @noBounds_caught
+example := @toUKernel?_dispatch
+example := @toUKernel_valid
+example := @eval_append
+example := @uWave_runWith
+example := @default_uWave_lowers
+example := @default_uWave_runWith
+example := @Gather.lowers
+example := @Gather.kernel_runWith
+example := @ownReadsParam_refused
+example := @paramNamedUniform_refused
+example := @u32AsF32_none
 
 /-- The parameters for which check.sh runs the tests. -/
 def testedParams : List Params := [defaultParams]
@@ -86,6 +115,116 @@ def vectorStates (P : Params) (count : Nat) : List (List (BitVec 32) × List (Bi
       let (v, z) := words N y
       (u, v) :: go k z
   edges ++ go count 0x2545F491
+
+/-! ## Scalar parameters in a uniform binding -/
+
+def dec (m e : Nat) : BitVec 32 := Binary32.rne.ofDecimal m e
+
+/-- `-x`: the sign bit flipped. -/
+def neg (x : BitVec 32) : BitVec 32 := x ^^^ 0x80000000
+
+/-- The coefficients `(name, a, b, d)` of the vectors, the sets of `experiments/scalar-params`:
+the coefficients of the program without parameters (`0.2`, `0.8`, `0.6`), an undamped step, a
+negative `b`, and three sets with a non-finite coefficient: `a = +∞`, `b` a quiet NaN,
+`d = -∞`. -/
+def uniformSets : List (String × BitVec 32 × BitVec 32 × BitVec 32) :=
+  [("default", dec 2 1, dec 8 1, dec 6 1),
+   ("undamped", dec 1 1, dec 16 1, dec 1 0),
+   ("negative_b", dec 45 2, neg (dec 2 1), dec 3 1),
+   ("a_inf", 0x7F800000, dec 8 1, dec 6 1),
+   ("b_nan", dec 2 1, 0x7FC00000, dec 6 1),
+   ("d_neg_inf", dec 2 1, dec 8 1, 0xFF800000)]
+
+/-- The number of sets with a non-finite coefficient (the last ones of `uniformSets`). -/
+def uniformNonFinite : Nat := 3
+
+#guard (uniformSets.drop (uniformSets.length - uniformNonFinite)).all fun (_, a, b, d) =>
+  !(Binary32.isFinite a && Binary32.isFinite b && Binary32.isFinite d)
+#guard (uniformSets.take (uniformSets.length - uniformNonFinite)).all fun (_, a, b, d) =>
+  Binary32.isFinite a && Binary32.isFinite b && Binary32.isFinite d
+-- The two coefficients that `swap-fields` exchanges differ in every set.
+#guard uniformSets.all fun (_, a, b, _) => a != b
+
+/-- The wave vectors: per set, its arguments and the pairs of `vectorStates`. -/
+def uniformVectors (P : Params) (count : Nat) :
+    List (String × List (BitVec 32 ⊕ BitVec 32) × List (BitVec 32) × List (BitVec 32)) :=
+  uniformSets.flatMap fun (name, a, b, d) =>
+    (vectorStates P count).map fun (u, v) => (name, [.inr a, .inr b, .inr d], u, v)
+
+/-- The values `(s, k)` of the gather vectors, those of `experiments/scalar-params`: offsets
+below, at and above the clamp; for `2^24 + 1` and `2^32 - 1`, `f32(k)` is rounded. -/
+def gatherSets : List (BitVec 32 × BitVec 32) :=
+  [(dec 15 1, 0), (dec 15 1, 3), (neg (dec 25 2), 7), (dec 2 0, 8), (dec 5 1, 1000),
+   (dec 1 0, 16777217), (dec 3 0, 0xFFFFFFFF)]
+
+/-- The sources of the gather: `0, 1, …, 15`, and four fields of 16 values in `[-1, 1)`. -/
+def gatherSources : List (List (BitVec 32)) :=
+  ((List.range Gather.len).map fun n => dec n 0) ::
+    ((vectorStates ⟨4⟩ 2).drop 8).flatMap fun (u, v) => [u, v]
+
+/-- The destination before the run: `-1` in every cell, so the cells that the program does not
+write are seen. -/
+def gatherDst : List (BitVec 32) := List.replicate Gather.len minusOne
+
+def gatherVectors : List (BitVec 32 × BitVec 32 × List (BitVec 32)) :=
+  gatherSets.flatMap fun (s, k) => gatherSources.map fun src => (s, k, src)
+
+/-- Same bits, or both NaN. -/
+def sameValue (x y : BitVec 32) : Bool := x == y || (Binary32.isNaN x && Binary32.isNaN y)
+
+def sameArrays : Option (List (List (BitVec 32))) → Option (List (List (BitVec 32))) → Bool
+  | some a, some b => a.length == b.length && (a.zip b).all fun (u, v) =>
+      u.length == v.length && (u.zip v).all fun (x, y) => sameValue x y
+  | none, none => true
+  | _, _ => false
+
+/-- Per set of coefficients: its name, and the numbers of its wave vectors on which the mutants
+swap-fields and same-field (in the model) leave other arrays than the program, NaN compared as
+NaN. -/
+def uniformMutantCounts (P : Params) (count : Nat) : List (String × Nat × Nat) :=
+  let k := uWaveKernel P
+  let ids := dispatchIds P
+  uniformSets.map fun (name, a, b, d) =>
+    let args : List (BitVec 32 ⊕ BitVec 32) := [.inr a, .inr b, .inr d]
+    let rows := (vectorStates P count).map fun (u, v) =>
+      let prog := (uWave P).run args [u, v]
+      (!sameArrays ((swapFields P).dispatch Binary32.rne OobOf.trap args [u, v] ids) prog,
+       !sameArrays (k.dispatch Binary32.rne OobOf.trap (sameFieldArgs args) [u, v] ids) prog)
+    (name, (rows.filter (·.1)).length, (rows.filter (·.2)).length)
+
+/-- The text `name count, …` of the counts of one mutant. -/
+def perSetText (l : List (String × Nat × Nat)) (pick : Nat × Nat → Nat) : String :=
+  ", ".intercalate (l.map fun (n, c) => s!"{n} {pick c}")
+
+def uniformClaims (P : Params) (count : Nat) : List Claim :=
+  let tested := testedParams.contains P
+  let testedOr (c : Claim) : Claim :=
+    if tested then c else
+      ⟨c.id, .unknown, "none: check.sh tests other parameters (defaultParams)", "not tested for these parameters"⟩
+  let waveCount := (uniformVectors P count).length
+  let mc := uniformMutantCounts P count
+  [
+  ⟨"uniform_per_cell_matches_program", .proven, "StorageLowering.toUKernel?_dispatch (with StorageLowering.toUKernel_valid, StorageLowering.eval_append and the lemmas of per_cell_matches_loop)",
+    "for every f32 indexed program with f32 and u32 scalar parameters (StorageLowering.UProgram) that the checked lowering toUKernel? accepts, every binary32 interface, every behavior of an access out of range, all parameter values and all arrays of the program's shape: the per-cell entry point with the parameter values in its uniform binding (UKernel.dispatch: the members of the struct bound once, then the invocations, the ids in the grid a permutation of the grid, in any order, together with any number of ids past it) leaves the arrays that the program leaves with those values (UProgram.runWith with OobOf.trap), both none included. The check is the per-cell check of per_cell_matches_loop with the check of a program with parameters in place of F32IndexedProgram.checked; it also refuses a program without parameters, a name params, Params or gid, and an own cell that reads a parameter (the cells of the grid are computed without parameter values)"⟩,
+  ⟨"uniform_wave_and_gather", .proven, "StorageLowering.Wave.uWave_runWith, StorageLowering.Wave.default_uWave_runWith, StorageLowering.Wave.default_uWave_lowers, StorageLowering.Wave.Gather.kernel_runWith, StorageLowering.Wave.Gather.lowers (decide)",
+    "the wave step with the coefficients a, b, d as f32 parameters and the gather dst[i] = (src[min(k, 7) + i] * s) + f32(k) with s: f32 and k: u32 pass the check (decided), and their kernels, with the parameter values in the uniform binding, leave the arrays of the programs with those values, for every binary32 interface, every behavior out of range and all values; for the shipped wave grid on the dispatch of one workgroup of 8 × 8, for the gather on one workgroup of 64 (8 ids in the grid). What the two programs compute is tested (uniform_reference_matches_python), not proven"⟩,
+  ⟨"uniform_check_refuses", .proven, "StorageLowering.Wave.ownReadsParam_refused, StorageLowering.Wave.paramNamedUniform_refused (decide); StorageLowering.Wave.u32AsF32_none",
+    "the check refuses a gather whose own cell i + min(k, 7) reads the parameter k (the program passes the check of programs with parameters and its stores and loads stay at the own cell, so it is refused for the cells of the grid only), and a wave step whose parameter a is named params, the name of the uniform variable; a kernel whose struct declares the u32 parameter k as f32 has no value in the model for every pair of arguments of the program's types"⟩,
+  ⟨"uniform_same_as_scalar_params", .assumed, "none: StorageLowering.UProgram.runWith is written to be the definition of ScalarParams.ParamProgram.runWith of experiments/scalar-params, which this package cannot import",
+    "a program with parameters here means what it means in experiments/scalar-params, whose Rust and WGSL lowerings print the parameters as function parameters; the two definitions are not proven equal, and the check here omits scalar-params' rule that every parameter is read"⟩,
+  ⟨"uniform_layout_faithful", .assumed, "WGSL specification (as for wgsl_semantics_faithful): the memory layout of structures (§ 14.4.1 Alignment and Size: f32 and u32 have alignment and size 4; § 14.4.2 Structure Member Layout: members in order at the lowest offset that meets their alignment) and § 14.4.5 Address Space Layout Constraints (in the uniform address space a structure is aligned to 16, which constrains a structure used as a member or an array element, not scalar members); section numbers from the table of contents of the CRD of 28 November 2026, text from the editors' source, summarized, not quoted verbatim; WebGPU buffer bindings (minBindingSize)",
+    "the host writes parameter i, the bits of its f32 or u32 value, as a 32-bit little-endian word at byte offset 4 i of the uniform buffer, which is the offset of the i-th member of a struct whose members are all f32 or u32 (alignment and size 4 each); the buffer does not change during the dispatch; let p = params.p; binds the member's value, immutably (UKernel.dispatch binds the members with Evidentc.Wgsl.bindParams, as function parameters). Whether the buffer must be padded to a multiple of 16 bytes is not established: the sources read state no rule that rounds the size of such a struct to 16. A NaN or an infinity read from the buffer is under the finite math assumption of § 15.7.2, which lets an implementation give an indeterminate value"⟩,
+  testedOr ⟨"uniform_kernel_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate uniform-kernel` for sides 8, 3, 4, 5, 13 and 64, `generate uniform-gather` and the mutants swap-fields and same-field; naga directly on the mutant u32-as-f32",
+    "the entry points with the uniform binding, and the mutants that exchange two members of the struct or read one member twice, parse and validate as WGSL modules with the naga version used (naga does not catch those two mutants); naga rejects the gather whose k is declared f32"⟩,
+  testedOr ⟨"uniform_lean_kernel_matches_program", .tested, "`generate uniform-compare` (compiled Lean) in check.sh",
+    s!"the two kernels evaluated in Lean (UKernel.dispatch, binary32 with round-to-nearest-even) equal the programs (UProgram.run) bit for bit on all {waveCount} wave vectors (6 sets of coefficients, 3 of them with a non-finite coefficient, each on the pairs of `generate vectors`) and all {gatherVectors.length} gather vectors (7 values of k from 0 to 2^32 - 1); a check of the compiled generator, which the theorems already cover"⟩,
+  testedOr ⟨"uniform_reference_matches_python", .tested, "uniform_reference.py in check.sh, on `generate uniform-vectors` and `generate uniform-gather-vectors`",
+    s!"the results of the programs equal a Python implementation of the two formulas, written from PREREGISTRATION.md, each operation rounded once to binary32 with round-to-nearest-even, NaN compared as NaN, on all {waveCount + gatherVectors.length} vectors of `generate uniform-vectors` and `generate uniform-gather-vectors`; a copy with one result changed fails"⟩,
+  testedOr ⟨"uniform_negative_controls", .tested, "`generate uniform-compare` in check.sh",
+    s!"in the model, NaN compared as NaN: the kernel whose struct lists b before a (swap-fields) differs from the program on {(mc.map (·.2.1)).sum} of the {waveCount} wave vectors, per set {perSetText mc (·.1)}; the kernel run with the value of a for b (same-field, the meaning of the text mutant let b = params.a;) on {(mc.map (·.2.2)).sum}, per set {perSetText mc (·.2)}. Both are caught on every set whose coefficients are all finite. They are not caught where a non-finite coefficient makes every interior result a NaN or an infinity whatever a and b are: swap-fields with b a NaN (the swapped a is then a NaN) and with d = -∞, same-field with d = -∞; PREREGISTRATION.md predicted a difference on every set, which this refutes for those sets. The gather kernel with k declared f32 has no value on {gatherVectors.length} of {gatherVectors.length} gather vectors"⟩,
+  ⟨"uniform_gpu_values", .unknown, "none: no run on a GPU is recorded; README.md, section Scalar parameters in a uniform binding, describes the run that would test it",
+    "the values that the entry points with the uniform binding compute on a WGSL implementation, with finite and with non-finite coefficients"⟩
+  ]
 
 def claims (P : Params) (count : Nat) : List Claim :=
   let tested := testedParams.contains P
@@ -123,7 +262,7 @@ def claims (P : Params) (count : Nat) : List Claim :=
     "bitwise: on 4380 pairs of fields (the 208 pairs of `generate vectors` and 4096 pairs of values in [-1, 1) of 8 × 8 cells, 12 and 64 such pairs of 64 × 64 cells), the per-cell kernel left 0 mismatched values and the loop form 0 against the Rust loop form, and 0 against prev after the Lean loop program on the vectors (compared under bit equality up to NaN, scripts/f32_results.rs; 0 results were NaN, so this is plain bit equality); the kernel without the bounds check differed from the CPU on 204 of the 208 vector pairs of 8 × 8 cells, and a kernel with the coefficient 0.2 changed to 0.21 was caught. Bitwise agreement is not implied by the WGSL specification (see wgsl_semantics_faithful); says nothing about other inputs, drivers or GPU hardware. The time of each form is printed by the run and not recorded"⟩,
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the two forms compute on other drivers or on GPU hardware are not tested"⟩
-  ]
+  ] ++ uniformClaims P count
 
 def kernelText (P : Params) (k : Kernel) (note : String) : String :=
   "// One explicit step of the damped 2-D wave equation on a grid of " ++ toString P.n ++ " x " ++
@@ -152,7 +291,9 @@ where
 
 def usage : String :=
   "usage: generate [--n N] [--count C] " ++
-  "(kernel | kernel-no-bounds | loop-wesl | rust | vectors | compare | controls | manifest)"
+  "(kernel | kernel-no-bounds | loop-wesl | rust | vectors | compare | controls | manifest | " ++
+  "uniform-kernel | uniform-gather | uniform-mutant NAME | uniform-vectors | uniform-gather-vectors | " ++
+  "uniform-compare)"
 
 /-- `controls`: each program passes the check of the loop form and is refused per cell. -/
 def runControls (P : Params) : IO UInt32 := do
@@ -190,6 +331,68 @@ def runCompare (P : Params) (count : Nat) : IO UInt32 := do
   IO.println s!"no-bounds mutant (out-of-range reads 0, writes dropped): differs on {mutantDiffers} of {states.length} vectors"
   if same == states.length && mutantDiffers > 0 then
     IO.println s!"all {states.length} vectors equal, bit for bit"
+    return 0
+  IO.println "FAILED"
+  return 1
+
+/-- The header of a kernel with a uniform binding. -/
+def uniformText (what : String) (theorem_ : String) (note : String) (body : String) : String :=
+  "// " ++ what ++ "\n// One cell per invocation; the scalar parameters are read from the uniform binding params,\n" ++
+  "// one member per parameter, in the order of the parameters, each a 32-bit word at byte offset 4 i.\n" ++
+  "// Generated by takakazu; do not edit.\n" ++ note ++
+  "// Lean theorem " ++ theorem_ ++ ": running this entry point once for every id of the grid,\n" ++
+  "// in any order, with the parameter values in the uniform binding, leaves the arrays of the program\n" ++
+  "// with those values.\n" ++ body ++ "\n"
+
+def waveWhat (P : Params) : String :=
+  "One explicit step of the damped 2-D wave equation on " ++ toString P.n ++ " x " ++ toString P.n ++
+  " f32 cells, with the coefficients a, b, d."
+
+def gatherWhat : String :=
+  "dst[i] = (src[min(k, 7) + i] * s) + f32(k) for i < 8 on 16 f32 cells, with s: f32 and k: u32."
+
+def waveTheorem : String := "StorageLowering.Wave.uWave_runWith"
+def gatherTheorem : String := "StorageLowering.Wave.Gather.kernel_runWith"
+
+def uniformVectorsHeader (P : Params) (count : Nat) : String :=
+  s!"uniform-wave side {P.n} sets {uniformSets.length} pairs {(vectorStates P count).length}"
+
+/-- `uniform-compare`: the kernels in Lean against the programs on the vectors, and the mutants. -/
+def runUniformCompare (P : Params) (count : Nat) : IO UInt32 := do
+  let k ← match toUKernel? entryName (uWave P) with
+    | .ok k => pure k
+    | .error e => IO.eprintln s!"the uniform lowering refused the wave program: {e}"; return 1
+  let ids := dispatchIds P
+  let vs := uniformVectors P count
+  let mut same := 0
+  for (_, args, u, v) in vs do
+    let prog := (uWave P).run args [u, v]
+    if prog.isSome && k.dispatch Binary32.rne OobOf.trap args [u, v] ids == prog then same := same + 1
+  let mc := uniformMutantCounts P count
+  let swapTotal := (mc.map (·.2.1)).sum
+  let sameFieldTotal := (mc.map (·.2.2)).sum
+  let finite := mc.take (mc.length - uniformNonFinite)
+  let swapLeast := (finite.map (·.2.1)).foldl min (vs.length + 1)
+  let sameFieldLeast := (finite.map (·.2.2)).foldl min (vs.length + 1)
+  let mut gsame := 0
+  let mut gnone := 0
+  for (s, kv, src) in gatherVectors do
+    let args : List (BitVec 32 ⊕ BitVec 32) := [.inr s, .inl kv]
+    let prog := Gather.program.run args [src, gatherDst]
+    if prog.isSome && Gather.kernel.dispatch Binary32.rne OobOf.trap args [src, gatherDst] Gather.dispatchIds == prog then
+      gsame := gsame + 1
+    if (u32AsF32.dispatch Binary32.rne OobOf.trap args [src, gatherDst] Gather.dispatchIds).isNone then
+      gnone := gnone + 1
+  IO.println s!"uniform wave kernel: the dispatch of {ids.length} ids equals the program on {same} of {vs.length} vectors"
+  IO.println s!"uniform gather kernel: the dispatch of {Gather.dispatchIds.length} ids equals the program on {gsame} of {gatherVectors.length} vectors"
+  IO.println s!"swap-fields mutant: differs on {swapTotal} of {vs.length} wave vectors, on at least {swapLeast} of every set with finite coefficients"
+  IO.println s!"same-field mutant: differs on {sameFieldTotal} of {vs.length} wave vectors, on at least {sameFieldLeast} of every set with finite coefficients"
+  IO.println s!"u32-as-f32 mutant: no value on {gnone} of {gatherVectors.length} gather vectors"
+  for (n, sw, sf) in mc do
+    IO.println s!"set {n}: swap-fields differs on {sw}, same-field on {sf} of {(vectorStates P count).length} vectors"
+  if same == vs.length && gsame == gatherVectors.length && swapLeast > 0 &&
+      sameFieldLeast > 0 && gnone == gatherVectors.length then
+    IO.println s!"all {vs.length + gatherVectors.length} uniform vectors equal, bit for bit"
     return 0
   IO.println "FAILED"
   return 1
@@ -237,4 +440,42 @@ def main (args : List String) : IO UInt32 := do
       ("parameters", Json.inlineObject [("side", toString P.n)]),
       ("claims", claimsJson 1 (claims P o.count))])
     pure 0
+  | ["uniform-kernel"] =>
+    match toUKernel? entryName (uWave P) with
+    | .ok k => IO.print (uniformText (waveWhat P) waveTheorem "" k.print); pure 0
+    | .error e => IO.eprintln s!"the uniform lowering refused the wave program: {e}"; pure 1
+  | ["uniform-gather"] =>
+    match toUKernel? Gather.entryName Gather.program with
+    | .ok k => IO.print (uniformText gatherWhat gatherTheorem "" k.print); pure 0
+    | .error e => IO.eprintln s!"the uniform lowering refused the gather: {e}"; pure 1
+  | ["uniform-mutant", "swap-fields"] =>
+    IO.print (uniformText (waveWhat P) waveTheorem
+      "// NEGATIVE CONTROL: the struct lists b before a; the host writes a, b, d in that order.\n"
+      (swapFields P).print)
+    pure 0
+  | ["uniform-mutant", "same-field"] =>
+    IO.print (uniformText (waveWhat P) waveTheorem
+      "// NEGATIVE CONTROL: the parameter b reads the member a.\n" (sameFieldText P))
+    pure 0
+  | ["uniform-mutant", "u32-as-f32"] =>
+    IO.print (uniformText gatherWhat gatherTheorem
+      "// NEGATIVE CONTROL: the u32 parameter k is declared f32 in the struct.\n" u32AsF32.print)
+    pure 0
+  | ["uniform-vectors"] =>
+    IO.println (uniformVectorsHeader P o.count)
+    for (name, args, u, v) in uniformVectors P o.count do
+      match (uWave P).run args [u, v], args with
+      | some [_, w], [.inr a, .inr b, .inr d] =>
+        IO.println (name ++ " " ++ wordsText [a, b, d] ++ " " ++ wordsText u ++ " " ++ wordsText v ++ " " ++ wordsText w)
+      | _, _ => IO.eprintln "the program gave no value on a vector"; return 1
+    pure 0
+  | ["uniform-gather-vectors"] =>
+    IO.println s!"uniform-gather len {Gather.len} lines {gatherVectors.length}"
+    for (s, kv, src) in gatherVectors do
+      match Gather.program.run [.inr s, .inl kv] [src, gatherDst] with
+      | some [_, w] =>
+        IO.println (wordsText [s, kv] ++ " " ++ wordsText src ++ " " ++ wordsText gatherDst ++ " " ++ wordsText w)
+      | _ => IO.eprintln "the program gave no value on a vector"; return 1
+    pure 0
+  | ["uniform-compare"] => runUniformCompare P o.count
   | _ => IO.eprintln usage; pure 2

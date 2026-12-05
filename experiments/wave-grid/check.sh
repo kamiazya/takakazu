@@ -15,7 +15,9 @@
 # emitted function against the committed cost.json (scripts/cost-check.py, with its negative
 # control), rustc on the emitted Rust and naga on the emitted WESL (through the shared
 # checker), the Lean reference vectors against a Python implementation, and the emitted Rust
-# function against the reference vectors; rustc and naga on the emitted code for grids of 3 to 5 cells
+# function against the reference vectors under bit equality up to NaN (scripts/f32_results.rs,
+# with the counts of NaN results), with a negative control of that equality (an expected value
+# changed to a NaN must fail); rustc and naga on the emitted code for grids of 3 to 5 cells
 # a side and for coefficients of both signs; last, the refusal: with C² ≥ 1/2, the generator
 # must print nothing and exit with 1 when stability=proven is required, and must still
 # generate without the requirement.
@@ -151,7 +153,31 @@ rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern wave_grid="$dir/libwa
   -o "$dir/vectors_cpu"
 "./$dir/vectors_cpu" "$dir/vectors.txt" | tee "$dir/vectors_cpu.log"
 python3 "$tc" grab "$rec" vectors_cpu.rs.count "$dir/vectors_cpu.log" \
-  '^all ([0-9]+) vectors equal to the Lean reference, bit for bit$'
+  '^all ([0-9]+) vectors equal to the Lean reference under bit equality up to NaN$'
+python3 "$tc" grab-all "$rec" vectors_cpu.rs.agree. "$dir/vectors_cpu.log" \
+  '^(?P<key>reference vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+
+step "the equality of scripts/f32_results.rs: a value against a NaN fails"
+# The comparison identifies NaNs and nothing else. A copy of the vectors with one expected
+# value (the first cell of the next field of the first pair) changed to the quiet NaN must fail
+# with exactly one mismatch; a
+# lowering that turned a value into a NaN gives the same pair with the operands exchanged, and
+# the equality is symmetric. No expected value of these vectors is a NaN (the count above), so
+# the converse controls (a NaN for another NaN passes, a NaN changed to a value fails) cannot be
+# made from them; vectors_cpu.rs runs the self-test of scripts/f32_results.rs, which checks both
+# on boundary patterns, before it compares anything.
+awk -v c=$((2 * 64 + 1)) 'NR == 2 { $c = 2143289344 } { print }' "$dir/vectors.txt" > "$dir/vectors_value_to_nan.txt"
+cmp -s "$dir/vectors.txt" "$dir/vectors_value_to_nan.txt" && { echo "the control changed nothing" >&2; exit 1; }
+set +e
+"./$dir/vectors_cpu" "$dir/vectors_value_to_nan.txt" > "$dir/vectors_cpu_value_to_nan.log" 2>&1
+rc=$?
+set -e
+grep '^reference vectors: ' "$dir/vectors_cpu_value_to_nan.log"
+[ "$rc" -eq 1 ] || { echo "vectors_cpu on value_to_nan: exit code $rc, expected 1" >&2; exit 1; }
+grep -qE '^reference vectors: [0-9]+ results compared, 0 both NaN \(0 of them with different bits\), 1 mismatched$' \
+  "$dir/vectors_cpu_value_to_nan.log" \
+  || { echo "value_to_nan: expected exactly one mismatch and no NaN pair" >&2; exit 1; }
+echo "a value changed to a NaN fails with one mismatch"
 
 step "rustc and naga accept the emitted code for other grids and coefficients"
 # n = 3 has a single interior cell; C² = 3/4 makes B negative and β = 3/2 makes D negative,
@@ -201,6 +227,10 @@ python3 "$tc" verify "$rec" tested-claims.txt "$dir/manifest.json"
 n=$(sed -n 's/^all \([0-9]*\) vectors equal to the Lean reference.*/\1/p' "$dir/vectors_cpu.log")
 python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" cpu_matches_reference \
   "on the $n pairs" "on the $((n + 1)) pairs"
+# and with a wrong count of the values compared under bit equality up to NaN.
+m=$(sed -n 's/^reference vectors: \([0-9]*\) results compared.*/\1/p' "$dir/vectors_cpu.log")
+python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" cpu_matches_reference \
+  "of the $m values compared" "of the $((m + 1)) values compared"
 
 current=""
 echo "All wave-grid checks passed."
