@@ -1,5 +1,5 @@
 import Evidentc.Ir.Indexed
-import FailureOutcomes.Semantics
+import Evidentc.Outcomes
 
 /-!
 # Examples over the whole `u32` input space
@@ -19,7 +19,7 @@ here.
 
 namespace FailureOutcomes.Examples
 
-open Evidentc Evidentc.Ir
+open Evidentc Evidentc.Ir Evidentc.Outcomes
 
 abbrev U32 := BitVec 32
 

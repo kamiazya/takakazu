@@ -34,6 +34,8 @@ import Evidentc.Ir.IndexedRewrite
 import Evidentc.Ir.U64
 import Evidentc.Ir.Exp
 import Evidentc.Wesl.Package
+import Evidentc.Outcomes
+import Evidentc.Outcomes.Dsl
 
 /-!
 # evidentc
@@ -198,7 +200,17 @@ final public name is chosen). It holds what generators share regardless of their
   renaming), with the theorems that every module of a package that follows the rule
   links on its own (`link_standalone`), that renaming is injective (`QName.mangle_inj`),
   and that stripping keeps the value of every kept function (`strip_eval`). That
-  the real `wesl` linker links like this model is an assumption.
+  the real `wesl` linker links like this model is an assumption;
+* `Evidentc.Outcomes` (namespace `Evidentc.Outcomes`): declared success and failure outcomes
+  of a function (`Outcomes.Decl`: the input space, the failures in order of precedence with
+  their kind, payload and witness, and the success relation), a requirement stated apart
+  (`Outcomes.Requirement`), and a Boolean check proven to imply every property of
+  `Outcomes.Satisfies` (`Outcomes.satisfies_of_check`, `Outcomes.satisfies_of_checkAll`),
+  whose pointwise obligation is also necessary (`Outcomes.checkAt_of_satisfies`); it imports
+  Lean core only. Moved from experiments/failure-outcomes, which keeps the examples and the
+  falsification controls;
+* `Evidentc.Outcomes.Dsl`: the notation `declare_outcomes`, a macro that writes an
+  `Outcomes.Decl`; that it gives the intended object is shown per declaration, by `rfl`.
 
 Other lowerings from a model to a target AST stay with the generator that defines the model.
 

@@ -14,7 +14,7 @@ so a control that violates only justification has only its negation.
 
 namespace FailureOutcomes.Controls
 
-open Evidentc Evidentc.Ir FailureOutcomes.Examples
+open Evidentc Evidentc.Ir Evidentc.Outcomes FailureOutcomes.Examples
 
 /-- A failure of the pointwise check at one input refutes `Satisfies`. -/
 theorem not_satisfies_of_checkAt {α β ε : Type} [DecidableEq ε] {req : Requirement α}

@@ -27,7 +27,7 @@ obligation is also necessary. On a finite input type, `checkAll` with a complete
 decides the whole check (`satisfies_of_checkAll`).
 -/
 
-namespace FailureOutcomes
+namespace Evidentc.Outcomes
 
 /-- The kind of a declared failure. The kind is part of a failure's identity in a requirement;
 this model does not check that a failure of kind `realization` has a mathematical solution. -/
@@ -426,4 +426,4 @@ theorem not_justified_of {d : Decl α β ε} (x : α) (v : β) (hx : d.space x =
   rw [hv] at this
   cases this
 
-end FailureOutcomes
+end Evidentc.Outcomes

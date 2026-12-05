@@ -11,11 +11,16 @@ only when it returns exactly the declared outcome on every input of the declared
 The hypotheses, the scope, the acceptance criteria and the falsification controls were fixed
 before the proofs in [PREREGISTRATION.md](PREREGISTRATION.md).
 
-The package depends on Lean core and the shared evidentc library only (no mathlib);
-`FailureOutcomes/Semantics.lean` and `FailureOutcomes/Dsl.lean` import Lean core only.
-`check.sh` enforces both.
+The package depends on Lean core and the shared evidentc library only (no mathlib).
 
-## The model (`FailureOutcomes/Semantics.lean`)
+The model and the notation have moved to the evidentc library at the repository root, as
+`Evidentc/Outcomes.lean` and `Evidentc/Outcomes/Dsl.lean` (namespace `Evidentc.Outcomes`, which
+was `FailureOutcomes`), so that other experiments use them without depending on this package.
+They import Lean core only. This experiment keeps the examples, the falsification controls, the
+finite enumeration and the notation examples, which import those modules, and still lists and
+checks the axioms of the moved theorems. `check.sh` enforces both import boundaries.
+
+## The model (`Evidentc/Outcomes.lean`)
 
 | Definition | Meaning |
 |---|---|
@@ -43,7 +48,7 @@ The check has static obligations (`staticObligations`, each named, so `unmet` li
 ones) and one pointwise obligation per input (`checkAt`); `counterexample` returns the first
 input of a list where the pointwise obligation fails.
 
-## The notation (`FailureOutcomes/Dsl.lean`)
+## The notation (`Evidentc/Outcomes/Dsl.lean`)
 
 `declare_outcomes` is a macro that writes an ordinary `def` of a `Decl`, one `FailureCase` per
 `fail` line, in the order written:
@@ -82,10 +87,10 @@ Proven (theorem names; the axioms of each are listed in `Axioms.lean` and checke
 `propext`, `Classical.choice` and `Quot.sound`):
 
 - The check implies every property of `Satisfies`, for every input type and space:
-  `FailureOutcomes.satisfies_of_check`. The pointwise obligation is also necessary:
-  `FailureOutcomes.checkAt_of_satisfies`. On a list containing every required or declared
-  input, `FailureOutcomes.satisfies_of_checkAll`; with the values enumerated,
-  `FailureOutcomes.justified_of_justifiedAll`.
+  `Evidentc.Outcomes.satisfies_of_check`. The pointwise obligation is also necessary:
+  `Evidentc.Outcomes.checkAt_of_satisfies`. On a list containing every required or declared
+  input, `Evidentc.Outcomes.satisfies_of_checkAll`; with the values enumerated,
+  `Evidentc.Outcomes.justified_of_justifiedAll`.
 - Each example is `Certified` over all of its `u32` input space: `Examples.div_certified`,
   `Examples.add_certified`, `Examples.clamp_certified`, `Examples.addDiv_certified`,
   `Examples.get_certified` (inputs of `getDecl`: every list of `u32` and every `u32` index).
@@ -94,8 +99,8 @@ Proven (theorem names; the axioms of each are listed in `Axioms.lean` and checke
 - The notation gives the hand-written objects: `DslExamples.dslDiv_eq`, `dslClamp_eq`,
   `dslAddDiv_eq` (`rfl`).
 - An unmet static obligation makes the whole check fail, for every implementation and list of
-  inputs: `FailureOutcomes.staticCheck_eq_true_iff_unmet_eq_nil`,
-  `FailureOutcomes.checkAll_eq_false_of_unmet`.
+  inputs: `Evidentc.Outcomes.staticCheck_eq_true_iff_unmet_eq_nil`,
+  `Evidentc.Outcomes.checkAll_eq_false_of_unmet`.
 - Falsification controls (`FailureOutcomes/Controls.lean`, `FailureOutcomes/DslExamples.lean`).
   Each has a theorem that the check returns `false`: `*_rejected` (the pointwise check at a
   counterexample) or `*_checkAll` (the whole check, for every implementation and list of inputs,

@@ -1,4 +1,4 @@
-import FailureOutcomes.Semantics
+import Evidentc.Outcomes
 
 /-!
 # A notation for declarations of outcomes
@@ -18,10 +18,11 @@ declare_outcomes name : Decl α β ε where
 ```
 
 That the notation means what it should is shown per declaration, by `rfl` against the
-hand-written object (`FailureOutcomes/DslExamples.lean`); the macro has no proof of its own.
+hand-written object (`FailureOutcomes/DslExamples.lean` in `experiments/failure-outcomes`); the
+macro has no proof of its own.
 -/
 
-namespace FailureOutcomes
+namespace Evidentc.Outcomes
 
 /-- The kind of a failure in the notation: `mathematical`, `realization` or `resource`. -/
 def kindOfName : String → Option FailureKind
@@ -60,4 +61,4 @@ macro_rules
       cases := cases.push (← `(FailureCase.mk $name $kind $(ps[i]!) $(pls[i]!) $(ws[i]!)))
     `(def $n : $t := Decl.mk $sp [$cases,*] $s (some $sw))
 
-end FailureOutcomes
+end Evidentc.Outcomes

@@ -1,4 +1,4 @@
-import FailureOutcomes.Dsl
+import Evidentc.Outcomes.Dsl
 import FailureOutcomes.Controls
 
 /-!
@@ -13,7 +13,7 @@ one and that the check rejects; an unknown kind is refused by the macro.
 
 namespace FailureOutcomes.DslExamples
 
-open FailureOutcomes.Examples
+open Evidentc.Outcomes FailureOutcomes.Examples
 
 declare_outcomes dslDiv : Decl (U32 × U32) U32 U32 where
   space (fun _ => true)
