@@ -43,7 +43,7 @@ fn midpoint_enforced(a: u32, b: u32) -> array<u32, 2> {
 }
 ```
 
-The IR has no boolean type. `x - y` is `x + ~y + 1`, not the wrapping `-` of the IR, whose check needs a first operand that reads a variable: in a contract the variable may be only in `y`, and the sum can put the operand that reads a variable first. `and`, `or` and `not` are selects on words that are `0` or `1`. `and`, `or` and `not` are selects on words that are `0` or `1`. The expressions are not minimised.
+The IR has no boolean type. `x - y` is `x + ~y + 1`, not the wrapping `-` of the IR, whose check needs a first operand that reads a variable: in a contract the variable may be only in `y`, and the sum can put the operand that reads a variable first. `and`, `or` and `not` are selects on words that are `0` or `1`. The expressions are not minimised.
 
 ## What is reused and what is new
 
