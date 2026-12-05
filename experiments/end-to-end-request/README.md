@@ -137,11 +137,16 @@ theorem `ModelFrontendModels.byteEq_spec`, not counted.
   (`negative_controls`); tested, the elaboration controls, the runs (`execution`,
   `mutant_control`) and the counts (`reuse_counts`); assumed, that the Rust and WGSL AST
   semantics and printers agree with rustc and WGSL; unknown, the items of `not_shown`.
-- **Why it stays.** It composes four experiments that are not yet placed, and it holds model
-  instances; the request type itself would move with the layers it composes, not on its own.
-- **What would change that.** Placing the frontend, the pass contract and the open adapters in
-  a shared core would let the request (without its instances) be assessed for that core, and
-  the instances would move to their model kernels.
+- **Why it stays.** The four layers it composes are placed (the frontend, the pass contract and
+  the open adapters in evidentc-core, the comparator contracts in test-infrastructure). This
+  package is a demonstration over them, not one of them: it holds model instances (it requires
+  `model-frontend-models`, `xoshiro128-output` and `swar-byte-eq`), so its dependency closure is
+  forbidden for evidentc-core, evident-std-core and shared-math; and it is not a harness for
+  testing other code, so test-infrastructure would misdescribe it.
+- **What would change that.** Splitting the request type and `compile_sound` from the instances.
+  The request alone requires the four placed layers; with the comparator contracts it names in
+  evidentc-core it could be assessed for evidentc-core, and the instances would move with their
+  models.
 
 ## Running
 
