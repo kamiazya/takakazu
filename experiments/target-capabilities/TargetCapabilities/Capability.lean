@@ -127,7 +127,7 @@ structure Request where
 
 /-- Why a program or a request is rejected. -/
 inductive Diagnostic where
-  /-- An issue of both targets: the program is outside the IR's portable domain. -/
+  /-- An issue of every target (`Scope.ir`): the program is outside the IR's portable domain. -/
   | invalidIr (issue : Issue)
   /-- An issue of the target's own legality. -/
   | illegal (target : Target) (issue : Issue)

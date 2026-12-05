@@ -10,32 +10,34 @@ identifiers of neither language. A third target would have to shrink the fragmen
 target, or the check has to be split.
 
 This experiment splits it. Every conjunct becomes an issue with a reason code; each reason
-says whose restriction it is (both targets', Rust's or WGSL's) and whether a lowering theorem
-needs it or only the tool. On top of that it defines a small capability interface (what a
+says whose restriction it is (every target's, Rust's and WGSL's, Rust's or WGSL's) and whether
+a lowering theorem needs it or only the tool. On top of that it defines a small capability interface (what a
 backend realizes, with which relation to the IR and which assurance), a legalization that
 accepts a program with a proof of the target's legality or rejects it with explicit
 diagnostics, and Rust and WGSL adapters that reuse the shared lowerings unchanged. Nothing
 under `Evidentc/` changes, and the package depends on evidentc only; the demonstration on two
 existing models (xoshiro128-output and tile-pattern) is the separate experiment
 [target-capabilities-models](../target-capabilities-models/README.md). The same split is applied
-to a second family, `Ir.ArrayProgram` (see [The second family](#the-second-family)).
-[PREREGISTRATION.md](PREREGISTRATION.md) fixes the hypotheses, acceptance criteria and negative
-controls, with an addendum for the second family.
+to a second family, `Ir.ArrayProgram` (see [The second family](#the-second-family)), and the
+adapters are given a form whose legality and issue type are their own (see
+[Open adapters](#open-adapters)). [PREREGISTRATION.md](PREREGISTRATION.md) fixes the
+hypotheses, acceptance criteria and negative controls, with an addendum for each later phase.
 
 ## The split
 
 `TargetCapabilities.Expr.issues`, `stmtsIssues` and `Program.issues` list the issues of a term,
-in the order of the conjuncts of the existing check. The reasons:
+in the order of the conjuncts of the existing check. The scope "IR" is every target's, "Rust and
+WGSL" both of these targets' but not every target's. The reasons:
 
 | Reason | Scope | Assumed by the lowering theorem | Restriction |
 | --- | --- | --- | --- |
-| `shiftAmountRange` | both | yes | a constant shift amount of 32 or more |
-| `rotationAmountRange` | both | yes | a rotation amount of 32 or more |
-| `divisorNotNonZero` | both | yes | a divisor of `/` or `%` not shown non-zero |
-| `shiftByAmountRange` | both | yes | the amount of a shift by an expression not shown below 32 |
-| `loopCountRange` | both | yes | a loop count of `2^32` or more |
-| `nameNotLowerSnake` | both | no | a name that is not lower snake case ASCII |
-| `nameOutOfScope` | both | no | a read out of scope, an assignment to a non-variable |
+| `shiftAmountRange` | Rust and WGSL | yes | a constant shift amount of 32 or more |
+| `rotationAmountRange` | Rust and WGSL | yes | a rotation amount of 32 or more |
+| `divisorNotNonZero` | IR | yes | a divisor of `/` or `%` not shown non-zero |
+| `shiftByAmountRange` | Rust and WGSL | yes | the amount of a shift by an expression not shown below 32 |
+| `loopCountRange` | IR | yes | a loop count of `2^32` or more |
+| `nameNotLowerSnake` | IR | no | a name that is not lower snake case ASCII |
+| `nameOutOfScope` | IR | no | a read out of scope, an assignment to a non-variable |
 | `rustUntypedReceiver` | Rust | yes | a method receiver that reads no variable |
 | `rustUselessComparison` | Rust | no | `a < 0` or `0xFFFFFFFF < b` (`unused_comparisons`) |
 | `rustKeyword` | Rust | no | a Rust keyword |
@@ -47,8 +49,8 @@ in the order of the conjuncts of the existing check. The reasons:
 | `wgslReservedName` | WGSL | no | a WGSL keyword, reserved word or predeclared name |
 | `wgslRedeclaration` | WGSL | no (yes for `ArrayProgram`) | a name declared twice or with a parameter's name |
 | `wgslEmptyArray` | WGSL | yes | a program of several result words with none (`ArrayProgram`) |
-| `stateArity` | both | yes | an update in place with not as many results as parameters |
-| `stateNameCaptured` | both | yes | a state array name that is a parameter or declared |
+| `stateArity` | IR | yes | an update in place with not as many results as parameters |
+| `stateNameCaptured` | IR | yes | a state array name that is a parameter or declared |
 
 The third column says which reasons the lowering theorems of the target take as hypotheses
 (`Reason.semantic`). Only sufficiency is proven: the theorems hold under these reasons, and the
@@ -58,7 +60,11 @@ others it is not shown.
 
 `Scope.ir` is not a property of the IR's semantics, which gives every operation a value
 (`BitVec` shifts by 32 or more give 0, `x % 0 = x`); it is the portable domain of the
-operations that both targets share, with the naming and scope rules both tools enforce.
+operations, with the naming and scope rules of the IR. The amount bounds of shifts and
+rotations are not in it: a target can define a shift by 40 (Go does, with every count), so they
+are `Scope.rustAndWgsl`, a restriction of each of the two targets, and `Scope.is` counts it as
+Rust's own and as WGSL's own. The Rust legality and the WGSL legality both include them, and
+`x << 40` is IR-valid and legal for neither (`Difference.shiftFar_irValid`).
 
 `rustUntypedReceiver` is a rule of the Rust AST's semantics, not of rustc on the printed
 text: the printer writes every literal with the suffix `u32`, so rustc would accept
@@ -93,6 +99,23 @@ shadow_param, WGSL: rejected: { op := TargetCapabilities.Op.bindings, reason := 
 The existing check rejects `empty_results` for both targets. `shadow_param` declares `a`
 again as `a + 1`; it is the program that shows that the WGSL lowering of this family needs
 `wgslRedeclaration`.
+
+## Open adapters
+
+An `Adapter` (below) states its proof obligation over `Program.legalFor backend.target`, where
+`Target` and `Reason` are closed types, so it cannot carry the legality or the reasons of a
+target other than Rust and WGSL. An `OpenAdapter` takes them as fields: its own issue type, the
+issues of a program, the legality, the proof that a program is legal exactly when it has no
+issue, the AST, the lowering, the AST's semantics, the printer and the proof obligation `sound`
+over its own legality. Its definition names neither `Target` nor `Reason`.
+`OpenAdapter.emit` returns the lowering of a legal program or its issues.
+
+`Adapter.toOpen` gives every adapter that form, with the issues of `Program.issues` that apply
+to its target and its own `sound`, not reproved; `rustOpenAdapter` and `wgslOpenAdapter` are the
+Rust and WGSL adapters so, carried by `Program.toRust_eval_of_legal` and
+`Program.toWgsl_eval_of_legal`. The capability interface (`Backend`, `legalize`, `Diagnostic`)
+stays on the closed types: an open adapter has no capability table, no requests and no
+assumptions.
 
 ## The interface
 
@@ -137,8 +160,9 @@ Proven (theorems, listed in `Axioms.lean`, depending on `propext`, `Classical.ch
 - The split is exact: `Expr.checked_iff_split` and `Program.checked_iff_split`
   (`checked = true ↔ irValid ∧ rustLegal ∧ wgslLegal`). This equivalence would hold for any
   assignment of scopes to the reasons (it follows from `eq_nil_iff_clear`, since every reason
-  has one of the three scopes); that the scopes are the right ones is supported by the
-  per-target lowering theorems below and by the capability difference, not by the equivalence.
+  has a scope that `Scope.is` counts as one of `ir`, `rust` and `wgsl`); that the scopes are
+  the right ones is supported by the per-target lowering theorems below and by the capability
+  difference, not by the equivalence.
 - The Rust lowering needs no WGSL reason, and the WGSL lowering no Rust reason:
   `Program.toRust_eval_of`, `Program.toWgsl_eval_of` and `Program.toWgsl_noConstArith_of`, under
   the hypothesis that no reason applies to the target and is needed by its AST semantics; the
@@ -194,6 +218,20 @@ Proven (theorems, listed in `Axioms.lean`, depending on `propext`, `Classical.ch
   (`prerequisites_exact`); the Rust and WGSL backends pass both (`rustBackend_noExtra`,
   `wgslBackend_noExtra`), and a WGSL backend that lists `rustUselessComparison` passes the first
   and is flagged by the second (`Negative.wgslRustReason_flagged`).
+- Every issue that a per-target lowering of the second family names applies to its target
+  (`ArrayProgram.issuesFor_appliesTo`).
+- The IR validity has no amount bound: `x << 40` is IR-valid, with the single issue
+  `(shl, shiftAmountRange)`, and both adapters reject it with that issue as their target's own
+  (`Difference.shiftFar_irValid`, `Difference.shiftFar_rejected`).
+- Open adapters: what an open adapter emits is the lowering of a legal program and returns what
+  the program returns, and a rejection carries an issue (`OpenAdapter.emit_eq_lower`,
+  `OpenAdapter.emit_eval`, `OpenAdapter.emit_error_ne_nil`); an adapter's open form emits every
+  AST the adapter emits (`Adapter.toOpen_emit`); the open Rust and WGSL adapters have their
+  targets' legality and issues (`openAdapters_legal`), emit the shared lowering of every checked
+  program (`rustOpenAdapter_emit_checked`, `wgslOpenAdapter_emit_checked`), and the WGSL one no
+  const-expression arithmetic (`wgslOpenAdapter_noConstArith`); they decide the difference
+  programs and `x << 40` with the single expected issue (`Difference.rotlZero_open`,
+  `Difference.uselessComparison_open`, `Difference.shiftFar_open_rejected`).
 
 Tested by `check.sh` (the values in the manifest are verified against what it observed by
 `scripts/tested-claims.py`): rustc (`-Dwarnings`) accepts what the Rust adapter emits for
@@ -221,8 +259,9 @@ by the backend's declarations: `legalize` checks the declarations only for missi
 prerequisites, and declaring fewer reasons cannot make a target accept more. A declaration
 that names an extra reason, for example a WGSL backend that lists a Rust reason, is detected by
 `Backend.extraDiagnostics`, which `legalize` does not call. `Target` is a
-closed type with two values, so a third target needs an edit of `Target`, of
-`Reason.appliesTo` and of the reasons, not only a new backend.
+closed type with two values: an `OpenAdapter` of a third target brings its own legality and
+issue type, but a backend with a capability table, `legalize` and its diagnostics still need an
+edit of `Target`, of `Reason.appliesTo` and of the reasons.
 
 ## Scope
 
@@ -241,6 +280,12 @@ appear only as fields that the diagnostics do not inspect.
   models.
 - `rustUntypedReceiver` turned out to be a restriction of the Rust AST's semantics rather than
   of rustc on the printed text (see The split).
+- Third phase: the amount bounds left `Scope.ir` by a new scope and a wider `Scope.is`, so the
+  statements of the earlier theorems are unchanged, but `Program.irValid`, `Program.rustLegal`
+  and `Program.wgslLegal` (and their `Expr` and `ArrayProgram` versions) now mean something
+  else: the IR validity no longer includes the amount bounds, and each target's legality does.
+  The claim `split_exact` says so; the diagnostic of a program with an amount issue is now
+  `illegal` of the target rather than `invalidIr`.
 
 ## Checks
 

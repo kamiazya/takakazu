@@ -5,15 +5,17 @@ import Evidentc
 
 `Evidentc.Ir.Expr.checked` and `Evidentc.Ir.Program.checked` are conjunctions of restrictions
 of different origin: some keep every operation in the domain where the IR's `u32` operations
-and both targets' agree (a shift amount below `32`, a non-zero divisor), some are Rust's
+and every target's agree (a non-zero divisor, a loop count that fits a `u32`), some bound the
+amount of a shift or rotation below `32`, which Rust and WGSL need, some are Rust's
 (rustc's E0689 for a method call on an integer literal of unknown type, the
 `unused_comparisons` and unused-value lints, Rust keywords), and some are WGSL's (const-expression
 rules, the emulation of a rotation by two shifts, a second declaration of a name, WGSL keywords,
 reserved words and predeclared names).
 
 Here every conjunct becomes an `Issue`: the operation that raises it and a `Reason`, whose
-`Reason.scope` says whose restriction it is (`Scope.ir` for both targets, `Scope.rust`,
-`Scope.wgsl`) and whose `Reason.semantic` says whether a lowering theorem needs it (the
+`Reason.scope` says whose restriction it is (`Scope.ir` for every target, `Scope.rustAndWgsl`
+for Rust's and WGSL's, `Scope.rust`, `Scope.wgsl`) and whose `Reason.semantic` says whether a
+lowering theorem of `Ir.Program` needs it (the
 target's AST semantics gives the operation no value, or another value, without it) or only the
 tool (rustc's lints, naga's const-expression and redeclaration rules, which the AST semantics
 does not model). `Expr.issues`, `stmtsIssues` and `Program.issues` list the issues of a term;
@@ -25,8 +27,11 @@ exactly when the three predicates hold: the split loses nothing and adds nothing
 
 `Scope.ir` is not a property of the IR's semantics, which gives every operation a value
 (`BitVec` shifts by `32` or more give `0`, `x % 0 = x`): it is the part of the restrictions
-that both targets of this library share, the portable domain of the operations, together with
-the naming and scope rules that both tools enforce.
+that no target is known to do without, the portable domain of the operations, together with the
+naming and scope rules of the IR. The amount bounds of shifts and rotations are not in it: a
+target can define a shift by `40` (Go does), so they are `Scope.rustAndWgsl`, which
+`Scope.is` counts as Rust's own and as WGSL's own. `Expr.rustLegal` therefore includes them, and
+so does `Expr.wgslLegal`.
 -/
 
 namespace TargetCapabilities
@@ -39,16 +44,21 @@ inductive Target where
   | wgsl
   deriving DecidableEq, Repr
 
-/-- Whose restriction a reason is: both targets' (`ir`), Rust's or WGSL's. -/
+/-- Whose restriction a reason is: every target's (`ir`), Rust's and WGSL's but not every
+target's (`rustAndWgsl`), Rust's alone or WGSL's alone. -/
 inductive Scope where
   | ir
   | rust
   | wgsl
+  | rustAndWgsl
   deriving DecidableEq, Repr
 
-/-- The same scope, as a `Bool` that `simp` evaluates on constructors. -/
+/-- `s.is s'`: a restriction of scope `s` is one of scope `s'`. That is the same scope, or
+`rustAndWgsl` and either `rust` or `wgsl`: a restriction of both targets is each target's own.
+A `Bool` that `simp` evaluates on constructors. -/
 def Scope.is : Scope → Scope → Bool
-  | .ir, .ir | .rust, .rust | .wgsl, .wgsl => true
+  | .ir, .ir | .rust, .rust | .wgsl, .wgsl | .rustAndWgsl, .rustAndWgsl => true
+  | .rustAndWgsl, .rust | .rustAndWgsl, .wgsl => true
   | _, _ => false
 
 /-- A restriction of the IR check of `u32` programs, as a reason code. -/
@@ -116,15 +126,18 @@ inductive Reason where
 
 /-- Whose restriction the reason is. -/
 def Reason.scope : Reason → Scope
-  | .shiftAmountRange | .rotationAmountRange | .divisorNotNonZero | .shiftByAmountRange
-  | .loopCountRange | .nameNotLowerSnake | .nameOutOfScope | .stateArity
+  | .divisorNotNonZero | .loopCountRange | .nameNotLowerSnake | .nameOutOfScope | .stateArity
   | .stateNameCaptured => .ir
+  | .shiftAmountRange | .rotationAmountRange | .shiftByAmountRange => .rustAndWgsl
   | .rustUntypedReceiver | .rustUselessComparison | .rustKeyword | .rustUnusedValue => .rust
   | .wgslConstArith | .wgslConstShift | .wgslRotationEmulation | .wgslLoopRedeclaresCounter
   | .wgslReservedName | .wgslRedeclaration | .wgslEmptyArray => .wgsl
 
-/-- The lowering theorems need the reason (the target AST's semantics depends on it); `false`
-means only the tool needs it, so it is tested on the emitted files, not proven. -/
+/-- The lowering theorems of the `u32` family `Ir.Program` need the reason (the target AST's
+semantics depends on it); `false` means that only the tool needs it for that family, so it is
+tested on the emitted files, not proven. Whether a reason is needed depends on the family: the
+lowering theorems of `Ir.ArrayProgram` also need `wgslRedeclaration`, which is `false` here
+(`Reason.arraySemFor`). -/
 def Reason.semantic : Reason → Bool
   | .shiftAmountRange | .rotationAmountRange | .divisorNotNonZero | .shiftByAmountRange
   | .loopCountRange | .rustUntypedReceiver | .wgslConstArith | .wgslRotationEmulation
@@ -132,7 +145,8 @@ def Reason.semantic : Reason → Bool
   | .nameNotLowerSnake | .nameOutOfScope | .rustUselessComparison | .rustKeyword
   | .rustUnusedValue | .wgslConstShift | .wgslReservedName | .wgslRedeclaration => false
 
-/-- The reason restricts programs for target `t`: it is both targets' or `t`'s own. -/
+/-- The reason restricts programs for target `t`: it is every target's or `t`'s own (which
+includes a restriction of both Rust and WGSL, `Scope.is`). -/
 def Reason.appliesTo (r : Reason) : Target → Bool
   | .rust => r.scope.is .ir || r.scope.is .rust
   | .wgsl => r.scope.is .ir || r.scope.is .wgsl
@@ -249,11 +263,11 @@ def Expr.issues : Ir.Expr → List Issue
         [⟨.select, .rustUselessComparison⟩] ++
       Expr.issues a ++ Expr.issues b ++ Expr.issues t ++ Expr.issues f
 
-/-- No issue of both targets: the portable domain of the operations. -/
+/-- No issue of every target: the portable domain of the operations. -/
 def Expr.irValid (e : Ir.Expr) : Bool := clearOf (·.scope.is .ir) (Expr.issues e)
-/-- No issue of Rust's own. -/
+/-- No issue of Rust's own (including those of Rust and WGSL). -/
 def Expr.rustLegal (e : Ir.Expr) : Bool := clearOf (·.scope.is .rust) (Expr.issues e)
-/-- No issue of WGSL's own. -/
+/-- No issue of WGSL's own (including those of Rust and WGSL). -/
 def Expr.wgslLegal (e : Ir.Expr) : Bool := clearOf (·.scope.is .wgsl) (Expr.issues e)
 
 /-- The existing check holds exactly when the expression has no issue. -/
@@ -373,11 +387,11 @@ def Program.issues (p : Ir.Program) : List Issue :=
     need (Ir.inScope p.params [] (fun vs => p.result.within vs) p.body)
       [⟨.names, .nameOutOfScope⟩]
 
-/-- No issue of both targets. -/
+/-- No issue of every target. -/
 def Program.irValid (p : Ir.Program) : Bool := clearOf (·.scope.is .ir) (Program.issues p)
-/-- No issue of Rust's own. -/
+/-- No issue of Rust's own (including those of Rust and WGSL). -/
 def Program.rustLegal (p : Ir.Program) : Bool := clearOf (·.scope.is .rust) (Program.issues p)
-/-- No issue of WGSL's own. -/
+/-- No issue of WGSL's own (including those of Rust and WGSL). -/
 def Program.wgslLegal (p : Ir.Program) : Bool := clearOf (·.scope.is .wgsl) (Program.issues p)
 
 /-- The existing check holds exactly when the program has no issue. -/
