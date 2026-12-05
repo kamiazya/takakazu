@@ -386,6 +386,101 @@ with tempfile.TemporaryDirectory() as tmp:
         if verdict["verdict"] != "incomplete":
             fail(f"control stale manifest: {unit} → {dest} is {verdict['verdict']}, not "
                  "incomplete")
+    # A closure rule allows nodes by name, so a node name must stand for one package of the
+    # repository. Here alpha requires a git package named evidentc, and the repository has
+    # its own package evidentc at the root: without the check, alpha's closures would be read
+    # as allowed for evidentc-core. A git requirement named like a package of the repository,
+    # or two packages with one node name, make the packages involved incomplete, and so every
+    # closure through them, for a package unit and for a module unit alike.
+    core = {"lakefile.toml": 'name = "evidentc"\n\n[[lean_lib]]\nname = "Evidentc"\n',
+            "Evidentc.lean": "-- no imports\n"}
+    r = build(tmp, core)
+    _, out, problems = collect("deps", str(r))
+    if any("node name" in p or "from git has the name" in p for p in problems):
+        fail(f"control node names: a root package evidentc alone is a problem: {problems}")
+    git_core = "https://example.invalid/evidentc.git"
+    impostor = {**core,
+                "experiments/alpha/lakefile.toml": f"""name = "alpha"
+defaultTargets = ["Alpha"]
+
+[[require]]
+name = "evidentc"
+git = "{git_core}"
+rev = "main"
+
+[[lean_lib]]
+name = "Alpha"
+""",
+                "experiments/alpha/lake-manifest.json": json.dumps({
+                    "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
+                    "lakeDir": ".lake", "packages": [
+                        {"url": git_core, "type": "git", "subDir": None, "scope": "",
+                         "rev": MATHLIB_REV, "name": "evidentc",
+                         "manifestFile": "lake-manifest.json", "inputRev": "main",
+                         "inherited": False, "configFile": "lakefile.toml"}]}),
+                "experiments/alpha/Alpha.lean": "/- the package -/\nimport Alpha.Core\n"}
+    for name, edits, text, package in (
+            ("git requirement named like a package of the repository", impostor,
+             "require evidentc from git has the name of the package", "alpha/package"),
+            ("two packages with one node name",
+             {**impostor, "std/lakefile.toml": core["lakefile.toml"],
+              "experiments/alpha/lakefile.toml": impostor["experiments/alpha/lakefile.toml"]
+              .replace(f'git = "{git_core}"\nrev = "main"', 'path = "../../std"'),
+              "experiments/alpha/lake-manifest.json": json.dumps({
+                  "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
+                  "lakeDir": ".lake", "packages": [
+                      {"type": "path", "scope": "", "name": "evidentc",
+                       "manifestFile": "lake-manifest.json", "inherited": False,
+                       "dir": "../../std", "configFile": "lakefile.toml"}]}),
+              "std/Evidentc.lean": "-- no imports\n"},
+             "share the node name evidentc", "evidentc")):
+        r = deps_control(name, edits, text, package=package)
+        for unit in ("alpha/package", "alpha/core"):
+            verdict, _ = closure(r, unit, "evidentc-core")
+            if verdict["verdict"] != "incomplete":
+                fail(f"control {name}: {unit} → evidentc-core is {verdict['verdict']} "
+                     f"{verdict['packages']}, not incomplete")
+    # An inherited git entry of a manifest named like a package of the repository: alpha
+    # requires the root package evidentc by path, and its manifest also lists a git package
+    # named evident-std, the name of the package std/.
+    std = {"std/lakefile.toml": 'name = "evident-std"\n\n[[lean_lib]]\nname = "EvidentStd"\n',
+           "std/EvidentStd.lean": "-- no imports\n"}
+    by_path = {**core, **std,
+               "experiments/alpha/lakefile.toml": impostor["experiments/alpha/lakefile.toml"]
+               .replace(f'git = "{git_core}"\nrev = "main"', 'path = "../.."'),
+               "experiments/alpha/Alpha.lean": impostor["experiments/alpha/Alpha.lean"]}
+    entries = [{"type": "path", "scope": "", "name": "evidentc",
+                "manifestFile": "lake-manifest.json", "inherited": False, "dir": "../..",
+                "configFile": "lakefile.toml"}]
+    r = build(tmp, {**by_path, "experiments/alpha/lake-manifest.json": json.dumps({
+        "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
+        "lakeDir": ".lake", "packages": entries})})
+    for unit in ("alpha/package", "alpha/core"):
+        verdict, _ = closure(r, unit, "evidentc-core")
+        if verdict["verdict"] != "allowed":
+            fail(f"control node names: without the git entry, {unit} → evidentc-core is "
+                 f"{verdict['verdict']} {verdict['packages']}, not allowed")
+    inherited = {"url": "https://example.invalid/evident-std.git", "type": "git",
+                 "subDir": None, "scope": "", "rev": MATHLIB_REV, "name": "evident-std",
+                 "manifestFile": "lake-manifest.json", "inputRev": "main",
+                 "inherited": True, "configFile": "lakefile.toml"}
+    r = deps_control("inherited git entry named like a package of the repository",
+                     {**by_path, "experiments/alpha/lake-manifest.json": json.dumps({
+                         "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
+                         "lakeDir": ".lake", "packages": entries + [inherited]})},
+                     "git entry evident-std has the name of the package",
+                     package="alpha/package")
+    for unit in ("alpha/package", "alpha/core"):
+        verdict, _ = closure(r, unit, "evidentc-core")
+        if verdict["verdict"] != "incomplete":
+            fail(f"control inherited git entry: {unit} → evidentc-core is "
+                 f"{verdict['verdict']} {verdict['packages']}, not incomplete")
+    deps_control("two manifest entries with one name",
+                 {**by_path, "experiments/alpha/lake-manifest.json": json.dumps({
+                     "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
+                     "lakeDir": ".lake", "packages": [{**inherited, "name": "evidentc"}]
+                     + entries})},
+                 "stale: two entries named evidentc", package="alpha/package")
     r = deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
                      "experiments/alpha/Alpha.lean: changed from", commit_edits=False,
                      package="alpha/package")

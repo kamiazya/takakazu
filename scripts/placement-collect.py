@@ -65,6 +65,11 @@ boundaries):
               the package that requires one is taken to reach every inherited git package of
               the manifest, and an inherited one every other. This can only add edges, so it
               can make a closure forbidden that is allowed, never the reverse.
+  names       A closure rule allows nodes by name, so a name must stand for one package of
+              the repository: two packages with one node name, or a git requirement or
+              manifest git entry (direct or inherited) named like a package of the
+              repository, is a problem, and the packages involved are incomplete, module
+              units included. Two manifest entries with one name make the manifest stale.
   imports     The header of every Lean module reachable from a library or executable root
               of the package: `prelude` and `import` lines, after comments. An import whose
               first component is not a module of the package, of a path package it
@@ -326,9 +331,30 @@ class Repo:
                     pkg["complete"] = False
             pkg["node"] = self.node_of(rel, pkg["lake"])
             self.packages[rel] = pkg
-        by_lake = {}
+        # A node is named after its Lake package outside experiments/, and a closure rule
+        # allows nodes by that name (evidentc, evident-std). So the name must stand for one
+        # package of this repository: two packages with one node name, or a git requirement
+        # named like a package of this repository, would let another package pass as the
+        # allowed one. Every package involved is read as incomplete, so a closure through it
+        # is never allowed.
+        by_node = self.by_node = {}
         for pkg in self.packages.values():
-            by_lake.setdefault(pkg["lake"], []).append(pkg["dir"])
+            by_node.setdefault(pkg["node"], []).append(pkg)
+        for node, pkgs in sorted(by_node.items()):
+            if len(pkgs) > 1:
+                dirs = ", ".join(sorted(q["dir"] or "." for q in pkgs))
+                self.problem(f"packages {dirs} share the node name {node}")
+                for q in pkgs:
+                    q["complete"] = False
+                    q["name_clash"] = True
+        for pkg in self.packages.values():
+            for r in pkg["requires"]:
+                if "git" in r and r["name"] in by_node:
+                    self.problem(f"{pkg['file']}: require {r['name']} from git has the name of "
+                                 f"the package of this repository at "
+                                 f"{by_node[r['name']][0]['dir'] or '.'}")
+                    pkg["complete"] = False
+                    pkg["name_clash"] = True
         # Resolve path requires to packages.
         for pkg in self.packages.values():
             for r in pkg["requires"]:
@@ -348,6 +374,17 @@ class Repo:
                     r["dir"] = target
         for pkg in self.packages.values():
             self.check_manifest(pkg)
+        # The same rule for the git entries of each manifest, direct or inherited: a git
+        # package that Lake fetches under the name of a package of this repository could stand
+        # in for it.
+        for pkg in self.packages.values():
+            for g in (pkg.get("manifest") or {"git": []})["git"]:
+                if g["name"] in self.by_node:
+                    f = f"{pkg['dir']}/lake-manifest.json" if pkg["dir"] else "lake-manifest.json"
+                    self.problem(f"{f}: git entry {g['name']} has the name of the package of "
+                                 f"this repository at {self.by_node[g['name']][0]['dir'] or '.'}")
+                    pkg["complete"] = False
+                    pkg["name_clash"] = True
         for pkg in self.packages.values():
             for r in pkg["requires"]:
                 to = self.packages[r["dir"]]["node"] if "dir" in r else r["name"]
@@ -391,7 +428,12 @@ class Repo:
             entries = m.get("packages", [])
             if strip_guillemets(m.get("name", "")) != pkg["lake"]:
                 stale.append(f"name {m.get('name')!r}, the lakefile says {pkg['lake']!r}")
-            by_name = {strip_guillemets(e.get("name", "")): e for e in entries}
+            by_name = {}
+            for e in entries:
+                name = strip_guillemets(e.get("name", ""))
+                if name in by_name:
+                    stale.append(f"two entries named {name}")
+                by_name[name] = e
             direct = {r["name"] for r in pkg["requires"]}
             for r in pkg["requires"]:
                 e = by_name.get(r["name"])
@@ -637,7 +679,11 @@ class Repo:
         if "modules" in unit:
             found = {}
             complete = self.walk(pkg, unit["modules"], found, problems_complete=False)
-            if complete and pkg["manifest"] is not None and self.manifest_ok(pkg):
+            # A module unit is read through its own imports, not through the completeness of
+            # its package, except for a clash of node names (read_lake): the names its
+            # package requires could then stand for another package.
+            if complete and pkg["manifest"] is not None and self.manifest_ok(pkg) \
+                    and not pkg.get("name_clash"):
                 # The closure of a unit is that of its source imports and of the Lake
                 # requirements of the package that holds it (docs/placement-policy.md,
                 # Criteria): a unit that imports less than its package still builds only
