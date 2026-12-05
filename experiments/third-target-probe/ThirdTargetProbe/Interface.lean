@@ -27,9 +27,11 @@ it, a binary32 multiply-add written without explicit conversions (which Go may f
 written with them, and a parallel loop. `requestDiagnostics` rejects a request the table
 cannot meet.
 
-`Difference` exhibits programs that are legal for Go and fail the IR validity of
-target-capabilities (`Scope.ir`): a shift by 40, a rotation by 40 and a shift by an
-expression that is not bounded below 32.
+`Difference` exhibits programs that are legal for Go and for neither Rust nor WGSL: a shift
+by 40, a rotation by 40 and a shift by an expression that is not bounded below 32. Each is
+valid for the IR of target-capabilities; its single issue is an amount bound, which
+target-capabilities files under `Scope.rustAndWgsl`, not `Scope.ir`, and which Go's legality
+does not include.
 -/
 
 namespace ThirdTargetProbe
@@ -187,7 +189,7 @@ theorem goLegalize_error_ne_nil {p : Ir.Program} {ds : List GoDiagnostic}
     intro hn
     exact hl (goLegal_of_diagnostics_nil hn)
 
-/-! ## H1: legal for Go, outside the IR validity -/
+/-! ## H1: legal for Go, illegal for Rust and WGSL by an amount bound -/
 
 namespace Difference
 
@@ -202,16 +204,25 @@ def rotlFar : Program := ⟨["x"], [], .rotl (.var "x") 40⟩
 /-- `x << y`, the amount not bounded below 32. -/
 def shiftByAny : Program := ⟨["x", "y"], [], .shlBy (.var "x") (.var "y")⟩
 
-/-- Each program is legal for Go and fails the IR validity of target-capabilities, with the
-single reason of the amount bound. -/
-theorem go_legal_not_irValid :
+/-- Each program is legal for Go and valid for the IR of target-capabilities; its single issue
+is the amount bound, whose scope is `Scope.rustAndWgsl` (a restriction of Rust and WGSL, not of
+every target), so it is legal for neither Rust nor WGSL. Go's legality does not include the
+amount bounds (`goShared`). -/
+theorem go_legal_rust_wgsl_illegal :
     goLegal shiftFar = true ∧ goLegal rotlFar = true ∧ goLegal shiftByAny = true ∧
-      Program.irValid shiftFar = false ∧ Program.irValid rotlFar = false ∧
-      Program.irValid shiftByAny = false ∧
-      (Program.issues shiftFar).filter (·.reason.scope.is .ir) = [⟨.shl, .shiftAmountRange⟩] ∧
-      (Program.issues rotlFar).filter (·.reason.scope.is .ir) = [⟨.rotl, .rotationAmountRange⟩] ∧
-      (Program.issues shiftByAny).filter (·.reason.scope.is .ir) =
-        [⟨.shlBy, .shiftByAmountRange⟩] := by
+      Program.irValid shiftFar = true ∧ Program.irValid rotlFar = true ∧
+      Program.irValid shiftByAny = true ∧
+      Program.issues shiftFar = [⟨.shl, .shiftAmountRange⟩] ∧
+      Program.issues rotlFar = [⟨.rotl, .rotationAmountRange⟩] ∧
+      Program.issues shiftByAny = [⟨.shlBy, .shiftByAmountRange⟩] ∧
+      Reason.shiftAmountRange.scope = .rustAndWgsl ∧
+      Reason.rotationAmountRange.scope = .rustAndWgsl ∧
+      Reason.shiftByAmountRange.scope = .rustAndWgsl ∧
+      goShared .shiftAmountRange = false ∧ goShared .rotationAmountRange = false ∧
+      goShared .shiftByAmountRange = false ∧
+      Program.legalFor .rust shiftFar = false ∧ Program.legalFor .wgsl shiftFar = false ∧
+      Program.legalFor .rust rotlFar = false ∧ Program.legalFor .wgsl rotlFar = false ∧
+      Program.legalFor .rust shiftByAny = false ∧ Program.legalFor .wgsl shiftByAny = false := by
   decide
 
 /-- The Go adapter emits them, and the Go functions return the IR's values: `0` for the shift by
@@ -221,10 +232,10 @@ theorem go_values (x : BitVec 32) :
       (lowerProgram "shift_far" shiftFar).eval [x] = some 0 ∧
       (lowerProgram "rotl_far" rotlFar).eval [x] = some (x.rotateLeft 8) := by
   refine ⟨?_, ?_, ?_⟩
-  · simp [OpenAdapter.emit, goAdapter, go_legal_not_irValid.1]
-  · rw [lowerProgram_eval_of_legal _ _ go_legal_not_irValid.1]
+  · simp [OpenAdapter.emit, goAdapter, go_legal_rust_wgsl_illegal.1]
+  · rw [lowerProgram_eval_of_legal _ _ go_legal_rust_wgsl_illegal.1]
     simp [shiftFar, Program.eval, Ir.paramEnv, Ir.execStmts, Ir.Expr.eval, Ir.Env.lookup]
-  · rw [lowerProgram_eval_of_legal _ _ go_legal_not_irValid.2.1]
+  · rw [lowerProgram_eval_of_legal _ _ go_legal_rust_wgsl_illegal.2.1]
     simp [rotlFar, Program.eval, Ir.paramEnv, Ir.execStmts, Ir.Expr.eval, Ir.Env.lookup,
       BitVec.rotateLeft]
 

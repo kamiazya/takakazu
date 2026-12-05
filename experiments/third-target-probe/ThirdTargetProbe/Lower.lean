@@ -14,8 +14,8 @@ Go's legality reuses the issue lists of `experiments/target-capabilities`
 the issues of Go's own (`GoReason`). Of the reasons that target-capabilities files under
 `Scope.ir`, Go needs the zero divisor and the loop count (its AST semantics gives no value
 without them) and the naming and scope rules (the compiler's); it does not need the bounds of
-the shift and rotation amounts or of a shift by an expression, because Go defines those
-operations for every amount.
+the shift and rotation amounts or of a shift by an expression, which target-capabilities files
+under `Scope.rustAndWgsl`, because Go defines those operations for every amount.
 
 `lowerProgram_eval_of` proves that, for every program with no issue that the Go AST semantics
 needs (`goReady`) and every list of arguments, the Go function returns what the program

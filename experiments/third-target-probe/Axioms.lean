@@ -13,7 +13,7 @@ import ThirdTargetProbe
 #print axioms ThirdTargetProbe.goLegal_of_diagnostics_nil
 #print axioms ThirdTargetProbe.goLegalize_ok
 #print axioms ThirdTargetProbe.goLegalize_error_ne_nil
-#print axioms ThirdTargetProbe.Difference.go_legal_not_irValid
+#print axioms ThirdTargetProbe.Difference.go_legal_rust_wgsl_illegal
 #print axioms ThirdTargetProbe.Difference.go_values
 #print axioms ThirdTargetProbe.Negative.divByParam_diagnostics
 #print axioms ThirdTargetProbe.Negative.zeroValue_bypass_refuted
