@@ -778,28 +778,6 @@
    "scope": "batch observations over scalar outcomes: per-element agreement with the sequential reference, schedule independence, invalidation scope, dependent propagation without silent drops, and lawful failure aggregates, Lean v4.19.0"
   },
   {
-   "unit": "batch-failures/lowering",
-   "experiment": "batch-failures",
-   "modules": [
-    "BatchFailures.Layout",
-    "BatchFailures.Lowering"
-   ],
-   "theorems": [
-    "BatchFailures.Layout.run_batch",
-    "BatchFailures.Layout.run_observe",
-    "BatchFailures.Layout.run_mask_bit",
-    "BatchFailures.Layout.run_sentinel_decode",
-    "BatchFailures.Layout.run_batchReverse",
-    "BatchFailures.Layout.rust_run",
-    "BatchFailures.Layout.wgsl_run",
-    "BatchFailures.Layout.lowered_batch"
-   ],
-   "destinations": [
-    "evidentc-core"
-   ],
-   "scope": "a batch of u32 sums with two declared failures lowered to one u32 array by the indexed IR of evidentc: per-element status and value words that decode to the observation, a bit mask equal to failureSet and a sentinel that decodes to minFailingIndex, for every N, preserved by the Rust and WGSL lowerings; sequential execution only, Lean v4.19.0"
-  },
-  {
    "unit": "failure-execution/analysis",
    "experiment": "failure-execution",
    "modules": [
@@ -848,6 +826,28 @@
     "retain"
    ],
    "scope": "The models xoshiro128 output and SWAR byte comparison passed through the model-frontend experiment: the generated u32 Programs equal the hand-written ones, so their existing Rust and WGSL lowering theorems apply, Lean v4.19.0"
+  },
+  {
+   "unit": "batch-failures/lowering",
+   "experiment": "batch-failures",
+   "modules": [
+    "BatchFailures.Layout",
+    "BatchFailures.Lowering"
+   ],
+   "theorems": [
+    "BatchFailures.Layout.run_batch",
+    "BatchFailures.Layout.run_observe",
+    "BatchFailures.Layout.run_mask_bit",
+    "BatchFailures.Layout.run_sentinel_decode",
+    "BatchFailures.Layout.run_batchReverse",
+    "BatchFailures.Layout.rust_run",
+    "BatchFailures.Layout.wgsl_run",
+    "BatchFailures.Layout.lowered_batch"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "a batch of u32 sums with two declared failures lowered to one u32 array by the indexed IR of evidentc: per-element status and value words that decode to the observation, a bit mask equal to failureSet and a sentinel that decodes to minFailingIndex, for every N, preserved by the Rust and WGSL lowerings; sequential execution only, Lean v4.19.0"
   }
  ]
 }
