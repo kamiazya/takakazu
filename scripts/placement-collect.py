@@ -326,9 +326,28 @@ class Repo:
                     pkg["complete"] = False
             pkg["node"] = self.node_of(rel, pkg["lake"])
             self.packages[rel] = pkg
-        by_lake = {}
+        # A node is named after its Lake package outside experiments/, and a closure rule
+        # allows nodes by that name (evidentc, evident-std). So the name must stand for one
+        # package of this repository: two packages with one node name, or a git requirement
+        # named like a package of this repository, would let another package pass as the
+        # allowed one. Every package involved is read as incomplete, so a closure through it
+        # is never allowed.
+        by_node = {}
         for pkg in self.packages.values():
-            by_lake.setdefault(pkg["lake"], []).append(pkg["dir"])
+            by_node.setdefault(pkg["node"], []).append(pkg)
+        for node, pkgs in sorted(by_node.items()):
+            if len(pkgs) > 1:
+                dirs = ", ".join(sorted(q["dir"] or "." for q in pkgs))
+                self.problem(f"packages {dirs} share the node name {node}")
+                for q in pkgs:
+                    q["complete"] = False
+        for pkg in self.packages.values():
+            for r in pkg["requires"]:
+                if "git" in r and r["name"] in by_node:
+                    self.problem(f"{pkg['file']}: require {r['name']} from git has the name of "
+                                 f"the package of this repository at "
+                                 f"{by_node[r['name']][0]['dir'] or '.'}")
+                    pkg["complete"] = False
         # Resolve path requires to packages.
         for pkg in self.packages.values():
             for r in pkg["requires"]:

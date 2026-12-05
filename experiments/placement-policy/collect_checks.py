@@ -386,6 +386,22 @@ with tempfile.TemporaryDirectory() as tmp:
         if verdict["verdict"] != "incomplete":
             fail(f"control stale manifest: {unit} → {dest} is {verdict['verdict']}, not "
                  "incomplete")
+    # A closure rule allows nodes by name, so a node name must stand for one package of the
+    # repository: a git requirement named like a package of the repository, or two packages
+    # with one node name, make the packages involved incomplete.
+    core = 'name = "evidentc"\n\n[[lean_lib]]\nname = "Evidentc"\n'
+    r = build(tmp, {"lakefile.toml": core})
+    _, out, problems = collect("deps", str(r))
+    if any("node name" in p or "from git has the name" in p for p in problems):
+        fail(f"control node names: a root package evidentc alone is a problem: {problems}")
+    impostor = FILES["experiments/beta/lakefile.toml"].replace(
+        'name = "mathlib"\ngit', 'name = "evidentc"\ngit')
+    deps_control("git requirement named like a package of the repository",
+                 {"lakefile.toml": core, "experiments/beta/lakefile.toml": impostor},
+                 "require evidentc from git has the name of the package", package="beta/package")
+    deps_control("two packages with one node name",
+                 {"lakefile.toml": core, "std/lakefile.toml": core},
+                 "share the node name evidentc", package="evidentc")
     r = deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
                      "experiments/alpha/Alpha.lean: changed from", commit_edits=False,
                      package="alpha/package")
