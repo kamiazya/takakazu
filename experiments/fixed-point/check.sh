@@ -14,8 +14,10 @@
 # negative control); rustc on the emitted Rust and naga on the emitted WESL (through the shared
 # checker); the decimal literals of fir_f32 against the exact coefficients (Python fractions);
 # the requirement checker (the proven claims met; format_minimality, which is not proven,
-# unmet); the emitted Rust against the vectors and the comparison with the exact values and
-# binary32 (vectors_cpu.rs); and seven mutated copies of the emitted Rust, each of which must
+# unmet); the emitted Rust against the vectors (fir_f32 under bit equality up to NaN,
+# scripts/f32_results.rs, with the counts of NaN results, and a copy of the vectors with one
+# expected result changed to a NaN, which must fail) and the comparison with the exact values
+# and binary32 (vectors_cpu.rs); and seven mutated copies of the emitted Rust, each of which must
 # make vectors_cpu.rs fail.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts, errors; out/tested-claims.json) and the committed record of
@@ -192,11 +194,36 @@ python3 "$tc" grab "$rec" vectors.kernel out/vectors_cpu.log '^vectors: ([0-9]+)
 python3 "$tc" grab "$rec" vectors.f32 out/vectors_cpu.log '^vectors: [0-9]+ kernel inputs, ([0-9]+) binary32 inputs'
 python3 "$tc" grab "$rec" vectors.encode out/vectors_cpu.log ' ([0-9]+) rationals, [0-9]+ mismatches$'
 python3 "$tc" grab "$rec" vectors.mismatches out/vectors_cpu.log ' rationals, ([0-9]+) mismatches$'
+python3 "$tc" grab-all "$rec" vectors.agree. out/vectors_cpu.log \
+  '^(?P<key>binary32 vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
 python3 "$tc" grab "$rec" comparison.count out/vectors_cpu.log '^comparison: ([0-9]+) input vectors'
 python3 "$tc" grab "$rec" comparison.above out/vectors_cpu.log '^comparison: [0-9]+ input vectors, ([0-9]+) results above the tolerance'
 python3 "$tc" grab "$rec" comparison.floor out/vectors_cpu.log '^fixed floor max error: (.*)$'
 python3 "$tc" grab "$rec" comparison.nearest out/vectors_cpu.log '^fixed nearest max error: (.*)$'
 python3 "$tc" grab "$rec" comparison.f32 out/vectors_cpu.log '^binary32 max error: (.*)$'
+
+step "the equality of scripts/f32_results.rs: a value against a NaN fails"
+# The comparison identifies NaNs and nothing else. A copy of the vectors with the expected
+# result of the first `f` line changed to the quiet NaN must fail with exactly one mismatch; a
+# lowering that turned a value into a NaN gives the same pair with the operands exchanged, and
+# the equality is symmetric. No expected result of fir_f32 is a NaN (checked here), so the
+# converse controls (a NaN for another NaN passes, a NaN changed to a value fails) cannot be
+# made from these vectors; vectors_cpu.rs runs the self-test of scripts/f32_results.rs, which
+# checks both on boundary patterns, before it compares anything.
+grep -q '^binary32 vectors: [0-9]* results compared, 0 both NaN' out/vectors_cpu.log \
+  || { echo "an expected result of fir_f32 is a NaN: add the controls for it" >&2; exit 1; }
+awk '$1 == "f" && !done { $7 = 2143289344; done = 1 } { print }' out/vectors.txt > out/vectors_value_to_nan.txt
+cmp -s out/vectors.txt out/vectors_value_to_nan.txt && { echo "the control changed nothing" >&2; exit 1; }
+set +e
+./out/vectors_cpu out/vectors_value_to_nan.txt > out/vectors_cpu_value_to_nan.log 2>&1
+rc=$?
+set -e
+grep '^binary32 vectors: ' out/vectors_cpu_value_to_nan.log
+[ "$rc" -eq 1 ] || { echo "vectors_cpu on value_to_nan: exit code $rc, expected 1" >&2; exit 1; }
+grep -qE '^binary32 vectors: [0-9]+ results compared, 0 both NaN \(0 of them with different bits\), 1 mismatched$' \
+  out/vectors_cpu_value_to_nan.log \
+  || { echo "value_to_nan: expected exactly one mismatch and no NaN pair" >&2; exit 1; }
+echo "a value changed to a NaN fails with one mismatch"
 
 step "negative control: seven mutated copies of the emitted Rust each fail vectors_cpu.rs"
 # mutate NAME FROM TO: a copy of the emitted Rust with every occurrence of the fixed text FROM
@@ -242,6 +269,10 @@ python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
 n=$(sed -n 's/^vectors: \([0-9]*\) kernel inputs.*/\1/p' out/vectors_cpu.log)
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_vectors \
   "on the $n input vectors" "on the $((n + 1)) input vectors"
+# and with a wrong count of the results of fir_f32 compared under bit equality up to NaN.
+m=$(sed -n 's/^binary32 vectors: \([0-9]*\) results compared.*/\1/p' out/vectors_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_vectors \
+  "of the $m results compared" "of the $((m + 1)) results compared"
 
 current=""
 echo "All fixed-point checks passed."

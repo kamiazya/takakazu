@@ -19,7 +19,9 @@
 # (`generate check`, and `generate f32-example check` for a control model with no error
 # bound), edge_cpu.rs (sampled and edge inputs, and every f32 input from 1 to 10^6
 # against the proven error bound), and reference_cpu.rs (a hand-written powi reference,
-# built as a release and a debug build, one claim per build profile).
+# built as a release and a debug build, one claim per build profile; the results compared under
+# bit equality up to NaN, scripts/f32_results.rs, with the counts of NaN results, and a negative
+# control of that equality).
 #
 # Building the generator executable compiles the C code of every mathlib module it
 # imports; without a warm .lake directory this takes more than ten minutes.
@@ -292,21 +294,31 @@ for profile in release debug; do
   ./out/reference_cpu_$profile | tee out/reference_cpu_$profile.txt
   # Claims powi_reference_within_bound_<profile>, and the run-time half of
   # powi_reference_bits_<profile>.
-  grep -qx 'runtime,count=166994945,differ=0,reference_over_bound=0' out/reference_cpu_$profile.txt \
-    || { echo "$profile: expected the same bits and the bound on every input from 1 to 10^6" >&2; exit 1; }
+  grep -qx 'runtime,count=166994945,differ=0,nan=0,nan_differ=0,reference_over_bound=0' out/reference_cpu_$profile.txt \
+    || { echo "$profile: expected the same bits, no NaN and the bound on every input from 1 to 10^6" >&2; exit 1; }
 done
 # Claim powi_reference_bits_release (refuted): 455 of the 1000 constants differ. The count
 # depends on rustc/LLVM and the target (pinned by ci.json's rust-toolchain, x86_64); when the
 # pin is raised, update this count and the claim's evidence and scope in Main.lean.
-grep -qx 'constants,count=1000,differ=455,reference_over_bound=0' out/reference_cpu_release.txt \
+grep -qx 'constants,count=1000,differ=455,nan=0,nan_differ=0,reference_over_bound=0' out/reference_cpu_release.txt \
   || { echo "release: expected 455 of 1000 constant wavelengths to differ, within the bound" >&2; exit 1; }
 # Claim powi_reference_bits_debug (tested): none of them differs.
-grep -qx 'constants,count=1000,differ=0,reference_over_bound=0' out/reference_cpu_debug.txt \
+grep -qx 'constants,count=1000,differ=0,nan=0,nan_differ=0,reference_over_bound=0' out/reference_cpu_debug.txt \
   || { echo "debug: expected the same bits at the 1000 constant wavelengths" >&2; exit 1; }
-echo "powi reference: release differs at 455 / 1000 constants, debug at 0; both within the bound"
+echo "powi reference: release differs at 455 / 1000 constants, debug at 0; no result NaN; both within the bound"
+# The equality of scripts/f32_results.rs identifies NaNs and nothing else. Negative control: the
+# debug build with the generated result of the first constant wavelength replaced by a NaN (a
+# lowering that turned a value into a NaN) must count exactly one difference. No result above is
+# a NaN, so the converse controls (a NaN for another NaN passes, a NaN against a value fails in
+# the other order) cannot be made from these inputs; reference_cpu.rs runs the self-test of
+# scripts/f32_results.rs, which checks them on boundary patterns, before it compares anything.
+./out/reference_cpu_debug generated-to-nan | tee out/reference_cpu_control.txt
+grep -qx 'constants,count=1000,differ=1,nan=0,nan_differ=0,reference_over_bound=0' out/reference_cpu_control.txt \
+  || { echo "generated-to-nan: expected exactly one difference at the 1000 constant wavelengths" >&2; exit 1; }
+echo "a generated result changed to a NaN is counted as one difference"
 for profile in release debug; do
   python3 "$tc" grab-all "$rec" "$profile." out/reference_cpu_$profile.txt \
-    '^(?P<key>runtime|constants),count=(?P<count>[0-9]+),differ=(?P<differ>[0-9]+),reference_over_bound=(?P<over>[0-9]+)$'
+    '^(?P<key>runtime|constants),count=(?P<count>[0-9]+),differ=(?P<differ>[0-9]+),nan=(?P<nan>[0-9]+),nan_differ=(?P<nan_differ>[0-9]+),reference_over_bound=(?P<over>[0-9]+)$'
 done
 
 step "tested claims: the manifest states what the checks above and the record of run-rayleigh.sh observed"
@@ -315,6 +327,10 @@ python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
 n=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["release.constants.differ"])' "$rec")
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json powi_reference_bits_release \
   "differ at $n of" "differ at $((n + 1)) of"
+# and with a wrong count of the NaN results of the debug build.
+m=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["debug.runtime.nan"])' "$rec")
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json powi_reference_bits_debug \
+  "and $m of the run-time results were NaN" "and $((m + 1)) of the run-time results were NaN"
 
 current=""
 echo "All derive-rayleigh checks passed."
