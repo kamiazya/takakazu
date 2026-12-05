@@ -1,0 +1,32 @@
+# ModelFrontendModels: the models of xoshiro128-output and swar-byte-eq read by the frontend of
+# model-frontend, with the theorems that the generated u32 Programs are the hand-written ones,
+# and the existing lowering theorems applied to them.
+name = "model-frontend-models"
+defaultTargets = ["ModelFrontendModels", "report"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# The frontend: the term language, the translation and the reader command.
+[[require]]
+name = "model-frontend"
+path = "../model-frontend"
+
+# The hand-written programs and kernels of the xoshiro128 output functions.
+[[require]]
+name = "xoshiro128-output"
+path = "../xoshiro128-output"
+
+# The hand-written program and kernels of the SWAR byte comparison.
+[[require]]
+name = "swar-byte-eq"
+path = "../swar-byte-eq"
+
+[[lean_lib]]
+name = "ModelFrontendModels"
+
+[[lean_exe]]
+name = "report"
+root = "Main"
