@@ -69,6 +69,49 @@ overflow or a NaN in the value that is not chosen can still make the result inde
 `select` does not guard against such a value. Posterize does not hit this: the values of each
 choice are `x`, `0`, `1` or `m`, which compute nothing.
 
+## floor and fract
+
+The second part of the experiment, pre-registered in [PREREGISTRATION.md](PREREGISTRATION.md)
+before its definitions and proofs, adds `floor` to the shared `f32` IR and writes the fractional
+part from it. It does not change the posterization kernel, its GPU record or its claims above.
+
+- `floor(x)` is one new operation (`Evidentc.Ir.FExpr.floor`; `Evidentc.Binary32.floor` in
+  `Binary32.rne`: IEEE 754 roundToIntegralTowardNegative, exact, so `floor(-0.5) = -1` and
+  `floor(-0) = -0`), printed as `x.floor()` in Rust and `floor(x)` in WGSL.
+- `fract(x)` is not an operation: it is `x - floor(x)` (`Evidentc.Ir.FExpr.fract`), a
+  subtraction rounded once, printed as that subtraction in both targets. Rust's `f32::fract` is
+  `x - x.trunc()`, with the sign of `x` (`(-0.5f32).fract()` is `-0.5`), and WGSL's built-in
+  `fract` is not used.
+- `PosterizeF32.Floor` has the programs `floor_of` and `fract_of`, and proves for every binary32
+  interface that their Rust and WGSL ASTs return the programs' values (`floorRust_evalF32`,
+  `fractRust_evalF32`, `floorWgsl_evalF32`, `fractWgsl_evalF32`), and their values at the
+  boundaries (`values_examples`, decided by the kernel).
+
+Results against the hypotheses of the pre-registration:
+
+- H1, held (tested): `Binary32.floor` has the bits of the build machine's `floorf` on the inputs
+  of the `#guard` tests of `Evidentc/Target/Binary32.lean`.
+- H2, held (proven): the four lowering theorems and `floorWgsl_noConstArith`,
+  `fractWgsl_noConstArith`; check.sh prints their axioms.
+- H3, held (tested): the compiled Rust equals the Lean vectors (20042 inputs) and an f64
+  specification on all `2^32` bit patterns, under bit equality up to NaN.
+- H4, held (tested, not proven): over all `2^32` bit patterns, `x - floor(x)` rounds on exactly
+  the `1048576000` predicted inputs (finite negative `x` with `|x| < 1/2` not a multiple of
+  `2^-24`) and is `1` on exactly the `855638016` inputs of `[-2^-25, 0)`; no finite result lies
+  outside `[0, 1]`. Counted with TwoSum, independent of the Lean model.
+- H5, held for the experiments without mathlib (tested): every literal `lake exe generate`
+  command of the check.sh of the 40 experiments that do not require mathlib, 218 outputs (Rust,
+  WGSL and WESL text, vectors, manifests, cost files, fingerprints), was run before and after the
+  addition; all are byte-identical except this experiment's manifest, which gains the claims
+  below. The 14 experiments that require mathlib were not compared.
+- Controls: `trunc` in place of `floor`, and `x - trunc(x)` in place of `fract`, each differ on
+  8036 of the vector inputs, all of them negative.
+
+Assumed, not proven: that Rust's `f32::floor` is `Binary32.floor` (`rust_floor_is_binary32_floor`),
+and what WGSL allows for `floor` and `x - floor(x)` (`wgsl_floor_semantics_scope`; the wording of
+the WGSL sections was read from the editor's draft through a summarizing tool, not verbatim).
+Nothing here runs the WGSL on a GPU.
+
 ## Prior work
 
 The search for prior work on the comparison (Lean core's `Float32`, Batteries, mathlib, and
