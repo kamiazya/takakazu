@@ -1,0 +1,17 @@
+# ModelFrontend: a bounded frontend from Lean definitions on BitVec 32 to a well-scoped term
+# language and the shared u32 Program, with the translation's correctness theorem, the reader
+# command model_frontend and the negative controls. Depends on evidentc only.
+name = "model-frontend"
+defaultTargets = ["ModelFrontend", "report"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "ModelFrontend"
+
+[[lean_exe]]
+name = "report"
+root = "Main"

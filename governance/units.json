@@ -810,6 +810,14 @@
     "retain"
    ],
    "scope": "A bounded probe of Go as a third target of the shared u32 Program IR: a Go AST, its semantics, a lowering proven to preserve the value of every program legal for Go, a semantics and capability comparison with Rust and WGSL, and a Kotlin/JVM printer tested on vectors as a contrast, Lean v4.19.0"
+  },
+  {
+   "unit": "model-frontend/package",
+   "experiment": "model-frontend",
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "A bounded frontend from a fragment of ordinary Lean functions on BitVec 32 to a well-scoped term language and to the shared u32 Program, with a translation proven to preserve the value and explicit diagnostics for unsupported constructs, Lean v4.19.0"
   }
  ]
 }
