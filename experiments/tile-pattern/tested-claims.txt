@@ -3,7 +3,7 @@
 # observed (its committed record). check.sh fails unless each rendered text below occurs in the
 # claim. Format: scripts/tested-claims.py.
 record gpu ../gpu-conformance/records/tile-pattern.json
-program_matches_reference	the program returns TilePattern.reference on the {vectors.count} vector inputs
+program_matches_vectors	the program returns TilePattern.reference on the {vectors.count} vector inputs
 rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
 wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
 reference_matches_python	equal the Python implementation on {check_vectors.py.count} inputs
@@ -17,4 +17,4 @@ masked_wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `ge
 masked_reference_matches_python	equal the Python implementation on {check_vectors.py.masked} inputs
 masked_cpu_matches_reference	equals the vectors on the {vectors_cpu.rs.masked} vector inputs
 masked_cpu_matches_reference	equals the native implementation on the {vectors_cpu.rs.masked_native} inputs of
-masked_cpu_matches_reference	equals the compiled tile_pattern_word on the {vectors_cpu.rs.all_ones} inputs of another
+masked_cpu_matches_reference	on the same {vectors_cpu.rs.all_ones} inputs with the mask replaced by 0xFFFFFFFF

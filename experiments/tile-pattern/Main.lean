@@ -195,9 +195,9 @@ def claims : List Claim := [
     "wherever an expression that Ir.Expr.below32 accepts has a value, the value is below 32; wherever an expression that Ir.Expr.nonZero accepts has a value, it is not 0"⟩,
   ⟨"program_matches_reference_known", .proven, "TilePattern.program_known (decide +kernel)",
     s!"the program returns TilePattern.reference on the {knownInputs.length} inputs of TilePattern.knownInputs (a checkerboard pattern on an RGBA image 16 pixels wide at scale 1 and 2, saturation at 255 and at 0, the second half of the pattern, zero divisors, an offset that wraps modulo 2^32)"⟩,
-  ⟨"program_matches_reference", .tested, "`generate vectors` (compiled Lean): Ir.Program.eval of TilePattern.program against TilePattern.reference",
-    s!"the program returns TilePattern.reference on the {vectorInputs.length} vector inputs; that it does on every input is proven separately (claim program_matches_reference_all)"⟩,
-  ⟨"program_matches_reference_all", .proven, "TilePattern.program_eval",
+  ⟨"program_matches_vectors", .tested, "`generate vectors` (compiled Lean): Ir.Program.eval of TilePattern.program against TilePattern.reference",
+    s!"the program returns TilePattern.reference on the {vectorInputs.length} vector inputs; that it does on every input is proven separately (claim program_matches_reference)"⟩,
+  ⟨"program_matches_reference", .proven, "TilePattern.program_eval",
     "the program TilePattern.program returns TilePattern.reference on every eight words, under Ir.Program.eval; with rust_ast_denotes_program and wgsl_ast_denotes_program, the Rust and WGSL ASTs of tile_pattern_word return the model on every input"⟩,
   ⟨"rust_lowering_exact", .proven, "Evidentc.Ir.Program.toRust_eval, Evidentc.Ir.Program.toRust?_eval, Evidentc.Ir.Program.toRust?_ok_iff",
     "for every program that Ir.Program.checked accepts, the Rust AST lowered from it returns what the program returns on every list of arguments; the checked lowering refuses every other program"⟩,
@@ -252,7 +252,7 @@ def claims : List Claim := [
   ⟨"masked_reference_matches_python", .tested, "check_vectors.py --masked: a direct Python implementation of the masked model, against `generate vectors-masked`",
     s!"the vectors of the masked function (the values of the program) equal the Python implementation on {maskedVectorInputs.length} inputs ({knownMaskedInputs.length} known inputs and {generatedMaskedCount} pseudo-random ones); a Python variant that ignores the mask and one without the guard c < 32 each differ from the vectors"⟩,
   ⟨"masked_cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors-masked` and a native implementation in vectors_cpu.rs written from the model",
-    s!"the compiled Rust tile_pattern_masked_word equals the vectors on the {maskedVectorInputs.length} vector inputs, equals the native implementation on the 16777216 inputs of a pseudo-random set, and with the mask 0xFFFFFFFF and at most 32 channels equals the compiled tile_pattern_word on the 16777216 inputs of another"⟩,
+    s!"the compiled Rust tile_pattern_masked_word equals the vectors on the {maskedVectorInputs.length} vector inputs, equals the native implementation on the 16777216 inputs of a pseudo-random set, and, on the same 16777216 inputs with the mask replaced by 0xFFFFFFFF and the channels by a pseudo-random count from 0 to 32, equals the compiled tile_pattern_word"⟩,
   ⟨"masked_gpu_values", .unknown, "none",
     "the values the WGSL function tile_pattern_masked_word computes on a GPU or a CPU Vulkan driver are not tested"⟩
 ]
