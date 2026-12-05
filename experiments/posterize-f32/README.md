@@ -99,11 +99,15 @@ Results against the hypotheses of the pre-registration:
   the `1048576000` predicted inputs (finite negative `x` with `|x| < 1/2` not a multiple of
   `2^-24`) and is `1` on exactly the `855638016` inputs of `[-2^-25, 0)`; no finite result lies
   outside `[0, 1]`. Counted with TwoSum, independent of the Lean model.
-- H5, held for the experiments without mathlib (tested): every literal `lake exe generate`
-  command of the check.sh of the 40 experiments that do not require mathlib, 218 outputs (Rust,
-  WGSL and WESL text, vectors, manifests, cost files, fingerprints), was run before and after the
-  addition; all are byte-identical except this experiment's manifest, which gains the claims
-  below. The 14 experiments that require mathlib were not compared.
+- H5, refuted in part and not tested in part. As registered, H5 requires every output of the
+  existing generators, manifests included, to be byte-identical. Every literal `lake exe
+  generate` command of the check.sh of the 40 experiments that do not require mathlib, 218
+  outputs (Rust, WGSL and WESL text, vectors, manifests, cost files, fingerprints), was run
+  before and after the addition: 217 are byte-identical, and this experiment's manifest is not,
+  since it gains the claims below; that output refutes H5 as written. The Rust, WGSL and WESL
+  text, vectors and cost files of those 40 experiments are all unchanged. The 14 experiments that
+  require mathlib were not compared, so H5 is not tested for them. Deviation: the registration
+  did not foresee that the manifest of the experiment that records the new claims changes.
 - Controls: `trunc` in place of `floor`, and `x - trunc(x)` in place of `fract`, each differ on
   8036 of the vector inputs, all of them negative.
 

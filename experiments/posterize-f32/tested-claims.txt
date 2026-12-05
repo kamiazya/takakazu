@@ -24,6 +24,7 @@ gpu_values	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-driver
 gpu_values	differs on {gpu.mutant.vectors.mismatched} vector inputs and {gpu.mutant.exhaustive.mismatched} bit patterns and fails
 gpu_values	{gpu.total.mismatched} mismatched of the {gpu.exhaustive.compared} such inputs among all {gpu.exhaustive.items} f32 bit patterns and of the {gpu.vectors.compared} such inputs among the {gpu.vectors.items} inputs of `generate vectors`; {gpu.total.zero_sign} results differed only in the sign of zero. All {gpu.exhaustive.identical} bit patterns and all {gpu.vectors.identical} vector inputs, the excluded ones included, gave equal results under that equality on this platform; {gpu.agree.exhaustive.nan} and {gpu.agree.vectors.nan} of them were NaN on both sides, {gpu.agree.total.nan_differ} of them with different bits
 floor_rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate floor-rust`
+floor_rust_output_parses	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate floor-wesl`
 floor_cpu_matches_reference	with rustc {rustc} on {host}
 floor_cpu_matches_reference	on the {floor_cpu.count} vector inputs under bit equality up to NaN
 floor_cpu_matches_reference	{floor_cpu.agree.reference vectors.compared} results compared (floor and fract of each input), {floor_cpu.agree.reference vectors.nan} were NaN on both sides, {floor_cpu.agree.reference vectors.nan_differ} of them with different bits
@@ -37,4 +38,4 @@ fract_rounding_range	{fract.outside} finite results lie outside [0, 1]
 floor_negative_controls	with rustc {rustc} on {host}
 floor_negative_controls	(floor_trunc) mismatches on {floor_mutant.floor_trunc} of the {floor_cpu.count} vector inputs, {floor_mutant.floor_trunc.negative} of them negative
 floor_negative_controls	in place of fract (fract_trunc) on {floor_mutant.fract_trunc}, {floor_mutant.fract_trunc.negative} of them negative
-floor_negative_controls	floor_trunc differs from the programs on {floor_wgsl_mutant.floor_trunc} and fract_trunc on {floor_wgsl_mutant.fract_trunc} of the vector inputs, {floor_wgsl_mutant.fract_trunc.nonneg} of them not negative
+floor_negative_controls	floor_trunc differs from the programs on {floor_wgsl_mutant.floor_trunc} of the vector inputs, {floor_wgsl_mutant.floor_trunc.nonneg} of them not negative, and fract_trunc on {floor_wgsl_mutant.fract_trunc}, {floor_wgsl_mutant.fract_trunc.nonneg} of them not negative
