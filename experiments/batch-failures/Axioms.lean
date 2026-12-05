@@ -108,10 +108,11 @@ import BatchFailures
 #print axioms BatchFailures.Layout.loop1
 #print axioms BatchFailures.Layout.kExpr_eval
 #print axioms BatchFailures.Layout.bitExpr_eval
-#print axioms BatchFailures.Layout.aggExpr_eval
+#print axioms BatchFailures.Layout.unionExpr_eval
 #print axioms BatchFailures.Layout.iter2
 #print axioms BatchFailures.Layout.loop2
-#print axioms BatchFailures.Layout.run_variant
+#print axioms BatchFailures.Layout.run_loops
+#print axioms BatchFailures.Layout.run_program
 #print axioms BatchFailures.Layout.getD_reference
 #print axioms BatchFailures.Layout.bitOf_statusOf
 #print axioms BatchFailures.Layout.statusOf_beq_zero
@@ -123,6 +124,7 @@ import BatchFailures
 #print axioms BatchFailures.Layout.zipIdx_map_range
 #print axioms BatchFailures.Layout.minFold_eq_minSentinel
 #print axioms BatchFailures.Layout.result_eq_expected
+#print axioms BatchFailures.Layout.run_expected
 #print axioms BatchFailures.Layout.run_batch
 #print axioms BatchFailures.Layout.run_batchReverse
 #print axioms BatchFailures.Layout.cell_map_range
@@ -135,6 +137,11 @@ import BatchFailures
 #print axioms BatchFailures.Layout.wgsl_run
 #print axioms BatchFailures.Layout.lowered_batch
 #print axioms BatchFailures.Layout.lowerings_ok
+#print axioms BatchFailures.Layout.Controls.aggExpr_eval
+#print axioms BatchFailures.Layout.Controls.run_control
+#print axioms BatchFailures.Layout.Controls.rust_run_control
+#print axioms BatchFailures.Layout.Controls.wgsl_run_control
+#print axioms BatchFailures.Layout.Controls.lowerings_ok_control
 #print axioms BatchFailures.Layout.Controls.lost_misses
 #print axioms BatchFailures.Layout.Controls.firstVisited_order_dependent
 #print axioms BatchFailures.Layout.Controls.sentinel_collides

@@ -8,10 +8,26 @@
 // (out/reference_constants.rs, written by check.sh), which an optimising build may evaluate at
 // compile time, and every f32 input from 1 to 10^6 read through std::hint::black_box, which
 // both functions compute at run time.
+//
+// The two results are compared under the equality of scripts/f32_results.rs (equal bits on
+// results that are not NaN, the sign of zero included; a NaN for a NaN, whatever its bits). Each
+// line "NAME,count=C,differ=M,nan=N,nan_differ=D,reference_over_bound=B" gives the inputs, those
+// whose results differ under that equality, those where both results are NaN and, of those, the
+// ones with different bits, and the inputs where the reference is not finite or not within the
+// bound.
+//
+// Usage: reference_cpu [generated-to-nan]. With the argument (a negative control of the
+// equality), the generated result of the first constant wavelength is replaced by a NaN, and the
+// run-time inputs are not run.
 #[path = "out/rayleigh.rs"]
 mod rayleigh;
 
+#[path = "../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
+
 use std::hint::black_box;
+use std::process::exit;
 
 #[inline(always)]
 fn reference(wavelength_nm: f32) -> f32 {
@@ -19,10 +35,11 @@ fn reference(wavelength_nm: f32) -> f32 {
 }
 
 struct Tally {
-    count: u64,
-    differ: u64,
+    agree: Agreement,
     over_bound: u64,
     bound: f64,
+    /// The negative control: replace the first generated result by a NaN.
+    nan_first: bool,
 }
 
 impl Tally {
@@ -31,15 +48,13 @@ impl Tally {
         // f64 formula's own error, as in edge_cpu.rs.
         let u = 2f64.powi(-24);
         let bound = (1.0 + u).powi(2) / (1.0 - u).powi(7) - 1.0 + 2f64.powi(-49);
-        Tally { count: 0, differ: 0, over_bound: 0, bound }
+        Tally { agree: Agreement::default(), over_bound: 0, bound, nan_first: false }
     }
 
     #[inline(never)]
     fn add(&mut self, x: f32, reference: f32, generated: f32) {
-        self.count += 1;
-        if reference.to_bits() != generated.to_bits() {
-            self.differ += 1;
-        }
+        let generated = if self.nan_first && self.agree.compared == 0 { f32::NAN } else { generated };
+        self.agree.compare_f32(generated, reference);
         let lam = f64::from(x) / 1000.0;
         let exact = 0.00124062f64 / (lam * lam * (lam * lam));
         let rel = ((f64::from(reference) - exact) / exact).abs();
@@ -50,16 +65,33 @@ impl Tally {
 
     fn print(&self, name: &str) {
         println!(
-            "{name},count={},differ={},reference_over_bound={}",
-            self.count, self.differ, self.over_bound
+            "{name},count={},differ={},nan={},nan_differ={},reference_over_bound={}",
+            self.agree.compared, self.agree.mismatched, self.agree.nan, self.agree.nan_bits_differ, self.over_bound
         );
     }
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let control = match args.get(1).map(String::as_str) {
+        None => false,
+        Some("generated-to-nan") if args.len() == 2 => true,
+        _ => {
+            eprintln!("usage: reference_cpu [generated-to-nan]");
+            exit(2);
+        }
+    };
+    if let Err(e) = f32_results::self_test() {
+        eprintln!("scripts/f32_results.rs: {e}");
+        exit(2);
+    }
     let mut constants = Tally::new();
+    constants.nan_first = control;
     include!("out/reference_constants.rs");
     constants.print("constants");
+    if control {
+        return;
+    }
 
     let mut runtime = Tally::new();
     let (lo, hi) = (1.0f32.to_bits(), 1.0e6f32.to_bits());

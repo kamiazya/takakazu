@@ -850,6 +850,26 @@
    "scope": "a batch of u32 sums with two declared failures lowered to one u32 array by the indexed IR of evidentc: per-element status and value words that decode to the observation, a bit mask equal to failureSet and a sentinel that decodes to minFailingIndex, for every N, preserved by the Rust and WGSL lowerings; sequential execution only, Lean v4.19.0"
   },
   {
+   "unit": "storage-lowering/uniform",
+   "experiment": "storage-lowering",
+   "modules": [
+    "StorageLowering.Uniform",
+    "StorageLowering.UniformTheorem"
+   ],
+   "theorems": [
+    "StorageLowering.toUKernel?_dispatch",
+    "StorageLowering.toUKernel_valid",
+    "StorageLowering.uCheckFacts",
+    "StorageLowering.eval_append",
+    "StorageLowering.lookup_append_of_some",
+    "StorageLowering.bindCounters_append"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "f32 and u32 scalar parameters of an f32 indexed program read by the per-cell WGSL compute entry point from one uniform binding, a struct with one member per parameter, with the theorem that the invocations in any order, with the values bound once, leave the arrays of the program with those values; without the wave and gather applications, Lean v4.19.0"
+  },
+  {
    "unit": "end-to-end-request/package",
    "experiment": "end-to-end-request",
    "destinations": [

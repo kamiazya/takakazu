@@ -69,6 +69,8 @@ So for the instance, the plan with `f = 12` misses the tolerance on one concrete
 
 **The tolerance.** `3/2000` was chosen to lie between the proven bound of `errorOk` at `f = 13` (about `1.36 · 10^-3` for nearest-even) and the error observed with `f = 12` on the control input (about `1.58 · 10^-3`), so that the control at `f = 12` exists. For other tolerances, `derive` may choose more fractional bits than needed, since its bound is not attained.
 
+`vectors_cpu.rs` compares `fir_f32` with the model under bit equality up to NaN (`scripts/f32_results.rs`: the same bits, the sign of zero included, where neither result is a NaN, and a NaN for a NaN whatever its bits), because Rust does not fix the bits of a NaN result (`Evidentc/Target/Binary32.lean`, section NaN results), and prints how many results were NaN on both sides and how many of those had different bits. No expected result of `fir_f32` is a NaN, so the comparison is plain bit equality on these inputs. check.sh checks that a copy of the vectors with one expected result changed to a NaN fails with exactly one mismatch; the converse controls (a NaN for another NaN passes, a NaN changed to a value fails) need an expected NaN, which the vectors do not have, and are left to the self-test of `scripts/f32_results.rs`, which `vectors_cpu.rs` runs first.
+
 check.sh adds seven mutants of the emitted Rust (a coefficient, the shift, the sign spread, the mask, the half, the parity term, an operator of `fir_f32`), each of which must fail the vectors, and the GPU run two mutants of the WGSL.
 
 ## Claims
@@ -87,7 +89,7 @@ The manifest (`lake exe generate manifest`) lists each claim with its status and
 
 ## Assumptions on the platform
 
-The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implement `u32` wrapping products and sums, `^`, `&` and `>>` by a literal as those ASTs do, that an `i32` is passed as its bits by `as` or `bitcast`, and that the printers print the ASTs, are assumptions (claims `rust_semantics_faithful`, `wgsl_semantics_faithful`, `signed_bits_assumed`, `printers_faithful`). The fixed-point kernels use only operations that WGSL defines exactly on `u32`, so nothing about floating point is assumed for them. For `fir_f32` the Rust claim assumes IEEE 754 binary32 evaluated as written; nothing is assumed of WGSL `f32`.
+The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implement `u32` wrapping products and sums, `^`, `&` and `>>` by a literal as those ASTs do, that an `i32` is passed as its bits by `as` or `bitcast`, and that the printers print the ASTs, are assumptions (claims `rust_semantics_faithful`, `wgsl_semantics_faithful`, `signed_bits_assumed`, `printers_faithful`). The fixed-point kernels use only operations that WGSL defines exactly on `u32`, so nothing about floating point is assumed for them. For `fir_f32` the Rust claim assumes IEEE 754 binary32 evaluated as written, up to the bits of NaN results (a NaN result is any NaN, with sign and payload unspecified; `Evidentc/Target/Binary32.lean`, section NaN results); nothing is assumed of WGSL `f32`.
 
 ## GPU
 

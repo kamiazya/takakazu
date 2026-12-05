@@ -249,3 +249,84 @@ the first two phases and with the Rust and WGSL adapters carried by their existi
 Nothing about a third target: no Go or other adapter is added here. The capability tables and
 `legalize` are not made target-parametric. That the amount bounds are the only restrictions of
 `Scope.ir` that some target does not need is not claimed; it is what the Go probe found for Go.
+
+## Addendum, 2026-12-05: the relation an open adapter offers
+
+Written before any definition or proof of this phase. The sections above are unchanged; this
+addendum adds a fourth phase and does not replace any hypothesis, criterion or control above.
+
+### C.1 Question
+
+An `OpenAdapter` states one proof obligation, `sound`: the lowering of a legal program returns
+what the program returns, equality of `Option (BitVec 32)`. It has no field that says which
+relation to the IR it provides, so a caller that requires a relation (`Relation`: `exact`,
+`upToNaN`, `boundedUlps n`, ordered by `Relation.satisfies` and characterized by
+`Relation.satisfies_iff_accepts`) has nothing to check against, while a `Backend` declares a
+relation per operation. Can an open adapter declare the relation it offers, as a field with a
+proof obligation stated through `Relation.accepts`, so that a required relation is accepted
+exactly when the offered one satisfies it, and rejected otherwise with a typed reason, without
+changing any statement of the first three phases?
+
+### C.2 Hypotheses
+
+- **H13 (offered relation).** `Relation.relates r expected observed` lifts `Relation.accepts`
+  to results that may have no value: both have none, or both have one and `accepts` holds of
+  their bit patterns (expected: the program's result; observed: the AST's). `OpenAdapter` gains
+  a field `offers : Relation` and a proof obligation `offers_sound`: for every legal program,
+  name and list of arguments, `offers.relates (p.eval args) (eval (lower name p) args)`. The
+  field `sound` stays, with its statement. Proven: `exact.relates x y ↔ x = y`; and if
+  `r.satisfies s` then `r.relates x y → s.relates x y`, for all `x`, `y` (from
+  `Relation.satisfies_iff_accepts`).
+- **H14 (matching a required relation).** `OpenAdapter.emitFor required name p` rejects with a
+  reason that names the required and the offered relation when `offers` does not satisfy
+  `required`, whatever the program, and otherwise returns what `emit` returns, its issues
+  carried in the same rejection type. Proven: what `emitFor` emits is what `emit` emits, and on
+  every list of arguments its result and the program's are related by `required`; a rejection
+  carries the relation reason or at least one issue.
+- **H15 (the adapters of this experiment).** `Adapter.toOpen` offers `exact`, its
+  `offers_sound` derived from the adapter's own `sound`, not reproved; so do `rustOpenAdapter`
+  and `wgslOpenAdapter`. Expected and proven: both accept a required `exact` and `upToNaN`, and
+  reject every `boundedUlps n` with the relation reason, as `exact` does not satisfy
+  `boundedUlps n` (two equal NaN patterns). The `u32` family is exact: `sound` is equality, and
+  the open adapters of experiments/third-target-probe are of that experiment's own
+  `OpenAdapter` type, so its files do not change.
+
+### C.3 Acceptance criteria
+
+- H13, H14, H15: theorems, listed in `Axioms.lean`, depending on `propext`, `Classical.choice`
+  and `Quot.sound` only.
+- Every theorem name of the first three phases is still printed by `Axioms.lean` with the same
+  statement, including `OpenAdapter.emit_eval` and the field `OpenAdapter.sound`; every claim of
+  the manifest is still present with the same text, and the offered relation is a new claim. A
+  statement or claim text that has to change is recorded in `README.md` with its reason and a
+  theorem that the new statement implies the old one.
+- The outputs that `check.sh` and the check of target-capabilities-models compare do not
+  change, and the checks of target-capabilities-models and third-target-probe pass without
+  editing their files.
+- No `require` and no import outside this package is added: the dependency facts of the
+  package (`scripts/placement-collect.py deps`) are the same before and after, and the unit
+  `target-capabilities/package` stays proposed for `evidentc-core` in `governance/units.json`,
+  which this phase does not edit.
+
+### C.4 Negative controls
+
+1. **Weak offer.** An open adapter equal to `rustOpenAdapter` except that it offers `upToNaN`
+   (its obligation discharged from equality) is rejected for a required `exact` with the
+   relation reason naming `exact` and `upToNaN`, on a checked program that `rustOpenAdapter`
+   emits for the same requirement.
+2. **False offer of a bounded error.** With the legality, the lowering and the semantics of
+   `rustOpenAdapter`, the obligation `offers_sound` for `boundedUlps n` is refuted for every
+   `n`, by a legal program and arguments whose result is a NaN pattern; so no open adapter with
+   those fields offers `boundedUlps n`.
+3. **False offer of exactness.** With the WGSL lowering and semantics and Rust's legality, the
+   obligation for `exact` is refuted by the existing counterexample `x` rotated by `0`
+   (`Negative.wgsl_rotation_zero_refuted`).
+
+### C.5 What will not be claimed
+
+Nothing about `f32` adapters: an open adapter's results are `u32` words, read as binary32 bit
+patterns by `Relation.accepts`, as for every relation of this experiment. `Backend`, `legalize`
+and `Adapter` do not change, and the relation of an open adapter is not related to the
+per-operation relations of a capability table. No order on relations other than
+`Relation.satisfies` is defined here, and nothing is shared with the request types of other
+experiments.

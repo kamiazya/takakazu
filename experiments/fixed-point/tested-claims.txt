@@ -8,7 +8,8 @@ wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate 
 f32_literals_nearest	the {literals.ok} decimal literals of fir_f32
 cpu_matches_vectors	with rustc {rustc} on {host}
 cpu_matches_vectors	on the {vectors.kernel} input vectors of `generate vectors`
-cpu_matches_vectors	the bits of Ir.F32Program.eval on {vectors.f32} binary32 input vectors
+cpu_matches_vectors	fir_f32 agrees with Ir.F32Program.eval on {vectors.f32} binary32 input vectors under bit equality up to NaN
+cpu_matches_vectors	of the {vectors.agree.binary32 vectors.compared} results compared, {vectors.agree.binary32 vectors.nan} were NaN on both sides, {vectors.agree.binary32 vectors.nan_differ} of them with different bits, so this is plain bit equality
 cpu_matches_vectors	FixedPoint.Plan.encode on {vectors.encode} rationals, {vectors.mismatches} mismatches
 cpu_mutants	compiled with rustc {rustc} on {host}
 cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
