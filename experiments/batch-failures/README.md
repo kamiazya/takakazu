@@ -12,11 +12,12 @@ controls. The later phases are listed under Deferred.
 The hypotheses, the scope, the acceptance criteria and the falsification controls were fixed
 before the definitions and proofs in [PREREGISTRATION.md](PREREGISTRATION.md).
 
-The package depends on Lean core, the shared evidentc library and two sibling experiments by
+The package depends on Lean core, the shared evidentc library and one sibling experiment by
 path: [failure-outcomes](../failure-outcomes/README.md) (only `FailureOutcomes.Semantics`: the
-scalar `Outcome`, `Decl`, `Decl.Admits`, `Satisfies`, `checkAt`) and
-[monoid-scan](../monoid-scan/README.md) (only `MonoidScan.Scan`: `summary`, `op_summary`,
-`op_foldl`, `scan_snd`). No mathlib. `check.sh` enforces the boundary. No second scalar error
+scalar `Outcome`, `Decl`, `Decl.Admits`, `Satisfies`, `checkAt`). No mathlib. `check.sh`
+enforces the boundary. The summary of a group and the fold lemmas the grouping theorem needs
+(`summary`, `op_foldl`, `op_summary`) are proven in `Laws`; an earlier version took them from
+[monoid-scan](../monoid-scan/README.md) (`MonoidScan.Scan`). No second scalar error
 language is defined: an element's result is failure-outcomes' `Outcome`, its failure identity
 the name and its payload the payload of that type.
 
@@ -37,8 +38,8 @@ the name and its payload the payload of that type.
 | `Realizes q p` | `Aggregate` | the contract `q` is a function of the observation `p` |
 
 Concurrency is modelled as in [storage-lowering](../storage-lowering/README.md): by sequential
-orders of whole invocations, each writing only its own cell. This is the assumption
-`invocations_modelled_sequential` below; it is not a GPU memory model.
+orders of whole invocations, each writing only its own cell. This is the first assumption
+listed under Assumed below (sequentially modelled invocations); it is not a GPU memory model.
 
 Three precedences are distinguished. Scalar precedence, inside one element, is
 failure-outcomes' first-error order of `Decl.failures`; it is already in the element's
@@ -69,20 +70,21 @@ Proven (theorem names; the axioms of each are listed in `Axioms.lean` and checke
   (`underScope_ok_complete`). Element scope is the reference: `underScope_element`.
 - **Dependent stage.** An output that reads a failed input is invalidated by an input that is
   not a success: `stage_no_silent_drop` (from `gather_error_of_failed`, `gather_error_cause`).
-  An output whose inputs all succeeded is computed: `stage_done` (`gather_ok`). An output
+  An output whose inputs all succeeded is `h vs`, where `vs` is the list of the values of its
+  inputs in the order of `deps j`: `stage_done` (`gather_ok`). An output
   depends only on its inputs: `stage_local` (`gather_congr`). So partial success is valid for
   exactly the outputs whose inputs succeeded, and each equals the output of a batch whose
   other elements all succeeded. The stage read from any covering schedule is the stage of the
   reference: `stage_run`.
-- **Laws** (`Laws`): instances of `Std.Associative`, `Std.Commutative`, `Std.IdempotentOp`
+- **Laws** (`Laws`, named instances such as `orOp_assoc`, `satAdd_identity`): instances of `Std.Associative`, `Std.Commutative`, `Std.IdempotentOp`
   and `Std.LawfulIdentity` for `orOp` (with `false`), `unionOp` (with `0`), `minOpt` (with
   `none`); associative, commutative, with identity `0` for `satAdd cap`; associative,
   idempotent, with identity `none` for `firstOp`. Refuted: `satAdd_not_idempotent` (for
   `cap ≥ 2`), `firstOp_not_comm`.
 - **Schedule independence of aggregation.** Associative and commutative: the fold over a
   permutation is the same (`foldl_perm`); associative with an identity: the fold of group
-  summaries is the fold of the concatenation (`foldl_groups`, reusing
-  `MonoidScan.op_summary`); with the three laws, every grouping of every permutation gives the
+  summaries is the fold of the concatenation (`foldl_groups`, from `op_summary` and
+  `op_foldl`); with the three laws, every grouping of every permutation gives the
   sequential fold (`schedule_independent`). With idempotence as well, reprocessing elements
   does not change the fold (`foldl_append_dup`, instance `Controls.minOpt_duplicate`).
 - **Meaning of each aggregate** (`Aggregate`): `anyError_iff`; `satCount_val` (the count of
@@ -121,7 +123,7 @@ Tested: nothing beyond the proofs; `check.sh` builds them (Lean 4.19.0, as pinne
 
 Assumed:
 
-- `invocations_modelled_sequential`: that a concurrent run of independent invocations, each
+- Sequentially modelled invocations: that a concurrent run of independent invocations, each
   writing only its own cell, has the result of some sequential order of whole invocations.
   This is the same assumption as storage-lowering's; it is not formalised here.
 - That evaluating every element, including those after the first failure that `earlyExit`
@@ -148,6 +150,9 @@ completion-order commutativity) were predicted in H6.
 Deviation from the pre-registration: none in the hypotheses. The pre-registration says
 "permitted schedule holds every index"; the theorems take `Covers` (each index occurs at
 least once), which includes permutations (`covers_of_perm`) and repetitions.
+The pre-registration names monoid-scan as a path dependency; since 2026-12-05 the lemmas
+taken from it are proven in `Laws` and it is no longer required (noted, with the date, at the
+end of PREREGISTRATION.md).
 
 ## Deferred
 

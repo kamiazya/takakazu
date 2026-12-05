@@ -1,18 +1,18 @@
-import MonoidScan.Scan
-
 /-!
 # Laws of the failure aggregations, and schedule independence under them
 
 An aggregation folds a summary of every element with a binary operation from an identity. The
-laws are stated with the classes of Lean core that experiments/monoid-scan uses
-(`Std.Associative`, `Std.LawfulIdentity`), and `Std.Commutative`, `Std.IdempotentOp`.
+laws are stated with the classes of Lean core (`Std.Associative`, `Std.LawfulIdentity`,
+`Std.Commutative`, `Std.IdempotentOp`). The summary of a group (`summary`, its fold from the
+identity) and the two lemmas the grouping theorem needs (`op_foldl`, `op_summary`) are proven
+here; this module imports nothing.
 
 Generic theorems, each under the laws it actually uses:
 
 * `foldl_perm` (associative, commutative): the fold over any permutation is the same. This is
   what a schedule that completes the elements in any order needs.
 * `foldl_groups` (associative, with an identity): the fold of the summaries of groups is the
-  fold of the concatenated groups; it reuses `MonoidScan.op_summary` and `MonoidScan.scan_snd`.
+  fold of the concatenated groups (from `op_summary`).
   This is what a reduction by groups (workgroups, then the dispatch) needs.
 * `schedule_independent`: with the three laws, every grouping of every permutation of the
   elements gives the sequential fold.
@@ -37,6 +37,22 @@ section Generic
 
 variable {A : Type} (op : A → A → A)
 
+/-- The summary of a group: its fold from `e`. -/
+def summary (e : A) (b : List A) : A := b.foldl op e
+
+/-- With associativity, `op s` moves into the start of a fold. -/
+theorem op_foldl [Std.Associative op] (s t : A) (xs : List A) :
+    op s (xs.foldl op t) = xs.foldl op (op s t) := by
+  induction xs generalizing t with
+  | nil => rfl
+  | cons x xs ih => rw [List.foldl_cons, List.foldl_cons, ih, Std.Associative.assoc (op := op)]
+
+/-- With associativity and a right identity `e`, a state combined with the summary of a group
+is the fold of the group from that state. -/
+theorem op_summary (e : A) [Std.Associative op] [Std.LawfulRightIdentity op e] (s : A)
+    (b : List A) : op s (summary op e b) = b.foldl op s := by
+  rw [summary, op_foldl op, Std.LawfulRightIdentity.right_id (op := op) s]
+
 /-- With associativity and commutativity, the fold over a permutation is the same. -/
 theorem foldl_perm [Std.Associative op] [Std.Commutative op] {l l' : List A} (h : l.Perm l')
     (s : A) : l.foldl op s = l'.foldl op s :=
@@ -45,27 +61,26 @@ theorem foldl_perm [Std.Associative op] [Std.Commutative op] {l l' : List A} (h 
       ← Std.Associative.assoc (op := op)]) s
 
 /-- With associativity and an identity, the fold of the summaries of groups is the fold of the
-concatenated groups (from `MonoidScan.op_summary`). -/
+concatenated groups (from `op_summary`). -/
 theorem foldl_groups (e : A) [Std.Associative op] [Std.LawfulIdentity op e]
     (gs : List (List A)) (s : A) :
-    (gs.map (MonoidScan.summary op e)).foldl op s = gs.flatten.foldl op s := by
+    (gs.map (summary op e)).foldl op s = gs.flatten.foldl op s := by
   induction gs generalizing s with
   | nil => rfl
   | cons g gs ih =>
     rw [List.map_cons, List.foldl_cons, ih, List.flatten_cons, List.foldl_append,
-      MonoidScan.op_summary op e Std.Associative.assoc Std.LawfulRightIdentity.right_id,
-      MonoidScan.scan_snd]
+      op_summary op e]
 
 /-- Schedule independence: for every grouping `gs` of every permutation of the sequence `seq`,
 the fold of the group summaries is the sequential fold. -/
 theorem schedule_independent {X : Type} (e : A) [Std.Associative op] [Std.Commutative op]
     [Std.LawfulIdentity op e] (m : X → A) (seq : List X) (gs : List (List X))
     (h : gs.flatten.Perm seq) :
-    (gs.map fun g => MonoidScan.summary op e (g.map m)).foldl op e = (seq.map m).foldl op e := by
+    (gs.map fun g => summary op e (g.map m)).foldl op e = (seq.map m).foldl op e := by
   have hg := foldl_groups op e (gs.map (·.map m)) e
   rw [List.map_map] at hg
-  have hc : (fun g : List X => MonoidScan.summary op e (g.map m)) =
-      (MonoidScan.summary op e ∘ fun g : List X => g.map m) := rfl
+  have hc : (fun g : List X => summary op e (g.map m)) =
+      (summary op e ∘ fun g : List X => g.map m) := rfl
   rw [hc, hg, ← List.map_flatten]
   exact foldl_perm op (h.map m) e
 
@@ -93,10 +108,10 @@ end Generic
 /-- Any error: Boolean or. -/
 def orOp (a b : Bool) : Bool := a || b
 
-instance : Std.Associative orOp := ⟨Bool.or_assoc⟩
-instance : Std.Commutative orOp := ⟨Bool.or_comm⟩
-instance : Std.IdempotentOp orOp := ⟨Bool.or_self⟩
-instance : Std.LawfulIdentity orOp false where
+instance orOp_assoc : Std.Associative orOp := ⟨Bool.or_assoc⟩
+instance orOp_comm : Std.Commutative orOp := ⟨Bool.or_comm⟩
+instance orOp_idempotent : Std.IdempotentOp orOp := ⟨Bool.or_self⟩
+instance orOp_identity : Std.LawfulIdentity orOp false where
   left_id := Bool.false_or
   right_id := Bool.or_false
 
@@ -105,10 +120,11 @@ instance : Std.LawfulIdentity orOp false where
 /-- Union of identity sets as bit sets. -/
 def unionOp {w : Nat} (a b : BitVec w) : BitVec w := a ||| b
 
-instance {w : Nat} : Std.Associative (unionOp (w := w)) := ⟨BitVec.or_assoc⟩
-instance {w : Nat} : Std.Commutative (unionOp (w := w)) := ⟨BitVec.or_comm⟩
-instance {w : Nat} : Std.IdempotentOp (unionOp (w := w)) := ⟨fun _ => BitVec.or_self⟩
-instance {w : Nat} : Std.LawfulIdentity (unionOp (w := w)) 0#w where
+instance unionOp_assoc {w : Nat} : Std.Associative (unionOp (w := w)) := ⟨BitVec.or_assoc⟩
+instance unionOp_comm {w : Nat} : Std.Commutative (unionOp (w := w)) := ⟨BitVec.or_comm⟩
+instance unionOp_idempotent {w : Nat} : Std.IdempotentOp (unionOp (w := w)) :=
+  ⟨fun _ => BitVec.or_self⟩
+instance unionOp_identity {w : Nat} : Std.LawfulIdentity (unionOp (w := w)) 0#w where
   left_id _ := BitVec.zero_or
   right_id _ := BitVec.or_zero
 
@@ -118,11 +134,11 @@ instance {w : Nat} : Std.LawfulIdentity (unionOp (w := w)) 0#w where
 def satAdd (cap : Nat) (a b : Fin (cap + 1)) : Fin (cap + 1) :=
   ⟨min (a.val + b.val) cap, by omega⟩
 
-instance (cap : Nat) : Std.Associative (satAdd cap) :=
+instance satAdd_assoc (cap : Nat) : Std.Associative (satAdd cap) :=
   ⟨fun a b c => by apply Fin.ext; simp only [satAdd]; omega⟩
-instance (cap : Nat) : Std.Commutative (satAdd cap) :=
+instance satAdd_comm (cap : Nat) : Std.Commutative (satAdd cap) :=
   ⟨fun a b => by apply Fin.ext; simp only [satAdd]; omega⟩
-instance (cap : Nat) : Std.LawfulIdentity (satAdd cap) 0 where
+instance satAdd_identity (cap : Nat) : Std.LawfulIdentity (satAdd cap) 0 where
   left_id a := by apply Fin.ext; simp only [satAdd, Fin.val_zero]; omega
   right_id a := by apply Fin.ext; simp only [satAdd, Fin.val_zero]; omega
 
@@ -142,12 +158,12 @@ def minOpt : Option Nat → Option Nat → Option Nat
   | some a, none => some a
   | some a, some b => some (min a b)
 
-instance : Std.Associative minOpt :=
+instance minOpt_assoc : Std.Associative minOpt :=
   ⟨fun a b c => by cases a <;> cases b <;> cases c <;> simp [minOpt, Nat.min_assoc]⟩
-instance : Std.Commutative minOpt :=
+instance minOpt_comm : Std.Commutative minOpt :=
   ⟨fun a b => by cases a <;> cases b <;> simp [minOpt, Nat.min_comm]⟩
-instance : Std.IdempotentOp minOpt := ⟨fun a => by cases a <;> simp [minOpt]⟩
-instance : Std.LawfulIdentity minOpt none where
+instance minOpt_idempotent : Std.IdempotentOp minOpt := ⟨fun a => by cases a <;> simp [minOpt]⟩
+instance minOpt_identity : Std.LawfulIdentity minOpt none where
   left_id a := by cases a <;> rfl
   right_id a := by cases a <;> rfl
 
@@ -158,10 +174,11 @@ def firstOp {X : Type} : Option X → Option X → Option X
   | some a, _ => some a
   | none, b => b
 
-instance {X : Type} : Std.Associative (firstOp (X := X)) :=
+instance firstOp_assoc {X : Type} : Std.Associative (firstOp (X := X)) :=
   ⟨fun a b c => by cases a <;> cases b <;> rfl⟩
-instance {X : Type} : Std.IdempotentOp (firstOp (X := X)) := ⟨fun a => by cases a <;> rfl⟩
-instance {X : Type} : Std.LawfulIdentity (firstOp (X := X)) none where
+instance firstOp_idempotent {X : Type} : Std.IdempotentOp (firstOp (X := X)) :=
+  ⟨fun a => by cases a <;> rfl⟩
+instance firstOp_identity {X : Type} : Std.LawfulIdentity (firstOp (X := X)) none where
   left_id _ := rfl
   right_id a := by cases a <;> rfl
 

@@ -4,9 +4,9 @@
 # and exit with a nonzero code.
 #
 # Steps: evident-std and the shared evidentc library each on its own; the dependency boundary
-# (this package requires evidentc, experiments/failure-outcomes and experiments/monoid-scan
-# only, and its modules import only Lean core, FailureOutcomes.Semantics, MonoidScan.Scan and
-# each other; a sample import of mathlib must be refused); the proofs (no mathlib, every Lean
+# (this package requires evidentc and experiments/failure-outcomes only, and its modules import
+# only Lean core, FailureOutcomes.Semantics and each other; a sample import of mathlib must be
+# refused); the proofs (no mathlib, every Lean
 # process under a bound of 4 GiB of virtual memory), including the falsification controls of
 # BatchFailures/Controls.lean, which are theorems; no native_decide; and the axioms of the
 # theorems (none may trust Lean.ofReduceBool).
@@ -56,20 +56,20 @@ mem_kib=4194304
 step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (cd ../.. && ulimit -v "$mem_kib" && lake build)
 
-step "dependency boundary: evidentc, failure-outcomes and monoid-scan; imports from Lean core, two sibling modules and this package"
+step "dependency boundary: evidentc and failure-outcomes; imports from Lean core, one sibling module and this package"
 required=$(python3 -c 'import sys, tomllib; print(" ".join(r["name"] for r in tomllib.load(open(sys.argv[1], "rb")).get("require", [])))' lakefile.toml)
-if [ "$required" != "evidentc failure-outcomes monoid-scan" ]; then
-  echo "lakefile.toml must require evidentc, failure-outcomes and monoid-scan only, got: $required" >&2
+if [ "$required" != "evidentc failure-outcomes" ]; then
+  echo "lakefile.toml must require evidentc and failure-outcomes only, got: $required" >&2
   exit 1
 fi
-allowed_import='^import[[:space:]]+(Init|Std|Lean|FailureOutcomes\.Semantics|MonoidScan\.Scan|BatchFailures)([.[:space:]]|$)'
+allowed_import='^import[[:space:]]+(Init|Std|Lean|FailureOutcomes\.Semantics|BatchFailures)([.[:space:]]|$)'
 imports=$(cat BatchFailures.lean BatchFailures/*.lean | grep -E '^import[[:space:]]' || true)
 unexpected=$(echo "$imports" | grep -Ev "$allowed_import" || true)
 if [ -n "$unexpected" ]; then
-  echo "imports outside Lean core, the two sibling modules and this package: $unexpected" >&2
+  echo "imports outside Lean core, the sibling module and this package: $unexpected" >&2
   exit 1
 fi
-for sample in "import Mathlib.Logic.Basic" "import MonoidScan.Instances" "import FailureOutcomes.Examples" "import BatchFailuresExtra"; do
+for sample in "import Mathlib.Logic.Basic" "import MonoidScan.Scan" "import FailureOutcomes.Examples" "import BatchFailuresExtra"; do
   if echo "$sample" | grep -Eq "$allowed_import"; then
     echo "the import pattern accepts $sample" >&2
     exit 1
@@ -91,7 +91,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 71 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 91 <<<"$axioms"
 
 current=""
 echo "All batch-failures checks passed."

@@ -215,15 +215,18 @@ theorem gather_error_cause (rs : List (Outcome β ε)) (ds : List Nat) (k : Nat)
       cases h
       exact ⟨List.mem_cons_self .., fun v hv => hn v hv⟩
 
-/-- With every input a success, `gather` returns their values. -/
+/-- With every input a success, `gather` returns their values: the list `vs` it returns is,
+in the order of `ds`, the value of each input. -/
 theorem gather_ok (rs : List (Outcome β ε)) (ds : List Nat)
-    (h : ∀ i, i ∈ ds → ∃ v, rs[i]? = some (.ok v)) : ∃ vs, gather rs ds = .ok vs := by
+    (h : ∀ i, i ∈ ds → ∃ v, rs[i]? = some (.ok v)) :
+    ∃ vs, gather rs ds = .ok vs ∧ ds.map (rs[·]?) = vs.map fun v => some (.ok v) := by
   induction ds with
-  | nil => exact ⟨[], rfl⟩
+  | nil => exact ⟨[], rfl, rfl⟩
   | cons d ds ih =>
     obtain ⟨v, hv⟩ := h d (List.mem_cons_self ..)
-    obtain ⟨vs, hvs⟩ := ih fun k hk => h k (List.mem_cons_of_mem _ hk)
-    exact ⟨v :: vs, by simp only [gather, hv, hvs]; rfl⟩
+    obtain ⟨vs, hvs, hm⟩ := ih fun k hk => h k (List.mem_cons_of_mem _ hk)
+    exact ⟨v :: vs, by simp only [gather, hv, hvs]; rfl,
+      by rw [List.map_cons, List.map_cons, hv, hm]⟩
 
 theorem stage_get (deps : Nat → List Nat) (h : List β → Outcome γ ε) (rs : List (Outcome β ε))
     (m j : Nat) (hj : j < m) :
@@ -242,12 +245,14 @@ theorem stage_no_silent_drop (deps : Nat → List Nat) (h : List β → Outcome 
   obtain ⟨k, hk⟩ := gather_error_of_failed rs (deps j) i n e hi he
   exact ⟨k, by rw [stage_get deps h rs m j hj, hk], gather_error_cause rs (deps j) k hk⟩
 
-/-- An output whose inputs all succeeded is computed from their values. -/
+/-- An output whose inputs all succeeded is computed from their values: it is `h vs`, where
+`vs` is, in the order of `deps j`, the value of each input. -/
 theorem stage_done (deps : Nat → List Nat) (h : List β → Outcome γ ε) (rs : List (Outcome β ε))
     (m j : Nat) (hj : j < m) (hs : ∀ i, i ∈ deps j → ∃ v, rs[i]? = some (.ok v)) :
-    ∃ vs, (stage deps h rs m)[j]? = some (.done (h vs)) := by
-  obtain ⟨vs, hvs⟩ := gather_ok rs (deps j) hs
-  exact ⟨vs, by rw [stage_get deps h rs m j hj, hvs]⟩
+    ∃ vs, (stage deps h rs m)[j]? = some (.done (h vs)) ∧
+      (deps j).map (rs[·]?) = vs.map fun v => some (.ok v) := by
+  obtain ⟨vs, hvs, hm⟩ := gather_ok rs (deps j) hs
+  exact ⟨vs, by rw [stage_get deps h rs m j hj, hvs], hm⟩
 
 /-- An output depends only on its inputs: two batches that agree on them, whatever else
 failed in either, have the same output. -/

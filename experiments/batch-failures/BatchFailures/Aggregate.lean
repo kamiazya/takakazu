@@ -188,7 +188,7 @@ def minFailingIndex (rs : List (Outcome β ε)) : Option Nat :=
 
 theorem foldl_minOpt (s : Option Nat) (l : List (Option Nat)) :
     l.foldl minOpt s = minOpt s (l.foldl minOpt none) := by
-  rw [MonoidScan.op_foldl minOpt Std.Associative.assoc]
+  rw [op_foldl minOpt]
   cases s <;> rfl
 
 theorem minFailing_from (rs : List (Outcome β ε)) (k : Nat) :

@@ -1,4 +1,4 @@
 {
-  "lake-dependencies": ["failure-outcomes", "monoid-scan", "block-scan", "prefix-xor"],
+  "lake-dependencies": ["failure-outcomes"],
   "tools": []
 }

@@ -114,3 +114,12 @@ A criterion that is not met is reported as unmet, not relaxed.
 - H3 or H4 is refuted by a schedule or batch where the stated equality or implication fails.
 - H6 is refuted for an operation by a counterexample to a law claimed for it, and the
   schedule-independence claim by a permutation or grouping with a different fold.
+
+## Note added 2026-12-05 (dependencies)
+
+This note does not change the hypotheses, the scope, the criteria or the controls above. Section
+2 names monoid-scan as a path dependency. The package no longer requires it: the summary of a
+group and the fold lemmas that this package used from `MonoidScan.Scan` are now
+proven in `BatchFailures.Laws` (`summary`, `op_foldl`, `op_summary`), with the statements of
+`foldl_groups` and `schedule_independent` unchanged up to that name. The remaining path
+dependencies are evidentc and failure-outcomes.

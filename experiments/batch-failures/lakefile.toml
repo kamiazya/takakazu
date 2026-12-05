@@ -1,7 +1,7 @@
 # BatchFailures: a batch of scalar outcomes observed per element, all-or-nothing or as an
 # aggregate; schedules as orders and groupings of independent elements; dependency-aware
 # propagation; lawful failure aggregations with controls. It depends on Lean core, the shared
-# evidentc library and two sibling experiments (no mathlib).
+# evidentc library and one sibling experiment (no mathlib).
 name = "batch-failures"
 defaultTargets = ["BatchFailures"]
 
@@ -16,14 +16,6 @@ path = "../.."
 [[require]]
 name = "failure-outcomes"
 path = "../failure-outcomes"
-
-# MonoidScan: the summary of a block and its composition laws (MonoidScan.summary,
-# MonoidScan.op_summary, MonoidScan.scan_snd), which the grouping theorem here reuses
-# (experiments/monoid-scan; it requires experiments/block-scan and experiments/prefix-xor;
-# Lean core and evidentc only). Only MonoidScan.Scan, which imports nothing, is imported.
-[[require]]
-name = "monoid-scan"
-path = "../monoid-scan"
 
 [[lean_lib]]
 name = "BatchFailures"
