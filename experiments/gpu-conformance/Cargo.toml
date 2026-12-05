@@ -66,6 +66,9 @@ fixed-point = []
 # Builds the binary conversions (src/bin/conversions.rs), which compiles in the hand-written Rust
 # prototype of experiments/conversions (prototype/conversions.rs); run-conversions.sh runs it.
 conversions = []
+# Builds the binary posterize (src/bin/posterize.rs), which compiles in the Rust function that
+# experiments/posterize-f32 generates into its out/ directory; run-posterize.sh runs it.
+posterize = []
 
 [[bin]]
 name = "rayleigh"
@@ -130,3 +133,7 @@ required-features = ["fixed-point"]
 [[bin]]
 name = "conversions"
 required-features = ["conversions"]
+
+[[bin]]
+name = "posterize"
+required-features = ["posterize"]

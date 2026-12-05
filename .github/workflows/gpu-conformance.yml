@@ -42,11 +42,21 @@ jobs:
     name: GPU conformance on lavapipe
     # Pinned so that the Mesa version only changes with the image.
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # The posterize run compares all 2^32 f32 inputs on the CPU driver.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Lean builds the generator of experiments/posterize-f32, whose output the posterize run
+      # compares (the toolchain that the lean-toolchain file names).
+      - name: Install elan (toolchain from lean-toolchain)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  $RUNNER_TEMP/elan-init.sh" | sha256sum -c -
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: Install Rust
         run: |
@@ -63,3 +73,18 @@ jobs:
       # job fails instead of skipping.
       - name: Run GPU conformance
         run: bash experiments/gpu-conformance/run.sh
+
+      # Generates the Rust and WGSL of posterize-f32 and its vectors (the proofs are checked by
+      # the experiments workflow), then compares them on lavapipe on every f32 input
+      # (run-posterize.sh exits non-zero on a mismatch, a passing negative control or a record
+      # that differs from records/posterize.json).
+      - name: Generate posterize-f32
+        working-directory: experiments/posterize-f32
+        run: |
+          mkdir -p out
+          lake exe generate rust > out/posterize_f32.rs
+          lake exe generate wesl > out/posterize_f32.wesl
+          lake exe generate vectors > out/vectors.txt
+
+      - name: Run posterize GPU conformance
+        run: bash experiments/gpu-conformance/run-posterize.sh
