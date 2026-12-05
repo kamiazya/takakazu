@@ -1,4 +1,4 @@
-import TargetCapabilities.Difference
+import TargetCapabilities.Negative
 
 /-!
 # Adapters whose legality and issues are their own
@@ -21,6 +21,14 @@ what `legalize` checks besides (the declaration check, unsupported operations, a
 requests), so it accepts more. `Difference.toOpen_accepts_more`: the WGSL adapter over the
 backend without rotation rejects `rotl(x, 7) + x` as unsupported, and its open form emits it.
 
+An open adapter also offers a relation (`offers`), with the obligation `offers_sound` stated
+through `Relation.relates`, which lifts `Relation.accepts` to results that may have no value.
+`sound` stays, so an open adapter can offer only a relation that `exact` satisfies.
+`OpenAdapter.emitFor` checks a required relation against the offered one with
+`Relation.satisfies`, and rejects with `relationTooWeak` when it is not satisfied
+(`OpenAdapter.emitFor_relates`, `OpenAdapter.emitFor_of_not_satisfies`). `Adapter.toOpen`
+offers `exact`. The controls are in `Offered`.
+
 The capability interface (`Backend`, `legalize`, `Diagnostic`) stays on the closed types; an
 open adapter has no capability table and no requests.
 -/
@@ -28,6 +36,40 @@ open adapter has no capability table and no requests.
 namespace TargetCapabilities
 
 open Evidentc Evidentc.Ir
+
+/-! ## Relations between results that may have no value -/
+
+/-- `r` relates the program's result `expected` and the AST's result `observed`: both have no
+value, or both have one and `r` accepts their bit patterns. -/
+def Relation.relates (r : Relation) : Option (BitVec 32) → Option (BitVec 32) → Bool
+  | none, none => true
+  | some a, some b => r.accepts (UInt32.ofBitVec a) (UInt32.ofBitVec b)
+  | _, _ => false
+
+/-- `exact` relates two results exactly when they are equal. -/
+theorem Relation.relates_exact_iff {x y : Option (BitVec 32)} :
+    Relation.exact.relates x y = true ↔ x = y := by
+  cases x <;> cases y <;> simp only [Relation.relates, Relation.accepts, beq_iff_eq,
+    reduceCtorEq, Option.some.injEq, iff_true, iff_false, Bool.false_eq_true]
+  constructor
+  · exact congrArg UInt32.toBitVec
+  · intro h; rw [h]
+
+/-- A relation that a provided one satisfies relates every pair that the provided one relates
+(`Relation.satisfies_iff_accepts`). -/
+theorem Relation.relates_of_satisfies {r s : Relation} (h : r.satisfies s = true)
+    {x y : Option (BitVec 32)} (hr : r.relates x y = true) : s.relates x y = true := by
+  match x, y with
+  | none, none => rfl
+  | some _, some _ => exact (Relation.satisfies_iff_accepts r s).mp h _ _ hr
+  | none, some _ | some _, none => simp [Relation.relates] at hr
+
+/-- A relation that `exact` satisfies relates every result to itself. -/
+theorem Relation.relates_self {r : Relation} (h : Relation.exact.satisfies r = true)
+    (x : Option (BitVec 32)) : r.relates x x = true :=
+  Relation.relates_of_satisfies h (Relation.relates_exact_iff.mpr rfl)
+
+/-! ## Open adapters -/
 
 /-- An adapter whose issue type and legality are fields, with the proof that its lowering
 preserves the value of every legal program. -/
@@ -45,6 +87,11 @@ structure OpenAdapter where
   eval : Ast → List (BitVec 32) → Option (BitVec 32)
   print : Ast → String
   sound : ∀ name p, legal p = true → ∀ args, eval (lower name p) args = p.eval args
+  /-- The relation the adapter offers between the program's result and the AST's. -/
+  offers : Relation
+  /-- On every legal program, the program's result and the AST's are related by `offers`. -/
+  offers_sound : ∀ name p, legal p = true → ∀ args,
+    offers.relates (p.eval args) (eval (lower name p) args) = true
 
 /-- The lowering of a legal program, or its issues. -/
 def OpenAdapter.emit (a : OpenAdapter) (name : String) (p : Ir.Program) :
@@ -83,6 +130,73 @@ theorem OpenAdapter.emit_of_legal (a : OpenAdapter) (name : String) {p : Ir.Prog
     (h : a.legal p = true) : a.emit name p = .ok (a.lower name p) := by
   simp [OpenAdapter.emit, h]
 
+/-! ## Matching a required relation -/
+
+/-- Why an open adapter rejects a program under a required relation. -/
+inductive OpenRejection (Issue : Type) where
+  /-- The adapter offers a relation that does not satisfy the required one. -/
+  | relationTooWeak (required offered : Relation)
+  /-- The program is not legal for the adapter's target. -/
+  | issues (issues : List Issue)
+
+/-- The lowering of a legal program if the offered relation satisfies `required`; otherwise the
+reason, with both relations, whatever the program. -/
+def OpenAdapter.emitFor (a : OpenAdapter) (required : Relation) (name : String)
+    (p : Ir.Program) : Except (OpenRejection a.Issue) a.Ast :=
+  if a.offers.satisfies required then (a.emit name p).mapError .issues
+  else .error (.relationTooWeak required a.offers)
+
+/-- An offered relation that does not satisfy the required one rejects every program, naming
+both. -/
+theorem OpenAdapter.emitFor_of_not_satisfies (a : OpenAdapter) {required : Relation}
+    (h : a.offers.satisfies required = false) (name : String) (p : Ir.Program) :
+    a.emitFor required name p = .error (.relationTooWeak required a.offers) := by
+  simp [OpenAdapter.emitFor, h]
+
+/-- An offered relation that satisfies the required one decides as `emit` does. -/
+theorem OpenAdapter.emitFor_of_satisfies (a : OpenAdapter) {required : Relation}
+    (h : a.offers.satisfies required = true) (name : String) (p : Ir.Program) :
+    a.emitFor required name p = (a.emit name p).mapError .issues := by
+  simp [OpenAdapter.emitFor, h]
+
+/-- What `emitFor` emits is what `emit` emits, and the offered relation satisfies the required
+one. -/
+theorem OpenAdapter.emitFor_ok {a : OpenAdapter} {required : Relation} {name : String}
+    {p : Ir.Program} {f : a.Ast} (h : a.emitFor required name p = .ok f) :
+    a.emit name p = .ok f ∧ a.offers.satisfies required = true := by
+  unfold OpenAdapter.emitFor at h
+  split at h
+  · next hs =>
+    refine ⟨?_, hs⟩
+    cases he : a.emit name p <;> simp [he, Except.mapError] at h
+    rw [h]
+  · cases h
+
+/-- What `emitFor` emits and the program have results related by the required relation, on
+every list of arguments. -/
+theorem OpenAdapter.emitFor_relates {a : OpenAdapter} {required : Relation} {name : String}
+    {p : Ir.Program} {f : a.Ast} (h : a.emitFor required name p = .ok f)
+    (args : List (BitVec 32)) : required.relates (p.eval args) (a.eval f args) = true := by
+  obtain ⟨he, hs⟩ := OpenAdapter.emitFor_ok h
+  obtain ⟨rfl, hl⟩ := OpenAdapter.emit_eq_lower he
+  exact Relation.relates_of_satisfies hs (a.offers_sound name p hl args)
+
+/-- A rejection of `emitFor` is the relation's, or carries at least one issue. -/
+theorem OpenAdapter.emitFor_error {a : OpenAdapter} {required : Relation} {name : String}
+    {p : Ir.Program} {e : OpenRejection a.Issue} (h : a.emitFor required name p = .error e) :
+    (a.offers.satisfies required = false ∧ e = .relationTooWeak required a.offers) ∨
+      ∃ ds, ds ≠ [] ∧ e = .issues ds := by
+  unfold OpenAdapter.emitFor at h
+  split at h
+  · cases he : a.emit name p with
+    | ok f => simp [he, Except.mapError] at h
+    | error ds =>
+      simp only [he, Except.mapError, Except.error.injEq] at h
+      exact .inr ⟨ds, OpenAdapter.emit_error_ne_nil he, h.symm⟩
+  · next hs =>
+    cases h
+    exact .inl ⟨by simpa using hs, rfl⟩
+
 /-! ## The adapters of this experiment as open adapters -/
 
 /-- The issues of a program that apply to `t`. -/
@@ -114,6 +228,8 @@ def Adapter.toOpen (a : Adapter) : OpenAdapter where
   eval := a.eval
   print := a.print
   sound := a.sound
+  offers := .exact
+  offers_sound name p h args := Relation.relates_exact_iff.mpr (a.sound name p h args).symm
 
 /-- The open adapter emits every AST that the adapter emits, in any environment and under any
 requests. One direction only: the open form does not run the declaration check, nor check
@@ -154,6 +270,97 @@ theorem wgslOpenAdapter_noConstArith {name : String} {p : Ir.Program} {f : Wgsl.
     (h : wgslOpenAdapter.emit name p = .ok f) : f.noConstArith = true := by
   obtain ⟨rfl, hl⟩ := OpenAdapter.emit_eq_lower h
   exact Program.toWgsl_noConstArith_of name p (semReady_of_legalFor .wgsl hl)
+
+/-! ## The relation the open adapters offer -/
+
+/-- Every adapter, as an open adapter, offers `exact`. -/
+theorem Adapter.toOpen_offers (a : Adapter) : a.toOpen.offers = .exact := rfl
+
+/-- The open Rust and WGSL adapters offer `exact`. -/
+theorem openAdapters_offer : rustOpenAdapter.offers = .exact ∧ wgslOpenAdapter.offers = .exact :=
+  ⟨rfl, rfl⟩
+
+/-- Under a required relation that `exact` satisfies (`exact` or `upToNaN`), the open Rust and
+WGSL adapters emit the shared lowering of every checked program. -/
+theorem openAdapters_emitFor_checked {required : Relation}
+    (hr : Relation.exact.satisfies required = true) (name : String) {p : Ir.Program}
+    (h : p.checked = true) :
+    rustOpenAdapter.emitFor required name p = .ok (p.toRust name) ∧
+      wgslOpenAdapter.emitFor required name p = .ok (p.toWgsl name) := by
+  rw [OpenAdapter.emitFor_of_satisfies _ hr, OpenAdapter.emitFor_of_satisfies _ hr,
+    rustOpenAdapter_emit_checked name h, wgslOpenAdapter_emit_checked name h]
+  exact ⟨rfl, rfl⟩
+
+/-- Under a required `boundedUlps n`, which `exact` does not satisfy (two equal NaN patterns,
+`Relation.exact_nan_not_boundedUlps`), the open Rust and WGSL adapters reject every program,
+naming both relations. -/
+theorem openAdapters_reject_boundedUlps (n : Nat) (name : String) (p : Ir.Program) :
+    rustOpenAdapter.emitFor (.boundedUlps n) name p =
+        .error (.relationTooWeak (.boundedUlps n) .exact) ∧
+      wgslOpenAdapter.emitFor (.boundedUlps n) name p =
+        .error (.relationTooWeak (.boundedUlps n) .exact) :=
+  ⟨OpenAdapter.emitFor_of_not_satisfies rustOpenAdapter (by simp [rustOpenAdapter,
+      Adapter.toOpen, Relation.satisfies]) name p,
+    OpenAdapter.emitFor_of_not_satisfies wgslOpenAdapter (by simp [wgslOpenAdapter,
+      Adapter.toOpen, Relation.satisfies]) name p⟩
+
+/-! ## Negative controls of the offered relation -/
+
+namespace Offered
+
+open Difference
+
+/-- The open Rust adapter, offering only `upToNaN`: its obligation follows from equality. -/
+def rustUpToNaN : OpenAdapter :=
+  { rustOpenAdapter with
+    offers := .upToNaN
+    offers_sound := fun name p h args => by
+      rw [rustOpenAdapter.sound name p h args]
+      exact Relation.relates_self rfl _ }
+
+/-- **Weak offer.** Under a required `exact`, the adapter that offers `upToNaN` rejects
+`rotl(x, 7) + x` naming both relations, and the open Rust adapter emits it. -/
+theorem weak_offer_rejected :
+    rustUpToNaN.emitFor .exact "rot_add" rotAdd = .error (.relationTooWeak .exact .upToNaN) ∧
+      rustOpenAdapter.emitFor .exact "rot_add" rotAdd = .ok (rotAdd.toRust "rot_add") :=
+  ⟨OpenAdapter.emitFor_of_not_satisfies rustUpToNaN rfl _ _,
+    (openAdapters_emitFor_checked rfl "rot_add" rotAdd_checked).1⟩
+
+/-- `x`, the identity on one parameter. -/
+def ident : Program where
+  params := ["x"]
+  body := []
+  result := .var "x"
+
+/-- **False offer of a bounded error.** With the legality, the lowering and the semantics of the
+open Rust adapter, the obligation of `boundedUlps n` is false for every `n`: `ident` is legal
+and returns the NaN pattern `0x7fc00000` it is given, and no `boundedUlps` relates a NaN. -/
+theorem boundedUlps_offer_refuted (n : Nat) :
+    ¬ ∀ name p, rustOpenAdapter.legal p = true → ∀ args,
+      (Relation.boundedUlps n).relates (p.eval args)
+        (rustOpenAdapter.eval (rustOpenAdapter.lower name p) args) = true := by
+  intro h
+  have hl : rustOpenAdapter.legal ident = true := by decide
+  have hv := h "ident" ident hl [0x7fc00000]
+  rw [rustOpenAdapter.sound "ident" ident hl, show ident.eval [0x7fc00000] = some 0x7fc00000 by
+    decide] at hv
+  have := (Relation.exact_nan_not_boundedUlps n).2
+  simp only [Relation.relates] at hv
+  exact absurd (this.symm.trans hv) (by decide)
+
+/-- **False offer of exactness.** With the WGSL lowering and semantics and Rust's legality, the
+obligation of `exact` is false: `x` rotated by `0` is legal for Rust, and its WGSL lowering gives
+no value on `1` where the program gives `1` (`Negative.wgsl_rotation_zero_refuted`). -/
+theorem wgsl_exact_under_rust_refuted :
+    ¬ ∀ name p, Program.legalFor .rust p = true → ∀ args,
+      Relation.exact.relates (p.eval args) ((p.toWgsl name).eval args) = true := by
+  intro h
+  have hv := Relation.relates_exact_iff.mp (h "rotl_zero" rotlZero (by decide) [1])
+  obtain ⟨_, hw, hp⟩ := Negative.wgsl_rotation_zero_refuted
+  rw [hw, hp] at hv
+  cases hv
+
+end Offered
 
 /-! ## The difference programs through the open adapters -/
 
