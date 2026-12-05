@@ -28,8 +28,8 @@ What stays written by hand:
   existing lemma `Xoshiro128Output.rotateLeft_eq_rotl`.
 * The specification of the SWAR comparison. The frontend shows that the program computes the
   SWAR algorithm as written in Lean; that the algorithm computes the byte mask `matchMask` is
-  the existing theorem `SwarByteEq.program_eval`, proved with `bv_decide`, which trusts
-  `Lean.ofReduceBool`. `byteEq_spec` cites it, and is the one theorem here that does.
+  the existing theorem `SwarByteEq.program_eval` about the hand-written program, which applies
+  to the generated program because the two programs are equal; no theorem here cites it.
 -/
 
 namespace ModelFrontendModels
@@ -103,8 +103,8 @@ theorem starStarWgsl_eval (s1 : BitVec 32) :
     starStarModel.denote_eq, starStar_eq_reference]
 
 /-- The xoshiro128++ output with its parameters declared in the other order: the generated
-program differs from the hand-written one (its parameters are `s3`, `s0`), so the equality
-above is not met by any program that reads the right names. -/
+program differs from the hand-written one (its parameters are `s3`, `s0`), so the equality of
+programs detects the order of the parameters. -/
 def plusPlusSwapped (s3 s0 : BitVec 32) : BitVec 32 := (s0 + s3).rotateLeft 7 + s0
 
 model_frontend plusPlusSwappedModel from plusPlusSwapped
@@ -115,6 +115,15 @@ theorem plusPlusSwapped_ne :
   have hs : plusPlusSwappedModel.toChecked =
       .ok { Xoshiro128Output.plusPlusProgram with params := ["s3", "s0"] } := rfl
   exact absurd (Except.ok.inj (hs.symm.trans h)) (by decide)
+
+/-- The generated program of `plusPlusSwapped` returns another value than the hand-written one on
+the input `[1, 0]` (`129` by the hand-written program, `128` by the swapped one). -/
+theorem plusPlusSwapped_eval_ne (p : Ir.Program) (h : plusPlusSwappedModel.toChecked = .ok p) :
+    p.eval [1, 0] ≠ Xoshiro128Output.plusPlusProgram.eval [1, 0] := by
+  have hs : plusPlusSwappedModel.toChecked =
+      .ok { Xoshiro128Output.plusPlusProgram with params := ["s3", "s0"] } := rfl
+  cases Except.ok.inj (hs.symm.trans h)
+  decide
 
 /-! ## SWAR byte comparison -/
 
@@ -148,13 +157,5 @@ theorem byteEqWgsl_eval (w c : BitVec 32) :
     SwarByteEq.byteEqWgsl.eval [w, c] = some (byteEq w c) := by
   rw [Model.toWgsl_eval _ byteEq_toChecked SwarByteEq.program_toWgsl? [w, c] rfl,
     byteEqModel.denote_eq]
-
-/-- The definition computes the byte mask: the existing theorem `SwarByteEq.program_eval`
-applied to the generated program. Trusts `Lean.ofReduceBool` through it (`bv_decide`). -/
-theorem byteEq_spec (w c : BitVec 32) :
-    byteEq w c = (SwarByteEq.matchMask w (c.setWidth 8)).setWidth 32 := by
-  have h := byteEqProgram_eval w c
-  rw [SwarByteEq.program_eval] at h
-  exact (Option.some.inj h).symm
 
 end ModelFrontendModels

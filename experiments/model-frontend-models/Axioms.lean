@@ -17,6 +17,6 @@ import ModelFrontendModels
 #print axioms ModelFrontendModels.starStarWgsl_eval
 #print axioms ModelFrontendModels.byteEqRust_eval
 #print axioms ModelFrontendModels.byteEqWgsl_eval
-#print axioms ModelFrontendModels.byteEq_spec
 #print axioms ModelFrontendModels.plusPlusSwappedModel.denote_eq
 #print axioms ModelFrontendModels.plusPlusSwapped_ne
+#print axioms ModelFrontendModels.plusPlusSwapped_eval_ne

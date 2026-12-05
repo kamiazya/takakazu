@@ -6,9 +6,8 @@
 # Steps: evident-std and the shared evidentc library each on its own; the proofs (Lean core,
 # evidentc and the experiments model-frontend, xoshiro128-output and swar-byte-eq, no mathlib,
 # every Lean process under a bound of 4 GiB of virtual memory); no native_decide; the axioms of
-# the theorems (only byteEq_spec, which cites SwarByteEq.program_eval, may trust
-# Lean.ofReduceBool), and every theorem named by a proven claim listed in Axioms.lean; and the
-# typed representations of the three models.
+# the theorems (none may trust Lean.ofReduceBool), and every theorem named by a proven claim
+# listed in Axioms.lean; and the typed representations of the three models.
 #
 # Usage: bash experiments/model-frontend-models/check.sh
 set -euo pipefail
@@ -69,10 +68,8 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
-# compiler (Lean.ofReduceBool), except byteEq_spec, which cites SwarByteEq.program_eval
-# (bv_decide).
-python3 -I ../../scripts/check-axioms.py check --count 20 \
-  --native ModelFrontendModels.byteEq_spec <<<"$axioms"
+# compiler (Lean.ofReduceBool).
+python3 -I ../../scripts/check-axioms.py check --count 20 <<<"$axioms"
 
 step "report: the manifest and the typed representations of the three models"
 for c in manifest models; do

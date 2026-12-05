@@ -20,19 +20,19 @@ existing kernels' Rust and WGSL ASTs return the definitions by the existing lowe
 That each program returns its definition on every input follows from the frontend alone
 (`plusPlusProgram_eval`, `starStarProgram_eval`, `byteEqProgram_eval`), with no proof about the
 program written here. The program declared with its parameters in the other order is read
-with that order and is not the hand-written one (`plusPlusSwapped_ne`).
+with that order, is not the hand-written one (`plusPlusSwapped_ne`), and returns another value
+than it on the input `[1, 0]` (`plusPlusSwapped_eval_ne`).
 
 ## What stays written by hand
 
 | Model | Hand-written before | Through the frontend |
 | --- | --- | --- |
 | xoshiro128 output | the two programs as IR constructors; `plusPlusProgram_eval` and `starStarProgram_eval` | the two definitions with `BitVec.rotateLeft`; one rewrite each to the reference with the existing lemma `rotateLeft_eq_rotl` (`plusPlus_eq_reference`, `starStar_eq_reference`) |
-| SWAR byte comparison | the program as IR constructors; its specification `program_eval` (`bv_decide`) | the definition; the specification is still `SwarByteEq.program_eval`, applied to the generated program (`byteEq_spec`) |
+| SWAR byte comparison | the program as IR constructors; its specification `program_eval` (`bv_decide`) | the definition; the specification is still `SwarByteEq.program_eval`, which applies to the generated program because it equals the hand-written one (`byteEq_toChecked`), without a theorem here |
 
 The reference of xoshiro128-output writes the rotation as its own function `rotl`, which the
 frontend refuses rather than unfolds: unfolding would give two shifts and an `|` in the IR, not
-the rotation the hand-written program uses. `byteEq_spec` is the one theorem here that trusts
-`Lean.ofReduceBool`, through `SwarByteEq.program_eval`; `check.sh` names it with `--native`.
+the rotation the hand-written program uses.
 
 The comparison counts what is written in the sources; it is not a measurement of effort, and
 says nothing about models outside the fragment (loops, several results, `f32`).
@@ -47,13 +47,11 @@ with rustc and WGSL is assumed, as in the existing experiments.
 ## Deviations from the pre-registration
 
 The pre-registration of the experiment `model-frontend` (its `PREREGISTRATION.md`, section 4,
-H3) registered the theorems of this package as "none trusting `Lean.ofReduceBool`".
-`byteEq_spec` does trust it: it cites the existing theorem `SwarByteEq.program_eval`, proved
-with `bv_decide`, to connect the SWAR definition to the byte mask `matchMask`. The theorems
-that H3 is about (the equalities of programs, the values of the programs and the end-to-end
-theorems of the kernels) do not; `byteEq_spec` was added beyond H3, to show that an existing
-specification theorem applies to the generated program, and `check.sh` names it with
-`--native`, the only such theorem.
+H3) registered the theorems of this package as "none trusting `Lean.ofReduceBool`". The package
+keeps H3: no theorem here trusts `Lean.ofReduceBool`, and `check.sh` accepts none that does.
+The existing specification `SwarByteEq.program_eval`, proved with `bv_decide`, is not cited
+here; that it applies to the generated program is left to the equality of programs
+(`byteEq_toChecked`).
 
 ## Retain record
 
@@ -75,16 +73,17 @@ This package is a record of research that stays in this experiment; it is not me
     each (`plusPlus_eq_reference`, `starStar_eq_reference`); the existing Rust and WGSL ASTs
     return the reference or the definition (`plusPlusRust_eval`, `plusPlusWgsl_eval`,
     `starStarRust_eval`, `starStarWgsl_eval`, `byteEqRust_eval`, `byteEqWgsl_eval`); the
-    SWAR definition computes the byte mask (`byteEq_spec`, trusting `Lean.ofReduceBool`
-    through `SwarByteEq.program_eval`); the parameters in the other order give another program
-    (`plusPlusSwapped_ne`);
+    parameters in the other order give another program (`plusPlusSwapped_ne`), which returns
+    another value on one input (`plusPlusSwapped_eval_ne`);
   - assumed: the semantics of the Rust and WGSL ASTs agree with rustc and WGSL;
   - unknown: whether the frontend reduces the work of writing models; what is still written
     by hand is counted from the sources above, not measured.
 - **Why it stays.** It is evidence for the frontend, not a result of its own. It generates no
   code (the kernels and their crates stay those of `xoshiro128-output` and `swar-byte-eq`),
   spans two mathematical problems, and restates the definitions of existing model kernels, so
-  it is not a model kernel; it is not a reusable checking responsibility either.
+  it is not a model kernel; it is not a reusable checking responsibility either. The package
+  requires the packages of other experiments (`model-frontend/package`, `swar-byte-eq/package`,
+  `xoshiro128-output/package`), so placing it in evidentc-core is not possible.
 - **What would change that.** If the model kernels `xoshiro128-output` and `swar-byte-eq`
   were rewritten to obtain their programs through the frontend, these definitions and
   theorems would move into those kernels, and this package would be removed rather than
