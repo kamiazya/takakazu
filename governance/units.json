@@ -738,6 +738,14 @@
     "test-infrastructure"
    ],
    "scope": "A shared conformance runner: typed test cases, comparator contracts and outcome kinds, with target adapters that check generated code against independently checked model vectors."
+  },
+  {
+   "unit": "model-frontend/package",
+   "experiment": "model-frontend",
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "A bounded frontend from a fragment of ordinary Lean functions on BitVec 32 to a well-scoped term language and to the shared u32 Program, with a translation proven to preserve the value and explicit diagnostics for unsupported constructs, Lean v4.19.0"
   }
  ]
 }
