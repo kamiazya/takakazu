@@ -19,11 +19,10 @@ depends on Lean core and the shared evidentc library only (no mathlib); `check.s
 this. It reuses `Evidentc.Ir.CmpOp` (comparisons),
 `Evidentc.Oob` (behaviour out of range, shared with the indexed IR) and the outcome semantics
 of failure-outcomes, which moved to evidentc as `Evidentc.Outcomes` (`Outcome`, `Decl`,
-`Requirement`, check and `Certified`). The kernels certified against the phase-1 declarations
-(`FailureOutcomes.Examples`), the falsification controls and the relation to the Rust and WGSL
-ASTs are planned as a separate package, failure-execution-kernels, which would require this
-package and failure-outcomes. That package is not in the repository yet; until it is, the
-claims that depend on it (H3's separation, H5, H6 and the controls) are not shown here.
+`Requirement`, check and `Certified`). This package does not prove H5 (the kernels certified
+against the phase-1 declarations, `FailureOutcomes.Examples`), H6 (the relation to the Rust and
+WGSL ASTs) or H3's separation, and does not hold the falsification controls. They belong to the
+intended package failure-execution-kernels, which is to require this package and failure-outcomes.
 
 ## The language and its semantics (`FailureExecution/Lang.lean`)
 
@@ -57,11 +56,18 @@ branch learns. It rejects `abort` and a counted loop whose counter could wrap or
 by its body. It accepts the unbounded `whileLoop` (it may be safe); the separate bound analysis
 (`boundedL`, `costL`) rejects it and gives a static fuel bound otherwise.
 
+`exec_sound`, `run_safe` and `Realizes.exec` would also hold for an analysis that rejects every
+program. `FailureExecution/Examples.lean` shows, by kernel decision, which programs dividing `a`
+by `b` it accepts and rejects (with `a` and `b` initialized): a division after
+`if b == 0 { fail }` and the lazy `ite(b == 0, 0, a / b)` are accepted; the division alone and
+the eager `select(b == 0, 0, a / b)` are rejected, and the eager `select` is abnormal
+(`divZero`) under `Policy.strict` when `b = 0`, for every `a` and every fuel above zero.
+
 ## Claims
 
 ### Proven
 
-Each theorem's axioms are listed by `Axioms.lean` (90 theorems of this package) and checked
+Each theorem's axioms are listed by `Axioms.lean` (95 theorems of this package) and checked
 by `check.sh`: only `propext`, `Classical.choice` and `Quot.sound`; no `Lean.ofReduceBool`, no
 `native_decide`, no `sorry`, no mathlib.
 
@@ -73,8 +79,9 @@ by `check.sh`: only `propext`, `Classical.choice` and `Quot.sound`; no `Lean.ofR
 | H3, bound: programs without `whileLoop` stop within `Program.bound` under every policy, safe or not | `exec_bound`, `run_bound`, `fuelBound_of_bounded` |
 | H3, together | `accepts_returns`: one outcome for every policy and every fuel at least the bound; `returns_of_safe`, `terminates_of_fuelBound` |
 | H4: end to end | `Realizes.exec`: for every declared input, every policy and every fuel at least the bound, the run returns one outcome and the declaration admits it; `realizes_of_check` |
+| The analysis is not vacuous: it accepts a guarded division and the lazy `ite` form, and rejects an unguarded division and the eager `select` form, which is abnormal at `b = 0` | `guardedDiv_accepted`, `lazyIte_accepted`, `unguardedDiv_rejected`, `eagerSelect_rejected`, `eagerSelect_abn` |
 
-H3's separation, H5 and H6 are not proven by this package; see Unknown below.
+This package does not prove H3's separation, H5 or H6; see Unknown below.
 
 ### Tested
 
@@ -84,20 +91,20 @@ Nothing beyond the theorems. No target code is emitted, compiled or executed.
 
 - **The target policies.** `Policy.strict` as Rust with overflow checks on, `Policy.rustRelease`
   as Rust without them, `Policy.wgsl o` as WGSL, per the table below. They are not proven
-  against Rust or WGSL; this package relates nothing to the existing target ASTs (H6 is left
-  to the planned failure-execution-kernels package).
+  against Rust or WGSL; this package relates nothing to the existing target ASTs (H6 belongs
+  to failure-execution-kernels).
 - **The host.** `enc` and `dec` of `Realizes` (how a declared input becomes arguments and
   arrays, and how payload words are read) are trusted host code. The host precondition must be
-  established by the caller; the theorems assume it (the control that shows a violation is
-  planned for failure-execution-kernels).
+  established by the caller; the theorems assume it (the control that shows a violation
+  belongs to failure-execution-kernels).
 - The Lean kernel, and the evidentc definitions used (with the outcome semantics
   `Evidentc.Outcomes`, which this package uses in place of the failure-outcomes definitions).
 
 | Event | Rust, overflow checks on (`Policy.strict`) | Rust, off (`Policy.rustRelease`) | WGSL (`Policy.wgsl o`) |
 |---|---|---|---|
 | `divZero` | panic ("attempt to divide by zero"); a constant divisor is rejected by rustc | panic | `a / 0u` is `a` at run time, a shader-creation error for a const-expression (§ 8.8; `Evidentc/Target/Wgsl.lean`) |
-| `overflow` of `addC` | panic | wraps | `+` wraps (§ 6.2.3); WGSL has no checked `+` |
-| `oobRead`, `oobWrite` | panic | panic | an out-of-bounds access, whose outcomes include a trap, a read of `0` or of any element, a write anywhere in the array or none (§ 6.5.7, § 8.5.3; `Evidentc/Target/Memory.lean`); `o` is one such behaviour per access |
+| `overflow` of `addC` | panic | wraps | `+` wraps (§ 6.2.3), at run time and for a const-expression; evidentc gives an overflowing const-expression no value, which is stricter than WGSL; WGSL has no checked `+` |
+| `oobRead`, `oobWrite` | panic | panic | an out-of-bounds access, whose outcomes include a trap, a read of `0` or of any element, a write anywhere in the array or none (§ 6.5.7, § 8.5.3; `Evidentc/Target/Memory.lean`); `o` fixes one such behaviour for the whole program, a function of the array and the index (and of the written value) (`Oob`), not one chosen per access |
 | `uninit` | rustc rejects (E0381) | same | a `var` without initializer holds the zero value |
 | `abort` | `panic!` | same | no counterpart (no panic in WGSL) |
 | fuel, divergence | a loop may run forever | same | unknown: a non-terminating shader may be stopped by the device or the browser (an external fault, outside the model) |
@@ -106,14 +113,13 @@ Nothing beyond the theorems. No target code is emitted, compiled or executed.
 
 - H3's separation (programs that are safe and diverge, or terminate within the bound and are
   not safe), H5 (the kernels) and H6 (the target ASTs), and the falsification controls of the
-  pre-registration: not shown by this package. They are planned for the separate package
-  failure-execution-kernels, which is not in the repository yet; their status is unknown here
-  until it lands.
+  pre-registration: outside the scope of this package, which neither proves nor tests them.
+  They belong to the package failure-execution-kernels.
 - That any emitted Rust or WGSL code behaves as `exec` says: nothing is emitted. Statements,
   `fail`, loops, arrays, the checked `+` and the lazy `ite` have no lowering here.
 - The Rust AST of evidentc evaluates both branches of `if` (stricter than Rust), so a lazy
-  guard, valid Rust, would have no value in it at `b = 0` (a theorem to that effect is planned
-  for failure-execution-kernels, not proven here). A proven Rust realization of a lazy guard
+  guard, valid Rust, would have no value in it at `b = 0` (a theorem to that effect belongs to
+  failure-execution-kernels; it is not proven here). A proven Rust realization of a lazy guard
   needs a lazy `if` in that AST; WGSL's `select` is eager by specification, so for WGSL the
   guarded forms are real control flow or operand substitution.
 - Completeness of the analysis: it learns facts only from comparisons of the listed forms,
@@ -135,22 +141,20 @@ None of H1 to H4. H3's separation, H5 and H6 are not tested by this package (see
   deep recursion detected" in Lean v4.19.0; the guard is the carry test `x + y < x` (wrapping)
   instead, which phase 1's `addImpl` also uses. The literal form is not supported, not proven
   unsound.
-- **H5, indexed access** (for the planned failure-execution-kernels package). Phase 1's
+- **H5, indexed access** (for failure-execution-kernels). Phase 1's
   `getDecl` declares every list, including lists longer than `2^32`, which a `u32` index and
   length do not cover. The end-to-end kernel is to use a declaration of that package whose
   declared and required space is the arrays with a `u32` length, with one failure
   (`outOfBounds`). The overlapping `empty` failure of phase 1 is not repeated there.
 - **Counter wrap.** In the semantics the counter of `loop` is `BitVec.ofNat 32 k`, which wraps
-  silently, so a wrapping counter is not an abnormal event; the planned control is a rejection
-  only.
-- **Planned split** (2026-12-05). The outcome semantics of failure-outcomes moved to evidentc
+  silently, so a wrapping counter is not an abnormal event; the intended control is a rejection only.
+- **Split** (2026-12-05). The outcome semantics of failure-outcomes moved to evidentc
   (`Evidentc.Outcomes`), so that the language, the analyses and `Realizes` depend on Lean core
-  and evidentc only. The kernels, the controls and the target relation were taken out of this
-  package and are planned as a separate package, failure-execution-kernels, not yet in the
-  repository. Until it lands, acceptance criteria 2 and 3 of the pre-registration and H3's
-  separation, H5 and H6 are open here. In that package, H5 is to be certified against the
-  phase-1 declarations (`FailureOutcomes.Examples.divDecl`, `clampDecl`, `addDecl`), imported
-  from failure-outcomes, not copied.
+  and evidentc only. The kernels, the controls and the target relation are outside this package and
+  intended for failure-execution-kernels, so acceptance criteria 2 and 3 of the
+  pre-registration, H3's separation, H5 and H6 are outside the scope of this package. H5 there
+  is to be stated against the phase-1 declarations (`FailureOutcomes.Examples.divDecl`, `clampDecl`,
+  `addDecl`), to be imported from failure-outcomes, not copied.
 
 ## Deferred
 

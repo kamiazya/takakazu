@@ -7,9 +7,10 @@
 # (this package requires evidentc only, and its modules import only Lean core, evidentc and
 # each other; sample imports of mathlib and of failure-outcomes must be refused); the proofs
 # (every Lean process under a bound of 4 GiB of virtual memory); no native_decide; and the
-# axioms of the theorems (none may trust Lean.ofReduceBool). The kernels, the falsification
-# controls and the target ASTs will be checked by the planned package
-# experiments/failure-execution-kernels (not in the repository yet).
+# axioms of the theorems (none may trust Lean.ofReduceBool), among them the decided examples
+# of programs that the analysis accepts and rejects. This package does not prove H5 (the
+# kernels), H6 (the target ASTs) or H3's separation, nor run the falsification controls; they
+# belong to experiments/failure-execution-kernels.
 #
 # Usage: bash experiments/failure-execution/check.sh
 set -euo pipefail
@@ -92,7 +93,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 90 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 95 <<<"$axioms"
 
 current=""
 echo "All failure-execution checks passed."
