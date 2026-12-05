@@ -119,6 +119,12 @@ Proven (theorem names; the axioms of each are listed in `Axioms.lean` and checke
 
   An unknown failure kind is refused by the macro (`#guard_msgs` in `DslExamples.lean`).
 
+  Of the controls above, these are not in section 5 of the pre-registration and were added
+  after it: right failure name with a wrong payload, duplicated failure names, allowed kind
+  differing from the declared one, intermediate overflow with an exact success relation, and,
+  under unhandled failure, the indexed reads `zeroSkipGet` and `trapGet` (the pre-registration
+  names only clamp there).
+
 Assumed:
 
 - That each declaration and requirement says what is meant. `rfl` against a hand-written
@@ -135,7 +141,6 @@ Unknown, or not addressed:
   (`checkAt_of_satisfies`). The static check tests non-vacuity and success reachability at the
   declared witnesses, so it may reject a declaration whose `NonVacuous` and `SuccessReachable`
   hold, when a witness is badly chosen.
-
 - That the implementations here describe any executed code. The implementation is a Lean
   function; an execution that traps, panics, reads out of range or diverges cannot be
   expressed as an `Outcome` (`trapGet_rejected` can only report the trap as an undeclared
