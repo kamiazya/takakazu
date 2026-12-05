@@ -629,7 +629,7 @@
    "destinations": [
     "model-kernel"
    ],
-   "scope": "posterization of an f32 value by a clamp written with the f32 comparison and choice of a sibling IR defined in the experiment, lowered to Rust and WGSL, Lean v4.19.0"
+   "scope": "posterization of an f32 value by a clamp written with the f32 comparison and choice of the shared IR (FExpr.selectLt), lowered to Rust and WGSL, Lean v4.19.0"
   }
  ]
 }
