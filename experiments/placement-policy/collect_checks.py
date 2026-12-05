@@ -15,8 +15,10 @@ on small git repositories built for each case.
    closure reaches that package and what it requires, evidence that binds to the revision) and
    negative controls, each of which must be caught for its intended reason: a stale manifest,
    a changed input, an import of no known package, a module of a unit in a package that is
-   required only transitively or not at all, a module of a unit in two packages, an unknown lakefile key, a lakefile.lean, a missing
-   Cargo.lock, CI evidence from another commit or of a failed check, an axiom outside the
+   required only transitively or not at all, a module of a unit in two packages, a module of
+   a unit whose file is outside the libraries of the package that has it, an unresolved import
+   of a module of a unit in a required package, an unknown lakefile key, a lakefile.lean, a
+   missing Cargo.lock, CI evidence from another commit or of a failed check, an axiom outside the
    allowed set (in an axiom report, or named in the evidence of a proven manifest claim),
    missing axiom reports, a missing manifest, approvals from an outside author
    or on another commit, and failures of the collection itself (exit status 2).
@@ -554,6 +556,38 @@ name = "Alpha"
         if verdict["verdict"] != "incomplete":
             fail(f"control {name}: alpha/lib → evidentc-core is {verdict['verdict']} "
                  f"{verdict['packages']}, not incomplete")
+    # A file of a package is one of its modules only under one of its libraries: a stray file
+    # of evidentc is no module of a unit, and a stray file of alpha with the path of a module of
+    # evidentc does not make that module ambiguous.
+    r = build(tmp, {**lib, "Stray/X.lean": "theorem Stray.X.t : 1 = 1 := rfl\n",
+                    "governance/units.json": lib_units(("alpha/lib", ["Stray.X"],
+                                                        ["Stray.X.t"]))})
+    verdict, problems = closure(r, "alpha/lib", "evidentc-core")
+    expect_problem("module outside the libraries of a required package", problems,
+                   "unit alpha/lib: module Stray.X has no file")
+    if verdict["verdict"] != "incomplete":
+        fail(f"control module outside the libraries: alpha/lib → evidentc-core is "
+             f"{verdict['verdict']} {verdict['packages']}, not incomplete")
+    r = build(tmp, {**lib, "experiments/alpha/Evidentc/Lib.lean": lib["Evidentc/Lib.lean"]})
+    verdict, problems = closure(r, "alpha/lib", "evidentc-core")
+    if problems or verdict["verdict"] != "allowed":
+        fail(f"control stray file of the experiment: alpha/lib → evidentc-core is "
+             f"{verdict['verdict']} {verdict['packages']}, problems {problems}; a file outside "
+             "alpha's libraries must not make Evidentc.Lib ambiguous")
+    else:
+        print("caught: a stray file of the experiment does not make a module ambiguous")
+    # A module of a unit is walked in the package that holds it: an import there that resolves
+    # to nothing makes the unit incomplete, even when no root of evidentc reaches the module,
+    # so that evidentc itself is read completely.
+    r = build(tmp, {**lib, "Evidentc.lean": "-- no imports\n",
+                    "Evidentc/Lib.lean": "import Foo.Bar\ntheorem Evidentc.Lib.t : 1 = 1 := rfl\n"})
+    verdict, problems = closure(r, "alpha/lib", "evidentc-core")
+    expect_problem("unresolved import of a module of a required package", problems,
+                   "Evidentc.Lib: imports Foo.Bar, of no known package")
+    if verdict["verdict"] != "incomplete" or verdict["packages"] != ["alpha/lib"]:
+        fail(f"control unresolved import of a module of a required package: alpha/lib → "
+             f"evidentc-core is {verdict['verdict']} {verdict['packages']}, not incomplete "
+             "through alpha/lib")
     r = deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
                      "experiments/alpha/Alpha.lean: changed from", commit_edits=False,
                      package="alpha/package")

@@ -702,7 +702,7 @@ class Repo:
             if complete and pkg["manifest"] is not None and self.manifest_ok(pkg) \
                     and not pkg.get("name_clash"):
                 # The closure of a unit is that of its source imports and of the Lake
-                # requirements of the package that holds it (docs/placement-policy.md,
+                # requirements of the experiment's package (docs/placement-policy.md,
                 # Criteria): a unit that imports less than its package still builds only
                 # with what the package requires.
                 entries[unit["unit"]] = sorted(set(found) | set(self.require_nodes(pkg)))
