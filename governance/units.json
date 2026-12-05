@@ -608,6 +608,22 @@
    "scope": "complex numbers as pairs of scalars over a scalar interface: sum, product, the textbook division and Smith's division read in mathlib's ℂ over exact real scalars, error bounds for the sum and the product in binary32, controls for the divisions, and generated Rust and WESL functions for each component, Lean v4.19.0"
   },
   {
+   "unit": "complex-pairs/abs",
+   "experiment": "complex-pairs",
+   "modules": [
+    "ComplexPairs.Select",
+    "ComplexPairs.Proof.Select"
+   ],
+   "theorems": [
+    "ComplexPairs.absLt_units",
+    "ComplexPairs.divSmithSel_eq_divSmith32"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "the f32 magnitude of the shared IR as a selectLt (Evidentc.Ir.FExpr.abs, value Evidentc.Ir.absLt), incubated as complex-pairs' local absSel and used there by Smith's division, Lean v4.19.0"
+  },
+  {
    "unit": "refinement-api/package",
    "experiment": "refinement-api",
    "destinations": [

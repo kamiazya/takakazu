@@ -1070,6 +1070,8 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.max (.var "x") (.lit 0 0)).toWgsl.print = "select(x, 0., (x) < (0.))"
 #guard (Ir.FExpr.clamp (.var "x") (.lit 0 0) (.lit 1 0)).toWgsl.print =
   "select(select(x, 0., (x) < (0.)), 1., (1.) < (x))"
+-- `abs` prints as its `select` on `<`, not as the built-in `abs`.
+#guard (Ir.FExpr.abs (.var "x")).toWgsl.print = "select(x, (0.) - (x), (x) < (0.))"
 
 -- A state update in place whose body is a loop (`Ir.ArrayProgram.toWgslInPlace_run`).
 #guard ((Ir.ArrayProgram.mk ["a", "b"] [.decl "x" (.var "a"), .decl "y" (.var "b"),

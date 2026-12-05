@@ -6,11 +6,11 @@ import Binary32Real.Convert
 # Smith's division with the choice in the IR is `divSmith32`
 
 `divSmithSel` (`ComplexPairs.Select`) chooses `smithD` where `|c| < |d|`, with the comparison
-`Evidentc.Binary32.lt` and each magnitude written as `absSel` (`0 − x` if `x < 0`, otherwise
+`Evidentc.Binary32.lt` and each magnitude written as `absLt` (`0 − x` if `x < 0`, otherwise
 `x`); `divSmith32` (`ComplexPairs.Defs`) chooses `smithC` where `absLe d c`, the comparison of
 the magnitude bits. Over `Evidentc.Binary32.rne` the two have the same bits on every input:
 
-* where neither `c` nor `d` is a NaN, `absSel` keeps the magnitude in units (`absSel_units`:
+* where neither `c` nor `d` is a NaN, `absLt` keeps the magnitude in units (`absLt_units`:
   `0 − x` is exact for a finite `x < 0`, and is `+∞` for `−∞`; `−0` is kept), so the comparison
   of the IR is `!absLe d c` (`selectLt_eq_absLe`). The tie `|c| = |d|` and the zeros of either
   sign choose `smithC` in both.
@@ -124,17 +124,17 @@ theorem roundMag_units (x : BitVec 32) (hx : isFinite x = true) :
     clear h1 h2 hs hlo hhi hne hp this hm
     omega
 
-/-- `absSel` keeps the magnitude of a value that is not a NaN: the result is not a NaN, and
+/-- `absLt` keeps the magnitude of a value that is not a NaN: the result is not a NaN, and
 its signed units are the units of the operand (`0 − x` for `x < 0`, exact for a finite `x` and
 `+∞` for `−∞`; otherwise `x`, which is then `+0`, `−0` or positive). -/
-theorem absSel_units (x : BitVec 32) (hx : isNaN x = false) :
-    isNaN (absSel rne x) = false ∧ signedUnits (absSel rne x) = units x := by
+theorem absLt_units (x : BitVec 32) (hx : isNaN x = false) :
+    isNaN (absLt rne x) = false ∧ signedUnits (absLt rne x) = units x := by
   have h0 : rne.ofDecimal 0 0 = zero false := by decide
   have hz : signedUnits (zero false) = 0 := by decide
   have hzn : isNaN (zero false) = false := by decide
   have hzi : isInf (zero false) = false := by decide
   have hzs : signBit (zero false) = false := by decide
-  unfold absSel
+  unfold absLt
   rw [h0]
   by_cases hl : rne.lt x (zero false) = true
   · rw [if_pos hl]
@@ -207,11 +207,11 @@ theorem absSel_units (x : BitVec 32) (hx : isNaN x = false) :
 /-- Where neither `c` nor `d` is a NaN, the comparison of `divSmithSel` is the negation of the
 comparison of `divSmith32`. -/
 theorem selectLt_eq_absLe (c d : BitVec 32) (hc : isNaN c = false) (hd : isNaN d = false) :
-    rne.lt (absSel rne c) (absSel rne d) = !absLe d c := by
-  obtain ⟨hcn, hcu⟩ := absSel_units c hc
-  obtain ⟨hdn, hdu⟩ := absSel_units d hd
+    rne.lt (absLt rne c) (absLt rne d) = !absLe d c := by
+  obtain ⟨hcn, hcu⟩ := absLt_units c hc
+  obtain ⟨hdn, hdu⟩ := absLt_units d hd
   rw [absLe_eq_units d c hd hc]
-  show Binary32.lt (absSel rne c) (absSel rne d) = _
+  show Binary32.lt (absLt rne c) (absLt rne d) = _
   simp only [Binary32.lt, hcn, hdn, hcu, hdu, Bool.not_false, Bool.true_and]
   by_cases h : units c < units d
   · rw [decide_eq_true (by exact_mod_cast h), decide_eq_false (by omega)]; rfl

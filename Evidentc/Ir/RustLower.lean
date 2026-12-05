@@ -803,6 +803,8 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.max (.var "x") (.lit 0 0)).toRust.print = "if (x) < (0.) { 0. } else { x }"
 #guard (Ir.FExpr.clamp (.var "x") (.lit 0 0) (.lit 1 0)).toRust.print =
   "if (1.) < (x) { 1. } else { if (x) < (0.) { 0. } else { x } }"
+-- `abs` prints as its comparison and choice, not as `f32::abs`, which clears the sign bit.
+#guard (Ir.FExpr.abs (.var "x")).toRust.print = "if (x) < (0.) { (0.) - (x) } else { x }"
 
 -- A state update in place whose body is a loop: the loop updates `x` and `y`, declared before it,
 -- and the words left in the array are the IR's result (`Ir.ArrayProgram.toRustInPlace_run`).

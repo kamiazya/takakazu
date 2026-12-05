@@ -122,11 +122,13 @@ are written by exchanging the operands or the two values; this changes the resul
 an operand is a NaN, which `<` keeps apart from every other value. `min`, `max` and `clamp` are
 not primitives: they are `selectLt` (`FExpr.min`, `FExpr.max`, `FExpr.clamp`, whose values are
 `FExpr.min_evalWith`, `FExpr.max_evalWith`, `FExpr.clamp_evalWith`), with `min` and `max` as
-WGSL defines them through `<`, and both lowerings print that comparison and choice, not a
-built-in function of the target. The built-ins differ from each other and from these on a
-NaN, on two zeros of different signs and, for WGSL's `clamp`, when `lo > hi` (see
-`FExpr.min`); printing the comparison keeps the result the model's, within the scope that the
-target semantics state for `<` (`Evidentc/Target/Rust.lean`, `Evidentc/Target/Wgsl.lean`).
+WGSL defines them through `<`. So is the magnitude `FExpr.abs` (`0 - a` if `a < 0`, otherwise
+`a`; `FExpr.abs_evalWith`), which keeps a NaN and `-0` as they are instead of clearing the sign
+bit. Both lowerings print the comparison and choice, not a built-in function of the target.
+The built-ins differ from each other and from these on a NaN, on two zeros of different signs
+and, for WGSL's `clamp`, when `lo > hi` (see `FExpr.min`); printing the comparison keeps the
+result the model's, within the scope that the target semantics state for `<`
+(`Evidentc/Target/Rust.lean`, `Evidentc/Target/Wgsl.lean`).
 
 ## Powers
 
@@ -1341,6 +1343,21 @@ Rust's `f32::clamp` panics when `lo > hi` or when a bound is a NaN, and computes
 operand that is not a variable or a literal is better bound by a declaration first. -/
 def FExpr.clamp (x lo hi : FExpr) : FExpr := .selectLt hi x hi (FExpr.max x lo)
 
+/-- `abs a`: `0 - a` if `a < 0`, otherwise `a`, a `selectLt` (`FExpr.abs_evalWith`, whose value is
+`absLt`). It is not a primitive that clears the sign bit (IEEE 754 abs, Rust's `f32::abs`): in
+`Binary32.rne` it keeps a NaN as it is, sign included (`Binary32.lt_of_isNaN_left`), and keeps
+`-0` (`-0 < 0` is false, `Binary32.lt_zero_zero`); for every other value it is the value with
+the sign cleared (`0 - x` of a negative finite `x` is exact, and of `-∞` is `+∞`; argued here,
+not a theorem of the core, and proven for the units reading in the complex-pairs experiment,
+`ComplexPairs.absLt_units`). A comparison of two such magnitudes with `<` gives the same result
+as a comparison of the IEEE magnitudes (sign cleared): the two differ only on `-0`, which `<`
+does not tell apart from `+0`, and on a NaN, where `<` is false either way (argued here, not a
+theorem). Both lowerings print the comparison and the choice
+(`if a < 0. { 0. - a } else { a }`, `select(a, 0. - a, a < 0.)`), not a built-in `abs`, whose
+result on a NaN WGSL does not state. `a` is printed three times, so an operand that is not a
+variable or a literal is better bound by a declaration first. -/
+def FExpr.abs (a : FExpr) : FExpr := .selectLt a (.lit 0 0) (.sub (.lit 0 0) a) a
+
 section F32
 
 variable {F : Type} (ops : Binary32Ops F)
@@ -1451,6 +1468,17 @@ theorem FExpr.clamp_evalWith (env : Env) (fenv : List (String × F)) (x lo hi : 
   cases x.evalWith ops env fenv <;> cases lo.evalWith ops env fenv <;>
     cases hi.evalWith ops env fenv <;> rfl
 
+/-- The value of `FExpr.abs` over the binary32 interface `ops`: `0 - x` if `x < 0`, otherwise
+`x`. -/
+def absLt (x : F) : F :=
+  if ops.lt x (ops.ofDecimal 0 0) then ops.sub (ops.ofDecimal 0 0) x else x
+
+/-- `abs a` over every binary32 interface: `absLt` of the value of `a`. -/
+theorem FExpr.abs_evalWith (env : Env) (fenv : List (String × F)) (a : FExpr) :
+    (FExpr.abs a).evalWith ops env fenv = (a.evalWith ops env fenv).map (absLt ops) := by
+  simp only [FExpr.abs, FExpr.evalWith]
+  cases a.evalWith ops env fenv <;> rfl
+
 end F32
 
 /-- The value the program returns on `args` (`u32` arguments and `f32` bit patterns), in
@@ -1480,6 +1508,15 @@ theorem FExpr.clamp_eval_min_max (env : Env) (fenv : List (String × BitVec 32))
     · simp [hvl, huv, Binary32.lt_trans huv hvl] at hul ⊢
     · simp [hvl, huv, hul]
   · simp [hvl]
+
+/-- In `Binary32.rne`, `absLt` keeps a NaN as it is, its sign bit included. -/
+theorem absLt_rne_of_isNaN {x : BitVec 32} (h : Binary32.isNaN x = true) : absLt Binary32.rne x = x := by
+  have hl : Binary32.rne.lt x (Binary32.rne.ofDecimal 0 0) = false := Binary32.lt_of_isNaN_left h _
+  simp only [absLt, hl, Bool.false_eq_true, if_false]
+
+/-- In `Binary32.rne`, `absLt` keeps both zeros as they are, `-0` included. -/
+theorem absLt_rne_zero (s : Bool) : absLt Binary32.rne (Binary32.zero s) = Binary32.zero s := by
+  cases s <;> decide
 
 /-- The expression reads a variable: an `f32` parameter, or a `u32` variable in a
 conversion. -/
@@ -1773,6 +1810,14 @@ def F32Program.uncheckedMessage : String :=
   [.inr 0x7FC00000] = some 0x7FC00000
 #guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.var "w") (.lit 0 0) (.lit 1 0) (.var "w"))).eval
   [.inr 0xFF800000] = some 0x3F800000
+-- `abs` (`FExpr.abs`): `-0.5` gives `0.5`, `-∞` gives `+∞`; `-0` and a NaN with the sign bit set
+-- are kept as they are.
+#guard (F32Program.mk [("w", .f32)] [] [] (FExpr.abs (.var "w"))).eval [.inr 0xBF000000] = some 0x3F000000
+#guard (F32Program.mk [("w", .f32)] [] [] (FExpr.abs (.var "w"))).eval [.inr 0xFF800000] = some 0x7F800000
+#guard (F32Program.mk [("w", .f32)] [] [] (FExpr.abs (.var "w"))).eval [.inr 0x80000000] = some 0x80000000
+#guard (F32Program.mk [("w", .f32)] [] [] (FExpr.abs (.var "w"))).eval [.inr 0xFFC00000] = some 0xFFC00000
+#guard (F32Program.mk [("w", .f32)] [] [] (FExpr.abs (.var "w"))).checked
+#guard !(F32Program.mk [("w", .f32)] [] [] (FExpr.abs (.lit 5 1))).checked
 #guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.var "w") (.lit 5 1) (.lit 0 0) (.lit 1 0))).checked
 #guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.lit 0 0) (.lit 5 1) (.var "w") (.var "w"))).checked =
   false
