@@ -11,7 +11,9 @@
 # WESL (through the shared checker), the Lean vectors against a Python implementation of the
 # step (and a changed vector that it must reject), the requirement checker (the proven claims
 # met; the GPU values on other platforms, which are not tested, unmet), the emitted Rust
-# against the Lean vectors, a u32 parameter compiled and run (the gather program: rustc, naga,
+# against the Lean vectors under bit equality up to NaN (scripts/f32_results.rs, with the
+# counts of NaN results, and changed copies of the vectors that the equality must accept or
+# reject), a u32 parameter compiled and run (the gather program: rustc, naga,
 # Python and the compiled Rust on its vectors, and a changed k they must reject), and the
 # negative controls: two mutated lowerings
 # (ScalarParams.Mutant: two parameters exchanged, a parameter read as an array element). Their
@@ -155,6 +157,74 @@ step "emitted Rust against the Lean vectors, each called with its own parameter 
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern scalar_params=out/libscalar_params.rlib -o out/vectors_cpu
 ./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
 python3 "$tc" grab "$rec" vectors_cpu.rs.count out/vectors_cpu.log '^vectors matched by the compiled wave_step: ([0-9]+) of'
+python3 "$tc" grab-all "$rec" vectors_cpu.rs.agree. out/vectors_cpu.log \
+  '^(?P<key>reference vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+
+step "the equality of scripts/f32_results.rs: a NaN for a NaN passes, a NaN against a value fails both ways"
+# The comparison identifies NaNs and nothing else. nan_controls PROGRAM VECTORS LOG LABEL FIRST
+# LAST makes three copies of VECTORS, each with one expected result (a field from FIRST to LAST,
+# counted from 1 as awk does) changed: the first NaN result to another NaN (sign and payload
+# changed), which must pass with as many NaN pairs as before; that NaN result to +0, and the
+# first result that is not a NaN to the quiet NaN, which must each fail with exactly one
+# mismatch. A lowering that turned a NaN into a value or a value into a NaN would give the same
+# pairs with the operands exchanged, and the equality is symmetric.
+
+# The first line and field of VECTORS, past the header, from FIRST to LAST, whose expected result
+# is the model's NaN (WANT 1) or is not (WANT 0), as "LINE FIELD".
+expected_pos() {
+  awk -v a="$2" -v b="$3" -v want="$4" 'NR > 1 { for (f = a; f <= b; f++)
+    if (($f == 2143289344) == want) { print NR, f; exit } }' "$1"
+}
+# nan_control PROGRAM VECTORS LABEL NAME "LINE FIELD" VALUE RC WANT: the copy of VECTORS with
+# that field set to VALUE; PROGRAM must exit with RC and print "LABEL: ... WANT mismatched".
+nan_control() {
+  local prog="$1" vectors="$2" label="$3" name="$4" value="$6" want_rc="$7" want="$8"
+  local line field copy="${2%.txt}_$4.txt" rc
+  read -r line field <<< "$5"
+  awk -v l="$line" -v f="$field" -v v="$value" 'NR == l { $f = v } { print }' "$vectors" > "$copy"
+  set +e
+  "$prog" "$copy" > "${copy%.txt}.log" 2>&1
+  rc=$?
+  set -e
+  grep "^$label: " "${copy%.txt}.log"
+  [ "$rc" -eq "$want_rc" ] || { echo "$prog on $copy: exit code $rc, expected $want_rc" >&2; exit 1; }
+  grep -qE "^$label: [0-9]+ results compared, $want mismatched\$" "${copy%.txt}.log" \
+    || { echo "$copy: expected '$want mismatched' in ${copy%.txt}.log" >&2; exit 1; }
+}
+# nan_controls PROGRAM VECTORS LOG LABEL FIRST LAST NANS: the controls, LOG being the run of
+# PROGRAM on VECTORS. NANS is "some" when VECTORS has an expected NaN result (all three controls)
+# and "none" when it has none: then only a value changed to a NaN can be checked, the converse
+# two are left to the self-test of scripts/f32_results.rs that PROGRAM runs before it compares
+# anything, and the control fails if an expected NaN appears, so that the other two are added.
+nan_controls() {
+  local prog="$1" vectors="$2" log="$3" label="$4" nans="$7" nan_pos value_pos base_nan
+  nan_pos=$(expected_pos "$vectors" "$5" "$6" 1)
+  value_pos=$(expected_pos "$vectors" "$5" "$6" 0)
+  [ -n "$value_pos" ] || { echo "$vectors: no expected value that is not a NaN" >&2; exit 1; }
+  base_nan=$(sed -n "s/^$label: [0-9]* results compared, \([0-9]*\) both NaN.*/\1/p" "$log")
+  case "$nans" in
+    some)
+      [ -n "$nan_pos" ] || { echo "$vectors: no expected NaN result" >&2; exit 1; }
+      nan_control "$prog" "$vectors" "$label" other_nan "$nan_pos" 4290772993 0 \
+        "$base_nan both NaN \\([0-9]+ of them with different bits\\), 0"
+      nan_control "$prog" "$vectors" "$label" nan_to_value "$nan_pos" 0 1 \
+        "$((base_nan - 1)) both NaN \\([0-9]+ of them with different bits\\), 1"
+      ;;
+    none)
+      [ -z "$nan_pos" ] && [ "$base_nan" = 0 ] \
+        || { echo "$vectors: an expected NaN result: add the controls of NANS=some" >&2; exit 1; } ;;
+    *) echo "nan_controls: NANS is some or none" >&2; exit 2 ;;
+  esac
+  nan_control "$prog" "$vectors" "$label" value_to_nan "$value_pos" 2143289344 1 \
+    "$base_nan both NaN \\([0-9]+ of them with different bits\\), 1"
+  if [ "$nans" = some ]; then
+    echo "$label: a NaN of other bits passes; a NaN result changed to +0 and a value changed to a NaN each fail"
+  else
+    echo "$label: no expected NaN result; a value changed to a NaN fails"
+  fi
+}
+# A line of the vectors: the name, a, b, d, cur, prev and the expected next field (fields 133 to 196).
+nan_controls ./out/vectors_cpu out/vectors.txt out/vectors_cpu.log "reference vectors" 133 196 some
 
 step "negative controls: two mutated lowerings, printed as Rust, are rejected by the vectors"
 # Each mutant is printed by a mutated lowering (ScalarParams.Mutant), not by editing the emitted
@@ -229,6 +299,12 @@ rustc --edition=2021 -Dwarnings -O gather_cpu.rs --extern scalar_params_gather=o
   -o out/gather/gather_cpu
 ./out/gather/gather_cpu out/gather/vectors.txt | tee out/gather/gather_cpu.log
 python3 "$tc" grab "$rec" gather_cpu.rs.count out/gather/gather_cpu.log '^gather vectors matched by the compiled gather: ([0-9]+) of'
+python3 "$tc" grab-all "$rec" gather_cpu.rs.agree. out/gather/gather_cpu.log \
+  '^(?P<key>gather vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+# The equality of scripts/f32_results.rs on the gather vectors, as on the vectors of wave_step
+# above: a line is s, k, src and the expected dst (fields 19 to 34). None of their expected
+# results is a NaN.
+nan_controls ./out/gather/gather_cpu out/gather/vectors.txt out/gather/gather_cpu.log "gather vectors" 19 34 none
 # Teeth: k of the vectors with k = 3 changed to 4 (the Lean results kept) must be rejected by both.
 awk '$2 == 3 { $2 = 4 } { print }' out/gather/vectors.txt > out/gather/vectors_teeth.txt
 cmp -s out/gather/vectors.txt out/gather/vectors_teeth.txt \
@@ -253,6 +329,13 @@ python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
 n=$(sed -n 's/^vectors matched by the compiled wave_step: \([0-9]*\) of.*/\1/p' out/vectors_cpu.log)
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_reference \
   "on the $n vectors" "on the $((n + 1)) vectors"
+# and with a wrong count of the NaN results of those vectors, and of the gather values compared.
+m=$(sed -n 's/^reference vectors: [0-9]* results compared, \([0-9]*\) both NaN.*/\1/p' out/vectors_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_reference \
+  "$m were NaN on both sides" "$((m + 1)) were NaN on both sides"
+g=$(sed -n 's/^gather vectors: \([0-9]*\) results compared.*/\1/p' out/gather/gather_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json u32_parameter_compiled \
+  "of the $g values compared" "of the $((g + 1)) values compared"
 
 current=""
 echo "All scalar-params checks passed."
