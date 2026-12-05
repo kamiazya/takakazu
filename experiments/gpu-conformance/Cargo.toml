@@ -72,6 +72,9 @@ posterize = []
 # Builds the binary storage (src/bin/storage.rs), which compiles in the Rust loop forms that
 # experiments/storage-lowering generates into its out/ directory; run-storage.sh runs it.
 storage-lowering = []
+# Builds the binary scalar_params (src/bin/scalar_params.rs), which compiles in the Rust function
+# that experiments/scalar-params generates into its out/ directory; run-scalar-params.sh runs it.
+scalar-params = []
 
 [[bin]]
 name = "rayleigh"
@@ -144,3 +147,7 @@ required-features = ["posterize"]
 [[bin]]
 name = "storage"
 required-features = ["storage-lowering"]
+
+[[bin]]
+name = "scalar_params"
+required-features = ["scalar-params"]
