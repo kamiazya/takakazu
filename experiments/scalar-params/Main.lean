@@ -170,8 +170,7 @@ def gatherWeslTemplate : String :=
   "$fn\n"
 
 /-- The parameter values `(s, k)` of the gather vectors: offsets below, at and above the clamp
-(`0`, `3`, `7`, `8`, `1000`, `2^32 - 1`), and `k = 2^24 + 1` and `k = 2^32 - 1`, whose `f32(k)`
-is rounded. -/
+(`0`, `3`, `7`, `8`, `1000`, `2^24 + 1`, `2^32 - 1`); for the last two, `f32(k)` is rounded. -/
 def gatherSets : List (BitVec 32 × BitVec 32) :=
   [(dec 15 1, 0), (dec 15 1, 3), (neg (dec 25 2), 7), (dec 2 0, 8), (dec 5 1, 1000),
    (dec 1 0, 16777217), (dec 3 0, 0xFFFFFFFF)]
