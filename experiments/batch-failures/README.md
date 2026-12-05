@@ -13,9 +13,13 @@ The hypotheses, the scope, the acceptance criteria and the falsification control
 before the definitions and proofs in [PREREGISTRATION.md](PREREGISTRATION.md).
 
 The package depends on Lean core and the shared evidentc library only, by path. From evidentc
-it imports `Evidentc.Outcomes`, the scalar `Outcome`, `Decl`, `Decl.Admits`, `Satisfies` and
-`checkAt` of failure-outcomes. No mathlib. `check.sh` enforces the
-boundary. The summary of a group and the fold lemmas the grouping theorem needs
+the modules of the first phase import `Evidentc.Outcomes` only, the scalar `Outcome`, `Decl`,
+`Decl.Admits`, `Satisfies` and `checkAt` of failure-outcomes; those of the second phase (see
+[Second phase](#second-phase-a-lowered-batch)) also import the indexed IR and its lowerings
+(`Evidentc.Ir.Indexed`, `Evidentc.Ir.IndexedLower`), and the generator the claims and JSON of
+the manifest (`Evidentc.Claim`, `Evidentc.Json`). No mathlib. `check.sh` enforces the
+boundary. The Rust driver and the Python oracle of the second phase are written here; nothing
+is used from another experiment. The summary of a group and the fold lemmas the grouping theorem needs
 (`summary`, `op_foldl`, `op_summary`) are proven in `Laws`. No second scalar error
 language is defined: an element's result is `Evidentc.Outcomes.Outcome`, its failure identity
 the name and its payload the payload of that type.
@@ -123,7 +127,7 @@ Proven (theorem names; the axioms of each are listed in `Axioms.lean` and checke
   | duplicate processing | `satAdd_not_idempotent` (`Laws`), `satCount_duplicate` |
   | identity without a bit | `narrowUnion_lost` |
 
-Tested: nothing beyond the proofs; `check.sh` builds them (Lean 4.19.0, as pinned by
+Tested (first phase): nothing beyond the proofs; `check.sh` builds them (Lean 4.19.0, as pinned by
 `lean-toolchain`) with every Lean process under 4 GiB of virtual memory.
 
 Assumed:
@@ -161,14 +165,86 @@ of failure-outcomes are imported from the evidentc library (`Evidentc.Outcomes`,
 definitions as `FailureOutcomes.Semantics` up to the namespace). The notes at the end of
 PREREGISTRATION.md record this.
 
+## Second phase: a lowered batch
+
+The second phase was pre-registered in addendum B of [PREREGISTRATION.md](PREREGISTRATION.md)
+(hypotheses H7 to H10) before its definitions and proofs. It realizes the per-element
+observation and two aggregates of the first phase in one array of `u32` words, with the
+indexed programs of evidentc, and lowers them to Rust and WGSL with the checked lowerings of
+evidentc.
+
+| Definition | Module | Meaning |
+|---|---|---|
+| `elem lim (a, b)` | `Layout` | `a + b`, failing with `overflow` (payload the wrapped sum) when it wraps, else with `limit` (payload the excess) when it exceeds `lim` |
+| `statusOf`, `valueOf`, `decodeCell`, `readCells` | `Layout` | a cell as a status word (`0`, or `k + 1` for the identity at position `k` of `names = [overflow, limit]`) and a value word, and back |
+| `program N lim v` | `Layout` | an indexed program on `4N + 2` words: operands `0 .. 2N`, status words `2N .. 3N`, value words `3N .. 4N`, bit mask `4N`, sentinel `4N + 1`; a loop over the elements, then a loop that reads the status words back and folds them |
+| `Variant`, `variants` | `Layout` | the order of the aggregation loop, its aggregate, its count and the sentinel: `batch`, `batchReverse` and the controls `lost`, `sentinelInRange`, `firstForward`, `firstReverse` |
+| `expected N lim s` | `Layout` | the words computed from the reference: operands, status and value words of `reference (elem lim)`, `failureSet names` and `minSentinel N` of it |
+| `result N lim s v` | `Lowering` | the words a variant leaves (`run_variant`) |
+
+Execution is sequential: the Rust function takes `&mut [u32; 4N + 2]` and the WGSL function a
+`ptr<function, array<u32, 4N + 2>>`, each called once. There is no storage buffer, no
+invocation per element, no workgroup and no atomic.
+
+Proven (for every `N` with `1 ≤ N` and `4N + 2 < 2^32` and every array of `4N + 2` words,
+whatever the words the program writes held before):
+
+- **H7, observation.** `run_batch`: the program leaves `expected`. `readCells_expected`: its
+  status and value words decode to the reference. `run_observe`: for every schedule that covers
+  the batch, the decoded cells are `observe (run (elem lim) xs σ) N` (from `observe_run`).
+- **H8, aggregates.** `run_mask_bit`: bit `i` of word `4N` is set exactly when some element
+  failed with the identity at position `i` (from `failureSet_bit`). `run_sentinel_decode`:
+  word `4N + 1` decodes to `minFailingIndex` (from `minSentinel_decode`). `run_batchReverse`:
+  the aggregation loop in reverse order leaves the same words (`foldl_perm`, with the laws of
+  `or` and of `Nat.min`).
+- **H9, targets.** `rust_run`, `wgsl_run`: whenever the checked lowerings succeed, the Rust
+  AST and the WGSL AST (for every outcome of an out-of-bounds access) of every variant leave
+  the words of the IR program; `lowered_batch`: for `batch` and `batchReverse`, `expected`.
+  `lowerings_ok`: the lowerings succeed for every variant with `N = 8` and `lim = 1000`
+  (decided by the kernel).
+- **H10, controls** (`LoweringControls`, on two-element batches with `lim = 10`, decided by the
+  kernel together with `run_variant`):
+
+  | Control | Theorem | What fails |
+  |---|---|---|
+  | lost failure (aggregation loop over `N - 1` elements) | `lost_misses` | a batch whose only failure is the last: mask `0` and no decoded index, against mask `2` and index `1` |
+  | reordered non-commutative aggregation (first failure visited, reverse order) | `firstVisited_order_dependent` | `overflow` (status `1`) in input order, `limit` (status `2`) in reverse order; the failure at the minimum failing index is `overflow` |
+  | sentinel collision (sentinel `N - 1`) | `sentinel_collides` | a batch with no failure and one whose only failure is the last leave the same sentinel word |
+
+Tested (`check.sh`, recorded and verified with `scripts/tested-claims.py` against the claims
+of `lake exe generate manifest`, with a teeth check):
+
+- rustc `-Dwarnings` compiles the Rust of the six variants, and naga (naga-cli 30.0.2)
+  validates their WGSL. The WGSL is not executed.
+- `check_vectors.py`, written from the layout and the scalar computation, not from the Lean
+  model, computes the expected words of all 1009 batches of `generate vectors` (`N = 8`,
+  `lim = 1000`: edge cases, then pseudo-random batches near the bound and of arbitrary words).
+- `driver.rs`, written here, sets the words the program writes to `0xA5A5A5A5`, calls a
+  function on each batch and compares its words. Its outcomes (`passed`, `failed`) and verdicts
+  (`pass`, `fail`, `incomplete`) use the words of the conformance runner of this repository;
+  nothing else is taken from it. `batch` and `batch_reverse` against the expected words, and
+  `first_forward` against the identity at the minimum failing index, give `pass` on every
+  batch; `batch_lost`, `batch_sentinel` and `first_reverse` give `fail`. Two controls of the
+  driver itself: a vectors file with one expected word changed gives `fail`, and one with no
+  batch gives `incomplete`.
+
+Assumed: the printers of the Rust and WGSL lowerings of evidentc are not proven; that the
+printed files are the ASTs the proofs are about is assumed, and checked only by rustc, naga and
+the run of the Rust on the vectors.
+
+Unknown, or not addressed: concurrent execution (an invocation per element, storage buffers,
+workgroups, atomics, a GPU); other element types, scalar computations or sizes than those
+proven or run; the values the WGSL computes on any implementation.
+
+Refuted: none of H7 to H10. Deviation from addendum B: none.
+
 ## Deferred
 
 These items of the question are not part of this experiment: a declarative notation for
 scope, propagation, aggregation and recovery with generated proof obligations (here
-everything is an ordinary Lean definition); Rust sequential/batch and WGSL/WESL realizations
-of the same observation contract, with value/status layouts, validity masks, group and global
-reductions, sparse failure records, initialization, bounds, atomics and the absence of
-observable use of invalid payloads; workgroup synchronization (masked participation against
+everything is an ordinary Lean definition); of the Rust and WGSL/WESL realizations, all but the
+sequential one of the second phase: concurrent batches, validity masks, group reductions,
+sparse failure records, atomics and the absence of observable use of invalid payloads; workgroup synchronization (masked participation against
 early exit before a barrier); recovery and staged re-execution with compaction, capacity
 bounds and fallback; host/device transitions; measured costs; and placement of the
 components.
