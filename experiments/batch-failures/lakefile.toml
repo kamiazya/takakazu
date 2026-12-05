@@ -1,0 +1,16 @@
+# BatchFailures: a batch of scalar outcomes observed per element, all-or-nothing or as an
+# aggregate; schedules as orders and groupings of independent elements; dependency-aware
+# propagation; lawful failure aggregations with controls. It depends on Lean core and the shared
+# evidentc library only (no mathlib).
+name = "batch-failures"
+defaultTargets = ["BatchFailures"]
+
+# The shared evidentc library at the repository root (no mathlib). Evidentc.Outcomes: the scalar
+# outcomes this package is a batch of (Outcome, Decl, Decl.Admits, Satisfies). No second scalar
+# error language is defined here.
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "BatchFailures"
