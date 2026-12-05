@@ -121,11 +121,10 @@ unchanged, NaN, infinity or signed zero, so nothing is rounded. `a ≤ b`, `a > 
 are written by exchanging the operands or the two values; this changes the result only where
 an operand is a NaN, which `<` keeps apart from every other value. `min`, `max` and `clamp` are
 not primitives: they are `selectLt` (`FExpr.min`, `FExpr.max`, `FExpr.clamp`, whose values are
-`FExpr.min_evalWith`, `FExpr.max_evalWith`, `FExpr.clamp_evalWith`), and so is the magnitude
-`FExpr.abs` (`0 - a` if `a < 0`, otherwise `a`; `FExpr.abs_evalWith`), which keeps a NaN and `-0`
-as they are instead of clearing the sign bit, with `min` and `max` as
-WGSL defines them through `<`, and both lowerings print that comparison and choice, not a
-built-in function of the target. The built-ins differ from each other and from these on a
+`FExpr.min_evalWith`, `FExpr.max_evalWith`, `FExpr.clamp_evalWith`), with `min` and `max` as
+WGSL defines them through `<`. So is the magnitude `FExpr.abs` (`0 - a` if `a < 0`, otherwise
+`a`; `FExpr.abs_evalWith`), which keeps a NaN and `-0` as they are instead of clearing the sign
+bit. Both lowerings print the comparison and choice, not a built-in function of the target. The built-ins differ from each other and from these on a
 NaN, on two zeros of different signs and, for WGSL's `clamp`, when `lo > hi` (see
 `FExpr.min`); printing the comparison keeps the result the model's, within the scope that the
 target semantics state for `<` (`Evidentc/Target/Rust.lean`, `Evidentc/Target/Wgsl.lean`).
@@ -1348,8 +1347,9 @@ def FExpr.clamp (x lo hi : FExpr) : FExpr := .selectLt hi x hi (FExpr.max x lo)
 `Binary32.rne` it keeps a NaN as it is, sign included (`Binary32.lt_of_isNaN_left`), and keeps
 `-0` (`-0 < 0` is false, `Binary32.lt_zero_zero`); for every other value it is the value with
 the sign cleared (`0 - x` of a negative finite `x` is exact, and of `-∞` is `+∞`). A comparison
-of two such magnitudes with `<` is the comparison of the magnitudes, since `<` is false on a NaN
-and does not tell the zeros apart. Both lowerings print the comparison and the choice
+of two such magnitudes with `<` gives the same result as a comparison of the IEEE magnitudes
+(sign cleared): the two differ only on `-0`, which `<` does not tell apart from `+0`, and on a
+NaN, where `<` is false either way (argued here, not a theorem). Both lowerings print the comparison and the choice
 (`if a < 0. { 0. - a } else { a }`, `select(a, 0. - a, a < 0.)`), not a built-in `abs`, whose
 result on a NaN WGSL does not state. `a` is printed three times, so an operand that is not a
 variable or a literal is better bound by a declaration first. -/
@@ -1813,6 +1813,8 @@ def F32Program.uncheckedMessage : String :=
 #guard (F32Program.mk [("w", .f32)] [] [] (FExpr.abs (.var "w"))).eval [.inr 0xFF800000] = some 0x7F800000
 #guard (F32Program.mk [("w", .f32)] [] [] (FExpr.abs (.var "w"))).eval [.inr 0x80000000] = some 0x80000000
 #guard (F32Program.mk [("w", .f32)] [] [] (FExpr.abs (.var "w"))).eval [.inr 0xFFC00000] = some 0xFFC00000
+#guard (F32Program.mk [("w", .f32)] [] [] (FExpr.abs (.var "w"))).checked
+#guard !(F32Program.mk [("w", .f32)] [] [] (FExpr.abs (.lit 5 1))).checked
 #guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.var "w") (.lit 5 1) (.lit 0 0) (.lit 1 0))).checked
 #guard (F32Program.mk [("w", .f32)] [] [] (.selectLt (.lit 0 0) (.lit 5 1) (.var "w") (.var "w"))).checked =
   false
