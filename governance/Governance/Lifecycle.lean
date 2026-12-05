@@ -43,9 +43,10 @@ of by a maintainer's approval, by an approval record of any actor (an agent) for
 that meets the conditions of the delegation for the assessment (`PullRequest.delegates`): its
 destination is not `retain`, its outcome is eligible or insufficient (never invalid,
 conflicting or refuted), the required checks of CI passed, a reviewer other than the author
-found no blocking problem at the head revision, the assessment is the one CI produced at that
-revision, and the pull request states exactly the gaps of the assessment; and the result has no
-retain record. The assessment is the same computation as
+found no blocking problem at the head revision, the assessment is the one that CI's `placement
+report` job made for the pull request's current head (run on its merge commit) and the pull
+request cites by the link to that run, and the pull request states exactly the gaps of the
+assessment; and the result has no retain record. The assessment is the same computation as
 always: the delegation changes who may place a result, not what the evidence shows. After the
 first release only a maintainer's approval authorizes (`*_rejected_of_unauthorized`), and a
 placement made under the delegation is not kept by a reassessment
@@ -106,8 +107,9 @@ namespace Lifecycle
 places, and whether it also changes the policy (`docs/placement-policy.md`, `governance/`, the
 placement rule of `AGENTS.md`), the evaluator (`experiments/placement-policy/`, and what defines
 the required checks of CI and the evidence they produce: `.github/workflows/`,
-`scripts/experiments-matrix.py`, `scripts/placement-collect.py`) or the evidence of another
-result. -/
+`scripts/experiments-matrix.py`, `scripts/placement-collect.py`, and `scripts/tested-claims.py`
+and `scripts/check-axioms.py`, which verify the evidence of every experiment's tested claims and
+axioms) or the evidence of another result. -/
 structure PullRequest where
   result : ResultId
   destination : Destination
@@ -126,7 +128,9 @@ structure PullRequest where
   /-- The required checks of CI passed at the head of the pull request. -/
   ciGreen : Bool := false
   /-- The assessment that the pull request carries is the one that the `placement report` job of
-  CI produced at its head revision, unedited. -/
+  CI made for its current head (run on the merge commit of that head, as CI checks out a pull
+  request), cited by the link to that run and unedited; a run for an earlier head does not
+  count. -/
   ciAssessment : Bool := false
   /-- The gaps of the assessment that the pull request states, by criterion and reason. -/
   statedGaps : List (CriterionId × GapReason) := []
@@ -155,8 +159,9 @@ def _root_.Governance.AdmissionRecord.binds (rec : AdmissionRecord) (a : Assessm
 assessment it carries: the destination is not `retain` (a decision to retain stays the
 maintainer's), the outcome is eligible or insufficient (no invalid input, no conflict, no
 refutation), the required checks of CI passed, a reviewer other than the author found no
-blocking problem at the head revision, the assessment is the one CI produced at that revision,
-and the pull request states exactly the gaps of the assessment. -/
+blocking problem at the head revision, the assessment is the one CI made for the current head
+(run on its merge commit, cited by run link), and the pull request states exactly the gaps of
+the assessment. -/
 def PullRequest.delegates (pr : PullRequest) (a : Assessment) : Bool :=
   a.destination != .retain &&
     (a.outcome == .eligible || a.outcome == .insufficient) && pr.ciGreen && pr.reviewer != "" &&
@@ -468,7 +473,8 @@ theorem binds_iff {rec : AdmissionRecord} {a : Assessment} :
 
 /-- The conditions of the delegation: a destination other than `retain`, an outcome that is
 eligible or insufficient, green CI, a reviewer other than the author who reviewed the head
-revision, the assessment of CI at that revision, and its gaps stated exactly. -/
+revision, the assessment that CI made for the current head (run on its merge commit), and its
+gaps stated exactly. -/
 theorem delegates_iff {pr : PullRequest} {a : Assessment} :
     pr.delegates a = true ↔
       a.destination ≠ .retain ∧
@@ -826,7 +832,7 @@ theorem admit_rejected_of_not_approved {pr : PullRequest} (hs : s.stage ≠ some
 
 /-- After the first release 0.1, `approve` is rejected unless the result is eligible: evaluated
 → approved is rejected. -/
-theorem approve_rejected_of_not_eligible {rec : AdmissionRecord} {pr : PullRequest}
+theorem approve_rejected_of_not_eligible_after_release {rec : AdmissionRecord} {pr : PullRequest}
     (hs : s.stage ≠ some .eligible) (hw : w.beforeFirstRelease = false) :
     step auth w s (.approve rec pr) = none := by
   simp only [step]
@@ -1089,7 +1095,8 @@ maintainer retained: once a result has a retain record, it is approved and admit
 by a maintainer's approval, in every world. -/
 
 /-- The delegation never covers the destination `retain`. -/
-theorem delegates_of_retain {pr : PullRequest} {a : Assessment} (hd : a.destination = .retain) :
+theorem not_delegates_of_retain {pr : PullRequest} {a : Assessment}
+    (hd : a.destination = .retain) :
     pr.delegates a = false := by
   simp [PullRequest.delegates, hd]
 
@@ -1154,7 +1161,7 @@ theorem retain_placed_by_maintainer {s0 : State} {tr : List (World × Event)} (h
     (hd : p.record.destination = .retain) : byMaintainer auth p.record p.assessment = true := by
   obtain ⟨hb, hg, _, _⟩ := ((Inv.initial h0).run h).placement p hp
   have hd' : p.assessment.destination = .retain := (binds_iff.mp hb).2.2.2.1 ▸ hd
-  simpa [grants, delegates_of_retain hd'] using hg
+  simpa [grants, not_delegates_of_retain hd'] using hg
 
 end Lifecycle
 

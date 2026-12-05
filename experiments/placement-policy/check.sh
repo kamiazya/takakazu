@@ -181,7 +181,7 @@ Lifecycle.step_admitted_from
 Lifecycle.step_approved_from
 Lifecycle.researching_admitted_rejected
 Lifecycle.admit_rejected_of_not_approved
-Lifecycle.approve_rejected_of_not_eligible
+Lifecycle.approve_rejected_of_not_eligible_after_release
 Lifecycle.approve_rejected_of_assessment
 Lifecycle.approve_rejected_of_unauthorized
 Lifecycle.approve_rejected_of_unclean
@@ -219,7 +219,7 @@ Lifecycle.Example.delegated_rejected_after_release
 Lifecycle.Example.delegated_rejected_of_self_review
 Lifecycle.Example.delegated_rejected_of_unstated_gaps
 Lifecycle.step_validated_early
-Lifecycle.delegates_of_retain
+Lifecycle.not_delegates_of_retain
 Lifecycle.approve_rejected_of_retained
 Lifecycle.admit_rejected_of_retained
 Lifecycle.retained_by_maintainer
