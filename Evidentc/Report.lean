@@ -101,6 +101,56 @@ def ManifestClaim.conclusion (c : ManifestClaim) : Conclusion :=
 def ManifestClaim.refuted (c : ManifestClaim) : Bool :=
   c.conclusion.supports.any (·.status == .refuted)
 
+/-! ## Placing claims -/
+
+/-- The target and the layer of the claim ids that several manifests share. A claim is in
+the layer of the last step of the pipeline that its scope or evidence covers; an assumption
+that the semantics of a target AST agrees with the language is in the layer `execution`. An
+id that is not listed has no placement: there is no default. -/
+def place : String → Option (Target × Layer)
+  | "step_injective" | "zero_fixed" | "nonzero_preserved" | "contract_output_nonzero"
+  | "reference_vectors" | "reference_check_value" | "reference_matches_python"
+  | "reference_matches_crc_hqx" | "mutants_change_only_model_layer"
+  | "accepted_values_uniform" => some (.shared, .model)
+  | "ir_lowering_exact" | "program_matches_reference" => some (.shared, .lowering)
+  | "rust_lowering_exact" | "rust_ast_denotes_model" => some (.rust, .lowering)
+  | "wgsl_lowering_exact" | "wgsl_ast_denotes_model" => some (.wesl, .lowering)
+  | "rust_printer_faithful" | "rust_output_parses" => some (.rust, .printing)
+  | "wgsl_printer_faithful" | "wesl_output_validates" => some (.wesl, .printing)
+  | "contract_input_enforced" => some (.rust, .linking)
+  | "wesl_package_links" => some (.wesl, .linking)
+  | "rust_semantics_faithful" | "period_full" | "cpu_matches_lean" | "cpu_step_matches_oracle"
+  | "cpu_matches_reference" | "host_helper_compiles" | "generated_code_keeps_nonzero"
+  | "oracle_tests_detect_mutants" | "rust_tests_detect_mutants" => some (.rust, .execution)
+  | "wgsl_semantics_faithful" | "contract_input_wgsl_direct" | "gpu_matches_lean" | "gpu_values"
+  | "gpu_values_other_platforms" | "wesl_tests_detect_mutants" | "wgsl_uniform_control_flow" =>
+    some (.wesl, .execution)
+  | _ => none
+
+/-- The placement of `id` by `table`, the table of one manifest, or else by `place`. -/
+def placeWith (table : String → Option (Target × Layer)) (id : String) :
+    Option (Target × Layer) :=
+  (table id).orElse fun _ => place id
+
+/-- The ids of the claims of `cs` that neither `table` nor `place` places. -/
+def unplaced (table : String → Option (Target × Layer)) (cs : List Claim) : List String :=
+  (cs.filter fun c => (placeWith table c.id).isNone).map (·.id)
+
+/-- Every claim of `cs` is placed, by `table` or by `place`. A manifest `#guard`s this, so
+that an unplaced id stops the build. -/
+def allPlaced (table : String → Option (Target × Layer)) (cs : List Claim) : Bool :=
+  (unplaced table cs).isEmpty
+
+/-- The claims as a multi-line JSON array at nesting depth `depth`, one claim per line, each
+with its target and layer (`ManifestClaim.json`) from `table`, else from `place`. An error,
+naming the ids, if a claim is placed by neither. -/
+def placedClaimsJson (depth : Nat) (table : String → Option (Target × Layer)) (cs : List Claim) :
+    Except String String := do
+  let ms ← cs.mapM fun c => match placeWith table c.id with
+    | some (t, l) => pure (ManifestClaim.json ⟨c, t, l, []⟩)
+    | none => throw s!"no target and layer for the claims {unplaced table cs}"
+  pure (Json.arrayLines depth ms)
+
 /-! ## Reading manifests -/
 
 def str (j : Lean.Json) (k : String) : Except String String := do
@@ -231,3 +281,27 @@ open Evidentc.Report in
 open Evidentc.Report in
 #guard (parseManifest "{\"claims\": [{\"claim\": \"a\", \"target\": \"gpu\", \"layer\": \"model\", \"status\": \"proven\", \"evidence\": \"\", \"scope\": \"\"}]}"
   |>.toOption.isNone)
+open Evidentc.Report in
+private def fixtureTable : String → Option (Target × Layer)
+  | "a" => some (.shared, .model)
+  | "gpu_values" => some (.shared, .execution)
+  | _ => none
+
+open Evidentc.Report in
+#guard placeWith fixtureTable "gpu_values" == some (.shared, .execution)
+open Evidentc.Report in
+#guard placeWith fixtureTable "rust_output_parses" == some (.rust, .printing)
+open Evidentc.Report in
+#guard placeWith fixtureTable "b" == none
+open Evidentc Evidentc.Report in
+#guard unplaced fixtureTable [⟨"a", .proven, "", ""⟩, ⟨"b", .proven, "", ""⟩, ⟨"c", .proven, "", ""⟩] =
+  ["b", "c"]
+open Evidentc Evidentc.Report in
+#guard !allPlaced fixtureTable [⟨"a", .proven, "", ""⟩, ⟨"b", .proven, "", ""⟩]
+open Evidentc Evidentc.Report in
+#guard (placedClaimsJson 1 fixtureTable [⟨"a", .proven, "", ""⟩, ⟨"b", .proven, "", ""⟩]).toOption.isNone
+open Evidentc Evidentc.Report in
+#guard (placedClaimsJson 1 fixtureTable [⟨"a", .proven, "e", "s"⟩, ⟨"gpu_values", .unknown, "", ""⟩]
+    |>.toOption) == some (Json.arrayLines 1 [
+      ManifestClaim.json ⟨⟨"a", .proven, "e", "s"⟩, .shared, .model, []⟩,
+      ManifestClaim.json ⟨⟨"gpu_values", .unknown, "", ""⟩, .shared, .execution, []⟩])
