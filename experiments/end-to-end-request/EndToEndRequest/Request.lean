@@ -45,9 +45,9 @@ Theorems:
 
 Searched for an order on comparator contracts in `conformance-harness` (only the lemmas
 `accepts_exactBits_nanEqual`, `withinUlps_mono`, `wordsAgree_mono`) and in
-`target-capabilities` (`Relation.satisfies`, on its own vocabulary of relations, in which
-`exact` satisfies every tolerance: right for values, not for the words of `Contract.ulps`,
-which rejects NaN words); neither is an order on `Contract`, so `implies` is defined here.
+`target-capabilities` (`Relation.satisfies`, the inclusion of the sets of binary32 results its
+own vocabulary of relations accepts); neither is an order on `Contract`, so `implies` is defined
+here.
 -/
 
 namespace EndToEndRequest

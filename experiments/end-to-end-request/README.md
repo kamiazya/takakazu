@@ -103,14 +103,18 @@ theorem `ModelFrontendModels.byteEq_spec`, not counted.
   They moved into its library (`Contract.name`, `Outcome.name`, `Verdict.name`, in the commit
   "conformance-harness: move the names of contracts, outcomes and verdicts into the library"),
   which `Main.lean` here uses.
-- Two vocabularies of guarantees disagree: `Relation.satisfies` of `target-capabilities` lets
-  `exact` satisfy every bounded tolerance in ulps, while `Contract.ulps` of `conformance-harness`
-  rejects NaN words that exact bits accept. `implies` here follows the contracts.
+- Two vocabularies of guarantees: `Relation.satisfies` of `target-capabilities` and `implies`
+  here. `satisfies` is exactly the inclusion of the accepted sets
+  (`Relation.satisfies_iff_accepts`), with the same correspondence as here (`exact` and
+  `exactBits`, `upToNaN` and `nanEqual`, `boundedUlps` and `ulps`). `implies` is sound for the inclusion
+  (`implies_sound`) but is not shown to be complete, and it is not related to `satisfies` by a
+  theorem: for `ulps n` against `ulps m` with `n > m` and `m` at least the largest distance
+  between two non-NaN patterns, `satisfies` holds and `implies` does not.
 - The route requires the IR check, which is stronger than Rust's own legality: a rotation by 0,
   which the Rust adapter would emit, is refused for Rust.
 - The package holds the requests of two models besides the request itself, so the unit depends
   on the model experiments `xoshiro128-output` and `swar-byte-eq`; whether it is independent of
-  one model, as `common.generality` asks of `test-infrastructure`, is in doubt.
+  one model (`common.generality`) is in doubt.
 - The WGSL artifacts are validated by naga and evaluated in Lean, not run on a GPU.
 
 ## Deviations from the pre-registration
