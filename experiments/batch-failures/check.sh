@@ -8,7 +8,10 @@
 # Evidentc.Outcomes and each other; a sample import of mathlib must be refused); the proofs (no mathlib, every Lean
 # process under a bound of 4 GiB of virtual memory), including the falsification controls of
 # BatchFailures/Controls.lean, which are theorems; no native_decide; and the axioms of the
-# theorems (none may trust Lean.ofReduceBool).
+# theorems (none may trust Lean.ofReduceBool). The second phase (PREREGISTRATION.md, addendum
+# B): the generated Rust (rustc) and WGSL (naga, validation only); the reference vectors against
+# check_vectors.py; driver.rs, written here, on the Rust of the batch program and of the
+# controls (verdicts pass and fail); and the tested claims of the manifest, with a teeth check.
 #
 # Usage: bash experiments/batch-failures/check.sh
 set -euo pipefail
@@ -41,11 +44,15 @@ step() {
   echo "==> $1"
 }
 
-for tool in lake python3; do
+for tool in lake python3 rustc naga; do
   command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
 done
 
+checker=../../scripts/check-generated.sh
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
 mkdir -p out
+rm -f "$rec"
 
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)
@@ -101,6 +108,82 @@ echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
 python3 -I ../../scripts/check-axioms.py check --count 138 <<<"$axioms"
+
+step "code generation (rust, wgsl, vectors, manifest)"
+gen=out/gen
+mkdir -p "$gen"
+(ulimit -v "$mem_kib" && lake exe generate rust) > "$gen/batch_failures.rs"
+(ulimit -v "$mem_kib" && lake exe generate wgsl) > "$gen/batch_failures.wgsl"
+(ulimit -v "$mem_kib" && lake exe generate vectors) > "$gen/vectors.txt"
+(ulimit -v "$mem_kib" && lake exe generate manifest) > "$gen/manifest.json"
+for f in "$gen/batch_failures.rs" "$gen/batch_failures.wgsl" "$gen/vectors.txt" "$gen/manifest.json"; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+
+step "rustc compiles the emitted Rust (shared checker, full library build)"
+bash "$checker" rust "$gen" "$gen/batch_failures.rs"
+
+step "naga validates the emitted WGSL (shared checker)"
+bash "$checker" wgsl "$gen/batch_failures.wgsl"
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
+
+step "Lean reference vectors against the Python implementation"
+python3 -I check_vectors.py "$gen/vectors.txt" | tee "$gen/check_vectors.log"
+python3 "$tc" grab "$rec" check_vectors.count "$gen/check_vectors.log" \
+  '^Lean reference vectors equal to the Python implementation: ([0-9]+)$'
+
+step "driver.rs on the emitted Rust: the batch program passes, the controls fail"
+rustc --edition=2021 -Dwarnings -O driver.rs --extern batch_failures="$gen/libbatch_failures.rlib" \
+  -o "$gen/driver"
+# run FUNCTION CONTRACT VERDICT: the driver on the vectors must give VERDICT (exit code 0 for
+# pass, 1 for fail); its counts and verdict are recorded under driver.FUNCTION.
+run() {
+  local rc=0
+  "$gen/driver" "$gen/vectors.txt" "$1" "$2" > "$gen/driver-$1.log" || rc=$?
+  cat "$gen/driver-$1.log"
+  local want=0
+  [ "$3" = pass ] || want=1
+  if [ "$rc" -ne "$want" ] || ! grep -qx "verdict: $3" "$gen/driver-$1.log"; then
+    echo "driver on $1: exit code $rc, the verdict $3 was expected" >&2
+    exit 1
+  fi
+  python3 "$tc" grab "$rec" "driver.$1.cases" "$gen/driver-$1.log" '^cases: ([0-9]+) passed'
+  python3 "$tc" grab "$rec" "driver.$1.passed" "$gen/driver-$1.log" ' passed: ([0-9]+) failed'
+  python3 "$tc" grab "$rec" "driver.$1.verdict" "$gen/driver-$1.log" '^verdict: ([a-z]+)$'
+}
+run batch words pass
+run batch_reverse words pass
+run first_forward first-identity pass
+run batch_lost words fail
+run batch_sentinel words fail
+run first_reverse first-identity fail
+
+step "driver.rs, negative controls: one expected word changed fails; no vectors is incomplete"
+python3 - "$gen/vectors.txt" "$gen/vectors-changed.txt" <<'PY'
+import sys
+lines = open(sys.argv[1]).read().splitlines()
+words = lines[1].split()
+words[-1] = str(int(words[-1]) + 1)
+lines[1] = " ".join(words)
+open(sys.argv[2], "w").write("\n".join(lines) + "\n")
+PY
+rc=0
+"$gen/driver" "$gen/vectors-changed.txt" batch words > "$gen/driver-changed.log" || rc=$?
+cat "$gen/driver-changed.log"
+[ "$rc" -eq 1 ] && grep -qx "verdict: fail" "$gen/driver-changed.log" \
+  || { echo "the driver accepted a changed expected word (exit code $rc)" >&2; exit 1; }
+head -1 "$gen/vectors.txt" > "$gen/vectors-empty.txt"
+rc=0
+"$gen/driver" "$gen/vectors-empty.txt" batch words > "$gen/driver-empty.log" || rc=$?
+cat "$gen/driver-empty.log"
+[ "$rc" -eq 3 ] && grep -qx "verdict: incomplete" "$gen/driver-empty.log" \
+  || { echo "the driver did not report incomplete without vectors (exit code $rc)" >&2; exit 1; }
+
+step "tested claims: the manifest states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims.txt "$gen/manifest.json"
+n=$(sed -n 's/^Lean reference vectors equal to the Python implementation: //p' "$gen/check_vectors.log")
+python3 "$tc" teeth "$rec" tested-claims.txt "$gen/manifest.json" reference_matches_python \
+  "on the $n batches" "on the $((n + 1)) batches"
 
 current=""
 echo "All batch-failures checks passed."

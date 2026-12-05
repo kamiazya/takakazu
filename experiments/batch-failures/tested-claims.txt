@@ -1,0 +1,13 @@
+# The tested claims of `lake exe generate manifest` and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wgsl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wgsl`
+reference_matches_python	equal the Python implementation on the {check_vectors.count} batches of `generate vectors`
+rust_matches_reference	batch and batch_reverse leave the expected words on the {driver.batch.passed} batches of `generate vectors`: verdict {driver.batch.verdict}
+rust_matches_reference	batch and batch_reverse leave the expected words on the {driver.batch_reverse.passed} batches of `generate vectors`: verdict {driver.batch_reverse.verdict}
+rust_matches_reference	in word 4N: verdict {driver.first_forward.verdict}
+rust_matches_reference	on the {driver.first_forward.cases} batches
+controls_fail_in_rust	batch_lost gives the verdict {driver.batch_lost.verdict}
+controls_fail_in_rust	batch_sentinel gives the verdict {driver.batch_sentinel.verdict}
+controls_fail_in_rust	first_reverse gives the verdict {driver.first_reverse.verdict}
