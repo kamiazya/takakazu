@@ -4,9 +4,11 @@ import BatchFailures.Batch
 # Invalidation scope and dependency-aware propagation
 
 A cell of a batch observation (`Cell`) is either the scalar outcome of its element (`done`) or
-invalidated, with the index of the failed element that caused it (`invalidated`). The cause
-is an index of the batch, whose own cell keeps the failure's identity and payload: an
-invalidation refers to a failure, it does not replace it or invent a new scalar failure.
+invalidated, with the index that caused it (`invalidated`): an invalidation refers to its
+cause, it does not replace a failure or invent a new scalar failure. Under a scope the cause
+is a failed element of the batch, whose own cell keeps the failure's identity and payload. In
+a dependent stage the cause is an input of the output, either such a failed element or an
+index outside the previous stage (a missing input).
 
 Invalidation scope (`Scope`): a successful element is invalidated when an element in its
 scope failed. `element` scope is each element alone; `group g` is the elements with the same
@@ -17,9 +19,13 @@ success with no failure in its scope is observed. Under `element` scope the obse
 the reference (`underScope_element`).
 
 A dependent stage (`stage`) computes output `j` from the values of the inputs `deps j` of the
-previous stage (`gather`). If one of them failed (or is missing), output `j` is invalidated
-with that input as its cause: a failed contribution is never dropped silently nor replaced by
-a default (`stage_no_silent_drop`). An output whose inputs all succeeded is computed
+previous stage (`gather`). If one of them failed, output `j` is invalidated and not observed
+as a result: a failed contribution is never dropped silently nor replaced by a default
+(`stage_no_silent_drop`). The cause is an input in `deps j` that is not a success: either a
+failed element, whose identity and payload the previous stage keeps, or an index outside the
+previous stage, which `gather` reports as missing (`stage_invalidated_cause`). By the
+definition of `gather` it is the first such input in the order of `deps j`, so it need not be
+the failed input in question. An output whose inputs all succeeded is computed
 (`stage_done`), and its value depends only on those inputs (`stage_local`): partial success
 is mathematically valid for exactly the outputs whose inputs succeeded, and each equals the
 output of a batch in which every element succeeded with the same values at those inputs.
@@ -236,7 +242,9 @@ theorem stage_get (deps : Nat → List Nat) (h : List β → Outcome γ ε) (rs 
   simp [stage, hj]
 
 /-- An output that reads a failed input is never observed as a result, success or failure:
-the failed contribution is neither dropped nor replaced by a default. -/
+the failed contribution is neither dropped nor replaced by a default. The cause it is
+invalidated with is an input that is not a success (`stage_invalidated_cause` tells which
+kind). -/
 theorem stage_no_silent_drop (deps : Nat → List Nat) (h : List β → Outcome γ ε)
     (rs : List (Outcome β ε)) (m j i : Nat) (n : String) (e : ε) (hj : j < m)
     (hi : i ∈ deps j) (he : rs[i]? = some (.err n e)) :
@@ -244,6 +252,27 @@ theorem stage_no_silent_drop (deps : Nat → List Nat) (h : List β → Outcome 
       ∀ v, rs[k]? ≠ some (.ok v) := by
   obtain ⟨k, hk⟩ := gather_error_of_failed rs (deps j) i n e hi he
   exact ⟨k, by rw [stage_get deps h rs m j hj, hk], gather_error_cause rs (deps j) k hk⟩
+
+/-- The cause of an invalidated output is one of its inputs, and either a failed element,
+whose identity and payload the previous stage keeps, or an index outside the previous stage
+(a missing input). -/
+theorem stage_invalidated_cause (deps : Nat → List Nat) (h : List β → Outcome γ ε)
+    (rs : List (Outcome β ε)) (m j k : Nat) (hj : j < m)
+    (hk : (stage deps h rs m)[j]? = some (.invalidated k)) :
+    k ∈ deps j ∧ ((∃ n e, rs[k]? = some (.err n e)) ∨ rs.length ≤ k) := by
+  rw [stage_get deps h rs m j hj, Option.some.injEq] at hk
+  split at hk
+  · cases hk
+  · rename_i k' hg
+    cases hk
+    obtain ⟨hm, hn⟩ := gather_error_cause rs (deps j) k hg
+    refine ⟨hm, ?_⟩
+    cases hr : rs[k]? with
+    | none => exact .inr (List.getElem?_eq_none_iff.1 hr)
+    | some o =>
+      cases o with
+      | ok v => exact absurd hr (hn v)
+      | err n e => exact .inl ⟨n, e, rfl⟩
 
 /-- An output whose inputs all succeeded is computed from their values: it is `h vs`, where
 `vs` is, in the order of `deps j`, the value of each input. -/
