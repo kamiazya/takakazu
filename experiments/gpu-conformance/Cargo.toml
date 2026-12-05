@@ -69,6 +69,9 @@ conversions = []
 # Builds the binary posterize (src/bin/posterize.rs), which compiles in the Rust function that
 # experiments/posterize-f32 generates into its out/ directory; run-posterize.sh runs it.
 posterize = []
+# Builds the binary storage (src/bin/storage.rs), which compiles in the Rust loop forms that
+# experiments/storage-lowering generates into its out/ directory; run-storage.sh runs it.
+storage-lowering = []
 
 [[bin]]
 name = "rayleigh"
@@ -137,3 +140,7 @@ required-features = ["conversions"]
 [[bin]]
 name = "posterize"
 required-features = ["posterize"]
+
+[[bin]]
+name = "storage"
+required-features = ["storage-lowering"]

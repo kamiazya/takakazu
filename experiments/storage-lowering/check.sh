@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Run the checks of the storage-lowering experiment.
+# Exit code 0 means every check passed. On the first failure, print which check failed
+# and exit with a nonzero code.
+#
+# Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh);
+# evident-std and the shared evidentc library each on its own; the proofs (Lean core and
+# evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory; the
+# library WaveGrid is compiled from the sources of experiments/wave-grid); no native_decide;
+# the axioms of the theorems (none may trust Lean.ofReduceBool). Then, for the shipped 8 x 8
+# grid: code generation (the per-cell kernel, the mutant without the bounds check, the loop
+# form in WGSL and Rust, vectors, manifest); the kernel has the bounds check and the mutant
+# differs from it in those lines only; naga validates the three WGSL modules and rustc the
+# Rust; the kernel evaluated in Lean against the loop program on the vectors, and the mutant
+# differs; the negative controls are refused per cell and lowered in loop form. naga and the
+# Lean comparison also for grids of 3, 4, 5, 13 and 64 cells a side. Last, tested claims: the
+# manifest must state what these checks observe (scripts/tested-claims.py verify, with
+# tested-claims.txt), and a copy with a wrong count must fail.
+#
+# Usage: bash experiments/storage-lowering/check.sh
+set -euo pipefail
+
+case "${1:-}" in
+  "") ;;
+  *) echo "usage: check.sh" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+if [ -d "$HOME/.elan/bin" ]; then
+  export PATH="$HOME/.elan/bin:$PATH"
+fi
+# Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
+# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
+# the reservation within the bound without limiting the threads.
+export MALLOC_ARENA_MAX=2
+
+current=""
+on_exit() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL: ${current:-setup} (exit code $status)" >&2
+  fi
+}
+trap on_exit EXIT
+
+step() {
+  current="$1"
+  echo "==> $1"
+}
+
+for tool in lake python3; do
+  command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
+done
+
+checker=../../scripts/check-generated.sh
+# What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+mkdir -p out
+rm -f "$rec"
+
+step "shared checker self-test: rustc and naga present, a u32 shift by 32 rejected in Rust and WGSL"
+bash "$checker" self-test out/check-generated-self-test
+
+step "lake build of evident-std alone (std/, Lean core only)"
+(cd ../../std && lake build)
+
+# The memory bound of every Lean process (ulimit -v, in KiB).
+mem_kib=4194304
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
+(cd ../.. && ulimit -v "$mem_kib" && lake build)
+
+step "lake build (checks the proofs, the WaveGrid library of experiments/wave-grid, the generator), every process under $((mem_kib / 1048576)) GiB of virtual memory"
+(ulimit -v "$mem_kib" && lake build)
+
+step "no native_decide in the sources"
+# Every Lean file of the experiment, also a module directory or a Main.lean added later.
+if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
+  echo "native_decide is not allowed (the kernel must decide concrete statements)" >&2
+  exit 1
+fi
+
+step "axioms of the theorems"
+axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+echo "$axioms"
+# --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
+# compiler (Lean.ofReduceBool).
+python3 -I ../../scripts/check-axioms.py check --count 18 <<<"$axioms"
+
+dir=out/default
+mkdir -p "$dir"
+step "code generation for the shipped 8 x 8 grid (kernel, kernel-no-bounds, loop-wesl, rust, vectors, manifest)"
+lake exe generate kernel > "$dir/wave_kernel.wgsl"
+lake exe generate kernel-no-bounds > "$dir/wave_kernel_no_bounds.wgsl"
+lake exe generate loop-wesl > "$dir/wave_loop.wesl"
+lake exe generate rust > "$dir/wave_loop.rs"
+lake exe generate vectors > "$dir/vectors.txt"
+lake exe generate manifest > "$dir/manifest.json"
+for f in "$dir"/wave_kernel.wgsl "$dir"/wave_kernel_no_bounds.wgsl "$dir"/wave_loop.wesl "$dir"/wave_loop.rs \
+  "$dir"/vectors.txt "$dir"/manifest.json; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$dir/manifest.json"
+
+step "the kernel has the bounds check and storage bindings; the mutant lacks only the check"
+grep -qxF '    if (gid.x >= 6u) || (gid.y >= 6u) || (gid.z >= 1u) {' "$dir/wave_kernel.wgsl"
+grep -qxF '@group(0) @binding(0) var<storage, read> cur: array<f32, 64>;' "$dir/wave_kernel.wgsl"
+grep -qxF '@group(0) @binding(1) var<storage, read_write> prev: array<f32, 64>;' "$dir/wave_kernel.wgsl"
+if grep -q 'gid.x >=' "$dir/wave_kernel_no_bounds.wgsl"; then
+  echo "the mutant has a bounds check" >&2; exit 1
+fi
+# The two files differ in the comment line of the mutant and the three lines of the check.
+removed=$(diff "$dir/wave_kernel.wgsl" "$dir/wave_kernel_no_bounds.wgsl" | grep -c '^<' || true)
+added=$(diff "$dir/wave_kernel.wgsl" "$dir/wave_kernel_no_bounds.wgsl" | grep -c '^>' || true)
+[ "$removed" = 3 ] && [ "$added" = 1 ] || {
+  echo "the mutant differs from the kernel in $removed removed and $added added lines, expected 3 and 1" >&2
+  exit 1
+}
+
+step "naga validates the kernel, the mutant and the loop form; rustc compiles the loop form (shared checker)"
+bash "$checker" wgsl "$dir/wave_kernel.wgsl" "$dir/wave_kernel_no_bounds.wgsl" "$dir/wave_loop.wesl"
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
+bash "$checker" rust "$dir" "$dir/wave_loop.rs"
+
+step "the kernel evaluated in Lean against the loop program on the vectors; the mutant differs"
+lake exe generate compare | tee "$dir/compare.log"
+python3 "$tc" grab "$rec" compare.count "$dir/compare.log" '^all ([0-9]+) vectors equal, bit for bit$'
+python3 "$tc" grab "$rec" compare.ids "$dir/compare.log" '^kernel: the dispatch of ([0-9]+) ids'
+python3 "$tc" grab "$rec" compare.mutant "$dir/compare.log" '^no-bounds mutant .*: differs on ([0-9]+) of'
+
+step "negative controls: refused by the per-cell lowering, lowered in the loop form"
+lake exe generate controls
+
+step "other grids: naga on the kernel and the loop form, and the Lean comparison"
+# 13 has 11 interior cells a side, so the workgroups of 8 x 8 hold ids past the grid in both
+# directions; 64 is the largest side of the model.
+for n in 3 4 5 13 64; do
+  sub=out/n$n
+  mkdir -p "$sub"
+  lake exe generate --n "$n" kernel > "$sub/wave_kernel.wgsl"
+  lake exe generate --n "$n" loop-wesl > "$sub/wave_loop.wesl"
+  bash "$checker" wgsl "$sub/wave_kernel.wgsl" "$sub/wave_loop.wesl"
+  if [ "$n" != 64 ]; then
+    lake exe generate --n "$n" --count 20 compare
+  else
+    # The 64 x 64 grid: the inputs of experiments/gpu-conformance/run-storage.sh.
+    lake exe generate --n 64 --count 2 compare
+    lake exe generate --n 64 rust > "$sub/wave_loop.rs"
+    lake exe generate --n 64 --count 4 vectors > "$sub/vectors.txt"
+    bash "$checker" rust "$sub" "$sub/wave_loop.rs"
+  fi
+done
+
+step "tested claims: the manifest states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims.txt "$dir/manifest.json"
+count=$(sed -n 's/^all \([0-9]*\) vectors equal, bit for bit$/\1/p' "$dir/compare.log")
+python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" lean_kernel_matches_loop \
+  "on the $count pairs" "on the $((count + 1)) pairs"
+
+current=""
+echo "All storage-lowering checks passed."
