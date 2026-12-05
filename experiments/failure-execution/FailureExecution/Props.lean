@@ -14,8 +14,9 @@ import FailureExecution.Lang
   - `FuelBound p pre B`: from every such input every fuel at least `B` gives a result other
     than `fuel` (a uniform resource bound; it implies `Terminates`, `terminates_of_fuelBound`);
   - `Diverges p inp`: every fuel gives `fuel`.
-  Safety says nothing of termination and the bound nothing of safety; the controls show
-  programs that have one and not the other.
+  Safety says nothing of termination and the bound nothing of safety; the controls that show
+  programs with one and not the other are planned for the separate package
+  failure-execution-kernels, not in this package.
 -/
 
 namespace FailureExecution

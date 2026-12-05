@@ -131,16 +131,16 @@ A criterion that is not met is reported as unmet, not relaxed.
 - H6 is refuted if an accepted expression admitted by the IR check has different values in the
   IR and in a target AST.
 
-## Note added on 2026-12-05: the package split
+## Note added on 2026-12-05: the planned package split
 
 Added after the results, not a change of the hypotheses above. The outcome semantics of
 failure-outcomes (`Outcome`, `Decl`, `Requirement`, the check, `Certified`) moved to the
-evidentc library as `Evidentc.Outcomes`, unchanged but for its namespace. The experiment is now
-two Lake packages: `experiments/failure-execution` holds the language, the semantics, the
-analyses and `Realizes` (H1 to H4), and depends on Lean core and evidentc only;
-`experiments/failure-execution-kernels` holds the kernels, the falsification controls and the
-target ASTs (H3's separation controls, H5, H6), under the names `FailureExecutionKernels.*`.
-H5 is still certified against the phase-1 declarations of failure-outcomes
-(`FailureOutcomes.Examples`), which the kernels package requires; they were not copied into
-this experiment. The acceptance criteria above apply to both packages, each with its own
-`check.sh` and `Axioms.lean`.
+evidentc library as `Evidentc.Outcomes`, unchanged but for its namespace.
+`experiments/failure-execution` holds the language, the semantics, the analyses and
+`Realizes` (H1 to H4), and depends on Lean core and evidentc only. The kernels, the
+falsification controls and the relation to the target ASTs (H3's separation, H5, H6) were taken
+out of it and are planned as a separate package, `experiments/failure-execution-kernels`, which
+is not in the repository at the time of this note. Until it lands, acceptance criteria 2 and 3
+of section 4, and the controls of section 5, are open for this package: neither met nor
+refuted here. Criteria 1 and 4 apply to this package, with its own `check.sh` and
+`Axioms.lean`.

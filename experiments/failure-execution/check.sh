@@ -8,7 +8,8 @@
 # each other; sample imports of mathlib and of failure-outcomes must be refused); the proofs
 # (every Lean process under a bound of 4 GiB of virtual memory); no native_decide; and the
 # axioms of the theorems (none may trust Lean.ofReduceBool). The kernels, the falsification
-# controls and the target ASTs are checked by experiments/failure-execution-kernels/check.sh.
+# controls and the target ASTs will be checked by the planned package
+# experiments/failure-execution-kernels (not in the repository yet).
 #
 # Usage: bash experiments/failure-execution/check.sh
 set -euo pipefail

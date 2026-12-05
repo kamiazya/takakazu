@@ -3,7 +3,8 @@
 # and its connection to the declared outcomes of evidentc's outcome semantics
 # (Evidentc.Outcomes). It depends on Lean core and the shared evidentc library only (no
 # mathlib). The kernels certified against the declarations of experiments/failure-outcomes, the
-# falsification controls and the target ASTs are in experiments/failure-execution-kernels.
+# falsification controls and the target ASTs will be in a planned separate package,
+# experiments/failure-execution-kernels (not in the repository yet).
 name = "failure-execution"
 defaultTargets = ["FailureExecution"]
 
