@@ -1,0 +1,107 @@
+# The declarations that count.py of end-to-end-request counts, by group (section 3 of
+# PREREGISTRATION.md). A line is GROUP<TAB>FILE<TAB>DECLARATION, the file relative to this
+# directory; a declaration is a def, theorem, abbrev or model_frontend command of that name in
+# that file. Its lines are the line that declares it and the indented lines that follow, without
+# the doc comment. inductive, structure and instance are not counted.
+#
+# before.<model>: what the model's experiment writes to take its reference to Rust and WGSL ASTs:
+# the IR program or its own IR, checks, lowerings, ASTs, lowering theorems, the proof that the
+# program returns the reference, and helpers used only by these. Not counted: the reference
+# definitions, the restatements of shared theorems in crc16/Crc16/Kernel.lean, Crc16.crcFnName
+# (used by both), and integer-prng's API, contract and generators.
+# spec.<model>: lemmas about the reference alone that the after cites (in neither before nor
+# after). integer-prng has none: its definition is the reference by rfl.
+# after.<model>: what this experiment adds for the model.
+# glue: what this experiment repeats from Main.lean of end-to-end-request (not importable).
+before.integer-prng	../integer-prng/IntegerPrng/Ir.lean	Instr.eval
+before.integer-prng	../integer-prng/IntegerPrng/Ir.lean	Program
+before.integer-prng	../integer-prng/IntegerPrng/Ir.lean	Program.eval
+before.integer-prng	../integer-prng/IntegerPrng/Ir.lean	Program.ShiftsBelow
+before.integer-prng	../integer-prng/IntegerPrng/Ir.lean	lowerOp
+before.integer-prng	../integer-prng/IntegerPrng/Ir.lean	lower
+before.integer-prng	../integer-prng/IntegerPrng/Ir.lean	lowerOp_shift
+before.integer-prng	../integer-prng/IntegerPrng/Ir.lean	lowerOp_eval
+before.integer-prng	../integer-prng/IntegerPrng/Ir.lean	eval_lower
+before.integer-prng	../integer-prng/IntegerPrng/Ir.lean	lower_shiftsBelow
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	Ir.Dir.toRust
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	Ir.Instr.toRust
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	Ir.Program.toRust
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	bodyEnv
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	Ir.Instr.toRust_exec
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	Ir.Instr.toRust_exec_none
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	execStmts_toRust
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	execStmts_toRust_none
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	Ir.Program.toRust_eval
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	Ir.Program.toRust_eval_none
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	rustStepOf
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	rustStepOf_eval
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	rustStepOf_ok_iff
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	xorshift32Rust
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	rustStepOf_xorshift32
+before.integer-prng	../integer-prng/IntegerPrng/RustLower.lean	xorshift32Rust_eval
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	Ir.Dir.toWgsl
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	Ir.Instr.toWgsl
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	Ir.Program.toWgsl
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	wgslBodyEnv
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	Ir.Instr.toWgsl_exec
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	Ir.Instr.toWgsl_exec_none
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	execStmts_toWgsl
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	execStmts_toWgsl_none
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	Ir.Program.toWgsl_eval
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	Ir.Program.toWgsl_eval_none
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	Ir.lower_toWgsl_eval
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	wgslStepOf
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	wgslStepOf_eval
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	wgslStepOf_ok_iff
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	xorshift32Wgsl
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	wgslStepOf_xorshift32
+before.integer-prng	../integer-prng/IntegerPrng/WgslLower.lean	xorshift32Wgsl_eval
+after.integer-prng	EndToEndReuse/Models.lean	xorshift32Step
+after.integer-prng	EndToEndReuse/Models.lean	xorshift32StepModel
+after.integer-prng	EndToEndReuse/Models.lean	xorshift32Step_eq_reference
+after.integer-prng	EndToEndReuse/Models.lean	xorshift32Step_ok
+after.integer-prng	EndToEndReuse/Models.lean	xorshiftRust
+after.integer-prng	EndToEndReuse/Models.lean	xorshiftWgsl
+after.integer-prng	EndToEndReuse/Models.lean	xorshiftRust_e2e
+after.integer-prng	EndToEndReuse/Models.lean	xorshiftWgsl_e2e
+after.integer-prng	Main.lean	xorshiftRustSuite
+after.integer-prng	Main.lean	xorshiftWgslSuite
+before.crc16	../crc16/Crc16/Model.lean	byteOf
+before.crc16	../crc16/Crc16/Model.lean	byteExpr
+before.crc16	../crc16/Crc16/Model.lean	byteStmts
+before.crc16	../crc16/Crc16/Model.lean	crcProgram
+before.crc16	../crc16/Crc16/Model.lean	crcProgram_checked
+before.crc16	../crc16/Crc16/Model.lean	env0
+before.crc16	../crc16/Crc16/Model.lean	env1
+before.crc16	../crc16/Crc16/Model.lean	byteStmts_first
+before.crc16	../crc16/Crc16/Model.lean	byteStmts_next
+before.crc16	../crc16/Crc16/Model.lean	byteExpr_env0
+before.crc16	../crc16/Crc16/Model.lean	byteExpr_env1_magic
+before.crc16	../crc16/Crc16/Model.lean	byteExpr_env1_id
+before.crc16	../crc16/Crc16/Model.lean	crcProgram_eval_stepU32
+before.crc16	../crc16/Crc16/Model.lean	crcProgram_eval
+before.crc16	../crc16/Crc16/Kernel.lean	crcRust
+before.crc16	../crc16/Crc16/Kernel.lean	crcWgsl
+before.crc16	../crc16/Crc16/Kernel.lean	crcProgram_toRust?
+before.crc16	../crc16/Crc16/Kernel.lean	crcProgram_toWgsl?
+before.crc16	../crc16/Crc16/Kernel.lean	crcRust_eval
+before.crc16	../crc16/Crc16/Kernel.lean	crcWgsl_eval
+spec.crc16	../crc16/Crc16/Model.lean	xU32
+spec.crc16	../crc16/Crc16/Model.lean	stepU32
+spec.crc16	../crc16/Crc16/Model.lean	stepU32_eq
+spec.crc16	../crc16/Crc16/Model.lean	bytes_eq
+after.crc16	EndToEndReuse/Models.lean	crc
+after.crc16	EndToEndReuse/Models.lean	crcModel
+after.crc16	EndToEndReuse/Models.lean	crc_eq_reference
+after.crc16	EndToEndReuse/Models.lean	crc_ok
+after.crc16	EndToEndReuse/Models.lean	crcRust
+after.crc16	EndToEndReuse/Models.lean	crcWgsl
+after.crc16	EndToEndReuse/Models.lean	crcRust_e2e
+after.crc16	EndToEndReuse/Models.lean	crcWgsl_e2e
+after.crc16	Main.lean	crcRustSuite
+after.crc16	Main.lean	crcWgslSuite
+glue	Main.lean	describe
+glue	Main.lean	nums
+glue	Main.lean	spec
+glue	Main.lean	source
+glue	Main.lean	suites

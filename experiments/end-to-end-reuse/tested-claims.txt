@@ -1,0 +1,15 @@
+# The tested claims of `lake exe report manifest`, and the values of them that check.sh observes
+# (out/tested-claims.json). check.sh fails unless each rendered text below occurs in the claim.
+# Format: scripts/tested-claims.py.
+refusals	(Lean {lean})
+refusals	with Lean {lean}
+execution	with rustc {rustc} and naga-cli {naga-cli} on {host}
+execution	on the {xorshift.rust.lines} lines of the oracle file of integer-prng (generate oracle: {xorshift.oracle.boundary} boundary inputs and {xorshift.oracle.random} splitmix64 inputs from seed {xorshift.oracle.seed})
+execution	each equal to xorshift32 computed in Python by xorshift_vectors.py ({xorshift.oracle.count} lines equal), the xorshift32 step in Rust: {xorshift.rust.cases} cases, {xorshift.rust.op.total.passed} passed, verdict {xorshift.rust.verdict}
+execution	On the {crc.rust.lines} lines of the vectors of crc16, accepted first by its check_vectors.py ({crc.oracle.count} lines equal), the CRC in Rust: {crc.rust.cases} cases, {crc.rust.op.total.passed} passed, verdict {crc.rust.verdict}
+execution	The contracts are those of the requests ({xorshift.rust.op.xorshift32_step.contract})
+mutant_control	with rustc {rustc} and naga-cli {naga-cli} on {host}
+mutant_control	the mutant in Rust: {mutant.rust.op.xorshift32_step.failed} of {mutant.rust.op.xorshift32_step.cases} cases of xorshift32_step failed, verdict {mutant.rust.verdict}
+reuse_counts	xorshift32 step: before {count.before.integer-prng.lines} lines and {count.before.integer-prng.theorems} theorems in {count.before.integer-prng.decls} declarations, after {count.after.integer-prng.lines} lines and {count.after.integer-prng.theorems} theorems in {count.after.integer-prng.decls} declarations
+reuse_counts	CRC-16: before {count.before.crc16.lines} lines and {count.before.crc16.theorems} theorems in {count.before.crc16.decls} declarations, after {count.after.crc16.lines} lines and {count.after.crc16.theorems} theorems in {count.after.crc16.decls} declarations, citing lemmas about the reference of {count.spec.crc16.lines} lines and {count.spec.crc16.theorems} theorems in {count.spec.crc16.decls} declarations
+reuse_counts	Targets defined here: {count.targets}; the Rust runner adapters have {count.runner.integer_prng} (xorshift32) and {count.runner.crc16} (CRC-16) lines; the oracle and conversion script of integer-prng has {count.vectors.integer-prng} lines; the code repeated from the report of end-to-end-request has {count.glue.lines} lines

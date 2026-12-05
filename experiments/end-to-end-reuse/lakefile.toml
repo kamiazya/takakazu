@@ -2,7 +2,7 @@
 # outside it (integer-prng and crc16, compiled; splitmix64 and two-sum, refused), with the counts
 # of what each model and target adds. Lean core, evidentc and those experiments; no mathlib.
 name = "end-to-end-reuse"
-defaultTargets = ["EndToEndReuse"]
+defaultTargets = ["EndToEndReuse", "report"]
 
 # The shared evidentc library at the repository root (no mathlib).
 [[require]]
@@ -38,3 +38,7 @@ path = "../two-sum"
 
 [[lean_lib]]
 name = "EndToEndReuse"
+
+[[lean_exe]]
+name = "report"
+root = "Main"
