@@ -1,0 +1,4 @@
+{
+  "lake-dependencies": ["target-capabilities", "xoshiro128-output", "tile-pattern"],
+  "tools": []
+}

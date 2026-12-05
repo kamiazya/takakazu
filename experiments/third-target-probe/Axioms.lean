@@ -1,0 +1,32 @@
+import ThirdTargetProbe
+
+#print axioms ThirdTargetProbe.lowerExpr_isConst
+#print axioms ThirdTargetProbe.goReady_of_goLegal
+#print axioms ThirdTargetProbe.all_needGo
+#print axioms ThirdTargetProbe.lowerExpr_eval_of
+#print axioms ThirdTargetProbe.lowerStmt_exec_of
+#print axioms ThirdTargetProbe.lowerStmts_exec_of
+#print axioms ThirdTargetProbe.lowerProgram_eval_of
+#print axioms ThirdTargetProbe.lowerProgram_eval_of_legal
+#print axioms ThirdTargetProbe.OpenAdapter.emit_eval
+#print axioms ThirdTargetProbe.ofAdapter_rust_emit
+#print axioms ThirdTargetProbe.goLegal_of_diagnostics_nil
+#print axioms ThirdTargetProbe.goLegalize_ok
+#print axioms ThirdTargetProbe.goLegalize_error_ne_nil
+#print axioms ThirdTargetProbe.Difference.go_legal_not_irValid
+#print axioms ThirdTargetProbe.Difference.go_values
+#print axioms ThirdTargetProbe.Negative.divByParam_diagnostics
+#print axioms ThirdTargetProbe.Negative.zeroValue_bypass_refuted
+#print axioms ThirdTargetProbe.Negative.divByParam_goLegalNoDivisor
+#print axioms ThirdTargetProbe.Negative.no_adapter_without_divisor
+#print axioms ThirdTargetProbe.Negative.constOverflow_diagnostics
+#print axioms ThirdTargetProbe.Negative.constOverflow_values
+#print axioms ThirdTargetProbe.Negative.constZeroDiv_diagnostics
+#print axioms ThirdTargetProbe.Negative.unused_diagnostics
+#print axioms ThirdTargetProbe.Negative.requests
+#print axioms ThirdTargetProbe.Models.models_goLegal
+#print axioms ThirdTargetProbe.Models.models_emit
+#print axioms ThirdTargetProbe.Models.plusPlusGo_eval
+#print axioms ThirdTargetProbe.Models.starStarGo_eval
+#print axioms ThirdTargetProbe.Models.tileGo_eval
+#print axioms ThirdTargetProbe.Difference.kotlin_legal
