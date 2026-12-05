@@ -2,7 +2,8 @@
 # (scripts/tested-claims.py), and its comparison with the committed record in records/.
 #
 # The runs need a Vulkan driver, so CI cannot repeat all of them (run.sh runs in the
-# gpu-conformance workflow; run-heat.sh, run-wave.sh and run-rayleigh.sh are run by hand).
+# gpu-conformance workflow, and so does run-posterize.sh; run-heat.sh, run-wave.sh and
+# run-rayleigh.sh are run by hand).
 # The claims that a manifest makes about a run name its committed record and the date of the
 # run, and the check of that experiment verifies the claims against the committed record.
 # Each run writes a fresh record to out/ and fails unless it equals the committed one (the
