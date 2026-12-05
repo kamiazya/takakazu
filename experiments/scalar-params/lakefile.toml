@@ -1,0 +1,18 @@
+# scalar-params: f32 and u32 scalar parameters for the f32 indexed programs of the evidentc
+# library's IR, their Rust and WGSL lowerings (ScalarParams.Ir, .Target, .Lower), a damped wave
+# step with run-time coefficients (ScalarParams.Wave), mutated lowerings (ScalarParams.Mutant)
+# and the generator (Main.lean). Lean core and evidentc only.
+name = "scalar-params"
+defaultTargets = ["ScalarParams", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "ScalarParams"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

@@ -69,6 +69,9 @@ conversions = []
 # Builds the binary posterize (src/bin/posterize.rs), which compiles in the Rust function that
 # experiments/posterize-f32 generates into its out/ directory; run-posterize.sh runs it.
 posterize = []
+# Builds the binary scalar_params (src/bin/scalar_params.rs), which compiles in the Rust function
+# that experiments/scalar-params generates into its out/ directory; run-scalar-params.sh runs it.
+scalar-params = []
 
 [[bin]]
 name = "rayleigh"
@@ -137,3 +140,7 @@ required-features = ["conversions"]
 [[bin]]
 name = "posterize"
 required-features = ["posterize"]
+
+[[bin]]
+name = "scalar_params"
+required-features = ["scalar-params"]

@@ -1,0 +1,20 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that experiments/gpu-conformance/run-scalar-params.sh
+# observed (its committed record). check.sh fails unless each rendered text below occurs in the
+# claim. Format: scripts/tested-claims.py.
+record gpu ../gpu-conformance/records/scalar-params.json
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	has the bits of the Python implementation (NaN compared as NaN) on {check_vectors.py.count} vectors
+reference_matches_python	{check_vectors.py.sets} sets of parameter values, {check_vectors.py.nonfinite} of them with a non-finite coefficient
+cpu_matches_reference	with rustc {rustc} on {host}
+cpu_matches_reference	of the IR program on the {vectors_cpu.rs.count} vectors
+negative_controls	with rustc {rustc} on {host}
+negative_controls	differs on {mutant.swap} of the 192 vectors in Rust, compiled and run, and on {wgsl_mutant.swap} in the Lean semantics
+negative_controls	on {mutant.as_element} in Rust and {wgsl_mutant.as_element} in WGSL
+gpu_values	recorded in experiments/gpu-conformance/records/scalar-params.json (run of {gpu.date})
+gpu_values	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
+gpu_values	{gpu.scalar-params.total.mismatched} mismatched values on the {gpu.scalar-params.total.compared} such pairs
+gpu_values	the other {gpu.scalar-params.total.other} pairs
+gpu_values	all {gpu.scalar-params.total.identical_other} gave bit-identical results
+gpu_values	swap differs on {gpu.mutant.swap.total.mismatched} and as_element on {gpu.mutant.as_element.total.mismatched} compared values

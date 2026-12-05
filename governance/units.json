@@ -649,6 +649,33 @@
     "model-kernel"
    ],
    "scope": "posterization of an f32 value by a clamp written with the f32 comparison and choice of the shared IR (FExpr.selectLt), lowered to Rust and WGSL, Lean v4.19.0"
+  },
+  {
+   "unit": "scalar-params/lowering",
+   "experiment": "scalar-params",
+   "modules": [
+    "ScalarParams.Ir",
+    "ScalarParams.Target",
+    "ScalarParams.Lower"
+   ],
+   "theorems": [
+    "ScalarParams.ParamProgram.runWith_nil",
+    "ScalarParams.ParamProgram.checked_nil",
+    "ScalarParams.ParamProgram.runWith_eq_run",
+    "ScalarParams.ParamProgram.toRust_runWith",
+    "ScalarParams.ParamProgram.toRust?_runWith",
+    "ScalarParams.ParamProgram.toWgsl_runWith",
+    "ScalarParams.ParamProgram.toWgsl?_runWith",
+    "ScalarParams.ParamProgram.toWgsl_noConstArith",
+    "ScalarParams.Rust.PFnDef.print_nil",
+    "ScalarParams.Rust.PFnDef.run_nil",
+    "ScalarParams.Wgsl.PFnDef.print_nil",
+    "ScalarParams.Wgsl.PFnDef.run_nil"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "f32 and u32 scalar parameters, bound once per run, for the f32 indexed programs of the shared IR, lowered to function parameters in Rust and WGSL with the lowering theorems extended from the core ones, Lean v4.19.0"
   }
  ]
 }
