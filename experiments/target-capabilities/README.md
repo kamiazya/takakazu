@@ -1,0 +1,192 @@
+# target-capabilities
+
+The check of the shared `u32` IR, `Evidentc.Ir.Expr.checked` and `Evidentc.Ir.Program.checked`,
+is the conjunction of the restrictions of both targets the shared library emits: the amount
+of a shift below 32 and a non-zero divisor, which both need, but also a variable in the left
+operand of `+`, `-`, `*` and a rotation (the Rust AST's rule for a method receiver, after
+rustc's E0689, and WGSL's rule against overflowing const-expressions), a comparison rule for
+rustc's `unused_comparisons` lint, and names that are keywords, reserved words or predeclared
+identifiers of neither language. A third target would have to shrink the fragment for every
+target, or the check has to be split.
+
+This experiment splits it. Every conjunct becomes an issue with a reason code; each reason
+says whose restriction it is (both targets', Rust's or WGSL's) and whether a lowering theorem
+needs it or only the tool. On top of that it defines a small capability interface (what a
+backend realizes, with which relation to the IR and which assurance), a legalization that
+accepts a program with a proof of the target's legality or rejects it with explicit
+diagnostics, and Rust and WGSL adapters that reuse the shared lowerings unchanged. Nothing
+under `Evidentc/` changes, and the package depends on evidentc only; the demonstration on two
+existing models (xoshiro128-output and tile-pattern) is the separate experiment
+`target-capabilities-models`, added after this one. [PREREGISTRATION.md](PREREGISTRATION.md) fixes the hypotheses,
+acceptance criteria and negative controls.
+
+## The split
+
+`TargetCapabilities.Expr.issues`, `stmtsIssues` and `Program.issues` list the issues of a term,
+in the order of the conjuncts of the existing check. The reasons:
+
+| Reason | Scope | Assumed by the lowering theorem | Restriction |
+| --- | --- | --- | --- |
+| `shiftAmountRange` | both | yes | a constant shift amount of 32 or more |
+| `rotationAmountRange` | both | yes | a rotation amount of 32 or more |
+| `divisorNotNonZero` | both | yes | a divisor of `/` or `%` not shown non-zero |
+| `shiftByAmountRange` | both | yes | the amount of a shift by an expression not shown below 32 |
+| `loopCountRange` | both | yes | a loop count of `2^32` or more |
+| `nameNotLowerSnake` | both | no | a name that is not lower snake case ASCII |
+| `nameOutOfScope` | both | no | a read out of scope, an assignment to a non-variable |
+| `rustUntypedReceiver` | Rust | yes | a method receiver that reads no variable |
+| `rustUselessComparison` | Rust | no | `a < 0` or `0xFFFFFFFF < b` (`unused_comparisons`) |
+| `rustKeyword` | Rust | no | a Rust keyword |
+| `rustUnusedValue` | Rust | no | a value nothing reads (unused-value lints) |
+| `wgslConstArith` | WGSL | yes | `+`, `-`, `*`, `/` that may be a const-expression |
+| `wgslConstShift` | WGSL | no | a shift or rotation that may be a const-expression |
+| `wgslRotationEmulation` | WGSL | yes | a rotation by 0, emulated by a shift by 32 |
+| `wgslLoopRedeclaresCounter` | WGSL | yes | a loop body that declares the counter |
+| `wgslReservedName` | WGSL | no | a WGSL keyword, reserved word or predeclared name |
+| `wgslRedeclaration` | WGSL | no | a name declared twice or with a parameter's name |
+
+The third column says which reasons the lowering theorems of the target take as hypotheses
+(`Reason.semantic`). Only sufficiency is proven: the theorems hold under these reasons, and the
+reasons marked "no" are not used. That a reason marked "yes" is necessary is shown only for
+`wgslRotationEmulation`, by the counterexample `Negative.wgsl_rotation_zero_refuted`; for the
+others it is not shown.
+
+`Scope.ir` is not a property of the IR's semantics, which gives every operation a value
+(`BitVec` shifts by 32 or more give 0, `x % 0 = x`); it is the portable domain of the
+operations that both targets share, with the naming and scope rules both tools enforce.
+
+`rustUntypedReceiver` is a rule of the Rust AST's semantics, not of rustc on the printed
+text: the printer writes every literal with the suffix `u32`, so rustc would accept
+`5u32.wrapping_add(x)`, but the semantics gives a method call a value only when its receiver
+reads a variable, and the lowering theorem uses that.
+
+## The interface
+
+A `Backend` declares a `Capability` per operation: a `Level` (native, emulated, library-backed,
+conditional, unsupported), a `Relation` to the IR (exact, up to NaN, bounded error), the
+reasons that condition it (its prerequisites), an `Assurance` (none, assumed, tested, proven),
+evidence, and the target assumptions it relies on. Availability and assurance are separate:
+a realized operation can still be refused for a request that needs more assurance.
+
+`legalize backend env requests program` returns a `LegalProgram` of the backend's target (the
+program with a proof of `Program.legalFor`) or every `Diagnostic`: an IR issue, a target issue,
+an unsupported operation, a relation or an assurance below a request's (with both), an
+assumption the environment does not grant, or a declaration that omits a reason of the target
+(`Backend.declarationDiagnostics`). There is no fallback to another target's rules and no
+weaker profile. An `Adapter` adds the AST, the lowering, the AST's semantics, the printer and
+the proof obligation `sound`, so an adapter cannot be built without the proof that its
+lowering preserves the value of every legal program.
+
+For example, `lake exe report diagnostics` prints:
+
+```text
+rotl_zero, Rust: accepted
+rotl_zero, WGSL: rejected: TargetCapabilities.Diagnostic.illegal
+  (TargetCapabilities.Target.wgsl)
+  { op := TargetCapabilities.Op.rotl, reason := TargetCapabilities.Reason.wgslRotationEmulation }
+useless_comparison, Rust: rejected: TargetCapabilities.Diagnostic.illegal
+  (TargetCapabilities.Target.rust)
+  { op := TargetCapabilities.Op.select, reason := TargetCapabilities.Reason.rustUselessComparison }
+useless_comparison, WGSL: accepted
+```
+
+`rotl_zero` is `x.rotate_left(0)`, which Rust defines and WGSL's emulation
+`(x << 0u) ^ (x >> 32u)` does not; `useless_comparison` is `if x < 0 { x } else { 1 }`, which
+WGSL accepts and rustc's lint rejects under `-D warnings`. The existing check rejects both for
+both targets.
+
+## What is proven, tested and assumed
+
+Proven (theorems, listed in `Axioms.lean`, depending on `propext`, `Classical.choice` and
+`Quot.sound` only):
+
+- The split is exact: `Expr.checked_iff_split` and `Program.checked_iff_split`
+  (`checked = true ↔ irValid ∧ rustLegal ∧ wgslLegal`). This equivalence would hold for any
+  assignment of scopes to the reasons (it follows from `eq_nil_iff_clear`, since every reason
+  has one of the three scopes); that the scopes are the right ones is supported by the
+  per-target lowering theorems below and by the capability difference, not by the equivalence.
+- The Rust lowering needs no WGSL reason, and the WGSL lowering no Rust reason:
+  `Program.toRust_eval_of`, `Program.toWgsl_eval_of` and `Program.toWgsl_noConstArith_of`, under
+  the hypothesis that no reason applies to the target and is needed by its AST semantics; the
+  corollaries `Program.toRust_eval_of_legal` and `Program.toWgsl_eval_of_legal` for
+  `Program.legalFor`, which is `irValid ∧ rustLegal` (`Program.legalFor_rust`) or
+  `irValid ∧ wgslLegal` (`Program.legalFor_wgsl`). The tool-only reasons are not used by any of
+  these proofs.
+- `legalize`: acceptance implies legality and no diagnostic (`legalize_ok`,
+  `legalize_isOk_iff`); a rejection carries a diagnostic (`legalize_error_ne_nil`); a request
+  for more assurance or a stronger relation than declared is rejected naming both
+  (`legalize_rejects_assurance`, `legalize_rejects_relation`); a missing assumption is named
+  (`legalize_rejects_missing_assumption`); a backend without an operation rejects every program
+  that uses it and decides every other one as the full backend (`legalize_without_rejects`,
+  `legalize_without_eq`, `legalize_without_ok`); a backend that passes the declaration check
+  declares every reason its target raises (`consistent_prerequisites`, through
+  `Program.issues_table`).
+- The adapters emit, for every checked program, the AST of the shared lowering
+  (`rustAdapter_emit_checked`, `wgslAdapter_emit_checked`), and only the shared lowering of a
+  legal program (`Adapter.emit_eq_lower`, `Adapter.emit_eval`).
+- The capability difference (`Difference.rotlZero_rust`, `Difference.rotlZero_wgsl`,
+  `Difference.uselessComparison_wgsl`, `Difference.uselessComparison_rust`,
+  `Difference.difference_not_checked`).
+- The negative controls of `TargetCapabilities.Negative`: a WGSL backend that declares rotation
+  native is flagged and the claim behind it refuted on `x` rotated by 0; a WGSL backend that
+  declares the shift by an expression without its amount bound is flagged with
+  `falseDeclaration .shlBy .shiftByAmountRange` and rejects every program
+  (`wgslShiftByUnbounded_flagged`, `wgslShiftByUnbounded_rejects`); separately, a hand-written
+  numeric semantics of WGSL's run-time shift, the amount taken modulo 32 as the WGSL
+  specification says (the AST semantics of `Evidentc.Wgsl` instead gives a shift by 32 or more
+  no value), declared exact without the amount bound is refuted and holds with it
+  (`wgslShiftBy_unconditional_refuted`, `wgslShiftBy_below32_exact`); this numeric declaration
+  is not part of `Capability`; a relation up to NaN
+  is refused for a request of exact; a missing assumption is named; a tested library-backed
+  rotation is refused for a request of proven and accepted for tested.
+
+Tested by `check.sh` (the values in the manifest are verified against what it observed by
+`scripts/tested-claims.py`): rustc (`-Dwarnings`) accepts what the Rust adapter emits for
+`rotl_zero` and naga what the WGSL adapter emits for `useless_comparison`; and, as the negative
+control on emitted source, naga rejects `x` rotated by 0 printed through the unchecked WGSL
+lowering ("Shift amount exceeds the bit width") and rustc rejects `x < 0 ? x : 1` printed
+through the unchecked Rust lowering ("comparison is useless due to type limits").
+
+Assumed: that the Rust and WGSL AST semantics and printers agree with rustc and WGSL on the
+emitted subset (named in every capability as `rust_semantics_faithful`,
+`rust_printer_faithful`, `wgsl_semantics_faithful`, `wgsl_printer_faithful`), and that the
+tool-only reasons are what the tools require.
+
+Not shown: that rustc or naga accepts every program an adapter accepts, on any version or
+other target. Conformance on the difference programs here and on two models in
+target-capabilities-models is not a target-wide guarantee. The declared `Level` is not checked
+against anything except `unsupported`. The interface records evidence by name only: whether a
+theorem or a check still exists and still holds (stale evidence) is not checked.
+
+The legality that `legalize` enforces is fixed by the target (`Program.legalFor b.target`), not
+by the backend's declarations: the declarations are checked only for missing prerequisites, so
+a declaration that names an extra reason, for example a WGSL backend that lists a Rust reason,
+is not detected, and declaring fewer reasons cannot make a target accept more. `Target` is a
+closed type with two values, so a third target needs an edit of `Target`, of
+`Reason.appliesTo` and of the reasons, not only a new backend.
+
+## Scope
+
+The family is `Ir.Program`. `ArrayProgram`, `F32Program` and the indexed families have their own
+checks, which share `Expr.checked` and add their own conjuncts; splitting them is the same
+work per family and is not done here. ABI, execution profile, cost and toolchain identity
+appear only as fields that the diagnostics do not inspect.
+
+## Deviations from the pre-registration
+
+- H4 (the adapters on xoshiro128-output and tile-pattern) is shown in the separate experiment
+  target-capabilities-models, so that this package depends on evidentc only, as a shared core
+  requires. The negative controls of `Negative` that need a checked program with a rotation use
+  `Difference.rotAdd` (`rotl(x, 7) + x`), defined here, rather than a program of one of those
+  models.
+- `rustUntypedReceiver` turned out to be a restriction of the Rust AST's semantics rather than
+  of rustc on the printed text (see The split).
+
+## Checks
+
+```sh
+bash experiments/target-capabilities/check.sh
+```
+
+The proofs build under a bound of 4 GiB of virtual memory per Lean process. The check needs
+rustc and naga-cli at the versions CI pins (`RUSTUP_TOOLCHAIN=1.97.1`).
