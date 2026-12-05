@@ -651,6 +651,31 @@
    "scope": "posterization of an f32 value by a clamp written with the f32 comparison and choice of the shared IR (FExpr.selectLt), lowered to Rust and WGSL, Lean v4.19.0"
   },
   {
+   "unit": "storage-lowering/lowering",
+   "experiment": "storage-lowering",
+   "modules": [
+    "StorageLowering.Kernel",
+    "StorageLowering.Lower",
+    "StorageLowering.Frame",
+    "StorageLowering.Fold",
+    "StorageLowering.Theorem"
+   ],
+   "theorems": [
+    "StorageLowering.toKernel?_dispatch",
+    "StorageLowering.toKernel_valid",
+    "StorageLowering.checkFacts",
+    "StorageLowering.frame_stmts",
+    "StorageLowering.fold_eq",
+    "StorageLowering.fold_frames",
+    "StorageLowering.execFIStmts_nestBody",
+    "StorageLowering.foldlM_filter"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "the loop nest of an f32 indexed program lowered to a WGSL compute entry point over storage buffers, one cell per invocation, with the per-cell check and the theorem that the invocations in any order leave the arrays of the loop program; without the wave-grid application, Lean v4.19.0"
+  },
+  {
    "unit": "scalar-params/lowering",
    "experiment": "scalar-params",
    "modules": [

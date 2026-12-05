@@ -1,0 +1,18 @@
+# storage-lowering: an f32 indexed program's loop nest lowered to a WGSL compute entry point
+# over storage buffers, one cell per invocation, with the theorem that the invocations, run
+# once for every id in any order, leave the arrays of the loop program. Lean core and the
+# shared evidentc library only (no mathlib).
+name = "storage-lowering"
+defaultTargets = ["StorageLowering", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "StorageLowering"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
