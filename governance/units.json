@@ -445,6 +445,7 @@
    "experiment": "evident-kernels",
    "manifests": [
     "../../crates/evident-kernels/manifests/checksum/crc16_ccitt_false.json",
+    "../../crates/evident-kernels/manifests/image/tile_pattern.json",
     "../../crates/evident-kernels/manifests/random/bounded_u32.json",
     "../../crates/evident-kernels/manifests/random/chip_word.json",
     "../../crates/evident-kernels/manifests/random/xorshift32.json",
