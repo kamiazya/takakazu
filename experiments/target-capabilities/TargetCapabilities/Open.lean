@@ -16,7 +16,10 @@ issue, and the proof obligation `sound` over that legality. Its definition names
 Rust and WGSL adapters in that form: their obligations are discharged by
 `Program.toRust_eval_of_legal` and `Program.toWgsl_eval_of_legal`. An open adapter emits every
 AST that the adapter emits (`Adapter.toOpen_emit`), and so the shared lowering of every checked
-program.
+program. The converse does not hold: the open form checks the target's legality only, and drops
+what `legalize` checks besides (the declaration check, unsupported operations, assumptions and
+requests), so it accepts more. `Difference.toOpen_accepts_more`: the WGSL adapter over the
+backend without rotation rejects `rotl(x, 7) + x` as unsupported, and its open form emits it.
 
 The capability interface (`Backend`, `legalize`, `Diagnostic`) stays on the closed types; an
 open adapter has no capability table and no requests.
@@ -113,7 +116,9 @@ def Adapter.toOpen (a : Adapter) : OpenAdapter where
   sound := a.sound
 
 /-- The open adapter emits every AST that the adapter emits, in any environment and under any
-requests. -/
+requests. One direction only: the open form does not run the declaration check, nor check
+unsupported operations, assumptions or requests, so it can emit what the adapter rejects
+(`Difference.toOpen_accepts_more`). -/
 theorem Adapter.toOpen_emit {a : Adapter} {env : List String} {reqs : List Request}
     {name : String} {p : Ir.Program} {f : a.Ast} (h : a.emit env reqs name p = .ok f) :
     a.toOpen.emit name p = .ok f := by
@@ -183,6 +188,21 @@ theorem shiftFar_open_rejected :
     exact congrArg Except.error (show Program.issuesFor .rust shiftFar = _ by decide)
   · rw [OpenAdapter.emit, if_neg (by decide)]
     exact congrArg Except.error (show Program.issuesFor .wgsl shiftFar = _ by decide)
+
+/-- The WGSL adapter over the WGSL backend without rotation. -/
+def wgslNoRotationAdapter : Adapter := { wgslAdapter with backend := wgslBackend.without .rotl }
+
+/-- `Adapter.toOpen_emit` has no converse: the WGSL adapter without rotation rejects
+`rotl(x, 7) + x` with the diagnostic `unsupported`, and its open form, which checks only WGSL's
+legality, emits the shared lowering. -/
+theorem toOpen_accepts_more :
+    (∃ ds, wgslNoRotationAdapter.emit wgslAssumptions [] "rot_add" rotAdd = .error ds ∧
+        Diagnostic.unsupported .wgsl .rotl ∈ ds) ∧
+      wgslNoRotationAdapter.toOpen.emit "rot_add" rotAdd = .ok (rotAdd.toWgsl "rot_add") := by
+  refine ⟨?_, OpenAdapter.emit_of_legal _ _ (by decide)⟩
+  obtain ⟨ds, h, hm⟩ := legalize_without_rejects wgslBackend .rotl wgslAssumptions [] rotAdd
+    (by decide)
+  exact ⟨ds, Adapter.emit_error.mpr h, hm⟩
 
 end Difference
 

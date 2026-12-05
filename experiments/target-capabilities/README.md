@@ -115,7 +115,11 @@ to its target and its own `sound`, not reproved; `rustOpenAdapter` and `wgslOpen
 Rust and WGSL adapters so, carried by `Program.toRust_eval_of_legal` and
 `Program.toWgsl_eval_of_legal`. The capability interface (`Backend`, `legalize`, `Diagnostic`)
 stays on the closed types: an open adapter has no capability table, no requests and no
-assumptions.
+assumptions. So the open form emits every AST the adapter emits (`Adapter.toOpen_emit`), but
+not conversely: it drops the declaration check and the checks of unsupported operations,
+assumptions and requests, and accepts more. The WGSL adapter over the backend without rotation
+rejects `rotl(x, 7) + x` as unsupported, and its open form emits it
+(`Difference.toOpen_accepts_more`).
 
 ## The interface
 
@@ -226,7 +230,8 @@ Proven (theorems, listed in `Axioms.lean`, depending on `propext`, `Classical.ch
 - Open adapters: what an open adapter emits is the lowering of a legal program and returns what
   the program returns, and a rejection carries an issue (`OpenAdapter.emit_eq_lower`,
   `OpenAdapter.emit_eval`, `OpenAdapter.emit_error_ne_nil`); an adapter's open form emits every
-  AST the adapter emits (`Adapter.toOpen_emit`); the open Rust and WGSL adapters have their
+  AST the adapter emits (`Adapter.toOpen_emit`), and not conversely
+  (`Difference.toOpen_accepts_more`); the open Rust and WGSL adapters have their
   targets' legality and issues (`openAdapters_legal`), emit the shared lowering of every checked
   program (`rustOpenAdapter_emit_checked`, `wgslOpenAdapter_emit_checked`), and the WGSL one no
   const-expression arithmetic (`wgslOpenAdapter_noConstArith`); they decide the difference
@@ -241,7 +246,11 @@ lowering ("Shift amount exceeds the bit width") and rustc rejects `x < 0 ? x : 1
 through the unchecked Rust lowering ("comparison is useless due to type limits"). For the
 second family: rustc accepts what the Rust lowering emits for the program of no result word,
 and naga rejects its WGSL printed through the unchecked lowering ("array element count must be
-positive").
+positive"). For the amount bounds: rustc rejects `x << 40u32` printed through the unchecked
+Rust lowering ("attempt to shift left by `40_u32`, which would overflow") and naga rejects
+`x << 40u` printed through the unchecked WGSL lowering ("Shift amount exceeds the bit width"):
+on this program, valid for the IR, both targets need the bound that `Scope.rustAndWgsl` files
+as theirs.
 
 Assumed: that the Rust and WGSL AST semantics and printers agree with rustc and WGSL on the
 emitted subset (named in every capability as `rust_semantics_faithful`,

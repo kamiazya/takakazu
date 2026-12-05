@@ -151,3 +151,4 @@ import TargetCapabilities
 #print axioms TargetCapabilities.Difference.rotlZero_open
 #print axioms TargetCapabilities.Difference.uselessComparison_open
 #print axioms TargetCapabilities.Difference.shiftFar_open_rejected
+#print axioms TargetCapabilities.Difference.toOpen_accepts_more
