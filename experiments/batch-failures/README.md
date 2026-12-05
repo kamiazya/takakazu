@@ -177,33 +177,42 @@ evidentc.
 |---|---|---|
 | `elem lim (a, b)` | `Layout` | `a + b`, failing with `overflow` (payload the wrapped sum) when it wraps, else with `limit` (payload the excess) when it exceeds `lim` |
 | `statusOf`, `valueOf`, `decodeCell`, `readCells` | `Layout` | a cell as a status word (`0`, or `k + 1` for the identity at position `k` of `names = [overflow, limit]`) and a value word, and back |
-| `program N lim v` | `Layout` | an indexed program on `4N + 2` words: operands `0 .. 2N`, status words `2N .. 3N`, value words `3N .. 4N`, bit mask `4N`, sentinel `4N + 1`; a loop over the elements, then a loop that reads the status words back and folds them |
-| `Variant`, `variants` | `Layout` | the order of the aggregation loop, its aggregate, its count and the sentinel: `batch`, `batchReverse` and the controls `lost`, `sentinelInRange`, `firstForward`, `firstReverse` |
+| `program N lim o` | `Layout` | an indexed program on `4N + 2` words: operands `0 .. 2N`, status words `2N .. 3N`, value words `3N .. 4N`, bit mask `4N`, sentinel `4N + 1`; a loop over the elements, then a loop that reads the status words back in the order `o` (`forward` for `batch`, `reverse` for `batch_reverse`) and folds them |
 | `expected N lim s` | `Layout` | the words computed from the reference: operands, status and value words of `reference (elem lim)`, `failureSet names` and `minSentinel N` of it |
-| `result N lim s v` | `Lowering` | the words a variant leaves (`run_variant`) |
+| `resultOf N lim s o step m0 c` | `Lowering` | the words that the two loops leave when the aggregation loop visits `c` elements in the order `o`, folds them with `step` and starts the minimum at `m0` (`run_loops`) |
+| `Controls.Variant`, `Controls.controlProgram`, `Controls.variants`, `Controls.result` | `LoweringControls` | the controls, from the same parts as `program`: another aggregate, count of the aggregation loop or sentinel (`lost`, `sentinelInRange`, `firstForward`, `firstReverse`), and the words each leaves (`run_control`) |
+
+The controls are defined in `LoweringControls`, not in `Layout`, so that the modules `Layout`
+and `Lowering`, proposed for evidentc-core as the unit `batch-failures/lowering` of
+[governance/units.json](../../governance/units.json), hold no form that only the controls use.
+The aggregation loop body `aggBody N o upd` takes the update of the mask word as a parameter,
+and `run_loops` is proven for every update that computes a step function (`UpdEval`), every
+count `c ≤ N` and every start `m0`; `program` and the controls are its instances.
 
 Execution is sequential: the Rust function takes `&mut [u32; 4N + 2]` and the WGSL function a
 `ptr<function, array<u32, 4N + 2>>`, each called once. There is no storage buffer, no
 invocation per element, no workgroup and no atomic.
 
-Proven (for every `N` with `1 ≤ N` and `4N + 2 < 2^32` and every array of `4N + 2` words,
-whatever the words the program writes held before):
+Proven (for every `N` with `4N + 2 < 2^32`, `N = 0` included, and every array of `4N + 2`
+words, whatever the words the program writes held before):
 
 - **H7, observation.** `run_batch`: the program leaves `expected`. `readCells_expected`: its
   status and value words decode to the reference. `run_observe`: for every schedule that covers
   the batch, the decoded cells are `observe (run (elem lim) xs σ) N` (from `observe_run`).
-- **H8, aggregates.** `run_mask_bit`: bit `i` of word `4N` is set exactly when some element
-  failed with the identity at position `i` (from `failureSet_bit`). `run_sentinel_decode`:
-  word `4N + 1` decodes to `minFailingIndex` (from `minSentinel_decode`). `run_batchReverse`:
+- **H8, aggregates.** Of the words that the program leaves: `run_mask_bit`, bit `i` of word
+  `4N` is set exactly when some element failed with the identity at position `i` (from
+  `failureSet_bit`); `run_sentinel_decode`, word `4N + 1` decodes to `minFailingIndex` (from
+  `minSentinel_decode`). `run_batchReverse`:
   the aggregation loop in reverse order leaves the same words (`foldl_perm`, with the laws of
   `or` and of `Nat.min`).
-- **H9, targets.** `rust_run`, `wgsl_run`: whenever the checked lowerings succeed, the Rust
-  AST and the WGSL AST (for every outcome of an out-of-bounds access) of every variant leave
-  the words of the IR program; `lowered_batch`: for `batch` and `batchReverse`, `expected`.
-  `lowerings_ok`: the lowerings succeed for every variant with `N = 8` and `lim = 1000`
-  (decided by the kernel).
+- **H9, targets.** `rust_run`, `wgsl_run`, `lowered_batch`: whenever the checked lowerings
+  succeed, the Rust AST and the WGSL AST (for every outcome of an out-of-bounds access) of the
+  program, in either order, leave `expected`. `Controls.rust_run_control`,
+  `Controls.wgsl_run_control`: those of every control leave `Controls.result`, the words of its
+  IR program. `lowerings_ok` and `Controls.lowerings_ok_control`: the lowerings succeed for
+  both orders and every control with `N = 8` and `lim = 1000` (decided by the kernel).
 - **H10, controls** (`LoweringControls`, on two-element batches with `lim = 10`, decided by the
-  kernel together with `run_variant`):
+  kernel together with `run_control`):
 
   | Control | Theorem | What fails |
   |---|---|---|
@@ -217,8 +226,14 @@ of `lake exe generate manifest`, with a teeth check):
 - rustc `-Dwarnings` compiles the Rust of the six variants, and naga (naga-cli 30.0.2)
   validates their WGSL. The WGSL is not executed.
 - `check_vectors.py`, written from the layout and the scalar computation, not from the Lean
-  model, computes the expected words of all 1009 batches of `generate vectors` (`N = 8`,
-  `lim = 1000`: edge cases, then pseudo-random batches near the bound and of arbitrary words).
+  model, computes the expected words of every batch of `generate vectors` (`N = 8`,
+  `lim = 1000`: edge cases, then pseudo-random batches near the bound and of arbitrary words,
+  then pseudo-random batches whose elements succeed or overflow, most with the mask word `1`).
+  The manifest states the number of batches and how many have each value of the mask word;
+  `check.sh` verifies both against the output of `check_vectors.py`. Negative controls: on the
+  first batch with the mask word `1`, flipping one of the expected words 16, 24, 32, 33, 40,
+  48 or 49, or setting the mask word to `3`, makes `check_vectors.py` fail, and so does a
+  file with no batch.
 - `driver.rs`, written here, sets the words the program writes to `0xA5A5A5A5`, calls a
   function on each batch and compares its words. Its outcomes (`passed`, `failed`) and verdicts
   (`pass`, `fail`, `incomplete`) use the words of the conformance runner of this repository;
@@ -236,7 +251,14 @@ Unknown, or not addressed: concurrent execution (an invocation per element, stor
 workgroups, atomics, a GPU); other element types, scalar computations or sizes than those
 proven or run; the values the WGSL computes on any implementation.
 
-Refuted: none of H7 to H10. Deviation from addendum B: none.
+Not addressed in the unit: `lowerings_ok` is in the module `Lowering` of the unit
+`batch-failures/lowering` but is not among the theorems listed for that unit in
+governance/units.json, which this experiment does not change. It decides the lowerings for the
+size and bound of the runs here (`N = 8`, `lim = 1000`), not for every `N`.
+
+Refuted: none of H7 to H10. Deviation from addendum B: none in the hypotheses. Addendum B
+states the proofs for every `N` with `1 ≤ N`; the theorems do not use `1 ≤ N` and hold for
+`N = 0` as well.
 
 ## Deferred
 
