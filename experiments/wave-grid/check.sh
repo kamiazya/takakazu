@@ -9,10 +9,13 @@
 # library WaveGrid on Lean core, and WaveEnergy on mathlib), axioms of the theorems (none may
 # trust Lean.ofReduceBool); then, for the default parameters, code generation (rust, wesl,
 # vectors, manifest) under the requirement stability=proven and the other proven claims,
-# the static cost of the emitted function against the committed cost.json
-# (scripts/cost-check.py, with its negative control), rustc on the emitted Rust and naga on the emitted WESL (through the shared checker), the
-# Lean reference vectors against a Python implementation, and the emitted Rust function
-# against the reference vectors; rustc and naga on the emitted code for grids of 3 to 5 cells
+# the Rust and WGSL blocks of README.md marked as generated against the generated files without
+# their leading comments, byte for byte (check_readme.py, with a negative control for each
+# block: a copy of README.md with one character changed must fail), the static cost of the
+# emitted function against the committed cost.json (scripts/cost-check.py, with its negative
+# control), rustc on the emitted Rust and naga on the emitted WESL (through the shared
+# checker), the Lean reference vectors against a Python implementation, and the emitted Rust
+# function against the reference vectors; rustc and naga on the emitted code for grids of 3 to 5 cells
 # a side and for coefficients of both signs; last, the refusal: with C² ≥ 1/2, the generator
 # must print nothing and exit with 1 when stability=proven is required, and must still
 # generate without the requirement.
@@ -107,6 +110,25 @@ for f in "$dir/wave_grid.rs" "$dir/wave_grid.wesl" "$dir/vectors.txt" "$dir/mani
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
 python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$dir/manifest.json"
+
+step "the generated code that README.md shows is the generated code (check_readme.py)"
+readme_files=(rust="$dir/wave_grid.rs" wesl="$dir/wave_grid.wesl")
+python3 -I check_readme.py README.md "${readme_files[@]}"
+# Negative controls: a copy of README.md with one character changed in a marked block must
+# fail. 8u32 → 9u32 is in the Rust block only, 8u] → 9u] in the WGSL block only.
+for control in 'rust s/wrapping_add(8u32) as usize/wrapping_add(9u32) as usize/' 'wesl s/ + 8u\]/ + 9u]/'; do
+  name=${control%% *} edit=${control#* }
+  sed "$edit" README.md > out/README-changed.md
+  if cmp -s README.md out/README-changed.md; then
+    echo "negative control: the edit $edit changed nothing" >&2; exit 1
+  fi
+  if python3 -I check_readme.py out/README-changed.md "${readme_files[@]}" 2> out/README-changed.err; then
+    echo "negative control: a README.md changed by $edit passed check_readme.py" >&2; exit 1
+  fi
+  grep -q "the block $name differs" out/README-changed.err \
+    || { cat out/README-changed.err >&2; echo "negative control: $edit did not fail on the block $name" >&2; exit 1; }
+done
+echo "negative controls: README.md with one character changed in the Rust or WGSL block fails"
 
 step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
 "${gen[@]}" cost > "$dir/cost.json"
