@@ -1,0 +1,17 @@
+# TransformComposition: a contract for semantics-preserving passes and its composition
+# theorems, instantiated on the u32 Program rewrite and the Rust and WGSL lowerings of the
+# shared library. Depends on evidentc only.
+name = "transform-composition"
+defaultTargets = ["TransformComposition", "report"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "TransformComposition"
+
+[[lean_exe]]
+name = "report"
+root = "Main"
