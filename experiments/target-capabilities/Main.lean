@@ -6,10 +6,12 @@ Report. Prints the programs of the capability difference (through the adapter th
 each, and through the unchecked lowering of the target that rejects it), the diagnostics of the
 rejections, and the manifest. The demonstration on existing models is
 experiments/target-capabilities-models. The `array-` commands do the same for the second
-family, `Ir.ArrayProgram`, through its per-target checked lowerings.
+family, `Ir.ArrayProgram`, through its per-target checked lowerings. The `shift-far-` commands
+print `x << 40`, which both adapters reject, through the unchecked lowerings.
 
 Usage: `lake exe report (rust-difference | wgsl-difference | rust-rejected | wgsl-rejected |
-diagnostics | array-rust-difference | array-wgsl-rejected | array-diagnostics | manifest)`.
+diagnostics | array-rust-difference | array-wgsl-rejected | array-diagnostics | shift-far-rust |
+shift-far-wgsl | manifest)`.
 -/
 
 open Evidentc Evidentc.Ir TargetCapabilities TargetCapabilities.Difference
@@ -39,7 +41,7 @@ def run (r : Except String String) : IO UInt32 :=
 
 def claims : List Claim := [
   ⟨"split_exact", .proven, "TargetCapabilities.Expr.checked_iff_split, TargetCapabilities.Program.checked_iff_split (through TargetCapabilities.Expr.checked_iff_issues, TargetCapabilities.stmtsChecked_iff_issues, TargetCapabilities.Program.checked_iff_issues, TargetCapabilities.validName_eq)",
-    "for every u32 expression and every Ir.Program, Ir.Expr.checked and Ir.Program.checked hold exactly when the IR validity (no issue of Scope.ir), the Rust legality (no issue of Scope.rust) and the WGSL legality (no issue of Scope.wgsl) hold; every conjunct of the existing check is one reason code"⟩,
+    "for every u32 expression and every Ir.Program, Ir.Expr.checked and Ir.Program.checked hold exactly when the IR validity (no issue of Scope.ir), the Rust legality (no issue of Scope.rust or Scope.rustAndWgsl) and the WGSL legality (no issue of Scope.wgsl or Scope.rustAndWgsl) hold; every conjunct of the existing check is one reason code"⟩,
   ⟨"rust_lowering_needs_rust_only", .proven, "TargetCapabilities.Program.toRust_eval_of, TargetCapabilities.Program.toRust_eval_of_legal, TargetCapabilities.Program.legalFor_rust",
     "for every Ir.Program with no issue whose reason applies to Rust and that Rust's AST semantics needs (Reason.semFor .rust), in particular for every program with Program.irValid and Program.rustLegal, the Rust AST lowered by the shared Ir.Program.toRust returns what the program returns on every list of arguments; no WGSL reason is assumed"⟩,
   ⟨"wgsl_lowering_needs_wgsl_only", .proven, "TargetCapabilities.Program.toWgsl_eval_of, TargetCapabilities.Program.toWgsl_eval_of_legal, TargetCapabilities.Program.toWgsl_noConstArith_of, TargetCapabilities.Program.legalFor_wgsl",
@@ -62,6 +64,8 @@ def claims : List Claim := [
     "a WGSL backend that declares rotation native is flagged and rejects every program, and the claim behind it is refuted on x rotated by 0; a WGSL backend that declares the shift by an expression without its amount bound is flagged with falseDeclaration shlBy shiftByAmountRange and rejects every program; separately, a hand-written numeric semantics of WGSL's run-time shift (amount modulo 32) declared exact without the amount bound is refuted and holds with it; a relation upToNaN is rejected for a request of exact; the Rust backend in an environment without its assumptions rejects rotl(x, 7) + x naming rust_semantics_faithful; a tested library-backed rotation is rejected for a request of proven and accepted for tested"⟩,
   ⟨"invalid_source_rejected", .tested, "check.sh, through scripts/check-generated.sh: `report wgsl-rejected` (x rotated by 0 through the unchecked Ir.Program.toWgsl) must fail naga, and `report rust-rejected` (x < 0 ? x : 1 through the unchecked Ir.Program.toRust) must fail rustc -Dwarnings",
     "naga 30.0.2 rejects the WGSL of the program that the WGSL adapter rejects, and rustc 1.97.1 rejects the Rust of the program that the Rust adapter rejects"⟩,
+  ⟨"amount_bound_source_rejected", .tested, "check.sh, through scripts/check-generated.sh: `report shift-far-rust` (x << 40 through the unchecked Ir.Program.toRust) must fail rustc -Dwarnings with: attempt to shift left by `40_u32`, which would overflow; `report shift-far-wgsl` (the same through the unchecked Ir.Program.toWgsl) must fail naga with: Shift amount exceeds the bit width",
+    "rustc 1.97.1 rejects x << 40u32 (the lint arithmetic_overflow, deny by default) and naga 30.0.2 rejects x << 40u, the program that is valid for the IR and that both adapters reject for its amount bound: on this program, both targets need the bound that Scope.rustAndWgsl files as theirs. That every program with an amount issue is rejected by both tools is not shown"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `report rust-difference`",
     "the Rust file that the adapter emits for x rotated by 0 parses and type-checks without warnings on the rustc used"⟩,
   ⟨"wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `report wgsl-difference`",
@@ -77,15 +81,15 @@ def claims : List Claim := [
   ⟨"target_wide_acceptance", .unknown, "none",
     "that rustc or naga accepts every program the adapters accept, on any toolchain version or other target, is not shown: adapter conformance on the difference programs here and on two models in experiments/target-capabilities-models is not a target-wide guarantee"⟩,
   ⟨"array_split_exact", .proven, "TargetCapabilities.ArrayProgram.checked_iff_split, TargetCapabilities.ArrayProgram.inPlaceChecked_iff_split (through TargetCapabilities.ArrayProgram.checked_iff_issues, TargetCapabilities.ArrayProgram.inPlaceChecked_iff_issues, TargetCapabilities.all_checked_iff)",
-    "for every Ir.ArrayProgram and state name, Ir.ArrayProgram.checked and Ir.ArrayProgram.inPlaceChecked hold exactly when the IR validity, the Rust legality and the WGSL legality of the program (and of its state array) hold; the issues of the body and results are those of the u32 family, and the family adds wgslEmptyArray (WGSL), stateArity and stateNameCaptured (both targets)"⟩,
+    "for every Ir.ArrayProgram and state name, Ir.ArrayProgram.checked and Ir.ArrayProgram.inPlaceChecked hold exactly when the IR validity, the Rust legality and the WGSL legality of the program (and of its state array) hold; the issues of the body and results are those of the u32 family, and the family adds wgslEmptyArray (WGSL), stateArity and stateNameCaptured (every target, Scope.ir)"⟩,
   ⟨"array_lowerings_need_own_target_only", .proven, "TargetCapabilities.ArrayProgram.toRust_eval_of, TargetCapabilities.ArrayProgram.toRustInPlace_run_of, TargetCapabilities.ArrayProgram.toWgsl_eval_of, TargetCapabilities.ArrayProgram.toWgslInPlace_run_of, TargetCapabilities.ArrayProgram.toWgsl_noConstArith_of, TargetCapabilities.ArrayProgram.toRust_eval_of_legal, TargetCapabilities.ArrayProgram.toRustInPlace_run_of_legal, TargetCapabilities.ArrayProgram.toWgsl_eval_of_legal, TargetCapabilities.ArrayProgram.toWgslInPlace_run_of_legal, TargetCapabilities.ArrayProgram.legalFor_rust, TargetCapabilities.ArrayProgram.legalFor_wgsl",
     "for every Ir.ArrayProgram with no issue that the lowering theorems of the family need for a target (Reason.arraySemFor), in particular for every program with the IR validity and that target's legality, the shared returned-array and in-place lowerings of that target return the words the program returns on every input, and the WGSL ones have no const-expression +, -, * or /; no reason of the other target is assumed"⟩,
   ⟨"reason_need_depends_on_family", .proven, "TargetCapabilities.ArrayDifference.wgslRedeclaration_needed, TargetCapabilities.ArrayDifference.shadowParamU32_wgsl_value, TargetCapabilities.ArrayDifference.wgslEmptyArray_needed",
     "the WGSL lowering of the array family is not value-preserving without wgslRedeclaration (a program whose only issue is a declaration of a parameter's name gets no value from the WGSL AST) nor without wgslEmptyArray (the program of no result word), while the u32 family's WGSL AST gives the same one-word program the IR's value: whether a lowering theorem needs a reason depends on the family"⟩,
   ⟨"array_capability_difference", .proven, "TargetCapabilities.ArrayDifference.emptyResults_rust, TargetCapabilities.ArrayDifference.emptyResults_wgsl, TargetCapabilities.ArrayDifference.emptyResults_issues, TargetCapabilities.ArrayDifference.emptyResults_not_checked",
     "the ArrayProgram of no result word is accepted by the Rust lowering of the family, whose AST returns the empty list of words as the IR does, and rejected by the WGSL lowering of the family with the single issue (results, wgslEmptyArray); the existing check rejects it for both targets"⟩,
-  ⟨"array_lowerings_checked", .proven, "TargetCapabilities.ArrayProgram.rustLower?_eval, TargetCapabilities.ArrayProgram.wgslLower?_eval, TargetCapabilities.ArrayProgram.issuesFor_ne_nil, TargetCapabilities.ArrayProgram.lower?_of_checked, TargetCapabilities.ArrayProgram.inPlaceIssues_table",
-    "what the per-target checked lowerings of the array family emit returns what the program returns; a rejection names at least one issue that applies to the target; both accept every checked program as the shared lowering; every issue of the family is in the table opReasons, so the declaration check covers it. legalize and the adapters stay typed on Ir.Program"⟩,
+  ⟨"array_lowerings_checked", .proven, "TargetCapabilities.ArrayProgram.rustLower?_eval, TargetCapabilities.ArrayProgram.wgslLower?_eval, TargetCapabilities.ArrayProgram.issuesFor_ne_nil, TargetCapabilities.ArrayProgram.issuesFor_appliesTo, TargetCapabilities.ArrayProgram.lower?_of_checked, TargetCapabilities.ArrayProgram.inPlaceIssues_table",
+    "what the per-target checked returned-array lowerings of the array family (ArrayProgram.rustLower?, ArrayProgram.wgslLower?) emit returns the words the program returns; a rejection names at least one issue, and every issue it names applies to the target; there is no checked in-place lowering; both accept every checked program as the shared lowering; every issue of the family is in the table opReasons, so the declaration check covers it. legalize and the adapters stay typed on Ir.Program"⟩,
   ⟨"declarations_exact", .proven, "TargetCapabilities.prerequisites_exact, TargetCapabilities.rustBackend_noExtra, TargetCapabilities.wgslBackend_noExtra, TargetCapabilities.Negative.wgslRustReason_flagged",
     "for a backend that passes the declaration check and Backend.extraDiagnostics, the prerequisites of every realized operation are exactly the reasons of opReasons that apply to its target; the Rust and WGSL backends pass both; a WGSL backend that lists rustUselessComparison passes the first check and is flagged by the second. legalize does not call the second check"⟩,
   ⟨"array_rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `report array-rust-difference`",
@@ -93,7 +97,13 @@ def claims : List Claim := [
   ⟨"array_invalid_source_rejected", .tested, "check.sh, through scripts/check-generated.sh wgsl: `report array-wgsl-rejected` (the program of no result word through the unchecked Ir.ArrayProgram.toWgsl) must fail naga with: array element count must be positive",
     "naga 30.0.2 rejects the WGSL of the array program that the WGSL lowering of the family rejects"⟩,
   ⟨"array_target_wide_acceptance", .unknown, "none",
-    "that rustc or naga accepts every array program that the per-target lowerings accept is not shown; the programs of the array difference are two programs"⟩
+    "that rustc or naga accepts every array program that the per-target lowerings accept is not shown; the programs of the array difference are two programs"⟩,
+  ⟨"ir_validity_without_amount_bounds", .proven, "TargetCapabilities.Difference.shiftFar_irValid, TargetCapabilities.Difference.shiftFar_rejected",
+    "the amount bounds of shifts and rotations (shiftAmountRange, rotationAmountRange, shiftByAmountRange) are not in the IR validity but in the legality of Rust and of WGSL (Scope.rustAndWgsl): x << 40 is IR-valid, its single issue is (shl, shiftAmountRange), and the Rust and WGSL adapters reject it with the single diagnostic illegal rust or illegal wgsl of that issue. That no target needs the other reasons of Scope.ir is not claimed"⟩,
+  ⟨"open_adapter", .proven, "TargetCapabilities.OpenAdapter.emit_eq_lower, TargetCapabilities.OpenAdapter.emit_eval, TargetCapabilities.OpenAdapter.emit_error_ne_nil, TargetCapabilities.OpenAdapter.emit_of_legal, TargetCapabilities.Program.legalFor_iff_issuesFor, TargetCapabilities.Program.issuesFor_appliesTo, TargetCapabilities.Adapter.toOpen_emit, TargetCapabilities.openAdapters_legal, TargetCapabilities.rustOpenAdapter_emit_checked, TargetCapabilities.wgslOpenAdapter_emit_checked, TargetCapabilities.wgslOpenAdapter_noConstArith, TargetCapabilities.Difference.toOpen_accepts_more",
+    "an OpenAdapter takes its issue type, the issues of a program, its legality (legal exactly when there is no issue) and its proof obligation over that legality as fields, and its definition names neither Target nor Reason; for every open adapter, what it emits is the lowering of a legal program and returns what the program returns, and a rejection carries at least one issue. Every Adapter is an open adapter whose sound field is the adapter's own proof (Adapter.toOpen), which emits every AST the adapter emits; the converse does not hold, since the open form checks only the target's legality and not the declarations, unsupported operations, assumptions or requests that legalize checks: the WGSL adapter over the backend without rotation rejects rotl(x, 7) + x as unsupported, and its open form emits it; the open Rust and WGSL adapters, whose obligations are Program.toRust_eval_of_legal and Program.toWgsl_eval_of_legal, have the legality Program.legalFor and the issues that apply to their target, emit the shared lowering of every checked program, and the WGSL one no const-expression +, -, * or /. The capability interface (Backend, legalize, Diagnostic) stays on the closed types Target and Reason"⟩,
+  ⟨"open_adapter_difference", .proven, "TargetCapabilities.Difference.rotlZero_open, TargetCapabilities.Difference.uselessComparison_open, TargetCapabilities.Difference.shiftFar_open_rejected",
+    "x rotated left by 0 is emitted by the open Rust adapter and rejected by the open WGSL adapter with the single issue (rotl, wgslRotationEmulation); x < 0 ? x : 1 is emitted by the open WGSL adapter and rejected by the open Rust adapter with the single issue (select, rustUselessComparison); x << 40 is rejected by both with the single issue (shl, shiftAmountRange)"⟩
 ]
 
 def manifest : String :=
@@ -111,6 +121,8 @@ def main (args : List String) : IO UInt32 := do
       fun f => wgslAdapter.print f ++ "\n")
   | ["rust-rejected"] => IO.println (uselessComparison.toRust "useless_comparison").print; pure 0
   | ["wgsl-rejected"] => IO.println (rotlZero.toWgsl "rotl_zero").print; pure 0
+  | ["shift-far-rust"] => IO.println (shiftFar.toRust "shift_far").print; pure 0
+  | ["shift-far-wgsl"] => IO.println (shiftFar.toWgsl "shift_far").print; pure 0
   | ["diagnostics"] =>
     say "rotl_zero, Rust" (rustAdapter.emit rustAssumptions [] "rotl_zero" rotlZero)
     say "rotl_zero, WGSL" (wgslAdapter.emit wgslAssumptions [] "rotl_zero" rotlZero)
@@ -134,5 +146,5 @@ def main (args : List String) : IO UInt32 := do
   | _ =>
     IO.eprintln ("usage: report (rust-difference | wgsl-difference | rust-rejected | " ++
       "wgsl-rejected | diagnostics | array-rust-difference | array-wgsl-rejected | " ++
-      "array-diagnostics | manifest)")
+      "array-diagnostics | shift-far-rust | shift-far-wgsl | manifest)")
     pure 2

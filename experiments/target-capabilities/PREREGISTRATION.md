@@ -186,3 +186,66 @@ operations, is left for a later phase.
 `legalize` and the adapters stay typed on `Ir.Program`; the second family gets per-target
 checked lowerings, not an adapter. Nothing about rustc or naga accepting every legal array
 program is claimed. The `f32` families are not split.
+
+## Addendum, 2026-12-05: per-adapter legality and the IR validity without amount bounds
+
+Written before any definition or proof of this phase. The sections above are unchanged; this
+addendum adds a third phase and does not replace any hypothesis, criterion or control above.
+
+### B.1 Question
+
+A probe of a third target (Go, for the `u32` family) found two boundaries of this experiment
+that only the two existing targets justify. The amount bounds of shifts and rotations
+(`shiftAmountRange`, `rotationAmountRange`, `shiftByAmountRange`) are under `Scope.ir`, the
+part of the check called target-independent, although Go defines a shift by `40`, a rotation
+by `40` and a shift by an unbounded expression; and an `Adapter` states its proof obligation
+over `Program.legalFor backend.target`, with `Target` and `Reason` closed types, so an adapter
+cannot carry a legality or a reason code that is not Rust's or WGSL's. Can the amount bounds
+leave the IR validity, so that they restrict only the targets that need them, and can the
+legality and the issue type become fields of an adapter, without changing any statement of
+the first two phases and with the Rust and WGSL adapters carried by their existing proofs?
+
+### B.2 Hypotheses
+
+- **H10 (IR validity without amount bounds).** The three amount bounds get a scope of their
+  own, a restriction of Rust and of WGSL and not of the IR, which counts as each of the two
+  targets' own (`Scope.is`). Every theorem of the first two phases keeps its name and its
+  statement, and still holds: the splits stay exact, the lowering theorems are unchanged, and
+  `Program.legalFor` and `Reason.appliesTo` are the same functions. Proven in addition: `x << 40`
+  is IR-valid and is legal for neither Rust nor WGSL, each with the single reason
+  `shiftAmountRange`.
+- **H11 (open adapter).** An interface `OpenAdapter` whose fields are its own issue type, the
+  issues of a program, the legality, the proof that a program is legal exactly when it has no
+  issue, the AST, the lowering, the AST's semantics, the printer and the proof obligation `sound`
+  over its own legality; its definition names neither `Target` nor `Reason`. Proven: what an open
+  adapter emits is the lowering of a legal program and returns what the program returns, and a
+  rejection carries at least one issue. Every `Adapter` gives an open adapter whose `sound` is
+  the adapter's own proof, not reproved; the open adapter emits every AST that the adapter emits,
+  and the open Rust and WGSL adapters emit the shared lowering of every checked program. Expected:
+  the capability interface (`Backend`, `legalize`, `Diagnostic`) stays on the closed types; that
+  is recorded as a limitation, not opened in this phase.
+- **H12 (per-target issues of the array family).** Every issue that `ArrayProgram.issuesFor t`
+  returns applies to `t`.
+
+### B.3 Acceptance criteria
+
+- H10, H11, H12: theorems, listed in `Axioms.lean`, depending on `propext`, `Classical.choice`
+  and `Quot.sound` only.
+- Every theorem name of the first two phases is still printed by `Axioms.lean`, and every claim
+  of the manifest is still present. A statement or claim text that changes is recorded in
+  `README.md` with its reason.
+- The outputs that `check.sh` and the check of target-capabilities-models compare (the
+  diagnostics, the emitted files, the printed models) do not change.
+
+### B.4 Negative controls
+
+1. The open WGSL adapter rejects `x` rotated by `0` with the single issue
+   `(rotl, wgslRotationEmulation)`, and the open Rust adapter rejects `x < 0 ? x : 1` with the
+   single issue `(select, rustUselessComparison)`.
+2. `x << 40`, IR-valid after H10, is still rejected by both closed and both open adapters.
+
+### B.5 What will not be claimed
+
+Nothing about a third target: no Go or other adapter is added here. The capability tables and
+`legalize` are not made target-parametric. That the amount bounds are the only restrictions of
+`Scope.ir` that some target does not need is not claimed; it is what the Go probe found for Go.

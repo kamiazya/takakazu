@@ -7,3 +7,5 @@ wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `report wg
 array_rust_output_parses	rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `report array-rust-difference`
 array_rust_output_parses	without warnings on rustc {rustc}
 array_invalid_source_rejected	naga {naga-cli} rejects the WGSL of the array program that the WGSL lowering of the family rejects
+amount_bound_source_rejected	rustc {rustc} rejects x << 40u32 (the lint arithmetic_overflow, deny by default)
+amount_bound_source_rejected	naga {naga-cli} rejects x << 40u,

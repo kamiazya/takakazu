@@ -9,7 +9,8 @@
 # theorems (none may trust Lean.ofReduceBool); rustc and naga on what the adapters emit for the
 # programs of the capability difference; the negative control on emitted source
 # (the program each adapter rejects, printed through the unchecked lowering, must be rejected
-# by the tool for the stated reason); the diagnostics; the same for the program of no result word
+# by the tool for the stated reason; and x << 40, which both adapters reject for its amount
+# bound, by both tools); the diagnostics; the same for the program of no result word
 # of the second family (ArrayProgram); and the tested claims of the manifest.
 #
 # Usage: bash experiments/target-capabilities/check.sh
@@ -82,11 +83,12 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 133 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 152 <<<"$axioms"
 
 step "report: the difference programs through the adapters and the unchecked lowerings, the diagnostics, the manifest"
 for c in rust-difference wgsl-difference rust-rejected wgsl-rejected diagnostics \
-  array-rust-difference array-wgsl-rejected array-diagnostics manifest; do
+  array-rust-difference array-wgsl-rejected array-diagnostics shift-far-rust shift-far-wgsl \
+  manifest; do
   lake exe report "$c" > "out/$c.txt"
   [ -s "out/$c.txt" ] || { echo "empty output: report $c" >&2; exit 1; }
 done
@@ -96,6 +98,8 @@ cp out/wgsl-difference.txt out/useless_comparison.wgsl
 cp out/wgsl-rejected.txt out/rotl_zero.wgsl
 cp out/array-rust-difference.txt out/empty_results.rs
 cp out/array-wgsl-rejected.txt out/empty_results.wgsl
+cp out/shift-far-rust.txt out/shift_far.rs
+cp out/shift-far-wgsl.txt out/shift_far.wgsl
 
 step "rustc compiles what the Rust adapter emits for x rotated by 0 (shared checker)"
 bash "$checker" rust out out/rotl_zero.rs
@@ -125,6 +129,14 @@ expect_rejected out/rotl_zero.wgsl.log "Shift amount exceeds the bit width" \
 step "negative control: the program the Rust adapter rejects (x < 0 ? x : 1), printed through the unchecked lowering, is rejected by rustc -Dwarnings"
 expect_rejected out/useless_comparison.rs.log "comparison is useless due to type limits" \
   bash "$checker" rust out out/useless_comparison.rs
+
+step "negative control: x << 40, valid for the IR and rejected by both adapters for its amount bound (Scope.rustAndWgsl), printed through the unchecked Rust lowering, is rejected by rustc -Dwarnings"
+expect_rejected out/shift_far.rs.log "attempt to shift left by \`40_u32\`, which would overflow" \
+  bash "$checker" rust out out/shift_far.rs
+
+step "negative control: the same program, printed through the unchecked WGSL lowering, is rejected by naga"
+expect_rejected out/shift_far.wgsl.log "Shift amount exceeds the bit width" \
+  bash "$checker" wgsl out/shift_far.wgsl
 
 step "diagnostics: each rejection names the operation and the reason"
 for line in \

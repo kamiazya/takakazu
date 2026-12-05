@@ -8,6 +8,9 @@ rotation by two shifts would shift by `32`; `uselessComparison` (`if x < 0 { x }
 is legal for WGSL and not for Rust, whose `unused_comparisons` lint rejects it under
 `-D warnings`. The existing check rejects both for both targets. `rotAdd` (`rotl(x, 7) + x`)
 is a checked program that rotates, used by the negative controls.
+
+`shiftFar` (`x << 40`) is valid for the IR, whose validity no longer bounds shift amounts
+(`Scope.rustAndWgsl`), and legal for neither target (`shiftFar_irValid`).
 -/
 
 namespace TargetCapabilities.Difference
@@ -70,5 +73,28 @@ theorem uselessComparison_rust :
       .error [.illegal .rust ⟨.select, .rustUselessComparison⟩] := by
   rw [rustAdapter.emit_of_illegal _ _ _ (by decide)]
   exact congrArg Except.error (by decide)
+
+/-- `x << 40`. -/
+def shiftFar : Program where
+  params := ["x"]
+  body := []
+  result := .shl (.var "x") 40
+
+/-- `x << 40` is valid for the IR: its only issue is the amount bound, a restriction of Rust and
+WGSL, which makes it illegal for both. -/
+theorem shiftFar_irValid :
+    Program.issues shiftFar = [⟨.shl, .shiftAmountRange⟩] ∧ Program.irValid shiftFar = true ∧
+      Program.legalFor .rust shiftFar = false ∧ Program.legalFor .wgsl shiftFar = false := by
+  decide
+
+/-- Both adapters reject `x << 40`, each with the single diagnostic that the amount bound is
+its target's own. -/
+theorem shiftFar_rejected :
+    rustAdapter.emit rustAssumptions [] "shift_far" shiftFar =
+        .error [.illegal .rust ⟨.shl, .shiftAmountRange⟩] ∧
+      wgslAdapter.emit wgslAssumptions [] "shift_far" shiftFar =
+        .error [.illegal .wgsl ⟨.shl, .shiftAmountRange⟩] := by
+  rw [rustAdapter.emit_of_illegal _ _ _ (by decide), wgslAdapter.emit_of_illegal _ _ _ (by decide)]
+  exact ⟨congrArg Except.error (by decide), congrArg Except.error (by decide)⟩
 
 end TargetCapabilities.Difference
