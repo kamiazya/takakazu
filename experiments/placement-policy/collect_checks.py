@@ -11,10 +11,14 @@ on small git repositories built for each case.
 2. A built repository (alpha requires beta by path, beta requires mathlib by git): the
    positive case (its edges by kind, a closure that reaches mathlib only through beta, a
    package that is allowed, a module unit whose closure includes the requirements of its
-   package, evidence that binds to the revision) and negative controls,
-   each of which must be caught for its intended reason: a stale manifest, a changed input,
-   an import of no known package, an unknown lakefile key, a lakefile.lean, a missing
-   Cargo.lock, CI evidence from another commit or of a failed check, an axiom outside the
+   package, a module unit whose module a package required directly by path holds and whose
+   closure reaches that package and what it requires, evidence that binds to the revision) and
+   negative controls, each of which must be caught for its intended reason: a stale manifest,
+   a changed input, an import of no known package, a module of a unit in a package that is
+   required only transitively or not at all, a module of a unit in two packages, a module of
+   a unit whose file is outside the libraries of the package that has it, an unresolved import
+   of a module of a unit in a required package, an unknown lakefile key, a lakefile.lean, a
+   missing Cargo.lock, CI evidence from another commit or of a failed check, an axiom outside the
    allowed set (in an axiom report, or named in the evidence of a proven manifest claim),
    missing axiom reports, a missing manifest, approvals from an outside author
    or on another commit, and failures of the collection itself (exit status 2).
@@ -481,6 +485,109 @@ name = "Alpha"
                      "lakeDir": ".lake", "packages": [{**inherited, "name": "evidentc"}]
                      + entries})},
                  "stale: two entries named evidentc", package="alpha/package")
+    # A unit of an experiment may name modules of a package that the experiment requires
+    # directly by path (a result promoted into the shared library keeps its experiment): the
+    # module is read there, and the closure of the unit includes that package and what it
+    # requires. Here the root package evidentc requires evident-std, alpha requires evidentc,
+    # and the unit alpha/lib names Evidentc.Lib.
+    def lib_units(*units):
+        return json.dumps({"schema": "takakazu.placement.units/1", "units": [
+            {"unit": unit, "experiment": "alpha", "modules": modules, "theorems": theorems,
+             "destinations": ["evidentc-core"], "scope": "a module of a required package"}
+            for unit, modules, theorems in units]})
+
+    lib = {**std, **by_path,
+           "lakefile.toml": 'name = "evidentc"\n\n[[require]]\nname = "evident-std"\n'
+                            'path = "std"\n\n[[lean_lib]]\nname = "Evidentc"\n',
+           "lake-manifest.json": json.dumps({
+               "version": "1.1.0", "packagesDir": ".lake/packages", "name": "evidentc",
+               "lakeDir": ".lake", "packages": [
+                   {"type": "path", "scope": "", "name": "evident-std",
+                    "manifestFile": "lake-manifest.json", "inherited": False, "dir": "./std",
+                    "configFile": "lakefile.toml"}]}),
+           "Evidentc.lean": "import Evidentc.Lib\n",
+           "Evidentc/Lib.lean": "import EvidentStd\ntheorem Evidentc.Lib.t : 1 = 1 := rfl\n",
+           "experiments/alpha/lake-manifest.json": json.dumps({
+               "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
+               "lakeDir": ".lake", "packages": entries + [
+                   {"type": "path", "scope": "", "name": "evident-std",
+                    "manifestFile": "lake-manifest.json", "inherited": True,
+                    "dir": "../../std", "configFile": "lakefile.toml"}]}),
+           "governance/units.json": lib_units(("alpha/lib", ["Evidentc.Lib"],
+                                               ["Evidentc.Lib.t"]))}
+    r = build(tmp, lib)
+    _, out, problems = collect("graph", str(r), "alpha/lib", "evidentc-core")
+    graph = {p["name"]: p["requires"] for p in json.loads(out)["packages"]}
+    verdict, _ = closure(r, "alpha/lib", "shared-math")
+    if problems or "evidentc" not in graph.get("alpha/lib", []) \
+            or "evident-std" not in graph.get("evidentc", []) \
+            or (verdict["verdict"], verdict["packages"]) != ("forbidden",
+                                                             ["evident-std", "evidentc"]):
+        fail(f"positive: a module of a required package: graph {graph}, problems {problems}, "
+             f"alpha/lib → shared-math {verdict['verdict']} {verdict['packages']}; the unit "
+             "must reach evidentc and, through it, evident-std")
+    else:
+        print("caught: a module of a required package is read there, and its closure "
+              "includes that package and what it requires")
+    verdict, _ = closure(r, "alpha/lib", "evidentc-core")
+    if verdict["verdict"] != "allowed":
+        fail(f"positive: alpha/lib → evidentc-core: {verdict['verdict']} {verdict['packages']}")
+    # Only the experiment's package and the packages it requires directly by path hold its
+    # modules: evident-std, which alpha reaches only through evidentc, and beta, which alpha
+    # does not require, hold none. A module that two of them hold is ambiguous, here one that
+    # alpha also has as its own library Evidentc.
+    for name, edits, text in (
+            ("module of a package required only transitively",
+             {"governance/units.json": lib_units(("alpha/lib", ["EvidentStd"], []))},
+             "module EvidentStd has no file"),
+            ("module of a package not required",
+             {"governance/units.json": lib_units(("alpha/lib", ["Beta"], ["Beta.one"]))},
+             "module Beta has no file"),
+            ("module held by two packages",
+             {"experiments/alpha/lakefile.toml": lib["experiments/alpha/lakefile.toml"]
+              + '\n[[lean_lib]]\nname = "Evidentc"\n',
+              "experiments/alpha/Evidentc.lean": "import Evidentc.Lib\n",
+              "experiments/alpha/Evidentc/Lib.lean": lib["Evidentc/Lib.lean"]},
+             "module Evidentc.Lib is ambiguous: it is in the packages alpha, evidentc")):
+        r = build(tmp, {**lib, **edits})
+        verdict, problems = closure(r, "alpha/lib", "evidentc-core")
+        expect_problem(name, problems, f"unit alpha/lib: {text}")
+        expect_problem(f"{name} (graph)", problems, f"experiments/alpha: {text}")
+        if verdict["verdict"] != "incomplete":
+            fail(f"control {name}: alpha/lib → evidentc-core is {verdict['verdict']} "
+                 f"{verdict['packages']}, not incomplete")
+    # A file of a package is one of its modules only under one of its libraries: a stray file
+    # of evidentc is no module of a unit, and a stray file of alpha with the path of a module of
+    # evidentc does not make that module ambiguous.
+    r = build(tmp, {**lib, "Stray/X.lean": "theorem Stray.X.t : 1 = 1 := rfl\n",
+                    "governance/units.json": lib_units(("alpha/lib", ["Stray.X"],
+                                                        ["Stray.X.t"]))})
+    verdict, problems = closure(r, "alpha/lib", "evidentc-core")
+    expect_problem("module outside the libraries of a required package", problems,
+                   "unit alpha/lib: module Stray.X has no file")
+    if verdict["verdict"] != "incomplete":
+        fail(f"control module outside the libraries: alpha/lib → evidentc-core is "
+             f"{verdict['verdict']} {verdict['packages']}, not incomplete")
+    r = build(tmp, {**lib, "experiments/alpha/Evidentc/Lib.lean": lib["Evidentc/Lib.lean"]})
+    verdict, problems = closure(r, "alpha/lib", "evidentc-core")
+    if problems or verdict["verdict"] != "allowed":
+        fail(f"control stray file of the experiment: alpha/lib → evidentc-core is "
+             f"{verdict['verdict']} {verdict['packages']}, problems {problems}; a file outside "
+             "alpha's libraries must not make Evidentc.Lib ambiguous")
+    else:
+        print("caught: a stray file of the experiment does not make a module ambiguous")
+    # A module of a unit is walked in the package that holds it: an import there that resolves
+    # to nothing makes the unit incomplete, even when no root of evidentc reaches the module,
+    # so that evidentc itself is read completely.
+    r = build(tmp, {**lib, "Evidentc.lean": "-- no imports\n",
+                    "Evidentc/Lib.lean": "import Foo.Bar\ntheorem Evidentc.Lib.t : 1 = 1 := rfl\n"})
+    verdict, problems = closure(r, "alpha/lib", "evidentc-core")
+    expect_problem("unresolved import of a module of a required package", problems,
+                   "Evidentc.Lib: imports Foo.Bar, of no known package")
+    if verdict["verdict"] != "incomplete" or verdict["packages"] != ["alpha/lib"]:
+        fail(f"control unresolved import of a module of a required package: alpha/lib → "
+             f"evidentc-core is {verdict['verdict']} {verdict['packages']}, not incomplete "
+             "through alpha/lib")
     r = deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
                      "experiments/alpha/Alpha.lean: changed from", commit_edits=False,
                      package="alpha/package")

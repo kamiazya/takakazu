@@ -39,9 +39,13 @@ A unit is a result that can be placed: the Lake package of an experiment
 (`<experiment>/package`) or a set of modules of one (`<experiment>/<name>`), listed in
 governance/units.json with the destinations it is assessed for. Those destinations are
 proposals of where to assess it, written by whoever added the unit; only the assessment of
-`assess` says whether a unit meets a destination, and only a maintainer decides one. The dependency graph of a
-set of modules starts from their imports and from the Lake requirements of the package that
-holds them, so its closure is never smaller than what that package requires.
+`assess` says whether a unit meets a destination, and only a maintainer decides one. A module
+of a unit is read from the one package that holds it, among the experiment's package and the
+packages that package requires directly by path (a result promoted into evidentc keeps its
+experiment); a module that none of them holds, or more than one, is a problem. The dependency
+graph of a set of modules starts from their imports, from the packages that hold them and from
+the Lake requirements of the experiment's package, so its closure is never smaller than what
+that package requires.
 
 What is read, and the trust boundary of each reading (docs/placement-policy.md, Trust
 boundaries):
@@ -677,15 +681,28 @@ class Repo:
             raise Failure(f"unit {unit['unit']}: no Lake package experiments/{exp}")
         entries = {}
         if "modules" in unit:
-            found = {}
-            complete = self.walk(pkg, unit["modules"], found, problems_complete=False)
+            found, holders, complete = {}, {}, True
+            for module in unit["modules"]:
+                holder, why = self.unit_module_holder(pkg, module)
+                if holder is None:
+                    self.problem(f"{pkg['dir']}: module {module} {why}")
+                    complete = False
+                else:
+                    holders.setdefault(holder["dir"], []).append(module)
+            # Each module is walked in the package that holds it, so that its imports resolve
+            # against that package's own modules and requirements.
+            for d, modules in holders.items():
+                complete &= self.walk(self.packages[d], modules, found, problems_complete=False)
+            # A module held by another package (a shared library such as evidentc) puts that
+            # package in the closure, and through it what it requires: it is a direct
+            # requirement of pkg, so require_nodes(pkg) below names it.
             # A module unit is read through its own imports, not through the completeness of
             # its package, except for a clash of node names (read_lake): the names its
             # package requires could then stand for another package.
             if complete and pkg["manifest"] is not None and self.manifest_ok(pkg) \
                     and not pkg.get("name_clash"):
                 # The closure of a unit is that of its source imports and of the Lake
-                # requirements of the package that holds it (docs/placement-policy.md,
+                # requirements of the experiment's package (docs/placement-policy.md,
                 # Criteria): a unit that imports less than its package still builds only
                 # with what the package requires.
                 entries[unit["unit"]] = sorted(set(found) | set(self.require_nodes(pkg)))
@@ -712,6 +729,24 @@ class Repo:
         root = unit["unit"] if "modules" in unit else pkg["node"]
         return {"schema": GRAPH_SCHEMA, "destination": destination, "roots": [root],
                 "packages": [{"name": n, "requires": r} for n, r in sorted(entries.items())]}
+
+    def unit_module_holder(self, pkg, module):
+        """The package that holds a module of a unit of pkg's experiment: the one package,
+        among pkg and the packages that pkg requires directly by path, of which the module's
+        first component is a library or executable root and which has its file. Returns
+        (package, None), or (None, why) when none or more than one does."""
+        candidates = {pkg["dir"]: pkg}
+        candidates.update({r["dir"]: self.packages[r["dir"]]
+                           for r in pkg["requires"] if "dir" in r})
+        holders = [p for p in candidates.values()
+                   if module.split(".")[0] in self.own_tops(p)
+                   and module_path(self.root / p["dir"], module).exists()]
+        if len(holders) == 1:
+            return holders[0], None
+        if not holders:
+            return None, "has no file"
+        return None, ("is ambiguous: it is in the packages "
+                      + ", ".join(sorted(p["lake"] for p in holders)))
 
     def manifest_ok(self, pkg):
         """The manifest of pkg agrees with its lakefile (no stale problem recorded for it)."""
@@ -756,14 +791,18 @@ DECL = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable
 
 def check_theorems(repo, unit):
     """Each theorem of a module unit is declared in one of its modules (by its last name
-    component, the only part a declaration inside a namespace shows)."""
-    base = repo.root / "experiments" / unit["experiment"]
+    component, the only part a declaration inside a namespace shows), each read in the package
+    that holds it (Repo.unit_module_holder)."""
+    pkg = repo.packages.get(f"experiments/{unit['experiment']}")
     declared = set()
     for m in unit["modules"]:
+        holder, why = repo.unit_module_holder(pkg, m) if pkg else (None, "has no file")
         try:
-            text = module_path(base, m).read_text()
+            text = module_path(repo.root / holder["dir"], m).read_text() if holder else None
         except OSError:
-            repo.problem(f"unit {unit['unit']}: module {m} has no file")
+            text = None
+        if text is None:
+            repo.problem(f"unit {unit['unit']}: module {m} {why or 'has no file'}")
             continue
         declared |= {d.split(".")[-1] for d in DECL.findall(text)}
     for t in unit["theorems"]:
