@@ -1,0 +1,26 @@
+# The tested claims of `lake exe report manifest`, and the values of them that the committed
+# records of the Go and Kotlin runs hold (records/go.json under the prefix go, records/kotlin.json
+# under kotlin). check.sh fails unless each rendered text below occurs in the claim, on every run;
+# a run with the pinned tool also fails unless what it observes equals the committed record, the
+# date apart. Format: scripts/tested-claims.py.
+record go records/go.json
+record kotlin records/kotlin.json
+go_output_builds	recorded in experiments/third-target-probe/records/go.json (run of {go.date})
+go_output_builds	go build and go vet ({go.version}, GOTOOLCHAIN=local, standard library only)
+go_models_match_vectors	recorded in experiments/third-target-probe/records/go.json (run of {go.date})
+go_models_match_vectors	the compiled runner (runner/harness.go, {go.version})
+go_models_match_vectors	on {go.models.xoshiro128pp_output.inputs} inputs of xoshiro128pp_output, {go.models.xoshiro128ss_output.inputs} inputs of xoshiro128ss_output and {go.models.tile_pattern_word.inputs} inputs of tile_pattern_word
+go_models_match_vectors	with {go.models.total.mismatches} mismatches; the hand-written Go references of the xoshiro128 output functions agree on the same {go.handwritten.inputs} inputs, with {go.handwritten.mismatches} mismatches
+go_difference_runs	recorded in experiments/third-target-probe/records/go.json (run of {go.date})
+go_difference_runs	go build and the runner ({go.version})
+go_difference_runs	on {go.difference.total.inputs} vector inputs, including amounts of 32 or more, with {go.difference.total.mismatches} mismatches
+go_negative_controls_run	recorded in experiments/third-target-probe/records/go.json (run of {go.date}; {go.version})
+kotlin_models_match_vectors	recorded in experiments/third-target-probe/records/kotlin.json (run of {kotlin.date})
+kotlin_models_match_vectors	({kotlin.version}) on `report kotlin-models`
+kotlin_models_match_vectors	on {kotlin.models.xoshiro128pp_output.inputs} inputs of xoshiro128pp_output, {kotlin.models.xoshiro128ss_output.inputs} inputs of xoshiro128ss_output and {kotlin.models.tile_pattern_word.inputs} inputs of tile_pattern_word, with {kotlin.models.total.mismatches} mismatches
+kotlin_shift_masks	recorded in experiments/third-target-probe/records/kotlin.json (run of {kotlin.date})
+kotlin_shift_masks	the Kotlin runner ({kotlin.version})
+kotlin_shift_masks	differs from the IR on {kotlin.difference.shift_far.mismatches} of {kotlin.difference.shift_far.inputs} inputs and the shift by an expression on {kotlin.difference.shift_by_any.mismatches} of {kotlin.difference.shift_by_any.inputs}
+kotlin_shift_masks	the Kotlin functions differ on {kotlin.masked.total.mismatches} of {kotlin.masked.total.inputs} inputs
+kotlin_shift_masks	the rotation by 40 agrees with the IR on all {kotlin.difference.rotl_far.inputs} ({kotlin.difference.rotl_far.mismatches} mismatches)
+kotlin_negative_controls_run	recorded in experiments/third-target-probe/records/kotlin.json (run of {kotlin.date}; {kotlin.version})
