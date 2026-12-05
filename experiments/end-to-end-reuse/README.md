@@ -161,7 +161,7 @@ claim names is in `Axioms.lean` and verifies the tested claims against what it o
   `placement-collect.py graph` and `assess` find the closure for `evidentc-core` forbidden.
 - **What would change that.** If the request moved into a shared core and the model kernels
   obtained their programs through it, the instances here would move to those kernels and this
-  package would be removed rather than placed.
+  package would be removed rather than proposed for another destination.
 
 ## Running
 
