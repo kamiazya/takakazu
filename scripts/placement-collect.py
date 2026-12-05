@@ -65,6 +65,11 @@ boundaries):
               the package that requires one is taken to reach every inherited git package of
               the manifest, and an inherited one every other. This can only add edges, so it
               can make a closure forbidden that is allowed, never the reverse.
+  names       A closure rule allows nodes by name, so a name must stand for one package of
+              the repository: two packages with one node name, or a git requirement or
+              manifest git entry (direct or inherited) named like a package of the
+              repository, is a problem, and the packages involved are incomplete, module
+              units included. Two manifest entries with one name make the manifest stale.
   imports     The header of every Lean module reachable from a library or executable root
               of the package: `prelude` and `import` lines, after comments. An import whose
               first component is not a module of the package, of a path package it
@@ -332,7 +337,7 @@ class Repo:
         # named like a package of this repository, would let another package pass as the
         # allowed one. Every package involved is read as incomplete, so a closure through it
         # is never allowed.
-        by_node = {}
+        by_node = self.by_node = {}
         for pkg in self.packages.values():
             by_node.setdefault(pkg["node"], []).append(pkg)
         for node, pkgs in sorted(by_node.items()):
@@ -369,6 +374,17 @@ class Repo:
                     r["dir"] = target
         for pkg in self.packages.values():
             self.check_manifest(pkg)
+        # The same rule for the git entries of each manifest, direct or inherited: a git
+        # package that Lake fetches under the name of a package of this repository could stand
+        # in for it.
+        for pkg in self.packages.values():
+            for g in (pkg.get("manifest") or {"git": []})["git"]:
+                if g["name"] in self.by_node:
+                    f = f"{pkg['dir']}/lake-manifest.json" if pkg["dir"] else "lake-manifest.json"
+                    self.problem(f"{f}: git entry {g['name']} has the name of the package of "
+                                 f"this repository at {self.by_node[g['name']][0]['dir'] or '.'}")
+                    pkg["complete"] = False
+                    pkg["name_clash"] = True
         for pkg in self.packages.values():
             for r in pkg["requires"]:
                 to = self.packages[r["dir"]]["node"] if "dir" in r else r["name"]
@@ -412,7 +428,12 @@ class Repo:
             entries = m.get("packages", [])
             if strip_guillemets(m.get("name", "")) != pkg["lake"]:
                 stale.append(f"name {m.get('name')!r}, the lakefile says {pkg['lake']!r}")
-            by_name = {strip_guillemets(e.get("name", "")): e for e in entries}
+            by_name = {}
+            for e in entries:
+                name = strip_guillemets(e.get("name", ""))
+                if name in by_name:
+                    stale.append(f"two entries named {name}")
+                by_name[name] = e
             direct = {r["name"] for r in pkg["requires"]}
             for r in pkg["requires"]:
                 e = by_name.get(r["name"])
