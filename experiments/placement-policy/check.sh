@@ -115,7 +115,7 @@ if [ -n "$importers" ]; then
   exit 1
 fi
 
-step "lake build of governance (checks every proof and Governance.V1.policy_wellFormed)"
+step "lake build of governance (checks every proof and Governance.V2.policy_wellFormed)"
 (cd "$governance" && ulimit -v "$mem_kib" && lake build)
 
 step "the shared check of axiom reports catches its controls"
@@ -128,9 +128,11 @@ step "axioms of the theorems about the checker and the policy"
 # determinism; composition and no vacuous admission; version binding; the dependency closure
 # and the closure rules of the shared cores on concrete graphs;
 # the lifecycle (Governance.Lifecycle): the safety invariant over finite traces, no validation
-# without a fresh assessment, the rejected bypass transitions and the concrete legal traces.
+# without a fresh assessment, the rejected bypass transitions and the concrete legal traces;
+# the delegation before the first release 0.1: its conditions, the rejections without them or
+# after the release, and the concrete traces that it admits and rejects.
 theorems="
-V1.policy_wellFormed
+V2.policy_wellFormed
 Request.outcome_eligible_iff
 Request.judge_none_iff
 Request.judge_invalidEvidence_iff
@@ -205,6 +207,16 @@ Lifecycle.Example.sharedMath_eligible
 Lifecycle.Example.sharedMath_direct_rejected
 Lifecycle.Example.revision_change_reapproves
 Lifecycle.Example.revalidation_readmits
+Lifecycle.delegates_iff
+Lifecycle.approve_rejected_of_not_delegated
+Lifecycle.admit_rejected_of_not_delegated
+Lifecycle.admitDirectly_rejected_of_not_delegated
+Lifecycle.revalidate_not_admitted_of_delegated
+Lifecycle.Example.delegated_insufficient
+Lifecycle.Example.delegated_admits
+Lifecycle.Example.delegated_rejected_after_release
+Lifecycle.Example.delegated_rejected_of_self_review
+Lifecycle.Example.delegated_rejected_of_unstated_gaps
 "
 # The generated Lean files import Governance, so they are written under governance/.lake,
 # outside the trees that the dependency boundary scans.
@@ -224,7 +236,7 @@ step "negative controls: policies the checker must reject"
 # A destination without requirements would make every request vacuously eligible; a
 # duplicated destination or a requirement that accepts nothing makes the policy ambiguous.
 # Each must make the outcome invalid, through the well-formedness check, while the same
-# request under V1 is not invalid.
+# request under V2 is not invalid.
 cat > "$generated/Controls.lean" <<'LEAN'
 import Governance
 open Governance
@@ -238,7 +250,7 @@ def request : Request where
   evidence := []
 
 def withSharedMath (f : DestinationPolicy → List DestinationPolicy) : Policy :=
-  { V1.policy with destinations := V1.policy.destinations.flatMap fun d =>
+  { V2.policy with destinations := V2.policy.destinations.flatMap fun d =>
       if d.destination = .sharedMath then f d else [d] }
 
 def emptyRequirements := withSharedMath fun d => [{ d with requirements := [] }]
@@ -246,7 +258,7 @@ def duplicated := withSharedMath fun d => [d, d]
 def acceptsNothing := withSharedMath fun d =>
   [{ d with requirements := d.requirements.map ({ · with accepts := [] }) }]
 
-#guard request.outcome V1.policy == .insufficient
+#guard request.outcome V2.policy == .insufficient
 #guard !emptyRequirements.wellFormed
 #guard request.outcome emptyRequirements == .invalid
 #guard (request.assess emptyRequirements).structural.contains "the policy is not well formed"

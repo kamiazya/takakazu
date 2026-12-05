@@ -1,7 +1,7 @@
 import Governance.Model
 
 /-!
-# The placement policy, version 1, as data
+# The placement policy, version 2, as data
 
 This is the data of `docs/placement-policy.md`: the criteria with their stable identifiers,
 and, for every destination, which criteria are mandatory requirements (with the evidence
@@ -18,7 +18,7 @@ namespace Governance
 
 open EvidentStd.Assurance (Status)
 
-namespace V1
+namespace V2
 
 private def c (name : String) : CriterionId := ⟨name⟩
 
@@ -144,17 +144,19 @@ def retain : DestinationPolicy where
     , "common.reproducible", "common.ownership" ].map (na · why)
       ++ others ["retain.record"]
 
-/-- Version 1 of the policy. Version 1 allows the destination's own package in the closures of
-`evidentc-core` and `evident-std-core` (`Closure.allowedFor`). The digest is filled when the
-version is published. -/
+/-- Version 2 of the policy. Version 1 allowed the destination's own package in the closures of
+`evidentc-core` and `evident-std-core` (`Closure.allowedFor`). Version 2 changes no criterion and
+no requirement: it adds the delegation of approval to agents before the first release 0.1,
+which is part of the lifecycle (`Lifecycle.step`, `Lifecycle.World.beforeFirstRelease`), not of
+this data. The digest is filled when the version is published. -/
 def policy : Policy where
-  version := { version := 1, digest := "unpublished" }
+  version := { version := 2, digest := "unpublished" }
   criteria := criteria
   destinations :=
     [evidentcCore, evidentStdCore, sharedMath, modelKernel, testInfrastructure,
       externalIntegration, retain]
 
-end V1
+end V2
 
 /-! ## Well-formedness -/
 
@@ -181,6 +183,6 @@ def Policy.wellFormed (p : Policy) : Bool :=
         nodup d.classified && d.classified.length == ids.length &&
         ids.all (d.classified.contains ·)
 
-theorem V1.policy_wellFormed : V1.policy.wellFormed = true := by decide
+theorem V2.policy_wellFormed : V2.policy.wellFormed = true := by decide
 
 end Governance

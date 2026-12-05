@@ -12,7 +12,7 @@ The input's `schema` decides what is asked:
 
 - `takakazu.placement.assessment-request/1`: assess one result, at one revision, for one
   destination, from the evidence given, under the policy compiled into this command
-  (`Governance.V1.policy`; the input never supplies a policy). The report has the schema
+  (`Governance.V2.policy`; the input never supplies a policy). The report has the schema
   `takakazu.placement.assessment/1`. With `approvals` and `authorizedActors`, it also says
   whether each approval is current for the assessment.
 - `takakazu.placement.dependency-graph/1`: check the dependency closure of some roots
@@ -240,7 +240,7 @@ def sortPairs (xs : List (String × String)) : List (String × String) :=
 
 def assessmentJson (i : Input) : Json :=
   let q := i.request
-  let P := V1.policy
+  let P := V2.policy
   let a := q.assess P
   let criteria := (q.requirementsIn P).map fun r =>
     Json.mkObj [("criterion", r.criterion.name), ("state", match q.judge r with
@@ -269,7 +269,7 @@ def assessmentJson (i : Input) : Json :=
 
 def assessmentSummary (i : Input) : String :=
   let q := i.request
-  let a := q.assess V1.policy
+  let a := q.assess V2.policy
   let head := s!"{a.result.name} at {a.revision.commit} → {a.destination.id}, " ++
     s!"policy {a.policy.version} ({a.policy.digest}): {outcomeName a.outcome}"
   let gaps := a.gaps.map fun g =>
@@ -340,7 +340,7 @@ def run (summary : Bool) (text : String) : IO UInt32 := do
     return 2
   | .ok (.assessment i) =>
     IO.println (if summary then assessmentSummary i else canonical (assessmentJson i))
-    return exitOf (i.request.outcome V1.policy)
+    return exitOf (i.request.outcome V2.policy)
   | .ok (.closure g allowed) =>
     let v := Closure.check g.graph g.roots allowed
     if summary then

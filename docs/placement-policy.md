@@ -7,11 +7,11 @@ The policy assesses results; it does not move them. A move is an ordinary pull r
 ## Principles
 
 1. **Destinations are alternatives, not a ladder.** A model that stays a model, a test harness that stays a test harness, and a negative result that is retained are placements, not failures to be promoted. No destination is the goal of every result.
-2. **Eligibility, approval and placement are separate.** The policy computes whether a result meets the mandatory requirements of a destination (eligibility). An authorized person decides whether to place it there (approval). A pull request places it (admission). Each of the three can hold without the next.
+2. **Eligibility, approval and placement are separate.** The policy computes whether a result meets the mandatory requirements of a destination (eligibility). An authorized person decides whether to place it there (approval); before the first release 0.1, the maintainer delegates that decision to agents under the conditions of [Before 0.1](#before-01). A pull request places it (admission). Each of the three can hold without the next.
 3. **Requirements are gates, not scores.** A result is eligible when every mandatory requirement of the destination is met. There is no weighted total, and an objective that is not mandatory never decides eligibility. A report lists every unmet requirement; the overall outcome never replaces that list.
 4. **The policy decides applicability.** Whether a criterion applies to a destination is fixed by the policy, with the reason, and never by the person or agent who submits the result. Not applicable is distinct from unknown.
 5. **Claims keep their honest status.** The statuses are those of evident-std (`EvidentStd.Assurance.Status`): proven, tested, assumed, unknown, refuted, ordered by strength, with tested and assumed incomparable. A requirement for proven is not met by tested, however many inputs were tried.
-6. **Agents propose, people decide.** An agent may assess, report gaps, propose work and prepare a move. Only an authorized person approves a placement, and an approval binds to exactly what was assessed.
+6. **Agents propose, people decide.** An agent may assess, report gaps, propose work and prepare a move. Only an authorized person approves a placement, and an approval binds to exactly what was assessed. The one exception is the delegation of [Before 0.1](#before-01), which ends at the first release.
 7. **The existing boundaries stay.** Evidentc depends on Lean core and evident-std only; evident-std on Lean core only; mathlib is used only in packages that depend on it. The licensing of `AGENTS.md` and `OUTPUT-EXCEPTION.md` applies to whatever is moved.
 
 ## Result units
@@ -38,11 +38,11 @@ A result is the unit that is assessed and placed. An experiment may hold several
 | `external-integration` | A capability that an upstream project already provides, used through a documented adapter instead of being rebuilt here. | Direct or incubation |
 | `retain` | A record of research that is not moved: the question, the result or counterexample, and why it stays. | Direct |
 
-**Incubation** means that a result starts as, or inside, an experiment under `experiments/`, is assessed there, and moves only once eligible and approved. **Direct admission** means that a result is placed in its destination by the pull request that creates it; it is allowed only for the destinations marked so, only when every mandatory requirement is already met at that revision, and only with a maintainer's approval bound to that assessment and revision, under the event `admit directly` of [Lifecycle and authority](#lifecycle-and-authority). The shared cores (`evidentc-core`, `evident-std-core`, `shared-math`) admit by incubation only: what everything else builds on is tried in an experiment first.
+**Incubation** means that a result starts as, or inside, an experiment under `experiments/`, is assessed there, and moves only once eligible and approved. **Direct admission** means that a result is placed in its destination by the pull request that creates it; it is allowed only for the destinations marked so, only when every mandatory requirement is already met at that revision, and only with a maintainer's approval bound to that assessment and revision, under the event `admit directly` of [Lifecycle and authority](#lifecycle-and-authority). The shared cores (`evidentc-core`, `evident-std-core`, `shared-math`) admit by incubation only: what everything else builds on is tried in an experiment first. Before the first release 0.1, [Before 0.1](#before-01) changes who approves a placement and lets it be made with gaps that the pull request states; the admission modes stay.
 
 ## Criteria
 
-Every criterion has a stable identifier. A later version of the policy may add, retire or reword criteria, but never reuses an identifier for a different requirement. This is version 1 of the policy (`V1.policy` in the machine form); version 1 reworded `core.dependency-closure` and `std.dependency-closure`.
+Every criterion has a stable identifier. A later version of the policy may add, retire or reword criteria, but never reuses an identifier for a different requirement. This is version 2 of the policy (`V2.policy` in the machine form); version 1 reworded `core.dependency-closure` and `std.dependency-closure`, and version 2 added [Before 0.1](#before-01) and changed no criterion.
 
 | Criterion | Statement |
 | --- | --- |
@@ -186,10 +186,10 @@ The outcome of an assessment follows the gaps, in this order of precedence: **in
 | From | Event | To | Guard |
 | --- | --- | --- | --- |
 | researching, evaluated, eligible, retained | assess | evaluated or eligible | The assessment's outcome. |
-| eligible | approve | approved | An approval record by an authorized person, bound to the eligible assessment and to the revision it assessed, for a pull request that changes neither the policy nor the evaluator nor the evidence of another result. |
+| eligible | approve | approved | An approval record by an authorized person, bound to the eligible assessment and to the revision it assessed, for a pull request that changes neither the policy nor the evaluator nor the evidence of another result. Before 0.1, from eligible or evaluated, the conditions of [Before 0.1](#before-01) may stand in for the authorized person and the eligibility. |
 | eligible | invalidate | evaluated | The revision, the policy version or the evidence changed since the assessment. |
-| approved | admit | admitted | The approval record is current, and the pull request places exactly the approved revision. |
-| (none) | admit directly | admitted | The destination allows direct admission; the pull request that creates the result has an assessment with no gap at its head revision; a maintainer's approval is bound to that assessment and revision; and the pull request changes neither the policy nor the evaluator nor the evidence of another result. |
+| approved | admit | admitted | The approval record is current (before 0.1, or instead the conditions of [Before 0.1](#before-01) hold), and the pull request places exactly the approved revision. |
+| (none) | admit directly | admitted | The destination allows direct admission; the pull request that creates the result has an assessment with no gap at its head revision, and a maintainer's approval is bound to that assessment and revision (before 0.1, or instead the conditions of [Before 0.1](#before-01) hold for its assessment at its head revision); and the pull request changes neither the policy nor the evaluator nor the evidence of another result. |
 | approved | invalidate | evaluated | The revision, the policy version or the evidence changed before admission. |
 | admitted | invalidate | needs revalidation | The policy version, the evidence or the result changed. |
 | needs revalidation | assess | admitted or evaluated | Still eligible: stays admitted under the new assessment; otherwise evaluated, and a decision to keep, fix or withdraw is due. |
@@ -201,9 +201,36 @@ Who may do what:
 - **Anyone, including an agent**, may assess a result, report its gaps, propose work and prepare a pull request that moves it.
 - **A maintainer** (the owner of the repository, or a reviewer the owner has named for a destination) approves or rejects a placement. An approval record names the result, the revision, the destination, the policy version and digest, the evidence snapshot, the actor and the decision, and is stale when any of them changes.
 - An approval, for `approve` or `admit directly`, is not valid for a pull request that also changes the policy (`docs/placement-policy.md`, `governance/`), the evaluator (`experiments/placement-policy/`) or the evidence of another result: a result must not become eligible through a rule changed alongside it. A policy change is approved on its own first, and results are then reassessed under it. The pull request that creates a result may carry that result's own evidence, which is how a result placed directly meets its requirements.
-- An agent never approves, and never counts as the authorized person of an attestation.
+- An agent never approves, except under the delegation of [Before 0.1](#before-01), and never counts as the authorized person of an attestation.
 
-The module `Governance.Lifecycle` models this table as a transition function that rejects every event whose guard fails, and proves for every finite trace that an admitted result has an approval record current for the eligible assessment it was admitted on, at the revision and under the policy version and digest of its latest assessment (`Lifecycle.admitted_safe`), that a result is validated again only through a fresh eligible assessment (`Lifecycle.validated_requires_assess`), and that the transitions the table does not allow, and those whose guard fails, are rejected (`Lifecycle.step_admitted_from`, `Lifecycle.step_approved_from` and the theorems `Lifecycle.*_rejected*`). Where the table leaves room, the model takes the stricter reading and states it; for one, a result that needs revalidation stays admitted only when its new assessment is eligible at the same revision and under the same policy as its approval record, and is otherwise eligible or evaluated, to be approved and admitted again. The model has one set of authorized actors for every destination, so it holds only for actors with authority over every destination; authority for some destinations only is not modeled.
+The module `Governance.Lifecycle` models this table, with the delegation of [Before 0.1](#before-01), as a transition function that rejects every event whose guard fails, and proves for every finite trace that an admitted result has an approval record bound to the assessment it was admitted on, at the revision and under the policy version and digest of its latest assessment, and that the record was a maintainer's approval current for an eligible assessment, or the step that admitted it was before the first release and its pull request met the conditions of the delegation (`Lifecycle.admitted_safe`); that, in worlds after the first release, a result is validated again only through a fresh eligible assessment (`Lifecycle.validated_requires_assess`); and that the transitions the table does not allow, and those whose guard fails, are rejected (`Lifecycle.step_admitted_from`, `Lifecycle.step_approved_from` and the theorems `Lifecycle.*_rejected*`; for the delegation, `Lifecycle.delegates_iff`, the theorems `Lifecycle.*_rejected_of_not_delegated`, `Lifecycle.revalidate_not_admitted_of_delegated` and the concrete traces `Lifecycle.Example.delegated_*`). Where the table leaves room, the model takes the stricter reading and states it; for one, a result that needs revalidation stays admitted only when its new assessment is eligible at the same revision and under the same policy as its approval record, and is otherwise eligible or evaluated, to be approved and admitted again. The model has one set of authorized actors for every destination, so it holds only for actors with authority over every destination; authority for some destinations only is not modeled.
+
+## Before 0.1
+
+Until the first release 0.1, the API may change and only the maintainers are affected by a change, so placing a result is made light: the maintainer delegates the approval of placements to agents, under the conditions below. This section is the whole of the exception; every other rule of this policy applies before 0.1 as after it.
+
+**When it ends.** The delegation is in force while the repository has no tag `v0.1.0`, the first release 0.1. A pull request merged once that tag exists follows the full rules, whatever it was prepared under, and an approval made under this section does not admit after it. A result placed under this section stays placed at the release; once it needs revalidation after the release, it stays admitted only with a maintainer's approval.
+
+**What is delegated.** The approval of the events `approve`, `admit` and `admit directly` of [Lifecycle and authority](#lifecycle-and-authority), for every destination, the shared cores included. An agent may approve a placement, and merge the pull request that makes it, when all of these hold:
+
+1. the required checks of CI pass at the head of the pull request;
+2. a reviewer other than the agent that wrote the pull request reviewed it and found no blocking problem;
+3. the pull request carries the assessment of the result under the current policy, at the revision it places, and states every gap of that assessment: each unmet or unknown criterion, with its reason;
+4. the outcome of that assessment is eligible or insufficient: a result with invalid evidence, a conflict or a refutation is not placed under this section;
+5. the pull request changes neither the policy, nor the evaluator, nor the evidence of another result, as for every approval.
+
+The admission modes of [Destinations](#destinations) stay: a shared core still admits by incubation only.
+
+**What is not delegated.**
+
+- Evidence and claims keep their rules. The assessment is computed as always, an agent's statement alone is not valid support ([Validity](#validity)), and a gap stays a gap: the delegation changes who may approve a placement, not whether a requirement is met.
+- An agent never attests on the maintainer's behalf. For a judged criterion, the agent may write its own reading in the pull request; that reading is listed with the gaps, is not recorded as an attestation, and leaves the criterion unknown.
+- A change to this policy (this document, `governance/`, `experiments/placement-policy/`) needs the maintainer's own approval.
+- The decisions `retain` and `withdraw` stay the maintainer's.
+
+**Reversal.** The maintainer may reverse a placement made under this section at any time, by reverting its pull request.
+
+**What the pull request shows.** Items 1, 2 and 5 to 8 of the [Review checklist](#review-checklist); in place of items 3 and 4, the assessment with every gap and its reason, the agent's reading of each judged criterion marked as a reading, the CI run, the reviewer and the finding of the review, and a statement that the placement is made under [Before 0.1](#before-01) of policy version 2.
 
 ## Retained results
 
@@ -287,7 +314,7 @@ The command `lake exe assess [--summary] FILE` (in `governance/`, `-` for standa
 - `takakazu.placement.assessment-request/1`: the result, its revision, the destination, the scope, the evidence snapshot, the evidence (each with its identifier, subject, revision, claim, class, direction, status, scope, source and validation), and optionally observations, approval records and the authorized actors. The report, `takakazu.placement.assessment/1`, gives the policy version and digest, the evidence with its sources, each criterion with its state, the gaps, the structural problems, the observations, whether each approval is current, and the outcome.
 - `takakazu.placement.dependency-graph/1`: the destination, the roots and every package with what it requires. The report, `takakazu.placement.dependency-closure/1`, gives the verdict (allowed, forbidden, or incomplete when a reachable package has no entry) and the packages that cause it.
 
-An approval is current, in the report, when it is bound to the eligible assessment as [Lifecycle and authority](#lifecycle-and-authority) requires. What else the pull request that carries it changes (the policy, the evaluator, the evidence of another result) is not an input of the command; the review of that pull request checks it.
+An approval is current, in the report, when it is bound to the eligible assessment as [Lifecycle and authority](#lifecycle-and-authority) requires. What else the pull request that carries it changes (the policy, the evaluator, the evidence of another result) is not an input of the command; the review of that pull request checks it. Nor are the conditions of [Before 0.1](#before-01) (CI, the review, the stated gaps): the command reports an approval by an agent as not current, and the review of the pull request checks those conditions against the gaps of the report.
 
 An unknown schema, an unknown field and an unknown value fail closed. The exit status is 0 when the result is eligible (or the closure allowed), 1 for a valid assessment with gaps (or a forbidden closure), and 2 for invalid input, an invalid assessment, an incomplete graph or any other failure. A report of the whole repository lists gaps without failing a pull request that does not move a result.
 

@@ -12,7 +12,7 @@ means is stated separately, as propositions, in `Governance.Spec`, and the theor
 prove that the two agree.
 
 The policy is a parameter, so that the theorems hold of every policy; the command
-(`Assess.lean`) only ever evaluates `V1.policy`, compiled in, never a policy read from its
+(`Assess.lean`) only ever evaluates `V2.policy`, compiled in, never a policy read from its
 input.
 -/
 
