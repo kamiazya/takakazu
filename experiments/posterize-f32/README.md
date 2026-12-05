@@ -117,7 +117,19 @@ against what it observes (`tested-claims.txt`).
   mutant has no value there) and, for the built-in one, also by the search for built-in calls.
   An exchange changes the result only where the operands are unordered or equal, so only vectors
   with a NaN or `-0` catch it.
-- **unknown** `gpu_values`: the WGSL function is not run on a GPU.
+- **tested** `gpu_values`: `experiments/gpu-conformance/run-posterize.sh` (run by hand, not in
+  CI; record `experiments/gpu-conformance/records/posterize.json`, run of 2026-12-05) runs the
+  emitted WGSL on Mesa lavapipe (`mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5, adapter
+  "llvmpipe (LLVM 20.1.2, 256 bits)", a Vulkan driver that runs on the CPU) through wgpu 30.0.2
+  and compares it with the emitted Rust (rustc 1.97.1, release profile, x86_64 Linux) on the
+  20027 vector inputs and on all 2^32 bit patterns. The inputs outside
+  `wgsl_f32_ast_semantics_scope` (NaN, infinite and subnormal `x`) are run but not compared; on
+  the others (4261412866 bit patterns, 19841 vector inputs) the results must have the same bits,
+  a zero of either sign accepted for a zero. 0 mismatched; every result, the excluded inputs
+  included, was bit-identical on this driver. A negative control (the upper bound of the clamp
+  compared as 2) differs on 22 vector inputs and 6291457 bit patterns.
+- **unknown** `gpu_values_other_platforms`: the WGSL function is not run on another driver or on
+  GPU hardware.
 
 The static cost of the emitted function (`Evidentc.Cost`, `cost.json`, checked by check.sh) counts
 each comparison as `f32.lt` and each choice as `select`: 2 of each, 2 `f32.mul` and 1
@@ -131,3 +143,7 @@ bash experiments/posterize-f32/check.sh
 
 It needs Lean (through elan), Python 3, rustc 1.97.1 (`RUSTUP_TOOLCHAIN=1.97.1`) and naga-cli
 30.0.2. The exhaustive check runs the compiled function on all 2^32 bit patterns.
+
+The GPU run is separate: after check.sh, `bash experiments/gpu-conformance/run-posterize.sh`
+(lavapipe and the Vulkan loader, as in `experiments/gpu-conformance/README.md`). check.sh verifies
+the claim `gpu_values` against its committed record, not against a new run.

@@ -12,7 +12,8 @@
 # emitted function against the committed cost.json (scripts/cost-check.py, with its negative
 # control), rustc on the emitted Rust and naga on the emitted WESL (through the shared checker), the Lean vectors against a Python
 # implementation with exact rational arithmetic (and a changed vector that it must reject), the
-# requirement checker (the proven claims met; the GPU values, which are not tested, unmet), the
+# requirement checker (the proven claims met; the GPU values on other platforms, which are not
+# tested, unmet), the
 # emitted Rust against the Lean vectors and against a specification on every f32 bit pattern,
 # and the negative controls: three mutated lowerings (PosterizeF32.Mutant: min with its operands
 # exchanged, max with its operands exchanged, the targets' built-in max and min in place of the
@@ -20,8 +21,9 @@
 # validate with naga and be rejected by the Lean semantics of the WGSL AST on the vectors (nothing
 # here runs WGSL), and the built-in one also by the search for built-in calls.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
-# counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
-# tested-claims.txt; a copy with a wrong count must fail that verification.
+# counts; out/tested-claims.json) and the committed record of
+# experiments/gpu-conformance/run-posterize.sh (records/posterize.json), by
+# scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count must fail that verification.
 #
 # Usage: bash experiments/posterize-f32/check.sh
 set -euo pipefail
@@ -152,19 +154,19 @@ grep -q '^mismatch: x=0x80000000' out/check_vectors_teeth.log \
   || { cat out/check_vectors_teeth.log >&2; echo "check_vectors.py failed for another reason" >&2; exit 1; }
 echo "check_vectors.py rejects +0 in place of -0"
 
-step "generate check: the proven claims are met; the GPU values, which are not tested, are not"
+step "generate check: the proven claims are met; the GPU values on other platforms, which are not tested, are not"
 lake exe generate check ir_value=proven,comparison_semantics=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven
 set +e
-lake exe generate check ir_value=proven,gpu_values=tested > out/check_unmet.log 2>&1
+lake exe generate check ir_value=proven,gpu_values_other_platforms=tested > out/check_unmet.log 2>&1
 rc=$?
 set -e
 cat out/check_unmet.log
-if [ "$rc" -ne 1 ] || ! grep -qF 'gpu_values: required tested, actual unknown' out/check_unmet.log \
+if [ "$rc" -ne 1 ] || ! grep -qF 'gpu_values_other_platforms: required tested, actual unknown' out/check_unmet.log \
   || [ "$(grep -c '^  [a-z_0-9]*: required' out/check_unmet.log || true)" -ne 1 ]; then
-  echo "generate check did not report exactly gpu_values as unmet with exit code 1 (exit code $rc)" >&2
+  echo "generate check did not report exactly gpu_values_other_platforms as unmet with exit code 1 (exit code $rc)" >&2
   exit 1
 fi
-echo "generate check: gpu_values unmet (exit code 1), as expected"
+echo "generate check: gpu_values_other_platforms unmet (exit code 1), as expected"
 
 step "emitted Rust against the Lean vectors and against the specification on every bit pattern"
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern posterize_f32=out/libposterize_f32.rlib -o out/vectors_cpu
@@ -234,7 +236,7 @@ done
 builtin_calls out/mutants/wesl/builtin_min_max/posterize_f32.wesl \
   || { echo "the search for built-in calls missed the WGSL mutant builtin_min_max" >&2; exit 1; }
 
-step "tested claims: the manifest states what the checks above observed"
+step "tested claims: the manifest states what the checks above and the record of run-posterize.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
 # Teeth: the manifest with a wrong count of the vectors that vectors_cpu.rs matched must fail.
 n=$(sed -n 's/^reference vectors matched by the compiled posterize: \([0-9]*\) of.*/\1/p' out/vectors_cpu.log)
