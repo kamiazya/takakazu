@@ -22,7 +22,8 @@ WGSL `select` they are lowered to. Where the branch that is not chosen divides b
 overflows (for one, `d = 0` makes `smithD` divide by zero), WGSL's Finite Math Assumption
 (§ 15.7.2) lets the implementation treat the result of the `select` as an indeterminate value,
 so the WGSL functions are not claimed to compute the model there; the Rust `if` evaluates only
-the chosen value (`Evidentc.Target.Rust`, `Evidentc.Target.Wgsl`).
+the chosen value of the last division, after the declarations of both branches
+(`Evidentc.Target.Rust`, `Evidentc.Target.Wgsl`).
 
 This module depends on Lean core and evidentc only.
 -/

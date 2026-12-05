@@ -1336,7 +1336,7 @@ def FExpr.max (a b : FExpr) : FExpr := .selectLt a b b a
 (`FExpr.clamp_evalWith`). In `Binary32.rne` this is `min (max x lo) hi` unless `hi < lo`
 (`FExpr.clamp_eval_min_max`), which is one of the two values that WGSL allows its `clamp` on
 floating-point types (§ 17.5.10: `min(max(e, low), high)` or the median of the three values);
-Rust's `f32::clamp` panics when `lo > hi` and computes the same value otherwise. A NaN `x` gives
+Rust's `f32::clamp` panics when `lo > hi` or when a bound is a NaN, and computes the same value otherwise. A NaN `x` gives
 `x`, and a NaN bound is never chosen. `x` is printed three times and `lo` and `hi` twice, so an
 operand that is not a variable or a literal is better bound by a declaration first. -/
 def FExpr.clamp (x lo hi : FExpr) : FExpr := .selectLt hi x hi (FExpr.max x lo)
