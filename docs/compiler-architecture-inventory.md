@@ -78,7 +78,7 @@ Every rewrite returns a record of what it applied (`Log`, `Rewrite.lean:835`) th
 - `Evidentc/ContractTarget.lean`: the representation of each contract predicate in each target (`rustType` `:26`, `weslText` `:30`); the vocabulary has one predicate, `nonzero`.
 - `Evidentc/Wesl/Package.lean`: a WESL package model, the layout rule and its checker (`checkLayout_iff` `:278`), linking (`strip_eval` `:877`, `link_standalone` `:920`), and `emittedPackage` (`:1037`), whose signature names the nine functions of `crates/evident-kernels`.
 
-**Consumers of each evidentc module** (experiments whose own `.lean` files use identifiers of the module; method above):
+**Consumers of each evidentc module** (experiments whose own `.lean` files use identifiers of the module; method above; the regular expression used for each module is in the appendix):
 
 | Module | Consumers | Notes |
 |---|---|---|
@@ -160,7 +160,7 @@ A Rust crate (`Cargo.toml`, wgpu `=30.0.2`, wesl `=0.6.0`) with `src/main.rs` (t
 | forward-dual | `Expr`, `Arith`, `Dual` | shared `F32Program` via `Expr.lower` (`ForwardDual/Defs.lean:129`) | Rust, WESL | AX CG CC F32 TC | V |
 | gpu-conformance | — | — | runs WGSL on lavapipe | TC F32 | 20 programs, run scripts, `record.sh` |
 | heat-grid | `Params`, `Boundary` | shared `ArrayProgram` + `IndexedProgram`; `Rewrite`, `IndexedRewrite` | Rust, WESL | AX CG CC RW TC GR | V P |
-| integer-prng | `Op` (`IntegerPrng/Model.lean:15`) | **own IR** `Instr` (`IntegerPrng/Ir.lean:23`) with own lowerings to the shared `Rust.FnDef`/`Wgsl.FnDef` (`IntegerPrng/RustLower.lean:105`, `:126`) | Rust (step, safe API, host helper), WESL (crate) | AX CG RB TC | `oracle_cpu.rs` and four other Rust programs, `compare_gpu.py`, `run_gpu.mjs` |
+| integer-prng | `Op` (`IntegerPrng/Model.lean:15`) | **own IR** `Instr` (`IntegerPrng/Ir.lean:23`) with own lowerings to the shared `Rust.FnDef`/`Wgsl.FnDef` (`Ir.Program.toRust`, `IntegerPrng/RustLower.lean:40`; `Ir.Program.toWgsl`, `IntegerPrng/WgslLower.lean:43`; theorem `Ir.Program.toRust_eval` `RustLower.lean:105`, checked wrapper `rustStepOf` `:126`) | Rust (step, safe API, host helper), WESL (crate) | AX CG RB TC | `oracle_cpu.rs` and four other Rust programs, `compare_gpu.py`, `run_gpu.mjs` |
 | integer-sqrt | model | shared `Program` + `IndexedProgram` | Rust, WESL | AX CG CC TC | V |
 | ir-fuzz | random programs of all five kinds | all shared | Rust, WGSL files | CG | `compile.py` |
 | iterative-refinement | linear systems (`System`, `Factor`) | none | none (`prototype/*.rs`) | AX CG TC | V |
@@ -193,6 +193,37 @@ A Rust crate (`Cargo.toml`, wgpu `=30.0.2`, wesl `=0.6.0`) with `src/main.rs` (t
 | xoshiro128-state | model | shared `ArrayProgram` (array and in place) | Rust, WESL (crate) | AX CG RB TC | V P |
 
 Summary counts (fact, from the table): 38 experiments emit target code from a shared IR family through the shared lowerings only (37 for Rust and WGSL, contract-shrinking for Rust only; ir-fuzz among them as a fuzzer); integer-prng and scalar-params lower through IR or AST definitions of their own; storage-lowering adds its own WGSL entry-point lowering; evident-kernels assembles the ASTs of six experiments into a crate; 5 experiments (adaptive-predicates, conversions, exact-sum, iterative-refinement, runtime-interval) have hand-written prototype target code only; affine-forms and refinement-api emit hand-written or templated text; 6 experiments emit nothing (binary-format, binary32-real, contract-vacuity, failure-outcomes, realization-relations, reference-realization); gpu-conformance and placement-policy are infrastructure. 42 experiments keep a `vectors_cpu.rs` and 31 a `check_vectors.py`, no two of the latter identical (checked by hash).
+
+### 1.6 Dependencies between experiments
+
+From the `path` entries of the `[[require]]` sections of each `experiments/<name>/lakefile.toml` (`ci.json` `lake-dependencies` and the other forms that `scripts/experiments-matrix.py` reads were not counted). Every experiment with Lean code except contract-vacuity requires evidentc (`../..`); contract-vacuity and integer-prng also require evident-std (`../../std`) directly. 14 require mathlib: adaptive-predicates, binary32-real, complex-pairs, dct-lifting, derive-rayleigh, exp-f32, float-float, forward-dual, iterative-refinement, log-domain, reference-realization, runtime-interval, vector-length, wave-grid.
+
+24 experiments require at least one other experiment; 18 experiments are required by another:
+
+| Required experiment | Required by | Count |
+|---|---|---|
+| binary32-real | adaptive-predicates, complex-pairs, derive-rayleigh, exp-f32, float-float, iterative-refinement, runtime-interval, vector-length | 8 |
+| overflow-policy | conversions, decimal, metamorphic-relations, realization-relations, refined-values, runtime-monitor | 6 |
+| integer-prng | chip-word, evident-kernels, refinement-api | 3 |
+| fixed-point | dct-lifting, decimal, dimensioned-quantities | 3 |
+| refined-values | metamorphic-relations, refinement-api, runtime-monitor | 3 |
+| two-sum | float-float, metamorphic-relations, refined-values | 3 |
+| bounded-u32 | contract-shrinking, evident-kernels | 2 |
+| contract-vacuity | contract-shrinking, runtime-monitor | 2 |
+| conversions | realization-relations, refined-values | 2 |
+| binary-format | limb-float | 1 |
+| block-scan | monoid-scan | 1 |
+| chip-word | evident-kernels | 1 |
+| crc16 | evident-kernels | 1 |
+| exact-rational | limb-float | 1 |
+| modular-arithmetic | ntt-convolution | 1 |
+| prefix-xor | block-scan | 1 |
+| xoshiro128-output | evident-kernels | 1 |
+| xoshiro128-state | evident-kernels | 1 |
+
+The 24 requiring experiments, with what they require: adaptive-predicates (binary32-real), block-scan (prefix-xor), chip-word (integer-prng), complex-pairs (binary32-real), contract-shrinking (bounded-u32, contract-vacuity), conversions (overflow-policy), dct-lifting (fixed-point), decimal (fixed-point, overflow-policy), derive-rayleigh (binary32-real), dimensioned-quantities (fixed-point), evident-kernels (integer-prng, chip-word, xoshiro128-output, xoshiro128-state, bounded-u32, crc16), exp-f32 (binary32-real), float-float (binary32-real, two-sum), iterative-refinement (binary32-real), limb-float (binary-format, exact-rational), metamorphic-relations (overflow-policy, two-sum, refined-values), monoid-scan (block-scan), ntt-convolution (modular-arithmetic), realization-relations (overflow-policy, conversions), refined-values (overflow-policy, conversions, two-sum), refinement-api (integer-prng, refined-values), runtime-interval (binary32-real), runtime-monitor (refined-values, overflow-policy, contract-vacuity), vector-length (binary32-real).
+
+**Judgment.** binary32-real (the real-valued error model) and overflow-policy (integer policies written as IR expressions) are already shared libraries in all but location; the realization layer of section 2.3 is where they sit.
 
 ## 2. Responsibilities by layer
 
@@ -233,7 +264,7 @@ The layers are those named in issue #373. For each: what is shared, what is expe
 ### 2.6 Backend (AST, printer, emission, packaging)
 
 - **Shared:** the two ASTs, printers, cost, the WESL package model.
-- **Experiment-specific:** the text around the functions: doc comments, module headers, host code, the Rust API with `NonZeroU32` (integer-prng `Main.lean:42-67`, refinement-api), WESL entry points (storage-lowering templates, `StorageLowering/Kernel.lean:146-155`), and each experiment's command-line generator (`lake exe generate rust|wesl|manifest|vectors|cost|check`: `manifest` in 50 `Main.lean` files, `rust` 45, `vectors` 44, `wesl` 41, `cost` 30, `check` 30; about 13,200 lines of `Main.lean` in total).
+- **Experiment-specific:** the text around the functions: doc comments, module headers, host code, the Rust API with `NonZeroU32` (integer-prng `Main.lean:42-67`, refinement-api), WESL entry points (storage-lowering templates, `StorageLowering/Kernel.lean:146-155`), and each experiment's command-line generator (`lake exe generate rust|wesl|manifest|vectors|cost|check`; counted as `Main.lean` files with at least one match arm whose pattern starts with that subcommand: `manifest` 50, `vectors` 44, `rust` 42, `wesl` 40, `cost` 30, `check` 30; files with several arms for one subcommand, such as dimensioned-quantities' `["rust", model]` and the three `rust` arms of refinement-api, count once; about 13,200 lines of `Main.lean` in total).
 - **Model-specific code in the shared core:** `Evidentc.Wesl.emittedPackage` (`Evidentc/Wesl/Package.lean:1037`) takes exactly the nine functions of `crates/evident-kernels` as parameters and names them. **Judgment:** this belongs to the crate's assembly, not to a backend interface.
 - **What each target needs that the other does not** (facts with references):
 
@@ -257,7 +288,7 @@ The layers are those named in issue #373. For each: what is shared, what is expe
 ### 2.7 Assurance
 
 - **Shared:** the claim model and requirement check (evident-std, `Evidentc.Claim`), fingerprints, the per-target/per-layer report (one consumer), `check-axioms.py`, `tested-claims.py`, `check-generated.sh`, `cost-check.py`, `rewrites-check.py`, `f32_results.rs`, the gpu-conformance records.
-- **Experiment-specific:** each manifest is written by hand in its `Main.lean`. The target assumptions are restated per experiment as separate claims with their own wording, not referenced from one place. Counts of claim ids across all experiments' Lean files: `wesl_output_validates` 41, `rust_output_parses` 40, `rust_semantics_faithful` 32, `wgsl_semantics_faithful` 30, `rust_lowering_exact` and `wgsl_lowering_exact` 20 each, `wgsl_printer_faithful` 16, `rust_printer_faithful` 15. For example, crc16's `rust_lowering_exact` restates the whole scope of `Ir.Program.checked` in prose (`experiments/crc16/Main.lean:58-68`).
+- **Experiment-specific:** each manifest is written by hand in its `Main.lean`. The target assumptions are restated per experiment as separate claims with their own wording, not referenced from one place. Number of experiments whose own Lean files define a claim with that id (an anonymous-constructor literal `⟨"id"`, outside `.lake/`), evident-kernels excluded because its manifests collect the claims of the six crate experiments: `wesl_output_validates` 40, `rust_output_parses` 40, `rust_semantics_faithful` 32, `wgsl_semantics_faithful` 30, `rust_lowering_exact` and `wgsl_lowering_exact` 20 each, `wgsl_printer_faithful` 16, `rust_printer_faithful` 15. For example, crc16's `rust_lowering_exact` restates the whole scope of `Ir.Program.checked` in prose (`experiments/crc16/Main.lean:58-68`).
 - **Duplicated work:** 42 `vectors_cpu.rs` and 31 distinct `check_vectors.py`; 20 GPU programs with their own adapter and dispatch code; per-experiment rules in 51 `tested-claims.txt` files.
 - **Only one experiment tests printer faithfulness** (evident-kernels `printer-check/`, parsing the printed text back with syn and naga for the nine crate kernels); everywhere else it is an `assumed` claim (for example crc16 `rust_printer_faithful`).
 - **WGSL execution in CI:** only `run.sh` and `run-posterize.sh` of gpu-conformance run in a workflow; dct-lifting interprets its printed WESL in Python (`wesl_eval.py`). Every other experiment validates its WGSL with naga only.
@@ -276,7 +307,8 @@ Each row: where the obligation is stated, and what kind of evidence stands behin
 | index in range | `Expr.inBounds` (`Indexed.lean:374`), `runWith_eq_run` (`Indexed.lean:991`, `F32Indexed.lean:365`) | panic = `Oob.trap` | any `Oob` outcome | proven for every `Oob` |
 | binary32 operations | semantics over every `Binary32Ops`, IR's instance `Binary32.rne` | RNE assumed, no FMA | allowed results wider than RNE (`Wgsl.lean:248-305`) | lowering proven for every interface; per-target agreement assumed; WGSL tolerance proven only for derive-rayleigh under an assumed error model (`sky_cpu_gpu`, `DeriveRayleigh/ErrorBound.lean`; claim `wgsl_error_model`, `ErrorBound.lean:36`) |
 | NaN results | one quiet NaN in the model; any NaN on targets (`Binary32.lean:43-61`) | any bits | any bits, or indeterminate under Finite Math | comparison up to NaN (`f32_results.rs`, tested) |
-| rewrites that change rounding | separate, opt-in (`F32DivRecip.lean`) | exact in RNE | on WGSL "can only narrow the results allowed", argued by hand (`Evidentc.lean` module list, `F32Rewrite` entry) | proven in RNE; error change proven over ℝ in binary32-real |
+| division by a power of two as a multiplication (`rewriteDivPow2`) | part of `F32Rewrite`; exact in `Binary32.rne`, not over every interface (`Evidentc.lean:140-147`) | same bits as the original under RNE | "can only narrow the results allowed" (division within 2.5 ULP, multiplication correctly rounded): an argument by hand in the module, not a theorem (`Evidentc.lean:144-146`) | proven in RNE (`F32Program.rewriteDivPow2_eval`, `F32Rewrite.lean:688`); the WGSL side is a hand argument |
+| division by a constant as a multiplication by the rounded reciprocal (`rewriteDivRecip`) | separate, opt-in (`F32DivRecip.lean`); changes the rounding, also in RNE | results differ from `x / c` on some inputs | the same, on top of WGSL's own freedom | proven only that the rewritten program computes `divRecipResult`, each replaced `x / c` as `x * rne(1/c)` (`F32Program.rewriteDivRecip_eval`, `F32DivRecip.lean:370-376`); the change of the error proven over ℝ in binary32-real (`Binary32Real.mul_recip_err` and siblings) |
 | control-flow uniformity | constant-bound loops only | — | argued against the specification, "not proven and not tested", naga does not check it (`Wgsl.lean:129-157`) | none |
 | order of invocations, data races | — | — | assumed sequential interleaving (`StorageLowering/Kernel.lean:39-46`) | proven for every order of whole invocations (`toKernel?_dispatch`); race freedom assumed |
 | identifiers | `Target.validName` (`Identifier.lean:140`) | keywords | keywords, reserved, predeclared | lists recorded by hand-run scripts (`identifier-check.txt`, `wgsl-predeclared-naga.txt`) |
@@ -344,3 +376,36 @@ Each slice can be evaluated on its own and maps to one child issue.
 5. **Frontend ([#375](https://github.com/kamiazya/takakazu/issues/375)).** Compare the six model-side translations of section 2.1 and prototype a bounded frontend whose output is the input of slice 4. Last, because the frontend's output contract is fixed by the IR and realization interfaces; its comparison of existing translators can start at any time.
 
 The full end-to-end demonstration that #373 asks for (a representative model through all slices, for Rust and WESL) follows slices 1, 3 and 4, and is where reuse is measured: model-specific translation and proof effort, adapter effort, consumers and regression evidence, against the per-experiment counts of section 1.5.
+
+## Appendix: how the consumers of section 1.1 were counted
+
+An experiment counts as a consumer of a module when at least one of its own `.lean` files (`find experiments/<name> -name '*.lean' -not -path '*/.lake/*'`) matches the extended regular expression below (`grep -E`). The patterns are names that the module defines; they were checked by reading the matches, and the three refinements noted were made after false matches.
+
+| Module | Regular expression |
+|---|---|
+| `Claim` | `claimsJson\|runCheck\|BuildProfileClaim` |
+| `Report` | `Report\.(report\|parse)` |
+| `Fingerprint` | `fingerprints\|Layer\b.*source\|printLayerText` |
+| `Template` | `Template\.(fill\|replace)` |
+| `Target.Binary32` | `Binary32(Ops\|\.[a-z])` |
+| `Target.Rust` AST | `Rust\.[A-Z]` |
+| `Target.Wgsl` AST | `Wgsl\.[A-Z]` |
+| `Target.Cost` | `Cost\.` |
+| `Target.Memory` | `\bOob(Of)?\b` |
+| `Target.Identifier` (not in the table: 3 direct users, every check uses it) | `validName` |
+| `ContractTarget` | `ContractTarget\.` |
+| `Ir.Program` | `Ir\.Program\b\|(^\|[^A-Za-z0-9])Program\.(toRust\|toWgsl\|checked\|eval)\b\|: Program\b\|: Ir\.Program` (refined: a first pattern also matched `F32Program.checked`); integer-prng then removed by hand, its `Ir.Program` being its own |
+| `Ir.ArrayProgram` | `ArrayProgram` |
+| `Ir.F32Program` | `F32Program` |
+| `Ir.IndexedProgram` | `[^2]IndexedProgram` |
+| `Ir.F32IndexedProgram` | `F32IndexedProgram` |
+| `Ir.Rewrite` | `ArrayProgram\.rewrite\|Ir\.Program\.rewrite\|[^2A-Za-z]Program\.rewrite\|shareHorner` (refined: a first pattern also matched `F32Program.rewrite`) |
+| `Ir.F32Rewrite` | `F32Program\.rewrite(\b\|_[a-z])\|F32Program\.rewriteDivPow2` (refined: a first pattern also matched `.rewrite.1` on `ArrayProgram`) |
+| `Ir.IndexedRewrite` | `IndexedProgram\.rewrite\|rewriteInPlace` |
+| `Ir.F32DivRecip` | `rewriteDivRecip` |
+| `Ir.U64` | `U64\.(Pair\|[a-z])\|Ir\.U64` |
+| `Ir.Exp` | `Exp\.program` |
+| `Ir.Loop` | `exec_loop_unroll\|unroll_of_not_reads\|Ir\.unroll` (modular-arithmetic imports the module and matches none) |
+| `Wesl.Package` | `Wesl\.` |
+| evident-std `Assurance` (section 1.2) | `Assurance\.` |
+| evident-std `Contract` (section 1.2) | `StatePred\|Contract\.Sound\|EvidentStd\.Contract` |
