@@ -1,0 +1,12 @@
+# failure-outcomes: declared success and failure outcomes, a check proven sound, a notation and
+# examples. It depends on Lean core and the shared evidentc library only (no mathlib).
+name = "failure-outcomes"
+defaultTargets = ["FailureOutcomes"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "FailureOutcomes"

@@ -649,6 +649,14 @@
     "model-kernel"
    ],
    "scope": "posterization of an f32 value by a clamp written with the f32 comparison and choice of the shared IR (FExpr.selectLt), lowered to Rust and WGSL, Lean v4.19.0"
+  },
+  {
+   "unit": "failure-outcomes/package",
+   "experiment": "failure-outcomes",
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "declared success and failure outcomes with a checked precedence order, a decidable check proven sound, and a declaration notation, Lean v4.19.0"
   }
  ]
 }
