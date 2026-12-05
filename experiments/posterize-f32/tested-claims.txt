@@ -17,7 +17,7 @@ negative_controls	on {mutant.max_swap} (the NaN inputs and -0, which give +0), a
 negative_controls	other operand, on {mutant.builtin_min_max} (
 negative_controls	min_swap differs on {wgsl_mutant.min_swap} and max_swap on {wgsl_mutant.max_swap} of the vector inputs
 negative_controls	the built-in mutant differs on all {wgsl_mutant.builtin_min_max} of them
-gpu_values	experiments/gpu-conformance/run-posterize.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/posterize.json (run of {gpu.date})
+gpu_values	experiments/gpu-conformance/run-posterize.sh (run by the gpu-conformance workflow, not a required check), recorded in experiments/gpu-conformance/records/posterize.json (run of {gpu.date})
 gpu_values	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
 gpu_values	differs on {gpu.mutant.vectors.mismatched} vector inputs and {gpu.mutant.exhaustive.mismatched} bit patterns and fails
 gpu_values	{gpu.total.mismatched} mismatched of the {gpu.exhaustive.compared} such inputs among all {gpu.exhaustive.items} f32 bit patterns and of the {gpu.vectors.compared} such inputs among the {gpu.vectors.items} inputs of `generate vectors`; {gpu.total.zero_sign} results differed only in the sign of zero, and all {gpu.exhaustive.identical} bit patterns and all {gpu.vectors.identical} vector inputs
