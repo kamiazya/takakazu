@@ -649,6 +649,52 @@
     "model-kernel"
    ],
    "scope": "posterization of an f32 value by a clamp written with the f32 comparison and choice of the shared IR (FExpr.selectLt), lowered to Rust and WGSL, Lean v4.19.0"
+  },
+  {
+   "unit": "storage-lowering/lowering",
+   "experiment": "storage-lowering",
+   "modules": [
+    "StorageLowering.Kernel",
+    "StorageLowering.Lower",
+    "StorageLowering.Frame",
+    "StorageLowering.Fold",
+    "StorageLowering.Theorem"
+   ],
+   "theorems": [
+    "StorageLowering.toKernel?_dispatch",
+    "StorageLowering.toKernel_valid",
+    "StorageLowering.checkFacts",
+    "StorageLowering.frame_stmts",
+    "StorageLowering.fold_eq",
+    "StorageLowering.fold_frames",
+    "StorageLowering.execFIStmts_nestBody",
+    "StorageLowering.foldlM_filter"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "the loop nest of an f32 indexed program lowered to a WGSL compute entry point over storage buffers, one cell per invocation, with the per-cell check and the theorem that the invocations in any order leave the arrays of the loop program; without the wave-grid application, Lean v4.19.0"
+  },
+  {
+   "unit": "failure-outcomes/semantics",
+   "experiment": "failure-outcomes",
+   "modules": [
+    "FailureOutcomes.Semantics",
+    "FailureOutcomes.Dsl"
+   ],
+   "theorems": [
+    "FailureOutcomes.satisfies_of_check",
+    "FailureOutcomes.checkAt_of_satisfies",
+    "FailureOutcomes.satisfies_of_checkAll",
+    "FailureOutcomes.justified_of_justifiedAll",
+    "FailureOutcomes.staticCheck_eq_true_iff_unmet_eq_nil",
+    "FailureOutcomes.staticCheck_eq_false_of_unmet",
+    "FailureOutcomes.checkAll_eq_false_of_unmet"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "declared success and failure outcomes with a checked precedence order, a decidable check proven sound, and a declaration notation, Lean v4.19.0"
   }
  ]
 }

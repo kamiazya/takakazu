@@ -1,0 +1,15 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+record gpu ../gpu-conformance/records/storage.json
+kernel_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate kernel`, `generate kernel-no-bounds` and `generate loop-wesl`
+lean_kernel_matches_loop	(Kernel.dispatch over the {compare.ids} ids of whole workgroups of 8 × 8
+lean_kernel_matches_loop	bit for bit on the {compare.count} pairs of fields of `generate vectors`
+lean_kernel_matches_loop	differs from the loop program on {compare.mutant} of them
+gpu_values	recorded in experiments/gpu-conformance/records/storage.json (run of {gpu.date})
+gpu_values	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}
+gpu_values	compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
+gpu_values	on {gpu.storage.total.pairs} pairs of fields
+gpu_values	the per-cell kernel left {gpu.storage.total.kernel} mismatched values and the loop form {gpu.storage.total.loop} against the Rust loop form, and {gpu.storage.total.lean} against prev after the Lean loop program
+gpu_values	differed from the CPU on {gpu.control.storage n8 control.differ} of the {gpu.control.storage n8 control.pairs} vector pairs
+same_loop_as_wave_grid	the {same.rust} lines of `generate rust` and the {same.wesl} lines of `generate loop-wesl`
