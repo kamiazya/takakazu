@@ -4,6 +4,7 @@
 rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
 wgsl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wgsl`
 reference_matches_python	equal the Python implementation on the {check_vectors.count} batches of `generate vectors`
+reference_matches_python	of which {check_vectors.mask0} have the mask word 0 (no failure), {check_vectors.mask1} the mask word 1 (overflow only), {check_vectors.mask2} the mask word 2 (limit only) and {check_vectors.mask3} the mask word 3 (both)
 rust_matches_reference	batch and batch_reverse leave the expected words on the {driver.batch.passed} batches of `generate vectors`: verdict {driver.batch.verdict}
 rust_matches_reference	batch and batch_reverse leave the expected words on the {driver.batch_reverse.passed} batches of `generate vectors`: verdict {driver.batch_reverse.verdict}
 rust_matches_reference	in word 4N: verdict {driver.first_forward.verdict}
