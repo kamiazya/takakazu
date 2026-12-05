@@ -223,8 +223,8 @@ nan_controls() {
     echo "$label: no expected NaN result; a value changed to a NaN fails"
   fi
 }
-# A line of the vectors: the name, a, b, d, cur, prev and the expected next field (fields 134 to 197).
-nan_controls ./out/vectors_cpu out/vectors.txt out/vectors_cpu.log "reference vectors" 134 197 some
+# A line of the vectors: the name, a, b, d, cur, prev and the expected next field (fields 133 to 196).
+nan_controls ./out/vectors_cpu out/vectors.txt out/vectors_cpu.log "reference vectors" 133 196 some
 
 step "negative controls: two mutated lowerings, printed as Rust, are rejected by the vectors"
 # Each mutant is printed by a mutated lowering (ScalarParams.Mutant), not by editing the emitted
