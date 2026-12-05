@@ -14,3 +14,11 @@ gpu_values	the per-cell kernel left {gpu.storage.total.kernel} mismatched values
 gpu_values	compared under bit equality up to NaN, scripts/f32_results.rs; {gpu.storage.agree.total.nan} results were NaN, so this is plain bit equality
 gpu_values	differed from the CPU on {gpu.control.storage n8 control.differ} of the {gpu.control.storage n8 control.pairs} vector pairs
 same_loop_as_wave_grid	the {same.rust} lines of `generate rust` and the {same.wesl} lines of `generate loop-wesl`
+uniform_kernel_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate uniform-kernel`
+uniform_lean_kernel_matches_program	bit for bit on all {ucompare.wave} wave vectors
+uniform_lean_kernel_matches_program	and all {ucompare.gather} gather vectors
+uniform_reference_matches_python	on all {uref.count} vectors of `generate uniform-vectors`
+uniform_negative_controls	differs from the program on {ucompare.swap} of the
+uniform_negative_controls	per set default {ucompare.set.default.swap}, undamped {ucompare.set.undamped.swap}, negative_b {ucompare.set.negative_b.swap}, a_inf {ucompare.set.a_inf.swap}, b_nan {ucompare.set.b_nan.swap}, d_neg_inf {ucompare.set.d_neg_inf.swap};
+uniform_negative_controls	on {ucompare.same}, per set default {ucompare.set.default.same}, undamped {ucompare.set.undamped.same}, negative_b {ucompare.set.negative_b.same}, a_inf {ucompare.set.a_inf.same}, b_nan {ucompare.set.b_nan.same}, d_neg_inf {ucompare.set.d_neg_inf.same}.
+uniform_negative_controls	has no value on {ucompare.u32} of
