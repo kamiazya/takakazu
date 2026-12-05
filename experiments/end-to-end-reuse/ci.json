@@ -1,0 +1,4 @@
+{
+  "lake-dependencies": ["model-frontend", "model-frontend-models", "target-capabilities", "transform-composition", "conformance-harness", "end-to-end-request", "xoshiro128-output", "swar-byte-eq", "integer-prng", "crc16", "splitmix64", "two-sum"],
+  "tools": ["naga-cli", "rust-toolchain"]
+}
