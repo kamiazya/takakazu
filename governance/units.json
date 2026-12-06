@@ -1022,6 +1022,17 @@
     "evidentc-core"
    ],
    "scope": "floor in the shared f32 IR (Evidentc.Ir.FExpr.floor, Evidentc.Binary32.floor, Rust e.floor(), WGSL floor(e)), with fract as the subtraction x - floor(x) rounded once (Evidentc.Ir.FExpr.fract), incubated as the bias-then-trunc workaround for rounding a possibly negative value down (Evidentc.Ir.Exp, exp-f32), and used by posterize-f32's floor and fract programs, Lean v4.19.0"
+  },
+  {
+   "unit": "semiring-graph/package",
+   "experiment": "semiring-graph",
+   "manifests": [
+    "out/manifest.json"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "reachability and bounded least-weight walks in finite directed graphs as matrix powers over the Boolean semiring and min-plus over the natural numbers with an explicit infinity, with the semiring laws, the identities against walks defined without matrices (reusing the walks of certifying-bfs), entry-list and CSR products proven equal to the dense product, Jacobi Bellman-Ford rounds and accepted BFS certificates related to the same semantics, u32 saturating min-plus proven equal to the exact one only below a stated bound, stabilization at n - 1 edges and closed-form operation counts; hand-written Rust tested on vectors; no generated code, Lean v4.19.0"
   }
  ]
 }

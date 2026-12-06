@@ -1,0 +1,25 @@
+# The tested claims of `lake exe generate out out` (out/manifest.json), and the values of them
+# that check.sh observes (out/tested-claims.json) or that measure.sh observed
+# (records/timing.json, run by hand). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+record timing records/timing.json
+lean_vectors	on {lean.cases} cases
+lean_vectors	{lean.vertices} vertices and {lean.edges} edges counted per case
+lean_vectors	the Jacobi rounds the at-most-k row on {lean.agree} of {lean.cases} cases
+lean_vectors	the Lean checker accepted {lean.accepted} of the {lean.cases} certificates
+lean_vectors	{lean.satdiff} of {lean.entries} u32 saturating entries and {lean.wrapdiff} wrapping entries
+lean_vectors	at k = n - 1 on {lean.inplace-equal} of {lean.inplace-full} cases
+python_oracle	on all {py.cases} cases every field of the vectors equals the oracle ({py.mismatched} mismatched)
+python_oracle	agree on the {lean.small} cases with n <= 4 and k <= 4
+python_oracle	({lean.satdiff} saturating, {lean.wrapdiff} wrapping) and of in-place rows equal at k = n - 1 ({lean.inplace-equal})
+rust_agrees	compiled with rustc {rustc} on {host}
+rust_agrees	on all {rust.cases} cases the Rust rows equal the Lean rows ({rust.mismatched} mismatched)
+rust_mutants	csr-rowptr-shift {mutant.csr-rowptr-shift.cases}, sat-no-overflow-test {mutant.sat-no-overflow-test.cases}, jacobi-in-place {mutant.jacobi-in-place.cases}
+timing_t1	recorded in records/timing.json (run of {timing.date}): bench.rs, semiring_graph.rs and bfs_cert.rs compiled with rustc {timing.rustc} -C opt-level=3 on {timing.cpu}, {timing.cores} logical CPUs, {timing.os}
+timing_t1	one untimed warm-up and {timing.runs} timed runs interleaved; one pseudo-random graph with n {timing.n}, m {timing.m}, weights 0..1000, source 0, k {timing.k}
+timing_t1	BFS min {timing.bool_bfs.min}, median {timing.bool_bfs.median}, max {timing.bool_bfs.max} ms; CSR min {timing.bool_csr.min}, median {timing.bool_csr.median}, max {timing.bool_csr.max} ms; dense min {timing.bool_dense.min}, median {timing.bool_dense.median}, max {timing.bool_dense.max} ms
+timing_t1	so T1 is {timing.t1} on this machine
+timing_t2	recorded in records/timing.json (run of {timing.date})
+timing_t2	CSR min {timing.minplus_csr.min}, median {timing.minplus_csr.median}, max {timing.minplus_csr.max} ms; dense min {timing.minplus_dense.min}, median {timing.minplus_dense.median}, max {timing.minplus_dense.max} ms
+timing_t2	so T2 is {timing.t2} on this machine
+timing_t3	Measured: {timing.ratio}, outside the interval: T3 is {timing.t3} on this machine
