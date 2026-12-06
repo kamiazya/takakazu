@@ -945,6 +945,14 @@
     "retain"
    ],
    "scope": "the lifecycle contract of a stateful component over the heat step of experiments/heat-grid (create, submit, complete, commit, discard, query, reset, dispose): an invariant over histories preserved by every sequence of operations, typed failures that leave the state unchanged, and a differential test of a Rust host on the CPU; no GPU host yet, Lean v4.19.0"
+  },
+  {
+   "unit": "graph-generators/package",
+   "experiment": "graph-generators",
+   "destinations": [
+    "test-infrastructure"
+   ],
+   "scope": "generators of bounded families of finite directed graphs driven by choice sequences, proven sound for their family specifications (weak connectivity, acyclicity, self-loops, repeated edges, an isolated source), with support characterized separately from distribution, an exhaustive enumerator for small bounds, structural coverage classes, a shrinker that stays in the family and malformed inputs kept apart, Lean v4.19.0"
   }
  ]
 }
