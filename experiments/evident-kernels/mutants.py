@@ -109,6 +109,8 @@ _EQUIVALENT = [
         ("tile_pattern_word", "acc = acc | (nb << ((j << 3u32) & 24u32));"),
         ("tile_pattern_masked_word", "let v = (word >> ((j << 3u32) & 24u32)) & 255u32;"),
         ("tile_pattern_masked_word", "acc = acc | (nv << ((j << 3u32) & 24u32));"),
+        ("tile_pattern_masked_pixel", "let v = (pixel >> ((j << 3u32) & 24u32)) & 255u32;"),
+        ("tile_pattern_masked_pixel", "acc = acc | (nv << ((j << 3u32) & 24u32));"),
     ]
 ]
 
@@ -171,7 +173,12 @@ _EQUIVALENT_TILE_WESL = [
         _guards(f, "let pixel = b / select(channels, 1u, channels == 0u);", "channels", _GUARD_DIV)
         + _guards(f, "let x = pixel % select(width, 1u, width == 0u);", "width", _GUARD_REM)
         + _guards(f, "let y = pixel / select(width, 1u, width == 0u);", "width", _GUARD_DIV)
-        + _guards(f, _TILE_K, "scale", _GUARD_DIV)
+    )
+] + [
+    e
+    for f in ("tile_pattern_word", "tile_pattern_masked_word", "tile_pattern_masked_pixel")
+    for e in (
+        _guards(f, _TILE_K, "scale", _GUARD_DIV)
         + [(f, "let hi = select(255u, s, s < 256u);", "let hi = select(255u, s, s < 255u);", None, _SATURATE),
            (f, "let lo = select(v - a, 0u, v < a);", "let lo = select(v - a, 0u, v <= a);", None, _LOWER)]
     )
@@ -203,12 +210,12 @@ _EQUIVALENT_WESL = _EQUIVALENT_TILE_WESL + [
 _EQUIVALENT_RUST = [
     (f, "let hi = if s < 256u32 { s } else { 255u32 };", "let hi = if s < 255u32 { s } else { 255u32 };", None,
      "s < 255 instead of s < 256: they differ only at s = 255, where both give 255, the value of s")
-    for f in ("tile_pattern_word", "tile_pattern_masked_word")
+    for f in ("tile_pattern_word", "tile_pattern_masked_word", "tile_pattern_masked_pixel")
 ] + [
     (f, "let lo = if v < a { 0u32 } else { v.wrapping_sub(a) };",
      "let lo = if v <= a { 0u32 } else { v.wrapping_sub(a) };", None,
      "v <= a instead of v < a: they differ only at v = a, where both give 0, the value of v.wrapping_sub(a)")
-    for f in ("tile_pattern_word", "tile_pattern_masked_word")
+    for f in ("tile_pattern_word", "tile_pattern_masked_word", "tile_pattern_masked_pixel")
 ] + [
     ("bounded_u32_try", '[r % (if bound == 0u32 { 1u32 } else { bound }), if r < ((bound ^ 4294967295u32).wrapping_add(1u32) % (if bound == 0u32 { 1u32 } else { bound })) { 0u32 } else { 1u32 }]',
      '[r % (if bound == 0u32 { 1u32 } else { bound }), if r < ((bound ^ 4294967295u32).wrapping_add(1u32) % (if bound == 0u32 { 2u32 } else { bound })) { 0u32 } else { 1u32 }]', None,
@@ -428,9 +435,9 @@ def main():
         sys.exit("the unmutated copy of the crate does not pass its tests")
     if target == "wesl":
         matched = len(re.findall(r"^evident-kernels gpu-test: .* matched", p.stderr, re.M))
-        if "gpu-test: SKIPPED" in p.stderr or matched != 11:
+        if "gpu-test: SKIPPED" in p.stderr or matched != 12:
             sys.stdout.write(p.stderr)
-            sys.exit("the GPU test did not run all 11 functions on the unmutated copy")
+            sys.exit("the GPU test did not run all 12 functions on the unmutated copy")
     print(f"unmutated copy passes; {len(mutants)} {target} mutants "
           f"({'every occurrence' if a.all else 'one occurrence per distinct line'})")
 

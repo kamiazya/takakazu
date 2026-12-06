@@ -56,23 +56,24 @@ None.
 
 ## `image/tile_pattern`
 
-36 claims, 39 supports.
+51 claims, 54 supports.
 
 | Target | Layer | Claims | proven | tested | assumed | unknown | refuted |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| shared | model | 2 | 0 | 2 | 0 | 0 | 0 |
-| shared | lowering | 11 | 10 | 1 | 0 | 0 | 0 |
+| shared | model | 4 | 1 | 3 | 0 | 0 | 0 |
+| shared | lowering | 16 | 15 | 1 | 0 | 0 | 0 |
+| shared | execution | 1 | 0 | 0 | 1 | 0 | 0 |
 | rust | model | 0 | 0 | 0 | 0 | 0 | 0 |
-| rust | lowering | 3 | 3 | 0 | 0 | 0 | 0 |
-| rust | printing | 3 | 0 | 3 | 1 | 0 | 0 |
+| rust | lowering | 4 | 4 | 0 | 0 | 0 | 0 |
+| rust | printing | 4 | 0 | 4 | 1 | 0 | 0 |
 | rust | linking | 0 | 0 | 0 | 0 | 0 | 0 |
-| rust | execution | 4 | 0 | 3 | 1 | 0 | 0 |
+| rust | execution | 6 | 0 | 5 | 1 | 0 | 0 |
 | wesl | model | 0 | 0 | 0 | 0 | 0 | 0 |
-| wesl | lowering | 3 | 3 | 0 | 0 | 0 | 0 |
-| wesl | printing | 3 | 0 | 3 | 1 | 0 | 0 |
+| wesl | lowering | 4 | 4 | 0 | 0 | 0 | 0 |
+| wesl | printing | 4 | 0 | 4 | 1 | 0 | 0 |
 | wesl | linking | 1 | 0 | 1 | 0 | 0 | 0 |
-| wesl | execution | 6 | 0 | 4 | 2 | 1 | 0 |
-| total |  | 36 | 16 | 17 | 5 | 1 | 0 |
+| wesl | execution | 7 | 0 | 5 | 2 | 1 | 0 |
+| total |  | 51 | 24 | 23 | 6 | 1 | 0 |
 
 | Claim | Target | Layer | Supports |
 | --- | --- | --- | --- |
@@ -109,6 +110,21 @@ None.
 | `masked_reference_matches_python` | shared | model | tested |
 | `masked_cpu_matches_reference` | rust | execution | tested |
 | `masked_gpu_values` | wesl | execution | tested |
+| `pixel_program_checked` | shared | lowering | proven |
+| `pixel_program_matches_model` | shared | lowering | proven |
+| `pixel_rust_ast_denotes_model` | rust | lowering | proven |
+| `pixel_wgsl_ast_denotes_model` | wesl | lowering | proven |
+| `pixel_bridge_to_masked_word` | shared | model | proven |
+| `pixel_unselected_unchanged` | shared | lowering | proven |
+| `pixel_known` | shared | lowering | proven |
+| `pixel_controls_refuted` | shared | lowering | proven |
+| `pixel_host_iteration` | shared | execution | assumed |
+| `pixel_rust_output_parses` | rust | printing | tested |
+| `pixel_wesl_output_validates` | wesl | printing | tested |
+| `pixel_reference_matches_python` | shared | model | tested |
+| `pixel_cpu_matches_reference` | rust | execution | tested |
+| `pixel_host_loop_matches_word` | rust | execution | tested |
+| `pixel_gpu_values` | wesl | execution | tested |
 | `gpu_values_other_platforms` | wesl | execution | unknown |
 | `rust_tests_detect_mutants` | rust | execution | tested |
 | `wesl_tests_detect_mutants` | wesl | execution | tested |
