@@ -561,9 +561,10 @@ leaf `x`, and `1.0` for `n = 0`. -/
 def Ir.FExpr.powToRust (x : String) (n : Nat) : Rust.Expr :=
   Ir.powSq (fun a b => .bin .mul (.paren a) (.paren b)) (.f32Lit 1 0) (.var x) n
 
-/-- A word: `x as u32`, and `w << k` with the literal `k`. -/
+/-- A word: `x as u32`, `x.to_bits()`, and `w << k` with the literal `k`. -/
 def Ir.FWord.toRust : Ir.FWord → Rust.Expr
   | .ofF32 x => .asU32 (.var x)
+  | .bitsOf x => .toBits (.var x)
   | .shl w k => .bin .shl w.toRust (.lit k)
 
 def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
@@ -584,14 +585,14 @@ def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
 
 /-- A lowered word reads a variable. -/
 theorem Ir.FWord.hasVar_toRust : ∀ w : Ir.FWord, w.toRust.hasVar = true
-  | .ofF32 _ => rfl
+  | .ofF32 _ | .bitsOf _ => rfl
   | .shl w _ => by simp only [Ir.FWord.toRust, Rust.Expr.hasVar, w.hasVar_toRust, Bool.true_or]
 
 /-- A checked word, read by the Rust AST, has the IR's value. -/
 theorem Ir.FWord.toRust_evalWord {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     (fenv : List (String × F)) :
     ∀ w : Ir.FWord, w.checked = true → Rust.Expr.evalWord ops env fenv w.toRust = w.evalWith ops fenv
-  | .ofF32 _, _ => rfl
+  | .ofF32 _, _ | .bitsOf _, _ => rfl
   | .shl w k, h => by
     simp only [Ir.FWord.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     have hk : k < 2 ^ 32 := Nat.lt_trans h.1 (by decide)
@@ -816,6 +817,12 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.sub (.var "a") (.neg (.var "b"))).toRust.print = "(a) - (-b)"
 #guard (Ir.FExpr.mul (.var "x") (.neg (.lit 15 1))).toRust.print = "(x) * (-1.5)"
 #guard (Ir.FExpr.neg (.add (.var "a") (.var "b"))).toRust.print = "-((a) + (b))"
+-- The bits of an `f32` variable (`bitsOf`) print as `x.to_bits()`; the program's lowering has
+-- the IR's value (`1.0` shifted left by one is `2^127`).
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.ofBits (.shl (.bitsOf "x") 1))).toRust "f").print =
+  "pub fn f(x: f32) -> f32 {\n    f32::from_bits(x.to_bits() << 1u32)\n}"
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.ofBits (.shl (.bitsOf "x") 1))).toRust "f").evalF32
+  Binary32.rne [.inr 0x3F800000] = some 0x7F000000
 
 -- `min`, `max` and `clamp` print as the comparison and the choice that define them, not as
 -- `f32::min`, `f32::max` or `f32::clamp`, whose results on a NaN differ.

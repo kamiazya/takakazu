@@ -763,9 +763,10 @@ leaf `x`, and `1.0` for `n = 0`. -/
 def Ir.FExpr.powToWgsl (x : String) (n : Nat) : Wgsl.Expr :=
   Ir.powSq (fun a b => .bin .mul (.paren a) (.paren b)) (.f32Lit 1 0) (.var x) n
 
-/-- A word: `u32(x)`, and `w << k` with the literal `k`. -/
+/-- A word: `u32(x)`, `bitcast<u32>(x)`, and `w << k` with the literal `k`. -/
 def Ir.FWord.toWgsl : Ir.FWord → Wgsl.Expr
   | .ofF32 x => .u32Of (.var x)
+  | .bitsOf x => .bitcastU32 (.var x)
   | .shl w k => .bin .shl w.toWgsl (.lit k)
 
 def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
@@ -787,7 +788,7 @@ def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
 /-- A lowered word reads a variable, and has no const-expression. -/
 theorem Ir.FWord.hasVar_noConstArith_toWgsl :
     ∀ w : Ir.FWord, w.toWgsl.hasVar = true ∧ w.toWgsl.noConstArith = true
-  | .ofF32 _ => ⟨rfl, rfl⟩
+  | .ofF32 _ | .bitsOf _ => ⟨rfl, rfl⟩
   | .shl w _ => by
     simp [Ir.FWord.toWgsl, Wgsl.Expr.hasVar, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow,
       (w.hasVar_noConstArith_toWgsl).1, (w.hasVar_noConstArith_toWgsl).2]
@@ -796,7 +797,7 @@ theorem Ir.FWord.hasVar_noConstArith_toWgsl :
 theorem Ir.FWord.toWgsl_evalWord {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     (fenv : List (String × F)) :
     ∀ w : Ir.FWord, w.checked = true → Wgsl.Expr.evalWord ops env fenv w.toWgsl = w.evalWith ops fenv
-  | .ofF32 _, _ => rfl
+  | .ofF32 _, _ | .bitsOf _, _ => rfl
   | .shl w k, h => by
     simp only [Ir.FWord.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     have hk : k < 2 ^ 32 := Nat.lt_trans h.1 (by decide)
@@ -1082,6 +1083,12 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.sub (.var "a") (.neg (.var "b"))).toWgsl.print = "(a) - (-b)"
 #guard (Ir.FExpr.mul (.var "x") (.neg (.lit 15 1))).toWgsl.print = "(x) * (-1.5)"
 #guard (Ir.FExpr.neg (.add (.var "a") (.var "b"))).toWgsl.print = "-((a) + (b))"
+-- The bits of an `f32` variable (`bitsOf`) print as `bitcast<u32>(x)`; the program's lowering
+-- has the IR's value (`1.0` shifted left by one is `2^127`).
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.ofBits (.shl (.bitsOf "x") 1))).toWgsl "f").print =
+  "fn f(x: f32) -> f32 {\n    return bitcast<f32>(bitcast<u32>(x) << 1u);\n}"
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.ofBits (.shl (.bitsOf "x") 1))).toWgsl "f").evalF32
+  Binary32.rne [.inr 0x3F800000] = some 0x7F000000
 #guard (Ir.Expr.sub (.var "a") (.lit 1)).toWgsl.print = "a - 1u"
 #guard ((Ir.Program.mk ["a", "b"] [] (.sub (.var "a") (.var "b"))).toWgsl "f").eval [3, 5] =
   some 0xFFFFFFFE

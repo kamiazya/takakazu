@@ -1253,11 +1253,20 @@ inductive Ty where
   deriving Repr, DecidableEq
 
 /-- A `u32` word computed from an `f32` variable, inside an `f32` expression: the variable
-converted to `u32` (`ofF32`, truncated toward zero; `Binary32Ops.toU32`), shifted left by
-constants. Its leaves are names, so `FExpr` does not nest in it. -/
+converted to `u32` (`ofF32`, truncated toward zero; `Binary32Ops.toU32`) or its bit pattern
+(`bitsOf`; `Binary32Ops.toBits`), shifted left by constants. Its leaves are names, so `FExpr` does
+not nest in it. -/
 inductive FWord where
   /-- The `f32` variable `x` converted to `u32`, truncated toward zero. -/
   | ofF32 (x : String)
+  /-- The bit pattern of the `f32` variable `x`, as a `u32` value (`Binary32Ops.toBits`; in
+  `Binary32.rne`, `Binary32.toBits`, the pattern itself on every value, which rounds nothing).
+  Lowered to `x.to_bits()` in Rust and `bitcast<u32>(x)` in WGSL. The operation is exact; what is
+  assumed of the targets is that the variable holds the model's bits: a NaN that an operation
+  produced may have other bits on a target than the model's `0x7FC00000`, and WGSL may flush a
+  subnormal, ignore the sign of a zero or give an indeterminate NaN or infinity (§ 15.7.2), so a
+  program that reads the bits of such a value has the model's value only up to those bits. -/
+  | bitsOf (x : String)
   /-- `w << k`. -/
   | shl (w : FWord) (k : Nat)
   deriving Repr, DecidableEq
@@ -1374,6 +1383,7 @@ variable {F : Type} (ops : Binary32Ops F)
 is `0` from `k = 32` up; `FWord.checked` bounds `k` below `32`. -/
 def FWord.evalWith (fenv : List (String × F)) : FWord → Option (BitVec 32)
   | .ofF32 x => do ops.toU32 (← fenv.lookup x)
+  | .bitsOf x => do ops.toBits (← fenv.lookup x)
   | .shl w k => do pure ((← w.evalWith fenv) <<< k)
 
 /-- The value of an `f32` expression: `env` holds the `u32` variables, `fenv` the `f32`
@@ -1492,6 +1502,27 @@ IEEE 754 binary32 with round-to-nearest-even (`Binary32.rne`). -/
 def F32Program.eval (p : F32Program) (args : List (BitVec 32 ⊕ BitVec 32)) : Option (BitVec 32) :=
   p.evalWith Binary32.rne args
 
+/-- The bits of an `f32` variable are its value, on every bit pattern, NaNs, infinities, zeros
+and subnormals included: in `Binary32.rne` a value is its bit pattern (`Binary32.toBits`). -/
+theorem FWord.bitsOf_evalWith_rne (n : String) (x : BitVec 32) (fenv : List (String × BitVec 32)) :
+    (FWord.bitsOf n).evalWith Binary32.rne ((n, x) :: fenv) = some x := by
+  simp [FWord.evalWith, List.lookup, Binary32.rne, Binary32.toBits]
+
+/-- **The round trip of the bits**: `ofBits (bitsOf x)` is `Binary32.ofBits x` on every bit
+pattern `x`, that is `x` where `x` is a normal number and no value otherwise (a zero, a subnormal,
+an infinity or a NaN), because `FExpr.ofBits` has a value only on normal patterns
+(`Binary32.ofBits`, where Rust's `f32::from_bits` and WGSL's `bitcast<f32>` agree). The reading of
+the bits (`FWord.bitsOf_evalWith_rne`) loses nothing. -/
+theorem F32Program.eval_ofBits_bitsOf (x : BitVec 32) :
+    (F32Program.mk [("x", .f32)] [] [] (.ofBits (.bitsOf "x"))).eval [.inr x] = Binary32.ofBits x := by
+  simp [F32Program.eval, F32Program.evalWith, bindParams, execStmts, execFDecls, FExpr.evalWith,
+    FWord.evalWith, List.lookup, Binary32.rne, Binary32.toBits]
+
+/-- `ofBits (bitsOf x)` is `x` on every normal `x`. -/
+theorem F32Program.eval_ofBits_bitsOf_of_isNormal (x : BitVec 32) (h : Binary32.isNormal x = true) :
+    (F32Program.mk [("x", .f32)] [] [] (.ofBits (.bitsOf "x"))).eval [.inr x] = some x := by
+  rw [F32Program.eval_ofBits_bitsOf, Binary32.ofBits, if_pos h]
+
 /-- In `Binary32.rne`, `clamp x lo hi` is `min (max x lo) hi` whenever `hi < lo` is false (for
 `lo ≤ hi`, and when a bound is a NaN), by the transitivity of `<` (`Binary32.lt_trans`). -/
 theorem FExpr.clamp_eval_min_max (env : Env) (fenv : List (String × BitVec 32)) (x lo hi : FExpr)
@@ -1547,9 +1578,9 @@ def FExpr.hasVar : FExpr → Bool
 /-- Every shift amount is below `32`: Rust rejects a constant shift of a `u32` by `32` or
 more (the deny-by-default lint `arithmetic_overflow`), and WGSL a const-expression shift
 amount that is not below the bit width (§ 8.10 Bit Expressions). The left operand of the
-shift is a conversion, which reads a variable, so the shift is never a const-expression. -/
+shift is a conversion or a bit cast of a variable, which reads it, so the shift is never a const-expression. -/
 def FWord.checked : FWord → Bool
-  | .ofF32 _ => true
+  | .ofF32 _ | .bitsOf _ => true
   | .shl w k => decide (k < 32) && w.checked
 
 /-- Every literal is `Binary32.literalOk`; every `+`, `-`, `*` and `/` has an operand that
@@ -1619,7 +1650,7 @@ def F32Program.declNamesFresh (p : F32Program) : Bool :=
 
 /-- The `f32` variable of the word is in `fs`. -/
 def FWord.within (fs : List String) : FWord → Bool
-  | .ofF32 x => fs.contains x
+  | .ofF32 x | .bitsOf x => fs.contains x
   | .shl w _ => w.within fs
 
 /-- Every name that the expression reads is in scope: every `f32` variable (and the base of
@@ -1643,7 +1674,7 @@ def fDeclsInScope (us fs : List String) (r : FExpr) : List (String × FExpr) →
 
 /-- The word reads the `f32` variable `n`. -/
 def FWord.reads (n : String) : FWord → Bool
-  | .ofF32 x => x == n
+  | .ofF32 x | .bitsOf x => x == n
   | .shl w _ => w.reads n
 
 /-- The expression reads the `f32` variable `n`. -/
@@ -1821,6 +1852,23 @@ def F32Program.uncheckedMessage : String :=
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "w") 23))).checked
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "w") 32))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "v") 23))).checked = false
+-- The bits of an `f32` variable (`bitsOf`): those of the literal `1.0` are `0x3F800000`; the bit
+-- cast back gives a normal value and no value for a subnormal, a zero or a NaN; `1.0` shifted left
+-- by one is `2^127`.
+#guard (FWord.bitsOf "one").evalWith Binary32.rne [("one", Binary32.rne.ofDecimal 1 0)] = some 0x3F800000
+#guard (FWord.bitsOf "w").evalWith Binary32.rne [("w", 0x7FC00001)] = some 0x7FC00001
+#guard (FWord.bitsOf "v").evalWith Binary32.rne [("w", 0x3F800000)] = none
+#guard (F32Program.mk [("w", .f32)] [] [("one", .lit 1 0)] (.ofBits (.shl (.bitsOf "one") 0))).eval
+  [.inr 0] = some 0x3F800000
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.bitsOf "w"))).eval [.inr 0xC0490FDB] = some 0xC0490FDB
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.bitsOf "w"))).eval [.inr 0x00000001] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.bitsOf "w"))).eval [.inr 0x80000000] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.bitsOf "w"))).eval [.inr 0x7FC00000] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.bitsOf "w") 1))).eval [.inr 0x3F800000] =
+  some 0x7F000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.bitsOf "w") 1))).checked
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.bitsOf "w") 32))).checked = false
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.bitsOf "v"))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [] (.trunc (.lit 25 1))).checked = false
 -- Floor and fract: `floor(-2.5) = -3`, `floor(-0) = -0`, `floor(2^23 + 2) = 2^23 + 2`;
 -- `fract(-2.5) = 0.5`, `fract(-0) = +0`, `fract(-2^-25) = 1`, `fract(-∞)` is a NaN.

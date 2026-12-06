@@ -98,6 +98,7 @@ def rustExpr : Rust.Expr → String
   | .floor a => s!"(floor {rustExpr a})"
   | .asU32 a => s!"(as_u32 {rustExpr a})"
   | .fromBits a => s!"(from_bits {rustExpr a})"
+  | .toBits a => s!"(to_bits {rustExpr a})"
   | .ifElse op a b t f =>
     s!"(if (cmp {rustCmpOp op} {rustExpr a} {rustExpr b}) {rustExpr t} {rustExpr f})"
 
@@ -144,6 +145,7 @@ def wgslExpr : Wgsl.Expr → String
   | .floor a => s!"(floor {wgslExpr a})"
   | .u32Of a => s!"(as_u32 {wgslExpr a})"
   | .bitcastF32 a => s!"(from_bits {wgslExpr a})"
+  | .bitcastU32 a => s!"(to_bits {wgslExpr a})"
   | .select op a b t f =>
     s!"(select (cmp {wgslCmpOp op} {wgslExpr a} {wgslExpr b}) {wgslExpr t} {wgslExpr f})"
 

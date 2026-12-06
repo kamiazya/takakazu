@@ -205,7 +205,7 @@ theorem fenvLookup_cons_ne {α : Type} {n t : String} {v : α} {l : List (String
 /-- A binding of a name that the word does not read changes nothing. -/
 theorem FWord.evalWith_cons_of_not_reads {t : String} {v : F} (fenv : List (String × F)) :
     ∀ w : FWord, w.reads t = false → w.evalWith ops ((t, v) :: fenv) = w.evalWith ops fenv
-  | .ofF32 n, h => by
+  | .ofF32 n, h | .bitsOf n, h => by
     have hne : n ≠ t := fun h' => by simp [FWord.reads, h'] at h
     simp only [FWord.evalWith, fenvLookup_cons_ne hne]
   | .shl w _, h => by

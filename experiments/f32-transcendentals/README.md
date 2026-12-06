@@ -10,7 +10,7 @@ Each function has its own modules: the program (`F32Transcendentals/<Function>.l
 
 The work was done in `experiments/exp-f32` and then split: the program, its lowerings, the generator and the tests, which need no mathlib, moved here with the pre-registration; the error bound, which needs mathlib, stayed in `experiments/exp-f32` (`ExpF32/LogBound.lean`), which requires this package. The program, the emitted code (but for the theorem names in its comments), the vectors and the static cost are those before the move.
 
-- **Exponent.** The IR has no bit cast from `f32` to `u32`, so the exponent is found by comparisons: an input below `1` is scaled by `2^64·2^63`; seven levels `y < 2^j ? (y, e) : (y / 2^j, e + j)`, `j = 64, …, 1`, bring `y` into `[1, 2)`; a comparison with `1.41421356` (the binary32 value just below `√2`) gives `m` in `[√2/2, √2)` and `k = e - 128`. Each scaling and each sum of the exponent is exact.
+- **Exponent.** A word of the IR can be read from the bits of an `f32` (`FWord.bitsOf`) but only shifted left, which cannot isolate the exponent field, so the exponent is found by comparisons: an input below `1` is scaled by `2^64·2^63`; seven levels `y < 2^j ? (y, e) : (y / 2^j, e + j)`, `j = 64, …, 1`, bring `y` into `[1, 2)`; a comparison with `1.41421356` (the binary32 value just below `√2`) gives `m` in `[√2/2, √2)` and `k = e - 128`. Each scaling and each sum of the exponent is exact.
 - **Series.** `f = m - 1` (exact), `s = f / (f + 2)`, `z = s·s`, `p = z·(1/3 + z·(1/5 + z·(1/7 + z/9)))`, `l = 2s + 2s·p`: the series of `2·atanh(s)` up to `s^9`.
 - **Reconstruction.** `k·ln2Hi + (l + k·ln2Lo)`, with the split of `ln 2` of `exp`; `k·ln2Hi` is exact.
 

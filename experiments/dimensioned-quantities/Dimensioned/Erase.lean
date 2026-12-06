@@ -34,7 +34,7 @@ namespace Dimensioned
 open Evidentc
 
 /-- Exact rational arithmetic as a binary32 interface: a literal is its decimal value, negation is
-that of `Q`, and nothing is rounded. The square root, the truncation, the floor, the conversion to `u32`, the bit cast and
+that of `Q`, and nothing is rounded. The square root, the truncation, the floor, the conversion to `u32`, the bit casts and
 the comparison (`Q` is given no order here) have no rational meaning and are given placeholders;
 erased expressions do not contain them (`Expr.erase_arith`). Not a model of `f32`. -/
 def exactOps : Binary32Ops Q :=
@@ -50,6 +50,7 @@ def exactOps : Binary32Ops Q :=
     floor := fun _ => 0
     toU32 := fun _ => none
     ofBits := fun _ => none
+    toBits := fun _ => none
     lt := fun _ _ => false }
 
 /-- The erased expression: the arithmetic on magnitudes, without units. -/

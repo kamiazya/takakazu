@@ -17,7 +17,8 @@ IEEE 754-2019 binary32 on bit patterns (`BitVec 32`), with round-to-nearest-even
 nothing: the negation of a value (`neg`, the sign bit flipped, also on a NaN), the truncation of
 a value to an integer (`trunc`) and its rounding toward negative
 infinity (`floor`), its conversion to `u32` (`toU32`) and the reading of a `u32` bit pattern as a value (`ofBits`), the last two defined only where
-Rust and WGSL agree. It is defined here, not taken from a library: a search
+Rust and WGSL agree, and the reading of the bit pattern of a value as a `u32` value (`toBits`), the
+pattern itself. It is defined here, not taken from a library: a search
 of Lean core, Batteries and mathlib found no binary32 model with round-to-nearest-even
 that can be reasoned about in a package that depends on Lean core only:
 
@@ -142,6 +143,9 @@ structure Binary32Ops (F : Type) where
   /-- The `f32` value whose bit pattern is the `u32` value; `none` where the semantics gives it
   no value (in `Binary32.rne`: every pattern that is not a normal number). -/
   ofBits : BitVec 32 → Option F
+  /-- The bit pattern of the `f32` value, as a `u32` value; `none` where the semantics gives it no
+  value (in `Binary32.rne`: never, the pattern is the value itself, `Binary32.toBits`). -/
+  toBits : F → Option (BitVec 32)
   /-- The comparison `x < y` (in `Binary32.rne`: IEEE 754 compareQuietLess, `Binary32.lt`, false
   when either operand is a NaN, and false on two zeros of either sign). -/
   lt : F → F → Bool
@@ -537,6 +541,21 @@ may give an indeterminate value under the Finite Math Assumption (§ 15.7.2), an
 a zero may be ignored. On normal patterns both give the value of the bits. -/
 def ofBits (w : BitVec 32) : Option (BitVec 32) := if isNormal w then some w else none
 
+/-- The bit pattern of `x` as a `u32` value: `x` itself, on every pattern, NaNs, infinities, zeros
+of either sign and subnormals included. It rounds nothing.
+
+Rust's `f32::to_bits` is a transmutation (the standard library of Rust 1.97.1: identical to
+`transmute::<f32, u32>`), so it returns the bits of the value it is given, NaN payloads included.
+WGSL's `bitcast<u32>` (§ 17.2.1) reinterprets the bits of its `f32` operand (§ 14.4.4) too. What
+is not exact is how the operand got its bits: the model's NaN result is the one quiet NaN
+`0x7FC00000` (section NaN results), while a target's NaN result may have any sign and payload, so
+the bits of a NaN that an operation produced are the target's, not necessarily the model's; and
+under WGSL's Finite Math Assumption (§ 15.7.2) a NaN or an infinity may be an indeterminate value,
+a subnormal may be flushed to zero and the sign of a zero may be ignored, which then shows in its
+bits. These are assumptions about the targets, stated where the lowerings use this operation
+(`Evidentc.Target.Rust`, `Evidentc.Target.Wgsl`); none is proven. -/
+def toBits (x : BitVec 32) : Option (BitVec 32) := some x
+
 /-! ## Comparison
 
 `x < y` rounds nothing, so it is defined once, like the operations above.
@@ -624,6 +643,7 @@ def rne : Binary32Ops (BitVec 32) where
   floor := floor
   toU32 := toU32
   ofBits := ofBits
+  toBits := toBits
   lt := lt
 
 /-- **Adding a negation is subtracting**, on every pair of bit patterns, NaNs and zeros of either
@@ -1075,6 +1095,9 @@ private def agrees1 (x : BitVec 32) : Bool :=
 #guard ofBits 0x007FFFFF = none
 #guard ofBits 0x00000000 = none
 #guard ofBits 0x7F800000 = none
+#guard toBits 0x3F800000 = some 0x3F800000
+#guard toBits 0x7FC00001 = some 0x7FC00001
+#guard toBits 0x80000000 = some 0x80000000
 private def agreesTrunc (x : BitVec 32) : Bool :=
   let f := Float32.ofBits (UInt32.ofNat x.toNat)
   let a := trunc x

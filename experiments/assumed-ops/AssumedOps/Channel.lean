@@ -115,6 +115,7 @@ end
 /-- Rename the variables of a word. -/
 def renameWord (f : String → String) : FWord → FWord
   | .ofF32 x => .ofF32 (f x)
+  | .bitsOf x => .bitsOf (f x)
   | .shl w k => .shl (renameWord f w) k
 
 /-- Rename the `f32` variables of an expression (the `u32` ones are untouched). -/
