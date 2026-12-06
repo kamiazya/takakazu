@@ -1,0 +1,19 @@
+# GraphGenerators: generators of bounded families of finite directed graphs, driven by choice
+# sequences, with their soundness, their support, structural coverage classes, a shrinker that
+# stays in the family, and malformed inputs kept apart. The library imports Lean core only; the
+# generator (Main.lean) also imports the shared evidentc library for the manifest of claims.
+# No mathlib.
+name = "graph-generators"
+defaultTargets = ["GraphGenerators", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "GraphGenerators"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
