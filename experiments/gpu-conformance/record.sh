@@ -3,11 +3,11 @@
 #
 # The runs need a Vulkan driver, so CI cannot repeat all of them (run.sh runs in the
 # gpu-conformance workflow, and with it run-storage.sh, and so does run-posterize.sh;
-# run-heat.sh, run-wave.sh and run-rayleigh.sh are run by hand).
+# run-heat.sh, run-wave.sh, run-rayleigh.sh and run-lifecycle.sh are run by hand).
 # The claims that a manifest makes about a run name its committed record and the date of the
 # run, and the check of that experiment verifies the claims against the committed record.
 # Each run writes a fresh record to out/ and fails unless it equals the committed one (the
-# date apart; run-storage.sh also leaves out its keys measured., the times): when a driver, a tool or a count changes, the claims are stale. If the new run
+# date apart; run-storage.sh and run-lifecycle.sh also leave out their keys measured.): when a driver, a tool or a count changes, the claims are stale. If the new run
 # is the one to claim, copy the fresh record over the committed one, update the claims that
 # name it, and regenerate.
 tc=../../scripts/tested-claims.py
