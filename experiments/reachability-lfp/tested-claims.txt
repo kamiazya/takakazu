@@ -1,0 +1,16 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that measure.sh observed (records/timing.json, run by
+# hand). check.sh fails unless each rendered text below occurs in the claim. Format:
+# scripts/tested-claims.py.
+record timing records/timing.json
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust` and `generate rust-control`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	on the {py.vectors} vectors
+reference_matches_python	({py.mismatched} mismatched vectors)
+cpu_matches_lean	on the {rust.vectors} vectors, reach_lfp32 returned the least fixed point of compiled Lean ({rust.mismatched} mismatched vectors)
+control_one_round_fewer	differs from the least fixed point on {py.short} of the {py.vectors} vectors, which is the number of vectors that have a vertex at BFS depth n - 1
+control_one_round_fewer	reach_rounds31 (31 rounds) differs from it on {rust.control} vectors, all of 32 vertices, which is the number of vectors of 32 vertices with a vertex at BFS depth 31
+control_one_round_fewer	on {py.depth31} vectors, all of
+control_nonmonotone	differ from the BFS on {py.nonmono} of the {py.vectors} vectors
+timing	recorded in records/timing.json (run of {timing.date}): bench.rs and the emitted reach_lfp32 compiled with rustc {timing.rustc} -O on {timing.host}, {timing.cpu}
+timing	median {timing.median} ns per call of reach_lfp32 (minimum {timing.min}, maximum {timing.max} over {timing.repetitions} repetitions), on the {timing.graphs} vectors with 32 vertices, {timing.calls} calls per repetition

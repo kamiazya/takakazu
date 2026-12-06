@@ -964,6 +964,14 @@
     "model-kernel"
    ],
    "scope": "The shading kernel sin(ln x) on f32 (bands equally spaced in ln x) as one program of the shared IR built from the programs of ln x and sin x, checked, with its value (sin_f32 of log_f32) and its Rust and WGSL lowerings proven over every binary32 interface, and measured on every f32 value with 1/16 <= x <= 16 against f64 and, on its vectors, against sin(ln x) to 70 digits; Lean core and evidentc only (its absolute error bound on that range, ExpF32.RingsBound.rings_f32_error, composed from the bounds of log and sin, needs mathlib and is in experiments/exp-f32, which requires this package), Lean v4.19.0"
+  },
+  {
+   "unit": "reachability-lfp/package",
+   "experiment": "reachability-lfp",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "Reachability in a finite directed graph as the least fixed point of a monotone operator, proven in Lean (monotonicity, the k-th iterate as the vertices within depth k - 1, convergence after exactly n iterations, least fixed point, equality with inductive path reachability, a level-synchronous frontier BFS), and the iteration for at most 32 vertices as one program of the shared IR on u32 bit masks, lowered to Rust and WGSL by the checked lowerings with the least fixed point proven for both, tested against a Python BFS on state-labelled vectors; Lean core and evidentc only, Lean v4.19.0"
   }
  ]
 }
