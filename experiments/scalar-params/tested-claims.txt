@@ -25,3 +25,14 @@ u32_parameter_compiled	with rustc {rustc} on {host}
 u32_parameter_compiled	on {check_gather.py.count} vectors ({check_gather.py.ks} values of k
 u32_parameter_compiled	the compiled Rust agrees with them on {gather_cpu.rs.count} of {gather_cpu.rs.count} under bit equality up to NaN
 u32_parameter_compiled	of the {gather_cpu.rs.agree.gather vectors.compared} values compared, {gather_cpu.rs.agree.gather vectors.nan} were NaN on both sides, {gather_cpu.rs.agree.gather vectors.nan_differ} of them with different bits, so this is plain bit equality
+heat_reference_matches_python	has the words of the Python implementation on {check_u32_heat.py.count} vectors
+heat_reference_matches_python	for each of the {check_u32_heat.py.sets} sets of parameter values
+heat_cpu_matches_reference	with rustc {rustc} on {host}
+heat_cpu_matches_reference	leaves the words of the IR program on {u32_heat_cpu.rs.count} of the {check_u32_heat.py.count} vectors, bit for bit
+heat_wgsl_ast_matches	leaves the words of the program on {u32_wgsl_eval.count} of the {check_u32_heat.py.count} vectors
+heat_wgsl_ast_matches	validates with naga-cli {naga-cli}
+heat_negative_controls	with rustc {rustc} on {host}
+heat_negative_controls	swap (the parameters p and q exchanged in the signature) differs on {u32_mutant.swap} of the {check_u32_heat.py.count} vectors in Rust, compiled and run, and in the Lean semantics of the WGSL AST, in {u32_mutant.swap.sets} of the {check_u32_heat.py.sets} sets
+heat_negative_controls	differs on {u32_wgsl_mutant.swap} of the {check_u32_heat.py.count} vectors in Rust, compiled and run, and in the Lean semantics of the WGSL AST, in {u32_wgsl_mutant.swap.sets} of the
+heat_negative_controls	the parameter renamed _p) on {u32_mutant.as_element}, in {u32_mutant.as_element.sets} of the {check_u32_heat.py.sets} sets
+heat_negative_controls	the parameter renamed _p) on {u32_wgsl_mutant.as_element}, in {u32_wgsl_mutant.as_element.sets} of the

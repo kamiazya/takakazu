@@ -42,3 +42,8 @@ import ScalarParams
 #print axioms ScalarParams.Rust.U32PFnDef.run_nil
 #print axioms ScalarParams.Wgsl.U32PFnDef.print_nil
 #print axioms ScalarParams.Wgsl.U32PFnDef.run_nil
+#print axioms ScalarParams.U32Heat.program_checked
+#print axioms ScalarParams.U32Heat.heatRust_runWith
+#print axioms ScalarParams.U32Heat.heatWgsl_runWith
+#print axioms ScalarParams.U32Heat.heatWgsl_noConstArith
+#print axioms ScalarParams.U32Heat.swap_checked

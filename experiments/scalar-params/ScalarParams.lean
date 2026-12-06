@@ -7,3 +7,5 @@ import ScalarParams.Gather
 import ScalarParams.U32Ir
 import ScalarParams.U32Target
 import ScalarParams.U32Lower
+import ScalarParams.U32Heat
+import ScalarParams.U32Mutant
