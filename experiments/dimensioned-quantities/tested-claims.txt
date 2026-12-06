@@ -5,8 +5,10 @@ incompatible_addition_rejected_by_types	lake env lean (Lean {lean}) on negative/
 incompatible_addition_rejected_by_types	exactly {negative.dimensions.errors} error in the file
 point_addition_rejected_by_types	lake env lean (Lean {lean}) on negative/AddPoints.lean
 point_addition_rejected_by_types	exactly {negative.points.errors} error in the file
-generator_refuses_rejected_models	for each of the {rejected.count} rejected models the generator exits with code 1
-metadata_retained	check.sh: the member units of `generate manifest` and the comments of `generate rust` and `generate wesl`, compared with the expected units
+generator_refuses_rejected_models_rust	for each of the {rejected.count} rejected models the generator exits with code 1
+generator_refuses_rejected_models_wesl	for each of the {rejected.count} rejected models the generator exits with code 1
+metadata_retained_rust	check.sh: the member units of `generate manifest` and the comments of `generate rust` and `generate wesl`, compared with the expected units
+metadata_retained_wesl	check.sh: the member units of `generate manifest` and the comments of `generate rust` and `generate wesl`, compared with the expected units
 rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
 wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
 cpu_matches_vectors	with rustc {rustc} on {host}

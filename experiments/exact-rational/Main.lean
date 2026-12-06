@@ -345,8 +345,10 @@ def claims : List Claim := [
     "the number of limbs of a result, from the lengths of the operand lists as given: a sum has at most one limb more than the longer operand, a product at most as many as both operands together, a difference at most as many as the minuend, a quotient by a divisor that is not zero at most as many as the dividend; a number of k limbs is below 2^(32 k), and a normalized list of k >= 1 limbs denotes a number of at least 2^(32 (k - 1)). For rationals whose denominators are not zero: the denominator of a sum or a product has at most len(a.den) + len(b.den) limbs, the numerator of a sum at most max(len(a.num) + len(b.den), len(b.num) + len(a.den)) + 1, the numerator of a product at most len(a.num) + len(b.num); a quotient has at most len(a.num) + len(b.den) limbs in the numerator and len(a.den) + len(b.num) in the denominator. The bounds are reached: (2^32 - 1) + 1 has 2 limbs and (2^64 - 1)^2 has 4, 1/(2^64 - 1) + 1/(2^64 - 2) has a denominator of 4 limbs, the bound of the denominator (its numerator has 3 limbs, one below its bound of 4), and (2^32 - 1)/(2^32 - 2) + (2^32 - 1)/(2^32 - 3), of one limb each, has a numerator of 3 limbs, the bound of the numerator, and a denominator of 2, the bound of the denominator. These are bounds for one operation: a chain of operations can double the limbs at each step, and nothing is proven about the limbs of intermediate values, the number of steps, or time"⟩,
   ⟨"fixed_limb_programs", .proven, "ExactRational.add4_eval, ExactRational.add4Words_eq, ExactRational.toNat_add4Words, ExactRational.add4_carry, ExactRational.mul2_eval, ExactRational.toNat_mul2Words, ExactRational.norm_mul2Words, with Evidentc.Ir.U64.eval_mulHiExpr and Evidentc.Ir.U64.toNat_mulHi of the shared evidentc library",
     "instances for a fixed number of limbs, as programs of the u32 IR that return an array of words. On every list of 8 argument words, add4 returns the five limbs of Limbs.addC, whose number is the sum of the two numbers of 4 limbs; the fifth is that sum divided by 2^128, 1 when the sum does not fit 4 limbs and 0 when it does. On every list of 4 argument words, mul2 returns 4 limbs whose number is the product of the two numbers of 2 limbs, and whose norm is Limbs.mul of the two lists; the 4 limbs themselves are not normalized. No other operation and no other number of limbs has a program"⟩,
-  ⟨"lowering_exact", .proven, "ExactRational.programs_checked (decide +kernel), ExactRational.targets_eval, ExactRational.rust_eval, ExactRational.wgsl_eval, ExactRational.wgsl_noConstArith, from Evidentc.Ir.ArrayProgram.toRust?_eval, Evidentc.Ir.ArrayProgram.toWgsl?_eval and Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith of the shared evidentc library",
-    "each of the two programs, add4 and mul2, passes the IR check, and its Rust and WGSL ASTs return the words the program returns on every list of arguments; the WGSL ASTs contain no arithmetic on const-expressions. This relates the ASTs to the IR programs; that the programs return the limbs of the model is the claim fixed_limb_programs"⟩,
+  ⟨"lowering_exact_rust", .proven, "ExactRational.programs_checked (decide +kernel), ExactRational.targets_eval, ExactRational.rust_eval, from Evidentc.Ir.ArrayProgram.toRust?_eval of the shared evidentc library",
+    "each of the two programs, add4 and mul2, passes the IR check, and its Rust AST returns the words the program returns on every list of arguments. This relates the ASTs to the IR programs; that the programs return the limbs of the model is the claim fixed_limb_programs"⟩,
+  ⟨"lowering_exact_wesl", .proven, "ExactRational.programs_checked (decide +kernel), ExactRational.targets_eval, ExactRational.wgsl_eval, ExactRational.wgsl_noConstArith, from Evidentc.Ir.ArrayProgram.toWgsl?_eval and Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith of the shared evidentc library",
+    "each of the two programs, add4 and mul2, passes the IR check, and its WGSL AST returns the words the program returns on every list of arguments; the WGSL ASTs contain no arithmetic on const-expressions. This relates the ASTs to the IR programs; that the programs return the limbs of the model is the claim fixed_limb_programs"⟩,
   ⟨"programs_match_model", .tested, "`generate vectors` (compiled Lean): Ir.ArrayProgram.eval of add4 against Limbs.addC, and of mul2 against the limbs of the product of the numbers computed with the Nat of the Lean runtime",
     s!"the programs return the limbs of the model on the {vectorCount} vector argument lists (for add4 and for mul2 each, every pair of {edges4.length} edge numbers, then {generatedCount} pseudo-random lists of words in two families in turn: uniform words, and words of which about half are 0, 1, 2^32 - 2 or 2^32 - 1). The statement is proven for all arguments (fixed_limb_programs); this run is of the compiled code. Not a statement about other arguments"⟩,
   ⟨"rational_matches_model", .tested, "`generate rational-vectors` (compiled Lean): Q.add, Q.mul and Q.div on limbs against Frac.reduce of the formulas of the model computed with the Int and Nat of the Lean runtime",
@@ -369,8 +371,10 @@ def claims : List Claim := [
     "Evidentc.Rust.ArrayFnDef.eval agrees with rustc on the emitted subset: u32 parameters and let bindings, wrapping_add and wrapping_mul, << and >> by a literal below 32, if on < of u32 with two u32 values, and an array of u32 values. No emitted function uses a type wider than u32; vectors_cpu.rs compares with u128 by test"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, wgslSpec ++ ": § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 + and *, § 8.1.1 const Expressions, § 8.9 Comparison Expressions, § 8.10 Bit Expressions for << and >>, § 17.3.3 select, § 8.6 Array Value Expressions, § 7.4 for variable declarations",
     "Evidentc.Wgsl.ArrayFnDef.eval agrees with WGSL on the emitted subset: u32 + and * modulo 2^32 with an operand that reads a variable, << and >> by a literal below 32 (logical), select on < of u32, declared variables, and array<u32, 5> and array<u32, 4> values"⟩,
-  ⟨"printers_faithful", .assumed, "none: Evidentc.Rust.ArrayFnDef.print and Evidentc.Wgsl.ArrayFnDef.print are not proven to print text that parses back to the same AST",
-    "the printed functions are the ASTs that the proofs are about; check.sh only checks that rustc and naga accept the printed files and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: Evidentc.Rust.ArrayFnDef.print is not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc accepts the printed file and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: Evidentc.Wgsl.ArrayFnDef.print is not proven to print text that parses back to the same AST",
+    "the printed WGSL functions are the ASTs that the proofs are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"rational_target_code", .unknown, "none",
     "no Rust or WGSL code is generated for numbers of any size or for the rational operations: Limbs, ZInt and Q are Lean definitions that recurse over lists, and the u32 IR has no list, no heap and no loop of a length that depends on the data. A Rust realization would need growable storage (an allocator) and loops over it; a WGSL function has no growable storage and no recursion, so only instances with fixed numbers of limbs can be lowered there, and a fixed number of limbs brings overflow back, as the carry of add4 shows. Division, the greatest common divisor, subtraction, comparison and reduction have no program of fixed limbs here"⟩,
   ⟨"time_and_memory_cost", .unknown, "none",
@@ -388,11 +392,23 @@ def costMember (depth : Nat) : String :=
     (fixedFns.map (fun (n, p) => Cost.ofRustArray (rustOf n p)))
     (fixedFns.map (fun (n, p) => Cost.ofWgslArray (wgslOf n p)))
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "limb_arithmetic_exact" | "canonical_representation" | "integers_exact" | "model_normal_form"
+  | "rational_add_mul_exact" | "rational_div_nonzero" | "growth_bounds"
+  | "rational_matches_model" | "limb_steps_by_construction" | "rational_target_code"
+  | "time_and_memory_cost" | "other_operations" => some (.shared, .model)
+  | "fixed_limb_programs" | "programs_match_model" => some (.shared, .lowering)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "natural numbers of any size as lists of u32 limbs, integers as a sign and a magnitude, and rationals in lowest terms over them, with exact addition, multiplication and division proven against fractions of Int and Nat; and sums of 4 limbs and products of 2 limbs as u32 IR programs"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 /-! ## Vectors -/
 
@@ -434,7 +450,7 @@ def main (args : List String) : IO UInt32 := do
   | ["vectors"] => printLines (groups.flatMap (fun g => g.args.map (vectorLine g)))
   | ["rational-vectors"] =>
     printLines (qOps.flatMap (fun op => qPairs.map (fun (a, b) => rationalLine op a b)))
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

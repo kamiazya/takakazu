@@ -113,22 +113,25 @@ def place : String → Option (Target × Layer)
   | "reference_matches_crc_hqx" | "mutants_change_only_model_layer"
   | "accepted_values_uniform" | "not_covered" => some (.shared, .model)
   | "ir_lowering_exact" | "program_matches_reference" => some (.shared, .lowering)
-  | "rust_lowering_exact" | "rust_ast_denotes_model" | "rust_ast_denotes_program" =>
-    some (.rust, .lowering)
-  | "wgsl_lowering_exact" | "wgsl_ast_denotes_model" | "wgsl_ast_denotes_program" =>
-    some (.wesl, .lowering)
-  | "rust_printer_faithful" | "rust_output_parses" => some (.rust, .printing)
-  | "wgsl_printer_faithful" | "wesl_output_validates" => some (.wesl, .printing)
+  | "rust_lowering_exact" | "rust_ast_denotes_model" | "rust_ast_denotes_program"
+  | "lowering_exact_rust" => some (.rust, .lowering)
+  | "wgsl_lowering_exact" | "wgsl_ast_denotes_model" | "wgsl_ast_denotes_program"
+  | "lowering_exact_wesl" => some (.wesl, .lowering)
+  | "rust_printer_faithful" | "rust_output_parses" | "printers_faithful_rust" =>
+    some (.rust, .printing)
+  | "wgsl_printer_faithful" | "wesl_output_validates" | "printers_faithful_wesl" =>
+    some (.wesl, .printing)
   | "contract_input_enforced" => some (.rust, .linking)
   | "wesl_package_links" => some (.wesl, .linking)
   | "rust_semantics_faithful" | "period_full" | "cpu_matches_lean" | "cpu_step_matches_oracle"
   | "cpu_matches_reference" | "host_helper_compiles" | "generated_code_keeps_nonzero"
   | "oracle_tests_detect_mutants" | "rust_tests_detect_mutants" | "rust_f32_is_ieee_binary32"
-  | "cpu_mutants" | "cpu_matches_vectors" => some (.rust, .execution)
+  | "cpu_mutants" | "cpu_matches_vectors" | "signed_bits_assumed_rust" => some (.rust, .execution)
   | "wgsl_semantics_faithful" | "contract_input_wgsl_direct" | "gpu_matches_lean" | "gpu_values"
   | "gpu_values_other_platforms" | "wesl_tests_detect_mutants" | "wgsl_uniform_control_flow"
-  | "wgsl_f32_is_ieee_binary32" =>
+  | "wgsl_f32_is_ieee_binary32" | "gpu_values_unknown" | "signed_bits_assumed_wesl" =>
     some (.wesl, .execution)
+  | "lean_runtime_assumed" => some (.shared, .execution)
   | _ => none
 
 /-- The placement of `id` by `table`, the table of one manifest, or else by `place`. -/
@@ -145,15 +148,28 @@ that an unplaced id stops the build. -/
 def allPlaced (table : String → Option (Target × Layer)) (cs : List Claim) : Bool :=
   (unplaced table cs).isEmpty
 
-/-- The claims as a multi-line JSON array at nesting depth `depth`, one claim per line, each
-with its target and layer (`ManifestClaim.json`) from `table`, else from `place`. An error,
-naming the ids, if a claim is placed by neither. -/
-def placedClaimsJson (depth : Nat) (table : String → Option (Target × Layer)) (cs : List Claim) :
-    Except String String := do
+/-- One build-profile claim as an inline JSON object with the keys `claim`, `target`, `layer`,
+`status`, `build_profile`, `evidence` and `scope`, in this order. -/
+def placedBuildProfileJson (c : BuildProfileClaim) (t : Target) (l : Layer) : String :=
+  Json.inlineObject [("claim", Json.str c.id), ("target", Json.str t.text),
+    ("layer", Json.str l.text), ("status", Json.str c.status.text),
+    ("build_profile", Json.str c.buildProfile), ("evidence", Json.str c.evidence),
+    ("scope", Json.str c.scope)]
+
+/-- The claims, then the build-profile claims `ps`, as a multi-line JSON array at nesting depth
+`depth`, one claim per line, each with its target and layer (`ManifestClaim.json`,
+`placedBuildProfileJson`) from `table`, else from `place`. An error, naming the ids, if a claim
+is placed by neither. -/
+def placedClaimsJson (depth : Nat) (table : String → Option (Target × Layer)) (cs : List Claim)
+    (ps : List BuildProfileClaim := []) : Except String String := do
+  let missing := s!"no target and layer for the claims {unplaced table (withBuildProfiles cs ps)}"
   let ms ← cs.mapM fun c => match placeWith table c.id with
     | some (t, l) => pure (ManifestClaim.json ⟨c, t, l, []⟩)
-    | none => throw s!"no target and layer for the claims {unplaced table cs}"
-  pure (Json.arrayLines depth ms)
+    | none => throw missing
+  let bs ← ps.mapM fun c => match placeWith table c.id with
+    | some (t, l) => pure (placedBuildProfileJson c t l)
+    | none => throw missing
+  pure (Json.arrayLines depth (ms ++ bs))
 
 /-! ## Reading manifests -/
 
@@ -309,3 +325,14 @@ open Evidentc Evidentc.Report in
     |>.toOption) == some (Json.arrayLines 1 [
       ManifestClaim.json ⟨⟨"a", .proven, "e", "s"⟩, .shared, .model, []⟩,
       ManifestClaim.json ⟨⟨"gpu_values", .unknown, "", ""⟩, .shared, .execution, []⟩])
+open Evidentc Evidentc.Report in
+#guard (placedClaimsJson 1 fixtureTable [⟨"a", .proven, "e", "s"⟩]
+    [{ id := "a_release", buildProfile := "release", status := .tested, evidence := "", scope := "" }]
+    |>.toOption).isNone
+open Evidentc Evidentc.Report in
+#guard (placedClaimsJson 1 (fun i => if i == "a_release" then some (.rust, .execution) else fixtureTable i)
+    [⟨"a", .proven, "e", "s"⟩]
+    [{ id := "a_release", buildProfile := "release", status := .refuted, evidence := "f", scope := "t" }]
+    |>.toOption) == some (Json.arrayLines 1 [
+      ManifestClaim.json ⟨⟨"a", .proven, "e", "s"⟩, .shared, .model, []⟩,
+      "{\"claim\": \"a_release\", \"target\": \"rust\", \"layer\": \"execution\", \"status\": \"refuted\", \"build_profile\": \"release\", \"evidence\": \"f\", \"scope\": \"t\"}"])

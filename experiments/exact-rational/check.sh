@@ -197,7 +197,7 @@ bash "$checker" wgsl out/exact_rational.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "generate check: the proven claims are met; rational_target_code, which is not proven, is not"
-lake exe generate check limb_arithmetic_exact=proven,canonical_representation=proven,integers_exact=proven,model_normal_form=proven,rational_add_mul_exact=proven,rational_div_nonzero=proven,growth_bounds=proven,fixed_limb_programs=proven,lowering_exact=proven
+lake exe generate check limb_arithmetic_exact=proven,canonical_representation=proven,integers_exact=proven,model_normal_form=proven,rational_add_mul_exact=proven,rational_div_nonzero=proven,growth_bounds=proven,fixed_limb_programs=proven,lowering_exact_rust=proven,lowering_exact_wesl=proven
 set +e
 lake exe generate check rational_div_nonzero=proven,rational_target_code=proven > out/check_unmet.log 2>&1
 rc=$?
