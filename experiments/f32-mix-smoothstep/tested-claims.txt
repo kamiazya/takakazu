@@ -1,6 +1,8 @@
-# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
-# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in the
-# claim. Format: scripts/tested-claims.py.
+# Rules for the claims of `lake exe generate manifest` that state observed values, and the
+# values that check.sh observes (out/tested-claims.json). There are no tested claims at this
+# revision (the claims below are recorded unknown by the stopping rule: H4 and H5 are at their
+# cap); the rules still run: check.sh fails unless each rendered text below occurs in the claim.
+# Format: scripts/tested-claims.py.
 mix_smoothstep_rust	compiled by rustc {rustc} with -O on {host}
 mix_smoothstep_rust	on {rust.mix.inputs} mix inputs and {rust.smoothstep.inputs} smoothstep inputs
 mix_smoothstep_rust	: {rust.mix.differ} and {rust.smoothstep.differ} differ; {rust.mix.nan} mix and {rust.smoothstep.nan} smoothstep results were NaN on both sides, {rust.mix.nan_differ} and {rust.smoothstep.nan_differ} of them with different bits

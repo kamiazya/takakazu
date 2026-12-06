@@ -9,10 +9,12 @@ unchanged, and checks them against the hypotheses fixed in [PREREGISTRATION.md](
 - `smoothstep lo hi x = u * u * (3 - 2 * u)` with `u = clamp((x - lo) / (hi - lo), 0, 1)`
   (`Evidentc.Ir.FExpr.clamp`), one rounding per operation.
 
-Result: H1, H2 and H3 hold as proven; H4 and H5 hold as tested on the fixed inputs. No cap of the
-stopping rule was passed, but H4 and H5 together are at their cap of 200 lines exactly, and the
-pre-registration does not say whether a count equal to a cap is allowed; under the other reading
-H4 and H5 are `unknown` (see "Stopping rule as applied"). Moving the definitions into `Evidentc/Ir.lean` is a later change.
+Result: H1, H2 and H3 hold as proven. H4 and H5 are recorded `unknown`: together they reached
+their cap of 200 lines, and the pre-registration stops the work "at a cap" without saying
+whether a count equal to the cap is allowed, so the reading less favourable to the claims is
+taken (see "Stopping rule as applied"). What the Rust check and `naga` showed for them is
+reported below, at the cap, not as claims. Moving the definitions into `Evidentc/Ir.lean` is a
+later change.
 
 ## Stopping rule as applied
 
@@ -59,20 +61,22 @@ and
 > recorded `unknown`; what is proven of it is reported, not as a claim.
 
 Neither sentence says whether a count equal to a cap is allowed ("200 or fewer") or already
-stops the work ("fewer than 200"). Two readings follow:
-
-- (a) A cap is the largest count allowed. 200 is within it; H4 and H5 are recorded as tested,
-  as in the table below.
-- (b) "At a cap" means a count that reaches it. Work on H4 and H5 should have stopped when
-  `Main.lean` was first written, and H4 and H5 would be recorded `unknown`. After that point
-  `Main.lean` was edited three times (the counts of the tested claims filled in from the first run
-  of the Rust check, and a detail removed from a claim, as Departures lists), each keeping 72
-  lines; under this reading those edits are work after the cap.
+stops the work ("fewer than 200"). The reading taken here is the one less favourable to the
+claims: "at a cap" means a count that reaches it. Work on H4 and H5 stopped, by this reading,
+when `Main.lean` was first written, and H4 and H5 are recorded `unknown`. After that point
+`Main.lean` was edited three times (the counts of the tested claims filled in from the first run
+of the Rust check, and a detail removed from a claim, as Departures lists), each keeping 72
+lines; these edits are work after the cap, and the results they report are shown at the cap,
+not as claims. The same position was taken where earlier experiments of this repository had two
+readings of their stopping rules: the less favourable one. (The other reading, that a cap is the
+largest count allowed and 200 is within it, would have recorded H4 and H5 as tested.)
 
 The pre-registration's rule for ambiguity ("the reading that gives the larger count") is about
-counting lines, not about reading the cap, so it does not settle this. The outcome table uses
-reading (a); under reading (b), H4 and H5 are `unknown`. This choice is left to review and is
-not settled here.
+counting lines, not about reading the cap, so it does not by itself settle this.
+
+The status change was made after the results were seen: the first version of this README
+recorded H4 and H5 as tested under the other reading. Only the status and the wording changed;
+the code, the inputs and the observed counts did not.
 
 **The evidence that `Main.lean` was at 72 lines when first written.** The repository holds only
 the running log above, written during the work. The session record of the work, which is not
@@ -88,9 +92,9 @@ part of the repository, shows `Main.lean` created in one write at 2026-12-06T18:
 | H2 (predicted values) | `mix_smoothstep_predicted` | proven, every prediction confirmed | `F32MixSmoothstep.mix_predicted`, `smoothstep_unit_predicted`, `smoothstep_equal_predicted` (`decide +kernel`) |
 | H3 (lowerings) | `mix_smoothstep_lowerings` | proven | `F32MixSmoothstep.mix_smoothstep_lowerings`, instances of `Evidentc.Ir.F32Program.toRust?_eval`, `toWgsl?_eval`, `toWgsl?_noConstArith`; `mixProgram_checked`, `smoothstepProgram_checked` |
 | H3 (no built-in printed) | part of the scope of `mix_smoothstep_lowerings` | tested, not proven | `#guard` tests in `Programs.lean`, a search in check.sh with a negative control |
-| H4 (Rust) | `mix_smoothstep_rust` | tested | check_mix_smoothstep.rs, rustc 1.97.1, x86_64 Linux, 1331 + 637 inputs |
-| H4 (WGSL) | `mix_smoothstep_wgsl_valid` | tested | naga-cli 30.0.2 |
-| H5 (told apart) | `mix_smoothstep_told_apart` | tested | the same run |
+| H4 (Rust) | `mix_smoothstep_rust` | unknown (at the cap) | observed, not claimed: check_mix_smoothstep.rs, rustc 1.97.1, x86_64 Linux, 1331 + 637 inputs |
+| H4 (WGSL) | `mix_smoothstep_wgsl_valid` | unknown (at the cap) | observed, not claimed: naga-cli 30.0.2 |
+| H5 (told apart) | `mix_smoothstep_told_apart` | unknown (at the cap) | observed, not claimed: the same run |
 | WGSL's built-ins equal the formulas | none | not claimed | not run here |
 
 - **H1.** For every environment and operands that have values, under `Binary32.rne`: a NaN value
@@ -120,7 +124,10 @@ kernel confirmed each one as predicted. No prediction was missed.
 | `smoothstep 0.0 1.0 x` | `x = -0.5`, `+0`, `0.5`, `1.0`, `2.0`, `+∞`, `-∞` | `+0`, `+0`, `0.5`, `1.0`, `1.0`, `1.0`, `+0` | the same |
 | `smoothstep 1.0 1.0 x` | `x = +0`, `1.0`, `2.0` | `+0`, `nan`, `1.0` | the same |
 
-## The Rust check (H4, H5)
+## The Rust check (H4, H5): shown at the cap, not claimed
+
+H4 and H5 are recorded `unknown` by the stopping rule. What follows is what the check showed at
+this revision, after the work reached the cap; it is not counted as either claim.
 
 `check_mix_smoothstep.rs` (written by hand, no crates) calls the printed `mix_of` and
 `smoothstep_of`, compiled from `lake exe generate rust` by `scripts/check-generated.sh rust`, on
