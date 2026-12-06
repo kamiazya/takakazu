@@ -43,8 +43,8 @@ this README's:
   - H5: those and `Main.lean`, 737 + 72 = 809 lines, against 250.
 
   **Every hypothesis, H1 included, is therefore recorded `unknown`**, as written and not
-  weakened; what was shown for them is reported in "Shown after the caps were passed", not as
-  claims. The caps are not raised and the counts are not redone.
+  weakened; what was shown for them is reported in "Shown at this revision, past the caps", not as
+  claims. The caps are not raised and the counts are not redone to come within a cap.
 
   Smaller readings, for information only and not used for any claim: counting each hypothesis
   by the modules its own modules import, with the root module for its own 5 lines only, gives H1
@@ -101,10 +101,10 @@ cap. No Lean process exceeded 4 GiB: every one ran under `ulimit -v` of 4 GiB an
 
 No hypothesis holds under the pre-registration.
 
-## Shown after the caps were passed (not counted as claims)
+## Shown at this revision, past the caps (not counted as claims)
 
-These were written and checked after the caps had been passed (by the count above). They are
-reported because they exist and are checked on every run, not as outcomes of the hypotheses.
+At this revision the caps are passed (by the count above); these are checked on every run.
+They are reported because they exist, not as outcomes of the hypotheses.
 
 - **For H1**: `admits_of_evalF32` and `fnAdmits_of_evalF32` are proven: for every binary32
   interface, the value of the tree (of the function) is admitted by `Admits` (`FnAdmits`).
@@ -134,7 +134,7 @@ Assumption of WGSL; it is parameterized by one `ops`. That every value it gives 
 WGSL is assumed (`wgsl_reassociation_scope`), read from the paraphrase of § 15.7.5 in
 `Evidentc/Target/Wgsl.lean`; the repository holds no verbatim text of § 15.7.5.
 
-## Controls (H4, recorded unknown; theorems proven after the cap)
+## Controls (H4, recorded unknown; theorems proven, past the cap)
 
 The inputs of C1, C2 and C5 were found outside the kernel by `lake exe search` (`Search.lean`,
 on `Evidentc.Binary32`), xorshift32 (13, 17, 5) from the seed `0x2545f491`, inputs in `[1, 2)`,
@@ -152,9 +152,9 @@ at most `2^20` draws, stopping at the first input whose two values differ
 | C7 | `(x * 1.0) * 1.0` is exposed, but on 8 inputs every admitted value is the tree's (`c7`): exposure does not imply two values. Evidence on these inputs only | a normal value, two subnormals, `±∞`, a NaN with a payload, `-0`, the largest finite value |
 | C8 | `let t = a + b; return t + c;` has `fnExposed = false` and `fnExposedInlined = true`; `sqrt((a * b) * c)` is exposed (`c8`) | — |
 
-## Application (H5, recorded unknown; what was observed after the cap)
+## Application (H5, recorded unknown; what is observed, past the cap)
 
-This section reports what was observed **after the cap of H5 was passed; it is not a claim**.
+This section reports what is observed at this revision, **past the cap of H5; it is not a claim**.
 
 The functions examined (`WgslReassociation.examined`): the `Wgsl.F32FnDef`s printed by the
 generators of two-sum (3), posterize-f32 (3), f32-transcendentals (4) and
