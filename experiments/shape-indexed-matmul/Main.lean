@@ -123,9 +123,12 @@ def claims : List Claim := [
   ⟨"shape_check_in_generator", .proven,
     "ShapeIndexedMatmul.kernelOf?_ok_iff, ShapeIndexedMatmul.kernelOf?_eq, ShapeIndexedMatmul.mismatch_refused",
     "ShapeIndexedMatmul.kernelOf? a b, from which `generate wesl-shape` prints, returns a program exactly when the number of columns of a equals the number of rows of b, and that program is ShapeIndexedMatmul.kernel of the three dimensions; for 2×3 · 2×2 it returns the error `shape mismatch: the left matrix has 3 columns and the right one 2 rows`. This is a property of the generator's function, not of the emitted WGSL, whose types carry only the length of the array"⟩,
-  ⟨"lowered_denotes_model", .proven,
-    "ShapeIndexedMatmul.kernelRust_run, ShapeIndexedMatmul.kernelWgsl_run, ShapeIndexedMatmul.shipped_checked, Evidentc.Ir.IndexedProgram.toRust?_run, Evidentc.Ir.IndexedProgram.toWgsl?_run, Evidentc.Ir.IndexedProgram.toWgsl?_noConstArith",
-    s!"whenever the checked lowering of ShapeIndexedMatmul.kernel r k c succeeds, r * k + k * c ≤ {maxWords} and r * k + k * c + r * c < 2^32: the Rust AST of the function, under Evidentc.Rust.IndexedFnDef.run, and the WGSL AST, under Evidentc.Wgsl.IndexedFnDef.run for every outcome of an out-of-bounds access, leave A.flat ++ B.flat ++ (A * B).flat in an array that holds A.flat ++ B.flat and then r * c words; the lowerings succeed for the shipped shapes {shippedText}; no + or * of the WGSL functions is a const-expression. This is about the per-shape functions printed by `generate rust` and `generate wesl`, not about the const-generic Rust type of matrix.rs"⟩,
+  ⟨"lowered_denotes_model_rust", .proven,
+    "ShapeIndexedMatmul.kernelRust_run, ShapeIndexedMatmul.shipped_checked, Evidentc.Ir.IndexedProgram.toRust?_run",
+    s!"whenever the checked lowering of ShapeIndexedMatmul.kernel r k c succeeds, r * k + k * c ≤ {maxWords} and r * k + k * c + r * c < 2^32: the Rust AST of the function, under Evidentc.Rust.IndexedFnDef.run, leaves A.flat ++ B.flat ++ (A * B).flat in an array that holds A.flat ++ B.flat and then r * c words; the lowerings succeed for the shipped shapes {shippedText}. This is about the per-shape functions printed by `generate rust`, not about the const-generic Rust type of matrix.rs"⟩,
+  ⟨"lowered_denotes_model_wesl", .proven,
+    "ShapeIndexedMatmul.kernelWgsl_run, ShapeIndexedMatmul.shipped_checked, Evidentc.Ir.IndexedProgram.toWgsl?_run, Evidentc.Ir.IndexedProgram.toWgsl?_noConstArith",
+    s!"whenever the checked lowering of ShapeIndexedMatmul.kernel r k c succeeds, r * k + k * c ≤ {maxWords} and r * k + k * c + r * c < 2^32: the WGSL AST of the function, under Evidentc.Wgsl.IndexedFnDef.run for every outcome of an out-of-bounds access, leaves A.flat ++ B.flat ++ (A * B).flat in an array that holds A.flat ++ B.flat and then r * c words; the lowerings succeed for the shipped shapes {shippedText}; no + or * of the WGSL functions is a const-expression. This is about the per-shape functions printed by `generate wesl`"⟩,
   ⟨"controls", .proven,
     "ShapeIndexedMatmul.mul_not_comm, ShapeIndexedMatmul.product_wraps, ShapeIndexedMatmul.column_major_differs, ShapeIndexedMatmul.kernel_example, ShapeIndexedMatmul.kernel_wrong_length, ShapeIndexedMatmul.empty_shapes_refused",
     "decided by the kernel on concrete inputs. The product is not commutative: [[1, 2], [3, 4]] * [[0, 1], [1, 0]] = [[2, 1], [4, 3]] and the product in the other order is [[3, 4], [1, 2]]. The entries wrap: [[65536]] * [[65536]] = [[0]] and [[4294967295]] * [[4294967295]] = [[1]]. The words 1, 2, 3, 4 and 5, 6, 7, 8 read row-major have the product 19, 22, 43, 50 and read column-major the product 23, 31, 34, 46. The program of 2×3 · 3×2 on the words 1 to 12 followed by four words 99 leaves the words 1 to 12 followed by 58, 64, 139, 154, and has no result on an array of 15 words. The check of the lowerings refuses the shapes 0×3 · 3×2 and 2×3 · 3×0 and accepts 2×0 · 0×2"⟩,
@@ -210,13 +213,30 @@ def lowerWgsl (shapes : List (Nat × Nat × Nat)) : Except String (List Wgsl.Ind
 def costMember (depth : Nat) (rs : List Rust.IndexedFnDef) (ws : List Wgsl.IndexedFnDef) : String :=
   Cost.manifestMember depth (rs.map Cost.ofRustIndexed) (ws.map Cost.ofWgslIndexed)
 
-def manifest (cost : String) : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "product_laws" | "flat_agrees_with_indexed" | "lean_mismatch_rejected" =>
+    some (.shared, .model)
+  | "kernel_computes_product" | "shape_check_in_generator" | "controls" =>
+    some (.shared, .lowering)
+  | "lowered_denotes_model_rust" => some (.rust, .lowering)
+  | "lowered_denotes_model_wesl" => some (.wesl, .lowering)
+  | "rust_mismatch_rejected" | "rust_shape_arithmetic" => some (.rust, .linking)
+  | "const_generic_proven" | "const_generic_matches_model" | "lowered_rust_matches_model" =>
+    some (.rust, .execution)
+  | "wgsl_shape_generic" | "generator_refuses_mismatch" => some (.wesl, .printing)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest (cost : String) : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "products of matrices indexed by their shape, over the integers modulo 2^32"),
     ("shipped_shapes", Json.str shippedText),
     ("layout", Json.str "one array of r * k + k * c + r * c u32 words: the r×k matrix, the k×c matrix and their product, each in row-major order (entry (i, j) of an m×n matrix is word i * n + j)"),
     ("cost", cost),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def usage : String :=
   "usage: generate (rust | wesl | vectors | manifest | cost | check SPEC) | generate wesl-shape R K K' C"
@@ -248,7 +268,7 @@ def main (args : List String) : IO UInt32 := do
         return 1
       IO.println s!"{r} {k} {c} {words a} {words b} = {words m}"
     pure 0
-  | ["manifest"] => IO.println (manifest (costMember 1 rs ws)); pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept (manifest (costMember 1 rs ws))); pure 0
   | ["cost"] => IO.println (costMember 0 rs ws); pure 0
   | ["check", spec] => runCheck claims spec
   | _ => IO.eprintln usage; pure 2

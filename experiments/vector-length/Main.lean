@@ -95,6 +95,12 @@ example := @Evidentc.Ir.F32Program.toWgsl?_eval
 example := @Evidentc.Ir.F32Program.toWgsl?_noConstArith
 example := @Evidentc.Binary32.natSqrt_spec
 
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the
+WGSL on the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
+def cpuGpuAgreement (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-length.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/length.json (run of 2026-12-05): the emitted WGSL vector_length on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with y * x in place of y * y fails",
+    s!"tolerance 14·u (u = 2^-24) relative to the CPU result, from gpu_tolerance_from_wgsl: on the 16777216 pseudo-random pairs of the domain 2^-62 ≤ |x|, |y| < 2^62 and the 2503 pairs of `generate vectors` in that domain, the GPU result is finite and within it (0 outside); all 16777216 random pairs and all 4361 of the {vectorInputs.length} vector pairs (the pairs outside the domain included) gave equal results on this platform under bit equality up to NaN (scripts/f32_results.rs: the same bits, the sign of zero included, on results that are not NaN, and a NaN for a NaN whatever its bits); 0 random and 50 vector pairs gave a NaN on both sides, 0 of them with different bits, so these results were also bit-identical. Says nothing about other inputs, drivers or GPU hardware"⟩
+
 def claims : List Claim := [
   ⟨"ir_value", .proven, "VectorLength.program_eval, VectorLength.program_checked",
     "the f32 program of the shared IR, sqrt(x * x + y * y) on two f32 parameters, is checked (Evidentc.Ir.F32Program.checked) and its value in the IR's semantics (Evidentc.Ir.F32Program.eval: IEEE 754 binary32 with round-to-nearest-even on bit patterns, Evidentc.Binary32.rne) is Binary32.sqrt (Binary32.add (Binary32.mul x x) (Binary32.mul y y)) on every pair of bit patterns, four roundings; NaN results are the model's single quiet NaN, so nothing is claimed about NaN payloads on a target"⟩,
@@ -126,8 +132,8 @@ def claims : List Claim := [
     s!"the compiled Rust vector_length agrees with the IR program on the {vectorInputs.length} vector pairs under bit equality up to NaN (scripts/f32_results.rs: the same bits, the sign of zero included, on results that are not NaN, and a NaN for a NaN whatever its bits): 50 results were NaN on both sides, 13 of them with different bits, so plain bit equality does not hold on these pairs"⟩,
   ⟨"cpu_within_bound", .tested, "vectors_cpu.rs, run by check.sh: rustc -O on the machine that runs check.sh (in CI, x86_64 Linux)",
     "the compiled Rust vector_length is finite and within (2u + u²) plus 2^-50, relative, of √(x² + y²) evaluated in f64 (whose own relative error is below 2^-51) on 67108864 pseudo-random pairs of the domain of bounded_numeric_error (0 outside); the largest observed relative error was 1.9814·u. Says nothing about other inputs"⟩,
-  ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-length.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/length.json (run of 2026-12-05): the emitted WGSL vector_length on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with y * x in place of y * y fails",
-    s!"tolerance 14·u (u = 2^-24) relative to the CPU result, from gpu_tolerance_from_wgsl: on the 16777216 pseudo-random pairs of the domain 2^-62 ≤ |x|, |y| < 2^62 and the 2503 pairs of `generate vectors` in that domain, the GPU result is finite and within it (0 outside); all 16777216 random pairs and all 4361 of the {vectorInputs.length} vector pairs (the pairs outside the domain included) gave equal results on this platform under bit equality up to NaN (scripts/f32_results.rs: the same bits, the sign of zero included, on results that are not NaN, and a NaN for a NaN whatever its bits); 0 random and 50 vector pairs gave a NaN on both sides, 0 of them with different bits, so these results were also bit-identical. Says nothing about other inputs, drivers or GPU hardware"⟩,
+  cpuGpuAgreement "cpu_gpu_agreement_rust",
+  cpuGpuAgreement "cpu_gpu_agreement_wesl",
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL function computes on other drivers or on GPU hardware are not tested"⟩
 ]
@@ -137,11 +143,24 @@ def claims : List Claim := [
 def costMember (depth : Nat) : String :=
   Cost.manifestMember depth [Cost.ofRustF32 lengthRust] [Cost.ofWgslF32 lengthWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "binary32_sqrt_error" => some (.shared, .model)
+  | "ir_value" | "bounded_numeric_error" => some (.shared, .lowering)
+  | "binary32_sqrt_matches_cpu" | "cpu_within_bound" | "cpu_gpu_agreement_rust" =>
+    some (.rust, .execution)
+  | "wgsl_f32_ast_semantics_scope" | "gpu_tolerance_from_wgsl" | "cpu_gpu_agreement_wesl" =>
+    some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "the Euclidean length sqrt(x * x + y * y) of a 2-D vector of f32 values"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def bits (x : BitVec 32) : String := toString x.toNat
 
@@ -159,7 +178,7 @@ def main (args : List String) : IO UInt32 := do
     for x in sqrtInputs do
       IO.println s!"{bits x} {bits (Binary32.sqrt x)}"
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

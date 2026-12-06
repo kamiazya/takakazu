@@ -1,8 +1,8 @@
 // Runs the WGSL vector_length function emitted by experiments/vector-length as a wgpu compute
 // shader on the Vulkan backend, and compares each result with the emitted Rust vector_length
-// on the CPU (claim cpu_gpu_agreement of vector-length), on two sets of input pairs: the pairs
-// of `generate vectors` (VECTORS_FILE: lines "x y z", decimal bit patterns), and COUNT
-// pseudo-random pairs (SplitMix64) of the domain 2^-62 <= |x|, |y| < 2^62.
+// on the CPU (claims cpu_gpu_agreement_rust and cpu_gpu_agreement_wesl of vector-length), on two
+// sets of input pairs: the pairs of `generate vectors` (VECTORS_FILE: lines "x y z", decimal bit
+// patterns), and COUNT pseudo-random pairs (SplitMix64) of the domain 2^-62 <= |x|, |y| < 2^62.
 //
 // Usage: length WGSL_FILE VECTORS_FILE [COUNT]   (COUNT defaults to 16777216)
 //

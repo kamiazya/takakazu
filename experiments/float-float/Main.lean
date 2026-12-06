@@ -173,11 +173,25 @@ def costMember (depth : Nat) : String :=
     [Cost.ofRustF32 addHiRust, Cost.ofRustF32 addLoRust, Cost.ofRustF32 mulHiRust, Cost.ofRustF32 mulLoRust]
     [Cost.ofWgslF32 addHiWgsl, Cost.ofWgslF32 addLoWgsl, Cost.ofWgslF32 mulHiWgsl, Cost.ofWgslF32 mulLoWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "add_error_bound" | "mul_fma_error_bound" | "mul_dekker_conditional" | "add_controls"
+  | "mul_controls" | "not_binary64" | "dekker_two_prod_proven" => some (.shared, .model)
+  | "cpu_bounds_random" | "cpu_controls_random" | "cpu_throughput_measured" =>
+    some (.rust, .execution)
+  | "gpu_bounds_lavapipe" | "gpu_guard_lavapipe" => some (.wesl, .execution)
+  | _ => none
+
+-- No `#guard Report.allPlaced places claims`: evaluating `claims` in the interpreter recurses
+-- through `randomInputs` deeper than its stack. `manifest` fails on an unplaced id instead,
+-- and check.sh runs it.
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "float-float (double-binary32) arithmetic: a normalized pair of binary32 values denoting hi + lo, its accurate addition and its product (TwoProd with a fused multiply-add in the model, Dekker's TwoProd in the generated code), built from the error-free transformations of experiments/two-sum"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def bits (x : BitVec 32) : String := toString x.toNat
 
@@ -192,7 +206,7 @@ def main (args : List String) : IO UInt32 := do
       let f := mulFma xh xl yh yl
       IO.println s!"{bits xh} {bits xl} {bits yh} {bits yl} {bits a.1} {bits a.2} {bits m.1} {bits m.2} {bits f.1} {bits f.2}"
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

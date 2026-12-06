@@ -85,7 +85,7 @@ echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
 python3 -I ../../scripts/check-axioms.py check --count 53 <<<"$axioms"
 
-require=stability=proven,program_matches_reference=proven,loop_matches_model=proven,indices_in_range=proven,rust_ast_denotes_model=proven,wgsl_ast_denotes_model=proven
+require=stability=proven,program_matches_reference=proven,loop_matches_model=proven,indices_in_range_rust=proven,indices_in_range_wesl=proven,rust_ast_denotes_model=proven,wgsl_ast_denotes_model=proven
 for boundary in held reflecting; do
   dir=out/$boundary
   gen=(lake exe generate --boundary "$boundary" --require "$require")

@@ -139,7 +139,7 @@ Nothing that the plan expected to be rejected by rustc was accepted.
 
 | Status | Claims |
 |---|---|
-| proven | `product_laws`, `flat_agrees_with_indexed`, `kernel_computes_product`, `shape_check_in_generator`, `lowered_denotes_model`, `controls` |
+| proven | `product_laws`, `flat_agrees_with_indexed`, `kernel_computes_product`, `shape_check_in_generator`, `lowered_denotes_model_rust`, `lowered_denotes_model_wesl`, `controls` |
 | tested | `rust_output_parses`, `wesl_output_validates`, `reference_matches_python` (the vectors against Python's `int`), `const_generic_matches_model` and `lowered_rust_matches_model` (the compiled Rust against the vectors), `cpu_mutants`, `rust_mismatch_rejected`, `rust_shape_arithmetic`, `wgsl_shape_generic`, `generator_refuses_mismatch`, `lean_mismatch_rejected` |
 | assumed | `rust_semantics_faithful`, `rust_printer_faithful`, `wgsl_semantics_faithful`, `wgsl_printer_faithful` |
 | unknown | `const_generic_proven`, `gpu_values` |

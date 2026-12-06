@@ -16,7 +16,11 @@ cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
 comparison_measured	with rustc {rustc} on {host}
 comparison_measured	on {comparison.count} pseudo-random input vectors in [-4, 4]
 comparison_measured	({comparison.above} above it, checked exactly), with largest errors {comparison.floor} (fir_floor) and {comparison.nearest} (fir_nearest); fir_f32 on the same inputs had largest error {comparison.f32}
-cpu_gpu_agreement	experiments/gpu-conformance/run-fixed-point.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/fixed-point.json (run of {gpu.date})
-cpu_gpu_agreement	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
-cpu_gpu_agreement	on the {gpu.fixed_point.vectors.inputs} input vectors of `generate vectors` and {gpu.fixed_point.random.inputs} pseudo-random input vectors
-cpu_gpu_agreement	every word was equal to the CPU ({gpu.fixed_point.total.mismatched} mismatched words)
+cpu_gpu_agreement_rust	experiments/gpu-conformance/run-fixed-point.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/fixed-point.json (run of {gpu.date})
+cpu_gpu_agreement_rust	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
+cpu_gpu_agreement_rust	on the {gpu.fixed_point.vectors.inputs} input vectors of `generate vectors` and {gpu.fixed_point.random.inputs} pseudo-random input vectors
+cpu_gpu_agreement_rust	every word was equal to the CPU ({gpu.fixed_point.total.mismatched} mismatched words)
+cpu_gpu_agreement_wesl	experiments/gpu-conformance/run-fixed-point.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/fixed-point.json (run of {gpu.date})
+cpu_gpu_agreement_wesl	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
+cpu_gpu_agreement_wesl	on the {gpu.fixed_point.vectors.inputs} input vectors of `generate vectors` and {gpu.fixed_point.random.inputs} pseudo-random input vectors
+cpu_gpu_agreement_wesl	every word was equal to the CPU ({gpu.fixed_point.total.mismatched} mismatched words)

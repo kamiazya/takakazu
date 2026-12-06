@@ -103,13 +103,13 @@ The manifest (`lake exe generate manifest`) lists each claim with its status and
 | `add_sub_neg_exact`, `mul_small_exact`, `mul_ladder_exact`, `pow_small_exact` | proven |
 | `crt_reconstruction`, `crt_kernels_exact`, `channels_independent`, `negative_controls` | proven |
 | `rust_lowering_exact`, `wgsl_lowering_exact` | proven |
-| `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` | assumed |
+| `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl` | assumed |
 | `rust_output_parses`, `wesl_output_validates`, `cpu_matches_vectors`, `cpu_matches_reference`, `cpu_mutants` | tested (check.sh) |
 | `inverse_exists_for_coprime`, `parallel_speed_unmeasured`, `gpu_values_unknown`, `not_covered` | unknown |
 
 ## Assumptions on the platform
 
-The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implement the emitted subset as those ASTs do (`u32` wrapping sums and products, `%` by a non-zero literal, `^`, `&`, `>>` by a literal, comparisons, `if` and `select`, and a `for` loop of 32 iterations), and that the printers print the ASTs, are assumptions (claims `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful`). The compiled Rust is tested against the vectors of the IR's semantics and against a reference in 64-bit arithmetic; the WGSL is validated by naga and not run.
+The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implement the emitted subset as those ASTs do (`u32` wrapping sums and products, `%` by a non-zero literal, `^`, `&`, `>>` by a literal, comparisons, `if` and `select`, and a `for` loop of 32 iterations), and that the printers print the ASTs, are assumptions (claims `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl`). The compiled Rust is tested against the vectors of the IR's semantics and against a reference in 64-bit arithmetic; the WGSL is validated by naga and not run.
 
 ## Not proven
 

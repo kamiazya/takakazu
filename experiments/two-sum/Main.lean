@@ -199,11 +199,25 @@ def costMember (depth : Nat) : String :=
     [Cost.ofRustF32 fastRust, Cost.ofRustF32 twoRust, Cost.ofRustF32 dekkerRust]
     [Cost.ofWgslF32 fastWgsl, Cost.ofWgslF32 twoWgsl, Cost.ofWgslF32 dekkerWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "two_sum_controls" | "two_prod_fma_exact" | "two_prod_fma_controls"
+  | "dekker_two_prod_controls" => some (.shared, .model)
+  | "fast_two_sum_exact" | "two_sum_exact" | "dekker_two_prod_exact" => some (.shared, .lowering)
+  | "cpu_relation_random" | "dekker_two_prod_tested" => some (.rust, .execution)
+  | "gpu_sum_relation_lavapipe" | "gpu_dekker_lavapipe" => some (.wesl, .execution)
+  | _ => none
+
+-- No `#guard Report.allPlaced places claims`: evaluating `claims` in the interpreter recurses
+-- through `randomPairs` deeper than its stack. `manifest` fails on an unplaced id instead,
+-- and check.sh runs it.
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "error-free transformations of binary32 sums (FastTwoSum, TwoSum) and products (TwoProd with a fused multiply-add, and Dekker's with Veltkamp's splitting)"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def bits (x : BitVec 32) : String := toString x.toNat
 
@@ -219,7 +233,7 @@ def main (args : List String) : IO UInt32 := do
         | none => "none"
       IO.println s!"{bits a} {bits b} {bits (add a b)} {ev fastProgram} {ev twoProgram} {bits (mul a b)} {bits (twoProdErr a b)} {ev dekkerProgram}"
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

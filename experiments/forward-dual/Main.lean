@@ -121,8 +121,10 @@ def claims : List Claim := [
     "derivative in binary32, numerical error: how far NAME_tangent(x, dx) is from dx times the exact derivative. The tangent has its own rounding errors, which a bound on the value's error does not bound (tangent_binary32_nearest and value_binary32_nearest each fail where the other holds); no bound is proven"⟩,
   ⟨"rust_semantics_faithful", .assumed, "Rust reference (f32 is IEEE 754 binary32; rustc neither reassociates nor contracts f32 operations without fast-math flags, not proven here)",
     "Evidentc.Rust.F32FnDef.evalF32 over Evidentc.Binary32.rne agrees with rustc on the emitted subset: f32 parameters, decimal literals, and +, -, * and / as binary32 operations with round to nearest, ties to even, evaluated as written. The bits of a NaN result are not covered"⟩,
-  ⟨"printers_faithful", .assumed, "none: the printers of the Rust and WGSL ASTs are not proven to print text that parses back to the same AST",
-    "the printed functions are the ASTs that the proofs are about; check.sh only checks that rustc and naga accept the printed files, and vectors_cpu.rs tests the compiled Rust"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: the printer of the Rust AST is not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc accepts the printed file, and vectors_cpu.rs tests the compiled Rust"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: the printer of the WGSL AST is not proven to print text that parses back to the same AST",
+    "the printed WGSL functions are the ASTs that the proofs are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`",
     "the emitted Rust file parses and type-checks without warnings on the rustc used"⟩,
   ⟨"wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate wesl`",
@@ -157,12 +159,24 @@ def costMember (depth : Nat) : String :=
     (programs.map fun (n, p) => Cost.ofRustF32 (p.toRust n))
     (programs.map fun (n, p) => Cost.ofWgslF32 (p.toWgsl n))
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "value_exact" | "derivative_exact" | "kink_no_derivative" | "pole_excluded" =>
+    some (.shared, .model)
+  | "programs_are_dual_evaluation" | "value_binary32_nearest" | "tangent_binary32_nearest"
+  | "pole_binary32" | "value_binary32_error" | "tangent_binary32_error" => some (.shared, .lowering)
+  | "wgsl_values" => some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "forward-mode differentiation with dual numbers (a value and a tangent) for expressions in one variable with natural-number constants, +, -, * and /; two examples, each emitted as an f32 value function and an f32 tangent function"),
     ("guarantees", guarantees 1),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def run (p : F32Program) (args : List (BitVec 32)) : Option (BitVec 32) := p.eval (args.map .inr)
 
@@ -182,7 +196,7 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"{bad} inputs where a program has no value"
       pure 1
     else pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

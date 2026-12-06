@@ -4,3 +4,7 @@ import F32Transcendentals.LogKernel
 -- sin and cos: the programs and their lowerings, and the mutants of the negative controls.
 import F32Transcendentals.SinCos
 import F32Transcendentals.SinCosMutant
+-- The shading kernel sin(ln x): the program, its lowerings, and the mutants of the negative
+-- controls.
+import F32Transcendentals.Rings
+import F32Transcendentals.RingsMutant
