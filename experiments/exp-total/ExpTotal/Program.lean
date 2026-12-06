@@ -73,6 +73,7 @@ def rename (f : String → String) : FExpr → FExpr
   | .floor a => .floor (rename f a)
   | .ofBits w => .ofBits (renameWord f w)
   | .selectLt a b t f' => .selectLt (rename f a) (rename f b) (rename f t) (rename f f')
+  | .neg a => .neg (rename f a)
 
 /-- `Exp.program`'s parameter `x` becomes `a`, each declaration `n` becomes `e_n`. -/
 def spliceName (n : String) : String := if n = "x" then "a" else "e_" ++ n
