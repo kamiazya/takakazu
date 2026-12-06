@@ -36,7 +36,8 @@
 # crate on lavapipe (`gpu_values`, and `gpu_values_other_platforms`, unknown); the GPU test
 # is a further support of `gpu_matches_lean`, and, for image/tile_pattern, of
 # `cpu_gpu_agreement` (tile_pattern_word), and replaces `masked_gpu_values`
-# (tile_pattern_masked_word, not run per model) and `gpu_values_other_platforms`; the check
+# (tile_pattern_masked_word, not run per model), `pixel_gpu_values` (tile_pattern_masked_pixel,
+# not run per model) and `gpu_values_other_platforms`; the check
 # of the printers on the kernels
 # (printer-check, and for WGSL the WGSL grammar check, in check.sh) is a further support of
 # `rust_printer_faithful` and `wgsl_printer_faithful`; the claims `rust_tests_detect_mutants`
@@ -64,7 +65,8 @@
 #     random/bounded_u32: `lake exe generate vectors` of experiments/bounded-u32
 #     image/tile_pattern: `lake exe generate vectors` of experiments/tile-pattern, and
 #       vectors_masked.txt, `lake exe generate vectors-masked` of the same, the vectors of
-#       tile_pattern_masked_word, whose arguments have another shape
+#       tile_pattern_masked_word, and vectors_pixel.txt, `lake exe generate vectors-pixel` of
+#       the same, the vectors of tile_pattern_masked_pixel, whose arguments have other shapes
 #     checksum/crc16_ccitt_false: `lake exe generate vectors` of experiments/crc16
 #   src/<domain>/<model>/link_entry.wesl `lake exe generate entry <domain>/<model>` of this
 #                                        experiment
@@ -260,6 +262,7 @@ RS
 (cd "$here/../bounded-u32" && lake exe generate vectors) > "$c/src/random/bounded_u32/vectors.txt"
 (cd "$here/../tile-pattern" && lake exe generate vectors) > "$c/src/image/tile_pattern/vectors.txt"
 (cd "$here/../tile-pattern" && lake exe generate vectors-masked) > "$c/src/image/tile_pattern/vectors_masked.txt"
+(cd "$here/../tile-pattern" && lake exe generate vectors-pixel) > "$c/src/image/tile_pattern/vectors_pixel.txt"
 (cd "$here/../crc16" && lake exe generate vectors) > "$c/src/checksum/crc16_ccitt_false/vectors.txt"
 for m in random/xorshift32 random/chip_word random/xoshiro128_output random/xoshiro128_state \
   random/bounded_u32 image/tile_pattern checksum/crc16_ccitt_false; do
@@ -280,7 +283,8 @@ manifest random/chip_word "$tmp/chip_word/manifest.json"
 manifest random/xoshiro128_output "$tmp/xoshiro128_output/manifest.json"
 manifest random/xoshiro128_state "$tmp/xoshiro128_state/manifest.json"
 manifest random/bounded_u32 "$tmp/bounded_u32/manifest.json"
-manifest image/tile_pattern "$tmp/tile_pattern/manifest.json" "$c/src/image/tile_pattern/vectors_masked.txt"
+manifest image/tile_pattern "$tmp/tile_pattern/manifest.json" "$c/src/image/tile_pattern/vectors_masked.txt" \
+  "$c/src/image/tile_pattern/vectors_pixel.txt"
 manifest checksum/crc16_ccitt_false "$tmp/crc16/manifest.json"
 (cd "$here" && lake exe generate report "$c/manifests") > "$tmp/ASSURANCE.md"
 
@@ -318,8 +322,12 @@ model_tests image/tile_pattern image 10 9 \
 //! TilePattern.reference, evaluated by compiled Lean. `vectors_masked.txt` is `lake exe
 //! generate vectors-masked` of the same: one line `g0 g1 w channels mask width scale amp word
 //! result` per input, where result is the value of TilePattern.programMasked, which the
-//! generator requires to equal TilePattern.referenceMasked.' \
-  tile_pattern_word:8:8 tile_pattern_masked_word:9:9:1:Value:vectors_masked.txt:10
+//! generator requires to equal TilePattern.referenceMasked. `vectors_pixel.txt` is `lake exe
+//! generate vectors-pixel` of the same: one line `g0 g1 x y mask scale amp pixel result` per
+//! input, where result is the value of TilePattern.programPixel, which the generator requires
+//! to equal TilePattern.referencePixel.' \
+  tile_pattern_word:8:8 tile_pattern_masked_word:9:9:1:Value:vectors_masked.txt:10 \
+  tile_pattern_masked_pixel:8:8:1:Value:vectors_pixel.txt:9
 model_tests checksum/crc16_ccitt_false checksum 10 3 \
   '`lake exe generate vectors` of experiments/crc16: one
 //! line `magic id crc` (decimal) per input, from Crc16.crcMagicId evaluated by compiled

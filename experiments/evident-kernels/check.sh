@@ -50,8 +50,8 @@
 # * the vector and oracle tests of the per-model experiments, run against the crate: the
 #   xorshift32 reference sequences (seeds 1, 42, 3735928559), the xorshift32 oracle, the
 #   host helper (and its rejection of &[u32]), and the chip-word, xoshiro128 output,
-#   xoshiro128 state update, bounded u32, tile pattern (both functions, with the native
-#   implementations of experiments/tile-pattern) and CRC-16 vectors.
+#   xoshiro128 state update, bounded u32, tile pattern (the three functions, with the native
+#   implementations and the host loop of experiments/tile-pattern) and CRC-16 vectors.
 # * tested claims: the committed manifests of the crate state what these checks observe (tool
 #   versions, counts; out/tested-claims.json) and the committed record of
 #   experiments/gpu-conformance/run.sh (records/lavapipe.json), by scripts/tested-claims.py
@@ -308,7 +308,7 @@ rm -rf "$p"
 mkdir -p "$p"
 lake exe generate asts > "$p/asts.txt"
 modules=$(lake exe generate modules)
-[ "$(wc -l < "$p/asts.txt")" -eq 22 ] || { echo "expected 22 kernel ASTs (11 Rust, 11 WGSL)" >&2; exit 1; }
+[ "$(wc -l < "$p/asts.txt")" -eq 24 ] || { echo "expected 24 kernel ASTs (12 Rust, 12 WGSL)" >&2; exit 1; }
 RUSTFLAGS=-Dwarnings cargo build --locked --manifest-path printer-check/Cargo.toml --target-dir "$target"
 printer_check="$target/debug/evident-kernels-printer-check"
 "$printer_check" "$p/asts.txt" "$crate/src" "$crate/src/shaders"
@@ -407,10 +407,11 @@ bounded() { # STATUS LANG: the function with %, select or if, and comparisons
 chip() { # STATUS LANG: the two functions with a loop
   printf '%s\n' "$1 $2 random/chip_word xorshift32_chip_word" "$1 $2 random/chip_word xorshift32_state32"
 }
-tile() { # STATUS LANG: the two functions of the tile pattern, which have every construct above
-  printf '%s\n' "$1 $2 image/tile_pattern tile_pattern_masked_word" "$1 $2 image/tile_pattern tile_pattern_word"
+tile() { # STATUS LANG: the three functions of the tile pattern, which have every construct above
+  printf '%s\n' "$1 $2 image/tile_pattern tile_pattern_masked_pixel" "$1 $2 image/tile_pattern tile_pattern_masked_word" \
+    "$1 $2 image/tile_pattern tile_pattern_word"
 }
-all11() { # STATUS LANG
+all12() { # STATUS LANG
   { all8 "$1" "$2"; bounded "$1" "$2"; tile "$1" "$2"; } | sort
 }
 # The state update has a shift in both languages; without parentheses its method call
@@ -423,7 +424,7 @@ all11() { # STATUS LANG
 # 1 and 0 an i32, which the array<u32, 2> constructor rejects. The loops of random/chip_word
 # have no parentheses in Rust (`for _k in 0..32u32`); in WGSL, `for (...)` without parentheses
 # no longer parses, and the condition `_k < 32u` with == in place of < gives another tree.
-# The two functions of image/tile_pattern have shifts, comparisons, if expressions (Rust) and
+# The three functions of image/tile_pattern have shifts, comparisons, if expressions (Rust) and
 # select calls (WGSL), wrapping_add and wrapping_mul (Rust) and + and * (WGSL, outside the
 # loop increment), method calls (Rust) and a loop; so each change reaches both: without
 # parentheses their method calls, if expressions and select calls no longer parse, and without
@@ -441,7 +442,7 @@ printer_teeth wgsl swap-shifts "$swap" "$({ all8 MISMATCH wgsl; tile MISMATCH wg
   "$({ all8 MISMATCH wgsl; tile MISMATCH wgsl; } | sort)"
 printer_teeth wgsl drop-parens "$parens" \
   "$({ echo "MISMATCH wgsl checksum/crc16_ccitt_false crc16_ccitt_false_magic_id"; chip ERROR wgsl; xoshiro ERROR wgsl; state ERROR wgsl; bounded ERROR wgsl; tile ERROR wgsl; } | sort)" \
-  "$(all11 ERROR wgsl)"
+  "$(all12 ERROR wgsl)"
 printer_teeth wgsl swap-arith '/^    /{s/++/\x02/g;s/+/\x01/g;s/\*/+/g;s/\x01/*/g;s/\x02/++/g}' \
   "$({ xoshiro MISMATCH wgsl; state ERROR wgsl; bounded MISMATCH wgsl; tile MISMATCH wgsl; } | sort)" \
   "$({ xoshiro MISMATCH wgsl; state ERROR wgsl; bounded MISMATCH wgsl; tile MISMATCH wgsl; } | sort)"
@@ -452,7 +453,7 @@ printer_teeth wgsl swap-compare '/^    /{s/ < /\x01/g;s/ == / < /g;s/\x01/ == /g
   "$({ chip MISMATCH wgsl; bounded MISMATCH wgsl; tile MISMATCH wgsl; } | sort)"
 # A `var` initialized with an unsuffixed literal is an i32, which naga then rejects.
 printer_teeth wgsl drop-suffix '/^    /s/\([0-9]\)u\b/\1/g' \
-  "$({ all4 ERROR wgsl | grep -v xorshift32_step; bounded ERROR wgsl; tile ERROR wgsl; } | sort)" "$(all11 MISMATCH wgsl)"
+  "$({ all4 ERROR wgsl | grep -v xorshift32_step; bounded ERROR wgsl; tile ERROR wgsl; } | sort)" "$(all12 MISMATCH wgsl)"
 # Three more broken printers, for the tokens of BinOp that only random/bounded_u32 and
 # image/tile_pattern use: & and | swapped (only image/tile_pattern has them); + and - swapped in
 # WGSL, and the methods wrapping_add and wrapping_sub in Rust (random/xoshiro128_output has an
@@ -608,6 +609,7 @@ shim xoshiro128_state random::xoshiro128_state
 shim bounded_u32 random::bounded_u32
 shim tile_pattern image::tile_pattern
 shim tile_pattern_masked image::tile_pattern
+shim tile_pattern_pixel image::tile_pattern
 shim crc16 checksum::crc16_ccitt_false
 link=(-L dependency="$deps" -L dependency="$t")
 # Programs that include out/<file>.rs by #[path]: copied next to an out/ directory whose
@@ -679,9 +681,11 @@ rustc --edition=2021 -Dwarnings -O ../bounded-u32/vectors_cpu.rs --extern bounde
 current="tile pattern vectors"
 (cd ../tile-pattern && lake exe generate vectors) > "$t/tile_vectors.txt"
 (cd ../tile-pattern && lake exe generate vectors-masked) > "$t/tile_vectors_masked.txt"
+(cd ../tile-pattern && lake exe generate vectors-pixel) > "$t/tile_vectors_pixel.txt"
 rustc --edition=2021 -Dwarnings -O ../tile-pattern/vectors_cpu.rs --extern tile_pattern="$t/libtile_pattern.rlib" \
-  --extern tile_pattern_masked="$t/libtile_pattern_masked.rlib" "${link[@]}" -o "$t/tile_vectors_cpu"
-"$t/tile_vectors_cpu" "$t/tile_vectors.txt" "$t/tile_vectors_masked.txt"
+  --extern tile_pattern_masked="$t/libtile_pattern_masked.rlib" \
+  --extern tile_pattern_pixel="$t/libtile_pattern_pixel.rlib" "${link[@]}" -o "$t/tile_vectors_cpu"
+"$t/tile_vectors_cpu" "$t/tile_vectors.txt" "$t/tile_vectors_masked.txt" "$t/tile_vectors_pixel.txt"
 
 current="CRC-16 vectors"
 (cd ../crc16 && lake exe generate vectors) > "$t/crc_vectors.txt"
