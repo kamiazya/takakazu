@@ -975,6 +975,17 @@
     "model-kernel"
    ],
    "scope": "a checker of breadth-first-search certificates (distance labels, parents and a SHA-256 binding digest) for single-source reachability and unweighted shortest paths in finite directed graphs, proven sound against walks defined independently of it, with unproven Lean and Rust searches that produce certificates and a hand-written Rust checker tested against the Lean checker on vectors; no generated code, Lean v4.19.0"
+  },
+  {
+   "unit": "derived-reuse/package",
+   "experiment": "derived-reuse",
+   "manifests": [
+    "out/default/manifest.json"
+   ],
+   "destinations": [
+    "retain"
+   ],
+   "scope": "a cache of derived values (the per-pixel tile pattern of experiments/tile-pattern, per profile exact or preview) attached to a stateful component of the shape of experiments/stateful-lifecycle, with validity over the dependencies of a value, their stamps from one counter of the component, the profile and the instance: observational transparency, safe eviction separate from semantic state, stale entries never served and publication only from completed computations, proven for every sequence of operations, and a differential test of a Rust host on the CPU with ten variants; no GPU buffer, Lean v4.19.0"
   }
  ]
 }
