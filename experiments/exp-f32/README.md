@@ -32,11 +32,12 @@ fn exp_f32(x: f32) -> f32 {
 ## Files
 
 - `ExpF32/Kernel.lean` (Lean core and evidentc only): the Rust and WGSL ASTs from the checked lowerings, each proven to return `Evidentc.Ir.Exp.value ops x`, the program's value, over every binary32 interface (`expRust_evalF32`, `expWgsl_evalF32`), with no const-expression in the WGSL (`expWgsl_noConstArith`). The program itself, its check (`Evidentc.Ir.Exp.program_checked`) and its value (`Evidentc.Ir.Exp.program_evalWith`, `Evidentc.Ir.Exp.program_eval`) are in the shared library.
-- `ExpF32.lean`: imports the kernel and the error bounds `Binary32Real.Exp` (mathlib, through [`experiments/binary32-real`](../binary32-real/)) `ExpF32.LogBound` and `ExpF32.SinCosBound`, so that `lake build` checks them.
+- `ExpF32.lean`: imports the kernel and the error bounds `Binary32Real.Exp` (mathlib, through [`experiments/binary32-real`](../binary32-real/)) `ExpF32.LogBound`, `ExpF32.SinCosBound` and `ExpF32.RingsBound`, so that `lake build` checks them.
 - `Main.lean`: the generator (`rust`, `wesl`, `vectors`, `convert-vectors`, `manifest`, `cost`, `check SPEC`). It imports `ExpF32.Kernel` only, so it does not link mathlib.
 - `ExpF32/LogBound.lean` (mathlib): the error bound of the natural logarithm, whose program is in [`experiments/f32-transcendentals`](../f32-transcendentals/); see [The error bound of `log`](#the-error-bound-of-log).
 - `ExpF32/SinCosBound.lean` (mathlib): the error bounds of `sin` and `cos`, whose programs are in [`experiments/f32-transcendentals`](../f32-transcendentals/); see [The error bounds of `sin` and `cos`](#the-error-bounds-of-sin-and-cos).
-- `Axioms.lean`: prints the axioms of the theorems, the error bounds of `exp`, `log`, `sin` and `cos` included.
+- `ExpF32/RingsBound.lean` (mathlib): the error bound of the shading kernel `sin(ln x)`, whose program is in [`experiments/f32-transcendentals`](../f32-transcendentals/); see [The error bound of the shading kernel](#the-error-bound-of-the-shading-kernel-sinln-x).
+- `Axioms.lean`: prints the axioms of the theorems, the error bounds of `exp`, `log`, `sin`, `cos` and `sin(ln x)` included.
 - `check_vectors.py`: an independent implementation in Python, with exact rational arithmetic, of the program (every `+`, `-`, `*` and literal rounded to nearest, ties to even; truncation, conversion and bit cast on bit patterns), against the Lean vectors; and `e^x` computed with the `decimal` module at 60 digits, against the proven bound.
 - `vectors_cpu.rs`: the compiled Rust against the Lean vectors, Rust's `f32::trunc` and `as u32` against the Lean model's `Binary32.trunc` and `Binary32.toU32` (the `f32` results under bit equality up to NaN, `scripts/f32_results.rs`: the same bits on results that are not NaN, and a NaN for a NaN; no result of the vectors is a NaN, so they have the model's bits, while 29 of the 30 NaN results of `f32::trunc` have other bits than the model's NaN), and the compiled Rust against the proven bound on every `f32` value with `|x| ≤ 87`, with `f64::exp` as the reference.
 - `cost.json`: the static cost of the emitted function (`lake exe generate cost`): 8 `f32.add`, 3 `f32.sub`, 11 `f32.mul`, one `f32.trunc`, one `f32_to_u32`, one `u32.shl` and one `u32_bits_to_f32` in each language.
@@ -89,6 +90,12 @@ The programs `F32Transcendentals.SinCos.sinProgram` and `cosProgram`, their lowe
 - `ExpF32.SinCosBound.sin_f32_error`, `ExpF32.SinCosBound.cos_f32_error`: for every finite `x` with `|x| ≤ π`, each program returns, in the IR's semantics (`Binary32.rne`), a finite `z` with `|z − sin x| ≤ 4.2·u·|sin x|`, respectively `|z − cos x| ≤ 4.2·u·|cos x|`, `u = 2^-24`, against mathlib's `Real.sin` and `Real.cos`.
 
 `lake build` checks them and `check.sh` prints their axioms and those of the lemmas they rest on (`Axioms.lean`). The work was done in this experiment and split afterwards; the outputs of `exp` are those of `main`.
+
+## The error bound of the shading kernel `sin(ln x)`
+
+The kernel `F32Transcendentals.Rings.program` (`rings_f32(x) = sin(ln x)`, the program of `log` followed by that of `sin`), its lowerings, mutants, generator, tests and pre-registration are in [`experiments/f32-transcendentals`](../f32-transcendentals/). Its bound composes the two bounds above, in `ExpF32/RingsBound.lean`:
+
+- `ExpF32.RingsBound.rings_f32_error`: for every finite `x` with `1/16 ≤ x ≤ 16`, the kernel returns a finite `z` with `|z − sin(ln x)| ≤ 4.2·u + 5.5·u·|ln x|`, against mathlib's `Real.sin` and `Real.log`; `ExpF32.RingsBound.rings_f32_error_20u`: so `|z − sin(ln x)| ≤ 20·u` on that range. On the range `|ln x| ≤ 2.7726` (`abs_log_le`), so the computed logarithm lies in `[-π, π]`, the domain of `sin_f32_error`, and `|sin a − sin b| ≤ |a − b|` (`ExpF32.SinCosBound.sin_lip`) carries the error of `log` through `sin`. The bound is absolute; no relative bound is proven.
 
 ## Reproduce
 

@@ -934,6 +934,25 @@
     "evidentc-core"
    ],
    "scope": "sin x and cos x on f32 as programs of the shared IR from +, -, *, trunc, decimal literals and selectLt only (a Cody-Waite reduction by π/2, Taylor polynomials in r², the quadrant chosen by comparisons), checked, with their values and their Rust and WGSL lowerings proven over every binary32 interface; Lean core and evidentc only (their error bounds for |x| ≤ π, ExpF32.SinCosBound.sin_f32_error and cos_f32_error, need mathlib and are in experiments/exp-f32, which requires this package), Lean v4.19.0"
+  },
+  {
+   "unit": "f32-transcendentals/rings",
+   "experiment": "f32-transcendentals",
+   "modules": [
+    "F32Transcendentals.Rings"
+   ],
+   "theorems": [
+    "F32Transcendentals.Rings.program_checked",
+    "F32Transcendentals.Rings.program_evalWith",
+    "F32Transcendentals.Rings.program_eval",
+    "F32Transcendentals.Rings.ringsRust_evalF32",
+    "F32Transcendentals.Rings.ringsWgsl_evalF32",
+    "F32Transcendentals.Rings.ringsWgsl_noConstArith"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "The shading kernel sin(ln x) on f32 (bands equally spaced in ln x) as one program of the shared IR built from the programs of ln x and sin x, checked, with its value (sin_f32 of log_f32) and its Rust and WGSL lowerings proven over every binary32 interface, and measured on every f32 value with 1/16 <= x <= 16 against f64 and, on its vectors, against sin(ln x) to 70 digits; Lean core and evidentc only (its absolute error bound on that range, ExpF32.RingsBound.rings_f32_error, composed from the bounds of log and sin, needs mathlib and is in experiments/exp-f32, which requires this package), Lean v4.19.0"
   }
  ]
 }
