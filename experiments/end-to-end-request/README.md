@@ -27,7 +27,9 @@ compile request    = CompiledArtifact (program, program after the pass, target A
   pass's diagnostic and the adapter's own issues of the program).
 
 What an open adapter provides is exact: its obligation `OpenAdapter.sound` is equality of
-values, so its guarantee is the contract `exactBits`. The order `implies` on contracts is proven
+values, so its guarantee is the contract `exactBits`. `OpenAdapter.offers` is not consulted:
+`adapterGuarantee` follows from `sound`, which every open adapter keeps, and `rustOpenAdapter`
+and `wgslOpenAdapter` offer `exact` (`openAdapters_offer`). The order `implies` on contracts is proven
 sound for `Contract.accepts` (`implies_sound`): exact bits imply exact bits and equality up to
 NaN, and nothing else; a tolerance in ulps rejects NaN words that exact bits accept, and a
 declared failure is a different observation. The half of `compile_sound` about the contract is
@@ -94,10 +96,10 @@ theorem `ModelFrontendModels.byteEq_spec`, not counted.
 
 ## Limits
 
-- `OpenAdapter` has no field for the guarantee an adapter provides: its obligation `sound` is
-  equality, so every target here provides `exact-bits` (`adapterGuarantee`), and an adapter that
-  provides less (equality up to NaN, a tolerance) cannot be stated without changing
-  `target-capabilities`.
+- `OpenAdapter` has a field `offers` for the relation an adapter offers, which the request does
+  not consult: the obligation `sound` of every open adapter is equality, so every target here
+  provides `exact-bits` (`adapterGuarantee`), and an adapter whose results only satisfy less
+  (equality up to NaN, a tolerance) cannot be stated without changing `target-capabilities`.
 - Resolved: the names of the contracts, outcomes and verdicts were defined in `Main.lean` of
   `conformance-harness`, an executable root that cannot be imported, and were repeated here.
   They moved into its library (`Contract.name`, `Outcome.name`, `Verdict.name`, in the commit

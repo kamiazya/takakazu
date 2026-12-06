@@ -22,8 +22,10 @@ whose soundness is `OpenAdapter.sound`, and the route followed by the adapter is
 `Pass.comp` of the two (`Target.chain`); the bridge is its one proof obligation.
 
 What an open adapter provides is exact: `OpenAdapter.sound` is equality of values, so its
-guarantee is `exactBits` (`adapterGuarantee`). A request is accepted for a required contract
-only when `implies adapterGuarantee` holds of it, an order on contracts proven against
+guarantee is `exactBits` (`adapterGuarantee`). `OpenAdapter.offers` is not consulted:
+`adapterGuarantee` follows from `sound`, which every open adapter keeps, and `rustOpenAdapter`
+and `wgslOpenAdapter` offer `exact` (`openAdapters_offer`). A request is accepted for a required
+contract only when `implies adapterGuarantee` holds of it, an order on contracts proven against
 `Contract.accepts` (`implies_sound`): exact bits imply exact bits and equality up to NaN; a
 tolerance in ulps is not implied, since it rejects NaN words that exact bits accept; a declared
 failure is implied by nothing but itself.
