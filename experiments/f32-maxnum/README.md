@@ -44,22 +44,30 @@ theorems of H1. `Lower.lean` holds only the theorems of H2 and the two lemmas on
 they use. `Controls.lean` holds C1–C5 and the two definitions only they use (`ev` and C4's
 mutant). `Main.lean` (H4 and H5) defines the two programs, which H4 uses first, and imports
 `Defs.lean` for `maxNum` and `minNum` only. The placement rule is followed, so the whole-file
-reading does not apply. Whether a hypothesis counts only its own modules or every module it uses anything from is
-ambiguous, and section 10 settles that: "Where the counting is ambiguous, the reading that gives
-the larger count is used." So a hypothesis counts every module it uses: H2 (`Lower.lean`) and H3
-(`Controls.lean`) import `Defs.lean`, and count 85 + 87 = 172 lines against 100 and
-90 + 87 = 177 against 120; H4 and H5 (`Main.lean`) import it too, and count 96 + 87 = 183
-against 150. H1 (`Defs.lean`, with `Spec.lean` and the root module, 112) stays within its cap of
-200. **H2, H3, H4 and H5 are therefore recorded `unknown`**, as written and not weakened; what was
-shown for them is reported in "Shown after the caps were passed", not as claims. The caps are not
-raised and the counts are not redone.
+reading does not apply.
 
-The root module `F32Maxnum.lean` imports `Lower.lean` and `Controls.lean`, but its imports are
-not followed. Section 10 counts the root module toward every hypothesis by rule, for its own 4
-lines, not as a module that a hypothesis uses. No module of any hypothesis imports it: only
-`Axioms.lean`, which is not counted, does. So its imports are not in the closure of any
-hypothesis. Were a module of a hypothesis to import the root module, the larger count would
-apply, and every hypothesis would count all 308 lines.
+Which modules a hypothesis counts is ambiguous, and section 10 settles an ambiguity: "Where the
+counting is ambiguous, the reading that gives the larger count is used." So a hypothesis counts
+every module of the experiment that its modules import, directly or through another module, and
+that includes the imports of the root module: section 10 counts the root module toward every
+hypothesis, and the root module `F32Maxnum.lean` imports `Spec.lean`, `Defs.lean`, `Lower.lean`
+and `Controls.lean`. Counted so:
+
+- H1, H2 and H3: the root module and every module it imports, 4 + 21 + 87 + 60 + 65 = 237 lines,
+  against caps of 200, 100 and 120;
+- H4 and H5: those and `Main.lean`, 237 + 71 = 308 lines, against 150.
+
+**Every hypothesis, H1 included, is therefore recorded `unknown`**, as written and not weakened;
+what was shown for them is reported in "Shown after the caps were passed", not as claims. The
+caps are not raised and the counts are not redone.
+
+Smaller readings, for information only and not used for any claim: counting each hypothesis by
+the modules its own modules import, with the root module for its own 4 lines only, gives H1 112
+(within 200), H2 172, H3 177, H4 and H5 183 (each past its cap); counting each by its own modules
+only gives the rows of the log below. Two reviews of this pull request read the root module
+differently (by its own lines only, or with its imports); since the reading is ambiguous, the
+larger count is used. If the maintainers later settle the reading, the record can be revised
+accordingly.
 
 Running log (each row appended when the module was first written, before the next module was
 started; counts by `wc -l`; times are UTC):
@@ -85,18 +93,22 @@ ran under `ulimit -v` of 4 GiB and none failed (peak resident set sizes in `reco
 
 | Hypothesis | Outcome |
 |---|---|
-| H1 bits | proven: `maxnum_bits`, `minnum_bits` (`F32Maxnum/Defs.lean`), on every pair of bit patterns under `rne` |
-| H2 lowerings | **unknown** by the stopping rule (cap of 100 lines passed: 172, counting the modules it uses) |
-| H3 controls | **unknown** by the stopping rule (cap of 120 lines passed: 177) |
-| H4 Rust and WGSL | **unknown** by the stopping rule (cap of 150 lines passed: 183) |
-| H5 the built-in differs | **unknown** by the stopping rule (cap of 150 lines passed: 183) |
+| H1 bits | **unknown** by the stopping rule (cap of 200 lines passed: 237, counting the modules imported, the root module's included) |
+| H2 lowerings | **unknown** by the stopping rule (cap of 100 lines passed: 237) |
+| H3 controls | **unknown** by the stopping rule (cap of 120 lines passed: 237) |
+| H4 Rust and WGSL | **unknown** by the stopping rule (cap of 150 lines passed: 308) |
+| H5 the built-in differs | **unknown** by the stopping rule (cap of 150 lines passed: 308) |
+
+No hypothesis holds under the pre-registration.
 
 ## Shown after the caps were passed (not counted as claims)
 
-These were written and checked after the caps of H2–H5 had been passed (by the count above).
-They are reported because they exist and are checked on every run, not as outcomes of the
-hypotheses.
+These were written and checked after the caps had been passed (by the count above). They are
+reported because they exist and are checked on every run, not as outcomes of the hypotheses.
 
+- **For H1**: `maxnum_bits` and `minnum_bits` are proven: under `rne`, on every pair of bit
+  patterns, NaNs and both zeros included, the value of `maxNum a b` (`minNum a b`) is that of
+  `maxNumSpec` (`minNumSpec`).
 - **For H2**: `maxNum_toRust`, `minNum_toRust`, `maxNum_toWgsl`, `minNum_toWgsl` are proven,
   instances of `Ir.FExpr.toRust_evalF32` and `Ir.FExpr.toWgsl_evalF32` with no new lowering code,
   under the premise that the expression is checked; `maxNum_checked` and `minNum_checked` give a
@@ -108,16 +120,16 @@ hypotheses.
   different sign, in one recorded build (rustc 1.97.1, x86_64-unknown-linux-gnu; settings in
   `records/rust-check.json`); not a property of `f32::max` in general (below).
 
-Any statement that relies on H2–H5 holds only as "assuming Hn (unknown under the
-pre-registration)". For example: assuming H2, the Rust and WGSL lowerings of a checked
-`maxNum a b` have the value of H1.
+Any statement that relies on H1–H5 holds only as "assuming Hn (unknown under the
+pre-registration)". For example: assuming H1 and H2, the Rust and WGSL lowerings of a checked
+`maxNum a b` have the value of `maxNumSpec`.
 
 Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext` and `Quot.sound` for
 `maxnum_bits`, `minnum_bits` and `c1`–`c5`; `propext` only for `maxNum_checked` and
 `minNum_checked`; `propext`, `Classical.choice`, `Quot.sound` for the four lowering theorems and
 the two library theorems they instantiate; no `Lean.ofReduceBool`.
 
-How H1 is proven. A value `x` that is not a NaN has `signedUnits x < signedUnits 1.0` or
+How the theorems of H1 are proven (after its cap). A value `x` that is not a NaN has `signedUnits x < signedUnits 1.0` or
 `0 < signedUnits x` (`lt_one_or_zero_lt`, with the values of the two literals decided by the
 kernel), so `nanOr` gives `r` on it and `b` on a NaN (`nanOr_val`, by
 `Binary32.lt_of_isNaN_left` and `Binary32.lt_of_isNaN_right`); when `b` is a NaN and `a` is not,
@@ -212,11 +224,15 @@ infinite operand of `<` may be an indeterminate value under the Finite Math Assu
 
 ## Departures from the pre-registration
 
-- **H2–H5 were first reported under the narrow reading.** The first version of this README
-  counted each hypothesis by its own modules only, reported H2 and H3 proven, H4 tested and H5
-  observed, and left the reading to the maintainers. Review pointed out that section 10 settles an
-  ambiguous count by the larger reading; with it H2–H5 pass their caps (172, 177, 183 and 183
-  lines) and are recorded unknown.
+- **The count was corrected twice in review.** The first version of this README counted each
+  hypothesis by its own modules only, reported H1–H3 proven, H4 tested and H5 observed, and left
+  the reading to the maintainers. Review pointed out that section 10 settles an ambiguous count by
+  the larger reading; with the modules each hypothesis imports, H2–H5 passed their caps (172,
+  177, 183, 183) and were recorded unknown, H1 (112) still within its cap. Two reviews then read
+  the root module differently (by its own 4 lines, or with the modules it imports); since that
+  reading is ambiguous too, the larger count is used: with the root module's imports, every
+  hypothesis passes its cap (237, 237, 237, 308, 308), and H1 is recorded unknown as well. The
+  maintainers can settle the reading later, and the record can be revised then.
 - **H5 is a claim of the manifest** (`f32_max_zero_observed`), whose statuses are proven, tested,
   assumed, unknown and refuted, with no "observed"; it is recorded unknown, and its evidence says
   what was observed after the cap, in one compiled binary.
@@ -235,12 +251,18 @@ infinite operand of `<` may be an indeterminate value under the Finite Math Assu
   nor `GITHUB_SHA` set.
 - **The package is just over the guide** of about 300 Lean lines (308), which is not a cap.
 
+## Lessons
+
+- A root module that imports the modules of the hypotheses makes every hypothesis count every
+  module once the root module counts toward each of them. A pre-registration should state how
+  the root module is counted (its own lines only, or with its imports).
+
 ## Not checked
 
 - Any GPU or other WGSL implementation; what such an implementation returns on a NaN.
 - Other toolchains, targets, optimization levels or call sites of `f32::max` and `f32::min`.
 - Whether `-O` inlined the library function into the check program.
-- Inputs outside the 21 bit patterns, for the compiled Rust (H1 covers every pair in the model).
+- Inputs outside the 21 bit patterns, for the compiled Rust (the theorems shown for H1, after its cap, cover every pair in the model).
 - The placement of the unit (`docs/placement-policy.md`); proposed in section 7, not assessed
   here.
 - What Rust's documentation says `f32::max` and `f32::min` return on two operands that compare
