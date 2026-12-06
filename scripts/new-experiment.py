@@ -39,7 +39,8 @@ copy lacks or contradicts.
   --root REPO_ROOT The repository to write to. Default: the repository of this script.
 
 Exit codes: 0 when the files were written; 1 when nothing was written because NAME is not a
-valid name, `experiments/NAME` exists, the repository has no `lean-toolchain`, a destination
+valid name, `experiments/NAME` exists (other than as below), the skeleton would write a
+PREREGISTRATION.md, the repository has no `lean-toolchain`, a destination
 is not one that docs/placement-policy.md defines, the scope is not valid text (an argument
 with a byte that is not UTF-8), governance/units/NAME/package.json exists, or a file could
 not be written; 2 for wrong usage. The files are written to `experiments/.NAME.new-<pid>`
@@ -47,6 +48,13 @@ not be written; 2 for wrong usage. The files are written to `experiments/.NAME.n
 a failure, so no run leaves `experiments/NAME` with some of its files or a unit without its
 experiment. Only a process that is killed leaves a file or directory with the other name
 behind.
+
+A pre-registration may be committed alone, before any code, as
+`experiments/NAME/PREREGISTRATION.md`. When `experiments/NAME` is a directory (not a symbolic
+link) whose one entry, hidden ones counted, is a regular file of that name, the files are
+moved into it one by one beside the pre-registration, which is never read, changed or
+removed; a failure removes the files that were moved and leaves the directory with the
+pre-registration alone. Any other `experiments/NAME` is refused.
 
 `self-test` copies the experiments of the repository (the files git would track, not build
 output) and its governance/units/ to a temporary directory, creates an experiment there,
@@ -57,10 +65,15 @@ accepts its ci.json; the count that check.sh passes to the shared check equals t
 writes; check.sh is valid bash, runs Lean under the bound of 4 GiB (read from
 check.sh, not from the lint's table) and searches a module directory and a Main.lean for
 native_decide, and no build output; the unit is added as its own file and no other file of
-governance/units/ changes; and an invalid name, an existing directory, a missing scope, a
-destination that the policy does not define, a scope that is not valid text, a unit that
-exists, a file that cannot be written and a unit file that cannot be moved into place are
-each refused for that reason (the text of the refusal is compared), writing nothing. It runs no Lean: that the
+governance/units/ changes; an experiment is created beside a pre-registration that is the
+directory's one entry, which is byte for byte the same afterwards, and the lint does not
+report it; and an invalid name, an existing directory, a directory with a pre-registration
+and another file, with a pre-registration that is a symbolic link or with another file only,
+a skeleton with a PREREGISTRATION.md, a missing scope,
+a destination that the policy does not define, a scope that is not valid text, a unit that
+exists, a file that cannot be written and a unit file that cannot be moved into place (also
+beside a pre-registration) are each refused for that reason (the text of the refusal is
+compared), writing nothing. It runs no Lean: that the
 package builds and that its check.sh passes is checked by running that check.sh.
 """
 
@@ -75,6 +88,8 @@ import tempfile
 from pathlib import Path
 
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+# The pre-registration of an experiment, which may be committed alone before the script runs.
+PREREGISTRATION = "PREREGISTRATION.md"
 # The bound of virtual memory of every Lean process, in KiB (4 GiB), as in the experiments
 # that do not use mathlib.
 MEM_KIB = 4194304
@@ -277,7 +292,13 @@ def create(root, name, destinations=(), scope=None):
     if not camel(name)[0].isalpha():
         raise Refused(f"{name!r} starts with a digit, so it gives no Lean module name")
     target = root / "experiments" / name
-    if target.exists():
+    # A pre-registration is committed alone, before the code, in the directory of its
+    # experiment: the files are added beside it when it is a regular file and the only entry.
+    prereg = (target.is_dir() and not target.is_symlink()
+              and [p.name for p in target.iterdir()] == [PREREGISTRATION]
+              and (target / PREREGISTRATION).is_file()
+              and not (target / PREREGISTRATION).is_symlink())
+    if (target.exists() or target.is_symlink()) and not prereg:
         raise Refused(f"{target} exists")
     toolchain = root / "lean-toolchain"
     if not toolchain.is_file():
@@ -313,11 +334,17 @@ def create(root, name, destinations=(), scope=None):
             text = text.replace(key, value)
         return text
 
+    # No file of the skeleton may be the pre-registration, which the script never writes.
+    if PREREGISTRATION in ["lean-toolchain", "ci.json"] + [fill(file) for file, _ in FILES]:
+        raise Refused(f"the skeleton would write {PREREGISTRATION}, which it never touches")
+
     # Everything is written beside its place and renamed there at the end, so that a failure
     # on the way leaves neither a directory with some of the files nor a unit without them.
     staged = target.with_name(f".{name}.new-{os.getpid()}")
     units_staged = units_path.parent.parent / f".{name}.package.json.new-{os.getpid()}"
-    moved, made = False, False
+    # `placed`: the files moved into a directory that holds only a pre-registration, which a
+    # failure removes, leaving the directory and the pre-registration as they were.
+    moved, made, placed = False, False, []
     try:
         staged.mkdir(parents=True)
         shutil.copyfile(toolchain, staged / "lean-toolchain")
@@ -328,13 +355,23 @@ def create(root, name, destinations=(), scope=None):
         if units_text is not None:
             with units_staged.open("x", encoding="utf-8", newline="") as file:
                 file.write(units_text)
-        staged.rename(target)
-        moved = True
+        if prereg:
+            for file in sorted(staged.iterdir()):
+                if (target / file.name).exists() or (target / file.name).is_symlink():
+                    raise Refused(f"{target / file.name} exists")
+                file.rename(target / file.name)
+                placed.append(target / file.name)
+            staged.rmdir()
+        else:
+            staged.rename(target)
+            moved = True
         if units_text is not None:
             made = not units_path.parent.exists()
             units_path.parent.mkdir(exist_ok=True)
             units_staged.replace(units_path)
     except BaseException:
+        for file in placed:
+            file.unlink(missing_ok=True)
         shutil.rmtree(target if moved else staged, ignore_errors=True)
         units_staged.unlink(missing_ok=True)
         if made:
@@ -615,6 +652,101 @@ def run_cases(root, failures, refusals):
             failures.append("the entry to add is not printed")
         if any(re.match(r"\S+ zz-second:", line) for line in findings(scripts, repo)):
             failures.append("the lint reports the experiment created without a destination")
+
+        # A pre-registration committed alone: the experiment is created beside it, which is
+        # the same afterwards, byte for byte; a directory that holds anything else is refused.
+        pre_name, pre_lib = "zz-prereg", "ZzPrereg"
+        pre = repo / "experiments" / pre_name
+        pre_bytes = "# Pre-registration of ℂ\r\nwith no final newline".encode("utf-8")
+
+        def prereg_dir(*others):
+            """experiments/zz-prereg anew, with the pre-registration and the files `others`."""
+            shutil.rmtree(pre, ignore_errors=True)
+            pre.mkdir()
+            (pre / PREREGISTRATION).write_bytes(pre_bytes)
+            for other in others:
+                (pre / other).write_text("other\n", encoding="utf-8")
+
+        def prereg_unchanged(what, others=()):
+            """The pre-registration is a regular file with its bytes, beside `others` only."""
+            file = pre / PREREGISTRATION
+            if ({p.name for p in pre.iterdir()} != {PREREGISTRATION, *others}
+                    or file.is_symlink() or file.read_bytes() != pre_bytes):
+                failures.append(f"{what}: the pre-registration is not left as it was: "
+                                f"{sorted(p.name for p in pre.iterdir())}")
+
+        exists = rf"experiments/{pre_name} exists$"
+        for others, what in ((("notes.txt",), "a pre-registration and another file"),
+                             ((".hidden",), "a pre-registration and a hidden file")):
+            prereg_dir(*others)
+            expect_refused(what, exists, repo, pre_name, ["model-kernel"], "a scope")
+            prereg_unchanged(what, others)
+        prereg_dir()
+        (pre / "sub").mkdir()
+        expect_refused("a pre-registration and a directory", exists, repo, pre_name)
+        prereg_unchanged("a pre-registration and a directory", ("sub",))
+        shutil.rmtree(pre)
+        pre.mkdir()
+        elsewhere = repo / "elsewhere.md"
+        elsewhere.write_bytes(pre_bytes)
+        (pre / PREREGISTRATION).symlink_to(elsewhere)
+        expect_refused("a pre-registration that is a symbolic link", exists, repo, pre_name)
+        elsewhere.unlink()
+        shutil.rmtree(pre)
+        pre.mkdir()
+        (pre / "README.md").write_text("other\n", encoding="utf-8")
+        expect_refused("a directory with another file only", exists, repo, pre_name)
+        shutil.rmtree(pre)
+
+        prereg_dir()
+        FILES = files + (("PREREGISTRATION.md", "replaced\n"),)
+        try:
+            expect_refused("a skeleton with a PREREGISTRATION.md",
+                           "^the skeleton would write PREREGISTRATION.md", repo, pre_name)
+        finally:
+            FILES = files
+        prereg_unchanged("a skeleton with a PREREGISTRATION.md")
+        # A failure while the files are written, and after they are moved beside the
+        # pre-registration, leaves the directory with the pre-registration alone.
+        FILES = FILES[:3] + (("no-such-directory/file", ""),) + FILES[3:]
+        try:
+            expect_refused("a file that cannot be written beside a pre-registration",
+                           "no-such-directory", repo, pre_name, ["model-kernel"], "a scope",
+                           error=OSError)
+        finally:
+            FILES = files
+        prereg_unchanged("a file that cannot be written beside a pre-registration")
+        Path.replace = no_replace
+        try:
+            expect_refused("a unit file that cannot be moved into place beside a pre-registration",
+                           rf"cannot replace .*/{pre_name}/package\.json$",
+                           repo, pre_name, ["model-kernel"], "a scope", error=OSError)
+        finally:
+            Path.replace = replace
+        prereg_unchanged("a unit file that cannot be moved into place beside a pre-registration")
+
+        units_before_pre = units_of(repo)
+        created("an experiment beside a pre-registration", pre_name, ["model-kernel"], "a scope")
+        prereg_unchanged("an experiment beside a pre-registration",
+                         {w.replace(lib, pre_lib) for w in want})
+        if not os.access(pre / "check.sh", os.X_OK):
+            failures.append("check.sh beside a pre-registration is not executable")
+        leftover = [p.name for p in pre.iterdir()
+                    if p.name != PREREGISTRATION and "@" in p.read_text(encoding="utf-8")]
+        if leftover:
+            failures.append(f"a placeholder is left beside a pre-registration in {leftover}")
+        if any(re.match(rf"\S+ {pre_name}:", line) for line in findings(scripts, repo)):
+            failures.append("the lint reports the experiment created beside a pre-registration")
+        p = subprocess.run([sys.executable, "-I", str(scripts / "experiments-matrix.py"), str(repo)],
+                           capture_output=True, text=True)
+        if p.returncode != 0 or f'"{pre_name}"' not in p.stdout:
+            failures.append(f"experiments-matrix.py beside a pre-registration: exit code "
+                            f"{p.returncode}: {p.stderr.strip()}")
+        rel = f"{pre_name}/package.json"
+        if ({k: v for k, v in units_of(repo).items() if k != rel} != units_before_pre
+                or units_of(repo).get(rel, b"").decode("utf-8") != unit_text(
+                    unit_entry(pre_name, ["model-kernel"], "a scope"))):
+            failures.append(f"governance/units/: not the unit {pre_name}/package alone added")
 
         # The unit of a directory that is gone is not added a second time.
         shutil.rmtree(d)
