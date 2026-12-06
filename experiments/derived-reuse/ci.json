@@ -1,0 +1,4 @@
+{
+  "lake-dependencies": ["tile-pattern"],
+  "tools": ["naga-cli", "rust-toolchain"]
+}

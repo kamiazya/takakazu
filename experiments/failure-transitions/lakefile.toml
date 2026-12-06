@@ -1,0 +1,33 @@
+# failure-transitions: failure-dependent transitions of a stateful component, composed from
+# experiments/stateful-lifecycle (the heat part) and experiments/derived-reuse (the pattern part
+# and its cache), with the outcomes of Evidentc.Outcomes; and the generator of the differential
+# trace for the CPU host. Lean core, the shared evidentc library and those two experiments only
+# (no mathlib).
+name = "failure-transitions"
+defaultTargets = ["FailureTransitions", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# StatefulLifecycle: the lifecycle of the heat part (StatefulLifecycle.apply, its invariant and
+# theorems), with experiments/heat-grid (HeatGrid.next, steps, maxPrinciple_steps, the Rust AST of
+# heat_advance).
+[[require]]
+name = "stateful-lifecycle"
+path = "../stateful-lifecycle"
+
+# DerivedReuse: the pattern part and its cache (DerivedReuse.apply, its invariant and theorems),
+# with experiments/tile-pattern (TilePattern.referencePixel and the Rust AST of
+# tile_pattern_masked_pixel).
+[[require]]
+name = "derived-reuse"
+path = "../derived-reuse"
+
+[[lean_lib]]
+name = "FailureTransitions"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

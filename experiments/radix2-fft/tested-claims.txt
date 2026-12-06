@@ -1,0 +1,17 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+iterative_network_tested	on the {gen.fft} fft inputs of `generate vectors`
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+oracle_matches_vectors	on the {oracle.count} vectors of `generate vectors`
+oracle_matches_vectors	every result equals the oracle's, {oracle.mismatches} mismatches
+oracle_matches_vectors	the {oracle.padded} conv-padded vectors
+control_counts	{ctl.twiddle} of the {ctl.twiddle.total} inputs differ from the direct transform with 41224
+control_counts	{ctl.nobitrev} of {ctl.nobitrev.total} differ from the direct transform
+control_counts	{ctl.short} of the {ctl.short.total} convolutions through the transforms differ
+cpu_matches_vectors	with rustc {rustc} on {host}
+cpu_matches_vectors	on the {vectors.count} fft8 input vectors of `generate vectors`
+cpu_matches_vectors	{vectors.mismatches} mismatches
+cpu_mutants	compiled with rustc {rustc} on {host}
+cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail (exit code 1)

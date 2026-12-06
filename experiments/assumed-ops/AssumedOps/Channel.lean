@@ -129,6 +129,7 @@ def rename (f : String → String) : FExpr → FExpr
   | .pow x n => .pow (f x) n
   | .sqrt a => .sqrt (rename f a)
   | .trunc a => .trunc (rename f a)
+  | .floor a => .floor (rename f a)
   | .ofBits w => .ofBits (renameWord f w)
   | .selectLt a b t g => .selectLt (rename f a) (rename f b) (rename f t) (rename f g)
 
