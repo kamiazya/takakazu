@@ -1008,6 +1008,14 @@
     "model-kernel"
    ],
    "scope": "the radix-2 decimation-in-time transform over residues modulo m, proven equal to the direct transform of experiments/ntt-convolution for every length 2^s, with the inverse, the convolution and correlation theorems carried over, cropping and the necessity of padding for linear convolution, the number of butterflies, an iterative network with bit reversal tested only, and a generated 8-point Rust and WESL kernel modulo 65521; no floating point, Lean v4.19.0"
+  },
+  {
+   "unit": "conv-cost-model/package",
+   "experiment": "conv-cost-model",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "a selector among realizations of the cyclic and padded linear convolution modulo m with fixed filters (direct, quadratic and radix-2 transforms filter by filter, the generated 8-point conv8), proven for every request, cost function and input to return an applicable candidate with the values of the direct convolution, with the padding of a chain of linear convolutions, two static cost models and their crossovers, negative controls, and a CPU timing recorded on one machine; no floating point, Lean v4.19.0"
   }
  ]
 }
