@@ -1,0 +1,13 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in the
+# claim. Format: scripts/tested-claims.py.
+lean_vectors	the vectors hold {lean.raw} raw directed inputs
+lean_vectors	{lean.raw-valid} of them valid
+lean_vectors	{lean.families} graphs of the families
+lean_vectors	{lean.simple} simple graphs
+lean_vectors	{lean.umulti} undirected multigraphs
+lean_vectors	{lean.relabel} relabellings
+lean_vectors	{lean.lines} lines in all
+python_oracle	on the {py.lines} vector lines, every field equals the oracle ({py.mismatches} mismatches, {py.fields} fields compared)
+python_oracle	on {py.pairs} pairs of vertices
+python_oracle	fails with {teeth.mismatches} mismatch

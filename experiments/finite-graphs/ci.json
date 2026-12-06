@@ -1,0 +1,4 @@
+{
+  "lake-dependencies": ["certifying-bfs", "semiring-graph"],
+  "tools": []
+}

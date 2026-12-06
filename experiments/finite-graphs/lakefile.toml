@@ -1,0 +1,31 @@
+# FiniteGraphs: a formal semantics for finite graphs (raw input and explicit validity, directed
+# multigraphs with self-loops, repeated edges and optional natural weights, undirected graphs
+# through unordered pairs, a simple-graph fragment), with proven adjacency and walk laws,
+# invariance under relabelling and edge order, and proven relations to certifying-bfs and
+# semiring-graph; and the generator of the vectors and the manifest. Lean core, evidentc,
+# certifying-bfs and semiring-graph; no mathlib (the mathlib bridge is the experiment
+# finite-graphs-mathlib, which requires this one).
+name = "finite-graphs"
+defaultTargets = ["FiniteGraphs", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib), for the manifest.
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# CertifyingBfs: Graph, Path, Reachable (experiments/certifying-bfs).
+[[require]]
+name = "certifying-bfs"
+path = "../certifying-bfs"
+
+# SemiringGraph: WGraph, WWalk, EdgesIn, boolAdj (experiments/semiring-graph).
+[[require]]
+name = "semiring-graph"
+path = "../semiring-graph"
+
+[[lean_lib]]
+name = "FiniteGraphs"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
