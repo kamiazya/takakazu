@@ -1,7 +1,8 @@
 # F32Transcendentals: transcendental functions on f32 as programs of the shared IR, with their
 # Rust and WGSL lowerings (Lean core and the shared evidentc library only, no mathlib). The
-# natural logarithm is F32Transcendentals.Log; its error bound over ℝ needs mathlib and is
-# proven in experiments/exp-f32 (ExpF32.LogBound.log_f32_error), which requires this package.
+# natural logarithm is F32Transcendentals.Log, sine and cosine F32Transcendentals.SinCos; their
+# error bounds over ℝ need mathlib and are proven in experiments/exp-f32 (ExpF32.LogBound and
+# ExpF32.SinCosBound), which requires this package.
 name = "f32-transcendentals"
 defaultTargets = ["F32Transcendentals", "generate"]
 
