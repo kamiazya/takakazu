@@ -1153,7 +1153,7 @@
    "destinations": [
     "evidentc-core"
    ],
-   "scope": "e^x on every f32 bit pattern as a program of the shared IR from today's FExpr operations and a renamed splice of Evidentc.Ir.Exp.program (selectLt for the thresholds, the argument halved and squared outside |x| <= 87, t clamped to [1, 254], +inf as 1 / (q - q)), checked, with its value over every binary32 interface, a value on every bit pattern, a NaN returned unchanged, +inf from H = 88.72283935546875 up and +0 below L = -103.972076416015625, the guard (x on |x| <= 87, +0 otherwise) as a program, and its Rust and WGSL lowerings; Lean core and evidentc only (the agreement with Exp.program, the guard's characterization and the error bounds need mathlib and are in ExpTotal.Bound of the same experiment), Lean v4.19.0"
+   "scope": "e^x on every f32 bit pattern as a program of the shared IR from today's FExpr operations and a renamed splice of Evidentc.Ir.Exp.program (selectLt for the thresholds, the argument halved and squared outside |x| <= 87, t clamped to [1, 254], +inf as 1 / (q - q)), checked, with its value over every binary32 interface, a value on every bit pattern, a NaN returned unchanged, +inf from H = 88.72283935546875 up and +0 where 0 - x exceeds 103.972076416015625 (x below L = -103.972076416015625 by ExpTotal.Bound.flush, with mathlib), the guard (x on |x| <= 87, +0 otherwise) as a program, and its Rust and WGSL lowerings; Lean core and evidentc only (the agreement with Exp.program, the guard's characterization and the error bounds need mathlib and are in ExpTotal.Bound of the same experiment), Lean v4.19.0"
   }
  ]
 }

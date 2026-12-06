@@ -46,6 +46,9 @@ at most. No `sorry`, `native_decide` or new axiom.
 One run by `check.sh`, Rust 1.97.1 (`-O`), x86_64 Linux, 4 threads. The reference is Rust's
 `f64::exp` with a margin of `2^-40·e^x`.
 
+The input counts and the column Outside are bound by `tested-claims.txt`; the largest relative errors are
+observations of the run (recorded in `out/`, not checked by a rule), and so are the mutant counts below, except the h-low count, which a rule binds.
+
 | Range | Inputs | Required | Outside | Largest relative error |
 |---|---|---|---|---|
 | NaN | 16777214 | its own bits | 0 | — |
