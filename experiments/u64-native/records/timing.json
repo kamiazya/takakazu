@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-06",
+  "host": "x86_64 Linux, 4 logical CPUs",
+  "identity": "0.371",
+  "mix.hand": "0.716",
+  "mix.native": "0.696",
+  "mix.native_ratio": "0.97",
+  "mix.pairs": "6.316",
+  "mix.pairs_ratio": "8.82",
+  "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "seed.hand": "2.274",
+  "seed.native": "2.275",
+  "seed.native_ratio": "1.00",
+  "seed.pairs": "11.724",
+  "seed.pairs_ratio": "5.16"
+}
