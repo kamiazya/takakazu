@@ -42,7 +42,8 @@ With scalar parameters in a uniform binding (`StorageLowering.Uniform`, pre-regi
   `d` as `f32` parameters (`StorageLowering.Wave.uWave`), read from a uniform binding;
   `uniform-gather`: the same for the gather with `s: f32` and `k: u32` (`Wave.Gather.program`);
 * `uniform-mutant NAME`: a negative control, `swap-fields` (the struct lists `b` before `a`),
-  `same-field` (`let b = params.a;`) or `u32-as-f32` (the gather's `k` declared `f32`);
+  `same-field` (`let b = params.a;`), `u32-as-f32` (the gather's `k` declared `f32`) or
+  `as-element` (`a` read as `cur` at the stored index, added after the pre-registration);
 * `uniform-vectors`: a header line, then one line per vector: the name of the set of
   coefficients, `a`, `b`, `d`, the cells of `cur`, of `prev` and of `prev` after the program
   (`UProgram.run`), as decimal bit patterns; 6 sets, each with the pairs of `vectors`;
@@ -192,6 +193,17 @@ def uniformMutantCounts (P : Params) (count : Nat) : List (String × Nat × Nat)
        !sameArrays (k.dispatch Binary32.rne OobOf.trap (sameFieldArgs args) [u, v] ids) prog)
     (name, (rows.filter (·.1)).length, (rows.filter (·.2)).length)
 
+/-- Per set of coefficients: its name, and the number of its wave vectors on which the mutant
+as-element (`a` read as the element of `cur` at the stored index) leaves other arrays than the
+program, NaN compared as NaN. -/
+def asElementCounts (P : Params) (count : Nat) : List (String × Nat) :=
+  let ids := dispatchIds P
+  uniformSets.map fun (name, a, b, d) =>
+    let args : List (BitVec 32 ⊕ BitVec 32) := [.inr a, .inr b, .inr d]
+    (name, ((vectorStates P count).filter fun (u, v) =>
+      !sameArrays ((asElementKernel P).dispatch Binary32.rne OobOf.trap args [u, v] ids)
+        ((uWave P).run args [u, v])).length)
+
 /-- The text `name count, …` of the counts of one mutant. -/
 def perSetText (l : List (String × Nat × Nat)) (pick : Nat × Nat → Nat) : String :=
   ", ".intercalate (l.map fun (n, c) => s!"{n} {pick c}")
@@ -203,6 +215,7 @@ def uniformClaims (P : Params) (count : Nat) : List Claim :=
       ⟨c.id, .unknown, "none: check.sh tests other parameters (defaultParams)", "not tested for these parameters"⟩
   let waveCount := (uniformVectors P count).length
   let mc := uniformMutantCounts P count
+  let ac := asElementCounts P count
   [
   ⟨"uniform_per_cell_matches_program", .proven, "StorageLowering.toUKernel?_dispatch (with StorageLowering.toUKernel_valid, StorageLowering.eval_append and the lemmas of per_cell_matches_loop)",
     "for every f32 indexed program with f32 and u32 scalar parameters (StorageLowering.UProgram) that the checked lowering toUKernel? accepts, every binary32 interface, every behavior of an access out of range, all parameter values and all arrays of the program's shape: the per-cell entry point with the parameter values in its uniform binding (UKernel.dispatch: the members of the struct bound once, then the invocations, the ids in the grid a permutation of the grid, in any order, together with any number of ids past it) leaves the arrays that the program leaves with those values (UProgram.runWith with OobOf.trap), both none included. The check is the per-cell check of per_cell_matches_loop with the check of a program with parameters in place of F32IndexedProgram.checked; it also refuses a program without parameters, a name params, Params or gid, and an own cell that reads a parameter (the cells of the grid are computed without parameter values)"⟩,
@@ -210,18 +223,20 @@ def uniformClaims (P : Params) (count : Nat) : List Claim :=
     "the wave step with the coefficients a, b, d as f32 parameters and the gather dst[i] = (src[min(k, 7) + i] * s) + f32(k) with s: f32 and k: u32 pass the check (decided), and their kernels, with the parameter values in the uniform binding, leave the arrays of the programs with those values, for every binary32 interface, every behavior out of range and all values; for the shipped wave grid on the dispatch of one workgroup of 8 × 8, for the gather on one workgroup of 64 (8 ids in the grid). What the two programs compute is tested (uniform_reference_matches_python), not proven"⟩,
   ⟨"uniform_check_refuses", .proven, "StorageLowering.Wave.ownReadsParam_refused, StorageLowering.Wave.paramNamedUniform_refused (decide); StorageLowering.Wave.u32AsF32_none",
     "the check refuses a gather whose own cell i + min(k, 7) reads the parameter k (the program passes the check of programs with parameters and its stores and loads stay at the own cell, so it is refused for the cells of the grid only), and a wave step whose parameter a is named params, the name of the uniform variable; a kernel whose struct declares the u32 parameter k as f32 has no value in the model for every pair of arguments of the program's types"⟩,
-  ⟨"uniform_same_as_scalar_params", .assumed, "none: StorageLowering.UProgram.runWith is written to be the definition of ScalarParams.ParamProgram.runWith of experiments/scalar-params, which this package cannot import",
+  ⟨"uniform_same_as_scalar_params", .assumed, "none: StorageLowering.UProgram.runWith is written to be the definition of ScalarParams.ParamProgram.runWith of experiments/scalar-params, which this package cannot import. Read from the two sources, not proven: both definitions call the same functions of the evidentc library at the repository root, which both lakefile.toml files require, Evidentc.Ir.bindParams to bind the parameters and Evidentc.Ir.execFIStmts (the statement semantics that F32IndexedProgram.runWith runs) from those environments, under the same condition (distinct parameter names, one array of len values per array)",
     "a program with parameters here means what it means in experiments/scalar-params, whose Rust and WGSL lowerings print the parameters as function parameters; the two definitions are not proven equal, and the check here omits scalar-params' rule that every parameter is read"⟩,
   ⟨"uniform_layout_faithful", .assumed, "WGSL specification (as for wgsl_semantics_faithful): the memory layout of structures (§ 14.4.1 Alignment and Size: f32 and u32 have alignment and size 4; § 14.4.2 Structure Member Layout: members in order at the lowest offset that meets their alignment) and § 14.4.5 Address Space Layout Constraints (in the uniform address space a structure is aligned to 16, which constrains a structure used as a member or an array element, not scalar members); section numbers from the table of contents of the CRD of 28 November 2026, text from the editors' source, summarized, not quoted verbatim; WebGPU buffer bindings (minBindingSize)",
     "the host writes parameter i, the bits of its f32 or u32 value, as a 32-bit little-endian word at byte offset 4 i of the uniform buffer, which is the offset of the i-th member of a struct whose members are all f32 or u32 (alignment and size 4 each); the buffer does not change during the dispatch; let p = params.p; binds the member's value, immutably (UKernel.dispatch binds the members with Evidentc.Wgsl.bindParams, as function parameters). Whether the buffer must be padded to a multiple of 16 bytes is not established: the sources read state no rule that rounds the size of such a struct to 16. A NaN or an infinity read from the buffer is under the finite math assumption of § 15.7.2, which lets an implementation give an indeterminate value"⟩,
-  testedOr ⟨"uniform_kernel_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate uniform-kernel` for sides 8, 3, 4, 5, 13 and 64, `generate uniform-gather` and the mutants swap-fields and same-field; naga directly on the mutant u32-as-f32",
-    "the entry points with the uniform binding, and the mutants that exchange two members of the struct or read one member twice, parse and validate as WGSL modules with the naga version used (naga does not catch those two mutants); naga rejects the gather whose k is declared f32"⟩,
+  testedOr ⟨"uniform_kernel_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate uniform-kernel` for sides 8, 3, 4, 5, 13 and 64, `generate uniform-gather` and the mutants swap-fields, same-field and as-element; naga directly on the mutant u32-as-f32",
+    "the entry points with the uniform binding, and the mutants that exchange two members of the struct, read one member twice or read a parameter from cur, parse and validate as WGSL modules with the naga version used (naga does not catch those three mutants); naga rejects the gather whose k is declared f32"⟩,
   testedOr ⟨"uniform_lean_kernel_matches_program", .tested, "`generate uniform-compare` (compiled Lean) in check.sh",
     s!"the two kernels evaluated in Lean (UKernel.dispatch, binary32 with round-to-nearest-even) equal the programs (UProgram.run) bit for bit on all {waveCount} wave vectors (6 sets of coefficients, 3 of them with a non-finite coefficient, each on the pairs of `generate vectors`) and all {gatherVectors.length} gather vectors (7 values of k from 0 to 2^32 - 1); a check of the compiled generator, which the theorems already cover"⟩,
   testedOr ⟨"uniform_reference_matches_python", .tested, "uniform_reference.py in check.sh, on `generate uniform-vectors` and `generate uniform-gather-vectors`",
     s!"the results of the programs equal a Python implementation of the two formulas, written from PREREGISTRATION.md, each operation rounded once to binary32 with round-to-nearest-even, NaN compared as NaN, on all {waveCount + gatherVectors.length} vectors of `generate uniform-vectors` and `generate uniform-gather-vectors`; a copy with one result changed fails"⟩,
   testedOr ⟨"uniform_negative_controls", .tested, "`generate uniform-compare` in check.sh",
     s!"in the model, NaN compared as NaN: the kernel whose struct lists b before a (swap-fields) differs from the program on {(mc.map (·.2.1)).sum} of the {waveCount} wave vectors, per set {perSetText mc (·.1)}; the kernel run with the value of a for b (same-field, the meaning of the text mutant let b = params.a;) on {(mc.map (·.2.2)).sum}, per set {perSetText mc (·.2)}. Both are caught on every set whose coefficients are all finite. They are not caught where a non-finite coefficient makes every interior result a NaN or an infinity whatever a and b are: swap-fields with b a NaN (the swapped a is then a NaN) and with d = -∞, same-field with d = -∞; PREREGISTRATION.md predicted a difference on every set, which this refutes for those sets. The gather kernel with k declared f32 has no value on {gatherVectors.length} of {gatherVectors.length} gather vectors"⟩,
+  testedOr ⟨"uniform_as_element_control", .tested, "`generate uniform-compare` in check.sh; added after PREREGISTRATION.md, not pre-registered",
+    s!"in the model, NaN compared as NaN: the wave kernel whose parameter a is read as the element of cur at the stored index (as-element: the member renamed _a and let a = cur[...]; before the store, the mutant as_element of experiments/scalar-params; the check accepts it, a #guard) differs from the program on {(ac.map (·.2)).sum} of the {waveCount} wave vectors, per set {", ".intercalate (ac.map fun (n, c) => s!"{n} {c}")}. It is caught on every set whose coefficients are all finite. It is not caught where b is a NaN or d = -∞, which make every interior result a NaN or an infinity whatever a is. naga validates its text and does not catch it"⟩,
   ⟨"uniform_gpu_values", .unknown, "none: no run on a GPU is recorded; README.md, section Scalar parameters in a uniform binding, describes the run that would test it",
     "the values that the entry points with the uniform binding compute on a WGSL implementation, with finite and with non-finite coefficients"⟩
   ]
@@ -374,6 +389,9 @@ def runUniformCompare (P : Params) (count : Nat) : IO UInt32 := do
   let finite := mc.take (mc.length - uniformNonFinite)
   let swapLeast := (finite.map (·.2.1)).foldl min (vs.length + 1)
   let sameFieldLeast := (finite.map (·.2.2)).foldl min (vs.length + 1)
+  let ac := asElementCounts P count
+  let asElementTotal := (ac.map (·.2)).sum
+  let asElementLeast := ((ac.take (ac.length - uniformNonFinite)).map (·.2)).foldl min (vs.length + 1)
   let mut gsame := 0
   let mut gnone := 0
   for (s, kv, src) in gatherVectors do
@@ -388,10 +406,13 @@ def runUniformCompare (P : Params) (count : Nat) : IO UInt32 := do
   IO.println s!"swap-fields mutant: differs on {swapTotal} of {vs.length} wave vectors, on at least {swapLeast} of every set with finite coefficients"
   IO.println s!"same-field mutant: differs on {sameFieldTotal} of {vs.length} wave vectors, on at least {sameFieldLeast} of every set with finite coefficients"
   IO.println s!"u32-as-f32 mutant: no value on {gnone} of {gatherVectors.length} gather vectors"
+  IO.println s!"as-element mutant: differs on {asElementTotal} of {vs.length} wave vectors, on at least {asElementLeast} of every set with finite coefficients"
   for (n, sw, sf) in mc do
     IO.println s!"set {n}: swap-fields differs on {sw}, same-field on {sf} of {(vectorStates P count).length} vectors"
+  for (n, c) in ac do
+    IO.println s!"set {n}: as-element differs on {c} of {(vectorStates P count).length} vectors"
   if same == vs.length && gsame == gatherVectors.length && swapLeast > 0 &&
-      sameFieldLeast > 0 && gnone == gatherVectors.length then
+      sameFieldLeast > 0 && gnone == gatherVectors.length && asElementLeast > 0 then
     IO.println s!"all {vs.length + gatherVectors.length} uniform vectors equal, bit for bit"
     return 0
   IO.println "FAILED"
@@ -460,6 +481,11 @@ def main (args : List String) : IO UInt32 := do
   | ["uniform-mutant", "u32-as-f32"] =>
     IO.print (uniformText gatherWhat gatherTheorem
       "// NEGATIVE CONTROL: the u32 parameter k is declared f32 in the struct.\n" u32AsF32.print)
+    pure 0
+  | ["uniform-mutant", "as-element"] =>
+    IO.print (uniformText (waveWhat P) waveTheorem
+      "// NEGATIVE CONTROL: the parameter a is read as cur at the stored index; the member is named _a.\n"
+      (asElementKernel P).print)
     pure 0
   | ["uniform-vectors"] =>
     IO.println (uniformVectorsHeader P o.count)
