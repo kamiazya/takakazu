@@ -21,7 +21,8 @@
 # programs, and the mutants. naga and the
 # Lean comparison also for grids of 3, 4, 5, 13 and 64 cells a side. Last, tested claims: the
 # manifest must state what these checks observe (scripts/tested-claims.py verify, with
-# tested-claims.txt), and a copy with a wrong count must fail.
+# tested-claims.txt and the committed GPU record), and copies with a wrong count must fail (also
+# for the GPU run of the uniform entry points, PREREGISTRATION-uniform-gpu.md).
 #
 # Usage: bash experiments/storage-lowering/check.sh
 set -euo pipefail
@@ -261,6 +262,17 @@ python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" uniform_negati
 aelem=$(sed -n 's/^as-element mutant: differs on \([0-9]*\) of.*/\1/p' "$udir/compare.log")
 python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" uniform_as_element_control \
   "on $aelem of the" "on $((aelem + 1)) of the"
+# The GPU run of the entry points with a uniform binding (PREREGISTRATION-uniform-gpu.md), from the
+# committed record: a mismatched value or a changed count of a control must fail.
+grec=../gpu-conformance/records/storage.json
+gkey() { python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$grec" "$1"; }
+gc=$(gkey "uniform.gather.compared")
+gm=$(gkey "uniform.gather.mismatched")
+python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" uniform_gpu_values \
+  "the gather $gc of $gc, with $gm mismatched" "the gather $gc of $gc, with $((gm + 1)) mismatched"
+gs=$(gkey "uniform-control.gather-swap-fields.gather.differ")
+python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" uniform_gpu_values \
+  "exchanged on $gs of" "exchanged on $((gs - 1)) of"
 
 current=""
 echo "All storage-lowering checks passed."

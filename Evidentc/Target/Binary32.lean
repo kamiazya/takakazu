@@ -14,8 +14,8 @@ results.
 IEEE 754-2019 binary32 on bit patterns (`BitVec 32`), with round-to-nearest-even
 (roundTiesToEven, IEEE 754 § 4.3.1) for `+`, `-`, `*`, `/`, square root, the conversion from
 `u32`, and the conversion of decimal literals, together with three operations that round
-nothing: the truncation of a value to an integer (`trunc`), its conversion to `u32` (`toU32`)
-and the reading of a `u32` bit pattern as a value (`ofBits`), the last two defined only where
+nothing: the truncation of a value to an integer (`trunc`) and its rounding toward negative
+infinity (`floor`), its conversion to `u32` (`toU32`) and the reading of a `u32` bit pattern as a value (`ofBits`), the last two defined only where
 Rust and WGSL agree. It is defined here, not taken from a library: a search
 of Lean core, Batteries and mathlib found no binary32 model with round-to-nearest-even
 that can be reasoned about in a package that depends on Lean core only:
@@ -128,6 +128,9 @@ structure Binary32Ops (F : Type) where
   sqrt : F → F
   /-- The integer part, truncated toward zero, as an `f32` value. -/
   trunc : F → F
+  /-- The largest integer not above the value (rounded toward negative infinity), as an `f32`
+  value. -/
+  floor : F → F
   /-- The conversion to `u32`, truncated toward zero; `none` where the semantics gives the
   conversion no value (in `Binary32.rne`: NaN, infinities and values from `2^32` up, where Rust
   and WGSL give different results). -/
@@ -418,6 +421,21 @@ def trunc (x : BitVec 32) : BitVec 32 :=
   else if isInf x then x
   else ofRat (signBit x) (units x / 2 ^ 149 * 2 ^ 149) 1
 
+/-- The largest integer not above `x` (IEEE 754 § 5.9 roundToIntegralTowardNegative): a NaN for a
+NaN, `x` itself for `±∞`, `trunc x` for a finite `x` that is `+0`, `-0`, positive or an integer,
+and `-(⌊|x|⌋ + 1)` for a finite negative `x` that is not an integer, so `-0.5` gives `-1` and `-0`
+gives `-0`. A negative value that is not an integer has `|x| < 2^23` (every value from `2^23` up
+is an integer), so `⌊|x|⌋ + 1 ≤ 2^23` is a binary32 value and `ofRat` rounds nothing.
+Rust's `f32::floor` and WGSL's `floor` compute it on finite normal inputs, as for `trunc`
+(see `Evidentc/Target/Rust.lean` and `Evidentc/Target/Wgsl.lean`); the tests at the end compare it
+with the build machine's `floorf` on finitely many inputs. -/
+def floor (x : BitVec 32) : BitVec 32 :=
+  if isNaN x then nan
+  else if isInf x then x
+  else if signBit x && units x % 2 ^ 149 != 0 then
+    ofRat true ((units x / 2 ^ 149 + 1) * 2 ^ 149) 1
+  else trunc x
+
 /-- `x` converted to `u32`, truncated toward zero, on the values where Rust's `x as u32` and
 WGSL's `u32(x)` give the same result: `⌊x⌋` for a finite `0 ≤ x < 2^32` (`-0` included),
 `0` for a finite `x < 0`, and no value (`none`) for a NaN, an infinity or a finite
@@ -534,6 +552,7 @@ def rne : Binary32Ops (BitVec 32) where
   ofU32 := ofU32
   sqrt := sqrt
   trunc := trunc
+  floor := floor
   toU32 := toU32
   ofBits := ofBits
   lt := lt
@@ -950,6 +969,17 @@ private def agrees1 (x : BitVec 32) : Bool :=
 #guard trunc 0x4B000001 = 0x4B000001
 #guard trunc 0x7F800000 = 0x7F800000
 #guard trunc 0x7FC00001 = nan
+#guard floor 0x3FC00000 = 0x3F800000
+#guard floor 0xBFC00000 = 0xC0000000
+#guard floor 0xBF000000 = 0xBF800000
+#guard floor 0x80000001 = 0xBF800000
+#guard floor 0x80000000 = 0x80000000
+#guard floor 0x00000000 = 0x00000000
+#guard floor 0xCAFFFFFF = 0xCB000000
+#guard floor 0xCB000001 = 0xCB000001
+#guard floor 0x4B000001 = 0x4B000001
+#guard floor 0xFF800000 = 0xFF800000
+#guard floor 0x7FC00001 = nan
 #guard toU32 0x3FC00000 = some 1
 #guard toU32 0xC0000000 = some 0
 #guard toU32 0x80000000 = some 0
@@ -975,6 +1005,16 @@ private def agreesTrunc (x : BitVec 32) : Bool :=
 #guard (List.range 4096).all fun i =>
   let h := (BitVec.ofNat 32 i * 0x9E3779B9) >>> 2
   agreesTrunc (if i % 2 = 0 then h + 0x3E000000 else h + 0xBE000000)
+-- `floor` against the build machine's `floorf` (`Float32.floor`), on the same inputs. A test on
+-- these inputs, not a proof.
+private def agreesFloor (x : BitVec 32) : Bool :=
+  let a := floor x
+  let b := BitVec.ofNat 32 (Float32.ofBits (UInt32.ofNat x.toNat)).floor.toBits.toNat
+  a == b || (isNaN a && isNaN b)
+#guard testInputs.all agreesFloor
+#guard (List.range 4096).all fun i =>
+  let h := (BitVec.ofNat 32 i * 0x9E3779B9) >>> 2
+  agreesFloor (if i % 2 = 0 then h + 0x3E000000 else h + 0xBE000000)
 
 -- The map of a random word to [0, 1), `(x >> 8) as f32 * 2^-24`: on the test inputs both
 -- operations are exact, so every rounding that keeps representable values gives the same bits

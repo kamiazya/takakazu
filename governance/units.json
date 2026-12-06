@@ -944,7 +944,7 @@
    "destinations": [
     "retain"
    ],
-   "scope": "the lifecycle contract of a stateful component over the heat step of experiments/heat-grid (create, submit, complete, commit, discard, query, reset, dispose): an invariant over histories preserved by every sequence of operations, typed failures that leave the state unchanged, and a differential test of a Rust host on the CPU; no GPU host yet, Lean v4.19.0"
+   "scope": "the lifecycle contract of a stateful component over the heat step of experiments/heat-grid (create, submit, complete, commit, discard, query, reset, dispose): an invariant over histories preserved by every sequence of operations, typed failures that leave the state unchanged, a differential test of a Rust host on the CPU, and a resident and a fresh GPU host tested against the same trace on lavapipe by experiments/gpu-conformance/run-lifecycle.sh (opt-in, not in CI); Lean v4.19.0"
   },
   {
    "unit": "f32-transcendentals/rings",
@@ -975,6 +975,83 @@
     "model-kernel"
    ],
    "scope": "a checker of breadth-first-search certificates (distance labels, parents and a SHA-256 binding digest) for single-source reachability and unweighted shortest paths in finite directed graphs, proven sound against walks defined independently of it, with unproven Lean and Rust searches that produce certificates and a hand-written Rust checker tested against the Lean checker on vectors; no generated code, Lean v4.19.0"
+  },
+  {
+   "unit": "u64-native/lowering",
+   "experiment": "u64-native",
+   "modules": [
+    "U64Native.Target",
+    "U64Native.Lower"
+   ],
+   "theorems": [
+    "U64Native.Rust.FnDef.toPairProgram_eval",
+    "U64Native.toNative?_eval",
+    "U64Native.toNative?_eval_of"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "a second Rust lowering of the pair programs of Evidentc.Ir.U64 (a lowering option, pairs or native), to a u64 subset of Rust with its AST, semantics and printer, accepted only where the pair program built back from the u64 function is the given program, with the theorem that the halves of its values are the words of the pair program on every list of arguments; it takes the pair program before the library's rewrites and refuses the rewritten one, so its output is not covered by the rewrite log; WGSL keeps the pairs; Lean core and evidentc only, Lean v4.19.0"
+  },
+  {
+   "unit": "graph-generators/package",
+   "experiment": "graph-generators",
+   "destinations": [
+    "test-infrastructure"
+   ],
+   "scope": "generators of bounded families of finite directed graphs driven by choice sequences, proven sound for their family specifications (weak connectivity, acyclicity, self-loops, repeated edges, an isolated source), with support characterized separately from distribution, an exhaustive enumerator for small bounds, structural coverage classes, a shrinker that stays in the family and malformed inputs kept apart, Lean v4.19.0"
+  },
+  {
+   "unit": "posterize-f32/floor",
+   "experiment": "posterize-f32",
+   "modules": [
+    "PosterizeF32.Floor"
+   ],
+   "theorems": [
+    "PosterizeF32.floorProgram_checked",
+    "PosterizeF32.fractProgram_checked",
+    "PosterizeF32.values_examples",
+    "PosterizeF32.floorRust_evalF32",
+    "PosterizeF32.fractRust_evalF32",
+    "PosterizeF32.floorWgsl_evalF32",
+    "PosterizeF32.fractWgsl_evalF32",
+    "PosterizeF32.floorWgsl_noConstArith",
+    "PosterizeF32.fractWgsl_noConstArith"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "floor in the shared f32 IR (Evidentc.Ir.FExpr.floor, Evidentc.Binary32.floor, Rust e.floor(), WGSL floor(e)), with fract as the subtraction x - floor(x) rounded once (Evidentc.Ir.FExpr.fract), incubated as the bias-then-trunc workaround for rounding a possibly negative value down (Evidentc.Ir.Exp, exp-f32), and used by posterize-f32's floor and fract programs, Lean v4.19.0"
+  },
+  {
+   "unit": "scalar-params/u32",
+   "experiment": "scalar-params",
+   "modules": [
+    "ScalarParams.U32Ir",
+    "ScalarParams.U32Target",
+    "ScalarParams.U32Lower"
+   ],
+   "theorems": [
+    "ScalarParams.U32ParamProgram.runWith_nil",
+    "ScalarParams.U32ParamProgram.checked_nil",
+    "ScalarParams.U32ParamProgram.stateChecked_nil",
+    "ScalarParams.U32ParamProgram.runWith_eq_run",
+    "ScalarParams.U32ParamProgram.toRust_runWith",
+    "ScalarParams.U32ParamProgram.toRust?_runWith",
+    "ScalarParams.U32ParamProgram.toRust_nil",
+    "ScalarParams.U32ParamProgram.toWgsl_runWith",
+    "ScalarParams.U32ParamProgram.toWgsl?_runWith",
+    "ScalarParams.U32ParamProgram.toWgsl_nil",
+    "ScalarParams.U32ParamProgram.toWgsl_noConstArith",
+    "ScalarParams.Rust.U32PFnDef.print_nil",
+    "ScalarParams.Rust.U32PFnDef.run_nil",
+    "ScalarParams.Wgsl.U32PFnDef.print_nil",
+    "ScalarParams.Wgsl.U32PFnDef.run_nil"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "u32 parameters, bound once per run, for the u32 indexed programs of the shared IR, lowered to function parameters in Rust and WGSL with the body lowered by the library's checked lowering of indexed programs and the lowering theorems extended from the core ones; without the heat step and the mutated lowerings, Lean v4.19.0"
   },
   {
    "unit": "reachability-lfp/package",

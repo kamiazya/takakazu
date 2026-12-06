@@ -1,8 +1,9 @@
 # The tested claims of `lake exe generate manifest`, and the values of them that check.sh
-# observes (out/tested-claims.json) or that experiments/gpu-conformance/run-scalar-params.sh
-# observed (its committed record). check.sh fails unless each rendered text below occurs in the
+# observes (out/tested-claims.json) or that experiments/gpu-conformance/run-scalar-params.sh and run.sh
+# observed (their committed records). check.sh fails unless each rendered text below occurs in the
 # claim. Format: scripts/tested-claims.py.
 record gpu ../gpu-conformance/records/scalar-params.json
+record hgpu ../gpu-conformance/records/scalar-params-u32.json
 rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
 wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
 reference_matches_python	has the bits of the Python implementation (NaN compared as NaN) on {check_vectors.py.count} vectors
@@ -25,3 +26,18 @@ u32_parameter_compiled	with rustc {rustc} on {host}
 u32_parameter_compiled	on {check_gather.py.count} vectors ({check_gather.py.ks} values of k
 u32_parameter_compiled	the compiled Rust agrees with them on {gather_cpu.rs.count} of {gather_cpu.rs.count} under bit equality up to NaN
 u32_parameter_compiled	of the {gather_cpu.rs.agree.gather vectors.compared} values compared, {gather_cpu.rs.agree.gather vectors.nan} were NaN on both sides, {gather_cpu.rs.agree.gather vectors.nan_differ} of them with different bits, so this is plain bit equality
+heat_reference_matches_python	has the words of the Python implementation on {check_u32_heat.py.count} vectors
+heat_reference_matches_python	for each of the {check_u32_heat.py.sets} sets of parameter values
+heat_cpu_matches_reference	with rustc {rustc} on {host}
+heat_cpu_matches_reference	leaves the words of the IR program on {u32_heat_cpu.rs.count} of the {check_u32_heat.py.count} vectors, bit for bit
+heat_wgsl_ast_matches	leaves the words of the program on {u32_wgsl_eval.count} of the {check_u32_heat.py.count} vectors
+heat_wgsl_ast_matches	validates with naga-cli {naga-cli}
+heat_negative_controls	with rustc {rustc} on {host}
+heat_negative_controls	swap (the parameters p and q exchanged in the signature) differs on {u32_mutant.swap} of the {check_u32_heat.py.count} vectors in Rust, compiled and run, and in the Lean semantics of the WGSL AST, in {u32_mutant.swap.sets} of the {check_u32_heat.py.sets} sets
+heat_negative_controls	differs on {u32_wgsl_mutant.swap} of the {check_u32_heat.py.count} vectors in Rust, compiled and run, and in the Lean semantics of the WGSL AST, in {u32_wgsl_mutant.swap.sets} of the
+heat_negative_controls	the parameter renamed _p) on {u32_mutant.as_element}, in {u32_mutant.as_element.sets} of the {check_u32_heat.py.sets} sets
+heat_negative_controls	the parameter renamed _p) on {u32_wgsl_mutant.as_element}, in {u32_wgsl_mutant.as_element.sets} of the
+heat_gpu_values	recorded in experiments/gpu-conformance/records/scalar-params-u32.json (run of {hgpu.date})
+heat_gpu_values	on Mesa lavapipe (mesa-vulkan-drivers {hgpu.package.mesa-vulkan-drivers}, libvulkan1 {hgpu.package.libvulkan1}, adapter "{hgpu.adapter}", driver info "{hgpu.driver-info}", a CPU Vulkan driver) through wgpu {hgpu.crate.wgpu}, against the emitted Rust compiled by rustc {hgpu.rustc} (release profile) on {hgpu.host}
+heat_gpu_values	{hgpu.scalar-params-u32.total.mismatched} mismatched words on the {hgpu.scalar-params-u32.total.states} states of the {check_u32_heat.py.sets} sets
+heat_gpu_values	swap differs on {hgpu.mutant.swap.total.mismatched} and as_element on {hgpu.mutant.as_element.total.mismatched} words
