@@ -132,7 +132,10 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
   fixed-point, posterize-f32, f32-transcendentals, dimensioned-quantities, this package): the
   command, wall time, peak resident set size (KiB), its method, exit code, toolchain, CPU model,
   logical CPUs, date (UTC), and the revision (null when neither `REVISION` nor `GITHUB_SHA` is
-  set). The committed values are those of a run from a state with no build output.
+  set). It is the record of one run from a state with no build output, made once and
+  committed; `check.sh` does not change it. Each run of `check.sh` writes its own measurements
+  to `out/build.json`, which is not tracked, so a warm run neither overwrites the record nor
+  changes the working tree.
 - `records/control-search.json`, `records/exposure.json`, `records/coverage.json`: above.
 
 ## Departures from the pre-registration
@@ -140,6 +143,14 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
 - **Lines were not counted while writing.** The lines of each hypothesis were not recorded as
   they were written, so the cap of H4 was found exceeded only after it had been passed.
 - **H4 passed its cap** (above); H4 is recorded unknown.
+- **Placement proposal.** Section 8 proposed the unit `wgsl-reassociation/package` for
+  `evidentc-core`. The package requires, by Lake path, the four experiments examined by H5, and
+  a shared core may not depend on another experiment beside its own package. A unit of the
+  semantics modules alone (`Admits`, `Exposure`, `Comm`) does not avoid this: the closure of a
+  unit of modules also starts from the Lake requirements of its experiment's package
+  (`docs/placement-policy.md`). So the one unit is **proposed for** `test-infrastructure`, as a
+  check applied to the output of other experiments. Moving the semantics into a package of its
+  own, which could be proposed for `evidentc-core`, is left to later work.
 - **Peak resident set size** is measured by `getrusage(RUSAGE_CHILDREN).ru_maxrss`
   (`measure.py`), not GNU time, which the machine did not have (approved by the reviewer).
 - **heat-grid, scalar-params and storage-lowering are not required** by the package: they print

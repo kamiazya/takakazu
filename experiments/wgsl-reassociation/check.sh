@@ -4,7 +4,7 @@
 # and exit with a nonzero code.
 #
 # Steps: evident-std, the shared evidentc library and the experiments whose functions are
-# examined, each on its own, each build timed into records/build.json (measure.py); the proofs
+# examined, each on its own, each build timed into out/build.json (measure.py); the proofs
 # (Lean core and evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual
 # memory); no native_decide; the axioms of the theorems (none may trust Lean.ofReduceBool);
 # the search for the inputs of the controls, against its committed record; the generator
@@ -50,14 +50,16 @@ mkdir -p out records
 here=$(pwd)
 tc=../../scripts/tested-claims.py
 rec=out/tested-claims.json
-rm -f "$rec"
+rm -f "$rec" out/build.json
 
 # `lake build` (with no other argument) is timed: measure.py runs it and writes its cost (wall
-# time, peak resident set size, exit code, toolchain, CPU, date) into records/build.json, under
-# the name of the package being built. Every other use of lake runs it unchanged.
+# time, peak resident set size, exit code, toolchain, CPU, date) into out/build.json, under the
+# name of the package being built. out/ is not tracked: a run does not change the committed
+# records/build.json, which is the record of one run from a state with no build output. Every
+# other use of lake runs it unchanged.
 lake() {
   if [ "$#" -eq 1 ] && [ "$1" = build ]; then
-    (ulimit -v "$mem_kib" && python3 -I "$here/measure.py" "$here/records/build.json" - . -- lake build)
+    (ulimit -v "$mem_kib" && python3 -I "$here/measure.py" "$here/out/build.json" - . -- lake build)
   else
     command lake "$@"
   fi
