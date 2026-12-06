@@ -233,9 +233,10 @@ scope (`Expr.bound_sound`); `none` when there is none of this form.
   difference is in `[la - (hb - 1), ha - lb)`, from the least `la - (hb - 1)` to the largest
   `(ha - 1) - lb`; when both intervals are nonempty, both ends are reached. This is the index
   below a value: `e - k`, for a constant `k`, has an interval whenever the interval of `e`
-  starts at `k` or above, as for `(i + 1) - 1`, which is `i`. Otherwise some difference can
-  wrap, and there is no interval. (When an interval is empty, `hb = 0` among them, there is
-  no value to bound, and the interval given is vacuously sound.)
+  starts at `k` or above, as for `(i + 1) - 1`, which is `i`. Otherwise, when both intervals
+  are nonempty, some difference wraps, and there is no interval. (When an interval is empty,
+  `hb = 0` among them, there is no value to bound, and the interval given is vacuously
+  sound.)
 * `a * b`, with `a` in `[la, ha)` and `b` in `[lb, hb)`: when the largest product
   `(ha - 1) * (hb - 1)` is below `2^32`, nothing wraps and the product is in
   `[la * lb, (ha - 1) * (hb - 1) + 1)`, as for the start `j * N` of row `j` of a grid.
@@ -1110,7 +1111,8 @@ private def rotateLeftWords : IndexedProgram :=
 #guard (Expr.bound [("i", 2)] (.sub (.lit 5) (.var "i"))) = some (4, 6)
 #guard (Expr.bound [("i", 7)] (.sub (.lit 5) (.var "i"))) = none
 -- A 128 × 128 grid: each cell `c = (j + 1) * 128 + (i + 1)` of the 126 × 126 interior takes
--- the value of its left neighbour `c - 1`, proven in range; `i - 1` is refused.
+-- the value of its left neighbour `c - 1`, proven in range. A loop that loads `i - 1` is
+-- refused.
 #guard (IndexedProgram.mk (128 * 128) [.loop "j" 126 [.loop "i" 126 [
   .load "l" (.sub (.add (.mul (.add (.var "j") (.lit 1)) (.lit 128)) (.add (.var "i") (.lit 1))) (.lit 1)),
   .store (.add (.mul (.add (.var "j") (.lit 1)) (.lit 128)) (.add (.var "i") (.lit 1))) (.var "l")]]]).checked
