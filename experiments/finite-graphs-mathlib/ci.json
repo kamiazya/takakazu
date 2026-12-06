@@ -1,0 +1,6 @@
+{
+  "timeout-minutes": 60,
+  "lake-dependencies": ["finite-graphs", "certifying-bfs", "semiring-graph"],
+  "tools": [],
+  "cache-lake-packages": true
+}

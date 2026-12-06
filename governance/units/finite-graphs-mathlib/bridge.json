@@ -1,0 +1,31 @@
+{
+ "unit": "finite-graphs-mathlib/bridge",
+ "experiment": "finite-graphs-mathlib",
+ "modules": [
+  "FiniteGraphsMathlib.Bridge",
+  "FiniteGraphsMathlib.Controls"
+ ],
+ "theorems": [
+  "FiniteGraphs.Bridge.toSimpleGraph_adj",
+  "FiniteGraphs.Bridge.toSimpleGraph_adj_simple",
+  "FiniteGraphs.Bridge.toSym2_injective",
+  "FiniteGraphs.Bridge.isLoop_iff_isDiag",
+  "FiniteGraphs.Bridge.edgeSet_toSimpleGraph",
+  "FiniteGraphs.Bridge.walk_iff_simple",
+  "FiniteGraphs.Bridge.reach_iff",
+  "FiniteGraphs.Bridge.toSimpleGraph_ofSimpleGraph",
+  "FiniteGraphs.Bridge.ofSimpleGraph_toSimpleGraph",
+  "FiniteGraphs.Bridge.relabelIso_apply",
+  "FiniteGraphs.Bridge.toDigraph_adj",
+  "FiniteGraphs.Bridge.toDigraph_loop",
+  "FiniteGraphs.Bridge.toSimpleGraphInclusive_orient",
+  "FiniteGraphs.Bridge.loop_lost",
+  "FiniteGraphs.Bridge.multi_lost",
+  "FiniteGraphs.Bridge.weight_lost",
+  "FiniteGraphs.Bridge.direction_lost"
+ ],
+ "destinations": [
+  "shared-math"
+ ],
+ "scope": "the map from the undirected graphs of experiments/finite-graphs to mathlib's SimpleGraph (Fin n), Sym2 and Digraph, with adjacency, edge sets, walks of simple graphs, reachability of every undirected multigraph, the round trip from SimpleGraph and relabelling as isomorphism, and what the maps lose (loops, repeated edges, weights, direction); requires finite-graphs, so math.dependency-closure is expected unmet; Lean v4.19.0, mathlib at v4.19.0"
+}
