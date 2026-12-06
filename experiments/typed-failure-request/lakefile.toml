@@ -7,7 +7,7 @@
 # failure-outcomes gives the declaration of checked division. Lean core, evidentc and those
 # experiments; no mathlib.
 name = "typed-failure-request"
-defaultTargets = ["TypedFailureRequest"]
+defaultTargets = ["TypedFailureRequest", "report"]
 
 # The shared evidentc library at the repository root (no mathlib).
 [[require]]
@@ -47,3 +47,7 @@ path = "../failure-outcomes"
 [[lean_lib]]
 name = "TypedFailureRequest"
 
+
+[[lean_exe]]
+name = "report"
+root = "Main"
