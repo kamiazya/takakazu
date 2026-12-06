@@ -61,17 +61,17 @@ either order. Its claim says which equality it used, and how many results were N
 of those differed in bits; where none did, it may say that plain bit equality held on its inputs.
 For the Rust programs of the tests, the equality is defined in `scripts/f32_results.rs`. The
 comparisons of the CPU programs (`vectors_cpu.rs`) of posterize-f32, two-sum, vector-length,
-exp-f32, float-float, forward-dual, complex-pairs, exact-sum, binary-format, scalar-params (and
-its `gather_cpu.rs`), wave-grid, fixed-point and dimensioned-quantities use it (binary-format at
+exp-f32, float-float, forward-dual, complex-pairs, exact-sum, binary-format, scalar-params (and its
+`gather_cpu.rs`), wave-grid, fixed-point and dimensioned-quantities use it (binary-format at
 binary32, and the same rule at binary16 and binary64). So do the comparison of `powi` with its
 reference in derive-rayleigh (`reference_cpu.rs`), the contract `nan-equal` of the runner of
 conformance-harness (`runner/harness.rs`), and the programs of `experiments/gpu-conformance` that
-compare `f32` results of a WGSL function on the GPU with the Rust function (posterize, exp,
-length, rayleigh, two_sum, float_float, scalar_params, wave and storage). Where WGSL leaves more open than a NaN's bits (the sign of a zero, values outside
-the domain, the accuracy of a built-in), those programs accept that on top of this equality and
-count it apart. Two comparisons do not use it: the GPU programs exact_sum and conversions,
-whose `f32` words are assembled from integer operations or are conversions whose open cases they
-classify themselves.
+compare `f32` results of a WGSL function on the GPU with the Rust function (posterize, exp, length,
+rayleigh, two_sum, float_float, scalar_params, wave and storage). Where WGSL leaves more open than
+a NaN's bits (the sign of a zero, values outside the domain, the accuracy of a built-in), those GPU
+programs accept that on top of this equality and count it apart. Two comparisons do not use it: the
+GPU programs exact_sum and conversions, whose `f32` words are assembled from integer operations or
+are conversions whose open cases they classify themselves.
 The GPU program fixed_point compares `u32` words only and has no `f32` result to compare.
 `Binary32.rne` keeps returning the one NaN `0x7FC00000`; the model does not change.
 
