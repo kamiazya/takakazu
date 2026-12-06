@@ -1,0 +1,23 @@
+{
+ "unit": "posterize-f32/maxnum",
+ "experiment": "posterize-f32",
+ "modules": [
+  "PosterizeF32.MaxNum"
+ ],
+ "theorems": [
+  "PosterizeF32.maxNumProgram_checked",
+  "PosterizeF32.minNumProgram_checked",
+  "PosterizeF32.maxNumProgram_eval",
+  "PosterizeF32.minNumProgram_eval",
+  "PosterizeF32.maxNumRust_evalF32",
+  "PosterizeF32.minNumRust_evalF32",
+  "PosterizeF32.maxNumWgsl_evalF32",
+  "PosterizeF32.minNumWgsl_evalF32",
+  "PosterizeF32.maxNumWgsl_noConstArith",
+  "PosterizeF32.minNumWgsl_noConstArith"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "maxNum and minNum in the shared f32 IR as definitions on selectLt, with no new operation (Evidentc.Ir.FExpr.maxNum, Evidentc.Ir.FExpr.minNum: three comparisons and choices each, the test for a NaN being Evidentc.Binary32.lt_one_or_zero_lt; Rust nested if, WGSL nested select), incubated as the workaround of writing max and min with Evidentc.Ir.FExpr.max and Evidentc.Ir.FExpr.min, whose result on a NaN is set by the order of the operands, where Rust's f32::max and f32::min return the other operand (experiments/posterize-f32/PosterizeF32/Kernel.lean:23-26 and :41; also the orders that give a literal on a NaN in experiments/exp-total/ExpTotal/Program.lean:103-106), and used by posterize-f32's max_num and min_num of two variables, Lean v4.19.0"
+}

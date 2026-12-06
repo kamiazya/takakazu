@@ -39,3 +39,15 @@ floor_negative_controls_rust	with rustc {rustc} on {host}
 floor_negative_controls_rust	(floor_trunc) mismatches on {floor_mutant.floor_trunc} of the {floor_cpu.count} vector inputs, {floor_mutant.floor_trunc.negative} of them negative
 floor_negative_controls_rust	in place of fract (fract_trunc) on {floor_mutant.fract_trunc}, {floor_mutant.fract_trunc.negative} of them negative
 floor_negative_controls_wesl	floor_trunc differs from the programs on {floor_wgsl_mutant.floor_trunc} of the vector inputs, {floor_wgsl_mutant.floor_trunc.nonneg} of them not negative, and fract_trunc on {floor_wgsl_mutant.fract_trunc}, {floor_wgsl_mutant.fract_trunc.nonneg} of them not negative
+maxnum_rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate maxnum-rust`
+maxnum_wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate maxnum-wesl`
+maxnum_cpu_matches_reference	with rustc {rustc} on {host}
+maxnum_cpu_matches_reference	on the {maxnum_cpu.count} vector pairs
+maxnum_cpu_matches_reference	{maxnum_cpu.agree.reference vectors.compared} results compared (max and min of each pair), {maxnum_cpu.agree.reference vectors.nan} were NaN on both sides, {maxnum_cpu.agree.reference vectors.nan_differ} of them with different bits
+maxnum_cpu_matches_rust_builtin	with rustc {rustc} on {host}
+maxnum_cpu_matches_rust_builtin	{maxnum_cpu.agree.f32::max and f32::min.compared} results compared, {maxnum_cpu.agree.f32::max and f32::min.nan} were NaN on both sides, {maxnum_cpu.agree.f32::max and f32::min.nan_differ} of them with different bits, {maxnum_cpu.agree.f32::max and f32::min.mismatched} mismatched
+maxnum_cpu_matches_rust_builtin	The {maxnum_cpu.zeros.pairs} pairs of zeros with different signs are excluded: there f32::max gave the bits of max_num on {maxnum_cpu.zeros.max_same} and f32::min those of min_num on {maxnum_cpu.zeros.min_same}
+maxnum_negative_controls_rust	with rustc {rustc} on {host}
+maxnum_negative_controls_rust	(max_plain) mismatches on {maxnum_mutant.max_plain} of the vector pairs, {maxnum_mutant.max_plain.nan} of them with a NaN operand
+maxnum_negative_controls_rust	(max_plain_swap) on {maxnum_mutant.max_plain_swap}, {maxnum_mutant.max_plain_swap.nan} of them with a NaN operand
+maxnum_negative_controls_rust	(min_plain) on {maxnum_mutant.min_plain}, {maxnum_mutant.min_plain.nan} of them with a NaN operand

@@ -689,6 +689,18 @@ theorem lt_of_isNaN_right (x : BitVec 32) {y : BitVec 32} (h : isNaN y = true) :
 theorem lt_zero_zero (a b : Bool) : lt (zero a) (zero b) = false := by
   cases a <;> cases b <;> decide
 
+/-- A value that is not a NaN is below `1.0` (`0x3F800000`) or above `+0`: if it is not below
+`1.0`, it is at least `1.0`, so above `+0`. A NaN is neither (`Binary32.lt_of_isNaN_left`,
+`Binary32.lt_of_isNaN_right`), so the two comparisons decide whether a value is a NaN
+(`Ir.FExpr.maxNum`). -/
+theorem lt_one_or_zero_lt {x : BitVec 32} (h : isNaN x = false) :
+    lt x 0x3F800000 = true ∨ lt 0x00000000 x = true := by
+  have h01 : signedUnits 0x00000000 < signedUnits 0x3F800000 := by decide
+  have n1 : isNaN 0x3F800000 = false := by decide
+  have n0 : isNaN 0x00000000 = false := by decide
+  simp only [lt, h, n1, n0, Bool.not_false, Bool.true_and, decide_eq_true_eq]
+  omega
+
 /-- The units of `±∞`, by the formula for normal values, exceed those of every finite value. -/
 theorem units_lt_units_inf {x : BitVec 32} (h : isFinite x = true) (neg : Bool) :
     units x < units (inf neg) := by

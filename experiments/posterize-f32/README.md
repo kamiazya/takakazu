@@ -116,6 +116,46 @@ and what WGSL allows for `floor` and `x - floor(x)` (`wgsl_floor_semantics_scope
 the WGSL sections was read from the editor's draft through a summarizing tool, not verbatim).
 Nothing here runs the WGSL on a GPU.
 
+## maxNum and minNum
+
+The third part adds `maxNum` and `minNum` (IEEE 754-2008; the other operand when one is a NaN, as
+Rust documents `f32::max` and `f32::min`) to the shared `f32` IR as definitions on `selectLt`, with
+no new operation. It has no pre-registration: it was written after the definitions and the
+proofs. It does not change the posterization kernel, the floor and fract programs, their outputs
+or their claims.
+
+The kernel above works around the missing operation: it writes `max(x, 0)` and `min(m, 1)` with
+`Evidentc.Ir.FExpr.max` and `Evidentc.Ir.FExpr.min`, which keep their first operand on a NaN, and
+its docstring (`PosterizeF32/Kernel.lean`, lines 23 to 26) notes that Rust's `f32::max` and
+`f32::min` would return `0` for a NaN. With a literal operand the order of the operands decides
+what a NaN gives; with two variables no order gives `maxNum`, since `max(NaN, y)` must be `y` and
+`max(x, NaN)` must be `x`. `PosterizeF32.MaxNum` has that case: `max_num(a, b)` and
+`min_num(a, b)` of two parameters.
+
+- `Evidentc.Ir.FExpr.maxNum a b` is `b` if `a < b`, otherwise `a` if `a < 1.0` or `0.0 < a`,
+  otherwise `b`; `minNum` compares `b < a` first. The last two comparisons are both false exactly
+  when `a` is a NaN (`Evidentc.Binary32.lt_one_or_zero_lt`). `a` is evaluated five times and `b`
+  three times, and `F32Program.checked` admits the expression only when `a` reads a variable.
+- In `Binary32.rne` (`Evidentc.Ir.FExpr.maxNum_eval`, `minNum_eval`, proven): `b` when `a` is a
+  NaN, `a` when only `b` is, otherwise the larger (smaller) by `Binary32.lt`; on two zeros it is
+  `a`, whatever the signs (`maxNum_eval_zero`, `minNum_eval_zero`).
+- The lowering theorems (`maxNumRust_evalF32`, `minNumRust_evalF32`, `maxNumWgsl_evalF32`,
+  `minNumWgsl_evalF32`) follow from the existing ones; the Rust is nested `if`, the WGSL nested
+  `select`, never a built-in `max` or `min`.
+- Tested: the compiled Rust equals the Lean vectors on 4400 pairs (every ordered pair of 20
+  special values with NaNs, ±0, ±∞ and subnormals, and 4000 pseudo-random pairs), and Rust's own
+  `f32::max` and `f32::min` on the same pairs except the 2 pairs of zeros with different signs,
+  under bit equality up to NaN. On those 2 pairs Rust returned the second operand and `max_num`
+  and `min_num` return the first; Rust leaves that sign unspecified, so it is reported, not
+  compared. A finite set of pairs on one platform, not a proof about Rust.
+- Controls: `max(a, b)` and `min(a, b)` of the IR in place of `maxNum` and `minNum` differ on 64
+  pairs each, all with a NaN operand; `max(b, a)` on 83, 81 with a NaN operand.
+
+Assumed, not proven: Rust's description of `f32::max` and `f32::min` (`rust_max_is_maxnum`), and
+what WGSL allows (`wgsl_maxnum_semantics_scope`): under the Finite Math Assumption a NaN operand
+may be an indeterminate value, so the NaN cases are not guaranteed on a WGSL implementation.
+Nothing here runs the WGSL.
+
 ## Prior work
 
 The search for prior work on the comparison (Lean core's `Float32`, Batteries, mathlib, and

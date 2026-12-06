@@ -1095,6 +1095,12 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.max (.var "x") (.lit 0 0)).toWgsl.print = "select(x, 0., (x) < (0.))"
 #guard (Ir.FExpr.clamp (.var "x") (.lit 0 0) (.lit 1 0)).toWgsl.print =
   "select(select(x, 0., (x) < (0.)), 1., (1.) < (x))"
+-- `maxNum` and `minNum` print as their three `select`s on `<`, not as the built-in `max` and
+-- `min`, which WGSL does not define on a NaN.
+#guard (Ir.FExpr.maxNum (.var "a") (.var "b")).toWgsl.print =
+  "select(select(select(b, a, (0.) < (a)), a, (a) < (1.)), b, (a) < (b))"
+#guard (Ir.FExpr.minNum (.var "a") (.var "b")).toWgsl.print =
+  "select(select(select(b, a, (0.) < (a)), a, (a) < (1.)), b, (b) < (a))"
 
 -- A state update in place whose body is a loop (`Ir.ArrayProgram.toWgslInPlace_run`).
 #guard ((Ir.ArrayProgram.mk ["a", "b"] [.decl "x" (.var "a"), .decl "y" (.var "b"),

@@ -823,6 +823,12 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.max (.var "x") (.lit 0 0)).toRust.print = "if (x) < (0.) { 0. } else { x }"
 #guard (Ir.FExpr.clamp (.var "x") (.lit 0 0) (.lit 1 0)).toRust.print =
   "if (1.) < (x) { 1. } else { if (x) < (0.) { 0. } else { x } }"
+-- `maxNum` and `minNum` print as their three comparisons and choices, not as `f32::max` and
+-- `f32::min`.
+#guard (Ir.FExpr.maxNum (.var "a") (.var "b")).toRust.print =
+  "if (a) < (b) { b } else { if (a) < (1.) { a } else { if (0.) < (a) { a } else { b } } }"
+#guard (Ir.FExpr.minNum (.var "a") (.var "b")).toRust.print =
+  "if (b) < (a) { b } else { if (a) < (1.) { a } else { if (0.) < (a) { a } else { b } } }"
 
 -- A state update in place whose body is a loop: the loop updates `x` and `y`, declared before it,
 -- and the words left in the array are the IR's result (`Ir.ArrayProgram.toRustInPlace_run`).
