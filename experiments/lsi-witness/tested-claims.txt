@@ -1,0 +1,10 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+oracle_matches_vectors	on the {oracle.total} operators of `generate vectors`
+oracle_matches_vectors	verdicts lsi {oracle.lsi}, notLinear {oracle.notLinear}, notShiftInvariant {oracle.notShiftInvariant}, unknown {oracle.unknown}
+oracle_matches_vectors	the {oracle.fragment} operators of input, shift, scale and add only are all lsi
+oracle_matches_vectors	for the {oracle.route} lsi verdicts with n = 8 and m = 65521
+oracle_matches_vectors	refuted {oracle.unknown-refuted}, a refutation outside the checker's probes, and did not refute {oracle.unknown-open}
+oracle_matches_vectors	The oracle reports {oracle.failed} failed lines
+mutants_caught	each of the {mutants.count} mutated checkers
