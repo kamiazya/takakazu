@@ -1,0 +1,11 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+oracle_matches_vectors	on the {oracle.cases} case vectors and {oracle.pads} padding vectors
+oracle_matches_vectors	every value equals the oracle's, {oracle.mismatches} mismatches
+control_counts	counts 17-1: vectors {cc.17-1.vectors}, crop {cc.17-1.crop}, clip {cc.17-1.clip}, square {cc.17-1.square}, remod {cc.17-1.remod}, halve {cc.17-1.halve}, norm2 {cc.17-1.norm2}, pad {cc.17-1.pad} of {cc.17-1.padn}, padok {cc.17-1.padok} of {cc.17-1.padokn}
+control_counts	counts 17-4: vectors {cc.17-4.vectors}, crop {cc.17-4.crop}, clip {cc.17-4.clip}, square {cc.17-4.square}, remod {cc.17-4.remod}, halve {cc.17-4.halve}, norm2 {cc.17-4.norm2}, pad {cc.17-4.pad} of {cc.17-4.padn}, padok {cc.17-4.padok} of {cc.17-4.padokn}
+control_counts	counts 17-8: vectors {cc.17-8.vectors}, crop {cc.17-8.crop}, clip {cc.17-8.clip}, square {cc.17-8.square}, remod {cc.17-8.remod}, halve {cc.17-8.halve}, norm2 {cc.17-8.norm2}, pad {cc.17-8.pad} of {cc.17-8.padn}, padok {cc.17-8.padok} of {cc.17-8.padokn}
+control_counts	counts 257-16: vectors {cc.257-16.vectors}, crop {cc.257-16.crop}, clip {cc.257-16.clip}, square {cc.257-16.square}, remod {cc.257-16.remod}, halve {cc.257-16.halve}, norm2 {cc.257-16.norm2}, pad {cc.257-16.pad} of {cc.257-16.padn}, padok {cc.257-16.padok} of {cc.257-16.padokn}
+control_counts	counts 65521-8: vectors {cc.65521-8.vectors}, crop {cc.65521-8.crop}, clip {cc.65521-8.clip}, square {cc.65521-8.square}, remod {cc.65521-8.remod}, halve {cc.65521-8.halve}, norm2 {cc.65521-8.norm2}, pad {cc.65521-8.pad} of {cc.65521-8.padn}, padok {cc.65521-8.padok} of {cc.65521-8.padokn}
+control_counts	counts 65-4: vectors {cc.65-4.vectors}, crop {cc.65-4.crop}, clip {cc.65-4.clip}, square {cc.65-4.square}, remod {cc.65-4.remod}, halve {cc.65-4.halve}, norm2 {cc.65-4.norm2}, pad {cc.65-4.pad} of {cc.65-4.padn}, padok {cc.65-4.padok} of {cc.65-4.padokn}

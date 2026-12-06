@@ -1,0 +1,8 @@
+{
+ "unit": "assumed-ops/package",
+ "experiment": "assumed-ops",
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "assumed operations of the f32 IR (exp, with per-target stated bounds), their relational semantics and lowerings relative to the assumption, Lean v4.19.0; gap: only the core modules (AssumedOps.Contract, .Target, .Lower, .Channel, .Claims) need no mathlib, while the bound layer (AssumedOps.Bound: the predicates against Real.exp and the channel bound) needs mathlib through experiments/binary32-real, which evidentc-core does not depend on, so it cannot move there as it is"
+}

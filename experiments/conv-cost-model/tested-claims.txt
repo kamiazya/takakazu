@@ -1,0 +1,14 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that bench.sh recorded (its committed record). check.sh
+# fails unless each rendered text below occurs in the claim. Format: scripts/tested-claims.py.
+record timing records/timing.json
+oracle_matches_vectors	on the {oracle.requests} requests of `generate vectors` and their {oracle.runs} run lines
+oracle_matches_vectors	{oracle.mismatches} mismatches
+cpu_matches_vectors	on the {cpu.runs} direct run lines of `generate vectors` ({cpu.evals} evaluations of plans)
+cpu_matches_vectors	{cpu.mismatches} mismatches
+cpu_mutants	each of the {mutants.count} mutated copies makes bench_cpu.rs check fail (exit code 1)
+cpu_timing	run of {timing.date}, {timing.rustc} with -C opt-level=3, CPU {timing.cpu} ({timing.host})
+cpu_timing	k = 1: n_lo {timing.p1.k1.n_lo}, n_hi {timing.p1.k1.n_hi}, P1 {timing.p1.k1.verdict}
+cpu_timing	k = 16: n_lo {timing.p1.k16.n_lo}, n_hi {timing.p1.k16.n_hi}, P1 {timing.p1.k16.verdict}
+cpu_timing	P3 {timing.p3.k1} (k = 1) and {timing.p3.k16} (k = 16); P4 {timing.p4}; P5 {timing.p5}
+cpu_timing	the model crossovers at the measured lengths: costOps {timing.model.k1.ops} and {timing.model.k16.ops}, costMul {timing.model.k1.mul} and {timing.model.k16.mul}

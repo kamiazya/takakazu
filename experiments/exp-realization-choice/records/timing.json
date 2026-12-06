@@ -1,0 +1,13 @@
+{
+  "channel native.greatest_ms": "125.183",
+  "channel native.least_ms": "88.298",
+  "channel native.median_ms": "93.445",
+  "channel polynomial.greatest_ms": "118.700",
+  "channel polynomial.least_ms": "103.083",
+  "channel polynomial.median_ms": "108.464",
+  "cpus": "4",
+  "date": "2026-12-06",
+  "host": "x86_64 Linux",
+  "note": "one run of 31 repetitions on a machine shared with other work; an observation, not a tested claim",
+  "rustc": "1.97.1"
+}
