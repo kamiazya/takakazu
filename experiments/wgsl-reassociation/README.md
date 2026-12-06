@@ -98,6 +98,10 @@ reported because they exist and are checked on every run, not as outcomes of the
   oracle's controls behave as expected (`records/exposure.json`, compared by `check.sh` on every
   run; below).
 
+Any statement that relies on H2, H3, H4 or H5 holds only as "assuming Hn (unknown under the
+pre-registration)". For example: assuming H2 and H3, an unexposed function has one admitted value
+under `rne`; assuming H5, the exposed functions are those of the table below.
+
 Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext`, `Quot.sound`, and for
 some `Classical.choice`; `c4` and `c8` none; no `Lean.ofReduceBool`.
 
@@ -131,6 +135,8 @@ at most `2^20` draws, stopping at the first input whose two values differ
 
 ## Application (H5, recorded unknown; what was observed after the cap)
 
+This section reports what was observed **after the cap of H5 was passed; it is not a claim**.
+
 The functions examined (`WgslReassociation.examined`): the `Wgsl.F32FnDef`s printed by the
 generators of two-sum (3), posterize-f32 (3), f32-transcendentals (4) and
 dimensioned-quantities (1), and the shared library's `Evidentc.Ir.Exp.program` lowered by
@@ -152,8 +158,8 @@ the pre-registration. Both agree on all 12 (`records/exposure.json`, compared on
 Coverage (`records/coverage.json`, checked once by hand): the seven `generate` subcommands of
 the four experiments that print WGSL print 11 `f32` functions, and the text of each of the 11
 examined there was found verbatim in them. `exp_f32` was not compared: it is printed by
-exp-f32, which requires mathlib. So the claim is about **the listed functions**, not about
-every generated function.
+exp-f32, which requires mathlib. So the observation is about **the listed functions**, not
+about every generated function.
 
 Not examined: experiments that require mathlib (float-float, exp-f32, vector-length,
 derive-rayleigh, complex-pairs, wave-grid, log-domain), and the `f32` WGSL of heat-grid,
