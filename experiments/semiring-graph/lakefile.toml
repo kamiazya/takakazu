@@ -1,0 +1,24 @@
+# SemiringGraph: reachability and bounded least-weight walks as matrix powers over the Boolean and
+# min-plus semirings, with sparse (edge list, CSR), traversal (Bellman-Ford rounds, BFS
+# certificates) and fixed-width (u32 saturating) realizations and their proven relations, and the
+# generator of the vectors and the manifest. Lean core, evidentc and certifying-bfs; no mathlib.
+name = "semiring-graph"
+defaultTargets = ["SemiringGraph", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib), for the manifest.
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# CertifyingBfs: Graph, Path, the BFS and its certificate checker with the soundness theorems
+# (experiments/certifying-bfs, Lean core and evidentc only).
+[[require]]
+name = "certifying-bfs"
+path = "../certifying-bfs"
+
+[[lean_lib]]
+name = "SemiringGraph"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
