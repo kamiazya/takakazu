@@ -12,7 +12,11 @@ Written from PREREGISTRATION.md (sections 3, 8 and 9), not from the Lean code. F
 * the in-place Bellman-Ford loop (labels updated in edge-list order);
 * the at-most-k rows in u32 saturating and in u32 wrapping min-plus, with explicit masks, over
   the dense matrix ident + A (A the clamped least weight of the edges (u, v, .), 2^32 - 1 for
-  none), exactly as section 3 defines them.
+  none), exactly as section 3 defines them;
+* the operation counts of section 10 from its formulas (additions and multiplications each):
+  one entry-list or CSR product m, k Jacobi rounds k m, k dense vector steps k n^2, k dense
+  matrix products k n^3, compared with the counts that the generator reports (the last two only
+  where it reports them, n <= 4 and k <= 4).
 
 It compares every field of every case and prints the counts. Exit code 1 on any mismatch, with
 the line and the field reported.
@@ -167,6 +171,7 @@ def decode(x):
 def main(path):
     cases = mismatched = enumerated = sat_diff = wrap_diff = entries = 0
     full = full_equal = 0
+    counted = counted_dense = 0
     walk_cache = {}
     with open(path) as f:
         for lineno, line in enumerate(f, 1):
@@ -209,6 +214,14 @@ def main(path):
                 "bfs": ",".join("-" if d is None else str(d) for d in dist), "check": "1",
                 "sat": ",".join(map(str, sat)), "wrap": ",".join(map(str, wrap)),
             }
+            m = len(edges)
+            small = n <= 4 and k <= 4
+            pair = lambda c: f"{c}:{c}"
+            expected["counts"] = (f"coo:{pair(m)},csr:{pair(m)},jacobi:{pair(k * m)},"
+                                  f"dense:{pair(k * n * n) if small else '-'},"
+                                  f"mpow:{pair(k * n ** 3) if small else '-'}")
+            counted += 1
+            counted_dense += small
             # BFS labels at most k exactly where the at-most-k Boolean row is 1.
             for v in range(n):
                 if (dist[v] is not None and dist[v] <= k) != (batmost[v] == "1"):
@@ -225,6 +238,7 @@ def main(path):
     print(f"sat entries decoding to another value than atmost: {sat_diff} of {entries}")
     print(f"wrap entries decoding to another value than atmost: {wrap_diff} of {entries}")
     print(f"inplace equal to atmost at k = n - 1: {full_equal} of {full}")
+    print(f"counts compared with the formulas: {counted} cases, dense and matrix-power counts on {counted_dense}")
     return 1 if mismatched else 0
 
 

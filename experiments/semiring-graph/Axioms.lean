@@ -12,6 +12,8 @@ import SemiringGraph
 #print axioms SemiringGraph.decode_clamp_iff
 #print axioms SemiringGraph.xorSR_lawful
 -- H2: dense semantics
+#print axioms SemiringGraph.ident_mul
+#print axioms SemiringGraph.mul_ident
 #print axioms SemiringGraph.mmul_assoc
 #print axioms SemiringGraph.mpow_add
 #print axioms SemiringGraph.viter_unit

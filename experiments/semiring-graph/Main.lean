@@ -27,7 +27,9 @@ entries separated by commas, each a natural number or `inf`; `BITS` has `N` char
 * `bexact`, `batmost`: the Boolean rows of the graph without weights;
 * `bfs`: the labels of `CertifyingBfs.bfs` (unproven), `-` for none; `check`: the verdict of
   `CertifyingBfs.check` on its certificate;
-* `sat`, `wrap`: the at-most-`k` rows of `sat32` and `wrap32` with the clamped adjacency.
+* `sat`, `wrap`: the at-most-`k` rows of `sat32` and `wrap32` with the clamped adjacency;
+* `counts`: `coo:A:M,csr:A:M,jacobi:A:M,dense:A:M,mpow:A:M`, the additions and multiplications
+  that the counted realizations of `Cost.lean` report (`countsText`).
 
 Between two steps each vector, and each adjacency, is stored in an array (`memoV`, `memoM`),
 because the definitions are functions and would be evaluated again at every read. The array
@@ -128,6 +130,22 @@ structure Result where
   check : Bool
   sat : SV UInt32
   wrap : SV UInt32
+  counts : String
+
+def cntText (c : Cnt) : String := s!"{c.1}:{c.2}"
+
+/-- The operation counts of the counted realizations (`Cost.lean`): one entry-list product, one
+CSR product and `k` Jacobi rounds on every case; `k` dense vector steps and `k` dense matrix
+products only when `n ≤ 4` and `k ≤ 4` (`-` otherwise), where they are cheap to evaluate. -/
+@[noinline] def countsText (g : WGraph) (csr : Csr MinPlus) (s k : Nat) : String :=
+  let n := g.n
+  let x := unit minPlus s
+  let small := n ≤ 4 && k ≤ 4
+  let dense := if small then cntText (kstepC minPlus n (wAdj g) x k).2 else "-"
+  let mpow := if small then cntText (mpowC minPlus n (wAdj g) k).2 else "-"
+  s!"coo:{cntText (pushAllC minPlus x (fun _ => .inf) g.entries).2}," ++
+  s!"csr:{cntText (pushAllC minPlus x (fun _ => .inf) (csrEntries .inf n csr)).2}," ++
+  s!"jacobi:{cntText (bfJacobiC g s k).2},dense:{dense},mpow:{mpow}"
 
 /-- The labels of a certificate below `n`. -/
 @[noinline] def certRow (n : Nat) (cert : Option CertifyingBfs.Cert) : Array (Option Nat) :=
@@ -155,7 +173,8 @@ def run (c : Case) : Result :=
       | some ct => CertifyingBfs.check ug c.s ct
       | none => false
     sat := atMostRow sat32 n (satAdj g) c.s c.k
-    wrap := atMostRow wrap32 n (satAdj g) c.s c.k }
+    wrap := atMostRow wrap32 n (satAdj g) c.s c.k
+    counts := countsText g csr c.s c.k }
 
 def caseText (id : Nat) (c : Case) (r : Result) : String :=
   let n := c.g.n
@@ -168,7 +187,7 @@ def caseText (id : Nat) (c : Case) (r : Result) : String :=
   s!"bexact={"".intercalate ((List.range n).map fun j => b (r.bexact.get j))} " ++
   s!"batmost={"".intercalate ((List.range n).map fun j => b (r.batmost.get j))} " ++
   s!"bfs={rowText n o r.bfs.get} check={b r.check} " ++
-  s!"sat={rowText n toString r.sat.get} wrap={rowText n toString r.wrap.get}"
+  s!"sat={rowText n toString r.sat.get} wrap={rowText n toString r.wrap.get} counts={r.counts}"
 
 /-! ## Pseudo-random numbers (SplitMix64, only to spread the choices) -/
 
@@ -392,8 +411,8 @@ def claims (st : Stats) : List Claim := [
     "SemiringGraph.boolSR_lawful, minPlus_lawful, sat32_lawful, boolSR_idem, minPlus_idem, sat32_idem, clamp_hom, supp_hom, xorSR_lawful",
     "the semiring laws (addition associative and commutative with identity zero, multiplication associative with two-sided identity one, zero annihilating on both sides, both distributive laws) hold for (Bool, or, and, false, true), for min-plus over the natural numbers with an explicit infinity (zero = inf, one = fin 0) and for u32 saturating min-plus (zero = 2^32 - 1, one = 0); the additions are idempotent; clamp (inf to 2^32 - 1, fin w to min w (2^32 - 1)) is a homomorphism from min-plus onto u32 saturating min-plus, and the support (inf to false) one onto the Boolean semiring"⟩,
   ⟨"dense_semantics", .proven,
-    "SemiringGraph.mmul_assoc, mpow_add, viter_unit, atMost_eq_sum, hom_mpow, hom_atMost",
-    "for every lawful semiring and dimension n: the dense matrix product is associative, the powers add up on indices below n, k vector-matrix products from the unit vector of s give the row s of the k-th power, and, for an idempotent addition, the k-th power of ident + A is the sum of the powers A^d for d <= k; a homomorphism commutes with the powers"⟩,
+    "SemiringGraph.ident_mul, mul_ident, mmul_assoc, mpow_add, viter_unit, atMost_eq_sum, hom_mpow, hom_atMost",
+    "for every lawful semiring and dimension n: ident is a left and right identity of the product on indices below n, the dense matrix product is associative, the powers add up on indices below n, k vector-matrix products from the unit vector of s give the row s of the k-th power, and, for an idempotent addition, the k-th power of ident + A is the sum of the powers A^d for d <= k; a homomorphism commutes with the powers"⟩,
   ⟨"bool_reachability", .proven, "SemiringGraph.bool_exact, SemiringGraph.bool_atMost",
     "for every graph of certifying-bfs whose edges have both ends below n: the entry (s, v) of the k-th Boolean power of the adjacency is true exactly when CertifyingBfs.Path g s v k (a walk of k edges, defined without matrices), and, for v < n, that of (ident + A)^k exactly when there is a walk of at most k edges; k = 0 is the identity"⟩,
   ⟨"minplus_walks", .proven,
@@ -424,7 +443,7 @@ def claims (st : Stats) : List Claim := [
     s!"on {st.cases} cases ({familyText st}; {st.vertices} vertices and {st.edges} edges counted per case): the entry-list and CSR products equal the dense k-step row and the Jacobi rounds the at-most-k row on {st.agree} of {st.cases} cases; the Lean checker accepted {st.accepted} of the {st.cases} certificates of the Lean BFS; {st.satDiff} of {st.satEntries} u32 saturating entries and {st.wrapDiff} wrapping entries decode to another value than the exact at-most-k entry; the in-place Bellman-Ford row equals the at-most-k row at k = n - 1 on {st.inplaceFullEqual} of {st.inplaceFull} cases"⟩,
   ⟨"python_oracle", .tested,
     "check.sh: check_vectors.py (written from PREREGISTRATION.md, not from the Lean code: enumeration of walks for n <= 4 and k <= 4, a recurrence over the number of edges, a queue BFS, u32 saturating and wrapping models with masks) on `generate vectors`",
-    s!"on all {st.cases} cases every field of the vectors equals the oracle (0 mismatched); the walk enumeration and the recurrence agree on the {st.small} cases with n <= 4 and k <= 4; the oracle's own counts of u32 entries decoding to another value ({st.satDiff} saturating, {st.wrapDiff} wrapping) and of in-place rows equal at k = n - 1 ({st.inplaceFullEqual}) equal the generator's"⟩,
+    s!"on all {st.cases} cases every field of the vectors equals the oracle (0 mismatched); the walk enumeration and the recurrence agree on the {st.small} cases with n <= 4 and k <= 4; the oracle's own counts of u32 entries decoding to another value ({st.satDiff} saturating, {st.wrapDiff} wrapping) and of in-place rows equal at k = n - 1 ({st.inplaceFullEqual}) equal the generator's; the additions and multiplications that the generator obtains from the counted realizations (one entry-list product, one CSR product and k Jacobi rounds on every case, k dense vector steps and k dense matrix products on the {st.small} cases with n <= 4 and k <= 4) equal the closed forms of PREREGISTRATION.md, section 10, computed by the oracle"⟩,
   ⟨"rust_agrees", .tested,
     "check.sh: vectors_cpu.rs with semiring_graph.rs (dense, entry-list, CSR with a counting sort, Jacobi and in-place Bellman-Ford, Boolean dense, u32 saturating and wrapping, written by hand from PREREGISTRATION.md) and the BFS bfs_arrays of experiments/certifying-bfs/bfs_cert.rs, compiled with rustc 1.97.1 on x86_64 Linux",
     s!"on all {st.cases} cases the Rust rows equal the Lean rows (0 mismatched). This tests the Rust code on these cases only; nothing about it is proven"⟩,

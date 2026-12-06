@@ -78,7 +78,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 58 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 60 <<<"$axioms"
 
 step "generation (vectors, stats, manifest, in one pass)"
 lake exe generate out out
@@ -113,6 +113,8 @@ python3 "$tc" grab "$rec" lean.small out/check_vectors.log '^cases enumerated by
 python3 "$tc" grab "$rec" lean.satdiff out/check_vectors.log '^sat entries decoding to another value than atmost: ([0-9]+) of'
 python3 "$tc" grab "$rec" lean.wrapdiff out/check_vectors.log '^wrap entries decoding to another value than atmost: ([0-9]+) of'
 python3 "$tc" grab "$rec" lean.inplace-equal out/check_vectors.log '^inplace equal to atmost at k = n - 1: ([0-9]+) of'
+python3 "$tc" grab "$rec" py.cases out/check_vectors.log '^counts compared with the formulas: ([0-9]+) cases'
+python3 "$tc" grab "$rec" lean.small out/check_vectors.log '^counts compared with the formulas: [0-9]+ cases, dense and matrix-power counts on ([0-9]+)$'
 
 step "negative controls: copies of the vectors with one entry changed fail the oracle"
 # The first finite exact entry of the first case with n >= 2, plus one; and the first inf entry

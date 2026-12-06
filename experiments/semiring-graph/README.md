@@ -44,19 +44,19 @@ afterwards. The deviations are listed below.
 
 ## Theorems
 
-All of them hold for every value of their parameters. `Axioms.lean` lists 58 theorems, and each
+All of them hold for every value of their parameters. `Axioms.lean` lists 60 theorems, and each
 depends on `propext`, `Classical.choice` and `Quot.sound` only.
 
 | Hypothesis | Theorems | Statement |
 |---|---|---|
 | H1 laws | `boolSR_lawful`, `minPlus_lawful`, `sat32_lawful`, `*_idem`, `clamp_hom`, `supp_hom`, `decode_clamp_iff` | Boolean, min-plus and `u32` saturating min-plus are semirings with idempotent addition. `clamp` (`inf ↦ 2^32 - 1`, `fin w ↦ min w (2^32 - 1)`) is a homomorphism onto `sat32`, and `supp` (`inf ↦ false`) is one onto `boolSR`. |
-| H2 dense | `mmul_assoc`, `mpow_add`, `viter_unit`, `atMost_eq_sum`, `hom_mpow`, `hom_atMost` | The product is associative and the powers add up. `k` vector steps give a row of `A^k`. With idempotent addition, `(ident ⊕ A)^k = ⊕_{d ≤ k} A^d`. Homomorphisms commute with the powers. |
+| H2 dense | `ident_mul`, `mul_ident`, `mmul_assoc`, `mpow_add`, `viter_unit`, `atMost_eq_sum`, `hom_mpow`, `hom_atMost` | `ident` is a left and right identity of the product on indices below `n`. The product is associative and the powers add up. `k` vector steps give a row of `A^k`. With idempotent addition, `(ident ⊕ A)^k = ⊕_{d ≤ k} A^d`. Homomorphisms commute with the powers. |
 | H3 Boolean | `bool_exact`, `bool_atMost` | If every edge has both ends below `n`: `(A^k) s v = true ↔ Path g s v k`, with `k = 0` the identity; and for `v < n`, the at-most entry is true exactly when there is a walk of `d ≤ k` edges. |
 | H4 min-plus | `minPlus_exact`, `minPlus_atMost`, `Least.eq_inf_iff`, `Least.eq_fin_iff`, `supp_wAdj` | The entry is `inf` exactly when there is no walk of `k` (at most `k`) edges, and `fin w` exactly when there is one of weight `w` and none lighter. |
 | H5 sparse | `vmulCoo_eq`, `vmulCsr_eq`, `csrEntries_buildCsr` | For every lawful semiring and entries whose rows are below `n`: entry list = dense, and CSR = entry list, on every index. |
-| H6 traversals | `bfJacobi_eq`, `bfJacobi_least`, `bfs_atMost` | `k` Jacobi rounds give the at-most-`k` min-plus row. For an accepted BFS certificate, the at-most-`k` Boolean entry of `v` is true exactly when `dist[v] ≤ k`. |
-| H7 precision | `sat_exact`, `sat_atMost`, `sat_decode_iff`, `sat_decode_of_bound` | The `sat32` powers are the clamped exact powers. An entry decodes exactly when the exact value is `inf` or below `2^32 - 1`. With weights `≤ c` and `k * c < 2^32 - 1`, every at-most-`k` entry decodes exactly. |
-| H8 stabilization | `pigeon`, `short_walk`, `minPlus_stable`, `bool_stable` | For `s, v < n` and `k ≥ n - 1`, the at-most-`k` entry equals the at-most-`(n - 1)` entry, in min-plus and, through `supp`, in Boolean. |
+| H6 traversals | `bfJacobi_eq`, `bfJacobi_least`, `bfs_atMost` | If every edge has both ends below `n` (`EdgesIn`), `k` Jacobi rounds give the at-most-`k` min-plus row (for `v < n`). For an accepted BFS certificate, the at-most-`k` Boolean entry of `v` is true exactly when `dist[v] ≤ k`. |
+| H7 precision | `sat_exact`, `sat_atMost`, `sat_decode_iff`, `sat_decode_of_bound` | The `sat32` powers are the clamped exact powers. An entry decodes exactly when the exact value is `inf` or below `2^32 - 1`. If every edge has both ends below `n` (`EdgesIn`), with weights `≤ c` and `k * c < 2^32 - 1`, every at-most-`k` entry of `v < n` decodes exactly. |
+| H8 stabilization | `pigeon`, `short_walk`, `minPlus_stable`, `bool_stable` | If every edge has both ends below `n` (`EdgesIn`), for `s, v < n` and `k ≥ n - 1`, the at-most-`k` entry equals the at-most-`(n - 1)` entry, in min-plus and, through `supp`, in Boolean. |
 | H10 counts | `dotC_eq`, `vmulC_eq`, `kstepC_eq`, `mmulC_eq`, `mpowC_eq`, `vmulCoo_count`, `vmulCsr_count`, `bfJacobiC_eq`, `prediction_counts` | The counted realizations return the same values, and count: dense `vmul` `n²` additions and `n²` multiplications, `mmul` `n³`, `k` dense vector steps `k n²`, `k` dense products `k n³`, the entry-list and CSR products `m`, `k` Jacobi rounds `k m`. For `n = 2^10` and `m = 2^12`: `(n - 1) n² = 1072693248` against `(n - 1) m = 4190208`. |
 
 H9, the relation to reachability-lfp, is not attempted; see the section on that relation below.
@@ -110,7 +110,9 @@ computes:
 - the Boolean rows, from sets of vertices;
 - the BFS labels, from a queue;
 - the in-place loop;
-- the `u32` rows, from explicit masks.
+- the `u32` rows, from explicit masks;
+- the operation counts of section 10, from the formulas, compared with the `counts` field that
+  the generator takes from the counted realizations (deviation 9).
 
 Results (tested):
 
@@ -155,9 +157,22 @@ These results say nothing about other machines, compilers or targets.
 
 ## Relation to reachability-lfp (Rule B)
 
-`experiments/reachability-lfp` was not on `main` when this implementation started. That is the
-moment the first `.lean` file was written. Rule B of the pre-registration (section 4) therefore
-applies:
+The timeline, as facts:
+
+- The pre-registration was committed as 980524a at 2026-12-06 09:17:14 UTC.
+- The implementation was started right after that, at about 09:17 UTC. At that time pull request
+  #435 (experiments/reachability-lfp) was open and not merged; its state had been checked through
+  the GitHub API at about 09:11 UTC. So Rule B of the pre-registration (section 4) was chosen.
+- #435 was merged into main as 9a73bc7 at 2026-12-06 09:35:47 UTC, after the pre-registration
+  and before the implementation commit 8573f4a (10:53:46 UTC).
+- The time at which the first `.lean` file was written cannot be verified from git. The file
+  system of the working machine, which is not part of the repository, shows: `lakefile.toml`,
+  `lean-toolchain` and `lake-manifest.json` created at 09:23:03 UTC, without a dependency on
+  reachability-lfp; `SemiringGraph/Semiring.lean` created at 09:34:19 UTC and
+  `SemiringGraph/Matrix.lean` at 09:34:54 UTC, before the merge at 09:35:47 UTC. These are
+  file-system times, not verifiable from the repository.
+
+Under Rule B:
 
 - reachability-lfp is not a dependency;
 - its `F`, `iter` and `lfp` are not restated here;
@@ -165,8 +180,9 @@ applies:
   is the `(k + 1)`-th iterate of that experiment, and the at-most-`(n - 1)` vector its least fixed
   point.
 
-The Boolean stabilization is obtained from the min-plus one through `supp` (`bool_stable`). If
-reachability-lfp is merged later, Rule B is kept, and P-LFP is left to a separate pull request.
+The Boolean stabilization is obtained from the min-plus one through `supp` (`bool_stable`). #435
+was merged as 9a73bc7. As the pre-registration requires, the rule is not changed, and P-LFP is
+left to a separate pull request, whose pre-registration is commit 2f70501 (branch semiring-lfp).
 
 ## Stopping rule
 
@@ -186,7 +202,7 @@ weakened.
 | H9 | 0 (not attempted, Rule B) | 80 | 200 |
 | H10 `Cost.lean` | 203 | 100 | |
 | Controls `Controls.lean` | 107 | 120 | |
-| Package (with `Main.lean` 492, `Axioms.lean` 68, root 9) | 2206 | | 2500 |
+| Package (with `Main.lean` 511, `Axioms.lean` 70, root 9) | 2227 | | 2500 |
 
 ## Claims
 
@@ -226,7 +242,10 @@ guarantee for other inputs.
    wrote a nested JSON object, kept as `records/timing-raw.json`.
    `scripts/tested-claims.py` reads flat string records. The present `measure.sh --convert` turns
    that raw object into `records/timing.json`, and applies the decision rule in code. The
-   measurement was not repeated, so that the recorded run is the first and only one.
+   measurement was not repeated, so that the recorded run is the first and only one. The raw
+   object holds the minimum, median, maximum and interquartile range per realization only:
+   `bench.rs` printed only these summaries, and the 31 individual times of each realization were
+   not written anywhere, so they cannot be added without a new run, which was not made.
 6. **The generator writes its three files in one pass** (`generate out DIR`), because each pass
    takes about three minutes. `vectors`, `stats` and `manifest` are still available separately.
 7. **`vmulCoo` has no dimension argument.** It needs none, and the dimension enters `vmulCoo_eq`
@@ -234,6 +253,21 @@ guarantee for other inputs.
 8. **Statements stronger than registered.** `bool_exact` holds without `s < n` and `v < n`. H4 is
    stated with `Least`, and its two "exactly when" forms are the corollaries `Least.eq_inf_iff` and
    `Least.eq_fin_iff`.
+
+9. **The counts of section 10 in the oracle are checked in part.** Section 8 says that the oracle
+   computes the counts of section 10 from the formulas. It does, and compares them with the counts
+   that the generator obtains from the counted realizations of `Cost.lean` (field `counts`). One
+   entry-list product, one CSR product and `k` Jacobi rounds are compared on all 19942 cases. The
+   dense `k`-step and matrix-power counts are reported and compared only on the 18168 cases with
+   `n ≤ 4` and `k ≤ 4`, because the counted dense realizations hold their vectors in lists, which
+   makes them too slow for `n = 64` in the generator. For every `n` and `k` these counts are proven
+   (`kstepC_eq`, `mpowC_eq`); the restriction is on the test only.
+10. **`buildCsr` is not counted.** Section 10 says "`buildCsr` is counted and reported, without a
+    prediction". `buildCsr` is defined by its result (deviation 1), with one filter of the entry
+    list per row. A count of that definition would count the specification, not the counting
+    sort that the Rust code runs, so it would not report the cost of building the layout. The
+    Rust counting sort is not instrumented either. The count was not made, and nothing is claimed
+    about the cost of building the CSR layout.
 
 ## Not checked
 
