@@ -182,7 +182,7 @@ bash "$checker" wgsl out/refined_values.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "generate check: the proven claims are met; evidence_reaches_lowering, which is not proven, is not"
-lake exe generate check evidence_rules=proven,contracts_compose=proven,u32_propagation=proven,u32_conversions=proven,real_vs_rounded_positivity=proven,positive_is_library_comparison=proven,positivity_through_operations=proven,finiteness_needs_range=proven,erasure_safe=proven,boundary_validation_required=proven,kernel_model=proven,kernel_ir_programs=proven,lowering_exact=proven
+lake exe generate check evidence_rules=proven,contracts_compose=proven,u32_propagation=proven,u32_conversions=proven,real_vs_rounded_positivity=proven,positive_is_library_comparison=proven,positivity_through_operations=proven,finiteness_needs_range=proven,erasure_safe=proven,boundary_validation_required=proven,kernel_model=proven,kernel_ir_programs=proven,lowering_exact_rust=proven,lowering_exact_wesl=proven
 set +e
 lake exe generate check erasure_safe=proven,evidence_reaches_lowering=proven > out/check_unmet.log 2>&1
 rc=$?

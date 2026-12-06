@@ -424,13 +424,19 @@ example : rustStepEqualsModelSupported.map
     (Assurance.checkSupports [·] [rustStepRequirement .assumed ["rust_semantics_faithful"]]) =
       some [rustStepRequirement .assumed ["rust_semantics_faithful"]] := by decide
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place: none, every claim id here is one that several manifests share. -/
+def places : String → Option (Report.Target × Report.Layer) := fun _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str s!"xorshift32 ({shiftsText xorshift32})"),
     ("state", Json.str "u32"),
     ("layers", layersJson 1 (layersOf xorshift32 stepContract)),
     ("cost", Cost.manifestMember 1 [Cost.ofRust xorshift32Rust] [Cost.ofWgsl xorshift32Wgsl]),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def hex (x : BitVec 32) : String :=
   let s := (Nat.toDigits 16 x.toNat).asString
@@ -454,7 +460,7 @@ def main (args : List String) : IO UInt32 := do
   | ["rust"] => IO.println (← IO.ofExcept rust); pure 0
   | ["wesl"] => IO.println (← IO.ofExcept wesl); pure 0
   | ["rust-api"] => IO.println (← IO.ofExcept rustApi); pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["rust-host"] => IO.println rustHost; pure 0
   | ["fingerprints"] => printFingerprints (fingerprintsOf xorshift32 stepContract)
   | ["layer", name] => printLayerText (layersOf xorshift32 stepContract) name

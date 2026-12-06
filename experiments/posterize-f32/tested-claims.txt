@@ -13,12 +13,12 @@ cpu_matches_reference	{vectors_cpu.rs.agree.reference vectors.nan} results were 
 cpu_exhaustive	with rustc {rustc} on {host}
 cpu_exhaustive	on every one of the {vectors_cpu.rs.exhaustive.patterns} f32 bit patterns under bit equality up to NaN (scripts/f32_results.rs; {vectors_cpu.rs.exhaustive.differ} differ
 cpu_exhaustive	{vectors_cpu.rs.agree.exhaustive results.nan} results were NaN on both sides, {vectors_cpu.rs.agree.exhaustive results.nan_differ} of them with different bits
-negative_controls	with rustc {rustc} on {host}
-negative_controls	differs on {mutant.min_swap} of the vector inputs
-negative_controls	on {mutant.max_swap} (the NaN inputs and -0, which give +0), and the built-ins
-negative_controls	other operand, on {mutant.builtin_min_max} (
-negative_controls	min_swap differs on {wgsl_mutant.min_swap} and max_swap on {wgsl_mutant.max_swap} of the vector inputs
-negative_controls	the built-in mutant differs on all {wgsl_mutant.builtin_min_max} of them
+negative_controls_rust	with rustc {rustc} on {host}
+negative_controls_rust	differs on {mutant.min_swap} of the vector inputs
+negative_controls_rust	on {mutant.max_swap} (the NaN inputs and -0, which give +0), and the built-ins
+negative_controls_rust	other operand, on {mutant.builtin_min_max} (
+negative_controls_wesl	min_swap differs on {wgsl_mutant.min_swap} and max_swap on {wgsl_mutant.max_swap} of the vector inputs
+negative_controls_wesl	the built-in mutant differs on all {wgsl_mutant.builtin_min_max} of them
 gpu_values	experiments/gpu-conformance/run-posterize.sh (run by the gpu-conformance workflow, not a required check), recorded in experiments/gpu-conformance/records/posterize.json (run of {gpu.date})
 gpu_values	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
 gpu_values	differs on {gpu.mutant.vectors.mismatched} vector inputs and {gpu.mutant.exhaustive.mismatched} bit patterns and fails

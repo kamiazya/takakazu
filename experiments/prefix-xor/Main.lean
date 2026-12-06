@@ -114,6 +114,12 @@ example := @prefixXor64Wgsl_eval
 example := @prefixXorWgsl_chain
 example := @prefixXorWgsl_noConstArith
 
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the
+WGSL on the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
+def cpuGpuAgreement (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-prefix-xor.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/prefix-xor.json (run of 2026-12-02): the emitted WGSL prefix_xor and prefix_xor_u64 on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and native implementations that walk the bits one at a time; negative controls with the last shift amount of prefix_xor changed and with the carry of prefix_xor_u64 taken from bit 30 each fail",
+    s!"bitwise: on the {vectorInputs.length} inputs of `generate vectors` and 4194304 pseudo-random inputs, every output word of both functions was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native implementations (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩
+
 def claims : List Claim := [
   ⟨"reference_vectors", .proven, "PrefixXor.reference_vectors (decide)",
     "the reference loop gives, on 8 bits from the state false, the mask 0b00001110 for 0b00010010 (a region opened at bit 1 and closed at bit 4) and 0b00000010 for 0b00000110, the mask 0 and the state false for 0 from false and the mask 0xFF and the state true from true; on 32 bits, the mask 0x80000000 and the state true for 0x80000000 from false, and the masks 0x55555555 (state false) and 0xAAAAAAAA (state true) for 0xFFFFFFFF from false and from true"⟩,
@@ -153,8 +159,8 @@ def claims : List Claim := [
     s!"PrefixXor.prefixXor evaluated by compiled Lean, at 64 bits and at 32 bits on the lower word, equals the Python implementation on {vectorInputs.length} inputs ({edgeCount} edge cases, {edgeMasks.length} masks with {stateWords.length} state words each, every mask of one bit from the states 0 and 1, and {vectorInputs.length - edgeCount - 128} pseudo-random masks)"⟩,
   ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors` and native implementations in vectors_cpu.rs that walk the bits one at a time",
     s!"the compiled Rust prefix_xor and prefix_xor_u64 equal the reference on the {vectorInputs.length} vector inputs, and equal the native implementations on the 16777216 inputs of a pseudo-random set; the compiled prefix_xor chained over 8 words through the outgoing state equals the native implementation over the 256 bits on the 65536 blocks of a pseudo-random set"⟩,
-  ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-prefix-xor.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/prefix-xor.json (run of 2026-12-02): the emitted WGSL prefix_xor and prefix_xor_u64 on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and native implementations that walk the bits one at a time; negative controls with the last shift amount of prefix_xor changed and with the carry of prefix_xor_u64 taken from bit 30 each fail",
-    s!"bitwise: on the {vectorInputs.length} inputs of `generate vectors` and 4194304 pseudo-random inputs, every output word of both functions was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native implementations (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩,
+  cpuGpuAgreement "cpu_gpu_agreement_rust",
+  cpuGpuAgreement "cpu_gpu_agreement_wesl",
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL functions compute on other drivers or on GPU hardware are not tested"⟩
 ]
@@ -165,11 +171,23 @@ def costMember (depth : Nat) : String :=
   Cost.manifestMember depth [Cost.ofRustArray prefixXorRust, Cost.ofRustArray prefixXor64Rust]
     [Cost.ofWgslArray prefixXorWgsl, Cost.ofWgslArray prefixXor64Wgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "reference_is_parity" | "reference_composition" => some (.shared, .model)
+  | "program64_matches_reference" | "program_composition" | "complement_as_xor" =>
+    some (.shared, .lowering)
+  | "cpu_gpu_agreement_rust" => some (.rust, .execution)
+  | "cpu_gpu_agreement_wesl" => some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "the prefix XOR of a u32 mask, and of a u64 mask as two u32 words, with an incoming state bit: bit i of the mask is the parity of bits 0 to i xor the state; returns the mask and the outgoing state"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -188,7 +206,7 @@ def main (args : List String) : IO UInt32 := do
       let w := words64 (prefixXor q (s != 0)) ++ words (prefixXor (Ir.U64.lo q) (s != 0))
       IO.println (" ".intercalate ((Ir.U64.hi q :: Ir.U64.lo q :: s :: w).map (toString ·.toNat)))
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | _ =>
     IO.eprintln "usage: generate (rust | wesl | vectors | manifest | cost)"

@@ -236,7 +236,7 @@ bash "$checker" wgsl out/complex_pairs.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "generate check: the proven claims are met; what is not covered is not"
-lake exe generate check algebraic_interpretation=proven,division_exact_scalars=proven,add_error_bound=proven,mul_error_bound=proven,mul_re_not_relative=proven,field_laws_fail=proven,division_binary32_controls=proven,abs_le_compares_magnitudes=proven,layouts_agree=proven,smith_select_equals_model=proven,model_mutations_fail=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven,lowering_keeps_exact_meaning=proven,lowering_keeps_error_bounds=proven
+lake exe generate check algebraic_interpretation=proven,division_exact_scalars=proven,add_error_bound=proven,mul_error_bound=proven,mul_re_not_relative=proven,field_laws_fail=proven,division_binary32_controls=proven,abs_le_compares_magnitudes=proven,layouts_agree=proven,smith_select_equals_model=proven,model_mutations_fail=proven,rust_ast_denotes_program=proven,wgsl_ast_denotes_program=proven,lowering_keeps_exact_meaning_rust=proven,lowering_keeps_exact_meaning_wesl=proven,lowering_keeps_error_bounds_rust=proven,lowering_keeps_error_bounds_wesl=proven
 set +e
 lake exe generate check add_error_bound=proven,not_covered=proven > out/check_unmet.log 2>&1
 rc=$?

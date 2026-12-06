@@ -214,8 +214,10 @@ def claims : List Claim := [
     "rounding a coefficient of any length to p >= 1 digits, to nearest with ties to even, gives a number z with |z.coeff| < 10^p, an exponent not below the input's, and |x - z| at most half of 10^z.exp (half a unit in the last place of the result), stated in units of 10^x.exp; rounding in a format is none exactly when the exponent of z, as roundTo returns it, is below emin or above emax (the result is not normalized, so it can be none where another member of the cohort would fit); the product in a format is the exact product rounded, with the same bound. Not proven: that the number of digits dropped is the least possible, and any operation with subnormal numbers, infinities, NaNs or signed zeros, none of which is defined"⟩,
   ⟨"add_program_proven", .proven, "Decimal.decAdd_eval, Decimal.add_eq_i32, Decimal.decAdd_targets, with OverflowPolicy.i32CheckedAdd_eval of experiments/overflow-policy",
     "dec2_add, the checked i32 sum of experiments/overflow-policy as a program of the u32 IR, returns [a + b, 1] when the true sum is representable and [0, 0] otherwise, that is Decimal.Format.add of a 32-bit format of any scale, on every pair of words; so do its Rust and WGSL ASTs"⟩,
-  ⟨"lowering_exact", .proven, "Decimal.programs_checked (decide +kernel), Decimal.targets_eval, from Evidentc.Ir.ArrayProgram.toRust?_eval, toWgsl?_eval and toWgsl?_noConstArith through OverflowPolicy.rustArray_eval, wgslArray_eval and wgslArray_noConstArith",
-    "each of the four programs passes the IR check, and its Rust and WGSL ASTs return the words the program returns on every list of arguments; the WGSL ASTs contain no arithmetic on const-expressions. This relates the ASTs to the IR programs, not the programs to the decimal model"⟩,
+  ⟨"lowering_exact_rust", .proven, "Decimal.programs_checked (decide +kernel), Decimal.targets_eval, from Evidentc.Ir.ArrayProgram.toRust?_eval through OverflowPolicy.rustArray_eval",
+    "each of the four programs passes the IR check, and its Rust AST returns the words the program returns on every list of arguments. This relates the ASTs to the IR programs, not the programs to the decimal model"⟩,
+  ⟨"lowering_exact_wesl", .proven, "Decimal.programs_checked (decide +kernel), Decimal.targets_eval, from Evidentc.Ir.ArrayProgram.toWgsl?_eval and toWgsl?_noConstArith through OverflowPolicy.wgslArray_eval and wgslArray_noConstArith",
+    "each of the four programs passes the IR check, and its WGSL AST returns the words the program returns on every list of arguments; the WGSL ASTs contain no arithmetic on const-expressions. This relates the ASTs to the IR programs, not the programs to the decimal model"⟩,
   ⟨"programs_known_arguments", .proven, "Decimal.programs_known (decide +kernel)",
     "on the 24 argument pairs of Decimal.knownMul and the 20 arguments of Decimal.knownX (ties to both neighbours and both signs, the ends of the range, the first products and rescalings that overflow), the programs of dec2_mul, dec4_to_dec2 and dec2_to_dec4 return what Decimal.Format.mul and Decimal.Format.rescale specify with nearest-even. A statement about those arguments only"⟩,
   ⟨"programs_match_model", .tested, "`generate vectors` (compiled Lean): Ir.ArrayProgram.eval of each function against Decimal.Format.add, mul and rescale",
@@ -232,14 +234,18 @@ def claims : List Claim := [
     s!"the compiled functions equal the vectors on the {vectorCount} vector argument lists (0 mismatches), and equal the reference on the 16777216 argument pairs (0 mismatched) of a pseudo-random set in the four families of the vectors (each function, after decoding [value, ok] to an Option). Not a statement about other arguments"⟩,
   ⟨"cpu_mutants", .tested, "check.sh: mutated copies of the emitted Rust, compiled with rustc 1.97.1 on x86_64 Linux and run by vectors_cpu.rs on the vectors",
     "each of the 7 mutated copies makes vectors_cpu.rs fail (exit code 1, with mismatches against the vectors): dec2_mul rounding ties up instead of to even, dec2_mul rounding down, dec2_mul without the range check of the low word, dec2_mul without the check of the high word, dec4_to_dec2 rounding ties up, dec2_to_dec4 with the scale factor 10 instead of 100, and dec2_to_dec4 with a bound that is one too large"⟩,
-  ⟨"signed_bits_assumed", .assumed, "Rust reference (Numeric cast: casting between two integers of the same size is a no-op) and " ++ wgslSpec ++ ": § 17.2.1 bitcast",
-    "an i32 is passed to and returned from the functions as its two's complement bits, by `as` between i32 and u32 in Rust and bitcast in WGSL; the proofs are about words read with BitVec.toInt and do not cover the casts"⟩,
+  ⟨"signed_bits_assumed_rust", .assumed, "Rust reference (Numeric cast: casting between two integers of the same size is a no-op)",
+    "an i32 is passed to and returned from the functions as its two's complement bits, by `as` between i32 and u32 in Rust; the proofs are about words read with BitVec.toInt and do not cover the casts"⟩,
+  ⟨"signed_bits_assumed_wesl", .assumed, wgslSpec ++ ": § 17.2.1 bitcast",
+    "an i32 is passed to and returned from the functions as its two's complement bits, by bitcast in WGSL; the proofs are about words read with BitVec.toInt and do not cover the casts"⟩,
   ⟨"rust_semantics_faithful", .assumed, "Rust reference (Arithmetic and Logical Binary Operators, Comparison Operators, If expressions, Array expressions, let statements) and the documentation of u32::wrapping_add and u32::wrapping_mul",
     "Evidentc.Rust.ArrayFnDef.eval agrees with rustc on the emitted subset: u32 parameters and let bindings, u32 ^, & and |, << and >> by a literal below 32, wrapping_add and wrapping_mul, / and % by a literal that is not 0, if on == and < of u32, and an array of two u32 values. No emitted function uses a 64-bit type or a method of i32; vectors_cpu.rs compares with those by test"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, wgslSpec ++ ": § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 +, *, / and %, § 8.1.1 const Expressions, § 8.9 Comparison Expressions, § 8.10 Bit Expressions for ^, &, |, << and >>, § 17.3.3 select, § 8.6 Array Value Expressions, § 7.4 for variable declarations",
     "Evidentc.Wgsl.ArrayFnDef.eval agrees with WGSL on the emitted subset: u32 + and * modulo 2^32 with an operand that reads a variable, u32 / and % by a literal that is not 0 with a dividend that is not a const-expression, u32 ^, & and |, << and >> by a literal below 32 (logical), select on == and < of u32, declared variables, and array<u32, 2> values"⟩,
-  ⟨"printers_faithful", .assumed, "none: Evidentc.Rust.ArrayFnDef.print and Evidentc.Wgsl.ArrayFnDef.print are not proven to print text that parses back to the same AST",
-    "the printed functions are the ASTs that the proofs are about; check.sh only checks that rustc and naga accept the printed files and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: Evidentc.Rust.ArrayFnDef.print is not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc accepts the printed file and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: Evidentc.Wgsl.ArrayFnDef.print is not proven to print text that parses back to the same AST",
+    "the printed WGSL functions are the ASTs that the proofs are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"gpu_values", .unknown, "none",
     "no GPU run was made: the values the WGSL functions compute on any driver or GPU hardware are not tested. The WESL is validated by naga only"⟩,
   ⟨"decimal_floating_point_code", .unknown, "none",
@@ -257,11 +263,24 @@ def costMember (depth : Nat) : String :=
     (arrayFns.map (fun (n, p) => Cost.ofRustArray (rustArrayOf n p)))
     (arrayFns.map (fun (n, p) => Cost.ofWgslArray (wgslArrayOf n p)))
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "tenth_not_dyadic" | "fixed_overflow_explicit" | "fixed_add_sub_exact" | "fixed_mul_rounded"
+  | "fixed_rescale" | "fixed_conversions" | "float_cohorts" | "float_add_exact" | "float_round"
+  | "decimal_floating_point_code" | "other_operations" | "financial_compliance" =>
+    some (.shared, .model)
+  | "add_program_proven" | "programs_known_arguments" | "programs_match_model"
+  | "mul_rescale_programs_all_arguments" => some (.shared, .lowering)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "decimal fixed-point values (an integer n with a scale s, denoting n / 10^s, in an i32) with checked overflow and explicit rounding, as branch-free u32 IR programs; and a model of finite decimal floating point"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def showWords (ws : List (BitVec 32)) : String := " ".intercalate (ws.map (toString ·.toNat))
 
@@ -286,7 +305,7 @@ def main (args : List String) : IO UInt32 := do
       | .ok s => IO.println s
       | .error e => IO.eprintln e; return 1
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

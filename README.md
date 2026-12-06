@@ -92,7 +92,7 @@ An excerpt; `...` marks text left out of the generator's output:
 {"claim": "f32_literal_rounding",   "status": "assumed", "evidence": "target language rules"}
 {"claim": "bounded_numeric_error",  "status": "proven",  "evidence": "DeriveRayleigh.sky_f32_error, ...",
  "scope": "for every finite f32 input x with 1 ≤ x ≤ 10^6 ... |result − k/λ^4| ≤ ((1+u)^2/(1−u)^7 − 1)·k/λ^4 ... u = 2^-24 ..."}
-{"claim": "cpu_gpu_agreement",      "status": "tested",  "evidence": "experiments/gpu-conformance/run-rayleigh.sh: WGSL on Mesa lavapipe ..."}
+{"claim": "cpu_gpu_agreement_wesl", "status": "tested",  "evidence": "experiments/gpu-conformance/run-rayleigh.sh: WGSL on Mesa lavapipe ..."}
 {"claim": "finite_on_positive_inputs", "status": "refuted",
  "scope": "positive f32 inputs whose λ^4 underflows to 0 give +inf"}
 ```

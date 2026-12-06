@@ -302,10 +302,11 @@ theorem sky_wgsl_error_shared (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 �
       330001 / 10000 * u * skySolution.value.eval (skyEnv (toReal x)) :=
   sky_wgsl_error x hx h1 h2 z (allowedEmitted_inlined hz)
 
-/-- **Claim `cpu_gpu_agreement`.** On finite inputs `1 ≤ x ≤ 10^6` (nm), every result that
-the WGSL error model allows for the sky expression is within `43 · u` (about
-`2.56 · 10^-6`) relative of the binary32 round-to-nearest-even result, which the Rust code
-computes (claim `rust_f32_is_ieee_binary32`, assumed). -/
+/-- **Claims `cpu_gpu_agreement_model_rust` and `cpu_gpu_agreement_model_wesl`.** On finite
+inputs `1 ≤ x ≤ 10^6` (nm), every result that the WGSL error model allows for the sky
+expression is within `43 · u` (about `2.56 · 10^-6`) relative of the binary32
+round-to-nearest-even result, which the Rust code computes (claim `rust_f32_is_ieee_binary32`,
+assumed). -/
 theorem sky_cpu_gpu (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toReal x)
     (h2 : toReal x ≤ 10 ^ 6) (z : BitVec 32) (hz : skyExpr.Allowed wgslAllowed (fun _ => x) z) :
     |toReal z - toReal (skyFinite.evalF32 Binary32.rne x)| ≤
@@ -334,10 +335,10 @@ theorem sky_cpu_gpu (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toReal 
     _ ≤ 43 * u * |c| := by
         apply mul_le_mul_of_nonneg_left hc'; positivity
 
-/-- **Claim `cpu_gpu_agreement`, for the generated code.** On finite inputs `1 ≤ x ≤ 10^6`
-(nm), every result that the WGSL error model allows for the generated code, where
-`lambda_um` and `cse_0` are each evaluated once, is within `43 · u` relative of the binary32
-round-to-nearest-even result. -/
+/-- **Claims `cpu_gpu_agreement_model_rust` and `cpu_gpu_agreement_model_wesl`, for the
+generated code.** On finite inputs `1 ≤ x ≤ 10^6` (nm), every result that the WGSL error
+model allows for the generated code, where `lambda_um` and `cse_0` are each evaluated once, is
+within `43 · u` relative of the binary32 round-to-nearest-even result. -/
 theorem sky_cpu_gpu_shared (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toReal x)
     (h2 : toReal x ≤ 10 ^ 6) (z : BitVec 32) (hz : AllowedEmitted wgslAllowed (fun _ => x) z) :
     |toReal z - toReal (skyFinite.evalF32 Binary32.rne x)| ≤

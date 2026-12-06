@@ -179,9 +179,9 @@ No mutant of the emitted Rust is claimed to be undetectable, and no mutant other
 
 | Status | Claims |
 |---|---|
-| proven | `contract_fragment`, `monitor_agreement`, `outcomes_defined`, `unsupported_refused`, `unchecked_not_success`, `policies`, `monitoring_not_enforcement`, `no_universal_claim`, `kernel_programs`, `records_bound`, `negative_controls_model` |
-| tested | `programs_match_model` (the compiled Lean against the model), `reference_matches_python` (the vectors against Python's `int`), `rust_output_parses`, `wesl_output_validates`, `artifact_hash_matches`, `cpu_matches_vectors`, `cpu_mutants`, `observations_recorded` |
-| assumed | `finding_has_no_universal_form` and `context_strings_recorded` (read from the definitions and from `check.sh`, not theorems), `lean_runtime_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` |
+| proven | `contract_fragment`, `monitor_agreement_rust`, `monitor_agreement_wesl`, `outcomes_defined`, `unsupported_refused`, `unchecked_not_success`, `policies`, `monitoring_not_enforcement`, `no_universal_claim`, `kernel_programs_rust`, `kernel_programs_wesl`, `records_bound`, `negative_controls_model` |
+| tested | `programs_match_model` (the compiled Lean against the model), `reference_matches_python` (the vectors against Python's `int`), `rust_output_parses`, `wesl_output_validates`, `artifact_hash_matches_rust`, `artifact_hash_matches_wesl`, `cpu_matches_vectors`, `cpu_mutants`, `observations_recorded` |
+| assumed | `finding_has_no_universal_form` and `context_strings_recorded` (read from the definitions and from `check.sh`, not theorems), `lean_runtime_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl` |
 | unknown | `gpu_values`, `overhead_time`, `f32_monitor`, `not_covered` |
 
 The vectors are: for `midpoint`, `midpoint_monitored` and `midpoint_enforced`, every pair of the 14 edge values `0`, `1`, `2`, `3`, `16`, `17`, `32`, `33`, `100`, `117`, `2^31 - 1`, `2^31`, `2^32 - 2` and `2^32 - 1`, then 300 pseudo-random pairs; for the two monitors, every triple of the edge values, then 600 pseudo-random triples. A test over these inputs says nothing about other inputs; the theorems do.
@@ -189,7 +189,7 @@ The vectors are: for `midpoint`, `midpoint_monitored` and `midpoint_enforced`, e
 ## Assumptions on the platform
 
 - **Lean.** The theorems are about the definitions as the Lean kernel reads them. The vectors, the calls and the hashes come from the definitions compiled by Lean to native code (`lean_runtime_assumed`); Python and `sha256sum` check its output.
-- **Rust and WGSL.** That the evaluators of the Rust and WGSL ASTs agree with rustc and with the WGSL specification on the emitted subset, and that the printers print those ASTs, is assumed (`rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful`).
+- **Rust and WGSL.** That the evaluators of the Rust and WGSL ASTs agree with rustc and with the WGSL specification on the emitted subset, and that the printers print those ASTs, is assumed (`rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl`).
 - **Python.** `check_vectors.py` and `check_observations.py` trust Python's `int` and `hashlib`.
 - **SHA-256.** Equal hashes are read as equal texts; a collision is not ruled out.
 

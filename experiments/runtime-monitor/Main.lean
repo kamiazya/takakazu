@@ -261,11 +261,29 @@ example := @OverflowPolicy.wgslArray_noConstArith
 def wgslSpec : String :=
   "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/)"
 
+/-- The claims `monitor_agreement_rust` and `monitor_agreement_wesl`: one theorem covers the IR and
+the Rust and WGSL ASTs of every generated monitor, so the claim of each target has the same text. -/
+def monitorAgreement (id : String) : Claim :=
+  ⟨id, .proven, "RuntimeMonitor.Contract.toExpr?_eval, RuntimeMonitor.monitor?_eval, RuntimeMonitor.monitor?_success_iff, RuntimeMonitor.monitor?_violation_iff, RuntimeMonitor.monitor?_eval_arity, RuntimeMonitor.monitor?_targets, from OverflowPolicy.rust_eval and OverflowPolicy.wgsl_eval (experiments/overflow-policy)",
+    "for every contract and signature for which the generator returns a monitor, and every list of arguments of the length of the signature: the monitor returns 1 if the contract holds of the named words and 0 if it does not; so it returns 1 if and only if the contract holds and 0 if and only if it does not; on a list of another length it has no value. The Rust and WGSL ASTs of the monitor, produced by the checked lowerings of the shared library, return the same word. The statement is about the semantics of the IR and of the two ASTs, for every generated monitor, not only those of the kernel"⟩
+
+/-- The claims `kernel_programs_rust` and `kernel_programs_wesl`: one statement covers the IR and
+the Rust and WGSL ASTs of the four programs, so the claim of each target has the same text. -/
+def kernelPrograms (id : String) : Claim :=
+  ⟨id, .proven, "RuntimeMonitor.generated, RuntimeMonitor.midpoint_eval, RuntimeMonitor.monitorBetween_eval, RuntimeMonitor.monitorNear_eval, RuntimeMonitor.midpointMonitored_eval, RuntimeMonitor.midpointEnforced_eval, RuntimeMonitor.targets, RuntimeMonitor.midpoint_targets, RuntimeMonitor.wgsl_noConstArith, from OverflowPolicy.rust_eval, OverflowPolicy.wgsl_eval, OverflowPolicy.rustArray_eval, OverflowPolicy.wgslArray_eval, OverflowPolicy.wgsl_noConstArith and OverflowPolicy.wgslArray_noConstArith (experiments/overflow-policy)",
+    "the generator returns the four programs of the kernel midpoint(a, b) = (a + b) >> 1 with a wrapping sum. On every argument, in the IR and in the Rust and WGSL ASTs: midpoint returns (a + b) >> 1; monitor_between returns 1 if (a ≤ y and y ≤ b) or (b ≤ y and y ≤ a), else 0; monitor_near returns 1 if |a - b| ≤ 32 implies |y - a| ≤ 16 on natural numbers, else 0; midpoint_monitored returns the kernel's value and the verdict of between on it; midpoint_enforced returns [value, 1] where between holds of it and [0, 0] where it does not. The WGSL ASTs contain no arithmetic on const-expressions"⟩
+
+/-- The claims `artifact_hash_matches_rust` and `artifact_hash_matches_wesl`: one check compares the
+hashes of the Rust and the WESL file, so the claim of each target has the same text. -/
+def artifactHashMatches (id : String) : Claim :=
+  ⟨id, .tested, "check.sh: `generate hashes` (SHA-256 computed by Evidentc.Sha256 on the generated text) against sha256sum of out/runtime_monitor.rs and out/runtime_monitor.wesl",
+    "the two hashes that the generator states for its Rust and WESL text equal the hashes that sha256sum computes of the 2 files written by `generate rust` and `generate wesl`; a copy of the Rust file with one byte appended has another hash. Equal hashes are read as equal texts; a SHA-256 collision is not ruled out"⟩
+
 def claims : List Claim := [
   ⟨"contract_fragment", .proven, "RuntimeMonitor.Atom.within_iff_natAbs, RuntimeMonitor.Contract.imp_holds, RuntimeMonitor.Contract.toExpr?_isSome",
     "contracts are formulas over named u32 words (BitVec 32), the inputs and outputs of one call: terms are names, literals and wrapping sums and products; atoms are a ≤ b, a = b, the tolerance within a b tol, a property of one word from RefinedValues.Pred (nonzero, below n) and a binary32 tolerance; formulas are atoms under and, or and not. The tolerance atom holds if and only if the absolute difference of the two natural numbers is at most tol, so nothing wraps in it; p implies q is not p or q. A verdict expression of the u32 IR exists for a contract if and only if no atom of it is the binary32 tolerance. The predicate of every contract, the binary32 atom included, is decidable in Lean; that is an instance, not a theorem listed here. The terms have no subtraction, division or shift, and there are no quantifiers and no state across calls"⟩,
-  ⟨"monitor_agreement", .proven, "RuntimeMonitor.Contract.toExpr?_eval, RuntimeMonitor.monitor?_eval, RuntimeMonitor.monitor?_success_iff, RuntimeMonitor.monitor?_violation_iff, RuntimeMonitor.monitor?_eval_arity, RuntimeMonitor.monitor?_targets, from OverflowPolicy.rust_eval and OverflowPolicy.wgsl_eval (experiments/overflow-policy)",
-    "for every contract and signature for which the generator returns a monitor, and every list of arguments of the length of the signature: the monitor returns 1 if the contract holds of the named words and 0 if it does not; so it returns 1 if and only if the contract holds and 0 if and only if it does not; on a list of another length it has no value. The Rust and WGSL ASTs of the monitor, produced by the checked lowerings of the shared library, return the same word. The statement is about the semantics of the IR and of the two ASTs, for every generated monitor, not only those of the kernel"⟩,
+  monitorAgreement "monitor_agreement_rust",
+  monitorAgreement "monitor_agreement_wesl",
   ⟨"outcomes_defined", .proven, "RuntimeMonitor.judge_success_iff, RuntimeMonitor.judge_violation_iff, RuntimeMonitor.judge_unsupported_iff, RuntimeMonitor.judge_unchecked_iff, RuntimeMonitor.observe_success_iff, RuntimeMonitor.observe_violation_iff, RuntimeMonitor.observe_unsupported_iff, RuntimeMonitor.observe_unchecked_iff, RuntimeMonitor.Outcome.code_injective",
     "one call has one of four outcomes. unsupported is reported if and only if no monitor was generated for the contract. unchecked is reported if and only if a monitor was generated and either the policy did not ask for the call or the monitor gave no verdict (for a generated monitor: the arguments are not those of the signature). success is reported if and only if a monitor was generated, the policy asked for the call, the arguments are those of the signature and the contract holds of them; violation if and only if the same with the contract not holding. The four codes 0 (violation), 1 (success), 2 (unchecked) and 3 (unsupported) are distinct. A contract without a monitor is unsupported also when the policy is off"⟩,
   ⟨"unsupported_refused", .proven, "RuntimeMonitor.monitor?_none_of_unsupported, RuntimeMonitor.monitored?_none_of_unsupported, RuntimeMonitor.enforced?_none_of_unsupported, RuntimeMonitor.monitored?_none_of_outside_name, RuntimeMonitor.enforced?_none_of_outside_name, RuntimeMonitor.observe_unsupported, RuntimeMonitor.nearF32_unsupported, RuntimeMonitor.trivial_refused, RuntimeMonitor.naive_f32_check_disagrees",
@@ -278,8 +296,8 @@ def claims : List Claim := [
     "for a kernel that is one expression of its parameters, and every contract for which the programs are generated: the monitored program returns [v, verdict] where v is the value of the unmonitored kernel on the same arguments, whether the contract holds or not; the enforced program returns [v, 1] where the contract holds and [d, 0] where it does not, which for d = 0 are the words of a rejected result (OverflowPolicy.checkedWords). On (0xFFFFFFFF, 3) midpoint returns 1, midpoint_monitored [1, 0] and midpoint_enforced [0, 0]. In the model of experiments/refined-values, the statement check p x stops on a word if and only if the monitor of that property returns 0 on it: that check is enforcement of what the monitor observes. A kernel with statements or loops is not covered by these theorems, and the IR has no statement that stops, so a trap on a target is not generated"⟩,
   ⟨"no_universal_claim", .proven, "RuntimeMonitor.sound_iff_all_success, RuntimeMonitor.samples_all_success, RuntimeMonitor.unsampled_violation, RuntimeMonitor.between_not_sound, RuntimeMonitor.midpoint_between_iff, RuntimeMonitor.near_vacuous_success",
     "a contract with a monitor is sound for a function (ContractVacuity.Spec.Sound: it holds on every input) if and only if the monitor, switched on, reports success on every list of arguments. Successes on some inputs are not that: between succeeds on each of the 16 inputs of samples and is violated on (0xFFFFFFFF, 3), which is not among them, so between is not sound for midpoint. What is true of every input is a theorem: midpoint satisfies between if and only if a + b < 2^32. A success may be vacuous: on (0, 100, 50) near succeeds because |a - b| ≤ 32 fails, while |y - a| ≤ 16 fails too. No statistical statement is made about inputs that were not observed"⟩,
-  ⟨"kernel_programs", .proven, "RuntimeMonitor.generated, RuntimeMonitor.midpoint_eval, RuntimeMonitor.monitorBetween_eval, RuntimeMonitor.monitorNear_eval, RuntimeMonitor.midpointMonitored_eval, RuntimeMonitor.midpointEnforced_eval, RuntimeMonitor.targets, RuntimeMonitor.midpoint_targets, RuntimeMonitor.wgsl_noConstArith, from OverflowPolicy.rust_eval, OverflowPolicy.wgsl_eval, OverflowPolicy.rustArray_eval, OverflowPolicy.wgslArray_eval, OverflowPolicy.wgsl_noConstArith and OverflowPolicy.wgslArray_noConstArith (experiments/overflow-policy)",
-    "the generator returns the four programs of the kernel midpoint(a, b) = (a + b) >> 1 with a wrapping sum. On every argument, in the IR and in the Rust and WGSL ASTs: midpoint returns (a + b) >> 1; monitor_between returns 1 if (a ≤ y and y ≤ b) or (b ≤ y and y ≤ a), else 0; monitor_near returns 1 if |a - b| ≤ 32 implies |y - a| ≤ 16 on natural numbers, else 0; midpoint_monitored returns the kernel's value and the verdict of between on it; midpoint_enforced returns [value, 1] where between holds of it and [0, 0] where it does not. The WGSL ASTs contain no arithmetic on const-expressions"⟩,
+  kernelPrograms "kernel_programs_rust",
+  kernelPrograms "kernel_programs_wesl",
   ⟨"records_bound", .proven, "RuntimeMonitor.finding_refuted, RuntimeMonitor.finding_refuted_iff, RuntimeMonitor.finding_observed, RuntimeMonitor.finding_cons_unbound, RuntimeMonitor.finding_filter_bound, RuntimeMonitor.finding_examples",
     "an observation record names the contract, the context (the hash of the generated code, the toolchain and the target, three strings), the index of the call, its words and the outcome. finding reads the records of one contract in one expected context: it is a refutation if and only if some record bound to that contract and context is a violation, and the refuting record is one of the records; otherwise no bound record is a violation and its two numbers are the number of bound successes and the number of bound records that are unchecked or unsupported; the finding of a list is the finding of its records that are bound, so a record of another contract or context changes nothing, whatever its outcome and wherever it stands. Fixed instance: a violation recorded for artifact-2 leaves the finding for artifact-1 at 1 success and 1 call not observed, and the same violation recorded for artifact-1 refutes. The theorems are about the Lean function; check_observations.py applies the same rule to the adapter's records and is tested, not proven equal to it"⟩,
   ⟨"negative_controls_model", .proven, "RuntimeMonitor.weaker_bound_passes, RuntimeMonitor.mutated_tolerance_passes",
@@ -294,18 +312,20 @@ def claims : List Claim := [
     "Evidentc.Rust.U32FnDef.eval and Evidentc.Rust.ArrayFnDef.eval agree with rustc on the emitted subset: u32 parameters and let bindings, wrapping_add, ^ with a literal, >> by the literal 1, if on == and < of u32 with two u32 values, and an array of two u32 values"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, wgslSpec ++ ": § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 +, § 8.1.1 const Expressions, § 8.7 Bit Expressions for ^ and >>, § 8.9 Comparison Expressions, § 17.3.3 select, § 8.6 Array Value Expressions, § 7.4 for variable declarations",
     "Evidentc.Wgsl.U32FnDef.eval and Evidentc.Wgsl.ArrayFnDef.eval agree with WGSL on the emitted subset: u32 + modulo 2^32 with an operand that reads a variable, ^ with a literal, >> by the literal 1u, select on == and < of u32, declared variables, and array<u32, 2> values"⟩,
-  ⟨"printers_faithful", .assumed, "none: the print functions of the Rust and WGSL ASTs are not proven to print text that parses back to the same AST",
-    "the printed functions are the ASTs that the proofs are about; check.sh only checks that rustc and naga accept the printed files and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: the print function of the Rust AST is not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc accepts the printed file and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: the print function of the WGSL AST is not proven to print text that parses back to the same AST",
+    "the printed WGSL functions are the ASTs that the proofs are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"programs_match_model", .tested, "`generate vectors` (compiled Lean): the value of each of the five programs in the IR's semantics against the model (mid, Between, Near and OverflowPolicy.checkedWords)",
-    s!"the programs return the words of the model on the {vectorCount} vector argument lists: for midpoint, midpoint_monitored and midpoint_enforced every pair of the {edges.length} edge values 0, 1, 2, 3, 16, 17, 32, 33, 100, 117, 2^31 - 1, 2^31, 2^32 - 2 and 2^32 - 1, then {generatedPairCount} pseudo-random pairs (two uniform words; b within 40 of a uniform a); for monitor_between and monitor_near every triple of the edge values, then {generatedTripleCount} pseudo-random triples (b within 40 and y within 24 of a uniform a; three uniform words; uniform a and b with y within 1 of their wrapping midpoint). The statement is proven for all arguments (kernel_programs); this run is of the compiled code. Not a statement about other arguments"⟩,
+    s!"the programs return the words of the model on the {vectorCount} vector argument lists: for midpoint, midpoint_monitored and midpoint_enforced every pair of the {edges.length} edge values 0, 1, 2, 3, 16, 17, 32, 33, 100, 117, 2^31 - 1, 2^31, 2^32 - 2 and 2^32 - 1, then {generatedPairCount} pseudo-random pairs (two uniform words; b within 40 of a uniform a); for monitor_between and monitor_near every triple of the edge values, then {generatedTripleCount} pseudo-random triples (b within 40 and y within 24 of a uniform a; three uniform words; uniform a and b with y within 1 of their wrapping midpoint). The statement is proven for all arguments (kernel_programs_rust and kernel_programs_wesl); this run is of the compiled code. Not a statement about other arguments"⟩,
   ⟨"reference_matches_python", .tested, "check_vectors.py: the kernel and the two contracts written with Python's int, against `generate vectors`",
     s!"the vectors equal an independent computation that shares no code with the Lean definitions on {vectorCount} argument lists, 0 mismatches; the vectors include, for each monitor, argument lists with the verdict 1 and with the verdict 0, and for near also lists on which its precondition fails. Not a statement about other arguments"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`",
     "the emitted Rust file parses and type-checks without warnings on the rustc used"⟩,
   ⟨"wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate wesl`",
     "the emitted WESL uses no WESL-only syntax and parses and validates as a WGSL module with the naga version used. Says nothing about other WGSL implementations or about the values computed on a GPU"⟩,
-  ⟨"artifact_hash_matches", .tested, "check.sh: `generate hashes` (SHA-256 computed by Evidentc.Sha256 on the generated text) against sha256sum of out/runtime_monitor.rs and out/runtime_monitor.wesl",
-    "the two hashes that the generator states for its Rust and WESL text equal the hashes that sha256sum computes of the 2 files written by `generate rust` and `generate wesl`; a copy of the Rust file with one byte appended has another hash. Equal hashes are read as equal texts; a SHA-256 collision is not ruled out"⟩,
+  artifactHashMatches "artifact_hash_matches_rust",
+  artifactHashMatches "artifact_hash_matches_wesl",
   ⟨"cpu_matches_vectors", .tested, "monitor_cpu.rs vectors against `generate vectors`, with rustc 1.97.1 on x86_64 Linux",
     s!"the compiled functions equal the vectors on the {vectorCount} vector argument lists (0 mismatches). Not a statement about other arguments"⟩,
   ⟨"cpu_mutants", .tested, "check.sh: mutated copies of the emitted Rust, each of one function, compiled with rustc 1.97.1 on x86_64 Linux and run by monitor_cpu.rs on the vectors",
@@ -334,14 +354,31 @@ def costMember (depth : Nat) : String :=
     (scalarFns.map (fun (n, p) => Cost.ofWgslU32 (OverflowPolicy.wgslOf n p)) ++
       arrayFns.map (fun (n, p) => Cost.ofWgslArray (OverflowPolicy.wgslArrayOf n p)))
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "contract_fragment" | "outcomes_defined" | "unchecked_not_success" | "policies"
+  | "no_universal_claim" | "records_bound" | "negative_controls_model"
+  | "finding_has_no_universal_form" | "overhead_time" | "f32_monitor" => some (.shared, .model)
+  | "unsupported_refused" | "monitoring_not_enforcement" | "programs_match_model" =>
+    some (.shared, .lowering)
+  | "monitor_agreement_rust" | "kernel_programs_rust" => some (.rust, .lowering)
+  | "monitor_agreement_wesl" | "kernel_programs_wesl" => some (.wesl, .lowering)
+  | "artifact_hash_matches_rust" => some (.rust, .printing)
+  | "artifact_hash_matches_wesl" => some (.wesl, .printing)
+  | "context_strings_recorded" | "observations_recorded" => some (.rust, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "monitors generated from a decidable fragment of contracts over u32 words (comparisons, an input/output relation, a tolerance with an explicit bound), the four outcomes of an observation, opt-in policies, records bound to an artifact and a context, and the midpoint kernel with a monitor inline and with enforcement"),
     ("artifacts", Json.objectLines 1 [
       ("rust", Json.inlineObject [("sha256", Json.str (Sha256.hex rustText))]),
       ("wesl", Json.inlineObject [("sha256", Json.str (Sha256.hex weslText))])]),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def showWords (ws : List (BitVec 32)) : String := " ".intercalate (ws.map (toString ·.toNat))
 
@@ -378,7 +415,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"rust {Sha256.hex rustText}"
     IO.println s!"wesl {Sha256.hex weslText}"
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ => IO.eprintln usage; pure 2

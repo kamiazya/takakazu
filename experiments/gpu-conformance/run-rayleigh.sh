@@ -2,7 +2,8 @@
 # Runs the WGSL rayleigh function of experiments/derive-rayleigh on Mesa lavapipe (the
 # llvmpipe Vulkan driver, which runs on the CPU) on every f32 input from 1 to 10^6, and
 # compares each result with the generated Rust function within the tolerance 43·u of
-# DeriveRayleigh.sky_cpu_gpu (claim cpu_gpu_agreement of derive-rayleigh).
+# DeriveRayleigh.sky_cpu_gpu (claims cpu_gpu_agreement_rust and cpu_gpu_agreement_wesl of
+# derive-rayleigh).
 #
 # Usage: bash run-rayleigh.sh
 #

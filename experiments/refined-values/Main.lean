@@ -227,26 +227,34 @@ def claims : List Claim := [
     "the kernel (a * b + a) % m with the contract a, b < 65536 and 1 ≤ m ≤ 65536. Under the contract no product or sum wraps: the word is (a * b + a) mod m of naturals and is below 65536. The model program with six checks (four that validate the inputs, NonZero m before the remainder and Below 65536 of the result) returns the value under the contract and stops outside it. With no fact assumed, erase removes the two checks at the uses and keeps the four validating ones; with the contract assumed it removes all six. The program with no check returns the value on every input, equals the checked one under the contract, and differs outside it: on (65536, 0, 1) the checked program stops and the erased one returns 0"⟩,
   ⟨"kernel_ir_programs", .proven, "RefinedValues.programs_checked, RefinedValues.irChecked_eval, RefinedValues.irBoundary_eval, RefinedValues.irErased_eval, RefinedValues.boundary_agrees, RefinedValues.erased_agrees, RefinedValues.erased_differs, RefinedValues.irErased_model, RefinedValues.irErased_model_differs, RefinedValues.unguarded_rejected",
     "three programs of the u32 IR that return [value, ok]: index_checked and index_boundary return, on every argument, the words of the checked model program's result ([v, 1] for a value, [0, 0] where it stops), so they are equal everywhere; index_erased returns [(a * b + a) % (m with 0 replaced by 1), 1] on every argument, which equals index_checked under the contract and differs on (65536, 0, 1): [0, 0] against [0, 1]. For m ≠ 0, index_erased returns the words of the contract-erased model program; at m = 0 they differ (on (5, 0, 0) the model returns 5 and index_erased [0, 1]). All three pass the IR check; the erased program with the bare parameter m as the divisor does not, so the divisor guard stays in all three"⟩,
-  ⟨"lowering_exact", .proven, "RefinedValues.targets_agree, RefinedValues.targets_differ, RefinedValues.wgsl_noConstArith, from OverflowPolicy.rustArray_eval, OverflowPolicy.wgslArray_eval and OverflowPolicy.wgslArray_noConstArith (experiments/overflow-policy)",
-    "the Rust and WGSL ASTs of the three functions, produced by the checked lowerings of the shared library: index_boundary returns what index_checked returns on every argument, index_erased returns what index_checked returns on every argument that satisfies the contract, and on (65536, 0, 1) index_checked returns [0, 0] and index_erased [0, 1], in both targets; the WGSL ASTs contain no arithmetic on const-expressions"⟩,
+  ⟨"lowering_exact_rust", .proven, "RefinedValues.targets_agree, RefinedValues.targets_differ, from OverflowPolicy.rustArray_eval (experiments/overflow-policy)",
+    "the Rust ASTs of the three functions, produced by the checked lowering of the shared library: index_boundary returns what index_checked returns on every argument, index_erased returns what index_checked returns on every argument that satisfies the contract, and on (65536, 0, 1) index_checked returns [0, 0] and index_erased [0, 1]"⟩,
+  ⟨"lowering_exact_wesl", .proven, "RefinedValues.targets_agree, RefinedValues.targets_differ, RefinedValues.wgsl_noConstArith, from OverflowPolicy.wgslArray_eval and OverflowPolicy.wgslArray_noConstArith (experiments/overflow-policy)",
+    "the WGSL ASTs of the three functions, produced by the checked lowering of the shared library: index_boundary returns what index_checked returns on every argument, index_erased returns what index_checked returns on every argument that satisfies the contract, and on (65536, 0, 1) index_checked returns [0, 0] and index_erased [0, 1]; the WGSL ASTs contain no arithmetic on const-expressions"⟩,
   ⟨"ir_programs_by_construction", .assumed, "none: read from the definitions, not a theorem",
     "index_checked, index_boundary and index_erased are written by hand to follow the model programs kernel, erase [] kernel and erase contract kernel: one select for each check, in the order of the checks. There is no translation from the model's statements to the IR, so that the IR programs have the checks of the model programs is by construction. Exceptions: the IR programs compute the value before the checks, where the model checks first, and every remainder has the divisor guard, which the model does not have. What is proven is the equality of results (kernel_ir_programs)"⟩,
   ⟨"positive_is_library_comparison", .proven, "RefinedValues.positive_iff_lt",
     "for every bit pattern x, Positive x holds if and only if Evidentc.Binary32.lt (zero false) x is true: Positive is the comparison 0 < x of the shared library (IEEE 754 compareQuietLess, the comparison of Evidentc.Ir.FExpr.selectLt); so, by the definition of Positive and positive_inf, it is false on a NaN and on both zeros and true on +inf"⟩,
-  ⟨"positive_is_target_comparison", .assumed, "IEEE 754-2019 § 5.11; the assumption of the shared library that Rust's < on f32 computes Evidentc.Binary32.lt, and the WGSL scope stated there",
-    "Positive is what the comparison 0 < x of Rust tests on an f32, and of WGSL on an f32 that is neither subnormal, nor infinite, nor a NaN. Proven: Positive is the library's comparison (positive_is_library_comparison). Not a theorem: that a target's < computes that comparison. WGSL may flush a subnormal operand to zero, so 0 < x may be false there on a positive subnormal x, and may give an indeterminate value on a NaN or an infinity (WGSL § 15.7.2)"⟩,
+  ⟨"positive_is_target_comparison_rust", .assumed, "IEEE 754-2019 § 5.11; the assumption of the shared library that Rust's < on f32 computes Evidentc.Binary32.lt",
+    "Positive is what the comparison 0 < x of Rust tests on an f32. Proven: Positive is the library's comparison (positive_is_library_comparison). Not a theorem: that Rust's < computes that comparison"⟩,
+  ⟨"positive_is_target_comparison_wesl", .assumed, "IEEE 754-2019 § 5.11; the WGSL scope stated in the shared library",
+    "Positive is what the comparison 0 < x of WGSL tests on an f32 that is neither subnormal, nor infinite, nor a NaN. Proven: Positive is the library's comparison (positive_is_library_comparison). Not a theorem: that WGSL's < computes that comparison. WGSL may flush a subnormal operand to zero, so 0 < x may be false there on a positive subnormal x, and may give an indeterminate value on a NaN or an infinity (WGSL § 15.7.2)"⟩,
   ⟨"evidence_reaches_lowering", .unknown, "none; RefinedValues.unguarded_rejected shows the gap for one program",
     "the IR of the shared library admits a remainder only when its divisor is non-zero by its syntax, and no evidence about a parameter reaches the check before lowering: the guard select(m == 0, 1, m) stays in index_erased although the contract gives m ≠ 0. Erasing that guard needs an IR that carries refinements, which this experiment does not design"⟩,
-  ⟨"target_division_by_zero", .unknown, "none",
-    "what Rust and WGSL do with a remainder by zero is not modelled or tested: the model's a % 0 = a is the value of BitVec, and the emitted code never divides by zero because of the divisor guard"⟩,
+  ⟨"target_division_by_zero_rust", .unknown, "none",
+    "what Rust does with a remainder by zero is not modelled or tested: the model's a % 0 = a is the value of BitVec, and the emitted code never divides by zero because of the divisor guard"⟩,
+  ⟨"target_division_by_zero_wesl", .unknown, "none",
+    "what WGSL does with a remainder by zero is not modelled or tested: the model's a % 0 = a is the value of BitVec, and the emitted code never divides by zero because of the divisor guard"⟩,
   ⟨"lean_runtime_assumed", .assumed, "none: the Lean compiler and runtime are not verified",
     "the theorems are about the Lean definitions as the kernel reads them. The vectors come from those definitions compiled by Lean to native code; that the compiled code computes what the definitions denote is assumed; check_vectors.py compares its output with Python"⟩,
   ⟨"rust_semantics_faithful", .assumed, "Rust reference (Arithmetic and Logical Binary Operators, Comparison Operators, If expressions, let statements, Array expressions) and the documentation of u32::wrapping_add and u32::wrapping_mul",
     "Evidentc.Rust.ArrayFnDef.eval agrees with rustc on the emitted subset: u32 parameters and let bindings, wrapping_add and wrapping_mul, % with a divisor that is never zero, if on == and < of u32 with two u32 values, and an array of two u32 values"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, wgslSpec ++ ": § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 +, * and %, § 8.1.1 const Expressions, § 8.9 Comparison Expressions, § 17.3.3 select, § 8.6 Array Value Expressions, § 7.4 for variable declarations",
     "Evidentc.Wgsl.ArrayFnDef.eval agrees with WGSL on the emitted subset: u32 + and * modulo 2^32 with an operand that reads a variable, u32 % with a divisor that is never zero, select on == and < of u32, declared variables, and array<u32, 2> values"⟩,
-  ⟨"printers_faithful", .assumed, "none: Evidentc.Rust.ArrayFnDef.print and Evidentc.Wgsl.ArrayFnDef.print are not proven to print text that parses back to the same AST",
-    "the printed functions are the ASTs that the proofs are about; check.sh only checks that rustc and naga accept the printed files and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: Evidentc.Rust.ArrayFnDef.print is not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc accepts the printed file and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: Evidentc.Wgsl.ArrayFnDef.print is not proven to print text that parses back to the same AST",
+    "the printed WGSL functions are the ASTs that the proofs are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"programs_match_model", .tested, "`generate vectors` (compiled Lean): Ir.ArrayProgram.eval of each of the three programs against the model (kernelWords for index_checked and index_boundary, guardedValue and 1 for index_erased)",
     s!"the programs return the words of the model on the {vectorCount} vector argument lists (for each of the {arrayFns.length} functions, every triple of the {edges.length} edge values 0, 1, 2, 65535, 65536, 65537 and 2^32 - 1, then {generatedCount} pseudo-random triples in three families in turn: inside the contract; three uniform words; a and b each one of 65534, ..., 65537 with m one of 0, 1, 2, 65534, 65535, 65536, 65537 and 2^32 - 1). The statement is proven for all arguments (kernel_ir_programs); this run is of the compiled code. Not a statement about other arguments"⟩,
   ⟨"reference_matches_python", .tested, "check_vectors.py: the contract and the value written with Python's int, against `generate vectors`",
@@ -275,11 +283,28 @@ def costMember (depth : Nat) : String :=
     (arrayFns.map (fun (n, p) => Cost.ofRustArray (OverflowPolicy.rustArrayOf n p)))
     (arrayFns.map (fun (n, p) => Cost.ofWgslArray (OverflowPolicy.wgslArrayOf n p)))
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "evidence_rules" | "contracts_compose" | "u32_propagation" | "u32_conversions"
+  | "real_vs_rounded_positivity" | "positivity_through_operations" | "finiteness_needs_range"
+  | "erasure_safe" | "boundary_validation_required" | "kernel_model"
+  | "positive_is_library_comparison" => some (.shared, .model)
+  | "kernel_ir_programs" | "ir_programs_by_construction" | "evidence_reaches_lowering"
+  | "programs_match_model" => some (.shared, .lowering)
+  | "positive_is_target_comparison_rust" | "target_division_by_zero_rust" =>
+    some (.rust, .execution)
+  | "positive_is_target_comparison_wesl" | "target_division_by_zero_wesl" =>
+    some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "refinements of u32 words (non-zero, below a bound) and of binary32 values (finite, positive) as values with evidence, the erasure of run-time checks that the evidence entails, and the index kernel (a * b + a) % m with every check, with the boundary checks only and with none"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def showWords (ws : List (BitVec 32)) : String := " ".intercalate (ws.map (toString ·.toNat))
 
@@ -305,7 +330,7 @@ def main (args : List String) : IO UInt32 := do
         | .ok s => IO.println s
         | .error e => IO.eprintln e; return 1
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ => IO.eprintln usage; pure 2

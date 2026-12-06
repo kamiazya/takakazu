@@ -247,6 +247,13 @@ example := @rounded_operands_lose_positivity
 example := @positive_ofU32
 example := @Conversions.ofU32_boundaries
 
+/-- The claims `target_side_condition_expressible_rust` and
+`target_side_condition_expressible_wesl`: one argument in prose covers the types of both targets, so
+the claim of each target has the same text. -/
+def targetSideCondition (id : String) : Claim :=
+  ⟨id, .unknown, "none: an argument in prose",
+    "the side condition under which a product keeps positivity relates two run-time values. Whether a Rust or WGSL type at the pinned versions can state it was not investigated beyond the observation that the types used here (a private field, NonZeroU32) carry a property of one value; the hand-written Rust control therefore carries the refinement only after a run-time check (rounding_cpu_matches_lean)"⟩
+
 def claims : List Claim := [
   ⟨"derivation_sound", .proven, "RefinementApi.derive_justified, RefinementApi.derive_preserving_sound, RefinementApi.derive_preserving_iff, RefinementApi.checked_justified, RefinementApi.derive_consistent, RefinementApi.mixed_justified, RefinementApi.mixed_not_consistent, from RefinedValues.Refined.check_isChecked (experiments/refined-values)",
     "an API description is a list of entries: the raw step on words; a constant of a refined type; a checked constructor of a refined type; a step between refined types with no run-time check. An entry is justified when: the predicate holds of the constant; the checked constructor is the checked form of the identity on the predicate (Conversions.IsChecked: the word where the predicate holds, none elsewhere); the contract is sound for the step (EvidentStd.Contract.Sound). For every constant with a proof and every step request (an operation list, a contract, and either a proof that the contract is sound for the step or no evidence), every entry of the derived description is justified; a derived refined step has a sound contract; and the derived description has a refined step if and only if the request carries a proof. Justification is per entry: for the raw step it is trivially true, for the checked constructor it is a statement about the Lean check that holds for every predicate, and the theorem passes on the proofs that the requests carry; the equivalence says when a refined step exists and does not relate its operation list or contract to the request. A description is consistent when every refined step has the operation list of its one raw step; every derived description is consistent, and the list with the raw step of the non-preserving operation list next to the refined step of the model has every entry justified and is not consistent, so the generator refuses it (generator_refuses_bad_step). The statement is about the description. That the emitted Rust items have the meaning of their entries is not proven (refined_items_not_lowered)"⟩,
@@ -254,8 +261,10 @@ def claims : List Claim := [
     "the description derived from the seed 1 (with the proof that 1 is not 0) and from the xorshift32 step with the contract stepContract and the theorem stepContract_sound of experiments/integer-prng is, in order: the raw step xorshift32_step; the constant XORSHIFT32_SEED = 1 of the nonzero type; the checked constructor xorshift32_state; the refined step xorshift32_next from the nonzero type to the nonzero type. Every entry is justified. On refined values (Lean's Subtype) the refined step is the step lifted by the contract, and its representation is the step of the representation; the checked constructor of the nonzero predicate returns none on 0 and the word itself on every other word (none on 0, 1 on 1, 0xFFFFFFFF on 0xFFFFFFFF)"⟩,
   ⟨"non_preserving_step_refused", .proven, "RefinementApi.badStep_eq_zero, RefinementApi.badStep_one, RefinementApi.badStep_not_sound, RefinementApi.badStep_evidence, RefinementApi.derive_badStep, RefinementApi.justified_no_badStep, RefinementApi.badApi_eq",
     "the operation list with the last shift amount 5 replaced by 0 sends every 32-bit state to 0; in particular the nonzero state 1 to 0, where the model gives 270369. The contract stepContract is not sound for it, so every step request for it with that contract carries no evidence, the description derived from any such request is the raw step, the constant and the checked constructor, with no refined step, and no list of justified entries, derived or not, contains a refined step for it with that contract. One non-preserving step is exhibited; nothing is stated about which other operation lists preserve the predicate"⟩,
-  ⟨"raw_step_lowering", .proven, "IntegerPrng.rustStepOf_eval, IntegerPrng.xorshift32Rust_eval, IntegerPrng.wgslStepOf_eval, IntegerPrng.xorshift32Wgsl_eval (experiments/integer-prng)",
-    "the raw step is the only item printed from an AST: whenever the checked lowering of an operation list succeeds, the Rust AST and the WGSL AST it produces return the value of the operation list on every input under the AST semantics of the shared library, and for xorshift32 that value is IntegerPrng.step"⟩,
+  ⟨"raw_step_lowering_rust", .proven, "IntegerPrng.rustStepOf_eval, IntegerPrng.xorshift32Rust_eval (experiments/integer-prng)",
+    "the raw step is the only item printed from an AST: whenever the checked lowering of an operation list succeeds, the Rust AST it produces returns the value of the operation list on every input under the AST semantics of the shared library, and for xorshift32 that value is IntegerPrng.step"⟩,
+  ⟨"raw_step_lowering_wesl", .proven, "IntegerPrng.wgslStepOf_eval, IntegerPrng.xorshift32Wgsl_eval (experiments/integer-prng)",
+    "the raw step is the only item printed from an AST: whenever the checked lowering of an operation list succeeds, the WGSL AST it produces returns the value of the operation list on every input under the AST semantics of the shared library, and for xorshift32 that value is IntegerPrng.step"⟩,
   ⟨"rounding_loses_refinement", .proven, "RefinementApi.round_not_preserving, RefinementApi.mul_not_preserving, RefinementApi.mulPositive_val, RefinementApi.mul_check_examples, RefinementApi.positive_converts_to_zero, from RefinedValues.real_positive_not_rounded, RefinedValues.threshold_examples, RefinedValues.mul_underflows, RefinedValues.positive_mul_iff, RefinedValues.positive_of_ge_min, RefinedValues.rounded_operands_lose_positivity and RefinedValues.positive_ofU32 (experiments/refined-values) and Conversions.ofU32_boundaries (experiments/conversions)",
     "binary32 in the model of the shared library (Evidentc.Binary32, round to nearest even, with subnormals); Positive, Finite and the quantities p / q in units of 2^-149 are those of experiments/refined-values. It is not the case that every positive quantity rounds to a Positive value (1/2 unit rounds to the bits 0x00000000, 3/4 unit to 0x00000001), and it is not the case that the product of two finite Positive values is Positive (0x0D800000 * 0x0D800000, 2^-100 squared, is 0x00000000): neither operation has a sound signature that keeps positivity unconditionally. The product typed as Positive under the side condition 2^149 < 2 * (units x * units y) has the product as its representation, and the run-time check of Positive after the product returns none on 0x0D800000 * 0x0D800000 and 0x3F800000 on 0x3F800000 * 0x3F800000. A conversion to an integer loses positivity: 0x3F000000 (0.5) is finite and Positive and converts to 0 under the models of Rust's `as`, of WGSL's conversion and of the checked conversion of experiments/conversions. In the other direction every nonzero word converts to a finite Positive value although 2^24 + 1 is rounded to the bits of 2^24. Rounding modes other than round to nearest even, formats other than binary32, and division are not treated"⟩,
   ⟨"theorem_names_are_labels", .assumed, "none: read from the definitions, not a theorem",
@@ -263,10 +272,10 @@ def claims : List Claim := [
   ⟨"refined_items_not_lowered", .assumed, "the documentation of core::num::NonZero (new, new_unchecked, get) and the Rust reference (constant items, unsafe blocks)",
     "the constant, the checked constructor and the refined step of the emitted Rust are fixed text for each kind of entry, outside the Rust AST of the shared library, so no theorem relates them to their entries. Assumed: NonZeroU32::new returns None exactly on 0 and the value otherwise, new_unchecked of a nonzero word is that word, and get returns it. Tested on the vectors only (cpu_matches_vectors)"⟩,
   ⟨"wgsl_has_no_refinement_type", .assumed, "none: that WGSL has no private members, no opaque user types and no visibility of declarations was not verified against the text of the WGSL specification for this experiment; the only check is wgsl_accepts_zero",
-    "WGSL cannot carry the nonzero predicate in a type: the emitted WGSL has the raw step on u32 and the constant as a u32, and the predicates as comments. What holds on the WGSL side: the body of the step is the lowered model (raw_step_lowering), so its result is nonzero whenever its argument is. What does not: nothing in WGSL prevents a call with 0 (wgsl_accepts_zero), so the requirement is an obligation of whoever writes the shader's inputs. The host boundary that enforces it for a seed buffer is gpu_seed_buffer of experiments/integer-prng, which is not emitted again here"⟩,
-  ⟨"target_side_condition_expressible", .unknown, "none: an argument in prose",
-    "the side condition under which a product keeps positivity relates two run-time values. Whether a Rust or WGSL type at the pinned versions can state it was not investigated beyond the observation that the types used here (a private field, NonZeroU32) carry a property of one value; the hand-written Rust control therefore carries the refinement only after a run-time check (rounding_cpu_matches_lean)"⟩,
-  ⟨"positive_is_target_comparison", .assumed, "IEEE 754-2019 § 5.11; the claim of the same name of experiments/refined-values",
+    "WGSL cannot carry the nonzero predicate in a type: the emitted WGSL has the raw step on u32 and the constant as a u32, and the predicates as comments. What holds on the WGSL side: the body of the step is the lowered model (raw_step_lowering_wesl), so its result is nonzero whenever its argument is. What does not: nothing in WGSL prevents a call with 0 (wgsl_accepts_zero), so the requirement is an obligation of whoever writes the shader's inputs. The host boundary that enforces it for a seed buffer is gpu_seed_buffer of experiments/integer-prng, which is not emitted again here"⟩,
+  targetSideCondition "target_side_condition_expressible_rust",
+  targetSideCondition "target_side_condition_expressible_wesl",
+  ⟨"positive_is_target_comparison", .assumed, "IEEE 754-2019 § 5.11; the claim positive_is_target_comparison_rust of experiments/refined-values",
     "the check `x > 0.0` of rounding_cpu.rs tests Positive. Not a theorem: Positive is proven equal to the comparison 0 < x of the shared library (RefinedValues.positive_iff_lt), x > 0.0 is 0.0 < x (PartialOrd::gt), and that Rust's < on f32 computes that comparison is the shared library's assumption about its targets"⟩,
   ⟨"lean_runtime_assumed", .assumed, "none: the Lean compiler and runtime are not verified",
     "the theorems are about the Lean definitions as the kernel reads them. The vectors and the rounding lines come from those definitions compiled by Lean to native code; that the compiled code computes what the definitions denote is assumed; check_vectors.py compares the output with Python"⟩,
@@ -274,8 +283,10 @@ def claims : List Claim := [
     "Evidentc.Rust.FnDef.eval agrees with rustc on the subset of the raw step: u32 xor, u32 << and >> by a constant below 32, let mut, compound assignment, tail expression"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification; the claim of the same name of experiments/integer-prng",
     "Evidentc.Wgsl.FnDef.eval agrees with WGSL on the subset of the raw step: u32 xor, u32 << and >> of a var by a u32 literal below 32, u32 literals, var declaration, assignment, return"⟩,
-  ⟨"printers_faithful", .assumed, "none: Evidentc.Rust.FnDef.print and Evidentc.Wgsl.FnDef.print are not proven to print text that parses back to the same AST",
-    "the printed raw step is the AST that the lowering theorems are about; check.sh only checks that rustc and naga accept the printed files and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: Evidentc.Rust.FnDef.print is not proven to print text that parses back to the same AST",
+    "the printed Rust raw step is the AST that the lowering theorems are about; check.sh only checks that rustc accepts the printed file and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: Evidentc.Wgsl.FnDef.print is not proven to print text that parses back to the same AST",
+    "the printed WGSL raw step is the AST that the lowering theorems are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"vectors_match_python", .tested, "check_vectors.py: xorshift32 (13, 17, 5), the zero check and the rounding lines written with Python's int, fractions and struct, against `generate vectors` and `generate rounding`",
     s!"the vectors equal an independent computation that shares no code with the Lean definitions on {vectors.length} lines, 0 mismatches (the constant, then for each of {inputs.length} words the raw step, the checked constructor and, for a nonzero word, the refined step: {boundaryInputs.length} boundary words, which are 0, 1, 2, the powers of two, their predecessors and 2^32 - 1, and {randomCount} pseudo-random words), and so do the {roundingLines.length} rounding lines, 0 mismatches. The vectors contain the rejected input, `state 0 = none`. Not a statement about other inputs"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust` and `generate rust bad`",
@@ -303,10 +314,28 @@ def claims : List Claim := [
 -- Every claim id is used once.
 #guard claimsWellFormed claims []
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "derivation_sound" | "published_api" | "non_preserving_step_refused"
+  | "rounding_loses_refinement" | "vectors_match_python" => some (.shared, .model)
+  | "raw_step_lowering_rust" => some (.rust, .lowering)
+  | "raw_step_lowering_wesl" => some (.wesl, .lowering)
+  | "theorem_names_are_labels" | "generator_refuses_bad_step" => some (.rust, .printing)
+  | "wgsl_has_no_refinement_type" | "wgsl_accepts_zero"
+  | "target_side_condition_expressible_wesl" => some (.wesl, .printing)
+  | "unrefined_argument_rejected" | "target_side_condition_expressible_rust" =>
+    some (.rust, .linking)
+  | "refined_items_not_lowered" | "positive_is_target_comparison"
+  | "mutants_compile_and_fail_vectors" | "rounding_cpu_matches_lean" => some (.rust, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "a refined API for the nonzero state of xorshift32, derived from a contract and its evidence: proof-backed introduction, boundary validation and invariant preservation, with the step that does not preserve the refinement as a control, and the loss of positivity under rounding"),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def usage : String :=
   "usage: generate (rust | describe) [bad] | generate rust mixed | generate (wesl | vectors | rounding | manifest | check SPEC)"
@@ -326,6 +355,6 @@ def main (args : List String) : IO UInt32 := do
   | ["describe", "bad"] => emit (.ok (String.join (badApi.map (·.describe ++ "\n"))))
   | ["vectors"] => emit (.ok (String.join (vectors.map (· ++ "\n"))))
   | ["rounding"] => emit (.ok (String.join (roundingLines.map (· ++ "\n"))))
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["check", spec] => runCheck claims spec
   | _ => IO.eprintln usage; pure 2

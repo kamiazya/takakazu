@@ -33,7 +33,9 @@
 # `lake build` and the axioms step. Their programs, F32Transcendentals.Log.program and
 # F32Transcendentals.SinCos.sinProgram, cosProgram, are in experiments/f32-transcendentals
 # (Lean core and evidentc only), which this package requires and whose check.sh generates and
-# tests their code.
+# tests their code. So is the bound of the shading kernel sin(ln x) of that experiment
+# (F32Transcendentals.Rings.program), ExpF32.RingsBound.rings_f32_error, composed from those of
+# log and sin.
 #
 # Usage: bash experiments/exp-f32/check.sh
 set -euo pipefail
@@ -97,14 +99,14 @@ for attempt in 1 2 3; do
   sleep $((attempt * 20))
 done
 
-step "lake build (checks the proofs, the error bounds of exp, log, sin and cos included)"
+step "lake build (checks the proofs, the error bounds of exp, log, sin, cos and sin(ln x) included)"
 lake build
 
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 29 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 32 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, convert-vectors, manifest)"
 lake exe generate rust > out/exp_f32.rs

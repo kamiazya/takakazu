@@ -3,7 +3,7 @@
 # driver, which runs on the CPU) on the inputs of its `generate vectors` and on 16777216
 # pseudo-random inputs of the domain |x| <= 87, and compares each result with the generated Rust
 # function within the tolerance 17·u that the README of exp-f32 derives from the accuracy table
-# of WGSL (claim cpu_gpu_agreement of exp-f32).
+# of WGSL (claims cpu_gpu_agreement_rust and cpu_gpu_agreement_wesl of exp-f32).
 #
 # Usage: bash run-exp.sh
 #

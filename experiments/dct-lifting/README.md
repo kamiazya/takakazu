@@ -110,7 +110,7 @@ Decided by the kernel on concrete inputs (`DctLifting/Controls.lean`, `DctLiftin
 | `dct_orthonormal_exact`, `dct_orthonormal_real`, `dct_mirror_symmetry` | proven |
 | `fixed_dct_roundtrip` | proven |
 | `orthogonal_vs_biorthogonal`, `negative_controls` | proven |
-| `signed_bits_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` | assumed |
+| `signed_bits_assumed_rust`, `signed_bits_assumed_wesl`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl` | assumed |
 | `rust_output_parses`, `wesl_output_validates`, `wesl_text_matches_vectors`, `q_table_nearest`, `cpu_matches_vectors`, `cpu_mutants` | tested |
 | `roundtrip_measured`, `sparsification_measured`, `dct_op_counts` | tested (measured) |
 | `binary32_dct_error_bound`, `fixed_dct_accuracy`, `cpu_gpu_agreement`, `not_covered` | unknown |

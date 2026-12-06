@@ -118,9 +118,9 @@ A fixed number of limbs brings a bound on the values back: `add4` reports a sum 
 
 | Status | Claims |
 |---|---|
-| proven | `limb_arithmetic_exact`, `canonical_representation`, `integers_exact`, `model_normal_form`, `rational_add_mul_exact`, `rational_div_nonzero`, `growth_bounds`, `fixed_limb_programs`, `lowering_exact` |
+| proven | `limb_arithmetic_exact`, `canonical_representation`, `integers_exact`, `model_normal_form`, `rational_add_mul_exact`, `rational_div_nonzero`, `growth_bounds`, `fixed_limb_programs`, `lowering_exact_rust`, `lowering_exact_wesl` |
 | tested | `programs_match_model`, `rational_matches_model` (the compiled Lean against the model), `reference_matches_python` (the vectors against Python's `int` and `fractions.Fraction`), `rust_output_parses`, `wesl_output_validates`, `cpu_matches_reference` (the compiled Rust against the vectors and a `u128` reference), `cpu_mutants` |
-| assumed | `limb_steps_by_construction` (read from the definitions, not a theorem), `lean_runtime_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` |
+| assumed | `limb_steps_by_construction` (read from the definitions, not a theorem), `lean_runtime_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl` |
 | unknown | `rational_target_code`, `time_and_memory_cost`, `gpu_values`, `other_operations` |
 
 The vectors of the fixed-limb programs are, for `add4` and for `mul2` each, every pair of 10 edge numbers and 2000 pseudo-random lists of words in two families in turn (uniform words; words of which about half are `0`, `1`, `2^32 - 2` or `2^32 - 1`). The vectors of the rational operations are each of the three operations on every pair of 14 edge rationals (among them a negative zero, a zero of two zero limbs and fractions that are not reduced), on 400 pseudo-random pairs in four families in turn (one limb; two limbs; operands with common factors; small magnitudes in two limbs with the upper limb zero, where numerators are often zero), and on 8 pseudo-random pairs of four limbs. Every denominator of an operand is not zero. A test over these inputs says nothing about other inputs; the theorems do.
@@ -128,7 +128,7 @@ The vectors of the fixed-limb programs are, for `add4` and for `mul2` each, ever
 ## Assumptions on the platform
 
 - **Lean runtime.** The theorems are about the definitions as the Lean kernel reads them. The vectors come from the same definitions compiled by Lean to native code: lists are reference-counted cells on the runtime's heap, and `Nat` and `Int` of any size come from the runtime (GMP). The generator uses those for the inputs, for the bound on the steps of `Limbs.gcd`, and for the model of the rational vectors. That the compiled code computes what the definitions denote is assumed; `check_vectors.py` compares its output with an independent computation in Python.
-- **Rust and WGSL.** That the evaluators of the Rust and WGSL ASTs agree with rustc and with the WGSL specification on the emitted subset, and that the printers print those ASTs, is assumed (`rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful`). The emitted WGSL is validated by naga and not run on a GPU.
+- **Rust and WGSL.** That the evaluators of the Rust and WGSL ASTs agree with rustc and with the WGSL specification on the emitted subset, and that the printers print those ASTs, is assumed (`rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl`). The emitted WGSL is validated by naga and not run on a GPU.
 - **Python.** `check_vectors.py` trusts Python's `int` and `fractions.Fraction`.
 
 ## Not proven

@@ -164,8 +164,10 @@ def claims : List Claim := [
     "Evidentc.Rust.U32FnDef.eval agrees with rustc on the emitted subset: u32 parameters, wrapping_add, wrapping_mul, % by a non-zero literal, ^, &, >> by a literal, == and < in an if expression of two values, let and let mut, assignment, and for over 0..32u32"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 +, * and %, § 8.1.1 const Expressions, § 8.10 Bit Expressions, § 8.9 Comparison Expressions, § 17.3.3 select, § 9.4.4 For Statement",
     "Evidentc.Wgsl.U32FnDef.eval agrees with WGSL on the emitted subset: u32 + and * modulo 2^32 with an operand that reads a variable, % by a non-zero literal, ^, &, >> by a literal, == and <, select, let, var, assignment and a for loop with a u32 counter"⟩,
-  ⟨"printers_faithful", .assumed, "none: the printers of the Rust and WGSL ASTs are not proven to print text that parses back to the same AST",
-    "the printed functions are the ASTs that the proofs are about; check.sh only checks that rustc and naga accept the printed files, and vectors_cpu.rs tests the compiled Rust"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: the printer of the Rust AST is not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc accepts the printed file, and vectors_cpu.rs tests the compiled Rust"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: the printer of the WGSL AST is not proven to print text that parses back to the same AST",
+    "the printed WGSL functions are the ASTs that the proofs are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`",
     "the emitted Rust file parses and type-checks without warnings on the rustc used"⟩,
   ⟨"wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate wesl`",
@@ -193,11 +195,23 @@ def costMember (depth : Nat) : String :=
     (kernelFns.map fun (n, p) => Cost.ofRustU32 (rustOf n p))
     (kernelFns.map fun (n, p) => Cost.ofWgslU32 (wgslOf n p))
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "residue_semantics" | "wrapping_is_modulus_2_32" | "crt_reconstruction"
+  | "channels_independent" | "negative_controls" | "inverse_exists_for_coprime"
+  | "parallel_speed_unmeasured" => some (.shared, .model)
+  | "add_sub_neg_exact" | "mul_small_exact" | "mul_ladder_exact" | "pow_small_exact"
+  | "crt_kernels_exact" => some (.shared, .lowering)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "residues modulo m (Fin m) stored in u32 words, with sum, difference, negation, product and power as programs proven equal to the residue operations, distinct from wrapping modulo 2^32, and the Chinese remainder reconstruction for two coprime moduli"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -216,7 +230,7 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"{bad} vectors where a program has no value or differs from the model"
       pure 1
     else pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

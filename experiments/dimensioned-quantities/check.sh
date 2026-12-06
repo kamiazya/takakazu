@@ -231,9 +231,9 @@ bash "$checker" wgsl out/dimensioned_quantities.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "generate check: the proven claims are met; f32_numeric_error, which is not proven, is not"
-lake exe generate check dimension_group=proven,exact_rational_scalar=proven,quantity_operations=proven,scale_conversion_exact=proven,rounded_conversion_error=proven,word_conversion_scope=proven,checker_rejects_mismatch=proven,denotation_independent_of_base_units=proven,erasure_sound=proven,candidate_rayleigh=proven,negative_controls=proven,affine_units=proven
+lake exe generate check dimension_group=proven,exact_rational_scalar=proven,quantity_operations=proven,scale_conversion_exact=proven,rounded_conversion_error=proven,word_conversion_scope=proven,checker_rejects_mismatch=proven,denotation_independent_of_base_units=proven,erasure_sound_rust=proven,erasure_sound_wesl=proven,candidate_rayleigh_rust=proven,candidate_rayleigh_wesl=proven,negative_controls=proven,affine_units=proven
 set +e
-lake exe generate check erasure_sound=proven,f32_numeric_error=proven > out/check_unmet.log 2>&1
+lake exe generate check erasure_sound_rust=proven,erasure_sound_wesl=proven,f32_numeric_error=proven > out/check_unmet.log 2>&1
 rc=$?
 set -e
 cat out/check_unmet.log
