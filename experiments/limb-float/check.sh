@@ -191,7 +191,7 @@ bash "$checker" wgsl out/limb_float.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "generate check: the proven claims are met; exceptional_cases, which is not implemented, is not"
-lake exe generate check agreement_on_domain=proven,domain_on_model=proven,model_product_closed_form=proven,word_algorithm=proven,program_exact=proven,lowering_exact=proven,outside_domain_not_rejected=proven
+lake exe generate check agreement_on_domain=proven,domain_on_model=proven,model_product_closed_form=proven,word_algorithm=proven,program_exact=proven,lowering_exact_rust=proven,lowering_exact_wesl=proven,outside_domain_not_rejected=proven
 set +e
 lake exe generate check agreement_on_domain=proven,exceptional_cases=proven > out/check_unmet.log 2>&1
 rc=$?

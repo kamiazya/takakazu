@@ -11,4 +11,5 @@ cpu_matches_reference	equal the vectors on the {cpu.vectors} vector lines ({cpu.
 cpu_matches_reference	equal the reference on the {cpu.reference} pairs of words ({cpu.reference.mismatched} mismatched)
 cpu_mutants	compiled with rustc {rustc} on {host}
 cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail
-target_cost	scripts/cost-check.py, run by check.sh: the committed cost.json equals `generate cost` and the member cost of the manifest
+target_cost_rust	scripts/cost-check.py, run by check.sh: the committed cost.json equals `generate cost` and the member cost of the manifest
+target_cost_wesl	scripts/cost-check.py, run by check.sh: the committed cost.json equals `generate cost` and the member cost of the manifest

@@ -78,6 +78,12 @@ example := @byteEqRust_eval
 example := @byteEqWgsl_eval
 example := @byteEqWgsl_noConstArith
 
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the
+WGSL on the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
+def cpuGpuAgreement (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-byte-eq.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/byte-eq.json (run of 2026-12-02): the emitted WGSL byte_eq_mask on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native implementation that compares one byte at a time; negative controls with the mask 0x7f7f7f7f of the carry guard dropped and with one shift amount changed each fail",
+    s!"bitwise: on the {vectorInputs.length} pairs of `generate vectors` and 4194304 pseudo-random pairs, every output word was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native implementation (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩
+
 def claims : List Claim := [
   ⟨"reference_vectors", .proven, "SwarByteEq.reference_vectors (decide)",
     "the reference gives the masks 0b0001 for the word 0x64636261 (the bytes \"abcd\") and the byte 0x61, 0b1011 for 0x61626161 and 0x61, 0b1111 for 0 and 0, 0b0010 for 0x00000100 and 0x01, and 0b0000 for 0x80808080 and 0"⟩,
@@ -113,8 +119,8 @@ def claims : List Claim := [
     s!"SwarByteEq.matchMask evaluated by compiled Lean equals the Python implementation on {vectorInputs.length} pairs ({edgeCount} known values and edge cases, and {vectorInputs.length - edgeCount} pairs that give every 4-bit mask for every byte value)"⟩,
   ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors` and a native implementation in vectors_cpu.rs that compares one byte at a time",
     s!"the compiled Rust byte_eq_mask equals the reference on the {vectorInputs.length} vector pairs, and equals the native implementation on the 16777216 pairs of a pseudo-random set in which each byte of the word equals the byte with probability 1/2"⟩,
-  ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-byte-eq.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/byte-eq.json (run of 2026-12-02): the emitted WGSL byte_eq_mask on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native implementation that compares one byte at a time; negative controls with the mask 0x7f7f7f7f of the carry guard dropped and with one shift amount changed each fail",
-    s!"bitwise: on the {vectorInputs.length} pairs of `generate vectors` and 4194304 pseudo-random pairs, every output word was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native implementation (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩,
+  cpuGpuAgreement "cpu_gpu_agreement_rust",
+  cpuGpuAgreement "cpu_gpu_agreement_wesl",
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL function computes on other drivers or on GPU hardware are not tested"⟩
 ]
@@ -124,11 +130,22 @@ def claims : List Claim := [
 def costMember (depth : Nat) : String :=
   Cost.manifestMember depth [Cost.ofRustU32 byteEqRust] [Cost.ofWgslU32 byteEqWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "reference_is_bytewise" => some (.shared, .model)
+  | "complement_as_xor" => some (.shared, .lowering)
+  | "cpu_gpu_agreement_rust" => some (.rust, .execution)
+  | "little_endian_buffer" | "cpu_gpu_agreement_wesl" => some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "which bytes of a packed u32 word (little-endian) equal a given byte, as a 4-bit mask, computed on the whole word at once (SWAR)"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -138,7 +155,7 @@ def main (args : List String) : IO UInt32 := do
     for (w, c) in vectorInputs do
       IO.println s!"{w.toNat} {c.toNat} {((matchMask w (c.setWidth 8)).setWidth 32).toNat}"
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | _ =>
     IO.eprintln "usage: generate (rust | wesl | vectors | manifest | cost)"

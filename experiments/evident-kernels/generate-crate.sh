@@ -35,7 +35,7 @@
 # here; the claim `gpu_values`, about per-model WGSL that is not run, by the GPU test of this
 # crate on lavapipe (`gpu_values`, and `gpu_values_other_platforms`, unknown); the GPU test
 # is a further support of `gpu_matches_lean`, and, for image/tile_pattern, of
-# `cpu_gpu_agreement` (tile_pattern_word), and replaces `masked_gpu_values`
+# `cpu_gpu_agreement_wesl` (tile_pattern_word), and replaces `masked_gpu_values`
 # (tile_pattern_masked_word, not run per model), `pixel_gpu_values` (tile_pattern_masked_pixel,
 # not run per model) and `gpu_values_other_platforms`; the check
 # of the printers on the kernels

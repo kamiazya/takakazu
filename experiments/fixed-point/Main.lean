@@ -142,6 +142,12 @@ def encodeInputs : List (Int × Nat) :=
 def kernelCount : Nat := kernelInputs.length
 def tieCount : Nat := (kernelInputs.filter fun xs => dotInt sgPlan.qcoeffs xs % 8192 == 4096).length
 
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the WGSL on
+the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
+def cpuGpuAgreement (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-fixed-point.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/fixed-point.json (run of 2026-12-03): the emitted WGSL fir_floor and fir_nearest, called from one compute entry, on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; negative controls with the arithmetic shift by 12 and with the parity term of the rounding dropped each mismatch in both input sets",
+    "bitwise: on the 27776 input vectors of `generate vectors` and 4194304 pseudo-random input vectors in the domain (one in four a tie of the rounding), each with the two result words, every word was equal to the CPU (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩
+
 def claims : List Claim := [
   ⟨"format_interpretation", .proven, "FixedPoint.Format.decode_word, FixedPoint.Format.decode_word_of_inRange, FixedPoint.Format.decode_inRange, FixedPoint.Format.wrap_congr, FixedPoint.Format.wrap_inRange, FixedPoint.Format.encode_exact",
     "a format is a signedness, a width w and a number f of fractional bits; a value is an integer n of the range ([-2^(w-1), 2^(w-1) - 1] signed, [0, 2^w - 1] unsigned), denoting the rational n · 2^-f exactly. For w > 0: the stored w-bit word of n (BitVec.ofInt) holds n on the range and n reduced modulo 2^w into the range elsewhere; every word holds a value of the range; and encoding the rational n · 2^-f returns n under every rounding mode, so decoding and encoding are inverse on the range"⟩,
@@ -167,14 +173,18 @@ def claims : List Claim := [
     "the Rust ASTs of fir_floor and fir_nearest return what their IR programs return on every list of arguments (Evidentc.Rust.U32FnDef.eval), so kernel_computes_plan holds for them; the Rust AST of fir_f32 returns the value of its program over every binary32 interface"⟩,
   ⟨"wgsl_lowering_exact", .proven, "FixedPoint.wgsl_eval, FixedPoint.wgsl_noConstArith, FixedPoint.firF32Wgsl_evalF32, from Evidentc.Ir.Program.toWgsl?_eval and Evidentc.Ir.F32Program.toWgsl?_eval",
     "the WGSL ASTs of fir_floor and fir_nearest return what their IR programs return on every list of arguments, and no + or * of them is a const-expression; the WGSL AST of fir_f32 returns the value of its program over every binary32 interface"⟩,
-  ⟨"signed_bits_assumed", .assumed, "Rust reference (Numeric cast: casting between two integers of the same size is a no-op) and WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 17.2.1 bitcast",
-    "an i32 is passed to and returned from fir_floor and fir_nearest as its two's complement bits, by `as` between i32 and u32 in Rust and bitcast in WGSL; the proofs are about words read with BitVec.toInt and do not cover the casts"⟩,
+  ⟨"signed_bits_assumed_rust", .assumed, "Rust reference (Numeric cast: casting between two integers of the same size is a no-op)",
+    "an i32 is passed to and returned from fir_floor and fir_nearest as its two's complement bits, by `as` between i32 and u32 in Rust; the proofs are about words read with BitVec.toInt and do not cover the casts"⟩,
+  ⟨"signed_bits_assumed_wesl", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 17.2.1 bitcast",
+    "an i32 is passed to and returned from fir_floor and fir_nearest as its two's complement bits, by bitcast in WGSL; the proofs are about words read with BitVec.toInt and do not cover the casts"⟩,
   ⟨"rust_semantics_faithful", .assumed, "Rust reference (Arithmetic and Logical Binary Operators) and the documentation of u32::wrapping_add and u32::wrapping_mul; for fir_f32, the Rust reference (f32 is IEEE 754 binary32; rustc neither reassociates nor contracts f32 operations without fast-math flags, not proven here)",
     "Evidentc.Rust.U32FnDef.eval agrees with rustc on the emitted subset (u32 parameters, wrapping_add, wrapping_mul, ^, & and >> by a literal), and f32 +, - and * are binary32 operations with round-to-nearest-even evaluated as written, so that the Rust fir_f32 computes Ir.F32Program.eval up to the bits of NaN results: a NaN result is any NaN, its sign and payload unspecified and not necessarily a function of the operands (Evidentc.Binary32, section NaN results), so results are compared with bit equality up to NaN (scripts/f32_results.rs)"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 + and *, § 8.1.1 const Expressions, § 8.10 Bit Expressions for ^, & and >>",
     "Evidentc.Wgsl.U32FnDef.eval agrees with WGSL on the emitted subset of fir_floor and fir_nearest: u32 + and * modulo 2^32 with an operand that reads a variable, ^, & and >> by a literal (logical). Nothing is assumed of WGSL f32 (fir_f32): WGSL fixes no rounding mode and allows reassociation"⟩,
-  ⟨"printers_faithful", .assumed, "none: the printers of the Rust and WGSL ASTs are not proven to print text that parses back to the same AST",
-    "the printed functions are the ASTs that the proofs are about; check.sh only checks that rustc and naga accept the printed files, and vectors_cpu.rs tests the compiled Rust"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: the printer of the Rust AST is not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc accepts the printed file, and vectors_cpu.rs tests the compiled Rust"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: the printer of the WGSL AST is not proven to print text that parses back to the same AST",
+    "the printed WGSL functions are the ASTs that the proofs are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`",
     "the emitted Rust file parses and type-checks without warnings on the rustc used"⟩,
   ⟨"wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate wesl`",
@@ -189,8 +199,8 @@ def claims : List Claim := [
     "on 1048576 pseudo-random input vectors in [-4, 4] (half with d = 2^20, half with d = 10^6), every encoded input had magnitude at most 32768 and every fixed-point result met the tolerance 3/2000 (0 above it, checked exactly), with largest errors 5.790e-4 (fir_floor) and 5.411e-4 (fir_nearest); fir_f32 on the same inputs had largest error 7.766e-7. Operation counts per call (cost.json, static): fir_floor 6 u32 products (5 of the sum, 1 spreading the sign), 4 u32 sums, 2 xor and 2 shifts; fir_nearest 6 products, 7 sums, 2 xor, 2 and and 3 shifts; fir_f32 5 f32 products, 2 sums and 2 differences. Measured, not proven; the errors are of these inputs only, and the counts say nothing about speed"⟩,
   ⟨"format_minimality", .unknown, "none: derive returns the least f that passes its sufficient test, which is not shown to be the least f that meets the tolerance",
     "whether a smaller format meets the tolerance on every input: for the instance, the plan with f = 12 misses the tolerance on one concrete input (negative_controls); f ≤ 11, other computations with fewer fractional bits, and the least integer bits and accumulator width are not checked, and for other tolerances derive can choose more fractional bits than needed"⟩,
-  ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-fixed-point.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/fixed-point.json (run of 2026-12-03): the emitted WGSL fir_floor and fir_nearest, called from one compute entry, on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; negative controls with the arithmetic shift by 12 and with the parity term of the rounding dropped each mismatch in both input sets",
-    "bitwise: on the 27776 input vectors of `generate vectors` and 4194304 pseudo-random input vectors in the domain (one in four a tie of the rounding), each with the two result words, every word was equal to the CPU (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩,
+  cpuGpuAgreement "cpu_gpu_agreement_rust",
+  cpuGpuAgreement "cpu_gpu_agreement_wesl",
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL functions compute on drivers other than the one of the GPU run, or on GPU hardware, are not tested"⟩,
   ⟨"not_covered", .unknown, "none",
@@ -204,11 +214,26 @@ def costMember (depth : Nat) : String :=
     (kernelFns.map (fun (n, p) => Cost.ofRustU32 (rustOf n p)) ++ [Cost.ofRustF32 firF32Rust])
     (kernelFns.map (fun (n, p) => Cost.ofWgslU32 (wgslOf n p)) ++ [Cost.ofWgslF32 firF32Wgsl])
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "format_interpretation" | "rounding_error" | "overflow_policies" | "add_sub_exact"
+  | "mul_rescaled" | "rescale" | "derived_format_sound" | "instance_plan" | "negative_controls"
+  | "f32_literals_nearest" | "format_minimality" => some (.shared, .model)
+  | "kernel_computes_plan" => some (.shared, .lowering)
+  | "comparison_measured" | "cpu_gpu_agreement_rust" => some (.rust, .execution)
+  | "cpu_gpu_agreement_wesl" => some (.wesl, .execution)
+  | _ => none
+
+-- No `#guard Report.allPlaced places claims`: evaluating `claims` in the interpreter recurses
+-- through `kernelInputs` deeper than its stack. `manifest` fails on an unplaced id instead,
+-- and check.sh runs it.
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "binary fixed-point formats (signedness, width, fractional bits) with three roundings and three overflow policies, add, multiply and rescale; a format derived from an input range and a tolerance for a linear filter, and a 5-tap filter kernel in u32 words, with a binary32 baseline"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -234,7 +259,7 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"{bad} vectors where a program has no value or differs from the model"
       pure 1
     else pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

@@ -174,6 +174,12 @@ example := @blockStepWgsl_eval
 example := @blockStepWgsl_chain
 example := @blockStepWgsl_noConstArith
 
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the
+WGSL on the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
+def cpuGpuAgreement (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-block-scan.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/block-scan.json (run of 2026-12-03): the emitted WGSL block_step, called twice in a row with the state passed, on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native implementation that walks the positions one at a time; negative controls with the complement of the prefix mask left out and with the outgoing state taken from bit 30 each fail",
+    s!"bitwise: on the {vectorInputs.length} inputs of `generate vectors` and 4194304 pseudo-random inputs, every output word of both calls was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native implementation (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩
+
 def claims : List Claim := [
   ⟨"reference_vectors", .proven, "BlockScan.reference_vectors (decide)",
     "the byte-by-byte reference with the characters \", , and LF, from the state false unless said otherwise, marks position 1 as a structural separator and 3 as a structural line break in a,b LF; only the separator at 5 in \"a,b\",c; only the line break at 5 in \"a LF b\" LF; and, from the state true, only the separator at 5 in a,b\"c, with the outgoing state false"⟩,
@@ -223,8 +229,8 @@ def claims : List Claim := [
     s!"BlockScan.blockRef evaluated by compiled Lean, at 32 positions on the lower block and at 64 positions on both, equals the Python implementation on {vectorInputs.length} inputs ({edgeCount} edge cases, {edgeMasks.length} triples of masks with {stateWords.length} state words each, {textCount} pseudo-random texts of 64 bytes and {maskCount} triples of pseudo-random masks)"⟩,
   ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors` and native implementations in vectors_cpu.rs that walk the bytes, or the bits of the masks, one at a time",
     s!"the compiled Rust block_step, on the lower block and chained over both blocks, equals the reference on the {vectorInputs.length} vector inputs, and equals the native implementations on the 16777216 blocks of a pseudo-random set (half of them the class masks of a text of 32 bytes, half triples of random masks); chained over 8 blocks through the outgoing state, and in the parallel form (summaries from the state 0 combined in a tree, then every block from its combined incoming state), it equals the byte-by-byte native implementation over the 256 bytes of the 65536 texts of a pseudo-random set"⟩,
-  ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-block-scan.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/block-scan.json (run of 2026-12-03): the emitted WGSL block_step, called twice in a row with the state passed, on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native implementation that walks the positions one at a time; negative controls with the complement of the prefix mask left out and with the outgoing state taken from bit 30 each fail",
-    s!"bitwise: on the {vectorInputs.length} inputs of `generate vectors` and 4194304 pseudo-random inputs, every output word of both calls was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native implementation (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩,
+  cpuGpuAgreement "cpu_gpu_agreement_rust",
+  cpuGpuAgreement "cpu_gpu_agreement_wesl",
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL function computes on other drivers or on GPU hardware are not tested"⟩
 ]
@@ -234,11 +240,24 @@ def claims : List Claim := [
 def costMember (depth : Nat) : String :=
   Cost.manifestMember depth [Cost.ofRustArray blockStepRust] [Cost.ofWgslArray blockStepWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "reference_is_prefix_xor" | "bytes_are_masks" | "reference_composition" | "summary_monoid"
+  | "summary_fold" | "rfc4180_conforming" | "rfc4180_recognizer_faithful"
+  | "rfc4180_nonconforming" => some (.shared, .model)
+  | "program_composition" | "complement_as_xor" => some (.shared, .lowering)
+  | "cpu_gpu_agreement_rust" => some (.rust, .execution)
+  | "cpu_gpu_agreement_wesl" => some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "one block of 32 positions of a quoted, separated text under the toggle rule (a quote flips the state; a separator or line break is structural outside quotes): from the masks of the quotes, separators and line breaks and an incoming state word, the masks of the structural separators and line breaks and the outgoing state"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -255,7 +274,7 @@ def main (args : List String) : IO UInt32 := do
         Ir.U64.lo nl, s]
       IO.println (" ".intercalate ((ins ++ lo ++ both).map (toString ·.toNat)))
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | _ =>
     IO.eprintln "usage: generate (rust | wesl | vectors | manifest | cost)"

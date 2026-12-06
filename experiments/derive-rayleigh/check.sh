@@ -247,7 +247,7 @@ if [ "$rc" -ne 1 ] || ! grep -qx '  powi_reference_bits: no such claim' out/chec
   echo "a requirement without a build profile was not reported as 'no such claim' (exit code $rc)" >&2
   exit 1
 fi
-grep -qF '"claim": "powi_reference_bits_release", "status": "refuted", "build_profile": "release"' out/manifest.json \
+grep -qF '"claim": "powi_reference_bits_release", "target": "rust", "layer": "execution", "status": "refuted", "build_profile": "release"' out/manifest.json \
   || { echo "out/manifest.json does not list powi_reference_bits_release with its build profile" >&2; exit 1; }
 echo "generate check: one claim per build profile, a requirement without one unmet, as expected"
 

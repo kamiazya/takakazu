@@ -239,7 +239,7 @@ print("generate wesl-shape 2 3 3 2: the function matmul_2x3_3x2 of generate wesl
 PY
 
 step "generate check: the proven claims are met; const_generic_proven, which is unknown, is not"
-lake exe generate check product_laws=proven,flat_agrees_with_indexed=proven,kernel_computes_product=proven,shape_check_in_generator=proven,lowered_denotes_model=proven,controls=proven
+lake exe generate check product_laws=proven,flat_agrees_with_indexed=proven,kernel_computes_product=proven,shape_check_in_generator=proven,lowered_denotes_model_rust=proven,lowered_denotes_model_wesl=proven,controls=proven
 set +e
 lake exe generate check product_laws=proven,const_generic_proven=proven > out/check_unmet.log 2>&1
 rc=$?

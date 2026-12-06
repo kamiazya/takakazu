@@ -103,6 +103,12 @@ example := @Evidentc.Ir.ArrayProgram.rewrite_checked
 example := @Evidentc.Ir.ArrayProgram.rewrite_toRust?_eval
 example := @Evidentc.Ir.ArrayProgram.rewrite_toWgsl?_eval
 
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the
+WGSL on the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
+def cpuGpuAgreement (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-splitmix64.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/splitmix64.json (run of 2026-12-02): the emitted WGSL splitmix64_next on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native u64 implementation; negative controls with the carry of the increment dropped and with one constant of a product changed each fail",
+    s!"bitwise: on the {vectorInputs.length} states of `generate vectors` and 4194304 states of random words, every output word was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native u64 implementation (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩
+
 def claims : List Claim := [
   ⟨"reference_vectors", .proven, "Splitmix64.reference_vectors (decide)",
     "the reference gives the outputs 6457827717110365317, 3203168211198807973, 9817491932198370423, 4593380528125082431 and 16408922859458223821 in five calls from the state 1234567, 0xe220a8397b1dcdaf, 0x6e789e6aa1b965f4 and 0x06c45d188009454f in three calls from the state 0, and 0xe4d971771b652c20 and 0xe99ff867dbf682c9 in two calls from the state 2^64 - 1; these values come from check_vectors.py, a Python implementation written from the reference C code, not from a run of the C code"⟩,
@@ -136,8 +142,8 @@ def claims : List Claim := [
     s!"Splitmix64.next evaluated by compiled Lean equals the Python implementation on {vectorInputs.length} states ({edgeCount} known values and edge cases, among them the five states of the calls from 1234567, and {vectorInputs.length - edgeCount} xorshift32-spread states)"⟩,
   ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors`, the known values, and a native u64 implementation of next() in vectors_cpu.rs, written from the reference C code",
     s!"the compiled Rust splitmix64_next equals the reference on the {vectorInputs.length} vector states, gives the known outputs in five calls from 1234567, three from 0 and two from 2^64 - 1, and equals the native u64 implementation on the 33554432 states of two sets: 16777216 states of a SplitMix64 sequence from the state 0, and 16777216 states whose lower half is within 2^23 of 0x80b583eb, from which the lower sum of the increment wraps"⟩,
-  ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-splitmix64.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/splitmix64.json (run of 2026-12-02): the emitted WGSL splitmix64_next on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native u64 implementation; negative controls with the carry of the increment dropped and with one constant of a product changed each fail",
-    s!"bitwise: on the {vectorInputs.length} states of `generate vectors` and 4194304 states of random words, every output word was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native u64 implementation (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩,
+  cpuGpuAgreement "cpu_gpu_agreement_rust",
+  cpuGpuAgreement "cpu_gpu_agreement_wesl",
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL function computes on other drivers or on GPU hardware are not tested"⟩
 ]
@@ -147,12 +153,22 @@ def claims : List Claim := [
 def costMember (depth : Nat) : String :=
   Cost.manifestMember depth [Cost.ofRustArray nextRust] [Cost.ofWgslArray nextWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "u64_pairs_exact" | "rewrites_keep_value" => some (.shared, .lowering)
+  | "cpu_gpu_agreement_rust" => some (.rust, .execution)
+  | "cpu_gpu_agreement_wesl" => some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "one step of SplitMix64 (x = s + 0x9e3779b97f4a7c15; z = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9; z = (z ^ (z >> 27)) * 0x94d049bb133111eb; output z ^ (z >> 31), modulo 2^64), each 64-bit value as two u32 words"),
     ("cost", costMember 1),
     ("rewrites", Ir.Log.manifestMember 1 [(nextFnName, nextRewrite.2)]),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -163,7 +179,7 @@ def main (args : List String) : IO UInt32 := do
       IO.println (" ".intercalate
         ((Ir.U64.hi s :: Ir.U64.lo s :: words (next s)).map (toString ·.toNat)))
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | _ =>
     IO.eprintln "usage: generate (rust | wesl | vectors | manifest | cost)"

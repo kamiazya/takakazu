@@ -126,7 +126,7 @@ The manifest (`lake exe generate manifest`) lists each claim with its status and
 | `isqrt_model`, `digit_recurrence`, `isqrt_u32_exact` | proven |
 | `variance_gain_model`, `kernel_computes_gain` | proven |
 | `rust_lowering_exact`, `wgsl_lowering_exact`, `negative_controls` | proven |
-| `binary32_model_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` | assumed |
+| `binary32_model_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl` | assumed |
 | `rust_output_parses`, `wesl_output_validates`, `cpu_matches_vectors`, `float_shortcut_cpu`, `cpu_mutants` | tested (check.sh) |
 | `gain_factor_bound`, `gpu_values`, `not_covered` | unknown |
 

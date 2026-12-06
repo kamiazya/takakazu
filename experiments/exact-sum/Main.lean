@@ -144,6 +144,13 @@ example := @ties_order_dependent
 example := @cancellation_order_dependent
 example := @overflow_order_dependent
 
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the WGSL
+prototype on the GPU with the vectors and the Rust prototype on the CPU, so the claim of each target
+has the same text. -/
+def cpuGpuAgreement (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-exact-sum.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/exact-sum.json (run of 2026-12-03): the WGSL prototype's two passes (64 invocations per workgroup, strided accumulation, a tree merge in workgroup memory, then one invocation merging the workgroups and rounding) on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the vectors and the Rust prototype compiled by rustc 1.97.1 (release profile) on x86_64 Linux; negative controls with the carry between words dropped in merge and with ties rounded away from zero each fail",
+    "bitwise, all 12 result words: the 1243 lists of the vectors, each with chunks of 1 input per workgroup, 64 inputs per workgroup and one workgroup (3729 dispatches), and 384 pseudo-random lists of up to 65536 inputs, each with chunks of 64 and 1000 (768 dispatches, 26230826 inputs), gave 0 mismatched dispatches. Says nothing about other inputs, drivers or GPU hardware"⟩
+
 def claims : List Claim := [
   ⟨"policy_defined", .proven, "ExactSum.reproSum (definition), ExactSum.reproSum_pair, ExactSum.isNegZero_iff",
     "the sum of a list of binary32 bit patterns is defined as one function of the inputs: the quiet NaN 0x7FC00000 if an input is a NaN or both +inf and -inf occur; otherwise +inf or -inf if one of them occurs; otherwise the exact sum S of the inputs in units of 2^-149, rounded once by Evidentc.Binary32.ofRat (the shared library's round-to-nearest-even, +inf or -inf on overflow); an exact zero sum is -0 when there is an input and every input is 0x80000000, else +0 (the empty sum is +0). On two inputs the policy is Evidentc.Binary32.add on every pair of bit patterns. The rounding is proven against that model of roundTiesToEven, which the shared library tests against the host's floating point and does not prove against the real numbers"⟩,
@@ -173,22 +180,38 @@ def claims : List Claim := [
     "on 4096 lists of 1 to 1024 finite values of any exponent, the 4 ordinary sums are not all equal on 2510 lists and the ordinary sum in order differs from the exact sum on 1995; on 4096 lists of up to 512 values, their negations and 1 to 3 small values, shuffled, the figures are 4089 and 4092; the accumulator gives the same words and bits in its 4 orders and partitions on every list (0 lists differ)"⟩,
   ⟨"wesl_output_validates", .tested, "check.sh: naga --input-kind wgsl (naga-cli 30.0.2) on prototype/exact_sum.wesl (hand-written, not generated)",
     "the WGSL prototype parses and validates as a WGSL module with the naga version used"⟩,
-  ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-exact-sum.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/exact-sum.json (run of 2026-12-03): the WGSL prototype's two passes (64 invocations per workgroup, strided accumulation, a tree merge in workgroup memory, then one invocation merging the workgroups and rounding) on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the vectors and the Rust prototype compiled by rustc 1.97.1 (release profile) on x86_64 Linux; negative controls with the carry between words dropped in merge and with ties rounded away from zero each fail",
-    "bitwise, all 12 result words: the 1243 lists of the vectors, each with chunks of 1 input per workgroup, 64 inputs per workgroup and one workgroup (3729 dispatches), and 384 pseudo-random lists of up to 65536 inputs, each with chunks of 64 and 1000 (768 dispatches, 26230826 inputs), gave 0 mismatched dispatches. Says nothing about other inputs, drivers or GPU hardware"⟩,
+  cpuGpuAgreement "cpu_gpu_agreement_rust",
+  cpuGpuAgreement "cpu_gpu_agreement_wesl",
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL prototype computes on other drivers or on GPU hardware, its speed, and its behaviour with more than 2^32 inputs are not tested"⟩,
-  ⟨"prototypes_proven", .unknown, "none: prototype/exact_sum.rs and prototype/exact_sum.wesl are written by hand, not lowered from the model",
-    "no theorem is about the Rust or WGSL code; it is checked only by the tests above. In particular the shifts that place a significand in the words, the borrow chain of a negative input, the two's complement negation, the leading-bit search and the extraction of the round and sticky bits are tested, not proven"⟩,
+  ⟨"prototypes_proven_rust", .unknown, "none: prototype/exact_sum.rs is written by hand, not lowered from the model",
+    "no theorem is about the Rust code; it is checked only by the tests above. In particular the shifts that place a significand in the words, the borrow chain of a negative input, the two's complement negation, the leading-bit search and the extraction of the round and sticky bits are tested, not proven"⟩,
+  ⟨"prototypes_proven_wesl", .unknown, "none: prototype/exact_sum.wesl is written by hand, not lowered from the model",
+    "no theorem is about the WGSL code; it is checked only by the tests above. In particular the shifts that place a significand in the words, the borrow chain of a negative input, the two's complement negation, the leading-bit search and the extraction of the round and sticky bits are tested, not proven"⟩,
   ⟨"test_oracles", .assumed, "Rust reference (Arithmetic and Logical Binary Operators; Numeric cast: casting from f64 to f32 produces the closest possible f32, rounding to nearest, ties to even) and IEEE 754-2019 § 5.4.1",
     "the host's f32 + and the conversion of f64 to f32 by `as`, used as oracles by vectors_cpu.rs, are IEEE 754 binary32 operations with roundTiesToEven (a NaN result of + is any NaN, its sign and payload unspecified; Evidentc.Binary32, section NaN results), and f32::to_bits and f32::from_bits keep every bit pattern except possibly the payload of a NaN"⟩,
   ⟨"other_formats", .unknown, "none",
     "binary16, binary64, other rounding directions, flushing subnormals to zero, dot products and other reductions are not defined here"⟩
 ]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "policy_defined" | "accumulator_monoid" | "permutation_invariance" | "partition_invariance"
+  | "final_rounding" | "word_carry_chain" | "capacity" | "ordinary_sum_order_dependent"
+  | "reference_matches_policy" | "other_formats" => some (.shared, .model)
+  | "prototype_matches_reference" | "prototype_rounding_matches_hardware"
+  | "ordinary_sum_comparison" | "test_oracles" | "cpu_gpu_agreement_rust"
+  | "prototypes_proven_rust" => some (.rust, .execution)
+  | "cpu_gpu_agreement_wesl" | "prototypes_proven_wesl" => some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "the sum of binary32 values as one function of the inputs: an exact accumulator in units of 2^-149 (ten 32-bit words and five flags), whose addition is associative and commutative, rounded once to nearest even, with a fixed policy for NaN, infinities and the sign of zero"),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -198,7 +221,7 @@ def main (args : List String) : IO UInt32 := do
       | .ok s => IO.println s
       | .error e => IO.eprintln e; return 1
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | _ =>
     IO.eprintln "usage: generate (vectors | manifest)"
     pure 2

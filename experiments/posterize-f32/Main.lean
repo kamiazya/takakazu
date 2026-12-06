@@ -122,8 +122,10 @@ def claims : List Claim := [
     s!"the compiled Rust posterize agrees with the IR program on the {vectorInputs.length} vector inputs under bit equality up to NaN (scripts/f32_results.rs: the same bits, the sign of zero included, on results that are not NaN, and a NaN for a NaN whatever its bits): {nanCount} results were NaN on both sides, 40 of them with different bits, so plain bit equality does not hold on these inputs. Says nothing about other platforms"⟩,
   ⟨"cpu_exhaustive", .tested, "vectors_cpu.rs, run by check.sh: rustc -O with rustc 1.97.1 on x86_64 Linux; the specification computed in f64: a NaN for a NaN, otherwise c = 1 for x > 1, 0 for x < 0 and x otherwise, and trunc(4c) / 4, which is exact in f64",
     "the compiled Rust posterize agrees with the specification on every one of the 4294967296 f32 bit patterns under bit equality up to NaN (scripts/f32_results.rs; 0 differ, the sign of zero included): 16777214 results were NaN on both sides, 16777213 of them with different bits from the specification's NaN. Says nothing about other platforms"⟩,
-  ⟨"negative_controls", .tested, "check.sh: three mutated lowerings (PosterizeF32.Mutant, lake exe generate mutant); for Rust each printed function is compiled by scripts/check-generated.sh rust and run by vectors_cpu.rs against `generate vectors`, with rustc 1.97.1 on x86_64 Linux; for WGSL each printed function is validated by naga through scripts/check-generated.sh wgsl and its AST evaluated in the evidentc library's semantics of the WGSL AST (Evidentc.Wgsl.F32FnDef.evalF32) against the program on the vector inputs (`generate mutant-eval`), and the built-in mutant is also found by the search for built-in calls",
-    s!"the checks reject each mutated lowering. Rust, compiled and run: min with its operands exchanged (if (m) < (1.) \{ m } else \{ 1. }) differs on 41 of the vector inputs (the NaN inputs, which give 1), max with its operands exchanged (if (0.) < (x) \{ x } else \{ 0. }) on 42 (the NaN inputs and -0, which give +0), and the built-ins f32::max and f32::min in place of the comparisons, whose result on a NaN is the other operand, on 42 (the NaN inputs and -0, which gave +0 on this platform). WGSL, which nothing here runs: the mutants validate with naga; in the Lean semantics of the WGSL AST min_swap differs on 41 and max_swap on 42 of the vector inputs, and the built-in mutant differs on all {vectorInputs.length} of them, where it has no value (the semantics has no built-in min or max), and is rejected by the search for a built-in min, max or clamp; whether a WGSL implementation would compute a different value is not tested. Each exchange changes the result only where the operands are unordered or equal, so it is caught only by vectors with a NaN or -0"⟩,
+  ⟨"negative_controls_rust", .tested, "check.sh: three mutated lowerings (PosterizeF32.Mutant, lake exe generate mutant); for Rust each printed function is compiled by scripts/check-generated.sh rust and run by vectors_cpu.rs against `generate vectors`, with rustc 1.97.1 on x86_64 Linux",
+    s!"the checks reject each mutated lowering. Rust, compiled and run: min with its operands exchanged (if (m) < (1.) \{ m } else \{ 1. }) differs on 41 of the vector inputs (the NaN inputs, which give 1), max with its operands exchanged (if (0.) < (x) \{ x } else \{ 0. }) on 42 (the NaN inputs and -0, which give +0), and the built-ins f32::max and f32::min in place of the comparisons, whose result on a NaN is the other operand, on 42 (the NaN inputs and -0, which gave +0 on this platform). Each exchange changes the result only where the operands are unordered or equal, so it is caught only by vectors with a NaN or -0"⟩,
+  ⟨"negative_controls_wesl", .tested, "check.sh: three mutated lowerings (PosterizeF32.Mutant, lake exe generate mutant); for WGSL each printed function is validated by naga through scripts/check-generated.sh wgsl and its AST evaluated in the evidentc library's semantics of the WGSL AST (Evidentc.Wgsl.F32FnDef.evalF32) against the program on the vector inputs (`generate mutant-eval`), and the built-in mutant is also found by the search for built-in calls",
+    s!"the checks reject each mutated lowering. WGSL, which nothing here runs: the mutants validate with naga; in the Lean semantics of the WGSL AST min_swap differs on 41 and max_swap on 42 of the vector inputs, and the built-in mutant differs on all {vectorInputs.length} of them, where it has no value (the semantics has no built-in min or max), and is rejected by the search for a built-in min, max or clamp; whether a WGSL implementation would compute a different value is not tested. Each exchange changes the result only where the operands are unordered or equal, so it is caught only by vectors with a NaN or -0"⟩,
   ⟨"gpu_values", .tested, "experiments/gpu-conformance/run-posterize.sh (run by the gpu-conformance workflow, not a required check), recorded in experiments/gpu-conformance/records/posterize.json (run of 2026-12-05): the emitted WGSL posterize on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the upper bound of the clamp compared as 2 ((2.) < (m)) differs on 22 vector inputs and 6291457 bit patterns and fails",
     "on the inputs within wgsl_f32_ast_semantics_scope (the zeros and the normal finite values; NaN, infinite and subnormal x are run but not compared), the GPU result equals the CPU result under bit equality up to NaN (scripts/f32_results.rs: the same bits, the sign of zero included, on results that are not NaN, and a NaN for a NaN whatever its bits), a zero of either sign accepted for a zero: 0 mismatched of the 4261412866 such inputs among all 4294967296 f32 bit patterns and of the 19841 such inputs among the 20027 inputs of `generate vectors`; 0 results differed only in the sign of zero. All 4294967296 bit patterns and all 20027 vector inputs, the excluded ones included, gave equal results under that equality on this platform; 16777214 and 41 of them were NaN on both sides, 0 of them with different bits, so plain bit equality held on every one of these inputs. Says nothing about other drivers or GPU hardware"⟩,
   ⟨"gpu_values_other_platforms", .unknown, "none",
@@ -135,11 +137,24 @@ def claims : List Claim := [
 def costMember (depth : Nat) : String :=
   Cost.manifestMember depth [Cost.ofRustF32 posterizeRust] [Cost.ofWgslF32 posterizeWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "ir_value" | "comparison_semantics" => some (.shared, .lowering)
+  | "cpu_exhaustive" | "negative_controls_rust" => some (.rust, .execution)
+  | "negative_controls_wesl" => some (.wesl, .printing)
+  | "wgsl_f32_ast_semantics_scope" => some (.wesl, .execution)
+  | _ => none
+
+-- No `#guard Report.allPlaced places claims`: evaluating `claims` in the interpreter recurses
+-- through `randomInputs` deeper than its stack. `manifest` fails on an unplaced id instead,
+-- and check.sh runs it.
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "posterization of an f32 value to five levels, trunc(clamp(x, 0, 1) * 4) * 0.25, with the clamp written as max and min on the f32 comparison and choice of the evidentc library's IR (Evidentc.Ir.FExpr.selectLt)"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def bits (x : BitVec 32) : String := toString x.toNat
 
@@ -172,7 +187,7 @@ def main (args : List String) : IO UInt32 := do
       | some z => IO.println s!"{bits x} {bits z}"
       | none => IO.println s!"{bits x} none"
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | ["mutant", "rust", name] =>

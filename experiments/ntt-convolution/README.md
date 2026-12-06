@@ -111,13 +111,13 @@ The manifest (`lake exe generate manifest`) lists each claim with its status and
 | `integer_convolution_exact`, `padding_gives_linear_convolution` | proven |
 | `kernels_exact`, `instance_parameters`, `negative_controls` | proven |
 | `rust_lowering_exact`, `wgsl_lowering_exact` | proven |
-| `definitions_home_made`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` | assumed |
+| `definitions_home_made`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl` | assumed |
 | `rust_output_parses`, `wesl_output_validates`, `oracle_matches_vectors`, `cpu_matches_vectors`, `cpu_mutants` | tested (check.sh) |
 | `fast_transform_unproven`, `reconstruction_beyond_one_modulus`, `speed_unmeasured`, `gpu_values_unknown`, `not_covered` | unknown |
 
 ## Assumptions on the platform
 
-The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implement the emitted subset as those ASTs do (`u32` wrapping sums and products, `%` by a non-zero literal, `let`, and an array of eight `u32` results), and that the printers print the ASTs, are assumptions (claims `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful`). The compiled Rust is tested against the vectors of the IR's semantics; the WGSL is validated by naga and not run.
+The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implement the emitted subset as those ASTs do (`u32` wrapping sums and products, `%` by a non-zero literal, `let`, and an array of eight `u32` results), and that the printers print the ASTs, are assumptions (claims `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl`). The compiled Rust is tested against the vectors of the IR's semantics; the WGSL is validated by naga and not run.
 
 ## Not proven
 
