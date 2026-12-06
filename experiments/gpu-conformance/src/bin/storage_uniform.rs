@@ -20,8 +20,12 @@
 // A vector is compared when every f32 value it involves is zero or a normal finite value (the
 // coefficients or s, every input cell, every cell of the Lean result; k is a u32): WGSL lets an
 // implementation give an indeterminate value for a NaN or an infinity and flush subnormal values
-// (§ 15.7.2), so only those vectors have one allowed result. Their cells must have the bits of
-// the Lean result. The other vectors are run and counted: those whose array equals the Lean
+// (§ 15.7.2), so the other vectors are not compared. Their cells must have the bits of the Lean
+// result. This is stricter than WGSL on zeros: § 15.7.2 also lets an implementation ignore the
+// sign of a zero (Evidentc/Target/Wgsl.lean), so a -0 where the program gives +0 (or the other
+// way) is allowed by WGSL but fails this comparison; the sign of zero is observed on this
+// driver, not required. The filter looks at the inputs and the results, not at intermediate
+// values; in the compared vectors of the record no intermediate value is subnormal. The other vectors are run and counted: those whose array equals the Lean
 // result under the equality of scripts/f32_results.rs (the same bits where neither is a NaN, a
 // NaN for a NaN).
 //
