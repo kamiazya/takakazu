@@ -176,9 +176,9 @@ against what it observes (`tested-claims.txt`).
 - **tested** `gpu_values`: `experiments/gpu-conformance/run-posterize.sh` (run in the
   `gpu-conformance` workflow on pull requests that touch an experiment, the compiler or the
   library, and on main; not a required check; record
-  `experiments/gpu-conformance/records/posterize.json`, run of 2026-12-05) runs the
-  emitted WGSL on Mesa lavapipe (`mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5, adapter
-  "llvmpipe (LLVM 20.1.2, 256 bits)", a Vulkan driver that runs on the CPU) through wgpu 30.0.2
+  `experiments/gpu-conformance/records/posterize.json`, run of 2026-12-06) runs the
+  emitted WGSL on Mesa lavapipe (`mesa-vulkan-drivers` 26.2.4-1ubuntu1~26.04.1, adapter
+  "llvmpipe (LLVM 22.1.2, 256 bits)", a Vulkan driver that runs on the CPU) through wgpu 30.0.2
   and compares it with the emitted Rust (rustc 1.97.1, release profile, x86_64 Linux) on the
   20027 vector inputs and on all 2^32 bit patterns. The inputs outside
   `wgsl_f32_ast_semantics_scope` (NaN, infinite and subnormal `x`) are run but not compared; on
