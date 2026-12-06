@@ -129,5 +129,10 @@ import LifecycleCompose
 #print axioms LifecycleCompose.Controls.servesAfterInvalidate_refuted
 #print axioms LifecycleCompose.Controls.servesAfterInvalidate_results
 #print axioms LifecycleCompose.Controls.ignoresDependency_refuted
+#print axioms LifecycleCompose.Controls.ft_shape
+#print axioms LifecycleCompose.Controls.ftInv_step
+#print axioms LifecycleCompose.Controls.ftInv_final
+#print axioms LifecycleCompose.Controls.ft_commit_ok
+#print axioms LifecycleCompose.Controls.ftOrder_noPfx
 #print axioms LifecycleCompose.Controls.ftCommitOnFailure_refuted
 #print axioms LifecycleCompose.Controls.ftPfx_not_ordered

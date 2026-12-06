@@ -96,10 +96,22 @@ Names are relative to `LifecycleCompose`. Every theorem named here is in `Axioms
   by the readings of the layer's own table, `re_state_of_queryState` (93 lines) and
   `re_value_of_queryValue` (92), with their helpers (`re_fwdHeat_ok` to `re_phaseObs_pattern`, 66), which
   are the original proofs: the generic operator does not shorten them, as section 4 predicted.
-  The plumbing, 61 code lines in `Compose.lean`, is 54 here, plus the 79 of `FTLayer.lean`. This is
-  evidence against the saving part of (b). The stopping rule was applied when the lines were
-  measured, after the module was complete, not while it was written.
+  The plumbing, 61 code lines in `Compose.lean`, is 54 here, plus the 79 of `FTLayer.lean`. By
+  section 9 of the pre-registration (H7 shows no saving), this refutes (b). The stopping rule was
+  applied when the lines were measured, after the module was complete, not while it was written.
 - **H8 (limits tied to hypotheses): a written claim**, in the section Limits below.
+
+**The question of section 1, against section 9.**
+
+- **(a)** not refuted for stateful-lifecycle and derived-reuse: every obligation of section 3 is
+  proven for both (H2, H3) and no file of either changed. Their line predictions were not met
+  (table below).
+- **(b)** refuted under section 9: H7 shows no saving (425 code lines against the baseline 353).
+  The generic theorems of H4 and H5 needed no assumption on the components beyond their
+  obligations, and H6 is proven; that part of (b) is not refuted.
+- **(c)** a written claim (H8, section Limits), not a theorem. One limit was found by Lean: a
+  declared partial commit cannot be marked by a phase read from the operation and its
+  observation (`ftPfx_not_ordered`, below).
 
 ## Predictions (section 4), measured by `count_lines.py`
 
@@ -118,7 +130,7 @@ Names are relative to `LifecycleCompose`. Every theorem named here is in `Axioms
 | `LifecycleCompose/FTLayer.lean` | 79 |
 | `LifecycleCompose/FTCompose.lean` | 346 |
 | `LifecycleCompose/FTCheck.lean` | 60 |
-| `LifecycleCompose/Controls.lean` | 147 |
+| `LifecycleCompose/Controls.lean` | 257 |
 | `../failure-transitions/FailureTransitions/Compose.lean` | 353 |
 | `../failure-transitions/FailureTransitions/Parts.lean` | 173 |
 
@@ -137,9 +149,17 @@ Names are relative to `LifecycleCompose`. Every theorem named here is in `Axioms
 `forwardOrder`, which are generic (they could be counted under H5). `FTCheck.lean` (60) is not
 counted under H7: it only checks statements. `Parts.lean` of failure-transitions (173) is not part
 of the baseline; it is reported for information, next to the adapters of H2 (287) and H3 (376).
-The package without H7 has 1553 code lines (the pre-registration expected about 1300; the stop
-line is 2000); with `FTLayer.lean`, `FTCompose.lean` and `FTCheck.lean` it has 2038. No Lean
-process needed more than 4 GiB (every build and check runs under `ulimit -v 4194304`).
+The package without H7 (every file of the table above but `FTLayer.lean`, `FTCompose.lean` and
+`FTCheck.lean`) has 1663 code lines; the pre-registration expected about 1300. With those three
+files it has 2148. The stopping rule of section 8 ("about 1300 code lines (without H7). If it passes
+2000 code lines ...") was read as applying to the package without H7, so the 2000 line is compared
+with 1663, and H7 is bounded by its own 400-line rule instead; the whole package passes 2000. This
+reading is recorded as a deviation (14). The 1663 include the section `FT` of `Controls.lean`
+(132 code lines): the failure-transitions controls (22 lines when first measured, which gave 1553
+without H7 and 2038 in all) and the proof `ftOrder_noPfx` that the control `ftCommitOnFailure`
+discriminates (110 lines, added after an independent review). Without that section the package
+without H7 has 1531. No Lean process needed more than 4 GiB (every build and check runs under
+`ulimit -v 4194304`).
 
 **Obligations discharged by a direct use of an existing theorem.** Counted per obligation; the
 equality of the generic and the existing `apply` (criterion 2) may be used, any other local lemma
@@ -177,7 +197,11 @@ every error to be on the line marked `-- rejected:`.
 | `commit-on-failure` | refuted and rejected | `Controls.commitOnFailure_refuted` (obligation (ii) of the composite); `negative/CommitOnFailure.lean` at `forwards_commit` |
 | `submission-as-completion` | refuted, as pre-registered | `Controls.submissionAsCompletion_refuted`: `commit` right after `submit` succeeds with no completion before it |
 | `failure-changes-state` | not expressible, as pre-registered | `step` returns a failure or a next state; `Lifecycle.apply_error` |
-| `commitOnFailure` of failure-transitions | refuted | `Controls.ftCommitOnFailure_refuted` on `FailureTransitions.commitSeq` |
+| `commitOnFailure` of failure-transitions | refuted, and the original passes | `Controls.ftCommitOnFailure_refuted`: the mutant violates obligation (ii) (`declaredPartial` false) on the first three operations of `FailureTransitions.commitSeq` and its commit, a history with no submit in mode `pfx`; `Controls.ftOrder_noPfx`: the unmutated layer satisfies obligation (ii) on every history from `empty` with no `submitStep _ _ .pfx _` (`NoPfx`) |
+
+The restriction to histories without a `pfx` submit is needed: on a history with one, the
+unmutated layer also fails obligation (ii) with `declaredPartial` false (`ftPfx_not_ordered`, see
+Limits), so obligation (ii) over all histories would not separate the mutant from the original.
 
 Lean's error for `negative/InvBreak.lean` names the term (`transition_inv`), not the field
 `step_inv`; the field is identified by the marked line, not by the message.
@@ -213,11 +237,17 @@ Each limit of section 10 that concerns composition, with the hypothesis that exc
   (`Lifecycle.final`, a left fold); a completion is an operation of the history, and obligation
   (ii) is about positions in that list (`phasesWith`, `CommitOrder`). There is no model of
   overlapping submissions, threads or a completion signal apart from an operation.
-- **Declared partial commit.** `declaredPartial` is a function of the phase, and the phase a
-  function of the operation and its observation. A commit of failure-transitions in mode `pfx`
-  after a fault has the same operation and observation as a full commit, so it cannot be declared:
-  `Controls.ftPfx_not_ordered` shows that the unmutated layer of failure-transitions violates
-  obligation (ii) with `declaredPartial` false (manifest `ft_commit_order`, refuted).
+- **Declared partial commit: a limit of the generic contract.** A partial commit is the declared
+  behaviour of failure-transitions: the mode is chosen at `submitStep`, and its `commit_prefix`
+  proves that a commit in mode `pfx` applies the steps completed before the fault. The
+  pre-registered `partial : Phase → Bool` (here `declaredPartial`) sees only the phase, and the
+  phase only the operation and its observation; it does not see the history, and `commit` and its
+  observation `committed` do not carry the mode. What Lean shows is one counterexample:
+  `Controls.ftPfx_not_ordered`, for the phase function `ftPhase` chosen here and `declaredPartial`
+  false, on `initHeat`, `submitStep 0 2 .pfx`, `completeStep 0 0 (.fault 1)`, `commit 0 0`
+  (manifest `ft_commit_order`). That no phase function of this form can declare the commit is an
+  argument from the information available to it, not a Lean theorem. On histories without a
+  `pfx` submit, obligation (ii) holds (`Controls.ftOrder_noPfx`).
 
 ## Deviations from the pre-registration
 
@@ -255,6 +285,18 @@ Each limit of section 10 that concerns composition, with the hypothesis that exc
     invariant; `stale_final` and `stale_never_served_after_update` were not needed.
 13. **H7 counts** `FTLayer.lean` with `FTCompose.lean`; the stopping rule was applied at the
     measurement, after completion (see H7).
+14. **The 2000-line stopping rule** was read as applying to the package without H7 (1663 code
+    lines); the whole package has 2148, past 2000, and the work was not stopped on that count (see
+    Predictions). Under the other reading the rule was passed when H7 was added.
+15. **`reset-keeps` is detected in another form.** Section 6 states "refuted: `R` of the heat
+    reference"; `Controls.resetKeeps_refuted` shows that no refinement of `heatRef` with
+    `RObs = Eq` exists (the query after the reset observes different cells), which excludes every
+    `R`, rather than refuting the particular `R` of `heatRefines`.
+16. **H3's refinement route** does not use `apply_dropCache_rest` (nor `results_dropCache`), which
+    section 4 lists; `patRefines` uses `transition_dropCache` alone.
+17. **`ftCommitOnFailure` is refuted on histories without a `pfx` submit** (`OrderNoPfx`), not on
+    the `CommitOrder` of section 3 over all histories, with the original shown to satisfy the
+    same restricted obligation (`ftOrder_noPfx`); see Negative controls.
 
 ## Not known
 
@@ -272,5 +314,5 @@ bash experiments/lifecycle-compose/check.sh
 ```
 
 builds evident-std, evidentc and this package (with the four experiments) under 4 GiB, checks the
-dependency boundary, `native_decide`, the axioms of the 132 entries of `Axioms.lean`, the rejected
+dependency boundary, `native_decide`, the axioms of the 137 entries of `Axioms.lean`, the rejected
 controls, the code lines against the table above, the manifest and the tested claim.
