@@ -15,8 +15,13 @@ claims about the generated code; it has no layer fingerprints. `cost` prints the
 the emitted functions (`Evidentc.Cost`), the member `cost` of the manifest, which check.sh
 compares with the committed `cost.json`.
 
-Usage: `lake exe generate (rust | wesl | vectors | rust-masked | wesl-masked | vectors-masked |
-rust-pixel | wesl-pixel | vectors-pixel | manifest | cost)`.
+`rust-crate` and `wesl-crate` print the files of `rust` and `wesl` with the end of the doc comment
+naming `TilePattern.program_eval` (the program returns the model on every input), for
+crates/evident-kernels; `rust` and `wesl` keep the earlier text, which says that this is tested on
+the vectors, so that the files that the runs of this experiment name do not change.
+
+Usage: `lake exe generate (rust | wesl | rust-crate | wesl-crate | vectors | rust-masked |
+wesl-masked | vectors-masked | rust-pixel | wesl-pixel | vectors-pixel | manifest | cost)`.
 -/
 
 open TilePattern Evidentc
@@ -31,8 +36,7 @@ def rustTemplate : String :=
   "/// k < 32 and bit 63 - k of g1 otherwise. Where it is set the byte v becomes min(v + a, 255),\n" ++
   "/// elsewhere max(v - a, 0), with a = amp & 255. A divisor of 0 is read as 1. Lean theorem\n" ++
   "/// TilePattern.tileRust_eval: the Rust AST of this function returns what the IR program\n" ++
-  "/// TilePattern.program returns, on every list of arguments; that the program is the model\n" ++
-  "/// TilePattern.reference is tested on the vectors, not proven.\n" ++
+  "$program_claim" ++
   "$fn\n"
 
 def weslTemplate : String :=
@@ -46,9 +50,33 @@ def weslTemplate : String :=
   "// min(v + a, 255), elsewhere max(v - a, 0), with a = amp & 255u. A divisor of 0 is read as\n" ++
   "// 1. The complement is written as ^ 4294967295u. Lean theorem TilePattern.tileWgsl_eval: the\n" ++
   "// WGSL AST of this function returns what the IR program TilePattern.program returns, on every\n" ++
-  "// list of arguments; that the program is the model TilePattern.reference is tested on the\n" ++
-  "// vectors, not proven.\n" ++
+  "$program_claim" ++
   "$fn\n"
+
+/-- The end of the doc comment of `rustTemplate`, `$program_claim`: what is known of
+`TilePattern.program` against the model. `stale` is the text of `generate rust`, which predates
+`TilePattern.program_eval` and is kept so that the files of the runs that name it do not change;
+otherwise the text of `generate rust-crate` (for crates/evident-kernels), which names the
+theorem. -/
+def rustProgramClaim (stale : Bool) : String :=
+  if stale then
+    "/// TilePattern.program returns, on every list of arguments; that the program is the model\n" ++
+    "/// TilePattern.reference is tested on the vectors, not proven.\n"
+  else
+    "/// TilePattern.program returns, on every list of arguments; Lean theorem\n" ++
+    "/// TilePattern.program_eval: the program returns the model TilePattern.reference on every\n" ++
+    "/// input.\n"
+
+/-- The end of the comment of `weslTemplate`, as `rustProgramClaim` (`generate wesl`, whose text
+the GPU record of experiments/gpu-conformance/run-tile-pattern.sh names by its SHA-256, and
+`generate wesl-crate`). -/
+def weslProgramClaim (stale : Bool) : String :=
+  if stale then
+    "// list of arguments; that the program is the model TilePattern.reference is tested on the\n" ++
+    "// vectors, not proven.\n"
+  else
+    "// list of arguments; Lean theorem TilePattern.program_eval: the program returns the model\n" ++
+    "// TilePattern.reference on every input.\n"
 
 def maskedRustTemplate : String :=
   "//! An 8x8 bit pattern tiled over the bytes of the selected channels of an image word.\n" ++
@@ -383,10 +411,20 @@ def manifest : String :=
     ("cost", costMember 1),
     ("claims", claimsJson 1 claims)]
 
+/-- The Rust file of `tile_pattern_word`; `stale` as in `rustProgramClaim`. -/
+def rustFile (stale : Bool) : String :=
+  Template.fill rustTemplate [("program_claim", rustProgramClaim stale), ("fn", tileRust.print)]
+
+/-- The WESL file of `tile_pattern_word`; `stale` as in `weslProgramClaim`. -/
+def weslFile (stale : Bool) : String :=
+  Template.fill weslTemplate [("program_claim", weslProgramClaim stale), ("fn", tileWgsl.print)]
+
 def main (args : List String) : IO UInt32 := do
   match args with
-  | ["rust"] => IO.print (Template.fill rustTemplate [("fn", tileRust.print)]); pure 0
-  | ["wesl"] => IO.print (Template.fill weslTemplate [("fn", tileWgsl.print)]); pure 0
+  | ["rust"] => IO.print (rustFile true); pure 0
+  | ["wesl"] => IO.print (weslFile true); pure 0
+  | ["rust-crate"] => IO.print (rustFile false); pure 0
+  | ["wesl-crate"] => IO.print (weslFile false); pure 0
   | ["vectors"] =>
     for args in vectorInputs do
       match args, program.eval (args.map (BitVec.ofNat 32)) with
@@ -430,5 +468,5 @@ def main (args : List String) : IO UInt32 := do
   | ["manifest"] => IO.println manifest; pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | _ =>
-    IO.eprintln "usage: generate (rust | wesl | vectors | rust-masked | wesl-masked | vectors-masked | rust-pixel | wesl-pixel | vectors-pixel | manifest | cost)"
+    IO.eprintln "usage: generate (rust | wesl | rust-crate | wesl-crate | vectors | rust-masked | wesl-masked | vectors-masked | rust-pixel | wesl-pixel | vectors-pixel | manifest | cost)"
     pure 2

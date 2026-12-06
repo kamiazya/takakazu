@@ -30,14 +30,13 @@ The form keeps what decides the meaning of the function and drops the rest:
   WGSL (`(*S)[Iu]`), and the last statement `(assign_deref S E)` (`*S = E;`), which stores
   an array;
 * an expression: `(var N)`, `(bin OP A B)` with `OP` one of
-  `xor and or shl shr add sub mul div rem` (`printer-check` does not parse `&` or `|` yet, so a
-  crate kernel that uses `and` or `or` fails its check until it does),
+  `xor and or shl shr add sub mul div rem`,
   a choice between two values on a comparison, `(if (cmp OP A B) T F)` in Rust
   (`if A OP B { T } else { F }`) and `(select (cmp OP A B) T F)` in WGSL
   (`select(F, T, A OP B)`), with `OP` one of `eq lt` and `T` the value when the comparison
   holds,
   a conversion to `f32` `(as_f32 E)` (Rust `E as f32`, WGSL `f32(E)`), a Rust method call `(method M R A)` (`R.M(A)`, with `M` one of
-  `wrapping_add wrapping_mul rotate_left`), an integer literal `(lit N u32)` in Rust (printed
+  `wrapping_add wrapping_sub wrapping_mul rotate_left`), an integer literal `(lit N u32)` in Rust (printed
   with the suffix `u32`) and `(lit u32 N)` in WGSL (printed with the suffix `u`), and a decimal
   literal `(f32 M E)` (digits `M`, `E` digits after the point), a square root `(sqrt E)`
   (Rust `E.sqrt()`, WGSL `sqrt(E)`), a truncation `(trunc E)` (Rust `E.trunc()`, WGSL
@@ -211,6 +210,8 @@ def kernels : List (Evidentc.Wesl.ModPath × List Printed × List Printed) := [
     [ofRustArray Xoshiro128State.nextRust, ofRustInPlace Xoshiro128State.advanceRust],
     [ofWgslArray Xoshiro128State.nextWgsl, ofWgslInPlace Xoshiro128State.advanceWgsl]),
   (⟨"random", "bounded_u32"⟩, [ofRustArray BoundedU32.tryRust], [ofWgslArray BoundedU32.tryWgsl]),
+  (⟨"image", "tile_pattern"⟩, [ofRustU32 TilePattern.tileRust, ofRustU32 TilePattern.maskedRust],
+    [ofWgslU32 TilePattern.tileWgsl, ofWgslU32 TilePattern.maskedWgsl]),
   (⟨"checksum", "crc16_ccitt_false"⟩, [ofRustU32 Crc16.crcRust], [ofWgslU32 Crc16.crcWgsl])]
 
 -- Every module of the package, with the same WGSL functions as `printedFns`, and a Rust

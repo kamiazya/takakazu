@@ -32,7 +32,9 @@
 # control), rustc on the emitted Rust and naga on the emitted WESL (through the shared checker,
 # whose self-test also rejects a u32 shift by 32 in each), the known values and the vectors
 # against a Python implementation, and the emitted Rust function against the vectors and a
-# native implementation on 2^24 inputs.
+# native implementation on 2^24 inputs. Then the files of generate-crate.sh (for
+# crates/evident-kernels): rustc on src/lib.rs and its unit tests, naga on the WGSL, and
+# scripts/required-bump, which must refuse them (no layer fingerprints).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
 # experiments/gpu-conformance/run-tile-pattern.sh (records/tile-pattern.json), by
@@ -187,6 +189,29 @@ python3 "$tc" grab "$rec" vectors_cpu.rs.all_ones out/vectors_cpu.log '^masked a
 python3 "$tc" grab "$rec" vectors_cpu.rs.pixel out/vectors_cpu.log '^pixel vectors matched.*: ([0-9]+)$'
 python3 "$tc" grab "$rec" vectors_cpu.rs.pixel_native out/vectors_cpu.log '^pixel native comparison: ([0-9]+) inputs, 0 mismatched$'
 python3 "$tc" grab "$rec" vectors_cpu.rs.host_images out/vectors_cpu.log '^host loop against tile_pattern_masked_word: ([0-9]+) images, [0-9]+ bytes, 0 differing images$'
+
+step "generate-crate.sh output: rustc builds src/lib.rs and passes its unit tests, naga validates the WGSL"
+# The files that experiments/evident-kernels/generate-crate.sh moves into
+# crates/evident-kernels; its check.sh compares them with the committed crate.
+crate=out/crate
+rm -rf "$crate"
+bash generate-crate.sh "$crate"
+rustc --edition=2021 -Dwarnings --crate-type lib "$crate/src/lib.rs" --out-dir out/crate-build
+rustc --edition=2021 -Dwarnings --test "$crate/src/lib.rs" -o out/crate-build/unit-tests
+./out/crate-build/unit-tests
+bash "$checker" wgsl "$crate/tile_pattern.wgsl"
+
+step "required bump: scripts/required-bump refuses the generated files (manifest without layer fingerprints)"
+set +e
+python3 ../../scripts/required-bump --version 0.0.1 "$crate" "$crate" > out/required-bump.out 2> out/required-bump.log
+rc=$?
+set -e
+if [ "$rc" -ne 2 ] || [ -s out/required-bump.out ] || ! grep -q 'no layer fingerprints' out/required-bump.log; then
+  cat out/required-bump.out out/required-bump.log >&2
+  echo "required-bump did not exit with code 2 and a no-layer-fingerprints message (exit code $rc)" >&2
+  exit 1
+fi
+echo "required-bump: exit code 2 ($(cat out/required-bump.log))"
 
 step "tested claims: the manifest states what the checks above and the record of run-tile-pattern.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
