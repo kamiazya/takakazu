@@ -50,7 +50,7 @@
   "crate-test.wgpu": "30.0.2",
   "crate.wesl": "0.6.0",
   "crate.wgpu": "30.0.2",
-  "date": "2026-12-05",
+  "date": "2026-12-06",
   "driver-info": "Mesa 26.2.4-1ubuntu1~26.04.1 (LLVM 22.1.2)",
   "gpu-test.checksum::crc16_ccitt_false::crc16_ccitt_false_magic_id.vectors": "1006",
   "gpu-test.image::tile_pattern::tile_pattern_masked_pixel.vectors": "4103",
