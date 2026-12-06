@@ -15,9 +15,10 @@
 # differs from it in those lines only; naga validates the three WGSL modules and rustc the
 # Rust; the kernel evaluated in Lean against the loop program on the vectors, and the mutant
 # differs; the negative controls are refused per cell and lowered in loop form. Scalar parameters
-# in a uniform binding (PREREGISTRATION.md): the kernels of the wave step and the gather and three
-# mutants, naga on them, the vectors against a Python implementation (and a changed copy), the
-# kernels evaluated in Lean against the programs, and the mutants. naga and the
+# in a uniform binding (PREREGISTRATION.md): the kernels of the wave step and the gather and four
+# mutants (as-element added after the pre-registration), naga on them, the vectors against a
+# Python implementation (and a changed copy), the kernels evaluated in Lean against the
+# programs, and the mutants. naga and the
 # Lean comparison also for grids of 3, 4, 5, 13 and 64 cells a side. Last, tested claims: the
 # manifest must state what these checks observe (scripts/tested-claims.py verify, with
 # tested-claims.txt), and a copy with a wrong count must fail.
@@ -160,7 +161,7 @@ udir=out/uniform
 mkdir -p "$udir"
 lake exe generate uniform-kernel > "$udir/wave_kernel.wgsl"
 lake exe generate uniform-gather > "$udir/gather_kernel.wgsl"
-for m in swap-fields same-field u32-as-f32; do
+for m in swap-fields same-field u32-as-f32 as-element; do
   lake exe generate uniform-mutant "$m" > "$udir/mutant_$m.wgsl"
 done
 lake exe generate uniform-vectors > "$udir/wave_vectors.txt"
@@ -182,10 +183,21 @@ added=$(diff "$udir/wave_kernel.wgsl" "$udir/mutant_same-field.wgsl" | grep -c '
   exit 1
 }
 grep -qxF '    let b = params.a;' "$udir/mutant_same-field.wgsl"
-# naga accepts the kernels and the two mutants that only exchange values (it cannot catch them),
+# The as-element mutant (added after the pre-registration) differs in its comment line, the member
+# a renamed _a with its let, and a load of a from cur at the stored index.
+removed=$(diff "$udir/wave_kernel.wgsl" "$udir/mutant_as-element.wgsl" | grep -c '^<' || true)
+added=$(diff "$udir/wave_kernel.wgsl" "$udir/mutant_as-element.wgsl" | grep -c '^>' || true)
+[ "$removed" = 2 ] && [ "$added" = 4 ] || {
+  echo "the as-element mutant differs in $removed removed and $added added lines, expected 2 and 4" >&2
+  exit 1
+}
+grep -qxF '    _a: f32,' "$udir/mutant_as-element.wgsl"
+grep -qxF '    let _a = params._a;' "$udir/mutant_as-element.wgsl"
+grep -qxF '    let a = cur[((j + 1u) * 8u) + (i + 1u)];' "$udir/mutant_as-element.wgsl"
+# naga accepts the kernels and the three mutants that only exchange values (it cannot catch them),
 # and rejects the gather whose u32 parameter is declared f32.
 bash "$checker" wgsl "$udir/wave_kernel.wgsl" "$udir/gather_kernel.wgsl" "$udir/mutant_swap-fields.wgsl" \
-  "$udir/mutant_same-field.wgsl"
+  "$udir/mutant_same-field.wgsl" "$udir/mutant_as-element.wgsl"
 if naga --input-kind wgsl "$udir/mutant_u32-as-f32.wgsl" > "$udir/mutant_u32-as-f32.log" 2>&1; then
   echo "naga accepted the gather with k declared f32" >&2; exit 1
 fi
@@ -211,6 +223,9 @@ python3 "$tc" grab "$rec" ucompare.same "$udir/compare.log" '^same-field mutant:
 python3 "$tc" grab "$rec" ucompare.u32 "$udir/compare.log" '^u32-as-f32 mutant: no value on ([0-9]+) of'
 python3 "$tc" grab-all "$rec" ucompare.set. "$udir/compare.log" \
   '^set (?P<key>[a-z_]+): swap-fields differs on (?P<swap>[0-9]+), same-field on (?P<same>[0-9]+) of'
+python3 "$tc" grab "$rec" ucompare.aelem "$udir/compare.log" '^as-element mutant: differs on ([0-9]+) of'
+python3 "$tc" grab-all "$rec" ucompare.aset. "$udir/compare.log" \
+  '^set (?P<key>[a-z_]+): as-element differs on (?P<aelem>[0-9]+) of'
 
 step "other grids: naga on the kernel and the loop form, and the Lean comparison"
 # 13 has 11 interior cells a side, so the workgroups of 8 x 8 hold ids past the grid in both
@@ -243,6 +258,9 @@ python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" lean_kernel_ma
 swap=$(sed -n 's/^swap-fields mutant: differs on \([0-9]*\) of.*/\1/p' "$udir/compare.log")
 python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" uniform_negative_controls \
   "on $swap of the" "on $((swap + 1)) of the"
+aelem=$(sed -n 's/^as-element mutant: differs on \([0-9]*\) of.*/\1/p' "$udir/compare.log")
+python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" uniform_as_element_control \
+  "on $aelem of the" "on $((aelem + 1)) of the"
 
 current=""
 echo "All storage-lowering checks passed."

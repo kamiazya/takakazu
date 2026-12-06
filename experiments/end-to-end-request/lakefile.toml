@@ -1,0 +1,44 @@
+# EndToEndRequest: a strict compilation request (a model read by the frontend of model-frontend,
+# an open target adapter of target-capabilities, a required comparator contract of
+# conformance-harness) compiled through the rewrite pass of transform-composition, with the
+# end-to-end theorem composed from their theorems; and its instances on the models that
+# model-frontend-models reads. Lean core, evidentc and those experiments; no mathlib.
+name = "end-to-end-request"
+defaultTargets = ["EndToEndRequest", "report"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# The frontend: the term language, the translation and its theorems.
+[[require]]
+name = "model-frontend"
+path = "../model-frontend"
+
+# The models read by the frontend: xoshiro128 output and the SWAR byte comparison.
+[[require]]
+name = "model-frontend-models"
+path = "../model-frontend-models"
+
+# The open target adapters (legality and issues per adapter) for Rust and WGSL.
+[[require]]
+name = "target-capabilities"
+path = "../target-capabilities"
+
+# The pass contract, its composition, and the u32 rewrite pass.
+[[require]]
+name = "transform-composition"
+path = "../transform-composition"
+
+# The comparator contracts and the verdict of the conformance runner.
+[[require]]
+name = "conformance-harness"
+path = "../conformance-harness"
+
+[[lean_lib]]
+name = "EndToEndRequest"
+
+[[lean_exe]]
+name = "report"
+root = "Main"

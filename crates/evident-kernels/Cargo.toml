@@ -29,6 +29,7 @@ publish = false
 [features]
 random = []
 checksum = []
+image = []
 # Opt-in, for the tests only: `cargo test --features gpu-test` also runs each WESL function
 # with wgpu (Vulkan backend) and compares it with the Lean test vectors. Without a Vulkan
 # adapter that test writes a message to standard error and checks nothing.

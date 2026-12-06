@@ -4,6 +4,8 @@ import ChipWord.Kernel
 import Xoshiro128Output.Kernel
 import Xoshiro128State.Kernel
 import BoundedU32.Kernel
+import TilePattern.Kernel
+import TilePattern.MaskedKernel
 import Crc16.Kernel
 
 /-!
@@ -15,7 +17,8 @@ print: `IntegerPrng.xorshift32Wgsl` in `random/xorshift32`, `ChipWord.chipWordWg
 `Xoshiro128Output.starStarWgsl` in `random/xoshiro128_output`, `Xoshiro128State.nextWgsl` and
 `Xoshiro128State.advanceWgsl` in `random/xoshiro128_state` (a function that returns an array
 and one that updates an array in place), `BoundedU32.tryWgsl` in `random/bounded_u32` (a
-function that returns an array), and `Crc16.crcWgsl` in
+function that returns an array), `TilePattern.tileWgsl` and `TilePattern.maskedWgsl` in
+`image/tile_pattern`, and `Crc16.crcWgsl` in
 `checksum/crc16_ccitt_false`. `kernelsPackage_layout` is the instance of
 `Evidentc.Wesl.emittedPackage_layout`: the package satisfies the layout rule.
 
@@ -49,13 +52,17 @@ example : Crc16.crcWgsl.name = "crc16_ccitt_false_magic_id" := rfl
 example : Xoshiro128State.nextWgsl.name = "xoshiro128_next" := rfl
 example : Xoshiro128State.advanceWgsl.name = "xoshiro128_advance" := rfl
 example : BoundedU32.tryWgsl.name = "bounded_u32_try" := rfl
+example : TilePattern.tileWgsl.name = "tile_pattern_word" := rfl
+example : TilePattern.maskedWgsl.name = "tile_pattern_masked_word" := rfl
 
 def kernelsPackage : Package :=
   emittedPackage IntegerPrng.xorshift32Wgsl ChipWord.chipWordWgsl ChipWord.state32Wgsl
     Xoshiro128Output.plusPlusWgsl Xoshiro128Output.starStarWgsl Xoshiro128State.nextWgsl
-    Xoshiro128State.advanceWgsl BoundedU32.tryWgsl Crc16.crcWgsl
+    Xoshiro128State.advanceWgsl BoundedU32.tryWgsl TilePattern.tileWgsl TilePattern.maskedWgsl
+    Crc16.crcWgsl
 
-theorem kernelsPackage_layout : Layout kernelsPackage := emittedPackage_layout _ _ _ _ _ _ _ _ _
+theorem kernelsPackage_layout : Layout kernelsPackage :=
+  emittedPackage_layout _ _ _ _ _ _ _ _ _ _ _
 
 /-- The printed functions of each module, in the order of its declarations. -/
 def printedFns : List (ModPath × List String) := [
@@ -66,6 +73,7 @@ def printedFns : List (ModPath × List String) := [
   (⟨"random", "xoshiro128_state"⟩,
     [Xoshiro128State.nextWgsl.print, Xoshiro128State.advanceWgsl.print]),
   (⟨"random", "bounded_u32"⟩, [BoundedU32.tryWgsl.print]),
+  (⟨"image", "tile_pattern"⟩, [TilePattern.tileWgsl.print, TilePattern.maskedWgsl.print]),
   (⟨"checksum", "crc16_ccitt_false"⟩, [Crc16.crcWgsl.print])]
 
 #guard printedFns.map (·.1) = kernelsPackage.modules.map (·.path)

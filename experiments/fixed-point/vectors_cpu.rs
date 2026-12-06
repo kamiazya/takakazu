@@ -4,7 +4,10 @@
 //
 // 1. Against the model: every line of `generate vectors` must hold for the compiled functions:
 //    `k x0 .. x4 floor nearest` (fir_floor and fir_nearest on the i32 bits of the encoded
-//    inputs), `f b0 .. b4 r` (fir_f32 on binary32 bit patterns, bit for bit), and `e a d X`
+//    inputs), `f b0 .. b4 r` (fir_f32 on binary32 bit patterns, under the equality of
+//    scripts/f32_results.rs: equal bits on results that are not NaN, the sign of zero included,
+//    and a NaN for a NaN whatever its bits; the counts are printed as "binary32 vectors: C
+//    results compared, N both NaN (D of them with different bits), M mismatched"), and `e a d X`
 //    (the encoder `encode` below, nearest-even of a * 2^13 / d, against FixedPoint.Plan.encode).
 // 2. A comparison, measured, not proven: on pseudo-random input vectors a_i / d in [-4, 4]
 //    (SplitMix64; half with d = 2^20, half with d = 10^6), the fixed-point results of the
@@ -18,6 +21,10 @@
 // a usage error.
 use fixed_point::*;
 use std::process::exit;
+
+#[path = "../../scripts/f32_results.rs"]
+mod f32_results;
+use f32_results::Agreement;
 
 /// The numerators of the coefficients, over 35.
 const B: [i128; 5] = [-3, 12, 17, 12, -3];
@@ -88,6 +95,10 @@ fn main() {
         eprintln!("usage: vectors_cpu VECTORS_FILE");
         exit(2);
     }
+    if let Err(e) = f32_results::self_test() {
+        eprintln!("scripts/f32_results.rs: {e}");
+        exit(2);
+    }
     let text = std::fs::read_to_string(&args[1]).unwrap_or_else(|e| {
         eprintln!("{}: {e}", args[1]);
         exit(2)
@@ -95,6 +106,7 @@ fn main() {
 
     // 1. Against the model.
     let (mut nk, mut nf, mut ne, mut mismatches) = (0usize, 0usize, 0usize, 0usize);
+    let mut binary32 = Agreement::default();
     for line in text.lines() {
         let f: Vec<&str> = line.split(' ').collect();
         match f[0] {
@@ -114,7 +126,7 @@ fn main() {
                 nf += 1;
                 let x: Vec<f32> = f[1..6].iter().map(|s| f32::from_bits(parse(s, line))).collect();
                 let r = fir_f32(x[0], x[1], x[2], x[3], x[4]).to_bits();
-                if r != parse::<u32>(f[6], line) {
+                if !binary32.compare(r, parse::<u32>(f[6], line)) {
                     mismatches += 1;
                     if mismatches <= 5 {
                         println!("  mismatch: {line}: fir_f32 {r}");
@@ -137,6 +149,7 @@ fn main() {
             }
         }
     }
+    println!("{}", binary32.line("binary32 vectors"));
     println!("vectors: {nk} kernel inputs, {nf} binary32 inputs, {ne} rationals, {mismatches} mismatches");
 
     // 2. The comparison.

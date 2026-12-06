@@ -3,7 +3,7 @@
 # observed (its committed record). check.sh fails unless each rendered text below occurs in the
 # claim. Format: scripts/tested-claims.py.
 record gpu ../gpu-conformance/records/tile-pattern.json
-program_matches_reference	the program returns TilePattern.reference on the {vectors.count} vector inputs
+program_matches_vectors	the program returns TilePattern.reference on the {vectors.count} vector inputs
 rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
 wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
 reference_matches_python	equal the Python implementation on {check_vectors.py.count} inputs
@@ -12,3 +12,9 @@ cpu_matches_reference	equals the native implementation on the {vectors_cpu.rs.na
 cpu_gpu_agreement	experiments/gpu-conformance/run-tile-pattern.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/tile-pattern.json (run of {gpu.date})
 cpu_gpu_agreement	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
 cpu_gpu_agreement	on the {gpu.tile_pattern.vectors.inputs} inputs of `generate vectors` and {gpu.tile_pattern.random.inputs} pseudo-random inputs, every output word was equal to the CPU ({gpu.tile_pattern.total.mismatched} mismatched words), and the emitted Rust equal to the native implementation ({gpu.tile_pattern.total.native_mismatched} mismatched words)
+masked_rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust-masked`
+masked_wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl-masked`
+masked_reference_matches_python	equal the Python implementation on {check_vectors.py.masked} inputs
+masked_cpu_matches_reference	equals the vectors on the {vectors_cpu.rs.masked} vector inputs
+masked_cpu_matches_reference	equals the native implementation on the {vectors_cpu.rs.masked_native} inputs of
+masked_cpu_matches_reference	on the same {vectors_cpu.rs.all_ones} inputs with the mask replaced by 0xFFFFFFFF
