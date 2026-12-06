@@ -1,0 +1,24 @@
+# stateful-lifecycle: the lifecycle contract of a stateful component (create, submit, complete,
+# commit, discard, query, reset, dispose) over the heat step of experiments/heat-grid, with its
+# invariant over histories, and the generator of the differential trace for the CPU host. Lean
+# core, the shared evidentc library and heat-grid only (no mathlib).
+name = "stateful-lifecycle"
+defaultTargets = ["StatefulLifecycle", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# HeatGrid: the reference step HeatGrid.next and its iterate HeatGrid.steps, and the Rust AST of
+# heat_advance with HeatGrid.advanceRust_run (experiments/heat-grid; Lean core and evidentc only).
+[[require]]
+name = "heat-grid"
+path = "../heat-grid"
+
+[[lean_lib]]
+name = "StatefulLifecycle"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
