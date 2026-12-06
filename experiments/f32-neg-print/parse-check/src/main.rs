@@ -22,36 +22,51 @@ fn rust_forms(text: &str) -> Result<BTreeMap<String, String>, String> {
                     BinOp::Sub(_) => "sub",
                     BinOp::Mul(_) => "mul",
                     BinOp::Div(_) => "div",
+                    BinOp::Shl(_) => "shl",
                     BinOp::Lt(_) => return format!("(cmp lt {} {})", form(&b.left), form(&b.right)),
-                    _ => "other",
+                    _ => "other:syn:binop",
                 };
                 format!("(bin {op} {} {})", form(&b.left), form(&b.right))
             }
-            Expr::MethodCall(m) if m.args.is_empty() => format!("({} {})", m.method, form(&m.receiver)),
+            Expr::MethodCall(m) if m.args.is_empty() && ["sqrt", "trunc", "floor"].contains(&m.method.to_string().as_str()) => {
+                format!("({} {})", m.method, form(&m.receiver))
+            }
+            Expr::Call(c) if c.args.len() == 1 && matches!(&*c.func, Expr::Path(p) if path_is(&p.path, &["f32", "from_bits"])) => {
+                format!("(from_bits {})", form(&c.args[0]))
+            }
             Expr::Cast(c) => match &*c.ty {
                 Type::Path(p) if p.path.is_ident("f32") => format!("(as_f32 {})", form(&c.expr)),
-                _ => "(other cast)".into(),
+                Type::Path(p) if p.path.is_ident("u32") => format!("(as_u32 {})", form(&c.expr)),
+                _ => "(other:syn:cast)".into(),
             },
             Expr::Path(p) => match p.path.get_ident() {
                 Some(i) => format!("(var {i})"),
-                None => "(other path)".into(),
+                None => "(other:syn:path)".into(),
             },
             Expr::Lit(l) => match &l.lit {
                 Lit::Float(f) => format!("(f32 {f})"),
-                _ => "(other lit)".into(),
+                Lit::Int(i) if i.suffix() == "u32" => format!("(lit u32 {})", i.base10_digits()),
+                _ => "(other:syn:lit)".into(),
             },
             Expr::If(i) => match (i.then_branch.stmts.as_slice(), &i.else_branch) {
                 ([Stmt::Expr(t, None)], Some((_, f))) => match &**f {
                     Expr::Block(b) => match b.block.stmts.as_slice() {
                         [Stmt::Expr(f, None)] => format!("(if {} {} {})", form(&i.cond), form(t), form(f)),
-                        _ => "(other if)".into(),
+                        _ => "(other:syn:if)".into(),
                     },
-                    _ => "(other if)".into(),
+                    _ => "(other:syn:if)".into(),
                 },
-                _ => "(other if)".into(),
+                _ => "(other:syn:if)".into(),
             },
-            _ => "(other)".into(),
+            Expr::Unary(_) => "(other:syn:unary)".into(),
+            Expr::MethodCall(m) => format!("(other:syn:method:{})", m.method),
+            Expr::Call(_) => "(other:syn:call)".into(),
+            Expr::Block(_) => "(other:syn:block)".into(),
+            _ => "(other:syn:expr)".into(),
         }
+    }
+    fn path_is(p: &syn::Path, names: &[&str]) -> bool {
+        p.segments.len() == names.len() && p.segments.iter().zip(names).all(|(s, n)| s.ident == n && s.arguments.is_none())
     }
     let file = syn::parse_file(text).map_err(|e| format!("syn: {e}"))?;
     let mut out = BTreeMap::new();
@@ -73,6 +88,7 @@ fn wgsl_forms(text: &str) -> Result<BTreeMap<String, String>, String> {
         match &f.expressions[h] {
             Expression::FunctionArgument(i) => format!("(var {})", f.arguments[*i as usize].name.clone().unwrap_or_default()),
             Expression::Literal(Literal::F32(x)) => format!("(lit f32 0x{:08x})", x.to_bits()),
+            Expression::Literal(Literal::U32(n)) => format!("(lit u32 {n})"),
             Expression::Unary { op: UnaryOperator::Negate, expr } => format!("(neg {})", form(f, *expr)),
             Expression::Binary { op, left, right } => {
                 let op = match op {
@@ -80,8 +96,9 @@ fn wgsl_forms(text: &str) -> Result<BTreeMap<String, String>, String> {
                     BinaryOperator::Subtract => "bin sub",
                     BinaryOperator::Multiply => "bin mul",
                     BinaryOperator::Divide => "bin div",
+                    BinaryOperator::ShiftLeft => "bin shl",
                     BinaryOperator::Less => "cmp lt",
-                    _ => "other",
+                    other => return format!("(other:naga:{other:?})"),
                 };
                 format!("({op} {} {})", form(f, *left), form(f, *right))
             }
@@ -90,15 +107,18 @@ fn wgsl_forms(text: &str) -> Result<BTreeMap<String, String>, String> {
                     MathFunction::Sqrt => "sqrt",
                     MathFunction::Trunc => "trunc",
                     MathFunction::Floor => "floor",
-                    _ => "other",
+                    other => return format!("(other:naga:{other:?})"),
                 };
                 format!("({name} {})", form(f, *arg))
             }
             Expression::As { expr, kind: ScalarKind::Float, convert: Some(4) } => format!("(as_f32 {})", form(f, *expr)),
+            Expression::As { expr, kind: ScalarKind::Uint, convert: Some(4) } => format!("(as_u32 {})", form(f, *expr)),
+            // `bitcast<f32>(e)`: a conversion that keeps the bits (`convert: None`).
+            Expression::As { expr, kind: ScalarKind::Float, convert: None } => format!("(from_bits {})", form(f, *expr)),
             Expression::Select { condition, accept, reject } => {
                 format!("(if {} {} {})", form(f, *condition), form(f, *accept), form(f, *reject))
             }
-            other => format!("(other {other:?})"),
+            other => format!("(other:naga:{other:?})"),
         }
     }
     let module = naga::front::wgsl::parse_str(text).map_err(|e| format!("naga: {}", e.emit_to_string(text)))?;

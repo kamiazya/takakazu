@@ -49,10 +49,14 @@ def gen : Nat → Nat → FExpr × Nat
   | d + 1, s =>
     let (l, s1) := gen d (next s)
     let (r, s2) := gen d s1
-    (match s % 12 with
+    let (t, s3) := gen d s2
+    let (f, s4) := gen d s3
+    (match s % 14 with
       | 0 | 1 | 2 => .neg l | 3 => .add l r | 4 => .sub l r | 5 => .mul l r | 6 => .div l r
       | 7 => .sqrt l | 8 => .floor l | 9 => .trunc l | 10 => .ofU32 (.var "n")
-      | _ => (gen 0 s).1, s2)
+      | 11 => .selectLt l r t f
+      | 12 => .ofBits (.shl (.ofF32 (["x", "a", "b"][s / 14 % 3]!)) ([23, 0, 31][s / 42 % 3]!))
+      | _ => (gen 0 s).1, s4)
 
 /-- The checked ones of 60 pseudo-random expressions of depth at most 4. -/
 def random : List FExpr :=
@@ -61,9 +65,11 @@ def random : List FExpr :=
 def cases : List FExpr := fixed ++ random
 
 def binName : String → String
-  | "+" => "add" | "-" => "sub" | "*" => "mul" | "/" => "div" | t => s!"other {t}"
+  | "+" => "add" | "-" => "sub" | "*" => "mul" | "/" => "div" | "<<" => "shl" | t => s!"other:{t}"
 
-/-- The tree of a Rust expression, without parentheses. -/
+/-- The tree of a Rust expression, without parentheses. A node kind that the cases do not have
+is written with its constructor, `(other:<name>)`, and the parse check writes the kinds it does
+not handle as `(other:syn:<kind>)` or `(other:naga:<kind>)`, so no two of them are equal. -/
 def rustForm : Rust.Expr → String
   | .var n => s!"(var {n})"
   | .f32Lit m e => let (i, f) := decimalParts m e; s!"(f32 {i}.{f})"
@@ -74,8 +80,12 @@ def rustForm : Rust.Expr → String
   | .trunc a => s!"(trunc {rustForm a})"
   | .floor a => s!"(floor {rustForm a})"
   | .asF32 a => s!"(as_f32 {rustForm a})"
-  | .ifElse _ a b t f => s!"(if (cmp lt {rustForm a} {rustForm b}) {rustForm t} {rustForm f})"
-  | _ => "(other)"
+  | .asU32 a => s!"(as_u32 {rustForm a})"
+  | .fromBits a => s!"(from_bits {rustForm a})"
+  | .lit n => s!"(lit u32 {n})"
+  | .ifElse .lt a b t f => s!"(if (cmp lt {rustForm a} {rustForm b}) {rustForm t} {rustForm f})"
+  | .ifElse .eq _ _ _ _ => "(other:ifElse.eq)"
+  | .method .. => "(other:method)"
 
 /-- The value of a constant made of literals and negations. -/
 def constBits : Wgsl.Expr → Option (BitVec 32)
@@ -101,7 +111,11 @@ def wgslForm (e : Wgsl.Expr) : String :=
     | .trunc a => s!"(trunc {wgslForm a})"
     | .floor a => s!"(floor {wgslForm a})"
     | .f32Of a => s!"(as_f32 {wgslForm a})"
-    | .select _ a b t f => s!"(if (cmp lt {wgslForm a} {wgslForm b}) {wgslForm t} {wgslForm f})"
-    | _ => "(other)"
+    | .u32Of a => s!"(as_u32 {wgslForm a})"
+    | .bitcastF32 a => s!"(from_bits {wgslForm a})"
+    | .lit n => s!"(lit u32 {n})"
+    | .f32Lit m e => s!"(other:f32Lit {m} {e})"
+    | .select .lt a b t f => s!"(if (cmp lt {wgslForm a} {wgslForm b}) {wgslForm t} {wgslForm f})"
+    | .select .eq _ _ _ _ => "(other:select.eq)"
 
 end F32NegPrint
