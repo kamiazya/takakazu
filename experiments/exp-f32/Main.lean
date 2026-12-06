@@ -99,6 +99,12 @@ example := @Evidentc.Ir.F32Program.toWgsl?_eval
 example := @Evidentc.Ir.FWord.toRust_evalWord
 example := @Evidentc.Ir.FWord.toWgsl_evalWord
 
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the WGSL on
+the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
+def cpuGpuAgreement (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-exp.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/exp.json (run of 2026-12-05): the emitted WGSL exp_f32 on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the polynomial's last coefficient ten times as large fails",
+    "tolerance 17·u (u = 2^-24) relative to the CPU result, from gpu_tolerance_from_wgsl: on the 16777216 pseudo-random inputs with |x| ≤ 87 and the 6088 inputs of `generate vectors` in that domain, the GPU result is finite and within it (0 outside); 16777216 random inputs and 7261 of the 8031 vector inputs gave equal results on this platform under bit equality up to NaN (scripts/f32_results.rs: the same bits, the sign of zero included, on results that are not NaN, and a NaN for a NaN whatever its bits); 0 random and 640 vector inputs gave a NaN on both sides, 0 of them with different bits, so these results were also bit-identical (the largest difference on the domain was below 0.000001·u, and the inputs that differ lie outside the domain, where the function is not claimed to compute e^x and Rust and WGSL may convert differently). Says nothing about other inputs, drivers or GPU hardware"⟩
+
 def claims : List Claim := [
   ⟨"ir_value", .proven, "Evidentc.Ir.Exp.program_eval, Evidentc.Ir.Exp.program_checked",
     "the f32 program of the shared IR Evidentc.Ir.Exp.program (t = x * log2(e) + 127.5; k = trunc(t) - 127; r = (x - k * ln2Hi) - k * ln2Lo; p = the Taylor polynomial of degree 7 of e^r in Horner's form; result p * bitcast(u32(t) << 23)) is checked (Evidentc.Ir.F32Program.checked) and its value in the IR's semantics (Evidentc.Ir.F32Program.eval: IEEE 754 binary32 with round-to-nearest-even on bit patterns, Evidentc.Binary32.rne) is Evidentc.Ir.Exp.value Binary32.rne x on every bit pattern x: a value only where the conversion u32(t) and the bit cast have one (Evidentc.Binary32.toU32: finite t < 2^32; Evidentc.Binary32.ofBits: a normal number)"⟩,
@@ -130,8 +136,8 @@ def claims : List Claim := [
     s!"the compiled Rust exp_f32 has the bits of the IR program on the {valued} vector inputs where the program has a value: compared under bit equality up to NaN (scripts/f32_results.rs: the same bits, the sign of zero included, on results that are not NaN, and a NaN for a NaN whatever its bits), 0 results were NaN on both sides, so plain bit equality held on these inputs"⟩,
   ⟨"cpu_within_bound", .tested, "vectors_cpu.rs, run by check.sh: rustc -O on the machine that runs check.sh (in CI, x86_64 Linux); the reference is Rust's f64::exp, whose precision the standard library does not specify",
     "the compiled Rust exp_f32 is finite and within 6·u plus 2^-40, relative, of f64::exp on every one of the 2237399042 f32 values x with |x| ≤ 87 (0 outside); the largest observed relative error was 1.7242·u. Says nothing about other inputs, and rests on f64::exp being accurate to well below 2^-40 there"⟩,
-  ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-exp.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/exp.json (run of 2026-12-05): the emitted WGSL exp_f32 on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the polynomial's last coefficient ten times as large fails",
-    "tolerance 17·u (u = 2^-24) relative to the CPU result, from gpu_tolerance_from_wgsl: on the 16777216 pseudo-random inputs with |x| ≤ 87 and the 6088 inputs of `generate vectors` in that domain, the GPU result is finite and within it (0 outside); 16777216 random inputs and 7261 of the 8031 vector inputs gave equal results on this platform under bit equality up to NaN (scripts/f32_results.rs: the same bits, the sign of zero included, on results that are not NaN, and a NaN for a NaN whatever its bits); 0 random and 640 vector inputs gave a NaN on both sides, 0 of them with different bits, so these results were also bit-identical (the largest difference on the domain was below 0.000001·u, and the inputs that differ lie outside the domain, where the function is not claimed to compute e^x and Rust and WGSL may convert differently). Says nothing about other inputs, drivers or GPU hardware"⟩,
+  cpuGpuAgreement "cpu_gpu_agreement_rust",
+  cpuGpuAgreement "cpu_gpu_agreement_wesl",
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL function computes on other drivers or on GPU hardware are not tested"⟩
 ]
@@ -141,11 +147,23 @@ def claims : List Claim := [
 def costMember (depth : Nat) : String :=
   Cost.manifestMember depth [Cost.ofRustF32 expRust] [Cost.ofWgslF32 expWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "ir_value" | "bounded_numeric_error" | "reference_within_bound" => some (.shared, .lowering)
+  | "trunc_convert_match_cpu" | "cpu_within_bound" | "cpu_gpu_agreement_rust" =>
+    some (.rust, .execution)
+  | "wgsl_f32_ast_semantics_scope" | "gpu_tolerance_from_wgsl" | "cpu_gpu_agreement_wesl" =>
+    some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "the exponential function e^x on f32, |x| ≤ 87, as an argument reduction, a polynomial and a scaling by a power of two"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def bits (x : BitVec 32) : String := toString x.toNat
 
@@ -166,7 +184,7 @@ def main (args : List String) : IO UInt32 := do
         | none => "none"
       IO.println s!"{bits x} {bits (Binary32.trunc x)} {c}"
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

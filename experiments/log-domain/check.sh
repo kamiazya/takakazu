@@ -210,7 +210,7 @@ bash "$checker" wgsl out/log_domain.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "generate check: the proven claims are met; sum_target_cost, which is unknown, is not"
-lake exe generate check word_encoding=proven,exceptional_cases=proven,product_quotient_exact=proven,tables_nearest=proven,sum_within_half_step=proven,kernels_compared=proven,conversion_nearest=proven,kernel_ir_programs=proven,lowering_exact=proven
+lake exe generate check word_encoding=proven,exceptional_cases=proven,product_quotient_exact=proven,tables_nearest=proven,sum_within_half_step=proven,kernels_compared=proven,conversion_nearest=proven,kernel_ir_programs=proven,lowering_exact_rust=proven,lowering_exact_wesl=proven
 set +e
 lake exe generate check kernel_ir_programs=proven,sum_target_cost=proven > out/check_unmet.log 2>&1
 rc=$?

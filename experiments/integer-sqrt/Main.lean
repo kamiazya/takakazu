@@ -180,8 +180,10 @@ def claims : List Claim := [
     "Evidentc.Rust.U32FnDef.eval and Evidentc.Rust.IndexedFnDef.run agree with rustc on the emitted subset: u32 parameters and an array [u32; 51] behind &mut, wrapping_add, wrapping_mul, ^, >> by a literal, / by a non-zero literal, <, if as a value, for over a constant range and indexing by a u32 cast to usize"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 +, * and /, § 8.1.1 const Expressions, § 8.10 Bit Expressions for ^ and >>, § 17.3.3 select, § 9.4.4 For Statement, § 6.5.7 Out-of-Bounds Access",
     "Evidentc.Wgsl.U32FnDef.eval and Evidentc.Wgsl.IndexedFnDef.run agree with WGSL on the emitted subset: u32 + and * modulo 2^32 with an operand that reads a variable, / by a non-zero literal, ^, >> by a literal, <, select, a for loop with a constant bound and a pointer to array<u32, 51>"⟩,
-  ⟨"printers_faithful", .assumed, "none: the printers of the Rust and WGSL ASTs are not proven to print text that parses back to the same AST",
-    "the printed functions are the ASTs that the proofs are about; check.sh only checks that rustc and naga accept the printed files, and vectors_cpu.rs tests the compiled Rust"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: the printer of the Rust AST is not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc accepts the printed file, and vectors_cpu.rs tests the compiled Rust"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: the printer of the WGSL AST is not proven to print text that parses back to the same AST",
+    "the printed WGSL functions are the ASTs that the proofs are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`",
     "the emitted Rust file parses and type-checks without warnings on the rustc used"⟩,
   ⟨"wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate wesl`",
@@ -206,11 +208,24 @@ def costMember (depth : Nat) : String :=
   Cost.manifestMember depth [Cost.ofRustU32 isqrtRust, Cost.ofRustIndexed gainRust]
     [Cost.ofWgslU32 isqrtWgsl, Cost.ofWgslIndexed gainWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "isqrt_model" | "digit_recurrence" | "variance_gain_model" | "negative_controls"
+  | "binary32_model_assumed" => some (.shared, .model)
+  | "isqrt_u32_exact" | "kernel_computes_gain" | "gain_factor_bound" => some (.shared, .lowering)
+  | "float_shortcut_cpu" => some (.rust, .execution)
+  | _ => none
+
+-- No `#guard Report.allPlaced places claims`: evaluating `claims` in the interpreter recurses
+-- through `isqrtInputs` deeper than its stack. `manifest` fails on an unplaced id instead,
+-- and check.sh runs it.
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "the integer square root of a u32 by a 16-step digit recurrence, and the clamped gain min(8, floor(g * sqrt((v + 29) / 29) / 16)) of the variance v of a 7x7 window of bytes, in u32 arithmetic"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -233,7 +248,7 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"{bad} vectors where a program has no value or differs from the model"
       pure 1
     else pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

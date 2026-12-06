@@ -153,14 +153,15 @@ def places : String → Option (Target × Layer)
   | "masked_reference_matches_python" => some (.shared, .model)
   | "program_checked" | "bounds_sound" | "program_matches_reference_known"
   | "program_matches_vectors" | "masked_program_checked" | "masked_program_matches_model"
-  | "masked_all_ones" | "masked_unselected_unchanged" | "masked_known"
+  | "masked_unselected_unchanged" | "masked_known"
   | "masked_controls_refuted" => some (.shared, .lowering)
-  | "rust_ast_denotes_program" | "masked_rust_ast_denotes_model" => some (.rust, .lowering)
-  | "wgsl_ast_denotes_program" | "masked_wgsl_ast_denotes_model" => some (.wesl, .lowering)
+  | "masked_rust_ast_denotes_model" | "masked_all_ones_rust" => some (.rust, .lowering)
+  | "masked_wgsl_ast_denotes_model" | "masked_all_ones_wesl" => some (.wesl, .lowering)
   | "masked_rust_output_parses" => some (.rust, .printing)
   | "masked_wesl_output_validates" => some (.wesl, .printing)
-  | "masked_cpu_matches_reference" => some (.rust, .execution)
-  | "little_endian_buffer" | "cpu_gpu_agreement" | "masked_gpu_values" => some (.wesl, .execution)
+  | "masked_cpu_matches_reference" | "cpu_gpu_agreement_rust" => some (.rust, .execution)
+  | "little_endian_buffer" | "cpu_gpu_agreement_wesl" | "masked_gpu_values" =>
+    some (.wesl, .execution)
   | "pixel_reference_matches_python" | "pixel_bridge_to_masked_word" => some (.shared, .model)
   | "pixel_program_checked" | "pixel_program_matches_model" | "pixel_unselected_unchanged"
   | "pixel_known" | "pixel_controls_refuted" => some (.shared, .lowering)
@@ -168,9 +169,9 @@ def places : String → Option (Target × Layer)
   | "pixel_wgsl_ast_denotes_model" => some (.wesl, .lowering)
   | "pixel_rust_output_parses" => some (.rust, .printing)
   | "pixel_wesl_output_validates" => some (.wesl, .printing)
-  | "pixel_cpu_matches_reference" | "pixel_host_loop_matches_word" => some (.rust, .execution)
-  | "pixel_host_iteration" => some (.shared, .execution)
-  | "pixel_gpu_values" => some (.wesl, .execution)
+  | "pixel_cpu_matches_reference" | "pixel_host_loop_matches_word" | "pixel_host_iteration_rust" =>
+    some (.rust, .execution)
+  | "pixel_gpu_values" | "pixel_host_iteration_wesl" => some (.wesl, .execution)
   | _ => none
 
 /-- The GPU test of this crate on lavapipe, as run by experiments/gpu-conformance/run.sh. -/
@@ -242,7 +243,7 @@ test replaces it (a claim that the function is not run on a GPU) or is a further
 it, the function and its test vector file. -/
 def gpuTests (p : ModPath) : List (String × Bool × String × String) :=
   if p == ⟨"image", "tile_pattern"⟩ then
-    [("cpu_gpu_agreement", false, "tile_pattern_word", "vectors.txt"),
+    [("cpu_gpu_agreement_wesl", false, "tile_pattern_word", "vectors.txt"),
      ("masked_gpu_values", true, "tile_pattern_masked_word", "vectors_masked.txt"),
      ("pixel_gpu_values", true, "tile_pattern_masked_pixel", "vectors_pixel.txt")]
   else []

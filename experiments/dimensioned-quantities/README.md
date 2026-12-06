@@ -131,11 +131,11 @@ The manifest lists each claim with its status and evidence; the tested ones are 
 | `dimension_group`, `exact_rational_scalar`, `quantity_operations`, `scale_conversion_exact` | proven |
 | `rounded_conversion_error`, `word_conversion_scope` | proven |
 | `checker_rejects_mismatch`, `denotation_independent_of_base_units` | proven |
-| `erasure_sound`, `candidate_rayleigh`, `negative_controls`, `affine_units` | proven |
+| `erasure_sound_rust`, `erasure_sound_wesl`, `candidate_rayleigh_rust`, `candidate_rayleigh_wesl`, `negative_controls`, `affine_units` | proven |
 | `incompatible_addition_rejected_by_types`, `point_addition_rejected_by_types` | tested (the Lean elaborator on one file each) |
-| `generator_refuses_rejected_models`, `metadata_retained` | tested (the generator's output) |
+| `generator_refuses_rejected_models_rust`, `generator_refuses_rejected_models_wesl`, `metadata_retained_rust`, `metadata_retained_wesl` | tested (the generator's output) |
 | `rust_output_parses`, `wesl_output_validates`, `cpu_matches_vectors`, `cpu_mutants` | tested |
-| `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` | assumed |
+| `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl` | assumed |
 | `f32_numeric_error`, `gpu_values`, `not_covered` | unknown |
 
 `rust_semantics_faithful` assumes that rustc computes the Rust AST's semantics over `Binary32.rne` on the emitted subset, up to the bits of NaN results: Rust does not fix them, so a NaN result is any NaN, with sign and payload unspecified (`Evidentc/Target/Binary32.lean`, section NaN results). `cpu_matches_vectors` compares the compiled Rust with the value of the lowered program in the IR's binary32 semantics (round-to-nearest-even, evaluated by compiled Lean), under bit equality up to NaN (`scripts/f32_results.rs`: the same bits, the sign of zero included, where neither result is a NaN, and a NaN for a NaN whatever its bits), on the inputs of `generate vectors`: the whole wavelengths 1, 2, …, 2000 nm and 2000 pseudo-random wavelengths `k / 1000` nm with `k` from 1000 to `10^9`, each the binary32 value nearest to the decimal. No expected result is a NaN, so the comparison is plain bit equality on these inputs; `vectors_cpu.rs` prints the counts. `check.sh` checks that a copy of the vectors with one expected result changed to a NaN fails with exactly one mismatch; the converse controls need an expected NaN, which the vectors do not have, and are left to the self-test of `scripts/f32_results.rs`, which `vectors_cpu.rs` runs first. It tests the code against the IR, not the units.

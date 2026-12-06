@@ -8,8 +8,13 @@ wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate 
 reference_matches_python	bit for bit, on the {check_vectors.py.count} pairs of fields of `generate vectors`
 cpu_matches_reference	on the {vectors_cpu.rs.count} pairs of fields of `generate vectors` under bit equality up to NaN
 cpu_matches_reference	of the {vectors_cpu.rs.agree.reference vectors.compared} values compared, {vectors_cpu.rs.agree.reference vectors.nan} were NaN on both sides, {vectors_cpu.rs.agree.reference vectors.nan_differ} of them with different bits, so this is plain bit equality
-cpu_gpu_agreement	experiments/gpu-conformance/run-wave.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/wave.json (run of {gpu.date})
-cpu_gpu_agreement	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host};
-cpu_gpu_agreement	on the {gpu.wave.wave_step vectors.pairs} pairs of fields of `generate vectors`, {gpu.wave.wave_step unit.pairs} pairs of fields of values in [-1, 1) and {gpu.wave.wave_step scaled.pairs} pairs of such values scaled by powers of two
-cpu_gpu_agreement	every output value was equal to the CPU's ({gpu.wave.total.mismatched} mismatched values
-cpu_gpu_agreement	compared under bit equality up to NaN, scripts/f32_results.rs, and {gpu.wave.agree.total.nan} results were NaN, so this is plain bit equality
+cpu_gpu_agreement_rust	experiments/gpu-conformance/run-wave.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/wave.json (run of {gpu.date})
+cpu_gpu_agreement_rust	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host};
+cpu_gpu_agreement_rust	on the {gpu.wave.wave_step vectors.pairs} pairs of fields of `generate vectors`, {gpu.wave.wave_step unit.pairs} pairs of fields of values in [-1, 1) and {gpu.wave.wave_step scaled.pairs} pairs of such values scaled by powers of two
+cpu_gpu_agreement_rust	every output value was equal to the CPU's ({gpu.wave.total.mismatched} mismatched values
+cpu_gpu_agreement_rust	compared under bit equality up to NaN, scripts/f32_results.rs, and {gpu.wave.agree.total.nan} results were NaN, so this is plain bit equality
+cpu_gpu_agreement_wesl	experiments/gpu-conformance/run-wave.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/wave.json (run of {gpu.date})
+cpu_gpu_agreement_wesl	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host};
+cpu_gpu_agreement_wesl	on the {gpu.wave.wave_step vectors.pairs} pairs of fields of `generate vectors`, {gpu.wave.wave_step unit.pairs} pairs of fields of values in [-1, 1) and {gpu.wave.wave_step scaled.pairs} pairs of such values scaled by powers of two
+cpu_gpu_agreement_wesl	every output value was equal to the CPU's ({gpu.wave.total.mismatched} mismatched values
+cpu_gpu_agreement_wesl	compared under bit equality up to NaN, scripts/f32_results.rs, and {gpu.wave.agree.total.nan} results were NaN, so this is plain bit equality

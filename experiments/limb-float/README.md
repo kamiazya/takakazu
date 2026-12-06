@@ -127,10 +127,10 @@ The nine mutants: no implicit leading bit of one significand; a product of 105 b
 
 | Status | Claims |
 |---|---|
-| proven | `agreement_on_domain`, `domain_on_model`, `model_product_closed_form`, `word_algorithm`, `program_exact`, `lowering_exact`, `outside_domain_not_rejected` |
+| proven | `agreement_on_domain`, `domain_on_model`, `model_product_closed_form`, `word_algorithm`, `program_exact`, `lowering_exact_rust`, `lowering_exact_wesl`, `outside_domain_not_rejected` |
 | tested | `program_matches_model` (the compiled Lean program against the compiled model), `reference_matches_python` (the vectors against Python's `fractions.Fraction` and Python's `float`), `rust_output_parses`, `wesl_output_validates`, `cpu_matches_reference` (the compiled Rust against the vectors and against Rust's `f64`), `cpu_mutants` |
-| assumed | `u32_steps_by_construction` (read from the definitions, not a theorem), `model_is_binary64`, `lean_runtime_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` |
-| unknown | `exceptional_cases`, `other_operations`, `time_and_gpu` |
+| assumed | `u32_steps_by_construction` (read from the definitions, not a theorem), `model_is_binary64`, `lean_runtime_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl` |
+| unknown | `exceptional_cases`, `other_operations`, `time_and_gpu_rust`, `time_and_gpu_wesl` |
 
 The vectors are 4931 pairs of operands in the domain: the 19 cases of `Controls.inDomainCases`, every pair of 16 edge numbers that is in the domain, and the pairs in the domain among 6000 pseudo-random candidates in six families in turn (uniform fields; fraction fields of few bits; ties with a product of 105 bits; ties with a product of 106 bits; exponent fields around the lower boundary of the domain; and around the upper boundary). `vectors_cpu.rs` also compares the compiled Rust with `f64::from_bits(a) * f64::from_bits(b)` on 1048576 pairs in the domain from the same six families. It prints, and `check.sh` requires as minimums, how many of the operands are of the kinds that the comparisons rely on: among the vectors 1519 ties, 5 roundings up with a carry out of a lower word `0xFFFFFFFF`, 3 significands that round up to `2^53`, 368 results in the smallest normal binade and 358 in the largest finite binade; among the pairs compared with `f64` 337084 ties, 75273 and 75226 results in those two binades, and no word carry and no significand that rounds up to `2^53`, so these two kinds are compared with a platform's binary64 multiplication on the vectors only (by `check_vectors.py`, with Python's `float`).
 
@@ -145,7 +145,7 @@ The vectors are 4931 pairs of operands in the domain: the 19 cases of `Controls.
 
 - **The model is binary64.** That `BinaryFormat.mul` at `BinaryFormat.binary64` is the multiplication of IEEE 754 binary64 is the claim of `experiments/binary-format`, where the model is home-made, proven equal to the shared library's binary32 model at binary32 only, and tested against Rust's `f64` at binary64. This package adds the two tests above and no proof (`model_is_binary64`).
 - **Lean runtime.** The theorems are about the definitions as the Lean kernel reads them. The vectors come from the same definitions compiled by Lean to native code, with `Nat` of any size from the runtime (GMP) for the model.
-- **Rust and WGSL.** That the evaluators of the Rust and WGSL ASTs agree with rustc and with the WGSL specification on the emitted subset, and that the printers print those ASTs, is assumed (`rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful`). The emitted WGSL is validated by naga and not run on a GPU.
+- **Rust and WGSL.** That the evaluators of the Rust and WGSL ASTs agree with rustc and with the WGSL specification on the emitted subset, and that the printers print those ASTs, is assumed (`rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl`). The emitted WGSL is validated by naga and not run on a GPU.
 - **Python.** `check_vectors.py` trusts Python's `int`, `fractions.Fraction` and, for its second comparison, `float` and `struct`.
 
 ## Not proven

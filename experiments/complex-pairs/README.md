@@ -126,8 +126,8 @@ Mutations of the model: `wrong_sign_breaks` (the product with `a·c + b·d` retu
 | `layouts_agree` | proven | `mulSplit_eq`; lists in the model |
 | `model_mutations_fail` | proven | `wrong_sign_breaks`, `inverted_breaks` |
 | `rust_ast_denotes_program`, `wgsl_ast_denotes_program` | proven | the twenty `…_evalF32` theorems, `wgsl_noConstArith` |
-| `lowering_keeps_exact_meaning` | proven | `rust_exact`, `wgsl_exact`, `rust_div_exact`, `wgsl_div_exact` |
-| `lowering_keeps_error_bounds` | proven | `rust_add_error`, `rust_mul_error`, `wgsl_add_error`, `wgsl_mul_error`; for the ASTs evaluated in `rne` |
+| `lowering_keeps_exact_meaning_rust`, `lowering_keeps_exact_meaning_wesl` | proven | `rust_exact`, `wgsl_exact`, `rust_div_exact`, `wgsl_div_exact` |
+| `lowering_keeps_error_bounds_rust`, `lowering_keeps_error_bounds_wesl` | proven | `rust_add_error`, `rust_mul_error`, `wgsl_add_error`, `wgsl_mul_error`; for the ASTs evaluated in `rne` |
 | `operations_as_written` | assumed | by construction of the definitions, not a theorem: they are the intended formulas, except what the two claims over exact scalars prove of them |
 | `rust_f32_is_ieee_binary32` | assumed | the Rust reference; no fast-math |
 | `wgsl_f32_is_ieee_binary32` | unknown | the WGSL specification does not guarantee it |

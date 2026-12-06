@@ -2,6 +2,7 @@ import ExpF32
 import Binary32Real.Exp
 import ExpF32.LogBound
 import ExpF32.SinCosBound
+import ExpF32.RingsBound
 #print axioms Evidentc.Ir.Exp.program_checked
 #print axioms Evidentc.Ir.Exp.program_evalWith
 #print axioms Evidentc.Ir.Exp.program_eval
@@ -31,3 +32,6 @@ import ExpF32.SinCosBound
 #print axioms ExpF32.SinCosBound.transfer
 #print axioms ExpF32.SinCosBound.sin_f32_error
 #print axioms ExpF32.SinCosBound.cos_f32_error
+#print axioms ExpF32.RingsBound.abs_log_le
+#print axioms ExpF32.RingsBound.rings_f32_error
+#print axioms ExpF32.RingsBound.rings_f32_error_20u

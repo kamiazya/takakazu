@@ -82,14 +82,14 @@ The manifest (`lake exe generate manifest`) lists each claim with its status and
 | `format_interpretation`, `rounding_error`, `overflow_policies`, `add_sub_exact`, `mul_rescaled`, `rescale` | proven |
 | `derived_format_sound`, `instance_plan`, `negative_controls`, `kernel_computes_plan` | proven |
 | `rust_lowering_exact`, `wgsl_lowering_exact` | proven |
-| `signed_bits_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` | assumed |
+| `signed_bits_assumed_rust`, `signed_bits_assumed_wesl`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl` | assumed |
 | `rust_output_parses`, `wesl_output_validates`, `f32_literals_nearest`, `cpu_matches_vectors`, `cpu_mutants`, `comparison_measured` | tested (check.sh) |
-| `cpu_gpu_agreement` | tested (the committed record of `run-fixed-point.sh`) |
+| `cpu_gpu_agreement_rust`, `cpu_gpu_agreement_wesl` | tested (the committed record of `run-fixed-point.sh`) |
 | `format_minimality`, `gpu_values_other_platforms`, `not_covered` | unknown |
 
 ## Assumptions on the platform
 
-The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implement `u32` wrapping products and sums, `^`, `&` and `>>` by a literal as those ASTs do, that an `i32` is passed as its bits by `as` or `bitcast`, and that the printers print the ASTs, are assumptions (claims `rust_semantics_faithful`, `wgsl_semantics_faithful`, `signed_bits_assumed`, `printers_faithful`). The fixed-point kernels use only operations that WGSL defines exactly on `u32`, so nothing about floating point is assumed for them. For `fir_f32` the Rust claim assumes IEEE 754 binary32 evaluated as written, up to the bits of NaN results (a NaN result is any NaN, with sign and payload unspecified; `Evidentc/Target/Binary32.lean`, section NaN results); nothing is assumed of WGSL `f32`.
+The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implement `u32` wrapping products and sums, `^`, `&` and `>>` by a literal as those ASTs do, that an `i32` is passed as its bits by `as` or `bitcast`, and that the printers print the ASTs, are assumptions (claims `rust_semantics_faithful`, `wgsl_semantics_faithful`, `signed_bits_assumed_rust`, `signed_bits_assumed_wesl`, `printers_faithful_rust`, `printers_faithful_wesl`). The fixed-point kernels use only operations that WGSL defines exactly on `u32`, so nothing about floating point is assumed for them. For `fir_f32` the Rust claim assumes IEEE 754 binary32 evaluated as written, up to the bits of NaN results (a NaN result is any NaN, with sign and payload unspecified; `Evidentc/Target/Binary32.lean`, section NaN results); nothing is assumed of WGSL `f32`.
 
 ## GPU
 

@@ -98,7 +98,7 @@ echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
 python3 -I ../../scripts/check-axioms.py check --count 44 <<<"$axioms"
 
-require=stability=proven,program_matches_stencil=proven,indices_in_range=proven,rust_ast_denotes_model=proven,wgsl_ast_denotes_model=proven
+require=stability=proven,program_matches_stencil=proven,indices_in_range_rust=proven,indices_in_range_wesl=proven,rust_ast_denotes_model=proven,wgsl_ast_denotes_model=proven
 dir=out/default
 gen=(lake exe generate --require "$require")
 

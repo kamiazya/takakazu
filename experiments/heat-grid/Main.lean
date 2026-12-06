@@ -129,6 +129,12 @@ def stabilityClaim (P : Params) : Claim :=
         s!"none: the side condition 2p ≤ 2^s of HeatGrid.maxPrinciple fails (2 * {P.p} > 2^{P.s}), and no single-cell counterexample was found",
         "the discrete maximum principle is neither proven nor refuted for this step size"⟩
 
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl` for `P`: one run compares the
+WGSL on the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
+def cpuGpuAgreement (P : Params) (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-heat.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/heat.json (run of 2026-12-03): the emitted WGSL heat_step and heat_advance on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the first shift amount of the WGSL changed from 8 to 7 fails, and one with the right-neighbour index i + 2 of the loop of heat_advance changed to i + 1 fails for heat_advance only",
+    s!"bitwise: on the {(vectorStates P).length} states of `generate vectors`, 1048576 states of splitmix64 words and 1048576 states of splitmix64 words shifted right by s, every output word of both functions was equal to the CPU (0 mismatched words), with held and with reflecting ends. Says nothing about other inputs, drivers or GPU hardware"⟩
+
 def claims (P : Params) : List Claim :=
   let tested := testedParams.contains P
   let testedOr (c : Claim) : Claim :=
@@ -139,8 +145,10 @@ def claims (P : Params) : List Claim :=
     s!"the straight-line program HeatGrid.program P returns the {P.n} cells of HeatGrid.next P u on every state u of {P.n} u32 cells, for every P with at most {maxCells} cells; HeatGrid.next is the step {formula P}, with the boundary rule {P.boundary.text}"⟩,
   ⟨"loop_matches_model", .proven, "HeatGrid.loopProgram_run, HeatGrid.loopProgram_eq_program",
     s!"the indexed program HeatGrid.loopProgram P, a loop over the interior cells that reads cells i + 1 and i + 2 and writes cell i + 1, with the boundary rule {P.boundary.text} written as accesses at constant indices, leaves the {P.n} cells of HeatGrid.next P u in every array u of {P.n} u32 cells, for every P with 1 ≤ n < 2^32; and for n ≤ {maxCells} it agrees with the unrolled program HeatGrid.program P on every list of words"⟩,
-  ⟨"indices_in_range", .proven, "Evidentc.Ir.IndexedProgram.runWith_eq_run, Evidentc.Ir.Expr.bound_sound, Evidentc.Ir.IndexedProgram.toRust?_run, Evidentc.Ir.IndexedProgram.toWgsl?_run",
-    "every index of heat_advance is below the length of the array: the checked lowering bounds each index from the loop count (the counter i is below n - 2, so i + 1 and i + 2 are below n; i + 1 is computed once into a declaration, whose bound the check records for the rest of its run of declarations, loads and stores) or as a constant below n, and refuses the program otherwise. The result is the same under every behavior of an access out of range, so the Rust function never panics on an index, and the WGSL function never makes an out-of-bounds access, whatever outcome of one WGSL would allow"⟩,
+  ⟨"indices_in_range_rust", .proven, "Evidentc.Ir.IndexedProgram.runWith_eq_run, Evidentc.Ir.Expr.bound_sound, Evidentc.Ir.IndexedProgram.toRust?_run",
+    "every index of heat_advance is below the length of the array: the checked lowering bounds each index from the loop count (the counter i is below n - 2, so i + 1 and i + 2 are below n; i + 1 is computed once into a declaration, whose bound the check records for the rest of its run of declarations, loads and stores) or as a constant below n, and refuses the program otherwise. The result is the same under every behavior of an access out of range, so the Rust function never panics on an index"⟩,
+  ⟨"indices_in_range_wesl", .proven, "Evidentc.Ir.IndexedProgram.runWith_eq_run, Evidentc.Ir.Expr.bound_sound, Evidentc.Ir.IndexedProgram.toWgsl?_run",
+    "every index of heat_advance is below the length of the array: the checked lowering bounds each index from the loop count (the counter i is below n - 2, so i + 1 and i + 2 are below n; i + 1 is computed once into a declaration, whose bound the check records for the rest of its run of declarations, loads and stores) or as a constant below n, and refuses the program otherwise. The result is the same under every behavior of an access out of range, so the WGSL function never makes an out-of-bounds access, whatever outcome of one WGSL would allow"⟩,
   stabilityClaim P,
   ⟨"stability_condition_needed", .proven, "HeatGrid.violating_example (decide)",
     "with 8 cells, held ends, p = 9 and s = 4 (2p = 18 > 16), the state with 1 at cell 3 and 0 elsewhere becomes 0x0FFFFFFF at cell 3 after one step: without the side condition, the maximum principle fails even for cells far below 2^(32 - s). Only this step size is proven to fail; for others the claim stability records what the generator found"⟩,
@@ -170,8 +178,8 @@ def claims (P : Params) : List Claim :=
     s!"HeatGrid.next evaluated by compiled Lean equals the Python implementation on the {(vectorStates P).length} states of `generate vectors`"⟩,
   testedOr ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors`",
     s!"the compiled Rust heat_step and heat_advance equal the reference on the {(vectorStates P).length} states of `generate vectors`"⟩,
-  testedOr ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-heat.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/heat.json (run of 2026-12-03): the emitted WGSL heat_step and heat_advance on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the first shift amount of the WGSL changed from 8 to 7 fails, and one with the right-neighbour index i + 2 of the loop of heat_advance changed to i + 1 fails for heat_advance only",
-    s!"bitwise: on the {(vectorStates P).length} states of `generate vectors`, 1048576 states of splitmix64 words and 1048576 states of splitmix64 words shifted right by s, every output word of both functions was equal to the CPU (0 mismatched words), with held and with reflecting ends. Says nothing about other inputs, drivers or GPU hardware"⟩,
+  testedOr (cpuGpuAgreement P "cpu_gpu_agreement_rust"),
+  testedOr (cpuGpuAgreement P "cpu_gpu_agreement_wesl"),
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL functions compute on other drivers or on GPU hardware are not tested"⟩
   ]
@@ -205,8 +213,21 @@ def costMember (depth : Nat) (rStep : Rust.ArrayFnDef) (rAdv : Rust.IndexedFnDef
   Cost.manifestMember depth [Cost.ofRustArray rStep, Cost.ofRustIndexed rAdv]
     [Cost.ofWgslArray wStep, Cost.ofWgslIndexed wAdv]
 
-def manifest (P : Params) (cost rewrites : String) : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "stability" | "stability_condition_needed" => some (.shared, .model)
+  | "loop_matches_model" | "rewrites_keep_value" => some (.shared, .lowering)
+  | "indices_in_range_rust" => some (.rust, .lowering)
+  | "indices_in_range_wesl" => some (.wesl, .lowering)
+  | "cpu_gpu_agreement_rust" => some (.rust, .execution)
+  | "cpu_gpu_agreement_wesl" => some (.wesl, .execution)
+  | _ => none
+
+#guard testedParams.all fun P => Report.allPlaced places (claims P)
+
+def manifest (P : Params) (cost rewrites : String) : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "one explicit (forward Euler, central difference) step of the 1-D heat equation in fixed point"),
     ("parameters", Json.inlineObject [
       ("cells", toString P.n), ("p", toString P.p), ("s", toString P.s),
@@ -219,7 +240,7 @@ def manifest (P : Params) (cost rewrites : String) : String :=
       ("input_range", Json.str s!"every cell below 2^(32 - s) = {2 ^ (32 - P.s)}")]),
     ("cost", cost),
     ("rewrites", rewrites),
-    ("claims", claimsJson 1 (claims P))]
+    ("claims", (← Report.placedClaimsJson 1 places (claims P)))]
 
 structure Options where
   params : Params := defaultParams
@@ -278,7 +299,7 @@ def main (args : List String) : IO UInt32 := do
     for u in vectorStates P do
       IO.println (" ".intercalate ((u ++ next P u).map (toString ·.toNat)))
     pure 0
-  | ["manifest"] => IO.println (manifest P (costMember 1 rStep rAdv wStep wAdv) rewrites); pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept (manifest P (costMember 1 rStep rAdv wStep wAdv) rewrites)); pure 0
   | ["cost"] => IO.println (costMember 0 rStep rAdv wStep wAdv); pure 0
   | ["check", spec] => runCheck (claims P) spec
   | _ => IO.eprintln usage; pure 2
