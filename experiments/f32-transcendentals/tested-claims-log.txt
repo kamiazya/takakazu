@@ -1,0 +1,10 @@
+# The tested claims of `lake exe generate log-manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate log-rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate log-wesl`
+reference_matches_python	equals the Python implementation on {check_log_vectors.py.count} inputs
+reference_within_bound	on the {check_log_vectors.py.domain} inputs of `generate log-vectors` that are positive normal numbers
+cpu_matches_reference	has the bits of the IR program on the {log_cpu.rs.count} vector inputs
+cpu_matches_reference	{log_cpu.rs.agree.log vectors.nan} results were NaN on both sides, {log_cpu.rs.agree.log vectors.nan_differ} of them with different bits
+cpu_within_bound	on every one of the {log_cpu.rs.bound.values} positive normal f32 values x ({log_cpu.rs.bound.outside} outside); the largest observed relative error was {log_cpu.rs.bound.max_u}·u

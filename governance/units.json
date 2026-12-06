@@ -885,6 +885,26 @@
     "retain"
    ],
    "scope": "A strict compilation request (a model read by the model frontend, an open target adapter, a required comparator contract) that returns a compiled artifact with an end-to-end theorem composed from existing results, or an unsupported reason, demonstrated on xoshiro128 output and SWAR byte comparison for Rust and WGSL, Lean v4.19.0"
+  },
+  {
+   "unit": "f32-transcendentals/log",
+   "experiment": "f32-transcendentals",
+   "modules": [
+    "F32Transcendentals.Log",
+    "F32Transcendentals.LogKernel"
+   ],
+   "theorems": [
+    "F32Transcendentals.Log.program_checked",
+    "F32Transcendentals.Log.program_evalWith",
+    "F32Transcendentals.Log.program_eval",
+    "F32Transcendentals.logRust_evalF32",
+    "F32Transcendentals.logWgsl_evalF32",
+    "F32Transcendentals.logWgsl_noConstArith"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "ln x on f32 as a program of the shared IR from +, -, *, /, decimal literals and selectLt only (the exponent found by comparisons and exact divisions by powers of two), checked, with its value and its Rust and WGSL lowerings proven over every binary32 interface; Lean core and evidentc only (its error bound, ExpF32.LogBound.log_f32_error, needs mathlib and is in experiments/exp-f32, which requires this package), Lean v4.19.0"
   }
  ]
 }
