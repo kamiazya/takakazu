@@ -96,14 +96,22 @@ def vectorStates (P : Params) : List (List (BitVec 32) × List (BitVec 32)) :=
       (u, v) :: go k z
   edges ++ go 200 0x2545F491
 
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl` for `P`: one run compares the
+WGSL on the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
+def cpuGpuAgreement (P : Params) (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-wave.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/wave.json (run of 2026-12-05): the emitted WGSL wave_step on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the coefficient 0.2 of the WGSL changed to 0.21 fails, and one that reads the cell k - 7 where it reads the north neighbour k - 8 fails",
+    s!"bitwise: on the {(vectorStates P).length} pairs of fields of `generate vectors`, 262144 pairs of fields of values in [-1, 1) and 262144 pairs of such values scaled by powers of two from 2^-30 to 2^30, every output value was equal to the CPU's (0 mismatched values; compared under bit equality up to NaN, scripts/f32_results.rs, and 0 results were NaN, so this is plain bit equality). Bitwise agreement is not implied by the WGSL specification (see wgsl_semantics_faithful); says nothing about other inputs, drivers or GPU hardware"⟩
+
 def claims (P : Params) : List Claim :=
   let tested := testedParams.contains P
   let testedOr (c : Claim) : Claim :=
     if tested then c else
       ⟨c.id, .unknown, "none: check.sh tests other parameters (WaveGrid.defaultParams)", "not tested for these parameters"⟩
   [
-  ⟨"indices_in_range", .proven, "Evidentc.Ir.F32IndexedProgram.runWith_eq_run, Evidentc.Ir.Expr.bound_sound, Evidentc.Ir.F32IndexedProgram.toRust?_runWith, Evidentc.Ir.F32IndexedProgram.toWgsl?_runWith; for the shipped parameters the check is also decided by the kernel (WaveGrid.default_checked)",
-    s!"every index of wave_step is below the length {P.n * P.n} of the arrays: the checked lowering computes an interval for each index from the loop counts (the cell k = (j + 1) * {P.n} + (i + 1) lies in [{P.n + 1}, {P.n * P.n - P.n - 1}), so k - 1 and k - {P.n}, written as wrapping sums, and k + 1 and k + {P.n} lie in [0, {P.n * P.n})) and refuses the program otherwise. The result is the same under every behavior of an access out of range, so the Rust function never panics on an index, and the WGSL function never makes an out-of-bounds access, whatever outcome of one WGSL would allow"⟩,
+  ⟨"indices_in_range_rust", .proven, "Evidentc.Ir.F32IndexedProgram.runWith_eq_run, Evidentc.Ir.Expr.bound_sound, Evidentc.Ir.F32IndexedProgram.toRust?_runWith; for the shipped parameters the check is also decided by the kernel (WaveGrid.default_checked)",
+    s!"every index of wave_step is below the length {P.n * P.n} of the arrays: the checked lowering computes an interval for each index from the loop counts (the cell k = (j + 1) * {P.n} + (i + 1) lies in [{P.n + 1}, {P.n * P.n - P.n - 1}), so k - 1 and k - {P.n}, written as wrapping sums, and k + 1 and k + {P.n} lie in [0, {P.n * P.n})) and refuses the program otherwise. The result is the same under every behavior of an access out of range, so the Rust function never panics on an index"⟩,
+  ⟨"indices_in_range_wesl", .proven, "Evidentc.Ir.F32IndexedProgram.runWith_eq_run, Evidentc.Ir.Expr.bound_sound, Evidentc.Ir.F32IndexedProgram.toWgsl?_runWith; for the shipped parameters the check is also decided by the kernel (WaveGrid.default_checked)",
+    s!"every index of wave_step is below the length {P.n * P.n} of the arrays: the checked lowering computes an interval for each index from the loop counts (the cell k = (j + 1) * {P.n} + (i + 1) lies in [{P.n + 1}, {P.n * P.n - P.n - 1}), so k - 1 and k - {P.n}, written as wrapping sums, and k + 1 and k + {P.n} lie in [0, {P.n * P.n})) and refuses the program otherwise. The result is the same under every behavior of an access out of range, so the WGSL function never makes an out-of-bounds access, whatever outcome of one WGSL would allow"⟩,
   ⟨"rust_lowering_exact", .proven, "Evidentc.Ir.F32IndexedProgram.toRust?_runWith (WaveGrid.stepRust_runWith)",
     "whenever the checked lowering succeeds, the Rust AST of wave_step leaves in its two arrays what the IR program leaves, on all arrays and over every binary32 interface (each f32 +, -, * a function of its operands); the generator refuses a program that fails the check"⟩,
   ⟨"wgsl_lowering_exact", .proven, "Evidentc.Ir.F32IndexedProgram.toWgsl?_runWith (WaveGrid.stepWgsl_runWith), Evidentc.Ir.F32IndexedProgram.toWgsl?_noConstArith",
@@ -125,7 +133,7 @@ def claims (P : Params) : List Claim :=
   ⟨"rust_printer_faithful", .assumed, "none: Evidentc.Rust.FIndexedFnDef.print is not proven to print text that parses back to the same AST",
     "the printed Rust function is the AST that the proofs are about; check.sh only checks that rustc parses and type-checks the printed file"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 8.8 Arithmetic Expressions, § 8.1.1 const Expressions, § 6.5.3 Reference and Pointer Types and § 14.3 Address Spaces, § 8.15 Indirection Expression, § 8.5.3 Array Access Expression, § 6.5.5 Valid and Invalid Memory References, § 6.5.7 Out-of-Bounds Access, § 7.2.3 let Declarations, § 9.2.1 Simple Assignment, § 9.4.4 For Statement",
-    "Evidentc.Wgsl.FIndexedFnDef.run agrees with WGSL on the emitted subset, over some binary32 interface: pointer parameters ptr<function, array<f32, N>> to distinct variables, let declarations of their elements read as (*a)[e], assignments (*a)[e] = v, u32 + and * modulo 2^32 and f32 +, -, * with an operand that reads a variable, and the loop for (var i = 0u; i < Mu; i++) { ... }; an access out of range has one of the outcomes of § 6.5.7. Which binary32 interface a WGSL implementation provides is not fixed by the specification: WGSL's f32 +, -, * are correctly rounded only in its sense (§ 15.7.4: the result is the exact value rounded up or down, not necessarily to nearest even), an implementation may flush subnormal values to zero, and the assumption also takes each operation to be rounded on its own (an implementation that contracts a product and a sum into a fused multiply-add, or reassociates, provides no binary32 interface and is outside it). The interface is taken up to the bits of NaN results: a NaN result is any NaN, its sign and payload unspecified (Evidentc.Binary32, section NaN results), and under the Finite Math Assumption (§ 15.7.2) an overflow, an infinity or a NaN at run time may give an indeterminate value instead; the claim cpu_gpu_agreement records what was observed"⟩,
+    "Evidentc.Wgsl.FIndexedFnDef.run agrees with WGSL on the emitted subset, over some binary32 interface: pointer parameters ptr<function, array<f32, N>> to distinct variables, let declarations of their elements read as (*a)[e], assignments (*a)[e] = v, u32 + and * modulo 2^32 and f32 +, -, * with an operand that reads a variable, and the loop for (var i = 0u; i < Mu; i++) { ... }; an access out of range has one of the outcomes of § 6.5.7. Which binary32 interface a WGSL implementation provides is not fixed by the specification: WGSL's f32 +, -, * are correctly rounded only in its sense (§ 15.7.4: the result is the exact value rounded up or down, not necessarily to nearest even), an implementation may flush subnormal values to zero, and the assumption also takes each operation to be rounded on its own (an implementation that contracts a product and a sum into a fused multiply-add, or reassociates, provides no binary32 interface and is outside it). The interface is taken up to the bits of NaN results: a NaN result is any NaN, its sign and payload unspecified (Evidentc.Binary32, section NaN results), and under the Finite Math Assumption (§ 15.7.2) an overflow, an infinity or a NaN at run time may give an indeterminate value instead; the claim cpu_gpu_agreement_wesl records what was observed"⟩,
   ⟨"wgsl_printer_faithful", .assumed, "none: Evidentc.Wgsl.FIndexedFnDef.print is not proven to print text that parses back to the same AST",
     "the printed WESL function is the AST that the proofs are about; check.sh only checks that naga parses and validates the printed file"⟩,
   testedOr ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`",
@@ -142,8 +150,8 @@ def claims (P : Params) : List Claim :=
     s!"the IR program evaluated by compiled Lean in binary32 with round-to-nearest-even (Evidentc.Ir.F32IndexedProgram.run) equals the Python implementation of the formula, bit for bit, on the {(vectorStates P).length} pairs of fields of `generate vectors`: a check, independent of Lean, that WaveGrid.next is the formula as described"⟩,
   testedOr ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors`",
     s!"the compiled Rust wave_step equals the IR's values on the {(vectorStates P).length} pairs of fields of `generate vectors` under bit equality up to NaN (scripts/f32_results.rs, the relation that experiments/target-capabilities calls Relation.upToNaN: the same bits, the sign of zero included, on results that are not NaN, and a NaN for a NaN whatever its bits): of the {(vectorStates P).length * (P.n * P.n)} values compared, 0 were NaN on both sides, 0 of them with different bits, so this is plain bit equality on these fields. Says nothing about other inputs or platforms"⟩,
-  testedOr ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-wave.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/wave.json (run of 2026-12-05): the emitted WGSL wave_step on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the coefficient 0.2 of the WGSL changed to 0.21 fails, and one that reads the cell k - 7 where it reads the north neighbour k - 8 fails",
-    s!"bitwise: on the {(vectorStates P).length} pairs of fields of `generate vectors`, 262144 pairs of fields of values in [-1, 1) and 262144 pairs of such values scaled by powers of two from 2^-30 to 2^30, every output value was equal to the CPU's (0 mismatched values; compared under bit equality up to NaN, scripts/f32_results.rs, and 0 results were NaN, so this is plain bit equality). Bitwise agreement is not implied by the WGSL specification (see wgsl_semantics_faithful); says nothing about other inputs, drivers or GPU hardware"⟩,
+  testedOr (cpuGpuAgreement P "cpu_gpu_agreement_rust"),
+  testedOr (cpuGpuAgreement P "cpu_gpu_agreement_wesl"),
   ⟨"gpu_values_other_platforms", .unknown, "none",
     "the values the WGSL function computes on other drivers or on GPU hardware are not tested"⟩
   ]
@@ -178,8 +186,21 @@ nesting depth `depth`. -/
 def costMember (depth : Nat) (r : Rust.FIndexedFnDef) (w : Wgsl.FIndexedFnDef) : String :=
   Cost.manifestMember depth [Cost.ofRustF32Indexed r] [Cost.ofWgslF32Indexed w]
 
-def manifest (P : Params) (cost : String) : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "stability" | "exact_step_coefficients" => some (.shared, .model)
+  | "f32_error" | "program_matches_stencil" => some (.shared, .lowering)
+  | "indices_in_range_rust" => some (.rust, .lowering)
+  | "indices_in_range_wesl" => some (.wesl, .lowering)
+  | "cpu_gpu_agreement_rust" => some (.rust, .execution)
+  | "cpu_gpu_agreement_wesl" => some (.wesl, .execution)
+  | _ => none
+
+#guard testedParams.all fun P => Report.allPlaced places (claims P)
+
+def manifest (P : Params) (cost : String) : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "one explicit step (central differences in time and space, five-point Laplacian) of the damped 2-D wave equation u_tt + gamma u_t = c^2 (u_xx + u_yy), in f32"),
     ("parameters", Json.inlineObject [
       ("side", toString P.n), ("courant_squared", Json.str (ratText P.c2)),
@@ -192,7 +213,7 @@ def manifest (P : Params) (cost : String) : String :=
       ("condition", Json.str "C^2 < 1/2"),
       ("holds", if P.courant then "true" else "false")]),
     ("cost", cost),
-    ("claims", claimsJson 1 (claims P))]
+    ("claims", (← Report.placedClaimsJson 1 places (claims P)))]
 
 structure Options where
   params : Params := defaultParams
@@ -252,7 +273,7 @@ def main (args : List String) : IO UInt32 := do
       | some [_, w] => IO.println (wordsText u ++ " " ++ wordsText v ++ " " ++ wordsText w)
       | _ => IO.eprintln "the program gave no value on a vector"; return 1
     pure 0
-  | ["manifest"] => IO.println (manifest P (costMember 1 rFn wFn)); pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept (manifest P (costMember 1 rFn wFn))); pure 0
   | ["cost"] => IO.println (costMember 0 rFn wFn); pure 0
   | ["check", spec] => runCheck (claims P) spec
   | _ => IO.eprintln usage; pure 2

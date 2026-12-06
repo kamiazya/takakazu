@@ -19,3 +19,11 @@ import F32Transcendentals
 #print axioms F32Transcendentals.SinCos.cosWgsl_evalF32
 #print axioms F32Transcendentals.SinCos.sinWgsl_noConstArith
 #print axioms F32Transcendentals.SinCos.cosWgsl_noConstArith
+#print axioms F32Transcendentals.Rings.program_checked
+#print axioms F32Transcendentals.Rings.program_evalWith
+#print axioms F32Transcendentals.Rings.program_eval
+#print axioms F32Transcendentals.Rings.program_toRust?
+#print axioms F32Transcendentals.Rings.program_toWgsl?
+#print axioms F32Transcendentals.Rings.ringsRust_evalF32
+#print axioms F32Transcendentals.Rings.ringsWgsl_evalF32
+#print axioms F32Transcendentals.Rings.ringsWgsl_noConstArith

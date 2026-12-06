@@ -103,16 +103,16 @@ The manifest (`lake exe generate manifest`) lists each claim with its status and
 | `tenth_not_dyadic` | proven |
 | `fixed_overflow_explicit`, `fixed_add_sub_exact`, `fixed_mul_rounded`, `fixed_rescale`, `fixed_conversions` | proven |
 | `float_cohorts`, `float_add_exact`, `float_round` | proven |
-| `add_program_proven`, `lowering_exact`, `programs_known_arguments` | proven |
+| `add_program_proven`, `lowering_exact_rust`, `lowering_exact_wesl`, `programs_known_arguments` | proven |
 | `programs_match_model`, `reference_matches_python`, `cpu_matches_reference`, `cpu_mutants`, `rust_output_parses`, `wesl_output_validates` | tested (check.sh) |
-| `signed_bits_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` | assumed |
+| `signed_bits_assumed_rust`, `signed_bits_assumed_wesl`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl` | assumed |
 | `mul_rescale_programs_all_arguments`, `gpu_values`, `decimal_floating_point_code`, `other_operations`, `financial_compliance` | unknown |
 
 What is tested: the IR programs against the model on the vectors (every pair, or every value, of 38 edge values, and 4096 pseudo-random pairs in four families: uniform words, products around the overflow bound, ties, small magnitudes); the vectors against Python's `decimal` module, which shares no code with the Lean model; and the compiled Rust against the vectors and against a reference written with `i32::checked_add` and `i128` arithmetic on `2^24` pseudo-random pairs. These are finitely many inputs and say nothing about the others.
 
 ## Assumptions on the platform
 
-The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implement the emitted subset as those ASTs do, that the printers print the ASTs, and that an `i32` passes to and from the functions as its two's complement bits (`as` in Rust, `bitcast` in WGSL) are assumptions (claims `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful`, `signed_bits_assumed`).
+The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implement the emitted subset as those ASTs do, that the printers print the ASTs, and that an `i32` passes to and from the functions as its two's complement bits (`as` in Rust, `bitcast` in WGSL) are assumptions (claims `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl`, `signed_bits_assumed_rust`, `signed_bits_assumed_wesl`).
 
 ## Not proven
 

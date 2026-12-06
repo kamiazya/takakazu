@@ -149,6 +149,12 @@ def words (xs : List Val) : String := " ".intercalate (xs.map fun v => toString 
 def wgslSpec : String :=
   "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/)"
 
+/-- The claims `target_cost_rust` and `target_cost_wesl`: one static count covers the emitted Rust
+and WGSL, which write the same operations, so the claim of each target has the same text. -/
+def targetCost (id : String) : Claim :=
+  ⟨id, .tested, "scripts/cost-check.py, run by check.sh: the committed cost.json equals `generate cost` and the member cost of the manifest (Evidentc.Cost, a static count of the emitted code)",
+    "operations written in the emitted code and evaluated by one call: lns_mul 3 u32 additions, 2 and, 1 xor, 3 shifts, 6 comparisons and 6 selects; lns_div 4 additions, 2 and, 2 xor, 3 shifts, 6 comparisons and 6 selects; no u32 or f32 multiplication or division. A count, not a measurement of time: it says nothing about speed against a binary32 product, which is one operation in the same count"⟩
+
 def claims : List Claim := [
   ⟨"representation", .assumed, "by construction, not a theorem: the definitions LogDomain.Val, LogDomain.Val.Valid, LogDomain.Res and, for what a value denotes, LogDomain.Val.toReal (mathlib's Real.rpow)",
     "base 2: a value is zero, or a sign and an integer exponent e that denotes ±2^(e/64), the logarithm in fixed point with 6 fractional bits (64 steps per octave); valid for |e| ≤ 32767, so magnitudes range over 2^(-32767/64) to 2^(32767/64). Zero is a separate case without a sign; there is no infinity, no NaN and no negative zero. An operation returns a value or one of three reports: overflow, underflow, division by zero"⟩,
@@ -170,8 +176,10 @@ def claims : List Claim := [
     "conversion from a rational p / q: every result of encode has p, q > 0 and is the range test of an exponent e that passed the integer test nearestExp (2^(2e-1) · q^128 ≤ p^128 ≤ 2^(2e+1) · q^128, with the negative powers of two multiplied out); over ℝ, every exponent that passes it satisfies 2^(-1/128) · 2^(e/64) ≤ p / q ≤ 2^(1/128) · 2^(e/64), and so does every value that encode returns: the conversion is within half a step. Evaluated in the kernel: 101 passes for 3, and 100 and 102 do not; -101 passes for 1/3; 0 passes for 1 and 1 does not"⟩,
   ⟨"kernel_ir_programs", .proven, "LogDomain.lnsMul_spec, LogDomain.lnsDiv_spec, LogDomain.programs_checked, from LogDomain.lnsMul_eval and LogDomain.lnsDiv_eval",
     "the IR programs lns_mul and lns_div pass Ir.Program.checked and, on the words of every two valid results, return the word of the model's result: the first exceptional operand unchanged, else the product or the quotient of the two values with its own overflow, underflow or division by zero. On words that encode nothing the result is not specified"⟩,
-  ⟨"lowering_exact", .proven, "LogDomain.rust_eval, LogDomain.wgsl_eval, LogDomain.wgsl_noConstArith, from Evidentc.Ir.Program.toRust?_eval, Evidentc.Ir.Program.toWgsl?_eval and Evidentc.Ir.Program.toWgsl?_noConstArith",
-    "the Rust and WGSL ASTs of a checked IR program return what the program returns on every list of arguments, and no + or * of the WGSL AST is a const-expression; with kernel_ir_programs, the ASTs of lns_mul and lns_div return the word of the model's result on the words of valid results"⟩,
+  ⟨"lowering_exact_rust", .proven, "LogDomain.rust_eval, from Evidentc.Ir.Program.toRust?_eval",
+    "the Rust AST of a checked IR program returns what the program returns on every list of arguments; with kernel_ir_programs, the Rust ASTs of lns_mul and lns_div return the word of the model's result on the words of valid results"⟩,
+  ⟨"lowering_exact_wesl", .proven, "LogDomain.wgsl_eval, LogDomain.wgsl_noConstArith, from Evidentc.Ir.Program.toWgsl?_eval and Evidentc.Ir.Program.toWgsl?_noConstArith",
+    "the WGSL AST of a checked IR program returns what the program returns on every list of arguments, and no + or * of the WGSL AST is a const-expression; with kernel_ir_programs, the WGSL ASTs of lns_mul and lns_div return the word of the model's result on the words of valid results"⟩,
   ⟨"programs_by_construction", .assumed, "by construction, not a theorem: the definitions LogDomain.lnsMul and LogDomain.lnsDiv",
     "lns_mul and lns_div use u32 +, &, ^, the complement (lowered as ^ 0xFFFFFFFF), shifts by 16 and comparisons only: no multiplication, no division and no table"⟩,
   ⟨"lean_runtime_assumed", .assumed, "none: the Lean compiler and runtime are not verified",
@@ -180,8 +188,10 @@ def claims : List Claim := [
     "Evidentc.Rust.U32FnDef.eval agrees with rustc on the emitted subset: u32 parameters and let bindings, wrapping_add, &, ^, << and >> by the literal 16, and if on == and < of u32 with two u32 values"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, wgslSpec ++ ": § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 +, § 8.1.1 const Expressions, § 8.10 Bit Expressions for &, ^, << and >>, § 8.9 Comparison Expressions, § 17.3.3 select, § 7.4 for variable declarations",
     "Evidentc.Wgsl.U32FnDef.eval agrees with WGSL on the emitted subset: u32 + modulo 2^32 with an operand that reads a variable, &, ^, << and >> by the literal 16 (logical), select on == and < of u32, and declared variables"⟩,
-  ⟨"printers_faithful", .assumed, "none: Evidentc.Rust.U32FnDef.print and Evidentc.Wgsl.U32FnDef.print are not proven to print text that parses back to the same AST",
-    "the printed functions are the ASTs that the proofs are about; check.sh only checks that rustc and naga accept the printed files and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: Evidentc.Rust.U32FnDef.print is not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc accepts the printed file and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: Evidentc.Wgsl.U32FnDef.print is not proven to print text that parses back to the same AST",
+    "the printed WGSL functions are the ASTs that the proofs are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"programs_match_model", .tested, "`generate vectors` (compiled Lean): Ir.Program.eval of lns_mul and lns_div against the word of the model's result (Res.bind₂ mul, Res.bind₂ div)",
     s!"each program returns the word of the model's result on the {kernelPairs.length} pairs of words of `generate vectors` (every pair of the {edgeRes.length} edge results: zero, both signs of the exponents -32767, -32766, -1, 0, 1, 32766 and 32767, and the three exceptional cases; then pseudo-random pairs of values of the whole range); `generate vectors` fails otherwise. Says nothing about other inputs; kernel_ir_programs does"⟩,
   ⟨"reference_matches_python", .tested, "check_vectors.py against `generate vectors`: a model on Python's int, in which the table entries are recomputed from an enclosure of 2^(1/64) with denominator 2^160 (not read from the Lean tables) and the exponent of encode is found by search with the integer test",
@@ -194,8 +204,8 @@ def claims : List Claim := [
     s!"the compiled lns_mul and lns_div equal the vectors on the {2 * kernelPairs.length} vector lines (0 mismatches) and equal the reference on the 1048576 pairs of words (0 mismatched): pseudo-random pairs of encodings in three families in turn (two values of the whole range; two non-zero values with exponents within 3 of the ends of the range or of zero; one operand exceptional). Says nothing about other inputs or platforms"⟩,
   ⟨"cpu_mutants", .tested, "check.sh: mutated copies of the emitted Rust, each of one function, compiled with rustc 1.97.1 on x86_64 Linux and run by vectors_cpu.rs on the vectors",
     "each of the 8 mutated copies makes vectors_cpu.rs fail (exit code 1) with mismatches on the vectors of the changed function and of no other: in lns_mul the overflow threshold 98304, the underflow threshold 32768, the signs combined by or, the constant that removes the bias one larger, and the second operand returned for an exceptional first; in lns_div no report of a zero divisor, the constant 65536 in place of 65537, and the exponent field of the divisor not complemented"⟩,
-  ⟨"target_cost", .tested, "scripts/cost-check.py, run by check.sh: the committed cost.json equals `generate cost` and the member cost of the manifest (Evidentc.Cost, a static count of the emitted code)",
-    "operations written in the emitted code and evaluated by one call: lns_mul 3 u32 additions, 2 and, 1 xor, 3 shifts, 6 comparisons and 6 selects; lns_div 4 additions, 2 and, 2 xor, 3 shifts, 6 comparisons and 6 selects; no u32 or f32 multiplication or division. A count, not a measurement of time: it says nothing about speed against a binary32 product, which is one operation in the same count"⟩,
+  targetCost "target_cost_rust",
+  targetCost "target_cost_wesl",
   ⟨"sum_target_cost", .unknown, "none: no code is emitted for the sum. The scalar u32 IR of evidentc has no constant table, and its indexed IR reads only the one array that the program also updates",
     "the cost of the sum and the difference on a target (operations, the memory of two tables of 484 entries, time) is not assessed. By construction, not measured, the model's sum is one comparison of exponents, one subtraction, one table read and one addition, against one integer addition for the product"⟩,
   ⟨"encode_total", .unknown, "none",
@@ -215,11 +225,26 @@ def costMember (depth : Nat) : String :=
     (kernelFns.map fun (n, p) => Cost.ofRustU32 (rustOf n p))
     (kernelFns.map fun (n, p) => Cost.ofWgslU32 (wgslOf n p))
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "representation" | "word_encoding" | "exceptional_cases" | "product_quotient_exact"
+  | "tables_nearest" | "sum_within_half_step" | "kernels_compared" | "signed_sum_relative_bound"
+  | "conversion_nearest" | "encode_total" | "sum_target_cost" | "conversion_cost" =>
+    some (.shared, .model)
+  | "kernel_ir_programs" | "programs_by_construction" | "programs_match_model" =>
+    some (.shared, .lowering)
+  | "target_cost_rust" => some (.rust, .printing)
+  | "target_cost_wesl" => some (.wesl, .printing)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "a logarithmic number system: zero or a sign and a fixed-point base-2 logarithm with 6 fractional bits, with exact product and quotient, table-driven sum and difference within half a step, reported overflow, underflow and division by zero, and the product and the quotient as u32 programs"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -247,7 +272,7 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"{bad} pairs where a program has no value or differs from the model"
       pure 1
     else pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

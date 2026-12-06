@@ -1,5 +1,6 @@
 import RuntimeInterval.Defs
 import Evidentc.Claim
+import Evidentc.Report
 
 /-!
 Generator of the test vectors and of the manifest of the runtime-interval experiment.
@@ -178,10 +179,22 @@ def claims : List Claim := [
     "square root and other functions, other formats, and WGSL are not covered. WGSL has no control of the rounding direction, may flush subnormals to zero (WGSL § 15.7.2) and computes x / y within 2.5 ULP (§ 15.7.4), so outward rounding there would need a widening by a bound on the error of each operation rather than the exact test used here; it is not attempted. No GPU run was made"⟩
 ]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "directed_rounding" | "containment_add_sub_mul" | "containment_div" | "division_across_zero"
+  | "refinement" | "negative_controls" | "tightness" | "other_operations_and_targets" =>
+    some (.shared, .model)
+  | "prototype_matches_reference" | "prototype_directed_rounding" | "prototype_mutants"
+  | "refinement_outcomes" | "host_arithmetic" | "prototype_proven" => some (.rust, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "intervals of binary32 values with outward rounding: addition, subtraction, multiplication and division (with an explicit result when the divisor contains zero), and refinement by bisection to a requested width within a budget"),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -189,7 +202,7 @@ def main (args : List String) : IO UInt32 := do
     for (X, Y) in opPairs do IO.println (opLine X Y)
     for c in refineCases do IO.println (refineLine c)
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | _ =>
     IO.eprintln "usage: generate (vectors | manifest)"
     pure 2

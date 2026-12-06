@@ -195,8 +195,10 @@ def claims : List Claim := [
     "the result of mulBits on the fields of the bit patterns, with no floating-point model: the four words of ExactRational.mul2Words hold the exact product P of the two significands with their implicit leading bit; roundWords returns the bit n that says whether P has 106 bits and the quotient of P by 2^(52 + n) rounded to nearest with ties to even, in two words; and when the sum of the exponent fields plus n plus the carry of a significand that rounds to 2^53 is from 1024 to 3069, the 64 bits are the sum of the sign bits modulo 2, that sum minus 1023 as the exponent field, and the rounded significand without its leading bit. The fraction fields are read with an implicit leading bit whatever the exponent fields are, so this statement does not need the operands to be normal"⟩,
   ⟨"program_exact", .proven, "LimbFloat.mulProg_eval, LimbFloat.exec_sigDecls, LimbFloat.exec_product, LimbFloat.exec_roundDecls, with Evidentc.Ir.U64.eval_mulHiExpr of the shared evidentc library",
     "the program mulProg of the u32 IR, with four parameters and two result words, returns the upper and the lower word of mulWords on every list of four argument words, in the domain or not. Its product of the significands is the body of ExactRational.mul2Prog of experiments/exact-rational (its declarations and its four result expressions), reused as it is"⟩,
-  ⟨"lowering_exact", .proven, "LimbFloat.mulProg_checked (decide +kernel), LimbFloat.targets_eval, LimbFloat.targets_agree, from Evidentc.Ir.ArrayProgram.toRust?_eval, Evidentc.Ir.ArrayProgram.toWgsl?_eval and Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith of the shared evidentc library",
-    "the program passes the IR check, and its Rust and WGSL ASTs return the words the program returns on every list of arguments; the WGSL AST contains no arithmetic on const-expressions. End to end (LimbFloat.targets_agree, from targets_eval, mulProg_eval and mulBits_agrees): for all 64-bit patterns a and b with LimbFloat.InDomain a b, the Rust AST and the WGSL AST, called on the upper and lower words of a and of b, return the same two words, and these two words joined are BinaryFormat.encode binary64 of BinaryFormat.mul binary64 nearestEven of the values of a and b. This is about the ASTs, not about the printed text or a compiler (printers_faithful, rust_semantics_faithful, wgsl_semantics_faithful)"⟩,
+  ⟨"lowering_exact_rust", .proven, "LimbFloat.mulProg_checked (decide +kernel), LimbFloat.targets_eval, LimbFloat.targets_agree, from Evidentc.Ir.ArrayProgram.toRust?_eval of the shared evidentc library",
+    "the program passes the IR check, and its Rust AST returns the words the program returns on every list of arguments. End to end (LimbFloat.targets_agree, from targets_eval, mulProg_eval and mulBits_agrees): for all 64-bit patterns a and b with LimbFloat.InDomain a b, the Rust AST, called on the upper and lower words of a and of b, returns two words, and these two words joined are BinaryFormat.encode binary64 of BinaryFormat.mul binary64 nearestEven of the values of a and b. This is about the AST, not about the printed text or a compiler (printers_faithful_rust, rust_semantics_faithful)"⟩,
+  ⟨"lowering_exact_wesl", .proven, "LimbFloat.mulProg_checked (decide +kernel), LimbFloat.targets_eval, LimbFloat.targets_agree, from Evidentc.Ir.ArrayProgram.toWgsl?_eval and Evidentc.Ir.ArrayProgram.toWgsl?_noConstArith of the shared evidentc library",
+    "the program passes the IR check, and its WGSL AST returns the words the program returns on every list of arguments; the WGSL AST contains no arithmetic on const-expressions. End to end (LimbFloat.targets_agree, from targets_eval, mulProg_eval and mulBits_agrees): for all 64-bit patterns a and b with LimbFloat.InDomain a b, the WGSL AST, called on the upper and lower words of a and of b, returns two words, and these two words joined are BinaryFormat.encode binary64 of BinaryFormat.mul binary64 nearestEven of the values of a and b. This is about the AST, not about the printed text or a WGSL implementation (printers_faithful_wesl, wgsl_semantics_faithful)"⟩,
   ⟨"outside_domain_not_rejected", .proven, "LimbFloat.Controls.outside_domain_differs (decide +kernel), LimbFloat.Controls.outside_domain_agrees (decide +kernel)",
     "the function does not reject operands outside the domain and returns words that are in general not the model's product. Decided on fixed bit patterns: 0 * 1.5 gives 0x0008000000000000 (the model: 0); the smallest subnormal number times 2 gives 0x0010000000000001 (the model: 0x0000000000000002); infinity * 1.5 gives 0x7FF8000000000000, the bits of a NaN (the model: infinity); infinity * 0 gives 0x4000000000000000 (the model: a NaN); the largest finite number times 2 gives 0x7FFFFFFFFFFFFFFF (the model: infinity, an overflow); 2^-1022 * 0.5 gives 0 (the model: the subnormal number 2^-1023, an underflow); and (1 - 2^-53) * 2^-1022, halfway between the largest subnormal and the smallest normal number, gives the subnormal one (the model: the normal one). The domain is sufficient for agreement and not necessary: 0 * 1, infinity * 1, the quiet NaN times 1, and one product below 2^-1022 whose significand rounds up to 2^53 give the model's bits all the same."⟩,
   ⟨"program_matches_model", .tested, "`generate vectors` (compiled Lean): Ir.ArrayProgram.eval of mulProg against BinaryFormat.encode binary64 of BinaryFormat.mul binary64 nearestEven of the decoded operands, computed with the Nat of the Lean runtime",
@@ -221,14 +223,18 @@ def claims : List Claim := [
     "Evidentc.Rust.ArrayFnDef.eval agrees with rustc on the emitted subset: u32 parameters and let bindings, wrapping_add and wrapping_mul, &, << and >> by a literal below 32, if on == and on < of u32 with two u32 values, and an array of u32 values. The emitted function uses no type wider than u32 and no floating-point type; vectors_cpu.rs compares with f64 by test"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, wgslSpec ++ ": § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 + and *, § 8.1.1 const Expressions, § 8.9 Comparison Expressions, § 8.10 Bit Expressions for &, << and >>, § 17.3.3 select, § 8.6 Array Value Expressions, § 7.4 for variable declarations",
     "Evidentc.Wgsl.ArrayFnDef.eval agrees with WGSL on the emitted subset: u32 + and * modulo 2^32 with an operand that reads a variable, &, << and >> by a literal below 32 (logical), select on == and on < of u32, declared variables, and array<u32, 2> values. The emitted function uses no f32 and no other floating-point type, so the floating-point accuracy that WGSL leaves to the implementation does not enter"⟩,
-  ⟨"printers_faithful", .assumed, "none: Evidentc.Rust.ArrayFnDef.print and Evidentc.Wgsl.ArrayFnDef.print are not proven to print text that parses back to the same AST",
-    "the printed functions are the ASTs that the proofs are about; check.sh only checks that rustc and naga accept the printed files and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: Evidentc.Rust.ArrayFnDef.print is not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc accepts the printed file and that the compiled Rust agrees with the vectors"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: Evidentc.Wgsl.ArrayFnDef.print is not proven to print text that parses back to the same AST",
+    "the printed WGSL functions are the ASTs that the proofs are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"exceptional_cases", .unknown, "none",
     "not implemented: results for operands that are zeros, subnormal numbers, infinities or NaNs, results that underflow to a subnormal number or to zero, results that overflow, the exception flags of IEEE 754 § 7 (invalid, overflow, underflow, inexact), and a word that reports whether the operands are in the domain. The model defines the values of all of these except the flags; the function does not compute them (outside_domain_not_rejected). A caller must establish the domain by other means"⟩,
   ⟨"other_operations", .unknown, "none",
     "not attempted: addition, subtraction, division, square root, fused multiply-add, comparisons and conversions on limbs; rounding directions other than nearest-even; formats other than binary64 (a format wider than binary64, such as binary128, needs a product of more than four limbs and a model instance that experiments/binary-format does not name); and a generic construction over the format. One operation at one format does not show that the others have proofs of similar size: addition needs alignment shifts by amounts that depend on the data and cancellation, and division needs a quotient of significands"⟩,
-  ⟨"time_and_gpu", .unknown, "none",
-    "not measured: running time on any CPU or GPU, and the values the WGSL function computes on any driver or GPU hardware (the WESL is validated by naga only; no GPU run was made). cost.json is a static count of the operations of the emitted function, not a benchmark. No claim of IEEE 754 conformance of a target and no claim about GPU performance is made"⟩
+  ⟨"time_and_gpu_rust", .unknown, "none",
+    "not measured: running time on any CPU. cost.json is a static count of the operations of the emitted function, not a benchmark. No claim of IEEE 754 conformance of the Rust target is made"⟩,
+  ⟨"time_and_gpu_wesl", .unknown, "none",
+    "not measured: running time on any GPU, and the values the WGSL function computes on any driver or GPU hardware (the WESL is validated by naga only; no GPU run was made). cost.json is a static count of the operations of the emitted function, not a benchmark. No claim of IEEE 754 conformance of the WGSL target and no claim about GPU performance is made"⟩
 ]
 
 /-- The static cost of the emitted function (`Evidentc.Cost`), as the manifest member `cost`
@@ -236,11 +242,25 @@ at `depth`. -/
 def costMember (depth : Nat) : String :=
   Cost.manifestMember depth [Cost.ofRustArray rustFn] [Cost.ofWgslArray wgslFn]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "agreement_on_domain" | "domain_on_model" | "model_product_closed_form" | "word_algorithm"
+  | "outside_domain_not_rejected" | "model_is_binary64" | "exceptional_cases"
+  | "other_operations" => some (.shared, .model)
+  | "program_exact" | "program_matches_model" | "u32_steps_by_construction" =>
+    some (.shared, .lowering)
+  | "time_and_gpu_rust" => some (.rust, .execution)
+  | "time_and_gpu_wesl" => some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "the product of two normal binary64 numbers on u32 words (the exact product of the significands in four limbs, normalized, rounded to nearest-even and packed), proven to be the product of the binary-format model at binary64 on a stated domain, as a u32 IR program"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 /-! ## Vectors -/
 
@@ -273,7 +293,7 @@ def main (args : List String) : IO UInt32 := do
   | ["rust"] => IO.print (Template.fill rustTemplate [("fns", rustFn.print)]); pure 0
   | ["wesl"] => IO.print (Template.fill weslTemplate [("fns", wgslFn.print)]); pure 0
   | ["vectors"] => printLines (pairs.map (fun (a, b) => vectorLine a b))
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

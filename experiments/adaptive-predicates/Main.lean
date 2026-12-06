@@ -1,5 +1,6 @@
 import AdaptivePredicates.Defs
 import Evidentc.Claim
+import Evidentc.Report
 
 /-!
 Generator of the test vectors and of the manifest of the adaptive-predicates experiment.
@@ -203,10 +204,22 @@ def claims : List Claim := [
     "not proven or not attempted: Shewchuk's smaller error constants and his intermediate stages (B and C, which extend precision with error-free transformations on expansions before the exact result); a tight bound, or how often the filter decides on any input distribution (only the counts above, on these inputs); other predicates (incircle, 3D orientation); other formats; GPU targets, where WGSL may flush subnormals to zero (WGSL § 15.7.2), which the filter's proof does not allow; running time"⟩
 ]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "exact_stage" | "error_enclosure" | "computed_bound" | "filter_sound"
+  | "accepted_decisions_sound" | "complete_with_budget" | "outcomes_distinguished" | "threshold"
+  | "negative_controls" => some (.shared, .model)
+  | "prototype_matches_reference" | "prototype_filter_random" | "prototype_mutants"
+  | "cost_comparison" | "host_arithmetic" | "prototype_proven" => some (.rust, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "an adaptive orientation predicate on binary32 points (a binary32 filter with a proven error bound, escalating to an exact integer stage within a budget of stages) and a threshold predicate, with outcomes pos, neg, zero, undecided and exhausted"),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -215,7 +228,7 @@ def main (args : List String) : IO UInt32 := do
       for p in inputs do IO.println (orientLine fam p)
     for p in thresholdPairs do IO.println (thresholdLine p)
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | _ =>
     IO.eprintln "usage: generate (vectors | manifest)"
     pure 2

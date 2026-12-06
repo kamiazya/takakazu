@@ -359,10 +359,10 @@ theorem wgslFnOf_evalF32 {F : Type} (name param : String) (share : Option (Strin
 
 /-! ## The sky model -/
 
-/-- Claim `ast_exact_reading_is_derived_formula`: both checked lowerings of the sky
-expression succeed, and read with exact real arithmetic in place of binary32, the Rust
-and WGSL ASTs return the derived formula `k / λ ^ 4` with `λ = nm / 1000` and
-`k = 0.00124062`. -/
+/-- Claims `ast_exact_reading_is_derived_formula_rust` and
+`ast_exact_reading_is_derived_formula_wesl`: both checked lowerings of the sky expression
+succeed, and read with exact real arithmetic in place of binary32, the Rust and WGSL ASTs
+return the derived formula `k / λ ^ 4` with `λ = nm / 1000` and `k = 0.00124062`. -/
 theorem sky_ast_exact :
     ∃ fr fw, rustFnOf "rayleigh" "wavelength_nm" (some skyShared) skyFinite = some fr ∧
       wgslFnOf "rayleigh" "wavelength_nm" (some skyShared) skyFinite = some fw ∧

@@ -1,8 +1,8 @@
 // Runs the WGSL exp_f32 function emitted by experiments/exp-f32 as a wgpu compute shader on the
-// Vulkan backend, and compares each result with the emitted Rust exp_f32 on the CPU (claim
-// cpu_gpu_agreement of exp-f32), on two sets of inputs: the inputs of `generate vectors`
-// (VECTORS_FILE: lines "x z", decimal bit patterns, z a bit pattern or "none"), and COUNT
-// pseudo-random inputs (SplitMix64) of the domain |x| <= 87.
+// Vulkan backend, and compares each result with the emitted Rust exp_f32 on the CPU (claims
+// cpu_gpu_agreement_rust and cpu_gpu_agreement_wesl of exp-f32), on two sets of inputs: the
+// inputs of `generate vectors` (VECTORS_FILE: lines "x z", decimal bit patterns, z a bit pattern
+// or "none"), and COUNT pseudo-random inputs (SplitMix64) of the domain |x| <= 87.
 //
 // Usage: exp WGSL_FILE VECTORS_FILE [COUNT]   (COUNT defaults to 16777216)
 //

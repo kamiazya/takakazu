@@ -56,24 +56,23 @@ None.
 
 ## `image/tile_pattern`
 
-51 claims, 54 supports.
+54 claims, 57 supports.
 
 | Target | Layer | Claims | proven | tested | assumed | unknown | refuted |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | shared | model | 4 | 1 | 3 | 0 | 0 | 0 |
-| shared | lowering | 16 | 15 | 1 | 0 | 0 | 0 |
-| shared | execution | 1 | 0 | 0 | 1 | 0 | 0 |
+| shared | lowering | 15 | 14 | 1 | 0 | 0 | 0 |
 | rust | model | 0 | 0 | 0 | 0 | 0 | 0 |
-| rust | lowering | 4 | 4 | 0 | 0 | 0 | 0 |
+| rust | lowering | 5 | 5 | 0 | 0 | 0 | 0 |
 | rust | printing | 4 | 0 | 4 | 1 | 0 | 0 |
 | rust | linking | 0 | 0 | 0 | 0 | 0 | 0 |
-| rust | execution | 6 | 0 | 5 | 1 | 0 | 0 |
+| rust | execution | 8 | 0 | 6 | 2 | 0 | 0 |
 | wesl | model | 0 | 0 | 0 | 0 | 0 | 0 |
-| wesl | lowering | 4 | 4 | 0 | 0 | 0 | 0 |
+| wesl | lowering | 5 | 5 | 0 | 0 | 0 | 0 |
 | wesl | printing | 4 | 0 | 4 | 1 | 0 | 0 |
 | wesl | linking | 1 | 0 | 1 | 0 | 0 | 0 |
-| wesl | execution | 7 | 0 | 5 | 2 | 1 | 0 |
-| total |  | 51 | 24 | 23 | 6 | 1 | 0 |
+| wesl | execution | 8 | 0 | 5 | 3 | 1 | 0 |
+| total |  | 54 | 25 | 24 | 7 | 1 | 0 |
 
 | Claim | Target | Layer | Supports |
 | --- | --- | --- | --- |
@@ -96,12 +95,14 @@ None.
 | `wesl_package_links` | wesl | linking | tested |
 | `reference_matches_python` | shared | model | tested |
 | `cpu_matches_reference` | rust | execution | tested |
-| `cpu_gpu_agreement` | wesl | execution | tested, tested |
+| `cpu_gpu_agreement_rust` | rust | execution | tested |
+| `cpu_gpu_agreement_wesl` | wesl | execution | tested, tested |
 | `masked_program_checked` | shared | lowering | proven |
 | `masked_program_matches_model` | shared | lowering | proven |
 | `masked_rust_ast_denotes_model` | rust | lowering | proven |
 | `masked_wgsl_ast_denotes_model` | wesl | lowering | proven |
-| `masked_all_ones` | shared | lowering | proven |
+| `masked_all_ones_rust` | rust | lowering | proven |
+| `masked_all_ones_wesl` | wesl | lowering | proven |
 | `masked_unselected_unchanged` | shared | lowering | proven |
 | `masked_known` | shared | lowering | proven |
 | `masked_controls_refuted` | shared | lowering | proven |
@@ -118,7 +119,8 @@ None.
 | `pixel_unselected_unchanged` | shared | lowering | proven |
 | `pixel_known` | shared | lowering | proven |
 | `pixel_controls_refuted` | shared | lowering | proven |
-| `pixel_host_iteration` | shared | execution | assumed |
+| `pixel_host_iteration_rust` | rust | execution | assumed |
+| `pixel_host_iteration_wesl` | wesl | execution | assumed |
 | `pixel_rust_output_parses` | rust | printing | tested |
 | `pixel_wesl_output_validates` | wesl | printing | tested |
 | `pixel_reference_matches_python` | shared | model | tested |

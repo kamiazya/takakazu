@@ -2,8 +2,8 @@
 # Runs the WGSL functions fir_floor and fir_nearest of experiments/fixed-point (a 5-tap linear
 # filter in fixed point, written with u32 products, sums, shifts and bit operations) on Mesa
 # lavapipe (the llvmpipe Vulkan driver, which runs on the CPU), and compares every output word
-# with the generated Rust functions, bitwise (claim cpu_gpu_agreement of
-# experiments/fixed-point).
+# with the generated Rust functions, bitwise (claims cpu_gpu_agreement_rust and
+# cpu_gpu_agreement_wesl of experiments/fixed-point).
 #
 # Usage: bash run-fixed-point.sh [RANDOM_COUNT]
 #
