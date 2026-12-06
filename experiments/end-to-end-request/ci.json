@@ -1,0 +1,4 @@
+{
+  "lake-dependencies": ["model-frontend", "model-frontend-models", "target-capabilities", "transform-composition", "conformance-harness", "xoshiro128-output", "swar-byte-eq"],
+  "tools": ["naga-cli", "rust-toolchain"]
+}

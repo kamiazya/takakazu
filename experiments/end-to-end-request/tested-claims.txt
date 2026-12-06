@@ -1,0 +1,18 @@
+# The tested claims of `lake exe report manifest`, and the values of them that check.sh observes
+# (out/tested-claims.json). check.sh fails unless each rendered text below occurs in the claim.
+# Format: scripts/tested-claims.py.
+elaboration_controls	(Lean {lean})
+elaboration_controls	with Lean {lean}
+execution	with rustc {rustc} and naga-cli {naga-cli} on {host}
+execution	on the {xoshiro.rust.lines} lines of the vectors of xoshiro128-output, accepted first by its check_vectors.py ({xoshiro.oracle.count} lines equal), xoshiro128 output in Rust: {xoshiro.rust.cases} cases, {xoshiro.rust.op.total.passed} passed, verdict {xoshiro.rust.verdict}
+execution	its WGSL ASTs in Lean: {xoshiro.wgsl.cases} cases, {xoshiro.wgsl.op.total.passed} passed, verdict {xoshiro.wgsl.verdict}, agreeing with the Rust run on {xoshiro.agree} cases
+execution	On the {swar.rust.lines} lines of the vectors of swar-byte-eq, accepted first by its check_vectors.py ({swar.oracle.count} lines equal), the SWAR byte comparison in Rust: {swar.rust.cases} cases, {swar.rust.op.total.passed} passed, verdict {swar.rust.verdict}
+execution	its WGSL AST in Lean: {swar.wgsl.cases} cases, {swar.wgsl.op.total.passed} passed, verdict {swar.wgsl.verdict}, agreeing with the Rust run on {swar.agree} cases
+execution	The contracts are those of the requests ({xoshiro.rust.op.xoshiro128pp_output.contract})
+mutant_control	with rustc {rustc} and naga-cli {naga-cli} on {host}
+mutant_control	the mutant in Rust: {mutant.rust.op.xoshiro128pp_output.failed} of {mutant.rust.op.xoshiro128pp_output.cases} cases of xoshiro128pp_output failed, verdict {mutant.rust.verdict}
+mutant_control	its WGSL ASTs in Lean: {mutant.wgsl.op.xoshiro128pp_output.failed} failed, verdict {mutant.wgsl.verdict}; the Rust run and the WGSL ASTs agree on {mutant.agree} cases
+reuse_counts	xoshiro128 output: before {count.before.xoshiro128.lines} lines and {count.before.xoshiro128.theorems} theorems in {count.before.xoshiro128.decls} declarations, after {count.after.xoshiro128.lines} lines and {count.after.xoshiro128.theorems} theorems in {count.after.xoshiro128.decls} declarations
+reuse_counts	SWAR byte comparison: before {count.before.swar.lines} lines and {count.before.swar.theorems} theorems in {count.before.swar.decls} declarations, after {count.after.swar.lines} lines and {count.after.swar.theorems} theorems in {count.after.swar.decls} declarations
+reuse_counts	Each target adds {count.target.rust.lines} (Rust) and {count.target.wgsl.lines} (WGSL) lines and no theorem
+reuse_counts	the Rust runner adapters have {count.runner.xoshiro128_output} (xoshiro128 output) and {count.runner.swar_byte_eq} (SWAR) lines
