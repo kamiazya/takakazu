@@ -275,7 +275,7 @@ def claims : List Claim := [
     "WGSL cannot carry the nonzero predicate in a type: the emitted WGSL has the raw step on u32 and the constant as a u32, and the predicates as comments. What holds on the WGSL side: the body of the step is the lowered model (raw_step_lowering_wesl), so its result is nonzero whenever its argument is. What does not: nothing in WGSL prevents a call with 0 (wgsl_accepts_zero), so the requirement is an obligation of whoever writes the shader's inputs. The host boundary that enforces it for a seed buffer is gpu_seed_buffer of experiments/integer-prng, which is not emitted again here"⟩,
   targetSideCondition "target_side_condition_expressible_rust",
   targetSideCondition "target_side_condition_expressible_wesl",
-  ⟨"positive_is_target_comparison", .assumed, "IEEE 754-2019 § 5.11; the claim of the same name of experiments/refined-values",
+  ⟨"positive_is_target_comparison", .assumed, "IEEE 754-2019 § 5.11; the claim positive_is_target_comparison_rust of experiments/refined-values",
     "the check `x > 0.0` of rounding_cpu.rs tests Positive. Not a theorem: Positive is proven equal to the comparison 0 < x of the shared library (RefinedValues.positive_iff_lt), x > 0.0 is 0.0 < x (PartialOrd::gt), and that Rust's < on f32 computes that comparison is the shared library's assumption about its targets"⟩,
   ⟨"lean_runtime_assumed", .assumed, "none: the Lean compiler and runtime are not verified",
     "the theorems are about the Lean definitions as the kernel reads them. The vectors and the rounding lines come from those definitions compiled by Lean to native code; that the compiled code computes what the definitions denote is assumed; check_vectors.py compares the output with Python"⟩,
