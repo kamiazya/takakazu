@@ -32,6 +32,7 @@ import Evidentc.Ir.F32Rewrite
 import Evidentc.Ir.F32DivRecip
 import Evidentc.Ir.IndexedRewrite
 import Evidentc.Ir.U64
+import Evidentc.Ir.Rename
 import Evidentc.Ir.Exp
 import Evidentc.Wesl.Package
 import Evidentc.Outcomes
@@ -172,10 +173,16 @@ final public name is chosen). It holds what generators share regardless of their
   32 × 32 → 64 product), shifts by constants and the halves, each proven to compute the
   `BitVec 64` operation (`Ir.U64.Pair.eval_add`, `Ir.U64.Pair.eval_mul`, ...); a program built
   from them is lowered by the lowerings above, whose theorems cover it unchanged;
+* `Evidentc.Ir.Rename`: the renaming of the `f32` variables of expressions and declarations
+  (`Ir.FExpr.rename`, `Ir.renameDecls`, with a prefix `Ir.prefixDecls`), proven to keep the
+  value of declarations that read only names in scope, for an injective renaming
+  (`Ir.execFDecls_rename`), so that a list of declarations can be spliced more than once;
 * `Evidentc.Ir.Exp`: `exp` on binary32 as an `f32` program (`Ir.Exp.program`): argument
   reduction by `ln 2` with a two-part constant, a polynomial in Horner form and a scale built by
   a bit cast; its value is stated over every binary32 interface (`Ir.Exp.program_evalWith`);
   its error bound against the real exponential is proven in experiments/binary32-real;
+  `Ir.Exp.decls p x` and `Ir.Exp.result p` are its declarations and result with the prefix `p` on
+  the argument expression `x`, of value `Ir.Exp.value` (`Ir.Exp.decls_evalWith`);
 * `Evidentc.Ir.Indexed`: indexed programs (`Ir.IndexedProgram`), which update one array of
   words in place with `load` and `store` at index expressions, and loops over them; every index
   of a checked program is proven within the length of the array, from an interval computed

@@ -1,4 +1,4 @@
-import Evidentc.Ir
+import Evidentc.Ir.Rename
 
 /-!
 # The exponential function as an `f32` program of the IR
@@ -37,6 +37,14 @@ The interval `|x| ≤ 87` keeps `k` between `-126` and `126`: `2^k` is then a no
 and so is `e^x` (`e^-87 > 2^-126`, `e^87 < 2^128`). Outside it the program is not claimed to
 compute `e^x`; for large `|x|` the conversion or the bit cast has no value, and the program
 returns none.
+
+**Splicing.** A caller with several exponentials splices copies of the declarations into its
+own program: `decls p x` declares `p ++ "x"` as the argument expression `x`, then the
+declarations of `program` with the prefix `p` on every name (`prefixDecls`), and `result p` is
+the result of `program` with the same prefix. Whenever `x` has a value `v`, they compute
+`value v` (`decls_evalWith`, from `execFDecls_rename`); two copies with different prefixes
+declare different names, and a program with both can be `F32Program.checked` (the two Gaussian
+bumps at the end of this module).
 
 This module depends on Lean core only.
 -/
@@ -133,6 +141,51 @@ theorem program_evalWith (x : F) : program.evalWith ops [.inr x] = value ops x :
     show ((ops.ofBits (w <<< 23)).bind fun s => some (ops.mul _ s)) = (ops.ofBits (w <<< 23)).map _
     cases ops.ofBits (w <<< 23) <;> rfl
 
+/-- The declarations and the result of `program`, run after an environment that binds `x` to
+`x`, have the value `value x`, whatever the `u32` environment (the program reads no `u32`
+variable). -/
+theorem program_decls_evalWith (env : Env) (x : F) :
+    (execFDecls ops env program.decls [("x", x)]).bind (program.result.evalWith ops env) =
+      value ops x := by
+  have h : (execFDecls ops env program.decls [("x", x)]).bind (program.result.evalWith ops env) =
+      (((ops.toU32 (tVal ops x)).bind fun v => pure (v <<< 23)).bind ops.ofBits).bind
+        fun s => pure (ops.mul (pVal ops (rVal ops x (kVal ops (tVal ops x)))) s) := rfl
+  rw [h]
+  simp only [value, sVal]
+  cases ops.toU32 (tVal ops x) with
+  | none => rfl
+  | some w =>
+    show ((ops.ofBits (w <<< 23)).bind fun s => some (ops.mul _ s)) = (ops.ofBits (w <<< 23)).map _
+    cases ops.ofBits (w <<< 23) <;> rfl
+
+/-- The declarations of `program` to splice into another program, for the argument expression
+`x`: `p ++ "x"` declared as `x`, then the declarations of `program` with the prefix `p` on every
+name. -/
+def decls (p : String) (x : FExpr) : List (String × FExpr) :=
+  (p ++ "x", x) :: prefixDecls p program.decls
+
+/-- The result of `program` with the prefix `p` on every name, read after `decls p x`. -/
+def result (p : String) : FExpr :=
+  program.result.rename (p ++ ·)
+
+/-- The spliced declarations compute `value`: in every environment in which the argument
+expression `x` has the value `v`, running `decls p x` and evaluating `result p` gives
+`value v`, over every binary32 interface. The environment may hold any other names, also
+names with the prefix `p`, which the declarations hide. -/
+theorem decls_evalWith (p : String) (x : FExpr) (env : Env) (fenv : List (String × F)) (v : F)
+    (hx : x.evalWith ops env fenv = some v) :
+    (execFDecls ops env (decls p x) fenv).bind ((result p).evalWith ops env) = value ops v := by
+  have h : execFDecls ops env (decls p x) fenv =
+      execFDecls ops env (prefixDecls p program.decls) ((p ++ "x", v) :: fenv) := by
+    simp only [decls, execFDecls, hx]; rfl
+  rw [h, ← program_decls_evalWith ops env v]
+  refine execFDecls_rename ops (p ++ ·) (prefix_injective p) env [] program.result ["x"]
+    program.decls [("x", v)] ((p ++ "x", v) :: fenv) (by decide) ?_
+  intro n hn
+  simp only [List.mem_singleton] at hn
+  subst hn
+  simp [List.lookup_cons]
+
 end Value
 
 /-- The IR's value of the program, on every bit pattern `x`: `value` over `Binary32.rne`. -/
@@ -148,5 +201,36 @@ theorem program_eval (x : BitVec 32) : program.eval [.inr x] = value Binary32.rn
 #guard (value Binary32.rne 0x42AE0000).isSome && (value Binary32.rne 0xC2AE0000).isSome
 #guard value Binary32.rne 0x7F800000 = none
 #guard value Binary32.rne 0xC3000000 = none
+
+/-! ## Two copies in one program -/
+
+/-- `0.7 * exp(-a²) + 0.6 * exp(-b²)`: two copies of the declarations, with the prefixes `ea_`
+and `eb_`, each with its own argument expression. -/
+def twoBumps : F32Program where
+  params := [("a", .f32), ("b", .f32)]
+  body := []
+  decls := decls "ea_" (.sub (.lit 0 1) (.mul (.var "a") (.var "a"))) ++
+    decls "eb_" (.sub (.lit 0 1) (.mul (.var "b") (.var "b")))
+  result := .add (.mul (.lit 7 1) (result "ea_")) (.mul (.lit 6 1) (result "eb_"))
+
+theorem twoBumps_checked : twoBumps.checked = true := by decide
+
+-- The same prefix twice declares the same names, which the check refuses.
+#guard ({ twoBumps with
+  decls := decls "e_" (.sub (.lit 0 1) (.mul (.var "a") (.var "a"))) ++
+    decls "e_" (.sub (.lit 0 1) (.mul (.var "b") (.var "b")))
+  result := .add (.mul (.lit 7 1) (result "e_")) (.mul (.lit 6 1) (result "e_")) } : F32Program).checked
+  = false
+
+-- Its value is the sum of the two `value`s, at `0`, `±1`, `0.5`, a NaN and `10` (whose square
+-- is out of the interval, so that the bump has no value).
+#guard [(0x00000000, 0x00000000), (0x3F800000, 0xBF800000), (0x3F000000, 0x7FC00000),
+  (0x41200000, 0x3F800000)].all fun (a, b) =>
+  let ops := Binary32.rne
+  twoBumps.eval [.inr a, .inr b] = (do
+    let u ← value ops (ops.sub (ops.ofDecimal 0 1) (ops.mul a a))
+    let w ← value ops (ops.sub (ops.ofDecimal 0 1) (ops.mul b b))
+    pure (ops.add (ops.mul (ops.ofDecimal 7 1) u) (ops.mul (ops.ofDecimal 6 1) w)))
+#guard twoBumps.eval [.inr 0x41200000, .inr 0] = none
 
 end Evidentc.Ir.Exp
