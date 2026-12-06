@@ -212,8 +212,9 @@ def kernels : List (Evidentc.Wesl.ModPath × List Printed × List Printed) := [
     [ofRustArray Xoshiro128State.nextRust, ofRustInPlace Xoshiro128State.advanceRust],
     [ofWgslArray Xoshiro128State.nextWgsl, ofWgslInPlace Xoshiro128State.advanceWgsl]),
   (⟨"random", "bounded_u32"⟩, [ofRustArray BoundedU32.tryRust], [ofWgslArray BoundedU32.tryWgsl]),
-  (⟨"image", "tile_pattern"⟩, [ofRustU32 TilePattern.tileRust, ofRustU32 TilePattern.maskedRust],
-    [ofWgslU32 TilePattern.tileWgsl, ofWgslU32 TilePattern.maskedWgsl]),
+  (⟨"image", "tile_pattern"⟩,
+    [ofRustU32 TilePattern.tileRust, ofRustU32 TilePattern.maskedRust, ofRustU32 TilePattern.pixelRust],
+    [ofWgslU32 TilePattern.tileWgsl, ofWgslU32 TilePattern.maskedWgsl, ofWgslU32 TilePattern.pixelWgsl]),
   (⟨"checksum", "crc16_ccitt_false"⟩, [ofRustU32 Crc16.crcRust], [ofWgslU32 Crc16.crcWgsl])]
 
 -- Every module of the package, with the same WGSL functions as `printedFns`, and a Rust

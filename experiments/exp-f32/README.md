@@ -32,9 +32,10 @@ fn exp_f32(x: f32) -> f32 {
 ## Files
 
 - `ExpF32/Kernel.lean` (Lean core and evidentc only): the Rust and WGSL ASTs from the checked lowerings, each proven to return `Evidentc.Ir.Exp.value ops x`, the program's value, over every binary32 interface (`expRust_evalF32`, `expWgsl_evalF32`), with no const-expression in the WGSL (`expWgsl_noConstArith`). The program itself, its check (`Evidentc.Ir.Exp.program_checked`) and its value (`Evidentc.Ir.Exp.program_evalWith`, `Evidentc.Ir.Exp.program_eval`) are in the shared library.
-- `ExpF32.lean`: imports the kernel and the error bound `Binary32Real.Exp` (mathlib, through [`experiments/binary32-real`](../binary32-real/)), so that `lake build` checks both.
+- `ExpF32.lean`: imports the kernel and the error bounds `Binary32Real.Exp` (mathlib, through [`experiments/binary32-real`](../binary32-real/)) and `ExpF32.LogBound`, so that `lake build` checks them.
 - `Main.lean`: the generator (`rust`, `wesl`, `vectors`, `convert-vectors`, `manifest`, `cost`, `check SPEC`). It imports `ExpF32.Kernel` only, so it does not link mathlib.
-- `Axioms.lean`: prints the axioms of the theorems, the error bound included.
+- `ExpF32/LogBound.lean` (mathlib): the error bound of the natural logarithm, whose program is in [`experiments/f32-transcendentals`](../f32-transcendentals/); see [The error bound of `log`](#the-error-bound-of-log).
+- `Axioms.lean`: prints the axioms of the theorems, the error bounds of `exp` and `log` included.
 - `check_vectors.py`: an independent implementation in Python, with exact rational arithmetic, of the program (every `+`, `-`, `*` and literal rounded to nearest, ties to even; truncation, conversion and bit cast on bit patterns), against the Lean vectors; and `e^x` computed with the `decimal` module at 60 digits, against the proven bound.
 - `vectors_cpu.rs`: the compiled Rust against the Lean vectors, Rust's `f32::trunc` and `as u32` against the Lean model's `Binary32.trunc` and `Binary32.toU32` (the `f32` results under bit equality up to NaN, `scripts/f32_results.rs`: the same bits on results that are not NaN, and a NaN for a NaN; no result of the vectors is a NaN, so they have the model's bits, while 29 of the 30 NaN results of `f32::trunc` have other bits than the model's NaN), and the compiled Rust against the proven bound on every `f32` value with `|x| ≤ 87`, with `f64::exp` as the reference.
 - `cost.json`: the static cost of the emitted function (`lake exe generate cost`): 8 `f32.add`, 3 `f32.sub`, 11 `f32.mul`, one `f32.trunc`, one `f32_to_u32`, one `u32.shl` and one `u32_bits_to_f32` in each language.
@@ -71,6 +72,14 @@ The tolerance of the GPU test, `17·u` relative to the CPU result, comes from th
 - **GPU against CPU.** With `Binary32Real.exp_f32_error`, the CPU result is within `6·u` of `e^x`. Their difference, relative to the CPU result, is at most `(10.4·u + 6·u) / (1 − 6·u)`, below `16.5·u`. The test uses `17·u`.
 
 Outside `|x| ≤ 87` the function is not claimed to compute `e^x`, and Rust and WGSL may convert `t` differently (from `2^32` up, or at a NaN); the inputs of `generate vectors` outside the domain are run and counted, but not held to the tolerance.
+
+## The error bound of `log`
+
+The natural logarithm `F32Transcendentals.Log.program`, its Rust and WGSL lowerings, its generator and its tests are in [`experiments/f32-transcendentals`](../f32-transcendentals/), which depends on Lean core and evidentc only; its README has the claims and the results. Its error bound needs mathlib and is proven here, in `ExpF32/LogBound.lean`, which imports that program (this package requires `f32-transcendentals` by path):
+
+- `ExpF32.LogBound.log_f32_error`: for every finite `x` with `x ≥ 2^-126` (the positive normal numbers), the program returns, in the IR's semantics (`Binary32.rne`), a finite `z` with `|z − ln x| ≤ 5.5·u·|ln x|`, `u = 2^-24`, against mathlib's `Real.log`; from `ExpF32.LogBound.reduce` (the exponent, the kernel deciding the 254 exponents) and `ExpF32.LogBound.lm_err` (the series).
+
+`lake build` checks it and `check.sh` prints its axioms (`Axioms.lean`). The work was done in this experiment and split afterwards; the outputs of `exp` are unchanged by it.
 
 ## Reproduce
 
