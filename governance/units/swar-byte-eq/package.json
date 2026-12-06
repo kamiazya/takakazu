@@ -1,0 +1,8 @@
+{
+ "unit": "swar-byte-eq/package",
+ "experiment": "swar-byte-eq",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the bytes of a packed u32 word equal to a byte, as Rust and WESL, Lean v4.19.0"
+}

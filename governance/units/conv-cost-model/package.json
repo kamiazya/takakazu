@@ -1,0 +1,8 @@
+{
+ "unit": "conv-cost-model/package",
+ "experiment": "conv-cost-model",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "a selector among realizations of the cyclic and padded linear convolution modulo m with fixed filters (direct, quadratic and radix-2 transforms filter by filter, the generated 8-point conv8), proven for every request, cost function and input to return an applicable candidate with the values of the direct convolution, with the padding of a chain of linear convolutions, two static cost models and their crossovers, negative controls, and a CPU timing recorded on one machine; no floating point, Lean v4.19.0"
+}

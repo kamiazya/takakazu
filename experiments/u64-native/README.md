@@ -118,7 +118,7 @@ The manifest (`lake exe generate manifest`) lists each claim with its status and
 
 ## Placement
 
-The unit `u64-native/lowering` (`governance/units.json`: `U64Native.Target`, `U64Native.Lower` and the theorems of the lowering) is proposed for `evidentc-core` (not placed), as a lowering option of the Rust target; the kernels stay in this experiment. This is a proposal, not an assessment.
+The unit `u64-native/lowering` (`governance/units/u64-native/lowering.json`: `U64Native.Target`, `U64Native.Lower` and the theorems of the lowering) is proposed for `evidentc-core` (not placed), as a lowering option of the Rust target; the kernels stay in this experiment. This is a proposal, not an assessment.
 
 ## Running
 

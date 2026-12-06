@@ -1,0 +1,21 @@
+{
+ "unit": "prefix-xor/reference",
+ "experiment": "prefix-xor",
+ "modules": [
+  "PrefixXor.Reference"
+ ],
+ "theorems": [
+  "PrefixXor.reference_vectors",
+  "PrefixXor.scan_snd",
+  "PrefixXor.getLsbD_scan",
+  "PrefixXor.getLsbD_prefixXor",
+  "PrefixXor.parity_eq_xor",
+  "PrefixXor.parity_append_lo",
+  "PrefixXor.parity_append_hi",
+  "PrefixXor.prefixXor_append"
+ ],
+ "destinations": [
+  "shared-math"
+ ],
+ "scope": "prefixXor and parity on BitVec n, Lean v4.19.0"
+}

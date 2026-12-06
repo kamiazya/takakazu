@@ -1,0 +1,8 @@
+{
+ "unit": "runtime-monitor/package",
+ "experiment": "runtime-monitor",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "monitors generated from a decidable fragment of contracts over u32 words (comparisons, a relation between input and output, a tolerance with an explicit bound), their agreement with the modeled predicate, the outcomes success, violation, unsupported and unchecked, opt-in policies, observation records bound to an artifact and a context, and the midpoint kernel with generated Rust and WESL with a monitor inline and with enforcement, Lean v4.19.0"
+}

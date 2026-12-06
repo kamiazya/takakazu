@@ -56,7 +56,7 @@ env:
   # link against the image's C library and do not run on an older one; the lake build caches
   # include it as a precaution. The elan cache does not: elan and Lean are prebuilt upstream, and
   # acceptance.yml restores that cache under the same key.
-  RUNNER_IMAGE: ubuntu-24.04
+  RUNNER_IMAGE: ubuntu-26.04
   # The tools that ci.json can select. Bump a version here to change it for every experiment.
   # WGSL validator used by check.sh.
   NAGA_CLI_VERSION: 30.0.2
@@ -67,7 +67,7 @@ env:
 jobs:
   discover:
     name: discover experiments
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
@@ -119,7 +119,7 @@ jobs:
     if: needs.discover.outputs.count != '0'
     # Pinned so that the C library and toolchain that claims name only change with the image;
     # keep equal to env.RUNNER_IMAGE.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: ${{ matrix.timeout-minutes }}
     strategy:
       fail-fast: false
@@ -167,8 +167,25 @@ jobs:
           sha256sum "${files[@]}"
           echo "hash=$(sha256sum "${files[@]}" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      # The root .lake/build holds the build of the shared evidentc library (a path
-      # dependency), and lake-paths the build of the experiment and of each lake-dependency.
+      # The builds of the shared libraries, evidentc (.lake/build) and evident-std
+      # (std/.lake/build), are one cache for every experiment, keyed by their sources as well as
+      # the toolchain and the root manifest: a key of the manifests alone is hit after every
+      # change to the library, so the saved build never moved and every job rebuilt what had
+      # changed since it was saved. A key that misses restores the newest build with the same
+      # toolchain and manifest (restore-keys), and Lake rebuilds only the modules whose recorded
+      # hashes differ, so a stale build costs time and never correctness.
+      - name: Restore the shared library builds
+        id: shared-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .lake/build
+            std/.lake/build
+          key: shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-${{ hashFiles('Evidentc.lean', 'Evidentc/**/*.lean', 'std/**/*.lean') }}
+          restore-keys: |
+            shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-
+
+      # lake-paths holds the build of the experiment and of each lake-dependency.
       # The dependencies under .lake/packages are not cached (but see cache-lake-packages in
       # AGENTS.md): Lake fetches them again, and replays a build of which the trace file
       # records the same hashes of the source, the imports and the toolchain. Only the exact
@@ -178,7 +195,6 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            .lake/build
             ${{ matrix.lake-paths }}
           key: ${{ matrix.experiment }}-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ steps.lake-key.outputs.hash }}
 
@@ -310,17 +326,28 @@ jobs:
           path: ~/.elan
           key: ${{ steps.elan-cache.outputs.cache-primary-key }}
 
+      # cache-hit is true only for the exact key, so a build restored through restore-keys is
+      # saved under the new key; the first job to finish saves it and the others report that
+      # the key is taken.
+      - name: Save the shared library builds
+        if: github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.shared-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .lake/build
+            std/.lake/build
+          key: ${{ steps.shared-cache.outputs.cache-primary-key }}
+
       - name: Save Lake build outputs
         if: github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.lake-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            .lake/build
             ${{ matrix.lake-paths }}
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
   # The placement report: the assessment by governance/ of every unit of
-  # governance/units.json at this commit, from the evidence of the check jobs
+  # governance/units/ at this commit, from the evidence of the check jobs
   # (scripts/placement-collect.py). It records gaps without failing, and it is not a required
   # check: the `experiments` job does not need it. On a pull request it has the evidence of
   # the selected experiments only, and its first paragraph says so.
@@ -328,7 +355,7 @@ jobs:
     name: placement report
     needs: [discover, check]
     if: always() && needs.check.result != 'skipped'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -424,7 +451,7 @@ jobs:
     name: experiments
     needs: [discover, check]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Require every experiment job to succeed

@@ -1,0 +1,8 @@
+{
+ "unit": "contract-vacuity/package",
+ "experiment": "contract-vacuity",
+ "destinations": [
+  "evident-std-core"
+ ],
+ "scope": "the satisfiability of contracts proven sound, Lean v4.19.0"
+}

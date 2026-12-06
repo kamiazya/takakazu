@@ -1,0 +1,8 @@
+{
+ "unit": "adaptive-predicates/package",
+ "experiment": "adaptive-predicates",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the sign of the 2D orientation predicate on f32 inputs, with a filter and an exact stage, as a hand-written Rust prototype, Lean v4.19.0"
+}

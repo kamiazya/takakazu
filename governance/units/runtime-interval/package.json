@@ -1,0 +1,8 @@
+{
+ "unit": "runtime-interval/package",
+ "experiment": "runtime-interval",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "f32 intervals rounded outward, their arithmetic and refinement by bisection, as a hand-written Rust prototype, Lean v4.19.0"
+}

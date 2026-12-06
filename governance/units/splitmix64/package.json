@@ -1,0 +1,8 @@
+{
+ "unit": "splitmix64/package",
+ "experiment": "splitmix64",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "one step of SplitMix64 over u32 words, as Rust and WESL, Lean v4.19.0"
+}

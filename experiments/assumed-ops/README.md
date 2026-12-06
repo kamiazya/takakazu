@@ -111,8 +111,10 @@ scripts write the committed records in `records/`, against which `check.sh` veri
   allows another result on another platform, version or call, so `rust_exp_within_bound` stays
   **assumed**.
 - **H5, the sample in `check.sh`**: every 4096th magnitude with both signs (546,242 inputs), the
-  same checker: 0 outside, largest 0.5012 ULP. CI re-observes the C library's version and the
-  imported symbol. The claims name glibc 2.39 and `expf@GLIBC_2.27`; if CI's C library differs,
+  same checker: 0 outside, largest 0.5012 ULP. The sample runs on the C library of CI's runner
+  image, and CI re-observes its version and the imported symbol. The claim of the sample names
+  glibc 2.43 (Ubuntu 26.04) and `expf@GLIBC_2.27`; the claim of the full sweep keeps glibc 2.39,
+  the C library of that run by hand. If CI's C library differs from the sample's claim,
   `tested-claims.py verify` fails loudly, by design, rather than passing with claims that name a
   realization CI did not run.
 - **Reference** (`check_reference.py`): Rust's `f64::exp` against Python's `decimal` at 60 digits
