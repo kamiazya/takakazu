@@ -1,0 +1,11 @@
+# F32Maxnum: say here what the package holds and what it depends on.
+name = "f32-maxnum"
+defaultTargets = ["F32Maxnum"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "F32Maxnum"
