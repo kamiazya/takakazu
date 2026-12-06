@@ -966,6 +966,17 @@
    "scope": "The shading kernel sin(ln x) on f32 (bands equally spaced in ln x) as one program of the shared IR built from the programs of ln x and sin x, checked, with its value (sin_f32 of log_f32) and its Rust and WGSL lowerings proven over every binary32 interface, and measured on every f32 value with 1/16 <= x <= 16 against f64 and, on its vectors, against sin(ln x) to 70 digits; Lean core and evidentc only (its absolute error bound on that range, ExpF32.RingsBound.rings_f32_error, composed from the bounds of log and sin, needs mathlib and is in experiments/exp-f32, which requires this package), Lean v4.19.0"
   },
   {
+   "unit": "certifying-bfs/package",
+   "experiment": "certifying-bfs",
+   "manifests": [
+    "out/manifest.json"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "a checker of breadth-first-search certificates (distance labels, parents and a SHA-256 binding digest) for single-source reachability and unweighted shortest paths in finite directed graphs, proven sound against walks defined independently of it, with unproven Lean and Rust searches that produce certificates and a hand-written Rust checker tested against the Lean checker on vectors; no generated code, Lean v4.19.0"
+  },
+  {
    "unit": "posterize-f32/floor",
    "experiment": "posterize-f32",
    "modules": [
