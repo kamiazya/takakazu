@@ -19,6 +19,17 @@
 # equal records/storage.json, the date and the keys measured. (the times of one step, and the
 # machine they were measured on) apart: both are copied to out/ without the keys measured. and
 # the copies are compared (every other key, timing. included, is compared).
+#
+# It also runs the entry points with the scalar parameters in a uniform binding that the same
+# experiment generates (`generate uniform-kernel`, `uniform-gather`), pre-registered in
+# experiments/storage-lowering/PREREGISTRATION-uniform-gpu.md: the binary storage_uniform
+# compares the array of each dispatch with the Lean program's result on the 1248 wave vectors of
+# `generate uniform-vectors` and the 35 of `generate uniform-gather-vectors`, bit for bit on the
+# vectors whose f32 values are all zero or normal (exit code 0). Negative controls: the mutants
+# swap-fields, same-field and as-element of `generate uniform-mutant`, and a copy of the gather
+# with its two members exchanged, must make it exit with 1, with a differing compared vector in
+# each of the three wave sets with finite coefficients (or among the gather vectors). Their
+# counts are recorded under the keys uniform. and uniform-control. of the same record.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./record.sh
@@ -42,10 +53,20 @@ mkdir -p "$gen/default" "$gen/n64"
   lake exe generate --n 64 loop-wesl > out/n64/wave_loop.wesl
   lake exe generate --n 64 rust > out/n64/wave_loop.rs
   lake exe generate --n 64 --count 4 vectors > out/n64/vectors.txt
+  mkdir -p out/uniform
+  lake exe generate uniform-kernel > out/uniform/wave_kernel.wgsl
+  lake exe generate uniform-gather > out/uniform/gather_kernel.wgsl
+  for m in swap-fields same-field as-element; do
+    lake exe generate uniform-mutant "$m" > "out/uniform/mutant_$m.wgsl"
+  done
+  lake exe generate uniform-vectors > out/uniform/wave_vectors.txt
+  lake exe generate uniform-gather-vectors > out/uniform/gather_vectors.txt
 )
 for f in "$gen/default/wave_kernel.wgsl" "$gen/default/wave_kernel_no_bounds.wgsl" "$gen/default/wave_loop.wesl" \
   "$gen/default/wave_loop.rs" "$gen/default/vectors.txt" "$gen/n64/wave_kernel.wgsl" "$gen/n64/wave_loop.wesl" \
-  "$gen/n64/wave_loop.rs" "$gen/n64/vectors.txt"; do
+  "$gen/n64/wave_loop.rs" "$gen/n64/vectors.txt" "$gen/uniform/wave_kernel.wgsl" "$gen/uniform/gather_kernel.wgsl" \
+  "$gen/uniform/mutant_swap-fields.wgsl" "$gen/uniform/mutant_same-field.wgsl" "$gen/uniform/mutant_as-element.wgsl" \
+  "$gen/uniform/wave_vectors.txt" "$gen/uniform/gather_vectors.txt"; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 2; }
 done
 
@@ -61,8 +82,9 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features storage-lowering --bin storage
+cargo build --release --locked --features storage-lowering --bin storage --bin storage_uniform
 bin=target/release/storage
+ubin=target/release/storage_uniform
 
 mkdir -p out
 echo "== storage: both forms on the GPU against the CPU"
@@ -85,14 +107,61 @@ if [ "$code" != 1 ] || grep -qE '^storage n8 (vectors|unit): .* 0 kernel mismatc
 fi
 echo "negative control: the changed coefficient was found"
 
+u="$gen/uniform"
+echo "== storage_uniform: the entry points with a uniform binding against the Lean programs"
+"$ubin" "$u/wave_kernel.wgsl" "$u/gather_kernel.wgsl" "$u/wave_vectors.txt" "$u/gather_vectors.txt" \
+  | tee out/storage-uniform.txt
+
+# uniform_control LABEL WAVE GATHER WHAT: a run with a changed kernel must exit with 1, and WHAT
+# (wave: each of the three wave sets with compared vectors, the sets with finite coefficients;
+# gather: the gather) must have a differing compared vector.
+uniform_control() {
+  local label="$1" code
+  set +e
+  "$ubin" "$2" "$3" "$u/wave_vectors.txt" "$u/gather_vectors.txt" > "out/storage-uniform-$label.txt"
+  code=$?
+  set -e
+  grep -E '^uniform (wave [a-z_]+|gather): ' "out/storage-uniform-$label.txt"
+  python3 -I -c 'import re, sys
+what, path = sys.argv[1], sys.argv[2]
+rows = [m for m in (re.match(r"^uniform (wave [a-z_]+|gather): [0-9]+ vectors, ([0-9]+) compared, [0-9]+ mismatched, ([0-9]+) compared differ", l)
+                    for l in open(path)) if m and m.group(1).startswith(what)]
+compared = [m for m in rows if int(m.group(2)) > 0]
+need = 3 if what == "wave" else 1
+sys.exit(0 if len(compared) == need and all(int(m.group(3)) > 0 for m in compared) else 1)' "$4" \
+    "out/storage-uniform-$label.txt" && [ "$code" = 1 ] || {
+    echo "negative control $label: exit code $code, expected 1 with a differing compared vector in every $4 set" >&2
+    exit 1
+  }
+  echo "negative control $label: caught"
+}
+for m in swap-fields same-field as-element; do
+  uniform_control "$m" "$u/mutant_$m.wgsl" "$u/gather_kernel.wgsl" wave
+done
+# The gather with its members exchanged (k: u32 before s: f32); the host writes s, then k.
+sed '/^    s: f32,$/{N;s/^\(    s: f32,\)\n\(    k: u32,\)$/\2\n\1/}' "$u/gather_kernel.wgsl" > out/gather-swap-fields.wgsl
+[ "$(grep -E '^    (s: f32|k: u32),$' out/gather-swap-fields.wgsl | tr -d ' \n')" = "k:u32,s:f32," ] || {
+  echo "the members of the gather were not exchanged" >&2
+  exit 1
+}
+uniform_control gather-swap-fields "$u/wave_kernel.wgsl" out/gather-swap-fields.wgsl gather
+
 echo "== record"
-record_platform out/storage-record.json out/storage.txt
+record_platform out/storage-record.json out/storage.txt out/storage-uniform.txt
 python3 "$tc" grab-all out/storage-record.json storage. out/storage.txt \
   '^(?P<key>storage n[0-9]+ [a-z]+): (?P<pairs>[0-9]+) pairs, (?P<kernel>[0-9]+) kernel mismatched, (?P<loop>[0-9]+) loop mismatched, (?P<lean>[0-9]+) lean mismatched$'
 python3 "$tc" grab-all out/storage-record.json storage.agree. out/storage.txt \
   "^(?P<key>storage n[0-9]+ [a-z]+ (kernel|loop|lean)): $agree_re"
 python3 "$tc" grab-all out/storage-record.json control. out/storage.txt \
   '^(?P<key>storage n[0-9]+ control): (?P<pairs>[0-9]+) pairs, (?P<differ>[0-9]+) differ$'
+python3 "$tc" grab-all out/storage-record.json uniform. out/storage-uniform.txt \
+  '^uniform (?P<key>wave [a-z_]+|gather): (?P<vectors>[0-9]+) vectors, (?P<compared>[0-9]+) compared, (?P<mismatched>[0-9]+) mismatched, (?P<differ>[0-9]+) compared differ, (?P<other>[0-9]+) other, (?P<identical>[0-9]+) other identical$'
+python3 "$tc" grab-all out/storage-record.json uniform.agree. out/storage-uniform.txt \
+  "^uniform (?P<key>(wave [a-z_]+|gather) (compared|other) values): $agree_re"
+for m in swap-fields same-field as-element gather-swap-fields; do
+  python3 "$tc" grab-all out/storage-record.json "uniform-control.$m." "out/storage-uniform-$m.txt" \
+    '^uniform (?P<key>wave [a-z_]+|gather): [0-9]+ vectors, [0-9]+ compared, (?P<mismatched>[0-9]+) mismatched, (?P<differ>[0-9]+) compared differ, '
+done
 python3 "$tc" grab-all out/storage-record.json timing. out/storage.txt \
   '^(?P<key>timing n[0-9]+): (?P<steps>[0-9]+) steps, per-cell [0-9.]+ ms per step, loop [0-9.]+ ms per step, (?P<mismatched>[0-9]+) mismatched$'
 # Measured, not compared (dropped before the comparison below): the time of one step of each
