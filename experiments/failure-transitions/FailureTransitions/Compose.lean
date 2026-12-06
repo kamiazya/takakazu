@@ -1,0 +1,422 @@
+import FailureTransitions.Model
+
+/-!
+# Composition: each part changes only through its own `apply` (H2)
+
+`apply_heat` and `apply_pat`: after an operation, the heat part is `StatefulLifecycle.final` of the
+heat part before with the operations `fwdH` that the operation applies, and the pattern part is
+`DerivedReuse.final` with `fwdP`. Over a sequence (`final_heat`, `final_pat`), the parts after it
+are the `final` of the empty components of the two experiments with the operations `hopsOf` and
+`popsOf`. So the invariants of the two experiments hold for them (`heat_inv`, `pat_inv`, from
+`StatefulLifecycle.final_inv` and `DerivedReuse.final_inv`), and their theorems about observations
+apply to the observations here (`observed_state_sound`, `observed_value_sound`).
+-/
+
+namespace FailureTransitions
+
+open HeatGrid
+
+theorem sl_final_append (P : Params) (c : StatefulLifecycle.Comp) (a b : List StatefulLifecycle.Op) :
+    StatefulLifecycle.final P c (a ++ b) =
+      StatefulLifecycle.final P (StatefulLifecycle.final P c a) b := by
+  simp [StatefulLifecycle.final, List.foldl_append]
+
+theorem dr_final_append (c : DerivedReuse.Comp) (a b : List DerivedReuse.Op) :
+    DerivedReuse.final c (a ++ b) = DerivedReuse.final (DerivedReuse.final c a) b := by
+  simp [DerivedReuse.final, List.foldl_append]
+
+/-- A failure leaves the component as it was. -/
+theorem apply_error {cfg : Cfg} {c c' : Comp} {op : Op} {f : Failure}
+    (h : apply cfg c op = (c', .error f)) : c' = c := by
+  unfold apply at h
+  split at h <;> cases h
+  rfl
+
+theorem apply_of_error {cfg : Cfg} {c : Comp} {op : Op} {f : Failure}
+    (h : transition cfg c op = .error f) : apply cfg c op = (c, .error f) := by
+  simp [apply, h]
+
+theorem apply_of_ok {cfg : Cfg} {c : Comp} {op : Op} {e : Eff} {o : Obs}
+    (h : transition cfg c op = .ok (e, o)) : apply cfg c op = (c.run cfg.P e, .ok o) := by
+  simp [apply, h]
+
+/-- The heat part after an operation is the heat part before, with the operations `fwdH`. -/
+theorem apply_heat (cfg : Cfg) (c : Comp) (op : Op) :
+    (apply cfg c op).1.heat = StatefulLifecycle.final cfg.P c.heat (fwdH cfg c op) := by
+  cases h : transition cfg c op with
+  | ok r => obtain ⟨e, o⟩ := r; simp [apply, fwdH, h, Comp.run]
+  | error f => simp [apply, fwdH, h, StatefulLifecycle.final]
+
+/-- The pattern part after an operation is the pattern part before, with the operations `fwdP`. -/
+theorem apply_pat (cfg : Cfg) (c : Comp) (op : Op) :
+    (apply cfg c op).1.pat = DerivedReuse.final c.pat (fwdP cfg c op) := by
+  cases h : transition cfg c op with
+  | ok r => obtain ⟨e, o⟩ := r; simp [apply, fwdP, h, Comp.run]
+  | error f => simp [apply, fwdP, h, DerivedReuse.final]
+
+theorem final_cons (cfg : Cfg) (c : Comp) (op : Op) (ops : List Op) :
+    final cfg c (op :: ops) = final cfg (apply cfg c op).1 ops := rfl
+
+/-- The heat part after a sequence is the heat part before with the operations `hopsOf`. -/
+theorem final_heat (cfg : Cfg) (c : Comp) (ops : List Op) :
+    (final cfg c ops).heat = StatefulLifecycle.final cfg.P c.heat (hopsOf cfg c ops) := by
+  induction ops generalizing c with
+  | nil => rfl
+  | cons op ops ih => rw [final_cons, ih, apply_heat, hopsOf, sl_final_append]
+
+/-- The pattern part after a sequence is the pattern part before with the operations `popsOf`. -/
+theorem final_pat (cfg : Cfg) (c : Comp) (ops : List Op) :
+    (final cfg c ops).pat = DerivedReuse.final c.pat (popsOf cfg c ops) := by
+  induction ops generalizing c with
+  | nil => rfl
+  | cons op ops ih => rw [final_cons, ih, apply_pat, popsOf, dr_final_append]
+
+/-- H2: from the empty component, the heat part is a component of stateful-lifecycle reached by a
+sequence of its operations. -/
+theorem heat_reachable (cfg : Cfg) (ops : List Op) :
+    (final cfg Comp.empty ops).heat =
+      StatefulLifecycle.final cfg.P StatefulLifecycle.Comp.empty (hopsOf cfg Comp.empty ops) :=
+  final_heat cfg Comp.empty ops
+
+/-- H2: from the empty component, the pattern part is a component of derived-reuse reached by a
+sequence of its operations. -/
+theorem pat_reachable (cfg : Cfg) (ops : List Op) :
+    (final cfg Comp.empty ops).pat = DerivedReuse.final DerivedReuse.Comp.empty (popsOf cfg Comp.empty ops) :=
+  final_pat cfg Comp.empty ops
+
+/-- The invariant of stateful-lifecycle holds for the heat part after every sequence. -/
+theorem heat_inv (cfg : Cfg) (ops : List Op) : (final cfg Comp.empty ops).heat.Inv cfg.P := by
+  rw [heat_reachable]
+  exact StatefulLifecycle.final_inv (StatefulLifecycle.empty_inv cfg.P) _
+
+/-- The invariant of derived-reuse holds for the pattern part after every sequence. -/
+theorem pat_inv (cfg : Cfg) (ops : List Op) : (final cfg Comp.empty ops).pat.Inv := by
+  rw [pat_reachable]
+  exact DerivedReuse.final_inv DerivedReuse.empty_inv _
+
+/-! ## Observations of the two parts -/
+
+theorem fwdHeat_ok {P : Params} {c : Comp} {op : StatefulLifecycle.Op} {e e' : Eff} {o : Obs}
+    (h : fwdHeat P c op e = .ok (e', o)) :
+    ∃ h' o', StatefulLifecycle.transition P c.heat op = .ok (h', o') ∧ e' = e ∧ o = .heat o' := by
+  unfold fwdHeat at h
+  split at h
+  · rename_i h' o' ht; cases h; exact ⟨h', o', ht, rfl, rfl⟩
+  · cases h
+
+theorem fwdPat_ok {c : Comp} {op : DerivedReuse.Op} {e : Eff} {o : Obs}
+    (h : fwdPat c op = .ok (e, o)) :
+    ∃ p' o', DerivedReuse.transition c.pat op = .ok (p', o') ∧ e = c.eff [] [op] ∧ o = .pattern o' := by
+  unfold fwdPat at h
+  split at h
+  · rename_i p' o' ht; cases h; exact ⟨p', o', ht, rfl, rfl⟩
+  · cases h
+
+theorem heatLive_ok {c : Comp} {id : Nat} {k : StatefulLifecycle.Inst → Except Failure (Eff × Obs)}
+    {r : Eff × Obs} (h : c.heatLive id k = .ok r) :
+    ∃ i, c.heat.slots id = .live i ∧ c.lostH id = false ∧ k i = .ok r := by
+  unfold Comp.heatLive at h
+  split at h
+  · cases h
+  · cases h
+  · rename_i i hs
+    split at h
+    · cases h
+    · rename_i hl
+      exact ⟨i, hs, by simpa using hl, h⟩
+
+theorem heatAny_ok {c : Comp} {id : Nat} {k : StatefulLifecycle.Inst → Except Failure (Eff × Obs)}
+    {r : Eff × Obs} (h : c.heatAny id k = .ok r) : ∃ i, c.heat.slots id = .live i ∧ k i = .ok r := by
+  unfold Comp.heatAny at h
+  split at h
+  · cases h
+  · cases h
+  · exact ⟨_, by assumption, h⟩
+
+theorem patLive_ok {c : Comp} {id : Nat} {k : DerivedReuse.Inst → Except Failure (Eff × Obs)}
+    {r : Eff × Obs} (h : c.patLive id k = .ok r) :
+    ∃ i, c.pat.slots id = .live i ∧ c.lostP id = false ∧ k i = .ok r := by
+  unfold Comp.patLive at h
+  split at h
+  · cases h
+  · cases h
+  · rename_i i hs
+    split at h
+    · cases h
+    · rename_i hl
+      exact ⟨i, hs, by simpa using hl, h⟩
+
+theorem patAny_ok {c : Comp} {id : Nat} {k : DerivedReuse.Inst → Except Failure (Eff × Obs)}
+    {r : Eff × Obs} (h : c.patAny id k = .ok r) : ∃ i, c.pat.slots id = .live i ∧ k i = .ok r := by
+  unfold Comp.patAny at h
+  split at h
+  · cases h
+  · cases h
+  · exact ⟨_, by assumption, h⟩
+
+theorem endLost_ok {c : Comp} {id : Nat} {i : DerivedReuse.Inst} {last : DerivedReuse.Op}
+    {lp : Nat → Bool} {o o' : Obs} {e : Eff} (h : endLost c id i last lp o = .ok (e, o')) :
+    o' = o ∧ e = { c.eff [] (drain id i ++ [last]) with lostP := lp } ∧
+      ∃ r, DerivedReuse.transition (DerivedReuse.final c.pat (drain id i)) last = .ok r := by
+  unfold endLost at h
+  split at h
+  · cases h; exact ⟨rfl, rfl, _, by assumption⟩
+  · cases h
+
+@[simp] theorem phaseObs_heat (t : Nat) (ph : Phase) (o : StatefulLifecycle.Obs) :
+    phaseObs t ph = .heat o ↔ False := by
+  cases ph <;> simp [phaseObs]
+
+@[simp] theorem phaseObs_pattern (t : Nat) (ph : Phase) (o : DerivedReuse.Obs) :
+    phaseObs t ph = .pattern o ↔ False := by
+  cases ph <;> simp [phaseObs]
+
+/-- Only `queryState` observes a heat state, and it is the result of the query of
+stateful-lifecycle on the heat part. -/
+theorem state_of_queryState {cfg : Cfg} {c : Comp} {op : Op} {e : Eff} {v : Nat} {u : Cells}
+    (h : transition cfg c op = .ok (e, .heat (.state v u))) :
+    ∃ id h', op = .queryState id v ∧
+      StatefulLifecycle.transition cfg.P c.heat (.query id v) = .ok (h', .state v u) := by
+  have noState : ∀ (op' : StatefulLifecycle.Op) (e' : Eff),
+      (∀ id, op' ≠ .query id v) → fwdHeat cfg.P c op' e' = .ok (e, .heat (.state v u)) → False := by
+    intro op' e' hq hf
+    obtain ⟨h', o', ht, _, ho⟩ := fwdHeat_ok hf
+    cases ho
+    obtain ⟨id, rfl⟩ := StatefulLifecycle.state_of_query ht
+    exact hq id rfl
+  cases op with
+  | initHeat u a =>
+    simp only [transition] at h
+    split at h
+    · cases h
+    · exact (noState _ _ (fun _ => by simp) h).elim
+  | queryState id v' =>
+    obtain ⟨i, _, _, h⟩ := heatLive_ok h
+    obtain ⟨h', o', ht, _, ho⟩ := fwdHeat_ok h
+    cases ho
+    obtain ⟨_, hq⟩ := StatefulLifecycle.state_of_query ht
+    cases hq
+    exact ⟨id, h', rfl, ht⟩
+  | resetHeat id =>
+    obtain ⟨i, _, _, h⟩ := heatLive_ok h
+    split at h
+    · cases h
+    · exact (noState _ _ (fun _ => by simp) h).elim
+  | disposeHeat id =>
+    obtain ⟨i, _, h⟩ := heatAny_ok h
+    split at h
+    · cases h
+    · exact (noState _ _ (fun _ => by simp) h).elim
+  | submitStep id k m a =>
+    obtain ⟨i, _, _, h⟩ := heatLive_ok h
+    repeat' (split at h)
+    all_goals (first | (cases h; done) | simp_all)
+  | completeStep id t inj =>
+    obtain ⟨i, _, _, h⟩ := heatLive_ok h
+    repeat' (split at h)
+    all_goals (first | (cases h; done) | simp_all)
+  | commit id t =>
+    obtain ⟨i, _, _, h⟩ := heatLive_ok h
+    repeat' (split at h)
+    all_goals (first | (cases h; done) | simp_all)
+  | discardStep id t =>
+    obtain ⟨i, _, _, h⟩ := heatLive_ok h
+    repeat' (split at h)
+    all_goals (first | (cases h; done) | simp_all)
+  | reinitHeat id a =>
+    obtain ⟨i, _, h⟩ := heatAny_ok h
+    repeat' (split at h)
+    all_goals (first | (cases h; done) | simp_all)
+  | initPattern w hh vs a =>
+    simp only [transition] at h
+    repeat' (split at h)
+    all_goals (first | (cases h; done) | simp_all)
+  | set id p v' | write id x y v' | invalidate id x y | publish id t | discardValue id t
+  | resetPattern id =>
+    obtain ⟨i, _, _, h⟩ := patLive_ok h
+    obtain ⟨_, _, _, _, ho⟩ := fwdPat_ok h
+    cases ho
+  | evict id x y p =>
+    simp only [transition] at h
+    obtain ⟨_, _, _, _, ho⟩ := fwdPat_ok h
+    cases ho
+  | submitValue id x y p a =>
+    obtain ⟨i, _, _, h⟩ := patLive_ok h
+    split at h
+    · split at h <;> cases h
+    · obtain ⟨_, _, _, _, ho⟩ := fwdPat_ok h; cases ho
+  | queryValue id x y p pol a =>
+    obtain ⟨i, _, _, h⟩ := patLive_ok h
+    repeat' (split at h)
+    all_goals (first | (cases h; done) | simp_all)
+  | completeValue id t inj =>
+    obtain ⟨i, _, _, h⟩ := patLive_ok h
+    repeat' (split at h)
+    all_goals (first | (cases h; done) | simp_all)
+  | reinitPattern id a =>
+    obtain ⟨i, _, h⟩ := patAny_ok h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · obtain ⟨ho, _⟩ := endLost_ok h; cases ho
+  | disposePattern id =>
+    obtain ⟨i, _, h⟩ := patAny_ok h
+    split at h
+    · obtain ⟨ho, _⟩ := endLost_ok h; cases ho
+    · obtain ⟨_, _, _, _, ho⟩ := fwdPat_ok h; cases ho
+  | lose => simp [transition] at h
+
+/-- Result `k` of a sequence is the result of operation `k` on the component after the first `k`
+operations. -/
+theorem results_getElem? (cfg : Cfg) (c : Comp) (ops : List Op) (k : Nat) :
+    (results cfg c ops)[k]? = ops[k]?.map fun op => (apply cfg (final cfg c (ops.take k)) op).2 := by
+  induction ops generalizing c k with
+  | nil => simp [results]
+  | cons op ops ih =>
+    cases k with
+    | zero => simp [results, final]
+    | succ k => simp [results, ih, final_cons]
+
+/-- H2: every heat state observed in any sequence from the empty component answers a
+`queryState` of a live heat instance and is `HeatGrid.steps P v` of its initial cells
+(`StatefulLifecycle.query_sound` on the heat part, whose invariant `heat_inv` gives). -/
+theorem observed_state_sound (cfg : Cfg) (ops : List Op) (k v : Nat) (u : Cells)
+    (h : (results cfg Comp.empty ops)[k]? = some (.ok (.heat (.state v u)))) :
+    ∃ id i, ops[k]? = some (.queryState id v) ∧
+      (final cfg Comp.empty (ops.take k)).heat.slots id = .live i ∧ u = steps cfg.P v i.init := by
+  rw [results_getElem?] at h
+  cases hk : ops[k]? with
+  | none => simp [hk] at h
+  | some op =>
+    rw [hk] at h
+    cases ht : transition cfg (final cfg Comp.empty (ops.take k)) op with
+    | error f => simp [apply, ht] at h
+    | ok r =>
+      obtain ⟨e, o⟩ := r
+      simp [apply, ht] at h
+      subst h
+      obtain ⟨id, h', rfl, hq⟩ := state_of_queryState ht
+      obtain ⟨_, _, i, hs, _, hu⟩ := StatefulLifecycle.query_sound (heat_inv cfg (ops.take k)) hq
+      exact ⟨id, i, rfl, hs, hu⟩
+
+/-- Only `queryValue` observes a pattern value, and it is the result of the query of derived-reuse
+on the pattern part. -/
+theorem value_of_queryValue {cfg : Cfg} {c : Comp} {op : Op} {e : Eff} {v : Nat} {hit : Bool}
+    (h : transition cfg c op = .ok (e, .pattern (.value v hit))) :
+    ∃ id x y p pol a p', op = .queryValue id x y p pol a ∧
+      DerivedReuse.transition c.pat (.query id x y p) = .ok (p', .value v hit) := by
+  have noValue : ∀ (op' : DerivedReuse.Op),
+      (∀ id x y p, op' ≠ .query id x y p) → fwdPat c op' = .ok (e, .pattern (.value v hit)) → False := by
+    intro op' hq hf
+    obtain ⟨p', o', ht, _, ho⟩ := fwdPat_ok hf
+    cases ho
+    obtain ⟨id, x, y, p, rfl⟩ := DerivedReuse.value_of_query ht
+    exact hq id x y p rfl
+  have noHeat : ∀ (op' : StatefulLifecycle.Op) (e' : Eff),
+      fwdHeat cfg.P c op' e' = .ok (e, .pattern (.value v hit)) → False := by
+    intro op' e' hf
+    obtain ⟨_, _, _, _, ho⟩ := fwdHeat_ok hf
+    cases ho
+  cases op with
+  | queryValue id x y p pol a =>
+    obtain ⟨i, _, _, h⟩ := patLive_ok h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · rename_i p' o' ht
+        refine ⟨id, x, y, p, pol, a, p', rfl, ?_⟩
+        split at h <;> (cases h; exact ht)
+  | initHeat u a =>
+    simp only [transition] at h
+    split at h
+    · cases h
+    · exact (noHeat _ _ h).elim
+  | queryState id v' =>
+    obtain ⟨i, _, _, h⟩ := heatLive_ok h
+    exact (noHeat _ _ h).elim
+  | resetHeat id =>
+    obtain ⟨i, _, _, h⟩ := heatLive_ok h
+    split at h
+    · cases h
+    · exact (noHeat _ _ h).elim
+  | disposeHeat id =>
+    obtain ⟨i, _, h⟩ := heatAny_ok h
+    split at h
+    · cases h
+    · exact (noHeat _ _ h).elim
+  | submitStep id k m a | completeStep id t inj | commit id t | discardStep id t =>
+    obtain ⟨i, _, _, h⟩ := heatLive_ok h
+    repeat' (split at h)
+    all_goals (first | (cases h; done) | simp_all)
+  | reinitHeat id a =>
+    obtain ⟨i, _, h⟩ := heatAny_ok h
+    repeat' (split at h)
+    all_goals (first | (cases h; done) | simp_all)
+  | initPattern w hh vs a =>
+    simp only [transition] at h
+    split at h
+    · cases h
+    · split at h
+      · rename_i p' o' ht
+        cases h
+        obtain ⟨_, _, _, _, hq⟩ := DerivedReuse.value_of_query ht
+        cases hq
+      · cases h
+  | set id p v' => obtain ⟨i, _, _, h⟩ := patLive_ok h; exact (noValue _ (by simp) h).elim
+  | write id x y v' => obtain ⟨i, _, _, h⟩ := patLive_ok h; exact (noValue _ (by simp) h).elim
+  | invalidate id x y => obtain ⟨i, _, _, h⟩ := patLive_ok h; exact (noValue _ (by simp) h).elim
+  | publish id t => obtain ⟨i, _, _, h⟩ := patLive_ok h; exact (noValue _ (by simp) h).elim
+  | discardValue id t => obtain ⟨i, _, _, h⟩ := patLive_ok h; exact (noValue _ (by simp) h).elim
+  | resetPattern id => obtain ⟨i, _, _, h⟩ := patLive_ok h; exact (noValue _ (by simp) h).elim
+  | evict id x y p => simp only [transition] at h; exact (noValue _ (by simp) h).elim
+  | submitValue id x y p a =>
+    obtain ⟨i, _, _, h⟩ := patLive_ok h
+    split at h
+    · split at h <;> cases h
+    · exact (noValue _ (by simp) h).elim
+  | completeValue id t inj =>
+    obtain ⟨i, _, _, h⟩ := patLive_ok h
+    split at h
+    · cases h
+    · split at h <;> simp at h
+  | reinitPattern id a =>
+    obtain ⟨i, _, h⟩ := patAny_ok h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · obtain ⟨ho, _⟩ := endLost_ok h; cases ho
+  | disposePattern id =>
+    obtain ⟨i, _, h⟩ := patAny_ok h
+    split at h
+    · obtain ⟨ho, _⟩ := endLost_ok h; cases ho
+    · exact (noValue _ (by simp) h).elim
+  | lose => simp [transition] at h
+
+/-- H2: every pattern value observed in any sequence from the empty component answers a
+`queryValue` of a live pattern instance and is `DerivedReuse.ref` of its state at that point,
+whether it was a hit or a miss (`DerivedReuse.query_value` on the pattern part, whose invariant
+`pat_inv` gives). -/
+theorem observed_value_sound (cfg : Cfg) (ops : List Op) (k v : Nat) (hit : Bool)
+    (h : (results cfg Comp.empty ops)[k]? = some (.ok (.pattern (.value v hit)))) :
+    ∃ id x y p pol a i, ops[k]? = some (.queryValue id x y p pol a) ∧
+      (final cfg Comp.empty (ops.take k)).pat.slots id = .live i ∧ v = DerivedReuse.ref i x y p := by
+  rw [results_getElem?] at h
+  cases hk : ops[k]? with
+  | none => simp [hk] at h
+  | some op =>
+    rw [hk] at h
+    cases ht : transition cfg (final cfg Comp.empty (ops.take k)) op with
+    | error f => simp [apply, ht] at h
+    | ok r =>
+      obtain ⟨e, o⟩ := r
+      simp [apply, ht] at h
+      subst h
+      obtain ⟨id, x, y, p, pol, a, p', rfl, hq⟩ := value_of_queryValue ht
+      obtain ⟨i, v', hit', hs, _, ho, hv⟩ := DerivedReuse.query_value (pat_inv cfg (ops.take k)) hq
+      cases ho
+      exact ⟨id, x, y, p, pol, a, i, rfl, hs, hv⟩
+
+end FailureTransitions
