@@ -133,7 +133,7 @@ def claims : List Claim := [
   ⟨"wgsl_semantics_faithful", .assumed, "the claim of the same name in the manifests of the experiments that use the shared lowering, for example xoshiro128-output",
     "Evidentc.Wgsl.U32FnDef.eval agrees with WGSL on the emitted subset, and the printer prints the AST; the end-to-end theorems and the Lean runs of the WGSL ASTs are about the AST"⟩,
   ⟨"not_shown", .unknown, "none",
-    "not shown: execution of the WGSL artifacts on a GPU; that rustc and naga accept every artifact that compile returns; whether the request reduces the work of adding a model or a target (the counts are a proxy); requests for other families, declared failures of a model, approximate guarantees, several results or loops; a guarantee provided by an adapter other than exact equality, which OpenAdapter cannot state"⟩
+    "not shown: execution of the WGSL artifacts on a GPU; that rustc and naga accept every artifact that compile returns; whether the request reduces the work of adding a model or a target (the counts are a proxy); requests for other families, declared failures of a model, approximate guarantees, several results or loops; a guarantee provided by an adapter weaker than exact equality: OpenAdapter.offers states the relation an open adapter offers, and the open Rust and WGSL adapters offer exact (openAdapters_offer of target-capabilities), but every open adapter keeps the obligation sound, equality of results, so an adapter whose results satisfy only a weaker relation (equality up to NaN, a tolerance) is not an OpenAdapter, and the request does not consult offers"⟩
 ]
 
 -- Every claim id is used once.
