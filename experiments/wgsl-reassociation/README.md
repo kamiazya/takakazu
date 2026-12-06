@@ -17,7 +17,9 @@ The counting convention, as pre-registered (section 11, verbatim):
 > file. Where the counting is ambiguous, the reading that gives the larger count is used. The
 > Python oracle is counted separately.
 
-How the caps are read (fixed before the first `.lean` file was written):
+How the caps are read. The caps and the guide are those of section 11 of the pre-registration
+(commit 3f93a86); the reading of the root module, of `Main.lean` and of the search tool below is
+this README's:
 
 - **Caps that stop work**: H1 250, H2 300, H3 120, H4 200, H5 250 Lean lines; the package cap of
   1200 Lean lines; the oracle cap of 250 lines of Python; and any Lean process needing more than
@@ -27,8 +29,20 @@ How the caps are read (fixed before the first `.lean` file was written):
 - The root module `WgslReassociation.lean` (imports only) serves every hypothesis, so, by the
   larger-count reading, it counts toward each of H1–H5. `Main.lean` counts toward H5. The tool
   that searches for the inputs of the controls counts toward H4.
+- **Narrow reading of "a module counts toward the hypothesis it serves".** H5 (`Main.lean`)
+  uses definitions of H4's module `Controls.lean`: `fnExposedInlined` and the expressions `e1`,
+  `e2`, `e6`, `f8`. Under a broad reading, in which a hypothesis counts every module it uses
+  anything from, H5 would count `Controls.lean` too, 365 lines against its cap of 250, and H2
+  and H3 would likewise pass theirs through the modules they build on. This README uses the
+  narrow reading, because section 11 fixes where a definition goes: "in the module of the first
+  hypothesis (in the order H1–H5) that uses it", and the whole-file reading applies only "if
+  that rule is not followed". These definitions are first used by H4 (C1, C2, C6, C8), so they
+  are in H4's module, the rule is followed, and each module counts toward the hypothesis it
+  serves. This is the reading applied here; which reading the pre-registration intends is for
+  the maintainers to decide.
 
-Running log (appended after each hypothesis; counts by `wc -l`):
+Running log (each row appended after that hypothesis had been written and compiled, not while it
+was being written; counts by `wc -l`):
 
 | After | UTC | H1 | H2 | H3 | H4 | H5 | Package | Oracle |
 |---|---|---|---|---|---|---|---|---|
@@ -39,11 +53,12 @@ Running log (appended after each hypothesis; counts by `wc -l`):
 
 **H4 passed its cap.** `Controls.lean` was written as one file and counted only after it
 compiled, not while it was written, so the cap of 200 was crossed without stopping: 256 lines
-(`Controls.lean` 192, the search tool `Search.lean` 63, the root module 1). The helpers,
-`fnExposedInlined` and C1–C5 are at lines 1–126 of `Controls.lean`, and C6, C7 and C8 follow;
-this does not make H4 hold. By the stopping rule, **H4 is recorded `unknown`**, as written, and not weakened;
-what is proven of it is reported below (the theorems `c1`–`c8` exist and are checked by the
-kernel). The cap is not raised. No other hypothesis depends on H4.
+(`Controls.lean` 192, the search tool `Search.lean` 63, the root module 1); 260 at this
+revision, the root module having grown to 5 lines when H5 was added. By the stopping rule,
+**H4 is recorded `unknown`**, as written, and not weakened; what is proven of it is reported
+below (the theorems `c1`–`c8` exist and are checked by the kernel). The cap is not raised. No
+other hypothesis depends on whether H4 holds: H5 uses definitions of H4's module
+(`fnExposedInlined`, `e1`, `e2`, `e6`, `f8`), but none of the theorems `c1`–`c8`.
 
 | After | UTC | H1 | H2 | H3 | H4 | H5 | Package | Oracle |
 |---|---|---|---|---|---|---|---|---|
@@ -62,7 +77,7 @@ cap. No Lean process exceeded 4 GiB: every one ran under `ulimit -v` of 4 GiB an
 | H1 the tree is admitted | proven: `admits_of_evalF32`, `fnAdmits_of_evalF32` |
 | H2 unexposed means one value | proven, under the premise `Comm ops`: `admits_iff_evalF32`, `fnAdmits_iff_evalF32`. Only the direction "not exposed ⇒ one value"; the converse is not a theorem (C7) |
 | H3 `rne` is commutative | proven on all bit patterns: `rne_comm`; so H2 holds for `rne` without the premise: `rne_admits_iff`, `rne_fnAdmits_iff` |
-| H4 controls | **unknown** by the stopping rule (cap of 200 lines passed, 260). The theorems `c1`–`c8` are proven, kernel-decided (`decide +kernel`, `rfl`) |
+| H4 controls | **unknown** by the stopping rule (cap of 200 lines passed: 256 when found, 260 at this revision). The theorems `c1`–`c8` are proven, kernel-decided (`decide +kernel`, `rfl`) |
 | H5 application | tested: the generator and the oracle agree on 12 of 12 functions, in both readings; the oracle's controls behave as expected |
 
 Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext`, `Quot.sound`, and for
@@ -150,13 +165,27 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
   unit of modules also starts from the Lake requirements of its experiment's package
   (`docs/placement-policy.md`). So the one unit is **proposed for** `test-infrastructure`, as a
   check applied to the output of other experiments. Moving the semantics into a package of its
-  own, which could be proposed for `evidentc-core`, is left to later work.
+  own, which could be proposed for `evidentc-core`, is left to later work. **The proposal does
+  not rest on H4**: for the criterion `test.negative-controls` of `test-infrastructure`, its only
+  basis is the oracle's controls of H5 (tested: the oracle gives the expected verdicts on C1, C2,
+  C4, C6 and C8, and the mutated oracle disagrees on C4). The theorems `c1`–`c8` are not used as
+  evidence, since H4 is recorded unknown.
 - **Peak resident set size** is measured by `getrusage(RUSAGE_CHILDREN).ru_maxrss`
-  (`measure.py`), not GNU time, which the machine did not have (approved by the reviewer).
+  (`measure.py`), not GNU time, which the machine did not have.
 - **heat-grid, scalar-params and storage-lowering are not required** by the package: they print
-  no `Wgsl.F32FnDef` (approved). fixed-point's `firF32Wgsl` is not examined: fixed-point is not in
-  the pre-registered list (approved); fixed-point is built only because dimensioned-quantities
-  requires it.
+  no `Wgsl.F32FnDef`. fixed-point's `firF32Wgsl` is not examined: fixed-point is not in the
+  pre-registered list; fixed-point is built only because dimensioned-quantities requires it.
+- **C3 shows one value for `a * 2.0` only.** Section 5 asks that `a * b` and `a * 2.0` each have
+  exactly one admitted value under `rne`; the theorem `c3` states that both are not exposed, but
+  the one-value statement only for `a * 2.0`. The statement for `a * b` was not written.
+- **The revision in `records/build.json` is `null`.** Section 12 asks for the revision of the
+  repository. The record was made by a local run in which neither `REVISION` nor `GITHUB_SHA`
+  was set, and `measure.py` records `null` with that reason rather than guessing one.
+- **`check.sh` writes `out/build.json`, not `records/build.json`.** Section 12 says that
+  `check.sh` writes `records/build.json`. Writing it on every run replaced the committed record
+  of the run from a state with no build output by the timings of a warm run, and changed the
+  working tree; so `check.sh` writes its measurements to `out/build.json`, and the committed
+  record is that of one run from a state with no build output.
 - **The chains of the inlined reading are reported as a set** (`chains_inlined_distinct`), not as
   a list with repetitions: inlining copies each `let` into every use, and the list grows
   exponentially (the first attempt, which printed the full list, ran out of memory after
@@ -174,8 +203,9 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
 
 ## Not checked
 
-- That WGSL allows exactly the values `Admits` gives (assumed, `wgsl_reassociation_scope`), and
-  any GPU run: the lavapipe observation of issue #443 ("WGSL lowering theorems evaluate the tree
+- That WGSL allows every value `Admits` gives: this is assumed (`wgsl_reassociation_scope`, one
+  direction only; WGSL also allows values `Admits` does not give, such as fused ones). Also not
+  checked: any GPU run; the lavapipe observation of issue #443 ("WGSL lowering theorems evaluate the tree
   as written, but a WGSL implementation may reassociate") is cited, not repeated.
 - A bound on `|admitted − tree|` (`reassociation_bound`, unknown, not attempted).
 - The functions listed under "Not examined", and `exp_f32` against the text exp-f32 prints.

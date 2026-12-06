@@ -112,6 +112,9 @@ cat out/oracle.log
 cmp out/exposure.json records/exposure.json
 
 step "tested claims: the manifest states what the checks observed"
+(ulimit -v "$mem_kib" && lake env lean --version) > out/lean-version.txt
+python3 -I "$tc" grab "$rec" lean.version out/lean-version.txt '^Lean \(version ([0-9.]+),'
+python3 -I "$tc" grab "$rec" lean.host out/lean-version.txt '^Lean \(version [0-9.]+, ([^,]+),'
 python3 -I "$tc" grab "$rec" exposure.functions out/oracle.log '^functions ([0-9]+) agree'
 python3 -I "$tc" grab "$rec" exposure.agree out/oracle.log '^functions [0-9]+ agree ([0-9]+) '
 python3 -I "$tc" grab "$rec" exposure.exposed out/oracle.log ' exposed ([0-9]+) exposed_inlined'
