@@ -6,7 +6,7 @@
 #
 # Requires Rust 1.97.1 or later, python3, network access to crates.io (cargo runs with --locked
 # against the committed Cargo.lock), the Vulkan loader and lavapipe (on Debian and Ubuntu:
-# apt-get install mesa-vulkan-drivers libvulkan1), and lake (elan) for the last step. LVP_ICD
+# apt-get install mesa-vulkan-drivers libvulkan1), and lake (elan) for the last two steps. LVP_ICD
 # overrides the path of the lavapipe ICD file.
 #
 # Steps: build; run every entry in shaders/ on both input sets and require every output
@@ -23,11 +23,19 @@
 # one integer constant replaced, or the first two arguments of a select swapped; the list is in
 # mutants.py) must fail the GPU test of its model, and no test of another
 # model, unless mutants.py lists it as equivalent. Then the record of the run (record.sh):
-# out/lavapipe-record.json must equal records/lavapipe.json, the date apart. Last,
-# run-storage.sh (the two forms of the wave step of experiments/storage-lowering, generated
-# with lake; it fails on a mismatch, on a kernel without the bounds check that agrees with the
-# CPU, on a changed coefficient that is not caught, and on a record that differs from
-# records/storage.json), with its default counts whatever RANDOM_COUNT is.
+# out/lavapipe-record.json must equal records/lavapipe.json, the date apart. Then the u32 heat
+# step of experiments/scalar-params, whose weights and shift p, q and s are u32 function
+# parameters: lake exe generate writes its Rust, WGSL, vectors and mutated lowerings to out/u32 of
+# that experiment (so this script also needs elan and the Lean toolchain), the binary
+# scalar_params_u32 (cargo feature scalar-params-u32) runs the WGSL with p, q and s in a uniform
+# binding against the Rust on the CPU and must match on every word, the mutated lowerings swap and
+# as_element must each make it exit with 1 with mismatched words in every set, and
+# out/scalar-params-u32-record.json, which is printed, must equal records/scalar-params-u32.json,
+# the date apart. Last, run-storage.sh (the two forms of the wave step of
+# experiments/storage-lowering, generated with lake; it fails on a mismatch, on a kernel without
+# the bounds check that agrees with the CPU, on a changed coefficient that is not caught, and on
+# a record that differs from records/storage.json), with its default counts whatever
+# RANDOM_COUNT is.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./record.sh
@@ -161,6 +169,52 @@ python3 "$tc" grab-all "$r" gpu-test. out/crate-gpu-test.txt \
 python3 "$tc" grab-all "$r" mutants-wesl. out/mutants-wesl.txt \
   '^  (?P<key>(?!total )[a-z0-9_]+) (?P<mutants>[0-9]+) (?P<detected>[0-9]+) (?P<equivalent>[0-9]+)$'
 check_record lavapipe "$r"
+
+# The u32 heat step of experiments/scalar-params, with its parameters in a uniform binding.
+echo "== scalar-params u32: generate"
+sp=../scalar-params
+(
+  cd "$sp"
+  mkdir -p out/u32/mutants/swap out/u32/mutants/as_element
+  lake exe generate u32-rust > out/u32/scalar_params_u32.rs
+  lake exe generate u32-wesl > out/u32/scalar_params_u32.wesl
+  lake exe generate u32-vectors > out/u32/vectors.txt
+  for m in swap as_element; do
+    lake exe generate u32-mutant wesl "$m" > "out/u32/mutants/$m/scalar_params_u32.wesl"
+  done
+)
+cargo build --release --locked --features scalar-params-u32 --bin scalar_params_u32
+ubin=target/release/scalar_params_u32
+
+echo "== scalar-params u32: GPU against CPU"
+"$ubin" "$sp/out/u32/scalar_params_u32.wesl" "$sp/out/u32/vectors.txt" | tee out/scalar-params-u32.txt
+
+for m in swap as_element; do
+  echo "== scalar-params u32: negative control, the mutated lowering $m"
+  set +e
+  "$ubin" "$sp/out/u32/mutants/$m/scalar_params_u32.wesl" "$sp/out/u32/vectors.txt" 1024 > "out/scalar-params-u32-$m.txt"
+  code=$?
+  set -e
+  grep -E '^heat_advance ' "out/scalar-params-u32-$m.txt"
+  if [ "$code" != 1 ] || grep -qE '^heat_advance .* 0 mismatched words' "out/scalar-params-u32-$m.txt"; then
+    echo "negative control $m: exit code $code, expected 1 with mismatched words in every set" >&2
+    exit 1
+  fi
+  echo "negative control: the mutant $m was found in every set"
+done
+
+echo "== scalar-params u32: record"
+r=out/scalar-params-u32-record.json
+record_platform "$r" out/scalar-params-u32.txt
+python3 "$tc" grab-all "$r" scalar-params-u32. out/scalar-params-u32.txt \
+  '^heat_advance (?P<key>[a-z0-9_]+): (?P<states>[0-9]+) states, (?P<mismatched>[0-9]+) mismatched words'
+for m in swap as_element; do
+  python3 "$tc" grab-all "$r" "mutant.$m." "out/scalar-params-u32-$m.txt" \
+    '^heat_advance (?P<key>[a-z0-9_]+): [0-9]+ states, (?P<mismatched>[0-9]+) mismatched words'
+done
+# Printed, so that the record of a run in CI can be copied from its log (see README.md).
+cat "$r"
+check_record scalar-params-u32 "$r"
 
 echo "== storage-lowering: the per-cell kernel and the loop form (run-storage.sh)"
 bash ./run-storage.sh
