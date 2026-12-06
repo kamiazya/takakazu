@@ -998,6 +998,12 @@ fn diff(args: &[String]) {
             println!("mutant {name}: not detected");
             exit(1);
         }
+        // Section 4 of PREREGISTRATION-gpu.md allows detection by the signal alone for
+        // submission-as-completion only; every other variant must change the trace.
+        if mismatched_seqs == 0 && name != "submission-as-completion" {
+            println!("mutant {name}: detected by the signal alone, which only submission-as-completion may be");
+            exit(1);
+        }
     }
 }
 
@@ -1083,6 +1089,9 @@ fn measure(args: &[String]) {
                     };
                     if got != want && mismatched == 0 {
                         fail(format!("unexpected answer of the final query: {got}"));
+                    }
+                    if f.unsignalled != 0 {
+                        fail(format!("{} completions without a signal in a measured run", f.unsignalled));
                     }
                     let run = f.real.counts();
                     let per_loop = looped.minus(before);

@@ -136,8 +136,12 @@ cannot show a missing wait. That count varies between runs (wgpu also runs work-
 during later submissions), so the record keeps what detected each variant and puts the count under
 the keys `measured.`, which are not compared. Criterion 5 of PREREGISTRATION-gpu.md put only the
 times under those keys; this count was added to them after the second run gave another number,
-and is the one deviation from it. The 0 completions without a signal of the resident and the
-fresh host are compared.
+and is a deviation from it. The 0 completions without a signal of the resident and the fresh host
+are compared, and a measured run fails on any. A second deviation: section 2 says that every
+submission belongs to exactly one ticket, query or reset, but `reset` writes the committed buffer
+with `Queue::write_buffer`, which makes no submission of its own (wgpu runs the write before the
+next submission on the queue). `PREREGISTRATION-gpu.md` was committed one second before the
+implementation, so the history of the branch does not show that it was written first.
 
 The measured device work per step is fixed (fresh: 3 buffers, 1 upload, 1 readback, 1 dispatch,
 1 submission; resident and in place: 1 dispatch and 1 submission, no allocation or transfer) for
