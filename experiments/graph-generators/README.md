@@ -50,7 +50,7 @@ which only spreads the choices: no theorem depends on it and no distribution is 
 | `genDag` (a rank below `n` per vertex, edges from lower to higher rank) | acyclic required, self-loops free or forbidden | `genDag_sound` | complete: `genDag_complete` |
 | `genDisconnected` (parts `[0, k)` and `[k, n)`) | weakly connected forbidden | `genDisconnected_sound` | refuted: `genDisconnected_incomplete` (the single edge `(0, 2)` on three vertices is never produced) |
 | `filterAt base` (the first of several tries that satisfies the family) | every family | `filterAt_sound` | as complete as its base: `filterAt_complete`, `filterAny_complete` |
-| `enumerate` (every edge list within small bounds) | every family | `mem_enumerate`: lists a graph if and only if it satisfies the family | the same theorem |
+| `enumerate` (every edge list within the family's bounds; running it is practical for small bounds only) | every family | `mem_enumerate`: lists a graph if and only if it satisfies the family | the same theorem |
 
 Each constructive generator returns nothing for a family outside its row. Completeness is about
 the labelled edge list in its order. The completeness of `genDag` uses a ranking by the longest
@@ -62,10 +62,13 @@ connectivity free (`generate_complete`).
 
 A class (`GraphGenerators/Coverage.lean`) is a size bucket of `n` (`1`, `2–4`, `5–16`, `≥ 17`) and
 the five properties: 128 classes. `classOf_feasible` proves that every well-formed graph falls in
-one of the 57 classes that `feasible` keeps (`feasibleClasses_length`). An acyclic graph has no
+one of the 57 classes that `feasible` keeps (`feasibleClasses_length`), so at most 57 classes are
+inhabited; that each of the 57 is inhabited is witnessed, not proven. An acyclic graph has no
 self-loop. A weakly connected graph with two vertices or more has no isolated source. A graph with
 one vertex is weakly connected, and has either no edge or a self-loop. Each of the 57 has a
-generated graph in the vectors (tested). Malformed graphs are never classified.
+generated graph in the vectors (tested: `class_witnesses`). The prediction of
+PREREGISTRATION.md section 5, at least 50 of the 57 classes generated at least once, held: all 57
+are. Malformed graphs are never classified.
 
 ### Coverage of the test graphs of certifying-bfs
 

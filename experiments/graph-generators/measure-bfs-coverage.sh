@@ -3,7 +3,7 @@
 # hand and not in CI (that experiment is on an unmerged branch, and this experiment does not
 # depend on it to build or check).
 #
-# Steps: check out REV (default origin/certifying-bfs) in a temporary git worktree under
+# Steps: check out REV (default: the commit recorded in records/certifying-bfs.json) in a temporary git worktree under
 # $TMPDIR, build that experiment's generator there and print its vectors, convert its graphs
 # (adapt_bfs_vectors.py), classify them with this experiment's classifier (`lake exe generate
 # classify`), write the record (coverage_record.py) and compare it with the committed
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 update=0
-rev=origin/certifying-bfs
+rev=
 for arg in "$@"; do
   case "$arg" in
     --update) update=1 ;;
@@ -24,6 +24,9 @@ for arg in "$@"; do
 done
 
 cd "$(dirname "$0")"
+if [ -z "$rev" ]; then
+  rev=$(python3 -c 'import json; print(json.load(open("records/certifying-bfs.json"))["commit"])')
+fi
 if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
