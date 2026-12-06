@@ -1,0 +1,4 @@
+{
+  "lake-dependencies": ["failure-execution", "failure-outcomes"],
+  "tools": []
+}

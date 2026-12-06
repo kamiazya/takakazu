@@ -870,6 +870,14 @@
    "scope": "f32 and u32 scalar parameters of an f32 indexed program read by the per-cell WGSL compute entry point from one uniform binding, a struct with one member per parameter, with the theorem that the invocations in any order, with the values bound once, leave the arrays of the program with those values; without the wave and gather applications, Lean v4.19.0"
   },
   {
+   "unit": "failure-execution-kernels/package",
+   "experiment": "failure-execution-kernels",
+   "destinations": [
+    "retain"
+   ],
+   "scope": "kernels of the failure-execution language certified end to end against the phase-1 declarations of failure-outcomes, the falsification controls that separate safety, termination and correctness, and the relation of its expressions to the u32 IR and the Rust and WGSL ASTs, Lean v4.19.0"
+  },
+  {
    "unit": "end-to-end-request/package",
    "experiment": "end-to-end-request",
    "destinations": [
