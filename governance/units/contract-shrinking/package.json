@@ -1,0 +1,8 @@
+{
+ "unit": "contract-shrinking/package",
+ "experiment": "contract-shrinking",
+ "destinations": [
+  "test-infrastructure"
+ ],
+ "scope": "a shrinker of counterexamples that accepts a candidate only when it satisfies the precondition of the contract and still fails: preservation, local minimality, a measure that bounds the search, runs that disagree, and a mutant of the kernel of bounded-u32 as the failing subject with a Rust harness, Lean v4.19.0"
+}

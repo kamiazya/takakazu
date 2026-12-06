@@ -1,0 +1,11 @@
+{
+ "unit": "wave-grid/package",
+ "experiment": "wave-grid",
+ "manifests": [
+  "out/default/manifest.json"
+ ],
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "one explicit step of the damped 2-D wave equation on f32 cells, as Rust and WESL, Lean v4.19.0"
+}

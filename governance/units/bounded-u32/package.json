@@ -1,0 +1,8 @@
+{
+ "unit": "bounded-u32/package",
+ "experiment": "bounded-u32",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "one try of a uniform integer below a bound, as Rust and WESL, Lean v4.19.0"
+}

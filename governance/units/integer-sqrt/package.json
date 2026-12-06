@@ -1,0 +1,8 @@
+{
+ "unit": "integer-sqrt/package",
+ "experiment": "integer-sqrt",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "integer square root on u32 by a fixed digit recurrence and a windowed-variance gain kernel built on it, with generated Rust and WESL kernels, Lean v4.19.0"
+}

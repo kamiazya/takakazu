@@ -1,0 +1,8 @@
+{
+ "unit": "log-domain/package",
+ "experiment": "log-domain",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "a logarithmic number system (zero or a sign and a fixed-point base-2 logarithm with 6 fractional bits): exact product and quotient, table-driven sum and difference within half a step with integer certificates of the tables, reported overflow, underflow and division by zero, the error of products and sums of lists, and generated Rust and WESL for the product and the quotient, Lean v4.19.0"
+}

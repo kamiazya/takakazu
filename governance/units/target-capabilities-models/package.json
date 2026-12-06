@@ -1,0 +1,8 @@
+{
+ "unit": "target-capabilities-models/package",
+ "experiment": "target-capabilities-models",
+ "destinations": [
+  "retain"
+ ],
+ "scope": "Demonstration that the Rust and WGSL adapters of target-capabilities emit, for the u32 programs of xoshiro128-output and tile-pattern, the ASTs and text of the existing checked lowerings, and that a WGSL backend without rotation rejects the first and accepts the second, Lean v4.19.0"
+}

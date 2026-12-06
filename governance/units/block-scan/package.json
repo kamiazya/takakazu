@@ -1,0 +1,8 @@
+{
+ "unit": "block-scan/package",
+ "experiment": "block-scan",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "one step of a block-wise scanner of quoted, separated text, as Rust and WESL, Lean v4.19.0"
+}

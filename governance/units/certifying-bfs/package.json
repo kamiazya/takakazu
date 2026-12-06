@@ -1,0 +1,11 @@
+{
+ "unit": "certifying-bfs/package",
+ "experiment": "certifying-bfs",
+ "manifests": [
+  "out/manifest.json"
+ ],
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "a checker of breadth-first-search certificates (distance labels, parents and a SHA-256 binding digest) for single-source reachability and unweighted shortest paths in finite directed graphs, proven sound against walks defined independently of it, with unproven Lean and Rust searches that produce certificates and a hand-written Rust checker tested against the Lean checker on vectors; no generated code, Lean v4.19.0"
+}

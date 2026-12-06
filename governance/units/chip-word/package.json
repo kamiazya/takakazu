@@ -1,0 +1,8 @@
+{
+ "unit": "chip-word/package",
+ "experiment": "chip-word",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the xorshift32 chip word and the state after 32 steps, as Rust and WESL, Lean v4.19.0"
+}

@@ -1,0 +1,8 @@
+{
+ "unit": "vector-length/package",
+ "experiment": "vector-length",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the length of a 2-D f32 vector as a program of the shared IR, lowered to Rust and WGSL, Lean v4.19.0"
+}

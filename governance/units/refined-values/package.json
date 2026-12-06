@@ -1,0 +1,8 @@
+{
+ "unit": "refined-values/package",
+ "experiment": "refined-values",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "values with evidence over u32 words (non-zero, below a bound) and binary32 values (finite, positive): introduction, propagation and conversion rules, real against rounded positivity, a model of programs with run-time checks and their erasure, and an index kernel with generated Rust and WESL with every check, with the boundary checks only and with none, Lean v4.19.0"
+}

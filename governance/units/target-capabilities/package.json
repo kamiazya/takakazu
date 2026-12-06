@@ -1,0 +1,8 @@
+{
+ "unit": "target-capabilities/package",
+ "experiment": "target-capabilities",
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "Per-target legality predicates with reason codes split out of the u32 Program check of the shared IR, a typed capability interface with explicit diagnostics, and Rust and WGSL adapters whose lowering theorems need only the IR validity and their own target's legality, Lean v4.19.0"
+}

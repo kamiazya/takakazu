@@ -1,0 +1,12 @@
+{
+ "unit": "heat-grid/package",
+ "experiment": "heat-grid",
+ "manifests": [
+  "out/held/manifest.json",
+  "out/reflecting/manifest.json"
+ ],
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "one explicit step of the 1-D heat equation in fixed point, as Rust and WESL, Lean v4.19.0"
+}
