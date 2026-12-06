@@ -1144,6 +1144,14 @@
     "model-kernel"
    ],
    "scope": "reachability and bounded least-weight walks in finite directed graphs as matrix powers over the Boolean semiring and min-plus over the natural numbers with an explicit infinity, with the semiring laws, the identities against walks defined without matrices (reusing the walks of certifying-bfs), entry-list and CSR products proven equal to the dense product, Jacobi Bellman-Ford rounds and accepted BFS certificates related to the same semantics, u32 saturating min-plus proven equal to the exact one only below a stated bound, stabilization at n - 1 edges and closed-form operation counts; hand-written Rust tested on vectors; no generated code, Lean v4.19.0"
+  },
+  {
+   "unit": "lifecycle-compose/package",
+   "experiment": "lifecycle-compose",
+   "destinations": [
+    "retain"
+   ],
+   "scope": "a generic lifecycle contract stated once (transition table with invariant, refinement over histories, identity, points of a step and reuse facets), its independent product and forwarding layer, with experiments/stateful-lifecycle, experiments/derived-reuse and the composite of experiments/failure-transitions as instances through Lake path dependencies and no change to them, and negative controls refuted in the kernel; the contract is a candidate for evidentc-core, to be assessed separately under docs/placement-policy.md; Lean only, no host, Lean v4.19.0"
   }
  ]
 }
