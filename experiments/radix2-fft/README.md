@@ -94,7 +94,10 @@ Decided by the kernel (`Radix2Fft.Controls`, `decide +kernel`), on `δ₁ = (0, 
 | enough padding | five ones and three zeros in both, through `fft` and `ifft` of length 8: `(2, 2, 3, 4, 5, 4, 3, 2)`, linear `(1, 2, 3, 4, 5, 4, 3, 2)` (`padding_short_fft`) |
 | `m ≤ 2^16` for `fft8` | `372528824` turns half modulo `998244353`, and `kernel?` returns nothing (`rejected_large_modulus`) |
 
-Counted on the vectors by the oracle (claim `control_counts`): with `41224`, 38 of the 41
+Counted on the vectors by the oracle (claim `control_counts`), which recomputes the two
+transform controls itself (a plain recursive radix-2 transform; the butterfly network without
+the bit-reversal permutation, checked against the direct transform with the permutation) and
+fails unless each control line equals its recomputation: with `41224`, 38 of the 41
 length-8 inputs differ from the direct transform; without bit reversal, 348 of 443 inputs of the
 lengths 4 to 64 differ; with insufficient padding, 280 of 280 short pairs differ from the linear
 convolution, as `lconv_lt_cconv_of_short` predicts.
@@ -113,7 +116,8 @@ parameters checked by `Admissible` before use: 530 transforms (`fft` must equal 
 `fftIter`), 530 inverses, 280 convolutions of residues, 280 padded pairs, 280 short pairs, 280
 correlations, 221 values of the program `fft8`, and the 484 control lines. `check_vectors.py`
 recomputes every result with Python integers (`pow`, plain double loops), checks the parameters
-of each line itself, and counts the controls.
+of each line itself (for the padded and short pairs, also the bound `max(a) * max(b) * n < m`),
+and counts the controls.
 
 ## Cost
 
@@ -154,6 +158,16 @@ tested ones are verified against what check.sh observed (`tested-claims.txt`).
   against an existing formal definition (`definitions_home_made`).
 - Any speed, and any GPU run of the emitted WGSL.
 - The assumptions on rustc, WGSL and the printers. No cryptographic property.
+
+## Stopping rule
+
+Lines counted with `wc -l` on whole modules (comments, docstrings, definitions and blank lines
+included, so an upper bound on the proofs). The proofs of H1 to H7 (`Radix2Fft/Fft.lean`,
+`Correlation.lean`, `Padding.lean` and `Cost.lean`) take 564 lines, against the 700 expected and
+the stop at 1400 of the pre-registration. The proof of `fft8` (H8, `Radix2Fft/Kernel.lean`)
+takes 213 lines, against its budget of 400. Not counted: `Controls.lean` (75 lines, the
+negative controls), `Iter.lean` (47 lines, the iterative network, not proven) and `Main.lean`
+(the generator). Every Lean process of check.sh runs under 4 GiB of virtual memory.
 
 ## Deviations from the pre-registration
 
