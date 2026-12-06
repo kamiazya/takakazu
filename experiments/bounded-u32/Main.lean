@@ -119,7 +119,7 @@ def claims : List Claim := [
 ]
 
 /-- The target and the layer of the claims of this manifest that `Report.place` does not
-place: none, every claim id here is one that several manifests share. -/
+place: none, every claim id here is in the shared table. -/
 def places : String → Option (Report.Target × Report.Layer) := fun _ => none
 
 #guard Report.allPlaced places claims
