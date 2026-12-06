@@ -10,7 +10,7 @@ license = "LicenseRef-AGPL-3.0-only-with-takakazu-output-exception"
 publish = false
 
 [dependencies]
-evident-kernels = { path = "../../crates/evident-kernels", features = ["random", "checksum"] }
+evident-kernels = { path = "../../crates/evident-kernels", features = ["random", "checksum", "image"] }
 wesl = "=0.6.0"
 # The Vulkan backend only, with the WGSL front end.
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }

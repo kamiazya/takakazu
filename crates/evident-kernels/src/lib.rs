@@ -3,8 +3,9 @@
 //!
 //! Rust: one module per model, each domain behind the Cargo feature of the same name:
 //! `random::xorshift32`, `random::chip_word`, `random::xoshiro128_output`,
-//! `random::xoshiro128_state` and `random::bounded_u32` (feature `random`), and
-//! `checksum::crc16_ccitt_false` (feature `checksum`).
+//! `random::xoshiro128_state` and `random::bounded_u32` (feature `random`),
+//! `image::tile_pattern` (feature `image`), and `checksum::crc16_ccitt_false` (feature
+//! `checksum`).
 //!
 //! WESL: the same models as the WESL package `evident_kernels`, one module per model
 //! (`src/shaders/<domain>/<model>.wesl`), whatever the features. Add [`shaders::PACKAGE`]
@@ -38,6 +39,9 @@
 #[cfg(feature = "random")]
 pub mod random;
 
+#[cfg(feature = "image")]
+pub mod image;
+
 #[cfg(feature = "checksum")]
 pub mod checksum;
 
@@ -69,6 +73,10 @@ mod random_xoshiro128_state_tests;
 #[cfg(test)]
 #[path = "random/bounded_u32/tests.rs"]
 mod random_bounded_u32_tests;
+
+#[cfg(test)]
+#[path = "image/tile_pattern/tests.rs"]
+mod image_tile_pattern_tests;
 
 #[cfg(test)]
 #[path = "checksum/crc16_ccitt_false/tests.rs"]

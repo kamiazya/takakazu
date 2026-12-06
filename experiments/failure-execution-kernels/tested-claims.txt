@@ -1,0 +1,6 @@
+# The tested claims of `lake exe report manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+axiom_reports	(Lean {lean})
+axiom_reports	{axiom_reports} reports accepted
+axiom_reports	as Lean {lean} reports them
