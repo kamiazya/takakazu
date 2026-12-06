@@ -40,8 +40,9 @@ a list); on a valid CSR it reads every position once.
 at 2026-12-06T12:10:36Z. At 12:11 UTC, checked through the GitHub API, the pull request that adds
 `experiments/semiring-graph` (#450) was open and not merged. The first `.lean` file of this
 experiment (`GraphRepresentations.lean`, then a stub importing the two dependencies) was created
-at 2026-12-06T12:16:18Z (file-system birth time). So rule B applies and is kept even if that pull
-request merges later: this experiment neither requires nor copies semiring-graph; its CSR, builder
+at 2026-12-06T12:16:18Z (file-system birth time, not verifiable from the repository). So rule B
+applies. #450 was merged as `03c0682` at 2026-12-06T12:46:23Z, after the implementation had
+started; as the pre-registration requires, rule B is kept: this experiment neither requires nor copies semiring-graph; its CSR, builder
 and dense matrix are defined independently, and their relation to semiring-graph's `Csr`,
 `buildCsr` and `toDense` is unknown, left for a later pull request. The package requires
 `certifying-bfs` (`Graph`, `Path`, `Reachable`) and `graph-generators` (`genAny`, `drawEdges`,
