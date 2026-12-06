@@ -1,0 +1,3 @@
+# The GPU host pins its dependencies (those of experiments/gpu-conformance), so that run-gpu.sh
+# can run cargo with --offline --locked.
+!/gpu/Cargo.lock

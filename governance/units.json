@@ -1073,6 +1073,22 @@
    "scope": "a cache of derived values (the per-pixel tile pattern of experiments/tile-pattern, per profile exact or preview) attached to a stateful component of the shape of experiments/stateful-lifecycle, with validity over the dependencies of a value, their stamps from one counter of the component, the profile and the instance: observational transparency, safe eviction separate from semantic state, stale entries never served and publication only from completed computations, proven for every sequence of operations, and a differential test of a Rust host on the CPU with ten variants; no GPU buffer, Lean v4.19.0"
   },
   {
+   "unit": "radix2-fft/package",
+   "experiment": "radix2-fft",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the radix-2 decimation-in-time transform over residues modulo m, proven equal to the direct transform of experiments/ntt-convolution for every length 2^s, with the inverse, the convolution and correlation theorems carried over, cropping and the necessity of padding for linear convolution, the number of butterflies, an iterative network with bit reversal tested only, and a generated 8-point Rust and WESL kernel modulo 65521; no floating point, Lean v4.19.0"
+  },
+  {
+   "unit": "assumed-ops/package",
+   "experiment": "assumed-ops",
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "assumed operations of the f32 IR (exp, with per-target stated bounds), their relational semantics and lowerings relative to the assumption, Lean v4.19.0; gap: only the core modules (AssumedOps.Contract, .Target, .Lower, .Channel, .Claims) need no mathlib, while the bound layer (AssumedOps.Bound: the predicates against Real.exp and the channel bound) needs mathlib through experiments/binary32-real, which evidentc-core does not depend on, so it cannot move there as it is"
+  },
+  {
    "unit": "failure-transitions/package",
    "experiment": "failure-transitions",
    "manifests": [
