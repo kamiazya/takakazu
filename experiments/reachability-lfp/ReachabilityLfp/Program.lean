@@ -286,13 +286,13 @@ theorem encodeRows_bit (g : Graph) (hn : g.n ≤ 32) (u v : Nat) :
     rw [List.getElem?_eq_none (by simp; omega)]
     simp; omega
 
-/-- On a graph of at most 32 vertices, the encoded words reach exactly the vertices of `g`. -/
-theorem reachable_encode (g : Graph) (S : VSet) (hn : g.n ≤ 32) (v : Nat) :
-    Reachable (wordGraph fun u => (encodeRows g).getD u 0) (wordSet (encodeSrc g S)) v ↔
-      Reachable g S v := by
+/-- On a graph of at most 32 vertices, the walks of the encoded words are exactly the walks of
+`g`, with the same lengths. -/
+theorem path_encode (g : Graph) (S : VSet) (hn : g.n ≤ 32) (v d : Nat) :
+    Path (wordGraph fun u => (encodeRows g).getD u 0) (wordSet (encodeSrc g S)) v d ↔
+      Path g S v d := by
   constructor
-  · rintro ⟨d, hp⟩
-    refine ⟨d, ?_⟩
+  · intro hp
     induction hp with
     | nil _ hS =>
       simp only [wordSet, encodeSrc] at hS
@@ -304,8 +304,7 @@ theorem reachable_encode (g : Graph) (S : VSet) (hn : g.n ≤ 32) (v : Nat) :
       rw [encodeRows_bit g hn] at hE
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hE
       exact .step ih hE.2 hE.1.2
-  · rintro ⟨d, hp⟩
-    refine ⟨d, ?_⟩
+  · intro hp
     induction hp with
     | @nil w hv hS =>
       have hw : w < 32 := by omega
@@ -319,16 +318,38 @@ theorem reachable_encode (g : Graph) (S : VSet) (hn : g.n ≤ 32) (v : Nat) :
       rw [encodeRows_bit g hn]
       simp [hp.lt, hv, hE]
 
+/-- On a graph of at most 32 vertices, every iterate of the encoded words is the iterate of `g`. -/
+theorem iter_encode (g : Graph) (S : VSet) (hn : g.n ≤ 32) (k v : Nat) :
+    iter (wordGraph fun u => (encodeRows g).getD u 0) (wordSet (encodeSrc g S)) k v =
+      iter g S k v := by
+  apply Bool.eq_iff_iff.2
+  rw [iter_iff, iter_iff]
+  exact ⟨fun ⟨d, hd, hp⟩ => ⟨d, hd, (path_encode g S hn v d).1 hp⟩,
+    fun ⟨d, hd, hp⟩ => ⟨d, hd, (path_encode g S hn v d).2 hp⟩⟩
+
+/-- On a graph of at most 32 vertices, the program of `rounds` rounds returns the iterate
+`iter rounds` of the graph: bounded depth, the vertices within `rounds - 1` edges. -/
+theorem program_graph (rounds : Nat) (g : Graph) (S : VSet) (hn : g.n ≤ 32) :
+    ∃ w, (program rounds).eval (encodeSrc g S :: encodeRows g) = some w ∧
+      ∀ v, w.getLsbD v = iter g S rounds v :=
+  ⟨_, program_eval rounds _ _ (encodeRows_length g),
+    fun v => by rw [iterWord_bit, iter_encode g S hn]⟩
+
 /-- On a graph of at most 32 vertices, the 32-round program returns the least fixed point of the
-graph: bit `v` of its result is `v ∈ lfp g S`. -/
+graph: bit `v` of its result is `v ∈ lfp g S`, that is, `v` is reachable (`lfp_iff_reachable`). -/
 theorem program32_graph (g : Graph) (S : VSet) (hn : g.n ≤ 32) :
     ∃ w, (program 32).eval (encodeSrc g S :: encodeRows g) = some w ∧
       ∀ v, w.getLsbD v = lfp g S v := by
-  obtain ⟨w, hw, hbit⟩ := program32_lfp (encodeSrc g S) (encodeRows g) (encodeRows_length g)
-  refine ⟨w, hw, fun v => ?_⟩
-  rw [hbit v]
-  apply Bool.eq_iff_iff.2
-  rw [lfp_iff_reachable, lfp_iff_reachable]
-  exact reachable_encode g S hn v
+  obtain ⟨w, hw, hbit⟩ := program_graph 32 g S hn
+  exact ⟨w, hw, fun v => by rw [hbit, iter_of_le g S hn]⟩
+
+/-- Negative control: with 31 rounds, the program misses the last vertex of the path of 32
+vertices, which the least fixed point contains. -/
+theorem program31_path32 :
+    ∃ w, (program 31).eval (encodeSrc (pathGraph 32) (single 0) :: encodeRows (pathGraph 32)) =
+      some w ∧ w.getLsbD 31 = false ∧ lfp (pathGraph 32) (single 0) 31 = true := by
+  obtain ⟨w, hw, hbit⟩ := program_graph 31 (pathGraph 32) (single 0) (Nat.le_refl _)
+  obtain ⟨h1, h2⟩ := pathGraph_iter_pred_ne 32 (by decide)
+  exact ⟨w, hw, by rw [hbit]; exact h1, h2⟩
 
 end ReachabilityLfp

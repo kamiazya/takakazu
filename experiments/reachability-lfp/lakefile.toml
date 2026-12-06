@@ -1,6 +1,7 @@
-# ReachabilityLfp: say here what the package holds and what it depends on.
+# ReachabilityLfp: reachability as a least fixed point, its 32-vertex program of the shared IR
+# and its lowerings, and the generator of the code, vectors and manifest. Lean core and evidentc.
 name = "reachability-lfp"
-defaultTargets = ["ReachabilityLfp"]
+defaultTargets = ["ReachabilityLfp", "generate"]
 
 # The shared evidentc library at the repository root (no mathlib).
 [[require]]
@@ -9,3 +10,7 @@ path = "../.."
 
 [[lean_lib]]
 name = "ReachabilityLfp"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
