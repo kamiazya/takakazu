@@ -21,6 +21,13 @@ path = "../.."
 name = "binary32_real"
 path = "../binary32-real"
 
+# F32Transcendentals: the natural logarithm as a program of the IR (F32Transcendentals.Log, Lean
+# core and evidentc; experiments/f32-transcendentals), whose error bound ExpF32.LogBound proves
+# here with mathlib.
+[[require]]
+name = "f32-transcendentals"
+path = "../f32-transcendentals"
+
 [[lean_lib]]
 name = "ExpF32"
 

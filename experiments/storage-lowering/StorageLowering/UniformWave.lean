@@ -16,7 +16,8 @@ controls: two programs that the check refuses (an own cell that reads a paramete
 named like the uniform variable), and three mutated kernels: the struct with `a` and `b`
 exchanged (`swapFields`), the `let` of `b` reading the member `a` (`sameFieldText`, a text
 mutant, whose meaning in the model is the kernel run with the value of `a` for `b`,
-`sameFieldArgs`), and the gather's `k` declared `f32` (`u32AsF32`).
+`sameFieldArgs`), and the gather's `k` declared `f32` (`u32AsF32`). A fourth, added after the
+pre-registration: `a` read as the element of `cur` at the stored index (`asElement`).
 
 What the two programs compute is tested against a Python implementation of the formulas
 (`uniform_reference.py`), not proven.
@@ -181,6 +182,22 @@ def sameFieldText (P : Params) : String :=
 def sameFieldArgs {F : Type} : List (BitVec 32 ⊕ F) → List (BitVec 32 ⊕ F)
   | [a, _, d] => [a, a, d]
   | args => args
+
+/-- The wave step with the parameter `a` read as an array element (a control added after the
+pre-registration): the member is named `_a`, and the store is preceded by
+`let a = cur[<the stored index>];`, so `a` is the centre cell instead of the argument; the
+mutant `as_element` of `experiments/scalar-params`, for the uniform binding. -/
+def asElement (P : Params) : UProgram where
+  params := [("_a", .f32), ("b", .f32), ("d", .f32)]
+  core := withInner P ((uCellBody P).flatMap fun
+    | .store arr e v => [.load "a" curArray e, .store arr e v]
+    | s => [s])
+
+/-- Its kernel, from the unchecked lowering; the host still writes `a`, `b`, `d`. -/
+def asElementKernel (P : Params) : UKernel := toUKernel entryName (asElement P)
+
+-- The check accepts it: only a comparison of values catches it.
+#guard uPerCellChecked (asElement defaultParams) && uEntryNameOk entryName (asElement defaultParams)
 
 /-- The gather kernel whose struct declares `k: f32`. -/
 def u32AsF32 : UKernel := { Gather.kernel with params := [("s", .f32), ("k", .f32)] }

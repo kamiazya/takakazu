@@ -2,12 +2,12 @@
 // out/sincos_f32.rs, or from a mutant of it) in one of two modes:
 //
 // * `vectors FILE`: against the test vectors computed from the IR's semantics (`lake exe
-//   generate vectors-sincos`: lines "x s c", decimal bit patterns, s and c the values of the IR
+//   generate sincos-vectors`: lines "x s c", decimal bit patterns, s and c the values of the IR
 //   programs), under the equality of scripts/f32_results.rs (equal bits on results that are not
 //   NaN, the sign of zero included; a NaN for a NaN, whatever its bits), with the counts of NaN
 //   results and of those that differed in bits;
 // * `bound`: against the proven error bound, 4.2u relative (ExpF32.SinCosBound.sin_f32_error and
-//   cos_f32_error), on every f32 value x with |x| <= pi, with f64::sin and f64::cos as the
+//   cos_f32_error, in experiments/exp-f32), on every f32 value x with |x| <= pi, with f64::sin and f64::cos as the
 //   references and a margin of 2^-40 relative for them. It prints the number of values outside
 //   the bound for each function, and the largest relative error, in u = 2^-24 and in ULP of
 //   the reference (the spacing of the f32 values at its magnitude).

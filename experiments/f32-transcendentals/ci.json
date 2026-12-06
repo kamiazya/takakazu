@@ -1,0 +1,4 @@
+{
+  "timeout-minutes": 60,
+  "tools": ["naga-cli", "rust-toolchain"]
+}

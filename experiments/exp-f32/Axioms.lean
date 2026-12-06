@@ -1,5 +1,7 @@
 import ExpF32
 import Binary32Real.Exp
+import ExpF32.LogBound
+import ExpF32.SinCosBound
 #print axioms Evidentc.Ir.Exp.program_checked
 #print axioms Evidentc.Ir.Exp.program_evalWith
 #print axioms Evidentc.Ir.Exp.program_eval
@@ -15,16 +17,9 @@ import Binary32Real.Exp
 #print axioms Binary32Real.poly
 #print axioms Binary32Real.approx
 #print axioms Binary32Real.exp_f32_error
-#print axioms ExpF32.SinCos.sinProgram_checked
-#print axioms ExpF32.SinCos.cosProgram_checked
-#print axioms ExpF32.SinCos.sinProgram_eval
-#print axioms ExpF32.SinCos.cosProgram_eval
-#print axioms ExpF32.SinCos.sinRust_evalF32
-#print axioms ExpF32.SinCos.cosRust_evalF32
-#print axioms ExpF32.SinCos.sinWgsl_evalF32
-#print axioms ExpF32.SinCos.cosWgsl_evalF32
-#print axioms ExpF32.SinCos.sinWgsl_noConstArith
-#print axioms ExpF32.SinCos.cosWgsl_noConstArith
+#print axioms ExpF32.LogBound.reduce
+#print axioms ExpF32.LogBound.lm_err
+#print axioms ExpF32.LogBound.log_f32_error
 #print axioms ExpF32.SinCosBound.add_exact_grid
 #print axioms ExpF32.SinCosBound.add_rel
 #print axioms ExpF32.SinCosBound.taylor

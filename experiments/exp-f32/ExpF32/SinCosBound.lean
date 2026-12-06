@@ -1,14 +1,15 @@
 import Mathlib.Data.Real.Pi.Bounds
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 import Binary32Real.Exp
-import ExpF32.SinCos
+import F32Transcendentals.SinCos
 
 /-!
 # The error bounds of `sin_f32` and `cos_f32`
 
-`ExpF32.SinCos.sinProgram` and `cosProgram` compute `sin x` and `cos x` from the IR's
-operations (see `ExpF32/SinCos.lean`). This file proves, against mathlib's `Real.sin` and
-`Real.cos`:
+`F32Transcendentals.SinCos.sinProgram` and `cosProgram` compute `sin x` and `cos x` from the
+IR's operations (see `F32Transcendentals/SinCos.lean` in `experiments/f32-transcendentals`,
+which depends on Lean core and evidentc only). This file proves, against mathlib's `Real.sin`
+and `Real.cos`:
 
 **`sin_f32_error`**, **`cos_f32_error`**: for every finite `x` with `|x| ≤ π`, the program
 returns (in the IR's semantics, `Binary32.rne`) a finite `z` with `|z - sin x| ≤ 4.2·u·|sin x|`,
@@ -59,7 +60,7 @@ set_option exponentiation.threshold 512
 
 namespace ExpF32.SinCosBound
 
-open Evidentc Evidentc.Binary32 Binary32Real ExpF32.SinCos
+open Evidentc Evidentc.Binary32 Binary32Real F32Transcendentals.SinCos
 
 /-! ## Exact sums on a grid, and sums rounded relative to their value -/
 
@@ -1461,8 +1462,8 @@ theorem sincos_error (x : BitVec 32) (hx : isFinite x = true) (hπ : |toReal x| 
     exact ⟨hnsf, hs, hncf, hc⟩
 
 /-- **The error bound of `sin_f32`**: for every finite `x` with `|x| ≤ π`,
-`ExpF32.SinCos.sinProgram` returns, in the IR's semantics (binary32 with round-to-nearest-even),
-a finite `z` with `|z - sin x| ≤ 4.2·u·|sin x|`, `u = 2^-24`. -/
+`F32Transcendentals.SinCos.sinProgram` returns, in the IR's semantics (binary32 with
+round-to-nearest-even), a finite `z` with `|z - sin x| ≤ 4.2·u·|sin x|`, `u = 2^-24`. -/
 theorem sin_f32_error (x : BitVec 32) (hx : isFinite x = true) (hπ : |toReal x| ≤ Real.pi) :
     ∃ z, sinProgram.eval [.inr x] = some z ∧ isFinite z = true ∧
       |toReal z - Real.sin (toReal x)| ≤ 42 / 10 * u * |Real.sin (toReal x)| := by
@@ -1470,7 +1471,8 @@ theorem sin_f32_error (x : BitVec 32) (hx : isFinite x = true) (hπ : |toReal x|
   exact ⟨_, sinProgram_eval x, hf, he⟩
 
 /-- **The error bound of `cos_f32`**: for every finite `x` with `|x| ≤ π`,
-`ExpF32.SinCos.cosProgram` returns a finite `z` with `|z - cos x| ≤ 4.2·u·|cos x|`. -/
+`F32Transcendentals.SinCos.cosProgram` returns a finite `z` with
+`|z - cos x| ≤ 4.2·u·|cos x|`. -/
 theorem cos_f32_error (x : BitVec 32) (hx : isFinite x = true) (hπ : |toReal x| ≤ Real.pi) :
     ∃ z, cosProgram.eval [.inr x] = some z ∧ isFinite z = true ∧
       |toReal z - Real.cos (toReal x)| ≤ 42 / 10 * u * |Real.cos (toReal x)| := by

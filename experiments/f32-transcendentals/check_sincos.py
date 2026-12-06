@@ -4,28 +4,34 @@ against sin x and cos x computed to 70 significant digits.
 
 The implementation is written from IEEE 754 binary32 with round-to-nearest-even, with exact
 rational arithmetic: it uses the rounding, the arithmetic and the truncation of
-check_vectors.py (every +, - and * and every decimal literal computed exactly and rounded
-once), which share no code with the Lean model (Evidentc.Binary32), and `<` on bit patterns
-(false when either operand is a NaN). The program is written again from its description in
-ExpF32/SinCos.lean.
+../exp-f32/check_vectors.py (the checker of exp; every +, - and * and every decimal literal
+computed exactly and rounded once), which share no code with the Lean model
+(Evidentc.Binary32), and `<` on bit patterns (false when either operand is a NaN). The program
+is written again from its description in F32Transcendentals/SinCos.lean.
 
 The references sin x and cos x are computed with the decimal module at 70 significant digits
 from the exact value of x, by their Taylor series (|x| <= pi, so every term is below 1 after
 the fourth and the series converges fast). On every input with |x| <= pi, each value z must be
 finite and |z - f(x)| <= 4.2 u |f(x)|, u = 2^-24 (ExpF32.SinCosBound.sin_f32_error and
-cos_f32_error).
+cos_f32_error, proven in experiments/exp-f32).
 
 Usage: check_sincos.py VECTORS
-  VECTORS: lines "x s c" (decimal bit patterns) from `lake exe generate vectors-sincos`, where s
+  VECTORS: lines "x s c" (decimal bit patterns) from `lake exe generate sincos-vectors`, where s
   and c are the values of the two IR programs.
 Exit code 0 if every vector matches, 1 on a mismatch or an error above the bound, 2 on a usage
 or input error.
 """
 import decimal
+import os
 import sys
 from fractions import Fraction
 
-from check_vectors import U, add, is_finite, is_nan, literal, mul, same, sub, trunc, value
+sys.dont_write_bytecode = True
+# The rounding and the operations of the checker of exp, in the experiment exp-f32.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../exp-f32"))
+from check_vectors import (  # noqa: E402
+    U, add, is_finite, is_nan, literal, mul, same, sub, trunc, value,
+)
 
 BOUND = Fraction(42, 10) * U
 PI_70 = Fraction("3.141592653589793238462643383279502884197169399375105820974944592307816")

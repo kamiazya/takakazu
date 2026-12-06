@@ -1,6 +1,6 @@
 # exp-f32
 
-The exponential function `e^x` on `f32`, written as an `f32` program of the shared IR (`Evidentc.Ir.Exp.program`, in `Evidentc/Ir/Exp.lean`) from the IR's own operations, and lowered to Rust and WGSL by the shared checked lowerings. As [docs/transcendentals.md](../../docs/transcendentals.md) decides, `exp` is not lowered to a platform function: Rust leaves the precision of `f32::exp` unspecified, and WGSL's `exp` is accurate only to `3 + 2·|x|` ULP. The program reduces the argument with the IR's truncation, conversion to `u32` and bit cast, evaluates a polynomial, and scales by a power of two; its error bound against `Real.exp` is a theorem. The experiment also holds `sin` and `cos` on `[-π, π]`, built the same way ([sin and cos](#sin-and-cos)).
+The exponential function `e^x` on `f32`, written as an `f32` program of the shared IR (`Evidentc.Ir.Exp.program`, in `Evidentc/Ir/Exp.lean`) from the IR's own operations, and lowered to Rust and WGSL by the shared checked lowerings. As [docs/transcendentals.md](../../docs/transcendentals.md) decides, `exp` is not lowered to a platform function: Rust leaves the precision of `f32::exp` unspecified, and WGSL's `exp` is accurate only to `3 + 2·|x|` ULP. The program reduces the argument with the IR's truncation, conversion to `u32` and bit cast, evaluates a polynomial, and scales by a power of two; its error bound against `Real.exp` is a theorem.
 
 ```rust
 pub fn exp_f32(x: f32) -> f32 {
@@ -32,12 +32,14 @@ fn exp_f32(x: f32) -> f32 {
 ## Files
 
 - `ExpF32/Kernel.lean` (Lean core and evidentc only): the Rust and WGSL ASTs from the checked lowerings, each proven to return `Evidentc.Ir.Exp.value ops x`, the program's value, over every binary32 interface (`expRust_evalF32`, `expWgsl_evalF32`), with no const-expression in the WGSL (`expWgsl_noConstArith`). The program itself, its check (`Evidentc.Ir.Exp.program_checked`) and its value (`Evidentc.Ir.Exp.program_evalWith`, `Evidentc.Ir.Exp.program_eval`) are in the shared library.
-- `ExpF32.lean`: imports the kernel and the error bound `Binary32Real.Exp` (mathlib, through [`experiments/binary32-real`](../binary32-real/)), so that `lake build` checks both.
+- `ExpF32.lean`: imports the kernel and the error bounds `Binary32Real.Exp` (mathlib, through [`experiments/binary32-real`](../binary32-real/)) `ExpF32.LogBound` and `ExpF32.SinCosBound`, so that `lake build` checks them.
 - `Main.lean`: the generator (`rust`, `wesl`, `vectors`, `convert-vectors`, `manifest`, `cost`, `check SPEC`). It imports `ExpF32.Kernel` only, so it does not link mathlib.
-- `Axioms.lean`: prints the axioms of the theorems, the error bound included.
+- `ExpF32/LogBound.lean` (mathlib): the error bound of the natural logarithm, whose program is in [`experiments/f32-transcendentals`](../f32-transcendentals/); see [The error bound of `log`](#the-error-bound-of-log).
+- `ExpF32/SinCosBound.lean` (mathlib): the error bounds of `sin` and `cos`, whose programs are in [`experiments/f32-transcendentals`](../f32-transcendentals/); see [The error bounds of `sin` and `cos`](#the-error-bounds-of-sin-and-cos).
+- `Axioms.lean`: prints the axioms of the theorems, the error bounds of `exp`, `log`, `sin` and `cos` included.
 - `check_vectors.py`: an independent implementation in Python, with exact rational arithmetic, of the program (every `+`, `-`, `*` and literal rounded to nearest, ties to even; truncation, conversion and bit cast on bit patterns), against the Lean vectors; and `e^x` computed with the `decimal` module at 60 digits, against the proven bound.
 - `vectors_cpu.rs`: the compiled Rust against the Lean vectors, Rust's `f32::trunc` and `as u32` against the Lean model's `Binary32.trunc` and `Binary32.toU32` (the `f32` results under bit equality up to NaN, `scripts/f32_results.rs`: the same bits on results that are not NaN, and a NaN for a NaN; no result of the vectors is a NaN, so they have the model's bits, while 29 of the 30 NaN results of `f32::trunc` have other bits than the model's NaN), and the compiled Rust against the proven bound on every `f32` value with `|x| ≤ 87`, with `f64::exp` as the reference.
-- `cost.json`: the static cost of the emitted functions (`lake exe generate cost`): for `exp_f32`, 8 `f32.add`, 3 `f32.sub`, 11 `f32.mul`, one `f32.trunc`, one `f32_to_u32`, one `u32.shl` and one `u32_bits_to_f32` in each language; for `sin_f32` and `cos_f32`, each 3 `f32.add`, 14 `f32.sub`, 17 `f32.mul`, 2 `f32.trunc`, 3 `f32.lt` and 3 `select`.
+- `cost.json`: the static cost of the emitted function (`lake exe generate cost`): 8 `f32.add`, 3 `f32.sub`, 11 `f32.mul`, one `f32.trunc`, one `f32_to_u32`, one `u32.shl` and one `u32_bits_to_f32` in each language.
 - `tested-claims.txt`: the rules that tie the tested claims of the manifest to what `check.sh` and `experiments/gpu-conformance/run-exp.sh` observed (`scripts/tested-claims.py`).
 
 ## Claims
@@ -54,11 +56,6 @@ fn exp_f32(x: f32) -> f32 {
 | Every result the WGSL accuracy table allows, without reassociation of the reduction, is within `17·u` of the CPU result | unknown | the derivation below, by hand, not formalised |
 | The Lean vectors equal an independent Python implementation, and are within the bound of `e^x` to 60 digits | tested | `check_vectors.py` |
 | The compiled Rust is within the proven bound on every `f32` with `\|x\| ≤ 87` | tested | `vectors_cpu.rs` (reference `f64::exp`) |
-| sin, cos: on finite `\|x\| ≤ π`, each program returns a finite `z` within `4.2·u` relative of `sin x`, `cos x` | proven | `ExpF32.SinCosBound.sin_f32_error`, `ExpF32.SinCosBound.cos_f32_error` |
-| sin, cos: the Rust and WGSL ASTs return the programs' values over every binary32 interface | proven | `ExpF32.SinCos.sinRust_evalF32`, `cosRust_evalF32`, `sinWgsl_evalF32`, `cosWgsl_evalF32` |
-| sin, cos: the Lean vectors equal a Python implementation, and are within the bound of `sin`, `cos` to 70 digits | tested | `check_sincos.py` |
-| sin, cos: the compiled Rust is within the proven bound on every `f32` with `\|x\| ≤ π` | tested | `sincos_cpu.rs` (references `f64::sin`, `f64::cos`) |
-| sin, cos: two mutants leave the bound; the third gives the same bits on the domain | tested | `check.sh`, `ExpF32/SinCosMutant.lean` |
 | On lavapipe, the WGSL result is within `17·u` of the Rust result | tested | `experiments/gpu-conformance/run-exp.sh`, recorded in `experiments/gpu-conformance/records/exp.json` |
 
 The manifest (`lake exe generate manifest`) lists every claim, with its scope and the counts that the checks observed.
@@ -77,30 +74,21 @@ The tolerance of the GPU test, `17·u` relative to the CPU result, comes from th
 
 Outside `|x| ≤ 87` the function is not claimed to compute `e^x`, and Rust and WGSL may convert `t` differently (from `2^32` up, or at a NaN); the inputs of `generate vectors` outside the domain are run and counted, but not held to the tolerance.
 
-## sin and cos
+## The error bound of `log`
 
-`sin_f32` and `cos_f32` compute `sin x` and `cos x` on `[-π, π]` as two `f32` programs of the shared IR (`ExpF32.SinCos.sinProgram`, `cosProgram`, in `ExpF32/SinCos.lean`), lowered by the same checked lowerings, without a change to `Evidentc/`. They were pre-registered in [PREREGISTRATION.md](PREREGISTRATION.md) before their code and proofs were committed.
+The natural logarithm `F32Transcendentals.Log.program`, its Rust and WGSL lowerings, its generator and its tests are in [`experiments/f32-transcendentals`](../f32-transcendentals/), which depends on Lean core and evidentc only; its README has the claims and the results. Its error bound needs mathlib and is proven here, in `ExpF32/LogBound.lean`, which imports that program (this package requires `f32-transcendentals` by path):
 
-- **Reduction.** `t = x·(2/π) + 4.5` lies between about `2.5` and `6.5`, so `kᵢ = trunc(t)` is between `2` and `6` and `k = kᵢ - 4` is `x·2/π` rounded to an integer (truncation with an offset; the IR has no `floor`).
-- **Cody–Waite, three parts.** `r = ((x - k·pio2Hi) + k·pio2Mid) + k·pio2Lo`, where `pio2Hi` is the `f32` value nearest `π/2` and the two lower parts are added because a literal cannot be negative. For `|k| ≤ 2` the three products are exact, and `x - k·pio2Hi` is exact (Sterbenz), so `r` is within `2.0001·u·|x - k·π/2|` of `x - k·π/2`, also near the zeros of `sin` and `cos`.
-- **Polynomials.** The Taylor polynomials of degree 9 of `sin r` (`r - r·(r²·ps)`) and of degree 10 of `cos r` (`1 - r²·pc`), in Horner's form in `r²` with the alternating signs written as subtractions.
-- **Quadrant.** `q = kᵢ - 4·trunc(kᵢ·0.25)` is `k mod 4`; `selectLt` chooses `s`, `c`, `0 - s` or `0 - c` for `sin`, and `c`, `0 - s`, `0 - c` or `s` for `cos`.
+- `ExpF32.LogBound.log_f32_error`: for every finite `x` with `x ≥ 2^-126` (the positive normal numbers), the program returns, in the IR's semantics (`Binary32.rne`), a finite `z` with `|z − ln x| ≤ 5.5·u·|ln x|`, `u = 2^-24`, against mathlib's `Real.log`; from `ExpF32.LogBound.reduce` (the exponent, the kernel deciding the 254 exponents) and `ExpF32.LogBound.lm_err` (the series).
 
-The error bound is `ExpF32.SinCosBound.sin_f32_error` and `cos_f32_error` (mathlib): for every finite `x` with `|x| ≤ π`, each program returns a finite `z` with `|z - sin x| ≤ 4.2·u·|sin x|`, respectively `|z - cos x| ≤ 4.2·u·|cos x|`. The proof gives about `3.83·u` for the `sin` polynomial and `4.13·u` for the `cos` polynomial after the reduction; each function uses both. The pre-registered prediction of a constant of at most `4` is refuted by this proof; whether a tighter argument reaches `4` is not known.
+`lake build` checks it and `check.sh` prints its axioms (`Axioms.lean`). The work was done in this experiment and split afterwards; the outputs of `exp` are unchanged by it.
 
-Files: `ExpF32/SinCos.lean` (the programs, their values and the Rust and WGSL ASTs, Lean core and evidentc), `ExpF32/SinCosBound.lean` (the bound, with mathlib), `ExpF32/SinCosMutant.lean` (three mutants, the negative controls), `check_sincos.py` (the programs in Python with exact rational arithmetic, against the Lean vectors, and `sin` and `cos` at 70 digits), `sincos_cpu.rs` (the emitted Rust against the Lean vectors, and against the bound on every `f32` value with `|x| ≤ π`, with `f64::sin` and `f64::cos` as references), `sincos_same.rs` (two builds compared bit for bit on that domain).
+## The error bounds of `sin` and `cos`
 
-Negative controls (`check.sh`): with the quadrants 1 and 3 exchanged, or with the last coefficient of the `sin` polynomial dropped, the measurement finds inputs outside the bound. Without the third part of the Cody–Waite split the results have the same bits as the program on every input of the domain: `|k·pio2Lo|` is below half a unit in the last place of `r` whenever `k ≠ 0`, so this mutant is equivalent on `[-π, π]` and no check of outputs there can catch it. The third part is kept, as decided before the pre-registration; on this domain it changes no result.
+The programs `F32Transcendentals.SinCos.sinProgram` and `cosProgram`, their lowerings, the mutants of the negative controls, their generator and their tests are in [`experiments/f32-transcendentals`](../f32-transcendentals/), with their claims, results and pre-registration. Their error bounds need mathlib and are proven here, in `ExpF32/SinCosBound.lean`:
 
-Deviations from [PREREGISTRATION.md](PREREGISTRATION.md), recorded here as its rule asks:
+- `ExpF32.SinCosBound.sin_f32_error`, `ExpF32.SinCosBound.cos_f32_error`: for every finite `x` with `|x| ≤ π`, each program returns, in the IR's semantics (`Binary32.rne`), a finite `z` with `|z − sin x| ≤ 4.2·u·|sin x|`, respectively `|z − cos x| ≤ 4.2·u·|cos x|`, `u = 2^-24`, against mathlib's `Real.sin` and `Real.cos`.
 
-- **The constant of the bound.** The prediction `C ≤ 4` (H1) is refuted. The value `4.2·u` was chosen after the proof had given about `3.83·u` and `4.13·u`, that is, after the refutation, as a round number above both; it is not a pre-registered value.
-- **The digits of the reference.** H3 names `sin` and `cos` computed with `decimal` at 60 digits; `check_sincos.py` uses 70 significant digits (the series is summed at 80 and rounded to 70). The reason was a margin: the terms of the Taylor series near `|x| = π` exceed the result, and the extra digits keep the summation's rounding far below the 60 digits named. Using more digits makes the reference more accurate, not the test weaker; the change was made when the checker was written, before any result was seen.
-- **The stop rule.** `ExpF32/SinCosBound.lean` has 1480 lines, above the guide of 1200 in section 5. The overrun was found when the proof was nearly complete (the reduction, the polynomials and the remainders were proven, and only the step back to `ρ` and the quadrant were left), so it was finished rather than stopped; no statement was weakened.
-- **H6, the manifest.** The claims and the cost of `exp_f32` keep their text (the line of `exp_f32` in `cost.json` only gains a trailing comma). The member `model` of the manifest keeps the text of `exp` and has the text of `sin` and `cos` appended after it.
-- **H5 (c).** The equivalence check (`sincos_same.rs`) runs the self-test of `scripts/f32_results.rs` and a positive control (a result with its last bit changed is reported as a mismatch) before comparing, so that "the same bits on every input" is not the output of a comparison that cannot fail.
-
-Not done: no GPU run of `sin_f32` and `cos_f32`, and no tolerance between CPU and GPU is derived for them (`sincos_gpu_values` is `unknown`).
+`lake build` checks them and `check.sh` prints their axioms and those of the lemmas they rest on (`Axioms.lean`). The work was done in this experiment and split afterwards; the outputs of `exp` are those of `main`.
 
 ## Reproduce
 
@@ -122,18 +110,10 @@ python3 ../../scripts/cost-check.py cost.json out/cost.json out/manifest.json
 bash ../../scripts/check-generated.sh rust out out/exp_f32.rs
 bash ../../scripts/check-generated.sh wgsl out/exp_f32.wesl
 python3 check_vectors.py out/vectors.txt
-lake exe generate rust-sincos > out/sincos_f32.rs
-lake exe generate wesl-sincos > out/sincos_f32.wesl
-lake exe generate vectors-sincos > out/vectors_sincos.txt
-python3 check_sincos.py out/vectors_sincos.txt
 lake exe generate check bounded_numeric_error=proven                          # met
 lake exe generate check bounded_numeric_error=proven,gpu_tolerance_from_wgsl=proven   # exits 1: not proven
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern exp_f32=out/libexp_f32.rlib -o out/vectors_cpu
 ./out/vectors_cpu out/vectors.txt out/convert_vectors.txt   # about a minute: every f32 with |x| <= 87
-bash ../../scripts/check-generated.sh rust out out/sincos_f32.rs
-rustc --edition=2021 -Dwarnings -O sincos_cpu.rs --extern sincos_f32=out/libsincos_f32.rlib -o out/sincos_cpu
-./out/sincos_cpu vectors out/vectors_sincos.txt
-./out/sincos_cpu bound   # minutes: every f32 with |x| <= pi, sin and cos against f64
 bash ../gpu-conformance/run-exp.sh   # optional, not in check.sh: needs lavapipe
 ```
 

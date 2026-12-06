@@ -54,6 +54,65 @@ None.
 | `rust_tests_detect_mutants` | rust | execution | tested |
 | `wesl_tests_detect_mutants` | wesl | execution | tested |
 
+## `image/tile_pattern`
+
+36 claims, 39 supports.
+
+| Target | Layer | Claims | proven | tested | assumed | unknown | refuted |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| shared | model | 2 | 0 | 2 | 0 | 0 | 0 |
+| shared | lowering | 11 | 10 | 1 | 0 | 0 | 0 |
+| rust | model | 0 | 0 | 0 | 0 | 0 | 0 |
+| rust | lowering | 3 | 3 | 0 | 0 | 0 | 0 |
+| rust | printing | 3 | 0 | 3 | 1 | 0 | 0 |
+| rust | linking | 0 | 0 | 0 | 0 | 0 | 0 |
+| rust | execution | 4 | 0 | 3 | 1 | 0 | 0 |
+| wesl | model | 0 | 0 | 0 | 0 | 0 | 0 |
+| wesl | lowering | 3 | 3 | 0 | 0 | 0 | 0 |
+| wesl | printing | 3 | 0 | 3 | 1 | 0 | 0 |
+| wesl | linking | 1 | 0 | 1 | 0 | 0 | 0 |
+| wesl | execution | 6 | 0 | 4 | 2 | 1 | 0 |
+| total |  | 36 | 16 | 17 | 5 | 1 | 0 |
+
+| Claim | Target | Layer | Supports |
+| --- | --- | --- | --- |
+| `program_checked` | shared | lowering | proven |
+| `bounds_sound` | shared | lowering | proven |
+| `program_matches_reference_known` | shared | lowering | proven |
+| `program_matches_vectors` | shared | lowering | tested |
+| `program_matches_reference` | shared | lowering | proven |
+| `rust_lowering_exact` | rust | lowering | proven |
+| `wgsl_lowering_exact` | wesl | lowering | proven |
+| `rust_ast_denotes_program` | rust | lowering | proven |
+| `wgsl_ast_denotes_program` | wesl | lowering | proven |
+| `little_endian_buffer` | wesl | execution | assumed |
+| `rust_semantics_faithful` | rust | execution | assumed |
+| `rust_printer_faithful` | rust | printing | assumed, tested |
+| `wgsl_semantics_faithful` | wesl | execution | assumed |
+| `wgsl_printer_faithful` | wesl | printing | assumed, tested |
+| `rust_output_parses` | rust | printing | tested |
+| `wesl_output_validates` | wesl | printing | tested |
+| `wesl_package_links` | wesl | linking | tested |
+| `reference_matches_python` | shared | model | tested |
+| `cpu_matches_reference` | rust | execution | tested |
+| `cpu_gpu_agreement` | wesl | execution | tested, tested |
+| `masked_program_checked` | shared | lowering | proven |
+| `masked_program_matches_model` | shared | lowering | proven |
+| `masked_rust_ast_denotes_model` | rust | lowering | proven |
+| `masked_wgsl_ast_denotes_model` | wesl | lowering | proven |
+| `masked_all_ones` | shared | lowering | proven |
+| `masked_unselected_unchanged` | shared | lowering | proven |
+| `masked_known` | shared | lowering | proven |
+| `masked_controls_refuted` | shared | lowering | proven |
+| `masked_rust_output_parses` | rust | printing | tested |
+| `masked_wesl_output_validates` | wesl | printing | tested |
+| `masked_reference_matches_python` | shared | model | tested |
+| `masked_cpu_matches_reference` | rust | execution | tested |
+| `masked_gpu_values` | wesl | execution | tested |
+| `gpu_values_other_platforms` | wesl | execution | unknown |
+| `rust_tests_detect_mutants` | rust | execution | tested |
+| `wesl_tests_detect_mutants` | wesl | execution | tested |
+
 ## `random/bounded_u32`
 
 20 claims, 22 supports.

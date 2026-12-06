@@ -9,7 +9,7 @@ import Evidentc.Ir.WgslLower
 argument reduction by a multiple of `π/2`, two polynomials and the choice of a quadrant. Each
 operation is rounded as the IR says (`Binary32.rne`), so the value is a function of `x` that
 does not depend on the target; the error bound is proven over ℝ with mathlib in
-`ExpF32.SinCosBound` (`sin_f32_error`, `cos_f32_error`).
+`ExpF32.SinCosBound` (`sin_f32_error`, `cos_f32_error`) of `experiments/exp-f32`.
 
 ```
 let t: f32 = x * 0.6366197723675814 + 4.5;        // x · 2/π, shifted by 4.5
@@ -51,7 +51,7 @@ all precision. They have a value everywhere (they use no conversion to `u32` and
 This module depends on Lean core and evidentc only.
 -/
 
-namespace ExpF32.SinCos
+namespace F32Transcendentals.SinCos
 
 open Evidentc Evidentc.Ir
 
@@ -270,4 +270,4 @@ theorem cosWgsl_noConstArith : cosWgsl.noConstArith = true :=
 #guard sinValue Binary32.rne 0x00000000 = 0x00000000
 #guard cosValue Binary32.rne 0x00000000 = 0x3F800000
 
-end ExpF32.SinCos
+end F32Transcendentals.SinCos

@@ -25,11 +25,13 @@ Usage:
   `src/shaders` of the crate) into the package model, and fail unless `checkLayout` holds,
   the package equals `kernelsPackage` up to the function bodies, and every module file
   contains the printed text of each of its WGSL ASTs.
-* `lake exe generate manifest <domain>/<model> FILE VECTORS RUST-COUNTS WESL-COUNTS`: the
-  per-model manifest FILE as the crate ships it (`manifest`): the claims about the WESL
-  module and the GPU test as the crate ships them, the mutation testing of the crate's
-  tests (from the `mutants.py --counts` output in RUST-COUNTS and WESL-COUNTS), and the
-  target and layer of every claim. VECTORS is the test vector file of the model.
+* `lake exe generate manifest <domain>/<model> FILE VECTORS RUST-COUNTS WESL-COUNTS
+  [VECTORS...]`: the per-model manifest FILE as the crate ships it (`manifest`): the claims
+  about the WESL module and the GPU test as the crate ships them, the mutation testing of the
+  crate's tests (from the `mutants.py --counts` output in RUST-COUNTS and WESL-COUNTS), and
+  the target and layer of every claim. VECTORS is the test vector file of the model; a model
+  whose functions take arguments of different shapes has one more file for each further
+  shape, after WESL-COUNTS.
 * `lake exe generate report DIR`: the assurance report (Markdown) of the manifests under
   DIR (`<domain>/<model>.json`).
 -/
@@ -108,12 +110,34 @@ def wgslGrammar (root : System.FilePath) : IO UInt32 := do
 def wgslGrammarCheck : String :=
   "EvidentKernels.WgslGrammar: the productions of the WGSL grammar (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/; tokens § 3, template lists § 3.9, types § 6.9, value declarations § 7.4, expressions § 8.19, statements § 9.6, functions § 11.1) restricted to the forms that the printer uses, listed in experiments/evident-kernels/README.md; it rejects any text outside them"
 
+/-- The experiment whose generator prints the WESL module at `p` (generate-crate.sh). -/
+def weslExperiment (p : ModPath) : Option String :=
+  match p.text with
+  | "random/xorshift32" => some "integer-prng"
+  | "random/chip_word" => some "chip-word"
+  | "random/xoshiro128_output" => some "xoshiro128-output"
+  | "random/xoshiro128_state" => some "xoshiro128-state"
+  | "random/bounded_u32" => some "bounded-u32"
+  | "image/tile_pattern" => some "tile-pattern"
+  | "checksum/crc16_ccitt_false" => some "crc16"
+  | _ => none
+
+#guard kernelsPackage.modules.all fun m => (weslExperiment m.path).isSome
+
+/-- The per-model generator output that generate-crate.sh writes as the WESL module at `p`. -/
+def weslSource (p : ModPath) : String :=
+  let exp := (weslExperiment p).getD "?"
+  if p == ⟨"image", "tile_pattern"⟩ then
+    s!"the output of `lake exe generate wesl-crate` and `lake exe generate wesl-masked` of experiments/{exp}, joined by a blank line (experiments/{exp}/generate-crate.sh)"
+  else
+    s!"the output of `lake exe generate wesl` of experiments/{exp}"
+
 /-- The claims about the WESL module at `p` as this crate ships it, which replace the claim
 `wesl_output_validates` of the per-model manifest: that claim is about the per-model
 generator's output, which has no `public`. -/
 def weslClaims (p : ModPath) : List Evidentc.Claim := [
   ⟨"wesl_output_validates", .tested,
-    s!"experiments/evident-kernels/check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on src/shaders/{p.text}.wesl with `public ` removed before `fn` at the start of each line; compare-legacy.sh checks that this text equals the per-model generator's `generate wesl` output. check.sh also runs `lake exe generate wgsl-grammar`, which reads the same text with {wgslGrammarCheck}",
+    s!"experiments/evident-kernels/check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on src/shaders/{p.text}.wesl with `public ` removed before `fn` at the start of each line; the crate drift check of check.sh fails unless the committed file equals what experiments/evident-kernels/generate-crate.sh writes: {weslSource p}, with `fn ` at the start of each line made `public fn `; so this text is that output. check.sh also runs `lake exe generate wgsl-grammar`, which reads the same text with {wgslGrammarCheck}",
     s!"src/shaders/{p.text}.wesl uses the WESL-only keyword `public` (a reserved word of WGSL) and is not itself a WGSL module; with `public ` removed it parses and validates as a WGSL module with the naga version used, and the grammar check derives it from the productions of the WGSL grammar (syntax only: no types, no other rules of the specification). Front ends run: naga 30.0.2 and that grammar check; no other WGSL implementation, such as Tint, was run. The grammar check assumes that its productions are copied correctly from the specification and that the WGSL grammar is unambiguous; neither is proven. Says nothing about other WGSL implementations or about the values computed on a GPU"⟩,
   ⟨"wesl_package_links", .tested,
     s!"experiments/evident-kernels/check.sh: link-check links the entry `generate entry {p.text}`, which imports every public function of this module from evident_kernels::shaders::PACKAGE, with the wesl crate 0.6.0 (default CompileOptions), and requires as many package functions in the result as Evidentc.Wesl.Package.link keeps; naga --input-kind wgsl (naga-cli 30.0.2) validates the linked WGSL",
@@ -129,25 +153,34 @@ def classify : String → Option (Target × Layer)
   | "step_injective" | "zero_fixed" | "nonzero_preserved" | "contract_output_nonzero"
   | "reference_vectors" | "reference_check_value" | "reference_matches_python"
   | "reference_matches_crc_hqx" | "mutants_change_only_model_layer"
-  | "accepted_values_uniform" => some (.shared, .model)
-  | "ir_lowering_exact" | "program_matches_reference" => some (.shared, .lowering)
-  | "rust_lowering_exact" | "rust_ast_denotes_model" => some (.rust, .lowering)
-  | "wgsl_lowering_exact" | "wgsl_ast_denotes_model" => some (.wesl, .lowering)
-  | "rust_printer_faithful" | "rust_output_parses" => some (.rust, .printing)
-  | "wgsl_printer_faithful" | "wesl_output_validates" => some (.wesl, .printing)
+  | "accepted_values_uniform" | "masked_reference_matches_python" => some (.shared, .model)
+  | "ir_lowering_exact" | "program_matches_reference" | "program_checked" | "bounds_sound"
+  | "program_matches_reference_known" | "program_matches_vectors" | "masked_program_checked"
+  | "masked_program_matches_model" | "masked_all_ones" | "masked_unselected_unchanged"
+  | "masked_known" | "masked_controls_refuted" => some (.shared, .lowering)
+  | "rust_lowering_exact" | "rust_ast_denotes_model" | "rust_ast_denotes_program"
+  | "masked_rust_ast_denotes_model" => some (.rust, .lowering)
+  | "wgsl_lowering_exact" | "wgsl_ast_denotes_model" | "wgsl_ast_denotes_program"
+  | "masked_wgsl_ast_denotes_model" => some (.wesl, .lowering)
+  | "rust_printer_faithful" | "rust_output_parses" | "masked_rust_output_parses" =>
+    some (.rust, .printing)
+  | "wgsl_printer_faithful" | "wesl_output_validates" | "masked_wesl_output_validates" =>
+    some (.wesl, .printing)
   | "contract_input_enforced" => some (.rust, .linking)
   | "wesl_package_links" => some (.wesl, .linking)
   | "rust_semantics_faithful" | "period_full" | "cpu_matches_lean" | "cpu_step_matches_oracle"
   | "cpu_matches_reference" | "host_helper_compiles" | "generated_code_keeps_nonzero"
-  | "oracle_tests_detect_mutants" | "rust_tests_detect_mutants" => some (.rust, .execution)
+  | "oracle_tests_detect_mutants" | "rust_tests_detect_mutants"
+  | "masked_cpu_matches_reference" => some (.rust, .execution)
   | "wgsl_semantics_faithful" | "contract_input_wgsl_direct" | "gpu_matches_lean" | "gpu_values"
-  | "gpu_values_other_platforms" | "wesl_tests_detect_mutants" | "wgsl_uniform_control_flow" =>
+  | "gpu_values_other_platforms" | "wesl_tests_detect_mutants" | "wgsl_uniform_control_flow"
+  | "little_endian_buffer" | "cpu_gpu_agreement" | "masked_gpu_values" =>
     some (.wesl, .execution)
   | _ => none
 
 /-- The GPU test of this crate on lavapipe, as run by experiments/gpu-conformance/run.sh. -/
 def lavapipeEvidence : String :=
-  "cargo test --features gpu-test of this crate (wesl_on_gpu_matches_lean_vectors, which links the entry that imports the function from evident_kernels::shaders::PACKAGE with wesl 0.6.0 and runs it as a compute shader with wgpu 30.0.2, Vulkan backend), run by experiments/gpu-conformance/run.sh on Mesa lavapipe (the llvmpipe Vulkan driver, which runs on the CPU; tested with mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\"); run.sh fails unless the test ran all functions of the package, none skipped; recorded in experiments/gpu-conformance/records/lavapipe.json (run of 2026-12-02)"
+  "cargo test --features gpu-test of this crate (wesl_on_gpu_matches_lean_vectors, which links the entry that imports the function from evident_kernels::shaders::PACKAGE with wesl 0.6.0 and runs it as a compute shader with wgpu 30.0.2, Vulkan backend), run by experiments/gpu-conformance/run.sh on Mesa lavapipe (the llvmpipe Vulkan driver, which runs on the CPU; tested with mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\"); run.sh fails unless the test ran all functions of the package, none skipped; recorded in experiments/gpu-conformance/records/lavapipe.json (run of 2026-12-05)"
 
 /-- The scope of the GPU test of module `p` on lavapipe, on `n` vectors. -/
 def lavapipeScope (p : ModPath) (n : Nat) : String :=
@@ -192,7 +225,8 @@ def printerEvidence (lang : String) : String :=
   let choice := if lang == "rust" then "the two values of every if expression" else
       "the first two arguments of every select, the values when the condition fails and holds,"
   let (same, pass) := if lang == "rust" then ("The same check", "passes") else ("The same checks", "pass")
-  s!"experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): `lake exe generate asts` writes each {lang} AST of the kernels in the canonical form of EvidentKernels.Canonical; printer-check parses {file} with {parser}, writes the function of the same name in the same form and requires the two to be equal{grammar}. {same} on `lake exe generate printed {lang}` {pass}, and on that text changed as six broken printers would print it (the tokens of << and >> swapped; parentheses dropped; the tokens of + and * swapped in WGSL, and the methods wrapping_add and wrapping_mul in Rust; {choice} swapped; the comparison tokens < and == swapped; for WGSL, the suffix u of literals dropped) {teeth}"
+  let (count, suffix) := if lang == "rust" then ("eight", "") else ("nine", "the suffix u of literals dropped; ")
+  s!"experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): `lake exe generate asts` writes each {lang} AST of the kernels in the canonical form of EvidentKernels.Canonical; printer-check parses {file} with {parser}, writes the function of the same name in the same form and requires the two to be equal{grammar}. {same} on `lake exe generate printed {lang}` {pass}, and on that text changed as {count} broken printers would print it (the tokens of << and >> swapped; parentheses dropped; the tokens of + and * swapped in WGSL, and the methods wrapping_add and wrapping_mul in Rust; {choice} swapped; the comparison tokens < and == swapped; {suffix}the tokens & and | swapped; the tokens + and - swapped in WGSL, and the methods wrapping_add and wrapping_sub in Rust; the tokens / and % swapped) {teeth}"
 
 /-- The scope of the Rust printer check on module `p`. -/
 def rustPrinterScope (p : ModPath) : String :=
@@ -202,9 +236,36 @@ def rustPrinterScope (p : ModPath) : String :=
 def wgslPrinterScope (p : ModPath) : String :=
   s!"the WGSL functions {kernelNames p} in src/shaders/{p.text}.wesl, with `public` removed, parse with naga to the WGSL ASTs they are printed from: the same name, parameters and their types (array<u32, N> and ptr<function, array<u32, N>> included), result type, var and let declarations, assignments, stores through a pointer{if hasLoop p then ", for loops (their initializer, condition, increment and body)" else ""} and return in source order, and expression trees (operators, operands and their grouping, select calls with their comparison and which value is taken when it holds, array value constructors and their arguments, indirection and indexing, literal values with the type naga gives them). The comparison is on naga's IR, after its type inference and constant evaluation, and naga accepts text that the WGSL grammar rejects (x ^ x << 13u), so the same text is also read with the productions of the WGSL grammar (the subset of EvidentKernels.WgslGrammar), which give the same trees, with every literal suffixed u as printed. Front ends that checked the text: naga 30.0.2 and that grammar check (syntax only); no other WGSL implementation, such as Tint, was run. The grammar check assumes that its productions are copied correctly from the specification and that the WGSL grammar is unambiguous; neither is proven. Says nothing about other ASTs (for those the claim stays assumed), other naga versions or other WGSL implementations"
 
+/-- The scope of the GPU test of the function `f` of module `p` on lavapipe, on the `n` rows
+of `file`, the test vector file of `f` in the directory of the module. -/
+def lavapipeFnScope (p : ModPath) (f file : String) (n : Nat) : String :=
+  s!"on lavapipe, the function {f} of src/shaders/{p.text}.wesl returns the Lean reference on every one of the {n} rows of src/{p.text}/{file}. Says nothing about other inputs, GPU hardware, other drivers or other wgpu versions"
+
+/-- For a model whose per-model manifest has neither `gpu_values` nor `gpu_matches_lean`, the
+claims that the GPU test of this crate bears on, one per function: the claim, whether the
+test replaces it (a claim that the function is not run on a GPU) or is a further support of
+it, the function and its test vector file. -/
+def gpuTests (p : ModPath) : List (String × Bool × String × String) :=
+  if p == ⟨"image", "tile_pattern"⟩ then
+    [("cpu_gpu_agreement", false, "tile_pattern_word", "vectors.txt"),
+     ("masked_gpu_values", true, "tile_pattern_masked_word", "vectors_masked.txt")]
+  else []
+
+/-- The claims of `gpuTests p`, as the text that names them. -/
+def gpuTestClaims (p : ModPath) : String :=
+  " and ".intercalate ((gpuTests p).map (·.1))
+
 /-- Further supports of a claim of the per-model manifest of `p`, from the tests of this
-crate. -/
-def furtherSupports (p : ModPath) (n : Nat) : String → List EvidentStd.Assurance.Support
+crate. `n` is the number of rows of the test vector file of the model, and `rows` the number
+of rows of each test vector file of the model, by name. -/
+def furtherSupports (p : ModPath) (n : Nat) (rows : List (String × Nat)) (c : String) :
+    List EvidentStd.Assurance.Support :=
+  match c, (gpuTests p).find? (·.1 == c) with
+  | _, some (_, false, f, file) =>
+    [⟨.tested, lavapipeEvidence, lavapipeFnScope p f file ((rows.lookup file).getD 0), []⟩]
+  | c, _ => supports c
+where
+  supports : String → List EvidentStd.Assurance.Support
   | "gpu_matches_lean" => [⟨.tested, lavapipeEvidence, lavapipeScope p n, []⟩]
   | "rust_printer_faithful" => [⟨.tested, printerEvidence "rust", rustPrinterScope p, []⟩]
   | "wgsl_printer_faithful" => [⟨.tested, printerEvidence "wgsl", wgslPrinterScope p, []⟩]
@@ -215,18 +276,23 @@ def furtherSupports (p : ModPath) (n : Nat) : String → List EvidentStd.Assuran
 `(function, mutants, equivalent)` per kernel. -/
 def mutantClaim (p : ModPath) (target : String) (rows : List (String × Nat × Nat)) :
     Evidentc.Claim :=
+  let see := if (gpuTests p).isEmpty then "gpu_values or gpu_matches_lean" else gpuTestClaims p
   let rust := target == "rust"
   let file := if rust then s!"src/{p.text}.rs" else s!"src/shaders/{p.text}.wesl"
   let test := if rust then "rust_matches_lean_vectors" else "wesl_on_gpu_matches_lean_vectors"
   let run := if rust then
-      "experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): cargo test --features random,checksum"
+      "experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): cargo test --features random,checksum,image"
     else
-      s!"experiments/gpu-conformance/run.sh on Mesa lavapipe (see gpu_values or gpu_matches_lean; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test"
+      s!"experiments/gpu-conformance/run.sh on Mesa lavapipe (see {see}; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test"
+  let ops := if rust then
+      "^ by | and by &, ^= by |= and by &=, << by >> and >> by <<, & by | and | by &, the methods wrapping_add by wrapping_sub and by wrapping_mul, wrapping_mul by wrapping_add, wrapping_sub by wrapping_add and rotate_left by rotate_right, % by / and / by %, < by <= and == by !=, the two values of an if expression swapped"
+    else
+      "^ by | and by &, ^= by |= and by &=, << by >> and >> by <<, & by | and | by &, + by - and by *, - by +, * (a product) by +, % by / and / by %, < by <= and == by !=, the increment ++ of a loop by --, the first two arguments of a select swapped"
   let counts := "; ".intercalate (rows.map fun (f, m, e) =>
     s!"{f}: {m} mutants, {m - e} detected, {e} equivalent")
   ⟨s!"{target}_tests_detect_mutants", .tested,
     s!"experiments/evident-kernels/mutants.py {target}, run by {run} on each mutated copy of the crate; the script fails unless every mutant fails the test {test} of this model and no test of another model, except the mutants it lists as equivalent, which must survive. The counts are those of mutants.py {target} --counts",
-    s!"the mutants of the kernels in {file} that mutants.py selects by default (one operator or one integer constant replaced in one line, at one occurrence of each distinct line): {counts}. Mutation score: every mutant not listed as equivalent is detected. The equivalent mutants are argued by hand to return the same value on every input, not proven. Says nothing about other kinds of faults (a deleted line, a wrong variable, two changes at once), or about the other occurrences of a line (mutants.py --all, not run in CI)"⟩
+    s!"the mutants of the kernels in {file} that mutants.py selects by default (one change in one line, at one occurrence of each distinct line; the changes are exactly these: {ops}; an integer constant n by n - 1 and by n + 1, keeping a shift amount below 32 and an index inside its array; no other operator is changed): {counts}. Mutation score: every mutant not listed as equivalent is detected. The equivalent mutants are argued by hand to return the same value on every input, not proven. Says nothing about other kinds of faults (a deleted line, a wrong variable, two changes at once), or about the other occurrences of a line (mutants.py --all, not run in CI)"⟩
 
 /-- `mutants.py --counts` output for module `p`: `(function, mutants, equivalent)` for each
 of its kernels, in order. -/
@@ -244,13 +310,17 @@ def readCounts (p : ModPath) (path : System.FilePath) : IO (List (String × Nat 
 
 /-- The per-model manifest at `src` as this crate ships it, one claim per line: the claim
 `wesl_output_validates` replaced by `weslClaims p`, the claim `gpu_values` (if any) by
-`gpuClaims`, the further supports of `furtherSupports`, the claims about the mutation
-testing of the crate's tests (`mutantClaim`, from the `mutants.py --counts` output in
-`rustCounts` and `weslCounts`), and, for each claim, its target and layer (`classify`).
-`vectors` is the test vector file of the model, whose rows the GPU test runs. Fails on a
-claim that `classify` does not know. -/
-def manifest (p : ModPath) (src vectors rustCounts weslCounts : System.FilePath) :
-    IO UInt32 := do
+`gpuClaims`; for a model of `gpuTests`, each claim there that the GPU test replaces by a
+tested claim of the same id, and the claim `gpu_values_other_platforms` by the crate's; the
+further supports of `furtherSupports`, the claims about the mutation testing of the crate's
+tests (`mutantClaim`, from the `mutants.py --counts` output in `rustCounts` and
+`weslCounts`), and, for each claim, its target and layer (`classify`). `vectors` is the test
+vector file of the model, whose rows the GPU test runs, and `more` the further test vector
+files of a model whose functions take arguments of different shapes. Fails on a claim that
+`classify` does not know, on a claim of `gpuTests` that the manifest lacks, and on a claim id
+that would be listed twice. -/
+def manifest (p : ModPath) (src vectors rustCounts weslCounts : System.FilePath)
+    (more : List System.FilePath := []) : IO UInt32 := do
   let lines := (← IO.FS.readFile src).splitOn "\n"
   let isClaim (l : String) := l.startsWith "    {\"claim\": "
   let before := lines.takeWhile (!isClaim ·)
@@ -261,18 +331,37 @@ def manifest (p : ModPath) (src vectors rustCounts weslCounts : System.FilePath)
   unless (claims.filter (·.id == "wesl_output_validates")).length == 1 do
     IO.eprintln s!"{src}: expected one claim wesl_output_validates"
     return 1
-  let n := ((← IO.FS.lines vectors).filter fun l => !l.startsWith "#").size
-  let gpu := if claims.any (·.id == "gpu_values") then [] else [gpuClaims.gpuElsewhere "gpu_matches_lean"]
+  let count (f : System.FilePath) : IO Nat := do
+    pure ((← IO.FS.lines f).filter fun l => !l.startsWith "#").size
+  let n ← count vectors
+  let rows ← (vectors :: more).mapM fun f => do pure (f.fileName.getD "", ← count f)
+  for (c, _) in gpuTests p do
+    unless claims.any (·.id == c) do
+      IO.eprintln s!"{src}: expected a claim {c}, which the GPU test of {p.text} bears on"
+      return 1
+  -- The claim that the values elsewhere are not tested: the crate's, unless gpu_values gives
+  -- it; for a model of `gpuTests`, it replaces the per-model one.
+  let elsewhere := if (gpuTests p).isEmpty then "gpu_matches_lean" else gpuTestClaims p
+  let gpu := if claims.any (·.id == "gpu_values") then [] else [gpuClaims.gpuElsewhere elsewhere]
   let claims := claims.flatMap (fun c =>
       if c.id == "wesl_output_validates" then weslClaims p
       else if c.id == "gpu_values" then gpuClaims p n
-      else [c]) ++ gpu ++
+      else if c.id == "gpu_values_other_platforms" && !(gpuTests p).isEmpty then []
+      else match (gpuTests p).find? (·.1 == c.id) with
+        | some (_, true, f, file) =>
+          [⟨c.id, .tested, lavapipeEvidence, lavapipeFnScope p f file ((rows.lookup file).getD 0)⟩]
+        | _ => [c]) ++ gpu ++
     [mutantClaim p "rust" (← readCounts p rustCounts), mutantClaim p "wesl" (← readCounts p weslCounts)]
+  let ids := claims.map (·.id)
+  for c in ids do
+    unless (ids.filter (· == c)).length == 1 do
+      IO.eprintln s!"{src}: the claim {c} would be listed twice"
+      return 1
   let mut out := #[]
   for c in claims do
     let some (t, l) := classify c.id
       | IO.eprintln s!"{src}: no target and layer for the claim {c.id}"; return 1
-    out := out.push (ManifestClaim.json ⟨c, t, l, furtherSupports p n c.id⟩)
+    out := out.push (ManifestClaim.json ⟨c, t, l, furtherSupports p n rows c.id⟩)
   unless after.head? == some "  ]" do
     IO.eprintln s!"{src}: expected the claims to end the manifest"
     return 1
@@ -297,10 +386,10 @@ def report (dir : System.FilePath) : IO UInt32 := do
 
 def main (args : List String) : IO UInt32 := do
   match args with
-  | ["manifest", path, src, vectors, rustCounts, weslCounts] =>
+  | "manifest" :: path :: src :: vectors :: rustCounts :: weslCounts :: more =>
     let some m := kernelsPackage.modules.find? (·.path.text == path)
       | IO.eprintln s!"no module {path}"; pure 2
-    manifest m.path src vectors rustCounts weslCounts
+    manifest m.path src vectors rustCounts weslCounts (more.map System.FilePath.mk)
   | ["report", dir] => report dir
   | ["modules"] =>
     for m in kernelsPackage.modules do IO.println m.path.text
@@ -328,5 +417,5 @@ def main (args : List String) : IO UInt32 := do
     pure 0
   | _ =>
     IO.eprintln ("usage: generate (modules | entry DOMAIN/MODEL | layout DIR | asts | wgsl-grammar DIR | printed (rust | wgsl) DOMAIN/MODEL | " ++
-      "manifest DOMAIN/MODEL FILE VECTORS RUST-COUNTS WESL-COUNTS | report DIR)")
+      "manifest DOMAIN/MODEL FILE VECTORS RUST-COUNTS WESL-COUNTS [VECTORS...] | report DIR)")
     pure 2

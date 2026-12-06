@@ -1,6 +1,6 @@
 // Compares two builds of sin_f32 and cos_f32 bit for bit on every f32 value x with |x| <= pi:
 // the emitted functions (crate `sincos_f32`) and a mutant of them (crate `sincos_mutant`, built
-// from `lake exe generate rust-sincos-mutant NAME`), under the equality of scripts/f32_results.rs.
+// from `lake exe generate sincos-mutant NAME`), under the equality of scripts/f32_results.rs.
 // check.sh runs it on the mutant without the third part of the Cody-Waite split, which is
 // predicted to give the same bits on the whole domain (an equivalent mutant there).
 //

@@ -1,5 +1,17 @@
 # exp-f32: pre-registration of `sin` and `cos`
 
+> **Moved.** This pre-registration was written and committed in `experiments/exp-f32`, and
+> moved here unchanged below this note when the mathlib-free part of `sin` and `cos` (the
+> programs, their lowerings, the mutants, the generator commands and the tests) moved to
+> `experiments/f32-transcendentals`, so that this part depends on Lean core and evidentc only.
+> The error bound stayed in `experiments/exp-f32` (`ExpF32/SinCosBound.lean`, with mathlib).
+> The text below names the places before the move: the module of the programs is now
+> `F32Transcendentals/SinCos.lean` of this directory, the `README.md` it refers to is the one
+> of this directory, the manifest and the cost of `sin` and `cos` are those of
+> `generate sincos-manifest` and `sincos-cost.json` here, and the axioms of the bound are
+> printed by `experiments/exp-f32/check.sh`. What the move changed against H6 is recorded in
+> `README.md`.
+
 This document was written before the definitions, the proofs and the checks of `sin` and `cos`
 in this experiment were committed. It fixes the hypotheses, the scope, the acceptance criteria
 and the negative controls of that addition, so that the results in `README.md` can be read

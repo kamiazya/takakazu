@@ -1,9 +1,9 @@
-import ExpF32.SinCos
+import F32Transcendentals.SinCos
 
 /-!
 # Mutants of `sin` and `cos`, the negative controls of the measurement
 
-Each mutant changes one part of `ExpF32.SinCos.sinProgram` and `cosProgram`, and is emitted
+Each mutant changes one part of `F32Transcendentals.SinCos.sinProgram` and `cosProgram`, and is emitted
 through the same Rust lowering, so that `check.sh` runs it through the measurement that the
 programs pass (`sincos_cpu.rs`):
 
@@ -15,9 +15,9 @@ They are not models: nothing is proven about them. This module depends on Lean c
 evidentc only.
 -/
 
-namespace ExpF32.SinCosMutant
+namespace F32Transcendentals.SinCosMutant
 
-open Evidentc Evidentc.Ir ExpF32.SinCos
+open Evidentc Evidentc.Ir F32Transcendentals.SinCos
 
 /-- The declarations with the declaration `name` replaced by `e`. -/
 def replace (name : String) (e : FExpr) : List (String × FExpr) :=
@@ -48,4 +48,4 @@ def all : List (String × (F32Program × F32Program)) :=
 -- Each mutant passes the IR's checks, so the lowering prints it as it prints the programs.
 #guard all.all fun m => m.2.1.checked && m.2.2.checked
 
-end ExpF32.SinCosMutant
+end F32Transcendentals.SinCosMutant

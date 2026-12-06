@@ -2,7 +2,8 @@
 // compute shader on the Vulkan backend, and compares every output word with the Rust
 // module of the same crate on the same inputs. A function gives one or several output words
 // per item (the state update of xoshiro128 gives the four words of the next state, and one
-// try of a uniform integer below a bound gives the value and whether it is accepted).
+// try of a uniform integer below a bound gives the value and whether it is accepted), from up
+// to nine input words per item (the masked tile pattern).
 //
 // Usage: gpu-conformance [RANDOM_COUNT [SHADER_DIR]]
 //
@@ -24,9 +25,13 @@
 //   states). bounded_u32_try: the pairs of a candidate and a bound of `generate vectors` of
 //   experiments/bounded-u32 (144 edge cases, among them the candidates at and below the
 //   threshold of 16 bounds, and 1000 xorshift32-spread pairs with the bound shifted right by
-//   0 to 31 bits). The documented known values of the chip word, the xoshiro128 outputs and
-//   state update, the try of a bounded integer and the CRC are also checked against the
-//   Rust module.
+//   0 to 31 bits). tile_pattern_word and tile_pattern_masked_word: the inputs of `generate
+//   vectors` and `generate vectors-masked` of experiments/tile-pattern (the known inputs, then
+//   4096 inputs each from a SplitMix64 sequence with a fixed seed: small image dimensions and
+//   word indices for most, any words for some; for the masked function also the masks 0 and
+//   all ones, 33 to 64 channels and the amplitudes 0 and 255). The documented known values of
+//   the chip word, the xoshiro128 outputs and state update, the try of a bounded integer, the
+//   tile pattern and the CRC are also checked against the Rust module.
 // * random: RANDOM_COUNT items (default 4194304) of words from splitmix64 with a fixed
 //   seed, different for each function.
 //
@@ -38,6 +43,7 @@ use std::path::{Path, PathBuf};
 use std::process::exit;
 
 use evident_kernels::checksum::crc16_ccitt_false::crc16_ccitt_false_magic_id;
+use evident_kernels::image::tile_pattern::{tile_pattern_masked_word, tile_pattern_word};
 use evident_kernels::random::bounded_u32::bounded_u32_try;
 use evident_kernels::random::chip_word::{xorshift32_chip_word, xorshift32_state32};
 use evident_kernels::random::xorshift32::xorshift32_step;
@@ -55,7 +61,7 @@ struct Kernel {
     rust: fn(&[u32], &mut [u32]),
 }
 
-const KERNELS: [Kernel; 9] = [
+const KERNELS: [Kernel; 11] = [
     Kernel { name: "xorshift32_step", arity: 1, words: 1, rust: |a, o| o[0] = xorshift32_step(a[0]) },
     Kernel { name: "xorshift32_chip_word", arity: 1, words: 1, rust: |a, o| o[0] = xorshift32_chip_word(a[0]) },
     Kernel { name: "xorshift32_state32", arity: 1, words: 1, rust: |a, o| o[0] = xorshift32_state32(a[0]) },
@@ -83,6 +89,18 @@ const KERNELS: [Kernel; 9] = [
         },
     },
     Kernel { name: "bounded_u32_try", arity: 2, words: 2, rust: |a, o| o.copy_from_slice(&bounded_u32_try(a[0], a[1])) },
+    Kernel {
+        name: "tile_pattern_word",
+        arity: 8,
+        words: 1,
+        rust: |a, o| o[0] = tile_pattern_word(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]),
+    },
+    Kernel {
+        name: "tile_pattern_masked_word",
+        arity: 9,
+        words: 1,
+        rust: |a, o| o[0] = tile_pattern_masked_word(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]),
+    },
 ];
 
 const WORKGROUP: u32 = 64;
@@ -175,6 +193,77 @@ fn bounded_pairs() -> Vec<[u32; 2]> {
     v
 }
 
+/// SplitMix64 (experiments/tile-pattern: splitmix64): advances the state and returns the
+/// output.
+fn splitmix64(s: &mut u64) -> u64 {
+    *s = s.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    let mut z = *s;
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}
+
+/// experiments/tile-pattern: vectorInputs (TilePattern.knownInputs, then `generated` on four
+/// draws each), or, if `masked`, maskedVectorInputs (TilePattern.knownMaskedInputs, then
+/// `generatedMasked` on five draws each), as inputs of eight or nine words.
+fn tile_inputs(masked: bool) -> Vec<u32> {
+    let mut v: Vec<u32> = if masked {
+        vec![
+            0xAA55_AA55, 0xAA55_AA55, 0, 4, 0b0101, 16, 1, 16, 0x8080_8080,
+            0xAA55_AA55, 0xAA55_AA55, 1, 3, 0b010, 16, 2, 0x20, 0xFF01_F00E,
+            0xFFFF_FFFF, 0, 10, 5, 0b10110, 8, 1, 255, 0x0102_0304,
+            0x1234_5678, 0x9ABC_DEF0, 7, 4, 0xFFFF_FFFF, 8, 1, 7, 0xDEAD_BEEF,
+            0x1234_5678, 0x9ABC_DEF0, 7, 4, 0, 8, 1, 7, 0xDEAD_BEEF,
+            0xFFFF_FFFF, 0xFFFF_FFFF, 8, 33, 0x0000_0001, 8, 0, 9, 0x1010_1010,
+            0, 0, 10, 40, 0xFFFF_FFFF, 3, 3, 0, 0x7F80_FF00,
+        ]
+    } else {
+        vec![
+            0xAA55_AA55, 0xAA55_AA55, 0, 4, 16, 1, 16, 0x8080_8080,
+            0xAA55_AA55, 0xAA55_AA55, 1, 4, 16, 2, 0x20, 0xFF01_F00E,
+            0xFFFF_FFFF, 0, 10, 1, 8, 1, 255, 0x0102_0304,
+            0x1234_5678, 0x9ABC_DEF0, 10, 1, 8, 1, 7, 0xDEAD_BEEF,
+            0x1234_5678, 0x9ABC_DEF0, 1000, 0, 0, 0, 7, 0xDEAD_BEEF,
+            0x0F0F_0F0F, 0xF0F0_F0F0, 0x4000_0001, 1, 3, 3, 0x1FF, 0x00FF_00FF,
+        ]
+    };
+    let lo = |r: u64| r as u32;
+    let hi = |r: u64| (r >> 32) as u32;
+    let mut s: u64 = if masked { 0x4D41_534B } else { 0x5449_4C45 };
+    for _ in 0..4096 {
+        let r0 = splitmix64(&mut s);
+        let r1 = splitmix64(&mut s);
+        let r2 = splitmix64(&mut s);
+        let r3 = splitmix64(&mut s);
+        let w = if r1 % 8 == 0 { hi(r1) } else { hi(r1) % 4096 };
+        let small = (r2 % if masked { 6 } else { 5 }) as u32;
+        let (c, wd, sc) = if (r2 >> 24) % 16 == 0 {
+            (hi(r2) % (1 << 16), hi(r2) >> 16, lo(r2) % 256)
+        } else if masked && (r2 >> 28) % 8 == 0 {
+            (33 + (r2 % 32) as u32, ((r2 >> 8) % 70) as u32, ((r2 >> 16) % 5) as u32)
+        } else {
+            (small, ((r2 >> 8) % 70) as u32, ((r2 >> 16) % 5) as u32)
+        };
+        if masked {
+            let r4 = splitmix64(&mut s);
+            let m = match r3 % 8 {
+                0 => 0xFFFF_FFFF,
+                1 => 0,
+                _ => hi(r3),
+            };
+            let a = match r4 % 16 {
+                0 => 0,
+                1 => 255,
+                _ => (r4 % 512) as u32,
+            };
+            v.extend([lo(r0), hi(r0), w, c, m, wd, sc, a, hi(r4)]);
+        } else {
+            v.extend([lo(r0), hi(r0), w, c, wd, sc, (r3 % 512) as u32, hi(r3)]);
+        }
+    }
+    v
+}
+
 /// The input words of the vectors set of a function.
 fn vectors(name: &str) -> Vec<u32> {
     match name {
@@ -204,6 +293,8 @@ fn vectors(name: &str) -> Vec<u32> {
         "xoshiro128ss_output" => xoshiro_pairs().iter().map(|p| p[0]).collect(),
         "xoshiro128_next" | "xoshiro128_advance" => xoshiro_states().concat(),
         "bounded_u32_try" => bounded_pairs().concat(),
+        "tile_pattern_word" => tile_inputs(false),
+        "tile_pattern_masked_word" => tile_inputs(true),
         "crc16_ccitt_false_magic_id" => {
             // experiments/crc16: vectorInputs, flattened as magic, id.
             let mut v = vec![
@@ -348,6 +439,26 @@ fn main() {
         (bounded_u32_try(1, 3)[0], 1, "value of the candidate 1 below the bound 3"),
         (bounded_u32_try(1, 3)[1], 1, "the candidate 1 is accepted for the bound 3"),
         (bounded_u32_try(0, 3)[1], 0, "the candidate 0 is rejected for the bound 3"),
+        (
+            tile_pattern_word(0xAA55_AA55, 0xAA55_AA55, 0, 4, 16, 1, 16, 0x8080_8080),
+            0x9090_9090,
+            "tile pattern of a checkerboard, word 0 of an RGBA image, raised by 16",
+        ),
+        (
+            tile_pattern_word(0xAA55_AA55, 0xAA55_AA55, 1, 4, 16, 2, 0x20, 0xFF01_F00E),
+            0xFF21_FF2E,
+            "tile pattern of a checkerboard at scale 2, word 1, saturated at 255",
+        ),
+        (
+            tile_pattern_masked_word(0xAA55_AA55, 0xAA55_AA55, 0, 4, 0b0101, 16, 1, 16, 0x8080_8080),
+            0x8090_8090,
+            "masked tile pattern, channels 0 and 2 of an RGBA pixel selected",
+        ),
+        (
+            tile_pattern_masked_word(0xFFFF_FFFF, 0xFFFF_FFFF, 8, 33, 1, 8, 1, 9, 0x1010_1010),
+            0x1010_1910,
+            "masked tile pattern, channel 32 of 33 never selected",
+        ),
         (crc16_ccitt_false_magic_id(0x524B, 1), 0x1872, "CRC of magic 0x524B, id 1"),
     ];
     for (got, want, what) in known {
@@ -370,10 +481,15 @@ fn main() {
         info.name, info.device_type, info.driver, info.driver_info, info.backend, info.vendor, info.device
     );
     let mut limits = wgpu::Limits::default();
-    // The largest buffer: four words per item (the input or the output of the state update).
-    let needed = (random_count * 4 * 4) as u64;
+    // The largest buffer: nine words per item (the input of the masked tile pattern), up to
+    // what the adapter allows; a larger set is run in several dispatches (below).
+    let allowed = adapter.limits();
+    let needed = ((random_count * 9 * 4) as u64)
+        .min(allowed.max_storage_buffer_binding_size)
+        .min(allowed.max_buffer_size);
     limits.max_storage_buffer_binding_size = limits.max_storage_buffer_binding_size.max(needed);
     limits.max_buffer_size = limits.max_buffer_size.max(needed);
+    let binding = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size);
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         required_limits: limits,
         ..Default::default()
@@ -396,7 +512,13 @@ fn main() {
         for (set, input) in sets {
             let items = input.len() / kernel.arity;
             let w = kernel.words;
-            let gpu = run_gpu(&device, &queue, &wgsl, &input, items, w);
+            // Items per dispatch, so that neither buffer exceeds the device limits; the
+            // outputs of the dispatches are concatenated in item order.
+            let per = (binding / (4 * kernel.arity.max(w)) as u64) as usize;
+            let gpu: Vec<u32> = input
+                .chunks(per * kernel.arity)
+                .flat_map(|part| run_gpu(&device, &queue, &wgsl, part, part.len() / kernel.arity, w))
+                .collect();
             let mut cpu = vec![0u32; items * w];
             for (item, out) in input.chunks_exact(kernel.arity).zip(cpu.chunks_exact_mut(w)) {
                 (kernel.rust)(item, out);

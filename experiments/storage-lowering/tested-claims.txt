@@ -22,3 +22,5 @@ uniform_negative_controls	differs from the program on {ucompare.swap} of the
 uniform_negative_controls	per set default {ucompare.set.default.swap}, undamped {ucompare.set.undamped.swap}, negative_b {ucompare.set.negative_b.swap}, a_inf {ucompare.set.a_inf.swap}, b_nan {ucompare.set.b_nan.swap}, d_neg_inf {ucompare.set.d_neg_inf.swap};
 uniform_negative_controls	on {ucompare.same}, per set default {ucompare.set.default.same}, undamped {ucompare.set.undamped.same}, negative_b {ucompare.set.negative_b.same}, a_inf {ucompare.set.a_inf.same}, b_nan {ucompare.set.b_nan.same}, d_neg_inf {ucompare.set.d_neg_inf.same}.
 uniform_negative_controls	has no value on {ucompare.u32} of
+uniform_as_element_control	differs from the program on {ucompare.aelem} of the
+uniform_as_element_control	per set default {ucompare.aset.default.aelem}, undamped {ucompare.aset.undamped.aelem}, negative_b {ucompare.aset.negative_b.aelem}, a_inf {ucompare.aset.a_inf.aelem}, b_nan {ucompare.aset.b_nan.aelem}, d_neg_inf {ucompare.aset.d_neg_inf.aelem}.
