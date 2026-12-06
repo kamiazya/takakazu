@@ -1,0 +1,5 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+exposure_application	agree on {exposure.agree} of {exposure.functions} functions in both readings; {exposure.exposed} exposed, {exposure.exposed_inlined} with the lets inlined
+exposure_application	the oracle's controls: {exposure.controls} of 6 as expected, and the mutated oracle disagrees on C4

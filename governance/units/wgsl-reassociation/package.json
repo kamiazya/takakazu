@@ -1,0 +1,8 @@
+{
+ "unit": "wgsl-reassociation/package",
+ "experiment": "wgsl-reassociation",
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "a relational semantics of the WGSL f32 AST that admits reassociation and commutation of + and *, and a decidable exposure check, Lean v4.19.0"
+}
