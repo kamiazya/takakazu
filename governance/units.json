@@ -944,7 +944,7 @@
    "destinations": [
     "retain"
    ],
-   "scope": "the lifecycle contract of a stateful component over the heat step of experiments/heat-grid (create, submit, complete, commit, discard, query, reset, dispose): an invariant over histories preserved by every sequence of operations, typed failures that leave the state unchanged, and a differential test of a Rust host on the CPU; no GPU host yet, Lean v4.19.0"
+   "scope": "the lifecycle contract of a stateful component over the heat step of experiments/heat-grid (create, submit, complete, commit, discard, query, reset, dispose): an invariant over histories preserved by every sequence of operations, typed failures that leave the state unchanged, a differential test of a Rust host on the CPU, and a resident and a fresh GPU host tested against the same trace on lavapipe by experiments/gpu-conformance/run-lifecycle.sh (opt-in, not in CI); Lean v4.19.0"
   },
   {
    "unit": "f32-transcendentals/rings",
