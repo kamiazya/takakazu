@@ -1,0 +1,25 @@
+# LsiWitness: a small reified language of operators on cyclic sequences of residues modulo m, a
+# checker that recognizes the cyclic convolution with a witness (an impulse response) or refutes
+# linearity or shift invariance with a checked counterexample, and says unknown otherwise (Lean
+# core, the shared evidentc library and experiments/ntt-convolution only, no mathlib).
+name = "lsi-witness"
+defaultTargets = ["LsiWitness", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib), for the manifest.
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# NttConvolution: sequences as functions on the natural numbers, sum, the cyclic convolution
+# cconv, the transforms ntt and intt and the convolution theorem (experiments/ntt-convolution,
+# which requires experiments/modular-arithmetic).
+[[require]]
+name = "ntt-convolution"
+path = "../ntt-convolution"
+
+[[lean_lib]]
+name = "LsiWitness"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

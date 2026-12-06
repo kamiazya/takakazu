@@ -1,0 +1,24 @@
+# ConvFusion: the fusion of a chain of cyclic convolutions with fixed filters in the domain of
+# the number-theoretic transform of experiments/ntt-convolution (Lean core, the shared evidentc
+# library, experiments/modular-arithmetic and experiments/ntt-convolution only, no mathlib).
+# The proofs are about Nat.
+name = "conv-fusion"
+defaultTargets = ["ConvFusion", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib), for manifests.
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# NttConvolution: the direct transform modulo m, its inverse, the cyclic convolution and the
+# convolution theorem (experiments/ntt-convolution, which requires experiments/modular-arithmetic).
+[[require]]
+name = "ntt-convolution"
+path = "../ntt-convolution"
+
+[[lean_lib]]
+name = "ConvFusion"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

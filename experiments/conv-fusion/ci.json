@@ -1,0 +1,5 @@
+{
+  "timeout-minutes": 30,
+  "lake-dependencies": ["ntt-convolution", "modular-arithmetic"],
+  "tools": []
+}

@@ -1098,6 +1098,52 @@
     "retain"
    ],
    "scope": "failure-dependent transitions of a stateful component composed, as Lake path dependencies, of the heat part of experiments/stateful-lifecycle and the pattern part of experiments/derived-reuse: heat jobs of k steps with a declared failure of the step (an Evidentc.Outcomes.Decl of kind realization), injected retries within and beyond a bound, resource failures, device faults and a device loss, a declared partial commit, and a stale-cache policy; no advance or publication outside the declared transitions, retry as one attempt, recovery after reset and reinit, and lost instances failing until reinitialized, proven for every sequence of operations, and a differential test of a Rust host on the CPU that realizes each injection, with eight variants; no refinement against the single pending step of stateful-lifecycle, no cache of values derived from the heat part, no GPU, Lean v4.19.0"
+  },
+  {
+   "unit": "exp-realization-choice/package",
+   "experiment": "exp-realization-choice",
+   "destinations": [
+    "retain"
+   ],
+   "scope": "a selector between the proven exp program (inlined) and the assumed native exp for the Beer–Lambert channel of experiments/assumed-ops, per target, from a requested relative bound on the model domain and a set of granted assumptions, or a realization named explicitly, with its soundness, refusal, proven-only, monotonicity and manifest theorems and the composed 25u bound of the polynomial channel, Lean v4.19.0; retained because the selector is over one model's table and the bound layer needs mathlib through assumed-ops and binary32-real; the general mechanism belongs to the issues on several realizations per model and on target capabilities"
+  },
+  {
+   "unit": "conv-cost-model/package",
+   "experiment": "conv-cost-model",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "a selector among realizations of the cyclic and padded linear convolution modulo m with fixed filters (direct, quadratic and radix-2 transforms filter by filter, the generated 8-point conv8), proven for every request, cost function and input to return an applicable candidate with the values of the direct convolution, with the padding of a chain of linear convolutions, two static cost models and their crossovers, negative controls, and a CPU timing recorded on one machine; no floating point, Lean v4.19.0"
+  },
+  {
+   "unit": "lsi-witness/package",
+   "experiment": "lsi-witness",
+   "manifests": [
+    "out/manifest.json"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "a reified language of operators on cyclic sequences of residues modulo m and a checker that returns an impulse response with the theorem that the operator is the cyclic convolution with it on every input, or a counterexample proven to break linearity or shift invariance, or unknown; complete on the operators of input, shift, scale and add, with operators outside them proven to be convolutions on which it says unknown; the transform route of experiments/ntt-convolution exact for every recognized operator; no generated code, Lean v4.19.0"
+  },
+  {
+   "unit": "conv-fusion/package",
+   "experiment": "conv-fusion",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the fusion of two cyclic convolutions with fixed filters in the domain of the direct number-theoretic transform modulo m of experiments/ntt-convolution: associativity of the cyclic convolution, one forward and one inverse transform with a precomputed spectrum in place of two of each with equal residues, normalization once, a rewrite of a chain of steps that merges runs of filters only, kernel-decided counterexamples for crop, clip, square, another modulus, halving, insufficient padding and normalization per stage, and static counts; no generated code, Lean v4.19.0"
+  },
+  {
+   "unit": "semiring-graph/package",
+   "experiment": "semiring-graph",
+   "manifests": [
+    "out/manifest.json"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "reachability and bounded least-weight walks in finite directed graphs as matrix powers over the Boolean semiring and min-plus over the natural numbers with an explicit infinity, with the semiring laws, the identities against walks defined without matrices (reusing the walks of certifying-bfs), entry-list and CSR products proven equal to the dense product, Jacobi Bellman-Ford rounds and accepted BFS certificates related to the same semantics, u32 saturating min-plus proven equal to the exact one only below a stated bound, stabilization at n - 1 edges and closed-form operation counts; hand-written Rust tested on vectors; no generated code, Lean v4.19.0"
   }
  ]
 }

@@ -1,0 +1,31 @@
+# ConvCostModel: a selector among realizations of the cyclic (and padded linear) convolution
+# modulo m, proven to return the direct convolution for every request, cost function and input,
+# with two static cost models and their crossovers (Lean core, the shared evidentc library,
+# experiments/radix2-fft, experiments/ntt-convolution and experiments/modular-arithmetic only,
+# no mathlib).
+name = "conv-cost-model"
+defaultTargets = ["ConvCostModel", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# NttConvolution: the direct transform, its inverse, the convolutions, the admissible parameters
+# and the 8-point program conv8 (experiments/ntt-convolution).
+[[require]]
+name = "ntt-convolution"
+path = "../ntt-convolution"
+
+# Radix2Fft: the radix-2 transform proven equal to the direct one, and the number of butterflies
+# (experiments/radix2-fft).
+[[require]]
+name = "radix2-fft"
+path = "../radix2-fft"
+
+[[lean_lib]]
+name = "ConvCostModel"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
