@@ -31,6 +31,14 @@
 # third part of the Cody-Waite split, that must give the same bits on every input of the
 # domain, an equivalent mutant there), and their tested claims with the rules in
 # tested-claims-sincos.txt, with a copy with a wrong count that must fail.
+# Then the shading kernel sin(ln x) (F32Transcendentals.Rings; its bound is ExpF32.RingsBound in
+# experiments/exp-f32): its code generation and the static cost against the committed
+# rings-cost.json, rustc and naga on the emitted code, the Lean vectors against the Python
+# implementations of log and sin composed and against sin(ln x) to 70 digits (and a changed
+# vector that it must reject), the requirement checker on the proven claims, the emitted Rust
+# against the Lean vectors and against the proven bound on every f32 value with
+# 1/16 <= x <= 16, the negative controls (two mutants that must leave the bound), and its tested
+# claims with the rules in tested-claims-rings.txt, with a copy with a wrong count that must fail.
 #
 # No GPU run is part of this experiment.
 #
@@ -102,7 +110,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 20 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 28 <<<"$axioms"
 
 step "log: code generation (log-rust, log-wesl, log-vectors, log-manifest) and the static cost"
 lake exe generate log-rust > out/log_f32.rs
@@ -209,8 +217,26 @@ done
 lake exe generate sincos-cost > out/sincos_cost.json
 python3 ../../scripts/cost-check.py sincos-cost.json out/sincos_cost.json out/sincos_manifest.json
 
+step "rings: code generation (rings-rust, rings-wesl, rings-vectors, rings-manifest) and the static cost"
+lake exe generate rings-rust > out/rings_f32.rs
+lake exe generate rings-wesl > out/rings_f32.wesl
+lake exe generate rings-vectors > out/rings_vectors.txt
+lake exe generate rings-manifest > out/rings_manifest.json
+for f in out/rings_f32.rs out/rings_f32.wesl out/rings_vectors.txt out/rings_manifest.json; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+# The kernel is the logarithm followed by sin on its result: the declaration lnx, read by the
+# reduction of sin.
+grep -qF 'let lnx: f32 = ((k) * (0.693145751953125)) + ((l) + ((k) * (0.0000014286068203094172)));' out/rings_f32.rs \
+  || { echo "out/rings_f32.rs does not compute lnx as log_f32 does" >&2; exit 1; }
+grep -qF 'let s_t: f32 = ((lnx) * (0.6366197723675814)) + (4.5);' out/rings_f32.rs \
+  || { echo "out/rings_f32.rs does not reduce lnx as sin_f32 reduces x" >&2; exit 1; }
+lake exe generate rings-cost > out/rings_cost.json
+python3 ../../scripts/cost-check.py rings-cost.json out/rings_cost.json out/rings_manifest.json
+
 step "every theorem named by a proven claim is listed in Axioms.lean, or for the bounds in ../exp-f32/Axioms.lean"
-python3 - Axioms.lean ../exp-f32/Axioms.lean out/log_manifest.json out/sincos_manifest.json <<'PY'
+python3 - Axioms.lean ../exp-f32/Axioms.lean out/log_manifest.json out/sincos_manifest.json \
+  out/rings_manifest.json <<'PY'
 import json, re, sys
 axioms, bound_axioms, *manifests = sys.argv[1:]
 def listed(path):
@@ -302,6 +328,65 @@ python3 "$tc" verify "$rec" tested-claims-sincos.txt out/sincos_manifest.json
 # Teeth: the manifest with a wrong count of the inputs of [-pi, pi] measured for sin and cos.
 n=$(sed -n 's/^bound sin: \([0-9]*\) values.*/\1/p' out/sincos_cpu_bound.log)
 python3 "$tc" teeth "$rec" tested-claims-sincos.txt out/sincos_manifest.json sincos_cpu_within_bound \
+  "the $n f32 values" "the $((n + 1)) f32 values"
+
+step "rings: rustc and naga on the emitted code (shared checker)"
+bash "$checker" rust out out/rings_f32.rs
+bash "$checker" wgsl out/rings_f32.wesl
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
+
+step "rings: Lean vectors against a Python implementation, and against sin(ln x) to 70 digits"
+python3 check_rings.py out/rings_vectors.txt | tee out/check_rings.log
+python3 "$tc" grab "$rec" check_rings.py.count out/check_rings.log '^Lean rings vectors equal to .*: ([0-9]+)$'
+python3 "$tc" grab "$rec" check_rings.py.range out/check_rings.log '^vectors with 1/16 .* \(70 digits\): ([0-9]+), largest'
+python3 "$tc" grab "$rec" check_rings.py.max_u out/check_rings.log '^vectors with 1/16 .*, largest absolute error ([0-9.]+) u$'
+# Teeth: the result for x = 2.0 (a line "1073741824 z") moved by one unit in the last place must
+# be rejected.
+awk '$1 == 1073741824 { $2 = $2 + 1 } { print }' out/rings_vectors.txt > out/rings_vectors_teeth.txt
+cmp -s out/rings_vectors.txt out/rings_vectors_teeth.txt \
+  && { echo "the negative control did not change the rings vectors" >&2; exit 1; }
+if python3 check_rings.py out/rings_vectors_teeth.txt > out/check_rings_teeth.log 2>&1; then
+  echo "check_rings.py accepted a changed result" >&2
+  exit 1
+fi
+grep -q '^mismatch: x=0x40000000' out/check_rings_teeth.log \
+  || { cat out/check_rings_teeth.log >&2; echo "check_rings.py failed for another reason" >&2; exit 1; }
+echo "check_rings.py rejects a result one unit in the last place off"
+lake exe generate rings-check rings_ir_value=proven,rings_bounded_error=proven,rings_rust_ast_denotes_program=proven
+
+step "rings: the emitted Rust against the Lean vectors, and the proven bound on every f32 with 1/16 <= x <= 16"
+rustc --edition=2021 -Dwarnings -O rings_cpu.rs --extern rings_f32=out/librings_f32.rlib -o out/rings_cpu
+./out/rings_cpu vectors out/rings_vectors.txt | tee out/rings_cpu_vectors.log
+python3 "$tc" grab "$rec" rings_cpu.rs.count out/rings_cpu_vectors.log '^vectors matched by the compiled Rust rings_f32: ([0-9]+)$'
+python3 "$tc" grab-all "$rec" rings_cpu.rs.agree. out/rings_cpu_vectors.log \
+  '^(?P<key>rings vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+./out/rings_cpu bound | tee out/rings_cpu_bound.log
+rings_bound_re='^rings (?P<key>bound): (?P<values>[0-9]+) values, (?P<outside>[0-9]+) outside 4\.2u \+ 5\.5u \|ln x\| \+ 2\^-40, largest absolute error (?P<abs_u>[0-9.]+) u \(x=0x[0-9a-f]+\), (?P<ulp>[0-9.]+) ULP \(x=0x[0-9a-f]+\), largest relative error (?P<rel_u>[0-9.]+) u \(x=0x[0-9a-f]+\)$'
+python3 "$tc" grab-all "$rec" rings_cpu.rs. out/rings_cpu_bound.log "$rings_bound_re"
+
+step "rings: negative controls, the mutants of F32Transcendentals.RingsMutant"
+# cos in place of sin, and the low part of ln 2 dropped: each must leave the proven bound on
+# some input (rings_cpu.rs bound exits with 1).
+for m in cos no-ln2lo; do
+  mkdir -p "out/rings-mutant-$m"
+  lake exe generate rings-mutant "$m" > "out/rings-mutant-$m/rings_f32.rs"
+  bash "$checker" rust "out/rings-mutant-$m" "out/rings-mutant-$m/rings_f32.rs"
+  rustc --edition=2021 -Dwarnings -O rings_cpu.rs --extern rings_f32="out/rings-mutant-$m/librings_f32.rlib" \
+    -o "out/rings-mutant-$m/rings_cpu"
+  set +e
+  "./out/rings-mutant-$m/rings_cpu" bound > "out/rings-mutant-$m/bound.log" 2>&1
+  rc=$?
+  set -e
+  grep '^rings bound' "out/rings-mutant-$m/bound.log"
+  [ "$rc" -eq 1 ] || { echo "the mutant $m was not caught (exit code $rc)" >&2; exit 1; }
+  python3 "$tc" grab-all "$rec" "mutant.$m." "out/rings-mutant-$m/bound.log" "$rings_bound_re"
+done
+
+step "rings: tested claims: the manifest of the kernel states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims-rings.txt out/rings_manifest.json
+# Teeth: the manifest with a wrong count of the inputs of the range.
+n=$(sed -n 's/^rings bound: \([0-9]*\) values.*/\1/p' out/rings_cpu_bound.log)
+python3 "$tc" teeth "$rec" tested-claims-rings.txt out/rings_manifest.json rings_cpu_within_bound \
   "the $n f32 values" "the $((n + 1)) f32 values"
 
 current=""

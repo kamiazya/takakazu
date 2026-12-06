@@ -945,6 +945,25 @@
     "retain"
    ],
    "scope": "the lifecycle contract of a stateful component over the heat step of experiments/heat-grid (create, submit, complete, commit, discard, query, reset, dispose): an invariant over histories preserved by every sequence of operations, typed failures that leave the state unchanged, and a differential test of a Rust host on the CPU; no GPU host yet, Lean v4.19.0"
+  },
+  {
+   "unit": "f32-transcendentals/rings",
+   "experiment": "f32-transcendentals",
+   "modules": [
+    "F32Transcendentals.Rings"
+   ],
+   "theorems": [
+    "F32Transcendentals.Rings.program_checked",
+    "F32Transcendentals.Rings.program_evalWith",
+    "F32Transcendentals.Rings.program_eval",
+    "F32Transcendentals.Rings.ringsRust_evalF32",
+    "F32Transcendentals.Rings.ringsWgsl_evalF32",
+    "F32Transcendentals.Rings.ringsWgsl_noConstArith"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "The shading kernel sin(ln x) on f32 (bands equally spaced in ln x) as one program of the shared IR built from the programs of ln x and sin x, checked, with its value (sin_f32 of log_f32) and its Rust and WGSL lowerings proven over every binary32 interface, and measured on every f32 value with 1/16 <= x <= 16 against f64 and, on its vectors, against sin(ln x) to 70 digits; Lean core and evidentc only (its absolute error bound on that range, ExpF32.RingsBound.rings_f32_error, composed from the bounds of log and sin, needs mathlib and is in experiments/exp-f32, which requires this package), Lean v4.19.0"
   }
  ]
 }

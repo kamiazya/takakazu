@@ -2,7 +2,7 @@
 
 Transcendental functions on `f32`, each written as an `f32` program of the shared IR from the IR's own operations and lowered to Rust and WGSL by the shared checked lowerings, as [docs/transcendentals.md](../../docs/transcendentals.md) decides for functions that are not lowered to a platform function. This package depends on Lean core and the shared evidentc library only. A proof that needs mathlib, such as an error bound against `Real.log`, is not here: it is in an experiment that requires this package ([`experiments/exp-f32`](../exp-f32/) for `log`, `sin` and `cos`).
 
-Each function has its own modules: the program (`F32Transcendentals/<Function>.lean`) and its Rust and WGSL ASTs (`F32Transcendentals/<Function>Kernel.lean`), its commands of the generator, its checks in `check.sh` and its tested-claims rules. The functions so far are the natural logarithm and `sin` and `cos`.
+Each function has its own modules: the program (`F32Transcendentals/<Function>.lean`) and its Rust and WGSL ASTs (`F32Transcendentals/<Function>Kernel.lean`), its commands of the generator, its checks in `check.sh` and its tested-claims rules. The functions so far are the natural logarithm and `sin` and `cos`; a shading kernel built from two of them, `sin(ln x)`, has modules, commands, checks and rules of the same kind.
 
 ## The natural logarithm
 
@@ -40,12 +40,33 @@ Deviations from [PREREGISTRATION-sincos.md](PREREGISTRATION-sincos.md), recorded
 
 Not done: no GPU run of `sin_f32` and `cos_f32`, and no tolerance between CPU and GPU is derived for them (`sincos_gpu_values` is `unknown`).
 
+## The shading kernel `sin(ln x)`
+
+`rings_f32(x) = sin(ln x)` is a periodic pattern in the logarithm of its input: bands equally spaced in `ln x`, which keep their look under a change of scale of `x` (the inverse of an exponential falloff fed to a periodic function). `F32Transcendentals.Rings.program` (`F32Transcendentals/Rings.lean`) is one `f32` program of the shared IR: the declarations of `Log.program`, then `lnx`, its result, then the declarations of `SinCos.sinProgram` with their names prefixed by `s_` and `x` read as `lnx`, and the result of `sinProgram` renamed alike. No new operation, and no change to `Evidentc/`, `Log.lean` or `SinCos.lean`. It was pre-registered in [PREREGISTRATION-rings.md](PREREGISTRATION-rings.md), committed on its own before the code, the proofs and the checks.
+
+- **Value and lowering (proven).** The program is checked, its value over every binary32 interface is `SinCos.sinValue ops (Log.value ops x)` (`Rings.program_evalWith`, by `rfl`), and its Rust and WGSL ASTs return that value (`Rings.ringsRust_evalF32`, `Rings.ringsWgsl_evalF32`).
+- **Bound (proven, in `experiments/exp-f32`, mathlib).** For every finite `x` with `1/16 ≤ x ≤ 16`, the kernel returns a finite `z` with `|z − sin(ln x)| ≤ 4.2·u + 5.5·u·|ln x|`, so at most `20·u` (`ExpF32.RingsBound.rings_f32_error`, `rings_f32_error_20u`), composed from `log_f32_error` and `sin_f32_error`: on the range `|ln x| ≤ 2.7726`, so the computed `ln x` lies in `[-π, π]`. The bound is absolute; a relative bound is not proven (`rings_relative_error`, unknown).
+- **Range.** Every `f32` value from `1/16` to `16`, 67108865 inputs, all of them measured (not a sample).
+- **Measurement.** The compiled Rust against `f64::sin(f64::ln(x))` on every input of the range (`rings_cpu.rs`), and the Lean vectors (4022: 22 special values and 4000 pseudo-random bit patterns, 2045 of them in the range) against the Python implementations of `log` and `sin` composed and against `sin(ln x)` to 70 digits (`check_rings.py`). The largest errors on the range were `3.0436·u` absolute (at `x = 0x41276525`, about 10.46), `5.5212` ULP of the reference (at `0x3D945555`, about 0.0724) and `5.9730·u` relative (at `0x415A7231`, about 13.65), 0 inputs outside the bound (x86_64 Linux, Rust 1.97.1, this run). These three inputs were added to the special values after this measurement, so that `check_rings.py` compares them with the reference to 70 digits; its largest absolute error, `3.0436·u`, is the same.
+- **Negative controls.** With `cos` in place of `sin`, 67108839 of the 67108865 inputs are outside the bound; with the low part of `ln 2` dropped from the reconstruction of `log`, 48112978. A vector moved by one unit in the last place is rejected by `check_rings.py`, and a manifest with a wrong count by the tested-claims check.
+
+Against [PREREGISTRATION-rings.md](PREREGISTRATION-rings.md):
+
+- H1, H2: met; the bound is the pre-registered one.
+- H4: the predictions (largest absolute error at most `6·u`, at most 16 ULP, relative at most `20·u`) are not refuted: `3.0436·u`, `5.5212` ULP, `5.9730·u`.
+- H5: (a) and (b) are caught, as predicted.
+- H6: met. The 13 outputs of `log` and of `sin` and `cos` (`log-rust`, `log-wesl`, `log-vectors`, `log-manifest`, `log-cost`, `sincos-rust`, `sincos-wesl`, `sincos-vectors`, `sincos-manifest`, `sincos-cost` and the three `sincos-mutant` outputs) were compared byte for byte, once, by hand, with those of the generator of the pre-registration's commit built against the same evidentc: identical. `check.sh` does not repeat that comparison; their committed costs and tested claims still pass.
+- Deviation: for control (b) the pre-registration predicted an absolute error up to about `80·u` near `x = 1/16`; the measured largest absolute error is `91.4870·u`, at `x = 0x417fff6e`, near 16. The control is caught as predicted, but the size and the place of the largest error differ from the prediction.
+- Deviation: the Lean vectors were enlarged after the measurement by the three inputs of the largest errors (above); the pre-registration names the vectors without fixing their inputs. The pre-registered prediction is judged on the full sweep of the 67108865 inputs of the range, which does not depend on the vectors; those three vectors are regression tests, not confirmatory evidence.
+
+Not done: no GPU run of `rings_f32`, and no tolerance between CPU and GPU (`rings_gpu_values` is `unknown`). The kernel calls no function: the two programs are inlined, so its static cost is the sum of theirs and one declaration (`rings-cost.json`).
+
 ## Files
 
 - `F32Transcendentals/Log.lean`: the program and its value (Lean core and evidentc only), with `#guard` tests of the values outside the domain.
 - `F32Transcendentals/LogKernel.lean`: the Rust and WGSL ASTs from the checked lowerings, each proven to return the program's value over every binary32 interface (Lean core and evidentc only).
 - `F32Transcendentals.lean`: imports the modules above, so that `lake build` checks them.
-- `Main.lean`: the generator (`log-rust`, `log-wesl`, `log-vectors`, `log-manifest`, `log-cost`; `sincos-rust`, `sincos-wesl`, `sincos-vectors`, `sincos-mutant NAME`, `sincos-manifest`, `sincos-cost`, `sincos-check SPEC`).
+- `Main.lean`: the generator (`log-rust`, `log-wesl`, `log-vectors`, `log-manifest`, `log-cost`; `sincos-rust`, `sincos-wesl`, `sincos-vectors`, `sincos-mutant NAME`, `sincos-manifest`, `sincos-cost`, `sincos-check SPEC`; `rings-rust`, `rings-wesl`, `rings-vectors`, `rings-mutant NAME`, `rings-manifest`, `rings-cost`, `rings-check SPEC`).
 - `Axioms.lean`: prints the axioms of the theorems of this package that the claims name. The error bounds are printed by `experiments/exp-f32/Axioms.lean`.
 - `check_log_vectors.py`: an implementation in Python with exact rational arithmetic (it reuses the rounding and the operations of `../exp-f32/check_vectors.py`), and `ln x` at 60 digits.
 - `log_cpu.rs`: the compiled Rust against the Lean vectors and against the bound on every positive normal value.
@@ -56,6 +77,7 @@ Not done: no GPU run of `sin_f32` and `cos_f32`, and no tolerance between CPU an
 - `sincos-cost.json`: the static cost of `sin_f32` and `cos_f32`: each 3 `f32.add`, 14 `f32.sub`, 17 `f32.mul`, 2 `f32.trunc`, 3 `f32.lt` and 3 `select`.
 - `tested-claims-sincos.txt`: the rules for the tested claims of `generate sincos-manifest`.
 - `PREREGISTRATION-sincos.md`: the pre-registration of `sin` and `cos`, moved from `experiments/exp-f32` unchanged but for a note at its top.
+- `F32Transcendentals/Rings.lean`, `F32Transcendentals/RingsMutant.lean`, `check_rings.py`, `rings_cpu.rs`, `rings-cost.json` (each target: 19 `f32.add`, 16 `f32.sub`, 28 `f32.mul`, 8 `f32.div`, 2 `f32.trunc`, 21 `f32.lt` and 21 `select`), `tested-claims-rings.txt`, `PREREGISTRATION-rings.md`: the shading kernel, see [The shading kernel](#the-shading-kernel-sinln-x).
 
 ## Claims
 
@@ -72,6 +94,12 @@ Not done: no GPU run of `sin_f32` and `cos_f32`, and no tolerance between CPU an
 | sin, cos: the Lean vectors equal a Python implementation, and are within the bound of `sin`, `cos` to 70 digits | tested | `check_sincos.py` |
 | sin, cos: the compiled Rust is within the proven bound on every `f32` with `\|x\| ≤ π` | tested | `sincos_cpu.rs` (references `f64::sin`, `f64::cos`) |
 | sin, cos: two mutants leave the bound; the third gives the same bits on the domain | tested | `check.sh`, `F32Transcendentals/SinCosMutant.lean` |
+| sin(ln x): the program is checked and its value is `sinValue ops (Log.value ops x)` over every binary32 interface; its Rust and WGSL ASTs return that value | proven | `F32Transcendentals.Rings.program_evalWith`, `program_checked`, `ringsRust_evalF32`, `ringsWgsl_evalF32` |
+| sin(ln x): on finite `1/16 ≤ x ≤ 16`, a finite `z` with `\|z − sin(ln x)\| ≤ 4.2·u + 5.5·u·\|ln x\| ≤ 20·u` | proven, in `experiments/exp-f32` (mathlib) | `ExpF32.RingsBound.rings_f32_error`, `rings_f32_error_20u` |
+| sin(ln x): a bound relative to `\|sin(ln x)\|` | unknown | not proven |
+| sin(ln x): the Lean vectors equal the Python implementation, and those in the range are within the bound of `sin(ln x)` to 70 digits | tested | `check_rings.py` |
+| sin(ln x): the compiled Rust has the bits of the Lean vectors and is within the bound on every `f32` with `1/16 ≤ x ≤ 16` | tested | `rings_cpu.rs` (reference `f64::sin(f64::ln(x))`) |
+| sin(ln x): two mutants leave the bound | tested | `check.sh`, `F32Transcendentals/RingsMutant.lean` |
 
 `check.sh` checks that every theorem a proven claim of the manifest names is printed by `Axioms.lean`, or, for the error bounds (the names `ExpF32.*`), is listed in `../exp-f32/Axioms.lean`; that the bounds are proven and their axioms accepted is checked by `experiments/exp-f32/check.sh`, not by this one.
 
@@ -112,6 +140,13 @@ bash ../../scripts/check-generated.sh rust out out/sincos_f32.rs
 rustc --edition=2021 -Dwarnings -O sincos_cpu.rs --extern sincos_f32=out/libsincos_f32.rlib -o out/sincos_cpu
 ./out/sincos_cpu vectors out/vectors_sincos.txt
 ./out/sincos_cpu bound   # every f32 with |x| <= pi, sin and cos against f64
+lake exe generate rings-rust > out/rings_f32.rs && lake exe generate rings-wesl > out/rings_f32.wesl
+lake exe generate rings-vectors > out/rings_vectors.txt && lake exe generate rings-manifest > out/rings_manifest.json
+python3 check_rings.py out/rings_vectors.txt
+bash ../../scripts/check-generated.sh rust out out/rings_f32.rs
+rustc --edition=2021 -Dwarnings -O rings_cpu.rs --extern rings_f32=out/librings_f32.rlib -o out/rings_cpu
+./out/rings_cpu vectors out/rings_vectors.txt
+./out/rings_cpu bound    # every f32 with 1/16 <= x <= 16, against f64::sin(f64::ln(x))
 ```
 
-`log-cost.json` and `sincos-cost.json` are committed, and `check.sh` fails when the generator produces something else. After a change of the emitted code, regenerate them with `lake exe generate log-cost > log-cost.json` and `lake exe generate sincos-cost > sincos-cost.json`.
+`log-cost.json`, `sincos-cost.json` and `rings-cost.json` are committed, and `check.sh` fails when the generator produces something else. After a change of the emitted code, regenerate them with `lake exe generate log-cost > log-cost.json`, `lake exe generate sincos-cost > sincos-cost.json` and `lake exe generate rings-cost > rings-cost.json`.
