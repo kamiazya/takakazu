@@ -58,8 +58,8 @@ and `Controls.lean`. Counted so:
 - H4 and H5: those and `Main.lean`, 237 + 71 = 308 lines, against 150.
 
 **Every hypothesis, H1 included, is therefore recorded `unknown`**, as written and not weakened;
-what was shown for them is reported in "Shown after the caps were passed", not as claims. The
-caps are not raised and the counts are not redone.
+what was shown for them is reported in "Shown at this revision, past the caps", not as claims. The
+caps are not raised and the counts are not redone to come within a cap.
 
 Smaller readings, for information only and not used for any claim: counting each hypothesis by
 the modules its own modules import, with the root module for its own 4 lines only, gives H1 112
@@ -104,14 +104,18 @@ ran under `ulimit -v` of 4 GiB and none failed (peak resident set sizes in `reco
 
 No hypothesis holds under the pre-registration.
 
-## Shown after the caps were passed (not counted as claims)
+## Shown at this revision, past the caps (not counted as claims)
 
-These were written and checked after the caps had been passed (by the count above). They are
-reported because they exist and are checked on every run, not as outcomes of the hypotheses.
+At this revision the caps are passed (by the count above); these are checked on every run.
+They are reported because they exist, not as outcomes of the hypotheses.
 
 - **For H1**: `maxnum_bits` and `minnum_bits` are proven: under `rne`, on every pair of bit
   patterns, NaNs and both zeros included, the value of `maxNum a b` (`minNum a b`) is that of
-  `maxNumSpec` (`minNumSpec`).
+  `maxNumSpec` (`minNumSpec`). `Defs.lean`, which holds them, was written at 16:24:27 UTC, when H1
+  counted 112 lines under the larger count (only `Spec.lean`, `Defs.lean` and the root module
+  had been written); with `Lower.lean` (16:25:18) it counted 172, and it passed its cap of 200 at
+  16:25:39, when `Controls.lean` was written (237). After that, `Defs.lean` changed only in two
+  `simp` calls.
 - **For H2**: `maxNum_toRust`, `minNum_toRust`, `maxNum_toWgsl`, `minNum_toWgsl` are proven,
   instances of `Ir.FExpr.toRust_evalF32` and `Ir.FExpr.toWgsl_evalF32` with no new lowering code,
   under the premise that the expression is checked; `maxNum_checked` and `minNum_checked` give a
@@ -132,7 +136,7 @@ Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext` and `Q
 `minNum_checked`; `propext`, `Classical.choice`, `Quot.sound` for the four lowering theorems and
 the two library theorems they instantiate; no `Lean.ofReduceBool`.
 
-How the theorems of H1 are proven (after its cap). A value `x` that is not a NaN has `signedUnits x < signedUnits 1.0` or
+How the theorems of H1 are proven. A value `x` that is not a NaN has `signedUnits x < signedUnits 1.0` or
 `0 < signedUnits x` (`lt_one_or_zero_lt`, with the values of the two literals decided by the
 kernel), so `nanOr` gives `r` on it and `b` on a NaN (`nanOr_val`, by
 `Binary32.lt_of_isNaN_left` and `Binary32.lt_of_isNaN_right`); when `b` is a NaN and `a` is not,
@@ -142,7 +146,7 @@ operands have values and `none` when either has none.
 
 ## Controls (H3)
 
-Written after the cap of H3 was passed (by the count above); these are not claims, and H3 is
+At this revision the cap of H3 is passed (by the count above); these are not claims, and H3 is
 recorded unknown. Each evaluates the definitions under `rne` on the variables `x` and `y` bound to bit patterns
 (`n = 0x7FC00000`).
 
@@ -156,8 +160,8 @@ recorded unknown. Each evaluates the definitions under `rne` on the variables `x
 
 ## The Rust check (H4) and the built-ins (H5)
 
-This section reports what was observed **after the caps of H4 and H5 were passed; these are not
-claims**, and H4 and H5 are recorded unknown.
+This section reports what is observed at this revision, **past the caps of H4 and H5; these
+are not claims**, and H4 and H5 are recorded unknown.
 
 `lake exe generate rust` prints `max_num(x: f32, y: f32) -> f32` and `min_num` from the checked
 lowering (`if (x) < (1.) { … } else { if (0.) < (x) { … } else { y } }`), and `generate wgsl` the
@@ -205,7 +209,7 @@ on H5.
 `records/rust-check.json` on each run, and fails if they differ; whichever way H5 comes out, the
 run of the built-ins alone does not fail `check.sh`.
 
-WGSL: the printed WGSL validates with naga (naga-cli 30.0.2), observed after the cap of H4. The
+WGSL: the printed WGSL validates with naga (naga-cli 30.0.2), observed past the cap of H4. The
 WGSL lowering theorem (shown after H2's cap, not a claim) is about the semantics of the WGSL AST
 only. No WGSL is run here, and on a WGSL implementation a NaN or an
 infinite operand of `<` may be an indeterminate value under the Finite Math Assumption
@@ -238,7 +242,7 @@ infinite operand of `<` may be an indeterminate value under the Finite Math Assu
   maintainers can settle the reading later, and the record can be revised then.
 - **H5 is a claim of the manifest** (`f32_max_zero_observed`), whose statuses are proven, tested,
   assumed, unknown and refuted, with no "observed"; it is recorded unknown, and its evidence says
-  what was observed after the cap, in one compiled binary.
+  what is observed past the cap, in one compiled binary.
 - **The claims of H1 are two** (`maxnum_bits`, `minnum_bits`) and C1–C5 are one claim
   (`maxnum_controls`); section 8 named them as a group.
 - **H2 has the premise that the expression is checked**, the premise of the existing lowering
@@ -265,7 +269,7 @@ infinite operand of `<` may be an indeterminate value under the Finite Math Assu
 - Any GPU or other WGSL implementation; what such an implementation returns on a NaN.
 - Other toolchains, targets, optimization levels or call sites of `f32::max` and `f32::min`.
 - Whether `-O` inlined the library function into the check program.
-- Inputs outside the 21 bit patterns, for the compiled Rust (the theorems shown for H1, after its cap, cover every pair in the model).
+- Inputs outside the 21 bit patterns, for the compiled Rust (the theorems shown for H1, past its cap, cover every pair in the model).
 - The placement of the unit (`docs/placement-policy.md`); proposed in section 7, not assessed
   here.
 - What Rust's documentation says `f32::max` and `f32::min` return on two operands that compare
