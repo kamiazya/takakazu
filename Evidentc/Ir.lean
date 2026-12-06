@@ -622,9 +622,10 @@ statement or by the result. -/
 def Program.valuesRead (p : Program) : Bool :=
   Ir.valuesRead p.result.reads p.result.reads [] p.body
 
-/-- The check described above. The declared names are compared with each other and with the
-parameters through their codes (`Target.nameCode`, `Target.wordIn`), which `decide +kernel`
-compares more cheaply than strings; `Program.checked_eq` states it with `String` equality. -/
+/-- The check before lowering (the section of that name). The declared names are compared with
+each other and with the parameters through their codes (`Target.nameCode`, `Target.wordIn`),
+which `decide +kernel` compares more cheaply than strings; `Program.checked_eq` states it with
+`String` equality. -/
 def Program.checked (p : Program) : Bool :=
   stmtsChecked p.body && p.result.checked &&
     (p.params ++ declNames p.body).all Target.validName && p.valuesRead &&
