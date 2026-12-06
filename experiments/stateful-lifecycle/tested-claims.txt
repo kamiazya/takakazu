@@ -1,0 +1,10 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+cpu_host_matches_model	compiled with rustc {rustc} on {host}
+cpu_host_matches_model	on {diff.sequences} pseudo-random sequences of 64 operations ({diff.operations} operations,
+cpu_host_matches_model	on every operation ({diff.mismatched} mismatched)
+cpu_host_matches_model	The trace covers all {diff.kinds} kinds of operation, observation and failure
+cpu_host_negative_controls	compiled with rustc {rustc} on {host}
+cpu_host_negative_controls	stale-state {mutant.stale-state.seqs}, wrong-instance {mutant.wrong-instance.seqs}, uninitialized-buffer {mutant.uninitialized-buffer.seqs}, overlapping-step {mutant.overlapping-step.seqs}, missing-completion {mutant.missing-completion.seqs}, failed-commit {mutant.failed-commit.seqs}, reset-keeps-state {mutant.reset-keeps-state.seqs}, use-after-dispose {mutant.use-after-dispose.seqs}
