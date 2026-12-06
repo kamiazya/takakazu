@@ -166,10 +166,14 @@ admitted (`compile_admits`).
   that a model that may fail compiles only when its failures are allowed, with a theorem that
   the target ASTs read back an outcome that the declaration derived from the model admits?
 - **Proposed destination.** `retain`.
-- **Why it stays.** The package requires `end-to-end-request` and `failure-outcomes`, both
-  experiments, so its dependency closure is forbidden for evidentc-core, evident-std-core and
-  shared-math. It is not a harness for testing other code, so test-infrastructure would
-  misdescribe it.
+- **Why it stays.** `scripts/placement-collect.py graph` gives the same closure of 12 packages
+  for `retain`, `evidentc-core` and `test-infrastructure`: evidentc and evident-std, and the
+  experiments `end-to-end-request` (itself proposed for `retain` only), `failure-outcomes`,
+  `model-frontend`, `model-frontend-models`, `target-capabilities`, `transform-composition`,
+  `conformance-harness`, `xoshiro128-output` and `swar-byte-eq`. A package that requires an
+  experiment has a dependency closure forbidden for evidentc-core, evident-std-core and
+  shared-math, and one that requires a unit proposed only for `retain` cannot leave before it.
+  It is not a harness for testing other code, so test-infrastructure would misdescribe it.
 - **What would change that.** Admitting `end-to-end-request`'s request and the layers under it.
 
 ## Running
