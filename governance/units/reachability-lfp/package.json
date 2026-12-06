@@ -1,0 +1,8 @@
+{
+ "unit": "reachability-lfp/package",
+ "experiment": "reachability-lfp",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "Reachability in a finite directed graph as the least fixed point of a monotone operator, proven in Lean (monotonicity, the k-th iterate as the vertices within depth k - 1, convergence after exactly n iterations, least fixed point, equality with inductive path reachability, a level-synchronous frontier BFS), and the iteration for at most 32 vertices as one program of the shared IR on u32 bit masks, lowered to Rust and WGSL by the checked lowerings with the least fixed point proven for both, tested against a Python BFS on state-labelled vectors; Lean core and evidentc only, Lean v4.19.0"
+}

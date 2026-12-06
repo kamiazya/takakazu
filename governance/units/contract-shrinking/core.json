@@ -1,0 +1,38 @@
+{
+ "unit": "contract-shrinking/core",
+ "experiment": "contract-shrinking",
+ "modules": [
+  "ContractShrinking.Shrink",
+  "ContractShrinking.Runs"
+ ],
+ "theorems": [
+  "ContractShrinking.Problem.step_eq_some",
+  "ContractShrinking.Problem.step_first",
+  "ContractShrinking.Problem.step_eq_none_iff",
+  "ContractShrinking.Problem.search_accept",
+  "ContractShrinking.Problem.search_localMinimum_iff",
+  "ContractShrinking.Problem.search_steps",
+  "ContractShrinking.Problem.search_size",
+  "ContractShrinking.Problem.search_of_measure",
+  "ContractShrinking.Problem.shrink_eq",
+  "ContractShrinking.Problem.shrink_outsideDomain",
+  "ContractShrinking.Problem.shrink_notReproduced",
+  "ContractShrinking.Problem.shrink_sound",
+  "ContractShrinking.Problem.shrink_localMinimum_iff",
+  "ContractShrinking.Problem.shrink_size",
+  "ContractShrinking.Problem.shrink_of_measure",
+  "ContractShrinking.Problem.shrink_ne_flaky",
+  "ContractShrinking.verdict_reproduced_iff",
+  "ContractShrinking.verdict_flaky_iff",
+  "ContractShrinking.verdict_deterministic",
+  "ContractShrinking.shrinkRuns_deterministic",
+  "ContractShrinking.shrinkRuns_reproduced",
+  "ContractShrinking.shrinkRuns_zero",
+  "ContractShrinking.shrinkRuns_sound",
+  "ContractShrinking.shrinkRuns_flaky_iff"
+ ],
+ "destinations": [
+  "test-infrastructure"
+ ],
+ "scope": "the generic shrinker over any input type (a precondition, a failure predicate, a candidate function, a fuel) and the rule of agreeing runs, Lean core only, Lean v4.19.0"
+}

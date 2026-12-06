@@ -1,0 +1,8 @@
+{
+ "unit": "ntt-convolution/package",
+ "experiment": "ntt-convolution",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the direct number-theoretic transform over residues modulo m with a principal root of unity, its inverse, the convolution theorem and exact integer cyclic convolution under a coefficient bound, with generated 8-point Rust and WESL kernels modulo 65521, Lean v4.19.0"
+}

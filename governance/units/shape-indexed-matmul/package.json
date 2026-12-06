@@ -1,0 +1,8 @@
+{
+ "unit": "shape-indexed-matmul/package",
+ "experiment": "shape-indexed-matmul",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "matrices indexed by their shape over integers modulo 2^32 with their product, its associativity and identity, the flat row-major representation, a per-shape indexed program of the shared IR with generated Rust and WESL, a hand-written const-generic Rust type tested against the model, and recorded probes of what the Rust and WGSL type systems reject, Lean v4.19.0"
+}

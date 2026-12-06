@@ -1,0 +1,8 @@
+{
+ "unit": "conversions/package",
+ "experiment": "conversions",
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "exact, rounded, checked and bitcast conversions between fixed-width integers, binary32 and fixed point, with the conversions of Rust's as and of WGSL, Lean v4.19.0"
+}

@@ -2,8 +2,8 @@
 on small git repositories built for each case.
 
 1. The repository: every Lake package is read completely, with no problem other than a change
-   in the working tree; every experiment with a check.sh has a package unit in
-   governance/units.json; and the closures that explain the hand assessments of
+   in the working tree; every experiment with a check.sh has a unit in governance/units/;
+   and the closures that explain the hand assessments of
    governance/records/assessments-64fbd82.md come out the same through the collector:
    binary32-real/rounding and prefix-xor/reference each reach exactly evident-std and
    evidentc beyond what shared-math allows (prefix-xor/reference through the Lake
@@ -21,7 +21,10 @@ on small git repositories built for each case.
    missing Cargo.lock, CI evidence from another commit or of a failed check, an axiom outside the
    allowed set (in an axiom report, or named in the evidence of a proven manifest claim),
    missing axiom reports, a missing manifest, approvals from an outside author
-   or on another commit, and failures of the collection itself (exit status 2).
+   or on another commit, and failures of the collection itself (exit status 2), among them
+   each way a unit can leave its layout: a file that holds another unit or a unit of another
+   experiment, a file not in the format of the repository, one that is not JSON, a file or
+   directory that is not a unit's, and a governance/units.json.
 
 An incomplete reading must make a closure incomplete, never allowed; every failure here is an
 error (exit code 1), never a skipped check.
@@ -57,6 +60,12 @@ def collect(*args, check=True):
         raise RuntimeError(f"collector {' '.join(args[:1])} exited {p.returncode}: "
                            f"{p.stderr.strip()}")
     return p.returncode, p.stdout, problems
+
+
+def collect_raw(*args):
+    """Run the collector; return (exit, stdout, stderr)."""
+    p = subprocess.run([sys.executable, "-I", collector, *args], capture_output=True, text=True)
+    return p.returncode, p.stdout, p.stderr
 
 
 def run_assess(doc):
@@ -131,15 +140,17 @@ for pkg in facts["packages"]:
     # A package with changed Lake inputs is incomplete by design; CI checks out clean.
     if not pkg["complete"] and not pkg["changed"]:
         fail(f"repository: package {pkg['node']} is not read completely")
-units = json.loads((root / "governance" / "units.json").read_text())["units"]
+units = [json.loads(p.read_text(encoding="utf-8"))
+         for p in sorted((root / "governance" / "units").glob("*/*.json"))]
 unit_experiments = {u["experiment"] for u in units}
 for check in sorted((root / "experiments").glob("*/check.sh")):
     exp = check.parent.name
     if exp != "placement-policy" and exp not in unit_experiments:
-        fail(f"governance/units.json: no unit for the experiment {exp}, which has a check.sh: "
-             f'add {{"unit": "{exp}/package", "experiment": "{exp}", "destinations": [...], '
-             '"scope": "..."} to "units", with the destinations of docs/placement-policy.md '
-             "to assess it for (a proposal, not a decision)")
+        fail(f"governance/units/: no unit for the experiment {exp}, which has a check.sh: "
+             f'add the file governance/units/{exp}/package.json with {{"unit": "{exp}/package", '
+             f'"experiment": "{exp}", "destinations": [...], "scope": "..."}}, in the format of '
+             "the others (json.dumps with indent 1), with the destinations of "
+             "docs/placement-policy.md to assess it for (a proposal, not a decision)")
 for unit in ("binary32-real/rounding", "prefix-xor/reference"):
     verdict, _ = closure(root, unit, "shared-math")
     if (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evident-std", "evidentc"]):
@@ -231,16 +242,31 @@ version = "0.1.0"
 name = "proptest"
 version = "1.0.0"
 """,
-    "governance/units.json": json.dumps({
-        "schema": "takakazu.placement.units/1", "units": [
-            {"unit": "alpha/core", "experiment": "alpha", "modules": ["Alpha.Core"],
-             "theorems": ["Alpha.t"], "destinations": ["shared-math", "evidentc-core"],
-             "scope": "a theorem about 1"},
-            {"unit": "alpha/package", "experiment": "alpha",
-             "destinations": ["evidentc-core", "model-kernel"], "scope": "the package"},
-            {"unit": "beta/package", "experiment": "beta", "destinations": ["shared-math"],
-             "scope": "a library on mathlib"}]}),
 }
+
+
+def unit_files(units):
+    """The files of governance/units/ that hold `units`, one file per unit, in the format of
+    the repository."""
+    return {f"governance/units/{u['unit']}.json": json.dumps(u, indent=1, ensure_ascii=False) + "\n"
+            for u in units}
+
+
+FILES.update(unit_files([
+    {"unit": "alpha/core", "experiment": "alpha", "modules": ["Alpha.Core"],
+     "theorems": ["Alpha.t"], "destinations": ["shared-math", "evidentc-core"],
+     "scope": "a theorem about 1"},
+    {"unit": "alpha/package", "experiment": "alpha",
+     "destinations": ["evidentc-core", "model-kernel"], "scope": "the package"},
+    {"unit": "beta/package", "experiment": "beta", "destinations": ["shared-math"],
+     "scope": "a library on mathlib"}]))
+FIXTURE_UNITS = [path for path in FILES if path.startswith("governance/units/")]
+
+
+def only_units(*units):
+    """Edits that leave exactly `units` in governance/units/: the units of FILES removed and
+    the files of `units` written."""
+    return {**{path: None for path in FIXTURE_UNITS}, **unit_files(units)}
 
 
 def build(tmp, edits=None, commit_edits=True):
@@ -491,10 +517,10 @@ name = "Alpha"
     # requires. Here the root package evidentc requires evident-std, alpha requires evidentc,
     # and the unit alpha/lib names Evidentc.Lib.
     def lib_units(*units):
-        return json.dumps({"schema": "takakazu.placement.units/1", "units": [
+        return only_units(*[
             {"unit": unit, "experiment": "alpha", "modules": modules, "theorems": theorems,
              "destinations": ["evidentc-core"], "scope": "a module of a required package"}
-            for unit, modules, theorems in units]})
+            for unit, modules, theorems in units])
 
     lib = {**std, **by_path,
            "lakefile.toml": 'name = "evidentc"\n\n[[require]]\nname = "evident-std"\n'
@@ -513,8 +539,7 @@ name = "Alpha"
                    {"type": "path", "scope": "", "name": "evident-std",
                     "manifestFile": "lake-manifest.json", "inherited": True,
                     "dir": "../../std", "configFile": "lakefile.toml"}]}),
-           "governance/units.json": lib_units(("alpha/lib", ["Evidentc.Lib"],
-                                               ["Evidentc.Lib.t"]))}
+           **lib_units(("alpha/lib", ["Evidentc.Lib"], ["Evidentc.Lib.t"]))}
     r = build(tmp, lib)
     _, out, problems = collect("graph", str(r), "alpha/lib", "evidentc-core")
     graph = {p["name"]: p["requires"] for p in json.loads(out)["packages"]}
@@ -538,10 +563,10 @@ name = "Alpha"
     # alpha also has as its own library Evidentc.
     for name, edits, text in (
             ("module of a package required only transitively",
-             {"governance/units.json": lib_units(("alpha/lib", ["EvidentStd"], []))},
+             lib_units(("alpha/lib", ["EvidentStd"], [])),
              "module EvidentStd has no file"),
             ("module of a package not required",
-             {"governance/units.json": lib_units(("alpha/lib", ["Beta"], ["Beta.one"]))},
+             lib_units(("alpha/lib", ["Beta"], ["Beta.one"])),
              "module Beta has no file"),
             ("module held by two packages",
              {"experiments/alpha/lakefile.toml": lib["experiments/alpha/lakefile.toml"]
@@ -560,8 +585,7 @@ name = "Alpha"
     # of evidentc is no module of a unit, and a stray file of alpha with the path of a module of
     # evidentc does not make that module ambiguous.
     r = build(tmp, {**lib, "Stray/X.lean": "theorem Stray.X.t : 1 = 1 := rfl\n",
-                    "governance/units.json": lib_units(("alpha/lib", ["Stray.X"],
-                                                        ["Stray.X.t"]))})
+                    **lib_units(("alpha/lib", ["Stray.X"], ["Stray.X.t"]))})
     verdict, problems = closure(r, "alpha/lib", "evidentc-core")
     expect_problem("module outside the libraries of a required package", problems,
                    "unit alpha/lib: module Stray.X has no file")
@@ -598,7 +622,8 @@ name = "Alpha"
     # The advice for an incomplete closure follows the changes to the packages that make it
     # incomplete: `git add` helps only when a file under experiments/ is untracked; a change
     # to a tracked file stays a change when it is staged; and a change that makes no package
-    # of the closure incomplete (here governance/units.json) gets no advice.
+    # of the closure incomplete (here a changed and a new file of governance/units/) gets no
+    # advice.
     def advice(edits, later=None):
         r = build(tmp, edits, commit_edits=later is not None)
         for path, text in (later or {}).items():
@@ -623,9 +648,13 @@ name = "Alpha"
                                               "lakeDir": ".lake", "packages": []}),
             "Root.lean": "def Root.one : Nat := 1\n"}
     NEW = {"experiments/gamma/Gamma.lean": "def Gamma.one : Nat := 1\n",
-           "governance/units.json": FILES["governance/units.json"] + "\n"}
+           "governance/units/alpha/core.json": FILES["governance/units/alpha/core.json"] + "\n",
+           **unit_files([{"unit": "gamma/package", "experiment": "gamma",
+                          "destinations": ["retain"], "scope": "new"}])}
     hint, nodes, problems, _ = advice(ROOT, NEW)
-    if nodes != ["root"] or not has_problem(problems, "governance/units.json: changed from") \
+    if nodes != ["root"] \
+            or not has_problem(problems, "governance/units/alpha/core.json: changed from") \
+            or not has_problem(problems, "governance/units/gamma/package.json: changed from") \
             or "`git add`" not in hint or "commit or revert" in hint:
         fail(f"control advice for an untracked experiment: {hint!r} for {nodes} must say to "
              f"`git add` it only; problems {problems}")
@@ -784,10 +813,9 @@ name = "Alpha"
     for name, edits, unit, dest, axioms in (
             ("Axioms.lean without theorems", {"experiments/alpha/Axioms.lean": "import Alpha\n"},
              "alpha/package", "model-kernel", ""),
-            ("module unit without theorems", {"governance/units.json": json.dumps({
-                "schema": "takakazu.placement.units/1", "units": [
-                    {"unit": "alpha/core", "experiment": "alpha", "modules": ["Alpha.Core"],
-                     "theorems": [], "destinations": ["shared-math"], "scope": "nothing"}]})},
+            ("module unit without theorems", only_units(
+                {"unit": "alpha/core", "experiment": "alpha", "modules": ["Alpha.Core"],
+                 "theorems": [], "destinations": ["shared-math"], "scope": "nothing"}),
              "alpha/core", "shared-math", None)):
         r = build(tmp, edits)
         req, _ = request(r, evidence(tmp, r, axioms=axioms, manifest=False), unit, dest)
@@ -839,9 +867,51 @@ name = "Alpha"
     failure("no assess command", "evidence", str(repo), str(Path(tmp) / "evidence"),
             "alpha/core", "shared-math", "--assess", str(Path(tmp) / "missing" / "assess"))
     failure("unknown unit", "graph", str(repo), "alpha/none", "shared-math", "--assess", assess)
-    bad = build(tmp, {"governance/units.json": json.dumps({"schema": "other", "units": []})})
-    failure("malformed units.json", "graph", str(bad), "alpha/core", "shared-math",
-            "--assess", assess)
+    # Each way a unit can leave its layout stops the collector, for that reason.
+    core = json.loads(FILES["governance/units/alpha/core.json"])
+    for name, edits, text in (
+            ("a file that holds another unit",
+             {"governance/units/alpha/core.json": None,
+              "governance/units/alpha/other.json": FILES["governance/units/alpha/core.json"]},
+             "governance/units/alpha/other.json: holds the unit 'alpha/core'"),
+            ("a unit of another experiment",
+             unit_files([{**core, "unit": "beta/core"}]),
+             "governance/units/beta/core.json: holds the unit 'beta/core' of the experiment "
+             "'alpha'"),
+            ("a unit not in the format of the repository",
+             {"governance/units/alpha/core.json": json.dumps(core, indent=2) + "\n"},
+             "governance/units/alpha/core.json: not in the format of the repository"),
+            ("a unit with a key given twice",
+             {"governance/units/alpha/core.json":
+              FILES["governance/units/alpha/core.json"].replace(
+                  '\n "experiment"', '\n "scope": "other",\n "experiment"', 1)},
+             "governance/units/alpha/core.json: not in the format of the repository"),
+            ("a unit that is not JSON",
+             {"governance/units/alpha/core.json": "{\n"},
+             "governance/units/alpha/core.json: Expecting"),
+            ("a unit that is not an object",
+             {"governance/units/alpha/core.json": "[]\n"},
+             "governance/units/alpha/core.json: not a JSON object"),
+            ("a file of another kind among the units",
+             {"governance/units/alpha/notes.txt": "notes\n"},
+             "governance/units/alpha/notes.txt: not a file <name>.json"),
+            ("a file directly under governance/units",
+             {"governance/units/README.md": "notes\n"},
+             "governance/units/README.md: not a directory of the units of an experiment"),
+            ("a directory inside the units of an experiment",
+             {"governance/units/alpha/more/x.json": "{}\n"},
+             "governance/units/alpha/more: not a file <name>.json"),
+            ("a governance/units.json beside governance/units/",
+             {"governance/units.json": json.dumps({"schema": "takakazu.placement.units/1",
+                                                   "units": [core]})},
+             "governance/units.json: the units are kept one per file")):
+        bad = build(tmp, edits)
+        code, _, err = collect_raw("graph", str(bad), "alpha/package", "evidentc-core",
+                                   "--assess", assess)
+        if code != 2 or text not in err:
+            fail(f"control {name}: exit {code}, not 2 with {text!r}: {err.strip()}")
+        else:
+            print(f"caught: {name}")
 
     # The report: gaps do not fail it.
     repo = build(tmp)

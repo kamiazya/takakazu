@@ -1,0 +1,8 @@
+{
+ "unit": "exact-sum/package",
+ "experiment": "exact-sum",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the order-independent sum of f32 values through an exact accumulator, as hand-written Rust and WGSL prototypes, Lean v4.19.0"
+}

@@ -567,7 +567,8 @@ SELECT_CASES = [
     ("a document and a file under docs/ that is not one", ["docs/a.md", "docs/examples/Cargo.toml"], ALL),
     ("a file under docs/ without an extension", ["docs/Makefile"], ALL),
     ("a document under docs/ in other letters", ["docs/NOTES.MD"], ALL),
-    ("the machine form of the policy", ["governance/units.json"], [PP]),
+    ("the machine form of the policy", ["governance/PolicyTable.lean"], [PP]),
+    ("a unit", ["governance/units/c/package.json"], [PP]),
     ("the policy document", ["docs/placement-policy.md"], [PP]),
     ("AGENTS.md", ["AGENTS.md"], [PP]),
     ("the README of experiments/", ["experiments/README.md"], [PP]),
@@ -619,16 +620,17 @@ def self_test():
     # The order of the paths does not matter.
     expect("reversed order", select(["experiments/c/x", "README.md"], Tree(**TEST_TREE))[0], ["c", PP])
     # A new experiment is in the tree, so it is selected, with placement-policy, which
-    # requires its entry in governance/units.json.
+    # requires its unit in governance/units/.
     new = Tree(checked=TEST_TREE["checked"] + ["new"], dirs=TEST_TREE["dirs"] + ["new"], depends=TEST_TREE["depends"])
     expect("a new experiment", select(["experiments/new/check.sh", "experiments/new/ci.json"], new)[0], ["new", PP])
-    expect("a new experiment and its unit", select(["experiments/new/check.sh", "governance/units.json"], new)[0],
+    expect("a new experiment and its unit",
+           select(["experiments/new/check.sh", "governance/units/new/package.json"], new)[0],
            ["new", PP])
     # Dependencies that could not be read select everything, whatever changed.
     expect("unread dependencies", select(["README.md"], Tree(**TEST_TREE, doubt="unreadable"))[0], ALL)
     # Without placement-policy there is nothing to run for a change to the policy.
     bare = Tree(checked=["a"], dirs=["a"])
-    expect("the policy without its experiment", select(["governance/units.json"], bare)[0], ALL)
+    expect("the policy without its experiment", select(["governance/units/a/package.json"], bare)[0], ALL)
     expect("an experiment without placement-policy", select(["experiments/a/x"], bare)[0], ["a"])
     # An experiment that depends on every other one, and the reason for it in the log.
     wide = Tree(checked=["a", "w", PP], dirs=["a", "w", "x"], depends={"w": ALL_DIRS},

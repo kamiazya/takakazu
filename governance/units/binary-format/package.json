@@ -1,0 +1,8 @@
+{
+ "unit": "binary-format/package",
+ "experiment": "binary-format",
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "a binary floating-point model generic in the format (binary16, binary32, binary64) with four rounding directions, proven to agree with the binary32 model, Lean v4.19.0"
+}

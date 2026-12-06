@@ -1,0 +1,8 @@
+{
+ "unit": "two-sum/package",
+ "experiment": "two-sum",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "error-free transformations of binary32 sums and products, as Rust and WESL, Lean v4.19.0"
+}

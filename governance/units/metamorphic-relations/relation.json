@@ -1,0 +1,18 @@
+{
+ "unit": "metamorphic-relations/relation",
+ "experiment": "metamorphic-relations",
+ "modules": [
+  "Metamorphic.Relation"
+ ],
+ "theorems": [
+  "Metamorphic.Spec.violations_eq_nil_iff",
+  "Metamorphic.Spec.violations_eq_nil_of_holds",
+  "Metamorphic.Spec.not_holds_of_mem_violations",
+  "Metamorphic.Spec.violations_eq_nil_of_exercised_eq_nil",
+  "Metamorphic.Spec.holds_const"
+ ],
+ "destinations": [
+  "evident-std-core"
+ ],
+ "scope": "a relation-based test specification over any types and any two functions (a precondition, a source input, a follow-up input, a relation between two outputs), and what a run over a list of test cases establishes, Lean core only, Lean v4.19.0"
+}

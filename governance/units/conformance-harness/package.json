@@ -1,0 +1,8 @@
+{
+ "unit": "conformance-harness/package",
+ "experiment": "conformance-harness",
+ "destinations": [
+  "test-infrastructure"
+ ],
+ "scope": "A shared conformance runner: typed test cases, comparator contracts and outcome kinds, with target adapters that check generated code against independently checked model vectors."
+}

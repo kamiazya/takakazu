@@ -1,0 +1,8 @@
+{
+ "unit": "transform-composition/package",
+ "experiment": "transform-composition",
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "A contract for semantics-preserving passes (source and target semantics, precondition, established postcondition, relation of inputs and outputs) and its composition theorems, instantiated on the shared u32 Program rewrite and the Rust and WGSL lowerings, Lean v4.19.0"
+}

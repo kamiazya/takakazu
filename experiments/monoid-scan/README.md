@@ -117,4 +117,4 @@ The claims, each with its status, evidence and scope, are in the manifest (`lake
 - `lake exe generate rust`, `wesl`: the emitted functions. `lake exe generate lawful-impls`: the generated implementations of `LawfulMonoid`. `lake exe generate vectors`: 28 fields per line, the instance, the state and eight words, then the sequential scan and the blocked form on two blocks of four. `lake exe generate manifest`, `cost`: the claims and the static cost.
 - `python3 measure.py records/timing.json`, after `check.sh` (which leaves the generated files in `out/`) and by hand: the time measurements.
 
-The result is registered for placement assessment as the unit `monoid-scan/package` in `governance/units.json`. Registration proposes nothing: no admission to a shared library is implied.
+The result is registered for placement assessment as the unit `monoid-scan/package` in `governance/units/monoid-scan/package.json`. Registration proposes nothing: no admission to a shared library is implied.

@@ -320,7 +320,7 @@ jobs:
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
   # The placement report: the assessment by governance/ of every unit of
-  # governance/units.json at this commit, from the evidence of the check jobs
+  # governance/units/ at this commit, from the evidence of the check jobs
   # (scripts/placement-collect.py). It records gaps without failing, and it is not a required
   # check: the `experiments` job does not need it. On a pull request it has the evidence of
   # the selected experiments only, and its first paragraph says so.

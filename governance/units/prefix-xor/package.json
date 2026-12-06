@@ -1,0 +1,8 @@
+{
+ "unit": "prefix-xor/package",
+ "experiment": "prefix-xor",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the prefix XOR of a bit mask on u32 and u64 masks, as Rust and WESL, Lean v4.19.0"
+}
