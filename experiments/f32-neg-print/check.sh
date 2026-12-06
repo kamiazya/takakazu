@@ -13,8 +13,8 @@
 # `-(-x)` written `--x` must not parse as WGSL nor compile as Rust under -D warnings.
 #
 # Requires lake, python3, cargo and rustc 1.97.1 (with rustup, for example
-# RUSTUP_TOOLCHAIN=1.97.1), and naga-cli; cargo builds parse-check with --locked --offline,
-# from the crates that experiments/evident-kernels/printer-check uses.
+# RUSTUP_TOOLCHAIN=1.97.1), and naga-cli; cargo builds parse-check with --locked (the versions of Cargo.lock),
+# the crates that experiments/evident-kernels/printer-check uses.
 #
 # Usage: bash experiments/f32-neg-print/check.sh
 set -euo pipefail
@@ -83,7 +83,7 @@ lake exe cases rust > out/cases.rs
 lake exe cases wgsl > out/cases.wgsl
 lake exe cases forms > out/forms.txt
 echo "$(wc -l < out/forms.txt) functions (Rust and WGSL)"
-RUSTFLAGS=-Dwarnings cargo build --locked --offline --manifest-path parse-check/Cargo.toml --target-dir out/cargo-target
+RUSTFLAGS=-Dwarnings cargo build --locked --manifest-path parse-check/Cargo.toml --target-dir out/cargo-target
 parse_check=out/cargo-target/debug/f32-neg-print-parse-check
 "$parse_check" out/forms.txt out/cases.rs out/cases.wgsl
 
