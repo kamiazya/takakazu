@@ -109,9 +109,10 @@ Names are relative to `LifecycleCompose`. Every theorem named here is in `Axioms
 - **(b)** refuted under section 9: H7 shows no saving (425 code lines against the baseline 353).
   The generic theorems of H4 and H5 needed no assumption on the components beyond their
   obligations, and H6 is proven; that part of (b) is not refuted.
-- **(c)** a written claim (H8, section Limits), not a theorem. One limit was found by Lean: a
-  declared partial commit cannot be marked by a phase read from the operation and its
-  observation (`ftPfx_not_ordered`, below).
+- **(c)** a written claim (H8, section Limits), not a theorem. One limit surfaced in Lean: with
+  the phase labelling chosen here, the declared partial commit of failure-transitions violates
+  obligation (ii) (`ftPfx_not_ordered`, a counterexample). That no labelling read from the
+  operation and its observation can mark it is an argument (section Limits), not a theorem.
 
 ## Predictions (section 4), measured by `count_lines.py`
 
