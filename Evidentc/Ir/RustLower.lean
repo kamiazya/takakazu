@@ -577,6 +577,7 @@ def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
   | .pow x n => Ir.FExpr.powToRust x n
   | .sqrt a => .sqrt a.toRust
   | .trunc a => .trunc a.toRust
+  | .floor a => .floor a.toRust
   | .ofBits w => .fromBits w.toRust
   | .selectLt a b t f => .ifElse .lt (.paren a.toRust) (.paren b.toRust) t.toRust f.toRust
 
@@ -642,7 +643,7 @@ theorem Ir.FExpr.hasVar_toRust : ∀ e : Ir.FExpr, e.hasVar = true → e.toRust.
   | .ofU32 a, h => by
     simp only [Ir.FExpr.hasVar] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, a.hasVar_toRust, h]
-  | .sqrt a, h | .trunc a, h => by
+  | .sqrt a, h | .trunc a, h | .floor a, h => by
     simp only [Ir.FExpr.hasVar] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, a.hasVar_toRust h]
   | .ofBits w, _ => by simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, w.hasVar_toRust]
@@ -682,7 +683,7 @@ theorem Ir.FExpr.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
   | .pow x n, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     exact Ir.FExpr.powToRust_evalF32 ops env fenv x n (by omega)
-  | .sqrt a, h | .trunc a, h => by
+  | .sqrt a, h | .trunc a, h | .floor a, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, Ir.FExpr.evalWith, a.hasVar_toRust h.1,
       if_true, a.toRust_evalF32 ops env fenv h.2]

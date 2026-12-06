@@ -14,13 +14,17 @@
 # against the Lean vectors under bit equality up to NaN (scripts/f32_results.rs, with the
 # counts of NaN results, and changed copies of the vectors that the equality must accept or
 # reject), a u32 parameter compiled and run (the gather program: rustc, naga,
-# Python and the compiled Rust on its vectors, and a changed k they must reject), and the
+# Python and the compiled Rust on its vectors, and a changed k they must reject), u32 parameters
+# of a u32 indexed program (the heat step: rustc, naga, Python, the compiled Rust and the WGSL
+# AST evaluated in Lean on its vectors, a changed parameter they must reject, and the two mutated
+# lowerings, each compiled, validated and rejected in every parameter set), and the
 # negative controls: two mutated lowerings
 # (ScalarParams.Mutant: two parameters exchanged, a parameter read as an array element). Their
 # Rust must compile and be rejected by the vectors when run; their WGSL must validate with naga
 # and be rejected by the Lean semantics of the WGSL AST on the vectors. Last, tested claims: the
 # manifest must state what these checks observe (out/tested-claims.json) and the committed
-# record of experiments/gpu-conformance/run-scalar-params.sh (records/scalar-params.json), by
+# record of experiments/gpu-conformance/run-scalar-params.sh (records/scalar-params.json) and of
+# the u32 heat step in experiments/gpu-conformance/run.sh (records/scalar-params-u32.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count
 # must fail that verification.
 #
@@ -95,7 +99,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 24 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 47 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/scalar_params.rs
@@ -323,6 +327,81 @@ if [ "$rc" -ne 1 ] || ! grep -q '^gather vectors mismatched: [0-9]* of ' out/gat
 fi
 echo "check_gather.py and gather_cpu reject a changed k"
 
+step "u32 parameters of a u32 indexed program: the heat step (rustc, naga, Python, the compiled Rust, the WGSL AST in Lean)"
+u=out/u32
+mkdir -p "$u"
+lake exe generate u32-rust > "$u/scalar_params_u32.rs"
+lake exe generate u32-wesl > "$u/scalar_params_u32.wesl"
+lake exe generate u32-vectors > "$u/vectors.txt"
+grep -qF 'pub fn heat_advance(state: &mut [u32; 16], p: u32, q: u32, s: u32) {' "$u/scalar_params_u32.rs" \
+  || { echo "$u/scalar_params_u32.rs does not take p, q and s as u32 parameters" >&2; exit 1; }
+grep -qF 'fn heat_advance(state: ptr<function, array<u32, 16>>, p: u32, q: u32, s: u32) {' "$u/scalar_params_u32.wesl" \
+  || { echo "$u/scalar_params_u32.wesl does not take p, q and s as u32 parameters" >&2; exit 1; }
+bash "$checker" rust "$u" "$u/scalar_params_u32.rs"
+bash "$checker" wgsl "$u/scalar_params_u32.wesl"
+python3 -I check_u32_heat.py "$u/vectors.txt" | tee "$u/check_u32_heat.log"
+python3 "$tc" grab "$rec" check_u32_heat.py.count "$u/check_u32_heat.log" '^Lean u32 heat vectors equal to the Python implementation: ([0-9]+) vectors'
+python3 "$tc" grab "$rec" check_u32_heat.py.sets "$u/check_u32_heat.log" ' ([0-9]+) parameter sets$'
+rustc --edition=2021 -Dwarnings -O u32_heat_cpu.rs --extern scalar_params_u32="$u/libscalar_params_u32.rlib" \
+  -o "$u/u32_heat_cpu"
+"./$u/u32_heat_cpu" "$u/vectors.txt" | tee "$u/u32_heat_cpu.log"
+python3 "$tc" grab "$rec" u32_heat_cpu.rs.count "$u/u32_heat_cpu.log" '^u32 heat vectors matched by the compiled heat_advance: ([0-9]+) of'
+lake exe generate u32-wgsl-eval | tee "$u/wgsl_eval.log"
+python3 "$tc" grab "$rec" u32_wgsl_eval.count "$u/wgsl_eval.log" ' equals the program on ([0-9]+) of '
+# Teeth: q of the third vector of the set small (a ramp) changed to 3, the Lean result kept, must
+# be rejected by the Python implementation and by the compiled Rust.
+awk '$1 == "small" { k++ } $1 == "small" && k == 3 { $3 = 3 } { print }' "$u/vectors.txt" > "$u/vectors_teeth.txt"
+cmp -s "$u/vectors.txt" "$u/vectors_teeth.txt" \
+  && { echo "the negative control did not change the u32 vectors" >&2; exit 1; }
+if python3 -I check_u32_heat.py "$u/vectors_teeth.txt" > "$u/teeth_py.log" 2>&1; then
+  echo "check_u32_heat.py accepted a changed parameter" >&2; exit 1
+fi
+grep -q '^mismatch: line [0-9]*, set small, ' "$u/teeth_py.log" \
+  || { cat "$u/teeth_py.log" >&2; echo "check_u32_heat.py failed for another reason" >&2; exit 1; }
+set +e
+"./$u/u32_heat_cpu" "$u/vectors_teeth.txt" > "$u/teeth_cpu.log" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 1 ] || ! grep -q '^u32 heat vectors mismatched: 1 of ' "$u/teeth_cpu.log"; then
+  cat "$u/teeth_cpu.log" >&2; echo "u32_heat_cpu did not reject a changed parameter (exit code $rc)" >&2; exit 1
+fi
+echo "check_u32_heat.py and u32_heat_cpu reject a changed parameter"
+
+step "negative controls of the heat step: two mutated lowerings, compiled and run in Rust, validated by naga and evaluated in Lean as WGSL"
+# As for wave_step above: each mutant is printed by a mutated lowering (ScalarParams.U32Mutant);
+# it must differ from the emitted code, compile with -Dwarnings, validate with naga, and be
+# rejected by the compiled Rust and by the Lean semantics of the WGSL AST on the vectors, in every
+# set.
+sets=$(sed -n 's/^scalar-params u32-heat len 16 sets \([0-9]*\) .*/\1/p' "$u/vectors.txt")
+for m in $mutants; do
+  dir="$u/mutants/$m"
+  mkdir -p "$dir"
+  lake exe generate u32-mutant rust "$m" > "$dir/scalar_params_u32.rs"
+  lake exe generate u32-mutant wesl "$m" > "$dir/scalar_params_u32.wesl"
+  if cmp -s "$u/scalar_params_u32.rs" "$dir/scalar_params_u32.rs" || cmp -s "$u/scalar_params_u32.wesl" "$dir/scalar_params_u32.wesl"; then
+    echo "the mutated lowering $m printed the same code" >&2; exit 1
+  fi
+  bash "$checker" rust "$dir" "$dir/scalar_params_u32.rs"
+  bash "$checker" wgsl "$dir/scalar_params_u32.wesl"
+  rustc --edition=2021 -Dwarnings -O u32_heat_cpu.rs --extern scalar_params_u32="$dir/libscalar_params_u32.rlib" \
+    -o "$dir/u32_heat_cpu"
+  set +e
+  "./$dir/u32_heat_cpu" "$u/vectors.txt" > "$dir/u32_heat_cpu.log" 2>&1
+  rc=$?
+  set -e
+  cat "$dir/u32_heat_cpu.log"
+  if [ "$rc" -ne 1 ] || ! grep -q "^u32 heat vectors mismatched: [0-9]* of [0-9]*, in $sets of $sets sets\$" "$dir/u32_heat_cpu.log"; then
+    echo "the compiled Rust did not reject the mutant $m in every set (exit code $rc)" >&2; exit 1
+  fi
+  python3 "$tc" grab "$rec" "u32_mutant.$m" "$dir/u32_heat_cpu.log" '^u32 heat vectors mismatched: ([0-9]+) of '
+  python3 "$tc" grab "$rec" "u32_mutant.$m.sets" "$dir/u32_heat_cpu.log" ', in ([0-9]+) of [0-9]+ sets$'
+  lake exe generate u32-mutant-eval wesl "$m" | tee "$dir/eval.log"
+  grep -q " in $sets of $sets sets\$" "$dir/eval.log" \
+    || { echo "the Lean semantics of the WGSL AST did not reject the mutant $m in every set" >&2; exit 1; }
+  python3 "$tc" grab "$rec" "u32_wgsl_mutant.$m" "$dir/eval.log" ' differs from the program on ([0-9]+) of '
+  python3 "$tc" grab "$rec" "u32_wgsl_mutant.$m.sets" "$dir/eval.log" ', in ([0-9]+) of [0-9]+ sets$'
+done
+
 step "tested claims: the manifest states what the checks above and the record of run-scalar-params.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
 # Teeth: the manifest with a wrong count of the vectors that vectors_cpu.rs matched must fail.
@@ -336,6 +415,19 @@ python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_refer
 g=$(sed -n 's/^gather vectors: \([0-9]*\) results compared.*/\1/p' out/gather/gather_cpu.log)
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json u32_parameter_compiled \
   "of the $g values compared" "of the $((g + 1)) values compared"
+# and with a wrong count of the vectors on which the compiled Rust rejected the mutant swap of the
+# heat step.
+h=$(sed -n 's/^u32 heat vectors mismatched: \([0-9]*\) of.*/\1/p' out/u32/mutants/swap/u32_heat_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json heat_negative_controls \
+  "differs on $h of the" "differs on $((h + 1)) of the"
+# and with a wrong count of the states of the GPU run of the heat step, and of the words on which
+# the GPU run rejected the mutant swap (records/scalar-params-u32.json).
+hs=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["scalar-params-u32.total.states"])' ../gpu-conformance/records/scalar-params-u32.json)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json heat_gpu_values \
+  "on the $hs states" "on the $((hs + 1)) states"
+hm=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["mutant.swap.total.mismatched"])' ../gpu-conformance/records/scalar-params-u32.json)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json heat_gpu_values \
+  "swap differs on $hm and" "swap differs on $((hm + 1)) and"
 
 current=""
 echo "All scalar-params checks passed."
