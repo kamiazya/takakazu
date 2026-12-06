@@ -6,8 +6,9 @@ use wesl::resolver::PackageResolver;
 use wesl::syntax::{ModulePath, PathOrigin};
 
 /// How a function gives its result words. Only models of the domain `random` give an array or
-/// update one in place, so with the feature `checksum` alone those variants are not built.
-#[cfg(any(feature = "random", feature = "checksum", feature = "gpu-test"))]
+/// update one in place, so with the feature `checksum` or `image` alone those variants are not
+/// built.
+#[cfg(any(feature = "random", feature = "checksum", feature = "image", feature = "gpu-test"))]
 #[cfg_attr(not(any(feature = "random", feature = "gpu-test")), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -23,7 +24,7 @@ pub(crate) enum Kind {
 /// A function of a model: its name, the number of its u32 arguments, which are the first
 /// columns of a row of test vectors, the first column of its expected result, the number of
 /// words of the result (the columns from `expected` on), and how it gives them.
-#[cfg(any(feature = "random", feature = "checksum", feature = "gpu-test"))]
+#[cfg(any(feature = "random", feature = "checksum", feature = "image", feature = "gpu-test"))]
 #[derive(Clone, Copy)]
 pub(crate) struct Function {
     pub name: &'static str,
@@ -36,7 +37,7 @@ pub(crate) struct Function {
 /// The rows of test vectors printed by a Lean generator: one row per line of `width` numbers
 /// in base `radix` separated by single spaces; lines that start with `#` are comments.
 /// Panics on a malformed line, and when there is no row.
-#[cfg(any(feature = "random", feature = "checksum", feature = "gpu-test"))]
+#[cfg(any(feature = "random", feature = "checksum", feature = "image", feature = "gpu-test"))]
 pub(crate) fn rows(text: &str, radix: u32, width: usize) -> Vec<Vec<u32>> {
     let mut rows = Vec::new();
     for (n, line) in text.lines().enumerate() {
@@ -59,7 +60,7 @@ pub(crate) fn rows(text: &str, radix: u32, width: usize) -> Vec<Vec<u32>> {
 
 /// Checks the Rust function `rust` of `f`, which returns the words of the result, on every
 /// row.
-#[cfg(any(feature = "random", feature = "checksum"))]
+#[cfg(any(feature = "random", feature = "checksum", feature = "image"))]
 pub(crate) fn check_rust(rows: &[Vec<u32>], f: Function, rust: impl Fn(&[u32]) -> Vec<u32>) {
     for (n, row) in rows.iter().enumerate() {
         let args = &row[..f.arity];

@@ -20,6 +20,9 @@
 #   experiments/bounded-u32  src/lib.rs, bounded_u32.wgsl, manifest.json
 #     -> src/random/bounded_u32.rs, src/shaders/random/bounded_u32.wesl,
 #        manifests/random/bounded_u32.json
+#   experiments/tile-pattern  src/lib.rs, tile_pattern.wgsl, manifest.json
+#     -> src/image/tile_pattern.rs, src/shaders/image/tile_pattern.wesl,
+#        manifests/image/tile_pattern.json
 #   experiments/crc16          src/lib.rs, crc16_ccitt_false.wgsl, manifest.json
 #     -> src/checksum/crc16_ccitt_false.rs, src/shaders/checksum/crc16_ccitt_false.wesl,
 #        manifests/checksum/crc16_ccitt_false.json
@@ -31,7 +34,10 @@
 # `public`, is replaced by `wesl_output_validates` and `wesl_package_links` about the module
 # here; the claim `gpu_values`, about per-model WGSL that is not run, by the GPU test of this
 # crate on lavapipe (`gpu_values`, and `gpu_values_other_platforms`, unknown); the GPU test
-# is a further support of `gpu_matches_lean`; the check of the printers on the kernels
+# is a further support of `gpu_matches_lean`, and, for image/tile_pattern, of
+# `cpu_gpu_agreement` (tile_pattern_word), and replaces `masked_gpu_values`
+# (tile_pattern_masked_word, not run per model) and `gpu_values_other_platforms`; the check
+# of the printers on the kernels
 # (printer-check, and for WGSL the WGSL grammar check, in check.sh) is a further support of
 # `rust_printer_faithful` and `wgsl_printer_faithful`; the claims `rust_tests_detect_mutants`
 # and `wesl_tests_detect_mutants` record the mutation testing of the crate's tests, with the
@@ -42,6 +48,7 @@
 #   src/lib.rs        the domain modules, each behind its Cargo feature, and the WESL package
 #   src/random.rs     the modules of the random domain
 #   src/checksum.rs   the modules of the checksum domain
+#   src/image.rs      the modules of the image domain
 #   build.rs          packages src/shaders as the WESL package `evident_kernels` with the
 #                     `wesl` crate
 #   src/test_support.rs  helpers of the generated tests
@@ -55,6 +62,9 @@
 #     random/xoshiro128_output: `lake exe generate vectors` of experiments/xoshiro128-output
 #     random/xoshiro128_state: `lake exe generate vectors` of experiments/xoshiro128-state
 #     random/bounded_u32: `lake exe generate vectors` of experiments/bounded-u32
+#     image/tile_pattern: `lake exe generate vectors` of experiments/tile-pattern, and
+#       vectors_masked.txt, `lake exe generate vectors-masked` of the same, the vectors of
+#       tile_pattern_masked_word, whose arguments have another shape
 #     checksum/crc16_ccitt_false: `lake exe generate vectors` of experiments/crc16
 #   src/<domain>/<model>/link_entry.wesl `lake exe generate entry <domain>/<model>` of this
 #                                        experiment
@@ -91,13 +101,15 @@ bash "$here/../chip-word/generate-crate.sh" "$tmp/chip_word"
 bash "$here/../xoshiro128-output/generate-crate.sh" "$tmp/xoshiro128_output"
 bash "$here/../xoshiro128-state/generate-crate.sh" "$tmp/xoshiro128_state"
 bash "$here/../bounded-u32/generate-crate.sh" "$tmp/bounded_u32"
+bash "$here/../tile-pattern/generate-crate.sh" "$tmp/tile_pattern"
 bash "$here/../crc16/generate-crate.sh" "$tmp/crc16"
 
 c="$tmp/crate"
 mkdir -p "$c/src/random/xorshift32" "$c/src/random/chip_word" "$c/src/random/xoshiro128_output" \
   "$c/src/random/xoshiro128_state" "$c/src/random/bounded_u32" \
-  "$c/src/checksum/crc16_ccitt_false" \
-  "$c/src/shaders/random" "$c/src/shaders/checksum" "$c/manifests/random" "$c/manifests/checksum"
+  "$c/src/image/tile_pattern" "$c/src/checksum/crc16_ccitt_false" \
+  "$c/src/shaders/random" "$c/src/shaders/image" "$c/src/shaders/checksum" "$c/manifests/random" \
+  "$c/manifests/image" "$c/manifests/checksum"
 
 # wesl_module SRC DEST: the per-model WGSL file as a WESL module whose functions are public.
 wesl_module() {
@@ -121,6 +133,9 @@ wesl_module "$tmp/xoshiro128_state/xoshiro128_state.wgsl" "$c/src/shaders/random
 cp "$tmp/bounded_u32/src/lib.rs" "$c/src/random/bounded_u32.rs"
 wesl_module "$tmp/bounded_u32/bounded_u32.wgsl" "$c/src/shaders/random/bounded_u32.wesl"
 
+cp "$tmp/tile_pattern/src/lib.rs" "$c/src/image/tile_pattern.rs"
+wesl_module "$tmp/tile_pattern/tile_pattern.wgsl" "$c/src/shaders/image/tile_pattern.wesl"
+
 cp "$tmp/crc16/src/lib.rs" "$c/src/checksum/crc16_ccitt_false.rs"
 wesl_module "$tmp/crc16/crc16_ccitt_false.wgsl" "$c/src/shaders/checksum/crc16_ccitt_false.wesl"
 
@@ -131,15 +146,32 @@ wesl_module "$tmp/crc16/crc16_ccitt_false.wgsl" "$c/src/shaders/checksum/crc16_c
 # number of u32 arguments (the first columns), the first column of its expected result, the
 # number of words of the result (default 1) and how the function gives them (default
 # Value): Value, a u32 result; Array, a [u32; WORDS] result; InPlace, an update of the
-# array &mut [u32; WORDS] that holds the arguments (ARITY = WORDS).
+# array &mut [u32; WORDS] that holds the arguments (ARITY = WORDS). A function whose
+# arguments have another shape than those of vectors.txt is
+# NAME:ARITY:COLUMN:WORDS:KIND:FILE:FILE-WIDTH, with its own vector file FILE (in base RADIX
+# too) of FILE-WIDTH numbers per line; its tests read that file instead.
 model_tests() {
   local module="$1" feature="$2" radix="$3" width="$4" doc="$5"
   shift 5
   local rust_path="${module//\//::}" functions="" calls="" names="" i=0 f name arity column words kind args k call
+  local file fwidth rows_var cname consts="" extra_rows="" gpu_calls="" files="\`vectors.txt\`"
   for f in "$@"; do
-    IFS=: read -r name arity column words kind <<< "$f"
+    IFS=: read -r name arity column words kind file fwidth <<< "$f"
     words="${words:-1}"
     kind="${kind:-Value}"
+    rows_var=rows
+    if [ -n "$file" ]; then
+      [ -n "$fwidth" ] || { echo "model_tests: $name: FILE without FILE-WIDTH" >&2; exit 1; }
+      rows_var="${file%.txt}_rows"
+      cname="${file%.txt}"
+      cname="${cname^^}"
+      consts+="
+#[cfg(any(feature = \"$feature\", feature = \"gpu-test\"))]
+const $cname: &str = include_str!(\"$file\");
+"
+      extra_rows+="    let $rows_var = rows($cname, $radix, $fwidth);"$'\n'
+      files+=" or \`$file\`"
+    fi
     args=""
     for ((k = 0; k < arity; k++)); do
       args+="${args:+, }a[$k]"
@@ -153,12 +185,30 @@ model_tests() {
       *) echo "model_tests: $name: unknown kind $kind" >&2; exit 1 ;;
     esac
     functions+="    Function { name: \"$name\", arity: $arity, expected: $column, words: $words, kind: Kind::$kind },"$'\n'
-    calls+="    check_rust(&rows, FUNCTIONS[$i], |a| $call);"$'\n'
+    calls+="    check_rust(&$rows_var, FUNCTIONS[$i], |a| $call);"$'\n'
+    gpu_calls+="    crate::test_support::check_gpu(\"$rust_path\", &$rows_var, &FUNCTIONS[$i..$((i + 1))]);"$'\n'
     names+="${names:+ }$name"
     i=$((i + 1))
   done
   local uses="$names"
   [ "$i" -eq 1 ] || uses="{${names// /, }}"
+  # With one vector file, the GPU test runs every function on its rows at once.
+  [ -n "$extra_rows" ] || gpu_calls="    crate::test_support::check_gpu(\"$rust_path\", &rows, &FUNCTIONS);"$'\n'
+  local fn_doc="/// The functions of the model: the arguments are the first columns of a row of
+/// \`vectors.txt\`, and the \`words\` words of the result are the columns from \`expected\` on."
+  local rust_doc="/// The Rust functions equal the Lean reference on every row of \`vectors.txt\`."
+  local gpu_doc="/// Each WESL function, run with wgpu on the Vulkan adapter, equals the Lean reference on
+/// every row of \`vectors.txt\`. Without an adapter the test prints a message and checks
+/// nothing."
+  if [ -n "$extra_rows" ]; then
+    fn_doc="/// The functions of the model: the arguments are the first columns of a row of the vector
+/// file of the function ($files), and the \`words\` words of the result
+/// are the columns from \`expected\` on."
+    rust_doc="/// The Rust functions equal the Lean reference on every row of their vector files."
+    gpu_doc="/// Each WESL function, run with wgpu on the Vulkan adapter, equals the Lean reference on
+/// every row of its vector file. Without an adapter the test prints a message and checks
+/// nothing."
+  fi
   cat > "$c/src/$module/tests.rs" <<RS
 //! Tests of the model \`$module\` against test vectors computed from its Lean
 //! reference. Generated by takakazu; do not edit.
@@ -172,20 +222,19 @@ use crate::test_support::{rows, Function, Kind};
 
 #[cfg(any(feature = "$feature", feature = "gpu-test"))]
 const VECTORS: &str = include_str!("vectors.txt");
-
-/// The functions of the model: the arguments are the first columns of a row of
-/// \`vectors.txt\`, and the \`words\` words of the result are the columns from \`expected\` on.
+${consts}
+$fn_doc
 #[cfg(any(feature = "$feature", feature = "gpu-test"))]
 const FUNCTIONS: [Function; $#] = [
 ${functions}];
 
-/// The Rust functions equal the Lean reference on every row of \`vectors.txt\`.
+$rust_doc
 #[cfg(feature = "$feature")]
 #[test]
 fn rust_matches_lean_vectors() {
     use crate::test_support::check_rust;
     use crate::$rust_path::$uses;
-    let rows = rows(VECTORS, $radix, $width);
+${extra_rows}    let rows = rows(VECTORS, $radix, $width);
 ${calls}}
 
 /// The entry that imports every public function of the WESL module links with wesl against
@@ -195,15 +244,12 @@ fn wesl_module_links_and_validates() {
     link(include_str!("link_entry.wesl"));
 }
 
-/// Each WESL function, run with wgpu on the Vulkan adapter, equals the Lean reference on
-/// every row of \`vectors.txt\`. Without an adapter the test prints a message and checks
-/// nothing.
+$gpu_doc
 #[cfg(feature = "gpu-test")]
 #[test]
 fn wesl_on_gpu_matches_lean_vectors() {
-    let rows = rows(VECTORS, $radix, $width);
-    crate::test_support::check_gpu("$rust_path", &rows, &FUNCTIONS);
-}
+${extra_rows}    let rows = rows(VECTORS, $radix, $width);
+${gpu_calls}}
 RS
 }
 
@@ -212,24 +258,29 @@ RS
 (cd "$here/../xoshiro128-output" && lake exe generate vectors) > "$c/src/random/xoshiro128_output/vectors.txt"
 (cd "$here/../xoshiro128-state" && lake exe generate vectors) > "$c/src/random/xoshiro128_state/vectors.txt"
 (cd "$here/../bounded-u32" && lake exe generate vectors) > "$c/src/random/bounded_u32/vectors.txt"
+(cd "$here/../tile-pattern" && lake exe generate vectors) > "$c/src/image/tile_pattern/vectors.txt"
+(cd "$here/../tile-pattern" && lake exe generate vectors-masked) > "$c/src/image/tile_pattern/vectors_masked.txt"
 (cd "$here/../crc16" && lake exe generate vectors) > "$c/src/checksum/crc16_ccitt_false/vectors.txt"
 for m in random/xorshift32 random/chip_word random/xoshiro128_output random/xoshiro128_state \
-  random/bounded_u32 checksum/crc16_ccitt_false; do
+  random/bounded_u32 image/tile_pattern checksum/crc16_ccitt_false; do
   (cd "$here" && lake exe generate entry "$m") > "$c/src/$m/link_entry.wesl"
 done
 # The manifests: each per-model manifest as the crate ships it (`lake exe generate
 # manifest`), with the counts of the mutants that mutants.py selects by default.
 python3 "$here/mutants.py" rust --crate "$c" --counts > "$tmp/mutants-rust.txt"
 python3 "$here/mutants.py" wesl --crate "$c" --counts > "$tmp/mutants-wesl.txt"
-manifest() { # MODULE SRC
-  (cd "$here" && lake exe generate manifest "$1" "$2" "$c/src/$1/vectors.txt" \
-    "$tmp/mutants-rust.txt" "$tmp/mutants-wesl.txt") > "$c/manifests/$1.json"
+manifest() { # MODULE SRC [VECTORS...]: further vector files of the module, after vectors.txt
+  local m="$1" src="$2"
+  shift 2
+  (cd "$here" && lake exe generate manifest "$m" "$src" "$c/src/$m/vectors.txt" \
+    "$tmp/mutants-rust.txt" "$tmp/mutants-wesl.txt" "$@") > "$c/manifests/$m.json"
 }
 manifest random/xorshift32 "$tmp/xorshift32/manifest.json"
 manifest random/chip_word "$tmp/chip_word/manifest.json"
 manifest random/xoshiro128_output "$tmp/xoshiro128_output/manifest.json"
 manifest random/xoshiro128_state "$tmp/xoshiro128_state/manifest.json"
 manifest random/bounded_u32 "$tmp/bounded_u32/manifest.json"
+manifest image/tile_pattern "$tmp/tile_pattern/manifest.json" "$c/src/image/tile_pattern/vectors_masked.txt"
 manifest checksum/crc16_ccitt_false "$tmp/crc16/manifest.json"
 (cd "$here" && lake exe generate report "$c/manifests") > "$tmp/ASSURANCE.md"
 
@@ -260,6 +311,15 @@ model_tests random/bounded_u32 random 10 4 \
 //! line `r bound value accepted` (decimal) per pair of a candidate and a bound, where value
 //! and accepted are the words of BoundedU32.tryWords r bound, evaluated by compiled Lean.' \
   bounded_u32_try:2:2:2:Array
+model_tests image/tile_pattern image 10 9 \
+  '`lake exe generate vectors` of experiments/tile-pattern: one
+//! line `g0 g1 w channels width scale amp word result` (decimal) per input, where result is
+//! the value of TilePattern.program, which the generator requires to equal
+//! TilePattern.reference, evaluated by compiled Lean. `vectors_masked.txt` is `lake exe
+//! generate vectors-masked` of the same: one line `g0 g1 w channels mask width scale amp word
+//! result` per input, where result is the value of TilePattern.programMasked, which the
+//! generator requires to equal TilePattern.referenceMasked.' \
+  tile_pattern_word:8:8 tile_pattern_masked_word:9:9:1:Value:vectors_masked.txt:10
 model_tests checksum/crc16_ccitt_false checksum 10 3 \
   '`lake exe generate vectors` of experiments/crc16: one
 //! line `magic id crc` (decimal) per input, from Crc16.crcMagicId evaluated by compiled
@@ -272,8 +332,9 @@ cat > "$c/src/lib.rs" <<'RS'
 //!
 //! Rust: one module per model, each domain behind the Cargo feature of the same name:
 //! `random::xorshift32`, `random::chip_word`, `random::xoshiro128_output`,
-//! `random::xoshiro128_state` and `random::bounded_u32` (feature `random`), and
-//! `checksum::crc16_ccitt_false` (feature `checksum`).
+//! `random::xoshiro128_state` and `random::bounded_u32` (feature `random`),
+//! `image::tile_pattern` (feature `image`), and `checksum::crc16_ccitt_false` (feature
+//! `checksum`).
 //!
 //! WESL: the same models as the WESL package `evident_kernels`, one module per model
 //! (`src/shaders/<domain>/<model>.wesl`), whatever the features. Add [`shaders::PACKAGE`]
@@ -306,6 +367,9 @@ cat > "$c/src/lib.rs" <<'RS'
 
 #[cfg(feature = "random")]
 pub mod random;
+
+#[cfg(feature = "image")]
+pub mod image;
 
 #[cfg(feature = "checksum")]
 pub mod checksum;
@@ -340,6 +404,10 @@ mod random_xoshiro128_state_tests;
 mod random_bounded_u32_tests;
 
 #[cfg(test)]
+#[path = "image/tile_pattern/tests.rs"]
+mod image_tile_pattern_tests;
+
+#[cfg(test)]
 #[path = "checksum/crc16_ccitt_false/tests.rs"]
 mod checksum_crc16_ccitt_false_tests;
 RS
@@ -353,8 +421,9 @@ use wesl::resolver::PackageResolver;
 use wesl::syntax::{ModulePath, PathOrigin};
 
 /// How a function gives its result words. Only models of the domain `random` give an array or
-/// update one in place, so with the feature `checksum` alone those variants are not built.
-#[cfg(any(feature = "random", feature = "checksum", feature = "gpu-test"))]
+/// update one in place, so with the feature `checksum` or `image` alone those variants are not
+/// built.
+#[cfg(any(feature = "random", feature = "checksum", feature = "image", feature = "gpu-test"))]
 #[cfg_attr(not(any(feature = "random", feature = "gpu-test")), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -370,7 +439,7 @@ pub(crate) enum Kind {
 /// A function of a model: its name, the number of its u32 arguments, which are the first
 /// columns of a row of test vectors, the first column of its expected result, the number of
 /// words of the result (the columns from `expected` on), and how it gives them.
-#[cfg(any(feature = "random", feature = "checksum", feature = "gpu-test"))]
+#[cfg(any(feature = "random", feature = "checksum", feature = "image", feature = "gpu-test"))]
 #[derive(Clone, Copy)]
 pub(crate) struct Function {
     pub name: &'static str,
@@ -383,7 +452,7 @@ pub(crate) struct Function {
 /// The rows of test vectors printed by a Lean generator: one row per line of `width` numbers
 /// in base `radix` separated by single spaces; lines that start with `#` are comments.
 /// Panics on a malformed line, and when there is no row.
-#[cfg(any(feature = "random", feature = "checksum", feature = "gpu-test"))]
+#[cfg(any(feature = "random", feature = "checksum", feature = "image", feature = "gpu-test"))]
 pub(crate) fn rows(text: &str, radix: u32, width: usize) -> Vec<Vec<u32>> {
     let mut rows = Vec::new();
     for (n, line) in text.lines().enumerate() {
@@ -406,7 +475,7 @@ pub(crate) fn rows(text: &str, radix: u32, width: usize) -> Vec<Vec<u32>> {
 
 /// Checks the Rust function `rust` of `f`, which returns the words of the result, on every
 /// row.
-#[cfg(any(feature = "random", feature = "checksum"))]
+#[cfg(any(feature = "random", feature = "checksum", feature = "image"))]
 pub(crate) fn check_rust(rows: &[Vec<u32>], f: Function, rust: impl Fn(&[u32]) -> Vec<u32>) {
     for (n, row) in rows.iter().enumerate() {
         let args = &row[..f.arity];
@@ -622,6 +691,13 @@ cat > "$c/src/checksum.rs" <<'RS'
 //! Checksums. Generated by takakazu; do not edit.
 
 pub mod crc16_ccitt_false;
+RS
+
+cat > "$c/src/image.rs" <<'RS'
+//! Images: functions on the bytes of an image packed in u32 words. Generated by takakazu; do
+//! not edit.
+
+pub mod tile_pattern;
 RS
 
 cat > "$c/build.rs" <<'RS'
