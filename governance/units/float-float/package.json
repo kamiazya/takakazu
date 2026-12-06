@@ -1,0 +1,8 @@
+{
+ "unit": "float-float/package",
+ "experiment": "float-float",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "addition and multiplication of float-float pairs of binary32 values, as Rust and WESL, Lean v4.19.0"
+}

@@ -1,0 +1,38 @@
+# lifecycle-compose: a generic lifecycle contract (transition table, invariant, refinement over
+# histories, facets of identity, points of a step and reuse), its independent product and its
+# forwarding layer, and three instances: experiments/stateful-lifecycle, experiments/derived-reuse
+# and the composite of experiments/failure-transitions. Lean core, the shared evidentc library and
+# those three experiments only (no mathlib).
+name = "lifecycle-compose"
+defaultTargets = ["LifecycleCompose", "report"]
+
+# The shared evidentc library at the repository root (no mathlib): Evidentc.Outcomes.FailureKind
+# and the claim manifest.
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# StatefulLifecycle: the heat component (transition, its invariant and theorems), with
+# experiments/heat-grid.
+[[require]]
+name = "stateful-lifecycle"
+path = "../stateful-lifecycle"
+
+# DerivedReuse: the component with a cache of derived values (transition, its invariant and
+# theorems), with experiments/tile-pattern.
+[[require]]
+name = "derived-reuse"
+path = "../derived-reuse"
+
+# FailureTransitions: the hand composition of the two (H7 of PREREGISTRATION.md; merged as pull
+# request 444).
+[[require]]
+name = "failure-transitions"
+path = "../failure-transitions"
+
+[[lean_lib]]
+name = "LifecycleCompose"
+
+[[lean_exe]]
+name = "report"
+root = "Main"

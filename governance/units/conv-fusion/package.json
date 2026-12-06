@@ -1,0 +1,8 @@
+{
+ "unit": "conv-fusion/package",
+ "experiment": "conv-fusion",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the fusion of two cyclic convolutions with fixed filters in the domain of the direct number-theoretic transform modulo m of experiments/ntt-convolution: associativity of the cyclic convolution, one forward and one inverse transform with a precomputed spectrum in place of two of each with equal residues, normalization once, a rewrite of a chain of steps that merges runs of filters only, kernel-decided counterexamples for crop, clip, square, another modulus, halving, insufficient padding and normalization per stage, and static counts; no generated code, Lean v4.19.0"
+}

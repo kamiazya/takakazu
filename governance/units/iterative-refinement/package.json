@@ -1,0 +1,8 @@
+{
+ "unit": "iterative-refinement/package",
+ "experiment": "iterative-refinement",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "iterative refinement of a 2x2 linear system with f32 entries and a proven error bound, as a hand-written Rust prototype, Lean v4.19.0"
+}

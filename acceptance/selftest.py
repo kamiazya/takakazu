@@ -158,8 +158,11 @@ class Repo:
         return self.git("rev-parse", "HEAD")
 
     def units(self, units):
-        self.write("governance/units.json", json.dumps(
-            {"schema": "takakazu.placement.units/1", "units": units}, indent=1, ensure_ascii=False) + "\n")
+        """The registry holds exactly `units`, one file each."""
+        shutil.rmtree(self.path / "governance" / "units", ignore_errors=True)
+        for u in units:
+            self.write(f"governance/units/{u['unit']}.json",
+                       json.dumps(u, indent=1, ensure_ascii=False) + "\n")
 
     def experiment(self, name):
         subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "new-experiment.py"), name,

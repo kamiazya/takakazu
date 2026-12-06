@@ -1,0 +1,8 @@
+{
+ "unit": "exp-f32/package",
+ "experiment": "exp-f32",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "e^x on f32 as a program of the shared IR, lowered to Rust and WGSL, Lean v4.19.0"
+}

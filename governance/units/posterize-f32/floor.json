@@ -1,0 +1,22 @@
+{
+ "unit": "posterize-f32/floor",
+ "experiment": "posterize-f32",
+ "modules": [
+  "PosterizeF32.Floor"
+ ],
+ "theorems": [
+  "PosterizeF32.floorProgram_checked",
+  "PosterizeF32.fractProgram_checked",
+  "PosterizeF32.values_examples",
+  "PosterizeF32.floorRust_evalF32",
+  "PosterizeF32.fractRust_evalF32",
+  "PosterizeF32.floorWgsl_evalF32",
+  "PosterizeF32.fractWgsl_evalF32",
+  "PosterizeF32.floorWgsl_noConstArith",
+  "PosterizeF32.fractWgsl_noConstArith"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "floor in the shared f32 IR (Evidentc.Ir.FExpr.floor, Evidentc.Binary32.floor, Rust e.floor(), WGSL floor(e)), with fract as the subtraction x - floor(x) rounded once (Evidentc.Ir.FExpr.fract), incubated as the bias-then-trunc workaround for rounding a possibly negative value down (Evidentc.Ir.Exp, exp-f32), and used by posterize-f32's floor and fract programs, Lean v4.19.0"
+}

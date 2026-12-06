@@ -1,0 +1,8 @@
+{
+ "unit": "complex-pairs/package",
+ "experiment": "complex-pairs",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "complex numbers as pairs of scalars over a scalar interface: sum, product, the textbook division and Smith's division read in mathlib's ℂ over exact real scalars, error bounds for the sum and the product in binary32, controls for the divisions, and generated Rust and WESL functions for each component, Lean v4.19.0"
+}

@@ -1,0 +1,5 @@
+{
+  "timeout-minutes": 40,
+  "lake-dependencies": ["certifying-bfs"],
+  "tools": ["rust-toolchain"]
+}

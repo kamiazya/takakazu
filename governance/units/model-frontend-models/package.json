@@ -1,0 +1,8 @@
+{
+ "unit": "model-frontend-models/package",
+ "experiment": "model-frontend-models",
+ "destinations": [
+  "retain"
+ ],
+ "scope": "The models xoshiro128 output and SWAR byte comparison passed through the model-frontend experiment: the generated u32 Programs equal the hand-written ones, so their existing Rust and WGSL lowering theorems apply, Lean v4.19.0"
+}

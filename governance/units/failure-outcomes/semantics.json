@@ -1,0 +1,21 @@
+{
+ "unit": "failure-outcomes/semantics",
+ "experiment": "failure-outcomes",
+ "modules": [
+  "Evidentc.Outcomes",
+  "Evidentc.Outcomes.Dsl"
+ ],
+ "theorems": [
+  "Evidentc.Outcomes.satisfies_of_check",
+  "Evidentc.Outcomes.checkAt_of_satisfies",
+  "Evidentc.Outcomes.satisfies_of_checkAll",
+  "Evidentc.Outcomes.justified_of_justifiedAll",
+  "Evidentc.Outcomes.staticCheck_eq_true_iff_unmet_eq_nil",
+  "Evidentc.Outcomes.staticCheck_eq_false_of_unmet",
+  "Evidentc.Outcomes.checkAll_eq_false_of_unmet"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "declared success and failure outcomes with a checked precedence order, a decidable check proven sound, and a declaration notation, Lean v4.19.0"
+}

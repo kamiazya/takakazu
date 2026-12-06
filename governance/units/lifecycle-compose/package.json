@@ -1,0 +1,8 @@
+{
+ "unit": "lifecycle-compose/package",
+ "experiment": "lifecycle-compose",
+ "destinations": [
+  "retain"
+ ],
+ "scope": "a generic lifecycle contract stated once (transition table with invariant, refinement over histories, identity, points of a step and reuse facets), its independent product and forwarding layer, with experiments/stateful-lifecycle, experiments/derived-reuse and the composite of experiments/failure-transitions as instances through Lake path dependencies and no change to them, and negative controls refuted in the kernel; the contract is a candidate for evidentc-core, to be assessed separately under docs/placement-policy.md; Lean only, no host, Lean v4.19.0"
+}

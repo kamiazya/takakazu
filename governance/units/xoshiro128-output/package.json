@@ -1,0 +1,8 @@
+{
+ "unit": "xoshiro128-output/package",
+ "experiment": "xoshiro128-output",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the output functions of xoshiro128++ and xoshiro128**, as Rust and WESL, Lean v4.19.0"
+}

@@ -1,0 +1,8 @@
+{
+ "unit": "monoid-scan/package",
+ "experiment": "monoid-scan",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the scan of a block of four u32 words with xor, addition and subtraction modulo 2^32, as Rust and WESL, with the blocked form proven for every associative operation with a right identity, Lean v4.19.0"
+}
