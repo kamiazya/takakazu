@@ -108,6 +108,7 @@ def FExpr.expandPow : FExpr → FExpr
   | .pow x n => if 1 ≤ n then FExpr.powTree x n else .pow x n
   | .sqrt a => .sqrt a.expandPow
   | .trunc a => .trunc a.expandPow
+  | .floor a => .floor a.expandPow
   | .ofBits w => .ofBits w
   | .selectLt a b t f => .selectLt a.expandPow b.expandPow t.expandPow f.expandPow
 
@@ -127,6 +128,8 @@ theorem FExpr.evalWith_expandPow (env : Env) (fenv : List (String × F)) :
     simp only [FExpr.expandPow, FExpr.evalWith, FExpr.evalWith_expandPow env fenv a]
   | .trunc a => by
     simp only [FExpr.expandPow, FExpr.evalWith, FExpr.evalWith_expandPow env fenv a]
+  | .floor a => by
+    simp only [FExpr.expandPow, FExpr.evalWith, FExpr.evalWith_expandPow env fenv a]
   | .selectLt a b t f => by
     simp only [FExpr.expandPow, FExpr.evalWith, FExpr.evalWith_expandPow env fenv a,
       FExpr.evalWith_expandPow env fenv b, FExpr.evalWith_expandPow env fenv t,
@@ -140,7 +143,7 @@ def FExpr.mentions (n : String) : FExpr → Bool
   | .var m | .pow m _ => m == n
   | .lit _ _ | .ofU32 _ => false
   | .add a b | .sub a b | .mul a b | .div a b => a.mentions n || b.mentions n
-  | .sqrt a | .trunc a => a.mentions n
+  | .sqrt a | .trunc a | .floor a => a.mentions n
   | .ofBits w => w.reads n
   | .selectLt a b t f => a.mentions n || b.mentions n || t.mentions n || f.mentions n
 
@@ -153,6 +156,7 @@ def FExpr.contains (r e : FExpr) : Bool :=
   | .div a b => .div a b == e || a.contains e || b.contains e
   | .sqrt a => .sqrt a == e || a.contains e
   | .trunc a => .trunc a == e || a.contains e
+  | .floor a => .floor a == e || a.contains e
   | .selectLt a b t f =>
     .selectLt a b t f == e || a.contains e || b.contains e || t.contains e || f.contains e
   | r => r == e
@@ -167,6 +171,7 @@ def FExpr.replace (r e x : FExpr) : FExpr :=
     | .div a b => .div (a.replace e x) (b.replace e x)
     | .sqrt a => .sqrt (a.replace e x)
     | .trunc a => .trunc (a.replace e x)
+    | .floor a => .floor (a.replace e x)
     | .selectLt a b t f => .selectLt (a.replace e x) (b.replace e x) (t.replace e x) (f.replace e x)
     | r => r
 
@@ -183,6 +188,7 @@ def FExpr.subterms : FExpr → List FExpr
   | .div a b => .div a b :: (a.subterms ++ b.subterms)
   | .sqrt a => .sqrt a :: a.subterms
   | .trunc a => .trunc a :: a.subterms
+  | .floor a => .floor a :: a.subterms
   | .selectLt a b t f => .selectLt a b t f :: (a.subterms ++ b.subterms ++ t.subterms ++ f.subterms)
 
 theorem fenvLookup_cons_ne {α : Type} {n t : String} {v : α} {l : List (String × α)} (h : n ≠ t) :
@@ -212,7 +218,7 @@ theorem FExpr.evalWith_cons_of_not_mentions {t : String} {v : F} (env : Env)
     simp only [FExpr.mentions, Bool.or_eq_false_iff] at h
     simp only [FExpr.evalWith, FExpr.evalWith_cons_of_not_mentions env fenv a h.1,
       FExpr.evalWith_cons_of_not_mentions env fenv b h.2]
-  | .sqrt a, h | .trunc a, h => by
+  | .sqrt a, h | .trunc a, h | .floor a, h => by
     simp only [FExpr.mentions] at h
     simp only [FExpr.evalWith, FExpr.evalWith_cons_of_not_mentions env fenv a h]
   | .ofBits w, h => by
@@ -240,7 +246,7 @@ theorem FExpr.evalWith_replace {e : FExpr} {t : String} {v : F} (env : Env)
     · next h => rw [h, he]; simp [FExpr.evalWith, List.lookup]
     · simp only [FExpr.mentions, Bool.or_eq_false_iff] at hr
       simp only [FExpr.evalWith, iha hr.1, ihb hr.2]
-  | sqrt a iha | trunc a iha =>
+  | sqrt a iha | trunc a iha | floor a iha =>
     intro hr
     unfold FExpr.replace
     split
@@ -275,7 +281,7 @@ theorem FExpr.evalWith_eq_none_of_contains {e : FExpr} {env : Env} {fenv : List 
     · rw [h, he]
     · simp [FExpr.evalWith, iha h]
     · cases a.evalWith ops env fenv <;> simp [FExpr.evalWith, ihb h, *]
-  | sqrt a iha | trunc a iha =>
+  | sqrt a iha | trunc a iha | floor a iha =>
     intro hr
     simp only [FExpr.contains, Bool.or_eq_true, beq_iff_eq] at hr
     rcases hr with h | h
@@ -568,6 +574,7 @@ def FExpr.divPow2 : FExpr → FExpr
   | .pow x n => .pow x n
   | .sqrt a => .sqrt a.divPow2
   | .trunc a => .trunc a.divPow2
+  | .floor a => .floor a.divPow2
   | .ofBits w => .ofBits w
   | .selectLt a b t f => .selectLt a.divPow2 b.divPow2 t.divPow2 f.divPow2
 
@@ -577,7 +584,7 @@ def FExpr.divPow2Count : FExpr → Nat
   | .div a b => a.divPow2Count + (match b.reciprocalLit? with
     | some _ => 1
     | none => b.divPow2Count)
-  | .sqrt a | .trunc a => a.divPow2Count
+  | .sqrt a | .trunc a | .floor a => a.divPow2Count
   | .selectLt a b t f => a.divPow2Count + b.divPow2Count + t.divPow2Count + f.divPow2Count
   | _ => 0
 
@@ -605,6 +612,8 @@ theorem FExpr.evalWith_divPow2 (h : DivByReciprocalLit ops) (env : Env)
   | .sqrt a => by
     simp only [FExpr.divPow2, FExpr.evalWith, FExpr.evalWith_divPow2 h env fenv a]
   | .trunc a => by
+    simp only [FExpr.divPow2, FExpr.evalWith, FExpr.evalWith_divPow2 h env fenv a]
+  | .floor a => by
     simp only [FExpr.divPow2, FExpr.evalWith, FExpr.evalWith_divPow2 h env fenv a]
   | .selectLt a b t f => by
     simp only [FExpr.divPow2, FExpr.evalWith, FExpr.evalWith_divPow2 h env fenv a,

@@ -89,7 +89,7 @@ A program with an `f32` result (`F32Program`) has typed parameters (`Ty`: `u32` 
 `f32`), a body of `u32` statements as above, a list of `f32` declarations, and an `f32`
 result expression (`FExpr`): an `f32` variable, a decimal literal `m / 10 ^ e`, `a + b`,
 `a - b`, `a * b`, `a / b`, the square root `√a`, the integer part `trunc a` (truncated toward
-zero), the conversion of a `u32` expression to `f32`, `x ^ n`, an `f32` variable `x` raised to
+zero), `floor a` (rounded toward negative infinity), the conversion of a `u32` expression to `f32`, `x ^ n`, an `f32` variable `x` raised to
 a constant natural number `n`, the `f32` value whose bit pattern is a word `w` (`FWord`):
 an `f32` variable converted to `u32` (truncated toward zero), shifted left by constants, or
 `selectLt a b t f`, which is `t` if `a < b` and `f` otherwise (see Comparison below). An
@@ -1283,6 +1283,9 @@ inductive FExpr where
   /-- The integer part of `a`, truncated toward zero (`Binary32.trunc` in `Binary32.rne`,
   which rounds nothing). -/
   | trunc (a : FExpr)
+  /-- The largest integer not above `a`, rounded toward negative infinity (`Binary32.floor` in
+  `Binary32.rne`, which rounds nothing). -/
+  | floor (a : FExpr)
   /-- The `f32` value whose bit pattern is the word `w` (`Binary32.ofBits` in
   `Binary32.rne`: no value unless the pattern is a normal number). -/
   | ofBits (w : FWord)
@@ -1348,6 +1351,16 @@ Rust's `f32::clamp` panics when `lo > hi` or when a bound is a NaN, and computes
 operand that is not a variable or a literal is better bound by a declaration first. -/
 def FExpr.clamp (x lo hi : FExpr) : FExpr := .selectLt hi x hi (FExpr.max x lo)
 
+/-- `fract a`: the fractional part `a - floor(a)`, a subtraction (`FExpr.fract_evalWith`), not an
+operation of its own. In `Binary32.rne` it is `x - floor(x)` rounded once, which is defined on every
+bit pattern but not always exact: a negative `x` near zero gives a difference that is not a
+binary32 value, and `x` in `[-2^-25, 0)` gives `1.0`. A NaN or an infinite `x` gives a NaN, and a
+finite integer `x`, `-0` included, gives `+0`. It is WGSL's definition of `fract(e)`
+(`e - floor(e)`), and both lowerings print the subtraction, never WGSL's built-in `fract` or
+Rust's `f32::fract`, which is `x - trunc(x)` and has the sign of `x`. `a` is printed twice, so an
+operand that is not a variable is better bound by a declaration first. -/
+def FExpr.fract (a : FExpr) : FExpr := .sub a (.floor a)
+
 section F32
 
 variable {F : Type} (ops : Binary32Ops F)
@@ -1371,6 +1384,7 @@ def FExpr.evalWith (env : Env) (fenv : List (String × F)) : FExpr → Option F
   | .pow x n => do pure (powSq ops.mul (ops.ofDecimal 1 0) (← fenv.lookup x) n)
   | .sqrt a => do pure (ops.sqrt (← a.evalWith env fenv))
   | .trunc a => do pure (ops.trunc (← a.evalWith env fenv))
+  | .floor a => do pure (ops.floor (← a.evalWith env fenv))
   | .ofBits w => do ops.ofBits (← w.evalWith ops fenv)
   | .selectLt a b t f => do
     let x ← a.evalWith env fenv
@@ -1437,6 +1451,13 @@ theorem FExpr.min_evalWith (env : Env) (fenv : List (String × F)) (a b : FExpr)
   simp only [FExpr.min, FExpr.evalWith]
   cases a.evalWith ops env fenv <;> cases b.evalWith ops env fenv <;> rfl
 
+/-- `fract a` over every binary32 interface: `x - floor(x)` of the value `x` of `a`. -/
+theorem FExpr.fract_evalWith (env : Env) (fenv : List (String × F)) (a : FExpr) :
+    (FExpr.fract a).evalWith ops env fenv =
+      (do let x ← a.evalWith ops env fenv; pure (ops.sub x (ops.floor x))) := by
+  simp only [FExpr.fract, FExpr.evalWith]
+  cases a.evalWith ops env fenv <;> rfl
+
 /-- `max a b` over every binary32 interface: `b` if `a < b`, otherwise `a`. -/
 theorem FExpr.max_evalWith (env : Env) (fenv : List (String × F)) (a b : FExpr) :
     (FExpr.max a b).evalWith ops env fenv = (do
@@ -1496,7 +1517,7 @@ def FExpr.hasVar : FExpr → Bool
   | .add a b | .sub a b | .mul a b | .div a b => a.hasVar || b.hasVar
   | .ofU32 a => a.hasVar
   | .pow _ n => n != 0
-  | .sqrt a | .trunc a => a.hasVar
+  | .sqrt a | .trunc a | .floor a => a.hasVar
   | .ofBits _ => true
   | .selectLt _ _ t f => t.hasVar || f.hasVar
 
@@ -1510,7 +1531,7 @@ def FWord.checked : FWord → Bool
 
 /-- Every literal is `Binary32.literalOk`; every `+`, `-`, `*` and `/` has an operand that
 reads a variable; the operand of every conversion reads a variable and is
-`Expr.checked`; the operand of every square root and truncation reads a variable; every word
+`Expr.checked`; the operand of every square root, truncation and floor reads a variable; every word
 is `FWord.checked`; the exponent of every power is between 2 and 16; an operand of the
 comparison of every `selectLt` reads a variable.
 
@@ -1533,7 +1554,7 @@ def FExpr.checked : FExpr → Bool
   | .add a b | .sub a b | .mul a b | .div a b => (a.hasVar || b.hasVar) && a.checked && b.checked
   | .ofU32 a => a.hasVar && a.checked
   | .pow _ n => decide (2 ≤ n) && decide (n ≤ 16)
-  | .sqrt a | .trunc a => a.hasVar && a.checked
+  | .sqrt a | .trunc a | .floor a => a.hasVar && a.checked
   | .ofBits w => w.checked
   | .selectLt a b t f => (a.hasVar || b.hasVar) && a.checked && b.checked && t.checked && f.checked
 
@@ -1578,7 +1599,7 @@ def FExpr.within (us fs : List String) : FExpr → Bool
   | .lit _ _ => true
   | .add a b | .sub a b | .mul a b | .div a b => a.within us fs && b.within us fs
   | .ofU32 a => a.within us
-  | .sqrt a | .trunc a => a.within us fs
+  | .sqrt a | .trunc a | .floor a => a.within us fs
   | .ofBits w => w.within fs
   | .selectLt a b t f => a.within us fs && b.within us fs && t.within us fs && f.within us fs
 
@@ -1599,7 +1620,7 @@ def FExpr.reads (n : String) : FExpr → Bool
   | .lit _ _ | .ofU32 _ => false
   | .add a b | .sub a b | .mul a b | .div a b => a.reads n || b.reads n
   | .pow m k => m == n && k != 0
-  | .sqrt a | .trunc a => a.reads n
+  | .sqrt a | .trunc a | .floor a => a.reads n
   | .ofBits w => w.reads n
   | .selectLt a b t f => a.reads n || b.reads n || t.reads n || f.reads n
 
@@ -1617,7 +1638,7 @@ def FExpr.readsU32 (n : String) : FExpr → Bool
   | .var _ | .lit _ _ | .pow _ _ | .ofBits _ => false
   | .ofU32 a => a.reads n
   | .add a b | .sub a b | .mul a b | .div a b => a.readsU32 n || b.readsU32 n
-  | .sqrt a | .trunc a => a.readsU32 n
+  | .sqrt a | .trunc a | .floor a => a.readsU32 n
   | .selectLt a b t f => a.readsU32 n || b.readsU32 n || t.readsU32 n || f.readsU32 n
 
 /-- Every declaration and assignment of the `u32` statements writes a value that may be read,
@@ -1685,7 +1706,7 @@ theorem F32Program.checked_result {p : F32Program} (h : p.checked = true) :
 def F32Program.uncheckedMessage : String :=
   Program.uncheckedMessage ++ ", or an f32 literal has more than 20 digits or exceeds the " ++
   "largest finite f32, or an f32 +, -, *, / has no variable in either operand, or a " ++
-  "conversion to f32, a square root or a truncation has no variable, or an f32 comparison has " ++
+  "conversion to f32, a square root, a truncation or a floor has no variable, or an f32 comparison has " ++
   "no variable in either operand, or a word shifts by 32 or " ++
   "more, or the exponent of a power is not between 2 and 16, " ++
   "or a statement names an f32 parameter, or an f32 " ++
@@ -1767,6 +1788,24 @@ def F32Program.uncheckedMessage : String :=
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "w") 32))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "v") 23))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [] (.trunc (.lit 25 1))).checked = false
+-- Floor and fract: `floor(-2.5) = -3`, `floor(-0) = -0`, `floor(2^23 + 2) = 2^23 + 2`;
+-- `fract(-2.5) = 0.5`, `fract(-0) = +0`, `fract(-2^-25) = 1`, `fract(-∞)` is a NaN.
+#guard (F32Program.mk [("w", .f32)] [] [] (.floor (.var "w"))).eval [.inr 0xC0200000] =
+  some 0xC0400000
+#guard (F32Program.mk [("w", .f32)] [] [] (.floor (.var "w"))).eval [.inr 0x80000000] =
+  some 0x80000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.floor (.var "w"))).eval [.inr 0x4B000001] =
+  some 0x4B000001
+#guard (F32Program.mk [("w", .f32)] [] [] (FExpr.fract (.var "w"))).eval [.inr 0xC0200000] =
+  some 0x3F000000
+#guard (F32Program.mk [("w", .f32)] [] [] (FExpr.fract (.var "w"))).eval [.inr 0x80000000] =
+  some 0x00000000
+#guard (F32Program.mk [("w", .f32)] [] [] (FExpr.fract (.var "w"))).eval [.inr 0xB3000000] =
+  some 0x3F800000
+#guard (F32Program.mk [("w", .f32)] [] [] (FExpr.fract (.var "w"))).eval [.inr 0xFF800000] =
+  some Binary32.nan
+#guard (F32Program.mk [("w", .f32)] [] [] (FExpr.fract (.var "w"))).checked
+#guard (F32Program.mk [("w", .f32)] [] [] (.floor (.lit 25 1))).checked = false
 -- A declaration read only by a word is read.
 #guard (F32Program.mk [("w", .f32)] [] [("t", .mul (.var "w") (.lit 2 0))]
   (.ofBits (.shl (.ofF32 "t") 23))).checked

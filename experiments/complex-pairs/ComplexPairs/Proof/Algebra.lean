@@ -36,7 +36,8 @@ undefined. The pair operations
 use `+`, `-`, `*` and `/` only. Division is that of `ℝ` in Lean, with `x / 0 = 0`. -/
 noncomputable def realOps : Binary32Ops ℝ :=
   ⟨fun m e => (m : ℝ) / 10 ^ e, (· * ·), (· / ·), (· + ·), (· - ·), fun n => (n.toNat : ℝ),
-    Real.sqrt, fun x => if 0 ≤ x then (⌊x⌋ : ℝ) else (⌈x⌉ : ℝ), fun _ => none, fun _ => none,
+    Real.sqrt, fun x => if 0 ≤ x then (⌊x⌋ : ℝ) else (⌈x⌉ : ℝ), fun x => (⌊x⌋ : ℝ), fun _ => none,
+    fun _ => none,
     fun x y => decide (x < y)⟩
 
 /-- `|x| ≤ |y|` on real numbers. -/
