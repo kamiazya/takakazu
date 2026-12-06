@@ -75,10 +75,10 @@ cap. No Lean process exceeded 4 GiB: every one ran under `ulimit -v` of 4 GiB an
 | Hypothesis | Outcome |
 |---|---|
 | H1 the tree is admitted | proven: `admits_of_evalF32`, `fnAdmits_of_evalF32` |
-| H2 unexposed means one value | proven, under the premise `Comm ops`: `admits_iff_evalF32`, `fnAdmits_iff_evalF32`. Only the direction "not exposed ⇒ one value"; the converse is not a theorem (C7) |
-| H3 `rne` is commutative | proven on all bit patterns: `rne_comm`; so H2 holds for `rne` without the premise: `rne_admits_iff`, `rne_fnAdmits_iff` |
+| H2 unexposed means one value | proven, under the premise `Comm ops`: `admits_iff_evalF32`, `fnAdmits_iff_evalF32`. Only the direction "not exposed ⇒ one value"; the converse is not a theorem (C7). This status holds under the narrow reading of section 11 (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
+| H3 `rne` is commutative | proven on all bit patterns: `rne_comm`; so H2 holds for `rne` without the premise: `rne_admits_iff`, `rne_fnAdmits_iff`. This status holds under the narrow reading of section 11 (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
 | H4 controls | **unknown** by the stopping rule (cap of 200 lines passed: 256 when found, 260 at this revision). The theorems `c1`–`c8` are proven, kernel-decided (`decide +kernel`, `rfl`) |
-| H5 application | tested: the generator and the oracle agree on 12 of 12 functions, in both readings; the oracle's controls behave as expected |
+| H5 application | tested: the generator and the oracle agree on 12 of 12 functions, in both readings; the oracle's controls behave as expected. This status holds under the narrow reading of section 11 (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
 
 Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext`, `Quot.sound`, and for
 some `Classical.choice`; `c4` and `c8` none; no `Lean.ofReduceBool`.
