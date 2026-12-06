@@ -158,6 +158,11 @@ in a list of (name, value). What the semantics assumes about Rust (not proven he
   (rustc's code generation may exchange the operands of a commutative operation), so these
   operations are functions of their operands only up to the bits of NaN results
   (`Evidentc.Binary32`, section NaN results);
+* `-e` on `f32` is `ops.neg e`, on every operand, a literal included (`-1.5`; Rust has no
+  negative literal token, so this is unary minus applied to `1.5`, and rustc infers `f32` for it as
+  for the literal). With `ops = Binary32.rne` it is `Binary32.neg`, the sign bit flipped, also of
+  a zero and a NaN: IEEE 754 negate (§ 5.5.1), which rounds nothing. That rustc's `-` on `f32`
+  flips the sign bit of a NaN too is assumed, as the bits of other NaN results are not;
 * `e.sqrt()` is given a value only when `e` reads a variable: rustc rejects a method call on
   a float literal whose type is not yet inferred (error E0689);
 * `e.trunc()` is `ops.trunc e`, given a value only when `e` reads a variable, as for
@@ -277,6 +282,8 @@ inductive Expr where
   /-- `(e)`. -/
   | paren (e : Expr)
   | bin (op : BinOp) (lhs rhs : Expr)
+  /-- `-e`, the negation of an `f32` value. -/
+  | neg (e : Expr)
   /-- `receiver.method(arg)` -/
   | method (m : Method) (receiver arg : Expr)
   /-- `e as f32`, the conversion of a `u32` value. -/
@@ -445,7 +452,7 @@ def Expr.hasVar : Expr → Bool
   | .lit _ | .f32Lit _ _ => false
   | .paren a => a.hasVar
   | .bin _ a b | .method _ a b => a.hasVar || b.hasVar
-  | .asF32 a | .sqrt a | .trunc a | .floor a | .asU32 a | .fromBits a => a.hasVar
+  | .neg a | .asF32 a | .sqrt a | .trunc a | .floor a | .asU32 a | .fromBits a => a.hasVar
   | .ifElse _ _ _ t f => t.hasVar || f.hasVar
 
 def Expr.eval (env : Env) : Expr → Option (BitVec 32)
@@ -455,7 +462,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .paren a => a.eval env
   | .bin op a b => do op.apply (← a.eval env) (← b.eval env)
   | .method m r a => if r.hasVar then do m.apply (← r.eval env) (← a.eval env) else none
-  | .asF32 _ | .sqrt _ | .trunc _ | .floor _ | .asU32 _ | .fromBits _ => none
+  | .neg _ | .asF32 _ | .sqrt _ | .trunc _ | .floor _ | .asU32 _ | .fromBits _ => none
   | .ifElse op a b t f => do
     let x ← a.eval env
     let y ← b.eval env
@@ -573,6 +580,7 @@ def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
   | .bin .mul a b => do pure (ops.mul (← a.evalF32 env fenv) (← b.evalF32 env fenv))
   | .bin .div a b => do pure (ops.div (← a.evalF32 env fenv) (← b.evalF32 env fenv))
   | .bin _ _ _ => none
+  | .neg a => do pure (ops.neg (← a.evalF32 env fenv))
   | .method _ _ _ => none
   | .asF32 a => if a.hasVar then do pure (ops.ofU32 (← a.eval env)) else none
   | .sqrt a => if a.hasVar then do pure (ops.sqrt (← a.evalF32 env fenv)) else none
@@ -641,6 +649,7 @@ def paramTemplate : String := "$param_name: $param_type"
 def paramSeparator : String := ", "
 def binTemplate : String := "$lhs $op $rhs"
 def parenTemplate : String := "($expr)"
+def negTemplate : String := "-$expr"
 def f32LitTemplate : String := "$int.$frac"
 def methodTemplate : String := "$receiver.$method($arg)"
 def asF32Template : String := "$expr as f32"
@@ -699,7 +708,10 @@ expression; the receiver of `.sqrt()`, `.trunc()` and `.floor()` also when it is
 `x as f32.sqrt()` would read `f32.sqrt()` as the type; an operand of a binary operator or of a
 comparison also when it is `e as u32`, since `x as u32 << 23u32` would read `<` as the start of
 generic arguments of `u32`. A method call binds tighter than every binary operator, so it needs no
-parentheses as an operand. -/
+parentheses as an operand. The receiver of `.sqrt()`, `.trunc()` and `.floor()` is also
+parenthesized when it is a negation, since a method call binds tighter than unary `-`: `-x.sqrt()`
+is `-(x.sqrt())`. The operand of `-` is parenthesized when it is a binary operation, an `if`, an `as`
+cast (`-x as f32` is `(-x) as f32`) or a negation (`--x` is linted by rustc's `double_neg`). -/
 def Expr.print : Expr → String
   | .var n => n
   | .lit n => fill litTemplate [("digits", toString n), ("suffix", Ty.u32.token)]
@@ -713,6 +725,11 @@ def Expr.print : Expr → String
       | .bin .. | .ifElse .. | .asU32 .. => fill parenTemplate [("expr", s)]
       | _ => s
     fill binTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print)]
+  | .neg a =>
+    let operand := match a with
+      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. | .neg .. => fill parenTemplate [("expr", a.print)]
+      | _ => a.print
+    fill negTemplate [("expr", operand)]
   | .method m r a =>
     let receiver := match r with
       | .bin .. | .ifElse .. => fill parenTemplate [("expr", r.print)]
@@ -725,17 +742,17 @@ def Expr.print : Expr → String
     fill asF32Template [("expr", operand)]
   | .sqrt a =>
     let receiver := match a with
-      | .bin .. | .ifElse .. | .asF32 .. => fill parenTemplate [("expr", a.print)]
+      | .bin .. | .ifElse .. | .asF32 .. | .neg .. => fill parenTemplate [("expr", a.print)]
       | _ => a.print
     fill sqrtTemplate [("receiver", receiver)]
   | .trunc a =>
     let receiver := match a with
-      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. => fill parenTemplate [("expr", a.print)]
+      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. | .neg .. => fill parenTemplate [("expr", a.print)]
       | _ => a.print
     fill truncTemplate [("receiver", receiver)]
   | .floor a =>
     let receiver := match a with
-      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. => fill parenTemplate [("expr", a.print)]
+      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. | .neg .. => fill parenTemplate [("expr", a.print)]
       | _ => a.print
     fill floorTemplate [("receiver", receiver)]
   | .asU32 a =>
@@ -904,6 +921,21 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (F32FnDef.mk "f" [("t", .f32)] [] []
   (.bin .sub (.var "t") (.floor (.bin .mul (.var "t") (.f32Lit 4 0))))).print =
   "pub fn f(t: f32) -> f32 {\n    t - (t * 4.).floor()\n}"
+-- Unary minus: a method call binds tighter, so a negated receiver is parenthesized and a negated
+-- call is not; `--` and `-x as f32` are never printed.
+#guard (Expr.sqrt (.neg (.var "x"))).print = "(-x).sqrt()"
+#guard (Expr.trunc (.neg (.var "x"))).print = "(-x).trunc()"
+#guard (Expr.floor (.neg (.var "x"))).print = "(-x).floor()"
+#guard (Expr.neg (.sqrt (.var "x"))).print = "-x.sqrt()"
+#guard (Expr.neg (.neg (.var "x"))).print = "-(-x)"
+#guard (Expr.neg (.asF32 (.var "n"))).print = "-(n as f32)"
+#guard (Expr.neg (.bin .add (.var "a") (.var "b"))).print = "-(a + b)"
+#guard (Expr.bin .sub (.var "a") (.neg (.var "b"))).print = "a - -b"
+#guard (Expr.neg (.f32Lit 15 1)).print = "-1.5"
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.neg (.f32Lit 15 1))).evalF32 Binary32.rne [.inr 0] =
+  some 0xBFC00000
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.neg (.var "t"))).evalF32 Binary32.rne [.inr 0] =
+  some 0x80000000
 #guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.floor (.var "t"))).evalF32 Binary32.rne [.inr 0xBF000000] =
   some 0xBF800000
 #guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.floor (.f32Lit 25 1))).evalF32 Binary32.rne [.inr 0] = none

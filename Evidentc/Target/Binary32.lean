@@ -13,8 +13,9 @@ results.
 `Binary32.rne` is the instance the IR's semantics is stated against: a finite model of
 IEEE 754-2019 binary32 on bit patterns (`BitVec 32`), with round-to-nearest-even
 (roundTiesToEven, IEEE 754 § 4.3.1) for `+`, `-`, `*`, `/`, square root, the conversion from
-`u32`, and the conversion of decimal literals, together with three operations that round
-nothing: the truncation of a value to an integer (`trunc`) and its rounding toward negative
+`u32`, and the conversion of decimal literals, together with operations that round
+nothing: the negation of a value (`neg`, the sign bit flipped, also on a NaN), the truncation of
+a value to an integer (`trunc`) and its rounding toward negative
 infinity (`floor`), its conversion to `u32` (`toU32`) and the reading of a `u32` bit pattern as a value (`ofBits`), the last two defined only where
 Rust and WGSL agree. It is defined here, not taken from a library: a search
 of Lean core, Batteries and mathlib found no binary32 model with round-to-nearest-even
@@ -122,6 +123,9 @@ structure Binary32Ops (F : Type) where
   add : F → F → F
   /-- `f32` subtraction. -/
   sub : F → F → F
+  /-- `f32` negation, `-x` (in `Binary32.rne`: `Binary32.neg`, the sign bit flipped, which rounds
+  nothing). -/
+  neg : F → F
   /-- The conversion of a `u32` value to `f32`. -/
   ofU32 : BitVec 32 → F
   /-- `f32` square root. -/
@@ -197,6 +201,70 @@ def zero (neg : Bool) : BitVec 32 := signed neg 0
 
 /-- `-x`: the sign bit flipped (IEEE 754 § 5.5.1 negate). -/
 def neg (x : BitVec 32) : BitVec 32 := x ^^^ 0x80000000
+
+/-- Flipping the sign bit adds `2^31` modulo `2^32`. -/
+theorem neg_toNat_add (x : BitVec 32) : (neg x).toNat = (x.toNat + 2 ^ 31) % 2 ^ 32 := by
+  unfold neg
+  rw [BitVec.toNat_xor]
+  have hx := x.isLt
+  obtain ⟨b, a, ha, hb, hxe⟩ : ∃ b a, a < 2 ^ 31 ∧ b < 2 ∧ x.toNat = 2 ^ 31 * b + a :=
+    ⟨x.toNat / 2 ^ 31, x.toNat % 2 ^ 31, Nat.mod_lt _ (by decide), by omega, by omega⟩
+  have hr : (x.toNat + 2 ^ 31) % 2 ^ 32 = 2 ^ 31 * (1 - b) + a := by omega
+  rw [hr, hxe]
+  apply Nat.eq_of_testBit_eq
+  intro i
+  have hc : BitVec.toNat (2147483648 : BitVec 32) = 2 ^ 31 := by decide
+  rw [hc, Nat.testBit_xor, Nat.testBit_two_pow_mul_add _ ha, Nat.testBit_two_pow_mul_add _ ha,
+    Nat.testBit_two_pow]
+  split
+  · have : ¬ 31 = i := by omega
+    simp [this]
+  · rcases Nat.lt_or_ge 31 i with h | h
+    · have : i - 31 ≠ 0 := by omega
+      have h31 : ¬ 31 = i := by omega
+      rcases (by omega : b = 0 ∨ b = 1) with rfl | rfl <;>
+        simp [Nat.testBit, this, h31, Nat.shiftRight_eq_div_pow] <;>
+        rw [Nat.div_eq_of_lt (Nat.one_lt_two_pow this)] <;> decide
+    · have : i = 31 := by omega
+      subst this
+      rcases (by omega : b = 0 ∨ b = 1) with rfl | rfl <;> simp
+
+/-- Negation keeps the biased exponent. -/
+theorem neg_expField (x : BitVec 32) : expField (neg x) = expField x := by
+  have := x.isLt; unfold expField; rw [neg_toNat_add]; omega
+
+/-- Negation keeps the trailing significand, so the magnitude of a finite value and the payload
+of a NaN. -/
+theorem neg_fracField (x : BitVec 32) : fracField (neg x) = fracField x := by
+  have := x.isLt; unfold fracField; rw [neg_toNat_add]; omega
+
+/-- Negation flips the sign bit, also of a zero, an infinity and a NaN. -/
+theorem neg_signBit (x : BitVec 32) : signBit (neg x) = !signBit x := by
+  have := x.isLt; unfold signBit; rw [neg_toNat_add]
+  by_cases h : 2 ^ 31 ≤ x.toNat
+  · have : ¬ 2 ^ 31 ≤ (x.toNat + 2 ^ 31) % 2 ^ 32 := by omega
+    rw [decide_eq_true h, decide_eq_false this]; rfl
+  · have : 2 ^ 31 ≤ (x.toNat + 2 ^ 31) % 2 ^ 32 := by omega
+    rw [decide_eq_false h, decide_eq_true this]; rfl
+
+/-- The negation of a NaN is a NaN (with the sign bit flipped), and of anything else is not. -/
+theorem neg_isNaN (x : BitVec 32) : isNaN (neg x) = isNaN x := by
+  simp only [isNaN, neg_expField, neg_fracField]
+
+/-- Negation rounds nothing: the magnitude of a finite value is kept. -/
+theorem neg_units (x : BitVec 32) : units (neg x) = units x := by
+  simp only [units, neg_expField, neg_fracField]
+
+/-- Negating twice gives the same bits. -/
+theorem neg_neg_self (x : BitVec 32) : neg (neg x) = x := by
+  apply BitVec.eq_of_toNat_eq
+  have := x.isLt
+  rw [neg_toNat_add, neg_toNat_add]
+  omega
+
+-- `-(+0)` is `-0`, which `0 - (+0)` is not.
+#guard neg (zero false) = zero true
+#guard neg nan = 0xFFC00000
 
 /-! ## Rounding -/
 
@@ -549,6 +617,7 @@ def rne : Binary32Ops (BitVec 32) where
   div := div
   add := add
   sub := sub
+  neg := neg
   ofU32 := ofU32
   sqrt := sqrt
   trunc := trunc
@@ -556,6 +625,19 @@ def rne : Binary32Ops (BitVec 32) where
   toU32 := toU32
   ofBits := ofBits
   lt := lt
+
+/-- **Adding a negation is subtracting**, on every pair of bit patterns, NaNs and zeros of either
+sign included, for every rounding function: `x - y` is defined as `x + (-y)` (`subWith`, IEEE 754
+§ 5.4.1). Only the rounding function of `addWith` is a parameter; nothing here is about
+IEEE 754's directed roundings (see `addWith` for the sign of a zero sum). -/
+theorem addWith_neg (rnd : Rounding) (x y : BitVec 32) : addWith rnd x (neg y) = subWith rnd x y :=
+  rfl
+
+/-- `a + (-(x * k)) = a - x * k` in `Binary32.rne`, on every bit pattern, NaNs and zeros of either
+sign included. -/
+theorem rne_add_neg_mul (a x k : BitVec 32) :
+    rne.add a (rne.neg (rne.mul x k)) = rne.sub a (rne.mul x k) :=
+  rfl
 
 /-! ## Exact operations -/
 

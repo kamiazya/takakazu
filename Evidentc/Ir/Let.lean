@@ -417,6 +417,7 @@ theorem FExpr.evalWith_vals {F : Type} (ops : Binary32Ops F) {r e : Env} (h : r.
   | .add a b | .sub a b | .mul a b | .div a b => by
     simp only [FExpr.evalWith, a.evalWith_vals ops h fenv, b.evalWith_vals ops h fenv]
   | .ofU32 a => by simp only [FExpr.evalWith, a.eval_vals h]
+  | .neg a => by simp only [FExpr.evalWith, a.evalWith_vals ops h fenv]
   | .sqrt a => by simp only [FExpr.evalWith, a.evalWith_vals ops h fenv]
   | .trunc a => by simp only [FExpr.evalWith, a.evalWith_vals ops h fenv]
   | .floor a => by simp only [FExpr.evalWith, a.evalWith_vals ops h fenv]
