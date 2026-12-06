@@ -8,3 +8,5 @@ import F32Transcendentals.SinCosMutant
 -- controls.
 import F32Transcendentals.Rings
 import F32Transcendentals.RingsMutant
+-- The exponent of x read from its bits (FWord.bitsOf, shr, shl): the program and its lowerings.
+import F32Transcendentals.Bits

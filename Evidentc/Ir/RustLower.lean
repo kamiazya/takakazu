@@ -566,6 +566,7 @@ def Ir.FWord.toRust : Ir.FWord → Rust.Expr
   | .ofF32 x => .asU32 (.var x)
   | .bitsOf x => .toBits (.var x)
   | .shl w k => .bin .shl w.toRust (.lit k)
+  | .shr w k => .bin .shr w.toRust (.lit k)
 
 def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
   | .var n => .var n
@@ -586,7 +587,8 @@ def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
 /-- A lowered word reads a variable. -/
 theorem Ir.FWord.hasVar_toRust : ∀ w : Ir.FWord, w.toRust.hasVar = true
   | .ofF32 _ | .bitsOf _ => rfl
-  | .shl w _ => by simp only [Ir.FWord.toRust, Rust.Expr.hasVar, w.hasVar_toRust, Bool.true_or]
+  | .shl w _ | .shr w _ => by
+    simp only [Ir.FWord.toRust, Rust.Expr.hasVar, w.hasVar_toRust, Bool.true_or]
 
 /-- A checked word, read by the Rust AST, has the IR's value. -/
 theorem Ir.FWord.toRust_evalWord {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
@@ -603,6 +605,17 @@ theorem Ir.FWord.toRust_evalWord {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     | some x =>
       show (if (BitVec.ofNat 32 k).toNat < 32 then some (x <<< (BitVec.ofNat 32 k).toNat)
         else none) = some (x <<< k)
+      rw [Ir.shiftAmount k h.1, if_pos h.1]
+  | .shr w k, h => by
+    simp only [Ir.FWord.checked, Bool.and_eq_true, decide_eq_true_eq] at h
+    have hk : k < 2 ^ 32 := Nat.lt_trans h.1 (by decide)
+    simp only [Ir.FWord.toRust, Rust.Expr.evalWord, Rust.Expr.eval, hk, if_true,
+      w.toRust_evalWord ops env fenv h.2, Ir.FWord.evalWith]
+    cases Ir.FWord.evalWith ops fenv w with
+    | none => rfl
+    | some x =>
+      show (if (BitVec.ofNat 32 k).toNat < 32 then some (x >>> (BitVec.ofNat 32 k).toNat)
+        else none) = some (x >>> k)
       rw [Ir.shiftAmount k h.1, if_pos h.1]
 
 /-- The tree of a power, read by the Rust AST: the IR's value of `x ^ n` for `n ≥ 1`. -/
@@ -823,6 +836,9 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
   "pub fn f(x: f32) -> f32 {\n    f32::from_bits(x.to_bits() << 1u32)\n}"
 #guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.ofBits (.shl (.bitsOf "x") 1))).toRust "f").evalF32
   Binary32.rne [.inr 0x3F800000] = some 0x7F000000
+-- A right shift of a word prints as `>>`; the operand of a shift that is a shift is parenthesized.
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.ofBits (.shl (.shr (.bitsOf "x") 1) 1))).toRust "f").print =
+  "pub fn f(x: f32) -> f32 {\n    f32::from_bits((x.to_bits() >> 1u32) << 1u32)\n}"
 
 -- `min`, `max` and `clamp` print as the comparison and the choice that define them, not as
 -- `f32::min`, `f32::max` or `f32::clamp`, whose results on a NaN differ.

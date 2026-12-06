@@ -1254,8 +1254,8 @@ inductive Ty where
 
 /-- A `u32` word computed from an `f32` variable, inside an `f32` expression: the variable
 converted to `u32` (`ofF32`, truncated toward zero; `Binary32Ops.toU32`) or its bit pattern
-(`bitsOf`; `Binary32Ops.toBits`), shifted left by constants. Its leaves are names, so `FExpr` does
-not nest in it. -/
+(`bitsOf`; `Binary32Ops.toBits`), shifted left or right (logically) by constants. Its leaves are
+names, so `FExpr` does not nest in it. -/
 inductive FWord where
   /-- The `f32` variable `x` converted to `u32`, truncated toward zero. -/
   | ofF32 (x : String)
@@ -1269,6 +1269,8 @@ inductive FWord where
   | bitsOf (x : String)
   /-- `w << k`. -/
   | shl (w : FWord) (k : Nat)
+  /-- `w >> k`, the logical (unsigned) right shift. -/
+  | shr (w : FWord) (k : Nat)
   deriving Repr, DecidableEq
 
 /-- An `f32` expression. -/
@@ -1379,12 +1381,13 @@ section F32
 
 variable {F : Type} (ops : Binary32Ops F)
 
-/-- The value of a word: `fenv` holds the `f32` variables. A shift by `k` is `<<< k`, which
-is `0` from `k = 32` up; `FWord.checked` bounds `k` below `32`. -/
+/-- The value of a word: `fenv` holds the `f32` variables. A shift by `k` is `<<< k` or `>>> k`,
+which is `0` from `k = 32` up; `FWord.checked` bounds `k` below `32`. -/
 def FWord.evalWith (fenv : List (String × F)) : FWord → Option (BitVec 32)
   | .ofF32 x => do ops.toU32 (← fenv.lookup x)
   | .bitsOf x => do ops.toBits (← fenv.lookup x)
   | .shl w k => do pure ((← w.evalWith fenv) <<< k)
+  | .shr w k => do pure ((← w.evalWith fenv) >>> k)
 
 /-- The value of an `f32` expression: `env` holds the `u32` variables, `fenv` the `f32`
 variables, the head innermost. -/
@@ -1581,7 +1584,7 @@ amount that is not below the bit width (§ 8.10 Bit Expressions). The left opera
 shift is a conversion or a bit cast of a variable, which reads it, so the shift is never a const-expression. -/
 def FWord.checked : FWord → Bool
   | .ofF32 _ | .bitsOf _ => true
-  | .shl w k => decide (k < 32) && w.checked
+  | .shl w k | .shr w k => decide (k < 32) && w.checked
 
 /-- Every literal is `Binary32.literalOk`; every `+`, `-`, `*` and `/` has an operand that
 reads a variable (a negation `-a` need not: `a` is checked); the operand of every conversion reads a variable and is
@@ -1651,7 +1654,7 @@ def F32Program.declNamesFresh (p : F32Program) : Bool :=
 /-- The `f32` variable of the word is in `fs`. -/
 def FWord.within (fs : List String) : FWord → Bool
   | .ofF32 x | .bitsOf x => fs.contains x
-  | .shl w _ => w.within fs
+  | .shl w _ | .shr w _ => w.within fs
 
 /-- Every name that the expression reads is in scope: every `f32` variable (and the base of
 every power, and the variable of every word) is in `fs`, and every `u32` variable that a
@@ -1675,7 +1678,7 @@ def fDeclsInScope (us fs : List String) (r : FExpr) : List (String × FExpr) →
 /-- The word reads the `f32` variable `n`. -/
 def FWord.reads (n : String) : FWord → Bool
   | .ofF32 x | .bitsOf x => x == n
-  | .shl w _ => w.reads n
+  | .shl w _ | .shr w _ => w.reads n
 
 /-- The expression reads the `f32` variable `n`. -/
 def FExpr.reads (n : String) : FExpr → Bool
@@ -1869,6 +1872,12 @@ def F32Program.uncheckedMessage : String :=
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.bitsOf "w") 1))).checked
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.bitsOf "w") 32))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.bitsOf "v"))).checked = false
+-- A right shift (`shr`), logical: the word `(bits(-w) >> 23) << 15` of `w = 2` is `(256 + 128) << 15`,
+-- the normal number `2^-126 · 1.5`; a shift by 32 is rejected.
+#guard (F32Program.mk [("w", .f32)] [] [("n", .neg (.var "w"))] (.ofBits (.shl (.shr (.bitsOf "n") 23) 15))).eval
+  [.inr 0x40000000] = some 0x00C00000
+#guard (F32Program.mk [("w", .f32)] [] [("n", .neg (.var "w"))] (.ofBits (.shl (.shr (.bitsOf "n") 23) 15))).checked
+#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shr (.bitsOf "w") 32))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [] (.trunc (.lit 25 1))).checked = false
 -- Floor and fract: `floor(-2.5) = -3`, `floor(-0) = -0`, `floor(2^23 + 2) = 2^23 + 2`;
 -- `fract(-2.5) = 0.5`, `fract(-0) = +0`, `fract(-2^-25) = 1`, `fract(-∞)` is a NaN.

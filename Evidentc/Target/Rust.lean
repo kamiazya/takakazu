@@ -21,7 +21,7 @@ binding initializers are built from the binary operators `+`, `-`, `*` and `/`, 
 parameters and bindings, decimal literals such as `1000.0`, the conversion `e as f32` of a
 `u32` expression, the square root `e.sqrt()`, the integer part `e.trunc()`, the floor `e.floor()`, the value
 `f32::from_bits(w)` of a word `w`, which is `x as u32` (an `f32` variable converted to `u32`) or
-`x.to_bits()` (the bits of an `f32` variable) shifted left by literals, `if a < b { t } else { f }` on `f32` operands, and parentheses. Functions with several `u32` result words: a function
+`x.to_bits()` (the bits of an `f32` variable) shifted left or right by literals, `if a < b { t } else { f }` on `f32` operands, and parentheses. Functions with several `u32` result words: a function
 with `u32` parameters that returns an array (`ArrayFnDef`,
 `pub fn f(p: u32, ...) -> [u32; N] { ...; [e1, ..., eN] }`), and a function that updates an
 array in place through a mutable reference (`InPlaceFnDef`,
@@ -175,7 +175,7 @@ in a list of (name, value). What the semantics assumes about Rust (not proven he
   nothing; with `ops = Binary32.rne` it is `Binary32.floor`. Rust's `f32::fract` is `e - e.trunc()`,
   not `e - e.floor()`, and is not part of this subset;
 * `f32::from_bits(w)` is `ops.ofBits v`, where `v` is the `u32` value of the word `w`: `x as u32`
-  for an `f32` variable `x` is `ops.toU32 x`, and `a << b` of a word `a` and a `u32`
+  for an `f32` variable `x` is `ops.toU32 x`, and `a << b` and `a >> b` of a word `a` and a `u32`
   expression `b` is evaluated as in the `u32` subset (`Expr.evalWord`). `x as u32` is given a
   value only for a variable `x` (stricter than Rust). With `ops = Binary32.rne`, `ops.toU32`
   and `ops.ofBits` have values only where Rust's own results are the ones of WGSL
@@ -570,13 +570,14 @@ section F32
 variable {F : Type} (ops : Binary32Ops F)
 
 /-- The `u32` value of a word in an `f32` expression: `x as u32` for an `f32` variable `x` is
-`ops.toU32` of its value, `x.to_bits()` is `ops.toBits` of its value, and `a << b` shifts the word `a` by the `u32` value of `b`. Nothing
+`ops.toU32` of its value, `x.to_bits()` is `ops.toBits` of its value, and `a << b` and `a >> b` shift the word `a` by the `u32` value of `b`. Nothing
 else is a word. -/
 def Expr.evalWord (env : Env) (fenv : List (String × F)) : Expr → Option (BitVec 32)
   | .asU32 (.var x) => do ops.toU32 (← fenv.lookup x)
   | .toBits (.var x) => do ops.toBits (← fenv.lookup x)
   | .paren a => a.evalWord env fenv
   | .bin .shl a b => do BinOp.shl.apply (← a.evalWord env fenv) (← b.eval env)
+  | .bin .shr a b => do BinOp.shr.apply (← a.evalWord env fenv) (← b.eval env)
   | _ => none
 
 /-- The value of an `f32` expression: `env` holds the `u32` variables, `fenv` the `f32`

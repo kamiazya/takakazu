@@ -768,6 +768,7 @@ def Ir.FWord.toWgsl : Ir.FWord → Wgsl.Expr
   | .ofF32 x => .u32Of (.var x)
   | .bitsOf x => .bitcastU32 (.var x)
   | .shl w k => .bin .shl w.toWgsl (.lit k)
+  | .shr w k => .bin .shr w.toWgsl (.lit k)
 
 def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
   | .var n => .var n
@@ -789,7 +790,7 @@ def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
 theorem Ir.FWord.hasVar_noConstArith_toWgsl :
     ∀ w : Ir.FWord, w.toWgsl.hasVar = true ∧ w.toWgsl.noConstArith = true
   | .ofF32 _ | .bitsOf _ => ⟨rfl, rfl⟩
-  | .shl w _ => by
+  | .shl w _ | .shr w _ => by
     simp [Ir.FWord.toWgsl, Wgsl.Expr.hasVar, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow,
       (w.hasVar_noConstArith_toWgsl).1, (w.hasVar_noConstArith_toWgsl).2]
 
@@ -808,6 +809,17 @@ theorem Ir.FWord.toWgsl_evalWord {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     | some x =>
       show (if (BitVec.ofNat 32 k).toNat < 32 then some (x <<< (BitVec.ofNat 32 k).toNat)
         else none) = some (x <<< k)
+      rw [Ir.shiftAmount k h.1, if_pos h.1]
+  | .shr w k, h => by
+    simp only [Ir.FWord.checked, Bool.and_eq_true, decide_eq_true_eq] at h
+    have hk : k < 2 ^ 32 := Nat.lt_trans h.1 (by decide)
+    simp only [Ir.FWord.toWgsl, Wgsl.Expr.evalWord, Wgsl.Expr.eval, hk, if_true,
+      w.toWgsl_evalWord ops env fenv h.2, Ir.FWord.evalWith]
+    cases Ir.FWord.evalWith ops fenv w with
+    | none => rfl
+    | some x =>
+      show (if (BitVec.ofNat 32 k).toNat < 32 then some (x >>> (BitVec.ofNat 32 k).toNat)
+        else none) = some (x >>> k)
       rw [Ir.shiftAmount k h.1, if_pos h.1]
 
 /-- For `n ≥ 1`, every product of the tree of a power reads a variable, and none is a
@@ -1089,6 +1101,9 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
   "fn f(x: f32) -> f32 {\n    return bitcast<f32>(bitcast<u32>(x) << 1u);\n}"
 #guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.ofBits (.shl (.bitsOf "x") 1))).toWgsl "f").evalF32
   Binary32.rne [.inr 0x3F800000] = some 0x7F000000
+-- A right shift of a word prints as `>>`; the operand of a shift that is a shift is parenthesized.
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.ofBits (.shl (.shr (.bitsOf "x") 1) 1))).toWgsl "f").print =
+  "fn f(x: f32) -> f32 {\n    return bitcast<f32>((bitcast<u32>(x) >> 1u) << 1u);\n}"
 #guard (Ir.Expr.sub (.var "a") (.lit 1)).toWgsl.print = "a - 1u"
 #guard ((Ir.Program.mk ["a", "b"] [] (.sub (.var "a") (.var "b"))).toWgsl "f").eval [3, 5] =
   some 0xFFFFFFFE

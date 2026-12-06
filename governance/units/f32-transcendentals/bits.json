@@ -1,0 +1,31 @@
+{
+ "unit": "f32-transcendentals/bits",
+ "experiment": "f32-transcendentals",
+ "modules": [
+  "Evidentc.Ir",
+  "Evidentc.Ir.RustLower",
+  "Evidentc.Ir.WgslLower",
+  "F32Transcendentals.Bits"
+ ],
+ "theorems": [
+  "Evidentc.Ir.FWord.bitsOf_evalWith_rne",
+  "Evidentc.Ir.F32Program.eval_ofBits_bitsOf",
+  "Evidentc.Ir.F32Program.eval_ofBits_bitsOf_of_isNormal",
+  "Evidentc.Ir.FWord.toRust_evalWord",
+  "Evidentc.Ir.FWord.toWgsl_evalWord",
+  "F32Transcendentals.Bits.program_checked",
+  "F32Transcendentals.Bits.program_evalWith",
+  "F32Transcendentals.Bits.scaled_exact",
+  "F32Transcendentals.Bits.word_of_signBit_false",
+  "F32Transcendentals.Bits.program_eval_of_signBit_false",
+  "F32Transcendentals.Bits.program_eval_of_signBit_true",
+  "F32Transcendentals.Bits.program_eval_exponent",
+  "F32Transcendentals.Bits.bitsRust_evalF32",
+  "F32Transcendentals.Bits.bitsWgsl_evalF32",
+  "F32Transcendentals.Bits.bitsWgsl_noConstArith"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "the reading of the bits of an f32 variable as a u32 word (Evidentc.Ir.FWord.bitsOf, Binary32Ops.toBits, the pattern itself in Binary32.rne) and the logical right shift of a word (FWord.shr), lowered to x.to_bits(), >> in Rust and bitcast<u32>(x), >> in WGSL with the word lowering theorems extended, incubated because f32-transcendentals' log program finds the exponent of x by seven levels of comparisons and exact divisions, the IR having had no bit cast from f32 to u32 (experiments/f32-transcendentals/README.md, The natural logarithm, Exponent), and used by f32-transcendentals' exponent_f32 (F32Transcendentals.Bits: E - 127 on every pattern with the sign bit clear, floor(log2 x) for positive normal x, no value with the sign bit set; its Rust and WGSL lowerings), Lean v4.19.0"
+}

@@ -1,0 +1,9 @@
+{
+  "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+  "rust": {
+    "exponent_f32": {"static": {"u32.shl": 1, "u32.shr": 1, "f32.sub": 1, "f32.mul": 3, "f32.neg": 1, "u32_bits_to_f32": 1, "f32_bits_to_u32": 1}, "per_call": {"u32.shl": 1, "u32.shr": 1, "f32.sub": 1, "f32.mul": 3, "f32.neg": 1, "u32_bits_to_f32": 1, "f32_bits_to_u32": 1}, "loops": []}
+  },
+  "wgsl": {
+    "exponent_f32": {"static": {"u32.shl": 1, "u32.shr": 1, "f32.sub": 1, "f32.mul": 3, "f32.neg": 1, "u32_bits_to_f32": 1, "f32_bits_to_u32": 1}, "per_call": {"u32.shl": 1, "u32.shr": 1, "f32.sub": 1, "f32.mul": 3, "f32.neg": 1, "u32_bits_to_f32": 1, "f32_bits_to_u32": 1}, "loops": []}
+  }
+}

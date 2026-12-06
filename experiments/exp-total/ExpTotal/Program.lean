@@ -57,6 +57,7 @@ def renameWord (f : String → String) : FWord → FWord
   | .ofF32 x => .ofF32 (f x)
   | .bitsOf x => .bitsOf (f x)
   | .shl w k => .shl (renameWord f w) k
+  | .shr w k => .shr (renameWord f w) k
 
 /-- A renaming of the `f32` variables of an expression (the `u32` expressions of conversions
 read `u32` variables only and are kept). -/

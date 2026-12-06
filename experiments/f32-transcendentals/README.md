@@ -10,7 +10,7 @@ Each function has its own modules: the program (`F32Transcendentals/<Function>.l
 
 The work was done in `experiments/exp-f32` and then split: the program, its lowerings, the generator and the tests, which need no mathlib, moved here with the pre-registration; the error bound, which needs mathlib, stayed in `experiments/exp-f32` (`ExpF32/LogBound.lean`), which requires this package. The program, the emitted code (but for the theorem names in its comments), the vectors and the static cost are those before the move.
 
-- **Exponent.** A word of the IR can be read from the bits of an `f32` (`FWord.bitsOf`) but only shifted left, which cannot isolate the exponent field, so the exponent is found by comparisons: an input below `1` is scaled by `2^64·2^63`; seven levels `y < 2^j ? (y, e) : (y / 2^j, e + j)`, `j = 64, …, 1`, bring `y` into `[1, 2)`; a comparison with `1.41421356` (the binary32 value just below `√2`) gives `m` in `[√2/2, √2)` and `k = e - 128`. Each scaling and each sum of the exponent is exact.
+- **Exponent.** The program was written when the IR could not read the bits of an `f32` (`FWord.bitsOf` and `FWord.shr` came later; [The exponent of `x`](#the-exponent-of-x-read-from-its-bits) reads them), so the exponent is found by comparisons: an input below `1` is scaled by `2^64·2^63`; seven levels `y < 2^j ? (y, e) : (y / 2^j, e + j)`, `j = 64, …, 1`, bring `y` into `[1, 2)`; a comparison with `1.41421356` (the binary32 value just below `√2`) gives `m` in `[√2/2, √2)` and `k = e - 128`. Each scaling and each sum of the exponent is exact.
 - **Series.** `f = m - 1` (exact), `s = f / (f + 2)`, `z = s·s`, `p = z·(1/3 + z·(1/5 + z·(1/7 + z/9)))`, `l = 2s + 2s·p`: the series of `2·atanh(s)` up to `s^9`.
 - **Reconstruction.** `k·ln2Hi + (l + k·ln2Lo)`, with the split of `ln 2` of `exp`; `k·ln2Hi` is exact.
 
@@ -61,12 +61,24 @@ Against [PREREGISTRATION-rings.md](PREREGISTRATION-rings.md):
 
 Not done: no GPU run of `rings_f32`, and no tolerance between CPU and GPU (`rings_gpu_values` is `unknown`). The kernel calls no function: the two programs are inlined, so its static cost is the sum of theirs and one declaration (`rings-cost.json`).
 
+## The exponent of `x`, read from its bits
+
+`exponent_f32` was written after the core operations `FWord.bitsOf` and `FWord.shr` were added to the shared IR, as a check of their use; it is not the test of a pre-registered hypothesis, and has no pre-registration. `F32Transcendentals.Bits.program` (`F32Transcendentals/Bits.lean`) computes the unbiased exponent `E - 127` of `x` as an `f32` integer, `E` the biased exponent field of the bits of `x`: the step that `log` does with seven levels of comparisons (above). The IR has no conversion of a word to `f32`, so the word is turned into an `f32` by the bit cast and exact scalings: `nx = -x`; `s = bitcast<f32>((bits(nx) >> 23) << 15)`, the normal number `2^-126 · (1 + E/256)` when the sign bit of `nx` is set; `t = (s · 2^63) · 2^63 = 1 + E/256`; the result `t · 256 - 383`.
+
+- **Value and lowering (proven).** The program is checked, its value over every binary32 interface is `Bits.value ops x` (`Bits.program_evalWith`), and its Rust and WGSL ASTs return that value (`Bits.bitsRust_evalF32`, `Bits.bitsWgsl_evalF32`).
+- **Values (proven).** In `Binary32.rne`, on every bit pattern with the sign bit clear the value is the finite `f32` integer `E - 127` (`Bits.program_eval_of_signBit_false`, with `Bits.scaled_exact`, decided by the kernel on the 256 values of `E`): `⌊log₂ x⌋` for a positive normal `x` (`Bits.program_eval_exponent`), `-127` for `+0` and every positive subnormal, `128` for `+∞` and every NaN with the sign bit clear. On every bit pattern with the sign bit set (negative values, `-0`, NaNs with the sign bit set) the program has no value (`Bits.program_eval_of_signBit_true`).
+- **Assumed.** That Rust's `-x` flips the sign bit, also of a NaN, and that `x.to_bits()` and `f32::from_bits` are transmutations (`bits_rust_f32_is_ieee_binary32`). On WGSL, § 15.7.2 lets an implementation flush the subnormal pattern that `bitcast<f32>` reads for zero and subnormal `x`, and treat infinite and NaN inputs as indeterminate values; no GPU run (`bits_gpu_values`, unknown).
+- **Measurement.** The compiled Rust against the Lean vectors (4022: 22 special values and 4000 pseudo-random bit patterns; 2036 of them with an IR value, compared, 0 mismatched), and on every one of the 2147483648 bit patterns with the sign bit clear against `floor(f64::log2(x))` and `2^z ≤ x < 2^(z+1)` with `f64::powi` for the positive normal values, `-127` for zero and subnormal and `128` for infinite and NaN values: 0 mismatched (x86_64 Linux, Rust 1.97.1, this run). The reference does not read the bits of `x`.
+- **Negative control.** With the right shift by 24 in place of 23 (`Bits.mutantShift`), every one of the 2147483648 bit patterns with the sign bit clear gives another result; a manifest with a wrong count is rejected by the tested-claims check.
+
+The static cost (`bits-cost.json`, each target): 1 `f32.neg`, 1 `f32_bits_to_u32`, 1 `u32.shr`, 1 `u32.shl`, 1 `u32_bits_to_f32`, 3 `f32.mul` and 1 `f32.sub`. `log` is not changed to use it.
+
 ## Files
 
 - `F32Transcendentals/Log.lean`: the program and its value (Lean core and evidentc only), with `#guard` tests of the values outside the domain.
 - `F32Transcendentals/LogKernel.lean`: the Rust and WGSL ASTs from the checked lowerings, each proven to return the program's value over every binary32 interface (Lean core and evidentc only).
 - `F32Transcendentals.lean`: imports the modules above, so that `lake build` checks them.
-- `Main.lean`: the generator (`log-rust`, `log-wesl`, `log-vectors`, `log-manifest`, `log-cost`; `sincos-rust`, `sincos-wesl`, `sincos-vectors`, `sincos-mutant NAME`, `sincos-manifest`, `sincos-cost`, `sincos-check SPEC`; `rings-rust`, `rings-wesl`, `rings-vectors`, `rings-mutant NAME`, `rings-manifest`, `rings-cost`, `rings-check SPEC`).
+- `Main.lean`: the generator (`log-rust`, `log-wesl`, `log-vectors`, `log-manifest`, `log-cost`; `sincos-rust`, `sincos-wesl`, `sincos-vectors`, `sincos-mutant NAME`, `sincos-manifest`, `sincos-cost`, `sincos-check SPEC`; `rings-rust`, `rings-wesl`, `rings-vectors`, `rings-mutant NAME`, `rings-manifest`, `rings-cost`, `rings-check SPEC`; `bits-rust`, `bits-wesl`, `bits-vectors`, `bits-mutant NAME`, `bits-manifest`, `bits-cost`).
 - `Axioms.lean`: prints the axioms of the theorems of this package that the claims name. The error bounds are printed by `experiments/exp-f32/Axioms.lean`.
 - `check_log_vectors.py`: an implementation in Python with exact rational arithmetic (it reuses the rounding and the operations of `../exp-f32/check_vectors.py`), and `ln x` at 60 digits.
 - `log_cpu.rs`: the compiled Rust against the Lean vectors and against the bound on every positive normal value.
@@ -77,6 +89,7 @@ Not done: no GPU run of `rings_f32`, and no tolerance between CPU and GPU (`ring
 - `sincos-cost.json`: the static cost of `sin_f32` and `cos_f32`: each 3 `f32.add`, 14 `f32.sub`, 17 `f32.mul`, 2 `f32.trunc`, 3 `f32.lt` and 3 `select`.
 - `tested-claims-sincos.txt`: the rules for the tested claims of `generate sincos-manifest`.
 - `PREREGISTRATION-sincos.md`: the pre-registration of `sin` and `cos`, moved from `experiments/exp-f32` unchanged but for a note at its top.
+- `F32Transcendentals/Bits.lean`, `bits_cpu.rs`, `bits-cost.json`, `tested-claims-bits.txt`: the exponent of `x`, see [The exponent of `x`](#the-exponent-of-x-read-from-its-bits).
 - `F32Transcendentals/Rings.lean`, `F32Transcendentals/RingsMutant.lean`, `check_rings.py`, `rings_cpu.rs`, `rings-cost.json` (each target: 19 `f32.add`, 16 `f32.sub`, 28 `f32.mul`, 8 `f32.div`, 2 `f32.trunc`, 21 `f32.lt` and 21 `select`), `tested-claims-rings.txt`, `PREREGISTRATION-rings.md`: the shading kernel, see [The shading kernel](#the-shading-kernel-sinln-x).
 
 ## Claims
@@ -100,6 +113,10 @@ Not done: no GPU run of `rings_f32`, and no tolerance between CPU and GPU (`ring
 | sin(ln x): the Lean vectors equal the Python implementation, and those in the range are within the bound of `sin(ln x)` to 70 digits | tested | `check_rings.py` |
 | sin(ln x): the compiled Rust has the bits of the Lean vectors and is within the bound on every `f32` with `1/16 ≤ x ≤ 16` | tested | `rings_cpu.rs` (reference `f64::sin(f64::ln(x))`) |
 | sin(ln x): two mutants leave the bound | tested | `check.sh`, `F32Transcendentals/RingsMutant.lean` |
+| exponent: the program is checked, its value is `E - 127` on every pattern with the sign bit clear and none on the others, `⌊log₂ x⌋` for positive normal `x`; its Rust and WGSL ASTs return the program's value | proven | `F32Transcendentals.Bits.program_eval_of_signBit_false`, `program_eval_of_signBit_true`, `program_eval_exponent`, `bitsRust_evalF32`, `bitsWgsl_evalF32` |
+| exponent: the compiled Rust has the bits of the Lean vectors and equals `floor(log2 x)` (and `-127`, `128`) on every pattern with the sign bit clear | tested | `bits_cpu.rs` |
+| exponent: the right shift by 24 gives other results | tested | `check.sh`, `F32Transcendentals.Bits.mutantShift` |
+| exponent: WGSL computes the program's value | unknown | no GPU run |
 
 `check.sh` checks that every theorem a proven claim of the manifest names is printed by `Axioms.lean`, or, for the error bounds (the names `ExpF32.*`), is listed in `../exp-f32/Axioms.lean`; that the bounds are proven and their axioms accepted is checked by `experiments/exp-f32/check.sh`, not by this one.
 
