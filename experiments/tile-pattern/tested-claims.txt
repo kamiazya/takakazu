@@ -18,3 +18,9 @@ masked_reference_matches_python	equal the Python implementation on {check_vector
 masked_cpu_matches_reference	equals the vectors on the {vectors_cpu.rs.masked} vector inputs
 masked_cpu_matches_reference	equals the native implementation on the {vectors_cpu.rs.masked_native} inputs of
 masked_cpu_matches_reference	on the same {vectors_cpu.rs.all_ones} inputs with the mask replaced by 0xFFFFFFFF
+pixel_rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust-pixel`
+pixel_wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl-pixel`
+pixel_reference_matches_python	equal the Python implementation on {check_vectors.py.pixel} inputs
+pixel_cpu_matches_reference	equals the vectors on the {vectors_cpu.rs.pixel} vector inputs
+pixel_cpu_matches_reference	equals the native implementation on the {vectors_cpu.rs.pixel_native} inputs of
+pixel_host_loop_matches_word	the same image, byte for byte, on {vectors_cpu.rs.host_images} pseudo-random images
