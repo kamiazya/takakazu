@@ -6,40 +6,45 @@ import GraphGenerators.Pigeon
 Weak connectivity is decided by the vertices that reach `0` by an undirected walk of at most
 `k` edges, for `k = n`; acyclicity by the vertices that start a directed walk of exactly `n`
 edges, which exist exactly when the graph has a cycle (the pigeonhole argument of
-`GraphGenerators.Pigeon`). Each round is a table of `n` Booleans computed once (`tab`), so a
-decision makes `n` rounds of `O(n · m)` steps.
+`GraphGenerators.Pigeon`). Each round is an array of `n` Booleans (`tab`), computed from the
+array of the round before, so a decision makes `n` rounds of `O(n · m)` steps.
 -/
 
 namespace GraphGenerators
 
-/-- The function `f` below `n`, computed once into an array, and `false` from `n` on. -/
-def tab (n : Nat) (f : Nat → Bool) : Nat → Bool :=
-  let a := Array.ofFn (n := n) fun i => f i.val
-  fun v => if h : v < a.size then a[v] else false
+/-- The values of `f` below `n`, as an array. -/
+def tab (n : Nat) (f : Nat → Bool) : Array Bool := Array.ofFn (n := n) fun i => f i.val
 
-theorem tab_apply (n : Nat) (f : Nat → Bool) (v : Nat) : tab n f v = (decide (v < n) && f v) := by
-  unfold tab
-  simp only [Array.size_ofFn]
-  split
-  · rename_i h; simp [h]
-  · rename_i h; simp [h]
+/-- The entry `v` of the array, and `false` past its end. -/
+def look (a : Array Bool) (v : Nat) : Bool := a.getD v false
+
+theorem look_tab (n : Nat) (f : Nat → Bool) (v : Nat) :
+    look (tab n f) v = (decide (v < n) && f v) := by
+  unfold look tab
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
+  by_cases h : v < n <;> simp [h]
 
 namespace Graph
 
 /-- Every endpoint is a vertex (the second half of `WellFormed`). -/
 def EdgesIn (g : Graph) : Prop := ∀ e ∈ g.edges, e.1 < g.n ∧ e.2 < g.n
 
-/-- The vertices that reach `0` by an undirected walk of at most `k` edges. -/
-def toZero (g : Graph) : Nat → Nat → Bool
+/-- One round: `S` and the vertices with an edge, in either direction, to a vertex of `S`. -/
+def toZeroStep (g : Graph) (S : Array Bool) : Array Bool :=
+  tab g.n fun v => look S v ||
+    g.edges.any fun e => (e.1 == v && look S e.2) || (e.2 == v && look S e.1)
+
+def toZeroArr (g : Graph) : Nat → Array Bool
   | 0 => tab g.n fun v => v == 0
-  | k + 1 =>
-    let S := g.toZero k
-    tab g.n fun v => S v || g.edges.any fun e => (e.1 == v && S e.2) || (e.2 == v && S e.1)
+  | k + 1 => g.toZeroStep (g.toZeroArr k)
+
+/-- The vertices that reach `0` by an undirected walk of at most `k` edges. -/
+def toZero (g : Graph) (k v : Nat) : Bool := look (g.toZeroArr k) v
 
 theorem toZero_iff (g : Graph) (hE : g.EdgesIn) :
     ∀ k v, g.toZero k v = true ↔ v < g.n ∧ ∃ vs, Walk g.UAdj v vs ∧ last v vs = 0 ∧ vs.length ≤ k
   | 0, v => by
-    simp only [toZero, tab_apply, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
+    simp only [toZero, toZeroArr, look_tab, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
     constructor
     · rintro ⟨hv, rfl⟩; exact ⟨hv, [], trivial, rfl, Nat.le_refl 0⟩
     · rintro ⟨hv, vs, _, hl, hlen⟩
@@ -48,8 +53,9 @@ theorem toZero_iff (g : Graph) (hE : g.EdgesIn) :
       | cons => simp at hlen
   | k + 1, v => by
     have ih := toZero_iff g hE k
-    simp only [toZero, tab_apply, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true,
-      List.any_eq_true, beq_iff_eq]
+    simp only [toZero] at ih
+    simp only [toZero, toZeroArr, toZeroStep, look_tab, Bool.and_eq_true, decide_eq_true_eq,
+      Bool.or_eq_true, List.any_eq_true, beq_iff_eq]
     constructor
     · rintro ⟨hv, h | ⟨e, he, ⟨rfl, hs⟩ | ⟨h2, hs⟩⟩⟩
       · obtain ⟨_, vs, hw, hl, hlen⟩ := (ih v).mp h
@@ -65,7 +71,7 @@ theorem toZero_iff (g : Graph) (hE : g.EdgesIn) :
       | nil => exact Or.inl ((ih v).mpr ⟨hv, [], trivial, hl, Nat.zero_le _⟩)
       | cons w ws =>
         obtain ⟨hvw, hw⟩ := hw
-        have hs : g.toZero k w = true := by
+        have hs : look (g.toZeroArr k) w = true := by
           refine (ih w).mpr ⟨?_, ws, hw, hl, by simp at hlen; omega⟩
           rcases hvw with h | h
           · exact (hE _ h).2
@@ -75,22 +81,27 @@ theorem toZero_iff (g : Graph) (hE : g.EdgesIn) :
         · exact ⟨(v, w), h, Or.inl ⟨rfl, hs⟩⟩
         · exact ⟨(w, v), h, Or.inr ⟨rfl, hs⟩⟩
 
-/-- The vertices that start a directed walk of exactly `k` edges. -/
-def walkFrom (g : Graph) : Nat → Nat → Bool
+/-- One round: the vertices with an edge to a vertex of `S`. -/
+def walkFromStep (g : Graph) (S : Array Bool) : Array Bool :=
+  tab g.n fun v => g.edges.any fun e => e.1 == v && look S e.2
+
+def walkFromArr (g : Graph) : Nat → Array Bool
   | 0 => tab g.n fun _ => true
-  | k + 1 =>
-    let S := g.walkFrom k
-    tab g.n fun v => g.edges.any fun e => e.1 == v && S e.2
+  | k + 1 => g.walkFromStep (g.walkFromArr k)
+
+/-- The vertices that start a directed walk of exactly `k` edges. -/
+def walkFrom (g : Graph) (k v : Nat) : Bool := look (g.walkFromArr k) v
 
 theorem walkFrom_iff (g : Graph) (hE : g.EdgesIn) :
     ∀ k v, g.walkFrom k v = true ↔ v < g.n ∧ ∃ vs, Walk g.Adj v vs ∧ vs.length = k
   | 0, v => by
-    simp only [walkFrom, tab_apply, Bool.and_true, decide_eq_true_eq]
+    simp only [walkFrom, walkFromArr, look_tab, Bool.and_true, decide_eq_true_eq]
     exact ⟨fun hv => ⟨hv, [], trivial, rfl⟩, fun h => h.1⟩
   | k + 1, v => by
     have ih := walkFrom_iff g hE k
-    simp only [walkFrom, tab_apply, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true,
-      beq_iff_eq]
+    simp only [walkFrom] at ih
+    simp only [walkFrom, walkFromArr, walkFromStep, look_tab, Bool.and_eq_true,
+      decide_eq_true_eq, List.any_eq_true, beq_iff_eq]
     constructor
     · rintro ⟨hv, e, he, rfl, hs⟩
       obtain ⟨_, vs, hw, hlen⟩ := (ih e.2).mp hs
@@ -103,10 +114,14 @@ theorem walkFrom_iff (g : Graph) (hE : g.EdgesIn) :
         exact ⟨hv, (v, w), hvw, rfl, (ih w).mpr ⟨(hE _ hvw).2, ws, hw, by simpa using hlen⟩⟩
 
 /-- Decides `Connected` (`connectedB_iff`). -/
-def connectedB (g : Graph) : Bool := (List.range g.n).all (g.toZero g.n)
+def connectedB (g : Graph) : Bool :=
+  let A := g.toZeroArr g.n
+  (List.range g.n).all (look A)
 
 /-- Decides `Acyclic` (`acyclicB_iff`): no vertex starts a walk of `n` edges. -/
-def acyclicB (g : Graph) : Bool := !((List.range g.n).any (g.walkFrom g.n))
+def acyclicB (g : Graph) : Bool :=
+  let A := g.walkFromArr g.n
+  !((List.range g.n).any (look A))
 
 def wellFormedB (g : Graph) : Bool := 0 < g.n && g.edges.all fun e => e.1 < g.n && e.2 < g.n
 

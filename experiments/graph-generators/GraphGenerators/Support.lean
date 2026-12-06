@@ -83,7 +83,7 @@ theorem height_le (g : Graph) (v : Nat) : ∀ k, height g v k ≤ k
 
 theorem walkFrom_height (g : Graph) {v : Nat} (hv : v < g.n) :
     ∀ k, g.walkFrom (height g v k) v = true
-  | 0 => by simp [height, walkFrom, tab_apply, hv]
+  | 0 => by simp [height, walkFrom, walkFromArr, look_tab, hv]
   | k + 1 => by
     unfold height
     split
