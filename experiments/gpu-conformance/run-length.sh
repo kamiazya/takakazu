@@ -3,7 +3,8 @@
 # llvmpipe Vulkan driver, which runs on the CPU) on the pairs of its `generate vectors` and on
 # 16777216 pseudo-random pairs of the domain 2^-62 <= |x|, |y| < 2^62, and compares each result
 # with the generated Rust function within the tolerance 14·u that the README of vector-length
-# derives from the accuracy table of WGSL (claim cpu_gpu_agreement of vector-length).
+# derives from the accuracy table of WGSL (claims cpu_gpu_agreement_rust and
+# cpu_gpu_agreement_wesl of vector-length).
 #
 # Usage: bash run-length.sh
 #

@@ -144,7 +144,7 @@ bash "$checker" wgsl out/decimal.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "generate check: the proven claims are met; mul_rescale_programs_all_arguments, which is not proven, is not"
-lake exe generate check tenth_not_dyadic=proven,fixed_overflow_explicit=proven,fixed_add_sub_exact=proven,fixed_mul_rounded=proven,fixed_rescale=proven,fixed_conversions=proven,float_cohorts=proven,float_add_exact=proven,float_round=proven,add_program_proven=proven,lowering_exact=proven,programs_known_arguments=proven
+lake exe generate check tenth_not_dyadic=proven,fixed_overflow_explicit=proven,fixed_add_sub_exact=proven,fixed_mul_rounded=proven,fixed_rescale=proven,fixed_conversions=proven,float_cohorts=proven,float_add_exact=proven,float_round=proven,add_program_proven=proven,lowering_exact_rust=proven,lowering_exact_wesl=proven,programs_known_arguments=proven
 set +e
 lake exe generate check add_program_proven=proven,mul_rescale_programs_all_arguments=proven > out/check_unmet.log 2>&1
 rc=$?

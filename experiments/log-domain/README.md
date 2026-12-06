@@ -107,10 +107,10 @@ Decided by the kernel (`decide` or `decide +kernel`), each with the value it eva
 
 | Status | Claims |
 |---|---|
-| proven | `word_encoding`, `exceptional_cases`, `product_quotient_exact`, `tables_nearest`, `sum_within_half_step`, `kernels_compared`, `conversion_nearest`, `kernel_ir_programs`, `lowering_exact` |
+| proven | `word_encoding`, `exceptional_cases`, `product_quotient_exact`, `tables_nearest`, `sum_within_half_step`, `kernels_compared`, `conversion_nearest`, `kernel_ir_programs`, `lowering_exact_rust`, `lowering_exact_wesl` |
 | refuted | `signed_sum_relative_bound` |
-| tested | `programs_match_model` (the compiled Lean programs against the model), `reference_matches_python` (the vectors against a model on Python's `int`), `rust_output_parses`, `wesl_output_validates`, `cpu_matches_reference` (the compiled Rust against the vectors and a reference on `i64` exponents), `cpu_mutants`, `target_cost` |
-| assumed | `representation` and `programs_by_construction` (read from the definitions, not theorems), `lean_runtime_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful` |
+| tested | `programs_match_model` (the compiled Lean programs against the model), `reference_matches_python` (the vectors against a model on Python's `int`), `rust_output_parses`, `wesl_output_validates`, `cpu_matches_reference` (the compiled Rust against the vectors and a reference on `i64` exponents), `cpu_mutants`, `target_cost_rust`, `target_cost_wesl` |
+| assumed | `representation` and `programs_by_construction` (read from the definitions, not theorems), `lean_runtime_assumed`, `rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl` |
 | unknown | `sum_target_cost`, `encode_total`, `conversion_cost`, `gpu_values`, `not_covered` |
 
 The vectors are, for `lns_mul` and `lns_div`, every pair of 18 edge results (zero, both signs of the exponents `-32767`, `-32766`, `-1`, `0`, `1`, `32766` and `32767`, and the three reports) and 4000 pseudo-random pairs of values of the whole range; for the model's sum, the same edge pairs, 1000 pairs of the whole range and 6000 pairs of non-zero values whose exponents differ by at most 600, so that the tables are read; for `prod` and `sum`, the lists of the controls and 2000 pseudo-random lists of at most 8 values; and for `encode`, 15 chosen rationals and 500 pseudo-random ones. `check_vectors.py` shares no table with Lean: it recomputes each entry from an enclosure of `2^(1/64)` with denominator `2^160`. A test over these inputs says nothing about other inputs; the theorems do.
@@ -118,7 +118,7 @@ The vectors are, for `lns_mul` and `lns_div`, every pair of 18 edge results (zer
 ## Assumptions on the platform
 
 - **Lean.** The theorems are about the definitions as the Lean kernel reads them. The vectors come from the definitions compiled by Lean to native code (`lean_runtime_assumed`); `check_vectors.py` compares them with an independent computation.
-- **Rust and WGSL.** That the evaluators of the Rust and WGSL ASTs agree with rustc and with the WGSL specification on the emitted subset, and that the printers print those ASTs, is assumed (`rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful`). The emitted WGSL is validated by naga and not run on a GPU.
+- **Rust and WGSL.** That the evaluators of the Rust and WGSL ASTs agree with rustc and with the WGSL specification on the emitted subset, and that the printers print those ASTs, is assumed (`rust_semantics_faithful`, `wgsl_semantics_faithful`, `printers_faithful_rust`, `printers_faithful_wesl`). The emitted WGSL is validated by naga and not run on a GPU.
 - **Python.** `check_vectors.py` trusts Python's `int` and `fractions`.
 
 ## Not proven

@@ -223,9 +223,9 @@ bash "$checker" wgsl out/runtime_monitor.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
 step "generate check: the proven claims are met; f32_monitor, which is not proven, is not"
-lake exe generate check contract_fragment=proven,monitor_agreement=proven,outcomes_defined=proven,unsupported_refused=proven,unchecked_not_success=proven,policies=proven,monitoring_not_enforcement=proven,no_universal_claim=proven,kernel_programs=proven,records_bound=proven,negative_controls_model=proven
+lake exe generate check contract_fragment=proven,monitor_agreement_rust=proven,monitor_agreement_wesl=proven,outcomes_defined=proven,unsupported_refused=proven,unchecked_not_success=proven,policies=proven,monitoring_not_enforcement=proven,no_universal_claim=proven,kernel_programs_rust=proven,kernel_programs_wesl=proven,records_bound=proven,negative_controls_model=proven
 set +e
-lake exe generate check monitor_agreement=proven,f32_monitor=proven > out/check_unmet.log 2>&1
+lake exe generate check monitor_agreement_rust=proven,monitor_agreement_wesl=proven,f32_monitor=proven > out/check_unmet.log 2>&1
 rc=$?
 set -e
 cat out/check_unmet.log

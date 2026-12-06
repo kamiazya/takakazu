@@ -162,14 +162,18 @@ def claims : List Claim := [
     "for eight samples with the symmetric extension, the matrices of the lifting transforms without rounding, computed exactly as 8 · A, 8 · S (5/3) and 2 · A (S-transform): the 5/3 analysis rows are the filters (-1, 2, 6, 2, -1)/8 and (-1, 2, -1)/2 and the synthesis filters (1, 2, 1)/2 and (-1, -2, 6, -2, -1)/8, folded at the ends; S · A = 1, but the analysis rows are not orthogonal to each other and S is not Aᵀ, so the 5/3 transform is biorthogonal, not orthogonal. The rows of the S-transform are orthogonal to each other with unequal norms (squared norms 1/2 and 2), so it is an orthogonal basis that is not orthonormal. The DCT of dct_orthonormal_real is orthonormal. Only the orthonormal DCT preserves the sum of squares"⟩,
   ⟨"negative_controls", .proven, "DctLifting.unscaled_row0, DctLifting.unscaled_not_inverse, DctLifting.example_coefficients, DctLifting.mismatched_rounding_trunc, DctLifting.mismatched_rounding_offset, DctLifting.wrong_boundary_zero, DctLifting.wrong_boundary_periodic, DctLifting.wrong_boundary_ramp, DctLifting.zero_extension_consistent, DctLifting.overflow_at_2_pow_29 (decide +kernel)",
     "decided by the kernel on concrete inputs. Wrong normalization: the DCT-II without the factor 1/√2 of its first row has a first row of squared norm 2, and on the constant vector (1, ..., 1) its transpose returns (2, ..., 2), where the orthonormal matrix returns the vector. Mismatched rounding: for x = (3, 1, 4, 1, 5, 9, 2, 6), an inverse whose update rounds toward zero returns (2, 0, 3, 1, 5, 9, 2, 6), and one without the offset + 2 returns (3, 2, 5, 2, 6, 10, 3, 7). Wrong boundary extension in the inverse: with zeros beyond the ends it returns (2, 1, 4, 1, 5, 9, 2, 5), wrong at both ends only, and on a ramp of twelve samples only the last sample is wrong; with the periodic extension (1, 0, 4, 1, 5, 9, 2, 5). The same extension in both directions reconstructs, whatever it is (zeros: zero_extension_consistent). Overflow: for (-2^29, 2^29, -2^29, 2^29) the low-pass coefficients are (0, 0) and the words hold (-2^30, -2^30)"⟩,
-  ⟨"signed_bits_assumed", .assumed, "Rust reference (Numeric cast: casting between two integers of the same size is a no-op) and WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 17.2.1 bitcast",
-    "an i32 is passed to and returned from lift53_fwd and lift53_inv as its two's complement bits, by `as` between i32 and u32 in Rust and bitcast in WGSL; the proofs are about words read with BitVec.toInt and do not cover the casts"⟩,
+  ⟨"signed_bits_assumed_rust", .assumed, "Rust reference (Numeric cast: casting between two integers of the same size is a no-op)",
+    "an i32 is passed to and returned from lift53_fwd and lift53_inv as its two's complement bits, by `as` between i32 and u32 in Rust; the proofs are about words read with BitVec.toInt and do not cover the casts"⟩,
+  ⟨"signed_bits_assumed_wesl", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 17.2.1 bitcast",
+    "an i32 is passed to and returned from lift53_fwd and lift53_inv as its two's complement bits, by bitcast in WGSL; the proofs are about words read with BitVec.toInt and do not cover the casts"⟩,
   ⟨"rust_semantics_faithful", .assumed, "Rust reference (Arithmetic and Logical Binary Operators) and the documentation of u32::wrapping_add",
     "Evidentc.Rust.ArrayFnDef.eval agrees with rustc on the emitted subset: u32 parameters, wrapping_add, ^ and >> by a literal, and an array of u32 results"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/): § 8.8 Arithmetic Expressions and § 6.2.3 Integer Types for u32 +, § 8.1.1 const Expressions, § 8.10 Bit Expressions for ^ and >>",
     "Evidentc.Wgsl.ArrayFnDef.eval agrees with WGSL on the emitted subset: u32 + modulo 2^32 with an operand that reads a variable, ^ and >> by a literal (logical), and an array<u32, 8> result"⟩,
-  ⟨"printers_faithful", .assumed, "none: the printers of the Rust and WGSL ASTs are not proven to print text that parses back to the same AST",
-    "the printed functions are the ASTs that the proofs are about; check.sh only checks that rustc and naga accept the printed files, and vectors_cpu.rs tests the compiled Rust"⟩,
+  ⟨"printers_faithful_rust", .assumed, "none: the printer of the Rust AST is not proven to print text that parses back to the same AST",
+    "the printed Rust functions are the ASTs that the proofs are about; check.sh only checks that rustc accepts the printed file, and vectors_cpu.rs tests the compiled Rust"⟩,
+  ⟨"printers_faithful_wesl", .assumed, "none: the printer of the WGSL AST is not proven to print text that parses back to the same AST",
+    "the printed WGSL functions are the ASTs that the proofs are about; check.sh only checks that naga accepts the printed file"⟩,
   ⟨"rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`",
     "the emitted Rust file parses and type-checks without warnings on the rustc used"⟩,
   ⟨"wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate wesl`",
@@ -204,11 +208,27 @@ def costMember (depth : Nat) : String :=
   Cost.manifestMember depth [Cost.ofRustArray fwdRust, Cost.ofRustArray invRust]
     [Cost.ofWgslArray fwdWgsl, Cost.ofWgslArray invWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "lifting_reconstruction" | "legall53_reconstruction" | "symmetric_extension"
+  | "s_transform_reconstruction" | "word_reconstruction" | "word_no_overflow"
+  | "dct_orthonormal_exact" | "dct_orthonormal_real" | "dct_mirror_symmetry"
+  | "fixed_dct_roundtrip" | "orthogonal_vs_biorthogonal" | "negative_controls"
+  | "q_table_nearest" | "sparsification_measured" | "dct_op_counts" | "binary32_dct_error_bound"
+  | "fixed_dct_accuracy" => some (.shared, .model)
+  | "wesl_text_matches_vectors" => some (.wesl, .printing)
+  | "roundtrip_measured" => some (.rust, .execution)
+  | "cpu_gpu_agreement" => some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "the orthonormal 8-point DCT-II and DCT-III, exactly and in fixed point, and the reversible LeGall 5/3 and S-transform lifting schemes on integers and 32-bit words, with an 8-sample 5/3 kernel in u32 words"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def signed (ws : List (BitVec 32)) : String := " ".intercalate (ws.map (toString ·.toInt))
 def unsigned (ws : List (BitVec 32)) : String := " ".intercalate (ws.map (toString ·.toNat))
@@ -246,7 +266,7 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"{bad} vectors where a program has no value, differs from the model or is not inverted"
       pure 1
     else pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["check", spec] => runCheck claims spec
   | _ =>

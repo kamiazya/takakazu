@@ -1,0 +1,14 @@
+# The tested claims of `lake exe generate rings-manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rings_rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rings-rust`
+rings_wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate rings-wesl`
+rings_reference_matches_python	equals the Python implementation on {check_rings.py.count} inputs
+rings_reference_within_bound	on the {check_rings.py.range} inputs of `generate rings-vectors` with 1/16 ≤ x ≤ 16
+rings_reference_within_bound	the largest absolute error among them was {check_rings.py.max_u}·u
+rings_cpu_matches_reference	has the bits of the IR program on the {rings_cpu.rs.count} vector inputs
+rings_cpu_matches_reference	{rings_cpu.rs.agree.rings vectors.nan} results were NaN on both sides, {rings_cpu.rs.agree.rings vectors.nan_differ} of them with different bits
+rings_cpu_within_bound	on every one of the {rings_cpu.rs.bound.values} f32 values x with 1/16 ≤ x ≤ 16 ({rings_cpu.rs.bound.outside} outside)
+rings_cpu_within_bound	the largest observed errors were {rings_cpu.rs.bound.abs_u}·u absolute, {rings_cpu.rs.bound.ulp} ULP of the reference and {rings_cpu.rs.bound.rel_u}·u relative
+rings_negative_controls	with cos in place of sin, {mutant.cos.bound.outside} of the {mutant.cos.bound.values} inputs of the range are outside the bound
+rings_negative_controls	with the low part of ln 2 dropped from the reconstruction of log, {mutant.no-ln2lo.bound.outside} are

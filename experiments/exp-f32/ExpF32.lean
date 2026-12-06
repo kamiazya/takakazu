@@ -6,3 +6,6 @@ import ExpF32.Kernel
 import Binary32Real.Exp
 import ExpF32.LogBound
 import ExpF32.SinCosBound
+-- The error bound of the shading kernel sin(ln x), composed from those of log and sin
+-- (ExpF32.RingsBound.rings_f32_error; the program is F32Transcendentals.Rings.program).
+import ExpF32.RingsBound

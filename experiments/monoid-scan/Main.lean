@@ -217,11 +217,28 @@ def costMember (depth : Nat) : String :=
   Cost.manifestMember depth (instances.map fun I => Cost.ofRustArray (scanRust I))
     (instances.map fun I => Cost.ofWgslArray (scanWgsl I))
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "blocked_equals_sequential" | "lawful_instances" | "nonlawful_control_subtraction"
+  | "nonlawful_control_binary32" => some (.shared, .model)
+  | "schema_instances" | "law_is_separate_evidence" => some (.shared, .lowering)
+  | "generator_marks_only_lawful" => some (.rust, .printing)
+  | "plain_bound_accepts_nonlawful" | "restricted_api_rejects" | "sealed_no_bypass" =>
+    some (.rust, .linking)
+  | "generic_rust_semantics" | "generic_rust_matches_model" | "monomorphized_operations"
+  | "time_measurements" => some (.rust, .execution)
+  | "wgsl_no_user_generics" | "wgsl_generic_rejected" => some (.wesl, .printing)
+  | "wesl_link_time_parameter" => some (.wesl, .linking)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "the scan of a list of words with an operation: the state after each word, sequentially and in blocks; for xor and addition modulo 2^32 on u32 (lawful) and subtraction modulo 2^32 (the control), the scan of a block of four words as Rust and WESL functions, and a generic Rust scan written by hand"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -256,7 +273,7 @@ def main (args : List String) : IO UInt32 := do
         let ws := s :: xs ++ seq.1 ++ [seq.2] ++ blk.1 ++ [blk.2]
         IO.println (I.name ++ " " ++ " ".intercalate (ws.map (toString ·.toNat)))
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | _ =>
     IO.eprintln "usage: generate (rust | wesl | lawful-impls | lawful-impl NAME | vectors | manifest | cost)"

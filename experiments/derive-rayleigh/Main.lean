@@ -67,6 +67,19 @@ example := @DeriveRayleigh.skyProgram_ofIr
 example := @Binary32Real.rewriteDivRecip_allowed_decls
 example := @Binary32Real.recipAllowed_within
 
+/-- The claims `cpu_gpu_agreement_model_rust` and `cpu_gpu_agreement_model_wesl`: one theorem bounds
+the distance between the results allowed to the WGSL on the GPU and the Rust result on the CPU, so
+the claim of each target has the same text. -/
+def cpuGpuAgreementModel (id : String) : Claim :=
+  ⟨id, .proven, "DeriveRayleigh.sky_cpu_gpu, DeriveRayleigh.sky_cpu_gpu_shared (with DeriveRayleigh.skyEmitted_ofIr)",
+    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows, for the expression and for the generated code with lambda_um and cse_0 each computed once, is within 43·u (about 2.56e-6) relative of the Evidentc.Binary32.rne result; this is the tolerance between the GPU (WGSL) and the CPU (Rust) under wgsl_error_model, wgsl_f32_ast_semantics_scope (evaluation in the order written, no reassociation of * and / under § 15.7.5) and rust_f32_is_ieee_binary32 (all assumed)"⟩
+
+/-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the WGSL on
+the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
+def cpuGpuAgreement (id : String) : Claim :=
+  ⟨id, .tested, "experiments/gpu-conformance/run-rayleigh.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/rayleigh.json (run of 2026-12-05): the emitted WGSL on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with k changed to 0.00124063 fails",
+    "tolerance 43·u (u = 2^-24, about 2.56e-6) relative to the CPU result, the bound of cpu_gpu_agreement_model_rust and cpu_gpu_agreement_model_wesl: on every f32 input from 1 to 10^6 (166994945 inputs) the GPU result is finite and within it; all 166994945 results were bit-identical on this platform (compared under bit equality up to NaN, scripts/f32_results.rs, and 0 results were NaN, so this is plain bit equality). Says nothing about other drivers or GPU hardware"⟩
+
 def claims : List Claim := [
   ⟨"real_model_equivalence", .proven, "DeriveRayleigh.sky_equiv",
     "over ℝ, for 0 < λ: β·λ^4 = k ↔ β = k/λ^4"⟩,
@@ -82,8 +95,10 @@ def claims : List Claim := [
     "lowered through the shared IR and its checked Rust lowering, for every binary32 interface ops (Evidentc.Binary32Ops, Evidentc.Binary32.rne included), the Rust AST's f32 semantics returns the f32 expression read over ops, on every input"⟩,
   ⟨"wgsl_ast_denotes_f32_expression", .proven, "DeriveRayleigh.wgslFnOf_evalF32, Evidentc.Ir.F32Program.toWgsl?_eval, Evidentc.Ir.F32Program.toWgsl?_noConstArith",
     "lowered through the shared IR and its checked WGSL lowering, for every binary32 interface ops (Evidentc.Binary32Ops, Evidentc.Binary32.rne included), the WGSL AST's f32 semantics returns the f32 expression read over ops, on every input, and no * or / of it is a const-expression"⟩,
-  ⟨"ast_exact_reading_is_derived_formula", .proven, "DeriveRayleigh.sky_ast_exact",
-    "read with exact real arithmetic in place of binary32 (literal m/10^e, no rounding), the Rust and WGSL ASTs return k/λ^4 with λ = nm/1000, k = 0.00124062"⟩,
+  ⟨"ast_exact_reading_is_derived_formula_rust", .proven, "DeriveRayleigh.sky_ast_exact",
+    "read with exact real arithmetic in place of binary32 (literal m/10^e, no rounding), the Rust AST returns k/λ^4 with λ = nm/1000, k = 0.00124062"⟩,
+  ⟨"ast_exact_reading_is_derived_formula_wesl", .proven, "DeriveRayleigh.sky_ast_exact",
+    "read with exact real arithmetic in place of binary32 (literal m/10^e, no rounding), the WGSL AST returns k/λ^4 with λ = nm/1000, k = 0.00124062"⟩,
   ⟨"rust_f32_is_ieee_binary32", .assumed, "Rust reference (f32 is IEEE-754 binary32)",
     "Rust f32 *, / and the conversion of decimal literals are IEEE-754 binary32 with round-to-nearest-even, so the Rust AST's ops is that instance (Evidentc.Binary32.rne) up to the bits of NaN results: Binary32.rne returns the quiet NaN 0x7FC00000, while a NaN result of Rust is any NaN, its sign and payload unspecified and not necessarily a function of the operands (Evidentc.Binary32, section NaN results), so results are compared with bit equality up to NaN (scripts/f32_results.rs)"⟩,
   ⟨"wgsl_f32_is_ieee_binary32", .unknown, "none: the WGSL specification does not guarantee it, so it is not assumed",
@@ -106,10 +121,10 @@ def claims : List Claim := [
     "on normal values, every result that WGSL allows is in DeriveRayleigh.wgslAllowed: x * y is rounded up or down (within 2u·|t|, since both neighbours of a normal t are within one spacing ≤ 2^-23·|t|), x / y is within 2.5 ULP for |y| in [2^-126, 2^126] (within 5u·|t|), a decimal literal goes through AbstractFloat (binary64) and then f32, each step rounded up or down (within 2u + 2^-51), and an integer literal below 2^24 is kept. Reassociation and fusion (§ 15.7.5) are not modelled; the expression has no addition to fuse. Flushed subnormals do not arise on the domain, where every value is normal"⟩,
   ⟨"wgsl_numeric_error_bound", .proven, "DeriveRayleigh.sky_wgsl_error, DeriveRayleigh.sky_wgsl_error_shared (with DeriveRayleigh.wgslAllowed_within, DeriveRayleigh.sky_wgsl_bound_le, Binary32Real.Expr.AllowedLet.subst, Binary32Real.Expr.allowed_subst, DeriveRayleigh.allowedEmitted_inlined, DeriveRayleigh.skyEmitted_ofIr)",
     "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows for the expression, each operation occurrence choosing its result independently, is finite and within 33.0001·u (about 1.97e-6) relative of k/λ^4; so is every result of the generated code, which evaluates lambda_um = x / 1000.0 once and cse_0 = lambda_um * lambda_um once, and reads each one result at every use (sky_wgsl_error_shared: those results are among the former; its declarations and result are the rewritten IR program's, translated to Binary32Real.Expr, by skyEmitted_ofIr). Whether sharing could make the bound smaller is not proven here; that it does not (one rounding raised to a power has the same extremes as as many independent ones) is an observation, not a theorem. It applies to a WGSL implementation under wgsl_error_model and wgsl_f32_ast_semantics_scope (assumed)"⟩,
-  ⟨"cpu_gpu_agreement_model", .proven, "DeriveRayleigh.sky_cpu_gpu, DeriveRayleigh.sky_cpu_gpu_shared (with DeriveRayleigh.skyEmitted_ofIr)",
-    "for every finite f32 input x with 1 ≤ x ≤ 10^6, every result that wgslAllowed allows, for the expression and for the generated code with lambda_um and cse_0 each computed once, is within 43·u (about 2.56e-6) relative of the Evidentc.Binary32.rne result; this is the tolerance between the GPU (WGSL) and the CPU (Rust) under wgsl_error_model, wgsl_f32_ast_semantics_scope (evaluation in the order written, no reassociation of * and / under § 15.7.5) and rust_f32_is_ieee_binary32 (all assumed)"⟩,
-  ⟨"cpu_gpu_agreement", .tested, "experiments/gpu-conformance/run-rayleigh.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/rayleigh.json (run of 2026-12-05): the emitted WGSL on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with k changed to 0.00124063 fails",
-    "tolerance 43·u (u = 2^-24, about 2.56e-6) relative to the CPU result, the bound of cpu_gpu_agreement_model: on every f32 input from 1 to 10^6 (166994945 inputs) the GPU result is finite and within it; all 166994945 results were bit-identical on this platform (compared under bit equality up to NaN, scripts/f32_results.rs, and 0 results were NaN, so this is plain bit equality). Says nothing about other drivers or GPU hardware"⟩,
+  cpuGpuAgreementModel "cpu_gpu_agreement_model_rust",
+  cpuGpuAgreementModel "cpu_gpu_agreement_model_wesl",
+  cpuGpuAgreement "cpu_gpu_agreement_rust",
+  cpuGpuAgreement "cpu_gpu_agreement_wesl",
   ⟨"finite_on_positive_inputs", .refuted, "edge_cpu.rs (this experiment)",
     "positive f32 inputs whose λ^4 underflows to 0 give +inf"⟩,
   ⟨"finite_on_visible_band", .tested, "edge_cpu.rs (this experiment), run by check.sh: rustc -O, on the machine that runs check.sh (in CI, x86_64 Linux)",
@@ -169,8 +184,32 @@ nesting depth `depth`. -/
 def costMember (depth : Nat) (r : Rust.F32FnDef) (w : Wgsl.F32FnDef) : String :=
   Cost.manifestMember depth [Cost.ofRustF32 r] [Cost.ofWgslF32 w]
 
-def manifest (expr cost rewrites : String) : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "real_model_equivalence" | "side_condition_required" | "f32_standard_model" =>
+    some (.shared, .model)
+  | "lowering_preserves_real_semantics" | "ir_denotes_f32_expression_rne"
+  | "f32_rewrites_keep_bits" | "bounded_numeric_error" | "rewritten_div_recip_numeric_error" =>
+    some (.shared, .lowering)
+  | "rust_ast_denotes_f32_expression" | "ast_exact_reading_is_derived_formula_rust" =>
+    some (.rust, .lowering)
+  | "wgsl_ast_denotes_f32_expression" | "ast_exact_reading_is_derived_formula_wesl" =>
+    some (.wesl, .lowering)
+  | "f32_literal_rounding" | "rust_error_within_bound" | "finite_on_positive_inputs"
+  | "finite_on_visible_band" | "cpu_gpu_agreement_model_rust" | "cpu_gpu_agreement_rust"
+  | "powi_reference_bits_release" | "powi_reference_bits_debug"
+  | "powi_reference_within_bound_release" | "powi_reference_within_bound_debug" =>
+    some (.rust, .execution)
+  | "wgsl_f32_ast_semantics_scope" | "wgsl_f32_literal_rounding" | "wgsl_error_model"
+  | "wgsl_numeric_error_bound" | "cpu_gpu_agreement_model_wesl" | "cpu_gpu_agreement_wesl" =>
+    some (.wesl, .execution)
+  | _ => none
+
+#guard Report.allPlaced places (withBuildProfiles claims buildProfileClaims)
+
+def manifest (expr cost rewrites : String) : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "sky rayleigh, sea level"),
     ("relation", Json.str "beta * lam^4 = k"),
     ("domain", Json.str "0 < lam (µm)"),
@@ -186,7 +225,7 @@ def manifest (expr cost rewrites : String) : String :=
     ("expression", Json.str expr),
     ("cost", cost),
     ("rewrites", rewrites),
-    ("claims", claimsJsonWithBuildProfiles 1 claims buildProfileClaims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims buildProfileClaims))]
 
 def main (args : List String) : IO UInt32 := do
   let (r, w, log) ← match generatedAsts with
@@ -205,7 +244,8 @@ def main (args : List String) : IO UInt32 := do
   | ["manifest"] =>
     let lets := r.lets.map fun (n, e) => s!"let {n}: f32 = {e.print}; "
     let rewrites := Ir.F32Program.rewritesMember 1 [("rayleigh", log)]
-    IO.println (manifest (String.join lets ++ r.result.print) (costMember 1 r w) rewrites); pure 0
+    IO.println (← IO.ofExcept (manifest (String.join lets ++ r.result.print) (costMember 1 r w)
+      rewrites)); pure 0
   | ["cost"] => IO.println (costMember 0 r w); pure 0
   -- spec: claim=level,claim=level  (level: proven | tested)
   | ["check", spec] => runCheck (withBuildProfiles claims buildProfileClaims) spec
