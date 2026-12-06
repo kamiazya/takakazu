@@ -176,7 +176,7 @@ def places : String → Option (Target × Layer)
 
 /-- The GPU test of this crate on lavapipe, as run by experiments/gpu-conformance/run.sh. -/
 def lavapipeEvidence : String :=
-  "cargo test --features gpu-test of this crate (wesl_on_gpu_matches_lean_vectors, which links the entry that imports the function from evident_kernels::shaders::PACKAGE with wesl 0.6.0 and runs it as a compute shader with wgpu 30.0.2, Vulkan backend), run by experiments/gpu-conformance/run.sh on Mesa lavapipe (the llvmpipe Vulkan driver, which runs on the CPU; tested with mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\"); run.sh fails unless the test ran all functions of the package, none skipped; recorded in experiments/gpu-conformance/records/lavapipe.json (run of 2026-12-05)"
+  "cargo test --features gpu-test of this crate (wesl_on_gpu_matches_lean_vectors, which links the entry that imports the function from evident_kernels::shaders::PACKAGE with wesl 0.6.0 and runs it as a compute shader with wgpu 30.0.2, Vulkan backend), run by experiments/gpu-conformance/run.sh on Mesa lavapipe (the llvmpipe Vulkan driver, which runs on the CPU; tested with mesa-vulkan-drivers 26.2.4-1ubuntu1~26.04.1, adapter \"llvmpipe (LLVM 22.1.2, 256 bits)\"); run.sh fails unless the test ran all functions of the package, none skipped; recorded in experiments/gpu-conformance/records/lavapipe.json (run of 2026-12-06)"
 
 /-- The scope of the GPU test of module `p` on lavapipe, on `n` vectors. -/
 def lavapipeScope (p : ModPath) (n : Nat) : String :=
