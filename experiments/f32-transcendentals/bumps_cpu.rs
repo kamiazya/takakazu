@@ -5,7 +5,7 @@
 // not NaN, the sign of zero included; a NaN for a NaN, whatever its bits), with the counts of NaN
 // results and of those that differed in bits. An input on which the IR program has no value (a
 // conversion or a bit cast of exp without a value) is skipped and counted: the Rust function
-// returns a number there, which nothing claims.
+// is not called on it, and nothing is claimed of its result there.
 //
 // Usage: bumps_cpu VECTORS_FILE. Exit code 0 if every check passed, 1 if one failed, 2 on a
 // usage or input error.
