@@ -1,0 +1,14 @@
+name = "u64-native"
+defaultTargets = ["U64Native", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "U64Native"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
