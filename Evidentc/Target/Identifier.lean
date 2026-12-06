@@ -174,8 +174,8 @@ structural recursion, for two reasons, both observed with Lean v4.19.0:
   default) per unfolding of a definition, and none per step of `List.rec` or of a `match`
   (inferred from the depths below, not read from Lean's source). By structural recursion
   over the 268 codes of `Wgsl.predeclared`, `decide` of `validName "a" = true` needed a depth
-  of 440 (`String` equality, before the codes: 300), and the `rfl` of `sky_ast_exact` in
-  `experiments/derive-rayleigh` exceeded 512; with `List.rec`, 230.
+  of 431 to 435 (`String` equality, before the codes: 300), and the `rfl` of `sky_ast_exact`
+  in `experiments/derive-rayleigh` exceeded 512; with `List.rec`, 225 to 226.
 * The kernel evaluates `List.rec` directly, where a definition by structural recursion goes
   through `List.brecOn`: a `decide +kernel` proof of `F32Program.checked` on a program of 100
   declarations peaked at 0.80 GiB instead of 1.11 GiB.
