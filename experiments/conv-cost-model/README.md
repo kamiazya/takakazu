@@ -134,8 +134,9 @@ Each is one case: it shows that a condition or a term is used, not how often.
 check.sh adds four mutants of `bench_cpu.rs`, each caught by the vectors: a twiddle of the
 radix-2 transform changed, the bit-reversal permutation removed, the factor `1/n` of the radix-2
 inverse dropped, the combined filter computed with one filter missing. The oracle is checked by
-two copies of the vectors, one with a value changed and one with a selection changed, each
-reported on exactly its line.
+three copies of the vectors, one with a value of a run line changed, one with the `costOps` of a
+cost line changed and one with a selection changed, each reported on exactly its line, and by a
+fourth copy with one cost line deleted, reported for exactly its request.
 
 ## Vectors and oracle
 
@@ -151,7 +152,9 @@ generator fails unless every applicable candidate returns the reference on every
 
 `check_vectors.py` recomputes everything with Python integers and shares nothing with the
 generator: its own admissibility with `pow`, its own costs, its own selection, and the
-convolutions as plain loops. Result: 0 mismatches. Selections by `costOps`: `direct` 276,
+convolutions as plain loops. It also checks that each request has exactly one `app` line per
+candidate, one `cost` line per plan, one `select` line per model and one `select-nofilter` line.
+Result: 0 mismatches. Selections by `costOps`: `direct` 276,
 `radix2Staged` 36; by `costMul`: `direct` 204, `radix2Staged` 108. The quadratic route and `conv8`
 are never selected.
 
@@ -242,6 +245,10 @@ all with the chains and tabulation): under its stop at 300. The `conv8` case of 
 
 ## Deviations from the pre-registration
 
+- Section 3 says "Implementation starts after radix2-fft is merged." It did not wait: the
+  radix2-fft branch (commit e99cae7, pull request #437), not yet on main, was merged into this
+  branch as 5e5229b, and the implementation was built on it. Once #437 is on main, main will be
+  merged into this branch, so that the diff against main is this experiment only.
 - conv-fusion is not merged, so the rule of section 3 applies: `directCombined`, `nttFused` and
   `radix2Fused` are not candidates of the selector; the candidates are `direct`, `nttStaged`,
   `radix2Staged` (in place of `radix2Fused`) and `conv8`.
@@ -255,7 +262,9 @@ all with the chains and tabulation): under its stop at 300. The `conv8` case of 
   instead of 10 above the length 16: the model's `ntt` computes `w ^ (j * k)` as a natural number
   before reducing it, which made the generator run for more than 30 minutes at the length 64
   modulo 998244353. Its applicability and costs are printed at every length.
-- The vector set is not the pre-registered one in detail: the cyclic requests use full and
+- The vector set is not the pre-registered one in detail: section 10 gives the lengths 2 to 16
+  for `m = 17`, while the generator (`moduli` in `Main.lean`) uses only 2, 4, 8 and 16 (and for
+  `m = 65521` 2, 4, 8, 12 and 16, as section 10 gives); the cyclic requests use full and
   half-length filters, and `k ∈ {1, 2, 16}` for the costs, with runs for `k = 1` (the values do
   not depend on `k`).
 - In the measurements, the linear configuration (P4) times the radix-2 plans and the direct ones,

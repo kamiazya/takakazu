@@ -17,7 +17,11 @@ Written from the pre-registration and the README, not from the Lean code. For ev
 * the values of every run line: the convolution, filter after filter, as plain loops over
   a[i] * f[j] with (i + j) % n = k (cyclic) or i + j = k (linear), reduced modulo m at the end;
   and that the run lines are exactly those of the applicable candidates (the quadratic route
-  up to the length 16 only).
+  up to the length 16 only);
+* that each request has exactly one `app` line per candidate, one `cost` line per plan (direct
+  and directCombined, then nttStaged, nttFused, radix2Staged, radix2Fused and conv8 for each
+  parameter set), one `select` line per model (mul, ops, ops-nospectra) and one
+  `select-nofilter mul` line, and no other such line.
 
 Prints `line N: ...` for each mismatch, then `oracle: R requests, L run lines, X mismatches` and
 the counts of the selections. Exit code 0 if nothing differed, 1 otherwise, 2 on a usage or
@@ -67,6 +71,16 @@ class Request:
         self.start_len = self.n_or_la
         self.filters = None
         self.runs = Counter()
+        self.lines = Counter()
+
+    def expected_lines(self):
+        want = Counter(("app", name, p[0] if p else 0) for name, p in self.candidates())
+        want.update(("cost", name, 0) for name in ("direct", "directCombined"))
+        want.update(("cost", name, p[0]) for p in self.params
+                    for name in ("nttStaged", "nttFused", "radix2Staged", "radix2Fused", "conv8"))
+        want.update(("select", model, 0) for model in ("mul", "ops", "ops-nospectra"))
+        want[("select-nofilter", "mul", 0)] += 1
+        return want
 
     def length_ok(self, n):
         if self.cyclic:
@@ -212,11 +226,13 @@ def main(argv):
                     at += l
             elif tag == "app":
                 name, n, b = w[2], int(w[3]), int(w[4])
+                r.lines[("app", name, n)] += 1
                 p = next((q for q in r.params if q[0] == n), None) if name != "direct" else None
                 if r.applicable(name, p) != (b == 1):
                     report(number, f"applicability of {name} {n}: oracle {r.applicable(name, p)}")
             elif tag == "cost":
                 name, n = w[2], int(w[3])
+                r.lines[("cost", name, n)] += 1
                 p = next((q for q in r.params if q[0] == n), None) if n else None
                 got = [int(v) for v in w[4:8]]
                 want = [r.cost(WMUL, True, name, p), r.cost(WOPS, True, name, p),
@@ -224,6 +240,7 @@ def main(argv):
                 if got != want:
                     report(number, f"costs of {name} {n}: oracle {want}")
             elif tag in ("select", "select-nofilter"):
+                r.lines[(tag, w[2], 0)] += 1
                 W, spectra = models[w[2]]
                 best = r.select(W, spectra, tag == "select")
                 want = (best[0], best[1][0] if best[1] else 0)
@@ -250,6 +267,13 @@ def main(argv):
                 report(number, f"unknown line {tag}")
         except (KeyError, ValueError, IndexError) as e:
             report(number, f"malformed: {e}")
+    # Every request has exactly the expected app, cost, select and select-nofilter lines.
+    for r in reqs.values():
+        want = r.expected_lines()
+        for key in sorted(set(want) | set(r.lines)):
+            if r.lines[key] != want[key]:
+                bad += 1
+                print(f"request {r.id}: {r.lines[key]} {' '.join(map(str, key))} lines, expected {want[key]}")
     # Every applicable candidate of a request with runs has as many runs as direct.
     for r in reqs.values():
         if not r.runs:

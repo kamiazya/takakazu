@@ -13,8 +13,9 @@
 # input, and unless Evidentc.Cost counts 200 products and 592 operations in conv8); the
 # requirement checker (the proven claims met; conv_fusion_not_proven_here, which is not
 # proven, unmet); the vectors against an oracle on Python integers that shares nothing with the
-# generator (check_vectors.py), and two negative controls, copies of the vectors with one value
-# and with one selection changed, which must fail with exactly that line reported; the
+# generator (check_vectors.py), and four negative controls: copies of the vectors with one value,
+# one cost and one selection changed, which must fail with exactly that line reported, and a
+# copy with one cost line deleted, which must fail with exactly that request reported; the
 # hand-written Rust plans and the emitted conv8 against the vectors (bench_cpu.rs check); and
 # four mutated copies of bench_cpu.rs, which must fail that check.
 # Last, tested claims: the manifest must state what these checks observe (out/tested-claims.json)
@@ -135,10 +136,11 @@ python3 "$tc" grab "$rec" oracle.requests out/oracle.log '^oracle: ([0-9]+) requ
 python3 "$tc" grab "$rec" oracle.runs out/oracle.log '^oracle: [0-9]+ requests, ([0-9]+) run lines'
 python3 "$tc" grab "$rec" oracle.mismatches out/oracle.log ', ([0-9]+) mismatches$'
 
-step "negative control: the oracle rejects a copy of the vectors with one value or one selection changed, and reports exactly that line"
-# plant NAME PREFIX: in a copy of the vectors, change the last word of the first line that
-# starts with PREFIX (a value: add 1; a name: replace it by direct or radix2Staged); the oracle
-# must exit with 1 and report that line and no other.
+step "negative control: the oracle rejects copies of the vectors with one value, one cost or one selection changed, and reports exactly that line"
+# plant NAME PREFIX: in a copy of the vectors, change the first line that starts with PREFIX (a
+# run line: add 1 to its last value; a cost line: add 1 to its costOps; a select line: replace
+# the name by direct or radix2Staged); the oracle must exit with 1 and report that line and no
+# other.
 plant() {
   local name="$1" prefix="$2" line code
   line=$(python3 - "$prefix" out/vectors.txt "out/vectors_$name.txt" <<'PY'
@@ -150,6 +152,8 @@ for i, l in enumerate(lines):
         parts = l.split()
         if parts[0] == "run":
             parts[-1] = str(int(parts[-1]) + 1)
+        elif parts[0] == "cost":
+            parts[5] = str(int(parts[5]) + 1)
         else:
             parts[-2] = "radix2Staged" if parts[-2] != "radix2Staged" else "direct"
         lines[i] = " ".join(parts)
@@ -174,7 +178,34 @@ PY
   echo "oracle control $name: $(grep '^line ' "out/oracle_$name.log")"
 }
 plant value 'run 4 radix2Staged '
+plant cost 'cost 4 radix2Staged 4 '
 plant selection 'select 4 ops '
+
+step "negative control: the oracle rejects a copy of the vectors with one cost line deleted, and reports exactly that request"
+# In a copy of the vectors, delete the first line that starts with 'cost 4 radix2Fused '; the
+# oracle must exit with 1 and report request 4 and nothing else.
+python3 - out/vectors.txt out/vectors_missing.txt <<'PY'
+import sys
+src, dst = sys.argv[1:]
+lines = open(src).read().split("\n")
+i = next((i for i, l in enumerate(lines) if l.startswith("cost 4 radix2Fused ")), None)
+if i is None:
+    sys.exit("no vector starts with: cost 4 radix2Fused ")
+del lines[i]
+open(dst, "w").write("\n".join(lines))
+PY
+set +e
+python3 -I check_vectors.py out/vectors_missing.txt > out/oracle_missing.log 2>&1
+code=$?
+set -e
+if [ "$code" -ne 1 ] || [ "$(grep -c '^line \|^request ' out/oracle_missing.log)" -ne 1 ] \
+  || ! grep -q '^request 4: 0 cost radix2Fused [0-9]* lines, expected 1$' out/oracle_missing.log \
+  || ! grep -q '^oracle: [0-9]* requests, [0-9]* run lines, 1 mismatches$' out/oracle_missing.log; then
+  cat out/oracle_missing.log >&2
+  echo "oracle control missing: exit code $code, expected 1 with exactly request 4 reported" >&2
+  exit 1
+fi
+echo "oracle control missing: $(grep '^request ' out/oracle_missing.log)"
 
 step "the hand-written Rust plans and the emitted conv8 against the vectors (bench_cpu.rs check)"
 rustc --edition=2021 --crate-type lib -Dwarnings --crate-name conv8 out/conv8.rs -o out/libconv8.rlib
