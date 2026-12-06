@@ -1,4 +1,8 @@
 import StatefulLifecycle
+#print axioms StatefulLifecycle.Comp.set_slots_self
+#print axioms StatefulLifecycle.Comp.set_slots_ne
+#print axioms StatefulLifecycle.Comp.set_count
+#print axioms StatefulLifecycle.Comp.set_nextTicket
 #print axioms StatefulLifecycle.Pending.ticket_lt
 #print axioms StatefulLifecycle.Pending.Inv.mono
 #print axioms StatefulLifecycle.Inst.Inv.mono

@@ -128,7 +128,7 @@ restart or a device loss.
 bash experiments/stateful-lifecycle/check.sh
 ```
 
-It builds the proofs, checks the axioms of the 44 theorems of `Axioms.lean`, compiles the emitted
+It builds the proofs, checks the axioms of the 48 theorems of `Axioms.lean`, compiles the emitted
 `heat_advance` with rustc (`scripts/check-generated.sh`), runs `host.rs` against the trace, the
 changed trace and the eight variants, and verifies the tested claims of the manifest with a
 negative control. It needs rustc 1.97.1 (`RUSTUP_TOOLCHAIN=1.97.1`, the version CI pins) and naga
