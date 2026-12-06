@@ -33,25 +33,26 @@ this README's:
   hypothesis it serves" also counts the modules a hypothesis uses is ambiguous. Section 11
   settles an ambiguity: "Where the counting is ambiguous, the reading that gives the larger count
   is used." So a hypothesis counts every module of the experiment that its modules import,
-  directly or through another module (the import closure; counting only the modules it uses a
-  name from would give the same or fewer lines):
-  - H1 (`Admits.lean` 215, root 5): 220 lines against its cap of 250; `Admits.lean` imports no
-    other module of the experiment;
-  - H2 (`Exposure.lean` 174) imports `Admits.lean` (215): 394 lines with the root module,
-    against 300;
-  - H3 (`Comm.lean` 55) imports `Exposure.lean` and through it `Admits.lean`: 449 lines against
-    120;
-  - H4 (`Controls.lean` 192, `Search.lean` 63) imports `Comm.lean`, `Exposure.lean` and
-    `Admits.lean`: 704 lines against 200;
-  - H5 (`Application.lean` 96, `Main.lean` 72) imports, through `Main.lean`'s import of the root
-    module and through `Application.lean`'s of `Controls.lean`, every module except
-    `Search.lean`: 809 lines against 250. Counting only the modules it uses a name from
-    (`Controls.lean` for `fnExposedInlined`, `e1`, `e2`, `e6`, `f8`; `Exposure.lean` for
-    `exposed`, `fnExposed`, `chainLen`; `Admits.lean` for `chainOp`) gives at least 754.
+  directly or through another module, and that includes the imports of the root module: the
+  root module counts toward every hypothesis (above), and `WgslReassociation.lean` imports
+  `Admits.lean`, `Exposure.lean`, `Comm.lean`, `Controls.lean` and `Application.lean`. Counted
+  so:
+  - H1, H2 and H3: the root module and every module it imports, 5 + 215 + 174 + 55 + 192 + 96
+    = 737 lines, against caps of 250, 300 and 120;
+  - H4: those and `Search.lean`, 737 + 63 = 800 lines, against 200;
+  - H5: those and `Main.lean`, 737 + 72 = 809 lines, against 250.
 
-  **H2, H3 and H5 are therefore recorded `unknown`**, as is H4 (below), as written and not weakened; what was shown
-  for them is reported in "Shown after the caps were passed", not as claims. The caps are not
-  raised and the counts are not redone.
+  **Every hypothesis, H1 included, is therefore recorded `unknown`**, as written and not
+  weakened; what was shown for them is reported in "Shown after the caps were passed", not as
+  claims. The caps are not raised and the counts are not redone.
+
+  Smaller readings, for information only and not used for any claim: counting each hypothesis
+  by the modules its own modules import, with the root module for its own 5 lines only, gives H1
+  220 (within 250), H2 394, H3 449, H4 704 and H5 809 (each past its cap); counting each by its
+  own modules only gives the rows of the log below. Two reviews of this pull request read the
+  root module differently (by its own lines only, or with the modules it imports); since the
+  reading is ambiguous, the larger count is used. If the maintainers later settle the reading,
+  the record can be revised accordingly.
 
 Running log (each row appended after that hypothesis had been written and compiled, not while it
 was being written; counts by `wc -l`):
@@ -66,8 +67,8 @@ was being written; counts by `wc -l`):
 **H4 passed its cap.** `Controls.lean` was written as one file and counted only after it
 compiled, not while it was written, so the cap of 200 was crossed without stopping: 256 lines
 (`Controls.lean` 192, the search tool `Search.lean` 63, the root module 1); 260 at this
-revision, the root module having grown to 5 lines when H5 was added; 704 counting the modules
-it imports (above). By the stopping rule,
+revision, the root module having grown to 5 lines when H5 was added; 800 counting the modules
+imported, the root module's included (above). By the stopping rule,
 **H4 is recorded `unknown`**, as written, and not weakened; what is proven of it is reported
 below (the theorems `c1`–`c8` exist and are checked by the kernel). The cap is not raised. No
 other hypothesis depends on whether H4 holds: H5 uses definitions of H4's module
@@ -87,17 +88,21 @@ cap. No Lean process exceeded 4 GiB: every one ran under `ulimit -v` of 4 GiB an
 
 | Hypothesis | Outcome |
 |---|---|
-| H1 the tree is admitted | proven: `admits_of_evalF32`, `fnAdmits_of_evalF32` |
-| H2 unexposed means one value | **unknown** by the stopping rule (cap of 300 lines passed: 394, counting the modules it uses) |
-| H3 `rne` is commutative | **unknown** by the stopping rule (cap of 120 lines passed: 449, counting the modules it uses) |
-| H4 controls | **unknown** by the stopping rule (cap of 200 lines passed: 256 when found, 260 at this revision by its own modules; 704 counting the modules it imports). The theorems `c1`–`c8` are proven, kernel-decided (`decide +kernel`, `rfl`) |
-| H5 application | **unknown** by the stopping rule (cap of 250 lines passed: 809, counting the modules it imports) |
+| H1 the tree is admitted | **unknown** by the stopping rule (cap of 250 lines passed: 737, counting the modules imported, the root module's included) |
+| H2 unexposed means one value | **unknown** by the stopping rule (cap of 300 lines passed: 737, counting the modules imported) |
+| H3 `rne` is commutative | **unknown** by the stopping rule (cap of 120 lines passed: 737, counting the modules imported) |
+| H4 controls | **unknown** by the stopping rule (cap of 200 lines passed: 256 when found and 260 at this revision by its own modules; 800 counting the modules imported) |
+| H5 application | **unknown** by the stopping rule (cap of 250 lines passed: 809, counting the modules imported) |
+
+No hypothesis holds under the pre-registration.
 
 ## Shown after the caps were passed (not counted as claims)
 
-These were written and checked after the caps of H2, H3, H4 and H5 had been passed. They are
+These were written and checked after the caps had been passed (by the count above). They are
 reported because they exist and are checked on every run, not as outcomes of the hypotheses.
 
+- **For H1**: `admits_of_evalF32` and `fnAdmits_of_evalF32` are proven: for every binary32
+  interface, the value of the tree (of the function) is admitted by `Admits` (`FnAdmits`).
 - **For H2**: `admits_iff_evalF32` and `fnAdmits_iff_evalF32` are proven, under the premise
   `Comm ops`, in the direction "not exposed ⇒ one value"; the converse is not a theorem (C7).
 - **For H3**: `rne_comm` is proven on all bit patterns, and with it `rne_admits_iff` and
@@ -107,7 +112,7 @@ reported because they exist and are checked on every run, not as outcomes of the
   oracle's controls behave as expected (`records/exposure.json`, compared by `check.sh` on every
   run; below).
 
-Any statement that relies on H2, H3, H4 or H5 holds only as "assuming Hn (unknown under the
+Any statement that relies on H1, H2, H3, H4 or H5 holds only as "assuming Hn (unknown under the
 pre-registration)". For example: assuming H2 and H3, an unexposed function has one admitted value
 under `rne`; assuming H5, the exposed functions are those of the table below.
 
@@ -191,13 +196,17 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
 - **Lines were not counted while writing.** The lines of each hypothesis were not recorded as
   they were written, so the cap of H4 was found exceeded only after it had been passed.
 - **H4 passed its cap** (above); H4 is recorded unknown.
-- **H2, H3 and H5 were first reported under the narrow reading.** The first version of this
-  README counted each hypothesis by its own modules only, and reported H2 and H3 proven and H5
-  tested, with the reading left to the maintainers. Review pointed out that section 11 settles an
-  ambiguous count by the larger reading; with it H2, H3 and H5 pass their caps (394, 449 and
-  809 lines) and are recorded unknown. A first count of H5 under that reading, 365, added only
-  `Controls.lean` and missed the other modules H5 imports and uses; a further review pointed it
-  out, and the count of H4 under the same reading (704) was added then.
+- **The count was corrected three times in review.** The first version of this README counted
+  each hypothesis by its own modules only, reported H1–H3 proven and H5 tested, and left the
+  reading to the maintainers. Review pointed out that section 11 settles an ambiguous count by
+  the larger reading; with the modules each hypothesis imports, H2 (394), H3 (449) and H5 passed
+  their caps and were recorded unknown, H1 (220) still within its cap. The first count of H5
+  under that reading, 365, added only `Controls.lean`; a further review corrected it to 809, and
+  added H4 under the same reading (704). Two reviews then read the root module differently (by
+  its own 5 lines, or with the modules it imports); since that reading is ambiguous too, the
+  larger count is used: with the root module's imports, every hypothesis passes its cap (737,
+  737, 737, 800, 809), and H1 is recorded unknown as well. The maintainers can settle the reading
+  later, and the record can be revised then.
 - **Placement proposal.** Section 8 proposed the unit `wgsl-reassociation/package` for
   `evidentc-core`. The package requires, by Lake path, the four experiments examined by H5, and
   a shared core may not depend on another experiment beside its own package. A unit of the
@@ -241,6 +250,14 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
   `0.1` for C1 only).
 - `lake update` was run once to add the path dependencies to `lake-manifest.json`; every package
   is a local path, nothing was fetched.
+
+## Lessons
+
+- Count the lines of each hypothesis as it is written (see "Lines were not counted while
+  writing").
+- A root module that imports the modules of the hypotheses makes every hypothesis count every
+  module once the root module counts toward each of them. A pre-registration should state how
+  the root module is counted (its own lines only, or with its imports).
 
 ## Not checked
 
