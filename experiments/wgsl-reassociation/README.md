@@ -32,16 +32,24 @@ this README's:
 - **Which modules a hypothesis counts: the larger count.** Whether "a module counts toward the
   hypothesis it serves" also counts the modules a hypothesis uses is ambiguous. Section 11
   settles an ambiguity: "Where the counting is ambiguous, the reading that gives the larger count
-  is used." So a hypothesis counts every module it uses anything from:
-  - H2 (`Exposure.lean` 174) uses `Admits.lean` (215): 394 lines with the root module, against
-    its cap of 300;
-  - H3 (`Comm.lean` 55) uses `Exposure.lean` and `Admits.lean`: 449 lines against 120;
-  - H5 (`Application.lean`, `Main.lean`) uses `Controls.lean` (`fnExposedInlined`, `e1`, `e2`,
-    `e6`, `f8`): 365 lines against 250;
-  - H1 (`Admits.lean`, 220 with the root module) uses no other module of the experiment and
-    stays within its cap of 250.
+  is used." So a hypothesis counts every module of the experiment that its modules import,
+  directly or through another module (the import closure; counting only the modules it uses a
+  name from would give the same or fewer lines):
+  - H1 (`Admits.lean` 215, root 5): 220 lines against its cap of 250; `Admits.lean` imports no
+    other module of the experiment;
+  - H2 (`Exposure.lean` 174) imports `Admits.lean` (215): 394 lines with the root module,
+    against 300;
+  - H3 (`Comm.lean` 55) imports `Exposure.lean` and through it `Admits.lean`: 449 lines against
+    120;
+  - H4 (`Controls.lean` 192, `Search.lean` 63) imports `Comm.lean`, `Exposure.lean` and
+    `Admits.lean`: 704 lines against 200;
+  - H5 (`Application.lean` 96, `Main.lean` 72) imports, through `Main.lean`'s import of the root
+    module and through `Application.lean`'s of `Controls.lean`, every module except
+    `Search.lean`: 809 lines against 250. Counting only the modules it uses a name from
+    (`Controls.lean` for `fnExposedInlined`, `e1`, `e2`, `e6`, `f8`; `Exposure.lean` for
+    `exposed`, `fnExposed`, `chainLen`; `Admits.lean` for `chainOp`) gives at least 754.
 
-  **H2, H3 and H5 are therefore recorded `unknown`**, as written and not weakened; what was shown
+  **H2, H3 and H5 are therefore recorded `unknown`**, as is H4 (below), as written and not weakened; what was shown
   for them is reported in "Shown after the caps were passed", not as claims. The caps are not
   raised and the counts are not redone.
 
@@ -58,7 +66,8 @@ was being written; counts by `wc -l`):
 **H4 passed its cap.** `Controls.lean` was written as one file and counted only after it
 compiled, not while it was written, so the cap of 200 was crossed without stopping: 256 lines
 (`Controls.lean` 192, the search tool `Search.lean` 63, the root module 1); 260 at this
-revision, the root module having grown to 5 lines when H5 was added. By the stopping rule,
+revision, the root module having grown to 5 lines when H5 was added; 704 counting the modules
+it imports (above). By the stopping rule,
 **H4 is recorded `unknown`**, as written, and not weakened; what is proven of it is reported
 below (the theorems `c1`–`c8` exist and are checked by the kernel). The cap is not raised. No
 other hypothesis depends on whether H4 holds: H5 uses definitions of H4's module
@@ -81,8 +90,8 @@ cap. No Lean process exceeded 4 GiB: every one ran under `ulimit -v` of 4 GiB an
 | H1 the tree is admitted | proven: `admits_of_evalF32`, `fnAdmits_of_evalF32` |
 | H2 unexposed means one value | **unknown** by the stopping rule (cap of 300 lines passed: 394, counting the modules it uses) |
 | H3 `rne` is commutative | **unknown** by the stopping rule (cap of 120 lines passed: 449, counting the modules it uses) |
-| H4 controls | **unknown** by the stopping rule (cap of 200 lines passed: 256 when found, 260 at this revision). The theorems `c1`–`c8` are proven, kernel-decided (`decide +kernel`, `rfl`) |
-| H5 application | **unknown** by the stopping rule (cap of 250 lines passed: 365, counting the modules it uses) |
+| H4 controls | **unknown** by the stopping rule (cap of 200 lines passed: 256 when found, 260 at this revision by its own modules; 704 counting the modules it imports). The theorems `c1`–`c8` are proven, kernel-decided (`decide +kernel`, `rfl`) |
+| H5 application | **unknown** by the stopping rule (cap of 250 lines passed: 809, counting the modules it imports) |
 
 ## Shown after the caps were passed (not counted as claims)
 
@@ -186,7 +195,9 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
   README counted each hypothesis by its own modules only, and reported H2 and H3 proven and H5
   tested, with the reading left to the maintainers. Review pointed out that section 11 settles an
   ambiguous count by the larger reading; with it H2, H3 and H5 pass their caps (394, 449 and
-  365 lines) and are recorded unknown.
+  809 lines) and are recorded unknown. A first count of H5 under that reading, 365, added only
+  `Controls.lean` and missed the other modules H5 imports and uses; a further review pointed it
+  out, and the count of H4 under the same reading (704) was added then.
 - **Placement proposal.** Section 8 proposed the unit `wgsl-reassociation/package` for
   `evidentc-core`. The package requires, by Lake path, the four experiments examined by H5, and
   a shared core may not depend on another experiment beside its own package. A unit of the
