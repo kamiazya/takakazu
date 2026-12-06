@@ -127,9 +127,10 @@ built-in function of the target. The built-ins differ from each other and from t
 NaN, on two zeros of different signs and, for WGSL's `clamp`, when `lo > hi` (see
 `FExpr.min`); printing the comparison keeps the result the model's, within the scope that the
 target semantics state for `<` (`Evidentc/Target/Rust.lean`, `Evidentc/Target/Wgsl.lean`).
-`FExpr.maxNum` and `FExpr.minNum`, IEEE 754-2008 maxNum and minNum (the other operand when one
-is a NaN, as Rust documents `f32::max` and `f32::min`), are three `selectLt` each, with a test
-for a NaN by two comparisons (`FExpr.maxNum_eval`, `FExpr.minNum_eval`).
+`FExpr.maxNum` and `FExpr.minNum` (the larger and the smaller operand, or the other operand when
+one is a NaN, quiet or signalling, as Rust documents `f32::max` and `f32::min`; not IEEE 754-2008
+maxNum and minNum, which give a NaN on a signalling NaN, see `FExpr.maxNum`) are three `selectLt`
+each, with a test for a NaN by two comparisons (`FExpr.maxNum_eval`, `FExpr.minNum_eval`).
 
 ## Powers
 
@@ -1359,15 +1360,21 @@ Rust's `f32::clamp` panics when `lo > hi` or when a bound is a NaN, and computes
 operand that is not a variable or a literal is better bound by a declaration first. -/
 def FExpr.clamp (x lo hi : FExpr) : FExpr := .selectLt hi x hi (FExpr.max x lo)
 
-/-- `maxNum a b`: IEEE 754-2008 maxNum, the larger operand, or the other operand when one is a
-NaN, as Rust documents `f32::max`. Not an operation of its own: three `selectLt`, `b` if `a < b`,
-otherwise `a` if `a < 1.0` or `0.0 < a`, otherwise `b` (`FExpr.maxNum_evalWith`). The last two
+/-- `maxNum a b`: the larger operand, or the other operand when one is a NaN, quiet or signalling.
+That is how the documentation of Rust 1.97.1 describes `f32::max`: "If exactly one of the
+arguments is NaN (quiet or signaling), then the other argument is returned"; it says that the
+handling of NaNs follows IEEE 754-2019 `maximumNumber`, that the handling of signed zeros follows
+IEEE 754-2008 `maxNum`, and that on inputs that compare equal, such as `+0.0` and `-0.0`, "either
+input may be returned non-deterministically". It is not IEEE 754-2008 maxNum, which gives a NaN
+when an operand is a signalling NaN, where this gives the other operand; nor IEEE 754-2019
+maximumNumber, which orders `-0` below `+0` and gives a quiet NaN when both operands are NaNs.
+Not an operation of its own: three `selectLt`, `b` if `a < b`, otherwise `a` if `a < 1.0` or `0.0 < a`, otherwise `b` (`FExpr.maxNum_evalWith`). The last two
 comparisons are both false exactly when `a` is a NaN (`Binary32.lt_one_or_zero_lt`), since `<`
 has no other way to tell a NaN apart. In `Binary32.rne` (`FExpr.maxNum_eval`) it is `b` when `a`
 is a NaN (so a NaN when both are), `a` when only `b` is a NaN, and otherwise `b` if `a < b` and
 `a` if not; on two zeros it is `a`, whatever the signs (`FExpr.maxNum_eval_zero`:
 `maxNum (+0) (-0)` is `+0`, `maxNum (-0) (+0)` is `-0`). Rust's documentation of `f32::max`
-leaves the sign of a zero result unspecified, so nothing here says which zero Rust returns. A
+lets it return either zero there, so nothing here says which zero Rust returns. A
 NaN result is `b`'s bits, unchanged. Both lowerings print the comparisons and the choices, never
 a built-in `max`, and the tree evaluates `a` five times and `b` three times, so an operand that
 is not a variable or a literal is better bound by a declaration first. The comparison `a < 1.0`
@@ -1376,12 +1383,15 @@ variable. -/
 def FExpr.maxNum (a b : FExpr) : FExpr :=
   .selectLt a b b (.selectLt a (.lit 1 0) a (.selectLt (.lit 0 0) a a b))
 
-/-- `minNum a b`: IEEE 754-2008 minNum, the smaller operand, or the other operand when one is a
-NaN, as Rust documents `f32::min`. Three `selectLt`, `b` if `b < a`, otherwise `a` if `a < 1.0`
-or `0.0 < a`, otherwise `b` (`FExpr.minNum_evalWith`), with the test for a NaN `a` of
+/-- `minNum a b`: the smaller operand, or the other operand when one is a NaN, quiet or
+signalling, as the documentation of Rust 1.97.1 describes `f32::min` (the same wording as for
+`f32::max`, with IEEE 754-2019 `minimumNumber` and IEEE 754-2008 `minNum`); for the same reasons
+as `FExpr.maxNum`, it is neither IEEE 754-2008 minNum nor IEEE 754-2019 minimumNumber. Three
+`selectLt`, `b` if `b < a`, otherwise `a` if `a < 1.0` or `0.0 < a`, otherwise `b` (`FExpr.minNum_evalWith`), with the test for a NaN `a` of
 `FExpr.maxNum`. In `Binary32.rne` (`FExpr.minNum_eval`) it is `b` when `a` is a NaN, `a` when
 only `b` is a NaN, and otherwise `b` if `b < a` and `a` if not; on two zeros it is `a`, whatever
-the signs (`FExpr.minNum_eval_zero`), and Rust leaves the sign unspecified. As for
+the signs (`FExpr.minNum_eval_zero`), where Rust's documentation lets `f32::min` return either
+zero. As for
 `FExpr.maxNum`, `a` is evaluated five times and `b` three times, and `FExpr.checked` admits it
 only when `a` reads a variable. -/
 def FExpr.minNum (a b : FExpr) : FExpr :=

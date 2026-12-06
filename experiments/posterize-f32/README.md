@@ -118,19 +118,36 @@ Nothing here runs the WGSL on a GPU.
 
 ## maxNum and minNum
 
-The third part adds `maxNum` and `minNum` (IEEE 754-2008; the other operand when one is a NaN, as
-Rust documents `f32::max` and `f32::min`) to the shared `f32` IR as definitions on `selectLt`, with
-no new operation. It has no pre-registration: it was written after the definitions and the
+The third part adds `maxNum` and `minNum` (the larger and the smaller operand, or the other operand
+when one is a NaN, quiet or signalling, as Rust documents `f32::max` and `f32::min`) to the shared
+`f32` IR as definitions on `selectLt`, with no new operation. The documentation of Rust 1.97.1,
+read from the doc strings in the local toolchain's libcore metadata (`libcore-*.rmeta`; the
+toolchain has no library source), says: "If exactly one of the arguments is NaN (quiet or
+signaling), then the other argument is returned", and for inputs that compare equal, such as `+0.0`
+and `-0.0`, "either input may be returned non-deterministically"; it names IEEE 754-2019
+`maximumNumber` (`minimumNumber`) for the handling of NaNs and IEEE 754-2008 `maxNum` (`minNum`)
+for that of signed zeros. These definitions are therefore not IEEE 754-2008 maxNum and minNum,
+which give a NaN when an operand is a signalling NaN; nor IEEE 754-2019 maximumNumber and
+minimumNumber, which order `-0` below `+0`. It has no pre-registration: it was written after the definitions and the
 proofs. It does not change the posterization kernel, the floor and fract programs, their outputs
 or their claims.
 
-The kernel above works around the missing operation: it writes `max(x, 0)` and `min(m, 1)` with
-`Evidentc.Ir.FExpr.max` and `Evidentc.Ir.FExpr.min`, which keep their first operand on a NaN, and
-its docstring (`PosterizeF32/Kernel.lean`, lines 23 to 26) notes that Rust's `f32::max` and
-`f32::min` would return `0` for a NaN. With a literal operand the order of the operands decides
-what a NaN gives; with two variables no order gives `maxNum`, since `max(NaN, y)` must be `y` and
-`max(x, NaN)` must be `x`. `PosterizeF32.MaxNum` has that case: `max_num(a, b)` and
-`min_num(a, b)` of two parameters.
+Before this part, the one workaround for the missing operation is in `exp-total`
+(`experiments/exp-total/ExpTotal/Program.lean`, lines 103 to 106): it orders comparisons against a
+constant, written with raw `selectLt`, so that the constant comes out on a NaN. There `qExpr`
+(`x` if `x < p`, otherwise `p`) equals `minNum(x, p)`, and `tcExpr` (if `e_t < 254`, then `e_t`
+if `1 < e_t`, otherwise `1`; otherwise `254`) equals `maxNum(minNum(e_t, 254), 1)`. These
+equalities were checked by reasoning on the definitions in `Binary32.rne` (the constants are not
+NaNs or zeros, a NaN compares false, and equal values that are not zeros have the same bits), not
+proven in Lean. The kernel above is not a workaround: it writes `max(x, 0)` and `min(m, 1)` with
+`Evidentc.Ir.FExpr.max` and `Evidentc.Ir.FExpr.min`, which keep their first operand on a NaN, so
+that a NaN stays a NaN on purpose (`PosterizeF32/Kernel.lean`, lines 23 to 27 and 41), where Rust's
+`f32::max` and `f32::min` would return `0`; it does not use `maxNum`.
+
+With a literal operand the order of the operands decides what a NaN gives; with two variables no
+order gives `maxNum`, since `max(NaN, y)` must be `y` and `max(x, NaN)` must be `x`. No experiment
+before this one needs `maxNum` or `minNum` of two variables; that use is this part's own:
+`PosterizeF32.MaxNum` has `max_num(a, b)` and `min_num(a, b)` of two parameters.
 
 - `Evidentc.Ir.FExpr.maxNum a b` is `b` if `a < b`, otherwise `a` if `a < 1.0` or `0.0 < a`,
   otherwise `b`; `minNum` compares `b < a` first. The last two comparisons are both false exactly
@@ -151,7 +168,9 @@ what a NaN gives; with two variables no order gives `maxNum`, since `max(NaN, y)
 - Controls: `max(a, b)` and `min(a, b)` of the IR in place of `maxNum` and `minNum` differ on 64
   pairs each, all with a NaN operand; `max(b, a)` on 83, 81 with a NaN operand.
 
-Assumed, not proven: Rust's description of `f32::max` and `f32::min` (`rust_max_is_maxnum`), and
+Assumed, not proven: Rust's description of `f32::max` and `f32::min`, read from the local Rust
+1.97.1 toolchain as quoted above (`rust_max_is_maxnum`; the name is kept, though the definitions
+are not IEEE 754-2008 maxNum and minNum), and
 what WGSL allows (`wgsl_maxnum_semantics_scope`): under the Finite Math Assumption a NaN operand
 may be an indeterminate value, so the NaN cases are not guaranteed on a WGSL implementation.
 Nothing here runs the WGSL.

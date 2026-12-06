@@ -6,14 +6,18 @@ import Evidentc.Ir.WgslLower
 
 Two `f32` programs of the evidentc library's IR (`Evidentc.Ir.F32Program`) with two parameters
 `a` and `b`: `maxNumProgram`, whose result is `maxNum(a, b)` (`Evidentc.Ir.FExpr.maxNum`), and
-`minNumProgram`, whose result is `minNum(a, b)` (`Evidentc.Ir.FExpr.minNum`): IEEE 754-2008
-maxNum and minNum, which give the other operand when one is a NaN, as Rust documents `f32::max`
-and `f32::min`. Neither is an operation of the IR: each is three comparisons and choices
-(`selectLt`), two of which test whether `a` is a NaN.
+`minNumProgram`, whose result is `minNum(a, b)` (`Evidentc.Ir.FExpr.minNum`): the larger and
+the smaller operand, or the other operand when one is a NaN, quiet or signalling, as the
+documentation of Rust 1.97.1 describes `f32::max` and `f32::min` ("If exactly one of the
+arguments is NaN (quiet or signaling), then the other argument is returned"). They are not
+IEEE 754-2008 maxNum and minNum, which give a NaN on a signalling NaN (see
+`Evidentc.Ir.FExpr.maxNum`). Neither is an operation of the IR: each is three comparisons and
+choices (`selectLt`), two of which test whether `a` is a NaN.
 
 `PosterizeF32.program` writes its clamp with `Evidentc.Ir.FExpr.max` and `Evidentc.Ir.FExpr.min`,
-which keep the first operand on a NaN (`Kernel.lean`); with a literal second operand the order of
-the operands decides what a NaN gives, and Rust's `x.max(0.0)` would give `0`. With two
+which keep the first operand on a NaN (`Kernel.lean`), so that a NaN `x` stays a NaN on purpose,
+where Rust's `x.max(0.0)` would give `0`; it does not use maxNum. With a literal operand the
+order of the operands decides what a NaN gives. With two
 variables no order of the operands of `max` gives Rust's result, since `max(NaN, y)` must be
 `y` and `max(x, NaN)` must be `x`. These programs are that case.
 
