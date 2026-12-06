@@ -17,6 +17,9 @@ import TypedFailureRequest
 #print axioms TypedFailureRequest.compile_paired
 #print axioms TypedFailureRequest.compile_failureNotAllowed
 #print axioms TypedFailureRequest.compile_unmet
+#print axioms TypedFailureRequest.covers_iff
+#print axioms TypedFailureRequest.compile_covers
+#print axioms TypedFailureRequest.compile_spaceNotCovered
 #print axioms TypedFailureRequest.compile_noDiv_text
 #print axioms TypedFailureRequest.div_compiles
 #print axioms TypedFailureRequest.divDiv_compiles
@@ -27,6 +30,7 @@ import TypedFailureRequest
 #print axioms TypedFailureRequest.plusPlus_text_eq
 #print axioms TypedFailureRequest.Negative.divEmpty_refused
 #print axioms TypedFailureRequest.Negative.divKind_refused
+#print axioms TypedFailureRequest.Negative.divWide_refused
 #print axioms TypedFailureRequest.Negative.unguarded_refused
 #print axioms TypedFailureRequest.Negative.unguarded_toProgram
 #print axioms TypedFailureRequest.Negative.unguardedProgram_refused

@@ -28,6 +28,7 @@ part, by the runner.
 ```
 Request   = model (ModelFrontend.Model) + target (EndToEndRequest.Target) + name + guarantee (ConformanceHarness.Contract)
             + allowed (Evidentc.Outcomes.Requirement (List (BitVec 32)))
+            + lengths (List Nat, the lengths of the lists of allowed.space, with two proofs)
 compile   = Artifact (status and value programs, their ASTs and texts)  or  Unsupported reason
 ```
 
@@ -39,6 +40,9 @@ compile   = Artifact (status and value programs, their ASTs and texts)  or  Unsu
   (`Unsupported.failureNotAllowed name kind witness`; `compile_failureNotAllowed`);
 - an obligation of `Outcomes.unmet allowed decl` is unmet (`Unsupported.unmet`;
   `compile_unmet`);
+- the declaration does not cover the requested space: a length in `lengths` is not the number
+  of the model's parameters (`Unsupported.spaceNotCovered length parameters`;
+  `compile_spaceNotCovered`);
 - the frontend refuses the model (`frontend`), or the model has a division and a `let`
   (`fragment`);
 - the status or the value program does not meet the target pass's precondition
@@ -49,6 +53,15 @@ divisor is the outcome. `Model.decl` has the argument lists of the length of the
 its space, one failure `zeroDivisor` when the model has a division or a remainder, and the
 denotation as its success value. Its witnesses are searched for among a fixed list of inputs
 (`candidates`).
+
+`allowed.space` is a predicate on every argument list, so `Decl.Covers` (every list of the
+requested space is in the declared one) cannot be decided from it. The request therefore also
+states the lengths of the lists of its space, `lengths`, with two proof obligations:
+`space_lengths`, every list of `allowed.space` has a length in `lengths`, and `lengths_space`,
+every length in `lengths` is that of a list of `allowed.space`. A space that depends on the
+values of the arguments stays expressible, with these proofs. From them, `Decl.Covers` holds
+exactly when every length in `lengths` is the number of parameters (`covers_iff`), and that is
+what `compile` checks (`firstUncovered`).
 
 The two programs come from `gen`. In the value program each divisor `d` is
 `select(d == 0, 1, d)` (`nz`), the form that `Expr.nonZero` admits, and on a failure the value
@@ -101,6 +114,16 @@ only `propext`, `Classical.choice` and `Quot.sound`.
 - **H5, no change without failures:** `compile_noDiv_text`, for every model with no division.
   The xoshiro128++ output of `model-frontend-models` has the value text of
   `EndToEndRequest.plusPlusRust` and `plusPlusWgsl` (`plusPlus_text_eq`).
+- **H6, the domain is not narrowed (addendum):** `compile_covers`: the declaration of what
+  `compile` returns covers the requested space (`Decl.Covers`), so every input of that space has
+  the length of the parameters, and `compile_admits` holds on it. `covers_iff`: the check of the
+  lengths decides `Decl.Covers`. `compile_spaceNotCovered`: a length that differs is refused with
+  `spaceNotCovered`, and then `Decl.Covers` does not hold, so the refusal is not conservative.
+  `a / b` under a requirement whose space is the argument lists of length 2 or 3 is refused with
+  `spaceNotCovered 3 2`, and its space is not covered, at `[0, 0, 0]`
+  (`Negative.divWide_refused`). `compile_ok_inv` gained the check as a conclusion; no other
+  statement changed. For this request, the criterion of #360 that a compilation does not
+  silently narrow the domain is established, for the target ASTs that the theorems are about.
 
 Tested (`check.sh`, recorded and verified against the manifest by `scripts/tested-claims.py`,
 with a teeth control). **H4:**
@@ -117,6 +140,11 @@ with a teeth control). **H4:**
 - The counts are in the claims `rust_execution`, `wgsl_ast_runs`, `rust_mutants` and
   `wgsl_mutants` of `lake exe report manifest`.
 
+**H7 (addendum):** with the space check, the requests of `a / b`, `(a / b) / c` and the
+xoshiro128++ output still compile (`div_compiles`, `divDiv_compiles`, `plusPlus_text_eq`, with
+their statements), and the counts and verdicts of the four tested claims are the ones they had
+before it (one run of `check.sh`).
+
 Assumed: that the Rust and WGSL AST semantics and printers agree with rustc and WGSL
 (`rust_semantics_faithful`, `wgsl_semantics_faithful`, as in the experiments that use the shared
 lowering).
@@ -131,6 +159,7 @@ Refuted: none of the predictions of the pre-registration.
 | --- | --- | --- | --- |
 | `a / b`, no failure allowed | `failureNotAllowed` | as predicted | `Negative.divEmpty_refused` |
 | `a / b`, `zeroDivisor` allowed as `realization` | `failureNotAllowed` | as predicted | `Negative.divKind_refused` |
+| `a / b`, space of the lists of length 2 or 3 (addendum) | `spaceNotCovered 3 2`, not covered | as predicted | `Negative.divWide_refused` |
 | the unguarded program `a / b` | refused, `divisorNotNonZero` | as predicted, by `EndToEndRequest.compile` and `compileProgram`, both targets | `Negative.unguarded_refused`, `Negative.unguardedProgram_refused` |
 | `select(b == 0, 1, b)` with a status that is always `0` | not admitted; verdict `fail` | as predicted | `Negative.hide_not_admitted`; claims `rust_mutants`, `wgsl_mutants` |
 | `ok 0` for a zero divisor, as `BitVec.udiv` | not admitted; verdict `fail` | as predicted | `Negative.leanZero_not_admitted`; same claims |
@@ -157,10 +186,12 @@ admitted (`compile_admits`).
 
 ## Limits
 
-- `allowed.space` is not checked: `compile` does not read it, and `Decl.Covers` is not shown, so
-  a requirement with a wider space than the declaration's (argument lists of the length of the
-  parameters) is accepted. The criterion of #360 that the domain is not silently narrowed is
-  therefore not established by this request; the proven claims say nothing about that space.
+- The requested space is checked through `lengths`, which the request proves of
+  `allowed.space` (`space_lengths`, `lengths_space`). A caller that cannot prove the lengths of
+  its space cannot state the request. The declaration's space is the lists of the length of the
+  parameters, so a space with lists of another length is refused, not narrowed; a space that
+  depends on the values of the arguments is covered when its lengths are the number of
+  parameters.
 - `allowed` must list exactly the declared failures (`Decl.Allowed` is both ways, through
   `unmet`): a model with no division under a requirement that allows `zeroDivisor` is refused
   with `unmet`.

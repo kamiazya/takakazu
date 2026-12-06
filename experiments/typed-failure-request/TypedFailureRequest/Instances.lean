@@ -32,6 +32,14 @@ def checkedDivDiv (a b c : BitVec 32) : BitVec 32 := a / b / c
 
 model_frontend divDivModel from checkedDivDiv
 
+/-- The space of the argument lists of length `k` has the lengths `[k]`. -/
+theorem length_lengths (k : Nat) (x : List W) (h : (x.length == k) = true) : x.length ∈ [k] := by
+  simpa using h
+
+theorem lengths_length (k : Nat) (n : Nat) (h : n ∈ [k]) :
+    ∃ x : List W, (x.length == k) = true ∧ x.length = n :=
+  ⟨List.replicate k 0, by simp, by simpa using (List.mem_singleton.1 h).symm⟩
+
 /-- The requirement of `a / b`: two arguments, the failure `zeroDivisor`, success reachable. -/
 def divAllowed : Requirement (List W) :=
   ⟨fun x => x.length == 2, [(zeroDivisor, .mathematical)], true⟩
@@ -39,10 +47,12 @@ def divAllowed : Requirement (List W) :=
 def divDivAllowed : Requirement (List W) :=
   ⟨fun x => x.length == 3, [(zeroDivisor, .mathematical)], true⟩
 
-def divRequest (t : Target) : Request := ⟨divModel, t, "checked_div", .exactBits, divAllowed⟩
+def divRequest (t : Target) : Request :=
+  ⟨divModel, t, "checked_div", .exactBits, divAllowed, [2], length_lengths 2, lengths_length 2⟩
 
 def divDivRequest (t : Target) : Request :=
-  ⟨divDivModel, t, "checked_div_div", .exactBits, divDivAllowed⟩
+  ⟨divDivModel, t, "checked_div_div", .exactBits, divDivAllowed, [3], length_lengths 3,
+    lengths_length 3⟩
 
 theorem div_compiles :
     (∃ art, compile (divRequest rustTarget) = .ok art) ∧
@@ -111,7 +121,8 @@ theorem div_status_zero {t : Target} {art : Artifact t} (h : compile (divRequest
 def noFailure2 : Requirement (List W) := ⟨fun x => x.length == 2, [], true⟩
 
 def plusPlusRequest (t : Target) : Request :=
-  ⟨ModelFrontendModels.plusPlusModel, t, Xoshiro128Output.plusPlusFnName, .exactBits, noFailure2⟩
+  ⟨ModelFrontendModels.plusPlusModel, t, Xoshiro128Output.plusPlusFnName, .exactBits, noFailure2,
+    [2], length_lengths 2, lengths_length 2⟩
 
 /-- **No change without failures.** The value text of the xoshiro128++ output is the text that
 `end-to-end-request` compiles for it, for both targets. -/
