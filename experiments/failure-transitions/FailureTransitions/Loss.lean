@@ -261,47 +261,70 @@ theorem lost_pat_step {cfg : Cfg} {c : Comp} {op : Op} {id : Nat} {i : DerivedRe
         simp [Comp.run, hpp, DerivedReuse.final, hs, hlp, hl]
     · exact ⟨hs, hl⟩
 
-/-- H9 (heat part): after an instance is lost, for every later sequence that does not
-reinitialize or dispose of it, it stays lost with its slot, and every operation of the sequence
-that names it fails with `device_lost`. -/
+/-- An operation that fails leaves the component unchanged (`apply_error`), whatever the
+failure: a refused allocation (`refused_unchanged`), `not_lost`, or any other. -/
+theorem apply_fst_of_error {cfg : Cfg} {c : Comp} {op : Op} {f : Failure}
+    (h : (apply cfg c op).2 = .error f) : (apply cfg c op).1 = c := by
+  unfold apply at h ⊢
+  split <;> simp_all
+
+/-- H9 (heat part): after an instance is lost, for every later sequence in which every
+`reinitHeat` and `disposeHeat` of it fails (for example with an allocation refused,
+`refused_unchanged`), it stays lost with its slot, and every other operation of the sequence that
+names it fails with `device_lost`. -/
 theorem lost_heat_seq {cfg : Cfg} {id : Nat} {i : StatefulLifecycle.Inst} :
     ∀ (ops : List Op) (c : Comp), Inv cfg c → c.heat.slots id = .live i → c.lostH id = true →
-      (∀ op ∈ ops, (∀ a, op ≠ .reinitHeat id a) ∧ op ≠ .disposeHeat id) →
+      (∀ (k : Nat) (op : Op), ops[k]? = some op → ((∃ a, op = .reinitHeat id a) ∨ op = .disposeHeat id) →
+        ∃ f, (results cfg c ops)[k]? = some (.error f)) →
       (final cfg c ops).heat.slots id = .live i ∧ (final cfg c ops).lostH id = true ∧
-      ∀ (k : Nat) (op : Op), ops[k]? = some op → op.heatTarget = some id → (results cfg c ops)[k]? = some (.error .deviceLost)
+      ∀ (k : Nat) (op : Op), ops[k]? = some op → op.heatTarget = some id → (∀ a, op ≠ .reinitHeat id a) →
+        op ≠ .disposeHeat id → (results cfg c ops)[k]? = some (.error .deviceLost)
   | [], _, _, hs, hl, _ => ⟨hs, hl, fun _ _ hk => by simp at hk⟩
   | op :: ops, c, hc, hs, hl, hn => by
-    obtain ⟨hr, hd⟩ := hn op (by simp)
-    obtain ⟨hs', hl'⟩ := lost_heat_step hc hs hl hr hd
-    obtain ⟨h1, h2, h3⟩ := lost_heat_seq ops _ (apply_inv hc op) hs' hl'
-      (fun o ho => hn o (List.mem_cons_of_mem _ ho))
-    refine ⟨h1, h2, fun k op' hk ht => ?_⟩
+    have hstep : (apply cfg c op).1.heat.slots id = .live i ∧ (apply cfg c op).1.lostH id = true := by
+      by_cases hro : (∃ a, op = .reinitHeat id a) ∨ op = .disposeHeat id
+      · obtain ⟨f, hf⟩ := hn 0 op rfl hro
+        simp only [results, List.getElem?_cons_zero, Option.some.injEq] at hf
+        rw [apply_fst_of_error hf]; exact ⟨hs, hl⟩
+      · exact lost_heat_step hc hs hl (fun a he => hro (.inl ⟨a, he⟩)) (fun he => hro (.inr he))
+    obtain ⟨h1, h2, h3⟩ := lost_heat_seq ops _ (apply_inv hc op) hstep.1 hstep.2
+      (fun k o hk ho => by simpa [results] using hn (k + 1) o (by simpa using hk) ho)
+    refine ⟨h1, h2, fun k op' hk ht hr hd => ?_⟩
     cases k with
     | zero =>
       simp at hk; subst hk
       simp [results, apply, lost_heat_fails hs hl ht hr hd]
-    | succ k => simpa [results] using h3 k op' (by simpa using hk) ht
+    | succ k => simpa [results] using h3 k op' (by simpa using hk) ht hr hd
 
-/-- H9 (pattern part): after an instance is lost, for every later sequence that does not
-reinitialize or dispose of it, it stays lost with its slot, and every operation of the sequence
-that names it fails with `device_lost`; in particular none of its computations is published. -/
+/-- H9 (pattern part): after an instance is lost, for every later sequence in which every
+`reinitPattern` and `disposePattern` of it fails, it stays lost with its slot, and every other
+operation of the sequence that names it fails with `device_lost`; in particular none of its
+computations is published. -/
 theorem lost_pat_seq {cfg : Cfg} {id : Nat} {i : DerivedReuse.Inst} :
     ∀ (ops : List Op) (c : Comp), Inv cfg c → c.pat.slots id = .live i → c.lostP id = true →
-      (∀ op ∈ ops, (∀ a, op ≠ .reinitPattern id a) ∧ op ≠ .disposePattern id) →
+      (∀ (k : Nat) (op : Op), ops[k]? = some op →
+        ((∃ a, op = .reinitPattern id a) ∨ op = .disposePattern id) →
+        ∃ f, (results cfg c ops)[k]? = some (.error f)) →
       (final cfg c ops).pat.slots id = .live i ∧ (final cfg c ops).lostP id = true ∧
-      ∀ (k : Nat) (op : Op), ops[k]? = some op → op.patTarget = some id → (results cfg c ops)[k]? = some (.error .deviceLost)
+      ∀ (k : Nat) (op : Op), ops[k]? = some op → op.patTarget = some id →
+        (∀ a, op ≠ .reinitPattern id a) → op ≠ .disposePattern id →
+        (results cfg c ops)[k]? = some (.error .deviceLost)
   | [], _, _, hs, hl, _ => ⟨hs, hl, fun _ _ hk => by simp at hk⟩
   | op :: ops, c, hc, hs, hl, hn => by
-    obtain ⟨hr, hd⟩ := hn op (by simp)
-    obtain ⟨hs', hl'⟩ := lost_pat_step hc hs hl hr hd
-    obtain ⟨h1, h2, h3⟩ := lost_pat_seq ops _ (apply_inv hc op) hs' hl'
-      (fun o ho => hn o (List.mem_cons_of_mem _ ho))
-    refine ⟨h1, h2, fun k op' hk ht => ?_⟩
+    have hstep : (apply cfg c op).1.pat.slots id = .live i ∧ (apply cfg c op).1.lostP id = true := by
+      by_cases hro : (∃ a, op = .reinitPattern id a) ∨ op = .disposePattern id
+      · obtain ⟨f, hf⟩ := hn 0 op rfl hro
+        simp only [results, List.getElem?_cons_zero, Option.some.injEq] at hf
+        rw [apply_fst_of_error hf]; exact ⟨hs, hl⟩
+      · exact lost_pat_step hc hs hl (fun a he => hro (.inl ⟨a, he⟩)) (fun he => hro (.inr he))
+    obtain ⟨h1, h2, h3⟩ := lost_pat_seq ops _ (apply_inv hc op) hstep.1 hstep.2
+      (fun k o hk ho => by simpa [results] using hn (k + 1) o (by simpa using hk) ho)
+    refine ⟨h1, h2, fun k op' hk ht hr hd => ?_⟩
     cases k with
     | zero =>
       simp at hk; subst hk
       simp [results, apply, lost_pat_fails hs hl ht hr hd]
-    | succ k => simpa [results] using h3 k op' (by simpa using hk) ht
+    | succ k => simpa [results] using h3 k op' (by simpa using hk) ht hr hd
 
 /-- H9: after a successful `reinitPattern`, no cache entry of the instance stored before it is
 served by any later `queryValue` hit, after any later sequence: a hit serves an entry with other

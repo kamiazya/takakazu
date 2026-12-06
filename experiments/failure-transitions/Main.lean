@@ -571,6 +571,14 @@ example := @transition_inv
 example := @apply_inv
 example := @final_inv
 example := @prefix_inv
+example := @empty_fullInv
+example := @transition_fullInv
+example := @apply_fullInv
+example := @final_fullInv
+example := @prefix_fullInv
+example := @completed_only_good
+example := @complete_true_only
+example := @dr_completed_only
 example := @heat_reachable
 example := @pat_reachable
 example := @heat_inv
@@ -641,17 +649,17 @@ def coverageText : String :=
 
 def claims : List Claim := [
   ⟨"layer_invariant", .proven,
-    "FailureTransitions.prefix_inv, FailureTransitions.final_inv, FailureTransitions.apply_inv, FailureTransitions.transition_inv, FailureTransitions.empty_inv",
-    "for every heat-grid parameters, R and K, and every sequence of the 23 operations of section 3 of PREREGISTRATION.md (valid or not, in any order), the invariant Inv holds after every prefix from the empty component: the invariants of the two parts (StatefulLifecycle.Comp.Inv, DerivedReuse.Comp.Inv), no pending step of stateful-lifecycle in the heat part, heat jobs of 1 to K steps on live instances with tickets below the ticket counter, the committed cells of a job that may be committed below 2^(32 - s), and the initial cells of an instance of version at least 1 below 2^(32 - s)"⟩,
+    "FailureTransitions.prefix_inv, FailureTransitions.final_inv, FailureTransitions.apply_inv, FailureTransitions.transition_inv, FailureTransitions.empty_inv, FailureTransitions.prefix_fullInv, FailureTransitions.final_fullInv, FailureTransitions.apply_fullInv, FailureTransitions.transition_fullInv, FailureTransitions.empty_fullInv",
+    "for every heat-grid parameters, R and K, and every sequence of the 23 operations of section 3 of PREREGISTRATION.md (valid or not, in any order), the invariant FullInv holds after every prefix from the empty component: Inv (the invariants of the two parts StatefulLifecycle.Comp.Inv and DerivedReuse.Comp.Inv, no pending step of stateful-lifecycle in the heat part, heat jobs of at least 1 step with tickets below the ticket counter, the committed cells of a job that may be committed below 2^(32 - s), and the initial cells of an instance of version at least 1 below 2^(32 - s)), and in addition heat jobs of at most K steps, heat jobs only on live heat instances, and lost flags of each part only on live instances of that part"⟩,
   ⟨"composition", .proven,
     "FailureTransitions.heat_reachable, FailureTransitions.pat_reachable, FailureTransitions.heat_inv, FailureTransitions.pat_inv, FailureTransitions.observed_state_sound, FailureTransitions.observed_value_sound (through StatefulLifecycle.final_inv, StatefulLifecycle.query_sound, DerivedReuse.final_inv, DerivedReuse.query_value)",
     "for every sequence from the empty component, the heat part is StatefulLifecycle.final of the empty component under the operations hopsOf of the sequence, and the pattern part is DerivedReuse.final under popsOf; so the invariants of both experiments hold for the parts by their own proofs, every heat state observed is HeatGrid.steps P v of the initial cells of its instance, and every pattern value observed is DerivedReuse.ref of the current state of its instance. Not proven: a refinement between the jobs of this layer and the single pending step of stateful-lifecycle, and a cache of values derived from the heat part"⟩,
   ⟨"no_advance_outside_declared", .proven,
     "FailureTransitions.heat_step, FailureTransitions.advance_only, FailureTransitions.incomplete_no_advance, FailureTransitions.commitSteps_spec, FailureTransitions.commit_prefix, FailureTransitions.commit_failed, FailureTransitions.declScan_spec, FailureTransitions.fault_position",
-    "under Inv, an operation changes the committed cells or the version of a heat instance only by a commit of a job that completed (k steps) or failed in mode prefix after j >= 1 steps (then the committed cells become steps j of those before and the version v + j), a reset, or a reinit of a lost instance; a commit of a failed job in mode all or after 0 steps fails with step_failed; a submitted job never advances the state; the failing position reported is the earliest of the declared position and the fault"⟩,
+    "under Inv, an operation changes the committed cells or the version of a heat instance only by a commit of a job that completed (k steps) or failed in mode prefix after j >= 1 steps (then the committed cells become steps j of those before and the version v + j), a reset, or a reinit of a lost instance; a commit of a failed job in mode all or after 0 steps fails with step_failed; a submitted job never advances the state; the failing position reported is the earliest of the declared position and the fault (fault_position closes by rfl: nearly by definition of the model)"⟩,
   ⟨"no_publication_from_failure", .proven,
-    "FailureTransitions.new_entry, FailureTransitions.publish_after_failure (through DerivedReuse.new_entry, DerivedReuse.publish_faulted)",
-    "under Inv, an operation adds a cache entry only by a publish of a computation that completed in derived-reuse with the current stamps, or by a query_value miss with the allocation ok; a pattern computation completed with retry r > R or fault j is faulted in derived-reuse and its publish fails with step_failed"⟩,
+    "FailureTransitions.new_entry, FailureTransitions.publish_after_failure, FailureTransitions.completed_only_good (through DerivedReuse.new_entry, DerivedReuse.publish_faulted, FailureTransitions.complete_true_only, FailureTransitions.dr_completed_only)",
+    "under Inv, an operation adds a cache entry only by a publish of a computation that completed in derived-reuse with the current stamps, or by a query_value miss with the allocation ok; after an operation, a pattern computation is completed in derived-reuse only if it was completed before or the operation is completeValue of its instance with ok or retry r <= R; a pattern computation completed with retry r > R or fault j is faulted in derived-reuse and its publish fails with step_failed. The step lemma is not composed into one theorem over sequences"⟩,
   ⟨"retry_one_attempt", .proven, "FailureTransitions.transition_norm, FailureTransitions.retry_eq",
     "for every sequence, replacing every retry r with r <= R by ok gives the same results and the same component after every prefix. This holds almost by the definition of the model; that a host realizes it is tested (the control retry-double-apply)"⟩,
   ⟨"stale_cache_policy", .proven,
@@ -661,13 +669,13 @@ def claims : List Claim := [
     "an init, submit or reinit whose allocation is refused fails and leaves the component unchanged; a query_value with the allocation resource gives the same result as with ok and the same component but the cache, and keeps no new entry"⟩,
   ⟨"device_loss", .proven,
     "FailureTransitions.lose_heat, FailureTransitions.lose_pat, FailureTransitions.lost_heat_fails, FailureTransitions.lost_pat_fails, FailureTransitions.lost_heat_seq, FailureTransitions.lost_pat_seq, FailureTransitions.reinit_not_served (through DerivedReuse.stale_never_served_after_update)",
-    "after lose, every live instance of both parts is lost and every heat job is dropped; for every later sequence that does not reinitialize or dispose of a lost instance, it stays lost and every operation that names it fails with device_lost, so no job of it is committed or published; after a successful reinit_pattern, no later query_value hit, after any later sequence, serves an entry stored before it"⟩,
+    "after lose, every live instance of both parts is lost and every heat job is dropped; for every later sequence in which every reinit or dispose of a lost instance fails, it stays lost and every other operation that names it fails with device_lost, so no job of it is committed or published; after a successful reinit_pattern, no later query_value hit, after any later sequence, serves an entry stored before it. Deviations: lose does not apply complete id t false to the submitted pattern computations of a lost instance; the model (and the host) do it when the instance is reinitialized or disposed of, and that this gives the same observations as doing it at lose is not proven"⟩,
   ⟨"reset_and_recovery", .proven,
     "FailureTransitions.reset_restores, FailureTransitions.reinit_restores, FailureTransitions.reset_restores_pat, FailureTransitions.reinit_restores_pat",
     "after a successful reset or reinit of a heat instance, it has no job, holds its initial cells at version 0, and query_state id 0 returns them; after a successful reset or reinit of a pattern instance, it has no computation, holds its initial values, and every query_value of it answers DerivedReuse.ref of that state. Not proven: that a reinit of a lost pattern instance always succeeds (the model reports the result of the reset of derived-reuse after its submitted computations are ended)"⟩,
   ⟨"declared_failure", .proven,
     "FailureTransitions.step_satisfies, FailureTransitions.committed_exact (through HeatGrid.maxPrinciple_steps)",
-    "the Decl of the step (one failure range of kind realization: a cell at or above 2^(32 - s), with the first such cell as payload) and stepOutcome satisfy Evidentc.Outcomes.Satisfies for the requirement that allows exactly range, over states of n cells, for n >= 1 and 1 <= s < 32; under P.stable and s < 32, every heat instance of version at least 1 has initial cells below 2^(32 - s), and its committed cells are the exact steps over Nat. Decl.Justified is not claimed"⟩,
+    "the Decl of the step (one failure range of kind realization: a cell at or above 2^(32 - s), with the first such cell as payload) and stepOutcome satisfy Evidentc.Outcomes.Satisfies for the requirement that allows exactly range, over states of n cells, for n >= 1 and 1 <= s < 32 (nearly by definition; transition does not call stepOutcome; it finds the declared failure with declPos); under P.stable and s < 32, every heat instance of version at least 1 has initial cells below 2^(32 - s), and its committed cells are the exact steps over Nat. Decl.Justified is not claimed"⟩,
   ⟨"failures_explicit_identity", .proven, "FailureTransitions.apply_error, FailureTransitions.heat_frame, FailureTransitions.pat_frame",
     "every failure leaves the component unchanged; an operation that names a heat instance leaves every other heat instance, its job and loss flag, and the pattern part unchanged; an operation that names a pattern instance leaves every other pattern slot and loss flag, and the heat part, unchanged (the shared cache changes only in entries of its own key)"⟩,
   ⟨"example_decided", .proven, "FailureTransitions.example_decided (rfl, decided by the kernel)",

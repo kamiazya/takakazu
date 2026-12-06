@@ -5,6 +5,7 @@ import FailureTransitions.Invariant
 import FailureTransitions.HeatContract
 import FailureTransitions.PatContract
 import FailureTransitions.Loss
+import FailureTransitions.Liveness
 import FailureTransitions.Retry
 import FailureTransitions.Mutants
 import FailureTransitions.Example

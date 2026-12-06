@@ -57,22 +57,22 @@ Composition gaps, recorded as the pre-registration asks:
 
 Every theorem below is for every heat-grid parameters `P`, every `R` and `K`, and every component
 that satisfies `Inv` (where it takes one); the theorems of the sequence form are for every sequence
-of operations. `Axioms.lean` lists all 116 theorems of the package; each depends only on
-`propext`, `Classical.choice` and `Quot.sound` (21 on all three, the rest on fewer).
+of operations. `Axioms.lean` lists all 139 theorems of the package; each depends only on
+`propext`, `Classical.choice` and `Quot.sound` (27 on all three, the rest on fewer).
 
 | Hypothesis | Theorems | Statement |
 |---|---|---|
-| H1 | `empty_inv`, `transition_inv`, `apply_inv`, `final_inv`, `prefix_inv` | `Inv` holds for the empty component, is preserved by every operation (valid or not), and holds after every prefix of every sequence. It contains `StatefulLifecycle.Comp.Inv P` and `DerivedReuse.Comp.Inv` of the parts, no pending step in the heat part, heat jobs of 1 to `K` steps with tickets below the counter, and the range facts used by H11 |
+| H1 | `empty_inv`, `transition_inv`, `apply_inv`, `final_inv`, `prefix_inv`; `empty_fullInv`, `transition_fullInv`, `apply_fullInv`, `final_fullInv`, `prefix_fullInv` (`FailureTransitions/Liveness.lean`) | `Inv` and `FullInv` hold for the empty component, are preserved by every operation (valid or not), and hold after every prefix of every sequence. `Inv` contains `StatefulLifecycle.Comp.Inv P` and `DerivedReuse.Comp.Inv` of the parts, no pending step in the heat part, heat jobs of at least 1 step with tickets below the counter, and the range facts used by H11; `FullInv` adds heat jobs of at most `K` steps, heat jobs only on live heat instances, and lost flags of each part only on live instances of that part |
 | H2 | `heat_reachable`, `pat_reachable`, `heat_inv`, `pat_inv`, `observed_state_sound`, `observed_value_sound` | the heat part after a sequence is `StatefulLifecycle.final P empty (hopsOf …)` and the pattern part `DerivedReuse.final empty (popsOf …)`; through `StatefulLifecycle.final_inv`, `StatefulLifecycle.query_sound`, `DerivedReuse.final_inv` and `DerivedReuse.query_value`, every heat state observed is `steps v` of the initial cells, and every pattern value observed is `ref` of the current state |
 | H3 | `heat_step`, `advance_only`, `incomplete_no_advance` | the committed cells or the version of a heat instance change only by a commit of a job with `commitSteps = some n` (then exactly `n` steps), a `reset_heat`, or a `reinit_heat` of a lost instance (initial cells, version 0); while the job may not be committed, the version does not grow |
-| H4 | `commitSteps_spec`, `commit_prefix`, `commit_failed`, `declScan_spec`, `fault_position` | a commit after `failed t j … prefix`, `j ≥ 1`, leaves `steps j` and version `v + j`; after `failed … all` or `j = 0`, `step_failed`; the reported position is the declared position if it is at or before the fault, else the fault |
-| H5 | `new_entry`, `publish_after_failure` (through `DerivedReuse.new_entry`, `DerivedReuse.publish_faulted`) | an entry enters the cache only by a `publish` of a computation that completed in derived-reuse with the current stamps, or a `query_value` miss with `ok`; a computation completed with `retry r > R` or `fault j` is faulted in derived-reuse and its `publish` fails with `step_failed` |
+| H4 | `commitSteps_spec`, `commit_prefix`, `commit_failed`, `declScan_spec`, `fault_position` | a commit after `failed t j … prefix`, `j ≥ 1`, leaves `steps j` and version `v + j`; after `failed … all` or `j = 0`, `step_failed`; the reported position is the declared position if it is at or before the fault, else the fault. `fault_position` closes by `rfl`: nearly by definition |
+| H5 | `new_entry`, `publish_after_failure`, `completed_only_good` (through `DerivedReuse.new_entry`, `DerivedReuse.publish_faulted`, `complete_true_only`, `dr_completed_only`) | an entry enters the cache only by a `publish` of a computation that completed in derived-reuse with the current stamps, or a `query_value` miss with `ok`; after an operation, a computation is completed in derived-reuse only if it was before or the operation is `completeValue` of its instance with `ok` or `retry r`, `r ≤ R`; a computation completed with `retry r > R` or `fault j` is faulted in derived-reuse and its `publish` fails with `step_failed` |
 | H6 | `transition_norm`, `retry_eq` | replacing every `retry r`, `r ≤ R`, by `ok` gives the same results and the same component after every prefix of every sequence. This holds almost by definition (the model reads an injection only through `Inj.good`); the evidence that a host realizes it is the control `retry-double-apply` |
 | H7 | `stale_fails`, `query_ref`, `stale_not_served` (through `DerivedReuse.stale_not_served`) | under `fail`, a query that finds an entry of its key with other stamps fails with `stale_cache`; under both policies a successful query answers `ref`, and a hit never serves a stale entry |
 | H8 | `refused_unchanged`, `query_resource`, `query_ref` | an `init`, `submit` or `reinit` with `resource` fails and changes nothing; a `query_value` with `resource` gives the result of `ok`, the same component but the cache, and no new entry |
-| H9 | `lose_heat`, `lose_pat`, `lost_heat_fails`, `lost_pat_fails`, `lost_heat_seq`, `lost_pat_seq`, `reinit_not_served` (through `DerivedReuse.stale_never_served_after_update`) | after `lose` every live instance is lost and heat jobs are dropped; along every later sequence with no `reinit` or `dispose` of a lost instance it stays lost and every operation naming it fails with `device_lost`; after a successful `reinit_pattern`, no later hit, after any later sequence, serves an entry stored before it |
+| H9 | `lose_heat`, `lose_pat`, `lost_heat_fails`, `lost_pat_fails`, `lost_heat_seq`, `lost_pat_seq`, `reinit_not_served` (through `DerivedReuse.stale_never_served_after_update`) | after `lose` every live instance is lost and heat jobs are dropped; along every later sequence in which every `reinit` and `dispose` of a lost instance fails, it stays lost and every other operation naming it fails with `device_lost`; after a successful `reinit_pattern`, no later hit, after any later sequence, serves an entry stored before it |
 | H10 | `reset_restores`, `reinit_restores`, `reset_restores_pat`, `reinit_restores_pat` | after a successful reset or reinit of a heat instance: no job, the initial cells at version 0, `query_state id 0` returns them; of a pattern instance: no computation, its initial values, every `query_value` answers `ref` of that state |
-| H11 | `step_satisfies`, `committed_exact` (through `HeatGrid.maxPrinciple_steps`) | `stepDecl P` and `stepOutcome P` satisfy `Evidentc.Outcomes.Satisfies` for the requirement that allows exactly `range`, for `n ≥ 1` and `1 ≤ s < 32`; under `P.stable` and `s < 32`, an instance of version at least 1 has initial cells below `2^(32 - s)` and its committed cells are the exact steps over `Nat` |
+| H11 | `step_satisfies`, `committed_exact` (through `HeatGrid.maxPrinciple_steps`) | `stepDecl P` and `stepOutcome P` satisfy `Evidentc.Outcomes.Satisfies` for the requirement that allows exactly `range`, for `n ≥ 1` and `1 ≤ s < 32` (nearly by definition: `transition` does not call `stepOutcome`; it finds the declared failure with `declPos`); under `P.stable` and `s < 32`, an instance of version at least 1 has initial cells below `2^(32 - s)` and its committed cells are the exact steps over `Nat` |
 | H12 | `apply_error`, `heat_frame`, `pat_frame` | every failure leaves the component unchanged; an operation naming a heat instance leaves every other heat instance (slot, job, loss flag) and the pattern part unchanged; one naming a pattern instance leaves every other pattern slot and loss flag and the heat part unchanged |
 | H13 | `example_decided` (`rfl`) | the sequence of section 4 of the pre-registration with `defaultParams`, `R = 2`, `K = 3` (`FailureTransitions/Example.lean`) |
 | H14 | `commitOnFailure_refuted`, `lossRecoverable_refuted` (`rfl`) | the variant whose commit of a job failed in mode `all` applies its `k` steps commits version 2; the variant whose lost instance answers `query_state` answers it; the contract fails in both (`FailureTransitions/Mutants.lean`) |
@@ -152,21 +152,23 @@ instances lost) and left 670 cache entries of lost pattern instances.
    id t false` to every submitted pattern computation. The model and the host do it when the lost
    instance is reinitialized or disposed of (`drain`, then B `reset` or `dispose`), not at `lose`.
    In between the instance answers only `device_lost`, so no observation differs, but that
-   equivalence is not proven.
-2. **H9 over sequences is stated for sequences without any `reinit` or `dispose` of the lost
-   instance.** A refused `reinit` changes nothing (`refused_unchanged`), so the statement extends to
-   it, but that combination is not a theorem here.
+   equivalence is not proven. The host defers the drain in the same way, so on this point it is
+   not independent of the model: the differential test cannot detect a difference that both
+   share.
+2. **H9 over sequences** (resolved). `lost_heat_seq` and `lost_pat_seq` take every sequence in
+   which every `reinit` and `dispose` of the lost instance fails, as section 3 states ("until a
+   `reinit` or `dispose` of that instance succeeds"); refused ones close with `refused_unchanged`.
 3. **H10 for a lost pattern instance is stated for a successful `reinit_pattern`.** That it always
    succeeds (after `drain`, B `reset` finds no submitted computation) is not proven; the trace has
    no failed `reinit` of a lost pattern instance with `ok`.
 4. **H12 on the pattern part** states the slots and loss flags of the other instances; the cache
    is shared, and a publication or a query of an instance replaces only the entry of its own key,
    as in derived-reuse, which is not restated here.
-5. **H5** is two theorems: `new_entry` (an entry comes from a B `publish` of a B-completed
-   computation, or a miss with `ok`) and `publish_after_failure` (a completion with `retry r > R`
-   or `fault j` makes the `publish` fail). That a computation completed in derived-reuse was
-   completed by the layer with `ok` or `retry r ≤ R` follows from the definition of `transition`
-   and is not a separate theorem.
+5. **H5** is three theorems: `new_entry` (an entry comes from a B `publish` of a B-completed
+   computation, or a miss with `ok`), `completed_only_good` (an operation makes a computation
+   B-completed only as a `completeValue` of its instance with `ok` or `retry r ≤ R`), and
+   `publish_after_failure` (a completion with `retry r > R` or `fault j` makes the `publish`
+   fail). They are per operation; their composition over a sequence is not a single theorem.
 6. **The host runs the failing step of a declared failure.** On the step whose input is in
    `range`, the host runs `heat_advance` (the `u32` result may wrap) and keeps it in the scratch
    buffer, uncommitted; the checkpoint keeps the cells before it. The variant `prefix-overcommit`
@@ -175,6 +177,10 @@ instances lost) and left 670 cache entries of lost pattern instances.
 8. **The second situation of criterion 5.2** is counted as a `query_value` miss whose key had an
    entry stored before the last successful `reinit_pattern` of its instance (both the generator,
    from the model's cache, and the host, from its own).
+9. **A `query_value` with `resource` in the host does not go through the capped allocator.** The
+   host computes the value and removes the key from its cache (`query_value` in `host.rs`)
+   instead of attempting an insertion that the allocator refuses. The observation is the same,
+   but the refusal of a cache insertion by the allocator is not exercised.
 
 ## What is proven, tested and assumed
 
@@ -188,6 +194,7 @@ instances lost) and left 670 cache entries of lost pattern instances.
 | each variant of the host is detected (H16) | tested | `host.rs --mutant`, with the channel noted above |
 | the host realizes the contract on every sequence | unknown | the host is not proven |
 | a reinit of a lost pattern instance always succeeds | unknown | not proven (deviation 3) |
+| ending the pattern computations of a lost instance at its reinit or dispose observes the same as at `lose` | unknown | not proven (deviation 1) |
 | failure transitions on a GPU (a device refusal, fault or loss on lavapipe or a physical GPU) | unknown | not run; left to a later pre-registration |
 
 ## Running
@@ -197,6 +204,6 @@ bash experiments/failure-transitions/check.sh
 ```
 
 It needs Lean (elan), rustc and naga. It builds the package with every Lean process under
-4 GiB of virtual memory, prints the axioms of the 116 theorems, generates the two Rust functions,
+4 GiB of virtual memory, prints the axioms of the 139 theorems, generates the two Rust functions,
 the trace, the coverage and the manifest, runs the host and its variants, and verifies the tested
 claims of the manifest (`tested-claims.txt`).
