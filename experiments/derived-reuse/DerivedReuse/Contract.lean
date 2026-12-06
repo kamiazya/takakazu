@@ -252,6 +252,74 @@ theorem transition_dropCache {c : Comp} (hc : c.Inv) (op : Op) :
       · rfl
       · split <;> (try split) <;> (try split) <;> simp [projR, Comp.dropCache, Comp.set]
 
+/-- A result without its observation, with the cache emptied. -/
+def projC : Except Failure (Comp × Obs) → Except Failure Comp
+  | .ok (c, _) => .ok c.dropCache
+  | .error e => .error e
+
+/-- Without any invariant: whether an operation fails, and what it does to everything but the
+cache, are what it does with an empty cache. The cache can only change the value a query
+observes, and the invariant is what makes that value right (`transition_dropCache`). -/
+theorem transition_dropCache_rest (c : Comp) (op : Op) :
+    projC (transition c op) = projC (transition c.dropCache op) := by
+  cases op with
+  | query id x y p =>
+    simp only [transition, Comp.withLive, Comp.dropCache]
+    split
+    · rfl
+    · rfl
+    · split
+      · split <;> simp [projC, lookup, insert, evictKey, Comp.dropCache]
+      · rfl
+  | init w h vs =>
+    simp only [transition, Comp.dropCache]
+    split <;> simp [projC, Comp.dropCache, Comp.set]
+  | evict _ _ _ _ => simp [transition, projC, Comp.dropCache]
+  | set id p v =>
+    simp only [transition, Comp.withLive, Comp.dropCache]
+    split <;> simp [projC, Comp.dropCache, Comp.stamped, Comp.set]
+  | write id x y v | invalidate id x y | submit id x y v =>
+    simp only [transition, Comp.withLive, Comp.dropCache]
+    split
+    · rfl
+    · rfl
+    · split <;> simp [projC, Comp.dropCache, Comp.stamped, Comp.set]
+  | reset id | dispose id =>
+    simp only [transition, Comp.withLive, Comp.dropCache]
+    split
+    · rfl
+    · rfl
+    · split <;> simp [projC, Comp.dropCache, Comp.stamped, Comp.set]
+  | complete id t ok | publish id t | discard id t =>
+    simp only [transition, Comp.withLive, Comp.dropCache]
+    split
+    · rfl
+    · rfl
+    · simp only [withJob]
+      split
+      · rfl
+      · split <;> (try split) <;> (try split) <;> simp [projC, Comp.dropCache, Comp.set]
+
+/-- Without any invariant, the rest of the component after an operation (everything but the
+cache) does not depend on the cache. -/
+theorem apply_dropCache_rest (c : Comp) (op : Op) :
+    (apply c op).1.dropCache = (apply c.dropCache op).1.dropCache := by
+  have e := transition_dropCache_rest c op
+  unfold apply
+  cases hc' : transition c op with
+  | error e₁ =>
+    cases hd' : transition c.dropCache op with
+    | error e₂ => rfl
+    | ok r => rw [hc', hd'] at e; simp [projC] at e
+  | ok r₁ =>
+    cases hd' : transition c.dropCache op with
+    | error e₂ => rw [hc', hd'] at e; simp [projC] at e
+    | ok r₂ =>
+      obtain ⟨c₁, o₁⟩ := r₁
+      obtain ⟨d₁, o₂⟩ := r₂
+      rw [hc', hd'] at e
+      simpa [projC] using e
+
 /-- Two components that satisfy the invariant and differ only in their caches give, on one
 operation, the same rest and the same result up to the hit flag. -/
 theorem apply_dropCache {c d : Comp} (hc : c.Inv) (hd : d.Inv) (h : c.dropCache = d.dropCache)
@@ -605,5 +673,22 @@ theorem new_entry {c c' : Comp} {op : Op} {o : Obs} {e : Entry} (hc : c.Inv)
     obtain ⟨j, _, _, h⟩ := withJob_ok h
     cases hp : j.phase <;> simp only [hp, reduceCtorEq, Except.ok.injEq, Prod.mk.injEq] at h <;>
       obtain ⟨rfl, rfl⟩ := h <;> exact absurd he hn
+
+/-! ## H4 as one statement -/
+
+/-- After a successful `set`, `write` or `invalidate` of a dependency of an entry stored in the
+cache, or a `reset` of its instance, no later sequence of operations serves that entry: a hit for
+its key, at any later point, uses an entry with other stamps. -/
+theorem stale_never_served_after_update {c c' c'' : Comp} {op : Op} {o : Obs} {e : Entry}
+    {v : Nat} (hc : c.Inv) (he : e ∈ c.cache)
+    (hop : (∃ p v, op = .set e.id p v) ∨ (∃ v, op = .write e.id e.x e.y v) ∨
+      op = .invalidate e.id e.x e.y ∨ op = .reset e.id)
+    (h : transition c op = .ok (c', o)) (ops : List Op)
+    (hq : transition (final c' ops) (.query e.id e.x e.y e.prof) = .ok (c'', .value v true)) :
+    ∃ e', e' ∈ (final c' ops).cache ∧ e'.stamps ≠ e.stamps ∧ e'.value = v := by
+  have hs := stale_after_update hc he hop h
+  have hb : ∀ s ∈ e.stamps, s < c'.nextStamp := fun s hm =>
+    Nat.lt_of_lt_of_le ((hc.cache e he).1 s hm) (slots_evolve h).1
+  exact stale_not_served (stale_final hb hs ops) hq
 
 end DerivedReuse

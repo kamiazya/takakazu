@@ -39,6 +39,8 @@ import DerivedReuse
 #print axioms DerivedReuse.results_getElem?
 #print axioms DerivedReuse.observed_value_sound
 #print axioms DerivedReuse.transition_dropCache
+#print axioms DerivedReuse.transition_dropCache_rest
+#print axioms DerivedReuse.apply_dropCache_rest
 #print axioms DerivedReuse.apply_dropCache
 #print axioms DerivedReuse.results_dropCache
 #print axioms DerivedReuse.evict_any_safe
@@ -60,3 +62,4 @@ import DerivedReuse
 #print axioms DerivedReuse.example_decided
 #print axioms DerivedReuse.ignoresDependency_refuted
 #print axioms DerivedReuse.publishStale_refuted
+#print axioms DerivedReuse.stale_never_served_after_update

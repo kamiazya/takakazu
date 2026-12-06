@@ -319,6 +319,8 @@ example := @observed_value_sound
 example := @results_getElem?
 example := @transition_dropCache
 example := @apply_dropCache
+example := @transition_dropCache_rest
+example := @apply_dropCache_rest
 example := @results_dropCache
 example := @evict_any_safe
 example := @evict_all_safe
@@ -330,6 +332,7 @@ example := @slots_evolve
 example := @stale_step
 example := @stale_final
 example := @stale_after_update
+example := @stale_never_served_after_update
 example := @new_entry
 example := @publish_submitted
 example := @publish_faulted
@@ -376,11 +379,11 @@ def claims : List Claim := [
     "DerivedReuse.observed_value_sound (through DerivedReuse.results_getElem?, DerivedReuse.value_of_query, DerivedReuse.query_value)",
     "in every sequence of operations from the empty component, every value observed is the answer of a query of a live instance and equals ref of its semantic state at that point (TilePattern.referencePixel of the current parameters and pixel, with the amplitude rounded down to a multiple of 16 for the profile preview), whether the query was answered from the cache (hit) or not (miss)"⟩,
   ⟨"eviction_safe", .proven,
-    "DerivedReuse.transition_dropCache, DerivedReuse.apply_dropCache, DerivedReuse.results_dropCache, DerivedReuse.evict_any_safe, DerivedReuse.evict_all_safe, DerivedReuse.evict_only_cache, DerivedReuse.cache_ops_keep_semantic",
-    "under Comp.Inv, what an operation does to the component other than its cache, and its result with the hit flag cleared, are what it gives with an empty cache; hence two components that satisfy the invariant and differ only in their caches give the same results up to hit flags on every sequence of operations and end alike but for their caches, and removing any entries at any point changes no observed value and no failure; evict changes only the cache and never fails, and query, publish and evict change no semantic state (sizes, initial and current values, stamps) of any instance"⟩,
+    "DerivedReuse.transition_dropCache_rest, DerivedReuse.apply_dropCache_rest, DerivedReuse.transition_dropCache, DerivedReuse.apply_dropCache, DerivedReuse.results_dropCache, DerivedReuse.evict_any_safe, DerivedReuse.evict_all_safe, DerivedReuse.evict_only_cache, DerivedReuse.cache_ops_keep_semantic",
+    "for every component, whether an operation fails and what it does to the component other than its cache are what it does with an empty cache; under Comp.Inv, its result with the hit flag cleared is too; hence two components that satisfy the invariant and differ only in their caches give the same results up to hit flags on every sequence of operations and end alike but for their caches, and removing any entries at any point changes no observed value and no failure; evict changes only the cache and never fails, and query, publish and evict change no semantic state (sizes, initial and current values, stamps) of any instance"⟩,
   ⟨"stale_never_served", .proven,
-    "DerivedReuse.query_hit_valid, DerivedReuse.stale_not_served, DerivedReuse.stale_after_update, DerivedReuse.stale_step, DerivedReuse.stale_final, DerivedReuse.slots_evolve, DerivedReuse.evolve_cur",
-    "a hit answers from an entry of the cache of the same instance, coordinates and profile whose stamps are the current stamps of all six dependencies; after a set, write or invalidate of a dependency of an entry, or a reset of its instance, the entry is stale; and an entry stale at some point (its instance not live, or its stamps not current), with stamps below the stamp counter, stays stale under every later sequence of operations, so it is never served again: stamps are drawn from one counter of the component and never reused, so neither a reset nor a new instance makes them current again"⟩,
+    "DerivedReuse.stale_never_served_after_update, DerivedReuse.query_hit_valid, DerivedReuse.stale_not_served, DerivedReuse.stale_after_update, DerivedReuse.stale_step, DerivedReuse.stale_final, DerivedReuse.slots_evolve, DerivedReuse.evolve_cur",
+    "a hit answers from an entry of the cache of the same instance, coordinates and profile whose stamps are the current stamps of all six dependencies; after a set, write or invalidate of a dependency of an entry, or a reset of its instance, the entry is stale; and an entry stale at some point (its instance not live, or its stamps not current), with stamps below the stamp counter, stays stale under every later sequence of operations, so it is never served again; together, under Comp.Inv, after such an update no later sequence of operations serves an entry stored before it: stamps are drawn from one counter of the component and never reused, so neither a reset nor a new instance makes them current again"⟩,
   ⟨"publish_only_completed", .proven,
     "DerivedReuse.new_entry, DerivedReuse.publish_submitted, DerivedReuse.publish_faulted, DerivedReuse.publish_stale",
     "under Comp.Inv, an operation adds an entry to the cache only if it publishes a completed computation of a live instance whose stamps are current (the entry holds its result, which equals ref of the current state), or if it is a query that missed (the entry holds ref of the current state); publish of a submitted computation fails with not_completed, of a faulted one with step_failed, and of a completed one with a dependency changed since submission with stale_version"⟩,

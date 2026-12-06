@@ -77,19 +77,21 @@ before it, with the same values.
 |---|---|---|
 | H1 | `empty_inv`, `transition_inv`, `apply_inv`, `final_inv`, `prefix_inv` | `Inv` holds for the empty component, every operation preserves it (valid or not), and it holds after every prefix of every sequence |
 | H2 | `query_value`, `value_of_query`, `results_getElem?`, `observed_value_sound` | in every sequence from the empty component, every value observed answers a query of a live instance and equals `ref` of its state at that point, whether it was a hit or a miss |
-| H3 | `transition_dropCache`, `apply_dropCache`, `results_dropCache`, `evict_any_safe`, `evict_all_safe`, `evict_only_cache`, `cache_ops_keep_semantic` | under `Inv`, what an operation does to everything but the cache, and its result with the hit flag cleared, are the same with an empty cache. So two components that satisfy `Inv` and differ only in their caches give the same results up to hit flags on every sequence. Evicting any entries at any point changes no observed value and no failure. `evict` changes only the cache and never fails, and `query`, `publish` and `evict` change no semantic state |
-| H4 | `query_hit_valid`, `stale_not_served`, `stale_after_update`, `slots_evolve`, `stale_step`, `stale_final` | a hit uses an entry of the same instance, `(x, y)` and profile, with the current stamps of all six dependencies. A `set`, `write` or `invalidate` of a dependency of an entry, or a `reset` of its instance, makes the entry stale. An entry once stale stays stale under every later sequence, so it is never served again |
+| H3 | `transition_dropCache_rest`, `apply_dropCache_rest`, `transition_dropCache`, `apply_dropCache`, `results_dropCache`, `evict_any_safe`, `evict_all_safe`, `evict_only_cache`, `cache_ops_keep_semantic` | for every component, with no invariant, whether an operation fails and what it does to everything but the cache are the same with an empty cache (`apply_dropCache_rest`: `(apply c op).1.dropCache = (apply c.dropCache op).1.dropCache`). Under `Inv`, its result with the hit flag cleared is the same too. So two components that satisfy `Inv` and differ only in their caches give the same results up to hit flags on every sequence. Evicting any entries at any point changes no observed value and no failure. `evict` changes only the cache and never fails, and `query`, `publish` and `evict` change no semantic state |
+| H4 | `stale_never_served_after_update` (from `stale_after_update`, `stale_final`, `stale_not_served`, `query_hit_valid`, `slots_evolve`, `stale_step`) | under `Inv`, after a successful `set`, `write` or `invalidate` of a dependency of an entry in the cache, or a `reset` of its instance, no later sequence of operations serves that entry: a hit for its key at any later point uses an entry with other stamps. The parts: a hit uses an entry of the same instance, `(x, y)` and profile with the current stamps of all six dependencies; such an update makes the entry stale; an entry once stale stays stale under every later sequence |
 | H5 | `new_entry`, `publish_submitted`, `publish_faulted`, `publish_stale` | an operation adds an entry only by publishing a completed computation of a live instance whose stamps are current (the entry holds `ref`), or by a query that missed. `publish` of a submitted computation fails with `not_completed`, of a faulted one with `step_failed`, and of a stale one with `stale_version` |
 | H6 | `apply_error`, `transition_slots_ne`, `frame` | every failure leaves the component unchanged; an operation that names instance `a` leaves every other slot unchanged |
 | H7 | `example_decided` (`rfl`, decided by the kernel) | on a one-pixel image: a miss then a hit; `exact` and `preview` differ; a `write` makes the next query miss with the new value; after a `reset` and a `write` the entry from before the reset is not served; `publish` before completion fails and after it succeeds and is then served; a faulted computation is not published; after `evict` the query misses with the same value |
 | H8 | `ignoresDependency_refuted`, `publishStale_refuted` (`rfl`) | two variants of `transition` (`DerivedReuse/Mutants.lean`): one leaves the stamp of `mask` out of a lookup and serves `0x24242424` after `mask` is set to 0, where the contract answers `0x10101010`. The other records the stamps current at publication, so it publishes a result computed before a `write` and serves it, where the contract fails with `stale_version` and recomputes |
 
-H3 holds as pre-registered, with no extra assumption. Its premise is `Inv` (of the component with
-the cache, and of the other component in `results_dropCache`). Without `Inv` a cache could hold
-any value, so the premise is needed. A component with a subset of the entries of one that
+H3 holds as pre-registered, with no extra assumption. Its first half, that the rest of the
+component does not depend on the cache, needs no invariant (`apply_dropCache_rest`). Its second
+half, that the observed values do not depend on it either, has the premise `Inv` (of the
+component with the cache, and of the other component in `results_dropCache`): without `Inv` a
+cache could hold any value. A component with a subset of the entries of one that
 satisfies `Inv` satisfies it too (`evict_any_safe`).
 
-The 61 theorems of `Axioms.lean` use the axioms `propext`, `Classical.choice` and `Quot.sound`
+The 64 theorems of `Axioms.lean` use the axioms `propext`, `Classical.choice` and `Quot.sound`
 only; none uses `native_decide`, `bv_decide` or `sorry`. The proofs use Lean core, evidentc and
 tile-pattern (no mathlib), Lean v4.19.0.
 
@@ -179,7 +181,9 @@ What this shows:
 
 - **Recomputation work.** The pre-registered prediction about the count is confirmed: the cache
   cuts the calls of the generated function to 5.4% of recomputation.
-- **Time.** The cache is about 13 to 20 times *slower* than recomputation. One call of the pixel
+- **Time.** The cache is about 10–20× *slower* than recomputation on this machine. The ratio is
+  the seconds of the unbounded cache divided by those of `recompute` in the same run: 1.082 / 0.086
+  ≈ 13 in the run of the table, and 1.590 / 0.081 ≈ 20 in the earlier run under load. One call of the pixel
   function is a few dozen integer operations (about 8 ns here). A lookup in a `HashMap` with the
   default hasher, and the comparison of six stamps, cost more than that.
 - **Bounded cache.** A cache smaller than the image that evicts the oldest key first never hits on
@@ -201,6 +205,11 @@ Neither is part of this slice.
   not by a count printed by the generator.
 - **Section 4, measurement.** The cache of 4096 entries evicts the oldest inserted key first; the
   pre-registration did not name a policy.
+- **Section 3, fresh stamps.** The pre-registration says that at `init` "every dependency gets a
+  fresh stamp". `init` and `reset` draw *one* fresh stamp and give it to every dependency of the
+  instance. The observations are the same: the stamp was never used before and is never reused,
+  so no entry stored earlier can have it. The Lean model (`transition`, `.init` and `.reset`) and
+  the host (`Host::fresh`, called once by `init` and `reset`) read it the same way.
 - The generator's weights were not changed after the first run.
 
 ## What is proven, tested and assumed
@@ -209,8 +218,8 @@ Neither is part of this slice.
 |---|---|---|
 | the invariant over every sequence (H1) | proven | `prefix_inv` and the theorems of H1 |
 | observational transparency (H2) | proven | `observed_value_sound` |
-| eviction is safe and separate from semantic state (H3) | proven | `results_dropCache`, `evict_any_safe`, `cache_ops_keep_semantic` |
-| a stale entry is never served (H4) | proven | `query_hit_valid`, `stale_after_update`, `stale_final`, `stale_not_served` |
+| eviction is safe and separate from semantic state (H3) | proven | `apply_dropCache_rest` (no invariant), `results_dropCache`, `evict_any_safe`, `cache_ops_keep_semantic` |
+| a stale entry is never served (H4) | proven | `stale_never_served_after_update` |
 | only completed, current computations publish (H5) | proven | `new_entry`, `publish_submitted`, `publish_faulted`, `publish_stale` |
 | failures change nothing; instance identity (H6) | proven | `apply_error`, `frame` |
 | the decided example (H7) and the refuted model variants (H8) | proven | `example_decided`, `ignoresDependency_refuted`, `publishStale_refuted` |
@@ -240,7 +249,7 @@ restart or a device loss.
 bash experiments/derived-reuse/check.sh
 ```
 
-The script builds the proofs, checks the axioms of the 61 theorems of `Axioms.lean`, and compiles
+The script builds the proofs, checks the axioms of the 64 theorems of `Axioms.lean`, and compiles
 the emitted `tile_pattern_masked_pixel` with rustc (`scripts/check-generated.sh`). It runs
 `host.rs` against the trace, the two changed traces and the ten variants, runs the measured
 workload, and verifies the tested claims of the manifest with negative controls. It needs rustc
