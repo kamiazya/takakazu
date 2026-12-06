@@ -44,7 +44,9 @@ declarations of `program` with the prefix `p` on every name (`prefixDecls`), and
 the result of `program` with the same prefix. Whenever `x` has a value `v`, they compute
 `value v` (`decls_evalWith`, from `execFDecls_rename`); two copies with different prefixes
 declare different names, and a program with both can be `F32Program.checked` (the two Gaussian
-bumps at the end of this module).
+bumps at the end of this module). The argument is declared rather than substituted: the base of
+a power and the variable of a bit cast are names, not expressions, and a substituted `x` would be
+computed twice. When `x` has no value, neither have the declarations.
 
 This module depends on Lean core only.
 -/
