@@ -1,0 +1,8 @@
+{
+ "unit": "limb-float/package",
+ "experiment": "limb-float",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the product of two normal binary64 numbers on u32 words, rounded to nearest-even, proven to be the product of the binary-format model at binary64 on a stated domain (normal operands, exact product at least 2^-1022 in magnitude, rounded product finite), with a generated Rust and WESL kernel, Lean v4.19.0"
+}

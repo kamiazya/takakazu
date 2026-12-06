@@ -1,0 +1,9 @@
+{
+ "unit": "gpu-conformance/package",
+ "experiment": "gpu-conformance",
+ "manifests": [],
+ "destinations": [
+  "test-infrastructure"
+ ],
+ "scope": "the WESL package evident_kernels run through wgpu against its Rust modules"
+}

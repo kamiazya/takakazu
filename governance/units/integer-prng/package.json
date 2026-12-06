@@ -1,0 +1,8 @@
+{
+ "unit": "integer-prng/package",
+ "experiment": "integer-prng",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "one step of xorshift32, as Rust and WESL, Lean v4.19.0"
+}

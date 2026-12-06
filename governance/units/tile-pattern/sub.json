@@ -1,0 +1,19 @@
+{
+ "unit": "tile-pattern/sub",
+ "experiment": "tile-pattern",
+ "modules": [
+  "TilePattern.Model",
+  "TilePattern.Kernel"
+ ],
+ "theorems": [
+  "TilePattern.program_checked",
+  "TilePattern.program_known",
+  "TilePattern.tileRust_eval",
+  "TilePattern.tileWgsl_eval",
+  "TilePattern.tileWgsl_noConstArith"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "u32 subtraction modulo 2^32 in the shared IR (Evidentc.Ir.Expr.sub, Rust wrapping_sub, WGSL u32 -), incubated as the wrapping-sum workaround for a - b in tile-pattern and other experiments, and used by tile-pattern's kernel, Lean v4.19.0"
+}

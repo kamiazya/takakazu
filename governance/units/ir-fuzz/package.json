@@ -1,0 +1,9 @@
+{
+ "unit": "ir-fuzz/package",
+ "experiment": "ir-fuzz",
+ "manifests": [],
+ "destinations": [
+  "test-infrastructure"
+ ],
+ "scope": "random programs of every kind of the evidentc IR against their checked lowerings, Lean v4.19.0"
+}
