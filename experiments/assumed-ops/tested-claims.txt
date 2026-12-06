@@ -1,0 +1,28 @@
+# The tested and refuted claims of `lake exe generate manifest`, and the values of them that
+# check.sh observes (out/tested-claims.json) or that run-rust-sweep.sh and run-gpu.sh observed
+# (their committed records). check.sh fails unless each rendered text below occurs in the claim.
+# Format: scripts/tested-claims.py.
+record rust records/rust-exp.json
+record gpu records/gpu-exp.json
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust` and `generate rust-poly`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	equal the Python implementation on {python.lines} lines, {python.mismatches} mismatches
+cpu_matches_vectors	compiled with rustc {rustc} (-O) on {host}
+cpu_matches_vectors	{agree.vectors.compared} results compared, {agree.vectors.nan} both NaN ({agree.vectors.nan_differ} of them with different bits), {agree.vectors.mismatched} mismatched
+cpu_matches_vectors	on the {domain.lines} lines in the domain of the channel's theorem, {domain.outside} outside 21u, the largest error {domain.max_u} u
+rust_exp_exhaustive	recorded in records/rust-exp.json (run of {rust.date})
+rust_exp_exhaustive	compiled with rustc {rust.rustc} (-O) on {rust.host}, {rust.libc}, the binary importing {rust.expf}
+rust_exp_exhaustive	on every one of the {rust.native.items} f32 values x with |x| ≤ 87 (both signs), {rust.native.outside} outside 1 ULP, {rust.native.relative_outside} outside the relative form, {rust.native.undecided} undecided by the f64 reference; the largest error {rust.native.max_ulp} ULP; {rust.native.not_nearest} results not the nearest f32
+rust_exp_sample	compiled with rustc {rustc} (-O) on {host}, {libc}, importing {expf}
+rust_exp_sample	{sample.native.items} inputs, {sample.native.outside} outside 1 ULP, {sample.native.undecided} undecided, the largest error {sample.native.max_ulp} ULP
+cpu_controls	({sample.native.items} inputs): M1 (exp_native(x) * 1.0000004) has {sample.m1.outside} inputs outside 1 ULP and M2 (exp_native of the next f32 above |x|) {sample.m2.outside}
+cpu_controls	M1 {rust.control.m1.outside} and M2 {rust.control.m2.outside} of {rust.control.m1.items} inputs
+reference_within_margin	{reference.inputs} inputs, within 2^-50 relative of e^x, the largest difference {reference.max} units of 2^-53
+lavapipe_exp_within_wgsl_bound	recorded in records/gpu-exp.json (run of {gpu.date})
+lavapipe_exp_within_wgsl_bound	(mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, on {gpu.host}
+lavapipe_exp_within_wgsl_bound	of {gpu.strided.items} inputs (every magnitude of the domain with the low 5 bits zero, both signs) {gpu.strided.outside}, and of {gpu.random.items} pseudo-random inputs {gpu.random.outside}, are outside 3 + 2|x| ULP, all {gpu.outside.confirmed} confirmed with Python's decimal module; they lie in x from {gpu.outside.x_range}; the largest error/bound {gpu.strided.max_ratio} on the strided inputs and {gpu.random.max_ratio} on the random ones
+lavapipe_exp_within_relative_reading	records/gpu-exp.json (run of {gpu.date})
+lavapipe_exp_within_relative_reading	{gpu.total.relative_outside} outside the relative form (3 + 2|x|)·2^-23·e^x, {gpu.total.undecided} undecided; the largest error {gpu.strided.max_ulp} ULP
+gpu_control	records/gpu-exp.json (run of {gpu.date})
+gpu_control	has {gpu.m.total.outside} of {gpu.m.total.items} inputs outside 3 + 2|x| ULP
+time_measurements	!unrecorded run-timing.sh is run by hand on a shared machine; its record records/timing.json is one run, which CI does not repeat or compare
