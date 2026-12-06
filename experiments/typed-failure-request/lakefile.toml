@@ -1,0 +1,49 @@
+# TypedFailureRequest: a strict compilation request with allowed typed failures. A model of the
+# frontend's term language (model-frontend) whose divisions may fail is compiled to a status
+# program and a value program, each through a target of end-to-end-request (the rewrite pass
+# of transform-composition and an open adapter of target-capabilities); the outcome they read
+# back is admitted by the declaration of evidentc's Outcomes derived from the model. The
+# per-case comparison of outcomes is defined here; conformance-harness gives the verdict.
+# failure-outcomes gives the declaration of checked division. Lean core, evidentc and those
+# experiments; no mathlib.
+name = "typed-failure-request"
+defaultTargets = ["TypedFailureRequest"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# The strict compilation request, its targets and the guarantee order (implies).
+[[require]]
+name = "end-to-end-request"
+path = "../end-to-end-request"
+
+# The frontend: the term language, the translation and its theorems.
+[[require]]
+name = "model-frontend"
+path = "../model-frontend"
+
+# The open target adapters for Rust and WGSL.
+[[require]]
+name = "target-capabilities"
+path = "../target-capabilities"
+
+# The pass contract and its composition.
+[[require]]
+name = "transform-composition"
+path = "../transform-composition"
+
+# The comparator contracts and the verdict of a run.
+[[require]]
+name = "conformance-harness"
+path = "../conformance-harness"
+
+# The declaration of checked division (divDecl, divReq, divImpl, div_certified).
+[[require]]
+name = "failure-outcomes"
+path = "../failure-outcomes"
+
+[[lean_lib]]
+name = "TypedFailureRequest"
+

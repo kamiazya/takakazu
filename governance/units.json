@@ -885,6 +885,14 @@
     "retain"
    ],
    "scope": "A strict compilation request (a model read by the model frontend, an open target adapter, a required comparator contract) that returns a compiled artifact with an end-to-end theorem composed from existing results, or an unsupported reason, demonstrated on xoshiro128 output and SWAR byte comparison for Rust and WGSL, Lean v4.19.0"
+  },
+  {
+   "unit": "typed-failure-request/package",
+   "experiment": "typed-failure-request",
+   "destinations": [
+    "retain"
+   ],
+   "scope": "A strict compilation request with allowed typed failures: a model of the frontend's term language whose divisions may fail is compiled to a status program and a value program for Rust and WGSL, refused with a typed reason when its failures are not allowed, with a theorem that the read-back outcome is admitted by the declaration derived from the model, demonstrated on a / b and (a / b) / c, Lean v4.19.0"
   }
  ]
 }
