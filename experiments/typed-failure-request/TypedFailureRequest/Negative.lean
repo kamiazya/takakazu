@@ -20,6 +20,9 @@ import TypedFailureRequest.Instances
 5. **Reordered failures.** For `(a / b) / c`, a value program that checks the outer divisor
    `c` before the failure of `a / b`, with the dividend computed as `BitVec.udiv`:
    `reversed_assembles`, `reversed_not_admitted` at `[1, 0, 0]`.
+6. **Wider space.** `a / b` under a requirement whose space is the argument lists of length 2 or
+   3 is refused with `spaceNotCovered 3 2`, and the declaration does not cover it, at
+   `[0, 0, 0]` (`divWide_refused`).
 -/
 
 namespace TypedFailureRequest.Negative
@@ -27,7 +30,7 @@ namespace TypedFailureRequest.Negative
 open Evidentc Evidentc.Ir Evidentc.Outcomes ModelFrontend
 open EndToEndRequest (Target rustTarget wgslTarget)
 
-/-! ## 1, 2. Typed refusal -/
+/-! ## 1, 2, 6. Typed refusal -/
 
 theorem divEmpty_refused (t : Target) :
     compile { divRequest t with allowed := ⟨fun x => x.length == 2, [], true⟩ } =
@@ -37,6 +40,29 @@ theorem divKind_refused (t : Target) :
     compile { divRequest t with allowed := ⟨fun x => x.length == 2,
       [(zeroDivisor, .realization)], true⟩ } =
       .error (.failureNotAllowed zeroDivisor .mathematical [0, 0]) := rfl
+
+/-- The argument lists of length 2 or 3, with `zeroDivisor` allowed. -/
+def wideAllowed : Requirement (List W) :=
+  ⟨fun x => x.length == 2 || x.length == 3, [(zeroDivisor, .mathematical)], true⟩
+
+def wideRequest (t : Target) : Request :=
+  { divRequest t with
+    allowed := wideAllowed
+    lengths := [2, 3]
+    space_lengths := fun x h => by simpa [wideAllowed] using h
+    lengths_space := fun n h => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl
+      · exact ⟨[0, 0], rfl, rfl⟩
+      · exact ⟨[0, 0, 0], rfl, rfl⟩ }
+
+theorem divWide_refused (t : Target) :
+    compile (wideRequest t) = .error (.spaceNotCovered 3 2) ∧
+      wideAllowed.space [0, 0, 0] = true ∧ divModel.decl.space [0, 0, 0] = false ∧
+      ¬ divModel.decl.Covers wideAllowed :=
+  ⟨(compile_spaceNotCovered (r := wideRequest t) rfl rfl
+      (show unmet wideAllowed divModel.decl = [] by decide) rfl).1, rfl, rfl,
+    fun h => absurd (h [0, 0, 0] rfl) (by decide)⟩
 
 /-! ## 3. Unguarded value program -/
 

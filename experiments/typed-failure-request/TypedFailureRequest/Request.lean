@@ -13,6 +13,8 @@ program and a value program, their target ASTs and printed texts) or an `Unsuppo
 * a failure of the declaration derived from the model (`Model.decl`) is not allowed, by name
   and kind (`failureNotAllowed`, with the input at which it occurs);
 * a static obligation of `Outcomes.unmet` is unmet (`unmet`, with their names);
+* the declaration does not cover the requested space (`spaceNotCovered`, with a length of the
+  space and the number of parameters);
 * the frontend refuses the model (`frontend`), or the model has a division and a `let`
   (`fragment`);
 * a program does not meet the target pass's precondition (`precondition`, naming the program,
@@ -33,7 +35,9 @@ Theorems:
   contract accepts each AST's observation where its program's is expected.
 * `compile_paired`: where the status AST returns `0`, the value AST returns the model's
   denotation: the `select` of a divisor changes nothing where success is reported.
-* `compile_failureNotAllowed`, `compile_unmet`: the typed refusals.
+* `compile_failureNotAllowed`, `compile_unmet`, `compile_spaceNotCovered`: the typed refusals.
+* `covers_iff`, `compile_covers`: the check of the lengths decides `Decl.Covers`, and the
+  declaration of what `compile` returns covers the requested space: the domain is not narrowed.
 * `compile_noDiv_text`: for a model with no division, the value text is the text that
   `EndToEndRequest.compile` returns.
 -/
@@ -83,6 +87,7 @@ inductive Unsupported (t : Target) where
   | guarantee (required provided : Contract)
   | failureNotAllowed (name : String) (kind : FailureKind) (witness : List W)
   | unmet (obligations : List String)
+  | spaceNotCovered (length parameters : Nat)
   | frontend (diagnostic : String)
   | fragment (diagnostic : String)
   | precondition (program diagnostic : String) (issues : List t.adapter.Issue)
@@ -178,10 +183,14 @@ structure Request where
   /-- The name of the value function; the status function is `statusName name`. -/
   name : String
   guarantee : Contract
-  /-- The failures the caller allows, by name and kind, and whether success must be reachable.
-  Its `space` is not checked: `compile` does not read it, and `Decl.Covers` is not shown, so a
-  requirement with a wider space than the declaration's is accepted. -/
+  /-- The failures the caller allows, by name and kind, whether success must be reachable, and
+  the input space it needs. -/
   allowed : Requirement (List W)
+  /-- The lengths of the argument lists of `allowed.space`, by which `compile` decides
+  `Decl.Covers` (`covers_iff`): the space itself is a predicate on every list. -/
+  lengths : List Nat
+  space_lengths : ∀ x, allowed.space x = true → x.length ∈ lengths
+  lengths_space : ∀ n ∈ lengths, ∃ x, allowed.space x = true ∧ x.length = n
 
 def statusName (name : String) : String := name ++ "_status"
 
@@ -205,6 +214,25 @@ def firstNotAllowed (req : Requirement (List W)) (d : Decl (List W) W W) :
     Option (FailureCase (List W) W) :=
   d.failures.find? fun c => !req.failures.contains (c.name, c.kind)
 
+/-- The first length of the requested space that is not the number of the model's parameters. -/
+def firstUncovered (r : Request) : Option Nat :=
+  r.lengths.find? (· != r.model.params.length)
+
+/-- **The check decides coverage.** The declaration derived from the model covers the requested
+space exactly when every length of the space is the number of the model's parameters. -/
+theorem covers_iff (r : Request) : r.model.decl.Covers r.allowed ↔ firstUncovered r = none := by
+  constructor
+  · intro hc
+    refine List.find?_eq_none.2 fun n hn => ?_
+    obtain ⟨x, hx, rfl⟩ := r.lengths_space n hn
+    have := hc x hx
+    simp only [Model.decl] at this
+    simpa using this
+  · intro h x hx
+    have := List.find?_eq_none.1 h _ (r.space_lengths x hx)
+    simp only [Model.decl]
+    simpa using this
+
 /-- Strict compilation with allowed failures: an artifact, or the reason it is refused. -/
 def compile (r : Request) : Except (Unsupported r.target) (Artifact r.target) :=
   if implies adapterGuarantee r.guarantee then
@@ -212,9 +240,12 @@ def compile (r : Request) : Except (Unsupported r.target) (Artifact r.target) :=
     | some c => .error (.failureNotAllowed c.name c.kind c.witness)
     | none =>
       if unmet r.allowed r.model.decl = [] then
-        match programs r.target r.model with
-        | .ok (s, v) => assemble r.target r.name s v
-        | .error u => .error u
+        match firstUncovered r with
+        | some n => .error (.spaceNotCovered n r.model.params.length)
+        | none =>
+          match programs r.target r.model with
+          | .ok (s, v) => assemble r.target r.name s v
+          | .error u => .error u
       else .error (.unmet (unmet r.allowed r.model.decl))
   else .error (.guarantee r.guarantee adapterGuarantee)
 
@@ -246,7 +277,8 @@ theorem assemble_ok {t : Target} {name : String} {s v : Program} {art : Artifact
 
 theorem compile_ok_inv {r : Request} {art : Artifact r.target} (h : compile r = .ok art) :
     implies adapterGuarantee r.guarantee = true ∧ firstNotAllowed r.allowed r.model.decl = none ∧
-      unmet r.allowed r.model.decl = [] ∧ programs r.target r.model = .ok (art.status, art.value) ∧
+      unmet r.allowed r.model.decl = [] ∧ firstUncovered r = none ∧
+      programs r.target r.model = .ok (art.status, art.value) ∧
       assemble r.target r.name art.status art.value = .ok art := by
   unfold compile at h
   split at h
@@ -257,12 +289,22 @@ theorem compile_ok_inv {r : Request} {art : Artifact r.target} (h : compile r = 
       split at h
       · next hu =>
         split at h
-        · next s v hp =>
-          obtain ⟨rfl, rfl, -⟩ := assemble_ok h
-          exact ⟨hg, hf, hu, hp, h⟩
         · cases h
+        · next hc =>
+          split at h
+          · next s v hp =>
+            obtain ⟨rfl, rfl, -⟩ := assemble_ok h
+            exact ⟨hg, hf, hu, hc, hp, h⟩
+          · cases h
       · cases h
   · cases h
+
+/-- **The domain is not narrowed.** The declaration derived from the model of what `compile`
+returns covers the requested space (`Decl.Covers`), so `compile_admits` speaks of every input of
+that space. -/
+theorem compile_covers {r : Request} {art : Artifact r.target} (h : compile r = .ok art) :
+    r.model.decl.Covers r.allowed :=
+  (covers_iff r).2 (compile_ok_inv h).2.2.2.1
 
 /-- **Soundness.** What `compile` returns reads back, on every list of arguments of the length of
 the parameters, an outcome that the declaration derived from the model admits, whose failure is
@@ -277,7 +319,7 @@ theorem compile_admits {r : Request} {art : Artifact r.target} (h : compile r = 
         (∀ n e, readback s v = .err n e → ∃ k, (n, k) ∈ r.allowed.failures) ∧
         r.guarantee.accepts (obs (some s)) (obs (r.target.adapter.eval art.statusAst args)) = true ∧
         r.guarantee.accepts (obs (some v)) (obs (r.target.adapter.eval art.valueAst args)) = true := by
-  obtain ⟨hg, hf, hu, hp, ha⟩ := compile_ok_inv h
+  obtain ⟨hg, hf, hu, -, hp, ha⟩ := compile_ok_inv h
   obtain ⟨-, -, hs, hv, hsa, hva, -⟩ := assemble_ok ha
   refine ⟨?_, fun args hl => ?_⟩
   · obtain ⟨-, hall, hreq, -⟩ :=
@@ -314,7 +356,7 @@ theorem compile_paired {r : Request} {art : Artifact r.target} (h : compile r = 
     (args : List W) (hl : args.length = r.model.params.length)
     (h0 : r.target.adapter.eval art.statusAst args = some 0) :
     r.target.adapter.eval art.valueAst args = some (r.model.denote args) := by
-  obtain ⟨-, -, -, hp, ha⟩ := compile_ok_inv h
+  obtain ⟨-, -, -, -, hp, ha⟩ := compile_ok_inv h
   obtain ⟨-, -, hs, hv, hsa, hva, -⟩ := assemble_ok ha
   obtain ⟨hse, hve⟩ := programs_eval hp args hl
   have cs := (compileProgram_sound (name := statusName r.name) hs (g := .exactBits) rfl args).1
@@ -341,13 +383,26 @@ theorem compile_unmet {r : Request} (hg : implies adapterGuarantee r.guarantee =
     compile r = .error (.unmet (unmet r.allowed r.model.decl)) := by
   simp [compile, hg, hc, hu]
 
+/-- **Typed refusal of a narrower domain.** A length of the requested space that is not the
+number of the model's parameters is refused with that length, and the declaration does not cover
+the space. -/
+theorem compile_spaceNotCovered {r : Request} {n : Nat}
+    (hg : implies adapterGuarantee r.guarantee = true)
+    (hc : firstNotAllowed r.allowed r.model.decl = none) (hu : unmet r.allowed r.model.decl = [])
+    (hn : firstUncovered r = some n) :
+    compile r = .error (.spaceNotCovered n r.model.params.length) ∧
+      ¬ r.model.decl.Covers r.allowed := by
+  refine ⟨by simp [compile, hg, hc, hu, hn], fun hcov => ?_⟩
+  rw [covers_iff, hn] at hcov
+  cases hcov
+
 /-- **No change without failures.** For a model with no division, the value text is the text
 that `EndToEndRequest.compile` returns for the same model, target, name and guarantee. -/
 theorem compile_noDiv_text {r : Request} {art : Artifact r.target} (hd : r.model.body.hasDiv = false)
     (h : compile r = .ok art) {art' : EndToEndRequest.CompiledArtifact r.target}
     (h' : EndToEndRequest.compile ⟨r.model, r.target, r.name, r.guarantee⟩ = .ok art') :
     art.valueText = art'.text := by
-  obtain ⟨-, -, -, hp, ha⟩ := compile_ok_inv h
+  obtain ⟨-, -, -, -, hp, ha⟩ := compile_ok_inv h
   obtain ⟨-, -, -, -, -, hva, -, hvt⟩ := assemble_ok ha
   obtain ⟨-, hp', -, hast, htext, -⟩ := EndToEndRequest.compile_ok_inv h'
   simp only [programs, hd, Bool.false_eq_true, if_false, hp', Except.ok.injEq,
