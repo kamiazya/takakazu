@@ -10,7 +10,9 @@
 # manifest); rustc on the printed Rust and naga on the printed WGSL (scripts/check-generated.sh);
 # the Rust check of H4 (check_maxnum.rs against the printed max_num and min_num, which must pass);
 # the same check against f32::max and f32::min (H5, the negative control), whose outcome, pass or
-# fail, must equal the committed records/rust-check.json; and the tested claims of the manifest.
+# fail, must equal the committed records/rust-check.json; and the rules of tested-claims.txt on
+# the manifest (there are no tested claims at this revision; the rules still run on the claims
+# recorded unknown).
 #
 # Usage: bash experiments/f32-maxnum/check.sh
 set -euo pipefail

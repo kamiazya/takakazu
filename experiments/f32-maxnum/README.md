@@ -101,6 +101,10 @@ hypotheses.
   different sign, in one recorded build (rustc 1.97.1, x86_64-unknown-linux-gnu; settings in
   `records/rust-check.json`); not a property of `f32::max` in general (below).
 
+Any statement that relies on H2–H5 holds only as "assuming Hn (unknown under the
+pre-registration)". For example: assuming H2, the Rust and WGSL lowerings of a checked
+`maxNum a b` have the value of H1.
+
 Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext` and `Quot.sound` for
 `maxnum_bits`, `minnum_bits` and `c1`–`c5`; `propext` only for `maxNum_checked` and
 `minNum_checked`; `propext`, `Classical.choice`, `Quot.sound` for the four lowering theorems and
@@ -116,7 +120,8 @@ operands have values and `none` when either has none.
 
 ## Controls (H3)
 
-Each evaluates the definitions under `rne` on the variables `x` and `y` bound to bit patterns
+Written after the cap of H3 was passed (by the count above); these are not claims, and H3 is
+recorded unknown. Each evaluates the definitions under `rne` on the variables `x` and `y` bound to bit patterns
 (`n = 0x7FC00000`).
 
 | Control | Statement (theorem) |
@@ -128,6 +133,9 @@ Each evaluates the definitions under `rne` on the variables `x` and `y` bound to
 | C5 | `maxNum (+∞, n) = +∞`, `maxNum (-∞, 1.0) = 1.0`, `minNum (-∞, n) = -∞` (`c5`) |
 
 ## The Rust check (H4) and the built-ins (H5)
+
+This section reports what was observed **after the caps of H4 and H5 were passed; these are not
+claims**, and H4 and H5 are recorded unknown.
 
 `lake exe generate rust` prints `max_num(x: f32, y: f32) -> f32` and `min_num` from the checked
 lowering (`if (x) < (1.) { … } else { if (0.) < (x) { … } else { y } }`), and `generate wgsl` the
@@ -161,9 +169,10 @@ Results:
   check (on two NaNs they returned the first operand's bits, a NaN; the signalling NaN
   `0x7F800001` was returned unchanged by both the printed functions and the built-ins).
 
-What can be concluded (section 4, H5). The observed `f32::max` and `f32::min`, in this compiled
-binary with these settings, returned the second operand on two zeros of different sign, so
-calling them would not meet `maxNumSpec` there. **It does not show that every build does so**:
+What could be concluded (section 4, H5), **assuming H5 (unknown under the pre-registration)**.
+The observed `f32::max` and `f32::min`, in this compiled binary with these settings, returned the
+second operand on two zeros of different sign, so calling them would not meet `maxNumSpec`
+there. **It does not show that every build does so**:
 another toolchain, target, optimization level or call site may differ, and whether the check
 program, built with `-O`, inlined the library's function across the crate boundary was not
 examined. Nothing here shows what `f32::max` returns on two zeros in general; the repository's
@@ -174,8 +183,9 @@ on H5.
 `records/rust-check.json` on each run, and fails if they differ; whichever way H5 comes out, the
 run of the built-ins alone does not fail `check.sh`.
 
-WGSL: the printed WGSL validates with naga (naga-cli 30.0.2). H2 proves its value in the
-semantics of the WGSL AST only. No WGSL is run here, and on a WGSL implementation a NaN or an
+WGSL: the printed WGSL validates with naga (naga-cli 30.0.2), observed after the cap of H4. The
+WGSL lowering theorem (shown after H2's cap, not a claim) is about the semantics of the WGSL AST
+only. No WGSL is run here, and on a WGSL implementation a NaN or an
 infinite operand of `<` may be an indeterminate value under the Finite Math Assumption
 (§ 15.7.2), so Rust's answer on a NaN is **not claimed** for WGSL on a real implementation.
 
