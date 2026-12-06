@@ -348,19 +348,20 @@ grep -qxF 'mul 0d800000 0d800000 = 00000000' out/rounding_cpu.txt || { echo "the
 grep -qxF 'mul_checked 0d800000 0d800000 = none' out/rounding_cpu.txt || { echo "the checked product is not rejected" >&2; exit 1; }
 python3 "$tc" set "$rec" rounding.lines "$(wc -l < out/rounding_cpu.txt | tr -d ' ')"
 
-step "generate check: the proven claims are met; target_side_condition_expressible, which is not proven, is not"
-lake exe generate check derivation_sound=proven,published_api=proven,non_preserving_step_refused=proven,raw_step_lowering=proven,rounding_loses_refinement=proven
+step "generate check: the proven claims are met; target_side_condition_expressible_rust and _wesl, which are not proven, are not"
+lake exe generate check derivation_sound=proven,published_api=proven,non_preserving_step_refused=proven,raw_step_lowering_rust=proven,raw_step_lowering_wesl=proven,rounding_loses_refinement=proven
 set +e
-lake exe generate check derivation_sound=proven,target_side_condition_expressible=proven > out/check_unmet.log 2>&1
+lake exe generate check derivation_sound=proven,target_side_condition_expressible_rust=proven,target_side_condition_expressible_wesl=proven > out/check_unmet.log 2>&1
 rc=$?
 set -e
 cat out/check_unmet.log
-if [ "$rc" -ne 1 ] || ! grep -qF 'target_side_condition_expressible: required proven, actual unknown' out/check_unmet.log \
-  || [ "$(grep -c '^  [a-z_0-9]*: required' out/check_unmet.log || true)" -ne 1 ]; then
-  echo "generate check did not report exactly target_side_condition_expressible as unmet with exit code 1 (exit code $rc)" >&2
+if [ "$rc" -ne 1 ] || ! grep -qF 'target_side_condition_expressible_rust: required proven, actual unknown' out/check_unmet.log \
+  || ! grep -qF 'target_side_condition_expressible_wesl: required proven, actual unknown' out/check_unmet.log \
+  || [ "$(grep -c '^  [a-z_0-9]*: required' out/check_unmet.log || true)" -ne 2 ]; then
+  echo "generate check did not report exactly target_side_condition_expressible_rust and target_side_condition_expressible_wesl as unmet with exit code 1 (exit code $rc)" >&2
   exit 1
 fi
-echo "generate check: target_side_condition_expressible unmet (exit code 1), as expected"
+echo "generate check: target_side_condition_expressible_rust and target_side_condition_expressible_wesl unmet (exit code 1), as expected"
 
 step "tested claims: the manifest states what the checks above observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json

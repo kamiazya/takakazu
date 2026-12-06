@@ -5,7 +5,8 @@ programs_match_model	on the {vectors.count} vector argument lists
 reference_matches_python	on {python.count} argument lists, {python.mismatches} mismatches
 rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
 wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
-artifact_hash_matches	of the {hash.files} files written
+artifact_hash_matches_rust	of the {hash.files} files written
+artifact_hash_matches_wesl	of the {hash.files} files written
 cpu_matches_vectors	with rustc {rustc} on {host}
 cpu_matches_vectors	on the {cpu.vectors} vector argument lists ({cpu.vectors.mismatches} mismatches)
 cpu_mutants	compiled with rustc {rustc} on {host}
