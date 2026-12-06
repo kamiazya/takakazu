@@ -1,0 +1,10 @@
+{
+ "what": "wall time and peak resident memory of one run of experiments/finite-graphs/check.sh",
+ "note": "measured after implementation, one run; Lean builds were already up to date (incremental, nothing recompiled), so the time is that of the checks on cached builds, not of a clean build; peak memory is the largest resident set of any child process waited for (Python resource.getrusage(RUSAGE_CHILDREN).ru_maxrss); an observation of one machine, not a claim",
+ "date": "2026-12-06T14:18:12Z",
+ "machine": "x86_64, Linux 6.18, 4 logical CPUs, Intel Xeon processor (virtual machine, not dedicated)",
+ "lean": "4.19.0",
+ "exit_code": 0,
+ "wall_seconds": 3.7,
+ "max_rss_kib": 269072
+}
