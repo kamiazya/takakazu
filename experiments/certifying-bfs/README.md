@@ -75,7 +75,9 @@ The first seven use only the structural part `checkCore` (`checkCore_chain`, `ch
 `checkCore_le_path`). `CertifyingBfs/Example.lean` decides, by the kernel (`decide`), that the
 structural part accepts the certificate of a 5-vertex graph with a self-loop, a repeated edge and
 an unreachable vertex, and rejects it with one label shifted (`shifted_rejected`) and with the
-unreachable vertex claimed through a missing edge (`unreachable_claimed_rejected`). `Axioms.lean`
+unreachable vertex claimed through a missing edge (`unreachable_claimed_rejected`). `four_unreachable` is conditional: it derives that vertex 4
+is unreachable from `check g 0 cert = true`, and that the full check (with the digest) accepts
+the certificate is shown only by a `#guard`, that is by compiled code, not by the kernel. `Axioms.lean`
 lists 27 theorems; each depends on `propext`, `Classical.choice` and `Quot.sound` at most.
 
 Completeness, that `check` accepts the certificate of every correct BFS, is not proven
