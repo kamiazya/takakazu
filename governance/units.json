@@ -1098,6 +1098,14 @@
     "retain"
    ],
    "scope": "failure-dependent transitions of a stateful component composed, as Lake path dependencies, of the heat part of experiments/stateful-lifecycle and the pattern part of experiments/derived-reuse: heat jobs of k steps with a declared failure of the step (an Evidentc.Outcomes.Decl of kind realization), injected retries within and beyond a bound, resource failures, device faults and a device loss, a declared partial commit, and a stale-cache policy; no advance or publication outside the declared transitions, retry as one attempt, recovery after reset and reinit, and lost instances failing until reinitialized, proven for every sequence of operations, and a differential test of a Rust host on the CPU that realizes each injection, with eight variants; no refinement against the single pending step of stateful-lifecycle, no cache of values derived from the heat part, no GPU, Lean v4.19.0"
+  },
+  {
+   "unit": "lifecycle-compose/package",
+   "experiment": "lifecycle-compose",
+   "destinations": [
+    "retain"
+   ],
+   "scope": "a generic lifecycle contract stated once (transition table with invariant, refinement over histories, identity, points of a step and reuse facets), its independent product and forwarding layer, with experiments/stateful-lifecycle, experiments/derived-reuse and the composite of experiments/failure-transitions as instances through Lake path dependencies and no change to them, and negative controls refuted in the kernel; the contract is a candidate for evidentc-core, to be assessed separately under docs/placement-policy.md; Lean only, no host, Lean v4.19.0"
   }
  ]
 }
