@@ -1,0 +1,12 @@
+# certifying-bfs: a checker of breadth-first-search certificates for finite directed graphs, with
+# its soundness theorems. Lean core and the shared evidentc library only (no mathlib).
+name = "certifying-bfs"
+defaultTargets = ["CertifyingBfs"]
+
+# The shared evidentc library at the repository root (no mathlib), for SHA-256.
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "CertifyingBfs"
