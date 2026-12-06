@@ -75,10 +75,10 @@ ran under `ulimit -v` of 4 GiB and none failed (peak resident set sizes in `reco
 | Hypothesis | Outcome |
 |---|---|
 | H1 bits | proven: `maxnum_bits`, `minnum_bits` (`F32Maxnum/Defs.lean`), on every pair of bit patterns under `rne` |
-| H2 lowerings | proven: `maxNum_toRust`, `minNum_toRust`, `maxNum_toWgsl`, `minNum_toWgsl`, instances of `Ir.FExpr.toRust_evalF32` and `Ir.FExpr.toWgsl_evalF32`; no new lowering code. Premise: the expression is checked (`maxNum_checked`, `minNum_checked`: it is when `a` reads a variable and `a`, `b` are checked) |
-| H3 controls | proven, kernel-decided (`decide +kernel`): `c1`–`c5` |
-| H4 Rust and WGSL | tested: 0 of 882 comparisons failed on the 441 pairs; the printed WGSL validates with naga |
-| H5 the built-in differs | observed: the check fails on the built-ins, 4 of 882 comparisons, all on two zeros of different sign |
+| H2 lowerings | proven: `maxNum_toRust`, `minNum_toRust`, `maxNum_toWgsl`, `minNum_toWgsl`, instances of `Ir.FExpr.toRust_evalF32` and `Ir.FExpr.toWgsl_evalF32`; no new lowering code. Premise: the expression is checked (`maxNum_checked`, `minNum_checked`: it is when `a` reads a variable and `a`, `b` are checked). This status holds under the narrow reading of the counting convention (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
+| H3 controls | proven, kernel-decided (`decide +kernel`): `c1`–`c5`. This status holds under the narrow reading of the counting convention (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
+| H4 Rust and WGSL | tested: 0 of 882 comparisons failed on the 441 pairs; the printed WGSL validates with naga. This status holds under the narrow reading of the counting convention (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
+| H5 the built-in differs | observed: the check fails on the built-ins, 4 of 882 comparisons, all on two zeros of different sign, in one recorded build (rustc 1.97.1, x86_64-unknown-linux-gnu; settings in `records/rust-check.json`), not a property of `f32::max` in general. This status holds under the narrow reading of the counting convention (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
 
 Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext` and `Quot.sound` for
 `maxnum_bits`, `minnum_bits` and `c1`–`c5`; `propext` only for `maxNum_checked` and
