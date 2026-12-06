@@ -26,6 +26,7 @@ def swapLit (a b : FExpr) : FExpr → FExpr
   | .sub c d => .sub (swapLit a b c) (swapLit a b d)
   | .mul c d => .mul (swapLit a b c) (swapLit a b d)
   | .div c d => .div (swapLit a b c) (swapLit a b d)
+  | .neg c => .neg (swapLit a b c)
   | e => if e = a then b else e
 
 def swapLitProgram (a b : FExpr) (p : F32Program) : F32Program :=

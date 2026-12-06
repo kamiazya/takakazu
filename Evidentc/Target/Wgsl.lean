@@ -209,6 +209,14 @@ are evaluated as in the `u32` subset, and the `f32` parameters are kept apart, i
 * `a + b`, `a - b`, `a * b` and `a / b` on `f32` are `ops.add a b`, `ops.sub a b`,
   `ops.mul a b` and `ops.div a b`, `f32(e)` on a `u32` value is `ops.ofU32 e`
   (§ 17.1.2.4), and `sqrt(e)` is `ops.sqrt e` (§ 17.5.58), each a function of its operands;
+* `-e` on `f32` is `ops.neg e` (§ 8.8 Arithmetic Expressions, negation), on every operand, a
+  literal included: WGSL has no negative literal token, so `-1.5` is the negation of `1.5`. When
+  `e` is a literal, `-e` is a const-expression, evaluated in `AbstractFloat`, where negation is
+  exact and cannot overflow; the value is then converted to `f32` as the literal's own value
+  would be, rounding up or down, which is the same set of values mirrored. With
+  `ops = Binary32.rne` it is `Binary32.neg`, the sign bit flipped. Under the Finite Math
+  Assumption (§ 15.7.2) the sign of a zero may be ignored and a NaN may be an indeterminate value,
+  so `-(+0)` may be `+0` on a GPU, as for the other operations;
 * `sqrt(e)` is given a value only when `e` reads a variable, so that it is not a
   const-expression either;
 * `trunc(e)` is `ops.trunc e` (§ 17.5.63: the nearest whole number whose magnitude is at most
@@ -398,6 +406,8 @@ inductive Expr where
   /-- `(e)`. -/
   | paren (e : Expr)
   | bin (op : BinOp) (lhs rhs : Expr)
+  /-- `-e`, the negation of an `f32` value (§ 8.8). -/
+  | neg (e : Expr)
   /-- `f32(e)`, the conversion of a `u32` value. -/
   | f32Of (e : Expr)
   /-- `sqrt(e)`, the built-in function (§ 17.5.58) on `f32`. -/
@@ -556,17 +566,18 @@ def Expr.hasVar : Expr → Bool
   | .lit _ | .f32Lit _ _ => false
   | .paren a => a.hasVar
   | .bin _ a b => a.hasVar || b.hasVar
-  | .f32Of a | .sqrt a | .trunc a | .floor a | .u32Of a | .bitcastF32 a => a.hasVar
+  | .neg a | .f32Of a | .sqrt a | .trunc a | .floor a | .u32Of a | .bitcastF32 a => a.hasVar
   | .select _ a b t f => a.hasVar || b.hasVar || t.hasVar || f.hasVar
 
 /-- No `+`, `-`, `*`, `/`, `sqrt`, `trunc` or `floor` in the expression is a const-expression: each has an
 operand that reads a variable. A `u32` overflow can then only happen at run time, where it wraps, and an `f32`
-operation is evaluated in `f32` at run time, not in `AbstractFloat` before the shader runs. -/
+operation is evaluated in `f32` at run time, not in `AbstractFloat` before the shader runs. A
+negation `-e` may be a const-expression: it is exact and cannot overflow in `AbstractFloat`. -/
 def Expr.noConstArith : Expr → Bool
   | .var _ | .lit _ | .f32Lit _ _ => true
   | .paren a => a.noConstArith
   | .bin op a b => (!op.canOverflow || a.hasVar || b.hasVar) && a.noConstArith && b.noConstArith
-  | .f32Of a => a.noConstArith
+  | .neg a | .f32Of a => a.noConstArith
   | .sqrt a | .trunc a | .floor a => a.hasVar && a.noConstArith
   | .u32Of a | .bitcastF32 a => a.noConstArith
   | .select _ a b t f => a.noConstArith && b.noConstArith && t.noConstArith && f.noConstArith
@@ -618,7 +629,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .bin op a b =>
     if op.canOverflow && !a.hasVar && !b.hasVar then none
     else do op.apply (← a.eval env) (← b.eval env)
-  | .f32Of _ | .sqrt _ | .trunc _ | .floor _ | .u32Of _ | .bitcastF32 _ => none
+  | .neg _ | .f32Of _ | .sqrt _ | .trunc _ | .floor _ | .u32Of _ | .bitcastF32 _ => none
   | .select op a b t f => do
     let x ← a.eval env
     let y ← b.eval env
@@ -728,6 +739,7 @@ def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
       | .mul => do pure (ops.mul (← a.evalF32 env fenv) (← b.evalF32 env fenv))
       | .div => do pure (ops.div (← a.evalF32 env fenv) (← b.evalF32 env fenv))
       | _ => none
+  | .neg a => do pure (ops.neg (← a.evalF32 env fenv))
   | .f32Of a => do pure (ops.ofU32 (← a.eval env))
   | .sqrt a => if a.hasVar then do pure (ops.sqrt (← a.evalF32 env fenv)) else none
   | .trunc a => if a.hasVar then do pure (ops.trunc (← a.evalF32 env fenv)) else none
@@ -794,6 +806,7 @@ def paramTemplate : String := "$param_name: $param_type"
 def paramSeparator : String := ", "
 def binTemplate : String := "$lhs $op $rhs"
 def parenTemplate : String := "($expr)"
+def negTemplate : String := "-$expr"
 def litTemplate : String := "$digits$suffix"
 def f32LitTemplate : String := "$int.$frac"
 def f32OfTemplate : String := "f32($expr)"
@@ -848,7 +861,9 @@ def allTys : List Ty := [.u32, .f32]
 example : ∀ t : Ty, t ∈ allTys := by intro t; cases t <;> decide
 
 /-- An operand of a binary operator or of a comparison: compound operands (binary
-operations) are parenthesized. A `select` is a call expression, which needs none. -/
+operations) are parenthesized. A `select` is a call expression, which needs none. The operand of
+`-` is parenthesized when it is a binary operation or a negation: `--` is a token of WGSL
+(§ 16.3, the decrement), so `--x` would not parse as a double negation. -/
 def Expr.print : Expr → String
   | .var n => n
   | .lit n => fill litTemplate [("digits", toString n), ("suffix", Ty.u32.literalSuffix)]
@@ -862,6 +877,11 @@ def Expr.print : Expr → String
       | .bin .. => fill parenTemplate [("expr", s)]
       | _ => s
     fill binTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print)]
+  | .neg a =>
+    let operand := match a with
+      | .bin .. | .neg .. => fill parenTemplate [("expr", a.print)]
+      | _ => a.print
+    fill negTemplate [("expr", operand)]
   | .f32Of a => fill f32OfTemplate [("expr", a.print)]
   | .sqrt a => fill sqrtTemplate [("expr", a.print)]
   | .trunc a => fill truncTemplate [("expr", a.print)]
@@ -1013,6 +1033,18 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.floor (.var "t"))).evalF32 Binary32.rne [.inr 0xBF000000] =
   some 0xBF800000
 #guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.floor (.f32Lit 25 1))).evalF32 Binary32.rne [.inr 0] = none
+-- Unary minus: `--` is never printed; a call needs no parentheses.
+#guard (Expr.neg (.neg (.var "x"))).print = "-(-x)"
+#guard (Expr.neg (.bin .add (.var "a") (.var "b"))).print = "-(a + b)"
+#guard (Expr.bin .sub (.var "a") (.neg (.var "b"))).print = "a - -b"
+#guard (Expr.sqrt (.neg (.var "x"))).print = "sqrt(-x)"
+#guard (Expr.neg (.sqrt (.var "x"))).print = "-sqrt(x)"
+#guard (Expr.neg (.f32Of (.var "n"))).print = "-f32(n)"
+#guard (Expr.neg (.f32Lit 15 1)).print = "-1.5"
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.neg (.f32Lit 15 1))).evalF32 Binary32.rne [.inr 0] =
+  some 0xBFC00000
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.sqrt (.neg (.f32Lit 15 1)))).evalF32 Binary32.rne
+  [.inr 0] = none
 #guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.bin .mul (.f32Of (.var "x")) (.f32Lit 5 1))).evalF32
   Binary32.rne [.inl 3] = some 0x3FC00000
 -- An `f32` operation on two literals is a const-expression and is not given a value.

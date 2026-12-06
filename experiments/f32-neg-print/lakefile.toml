@@ -1,0 +1,16 @@
+# F32NegPrint: expressions with unary minus and their canonical forms (F32NegPrint.lean), and
+# the program that prints them (Main.lean): Lean core and evidentc only.
+name = "f32-neg-print"
+defaultTargets = ["F32NegPrint", "cases"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "F32NegPrint"
+
+[[lean_exe]]
+name = "cases"
+root = "Main"
