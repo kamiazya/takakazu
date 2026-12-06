@@ -160,10 +160,14 @@ def claims : List Claim := [
     "lowered by the checked Rust lowering of the shared IR, for every binary32 interface ops, the Rust AST of each of the twelve functions returns the component of add, mul, divNaive, smithC, smithD or divSmithSel (Smith's division with the branch chosen by the f32 comparison of the shared IR, Evidentc.Ir.FExpr.selectLt) over ops on every argument list, with each +, −, *, / one operation of ops in the order written"⟩,
   ⟨"wgsl_ast_denotes_program", .proven, "ComplexPairs.addReWgsl_evalF32, ComplexPairs.addImWgsl_evalF32, ComplexPairs.mulReWgsl_evalF32, ComplexPairs.mulImWgsl_evalF32, ComplexPairs.divNaiveReWgsl_evalF32, ComplexPairs.divNaiveImWgsl_evalF32, ComplexPairs.smithCReWgsl_evalF32, ComplexPairs.smithCImWgsl_evalF32, ComplexPairs.smithDReWgsl_evalF32, ComplexPairs.smithDImWgsl_evalF32, ComplexPairs.smithReWgsl_evalF32, ComplexPairs.smithImWgsl_evalF32, ComplexPairs.wgsl_noConstArith, ComplexPairs.smith_wgsl_noConstArith, from Evidentc.Ir.F32Program.toWgsl?_eval",
     "lowered by the checked WGSL lowering of the shared IR, for every binary32 interface ops, the WGSL AST of each of the twelve functions returns its component over ops on every argument list, and no +, −, * or / of it is a const-expression. This is about the semantics of the WGSL AST, which evaluates both values of a select: on a WGSL implementation, where the branch of complex_div_smith_re or complex_div_smith_im that is not chosen divides by zero or overflows (for one, d = 0), the Finite Math Assumption (§ 15.7.2) lets the result of the select be an indeterminate value"⟩,
-  ⟨"lowering_keeps_exact_meaning", .proven, "ComplexPairs.rust_exact, ComplexPairs.wgsl_exact, ComplexPairs.rust_div_exact, ComplexPairs.wgsl_div_exact",
-    "evaluated over exact real scalars, the Rust and the WGSL ASTs of complex_add_* and complex_mul_* return the components of + and · of ℂ; for a divisor other than (0, 0) those of complex_div_naive_* return the components of /, as do those of complex_div_smith_c_* where c ≠ 0 and those of complex_div_smith_d_* where d ≠ 0. Not proven over exact real scalars for complex_div_smith_re and complex_div_smith_im, which choose the branch themselves"⟩,
-  ⟨"lowering_keeps_error_bounds", .proven, "ComplexPairs.rust_add_error, ComplexPairs.rust_mul_error, ComplexPairs.wgsl_add_error, ComplexPairs.wgsl_mul_error",
-    "evaluated in Evidentc.Binary32.rne, the Rust and the WGSL ASTs of the sum and of the product return finite values within the bounds of add_error_bound and, where no exact product underflows, of mul_error_bound, under the hypotheses of those claims. Whether the f32 of a target is that interface is not part of this claim: rust_f32_is_ieee_binary32 (assumed), wgsl_f32_is_ieee_binary32 (unknown)"⟩,
+  ⟨"lowering_keeps_exact_meaning_rust", .proven, "ComplexPairs.rust_exact, ComplexPairs.rust_div_exact",
+    "evaluated over exact real scalars, the Rust ASTs of complex_add_* and complex_mul_* return the components of + and · of ℂ; for a divisor other than (0, 0) those of complex_div_naive_* return the components of /, as do those of complex_div_smith_c_* where c ≠ 0 and those of complex_div_smith_d_* where d ≠ 0. Not proven over exact real scalars for complex_div_smith_re and complex_div_smith_im, which choose the branch themselves"⟩,
+  ⟨"lowering_keeps_exact_meaning_wesl", .proven, "ComplexPairs.wgsl_exact, ComplexPairs.wgsl_div_exact",
+    "evaluated over exact real scalars, the WGSL ASTs of complex_add_* and complex_mul_* return the components of + and · of ℂ; for a divisor other than (0, 0) those of complex_div_naive_* return the components of /, as do those of complex_div_smith_c_* where c ≠ 0 and those of complex_div_smith_d_* where d ≠ 0. Not proven over exact real scalars for complex_div_smith_re and complex_div_smith_im, which choose the branch themselves"⟩,
+  ⟨"lowering_keeps_error_bounds_rust", .proven, "ComplexPairs.rust_add_error, ComplexPairs.rust_mul_error",
+    "evaluated in Evidentc.Binary32.rne, the Rust ASTs of the sum and of the product return finite values within the bounds of add_error_bound and, where no exact product underflows, of mul_error_bound, under the hypotheses of those claims. Whether the f32 of Rust is that interface is not part of this claim: rust_f32_is_ieee_binary32 (assumed)"⟩,
+  ⟨"lowering_keeps_error_bounds_wesl", .proven, "ComplexPairs.wgsl_add_error, ComplexPairs.wgsl_mul_error",
+    "evaluated in Evidentc.Binary32.rne, the WGSL ASTs of the sum and of the product return finite values within the bounds of add_error_bound and, where no exact product underflows, of mul_error_bound, under the hypotheses of those claims. Whether the f32 of WGSL is that interface is not part of this claim: wgsl_f32_is_ieee_binary32 (unknown)"⟩,
   ⟨"operations_as_written", .assumed, "by construction of ComplexPairs.Defs, not a theorem",
     "the definitions are the intended formulas (componentwise sum, the product (a·c − b·d, a·d + b·c), the textbook quotient, Smith's Algorithm 116), each applying the scalar operations of its interface once in the order written. This is by reading the definitions, except what algebraic_interpretation and division_exact_scalars prove of them over exact scalars"⟩,
   ⟨"rust_f32_is_ieee_binary32", .assumed, "Rust reference of Rust 1.97.1 (f32 is IEEE 754 binary32); rustc sets no fast-math flag, so it neither reassociates nor contracts f32 +, −, * and / (not proven here)",
@@ -203,11 +207,27 @@ def costMember (depth : Nat) : String :=
      Cost.ofWgslF32 smithCReWgsl, Cost.ofWgslF32 smithCImWgsl, Cost.ofWgslF32 smithDReWgsl,
      Cost.ofWgslF32 smithDImWgsl, Cost.ofWgslF32 smithReWgsl, Cost.ofWgslF32 smithImWgsl]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "algebraic_interpretation" | "division_exact_scalars" | "add_error_bound" | "mul_error_bound"
+  | "mul_re_not_relative" | "field_laws_fail" | "division_binary32_controls"
+  | "abs_le_compares_magnitudes" | "layouts_agree" | "model_mutations_fail"
+  | "operations_as_written" | "model_matches_python" | "python_controls" => some (.shared, .model)
+  | "smith_select_equals_model" | "smith_select_matches_model" => some (.shared, .lowering)
+  | "lowering_keeps_exact_meaning_rust" | "lowering_keeps_error_bounds_rust" =>
+    some (.rust, .lowering)
+  | "lowering_keeps_exact_meaning_wesl" | "lowering_keeps_error_bounds_wesl" =>
+    some (.wesl, .lowering)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "complex numbers as pairs (re, im) of scalars with the scalar semantics a parameter: sum, product, the textbook division and Smith's division, read in mathlib's ℂ over exact real scalars and with error bounds for the sum and the product in IEEE 754 binary32; one structure written out, not a composite type system"),
     ("cost", costMember 1),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def bits (x : BitVec 32) : String := toString x.toNat
 
@@ -222,7 +242,7 @@ def main (args : List String) : IO UInt32 := do
       let words := [z.1, z.2, w.1, w.2] ++ results.flatMap fun r => [r.1, r.2]
       IO.println (" ".intercalate (words.map bits))
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | ["smith-sel"] =>
     IO.println s!"divSmithSel differs from divSmith32 on {smithSelDiffers} of {vectorInputs.length} vector inputs"

@@ -1,5 +1,6 @@
 import IterativeRefinement.Defs
 import Evidentc.Claim
+import Evidentc.Report
 
 /-!
 Generator of the test vectors and of the manifest of the iterative-refinement experiment.
@@ -205,10 +206,22 @@ def claims : List Claim := [
     "not proven or not attempted: convergence and its rate (see convergence); systems larger than 2x2, where the exact inverse norm used by the test is not cheap and a bound such as diagonal dominance would replace it; other formats for the inner solve (binary16, bfloat16) or the residual (binary64 instead of exact); a tighter or componentwise error bound; GPU targets, where WGSL may flush subnormals to zero (WGSL § 15.7.2), which changes the iterates but not the soundness of the exact test; running time"⟩
 ]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place. -/
+def places : String → Option (Report.Target × Report.Layer)
+  | "acceptance_test_sound" | "exact_solution" | "accepted_results_sound"
+  | "exact_solutions_accepted" | "outcomes_distinguished" | "termination_budget" | "escalation"
+  | "negative_controls" | "convergence" => some (.shared, .model)
+  | "prototype_matches_reference" | "prototype_random_sound" | "prototype_mutants"
+  | "cost_comparison" | "host_arithmetic" | "prototype_proven" => some (.rust, .execution)
+  | _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "iterative refinement of a 2x2 linear system with binary32 entries: a binary32 LU factorization with partial pivoting, exact integer residuals, and an exact acceptance test that bounds the error by Cramer's rule, within a budget of inner solves, with outcomes accepted, budgetExhausted, notConverging, factorizationFailed and invalid, and escalation to the exact rational solution"),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -216,7 +229,7 @@ def main (args : List String) : IO UInt32 := do
     for (fam, inputs) in families do
       for p in inputs do IO.println (solveLine fam p)
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | _ =>
     IO.eprintln "usage: generate (vectors | manifest)"
     pure 2

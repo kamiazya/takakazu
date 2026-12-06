@@ -1,7 +1,7 @@
 // Runs the WGSL rayleigh function emitted by experiments/derive-rayleigh as a wgpu compute
 // shader on the Vulkan backend, on every f32 input from 1 to 10^6 (nm), and compares each
-// result with the emitted Rust rayleigh function on the CPU (claim cpu_gpu_agreement of
-// derive-rayleigh) and with the formula k / (x / 1000)^4 in f64.
+// result with the emitted Rust rayleigh function on the CPU (claims cpu_gpu_agreement_rust and
+// cpu_gpu_agreement_wesl of derive-rayleigh) and with the formula k / (x / 1000)^4 in f64.
 //
 // Usage: rayleigh WGSL_FILE
 //
