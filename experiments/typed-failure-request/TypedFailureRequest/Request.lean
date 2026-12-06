@@ -178,7 +178,9 @@ structure Request where
   /-- The name of the value function; the status function is `statusName name`. -/
   name : String
   guarantee : Contract
-  /-- The failures the caller allows, and the input space it requires. -/
+  /-- The failures the caller allows, by name and kind, and whether success must be reachable.
+  Its `space` is not checked: `compile` does not read it, and `Decl.Covers` is not shown, so a
+  requirement with a wider space than the declaration's is accepted. -/
   allowed : Requirement (List W)
 
 def statusName (name : String) : String := name ++ "_status"

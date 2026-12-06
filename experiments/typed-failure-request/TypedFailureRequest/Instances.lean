@@ -11,8 +11,8 @@ that allow `zeroDivisor` (`div_compiles`, `divDiv_compiles`). From `compile_admi
 
 * the implementation that the artifacts of `a / b` read back is `Certified divReq divDecl` of
   `failure-outcomes` (`div_certified`), for either target;
-* where the status AST of `a / b` returns `0`, the divisor is not zero, so its guard
-  `select(b == 0, 1, b)` is `b` (`div_status_zero`).
+* where the status AST of `a / b` returns `0`, the divisor is not zero, so the Lean `if` that
+  its guard `select(b == 0, 1, b)` denotes is `b` (`div_status_zero`).
 
 The xoshiro128++ output of `model-frontend-models`, which has no division, compiles under a
 requirement that allows no failure, and its value text is the text that `end-to-end-request`
@@ -90,7 +90,8 @@ theorem div_certified {t : Target} {art : Artifact t} (h : compile (divRequest t
   exact FailureOutcomes.Examples.div_certified
 
 /-- **The guard of `a / b` is paired with the status.** Where the status AST returns `0`, the
-divisor is not zero and its guard `select(b == 0, 1, b)` is `b`. -/
+divisor is not zero. The second conjunct is the Lean `if` that the guard `select(b == 0, 1, b)`
+denotes, not a statement about the AST's `select`. -/
 theorem div_status_zero {t : Target} {art : Artifact t} (h : compile (divRequest t) = .ok art)
     (a b : W) (h0 : t.adapter.eval art.statusAst [a, b] = some 0) :
     b ≠ 0 ∧ (if b = 0 then 1 else b) = b := by

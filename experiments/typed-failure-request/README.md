@@ -88,10 +88,14 @@ only `propext`, `Classical.choice` and `Quot.sound`.
   `compileProgram_sound`. No proof is per model. For `a / b`, the implementation that the
   artifacts read back is `Certified divReq divDecl` of `failure-outcomes`, on either target
   (`div_certified`).
-- **H3, no silent totalization:**
-  - `compile_paired`: where the status AST returns `0`, the value AST returns the denotation.
-  - `div_status_zero`: for `a / b`, where the status AST returns `0`, `b ≠ 0`, so the guard is
-    `b`.
+- **H3, no silent totalization:** what refuses a `select` that only hides a failure is
+  `compile_admits`: at an input where the model fails, the read-back outcome must be the
+  declared failure, so a status that reports success there is not admitted.
+  - `compile_paired` states one direction only: where the status AST returns `0`, the value AST
+    returns the denotation.
+  - `div_status_zero`: for `a / b`, where the status AST returns `0`, `b ≠ 0`. Its second
+    conjunct is the Lean `if` that the guard denotes, `(if b = 0 then 1 else b) = b`, not a
+    statement about the AST's `select`.
   - The guarded value program with a status that always reports success passes the targets
     (`Negative.hide_assembles`), and its outcome is not admitted (`Negative.hide_not_admitted`).
 - **H5, no change without failures:** `compile_noDiv_text`, for every model with no division.
@@ -142,6 +146,9 @@ admitted (`compile_admits`).
 
 - The status program needs no `select`: `isZero` passes the IR check, so the fallback to
   `select` was not used.
+- "`d` is zero" is `((d - 1) & ~d) >> 31`, not the pre-registered `((d | (~d + 1)) >> 31) ^ 1`.
+  Both are free of `select` and pass the IR check; the bound for the proof `isZero_val` follows
+  from `Nat.and_le_left` and `Nat.and_le_right`, with no lemma on `|`.
 - The manifest places each claim with a target and a layer, as the manifests of the pull
   request "Give manifest claims a target and a layer from a shared placement table" (#413) do.
   That pull request is not on the base of this experiment, so the table `places` is local and
@@ -150,6 +157,13 @@ admitted (`compile_admits`).
 
 ## Limits
 
+- `allowed.space` is not checked: `compile` does not read it, and `Decl.Covers` is not shown, so
+  a requirement with a wider space than the declaration's (argument lists of the length of the
+  parameters) is accepted. The criterion of #360 that the domain is not silently narrowed is
+  therefore not established by this request; the proven claims say nothing about that space.
+- `allowed` must list exactly the declared failures (`Decl.Allowed` is both ways, through
+  `unmet`): a model with no division under a requirement that allows `zeroDivisor` is refused
+  with `unmet`.
 - One failure name, `zeroDivisor`. The status word has two values, so a model with several
   kinds of failure would need a status per name; that is not built.
 - A model with a division and a `let` is refused (`fragment`). A divisor that contains a
@@ -166,8 +180,9 @@ admitted (`compile_admits`).
   that a model that may fail compiles only when its failures are allowed, with a theorem that
   the target ASTs read back an outcome that the declaration derived from the model admits?
 - **Proposed destination.** `retain`.
-- **Why it stays.** `scripts/placement-collect.py graph` gives the same closure of 12 packages
-  for `retain`, `evidentc-core` and `test-infrastructure`: evidentc and evident-std, and the
+- **Why it stays.** `scripts/placement-collect.py graph` gives the same closure of 12 packages,
+  the experiment's own included, for `retain`, `evidentc-core` and `test-infrastructure`; the
+  other 11 are evidentc and evident-std, and the
   experiments `end-to-end-request` (itself proposed for `retain` only), `failure-outcomes`,
   `model-frontend`, `model-frontend-models`, `target-capabilities`, `transform-composition`,
   `conformance-harness`, `xoshiro128-output` and `swar-byte-eq`. A package that requires an

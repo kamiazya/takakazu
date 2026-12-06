@@ -135,7 +135,7 @@ def claims : List Claim := [
   ⟨"wgsl_semantics_faithful", .assumed, "the claim of the same name in the manifests of the experiments that use the shared lowering, for example xoshiro128-output",
     "Evidentc.Wgsl.U32FnDef.eval agrees with WGSL on the emitted subset, and the printer prints the AST; the theorems and the Lean runs of the WGSL ASTs are about the AST"⟩,
   ⟨"not_shown", .unknown, "none",
-    "not shown: a divisor that contains a division (a / (b / c)) by an instance or a test; a model with a division and a let (refused); failures other than a zero divisor (overflow, shifts, floating point); execution of the WGSL on a GPU; that rustc and naga accept every artifact that compile returns; that the Rust Result wrapper of the runner is correct; that the witnesses found among the candidates exist for every model (a model whose failure no candidate shows is refused with unmet)"⟩
+    "not shown: a divisor that contains a division (a / (b / c)) by an instance or a test; a model with a division and a let (refused); failures other than a zero divisor (overflow, shifts, floating point); execution of the WGSL on a GPU; that rustc and naga accept every artifact that compile returns; that the Rust Result wrapper of the runner is correct; that the witnesses found among the candidates exist for every model (a model whose failure no candidate shows is refused with unmet); that the declaration covers the required input space: compile does not read allowed.space and Decl.Covers is not shown, so a requirement with a wider space is accepted"⟩
 ]
 
 #guard claimsWellFormed claims []
