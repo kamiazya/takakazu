@@ -1106,6 +1106,14 @@
     "retain"
    ],
    "scope": "a selector between the proven exp program (inlined) and the assumed native exp for the Beer–Lambert channel of experiments/assumed-ops, per target, from a requested relative bound on the model domain and a set of granted assumptions, or a realization named explicitly, with its soundness, refusal, proven-only, monotonicity and manifest theorems and the composed 25u bound of the polynomial channel, Lean v4.19.0; retained because the selector is over one model's table and the bound layer needs mathlib through assumed-ops and binary32-real; the general mechanism belongs to the issues on several realizations per model and on target capabilities"
+  },
+  {
+   "unit": "conv-cost-model/package",
+   "experiment": "conv-cost-model",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "a selector among realizations of the cyclic and padded linear convolution modulo m with fixed filters (direct, quadratic and radix-2 transforms filter by filter, the generated 8-point conv8), proven for every request, cost function and input to return an applicable candidate with the values of the direct convolution, with the padding of a chain of linear convolutions, two static cost models and their crossovers, negative controls, and a CPU timing recorded on one machine; no floating point, Lean v4.19.0"
   }
  ]
 }
