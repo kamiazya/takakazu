@@ -1152,6 +1152,48 @@
     "retain"
    ],
    "scope": "a generic lifecycle contract stated once (transition table with invariant, refinement over histories, identity, points of a step and reuse facets), its independent product and forwarding layer, with experiments/stateful-lifecycle, experiments/derived-reuse and the composite of experiments/failure-transitions as instances through Lake path dependencies and no change to them, and negative controls refuted in the kernel; the contract is a candidate for evidentc-core, to be assessed separately under docs/placement-policy.md; Lean only, no host, Lean v4.19.0"
+  },
+  {
+   "unit": "finite-graphs/package",
+   "experiment": "finite-graphs",
+   "manifests": [
+    "out/manifest.json"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "a semantics for finite graphs independent of vertex identifiers and storage: raw input with decidable validity, directed multigraphs with self-loops, repeated edges and optional natural weights, undirected graphs through unordered pairs, a simple-graph fragment, with the path law, adjacency and walk laws, walk counts, invariance under relabelling by a bijection and under edge order, and proven relations to the graphs and walks of certifying-bfs and semiring-graph; no mathlib and nothing noncomputable; vectors tested against a Python oracle; no generated code, Lean v4.19.0"
+  },
+  {
+   "unit": "finite-graphs-mathlib/bridge",
+   "experiment": "finite-graphs-mathlib",
+   "modules": [
+    "FiniteGraphsMathlib.Bridge",
+    "FiniteGraphsMathlib.Controls"
+   ],
+   "theorems": [
+    "FiniteGraphs.Bridge.toSimpleGraph_adj",
+    "FiniteGraphs.Bridge.toSimpleGraph_adj_simple",
+    "FiniteGraphs.Bridge.toSym2_injective",
+    "FiniteGraphs.Bridge.isLoop_iff_isDiag",
+    "FiniteGraphs.Bridge.edgeSet_toSimpleGraph",
+    "FiniteGraphs.Bridge.walk_iff_simple",
+    "FiniteGraphs.Bridge.reach_iff",
+    "FiniteGraphs.Bridge.toSimpleGraph_ofSimpleGraph",
+    "FiniteGraphs.Bridge.ofSimpleGraph_toSimpleGraph",
+    "FiniteGraphs.Bridge.relabelIso_apply",
+    "FiniteGraphs.Bridge.toDigraph_adj",
+    "FiniteGraphs.Bridge.toDigraph_loop",
+    "FiniteGraphs.Bridge.toSimpleGraphInclusive_orient",
+    "FiniteGraphs.Bridge.loop_lost",
+    "FiniteGraphs.Bridge.multi_lost",
+    "FiniteGraphs.Bridge.weight_lost",
+    "FiniteGraphs.Bridge.direction_lost"
+   ],
+   "destinations": [
+    "shared-math"
+   ],
+   "scope": "the map from the undirected graphs of experiments/finite-graphs to mathlib's SimpleGraph (Fin n), Sym2 and Digraph, with adjacency, edge sets, walks of simple graphs, reachability of every undirected multigraph, the round trip from SimpleGraph and relabelling as isomorphism, and what the maps lose (loops, repeated edges, weights, direction); requires finite-graphs, so math.dependency-closure is expected unmet; Lean v4.19.0, mathlib at v4.19.0"
   }
  ]
 }
