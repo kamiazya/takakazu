@@ -30,13 +30,14 @@ open Evidentc Evidentc.Ir
 def sinName (n : String) : String := if n = "x" then "lnx" else "s_" ++ n
 
 /-- An expression of `sinProgram` with its names renamed by `sinName`. It covers the
-constructors that `sinProgram` uses (variables, literals, `+`, `-`, `*`, `trunc`, `selectLt`);
-it leaves any other unchanged. -/
+constructors that `sinProgram` uses (variables, literals, `+`, `-`, `*`, `trunc`, `selectLt`) and
+negation; it leaves any other unchanged. -/
 def renameSin : FExpr → FExpr
   | .var n => .var (sinName n)
   | .add a b => .add (renameSin a) (renameSin b)
   | .sub a b => .sub (renameSin a) (renameSin b)
   | .mul a b => .mul (renameSin a) (renameSin b)
+  | .neg a => .neg (renameSin a)
   | .trunc a => .trunc (renameSin a)
   | .selectLt a b t f => .selectLt (renameSin a) (renameSin b) (renameSin t) (renameSin f)
   | e => e

@@ -35,7 +35,7 @@ What is counted (`Op.key`): `u32` xor, and, or, shifts, rotation, wrapping `+`, 
 the methods `wrapping_add`, `wrapping_sub` and `wrapping_mul`, in WGSL `+`, `-` and `*` on `u32`), `/` and `%`; the
 comparisons `==` and `<` and the choice of one of two values (`select` in WGSL, an `if`
 expression in Rust); `f32` `<`, `+`, `-`, `*`, `/`, square root (`e.sqrt()` in Rust, `sqrt(e)`
-in WGSL), truncation (`e.trunc()`, `trunc(e)`) and floor (`e.floor()`, `floor(e)`); the conversions `u32` to `f32`
+in WGSL), truncation (`e.trunc()`, `trunc(e)`), floor (`e.floor()`, `floor(e)`) and negation (`-e`); the conversions `u32` to `f32`
 (`e as f32`, `f32(e)`), `f32` to `u32` (`e as u32`, `u32(e)`) and, in Rust, `u32` to `usize`
 (`e as usize`, printed for an array index that is not a literal); the reading of a `u32` bit
 pattern as an `f32` value (`f32::from_bits(e)`, `bitcast<f32>(e)`); and loads and stores of array elements, one per element:
@@ -64,7 +64,7 @@ namespace Evidentc.Cost
 inductive Op where
   | xor | and | or | shl | shr | rotateLeft | addU32 | subU32 | mulU32 | divU32 | remU32
   | eq | lt | select
-  | addF32 | subF32 | mulF32 | divF32 | sqrtF32 | truncF32 | floorF32 | ltF32
+  | addF32 | subF32 | mulF32 | divF32 | sqrtF32 | truncF32 | floorF32 | negF32 | ltF32
   | u32ToF32 | f32ToU32 | u32ToUsize | u32BitsToF32
   | load | store
   deriving Repr, DecidableEq
@@ -72,7 +72,7 @@ inductive Op where
 /-- Every kind, in the order of the manifest. -/
 def Op.all : List Op :=
   [.xor, .and, .or, .shl, .shr, .rotateLeft, .addU32, .subU32, .mulU32, .divU32, .remU32, .eq, .lt,
-    .select, .addF32, .subF32, .mulF32, .divF32, .sqrtF32, .truncF32, .floorF32, .ltF32, .u32ToF32, .f32ToU32,
+    .select, .addF32, .subF32, .mulF32, .divF32, .sqrtF32, .truncF32, .floorF32, .negF32, .ltF32, .u32ToF32, .f32ToU32,
     .u32ToUsize, .u32BitsToF32, .load, .store]
 
 /-- The name of the kind in the manifest. -/
@@ -83,6 +83,7 @@ def Op.key : Op → String
   | .remU32 => "u32.rem" | .eq => "u32.eq" | .lt => "u32.lt" | .select => "select"
   | .addF32 => "f32.add" | .subF32 => "f32.sub" | .mulF32 => "f32.mul" | .divF32 => "f32.div"
   | .sqrtF32 => "f32.sqrt" | .truncF32 => "f32.trunc" | .floorF32 => "f32.floor"
+  | .negF32 => "f32.neg"
   | .ltF32 => "f32.lt"
   | .u32ToF32 => "u32_to_f32" | .f32ToU32 => "f32_to_u32" | .u32ToUsize => "u32_to_usize"
   | .u32BitsToF32 => "u32_bits_to_f32"
@@ -129,7 +130,7 @@ def rustMethod : Rust.Method → Op
 /-- The operations of a Rust expression of type `f32` (`f32 = true`) or `u32`. Only `/`
 depends on the type: `+`, `-` and `*` are given a value on `f32` only, the wrapping methods on
 `u32` only, and `/` and `<` on both. The operands of `e as f32` and of `f32::from_bits(e)` are
-`u32`; the operands of `e as u32`, `e.sqrt()`, `e.trunc()` and `e.floor()` are `f32`; the operands of the
+`u32`; the operands of `-e`, `e as u32`, `e.sqrt()`, `e.trunc()` and `e.floor()` are `f32`; the operands of the
 comparison of an `if` have the type of its values, as both semantics give them (an `f32` `if`
 compares `f32` values). -/
 def rustExpr (f32 : Bool) : Rust.Expr → List Op
@@ -141,6 +142,7 @@ def rustExpr (f32 : Bool) : Rust.Expr → List Op
   | .sqrt a => .sqrtF32 :: rustExpr true a
   | .trunc a => .truncF32 :: rustExpr true a
   | .floor a => .floorF32 :: rustExpr true a
+  | .neg a => .negF32 :: rustExpr true a
   | .asU32 a => .f32ToU32 :: rustExpr true a
   | .fromBits a => .u32BitsToF32 :: rustExpr false a
   | .ifElse op a b t f =>
@@ -203,7 +205,7 @@ def wgslCmpOp (f32 : Bool) : Wgsl.CmpOp → Op
 
 /-- The operations of a WGSL expression of type `f32` (`f32 = true`) or `u32`. The operands
 of a conversion `f32(e)` and of a bit cast `bitcast<f32>(e)` are `u32`; the operands of `u32(e)`,
-`sqrt(e)`, `trunc(e)` and `floor(e)` are `f32`; the operands of the comparison of a `select` have the type
+`sqrt(e)`, `trunc(e)`, `floor(e)` and `-e` are `f32`; the operands of the comparison of a `select` have the type
 of its values, as both semantics give them. -/
 def wgslExpr (f32 : Bool) : Wgsl.Expr → List Op
   | .var _ | .lit _ | .f32Lit _ _ => []
@@ -213,6 +215,7 @@ def wgslExpr (f32 : Bool) : Wgsl.Expr → List Op
   | .sqrt a => .sqrtF32 :: wgslExpr true a
   | .trunc a => .truncF32 :: wgslExpr true a
   | .floor a => .floorF32 :: wgslExpr true a
+  | .neg a => .negF32 :: wgslExpr true a
   | .u32Of a => .f32ToU32 :: wgslExpr true a
   | .bitcastF32 a => .u32BitsToF32 :: wgslExpr false a
   | .select op a b t f =>

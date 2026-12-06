@@ -1,0 +1,15 @@
+# The parse check of f32-neg-print, used by check.sh: it parses the printed Rust (syn) and
+# WGSL (naga, which also validates it) back and compares each result expression with the
+# canonical form of the AST it was printed from. Not distributed. The same versions, and the
+# same Cargo.lock up to this package's name, as experiments/evident-kernels/printer-check.
+[package]
+name = "f32-neg-print-parse-check"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.97.1"
+license = "LicenseRef-AGPL-3.0-only-with-takakazu-output-exception"
+publish = false
+
+[dependencies]
+syn = { version = "=2.0.119", default-features = false, features = ["full", "parsing"] }
+naga = { version = "=30.0.2", features = ["wgsl-in"] }

@@ -34,15 +34,15 @@ namespace Binary32Real
 
 open Evidentc
 
-/-- The IR's `f32` expression as an `Expr`; `none` if it contains `+`, `-`, a square root, a
-truncation, a floor, a conversion from `u32`, a bit cast or a choice (`selectLt`). -/
+/-- The IR's `f32` expression as an `Expr`; `none` if it contains `+`, `-`, a negation, a square
+root, a truncation, a floor, a conversion from `u32`, a bit cast or a choice (`selectLt`). -/
 def Expr.ofIr : Ir.FExpr → Option Expr
   | .var n => some (.input n)
   | .lit m e => some (.lit m e)
   | .mul a b => do pure (.mul (← Expr.ofIr a) (← Expr.ofIr b))
   | .div a b => do pure (.div (← Expr.ofIr a) (← Expr.ofIr b))
   | .pow x n => some (Evidentc.Ir.powSq Expr.mul (.lit 1 0) (.input x) n)
-  | .add _ _ | .sub _ _ | .ofU32 _ | .sqrt _ | .trunc _ | .floor _ | .ofBits _
+  | .add _ _ | .sub _ _ | .neg _ | .ofU32 _ | .sqrt _ | .trunc _ | .floor _ | .ofBits _
   | .selectLt _ _ _ _ => none
 
 /-- The IR's `f32` declarations, each initializer translated by `Expr.ofIr`. -/
@@ -104,6 +104,7 @@ theorem Expr.ofIr_evalWith {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
       simp only [Expr.evalF32, hσ n v hl]
   | add a b => intro e' h; simp [Expr.ofIr] at h
   | sub a b => intro e' h; simp [Expr.ofIr] at h
+  | neg a _ => intro e' h; simp [Expr.ofIr] at h
   | ofU32 a => intro e' h; simp [Expr.ofIr] at h
   | sqrt a _ => intro e' h; simp [Expr.ofIr] at h
   | trunc a _ => intro e' h; simp [Expr.ofIr] at h
