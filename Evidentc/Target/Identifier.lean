@@ -135,10 +135,78 @@ def isIdentifier (n : String) : Bool :=
   isLowerSnake n && !wgslKeywords.contains n && !wgslReserved.contains n &&
     !rustKeywords.contains n && !rustWeakKeywords.contains n
 
+/-- The string as a natural number: the characters, each as `c.toNat + 1`, are its digits in
+base `2^32 + 1`, the first character the least significant. Distinct strings have distinct
+codes (`nameCode_inj`).
+
+The checks of the IR compare names through their codes, where the kernel compares two
+numbers in one step (`Nat.beq` on literals), instead of with `String` equality, which the
+kernel evaluates character by character through the instances of `String`, `List`, `Char`
+and `UInt32`. A check decided by `decide +kernel` compares every name with every reserved
+word and every declaration name with every other, and with `String` equality its memory grew
+with the number of comparisons. -/
+def nameCode (s : String) : Nat :=
+  s.data.foldr (fun c k => c.toNat + 1 + 0x100000001 * k) 0
+
+private theorem foldr_code_inj : ∀ {a b : List Char},
+    a.foldr (fun c k => c.toNat + 1 + 0x100000001 * k) 0 =
+      b.foldr (fun c k => c.toNat + 1 + 0x100000001 * k) 0 → a = b
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp only [List.foldr] at h; omega
+  | _ :: _, [], h => by simp only [List.foldr] at h; omega
+  | c :: cs, d :: ds, h => by
+    simp only [List.foldr] at h
+    have hc : c.toNat < 0x100000000 := c.val.toNat_lt
+    have hd : d.toNat < 0x100000000 := d.val.toNat_lt
+    have hcd : c = d := by
+      rw [← Char.ofNat_toNat c, show c.toNat = d.toNat by omega, Char.ofNat_toNat]
+    subst hcd
+    exact congrArg (c :: ·) (foldr_code_inj (by omega))
+
+theorem nameCode_inj {s t : String} (h : nameCode s = nameCode t) : s = t := by
+  cases s; cases t; exact congrArg _ (foldr_code_inj h)
+
+/-- `k` is in `ks`, compared with `Nat.beq`. Written as `List.elem` is, with a `match` on the
+comparison: with Lean v4.19.0, the elaborator's `decide` evaluates it on the 276 codes of
+`Wgsl.predeclared` within the default recursion depth, and `List.any` exceeded that depth. -/
+def codeMem (k : Nat) : List Nat → Bool
+  | [] => false
+  | c :: cs => match Nat.beq k c with
+    | true => true
+    | false => codeMem k cs
+
+/-- Membership through the codes is membership of the strings. -/
+theorem codeMem_nameCode (ws : List String) (n : String) :
+    codeMem (nameCode n) (ws.map nameCode) = ws.contains n := by
+  induction ws with
+  | nil => rfl
+  | cons w ws ih =>
+    simp only [List.map_cons, codeMem, List.contains_cons, ← ih]
+    cases hb : Nat.beq (nameCode n) (nameCode w)
+    · have : n ≠ w := fun h => by subst h; simp [Nat.beq_refl] at hb
+      simp [this]
+    · simp [nameCode_inj (Nat.eq_of_beq_eq_true hb)]
+
+/-- Distinct codes are distinct strings. -/
+theorem nodup_map_nameCode (ws : List String) : (ws.map nameCode).Nodup ↔ ws.Nodup :=
+  ⟨List.Pairwise.of_map nameCode (fun _ _ hne e => hne (congrArg nameCode e)),
+    fun h => List.Pairwise.map nameCode (fun _ _ hab e => hab (nameCode_inj e)) h⟩
+
+/-- `n` is one of the words `ws`, compared through the codes (`codeMem_nameCode`). -/
+def wordIn (ws : List String) (n : String) : Bool :=
+  codeMem (nameCode n) (ws.map nameCode)
+
 /-- The rule on every name that the IR checks print: an identifier (`isIdentifier`) that is not
-a predeclared identifier of WGSL (`Wgsl.predeclared`). -/
+a predeclared identifier of WGSL (`Wgsl.predeclared`); `validName_eq` states it in these terms.
+The words are compared through their codes (`wordIn`), which `decide +kernel` compares more
+cheaply than strings. -/
 def validName (n : String) : Bool :=
-  isIdentifier n && !Wgsl.predeclared.contains n
+  isLowerSnake n && !wordIn wgslKeywords n && !wordIn wgslReserved n &&
+    !wordIn rustKeywords n && !wordIn rustWeakKeywords n && !wordIn Wgsl.predeclared n
+
+theorem validName_eq (n : String) :
+    validName n = (isIdentifier n && !Wgsl.predeclared.contains n) := by
+  simp only [validName, wordIn, codeMem_nameCode, isIdentifier]
 
 #guard wgslKeywords.length = 26 && wgslKeywords.Nodup
 #guard wgslReserved.length = 146 && wgslReserved.Nodup
