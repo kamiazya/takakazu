@@ -77,7 +77,7 @@ def base : List Claim := [
     "run-rust-sweep.sh (run by hand, not in CI), recorded in records/rust-exp.json (run of 2026-12-06): sweep_cpu.rs compiled with rustc 1.97.1 (-O) on x86_64 Linux, glibc 2.39, the binary importing expf@GLIBC_2.27; on every one of the 2237399042 f32 values x with |x| ≤ 87 (both signs), 0 outside 1 ULP, 0 outside the relative form, 0 undecided by the f64 reference; the largest error 0.5016 ULP; 170410 results not the nearest f32",
     "Rust's f32::exp through the emitted exp_native on that binary, C library and machine; it is not a guarantee for another platform, C library, Rust version or call, which Rust's documentation allows to differ"⟩,
   ⟨"rust_exp_sample", .tested,
-    "check.sh: sweep_cpu.rs compiled with rustc 1.97.1 (-O) on x86_64 Linux, glibc 2.39, importing expf@GLIBC_2.27, on every 4096th magnitude of the domain with both signs: 546242 inputs, 0 outside 1 ULP, 0 undecided, the largest error 0.5012 ULP",
+    "check.sh: sweep_cpu.rs compiled with rustc 1.97.1 (-O) on x86_64 Linux, glibc 2.43, importing expf@GLIBC_2.27, on every 4096th magnitude of the domain with both signs: 546242 inputs, 0 outside 1 ULP, 0 undecided, the largest error 0.5012 ULP",
     "the part of rust_exp_exhaustive that CI repeats on its own machine"⟩,
   ⟨"cpu_controls", .tested,
     "check.sh on every 4096th magnitude (546242 inputs): M1 (exp_native(x) * 1.0000004) has 546242 inputs outside 1 ULP and M2 (exp_native of the next f32 above |x|) 26418; run-rust-sweep.sh on every 64th magnitude (records/rust-exp.json): M1 34959362 and M2 1687753 of 34959362 inputs",
