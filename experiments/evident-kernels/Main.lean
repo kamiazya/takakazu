@@ -128,7 +128,7 @@ def weslExperiment (p : ModPath) : Option String :=
 def weslSource (p : ModPath) : String :=
   let exp := (weslExperiment p).getD "?"
   if p == ⟨"image", "tile_pattern"⟩ then
-    s!"the output of `lake exe generate wesl-crate` and `lake exe generate wesl-masked` of experiments/{exp}, joined by a blank line (experiments/{exp}/generate-crate.sh)"
+    s!"the output of `lake exe generate wesl-crate`, `lake exe generate wesl-masked` and `lake exe generate wesl-pixel` of experiments/{exp}, joined by blank lines (experiments/{exp}/generate-crate.sh)"
   else
     s!"the output of `lake exe generate wesl` of experiments/{exp}"
 
@@ -153,28 +153,33 @@ def classify : String → Option (Target × Layer)
   | "step_injective" | "zero_fixed" | "nonzero_preserved" | "contract_output_nonzero"
   | "reference_vectors" | "reference_check_value" | "reference_matches_python"
   | "reference_matches_crc_hqx" | "mutants_change_only_model_layer"
-  | "accepted_values_uniform" | "masked_reference_matches_python" => some (.shared, .model)
+  | "accepted_values_uniform" | "masked_reference_matches_python" | "pixel_reference_matches_python"
+  | "pixel_bridge_to_masked_word" => some (.shared, .model)
   | "ir_lowering_exact" | "program_matches_reference" | "program_checked" | "bounds_sound"
   | "program_matches_reference_known" | "program_matches_vectors" | "masked_program_checked"
   | "masked_program_matches_model" | "masked_all_ones" | "masked_unselected_unchanged"
-  | "masked_known" | "masked_controls_refuted" => some (.shared, .lowering)
+  | "masked_known" | "masked_controls_refuted" | "pixel_program_checked"
+  | "pixel_program_matches_model" | "pixel_unselected_unchanged" | "pixel_known"
+  | "pixel_controls_refuted" => some (.shared, .lowering)
   | "rust_lowering_exact" | "rust_ast_denotes_model" | "rust_ast_denotes_program"
-  | "masked_rust_ast_denotes_model" => some (.rust, .lowering)
+  | "masked_rust_ast_denotes_model" | "pixel_rust_ast_denotes_model" => some (.rust, .lowering)
   | "wgsl_lowering_exact" | "wgsl_ast_denotes_model" | "wgsl_ast_denotes_program"
-  | "masked_wgsl_ast_denotes_model" => some (.wesl, .lowering)
-  | "rust_printer_faithful" | "rust_output_parses" | "masked_rust_output_parses" =>
-    some (.rust, .printing)
-  | "wgsl_printer_faithful" | "wesl_output_validates" | "masked_wesl_output_validates" =>
-    some (.wesl, .printing)
+  | "masked_wgsl_ast_denotes_model" | "pixel_wgsl_ast_denotes_model" => some (.wesl, .lowering)
+  | "rust_printer_faithful" | "rust_output_parses" | "masked_rust_output_parses"
+  | "pixel_rust_output_parses" => some (.rust, .printing)
+  | "wgsl_printer_faithful" | "wesl_output_validates" | "masked_wesl_output_validates"
+  | "pixel_wesl_output_validates" => some (.wesl, .printing)
   | "contract_input_enforced" => some (.rust, .linking)
   | "wesl_package_links" => some (.wesl, .linking)
   | "rust_semantics_faithful" | "period_full" | "cpu_matches_lean" | "cpu_step_matches_oracle"
   | "cpu_matches_reference" | "host_helper_compiles" | "generated_code_keeps_nonzero"
   | "oracle_tests_detect_mutants" | "rust_tests_detect_mutants"
-  | "masked_cpu_matches_reference" => some (.rust, .execution)
+  | "masked_cpu_matches_reference" | "pixel_cpu_matches_reference"
+  | "pixel_host_loop_matches_word" => some (.rust, .execution)
+  | "pixel_host_iteration" => some (.shared, .execution)
   | "wgsl_semantics_faithful" | "contract_input_wgsl_direct" | "gpu_matches_lean" | "gpu_values"
   | "gpu_values_other_platforms" | "wesl_tests_detect_mutants" | "wgsl_uniform_control_flow"
-  | "little_endian_buffer" | "cpu_gpu_agreement" | "masked_gpu_values" =>
+  | "little_endian_buffer" | "cpu_gpu_agreement" | "masked_gpu_values" | "pixel_gpu_values" =>
     some (.wesl, .execution)
   | _ => none
 
@@ -248,12 +253,15 @@ it, the function and its test vector file. -/
 def gpuTests (p : ModPath) : List (String × Bool × String × String) :=
   if p == ⟨"image", "tile_pattern"⟩ then
     [("cpu_gpu_agreement", false, "tile_pattern_word", "vectors.txt"),
-     ("masked_gpu_values", true, "tile_pattern_masked_word", "vectors_masked.txt")]
+     ("masked_gpu_values", true, "tile_pattern_masked_word", "vectors_masked.txt"),
+     ("pixel_gpu_values", true, "tile_pattern_masked_pixel", "vectors_pixel.txt")]
   else []
 
-/-- The claims of `gpuTests p`, as the text that names them. -/
+/-- The claims of `gpuTests p`, as the text that names them: `a and b`, `a, b and c`. -/
 def gpuTestClaims (p : ModPath) : String :=
-  " and ".intercalate ((gpuTests p).map (·.1))
+  match ((gpuTests p).map (·.1)).reverse with
+  | last :: rest@(_ :: _) => ", ".intercalate rest.reverse ++ " and " ++ last
+  | cs => " and ".intercalate cs
 
 /-- Further supports of a claim of the per-model manifest of `p`, from the tests of this
 crate. `n` is the number of rows of the test vector file of the model, and `rows` the number

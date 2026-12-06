@@ -1,5 +1,5 @@
 {
   "timeout-minutes": 60,
-  "lake-dependencies": ["binary32-real"],
+  "lake-dependencies": ["binary32-real", "f32-transcendentals"],
   "tools": ["naga-cli", "rust-toolchain"]
 }

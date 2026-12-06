@@ -7,7 +7,10 @@
 //! TilePattern.reference, evaluated by compiled Lean. `vectors_masked.txt` is `lake exe
 //! generate vectors-masked` of the same: one line `g0 g1 w channels mask width scale amp word
 //! result` per input, where result is the value of TilePattern.programMasked, which the
-//! generator requires to equal TilePattern.referenceMasked.
+//! generator requires to equal TilePattern.referenceMasked. `vectors_pixel.txt` is `lake exe
+//! generate vectors-pixel` of the same: one line `g0 g1 x y mask scale amp pixel result` per
+//! input, where result is the value of TilePattern.programPixel, which the generator requires
+//! to equal TilePattern.referencePixel.
 //! `link_entry.wesl` is `lake exe generate entry image/tile_pattern` of
 //! experiments/evident-kernels: it imports every public function of the WESL module.
 use crate::test_support::link;
@@ -20,13 +23,17 @@ const VECTORS: &str = include_str!("vectors.txt");
 #[cfg(any(feature = "image", feature = "gpu-test"))]
 const VECTORS_MASKED: &str = include_str!("vectors_masked.txt");
 
+#[cfg(any(feature = "image", feature = "gpu-test"))]
+const VECTORS_PIXEL: &str = include_str!("vectors_pixel.txt");
+
 /// The functions of the model: the arguments are the first columns of a row of the vector
-/// file of the function (`vectors.txt` or `vectors_masked.txt`), and the `words` words of the result
+/// file of the function (`vectors.txt` or `vectors_masked.txt` or `vectors_pixel.txt`), and the `words` words of the result
 /// are the columns from `expected` on.
 #[cfg(any(feature = "image", feature = "gpu-test"))]
-const FUNCTIONS: [Function; 2] = [
+const FUNCTIONS: [Function; 3] = [
     Function { name: "tile_pattern_word", arity: 8, expected: 8, words: 1, kind: Kind::Value },
     Function { name: "tile_pattern_masked_word", arity: 9, expected: 9, words: 1, kind: Kind::Value },
+    Function { name: "tile_pattern_masked_pixel", arity: 8, expected: 8, words: 1, kind: Kind::Value },
 ];
 
 /// The Rust functions equal the Lean reference on every row of their vector files.
@@ -34,11 +41,13 @@ const FUNCTIONS: [Function; 2] = [
 #[test]
 fn rust_matches_lean_vectors() {
     use crate::test_support::check_rust;
-    use crate::image::tile_pattern::{tile_pattern_word, tile_pattern_masked_word};
+    use crate::image::tile_pattern::{tile_pattern_word, tile_pattern_masked_word, tile_pattern_masked_pixel};
     let vectors_masked_rows = rows(VECTORS_MASKED, 10, 10);
+    let vectors_pixel_rows = rows(VECTORS_PIXEL, 10, 9);
     let rows = rows(VECTORS, 10, 9);
     check_rust(&rows, FUNCTIONS[0], |a| vec![tile_pattern_word(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7])]);
     check_rust(&vectors_masked_rows, FUNCTIONS[1], |a| vec![tile_pattern_masked_word(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8])]);
+    check_rust(&vectors_pixel_rows, FUNCTIONS[2], |a| vec![tile_pattern_masked_pixel(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7])]);
 }
 
 /// The entry that imports every public function of the WESL module links with wesl against
@@ -55,7 +64,9 @@ fn wesl_module_links_and_validates() {
 #[test]
 fn wesl_on_gpu_matches_lean_vectors() {
     let vectors_masked_rows = rows(VECTORS_MASKED, 10, 10);
+    let vectors_pixel_rows = rows(VECTORS_PIXEL, 10, 9);
     let rows = rows(VECTORS, 10, 9);
     crate::test_support::check_gpu("image::tile_pattern", &rows, &FUNCTIONS[0..1]);
     crate::test_support::check_gpu("image::tile_pattern", &vectors_masked_rows, &FUNCTIONS[1..2]);
+    crate::test_support::check_gpu("image::tile_pattern", &vectors_pixel_rows, &FUNCTIONS[2..3]);
 }
