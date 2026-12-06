@@ -6,8 +6,9 @@ import GraphRepresentations.Kernel
 
 `Csr.checks c` lists the six conditions of `Csr.Valid true c` in order: the number of offsets,
 the first offset, monotonicity, the last offset, the range of the columns, the number of
-weights. Each malformed CSR below fails exactly the condition it is about, so the control shows
-that this condition, and not another one, rejects it. Every statement is decided by `decide`
+weights. Controls 1–4 fail exactly the condition they are about, so the control shows that this
+condition, and not another one, rejects them. Control 5 fails the number of offsets and, because
+`Csr.ptr` reads past the end as `0`, monotonicity and the last offset too. Every statement is decided by `decide`
 (the kernel evaluates it); nothing trusts compiled code.
 -/
 
@@ -45,7 +46,7 @@ theorem ctl_firstOffset : ctlFirstOffset.checks = [true, false, true, true, true
 
 /-- Control 5: offsets of the wrong length. -/
 def ctlOffsetsLength : Csr := ⟨2, [0, 1], [0], [5]⟩
-theorem ctl_offsetsLength : (ctlOffsetsLength.checks.head? = some false) ∧
+theorem ctl_offsetsLength : ctlOffsetsLength.checks = [false, true, false, false, true, true] ∧
     ctlOffsetsLength.toEdgeList? = none := by decide
 
 /-- Control 6: under combine-with-min, edge list → dense → edge list loses a repeated pair. -/

@@ -5,9 +5,11 @@ the same finite directed graph. This experiment gives each of them, in Lean (Lea
 evidentc, no mathlib), an abstraction map to one stated mathematical graph, a validity predicate
 with a Boolean validator proven equivalent to it, conversions in each direction proven to keep
 validity, the adjacency correspondence, and round trips whose scope is stated exactly; it rejects
-malformed storage by proof; it states the memory and access costs in closed form; and it lowers a
-CSR validator, proven for every shape, and a counting-sort builder, tested, to Rust and WGSL
-through the checked IR of evidentc, without any change to `Evidentc/`. The question, the
+malformed CSRs and dense matrices by proof and malformed edge lists by tests; it states the memory
+and access costs in closed form; and it lowers a CSR validator, proven in the IR for every shape,
+and a counting-sort builder, tested, to Rust and WGSL through the checked IR of evidentc, for
+three shapes, without any change to `Evidentc/`. Two pre-registered round trips (H6.4, H6.5) are
+unknown as pre-registered results, and acceptance criterion 1 is unmet (see Results). The question, the
 predictions, the controls and the stopping rule were fixed beforehand in
 [PREREGISTRATION.md](PREREGISTRATION.md), which is not edited; deviations are listed below.
 
@@ -61,11 +63,25 @@ recorded.
   pre-registered results** (stopped at the H6 cap). Their Lean proofs are kept and are reported
   only as results obtained after the cap, outside the pre-registration (manifest claims
   `dense_roundtrip_duplicates` and `dense_roundtrip_after_cap`, both unknown).
-- **Package cap.** Section 11 does not say whether "Lean source" is the library (1877 lines) or
-  the whole package (2432 lines with `Main.lean` and `Axioms.lean`); the strict reading is taken:
+- **Package cap.** Section 11 does not say whether "Lean source" is the library (1883 lines) or
+  the whole package (2441 lines with `Main.lean` and `Axioms.lean`); the strict reading is taken:
   the package exceeded its cap of 2000 lines. Which results come after the cap cannot be
   identified, because the order of writing was not recorded. The verdicts of the other
   hypotheses (proven, tested, refuted) are left as they are.
+
+### Acceptance criteria (PREREGISTRATION.md, section 12)
+
+1. H1–H6, H7 and the cost theorems of H12 are Lean theorems with the allowed axioms: **unmet**
+   (H6.4 and H6.5 unknown, stopped at the H6 cap). The others hold; `Axioms.lean` lists 170
+   theorems with `propext`, `Classical.choice` and `Quot.sound` only.
+2. H8, H10, H11 and the IR counts with 0 mismatches, recorded through `tested-claims.txt` with a
+   teeth check: **met**.
+3. Every control of section 9 detected as stated: **met**, with control 13 shown by proof instead
+   of by evaluating the IR run in Lean (deviation 4), and control 5 failing more tests than the
+   one it is about (see Negative controls).
+4. `check.sh`, `lint-experiments.py --strict` and `experiments/placement-policy/check.sh` pass:
+   the first two **met** (exit code 0); `placement-policy/check.sh` **not determined** here (it
+   needs the files tracked by git and was not run in this environment; CI decides it).
 
 ## Theorems
 
@@ -85,7 +101,7 @@ used.
 | H6.3 | Dense → EL → dense and dense → CSR → dense: the identity on valid matrices | `Dense.ofEdgeList_toEdgeList`, `Dense.toCsr_toDense` |
 | H6.4 | EL → dense → EL is a permutation of a valid edge list iff `NoDupPairs` (unknown as pre-registered: stopped at the H6 cap; the proof was obtained after the cap, outside the pre-registration) | `Dense.roundtrip_perm_iff` |
 | H6.5 | CSR → dense → CSR is the identity on a valid weighted CSR iff its rows have strictly increasing columns (unknown as pre-registered: stopped at the H6 cap; the proof was obtained after the cap, outside the pre-registration) | `Csr.dense_roundtrip_iff`, `Csr.canonical_iff_cols` |
-| H7 | For every shape with `n + m + 2 < 2^32` and every array of that length, the IR validator writes `1` exactly when the decoded unweighted CSR is valid; the Rust and WGSL ASTs do the same; the lowerings accept the three shapes | `validProgram_run`, `validB_decode`, `validRust_run`, `validWgsl_run`, `shapes_checked` |
+| H7 | For every shape with `n + m + 2 < 2^32` and every array of that length, the IR validator writes `1` exactly when the decoded unweighted CSR is valid; the Rust and WGSL ASTs do the same for the shapes where the lowering succeeds; that it succeeds is checked for three shapes | `validProgram_run`, `validB_decode`, `validRust_run`, `validWgsl_run`, `shapes_checked` |
 | H12 | Memory words and access counts in closed form; break-even | `csr_words`, `csr_unweighted_words`, `adj_words`, `dense_words`, `dense_lt_csr_iff`, `bits_lt_csr_iff`, `countSortCost_eq`, `csrToEdgesCost_eq`, `edgesToDenseCost_eq`, `denseToEdgesCost_eq`, `csrToDenseCost_eq`, `denseToCsrCost_eq`, `validatorCost_eq`, `csr_queryCost`, `adj_queryCost` |
 | Vectors | The CSR mutations (six kinds) and the resized dense matrices are invalid | `Csr.mutate_invalid`, `Dense.resized_invalid` |
 
@@ -95,18 +111,19 @@ members of the list) carries those through the dense matrix.
 
 ## Status of the claims
 
-The manifest (`lake exe generate manifest`) holds 33 claims; in summary:
+The manifest (`lake exe generate manifest`) holds 34 claims; in summary:
 
 | Status | Claims |
 | --- | --- |
-| proven | H1–H5 and H6.1–H6.3 (all inputs), H7 (all shapes with `n + m + 2 < 2^32`), the static costs of H12, the kernel-decided controls 1–10 and 13, the invalidity of the mutators; the Rust and WGSL lowering theorems of evidentc |
+| proven | H1–H5 and H6.1–H6.3 (all inputs), H7 (the IR program for all shapes with `n + m + 2 < 2^32`; the Rust and WGSL functions for the shapes where the lowering succeeds, checked for three), the static costs of H12, the kernel-decided controls 1–10 and 13, the invalidity of the mutators; the Rust and WGSL lowering theorems of evidentc |
 | tested | H8 (the builder in the IR's semantics in compiled Lean and as emitted Rust, 60 edge lists of the three shapes, 0 mismatches); H10 (hand-written Rust and the emitted functions on all vectors, 0 mismatches); H11 (Python oracle, 0 mismatches); the access counters of `graph_repr.rs` equal the Lean counting functions on 809 edge lists; the per-call IR counts in closed form on 3 shapes; rustc and naga acceptance; controls 11 and 12; H13 timing |
 | assumed | the Rust and WGSL semantics of the emitted subset; the printers |
 | unknown | H6.4 and H6.5 as pre-registered results (stopped at the H6 cap; Lean proofs exist, obtained after the cap and not counted); WESL packaging of the indexed functions (H9: `Evidentc/Wesl/Package.lean` has no function body for an indexed program; a core change, not made); the relation to semiring-graph (rule B); values on a GPU |
-| refuted | the timing prediction at density 1/2 (H13); several cost constants of section 6 (below) |
+| refuted | the timing prediction at density 1/2 (H13); four cost constants of section 6 (manifest claim `cost_constants_predicted`, below) |
 
-**Evidence kinds** (pre-registration section 10). Model proofs: H1–H6, H12 and the controls.
-Representation refinement: H3–H6 relate every storage to an abstraction; H7 relates the IR
+**Evidence kinds** (pre-registration section 10). Model proofs: H1–H5, H6.1–H6.3, H12 and the controls
+(the proofs of H6.4 and H6.5 were obtained after the cap, outside the pre-registration).
+Representation refinement: H3–H6.3 relate every storage to an abstraction; H7 relates the IR
 program to `Csr.validB false` and, through the lowering theorems of evidentc, the Rust and WGSL
 ASTs to the IR (printing assumed). Numerical errors: none; weights are `Nat` in Lean and `u32` in
 Rust, only compared and copied. Target observations: H8, H10, the IR counts, rustc and naga.
@@ -143,7 +160,11 @@ selections; `csr_build_N_M` 5m + 3n loads, 3m + 2n stores, 8m + 6n additions.
 
 Decided by the kernel (`Controls.lean`): (1) offsets `[0, 2, 1]`, (2) a last offset other than
 `m` (the unchecked reader drops an edge), (3) a column `2` with `n = 2`, (4) a first offset `1`,
-(5) offsets of the wrong length: each fails exactly its own test of `Csr.checks`; (6) repeated
+(5) offsets of the wrong length. `Csr.checks` (offsets count, first offset, monotonicity, last
+offset, column range, weights count) evaluates to `[t, t, f, t, t, t]`, `[t, t, t, f, t, t]`,
+`[t, t, t, t, f, t]` and `[t, f, t, t, t, t]` for controls 1–4, each failing exactly its own
+test, and to `[f, t, f, f, t, t]` for control 5: it fails the length check and, because offsets
+past the end read as `0`, monotonicity and the last offset too; (6) repeated
 pair `(0, 1)` with weights 5 and 3 is lost by the dense round trip, which is then not a
 permutation; (7) a dense matrix of 3 entries for `n = 2`; (8) an edge `(0, 2)` with `n = 2`;
 (9) a valid CSR with the row `[1, 0]` comes back as `[0, 1]`; (10) the edge list
@@ -196,10 +217,13 @@ times as long. One run on one machine; not a performance claim.
 
 | Part | Lines | Guide or cap (section 11) |
 | --- | --- | --- |
-| Library `GraphRepresentations/` and its root | 1877 | about 1200, cap 2000 |
-| Generator `Main.lean` | 383 | |
+| Library `GraphRepresentations/` and its root | 1883 | about 1200, cap 2000 |
+| Generator `Main.lean` | 386 | |
 | `Axioms.lean` (generated list) | 172 | |
-| Whole package | 2432 | cap 2000 |
+| Whole package | 2441 | cap 2000 |
+
+These are the counts after the review fixes, which added documentation and claims (1877 and 2432
+lines before them).
 | H2 (Sparse.lean, offsets and positions) | about 65 | about 200 |
 | H6 (round trips: order lemmas of Basic.lean, round trips of Sparse.lean and Dense.lean) | about 400 | about 300 |
 | H7 (Kernel.lean, validator and its proof) | about 225 | about 400 |
@@ -211,7 +235,7 @@ run for control 13) hit the bound and was replaced by a proof from `validProgram
 
 1. **Stopping rule not applied.** See "The stopping rule was not applied" at the top of the
    results: H6.4 and H6.5 are unknown as pre-registered results (H6 cap), and under the strict
-   reading the package exceeded its cap of 2000 lines (2432; the library alone is 1877); which
+   reading the package exceeded its cap of 2000 lines (2441; the library alone is 1883); which
    results come after the cap cannot be identified.
 2. **Lists for arrays.** The Lean storages use `List` where section 4 says array; Rust and Python
    use arrays. Nothing else depends on it.
@@ -238,6 +262,9 @@ vectors for the tested claims; the printers (assumed); WESL packaging; any relat
 semiring-graph; weights of `2^32 - 1` or more in the Rust dense matrix (unsupported).
 
 ## Prior work
+
+The search of section 2 of the pre-registration ("Searched before writing") read the main branch
+at `b5c4cf1`, the base of the worktree when the pre-registration was written.
 
 Lean core 4.19 has `List.Perm`, `List.Pairwise`, `List.filter`, `List.flatMap` and their lemmas,
 which are used; it has no graph, matrix or CSR. mathlib (`SimpleGraph`, `Digraph`, `Matrix`) is

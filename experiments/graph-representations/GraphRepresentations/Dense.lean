@@ -17,6 +17,9 @@ simple weighted graph of the policy combine-with-min (`minAbs` of PREREGISTRATIO
   edge list exactly when it has no repeated pair.
 * H6.5: `Csr.dense_roundtrip_iff`: CSR → dense → CSR is the identity on a valid weighted CSR
   exactly when its rows have strictly increasing columns (`Csr.Canonical`).
+
+The proofs of H6.4 and H6.5 were obtained after the H6 cap of PREREGISTRATION.md (section 11),
+outside the pre-registration: as pre-registered results they are unknown (README.md).
 -/
 
 namespace GraphRepresentations

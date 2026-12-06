@@ -23,7 +23,8 @@ bounds it; no arithmetic is done on the words, so nothing wraps. `validProgram_r
 every `(n, m)` with `n + m + 2 < 2^32` and every array of that length, that the program leaves
 the array with its last word replaced by `1` exactly when `Csr.validB false` holds for the CSR
 that the array encodes (`decode`), and by `0` otherwise. `validRust_run` and `validWgsl_run`
-carry it to the Rust and WGSL functions of the checked lowerings.
+carry it to the Rust and WGSL functions of the checked lowerings, for the shapes where the
+lowering succeeds; that it succeeds is checked for three shapes (`shapes_checked`).
 
 `buildProgram n m` is the counting sort of an unweighted edge list of shape `(n, m)` (H8), over
 one array: the `2m` endpoints, the `n + 1` offsets, `n` fill positions and the `m` columns.
@@ -302,7 +303,8 @@ def buildFnName (n m : Nat) : String := s!"csr_build_{n}_{m}"
 /-- The shapes of the generated functions. -/
 def shapes : List (Nat × Nat) := [(4, 8), (16, 64), (32, 128)]
 
-/-- The checked lowerings accept the validator and the builder for every shape. -/
+/-- The checked lowerings accept the validator and the builder for each of the three shapes of
+`shapes` (only these are checked). -/
 theorem shapes_checked : shapes.all (fun (n, m) =>
     (validProgram n m).stateChecked stateName && (buildProgram n m).stateChecked stateName) = true := by
   decide
