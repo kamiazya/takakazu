@@ -167,7 +167,7 @@ theorem nameCode_inj {s t : String} (h : nameCode s = nameCode t) : s = t := by
   cases s; cases t; exact congrArg _ (foldr_code_inj h)
 
 /-- `k` is in `ks`, compared with `Nat.beq`. Written as `List.elem` is, with a `match` on the
-comparison: with Lean v4.19.0, the elaborator's `decide` evaluates it on the 276 codes of
+comparison: with Lean v4.19.0, the elaborator's `decide` evaluates it on the 268 codes of
 `Wgsl.predeclared` within the default recursion depth, and `List.any` exceeded that depth. -/
 def codeMem (k : Nat) : List Nat → Bool
   | [] => false
