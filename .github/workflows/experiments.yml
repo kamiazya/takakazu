@@ -167,8 +167,25 @@ jobs:
           sha256sum "${files[@]}"
           echo "hash=$(sha256sum "${files[@]}" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      # The root .lake/build holds the build of the shared evidentc library (a path
-      # dependency), and lake-paths the build of the experiment and of each lake-dependency.
+      # The builds of the shared libraries, evidentc (.lake/build) and evident-std
+      # (std/.lake/build), are one cache for every experiment, keyed by their sources as well as
+      # the toolchain and the root manifest: a key of the manifests alone is hit after every
+      # change to the library, so the saved build never moved and every job rebuilt what had
+      # changed since it was saved. A key that misses restores the newest build with the same
+      # toolchain and manifest (restore-keys), and Lake rebuilds only the modules whose recorded
+      # hashes differ, so a stale build costs time and never correctness.
+      - name: Restore the shared library builds
+        id: shared-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .lake/build
+            std/.lake/build
+          key: shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-${{ hashFiles('Evidentc.lean', 'Evidentc/**/*.lean', 'std/**/*.lean') }}
+          restore-keys: |
+            shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-
+
+      # lake-paths holds the build of the experiment and of each lake-dependency.
       # The dependencies under .lake/packages are not cached (but see cache-lake-packages in
       # AGENTS.md): Lake fetches them again, and replays a build of which the trace file
       # records the same hashes of the source, the imports and the toolchain. Only the exact
@@ -178,7 +195,6 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            .lake/build
             ${{ matrix.lake-paths }}
           key: ${{ matrix.experiment }}-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ steps.lake-key.outputs.hash }}
 
@@ -310,12 +326,23 @@ jobs:
           path: ~/.elan
           key: ${{ steps.elan-cache.outputs.cache-primary-key }}
 
+      # cache-hit is true only for the exact key, so a build restored through restore-keys is
+      # saved under the new key; the first job to finish saves it and the others report that
+      # the key is taken.
+      - name: Save the shared library builds
+        if: github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.shared-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .lake/build
+            std/.lake/build
+          key: ${{ steps.shared-cache.outputs.cache-primary-key }}
+
       - name: Save Lake build outputs
         if: github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.lake-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            .lake/build
             ${{ matrix.lake-paths }}
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
