@@ -12,8 +12,10 @@
 # host.rs against the trace (0 mismatches, every kind covered, the same counts per kind as the
 # generator's); a copy of the trace with one result changed must fail; each variant of the host
 # of section 6 of PREREGISTRATION.md must be detected. Last, tested claims: the manifest must
-# state what these checks observe (scripts/tested-claims.py verify, with tested-claims.txt), and
-# a copy with a wrong count must fail.
+# state what these checks observe and, for the GPU claims, what the committed record of
+# experiments/gpu-conformance/run-lifecycle.sh (records/lifecycle.json, run by hand) holds
+# (scripts/tested-claims.py verify, with tested-claims.txt), and copies with a wrong count must
+# fail.
 #
 # Usage: bash experiments/stateful-lifecycle/check.sh
 set -euo pipefail
@@ -148,6 +150,14 @@ stale=$(sed -n 's/^mutant stale-state: differs in \([0-9]*\) of.*/\1/p' "$dir/mu
 [[ "$stale" =~ ^[0-9]+$ ]] || { echo "no single count of the variant stale-state: '$stale'" >&2; exit 1; }
 python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" cpu_host_negative_controls \
   "stale-state $stale," "stale-state $((stale + 1)),"
+# The GPU claims against the committed record of run-lifecycle.sh: a mismatch of the resident
+# host, a variant detected by another check, and another count of buffers per step must fail.
+python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" gpu_host_matches_model \
+  "with 0 mismatched, and the fresh host" "with 1 mismatched, and the fresh host"
+python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" gpu_host_negative_controls \
+  "submission-as-completion 0 (signal)" "submission-as-completion 0 (trace)"
+python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" gpu_realization_counts \
+  "fresh: buffers 3," "fresh: buffers 2,"
 
 current=""
 echo "All stateful-lifecycle checks passed."

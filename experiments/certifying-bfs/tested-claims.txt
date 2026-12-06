@@ -1,0 +1,26 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that measure.py observed (records/timing.json, run by hand).
+# check.sh fails unless each rendered text below occurs in the claim. Format:
+# scripts/tested-claims.py.
+record timing records/timing.json
+lean_vectors	{lean.graphs} graphs, {lean.vertices} vertices, {lean.edges} edges, {lean.self-loops} self-loops, {lean.repeated} repeated edges, {lean.reached} reached and {lean.unreached} unreached vertices
+lean_vectors	the Lean checker accepted {lean.honest-accepted} of the {lean.honest} certificates of the Lean BFS, rejected {lean.empty-rejected} of the 1 certificates
+lean_vectors	shift {lean.shift.rejected} of {lean.shift.total}, parent-not-edge {lean.parent-not-edge.rejected} of {lean.parent-not-edge.total}, unreachable-claimed {lean.unreachable-claimed.rejected} of {lean.unreachable-claimed.total}, reachable-claimed {lean.reachable-claimed.rejected} of {lean.reachable-claimed.total}, other-graph {lean.other-graph.rejected} of {lean.other-graph.total}, too-small {lean.too-small.rejected} of {lean.too-small.total}, longer-tree {lean.longer-tree.rejected} of {lean.longer-tree.total}
+lean_vectors	the structure alone accepted {lean.other-graph.core} of the other-graph controls
+python_oracle	on the {py.honest} honest certificates
+python_oracle	on all {py.cases} cases the digest equals
+rust_checker_agrees	compiled with rustc {rustc} on {host}
+rust_checker_agrees	on all {rust.cases} cases the Rust checker gave the verdict of the Lean checker ({rust.mismatched} mismatched)
+rust_checker_agrees	shift {rust.shift.rejected} of {rust.shift.total}, parent-not-edge {rust.parent-not-edge.rejected} of {rust.parent-not-edge.total}, unreachable-claimed {rust.unreachable-claimed.rejected} of {rust.unreachable-claimed.total}, reachable-claimed {rust.reachable-claimed.rejected} of {rust.reachable-claimed.total}, other-graph {rust.other-graph.rejected} of {rust.other-graph.total}, too-small {rust.too-small.rejected} of {rust.too-small.total}, longer-tree {rust.longer-tree.rejected} of {rust.longer-tree.total}
+rust_checker_agrees	on the {rust.honest} graphs with a vertex
+rust_checker_mutants	compiled with rustc {rustc} on {host}
+rust_checker_mutants	the number of cases (of {rust.cases}) on which it differs: skip-parent-edge {mutant.skip-parent-edge.cases}, skip-edge-inequality {mutant.skip-edge-inequality.cases}, skip-level {mutant.skip-level.cases}, skip-digest {mutant.skip-digest.cases}
+checker_cost	recorded in records/timing.json (run of {timing.date}): bench.rs and bfs_cert.rs compiled with rustc {timing.rustc} -O on {timing.host}, {timing.cpu}, {timing.cores} logical CPUs, {timing.repetitions} repetitions
+checker_cost	sparse (n {timing.sparse.n}, m {timing.sparse.m}) BFS {timing.sparse.bfs.median}, checker without digest {timing.sparse.core.median}, ratio {timing.sparse.ratio_core}
+checker_cost	dense (n {timing.dense.n}, m {timing.dense.m}) BFS {timing.dense.bfs.median}, checker without digest {timing.dense.core.median}, ratio {timing.dense.ratio_core}
+checker_cost	half-unreachable (n {timing.half-unreachable.n}, m {timing.half-unreachable.m}) BFS {timing.half-unreachable.bfs.median}, checker without digest {timing.half-unreachable.core.median}, ratio {timing.half-unreachable.ratio_core}
+checker_cost	path (n {timing.path.n}, m {timing.path.m}) BFS {timing.path.bfs.median}, checker without digest {timing.path.core.median}, ratio {timing.path.ratio_core}
+checker_cost	The largest ratio, {timing.max.ratio_core}, is within the bound 1.0
+checker_cost_with_digest	recorded in records/timing.json (run of {timing.date})
+checker_cost_with_digest	sparse digest {timing.sparse.digest.median}, checker {timing.sparse.check.median}, ratio {timing.sparse.ratio_check}; dense digest {timing.dense.digest.median}, checker {timing.dense.check.median}, ratio {timing.dense.ratio_check}; half-unreachable digest {timing.half-unreachable.digest.median}, checker {timing.half-unreachable.check.median}, ratio {timing.half-unreachable.ratio_check}; path digest {timing.path.digest.median}, checker {timing.path.check.median}, ratio {timing.path.ratio_check}
+checker_cost_with_digest	The largest ratio is {timing.max.ratio_check}, on the dense graph
