@@ -1,0 +1,14 @@
+# The tested claims of `lake exe report manifest`, and the values of them that check.sh observes
+# (out/tested-claims.json). check.sh fails unless each rendered text below occurs in the claim.
+# Format: scripts/tested-claims.py.
+rust_execution	rustc {rustc} with -Dwarnings
+rust_execution	on {host}
+rust_execution	a / b: {vectors.div} cases, {div.rust.passed} passed, verdict {div.rust.verdict}; (a / b) / c: {vectors.divdiv} cases, {divdiv.rust.passed} passed, verdict {divdiv.rust.verdict}
+wgsl_ast_runs	naga-cli {naga-cli}
+wgsl_ast_runs	on {host}
+wgsl_ast_runs	a / b: {div.wgsl.cases} cases, {div.wgsl.passed} passed, verdict {div.wgsl.verdict}, equal to the Rust run on {div.agree} lines; (a / b) / c: {divdiv.wgsl.cases} cases, {divdiv.wgsl.passed} passed, verdict {divdiv.wgsl.verdict}, equal to the Rust run on {divdiv.agree} lines
+rust_mutants	with rustc {rustc} on {host}
+rust_mutants	a select that hides the zero divisor: {hide.rust.failed} of {hide.rust.cases} cases failed, verdict {hide.rust.verdict}; Lean's zero: {leanzero.rust.failed} of {leanzero.rust.cases} failed, verdict {leanzero.rust.verdict}; always an error: {alwayserr.rust.failed} of {alwayserr.rust.cases} failed, verdict {alwayserr.rust.verdict}; reordered failures: {reversed.rust.failed} of {reversed.rust.cases} failed, verdict {reversed.rust.verdict}
+wgsl_mutants	naga-cli {naga-cli}
+wgsl_mutants	on {host}
+wgsl_mutants	a select that hides the zero divisor: {hide.wgsl.failed} of {hide.wgsl.cases} cases failed, verdict {hide.wgsl.verdict}; Lean's zero: {leanzero.wgsl.failed} of {leanzero.wgsl.cases} failed, verdict {leanzero.wgsl.verdict}; always an error: {alwayserr.wgsl.failed} of {alwayserr.wgsl.cases} failed, verdict {alwayserr.wgsl.verdict}; reordered failures: {reversed.wgsl.failed} of {reversed.wgsl.cases} failed, verdict {reversed.wgsl.verdict}
