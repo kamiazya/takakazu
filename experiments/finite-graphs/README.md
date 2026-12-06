@@ -32,14 +32,22 @@ whether a proof is correct: the Lean proofs of these hypotheses are kept, checke
 (`Axioms.lean`), and reported as results outside the pre-registration. H1, H2, H6, the controls
 and H11 stay within their caps under both readings.
 
+**Results that depend on those hypotheses are stated on them as explicit premises.** Section 10 of
+the pre-registration says: "Hypotheses that depend on it are stated on it as an explicit premise
+or recorded unknown with it." So H2, H6, the controls `loop_walk`, `asym_no_reach` and
+`asym_undirected_reach`, the support of H11, and B1 to B6 of the bridge are stated as "assuming
+<theorem> (H<n>, unknown under the pre-registration), …", naming every theorem of H3–H5 or H7–H9
+that their proofs use, directly or through another result. Their status is that of the
+conditional statement; no premise empties a statement, so none of them became unknown.
+
 | Cap | Hypotheses it covers | Definitions of `Basic.lean` attributed by line range | `Basic.lean` counted whole (strict) | Status under the pre-registration |
 |---|---|---|---|---|
-| H1+H2 / 800 | H1, H2 | 538 | 597 | within the cap |
+| H1+H2 / 800 | H1, H2 | 535 | 597 | within the cap |
 | H3 / 350 | H3 | 173 | 390 | unknown (cap exceeded under the strict reading) |
-| H4+H5 / 600 | H4, H5 | 429 | 636 | unknown (cap exceeded under the strict reading) |
+| H4+H5 / 600 | H4, H5 | 432 | 636 | unknown (cap exceeded under the strict reading) |
 | H6 / 450 | H6 | 308 | 308 (holds no definition of H6) | within the cap |
 | H7–H9 / 450 | H7, H8, H9 | 394 without `Vectors.lean`, 583 with it | 594 without `Vectors.lean`, 783 with it | unknown (cap exceeded under the strict reading) |
-| controls / 250 | controls | 122 | 122 | within the cap |
+| controls / 250 | controls | 122 | 122 (holds no definition first needed by the controls) | within the cap |
 
 Why `Basic.lean` counts whole under the strict reading: the convention puts each definition in the
 module of the first hypothesis that needs it; that rule was not followed (deviation 6), so the
@@ -70,27 +78,23 @@ pre-registration and are not counted as results; the manifest says the same. The
 theorems are now read as support of H11 (that the printed values are the model's), which is
 deviation 5.
 
-Results within their caps that use proofs of these hypotheses (their status is unchanged, since
-their own proofs are kernel-checked and within their own caps; the use is stated): H2 uses
-`adj_iff` (H7); H6 uses `adj_iff`, `minAdj_eq_none`, `minAdj_eq_some` (H7) and `walkCount_zero`,
-`walkCount_succ` (H4); the control `asym_no_reach` uses `reachB_iff` (H3); the support of H11
-`Vectors.wcRow_eq` uses `walkCount_zero`, `walkCount_succ` (H4). The bridge's uses are listed in
-its README.
+The premises are in the rows of H2, H6, the controls and H11 below; those of the bridge are in its
+README.
 
 | Hypothesis | Status | Theorems (namespace `FiniteGraphs`) | What they say |
 |---|---|---|---|
 | H1 validity | proven | `Raw.validB_iff`, `Raw.toD?_isSome_iff`, `Raw.toRaw_toD?`, `DGraph.toRaw_valid`, `DGraph.toD?_toRaw`, `DGraph.symmetricB_iff`, `UGraph.isSimpleB_iff`, `tableOkB_iff` | A raw input is accepted exactly when every endpoint is below `n`, and round-trips; every predicate has a `Bool` decision equivalent to it. |
-| H2 simple fragment | proven | `SGraph.uadj_symm`, `SGraph.uadj_irrefl`, `uadj_ofTable`, `ofTable_uadj`, `UReach.append`, `UReach.reverse`, `UReach.refl`, `UReach.symm`, `UReach.trans`, `UReach.one_iff` | Adjacency of a simple graph is symmetric and irreflexive; table and graph round-trip (the graph up to edge order); walks concatenate and reverse; reachability is an equivalence. |
+| H2 simple fragment | proven (conditional) | `SGraph.uadj_symm`, `SGraph.uadj_irrefl`, `uadj_ofTable`, `ofTable_uadj`, `UReach.append`, `UReach.reverse`, `UReach.refl`, `UReach.symm`, `UReach.trans`, `UReach.one_iff` | Assuming `adj_iff` (H7, unknown under the pre-registration): adjacency of a simple graph is symmetric and irreflexive; table and graph round-trip (the graph up to edge order); walks concatenate and reverse; reachability is an equivalence. |
 | H3 path law | unknown under the pre-registration (cap exceeded under the strict reading); proofs outside it: | `path_law`, `reachB_iff`, `reachWithin_iff` | A walk can be replaced by one of fewer than `n` edges (none when `a = b`); `reachB` decides reachability. Pigeonhole proven without mathlib. |
 | H4 multigraph | unknown under the pre-registration (cap exceeded under the strict reading); proofs outside it: | `adj_iff_dreach_one`, `walk_append`, `DReach.trans_len`, `walkCount_zero`, `walkCount_succ`, `walkCount_one`, `loop_walks`, `dreach_iff_walk` | Walks as lists of edge positions; concatenation with lengths and weights; the walk-count recurrence by the last edge; repeated edges counted separately; loops give walks of every length. |
 | H5 undirected | unknown under the pre-registration (cap exceeded under the strict reading); proofs outside it: | `orient_symmetric`, `symmetricB_orient`, `uadj_comm`, `ofSymmetric?_isSome`, `ofSymmetric?_orient` | The directed reading of an undirected graph is symmetric as a multiset; a directed graph is accepted as undirected exactly when symmetric, and round-trips up to edge order. |
-| H6 identifier independence | proven | `relabel_valid`, `relabelU_isSimple`, `symmetricB_relabel`, `adj_relabel`, `uadj_relabel`, `dreach_relabel`, `walkCount_relabel`, `walkWeight_relabel`, `minAdj_relabel`, `relabel_comp`, `relabel_inv`, `adj_equiv`, `dreach_equiv`, `walkCount_equiv`, `minAdj_equiv`, `isSimple_equiv` | A bijection of the vertices preserves simplicity and symmetry, and maps `adj`, `uadj`, walks of each length, walk counts, walk weights and `minAdj` to the relabelled vertices; a permutation of the edge list preserves `adj`, walks, walk counts, `minAdj` and simplicity. `relabel_valid` holds for every `DGraph` (relabelled or not: it is `DGraph.toRaw_valid`), so it has no content. |
+| H6 identifier independence | proven (conditional) | `relabel_valid`, `relabelU_isSimple`, `symmetricB_relabel`, `adj_relabel`, `uadj_relabel`, `dreach_relabel`, `walkCount_relabel`, `walkWeight_relabel`, `minAdj_relabel`, `relabel_comp`, `relabel_inv`, `adj_equiv`, `dreach_equiv`, `walkCount_equiv`, `minAdj_equiv`, `isSimple_equiv` | Assuming `adj_iff`, `minAdj_eq_none`, `minAdj_eq_some` (H7, unknown under the pre-registration) and `walkCount_zero`, `walkCount_succ` (H4, unknown under the pre-registration): a bijection of the vertices preserves simplicity and symmetry, and maps `adj`, `uadj`, walks of each length, walk counts, walk weights and `minAdj` to the relabelled vertices; a permutation of the edge list preserves `adj`, walks, walk counts, `minAdj` and simplicity. `relabel_valid` holds for every `DGraph` (relabelled or not: it is `DGraph.toRaw_valid`), so it has no content. |
 | H7 decisions | unknown under the pre-registration (cap exceeded under the strict reading) | proofs outside the pre-registration: `adj_iff`, `edgeCount_pos_iff`, `minAdj_eq_none`, `minAdj_eq_some`, `mem_allIdx`, `uadj_iff` | The decisions are their specifications (`reachB_iff` is H3). |
 | H8 certifying-bfs | unknown under the pre-registration (cap exceeded under the strict reading) | proofs outside the pre-registration: `dreach_iff_path`, `reach_iff_reachable`, `forget_edgesIn` | Walks are `CertifyingBfs.Path`s of the graph without weights; reachability is `CertifyingBfs.Reachable`. |
 | H9 semiring-graph | unknown under the pre-registration (cap exceeded under the strict reading) | proofs outside the pre-registration: `toW?_edgesIn`, `wwalk_iff`, `boolAdj_forget` | When every edge has a weight, `SemiringGraph.WWalk` is a walk here with that weight; `SemiringGraph.boolAdj` is `adj`. |
 | H10 P-REP | unknown, not attempted | — | Rule B (above). |
-| Controls (section 7) | proven, by the kernel | `loop_*`, `multi_*`, `invalid_*`, `collapse_*`, `asym_*`, `weight_*`, `order_*` in `Controls.lean` | Section 7 of the pre-registration; the mathlib halves of controls 1, 2, 6 and 7 are in the bridge. Control 8 (`order_agree`) checks `adj`, `reachB`, `minAdj` and `walkCount` with 2 edges on every pair of `Fin 2`, not every value of H6. |
-| H11 agreement | tested | `check.sh`, `check_vectors.py`; support: `Vectors.reachRow_eq`, `Vectors.wcRow_eq` (the printed rows are `reachWithin` and `walkCount`) | On the 61719 vector lines (61320 raw inputs, 1926 valid; 16 family graphs up to 16 vertices; 76 simple graphs; 259 undirected multigraphs; 48 relabellings), every field equals the Python oracle (0 mismatches, 139437 fields), BFS agrees with the walk enumeration on 12476 pairs, each exhaustive family lists each graph once; a copy with one field changed gives 1 mismatch. Not a guarantee for other inputs. |
+| Controls (section 7) | proven, by the kernel | `loop_*`, `multi_*`, `invalid_*`, `collapse_*`, `asym_*`, `weight_*`, `order_*` in `Controls.lean` | Section 7 of the pre-registration; the mathlib halves of controls 1, 2, 6 and 7 are in the bridge. Every instance is decided by the kernel; three statements are conditional: assuming `adj_iff` (H7, unknown under the pre-registration), through `UReach.one_iff`, `loop_walk` (a walk of one edge from `0` to `0`) and `asym_undirected_reach` (the undirected edge `{0, 1}` has a walk from `1` to `0`) hold; assuming `reachB_iff` (H3, unknown under the pre-registration), `asym_no_reach` (no walk of any length from `1` to `0`) holds. Control 8 (`order_agree`) checks `adj`, `reachB`, `minAdj` and `walkCount` with 2 edges on every pair of `Fin 2`, not every value of H6. |
+| H11 agreement | tested | `check.sh`, `check_vectors.py`; support: `Vectors.reachRow_eq` (the printed rows are `reachWithin`) and, assuming `walkCount_zero`, `walkCount_succ` (H4, unknown under the pre-registration), `Vectors.wcRow_eq` (the printed rows are `walkCount`) | On the 61719 vector lines (61320 raw inputs, 1926 valid; 16 family graphs up to 16 vertices; 76 simple graphs; 259 undirected multigraphs; 48 relabellings), every field equals the Python oracle (0 mismatches, 139437 fields), BFS agrees with the walk enumeration on 12476 pairs, each exhaustive family lists each graph once; a copy with one field changed gives 1 mismatch. Not a guarantee for other inputs. |
 
 `Axioms.lean` prints 85 theorems (the 16 of H3 to H5 and the 12 of H7 to H9 among them, kept
 as results outside the pre-registration); each depends on `propext`, `Classical.choice` and `Quot.sound` at most
@@ -123,12 +127,13 @@ exists (weights are exact `Nat`), no target code is generated, and no performanc
    not undo the strict reading: H7 to H9 stay unknown (Results).
 6. **Definitions placed in `Basic.lean` (H1).** The convention says that definitions go in the
    module of the first hypothesis, in the order of work, that needs them. `Basic.lean` lines
-   162–228 hold definitions first needed elsewhere; the files were not moved. Attributed by line
-   range (`wc -l` of the files, root 9 lines; `walkCount` is used first by H4's theorems and
-   described by H7's `mem_allIdx`, so it counts toward both):
+   132–134 and 162–228 hold definitions first needed elsewhere; the files were not moved.
+   Attributed by line range (`wc -l` of the files, root 9 lines; `walkCount` is used first by H4's
+   theorems and described by H7's `mem_allIdx`, so it counts toward both):
 
    | Lines of `Basic.lean` | Definitions | First needed by |
    |---|---|---|
+   | 132–134 (3, the definition at 133 with its comment) | `DGraph.Equiv` | H5 (`ofSymmetric?_orient`) |
    | 162–170, 197–201, 206–216 (25) | `adj`, `edgeCount`, `allIdx`, `omin`, `minAdj` | H7 (`Spec.lean`, second in the order of work) |
    | 202–205 (4) | `walkCount` | H4 and H7 |
    | 171–178 (8) | `DReach` | H2 (same cap as H1) |
@@ -137,9 +142,9 @@ exists (weights are exact `Nat`), no target code is generated, and no performanc
 
    | Cap | As logged (files only) | With the definitions attributed |
    |---|---|---|
-   | H1+H2 / 800 | 597 | 538 |
+   | H1+H2 / 800 | 597 | 535 |
    | H3 / 350 | 161 | 173 |
-   | H4+H5 / 600 | 407 | 429 |
+   | H4+H5 / 600 | 407 | 432 |
    | H7–H9 / 450 | 365 (554 strict) | 394 (583 strict) |
 
    Attributed by line range, only the H7–H9 cap is exceeded (with `Vectors.lean`). But because
@@ -150,9 +155,10 @@ exists (weights are exact `Nat`), no target code is generated, and no performanc
    pre-registration too (Results).
 7. **Measurements not in `records/` at first.** Section 7 of the pre-registration puts build time
    and peak memory of each package in `records/`. They were not recorded during the work; the
-   bridge's peak memory is in its README. After implementation, one run of `check.sh` was
-   measured and recorded in `records/check-run.json` (Lean builds already up to date, so it is not
-   a clean-build time).
+   bridge's peak memory is in its README, and the bridge's build time was not recorded at all,
+   although section 7 asks for a record per package. After implementation, one run of this
+   package's `check.sh` was measured and recorded in `records/check-run.json` (Lean builds already
+   up to date, so it is not a clean-build time).
 8. **Wording (after review).** H6 and control 8 are now described by the values they check
    (Results); `relabel_valid` is noted to have no content.
 
