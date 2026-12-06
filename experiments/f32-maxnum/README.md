@@ -54,6 +54,13 @@ against 150. H1 (`Defs.lean`, with `Spec.lean` and the root module, 112) stays w
 shown for them is reported in "Shown after the caps were passed", not as claims. The caps are not
 raised and the counts are not redone.
 
+The root module `F32Maxnum.lean` imports `Lower.lean` and `Controls.lean`, but its imports are
+not followed. Section 10 counts the root module toward every hypothesis by rule, for its own 4
+lines, not as a module that a hypothesis uses. No module of any hypothesis imports it: only
+`Axioms.lean`, which is not counted, does. So its imports are not in the closure of any
+hypothesis. Were a module of a hypothesis to import the root module, the larger count would
+apply, and every hypothesis would count all 308 lines.
+
 Running log (each row appended when the module was first written, before the next module was
 started; counts by `wc -l`; times are UTC):
 

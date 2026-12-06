@@ -165,7 +165,7 @@ for k in ("generated", "builtin", "rows"):
 print("both outcomes equal records/rust-check.json")
 EOF
 
-step "tested claims: the manifest states what the checks observed"
+step "rules of tested-claims.txt on the manifest (no tested claims at this revision; the rules still run on the claims recorded unknown)"
 python3 -I "$tc" grab "$rec" generated.pairs out/check-generated.log '^generated: ([0-9]+) pairs'
 python3 -I "$tc" grab "$rec" generated.comparisons out/check-generated.log '^generated: [0-9]+ pairs, ([0-9]+) comparisons'
 python3 -I "$tc" grab "$rec" generated.failed out/check-generated.log ' comparisons, ([0-9]+) failed$'
