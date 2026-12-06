@@ -106,7 +106,7 @@ def claims (st : Stats) : List Claim := [
   ⟨"edgesin_below_n", .unknown, "none: not attempted (PREREGISTRATION.md, section 6)",
     "whether EdgesIn is needed for v < n; the control out_of_range_edge uses it at v >= n only"⟩,
   ⟨"lean_vectors", .tested, "check.sh: `generate out` (the Lean definitions compiled; direct or with rows kept as lists, column EVAL)",
-    s!"on {st.lines} lines ({", ".intercalate (st.families.map fun (f, k) => s!"{f} {k}")}; {st.direct} evaluated directly, {st.atN} with v = n) the at-most-k entry equals the (k + 1)-th iterate on {st.agree} of {st.lines} lines; {st.trues} entries are true. A test of the compiled evaluation on these inputs only"⟩,
+    s!"on {st.lines} lines ({", ".intercalate (st.families.map fun (f, k) => s!"{f} {k}")}; {st.direct} evaluated directly, {st.atN} with v = n) the at-most-k entry equals the (k + 1)-th iterate on {st.agree} of {st.lines} lines; {st.trues} entries are true. On the lines not evaluated directly (rows kept as lists), the at-most-k entry is the value of rowList and the iterate that of iterList; iterList equals iter by iterList_getD, while that rowList gives the values of atMost is argued, not proven. A test of the compiled evaluation on these inputs only"⟩,
   ⟨"python_oracle", .tested, "check.sh: check_vectors.py (written from PREREGISTRATION.md: a queue BFS with a depth bound) on `generate out`",
     s!"on all {st.lines} lines both columns equal the oracle (0 mismatched)"⟩
 ]
