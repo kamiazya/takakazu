@@ -19,7 +19,7 @@ The `f32` subset: a function with
 above followed by immutable `f32` bindings `let x: f32 = e;`, and whose tail expression and
 binding initializers are built from the binary operators `+`, `-`, `*` and `/`, the `f32`
 parameters and bindings, decimal literals such as `1000.0`, the conversion `e as f32` of a
-`u32` expression, the square root `e.sqrt()`, the integer part `e.trunc()`, the value
+`u32` expression, the square root `e.sqrt()`, the integer part `e.trunc()`, the floor `e.floor()`, the value
 `f32::from_bits(w)` of a word `w`, which is `x as u32` (an `f32` variable converted to `u32`)
 shifted left by literals, `if a < b { t } else { f }` on `f32` operands, and parentheses. Functions with several `u32` result words: a function
 with `u32` parameters that returns an array (`ArrayFnDef`,
@@ -35,7 +35,7 @@ meaning, belong to the generator that defines the model.
 `FnDef.eval` and `U32FnDef.eval` give the value the function returns, as
 `Option (BitVec 32)`; `none` means the program is rejected or has no defined result. Every value has Rust type `u32`.
 The `f32` constructs (`+`, `-` and `*` as binary operators, decimal literals,
-`e as f32`, `e.sqrt()`, `e.trunc()`, `f32::from_bits(e)` and `e as u32`) are not given a `u32`
+`e as f32`, `e.sqrt()`, `e.trunc()`, `e.floor()`, `f32::from_bits(e)` and `e as u32`) are not given a `u32`
 value; `(e)` denotes `e`. What the semantics assumes about Rust (from the Rust reference and the
 documentation of the standard library, not proven here):
 
@@ -164,6 +164,11 @@ in a list of (name, value). What the semantics assumes about Rust (not proven he
   `e.sqrt()`. The standard library of Rust 1.97.1 documents `f32::trunc` as the integer part
   of `e`, truncated toward zero, and states that it always returns the precise result, so it
   rounds nothing; with `ops = Binary32.rne` it is `Binary32.trunc`;
+* `e.floor()` is `ops.floor e`, given a value only when `e` reads a variable, as for
+  `e.trunc()`. The standard library of Rust 1.97.1 documents `f32::floor` as the largest integer
+  less than or equal to `e`, and states that it always returns the precise result, so it rounds
+  nothing; with `ops = Binary32.rne` it is `Binary32.floor`. Rust's `f32::fract` is `e - e.trunc()`,
+  not `e - e.floor()`, and is not part of this subset;
 * `f32::from_bits(w)` is `ops.ofBits v`, where `v` is the `u32` value of the word `w`: `x as u32`
   for an `f32` variable `x` is `ops.toU32 x`, and `a << b` of a word `a` and a `u32`
   expression `b` is evaluated as in the `u32` subset (`Expr.evalWord`). `x as u32` is given a
@@ -280,6 +285,8 @@ inductive Expr where
   | sqrt (e : Expr)
   /-- `e.trunc()`, the method `f32::trunc`. -/
   | trunc (e : Expr)
+  /-- `e.floor()`, the method `f32::floor`. -/
+  | floor (e : Expr)
   /-- `e as u32`, the conversion of an `f32` value. -/
   | asU32 (e : Expr)
   /-- `f32::from_bits(e)`, the `f32` value with the bits of the `u32` value `e`. -/
@@ -438,7 +445,7 @@ def Expr.hasVar : Expr → Bool
   | .lit _ | .f32Lit _ _ => false
   | .paren a => a.hasVar
   | .bin _ a b | .method _ a b => a.hasVar || b.hasVar
-  | .asF32 a | .sqrt a | .trunc a | .asU32 a | .fromBits a => a.hasVar
+  | .asF32 a | .sqrt a | .trunc a | .floor a | .asU32 a | .fromBits a => a.hasVar
   | .ifElse _ _ _ t f => t.hasVar || f.hasVar
 
 def Expr.eval (env : Env) : Expr → Option (BitVec 32)
@@ -448,7 +455,7 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .paren a => a.eval env
   | .bin op a b => do op.apply (← a.eval env) (← b.eval env)
   | .method m r a => if r.hasVar then do m.apply (← r.eval env) (← a.eval env) else none
-  | .asF32 _ | .sqrt _ | .trunc _ | .asU32 _ | .fromBits _ => none
+  | .asF32 _ | .sqrt _ | .trunc _ | .floor _ | .asU32 _ | .fromBits _ => none
   | .ifElse op a b t f => do
     let x ← a.eval env
     let y ← b.eval env
@@ -570,6 +577,7 @@ def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
   | .asF32 a => if a.hasVar then do pure (ops.ofU32 (← a.eval env)) else none
   | .sqrt a => if a.hasVar then do pure (ops.sqrt (← a.evalF32 env fenv)) else none
   | .trunc a => if a.hasVar then do pure (ops.trunc (← a.evalF32 env fenv)) else none
+  | .floor a => if a.hasVar then do pure (ops.floor (← a.evalF32 env fenv)) else none
   | .asU32 _ => none
   | .fromBits a => do ops.ofBits (← a.evalWord ops env fenv)
   | .ifElse .lt a b t f =>
@@ -638,6 +646,7 @@ def methodTemplate : String := "$receiver.$method($arg)"
 def asF32Template : String := "$expr as f32"
 def sqrtTemplate : String := "$receiver.sqrt()"
 def truncTemplate : String := "$receiver.trunc()"
+def floorTemplate : String := "$receiver.floor()"
 def asU32Template : String := "$expr as u32"
 def fromBitsTemplate : String := "f32::from_bits($expr)"
 def arrayTypeTemplate : String := "[$elem_type; $len]"
@@ -686,7 +695,7 @@ example : ∀ t : Ty, t ∈ allTys := by intro t; cases t <;> decide
 
 /-- An operand of a binary operator or of a comparison, the receiver of a method call and
 the operand of `as` are parenthesized when they are a binary operation or an `if`
-expression; the receiver of `.sqrt()` and `.trunc()` also when it is an `as` cast, since
+expression; the receiver of `.sqrt()`, `.trunc()` and `.floor()` also when it is an `as` cast, since
 `x as f32.sqrt()` would read `f32.sqrt()` as the type; an operand of a binary operator or of a
 comparison also when it is `e as u32`, since `x as u32 << 23u32` would read `<` as the start of
 generic arguments of `u32`. A method call binds tighter than every binary operator, so it needs no
@@ -724,6 +733,11 @@ def Expr.print : Expr → String
       | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. => fill parenTemplate [("expr", a.print)]
       | _ => a.print
     fill truncTemplate [("receiver", receiver)]
+  | .floor a =>
+    let receiver := match a with
+      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. => fill parenTemplate [("expr", a.print)]
+      | _ => a.print
+    fill floorTemplate [("receiver", receiver)]
   | .asU32 a =>
     let operand := match a with
       | .bin .. | .ifElse .. => fill parenTemplate [("expr", a.print)]
@@ -887,6 +901,12 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.fromBits (.asU32 (.var "t")))).evalF32
   Binary32.rne [.inr 0x4F800000] = none
 #guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.trunc (.f32Lit 25 1))).evalF32 Binary32.rne [.inr 0] = none
+#guard (F32FnDef.mk "f" [("t", .f32)] [] []
+  (.bin .sub (.var "t") (.floor (.bin .mul (.var "t") (.f32Lit 4 0))))).print =
+  "pub fn f(t: f32) -> f32 {\n    t - (t * 4.).floor()\n}"
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.floor (.var "t"))).evalF32 Binary32.rne [.inr 0xBF000000] =
+  some 0xBF800000
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.floor (.f32Lit 25 1))).evalF32 Binary32.rne [.inr 0] = none
 #guard (F32FnDef.mk "f" [("x", .u32)] [] [] (.asF32 (.var "x"))).evalF32 Binary32.rne [.inr 3] = none
 #guard (F32FnDef.mk "f" [("w", .f32)] [] [("x", .bin .div (.paren (.var "w")) (.paren (.f32Lit 10000 1)))]
   (.bin .mul (.paren (.var "x")) (.paren (.var "x")))).print =

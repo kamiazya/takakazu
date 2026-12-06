@@ -1,0 +1,26 @@
+# Radix2Fft: a radix-2 decimation-in-time transform over the residues modulo m, proven equal to
+# the direct transform of experiments/ntt-convolution, with the inverse, the convolution and
+# correlation theorems carried over, the boundary between cyclic and linear convolution, the
+# number of butterflies, and an 8-point program of the evidentc IR (Lean core, the shared
+# evidentc library, experiments/ntt-convolution and experiments/modular-arithmetic only, no
+# mathlib).
+name = "radix2-fft"
+defaultTargets = ["Radix2Fft", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# NttConvolution: the direct transform, its inverse, the cyclic and linear convolutions and
+# their theorems, which this package does not redefine (experiments/ntt-convolution).
+[[require]]
+name = "ntt-convolution"
+path = "../ntt-convolution"
+
+[[lean_lib]]
+name = "Radix2Fft"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

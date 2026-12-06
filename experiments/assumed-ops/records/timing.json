@@ -1,0 +1,19 @@
+{
+  "channel native.greatest_ms": "100.491",
+  "channel native.least_ms": "77.056",
+  "channel native.median_ms": "80.653",
+  "channel poly.greatest_ms": "111.545",
+  "channel poly.least_ms": "94.631",
+  "channel poly.median_ms": "99.633",
+  "cpus": "4",
+  "date": "2026-12-06",
+  "exp native.greatest_ms": "21.986",
+  "exp native.least_ms": "12.836",
+  "exp native.median_ms": "13.619",
+  "exp poly.greatest_ms": "30.238",
+  "exp poly.least_ms": "24.003",
+  "exp poly.median_ms": "25.452",
+  "host": "x86_64 Linux",
+  "note": "one run of 31 repetitions on a machine shared with other work; an observation, not a tested claim",
+  "rustc": "1.97.1"
+}

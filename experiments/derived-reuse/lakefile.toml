@@ -1,0 +1,25 @@
+# derived-reuse: a cache of derived values (the per-pixel tile pattern of experiments/tile-pattern)
+# attached to a stateful component, with validity over dependencies, stamps, the realization
+# profile and the instance; and the generator of the differential trace for the CPU host. Lean
+# core, the shared evidentc library and tile-pattern only (no mathlib).
+name = "derived-reuse"
+defaultTargets = ["DerivedReuse", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# TilePattern: the reference TilePattern.referencePixel and the Rust AST of
+# tile_pattern_masked_pixel with TilePattern.pixelRust_eval (experiments/tile-pattern; Lean core
+# and evidentc only).
+[[require]]
+name = "tile-pattern"
+path = "../tile-pattern"
+
+[[lean_lib]]
+name = "DerivedReuse"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

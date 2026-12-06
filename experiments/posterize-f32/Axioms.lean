@@ -25,3 +25,15 @@ import PosterizeF32
 #print axioms Evidentc.Binary32.lt_inf_of_isFinite
 #print axioms Evidentc.Binary32.neg_inf_lt_of_isFinite
 #print axioms Evidentc.Binary32.lt_trans
+#print axioms PosterizeF32.floorProgram_checked
+#print axioms PosterizeF32.fractProgram_checked
+#print axioms PosterizeF32.floorProgram_evalWith
+#print axioms PosterizeF32.fractProgram_evalWith
+#print axioms PosterizeF32.values_examples
+#print axioms PosterizeF32.floorRust_evalF32
+#print axioms PosterizeF32.fractRust_evalF32
+#print axioms PosterizeF32.floorWgsl_evalF32
+#print axioms PosterizeF32.fractWgsl_evalF32
+#print axioms PosterizeF32.floorWgsl_noConstArith
+#print axioms PosterizeF32.fractWgsl_noConstArith
+#print axioms Evidentc.Ir.FExpr.fract_evalWith
