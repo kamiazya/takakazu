@@ -1,0 +1,15 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh observes
+# (out/tested-claims.json). check.sh fails unless each rendered text below occurs in the claim.
+# Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build)
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl` of both rows by name
+manifest_check	check_manifest.py on the manifest and the emitted text of {manifest.choices} choices
+selection_cli	generate select exits 1 with the diagnostics of both rows for (rust, 20u, assumed-allowed), (rust, 22u, proven-only) and (wgsl, 100u, assumed-allowed)
+cpu_matches_vectors	compiled with rustc {rustc} (-O) on {host}
+cpu_matches_vectors	native: {vectors.native.compared} results compared with pw * f32::exp(y) of the Lean vectors, {vectors.native.nan} both NaN ({vectors.native.nan_differ} of them with different bits), {vectors.native.mismatched} mismatched
+cpu_matches_vectors	polynomial: {vectors.polynomial.compared} results compared with the Lean value, {vectors.polynomial.nan} both NaN ({vectors.polynomial.nan_differ} of them with different bits), {vectors.polynomial.mismatched} mismatched, {vectors.none} lines without a Lean value
+oracle_cpu	compiled with rustc {rustc} (-O) on {host}
+oracle_cpu	on {oracle.inputs} inputs of the model domain (the {oracle.from_vectors} in-domain lines of the vectors and {oracle.random} pseudo-random ones
+oracle_cpu	the largest difference {oracle.reference.max} units of 2^-53); native: {oracle.native.outside} outside 21u, largest error {oracle.native.max_u} u; polynomial: {oracle.polynomial.outside} outside 25u, largest error {oracle.polynomial.max_u} u
+oracle_controls	with the native row stated at 1u (control 5) it finds {control.native1.outside} inputs outside
+time_measurements	!unrecorded run-timing.sh is run by hand on a shared machine; its record records/timing.json is one run, which CI does not repeat or compare
