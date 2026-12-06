@@ -1,5 +1,6 @@
 import PosterizeF32.Kernel
 import PosterizeF32.Mutant
+import PosterizeF32.Floor
 import Evidentc
 
 /-!
@@ -19,8 +20,17 @@ of vector inputs on which its AST, in the library's semantics of the Rust or WGS
 `Evidentc.Binary32.rne`, differs from the program (NaN results compared as NaN;
 no value counts as a difference).
 
+`floor-rust` and `floor-wesl` print the functions `floor_of` and `fract_of` of
+`PosterizeF32.Floor` (`floor(x)` and `x - floor(x)`), `floor-vectors` the lines `x floor fract` of
+their values in the IR's semantics, `floor-mutant LANG NAME` the same file with one function
+lowered from a mutated program (NAME `floor_trunc`: `trunc` in place of `floor`; `fract_trunc`:
+`x - trunc(x)`, Rust's `f32::fract`, in place of `x - floor(x)`), and `floor-mutant-eval LANG NAME`
+the number of vector inputs on which the mutated function's AST differs from the program, in all
+and among the inputs that are not negative.
+
 Usage: `lake exe generate (rust | wesl | vectors | manifest | cost | check SPEC | mutant LANG NAME |
-mutant-eval LANG NAME)`.
+mutant-eval LANG NAME | floor-rust | floor-wesl | floor-vectors | floor-mutant LANG NAME |
+floor-mutant-eval LANG NAME)`.
 -/
 
 open PosterizeF32 Evidentc
@@ -73,6 +83,17 @@ def randomInputs : Nat → BitVec 32 → List (BitVec 32)
 /-- The inputs of `generate vectors`: the special values, then 20000 inputs of the sequence. -/
 def vectorInputs : List (BitVec 32) := specials ++ randomInputs 20000 0x9E3779B9
 
+/-- Special values for `floor` and `fract`: `-2.5`, `2.75`, `-2^-25` and its neighbours, `-2^-24`,
+the largest magnitude below `1/2`, the smallest normal negative, the values next to `±2^23`, and
+`-2^32`. -/
+def floorSpecials : List (BitVec 32) :=
+  [0xC0200000, 0x40300000, 0xB3000000, 0xB3000001, 0xB2FFFFFF, 0xB3800000, 0xBEFFFFFF,
+   0x80800000, 0xCAFFFFFF, 0xCB000000, 0xCB000001, 0x4AFFFFFF, 0x4B000000, 0x4B000001,
+   0xCF800000]
+
+/-- The inputs of `generate floor-vectors`: the inputs of `generate vectors` and `floorSpecials`. -/
+def floorInputs : List (BitVec 32) := specials ++ floorSpecials ++ randomInputs 20000 0x9E3779B9
+
 /-- The number of vector inputs whose result is a NaN, and of those whose result is `-0`. -/
 def nanCount : Nat :=
   (vectorInputs.filter fun x => Binary32.isNaN (value Binary32.rne x)).length
@@ -98,6 +119,18 @@ example := @Binary32.lt_zero_zero
 example := @Binary32.lt_inf_of_isFinite
 example := @Binary32.neg_inf_lt_of_isFinite
 example := @Binary32.lt_trans
+example := @floorProgram_checked
+example := @fractProgram_checked
+example := @floorProgram_evalWith
+example := @fractProgram_evalWith
+example := @values_examples
+example := @floorRust_evalF32
+example := @fractRust_evalF32
+example := @floorWgsl_evalF32
+example := @fractWgsl_evalF32
+example := @floorWgsl_noConstArith
+example := @fractWgsl_noConstArith
+example := @Ir.FExpr.fract_evalWith
 
 def claims : List Claim := [
   ⟨"ir_value", .proven, "PosterizeF32.program_checked, PosterizeF32.program_eval, PosterizeF32.value_examples (decide +kernel)",
@@ -129,7 +162,31 @@ def claims : List Claim := [
   ⟨"gpu_values", .tested, "experiments/gpu-conformance/run-posterize.sh (run by the gpu-conformance workflow, not a required check), recorded in experiments/gpu-conformance/records/posterize.json (run of 2026-12-05): the emitted WGSL posterize on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with the upper bound of the clamp compared as 2 ((2.) < (m)) differs on 22 vector inputs and 6291457 bit patterns and fails",
     "on the inputs within wgsl_f32_ast_semantics_scope (the zeros and the normal finite values; NaN, infinite and subnormal x are run but not compared), the GPU result equals the CPU result under bit equality up to NaN (scripts/f32_results.rs: the same bits, the sign of zero included, on results that are not NaN, and a NaN for a NaN whatever its bits), a zero of either sign accepted for a zero: 0 mismatched of the 4261412866 such inputs among all 4294967296 f32 bit patterns and of the 19841 such inputs among the 20027 inputs of `generate vectors`; 0 results differed only in the sign of zero. All 4294967296 bit patterns and all 20027 vector inputs, the excluded ones included, gave equal results under that equality on this platform; 16777214 and 41 of them were NaN on both sides, 0 of them with different bits, so plain bit equality held on every one of these inputs. Says nothing about other drivers or GPU hardware"⟩,
   ⟨"gpu_values_other_platforms", .unknown, "none",
-    "the values the WGSL function computes on other drivers or on GPU hardware are not tested"⟩
+    "the values the WGSL function computes on other drivers or on GPU hardware are not tested"⟩,
+  ⟨"floor_ir_value", .proven, "PosterizeF32.floorProgram_checked, PosterizeF32.fractProgram_checked, PosterizeF32.floorProgram_evalWith, PosterizeF32.fractProgram_evalWith, Evidentc.Ir.FExpr.fract_evalWith, PosterizeF32.values_examples (decide +kernel)",
+    "the f32 programs PosterizeF32.floorProgram (floor(x), Evidentc.Ir.FExpr.floor) and PosterizeF32.fractProgram (fract(x) = x - floor(x), Evidentc.Ir.FExpr.fract, a subtraction rounded once, not an operation of its own) are checked, and their values over every binary32 interface ops are ops.floor x and ops.sub x (ops.floor x); in Evidentc.Binary32.rne floor is Evidentc.Binary32.floor (IEEE 754 roundToIntegralTowardNegative, exact), and on the boundary values floor(-0) = -0, floor(-0.5) = -1, floor of the smallest negative subnormal is -1, -(2^23 + 2) and 2^23 + 2 are their own floor, fract(-0) = +0, fract(-0.5) = 0.5, fract(-2^-25) = 1, fract of the next value below -2^-25 is 1 - 2^-24, and fract of an infinity or a NaN is the model's NaN. fract is not claimed to be exact"⟩,
+  ⟨"floor_rust_ast_denotes_program", .proven, "PosterizeF32.floorRust_evalF32, PosterizeF32.fractRust_evalF32, Evidentc.Ir.F32Program.toRust?_eval",
+    "lowered by the checked Rust lowering of the evidentc library, for every binary32 interface ops, the Rust ASTs of floor_of (x.floor()) and fract_of ((x) - (x.floor())) return the programs' values on every argument, in the f32 semantics of the evidentc library's Rust AST (Evidentc.Rust.Expr.evalF32), in which e.floor() with a variable in e denotes ops.floor e"⟩,
+  ⟨"floor_wgsl_ast_denotes_program", .proven, "PosterizeF32.floorWgsl_evalF32, PosterizeF32.fractWgsl_evalF32, PosterizeF32.floorWgsl_noConstArith, PosterizeF32.fractWgsl_noConstArith, Evidentc.Ir.F32Program.toWgsl?_eval",
+    "lowered by the checked WGSL lowering of the evidentc library, for every binary32 interface ops, the WGSL ASTs of floor_of (floor(x)) and fract_of ((x) - (floor(x))) return the programs' values on every argument, in the f32 semantics of the evidentc library's WGSL AST (Evidentc.Wgsl.Expr.evalF32), in which floor(e) with a variable in e denotes ops.floor e; no floor or - of them is a const-expression. WGSL's built-in fract is not used"⟩,
+  ⟨"rust_floor_is_binary32_floor", .assumed, "Rust standard library documentation of f32, Rust 1.97.1: f32::floor returns the largest integer less than or equal to self and always returns the precise result; f32::fract is self - self.trunc()",
+    "Rust f32::floor is Evidentc.Binary32.floor and f32 - is IEEE 754 binary32 subtraction with round-to-nearest-even, so the Rust AST's ops is Evidentc.Binary32.rne for floor_of and fract_of up to the bits of NaN results (a NaN result is any NaN, Evidentc.Binary32, section NaN results; results are compared with bit equality up to NaN, scripts/f32_results.rs). Rust's own f32::fract has the sign of x and is not the IR's fract. Tested in floor_cpu_matches_reference and floor_cpu_exhaustive; the model's floor is compared with the build machine's floorf (Float32.floor) by the #guard tests of Evidentc.Target.Binary32 on finitely many inputs"⟩,
+  ⟨"wgsl_floor_semantics_scope", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/) § 15.7.2, § 15.7.4, § 15.7.4.1, § 17.5.31, § 17.5.33; the section numbers checked against the table of contents of that version, the wording of § 15.7.4.1, § 17.5.31 and § 17.5.33 read from the editor's draft (gpuweb/gpuweb wgsl/index.bs, 2026-12-05) through a summarizing tool, not verbatim; Evidentc.Wgsl",
+    "where the WGSL AST's semantics with Evidentc.Binary32.rne can differ from a WGSL implementation of floor_of and fract_of: floor is correctly rounded (§ 15.7.4.1) and its result is an integer, an f32 value, so on finite normal x it is the model's value; - is correctly rounded, rounded up or down (§ 15.7.4), so x - floor(x) is the model's value where the difference is an f32 value and either neighbour where it is not (a negative x near zero); WGSL's fract, not used here, is defined as e - floor(e) with its accuracy inherited from that expression and its valid results in [0, 1.0] (§ 17.5.33), which the model's fract(-2^-25) = 1 meets. A subnormal input or output may be flushed to zero, the sign of a zero may be ignored (floor(-0.0) included), and a NaN or infinite x may be an indeterminate value (§ 15.7.2). Nothing here runs the WGSL"⟩,
+  ⟨"floor_rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate floor-rust`",
+    "the emitted Rust file with floor_of and fract_of parses and type-checks without warnings on the rustc used"⟩,
+  ⟨"floor_wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate floor-wesl`",
+    "the emitted WESL with floor_of and fract_of validates with naga"⟩,
+  ⟨"floor_cpu_matches_reference", .tested, "floor_cpu.rs against `generate floor-vectors`, run by check.sh: rustc -O with rustc 1.97.1 on x86_64 Linux",
+    s!"the compiled Rust floor_of and fract_of agree with the IR programs on the {floorInputs.length} vector inputs under bit equality up to NaN (scripts/f32_results.rs): {2 * floorInputs.length} results compared (floor and fract of each input), 84 were NaN on both sides, 82 of them with different bits, so plain bit equality does not hold on these inputs. Says nothing about other platforms"⟩,
+  ⟨"floor_cpu_exhaustive", .tested, "floor_cpu.rs, run by check.sh: rustc -O with rustc 1.97.1 on x86_64 Linux; the specification computed in f64: a NaN for a NaN, floor(x) in f64, and for a finite x the f64 difference x - floor(x) converted to f32 (exact in f64 for |x| from 2^-30 up; below that it is within 2^-53 of 1 and converts to 1, the binary32 value nearest to 1 - |x|)",
+    "the compiled Rust floor_of and fract_of agree with the specification on every one of the 4294967296 f32 bit patterns under bit equality up to NaN (scripts/f32_results.rs; 0 differ, the sign of zero included): 33554430 results were NaN on both sides, 33554428 of them with different bits from the specification's NaN. Says nothing about other platforms"⟩,
+  ⟨"fract_rounding_range", .tested, "floor_cpu.rs, run by check.sh: rustc -O with rustc 1.97.1 on x86_64 Linux; the error of x - floor_of(x) in binary32 computed by TwoSum (an error-free transformation under round-to-nearest-even), independent of the Lean model",
+    "x - floor(x) in binary32 with round-to-nearest-even is inexact on 1048576000 of the 4278190080 finite bit patterns, 0 of them off the prediction of the pre-registration (finite negative x with |x| < 1/2 whose magnitude is not a multiple of 2^-24); fract(x) is 1 on 855638016 bit patterns, 0 of them off the prediction (x in [-2^-25, 0)); 0 finite results lie outside [0, 1]. Every other finite input gives the exact x - floor(x). A test of every bit pattern with the code compiled by this rustc on this platform, not a Lean theorem"⟩,
+  ⟨"floor_negative_controls_rust", .tested, "check.sh: two mutated programs (PosterizeF32.floorTruncProgram, PosterizeF32.fractTruncProgram, lake exe generate floor-mutant), lowered by the same checked lowerings; for Rust each printed file is compiled by scripts/check-generated.sh rust and run by floor_cpu.rs against `generate floor-vectors`, with rustc 1.97.1 on x86_64 Linux",
+    s!"the checks reject each mutated program. Rust, compiled and run: trunc in place of floor (floor_trunc) mismatches on 8036 of the {floorInputs.length} vector inputs, 8036 of them negative, and x - trunc(x), Rust's f32::fract, in place of fract (fract_trunc) on 8036, 8036 of them negative. Neither mutant differs on an input that is not negative, so the controls need negative inputs"⟩,
+  ⟨"floor_negative_controls_wesl", .tested, "check.sh: two mutated programs (PosterizeF32.floorTruncProgram, PosterizeF32.fractTruncProgram, lake exe generate floor-mutant), lowered by the same checked lowerings; for WGSL each is validated by naga and its AST evaluated in the evidentc library's semantics of the WGSL AST against the program on the vector inputs (`generate floor-mutant-eval`)",
+    s!"the checks reject each mutated program. WGSL, which nothing here runs: the mutants validate with naga, and in the Lean semantics of the WGSL AST floor_trunc differs from the programs on 8036 of the vector inputs, 0 of them not negative, and fract_trunc on 8036, 0 of them not negative"⟩
 ]
 
 /-- The static cost of the emitted function (`Evidentc.Cost`), as the manifest member `cost` at
@@ -144,6 +201,14 @@ def places : String → Option (Report.Target × Report.Layer)
   | "cpu_exhaustive" | "negative_controls_rust" => some (.rust, .execution)
   | "negative_controls_wesl" => some (.wesl, .printing)
   | "wgsl_f32_ast_semantics_scope" => some (.wesl, .execution)
+  | "floor_ir_value" => some (.shared, .lowering)
+  | "floor_rust_ast_denotes_program" => some (.rust, .lowering)
+  | "floor_wgsl_ast_denotes_program" => some (.wesl, .lowering)
+  | "floor_rust_output_parses" => some (.rust, .printing)
+  | "floor_wesl_output_validates" | "floor_negative_controls_wesl" => some (.wesl, .printing)
+  | "rust_floor_is_binary32_floor" | "floor_cpu_matches_reference" | "floor_cpu_exhaustive"
+  | "fract_rounding_range" | "floor_negative_controls_rust" => some (.rust, .execution)
+  | "wgsl_floor_semantics_scope" => some (.wesl, .execution)
   | _ => none
 
 -- No `#guard Report.allPlaced places claims`: evaluating `claims` in the interpreter recurses
@@ -157,6 +222,55 @@ def manifest : Except String String := do
     ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def bits (x : BitVec 32) : String := toString x.toNat
+
+def floorRustTemplate : String :=
+  "//! floor and the fractional part of an f32 value. Generated by takakazu; do not edit.\n\n" ++
+  "/// floor(x), rounded toward negative infinity. Lean theorem PosterizeF32.floorRust_evalF32:\n" ++
+  "/// the Rust AST of this function returns the value of PosterizeF32.floorProgram over every\n" ++
+  "/// binary32 interface, in the Rust semantics of the evidentc library.\n" ++
+  "$floor\n\n" ++
+  "/// fract(x) = x - floor(x), rounded once; not f32::fract, which is x - trunc(x). Lean theorem\n" ++
+  "/// PosterizeF32.fractRust_evalF32. A negative x near zero rounds, and x in [-2^-25, 0) gives 1.\n" ++
+  "$fract\n"
+
+def floorWeslTemplate : String :=
+  "// floor and the fractional part of an f32 value. Generated by takakazu; do not edit.\n" ++
+  "// floor_of(x) is floor(x) (Lean theorem PosterizeF32.floorWgsl_evalF32); fract_of(x) is\n" ++
+  "// x - floor(x), not the built-in fract (Lean theorem PosterizeF32.fractWgsl_evalF32), in the\n" ++
+  "// WGSL semantics of the evidentc library. A WGSL implementation may round the subtraction up\n" ++
+  "// or down where it is inexact, flush subnormals, ignore the sign of zero, and treat a NaN or\n" ++
+  "// an infinity as an indeterminate value (§ 15.7.2, § 15.7.4).\n" ++
+  "$floor\n\n$fract\n"
+
+/-- The programs of the file `floor-rust` and `floor-wesl` print, with a mutant in place of one. -/
+def floorPrograms (mutant : Option String) : Option (Ir.F32Program × Ir.F32Program) :=
+  match mutant with
+  | none => some (floorProgram, fractProgram)
+  | some "floor_trunc" => some (floorTruncProgram, fractProgram)
+  | some "fract_trunc" => some (floorProgram, fractTruncProgram)
+  | _ => none
+
+def floorFile (lang : String) (mutant : Option String) : Option String := do
+  let (f, g) ← floorPrograms mutant
+  match lang with
+  | "rust" => some (Template.fill floorRustTemplate
+      [("floor", (f.toRust floorName).print), ("fract", (g.toRust fractName).print)])
+  | "wesl" => some (Template.fill floorWeslTemplate
+      [("floor", (f.toWgsl floorName).print), ("fract", (g.toWgsl fractName).print)])
+  | _ => none
+
+/-- The two results differ: not the same bits, unless both are NaN; no value differs. -/
+def resultsDiffer : Option (BitVec 32) → Option (BitVec 32) → Bool
+  | some a, some b => !(a == b || (Binary32.isNaN a && Binary32.isNaN b))
+  | none, none => false
+  | _, _ => true
+
+/-- The vector inputs on which the WGSL AST of the mutant differs from the programs. -/
+def floorMutantDiffers (name : String) : Option (List (BitVec 32)) := do
+  let (f, g) ← floorPrograms (some name)
+  pure (floorInputs.filter fun x =>
+    resultsDiffer ((f.toWgsl floorName).evalF32 Binary32.rne [.inr x]) (floorProgram.eval [.inr x]) ||
+    resultsDiffer ((g.toWgsl fractName).evalF32 Binary32.rne [.inr x]) (fractProgram.eval [.inr x]))
 
 /-- The result of `f` and of the program on `x` differ: not the same bits, unless both are NaN;
 no value differs from a value. -/
@@ -174,7 +288,8 @@ def mutantEval (lang : String) (m : Mutant) : Option (BitVec 32 → Option (BitV
 
 def usage : IO UInt32 := do
   IO.eprintln ("usage: generate (rust | wesl | vectors | manifest | cost | check SPEC | " ++
-    "mutant (rust | wesl) NAME | mutant-eval (rust | wesl) NAME)")
+    "mutant (rust | wesl) NAME | mutant-eval (rust | wesl) NAME | floor-rust | floor-wesl | " ++
+    "floor-vectors | floor-mutant (rust | wesl) NAME | floor-mutant-eval wesl NAME)")
   pure 2
 
 def main (args : List String) : IO UInt32 := do
@@ -209,5 +324,26 @@ def main (args : List String) : IO UInt32 := do
         IO.println s!"mutant {name}, {lang} AST in the Lean semantics: differs from the program on {n} of {vectorInputs.length} vector inputs"
         pure 0
       | none => usage
+    | none => usage
+  | ["floor-rust"] => IO.print ((floorFile "rust" none).getD ""); pure 0
+  | ["floor-wesl"] => IO.print ((floorFile "wesl" none).getD ""); pure 0
+  | ["floor-vectors"] =>
+    for x in floorInputs do
+      let txt (r : Option (BitVec 32)) := match r with
+        | some z => bits z
+        | none => "none"
+      IO.println s!"{bits x} {txt (floorProgram.eval [.inr x])} {txt (fractProgram.eval [.inr x])}"
+    pure 0
+  | ["floor-mutant", lang, name] =>
+    match floorFile lang (some name) with
+    | some t => IO.print t; pure 0
+    | none => usage
+  | ["floor-mutant-eval", "wesl", name] =>
+    match floorMutantDiffers name with
+    | some d =>
+      let nonneg := (d.filter fun x => !Binary32.signBit x).length
+      IO.println (s!"floor mutant {name}, wesl AST in the Lean semantics: differs from the programs " ++
+        s!"on {d.length} of {floorInputs.length} vector inputs, {nonneg} of them not negative")
+      pure 0
     | none => usage
   | _ => usage

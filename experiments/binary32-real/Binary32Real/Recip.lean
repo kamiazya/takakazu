@@ -281,6 +281,7 @@ theorem Expr.ofIr_divRecip_allowed (env : Ir.Env) (fenv : List (String × BitVec
   | ofU32 a => intro E h; simp [Expr.ofIr] at h
   | sqrt a _ => intro E h; simp [Expr.ofIr] at h
   | trunc a _ => intro E h; simp [Expr.ofIr] at h
+  | floor a _ => intro E h; simp [Expr.ofIr] at h
   | ofBits w => intro E h; simp [Expr.ofIr] at h
   | selectLt a b t f => intro E h; simp [Expr.ofIr] at h
 
