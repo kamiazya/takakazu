@@ -1,8 +1,9 @@
 # assumed-ops: a contract for assumed operations of the f32 IR, with exp as the first
 # instance. The core modules (AssumedOps.Contract, .Target, .Lower, .Channel, .Claims) and the
 # generator (Main.lean) depend on Lean core, evident-std and evidentc only; the bound layer
-# (AssumedOps.Bound) adds mathlib through experiments/binary32-real and experiments/exp-f32,
-# for the predicates against Real.exp and the composed error bound of the model.
+# (AssumedOps.Bound) adds mathlib through experiments/binary32-real, for the predicates against
+# Real.exp and the composed error bound of the model. It does not depend on experiments/exp-f32:
+# the two lemmas it uses from there (exactRat_grid, units_grid) are copied into AssumedOps.Bound.
 name = "assumed-ops"
 defaultTargets = ["AssumedOps", "generate"]
 

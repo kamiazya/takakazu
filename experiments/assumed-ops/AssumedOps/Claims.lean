@@ -10,7 +10,7 @@ the claim that assumes it.
 
 A claim about the generated code that rests on an assumption is *derived* with evident-std's
 `EvidentStd.Assurance.derive` from its premises, so its status is computed, not written: the
-channel's bound on Rust (`channel_error_bound_rust`) is `assumed` because two of its premises
+channel's bound on Rust (`channel_error_bound_rust`) is `assumed` because three of its premises
 are. The manifest renders a derived claim with the extra key `assumptions`, the ids it carries.
 
 `refuses_assumed_for_proven`: the requirement check refuses `channel_error_bound_rust=proven`,
@@ -53,8 +53,8 @@ def base : List Claim := [
     "none in Rust's documentation (Rust 1.97.1, f32::exp, section Unspecified precision: the precision may differ between platforms, Rust versions and calls); stated by this experiment for Rust 1.97.1 on x86_64-unknown-linux-gnu, where f32::exp calls the C library's expf (glibc); tested on one machine (rust_exp_exhaustive)",
     "Rust's f32::exp returns, for every finite f32 x with |x| ≤ 87, a finite result within 1 ULP (WGSL's ULP of e^x, at most 2^-23·e^x) of e^x, on every call; read in Lean as AssumedOps.Bound.rustExp"⟩,
   ⟨"wgsl_exp_within_bound", .assumed,
-    "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/) § 15.7.4.1, row exp (3 + 2·|x| ULP), and § 17.5.23, as cited in docs/transcendentals.md; that an implementation meets it is assumed; one driver does not (lavapipe_exp_within_wgsl_bound, refuted), and its results there are within the relative reading of the Lean predicate (lavapipe_exp_within_relative_reading)",
-    "a WGSL implementation's exp(x) on f32 returns, for every finite x with |x| ≤ 87, a finite result within 3 + 2·|x| ULP of e^x; read in Lean as AssumedOps.Bound.wgslExp (a ULP of at most 2^-23·e^x)"⟩,
+    "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/) § 15.7.4.1, row exp (3 + 2·|x| ULP), and § 17.5.23, as cited in docs/transcendentals.md; that the implementation the generated WGSL runs on meets it is assumed of that implementation only: it does not hold in general, since one driver does not meet it (lavapipe_exp_within_wgsl_bound, refuted)",
+    "the WGSL implementation on which the generated WGSL runs returns from exp(x) on f32, for every finite x with |x| ≤ 87, a finite result within 3 + 2·|x| ULP of e^x (the specification's bound). The Lean predicate AssumedOps.Bound.wgslExp is weaker than that bound: it reads a ULP as at most 2^-23·e^x, which over-approximates the specification's ULP by up to about 2 times at the bottom of a binade, so it permits results the specification excludes; lavapipe's results are within the predicate on the inputs run (lavapipe_exp_within_relative_reading)"⟩,
   ⟨"rust_f32_is_ieee_binary32", .assumed,
     "Rust reference of Rust 1.97.1 (f32 is IEEE 754 binary32)",
     "Rust's f32 +, - and * of the channel are binary32 with round-to-nearest-even (Evidentc.Binary32.rne)"⟩,
@@ -86,7 +86,7 @@ def base : List Claim := [
     "check_reference.py (Python decimal, 60 significant digits): Rust's f64::exp on every 65536th magnitude of the domain with both signs, 34142 inputs, within 2^-50 relative of e^x, the largest difference 1.000 units of 2^-53; a copy with one value changed by 2^-40 relative is rejected",
     "the f64 reference of the sweeps on these inputs, which the margin of the classification assumes on all inputs"⟩,
   ⟨"lavapipe_exp_within_wgsl_bound", .refuted,
-    "run-gpu.sh (run by hand, not in CI), recorded in records/gpu-exp.json (run of 2026-12-06): on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, on x86_64 Linux: of 69918722 inputs (every magnitude of the domain with the low 5 bits zero, both signs) 322, and of 16777216 pseudo-random inputs 65, are outside 3 + 2|x| ULP, all 387 confirmed with Python's decimal module; they lie in x from -0.0667962 to -0.0305637; the largest error/bound 1.1197",
+    "run-gpu.sh (run by hand, not in CI), recorded in records/gpu-exp.json (run of 2026-12-06): on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, on x86_64 Linux: of 69918722 inputs (every magnitude of the domain with the low 5 bits zero, both signs) 322, and of 16777216 pseudo-random inputs 65, are outside 3 + 2|x| ULP, all 387 confirmed with Python's decimal module; they lie in x from -0.0667962 to -0.0305637; the largest error/bound 1.1017 on the strided inputs and 1.1197 on the random ones",
     "WGSL's exp(x) on that driver meets the WGSL statement (3 + 2|x| ULP) on the domain |x| ≤ 87"⟩,
   ⟨"lavapipe_exp_within_relative_reading", .tested,
     "run-gpu.sh, records/gpu-exp.json (run of 2026-12-06), on the same driver and inputs: 0 outside the relative form (3 + 2|x|)·2^-23·e^x, 0 undecided; the largest error 64.3339 ULP",
@@ -109,10 +109,10 @@ def baseStd : List EvidentStd.Assurance.Claim := base.map Claim.toStd
 it rests on. -/
 def channelRust : EvidentStd.Assurance.Claim :=
   match EvidentStd.Assurance.deriveFrom baseStd "channel_error_bound_rust"
-    "derived (EvidentStd.Assurance.derive) from channel_bound_under_rust_contract, rust_exp_within_bound, rust_f32_is_ieee_binary32 and target_semantics_faithful"
+    "derived (EvidentStd.Assurance.derive) from channel_bound_under_rust_contract, rust_lowering_relative, rust_exp_within_bound, rust_f32_is_ieee_binary32 and target_semantics_faithful"
     "the compiled Rust beer_lambert returns, for finite paper, wash in [2^-8, 1] and finite v, k ≥ 0 with v·k ≤ 16, a finite result within 21·u relative of paper·wash·e^(−v·k); it rests on the assumptions rust_exp_within_bound, rust_f32_is_ieee_binary32 and target_semantics_faithful"
-    ["channel_bound_under_rust_contract", "rust_exp_within_bound", "rust_f32_is_ieee_binary32",
-      "target_semantics_faithful"] with
+    ["channel_bound_under_rust_contract", "rust_lowering_relative", "rust_exp_within_bound",
+      "rust_f32_is_ieee_binary32", "target_semantics_faithful"] with
   | some c => c
   | none => ⟨"channel_error_bound_rust", .unknown, "a premise is missing", "", [], []⟩
 

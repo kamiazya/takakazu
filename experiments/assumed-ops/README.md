@@ -32,9 +32,14 @@ pub fn beer_lambert(paper: f32, wash: f32, v: f32, k: f32) -> f32 {
 | H7 negative controls | each detected (control 2 see below) |
 | H8 timing (information) | `exp` alone: native 1.9 times as fast as the polynomial (prediction 1.5 to 2 met); the channel: 1.2 times (prediction not met) |
 
-The experiment therefore accepts H1 to H5 and the controls, and does **not** accept H6. The WGSL
-contract stays as the specification states it (section 7 of the pre-registration); the claim
-that lavapipe meets it is recorded as `refuted`.
+The experiment therefore accepts H1 to H5 and the controls, and does **not** accept H6. Two
+things are kept apart. The **specification's bound** (WGSL § 15.7.4.1, `3 + 2·|x|` ULP) is not
+changed (section 7 of the pre-registration); the claim `wgsl_exp_within_bound` assumes it only of
+the implementation the generated WGSL runs on, since it does not hold in general: the claim that
+lavapipe meets it is recorded as `refuted`. The **Lean predicate** `wgslExp` is weaker than the
+specification's bound: it reads a ULP as at most `2^-23·e^x`, which over-approximates the
+specification's ULP by up to about 2 times at the bottom of a binade, so it permits results that
+the specification excludes (lavapipe's results on the inputs run are within it; see Tests).
 
 ## Design
 
@@ -107,7 +112,9 @@ scripts write the committed records in `records/`, against which `check.sh` veri
   **assumed**.
 - **H5, the sample in `check.sh`**: every 4096th magnitude with both signs (546,242 inputs), the
   same checker: 0 outside, largest 0.5012 ULP. CI re-observes the C library's version and the
-  imported symbol; a different glibc on CI makes the verification fail rather than pass silently.
+  imported symbol. The claims name glibc 2.39 and `expf@GLIBC_2.27`; if CI's C library differs,
+  `tested-claims.py verify` fails loudly, by design, rather than passing with claims that name a
+  realization CI did not run.
 - **Reference** (`check_reference.py`): Rust's `f64::exp` against Python's `decimal` at 60 digits
   on 34,142 inputs, within `2^-50` relative (largest 1.000 units of `2^-53`). That the margin
   holds on the other inputs is assumed.
@@ -139,7 +146,8 @@ scripts write the committed records in `records/`, against which `check.sh` veri
 3. **Reference**: `check_reference.py` rejects a copy with one `f64` value changed by `2^-40`
    relative; `check_vectors.py` rejects a `y` one ULP off.
 4. **Refusal**: `lake exe generate check channel_error_bound_rust=proven` exits 1 with
-   `required proven, actual assumed` and the three assumptions; `exp_polynomial_error_bound=proven`
+   `required proven, actual assumed` and the three assumptions it carries (its premises also
+   include the proven `channel_bound_under_rust_contract` and `rust_lowering_relative`); `exp_polynomial_error_bound=proven`
    exits 0.
 5. **Lean**: the exclusion theorems of H3.
 6. **Tested claims**: `tested-claims.py teeth` on `rust_exp_sample` (a count of `check.sh`) and on
@@ -154,8 +162,9 @@ scripts write the committed records in `records/`, against which `check.sh` veri
   tested, not stated by the target. The experiment does not change that document; it shows the
   cost of the alternative in the claims: the channel's bound on Rust is `assumed`, and the
   requirement check refuses it where `proven` is required.
-- `wgsl_exp_within_bound` (**assumed**): WGSL § 15.7.4.1 states the bound; that an implementation
-  meets it is assumed, and lavapipe does not.
+- `wgsl_exp_within_bound` (**assumed**, of the implementation the generated WGSL runs on): WGSL
+  § 15.7.4.1 states the bound; it does not hold in general (lavapipe does not meet it). The Lean
+  predicate `wgslExp` is weaker than that bound (above).
 - `rust_f32_is_ieee_binary32`, `target_semantics_faithful` (assumed): as in the library.
 - That the checkers (`exp_check.rs`, `check_reference.py`) implement the Lean predicates is not
   proven; it rests on reading and on the controls.
@@ -172,9 +181,10 @@ scripts write the committed records in `records/`, against which `check.sh` veri
   4 GiB of virtual memory (as in other experiments that use mathlib, which also build without
   it); the shared library is still built under the bound. CI fetches mathlib's build cache
   (`ci.json`, `mathlib-cache`).
-- **`exactRat_grid` and `units_grid` are copied** into `AssumedOps/Bound.lean` from
-  `experiments/exp-f32` (`ExpF32.SinCosBound`) rather than imported, to keep that experiment out
-  of the dependencies.
+- **Two lemmas are copied, not imported**: `exactRat_grid` and `units_grid` in
+  `AssumedOps/Bound.lean` are copies of the lemmas of the same names in
+  `experiments/exp-f32/ExpF32/SinCosBound.lean`, so that this package does not depend on
+  `experiments/exp-f32` (it depends on `experiments/binary32-real` only, besides the library).
 - **The GPU host has its own `Cargo.lock`**: the lock of `experiments/gpu-conformance`, pruned
   offline by cargo to the crates this host uses (wgpu 30.0.2, pollster 1.0.3); no new crate. It
   builds with `cargo --offline --locked`.
