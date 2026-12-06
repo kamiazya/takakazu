@@ -983,6 +983,14 @@
     "evidentc-core"
    ],
    "scope": "assumed operations of the f32 IR (exp, with per-target stated bounds), their relational semantics and lowerings relative to the assumption, Lean v4.19.0; gap: only the core modules (AssumedOps.Contract, .Target, .Lower, .Channel, .Claims) need no mathlib, while the bound layer (AssumedOps.Bound: the predicates against Real.exp and the channel bound) needs mathlib through experiments/binary32-real, which evidentc-core does not depend on, so it cannot move there as it is"
+  },
+  {
+   "unit": "exp-realization-choice/package",
+   "experiment": "exp-realization-choice",
+   "destinations": [
+    "retain"
+   ],
+   "scope": "a selector between the proven exp program (inlined) and the assumed native exp for the Beer–Lambert channel of experiments/assumed-ops, per target, from a requested relative bound on the model domain and a set of granted assumptions, or a realization named explicitly, with its soundness, refusal, proven-only, monotonicity and manifest theorems and the composed 25u bound of the polynomial channel, Lean v4.19.0; retained because the selector is over one model's table and the bound layer needs mathlib through assumed-ops and binary32-real; the general mechanism belongs to the issues on several realizations per model and on target capabilities"
   }
  ]
 }
