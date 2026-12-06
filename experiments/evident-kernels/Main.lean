@@ -151,9 +151,12 @@ of the last step of the pipeline that its scope or evidence covers. A claim id t
 table places is refused by `manifest`. -/
 def places : String → Option (Target × Layer)
   | "masked_reference_matches_python" => some (.shared, .model)
-  | "masked_known" | "masked_controls_refuted" => some (.shared, .lowering)
-  | "masked_rust_ast_denotes_model" => some (.rust, .lowering)
-  | "masked_wgsl_ast_denotes_model" => some (.wesl, .lowering)
+  | "program_checked" | "bounds_sound" | "program_matches_reference_known"
+  | "program_matches_vectors" | "masked_program_checked" | "masked_program_matches_model"
+  | "masked_all_ones" | "masked_unselected_unchanged" | "masked_known"
+  | "masked_controls_refuted" => some (.shared, .lowering)
+  | "rust_ast_denotes_program" | "masked_rust_ast_denotes_model" => some (.rust, .lowering)
+  | "wgsl_ast_denotes_program" | "masked_wgsl_ast_denotes_model" => some (.wesl, .lowering)
   | "masked_rust_output_parses" => some (.rust, .printing)
   | "masked_wesl_output_validates" => some (.wesl, .printing)
   | "masked_cpu_matches_reference" => some (.rust, .execution)
