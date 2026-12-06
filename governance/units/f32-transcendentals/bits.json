@@ -2,7 +2,12 @@
  "unit": "f32-transcendentals/bits",
  "experiment": "f32-transcendentals",
  "modules": [
+  "Evidentc.Target.Binary32",
+  "Evidentc.Target.Rust",
+  "Evidentc.Target.Wgsl",
+  "Evidentc.Target.Cost",
   "Evidentc.Ir",
+  "Evidentc.Ir.F32Rewrite",
   "Evidentc.Ir.RustLower",
   "Evidentc.Ir.WgslLower",
   "F32Transcendentals.Bits"

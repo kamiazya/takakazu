@@ -1,5 +1,5 @@
-// Checks the generated exponent_f32 (crate `exponent_f32`, built from the emitted out/bits_f32.rs,
-// or from a mutant of it) in one of two modes:
+// Checks the generated exponent_f32 (crate `exponent_f32`, built from the emitted
+// out/exponent_f32.rs, or from a mutant of it) in one of two modes:
 //
 // * `vectors FILE`: against the test vectors computed from the IR's semantics (`lake exe
 //   generate bits-vectors`: lines "x z", decimal bit patterns, z the value of the IR program, or
