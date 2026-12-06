@@ -51,6 +51,10 @@ defaults:
     shell: bash
 
 env:
+  # The runner image of every job, which runs-on repeats (runs-on cannot read env). Cache keys
+  # include it, because cached binaries (naga, cargo-hack, lake executables) link against the
+  # image's C library and do not run on an older one.
+  RUNNER_IMAGE: ubuntu-24.04
   # The tools that ci.json can select. Bump a version here to change it for every experiment.
   # WGSL validator used by check.sh.
   NAGA_CLI_VERSION: 30.0.2
@@ -111,7 +115,8 @@ jobs:
     # A matrix without entries is an error, so a pull request that selects no experiment
     # skips this job; the `experiments` job accepts that case only.
     if: needs.discover.outputs.count != '0'
-    # Pinned so that the C library and toolchain that claims name only change with the image.
+    # Pinned so that the C library and toolchain that claims name only change with the image;
+    # keep equal to env.RUNNER_IMAGE.
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.timeout-minutes }}
     strategy:
@@ -141,7 +146,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.elan
-          key: elan-${{ runner.os }}-${{ steps.elan-key.outputs.hash }}
+          key: elan-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-${{ steps.elan-key.outputs.hash }}
 
       # The key covers the toolchains and the dependency manifests of the root package, the
       # experiment and its lake-dependencies. Lake rebuilds whatever changed since the cache
@@ -173,7 +178,7 @@ jobs:
           path: |
             .lake/build
             ${{ matrix.lake-paths }}
-          key: ${{ matrix.experiment }}-${{ runner.os }}-lake-build-${{ steps.lake-key.outputs.hash }}
+          key: ${{ matrix.experiment }}-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ steps.lake-key.outputs.hash }}
 
       - name: Install elan (toolchain from lean-toolchain)
         run: |
@@ -196,7 +201,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/naga
-          key: naga-cli-${{ runner.os }}-${{ env.NAGA_CLI_VERSION }}
+          key: naga-cli-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-${{ env.NAGA_CLI_VERSION }}
 
       - name: Install naga-cli
         if: matrix.naga-cli
@@ -215,7 +220,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/cargo-hack
-          key: cargo-hack-${{ runner.os }}-${{ env.CARGO_HACK_VERSION }}
+          key: cargo-hack-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-${{ env.CARGO_HACK_VERSION }}
 
       - name: Install cargo-hack
         if: matrix.cargo-hack
@@ -338,7 +343,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.elan
-          key: elan-${{ runner.os }}-${{ steps.elan-key.outputs.hash }}
+          key: elan-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-${{ steps.elan-key.outputs.hash }}
 
       - name: Restore the governance build
         id: governance-cache
@@ -347,7 +352,7 @@ jobs:
           path: |
             governance/.lake
             std/.lake
-          key: placement-report-${{ runner.os }}-lake-build-${{ hashFiles('governance/lean-toolchain', 'governance/lake-manifest.json', 'std/lean-toolchain', 'std/lake-manifest.json') }}
+          key: placement-report-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('governance/lean-toolchain', 'governance/lake-manifest.json', 'std/lean-toolchain', 'std/lake-manifest.json') }}
 
       - name: Install elan (toolchain from lean-toolchain)
         run: |
