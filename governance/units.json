@@ -907,6 +907,14 @@
    "scope": "ln x on f32 as a program of the shared IR from +, -, *, /, decimal literals and selectLt only (the exponent found by comparisons and exact divisions by powers of two), checked, with its value and its Rust and WGSL lowerings proven over every binary32 interface; Lean core and evidentc only (its error bound, ExpF32.LogBound.log_f32_error, needs mathlib and is in experiments/exp-f32, which requires this package), Lean v4.19.0"
   },
   {
+   "unit": "typed-failure-request/package",
+   "experiment": "typed-failure-request",
+   "destinations": [
+    "retain"
+   ],
+   "scope": "A strict compilation request with allowed typed failures: a model of the frontend's term language whose divisions may fail is compiled to a status program and a value program for Rust and WGSL, refused with a typed reason when its failures are not allowed, with a theorem that the read-back outcome is admitted by the declaration derived from the model, demonstrated on a / b and (a / b) / c, Lean v4.19.0"
+  },
+  {
    "unit": "scalar-params/u32",
    "experiment": "scalar-params",
    "modules": [
