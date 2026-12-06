@@ -80,8 +80,8 @@ recorded.
    of by evaluating the IR run in Lean (deviation 4), and control 5 failing more tests than the
    one it is about (see Negative controls).
 4. `check.sh`, `lint-experiments.py --strict` and `experiments/placement-policy/check.sh` pass:
-   the first two **met** (exit code 0); `placement-policy/check.sh` **not determined** here (it
-   needs the files tracked by git and was not run in this environment; CI decides it).
+   **met**: all three exit with code 0 (`placement-policy/check.sh` run on the committed tree at
+   `507bd80`).
 
 ## Theorems
 
@@ -263,8 +263,9 @@ semiring-graph; weights of `2^32 - 1` or more in the Rust dense matrix (unsuppor
 
 ## Prior work
 
-The search of section 2 of the pre-registration ("Searched before writing") read the main branch
-at `b5c4cf1`, the base of the worktree when the pre-registration was written.
+The main branch when the first `.lean` file was created (12:16:18 UTC) was `b5c4cf1` (committed at
+11:59:58 UTC; the next commit of main, `46de7a2`, is from 12:22:56 UTC). It is also the commit the
+search of section 2 ("Searched before writing") read.
 
 Lean core 4.19 has `List.Perm`, `List.Pairwise`, `List.filter`, `List.flatMap` and their lemmas,
 which are used; it has no graph, matrix or CSR. mathlib (`SimpleGraph`, `Digraph`, `Matrix`) is
