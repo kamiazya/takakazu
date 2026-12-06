@@ -44,13 +44,15 @@ theorems of H1. `Lower.lean` holds only the theorems of H2 and the two lemmas on
 they use. `Controls.lean` holds C1–C5 and the two definitions only they use (`ev` and C4's
 mutant). `Main.lean` (H4 and H5) defines the two programs, which H4 uses first, and imports
 `Defs.lean` for `maxNum` and `minNum` only. The placement rule is followed, so the whole-file
-reading does not apply. Under a broader reading in which a hypothesis also counts every module
-it uses anything from, H4 and H5 would count `Defs.lean` too, 96 + 87 = 183 lines against 150;
-H2 and H3 also import `Defs.lean`, and would count 85 + 87 = 172 against 100 and 90 + 87 = 177
-against 120. Under that reading H2–H5 would pass their caps and be recorded unknown. This README
-does not use that reading, since section 10 names `Main.lean` as the module of H4's
-cap and applies the whole-file reading only when the placement rule is broken. Which reading the
-pre-registration intends is for the maintainers to decide.
+reading does not apply. Whether a hypothesis counts only its own modules or every module it uses anything from is
+ambiguous, and section 10 settles that: "Where the counting is ambiguous, the reading that gives
+the larger count is used." So a hypothesis counts every module it uses: H2 (`Lower.lean`) and H3
+(`Controls.lean`) import `Defs.lean`, and count 85 + 87 = 172 lines against 100 and
+90 + 87 = 177 against 120; H4 and H5 (`Main.lean`) import it too, and count 96 + 87 = 183
+against 150. H1 (`Defs.lean`, with `Spec.lean` and the root module, 112) stays within its cap of
+200. **H2, H3, H4 and H5 are therefore recorded `unknown`**, as written and not weakened; what was
+shown for them is reported in "Shown after the caps were passed", not as claims. The caps are not
+raised and the counts are not redone.
 
 Running log (each row appended when the module was first written, before the next module was
 started; counts by `wc -l`; times are UTC):
@@ -64,9 +66,11 @@ started; counts by `wc -l`; times are UTC):
 | `Main.lean` 71 (H4, H5) | 2026-12-06T16:26:32Z | 112 / 200 | 85 / 100 | 90 / 120 | 96 / 150 | 96 / 150 | 308 / 600 | — |
 | `check_maxnum.rs` 84 (H4, H5) | 2026-12-06T16:26:52Z | 112 / 200 | 85 / 100 | 90 / 120 | 96 / 150 | 96 / 150 | 308 / 600 | 84 / 150 |
 
-The counts at this revision are the same as in the last row: the fixes made after a module was
-first written (two `simp` calls in `Defs.lean`, a comment in `Controls.lean`, the text of one
-claim in `Main.lean`) changed no line count. No cap was reached. The package, 308 Lean lines, is
+The rows count each module by itself. The counts at this revision are the same as in the last
+row. That the counts did not change between the first writing of a module and the fixes made
+after it (two `simp` calls in `Defs.lean`, a comment in `Controls.lean`, the text of one claim in
+`Main.lean`) cannot be checked: no commit was made in between, so only the rows above record the
+first counts. The package, 308 Lean lines, is
 just over the guide of about 300, which is not a cap. No Lean process exceeded 4 GiB: every one
 ran under `ulimit -v` of 4 GiB and none failed (peak resident set sizes in `records/build.json`).
 
@@ -75,10 +79,27 @@ ran under `ulimit -v` of 4 GiB and none failed (peak resident set sizes in `reco
 | Hypothesis | Outcome |
 |---|---|
 | H1 bits | proven: `maxnum_bits`, `minnum_bits` (`F32Maxnum/Defs.lean`), on every pair of bit patterns under `rne` |
-| H2 lowerings | proven: `maxNum_toRust`, `minNum_toRust`, `maxNum_toWgsl`, `minNum_toWgsl`, instances of `Ir.FExpr.toRust_evalF32` and `Ir.FExpr.toWgsl_evalF32`; no new lowering code. Premise: the expression is checked (`maxNum_checked`, `minNum_checked`: it is when `a` reads a variable and `a`, `b` are checked). This status holds under the narrow reading of the counting convention (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
-| H3 controls | proven, kernel-decided (`decide +kernel`): `c1`–`c5`. This status holds under the narrow reading of the counting convention (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
-| H4 Rust and WGSL | tested: 0 of 882 comparisons failed on the 441 pairs; the printed WGSL validates with naga. This status holds under the narrow reading of the counting convention (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
-| H5 the built-in differs | observed: the check fails on the built-ins, 4 of 882 comparisons, all on two zeros of different sign, in one recorded build (rustc 1.97.1, x86_64-unknown-linux-gnu; settings in `records/rust-check.json`), not a property of `f32::max` in general. This status holds under the narrow reading of the counting convention (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
+| H2 lowerings | **unknown** by the stopping rule (cap of 100 lines passed: 172, counting the modules it uses) |
+| H3 controls | **unknown** by the stopping rule (cap of 120 lines passed: 177) |
+| H4 Rust and WGSL | **unknown** by the stopping rule (cap of 150 lines passed: 183) |
+| H5 the built-in differs | **unknown** by the stopping rule (cap of 150 lines passed: 183) |
+
+## Shown after the caps were passed (not counted as claims)
+
+These were written and checked after the caps of H2–H5 had been passed (by the count above).
+They are reported because they exist and are checked on every run, not as outcomes of the
+hypotheses.
+
+- **For H2**: `maxNum_toRust`, `minNum_toRust`, `maxNum_toWgsl`, `minNum_toWgsl` are proven,
+  instances of `Ir.FExpr.toRust_evalF32` and `Ir.FExpr.toWgsl_evalF32` with no new lowering code,
+  under the premise that the expression is checked; `maxNum_checked` and `minNum_checked` give a
+  sufficient condition (`a` reads a variable, and `a`, `b` are checked).
+- **For H3**: `c1`–`c5` are proven, kernel-decided (`decide +kernel`; below).
+- **For H4**: 0 of 882 comparisons failed on the 441 pairs; the printed WGSL validates with naga
+  (below).
+- **For H5**: the check fails on the built-ins, 4 of 882 comparisons, all on two zeros of
+  different sign, in one recorded build (rustc 1.97.1, x86_64-unknown-linux-gnu; settings in
+  `records/rust-check.json`); not a property of `f32::max` in general (below).
 
 Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext` and `Quot.sound` for
 `maxnum_bits`, `minnum_bits` and `c1`–`c5`; `propext` only for `maxNum_checked` and
@@ -114,7 +135,9 @@ WGSL functions (`select(…)`); neither calls a built-in `min` or `max` (searche
 `check_maxnum.rs` (hand-written, no crates) runs the functions of a library `maxnum` on every
 ordered pair of the 21 bit patterns of section 6 (441 pairs, 882 comparisons for max and min) and
 requires: on two NaNs, a NaN; on operands that compare equal (`x == y`), the first operand's
-bits; otherwise the bits of `f32::max` / `f32::min` computed in the check program. For H5 the
+bits; otherwise the bits of `f32::max` / `f32::min` computed in the check program. For H5 this
+last case compares the built-ins with themselves: on pairs that do not compare equal, H5 can only
+pass, and only the pairs that compare equal and the pairs of two NaNs test the built-ins. For H5 the
 same program is linked against `generate rust-builtin`, which prints `f32::max(x, y)` and
 `f32::min(x, y)`.
 
@@ -172,10 +195,14 @@ infinite operand of `<` may be an indeterminate value under the Finite Math Assu
 
 ## Departures from the pre-registration
 
-- **H5's status is written `tested` in the manifest** (`f32_max_zero_observed`), since the
-  manifest's statuses are proven, tested, assumed, unknown and refuted, and there is no
-  "observed"; its scope says that it is an observation of one compiled binary and what it does
-  not show.
+- **H2–H5 were first reported under the narrow reading.** The first version of this README
+  counted each hypothesis by its own modules only, reported H2 and H3 proven, H4 tested and H5
+  observed, and left the reading to the maintainers. Review pointed out that section 10 settles an
+  ambiguous count by the larger reading; with it H2–H5 pass their caps (172, 177, 183 and 183
+  lines) and are recorded unknown.
+- **H5 is a claim of the manifest** (`f32_max_zero_observed`), whose statuses are proven, tested,
+  assumed, unknown and refuted, with no "observed"; it is recorded unknown, and its evidence says
+  what was observed after the cap, in one compiled binary.
 - **The claims of H1 are two** (`maxnum_bits`, `minnum_bits`) and C1–C5 are one claim
   (`maxnum_controls`); section 8 named them as a group.
 - **H2 has the premise that the expression is checked**, the premise of the existing lowering
