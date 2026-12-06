@@ -85,7 +85,7 @@ Claims of status `tested` hold for the shipped parameters; `generate --n N manif
 
 ## Time of the two forms
 
-`run-storage.sh` prints the time of one step of each form (`STEPS` dispatches in one submission, after a warm-up, wall time divided by `STEPS`) and records it in `records/storage.json` under keys `measured.`, with the CPU and the runner it was measured on (the adapter and driver are compared keys of the same record). The times are information and are not compared: since they vary between runs, `run-storage.sh` drops these keys from both records before it compares them (as the comparison ignores the date), so no run checks them. The recorded run (2026-12-06, lavapipe, not in CI, on an "Intel(R) Xeon(R) Processor @ 2.10GHz" with 4 logical CPUs, 20 steps): 8 × 8, 0.071 ms per step for the per-cell kernel and 0.067 ms for the loop form; 64 × 64, 0.405 ms and 0.546 ms. Three earlier runs on 2026-12-05 on lavapipe (llvmpipe, x86_64 host), with 20, 50 and 20 steps: 8 × 8, 0.09 to 0.13 ms per step for either form; 64 × 64, 0.10 to 0.29 ms per step for the per-cell kernel and 0.42 to 0.45 ms for the loop form. These are a few observations on a CPU driver, with a spread between runs as large as the difference at 8 × 8; they say nothing about GPU hardware.
+`run-storage.sh` prints the time of one step of each form (`STEPS` dispatches in one submission, after a warm-up, wall time divided by `STEPS`) and records it in `records/storage.json` under keys `measured.`, with the CPU and the runner it was measured on (the adapter and driver are compared keys of the same record). The times are information and are not compared: since they vary between runs, `run-storage.sh` drops these keys from both records before it compares them (as the comparison ignores the date), so no run checks them. The recorded run (2026-12-06, lavapipe, not in CI, on an "Intel(R) Xeon(R) Processor @ 2.10GHz" with 4 logical CPUs, 20 steps): 8 × 8, 0.095 ms per step for the per-cell kernel and 0.088 ms for the loop form; 64 × 64, 0.118 ms and 0.504 ms. An earlier recorded run of the same day on the same machine, replaced when the GPU run of the uniform entry points was added: 8 × 8, 0.071 ms and 0.067 ms; 64 × 64, 0.405 ms and 0.546 ms. Three earlier runs on 2026-12-05 on lavapipe (llvmpipe, x86_64 host), with 20, 50 and 20 steps: 8 × 8, 0.09 to 0.13 ms per step for either form; 64 × 64, 0.10 to 0.29 ms per step for the per-cell kernel and 0.42 to 0.45 ms for the loop form. These are a few observations on a CPU driver, with a spread between runs as large as the difference at 8 × 8; they say nothing about GPU hardware.
 
 ## Scalar parameters in a uniform binding
 
@@ -143,7 +143,7 @@ The section numbers were checked against the table of contents of the Candidate 
 | `uniform_reference_matches_python` | tested | `uniform_reference.py`, written from PREREGISTRATION.md: the results of the programs equal it on all 1283 vectors, NaN compared as NaN. A copy with one result changed fails |
 | `uniform_negative_controls` | tested | in the model, `swap-fields` differs on 822 of 1248 wave vectors, `same-field` on 1030. Both differ on at least 206 of the 208 of every set whose coefficients are all finite. `u32-as-f32` has no value on 35 of 35 gather vectors |
 | `uniform_as_element_control` | tested | added after the pre-registration (below): in the model, `as-element` differs on 826 of 1248 wave vectors; per set 206, 206, 206 and 208 of 208 on the three sets with finite coefficients and `a = +∞`, 0 with `b` a NaN and 0 with `d = -∞` |
-| `uniform_gpu_values` | unknown | not run (below) |
+| `uniform_gpu_values` | tested | `run-storage.sh` on lavapipe (below), pre-registered in [PREREGISTRATION-uniform-gpu.md](PREREGISTRATION-uniform-gpu.md), record `records/storage.json` of 2026-12-06. Compared vectors (every `f32` value zero or normal): 208 of 208 in each of the three sets with finite coefficients and 35 of 35 gather vectors, 0 mismatched values. The 624 vectors with a non-finite coefficient are not compared; all were equal up to NaN, with NaN bits that differ from Lean's on 136 and 214 results of `a_inf` and `d_neg_inf`. The four GPU controls are caught |
 
 **A control added after the pre-registration.** `as-element` (`Wave.asElement`) is the lowering that reads a parameter as an array element instead of from the uniform binding: the member `a` is renamed `_a`, and `let a = cur[<the stored index>];` comes before the store, so `a` is the centre cell. It is the mutant `as_element` of scalar-params, which the condition of the issue on scalar parameters (kamiazya/takakazu#357) asks to be caught. The check accepts it (a `#guard`), and naga validates its text, so only a comparison of values catches it. `generate uniform-compare` requires a difference on every set whose coefficients are all finite. It is not in PREREGISTRATION.md, which is left unchanged; it was added after the results above.
 
@@ -157,7 +157,7 @@ The section numbers were checked against the table of contents of the Candidate 
   - The two that differ are the manifest and the record. The manifest keeps its first 13 claims unchanged and gains the 10 above other than `uniform_as_element_control`, which was added later. The record gains new keys only.
   - The other experiments read no changed file, so their outputs were not regenerated. Only this directory and `governance/units.json` change. `experiments/gpu-conformance` reads the unchanged `out/default` files of this experiment.
   - The experiments that require mathlib were neither built nor compared.
-- H6 (GPU): unknown.
+- H6 (GPU): unknown in this pre-registration. Run later under the addendum [PREREGISTRATION-uniform-gpu.md](PREREGISTRATION-uniform-gpu.md): see "The run on lavapipe" below.
 - Acceptance (section 5 of the pre-registration) is **not met as written**: it requires every control to be caught as written, and the value controls are not caught on every set (below). Counted over all sets, every mutant is caught; on some sets, the value controls `swap-fields` and `same-field` are not.
 - The prediction that `swap-fields` and `same-field` differ "on at least one wave vector of every set" is **refuted** for some sets:
   - `swap-fields` differs on 0 of 208 vectors with `b` a NaN, and on 0 with `d = -∞`.
@@ -167,18 +167,41 @@ The section numbers were checked against the table of contents of the Candidate 
   - The sets were kept as registered. `generate uniform-compare` requires a difference on every set whose coefficients are all finite and prints the count of each set. That rule was chosen after the pre-registration: it is a regression check, not the acceptance criterion.
 
 **Not done.**
-- No run on a GPU: the environment of this work has no Vulkan driver. The condition of the issue on scalar parameters (kamiazya/takakazu#357) "checked on a CPU and on lavapipe for several parameter values, including one where a coefficient is a non-finite `f32`" is met for the uniform binding on the CPU side in the Lean model and against Python only, not on lavapipe.
+- The run on lavapipe was added later (below). With it, the condition of the issue on scalar parameters (kamiazya/takakazu#357), "checked on a CPU and on lavapipe for several parameter values, including one where a coefficient is a non-finite `f32`", is run for the uniform binding on lavapipe too. Results with a non-finite coefficient are not compared bit for bit there (§ 15.7.2) and are reported as observed.
 - No Rust: the Rust side of parameters is function parameters, in scalar-params.
 - No loop form with a uniform binding.
 - No parameter as a loop count.
 - Nothing moved into `Evidentc/`.
 
-A run on lavapipe would take these steps. It is not written as a script yet:
-1. Run `check.sh`, which writes `out/uniform/wave_kernel.wgsl`, `gather_kernel.wgsl` and the vector files.
-2. Create a uniform buffer of the parameter words in the order of the struct, padded with zero words to 16 bytes. Bind it at `@group(0) @binding(2)`, with `cur`/`src` and `prev`/`dst` as storage buffers at bindings 0 and 1.
-3. Dispatch one workgroup per entry point (the `8 × 8` and the `64` workgroup size).
-4. Compare `prev`/`dst` with the last field of each vector under bit equality up to NaN (`scripts/f32_results.rs`). Compare only the vectors whose coefficients, inputs and results are zero or normal finite values (WGSL § 15.7.2). Run and report the others, including the three sets with a non-finite coefficient.
-5. Run the mutants `swap-fields`, `same-field` and `as-element` the same way, to see them caught on the GPU.
+**The run on lavapipe.** Pre-registered in [PREREGISTRATION-uniform-gpu.md](PREREGISTRATION-uniform-gpu.md), written and committed before the host and the script changes. `experiments/gpu-conformance/run-storage.sh` generates `uniform-kernel`, `uniform-gather`, the mutants `swap-fields`, `same-field` and `as-element`, `uniform-vectors` and `uniform-gather-vectors` with `lake exe generate` into `out/uniform`, and runs them with `src/bin/storage_uniform.rs`. The host binds `cur`/`src` and `prev`/`dst` at bindings 0 and 1 and the uniform buffer at binding 2. It writes parameter `i` at byte offset `4 i` and pads the buffer with zero words to 16 bytes, which is a choice. It dispatches one workgroup per vector (8 × 8 for the wave step, 64 for the gather) and compares every cell of the written array with the Lean program's result. A vector is compared when every `f32` value it involves is zero or normal. The other vectors are run and counted under bit equality up to NaN. `run.sh` runs `run-storage.sh`, so the `gpu-conformance` workflow runs this too; the extra steps take a few seconds. Results (record `experiments/gpu-conformance/records/storage.json`, 2026-12-06, Mesa lavapipe 25.2.8-0ubuntu0.24.04.5, llvmpipe (LLVM 20.1.2, 256 bits), wgpu 30.0.2, rustc 1.97.1):
+
+| Set | Compared | Mismatched values | Other vectors equal up to NaN | NaN results (other bits than Lean's) |
+|---|---|---|---|---|
+| `default` | 208 of 208 | 0 | — | — |
+| `undamped` | 208 of 208 | 0 | — | — |
+| `negative_b` | 208 of 208 | 0 | — | — |
+| `a_inf` | 0 of 208 | — | 208 of 208 | 136 (136) |
+| `b_nan` | 0 of 208 | — | 208 of 208 | 7488 (0) |
+| `d_neg_inf` | 0 of 208 | — | 208 of 208 | 214 (214) |
+| gather | 35 of 35 | 0 | — | — |
+
+Negative controls on the GPU: each made the host exit with 1. Differing compared vectors per set (`default`, `undamped`, `negative_b`):
+
+| Control | Differing compared vectors | Lean model (`generate uniform-compare`) |
+|---|---|---|
+| `swap-fields` | 206, 206, 206 | 206, 206, 206 |
+| `same-field` | 206, 206, 206 | 206, 206, 206 |
+| `as-element` | 206, 206, **208** | 206, 206, 206 |
+| gather with its members exchanged (`sed` in the script, not a Lean mutant) | 35 of 35 | — |
+
+Against the addendum:
+- G1 (0 mismatched values on the compared vectors): held.
+- G2 (every vector of the finite sets and of the gather compared): held, 624 and 35.
+- G3: no criterion. The three non-finite sets were all equal up to NaN, but not bit for bit: on `a_inf` and `d_neg_inf`, every NaN result (136 and 214) had other bits than the NaN of the Lean model. This is an observation, which WGSL does not require (§ 15.7.2).
+- Controls: every control was caught on every set, as required.
+- Refuted prediction: the counts of `as-element` were predicted to equal the Lean model's per set. On `negative_b` the GPU differs on 208 vectors and the model on 206. On the two extra vectors `cur` is all zero. There the GPU left `-0` (`0x80000000`) in the interior cells, where the program and the model of the mutant leave `+0`. With `a` read from `cur`, the mutant computes `(c * sum) + (b * c) - (d * old)` with `c = 0` and `b = -0.2`: `(+0) + (-0) - (+0)` is `+0`. A compiler that factors this into `c * (sum + b)` would give `-0`. That this is what lavapipe does is a guess, not checked. The generated kernel does not read a parameter from `cur`, and its compared vectors kept the sign of zero.
+- Departures from the addendum: none in what runs, the inputs or the criteria. The keys `uniform.agree.total.*` sum the counts of compared and other values, as `grab-all` sums every integer group.
+- Measured times: copying the new run's record replaced the times of the earlier recorded run (section "Time of the two forms").
 
 ## Running
 
@@ -187,10 +210,10 @@ bash experiments/storage-lowering/check.sh
 bash experiments/gpu-conformance/run-storage.sh   # needs lavapipe; generates its inputs with lake; run.sh runs it
 ```
 
-`check.sh` builds evident-std, the shared library and this package (every Lean process under 4 GiB of virtual memory), searches for `native_decide`, checks the axioms of 35 theorems, generates the kernel, the kernel without the bounds check, the loop form in WGSL and Rust, the vectors and the manifest for the 8 × 8 grid, compares the loop forms with the code shown in the README of wave-grid (and a changed copy must differ), checks that the kernel has the bounds check and that the mutant differs from it only there, validates the three WGSL modules with naga and compiles the Rust with rustc (`scripts/check-generated.sh`), runs `generate compare` and `generate controls`, generates the entry points with a uniform binding, their mutants and vectors and checks them (naga, `uniform_reference.py` with a changed copy that must fail, `generate uniform-compare`), repeats naga (also on the entry point with a uniform binding) and the comparison for sides 3, 4, 5, 13 and 64 (13 has ids past the grid in both directions), and verifies the tested claims, with three copies of a wrong count that must fail.
+`check.sh` builds evident-std, the shared library and this package (every Lean process under 4 GiB of virtual memory), searches for `native_decide`, checks the axioms of 35 theorems, generates the kernel, the kernel without the bounds check, the loop form in WGSL and Rust, the vectors and the manifest for the 8 × 8 grid, compares the loop forms with the code shown in the README of wave-grid (and a changed copy must differ), checks that the kernel has the bounds check and that the mutant differs from it only there, validates the three WGSL modules with naga and compiles the Rust with rustc (`scripts/check-generated.sh`), runs `generate compare` and `generate controls`, generates the entry points with a uniform binding, their mutants and vectors and checks them (naga, `uniform_reference.py` with a changed copy that must fail, `generate uniform-compare`), repeats naga (also on the entry point with a uniform binding) and the comparison for sides 3, 4, 5, 13 and 64 (13 has ids past the grid in both directions), and verifies the tested claims, with five copies of a wrong count that must fail (two of them for the GPU run of the uniform entry points, read from the committed record).
 
 ## Open questions
 
 - The check of distinct own cells is by evaluation at every id (linear in the grid); a symbolic check (an affine index with a stride at least the count of the inner counter) would accept the same programs without enumerating them, and would also cover layouts that are not increasing in loop order.
-- Scalar parameters in a uniform binding are added (section above), without a GPU run; workgroup sizes other than the fixed default, shared memory and tiling are outside the scope, as in the request.
+- Scalar parameters in a uniform binding are added (section above), run on lavapipe only. A uniform buffer without the padding to 16 bytes is not run. Whether WGSL lets an implementation change the sign of a zero result (the as-element control above) is not established here, so the compared vectors include zeros with their sign. Workgroup sizes other than the fixed default, shared memory and tiling are outside the scope, as in the request.
 - The GPU run is on lavapipe only, a CPU driver; other drivers and GPU hardware are not run (`gpu_values_other_platforms`).
