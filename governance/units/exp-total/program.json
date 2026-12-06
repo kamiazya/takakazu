@@ -1,0 +1,29 @@
+{
+ "unit": "exp-total/program",
+ "experiment": "exp-total",
+ "modules": [
+  "ExpTotal.Program",
+  "ExpTotal.Total",
+  "ExpTotal.Lower"
+ ],
+ "theorems": [
+  "ExpTotal.program_checked",
+  "ExpTotal.program_evalWith",
+  "ExpTotal.program_eval",
+  "ExpTotal.total",
+  "ExpTotal.value_of_isNaN",
+  "ExpTotal.value_of_not_lt_H",
+  "ExpTotal.value_of_lt_nx",
+  "ExpTotal.expC_eq_value",
+  "ExpTotal.guarded_checked",
+  "ExpTotal.guarded_evalWith",
+  "ExpTotal.guarded_eval",
+  "ExpTotal.rust_evalF32",
+  "ExpTotal.wgsl_evalF32",
+  "ExpTotal.wgsl_noConstArith"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "e^x on every f32 bit pattern as a program of the shared IR from today's FExpr operations and a renamed splice of Evidentc.Ir.Exp.program (selectLt for the thresholds, the argument halved and squared outside |x| <= 87, t clamped to [1, 254], +inf as 1 / (q - q)), checked, with its value over every binary32 interface, a value on every bit pattern, a NaN returned unchanged, +inf from H = 88.72283935546875 up and +0 where 0 - x exceeds 103.972076416015625 (x below L = -103.972076416015625 by ExpTotal.Bound.flush, with mathlib), the guard (x on |x| <= 87, +0 otherwise) as a program, and its Rust and WGSL lowerings; Lean core and evidentc only (the agreement with Exp.program, the guard's characterization and the error bounds need mathlib and are in ExpTotal.Bound of the same experiment), Lean v4.19.0"
+}

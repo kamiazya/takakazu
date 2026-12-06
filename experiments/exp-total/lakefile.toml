@@ -1,0 +1,37 @@
+# exp-total: e^x on every f32 input as a program of the shared IR (ExpTotal.program), built from
+# today's FExpr operations and a splice of Evidentc.Ir.Exp.program's declarations, and the guard
+# that lets a caller of Exp.program drop the Option (issue #455). The core modules
+# (ExpTotal.Program, ExpTotal.Total, ExpTotal.Lower, ExpTotal.Mutants) and the generator
+# (Main.lean) depend on Lean core and evidentc only; the bound layer (ExpTotal.Bound) adds mathlib
+# through binary32-real and exp-f32, for the statements over Real.exp.
+name = "exp-total"
+defaultTargets = ["ExpTotal", "generate"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib); it defines Exp.program.
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# Binary32Real: binary32 read over ℝ and the error bound of Exp.program
+# (Binary32Real.exp_f32_error, Binary32Real.reduce, Binary32Real.mul_err).
+[[require]]
+name = "binary32_real"
+path = "../binary32-real"
+
+# ExpF32: the exact negation 0 - x (ExpF32.SinCosBound.zero_sub_exact) and the grid of units
+# (ExpF32.SinCosBound.units_grid, exactRat_grid, signedUnits_eq), reused unchanged.
+[[require]]
+name = "exp_f32"
+path = "../exp-f32"
+
+[[lean_lib]]
+name = "ExpTotal"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
