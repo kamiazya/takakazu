@@ -1,0 +1,41 @@
+{
+ "evident-std": {
+  "command": "lake build",
+  "cpu_model": "Intel(R) Xeon(R) Processor",
+  "date_utc": "2026-12-06T16:33:12Z",
+  "exit_code": 0,
+  "logical_cpus": 4,
+  "peak_rss_kib": 74984,
+  "peak_rss_method": "ru_maxrss of getrusage(RUSAGE_CHILDREN), Linux, KiB",
+  "revision": null,
+  "revision_note": "not recorded: neither REVISION nor GITHUB_SHA was set",
+  "toolchain": "leanprover/lean4:v4.19.0",
+  "wall_seconds": 0.1
+ },
+ "evidentc": {
+  "command": "lake build",
+  "cpu_model": "Intel(R) Xeon(R) Processor",
+  "date_utc": "2026-12-06T16:33:12Z",
+  "exit_code": 0,
+  "logical_cpus": 4,
+  "peak_rss_kib": 87236,
+  "peak_rss_method": "ru_maxrss of getrusage(RUSAGE_CHILDREN), Linux, KiB",
+  "revision": null,
+  "revision_note": "not recorded: neither REVISION nor GITHUB_SHA was set",
+  "toolchain": "leanprover/lean4:v4.19.0",
+  "wall_seconds": 0.1
+ },
+ "f32-maxnum": {
+  "command": "lake build",
+  "cpu_model": "Intel(R) Xeon(R) Processor",
+  "date_utc": "2026-12-06T16:33:14Z",
+  "exit_code": 0,
+  "logical_cpus": 4,
+  "peak_rss_kib": 567588,
+  "peak_rss_method": "ru_maxrss of getrusage(RUSAGE_CHILDREN), Linux, KiB",
+  "revision": null,
+  "revision_note": "not recorded: neither REVISION nor GITHUB_SHA was set",
+  "toolchain": "leanprover/lean4:v4.19.0",
+  "wall_seconds": 2.0
+ }
+}

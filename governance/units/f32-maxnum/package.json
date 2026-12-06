@@ -1,0 +1,8 @@
+{
+ "unit": "f32-maxnum/package",
+ "experiment": "f32-maxnum",
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "maxNum and minNum of binary32 as definitions on selectLt of the f32 IR, equal bit for bit on every input to their specification, with their Rust and WGSL lowerings, Lean v4.19.0"
+}
