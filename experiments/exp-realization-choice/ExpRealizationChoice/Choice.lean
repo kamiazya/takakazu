@@ -26,6 +26,8 @@ negative controls.
 Theorems (H4 to H9 of the pre-registration, the core part):
 
 * `diagnose_eq_nil_iff`: a row has no diagnostic exactly when it is admissible;
+* `diagnose_reasons`: its diagnostics name each failed condition of `admissible`, and only
+  failed ones;
 * `select_sound` (H4): a choice is in the table, of the target, admissible, and of least cost
   then bound among the admissible rows;
 * `select_error_iff` (H5): `select` fails exactly when no row of the target is admissible, with
@@ -293,6 +295,35 @@ theorem diagnose_eq_nil_iff (cs : List SClaim) (n : Nat) (tr : Trust) (c : Candi
       simp only [List.map_eq_nil_iff, List.filter_eq_nil_iff, List.all_eq_true, decide_eq_true_eq]
       by_cases hm : m ≤ n <;> by_cases hs : ExpRealizationChoice.statusOk d.status = true <;>
         simp [hm, hs]
+
+/-- A diagnostic of the bound condition (`boundOk`). -/
+def Diagnostic.isBound : Diagnostic → Bool
+  | .noBound | .boundTooLoose .. => true
+  | _ => false
+
+/-- A diagnostic of the status condition (`statusOk`). -/
+def Diagnostic.isStatus : Diagnostic → Bool
+  | .missingPremises _ | .weakStatus .. => true
+  | _ => false
+
+/-- The diagnostics of a row name each failed condition of `admissible`, and only failed ones:
+one of the bound exactly when `boundOk` fails, one of the status exactly when `statusOk` fails,
+`assumptionNotGranted a` exactly when the derived claim carries `a` and the trust level does not
+grant it, and no other kind. -/
+theorem diagnose_reasons (cs : List SClaim) (n : Nat) (tr : Trust) (c : Candidate) :
+    ((∃ d ∈ c.diagnose cs n tr, d.isBound = true) ↔ c.boundOk n = false) ∧
+    ((∃ d ∈ c.diagnose cs n tr, d.isStatus = true) ↔ c.statusOk cs = false) ∧
+    (∀ a, Diagnostic.assumptionNotGranted a ∈ c.diagnose cs n tr ↔
+      ∃ d, c.derived cs = some d ∧ a ∈ d.assumptions ∧ a ∉ tr.grants c.target) ∧
+    (∀ d ∈ c.diagnose cs n tr,
+      d.isBound = true ∨ d.isStatus = true ∨ ∃ a, d = .assumptionNotGranted a) := by
+  simp only [Candidate.diagnose, Candidate.boundOk, Candidate.statusOk]
+  rcases c.bound with _ | m <;> rcases c.derived cs with _ | d
+  all_goals
+    (try by_cases hm : m ≤ n) <;>
+    (try by_cases hs : ExpRealizationChoice.statusOk d.status = true) <;>
+    simp_all [Diagnostic.isBound, Diagnostic.isStatus] <;>
+    and_intros <;> (intro _ _ _ _ h; subst h; simp [Diagnostic.isBound, Diagnostic.isStatus])
 
 /-! ## Requests and the selector -/
 

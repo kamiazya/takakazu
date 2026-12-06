@@ -15,6 +15,7 @@ import ExpRealizationChoice
 #print axioms ExpRealizationChoice.Bound.table_sound
 -- H4: soundness.
 #print axioms ExpRealizationChoice.diagnose_eq_nil_iff
+#print axioms ExpRealizationChoice.diagnose_reasons
 #print axioms ExpRealizationChoice.select_sound
 #print axioms ExpRealizationChoice.sound_select
 #print axioms ExpRealizationChoice.Bound.select_sound_bound

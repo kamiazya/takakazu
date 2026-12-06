@@ -72,7 +72,7 @@ fi
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-python3 -I ../../scripts/check-axioms.py check --count 46 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 47 <<<"$axioms"
 
 checker=../../scripts/check-generated.sh
 tc=../../scripts/tested-claims.py
@@ -151,7 +151,10 @@ if python3 -I check_manifest.py out/manifest_drop.json out/erc_rust_30_assumed.r
   exit 1
 fi
 # Control 1: the mutant that ignores the trust level chooses native under proven-only; the code of
-# that choice is the native row's.
+# that choice is the native row's. The generator's code commands take no mutant, so the mutant's
+# manifest is paired by hand with the native row's emitted text (out/erc_native.rs, from
+# `generate rust name native`); the grep below checks that the mutant did choose native, so the
+# pairing is the text of the mutant's choice.
 gen select rust 30 proven-only --mutant ignore-trust | tee out/select_ignore_trust.txt
 grep -q '^chosen native ' out/select_ignore_trust.txt || { echo "the mutant did not choose native" >&2; exit 1; }
 gen manifest rust 30 proven-only --mutant ignore-trust > out/manifest_ignore_trust.json

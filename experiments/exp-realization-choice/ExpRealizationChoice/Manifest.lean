@@ -44,8 +44,8 @@ def selectorClaims : List Claim := [
     "ExpRealizationChoice.select_sound, ExpRealizationChoice.sound_select, ExpRealizationChoice.Bound.select_sound_bound",
     "what select chooses for a requirement (a bound n and a trust level) is a row of the table, of the requested target, whose bound is at most n, whose derived claim is neither refuted nor unknown and every assumption of which the trust level grants, and which is at least as good (less static cost, then a bound no larger) as every such row; on Rust every result of its Rust AST on the model domain is within n·u"⟩,
   ⟨"selector_refusal", .proven,
-    "ExpRealizationChoice.select_error_iff, ExpRealizationChoice.select_error_nonempty, ExpRealizationChoice.noDowngrade_select, ExpRealizationChoice.diagnose_eq_nil_iff",
-    "select refuses a requirement exactly when no row of the target meets it, and then returns every row of the target with every reason it does not (each list non-empty); it has no default request, no fallback and no second pass with a looser request"⟩,
+    "ExpRealizationChoice.select_error_iff, ExpRealizationChoice.select_error_nonempty, ExpRealizationChoice.noDowngrade_select, ExpRealizationChoice.diagnose_eq_nil_iff, ExpRealizationChoice.diagnose_reasons",
+    "select refuses a requirement exactly when no row of the target meets it, and then returns every row of the target with its diagnostics (each list non-empty); a row's diagnostics name each condition it fails (the bound, the status of its derived claim, and each carried assumption not granted) and no condition it meets; it has no default request, no fallback and no second pass with a looser request"⟩,
   ⟨"selector_proven_only", .proven,
     "ExpRealizationChoice.provenOnlySafe (from ExpRealizationChoice.provenOnlySafe_select, ExpRealizationChoice.table_wellFormed, ExpRealizationChoice.table_calls_exp_only)",
     "a choice under the trust level proven-only, which grants the baseline assumptions of the target and no contract of an assumed operation, calls no assumed operation, so the assumed_operations of its manifest are empty"⟩,
@@ -92,6 +92,9 @@ def testedClaims : List Claim := [
   ⟨"wgsl_polynomial_tolerance", .unknown,
     "none: no tolerance is derived for WGSL's arithmetic (experiments/exp-f32 derives one for exp alone by hand, gpu_tolerance_from_wgsl, unknown)",
     "a bound of the channel with the inlined exp program on a WGSL implementation, whose +, - and * may round up or down and may be reassociated"⟩,
+  ⟨"wgsl_lavapipe_errors", .unknown,
+    "not run: the GPU host of experiments/assumed-ops maps one input word to one output word, and the channel takes four inputs, so it would need new host code (the entry point and the buffers); the pre-registered reuse condition is not met",
+    "the errors of the emitted WGSL of both rows on lavapipe (H12)"⟩,
   ⟨"time_measurements", .unknown,
     "run-timing.sh, run by hand on a shared machine; its record records/timing.json is one run of 31 repetitions, which CI does not repeat or compare",
     "the time of the two Rust rows on the CPU (information only)"⟩]
@@ -115,7 +118,7 @@ def places : String → Option (Report.Target × Report.Layer)
   | "channel_error_bound_rust_polynomial" | "oracle_cpu" | "oracle_controls" =>
     some (.rust, .execution)
   | "wgsl_exp_within_bound" | "wgsl_channel_tolerance" | "lavapipe_exp_within_wgsl_bound"
-  | "wgsl_polynomial_tolerance" | "channel_error_bound_wgsl_native"
+  | "wgsl_polynomial_tolerance" | "wgsl_lavapipe_errors" | "channel_error_bound_wgsl_native"
   | "channel_error_bound_wgsl_polynomial" => some (.wesl, .execution)
   | "target_semantics_faithful" | "time_measurements" => some (.shared, .execution)
   | _ => none
