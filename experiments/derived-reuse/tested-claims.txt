@@ -1,0 +1,26 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+cpu_host_matches_model	compiled with rustc {rustc} on {host}
+cpu_host_matches_model	on {diff.sequences} pseudo-random sequences of 64 operations ({diff.operations} operations,
+cpu_host_matches_model	on every operation ({diff.mismatched} mismatched)
+cpu_host_matches_model	({diff.direct} direct mismatches)
+cpu_host_matches_model	The trace covers all {diff.kinds} kinds of operation, observation and failure
+cpu_host_negative_controls	compiled with rustc {rustc} on {host}
+cpu_host_negative_controls	ignores-dependency {mutant.ignores-dependency.seqs} (value {mutant.ignores-dependency.value}, hit {mutant.ignores-dependency.hit}, result {mutant.ignores-dependency.result}, direct {mutant.ignores-dependency.direct})
+cpu_host_negative_controls	ignores-version {mutant.ignores-version.seqs} (value {mutant.ignores-version.value}, hit {mutant.ignores-version.hit}, result {mutant.ignores-version.result}, direct {mutant.ignores-version.direct})
+cpu_host_negative_controls	version-reuse {mutant.version-reuse.seqs} (value {mutant.version-reuse.value}, hit {mutant.version-reuse.hit}, result {mutant.version-reuse.result}, direct {mutant.version-reuse.direct})
+cpu_host_negative_controls	ignores-profile {mutant.ignores-profile.seqs} (value {mutant.ignores-profile.value}, hit {mutant.ignores-profile.hit}, result {mutant.ignores-profile.result}, direct {mutant.ignores-profile.direct})
+cpu_host_negative_controls	wrong-instance {mutant.wrong-instance.seqs} (value {mutant.wrong-instance.value}, hit {mutant.wrong-instance.hit}, result {mutant.wrong-instance.result}, direct {mutant.wrong-instance.direct})
+cpu_host_negative_controls	serves-after-invalidate {mutant.serves-after-invalidate.seqs} (value {mutant.serves-after-invalidate.value}, hit {mutant.serves-after-invalidate.hit}, result {mutant.serves-after-invalidate.result}, direct {mutant.serves-after-invalidate.direct})
+cpu_host_negative_controls	publish-incomplete {mutant.publish-incomplete.seqs} (value {mutant.publish-incomplete.value}, hit {mutant.publish-incomplete.hit}, result {mutant.publish-incomplete.result}, direct {mutant.publish-incomplete.direct})
+cpu_host_negative_controls	publish-failed {mutant.publish-failed.seqs} (value {mutant.publish-failed.value}, hit {mutant.publish-failed.hit}, result {mutant.publish-failed.result}, direct {mutant.publish-failed.direct})
+cpu_host_negative_controls	publish-stale {mutant.publish-stale.seqs} (value {mutant.publish-stale.value}, hit {mutant.publish-stale.hit}, result {mutant.publish-stale.result}, direct {mutant.publish-stale.direct})
+cpu_host_negative_controls	evicts-semantic-state {mutant.evicts-semantic-state.seqs} (value {mutant.evicts-semantic-state.value}, hit {mutant.evicts-semantic-state.hit}, result {mutant.evicts-semantic-state.result}, direct {mutant.evicts-semantic-state.direct})
+cpu_cache_work	compiled with rustc {rustc} (-O, the emitted function compiled with -O) on {host}
+cpu_cache_work	{measure.cache-unbounded.queries} queries)
+cpu_cache_work	recompute: calls {measure.recompute.calls}, hits {measure.recompute.hits}, misses {measure.recompute.misses}, peak entries {measure.recompute.peak}, evicted {measure.recompute.evicted}
+cpu_cache_work	cache-unbounded: calls {measure.cache-unbounded.calls}, hits {measure.cache-unbounded.hits}, misses {measure.cache-unbounded.misses}, peak entries {measure.cache-unbounded.peak}, evicted {measure.cache-unbounded.evicted}
+cpu_cache_work	cache-4096: calls {measure.cache-4096.calls}, hits {measure.cache-4096.hits}, misses {measure.cache-4096.misses}, peak entries {measure.cache-4096.peak}, evicted {measure.cache-4096.evicted}
+cpu_cache_work	({measure.total.mismatches} mismatches)

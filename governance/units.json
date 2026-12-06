@@ -1024,6 +1024,55 @@
    "scope": "floor in the shared f32 IR (Evidentc.Ir.FExpr.floor, Evidentc.Binary32.floor, Rust e.floor(), WGSL floor(e)), with fract as the subtraction x - floor(x) rounded once (Evidentc.Ir.FExpr.fract), incubated as the bias-then-trunc workaround for rounding a possibly negative value down (Evidentc.Ir.Exp, exp-f32), and used by posterize-f32's floor and fract programs, Lean v4.19.0"
   },
   {
+   "unit": "scalar-params/u32",
+   "experiment": "scalar-params",
+   "modules": [
+    "ScalarParams.U32Ir",
+    "ScalarParams.U32Target",
+    "ScalarParams.U32Lower"
+   ],
+   "theorems": [
+    "ScalarParams.U32ParamProgram.runWith_nil",
+    "ScalarParams.U32ParamProgram.checked_nil",
+    "ScalarParams.U32ParamProgram.stateChecked_nil",
+    "ScalarParams.U32ParamProgram.runWith_eq_run",
+    "ScalarParams.U32ParamProgram.toRust_runWith",
+    "ScalarParams.U32ParamProgram.toRust?_runWith",
+    "ScalarParams.U32ParamProgram.toRust_nil",
+    "ScalarParams.U32ParamProgram.toWgsl_runWith",
+    "ScalarParams.U32ParamProgram.toWgsl?_runWith",
+    "ScalarParams.U32ParamProgram.toWgsl_nil",
+    "ScalarParams.U32ParamProgram.toWgsl_noConstArith",
+    "ScalarParams.Rust.U32PFnDef.print_nil",
+    "ScalarParams.Rust.U32PFnDef.run_nil",
+    "ScalarParams.Wgsl.U32PFnDef.print_nil",
+    "ScalarParams.Wgsl.U32PFnDef.run_nil"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "u32 parameters, bound once per run, for the u32 indexed programs of the shared IR, lowered to function parameters in Rust and WGSL with the body lowered by the library's checked lowering of indexed programs and the lowering theorems extended from the core ones; without the heat step and the mutated lowerings, Lean v4.19.0"
+  },
+  {
+   "unit": "reachability-lfp/package",
+   "experiment": "reachability-lfp",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "Reachability in a finite directed graph as the least fixed point of a monotone operator, proven in Lean (monotonicity, the k-th iterate as the vertices within depth k - 1, convergence after exactly n iterations, least fixed point, equality with inductive path reachability, a level-synchronous frontier BFS), and the iteration for at most 32 vertices as one program of the shared IR on u32 bit masks, lowered to Rust and WGSL by the checked lowerings with the least fixed point proven for both, tested against a Python BFS on state-labelled vectors; Lean core and evidentc only, Lean v4.19.0"
+  },
+  {
+   "unit": "derived-reuse/package",
+   "experiment": "derived-reuse",
+   "manifests": [
+    "out/default/manifest.json"
+   ],
+   "destinations": [
+    "retain"
+   ],
+   "scope": "a cache of derived values (the per-pixel tile pattern of experiments/tile-pattern, per profile exact or preview) attached to a stateful component of the shape of experiments/stateful-lifecycle, with validity over the dependencies of a value, their stamps from one counter of the component, the profile and the instance: observational transparency, safe eviction separate from semantic state, stale entries never served and publication only from completed computations, proven for every sequence of operations, and a differential test of a Rust host on the CPU with ten variants; no GPU buffer, Lean v4.19.0"
+  },
+  {
    "unit": "assumed-ops/package",
    "experiment": "assumed-ops",
    "destinations": [
