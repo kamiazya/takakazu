@@ -1,0 +1,10 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in the
+# claim. Format: scripts/tested-claims.py.
+mix_smoothstep_rust	compiled by rustc {rustc} with -O on {host}
+mix_smoothstep_rust	on {rust.mix.inputs} mix inputs and {rust.smoothstep.inputs} smoothstep inputs
+mix_smoothstep_rust	: {rust.mix.differ} and {rust.smoothstep.differ} differ; {rust.mix.nan} mix and {rust.smoothstep.nan} smoothstep results were NaN on both sides, {rust.mix.nan_differ} and {rust.smoothstep.nan_differ} of them with different bits
+mix_smoothstep_wgsl_valid	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+mix_smoothstep_told_apart	compiled by rustc {rustc} with -O on {host}
+mix_smoothstep_told_apart	differs from a + t * (b - a) on {alt.mix} of the {rust.mix.inputs} mix inputs
+mix_smoothstep_told_apart	u * (u * (3 - 2u)) on {alt.smoothstep} of the {rust.smoothstep.inputs} smoothstep inputs

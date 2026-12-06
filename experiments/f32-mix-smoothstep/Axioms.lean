@@ -1,3 +1,10 @@
 import F32MixSmoothstep
 
-#print axioms F32MixSmoothstep.replace_me
+#print axioms F32MixSmoothstep.mix_nan
+#print axioms F32MixSmoothstep.smoothstep_nan
+#print axioms F32MixSmoothstep.mix_predicted
+#print axioms F32MixSmoothstep.smoothstep_unit_predicted
+#print axioms F32MixSmoothstep.smoothstep_equal_predicted
+#print axioms F32MixSmoothstep.mixProgram_checked
+#print axioms F32MixSmoothstep.smoothstepProgram_checked
+#print axioms F32MixSmoothstep.mix_smoothstep_lowerings
