@@ -1,0 +1,37 @@
+# exp-realization-choice: a selector between the proven exp program and the assumed native exp
+# for the Beer–Lambert channel of experiments/assumed-ops, per target, from a requested relative
+# bound and a set of granted assumptions. The core modules (ExpRealizationChoice.Inline, .Choice,
+# .Manifest) and the generator (Main.lean) depend on Lean core, evident-std, evidentc and the core
+# modules of assumed-ops only; the bound layer (ExpRealizationChoice.Bound) adds mathlib through
+# assumed-ops and binary32-real, for the bounds against Real.exp.
+name = "exp-realization-choice"
+defaultTargets = ["ExpRealizationChoice", "generate"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# Binary32Real: binary32 read over ℝ and the error bound of the IR's exp program
+# (Binary32Real.exp_f32_error).
+[[require]]
+name = "binary32_real"
+path = "../binary32-real"
+
+# AssumedOps: the assumed call of exp, its contracts, the lowerings relative to them, the channel
+# and its composed bound (experiments/assumed-ops), reused unchanged.
+[[require]]
+name = "assumed-ops"
+path = "../assumed-ops"
+
+[[lean_lib]]
+name = "ExpRealizationChoice"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
