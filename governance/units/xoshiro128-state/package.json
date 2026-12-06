@@ -1,0 +1,8 @@
+{
+ "unit": "xoshiro128-state/package",
+ "experiment": "xoshiro128-state",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the state update of xoshiro128++ and xoshiro128**, as Rust and WESL, Lean v4.19.0"
+}

@@ -25,8 +25,9 @@ with --native, native evaluation (native_decide, decide +native, bv_decide).
 Exit codes: 0 when the report was printed, whatever it lists; with `--strict`, 1 when it
 lists a finding whose code starts with `E` (other codes never fail). 1 when an input cannot
 be read or is malformed (no experiments/*/check.sh, bytes that are not UTF-8, a ci.json,
-lake-manifest.json or governance/units.json that is not JSON of the expected shape, a
-lakefile.toml that is not TOML): one line `error: <path>: <reason>` on stderr and no report.
+lake-manifest.json or file of a unit under governance/units/ that is not JSON of the
+expected shape, a lakefile.toml that is not TOML): one line `error: <path>: <reason>` on
+stderr and no report.
 2 for wrong arguments.
 
 `--self-test` builds small repositories in a temporary directory, one per case of CASES
@@ -501,15 +502,17 @@ def lint(root, allowed):
         root_toolchain = read(root / "lean-toolchain").strip()
     # A unit of an experiment that no longer exists. That every experiment has a unit is
     # checked by experiments/placement-policy/collect_checks.py, not here.
-    units_path = root / "governance" / "units.json"
-    if units_path.is_file():
-        units = read_json(units_path, dict).get("units")
-        if not isinstance(units, list) or not all(
-                isinstance(u, dict) and isinstance(u.get("experiment"), str) for u in units):
-            raise InputError(units_path, '"units" must be a list of objects with an "experiment"')
-        for extra in sorted({u["experiment"] for u in units}):
-            if not (exp_dir / extra).is_dir():
-                report("E-unit", extra, "governance/units.json names an experiment with no directory")
+    # The units are the files governance/units/<experiment>/<name>.json, one unit each; the
+    # layout itself is checked by scripts/placement-collect.py.
+    experiments = set()
+    for unit_path in sorted((root / "governance" / "units").glob("*/*.json")):
+        experiment = read_json(unit_path, dict).get("experiment")
+        if not isinstance(experiment, str):
+            raise InputError(unit_path, 'a unit must be a JSON object with an "experiment"')
+        experiments.add(experiment)
+    for extra in sorted(experiments):
+        if not (exp_dir / extra).is_dir():
+            report("E-unit", extra, "governance/units/ names an experiment with no directory")
 
     # Every directory under experiments/, also one without a check.sh: another experiment may
     # run its scripts.
@@ -1338,7 +1341,8 @@ ERRORS = [
     ("ci.json that is not JSON", "experiments/good/ci.json", "{", "experiments/good/ci.json: not valid JSON"),
     ("ci.json that is a list", "experiments/good/ci.json", "[]", "ci.json: the top level must be a JSON object"),
     ("ci.json with tools that are no list", "experiments/good/ci.json", '{"tools": 1}', "must be lists"),
-    ("units.json without units", "governance/units.json", "{}", "governance/units.json: \"units\" must be"),
+    ("a unit without an experiment", "governance/units/good/package.json", "{}",
+     'governance/units/good/package.json: a unit must be a JSON object with an "experiment"'),
     ("check.sh that is not UTF-8", "experiments/good/check.sh", b"\xff\xfe", "check.sh: cannot be read"),
     ("lakefile.toml that is not TOML", "experiments/good/lakefile.toml", "name = ", "lakefile.toml: not a"),
     ("lake-manifest.json with other packages", "experiments/good/lake-manifest.json",
@@ -1350,8 +1354,10 @@ def build(repo, bad_edits, units=("good", "mid", "bad")):
     """A repository of the experiments good, mid (which requires good) and bad (edited)."""
     (repo / "governance").mkdir(parents=True)
     (repo / "lean-toolchain").write_text("leanprover/lean4:v4.19.0\n")
-    (repo / "governance" / "units.json").write_text(json.dumps(
-        {"units": [{"unit": f"{u}/package", "experiment": u} for u in units]}))
+    for u in units:
+        (repo / "governance" / "units" / u).mkdir(parents=True)
+        (repo / "governance" / "units" / u / "package.json").write_text(json.dumps(
+            {"unit": f"{u}/package", "experiment": u}))
     mid = [("lakefile.toml", LIB, REQUIRE % ("good", '"../good"') + LIB),
            ("ci.json", "{}", '{"lake-dependencies": ["good"]}')]
     for name, edits in (("good", []), ("mid", mid), ("bad", bad_edits)):

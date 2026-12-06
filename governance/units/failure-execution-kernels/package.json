@@ -1,0 +1,8 @@
+{
+ "unit": "failure-execution-kernels/package",
+ "experiment": "failure-execution-kernels",
+ "destinations": [
+  "retain"
+ ],
+ "scope": "kernels of the failure-execution language certified end to end against the phase-1 declarations of failure-outcomes, the falsification controls that separate safety, termination and correctness, and the relation of its expressions to the u32 IR and the Rust and WGSL ASTs, Lean v4.19.0"
+}

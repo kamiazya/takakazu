@@ -1,0 +1,8 @@
+{
+ "unit": "tile-pattern/package",
+ "experiment": "tile-pattern",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "an 8x8 bit pattern tiled over the bytes of an image word, as Rust and WESL, Lean v4.19.0"
+}

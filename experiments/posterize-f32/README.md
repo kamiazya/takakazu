@@ -176,17 +176,19 @@ against what it observes (`tested-claims.txt`).
 - **tested** `gpu_values`: `experiments/gpu-conformance/run-posterize.sh` (run in the
   `gpu-conformance` workflow on pull requests that touch an experiment, the compiler or the
   library, and on main; not a required check; record
-  `experiments/gpu-conformance/records/posterize.json`, run of 2026-12-05) runs the
-  emitted WGSL on Mesa lavapipe (`mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5, adapter
-  "llvmpipe (LLVM 20.1.2, 256 bits)", a Vulkan driver that runs on the CPU) through wgpu 30.0.2
+  `experiments/gpu-conformance/records/posterize.json`, run of 2026-12-06) runs the
+  emitted WGSL on Mesa lavapipe (`mesa-vulkan-drivers` 26.2.4-1ubuntu1~26.04.1, adapter
+  "llvmpipe (LLVM 22.1.2, 256 bits)", a Vulkan driver that runs on the CPU) through wgpu 30.0.2
   and compares it with the emitted Rust (rustc 1.97.1, release profile, x86_64 Linux) on the
   20027 vector inputs and on all 2^32 bit patterns. The inputs outside
   `wgsl_f32_ast_semantics_scope` (NaN, infinite and subnormal `x`) are run but not compared; on
   the others (4261412866 bit patterns, 19841 vector inputs) the results must be equal under bit
   equality up to NaN (`scripts/f32_results.rs`), a zero of either sign accepted for a zero.
-  0 mismatched; every result, the excluded inputs included, was equal under that equality on
-  this driver, and the 16777214 + 41 NaN results all had the bits of the CPU's NaN, so plain bit
-  equality held too. A negative control (the upper bound of the clamp
+  0 mismatched. Among the excluded inputs, 8388607 bit patterns and 63 vector inputs gave
+  different results on this driver: 8388607 is 2^23 - 1, the number of subnormals of one sign,
+  consistent with the driver flushing them to zero, which WGSL allows (which inputs differ is
+  not recorded; on Ubuntu 24.04's Mesa 25.2.8 every result was equal). The 16777214 + 41 NaN
+  results all had the bits of the CPU's NaN. A negative control (the upper bound of the clamp
   compared as 2) differs on 22 vector inputs and 6291457 bit patterns.
 - **unknown** `gpu_values_other_platforms`: the WGSL function is not run on another driver or on
   GPU hardware.

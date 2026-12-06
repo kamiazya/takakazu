@@ -1,0 +1,8 @@
+{
+ "unit": "derive-rayleigh/package",
+ "experiment": "derive-rayleigh",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the sea-level Rayleigh scattering coefficient of air, derived and generated as f32 code, Lean v4.19.0"
+}

@@ -1,0 +1,26 @@
+{
+ "unit": "failure-execution/analysis",
+ "experiment": "failure-execution",
+ "modules": [
+  "FailureExecution.Lang",
+  "FailureExecution.Props",
+  "FailureExecution.Facts",
+  "FailureExecution.Analysis",
+  "FailureExecution.Bound",
+  "FailureExecution.Certify"
+ ],
+ "theorems": [
+  "FailureExecution.exec_policy",
+  "FailureExecution.exec_mono",
+  "FailureExecution.eval_sound",
+  "FailureExecution.exec_sound",
+  "FailureExecution.run_safe",
+  "FailureExecution.exec_bound",
+  "FailureExecution.accepts_returns",
+  "FailureExecution.Realizes.exec"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "an execution semantics of a small u32 language separating outcomes, abnormal events and exhausted fuel, a sound safety analysis and fuel bound, linked to the declared outcomes of Evidentc.Outcomes, Lean v4.19.0"
+}
