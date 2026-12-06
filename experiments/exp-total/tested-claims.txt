@@ -1,0 +1,13 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh observes
+# (out/tested-claims.json). check.sh fails unless each rendered text below occurs in the claim.
+# Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+cpu_matches_reference	compiled with rustc {rustc} (-O) on {host}
+cpu_matches_reference	{vectors.compared} results compared, {vectors.nan} NaN on both sides, {vectors.nan_differ} of them with different bits, {vectors.mismatched} mismatched
+cpu_exhaustive	compiled with rustc {rustc} (-O) on {host}
+cpu_exhaustive	on all {h11.total.count} f32 bit patterns
+cpu_exhaustive	for the {h11.nan.count} NaN inputs ({h11.nan.outside} outside); +inf for the {h11.inf.count} inputs from H up ({h11.inf.outside} outside); +0 for the {h11.zero.count} inputs below L ({h11.zero.outside} outside)
+cpu_exhaustive	for the {h11.normal.count} inputs with |x| <= 87 ({h11.normal.outside} outside), the {h11.upper.count} inputs in (87, H) ({h11.upper.outside} outside) and the {h11.lower.count} inputs in [L, -87) ({h11.lower.outside} outside)
+negative_controls	compiled with rustc {rustc} (-O)
+negative_controls	h-low (H one ulp lower, {control.h_low.outside} input outside)

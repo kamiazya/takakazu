@@ -775,6 +775,7 @@ def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
   | .sub a b => .bin .sub (.paren a.toWgsl) (.paren b.toWgsl)
   | .mul a b => .bin .mul (.paren a.toWgsl) (.paren b.toWgsl)
   | .div a b => .bin .div (.paren a.toWgsl) (.paren b.toWgsl)
+  | .neg a => .neg a.toWgsl
   | .ofU32 a => .f32Of a.toWgsl
   | .pow x n => Ir.FExpr.powToWgsl x n
   | .sqrt a => .sqrt a.toWgsl
@@ -860,7 +861,7 @@ theorem Ir.FExpr.hasVar_toWgsl : ∀ e : Ir.FExpr, e.hasVar = true → e.toWgsl.
   | .ofU32 a, h => by
     simp only [Ir.FExpr.hasVar] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, a.hasVar_toWgsl h]
-  | .sqrt a, h | .trunc a, h | .floor a, h => by
+  | .neg a, h | .sqrt a, h | .trunc a, h | .floor a, h => by
     simp only [Ir.FExpr.hasVar] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.hasVar, a.hasVar_toWgsl h]
   | .ofBits w, _ => by
@@ -899,6 +900,10 @@ theorem Ir.FExpr.toWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
   | .pow x n, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     exact Ir.FExpr.powToWgsl_evalF32 ops env fenv x n (by omega)
+  | .neg a, h => by
+    simp only [Ir.FExpr.checked] at h
+    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, Ir.FExpr.evalWith,
+      a.toWgsl_evalF32 ops env fenv h]
   | .sqrt a, h | .trunc a, h | .floor a, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, Ir.FExpr.evalWith, a.hasVar_toWgsl h.1,
@@ -1000,6 +1005,9 @@ theorem Ir.FExpr.toWgsl_noConstArith :
   | .pow x n, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     exact (Ir.FExpr.powToWgsl_hasVar_noConstArith x n (by omega)).2
+  | .neg a, h => by
+    simp only [Ir.FExpr.checked] at h
+    simp only [Ir.FExpr.toWgsl, Wgsl.Expr.noConstArith, a.toWgsl_noConstArith h]
   | .sqrt a, h | .trunc a, h | .floor a, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.noConstArith, a.hasVar_toWgsl h.1,
@@ -1068,6 +1076,12 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
 
 -- The tree of the Rust lowering.
 #guard (Ir.FExpr.pow "x" 4).toWgsl.print = "((x) * (x)) * ((x) * (x))"
+-- Negation: `--` is never printed.
+#guard (Ir.FExpr.neg (.neg (.var "x"))).toWgsl.print = "-(-x)"
+#guard (Ir.FExpr.sqrt (.neg (.var "x"))).toWgsl.print = "sqrt(-x)"
+#guard (Ir.FExpr.sub (.var "a") (.neg (.var "b"))).toWgsl.print = "(a) - (-b)"
+#guard (Ir.FExpr.mul (.var "x") (.neg (.lit 15 1))).toWgsl.print = "(x) * (-1.5)"
+#guard (Ir.FExpr.neg (.add (.var "a") (.var "b"))).toWgsl.print = "-((a) + (b))"
 #guard (Ir.Expr.sub (.var "a") (.lit 1)).toWgsl.print = "a - 1u"
 #guard ((Ir.Program.mk ["a", "b"] [] (.sub (.var "a") (.var "b"))).toWgsl "f").eval [3, 5] =
   some 0xFFFFFFFE

@@ -125,6 +125,7 @@ def rename (f : String → String) : FExpr → FExpr
   | .sub a b => .sub (rename f a) (rename f b)
   | .mul a b => .mul (rename f a) (rename f b)
   | .div a b => .div (rename f a) (rename f b)
+  | .neg a => .neg (rename f a)
   | .ofU32 a => .ofU32 a
   | .pow x n => .pow (f x) n
   | .sqrt a => .sqrt (rename f a)

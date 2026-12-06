@@ -30,12 +30,12 @@ namespace ComplexPairs
 open Evidentc
 
 /-- Exact real arithmetic as a scalar semantics: nothing is rounded. Literals are their
-decimal values; the conversion from `u32` is exact, the square root is `Real.sqrt`, the
-truncation is toward zero, `<` is the order of `ℝ`, and the two conversions to `u32` are
-undefined. The pair operations
+decimal values; negation is that of `ℝ`, the conversion from `u32` is exact, the square root is
+`Real.sqrt`, the truncation is toward zero, `<` is the order of `ℝ`, and the two conversions to
+`u32` are undefined. The pair operations
 use `+`, `-`, `*` and `/` only. Division is that of `ℝ` in Lean, with `x / 0 = 0`. -/
 noncomputable def realOps : Binary32Ops ℝ :=
-  ⟨fun m e => (m : ℝ) / 10 ^ e, (· * ·), (· / ·), (· + ·), (· - ·), fun n => (n.toNat : ℝ),
+  ⟨fun m e => (m : ℝ) / 10 ^ e, (· * ·), (· / ·), (· + ·), (· - ·), (- ·), fun n => (n.toNat : ℝ),
     Real.sqrt, fun x => if 0 ≤ x then (⌊x⌋ : ℝ) else (⌈x⌉ : ℝ), fun x => (⌊x⌋ : ℝ), fun _ => none,
     fun _ => none,
     fun x y => decide (x < y)⟩
