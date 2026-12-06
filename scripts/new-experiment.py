@@ -47,7 +47,8 @@ not be written; 2 for wrong usage. The files are written to `experiments/.NAME.n
 (and the unit beside its place) and renamed at the end, and what was written is removed on
 a failure, so no run leaves `experiments/NAME` with some of its files or a unit without its
 experiment. Only a process that is killed leaves a file or directory with the other name
-behind, and, beside a pre-registration (below), some of the files in `experiments/NAME`.
+behind, and, beside a pre-registration (below), some of the files in `experiments/NAME`; there
+an interrupt at the moment a file is moved can also leave that file.
 
 A pre-registration may be committed alone, before any code, as
 `experiments/NAME/PREREGISTRATION.md`. When `experiments/NAME` is a directory (not a symbolic
@@ -358,11 +359,9 @@ def create(root, name, destinations=(), scope=None):
         if prereg:
             # A link fails where a file exists, where a rename would replace it. The staged
             # directory is beside the target, on the same file system. A file is recorded
-            # before it is linked, so that an interrupt leaves no file that a failure does
-            # not remove; one that exists is not recorded, so a failure never removes it.
+            # after it is linked: an interrupt in between can leave that one file behind, but
+            # a file that was there is never recorded, so the clean-up never removes it.
             for file in sorted(staged.iterdir()):
-                # Linked first and recorded after, so that an interrupt in between can leave
-                # an extra file but never makes the clean-up remove a file that was there.
                 try:
                     os.link(file, target / file.name, follow_symlinks=False)
                 except FileExistsError:
