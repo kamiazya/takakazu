@@ -9,3 +9,13 @@ import F32Transcendentals
 #print axioms F32Transcendentals.logWgsl_noConstArith
 #print axioms Evidentc.Ir.F32Program.toRust?_eval
 #print axioms Evidentc.Ir.F32Program.toWgsl?_eval
+#print axioms F32Transcendentals.SinCos.sinProgram_checked
+#print axioms F32Transcendentals.SinCos.cosProgram_checked
+#print axioms F32Transcendentals.SinCos.sinProgram_eval
+#print axioms F32Transcendentals.SinCos.cosProgram_eval
+#print axioms F32Transcendentals.SinCos.sinRust_evalF32
+#print axioms F32Transcendentals.SinCos.cosRust_evalF32
+#print axioms F32Transcendentals.SinCos.sinWgsl_evalF32
+#print axioms F32Transcendentals.SinCos.cosWgsl_evalF32
+#print axioms F32Transcendentals.SinCos.sinWgsl_noConstArith
+#print axioms F32Transcendentals.SinCos.cosWgsl_noConstArith
