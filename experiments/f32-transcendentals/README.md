@@ -1,6 +1,6 @@
 # f32-transcendentals
 
-Transcendental functions on `f32`, each written as an `f32` program of the shared IR from the IR's own operations and lowered to Rust and WGSL by the shared checked lowerings, as [docs/transcendentals.md](../../docs/transcendentals.md) decides for functions that are not lowered to a platform function. This package depends on Lean core and the shared evidentc library only. A proof that needs mathlib, such as an error bound against `Real.log`, is not here: it is in an experiment that requires this package ([`experiments/exp-f32`](../exp-f32/) for `log`).
+Transcendental functions on `f32`, each written as an `f32` program of the shared IR from the IR's own operations and lowered to Rust and WGSL by the shared checked lowerings, as [docs/transcendentals.md](../../docs/transcendentals.md) decides for functions that are not lowered to a platform function. This package depends on Lean core and the shared evidentc library only. A proof that needs mathlib, such as an error bound against `Real.log`, is not here: it is in an experiment that requires this package ([`experiments/exp-f32`](../exp-f32/) for `log`, `sin` and `cos`).
 
 Each function has its own modules: the program (`F32Transcendentals/<Function>.lean`) and its Rust and WGSL ASTs (`F32Transcendentals/<Function>Kernel.lean`), its commands of the generator, its checks in `check.sh` and its tested-claims rules. The functions so far are the natural logarithm and `sin` and `cos`.
 
@@ -73,7 +73,7 @@ Not done: no GPU run of `sin_f32` and `cos_f32`, and no tolerance between CPU an
 | sin, cos: the compiled Rust is within the proven bound on every `f32` with `\|x\| ≤ π` | tested | `sincos_cpu.rs` (references `f64::sin`, `f64::cos`) |
 | sin, cos: two mutants leave the bound; the third gives the same bits on the domain | tested | `check.sh`, `F32Transcendentals/SinCosMutant.lean` |
 
-`check.sh` checks that every theorem a proven claim of the manifest names is printed by `Axioms.lean`, or, for the error bounds (the names `ExpF32.*`), is listed in `../exp-f32/Axioms.lean`; that the bounds are proven and its axioms accepted is checked by `experiments/exp-f32/check.sh`, not by this one.
+`check.sh` checks that every theorem a proven claim of the manifest names is printed by `Axioms.lean`, or, for the error bounds (the names `ExpF32.*`), is listed in `../exp-f32/Axioms.lean`; that the bounds are proven and their axioms accepted is checked by `experiments/exp-f32/check.sh`, not by this one.
 
 **Outside the domain** the program has a value, which is not `ln x`: at `+0`, `-0` and the smallest subnormal `2^-149` the finite `-91.6` (not `-∞`, and not `ln 2^-149 = -103.3`), at `-1` the finite `-84.46` (in the vectors, the 1013 negative inputs at or below `-2` give a NaN and the other 967 negative inputs a finite value that is not `ln x`), at `+∞` and at a NaN a NaN (the `#guard` tests of `F32Transcendentals/Log.lean`). A subnormal input is scaled by `2^127` but not normalised, so its result is not `ln x` either. A caller that needs `-∞`, a NaN for a negative input, or subnormal inputs handles them before the call.
 

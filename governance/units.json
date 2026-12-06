@@ -925,7 +925,7 @@
    "destinations": [
     "evidentc-core"
    ],
-   "scope": "sin x and cos x on f32 for |x| ≤ π as programs of the shared IR from +, -, *, trunc, decimal literals and selectLt only (a Cody-Waite reduction by π/2, Taylor polynomials in r², the quadrant chosen by comparisons), checked, with their values and their Rust and WGSL lowerings proven over every binary32 interface; Lean core and evidentc only (their error bounds, ExpF32.SinCosBound.sin_f32_error and cos_f32_error, need mathlib and are in experiments/exp-f32, which requires this package), Lean v4.19.0"
+   "scope": "sin x and cos x on f32 as programs of the shared IR from +, -, *, trunc, decimal literals and selectLt only (a Cody-Waite reduction by π/2, Taylor polynomials in r², the quadrant chosen by comparisons), checked, with their values and their Rust and WGSL lowerings proven over every binary32 interface; Lean core and evidentc only (their error bounds for |x| ≤ π, ExpF32.SinCosBound.sin_f32_error and cos_f32_error, need mathlib and are in experiments/exp-f32, which requires this package), Lean v4.19.0"
   }
  ]
 }
