@@ -49,7 +49,12 @@ this README's:
   Smaller readings, for information only and not used for any claim: counting each hypothesis
   by the modules its own modules import, with the root module for its own 5 lines only, gives H1
   220 (within 250), H2 394, H3 449, H4 704 and H5 809 (each past its cap); counting each by its
-  own modules only gives the rows of the log below. Two reviews of this pull request read the
+  own modules only gives the rows of the log below. The smaller reading rests on this: the root
+  module counts by rule for its own lines, and its imports reach a hypothesis only through a module
+  of that hypothesis that imports it. Searched with `grep` for `import WgslReassociation`: only
+  `Axioms.lean` (not counted) and `Main.lean` (H5) import the root module, so under that reading H5
+  still counts 809 and H1–H4 do not count the root module's imports. Two reviews of this pull
+  request read the
   root module differently (by its own lines only, or with the modules it imports); since the
   reading is ambiguous, the larger count is used. If the maintainers later settle the reading,
   the record can be revised accordingly.
