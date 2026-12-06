@@ -24,8 +24,8 @@
 # step (E0308), which compiles without that call; two hand-mutated copies of the emitted Rust,
 # which must each compile without warnings, let vectors_cpu.rs compile, and make it fail at
 # `step 1` with the pinned value; rounding_cpu.rs against the rounding lines; the requirement
-# checker (the proven claims met; target_side_condition_expressible, which is not proven,
-# unmet).
+# checker (the proven claims met; target_side_condition_expressible_rust and
+# target_side_condition_expressible_wesl, which are not proven, unmet).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
 # tested-claims.txt; a copy with a wrong count must fail that verification.

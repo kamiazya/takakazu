@@ -78,7 +78,7 @@ def cpuGpuAgreementModel (id : String) : Claim :=
 the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
 def cpuGpuAgreement (id : String) : Claim :=
   ⟨id, .tested, "experiments/gpu-conformance/run-rayleigh.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/rayleigh.json (run of 2026-12-05): the emitted WGSL on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux; a negative control with k changed to 0.00124063 fails",
-    "tolerance 43·u (u = 2^-24, about 2.56e-6) relative to the CPU result, the bound of cpu_gpu_agreement_model: on every f32 input from 1 to 10^6 (166994945 inputs) the GPU result is finite and within it; all 166994945 results were bit-identical on this platform (compared under bit equality up to NaN, scripts/f32_results.rs, and 0 results were NaN, so this is plain bit equality). Says nothing about other drivers or GPU hardware"⟩
+    "tolerance 43·u (u = 2^-24, about 2.56e-6) relative to the CPU result, the bound of cpu_gpu_agreement_model_rust and cpu_gpu_agreement_model_wesl: on every f32 input from 1 to 10^6 (166994945 inputs) the GPU result is finite and within it; all 166994945 results were bit-identical on this platform (compared under bit equality up to NaN, scripts/f32_results.rs, and 0 results were NaN, so this is plain bit equality). Says nothing about other drivers or GPU hardware"⟩
 
 def claims : List Claim := [
   ⟨"real_model_equivalence", .proven, "DeriveRayleigh.sky_equiv",
