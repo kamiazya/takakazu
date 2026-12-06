@@ -155,3 +155,60 @@ the proven part.
    not admitted at an input with a non-zero divisor (theorem).
 8. **Wrong tested value.** The manifest with one count changed fails verification
    (`tested-claims.py teeth`).
+
+## Addendum, 2026-12-06: the requested input space
+
+Written before any definition or proof of this phase. The sections above are unchanged; this
+addendum adds a phase and does not replace any hypothesis, criterion or control above.
+
+### A.1 Question
+
+A requirement names the input space it needs (`allowed.space`, a predicate on argument lists).
+`compile` never reads it, and nothing shows that the declaration derived from the model covers
+it (`Decl.Covers`: every input of the required space is in the declared one), so a request whose
+space is wider than the declaration's is accepted and the theorems say nothing about the inputs
+outside the declaration. The criterion of issue #360 that a compilation does not silently narrow
+the domain of a request is not established. Can the request check `Decl.Covers` decidably and
+refuse a request that it does not cover with a typed reason, without changing the statement of
+any theorem above except by adding a conclusion?
+
+### A.2 Design fixed before the definitions
+
+- **The space as lengths.** `Decl.Covers` quantifies over every argument list, and the derived
+  space is the lists of the length of the parameters, so for an arbitrary predicate it is not
+  decidable. The request states the lengths of the lists in its space: a field
+  `lengths : List Nat` with two proof obligations, that every list of `allowed.space` has a
+  length in `lengths`, and that every length in `lengths` is that of some list of
+  `allowed.space`. A space that depends on the values of the arguments stays expressible.
+  `Evidentc/` does not change.
+- **The check.** After the obligations of `unmet`, `compile` takes the first length in
+  `lengths` that is not the number of the model's parameters; if there is one, the request is
+  refused as `Unsupported.spaceNotCovered length parameters`.
+
+### A.3 Hypotheses
+
+- **H6 (the check decides coverage).** Proven for every request: `Decl.Covers` of the derived
+  declaration and the requirement holds exactly when no length of `lengths` differs from the
+  number of parameters; when `compile` returns an artifact, `Decl.Covers` holds; when the
+  guarantee is implied, no failure is disallowed, no obligation is unmet and a length differs,
+  `compile` refuses with `spaceNotCovered` and that length, and `Decl.Covers` does not hold.
+  `compile_ok_inv` gains the check as a conclusion; no other statement above changes.
+- **H7 (nothing else changes).** The requests of `a / b`, `(a / b) / c` and the xoshiro128++
+  output, with the spaces they had (argument lists of length 2, 3 and 2), still compile, and the
+  counts and verdicts of the tested claims do not change.
+
+### A.4 Acceptance criteria
+
+- H6: theorems listed in `Axioms.lean`, depending on `propext`, `Classical.choice` and
+  `Quot.sound` only, no `native_decide`.
+- H7: the theorems `div_compiles`, `divDiv_compiles` and `plusPlus_text_eq` with their
+  statements, and `check.sh` with the tested claims verified against the manifest.
+- The README and the manifest state the domain condition of #360 as established for this
+  request, or state what remains.
+
+### A.5 Negative control
+
+9. **Wider space.** `a / b` under a requirement whose space is the argument lists of length 2
+   or 3, with `zeroDivisor` of kind `mathematical` allowed and `lengths` `[2, 3]`: refused with
+   `spaceNotCovered 3 2` (theorem), and `Decl.Covers` does not hold (theorem, at the list
+   `[0, 0, 0]`).
