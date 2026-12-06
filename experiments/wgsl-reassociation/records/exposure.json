@@ -1,0 +1,169 @@
+{
+ "verdicts": "[exposed, exposed with the lets inlined]",
+ "functions": [
+  {
+   "experiment": "two-sum",
+   "function": "fast_two_sum_err",
+   "agree": true,
+   "generator": [
+    false,
+    false
+   ],
+   "oracle": [
+    false,
+    false
+   ]
+  },
+  {
+   "experiment": "two-sum",
+   "function": "two_sum_err",
+   "agree": true,
+   "generator": [
+    false,
+    false
+   ],
+   "oracle": [
+    false,
+    false
+   ]
+  },
+  {
+   "experiment": "two-sum",
+   "function": "dekker_two_prod_err",
+   "agree": true,
+   "generator": [
+    true,
+    true
+   ],
+   "oracle": [
+    true,
+    true
+   ]
+  },
+  {
+   "experiment": "posterize-f32",
+   "function": "posterize",
+   "agree": true,
+   "generator": [
+    false,
+    false
+   ],
+   "oracle": [
+    false,
+    false
+   ]
+  },
+  {
+   "experiment": "posterize-f32",
+   "function": "floor_of",
+   "agree": true,
+   "generator": [
+    false,
+    false
+   ],
+   "oracle": [
+    false,
+    false
+   ]
+  },
+  {
+   "experiment": "posterize-f32",
+   "function": "fract_of",
+   "agree": true,
+   "generator": [
+    false,
+    false
+   ],
+   "oracle": [
+    false,
+    false
+   ]
+  },
+  {
+   "experiment": "f32-transcendentals",
+   "function": "log_f32",
+   "agree": true,
+   "generator": [
+    true,
+    true
+   ],
+   "oracle": [
+    true,
+    true
+   ]
+  },
+  {
+   "experiment": "f32-transcendentals",
+   "function": "sin_f32",
+   "agree": true,
+   "generator": [
+    true,
+    true
+   ],
+   "oracle": [
+    true,
+    true
+   ]
+  },
+  {
+   "experiment": "f32-transcendentals",
+   "function": "cos_f32",
+   "agree": true,
+   "generator": [
+    true,
+    true
+   ],
+   "oracle": [
+    true,
+    true
+   ]
+  },
+  {
+   "experiment": "f32-transcendentals",
+   "function": "rings_f32",
+   "agree": true,
+   "generator": [
+    true,
+    true
+   ],
+   "oracle": [
+    true,
+    true
+   ]
+  },
+  {
+   "experiment": "dimensioned-quantities",
+   "function": "rayleigh",
+   "agree": true,
+   "generator": [
+    false,
+    true
+   ],
+   "oracle": [
+    false,
+    true
+   ]
+  },
+  {
+   "experiment": "evidentc",
+   "function": "exp_f32",
+   "agree": true,
+   "generator": [
+    false,
+    false
+   ],
+   "oracle": [
+    false,
+    false
+   ]
+  }
+ ],
+ "exposed_counts": [
+  5,
+  6
+ ],
+ "unexposed_counts": [
+  7,
+  6
+ ]
+}
