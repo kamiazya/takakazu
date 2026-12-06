@@ -17,7 +17,8 @@ For each, a theorem decided by the kernel shows on one operator that the mutant'
 breaks the statement of `recognition_sound` or of `refutation_sound_linear`
 (`mutant_dropConst_wrong`, `mutant_zshiftCyclic_wrong`, `mutant_uncheckedWitness_wrong`).
 
-This module depends on Lean core and `NttConvolution` only.
+This module imports Lean core and `NttConvolution` only; through `NttConvolution` it depends
+transitively on `experiments/modular-arithmetic` and evidentc.
 -/
 
 namespace LsiWitness

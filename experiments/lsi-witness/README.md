@@ -12,7 +12,7 @@ Can an operator be recognized as a cyclic convolution, so that the transform rou
 
 ## Result
 
-- **Recognition is sound** for every length `n`, modulus `m` and operator (`recognition_sound`): if `analyze n m op = lsi h`, then `eval n m op x k = cconv n h x k % m` for every input `x` and every `k < n`. Such an operator is linear and shift invariant (`lsi_linear`, `lsi_shiftInvariant`).
+- **Recognition is sound** for every length `n`, modulus `m` and operator (`recognition_sound`): if `analyze n m op = lsi h`, then `eval n m op x k = cconv n (ofList h) x k % m` for every input `x` and every `k < n`. Such an operator is linear and shift invariant (`lsi_linear`, `lsi_shiftInvariant`).
 - **Refutation is sound** for every operator (`refutation_sound_linear`, `refutation_sound_shift`): a `notLinear` or `notShiftInvariant` verdict carries a witness that breaks the property when the whole operator is evaluated on it, and the property does not hold.
 - **Complete on a fragment, incomplete outside it.** Every operator of `input`, `shift`, `scale` and `add` is recognized (`fragment_complete`). Six operators outside that fragment are proven to be cyclic convolutions on every input and get `unknown` (the `unknown_*` theorems, below).
 - **The transform route is exact** for every recognized operator under admissible parameters (`transform_route`), in particular for `n = 8` and the instance of `experiments/ntt-convolution` (`transform_route_instance`).
@@ -124,6 +124,7 @@ One input sequence, one dimension, cyclic indexing, residues modulo `m`, and the
 - The random inputs of the oracle are below `2m`, so that inputs that are not residues are exercised too; section 5 did not fix their range.
 - The two sampling counts of the `unknown` verdicts are the oracle's, not the generator's; the manifest states them as constants in `Main.lean` (`unknownRefuted = 0`, `unknownOpen = 73`), and tested-claims.txt requires them to be what check.sh observes.
 - Proof size: the five modules of `LsiWitness/` have 790 lines with their definitions and comments, within the budget of section 8.
+- Section 5 says that the manifest states the counts and the tool versions that check.sh observed. The manifest states the counts only; the versions of Lean (from `lean-toolchain`) and Python are not in it.
 
 ## Searched before writing
 

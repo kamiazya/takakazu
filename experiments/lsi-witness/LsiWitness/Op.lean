@@ -30,7 +30,8 @@ expressions and programs of words only, with no term for a sequence-valued opera
 (PREREGISTRATION.md, section 2). The sums, the convolution and its usual form are those of
 `experiments/ntt-convolution`, used here.
 
-This module depends on Lean core and `NttConvolution` only.
+This module imports Lean core and `NttConvolution` only; through `NttConvolution` it depends
+transitively on `experiments/modular-arithmetic` and evidentc.
 -/
 
 namespace LsiWitness

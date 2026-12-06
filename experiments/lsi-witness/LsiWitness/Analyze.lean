@@ -21,7 +21,8 @@ Children are never refuted on their own: a parent of a nonlinear child can be li
 complete on the fragment of `input`, `shift`, `scale` and `add` (`fragment_complete`) and
 incomplete outside it (`LsiWitness.Examples`).
 
-This module depends on Lean core and `NttConvolution` only.
+This module imports Lean core and `NttConvolution` only; through `NttConvolution` it depends
+transitively on `experiments/modular-arithmetic` and evidentc.
 -/
 
 namespace LsiWitness

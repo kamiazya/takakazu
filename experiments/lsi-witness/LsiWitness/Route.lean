@@ -12,7 +12,8 @@ parameters this is the operator's output on every input and every index below `n
 the length 8 and the instance of that experiment (`m = 65521`, `w = 7669`, `winv = 57490`,
 `ninv = 57331`, `NttConvolution.instance_accepts`).
 
-This module depends on Lean core, evidentc and `NttConvolution` only.
+This module imports Lean core, evidentc and `NttConvolution` only; through `NttConvolution` it
+depends transitively on `experiments/modular-arithmetic`.
 -/
 
 namespace LsiWitness

@@ -23,7 +23,8 @@ with `refutation_sound_linear` or `refutation_sound_shift` the property refuted.
 zero-padded delays and the truncations are linear for every length and modulus
 (`zshift_linear`, `trunc_linear`), so their refutation is of shift invariance only.
 
-This module depends on Lean core and `NttConvolution` only.
+This module imports Lean core and `NttConvolution` only; through `NttConvolution` it depends
+transitively on `experiments/modular-arithmetic` and evidentc.
 -/
 
 namespace LsiWitness
