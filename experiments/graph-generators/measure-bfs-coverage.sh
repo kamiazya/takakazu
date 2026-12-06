@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Measure the structural coverage of the test graphs of the certifying-bfs experiment, run by
-# hand and not in CI (that experiment is on an unmerged branch, and this experiment does not
-# depend on it to build or check).
+# hand and not in CI (this experiment does not depend on that one to build or check). The record
+# is of a commit of that experiment's pull request (#431) from before it was squash-merged into
+# main, so the commit is not on main: fetch it with `git fetch origin pull/431/head` first.
 #
 # Steps: check out REV (default: the commit recorded in records/certifying-bfs.json) in a temporary git worktree under
 # $TMPDIR, build that experiment's generator there and print its vectors, convert its graphs
