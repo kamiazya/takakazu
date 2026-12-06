@@ -103,10 +103,12 @@ def ManifestClaim.refuted (c : ManifestClaim) : Bool :=
 
 /-! ## Placing claims -/
 
-/-- The target and the layer of the claim ids that several manifests share. A claim is in
-the layer of the last step of the pipeline that its scope or evidence covers; an assumption
-that the semantics of a target AST agrees with the language is in the layer `execution`. An
-id that is not listed has no placement: there is no default. -/
+/-- The shared table of targets and layers: the claim ids of the table that evident-kernels had,
+and the ids that several experiments share, which the experiments and the crate's manifests use.
+An experiment places its other ids in its own table (`placeWith`). A claim is in the layer of
+the last step of the pipeline that its scope or evidence covers; an assumption that the
+semantics of a target AST agrees with the language is in the layer `execution`. An id that is
+not listed has no placement: there is no default. -/
 def place : String → Option (Target × Layer)
   | "step_injective" | "zero_fixed" | "nonzero_preserved" | "contract_output_nonzero"
   | "reference_vectors" | "reference_check_value" | "reference_matches_python"

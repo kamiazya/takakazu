@@ -143,9 +143,84 @@ The masked function is emitted into files of its own (`out/tile_pattern_masked.r
 | The compiled Rust function equals the vectors, a native implementation on 2^24 pseudo-random inputs, and, with the mask all ones and at most 32 channels, the compiled `tile_pattern_word` on 2^24 others | tested | `vectors_cpu.rs` |
 | The WGSL function on a GPU or a CPU Vulkan driver | unknown | not run |
 
-The proofs are about the ASTs under the semantics of the evidentc library; the assumptions that these semantics agree with rustc and WGSL implementations, and that the printers print the AST, are those of `tile_pattern_word` above. The doc comments of the generated files of `tile_pattern_word` still say that its program is tested, not proven, to be the model: they are left as they are so that the generated files that the GPU record names do not change; `program_eval` now proves it.
+The proofs are about the ASTs under the semantics of the evidentc library; the assumptions that these semantics agree with rustc and WGSL implementations, and that the printers print the AST, are those of `tile_pattern_word` above. The doc comments of `generate rust` and `generate wesl` (the files of `tile_pattern_word` that this experiment checks) still say that its program is tested, not proven, to be the model: they are left as they are so that the generated files that the GPU record names do not change; `program_eval` now proves it. `generate rust-crate` and `generate wesl-crate` print the same files with the doc comment naming `program_eval`; `generate-crate.sh` uses them, so the files of crates/evident-kernels state it.
 
 The vectors of the masked function (`generate vectors-masked`, lines `g0 g1 w channels mask width scale amp word result`) are the seven inputs of `knownMaskedInputs`, then 4096 inputs from a SplitMix64 sequence: `channels` from 0 to 5 for most, from 33 to 64 for one in eight, any word for one in sixteen; the mask all ones for one in eight, `0` for one in eight, any word otherwise; `amp` `0` and `255` for one in sixteen each, below 512 otherwise. `check_vectors.py --masked` fails unless they cover a set and a clear mask bit, a channel of 32 or more with the mask all ones and with bit `c & 31` set, 0, 3, 4, 5 and more than 32 channels, scale 0, 1 and larger, `amp` 0, 255 and 256 or more, both saturations of a moved byte and both pattern bits in both halves of the pattern.
+
+## The per-pixel function
+
+A third function applies the masked pattern to the bytes of one pixel, given its column and row:
+
+```rust
+pub fn tile_pattern_masked_pixel(g0: u32, g1: u32, x: u32, y: u32, mask: u32, scale: u32, amp: u32, pixel: u32) -> u32
+```
+
+```wgsl
+fn tile_pattern_masked_pixel(g0: u32, g1: u32, x: u32, y: u32, mask: u32, scale: u32, amp: u32, pixel: u32) -> u32
+```
+
+The bytes (lanes) `j = 0..3` of `pixel`, little-endian, are the channels `0..3` of the pixel at column `x` and row `y`. Every lane uses the pattern bit of the cell `k = (x / scale) % 8 + 8 ((y / scale) % 8)` (a `scale` of `0` read as `1`). Lane `j` moves as a byte of `tile_pattern_word` does if and only if bit `j` of `mask` is set, and is returned unchanged otherwise; bits 4 to 31 of `mask` are not read. The hypotheses, acceptance criteria, negative controls and vectors were fixed before the definitions and proofs in the second section of [PREREGISTRATION.md](PREREGISTRATION.md).
+
+Why: `tile_pattern_masked_word` derives the pixel and the channel of each byte from its offset, about five runtime divisions per byte. A host that enumerates the rows and the pixels of an image already has `x` and `y`, and this function computes the pattern bit once per pixel (two divisions). The IR has no loop over a count known only at run time, so a function over a whole row is not expressible; the host's loop over the pixels does only indexing.
+
+**Lanes beyond the pixel.** The function does not know the number of channels. A host passes the first `min(channels, 4)` bytes of the pixel in the low lanes and writes back only those lanes; what the function returns in the other lanes is not used (a host that wants them returned unchanged clears their bits in `mask`, since a lane whose bit is clear is unchanged). For more than 4 channels the host leaves the bytes of channels 4 and more unchanged, which agrees with `tile_pattern_masked_word` only for `mask < 16`.
+
+The model is `TilePattern.referencePixel` (`TilePattern/Pixel.lean`), and the program `TilePattern.programPixel` uses only operations that `program` uses: the cell and the pattern bit before a loop over the four lanes, the lane `(pixel >> ((j << 3) & 24)) & 255`, the mask bit `(mask >> (j & 31)) & 1` (the `& 31` lets the check prove the amount below 32; for the loop counter `j < 4` it is `j`) and the new lane `select(m == 0, v, nb)`. The lowering prints it as follows (from `generate rust-pixel`; `generate wesl-pixel` is the same in WGSL):
+
+```rust
+pub fn tile_pattern_masked_pixel(g0: u32, g1: u32, x: u32, y: u32, mask: u32, scale: u32, amp: u32, pixel: u32) -> u32 {
+    let a = amp & 255u32;
+    let k = ((x / (if scale == 0u32 { 1u32 } else { scale })) % 8u32).wrapping_add(((y / (if scale == 0u32 { 1u32 } else { scale })) % 8u32).wrapping_mul(8u32));
+    let bit = ((if k < 32u32 { g0 } else { g1 }) >> ((k ^ 4294967295u32) & 31u32)) & 1u32;
+    let mut acc = 0u32;
+    for j in 0..4u32 {
+        let v = (pixel >> ((j << 3u32) & 24u32)) & 255u32;
+        let s = v.wrapping_add(a);
+        let hi = if s < 256u32 { s } else { 255u32 };
+        let lo = if v < a { 0u32 } else { v.wrapping_sub(a) };
+        let nb = if bit == 0u32 { lo } else { hi };
+        let m = (mask >> (j & 31u32)) & 1u32;
+        let nv = if m == 0u32 { v } else { nb };
+        acc = acc | (nv << ((j << 3u32) & 24u32));
+    }
+    acc
+}
+```
+
+Its static cost per call (`cost.json`): 2 `/`, 2 `%`, 12 shifts left and 9 right, 5 `+`, 4 `-`, 1 `*`, 23 and, 1 xor, 4 or, 10 `==` and 9 `<` and 19 `select`s, against 16 `/` and 16 `%` for `tile_pattern_masked_word`. This is a count of operations, not a measurement of time.
+
+### The bridge to the masked word function
+
+`TilePattern.maskedByte_eq_pixelLane` states, on the models over natural numbers: for natural numbers `channels`, `width`, `x`, `y`, `j` with
+
+- `x < width` (so `width > 0`),
+- `j < channels` and `j < 4` (that is, `j < min(channels, 4)`),
+- `b = (y · width + x) · channels + j < 2^32`,
+- and byte `b % 4` of the image word `word` equal to lane `j` of the pixel word `pixel`,
+
+byte `b % 4` of `referenceMasked g0 g1 (b / 4) channels mask width scale amp word` equals lane `j` of `referencePixel g0 g1 x y mask scale amp pixel`, for every `g0`, `g1`, `mask`, `scale` and `amp`. No hypothesis on `channels ≤ 4` or on `mask` is needed for a lane `j < 4`. `TilePattern.maskedByte_highChannel` adds that with `mask < 16`, for `x < width`, `4 ≤ c < channels` and `b = (y · width + x) · channels + c < 2^32`, byte `b % 4` of the masked word model on word `b / 4` is that byte of `word` unchanged. Together, given that the host visits every pixel once with its column and row (`pixel_host_iteration`, assumed, below), and not as one theorem: when `channels ≤ 4` or `mask < 16`, a host that applies the pixel function to the first `min(channels, 4)` bytes of every pixel and leaves the other bytes as they are produces the image of the masked word model, byte for byte, on every image of fewer than `2^32` bytes. Both proofs rest on `TilePattern.offset_split`: the offset `b` gives back `b % channels = j`, `b / channels % width = x` and `b / channels / width = y` (`Nat.add_mul_div_right`, `Nat.add_mul_mod_self_right`), and `4 (b / 4) + b % 4 = b` below `2^32`.
+
+What the theorems do not cover is the host's iteration: that the loop visits every pixel once with its `x` and `y`, passes the right bytes and writes back only those. That is a property of the host code (claims `pixel_host_iteration_rust` and `pixel_host_iteration_wesl`, assumed); `vectors_cpu.rs` tests one such host against the compiled word function.
+
+### What is proven, tested and assumed
+
+| Claim | Status | Evidence |
+|---|---|---|
+| The pixel program passes `Evidentc.Ir.Program.checked` | proven | `programPixel_checked` (`decide`) |
+| The pixel program returns `referencePixel` on every input | proven | `programPixel_eval` |
+| The Rust and WGSL ASTs of the pixel function return `referencePixel` on every input | proven | `pixelRust_eval`, `pixelWgsl_eval`, `pixelWgsl_noConstArith` |
+| A lane whose bit of `mask` is clear is returned unchanged, on every input | proven | `referencePixel_unselected`, `programPixel_unselected` |
+| The bridge above: the masked word model's byte at offset `b` is the pixel model's lane `j`; with `mask < 16`, the bytes of channels 4 and more are unchanged | proven | `maskedByte_eq_pixelLane`, `maskedByte_highChannel`, `offset_split`, `referencePixel_lane` |
+| The program that takes the cell of `(y, x)` and the program that does not divide by `scale` pass the check and return another word than the model on an input | proven | `swapsXY_checked`, `swapsXY_refuted`, `ignoresScale_checked`, `ignoresScale_refuted` (`decide +kernel`) |
+| The vectors equal a Python implementation written from the semantics above, which the two variants of the previous row each contradict on some vectors | tested | `check_vectors.py --pixel` |
+| The compiled Rust function equals the vectors and a native implementation on 2^24 pseudo-random inputs | tested | `vectors_cpu.rs` |
+| A host loop over the rows and pixels that calls the compiled pixel function gives the same image, byte for byte, as the compiled `tile_pattern_masked_word` on every word, on 4000 pseudo-random images (3 and 4 channels with any mask, 1 and 2 channels, 5 and 6 channels with `mask < 16`); a host that passes `(y, x)` differs | tested | `vectors_cpu.rs` |
+| A host visits every pixel once with its `x` and `y` and writes back only the pixel's lanes | assumed | a property of the host |
+| The WGSL function on a GPU or a CPU Vulkan driver | unknown | not run |
+
+The vectors of the pixel function (`generate vectors-pixel`, lines `g0 g1 x y mask scale amp pixel result`) are the seven inputs of `knownPixelInputs`, then 4096 inputs from a SplitMix64 sequence: `scale` from 1000 to 4999 for one in sixteen, any word for one in sixteen, 0 to 5 otherwise; `x` and `y` from 0 to 69, or any word for one in eight; the masks `0`, `0b100`, `0b111`, `0b1111` and all ones for one in eight each, any word otherwise; `amp` `0` and `255` for one in sixteen each, below 512 otherwise. `check_vectors.py --pixel` fails unless they cover `x` and `y` on both sides of a cell boundary, scale 0, 1 and 1000 or more, the four masks, `amp` 0 and 255, both saturations of a moved lane and both pattern bits in both halves.
+
+The pixel function is emitted into files of its own (`out/tile_pattern_pixel.rs`, `out/tile_pattern_pixel.wesl`, `out/vectors_pixel.txt`); the files of the other two functions do not change. On a GPU with one invocation per word of an `array<u32>`, a pixel of 3 bytes straddles two words, so this function suits a CPU host (or 4-byte pixels); the word functions remain for one invocation per word.
 
 ## Checks
 
@@ -155,6 +230,12 @@ The vectors (`generate vectors`, lines `g0 g1 w channels width scale amp word re
 
 The GPU run is by hand: `bash experiments/gpu-conformance/run-tile-pattern.sh` (after this check, which leaves the generated files in `out/`) runs the WESL function on Mesa lavapipe and compares every output word with the Rust function and the Rust function with a native implementation of the model, with two negative controls (see the README of `experiments/gpu-conformance`). Its record is `experiments/gpu-conformance/records/tile-pattern.json`, which the claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl` name and `check.sh` verifies.
 
-The same check generates and checks the masked function: `generate rust-masked`, `wesl-masked` and `vectors-masked`, rustc and naga through the shared checker, `check_vectors.py --masked` and the second part of `vectors_cpu.rs`. There is no GPU run of the masked function.
+The same check generates and checks the masked function: `generate rust-masked`, `wesl-masked` and `vectors-masked`, rustc and naga through the shared checker, `check_vectors.py --masked` and the second part of `vectors_cpu.rs`. This experiment has no GPU run of the masked function; the GPU test of the crate below runs it. Likewise for the pixel function: `generate rust-pixel`, `wesl-pixel` and `vectors-pixel`, rustc and naga, `check_vectors.py --pixel` and the third part of `vectors_cpu.rs`, with the host-loop comparison; the GPU test of the crate below runs the WESL pixel function too.
+
+Last, `check.sh` runs `generate-crate.sh out/crate`, compiles the resulting `src/lib.rs` with rustc and runs its unit tests, validates its WGSL with naga, and checks that `scripts/required-bump` refuses the output with exit code 2, because its manifest has no layer fingerprints.
+
+## In the evident-kernels crate
+
+`bash experiments/tile-pattern/generate-crate.sh DIR` writes `src/lib.rs` (`generate rust-crate`, then `generate rust-masked` and `generate rust-pixel`, each with its leading inner doc comments made plain comments, then unit tests of the known values, of the mask of all ones and of an instance of `maskedByte_eq_pixelLane`), `tile_pattern.wgsl` (`generate wesl-crate`, then `generate wesl-masked`, then `generate wesl-pixel`) and `manifest.json` (`generate manifest`, the claims of the three functions) into `DIR`. `experiments/evident-kernels/generate-crate.sh` runs it and moves these files into `crates/evident-kernels/` as the module `image::tile_pattern` (Cargo feature `image`), with `generate vectors`, `generate vectors-masked` and `generate vectors-pixel` as the test vectors of the three functions; `experiments/evident-kernels/check.sh` fails when the committed crate differs from that output. The crate's GPU test runs the three WESL functions on lavapipe (`experiments/gpu-conformance/run.sh`).
 
 The claims about the generated code, each with its status, evidence and scope, are in the manifest (`lake exe generate manifest`); `check.sh` verifies the tested ones against what it and the GPU record observed.

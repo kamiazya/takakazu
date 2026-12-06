@@ -30,6 +30,10 @@ name = "bounded-u32"
 path = "../bounded-u32"
 
 [[require]]
+name = "tile-pattern"
+path = "../tile-pattern"
+
+[[require]]
 name = "crc16"
 path = "../crc16"
 

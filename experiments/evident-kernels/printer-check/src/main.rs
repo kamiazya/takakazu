@@ -289,12 +289,14 @@ mod rust {
             Expr::Binary(b) if b.attrs.is_empty() => {
                 let op = match b.op {
                     BinOp::BitXor(_) => "xor",
+                    BinOp::BitAnd(_) => "and",
+                    BinOp::BitOr(_) => "or",
                     BinOp::Shl(_) => "shl",
                     BinOp::Shr(_) => "shr",
                     BinOp::Mul(_) => "mul",
                     BinOp::Div(_) => "div",
                     BinOp::Rem(_) => "rem",
-                    _ => return Err("a binary operator other than ^, <<, >>, *, / and %".into()),
+                    _ => return Err("a binary operator other than ^, &, |, <<, >>, *, / and %".into()),
                 };
                 Ok(format!("(bin {op} {} {})", expr(&b.left)?, expr(&b.right)?))
             }
@@ -676,9 +678,12 @@ mod wgsl {
                 Expression::Binary { op, left, right } => {
                     let (kind, op) = match op {
                         BinaryOperator::ExclusiveOr => ("bin", "xor"),
+                        BinaryOperator::And => ("bin", "and"),
+                        BinaryOperator::InclusiveOr => ("bin", "or"),
                         BinaryOperator::ShiftLeft => ("bin", "shl"),
                         BinaryOperator::ShiftRight => ("bin", "shr"),
                         BinaryOperator::Add => ("bin", "add"),
+                        BinaryOperator::Subtract => ("bin", "sub"),
                         BinaryOperator::Multiply => ("bin", "mul"),
                         BinaryOperator::Divide => ("bin", "div"),
                         BinaryOperator::Modulo => ("bin", "rem"),

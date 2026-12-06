@@ -6,15 +6,22 @@ Generator. The Rust and WESL functions are printed from the ASTs `TilePattern.ti
 `TilePattern.tileWgsl`, which come from the program `TilePattern.program` through the checked
 lowerings of the evidentc library, and the masked functions (`rust-masked`, `wesl-masked`) from
 `TilePattern.maskedRust` and `TilePattern.maskedWgsl`, from `TilePattern.programMasked`, into
-files of their own. Test vectors are the values of the programs in the IR's semantics
+files of their own, and the per-pixel function (`rust-pixel`, `wesl-pixel`) from
+`TilePattern.pixelRust` and `TilePattern.pixelWgsl`, from `TilePattern.programPixel`. Test vectors are the values of the programs in the IR's semantics
 (`Ir.Program.eval`, compiled), and `vectors` (`vectors-masked`) fails unless each equals the
-reference `TilePattern.reference` (`TilePattern.referenceMasked`). The manifest lists the
+reference `TilePattern.reference` (`TilePattern.referenceMasked`; for `vectors-pixel`,
+`TilePattern.referencePixel`). The manifest lists the
 claims about the generated code; it has no layer fingerprints. `cost` prints the static cost of
 the emitted functions (`Evidentc.Cost`), the member `cost` of the manifest, which check.sh
 compares with the committed `cost.json`.
 
-Usage: `lake exe generate (rust | wesl | vectors | rust-masked | wesl-masked | vectors-masked |
-manifest | cost)`.
+`rust-crate` and `wesl-crate` print the files of `rust` and `wesl` with the end of the doc comment
+naming `TilePattern.program_eval` (the program returns the model on every input), for
+crates/evident-kernels; `rust` and `wesl` keep the earlier text, which says that this is tested on
+the vectors, so that the files that the runs of this experiment name do not change.
+
+Usage: `lake exe generate (rust | wesl | rust-crate | wesl-crate | vectors | rust-masked |
+wesl-masked | vectors-masked | rust-pixel | wesl-pixel | vectors-pixel | manifest | cost)`.
 -/
 
 open TilePattern Evidentc
@@ -29,8 +36,7 @@ def rustTemplate : String :=
   "/// k < 32 and bit 63 - k of g1 otherwise. Where it is set the byte v becomes min(v + a, 255),\n" ++
   "/// elsewhere max(v - a, 0), with a = amp & 255. A divisor of 0 is read as 1. Lean theorem\n" ++
   "/// TilePattern.tileRust_eval: the Rust AST of this function returns what the IR program\n" ++
-  "/// TilePattern.program returns, on every list of arguments; that the program is the model\n" ++
-  "/// TilePattern.reference is tested on the vectors, not proven.\n" ++
+  "$program_claim" ++
   "$fn\n"
 
 def weslTemplate : String :=
@@ -44,9 +50,33 @@ def weslTemplate : String :=
   "// min(v + a, 255), elsewhere max(v - a, 0), with a = amp & 255u. A divisor of 0 is read as\n" ++
   "// 1. The complement is written as ^ 4294967295u. Lean theorem TilePattern.tileWgsl_eval: the\n" ++
   "// WGSL AST of this function returns what the IR program TilePattern.program returns, on every\n" ++
-  "// list of arguments; that the program is the model TilePattern.reference is tested on the\n" ++
-  "// vectors, not proven.\n" ++
+  "$program_claim" ++
   "$fn\n"
+
+/-- The end of the doc comment of `rustTemplate`, `$program_claim`: what is known of
+`TilePattern.program` against the model. `stale` is the text of `generate rust`, which predates
+`TilePattern.program_eval` and is kept so that the files of the runs that name it do not change;
+otherwise the text of `generate rust-crate` (for crates/evident-kernels), which names the
+theorem. -/
+def rustProgramClaim (stale : Bool) : String :=
+  if stale then
+    "/// TilePattern.program returns, on every list of arguments; that the program is the model\n" ++
+    "/// TilePattern.reference is tested on the vectors, not proven.\n"
+  else
+    "/// TilePattern.program returns, on every list of arguments; Lean theorem\n" ++
+    "/// TilePattern.program_eval: the program returns the model TilePattern.reference on every\n" ++
+    "/// input.\n"
+
+/-- The end of the comment of `weslTemplate`, as `rustProgramClaim` (`generate wesl`, whose text
+the GPU record of experiments/gpu-conformance/run-tile-pattern.sh names by its SHA-256, and
+`generate wesl-crate`). -/
+def weslProgramClaim (stale : Bool) : String :=
+  if stale then
+    "// list of arguments; that the program is the model TilePattern.reference is tested on the\n" ++
+    "// vectors, not proven.\n"
+  else
+    "// list of arguments; Lean theorem TilePattern.program_eval: the program returns the model\n" ++
+    "// TilePattern.reference on every input.\n"
 
 def maskedRustTemplate : String :=
   "//! An 8x8 bit pattern tiled over the bytes of the selected channels of an image word.\n" ++
@@ -79,6 +109,36 @@ def maskedWeslTemplate : String :=
   "// read as 1. The complement is written as ^ 4294967295u. Lean theorem\n" ++
   "// TilePattern.maskedWgsl_eval: the WGSL AST of this function returns the model\n" ++
   "// TilePattern.referenceMasked on every input.\n" ++
+  "$fn\n"
+
+def pixelRustTemplate : String :=
+  "//! An 8x8 bit pattern tiled over an image, applied to the selected bytes of one pixel.\n" ++
+  "//! Generated by takakazu; do not edit.\n\n" ++
+  "/// tile_pattern_masked_pixel(g0, g1, x, y, mask, scale, amp, pixel): the new value of the\n" ++
+  "/// pixel at column x and row y, whose channels 0 to 3 are the bytes (lanes) 0 to 3 of pixel,\n" ++
+  "/// little-endian. Every lane uses the pattern cell k = (x / scale) % 8 + 8 * ((y / scale) % 8)\n" ++
+  "/// (a scale of 0 read as 1); bit k of the pattern is bit 31 - k of g0 for k < 32 and bit\n" ++
+  "/// 63 - k of g1 otherwise. Lane j moves only if bit j of mask is set: where the pattern bit is\n" ++
+  "/// set its value v becomes min(v + a, 255), elsewhere max(v - a, 0), with a = amp & 255. A lane\n" ++
+  "/// whose bit of mask is clear is returned unchanged; bits 4 to 31 of mask are not read. A\n" ++
+  "/// pixel of fewer than 4 channels uses the low lanes, and the caller writes back only those.\n" ++
+  "/// Lean theorem TilePattern.pixelRust_eval: the Rust AST of this function returns the model\n" ++
+  "/// TilePattern.referencePixel on every input; TilePattern.maskedByte_eq_pixelLane relates the\n" ++
+  "/// model to that of tile_pattern_masked_word.\n" ++
+  "$fn\n"
+
+def pixelWeslTemplate : String :=
+  "// An 8x8 bit pattern tiled over an image, applied to the selected bytes of one pixel.\n" ++
+  "// Generated by takakazu; do not edit.\n" ++
+  "// tile_pattern_masked_pixel(g0, g1, x, y, mask, scale, amp, pixel): the new value of the\n" ++
+  "// pixel at column x and row y, whose channels 0 to 3 are the bytes (lanes) 0 to 3 of pixel,\n" ++
+  "// little-endian. Every lane uses the pattern cell k = (x / scale) % 8 + 8 * ((y / scale) % 8)\n" ++
+  "// (a scale of 0 read as 1); bit k of the pattern is bit 31 - k of g0 for k < 32 and bit\n" ++
+  "// 63 - k of g1 otherwise. Lane j moves only if bit j of mask is set: where the pattern bit is\n" ++
+  "// set its value v becomes min(v + a, 255), elsewhere max(v - a, 0), with a = amp & 255u. A\n" ++
+  "// lane whose bit of mask is clear is returned unchanged; bits 4 to 31 of mask are not read.\n" ++
+  "// The complement is written as ^ 4294967295u. Lean theorem TilePattern.pixelWgsl_eval: the\n" ++
+  "// WGSL AST of this function returns the model TilePattern.referencePixel on every input.\n" ++
   "$fn\n"
 
 /-- SplitMix64 on natural numbers below `2^64`: the next state and the output. -/
@@ -152,6 +212,41 @@ def maskedVectorInputs : List (List Nat) :=
       generatedMasked r0 r1 r2 r3 r4 :: go n s
   knownMaskedInputs ++ go generatedMaskedCount 0x4D41534B
 
+/-- The number of generated inputs of the pixel function after `knownPixelInputs`. -/
+def generatedPixelCount : Nat := 4096
+
+/-- One generated input of the pixel function from five draws: the pattern from the first;
+`scale` from the second: from 1000 to 4999 for one draw in 16, any word for one in 16, from 0 to
+5 otherwise; `x` from the third and `y` from the fourth: any word for one draw in 8, from 0 to 69
+otherwise; the mask from the fourth: `0`, `0b100`, `0b111`, `0b1111` and all ones for one draw in
+8 each, any word otherwise; from the fifth, `amp` `0` for one draw in 16, `255` for one in 16,
+below 512 otherwise, and the pixel word. -/
+def generatedPixel (r0 r1 r2 r3 r4 : Nat) : List Nat :=
+  let lo (r : Nat) := r % 2 ^ 32
+  let hi (r : Nat) := r / 2 ^ 32
+  let s := if r1 % 16 == 0 then 1000 + r1 / 16 % 4000 else if r1 % 16 == 1 then hi r1
+    else r1 / 16 % 6
+  let x := if r2 % 8 == 0 then hi r2 else hi r2 % 70
+  let y := if r3 % 8 == 0 then hi r3 else hi r3 % 70
+  let m := match r3 / 8 % 8 with
+    | 0 => 0 | 1 => 0b100 | 2 => 0b111 | 3 => 0b1111 | 4 => 0xFFFFFFFF | _ => lo r3
+  let a := if r4 % 16 == 0 then 0 else if r4 % 16 == 1 then 255 else r4 % 512
+  [lo r0, hi r0, x, y, m, s, a, hi r4]
+
+/-- The inputs of the vectors of the pixel function: `knownPixelInputs`, then
+`generatedPixelCount` inputs from a SplitMix64 sequence with a fixed seed. -/
+def pixelVectorInputs : List (List Nat) :=
+  let rec go : Nat → Nat → List (List Nat)
+    | 0, _ => []
+    | n + 1, s =>
+      let (s, r0) := splitmix64 s
+      let (s, r1) := splitmix64 s
+      let (s, r2) := splitmix64 s
+      let (s, r3) := splitmix64 s
+      let (s, r4) := splitmix64 s
+      generatedPixel r0 r1 r2 r3 r4 :: go n s
+  knownPixelInputs ++ go generatedPixelCount 0x504958454C
+
 -- Evidence names below must exist; the build fails if a theorem is renamed or removed.
 example := @program_checked
 example := @unmasked_not_checked
@@ -187,12 +282,34 @@ example := @ignoresMask_refuted
 example := @noGuard_checked
 example := @noGuard_refuted
 example := @unboundedShift_not_checked
+example := @programPixel_checked
+example := @programPixel_known
+example := @programPixel_eval
+example := @referencePixel_lane
+example := @referencePixel_unselected
+example := @programPixel_unselected
+example := @offset_split
+example := @maskedByte_eq_pixelLane
+example := @maskedByte_highChannel
+example := @pixelRust_eval
+example := @pixelWgsl_eval
+example := @pixelWgsl_noConstArith
+example := @swapsXY_checked
+example := @swapsXY_refuted
+example := @ignoresScale_checked
+example := @ignoresScale_refuted
 
 /-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the
 WGSL on the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
 def cpuGpuAgreement (id : String) : Claim :=
   ⟨id, .tested, "experiments/gpu-conformance/run-tile-pattern.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/tile-pattern.json (run of 2026-12-05): the emitted WGSL tile_pattern_word on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native implementation of the model; negative controls with the byte read at a wrong position and with the bit order of the pattern reversed each fail",
     s!"bitwise: on the {vectorInputs.length} inputs of `generate vectors` and 4194304 pseudo-random inputs, every output word was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native implementation (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩
+
+/-- The claims `pixel_host_iteration_rust` and `pixel_host_iteration_wesl`: the same
+assumption about a host of the function of each target (`lang`). -/
+def pixelHostIteration (id lang : String) : Claim :=
+  ⟨id, .assumed, "none: a property of the host, not of the generated function",
+    s!"a host that uses the {lang} function tile_pattern_masked_pixel visits every pixel of the image once, with its column x and row y, passes the first min(channels, 4) bytes of the pixel in the low lanes and writes back only those, and leaves the bytes of channels 4 and more unchanged; only then do the bridge theorems give the image of tile_pattern_masked_word"⟩
 
 def claims : List Claim := [
   ⟨"program_checked", .proven, "TilePattern.program_checked (decide), TilePattern.unmasked_not_checked (decide)",
@@ -262,44 +379,90 @@ def claims : List Claim := [
   ⟨"masked_cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors-masked` and a native implementation in vectors_cpu.rs written from the model",
     s!"the compiled Rust tile_pattern_masked_word equals the vectors on the {maskedVectorInputs.length} vector inputs, equals the native implementation on the 16777216 inputs of a pseudo-random set, and, on the same 16777216 inputs with the mask replaced by 0xFFFFFFFF and the channels by a pseudo-random count from 0 to 32, equals the compiled tile_pattern_word"⟩,
   ⟨"masked_gpu_values", .unknown, "none",
-    "the values the WGSL function tile_pattern_masked_word computes on a GPU or a CPU Vulkan driver are not tested"⟩
+    "the values the WGSL function tile_pattern_masked_word computes on a GPU or a CPU Vulkan driver are not tested"⟩,
+  ⟨"pixel_program_checked", .proven, "TilePattern.programPixel_checked (decide)",
+    "the program TilePattern.programPixel of tile_pattern_masked_pixel passes Ir.Program.checked: the cell is (x / s) % 8 + ((y / s) % 8) * 8 with s = if scale == 0 { 1 } else { scale }, computed once before a loop over the four lanes, and the mask bit of lane j is (mask >> (j & 31)) & 1, with no operation added to the IR"⟩,
+  ⟨"pixel_program_matches_model", .proven, "TilePattern.programPixel_eval",
+    "the program TilePattern.programPixel returns TilePattern.referencePixel on every eight words, under Ir.Program.eval: lane j (bits 8j to 8j + 7) of pixel moves as a byte of TilePattern.reference does, by the pattern bit of the cell (x / scale) % 8 + 8 ((y / scale) % 8) (0 read as 1), only if bit j of mask is set, and is unchanged otherwise"⟩,
+  ⟨"pixel_rust_ast_denotes_model", .proven, "TilePattern.pixelRust_eval",
+    "the Rust AST of tile_pattern_masked_pixel returns TilePattern.referencePixel on every eight words, under the semantics Evidentc.Rust.U32FnDef.eval: in particular no / or % is by zero and no shift is by 32 or more"⟩,
+  ⟨"pixel_wgsl_ast_denotes_model", .proven, "TilePattern.pixelWgsl_eval, TilePattern.pixelWgsl_noConstArith",
+    "the WGSL AST of tile_pattern_masked_pixel returns TilePattern.referencePixel on every eight words, under the semantics Evidentc.Wgsl.U32FnDef.eval: in particular no / or % is by zero and no shift is by 32 or more"⟩,
+  ⟨"pixel_bridge_to_masked_word", .proven, "TilePattern.maskedByte_eq_pixelLane, TilePattern.maskedByte_highChannel, TilePattern.offset_split",
+    "on the models, over natural numbers: for x < width, j < channels, j < 4 and b = (y * width + x) * channels + j < 2^32, byte b % 4 of TilePattern.referenceMasked on word b / 4 equals lane j of TilePattern.referencePixel on the pixel (x, y), wherever byte b % 4 of the image word and lane j of the pixel word are the same byte; and with mask < 16, for x < width, 4 <= c < channels and b = (y * width + x) * channels + c < 2^32, byte b % 4 of TilePattern.referenceMasked on word b / 4 is that byte of the image word. Says nothing about a host's iteration over the pixels (claims pixel_host_iteration_rust and pixel_host_iteration_wesl)"⟩,
+  ⟨"pixel_unselected_unchanged", .proven, "TilePattern.referencePixel_unselected, TilePattern.programPixel_unselected",
+    "for every input and every j < 4 whose bit of mask is clear, lane j of the result of the pixel model and of the pixel program is lane j of pixel"⟩,
+  ⟨"pixel_known", .proven, "TilePattern.programPixel_known (decide +kernel)",
+    s!"the pixel program returns TilePattern.referencePixel on the {knownPixelInputs.length} inputs of TilePattern.knownPixelInputs (the masks 0b0101, 0b100, 0b111, 0b1111, 0 and all ones, a pixel on either side of a cell boundary at scale 3, scale 0 and 1000, the second half of the pattern, amplitudes 0 and 255)"⟩,
+  ⟨"pixel_controls_refuted", .proven, "TilePattern.swapsXY_checked, TilePattern.swapsXY_refuted, TilePattern.ignoresScale_checked, TilePattern.ignoresScale_refuted (decide, decide +kernel)",
+    "the program that takes the cell of (y, x) and the program that does not divide x and y by the scale each pass the check and each return a word other than TilePattern.referencePixel on an input, on which the pixel program agrees"⟩,
+  pixelHostIteration "pixel_host_iteration_rust" "Rust",
+  pixelHostIteration "pixel_host_iteration_wesl" "WGSL",
+  ⟨"pixel_rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust-pixel`",
+    "the emitted Rust file of tile_pattern_masked_pixel parses and type-checks without warnings on the rustc used"⟩,
+  ⟨"pixel_wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate wesl-pixel`",
+    "the emitted WESL of tile_pattern_masked_pixel uses no WESL-only syntax and parses and validates as a WGSL module with the naga version used. Says nothing about other WGSL implementations or about the values computed on a GPU"⟩,
+  ⟨"pixel_reference_matches_python", .tested, "check_vectors.py --pixel: a direct Python implementation of the pixel model, against `generate vectors-pixel`",
+    s!"the vectors of the pixel function (the values of the program) equal the Python implementation on {pixelVectorInputs.length} inputs ({knownPixelInputs.length} known inputs and {generatedPixelCount} pseudo-random ones); a Python variant that swaps x and y and one that ignores the scale each differ from the vectors"⟩,
+  ⟨"pixel_cpu_matches_reference", .tested, "vectors_cpu.rs against `generate vectors-pixel` and a native implementation in vectors_cpu.rs written from the model",
+    s!"the compiled Rust tile_pattern_masked_pixel equals the vectors on the {pixelVectorInputs.length} vector inputs, and equals the native implementation on the 16777216 inputs of a pseudo-random set"⟩,
+  ⟨"pixel_host_loop_matches_word", .tested, "vectors_cpu.rs: a host loop over the rows and pixels of an image that calls the compiled tile_pattern_masked_pixel on the first min(channels, 4) bytes of each pixel, against the compiled tile_pattern_masked_word called on every word of the same image",
+    "the two give the same image, byte for byte, on 4000 pseudo-random images: 3 and 4 channels with any mask (half of the images), 1, 2, 5 and 6 channels (5 and 6 with mask < 16), width 1 to 100, height 1 to 40, scale 0, 1, 2, 3, 4, 5, 7, 8, 16 or 1000; a host that passes (y, x) in place of (x, y) differs on some of them. Says nothing about other hosts"⟩,
+  ⟨"pixel_gpu_values", .unknown, "none",
+    "the values the WGSL function tile_pattern_masked_pixel computes on a GPU or a CPU Vulkan driver are not tested"⟩
 ]
 
 /-- The static cost of the emitted functions (`Evidentc.Cost`), as the manifest member `cost` at
 `depth`. -/
 def costMember (depth : Nat) : String :=
-  Cost.manifestMember depth [Cost.ofRustU32 tileRust, Cost.ofRustU32 maskedRust]
-    [Cost.ofWgslU32 tileWgsl, Cost.ofWgslU32 maskedWgsl]
+  Cost.manifestMember depth [Cost.ofRustU32 tileRust, Cost.ofRustU32 maskedRust,
+    Cost.ofRustU32 pixelRust] [Cost.ofWgslU32 tileWgsl, Cost.ofWgslU32 maskedWgsl,
+    Cost.ofWgslU32 pixelWgsl]
 
 /-- The target and the layer of the claims of this manifest that `Report.place` does not
 place. -/
 def places : String → Option (Report.Target × Report.Layer)
-  | "masked_reference_matches_python" => some (.shared, .model)
+  | "masked_reference_matches_python" | "pixel_reference_matches_python"
+  | "pixel_bridge_to_masked_word" => some (.shared, .model)
   | "program_checked" | "bounds_sound" | "program_matches_reference_known"
   | "program_matches_vectors" | "masked_program_checked" | "masked_program_matches_model"
-  | "masked_known" | "masked_controls_refuted" | "masked_unselected_unchanged" =>
-    some (.shared, .lowering)
-  | "masked_rust_ast_denotes_model" | "masked_all_ones_rust" => some (.rust, .lowering)
-  | "masked_wgsl_ast_denotes_model" | "masked_all_ones_wesl" => some (.wesl, .lowering)
-  | "masked_rust_output_parses" => some (.rust, .printing)
-  | "masked_wesl_output_validates" => some (.wesl, .printing)
-  | "masked_cpu_matches_reference" | "cpu_gpu_agreement_rust" => some (.rust, .execution)
-  | "little_endian_buffer" | "masked_gpu_values" | "cpu_gpu_agreement_wesl" =>
-    some (.wesl, .execution)
+  | "masked_known" | "masked_controls_refuted" | "masked_unselected_unchanged"
+  | "pixel_program_checked" | "pixel_program_matches_model" | "pixel_unselected_unchanged"
+  | "pixel_known" | "pixel_controls_refuted" => some (.shared, .lowering)
+  | "masked_rust_ast_denotes_model" | "masked_all_ones_rust" | "pixel_rust_ast_denotes_model" =>
+    some (.rust, .lowering)
+  | "masked_wgsl_ast_denotes_model" | "masked_all_ones_wesl" | "pixel_wgsl_ast_denotes_model" =>
+    some (.wesl, .lowering)
+  | "masked_rust_output_parses" | "pixel_rust_output_parses" => some (.rust, .printing)
+  | "masked_wesl_output_validates" | "pixel_wesl_output_validates" => some (.wesl, .printing)
+  | "masked_cpu_matches_reference" | "cpu_gpu_agreement_rust" | "pixel_cpu_matches_reference"
+  | "pixel_host_loop_matches_word" | "pixel_host_iteration_rust" => some (.rust, .execution)
+  | "little_endian_buffer" | "masked_gpu_values" | "cpu_gpu_agreement_wesl" | "pixel_gpu_values"
+  | "pixel_host_iteration_wesl" => some (.wesl, .execution)
   | _ => none
 
 #guard Report.allPlaced places claims
 
 def manifest : Except String String := do
   return Json.objectLines 0 [
-    ("model", Json.str "an 8x8 bit pattern, scaled and tiled over the pixels of an image of bytes packed in u32 words (little-endian), raising each byte where the pattern bit is set and lowering it elsewhere, saturating at 0 and 255; and the same restricted to the bytes of the channels that a 32-bit mask selects (tile_pattern_masked_word)"),
+    ("model", Json.str "an 8x8 bit pattern, scaled and tiled over the pixels of an image of bytes packed in u32 words (little-endian), raising each byte where the pattern bit is set and lowering it elsewhere, saturating at 0 and 255; and the same restricted to the bytes of the channels that a 32-bit mask selects (tile_pattern_masked_word), and to the selected bytes of one pixel given by its column and row (tile_pattern_masked_pixel)"),
     ("cost", costMember 1),
     ("claims", (← Report.placedClaimsJson 1 places claims))]
 
+/-- The Rust file of `tile_pattern_word`; `stale` as in `rustProgramClaim`. -/
+def rustFile (stale : Bool) : String :=
+  Template.fill rustTemplate [("program_claim", rustProgramClaim stale), ("fn", tileRust.print)]
+
+/-- The WESL file of `tile_pattern_word`; `stale` as in `weslProgramClaim`. -/
+def weslFile (stale : Bool) : String :=
+  Template.fill weslTemplate [("program_claim", weslProgramClaim stale), ("fn", tileWgsl.print)]
+
 def main (args : List String) : IO UInt32 := do
   match args with
-  | ["rust"] => IO.print (Template.fill rustTemplate [("fn", tileRust.print)]); pure 0
-  | ["wesl"] => IO.print (Template.fill weslTemplate [("fn", tileWgsl.print)]); pure 0
+  | ["rust"] => IO.print (rustFile true); pure 0
+  | ["wesl"] => IO.print (weslFile true); pure 0
+  | ["rust-crate"] => IO.print (rustFile false); pure 0
+  | ["wesl-crate"] => IO.print (weslFile false); pure 0
   | ["vectors"] =>
     for args in vectorInputs do
       match args, program.eval (args.map (BitVec.ofNat 32)) with
@@ -326,8 +489,22 @@ def main (args : List String) : IO UInt32 := do
         IO.eprintln s!"the masked program has no value on {args}"
         return 1
     pure 0
+  | ["rust-pixel"] => IO.print (Template.fill pixelRustTemplate [("fn", pixelRust.print)]); pure 0
+  | ["wesl-pixel"] => IO.print (Template.fill pixelWeslTemplate [("fn", pixelWgsl.print)]); pure 0
+  | ["vectors-pixel"] =>
+    for args in pixelVectorInputs do
+      match args, programPixel.eval (args.map (BitVec.ofNat 32)) with
+      | [g0, g1, x, y, m, s, a, pixel], some r =>
+        if r.toNat != referencePixel g0 g1 x y m s a pixel then
+          IO.eprintln s!"the pixel program differs from the pixel reference on {args}"
+          return 1
+        IO.println (" ".intercalate ((args ++ [r.toNat]).map toString))
+      | _, _ =>
+        IO.eprintln s!"the pixel program has no value on {args}"
+        return 1
+    pure 0
   | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0
   | _ =>
-    IO.eprintln "usage: generate (rust | wesl | vectors | rust-masked | wesl-masked | vectors-masked | manifest | cost)"
+    IO.eprintln "usage: generate (rust | wesl | rust-crate | wesl-crate | vectors | rust-masked | wesl-masked | vectors-masked | rust-pixel | wesl-pixel | vectors-pixel | manifest | cost)"
     pure 2

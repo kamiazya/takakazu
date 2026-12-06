@@ -1,0 +1,68 @@
+# The declarations that count.py counts, by group (scripts of the pre-registration, H6). A
+# line is GROUP<TAB>FILE<TAB>DECLARATION, the file relative to this directory; a declaration
+# is a def, theorem, abbrev or model_frontend command of that name in that file. Its lines are
+# the line that declares it and the indented lines that follow, without the doc comment.
+#
+# before.<model>: what each model's own experiment writes to reach Rust and WGSL: the IR
+# programs as constructors, their checks, the proofs that they return the reference, the
+# lowered ASTs and the lowering theorems. The reference definitions and the lemma
+# Xoshiro128Output.rotateLeft_eq_rotl, which before and after both use, are not counted.
+# after.<model>: the definitions that model-frontend-models reads with the frontend, its
+# theorems that the requests cite, and the requests, instance theorems and suites here.
+# target.<target>: what a target adds to a request: its Target value.
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Model.lean	plusPlusProgram
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Model.lean	starStarProgram
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Model.lean	plusPlusProgram_checked
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Model.lean	starStarProgram_checked
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Model.lean	plusPlusProgram_eval
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Model.lean	starStarProgram_eval
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	plusPlusRust
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	plusPlusWgsl
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	starStarRust
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	starStarWgsl
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	plusPlusProgram_toRust?
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	plusPlusProgram_toWgsl?
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	starStarProgram_toRust?
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	starStarProgram_toWgsl?
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	plusPlusRust_eval
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	plusPlusWgsl_eval
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	starStarRust_eval
+before.xoshiro128	../xoshiro128-output/Xoshiro128Output/Kernel.lean	starStarWgsl_eval
+after.xoshiro128	../model-frontend-models/ModelFrontendModels.lean	plusPlus
+after.xoshiro128	../model-frontend-models/ModelFrontendModels.lean	plusPlusModel
+after.xoshiro128	../model-frontend-models/ModelFrontendModels.lean	starStar
+after.xoshiro128	../model-frontend-models/ModelFrontendModels.lean	starStarModel
+after.xoshiro128	../model-frontend-models/ModelFrontendModels.lean	plusPlus_toChecked
+after.xoshiro128	../model-frontend-models/ModelFrontendModels.lean	starStar_toChecked
+after.xoshiro128	../model-frontend-models/ModelFrontendModels.lean	plusPlus_eq_reference
+after.xoshiro128	../model-frontend-models/ModelFrontendModels.lean	starStar_eq_reference
+after.xoshiro128	EndToEndRequest/Models.lean	plusPlusRust
+after.xoshiro128	EndToEndRequest/Models.lean	starStarRust
+after.xoshiro128	EndToEndRequest/Models.lean	plusPlusWgsl
+after.xoshiro128	EndToEndRequest/Models.lean	starStarWgsl
+after.xoshiro128	EndToEndRequest/Models.lean	plusPlusRust_e2e
+after.xoshiro128	EndToEndRequest/Models.lean	starStarRust_e2e
+after.xoshiro128	EndToEndRequest/Models.lean	plusPlusWgsl_e2e
+after.xoshiro128	EndToEndRequest/Models.lean	starStarWgsl_e2e
+after.xoshiro128	Main.lean	xoshiroRustSuite
+after.xoshiro128	Main.lean	xoshiroWgslSuite
+before.swar	../swar-byte-eq/SwarByteEq/Model.lean	program
+before.swar	../swar-byte-eq/SwarByteEq/Model.lean	program_checked
+before.swar	../swar-byte-eq/SwarByteEq/Model.lean	program_eval
+before.swar	../swar-byte-eq/SwarByteEq/Kernel.lean	byteEqRust
+before.swar	../swar-byte-eq/SwarByteEq/Kernel.lean	byteEqWgsl
+before.swar	../swar-byte-eq/SwarByteEq/Kernel.lean	program_toRust?
+before.swar	../swar-byte-eq/SwarByteEq/Kernel.lean	program_toWgsl?
+before.swar	../swar-byte-eq/SwarByteEq/Kernel.lean	byteEqRust_eval
+before.swar	../swar-byte-eq/SwarByteEq/Kernel.lean	byteEqWgsl_eval
+after.swar	../model-frontend-models/ModelFrontendModels.lean	byteEq
+after.swar	../model-frontend-models/ModelFrontendModels.lean	byteEqModel
+after.swar	../model-frontend-models/ModelFrontendModels.lean	byteEq_toChecked
+after.swar	EndToEndRequest/Models.lean	byteEqRust
+after.swar	EndToEndRequest/Models.lean	byteEqWgsl
+after.swar	EndToEndRequest/Models.lean	byteEqRust_e2e
+after.swar	EndToEndRequest/Models.lean	byteEqWgsl_e2e
+after.swar	Main.lean	swarRustSuite
+after.swar	Main.lean	swarWgslSuite
+target.rust	EndToEndRequest/Targets.lean	rustTarget
+target.wgsl	EndToEndRequest/Targets.lean	wgslTarget
