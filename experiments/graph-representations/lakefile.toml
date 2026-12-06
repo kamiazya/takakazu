@@ -1,0 +1,29 @@
+# graph-representations: four storages of a finite directed weighted graph (edge list, adjacency
+# lists, dense matrix, CSR) with validity predicates, validators, conversions, round trips,
+# duplicate policies and static costs; a CSR validator lowered through the checked IR; the
+# generator of the vectors and the manifest. Lean core, evidentc, certifying-bfs and
+# graph-generators only (no mathlib).
+name = "graph-representations"
+defaultTargets = ["GraphRepresentations", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# Graph and Path (walks over an edge list), for the reachability corollary.
+[[require]]
+name = "certifying-bfs"
+path = "../certifying-bfs"
+
+# Generators of edge lists from choice sequences and malformed edge lists, for the vectors.
+[[require]]
+name = "graph-generators"
+path = "../graph-generators"
+
+[[lean_lib]]
+name = "GraphRepresentations"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

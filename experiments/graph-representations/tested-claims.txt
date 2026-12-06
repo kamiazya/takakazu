@@ -1,0 +1,24 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that measure.sh observed (records/timing.json, run by
+# hand). check.sh fails unless each rendered text below occurs in the claim. Format:
+# scripts/tested-claims.py.
+record timing records/timing.json
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+reference_matches_python	on the {py.vectors} valid edge lists
+reference_matches_python	{py.nodup} have no repeated pair
+reference_matches_python	for {py.identity} CSR → dense → CSR is the identity
+reference_matches_python	the {py.malformed} malformed storages
+reference_matches_python	the {py.ir} IR vectors agree ({py.mismatched} mismatched vectors)
+cpu_matches_lean	on the {rust.vectors} valid edge lists, the hand-written Rust
+cpu_matches_lean	they reject the {rust.malformed} malformed storages
+cpu_matches_lean	on the {rust.irv} validator arrays
+cpu_matches_lean	on the {rust.irb} builder edge lists ({rust.irb_bad} mismatched)
+builder_matches_csr	on {lean.irb_agree} of the {lean.irb} valid unweighted edge lists
+access_counts_match	on the {rust.vectors} valid edge lists, the reads and writes
+access_counts_match	({rust.mismatched} mismatched vectors)
+ir_cost_closed_form	on the {cost.shapes} shapes
+control_validator_mutants	accepts {rust.skip_mono} of the
+control_validator_mutants	last-offset test accepts {rust.skip_last}:
+timing	recorded in records/timing.json (run of {timing.date}): bench.rs and graph_repr.rs compiled with rustc {timing.rustc} -O on {timing.host}, {timing.cpu}
+timing	median of {timing.repetitions} repetitions in microseconds, CSR against dense: density 1/1024 {timing.csr1024} against {timing.dense1024}, 1/64 {timing.csr64} against {timing.dense64}, 1/16 {timing.csr16} against {timing.dense16}, 1/2 {timing.csr2} against {timing.dense2}
