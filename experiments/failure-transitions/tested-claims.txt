@@ -1,0 +1,18 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings on `generate rust-heat` and `generate rust-pixel`
+cpu_host_matches_model	compiled with rustc {rustc} on {host}
+cpu_host_matches_model	on {diff.sequences} pseudo-random sequences of 64 operations ({diff.operations} operations,
+cpu_host_matches_model	on every operation ({diff.mismatched} mismatched)
+cpu_host_matches_model	({diff.direct} direct mismatches)
+cpu_host_matches_model	The trace covers all {diff.kinds} kinds:
+cpu_host_negative_controls	compiled with rustc {rustc} on {host}
+cpu_host_negative_controls	commit-on-failure {mutant.commit-on-failure.seqs} (result {mutant.commit-on-failure.result}, value {mutant.commit-on-failure.value}, hit {mutant.commit-on-failure.hit}, direct {mutant.commit-on-failure.direct})
+cpu_host_negative_controls	publish-on-failure {mutant.publish-on-failure.seqs} (result {mutant.publish-on-failure.result}, value {mutant.publish-on-failure.value}, hit {mutant.publish-on-failure.hit}, direct {mutant.publish-on-failure.direct})
+cpu_host_negative_controls	retry-double-apply {mutant.retry-double-apply.seqs} (result {mutant.retry-double-apply.result}, value {mutant.retry-double-apply.value}, hit {mutant.retry-double-apply.hit}, direct {mutant.retry-double-apply.direct})
+cpu_host_negative_controls	stale-served {mutant.stale-served.seqs} (result {mutant.stale-served.result}, value {mutant.stale-served.value}, hit {mutant.stale-served.hit}, direct {mutant.stale-served.direct})
+cpu_host_negative_controls	loss-recoverable {mutant.loss-recoverable.seqs} (result {mutant.loss-recoverable.result}, value {mutant.loss-recoverable.value}, hit {mutant.loss-recoverable.hit}, direct {mutant.loss-recoverable.direct})
+cpu_host_negative_controls	prefix-overcommit {mutant.prefix-overcommit.seqs} (result {mutant.prefix-overcommit.result}, value {mutant.prefix-overcommit.value}, hit {mutant.prefix-overcommit.hit}, direct {mutant.prefix-overcommit.direct})
+cpu_host_negative_controls	recovery-keeps-faulted-state {mutant.recovery-keeps-faulted-state.seqs} (result {mutant.recovery-keeps-faulted-state.result}, value {mutant.recovery-keeps-faulted-state.value}, hit {mutant.recovery-keeps-faulted-state.hit}, direct {mutant.recovery-keeps-faulted-state.direct})
+cpu_host_negative_controls	fallback-in-place {mutant.fallback-in-place.seqs} (result {mutant.fallback-in-place.result}, value {mutant.fallback-in-place.value}, hit {mutant.fallback-in-place.hit}, direct {mutant.fallback-in-place.direct})

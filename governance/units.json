@@ -1003,6 +1003,17 @@
     "retain"
    ],
    "scope": "a cache of derived values (the per-pixel tile pattern of experiments/tile-pattern, per profile exact or preview) attached to a stateful component of the shape of experiments/stateful-lifecycle, with validity over the dependencies of a value, their stamps from one counter of the component, the profile and the instance: observational transparency, safe eviction separate from semantic state, stale entries never served and publication only from completed computations, proven for every sequence of operations, and a differential test of a Rust host on the CPU with ten variants; no GPU buffer, Lean v4.19.0"
+  },
+  {
+   "unit": "failure-transitions/package",
+   "experiment": "failure-transitions",
+   "manifests": [
+    "out/default/manifest.json"
+   ],
+   "destinations": [
+    "retain"
+   ],
+   "scope": "failure-dependent transitions of a stateful component composed, as Lake path dependencies, of the heat part of experiments/stateful-lifecycle and the pattern part of experiments/derived-reuse: heat jobs of k steps with a declared failure of the step (an Evidentc.Outcomes.Decl of kind realization), injected retries within and beyond a bound, resource failures, device faults and a device loss, a declared partial commit, and a stale-cache policy; no advance or publication outside the declared transitions, retry as one attempt, recovery after reset and reinit, and lost instances failing until reinitialized, proven for every sequence of operations, and a differential test of a Rust host on the CPU that realizes each injection, with eight variants; no refinement against the single pending step of stateful-lifecycle, no cache of values derived from the heat part, no GPU, Lean v4.19.0"
   }
  ]
 }

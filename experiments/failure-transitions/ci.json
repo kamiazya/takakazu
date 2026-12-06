@@ -1,0 +1,4 @@
+{
+  "lake-dependencies": ["stateful-lifecycle", "derived-reuse", "heat-grid", "tile-pattern"],
+  "tools": ["naga-cli", "rust-toolchain"]
+}
