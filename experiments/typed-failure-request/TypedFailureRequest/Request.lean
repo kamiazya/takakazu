@@ -262,16 +262,6 @@ theorem compile_ok_inv {r : Request} {art : Artifact r.target} (h : compile r = 
       · cases h
   · cases h
 
-/-- A failure that a checked evaluation reports comes from a model with a division. -/
-theorem hasDiv_of_error {m : Model} {x : List W} {p : W} (h : m.run x = .error p) :
-    m.body.hasDiv = true := by
-  cases hb : m.body.hasDiv
-  · have := body_run_noDiv m.body x hb
-    simp only [Model.run] at h
-    rw [h] at this
-    cases this
-  · rfl
-
 /-- **Soundness.** What `compile` returns reads back, on every list of arguments of the length of
 the parameters, an outcome that the declaration derived from the model admits, whose failure is
 allowed; the declared failures are exactly the allowed ones; and the required contract accepts

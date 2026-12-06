@@ -67,7 +67,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 16 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 39 <<<"$axioms"
 
 current=""
 echo "All typed-failure-request checks passed."

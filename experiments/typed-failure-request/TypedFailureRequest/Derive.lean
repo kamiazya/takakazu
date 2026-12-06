@@ -203,6 +203,37 @@ theorem admits_run (m : Model) (x : List W) :
       · rfl
     simp [readback, Res.status, Res.word, Decl.Admits, Model.decl, Decl.expected, hd, firstCase, h]
 
+/-- A failure that a checked evaluation reports comes from a model with a division. -/
+theorem hasDiv_of_error {m : Model} {x : List W} {p : W} (h : m.run x = .error p) :
+    m.body.hasDiv = true := by
+  cases hb : m.body.hasDiv
+  · have := body_run_noDiv m.body x hb
+    simp only [Model.run] at h
+    rw [h] at this
+    cases this
+  · rfl
+
+/-- The declaration admits one outcome at each input: that of the checked evaluation. -/
+theorem admits_eq {m : Model} {x : List W} {o : Outcome W W} (h : m.decl.Admits x o) :
+    o = readback (m.run x).status (m.run x).word := by
+  cases hr : m.run x with
+  | ok v =>
+    have hv : v = m.denote x := body_run_ok m.body x hr
+    cases o with
+    | ok w =>
+      simp only [Decl.Admits, Model.decl, beq_iff_eq] at h
+      simp [readback, Res.status, Res.word, h.2, hv]
+    | err n e =>
+      simp only [Decl.Admits, Model.decl, Decl.expected] at h
+      split at h <;> simp [firstCase, hr, Res.status] at h
+  | error p =>
+    have hd := hasDiv_of_error hr
+    cases o with
+    | ok w => simp [Decl.Admits, Model.decl, Decl.expected, hd, firstCase, hr, Res.status] at h
+    | err n e =>
+      simp [Decl.Admits, Model.decl, Decl.expected, hd, firstCase, hr, Res.status, Res.word] at h
+      simp [readback, Res.status, Res.word, h.1, h.2]
+
 /-! ## The two programs -/
 
 /-- `1` where `x` is `0`, `0` elsewhere: `((x - 1) & ~x) >> 31`. -/
