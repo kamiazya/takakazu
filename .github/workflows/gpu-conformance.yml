@@ -41,7 +41,7 @@ jobs:
   lavapipe:
     name: GPU conformance on lavapipe
     # Pinned so that the Mesa version only changes with the image.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # The posterize run compares all 2^32 f32 inputs on the CPU driver.
     timeout-minutes: 60
     steps:

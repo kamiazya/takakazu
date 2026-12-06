@@ -56,7 +56,7 @@ env:
   # link against the image's C library and do not run on an older one; the lake build caches
   # include it as a precaution. The elan cache does not: elan and Lean are prebuilt upstream, and
   # acceptance.yml restores that cache under the same key.
-  RUNNER_IMAGE: ubuntu-24.04
+  RUNNER_IMAGE: ubuntu-26.04
   # The tools that ci.json can select. Bump a version here to change it for every experiment.
   # WGSL validator used by check.sh.
   NAGA_CLI_VERSION: 30.0.2
@@ -67,7 +67,7 @@ env:
 jobs:
   discover:
     name: discover experiments
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
@@ -119,7 +119,7 @@ jobs:
     if: needs.discover.outputs.count != '0'
     # Pinned so that the C library and toolchain that claims name only change with the image;
     # keep equal to env.RUNNER_IMAGE.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: ${{ matrix.timeout-minutes }}
     strategy:
       fail-fast: false
@@ -355,7 +355,7 @@ jobs:
     name: placement report
     needs: [discover, check]
     if: always() && needs.check.result != 'skipped'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -451,7 +451,7 @@ jobs:
     name: experiments
     needs: [discover, check]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Require every experiment job to succeed
