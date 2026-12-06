@@ -28,10 +28,12 @@
 # compile mathlib's C code; the error bound (Binary32Real.exp_f32_error in
 # experiments/binary32-real) is checked by `lake build` with the mathlib cache.
 #
-# The error bound of the natural logarithm, ExpF32.LogBound.log_f32_error (mathlib), is checked
-# here too, by `lake build` and the axioms step. Its program, F32Transcendentals.Log.program,
-# is in experiments/f32-transcendentals (Lean core and evidentc only), which this package
-# requires and whose check.sh generates and tests the code of the logarithm.
+# The error bounds of the natural logarithm, ExpF32.LogBound.log_f32_error, and of sin and cos,
+# ExpF32.SinCosBound.sin_f32_error and cos_f32_error (mathlib), are checked here too, by
+# `lake build` and the axioms step. Their programs, F32Transcendentals.Log.program and
+# F32Transcendentals.SinCos.sinProgram, cosProgram, are in experiments/f32-transcendentals
+# (Lean core and evidentc only), which this package requires and whose check.sh generates and
+# tests their code.
 #
 # Usage: bash experiments/exp-f32/check.sh
 set -euo pipefail
@@ -95,14 +97,14 @@ for attempt in 1 2 3; do
   sleep $((attempt * 20))
 done
 
-step "lake build (checks the proofs, the error bounds of exp and log included)"
+step "lake build (checks the proofs, the error bounds of exp, log, sin and cos included)"
 lake build
 
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 18 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 29 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, convert-vectors, manifest)"
 lake exe generate rust > out/exp_f32.rs

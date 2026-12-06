@@ -1,0 +1,14 @@
+# The tested claims of `lake exe generate sincos-manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+sincos_rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate sincos-rust`
+sincos_wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate sincos-wesl`
+sincos_reference_matches_python	equal the Python implementation on {check_sincos.py.count} inputs
+sincos_reference_within_bound	on the {check_sincos.py.domain} inputs of `generate sincos-vectors` with |x| ≤ π
+sincos_cpu_matches_reference	have the bits of the IR programs on the {sincos_cpu.rs.count} vector inputs
+sincos_cpu_matches_reference	{sincos_cpu.rs.agree.sin vectors.nan} results of sin_f32 and {sincos_cpu.rs.agree.cos vectors.nan} of cos_f32 were NaN on both sides, {sincos_cpu.rs.agree.total.nan_differ} of them with different bits
+sincos_cpu_within_bound	on every one of the {sincos_cpu.rs.bound.sin.values} f32 values x with |x| ≤ π ({sincos_cpu.rs.bound.sin.outside} outside for sin, {sincos_cpu.rs.bound.cos.outside} for cos)
+sincos_cpu_within_bound	the largest observed relative errors were {sincos_cpu.rs.bound.sin.max_u}·u ({sincos_cpu.rs.bound.sin.max_ulp} ULP of the reference) for sin and {sincos_cpu.rs.bound.cos.max_u}·u ({sincos_cpu.rs.bound.cos.max_ulp} ULP) for cos
+sincos_negative_controls	with the quadrants 1 and 3 exchanged, {mutant.quadrant.sin.outside} of the inputs of the domain are outside the bound of sin and {mutant.quadrant.cos.outside} outside that of cos
+sincos_negative_controls	with the last coefficient of the sin polynomial dropped, {mutant.no-sin9.sin.outside} and {mutant.no-sin9.cos.outside}
+sincos_negative_controls	the results have the bits of sin_f32 and cos_f32 on every one of the {mutant.no-lo.same sin.compared} inputs of the domain ({mutant.no-lo.total.mismatched} mismatched)
