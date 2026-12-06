@@ -75,6 +75,10 @@ storage-lowering = []
 # Builds the binary scalar_params (src/bin/scalar_params.rs), which compiles in the Rust function
 # that experiments/scalar-params generates into its out/ directory; run-scalar-params.sh runs it.
 scalar-params = []
+# Builds the binary lifecycle (src/bin/lifecycle.rs), the GPU host of the lifecycle contract of
+# experiments/stateful-lifecycle, which compiles in the Rust functions that experiments/heat-grid
+# generates into out/lifecycle/ of this directory; run-lifecycle.sh generates them and runs it.
+lifecycle = []
 
 [[bin]]
 name = "rayleigh"
@@ -151,3 +155,7 @@ required-features = ["storage-lowering"]
 [[bin]]
 name = "scalar_params"
 required-features = ["scalar-params"]
+
+[[bin]]
+name = "lifecycle"
+required-features = ["lifecycle"]
