@@ -1,0 +1,32 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that measure-bfs-coverage.sh observed (its committed
+# record). check.sh fails unless each rendered text below occurs in the claim. Format:
+# scripts/tested-claims.py.
+record bfs records/certifying-bfs.json
+lean_vectors	the vectors hold {lean.valid} well-formed graphs of their families
+lean_vectors	{lean.class-directed} from the 57 families of one class each
+lean_vectors	{lean.nothing} of the 1140 seeds found no graph
+lean_vectors	{lean.unsatisfied} graphs outside their family by satisfiesB
+lean_vectors	{lean.malformed} malformed graphs
+lean_vectors	{lean.malformed-accepted} accepted by wellFormedB
+python_oracle	on the {python.lines} vector lines, {python.mismatches} mismatches
+class_witnesses	({lean.classes-witnessed} of the 57 feasible classes witnessed)
+class_witnesses	Python finds the {lean.valid} valid graphs in {python.classes} distinct classes
+negative_controls	gives {lean.mutant.connected-drop-last-tree-edge.rejected} of {lean.mutant.connected-drop-last-tree-edge.total} graphs outside its family
+negative_controls	gives {lean.mutant.dag-drawn-order.rejected} of {lean.mutant.dag-drawn-order.total} (Python agrees
+negative_controls	reports {lean.distinct-classes-without-repeated} distinct classes on the valid graphs, where the full counter reports {lean.distinct-classes}
+negative_controls	report {teeth.mismatches} mismatch
+enumeration_counts	lists {enum.all} graphs in all, {enum.connected} weakly connected, {enum.disconnected} not weakly connected, {enum.acyclic} acyclic, {enum.cyclic} cyclic, {enum.self-loop} with a self-loop, {enum.repeated} with a repeated edge, {enum.isolated} with an isolated source, {enum.tree-like} weakly connected and acyclic
+shrink_runs	{lean.shrunk} of the 200 graphs of the connected generator
+shrink_runs	{shrink.to2} end at 2 vertices and {shrink.to3} at 3 vertices
+edge_removal_disconnects	of the {lean.removals} single-edge removals
+edge_removal_disconnects	{lean.disconnecting} leave a graph that is not weakly connected
+bfs_coverage	(run of {bfs.date})
+bfs_coverage	at commit {bfs.commit} of the branch certifying-bfs
+bfs_coverage	of the {bfs.base.graphs} test graphs of that generator ({bfs.base.malformed} malformed
+bfs_coverage	cover {bfs.base.classes-covered} of the 57 feasible classes
+bfs_coverage	isolated source): {bfs.base.uncovered}.
+bfs_coverage	The {bfs.all.graphs} graphs of all its cases
+bfs_coverage	cover {bfs.all.classes-covered}; uncovered: {bfs.all.uncovered}.
+bfs_coverage_prediction	(run of {bfs.date})
+bfs_coverage_prediction	; {bfs.base.classes-covered} are

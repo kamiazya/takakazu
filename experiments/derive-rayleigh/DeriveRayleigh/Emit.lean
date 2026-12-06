@@ -65,7 +65,8 @@ otherwise (truncation toward zero), `<` is the order of `ℝ`, and nothing is ro
 conversion to `u32` and a bit cast are given no value. Not a model of `f32`; used to connect the ASTs to the real reading. -/
 noncomputable def exactOps : Binary32Ops ℝ :=
   ⟨fun m e => (m : ℝ) / 10 ^ e, (· * ·), (· / ·), (· + ·), (· - ·), fun n => (n.toNat : ℝ),
-    Real.sqrt, fun x => if 0 ≤ x then (⌊x⌋ : ℝ) else (⌈x⌉ : ℝ), fun _ => none, fun _ => none,
+    Real.sqrt, fun x => if 0 ≤ x then (⌊x⌋ : ℝ) else (⌈x⌉ : ℝ), fun x => (⌊x⌋ : ℝ), fun _ => none,
+    fun _ => none,
     fun x y => decide (x < y)⟩
 
 /-- With exact arithmetic, the f32 reading is the real reading. -/

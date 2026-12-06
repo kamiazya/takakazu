@@ -1,0 +1,16 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that bench.sh recorded (its committed record). check.sh
+# fails unless each rendered text below occurs in the claim. Format: scripts/tested-claims.py.
+record timing records/timing.json
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust native` and `generate rust pairs`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+wesl_output_validates	the emitted WESL parses and validates as a WGSL module
+lean_asts_agree	the native Rust AST, the pair Rust AST and the WGSL AST of each kernel return the reference: mix on {check-asts.mix} states, the two outputs on {check-asts.seed} states
+cpu_matches_reference	the compiled native and pair Rust functions of each kernel return the bits of the reference on the {vectors_cpu.rs.states} states of each kernel
+native_negative_controls	with the carry of every u64 addition dropped, the native seeding function differs from the reference on {nocarry.seed} of the {vectors_cpu.rs.states} states
+native_negative_controls	the native mix differs on {swap.mix} and the native seeding function on {swap.seed} of the {vectors_cpu.rs.states} states
+native_time	recorded in records/timing.json (run of {timing.date})
+native_time	compiled by {timing.rustc} with -C opt-level=3 on {timing.host}
+native_time	mix {timing.mix.native} ns native and {timing.mix.hand} ns hand-written (ratio {timing.mix.native_ratio}), the two outputs {timing.seed.native} ns and {timing.seed.hand} ns (ratio {timing.seed.native_ratio})
+native_time	the pair functions took {timing.mix.pairs} ns (ratio {timing.mix.pairs_ratio}) and {timing.seed.pairs} ns (ratio {timing.seed.pairs_ratio})
+native_time	{timing.identity} ns per call with the identity

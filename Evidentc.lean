@@ -103,7 +103,7 @@ final public name is chosen). It holds what generators share regardless of their
   (`Ir.ArrayProgram`), with `Ir.ArrayProgram.checked` and, for a state update,
   `Ir.ArrayProgram.inPlaceChecked`; and programs with an `f32` result
   (`Ir.F32Program`: `f32` `+`, `-`, `*`, `/`, decimal literals, the conversion from
-  `u32`, truncation toward zero, a bit cast from a `u32` word converted from an `f32` and
+  `u32`, truncation toward zero, floor (toward negative infinity), a bit cast from a `u32` word converted from an `f32` and
   shifted (`Ir.FWord`), defined only where Rust and WGSL agree, and `f32` declarations, each
   evaluated once), whose semantics is `Binary32.rne`, with `Ir.F32Program.checked`;
 * `Evidentc.Ir.Loop`: a loop of assignments is its body unrolled, with the counter replaced

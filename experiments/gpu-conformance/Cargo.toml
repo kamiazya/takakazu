@@ -70,7 +70,8 @@ conversions = []
 # experiments/posterize-f32 generates into its out/ directory; run-posterize.sh runs it.
 posterize = []
 # Builds the binary storage (src/bin/storage.rs), which compiles in the Rust loop forms that
-# experiments/storage-lowering generates into its out/ directory; run-storage.sh runs it.
+# experiments/storage-lowering generates into its out/ directory, and the binary storage_uniform
+# (src/bin/storage_uniform.rs), which runs its kernels with a uniform binding; run-storage.sh runs both.
 storage-lowering = []
 # Builds the binary scalar_params (src/bin/scalar_params.rs), which compiles in the Rust function
 # that experiments/scalar-params generates into its out/ directory; run-scalar-params.sh runs it.
@@ -154,6 +155,10 @@ required-features = ["posterize"]
 
 [[bin]]
 name = "storage"
+required-features = ["storage-lowering"]
+
+[[bin]]
+name = "storage_uniform"
 required-features = ["storage-lowering"]
 
 [[bin]]
