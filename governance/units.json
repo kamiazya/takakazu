@@ -992,6 +992,17 @@
     "evidentc-core"
    ],
    "scope": "a second Rust lowering of the pair programs of Evidentc.Ir.U64 (a lowering option, pairs or native), to a u64 subset of Rust with its AST, semantics and printer, accepted only where the pair program built back from the u64 function is the given program, with the theorem that the halves of its values are the words of the pair program on every list of arguments; it takes the pair program before the library's rewrites and refuses the rewritten one, so its output is not covered by the rewrite log; WGSL keeps the pairs; Lean core and evidentc only, Lean v4.19.0"
+  },
+  {
+   "unit": "lsi-witness/package",
+   "experiment": "lsi-witness",
+   "manifests": [
+    "out/manifest.json"
+   ],
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "a reified language of operators on cyclic sequences of residues modulo m and a checker that returns an impulse response with the theorem that the operator is the cyclic convolution with it on every input, or a counterexample proven to break linearity or shift invariance, or unknown; complete on the operators of input, shift, scale and add, with operators outside them proven to be convolutions on which it says unknown; the transform route of experiments/ntt-convolution exact for every recognized operator; no generated code, Lean v4.19.0"
   }
  ]
 }
