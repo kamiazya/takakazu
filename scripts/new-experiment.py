@@ -47,7 +47,7 @@ not be written; 2 for wrong usage. The files are written to `experiments/.NAME.n
 (and the unit beside its place) and renamed at the end, and what was written is removed on
 a failure, so no run leaves `experiments/NAME` with some of its files or a unit without its
 experiment. Only a process that is killed leaves a file or directory with the other name
-behind.
+behind, and, beside a pre-registration (below), some of the files in `experiments/NAME`.
 
 A pre-registration may be committed alone, before any code, as
 `experiments/NAME/PREREGISTRATION.md`. When `experiments/NAME` is a directory (not a symbolic
@@ -356,11 +356,19 @@ def create(root, name, destinations=(), scope=None):
             with units_staged.open("x", encoding="utf-8", newline="") as file:
                 file.write(units_text)
         if prereg:
+            # A link fails where a file exists, where a rename would replace it. The staged
+            # directory is beside the target, on the same file system. A file is recorded
+            # before it is linked, so that an interrupt leaves no file that a failure does
+            # not remove; one that exists is not recorded, so a failure never removes it.
             for file in sorted(staged.iterdir()):
-                if (target / file.name).exists() or (target / file.name).is_symlink():
-                    raise Refused(f"{target / file.name} exists")
-                file.rename(target / file.name)
+                # Linked first and recorded after, so that an interrupt in between can leave
+                # an extra file but never makes the clean-up remove a file that was there.
+                try:
+                    os.link(file, target / file.name, follow_symlinks=False)
+                except FileExistsError:
+                    raise Refused(f"{target / file.name} exists") from None
                 placed.append(target / file.name)
+                file.unlink()
             staged.rmdir()
         else:
             staged.rename(target)
@@ -697,6 +705,30 @@ def run_cases(root, failures, refusals):
         (pre / "README.md").write_text("other\n", encoding="utf-8")
         expect_refused("a directory with another file only", exists, repo, pre_name)
         shutil.rmtree(pre)
+        pre.mkdir()
+        (pre / PREREGISTRATION).mkdir()
+        expect_refused("a pre-registration that is a directory", exists, repo, pre_name)
+        shutil.rmtree(pre)
+        # A symbolic link to a directory that holds only a pre-registration, and one to
+        # nothing: both refused, and nothing is written through the link.
+        linked = repo / "linked"
+        linked.mkdir()
+        (linked / PREREGISTRATION).write_bytes(pre_bytes)
+        pre.symlink_to(linked, target_is_directory=True)
+        expect_refused("a symbolic link to a directory with a pre-registration", exists, repo,
+                       pre_name, ["model-kernel"], "a scope")
+        if ([p.name for p in linked.iterdir()] != [PREREGISTRATION]
+                or (linked / PREREGISTRATION).read_bytes() != pre_bytes):
+            failures.append("a symbolic link to a directory with a pre-registration: written "
+                            f"through: {sorted(p.name for p in linked.iterdir())}")
+        pre.unlink()
+        shutil.rmtree(linked)
+        pre.symlink_to(linked, target_is_directory=True)
+        expect_refused("a symbolic link to nothing", exists, repo, pre_name, ["model-kernel"],
+                       "a scope")
+        if linked.exists() or linked.is_symlink() or not pre.is_symlink():
+            failures.append("a symbolic link to nothing: written through or replaced")
+        pre.unlink()
 
         prereg_dir()
         FILES = files + (("PREREGISTRATION.md", "replaced\n"),)
