@@ -61,7 +61,7 @@ env:
 jobs:
   discover:
     name: discover experiments
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
@@ -111,7 +111,8 @@ jobs:
     # A matrix without entries is an error, so a pull request that selects no experiment
     # skips this job; the `experiments` job accepts that case only.
     if: needs.discover.outputs.count != '0'
-    runs-on: ubuntu-latest
+    # Pinned so that the C library and toolchain that claims name only change with the image.
+    runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.timeout-minutes }}
     strategy:
       fail-fast: false
@@ -320,7 +321,7 @@ jobs:
     name: placement report
     needs: [discover, check]
     if: always() && needs.check.result != 'skipped'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -416,7 +417,7 @@ jobs:
     name: experiments
     needs: [discover, check]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require every experiment job to succeed
