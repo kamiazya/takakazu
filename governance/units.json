@@ -1000,6 +1000,14 @@
     "test-infrastructure"
    ],
    "scope": "generators of bounded families of finite directed graphs driven by choice sequences, proven sound for their family specifications (weak connectivity, acyclicity, self-loops, repeated edges, an isolated source), with support characterized separately from distribution, an exhaustive enumerator for small bounds, structural coverage classes, a shrinker that stays in the family and malformed inputs kept apart, Lean v4.19.0"
+  },
+  {
+   "unit": "radix2-fft/package",
+   "experiment": "radix2-fft",
+   "destinations": [
+    "model-kernel"
+   ],
+   "scope": "the radix-2 decimation-in-time transform over residues modulo m, proven equal to the direct transform of experiments/ntt-convolution for every length 2^s, with the inverse, the convolution and correlation theorems carried over, cropping and the necessity of padding for linear convolution, the number of butterflies, an iterative network with bit reversal tested only, and a generated 8-point Rust and WESL kernel modulo 65521; no floating point, Lean v4.19.0"
   }
  ]
 }
