@@ -945,6 +945,14 @@
     "retain"
    ],
    "scope": "the lifecycle contract of a stateful component over the heat step of experiments/heat-grid (create, submit, complete, commit, discard, query, reset, dispose): an invariant over histories preserved by every sequence of operations, typed failures that leave the state unchanged, and a differential test of a Rust host on the CPU; no GPU host yet, Lean v4.19.0"
+  },
+  {
+   "unit": "assumed-ops/package",
+   "experiment": "assumed-ops",
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "assumed operations of the f32 IR (exp, with per-target stated bounds), their relational semantics and lowerings relative to the assumption, Lean v4.19.0"
   }
  ]
 }

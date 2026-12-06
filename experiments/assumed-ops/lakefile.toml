@@ -1,0 +1,30 @@
+# assumed-ops: a contract for assumed operations of the f32 IR, with exp as the first
+# instance. The core modules (AssumedOps.Contract, .Target, .Lower, .Channel, .Claims) and the
+# generator (Main.lean) depend on Lean core, evident-std and evidentc only; the bound layer
+# (AssumedOps.Bound) adds mathlib through experiments/binary32-real and experiments/exp-f32,
+# for the predicates against Real.exp and the composed error bound of the model.
+name = "assumed-ops"
+defaultTargets = ["AssumedOps", "generate"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# Binary32Real: binary32 read over ℝ, the standard model of rounding, and the error bound of
+# the IR's exp program (Binary32Real.exp_f32_error).
+[[require]]
+name = "binary32_real"
+path = "../binary32-real"
+
+[[lean_lib]]
+name = "AssumedOps"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

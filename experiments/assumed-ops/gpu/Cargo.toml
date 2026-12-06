@@ -1,0 +1,16 @@
+# Runs WGSL's exp, as emitted by `lake exe generate wesl` of this experiment, as a wgpu compute
+# shader on the Vulkan backend, and checks each result against WGSL's stated accuracy (3 + 2|x|
+# ULP of e^x). Not distributed. The versions of wgpu and pollster, and Cargo.lock, are those of
+# experiments/gpu-conformance.
+[package]
+name = "assumed-ops-gpu"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.97.1"
+license = "LicenseRef-AGPL-3.0-only-with-takakazu-output-exception"
+publish = false
+
+[dependencies]
+# The Vulkan backend only, with the WGSL front end.
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
+pollster = "=1.0.3"
