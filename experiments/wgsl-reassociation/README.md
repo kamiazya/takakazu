@@ -29,17 +29,21 @@ this README's:
 - The root module `WgslReassociation.lean` (imports only) serves every hypothesis, so, by the
   larger-count reading, it counts toward each of H1–H5. `Main.lean` counts toward H5. The tool
   that searches for the inputs of the controls counts toward H4.
-- **Narrow reading of "a module counts toward the hypothesis it serves".** H5 (`Main.lean`)
-  uses definitions of H4's module `Controls.lean`: `fnExposedInlined` and the expressions `e1`,
-  `e2`, `e6`, `f8`. Under a broad reading, in which a hypothesis counts every module it uses
-  anything from, H5 would count `Controls.lean` too, 365 lines against its cap of 250, and H2
-  and H3 would likewise pass theirs through the modules they build on. This README uses the
-  narrow reading, because section 11 fixes where a definition goes: "in the module of the first
-  hypothesis (in the order H1–H5) that uses it", and the whole-file reading applies only "if
-  that rule is not followed". These definitions are first used by H4 (C1, C2, C6, C8), so they
-  are in H4's module, the rule is followed, and each module counts toward the hypothesis it
-  serves. This is the reading applied here; which reading the pre-registration intends is for
-  the maintainers to decide.
+- **Which modules a hypothesis counts: the larger count.** Whether "a module counts toward the
+  hypothesis it serves" also counts the modules a hypothesis uses is ambiguous. Section 11
+  settles an ambiguity: "Where the counting is ambiguous, the reading that gives the larger count
+  is used." So a hypothesis counts every module it uses anything from:
+  - H2 (`Exposure.lean` 174) uses `Admits.lean` (215): 394 lines with the root module, against
+    its cap of 300;
+  - H3 (`Comm.lean` 55) uses `Exposure.lean` and `Admits.lean`: 449 lines against 120;
+  - H5 (`Application.lean`, `Main.lean`) uses `Controls.lean` (`fnExposedInlined`, `e1`, `e2`,
+    `e6`, `f8`): 365 lines against 250;
+  - H1 (`Admits.lean`, 220 with the root module) uses no other module of the experiment and
+    stays within its cap of 250.
+
+  **H2, H3 and H5 are therefore recorded `unknown`**, as written and not weakened; what was shown
+  for them is reported in "Shown after the caps were passed", not as claims. The caps are not
+  raised and the counts are not redone.
 
 Running log (each row appended after that hypothesis had been written and compiled, not while it
 was being written; counts by `wc -l`):
@@ -75,10 +79,24 @@ cap. No Lean process exceeded 4 GiB: every one ran under `ulimit -v` of 4 GiB an
 | Hypothesis | Outcome |
 |---|---|
 | H1 the tree is admitted | proven: `admits_of_evalF32`, `fnAdmits_of_evalF32` |
-| H2 unexposed means one value | proven, under the premise `Comm ops`: `admits_iff_evalF32`, `fnAdmits_iff_evalF32`. Only the direction "not exposed ⇒ one value"; the converse is not a theorem (C7). This status holds under the narrow reading of section 11 (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
-| H3 `rne` is commutative | proven on all bit patterns: `rne_comm`; so H2 holds for `rne` without the premise: `rne_admits_iff`, `rne_fnAdmits_iff`. This status holds under the narrow reading of section 11 (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
+| H2 unexposed means one value | **unknown** by the stopping rule (cap of 300 lines passed: 394, counting the modules it uses) |
+| H3 `rne` is commutative | **unknown** by the stopping rule (cap of 120 lines passed: 449, counting the modules it uses) |
 | H4 controls | **unknown** by the stopping rule (cap of 200 lines passed: 256 when found, 260 at this revision). The theorems `c1`–`c8` are proven, kernel-decided (`decide +kernel`, `rfl`) |
-| H5 application | tested: the generator and the oracle agree on 12 of 12 functions, in both readings; the oracle's controls behave as expected. This status holds under the narrow reading of section 11 (see "Stopping rule as applied"); under the broad reading its cap is passed and it is unknown. |
+| H5 application | **unknown** by the stopping rule (cap of 250 lines passed: 365, counting the modules it uses) |
+
+## Shown after the caps were passed (not counted as claims)
+
+These were written and checked after the caps of H2, H3, H4 and H5 had been passed. They are
+reported because they exist and are checked on every run, not as outcomes of the hypotheses.
+
+- **For H2**: `admits_iff_evalF32` and `fnAdmits_iff_evalF32` are proven, under the premise
+  `Comm ops`, in the direction "not exposed ⇒ one value"; the converse is not a theorem (C7).
+- **For H3**: `rne_comm` is proven on all bit patterns, and with it `rne_admits_iff` and
+  `rne_fnAdmits_iff`, the statements of H2 for `rne` without the premise.
+- **For H4**: the theorems `c1`–`c8` are proven, kernel-decided (below).
+- **For H5**: the generator and the oracle agree on 12 of 12 functions, in both readings, and the
+  oracle's controls behave as expected (`records/exposure.json`, compared by `check.sh` on every
+  run; below).
 
 Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext`, `Quot.sound`, and for
 some `Classical.choice`; `c4` and `c8` none; no `Lean.ofReduceBool`.
@@ -93,7 +111,7 @@ Assumption of WGSL; it is parameterized by one `ops`. That every value it gives 
 WGSL is assumed (`wgsl_reassociation_scope`), read from the paraphrase of § 15.7.5 in
 `Evidentc/Target/Wgsl.lean`; the repository holds no verbatim text of § 15.7.5.
 
-## Controls (H4, proven theorems; H4 itself recorded unknown)
+## Controls (H4, recorded unknown; theorems proven after the cap)
 
 The inputs of C1, C2 and C5 were found outside the kernel by `lake exe search` (`Search.lean`,
 on `Evidentc.Binary32`), xorshift32 (13, 17, 5) from the seed `0x2545f491`, inputs in `[1, 2)`,
@@ -111,7 +129,7 @@ at most `2^20` draws, stopping at the first input whose two values differ
 | C7 | `(x * 1.0) * 1.0` is exposed, but on 8 inputs every admitted value is the tree's (`c7`): exposure does not imply two values. Evidence on these inputs only | a normal value, two subnormals, `±∞`, a NaN with a payload, `-0`, the largest finite value |
 | C8 | `let t = a + b; return t + c;` has `fnExposed = false` and `fnExposedInlined = true`; `sqrt((a * b) * c)` is exposed (`c8`) | — |
 
-## Application (H5, tested)
+## Application (H5, recorded unknown; what was observed after the cap)
 
 The functions examined (`WgslReassociation.examined`): the `Wgsl.F32FnDef`s printed by the
 generators of two-sum (3), posterize-f32 (3), f32-transcendentals (4) and
@@ -158,6 +176,11 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
 - **Lines were not counted while writing.** The lines of each hypothesis were not recorded as
   they were written, so the cap of H4 was found exceeded only after it had been passed.
 - **H4 passed its cap** (above); H4 is recorded unknown.
+- **H2, H3 and H5 were first reported under the narrow reading.** The first version of this
+  README counted each hypothesis by its own modules only, and reported H2 and H3 proven and H5
+  tested, with the reading left to the maintainers. Review pointed out that section 11 settles an
+  ambiguous count by the larger reading; with it H2, H3 and H5 pass their caps (394, 449 and
+  365 lines) and are recorded unknown.
 - **Placement proposal.** Section 8 proposed the unit `wgsl-reassociation/package` for
   `evidentc-core`. The package requires, by Lake path, the four experiments examined by H5, and
   a shared core may not depend on another experiment beside its own package. A unit of the
@@ -165,11 +188,12 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
   unit of modules also starts from the Lake requirements of its experiment's package
   (`docs/placement-policy.md`). So the one unit is **proposed for** `test-infrastructure`, as a
   check applied to the output of other experiments. Moving the semantics into a package of its
-  own, which could be proposed for `evidentc-core`, is left to later work. **The proposal does
-  not rest on H4**: for the criterion `test.negative-controls` of `test-infrastructure`, its only
-  basis is the oracle's controls of H5 (tested: the oracle gives the expected verdicts on C1, C2,
-  C4, C6 and C8, and the mutated oracle disagrees on C4). The theorems `c1`–`c8` are not used as
-  evidence, since H4 is recorded unknown.
+  own, which could be proposed for `evidentc-core`, is left to later work. The proposal does not
+  use H4: the theorems `c1`–`c8` are not evidence, since H4 is recorded unknown. For the
+  criterion `test.negative-controls` of `test-infrastructure`, the basis would be the oracle's
+  controls of H5: **assuming H5 (unknown under the pre-registration)**, the oracle gives the
+  expected verdicts on C1, C2, C4, C6 and C8, and the mutated oracle disagrees on C4. Under the
+  pre-registration that basis is unknown too.
 - **Peak resident set size** is measured by `getrusage(RUSAGE_CHILDREN).ru_maxrss`
   (`measure.py`), not GNU time, which the machine did not have.
 - **heat-grid, scalar-params and storage-lowering are not required** by the package: they print
