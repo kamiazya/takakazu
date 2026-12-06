@@ -27,3 +27,16 @@ import F32Transcendentals
 #print axioms F32Transcendentals.Rings.ringsRust_evalF32
 #print axioms F32Transcendentals.Rings.ringsWgsl_evalF32
 #print axioms F32Transcendentals.Rings.ringsWgsl_noConstArith
+#print axioms F32Transcendentals.Bumps.program_checked
+#print axioms F32Transcendentals.Bumps.program_evalWith
+#print axioms F32Transcendentals.Bumps.program_evalWith_of_values
+#print axioms F32Transcendentals.Bumps.program_eval
+#print axioms F32Transcendentals.Bumps.program_toRust?
+#print axioms F32Transcendentals.Bumps.program_toWgsl?
+#print axioms F32Transcendentals.Bumps.bumpsRust_evalF32
+#print axioms F32Transcendentals.Bumps.bumpsWgsl_evalF32
+#print axioms F32Transcendentals.Bumps.bumpsWgsl_noConstArith
+#print axioms Evidentc.Ir.Exp.decls_evalWith
+#print axioms Evidentc.Ir.Exp.twoBumps_checked
+#print axioms Evidentc.Ir.FExpr.evalWith_rename
+#print axioms Evidentc.Ir.execFDecls_rename

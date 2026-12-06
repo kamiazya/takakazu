@@ -2,7 +2,7 @@
 
 Transcendental functions on `f32`, each written as an `f32` program of the shared IR from the IR's own operations and lowered to Rust and WGSL by the shared checked lowerings, as [docs/transcendentals.md](../../docs/transcendentals.md) decides for functions that are not lowered to a platform function. This package depends on Lean core and the shared evidentc library only. A proof that needs mathlib, such as an error bound against `Real.log`, is not here: it is in an experiment that requires this package ([`experiments/exp-f32`](../exp-f32/) for `log`, `sin` and `cos`).
 
-Each function has its own modules: the program (`F32Transcendentals/<Function>.lean`) and its Rust and WGSL ASTs (`F32Transcendentals/<Function>Kernel.lean`), its commands of the generator, its checks in `check.sh` and its tested-claims rules. The functions so far are the natural logarithm and `sin` and `cos`; a shading kernel built from two of them, `sin(ln x)`, has modules, commands, checks and rules of the same kind.
+Each function has its own modules: the program (`F32Transcendentals/<Function>.lean`) and its Rust and WGSL ASTs (`F32Transcendentals/<Function>Kernel.lean`), its commands of the generator, its checks in `check.sh` and its tested-claims rules. The functions so far are the natural logarithm and `sin` and `cos`; a shading kernel built from two of them, `sin(ln x)`, has modules, commands, checks and rules of the same kind, and so has a kernel with two copies of the core's exponential, the two Gaussian bumps.
 
 ## The natural logarithm
 
@@ -61,12 +61,24 @@ Against [PREREGISTRATION-rings.md](PREREGISTRATION-rings.md):
 
 Not done: no GPU run of `rings_f32`, and no tolerance between CPU and GPU (`rings_gpu_values` is `unknown`). The kernel calls no function: the two programs are inlined, so its static cost is the sum of theirs and one declaration (`rings-cost.json`).
 
+## Two Gaussian bumps
+
+This module and its checks were written after the core's splicing of the exponential (`Evidentc.Ir.Exp.decls`, `Exp.result`) and the renaming of declarations (`Evidentc.Ir.Rename`) had been written and proven, as a check of their use by a caller, not as a test of a pre-registered hypothesis; there is no pre-registration for it.
+
+`bumps_f32(a, b) = 0.7·exp(-a²) + 0.6·exp(-b²)` is `F32Transcendentals.Bumps.program` (`F32Transcendentals/Bumps.lean`), which is the core's example `Evidentc.Ir.Exp.twoBumps`: the declarations of `Exp.program` spliced twice by `Exp.decls`, under the prefixes `ea_` and `eb_` with the argument expressions `0 - a*a` and `0 - b*b`, and `0.7 * Exp.result "ea_" + 0.6 * Exp.result "eb_"`. Without the renaming, a second copy would declare the same names, which `F32Program.checked` refuses.
+
+- **Checked and value (proven).** `Bumps.program_checked` (by `decide`). `Bumps.program_evalWith`: over every binary32 interface, the program's value is `Bumps.value ops a b`, that is `0.7 * u + 0.6 * w` (each operation of `ops`) where `u` and `w` are `Exp.value ops` of `0 - a*a` and `0 - b*b`, and none when either has none; `Bumps.program_evalWith_of_values` states the sum under the hypotheses that both have values. The proof uses `Exp.decls_evalWith` for each copy, and `FExpr.evalWith_rename` with the identity renaming for the first result read after the second copy's declarations.
+- **Lowerings (proven).** `Bumps.bumpsRust_evalF32` and `Bumps.bumpsWgsl_evalF32`: the Rust and WGSL ASTs from the checked lowerings return `Bumps.value ops a b`; `bumpsWgsl_noConstArith`.
+- **Tested.** rustc (`-Dwarnings`) compiles the emitted Rust and naga validates the emitted WESL; the compiled Rust has the bits of the IR program, under bit equality up to NaN, on the 2508 of the 4012 vector pairs (12 special pairs, 4000 pseudo-random pairs, half of them with both arguments below 9.25 in magnitude) on which the IR program has a value; on the other 1504 the IR program has no value (the conversion or the bit cast of `exp` has none, for example when `a²` is above about 87 or an argument is a NaN), the Rust function returns a number, and they are not compared (x86_64 Linux, Rust 1.97.1, this run). A vector moved by one unit in the last place is rejected, and a manifest with a wrong count by the tested-claims check.
+
+Not done: no error bound of the kernel against `0.7·e^(-a²) + 0.6·e^(-b²)` (`bumps_bounded_error`, unknown; the bound of each exponential, `Binary32Real.exp_f32_error`, is not composed here), no comparison with a reference other than the Lean vectors, no GPU run (`bumps_gpu_values`, unknown).
+
 ## Files
 
 - `F32Transcendentals/Log.lean`: the program and its value (Lean core and evidentc only), with `#guard` tests of the values outside the domain.
 - `F32Transcendentals/LogKernel.lean`: the Rust and WGSL ASTs from the checked lowerings, each proven to return the program's value over every binary32 interface (Lean core and evidentc only).
 - `F32Transcendentals.lean`: imports the modules above, so that `lake build` checks them.
-- `Main.lean`: the generator (`log-rust`, `log-wesl`, `log-vectors`, `log-manifest`, `log-cost`; `sincos-rust`, `sincos-wesl`, `sincos-vectors`, `sincos-mutant NAME`, `sincos-manifest`, `sincos-cost`, `sincos-check SPEC`; `rings-rust`, `rings-wesl`, `rings-vectors`, `rings-mutant NAME`, `rings-manifest`, `rings-cost`, `rings-check SPEC`).
+- `Main.lean`: the generator (`log-rust`, `log-wesl`, `log-vectors`, `log-manifest`, `log-cost`; `sincos-rust`, `sincos-wesl`, `sincos-vectors`, `sincos-mutant NAME`, `sincos-manifest`, `sincos-cost`, `sincos-check SPEC`; `rings-rust`, `rings-wesl`, `rings-vectors`, `rings-mutant NAME`, `rings-manifest`, `rings-cost`, `rings-check SPEC`; `bumps-rust`, `bumps-wesl`, `bumps-vectors`, `bumps-manifest`, `bumps-cost`, `bumps-check SPEC`).
 - `Axioms.lean`: prints the axioms of the theorems of this package that the claims name. The error bounds are printed by `experiments/exp-f32/Axioms.lean`.
 - `check_log_vectors.py`: an implementation in Python with exact rational arithmetic (it reuses the rounding and the operations of `../exp-f32/check_vectors.py`), and `ln x` at 60 digits.
 - `log_cpu.rs`: the compiled Rust against the Lean vectors and against the bound on every positive normal value.
@@ -78,6 +90,8 @@ Not done: no GPU run of `rings_f32`, and no tolerance between CPU and GPU (`ring
 - `tested-claims-sincos.txt`: the rules for the tested claims of `generate sincos-manifest`.
 - `PREREGISTRATION-sincos.md`: the pre-registration of `sin` and `cos`, moved from `experiments/exp-f32` unchanged but for a note at its top.
 - `F32Transcendentals/Rings.lean`, `F32Transcendentals/RingsMutant.lean`, `check_rings.py`, `rings_cpu.rs`, `rings-cost.json` (each target: 19 `f32.add`, 16 `f32.sub`, 28 `f32.mul`, 8 `f32.div`, 2 `f32.trunc`, 21 `f32.lt` and 21 `select`), `tested-claims-rings.txt`, `PREREGISTRATION-rings.md`: the shading kernel, see [The shading kernel](#the-shading-kernel-sinln-x).
+
+- `F32Transcendentals/Bumps.lean`, `bumps_cpu.rs`, `bumps-cost.json` (each target: 17 `f32.add`, 8 `f32.sub`, 26 `f32.mul`, 2 `f32.trunc`, 2 `f32_to_u32`, 2 `u32.shl` and 2 `u32_bits_to_f32`), `tested-claims-bumps.txt`: the two Gaussian bumps, see [Two Gaussian bumps](#two-gaussian-bumps).
 
 ## Claims
 
@@ -100,6 +114,9 @@ Not done: no GPU run of `rings_f32`, and no tolerance between CPU and GPU (`ring
 | sin(ln x): the Lean vectors equal the Python implementation, and those in the range are within the bound of `sin(ln x)` to 70 digits | tested | `check_rings.py` |
 | sin(ln x): the compiled Rust has the bits of the Lean vectors and is within the bound on every `f32` with `1/16 ≤ x ≤ 16` | tested | `rings_cpu.rs` (reference `f64::sin(f64::ln(x))`) |
 | sin(ln x): two mutants leave the bound | tested | `check.sh`, `F32Transcendentals/RingsMutant.lean` |
+| bumps: the program is checked and its value is `0.7·u + 0.6·w` of the two `Exp.value`s, none when either has none, over every binary32 interface; its Rust and WGSL ASTs return that value | proven | `F32Transcendentals.Bumps.program_checked`, `program_evalWith`, `program_evalWith_of_values`, `bumpsRust_evalF32`, `bumpsWgsl_evalF32`, from `Evidentc.Ir.Exp.decls_evalWith` |
+| bumps: the compiled Rust has the bits of the Lean vectors on which the IR program has a value | tested | `bumps_cpu.rs` |
+| bumps: an error bound against `0.7·e^(-a²) + 0.6·e^(-b²)` | unknown | not proven |
 
 `check.sh` checks that every theorem a proven claim of the manifest names is printed by `Axioms.lean`, or, for the error bounds (the names `ExpF32.*`), is listed in `../exp-f32/Axioms.lean`; that the bounds are proven and their axioms accepted is checked by `experiments/exp-f32/check.sh`, not by this one.
 
@@ -147,6 +164,12 @@ bash ../../scripts/check-generated.sh rust out out/rings_f32.rs
 rustc --edition=2021 -Dwarnings -O rings_cpu.rs --extern rings_f32=out/librings_f32.rlib -o out/rings_cpu
 ./out/rings_cpu vectors out/rings_vectors.txt
 ./out/rings_cpu bound    # every f32 with 1/16 <= x <= 16, against f64::sin(f64::ln(x))
+lake exe generate bumps-rust > out/bumps_f32.rs && lake exe generate bumps-wesl > out/bumps_f32.wesl
+lake exe generate bumps-vectors > out/bumps_vectors.txt && lake exe generate bumps-manifest > out/bumps_manifest.json
+bash ../../scripts/check-generated.sh rust out out/bumps_f32.rs
+bash ../../scripts/check-generated.sh wgsl out/bumps_f32.wesl
+rustc --edition=2021 -Dwarnings -O bumps_cpu.rs --extern bumps_f32=out/libbumps_f32.rlib -o out/bumps_cpu
+./out/bumps_cpu out/bumps_vectors.txt
 ```
 
-`log-cost.json`, `sincos-cost.json` and `rings-cost.json` are committed, and `check.sh` fails when the generator produces something else. After a change of the emitted code, regenerate them with `lake exe generate log-cost > log-cost.json`, `lake exe generate sincos-cost > sincos-cost.json` and `lake exe generate rings-cost > rings-cost.json`.
+`log-cost.json`, `sincos-cost.json`, `rings-cost.json` and `bumps-cost.json` are committed, and `check.sh` fails when the generator produces something else. After a change of the emitted code, regenerate them with `lake exe generate log-cost > log-cost.json`, `lake exe generate sincos-cost > sincos-cost.json`, `lake exe generate rings-cost > rings-cost.json` and `lake exe generate bumps-cost > bumps-cost.json`.
