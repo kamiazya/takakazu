@@ -532,6 +532,16 @@ a comparison, and a subnormal operand may be flushed to zero, which can (`-1e-45
 def lt (x y : BitVec 32) : Bool :=
   !isNaN x && !isNaN y && decide (signedUnits x < signedUnits y)
 
+/-- `x ≤ y` (IEEE 754 § 5.11 compareQuietLessEqual): false when either operand is a NaN
+(`Binary32.le_of_isNaN_left`, `Binary32.le_of_isNaN_right`), and otherwise the order of the
+values, so `le (zero a) (zero b)` is true for both signs (`Binary32.le_zero_zero`). It is not
+`!lt y x`, which is true on a NaN; it is `!lt y x` for two operands that are not NaNs
+(`Binary32.le_eq_not_lt`). It is not an operation of the IR: `Ir.FExpr.selectLe` computes it
+with `lt` (`Ir.FExpr.selectLe_rne`). Rust's `<=` on `f32` and WGSL's `<=` on `f32` are assumed
+to compute it as their `<` is assumed to compute `lt` (above); nothing here lowers to them. -/
+def le (x y : BitVec 32) : Bool :=
+  !isNaN x && !isNaN y && decide (signedUnits x ≤ signedUnits y)
+
 /-! ## Round to nearest, ties to even -/
 
 def add : BitVec 32 → BitVec 32 → BitVec 32 := addWith ofRat
@@ -645,6 +655,50 @@ theorem neg_inf_lt_of_isFinite {x : BitVec 32} (h : isFinite x = true) : lt (inf
   simp only [lt, signedUnits, not_isNaN_of_isFinite h, hn, hs, Bool.not_false, Bool.true_and,
     decide_eq_true_eq, if_true]
   split <;> omega
+
+theorem le_of_isNaN_left {x : BitVec 32} (h : isNaN x = true) (y : BitVec 32) : le x y = false := by
+  simp [le, h]
+
+theorem le_of_isNaN_right (x : BitVec 32) {y : BitVec 32} (h : isNaN y = true) :
+    le x y = false := by
+  simp [le, h]
+
+/-- Two zeros are equal, whatever their signs: each is below or equal to the other. -/
+theorem le_zero_zero (a b : Bool) : le (zero a) (zero b) = true := by
+  cases a <;> cases b <;> decide
+
+/-- `x ≤ y` is: neither is a NaN, and `y < x` is false. -/
+theorem le_eq_not_lt (x y : BitVec 32) : le x y = (!isNaN x && !isNaN y && !lt y x) := by
+  by_cases h : signedUnits x ≤ signedUnits y
+  · simp [le, lt, h, Int.not_lt.mpr h]
+  · simp only [le, lt, h, Int.not_le.mp h, decide_false, decide_true, Bool.and_false,
+      Bool.and_true, Bool.not_true]
+    cases isNaN x <;> cases isNaN y <;> rfl
+
+/-- A decimal literal is never a NaN, for every `m` and `e` (so in particular for every `m` and
+`e` with `literalOk m e`): its magnitude is rounded to at most that of `+∞` (`roundMag`). -/
+theorem isNaN_ofDecimal (m e : Nat) : isNaN (ofDecimal m e) = false := by
+  have h : roundMag (m * 2 ^ 149) (10 ^ e) ≤ infMag := by
+    unfold roundMag
+    exact Nat.min_le_right _ _
+  show isNaN (signed false (roundMag (m * 2 ^ 149) (10 ^ e))) = false
+  generalize roundMag (m * 2 ^ 149) (10 ^ e) = k at h
+  rw [Bool.eq_false_iff]
+  intro hn
+  simp only [isNaN, expField, fracField, signed, infMag, Bool.false_eq_true, if_false,
+    BitVec.toNat_ofNat, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, Nat.reducePow] at h hn
+  omega
+
+/-- A value that is not a NaN is below `1.0` (`0x3F800000`) or above `+0`; a NaN is neither. -/
+theorem lt_one_or_zero_lt (x : BitVec 32) :
+    (lt x 0x3F800000 || lt 0x00000000 x) = !isNaN x := by
+  have h1 : signedUnits 0x3F800000 = 2 ^ 23 * 2 ^ 126 := by decide +kernel
+  have h0 : signedUnits 0x00000000 = 0 := by decide +kernel
+  have n1 : isNaN 0x3F800000 = false := by decide +kernel
+  have n0 : isNaN 0x00000000 = false := by decide +kernel
+  cases hx : isNaN x <;> simp only [lt, hx, h1, h0, n1, n0, Bool.not_true, Bool.false_and,
+    Bool.not_false, Bool.true_and, Bool.or_false, Bool.or_eq_true, decide_eq_true_eq]
+  omega
 
 /-- An exact `x + y` gives the same bits under every rounding function that keeps
 representable values. -/
@@ -956,6 +1010,19 @@ private def agrees1 (x : BitVec 32) : Bool :=
 #guard lt 0x007FFFFF 0x00800000 && lt 0x3F800000 0x3F800001 && lt 0xBF800001 0xBF800000
 #guard testInputs.all fun x => testInputs.all fun y =>
   lt x y == decide (Float32.ofBits (UInt32.ofNat x.toNat) < Float32.ofBits (UInt32.ofNat y.toNat))
+
+-- `≤`: the same special values and agreement with the build machine's `≤` on binary32
+-- (`Float32.decLe`) on every ordered pair of the test inputs, 175,561 pairs. A test on these
+-- inputs, not a proof.
+#guard le 0x80000000 0x00000000 && le 0x00000000 0x80000000
+#guard le 0x7FC00000 0x3F800000 = false && le 0x3F800000 0x7FC00000 = false
+#guard le 0x7FC00000 0x7FC00000 = false && le 0xFFC00001 0x7F800000 = false
+#guard le 0xFF800000 0x7F800000 && le 0xFF800000 0xFF7FFFFF && le 0x7F7FFFFF 0x7F800000
+#guard le 0x7F800000 0x7F800000 && le 0xFF800000 0xFF800000
+#guard le 0x3F800000 0xBF800000 = false && le 0x00000000 0x80000001 = false
+#guard le 0x00800000 0x007FFFFF = false && le 0x3F800001 0x3F800000 = false
+#guard testInputs.all fun x => testInputs.all fun y =>
+  le x y == decide (Float32.ofBits (UInt32.ofNat x.toNat) ≤ Float32.ofBits (UInt32.ofNat y.toNat))
 
 -- Truncation, conversion to `u32` and bit cast: special values, and agreement with the build
 -- machine's `floorf` and `ceilf` (`Float32.floor`, `Float32.ceil`; truncation is the first for

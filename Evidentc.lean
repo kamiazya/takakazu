@@ -22,6 +22,7 @@ import Evidentc.Ir.Loop
 import Evidentc.Ir.Let
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
+import Evidentc.Ir.SelectLe
 import Evidentc.Ir.Indexed
 import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32Indexed
@@ -120,6 +121,10 @@ final public name is chosen). It holds what generators share regardless of their
   `ptr<function, array<u32, N>>` in WGSL, `Ir.ArrayProgram.toRustInPlace_run` and
   `Ir.ArrayProgram.toWgslInPlace_run`; and for `f32` programs, over every
   binary32 interface, `Ir.F32Program.toRust_evalF32`, `Ir.F32Program.toWgsl_evalF32`);
+* `Evidentc.Ir.SelectLe`: `a ≤ b` (IEEE 754 compareQuietLessEqual, `Binary32.le`) and WGSL's
+  `step`, written with `selectLt` and literals (`Ir.FExpr.selectLe`, `Ir.FExpr.step`), through
+  both lowerings (`Ir.FExpr.selectLe_toRust`, `Ir.FExpr.selectLe_toWgsl`), with a sufficient
+  condition for them to be checked and kernel-decided controls;
 * `Evidentc.Ir.Horner`: polynomials in one `u32` variable (sums and products of the variable
   and literals) recognized with their coefficients in `BitVec 32` (`Ir.Expr.polyIn`) and
   written in Horner's form, `x * (...) + c`, where that has fewer operations (`Ir.Expr.horner`),
