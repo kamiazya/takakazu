@@ -1,0 +1,8 @@
+{
+ "unit": "crc16/package",
+ "experiment": "crc16",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "CRC-16/CCITT-FALSE over six bytes, as Rust and WESL, Lean v4.19.0"
+}

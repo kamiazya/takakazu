@@ -206,7 +206,7 @@ theorem delegated_revalidation_needs_maintainer :
       some (some .eligible) := by
   decide
 
-/-! A delegated pull request may add one unit to `governance/units.json`: the unit of the result
+/-! A delegated pull request may add one unit to `governance/units/`: the unit of the result
 it places. It may not change an existing unit, add two units or add the unit of another result;
 and a maintainer's approval, or the full rules after the first release, do not cover a unit added
 alongside the placement. -/

@@ -155,7 +155,7 @@ one round here is, with one word per row.
 ## Placement
 
 The package is proposed for `model-kernel` (one problem, its realization and generated code,
-with its claims), as the unit `reachability-lfp/package` of `governance/units.json`. It is not
+with its claims), as the unit `reachability-lfp/package` (`governance/units/reachability-lfp/package.json`). It is not
 proposed for `evidentc-core`: it adds nothing to the IR or the lowerings, and uses them as they
 are.
 

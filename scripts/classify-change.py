@@ -11,9 +11,9 @@ is the result). 1 on an error inside this script: it still prints the JSON objec
 X and the reason X-input. 2 on a usage error, with no JSON. A caller treats everything other
 than status 0 with a JSON object that it can parse as class X.
 
-  N  one new experiment, and its units in governance/units.json: its package unit, and
-     units of sets of its modules
-  R  one inserted unit in governance/units.json for an existing experiment, and nothing else
+  N  one new experiment, and its units added under governance/units/: its package unit, and
+     units of sets of its modules, one file each
+  R  one unit of an existing experiment added under governance/units/, and nothing else
   S  an evidence-strengthening edit of one existing experiment: not defined in this version
      of the policy, so no rule gives it
   X  anything else, and anything this script cannot read
@@ -28,8 +28,9 @@ What it reads, with git, from the repository in DIR (default: the current direct
   git ls-tree -r <merge base> experiments/      which experiments exist before the change, and
                                                 their ci.json and lakefile.toml, for the
                                                 experiments that others require
-  git cat-file blob ...                         those files, governance/units.json before and
-                                                after, and the policy at the merge base
+  git cat-file blob ...                         those files, each file that the change adds
+                                                under governance/units/ (at the head), and
+                                                the policy at the merge base
 
 Every git command runs with an environment of its own (no inherited GIT_* variable, no user
 or system configuration) and with replace references off. A repository that is shallow or
@@ -59,12 +60,14 @@ import unicodedata
 from pathlib import Path
 
 SCHEMA = "takakazu.acceptance.class/1"
-POLICY_VERSION = "0.2.0"
+POLICY_VERSION = "0.3.0"
 POLICY_PATH = Path(__file__).resolve().parent.parent / "docs" / "experiment-acceptance-policy.md"
 FIXTURES_PATH = Path(__file__).resolve().parent / "classify-change-fixtures.json"
 
-REGISTRY = "governance/units.json"
-REGISTRY_SCHEMA = "takakazu.placement.units/1"
+# The registry of units: one file per unit, governance/units/<experiment>/<name>.json holding
+# the unit <experiment>/<name>, in the format of `canonical`, with this mode.
+REGISTRY = "governance/units/"
+UNIT_MODE = "100644"
 
 # Experiments that their path does not isolate, for a reason that the dependency files of the
 # base do not show (the policy, "Protected experiments"). The experiments that another one
@@ -109,40 +112,37 @@ RULES = (
     ("X-path-scripts", "X", "a path under scripts/ changed"),
     ("X-path-crates", "X", "a path under crates/ changed"),
     ("X-path-core", "X", "a path of Evidentc or std/ changed"),
-    ("X-path-governance", "X", "a path under governance/ other than units.json changed"),
+    ("X-path-governance", "X", "a path under governance/ outside governance/units/ changed"),
     ("X-path-other", "X", "a path outside experiments/<name>/ changed"),
     ("X-base-dependencies", "X", "the dependencies between the experiments of the base could not be read"),
     ("X-protected", "X", "a protected experiment changed"),
     ("X-existing", "X", "an existing experiment changed (class S is not defined)"),
     ("X-path-form", "X", "a path of the new experiment has a form that is not allowed"),
     ("X-many-experiments", "X", "more than one new experiment"),
-    ("X-units-status", "X", "governance/units.json is not modified in place"),
-    ("X-units-base", "X", "governance/units.json of the base could not be read"),
-    ("X-units-malformed", "X", "governance/units.json of the head is malformed"),
-    ("X-units-format", "X", "governance/units.json of the head is not in the format of the repository"),
-    ("X-units-schema", "X", "governance/units.json changed outside the list of units"),
-    ("X-units-other-unit", "X", "an existing unit was changed, removed or reordered"),
-    ("X-units-none", "X", "governance/units.json changed without a new unit"),
-    ("X-units-many", "X", "more than one unit was inserted, and no new experiment"),
-    ("X-units-field", "X", "an inserted unit has a field that is not allowed"),
-    ("X-units-duplicate", "X", "an inserted unit has the name of an existing or another inserted unit"),
-    ("X-units-protected", "X", "an inserted unit is of a protected experiment"),
-    ("X-units-unknown-experiment", "X", "the inserted unit is of no experiment"),
-    ("X-units-mismatch", "X", "the inserted units are not one package unit of the new experiment "
+    ("X-units-status", "X", "a file is added under governance/units/ with a mode other than 100644"),
+    ("X-units-malformed", "X", "a file added under governance/units/ is malformed"),
+    ("X-units-format", "X", "a file added under governance/units/ is not in the format of the repository"),
+    ("X-units-other-unit", "X", "a file of governance/units/ that exists at the base was changed, "
+     "removed or renamed"),
+    ("X-units-many", "X", "more than one unit was added, and no new experiment"),
+    ("X-units-field", "X", "an added unit has a field that is not allowed, or is not in its own file"),
+    ("X-units-protected", "X", "an added unit is of a protected experiment"),
+    ("X-units-unknown-experiment", "X", "the added unit is of no experiment"),
+    ("X-units-mismatch", "X", "the added units are not one package unit of the new experiment "
      "and module units of it"),
-    ("X-new-unregistered", "X", "the new experiment has no inserted unit"),
+    ("X-new-unregistered", "X", "the new experiment has no added unit"),
     ("X-new-incomplete", "X", "the new experiment lacks check.sh or README.md"),
     ("N-new-experiment", "N", "every changed path of experiments/ is added under one new experiment"),
-    ("N-registration", "N", "the inserted units are the package unit of the new experiment and "
+    ("N-registration", "N", "the added units are the package unit of the new experiment and "
      "module units of it"),
-    ("R-registration", "R", "one inserted unit of an existing experiment, and no other change"),
+    ("R-registration", "R", "one added unit of an existing experiment, and no other change"),
 )
 RULE_ORDER = {rule: i for i, (rule, _, _) in enumerate(RULES)}
 RULE_EFFECT = {rule: effect for rule, effect, _ in RULES}
 RULE_TEXT = {rule: text for rule, _, text in RULES}
 
 NOT_ESTABLISHED = (
-    "the content of no file other than governance/units.json was read",
+    "the content of no file other than the files added under governance/units/ was read",
     "no check was run and no result of a check was read",
     "no requirement of the policy was evaluated: the class is not a merge decision",
 )
@@ -181,10 +181,10 @@ class Noncanonical(Unreadable):
     """A registry that parses, and is not written in the format of the repository."""
 
 
-def parse_registry(data):
-    """The registry as (other top-level members, list of units), or Unreadable."""
+def parse_unit(data):
+    """The unit that the bytes or text of a file of the registry hold, or Unreadable."""
     if data is None:
-        raise Unreadable("the file does not exist")
+        raise Unreadable("the file could not be read")
     try:
         text = data.decode("utf-8") if isinstance(data, bytes) else data
         value = json.loads(text, object_pairs_hook=_no_duplicates, parse_constant=_no_constant,
@@ -192,32 +192,17 @@ def parse_registry(data):
         formatted = canonical(value) + "\n"
     except (UnicodeError, ValueError, RecursionError) as e:
         raise Unreadable(str(e)) from e
-    if not isinstance(value, dict) or set(value) != {"schema", "units"}:
-        raise Unreadable('expected an object with exactly "schema" and "units"')
-    units = value["units"]
-    if not isinstance(units, list) or not all(isinstance(u, dict) for u in units):
-        raise Unreadable('"units" must be a list of objects')
+    if not isinstance(value, dict):
+        raise Unreadable("a unit must be a JSON object")
     if text != formatted:
         raise Noncanonical("not the text of json.dumps(value, indent=1, ensure_ascii=False) "
                            "and a final newline")
-    return value["schema"], units
+    return value
 
 
-def same(a, b):
-    """Equality of JSON values as texts: it keeps true and 1 apart, and the order of keys."""
-    return canonical(a) == canonical(b)
-
-
-def inserted_units(before, after):
-    """The units of `after` that are not those of `before`, when `before` is kept whole and
-    in order; None when a unit of `before` is missing, changed or moved."""
-    inserted, i = [], 0
-    for unit in after:
-        if i < len(before) and same(before[i], unit):
-            i += 1
-        else:
-            inserted.append(unit)
-    return inserted if i == len(before) else None
+def unit_file(unit):
+    """The path of the file of a unit: governance/units/<experiment>/<name>.json."""
+    return f"{REGISTRY}{unit}.json"
 
 
 def strings(value, pattern=None, allow_empty=False):
@@ -240,8 +225,8 @@ def all_strings(value):
             yield from all_strings(item)
 
 
-def unit_problems(unit):
-    """What is not allowed in the fields of an inserted unit, as a list of texts."""
+def unit_problems(unit, path):
+    """What is not allowed in an added unit and the path of its file, as a list of texts."""
     problems = []
     if any(unicodedata.category(c) in UNSAFE_CATEGORIES for text in all_strings(unit) for c in text):
         problems.append("a string has a control, format or line-separator character")
@@ -261,6 +246,8 @@ def unit_problems(unit):
             problems.append("unit is not <experiment>/<name>")
         elif ("modules" in unit) == (parts[1] == "package"):
             problems.append("only the unit without modules is named <experiment>/package")
+        elif path != unit_file(name):
+            problems.append(f"the file of the unit {name} is {unit_file(name)}, not {path}")
     if "destinations" in unit and not (strings(unit["destinations"])
                                        and set(unit["destinations"]) <= DESTINATIONS):
         problems.append("destinations is not a list of distinct destinations of the placement policy")
@@ -280,15 +267,15 @@ def unit_problems(unit):
 # ---------------------------------------------------------------------------------------
 # The decision. It takes data only, so that the fixtures can state every input.
 
-def classify(changes, base_experiments, base_registry, head_registry, required=None):
+def classify(changes, base_experiments, unit_files, required=None):
     """The class of a change.
 
     changes: a list of dicts with status (one letter), old_mode, new_mode, path, and
     old_path for a rename or copy. base_experiments: the names of the directories under
-    experiments/ at the merge base. base_registry, head_registry: the bytes or text of
-    governance/units.json at each revision, None where it does not exist. required: a dict
-    from each experiment that an experiment of the base requires to those that require it,
-    or None when that could not be read.
+    experiments/ at the merge base. unit_files: a dict from the path of each file that the
+    change adds under governance/units/ to its bytes or text at the head, None where it could
+    not be read. required: a dict from each experiment that an experiment of the base
+    requires to those that require it, or None when that could not be read.
     """
     fired = []
 
@@ -306,7 +293,8 @@ def classify(changes, base_experiments, base_registry, head_registry, required=N
     for name, users in required.items():
         protected.setdefault(name, "is required by " + ", ".join(sorted(users)))
     new_paths = {}  # new experiment -> its added paths, relative to the experiment
-    registry_change = None
+    registry_changed = False  # A path under governance/units/ changed.
+    added_units = []  # The paths of the files added under governance/units/ with UNIT_MODE.
     if not changes:
         fire("X-empty", "no path differs between the merge base and the head")
     for change in changes:
@@ -327,12 +315,13 @@ def classify(changes, base_experiments, base_registry, head_registry, required=N
         for place in ([change["old_path"]] if status in ("R", "C") else []) + [path]:
             where = locate(place, base_experiments, protected)
             if where[0] == "registry":
-                registry_change = change
-                if status != "M":
-                    fire("X-units-status", f"status {status}", place)
-                elif change["old_mode"] != change["new_mode"]:
-                    fire("X-units-status", f"mode {change['old_mode']} became "
-                         f"{change['new_mode']}", place)
+                registry_changed = True
+                if status != "A" or place != path:
+                    fire("X-units-other-unit", f"status {status}", place)
+                elif change["new_mode"] != UNIT_MODE:
+                    fire("X-units-status", f"added with mode {change['new_mode']}", place)
+                else:
+                    added_units.append(path)
             elif where[0] == "new":
                 if status == "M":  # Not possible for a path absent at the base; never assumed.
                     fire("X-existing", "a modified path under a directory absent at the base", place)
@@ -347,10 +336,10 @@ def classify(changes, base_experiments, base_registry, head_registry, required=N
     if len(new) > 1:
         fire("X-many-experiments", "new experiments: " + ", ".join(new))
 
-    inserted = None  # The inserted units, when the edit of the registry has the allowed shape.
-    if (registry_change is not None and registry_change["status"] == "M"
-            and registry_change["old_mode"] == registry_change["new_mode"]):
-        inserted = registry_edit(base_registry, head_registry, fire)
+    inserted = None  # The added units, when every change of the registry is an allowed addition.
+    if added_units and not any(f["rule"] in ("X-units-other-unit", "X-units-status") for f in fired):
+        inserted = registry_edit([(path, unit_files.get(path)) for path in sorted(added_units)],
+                                 fire)
     if inserted is not None:
         guarded = [u for u in inserted if u["experiment"] in protected]
         for unit in guarded:
@@ -367,8 +356,8 @@ def classify(changes, base_experiments, base_registry, head_registry, required=N
         elif not guarded and inserted[0]["experiment"] not in base_experiments:
             fire("X-units-unknown-experiment", f"no directory experiments/"
                  f"{inserted[0]['experiment']} at the merge base and none added", REGISTRY)
-    if new and registry_change is None:
-        fire("X-new-unregistered", f"{REGISTRY} is not changed")
+    if new and not registry_changed:
+        fire("X-new-unregistered", f"no file is added under {REGISTRY}")
     for name in new:
         missing = [f for f in REQUIRED_FILES if f not in new_paths[name]]
         if missing:
@@ -408,7 +397,7 @@ def classify(changes, base_experiments, base_registry, head_registry, required=N
 def locate(path, base_experiments, protected):
     """Where a path is: ("registry",), ("new", experiment, rest) or (X rule, detail)."""
     parts = path.split("/")
-    if path == REGISTRY:
+    if path.startswith(REGISTRY):
         return ("registry",)
     top = parts[0]
     if top == ".github":
@@ -444,46 +433,26 @@ def form_problem(rest):
     return None
 
 
-def registry_edit(base_registry, head_registry, fire):
-    """The inserted units, in the order of the head, when the edit of the registry is the
-    insertion of one or more units of the allowed shape and nothing else, else None after
-    firing the rule that says why. Which units a class allows is decided by the caller."""
-    try:
-        base_schema, before = parse_registry(base_registry)
-    except Unreadable as e:
-        fire("X-units-base", str(e), REGISTRY)
-        return None
-    try:
-        head_schema, after = parse_registry(head_registry)
-    except Noncanonical as e:
-        fire("X-units-format", str(e), REGISTRY)
-        return None
-    except Unreadable as e:
-        fire("X-units-malformed", str(e), REGISTRY)
-        return None
-    if not same(base_schema, head_schema) or head_schema != REGISTRY_SCHEMA:
-        fire("X-units-schema", f"schema {head_schema!r}", REGISTRY)
-        return None
-    inserted = inserted_units(before, after)
-    if inserted is None:
-        fire("X-units-other-unit", "the units of the base are not all kept, unchanged and in "
-             "order", REGISTRY)
-        return None
-    if not inserted:
-        fire("X-units-none", "0 inserted units", REGISTRY)
-        return None
-    problems = [f"{u.get('unit')!r}: {p}" if len(inserted) > 1 else p
-                for u in inserted for p in unit_problems(u)]
+def registry_edit(unit_files, fire):
+    """The added units, in the order of their paths, when every file is a unit of the allowed
+    shape in its own file, else None after firing the rule that says why. unit_files: pairs
+    of the path of an added file under governance/units/ and its bytes or text. Which units a
+    class allows is decided by the caller."""
+    units = []
+    for path, data in unit_files:
+        try:
+            units.append((path, parse_unit(data)))
+        except Noncanonical as e:
+            fire("X-units-format", str(e), path)
+            return None
+        except Unreadable as e:
+            fire("X-units-malformed", str(e), path)
+            return None
+    problems = [f"{path}: {p}" for path, u in units for p in unit_problems(u, path)]
     if problems:
         fire("X-units-field", "; ".join(problems), REGISTRY)
         return None
-    names = [u.get("unit") for u in before] + [u["unit"] for u in inserted]
-    twice = sorted({u["unit"] for u in inserted if names.count(u["unit"]) > 1})
-    if twice:
-        fire("X-units-duplicate", f"{', '.join(twice)} named twice in the registry of the head",
-             REGISTRY)
-        return None
-    return inserted
+    return [u for _, u in units]
 
 
 # ---------------------------------------------------------------------------------------
@@ -670,11 +639,10 @@ def classify_revisions(repo, base, head):
         merge_base = identity["merge_base"] = bases[0]
         identity["policy_digest"] = digest(read_file(repo, merge_base, POLICY_FILE))
         tree = read_tree(repo, merge_base, "experiments/")
-        result = classify(read_changes(repo, merge_base, identity["head"]),
-                          experiments_of(tree),
-                          read_file(repo, merge_base, REGISTRY),
-                          read_file(repo, identity["head"], REGISTRY),
-                          read_required(repo, tree))
+        changes = read_changes(repo, merge_base, identity["head"])
+        unit_files = {c["path"]: read_file(repo, identity["head"], c["path"]) for c in changes
+                      if c["status"] == "A" and c["path"].startswith(REGISTRY)}
+        result = classify(changes, experiments_of(tree), unit_files, read_required(repo, tree))
     except Unreadable as e:
         result = failure(str(e))
     result.update(identity)
@@ -691,22 +659,13 @@ def check_fixtures(fail):
     data = json.loads(FIXTURES_PATH.read_text())
     base, seen = data["base"], set()
     for case in data["cases"]:
-        registry = case.get("head_registry_text")
-        if registry is None and "insert" in case:
-            units = list(base["units"])
-            for position, unit in case["insert"]:
-                units.insert(position, unit)
-            registry = canonical({"schema": REGISTRY_SCHEMA, "units": units}) + "\n"
-        if registry is None and "head_units" in case:
-            registry = canonical({"schema": case.get("head_schema", REGISTRY_SCHEMA),
-                                  "units": case["head_units"]}) + "\n"
+        unit_files = {path: canonical(unit) + "\n" for path, unit in case.get("add", [])}
+        for path, text in case.get("add_text", []):
+            unit_files[path] = bytes.fromhex(text["hex"]) if isinstance(text, dict) else text
         changes = [{"status": c[0], "old_mode": c[1], "new_mode": c[2], "path": c[3],
                     **({"old_path": c[4]} if len(c) > 4 else {})} for c in case["changes"]]
-        base_units = case.get("base_units_override", base["units"])
-        base_registry = case.get("base_registry_text", canonical(
-            {"schema": REGISTRY_SCHEMA, "units": base_units}) + "\n")
         required = None if case.get("required_unreadable") else base["required"]
-        result = classify(changes, base["experiments"], base_registry, registry, required)
+        result = classify(changes, base["experiments"], unit_files, required)
         got = (result["class"], result["reason"]["rule"])
         blocking = sorted({r["rule"] for r in result["rules"] if r["effect"] == "X"})
         want = (case["class"], case["reason"])
@@ -736,10 +695,10 @@ def scratch_repository(tmp):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
 
-    def registry(*names, indent=1):
-        units = [{"unit": f"{n}/package", "experiment": n, "destinations": ["retain"],
-                  "scope": f"the scope of {n}"} for n in names]
-        write(REGISTRY, json.dumps({"schema": REGISTRY_SCHEMA, "units": units}, indent=indent) + "\n")
+    def unit(name, indent=1, scope=None):
+        value = {"unit": f"{name}/package", "experiment": name, "destinations": ["retain"],
+                 "scope": scope or f"the scope of {name}"}
+        write(unit_file(value["unit"]), json.dumps(value, indent=indent) + "\n")
 
     def experiment(name):
         write(f"experiments/{name}/check.sh", f"#!/usr/bin/env bash\necho {name}\n" + "true\n" * 40)
@@ -747,7 +706,7 @@ def scratch_repository(tmp):
 
     def beta():
         experiment("beta")
-        registry("alpha", "crc16", "beta")
+        unit("beta")
 
     def branch(name, *steps, start="base"):
         run("checkout", "-q", "-b", name, start)
@@ -768,25 +727,26 @@ def scratch_repository(tmp):
     write("scripts/shared.py", "print('shared')\n")
     write("README.md", "# scratch\n")
     write(POLICY_FILE, "the policy of the base\n")
-    registry("alpha", "crc16")
+    unit("alpha")
+    unit("crc16")
     run("add", "-A")
     run("commit", "-q", "-m", "base")
 
     branch("new", beta)
-    branch("registration", lambda: registry("alpha", "unregistered", "crc16"))
+    branch("registration", lambda: unit("unregistered"))
+    branch("unit-edited", lambda: unit("alpha", scope="a wider scope"))
     branch("symlink", beta,
            lambda: os.symlink("../../scripts/shared.py", repo / "experiments/beta/shared.py"))
     branch("moved", lambda: run("mv", "experiments/alpha", "experiments/beta"),
-           lambda: registry("alpha", "crc16", "beta"))
+           lambda: unit("beta"))
     branch("malformed", lambda: experiment("beta"),
-           lambda: write(REGISTRY, '{"schema": "takakazu.placement.units/1", "units": [}\n'))
+           lambda: write(unit_file("beta/package"), '{"unit": [}\n'))
     branch("deleted-check", lambda: (repo / "experiments/alpha/check.sh").unlink())
     branch("no-change")
-    branch("registry-mode", beta, lambda: os.chmod(repo / REGISTRY, 0o755))
-    branch("registry-format", lambda: experiment("beta"),
-           lambda: registry("alpha", "crc16", "beta", indent=2))
+    branch("registry-mode", beta, lambda: os.chmod(repo / unit_file("beta/package"), 0o755))
+    branch("registry-format", lambda: experiment("beta"), lambda: unit("beta", indent=2))
     branch("required-by-lakefile", lambda: write("experiments/lemma/Extra.lean", "-- more\n"))
-    branch("required-by-ci-json", lambda: registry("alpha", "crc16", "lemma-two"))
+    branch("required-by-ci-json", lambda: unit("lemma-two"))
     branch("policy-edit", beta, lambda: write(POLICY_FILE, "the policy of the head\n"))
     # A head whose commit is replaced, in this clone, by the commit of `new`: the root
     # lakefile.toml it adds is seen only when replace references are ignored.
@@ -819,6 +779,7 @@ def scratch_repository(tmp):
 GIT_CONTROLS = (
     ("base", "new", "N", "N-new-experiment"),
     ("base", "registration", "R", "R-registration"),
+    ("base", "unit-edited", "X", "X-units-other-unit"),
     ("base", "symlink", "X", "X-symlink"),
     ("base", "moved", "X", "X-renamed"),
     ("base", "malformed", "X", "X-units-malformed"),

@@ -1,10 +1,10 @@
 {
  "comment": [
   "Controls of scripts/classify-change.py --self-test, each with the class and the reason expected.",
-  "base: the experiments and units before the change. A case gives the changed paths as [status, old mode, new mode, path, old path of a rename or copy],",
-  "and the registry of the head as one of: insert ([position, unit] pairs applied to the units of the base), head_units, or head_registry_text.",
+  "base: the experiments before the change. A case gives the changed paths as [status, old mode, new mode, path, old path of a rename or copy],",
+  "and the head's content of each file it adds under governance/units/ as add ([path, unit] pairs, written in the format of the repository) or add_text ([path, text] pairs, or [path, {hex: bytes}]).",
   "A negative control passes only when the X rules that fired are its reason and those listed under also.",
-  "base.required: for each experiment that another one requires, those that require it. Registries are written in the format of the repository unless a case gives the text."
+  "base.required: for each experiment that another one requires, those that require it."
  ],
  "base": {
   "experiments": [
@@ -14,33 +14,6 @@
    "evident-kernels",
    "unregistered",
    "lemma"
-  ],
-  "units": [
-   {
-    "unit": "alpha/package",
-    "experiment": "alpha",
-    "destinations": [
-     "model-kernel"
-    ],
-    "scope": "the scope of alpha"
-   },
-   {
-    "unit": "gamma/package",
-    "experiment": "gamma",
-    "destinations": [
-     "shared-math",
-     "retain"
-    ],
-    "scope": "the scope of gamma"
-   },
-   {
-    "unit": "crc16/package",
-    "experiment": "crc16",
-    "destinations": [
-     "model-kernel"
-    ],
-    "scope": "the scope of crc16"
-   }
   ],
   "required": {
    "lemma": [
@@ -113,15 +86,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -134,7 +107,7 @@
    ]
   },
   {
-   "name": "new experiment, unit inserted between existing units, with manifests",
+   "name": "new experiment, unit added between existing units, with manifests",
    "class": "N",
    "reason": "N-new-experiment",
    "note": "positive control",
@@ -194,15 +167,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     1,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -225,15 +198,15 @@
    "note": "positive control",
    "changes": [
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/unregistered/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     0,
+     "governance/units/unregistered/package.json",
      {
       "unit": "unregistered/package",
       "experiment": "unregistered",
@@ -252,15 +225,15 @@
    "note": "positive control",
    "changes": [
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/alpha/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/alpha/core.json",
      {
       "unit": "alpha/core",
       "experiment": "alpha",
@@ -357,10 +330,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "D",
@@ -369,9 +342,12 @@
      "docs/horner-form.md"
     ]
    ],
-   "insert": [
+   "also": [
+    "X-path-other"
+   ],
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -381,9 +357,6 @@
       "scope": "the scope of beta"
      }
     ]
-   ],
-   "also": [
-    "X-path-other"
    ]
   },
   {
@@ -447,51 +420,36 @@
      "experiments/beta/.gitignore"
     ],
     [
+     "A",
+     "000000",
+     "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
      "M",
      "100644",
      "100644",
-     "governance/units.json"
+     "governance/units/gamma/package.json"
     ]
    ],
-   "head_units": [
-    {
-     "unit": "alpha/package",
-     "experiment": "alpha",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of alpha"
-    },
-    {
-     "unit": "gamma/package",
-     "experiment": "gamma",
-     "destinations": [
-      "evidentc-core"
-     ],
-     "scope": "the scope of gamma"
-    },
-    {
-     "unit": "crc16/package",
-     "experiment": "crc16",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of crc16"
-    },
-    {
-     "unit": "beta/package",
-     "experiment": "beta",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of beta"
-    }
+   "add": [
+    [
+     "governance/units/beta/package.json",
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ]
    ]
   },
   {
    "name": "another unit removed",
    "class": "X",
-   "reason": "X-units-other-unit",
+   "reason": "X-removed",
    "note": "T8",
    "changes": [
     [
@@ -549,44 +507,40 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
+     "D",
      "100644",
-     "governance/units.json"
+     "000000",
+     "governance/units/gamma/package.json"
     ]
    ],
-   "head_units": [
-    {
-     "unit": "alpha/package",
-     "experiment": "alpha",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of alpha"
-    },
-    {
-     "unit": "crc16/package",
-     "experiment": "crc16",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of crc16"
-    },
-    {
-     "unit": "beta/package",
-     "experiment": "beta",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of beta"
-    }
+   "add": [
+    [
+     "governance/units/beta/package.json",
+     {
+      "unit": "beta/package",
+      "experiment": "beta",
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "the scope of beta"
+     }
+    ]
+   ],
+   "also": [
+    "X-units-other-unit"
    ]
   },
   {
-   "name": "units reordered",
+   "name": "a unit moved to the file of another unit",
    "class": "X",
-   "reason": "X-units-other-unit",
-   "note": "T8",
+   "reason": "X-renamed",
+   "note": "T8: a unit's file is renamed",
    "changes": [
     [
      "A",
@@ -643,90 +597,29 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "R",
      "100644",
      "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json",
+     "governance/units/gamma/package.json"
     ]
    ],
-   "head_units": [
-    {
-     "unit": "gamma/package",
-     "experiment": "gamma",
-     "destinations": [
-      "shared-math",
-      "retain"
-     ],
-     "scope": "the scope of gamma"
-    },
-    {
-     "unit": "alpha/package",
-     "experiment": "alpha",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of alpha"
-    },
-    {
-     "unit": "crc16/package",
-     "experiment": "crc16",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of crc16"
-    },
-    {
-     "unit": "beta/package",
-     "experiment": "beta",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of beta"
-    }
+   "also": [
+    "X-units-other-unit"
    ]
   },
   {
-   "name": "a unit's string replaced by a number that compares equal in Python",
+   "name": "a unit of the base modified in place, its values equal in Python",
    "class": "X",
    "reason": "X-units-other-unit",
-   "note": "true, 1 and 1.0 are different values",
+   "note": "any change to the file of an existing unit, whatever its value",
    "changes": [
     [
      "M",
      "100644",
      "100644",
-     "governance/units.json"
+     "governance/units/alpha/package.json"
     ]
-   ],
-   "base_units_override": [
-    {
-     "unit": "alpha/package",
-     "experiment": "alpha",
-     "destinations": [
-      "retain"
-     ],
-     "scope": "s",
-     "flag": 1
-    }
-   ],
-   "head_units": [
-    {
-     "unit": "alpha/package",
-     "experiment": "alpha",
-     "destinations": [
-      "retain"
-     ],
-     "scope": "s",
-     "flag": true
-    },
-    {
-     "unit": "unregistered/package",
-     "experiment": "unregistered",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of unregistered"
-    }
    ]
   },
   {
@@ -790,10 +683,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "A",
@@ -802,9 +695,9 @@
      ".github/workflows/beta.yml"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -891,10 +784,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "M",
@@ -903,9 +796,9 @@
      "scripts/check-axioms.py"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -978,10 +871,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "A",
@@ -990,9 +883,9 @@
      "scripts/new-tool.py"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -1065,10 +958,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "M",
@@ -1077,9 +970,9 @@
      "crates/evident-kernels/src/lib.rs"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -1152,10 +1045,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "M",
@@ -1164,9 +1057,9 @@
      "Evidentc/Ir.lean"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -1239,10 +1132,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "M",
@@ -1251,9 +1144,9 @@
      "Evidentc.lean"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -1326,10 +1219,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "A",
@@ -1338,9 +1231,9 @@
      "std/EvidentStd/New.lean"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -1413,10 +1306,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "M",
@@ -1425,9 +1318,9 @@
      "governance/Governance/Policy.lean"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -1500,10 +1393,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "A",
@@ -1512,9 +1405,9 @@
      "governance/records/beta.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -1587,10 +1480,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "M",
@@ -1599,9 +1492,9 @@
      "docs/placement-policy.md"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -1674,10 +1567,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "M",
@@ -1686,9 +1579,9 @@
      "AGENTS.md"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -1761,10 +1654,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "M",
@@ -1773,9 +1666,9 @@
      "experiments/README.md"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -1848,10 +1741,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "M",
@@ -1860,9 +1753,9 @@
      "lakefile.toml"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -1963,10 +1856,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "M",
@@ -1975,9 +1868,9 @@
      "experiments/crc16/generate-crate.sh"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -2050,10 +1943,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "M",
@@ -2062,9 +1955,9 @@
      "experiments/alpha/check.sh"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -2131,15 +2024,18 @@
      "experiments/alpha/README.md"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "also": [
+    "X-existing"
+   ],
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -2149,9 +2045,6 @@
       "scope": "the scope of beta"
      }
     ]
-   ],
-   "also": [
-    "X-existing"
    ]
   },
   {
@@ -2215,10 +2108,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "C",
@@ -2228,9 +2121,12 @@
      "experiments/alpha/Alpha.lean"
     ]
    ],
-   "insert": [
+   "also": [
+    "X-existing"
+   ],
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -2240,13 +2136,10 @@
       "scope": "the scope of beta"
      }
     ]
-   ],
-   "also": [
-    "X-existing"
    ]
   },
   {
-   "name": "malformed units.json",
+   "name": "malformed unit file",
    "class": "X",
    "reason": "X-units-malformed",
    "note": "fail closed",
@@ -2306,16 +2199,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "head_registry_text": "{\"schema\": \"takakazu.placement.units/1\", \"units\": ["
+   "add_text": [
+    [
+     "governance/units/beta/package.json",
+     "{\"unit\": \"beta/package\", \"experiment\": ["
+    ]
+   ]
   },
   {
-   "name": "units.json with a key given twice",
+   "name": "unit file with a key given twice",
    "class": "X",
    "reason": "X-units-malformed",
    "note": "two readers could disagree",
@@ -2375,16 +2273,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "head_registry_text": "{\"schema\": \"takakazu.placement.units/1\", \"units\": [], \"units\": []}"
+   "add_text": [
+    [
+     "governance/units/beta/package.json",
+     "{\n \"unit\": \"beta/package\",\n \"unit\": \"beta/package\",\n \"experiment\": \"beta\",\n \"destinations\": [\n  \"model-kernel\"\n ],\n \"scope\": \"the scope of beta\"\n}\n"
+    ]
+   ]
   },
   {
-   "name": "units.json with NaN",
+   "name": "unit file with NaN",
    "class": "X",
    "reason": "X-units-malformed",
    "note": "not JSON",
@@ -2444,16 +2347,95 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "head_registry_text": "{\"schema\": \"takakazu.placement.units/1\", \"units\": [{\"unit\": NaN}]}"
+   "add_text": [
+    [
+     "governance/units/beta/package.json",
+     "{\n \"unit\": \"beta/package\",\n \"experiment\": \"beta\",\n \"destinations\": [\n  \"model-kernel\"\n ],\n \"scope\": NaN\n}\n"
+    ]
+   ]
   },
   {
-   "name": "units.json with another top-level member",
+   "name": "unit file whose value is a list",
+   "class": "X",
+   "reason": "X-units-malformed",
+   "note": "a unit is an object",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100755",
+     "experiments/beta/check.sh"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/README.md"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Beta/Basic.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/Axioms.lean"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/ci.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/cost.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/tested-claims.txt"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "experiments/beta/.gitignore"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "governance/units/beta/package.json"
+    ]
+   ],
+   "add_text": [
+    [
+     "governance/units/beta/package.json",
+     "[\n {\n  \"unit\": \"beta/package\",\n  \"experiment\": \"beta\",\n  \"destinations\": [\n   \"model-kernel\"\n  ],\n  \"scope\": \"the scope of beta\"\n }\n]\n"
+    ]
+   ]
+  },
+  {
+   "name": "unit file whose value is a string",
    "class": "X",
    "reason": "X-units-malformed",
    "note": "fail closed",
@@ -2513,16 +2495,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "head_registry_text": "{\"schema\": \"takakazu.placement.units/1\", \"units\": [{\"unit\": \"alpha/package\", \"experiment\": \"alpha\", \"destinations\": [\"model-kernel\"], \"scope\": \"the scope of alpha\"}, {\"unit\": \"gamma/package\", \"experiment\": \"gamma\", \"destinations\": [\"shared-math\", \"retain\"], \"scope\": \"the scope of gamma\"}, {\"unit\": \"crc16/package\", \"experiment\": \"crc16\", \"destinations\": [\"model-kernel\"], \"scope\": \"the scope of crc16\"}, {\"unit\": \"beta/package\", \"experiment\": \"beta\", \"destinations\": [\"model-kernel\"], \"scope\": \"the scope of beta\"}], \"allow\": [\"beta\"]}"
+   "add_text": [
+    [
+     "governance/units/beta/package.json",
+     "\"beta/package\"\n"
+    ]
+   ]
   },
   {
-   "name": "units.json whose units are not objects",
+   "name": "unit file that is not UTF-8 JSON text",
    "class": "X",
    "reason": "X-units-malformed",
    "note": "fail closed",
@@ -2582,82 +2569,20 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "head_registry_text": "{\"schema\": \"takakazu.placement.units/1\", \"units\": [\"beta/package\"]}"
-  },
-  {
-   "name": "units.json that is not UTF-8 JSON text",
-   "class": "X",
-   "reason": "X-units-malformed",
-   "note": "fail closed",
-   "changes": [
+   "add_text": [
     [
-     "A",
-     "000000",
-     "100755",
-     "experiments/beta/check.sh"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/README.md"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Beta.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Beta/Basic.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Axioms.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/ci.json"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/cost.json"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/tested-claims.txt"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/.gitignore"
-    ],
-    [
-     "M",
-     "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json",
+     {
+      "hex": "7b0a2022756e6974223a2022626574612f7061636b616765222c0a20226578706572696d656e74223a202262657461222c0a202264657374696e6174696f6e73223a205b0a2020226d6f64656c2d6b65726e656c220a205d2c0a202273636f7065223a202274686520ff73636f7065206f662062657461220a7d0a"
+     }
     ]
-   ],
-   "head_registry_text": ""
+   ]
   },
   {
    "name": "symbolic link in the new experiment",
@@ -2720,10 +2645,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "A",
@@ -2732,9 +2657,9 @@
      "experiments/beta/shared.py"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -2807,10 +2732,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "A",
@@ -2819,9 +2744,9 @@
      "experiments/beta/vendor"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -2894,10 +2819,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "A",
@@ -2906,9 +2831,9 @@
      "experiments/beta/odd"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -2999,10 +2924,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "U",
@@ -3011,9 +2936,9 @@
      "experiments/beta/Beta.lean"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -3086,10 +3011,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "A",
@@ -3098,9 +3023,9 @@
      "experiments/beta/../alpha/Alpha.lean"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -3173,10 +3098,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "A",
@@ -3185,9 +3110,9 @@
      "experiments/beta/out/manifest.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -3260,10 +3185,10 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ],
     [
      "A",
@@ -3272,9 +3197,9 @@
      "experiments/beta/.lake/build/x.olean"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -3305,15 +3230,18 @@
      "experiments/Beta_1/README.md"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "also": [
+    "X-units-unknown-experiment"
+   ],
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -3323,9 +3251,6 @@
       "scope": "the scope of beta"
      }
     ]
-   ],
-   "also": [
-    "X-units-unknown-experiment"
    ]
   },
   {
@@ -3443,15 +3368,15 @@
      "experiments/delta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -3464,10 +3389,10 @@
    ]
   },
   {
-   "name": "units.json added, not modified",
+   "name": "unit file added with an executable mode",
    "class": "X",
    "reason": "X-units-status",
-   "note": "the registry exists at the base",
+   "note": "a unit file has mode 100644",
    "changes": [
     [
      "A",
@@ -3526,13 +3451,13 @@
     [
      "A",
      "000000",
-     "100644",
-     "governance/units.json"
+     "100755",
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -3545,230 +3470,17 @@
    ]
   },
   {
-   "name": "units.json of the base unreadable",
+   "name": "unit file of the base reformatted, no unit added",
    "class": "X",
-   "reason": "X-units-base",
-   "note": "fail closed",
-   "changes": [
-    [
-     "A",
-     "000000",
-     "100755",
-     "experiments/beta/check.sh"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/README.md"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Beta.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Beta/Basic.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Axioms.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/ci.json"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/cost.json"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/tested-claims.txt"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/.gitignore"
-    ],
-    [
-     "M",
-     "100644",
-     "100644",
-     "governance/units.json"
-    ]
-   ],
-   "insert": [
-    [
-     3,
-     {
-      "unit": "beta/package",
-      "experiment": "beta",
-      "destinations": [
-       "model-kernel"
-      ],
-      "scope": "the scope of beta"
-     }
-    ]
-   ],
-   "base_registry_text": "{"
-  },
-  {
-   "name": "schema of units.json changed",
-   "class": "X",
-   "reason": "X-units-schema",
-   "note": "T8",
-   "changes": [
-    [
-     "A",
-     "000000",
-     "100755",
-     "experiments/beta/check.sh"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/README.md"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Beta.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Beta/Basic.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Axioms.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/ci.json"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/cost.json"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/tested-claims.txt"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/.gitignore"
-    ],
-    [
-     "M",
-     "100644",
-     "100644",
-     "governance/units.json"
-    ]
-   ],
-   "head_units": [
-    {
-     "unit": "alpha/package",
-     "experiment": "alpha",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of alpha"
-    },
-    {
-     "unit": "gamma/package",
-     "experiment": "gamma",
-     "destinations": [
-      "shared-math",
-      "retain"
-     ],
-     "scope": "the scope of gamma"
-    },
-    {
-     "unit": "crc16/package",
-     "experiment": "crc16",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of crc16"
-    },
-    {
-     "unit": "beta/package",
-     "experiment": "beta",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of beta"
-    }
-   ],
-   "head_schema": "takakazu.placement.units/2"
-  },
-  {
-   "name": "units.json reformatted, no unit inserted",
-   "class": "X",
-   "reason": "X-units-none",
+   "reason": "X-units-other-unit",
    "note": "not a registration",
    "changes": [
     [
      "M",
      "100644",
      "100644",
-     "governance/units.json"
+     "governance/units/gamma/package.json"
     ]
-   ],
-   "head_units": [
-    {
-     "unit": "alpha/package",
-     "experiment": "alpha",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of alpha"
-    },
-    {
-     "unit": "gamma/package",
-     "experiment": "gamma",
-     "destinations": [
-      "shared-math",
-      "retain"
-     ],
-     "scope": "the scope of gamma"
-    },
-    {
-     "unit": "crc16/package",
-     "experiment": "crc16",
-     "destinations": [
-      "model-kernel"
-     ],
-     "scope": "the scope of crc16"
-    }
    ]
   },
   {
@@ -3832,15 +3544,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
+     "A",
+     "000000",
      "100644",
-     "governance/units.json"
+     "governance/units/beta/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -3851,7 +3569,7 @@
      }
     ],
     [
-     4,
+     "governance/units/beta/core.json",
      {
       "unit": "beta/core",
       "experiment": "beta",
@@ -3930,15 +3648,27 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/beta/first.json"
+    ],
+    [
+     "A",
+     "000000",
      "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "governance/units/beta/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     0,
+     "governance/units/beta/first.json",
      {
       "unit": "beta/first",
       "experiment": "beta",
@@ -3955,7 +3685,7 @@
      }
     ],
     [
-     2,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -3966,7 +3696,7 @@
      }
     ],
     [
-     3,
+     "governance/units/beta/core.json",
      {
       "unit": "beta/core",
       "experiment": "beta",
@@ -4049,15 +3779,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
+     "A",
+     "000000",
      "100644",
-     "governance/units.json"
+     "governance/units/alpha/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -4068,7 +3804,7 @@
      }
     ],
     [
-     4,
+     "governance/units/alpha/core.json",
      {
       "unit": "alpha/core",
       "experiment": "alpha",
@@ -4147,15 +3883,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
+     "A",
+     "000000",
      "100644",
-     "governance/units.json"
+     "governance/units/delta/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -4166,7 +3908,7 @@
      }
     ],
     [
-     4,
+     "governance/units/delta/core.json",
      {
       "unit": "delta/core",
       "experiment": "delta",
@@ -4245,15 +3987,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
+     "A",
+     "000000",
      "100644",
-     "governance/units.json"
+     "governance/units/crc16/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -4264,7 +4012,7 @@
      }
     ],
     [
-     4,
+     "governance/units/crc16/core.json",
      {
       "unit": "crc16/core",
       "experiment": "crc16",
@@ -4343,15 +4091,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
+     "A",
+     "000000",
      "100644",
-     "governance/units.json"
+     "governance/units/delta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -4362,7 +4116,7 @@
      }
     ],
     [
-     4,
+     "governance/units/delta/package.json",
      {
       "unit": "delta/package",
       "experiment": "delta",
@@ -4435,15 +4189,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
+     "A",
+     "000000",
      "100644",
-     "governance/units.json"
+     "governance/units/beta/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -4454,7 +4214,7 @@
      }
     ],
     [
-     4,
+     "governance/units/beta/core.json",
      {
       "unit": "beta/core",
       "experiment": "beta",
@@ -4530,15 +4290,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
+     "A",
+     "000000",
      "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -4549,7 +4315,7 @@
      }
     ],
     [
-     4,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -4628,15 +4394,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
+     "A",
+     "000000",
      "100644",
-     "governance/units.json"
+     "governance/units/beta/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -4647,7 +4419,7 @@
      }
     ],
     [
-     4,
+     "governance/units/beta/core.json",
      {
       "unit": "beta/core",
       "experiment": "beta",
@@ -4667,10 +4439,10 @@
    ]
   },
   {
-   "name": "new experiment with two module units of the same name",
+   "name": "new experiment with a module unit in the file of another of its units",
    "class": "X",
-   "reason": "X-units-duplicate",
-   "note": "malformed: a unit name given twice in the head",
+   "reason": "X-units-field",
+   "note": "two files cannot hold one unit: the second is not the file of its unit",
    "changes": [
     [
      "A",
@@ -4727,15 +4499,27 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
+     "A",
+     "000000",
      "100644",
-     "governance/units.json"
+     "governance/units/beta/core.json"
+    ],
+    [
+     "A",
+     "000000",
+     "100644",
+     "governance/units/beta/other.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -4746,7 +4530,7 @@
      }
     ],
     [
-     4,
+     "governance/units/beta/core.json",
      {
       "unit": "beta/core",
       "experiment": "beta",
@@ -4763,7 +4547,7 @@
      }
     ],
     [
-     5,
+     "governance/units/beta/other.json",
      {
       "unit": "beta/core",
       "experiment": "beta",
@@ -4788,15 +4572,21 @@
    "note": "class R inserts exactly one unit; only class N may insert more",
    "changes": [
     [
-     "M",
+     "A",
+     "000000",
      "100644",
+     "governance/units/alpha/core.json"
+    ],
+    [
+     "A",
+     "000000",
      "100644",
-     "governance/units.json"
+     "governance/units/alpha/extra.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/alpha/core.json",
      {
       "unit": "alpha/core",
       "experiment": "alpha",
@@ -4813,7 +4603,7 @@
      }
     ],
     [
-     4,
+     "governance/units/alpha/extra.json",
      {
       "unit": "alpha/extra",
       "experiment": "alpha",
@@ -4892,15 +4682,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -4974,15 +4764,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -5055,15 +4845,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -5134,15 +4924,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -5215,15 +5005,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -5299,15 +5089,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/pkg.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/pkg.json",
      {
       "unit": "beta/pkg",
       "experiment": "beta",
@@ -5380,15 +5170,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/alpha/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/alpha/package.json",
      {
       "unit": "alpha/package",
       "experiment": "beta",
@@ -5407,15 +5197,15 @@
    "note": "T8",
    "changes": [
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/alpha/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/alpha/core.json",
      {
       "unit": "alpha/core",
       "experiment": "alpha",
@@ -5431,29 +5221,16 @@
    ]
   },
   {
-   "name": "second unit with an existing name",
+   "name": "unit of an existing name written over its file",
    "class": "X",
-   "reason": "X-units-duplicate",
-   "note": "T8",
+   "reason": "X-units-other-unit",
+   "note": "T8: the file of the unit exists at the base, so the change modifies it",
    "changes": [
     [
      "M",
      "100644",
      "100644",
-     "governance/units.json"
-    ]
-   ],
-   "insert": [
-    [
-     3,
-     {
-      "unit": "alpha/package",
-      "experiment": "alpha",
-      "destinations": [
-       "model-kernel"
-      ],
-      "scope": "another scope"
-     }
+     "governance/units/alpha/package.json"
     ]
    ]
   },
@@ -5464,15 +5241,15 @@
    "note": "T9",
    "changes": [
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/crc16/tables.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/crc16/tables.json",
      {
       "unit": "crc16/tables",
       "experiment": "crc16",
@@ -5497,15 +5274,15 @@
    "note": "T8",
    "changes": [
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/ghost/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/ghost/package.json",
      {
       "unit": "ghost/package",
       "experiment": "ghost",
@@ -5578,15 +5355,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/alpha/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/alpha/core.json",
      {
       "unit": "alpha/core",
       "experiment": "alpha",
@@ -5665,15 +5442,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/core.json",
      {
       "unit": "beta/core",
       "experiment": "beta",
@@ -5808,15 +5585,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -5883,15 +5660,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -5964,15 +5741,15 @@
      "experiments/beta/tools/check.sh"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -6052,15 +5829,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -6133,15 +5910,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -6214,15 +5991,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -6295,15 +6072,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -6379,15 +6156,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -6460,15 +6237,15 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -6482,7 +6259,7 @@
    ]
   },
   {
-   "name": "units.json with a number that overflows to infinity",
+   "name": "unit file with a number that overflows to infinity",
    "class": "X",
    "reason": "X-units-malformed",
    "note": "1e999 is not finite",
@@ -6542,16 +6319,21 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "head_registry_text": "{\n \"schema\": \"takakazu.placement.units/1\",\n \"units\": [\n  {\n   \"unit\": \"alpha/package\",\n   \"experiment\": \"alpha\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of alpha\"\n  },\n  {\n   \"unit\": \"gamma/package\",\n   \"experiment\": \"gamma\",\n   \"destinations\": [\n    \"shared-math\",\n    \"retain\"\n   ],\n   \"scope\": \"the scope of gamma\"\n  },\n  {\n   \"unit\": \"crc16/package\",\n   \"experiment\": \"crc16\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of crc16\"\n  },\n  {\n   \"unit\": \"beta/package\",\n   \"experiment\": \"beta\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of beta\",\n   \"manifests\": [\n    1e999\n   ]\n  }\n ]\n}\n"
+   "add_text": [
+    [
+     "governance/units/beta/package.json",
+     "{\n \"unit\": \"beta/package\",\n \"experiment\": \"beta\",\n \"destinations\": [\n  \"model-kernel\"\n ],\n \"scope\": \"the scope of beta\",\n \"manifests\": [\n  1e999\n ]\n}\n"
+    ]
+   ]
   },
   {
-   "name": "units.json with a number that is not an integer",
+   "name": "unit file with a number that is not an integer",
    "class": "X",
    "reason": "X-units-malformed",
    "note": "the registry holds no such number",
@@ -6611,19 +6393,24 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "head_registry_text": "{\n \"schema\": \"takakazu.placement.units/1\",\n \"units\": [\n  {\n   \"unit\": \"alpha/package\",\n   \"experiment\": \"alpha\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of alpha\"\n  },\n  {\n   \"unit\": \"gamma/package\",\n   \"experiment\": \"gamma\",\n   \"destinations\": [\n    \"shared-math\",\n    \"retain\"\n   ],\n   \"scope\": \"the scope of gamma\"\n  },\n  {\n   \"unit\": \"crc16/package\",\n   \"experiment\": \"crc16\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of crc16\"\n  },\n  {\n   \"unit\": \"beta/package\",\n   \"experiment\": \"beta\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of beta\",\n   \"manifests\": [\n    1.5\n   ]\n  }\n ]\n}\n"
+   "add_text": [
+    [
+     "governance/units/beta/package.json",
+     "{\n \"unit\": \"beta/package\",\n \"experiment\": \"beta\",\n \"destinations\": [\n  \"model-kernel\"\n ],\n \"scope\": \"the scope of beta\",\n \"manifests\": [\n  1.5\n ]\n}\n"
+    ]
+   ]
   },
   {
-   "name": "units.json made executable",
+   "name": "unit file of the base made executable",
    "class": "X",
-   "reason": "X-units-status",
-   "note": "the mode of the registry is unchanged",
+   "reason": "X-units-other-unit",
+   "note": "T8: an existing file changes mode",
    "changes": [
     [
      "A",
@@ -6680,15 +6467,21 @@
      "experiments/beta/.gitignore"
     ],
     [
+     "A",
+     "000000",
+     "100644",
+     "governance/units/beta/package.json"
+    ],
+    [
      "M",
      "100644",
      "100755",
-     "governance/units.json"
+     "governance/units/alpha/package.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -6701,91 +6494,7 @@
    ]
   },
   {
-   "name": "units.json rewritten in another format, with one unit inserted",
-   "class": "X",
-   "reason": "X-units-format",
-   "note": "the textual change is the inserted unit only",
-   "changes": [
-    [
-     "A",
-     "000000",
-     "100755",
-     "experiments/beta/check.sh"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/README.md"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Beta.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Beta/Basic.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/Axioms.lean"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/ci.json"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/cost.json"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/tested-claims.txt"
-    ],
-    [
-     "A",
-     "000000",
-     "100644",
-     "experiments/beta/.gitignore"
-    ],
-    [
-     "M",
-     "100644",
-     "100644",
-     "governance/units.json"
-    ]
-   ],
-   "head_registry_text": "{\n  \"schema\": \"takakazu.placement.units/1\",\n  \"units\": [\n    {\n      \"unit\": \"alpha/package\",\n      \"experiment\": \"alpha\",\n      \"destinations\": [\n        \"model-kernel\"\n      ],\n      \"scope\": \"the scope of alpha\"\n    },\n    {\n      \"unit\": \"gamma/package\",\n      \"experiment\": \"gamma\",\n      \"destinations\": [\n        \"shared-math\",\n        \"retain\"\n      ],\n      \"scope\": \"the scope of gamma\"\n    },\n    {\n      \"unit\": \"crc16/package\",\n      \"experiment\": \"crc16\",\n      \"destinations\": [\n        \"model-kernel\"\n      ],\n      \"scope\": \"the scope of crc16\"\n    },\n    {\n      \"unit\": \"beta/package\",\n      \"experiment\": \"beta\",\n      \"destinations\": [\n        \"model-kernel\"\n      ],\n      \"scope\": \"the scope of beta\"\n    }\n  ]\n}\n"
-  },
-  {
-   "name": "units.json with its keys sorted, with one unit inserted",
-   "class": "X",
-   "reason": "X-units-other-unit",
-   "note": "the order of keys is part of a unit",
-   "changes": [
-    [
-     "M",
-     "100644",
-     "100644",
-     "governance/units.json"
-    ]
-   ],
-   "head_registry_text": "{\n \"schema\": \"takakazu.placement.units/1\",\n \"units\": [\n  {\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"experiment\": \"alpha\",\n   \"scope\": \"the scope of alpha\",\n   \"unit\": \"alpha/package\"\n  },\n  {\n   \"destinations\": [\n    \"shared-math\",\n    \"retain\"\n   ],\n   \"experiment\": \"gamma\",\n   \"scope\": \"the scope of gamma\",\n   \"unit\": \"gamma/package\"\n  },\n  {\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"experiment\": \"crc16\",\n   \"scope\": \"the scope of crc16\",\n   \"unit\": \"crc16/package\"\n  },\n  {\n   \"unit\": \"unregistered/package\",\n   \"experiment\": \"unregistered\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of unregistered\"\n  }\n ]\n}\n"
-  },
-  {
-   "name": "units.json without the final newline",
+   "name": "unit file in another format",
    "class": "X",
    "reason": "X-units-format",
    "note": "format of the repository",
@@ -6845,19 +6554,38 @@
      "experiments/beta/.gitignore"
     ],
     [
+     "A",
+     "000000",
+     "100644",
+     "governance/units/beta/package.json"
+    ]
+   ],
+   "add_text": [
+    [
+     "governance/units/beta/package.json",
+     "{\n  \"unit\": \"beta/package\",\n  \"experiment\": \"beta\",\n  \"destinations\": [\n    \"model-kernel\"\n  ],\n  \"scope\": \"the scope of beta\"\n}\n"
+    ]
+   ]
+  },
+  {
+   "name": "unit file of the base rewritten with its keys sorted",
+   "class": "X",
+   "reason": "X-units-other-unit",
+   "note": "the order of keys is part of a unit",
+   "changes": [
+    [
      "M",
      "100644",
      "100644",
-     "governance/units.json"
+     "governance/units/alpha/package.json"
     ]
-   ],
-   "head_registry_text": "{\n \"schema\": \"takakazu.placement.units/1\",\n \"units\": [\n  {\n   \"unit\": \"alpha/package\",\n   \"experiment\": \"alpha\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of alpha\"\n  },\n  {\n   \"unit\": \"gamma/package\",\n   \"experiment\": \"gamma\",\n   \"destinations\": [\n    \"shared-math\",\n    \"retain\"\n   ],\n   \"scope\": \"the scope of gamma\"\n  },\n  {\n   \"unit\": \"crc16/package\",\n   \"experiment\": \"crc16\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of crc16\"\n  },\n  {\n   \"unit\": \"beta/package\",\n   \"experiment\": \"beta\",\n   \"destinations\": [\n    \"model-kernel\"\n   ],\n   \"scope\": \"the scope of beta\"\n  }\n ]\n}"
+   ]
   },
   {
-   "name": "units.json of the base in another format",
+   "name": "unit file without the final newline",
    "class": "X",
-   "reason": "X-units-base",
-   "note": "fail closed",
+   "reason": "X-units-format",
+   "note": "format of the repository",
    "changes": [
     [
      "A",
@@ -6914,26 +6642,18 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "add_text": [
     [
-     3,
-     {
-      "unit": "beta/package",
-      "experiment": "beta",
-      "destinations": [
-       "model-kernel"
-      ],
-      "scope": "the scope of beta"
-     }
+     "governance/units/beta/package.json",
+     "{\n \"unit\": \"beta/package\",\n \"experiment\": \"beta\",\n \"destinations\": [\n  \"model-kernel\"\n ],\n \"scope\": \"the scope of beta\"\n}"
     ]
-   ],
-   "base_registry_text": "{\"schema\": \"takakazu.placement.units/1\", \"units\": [{\"unit\": \"alpha/package\", \"experiment\": \"alpha\", \"destinations\": [\"model-kernel\"], \"scope\": \"the scope of alpha\"}, {\"unit\": \"gamma/package\", \"experiment\": \"gamma\", \"destinations\": [\"shared-math\", \"retain\"], \"scope\": \"the scope of gamma\"}, {\"unit\": \"crc16/package\", \"experiment\": \"crc16\", \"destinations\": [\"model-kernel\"], \"scope\": \"the scope of crc16\"}]}"
+   ]
   },
   {
    "name": "edit of an experiment that another one requires",
@@ -6956,15 +6676,15 @@
    "note": "T9: computed from the base",
    "changes": [
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/lemma/core.json"
     ]
    ],
-   "insert": [
+   "add": [
     [
-     3,
+     "governance/units/lemma/core.json",
      {
       "unit": "lemma/core",
       "experiment": "lemma",
@@ -7043,15 +6763,18 @@
      "experiments/missing-lemma/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/missing-lemma/package.json"
     ]
    ],
-   "insert": [
+   "also": [
+    "X-units-protected"
+   ],
+   "add": [
     [
-     3,
+     "governance/units/missing-lemma/package.json",
      {
       "unit": "missing-lemma/package",
       "experiment": "missing-lemma",
@@ -7061,9 +6784,6 @@
       "scope": "the scope of missing-lemma"
      }
     ]
-   ],
-   "also": [
-    "X-units-protected"
    ]
   },
   {
@@ -7127,15 +6847,16 @@
      "experiments/beta/.gitignore"
     ],
     [
-     "M",
+     "A",
+     "000000",
      "100644",
-     "100644",
-     "governance/units.json"
+     "governance/units/beta/package.json"
     ]
    ],
-   "insert": [
+   "required_unreadable": true,
+   "add": [
     [
-     3,
+     "governance/units/beta/package.json",
      {
       "unit": "beta/package",
       "experiment": "beta",
@@ -7145,8 +6866,107 @@
       "scope": "the scope of beta"
      }
     ]
+   ]
+  },
+  {
+   "name": "the former registry governance/units.json added",
+   "class": "X",
+   "reason": "X-path-governance",
+   "note": "the units are one file each; a change written for the former registry is not a registration",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100644",
+     "governance/units.json"
+    ]
+   ]
+  },
+  {
+   "name": "unit in the file of another name",
+   "class": "X",
+   "reason": "X-units-field",
+   "note": "the file of a unit is governance/units/<unit>.json",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100644",
+     "governance/units/alpha/core.json"
+    ]
    ],
-   "required_unreadable": true
+   "add": [
+    [
+     "governance/units/alpha/core.json",
+     {
+      "unit": "alpha/other",
+      "experiment": "alpha",
+      "modules": [
+       "Alpha"
+      ],
+      "theorems": [
+       "Alpha.t"
+      ],
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "s"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "unit in the directory of another experiment",
+   "class": "X",
+   "reason": "X-units-field",
+   "note": "the file of a unit is governance/units/<unit>.json",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100644",
+     "governance/units/gamma/core.json"
+    ]
+   ],
+   "add": [
+    [
+     "governance/units/gamma/core.json",
+     {
+      "unit": "alpha/core",
+      "experiment": "alpha",
+      "modules": [
+       "Alpha"
+      ],
+      "theorems": [
+       "Alpha.t"
+      ],
+      "destinations": [
+       "model-kernel"
+      ],
+      "scope": "s"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "file under governance/units/ that is not a unit",
+   "class": "X",
+   "reason": "X-units-malformed",
+   "note": "fail closed",
+   "changes": [
+    [
+     "A",
+     "000000",
+     "100644",
+     "governance/units/README.md"
+    ]
+   ],
+   "add_text": [
+    [
+     "governance/units/README.md",
+     "notes\n"
+    ]
+   ]
   }
  ]
 }
