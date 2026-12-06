@@ -261,6 +261,31 @@ def mutantDetections : List (String × Nat) := [
 
 def operationCount : Nat := sequenceCount * sequenceLength
 
+/-! ### The GPU host
+
+What `experiments/gpu-conformance/run-lifecycle.sh` observed, as its committed record
+`experiments/gpu-conformance/records/lifecycle.json` holds it; check.sh verifies the text below
+against that record (tested-claims.txt). -/
+
+/-- The date of the recorded run. -/
+def gpuRunDate : String := "2026-12-06"
+
+/-- For each variant of the resident GPU host (PREREGISTRATION-gpu.md, section 5): the number of
+sequences in which it differs from the trace, and what detected it (`trace`, or `signal`: a
+completion reported without the completion signal of its submission). -/
+def gpuMutantDetections : List (String × Nat × String) := [
+  ("uninitialized-device-buffer", 962, "trace"), ("submission-as-completion", 0, "signal"),
+  ("shared-scratch", 133, "trace"), ("in-place", 967, "trace"), ("stale-bind-group", 135, "trace"),
+  ("stale-read", 377, "trace"), ("failed-commit", 250, "trace"), ("fault-in-committed", 249, "trace"),
+  ("wrong-binding", 95, "trace")]
+
+/-- The platform of the recorded run. -/
+def gpuPlatform : String :=
+  "on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver: software Vulkan) through wgpu 30.0.2, compiled by rustc 1.97.1 (release profile) on x86_64 Linux"
+
+def gpuEvidence (what : String) : String :=
+  s!"experiments/gpu-conformance/run-lifecycle.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/lifecycle.json (run of {gpuRunDate}): {what}, {gpuPlatform}"
+
 def coverageText : String :=
   ", ".intercalate (coverage.map fun (k, n) => s!"{k} {n}")
 
@@ -299,10 +324,23 @@ def claims : List Claim := [
     "check.sh: host.rs --mutant VARIANT (section 6 of PREREGISTRATION.md), compiled with rustc 1.97.1 on x86_64 Linux, against `generate trace`",
     s!"each variant differs from the model in at least one sequence of the trace; the number of sequences (of {sequenceCount}) in which it differs: " ++
       ", ".intercalate (mutantDetections.map fun (m, n) => s!"{m} {n}")⟩,
-  ⟨"host_contract_all_sequences", .unknown, "none: host.rs is written by hand and is not proven",
-    "that host.rs realizes the contract on every sequence of operations, beyond the tested ones"⟩,
-  ⟨"gpu_resident_lifecycle", .unknown, "none: not run",
-    "a host that keeps the state resident in GPU buffers (allocation, binding, ping-pong or in-place updates, synchronization of a queue submission with its completion, disposal), its negative controls (an uninitialized device buffer, a submission taken as its completion, overlapping writes of two submissions, outstanding readers, another instance's buffer, device loss, allocation failure) and its measurements on Mesa lavapipe (software Vulkan) or on a physical GPU"⟩
+  ⟨"host_contract_all_sequences", .unknown, "none: host.rs and the GPU hosts of experiments/gpu-conformance/src/bin/lifecycle.rs are written by hand and are not proven",
+    "that host.rs and the GPU hosts realize the contract on every sequence of operations, beyond the tested ones, and the GPU hosts on every Vulkan driver"⟩,
+  ⟨"gpu_host_matches_model", .tested,
+    gpuEvidence "src/bin/lifecycle.rs of gpu-conformance (hand-written from section 3 of PREREGISTRATION.md and from PREREGISTRATION-gpu.md, not from the Lean code), against `generate trace`; the step is the WGSL heat_advance of `lake exe generate wesl` of experiments/heat-grid, unchanged, inside a hand-written compute entry of one invocation",
+    s!"on {sequenceCount} pseudo-random sequences of {sequenceLength} operations ({operationCount} operations), two GPU hosts each gave the same observation or failure as the model on every operation, observed cells compared bit for bit: the resident host (each instance owns two storage buffers on the device, ping-pong, and a staging buffer for queries, created at init and destroyed at dispose; a ticket is bound to the queue submission of its dispatch; commit swaps the roles of the two buffers) with 0 mismatched, and the fresh host (the cells on the host; per submit a source buffer with the committed cells uploaded, a destination and a staging buffer, read back at complete) with 0 mismatched, on the same {operationCount} operations. The trace covers all {allKinds.length} kinds for each host. complete waits for the queue submission of its ticket (Device::poll, PollType::Wait with its submission index) and reports only after the completion signal of that submission (resident: the callback of Queue::on_submitted_work_done; fresh: the map callback of its staging buffer): 0 completions without a signal for the resident host and 0 for the fresh host. An injected fault (complete with failure) overwrites half of the scratch buffer after the work completed; the committed state the later queries of the trace observe stays unchanged. A copy of the trace with one result changed is rejected (1 mismatched). This tests the hosts on these sequences and this driver only; nothing about them is proven, and nothing here is evidence about a physical GPU"⟩,
+  ⟨"gpu_host_negative_controls", .tested,
+    gpuEvidence "src/bin/lifecycle.rs diff --mutant VARIANT (the resident host; PREREGISTRATION-gpu.md, section 5), against `generate trace`",
+    s!"each variant is detected; the number of sequences (of {sequenceCount}) in which it differs from the model, and what detected it (trace: a sequence differs; signal: a completion was reported without the completion signal of its submission): " ++
+      ", ".intercalate (gpuMutantDetections.map fun (m, n, by_) => s!"{m} {n} ({by_})") ++
+      ". The variant submission-as-completion gives the same observations as the model on every operation: on the single queue of wgpu every later copy or dispatch is ordered after the step, so the trace cannot see a missing wait, and only the count of completions without a signal detects it"⟩,
+  ⟨"gpu_realization_counts", .tested,
+    gpuEvidence "src/bin/lifecycle.rs measure (PREREGISTRATION-gpu.md, section 6): one instance from fixed pseudo-random cells below 2^24, taken through the given number of cycles of submit, complete and commit and queried once, with the generated WGSL heat_advance of experiments/heat-grid for 8, 16 and 32 cells (held ends), 5 runs each",
+    "for 8, 16 and 32 cells and 16 and 256 steps, the final cells of each realization equal the CPU iteration of the generated Rust heat_advance (0 mismatched cells in total), and the device work per step is the same at every size and step count: fresh: buffers 3, uploads 1, readbacks 1, dispatches 1, submissions 1; resident: buffers 0, uploads 0, readbacks 0, dispatches 1, submissions 1; in place: buffers 0, uploads 0, readbacks 0, dispatches 1, submissions 1. The in-place realization is measured on this workload only, where every step is committed before anything else happens: on the trace it is the variant in-place, which the comparison detects. The median times per step are recorded under the keys measured. of the record as information about lavapipe on the machine of the run (software Vulkan on a CPU); they are not claimed"⟩,
+  ⟨"gpu_physical_device", .unknown, "none: not run; no physical GPU was available",
+    "the claims gpu_host_matches_model, gpu_host_negative_controls and gpu_realization_counts on a physical GPU, and any time per step on one"⟩,
+  ⟨"gpu_device_loss_allocation_failure", .unknown, "none: not run; the contract has no outcome for them",
+    "the behaviour of the GPU hosts under device loss, allocation failure and outstanding readers of a mapped buffer"⟩
 ]
 
 /-- The target and the layer of the claims that the shared table `Report.place` does not place. -/
@@ -312,7 +350,8 @@ def places : String → Option (Report.Target × Report.Layer)
   | "reset_restores" => some (.shared, .model)
   | "cpu_host_matches_model" | "cpu_host_negative_controls" | "host_contract_all_sequences" =>
     some (.rust, .execution)
-  | "gpu_resident_lifecycle" => some (.wesl, .execution)
+  | "gpu_host_matches_model" | "gpu_host_negative_controls" | "gpu_realization_counts"
+  | "gpu_physical_device" | "gpu_device_loss_allocation_failure" => some (.wesl, .execution)
   | _ => none
 
 #guard Report.allPlaced places claims
