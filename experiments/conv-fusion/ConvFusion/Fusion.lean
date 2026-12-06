@@ -97,8 +97,8 @@ theorem staged_eq_fused {m n w ninv winv : Nat} (h : Admissible m n w ninv)
   intro i _
   rw [ntt_stage h hwinv, mul_mod_assoc3]
 
-/-- The fused form with any precomputed `spec12` is the convolution with the convolution of
-the two filters, modulo `m`. -/
+/-- The fused form, with the spectrum `spec12` of the two filters `h1` and `h2`, is the
+convolution with the convolution of `h1` and `h2`, modulo `m`, below `n`. -/
 theorem fused_eq_conv {m n w ninv winv : Nat} (h : Admissible m n w ninv)
     (hwinv : winv % m = w ^ (n - 1) % m) (x h1 h2 : Nat → Nat) {k : Nat} (hk : k < n) :
     fused m n w winv ninv x h1 h2 k = cconv n x (cconv n h1 h2) k % m := by

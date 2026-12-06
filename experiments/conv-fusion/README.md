@@ -30,15 +30,16 @@ The values are residues modulo `m`, natural numbers: there is no floating point,
 
 `fuse` rewrites a chain into a plan:
 - each maximal run of consecutive filters becomes one `spectral` step whose spectrum is the product of their spectra;
-- every other step is kept in order as a `point` step;
-- nothing is merged across a non-filter step.
+- every other step is kept in order as a `point` step.
+
+Proven for every chain: the `point` steps of the plan are the non-filter steps of the chain, in their original order (`fuse_points`), and the plan has exactly one spectral step per maximal run of consecutive filters (`spectral_eq_runs`).
 
 This is the form a later linear shift-invariance check could connect to; nothing here depends on another experiment's code.
 
 ## Theorems
 
-`lake env lean Axioms.lean` lists 53 names:
-- 50 of this package;
+`lake env lean Axioms.lean` lists 57 names:
+- 54 of this package;
 - 3 of `NttConvolution` that the claims name (`intt_ntt`, `ntt_cconv`, `intt_mul_ntt`).
 
 Each depends only on axioms among `propext`, `Classical.choice` and `Quot.sound`, which check.sh checks (`scripts/check-axioms.py`). The controls and `instances_ok` depend on no axiom.
@@ -55,6 +56,9 @@ Each depends only on axioms among `propext`, `Classical.choice` and `Quot.sound`
 | `stage_congr`, `mul_mod_assoc3` | a stage reads its spectrum and signal below `n` only; `a * b % m * c % m = a * (b * c % m) % m` |
 | `fuse_run` | admissible, `winv = w^(n-1)`, every chain, signal and `k < n`: `runPlan (fuse ss) y k = runChain ss y k` |
 | `stage_merge` | a filter followed by a spectral step is one spectral step with the product spectrum, on every index |
+| `fuse_points` | every chain `ss`: `pointSteps (fuse ss) = nonFilters ss`, the `point` steps of the plan are the non-filter steps of the chain, in order |
+| `spectral_eq_runs`, `fuse_filter_head` | every chain `ss`: `spectralCount (fuse ss) = runs ss`, one spectral step per maximal run of consecutive filters (`runs` counts each run at its last filter); the plan of a chain that starts with a filter starts with a spectral step |
+| `planTransforms_eq` | every chain `ss`: `planTransforms ss = 2 * runs ss + filterCount ss`, where `planTransforms ss = 2 * spectralCount (fuse ss) + filterCount ss` counts, for one signal, a forward and an inverse transform per spectral step and one forward transform per filter spectrum |
 | `spectral_le_filters`, `fuse_filters` | the plan has at most one spectral step per filter; a chain of `s ≥ 1` filters only becomes one spectral step |
 | `Step.run_congr`, `Plan.run_congr`, `runPlan_congr`, `runChain_congr` | a step, a plan or a chain reads its signal below `n` only, for the indices below `n` |
 | `Count.times_eq`, `stagedRecomputed_eq`, `stagedPre_eq`, `fusedPre_eq`, `directStaged_eq`, `directCombined_eq` | the closed forms of the counts (see Cost) for every `n, s, k` |
@@ -85,13 +89,13 @@ The chain differs from both in every control.
 | remod 256 (`remod_rejected`) | all `200` | all `288` | all `800` | all `32` |
 | halve (`halve_rejected`) | `1, 0, …` | all `0` | `1, 2, 1, 0, …` | `0, 1, 0, …` |
 
-**Padding** (`padding_rejected`, `padding_enough`):
+**Padding** (`padding_rejected`, `padding_enough`). This is not a control where fusion alone is wrong: it compares cyclic with linear convolution, and the staged form wraps the same way as the fused one (`staged_eq_fused`).
 - *Insufficient padding.* The intended result is the linear convolution of four, four and three ones: `1, 3, 6, 9, 10, 9, 6, 3, 1`. The fused cyclic convolution of length 8 wraps index 8 onto index 0: `2, 3, 6, 9, 10, 9, 6, 3`.
 - *Enough padding.* With four, three and three ones (`4 + 3 + 3 = 8 + 2`), both are `1, 3, 6, 8, 8, 6, 3, 1`, and the linear one is `0` at index 8.
 
 **Normalization per stage** (`norm_twice_rejected`). With `x = h1 = h2 = (1, 0, …)`, the inverse with `ninv * ninv` gives `57331, 0, …` where the fused form gives `1, 0, …`.
 
-Each is a single input. It shows that a fusion across the step is wrong, not how often.
+Each is a single input. A step control shows that a fusion across the step is wrong, not how often.
 
 **Controls counted.** These are sampled observations, not guarantees. On 104 case vectors per instance (4 edge triples and 100 pseudo-random triples of residues), each cell is the number of vectors on which the chain with the step differs from the fused values. Two more columns:
 - *norm2*: the number of vectors on which the inverse with `ninv * ninv` differs from the fused values.
@@ -167,11 +171,7 @@ The manifest (`lake exe generate manifest`) lists each claim with its status. Th
 
 ## Deviations from the pre-registration
 
-- **H5, the count of transforms.** The pre-registration stated "the number of transforms of its result is the number of maximal filter runs times two plus the number of filters". That exact count is not proven. What is proven is weaker:
-  - at most one spectral step per filter (`spectral_le_filters`);
-  - a chain of filters only becomes one spectral step (`fuse_filters`).
-
-  The exactness of the rewrite (`fuse_run`) is proven as registered.
+- **H5, the count of transforms.** The pre-registration stated "the number of transforms of its result is the number of maximal filter runs times two plus the number of filters". The registered statement does not define how transforms are counted. Here the count is the definition `planTransforms` (a forward and an inverse transform per spectral step, one forward transform per filter spectrum, for one signal, as in `ConvFusion.Cost`), and `planTransforms_eq` proves it equal to `2 * runs + filters` for every chain. The substantive part is `spectral_eq_runs`. The exactness of the rewrite (`fuse_run`) and "never merges across a non-filter stage", as `fuse_points` (the point steps are the non-filter steps, in order) together with `spectral_eq_runs`, are proven. No theorem states which filters' spectra each spectral step multiplies; `fuse_run` constrains it only through the values.
 - **The oracle.** Section 3 said the oracle would use `pow` for transforms. The oracle computes no transform at all. It checks the transform-domain values against double-loop convolutions in the original domain, and uses `pow` only to check `w^n = 1` and `winv = w^(n-1)` for each instance.
 - **Not in the pre-registration:**
   - the tabulation theorems (`ConvFusion.Tab`), needed so that the compiled generator does not recompute nested functions and its values are still those of the definitions;
@@ -183,8 +183,8 @@ Sizes against the stopping rule:
 
 | Part | Lean lines | Guide |
 |---|---|---|
-| H1 to H4 (`Assoc`, `Fusion`, `Cost`, `Controls`, `Instances`) | 566 | about 600 |
-| H5 (`Pipeline`) | 179 | about 300 |
+| H1 to H4 (`Assoc`, `Fusion`, `Cost`, `Controls`, `Instances`) | 569 | about 600 |
+| H5 (`Pipeline`) | 266 | about 300 |
 | Tabulation (`Tab`) | 85 | — |
 
 ## Not proven

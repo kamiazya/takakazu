@@ -23,6 +23,10 @@ import ConvFusion
 #print axioms ConvFusion.fuse_run
 #print axioms ConvFusion.spectral_le_filters
 #print axioms ConvFusion.fuse_filters
+#print axioms ConvFusion.fuse_filter_head
+#print axioms ConvFusion.spectral_eq_runs
+#print axioms ConvFusion.planTransforms_eq
+#print axioms ConvFusion.fuse_points
 #print axioms ConvFusion.Count.add_def
 #print axioms ConvFusion.Count.times_eq
 #print axioms ConvFusion.stagedRecomputed_eq

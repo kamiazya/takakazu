@@ -17,15 +17,18 @@ the indices below 8, at the instance of `experiments/ntt-convolution`: `m = 6552
 * Nonlinear step (`square_rejected`): the square modulo `m` after the first filter.
 * Another modulus (`remod_rejected`): the residues reduced modulo `256` after the first filter.
 * Integer rounding (`halve_rejected`): the floor of the half after the first filter.
-* Padding (`padding_rejected`): the intended result is the linear convolution of three
-  sequences of four, four and three ones (`lconv` of length 16, twice); the fused cyclic
-  convolution of length 8 wraps its coefficient of index 8 onto index 0. With four, three and
-  three ones (`4 + 3 + 3 = 8 + 2`) the two agree on the indices below 8 and the linear one is
-  zero from index 8 (`padding_enough`).
 * Normalization per stage (`norm_twice_rejected`): the fused inverse with `ninv * ninv`
   returns `ninv` times the result, here `57331` in place of `1`.
 
 Each is a single input: a control shows that a fusion across the step is wrong, not how often.
+
+Padding (`padding_rejected`, `padding_enough`) is a separate control: it compares the cyclic
+with the linear convolution, not the fused with the staged form, which wraps the same way
+(`staged_eq_fused`). The intended result is the linear convolution of three sequences of
+four, four and three ones (`lconv` of length 16, twice); the fused cyclic convolution of
+length 8 wraps its coefficient of index 8 onto index 0. With four, three and three ones
+(`4 + 3 + 3 = 8 + 2`) the two agree on the indices below 8 and the linear one is zero from
+index 8.
 -/
 
 namespace ConvFusion

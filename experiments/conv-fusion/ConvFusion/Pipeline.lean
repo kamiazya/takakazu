@@ -11,15 +11,18 @@ not a convolution and acts on the residues of each index: `crop c` (zero from th
 
 `fuse` rewrites the chain into a plan of `spectral H` steps (one forward transform, a product
 with the spectrum `H`, one inverse transform) and `point` steps. It merges each maximal run of
-consecutive filters into one spectral step whose spectrum is the product of their spectra; a
-non-filter step ends a run, so `fuse` never merges across one. `fuse_run` proves that the plan
-returns what the chain returns, on every index below `n`, for every chain and every signal,
-under the parameters of `NttConvolution.intt_ntt`. The negative controls
-(`ConvFusion.Controls`) show that moving a non-filter step across a filter changes the result.
+consecutive filters into one spectral step whose spectrum is the product of their spectra.
+`fuse_run` proves that the plan returns what the chain returns, on every index below `n`, for
+every chain and every signal, under the parameters of `NttConvolution.intt_ntt`. `fuse_points`
+proves that the `point` steps of the plan are the non-filter steps of the chain, in their
+original order, and `spectral_eq_runs` that the plan has exactly one spectral step per maximal
+run of consecutive filters. The negative controls (`ConvFusion.Controls`) show that moving a
+non-filter step across a filter changes the result.
 
-The number of transforms of the plan is two per spectral step; `spectral_le_filters` bounds the
-spectral steps by the filters, and a chain of `s ≥ 1` filters only becomes one spectral step
-(`fuse_filters`).
+The transforms of the plan for one signal, two per spectral step and one per filter spectrum,
+are two per maximal run plus one per filter (`planTransforms_eq`). Also `spectral_le_filters`
+bounds the spectral steps by the filters, and a chain of `s ≥ 1` filters only becomes one
+spectral step (`fuse_filters`).
 
 This module depends on Lean core and `NttConvolution` only.
 -/
@@ -175,5 +178,89 @@ theorem fuse_filters (m n w : Nat) (hs : List (Nat → Nat)) (f : Nat → Nat) :
     refine ⟨fun i => ntt m n w f i * H i % m, ?_⟩
     simp only [List.map] at hH ⊢
     rw [fuse, hH]
+
+/-- Whether a chain starts with a filter. -/
+def startsFilter : List Step → Bool
+  | .filter _ :: _ => true
+  | _ => false
+
+/-- The number of maximal runs of consecutive filters of a chain, each counted at its last
+filter: a filter not followed by a filter. -/
+def runs : List Step → Nat
+  | [] => 0
+  | .filter _ :: r => if startsFilter r then runs r else runs r + 1
+  | _ :: r => runs r
+
+/-- The non-filter steps of a chain, in order. -/
+def nonFilters : List Step → List Step
+  | [] => []
+  | .filter _ :: r => nonFilters r
+  | s :: r => s :: nonFilters r
+
+/-- The steps of the `point` steps of a plan, in order. -/
+def pointSteps : List Plan → List Step
+  | [] => []
+  | .spectral _ :: r => pointSteps r
+  | .point s :: r => s :: pointSteps r
+
+/-- The rewrite of a chain that starts with a filter starts with a spectral step. -/
+theorem fuse_filter_head (m n w : Nat) (f : Nat → Nat) (rest : List Step) :
+    ∃ H r, fuse m n w (.filter f :: rest) = .spectral H :: r := by
+  simp only [fuse]
+  split <;> exact ⟨_, _, rfl⟩
+
+/-- The rewrite has exactly one spectral step per maximal run of consecutive filters. -/
+theorem spectral_eq_runs (m n w : Nat) (ss : List Step) :
+    spectralCount (fuse m n w ss) = runs ss := by
+  induction ss with
+  | nil => rfl
+  | cons s rest ih =>
+    cases s with
+    | filter f =>
+      cases rest with
+      | nil => rfl
+      | cons s' r' =>
+        cases s' with
+        | filter g =>
+          obtain ⟨H, r, hr⟩ := fuse_filter_head m n w g r'
+          rw [fuse, hr]
+          rw [hr] at ih
+          simp only [spectralCount, runs, startsFilter, if_true] at ih ⊢
+          exact ih
+        | _ =>
+          simp only [fuse, spectralCount, runs, startsFilter] at ih ⊢
+          simp only [Bool.false_eq_true, if_false]
+          omega
+    | _ => simp only [fuse, spectralCount, runs]; exact ih
+
+/-- The transforms of the rewritten chain for one signal, counted as in `ConvFusion.Cost`: a
+forward and an inverse transform per spectral step, and one forward transform per filter for
+its spectrum. -/
+def planTransforms (m n w : Nat) (ss : List Step) : Nat :=
+  2 * spectralCount (fuse m n w ss) + filterCount ss
+
+/-- The count of the pre-registration: the transforms of the rewritten chain are two per
+maximal run of consecutive filters plus one per filter. -/
+theorem planTransforms_eq (m n w : Nat) (ss : List Step) :
+    planTransforms m n w ss = 2 * runs ss + filterCount ss := by
+  rw [planTransforms, spectral_eq_runs]
+
+/-- The rewrite keeps the non-filter steps of the chain as its `point` steps, in their
+original order, and adds no other `point` step. -/
+theorem fuse_points (m n w : Nat) (ss : List Step) :
+    pointSteps (fuse m n w ss) = nonFilters ss := by
+  induction ss with
+  | nil => rfl
+  | cons s rest ih =>
+    cases s with
+    | filter f =>
+      simp only [fuse, nonFilters]
+      split
+      · rename_i H r heq
+        rw [heq] at ih
+        simp only [pointSteps] at ih ⊢
+        exact ih
+      · simp only [pointSteps]; exact ih
+    | _ => simp only [fuse, pointSteps, nonFilters]; rw [ih]
 
 end ConvFusion
