@@ -45,7 +45,8 @@ of a grid and a loop over the interior cells, or it clamps an index explicitly, 
 the counters in scope (`Ctx`: each counter with its loop count): a literal `v` is in
 `[v, v + 1)`, a counter of a loop of count `n` in `[0, n)`; `a + b` is in
 `[la + lb, ha + hb - 1)` when no sum of values of `a` and `b` can wrap, and in that interval
-shifted down by `2^32` when every such sum wraps exactly once; `a * b` is in
+shifted down by `2^32` when every such sum wraps exactly once; `a - b` is in
+`[la - (hb - 1), ha - lb)` when no difference can wrap (`hb - 1 ≤ la`); `a * b` is in
 `[la * lb, (ha - 1) * (hb - 1) + 1)` when no product can wrap; and a `select` is in the union
 of the intervals of its two values, where the first value of the clamp
 `select .lt a (.lit m) a f` is in `[0, m)` whatever `a` is (`Expr.guardBound`): the clamp
@@ -59,13 +60,13 @@ upper end of the interval of its expression, if it has one, as the bound of the 
 for the rest of the run (`IStmt.lets`), and an index may read it, as in
 `let k = i + 1; state[k]`. An assignment or a loop ends the run and drops those bounds.
 
-The lower end of the interval is what lets an index go below a value: the IR has no
-subtraction, and `e - k`, for a constant `k`, is the wrapping sum `e + (2^32 - k)`, which is
-`e - k` whenever `e ≥ k`. The analysis proves that sum in range when the interval of `e`
-starts at `k` or above, as for `(i + 1) + (2^32 - 1)`, which is `i`, or, on a grid of rows of
-`N` cells, for the neighbour `c + (2^32 - N)` of a cell `c = (j + 1) * N + (i + 1)` in the
-row above. A counter's own interval starts at `0`, so `i + (2^32 - 1)` has no interval and is
-rejected: it wraps to `2^32 - 1` at `i = 0`.
+The lower end of the interval is what lets an index go below a value: the analysis proves
+`e - k`, for a constant `k`, in range when the interval of `e` starts at `k` or above, as for
+`(i + 1) - 1`, which is `i`, or, on a grid of rows of `N` cells, for the neighbour `c - N` of
+a cell `c = (j + 1) * N + (i + 1)` in the row above. The same holds for the wrapping sum
+`e + (2^32 - k)`, which is `e - k` whenever `e ≥ k`. A counter's own interval starts at `0`,
+so `i - 1` and `i + (2^32 - 1)` have no interval and are rejected: both wrap to `2^32 - 1` at
+`i = 0`.
 
 `IndexedProgram.checked` requires every index to have a bound at most the length of the
 array (`Expr.inBounds`), every expression to be `Expr.checked`, the length to be between `1`
@@ -225,10 +226,16 @@ scope (`Expr.bound_sound`); `none` when there is none of this form.
 * `a + b`, with `a` in `[la, ha)` and `b` in `[lb, hb)`: when no sum of such values reaches
   `2^32` (`ha + hb ≤ 2^32 + 1`), the sum does not wrap and is in `[la + lb, ha + hb - 1)`;
   when every such sum reaches `2^32` (`2^32 ≤ la + lb`), it wraps exactly once, and the
-  wrapped sum is in `[la + lb - 2^32, ha + hb - 1 - 2^32)`. The second case is the index
-  below a value: `e - k`, for a constant `k ≥ 1`, is written as the wrapping sum
-  `e + (2^32 - k)`, which is `e - k` whenever `e ≥ k`, and the interval of `e` proves it, as
-  for `(i + 1) + (2^32 - 1)`, which is `i`. Otherwise there is no interval.
+  wrapped sum is in `[la + lb - 2^32, ha + hb - 1 - 2^32)`, as for `(i + 1) + (2^32 - 1)`,
+  which is `i`. Otherwise there is no interval.
+* `a - b`, with `a` in `[la, ha)` and `b` in `[lb, hb)`: when the largest value `hb - 1` of
+  `b` is at most the least value `la` of `a` (`hb - 1 ≤ la`), no difference wraps, and the
+  difference is in `[la - (hb - 1), ha - lb)`, from the least `la - (hb - 1)` to the largest
+  `(ha - 1) - lb`; when both intervals are nonempty, both ends are reached. This is the index
+  below a value: `e - k`, for a constant `k`, has an interval whenever the interval of `e`
+  starts at `k` or above, as for `(i + 1) - 1`, which is `i`. Otherwise some difference can
+  wrap, and there is no interval. (When an interval is empty, `hb = 0` among them, there is
+  no value to bound, and the interval given is vacuously sound.)
 * `a * b`, with `a` in `[la, ha)` and `b` in `[lb, hb)`: when the largest product
   `(ha - 1) * (hb - 1)` is below `2^32`, nothing wraps and the product is in
   `[la * lb, (ha - 1) * (hb - 1) + 1)`, as for the start `j * N` of row `j` of a grid.
@@ -246,6 +253,10 @@ def Expr.bound (ctx : Ctx) : Expr → Option (Nat × Nat)
       if ha + hb ≤ 2 ^ 32 + 1 then some (la + lb, ha + hb - 1)
       else if 2 ^ 32 ≤ la + lb then some (la + lb - 2 ^ 32, ha + hb - 1 - 2 ^ 32)
       else none
+    | _, _ => none
+  | .sub a b =>
+    match a.bound ctx, b.bound ctx with
+    | some (la, ha), some (lb, hb) => if hb - 1 ≤ la then some (la - (hb - 1), ha - lb) else none
     | _, _ => none
   | .mul a b =>
     match a.bound ctx, b.bound ctx with
@@ -309,6 +320,32 @@ theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : HoldsAny ctx env) :
             rw [mod_two_pow_32_of_wrap (by omega) (by omega)]
             omega
           · cases hb
+  | .sub a c, lo, hi, v, hb, he => by
+    simp only [Expr.bound] at hb
+    cases ha : a.bound ctx with
+    | none => rw [ha] at hb; cases hb
+    | some x =>
+      cases hc : c.bound ctx with
+      | none => rw [ha, hc] at hb; cases hb
+      | some y =>
+        obtain ⟨la, ha'⟩ := x
+        obtain ⟨lb, hb'⟩ := y
+        rw [ha, hc] at hb
+        simp only at hb
+        split at hb
+        · next hxy =>
+          simp only [Option.some.injEq, Prod.mk.injEq] at hb
+          obtain ⟨rfl, rfl⟩ := hb
+          simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+            Option.some.injEq] at he
+          obtain ⟨va, hva, vc, hvc, rfl⟩ := he
+          have h1 := Expr.bound_sound ctx env hctx a la ha' va ha hva
+          have h2 := Expr.bound_sound ctx env hctx c lb hb' vc hc hvc
+          have hva' := va.isLt
+          have hvc' := vc.isLt
+          rw [BitVec.toNat_sub, mod_two_pow_32_of_wrap (by omega) (by omega)]
+          omega
+        · cases hb
   | .mul a c, lo, hi, v, hb, he => by
     simp only [Expr.bound] at hb
     cases ha : a.bound ctx with
@@ -1043,7 +1080,8 @@ private def rotateLeftWords : IndexedProgram :=
 #guard (IndexedProgram.mk 3 [.loop "struct" 2 []]).checked = false
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 2), .store (.lit 0) (.var "x")]).stateChecked "type" = false
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 2), .store (.lit 0) (.var "x")]).stateChecked "1a" = false
--- An index that is not a counter, a literal, or a sum, product or select of those has no bound.
+-- An index that is not a counter, a literal, or a sum, difference, product or select of those
+-- has no bound.
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.var "x"), .store (.lit 0) (.var "y")]).checked = false
 #guard (IndexedProgram.mk 3 [.load "x" (.lit 0), .load "y" (.rem (.var "x") (.lit 3)), .store (.lit 0) (.var "y")]).checked = false
 -- A clamped index: `select (i + 1 < 3) (i + 1) 2`.
@@ -1066,6 +1104,18 @@ private def rotateLeftWords : IndexedProgram :=
   .store (.lit 0) (.var "x")]]).checked = false
 #guard (Expr.bound [("i", 2)] (.add (.add (.var "i") (.lit 1)) (.lit 0xFFFFFFFF))) = some (0, 2)
 #guard (Expr.bound [("i", 2)] (.add (.var "i") (.lit 0xFFFFFFFF))) = none
+-- The same with the subtraction `(i + 1) - 1`; `i - 1` wraps at `i = 0` and has no interval.
+#guard (Expr.bound [("i", 2)] (.sub (.add (.var "i") (.lit 1)) (.lit 1))) = some (0, 2)
+#guard (Expr.bound [("i", 2)] (.sub (.var "i") (.lit 1))) = none
+#guard (Expr.bound [("i", 2)] (.sub (.lit 5) (.var "i"))) = some (4, 6)
+#guard (Expr.bound [("i", 7)] (.sub (.lit 5) (.var "i"))) = none
+-- A 128 × 128 grid: each cell `c = (j + 1) * 128 + (i + 1)` of the 126 × 126 interior takes
+-- the value of its left neighbour `c - 1`, proven in range; `i - 1` is refused.
+#guard (IndexedProgram.mk (128 * 128) [.loop "j" 126 [.loop "i" 126 [
+  .load "l" (.sub (.add (.mul (.add (.var "j") (.lit 1)) (.lit 128)) (.add (.var "i") (.lit 1))) (.lit 1)),
+  .store (.add (.mul (.add (.var "j") (.lit 1)) (.lit 128)) (.add (.var "i") (.lit 1))) (.var "l")]]]).checked
+#guard (IndexedProgram.mk 3 [.loop "i" 2 [.load "x" (.sub (.var "i") (.lit 1)),
+  .store (.lit 0) (.var "x")]]).checked = false
 -- Cells 1 and 2 of 3 take the value of their left neighbour `(i + 1) - 1`, left to right, so
 -- that the first value spreads: `[1, 2, 3]` becomes `[1, 1, 1]`.
 #guard (IndexedProgram.mk 3 [.loop "i" 2 [.load "l" (.add (.add (.var "i") (.lit 1)) (.lit 0xFFFFFFFF)),
