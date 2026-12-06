@@ -26,8 +26,9 @@ and the Kleene iteration is `iter 0 = ∅`, `iter (k + 1) = F (iter k)`. The the
 
 `Path` and `Reachable` have the meaning of the walk and reachability of the certifying-bfs
 experiment of this repository (a walk of `d` edges from a source; there a single source and an
-edge list) for a graph whose edges are below `n`. They are defined here, not imported, so that
-this package depends on Lean core only.
+edge list) for a single source `s` with `s < n` and a graph whose edges are below `n`: there
+`Path.nil` has no condition on the source, while here a source at or above `n` is ignored. They
+are defined here, not imported, so that this package depends on Lean core only.
 
 Searched before defining (Lean v4.19.0 core): no graph, walk, reachability, fixed-point or
 Kleene-iteration notion. mathlib has `OrderHom.lfp` (Knaster–Tarski on a complete lattice),

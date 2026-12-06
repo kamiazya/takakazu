@@ -12,10 +12,12 @@
 # emitted Rust and naga on the emitted WESL (through the shared checker); the vectors against a
 # breadth-first search in Python (check_vectors.py), with the control that a copy with one bit of
 # a least fixed point flipped fails it; the emitted Rust reach_lfp32 and the control
-# reach_rounds31 on the vectors (vectors_cpu.rs). Last, tested claims: the manifest must state
-# what these checks observe (out/tested-claims.json) and the committed record of measure.sh
-# (records/timing.json), by scripts/tested-claims.py verify with the rules in
-# tested-claims.txt; a copy with a wrong count must fail that verification.
+# reach_rounds31 on the vectors (vectors_cpu.rs); each control differs on at least one vector,
+# and reach_rounds31 differs on as many vectors as have 32 vertices and a vertex at depth 31.
+# Last, tested claims: the manifest must state what these checks observe (out/tested-claims.json)
+# and the committed record of measure.sh (records/timing.json), by scripts/tested-claims.py
+# verify with the rules in tested-claims.txt; a copy with a wrong count must fail that
+# verification.
 #
 # Usage: bash experiments/reachability-lfp/check.sh
 set -euo pipefail
@@ -87,7 +89,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 60 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 62 <<<"$axioms"
 
 step "code generation (rust, rust-control, wesl, vectors, manifest)"
 lake exe generate rust > out/reach_lfp32.rs
@@ -141,6 +143,21 @@ rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern reach_lfp32=out/libre
 python3 "$tc" grab "$rec" rust.vectors out/vectors_cpu.log '^vectors: ([0-9]+)$'
 python3 "$tc" grab "$rec" rust.mismatched out/vectors_cpu.log '^reach_lfp32 mismatched vectors: ([0-9]+)$'
 python3 "$tc" grab "$rec" rust.control out/vectors_cpu.log '^reach_rounds31 differs from the least fixed point: ([0-9]+) vectors \(0 with fewer than 32 vertices\)$'
+
+step "the controls differ: py.short, py.nonmono and rust.control above 0, rust.control == py.depth31"
+# Each control must differ on at least one vector (PREREGISTRATION.md, section 6).
+python3 -I - "$rec" <<'EOF'
+import json, sys
+with open(sys.argv[1]) as f:
+    r = json.load(f)
+bad = [f"{k} is {r[k]}, not above 0" for k in ("py.short", "py.nonmono", "rust.control")
+       if int(r[k]) <= 0]
+if int(r["rust.control"]) != int(r["py.depth31"]):
+    bad.append(f"rust.control is {r['rust.control']}, py.depth31 is {r['py.depth31']}")
+for b in bad:
+    print(f"control check failed: {b}", file=sys.stderr)
+sys.exit(1 if bad else 0)
+EOF
 
 step "tested claims: the manifest states what the checks above and the record of measure.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json

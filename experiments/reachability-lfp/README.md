@@ -20,7 +20,8 @@ count: an edge or a source at or above `n` is ignored. A set of vertices is a pr
 
 `Path g S v d` (a walk of `d` edges from a source to `v`) and `Reachable` are inductive, with
 the meaning of the walk and reachability of the certifying-bfs experiment, developed separately,
-for a single source and a graph whose edges are below `n`. They are defined here independently:
+for a single source `s` with `s < n` and a graph whose edges are below `n` (there `Path.nil`
+has no condition on the source, while here a source at or above `n` is ignored). They are defined here independently:
 nothing of that experiment or of the graph-generators experiment is imported, copied or required
 at build time, so that this package builds and is checked on its own.
 
@@ -38,6 +39,7 @@ at build time, so that this package builds and is checked on its own.
 | `G` (the complement of `R` in place of `R`) is not monotone, and has no fixed point on one vertex with a self-loop | `G_not_mono`, `G_no_fixed` |
 | The program of `rounds` rounds returns the word iteration on every input; its bits are the iterates of the graph of the words | `program_eval`, `iterWord_bit` |
 | On the encoding of every graph of at most 32 vertices: the walks are those of the graph, the program returns `iter rounds`, and with 32 rounds `lfp` | `path_encode`, `iter_encode`, `program_graph`, `program32_graph` |
+| The encoder `encode?` rejects exactly the graphs of more than 32 vertices; on every word list it returns, the 32-round program returns `lfp` | `encode?_eq_none_iff`, `program32_encode?` |
 | The Rust and WGSL ASTs of `reach_lfp32` return `lfp` on that encoding | `reachRust_lfp`, `reachWgsl_lfp` |
 | 31 rounds (and its Rust AST) miss vertex 31 of the 32-vertex path | `program31_path32`, `rounds31Rust_path32` |
 | The generator's iteration gives the iterates of `iter` | `iterList_getD`, `lfpList_getD` |
@@ -89,7 +91,9 @@ iterations of `G`.
 - One round fewer: `iter (n - 1)` differs from the least fixed point on exactly the vectors with
   a vertex at BFS depth `n - 1`; the emitted 31-round `reach_rounds31` differs only on the
   vectors of 32 vertices with a vertex at depth 31. The minimal family is the path of `n`
-  vertices (proven).
+  vertices (proven). check.sh fails unless each control differs on at least one vector and the
+  count of `reach_rounds31` equals the count of vectors of 32 vertices with a vertex at depth 31
+  from `check_vectors.py`.
 - Non-monotone operator: `G` is proven not monotone and without a fixed point on one vertex
   with a self-loop; on the vectors, `n` iterations of `G` differ from the BFS on some of them.
 - The oracle has teeth: the vectors with bit 31 of the least fixed point of the 32-vertex path
@@ -108,7 +112,8 @@ observes and against `records/timing.json`.
 
 - The Lean model and its theorems have no bound on `n`.
 - The lowered program supports graphs of at most 32 vertices (the word width); its theorems
-  assume `g.n ≤ 32`. Larger graphs are not supported by this program: they would need several
+  assume `g.n ≤ 32`. Larger graphs are not supported by this program: the encoder `encode?`,
+  which `generate vectors` uses, rejects them (`encode?_eq_none_iff`). They would need several
   words per row and an IR with indexed arrays, which this experiment does not attempt.
 - The time per call was measured once by hand (`measure.sh`, record `records/timing.json`); the
   claim `timing` gives the median, the machine and the compiler. It is an observation, not a
@@ -139,6 +144,13 @@ one round here is, with one word per row.
   before the run that is recorded. Only the recorded run is claimed.
 - The encoding of a graph of at most 32 vertices into the 33 words (H8), which the
   pre-registration allowed to stay tested, is proven (`path_encode`, `iter_encode`).
+- The pre-registration (section 4) says that graphs of more than 32 vertices are rejected by the
+  encoder, not truncated. The first version of the encoder (`encodeSrc`, `encodeRows`) dropped
+  the vertices from 32 upward instead; the theorems assumed `g.n ≤ 32` and no vector had more
+  than 32 vertices, so no claim rested on the truncation. Now the generator encodes through
+  `encode?`, which returns `none` exactly for more than 32 vertices (`encode?_eq_none_iff`), and
+  `generate vectors` fails on such a graph. `encodeSrc` and `encodeRows` themselves still drop
+  those vertices; only `encode?` rejects.
 
 ## Placement
 

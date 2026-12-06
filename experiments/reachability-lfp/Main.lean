@@ -54,14 +54,20 @@ def results (t : TestGraph) : Nat × Nat × Nat :=
   let S := setOf t.sources
   (mask (lfpList g S), mask (iterList (F g S) g.n (g.n - 1)), mask (iterList (G g S) g.n g.n))
 
-def vectorLine (t : TestGraph) : String :=
+/-- The line of a test graph, with the words of `encode?`; an error for a graph of more than 32
+vertices, which the encoder rejects (`encode?_eq_none_iff`). -/
+def vectorLine (t : TestGraph) : Except String String := do
   let g := edgeGraph t.n t.edges
   let S := setOf t.sources
-  let words := encodeSrc g S :: encodeRows g
+  let some words := encode? g S
+    | throw s!"{t.family}: {t.n} vertices; the encoder rejects graphs of more than 32 vertices"
   let (l, p, q) := results t
-  "|".intercalate [t.family, toString t.n, " ".intercalate (t.sources.map toString),
+  return "|".intercalate [t.family, toString t.n, " ".intercalate (t.sources.map toString),
     " ".intercalate (t.edges.flatMap fun (u, v) => [toString u, toString v]),
     " ".intercalate (words.map (toString ·.toNat)), s!"{l} {p} {q}"]
+
+-- A graph of 33 vertices is rejected, not truncated.
+#guard (vectorLine ⟨"over", 33, [0], []⟩ matches .error _)
 
 /-- The counts that the claims state, computed by compiled Lean from the vectors. -/
 structure Counts where
@@ -128,6 +134,8 @@ example := @path_encode
 example := @iter_encode
 example := @program_graph
 example := @program32_graph
+example := @encode?_eq_none_iff
+example := @program32_encode?
 example := @program31_path32
 example := @reachRust_lfp
 example := @reachWgsl_lfp
@@ -158,8 +166,8 @@ def claims : List Claim := [
     "the operator G, F with the complement of R in place of R, is not monotone, and on one vertex with a self-loop and no source it has no fixed point at all"⟩,
   ⟨"vector_column_is_lfp", .proven, "ReachabilityLfp.iterList_getD, ReachabilityLfp.lfpList_getD",
     "the iteration that the generator evaluates (each iterate kept as a list of n Booleans) gives the iterates of ReachabilityLfp.iter, so the least-fixed-point column of `generate vectors` is lfp of the edge-list graph"⟩,
-  ⟨"program_matches_model", .proven, "ReachabilityLfp.program_eval, ReachabilityLfp.iterWord_bit, ReachabilityLfp.program32_lfp, ReachabilityLfp.path_encode, ReachabilityLfp.iter_encode, ReachabilityLfp.program_graph, ReachabilityLfp.program32_graph, ReachabilityLfp.program_checked",
-    "the program ReachabilityLfp.program rounds of the shared IR (33 u32 parameters src, adj0, …, adj31; r = 0; a loop of rounds rounds of nxt = src, then nxt = nxt | select(((r >> u) & 1) == 1, adj_u, 0) for u = 0 … 31, then r = nxt) returns, on every src and every 32 words, the word whose bit v is v ∈ iter rounds of the graph of the words; on the encoding of every graph of at most 32 vertices and every source set, bit v of its result is v ∈ iter rounds of that graph, and with 32 rounds v ∈ lfp. program 32 passes Ir.Program.checked. Graphs of more than 32 vertices are not supported by this program"⟩,
+  ⟨"program_matches_model", .proven, "ReachabilityLfp.program_eval, ReachabilityLfp.iterWord_bit, ReachabilityLfp.program32_lfp, ReachabilityLfp.path_encode, ReachabilityLfp.iter_encode, ReachabilityLfp.program_graph, ReachabilityLfp.program32_graph, ReachabilityLfp.program_checked, ReachabilityLfp.encode?_eq_none_iff, ReachabilityLfp.program32_encode?",
+    "the program ReachabilityLfp.program rounds of the shared IR (33 u32 parameters src, adj0, …, adj31; r = 0; a loop of rounds rounds of nxt = src, then nxt = nxt | select(((r >> u) & 1) == 1, adj_u, 0) for u = 0 … 31, then r = nxt) returns, on every src and every 32 words, the word whose bit v is v ∈ iter rounds of the graph of the words; on the encoding of every graph of at most 32 vertices and every source set, bit v of its result is v ∈ iter rounds of that graph, and with 32 rounds v ∈ lfp. program 32 passes Ir.Program.checked. Graphs of more than 32 vertices are not supported by this program: the encoder ReachabilityLfp.encode?, which `generate vectors` uses, rejects exactly them (returns none) instead of truncating, and on every word list it returns, program 32 returns lfp"⟩,
   ⟨"rounds31_control", .proven, "ReachabilityLfp.program31_path32, ReachabilityLfp.rounds31Rust_path32, ReachabilityLfp.program31_checked",
     "the program with 31 rounds, and its Rust AST, return on the encoding of the path of 32 vertices from {0} a word whose bit 31 is clear, while vertex 31 is in lfp: one round fewer is a bounded-depth result that misses a reachable vertex"⟩,
   ⟨"rust_lowering_exact", .proven, "Evidentc.Ir.Program.toRust_eval, Evidentc.Ir.Program.toRust?_eval, Evidentc.Ir.Program.toRust?_ok_iff",
@@ -186,8 +194,10 @@ def claims : List Claim := [
     s!"on the {counts.vectors} vectors ({counts.exhaustive} of them every edge relation with self-loops and every source set on 0 to 3 vertices, state labelled; the others paths, cycles, complete graphs, stars, two disjoint paths, self-loops only, repeated edges, an isolated source, no edges, no source, reversed paths, edges and sources out of range, and pseudo-random sparse, dense and deep graphs of up to 32 vertices), the least fixed point of compiled Lean equals the BFS, the iterate with n - 1 rounds equals the vertices at BFS depth at most n - 2, and the 33 words equal the encoding of the edge list (0 mismatched vectors). Says nothing about other graphs"⟩,
   ⟨"cpu_matches_lean", .tested, "vectors_cpu.rs (rustc -Dwarnings -O) linked with the emitted Rust reach_lfp32 and reach_rounds31 as built by scripts/check-generated.sh, on the 33 words of each vector of `generate vectors`",
     s!"on the {counts.vectors} vectors, reach_lfp32 returned the least fixed point of compiled Lean (0 mismatched vectors). Says nothing about other graphs"⟩,
-  ⟨"control_one_round_fewer", .tested, "check_vectors.py and vectors_cpu.rs on `generate vectors`",
-    s!"the iterate with n - 1 rounds differs from the least fixed point on {counts.short} of the {counts.vectors} vectors, which is the number of vectors that have a vertex at BFS depth n - 1 (Python); the emitted Rust reach_rounds31 (31 rounds) differs from it on {counts.short32} vectors, all of 32 vertices, which is the number of vectors of 32 vertices with a vertex at BFS depth 31 (Python)"⟩,
+  ⟨"control_one_round_fewer", .tested, "check_vectors.py on `generate vectors`",
+    s!"the iterate with n - 1 rounds of compiled Lean differs from the least fixed point on {counts.short} of the {counts.vectors} vectors, which is the number of vectors that have a vertex at BFS depth n - 1 (Python); {counts.short32} vectors have 32 vertices and a vertex at BFS depth 31 (Python)"⟩,
+  ⟨"control_rounds31_rust", .tested, "vectors_cpu.rs (rustc -Dwarnings -O) linked with the emitted Rust reach_rounds31 as built by scripts/check-generated.sh, on the 33 words of each vector of `generate vectors`; check.sh fails unless the count is above 0 and equals the count of control_one_round_fewer of vectors of 32 vertices with a vertex at BFS depth 31",
+    s!"the emitted Rust reach_rounds31 (31 rounds) differs from the least fixed point of compiled Lean on {counts.short32} of the {counts.vectors} vectors, all of 32 vertices, which is the number of vectors of 32 vertices with a vertex at BFS depth 31 (control_one_round_fewer)"⟩,
   ⟨"control_nonmonotone", .tested, "check_vectors.py on `generate vectors`",
     s!"n iterations of the non-monotone operator G from the empty set differ from the BFS on {counts.nonmono} of the {counts.vectors} vectors"⟩,
   ⟨"timing", .tested,
@@ -210,9 +220,10 @@ place. -/
 def places : String → Option (Report.Target × Report.Layer)
   | "operator_monotone" | "iterate_bounded_depth" | "convergence_exact" | "least_fixed_point"
   | "path_semantics" | "frontier_bfs" | "nonmonotone_control" | "vector_column_is_lfp"
-  | "control_nonmonotone" | "incremental_reuse" => some (.shared, .model)
+  | "control_nonmonotone" | "control_one_round_fewer" | "incremental_reuse" =>
+    some (.shared, .model)
   | "program_matches_model" | "rounds31_control" => some (.shared, .lowering)
-  | "control_one_round_fewer" | "timing" => some (.rust, .execution)
+  | "control_rounds31_rust" | "timing" => some (.rust, .execution)
   | _ => none
 
 #guard Report.allPlaced places claims
@@ -231,7 +242,7 @@ def main (args : List String) : IO UInt32 := do
   | ["wesl"] => IO.print (Template.fill weslTemplate [("fn", reachWgsl.print)]); pure 0
   | ["vectors"] =>
     -- Lines "family|n|sources|edges u v ...|33 words|lfp iter(n-1) G^n", the sets as numbers.
-    for t in vectorGraphs do IO.println (vectorLine t)
+    for t in vectorGraphs do IO.println (← IO.ofExcept (vectorLine t))
     pure 0
   | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | ["cost"] => IO.println (costMember 0); pure 0

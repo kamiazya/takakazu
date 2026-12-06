@@ -343,6 +343,30 @@ theorem program32_graph (g : Graph) (S : VSet) (hn : g.n ≤ 32) :
   obtain ⟨w, hw, hbit⟩ := program_graph 32 g S hn
   exact ⟨w, hw, fun v => by rw [hbit, iter_of_le g S hn]⟩
 
+/-- The 33 words of `g` and `S` (`encodeSrc`, then `encodeRows`), or `none` when `g` has more
+than 32 vertices: such a graph is rejected, not truncated. The generator encodes through this. -/
+def encode? (g : Graph) (S : VSet) : Option (List (BitVec 32)) :=
+  if g.n ≤ 32 then some (encodeSrc g S :: encodeRows g) else none
+
+/-- The encoder rejects exactly the graphs of more than 32 vertices. -/
+theorem encode?_eq_none_iff (g : Graph) (S : VSet) : encode? g S = none ↔ 32 < g.n := by
+  unfold encode?
+  by_cases hn : g.n ≤ 32
+  · simp [hn]
+  · simp [hn]; omega
+
+/-- On every word list that the encoder returns, the 32-round program returns the least fixed
+point of the graph. -/
+theorem program32_encode? (g : Graph) (S : VSet) (ws : List (BitVec 32))
+    (h : encode? g S = some ws) :
+    ∃ w, (program 32).eval ws = some w ∧ ∀ v, w.getLsbD v = lfp g S v := by
+  unfold encode? at h
+  by_cases hn : g.n ≤ 32
+  · simp only [hn, if_true, Option.some.injEq] at h
+    subst h
+    exact program32_graph g S hn
+  · simp [hn] at h
+
 /-- Negative control: with 31 rounds, the program misses the last vertex of the path of 32
 vertices, which the least fixed point contains. -/
 theorem program31_path32 :

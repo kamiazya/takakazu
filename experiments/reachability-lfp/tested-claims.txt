@@ -9,8 +9,9 @@ reference_matches_python	on the {py.vectors} vectors
 reference_matches_python	({py.mismatched} mismatched vectors)
 cpu_matches_lean	on the {rust.vectors} vectors, reach_lfp32 returned the least fixed point of compiled Lean ({rust.mismatched} mismatched vectors)
 control_one_round_fewer	differs from the least fixed point on {py.short} of the {py.vectors} vectors, which is the number of vectors that have a vertex at BFS depth n - 1
-control_one_round_fewer	reach_rounds31 (31 rounds) differs from it on {rust.control} vectors, all of 32 vertices, which is the number of vectors of 32 vertices with a vertex at BFS depth 31
-control_one_round_fewer	on {py.depth31} vectors, all of
+control_one_round_fewer	(Python); {py.depth31} vectors have 32 vertices and a vertex at BFS depth 31 (Python)
+control_rounds31_rust	reach_rounds31 (31 rounds) differs from the least fixed point of compiled Lean on {rust.control} of the {rust.vectors} vectors, all of 32 vertices
+control_rounds31_rust	differs from the least fixed point of compiled Lean on {py.depth31} of the
 control_nonmonotone	differ from the BFS on {py.nonmono} of the {py.vectors} vectors
 timing	recorded in records/timing.json (run of {timing.date}): bench.rs and the emitted reach_lfp32 compiled with rustc {timing.rustc} -O on {timing.host}, {timing.cpu}
 timing	median {timing.median} ns per call of reach_lfp32 (minimum {timing.min}, maximum {timing.max} over {timing.repetitions} repetitions), on the {timing.graphs} vectors with 32 vertices, {timing.calls} calls per repetition

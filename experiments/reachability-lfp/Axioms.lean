@@ -49,6 +49,8 @@ import ReachabilityLfp
 #print axioms ReachabilityLfp.iter_encode
 #print axioms ReachabilityLfp.program_graph
 #print axioms ReachabilityLfp.program32_graph
+#print axioms ReachabilityLfp.encode?_eq_none_iff
+#print axioms ReachabilityLfp.program32_encode?
 #print axioms ReachabilityLfp.program31_path32
 #print axioms ReachabilityLfp.program31_checked
 #print axioms ReachabilityLfp.program_toRust?
