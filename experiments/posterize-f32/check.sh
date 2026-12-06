@@ -22,6 +22,11 @@
 # comparisons). Their Rust must compile and be rejected by the vectors when run; their WGSL must
 # validate with naga and be rejected by the Lean semantics of the WGSL AST on the vectors (nothing
 # here runs WGSL), and the built-in one also by the search for built-in calls.
+# Then floor and fract (PosterizeF32.Floor): their generated Rust and WESL (rustc, naga), the Rust
+# against the Lean vectors and, on every f32 bit pattern, against an f64 specification and the
+# rounding of fract predicted in PREREGISTRATION.md (counted with TwoSum), and two mutated programs
+# (trunc in place of floor, x - trunc(x) in place of fract) that the vectors must reject on
+# negative inputs only.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
 # experiments/gpu-conformance/run-posterize.sh (records/posterize.json), by
@@ -97,7 +102,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 25 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 37 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/posterize_f32.rs
@@ -274,6 +279,77 @@ for m in $mutants; do
 done
 builtin_calls out/mutants/wesl/builtin_min_max/posterize_f32.wesl \
   || { echo "the search for built-in calls missed the WGSL mutant builtin_min_max" >&2; exit 1; }
+
+step "floor and fract (PosterizeF32.Floor): code generation, rustc and naga"
+lake exe generate floor-rust > out/floor_fract.rs
+lake exe generate floor-wesl > out/floor_fract.wesl
+lake exe generate floor-vectors > out/floor_vectors.txt
+for f in out/floor_fract.rs out/floor_fract.wesl out/floor_vectors.txt; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+# fract is printed as x - floor(x), never as Rust's f32::fract or WGSL's built-in fract.
+grep -qF '(x) - (x.floor())' out/floor_fract.rs \
+  || { echo "out/floor_fract.rs does not print fract as x - floor(x)" >&2; exit 1; }
+grep -qF 'return (x) - (floor(x));' out/floor_fract.wesl \
+  || { echo "out/floor_fract.wesl does not print fract as x - floor(x)" >&2; exit 1; }
+if grep -nE '[^_a-z]fract\(' out/floor_fract.rs out/floor_fract.wesl | grep -v ':[0-9]*: *//'; then
+  echo "the emitted code calls a built-in fract" >&2
+  exit 1
+fi
+bash "$checker" rust out out/floor_fract.rs
+bash "$checker" wgsl out/floor_fract.wesl
+
+step "floor and fract: the emitted Rust against the Lean vectors, and on every bit pattern against an f64 specification and the predicted rounding of fract"
+rustc --edition=2021 -Dwarnings -O floor_cpu.rs --extern floor_fract=out/libfloor_fract.rlib -o out/floor_cpu
+./out/floor_cpu out/floor_vectors.txt | tee out/floor_cpu.log
+python3 "$tc" grab "$rec" floor_cpu.count out/floor_cpu.log '^reference vectors matched by the compiled floor_of and fract_of: ([0-9]+) of'
+python3 "$tc" grab-all "$rec" floor_cpu.agree. out/floor_cpu.log \
+  '^(?P<key>reference vectors|exhaustive results): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+python3 "$tc" grab-all "$rec" floor_cpu. out/floor_cpu.log \
+  '^(?P<key>exhaustive): (?P<patterns>[0-9]+) bit patterns, (?P<differ>[0-9]+) differ from the f64 specification$'
+python3 "$tc" grab-all "$rec" fract. out/floor_cpu.log \
+  '^fract (?P<key>rounding): (?P<inexact>[0-9]+) inexact of (?P<finite>[0-9]+) finite bit patterns, (?P<off>[0-9]+) differ from the prediction$'
+python3 "$tc" grab-all "$rec" fract. out/floor_cpu.log \
+  '^fract (?P<key>equal to 1): (?P<count>[0-9]+) bit patterns, (?P<off>[0-9]+) differ from the prediction$'
+python3 "$tc" grab "$rec" fract.outside out/floor_cpu.log '^fract outside \[0, 1\]: ([0-9]+) finite bit patterns$'
+
+step "floor and fract: negative controls (trunc in place of floor, x - trunc(x) in place of fract) are rejected, on negative inputs only"
+floor_mutant() {
+  local name="$1" dir="out/floor_mutants/$1"
+  mkdir -p "$dir"
+  lake exe generate floor-mutant rust "$name" > "$dir/floor_fract.rs"
+  if cmp -s out/floor_fract.rs "$dir/floor_fract.rs"; then
+    echo "the mutant $name printed the same Rust" >&2
+    exit 1
+  fi
+  bash "$checker" rust "$dir" "$dir/floor_fract.rs"
+  rustc --edition=2021 -Dwarnings -O floor_cpu.rs --extern floor_fract="$dir/libfloor_fract.rlib" -o "$dir/floor_cpu"
+  set +e
+  "./$dir/floor_cpu" out/floor_vectors.txt --vectors-only > "$dir/floor_cpu.log" 2>&1
+  local rc=$?
+  set -e
+  cat "$dir/floor_cpu.log"
+  local line
+  line=$(grep '^reference vectors mismatched: [0-9]* of [0-9]*, [0-9]* of them negative$' "$dir/floor_cpu.log" || true)
+  if [ "$rc" -ne 1 ] || [ -z "$line" ]; then
+    echo "the vectors did not reject the mutant $name (exit code $rc)" >&2
+    exit 1
+  fi
+  local n neg
+  n=$(sed -n 's/^reference vectors mismatched: \([0-9]*\) of.*/\1/p' <<<"$line")
+  neg=$(sed -n 's/.*, \([0-9]*\) of them negative$/\1/p' <<<"$line")
+  [ "$n" = "$neg" ] || { echo "the mutant $name differs on an input that is not negative" >&2; exit 1; }
+  python3 "$tc" set "$rec" "floor_mutant.$name" "$n"
+  python3 "$tc" set "$rec" "floor_mutant.$name.negative" "$neg"
+  lake exe generate floor-mutant wesl "$name" > "$dir/floor_fract.wesl"
+  bash "$checker" wgsl "$dir/floor_fract.wesl"
+  lake exe generate floor-mutant-eval wesl "$name" | tee "$dir/eval.log"
+  python3 "$tc" grab "$rec" "floor_wgsl_mutant.$name" "$dir/eval.log" ' differs from the programs on ([1-9][0-9]*) of '
+  python3 "$tc" grab "$rec" "floor_wgsl_mutant.$name.nonneg" "$dir/eval.log" ', ([0-9]+) of them not negative$'
+}
+for m in floor_trunc fract_trunc; do
+  floor_mutant "$m"
+done
 
 step "tested claims: the manifest states what the checks above and the record of run-posterize.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
