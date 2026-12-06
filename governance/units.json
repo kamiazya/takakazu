@@ -905,6 +905,36 @@
     "evidentc-core"
    ],
    "scope": "ln x on f32 as a program of the shared IR from +, -, *, /, decimal literals and selectLt only (the exponent found by comparisons and exact divisions by powers of two), checked, with its value and its Rust and WGSL lowerings proven over every binary32 interface; Lean core and evidentc only (its error bound, ExpF32.LogBound.log_f32_error, needs mathlib and is in experiments/exp-f32, which requires this package), Lean v4.19.0"
+  },
+  {
+   "unit": "scalar-params/u32",
+   "experiment": "scalar-params",
+   "modules": [
+    "ScalarParams.U32Ir",
+    "ScalarParams.U32Target",
+    "ScalarParams.U32Lower"
+   ],
+   "theorems": [
+    "ScalarParams.U32ParamProgram.runWith_nil",
+    "ScalarParams.U32ParamProgram.checked_nil",
+    "ScalarParams.U32ParamProgram.stateChecked_nil",
+    "ScalarParams.U32ParamProgram.runWith_eq_run",
+    "ScalarParams.U32ParamProgram.toRust_runWith",
+    "ScalarParams.U32ParamProgram.toRust?_runWith",
+    "ScalarParams.U32ParamProgram.toRust_nil",
+    "ScalarParams.U32ParamProgram.toWgsl_runWith",
+    "ScalarParams.U32ParamProgram.toWgsl?_runWith",
+    "ScalarParams.U32ParamProgram.toWgsl_nil",
+    "ScalarParams.U32ParamProgram.toWgsl_noConstArith",
+    "ScalarParams.Rust.U32PFnDef.print_nil",
+    "ScalarParams.Rust.U32PFnDef.run_nil",
+    "ScalarParams.Wgsl.U32PFnDef.print_nil",
+    "ScalarParams.Wgsl.U32PFnDef.run_nil"
+   ],
+   "destinations": [
+    "evidentc-core"
+   ],
+   "scope": "u32 parameters, bound once per run, for the u32 indexed programs of the shared IR, lowered to function parameters in Rust and WGSL with the body lowered by the library's checked lowering of indexed programs and the lowering theorems extended from the core ones; without the heat step and the mutated lowerings, Lean v4.19.0"
   }
  ]
 }
