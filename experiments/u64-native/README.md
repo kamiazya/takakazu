@@ -36,3 +36,91 @@ The row "xorshift64 step" of the issue's table is not reproduced: no public expe
 ## Deviations
 
 An earlier, unpublished draft had one more kernel whose definition cannot be reproduced from public material; it was removed. Results for the remaining kernels had been seen once at the draft stage, and this pre-registration was written after that. All measurements here are from after the removal.
+
+## The lowering
+
+```rust
+pub fn splitmix64_mix(z: u64) -> [u64; 1]
+pub fn splitmix64_seed(s: u64) -> [u64; 2]
+```
+
+```rust
+pub fn splitmix64_mix(z_hi: u32, z_lo: u32) -> [u32; 2]
+pub fn splitmix64_seed(s_hi: u32, s_lo: u32) -> [u32; 4]
+```
+
+```wgsl
+fn splitmix64_mix(z_hi: u32, z_lo: u32) -> array<u32, 2>
+fn splitmix64_seed(s_hi: u32, s_lo: u32) -> array<u32, 4>
+```
+
+Each kernel is one pair program (`U64Native/Kernels.lean`: `mixProgram`, `seedProgram`), written with the pair expressions of `Evidentc.Ir.U64` as `experiments/splitmix64` writes its step. The Rust target prints it with the representation that `U64Native.U64Repr` chooses (`U64Native.rustText`): `pairs`, the library's lowering after its rewrites, as before; or `native`, the new lowering `U64Native.toNative?` (`U64Native/Lower.lean`). WGSL keeps the pairs (the library's lowering). Nothing in `Evidentc/` changes; the native target (`U64Native/Target.lean`: a Rust AST of a `u64` subset, its semantics and its printer) and the lowering are siblings of the library's definitions.
+
+`toNative?` reads the pair program back as a `u64` function: each two halves `n_hi`, `n_lo` (of a parameter, a declaration or a result) as one `u64` value `n`, each pair expression by its shape (`Pair.xor`, `Pair.add`, `Pair.mul`, `Pair.shr` and `Pair.shl` by 1 to 31, `Pair.var`, `Pair.lit`). It does not trust that reading: it accepts the function `f` only where the pair program built back from `f` (`Rust.FnDef.toPairProgram`, each `u64` operation as its pair expression) is the given program, as a decidable equality of ASTs, and `f` passes its check (`Rust.FnDef.checked`: distinct names of halves, shifts below 64, every name read bound before). Every other program is refused. The native functions print as:
+
+```rust
+pub fn splitmix64_mix(z: u64) -> [u64; 1] {
+    let a = z ^ (z >> 30u32);
+    let b = a.wrapping_mul(13787848793156543929u64);
+    let c = b ^ (b >> 27u32);
+    let d = c.wrapping_mul(10723151780598845931u64);
+    [d ^ (d >> 31u32)]
+}
+```
+
+and `splitmix64_seed` the same twice, after `let x = s.wrapping_add(11400714819323198485u64);` and `let y = x.wrapping_add(11400714819323198485u64);`.
+
+## Results
+
+**Theorems** (no `bv_decide`, no `native_decide`; the axioms of each are `propext`, `Classical.choice` and `Quot.sound` at most, `Axioms.lean`):
+
+| Theorem | Statement |
+|---|---|
+| `Rust.FnDef.toPairProgram_eval` | for every checked `u64` function `f` and every list of `u64` arguments, `(f.eval args).map halves = f.toPairProgram.eval (halves args)`: the halves (upper first) of what `f` returns are the words its pair program returns on the halves of the arguments, both `none` included |
+| `toNative?_eval` | the same for the output of the lowering, with the given program in place of `f.toPairProgram`: the form of `Evidentc.Ir.ArrayProgram.toRust?_eval`, with each `u64` value as its halves; `toNative?_eval_of` turns a value of the program into a value of the native function |
+| `mix_toNative?`, `seed_toNative?` | the native lowering of `mixProgram` and `seedProgram` gives the two ASTs above (by evaluation in the kernel) |
+| `mixNative_eval`, `seedNative_eval` | the native ASTs return `[mix z]` on every `z` and the first two outputs from `s` on every `s` |
+| `mixProgram_eval`, `seedProgram_eval` | the pair programs return the halves of the same values, derived from the two theorems above and `toNative?_eval` |
+| `mixPairRust_eval`, `seedPairRust_eval`, `mixWgsl_eval`, `seedWgsl_eval` | the pair Rust and the WGSL ASTs return the same halves (the library's `rewrite_toRust?_eval` and `rewrite_toWgsl?_eval`) |
+| `mixSwapped_checked`, `mixSwapped_refused` | `mixProgram` with the two halves of its first declaration exchanged passes the IR's check, and the native lowering refuses it (negative control 3) |
+| `reference_vectors` | the reference gives the known values of `Splitmix64.reference_vectors` |
+
+The proof of `toPairProgram_eval` composes the theorems of `Evidentc.Ir.U64` (`Pair.eval_add`, `Pair.eval_mul`, `Pair.eval_shr`, ..., `execStmts_pairDecl`) over environments in which each `u64` binding `n` has its halves bound to `n_hi` and `n_lo`, and shows that a checked function has a value on every list of arguments of the right length, so that the two sides have a value on the same arguments. Lean: 1063 lines in the four files (`U64Native/Target.lean`, `U64Native/Lower.lean`, `U64Native/Kernels.lean`, `Main.lean`).
+
+**Bit equality** (`check.sh`, rustc 1.97.1, naga-cli 30.0.2, x86_64 Linux). On the 1017 states of the vectors of `experiments/splitmix64` (17 known values and edge cases, 1000 xorshift32-spread states), for each kernel: the native Rust AST, the pair Rust AST and the WGSL AST, evaluated by compiled Lean, return the reference on 1017 of 1017 states; the compiled native and pair Rust functions (rustc `-C opt-level=3`) return its bits on 1017 of 1017 states, 0 mismatched. The WGSL functions are validated by naga and evaluated in Lean, not run on a GPU here.
+
+**Time** (`bench.sh`, by hand, `records/timing.json`, one run on 2026-12-06: rustc 1.97.1 with `-C opt-level=3`, x86_64 Linux, 4 logical CPUs; median of 31 runs of 2^22 calls, as pre-registered):
+
+| Kernel | Native generated (ns) | Pairs generated (ns) | Hand-written `u64` (ns) | Native / hand | Pairs / hand |
+|---|---:|---:|---:|---:|---:|
+| SplitMix64 mix (`mix64`) | 0.696 | 6.316 | 0.716 | 0.97 | 8.82 |
+| xoshiro128++ seeding (two SplitMix64 outputs) | 2.275 | 11.724 | 2.274 | 1.00 | 5.16 |
+
+The loop with the identity takes 0.371 ns per call, which every row includes. The pair times include the split of the input into halves and the join of the result, as a caller with `u64` values would pay them.
+
+**Prediction: supported in this run.** The native function is within 1.2 times the hand-written one for both kernels (0.97 and 1.00). The pair printing is 8.8 and 5.2 times slower here, the order of the issue's 10.3 and 6.1. This is one run on one machine; it says nothing about other machines, compilers, optimization levels or callers that do not inline.
+
+**Negative controls.** All caught: with the carry of every addition dropped, the compiled native seeding function differs from the reference on 1009 of 1017 states (`mix64` has no addition and is unchanged, 0 of 1017, as expected); with the two 32-bit words of every literal exchanged, the native `mix64` differs on 1016 and the seeding function on 1017 of 1017 states (`mix64` of `0` is `0` whatever its constants); the lowering refuses the program with exchanged halves (`mixSwapped_refused`). `check.sh` also requires a manifest with a wrong count and one with a wrong ratio to fail the verification of the tested claims.
+
+## Claims
+
+The manifest (`lake exe generate manifest`) lists each claim with its status and evidence: proven `reference_vectors`, `native_lowering_exact`, `native_refuses_non_pair`, `native_ast_denotes_model`, `program_matches_reference`, `pair_asts_denote_model`; assumed `native_semantics_faithful` (the semantics of the `u64` subset against rustc, written in `U64Native/Target.lean`), `native_printer_faithful`, `pair_semantics_faithful`; tested `rust_output_parses`, `wesl_output_validates`, `lean_asts_agree`, `cpu_matches_reference`, `native_negative_controls`, `native_time`; unknown `gpu_values`. `tested-claims.txt` ties the tested ones to what `check.sh` observes and to `records/timing.json`.
+
+## What is not proven or not checked
+
+- That the semantics of the `u64` subset agrees with rustc, and that the printer prints the AST (assumed; the negative controls show only that the vectors catch two printer faults).
+- The lowering reads back only the shapes listed above. A program with a shift by 32 or more, a rotation, a `select` of its own, or halves computed outside `Evidentc.Ir.U64.Pair` is refused, not lowered; such programs keep the pair printing.
+- The WGSL functions are not run on a GPU in this experiment (`gpu_values` is unknown); `experiments/gpu-conformance` runs the WGSL step of `experiments/splitmix64`, not these functions.
+- The times are one run on one shared machine, not a tested property of other machines; `check.sh` measures no time.
+- The xorshift64 and `unit_of` rows of the issue are not reproduced (see Kernels above).
+
+## Placement
+
+The unit `u64-native/lowering` (`governance/units.json`: `U64Native.Target`, `U64Native.Lower` and the theorems of the lowering) is proposed for `evidentc-core` (not placed), as a lowering option of the Rust target; the kernels stay in this experiment. This is a proposal, not an assessment.
+
+## Running
+
+```sh
+bash experiments/u64-native/check.sh
+bash experiments/u64-native/bench.sh   # by hand: the times, records/timing.json
+```
