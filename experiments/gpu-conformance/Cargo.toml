@@ -79,6 +79,10 @@ scalar-params = []
 # function of the u32 indexed program with u32 parameters that experiments/scalar-params generates
 # into its out/u32/ directory; run.sh generates it and runs the binary.
 scalar-params-u32 = []
+# Builds the binary lifecycle (src/bin/lifecycle.rs), the GPU host of the lifecycle contract of
+# experiments/stateful-lifecycle, which compiles in the Rust functions that experiments/heat-grid
+# generates into out/lifecycle/ of this directory; run-lifecycle.sh generates them and runs it.
+lifecycle = []
 
 [[bin]]
 name = "rayleigh"
@@ -159,3 +163,7 @@ required-features = ["scalar-params"]
 [[bin]]
 name = "scalar_params_u32"
 required-features = ["scalar-params-u32"]
+
+[[bin]]
+name = "lifecycle"
+required-features = ["lifecycle"]
