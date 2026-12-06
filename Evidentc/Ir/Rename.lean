@@ -47,6 +47,7 @@ def FExpr.rename (f : String → String) : FExpr → FExpr
   | .floor a => .floor (a.rename f)
   | .ofBits w => .ofBits (w.rename f)
   | .selectLt a b t e => .selectLt (a.rename f) (b.rename f) (t.rename f) (e.rename f)
+  | .neg a => .neg (a.rename f)
 
 /-- The declarations with every declared name and every `f32` variable that they read renamed
 by `f`. -/
@@ -94,7 +95,7 @@ theorem FExpr.evalWith_rename (f : String → String) (us fs : List String) (env
   | .ofU32 _, _ => rfl
   | .pow x n, he => by
     simp only [FExpr.rename, FExpr.evalWith, h x (List.contains_iff_mem.mp he)]
-  | .sqrt a, he | .trunc a, he | .floor a, he => by
+  | .sqrt a, he | .trunc a, he | .floor a, he | .neg a, he => by
     simp only [FExpr.within] at he
     simp only [FExpr.rename, FExpr.evalWith, FExpr.evalWith_rename f us fs env fenv fenv' h a he]
   | .ofBits w, he => by
