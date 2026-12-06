@@ -104,12 +104,18 @@ def claims : List Claim := [
     "the values the WGSL functions compute on a GPU are not tested"⟩
 ]
 
-def manifest : String :=
-  Json.objectLines 0 [
+/-- The target and the layer of the claims of this manifest that `Report.place` does not
+place: none, every claim id here is in the shared table. -/
+def places : String → Option (Report.Target × Report.Layer) := fun _ => none
+
+#guard Report.allPlaced places claims
+
+def manifest : Except String String := do
+  return Json.objectLines 0 [
     ("model", Json.str "the output functions of xoshiro128++ (rotl(s0 + s3, 7) + s0) and xoshiro128** (rotl(s1 * 5, 7) * 9) on u32 words, with wrapping + and *; not the state update"),
     ("cost", Cost.manifestMember 1 [Cost.ofRustU32 plusPlusRust, Cost.ofRustU32 starStarRust]
       [Cost.ofWgslU32 plusPlusWgsl, Cost.ofWgslU32 starStarWgsl]),
-    ("claims", claimsJson 1 claims)]
+    ("claims", (← Report.placedClaimsJson 1 places claims))]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -123,7 +129,7 @@ def main (args : List String) : IO UInt32 := do
     for (a, b) in vectorInputs do
       IO.println s!"{a.toNat} {b.toNat} {(plusPlus a b).toNat} {(starStar a).toNat}"
     pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (← IO.ofExcept manifest); pure 0
   | _ =>
     IO.eprintln "usage: generate (rust | wesl | vectors | manifest)"
     pure 2
