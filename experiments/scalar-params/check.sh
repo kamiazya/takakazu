@@ -23,7 +23,8 @@
 # Rust must compile and be rejected by the vectors when run; their WGSL must validate with naga
 # and be rejected by the Lean semantics of the WGSL AST on the vectors. Last, tested claims: the
 # manifest must state what these checks observe (out/tested-claims.json) and the committed
-# record of experiments/gpu-conformance/run-scalar-params.sh (records/scalar-params.json), by
+# record of experiments/gpu-conformance/run-scalar-params.sh (records/scalar-params.json) and of
+# the u32 heat step in experiments/gpu-conformance/run.sh (records/scalar-params-u32.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count
 # must fail that verification.
 #
@@ -419,6 +420,14 @@ python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json u32_parameter_com
 h=$(sed -n 's/^u32 heat vectors mismatched: \([0-9]*\) of.*/\1/p' out/u32/mutants/swap/u32_heat_cpu.log)
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json heat_negative_controls \
   "differs on $h of the" "differs on $((h + 1)) of the"
+# and with a wrong count of the states of the GPU run of the heat step, and of the words on which
+# the GPU run rejected the mutant swap (records/scalar-params-u32.json).
+hs=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["scalar-params-u32.total.states"])' ../gpu-conformance/records/scalar-params-u32.json)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json heat_gpu_values \
+  "on the $hs states" "on the $((hs + 1)) states"
+hm=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["mutant.swap.total.mismatched"])' ../gpu-conformance/records/scalar-params-u32.json)
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json heat_gpu_values \
+  "swap differs on $hm and" "swap differs on $((hm + 1)) and"
 
 current=""
 echo "All scalar-params checks passed."
