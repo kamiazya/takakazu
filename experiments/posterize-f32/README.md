@@ -116,6 +116,51 @@ and what WGSL allows for `floor` and `x - floor(x)` (`wgsl_floor_semantics_scope
 the WGSL sections was read from the editor's draft through a summarizing tool, not verbatim).
 Nothing here runs the WGSL on a GPU.
 
+## step and selectLe
+
+The module and checks of this section were written after `selectLe` and `step` had been written
+and proven in the shared library, as a check of their use; they are not a test of a
+pre-registered hypothesis. They do not change the posterization kernel, the floor programs or
+their claims above.
+
+- `PosterizeF32.SelectLe` has two programs: `step_of`, `step(0.5, x)`
+  (`Evidentc.Ir.FExpr.step`: `1.0` if `0.5 ≤ x`, otherwise `0.0`), and `select_le`,
+  `selectLe x y 1.0 0.0` (`Evidentc.Ir.FExpr.selectLe`: `1.0` if `x ≤ y`, otherwise `0.0`). In
+  `Binary32.rne`, `≤` is IEEE 754 compareQuietLessEqual (`Evidentc.Binary32.le`): false when an
+  operand is a NaN, true on two zeros of either sign. Both are definitions on `selectLt` in the
+  library, so the existing lowerings print them as comparisons `<` and choices; neither Rust's
+  `<=` nor WGSL's built-in `step` is printed (check.sh searches the emitted files).
+- Proven (claim `select_le_ir_value`): both programs are checked (`stepProgram_checked`,
+  `selectLeProgram_checked`); their values in `Binary32.rne` are `1.0` if `0.5 ≤ x`,
+  respectively `x ≤ y`, and `+0` otherwise, on every bit pattern (`stepProgram_eval`,
+  `selectLeProgram_eval`, from the library's `FExpr.step_rne` and `FExpr.selectLe_rne`); at the
+  boundaries, decided by the kernel, `step(0.5, x)` is `+0` on a NaN and `1.0` on `0.5` and on
+  `+∞`, and `select_le` is `1.0` on `(+0, -0)` and `(-0, +0)` and `+0` when either operand is a
+  NaN (`select_le_examples`); for every binary32 interface the Rust and WGSL ASTs return the
+  programs' values (`stepRust_evalF32`, `selectLeRust_evalF32`, `stepWgsl_evalF32`,
+  `selectLeWgsl_evalF32`), and no comparison or choice of the WGSL is a const-expression
+  (`stepWgsl_noConstArith`, `selectLeWgsl_noConstArith`).
+- Tested (claim `select_le_wesl_output_validates`): the emitted WESL validates with naga-cli
+  30.0.2. Nothing here runs it.
+- Tested (claim `select_le_cpu_matches_oracle`): the emitted Rust, built with rustc 1.97.1 on
+  x86_64 Linux, is compared by bits with an oracle written with Rust's own `<=` on `f32`
+  (`select_le_cpu.rs`), independent of the Lean model: `step_of` on 19 bit patterns (both
+  zeros, subnormals, `0.5` and its neighbours `0x3EFFFFFF` and `0x3F000001`, `±1`, `-0.5`, the
+  largest finite values, `±∞`, a quiet NaN, a NaN with a payload, a negative NaN and a
+  signalling NaN), 0 mismatched and 5 results `1.0`, and `select_le` on all 361 ordered pairs of
+  them, 0 mismatched and 121 results `1.0`. On these inputs the oracle differs from the same
+  choice written with `<` on 4 inputs (the NaNs, for `!(x < 0.5)`) and 17 pairs (equal values
+  and the two zeros, for `x < y`), so the inputs tell `≤` from `<`. A test of finitely many
+  inputs on one platform, not a theorem; that Rust's `<` and `<=` on `f32` are compareQuietLess
+  and compareQuietLessEqual is assumed from the Rust documentation (as in
+  `rust_f32_is_ieee_binary32`), not proven.
+
+exp-total writes `x ≤ 87` as `x < P`, with `P = 0x42AE0001` the successor of `87`
+(`experiments/exp-total/ExpTotal/Program.lean` lines 12, 22 and 39;
+`experiments/exp-total/PREREGISTRATION.md` line 17), which `selectLe` replaces; that experiment is
+not changed here. The claims of this section are only the theorems and tested claims listed
+above.
+
 ## Prior work
 
 The search for prior work on the comparison (Lean core's `Float32`, Batteries, mathlib, and
