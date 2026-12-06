@@ -1,0 +1,14 @@
+{
+ "unit": "storage-lowering/sub-bound",
+ "experiment": "storage-lowering",
+ "modules": [
+  "Evidentc.Ir.Indexed"
+ ],
+ "theorems": [
+  "Evidentc.Ir.Expr.bound_sound"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "the interval of a u32 difference a - b in the index analysis of the shared IR (Evidentc.Ir.Expr.bound), when no difference can wrap, proven sound; incubated as the wrapping-sum workaround e + (2^32 - k) for an index below a value in storage-lowering, Lean v4.19.0"
+}

@@ -278,6 +278,7 @@ theorem Expr.ofIr_divRecip_allowed (env : Ir.Env) (fenv : List (String × BitVec
       exact .div _ _ _ _ _ (iha _ ha _ hva) (ihb _ hb _ hvb) (Or.inl hz.symm)
   | add a b => intro E h; simp [Expr.ofIr] at h
   | sub a b => intro E h; simp [Expr.ofIr] at h
+  | neg a _ => intro E h; simp [Expr.ofIr] at h
   | ofU32 a => intro E h; simp [Expr.ofIr] at h
   | sqrt a _ => intro E h; simp [Expr.ofIr] at h
   | trunc a _ => intro E h; simp [Expr.ofIr] at h

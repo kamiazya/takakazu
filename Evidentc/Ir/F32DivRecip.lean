@@ -187,6 +187,7 @@ def FExpr.divRecip : FExpr → FExpr
   | .div a b => match b.recipLit? with
     | some (m, e) => .mul a.divRecip (.lit m e)
     | none => .div a.divRecip b.divRecip
+  | .neg a => .neg a.divRecip
   | .ofU32 a => .ofU32 a
   | .pow x n => .pow x n
   | .sqrt a => .sqrt a.divRecip
@@ -207,6 +208,7 @@ def FExpr.divRecipRef : FExpr → FExpr
   | .div a b => match b.recipLit? with
     | some _ => .mul a.divRecipRef (.div (.lit 1 0) b)
     | none => .div a.divRecipRef b.divRecipRef
+  | .neg a => .neg a.divRecipRef
   | .ofU32 a => .ofU32 a
   | .pow x n => .pow x n
   | .sqrt a => .sqrt a.divRecipRef
@@ -237,7 +239,7 @@ def FExpr.divRecipSites : FExpr → List RecipSite
       | some (m', e') => [RecipSite.of m e m' e']
       | none => []
     | _ => b.divRecipSites)
-  | .sqrt a | .trunc a | .floor a => a.divRecipSites
+  | .neg a | .sqrt a | .trunc a | .floor a => a.divRecipSites
   | .selectLt a b t f => a.divRecipSites ++ b.divRecipSites ++ t.divRecipSites ++ f.divRecipSites
   | _ => []
 
@@ -268,6 +270,9 @@ theorem FExpr.evalWith_divRecip (h : RecipLitOk ops) (env : Env)
     | none =>
       simp only [FExpr.evalWith, FExpr.evalWith_divRecip h env fenv a,
         FExpr.evalWith_divRecip h env fenv b]
+  | .neg a => by
+    simp only [FExpr.divRecip, FExpr.divRecipRef, FExpr.evalWith,
+      FExpr.evalWith_divRecip h env fenv a]
   | .sqrt a => by
     simp only [FExpr.divRecip, FExpr.divRecipRef, FExpr.evalWith,
       FExpr.evalWith_divRecip h env fenv a]

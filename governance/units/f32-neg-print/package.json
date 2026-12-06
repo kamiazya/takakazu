@@ -1,0 +1,8 @@
+{
+ "unit": "f32-neg-print/package",
+ "experiment": "f32-neg-print",
+ "destinations": [
+  "test-infrastructure"
+ ],
+ "scope": "a check that the Rust and WGSL printers of evidentc parenthesize unary minus (Evidentc.Ir.FExpr.neg): printed expressions with negation, parsed back with syn and naga, have the tree they were printed from, and the Rust text compiles without warnings, Lean v4.19.0"
+}

@@ -60,11 +60,11 @@ def FExpr.evalF32 {F : Type} (ops : Binary32Ops F) (x : F) : FExpr → F
   | .square a => ops.mul (a.evalF32 ops x) (a.evalF32 ops x)
 
 /-- Exact real arithmetic in place of binary32: a literal is its decimal value, a `u32` is
-its value, a square root is `Real.sqrt`, the integer part is `⌊x⌋` for `x ≥ 0` and `⌈x⌉`
-otherwise (truncation toward zero), `<` is the order of `ℝ`, and nothing is rounded; a
-conversion to `u32` and a bit cast are given no value. Not a model of `f32`; used to connect the ASTs to the real reading. -/
+its value, negation is that of `ℝ`, a square root is `Real.sqrt`, the integer part is `⌊x⌋` for
+`x ≥ 0` and `⌈x⌉` otherwise (truncation toward zero), `<` is the order of `ℝ`, and nothing is
+rounded; a conversion to `u32` and a bit cast are given no value. Not a model of `f32`; used to connect the ASTs to the real reading. -/
 noncomputable def exactOps : Binary32Ops ℝ :=
-  ⟨fun m e => (m : ℝ) / 10 ^ e, (· * ·), (· / ·), (· + ·), (· - ·), fun n => (n.toNat : ℝ),
+  ⟨fun m e => (m : ℝ) / 10 ^ e, (· * ·), (· / ·), (· + ·), (· - ·), (- ·), fun n => (n.toNat : ℝ),
     Real.sqrt, fun x => if 0 ≤ x then (⌊x⌋ : ℝ) else (⌈x⌉ : ℝ), fun x => (⌊x⌋ : ℝ), fun _ => none,
     fun _ => none,
     fun x y => decide (x < y)⟩
