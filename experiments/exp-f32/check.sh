@@ -28,6 +28,11 @@
 # compile mathlib's C code; the error bound (Binary32Real.exp_f32_error in
 # experiments/binary32-real) is checked by `lake build` with the mathlib cache.
 #
+# The error bound of the natural logarithm, ExpF32.LogBound.log_f32_error (mathlib), is checked
+# here too, by `lake build` and the axioms step. Its program, F32Transcendentals.Log.program,
+# is in experiments/f32-transcendentals (Lean core and evidentc only), which this package
+# requires and whose check.sh generates and tests the code of the logarithm.
+#
 # Usage: bash experiments/exp-f32/check.sh
 set -euo pipefail
 
@@ -90,14 +95,14 @@ for attempt in 1 2 3; do
   sleep $((attempt * 20))
 done
 
-step "lake build (checks the proofs, the error bound included)"
+step "lake build (checks the proofs, the error bounds of exp and log included)"
 lake build
 
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 24 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 18 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, convert-vectors, manifest)"
 lake exe generate rust > out/exp_f32.rs
@@ -216,86 +221,5 @@ n=$(sed -n 's/^reference vectors matched[^:]*: \([0-9]*\) (.*/\1/p' out/vectors_
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_reference \
   "the $n vector inputs" "the $((n + 1)) vector inputs"
 
-
-# The natural logarithm (ExpF32.Log.program; its bound ExpF32.LogBound.log_f32_error is checked
-# by the lake build and the axioms above).
-step "log: code generation (log-rust, log-wesl, log-vectors, log-manifest) and the static cost"
-lake exe generate log-rust > out/log_f32.rs
-lake exe generate log-wesl > out/log_f32.wesl
-lake exe generate log-vectors > out/log_vectors.txt
-lake exe generate log-manifest > out/log_manifest.json
-for f in out/log_f32.rs out/log_f32.wesl out/log_vectors.txt out/log_manifest.json; do
-  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
-done
-# The literals of the Python implementation are those of the emitted code.
-for lit in 18446744073709551616. 9223372036854775808.0 1.41421356 0.3333333333333333 0.2 \
-    0.14285714285714285 0.1111111111111111 0.693145751953125 0.0000014286068203094172; do
-  grep -qF "($lit)" out/log_f32.rs || { echo "out/log_f32.rs lacks the literal $lit" >&2; exit 1; }
-done
-lake exe generate log-cost > out/log_cost.json
-python3 ../../scripts/cost-check.py log-cost.json out/log_cost.json out/log_manifest.json
-
-step "log: rustc compiles the emitted Rust, naga validates the emitted WESL (shared checker)"
-bash "$checker" rust out out/log_f32.rs
-bash "$checker" wgsl out/log_f32.wesl
-
-step "log: Lean vectors against a Python implementation with exact rational arithmetic, and against ln x"
-python3 check_log_vectors.py out/log_vectors.txt | tee out/check_log_vectors.log
-python3 "$tc" grab "$rec" check_log_vectors.py.count out/check_log_vectors.log '^Lean log vectors equal to .*: ([0-9]+)$'
-python3 "$tc" grab "$rec" check_log_vectors.py.domain out/check_log_vectors.log '^positive normal vectors within .* \(60 digits\): ([0-9]+), largest'
-# Teeth: the result for x = 2.0 (0x40000000, a line "1073741824 z") moved by one unit in the last
-# place must be rejected.
-awk '$1 == 1073741824 { $2 = $2 + 1 } { print }' out/log_vectors.txt > out/log_vectors_teeth.txt
-cmp -s out/log_vectors.txt out/log_vectors_teeth.txt \
-  && { echo "the negative control did not change the log vectors" >&2; exit 1; }
-if python3 check_log_vectors.py out/log_vectors_teeth.txt > out/check_log_vectors_teeth.log 2>&1; then
-  echo "check_log_vectors.py accepted a changed result" >&2
-  exit 1
-fi
-grep -q '^mismatch: x=0x40000000' out/check_log_vectors_teeth.log \
-  || { cat out/check_log_vectors_teeth.log >&2; echo "check_log_vectors.py failed for another reason" >&2; exit 1; }
-echo "check_log_vectors.py rejects a result one unit in the last place off"
-
-step "log: emitted Rust against the Lean vectors, and against the bound on every positive normal value"
-rustc --edition=2021 -Dwarnings -O log_cpu.rs --extern log_f32=out/liblog_f32.rlib -o out/log_cpu
-./out/log_cpu out/log_vectors.txt | tee out/log_cpu.log
-python3 "$tc" grab "$rec" log_cpu.rs.count out/log_cpu.log '^log vectors matched by the compiled Rust log_f32: ([0-9]+)$'
-python3 "$tc" grab-all "$rec" log_cpu.rs.agree. out/log_cpu.log \
-  '^(?P<key>log vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
-python3 "$tc" grab-all "$rec" log_cpu.rs. out/log_cpu.log \
-  '^log (?P<key>bound): (?P<values>[0-9]+) positive normal values, (?P<outside>[0-9]+) outside 5.5u, largest relative error (?P<max_u>[0-9.]+) u at'
-
-step "log: negative controls, each a copy of the emitted Rust with one change, must leave the bound"
-# 1: the coefficient 1/5 as 1/4; 2: the increment of e at the level j = 1 as 2; 3: ln2Lo as 0.
-log_mutant() {
-  local name="$1" from="$2" to="$3"
-  mkdir -p "out/log_$name"
-  grep -qF "$from" out/log_f32.rs || { echo "log control $name: no '$from' in out/log_f32.rs" >&2; exit 1; }
-  python3 -c 'import sys; t = open(sys.argv[1]).read(); open(sys.argv[2], "w").write(t.replace(sys.argv[3], sys.argv[4], 1))' \
-    out/log_f32.rs "out/log_$name/log_f32.rs" "$from" "$to"
-  rustc --edition=2021 --crate-type lib --crate-name log_f32 -O "out/log_$name/log_f32.rs" \
-    -o "out/log_$name/liblog_f32.rlib"
-  rustc --edition=2021 -Dwarnings -O log_cpu.rs --extern "log_f32=out/log_$name/liblog_f32.rlib" \
-    -o "out/log_$name/log_cpu"
-  set +e
-  "./out/log_$name/log_cpu" --bound-only > "out/log_$name/log_cpu.log" 2>&1
-  local rc=$?
-  set -e
-  tail -n 1 "out/log_$name/log_cpu.log"
-  if [ "$rc" -ne 1 ] || ! grep -qE '^log bound: [0-9]+ positive normal values, [1-9][0-9]* outside' "out/log_$name/log_cpu.log"; then
-    echo "log control $name: expected inputs outside the bound (exit code $rc)" >&2
-    exit 1
-  fi
-}
-log_mutant coeff '(0.2)' '(0.25)'
-log_mutant step '(e6) + (1.0)' '(e6) + (2.0)'
-log_mutant ln2lo '(0.0000014286068203094172)' '(0.0)'
-echo "each negative control has inputs outside the bound"
-
-step "log: tested claims: the manifest of log states what the checks above observed"
-python3 "$tc" verify "$rec" tested-claims-log.txt out/log_manifest.json
-n=$(sed -n 's/^log vectors matched by the compiled Rust log_f32: \([0-9]*\)$/\1/p' out/log_cpu.log)
-python3 "$tc" teeth "$rec" tested-claims-log.txt out/log_manifest.json cpu_matches_reference \
-  "the $n vector inputs" "the $((n + 1)) vector inputs"
 current=""
 echo "All exp-f32 checks passed."

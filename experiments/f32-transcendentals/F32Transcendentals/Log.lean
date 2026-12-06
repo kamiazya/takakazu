@@ -7,8 +7,9 @@ import Evidentc.Ir.Exp
 `docs/transcendentals.md` decides for `log`: the exponent found by comparisons and exact
 scalings by powers of two, a series in `s = (m - 1) / (m + 1)`, and the reconstruction
 `e·ln 2 + ln m`, each operation rounded as the IR says (`Binary32.rne`). Its error bound is
-proven over ℝ (`ExpF32.LogBound.log_f32_error`, with mathlib): for every positive normal `x`
-it returns a finite `z` with `|z - ln x| ≤ 5.5·u·|ln x|`, `u = 2^-24`.
+proven over ℝ (`ExpF32.LogBound.log_f32_error` in `experiments/exp-f32`, with mathlib): for
+every positive normal `x` it returns a finite `z` with `|z - ln x| ≤ 5.5·u·|ln x|`,
+`u = 2^-24`.
 
 ```
 let y0: f32 = if x < 1.0 { (x * 2^64) * 2^63 } else { x };   // an input below 1 scaled up
@@ -50,7 +51,7 @@ what it returns at `±0`, `-1`, the smallest subnormal, `+∞` and a NaN.
 This module depends on Lean core and evidentc only.
 -/
 
-namespace ExpF32.Log
+namespace F32Transcendentals.Log
 
 open Evidentc Evidentc.Ir
 
@@ -192,4 +193,4 @@ theorem program_eval (x : BitVec 32) : program.eval [.inr x] = some (value Binar
 #guard Binary32.isNaN (value Binary32.rne 0x7F800000)
 #guard Binary32.isNaN (value Binary32.rne 0x7FC00000)
 
-end ExpF32.Log
+end F32Transcendentals.Log

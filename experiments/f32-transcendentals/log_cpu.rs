@@ -3,8 +3,8 @@
 // "x z", decimal bit patterns, z the IR program's value), compared under the equality of
 // scripts/f32_results.rs (equal bits on results that are not NaN, the sign of zero included; a
 // NaN for a NaN, whatever its bits), and checks log_f32 against the proven error bound
-// (ExpF32.LogBound.log_f32_error: |z - ln x| <= 5.5 u |ln x|, u = 2^-24) on every positive
-// normal f32 value, with f64::ln as the reference.
+// (ExpF32.LogBound.log_f32_error of experiments/exp-f32: |z - ln x| <= 5.5 u |ln x|,
+// u = 2^-24) on every positive normal f32 value, with f64::ln as the reference.
 //
 // Usage: log_cpu VECTORS_FILE   the vectors, then the bound
 //        log_cpu --bound-only   the bound only (for the negative controls, mutated copies of

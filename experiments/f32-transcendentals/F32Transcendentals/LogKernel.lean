@@ -1,24 +1,26 @@
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
-import ExpF32.Log
+import F32Transcendentals.Log
 
 /-!
 # The natural logarithm in Rust and WGSL
 
-The model is `ln x` on an `f32` argument, written as the `f32` program `ExpF32.Log.program` of
-the shared IR (see `ExpF32/Log.lean`). Its value in the IR's semantics is
-`ExpF32.Log.value Binary32.rne` (`ExpF32.Log.program_eval`), and its error bound against
-`Real.log` is `ExpF32.LogBound.log_f32_error` (with mathlib).
+The model is `ln x` on an `f32` argument, written as the `f32` program
+`F32Transcendentals.Log.program` of the shared IR (see `F32Transcendentals/Log.lean`). Its
+value in the IR's semantics is `F32Transcendentals.Log.value Binary32.rne`
+(`F32Transcendentals.Log.program_eval`), and its error bound against `Real.log` is
+`ExpF32.LogBound.log_f32_error` (in `experiments/exp-f32`, with mathlib).
 
 `logRust` and `logWgsl` are the outputs of the checked lowerings of the evidentc library.
-`logRust_evalF32` and `logWgsl_evalF32` prove that each AST returns `ExpF32.Log.value ops x`
-over every binary32 interface `ops`, on every argument. Whether Rust's and WGSL's operations
-are those of one interface is not proven here: the generator records it as assumed claims.
+`logRust_evalF32` and `logWgsl_evalF32` prove that each AST returns
+`F32Transcendentals.Log.value ops x` over every binary32 interface `ops`, on every argument.
+Whether Rust's and WGSL's operations are those of one interface is not proven here: the
+generator records it as assumed claims.
 
 This module depends on Lean core and evidentc only.
 -/
 
-namespace ExpF32
+namespace F32Transcendentals
 
 open Evidentc Evidentc.Ir
 
@@ -57,4 +59,4 @@ theorem logWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (x : F) :
 theorem logWgsl_noConstArith : logWgsl.noConstArith = true :=
   Log.program.toWgsl?_noConstArith logFnName logWgsl log_toWgsl?
 
-end ExpF32
+end F32Transcendentals

@@ -1,5 +1,14 @@
 # exp-f32: pre-registration of `log`
 
+> **Moved.** This pre-registration was written and committed in `experiments/exp-f32`, and
+> moved here unchanged below this note when the mathlib-free part of `log` (the program, its
+> lowerings, the generator and the tests) moved to `experiments/f32-transcendentals`, so that
+> this part depends on Lean core and evidentc only. The error bound stayed in
+> `experiments/exp-f32` (`ExpF32/LogBound.lean`, with mathlib). The text below names the
+> places before the move: the new modules are `F32Transcendentals/Log.lean` and
+> `F32Transcendentals/LogKernel.lean` of this directory, the `README.md` it refers to is the one
+> of this directory, and acceptance condition 1 is checked by `experiments/exp-f32/check.sh`.
+
 This section was written before the definition of the `log` program, its proofs and its
 checks. It fixes the hypotheses, the expected bound, the negative controls and the acceptance
 conditions, so that the results in `README.md` can be read against it. It is not updated as

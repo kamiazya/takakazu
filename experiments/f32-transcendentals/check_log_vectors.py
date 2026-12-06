@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Check the test vectors of the natural logarithm of the exp-f32 experiment against an
-implementation in Python, and against ln x computed to 60 significant digits.
+"""Check the test vectors of the natural logarithm of the f32-transcendentals experiment against
+an implementation in Python, and against ln x computed to 60 significant digits.
 
 The implementation is written from IEEE 754 binary32 with round-to-nearest-even, with exact
 rational arithmetic (fractions.Fraction): every +, -, * and / and every decimal literal is
 computed exactly and rounded once, and each choice of the program compares as IEEE 754
 compareQuietLess (false when an operand is a NaN, -0 equal to +0). It reuses the rounding and
-the operations of check_vectors.py and adds the division and the comparison; it shares no code
-with the Lean model (Evidentc.Binary32), which rounds through units of 2^-149.
+the operations of ../exp-f32/check_vectors.py (the checker of exp) and adds the division and
+the comparison; it shares no code with the Lean model (Evidentc.Binary32), which rounds
+through units of 2^-149.
 
 The reference ln x is computed with the decimal module at 60 significant digits from the exact
 value of x. On every positive normal input (2^-126 <= x < 2^128) the program's value z must be
-finite and |z - ln x| <= 5.5 u |ln x|, u = 2^-24 (ExpF32.LogBound.log_f32_error).
+finite and |z - ln x| <= 5.5 u |ln x|, u = 2^-24 (ExpF32.LogBound.log_f32_error, proven in
+experiments/exp-f32).
 
 Usage: check_log_vectors.py VECTORS
   VECTORS: lines "x z" (decimal bit patterns, or "none" for z) from
@@ -25,7 +27,8 @@ import sys
 from fractions import Fraction
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# The rounding and the operations of the checker of exp, in the experiment exp-f32.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../exp-f32"))
 from check_vectors import (  # noqa: E402
     NAN, INF, U, add, is_finite, is_inf, is_nan, literal, mul, read, round_rat, same, sign, sub,
     value,
@@ -81,7 +84,7 @@ LN2_LO = literal("0.0000014286068203094172")
 
 
 def log_f32(x):
-    """The program ExpF32.Log.program, operation by operation."""
+    """The program F32Transcendentals.Log.program, operation by operation."""
     y = select_lt(x, ONE, mul(mul(x, TWO64), TWO63), x)
     e = select_lt(x, ONE, literal("1.0"), BIAS)
     for p, j in LEVELS:

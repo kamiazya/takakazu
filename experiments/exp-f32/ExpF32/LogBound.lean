@@ -1,12 +1,13 @@
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Binary32Real.Exp
-import ExpF32.Log
+import F32Transcendentals.Log
 
 /-!
 # The error bound of the IR's natural logarithm
 
-`ExpF32.Log.program` computes `ln x` from the IR's operations (see `ExpF32/Log.lean`). This file
-proves, against mathlib's `Real.log`:
+`F32Transcendentals.Log.program` computes `ln x` from the IR's operations (see
+`F32Transcendentals/Log.lean` in `experiments/f32-transcendentals`, which depends on Lean core
+and evidentc only). This file proves, against mathlib's `Real.log`:
 
 **`log_f32_error`**: for every finite `x` with `x ≥ 2^-126` (the positive normal numbers), the
 program returns a finite `z` (in the IR's semantics, `Binary32.rne`) with
@@ -38,7 +39,8 @@ The proof follows the program:
   `Real.log_two_near_10`.
 
 The bound is `5.5·u`; the terms above sum to less than `5.26·u`. It is a bound, not the
-largest error; `log_cpu.rs` measures the largest error on every positive normal input.
+largest error; `log_cpu.rs` of `experiments/f32-transcendentals` measures the largest error
+on every positive normal input.
 
 Searched before writing (AGENTS.md): mathlib v4.19.0 has the series of `log((1+x)/(1-x))`
 (`Real.hasSum_log_sub_log_of_abs_lt_one`, `Mathlib/Analysis/SpecialFunctions/Log/Deriv.lean`),
@@ -388,7 +390,7 @@ theorem add_int (a b : ℕ) (ha : 1 ≤ a) (hb : 1 ≤ b) (h : a + b < 2 ^ 24) :
 
 /-! ## The exponent -/
 
-open ExpF32.Log
+open F32Transcendentals F32Transcendentals.Log
 
 theorem rne_lt : rne.lt = lt := rfl
 theorem rne_mul : rne.mul = mul := rfl
@@ -1289,8 +1291,8 @@ theorem zero_sum : add (0 : BitVec 32) (add 0 0) = 0 ∧ isFinite (0 : BitVec 32
   decide +kernel
 
 /-- **The error bound of the IR's natural logarithm**: for every finite `x` with `x ≥ 2^-126`
-(the positive normal numbers), `ExpF32.Log.program` returns, in the IR's semantics, a finite
-`z` with `|z - ln x| ≤ 5.5·u·|ln x|`, `u = 2^-24`. -/
+(the positive normal numbers), `F32Transcendentals.Log.program` returns, in the IR's
+semantics, a finite `z` with `|z - ln x| ≤ 5.5·u·|ln x|`, `u = 2^-24`. -/
 theorem log_f32_error (x : BitVec 32) (hx : isFinite x = true) (hpos : 1 / 2 ^ 126 ≤ toReal x) :
     ∃ z, Log.program.eval [.inr x] = some z ∧ isFinite z = true ∧
       |toReal z - Real.log (toReal x)| ≤ 11 / 2 * u * |Real.log (toReal x)| := by
