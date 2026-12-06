@@ -936,6 +936,17 @@
    "scope": "sin x and cos x on f32 as programs of the shared IR from +, -, *, trunc, decimal literals and selectLt only (a Cody-Waite reduction by π/2, Taylor polynomials in r², the quadrant chosen by comparisons), checked, with their values and their Rust and WGSL lowerings proven over every binary32 interface; Lean core and evidentc only (their error bounds for |x| ≤ π, ExpF32.SinCosBound.sin_f32_error and cos_f32_error, need mathlib and are in experiments/exp-f32, which requires this package), Lean v4.19.0"
   },
   {
+   "unit": "stateful-lifecycle/package",
+   "experiment": "stateful-lifecycle",
+   "manifests": [
+    "out/default/manifest.json"
+   ],
+   "destinations": [
+    "retain"
+   ],
+   "scope": "the lifecycle contract of a stateful component over the heat step of experiments/heat-grid (create, submit, complete, commit, discard, query, reset, dispose): an invariant over histories preserved by every sequence of operations, typed failures that leave the state unchanged, and a differential test of a Rust host on the CPU; no GPU host yet, Lean v4.19.0"
+  },
+  {
    "unit": "scalar-params/u32",
    "experiment": "scalar-params",
    "modules": [

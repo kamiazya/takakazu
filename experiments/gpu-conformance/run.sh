@@ -6,8 +6,8 @@
 #
 # Requires Rust 1.97.1 or later, python3, network access to crates.io (cargo runs with --locked
 # against the committed Cargo.lock), the Vulkan loader and lavapipe (on Debian and Ubuntu:
-# apt-get install mesa-vulkan-drivers libvulkan1). LVP_ICD overrides the path of the
-# lavapipe ICD file.
+# apt-get install mesa-vulkan-drivers libvulkan1), and lake (elan) for the last two steps. LVP_ICD
+# overrides the path of the lavapipe ICD file.
 #
 # Steps: build; run every entry in shaders/ on both input sets and require every output
 # word to equal the Rust module (exit code 0); then a negative control: a copy of the
@@ -23,7 +23,7 @@
 # one integer constant replaced, or the first two arguments of a select swapped; the list is in
 # mutants.py) must fail the GPU test of its model, and no test of another
 # model, unless mutants.py lists it as equivalent. Then the record of the run (record.sh):
-# out/lavapipe-record.json must equal records/lavapipe.json, the date apart. Last, the u32 heat
+# out/lavapipe-record.json must equal records/lavapipe.json, the date apart. Then the u32 heat
 # step of experiments/scalar-params, whose weights and shift p, q and s are u32 function
 # parameters: lake exe generate writes its Rust, WGSL, vectors and mutated lowerings to out/u32 of
 # that experiment (so this script also needs elan and the Lean toolchain), the binary
@@ -31,7 +31,11 @@
 # binding against the Rust on the CPU and must match on every word, the mutated lowerings swap and
 # as_element must each make it exit with 1 with mismatched words in every set, and
 # out/scalar-params-u32-record.json, which is printed, must equal records/scalar-params-u32.json,
-# the date apart.
+# the date apart. Last, run-storage.sh (the two forms of the wave step of
+# experiments/storage-lowering, generated with lake; it fails on a mismatch, on a kernel without
+# the bounds check that agrees with the CPU, on a changed coefficient that is not caught, and on
+# a record that differs from records/storage.json), with its default counts whatever
+# RANDOM_COUNT is.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./record.sh
@@ -211,3 +215,6 @@ done
 # Printed, so that the record of a run in CI can be copied from its log (see README.md).
 cat "$r"
 check_record scalar-params-u32 "$r"
+
+echo "== storage-lowering: the per-cell kernel and the loop form (run-storage.sh)"
+bash ./run-storage.sh
