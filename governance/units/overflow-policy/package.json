@@ -1,0 +1,8 @@
+{
+ "unit": "overflow-policy/package",
+ "experiment": "overflow-policy",
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "32-bit sums and conversions under four overflow policies, for u32 and i32, Lean v4.19.0"
+}

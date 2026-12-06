@@ -184,7 +184,7 @@ evidentc.
 
 The controls are defined in `LoweringControls`, not in `Layout`, so that the modules `Layout`
 and `Lowering`, proposed for evidentc-core as the unit `batch-failures/lowering` of
-[governance/units.json](../../governance/units.json), hold no form that only the controls use.
+[governance/units/batch-failures/lowering.json](../../governance/units/batch-failures/lowering.json), hold no form that only the controls use.
 The aggregation loop body `aggBody N o upd` takes the update of the mask word as a parameter,
 and `run_loops` is proven for every update that computes a step function (`UpdEval`), every
 count `c ≤ N` and every start `m0`; `program` and the controls are its instances.
@@ -253,7 +253,7 @@ proven or run; the values the WGSL computes on any implementation.
 
 Not addressed in the unit: `lowerings_ok` is in the module `Lowering` of the unit
 `batch-failures/lowering` but is not among the theorems listed for that unit in
-governance/units.json, which this experiment does not change. It decides the lowerings for the
+governance/units/batch-failures/lowering.json, which this experiment does not change. It decides the lowerings for the
 size and bound of the runs here (`N = 8`, `lim = 1000`), not for every `N`.
 
 Refuted: none of H7 to H10. Deviation from addendum B: none in the hypotheses. Addendum B

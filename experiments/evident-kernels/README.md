@@ -207,7 +207,7 @@ When the chip word and state32 repeated their 32 rounds by hand, a mutant change
 
 ### Results
 
-Mutation score: detected / (mutants − equivalent). Rust: `RUSTUP_TOOLCHAIN=1.97.1`, x86_64 Linux. WESL: the GPU test on Mesa lavapipe 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2), adapter "llvmpipe (LLVM 20.1.2, 256 bits)", wgpu 30.0.2. Crate as of this commit; each count is printed at the end of the script's output (`mutation score`).
+Mutation score: detected / (mutants − equivalent). Rust: `RUSTUP_TOOLCHAIN=1.97.1`, x86_64 Linux. WESL: the GPU test on Mesa lavapipe 26.2.4-1ubuntu1~26.04.1 (LLVM 22.1.2), adapter "llvmpipe (LLVM 22.1.2, 256 bits)", wgpu 30.0.2. Crate as of this commit; each count is printed at the end of the script's output (`mutation score`).
 
 Default selection (CI):
 

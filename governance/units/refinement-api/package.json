@@ -1,0 +1,8 @@
+{
+ "unit": "refinement-api/package",
+ "experiment": "refinement-api",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "a refined API for the nonzero state of xorshift32 derived from a contract and its evidence (proof-backed introduction, boundary validation, invariant preservation), with a step that does not preserve the refinement as a control, generated Rust and WESL, and the loss of positivity under rounding, Lean v4.19.0"
+}

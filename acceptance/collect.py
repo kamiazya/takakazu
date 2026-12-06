@@ -33,12 +33,13 @@ What it does, and what it does not:
   (the tracked files of acceptance/) at the trusted revision (policy, section 5, "Decision
   record"); it does not establish that the evaluator that decides was built from those files.
 - The kinds of section 6 are signals read from the files of the experiment at the head and
-  the inserted units (in class N, the package unit and any module units of the experiment).
+  the added units (in class N, the package unit and any module units of the experiment).
   A signal that needs the claims of the run (which are not committed) is unknown, and unknown
   applies.
 
 `--as-new NAME REV` builds, in a temporary clone that shares the objects of DIR, a base that
-is REV without experiments/NAME and its units, and a head that is REV, and collects that
+is REV without experiments/NAME and its units (governance/units/NAME/), and a head that is
+REV, and collects that
 change with the tools of REV: the experiment as if it were newly added (the baseline).
 
 Run with `python3 -I`. Standard library only.
@@ -57,11 +58,11 @@ import tomllib
 from pathlib import Path
 
 SCHEMA = "takakazu.acceptance.facts/1"
-POLICY_VERSION = "0.2.0"
+POLICY_VERSION = "0.3.0"
 POLICY_FILE = "docs/experiment-acceptance-policy.md"
 CLASSIFIER = "scripts/classify-change.py"
 LINT = "scripts/lint-experiments.py"
-REGISTRY = "governance/units.json"
+REGISTRY = "governance/units/"
 EVALUATOR = "acceptance/"
 SPDX = "SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-with-takakazu-output-exception"
 
@@ -252,13 +253,18 @@ def experiment_of(changes):
 
 
 def inserted_units(repo, base, head):
+    """The units of the registry (one file per unit under governance/units/) at head that are
+    not units of it at base, in the order of their files."""
     def units(rev):
-        data = show(repo, rev, REGISTRY)
-        try:
-            found = json.loads(data)["units"] if data else []
-        except (ValueError, KeyError, TypeError):
-            return []
-        return found if isinstance(found, list) else []
+        entries = tree(repo, rev, REGISTRY)
+        found = []
+        for path in sorted(entries):
+            data = blob(repo, entries, path)
+            try:
+                found.append(json.loads(data) if data else None)
+            except ValueError:
+                continue
+        return [u for u in found if isinstance(u, dict)]
     before = [json.dumps(u, sort_keys=True) for u in units(base)]
     return [u for u in units(head) if json.dumps(u, sort_keys=True) not in before
             and isinstance(u, dict)]
@@ -594,7 +600,8 @@ def collect(repo, base_arg, head_arg, tooling=None, options=None):
             facts["A-checks"] = check_runs(options["check_runs"], head, name, cls)
         else:
             facts["A-checks"] = fact("unknown", "needs the platform's record of the runs for the head (T+P)")
-        existing = [p for s, p in changes if s in ("M", "D", "R", "C", "T") and p != REGISTRY]
+        existing = [p for s, p in changes if s in ("M", "D", "R", "C", "T")
+                    and not p.startswith(REGISTRY)]
         crates = [p for _, p in changes if p.startswith("crates/")]
         facts["A-existing"] = fact("unmet", f"an existing file changes: {existing[0]}") if existing else fact(
             "unknown", "no existing file changes; that the checks of every other experiment pass on "
@@ -668,11 +675,7 @@ def as_new(repo, name, rev):
                  "GIT_INDEX_FILE": str(Path(tmp) / "index")}
         git(clone, "read-tree", rev, extra=ident)
         git(clone, "rm", "--cached", "-r", "-q", "--ignore-unmatch", f"experiments/{name}", extra=ident)
-        registry = json.loads(show(clone, rev, REGISTRY))
-        registry["units"] = [u for u in registry["units"] if u.get("experiment") != name]
-        text = (json.dumps(registry, indent=1, ensure_ascii=False) + "\n").encode()
-        obj = git(clone, "hash-object", "-w", "--stdin", data=text).decode().strip()
-        git(clone, "update-index", "--cacheinfo", f"100644,{obj},{REGISTRY}", extra=ident)
+        git(clone, "rm", "--cached", "-r", "-q", "--ignore-unmatch", f"{REGISTRY}{name}", extra=ident)
         base_tree = git(clone, "write-tree", extra=ident).decode().strip()
         base = git(clone, "commit-tree", base_tree, "-p", rev, "-m", f"without {name}",
                    extra=ident).decode().strip()

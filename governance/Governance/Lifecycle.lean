@@ -12,7 +12,7 @@ of every finite trace from an initial state:
   admitted on (same result, revision, destination, policy version and digest, evidence
   snapshot), placed by a pull request of exactly that revision and destination that changes
   neither the policy, the evaluator nor the evidence of another result (of
-  `governance/units.json` it may add the unit of the result it places, and only under the
+  `governance/units/` it may add the unit of the result it places, and only under the
   delegation, `unitAllowed`); its present assessment
   is at the revision and under the policy version and digest of that approval record, and
   current for the world of the step that entered `admitted`; and either the record was a
@@ -49,7 +49,7 @@ found no blocking problem at the head revision, the assessment is the one that C
 report` job made for the pull request's current head (run on its merge commit) and the pull
 request cites by the link to that run, and the pull request states exactly the gaps of the
 assessment; and the result has no retain record. Only such a pull request may add a unit to
-`governance/units.json`, and only the unit of the result it places (`PullRequest.clean`,
+`governance/units/`, and only the unit of the result it places (`PullRequest.clean`,
 `unitAllowed`, `units_of_clean`, `approve_rejected_of_*unit*`). The assessment is the same computation as
 always: the delegation changes who may place a result, not what the evidence shows. After the
 first release only a maintainer's approval authorizes (`*_rejected_of_unauthorized`), and a
@@ -115,7 +115,7 @@ namespace Governance
 namespace Lifecycle
 
 /-- A pull request that places or creates a result, as far as the lifecycle needs it: what it
-places, which units it adds to or changes in `governance/units.json`, and whether it also
+places, which units it adds to or changes in `governance/units/`, and whether it also
 changes the rest of the policy (`docs/placement-policy.md`, `governance/` apart from those units,
 the placement rule of `AGENTS.md`), the evaluator (`experiments/placement-policy/`, and what defines
 the required checks of CI and the evidence they produce: `.github/workflows/`,
@@ -127,13 +127,13 @@ structure PullRequest where
   destination : Destination
   /-- The revision of the result that the pull request places. -/
   head : Revision
-  /-- The pull request changes the policy apart from the units of `governance/units.json`. -/
+  /-- The pull request changes the policy apart from the units of `governance/units/`. -/
   changesPolicy : Bool
   changesEvaluator : Bool
   changesOtherEvidence : Bool
-  /-- The results whose units the pull request adds to `governance/units.json`. -/
+  /-- The results whose units the pull request adds to `governance/units/`. -/
   unitsAdded : List ResultId := []
-  /-- The pull request changes or removes a unit that `governance/units.json` already has. -/
+  /-- The pull request changes or removes a unit that `governance/units/` already has. -/
   changesUnits : Bool := false
   /-- The author of the pull request (a person or an agent). -/
   author : String := ""
@@ -153,14 +153,14 @@ structure PullRequest where
   statedGaps : List (CriterionId × GapReason) := []
   deriving DecidableEq, Repr
 
-/-- The units the pull request adds to `governance/units.json` are none, or exactly one: the
+/-- The units the pull request adds to `governance/units/` are none, or exactly one: the
 unit of the result it places. -/
 def PullRequest.addsOwnUnitAtMost (pr : PullRequest) : Bool :=
   pr.unitsAdded == [] || pr.unitsAdded == [pr.result]
 
 /-- The pull request changes neither the policy, nor the evaluator (with what defines the
 required checks and their evidence), nor the evidence of another result; of
-`governance/units.json` it changes no unit there and adds at most the unit of the result it
+`governance/units/` it changes no unit there and adds at most the unit of the result it
 places. Whether that addition is allowed is decided by `unitAllowed`. -/
 def PullRequest.clean (pr : PullRequest) : Bool :=
   !pr.changesPolicy && !pr.changesEvaluator && !pr.changesOtherEvidence && !pr.changesUnits &&
@@ -243,7 +243,7 @@ def _root_.Governance.Assessment.currentIn (a : Assessment) (w : World) : Bool :
   a.policy == w.policy.version && a.revision == w.revision &&
     a.evidenceSnapshot == w.evidenceSnapshot
 
-/-- A pull request adds a unit to `governance/units.json` only under the delegation: when it adds
+/-- A pull request adds a unit to `governance/units/` only under the delegation: when it adds
 one, the world is before the first release 0.1 and the pull request meets the conditions of the
 delegation for the assessment. A maintainer's approval does not cover a unit added alongside the
 placement, which is a change to the policy approved on its own. -/
@@ -918,13 +918,13 @@ theorem approve_rejected_of_unclean {rec : AdmissionRecord} {pr : PullRequest}
 
 /-! ### Units added by the pull request that places a result -/
 
-/-- A pull request that changes or removes a unit `governance/units.json` already has is not
+/-- A pull request that changes or removes a unit `governance/units/` already has is not
 clean. -/
 theorem not_clean_of_changesUnits {pr : PullRequest} (h : pr.changesUnits = true) :
     pr.clean = false := by
   simp [PullRequest.clean, h]
 
-/-- A pull request that adds two units or more to `governance/units.json` is not clean. -/
+/-- A pull request that adds two units or more to `governance/units/` is not clean. -/
 theorem not_clean_of_two_units {pr : PullRequest} {r r' : ResultId} {rs : List ResultId}
     (h : pr.unitsAdded = r :: r' :: rs) : pr.clean = false := by
   simp [PullRequest.clean, PullRequest.addsOwnUnitAtMost, h]
@@ -942,7 +942,7 @@ theorem not_clean_of_other_unit {pr : PullRequest} {r : ResultId} (h : r ∈ pr.
       simp [PullRequest.clean, PullRequest.addsOwnUnitAtMost, hu, hr]
     | cons y ys => exact not_clean_of_two_units hu
 
-/-- What a clean pull request may do to `governance/units.json`: change no unit there, and add
+/-- What a clean pull request may do to `governance/units/`: change no unit there, and add
 none, or only the unit of the result it places. -/
 theorem units_of_clean {pr : PullRequest} (h : pr.clean = true) :
     pr.changesUnits = false ∧ (pr.unitsAdded = [] ∨ pr.unitsAdded = [pr.result]) := by
@@ -951,7 +951,7 @@ theorem units_of_clean {pr : PullRequest} (h : pr.clean = true) :
   exact ⟨h.1.2, h.2⟩
 
 /-- `approve` for a pull request that changes or removes an existing unit of
-`governance/units.json` is rejected in every world, under the delegation or not. -/
+`governance/units/` is rejected in every world, under the delegation or not. -/
 theorem approve_rejected_of_changesUnits {rec : AdmissionRecord} {pr : PullRequest}
     (h : pr.changesUnits = true) : step auth w s (.approve rec pr) = none :=
   approve_rejected_of_unclean (not_clean_of_changesUnits h)

@@ -29,15 +29,16 @@ Subcommands:
           Prints the assessment request of one unit for one destination (schema
           takakazu.placement.assessment-request/1), with the evidence the adapters below
           derive and only for the criteria that apply to the destination.
-  report  Assesses every unit of governance/units.json for each of its destinations, and
+  report  Assesses every unit of governance/units/ for each of its destinations, and
           checks the dependency closure of every Lean package of an experiment for each
           destination with a closure rule. Writes OUT_DIR/report.json and OUT_DIR/report.md.
           Gaps are the expected outcome of a baseline: the exit code is 0 whatever the
           verdicts, and 2 only when the collection itself failed.
 
 A unit is a result that can be placed: the Lake package of an experiment
-(`<experiment>/package`) or a set of modules of one (`<experiment>/<name>`), listed in
-governance/units.json with the destinations it is assessed for. Those destinations are
+(`<experiment>/package`) or a set of modules of one (`<experiment>/<name>`), kept in the file
+governance/units/<experiment>/<name>.json with the destinations it is assessed for (one file
+per unit, read in the order of the units' names; LAYOUT below). Those destinations are
 proposals of where to assess it, written by whoever added the unit; only the assessment of
 `assess` says whether a unit meets a destination, and only a maintainer decides one. A module
 of a unit is read from the one package that holds it, among the experiment's package and the
@@ -47,13 +48,21 @@ graph of a set of modules starts from their imports, from the packages that hold
 the Lake requirements of the experiment's package, so its closure is never smaller than what
 that package requires.
 
+LAYOUT. The unit <experiment>/<name> is the file governance/units/<experiment>/<name>.json,
+which holds that unit alone, its `unit` and `experiment` agreeing with the path, written as
+json.dumps(unit, indent=1, ensure_ascii=False) and a final newline. governance/units/ holds
+nothing else: a directory per experiment, and in it the files of its units. A unit therefore
+cannot be listed twice, and two changes that add different units touch different files. A
+file of another name or format, anything else in governance/units/, and a
+governance/units.json stop the collector.
+
 What is read, and the trust boundary of each reading (docs/placement-policy.md, Trust
 boundaries):
 
   revision    `git rev-parse HEAD` of ROOT. Any tracked or untracked change to an input file
               (Lean, lakefile.toml, lake-manifest.json, Cargo.toml, Cargo.lock,
-              tested-claims.txt, ci.json, governance/units.json) is a problem: the facts
-              would not describe the commit. A changed Lake input (a Lean module,
+              tested-claims.txt, ci.json, a file under governance/units/) is a problem: the
+              facts would not describe the commit. A changed Lake input (a Lean module,
               lakefile.toml, lake-manifest.json) also makes the Lake package that holds it
               incomplete, the package with the longest directory that contains it, so that
               every closure through it is incomplete. The other inputs feed no closure.
@@ -112,7 +121,7 @@ from pathlib import Path
 FACTS_SCHEMA = "takakazu.placement.dependency-facts/1"
 GRAPH_SCHEMA = "takakazu.placement.dependency-graph/1"
 REQUEST_SCHEMA = "takakazu.placement.assessment-request/1"
-UNITS_SCHEMA = "takakazu.placement.units/1"
+UNITS_DIR = "governance/units"
 REPORT_SCHEMA = "takakazu.placement.report/1"
 
 # The first component of the modules of each git package, as Lake names the package in
@@ -133,7 +142,7 @@ CARGO_KINDS = {"dependencies": "cargo-normal", "dev-dependencies": "cargo-dev",
                "build-dependencies": "cargo-build"}
 INPUT_PATHSPECS = ["*.lean", "*lakefile.toml", "*lakefile.lean", "*lake-manifest.json",
                    "*Cargo.toml", "*Cargo.lock", "*tested-claims.txt", "*ci.json",
-                   "governance/units.json"]
+                   UNITS_DIR]
 
 # The axioms a proof may use and still count as proven: Lean's three standard axioms.
 # Lean.ofReduceBool, the axiom of native_decide and bv_decide, trusts the compiler, so a
@@ -674,7 +683,8 @@ class Repo:
                       for r in pkg["requires"])
 
     def graph(self, unit, destination):
-        """The dependency graph of a unit (a dict from units.json) for a destination."""
+        """The dependency graph of a unit (a dict read from governance/units/) for a
+        destination."""
         exp = unit["experiment"]
         pkg = self.packages.get(f"experiments/{exp}")
         if pkg is None:
@@ -754,31 +764,63 @@ class Repo:
         return not any(p.startswith(f"{f}: stale") for p in self.problems)
 
 
+def unit_text(unit):
+    """The text of a unit's file: json.dumps with indent 1, characters outside ASCII as
+    themselves, and a final newline."""
+    return json.dumps(unit, indent=1, ensure_ascii=False) + "\n"
+
+
+def read_unit_files(root):
+    """The units of governance/units/ (LAYOUT), in the order of their names, as pairs of the
+    path of the file and the unit. Fails on anything in governance/units/ that is not the file
+    of the unit it holds, and on a governance/units.json, the registry's former place."""
+    if (root / "governance" / "units.json").exists():
+        raise Failure("governance/units.json: the units are kept one per file, "
+                      f"{UNITS_DIR}/<experiment>/<name>.json; move each unit to its file")
+    top = root / UNITS_DIR
+    if not top.is_dir() or top.is_symlink():
+        raise Failure(f"{UNITS_DIR}/: not a directory")
+    found = []
+    for d in sorted(top.iterdir()):
+        if not d.is_dir() or d.is_symlink():
+            raise Failure(f"{UNITS_DIR}/{d.name}: not a directory of the units of an experiment")
+        for f in sorted(d.iterdir()):
+            rel = f"{UNITS_DIR}/{d.name}/{f.name}"
+            if not f.is_file() or f.is_symlink() or f.suffix != ".json":
+                raise Failure(f"{rel}: not a file <name>.json")
+            try:
+                text = f.read_text(encoding="utf-8")
+                u = json.loads(text)
+            except (OSError, ValueError) as e:
+                raise Failure(f"{rel}: {e}") from e
+            if not isinstance(u, dict):
+                raise Failure(f"{rel}: not a JSON object")
+            if u.get("unit") != f"{d.name}/{f.stem}" or u.get("experiment") != d.name:
+                raise Failure(f"{rel}: holds the unit {u.get('unit')!r} of the experiment "
+                              f"{u.get('experiment')!r}; the unit <experiment>/<name> of "
+                              f"<experiment> is the file {UNITS_DIR}/<experiment>/<name>.json")
+            if text != unit_text(u):
+                raise Failure(f"{rel}: not in the format of the repository (json.dumps with "
+                              "indent 1 and ensure_ascii=False, and a final newline)")
+            found.append((rel, u))
+    return sorted(found, key=lambda pair: pair[1]["unit"])
+
+
 def load_units(repo):
-    path = repo.root / "governance" / "units.json"
-    try:
-        data = json.loads(path.read_text())
-    except (OSError, json.JSONDecodeError) as e:
-        raise Failure(f"governance/units.json: {e}") from e
-    if data.get("schema") != UNITS_SCHEMA or set(data) != {"schema", "units"}:
-        raise Failure(f"governance/units.json: expected the keys schema ({UNITS_SCHEMA}) and "
-                      "units")
     keys = {"unit", "experiment", "modules", "theorems", "manifests", "destinations", "scope"}
     units = []
-    for u in data["units"]:
+    for rel, u in read_unit_files(repo.root):
         if not set(u) <= keys or not {"unit", "experiment", "destinations", "scope"} <= set(u):
-            raise Failure(f"governance/units.json: unit {u.get('unit')!r} has keys {sorted(u)}")
+            raise Failure(f"{rel}: unit {u.get('unit')!r} has keys {sorted(u)}")
         if ("modules" in u) != ("theorems" in u):
-            raise Failure(f"governance/units.json: unit {u['unit']}: modules and theorems go "
-                          "together")
+            raise Failure(f"{rel}: unit {u['unit']}: modules and theorems go together")
         expected = f"{u['experiment']}/package" if "modules" not in u else None
         if expected and u["unit"] != expected:
-            raise Failure(f"governance/units.json: the package unit of {u['experiment']} is "
-                          f"named {expected}")
+            raise Failure(f"{rel}: the package unit of {u['experiment']} is named {expected}")
         units.append(u)
     names = [u["unit"] for u in units]
     if len(set(names)) != len(names):
-        raise Failure("governance/units.json: a unit is listed twice")
+        raise Failure(f"{UNITS_DIR}: a unit is listed twice")
     for u in units:
         if "theorems" in u:
             check_theorems(repo, u)
@@ -814,7 +856,7 @@ def find_unit(units, name):
     for u in units:
         if u["unit"] == name:
             return u
-    raise Failure(f"no unit {name} in governance/units.json")
+    raise Failure(f"no unit {name} in {UNITS_DIR}/")
 
 
 # Evidence adapters
