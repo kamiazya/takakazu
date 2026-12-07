@@ -607,7 +607,7 @@ Tested, in `check.sh` (CPU) and `run-let-barrier.sh` (both):
 ## 10. Claims and status (planned)
 
 The manifest's statuses are proven, tested, assumed, unknown and refuted, with no "observed"
-(`experiments/f32-maxnum/README.md:243-245`). An observation is therefore written **tested**,
+(`experiments/f32-maxnum/README.md:314-316` (a7ae8b5)). An observation is therefore written **tested**,
 with the evidence text saying what was observed and on what scope, as two precedents do:
 `f32_max_zero_observed` of `experiments/f32-maxnum` at a7ae8b5 ("an observation, written tested
 since the manifest has no status observed", `experiments/f32-maxnum/Main.lean:51` (a7ae8b5);
