@@ -32,8 +32,10 @@ Checked by reading the repository at that commit.
    work; a change to `Evidentc/Ir*`, the lowerings or the printers is a layer-boundary change.
    No file under `docs/` or `governance/` holds a rework list (searched for "rework");
    `docs/compiler-architecture-inventory.md` is an inventory, not a list of areas under rework.
-   This phase changes nothing under `Evidentc/`, so it does not touch a reworked area; moving
-   its result into `Evidentc/` later is a layer-boundary change and needs that review.
+   #419 also lists, as an area of its own, "moving results of experiments into the shared
+   compiler"; the placement reading of section 7 falls under it. This phase changes nothing under
+   `Evidentc/`, so it does not touch a reworked area; moving its result into `Evidentc/` later is
+   a layer-boundary change and a move of an experiment's result, and needs that review.
 2. **The kernels of #424.** The experiment `experiments/u64-native` already exists. It
    reproduces two of the four 64-bit rows of #424: the SplitMix64 mix (`mix64`) and the
    xoshiro128++ seeding (two SplitMix64 outputs), from `Splitmix64.mix`, `Splitmix64.next` and
@@ -62,8 +64,8 @@ Checked by reading the repository at that commit.
    `xor`, `shr`, `shl`, `add` printed as `wrapping_add`, `mul` printed as `wrapping_mul`), the
    general theorem `Rust.FnDef.toPairProgram_eval` (for every checked native function `f`,
    `(f.eval args).map halves = f.toPairProgram.eval (halves args)`), and the lowering
-   `toNative?`, which reads the pair program back, accepts the result only when its pair program
-   is the given program, and has `toNative?_eval` as a corollary. The choice of printing is the
+   `toNative?`, which reads the pair program back, accepts the result only when the native
+   function is checked and its pair program is the given program, and has `toNative?_eval` as a corollary. The choice of printing is the
    option `U64Repr` (`pairs` or `native`) of `rustText`. A printed native function:
 
    ```rust
@@ -103,8 +105,9 @@ interface for targets (#374); a `u64` type in the IR.
 ## 2. Searched before writing
 
 - `Evidentc/Ir/U64.lean`: the operations and theorems of section 0, item 3. The shift
-  expressions of `Pair.shr` and `Pair.shl` by `0 < k < 32` are those that `toNative?` reads back
-  (`liftExpr` in `U64Native/Lower.lean`: `Pair.shr` and `Pair.shl` by 1 to 31).
+  expressions of `Pair.shr` and `Pair.shl` by `0 < k < 32` are those that `toNative?` accepts:
+  `liftExpr` in `U64Native/Lower.lean` reads a shift back, and the comparison of `toNative?` with
+  the given program accepts it for amounts 1 to 31.
 - `experiments/u64-native`: the lowering, its theorems, the benchmark, the faults of the
   printer (`Fault` in `U64Native/Target.lean`: the carry dropped, the words of each literal
   exchanged).
@@ -113,7 +116,10 @@ interface for targets (#374); a `u64` type in the IR.
 - The xorshift64 step with the shift triple (13, 7, 17) is the 64-bit generator of the 2003
   article "Xorshift RNGs" (Journal of Statistical Software, volume 8, issue 14). It needs `^`,
   `<<` and `>>` by constants below 32 only, which the pair operations and `toNative?` already
-  cover.
+  cover. #424 does not give the shift triple of the kernel it measured, so whether this step is
+  that kernel is not known; as for `unit_of` (section 3.5), that is for #424 to say. The same
+  triple is compiled as a seed helper in `experiments/graph-representations/bench.rs` (line 10),
+  which is not a model.
 - `experiments/gpu-conformance`: runs WESL functions of `crates/evident-kernels` on Mesa
   lavapipe, a CPU Vulkan driver. Adding the kernels of this phase there needs a change to the
   crate, which is out of scope.
@@ -228,13 +234,18 @@ The vectors are the 1017 states of `experiments/splitmix64` (`generate vectors`)
   every `x`; `stepProgram` returns `halves [step x]` on `halves [x]` (from the two and
   `toNative?_eval`); the library's pair Rust AST and WGSL AST of `stepProgram` return the same
   halves (`rewrite_toRust?_eval`, `rewrite_toWgsl?_eval`).
-- **Prediction.** 0 lines of `U64Native/Lower.lean` change, and no line of
-  `U64Native/Target.lean` outside the printer faults of H3 changes. The printed native and pair
+- **Prediction.** 0 lines of `U64Native/Lower.lean` and of `U64Native/Target.lean` change (the
+  faults of H3 are in `Faults.lean`). The printed native and pair
   Rust of `mix64` and the seeding are byte-identical to their output at f17a826.
-- **Negative control.** `stepProgram` with the two halves of the declaration `a` exchanged passes
-  the IR check, and `toNative?` refuses it (kernel-decided).
+- **Negative controls** (kernel-decided; each program passes the IR check):
+  1. `stepProgram` with the two halves of the declaration `a` exchanged: `toNative?` refuses it,
+     predicted at the read-back (`liftExpr`), as phase 1's `mixSwapped`;
+  2. `stepProgram` with the lower word of one read of `x` replaced by a read of `x_hi` (the
+     pair `.var "x_hi"`, `.var "x_hi"`): the read-back takes it as `x`, whose pair program reads
+     `x_lo` there, so `toNative?` refuses it at the comparison with the given program. This control
+     shows that the comparison, not only the read-back, refuses.
 - **Refuted if** `toNative?` refuses `stepProgram` as written, or lowering it needs a change to
-  `Lower.lean` or to the semantics or the non-faulty printer of `Target.lean`. Such a change is
+  `Lower.lean` or to `Target.lean`. Such a change is
   then not made in this phase; it is recorded.
 - **Cap.** 200 Lean lines (section 8).
 - **Planned status.** proven.
@@ -252,8 +263,9 @@ The vectors are the 1017 states of `experiments/splitmix64` (`generate vectors`)
   | `0x00000000FFFFFFFF` | `0x3F81E3C0C1801FC0` |
   | `0xFFFFFFFFFFFFFFFF` | `0x000000003F801FC0` |
 
-  Each is proven for `step`, for the native AST and for `stepProgram` (on the halves). The third
-  and fourth rows move bits across the boundary of the two words.
+  Each is proven for `step`, for the native AST and for `stepProgram` (on the halves). The fourth
+  and fifth rows move bits across the boundary of the two words; the third does not (its one bit
+  is shifted out or stays in the upper word).
 - **Refuted if** the kernel does not confirm a row. Each missed row is recorded with the value
   found; H2 holds only if every row is confirmed. No row is rewritten.
 - **Cap.** 80 Lean lines.
@@ -298,16 +310,17 @@ The vectors are the 1017 states of `experiments/splitmix64` (`generate vectors`)
   printings apart there; H4 is then recorded unknown for that kernel, not supported.
 - **Refuted if,** for a kernel, the native ratio is above 1.2 in that run. It is recorded as
   refuted for that kernel; the run is not repeated to obtain a better ratio.
-- **Cap.** 40 Lean lines (the generator's output of the new kernel); 100 added or changed lines
-  of `bench_cpu.rs`; 30 of `bench.sh`.
+- **Cap.** 100 added lines of `bench_cpu.rs`; 30 of `bench.sh`; the generator's output is in
+  `Main.lean`, under its own cap (section 8).
 - **Planned status.** tested, scoped to the one run, machine and compiler.
 
-### H5. The native Rust value equals the WGSL value (proven); a GPU run (unknown)
+### H5. The native Rust value equals the WGSL value (proven, a corollary); a GPU run (unknown)
 
 - **Statement.** For each of the three kernels and every `u64` argument list `args`, the halves
   of the value of the native AST equal the value of the WGSL AST that the library's lowering
-  gives for the rewritten pair program, on `halves args`. It follows from `toNative?_eval`, the
-  rewrite theorems and `rewrite_toWgsl?_eval`, with no new semantics.
+  gives for the rewritten pair program, on `halves args`. It is a corollary of `toNative?_eval`
+  and `rewrite_toWgsl?_eval`, with no new semantics; it is stated so that the second condition
+  of #424 has a theorem, not as a hypothesis that is likely to fail.
 - **Not claimed.** That a GPU computes the WGSL AST's semantics. A run on lavapipe or on GPU
   hardware is not made in this phase (section 2); the claim `gpu_values` stays unknown, and the
   second condition of #424 is met only relative to the two target semantics.
@@ -334,18 +347,21 @@ The hand-written xorshift64 function is written from section 4's definition, in 
 fn xorshift64_step(mut x: u64) -> u64 { x ^= x << 13; x ^= x >> 7; x ^= x << 17; x }
 ```
 
-before the generated one is printed. The first complete run is the one recorded
-(`records/timing.json`, replaced; the phase-1 record stays in the history). A run that stops
+before the generated one is printed. The first complete run is the one recorded, in a new file
+`records/timing-phase2.json`; `records/timing.json`, the README's phase-1 table and its tested
+claim stay as they are. A run that stops
 before it completes is recorded as such in `README.md`, with its reason, and the next complete
 run is the one used.
 
 ## 7. Design and placement
 
 - Modules of this phase: `U64Native/Xorshift64.lean` (section 4, H1),
-  `U64Native/Xorshift64Values.lean` (H2), `U64Native/Faults.lean` (H3: the two new faults, or
-  their additions to `Fault` in `Target.lean`), `U64Native/Wgsl.lean` (H5), additions to
-  `Main.lean` (the generator: H3, H4), `vectors_cpu.rs` (H3), `bench_cpu.rs` and `bench.sh`
-  (H4), `check.sh` (H3). Lean core, evident-std and evidentc only, as phase 1.
+  `U64Native/Xorshift64Values.lean` (H2), `U64Native/Faults.lean` (H3: the two new faults, as a
+  printer of their own; `Target.lean`, a module of the unit `u64-native/lowering`, is not
+  changed), `U64Native/Wgsl.lean` (H5), additions to `Main.lean` (the generator and the
+  manifest), `vectors_cpu.rs` (H3), `bench_cpu.rs` and `bench.sh` (H4), `check.sh` (H3).
+- `Main.lean` proves nothing of H1–H5: its additions print the new kernel, the faults and the
+  manifest claims, and name theorems proven in the modules above. Lean core, evident-std and evidentc only, as phase 1.
 - **Placement: a proposal, not a decision.** The unit `u64-native/lowering`
   (`governance/units/u64-native/lowering.json`) stays as it is, proposed for `evidentc-core` by
   incubation. The kernels of this phase stay in the experiment and get no unit.
@@ -358,7 +374,8 @@ run is the one used.
   the experiments that use `Ir.U64` print pairs. As read here, the move of the lowering is
   therefore not a small addition, and would go by incubation through the existing unit, with
   every item that the policy asks of a move. Moving the lowering into `Evidentc/` is also a
-  layer-boundary change, reviewed by the architecture work (#419). This reading is a proposal
+  layer-boundary change and a move of an experiment's result into the shared compiler, both
+  areas of #419, reviewed by the architecture work. This reading is a proposal
   for the assessment, not the assessment.
 
 ## 8. Counting convention and stopping rule
@@ -366,9 +383,12 @@ run is the one used.
 **Counting convention**, fixed now:
 
 - Counted: the physical lines (comments and blank lines included) of the files written or
-  changed for this phase. For a file that exists at f17a826 (`Main.lean`, `Target.lean`,
-  `check.sh`, `bench.sh`, `bench_cpu.rs`, `vectors_cpu.rs`), the lines added or changed against
-  f17a826. `Axioms.lean` and `lakefile.toml` are not counted.
+  changed for this phase. For a file that exists at f17a826 (`Main.lean`, `check.sh`, `bench.sh`,
+  `bench_cpu.rs`, `vectors_cpu.rs`, `U64Native.lean`), the lines added against f17a826 as
+  `git diff --numstat f17a826` counts them (a changed line counts as added). `Axioms.lean` and
+  `lakefile.toml` are not counted.
+- `Main.lean` counts toward no hypothesis. Its added lines have a cap of their own, 150. If it is
+  reached, the claims that `Main.lean` prints and that are not yet printed are recorded unknown.
 - Each hypothesis counts the lines of its own modules (section 7) and of the root module
   `U64Native.lean`. The modules it imports are not counted.
 - A definition goes in the module of the first hypothesis (in the order H1 to H5) that uses it;
@@ -378,12 +398,16 @@ run is the one used.
 - Where the convention allows more than one reading, the count is made under each reading and
   each count is recorded. If any reading exceeds a cap, the hypothesis is recorded unknown.
 - Lines are counted and logged in `README.md` when each module is first written, before the next
-  one is started.
+  one is started, and again after every later change to a counted file; a cap is reached when
+  any count reaches it.
 
-**Caps.** As in section 5: H1 200, H2 80, H3 120, H4 40, H5 60 Lean lines. Package cap for this
-phase: 450 Lean lines in total, counted once per file. Rust: 220 added or changed lines in total
-(`vectors_cpu.rs` and `bench_cpu.rs`); shell: 90 (`check.sh` and `bench.sh`). A Lean process
-that needs more than 4 GiB of memory is a cap as well.
+**Caps.** As in section 5: H1 200, H2 80, H3 120, H5 60 Lean lines; H4 has no Lean module of its
+own (its Lean is the generator's output in `Main.lean`). `Main.lean`: 150 added lines. Package cap
+for this phase: 450 Lean lines in total, counted once per file, `Main.lean` included. Rust: 220
+added lines in total (`vectors_cpu.rs` and `bench_cpu.rs`); shell: 90 (`check.sh` and
+`bench.sh`). A Lean process that needs more than 4 GiB of virtual memory (`ulimit -v 4194304`)
+is a cap as well. If the package cap is reached, work stops on every hypothesis not yet
+complete, and each is recorded unknown.
 
 **At a cap.** Work on that hypothesis stops at once; its statement stays as written and is
 recorded unknown; what is proven of it is reported, not claimed. No weaker statement is put in
@@ -396,13 +420,13 @@ raised after the results are seen, and none is raised after work starts.
 | Claim | Planned status | Basis |
 |---|---|---|
 | `xorshift64_native_lowering` (H1) | proven | kernel-decided lowering; `toNative?_eval` |
-| `xorshift64_refuses_swapped` (H1) | proven | kernel-decided refusal |
+| `xorshift64_refuses_swapped` (H1) | proven | kernel-decided refusals, at the read-back and at the comparison |
 | `xorshift64_predicted` (H2) | proven, or refuted with the missed rows | kernel-decided |
 | `cpu_matches_reference` (H3, three kernels) | tested | compiled Rust, 1017 states |
 | `native_negative_controls` (H3, four faults) | tested | counts of differing states |
 | `native_semantics_faithful`, `native_printer_faithful` | assumed | as phase 1 |
 | `native_time` (H4, three kernels) | tested, one run on one machine | `records/timing.json` |
-| `native_matches_wgsl_ast` (H5) | proven | composition of existing theorems |
+| `native_matches_wgsl_ast` (H5) | proven | corollary of existing theorems |
 | `gpu_values` | unknown | not run |
 | the `unit_of` row of #424 | not claimed | no public definition |
 
