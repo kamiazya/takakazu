@@ -258,3 +258,9 @@ The axioms of the 41 theorems of `Axioms.lean` are `propext`, `Classical.choice`
 - Added beyond the plan: `stepSwapped_lift` and `stepHiRead_lift`, which show where each
   refusal of H1 happens, and a negative control of `tested-claims.py` for `native_time_phase2`
   in `check.sh`. The definitions are in the namespace `U64Native.Xorshift64`.
+- The texts of the phase-1 claims are kept as they are (section 6), so two of them now read
+  narrower or wider than phase 2: `native_printer_faithful` says that the vectors catch two
+  faults of the printer, and they now catch the four of section 5; `lean_asts_agree` says "each
+  kernel", and it counts mix and the seeding only, as its numbers say, not the xorshift64 step.
+- `bench.sh` stops if `records/timing-phase2.json` exists, so a later run cannot replace the
+  first complete run (section 6).

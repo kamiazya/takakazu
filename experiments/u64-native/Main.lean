@@ -11,7 +11,7 @@ printed after the two SplitMix64 functions of each Rust file, whose text it leav
 `rust fault F` prints the native functions with the printer fault `F` (`nocarry`, `swap`;
 `rotparams`, `splitshift` of `U64Native.Rust.Fault2`), for the negative controls of check.sh. `vectors` prints the states of the
 vectors of experiments/splitmix64 with the reference values; `check-asts` evaluates the three
-ASTs of each kernel (native Rust, pair Rust, WGSL) in Lean on those states and compares them
+ASTs of mix and of the seeding (native Rust, pair Rust, WGSL) in Lean on those states and compares them
 with the reference.
 
 Usage: `lake exe generate (rust (pairs | native | fault (nocarry | swap | rotparams |
@@ -76,7 +76,7 @@ def vectorInputs : List (BitVec 64) :=
 
 def edgeCount : Nat := 17
 
-/-- The three ASTs of each kernel on the states of the vectors, against the reference: the
+/-- The three ASTs of mix and of the seeding on the states of the vectors, against the reference: the
 number of states on which all three agree with it. -/
 def astAgreement : Nat × Nat :=
   let mixOk (z : BitVec 64) : Bool :=

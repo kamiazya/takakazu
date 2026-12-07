@@ -35,7 +35,8 @@ rustc --edition=2021 -Dwarnings -C opt-level=3 bench_cpu.rs -o out/bench_cpu
 ./out/bench_cpu | tee out/bench.log
 
 rec=records/timing-phase2.json
-rm -f "$rec"
+# The first complete run is the record (pre-registration, section 6): never overwrite it.
+if [ -e "$rec" ]; then echo "$rec exists: the first complete run is kept" >&2; exit 1; fi
 python3 "$tc" set "$rec" date "$(date -u +%Y-%m-%d)"
 python3 "$tc" set "$rec" rustc "$(rustc --version)"
 python3 "$tc" set "$rec" host "$(uname -m) $(uname -s), $(nproc) logical CPUs"

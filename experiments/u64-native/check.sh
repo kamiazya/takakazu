@@ -8,16 +8,16 @@
 # evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory); no
 # native_decide; the axioms of the theorems (none may trust Lean.ofReduceBool); code
 # generation (the Rust functions with native u64 and with pairs, the WESL functions, the
-# vectors, the manifest, and the native functions printed with two faults); rustc on both Rust
+# vectors, the manifest, and the native functions printed with four faults); rustc on both Rust
 # files and naga on the WESL (through the shared checker, the pair files also with a u32 shift
-# by 32 that must be rejected); the three ASTs of each kernel evaluated in Lean against the
+# by 32 that must be rejected); the three ASTs of mix and of the seeding evaluated in Lean against the
 # reference on the vectors; the compiled native and pair functions against the vectors; the
 # negative controls: the native functions printed with the carry of each addition dropped,
 # with the words of each literal exchanged, with the words of each parameter exchanged on entry,
 # and with the bits that each shift moves between the words dropped, must each differ from the
 # reference on the vectors. The kernels are SplitMix64's mix, its first two outputs and (phase
 # 2) the xorshift64 step. Last, tested claims: the manifest must state what these checks observed
-# (out/tested-claims.json) and the committed record of bench.sh (records/timing.json), by
+# (out/tested-claims.json) and the committed record of bench.sh (records/timing.json, and records/timing-phase2.json for phase 2), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; copies with a wrong
 # count and a wrong ratio must fail that verification. The times themselves are not measured
 # here (bench.sh, by hand).
@@ -123,7 +123,7 @@ bash "$checker" wgsl out/u64_pairs.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 bash "$checker" wgsl-shift32 out out/u64_pairs.wesl
 
-step "the native Rust, pair Rust and WGSL ASTs of each kernel, evaluated in Lean, against the reference"
+step "the native Rust, pair Rust and WGSL ASTs of mix and of the seeding, evaluated in Lean, against the reference"
 lake exe generate check-asts | tee out/check-asts.log
 python3 "$tc" grab "$rec" check-asts.mix out/check-asts.log '^mix: .* on ([0-9]+) of [0-9]+ states$'
 python3 "$tc" grab "$rec" check-asts.seed out/check-asts.log '^seed: .* on ([0-9]+) of [0-9]+ states$'
