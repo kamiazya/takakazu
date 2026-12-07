@@ -263,8 +263,10 @@ the claims and the generator, which import the library's modules and open `Evide
 bound layer stays in `experiments/assumed-ops-bound`. The statements of the hypotheses, their
 outcomes and the claims' statuses are unchanged. The theorems keep their statements and axioms;
 only the names of the moved declarations changed, from `AssumedOps.…` to `Evidentc.Assumed.…`:
-in `Axioms.lean` (still 16 lines, those of the moved theorems included), in the claims' evidence
+in `Axioms.lean` (still 16 `#print axioms` lines, those of the moved theorems included), in the claims' evidence
 and scope (the theorems, `AProgram.ofCore` and the module `Evidentc.Assumed.Target`), and in one
 doc comment of the generated Rust (`AProgram.toRust_results_iff`). `check.sh` reads the moved
 names in the claims' evidence and requires each in `Axioms.lean`, as before the move. The
-generated Rust, WGSL, vectors and manifest are otherwise byte-identical to those before the move.
+generated Rust, WGSL, vectors and manifest were compared byte for byte with those built from
+the commit before the move (`git archive`, `cmp`), with each moved name replaced by its old name:
+they are the same.

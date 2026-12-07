@@ -234,7 +234,7 @@ final public name is chosen). It holds what generators share regardless of their
   result), a conservative extension of `Ir.F32Program` (`Assumed.AProgram.checked_ofCore`,
   `Assumed.permits_ofCore`); `Evidentc.Assumed.Target`: Rust and WGSL functions with such calls,
   their relational semantics and printers; `Evidentc.Assumed.Lower`: the lowerings, whose
-  results under every contract are exactly those the program permits
+  results under every contract are, for every checked program, exactly those the program permits
   (`Assumed.AProgram.toRust_results_iff`, `Assumed.AProgram.toWgsl_results_iff`), so a target
   contract within the IR's gives only permitted results (`Assumed.AProgram.toRust_sound`,
   `Assumed.AProgram.toWgsl_sound`). Moved from experiments/assumed-ops, which keeps the
