@@ -1,0 +1,14 @@
+{
+ "command": "lake build (the package, its library F32ArrayProgram and the executable generate), under ulimit -v 4194304 and MALLOC_ARENA_MAX=2, as in check.sh",
+ "state": "no build output of this package (.lake/build removed); evident-std and the evidentc library at the repository root already built",
+ "wall_time_s": 39.2,
+ "peak_rss_kib": 2045444,
+ "peak_rss_method": "ru_maxrss of getrusage(RUSAGE_CHILDREN) in a Python process that ran the build: the largest resident set of any one process of the build, not their sum",
+ "exit_code": 0,
+ "toolchain": "leanprover/lean4:v4.19.0",
+ "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical CPUs",
+ "host": "x86_64 Linux",
+ "date": "2026-12-07",
+ "revision": "2b42067 with the experiment's files uncommitted",
+ "note": "one run on a machine shared with other work"
+}
