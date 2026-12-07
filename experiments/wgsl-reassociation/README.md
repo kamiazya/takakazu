@@ -63,7 +63,8 @@ above); counted toward H5 as well, H5 would be 367 lines, past its cap of 250.
 
 **The package builds again at this revision**, with the case `neg` added for the negation node
 `Expr.neg` of the WGSL AST (Departures, "`Expr.neg`"); `check.sh` was run by CI at commit
-c322219 and passed, and it was not rebuilt locally after that. So, under the narrow reading, H1,
+c322219 and passed, and locally at 6974114 (the recount): `lake build` and `check.sh` passed, with
+the committed records unchanged. So, under the narrow reading, H1,
 H2, H3 and H5 are within their caps and are recorded by the criteria of the pre-registration
 (Outcome, below), and H4 is past its cap (261 > 200) and stays `unknown`. H1 is about `Admits`
 as now defined, with the case `neg`, which section 3.2 did not have.
