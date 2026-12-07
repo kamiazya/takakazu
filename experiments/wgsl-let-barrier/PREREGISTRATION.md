@@ -9,9 +9,13 @@ with its reason. The skeleton of the experiment (`scripts/new-experiment.py wgsl
 library `WgslLetBarrier`) and its unit file are committed after this document, not with it.
 
 Line numbers cited as `path:line` without a further note are those of the main branch at
-191a3b8. Files of `experiments/wgsl-reassociation/` are cited as they are on the branch that
-carries the fix for `Expr.neg` (#482) and the recount under the narrow counting reading: **those
-citations are at 1a1d0e3**, and they are marked "(1a1d0e3)".
+f17a826, which carries the fix for `Expr.neg` (#482). The files that the recount under the narrow
+counting reading changes and that are cited here (`experiments/wgsl-reassociation/README.md`,
+`experiments/f32-maxnum/README.md` and `experiments/f32-maxnum/Main.lean`) are cited as they are
+at a7ae8b5, the head of the recount's pull request (#486, branch narrow-counting-wgsl): **those
+citations are at a7ae8b5**, and they are marked "(a7ae8b5)". If the text of #486 as merged
+differs from a7ae8b5, these citations are to be re-checked against it before implementation, and
+a changed line is recorded in `README.md`.
 
 Notation: `rne` is `Evidentc.Binary32.rne`. `ops` ranges over every binary32 interface
 (`Binary32Ops`), as in `F32Program.evalWith`. **Kernel-decided** means proven by `decide` or `rfl`
@@ -23,37 +27,38 @@ and on the CPU the value of the Rust function printed from the same `F32Program`
 
 ## 0. Premise
 
-Implementation starts only after two changes are merged into main: the fix that adds the case
-`Expr.neg` to wgsl-reassociation (#482, commit c322219), and the recount of its records under the
-narrow counting reading (branch narrow-counting-wgsl, 1a1d0e3). Before them, wgsl-reassociation
-does not build on main (`experiments/wgsl-reassociation/README.md:354-367` (1a1d0e3)), and this
-experiment requires it. This document assumes the form those changes give: `exposed` and
+The fix that adds the case `Expr.neg` to wgsl-reassociation (#482) is on main at f17a826
+(`WgslReassociation/Admits.lean:64`, `WgslReassociation/Exposure.lean:34`,
+`WgslReassociation/Controls.lean:22`; `experiments/wgsl-reassociation/README.md:367-380`
+(a7ae8b5)), so wgsl-reassociation, which this experiment requires, builds on main. Implementation
+starts only after the one remaining change is merged into main: the recount of wgsl-reassociation's
+records under the narrow counting reading (#486, branch narrow-counting-wgsl, head a7ae8b5). This
+document assumes the form main has at f17a826, which the recount does not change: `exposed` and
 `fnExposed` in `WgslReassociation/Exposure.lean`, `inlineExpr` and `fnExposedInlined` in
 `WgslReassociation/Controls.lean`, `chains` and `examined` in `WgslReassociation/Application.lean`,
 and `Admits` with the case `neg`.
 
-What changes if they merge differently:
+What changes if the recount merges differently:
 
-- **`Expr.neg` treated otherwise** (for example a negation that continues a chain, or no case
-  `neg` in `exposed`): a chain here is what the merged `exposed` counts (section 3.1), so the
-  transformation's rule for negation (section 3.2) is changed to match before implementation and
-  the change is recorded as a departure. The functions of section 3.6 print no negation inside a
-  chain of `+` or `*` (F1–F4 none at all; the twelve of `examined` none,
-  `experiments/wgsl-reassociation/README.md:364-365` (1a1d0e3)), so no verdict of H2 is expected
-  to change.
+- **`Expr.neg` treated otherwise**: this did not happen. #482 was merged as above: a negation is
+  a term that starts no chain (`WgslReassociation/Exposure.lean:34`), and section 3.2 follows it.
+  The functions of section 3.6 print no negation inside a chain of `+` or `*` (F1–F4 none at all;
+  the twelve of `examined` none, `experiments/wgsl-reassociation/README.md:377-378` (a7ae8b5)).
 - **Names or modules moved** (for example `fnExposedInlined` moved into `Exposure.lean`): the
   imports and citations change; no definition here changes. Recorded as a departure.
 - **The recount not merged, or merged under another reading**: the statuses of wgsl-reassociation's
   claims change (under the broad reading every one of them was unknown,
-  `experiments/wgsl-reassociation/README.md:72-131` (1a1d0e3)). This experiment uses its
+  `experiments/wgsl-reassociation/README.md:85-144` (a7ae8b5)). This experiment uses its
   *definitions* (`exposed`, `fnExposed`, `fnExposedInlined`, `examined`; `Admits` as the
   definition the classifier of section 3.7 follows) and none of its *theorems* in a proof. Its
-  theorem that an unexposed function has one admitted value under `rne` (`admits_unexposed_unique`,
-  `README.md:174-175` (1a1d0e3)) is used only in reading H2 and H3, and that reading holds only
-  under Admits' choice that a let is a term (section 1.1): it says nothing about a driver that
-  regroups across a `let`. If that claim is not proven on main, every such reading here is stated
-  "assuming `admits_unexposed_unique` (unknown)". The
-  counting convention of section 12 is fixed here and does not depend on that merge.
+  claim `admits_unexposed_unique` (theorems `fnAdmits_iff_evalF32`,
+  `WgslReassociation/Exposure.lean:171`, and for `rne` `rne_fnAdmits_iff`,
+  `WgslReassociation/Comm.lean:50`, which rests on H3; `README.md:187-188` (a7ae8b5)), that an
+  unexposed function has one admitted value under `rne`, is used only in reading H2 and H3, and
+  that reading holds only under Admits' choice that a let is a term (section 1.1): it says nothing
+  about a driver that regroups across a `let`. If that claim is not proven on main, every such
+  reading here is stated "assuming `admits_unexposed_unique` (unknown)". The counting convention
+  of section 12 is fixed here and does not depend on that merge.
 
 ## 1. Question
 
@@ -64,7 +69,7 @@ computed the generated WGSL `((rl*rl)*rl)*k1 - ((rm*rm)*rm)*k2` as
 "done when" item asks, optionally, for "a lowering that keeps the order on drivers that honour it,
 with the conditions stated". Items 1 and 2 (a relational semantics that admits reassociation, and
 an exposure check) are answered by `experiments/wgsl-reassociation`
-(`experiments/wgsl-reassociation/PREREGISTRATION.md:30-38` (1a1d0e3)), which left item 3 out of
+(`experiments/wgsl-reassociation/PREREGISTRATION.md:30-38`), which left item 3 out of
 scope.
 
 This experiment asks: can the generated WGSL keep a chain of three or more `+` or `*` terms from
@@ -94,8 +99,8 @@ document applies it.
 
 The repository does not settle whether WGSL lets an implementation regroup across a `let`:
 `Admits` treats a `let` as a term and states that this is not settled
-(`experiments/wgsl-reassociation/PREREGISTRATION.md:119-121` (1a1d0e3);
-`experiments/wgsl-reassociation/README.md:216-222` (1a1d0e3)), and the repository holds only a
+(`experiments/wgsl-reassociation/PREREGISTRATION.md:119-121`;
+`experiments/wgsl-reassociation/README.md:229-235` (a7ae8b5)), and the repository holds only a
 paraphrase of § 15.7.5 (`Evidentc/Target/Wgsl.lean:310-313`). Decision (c) follows from that.
 
 ## 2. Searched before writing
@@ -118,32 +123,32 @@ paraphrase of § 15.7.5 (`Evidentc/Target/Wgsl.lean:310-313`). Decision (c) foll
   (`:816-821`).
 - `Evidentc/Ir/WgslLower.lean`: `Ir.FExpr.toWgsl` (`:771-785`) prints every operand of `+`, `-`,
   `*`, `/` in parentheses; a power `x ^ n` prints as the product tree `Ir.FExpr.powTree x n`
-  (`:763-764`, `Ir.FExpr.toWgsl_pow` `:838-844`), so `x ^ 3` is a chain of three terms;
-  `Ir.F32Program.toWgsl` (`:846-851`) prints each declaration as `let x: f32 = e;`;
+  (`Ir.FExpr.powToWgsl` `:763-764`, `Ir.FExpr.toWgsl_pow` `:838-844`), so `x ^ 3` is a chain of
+  three terms; `Ir.F32Program.toWgsl` (`:846-851`) prints each declaration as `let x: f32 = e;`;
   `toWgsl_evalF32` (`:959`), `toWgsl?_eval` (`:1043-1051`), `toWgsl?_ok_iff` (`:1065`).
   `Evidentc/Ir/RustLower.lean`: `Ir.F32Program.toRust` (`:661`), `toRust?` (`:776`),
   `toRust?_eval` (`:782`).
 - `Evidentc/Target/Wgsl.lean:243-251`: the AST's `let x: f32 = e;` evaluates `e` once and binds
   `x`, and is not a const-expression; `:310-313`: the paraphrase of § 15.7.5 (an implementation
   may reorder and fuse operations; the semantics evaluates the tree as written).
-- `experiments/wgsl-reassociation` (1a1d0e3): `chainLen` and `exposed`
-  (`WgslReassociation/Exposure.lean:25-36`): parentheses and nodes of the same operator are
-  flattened, any other node (a variable, a `let`-bound name included) is a term, and a node `+` or
-  `*` with `chainLen ≥ 3` makes the expression exposed; `fnExposed` (`:39-40`): the result or some
-  `let` initializer is exposed. `inlineExpr`, `inlined`, `fnExposedInlined`
+- `experiments/wgsl-reassociation` (on main at f17a826, with the case `neg`): `chainLen` and
+  `exposed` (`WgslReassociation/Exposure.lean:25-36`): parentheses and nodes of the same operator
+  are flattened, any other node (a variable, a `let`-bound name included) is a term, and a node `+`
+  or `*` with `chainLen ≥ 3` makes the expression exposed; `fnExposed` (`:39-40`): the result or
+  some `let` initializer is exposed. `inlineExpr`, `inlined`, `fnExposedInlined`
   (`WgslReassociation/Controls.lean:18-39`), and control C8, "a let is a barrier for fnExposed, not
   for fnExposedInlined" (`:182-191`). `Combines`, `Admits`, `FnAdmits`
-  (`WgslReassociation/Admits.lean:26-29`, `:54-73`, `:92-96`): every maximal chain may be evaluated
-  over any permutation and grouping of its terms. `examined` (`WgslReassociation/Application.lean:86-95`):
-  twelve functions, of which five are exposed (`dekker_two_prod_err`, `log_f32`, `sin_f32`,
-  `cos_f32`, `rings_f32`) and one more, `rayleigh`, only with its `let`s inlined
-  (`README.md:256-265`). The search for control inputs (`Search.lean:14-37`): xorshift32 (13, 17,
-  5), seed `0x2545F491`, inputs in `[1, 2)`, at most `2^20` draws; its record
-  (`records/control-search.json:1`): C1 `r = 0x3f974626`, tree `0x3e29079b`, `(r*(r*k))*r`
-  `0x3e29079c`; C2 `l, a, b = 0x3f974626, 0x3fadbbaf, 0x3fd75123`; C5 `a, b = 0x3fa4b63a,
-  0x3f9a74ab`. Its lakefile requires two-sum, posterize-f32, f32-transcendentals and
-  dimensioned-quantities by path (`lakefile.toml:12-27`), and dimensioned-quantities requires
-  fixed-point (`README.md:327-328`).
+  (`WgslReassociation/Admits.lean:26-29`, `:54-73` with the case `neg` at `:64`, `:92-96`): every
+  maximal chain may be evaluated over any permutation and grouping of its terms. `examined`
+  (`WgslReassociation/Application.lean:86-95`): twelve functions, of which five are exposed
+  (`dekker_two_prod_err`, `log_f32`, `sin_f32`, `cos_f32`, `rings_f32`) and one more, `rayleigh`,
+  only with its `let`s inlined (`README.md:269-278` (a7ae8b5)). The search for control inputs
+  (`Search.lean:14-37`): xorshift32 (13, 17, 5), seed `0x2545F491`, inputs in `[1, 2)`, at most
+  `2^20` draws; its record (`records/control-search.json:1`): C1 `r = 0x3f974626`, tree
+  `0x3e29079b`, `(r*(r*k))*r` `0x3e29079c`; C2 `l, a, b = 0x3f974626, 0x3fadbbaf, 0x3fd75123`; C5
+  `a, b = 0x3fa4b63a, 0x3f9a74ab`. Its lakefile requires two-sum, posterize-f32, f32-transcendentals
+  and dimensioned-quantities by path (`lakefile.toml:12-27`), and dimensioned-quantities requires
+  fixed-point (`README.md:340-341` (a7ae8b5)).
 - Every function of `examined` is an `F32Program` lowered by `toWgsl`, for example
   `experiments/two-sum/TwoSum/Programs.lean:141-144`,
   `experiments/f32-transcendentals/F32Transcendentals/LogKernel.lean:34`,
@@ -270,20 +275,24 @@ bound for a function, it is evaluated by `#guard` and the generator instead, and
 Decision functions, fixed now (`F32Program`s with `f32` parameters, no statements, no
 declarations; `k1`, `k2` of F1 are the first row of the published inverse OKLab matrix, written as
 ten-digit literals; F3 and F4 are wgsl-reassociation's C1 and C2,
-`WgslReassociation/Controls.lean:67-102` (1a1d0e3)):
+`WgslReassociation/Controls.lean:67-102`):
 
 - **F1** `cube_lit_diff(rl, rm)`: `((rl*rl)*rl)*k1 - ((rm*rm)*rm)*k2`, `k1 = .lit 40767416621 10`
   (4.0767416621), `k2 = .lit 33077115913 10` (3.3077115913), the products written as `mul` nodes,
   not as powers: the issue's expression. `k1` and `−k2` are the published first row of the OKLab
   inverse matrix (+4.0767416621, −3.3077115913), and both literals satisfy `Binary32.literalOk`
   (`Evidentc/Target/Binary32.lean:929`: eleven digits, far below the largest finite value).
-- **F2** `cube(r)`: `(r*r)*r`, the issue's second row.
+- **F2** `cube(r)`: `(r*r)*r`, the issue's second row. F2 has a single admitted value under
+  `rne`: its chain has three equal terms, and the two groupings are equal by commutativity
+  (`rne_comm`, `experiments/wgsl-reassociation/WgslReassociation/Comm.lean:40`). So the search of
+  section 5.2 (ii) finds no input for F2, its verdict is "inconclusive: no power" by construction,
+  and it is run as a control, not as a prediction (section 6).
 - **F3** `cube_tenth(r)`: `((r*r)*r)*0.1` (`.lit 1 1`).
 - **F4** `sum_lit(l, a, b)`: `(l + a*0.1) + b*0.3` (`.lit 1 1`, `.lit 3 1`), the issue's first row
   with wgsl-reassociation's constants.
 
 Application functions: the `F32Program`s behind the twelve functions of `examined`
-(`WgslReassociation/Application.lean:86-95` (1a1d0e3)), each with a kernel-decided fact that its
+(`WgslReassociation/Application.lean:86-95`), each with a kernel-decided fact that its
 `toWgsl` under its name is the entry of `examined`. Of these, run on the GPU (section 5.1): the five
 exposed ones and `fast_two_sum_err`.
 
@@ -291,7 +300,8 @@ exposed ones and `fast_two_sum_err`.
 
 For a decision function `F` (none has a `let`) and an input, `A(F)` is the set of values that
 `FnAdmits rne` gives, computed by enumeration, independently of the Lean code, from the
-definition of `Admits` (`experiments/wgsl-reassociation/PREREGISTRATION.md:96-132` (1a1d0e3)):
+definition of `Admits` (`experiments/wgsl-reassociation/PREREGISTRATION.md:96-132`, written
+before the case `neg`, and `WgslReassociation/Admits.lean:54-73`, with `neg` at `:64`):
 each maximal chain takes, as its values, the values of every full binary tree over every
 permutation of the values of its terms, each node rounded by binary32 round-to-nearest-even;
 every other node is its operation on the values of its operands. For F1, `A(F1) = {x − y}` with
@@ -317,15 +327,15 @@ the tree's value alone. For the other application functions no `A` is computed (
   Kernel-decided: the core of F1 is the program printed in section 3.2. H2 holds largely by
   construction: `fnExposed` counts a `let`-bound name as a term, so H2 says nothing about whether
   any implementation keeps the order; `fnExposedInlined` stays as the original's
-  (`experiments/wgsl-reassociation/WgslReassociation/Exposure.lean:24-40` (1a1d0e3), `fnExposed`
-  at `:39-40`).
+  (`experiments/wgsl-reassociation/WgslReassociation/Exposure.lean:24-40`, `fnExposed` at
+  `:39-40`; `fnExposedInlined` at `WgslReassociation/Controls.lean:38-39`).
 - **H3 (the lavapipe observation; an observation, recorded tested, section 10).** The run of
   section 5 on CI's lavapipe, with its decision rule applied per decision function and the counts of section 5.4
   reported for the others. By decision (c) this is not a claim about WGSL; it says what one driver
   did on one run, on these functions and inputs. Supporting it, tested: the Rust functions of the
   original and of the let-split version return the same bits on every input of section 5.2, and
   agree with the Lean values (`F32Program.eval`) on the visible set; and the controls C2, C4, C5
-  of section 7 give their expected results.
+  of section 7 and F2 (section 3.6) give their expected results.
 - **H4 (cost; kernel-decided counts, time not measured).** For each of the sixteen functions, the
   lowered WGSL of the let-split version has the same number of `+`, `-`, `*`, `/`, `sqrt`,
   `trunc`, `floor`, `select`, conversions and negations as the original's (kernel-decided counts of
@@ -360,7 +370,7 @@ All inputs are binary32 values exact in their decimal or binary form; the same i
 `S`.
 
 - **Visible set V.** (i) The inputs of wgsl-reassociation's search
-  (`records/control-search.json:1` (1a1d0e3)): C1's `r` for F2 and F3, C2's `(l, a, b)` for F4, C5's
+  (`records/control-search.json:1`): C1's `r` for F2 and F3, C2's `(l, a, b)` for F4, C5's
   `(a, b)` for `fast_two_sum_err`. (ii) For each decision function, the first 64 draws of a search
   by the same method (xorshift32 (13, 17, 5), seed `0x2545F491`, each parameter in `[1, 2)` as
   `0x3F800000 | (w & 0x7FFFFF)`, at most `2^20` draws), written in this experiment
@@ -368,7 +378,8 @@ All inputs are binary32 values exact in their decimal or binary form; the same i
   `(rl*(rl*k1))*rl − (rm*(rm*k2))*rm` (the issue's observed order); F2, `r*(r*r)`; F3,
   `(r*(r*k))*r`; F4, `l + (a*k1 + b*k2)`. If fewer than 64 are found, those found are used and the
   number is recorded. A reassociation to the searched order is visible in the bits on every input
-  of V by construction.
+  of V (ii) by construction. For F2, V (ii) is empty (section 3.6), and on its input of V (i) the
+  two orders give the same bits.
 - **Grid G**, `2^21` points per function. Decision functions, in `[0, 1)`: one parameter,
   `i · 2^-21` for `0 ≤ i < 2^21`; two, `(i · 2^-10, j · 2^-11)` for `i < 2^10`, `j < 2^11`; three,
   `(i · 2^-7, j · 2^-7, k · 2^-7)` for `i, j, k < 2^7`. Application functions, in `[1, 2)`: one
@@ -420,7 +431,8 @@ from the record.
    ways outside `D^A_S`: not in `A(F)`, or a contraction candidate).
 
 Each verdict is recorded with its counts; there is no verdict over all functions. F1 is the
-headline function, the issue's expression; F3 is its single-chain form. For the application
+headline function, the issue's expression; F3 is its single-chain form; F2's verdict is
+"inconclusive: no power" by construction (section 3.6), and it is a control. For the application
 functions, which have `let`s of their own and chains too long for a practical `A`, no verdict is
 computed: the run reports, per function, `D_O`, `D_S` and the number of inputs where `S`'s result
 equals `O`'s differing result, as a description, not a verdict. Whichever verdict F1 and F3 get,
@@ -480,9 +492,11 @@ subnormals appeared with Mesa 26.2.4, while with 25.2.8 every value agreed
   difference that is not admitted, is a miss of the second part.
 - **Prediction (made now), F3: as F1** ("not a barrier", `S` with the bits of `O` everywhere,
   power). Missed as for F1.
-- **Prediction (made now), F2 and F4: "inconclusive: no power"**, as in #443, where both agreed
-  with the order written on every point. Missed if either has power; its verdict is then recorded
-  as for F1.
+- **Prediction (made now), F4: "inconclusive: no power"**, as in #443, where it agreed with the
+  order written on every point. Missed if it has power; its verdict is then recorded as for F1.
+- F2, the issue's second row, which also agreed with the order written in #443: no prediction.
+  It is run as a control: its verdict is "inconclusive: no power" by construction (section 3.6),
+  and any other verdict means that the classifier or the decision rule is wrong (section 8).
 - **Prediction (made now), `fast_two_sum_err`:** differences from the tree's value on inputs whose
   tree value is nonzero, where the GPU value is 0, none admitted (`A` is the tree's value
   alone), as on 25.2.8; **missed** if there are none (the rewrite through `-` is gone on this driver). Either way none may be
@@ -524,13 +538,14 @@ Tested, in `check.sh` (CPU) and `run-let-barrier.sh` (both):
   barrier" for `O := S :=` this reference; "inconclusive: mixed" for `O :=` this reference and
   `S :=` this reference on the first input of V only and the tree's values elsewhere;
   "inconclusive: no power" for `O := S :=` the tree's values. Four of the five outcomes are thus
-  shown reachable; "other differences" is not.
+  shown reachable; "other differences" is not. F2's "inconclusive: no power", which holds by
+  construction (section 3.6), adds no outcome to these.
 - **C4 (the classifier).** The enumerator of section 3.7 must give, for F3 at
   `r = 0x3f974626`, both `0x3e29079b` and `0x3e29079c` (wgsl-reassociation's C1,
-  `records/control-search.json:1` (1a1d0e3)); and for `fast_two_sum_err` at
+  `records/control-search.json:1`); and for `fast_two_sum_err` at
   `(a, b) = (0x3fa4b63a, 0x3f9a74ab)` the set `{0x34000000}` (with `(a+b)−a = 0x3f9a74aa`), so
   that `0x00000000`, the value under `(a + b) − a ↦ b`, is classified not admitted
-  (wgsl-reassociation's C5, `records/control-search.json:1` (1a1d0e3)).
+  (wgsl-reassociation's C5, `records/control-search.json:1`).
 - **C5 (the GPU comparison detects a changed result).** In `run-let-barrier.sh` only: a copy of the
   printed `S` of F1 with `4.0767416621` changed to `4.0768416621` must give differences from the
   tree's value on inputs of every set, not admitted, and must not yield the verdict "barrier".
@@ -546,8 +561,8 @@ Tested, in `check.sh` (CPU) and `run-let-barrier.sh` (both):
   (section 3.5), not refuted.
 - **H3**: H3 is an observation, and neither verdict refutes it. What invalidates the run, so that
   no verdict is recorded from it until fixed: the Rust functions of `O` and `S` differing on an
-  input, the Rust and the Lean values differing on V, or a control C2, C4, C5 not giving its
-  expected result. A prediction of section 6 that is missed is recorded as missed.
+  input, the Rust and the Lean values differing on V, or a control C2, C4, C5 or F2 (section 6)
+  not giving its expected result. A prediction of section 6 that is missed is recorded as missed.
 - **H4**: a count that differs between the original and the let-split version.
 
 ## 9. Design, modules and placement
@@ -594,9 +609,9 @@ Tested, in `check.sh` (CPU) and `run-let-barrier.sh` (both):
 The manifest's statuses are proven, tested, assumed, unknown and refuted, with no "observed"
 (`experiments/f32-maxnum/README.md:243-245`). An observation is therefore written **tested**,
 with the evidence text saying what was observed and on what scope, as two precedents do:
-`f32_max_zero_observed` of `experiments/f32-maxnum` at 1a1d0e3 ("an observation, written tested
-since the manifest has no status observed", `experiments/f32-maxnum/Main.lean:51` (1a1d0e3);
-`experiments/f32-maxnum/README.md:313-316` (1a1d0e3)), and two-sum's `gpu_dekker_lavapipe`, a
+`f32_max_zero_observed` of `experiments/f32-maxnum` at a7ae8b5 ("an observation, written tested
+since the manifest has no status observed", `experiments/f32-maxnum/Main.lean:51` (a7ae8b5);
+`experiments/f32-maxnum/README.md:314-317` (a7ae8b5)), and two-sum's `gpu_dekker_lavapipe`, a
 run on lavapipe recorded tested with the record and the date of its run
 (`experiments/two-sum/Main.lean:189`, `experiments/two-sum/tested-claims.txt:17`, `:27-30`).
 `let_barrier_lavapipe` is tested with the scope: this driver (the record's
@@ -604,7 +619,7 @@ run on lavapipe recorded tested with the record and the date of its run
 nor another driver. That a `let` is a barrier in WGSL is not claimed (decision (c)).
 wgsl-reassociation
 records the lavapipe observation of #443 as cited, not as a claim of its manifest
-(`experiments/wgsl-reassociation/PREREGISTRATION.md:257` (1a1d0e3)); this experiment makes its own
+(`experiments/wgsl-reassociation/PREREGISTRATION.md:257`); this experiment makes its own
 run, so it states one.
 
 | Claim | Planned status | Basis |
@@ -660,18 +675,21 @@ two-sum's has for `gpu_dekker_lavapipe` (`experiments/two-sum/tested-claims.txt:
    package (wgsl-reassociation and evidentc included).
 3. The root module `WgslLetBarrier.lean` counts toward every hypothesis by its own lines only; its
    imports are not followed.
-4. A module that serves two or more hypotheses counts in full toward each. In the list of section
-   9, every module serves one hypothesis; `Main.lean` serves H3, and its manifest, which lists the
-   claims of every hypothesis, does not make it serve H1, H2 or H4.
+4. A module serves the hypotheses whose statements or proofs it holds; being imported, or having
+   a definition used, does not make it serve the importer. A module that serves two or more
+   hypotheses counts in full toward each. In the list of section 9, every module serves one
+   hypothesis; `Main.lean` serves H3, and its manifest, which lists the claims of every
+   hypothesis, does not make it serve H1, H2 or H4.
 5. A definition goes in the module of the first hypothesis, in the order H1–H4, that uses it. If
    that rule is broken, the whole file that holds the definition counts toward every hypothesis
    that uses anything in it. This rule overrides rule 2.
 6. Lines are counted and logged in `README.md` when each module is first written, before the next
    module is started, not after the build.
 
-There is no clause that takes "the larger reading where ambiguous". A case that this convention
-does not cover is recorded in `README.md` as a departure, with the count under each reading the
-case allows, and the hypothesis is recorded `unknown` if any of those counts passes its cap.
+No reading is chosen by the size of its count. A case that this convention does not cover, or
+that it allows more than one reading of, is recorded in `README.md` as a departure, with the count
+under each reading the case allows, and the hypothesis is recorded `unknown` if any of those counts
+passes its cap.
 
 **Caps** (each includes the root module's own lines). Lean: H1 400 (`LetSplit.lean`); H2 300
 (`Functions.lean`, `Exposure.lean`, `Controls.lean`); H3 350 (`Main.lean`, `Search.lean`); H4 120
@@ -686,7 +704,8 @@ included, is a cap too.
 on H1; H3 on H1 and H2, whose let-split functions it runs) is stated with the unknown one as an
 explicit premise, or recorded `unknown` with it. At a cap of a script, the hypothesis it serves
 (H3 for all four) stops in the same way. At the package cap, the remaining hypotheses are recorded
-"not done". No cap is raised after the work starts.
+"not done". Neither a cap nor the counting reading is changed after the work starts or after any
+result is seen.
 
 ## 13. Not checked
 
