@@ -1,0 +1,33 @@
+# assumed-ops-bound: the bound layer of experiments/assumed-ops, split from it so that that
+# package depends on Lean core, evident-std and evidentc only. AssumedOpsBound.Bound states the
+# contracts of exp (AssumedOps.Bound.rustExp, .wgslExp) as predicates against Real.exp and proves
+# the channel's composed error bound; it needs mathlib through experiments/binary32-real. Its
+# declarations keep the namespace AssumedOps.Bound, so the names that the claims of assumed-ops
+# cite are unchanged.
+name = "assumed-ops-bound"
+defaultTargets = ["AssumedOpsBound"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# Binary32Real: binary32 read over ℝ, the standard model of rounding, and the error bound of
+# the IR's exp program (Binary32Real.exp_f32_error).
+[[require]]
+name = "binary32_real"
+path = "../binary32-real"
+
+# AssumedOps: the assumed call of exp, its contracts, the lowerings and the channel
+# (experiments/assumed-ops; Lean core, evident-std and evidentc only).
+[[require]]
+name = "assumed-ops"
+path = "../assumed-ops"
+
+[[lean_lib]]
+name = "AssumedOpsBound"
