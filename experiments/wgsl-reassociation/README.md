@@ -11,7 +11,8 @@ hypothesis counts only the lines of the files written for it (its own modules), 
 module `WgslReassociation.lean` counts toward every hypothesis by its own 5 lines only. A
 hypothesis does not count the modules of other hypotheses that it imports, nor the modules that
 the root module imports. **The maintainer decided this reading on 2026-12-07, after the results
-of this experiment had been seen**; it was not fixed before the work.
+of this experiment had been seen**; it was not fixed before the work, and the outcomes of H1,
+H2, H3 and H5 changed because of it.
 
 The reasons given: the penalty rule of section 11 (a definition goes in the module of the first
 hypothesis that uses it; if not, every hypothesis that uses anything in a file counts the whole
@@ -20,9 +21,12 @@ H1, whose module H3 necessarily imports, so the broad reading made H3 impossible
 and the merged experiment `experiments/finite-graphs` counts its root module by its own lines
 only. Section 11 also says that "where the counting is ambiguous, the reading that gives the
 larger count is used", and the earlier record applied that clause to this question; the
-decision reads the convention as settled, narrowly, on this point.
+decision reads the convention as settled, narrowly, on this point. A reader who keeps the
+earlier reading has the outcomes of the superseded record (every hypothesis unknown), kept in
+"Stopping rule as applied" below.
 
-The penalty rule, checked by reading the modules at this revision: every definition is in the
+The penalty rule, checked by reading the modules at this revision (after the `Expr.neg` fix,
+which added cases to existing definitions and no new definition): every definition is in the
 module of the first hypothesis that uses it (`Combines`, `Admits`, `Terms`, `LetsAdmit`,
 `FnAdmits` and their helpers in `Admits.lean`, H1; `chainLen`, `exposed`, `fnExposed` and `Comm`
 in `Exposure.lean`, H2, the first to use `Comm`; `inlineExpr`, `inlined`, `fnExposedInlined`,
@@ -30,16 +34,19 @@ in `Exposure.lean`, H2, the first to use `Comm`; `inlineExpr`, `inlined`, `fnExp
 `chains`, `fnChainsInlined` and `examined` in `Application.lean`, H5). So the whole-file reading
 applies to no file.
 
-Counts by `wc -l` at this revision:
+Counts by `wc -l` at this revision, after the `Expr.neg` fix (Departures, "`Expr.neg`"); they
+are larger than the counts recorded before it by 7 lines in `Admits.lean`, 5 in
+`Exposure.lean` and 1 each in `Controls.lean` and `Application.lean`. The broad counts are given
+as recorded before the fix and as recounted after it, by the same rule:
 
-| Hypothesis | Cap | Files counted under the narrow reading | Narrow | Broad (superseded) |
+| Hypothesis | Cap | Files counted under the narrow reading | Narrow | Broad (superseded), before / after the fix |
 |---|---|---|---|---|
-| H1 | 250 | `Admits.lean` 215, root 5 | 220 | 737 |
-| H2 | 300 | `Exposure.lean` 174, root 5 | 179 | 737 |
-| H3 | 120 | `Comm.lean` 55, root 5 | 60 | 737 |
-| H4 | 200 | `Controls.lean` 192, `Search.lean` 63, root 5 | **260, past the cap** | **800, past the cap** |
-| H5 | 250 | `Application.lean` 96, `Main.lean` 72, root 5 | 173 | 809 |
-| Package | 1200 | every `.lean` file except `Axioms.lean` | 872 | 872 |
+| H1 | 250 | `Admits.lean` 222, root 5 | 227 | 737 / 751 |
+| H2 | 300 | `Exposure.lean` 179, root 5 | 184 | 737 / 751 |
+| H3 | 120 | `Comm.lean` 55, root 5 | 60 | 737 / 751 |
+| H4 | 200 | `Controls.lean` 193, `Search.lean` 63, root 5 | **261, past the cap** | **800 / 814, past the cap** |
+| H5 | 250 | `Application.lean` 97, `Main.lean` 72, root 5 | 174 | 809 / 823 |
+| Package | 1200 | every `.lean` file except `Axioms.lean` | 886 | 872 / 886 |
 
 The broad reading counts, for each hypothesis, every module its modules import and the modules
 the root module imports (H1–H3: the root module and the five modules it imports; H4: those and
@@ -50,25 +57,23 @@ their caps and H4 is not; under the broad reading every hypothesis is past its c
 Two assignments under the narrow reading rest on which files are written for which hypothesis.
 `Comm.lean` counts toward H3 only: `rne_admits_iff` and `rne_fnAdmits_iff` there are the
 statement of H2 for `rne`, which H3 names as its purpose; counted toward H2 as well, H2 would
-be 234 lines, still within 300. `Controls.lean` counts toward H4 only, although H5's generator
+be 239 lines, still within 300. `Controls.lean` counts toward H4 only, although H5's generator
 uses its definitions `fnExposedInlined`, `e1`, `e2`, `e6` and `f8` (placed there by the rule
-above); counted toward H5 as well, H5 would be 365 lines, past its cap of 250.
+above); counted toward H5 as well, H5 would be 367 lines, past its cap of 250.
 
-**The outcomes are not changed by this reading at this revision.** The package does not build
-here: `lake build` stops in `WgslReassociation/Admits.lean` with "alternative 'neg' has not been
-provided" (lines 113 and 135), because the WGSL `f32` AST of the shared library has a negation
-node `Expr.neg`, added by #459, which `Admits` and the proofs by induction do not handle. So
-nothing of H1–H5 is checked at this revision, and a hypothesis within its cap under the narrow
-reading is not shown here; every hypothesis stays `unknown` until the package builds again.
-Whether `Admits` as defined in section 3.2, with no case for `-e`, still admits the tree's value
-of every expression of the current AST (H1) is not settled: `Expr.evalF32` gives a value for
-`-e`, and no rule of `Admits` does.
+**The package builds again at this revision**, with the case `neg` added for the negation node
+`Expr.neg` of the WGSL AST (Departures, "`Expr.neg`"); `check.sh` was run by CI at commit
+c322219 and passed, and it was not rebuilt locally after that. So, under the narrow reading, H1,
+H2, H3 and H5 are within their caps and are recorded by the criteria of the pre-registration
+(Outcome, below), and H4 is past its cap (261 > 200) and stays `unknown`. H1 is about `Admits`
+as now defined, with the case `neg`, which section 3.2 did not have.
 
 ## Stopping rule as applied
 
 **Superseded on 2026-12-07** by "Counting reading decided after the results" above, for the
 reading of which modules a hypothesis counts. The text below records the broad reading used
-before, with its counts.
+before, with its counts, which were made before the `Expr.neg` fix; after it, the same rule
+gives 751, 814 and 823 in place of 737, 800 and 809.
 
 The counting convention, as pre-registered (section 11, verbatim):
 
@@ -108,8 +113,8 @@ this README's:
 
   **Every hypothesis, H1 included, is therefore recorded `unknown`** (under this broad reading,
   superseded on 2026-12-07), as written and not
-  weakened; what was shown for them is reported in "Shown at this revision, past the caps", not as
-  claims. The caps are not raised and the counts are not redone to come within a cap.
+  weakened; what was shown for them was reported in "Shown at this revision, past the caps" (now
+  "Shown at this revision"), not as claims. The caps are not raised and the counts are not redone to come within a cap.
 
   Smaller readings, for information only and not used for any claim: counting each hypothesis
   by the modules its own modules import, with the root module for its own 5 lines only, gives H1
@@ -136,10 +141,11 @@ was being written; counts by `wc -l`):
 
 **H4 passed its cap.** `Controls.lean` was written as one file and counted only after it
 compiled, not while it was written, so the cap of 200 was crossed without stopping: 256 lines
-(`Controls.lean` 192, the search tool `Search.lean` 63, the root module 1); 260 at this
-revision, the root module having grown to 5 lines when H5 was added; 800 counting the modules
-imported, the root module's included (above). By the stopping rule,
-**H4 is recorded `unknown`**, as written, and not weakened; what is proven of it is reported
+(`Controls.lean` 192, the search tool `Search.lean` 63, the root module 1); 260 after H5 was
+added, the root module having grown to 5 lines; 261 at this revision, after the `Expr.neg` fix,
+under the narrow reading; 800 (814 after the fix) counting the modules imported, the root
+module's included (above). By the stopping rule,
+**H4 is recorded `unknown`** under either reading, as written, and not weakened; what is proven of it is reported
 below (the theorems `c1`–`c8` exist and are checked by the kernel). The cap is not raised. No
 other hypothesis depends on whether H4 holds: H5 uses definitions of H4's module
 (`fnExposedInlined`, `e1`, `e2`, `e6`, `f8`), but none of the theorems `c1`–`c8`.
@@ -149,31 +155,41 @@ other hypothesis depends on whether H4 holds: H5 uses definitions of H4's module
 | H5 (`Application.lean` 96, `Main.lean` 72, root 5) | 2026-12-06T15:33:15Z | 220 / 250 | 179 / 300 | 60 / 120 | **260 / 200** | 173 / 250 | 872 / 1200 | 250 / 250 |
 
 The root module grew from 1 to 5 lines (one import per module) when H5 was added; the last row
-counts it at 5 toward every hypothesis. The oracle `check_exposure.py` is at its cap of 250
-lines, not over it. The package (872 Lean lines) is over the guide of about 600, which is not a
+counts it at 5 toward every hypothesis. The counts at this revision, after the `Expr.neg` fix,
+are those of the table in "Counting reading decided after the results" (227, 184, 60, 261, 174;
+package 886). The oracle `check_exposure.py` is at its cap of 250
+lines, not over it. The package (872 Lean lines then, 886 at this revision) is over the guide of about 600, which is not a
 cap. No Lean process exceeded 4 GiB: every one ran under `ulimit -v` of 4 GiB and none failed
 (peak resident set sizes in `records/build.json`).
 
 ## Outcome
 
+Under the narrow reading of the counting convention, decided after the results (2026-12-07,
+above). Under the broad reading used before, every hypothesis was recorded unknown.
+
 | Hypothesis | Outcome |
 |---|---|
-| H1 the tree is admitted | **unknown** by the stopping rule (cap of 250 lines passed: 737, counting the modules imported, the root module's included) |
-| H2 unexposed means one value | **unknown** by the stopping rule (cap of 300 lines passed: 737, counting the modules imported) |
-| H3 `rne` is commutative | **unknown** by the stopping rule (cap of 120 lines passed: 737, counting the modules imported) |
-| H4 controls | **unknown** by the stopping rule (cap of 200 lines passed: 256 when found and 260 at this revision by its own modules; 800 counting the modules imported) |
-| H5 application | **unknown** by the stopping rule (cap of 250 lines passed: 809, counting the modules imported) |
+| H1 the tree is admitted | **proven** (`admits_tree`): `admits_of_evalF32`, `fnAdmits_of_evalF32`, for `Admits` as now defined, with the case `neg` added after the pre-registration (Departures, "`Expr.neg`"); within its cap of 250 lines (227) |
+| H2 unexposed means one value | **proven** under its premise `Comm ops` (`admits_unexposed_unique`): `admits_iff_evalF32`, `fnAdmits_iff_evalF32`, in the direction "not exposed ⇒ one value" only; within its cap of 300 lines (184). For `rne` it rests on H3 |
+| H3 `rne` is commutative | **proven**: `rne_comm`, and with it `rne_admits_iff`, `rne_fnAdmits_iff`, H2 for `rne` without the premise; within its cap of 120 lines (60). Not a claim of its own in the manifest: its theorems are named in the evidence of `admits_unexposed_unique` |
+| H4 controls | **unknown** by the stopping rule (cap of 200 lines passed: 256 when found, 261 at this revision under the narrow reading; 800 before the `Expr.neg` fix and 814 after it under the broad reading) |
+| H5 application | **tested** (`exposure_application`): the generator and the oracle agree on 12 of 12 functions in both readings, 5 exposed, 6 with the `let`s inlined; the oracle's controls 6 of 6 as expected, the mutated oracle disagrees on C4; within its cap of 250 lines (174) |
 
-No hypothesis holds under the pre-registration. Under the narrow reading decided on 2026-12-07
-(above), H1, H2, H3 and H5 are within their caps (220, 179, 60, 173) and H4 is not (260); the
-outcomes stay `unknown` at this revision because the package does not build (above).
+The criteria are those of section 10 of the pre-registration: H1 would be refuted by the proof
+failing for the definitions as written, H2 by an unexposed expression with `Comm ops` where
+`Admits` gives another value, H3 by a pair of bit patterns on which `rne.add` or `rne.mul` is not
+commutative, H5 by one function on which the generator and the oracle disagree or an oracle
+control that does not give its expected result. The statuses are those planned in section 9 for
+H1, H2, H3 and H5; H4, planned proven, is unknown. H5 is about the 12 listed functions at this
+revision, not a guarantee about other functions. What was checked: `check.sh`, run by CI at
+commit c322219 (it passed); not rebuilt locally after that.
 
-## Shown at this revision, past the caps (not counted as claims)
+## Shown at this revision
 
-At this revision the caps are passed (by the count above); these are checked on every run.
-They are reported because they exist, not as outcomes of the hypotheses. Since #459 (the
-negation node of the WGSL AST) the package does not build, so at this revision they are not
-checked (see "Counting reading decided after the results").
+These are checked on every run. Under the narrow reading (2026-12-07) those for H1, H2, H3 and H5
+are the outcomes above; those for H4 are past its cap and are not claims. (Before 2026-12-07 this
+section was titled "Shown at this revision, past the caps (not counted as claims)", and while the
+package did not build, before the `Expr.neg` fix, they were not checked.)
 
 - **For H1**: `admits_of_evalF32` and `fnAdmits_of_evalF32` are proven: for every binary32
   interface, the value of the tree (of the function) is admitted by `Admits` (`FnAdmits`).
@@ -186,9 +202,10 @@ checked (see "Counting reading decided after the results").
   oracle's controls behave as expected (`records/exposure.json`, compared by `check.sh` on every
   run; below).
 
-Any statement that relies on H1, H2, H3, H4 or H5 holds only as "assuming Hn (unknown under the
-pre-registration)". For example: assuming H2 and H3, an unexposed function has one admitted value
-under `rne`; assuming H5, the exposed functions are those of the table below.
+By H2 and H3, an unexposed function has one admitted value under `rne`; by H5, at this revision,
+the exposed functions among those listed are those of the table below. A statement that relies on
+H4 holds only as "assuming H4 (unknown)". (Before 2026-12-07, under the broad reading, every
+such statement held only as "assuming Hn".)
 
 Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext`, `Quot.sound`, and for
 some `Classical.choice`; `c4` and `c8` none; no `Lean.ofReduceBool`.
@@ -221,9 +238,12 @@ at most `2^20` draws, stopping at the first input whose two values differ
 | C7 | `(x * 1.0) * 1.0` is exposed, but on 8 inputs every admitted value is the tree's (`c7`): exposure does not imply two values. Evidence on these inputs only | a normal value, two subnormals, `±∞`, a NaN with a payload, `-0`, the largest finite value |
 | C8 | `let t = a + b; return t + c;` has `fnExposed = false` and `fnExposedInlined = true`; `sqrt((a * b) * c)` is exposed (`c8`) | — |
 
-## Application (H5, recorded unknown; what is observed, past the cap)
+## Application (H5)
 
-This section reports what is observed at this revision, **past the cap of H5; it is not a claim**.
+This section reports what is observed at this revision. Under the narrow reading (2026-12-07)
+it is the outcome of H5, tested; under the broad reading used before, H5 was past its cap and
+this was not a claim. (Before 2026-12-07 this section was titled "Application (H5, recorded
+unknown; what is observed, past the cap)".)
 
 The functions examined (`WgslReassociation.examined`): the `Wgsl.F32FnDef`s printed by the
 generators of two-sum (3), posterize-f32 (3), f32-transcendentals (4) and
@@ -282,9 +302,11 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
   737, 737, 800, 809), and H1 is recorded unknown as well. The maintainers can settle the reading
   later, and the record can be revised then.
 - **The counting reading was decided after the results** (2026-12-07): the maintainer settled
-  the convention by the narrow reading (above), after the results had been seen. The counts
-  under both readings are kept there. The outcomes were not changed, since the package does not
-  build at this revision.
+  the convention by the narrow reading (above), after the results had been seen. At first the
+  outcomes were not changed, since the package did not build; now that it builds again (the
+  `Expr.neg` fix, below; `check.sh` passed in CI at commit c322219), H1–H3 are recorded proven
+  and H5 tested, and H4 stays unknown, past its cap under either reading. The counts under both
+  readings are kept in "Counting reading decided after the results".
 - **Placement proposal.** Section 8 proposed the unit `wgsl-reassociation/package` for
   `evidentc-core`. The package requires, by Lake path, the four experiments examined by H5, and
   a shared core may not depend on another experiment beside its own package. A unit of the
@@ -295,9 +317,9 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
   own, which could be proposed for `evidentc-core`, is left to later work. The proposal does not
   use H4: the theorems `c1`–`c8` are not evidence, since H4 is recorded unknown. For the
   criterion `test.negative-controls` of `test-infrastructure`, the basis would be the oracle's
-  controls of H5: **assuming H5 (unknown under the pre-registration)**, the oracle gives the
-  expected verdicts on C1, C2, C4, C6 and C8, and the mutated oracle disagrees on C4. Under the
-  pre-registration that basis is unknown too.
+  controls of H5, tested under the narrow reading (2026-12-07): the oracle gives the expected
+  verdicts on C1, C2, C4, C6 and C8, and the mutated oracle disagrees on C4. (Under the broad
+  reading used before, H5 was unknown, and so was that basis.)
 - **Peak resident set size** is measured by `getrusage(RUSAGE_CHILDREN).ru_maxrss`
   (`measure.py`), not GNU time, which the machine did not have.
 - **heat-grid, scalar-params and storage-lowering are not required** by the package: they print
@@ -339,8 +361,9 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
   `evalF32_of_admits`; and `.neg a` in `exposed`, `chains`, `kindsI` (recursing into `a` with
   no parent chain, as `sqrt`) and `inlineExpr`. Negation is exact and starts no chain, so it
   admits no further value. No statement of a theorem changed; no function examined prints a
-  negation, and the records are unchanged. The line counts in this README were not recounted
-  for this change.
+  negation, and the records are unchanged. The line counts were recounted after this change, in
+  "Counting reading decided after the results". The case `neg` of `Admits` is not in section 3.2
+  of the pre-registration, so H1 is shown for `Admits` as now defined.
 
 ## Lessons
 
