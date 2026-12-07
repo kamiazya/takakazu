@@ -46,7 +46,7 @@
 # IR program has a value (and a changed vector that it must reject), and its tested claims with the
 # rules in tested-claims-bumps.txt, with a copy with a wrong count that must fail.
 # Then atan2 (F32Transcendentals.Atan2, PREREGISTRATION-atan2.md; its bound, ExpF32.Atan2Bound in
-# experiments/exp-f32, is not complete): its code generation and the static cost against the
+# experiments/exp-f32, is proven there): its code generation and the static cost against the
 # committed atan2-cost.json, rustc and naga on the emitted code, the Lean vectors against a Python
 # implementation with exact rational arithmetic, against the special values of the
 # pre-registration and against the angle to 70 digits (and a changed vector that it must

@@ -25,8 +25,8 @@ as `sin(ln x)` is (`Rings.lean`):
 Their values over every binary32 interface are `SinCos.cosValue` (`sinValue`) of `hVal`, the
 guarded `Atan2.value` (`cos_evalWith`, `sin_evalWith`), by `rfl`, and their Rust and WGSL ASTs,
 from the checked lowerings, return them. There is no hue shift: a shifted angle leaves
-`[-π, π]`, where the bound of `sin` and `cos` holds. Their error bounds, to be composed with
-mathlib from those of `atan2`, `sin` and `cos` (`ExpF32.HueBound`), are not proven (`README.md`).
+`[-π, π]`, where the bound of `sin` and `cos` holds. Their error bounds, composed with mathlib
+from those of `atan2`, `sin` and `cos`, are proven in `ExpF32.HueBound` (`README.md`).
 
 This module depends on Lean core and evidentc only.
 -/

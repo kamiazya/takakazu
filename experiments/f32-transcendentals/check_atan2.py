@@ -16,9 +16,9 @@ method other than the program's: the ratio t = min/max of |x| and |y| (at most 1
 in angle eight times by arctan t = 2 arctan(t / (1 + sqrt(1 + t^2))) before the Taylor series,
 and pi is Machin's formula 16 arctan(1/5) - 4 arctan(1/239); then pi/2 - a for |x| < |y|,
 pi - a for x < 0, and the sign of y (-pi for y = -0 and x < 0). On every such pair the value z
-must be finite and |z - theta| <= C u |theta| + 2^-149, u = 2^-24, with C = 4.1, the constant
-that the tests hold the program to (Main.lean, atan2C): the proof of a bound of this form,
-ExpF32.Atan2Bound.atan2_f32_error, is not complete (README.md).
+must be finite and |z - theta| <= C u |theta| + 2^-149, u = 2^-24, with C = 4.1 (Main.lean,
+atan2C), the constant of the proof of this bound, ExpF32.Atan2Bound.atan2_f32_error
+(README.md).
 
 On every pair with a zero, an infinity or a NaN, z must be the value of the pre-registration's
 section 4 (N1570 F.10.1.4 with pi, pi/2, pi/4, 3pi/4 read as their high parts; a NaN input gives

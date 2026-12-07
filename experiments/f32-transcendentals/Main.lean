@@ -465,10 +465,9 @@ def bumpsManifest : String :=
 
 /-! ## atan2 -/
 
-/-- The constant `C` of the bound `|z - θ| ≤ C·u·|θ| + 2^-149` that the tests hold the program
-to. It is the constant of the error budget written for the proof (`README.md`, atan2); the proof,
-`ExpF32.Atan2Bound.atan2_f32_error`, is not complete (claim `atan2_bounded_error`, unknown), so it
-is a tested constant, not a proven one. -/
+/-- The constant `C` of the bound `|z - θ| ≤ C·u·|θ| + 2^-149`: the smallest in steps of `0.1`
+that the proof `ExpF32.Atan2Bound.atan2_f32_error` gives (claim `atan2_bounded_error`), and the
+constant the tests hold the program to. -/
 def atan2C : String := "4.1"
 
 def atan2RustTemplate : String :=
@@ -478,9 +477,9 @@ def atan2RustTemplate : String :=
   "/// 23, and an offset among 0, pi/4, pi/2, 3pi/4, pi (each split in two parts) chosen by the\n" ++
   "/// signs, the swap and the fold, each operation in f32. Lean theorems\n" ++
   "/// F32Transcendentals.Atan2.atan2Rust_evalF32: the Rust AST of this function returns the value\n" ++
-  "/// of the IR program over every binary32 interface. No error bound is proven (the proof is not\n" ++
-  "/// complete); on the pairs of the manifest's tested claims, the result is finite and within\n" ++
-  "/// $c u |theta| + 2^-149 of the angle theta, u = 2^-24;\n" ++
+  "/// of the IR program over every binary32 interface; ExpF32.Atan2Bound.atan2_f32_error: on\n" ++
+  "/// finite pairs not both zero, in binary32 with round-to-nearest-even, the result is finite and\n" ++
+  "/// within $c u |theta| + 2^-149 of the angle theta, u = 2^-24;\n" ++
   "/// F32Transcendentals.Atan2.special_zero_inf: the values at the pairs of zeros and of\n" ++
   "/// infinities are those of C's Annex F (F.10.1.4), with the binary32 values just above pi,\n" ++
   "/// pi/2, pi/4 and 3pi/4. A NaN input is returned (x if it is a NaN, otherwise y).\n" ++
@@ -574,8 +573,8 @@ example := @Atan2.atan2Wgsl_noConstArith
 def atan2Claims : List Claim := [
   ⟨"atan2_ir_value", .proven, "F32Transcendentals.Atan2.program_eval, F32Transcendentals.Atan2.program_evalWith, F32Transcendentals.Atan2.program_checked",
     "the f32 program of the shared IR F32Transcendentals.Atan2.program (the magnitudes ay, ax; n, d the smaller and the larger, the swap ax < ay; (n1, d1) = (n, d) unless d is infinite or both are zero; both scaled by 0.25 when d1 / 2^64 < 2^62 fails; the fold d2 < n2 + n2 with num = n2 - d2, den = n2 + d2; q = num / den; p = q - q * (r2 * h) with h the Taylor coefficients 1/3, ..., 1/23 of arctan in Horner's form in r2 = q * q; an offset Khi + (±p - Klo) chosen by the signs of x and of 1/x, the swap and the fold; the sign of y and of 1/y; a NaN input returned by FExpr.selectLeGuard) is checked (Evidentc.Ir.F32Program.checked) and its value over every binary32 interface ops is F32Transcendentals.Atan2.value ops y x, so in the IR's semantics (Evidentc.Binary32.rne) on every pair of bit patterns: a value everywhere (no conversion and no bit cast)"⟩,
-  ⟨"atan2_bounded_error", .unknown, "none: the proof ExpF32.Atan2Bound.atan2_f32_error in experiments/exp-f32 is not complete (README.md, atan2: what remains and an estimate of its lines)",
-    s!"for every pair of finite f32 inputs (y, x), not both zero (of either sign), the IR program returns a finite z with |z − θ(y, x)| ≤ C·u·|θ(y, x)| + 2^-149, u = 2^-24, where θ(y, x) is Complex.arg (x + y·i) of mathlib, in (−π, π], except −π for y = −0 and x < 0, for some C ≤ 8; the tests hold it to C = {atan2C} (atan2_reference_within_bound, atan2_cpu_within_bound), which is not a proof"⟩,
+  ⟨"atan2_bounded_error", .proven, "ExpF32.Atan2Bound.atan2_f32_error (module ExpF32.Atan2Bound in experiments/exp-f32, which requires this package, mathlib and experiments/binary32-real; its check.sh builds it and prints its axioms), from ExpF32.Atan2Bound.atan2_value (the quotient, the polynomial against the Taylor remainder of arctan from Real.hasSum_arctan, Complex.arg as an arctangent through Complex.tan_arg and Real.arctan_tan, and the reconstruction)",
+    s!"for every pair of finite f32 inputs (y, x), not both zero (of either sign), the IR program returns a finite z with |z − θ(y, x)| ≤ {atan2C}·u·|θ(y, x)| + 2^-149, u = 2^-24, where θ(y, x) is Complex.arg (x + y·i) of mathlib, in (−π, π], except −π for y = −0 and x < 0"⟩,
   ⟨"atan2_special_values", .proven, "F32Transcendentals.Atan2.special_zero_inf (by decide, in the kernel)",
     "at the eight pairs (±0, ±0) and (±∞, ±∞) the IR program returns the values of N1570 (C, committee draft of 12 April 2011) F.10.1.4 with π, π/2, π/4 and 3π/4 read as the binary32 values just above them: (±0, +0) → ±0, (±0, −0) → ±0x40490FDB, (±∞, +∞) → ±0x3F490FDB, (±∞, −∞) → ±0x4016CBE4"⟩,
   ⟨"atan2_rust_ast_denotes_program", .proven, "F32Transcendentals.Atan2.atan2Rust_evalF32, Evidentc.Ir.F32Program.toRust?_eval",
@@ -599,7 +598,7 @@ def atan2Claims : List Claim := [
   ⟨"atan2_cpu_special_values", .tested, "atan2_cpu.rs special, run by check.sh: rustc -O on the machine that runs check.sh (in CI, x86_64 Linux); f32::atan2 of Rust 1.97.1, which calls atan2f of the platform's C library (std::hint::black_box keeps the call at run time)",
     s!"on the 273 pairs of the special set V × V (23 values: ±0, ±2^-149, ±(2^-126 − 2^-149), ±2^-126, ±0.5, ±1, ±2, ±2^126, ±(2^128 − 2^104), ±∞ and three NaNs) with a zero, an infinity or a NaN, the compiled Rust atan2_f32 has the values of the pre-registration's section 4 (N1570 F.10.1.4; a NaN input returned, x first), 0 mismatched, and so has Rust's f32::atan2 on that platform, 0 mismatched, NaN compared as NaN; on the 320 pairs of V × V of finite values not both zero, atan2_f32 is within {atan2C}·u·|θ| + 2^-149 plus 2^-40·|θ| of f64::atan2 (0 outside). Says nothing about the C library of another platform"⟩,
   ⟨"atan2_cpu_within_bound", .tested, "atan2_cpu.rs bound, run by check.sh: rustc -O on the machine that runs check.sh (in CI, x86_64 Linux); the reference is f64::atan2 of the inputs, whose precision the standard library does not specify",
-    s!"the compiled Rust atan2_f32 is finite and within {atan2C}·u·|θ| + 2^-149 (the tested constant of atan2_bounded_error) plus 2^-40·|θ| of f64::atan2 on every pair of S1 (x = 1 and each of the 2139095040 finite y ≥ +0), S2 (x = −1 and the same y) and S3 (2^26 uniform finite pairs, 2^27 pairs with exponents at most 2 apart, 2^24 pairs with both exponents at least 125, 2^24 pairs with a subnormal, 2^22 pairs near the fold and the diagonal; SplitMix64, seed 0x61746E3200000000 plus the part), 4517265408 pairs in all, 0 outside; the largest relative error over the pairs with |θ| ≥ 2^-100 was 2.7354·u (S3, y = 0xd3b618f4, x = 0x542620df), on S1 2.5741·u and on S2 1.3688·u. Says nothing about other pairs, and rests on f64::atan2 being accurate to well below 2^-40·|θ| there"⟩,
+    s!"the compiled Rust atan2_f32 is finite and within {atan2C}·u·|θ| + 2^-149 (the constant of atan2_bounded_error) plus 2^-40·|θ| of f64::atan2 on every pair of S1 (x = 1 and each of the 2139095040 finite y ≥ +0), S2 (x = −1 and the same y) and S3 (2^26 uniform finite pairs, 2^27 pairs with exponents at most 2 apart, 2^24 pairs with both exponents at least 125, 2^24 pairs with a subnormal, 2^22 pairs near the fold and the diagonal; SplitMix64, seed 0x61746E3200000000 plus the part), 4517265408 pairs in all, 0 outside; the largest relative error over the pairs with |θ| ≥ 2^-100 was 2.7354·u (S3, y = 0xd3b618f4, x = 0x542620df), on S1 2.5741·u and on S2 1.3688·u. Says nothing about other pairs, and rests on f64::atan2 being accurate to well below 2^-40·|θ| there"⟩,
   ⟨"atan2_negative_controls", .tested, "check.sh: the mutants of F32Transcendentals.Atan2Mutant, emitted by `generate atan2-mutant`, compiled with rustc -O and run through atan2_cpu.rs mutant (section 4 on the special pairs of V × V, and the bound on S3)",
     "with the sign of the folded cases with x < 0 exchanged, 33961725 pairs of S3 are outside the bound; with the coefficient 1/5 as 1/4, 141412604; with the fold test d2 < n2, 46718697; with the signs of y and x read without 1/y and 1/x, 21 special pairs differ from section 4; with the scaling by 0.25 never taken, 3529374 pairs of S3; without the last coefficient 1/23, 0 special pairs and 0 pairs of S3, as predicted: the measurement cannot tell degree 21 from degree 23"⟩,
   ⟨"atan2_lavapipe_values", .tested, "experiments/gpu-conformance/run-atan2.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/atan2.json (run of 2026-12-07)",
@@ -632,9 +631,9 @@ def hueRustTemplate : String :=
   "/// each one program of atan2_f32 followed by cos_f32 or sin_f32, each operation in f32. Lean\n" ++
   "/// theorems F32Transcendentals.Hue.cosRust_evalF32 and sinRust_evalF32: the Rust ASTs of these\n" ++
   "/// functions return the values of the IR programs over every binary32 interface;\n" ++
-  "/// no error bound is proven (the bound of atan2_f32 is not complete); tested within\n" ++
-  "/// $c u + 2^-149 of a / hypot(a, b) and b / hypot(a, b), u = 2^-24, on the pairs of the\n" ++
-  "/// manifest's claims; where the guard fails, they are 1 and 0.\n" ++
+  "/// ExpF32.HueBound.hue_cos_error and hue_sin_error: for finite a, b where the guard holds, the\n" ++
+  "/// results are finite and within $c u + 2^-149 of cos and sin of the angle of (a, b), that is\n" ++
+  "/// a / hypot(a, b) and b / hypot(a, b), u = 2^-24; where the guard fails, they are 1 and 0.\n" ++
   "$cos\n\n$sin\n"
 
 def hueWeslTemplate : String :=
@@ -682,8 +681,8 @@ example := @Hue.sinWgsl_noConstArith
 def hueClaims : List Claim := [
   ⟨"hue_ir_value", .proven, "F32Transcendentals.Hue.cos_evalWith, F32Transcendentals.Hue.sin_evalWith, F32Transcendentals.Hue.cos_eval, F32Transcendentals.Hue.sin_eval, F32Transcendentals.Hue.cosProgram_checked, F32Transcendentals.Hue.sinProgram_checked",
     "the two f32 programs of the shared IR F32Transcendentals.Hue.cosProgram and sinProgram (the declarations of F32Transcendentals.Atan2.program renamed by Evidentc.Ir.renameDecls, y read as b, x as a and the others prefixed by t_; g = a * a + b * b; h = 10^-12 < g ? atan2 : 0; the declarations of F32Transcendentals.SinCos renamed, x read as h and the others prefixed by c_; the result of cosProgram or sinProgram renamed alike) are checked and their values over every binary32 interface ops are F32Transcendentals.SinCos.cosValue ops (F32Transcendentals.Hue.hVal ops a b) and sinValue ops (hVal ops a b), hVal the guarded F32Transcendentals.Atan2.value ops b a, on every pair of bit patterns"⟩,
-  ⟨"hue_bounded_error", .unknown, "none: it is to be composed from ExpF32.Atan2Bound.atan2_f32_error, which is not proven (atan2_bounded_error), and from ExpF32.SinCosBound.cos_f32_error and sin_f32_error; ExpF32.HueBound is not written",
-    s!"for every pair of finite f32 inputs (a, b) where the computed guard 10^-12 < a·a + b·b holds, the IR programs return finite values within (4.2 + π·C)·u + 2^-149 of a / hypot(a, b) and b / hypot(a, b); the tests hold them to {hueC}·u + 2^-149, the integer above 4.2 + π·{atan2C} (hue_cpu_within_bound), which is not a proof"⟩,
+  ⟨"hue_bounded_error", .proven, "ExpF32.HueBound.hue_cos_error and ExpF32.HueBound.hue_sin_error (module ExpF32.HueBound in experiments/exp-f32, which requires this package and mathlib; its check.sh builds it and prints its axioms), composed from ExpF32.Atan2Bound.atan2_value, ExpF32.SinCosBound.cos_f32_error, ExpF32.SinCosBound.sin_f32_error and |cos s − cos t| ≤ |s − t|, with the two inputs ±fl(π) evaluated by the kernel",
+    s!"for every pair of finite f32 inputs (a, b) where the computed guard 10^-12 < a·a + b·b (rounded in f32) holds, the IR programs return finite values within {hueC}·u + 2^-149, u = 2^-24, the integer above 4.2 + π·{atan2C}, of cos θ(b, a) and sin θ(b, a), θ of atan2_bounded_error (that is, a / hypot(a, b) and b / hypot(a, b)); where the guard does not hold, exactly 1 and 0"⟩,
   ⟨"hue_rust_ast_denotes_program", .proven, "F32Transcendentals.Hue.cosRust_evalF32, F32Transcendentals.Hue.sinRust_evalF32, Evidentc.Ir.F32Program.toRust?_eval",
     "lowered by the checked Rust lowering of the shared IR, for every binary32 interface ops, the Rust ASTs of hue_cos_f32 and hue_sin_f32 return the IR programs' values over ops on every pair of arguments"⟩,
   ⟨"hue_wgsl_ast_denotes_program", .proven, "F32Transcendentals.Hue.cosWgsl_evalF32, F32Transcendentals.Hue.sinWgsl_evalF32, F32Transcendentals.Hue.cosWgsl_noConstArith, F32Transcendentals.Hue.sinWgsl_noConstArith, Evidentc.Ir.F32Program.toWgsl?_eval",

@@ -10,8 +10,8 @@
 //   cases written here, independently of the program) and against Rust's f32::atan2; on the pairs
 //   of two finite nonzero values, against the bound, with the number whose bits differ
 //   from f32::atan2 as information;
-// * `bound`: against the bound |z - theta| <= C u |theta| + 2^-149 with C = 4.1 (the tested
-//   constant, Main.lean atan2C; its proof, ExpF32.Atan2Bound, is not complete), with Rust's f64::atan2 of the
+// * `bound`: against the bound |z - theta| <= C u |theta| + 2^-149 with C = 4.1 (the
+//   constant, Main.lean atan2C, proven by ExpF32.Atan2Bound.atan2_f32_error), with Rust's f64::atan2 of the
 //   inputs as the reference theta and a margin of 2^-40 |theta| for it, on S1 (x = 1 and every
 //   finite y >= +0), S2 (x = -1 and the same y) and S3 (five sets of pseudo-random pairs, drawn
 //   with SplitMix64);

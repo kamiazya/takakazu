@@ -35,7 +35,8 @@
 # (Lean core and evidentc only), which this package requires and whose check.sh generates and
 # tests their code. So is the bound of the shading kernel sin(ln x) of that experiment
 # (F32Transcendentals.Rings.program), ExpF32.RingsBound.rings_f32_error, composed from those of
-# log and sin.
+# log and sin, and those of atan2 and of the hue kernel, ExpF32.Atan2Bound.atan2_f32_error and
+# ExpF32.HueBound.hue_cos_error, hue_sin_error.
 #
 # Usage: bash experiments/exp-f32/check.sh
 set -euo pipefail
@@ -99,14 +100,14 @@ for attempt in 1 2 3; do
   sleep $((attempt * 20))
 done
 
-step "lake build (checks the proofs, the error bounds of exp, log, sin, cos and sin(ln x) included)"
+step "lake build (checks the proofs, the error bounds of exp, log, sin, cos, sin(ln x), atan2 and the hue kernel included)"
 lake build
 
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 32 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 36 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, convert-vectors, manifest)"
 lake exe generate rust > out/exp_f32.rs

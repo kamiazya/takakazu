@@ -10,7 +10,7 @@ IR's `+`, `-`, `*`, `/`, `neg`, decimal literals, `selectLt` and `FExpr.selectLe
 pre-registered in `PREREGISTRATION-atan2.md`. Each operation is rounded as the IR says
 (`Binary32.rne`), so the value is a function of `(y, x)` that does not depend on the target. An
 error bound over ℝ with mathlib (`ExpF32.Atan2Bound.atan2_f32_error` of `experiments/exp-f32`)
-was pre-registered and is not proven (`README.md`).
+was pre-registered and is proven there (`README.md`).
 
 ```
 ay  = y < 0 ? -y : y;   ax = x < 0 ? -x : x

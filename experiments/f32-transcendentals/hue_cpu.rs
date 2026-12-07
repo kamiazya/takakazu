@@ -7,7 +7,7 @@
 //   scripts/f32_results.rs (equal bits on results that are not NaN; a NaN for a NaN);
 // * `bound`: on S5 (PREREGISTRATION-atan2.md, section 10), against the absolute bound
 //   BOUND_U u + 2^-149, plus a margin of 2^-40 for the reference (BOUND_U = 18, the integer above
-//   4.2 + pi C for the tested C = 4.1 of atan2; ExpF32.HueBound is not written, README.md),
+//   4.2 + pi C for the C = 4.1 of atan2; the bound is proven in ExpF32.HueBound, README.md),
 //   where the program's guard 10^-12 < a*a + b*b holds (computed in f32, as the program does),
 //   with the reference a / hypot(a, b) and b / hypot(a, b) in f64; where it does not, the
 //   results must be 1 and 0 exactly. S5 is drawn with SplitMix64 from the seed
