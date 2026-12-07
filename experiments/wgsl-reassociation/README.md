@@ -255,6 +255,19 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
   `0.1` for C1 only).
 - `lake update` was run once to add the path dependencies to `lake-manifest.json`; every package
   is a local path, nothing was fetched.
+- **`Expr.neg` (2026-12-07).** The negation `-e` (§ 8.8) was added to the WGSL AST
+  (`Evidentc.Wgsl.Expr.neg`) by #459 before this experiment was merged; the experiment was
+  written against the AST without it, and did not build on `main` after its merge (the matches
+  of `terms_of_admits` and `admits_of_evalF32` missed the case). This change adds the case
+  `neg`, mirroring the other unary operators (`sqrt`, `trunc`, `floor`), with the side condition
+  of `Expr.evalF32`, which evaluates `.neg a` with no `hasVar` condition: the constructor
+  `Admits.neg` (an admitted value `x` of `a` gives `ops.neg x` for `.neg a`, no side condition);
+  the case `neg` in `terms_of_admits` (a leaf term), `admits_of_evalF32` and
+  `evalF32_of_admits`; and `.neg a` in `exposed`, `chains`, `kindsI` (recursing into `a` with
+  no parent chain, as `sqrt`) and `inlineExpr`. Negation is exact and starts no chain, so it
+  admits no further value. No statement of a theorem changed; no function examined prints a
+  negation, and the records are unchanged. The line counts in this README were not recounted
+  for this change.
 
 ## Lessons
 
