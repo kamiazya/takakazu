@@ -26,9 +26,9 @@ return ((ord_1) * (4.0767416621)) - ((ord_3) * (3.3077115913));
 | Hypothesis | Status | What was shown |
 |---|---|---|
 | H1, the split keeps the value | `unknown` (cap) | `letSplit_evalWith`, `letSplit_eval`, `letSplit_checked`, `letSplit_toWgsl?_eval`, `letSplit_toRust?_eval` are proven (axioms `propext`, `Classical.choice`, `Quot.sound` only), for every program, interface and argument list. `LetSplit.lean` has 514 lines (520 with the root module), above the cap of 400, so by the stopping rule H1 is recorded `unknown`. |
-| H2, no exposed chain after the split | proven (kernel-decided), on the sixteen functions only | `fnExposed` of the original: true for F1–F4 and the five exposed functions of `examined`, false for the seven others, as wgsl-reassociation records; of the let-split function: false for all sixteen, each by (a) the core and (b) the guard, decided separately, all within 4 GiB. `fnExposedInlined` unchanged on all sixteen (decided on F1–F4, evaluated on the twelve). C1 and C3 as expected. 201 lines (205 under placement B), cap 300. The statements are about the definitions of `letSplit` and do not use H1's theorems; that the let-split function is a value-keeping lowering rests on H1, which is `unknown`. |
-| H3, the lavapipe observation | `unknown` (cap of `decide.rs`) | Not run. Tested before the work stopped: the Rust functions of `O` and `S` agree on all 31457474 inputs of V, G and R of the ten functions, and equal the Lean values on the 194 inputs of V; C2 (b) and C4 as expected on the CPU; C2 (a) holds only under a reading settled after the result was seen, and is not counted as passed (C2 and the contraction candidates). |
-| H4, cost | proven (kernel-decided), on the sixteen functions only | Same counts of `+`, `-`, `*`, `/`, `sqrt`, `trunc`, `floor`, `select`, conversions, negations and `u32` binary operations; as many more `let`s as the split binds: F1 4, F2 1, F3 2, F4 1, `dekker_two_prod_err` 2, `log_f32` 2, `sin_f32` 2, `cos_f32` 2, `rings_f32` 4, the seven others 0, as predicted. Time not measured. 58 lines, cap 120. |
+| H2, no exposed chain after the split | proven (kernel-decided), assuming `let_split_value` (H1, unknown), on the sixteen functions only | `fnExposed` of the original: true for F1–F4 and the five exposed functions of `examined`, false for the seven others, as wgsl-reassociation records; of the let-split function: false for all sixteen, each by (a) the core and (b) the guard, decided separately, all within 4 GiB. `fnExposedInlined` unchanged on all sixteen (decided on F1–F4, evaluated on the twelve). C1 and C3 as expected. 201 lines (205 under placement B), cap 300. H2 depends on H1 (section 12), which is `unknown`, so H2 is stated with H1 as an explicit premise. |
+| H3, the lavapipe observation | `unknown` (cap of `decide.rs`) | Not run. Nothing of H3 was tested before the work should have stopped (Departures, "Work on H3 after its cap"). Observed after H3 stopped at its cap, not counted as evidence: the Rust functions of `O` and `S` agree on all 31457474 inputs of V, G and R of the ten functions, and equal the Lean values on the 194 inputs of V; C2 (b) and C4 as expected on the CPU; C2 (a) holds only under a reading settled after the result was seen, and is not counted as passed (C2 and the contraction candidates). |
+| H4, cost | proven (kernel-decided), assuming `let_split_value` (H1, unknown), on the sixteen functions only | Same counts of `+`, `-`, `*`, `/`, `sqrt`, `trunc`, `floor`, `select`, conversions, negations and `u32` binary operations; as many more `let`s as the split binds: F1 4, F2 1, F3 2, F4 1, `dekker_two_prod_err` 2, `log_f32` 2, `sin_f32` 2, `cos_f32` 2, `rings_f32` 4, the seven others 0, as predicted. Time not measured. 58 lines, cap 120. H4 depends on H1 (section 12), which is `unknown`, so H4 is stated with H1 as an explicit premise. |
 
 The predictions of section 6 on H2 and H4 held: every statement as stated, `fnExposedInlined`
 unchanged on all sixteen, the guard passing on the nine whose core binds a `let` and `letSplit`
@@ -41,16 +41,19 @@ are not judged: there was no run.
 The manifest (`lake exe generate manifest`) lists:
 
 - `let_split_value` (H1): **unknown**, by the cap; the theorems exist and are checked.
-- `let_split_unexposed` (H2): **proven**, `WgslLetBarrier.unexposed_exposed`,
+- `let_split_unexposed` (H2): **proven**, assuming `let_split_value` (H1, unknown),
+  `WgslLetBarrier.unexposed_exposed`,
   `WgslLetBarrier.unexposed_unexposed`, `WgslLetBarrier.applications_examined`,
   `WgslLetBarrier.f1_core`, `WgslLetBarrier.inlined_decisions`; on the sixteen functions only,
   and by construction (`fnExposed` counts a `let`-bound name as a term).
-- `let_split_controls` (C1, C3): **proven**, `WgslLetBarrier.c1`, `WgslLetBarrier.c3`.
-- `let_split_counts` (H4): **proven**, `WgslLetBarrier.counts_kept`, `WgslLetBarrier.lets_bound`.
-- `let_split_cpu_bits`: **tested**, `check.sh` with rustc 1.97.1 (`-O`) on x86_64 Linux, one
-  machine; the counts above.
-- `let_barrier_controls` (C2, C4): **tested** on the CPU by `check.sh`, stating what was
-  observed: C2 (b) and C4 as expected, C2 (a) under both readings; C5 not run.
+- `let_split_controls` (C1, C3): **proven**, assuming `let_split_value` (H1, unknown), as the rest of H2, `WgslLetBarrier.c1`, `WgslLetBarrier.c3`.
+- `let_split_counts` (H4): **proven**, assuming `let_split_value` (H1, unknown),
+  `WgslLetBarrier.counts_kept`, `WgslLetBarrier.lets_bound`.
+- `let_split_cpu_bits`: **unknown**; it states the values that `check.sh` observes (rustc
+  1.97.1, `-O`, x86_64 Linux, one machine), observed after H3 stopped at its cap, not counted as evidence.
+- `let_barrier_controls` (C2, C4): **unknown**; it states what `check.sh` observes on the CPU
+  (C2 (b) and C4 as expected, C2 (a) under both readings), observed after H3 stopped at its cap, not counted as evidence; C5 not
+  run.
 - `let_barrier_lavapipe`: **unknown**, not run (H3 stopped at a cap).
 - `let_split_time`, `let_barrier_wgsl` (that a `let` is a barrier in WGSL): **unknown**, not
   measured and not claimed (decision (c)).
@@ -89,6 +92,24 @@ Not built, because the work on H3 stopped at the cap of `decide.rs`: `src/bin/le
 ## Departures
 
 - **H1 and H3 at their caps** (section 12): see Line counts. Nothing was removed to fit a cap.
+- **Work on H3 after its cap.** Section 12 says that work on a hypothesis at a cap "stops at
+  once". `decide.rs` passed its cap of 250 lines when it was first written, with 271 lines; its
+  lines were not counted then, and the work went on. In this order, as far as the log of the work
+  shows: `check_cpu.rs` was written (137 lines) and run, a diagnostic program was run on F1 to
+  find why C2 (a) failed, `decide.rs` was changed to count the admitted values of section 3.7
+  apart from `D^A` of section 5.4 (35 lines added and 12 removed, net 23, to 294 lines) and
+  `check_cpu.rs` with it (to 140 lines), and only then were the two files counted, and the cap
+  seen. After that, `check_cpu.rs` was changed again to report C2 (a) under both readings (142
+  lines), and `records/cpu-check.json`, the claims and `check.sh`'s checks of them were
+  written. `check_cpu.rs` was therefore both written and run after the cap. Every result that
+  comes from that work, which is every result of `check_cpu.rs` (the agreement of `O` and `S`
+  on 31457474 inputs, Rust against Lean on V, the counts of C2 (a) under section 3.7 and under
+  section 5.4, C2 (b), C4), is reported as observed after H3 stopped at its cap and is not
+  counted as evidence: `let_split_cpu_bits` and `let_barrier_controls` are `unknown`. H3 stays
+  `unknown`. What came before the cap and is checked (`Search.lean`, `Main.lean`, V against its
+  record, naga on the WGSL) is not a claim. The README of the earlier revision said that
+  `decide.rs` had 268 lines when first written and that 26 were added; both numbers were
+  derived from the later count, not measured, and are wrong.
 - **`letSplit` returns a pair.** Section 3.4 writes `p.letSplit.evalWith` and
   `p.letSplit = p.letSplitCore`; `letSplit` returns the program with the number of `let`s
   bound, and `letSplitCore` the program with the names made, so the statements read
@@ -126,7 +147,11 @@ decided before the implementation, says that a contraction candidate is not admi
 false on F1. **The reading under which C2 (a) holds was settled after the result under the
 other was seen**, so C2 (a) is not counted as passed: the claim `let_barrier_controls` states
 both results, and by section 8 a run on lavapipe would give no verdict until the maintainer
-settles it. `check.sh` follows `pass_section_3_7` in its exit code and records the other. What it shows either way: on
+settles it. `check.sh` follows `pass_section_3_7` in its exit code and records the other: its `grab`s of
+the counts of C2 (a) match only a line with `"pass_section_3_7": true`, so if that field were
+false no line would match, `grab` would fail and `check.sh` would stop at the step "tested
+claims" with a nonzero exit code; `pass_section_5_4` is grabbed whatever its value and stated
+in `let_barrier_controls`. What it shows either way: on
 F1, a reassociated value coincides with a fused value on about 16% of the differing inputs of
 G, so `D^A_O` undercounts the reassociations that the comparison can see.
 
@@ -188,7 +213,12 @@ the module was first complete, before the next module was started. The root modu
    `letSplit_eq_self` (`letSplit p = (p, 0)` when the core binds nothing), which only H2 uses (control
    C1 and part (b)), was moved to `Exposure.lean`, an H2 module, by rule 5 (counted there); and
    `letSplit_checked` was written through `letSplit_eq_core_of_guard`, which reading 3 states
-   that H1's theorems use (before that change they did not).
+   that H1's theorems use (before that change they did not). Counted before these changes,
+   when the module first compiled with no error, `LetSplit.lean` had 518 lines (`wc -l`); with
+   the root module as it is now (6 lines), 524 under placement A and 520 under placement B.
+   After them it has 514 (the move removed the lemma's 3 lines and a blank line; the rewrite of
+   `letSplit_checked` kept its 4 lines). Under every count H1 passes its cap; its status does
+   not change.
 2. `WgslLetBarrier/Functions.lean` (H2): 64 lines.
 3. `WgslLetBarrier/Exposure.lean` (H2): 89 lines (placement A of reading 3; 93 under
    placement B).
@@ -199,13 +229,15 @@ the module was first complete, before the next module was started. The root modu
 7. `Main.lean` (H3): 101 lines. H3 in all, with the root module: 208 lines, within the cap of
    350. Package: 514 + 64 + 89 + 42 + 52 + 101 + 101 + 6 = 969 lines, within the package cap
    of 1600.
-8. `decide.rs` (H3, not Lean): 268 lines when first written, above its cap of 250. **H3 is
-   recorded `unknown` by the stopping rule**, and the work on H3 stopped there: the run on
+8. `decide.rs` (H3, not Lean): 271 lines when first written, above its cap of 250. **H3 is
+   recorded `unknown` by the stopping rule**. The work on H3 did not stop at once (Departures,
+   "Work on H3 after its cap"); it stopped when the count was seen, and the run on
    lavapipe (`src/bin/let_barrier.rs`, `run-let-barrier.sh` and the additions to
    `experiments/gpu-conformance`) was not written. What had been written of H3 (`Search.lean`,
-   `Main.lean`, `decide.rs`, `check_cpu.rs`) is kept and checked, and what it tested is reported
-   above. `decide.rs` has 294 lines at this revision: 26 lines were added after the first run
-   of `check_cpu.rs`, to count the admitted values of section 3.7 apart from `D^A` of section
-   5.4 (see "C2 and the contraction candidates").
-9. `check_cpu.rs` (H3, not Lean): 142 lines at this revision (136 when first run), within its cap
-   of 200.
+   `Main.lean`, `decide.rs`, `check_cpu.rs`) is kept and checked; what `check_cpu.rs`
+   observed is reported above as observed after the stop. `decide.rs` has 294 lines at this
+   revision: 23 lines (net) were added after the first run of `check_cpu.rs`, to count the
+   admitted values of section 3.7 apart from `D^A` of section 5.4 (see "C2 and the contraction
+   candidates").
+9. `check_cpu.rs` (H3, not Lean): 142 lines at this revision (137 when first written and run,
+   after the cap of `decide.rs` was passed), within its cap of 200.

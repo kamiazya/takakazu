@@ -1,6 +1,8 @@
-# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# The rules for the claims of `lake exe generate manifest`, and the values of them that check.sh
 # observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
 # the claim. Format: scripts/tested-claims.py.
+# Both claims are unknown (observed after H3 stopped at its cap, README.md, Departures); the
+# rules still check that their text states what check_cpu.rs observes.
 let_split_cpu_bits	with rustc {rustc.version} (rustc -O) on {lean.host}
 let_split_cpu_bits	on the {cpu.functions} functions, the Rust functions of O and S agree on {cpu.total.compared} inputs of V, G and R ({cpu.total.v} of V, {cpu.total.g} of G, {cpu.total.r} of R), {cpu.total.mismatched} mismatched, {cpu.total.nan} both NaN
 let_split_cpu_bits	on the {cpu.total.v} inputs of V, O has {cpu.total.lean_o} and S {cpu.total.lean_s} mismatches with the Lean value
