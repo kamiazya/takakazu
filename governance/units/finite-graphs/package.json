@@ -1,0 +1,11 @@
+{
+ "unit": "finite-graphs/package",
+ "experiment": "finite-graphs",
+ "manifests": [
+  "out/manifest.json"
+ ],
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "a semantics for finite graphs independent of vertex identifiers and storage: raw input with decidable validity, directed multigraphs with self-loops, repeated edges and optional natural weights, undirected graphs through unordered pairs, a simple-graph fragment, with the path law, adjacency and walk laws, walk counts, invariance under relabelling by a bijection and under edge order, and proven relations to the graphs and walks of certifying-bfs and semiring-graph; no mathlib and nothing noncomputable; vectors tested against a Python oracle; no generated code, Lean v4.19.0"
+}

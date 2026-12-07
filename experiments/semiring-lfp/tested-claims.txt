@@ -1,0 +1,7 @@
+# The tested claims of `lake exe generate out out` (out/manifest.json), and the values of them
+# that check.sh observes (out/tested-claims.json). check.sh fails unless each rendered text below
+# occurs in the claim. Format: scripts/tested-claims.py.
+lean_vectors	on {lean.lines} lines
+lean_vectors	{lean.direct} evaluated directly, {lean.at-n} with v = n
+lean_vectors	the (k + 1)-th iterate on {lean.agree} of {lean.lines} lines; {lean.trues} entries are true
+python_oracle	on all {py.lines} lines both columns equal the oracle ({py.mismatched} mismatched)

@@ -37,3 +37,14 @@ import PosterizeF32
 #print axioms PosterizeF32.floorWgsl_noConstArith
 #print axioms PosterizeF32.fractWgsl_noConstArith
 #print axioms Evidentc.Ir.FExpr.fract_evalWith
+#print axioms PosterizeF32.stepProgram_checked
+#print axioms PosterizeF32.selectLeProgram_checked
+#print axioms PosterizeF32.stepProgram_eval
+#print axioms PosterizeF32.selectLeProgram_eval
+#print axioms PosterizeF32.select_le_examples
+#print axioms PosterizeF32.stepRust_evalF32
+#print axioms PosterizeF32.selectLeRust_evalF32
+#print axioms PosterizeF32.stepWgsl_evalF32
+#print axioms PosterizeF32.selectLeWgsl_evalF32
+#print axioms PosterizeF32.stepWgsl_noConstArith
+#print axioms PosterizeF32.selectLeWgsl_noConstArith

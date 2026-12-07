@@ -1,0 +1,30 @@
+# SemiringLfp: the least fixed point of experiments/reachability-lfp as the Boolean at-most-k
+# closure of experiments/semiring-graph, proven against both packages' own definitions, and the
+# generator of the vectors and the manifest. Lean core, evidentc, semiring-graph (with
+# certifying-bfs) and reachability-lfp; no mathlib.
+name = "semiring-lfp"
+defaultTargets = ["SemiringLfp", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib), for the manifest.
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# SemiringGraph: boolSR, mpow, atMost, boolAdj, EdgesIn and bool_atMost (experiments/semiring-graph,
+# which requires experiments/certifying-bfs for Graph and Path).
+[[require]]
+name = "semiring-graph"
+path = "../semiring-graph"
+
+# ReachabilityLfp: F, iter, lfp, single, Path, iter_iff, iter_lt and iter_of_le
+# (experiments/reachability-lfp).
+[[require]]
+name = "reachability-lfp"
+path = "../reachability-lfp"
+
+[[lean_lib]]
+name = "SemiringLfp"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

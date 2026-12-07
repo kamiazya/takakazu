@@ -573,6 +573,7 @@ def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
   | .sub a b => .bin .sub (.paren a.toRust) (.paren b.toRust)
   | .mul a b => .bin .mul (.paren a.toRust) (.paren b.toRust)
   | .div a b => .bin .div (.paren a.toRust) (.paren b.toRust)
+  | .neg a => .neg a.toRust
   | .ofU32 a => .asF32 a.toRust
   | .pow x n => Ir.FExpr.powToRust x n
   | .sqrt a => .sqrt a.toRust
@@ -643,7 +644,7 @@ theorem Ir.FExpr.hasVar_toRust : ∀ e : Ir.FExpr, e.hasVar = true → e.toRust.
   | .ofU32 a, h => by
     simp only [Ir.FExpr.hasVar] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, a.hasVar_toRust, h]
-  | .sqrt a, h | .trunc a, h | .floor a, h => by
+  | .neg a, h | .sqrt a, h | .trunc a, h | .floor a, h => by
     simp only [Ir.FExpr.hasVar] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, a.hasVar_toRust h]
   | .ofBits w, _ => by simp only [Ir.FExpr.toRust, Rust.Expr.hasVar, w.hasVar_toRust]
@@ -683,6 +684,10 @@ theorem Ir.FExpr.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
   | .pow x n, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     exact Ir.FExpr.powToRust_evalF32 ops env fenv x n (by omega)
+  | .neg a, h => by
+    simp only [Ir.FExpr.checked] at h
+    simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, Ir.FExpr.evalWith,
+      a.toRust_evalF32 ops env fenv h]
   | .sqrt a, h | .trunc a, h | .floor a, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, Ir.FExpr.evalWith, a.hasVar_toRust h.1,
@@ -803,6 +808,14 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.pow "x" 4).toRust =
   (Ir.FExpr.mul (.mul (.var "x") (.var "x")) (.mul (.var "x") (.var "x"))).toRust
 #guard (Ir.FExpr.pow "x" 5).toRust.print = "(((x) * (x)) * ((x) * (x))) * (x)"
+-- Negation: of a call, of a receiver, twice, of a conversion, of a literal, as an operand.
+#guard (Ir.FExpr.neg (.sqrt (.var "x"))).toRust.print = "-x.sqrt()"
+#guard (Ir.FExpr.sqrt (.neg (.var "x"))).toRust.print = "(-x).sqrt()"
+#guard (Ir.FExpr.floor (.neg (.neg (.var "x")))).toRust.print = "(-(-x)).floor()"
+#guard (Ir.FExpr.neg (.ofU32 (.var "n"))).toRust.print = "-(n as f32)"
+#guard (Ir.FExpr.sub (.var "a") (.neg (.var "b"))).toRust.print = "(a) - (-b)"
+#guard (Ir.FExpr.mul (.var "x") (.neg (.lit 15 1))).toRust.print = "(x) * (-1.5)"
+#guard (Ir.FExpr.neg (.add (.var "a") (.var "b"))).toRust.print = "-((a) + (b))"
 
 -- `min`, `max` and `clamp` print as the comparison and the choice that define them, not as
 -- `f32::min`, `f32::max` or `f32::clamp`, whose results on a NaN differ.

@@ -1,0 +1,17 @@
+{
+ "date_utc": "2026-12-06T15:36Z",
+ "how": "once, by hand: lake exe generate SUBCOMMAND in each experiment below (its own generator, Lean 4.19.0), every line starting with `fn ` counted, and the text `F32FnDef.print` of each examined function searched for, verbatim, in the concatenated outputs",
+ "outputs": {
+  "two-sum wesl": ["fast_two_sum_err", "two_sum_err", "dekker_two_prod_err"],
+  "posterize-f32 wesl": ["posterize"],
+  "posterize-f32 floor-wesl": ["floor_of", "fract_of"],
+  "f32-transcendentals log-wesl": ["log_f32"],
+  "f32-transcendentals sincos-wesl": ["sin_f32", "cos_f32"],
+  "f32-transcendentals rings-wesl": ["rings_f32"],
+  "dimensioned-quantities wesl": ["rayleigh"]
+ },
+ "functions_in_outputs": 11,
+ "examined_found_verbatim": 11,
+ "not_compared": "exp_f32 (Evidentc.Ir.Exp.program lowered by toWgsl): it is printed by experiments/exp-f32, which requires mathlib and was not built; exp-f32 lowers the same program with the same lowering (ExpF32/Kernel.lean, expWgsl), possibly under another function name",
+ "subcommands_not_read": "the mutant subcommands of posterize-f32 and f32-transcendentals (negative controls, not generated code), and the generators of experiments not in the pre-registered list"
+}

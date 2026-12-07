@@ -39,6 +39,12 @@
 # against the Lean vectors and against the proven bound on every f32 value with
 # 1/16 <= x <= 16, the negative controls (two mutants that must leave the bound), and its tested
 # claims with the rules in tested-claims-rings.txt, with a copy with a wrong count that must fail.
+# Then the two Gaussian bumps (F32Transcendentals.Bumps, two copies of the core's exponential
+# spliced by Evidentc.Ir.Exp.decls; no error bound): its code generation and the static cost
+# against the committed bumps-cost.json, rustc and naga on the emitted code, the requirement
+# checker on the proven claims, the emitted Rust against the Lean vectors on the inputs where the
+# IR program has a value (and a changed vector that it must reject), and its tested claims with the
+# rules in tested-claims-bumps.txt, with a copy with a wrong count that must fail.
 #
 # No GPU run is part of this experiment.
 #
@@ -110,7 +116,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 28 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 41 <<<"$axioms"
 
 step "log: code generation (log-rust, log-wesl, log-vectors, log-manifest) and the static cost"
 lake exe generate log-rust > out/log_f32.rs
@@ -234,9 +240,26 @@ grep -qF 'let s_t: f32 = ((lnx) * (0.6366197723675814)) + (4.5);' out/rings_f32.
 lake exe generate rings-cost > out/rings_cost.json
 python3 ../../scripts/cost-check.py rings-cost.json out/rings_cost.json out/rings_manifest.json
 
+step "bumps: code generation (bumps-rust, bumps-wesl, bumps-vectors, bumps-manifest) and the static cost"
+lake exe generate bumps-rust > out/bumps_f32.rs
+lake exe generate bumps-wesl > out/bumps_f32.wesl
+lake exe generate bumps-vectors > out/bumps_vectors.txt
+lake exe generate bumps-manifest > out/bumps_manifest.json
+for f in out/bumps_f32.rs out/bumps_f32.wesl out/bumps_vectors.txt out/bumps_manifest.json; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+# The two copies of the exponential, with their own prefixes, each reading its own argument.
+for line in 'let ea_x: f32 = (0.0) - ((a) * (a));' 'let eb_x: f32 = (0.0) - ((b) * (b));' \
+    'let ea_t: f32 = ((ea_x) * (1.4426950408889634)) + (127.5);' \
+    'let eb_t: f32 = ((eb_x) * (1.4426950408889634)) + (127.5);'; do
+  grep -qF "$line" out/bumps_f32.rs || { echo "out/bumps_f32.rs lacks: $line" >&2; exit 1; }
+done
+lake exe generate bumps-cost > out/bumps_cost.json
+python3 ../../scripts/cost-check.py bumps-cost.json out/bumps_cost.json out/bumps_manifest.json
+
 step "every theorem named by a proven claim is listed in Axioms.lean, or for the bounds in ../exp-f32/Axioms.lean"
 python3 - Axioms.lean ../exp-f32/Axioms.lean out/log_manifest.json out/sincos_manifest.json \
-  out/rings_manifest.json <<'PY'
+  out/rings_manifest.json out/bumps_manifest.json <<'PY'
 import json, re, sys
 axioms, bound_axioms, *manifests = sys.argv[1:]
 def listed(path):
@@ -388,6 +411,39 @@ python3 "$tc" verify "$rec" tested-claims-rings.txt out/rings_manifest.json
 n=$(sed -n 's/^rings bound: \([0-9]*\) values.*/\1/p' out/rings_cpu_bound.log)
 python3 "$tc" teeth "$rec" tested-claims-rings.txt out/rings_manifest.json rings_cpu_within_bound \
   "the $n f32 values" "the $((n + 1)) f32 values"
+
+step "bumps: rustc and naga on the emitted code (shared checker)"
+bash "$checker" rust out out/bumps_f32.rs
+bash "$checker" wgsl out/bumps_f32.wesl
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
+lake exe generate bumps-check bumps_ir_value=proven,bumps_rust_ast_denotes_program=proven,bumps_wgsl_ast_denotes_program=proven
+
+step "bumps: the emitted Rust against the Lean vectors, on the inputs where the IR program has a value"
+rustc --edition=2021 -Dwarnings -O bumps_cpu.rs --extern bumps_f32=out/libbumps_f32.rlib -o out/bumps_cpu
+./out/bumps_cpu out/bumps_vectors.txt | tee out/bumps_cpu.log
+python3 "$tc" grab "$rec" bumps_cpu.rs.count out/bumps_cpu.log '^vectors matched by the compiled Rust bumps_f32: ([0-9]+) '
+python3 "$tc" grab "$rec" bumps_cpu.rs.none out/bumps_cpu.log '^vectors matched by the compiled Rust bumps_f32: [0-9]+ \(([0-9]+) without a value skipped\)$'
+python3 "$tc" grab-all "$rec" bumps_cpu.rs.agree. out/bumps_cpu.log \
+  '^(?P<key>bumps vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+# Teeth: the result for (a, b) = (0, 0) (a line "0 0 z") moved by one unit in the last place must
+# be rejected.
+awk '$1 == 0 && $2 == 0 { $3 = $3 + 1 } { print }' out/bumps_vectors.txt > out/bumps_vectors_teeth.txt
+cmp -s out/bumps_vectors.txt out/bumps_vectors_teeth.txt \
+  && { echo "the negative control did not change the bumps vectors" >&2; exit 1; }
+if ./out/bumps_cpu out/bumps_vectors_teeth.txt > out/bumps_cpu_teeth.log 2>&1; then
+  echo "bumps_cpu.rs accepted a changed result" >&2
+  exit 1
+fi
+grep -q '^mismatch: a=0x00000000 b=0x00000000' out/bumps_cpu_teeth.log \
+  || { cat out/bumps_cpu_teeth.log >&2; echo "bumps_cpu.rs failed for another reason" >&2; exit 1; }
+echo "bumps_cpu.rs rejects a result one unit in the last place off"
+
+step "bumps: tested claims: the manifest of the kernel states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims-bumps.txt out/bumps_manifest.json
+# Teeth: the manifest with a wrong count of the vectors with a value.
+n=$(sed -n 's/^vectors matched by the compiled Rust bumps_f32: \([0-9]*\) .*/\1/p' out/bumps_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims-bumps.txt out/bumps_manifest.json bumps_cpu_matches_reference \
+  "on the $n vector inputs" "on the $((n + 1)) vector inputs"
 
 current=""
 echo "All f32-transcendentals checks passed."

@@ -13,8 +13,9 @@ results.
 `Binary32.rne` is the instance the IR's semantics is stated against: a finite model of
 IEEE 754-2019 binary32 on bit patterns (`BitVec 32`), with round-to-nearest-even
 (roundTiesToEven, IEEE 754 § 4.3.1) for `+`, `-`, `*`, `/`, square root, the conversion from
-`u32`, and the conversion of decimal literals, together with three operations that round
-nothing: the truncation of a value to an integer (`trunc`) and its rounding toward negative
+`u32`, and the conversion of decimal literals, together with operations that round
+nothing: the negation of a value (`neg`, the sign bit flipped, also on a NaN), the truncation of
+a value to an integer (`trunc`) and its rounding toward negative
 infinity (`floor`), its conversion to `u32` (`toU32`) and the reading of a `u32` bit pattern as a value (`ofBits`), the last two defined only where
 Rust and WGSL agree. It is defined here, not taken from a library: a search
 of Lean core, Batteries and mathlib found no binary32 model with round-to-nearest-even
@@ -122,6 +123,9 @@ structure Binary32Ops (F : Type) where
   add : F → F → F
   /-- `f32` subtraction. -/
   sub : F → F → F
+  /-- `f32` negation, `-x` (in `Binary32.rne`: `Binary32.neg`, the sign bit flipped, which rounds
+  nothing). -/
+  neg : F → F
   /-- The conversion of a `u32` value to `f32`. -/
   ofU32 : BitVec 32 → F
   /-- `f32` square root. -/
@@ -197,6 +201,70 @@ def zero (neg : Bool) : BitVec 32 := signed neg 0
 
 /-- `-x`: the sign bit flipped (IEEE 754 § 5.5.1 negate). -/
 def neg (x : BitVec 32) : BitVec 32 := x ^^^ 0x80000000
+
+/-- Flipping the sign bit adds `2^31` modulo `2^32`. -/
+theorem neg_toNat_add (x : BitVec 32) : (neg x).toNat = (x.toNat + 2 ^ 31) % 2 ^ 32 := by
+  unfold neg
+  rw [BitVec.toNat_xor]
+  have hx := x.isLt
+  obtain ⟨b, a, ha, hb, hxe⟩ : ∃ b a, a < 2 ^ 31 ∧ b < 2 ∧ x.toNat = 2 ^ 31 * b + a :=
+    ⟨x.toNat / 2 ^ 31, x.toNat % 2 ^ 31, Nat.mod_lt _ (by decide), by omega, by omega⟩
+  have hr : (x.toNat + 2 ^ 31) % 2 ^ 32 = 2 ^ 31 * (1 - b) + a := by omega
+  rw [hr, hxe]
+  apply Nat.eq_of_testBit_eq
+  intro i
+  have hc : BitVec.toNat (2147483648 : BitVec 32) = 2 ^ 31 := by decide
+  rw [hc, Nat.testBit_xor, Nat.testBit_two_pow_mul_add _ ha, Nat.testBit_two_pow_mul_add _ ha,
+    Nat.testBit_two_pow]
+  split
+  · have : ¬ 31 = i := by omega
+    simp [this]
+  · rcases Nat.lt_or_ge 31 i with h | h
+    · have : i - 31 ≠ 0 := by omega
+      have h31 : ¬ 31 = i := by omega
+      rcases (by omega : b = 0 ∨ b = 1) with rfl | rfl <;>
+        simp [Nat.testBit, this, h31, Nat.shiftRight_eq_div_pow] <;>
+        rw [Nat.div_eq_of_lt (Nat.one_lt_two_pow this)] <;> decide
+    · have : i = 31 := by omega
+      subst this
+      rcases (by omega : b = 0 ∨ b = 1) with rfl | rfl <;> simp
+
+/-- Negation keeps the biased exponent. -/
+theorem neg_expField (x : BitVec 32) : expField (neg x) = expField x := by
+  have := x.isLt; unfold expField; rw [neg_toNat_add]; omega
+
+/-- Negation keeps the trailing significand, so the magnitude of a finite value and the payload
+of a NaN. -/
+theorem neg_fracField (x : BitVec 32) : fracField (neg x) = fracField x := by
+  have := x.isLt; unfold fracField; rw [neg_toNat_add]; omega
+
+/-- Negation flips the sign bit, also of a zero, an infinity and a NaN. -/
+theorem neg_signBit (x : BitVec 32) : signBit (neg x) = !signBit x := by
+  have := x.isLt; unfold signBit; rw [neg_toNat_add]
+  by_cases h : 2 ^ 31 ≤ x.toNat
+  · have : ¬ 2 ^ 31 ≤ (x.toNat + 2 ^ 31) % 2 ^ 32 := by omega
+    rw [decide_eq_true h, decide_eq_false this]; rfl
+  · have : 2 ^ 31 ≤ (x.toNat + 2 ^ 31) % 2 ^ 32 := by omega
+    rw [decide_eq_false h, decide_eq_true this]; rfl
+
+/-- The negation of a NaN is a NaN (with the sign bit flipped), and of anything else is not. -/
+theorem neg_isNaN (x : BitVec 32) : isNaN (neg x) = isNaN x := by
+  simp only [isNaN, neg_expField, neg_fracField]
+
+/-- Negation rounds nothing: the magnitude of a finite value is kept. -/
+theorem neg_units (x : BitVec 32) : units (neg x) = units x := by
+  simp only [units, neg_expField, neg_fracField]
+
+/-- Negating twice gives the same bits. -/
+theorem neg_neg_self (x : BitVec 32) : neg (neg x) = x := by
+  apply BitVec.eq_of_toNat_eq
+  have := x.isLt
+  rw [neg_toNat_add, neg_toNat_add]
+  omega
+
+-- `-(+0)` is `-0`, which `0 - (+0)` is not.
+#guard neg (zero false) = zero true
+#guard neg nan = 0xFFC00000
 
 /-! ## Rounding -/
 
@@ -532,6 +600,16 @@ a comparison, and a subnormal operand may be flushed to zero, which can (`-1e-45
 def lt (x y : BitVec 32) : Bool :=
   !isNaN x && !isNaN y && decide (signedUnits x < signedUnits y)
 
+/-- `x ≤ y` (IEEE 754 § 5.11 compareQuietLessEqual): false when either operand is a NaN
+(`Binary32.le_of_isNaN_left`, `Binary32.le_of_isNaN_right`), and otherwise the order of the
+values, so `le (zero a) (zero b)` is true for both signs (`Binary32.le_zero_zero`). It is not
+`!lt y x`, which is true on a NaN; it is `!lt y x` for two operands that are not NaNs
+(`Binary32.le_eq_not_lt`). It is not an operation of the IR: `Ir.FExpr.selectLe` computes it
+with `lt` (`Ir.FExpr.selectLe_rne`). Rust's `<=` on `f32` and WGSL's `<=` on `f32` are assumed
+to compute it as their `<` is assumed to compute `lt` (above); nothing here lowers to them. -/
+def le (x y : BitVec 32) : Bool :=
+  !isNaN x && !isNaN y && decide (signedUnits x ≤ signedUnits y)
+
 /-! ## Round to nearest, ties to even -/
 
 def add : BitVec 32 → BitVec 32 → BitVec 32 := addWith ofRat
@@ -549,6 +627,7 @@ def rne : Binary32Ops (BitVec 32) where
   div := div
   add := add
   sub := sub
+  neg := neg
   ofU32 := ofU32
   sqrt := sqrt
   trunc := trunc
@@ -556,6 +635,19 @@ def rne : Binary32Ops (BitVec 32) where
   toU32 := toU32
   ofBits := ofBits
   lt := lt
+
+/-- **Adding a negation is subtracting**, on every pair of bit patterns, NaNs and zeros of either
+sign included, for every rounding function: `x - y` is defined as `x + (-y)` (`subWith`, IEEE 754
+§ 5.4.1). Only the rounding function of `addWith` is a parameter; nothing here is about
+IEEE 754's directed roundings (see `addWith` for the sign of a zero sum). -/
+theorem addWith_neg (rnd : Rounding) (x y : BitVec 32) : addWith rnd x (neg y) = subWith rnd x y :=
+  rfl
+
+/-- `a + (-(x * k)) = a - x * k` in `Binary32.rne`, on every bit pattern, NaNs and zeros of either
+sign included. -/
+theorem rne_add_neg_mul (a x k : BitVec 32) :
+    rne.add a (rne.neg (rne.mul x k)) = rne.sub a (rne.mul x k) :=
+  rfl
 
 /-! ## Exact operations -/
 
@@ -645,6 +737,50 @@ theorem neg_inf_lt_of_isFinite {x : BitVec 32} (h : isFinite x = true) : lt (inf
   simp only [lt, signedUnits, not_isNaN_of_isFinite h, hn, hs, Bool.not_false, Bool.true_and,
     decide_eq_true_eq, if_true]
   split <;> omega
+
+theorem le_of_isNaN_left {x : BitVec 32} (h : isNaN x = true) (y : BitVec 32) : le x y = false := by
+  simp [le, h]
+
+theorem le_of_isNaN_right (x : BitVec 32) {y : BitVec 32} (h : isNaN y = true) :
+    le x y = false := by
+  simp [le, h]
+
+/-- Two zeros are equal, whatever their signs: each is below or equal to the other. -/
+theorem le_zero_zero (a b : Bool) : le (zero a) (zero b) = true := by
+  cases a <;> cases b <;> decide
+
+/-- `x ≤ y` is: neither is a NaN, and `y < x` is false. -/
+theorem le_eq_not_lt (x y : BitVec 32) : le x y = (!isNaN x && !isNaN y && !lt y x) := by
+  by_cases h : signedUnits x ≤ signedUnits y
+  · simp [le, lt, h, Int.not_lt.mpr h]
+  · simp only [le, lt, h, Int.not_le.mp h, decide_false, decide_true, Bool.and_false,
+      Bool.and_true, Bool.not_true]
+    cases isNaN x <;> cases isNaN y <;> rfl
+
+/-- A decimal literal is never a NaN, for every `m` and `e` (so in particular for every `m` and
+`e` with `literalOk m e`): its magnitude is rounded to at most that of `+∞` (`roundMag`). -/
+theorem isNaN_ofDecimal (m e : Nat) : isNaN (ofDecimal m e) = false := by
+  have h : roundMag (m * 2 ^ 149) (10 ^ e) ≤ infMag := by
+    unfold roundMag
+    exact Nat.min_le_right _ _
+  show isNaN (signed false (roundMag (m * 2 ^ 149) (10 ^ e))) = false
+  generalize roundMag (m * 2 ^ 149) (10 ^ e) = k at h
+  rw [Bool.eq_false_iff]
+  intro hn
+  simp only [isNaN, expField, fracField, signed, infMag, Bool.false_eq_true, if_false,
+    BitVec.toNat_ofNat, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, Nat.reducePow] at h hn
+  omega
+
+/-- A value that is not a NaN is below `1.0` (`0x3F800000`) or above `+0`; a NaN is neither. -/
+theorem lt_one_or_zero_lt (x : BitVec 32) :
+    (lt x 0x3F800000 || lt 0x00000000 x) = !isNaN x := by
+  have h1 : signedUnits 0x3F800000 = 2 ^ 23 * 2 ^ 126 := by decide +kernel
+  have h0 : signedUnits 0x00000000 = 0 := by decide +kernel
+  have n1 : isNaN 0x3F800000 = false := by decide +kernel
+  have n0 : isNaN 0x00000000 = false := by decide +kernel
+  cases hx : isNaN x <;> simp only [lt, hx, h1, h0, n1, n0, Bool.not_true, Bool.false_and,
+    Bool.not_false, Bool.true_and, Bool.or_false, Bool.or_eq_true, decide_eq_true_eq]
+  omega
 
 /-- An exact `x + y` gives the same bits under every rounding function that keeps
 representable values. -/
@@ -956,6 +1092,19 @@ private def agrees1 (x : BitVec 32) : Bool :=
 #guard lt 0x007FFFFF 0x00800000 && lt 0x3F800000 0x3F800001 && lt 0xBF800001 0xBF800000
 #guard testInputs.all fun x => testInputs.all fun y =>
   lt x y == decide (Float32.ofBits (UInt32.ofNat x.toNat) < Float32.ofBits (UInt32.ofNat y.toNat))
+
+-- `≤`: the same special values and agreement with the build machine's `≤` on binary32
+-- (`Float32.decLe`) on every ordered pair of the test inputs, 175,561 pairs. A test on these
+-- inputs, not a proof.
+#guard le 0x80000000 0x00000000 && le 0x00000000 0x80000000
+#guard le 0x7FC00000 0x3F800000 = false && le 0x3F800000 0x7FC00000 = false
+#guard le 0x7FC00000 0x7FC00000 = false && le 0xFFC00001 0x7F800000 = false
+#guard le 0xFF800000 0x7F800000 && le 0xFF800000 0xFF7FFFFF && le 0x7F7FFFFF 0x7F800000
+#guard le 0x7F800000 0x7F800000 && le 0xFF800000 0xFF800000
+#guard le 0x3F800000 0xBF800000 = false && le 0x00000000 0x80000001 = false
+#guard le 0x00800000 0x007FFFFF = false && le 0x3F800001 0x3F800000 = false
+#guard testInputs.all fun x => testInputs.all fun y =>
+  le x y == decide (Float32.ofBits (UInt32.ofNat x.toNat) ≤ Float32.ofBits (UInt32.ofNat y.toNat))
 
 -- Truncation, conversion to `u32` and bit cast: special values, and agreement with the build
 -- machine's `floorf` and `ceilf` (`Float32.floor`, `Float32.ceil`; truncation is the first for
