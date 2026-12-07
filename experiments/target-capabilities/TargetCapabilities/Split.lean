@@ -356,7 +356,7 @@ def wgslNameFree (n : String) : Bool :=
 /-- `Target.validName` is the conjunction of the IR's naming rule and each target's. -/
 theorem validName_eq (n : String) :
     Target.validName n = (Target.isLowerSnake n && rustNameFree n && wgslNameFree n) := by
-  simp only [Target.validName, Target.isIdentifier, rustNameFree, wgslNameFree]
+  simp only [Target.validName_eq, Target.isIdentifier, rustNameFree, wgslNameFree]
   cases Target.isLowerSnake n <;> cases Target.wgslKeywords.contains n <;>
     cases Target.wgslReserved.contains n <;> cases Target.rustKeywords.contains n <;>
     cases Target.rustWeakKeywords.contains n <;> cases Wgsl.predeclared.contains n <;> rfl

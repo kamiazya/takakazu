@@ -1,0 +1,5 @@
+{
+  "timeout-minutes": 30,
+  "lake-dependencies": ["two-sum", "posterize-f32", "f32-transcendentals", "dimensioned-quantities", "fixed-point"],
+  "tools": []
+}

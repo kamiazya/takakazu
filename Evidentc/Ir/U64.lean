@@ -570,7 +570,11 @@ the two products have `mulHi a.lo c.lo` and `a.hi * c.lo` in common. The express
 `u32` products; the rewritten program, whose value is that of the program
 (`Ir.ArrayProgram.rewrite_eval`), has 8, no two of them the same expression, and so does the
 cost of the lowered Rust and WGSL functions (`Evidentc.Cost`). The kernel evaluates the
-rewrite (`decide +kernel` below). -/
+rewrite one sharing at a time (`sharedProducts_rewrite` below): each step is a theorem of its
+own, checked with `decide +kernel`, and the claims are decided on the program the steps give.
+Decided in one check, the whole rewrite took about 2.6 GB more resident memory than the rest
+of this module (3.3 GB in all, Lean v4.19.0 on x86_64 Linux, a run by hand), near the bound of
+4 GiB of virtual memory under which the checks build it. -/
 
 /-- `b = a * c`, and the results `b` and the upper half of `a * e`, where `e = (e_hi, c_lo)`. -/
 def sharedProducts : ArrayProgram where
@@ -595,9 +599,100 @@ def products (p : ArrayProgram) : List Expr :=
     [0x12345678, 0x9ABCDEF0, 0x0F1E2D3C, 0x4B5A6978, 0x87968574]].all fun args =>
   sharedProducts.rewrite.1.eval args = sharedProducts.eval args
 
+/-- The first candidate whose sharing with the name `shareName k` gives a checked program
+other than `p`: the expression that the step `k` of `ArrayProgram.shareAll` shares. -/
+private def shareChoice (p : ArrayProgram) (k : Nat) : Option Expr :=
+  (shareCandidates p.shareable).find?
+    (fun e => (p.share e (shareName k)).checked && p.share e (shareName k) != p)
+
+private theorem shareAll_fst_of_shareChoice {p : ArrayProgram} {k fuel : Nat} {e : Expr}
+    (h : shareChoice p k = some e) :
+    (p.shareAll k (fuel + 1)).1 = ((p.share e (shareName k)).shareAll (k + 1) fuel).1 := by
+  simp only [shareChoice] at h
+  simp only [ArrayProgram.shareAll, h]
+
+private theorem shareAll_fst_of_shareChoice_none {p : ArrayProgram} {k fuel : Nat}
+    (h : shareChoice p k = none) : (p.shareAll k (fuel + 1)).1 = p := by
+  simp only [shareChoice] at h
+  simp only [ArrayProgram.shareAll, h]
+
+/-- The rewrite of a program that folding leaves as it is, and where Horner's form does not
+apply, is its sharing. -/
+private theorem rewrite_fst_of_shareAll {p : ArrayProgram} (hc : p.foldConstants.checked = true)
+    (hf : p.foldConstants = p) (hh : p.hornerCount = 0) :
+    p.rewrite.1 = (p.shareAll 0 (p.shareable.flatMap Expr.subterms).length).1 := by
+  simp only [ArrayProgram.rewrite, ArrayProgram.rewritten, ArrayProgram.rewriteCore, hc, if_true]
+  rw [hf]
+  simp [ArrayProgram.shareHorner, hh, ArrayProgram.shared]
+
+/-- The subexpressions that the rewrite of `sharedProducts` shares, in order. -/
+private def sharedProductsCandidates : List Expr :=
+  let a := Expr.var "a_lo"
+  let c := Expr.var "c_lo"
+  [.add (mulHiExpr a c) (.mul (.var "a_hi") c), .mul (lo16Expr a) (hi16Expr c),
+    .mul (hi16Expr a) (lo16Expr c), lo16Expr a, lo16Expr c, hi16Expr c, hi16Expr a]
+
+/-- `sharedProducts` after the first `i` sharings of its rewrite. -/
+private def sharedProductsAfter : Nat → ArrayProgram
+  | 0 => sharedProducts
+  | i + 1 => (sharedProductsAfter i).share (sharedProductsCandidates.getD i (.lit 0)) (shareName i)
+
+private theorem sharedProducts_shareChoice_0 :
+    shareChoice (sharedProductsAfter 0) 0 = some (sharedProductsCandidates.getD 0 (.lit 0)) := by
+  decide +kernel
+
+private theorem sharedProducts_shareChoice_1 :
+    shareChoice (sharedProductsAfter 1) 1 = some (sharedProductsCandidates.getD 1 (.lit 0)) := by
+  decide +kernel
+
+private theorem sharedProducts_shareChoice_2 :
+    shareChoice (sharedProductsAfter 2) 2 = some (sharedProductsCandidates.getD 2 (.lit 0)) := by
+  decide +kernel
+
+private theorem sharedProducts_shareChoice_3 :
+    shareChoice (sharedProductsAfter 3) 3 = some (sharedProductsCandidates.getD 3 (.lit 0)) := by
+  decide +kernel
+
+private theorem sharedProducts_shareChoice_4 :
+    shareChoice (sharedProductsAfter 4) 4 = some (sharedProductsCandidates.getD 4 (.lit 0)) := by
+  decide +kernel
+
+private theorem sharedProducts_shareChoice_5 :
+    shareChoice (sharedProductsAfter 5) 5 = some (sharedProductsCandidates.getD 5 (.lit 0)) := by
+  decide +kernel
+
+private theorem sharedProducts_shareChoice_6 :
+    shareChoice (sharedProductsAfter 6) 6 = some (sharedProductsCandidates.getD 6 (.lit 0)) := by
+  decide +kernel
+
+private theorem sharedProducts_shareChoice_7 : shareChoice (sharedProductsAfter 7) 7 = none := by
+  decide +kernel
+
+/-- The rewritten `sharedProducts`, from the steps of its sharing. -/
+private theorem sharedProducts_rewrite : sharedProducts.rewrite.1 = sharedProductsAfter 7 :=
+  calc sharedProducts.rewrite.1
+    _ = ((sharedProductsAfter 0).shareAll 0 83).1 :=
+      rewrite_fst_of_shareAll (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    _ = ((sharedProductsAfter 1).shareAll 1 82).1 :=
+      shareAll_fst_of_shareChoice sharedProducts_shareChoice_0
+    _ = ((sharedProductsAfter 2).shareAll 2 81).1 :=
+      shareAll_fst_of_shareChoice sharedProducts_shareChoice_1
+    _ = ((sharedProductsAfter 3).shareAll 3 80).1 :=
+      shareAll_fst_of_shareChoice sharedProducts_shareChoice_2
+    _ = ((sharedProductsAfter 4).shareAll 4 79).1 :=
+      shareAll_fst_of_shareChoice sharedProducts_shareChoice_3
+    _ = ((sharedProductsAfter 5).shareAll 5 78).1 :=
+      shareAll_fst_of_shareChoice sharedProducts_shareChoice_4
+    _ = ((sharedProductsAfter 6).shareAll 6 77).1 :=
+      shareAll_fst_of_shareChoice sharedProducts_shareChoice_5
+    _ = ((sharedProductsAfter 7).shareAll 7 76).1 :=
+      shareAll_fst_of_shareChoice sharedProducts_shareChoice_6
+    _ = sharedProductsAfter 7 := shareAll_fst_of_shareChoice_none sharedProducts_shareChoice_7
+
 example : sharedProducts.checked = true ∧ sharedProducts.rewrite.1.checked = true ∧
     (products sharedProducts.rewrite.1).length = 8 ∧
     (products sharedProducts.rewrite.1).eraseDups.length = 8 := by
+  rw [sharedProducts_rewrite]
   decide +kernel
 
 /-! ## A named rewritten program with one result
