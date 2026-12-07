@@ -10,8 +10,7 @@
 # the search for the inputs of the controls, against its committed record; the generator
 # (exposure, controls, manifest) against the independent oracle check_exposure.py, whose output
 # must equal the committed records/exposure.json; and the rules of tested-claims.txt on the
-# manifest (there are no tested claims at this revision; the rules still run on the claim
-# recorded unknown).
+# manifest (the tested claim states what the checks observed).
 #
 # Usage: bash experiments/wgsl-reassociation/check.sh
 set -euo pipefail
