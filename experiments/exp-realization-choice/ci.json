@@ -1,5 +1,5 @@
 {
   "timeout-minutes": 60,
-  "lake-dependencies": ["binary32-real", "assumed-ops"],
+  "lake-dependencies": ["binary32-real", "assumed-ops", "assumed-ops-bound"],
   "tools": ["naga-cli", "rust-toolchain", "mathlib-cache"]
 }

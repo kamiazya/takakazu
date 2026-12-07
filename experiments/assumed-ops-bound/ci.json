@@ -1,0 +1,5 @@
+{
+  "timeout-minutes": 60,
+  "lake-dependencies": ["binary32-real", "assumed-ops"],
+  "tools": ["mathlib-cache"]
+}

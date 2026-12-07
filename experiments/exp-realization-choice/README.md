@@ -133,8 +133,9 @@ not entered in the table. The WGSL code of either row can be produced by naming 
 All in `Axioms.lean`: 47 `#print axioms` lines, using only `propext`, `Classical.choice` and
 `Quot.sound`, accepted by `scripts/check-axioms.py`. The core modules (`Inline`, `Choice`,
 `Table`, `Controls`, `Manifest`) and the generator use Lean core, evident-std, evidentc and the
-core of assumed-ops only. `Bound` adds mathlib through assumed-ops and binary32-real, as
-assumed-ops does for its bounds.
+core of assumed-ops only. `Bound` adds mathlib through assumed-ops-bound and binary32-real, as
+assumed-ops-bound does for the bounds of assumed-ops (split from assumed-ops on 2026-12-07; the
+theorem names `AssumedOps.Bound.*` are unchanged).
 
 | Claim | Theorems |
 |---|---|
