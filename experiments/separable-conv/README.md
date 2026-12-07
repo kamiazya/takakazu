@@ -90,6 +90,9 @@ The counts are Lean functions into `Nat` (`NttConvolution.sum`): `nMulC2` and `n
 of `cconv2` and `lconv2`, and `nMulC1`, `nMulL1` per output of one pass of `sepC` and `sepL`. The
 separable totals count each output of the row pass once (the row pass is stored: `n1 × n2`
 intermediate words cyclic, `n1 × (n2 + k2 - 1)` linear) and each output of the column pass once.
+The cyclic closed forms (`counts_cyclic`) hold for `k1 ≤ n1`, `k2 ≤ n2`; the linear ones
+(`counts_linear`) for `k1, k2 ≥ 1` and every `n1`, `n2`, zero included (with `n2 = 0`, for instance,
+`mulSepL` is `n1 (k2 - 1) k1`), as section 4 states them.
 Additions are one per term after the first of each output; their closed forms are proven for the
 cyclic forms, and for the linear forms they are the functions `addL2`, `addSepL` (no closed form is
 claimed, as planned).
@@ -143,11 +146,19 @@ dimensions, generated code for other sizes.
    upper-case letter in a Rust function name is a `non_snake_case` warning, which the shared checker
    (`-Dwarnings`) rejects.
 2. **Counts of the separable form.** Section 3.4 defines the counting functions "likewise for
-   `sepC`, `sepL`". Counted per output `(a, b)` of `sepC` as written, the row pass would be
-   recomputed for every output (`n1 k2 + k1` products per output), which contradicts the table of
-   section 3.4 and its intermediate words. The counts here are per output of each pass, with the row
-   pass stored (`nMulC1`, `nMulL1`), the reading under which the table and the predictions of
-   section 5 are stated.
+   `sepC`, `sepL`", by its rule: the nested sum with each term replaced by `if cond then 1 else 0`,
+   `cond` the sum's own condition and the bounds of the `trunc`s it reads. The readings give
+   different separable counts. (i) As implemented, per output of each pass with the row pass stored
+   (`nMulC1`, `nMulL1`): `n1 n2 k2 + n1 n2 k1`, 96 products for a `4 × 4` image and a `3 × 3`
+   kernel. (ii) The rule applied to the nested expression of `sepC` per output `(a, b)`, a row
+   value counted only inside a term of the column pass whose condition holds: `k1 (k2 + 1)` products
+   per output (for `k1 ≤ n1`, `k2 ≤ n2`), 192 in the example. (iii) Every row value of the column
+   pass recomputed for each output: `n1 k2 + k1` per output, 240 in the example. (The three numbers
+   were computed by a script of nested loops, not by a Lean theorem.) Under reading (ii) or (iii),
+   the separable rows of the H4 table (section 5) would be refuted. Reading (i) is the one under
+   which the table, its intermediate words and the predictions of section 5 are stated, and it is
+   the one taken here; the choice was made while writing `Cost.lean`, before the counts were
+   evaluated.
 3. **The second random image set** (64 images with every word below `2^8`) is not given a seed by
    the pre-registration; it uses xorshift32 from `0x1B873593`, each word the output modulo 256.
 4. **`1 × k` and `k × 1` kernels** are taken for `1 ≤ k ≤ 5`, both orientations for every `k`, so the
@@ -161,7 +172,16 @@ dimensions, generated code for other sizes.
    the vectors only.
 8. **`records/build.json`** records the build of the package (which builds the dependency
    experiments) after evident-std and evidentc were built by the preceding steps of the same run,
-   from a state with no build output of any of them.
+   from a state with no build output of any of them. Its revision is the commit before the fixes of
+   the review with the working tree's changes (`revision` says so); the files of that run are the
+   ones in this directory.
+9. **C9's row-read mutant** changes one read of one result of `sep2d_a` (`y00` read as `y01` in the
+   first result), narrower than "the row-pass declaration read at the wrong column (a cyclic shift
+   by one)", which could also be read as every read of the column pass shifted.
+10. **`counts_linear`** was first written with the extra hypotheses `1 ≤ n1`, `1 ≤ n2`, which
+   section 4 does not have; the review found it, and they were removed (`pass_total` now needs
+   `k ≤ N` only when `n > 0`). `costModel_wMul` keeps `n1, n2 ≥ 1` for the linear case, as section 4
+   states it.
 
 ## Stopping rule as applied
 
@@ -180,10 +200,11 @@ before the next was started:
 | `SeparableConv/Controls.lean` | 2026-12-07T02:35Z | 145 | 257 | 442 | 236 | 243 | 23 | 819 |
 | `SeparableConv/Kernel.lean` | 2026-12-07T02:37Z | 229 | 257 | 442 | 236 | 243 | 252 | 1048 |
 | `Main.lean` | 2026-12-07T02:40Z | 218 | 257 | 442 | 454 | 243 | 470 | 1266 |
+| `SeparableConv/Cost.lean`, review fix of `counts_linear` | 2026-12-07T02:58Z | 231 | 257 | 448 | 456 | 254 | 472 | 1285 |
 
 Final counts, after the proofs were completed: root 23, `Certificate.lean` 89, `Conv2.lean` 280,
-`Finder.lean` 68, `Cost.lean` 228, `Controls.lean` 145, `Kernel.lean` 229, `Main.lean` 220. Per
-hypothesis: H1 257 of 400, H2 448 of 750, H3 456 of 650, H4 251 of 300, H5 472 of 800; package 1282
+`Finder.lean` 68, `Cost.lean` 231, `Controls.lean` 145, `Kernel.lean` 229, `Main.lean` 220. Per
+hypothesis: H1 257 of 400, H2 448 of 750, H3 456 of 650, H4 254 of 300, H5 472 of 800; package 1285
 of 2400. Non-Lean: `vectors_cpu.rs` 80 of 250, `check_vectors.py` 172 of 250. Every definition is in
 a module of the first hypothesis that uses it (kernels A and B and `ofRows`, `ofList` in
 `Certificate.lean`, used first by C2; `indices` in `Finder.lean`), so rule 5 changes no count.

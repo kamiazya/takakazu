@@ -251,6 +251,9 @@ rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern separable_conv=out/li
 ./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
 python3 "$tc" grab "$rec" vectors.count out/vectors_cpu.log '^vectors: ([0-9]+) input vectors'
 python3 "$tc" grab "$rec" vectors.mismatches out/vectors_cpu.log '^vectors: [0-9]+ input vectors, ([0-9]+) mismatches$'
+# 148 images (4 constant, 16 impulses, 64 + 64 pseudo-random) for each of the four functions.
+[ "$(sed -n 's/^vectors: \([0-9]*\) input vectors.*/\1/p' out/vectors_cpu.log)" = 592 ] \
+  || { echo "expected 592 vectors (148 images for each of 4 functions)" >&2; exit 1; }
 
 step "negative control (C9): three mutated copies of the emitted Rust, each of one function, fail vectors_cpu.rs on the vectors of that function only"
 # mutate NAME FN FROM TO: a copy of the emitted Rust with the first occurrence of FROM in the

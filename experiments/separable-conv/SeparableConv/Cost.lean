@@ -112,12 +112,15 @@ theorem isum_lt {N n : Nat} (h : n ≤ N) (c : Int) : isum N (fun j => if j < n 
   rw [isum_stop (k := n) fun j hj => if_neg (by omega), isum_congr fun j hj => if_pos hj, isum_const]
 
 /-- The products of one pass of `sepL`, over its `N` outputs. -/
-theorem pass_total {N n k : Nat} (hn : n ≤ N) (hk : k ≤ N) (hnk : n + k ≤ N + 1) :
+theorem pass_total {N n k : Nat} (hn : n ≤ N) (hk : 0 < n → k ≤ N) (hnk : n + k ≤ N + 1) :
     isum N (fun b => ((nMulL1 N n k b : Nat) : Int)) = n * k := by
   simp only [nMulL1, sum_cast, cast_ite1]
   rw [isum_comm, isum_congr fun j _ => isum_comm N N _]
   rw [isum_congr fun j _ => isum_congr fun q _ => isum_out (n := N) (R := j < n ∧ q < k) (by omega) 1]
-  rw [isum_congr fun j _ => (by by_cases hj : j < n <;> simp [hj, isum_lt hk, isum_zero] :
+  rw [isum_congr fun j _ => (by
+      by_cases hj : j < n
+      · simp [hj, isum_lt (hk (by omega))]
+      · simp [hj, isum_zero] :
     isum N (fun q => if j < n ∧ q < k then (1 : Int) else 0) = if j < n then (k : Int) else 0), isum_lt hn,
     Int.mul_comm]
 
@@ -132,7 +135,7 @@ theorem counts_cyclic {n1 n2 k1 k2 : Nat} (h1 : k1 ≤ n1) (h2 : k2 ≤ n2) :
       total_const fun a ha _ _ => by rw [nMulC1_eq ha h1]]
   · rw [interC, total_const fun _ _ _ _ => rfl, Nat.mul_one]
 
-theorem counts_linear {n1 n2 k1 k2 : Nat} (hn1 : 1 ≤ n1) (hn2 : 1 ≤ n2) (h1 : 1 ≤ k1) (h2 : 1 ≤ k2) :
+theorem counts_linear {n1 n2 k1 k2 : Nat} (h1 : 1 ≤ k1) (h2 : 1 ≤ k2) :
     mulL2 n1 n2 k1 k2 = n1 * n2 * (k1 * k2) ∧
       mulSepL n1 n2 k1 k2 = n1 * n2 * k2 + n1 * (n2 + k2 - 1) * k1 ∧
       interL n1 n2 k2 = n1 * (n2 + k2 - 1) := by
@@ -194,7 +197,7 @@ theorem costModel_wMul :
     simp [modelSepC, modelDirC, directCost, ConvCostModel.terms, Req.outLen, Req.startLen, wMul,
       Nat.min_eq_left h1, Nat.min_eq_left h2, c1, c3]
     constructor <;> ac_rfl
-  · obtain ⟨c1, c2, -⟩ := counts_linear hn1 hn2 h1 h2
+  · obtain ⟨c1, c2, -⟩ := counts_linear (n1 := n1) (n2 := n2) h1 h2
     simp [modelSepL, modelDirL, directCost, ConvCostModel.terms, Req.outLen, Req.startLen,
       ConvCostModel.growth, wMul, Nat.min_eq_left (by omega : k1 ≤ n1 + (k1 - 1)),
       Nat.min_eq_left (by omega : k2 ≤ n2 + (k2 - 1)), c1, c2]
