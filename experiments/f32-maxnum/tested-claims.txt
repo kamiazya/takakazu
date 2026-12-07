@@ -1,8 +1,6 @@
-# Rules for the claims of `lake exe generate manifest` that state observed values, and the
-# values that check.sh observes (out/tested-claims.json). There are no tested claims at this
-# revision (the claims below are recorded unknown by the stopping rule); the rules still run:
-# check.sh fails unless each rendered text below occurs in the claim's evidence. Format:
-# scripts/tested-claims.py.
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
 maxnum_rust	with rustc {rustc} on {host}
 maxnum_rust	on the {generated.pairs} ordered pairs of 21 bit patterns
 maxnum_rust	{generated.failed} of {generated.comparisons} comparisons failed

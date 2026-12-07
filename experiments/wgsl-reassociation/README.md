@@ -4,7 +4,71 @@ The question, the definitions, the hypotheses H1–H5, the controls and the stop
 fixed before the work in [PREREGISTRATION.md](PREREGISTRATION.md); this README reports the
 outcome against it, departures included.
 
+## Counting reading decided after the results (2026-12-07)
+
+Since 2026-12-07 the lines of the stopping rule are counted by the **narrow reading**: each
+hypothesis counts only the lines of the files written for it (its own modules), and the root
+module `WgslReassociation.lean` counts toward every hypothesis by its own 5 lines only. A
+hypothesis does not count the modules of other hypotheses that it imports, nor the modules that
+the root module imports. **The maintainer decided this reading on 2026-12-07, after the results
+of this experiment had been seen**; it was not fixed before the work.
+
+The reasons given: the penalty rule of section 11 (a definition goes in the module of the first
+hypothesis that uses it; if not, every hypothesis that uses anything in a file counts the whole
+file) only has an effect under the narrow reading; H3's cap of 120 is below the cap of 250 of
+H1, whose module H3 necessarily imports, so the broad reading made H3 impossible from the start;
+and the merged experiment `experiments/finite-graphs` counts its root module by its own lines
+only. Section 11 also says that "where the counting is ambiguous, the reading that gives the
+larger count is used", and the earlier record applied that clause to this question; the
+decision reads the convention as settled, narrowly, on this point.
+
+The penalty rule, checked by reading the modules at this revision: every definition is in the
+module of the first hypothesis that uses it (`Combines`, `Admits`, `Terms`, `LetsAdmit`,
+`FnAdmits` and their helpers in `Admits.lean`, H1; `chainLen`, `exposed`, `fnExposed` and `Comm`
+in `Exposure.lean`, H2, the first to use `Comm`; `inlineExpr`, `inlined`, `fnExposedInlined`,
+`e1`, `e2`, `e6` and `f8` in `Controls.lean`, H4, used by C1, C2, C6 and C8 before H5 uses them;
+`chains`, `fnChainsInlined` and `examined` in `Application.lean`, H5). So the whole-file reading
+applies to no file.
+
+Counts by `wc -l` at this revision:
+
+| Hypothesis | Cap | Files counted under the narrow reading | Narrow | Broad (superseded) |
+|---|---|---|---|---|
+| H1 | 250 | `Admits.lean` 215, root 5 | 220 | 737 |
+| H2 | 300 | `Exposure.lean` 174, root 5 | 179 | 737 |
+| H3 | 120 | `Comm.lean` 55, root 5 | 60 | 737 |
+| H4 | 200 | `Controls.lean` 192, `Search.lean` 63, root 5 | **260, past the cap** | **800, past the cap** |
+| H5 | 250 | `Application.lean` 96, `Main.lean` 72, root 5 | 173 | 809 |
+| Package | 1200 | every `.lean` file except `Axioms.lean` | 872 | 872 |
+
+The broad reading counts, for each hypothesis, every module its modules import and the modules
+the root module imports (H1–H3: the root module and the five modules it imports; H4: those and
+`Search.lean`; H5: those and `Main.lean`). Under the narrow reading H1, H2, H3 and H5 are within
+their caps and H4 is not; under the broad reading every hypothesis is past its cap. The oracle
+(250 of 250 lines of Python) and the 4 GiB bound are as before.
+
+Two assignments under the narrow reading rest on which files are written for which hypothesis.
+`Comm.lean` counts toward H3 only: `rne_admits_iff` and `rne_fnAdmits_iff` there are the
+statement of H2 for `rne`, which H3 names as its purpose; counted toward H2 as well, H2 would
+be 234 lines, still within 300. `Controls.lean` counts toward H4 only, although H5's generator
+uses its definitions `fnExposedInlined`, `e1`, `e2`, `e6` and `f8` (placed there by the rule
+above); counted toward H5 as well, H5 would be 365 lines, past its cap of 250.
+
+**The outcomes are not changed by this reading at this revision.** The package does not build
+here: `lake build` stops in `WgslReassociation/Admits.lean` with "alternative 'neg' has not been
+provided" (lines 113 and 135), because the WGSL `f32` AST of the shared library has a negation
+node `Expr.neg`, added by #459, which `Admits` and the proofs by induction do not handle. So
+nothing of H1–H5 is checked at this revision, and a hypothesis within its cap under the narrow
+reading is not shown here; every hypothesis stays `unknown` until the package builds again.
+Whether `Admits` as defined in section 3.2, with no case for `-e`, still admits the tree's value
+of every expression of the current AST (H1) is not settled: `Expr.evalF32` gives a value for
+`-e`, and no rule of `Admits` does.
+
 ## Stopping rule as applied
+
+**Superseded on 2026-12-07** by "Counting reading decided after the results" above, for the
+reading of which modules a hypothesis counts. The text below records the broad reading used
+before, with its counts.
 
 The counting convention, as pre-registered (section 11, verbatim):
 
@@ -42,7 +106,8 @@ this README's:
   - H4: those and `Search.lean`, 737 + 63 = 800 lines, against 200;
   - H5: those and `Main.lean`, 737 + 72 = 809 lines, against 250.
 
-  **Every hypothesis, H1 included, is therefore recorded `unknown`**, as written and not
+  **Every hypothesis, H1 included, is therefore recorded `unknown`** (under this broad reading,
+  superseded on 2026-12-07), as written and not
   weakened; what was shown for them is reported in "Shown at this revision, past the caps", not as
   claims. The caps are not raised and the counts are not redone to come within a cap.
 
@@ -99,12 +164,16 @@ cap. No Lean process exceeded 4 GiB: every one ran under `ulimit -v` of 4 GiB an
 | H4 controls | **unknown** by the stopping rule (cap of 200 lines passed: 256 when found and 260 at this revision by its own modules; 800 counting the modules imported) |
 | H5 application | **unknown** by the stopping rule (cap of 250 lines passed: 809, counting the modules imported) |
 
-No hypothesis holds under the pre-registration.
+No hypothesis holds under the pre-registration. Under the narrow reading decided on 2026-12-07
+(above), H1, H2, H3 and H5 are within their caps (220, 179, 60, 173) and H4 is not (260); the
+outcomes stay `unknown` at this revision because the package does not build (above).
 
 ## Shown at this revision, past the caps (not counted as claims)
 
 At this revision the caps are passed (by the count above); these are checked on every run.
-They are reported because they exist, not as outcomes of the hypotheses.
+They are reported because they exist, not as outcomes of the hypotheses. Since #459 (the
+negation node of the WGSL AST) the package does not build, so at this revision they are not
+checked (see "Counting reading decided after the results").
 
 - **For H1**: `admits_of_evalF32` and `fnAdmits_of_evalF32` are proven: for every binary32
   interface, the value of the tree (of the function) is admitted by `Admits` (`FnAdmits`).
@@ -212,6 +281,10 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
   larger count is used: with the root module's imports, every hypothesis passes its cap (737,
   737, 737, 800, 809), and H1 is recorded unknown as well. The maintainers can settle the reading
   later, and the record can be revised then.
+- **The counting reading was decided after the results** (2026-12-07): the maintainer settled
+  the convention by the narrow reading (above), after the results had been seen. The counts
+  under both readings are kept there. The outcomes were not changed, since the package does not
+  build at this revision.
 - **Placement proposal.** Section 8 proposed the unit `wgsl-reassociation/package` for
   `evidentc-core`. The package requires, by Lake path, the four experiments examined by H5, and
   a shared core may not depend on another experiment beside its own package. A unit of the
