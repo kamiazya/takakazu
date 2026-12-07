@@ -1,0 +1,17 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) through scripts/check-generated.sh wgsl
+printed_sqrt_count	contains .sqrt() {sqrt.rust.oklab_r_rw} and {sqrt.rust.oklab_d_rw} times, their printed WGSL sqrt( {sqrt.wgsl.oklab_r_rw} and {sqrt.wgsl.oklab_d_rw} times
+printed_sqrt_count	on the unrewritten R the count is {sqrt.rust.oklab_r} and the check fails
+cpu_matches_vectors	rustc {rustc} -C opt-level=3 on {host}
+cpu_matches_vectors	on the {bits.oklab.inputs} colours of the pre-registration
+cpu_matches_vectors	{bits.oklab.compared} results compared, {bits.oklab.nan} NaN on both sides (payloads not compared), {bits.oklab.mismatched} mismatched
+reference_matches_python	on {python.oklab} colours and {python.div} quadruples, NaN compared as NaN, {python.mismatched} mismatched
+complex_div_cpu	rustc {rustc} -C opt-level=3 on {host}
+complex_div_cpu	on {bits.div.inputs} quadruples the compiled two-result function and the two single-result functions return the bits of the Lean vectors: {bits.div.compared} results compared, {bits.div.nan} NaN on both sides, {bits.div.mismatched} mismatched
+controls_tested	rustc {rustc} on {host} (C7)
+controls_tested	C7: the printed Rust of C2's mutant differs from the program on {c7.assoc_mutant.differ} of the {c7.assoc_mutant.triples} triples, the first among them
+controls_tested	one bit of one output changed ({c8.mismatched} mismatched)
+time_measurements	!unrecorded run-timing.sh is run by hand on a shared machine; its record records/timing.json is one run, which CI does not repeat or compare

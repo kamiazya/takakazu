@@ -19,7 +19,63 @@ two literals (`F32Maxnum/Defs.lean`):
 is. `maxNum` and `minNum` are for ports of Rust code that calls `x.max(y)` and wants Rust's
 answer on a NaN.
 
+## Counting reading decided after the results (2026-12-07)
+
+Since 2026-12-07 this record counts the lines of the stopping rule by the **narrow reading**:
+each hypothesis counts only the lines of the files written for it (its own modules), plus what
+section 10 counts toward every hypothesis, `Spec.lean` (21 lines) and the root module
+`F32Maxnum.lean` by its own 4 lines only. A hypothesis does not count the modules of other
+hypotheses that it imports, nor the modules that the root module imports. **The maintainer
+decided this reading on 2026-12-07, after the results of this experiment had been seen**; it
+was not fixed before the work, and the outcomes of every hypothesis changed because of it.
+
+The reasons given: the penalty rule of section 10 (a definition goes in the module of the first
+hypothesis that uses it; if not, every hypothesis that uses anything in a file counts the whole
+file) only has an effect under the narrow reading; in the experiment `wgsl-reassociation`,
+H3's cap of 120 is below the cap of 250 of H1, whose module H3 imports there, so the broad
+reading made H3 impossible from the start (here, likewise, H2's cap of 100 is below H1's cap of
+200, and H2's `Lower.lean` imports H1's `Defs.lean`); and the merged experiment
+`experiments/finite-graphs` counts its root module by its own lines only. Section 10 also says
+that "where the counting is ambiguous, the reading that gives the larger count is used", and
+the earlier record applied that clause to this question; the decision reads the convention as
+settled, narrowly, on this point. A reader who keeps the earlier reading has the outcomes of the
+superseded record (every hypothesis unknown), kept in "Stopping rule as applied" below.
+
+The penalty rule, checked by reading the modules at this revision: every definition is in the
+module of the first hypothesis that uses it (`one`, `zero`, `nanOr`, `maxNum`, `minNum` in
+`Defs.lean`, H1; `ev`, `nanOrOneConst`, `maxNumOneConst` in `Controls.lean`, H3, used by no other
+hypothesis; `program`, `header`, `rustFile`, `wgslFile`, `rustBuiltin` and the claims in
+`Main.lean`, H4 and H5; `Lower.lean` holds no definition, only the theorems of H2). So the
+whole-file reading applies to no file.
+
+Counts by `wc -l` at this revision (the same as the running log below, which counted each module
+by itself):
+
+| Hypothesis | Cap | Files counted under the narrow reading | Narrow | Broad (superseded) |
+|---|---|---|---|---|
+| H1 | 200 | `Defs.lean` 87, `Spec.lean` 21, root 4 | 112 | 237 |
+| H2 | 100 | `Lower.lean` 60, `Spec.lean` 21, root 4 | 85 | 237 |
+| H3 | 120 | `Controls.lean` 65, `Spec.lean` 21, root 4 | 90 | 237 |
+| H4 | 150 | `Main.lean` 71, `Spec.lean` 21, root 4 | 96 | 308 |
+| H5 | 150 | `Main.lean` 71 (the generator of H4), `Spec.lean` 21, root 4 | 96 | 308 |
+| Package | 600 | every `.lean` file except `Axioms.lean` | 308 | 308 |
+
+The broad reading counts, for each hypothesis, every module its modules import and the modules
+the root module imports (H1–H3: the root module and the four modules it imports; H4 and H5:
+those and `Main.lean`). Under the narrow reading every hypothesis is within its cap; under the
+broad reading every hypothesis is past its cap. The Rust check (84 of 150 lines) and the 4 GiB
+bound are as before.
+
+What the narrow reading leaves out, for comparison: `Lower.lean`, `Controls.lean` and
+`Main.lean` each import H1's `Defs.lean` for `maxNum` and `minNum`. Counting that module too (the
+reading the earlier record gave for information only) gives H2 172, H3 177, H4 and H5 183, each
+past its cap; the outcomes below rest on the narrow reading alone.
+
 ## Stopping rule as applied
+
+**Superseded on 2026-12-07** by "Counting reading decided after the results" above, for the
+reading of which modules a hypothesis counts. The text below records the broad reading used
+before, with its counts.
 
 The counting convention, as pre-registered (section 10, verbatim):
 
@@ -57,8 +113,10 @@ and `Controls.lean`. Counted so:
   against caps of 200, 100 and 120;
 - H4 and H5: those and `Main.lean`, 237 + 71 = 308 lines, against 150.
 
-**Every hypothesis, H1 included, is therefore recorded `unknown`**, as written and not weakened;
-what was shown for them is reported in "Shown at this revision, past the caps", not as claims. The
+**Every hypothesis, H1 included, is therefore recorded `unknown`** (under this broad reading,
+superseded on 2026-12-07), as written and not weakened;
+what was shown for them is reported in "Shown at this revision, past the caps" (now "Shown at
+this revision"), not as claims. The
 caps are not raised and the counts are not redone to come within a cap.
 
 Smaller readings, for information only and not used for any claim: counting each hypothesis by
@@ -94,20 +152,30 @@ ran under `ulimit -v` of 4 GiB and none failed (peak resident set sizes in `reco
 
 ## Outcome
 
+Under the narrow reading of the counting convention, decided after the results (2026-12-07,
+above). Under the broad reading used before, every hypothesis was recorded unknown.
+
 | Hypothesis | Outcome |
 |---|---|
-| H1 bits | **unknown** by the stopping rule (cap of 200 lines passed: 237, counting the modules imported, the root module's included) |
-| H2 lowerings | **unknown** by the stopping rule (cap of 100 lines passed: 237) |
-| H3 controls | **unknown** by the stopping rule (cap of 120 lines passed: 237) |
-| H4 Rust and WGSL | **unknown** by the stopping rule (cap of 150 lines passed: 308) |
-| H5 the built-in differs | **unknown** by the stopping rule (cap of 150 lines passed: 308) |
+| H1 bits | **proven**: `maxnum_bits`, `minnum_bits`, on every pair of bit patterns under `rne`; within its cap of 200 lines (112) |
+| H2 lowerings | **proven**, under the premise that the expression is checked (departure below): `maxNum_toRust`, `minNum_toRust`, `maxNum_toWgsl`, `minNum_toWgsl`, instances of `Ir.FExpr.toRust_evalF32` and `Ir.FExpr.toWgsl_evalF32`, no new lowering code; within its cap of 100 lines (85) |
+| H3 controls | **proven**, kernel-decided (`decide +kernel`): `c1`–`c5`; within its cap of 120 lines (90) |
+| H4 Rust and WGSL | **tested**: not refuted at this revision; 0 of 882 comparisons failed on the 441 pairs, and the printed WGSL validates with naga; within its cap of 150 lines (96) |
+| H5 the built-in differs | **observed** (manifest status `tested`): the check fails on the built-ins, 4 of 882 comparisons, all on two zeros of different sign, in one recorded build; within its cap of 150 lines (96) |
 
-No hypothesis holds under the pre-registration.
+The criteria are those of section 9 of the pre-registration: H1 would be refuted by the proof
+failing for the definitions as written, H2 by an existing lowering theorem that does not apply
+without new lowering code, H3 by a control that does not hold, H4 by one pair on which the
+compiled function disagrees with the rule of section 4 or WGSL that naga rejects; H5 is reported
+as in section 4 whichever way it comes out, and here the check failed. The statuses are those
+planned in section 8. H4 and H5 are about the 441 pairs, one build and one machine at this
+revision, not a guarantee beyond them.
 
-## Shown at this revision, past the caps (not counted as claims)
+## Shown at this revision
 
-At this revision the caps are passed (by the count above); these are checked on every run.
-They are reported because they exist, not as outcomes of the hypotheses.
+These are checked on every run. Under the narrow reading (2026-12-07) they are the outcomes
+above. (Before 2026-12-07 this section was titled "Shown at this revision, past the caps (not
+counted as claims)".)
 
 - **For H1**: `maxnum_bits` and `minnum_bits` are proven: under `rne`, on every pair of bit
   patterns, NaNs and both zeros included, the value of `maxNum a b` (`minNum a b`) is that of
@@ -127,9 +195,8 @@ They are reported because they exist, not as outcomes of the hypotheses.
   different sign, in one recorded build (rustc 1.97.1, x86_64-unknown-linux-gnu; settings in
   `records/rust-check.json`); not a property of `f32::max` in general (below).
 
-Any statement that relies on H1–H5 holds only as "assuming Hn (unknown under the
-pre-registration)". For example: assuming H1 and H2, the Rust and WGSL lowerings of a checked
-`maxNum a b` have the value of `maxNumSpec`.
+By H1 and H2, the Rust and WGSL lowerings of a checked `maxNum a b` have the value of
+`maxNumSpec`, in the semantics of the Rust and WGSL ASTs.
 
 Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext` and `Quot.sound` for
 `maxnum_bits`, `minnum_bits` and `c1`–`c5`; `propext` only for `maxNum_checked` and
@@ -146,8 +213,8 @@ operands have values and `none` when either has none.
 
 ## Controls (H3)
 
-At this revision the cap of H3 is passed (by the count above); these are not claims, and H3 is
-recorded unknown. Each evaluates the definitions under `rne` on the variables `x` and `y` bound to bit patterns
+Under the narrow reading (2026-12-07) these are the outcome of H3, proven; under the broad
+reading used before, H3 was past its cap and they were not claims. Each evaluates the definitions under `rne` on the variables `x` and `y` bound to bit patterns
 (`n = 0x7FC00000`).
 
 | Control | Statement (theorem) |
@@ -160,8 +227,9 @@ recorded unknown. Each evaluates the definitions under `rne` on the variables `x
 
 ## The Rust check (H4) and the built-ins (H5)
 
-This section reports what is observed at this revision, **past the caps of H4 and H5; these
-are not claims**, and H4 and H5 are recorded unknown.
+This section reports what is observed at this revision. Under the narrow reading (2026-12-07)
+these are the outcomes of H4 (tested) and H5 (observed); under the broad reading used before,
+H4 and H5 were past their caps and these were not claims.
 
 `lake exe generate rust` prints `max_num(x: f32, y: f32) -> f32` and `min_num` from the checked
 lowering (`if (x) < (1.) { … } else { if (0.) < (x) { … } else { y } }`), and `generate wgsl` the
@@ -195,8 +263,7 @@ Results:
   check (on two NaNs they returned the first operand's bits, a NaN; the signalling NaN
   `0x7F800001` was returned unchanged by both the printed functions and the built-ins).
 
-What could be concluded (section 4, H5), **assuming H5 (unknown under the pre-registration)**.
-The observed `f32::max` and `f32::min`, in this compiled binary with these settings, returned the
+What can be concluded (section 4, H5). The observed `f32::max` and `f32::min`, in this compiled binary with these settings, returned the
 second operand on two zeros of different sign, so calling them would not meet `maxNumSpec`
 there. **It does not show that every build does so**:
 another toolchain, target, optimization level or call site may differ, and whether the check
@@ -209,8 +276,8 @@ on H5.
 `records/rust-check.json` on each run, and fails if they differ; whichever way H5 comes out, the
 run of the built-ins alone does not fail `check.sh`.
 
-WGSL: the printed WGSL validates with naga (naga-cli 30.0.2), observed past the cap of H4. The
-WGSL lowering theorem (shown after H2's cap, not a claim) is about the semantics of the WGSL AST
+WGSL: the printed WGSL validates with naga (naga-cli 30.0.2), part of H4. The WGSL lowering
+theorem (H2) is about the semantics of the WGSL AST
 only. No WGSL is run here, and on a WGSL implementation a NaN or an
 infinite operand of `<` may be an indeterminate value under the Finite Math Assumption
 (§ 15.7.2), so Rust's answer on a NaN is **not claimed** for WGSL on a real implementation.
@@ -240,9 +307,14 @@ infinite operand of `<` may be an indeterminate value under the Finite Math Assu
   reading is ambiguous too, the larger count is used: with the root module's imports, every
   hypothesis passes its cap (237, 237, 237, 308, 308), and H1 is recorded unknown as well. The
   maintainers can settle the reading later, and the record can be revised then.
-- **H5 is a claim of the manifest** (`f32_max_zero_observed`), whose statuses are proven, tested,
-  assumed, unknown and refuted, with no "observed"; it is recorded unknown, and its evidence says
-  what is observed past the cap, in one compiled binary.
+- **The counting reading was decided after the results** (2026-12-07): the maintainer settled
+  the convention by the narrow reading (above), after the results had been seen, and H1–H3 are
+  now recorded proven, H4 tested and H5 observed. The counts under both readings are kept in
+  "Counting reading decided after the results".
+- **H5's status is written `tested` in the manifest** (`f32_max_zero_observed`), since the
+  manifest's statuses are proven, tested, assumed, unknown and refuted, and there is no
+  "observed"; its scope says that it is an observation of one compiled binary and what it does
+  not show. (Under the broad reading used before 2026-12-07 it was recorded unknown.)
 - **The claims of H1 are two** (`maxnum_bits`, `minnum_bits`) and C1–C5 are one claim
   (`maxnum_controls`); section 8 named them as a group.
 - **H2 has the premise that the expression is checked**, the premise of the existing lowering
@@ -269,7 +341,7 @@ infinite operand of `<` may be an indeterminate value under the Finite Math Assu
 - Any GPU or other WGSL implementation; what such an implementation returns on a NaN.
 - Other toolchains, targets, optimization levels or call sites of `f32::max` and `f32::min`.
 - Whether `-O` inlined the library function into the check program.
-- Inputs outside the 21 bit patterns, for the compiled Rust (the theorems shown for H1, past its cap, cover every pair in the model).
+- Inputs outside the 21 bit patterns, for the compiled Rust (H1 covers every pair in the model).
 - The placement of the unit (`docs/placement-policy.md`); proposed in section 7, not assessed
   here.
 - What Rust's documentation says `f32::max` and `f32::min` return on two operands that compare
