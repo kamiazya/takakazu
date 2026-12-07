@@ -3,10 +3,10 @@
 # Exit code 0 means every check passed. On the first failure, print which check failed
 # and exit with a nonzero code.
 #
-# Steps: evident-std and the shared evidentc library each on its own (the library under a bound
-# of 4 GiB of virtual memory); the proofs of this package (with mathlib and binary32-real, without
-# the bound: mathlib's build cannot create its threads under it); no native_decide; the axioms of
-# the theorems; generation (rust, rust-poly, wesl, vectors, manifest); rustc and naga on the
+# Steps: evident-std and the shared evidentc library each on its own; the proofs of this package
+# (Lean core, evident-std and evidentc, no mathlib); the library, the proofs and the axioms under
+# a bound of 4 GiB of virtual memory; no native_decide; the axioms of the theorems; generation
+# (rust, rust-poly, wesl, vectors, manifest); rustc and naga on the
 # emitted code (scripts/check-generated.sh); the Lean vectors against Python, with a negative
 # control; the compiled channel against the vectors and the proven bound; Rust's f32::exp on every
 # 4096th magnitude of the domain against 1 ULP, with the mutants M1 and M2 (control 1), the
@@ -16,7 +16,9 @@
 # observe and the committed records of run-rust-sweep.sh and run-gpu.sh, with a negative control.
 #
 # The full sweep of H5 (run-rust-sweep.sh), the lavapipe run of H6 (run-gpu.sh) and the timing
-# (run-timing.sh) are run by hand; this script verifies the claims against their records.
+# (run-timing.sh) are run by hand; this script verifies the claims against their records. The
+# theorems of the bound layer (H3, H4), which need mathlib, are checked by
+# experiments/assumed-ops-bound/check.sh.
 #
 # Usage: bash experiments/assumed-ops/check.sh
 set -euo pipefail
@@ -63,8 +65,8 @@ mem_kib=4194304
 step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (cd ../.. && ulimit -v "$mem_kib" && lake build)
 
-step "lake build (checks the proofs, with mathlib and binary32-real; no memory bound)"
-lake build
+step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
+(ulimit -v "$mem_kib" && lake build)
 
 step "no native_decide in the sources"
 # Every Lean file of the experiment, also a module directory or a Main.lean added later.
@@ -74,11 +76,11 @@ if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
 fi
 
 step "axioms of the theorems"
-axioms=$(lake env lean Axioms.lean)
+axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 24 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 16 <<<"$axioms"
 
 checker=../../scripts/check-generated.sh
 # What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).

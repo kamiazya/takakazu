@@ -20,17 +20,6 @@ import AssumedOps
 #print axioms AssumedOps.Channel.expNative_checked
 #print axioms AssumedOps.Channel.program_permits
 #print axioms AssumedOps.Channel.polyProgram_checked
--- H3: the contract instances.
-#print axioms AssumedOps.Bound.rustExp_sub_wgslExp
-#print axioms AssumedOps.Bound.poly_meets_wgslExp
-#print axioms AssumedOps.Bound.three_not_wgslExp
-#print axioms AssumedOps.Bound.three_not_rustExp
--- H4: the channel under each contract.
-#print axioms AssumedOps.Bound.channel_error
-#print axioms AssumedOps.Bound.channel_error_rust
-#print axioms AssumedOps.Bound.channel_error_wgsl
--- The polynomial's bound (binary32-real).
-#print axioms Binary32Real.exp_f32_error
 -- Control 4: the refusal.
 #print axioms AssumedOps.Claims.channelRust_assumed
 #print axioms AssumedOps.Claims.refuses_assumed_for_proven
