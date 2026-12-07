@@ -78,11 +78,9 @@ The status change was made after the results were seen: the first version of thi
 recorded H4 and H5 as tested under the other reading. Only the status and the wording changed;
 the code, the inputs and the observed counts did not.
 
-**The evidence that `Main.lean` was at 72 lines when first written.** The repository holds only
-the running log above, written during the work. The session record of the work, which is not
-part of the repository, shows `Main.lean` created in one write at 2026-12-06T18:20:20Z and
-`wc -l` reporting 72 lines in the same second, before any edit of it; the three later edits
-(18:21:05Z, 18:21:06Z, 18:22:16Z) each left it at 72 lines. No line was removed to fit the cap.
+**The evidence that `Main.lean` was at 72 lines when first written.** The only record in the
+repository is the running log above, written during the work; its timestamps were written by
+the author and are not otherwise checked.
 
 ## Outcome per hypothesis
 
