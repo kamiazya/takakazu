@@ -5,6 +5,15 @@
   {
    "type": "path",
    "scope": "",
+   "name": "\u00abassumed-ops-bound\u00bb",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "./../assumed-ops-bound",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "type": "path",
+   "scope": "",
    "name": "\u00abassumed-ops\u00bb",
    "manifestFile": "lake-manifest.json",
    "inherited": false,

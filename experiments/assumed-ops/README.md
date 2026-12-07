@@ -56,7 +56,9 @@ the specification excludes (lavapipe's results on the inputs run are within it; 
 - **Lowerings** (`AssumedOps/Target.lean`, `AssumedOps/Lower.lean`): Rust and WGSL ASTs with a
   call node whose semantics is again the contract; the core parts reuse the library's proven
   lowerings (`Evidentc.Ir.FExpr.toRust_evalF32` and its WGSL counterpart, `Ir.execLet_rel`).
-- **Bound layer** (`AssumedOps/Bound.lean`, mathlib through binary32-real): the two contracts
+- **Bound layer** (`AssumedOpsBound/Bound.lean` in
+  [`experiments/assumed-ops-bound`](../assumed-ops-bound/), mathlib through binary32-real; the
+  namespace stays `AssumedOps.Bound`): the two contracts
   `rustExp` and `wgslExp` as predicates over `BitVec 32` against `Real.exp`. **On the domain**
   `D` (finite `x`, `|x| ≤ 87`) each requires a finite `z` with `|z − e^x| ≤ c(x)·u·e^x`,
   `u = 2^-24`, `c = 2` for Rust and `c = 2·(3 + 2|x|)` for WGSL. **Outside `D` the contract permits
@@ -73,8 +75,12 @@ the specification excludes (lavapipe's results on the inputs run are within it; 
 
 ## Theorems
 
-All in `Axioms.lean` (24 `#print axioms` lines; `propext`, `Classical.choice` and `Quot.sound`
-only, accepted by `scripts/check-axioms.py`).
+All in `Axioms.lean` (16 `#print axioms` lines; `propext`, `Classical.choice` and `Quot.sound`
+only, accepted by `scripts/check-axioms.py`), except those of H3 and H4 and
+`Binary32Real.exp_f32_error`, which need mathlib: they are in the `Axioms.lean` of
+[`experiments/assumed-ops-bound`](../assumed-ops-bound/) (8 lines, the same check), whose
+`check.sh` builds them. The two together print the 24 lines that this file printed before the
+split.
 
 | Claim | Theorems |
 |---|---|
@@ -179,14 +185,28 @@ scripts write the committed records in `records/`, against which `check.sh` veri
   hand in `run-rust-sweep.sh` and is committed as `records/rust-exp.json`, and `check.sh` verifies
   the claims against that record and runs every 4096th magnitude itself. It took 9 seconds here,
   so a stratified subset was not needed.
-- **The package build runs without `ulimit -v`.** mathlib's build cannot create its threads under
-  4 GiB of virtual memory (as in other experiments that use mathlib, which also build without
-  it); the shared library is still built under the bound. CI fetches mathlib's build cache
-  (`ci.json`, `mathlib-cache`).
+- **The package build ran without `ulimit -v`** until the split below: mathlib's build cannot
+  create its threads under 4 GiB of virtual memory. Since the split this package has no mathlib,
+  and `check.sh` builds it and prints its axioms under the bound; the build of the bound layer
+  in `experiments/assumed-ops-bound` runs without it, and CI fetches mathlib's build cache for
+  that one.
 - **Two lemmas are copied, not imported**: `exactRat_grid` and `units_grid` in
-  `AssumedOps/Bound.lean` are copies of the lemmas of the same names in
-  `experiments/exp-f32/ExpF32/SinCosBound.lean`, so that this package does not depend on
-  `experiments/exp-f32` (it depends on `experiments/binary32-real` only, besides the library).
+  `AssumedOpsBound/Bound.lean` (formerly `AssumedOps/Bound.lean`) are copies of the lemmas of
+  the same names in `experiments/exp-f32/ExpF32/SinCosBound.lean`, so that the bound layer does
+  not depend on `experiments/exp-f32` (it depends on `experiments/binary32-real` and this
+  package only, besides the library).
+- **The bound layer is split into `experiments/assumed-ops-bound` (2026-12-07, after the
+  results).** The pre-registration put the bound layer in this package. The module
+  `AssumedOps.Bound` moved unchanged to `AssumedOpsBound.Bound` there, which requires this
+  package, binary32-real and mathlib, so that this package requires evidentc only. The
+  declarations keep the namespace `AssumedOps.Bound`, so the theorem names are the same. The
+  `#print axioms` lines of H3, H4 and `Binary32Real.exp_f32_error` moved with it (24 lines here
+  became 16 here and 8 there). The claims that these theorems prove (`contract_instances`,
+  `channel_bound_under_rust_contract`, `channel_bound_under_wgsl_contract`,
+  `exp_polynomial_error_bound`) stay in this experiment's manifest, unchanged, because the
+  derived claim `channel_error_bound_rust` and control 4 read them; their theorems are checked
+  by `experiments/assumed-ops-bound/check.sh`, not by this one. The generated Rust, WGSL,
+  vectors and manifest are unchanged.
 - **The GPU host has its own `Cargo.lock`**: the lock of `experiments/gpu-conformance`, pruned
   offline by cargo to the crates this host uses (wgpu 30.0.2, pollster 1.0.3); no new crate. It
   builds with `cargo --offline --locked`.
@@ -208,6 +228,7 @@ relation: within the stated bound; assurance: assumed. It is not imported, becau
 
 ```sh
 bash experiments/assumed-ops/check.sh          # proofs, generation, tests, verification of the records
+bash experiments/assumed-ops-bound/check.sh    # the bound layer (H3, H4; mathlib)
 bash experiments/assumed-ops/run-rust-sweep.sh # by hand: H5 in full, writes out/rust-exp-record.json
 bash experiments/assumed-ops/run-gpu.sh        # by hand, needs lavapipe: H6, out/gpu-exp-record.json
 bash experiments/assumed-ops/run-timing.sh     # by hand: H8, records/timing.json
