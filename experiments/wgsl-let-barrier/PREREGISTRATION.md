@@ -400,7 +400,8 @@ result of `O` differs from the tree's value in an admitted way (section 3.7), an
 On the CPU, for each input, the **contraction candidates** of `F` are computed by `decide.rs`: the
 values of `F` with each product fused into the `-` or `+` it feeds (that product and that `-` or
 `+` rounded once, as a fused multiply-add), for every combination of fused and not fused products.
-`D^A_S` is the set of inputs where the GPU result of `S` is in `A(F) \ {tree's value}` and is not
+`D^A_O` likewise excludes the inputs where the GPU result of `O` is a contraction candidate; those
+form `D^C_O`, counted and recorded apart. `D^A_S` is the set of inputs where the GPU result of `S` is in `A(F) \ {tree's value}` and is not
 among the contraction candidates; `D^C_S` the set where it differs from the tree's value and is a
 contraction candidate. Both are counted and recorded separately, with the number of inputs of
 `D^A_O` on which the GPU result of `S` equals that of `O`, so that every rule below is decided
@@ -450,8 +451,9 @@ record is regenerated as for the other records (`README.md:55`).
 **Stages, fixed in advance.** The run is made in two stages. First, "measure `O` on CI first":
 only `O` of F1–F4 is run, and its counts (section 5.3) and `|D^A_O|` are recorded. Then `S`, the
 application functions and C5 are run. If `|D^A_O| < N` for both F1 and F3 in the first stage,
-the GPU part stops there, at "inconclusive: no power" for F1 and F3; nothing further is run on
-the GPU, and the record says so.
+the GPU part stops there: each of F1–F4 is recorded "inconclusive: no power" if its
+`|D^A_O| < N`, and "inconclusive: not run" otherwise; C5 and the application functions are
+recorded "not run", and `let_barrier_controls` then states C2 and C4 only. The record says so.
 
 ## 6. Predictions (made now)
 
@@ -484,7 +486,8 @@ subnormals appeared with Mesa 26.2.4, while with 25.2.8 every value agreed
 - **Prediction (made now), `fast_two_sum_err`:** differences from the tree's value on inputs whose
   tree value is nonzero, where the GPU value is 0, none admitted (`A` is the tree's value
   alone), as on 25.2.8; **missed** if there are none (the rewrite through `-` is gone on this driver). Either way none may be
-  classified admitted (that would fail control C4).
+  classified admitted (by definition, since A is the tree's value alone; C4 checks the
+  classifier on its input).
 - **Prediction (made now), `dekker_two_prod_err`:** no difference from the tree's value outside
   NaN results, as on 25.2.8 (`experiments/gpu-conformance/README.md:224`). Missed if any.
 - `log_f32`, `sin_f32`, `cos_f32`, `rings_f32`: no prediction; no run of them on a GPU is recorded
@@ -520,8 +523,8 @@ Tested, in `check.sh` (CPU) and `run-let-barrier.sh` (both):
   rule must give "barrier" when fed `O :=` this reference and `S :=` the tree's values; "not a
   barrier" for `O := S :=` this reference; "inconclusive: mixed" for `O :=` this reference and
   `S :=` this reference on the first input of V only and the tree's values elsewhere;
-  "inconclusive: no power" for `O := S :=` the tree's values. Each of the four outcomes is thus
-  shown reachable.
+  "inconclusive: no power" for `O := S :=` the tree's values. Four of the five outcomes are thus
+  shown reachable; "other differences" is not.
 - **C4 (the classifier).** The enumerator of section 3.7 must give, for F3 at
   `r = 0x3f974626`, both `0x3e29079b` and `0x3e29079c` (wgsl-reassociation's C1,
   `records/control-search.json:1` (1a1d0e3)); and for `fast_two_sum_err` at
@@ -712,7 +715,7 @@ explicit premise, or recorded `unknown` with it. At a cap of a script, the hypot
   inputs and both values for each), compared by `check.sh` on every run.
 - `records/cpu-check.json`: the CPU checks of H3 and the results of C2 and C4.
 - `experiments/gpu-conformance/records/let-barrier.json`: per function, version and set, the
-  counts of section 5.3; the verdicts of section 5.4 with `|D^A_O|`, `|D^A_S|`, `|D^C_S|` and the
+  counts of section 5.3; the verdicts of section 5.4 with `|D^A_O|`, `|D^A_S|`, `|D^C_O|`, `|D^C_S|` and the
   number of inputs of `D^A_O` where `S` equals `O`; the stage reached (section 5.5); for F1, the
   first 16 inputs of `D^A_O` with the GPU results of `O` and `S` and the tree's value; the results of C2, C4 and
   C5; and the platform as `record.sh` writes it (date, host, `rustc`, the packages
