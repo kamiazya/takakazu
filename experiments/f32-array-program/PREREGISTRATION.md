@@ -45,19 +45,32 @@ declaration chains that differ only in their names (value numbering or copy prop
 
 ### 1.1 Decisions of the maintainer reflected here
 
-1. Shape of the IR: a separate `F32ArrayProgram` (params, body, decls, results), `F32Program`
-   unchanged; `F32Program` connected later through a `toArray`, as the `u32` IR does. This
-   experiment defines `F32Program.toArray` and proves its two facts; what is left for later is in
-   section 3.5.
-2. WGSL return type: `array<f32, N>` only, Rust `[f32; N]`; no `vecN`, no structure (section 3.3).
-3. The sharing pass looks at the trailing `decls` as well as the results, as the `u32` pass does
-   (section 3.4); both placements of the cube roots are tested (section 3.6, H4, control C3).
-4. Candidates in the current `f32` order: outermost first, unsorted, so that `decide` computes the
-   pass (section 3.4).
-5. The third "done when" item of #441 is restated relative to the cube roots alone (section 3.8).
-6. Incubation as an experiment; placement into `evidentc-core` is assessed after, not as a small
-   addition (section 8).
-7. One function of `experiments/complex-pairs` moved to the new form (section 3.7, H8).
+Seven questions were settled before writing. Each is stated with the answer chosen.
+
+1. Shape of the IR. Question: is a function with several results a change to `F32Program` (a list
+   of results in place of one), or a separate form beside it? Answer: a separate
+   `F32ArrayProgram` (params, body, decls, results), `F32Program` unchanged; `F32Program` is
+   connected later through a `toArray`, as the `u32` IR does. This experiment defines
+   `F32Program.toArray` and proves its two facts; what is left for later is in section 3.5.
+2. Return type. Question: which types carry the results: a Rust array or tuple, a WGSL array,
+   `vecN<f32>` or a structure? Answer: WGSL `array<f32, N>` only, Rust `[f32; N]`; no `vecN`, no
+   structure, no tuple (section 3.3).
+3. Scope of sharing. Question: does the sharing pass look at the results only, as the current
+   `f32` pass does, or also at the trailing declarations, as the `u32` pass does? Answer: the
+   trailing `decls` as well as the results (section 3.4); both placements of the cube roots are
+   tested (section 3.6, H4, control C3).
+4. Order of candidates. Question: are the candidates sorted largest first, as in the `u32` pass,
+   or kept in the current `f32` order? Answer: the current `f32` order, outermost first, unsorted,
+   so that `decide` computes the pass (section 3.4).
+5. The time target. Question: is the third "done when" item of #441 (within 3 times a `powf`
+   reference) kept as worded, or restated? Answer: restated relative to the cube roots alone,
+   with the original reported beside it (section 3.8).
+6. Placement. Question: is the form added to `evidentc-core` directly, or incubated first?
+   Answer: incubated as an experiment; placement into `evidentc-core` is assessed after, not as a
+   small addition (section 8).
+7. A second consumer. Question: is the form tried on a program other than the OKLab-shaped one,
+   and which? Answer: one function of `experiments/complex-pairs` is moved to the new form
+   (section 3.7, H8).
 
 ## 2. Searched before writing
 
@@ -158,7 +171,9 @@ not changed (their generalization is part of a later move).
 ### 3.4 Sharing
 
 - `F32ArrayProgram.share p e t`: applies when `e` does not mention `t`, no declaration is named `t`
-  or mentions `t`, no result mentions `t`, and some declaration or result contains `e`. It then
+  or mentions `t`, no result mentions `t`, some declaration or result contains `e`, and the
+  declarations from the first one that contains `e` onward do not declare a name that `e` reads
+  (as the `u32` `shareBlock`, `Evidentc/Ir/Rewrite.lean:656`; control C10). It then
   inserts `t = e` before the first declaration whose right-hand side contains `e` (after all
   declarations when only results contain it), and replaces `e` by `.var t` in that declaration, in
   every later declaration and in every result. Otherwise the program is unchanged.
@@ -187,7 +202,9 @@ statements (`F32Rewrite.lean:457`, `:478`, `:487`, `:494`) is not tested here.
 
 The OKLab conversion of #441 is not in the repository. The programs here are written from the
 published OKLab definition, linear sRGB `r`, `g`, `b` to `L`, `a`, `b`, with its two matrices as decimal literals of ten digits
-(`FExpr.lit m 10`; a negative entry is a subtraction or `.neg` of a literal):
+(`FExpr.lit m 10`; a negative entry is `.neg (.lit m 10)`, the negation of a literal, multiplied
+and added like the others, since neither Rust nor WGSL has a negative literal token,
+`Evidentc/Ir.lean:1281-1283`):
 
 - `l = 0.4122214708·r + 0.5363325363·g + 0.0514459929·b`,
   `m = 0.2119034982·r + 0.6806995451·g + 0.1073969566·b`,
@@ -246,7 +263,10 @@ functions (tested). No timing. Smith's division is not moved.
    Rust and `array<f32, N>` or `vecN<f32>` in WGSL, with lowering theorems like those of
    `ArrayProgram`." Read with decision 2: arrays only (H1, H2).
 2. "Its rewrite shares a subexpression used by several results, as the `u32` rewrite does." Read
-   with decisions 3 and 4 (H3, H4).
+   with decisions 3 and 4 (H3, H4). If H7 holds (rustc merges the identical square roots), the
+   timing done-condition would be met without the rewrite; therefore done item 2 is judged by
+   H4's counts only; timing never credits share unless the unrewritten function is more than 10%
+   slower.
 3. The third item, side by side:
 
    | The issue's wording | Restated by the maintainer (decision 5) |
@@ -256,10 +276,17 @@ functions (tested). No timing. Smith's division is not moved.
    Reason: the original depends on the speed of the cube roots, which is a separate issue: in
    #441 the three cube roots alone take 92 ns, already 2.9 times the 32 ns reference, so "within 3
    times" leaves about 4 ns for everything else and is met or missed by the cube roots, not by
-   the sharing. In this experiment the restated item is evaluated as: the median of the rewritten
-   R (and, separately, of the rewritten D) is at most 1.2 times the median of the roots alone,
-   both measured in the same run (section 7.3). The original item is also evaluated, against the
+   the sharing. In this experiment the restated item is computed as: the median of the rewritten
+   R (and, separately, of the rewritten D) against 1.2 times the median of the roots alone, both
+   measured in the same run (section 7.3). The original item is also computed, against the
    reference of the same run, and reported; it is not an acceptance condition.
+
+   With the stand-in, neither wording is judged here; #441's done-condition 3 is left open. Under
+   the assumed additive model (T(rewritten) = T(roots) + c, with c not depending on the root), the
+   ratio 1 + c/T(roots) falls as the root gets more expensive, so the restated bound met on the
+   stand-in is offered as evidence, not a test, that a costlier real cube root would meet it too.
+   Missing it on the stand-in decides nothing. The original wording divides a stand-in time by a
+   powf time; the two compute different functions, so it is reported for information only.
 
 ## 4. Hypotheses
 
@@ -282,7 +309,8 @@ functions (tested). No timing. Smith's division is not moved.
   `(p.share e t).evalWith ops args = p.evalWith ops args`; the same for `shareAll` and
   `rewrite` (`rewrite_evalWith`, and `rewrite_eval` under `rne`); `rewrite_checked` (a checked
   program stays checked); `length_rewrite` (the number of results is kept); and, composed with H2,
-  `rewrite_toRust?_eval` and `rewrite_toWgsl?_eval`. A value-less `e` keeps the list value-less.
+  `rewrite_toRust?_eval` and `rewrite_toWgsl?_eval`. Where `e` has no value, the first
+  declaration or result that contains it has none either.
 - **H4 (the OKLab-shaped program as one checked program; kernel-decided, text counts tested).**
   R, D, D0 and the roots alone are checked, and so are the three programs of S. The rewrite of R
   and the rewrite of D each have 12 `sqrt` nodes in their declarations and results (three roots),
@@ -298,13 +326,16 @@ functions (tested). No timing. Smith's division is not moved.
   implementation in binary32 (section 7.2). The printed WGSL passes `naga` validation. A tested
   claim at one revision, one machine.
 - **H6 (speed of the shared function; measured, the prediction of section 5).** The median time
-  per colour of the rewritten R and of the rewritten D, against S, the roots alone and the
-  reference, measured in one run by the protocol of section 7.3.
+  per colour of the rewritten R and of the rewritten D, against D0, S, the roots alone and the
+  reference, measured in one run by the protocol of section 7.3, and compared as ratios within
+  that run.
 - **H7 (one function without sharing; measured).** The median time of R and D *unrewritten*, as
   one function with three results, in the same run. This control separates rustc's own merging of
   identical operations inside one function from the rewrite: if the unrewritten function is
   within 10% of the rewritten one, the gain of H6 is attributed to the one-function form, not to
-  `share`, and H6 is reported that way.
+  `share`, and H6 is reported that way. If H7 holds, the timing done-condition would be met
+  without the rewrite: done item 2 is judged by H4's counts only; timing never credits share
+  unless the unrewritten function is more than 10% slower.
 - **H8 (a second consumer; kernel-decided, proven, tested).** `divNaiveArray` (section 3.7) is
   checked (kernel-decided); its rewrite binds `c·c + d·d` once, so that the rewritten program has
   6 products, 3 additions or subtractions and 2 divisions, against 8, 4 and 2 in the two
@@ -320,26 +351,22 @@ binary32 with round-to-nearest-even.
 
 ## 5. Predictions made now
 
-**H6, predicted now, with the numbers of #441.** The 281 ns of S is almost all cube roots: nine
-cube roots are three times the three of the roots alone, `3 × 92 = 276` ns, and the remaining
-≈ 5 ns is the matrix work. With the three roots computed once, the time per colour should fall to
-about `92 + 5 ≈ 97` ns, range 90–110 ns, against 281 ns now and 32 ns for the reference. The
-prediction is **missed** if the median of the rewritten R is above 120 ns (more than 1.3 times
-the roots alone) or below 85 ns (which would mean the roots themselves got cheaper, so something
-other than sharing changed). The same bounds apply to the rewritten D.
+**H6, predicted now, as ratios within one run.** With T(x) the median time per colour of variant
+x in the run of section 7.3. The reasoning, from #441: there the 281 ns of S is almost all cube
+roots (nine roots, `3 × 92 = 276` ns, and ≈ 5 ns of matrix work), so computing each root once
+leaves the roots alone plus the matrix work, which is what D0 computes. The cube root here is the
+stand-in of section 3.6, so no prediction is made in nanoseconds; predicted now:
 
-The restated "done when" (section 3.8) is predicted now to be **met**: about 1.2 times the cube
-roots alone is about 110 ns if the roots alone stay at 92 ns, and the prediction is ≈ 97 ns
-(≈ 1.05 times). The roots alone are measured in the same run, and the item is evaluated against
-that measurement, not against 92 ns. The original item is predicted now to be met only marginally
-or missed (97 / 32 ≈ 3.0).
+- (a) T(rewritten R)/T(D0) and T(rewritten D)/T(D0) are 0.95–1.05; **missed** if outside
+  0.90–1.10 (independent of the root's cost).
+- (b) T(S)/T(rewritten R) is 2.3–3.2; **missed** if below 2.0.
+- (c) T(rewritten R)/T(roots alone) is 1.0–1.5; **missed** if above 1.7 or below 0.95. This is
+  wider than #441's ≈ 1.05 because the stand-in root (four `sqrt` and one product) is light, so
+  the matrix's ≈ 30 flops are a larger share.
 
-The cube root here is the stand-in of section 3.6, not the cube root of #441, so the roots alone
-may not take 92 ns in this run. The prediction in nanoseconds is evaluated as written all the
-same. Beside it, the same reasoning gives ratios to the roots alone measured in the run, also
-predicted now: S about 3 times (2.7–3.3), the rewritten R and D 1.0–1.2 times. A miss in
-nanoseconds that the ratios explain (the stand-in's roots cost other than 92 ns) is reported as a
-miss of the nanosecond prediction, with the ratios beside it, not as a pass.
+The "done when" item 3 (section 3.8) is not predicted: with the stand-in, neither wording is
+judged here, and #441's done-condition 3 is left open. The restated bound is computed and offered
+as evidence only, and the original wording is reported for information only (section 3.8).
 
 **H7, predicted now.** Inside one function, LLVM merges identical `f32` operations and square
 roots (no fast-math is needed to merge two identical correctly rounded operations), so the
@@ -370,11 +397,16 @@ Kernel-decided, in `F32ArrayProgram/Controls.lean`:
 - **C5 (no results).** A program with `results = []` is not checked.
 - **C6 (capture).** `share e t` with `t` already a declaration name, or mentioned by a result,
   returns the program unchanged.
+- **C10 (re-declaration).** The program `x = a; y = x + 1; x = b; z = x + 1` (parameters `a`,
+  `b`; results reading `y` and `z`): sharing `x + 1` would make `z` equal `a + 1`; `share` with
+  `e = x + 1` returns it unchanged (section 3.4).
 
 Tested, in `check.sh`:
 
 - **C7.** The Rust bits check (H5) run with the printed function of C2's mutant in place of the
-  rewritten program must fail on at least one input.
+  rewritten program must fail on at least one input. C2's program takes `x`, `y`, `z`, so the
+  colours of section 7.1 do not apply: it runs on its own inputs, which include
+  `(1, 2^-24, 2^-24)`.
 - **C8.** The Python check (section 7.2) must reject a copy of the Lean vectors with one bit of one
   output changed.
 - **C9.** `check.sh` fails if the printed text of the rewritten R has other than 12 square roots
@@ -405,14 +437,19 @@ and compares by bits except NaN.
 naive division in binary32, rounding every operation of `+`, `−`, `·`, `/` and `sqrt` from binary64
 to binary32 with `struct` (binary64 is wide enough for these operations to round once in
 binary32), and compares them with the Lean vectors by bits except NaN. It is independent of the
-Lean model.
+Lean model. Because `struct.pack('f', …)` raises on overflow (for example H8's `c·c` at
+`0x7F7FFFFF`), each value is first range-checked explicitly: a finite binary64 value of
+magnitude at least `2^128 − 2^103` (the midpoint above the largest finite binary32, which ties
+to infinity) becomes `±∞` with its sign, and only smaller values go through `struct`.
 
 ### 7.3 The timing protocol (H6, H7)
 
 - **Build.** The printed Rust of every variant is compiled as one library crate (`rustc
   --crate-type rlib`), and the benchmark `bench_oklab.rs` (hand-written, no crates) links it with
-  `--extern`, so that no generated function is inlined into the caller (no `#[inline]`, no LTO), as
-  for functions in a separate crate. Both with the pinned `rustc` 1.97.1,
+  `--extern` (no `#[inline]`, no LTO). Since rustc 1.75, small functions of another crate may be
+  inlined across crates, so the separate crate alone does not reliably prevent inlining; each
+  variant is therefore called through `std::hint::black_box(f as fn(..) -> ..)`, so that the call
+  is indirect and the function is not inlined into the caller. Both with the pinned `rustc` 1.97.1,
   `-C opt-level=3 -C codegen-units=1`, edition 2021, the default target CPU (no
   `-C target-cpu`). The reference is in the benchmark source.
 - **Inputs.** The same 4096 colours for every variant, linear sRGB in `[0, 1)`, from a xorshift32
@@ -430,7 +467,10 @@ Lean model.
   controlled and is stated as such.
 - The run is by hand, not in CI, recorded once in `records/timing.json`, with the rule
   `!unrecorded` in `tested-claims.txt`, as `experiments/assumed-ops` does; `check.sh` has no time
-  threshold.
+  threshold. The timing claims are therefore `unknown` (one run by hand, recorded in
+  records/timing.json, not repeated by CI), not `tested`: `scripts/tested-claims.py:260-263`
+  fails a `tested` claim under `!unrecorded`, and `assumed-ops` records its times as `.unknown`
+  (`experiments/assumed-ops/AssumedOps/Claims.lean:97`).
 
 ## 8. Design and placement
 
@@ -441,7 +481,8 @@ Lean model.
   - H2: `F32ArrayProgram/Target.lean` (the two ASTs, their semantics and printers),
     `F32ArrayProgram/Lower.lean` (the lowerings and theorems);
   - H3: `F32ArrayProgram/Share.lean`;
-  - H4: `F32ArrayProgram/Oklab.lean` (section 3.6), `F32ArrayProgram/Controls.lean` (C1–C6);
+  - H4: `F32ArrayProgram/Oklab.lean` (section 3.6), `F32ArrayProgram/Controls.lean` (C1–C6,
+    C10);
   - H5, H6, H7: `Main.lean` (the generator: the Rust library crate, the WGSL, the Lean vectors and
     the manifest), which serves all three;
   - H8: `F32ArrayProgram/ComplexPair.lean`, and `Main.lean`;
@@ -476,10 +517,10 @@ Lean model.
 | 12 square roots in the printed text (H4) | tested | `check.sh`, printed text |
 | variants agree bit for bit on the target (H5) | tested | compiled Rust, Lean vectors, Python, one machine |
 | WGSL valid (H5) | tested | `naga` validation |
-| times of section 7.3 (H6, H7) | tested (observation) | one run, one machine, recorded; not a claim that counts toward an assessment |
+| times of section 7.3 (H6, H7) | unknown | one run by hand, recorded in records/timing.json, not repeated by CI; one machine; not a claim that counts toward an assessment |
 | complex division: checked, counts, values (H8) | proven | kernel-decided and Lean theorem |
 | complex division: bits on the target (H8) | tested | compiled Rust, Python |
-| controls C1–C6 | proven | kernel-decided |
+| controls C1–C6, C10 | proven | kernel-decided |
 | controls C7–C9 | tested | `check.sh` |
 | the AST semantics and printers match rustc and WGSL implementations; Rust `f32` is binary32 RNE | assumed | as elsewhere in the repository |
 | WGSL values on a real implementation; accuracy of the stand-in as a cube root | not claimed | |
@@ -500,14 +541,18 @@ Lean model.
   text count other than 12.
 - **H5**: one input on which two variants, or a variant and the Lean vectors, or the Lean vectors
   and Python, differ outside NaN payloads; WGSL that `naga` rejects.
-- **H6**: the prediction is missed as stated in section 5 (median above 120 ns or below 85 ns);
-  the restated "done when" fails if the median of the rewritten R or D exceeds 1.2 times the roots
-  alone of the same run. Either is recorded, not hidden, and no variant or input is changed to pass.
+- **H6**: the prediction is missed as stated in section 5, on any of its ratios within the run:
+  (a) T(rewritten R)/T(D0) or T(rewritten D)/T(D0) outside 0.90–1.10; (b) T(S)/T(rewritten R)
+  below 2.0; (c) T(rewritten R)/T(roots alone) above 1.7 or below 0.95. The "done when" item 3 is
+  not judged with the stand-in (section 3.8): the restated bound is reported as evidence, the
+  original wording for information only, and #441's done-condition 3 is left open. A miss is
+  recorded, not hidden, and no variant or input is changed to pass. The timing claims stay
+  `unknown` (section 9).
 - **H7**: the prediction is missed if the unrewritten function is more than 10% slower than the
   rewritten one; the attribution of H6 then follows the measurement.
 - **H8**: `divNaiveArray` not checked, counts other than stated, a value or a bit that differs
   from the two single-result programs.
-- **A control not detected** (C1–C3, C5–C9): the check it controls is too weak, and the
+- **A control not detected** (C1–C3, C5–C10): the check it controls is too weak, and the
   corresponding claim is not made until it is fixed.
 
 ## 11. Stopping rule
@@ -556,5 +601,6 @@ starts.
 - `records/rust-check.json`: the inputs, the observed bits of every variant, and the results of the
   negative controls C7–C9.
 - `records/timing.json`: the run of section 7.3, every variant's 31 times, the summary statistics
-  and the recorded machine and toolchain; the evaluation of the prediction of section 5 and of the
-  restated and original "done when" items, both reported.
+  and the recorded machine and toolchain; the ratios of section 5 and the evaluation of its
+  prediction; the restated "done when" item 3 as evidence and the original for information only,
+  neither judged (section 3.8). The claims of this record are `unknown` (section 9).
