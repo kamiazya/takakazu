@@ -54,7 +54,9 @@ subexpressions across outputs (#425); a GPU tolerance or a GPU composition test.
   `Ir.F32Program.toWgsl_evalF32` (`Evidentc/Ir/WgslLower.lean:959`), on the per-expression
   theorems (`RustLower.lean:668`, `WgslLower.lean:880`).
 - `docs/transcendentals.md`: Rust states no precision for `powf` or `sin` and its result may
-  differ "between two calls in one run" (`:20`, `:27`, `:28`); WGSL's `pow` is as accurate as
+  differ "between two calls in one run" (`:20`, `:27`, `:28`); as paraphrased in
+  `docs/transcendentals.md` (not checked here against the specification's text), WGSL's `pow` is
+  as accurate as
   `exp2(y * log2(x))`, with a domain that excludes `x < 0`, `x = 1` with infinite `y`, and
   infinite `x` with `y = 0` (`:27`); WGSL's `sin` is within `2^-11` absolute on `[-π, π]` and
   undefined outside (`:28`). Principle 2 admits a platform function only with a stated accuracy
@@ -85,7 +87,7 @@ subexpressions across outputs (#425); a GPU tolerance or a GPU composition test.
     for `evidentc-core` with that gap stated (`governance/units/assumed-ops/package.json:7`). Its
     build of mathlib ran without the 4 GiB bound (`experiments/assumed-ops/README.md:182`–`185`).
   - H6 of assumed-ops was refuted on one driver (`README.md:31`); its Rust bound was stated by
-    the experiment, not by Rust (`README.md:160`–`166`).
+    the experiment, not by Rust (`README.md:160`–`165`).
 - The assurance model: statuses `proven`, `tested`, `assumed`, `unknown`, `refuted`
   (`std/EvidentStd/Assurance.lean:87`–`92`); the meet of `unknown` with `proven`, `tested` or
   `assumed` is `unknown` (`:137`–`144`); a derived claim's status is the meet of its premises'
@@ -93,7 +95,7 @@ subexpressions across outputs (#425); a GPU tolerance or a GPU composition test.
   (`Evidentc/Claim.lean:131`–`134`), and a level is met by a status at least as strong
   (`:152`–`153`), so an `unknown` claim meets neither.
 - No experiment of the repository calls `powf`, `pow`, `.sin()` or `sin(` through the IR
-  (searched under `experiments/` in `.lean` files: the only matches of `builtin` are `f32::max`
+  (searched under `experiments/` in `.lean` files: the only uses of a target built-in are `f32::max`
   and `f32::min` in `experiments/posterize-f32/PosterizeF32/Mutant.lean:16` and
   `experiments/f32-maxnum/Main.lean:8`, and WGSL's `@builtin` attribute).
 
@@ -132,8 +134,9 @@ return different values (`Contract.lean:14`–`17`; `docs/transcendentals.md:20`
 
 - `top : Contract F` permits every result of every operation: `top.allowed _ _ _ = True`.
 - This experiment states no accuracy for `pow` or `sin` on either target. The contract of each
-  (operation, target) pair is `top`. For WGSL, the accuracy stated by the specification
-  (`docs/transcendentals.md:27`–`28`) is recorded in the table as information, not as a contract.
+  (operation, target) pair is `top`. For WGSL, the accuracy stated by the specification, as
+  paraphrased in `docs/transcendentals.md` (`:27`–`28`), is recorded in the table as information,
+  not as a contract.
   For Rust, an accuracy may be stated only with a measurement and a cited basis for that built-in;
   this experiment has neither, so none is stated.
 - **A claim rests on a `top` call** when a contract claim whose contract is `top` is among its
@@ -168,7 +171,8 @@ For each built-in in the table, a fixed list of inputs whose behaviour is record
 
 - `sin`: `+0`, `-0`, `+∞`, `-∞`, the quiet NaN `0x7FC00000`, the negative NaN `0xFFC00000`, the
   signalling NaN `0x7F800001`, the smallest subnormal `0x00000001` and its negative, the largest
-  finite `0x7F7FFFFF` (outside `[-π, π]`), `π` rounded to `f32` (`0x40490FDB`). 11 inputs.
+  finite `0x7F7FFFFF` (outside `[-π, π]`), `π` rounded to `f32` (`0x40490FDB`, which is greater than π and so
+  outside `[-π, π]`), and the largest binary32 below π (`0x40490FDA`, inside `[-π, π]`). 12 inputs.
 - `pow`: every pair of `x` in {`+0`, `-0`, `+∞`, `-∞`, `0x7FC00000`, `1.0`, `-1.0`, `-2.0`,
   `0.5`, `2.0`, `0x00000001`} and `y` in {`+0`, `-0`, `+∞`, `-∞`, `0x7FC00000`, `1.0`, `-1.0`,
   `0.5`, `-0.5`, `2.0`, `-2.0`, `3.0`, `-3.0`}: 143 pairs. They include the special cases of
@@ -181,8 +185,11 @@ that covers that input, cited by section, or "not stated by the source" together
 observed and where it was observed. For Rust the source is the documentation of Rust 1.97.1 and
 the observation is a compiled run on the CI platform with its C library. For WGSL the source is
 the specification cited in `docs/transcendentals.md:13`, read for this record; where it says the
-result may be an indeterminate value (§ 15.7.2) the entry says so. A built-in is *admitted* when
-its record has an entry for every input of its list and both targets.
+result may be an indeterminate value (§ 15.7.2, as paraphrased in `docs/transcendentals.md`) the
+entry is a statement of the first form that says so. A built-in is *admitted* when its record has
+an entry for every input of its list and both targets. A built-in's records are committed before
+or with the commit that adds it to the table; for WGSL the second form is "not stated by the
+specification", without an observation.
 
 ## 4. Hypotheses
 
@@ -198,8 +205,8 @@ Each hypothesis states its planned status: **proven** (a Lean theorem, named in 
   interface, every contract `B` and every argument list: the Rust AST's results under `B` are
   exactly the results the IR permits under `B`, and the same for the WGSL AST; under `B.Sub C`
   every result of either AST under `B` is permitted by the IR under `C`; the WGSL has no
-  const-expression arithmetic. The printed spellings of section 3.1 are kernel-decided (`#guard`)
-  on one call each, with the arguments in IR order. Prediction (made now): the proofs are those of
+  const-expression arithmetic. The printed spellings of section 3.1 are checked by `decide`
+  theorems, one per call, with the arguments in IR order. Prediction (made now): the proofs are those of
   `AssumedOps/Lower.lean:51`–`124` and `:146`–`219` with the check replaced, since they use it only
   through the three facts of section 2; no new reasoning about `FExpr` is needed.
 - **H3 (the contract `top`; proven).** `top` is the greatest contract: `C.Sub top` for every `C`
@@ -227,10 +234,10 @@ Each hypothesis states its planned status: **proven** (a Lean theorem, named in 
     built-in that the generator's `table` command lists has a record that passes; and the Rust values that `check.sh`
     observes on CI's platform equal the recorded Rust observations (bit equality, a NaN equal to
     any NaN, the sign of a zero compared).
-  - kernel-decided: the lists of section 3.5 have 11 and 143 entries, without repeats.
+  - kernel-decided: the lists of section 3.5 have 12 and 143 entries, without repeats.
   - WGSL observations on Mesa lavapipe, run by hand, are recorded as information only: under
-    § 15.7.2 an infinity or NaN may give an indeterminate value, so no observation is a claim
-    about WGSL.
+    § 15.7.2 (as paraphrased in `docs/transcendentals.md`) an infinity or NaN may give an
+    indeterminate value, so no observation is a claim about WGSL.
   - Prediction (made now): Rust on x86_64 Linux with glibc follows C99 Annex F on these inputs:
     `powf(x, ±0) = 1` for every `x`, NaN included; `powf(1, y) = 1` for every `y`, NaN included;
     `powf(-1, ±∞) = 1`; `powf(-2, 0.5)` is a NaN; `powf(±0, -3) = ±∞` and `powf(±0, -2) = +∞`;
@@ -241,7 +248,9 @@ Each hypothesis states its planned status: **proven** (a Lean theorem, named in 
   `unknown` and the paths of its special-value records (section 11); its contract claims are `unknown`; the derived claim
   that the compiled `stroke` returns a result the IR permits under the target's contract
   (`stroke_rust_result_permitted`, and the WGSL one) is `unknown`; the requirement check refuses
-  it at `proven` and at `tested`, the two levels it accepts; a consistency check `claimsHonest`
+  it at `proven` and at `tested`, the two levels it accepts (kernel-decided:
+  `Level.satisfiedBy l c.status = false` for both levels; the `unmetRequirements` refusal is a
+  `#guard` (evaluated, not kernel)); a consistency check `claimsHonest`
   holds of the claims (every contract claim of a `top` contract is `unknown`, and every claim with
   such a premise is derived, not written); and, as positive control, the check accepts
   `rust_lowering_relative=proven`.
@@ -251,9 +260,11 @@ Each hypothesis states its planned status: **proven** (a Lean theorem, named in 
 Each control must be detected; a control that is not detected fails the experiment.
 
 - **C1 (swapped arguments of `pow`).** A printer mutant that prints `y.powf(x)` and `pow(y, x)`:
-  the composition test of H4 must report at least one mismatch.
+  the mutant changes `stroke` only; `pow_native` and `sin_native` are printed by the unmutated
+  printer into the same binary, and the composition test must report at least one mismatch.
 - **C2 (a neighbouring argument).** A mutant whose `sin` call reads the next `f32` above `t`:
-  the composition test must report at least one mismatch.
+  the mutant changes `stroke` only; `pow_native` and `sin_native` are printed by the unmutated
+  printer into the same binary, and the composition test must report at least one mismatch.
 - **C3 (a literal argument).** A call of `powOp` with the arguments `["along", "2.0"]`: refused by
   `checkedB` (kernel-decided).
 - **C4 (a name not in the table).** A call of a record `tanOp` (name `tan`, arity 1, Rust `tan`,
@@ -280,8 +291,8 @@ Each control must be detected; a control that is not detected fails the experime
   fixed when `Stroke.lean` is written. The row count is logged.
 - **Composition (H4).** `vectors_cpu.rs` (no crates, `rustc` 1.97.1, `-O`, the repository's pinned
   toolchain, offline) reads the Lean vectors, prints per row the inputs, `pow_native(along, e)`,
-  `sin_native(t)` and `stroke(...)`; `check_vectors.py` (Python, products and sums of two `f32`
-  values exact in binary64 and rounded once) checks Lean's `e` and `t`, recomputes the arithmetic
+  `sin_native(t)` and `stroke(...)`; `check_vectors.py` (Python, each `+`, `−`, `×`, `÷` of two `f32`
+  values computed in binary64 then one rounding (innocuous for + − × ÷)) checks Lean's `e` and `t`, recomputes the arithmetic
   after the calls from the printed `pow_native` and `sin_native` values, and compares with
   `stroke`'s bits, a NaN equal to any NaN. The expected values come from Python and from the
   platform's calls, not from the Lean model of the arithmetic after the calls. The binary's
@@ -304,7 +315,7 @@ this experiment builds on it. The design below assumes that its core modules (`C
 `Target`, `Lower`; not the bound layer) are in `evidentc` when the work starts, and imports them
 from there. Its package then requires `evidentc` only.
 
-If the work starts before that placement:
+The work does not start before that placement unless the maintainer allows it. If allowed:
 
 - the package requires `experiments/assumed-ops` by Lake path, as an experiment; the closure then
   contains mathlib and `experiments/binary32-real` (`experiments/assumed-ops/lakefile.toml:10`–`24`),
@@ -312,11 +323,11 @@ If the work starts before that placement:
   assumed-ops is placed and the import is switched to the core;
 - the switch changes the import lines and namespaces only; it is recorded as a departure, with the
   line counts before and after;
-- unaffected: the statements of H1 to H6, their planned statuses, the controls, the tests and the
-  records, since every definition reused is the same;
-- the bound of 4 GiB applies to every Lean process that elaborates a module of this experiment;
-  building mathlib as a dependency follows the departure assumed-ops recorded for it
-  (`experiments/assumed-ops/README.md:182`–`185`), and is stated again in `README.md`.
+- the statements of H1 to H6, their planned statuses, the controls, the tests and the records:
+  if the placed definitions differ beyond names, H1–H3 are restated as a departure;
+- every Lean process, the package's `lake build` included, runs under 4 GiB; only modules of
+  assumed-ops that need no mathlib are imported; a build that needs more is at the cap of
+  section 9.
 
 ### 7.2 Package and modules
 
@@ -329,7 +340,7 @@ for:
 | `AssumedBuiltins.lean` | the root: imports only | every hypothesis, by its own lines |
 | `AssumedBuiltins/Check.lean` | the table (3.1), the shape and `checkedB` (3.2), H1 for the check | H1 |
 | `AssumedBuiltins/Print.lean` | the n-ary Rust and WGSL printers, H1 for the printers | H1 |
-| `AssumedBuiltins/Lower.lean` | H2's theorems, the spelling `#guard`s | H2 |
+| `AssumedBuiltins/Lower.lean` | H2's theorems, the spelling `decide` theorems | H2 |
 | `AssumedBuiltins/Top.lean` | `top` (3.3) and H3 | H3 |
 | `AssumedBuiltins/Stroke.lean` | `stroke` (3.4), its check and permitted results | H4 |
 | `AssumedBuiltins/Special.lean` | the lists of section 3.5 and their kernel-decided sizes | H5 |
@@ -364,9 +375,13 @@ generator and the checks stay in the experiment. The assessment follows
   CI placement report, and the pull request adds exactly one unit file
   `governance/units/assumed-builtins/core.json` (`:220`).
 - `common.boundaries` (`:54`): `docs/transcendentals.md` still reads that a platform function needs
-  a stated accuracy (`:36`) and that `pow` is not a primitive (`:87`–`90`). Bringing the document in
-  line with the maintainer's decisions of section 3.3 is a separate change, not made by this
-  experiment; until it is made, the placement pull request lists the disagreement as a gap.
+  a stated accuracy, that `pow` is not a primitive and that `sin` is decided (b), a proven IR
+  program on `[-π, π]` (`:36`, `:87`–`90` and `:92`–`98`). Bringing the document in line with the
+  maintainer's decisions of section 3.3 is a separate change, not made by this experiment; until
+  it is made, the placement pull request lists the disagreement as a gap. The placement pull
+  request is not opened until a change to `docs/transcendentals.md` that resolves the tension has
+  been approved by the maintainer; the README records the tension as assumed-ops did
+  (`experiments/assumed-ops/README.md:160`–`165`).
 
 ## 8. What would refute
 
@@ -418,14 +433,14 @@ only the lines of the modules written for it, which are, fixed now:
   by H6.
 - A definition goes in the module of the first hypothesis, in the order H1 to H6, that uses it.
   If that rule is broken, the whole file that holds the definition counts toward every hypothesis
-  that uses anything in that file.
+  that uses anything in that file. This overrides the bullet on imports.
 - Lines are counted and logged in `README.md` when each module is first written, before the next
   module is started, not after the build.
 
 There is no clause that takes "the larger reading where the counting is ambiguous": the reading
 is fixed above. If a case arises that this convention does not cover, it is recorded in
-`README.md` as a departure with both counts, and the hypothesis is recorded `unknown` if either
-count passes its cap.
+`README.md` as a departure with the count under each reading the case allows, and the hypothesis is
+recorded `unknown` if any such count passes its cap.
 
 **Caps.** Guide about 1,100 Lean lines in all (`Check` 120, `Print` 120, `Lower` 200, `Controls`
 50, `Top` 60, `Stroke` 150, `Special` 80, `Claims` 200, `Main` 150, root 10). Caps, each including
@@ -445,7 +460,9 @@ pre-registrations (`experiments/f32-maxnum/PREREGISTRATION.md:212`–`216`). Che
 Python: at most 250 lines for each of `vectors_cpu.rs`, `special_cpu.rs`, `check_vectors.py`,
 `check_special.py` and `gpu/src/main.rs`, and at most 900 lines for all of them together; a
 check counts toward the hypothesis whose tested part it serves (H4: `vectors_cpu.rs`,
-`check_vectors.py`; H5: the others). Any Lean process that needs more than 4 GiB is a cap too.
+`check_vectors.py`; H5: the others). Any Lean process that needs more than 4 GiB is a cap too,
+the package's `lake build` and the build of its dependencies included, with no exception for a
+dependency.
 
 **At a cap.** Work on that hypothesis stops at once; its statement stays as written and is
 recorded `unknown`; what is proven or tested of it is reported. At a cap of a Rust or Python
@@ -459,7 +476,7 @@ remaining hypotheses are recorded "not done". No cap is raised after the work st
 | Claim | Planned status | Basis |
 |---|---|---|
 | `conservative_extension` (H1) | proven | Lean theorems |
-| `rust_lowering_relative`, `wgsl_lowering_relative` (H2) | proven | Lean theorems, for every contract |
+| `rust_lowering_relative`, `wgsl_lowering_relative` (H2) | proven | Lean theorems, for every contract; the spellings by `decide` theorems, one per call |
 | `check_refusals` (C3–C5) | proven | kernel-decided |
 | `top_contract` (H3) | proven | Lean theorems |
 | `stroke_checked`, `stroke_permits` (H4) | proven | kernel-decided; Lean theorem, for every contract |
@@ -472,7 +489,7 @@ remaining hypotheses are recorded "not done". No cap is raised after the work st
 | `special_lists` (H5) | proven | kernel-decided |
 | `rust_pow_special_observed`, `rust_sin_special_observed` (H5) | tested | one binary, the C library of CI, one machine |
 | `lavapipe_special_observed` (H5) | unknown | information only, run by hand |
-| `claims_refusal` (H6) | proven | kernel-decided on the claims |
+| `claims_refusal` (H6) | proven | kernel-decided on the claims (`Level.satisfiedBy l c.status = false` for both levels); the `unmetRequirements` refusal is a `#guard` (evaluated, not kernel) |
 | `rust_f32_is_ieee_binary32`, `target_semantics_faithful` | assumed | as in the library and assumed-ops |
 | an accuracy of `pow`, `sin` or `stroke` on either target | not claimed | no contract stronger than `top` |
 | a GPU tolerance or composition | not claimed | section 6 |
@@ -481,8 +498,9 @@ remaining hypotheses are recorded "not done". No cap is raised after the work st
 
 Whether the composition test's claim rests on a `top` call is read here as "no" (section 3.3):
 it states that two computations through the same platform call agree, not what the call
-returns. This reading is reported in `README.md` for the maintainer to confirm; if it is not
-confirmed, the claim is recorded `unknown`.
+returns. It is `tested`: its scope states that on the grid, in one binary, the calls returned in
+`pow_native`/`sin_native` the values used inside `stroke`, which Rust does not promise
+(each call is independent, section 3.2); it is premise of no claim about a call's value.
 
 ## 11. Records
 
@@ -493,7 +511,10 @@ confirmed, the claim is recorded `unknown`.
   documentation's statement with its section, or "not stated" and the observed bits), with the
   Rust version, the target, the C library's version and the imported symbols.
 - `records/special-wgsl.json`: the entry of the WGSL record for each input (the specification's
-  statement with its section, or "indeterminate value permitted", § 15.7.2).
+  statement with its section, "indeterminate value permitted" under § 15.7.2, as paraphrased in
+  `docs/transcendentals.md`, among them, or "not
+  stated by the specification", without an observation), committed before or with the commit
+  that adds the built-in to the table.
 - `records/gpu-special.json`: the lavapipe observations (driver and wgpu versions, date),
   information only.
 - `check.sh` writes its own measurements to `out/`, which is not tracked, and does not change a
