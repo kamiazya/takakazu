@@ -46,7 +46,7 @@ from check_vectors import (  # noqa: E402
 )
 from check_log_vectors import div, lt  # noqa: E402
 
-# The constant C of the tested bound (Main.lean, atan2C; not proven, README.md).
+# The constant C of the bound (Main.lean, atan2C; proven by ExpF32.Atan2Bound.atan2_f32_error in experiments/exp-f32, README.md).
 C = Fraction(41, 10)
 TINY = Fraction(1, 2 ** 149)
 

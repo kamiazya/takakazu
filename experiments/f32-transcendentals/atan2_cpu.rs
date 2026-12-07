@@ -30,7 +30,7 @@ use atan2_f32::atan2_f32;
 mod f32_results;
 use f32_results::{same, Agreement};
 
-/// The constant C of the tested bound (not proven; README.md).
+/// The constant C of the bound (proven: `ExpF32.Atan2Bound.atan2_f32_error` in experiments/exp-f32; README.md).
 const BOUND_C: f64 = 4.1;
 
 /// The high parts of pi/4, pi/2, 3pi/4 and pi (section 4).
