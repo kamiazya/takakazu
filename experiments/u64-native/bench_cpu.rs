@@ -1,7 +1,8 @@
-// Times the generated Rust functions of the two kernels against the same functions written by
-// hand with u64, as pre-registered in README.md. The generated files are modules of this crate
-// (#[path]), so the generated and the hand-written functions are compiled under the same
-// inlining conditions. Run by bench.sh, by hand.
+// Times the generated Rust functions of the three kernels against the same functions written
+// by hand with u64, as pre-registered in README.md (phase 1) and PREREGISTRATION.md (phase 2).
+// The generated files are modules of this crate (#[path]), so the generated and the
+// hand-written functions are compiled under the same inlining conditions. Run by bench.sh, by
+// hand.
 //
 // For each kernel and each implementation, one run calls the function on 2^22 inputs, cycling
 // through 4096 states of a SplitMix64 sequence, each input read through black_box and each
@@ -40,6 +41,9 @@ fn seed(s: u64) -> [u64; 2] {
     let y = x.wrapping_add(GAMMA);
     [mix64(x), mix64(y)]
 }
+
+/// The xorshift64 step, written by hand in the form of PREREGISTRATION.md, section 6.
+fn xorshift64_step(mut x: u64) -> u64 { x ^= x << 13; x ^= x >> 7; x ^= x << 17; x }
 
 fn run<R, F: Fn(u64) -> R>(f: &F, inputs: &[u64]) -> f64 {
     let t = Instant::now();
@@ -92,10 +96,13 @@ fn main() {
         let (h, l) = ((x >> 32) as u32, x as u32);
         let p = pairs::splitmix64_mix(h, l);
         let q = pairs::splitmix64_seed(h, l);
+        let r = pairs::xorshift64_step(h, l);
         let ok = native::splitmix64_mix(x) == [mix64(x)]
             && native::splitmix64_seed(x) == seed(x)
             && ((p[0] as u64) << 32 | p[1] as u64) == mix64(x)
-            && [(q[0] as u64) << 32 | q[1] as u64, (q[2] as u64) << 32 | q[3] as u64] == seed(x);
+            && [(q[0] as u64) << 32 | q[1] as u64, (q[2] as u64) << 32 | q[3] as u64] == seed(x)
+            && native::xorshift64_step(x) == [xorshift64_step(x)]
+            && ((r[0] as u64) << 32 | r[1] as u64) == xorshift64_step(x);
         if !ok {
             println!("the generated and the hand-written functions differ on {x:#x}");
             exit(1);
@@ -129,6 +136,16 @@ fn main() {
             [(w[0] as u64) << 32 | w[1] as u64, (w[2] as u64) << 32 | w[3] as u64]
         },
         seed,
+        &inputs,
+    );
+    kernel(
+        "xorshift",
+        |x: u64| native::xorshift64_step(x)[0],
+        |x: u64| {
+            let w = pairs::xorshift64_step((x >> 32) as u32, x as u32);
+            (w[0] as u64) << 32 | w[1] as u64
+        },
+        xorshift64_step,
         &inputs,
     );
 }
