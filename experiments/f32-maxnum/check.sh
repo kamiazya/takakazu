@@ -11,8 +11,7 @@
 # the Rust check of H4 (check_maxnum.rs against the printed max_num and min_num, which must pass);
 # the same check against f32::max and f32::min (H5, the negative control), whose outcome, pass or
 # fail, must equal the committed records/rust-check.json; and the rules of tested-claims.txt on
-# the manifest (there are no tested claims at this revision; the rules still run on the claims
-# recorded unknown).
+# the manifest (the tested claims state what the checks observed).
 #
 # Usage: bash experiments/f32-maxnum/check.sh
 set -euo pipefail
@@ -165,7 +164,7 @@ for k in ("generated", "builtin", "rows"):
 print("both outcomes equal records/rust-check.json")
 EOF
 
-step "rules of tested-claims.txt on the manifest (no tested claims at this revision; the rules still run on the claims recorded unknown)"
+step "tested claims: the manifest states what the checks observed"
 python3 -I "$tc" grab "$rec" generated.pairs out/check-generated.log '^generated: ([0-9]+) pairs'
 python3 -I "$tc" grab "$rec" generated.comparisons out/check-generated.log '^generated: [0-9]+ pairs, ([0-9]+) comparisons'
 python3 -I "$tc" grab "$rec" generated.failed out/check-generated.log ' comparisons, ([0-9]+) failed$'
