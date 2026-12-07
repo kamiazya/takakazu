@@ -240,3 +240,14 @@ RUSTUP_TOOLCHAIN=1.97.1 bash experiments/separable-conv/check.sh
 
 It needs lake, python3, rustc 1.97.1 and naga-cli. Generated files go to `out/`, which is not
 tracked: `lake exe generate (rust | wesl | vectors | finder | manifest | cost | check SPEC)`.
+
+## Correction of the pre-registration's attribution (2026-12-07)
+
+Section 1.1 of `PREREGISTRATION.md` is headed "Decisions of the maintainer reflected here", and
+its item 2 says that "at review the maintainer settled the reading: `Int`". Both overstate who
+made these decisions. The three answers of section 1.1, including the reading `Int` of item 2,
+were settled by the author of the pre-registration under the maintainer's standing delegation of
+design choices, and were reported when made. The maintainer did not record them, and the
+repository holds no record of the maintainer choosing `Int`. The pre-registration itself is not
+edited after its acceptance. This note corrects its attribution only; none of the answers, the
+hypotheses or the results changes.
