@@ -1,0 +1,38 @@
+# WgslReassociation: a relational semantics of the WGSL f32 AST that admits reassociation and
+# commutation of + and *, an exposure check, and its application to the f32 WGSL functions of
+# the experiments below. Lean core, evident-std and evidentc only (no mathlib).
+name = "wgsl-reassociation"
+defaultTargets = ["WgslReassociation", "search", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# The experiments whose f32 WGSL functions the application examines (no mathlib).
+[[require]]
+name = "two-sum"
+path = "../two-sum"
+
+[[require]]
+name = "posterize-f32"
+path = "../posterize-f32"
+
+[[require]]
+name = "f32-transcendentals"
+path = "../f32-transcendentals"
+
+[[require]]
+name = "dimensioned-quantities"
+path = "../dimensioned-quantities"
+
+[[lean_lib]]
+name = "WgslReassociation"
+
+[[lean_exe]]
+name = "search"
+root = "Search"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
