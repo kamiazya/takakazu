@@ -137,8 +137,9 @@ Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext` and `Q
 the two library theorems they instantiate; no `Lean.ofReduceBool`.
 
 How the theorems of H1 are proven. A value `x` that is not a NaN has `signedUnits x < signedUnits 1.0` or
-`0 < signedUnits x` (`lt_one_or_zero_lt`, with the values of the two literals decided by the
-kernel), so `nanOr` gives `r` on it and `b` on a NaN (`nanOr_val`, by
+`0 < signedUnits x` (`lt_one_or_zero_lt`, since the move to the core
+`Binary32.lt_one_or_zero_lt`, with the values of the two literals decided by the kernel), so
+`nanOr` gives `r` on it and `b` on a NaN (`nanOr_val`, since the move `FExpr.nanOr_val`, by
 `Binary32.lt_of_isNaN_left` and `Binary32.lt_of_isNaN_right`); when `b` is a NaN and `a` is not,
 the inner choice gives `a`. The theorem is one equation: the value of `maxNum a b` is
 `do let x ← a; let y ← b; pure (maxNumSpec x y)`, which is `some (maxNumSpec x y)` when both
