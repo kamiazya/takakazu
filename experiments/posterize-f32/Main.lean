@@ -1,6 +1,7 @@
 import PosterizeF32.Kernel
 import PosterizeF32.Mutant
 import PosterizeF32.Floor
+import PosterizeF32.SelectLe
 import Evidentc
 
 /-!
@@ -28,9 +29,12 @@ lowered from a mutated program (NAME `floor_trunc`: `trunc` in place of `floor`;
 the number of vector inputs on which the mutated function's AST differs from the program, in all
 and among the inputs that are not negative.
 
+`select-le-rust` and `select-le-wesl` print the functions `step_of` and `select_le` of
+`PosterizeF32.SelectLe` (`step(0.5, x)` and `selectLe x y 1.0 0.0`).
+
 Usage: `lake exe generate (rust | wesl | vectors | manifest | cost | check SPEC | mutant LANG NAME |
 mutant-eval LANG NAME | floor-rust | floor-wesl | floor-vectors | floor-mutant LANG NAME |
-floor-mutant-eval LANG NAME)`.
+floor-mutant-eval LANG NAME | select-le-rust | select-le-wesl)`.
 -/
 
 open PosterizeF32 Evidentc
@@ -131,6 +135,17 @@ example := @fractWgsl_evalF32
 example := @floorWgsl_noConstArith
 example := @fractWgsl_noConstArith
 example := @Ir.FExpr.fract_evalWith
+example := @stepProgram_checked
+example := @selectLeProgram_checked
+example := @stepProgram_eval
+example := @selectLeProgram_eval
+example := @select_le_examples
+example := @stepRust_evalF32
+example := @selectLeRust_evalF32
+example := @stepWgsl_evalF32
+example := @selectLeWgsl_evalF32
+example := @stepWgsl_noConstArith
+example := @selectLeWgsl_noConstArith
 
 def claims : List Claim := [
   ⟨"ir_value", .proven, "PosterizeF32.program_checked, PosterizeF32.program_eval, PosterizeF32.value_examples (decide +kernel)",
@@ -186,7 +201,13 @@ def claims : List Claim := [
   ⟨"floor_negative_controls_rust", .tested, "check.sh: two mutated programs (PosterizeF32.floorTruncProgram, PosterizeF32.fractTruncProgram, lake exe generate floor-mutant), lowered by the same checked lowerings; for Rust each printed file is compiled by scripts/check-generated.sh rust and run by floor_cpu.rs against `generate floor-vectors`, with rustc 1.97.1 on x86_64 Linux",
     s!"the checks reject each mutated program. Rust, compiled and run: trunc in place of floor (floor_trunc) mismatches on 8036 of the {floorInputs.length} vector inputs, 8036 of them negative, and x - trunc(x), Rust's f32::fract, in place of fract (fract_trunc) on 8036, 8036 of them negative. Neither mutant differs on an input that is not negative, so the controls need negative inputs"⟩,
   ⟨"floor_negative_controls_wesl", .tested, "check.sh: two mutated programs (PosterizeF32.floorTruncProgram, PosterizeF32.fractTruncProgram, lake exe generate floor-mutant), lowered by the same checked lowerings; for WGSL each is validated by naga and its AST evaluated in the evidentc library's semantics of the WGSL AST against the program on the vector inputs (`generate floor-mutant-eval`)",
-    s!"the checks reject each mutated program. WGSL, which nothing here runs: the mutants validate with naga, and in the Lean semantics of the WGSL AST floor_trunc differs from the programs on 8036 of the vector inputs, 0 of them not negative, and fract_trunc on 8036, 0 of them not negative"⟩
+    s!"the checks reject each mutated program. WGSL, which nothing here runs: the mutants validate with naga, and in the Lean semantics of the WGSL AST floor_trunc differs from the programs on 8036 of the vector inputs, 0 of them not negative, and fract_trunc on 8036, 0 of them not negative"⟩,
+  ⟨"select_le_ir_value", .proven, "PosterizeF32.stepProgram_checked, PosterizeF32.selectLeProgram_checked, PosterizeF32.stepProgram_eval, PosterizeF32.selectLeProgram_eval, PosterizeF32.select_le_examples (decide +kernel), PosterizeF32.stepRust_evalF32, PosterizeF32.selectLeRust_evalF32, PosterizeF32.stepWgsl_evalF32, PosterizeF32.selectLeWgsl_evalF32, PosterizeF32.stepWgsl_noConstArith, PosterizeF32.selectLeWgsl_noConstArith; the last sentence, on what is printed, rests not on a theorem but on the #guard tests of PosterizeF32/SelectLe.lean and the grep of check.sh",
+    "the f32 programs PosterizeF32.stepProgram (step(0.5, x), Evidentc.Ir.FExpr.step) and PosterizeF32.selectLeProgram (selectLe x y 1.0 0.0, Evidentc.Ir.FExpr.selectLe), both definitions on selectLt in the evidentc library, are checked; in Evidentc.Binary32.rne their values are 1.0 if 0.5 <= x, respectively x <= y, and +0 otherwise, on every bit pattern, with <= IEEE 754 compareQuietLessEqual (Evidentc.Binary32.le); step(0.5, x) is +0 on a NaN and 1.0 on 0.5 and +∞, and selectLe x y 1.0 0.0 is 1.0 on (+0, -0) and (-0, +0) and +0 when x or y is a NaN. Lowered by the checked Rust and WGSL lowerings of the evidentc library, for every binary32 interface ops, the Rust and WGSL ASTs of step_of and select_le return the programs' values on every argument, in the f32 semantics of the evidentc library's Rust and WGSL ASTs; no comparison or choice of the WGSL ASTs is a const-expression. Neither Rust's <= nor WGSL's built-in step is printed"⟩,
+  ⟨"select_le_wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate select-le-wesl`",
+    "the emitted WESL with step_of and select_le validates with naga. Nothing here runs the WGSL"⟩,
+  ⟨"select_le_cpu_matches_oracle", .tested, "check.sh: `generate select-le-rust` built by scripts/check-generated.sh rust (rustc --edition=2021 --crate-type lib -Dwarnings) and run by select_le_cpu.rs, rustc -O with rustc 1.97.1 on x86_64 Linux; the oracle is Rust's own <= on f32 (if edge <= x { 1.0 } else { 0.0 }, if x <= y { 1.0 } else { 0.0 }), independent of the Lean model; that Rust's <= on f32 is IEEE 754 compareQuietLessEqual is assumed from the Rust documentation, not proven (rust_f32_is_ieee_binary32 covers <, not <=)",
+    "the compiled Rust step_of agrees by bits with the oracle on the 19 inputs of select_le_cpu.rs (both zeros, subnormals, 0.5 and its neighbours, ±1, -0.5, the largest finite values, ±∞, a quiet NaN, a NaN with a payload, a negative NaN and a signalling NaN): 0 mismatched, 5 results 1.0, and select_le on all 361 ordered pairs of them: 0 mismatched, 121 results 1.0; on these inputs the oracle differs from the choice written with < (!(x < 0.5), x < y) on 4 inputs and 17 pairs. A test of finitely many inputs on this platform, not a Lean theorem"⟩
 ]
 
 /-- The static cost of the emitted function (`Evidentc.Cost`), as the manifest member `cost` at
@@ -209,6 +230,9 @@ def places : String → Option (Report.Target × Report.Layer)
   | "rust_floor_is_binary32_floor" | "floor_cpu_matches_reference" | "floor_cpu_exhaustive"
   | "fract_rounding_range" | "floor_negative_controls_rust" => some (.rust, .execution)
   | "wgsl_floor_semantics_scope" => some (.wesl, .execution)
+  | "select_le_ir_value" => some (.shared, .lowering)
+  | "select_le_wesl_output_validates" => some (.wesl, .printing)
+  | "select_le_cpu_matches_oracle" => some (.rust, .execution)
   | _ => none
 
 -- No `#guard Report.allPlaced places claims`: evaluating `claims` in the interpreter recurses
@@ -241,6 +265,25 @@ def floorWeslTemplate : String :=
   "// or down where it is inexact, flush subnormals, ignore the sign of zero, and treat a NaN or\n" ++
   "// an infinity as an indeterminate value (§ 15.7.2, § 15.7.4).\n" ++
   "$floor\n\n$fract\n"
+
+def selectLeRustTemplate : String :=
+  "//! step and a choice on x <= y of f32 values. Generated by takakazu; do not edit.\n\n" ++
+  "/// step(0.5, x): 1.0 if 0.5 <= x (IEEE 754 compareQuietLessEqual, false on a NaN), otherwise\n" ++
+  "/// 0.0, written with < and choices. Lean theorem PosterizeF32.stepRust_evalF32: the Rust AST\n" ++
+  "/// of this function returns the value of PosterizeF32.stepProgram over every binary32\n" ++
+  "/// interface, in the Rust semantics of the evidentc library.\n" ++
+  "$step\n\n" ++
+  "/// 1.0 if x <= y, otherwise 0.0. Lean theorem PosterizeF32.selectLeRust_evalF32.\n" ++
+  "$select_le\n"
+
+def selectLeWeslTemplate : String :=
+  "// step and a choice on x <= y of f32 values. Generated by takakazu; do not edit.\n" ++
+  "// step_of(x) is 1.0 if 0.5 <= x, otherwise 0.0, not the built-in step (Lean theorem\n" ++
+  "// PosterizeF32.stepWgsl_evalF32); select_le(x, y) is 1.0 if x <= y, otherwise 0.0 (Lean\n" ++
+  "// theorem PosterizeF32.selectLeWgsl_evalF32), with <= false on a NaN, in the WGSL semantics of\n" ++
+  "// the evidentc library. A WGSL implementation may flush subnormals, ignore the sign of zero,\n" ++
+  "// and treat a NaN or an infinity as an indeterminate value (§ 15.7.2).\n" ++
+  "$step\n\n$select_le\n"
 
 /-- The programs of the file `floor-rust` and `floor-wesl` print, with a mutant in place of one. -/
 def floorPrograms (mutant : Option String) : Option (Ir.F32Program × Ir.F32Program) :=
@@ -289,7 +332,8 @@ def mutantEval (lang : String) (m : Mutant) : Option (BitVec 32 → Option (BitV
 def usage : IO UInt32 := do
   IO.eprintln ("usage: generate (rust | wesl | vectors | manifest | cost | check SPEC | " ++
     "mutant (rust | wesl) NAME | mutant-eval (rust | wesl) NAME | floor-rust | floor-wesl | " ++
-    "floor-vectors | floor-mutant (rust | wesl) NAME | floor-mutant-eval wesl NAME)")
+    "floor-vectors | floor-mutant (rust | wesl) NAME | floor-mutant-eval wesl NAME | " ++
+    "select-le-rust | select-le-wesl)")
   pure 2
 
 def main (args : List String) : IO UInt32 := do
@@ -346,4 +390,10 @@ def main (args : List String) : IO UInt32 := do
         s!"on {d.length} of {floorInputs.length} vector inputs, {nonneg} of them not negative")
       pure 0
     | none => usage
+  | ["select-le-rust"] =>
+    IO.print (Template.fill selectLeRustTemplate
+      [("step", stepRust.print), ("select_le", selectLeRust.print)]); pure 0
+  | ["select-le-wesl"] =>
+    IO.print (Template.fill selectLeWeslTemplate
+      [("step", stepWgsl.print), ("select_le", selectLeWgsl.print)]); pure 0
   | _ => usage

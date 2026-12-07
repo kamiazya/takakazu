@@ -1,0 +1,24 @@
+{
+ "unit": "posterize-f32/select-le",
+ "experiment": "posterize-f32",
+ "modules": [
+  "PosterizeF32.SelectLe"
+ ],
+ "theorems": [
+  "PosterizeF32.stepProgram_checked",
+  "PosterizeF32.selectLeProgram_checked",
+  "PosterizeF32.stepProgram_eval",
+  "PosterizeF32.selectLeProgram_eval",
+  "PosterizeF32.select_le_examples",
+  "PosterizeF32.stepRust_evalF32",
+  "PosterizeF32.selectLeRust_evalF32",
+  "PosterizeF32.stepWgsl_evalF32",
+  "PosterizeF32.selectLeWgsl_evalF32",
+  "PosterizeF32.stepWgsl_noConstArith",
+  "PosterizeF32.selectLeWgsl_noConstArith"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "compareQuietLessEqual in the shared f32 IR as definitions on selectLt (Evidentc.Ir.FExpr.selectLe, Evidentc.Ir.FExpr.step, Evidentc.Binary32.le), printed as comparisons and choices in Rust and WGSL, incubated as exp-total's workaround x < P with P the successor of 87 for x <= 87, and used by posterize-f32's step and select-le programs, Lean v4.19.0"
+}
