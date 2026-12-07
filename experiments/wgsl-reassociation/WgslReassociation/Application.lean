@@ -30,7 +30,7 @@ def chains (parent : Option BinOp) : Expr → List (BinOp × Nat)
   | .bin o a b =>
     (if chainOp o && parent != some o then [(o, chainLen o (.bin o a b))] else []) ++
       chains (some o) a ++ chains (some o) b
-  | .f32Of a | .sqrt a | .trunc a | .floor a | .u32Of a | .bitcastF32 a => chains none a
+  | .neg a | .f32Of a | .sqrt a | .trunc a | .floor a | .u32Of a | .bitcastF32 a => chains none a
   | .select _ a b t f => chains none a ++ chains none b ++ chains none t ++ chains none f
   | _ => []
 
@@ -65,7 +65,8 @@ def kindsI (m : List (String × LetSummary)) (parent : Option BinOp) :
   | .paren a => kindsI m parent a
   | .bin o a b => ((if chainOp o && parent != some o then [(o, lenI m o (.bin o a b))] else []) ++
       kindsI m (some o) a ++ kindsI m (some o) b).eraseDups
-  | .f32Of a | .sqrt a | .trunc a | .floor a | .u32Of a | .bitcastF32 a => kindsI m none a
+  | .neg a | .f32Of a | .sqrt a | .trunc a | .floor a | .u32Of a | .bitcastF32 a =>
+    kindsI m none a
   | .select _ a b t f =>
     (kindsI m none a ++ kindsI m none b ++ kindsI m none t ++ kindsI m none f).eraseDups
   | _ => []
