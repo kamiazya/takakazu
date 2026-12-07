@@ -1612,10 +1612,17 @@ def F32Program.declNames (p : F32Program) : List String :=
   p.decls.map (·.1)
 
 /-- The names of the `f32` declarations are distinct, and none is the name of a parameter or
-of a `u32` statement. -/
+of a `u32` statement. The names are compared for distinctness through their codes
+(`Target.nameCode`, `F32Program.declNamesFresh_eq`), which `decide +kernel` compares more
+cheaply than strings. -/
 def F32Program.declNamesFresh (p : F32Program) : Bool :=
-  decide p.declNames.Nodup &&
+  decide (p.declNames.map Target.nameCode).Nodup &&
     p.declNames.all fun n => !(p.params.map (·.1)).contains n && !(stmtNames p.body).contains n
+
+theorem F32Program.declNamesFresh_eq (p : F32Program) :
+    p.declNamesFresh = (decide p.declNames.Nodup && p.declNames.all fun n =>
+      !(p.params.map (·.1)).contains n && !(stmtNames p.body).contains n) := by
+  simp only [F32Program.declNamesFresh, Target.nodup_map_nameCode]
 
 /-- The `f32` variable of the word is in `fs`. -/
 def FWord.within (fs : List String) : FWord → Bool
