@@ -1,4 +1,6 @@
-import AssumedOps.Contract
+import Evidentc.Assumed
+import Evidentc.Target.Rust
+import Evidentc.Target.Wgsl
 
 /-!
 # Rust and WGSL functions with calls of assumed operations
@@ -7,7 +9,7 @@ Siblings of the library's `Evidentc.Rust.F32FnDef` and `Evidentc.Wgsl.F32FnDef` 
 `let y: f32 = ...;` are either the library's (`Let.core`, an expression of the target AST) or a
 call of an assumed operation on variables (`Let.call`), printed as `x.exp()` in Rust and
 `exp(x)` in WGSL. Their semantics is relational in the same way as the IR's
-(`AssumedOps.AProgram.Permits`): a call returns any result that the *target's* contract permits,
+(`AProgram.Permits`): a call returns any result that the *target's* contract permits,
 each call independently (`FnDef.Results`). The other bindings, the parameters, the `u32`
 statements and the result are read by the library's semantics (`Rust.Expr.evalF32`,
 `Rust.bindParams`, `Rust.execStmts`, and the WGSL ones), and printed by the library's templates.
@@ -19,10 +21,10 @@ as for the library's printers.
 `FnDef.ofCore` reads a library function as one without calls; it prints the library's text
 (`Rust.FnDef.print_ofCore`, `Wgsl.FnDef.print_ofCore`).
 
-This module depends on Lean core, evident-std and evidentc only.
+Incubated in experiments/assumed-ops (as `AssumedOps.Target`, namespace `AssumedOps`).
 -/
 
-namespace AssumedOps
+namespace Evidentc.Assumed
 
 open Evidentc Evidentc.Template
 
@@ -188,4 +190,4 @@ theorem FnDef.print_ofCore (f : Evidentc.Wgsl.F32FnDef) : (FnDef.ofCore f).print
 
 end Wgsl
 
-end AssumedOps
+end Evidentc.Assumed

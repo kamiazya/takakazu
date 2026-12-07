@@ -4,17 +4,17 @@ import AssumedOps
 `propext`, `Classical.choice` and `Quot.sound` only). -/
 
 -- H1: conservative extension.
-#print axioms AssumedOps.AProgram.checked_ofCore
-#print axioms AssumedOps.permits_ofCore
-#print axioms AssumedOps.AProgram.print_toRust_ofCore
-#print axioms AssumedOps.AProgram.print_toWgsl_ofCore
+#print axioms Evidentc.Assumed.AProgram.checked_ofCore
+#print axioms Evidentc.Assumed.permits_ofCore
+#print axioms Evidentc.Assumed.AProgram.print_toRust_ofCore
+#print axioms Evidentc.Assumed.AProgram.print_toWgsl_ofCore
 -- H2: the lowerings relative to the contract.
-#print axioms AssumedOps.AProgram.toRust_results_iff
-#print axioms AssumedOps.AProgram.toRust_sound
-#print axioms AssumedOps.AProgram.toWgsl_results_iff
-#print axioms AssumedOps.AProgram.toWgsl_sound
-#print axioms AssumedOps.AProgram.toWgsl_noConstArith
-#print axioms AssumedOps.permits_mono
+#print axioms Evidentc.Assumed.AProgram.toRust_results_iff
+#print axioms Evidentc.Assumed.AProgram.toRust_sound
+#print axioms Evidentc.Assumed.AProgram.toWgsl_results_iff
+#print axioms Evidentc.Assumed.AProgram.toWgsl_sound
+#print axioms Evidentc.Assumed.AProgram.toWgsl_noConstArith
+#print axioms Evidentc.Assumed.permits_mono
 -- The channel.
 #print axioms AssumedOps.Channel.program_checked
 #print axioms AssumedOps.Channel.expNative_checked
