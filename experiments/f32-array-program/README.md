@@ -100,9 +100,11 @@ Counting cases (covered by the rules, not departures):
 - `Defs.lean` holds `F32ArrayProgram.eval`, which H1's statement names (section 4: "`evalWith`,
   `eval` and `checked` as in sections 3.1 and 3.2"; section 3.1 defines it), so H1 uses it and
   rule 5 places it in H1's module, where it is. The reading that H1 does not use `eval` would
-  make H4 (which uses `eval` through `Controls.lean`) the first user and, by rule 5, count all of
-  `Defs.lean` (127 lines) toward H4 and H5: H4 354 and H5 321, both past their cap of 300. The
-  text does not allow that reading, since H1's statement names `eval`.
+  make H3 (`rewrite_eval` in `Share.lean`) the first user and, by rule 5, count all of
+  `Defs.lean` (127 lines) toward every hypothesis that uses it, among them H4 and H5: H4 354 and
+  H5 321, both past their cap of 300. That H1's statement names `eval` and so uses it is the
+  author's reading of the text, which this record takes; under the other reading H4 and H5
+  would be unknown.
 - `F32ArrayProgram.checked_parts` (`Defs.lean`) is a theorem, not a definition; rule 5 is about
   definitions, so rule 1 applies and `Defs.lean` counts toward H1 only. Were it read as a
   definition first used by H2 (in `Lower.lean`), H2 would count 417 lines, within its cap of 500.
@@ -132,9 +134,9 @@ until it built. Those changes touched proofs (`fdeclsEval_replace`, `evalWith_sh
 function that expands the powers of the declarations got a type ascription,
 `fun (d : String × FExpr) => (d.1, d.2.expandPow)`, without which the definition did not
 elaborate. `share`, `shareFBlock`, `shareAllBy`, `shareAll` and the candidates were not changed
-after the cap. The kernel-decided counts of H4 and H8 (`oklab_counts`, `c3_results_only`,
-`c4_chains`, `divNaive_checked_counts`) and the outputs of H5 rest on `rewrite` as it is now,
-with that ascription. There is no standalone theorem for `shareAll`: its value is kept only
+after the cap. The kernel-decided counts of H4 and H8 (`oklab_counts`, `c4_chains`,
+`divNaive_checked_counts`) and the outputs of H5 rest on `rewrite` as it is now, with that
+ascription; `c3_results_only` uses `shareAllBy` only, which was not changed. There is no standalone theorem for `shareAll`: its value is kept only
 through `shareAllBy_inv`, used inside `rewrite_evalWith` (and `length_rewrite`). By the stopping rule the hypothesis is recorded unknown; what is proven of it is
 reported: `Evidentc.Ir.F32ArrayProgram.evalWith_share` (for every program, `e` and `t`, over
 every interface), `rewrite_evalWith`, `rewrite_eval`, `rewrite_checked`, `length_rewrite`,
@@ -176,7 +178,8 @@ reference 34.5 ns, roots alone 11.4 ns, R 11.7 ns, D 11.8 ns, R rewritten 11.8 n
 | H7: D / D rewritten | 1.002 | within 10% | above 1.10 | within the prediction |
 
 The unrewritten R and D, each one function with three results, are as fast as the rewritten
-ones: rustc merges the identical square roots inside one function. As the pre-registration
+ones in this one run, as H7 predicts (status unknown). That rustc merges the identical square
+roots inside one function is the likely cause; the generated assembly was not inspected. As the pre-registration
 says, the gain over S is therefore attributed to the one-function form, not to `share`, and
 the second "done when" item is judged by H4's counts only. The restated item 3, offered as
 evidence and not judged with the stand-in root: R rewritten / (1.2 × roots alone) 0.867 and D
@@ -189,7 +192,8 @@ additions or subtractions and 2 divisions, against 8, 4 and 2 in the two single-
 together, as predicted. Proven (`F32ArrayExp.divNaive_values`): for every interface its value is
 `[re, im]` of the two programs. That the rewritten program keeps this value
 (`divNaive_rewrite_values`) rests on H3's `rewrite_evalWith` and is reported under H3, not as
-H8's proven claim. Tested: on 1037 quadruples the compiled two-result function and the two
+H8's proven claim. Tested: on 1037 quadruples the compiled two-result function (the rewritten
+program, `div_naive` in `Main.lean`) and the two
 single-result functions return the bits of the Lean vectors, 4148 results compared, 28 NaN on
 both sides, 0 mismatched.
 
@@ -221,7 +225,11 @@ of the stand-in as a cube root, and the closeness of the outputs to OKLab.
   status is unknown, not proven.
 - **`run-timing.sh`.** Section 8 lists no script for the timing run; `run-timing.sh` builds the
   crate and `bench_oklab.rs` with the flags of section 7.3, runs it once and writes
-  `records/timing.json`, as `experiments/assumed-ops` does.
+  `records/timing.json`, as `experiments/assumed-ops` does. Its `revision` is the pre-registration's
+  commit with the experiment's files uncommitted: the run was made on the code of 3ff553a before
+  it was committed. From 3ff553a to the head, no change touches the generated code (the manifest's
+  wording, two lines of `ToArray.lean`, the README, `check.sh` and a note in `rust-check.json`);
+  that the uncommitted state equalled 3ff553a is not recorded.
 - **The fixed inputs.** Section 7.1 does not give the other components of the colours with the
   largest finite value, an infinity or a NaN in one component; they are `0.5`, as for the
   subnormals. The fixed quadruples of H8 are listed in `Main.lean` (`quadruples`).
