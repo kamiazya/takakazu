@@ -189,9 +189,12 @@ in a list of (name, value). What the semantics assumes about Rust (not proven he
   is the integer `E` from `0` to `254`, which the conversion keeps exactly: the standard library of
   Rust 1.97.1 documents `f32::to_bits` as a transmutation (`transmute::<f32, u32>`), `>>` on `u32`
   is the logical shift and `&` the bitwise and (Arithmetic and Logical Binary Operators), and `as
-  f32` of a `u32` rounds to nearest (Numeric cast), which is exact below `2^24`. For an infinity or
+  f32` of a `u32` rounds to nearest (Numeric cast), which on the integers below `256` is exact in
+  the model (`Binary32.ofU32_exact_of_lt`). For an infinity or
   a NaN Rust gives `255`, which the semantics does not give, since WGSL's value is indeterminate
-  there. That `x` holds the model's value is assumed, as for every operation;
+  there. That `x` holds the model's value is assumed, as for every operation. The node's value
+  is defined as the IR's, so `Ir.FExpr.toRust_evalF32` holds on it by definition; that the
+  printed text computes that value is this assumption, not a theorem;
 * `e as f32` is given a value only when `e` reads a variable: an integer literal without a
   suffix is inferred as `i32` there (the printed literals have the suffix `u32`, so the rule
   is stricter than Rust for the printed code);

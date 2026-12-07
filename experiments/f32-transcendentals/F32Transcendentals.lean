@@ -11,6 +11,3 @@ import F32Transcendentals.RingsMutant
 -- Two Gaussian bumps: two copies of the core's exponential spliced into one program
 -- (Evidentc.Ir.Exp.decls), and its lowerings.
 import F32Transcendentals.Bumps
--- The exponent of x read from its exponent field (FExpr.exponentField): the program and its
--- lowerings.
-import F32Transcendentals.Bits

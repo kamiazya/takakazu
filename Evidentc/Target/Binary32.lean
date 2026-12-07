@@ -546,9 +546,9 @@ def ofBits (w : BitVec 32) : Option (BitVec 32) := if isNormal w then some w els
 finite: `0` for a zero of either sign and every subnormal, `1` to `254` for a normal number; no
 value (`none`) for an infinity or a NaN. It rounds nothing.
 
-In Rust it is `(x.to_bits() >> 23) & 0xff`: `f32::to_bits` is a transmutation (the standard library
+In Rust it is `(x.to_bits() >> 23u32) & 255u32`: `f32::to_bits` is a transmutation (the standard library
 of Rust 1.97.1: identical to `transmute::<f32, u32>`), and `>>` of a `u32` is the logical shift.
-In WGSL it is `(bitcast<u32>(x) >> 23u) & 0xffu`: `bitcast<u32>` (§ 17.2.1) reinterprets the bits
+In WGSL it is `(bitcast<u32>(x) >> 23u) & 255u`: `bitcast<u32>` (§ 17.2.1) reinterprets the bits
 (§ 14.4.4). Rust gives `255` for an infinity or a NaN, whose bits WGSL does not fix under the
 Finite Math Assumption (§ 15.7.2); hence no value there. On a finite value the field does not
 depend on what § 15.7.2 permits: a subnormal flushed to zero and a zero whose sign is ignored
@@ -640,8 +640,9 @@ def div : BitVec 32 → BitVec 32 → BitVec 32 := divWith ofRat
 def ofU32 : BitVec 32 → BitVec 32 := ofU32With ofRat
 
 /-- The conversion of every integer `E < 256` to `f32` is exact: a finite value equal to `E`,
-that is `E · 2^149` units of `2^-149`. Decided by the kernel on the 256 values; with `exponentField` (at most `254`) it
-makes `Ir.FExpr.exponentField` exact. -/
+that is `E · 2^149` units of `2^-149`. Decided by the kernel on the 256 values; with `exponentField` (at most `254`
+where it has a value) it makes `Ir.FExpr.exponentField` exact. Conversions of larger integers are
+not decided here. -/
 theorem ofU32_exact_of_lt : ∀ E, E < 256 →
     isFinite (ofU32 (BitVec.ofNat 32 E)) = true ∧
       signedUnits (ofU32 (BitVec.ofNat 32 E)) = (E : Int) * 2 ^ 149 := by

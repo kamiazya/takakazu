@@ -236,11 +236,14 @@ are evaluated as in the `u32` subset, and the `f32` parameters are kept apart, i
   it has a value only where `x` is finite (`Binary32.exponentField`), where it is the integer `E`
   from `0` to `254`: `bitcast<u32>` (§ 17.2.1) reinterprets the bits of an `f32`, which is IEEE 754
   binary32 (§ 14.4.4), `>>` on `u32` is the logical shift and `&` the bitwise and (§ 8.10), and
-  `f32(e)` of a `u32` below `2^24` is exact (§ 17.1.2.4, § 15.7.6). Under the Finite Math
+  `f32(e)` of a `u32` is the model's conversion (§ 17.1.2.4, § 15.7.6), which on the integers
+  below `256` is exact (`Binary32.ofU32_exact_of_lt`). Under the Finite Math
   Assumption (§ 15.7.2) an infinity or a NaN may be an indeterminate value, so its field is not
   fixed: hence no value there. A subnormal may be flushed to zero and the sign of a zero may be
   ignored (§ 15.7.2), which leaves the field `0` either way. That `x` holds the model's value or
-  its flush to zero is assumed. Not tested on a GPU here;
+  its flush to zero is assumed. The node's value is defined as the IR's, so
+  `Ir.FExpr.toWgsl_evalF32` holds on it by definition; that the printed text computes that value
+  is this assumption, not a theorem. Not tested on a GPU here;
 * `+`, `-`, `*` and `/` are given a value only when one of their operands reads a variable,
   that is, when the expression is not a const-expression (§ 8.1.1), as for `u32`. A
   const-expression is evaluated before the shader runs; with only literals as operands it

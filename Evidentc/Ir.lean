@@ -1298,12 +1298,14 @@ inductive FExpr where
   /-- The `f32` value whose bit pattern is the word `w` (`Binary32.ofBits` in
   `Binary32.rne`: no value unless the pattern is a normal number). -/
   | ofBits (w : FWord)
-  /-- The biased exponent field of the `f32` variable `x` (bits 23 to 30 of its pattern), an
-  integer from `0` to `254`, converted to `f32` (`Binary32Ops.exponentField`, then
+  /-- The biased exponent field of the `f32` variable `x` (bits 23 to 30 of its pattern, an
+  integer from `0` to `255`), converted to `f32` (`Binary32Ops.exponentField`, then
   `Binary32Ops.ofU32`; in `Binary32.rne`, `Binary32.exponentField`: no value for an infinity or a
-  NaN, `0` for a zero or a subnormal, exact). For a positive normal `x` it is `⌊log₂ x⌋ + 127`.
-  Lowered to `((x.to_bits() >> 23u32) & 0xffu32) as f32` in Rust and
-  `f32((bitcast<u32>(x) >> 23u) & 0xffu)` in WGSL. -/
+  NaN, whose field is `255`, so the field that has a value is from `0` to `254`; `0` for a zero or
+  a subnormal; exact). For a positive normal `x` it is `⌊log₂ x⌋ + 127`; that is not proven here,
+  only checked on examples by `#guard` below.
+  Lowered to `((x.to_bits() >> 23u32) & 255u32) as f32` in Rust and
+  `f32((bitcast<u32>(x) >> 23u) & 255u)` in WGSL. -/
   | exponentField (x : String)
   /-- `t` if `a < b`, otherwise `f` (`Binary32Ops.lt`; in `Binary32.rne`, `Binary32.lt`, IEEE 754
   compareQuietLess: false when `a` or `b` is a NaN, and false on two zeros of either sign). All
@@ -1541,7 +1543,8 @@ def F32Program.eval (p : F32Program) (args : List (BitVec 32 ⊕ BitVec 32)) : O
 
 /-- **The exponent field in `Binary32.rne`**: on every bit pattern `x` of the variable, the
 conversion to `f32` of its biased exponent field `E` where `x` is finite, and no value where it is
-an infinity or a NaN. -/
+an infinity or a NaN. Stated for a variable at the head of the `f32` environment
+(`(n, x) :: fenv`) only; a variable bound further down, behind other names, is not covered. -/
 theorem FExpr.exponentField_evalWith_rne (n : String) (x : BitVec 32) (env : Env)
     (fenv : List (String × BitVec 32)) :
     (FExpr.exponentField n).evalWith Binary32.rne env ((n, x) :: fenv) =
@@ -1554,7 +1557,9 @@ theorem FExpr.exponentField_evalWith_rne (n : String) (x : BitVec 32) (env : Env
 /-- **The exponent field is an exact integer**: on every finite bit pattern `x` with biased
 exponent field `E` (`0 ≤ E ≤ 254`), the value of `exponentField` in `Binary32.rne` is a finite `f32`
 whose value is `E` (in units of `2^-149`, `Binary32.signedUnits`); the conversion rounds nothing.
-The 255 conversions are decided by the kernel (`Binary32.ofU32_exact_of_lt`). -/
+The conversions are decided by the kernel on the 256 values below `256`
+(`Binary32.ofU32_exact_of_lt`), which include the 255 values of `E`. Stated, like
+`exponentField_evalWith_rne`, for a variable at the head of the `f32` environment only. -/
 theorem FExpr.exponentField_evalWith_rne_exact (n : String) (x : BitVec 32) (env : Env)
     (fenv : List (String × BitVec 32)) (h : Binary32.isFinite x = true) :
     ∃ z, (FExpr.exponentField n).evalWith Binary32.rne env ((n, x) :: fenv) = some z ∧
@@ -2022,7 +2027,8 @@ def F32Program.uncheckedMessage : String :=
 -- The biased exponent field (`exponentField`) as an `f32` integer: `127` for `1.0` and `-1.0`,
 -- `128` for `3.0`, `1` for the smallest normal, `254` for the largest finite value, `0` for `+0`,
 -- `-0` and the smallest and largest subnormals, no value for `+∞`, `-∞` and NaNs of either sign;
--- the program `E - 127` gives `⌊log₂ x⌋` for normal `x`; the variable must be in scope.
+-- the program `E - 127` gives `-1` for `0.75` (`⌊log₂ x⌋` on this example, not proven here); the
+-- variable must be in scope.
 #guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x3F800000] = some 0x42FE0000
 #guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0xBF800000] = some 0x42FE0000
 #guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x40400000] = some 0x43000000
