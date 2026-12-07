@@ -31,7 +31,7 @@ def chainLen (op : BinOp) : Expr → Nat
 def exposed : Expr → Bool
   | .paren a => exposed a
   | .bin o a b => (chainOp o && decide (3 ≤ chainLen o (.bin o a b))) || exposed a || exposed b
-  | .f32Of a | .sqrt a | .trunc a | .floor a | .u32Of a | .bitcastF32 a => exposed a
+  | .neg a | .f32Of a | .sqrt a | .trunc a | .floor a | .u32Of a | .bitcastF32 a => exposed a
   | .select _ a b t f => exposed a || exposed b || exposed t || exposed f
   | _ => false
 
@@ -131,6 +131,11 @@ theorem evalF32_of_admits (hc : Comm ops) (e : Expr) (hx : exposed e = false) :
         have ea := iha hxa hax; have eb := ihb hxb hby
         cases o <;> simp_all [chainOp, Expr.evalF32, opOf]
     | _ => simp_all [atomic]
+  | neg a ih =>
+    intro v h
+    cases h with
+    | leaf ha _ => simp [atomic] at ha
+    | neg ha => simp [Expr.evalF32, ih (by simpa [exposed] using hx) ha]
   | sqrt a ih | trunc a ih | floor a ih =>
     intro v h
     cases h with

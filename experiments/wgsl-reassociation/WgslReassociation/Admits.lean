@@ -62,6 +62,7 @@ inductive Admits (ops : Binary32Ops F) (env : Env) (fenv : List (String × F)) :
   | chain {op a b vs v} : chainOp op = true → (!a.hasVar && !b.hasVar) = false →
       Terms ops env fenv op (.bin op a b) vs → Combines (opOf ops op) vs v →
       Admits ops env fenv (.bin op a b) v
+  | neg {a x} : Admits ops env fenv a x → Admits ops env fenv (.neg a) (ops.neg x)
   | sqrt {a x} : a.hasVar = true → Admits ops env fenv a x →
       Admits ops env fenv (.sqrt a) (ops.sqrt x)
   | trunc {a x} : a.hasVar = true → Admits ops env fenv a x →
@@ -126,7 +127,7 @@ theorem terms_of_admits {op : BinOp} (hop : chainOp op = true) (e : Expr) :
         | (simp [chainOp] at hop; done)
         | exact ⟨_, ‹_›, ‹_›⟩
     · exact ⟨[v], .leaf (by simp [isLink, ho]) h, .single v⟩
-  | var | lit | f32Lit | f32Of | sqrt | trunc | floor | u32Of | bitcastF32 | exponentField
+  | var | lit | f32Lit | neg | f32Of | sqrt | trunc | floor | u32Of | bitcastF32 | exponentField
   | select =>
     intro v h; exact ⟨[v], .leaf rfl h, .single v⟩
 
@@ -157,6 +158,12 @@ theorem admits_of_evalF32 (e : Expr) :
           obtain ⟨ws, htb, hcb⟩ := terms_of_admits (op := BinOp.mul) rfl b (ihb hb)
           exact .chain rfl hv' (.bin hta htb)
             (.node (List.Perm.refl _) hca.ne_nil hcb.ne_nil hca hcb)
+  | neg a ih =>
+    intro v h
+    simp only [Expr.evalF32] at h
+    cases ha : a.evalF32 ops env fenv <;> simp [ha] at h
+    subst h
+    exact .neg (ih ha)
   | sqrt a ih | trunc a ih | floor a ih =>
     intro v h
     simp only [Expr.evalF32] at h

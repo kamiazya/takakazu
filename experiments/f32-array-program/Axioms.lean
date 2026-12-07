@@ -1,0 +1,37 @@
+import F32ArrayProgram
+
+#print axioms Evidentc.Ir.F32ArrayProgram.length_evalWith
+#print axioms Evidentc.Ir.F32ArrayProgram.checked_of_results_nil
+#print axioms Evidentc.Ir.F32ArrayProgram.noResults_not_checked
+#print axioms Evidentc.Ir.F32Program.toArray_evalWith
+#print axioms Evidentc.Ir.F32Program.toArray_checked
+#print axioms Evidentc.Ir.F32ArrayProgram.toRust_evalF32
+#print axioms Evidentc.Ir.F32ArrayProgram.toRust?_eval
+#print axioms Evidentc.Ir.F32ArrayProgram.toRust?_ok_iff
+#print axioms Evidentc.Ir.F32ArrayProgram.toWgsl_evalF32
+#print axioms Evidentc.Ir.F32ArrayProgram.toWgsl_noConstArith
+#print axioms Evidentc.Ir.F32ArrayProgram.toWgsl?_eval
+#print axioms Evidentc.Ir.F32ArrayProgram.toWgsl?_noConstArith
+#print axioms Evidentc.Ir.F32ArrayProgram.toWgsl?_ok_iff
+#print axioms Evidentc.Ir.F32ArrayProgram.evalWith_share
+#print axioms Evidentc.Ir.F32ArrayProgram.length_share
+#print axioms Evidentc.Ir.F32ArrayProgram.checked_shareAllBy
+#print axioms Evidentc.Ir.F32ArrayProgram.rewrite_evalWith
+#print axioms Evidentc.Ir.F32ArrayProgram.rewrite_eval
+#print axioms Evidentc.Ir.F32ArrayProgram.rewrite_checked
+#print axioms Evidentc.Ir.F32ArrayProgram.length_rewrite
+#print axioms Evidentc.Ir.F32ArrayProgram.rewrite_toRust?_eval
+#print axioms Evidentc.Ir.F32ArrayProgram.rewrite_toWgsl?_eval
+#print axioms F32ArrayExp.oklab_checked
+#print axioms F32ArrayExp.oklab_counts
+#print axioms F32ArrayExp.oklab_values
+#print axioms F32ArrayExp.c1_first_result_only
+#print axioms F32ArrayExp.c2_reassociation
+#print axioms F32ArrayExp.c3_results_only
+#print axioms F32ArrayExp.c4_chains
+#print axioms F32ArrayExp.c5_no_results
+#print axioms F32ArrayExp.c6_capture
+#print axioms F32ArrayExp.c10_redeclaration
+#print axioms F32ArrayExp.divNaive_checked_counts
+#print axioms F32ArrayExp.divNaive_values
+#print axioms F32ArrayExp.divNaive_rewrite_values
