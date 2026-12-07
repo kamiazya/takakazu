@@ -211,7 +211,9 @@ Counts are of the definitions as written, as in conv-fusion: one product per ter
 `x i j * K p q` (or per term of a one-dimensional pass) whose indices are in range, and one
 addition per term after the first of each output. Constants equal to `1` and `0` are not removed.
 The counts are Lean functions into `Nat` (summed with ntt-convolution's `sum`): `nMulC2 n1 n2 k1
-k2 a b` is `cconv2`'s nested sum with each term replaced by `if cond then 1 else 0`; likewise for
+k2 a b` is `cconv2`'s nested sum with each term replaced by `if cond then 1 else 0`, `cond` being
+the sum's own condition together with the bounds of every `trunc` it reads (`p < k1`, `q < k2`, and
+in `sepL` also `i < n1`, `j < n2`); likewise for
 `sepC`, `lconv2`, `sepL`. The closed forms of the table are theorems about these functions (H4).
 
 | Form | Products | Additions | Intermediate words |
@@ -273,7 +275,8 @@ Planned statuses are those of section 10. Modules are listed in section 9.
   direction is soundness, the backward one says the checker accepts every correct certificate);
   `Rank1 k1 k2 (outer u v)` (`outer_rank1`); hence `check … = true → Rank1 k1 k2 K`
   (`rank1_of_check`), so a kernel without `Rank1` is rejected with every certificate
-  (`check_false_of_not_rank1`). Kernel-decided on C1, C2 and the acceptance half of C3
+  (`check_false_of_not_rank1`). Kernel-decided on C1 (its `Rank1` and `check` parts;
+  `separate? = none` belongs to H3 (b)), C2 and the acceptance half of C3
   (`checkEdges` accepts `K1`; the impulse comparison of C3 belongs to H2, so that
   `SeparableConv/Conv2.lean` is not counted toward H1).
   Modules: `SeparableConv/Certificate.lean`, `SeparableConv/Controls.lean`, the root module.
@@ -296,17 +299,19 @@ Planned statuses are those of section 10. Modules are listed in section 9.
   (c) Tested (completeness on the rank-one kernels of the listed sets, the weaker claim):
   `separate?` returns `some` on every `Rank1` kernel of the following sets, evaluated by the
   compiled generator and checked by the independent oracle of section 7.2: every `2 × 2` kernel
-  with entries `0 … 15` (65536 kernels); every `3 × 3` kernel with entries in `{-1, 0, 1, 2}`
+  with entries `-8 … 7` (65536 kernels); every `3 × 3` kernel with entries in `{-1, 0, 1, 2}`
   (`4^9 = 262144`; signed entries, so that the sign normalization of `find` is tested beyond the
   Sobel kernel);
-  every `u ⊗ v` with `u, v ∈ {0, …, 5}^3` (46656, with repeats); every `1 × k` and `k × 1` kernel
+  every `u ⊗ v` with `u, v ∈ {-2, …, 3}^3` (46656, with repeats; signed, so that a negative
+  first entry and a gcd above 2 are normalized); every `1 × k` and `k × 1` kernel
   with `k ≤ 5` and entries `0 … 3`. A proof of completeness is not attempted (section 3.3); if
   one is found anyway, `README.md` reports it, and this claim stays `tested`.
   Modules: `SeparableConv/Finder.lean`, `SeparableConv/Controls.lean`, `Main.lean`, the root
   module.
 - **H4 (counts, and conv-cost-model's prediction; proven, kernel-decided).** The closed forms of
   section 3.4 for every size, as theorems about the counting functions of section 3.4
-  (`nMulC2` and the others; `counts_cyclic`, `counts_linear`, with `k1, k2 ≥ 1`); per output in
+  (`nMulC2` and the others; `counts_cyclic`, `counts_linear`, with `k1, k2 ≥ 1`, and `k1 ≤ n1`,
+  `k2 ≤ n2` for `counts_cyclic`); per output in
   the cyclic case, `k1 k2` products directly against `k1 + k2` separably; per output, for
   `k1, k2 ≥ 1`, the cyclic separable form has strictly fewer products exactly when
   `(k1 - 1) (k2 - 1) > 1`, equal when `k1 = k2 = 2`, more when `k1 = 1` or `k2 = 1`
@@ -405,13 +410,14 @@ Kernel-decided, in `SeparableConv/Controls.lean` unless stated:
   the bound of H5.
 - **C8 (mutant written as correlation).** `sepCorr`, the separable form with its passes written
   as correlation instead of convolution (index `j + q` in place of `j - q`), which amounts to
-  flipping the sign of `(1,0,-1)`: on the Sobel kernel `(1,2,1) ⊗ (1,0,-1)` and a stated input,
-  `sepCorr` differs from `cconv2` (or `lconv2`), so a Sobel comparison detects it. The comparison
+  reversing the kernel along each axis, with a shift of `k - 1`: on the Sobel kernel
+  `(1,2,1) ⊗ (1,0,-1)` and a stated input, `sepCorr` differs from `cconv2` (or `lconv2`), so a Sobel comparison detects it. The comparison
   is fixed now: the full linear form `lconv2` (zero-padded) with the Sobel kernel and the 3 × 3
-  input `x i j = j`, a ramp along the axis of `(1,0,-1)`, where the convolution gives
-  `(0, 1, 2, -1, -2)` along that axis (times the column weights) and the correlation its
-  negation. A cyclic axis of width 4 is not used for this control: there the two coincide for
-  every input, since `(1,0,-1,0)` reversed modulo 4 is itself.
+  input `x i j = j`, a ramp along the axis of `(1,0,-1)`, where `lconv2` gives
+  `(1,3,4,3,1)ᵀ · (0,1,2,-1,-2)` and `sepCorr` gives the rows `(-8,4,8,0,0)`, `(-6,3,6,0,0)`,
+  `(-2,1,2,0,0)` and two zero rows. Along the axis of `(1,0,-1)`, a cyclic width of 4 does not
+  distinguish the two for any input, since `(1,0,-1,0)` reversed modulo 4 is itself; only the
+  `(1,2,1)` axis would. The control uses the linear form.
 
 Tested, in `check.sh`:
 
@@ -431,7 +437,8 @@ Images (fixed now): zero; all ones; every word `2^32 - 1`; every word `2^31 - 1`
 impulses `δ(i,j)`; 64 images from a xorshift32 generator with seed `0x2545F491`, each word the
 full 32-bit output; 64 images with every word below `2^8`. Kernels: A and B for the programs.
 Named kernels for H3 (b): A, B, the `5 × 5` binomial `(1,4,6,4,1) ⊗ (1,4,6,4,1)`, the `3 × 3`
-box, `(6,12,6) ⊗ (1,2,1)` (first row not primitive), Sobel `(1,2,1) ⊗ (1,0,-1)`, and those of C1, C4 and C6. The
+box, `(6,12,6) ⊗ (1,2,1)` (first row not primitive), Sobel `(1,2,1) ⊗ (1,0,-1)`, and those of C1,
+C4 and C6. The
 generator (`lake exe generate`) prints the vectors from the Lean model
 (`BitVec.ofInt 32 (cconv2 … (fun i j => (w i j).toInt) K a b)`), the Rust and WGSL of the four
 programs, `cost.json`, the finder lines of H3 (c) (kernel, verdict, certificate) and the manifest.
@@ -541,7 +548,8 @@ kernels of each set and of each verdict.
   as a deviation with that hypothesis, and the statement as written is recorded `unknown`.
 - **H3**: (a) a kernel for which `separate?` returns a certificate that `check` rejects, or
   `some` on a non-`Rank1` kernel; (c) one `Rank1` kernel of the listed sets that `separate?`
-  rejects, in particular one with a negative entry in the signed `3 × 3` set. Such a kernel would also refute the argument of section 3.3 that no scale factor is
+  rejects, in particular one with a negative entry in the signed `3 × 3` set. Such a kernel would
+  also refute the argument of section 3.3 that no scale factor is
   needed; it is recorded, and the finder is not changed to pass.
 - **H4**: a count other than the closed forms, or a conv-cost-model reading with `wMul` that
   differs from them; a predicted number of section 5 missed.
