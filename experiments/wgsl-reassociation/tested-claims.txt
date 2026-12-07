@@ -1,8 +1,6 @@
-# Rules for the claim of `lake exe generate manifest` that states observed values, and the
-# values that check.sh observes (out/tested-claims.json). There are no tested claims at this
-# revision (the claim below is recorded unknown by the stopping rule); the rules still run:
-# check.sh fails unless each rendered text below occurs in the claim's evidence. Format:
-# scripts/tested-claims.py.
+# The tested claim of `lake exe generate manifest`, and the values of it that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
 exposure_application	with Lean {lean.version} on {lean.host}
 exposure_application	agree on {exposure.agree} of {exposure.functions} functions in both readings; {exposure.exposed} exposed, {exposure.exposed_inlined} with the lets inlined
 exposure_application	the oracle's controls: {exposure.controls} of 6 as expected, and the mutated oracle disagrees on C4

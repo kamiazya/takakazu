@@ -1,0 +1,9 @@
+{
+ "unit": "assumed-ops-bound/package",
+ "experiment": "assumed-ops-bound",
+ "manifests": [],
+ "destinations": [
+  "retain"
+ ],
+ "scope": "the stated bounds of exp for the assumed operations of experiments/assumed-ops as predicates over BitVec 32 against Real.exp of mathlib (rustExp, wgslExp), their inclusion, non-vacuity and exclusion, and the composed error bound of its Beer–Lambert channel under each, Lean v4.19.0; split from assumed-ops so that assumed-ops requires evidentc only; one model's bound, which needs mathlib through binary32-real"
+}

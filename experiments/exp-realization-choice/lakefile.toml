@@ -3,7 +3,7 @@
 # bound and a set of granted assumptions. The core modules (ExpRealizationChoice.Inline, .Choice,
 # .Manifest) and the generator (Main.lean) depend on Lean core, evident-std, evidentc and the core
 # modules of assumed-ops only; the bound layer (ExpRealizationChoice.Bound) adds mathlib through
-# assumed-ops and binary32-real, for the bounds against Real.exp.
+# assumed-ops-bound and binary32-real, for the bounds against Real.exp.
 name = "exp-realization-choice"
 defaultTargets = ["ExpRealizationChoice", "generate"]
 
@@ -23,11 +23,17 @@ path = "../.."
 name = "binary32_real"
 path = "../binary32-real"
 
-# AssumedOps: the assumed call of exp, its contracts, the lowerings relative to them, the channel
-# and its composed bound (experiments/assumed-ops), reused unchanged.
+# AssumedOps: the assumed call of exp, its contracts, the lowerings relative to them and the
+# channel (experiments/assumed-ops), reused unchanged.
 [[require]]
 name = "assumed-ops"
 path = "../assumed-ops"
+
+# AssumedOpsBound: the contracts of exp against Real.exp and the channel's composed bound
+# (experiments/assumed-ops-bound, the bound layer split from assumed-ops), reused unchanged.
+[[require]]
+name = "assumed-ops-bound"
+path = "../assumed-ops-bound"
 
 [[lean_lib]]
 name = "ExpRealizationChoice"

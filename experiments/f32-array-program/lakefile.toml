@@ -1,0 +1,17 @@
+# F32ArrayProgram: f32 programs with several results (Defs, ToArray, Target, Lower, Share), the
+# OKLab-shaped and complex-division programs and the controls, and the generator (Main.lean):
+# Lean core and evidentc only.
+name = "f32-array-program"
+defaultTargets = ["F32ArrayProgram", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "F32ArrayProgram"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
