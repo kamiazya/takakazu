@@ -1,0 +1,8 @@
+{
+ "unit": "separable-conv/package",
+ "experiment": "separable-conv",
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "the exact two-dimensional convolution over the integers with a rank-one kernel, a checked certificate (u, v) for its separable realization, an untrusted finder, operation counts against the cost model of conv-cost-model, and generated 4 x 4 cyclic u32 Rust and WGSL programs for two 3 x 3 kernels, Lean v4.19.0"
+}
