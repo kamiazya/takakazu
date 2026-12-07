@@ -2,28 +2,31 @@
  "unit": "f32-transcendentals/bits",
  "experiment": "f32-transcendentals",
  "modules": [
+  "Evidentc",
   "Evidentc.Target.Binary32",
   "Evidentc.Target.Rust",
   "Evidentc.Target.Wgsl",
   "Evidentc.Target.Cost",
   "Evidentc.Ir",
   "Evidentc.Ir.F32Rewrite",
+  "Evidentc.Ir.F32DivRecip",
+  "Evidentc.Ir.Let",
+  "Evidentc.Ir.Rename",
   "Evidentc.Ir.RustLower",
   "Evidentc.Ir.WgslLower",
   "F32Transcendentals.Bits"
  ],
  "theorems": [
-  "Evidentc.Ir.FWord.bitsOf_evalWith_rne",
-  "Evidentc.Ir.F32Program.eval_ofBits_bitsOf",
-  "Evidentc.Ir.F32Program.eval_ofBits_bitsOf_of_isNormal",
-  "Evidentc.Ir.FWord.toRust_evalWord",
-  "Evidentc.Ir.FWord.toWgsl_evalWord",
+  "Evidentc.Binary32.ofU32_exact_of_lt",
+  "Evidentc.Ir.FExpr.exponentField_evalWith_rne",
+  "Evidentc.Ir.FExpr.exponentField_evalWith_rne_exact",
+  "Evidentc.Ir.FExpr.toRust_evalF32",
+  "Evidentc.Ir.FExpr.toWgsl_evalF32",
   "F32Transcendentals.Bits.program_checked",
   "F32Transcendentals.Bits.program_evalWith",
-  "F32Transcendentals.Bits.scaled_exact",
-  "F32Transcendentals.Bits.word_of_signBit_false",
-  "F32Transcendentals.Bits.program_eval_of_signBit_false",
-  "F32Transcendentals.Bits.program_eval_of_signBit_true",
+  "F32Transcendentals.Bits.unbiased_exact",
+  "F32Transcendentals.Bits.program_eval_of_isFinite",
+  "F32Transcendentals.Bits.program_eval_of_not_isFinite",
   "F32Transcendentals.Bits.program_eval_exponent",
   "F32Transcendentals.Bits.bitsRust_evalF32",
   "F32Transcendentals.Bits.bitsWgsl_evalF32",
@@ -32,5 +35,5 @@
  "destinations": [
   "evidentc-core"
  ],
- "scope": "the reading of the bits of an f32 variable as a u32 word (Evidentc.Ir.FWord.bitsOf, Binary32Ops.toBits, the pattern itself in Binary32.rne) and the logical right shift of a word (FWord.shr), lowered to x.to_bits(), >> in Rust and bitcast<u32>(x), >> in WGSL with the word lowering theorems extended, incubated because f32-transcendentals' log program finds the exponent of x by seven levels of comparisons and exact divisions, the IR having had no bit cast from f32 to u32 (experiments/f32-transcendentals/README.md, The natural logarithm, Exponent), and used by f32-transcendentals' exponent_f32 (F32Transcendentals.Bits: E - 127 on every pattern with the sign bit clear, floor(log2 x) for positive normal x, no value with the sign bit set; its Rust and WGSL lowerings), Lean v4.19.0"
+ "scope": "the reading of the biased exponent field of an f32 variable as an f32 integer, one operation of the shared IR (Evidentc.Ir.FExpr.exponentField, Binary32Ops.exponentField, Evidentc.Binary32.exponentField: the field E on finite values, no value on infinities and NaNs), lowered to ((x.to_bits() >> 23u32) & 255u32) as f32 in Rust and f32((bitcast<u32>(x) >> 23u) & 255u) in WGSL with the f32 lowering theorems extended, incubated as f32-transcendentals' workaround in its log program, which finds the exponent of x by seven levels of comparisons and exact divisions by powers of two (F32Transcendentals.Log; experiments/f32-transcendentals/README.md, The natural logarithm, Exponent), and used by f32-transcendentals' exponent_f32 (F32Transcendentals.Bits: E - 127 on every finite pattern, floor(log2 |x|) for normal x, no value on infinities and NaNs; its Rust and WGSL lowerings), Lean v4.19.0"
 }

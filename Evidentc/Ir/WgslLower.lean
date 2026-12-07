@@ -763,12 +763,10 @@ leaf `x`, and `1.0` for `n = 0`. -/
 def Ir.FExpr.powToWgsl (x : String) (n : Nat) : Wgsl.Expr :=
   Ir.powSq (fun a b => .bin .mul (.paren a) (.paren b)) (.f32Lit 1 0) (.var x) n
 
-/-- A word: `u32(x)`, `bitcast<u32>(x)`, and `w << k` with the literal `k`. -/
+/-- A word: `u32(x)`, and `w << k` with the literal `k`. -/
 def Ir.FWord.toWgsl : Ir.FWord → Wgsl.Expr
   | .ofF32 x => .u32Of (.var x)
-  | .bitsOf x => .bitcastU32 (.var x)
   | .shl w k => .bin .shl w.toWgsl (.lit k)
-  | .shr w k => .bin .shr w.toWgsl (.lit k)
 
 def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
   | .var n => .var n
@@ -784,13 +782,14 @@ def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
   | .trunc a => .trunc a.toWgsl
   | .floor a => .floor a.toWgsl
   | .ofBits w => .bitcastF32 w.toWgsl
+  | .exponentField x => .exponentField x
   | .selectLt a b t f => .select .lt (.paren a.toWgsl) (.paren b.toWgsl) t.toWgsl f.toWgsl
 
 /-- A lowered word reads a variable, and has no const-expression. -/
 theorem Ir.FWord.hasVar_noConstArith_toWgsl :
     ∀ w : Ir.FWord, w.toWgsl.hasVar = true ∧ w.toWgsl.noConstArith = true
-  | .ofF32 _ | .bitsOf _ => ⟨rfl, rfl⟩
-  | .shl w _ | .shr w _ => by
+  | .ofF32 _ => ⟨rfl, rfl⟩
+  | .shl w _ => by
     simp [Ir.FWord.toWgsl, Wgsl.Expr.hasVar, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow,
       (w.hasVar_noConstArith_toWgsl).1, (w.hasVar_noConstArith_toWgsl).2]
 
@@ -798,7 +797,7 @@ theorem Ir.FWord.hasVar_noConstArith_toWgsl :
 theorem Ir.FWord.toWgsl_evalWord {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     (fenv : List (String × F)) :
     ∀ w : Ir.FWord, w.checked = true → Wgsl.Expr.evalWord ops env fenv w.toWgsl = w.evalWith ops fenv
-  | .ofF32 _, _ | .bitsOf _, _ => rfl
+  | .ofF32 _, _ => rfl
   | .shl w k, h => by
     simp only [Ir.FWord.checked, Bool.and_eq_true, decide_eq_true_eq] at h
     have hk : k < 2 ^ 32 := Nat.lt_trans h.1 (by decide)
@@ -809,17 +808,6 @@ theorem Ir.FWord.toWgsl_evalWord {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     | some x =>
       show (if (BitVec.ofNat 32 k).toNat < 32 then some (x <<< (BitVec.ofNat 32 k).toNat)
         else none) = some (x <<< k)
-      rw [Ir.shiftAmount k h.1, if_pos h.1]
-  | .shr w k, h => by
-    simp only [Ir.FWord.checked, Bool.and_eq_true, decide_eq_true_eq] at h
-    have hk : k < 2 ^ 32 := Nat.lt_trans h.1 (by decide)
-    simp only [Ir.FWord.toWgsl, Wgsl.Expr.evalWord, Wgsl.Expr.eval, hk, if_true,
-      w.toWgsl_evalWord ops env fenv h.2, Ir.FWord.evalWith]
-    cases Ir.FWord.evalWith ops fenv w with
-    | none => rfl
-    | some x =>
-      show (if (BitVec.ofNat 32 k).toNat < 32 then some (x >>> (BitVec.ofNat 32 k).toNat)
-        else none) = some (x >>> k)
       rw [Ir.shiftAmount k h.1, if_pos h.1]
 
 /-- For `n ≥ 1`, every product of the tree of a power reads a variable, and none is a
@@ -865,7 +853,7 @@ def Ir.F32Program.toWgsl (name : String) (p : Ir.F32Program) : Wgsl.F32FnDef whe
 
 /-- An `f32` expression that reads a variable in the IR's sense reads one in WGSL. -/
 theorem Ir.FExpr.hasVar_toWgsl : ∀ e : Ir.FExpr, e.hasVar = true → e.toWgsl.hasVar = true
-  | .var _, _ => rfl
+  | .var _, _ | .exponentField _, _ => rfl
   | .lit _ _, h => by simp [Ir.FExpr.hasVar] at h
   | .add a b, h | .sub a b, h | .mul a b, h | .div a b, h => by
     simp only [Ir.FExpr.hasVar, Bool.or_eq_true] at h
@@ -894,7 +882,7 @@ theorem Ir.FExpr.toWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     (fenv : List (String × F)) :
     ∀ e : Ir.FExpr, e.checked = true →
       Wgsl.Expr.evalF32 ops env fenv e.toWgsl = e.evalWith ops env fenv
-  | .var n, _ => rfl
+  | .var _, _ | .exponentField _, _ => rfl
   | .lit m e, h => by
     simp only [Ir.FExpr.checked] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, h, if_true, Ir.FExpr.evalWith]
@@ -1004,7 +992,7 @@ theorem Ir.F32Program.toWgsl_eval (name : String) (p : Ir.F32Program) (h : p.che
 `floor` is a const-expression. -/
 theorem Ir.FExpr.toWgsl_noConstArith :
     ∀ e : Ir.FExpr, e.checked = true → e.toWgsl.noConstArith = true
-  | .var _, _ | .lit _ _, _ => rfl
+  | .var _, _ | .lit _ _, _ | .exponentField _, _ => rfl
   | .add a b, h | .sub a b, h | .mul a b, h | .div a b, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, Bool.or_eq_true] at h
     have hv : (a.toWgsl.paren.hasVar || b.toWgsl.paren.hasVar) = true := by
@@ -1095,15 +1083,14 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.sub (.var "a") (.neg (.var "b"))).toWgsl.print = "(a) - (-b)"
 #guard (Ir.FExpr.mul (.var "x") (.neg (.lit 15 1))).toWgsl.print = "(x) * (-1.5)"
 #guard (Ir.FExpr.neg (.add (.var "a") (.var "b"))).toWgsl.print = "-((a) + (b))"
--- The bits of an `f32` variable (`bitsOf`) print as `bitcast<u32>(x)`; the program's lowering
--- has the IR's value (`1.0` shifted left by one is `2^127`).
-#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.ofBits (.shl (.bitsOf "x") 1))).toWgsl "f").print =
-  "fn f(x: f32) -> f32 {\n    return bitcast<f32>(bitcast<u32>(x) << 1u);\n}"
-#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.ofBits (.shl (.bitsOf "x") 1))).toWgsl "f").evalF32
-  Binary32.rne [.inr 0x3F800000] = some 0x7F000000
--- A right shift of a word prints as `>>`; the operand of a shift that is a shift is parenthesized.
-#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.ofBits (.shl (.shr (.bitsOf "x") 1) 1))).toWgsl "f").print =
-  "fn f(x: f32) -> f32 {\n    return bitcast<f32>((bitcast<u32>(x) >> 1u) << 1u);\n}"
+-- The exponent field (`exponentField`) prints as `f32((bitcast<u32>(x) >> 23u) & 255u)`; the
+-- program's lowering has the IR's value (`E - 127` of `0.75` is `-1`; `+∞` has none).
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.sub (.exponentField "x") (.lit 127 0))).toWgsl "f").print =
+  "fn f(x: f32) -> f32 {\n    return (f32((bitcast<u32>(x) >> 23u) & 255u)) - (127.);\n}"
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.sub (.exponentField "x") (.lit 127 0))).toWgsl "f").evalF32
+  Binary32.rne [.inr 0x3F400000] = some 0xBF800000
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.sub (.exponentField "x") (.lit 127 0))).toWgsl "f").evalF32
+  Binary32.rne [.inr 0x7F800000] = none
 #guard (Ir.Expr.sub (.var "a") (.lit 1)).toWgsl.print = "a - 1u"
 #guard ((Ir.Program.mk ["a", "b"] [] (.sub (.var "a") (.var "b"))).toWgsl "f").eval [3, 5] =
   some 0xFFFFFFFE

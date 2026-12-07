@@ -1,0 +1,8 @@
+# The tested claims of `lake exe generate bumps-manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+bumps_rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate bumps-rust`
+bumps_wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate bumps-wesl`
+bumps_cpu_matches_reference	has the bits of the IR program on the {bumps_cpu.rs.count} vector inputs on which the IR program has a value
+bumps_cpu_matches_reference	{bumps_cpu.rs.agree.bumps vectors.nan} results were NaN on both sides, {bumps_cpu.rs.agree.bumps vectors.nan_differ} of them with different bits
+bumps_cpu_matches_reference	the other {bumps_cpu.rs.none} inputs, on which the IR program has no value, are not compared

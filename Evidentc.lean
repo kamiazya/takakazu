@@ -22,6 +22,7 @@ import Evidentc.Ir.Loop
 import Evidentc.Ir.Let
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
+import Evidentc.Ir.SelectLe
 import Evidentc.Ir.Indexed
 import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32Indexed
@@ -32,6 +33,7 @@ import Evidentc.Ir.F32Rewrite
 import Evidentc.Ir.F32DivRecip
 import Evidentc.Ir.IndexedRewrite
 import Evidentc.Ir.U64
+import Evidentc.Ir.Rename
 import Evidentc.Ir.Exp
 import Evidentc.Wesl.Package
 import Evidentc.Outcomes
@@ -103,8 +105,9 @@ final public name is chosen). It holds what generators share regardless of their
   (`Ir.ArrayProgram`), with `Ir.ArrayProgram.checked` and, for a state update,
   `Ir.ArrayProgram.inPlaceChecked`; and programs with an `f32` result
   (`Ir.F32Program`: `f32` `+`, `-`, `*`, `/`, negation, decimal literals, the conversion from
-  `u32`, truncation toward zero, floor (toward negative infinity), a bit cast from a `u32` word converted from an `f32` or read as
-  its bit pattern, and shifted (`Ir.FWord`), defined only where Rust and WGSL agree, and `f32` declarations, each
+  `u32`, truncation toward zero, floor (toward negative infinity), a bit cast from a `u32` word converted from an `f32` and
+  shifted (`Ir.FWord`) and the biased exponent field of an `f32` variable (`Ir.FExpr.exponentField`),
+  defined only where Rust and WGSL agree, and `f32` declarations, each
   evaluated once), whose semantics is `Binary32.rne`, with `Ir.F32Program.checked`;
 * `Evidentc.Ir.Loop`: a loop of assignments is its body unrolled, with the counter replaced
   by each value (`Ir.Stmt.exec_loop_unroll`), and a loop whose body does not read the
@@ -120,6 +123,10 @@ final public name is chosen). It holds what generators share regardless of their
   `ptr<function, array<u32, N>>` in WGSL, `Ir.ArrayProgram.toRustInPlace_run` and
   `Ir.ArrayProgram.toWgslInPlace_run`; and for `f32` programs, over every
   binary32 interface, `Ir.F32Program.toRust_evalF32`, `Ir.F32Program.toWgsl_evalF32`);
+* `Evidentc.Ir.SelectLe`: `a ≤ b` (IEEE 754 compareQuietLessEqual, `Binary32.le`) and WGSL's
+  `step`, written with `selectLt` and literals (`Ir.FExpr.selectLe`, `Ir.FExpr.step`), through
+  both lowerings (`Ir.FExpr.selectLe_toRust`, `Ir.FExpr.selectLe_toWgsl`), with a sufficient
+  condition for them to be checked and kernel-decided controls;
 * `Evidentc.Ir.Horner`: polynomials in one `u32` variable (sums and products of the variable
   and literals) recognized with their coefficients in `BitVec 32` (`Ir.Expr.polyIn`) and
   written in Horner's form, `x * (...) + c`, where that has fewer operations (`Ir.Expr.horner`),
@@ -172,10 +179,16 @@ final public name is chosen). It holds what generators share regardless of their
   32 × 32 → 64 product), shifts by constants and the halves, each proven to compute the
   `BitVec 64` operation (`Ir.U64.Pair.eval_add`, `Ir.U64.Pair.eval_mul`, ...); a program built
   from them is lowered by the lowerings above, whose theorems cover it unchanged;
+* `Evidentc.Ir.Rename`: the renaming of the `f32` variables of expressions and declarations
+  (`Ir.FExpr.rename`, `Ir.renameDecls`, with a prefix `Ir.prefixDecls`), proven to keep the
+  value of declarations that read only names in scope, for an injective renaming
+  (`Ir.execFDecls_rename`), so that a list of declarations can be spliced more than once;
 * `Evidentc.Ir.Exp`: `exp` on binary32 as an `f32` program (`Ir.Exp.program`): argument
   reduction by `ln 2` with a two-part constant, a polynomial in Horner form and a scale built by
   a bit cast; its value is stated over every binary32 interface (`Ir.Exp.program_evalWith`);
   its error bound against the real exponential is proven in experiments/binary32-real;
+  `Ir.Exp.decls p x` and `Ir.Exp.result p` are its declarations and result with the prefix `p` on
+  the argument expression `x`, of value `Ir.Exp.value` (`Ir.Exp.decls_evalWith`);
 * `Evidentc.Ir.Indexed`: indexed programs (`Ir.IndexedProgram`), which update one array of
   words in place with `load` and `store` at index expressions, and loops over them; every index
   of a checked program is proven within the length of the array, from an interval computed

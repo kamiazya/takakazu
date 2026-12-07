@@ -91,7 +91,8 @@ result expression (`FExpr`): an `f32` variable, a decimal literal `m / 10 ^ e`, 
 `a - b`, `a * b`, `a / b`, the negation `-a`, the square root `√a`, the integer part `trunc a` (truncated toward
 zero), `floor a` (rounded toward negative infinity), the conversion of a `u32` expression to `f32`, `x ^ n`, an `f32` variable `x` raised to
 a constant natural number `n`, the `f32` value whose bit pattern is a word `w` (`FWord`):
-an `f32` variable converted to `u32` (truncated toward zero), shifted left by constants, or
+an `f32` variable converted to `u32` (truncated toward zero), shifted left by constants, the
+biased exponent field of an `f32` variable as an `f32` integer (`exponentField x`), or
 `selectLt a b t f`, which is `t` if `a < b` and `f` otherwise (see Comparison below). An
 `f32` variable is an `f32` parameter or a declaration. A declaration `(n, e)` binds `n`,
 immutably, to the value of `e`, which reads the `u32` variables after the statements, the
@@ -117,9 +118,12 @@ binary32 interface it is `Binary32Ops.lt`; in `Binary32.rne` it is IEEE 754 comp
 `Binary32.lt_of_isNaN_right`), false on two zeros of either sign (`Binary32.lt_zero_zero`), and
 otherwise the order of the values, with `-∞` below and `+∞` above every finite value
 (`Binary32.neg_inf_lt_of_isFinite`, `Binary32.lt_inf_of_isFinite`). The chosen value is returned
-unchanged, NaN, infinity or signed zero, so nothing is rounded. `a ≤ b`, `a > b` and `a ≥ b`
-are written by exchanging the operands or the two values; this changes the result only where
-an operand is a NaN, which `<` keeps apart from every other value. `min`, `max` and `clamp` are
+unchanged, NaN, infinity or signed zero, so nothing is rounded. `a > b` is `b < a`. `a ≤ b`
+and `a ≥ b` written by exchanging the operands and the two values (`selectLt b a f t`) differ
+from IEEE 754 compareQuietLessEqual where an operand is a NaN: they choose `t` there.
+`FExpr.selectLe a b t f` gives compareQuietLessEqual (`Binary32.le`, `FExpr.selectLe_rne`),
+with two more `selectLt` that choose `f` when an operand is a NaN, and `FExpr.step` is WGSL's
+`step` written with it. `min`, `max` and `clamp` are
 not primitives: they are `selectLt` (`FExpr.min`, `FExpr.max`, `FExpr.clamp`, whose values are
 `FExpr.min_evalWith`, `FExpr.max_evalWith`, `FExpr.clamp_evalWith`), with `min` and `max` as
 WGSL defines them through `<`, and both lowerings print that comparison and choice, not a
@@ -1253,24 +1257,13 @@ inductive Ty where
   deriving Repr, DecidableEq
 
 /-- A `u32` word computed from an `f32` variable, inside an `f32` expression: the variable
-converted to `u32` (`ofF32`, truncated toward zero; `Binary32Ops.toU32`) or its bit pattern
-(`bitsOf`; `Binary32Ops.toBits`), shifted left or right (logically) by constants. Its leaves are
-names, so `FExpr` does not nest in it. -/
+converted to `u32` (`ofF32`, truncated toward zero; `Binary32Ops.toU32`), shifted left by
+constants. Its leaves are names, so `FExpr` does not nest in it. -/
 inductive FWord where
   /-- The `f32` variable `x` converted to `u32`, truncated toward zero. -/
   | ofF32 (x : String)
-  /-- The bit pattern of the `f32` variable `x`, as a `u32` value (`Binary32Ops.toBits`; in
-  `Binary32.rne`, `Binary32.toBits`, the pattern itself on every value, which rounds nothing).
-  Lowered to `x.to_bits()` in Rust and `bitcast<u32>(x)` in WGSL. The operation is exact; what is
-  assumed of the targets is that the variable holds the model's bits: a NaN that an operation
-  produced may have other bits on a target than the model's `0x7FC00000`, and WGSL may flush a
-  subnormal, ignore the sign of a zero or give an indeterminate NaN or infinity (§ 15.7.2), so a
-  program that reads the bits of such a value has the model's value only up to those bits. -/
-  | bitsOf (x : String)
   /-- `w << k`. -/
   | shl (w : FWord) (k : Nat)
-  /-- `w >> k`, the logical (unsigned) right shift. -/
-  | shr (w : FWord) (k : Nat)
   deriving Repr, DecidableEq
 
 /-- An `f32` expression. -/
@@ -1305,6 +1298,13 @@ inductive FExpr where
   /-- The `f32` value whose bit pattern is the word `w` (`Binary32.ofBits` in
   `Binary32.rne`: no value unless the pattern is a normal number). -/
   | ofBits (w : FWord)
+  /-- The biased exponent field of the `f32` variable `x` (bits 23 to 30 of its pattern), an
+  integer from `0` to `254`, converted to `f32` (`Binary32Ops.exponentField`, then
+  `Binary32Ops.ofU32`; in `Binary32.rne`, `Binary32.exponentField`: no value for an infinity or a
+  NaN, `0` for a zero or a subnormal, exact). For a positive normal `x` it is `⌊log₂ x⌋ + 127`.
+  Lowered to `((x.to_bits() >> 23u32) & 0xffu32) as f32` in Rust and
+  `f32((bitcast<u32>(x) >> 23u) & 0xffu)` in WGSL. -/
+  | exponentField (x : String)
   /-- `t` if `a < b`, otherwise `f` (`Binary32Ops.lt`; in `Binary32.rne`, `Binary32.lt`, IEEE 754
   compareQuietLess: false when `a` or `b` is a NaN, and false on two zeros of either sign). All
   four operands are evaluated, and the value is one of `t` and `f`, unchanged: nothing is
@@ -1367,6 +1367,41 @@ Rust's `f32::clamp` panics when `lo > hi` or when a bound is a NaN, and computes
 operand that is not a variable or a literal is better bound by a declaration first. -/
 def FExpr.clamp (x lo hi : FExpr) : FExpr := .selectLt hi x hi (FExpr.max x lo)
 
+/-- The NaN guard of `FExpr.selectLe`: for a literal `c`, just `y`, since a literal is never a
+NaN (`Binary32.isNaN_ofDecimal`) and comparing two literals would not be checked; otherwise `y`
+if `c < 1.0` or `0.0 < c`, and `n` if not. In `Binary32.rne` it is `y` when `c` is not a NaN and
+`n` when it is (`FExpr.selectLeGuard_rne`, from `Binary32.lt_one_or_zero_lt`: a value that is
+not a NaN is below `1.0` or above `+0`, and a NaN is neither). For a `c` that is not a literal,
+`c` and `y` are each printed twice and `n` once. -/
+def FExpr.selectLeGuard (c y n : FExpr) : FExpr :=
+  match c with
+  | .lit _ _ => y
+  | _ => .selectLt c (.lit 1 0) y (.selectLt (.lit 0 0) c y n)
+
+/-- `selectLe a b t f`: `t` if `a ≤ b`, otherwise `f`, where `a ≤ b` is IEEE 754
+compareQuietLessEqual in `Binary32.rne` (`Binary32.le`, `FExpr.selectLe_rne`): false when either
+operand is a NaN, true on two zeros of either sign. It is `f` if `b < a`, otherwise the NaN
+guards (`FExpr.selectLeGuard`) of `a` and of `b` choose `t` when neither is a NaN, and `f`
+otherwise; a literal operand gets no guard, as it is never a NaN. Exchanging the operands of
+`selectLt` alone (`selectLt b a f t`) chooses `t` on a NaN. All four operands are evaluated.
+When neither `a` nor `b` is a literal, `a` is printed three times, `b` five times, and `t` and
+`f` four times each; when `b` is a literal, `a` three times and `b` once, and `t` and `f` twice
+each; when `a` is a literal, `a` once, `b` three times, and `t` and `f` twice each. So an operand
+that is not a variable or a literal is better bound by a declaration first. The expression is
+checked when one of `a` and `b` reads a variable and each reads a variable or is a literal
+(`FExpr.selectLe_checked`). -/
+def FExpr.selectLe (a b t f : FExpr) : FExpr :=
+  .selectLt b a f (FExpr.selectLeGuard a (FExpr.selectLeGuard b t f) f)
+
+/-- `step edge x`: WGSL's `step(edge, x)`, `1.0` if `edge ≤ x`, otherwise `0.0`, with
+`≤` the compareQuietLessEqual of `FExpr.selectLe`, so `0.0` when `edge` or `x` is a NaN
+(`FExpr.step_rne`, `FExpr.step_nan`). Both lowerings print the comparisons and choices of
+`FExpr.selectLe`, never WGSL's built-in `step`, whose result on a NaN is not stated here. `edge`
+is printed three times and `x` five times, or, for a literal `edge`, once and three times. It is
+checked when one of `edge` and `x` reads a variable and each reads a variable or is a literal
+(`FExpr.step_checked`), as `step 87.0 x` is (`FExpr.step_lit_checked`). -/
+def FExpr.step (edge x : FExpr) : FExpr := FExpr.selectLe edge x (.lit 1 0) (.lit 0 0)
+
 /-- `fract a`: the fractional part `a - floor(a)`, a subtraction (`FExpr.fract_evalWith`), not an
 operation of its own. In `Binary32.rne` it is `x - floor(x)` rounded once, which is defined on every
 bit pattern but not always exact: a negative `x` near zero gives a difference that is not a
@@ -1381,13 +1416,11 @@ section F32
 
 variable {F : Type} (ops : Binary32Ops F)
 
-/-- The value of a word: `fenv` holds the `f32` variables. A shift by `k` is `<<< k` or `>>> k`,
-which is `0` from `k = 32` up; `FWord.checked` bounds `k` below `32`. -/
+/-- The value of a word: `fenv` holds the `f32` variables. A shift by `k` is `<<< k`, which
+is `0` from `k = 32` up; `FWord.checked` bounds `k` below `32`. -/
 def FWord.evalWith (fenv : List (String × F)) : FWord → Option (BitVec 32)
   | .ofF32 x => do ops.toU32 (← fenv.lookup x)
-  | .bitsOf x => do ops.toBits (← fenv.lookup x)
   | .shl w k => do pure ((← w.evalWith fenv) <<< k)
-  | .shr w k => do pure ((← w.evalWith fenv) >>> k)
 
 /-- The value of an `f32` expression: `env` holds the `u32` variables, `fenv` the `f32`
 variables, the head innermost. -/
@@ -1405,6 +1438,7 @@ def FExpr.evalWith (env : Env) (fenv : List (String × F)) : FExpr → Option F
   | .trunc a => do pure (ops.trunc (← a.evalWith env fenv))
   | .floor a => do pure (ops.floor (← a.evalWith env fenv))
   | .ofBits w => do ops.ofBits (← w.evalWith ops fenv)
+  | .exponentField x => do pure (ops.ofU32 (← ops.exponentField (← fenv.lookup x)))
   | .selectLt a b t f => do
     let x ← a.evalWith env fenv
     let y ← b.evalWith env fenv
@@ -1505,26 +1539,30 @@ IEEE 754 binary32 with round-to-nearest-even (`Binary32.rne`). -/
 def F32Program.eval (p : F32Program) (args : List (BitVec 32 ⊕ BitVec 32)) : Option (BitVec 32) :=
   p.evalWith Binary32.rne args
 
-/-- The bits of an `f32` variable are its value, on every bit pattern, NaNs, infinities, zeros
-and subnormals included: in `Binary32.rne` a value is its bit pattern (`Binary32.toBits`). -/
-theorem FWord.bitsOf_evalWith_rne (n : String) (x : BitVec 32) (fenv : List (String × BitVec 32)) :
-    (FWord.bitsOf n).evalWith Binary32.rne ((n, x) :: fenv) = some x := by
-  simp [FWord.evalWith, List.lookup, Binary32.rne, Binary32.toBits]
+/-- **The exponent field in `Binary32.rne`**: on every bit pattern `x` of the variable, the
+conversion to `f32` of its biased exponent field `E` where `x` is finite, and no value where it is
+an infinity or a NaN. -/
+theorem FExpr.exponentField_evalWith_rne (n : String) (x : BitVec 32) (env : Env)
+    (fenv : List (String × BitVec 32)) :
+    (FExpr.exponentField n).evalWith Binary32.rne env ((n, x) :: fenv) =
+      if Binary32.isFinite x then some (Binary32.ofU32 (BitVec.ofNat 32 (Binary32.expField x)))
+      else none := by
+  simp only [FExpr.evalWith, List.lookup, beq_self_eq_true, Binary32.rne, Binary32.exponentField,
+    Option.bind_eq_bind, Option.some_bind]
+  cases Binary32.isFinite x <;> rfl
 
-/-- **The round trip of the bits**: `ofBits (bitsOf x)` is `Binary32.ofBits x` on every bit
-pattern `x`, that is `x` where `x` is a normal number and no value otherwise (a zero, a subnormal,
-an infinity or a NaN), because `FExpr.ofBits` has a value only on normal patterns
-(`Binary32.ofBits`, where Rust's `f32::from_bits` and WGSL's `bitcast<f32>` agree). The reading of
-the bits (`FWord.bitsOf_evalWith_rne`) loses nothing. -/
-theorem F32Program.eval_ofBits_bitsOf (x : BitVec 32) :
-    (F32Program.mk [("x", .f32)] [] [] (.ofBits (.bitsOf "x"))).eval [.inr x] = Binary32.ofBits x := by
-  simp [F32Program.eval, F32Program.evalWith, bindParams, execStmts, execFDecls, FExpr.evalWith,
-    FWord.evalWith, List.lookup, Binary32.rne, Binary32.toBits]
-
-/-- `ofBits (bitsOf x)` is `x` on every normal `x`. -/
-theorem F32Program.eval_ofBits_bitsOf_of_isNormal (x : BitVec 32) (h : Binary32.isNormal x = true) :
-    (F32Program.mk [("x", .f32)] [] [] (.ofBits (.bitsOf "x"))).eval [.inr x] = some x := by
-  rw [F32Program.eval_ofBits_bitsOf, Binary32.ofBits, if_pos h]
+/-- **The exponent field is an exact integer**: on every finite bit pattern `x` with biased
+exponent field `E` (`0 ≤ E ≤ 254`), the value of `exponentField` in `Binary32.rne` is a finite `f32`
+whose value is `E` (in units of `2^-149`, `Binary32.signedUnits`); the conversion rounds nothing.
+The 255 conversions are decided by the kernel (`Binary32.ofU32_exact_of_lt`). -/
+theorem FExpr.exponentField_evalWith_rne_exact (n : String) (x : BitVec 32) (env : Env)
+    (fenv : List (String × BitVec 32)) (h : Binary32.isFinite x = true) :
+    ∃ z, (FExpr.exponentField n).evalWith Binary32.rne env ((n, x) :: fenv) = some z ∧
+      Binary32.isFinite z = true ∧ Binary32.signedUnits z = (Binary32.expField x : Int) * 2 ^ 149 := by
+  have hE : Binary32.expField x < 256 := by
+    have := x.isLt; simp only [Binary32.expField]; omega
+  rw [FExpr.exponentField_evalWith_rne, if_pos h]
+  exact ⟨_, rfl, Binary32.ofU32_exact_of_lt _ hE⟩
 
 /-- In `Binary32.rne`, `clamp x lo hi` is `min (max x lo) hi` whenever `hi < lo` is false (for
 `lo ≤ hi`, and when a bound is a NaN), by the transitivity of `<` (`Binary32.lt_trans`). -/
@@ -1549,6 +1587,101 @@ theorem FExpr.clamp_eval_min_max (env : Env) (fenv : List (String × BitVec 32))
     · simp [hvl, huv, hul]
   · simp [hvl]
 
+/-- The guard of a `c` that is not a literal is the comparison with `1.0` and `+0`. -/
+theorem FExpr.selectLeGuard_of_not_lit {c : FExpr} (h : ∀ m e, c ≠ .lit m e) (y n : FExpr) :
+    FExpr.selectLeGuard c y n = .selectLt c (.lit 1 0) y (.selectLt (.lit 0 0) c y n) := by
+  cases c <;> first | rfl | exact absurd rfl (h _ _)
+
+/-- The NaN guard in `Binary32.rne`: `n` if the value of `c` is a NaN, otherwise `y`, for every
+`c`, a literal included. -/
+theorem FExpr.selectLeGuard_rne (env : Env) (fenv : List (String × BitVec 32)) {c y n : FExpr}
+    {x u v : BitVec 32} (hc : c.evalWith Binary32.rne env fenv = some x)
+    (hy : y.evalWith Binary32.rne env fenv = some u)
+    (hn : n.evalWith Binary32.rne env fenv = some v) :
+    (FExpr.selectLeGuard c y n).evalWith Binary32.rne env fenv =
+      some (if Binary32.isNaN x then v else u) := by
+  by_cases hl : ∃ m e, c = .lit m e
+  · obtain ⟨m, e, rfl⟩ := hl
+    have hx : Binary32.ofDecimal m e = x := Option.some.inj hc
+    subst hx
+    simp only [Binary32.isNaN_ofDecimal, Bool.false_eq_true, if_false]
+    exact hy
+  · rw [FExpr.selectLeGuard_of_not_lit (fun m e h => hl ⟨m, e, h⟩)]
+    have h1 : Binary32.rne.ofDecimal 1 0 = 0x3F800000 := by decide +kernel
+    have h0 : Binary32.rne.ofDecimal 0 0 = 0x00000000 := by decide +kernel
+    have hlt : Binary32.rne.lt = Binary32.lt := rfl
+    have gx := Binary32.lt_one_or_zero_lt x
+    simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.some_bind,
+      Option.pure_def, Option.some.injEq]
+    cases h₂ : Binary32.lt x 0x3F800000 <;> cases h₃ : Binary32.lt 0x00000000 x <;> simp_all
+
+/-- The NaN guard has no value when `y` has none. -/
+theorem FExpr.selectLeGuard_none (env : Env) (fenv : List (String × BitVec 32)) {c y : FExpr}
+    (n : FExpr) (hy : y.evalWith Binary32.rne env fenv = none) :
+    (FExpr.selectLeGuard c y n).evalWith Binary32.rne env fenv = none := by
+  by_cases hl : ∃ m e, c = .lit m e
+  · obtain ⟨m, e, rfl⟩ := hl
+    exact hy
+  · rw [FExpr.selectLeGuard_of_not_lit (fun m e h => hl ⟨m, e, h⟩)]
+    simp only [FExpr.evalWith, hy]
+    cases c.evalWith Binary32.rne env fenv <;> rfl
+
+/-- `selectLe a b t f` in `Binary32.rne`: `t` if `Binary32.le x y` (IEEE 754
+compareQuietLessEqual) of the values `x` of `a` and `y` of `b`, otherwise `f`, on every pair of
+bit patterns, NaNs and zeros included. -/
+theorem FExpr.selectLe_rne (env : Env) (fenv : List (String × BitVec 32)) (a b t f : FExpr) :
+    (FExpr.selectLe a b t f).evalWith Binary32.rne env fenv = (do
+      let x ← a.evalWith Binary32.rne env fenv
+      let y ← b.evalWith Binary32.rne env fenv
+      let u ← t.evalWith Binary32.rne env fenv
+      let v ← f.evalWith Binary32.rne env fenv
+      pure (if Binary32.le x y then u else v)) := by
+  have key : ∀ x y u v : BitVec 32,
+      (if Binary32.lt y x = true then v
+        else if Binary32.isNaN x = true then v else if Binary32.isNaN y = true then v else u) =
+      (if Binary32.le x y = true then u else v) := by
+    intro x y u v
+    rw [Binary32.le_eq_not_lt]
+    cases Binary32.lt y x <;> cases Binary32.isNaN x <;> cases Binary32.isNaN y <;> rfl
+  simp only [FExpr.selectLe, FExpr.evalWith]
+  cases ha : a.evalWith Binary32.rne env fenv <;> cases hb : b.evalWith Binary32.rne env fenv <;>
+    cases ht : t.evalWith Binary32.rne env fenv <;> cases hf : f.evalWith Binary32.rne env fenv <;>
+    try rfl
+  all_goals first
+    | (rw [FExpr.selectLeGuard_none env fenv f (FExpr.selectLeGuard_none env fenv f ht)]; rfl)
+    | (rw [FExpr.selectLeGuard_rne env fenv ha (FExpr.selectLeGuard_rne env fenv hb ht hf) hf]
+       exact congrArg some (key _ _ _ _))
+
+/-- `step edge x` in `Binary32.rne`: `1.0` (`0x3F800000`) if `Binary32.le e y` of the values `e`
+of `edge` and `y` of `x`, otherwise `+0` (`0x00000000`). -/
+theorem FExpr.step_rne (env : Env) (fenv : List (String × BitVec 32)) (edge x : FExpr) :
+    (FExpr.step edge x).evalWith Binary32.rne env fenv = (do
+      let e ← edge.evalWith Binary32.rne env fenv
+      let y ← x.evalWith Binary32.rne env fenv
+      pure (if Binary32.le e y then 0x3F800000 else 0x00000000)) := by
+  have h1 : (FExpr.lit 1 0).evalWith Binary32.rne env fenv = some 0x3F800000 := by
+    show some (Binary32.rne.ofDecimal 1 0) = _
+    decide +kernel
+  have h0 : (FExpr.lit 0 0).evalWith Binary32.rne env fenv = some 0x00000000 := by
+    show some (Binary32.rne.ofDecimal 0 0) = _
+    decide +kernel
+  rw [FExpr.step, FExpr.selectLe_rne, h1, h0]
+  cases edge.evalWith Binary32.rne env fenv <;> cases x.evalWith Binary32.rne env fenv <;> rfl
+
+/-- `step edge x` in `Binary32.rne` is `+0` when the value of `edge` or of `x` is a NaN. -/
+theorem FExpr.step_nan (env : Env) (fenv : List (String × BitVec 32)) (edge x : FExpr)
+    {e y : BitVec 32} (he : edge.evalWith Binary32.rne env fenv = some e)
+    (hx : x.evalWith Binary32.rne env fenv = some y)
+    (h : (Binary32.isNaN e || Binary32.isNaN y) = true) :
+    (FExpr.step edge x).evalWith Binary32.rne env fenv = some 0x00000000 := by
+  have hle : Binary32.le e y = false := by
+    cases hn : Binary32.isNaN e
+    · simp only [hn, Bool.false_or] at h
+      exact Binary32.le_of_isNaN_right e h
+    · exact Binary32.le_of_isNaN_left hn y
+  rw [FExpr.step_rne, he, hx]
+  simp [hle]
+
 /-- **`a + -(x * k)` is `a - x * k`** in `Binary32.rne`, in every environment: the same bits on
 every input, NaNs and zeros of either sign included (`Binary32.rne_add_neg_mul`; subtraction is
 defined as the addition of the negation, `Binary32.subWith`). This is about round-to-nearest-even
@@ -1565,8 +1698,8 @@ theorem FExpr.add_neg_mul_eval (env : Env) (fenv : List (String × BitVec 32)) (
     simp only [Option.bind_eq_bind, Option.none_bind, Option.some_bind, Option.pure_def,
       Binary32.rne_add_neg_mul]
 
-/-- The expression reads a variable: an `f32` parameter, or a `u32` variable in a
-conversion. -/
+/-- The expression reads a variable: an `f32` parameter or declaration, or a `u32` variable in
+a conversion. -/
 def FExpr.hasVar : FExpr → Bool
   | .var _ => true
   | .lit _ _ => false
@@ -1575,21 +1708,22 @@ def FExpr.hasVar : FExpr → Bool
   | .ofU32 a => a.hasVar
   | .pow _ n => n != 0
   | .sqrt a | .trunc a | .floor a => a.hasVar
-  | .ofBits _ => true
+  | .ofBits _ | .exponentField _ => true
   | .selectLt _ _ t f => t.hasVar || f.hasVar
 
 /-- Every shift amount is below `32`: Rust rejects a constant shift of a `u32` by `32` or
 more (the deny-by-default lint `arithmetic_overflow`), and WGSL a const-expression shift
 amount that is not below the bit width (§ 8.10 Bit Expressions). The left operand of the
-shift is a conversion or a bit cast of a variable, which reads it, so the shift is never a const-expression. -/
+shift is a conversion, which reads a variable, so the shift is never a const-expression. -/
 def FWord.checked : FWord → Bool
-  | .ofF32 _ | .bitsOf _ => true
-  | .shl w k | .shr w k => decide (k < 32) && w.checked
+  | .ofF32 _ => true
+  | .shl w k => decide (k < 32) && w.checked
 
 /-- Every literal is `Binary32.literalOk`; every `+`, `-`, `*` and `/` has an operand that
 reads a variable (a negation `-a` need not: `a` is checked); the operand of every conversion reads a variable and is
 `Expr.checked`; the operand of every square root, truncation and floor reads a variable; every word
-is `FWord.checked`; the exponent of every power is between 2 and 16; an operand of the
+is `FWord.checked` (an exponent field reads its variable, so it needs no rule); the exponent of
+every power is between 2 and 16; an operand of the
 comparison of every `selectLt` reads a variable.
 
 The literal bound keeps every literal finite in every rounding direction and within the
@@ -1611,7 +1745,28 @@ and `x` instead, and the bound 16 bounds the printed tree, which has `n` leaves.
 comparisons keeps every comparison out of WGSL's const-expressions too, where it would compare
 `AbstractFloat` values, and gives the literal it compares the type `f32` in Rust, where a
 comparison of two literals would default to `f64`. A `selectLt` reads a variable (`hasVar`)
-when one of its two values does, which in Rust is what gives it the type `f32` by itself. -/
+when one of its two values does, which in Rust is what gives it the type `f32` by itself.
+
+An operation whose operands are all literals is therefore rejected, even where the source
+it is written from has one, such as `(-0.6) - (-1.0)` in `smoothstep(-1.0, -0.6, t)` or a product
+of two constant matrices. The intended way to write it is to bind one literal operand to an
+`f32` declaration of the program (`F32Program.decls`) and read the declaration as a variable:
+`.var` of a declaration reads a variable (`hasVar`), and both lowerings print the declaration
+as a `let`, which is not a const-expression in WGSL, so the operation runs in `f32` with one
+rounding, and the existing lowering theorems cover it. For example, with `t` an `f32` parameter,
+the result `((-0.6) - (-1.0)) * t`, written
+`.mul (.sub (.neg (.lit 6 1)) (.neg (.lit 10 1))) (.var "t")`, is rejected; with the
+declaration `("lo", .neg (.lit 10 1))` and the result
+`.mul (.sub (.neg (.lit 6 1)) (.var "lo")) (.var "t")` the program is checked, and the WGSL
+lowering prints
+
+```wgsl
+let lo: f32 = -1.0;
+return ((-0.6) - (lo)) * (t);
+```
+
+The declaration must be used (`F32Program.declsUsed`), and its name must be fresh
+(`F32Program.declNamesFresh`). -/
 def FExpr.checked : FExpr → Bool
   | .var _ => true
   | .lit m e => Binary32.literalOk m e
@@ -1621,6 +1776,7 @@ def FExpr.checked : FExpr → Bool
   | .pow _ n => decide (2 ≤ n) && decide (n ≤ 16)
   | .sqrt a | .trunc a | .floor a => a.hasVar && a.checked
   | .ofBits w => w.checked
+  | .exponentField _ => true
   | .selectLt a b t f => (a.hasVar || b.hasVar) && a.checked && b.checked && t.checked && f.checked
 
 /-- The names of the `f32` parameters. -/
@@ -1646,21 +1802,28 @@ def F32Program.declNames (p : F32Program) : List String :=
   p.decls.map (·.1)
 
 /-- The names of the `f32` declarations are distinct, and none is the name of a parameter or
-of a `u32` statement. -/
+of a `u32` statement. The names are compared for distinctness through their codes
+(`Target.nameCode`, `F32Program.declNamesFresh_eq`), which `decide +kernel` compares more
+cheaply than strings. -/
 def F32Program.declNamesFresh (p : F32Program) : Bool :=
-  decide p.declNames.Nodup &&
+  decide (p.declNames.map Target.nameCode).Nodup &&
     p.declNames.all fun n => !(p.params.map (·.1)).contains n && !(stmtNames p.body).contains n
+
+theorem F32Program.declNamesFresh_eq (p : F32Program) :
+    p.declNamesFresh = (decide p.declNames.Nodup && p.declNames.all fun n =>
+      !(p.params.map (·.1)).contains n && !(stmtNames p.body).contains n) := by
+  simp only [F32Program.declNamesFresh, Target.nodup_map_nameCode]
 
 /-- The `f32` variable of the word is in `fs`. -/
 def FWord.within (fs : List String) : FWord → Bool
-  | .ofF32 x | .bitsOf x => fs.contains x
-  | .shl w _ | .shr w _ => w.within fs
+  | .ofF32 x => fs.contains x
+  | .shl w _ => w.within fs
 
 /-- Every name that the expression reads is in scope: every `f32` variable (and the base of
 every power, and the variable of every word) is in `fs`, and every `u32` variable that a
 conversion reads is in `us` (see `Expr.within`). -/
 def FExpr.within (us fs : List String) : FExpr → Bool
-  | .var n | .pow n _ => fs.contains n
+  | .var n | .pow n _ | .exponentField n => fs.contains n
   | .lit _ _ => true
   | .add a b | .sub a b | .mul a b | .div a b => a.within us fs && b.within us fs
   | .neg a => a.within us fs
@@ -1677,12 +1840,12 @@ def fDeclsInScope (us fs : List String) (r : FExpr) : List (String × FExpr) →
 
 /-- The word reads the `f32` variable `n`. -/
 def FWord.reads (n : String) : FWord → Bool
-  | .ofF32 x | .bitsOf x => x == n
-  | .shl w _ | .shr w _ => w.reads n
+  | .ofF32 x => x == n
+  | .shl w _ => w.reads n
 
 /-- The expression reads the `f32` variable `n`. -/
 def FExpr.reads (n : String) : FExpr → Bool
-  | .var m => m == n
+  | .var m | .exponentField m => m == n
   | .lit _ _ | .ofU32 _ => false
   | .add a b | .sub a b | .mul a b | .div a b => a.reads n || b.reads n
   | .neg a => a.reads n
@@ -1702,7 +1865,7 @@ def F32Program.declsUsed (p : F32Program) : Bool :=
 
 /-- The expression reads the `u32` variable `n`, in a conversion to `f32`. -/
 def FExpr.readsU32 (n : String) : FExpr → Bool
-  | .var _ | .lit _ _ | .pow _ _ | .ofBits _ => false
+  | .var _ | .lit _ _ | .pow _ _ | .ofBits _ | .exponentField _ => false
   | .ofU32 a => a.reads n
   | .add a b | .sub a b | .mul a b | .div a b => a.readsU32 n || b.readsU32 n
   | .neg a => a.readsU32 n
@@ -1855,30 +2018,28 @@ def F32Program.uncheckedMessage : String :=
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "w") 23))).checked
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "w") 32))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "v") 23))).checked = false
--- The bits of an `f32` variable (`bitsOf`): those of the literal `1.0` are `0x3F800000`; the bit
--- cast back gives a normal value and no value for a subnormal, a zero or a NaN; `1.0` shifted left
--- by one is `2^127`.
-#guard (FWord.bitsOf "one").evalWith Binary32.rne [("one", Binary32.rne.ofDecimal 1 0)] = some 0x3F800000
-#guard (FWord.bitsOf "w").evalWith Binary32.rne [("w", 0x7FC00001)] = some 0x7FC00001
-#guard (FWord.bitsOf "v").evalWith Binary32.rne [("w", 0x3F800000)] = none
-#guard (F32Program.mk [("w", .f32)] [] [("one", .lit 1 0)] (.ofBits (.shl (.bitsOf "one") 0))).eval
-  [.inr 0] = some 0x3F800000
-#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.bitsOf "w"))).eval [.inr 0xC0490FDB] = some 0xC0490FDB
-#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.bitsOf "w"))).eval [.inr 0x00000001] = none
-#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.bitsOf "w"))).eval [.inr 0x80000000] = none
-#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.bitsOf "w"))).eval [.inr 0x7FC00000] = none
-#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.bitsOf "w") 1))).eval [.inr 0x3F800000] =
-  some 0x7F000000
-#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.bitsOf "w") 1))).checked
-#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.bitsOf "w") 32))).checked = false
-#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.bitsOf "v"))).checked = false
--- A right shift (`shr`), logical: the word `(bits(-w) >> 23) << 15` of `w = 2` is `(256 + 128) << 15`,
--- the normal number `2^-126 · 1.5`; a shift by 32 is rejected.
-#guard (F32Program.mk [("w", .f32)] [] [("n", .neg (.var "w"))] (.ofBits (.shl (.shr (.bitsOf "n") 23) 15))).eval
-  [.inr 0x40000000] = some 0x00C00000
-#guard (F32Program.mk [("w", .f32)] [] [("n", .neg (.var "w"))] (.ofBits (.shl (.shr (.bitsOf "n") 23) 15))).checked
-#guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shr (.bitsOf "w") 32))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [] (.trunc (.lit 25 1))).checked = false
+-- The biased exponent field (`exponentField`) as an `f32` integer: `127` for `1.0` and `-1.0`,
+-- `128` for `3.0`, `1` for the smallest normal, `254` for the largest finite value, `0` for `+0`,
+-- `-0` and the smallest and largest subnormals, no value for `+∞`, `-∞` and NaNs of either sign;
+-- the program `E - 127` gives `⌊log₂ x⌋` for normal `x`; the variable must be in scope.
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x3F800000] = some 0x42FE0000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0xBF800000] = some 0x42FE0000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x40400000] = some 0x43000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x00800000] = some 0x3F800000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x7F7FFFFF] = some 0x437E0000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x00000000] = some 0x00000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x80000000] = some 0x00000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x00000001] = some 0x00000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x807FFFFF] = some 0x00000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x7F800000] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0xFF800000] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x7FC00000] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0xFFC00001] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.sub (.exponentField "w") (.lit 127 0))).eval
+  [.inr 0x3F400000] = some 0xBF800000
+#guard (F32Program.mk [("w", .f32)] [] [] (.sub (.exponentField "w") (.lit 127 0))).checked
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "v")).checked = false
 -- Floor and fract: `floor(-2.5) = -3`, `floor(-0) = -0`, `floor(2^23 + 2) = 2^23 + 2`;
 -- `fract(-2.5) = 0.5`, `fract(-0) = +0`, `fract(-2^-25) = 1`, `fract(-∞)` is a NaN.
 #guard (F32Program.mk [("w", .f32)] [] [] (.floor (.var "w"))).eval [.inr 0xC0200000] =

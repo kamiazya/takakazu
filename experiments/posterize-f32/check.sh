@@ -27,6 +27,9 @@
 # rounding of fract predicted in PREREGISTRATION.md (counted with TwoSum), and two mutated programs
 # (trunc in place of floor, x - trunc(x) in place of fract) that the vectors must reject on
 # negative inputs only.
+# Then step and selectLe (PosterizeF32.SelectLe): their generated Rust and WESL (rustc, naga; no
+# <= or built-in step printed), and the Rust against an oracle written with Rust's own <= on f32
+# on a fixed list of bit patterns and all ordered pairs of them (select_le_cpu.rs).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
 # experiments/gpu-conformance/run-posterize.sh (records/posterize.json), by
@@ -102,7 +105,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 37 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 48 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/posterize_f32.rs
@@ -350,6 +353,28 @@ floor_mutant() {
 for m in floor_trunc fract_trunc; do
   floor_mutant "$m"
 done
+
+step "step and selectLe (PosterizeF32.SelectLe): code generation, rustc and naga"
+lake exe generate select-le-rust > out/select_le.rs
+lake exe generate select-le-wesl > out/select_le.wesl
+for f in out/select_le.rs out/select_le.wesl; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+# <= is printed as comparisons < and choices, never as Rust's <= or WGSL's built-in step.
+if grep -nE '<=|[^_a-z]step\(' out/select_le.rs out/select_le.wesl | grep -v ':[0-9]*: *//'; then
+  echo "the emitted code uses <= or a built-in step" >&2
+  exit 1
+fi
+bash "$checker" rust out out/select_le.rs
+bash "$checker" wgsl out/select_le.wesl
+
+step "step and selectLe: the emitted Rust against an oracle written with Rust's <= on f32"
+rustc --edition=2021 -Dwarnings -O select_le_cpu.rs --extern select_le=out/libselect_le.rlib -o out/select_le_cpu
+./out/select_le_cpu | tee out/select_le_cpu.log
+python3 "$tc" grab-all "$rec" step_cpu. out/select_le_cpu.log \
+  '^(?P<key>step_of): (?P<inputs>[0-9]+) inputs, (?P<mismatched>[0-9]+) mismatched against the oracle, (?P<ones>[0-9]+) results 1\.0; the oracle differs from !\(x < 0\.5\) on (?P<lt>[0-9]+)$'
+python3 "$tc" grab-all "$rec" le_cpu. out/select_le_cpu.log \
+  '^(?P<key>select_le): (?P<pairs>[0-9]+) ordered pairs, (?P<mismatched>[0-9]+) mismatched against the oracle, (?P<ones>[0-9]+) results 1\.0; the oracle differs from x < y on (?P<lt>[0-9]+)$'
 
 step "tested claims: the manifest states what the checks above and the record of run-posterize.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json

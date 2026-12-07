@@ -39,12 +39,18 @@
 # against the Lean vectors and against the proven bound on every f32 value with
 # 1/16 <= x <= 16, the negative controls (two mutants that must leave the bound), and its tested
 # claims with the rules in tested-claims-rings.txt, with a copy with a wrong count that must fail.
-# Then the exponent of x read from its bits (F32Transcendentals.Bits): its code generation and the
-# static cost against the committed bits-cost.json, rustc and naga on the emitted code, the
-# emitted Rust against the Lean vectors and against floor(log2 x) on every f32 bit pattern with the
-# sign bit clear, a negative control (the right shift by 24) that must give other results, and
-# its tested claims with the rules in tested-claims-bits.txt, with a copy with a wrong count that
-# must fail.
+# Then the two Gaussian bumps (F32Transcendentals.Bumps, two copies of the core's exponential
+# spliced by Evidentc.Ir.Exp.decls; no error bound): its code generation and the static cost
+# against the committed bumps-cost.json, rustc and naga on the emitted code, the requirement
+# checker on the proven claims, the emitted Rust against the Lean vectors on the inputs where the
+# IR program has a value (and a changed vector that it must reject), and its tested claims with the
+# rules in tested-claims-bumps.txt, with a copy with a wrong count that must fail.
+# Then the exponent of x read from its exponent field (F32Transcendentals.Bits, with the core's
+# FExpr.exponentField): its code generation and the static cost against the committed
+# bits-cost.json, rustc and naga on the emitted code, the emitted Rust against the Lean vectors
+# and against floor(log2 |x|) on every finite f32 bit pattern, two negative controls (the right
+# shift by 24 in the emitted Rust, and the bias 126) that must give other results, and its tested
+# claims with the rules in tested-claims-bits.txt, with a copy with a wrong count that must fail.
 #
 # No GPU run is part of this experiment.
 #
@@ -116,7 +122,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 46 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 58 <<<"$axioms"
 
 step "log: code generation (log-rust, log-wesl, log-vectors, log-manifest) and the static cost"
 lake exe generate log-rust > out/log_f32.rs
@@ -240,6 +246,23 @@ grep -qF 'let s_t: f32 = ((lnx) * (0.6366197723675814)) + (4.5);' out/rings_f32.
 lake exe generate rings-cost > out/rings_cost.json
 python3 ../../scripts/cost-check.py rings-cost.json out/rings_cost.json out/rings_manifest.json
 
+step "bumps: code generation (bumps-rust, bumps-wesl, bumps-vectors, bumps-manifest) and the static cost"
+lake exe generate bumps-rust > out/bumps_f32.rs
+lake exe generate bumps-wesl > out/bumps_f32.wesl
+lake exe generate bumps-vectors > out/bumps_vectors.txt
+lake exe generate bumps-manifest > out/bumps_manifest.json
+for f in out/bumps_f32.rs out/bumps_f32.wesl out/bumps_vectors.txt out/bumps_manifest.json; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+# The two copies of the exponential, with their own prefixes, each reading its own argument.
+for line in 'let ea_x: f32 = (0.0) - ((a) * (a));' 'let eb_x: f32 = (0.0) - ((b) * (b));' \
+    'let ea_t: f32 = ((ea_x) * (1.4426950408889634)) + (127.5);' \
+    'let eb_t: f32 = ((eb_x) * (1.4426950408889634)) + (127.5);'; do
+  grep -qF "$line" out/bumps_f32.rs || { echo "out/bumps_f32.rs lacks: $line" >&2; exit 1; }
+done
+lake exe generate bumps-cost > out/bumps_cost.json
+python3 ../../scripts/cost-check.py bumps-cost.json out/bumps_cost.json out/bumps_manifest.json
+
 step "bits: code generation (bits-rust, bits-wesl, bits-vectors, bits-manifest) and the static cost"
 lake exe generate bits-rust > out/exponent_f32.rs
 lake exe generate bits-wesl > out/exponent_f32.wesl
@@ -248,17 +271,17 @@ lake exe generate bits-manifest > out/bits_manifest.json
 for f in out/exponent_f32.rs out/exponent_f32.wesl out/bits_vectors.txt out/bits_manifest.json; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
-# The exponent is read from the bits of -x, shifted right and then left.
-grep -qF 'let s: f32 = f32::from_bits((nx.to_bits() >> 23u32) << 15u32);' out/exponent_f32.rs \
-  || { echo "out/exponent_f32.rs does not read the bits of nx" >&2; exit 1; }
-grep -qF 'let s: f32 = bitcast<f32>((bitcast<u32>(nx) >> 23u) << 15u);' out/exponent_f32.wesl \
-  || { echo "out/exponent_f32.wesl does not read the bits of nx" >&2; exit 1; }
+# The exponent field is read from the bits of x, shifted right by 23 and masked to 8 bits.
+grep -qF '(((x.to_bits() >> 23u32) & 255u32) as f32) - (127.)' out/exponent_f32.rs \
+  || { echo "out/exponent_f32.rs does not read the exponent field of x" >&2; exit 1; }
+grep -qF 'return (f32((bitcast<u32>(x) >> 23u) & 255u)) - (127.);' out/exponent_f32.wesl \
+  || { echo "out/exponent_f32.wesl does not read the exponent field of x" >&2; exit 1; }
 lake exe generate bits-cost > out/bits_cost.json
 python3 ../../scripts/cost-check.py bits-cost.json out/bits_cost.json out/bits_manifest.json
 
 step "every theorem named by a proven claim is listed in Axioms.lean, or for the bounds in ../exp-f32/Axioms.lean"
 python3 - Axioms.lean ../exp-f32/Axioms.lean out/log_manifest.json out/sincos_manifest.json \
-  out/rings_manifest.json out/bits_manifest.json <<'PY'
+  out/rings_manifest.json out/bumps_manifest.json out/bits_manifest.json <<'PY'
 import json, re, sys
 axioms, bound_axioms, *manifests = sys.argv[1:]
 def listed(path):
@@ -411,41 +434,82 @@ n=$(sed -n 's/^rings bound: \([0-9]*\) values.*/\1/p' out/rings_cpu_bound.log)
 python3 "$tc" teeth "$rec" tested-claims-rings.txt out/rings_manifest.json rings_cpu_within_bound \
   "the $n f32 values" "the $((n + 1)) f32 values"
 
+step "bumps: rustc and naga on the emitted code (shared checker)"
+bash "$checker" rust out out/bumps_f32.rs
+bash "$checker" wgsl out/bumps_f32.wesl
+python3 "$tc" set "$rec" naga-cli "$(naga --version)"
+lake exe generate bumps-check bumps_ir_value=proven,bumps_rust_ast_denotes_program=proven,bumps_wgsl_ast_denotes_program=proven
+
+step "bumps: the emitted Rust against the Lean vectors, on the inputs where the IR program has a value"
+rustc --edition=2021 -Dwarnings -O bumps_cpu.rs --extern bumps_f32=out/libbumps_f32.rlib -o out/bumps_cpu
+./out/bumps_cpu out/bumps_vectors.txt | tee out/bumps_cpu.log
+python3 "$tc" grab "$rec" bumps_cpu.rs.count out/bumps_cpu.log '^vectors matched by the compiled Rust bumps_f32: ([0-9]+) '
+python3 "$tc" grab "$rec" bumps_cpu.rs.none out/bumps_cpu.log '^vectors matched by the compiled Rust bumps_f32: [0-9]+ \(([0-9]+) without a value skipped\)$'
+python3 "$tc" grab-all "$rec" bumps_cpu.rs.agree. out/bumps_cpu.log \
+  '^(?P<key>bumps vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+# Teeth: the result for (a, b) = (0, 0) (a line "0 0 z") moved by one unit in the last place must
+# be rejected.
+awk '$1 == 0 && $2 == 0 { $3 = $3 + 1 } { print }' out/bumps_vectors.txt > out/bumps_vectors_teeth.txt
+cmp -s out/bumps_vectors.txt out/bumps_vectors_teeth.txt \
+  && { echo "the negative control did not change the bumps vectors" >&2; exit 1; }
+if ./out/bumps_cpu out/bumps_vectors_teeth.txt > out/bumps_cpu_teeth.log 2>&1; then
+  echo "bumps_cpu.rs accepted a changed result" >&2
+  exit 1
+fi
+grep -q '^mismatch: a=0x00000000 b=0x00000000' out/bumps_cpu_teeth.log \
+  || { cat out/bumps_cpu_teeth.log >&2; echo "bumps_cpu.rs failed for another reason" >&2; exit 1; }
+echo "bumps_cpu.rs rejects a result one unit in the last place off"
+
+step "bumps: tested claims: the manifest of the kernel states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims-bumps.txt out/bumps_manifest.json
+# Teeth: the manifest with a wrong count of the vectors with a value.
+n=$(sed -n 's/^vectors matched by the compiled Rust bumps_f32: \([0-9]*\) .*/\1/p' out/bumps_cpu.log)
+python3 "$tc" teeth "$rec" tested-claims-bumps.txt out/bumps_manifest.json bumps_cpu_matches_reference \
+  "on the $n vector inputs" "on the $((n + 1)) vector inputs"
+
 step "bits: rustc and naga on the emitted code (shared checker)"
 bash "$checker" rust out out/exponent_f32.rs
 bash "$checker" wgsl out/exponent_f32.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 
-step "bits: the emitted Rust against the Lean vectors, and against floor(log2 x) on every f32 with the sign bit clear"
+step "bits: the emitted Rust against the Lean vectors, and against floor(log2 |x|) on every finite f32"
 rustc --edition=2021 -Dwarnings -O bits_cpu.rs --extern exponent_f32=out/libexponent_f32.rlib -o out/bits_cpu
 ./out/bits_cpu vectors out/bits_vectors.txt | tee out/bits_cpu_vectors.log
 python3 "$tc" grab-all "$rec" bits_cpu.rs.agree. out/bits_cpu_vectors.log \
   '^(?P<key>bits vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
 python3 "$tc" grab "$rec" bits_cpu.rs.without out/bits_cpu_vectors.log '^bits vectors without an IR value: ([0-9]+)$'
 ./out/bits_cpu exponent | tee out/bits_cpu_exponent.log
-bits_exponent_re='^(?P<key>exponent): (?P<values>[0-9]+) values with the sign bit clear: (?P<normal>[0-9]+) normal, (?P<low>[0-9]+) zero or subnormal, (?P<high>[0-9]+) infinite or NaN; (?P<mismatched>[0-9]+) mismatched$'
+bits_exponent_re='^(?P<key>exponent): (?P<values>[0-9]+) finite values: (?P<normal>[0-9]+) normal, (?P<low>[0-9]+) zero or subnormal; (?P<mismatched>[0-9]+) mismatched; (?P<high>[0-9]+) infinite or NaN, (?P<high128>[0-9]+) of them 128$'
 python3 "$tc" grab-all "$rec" bits_cpu.rs. out/bits_cpu_exponent.log "$bits_exponent_re"
 
-step "bits: negative control, the right shift by 24 (F32Transcendentals.Bits.mutantShift), must give other results"
-mkdir -p out/bits-mutant-shift
-lake exe generate bits-mutant shift > out/bits-mutant-shift/exponent_f32.rs
-bash "$checker" rust out/bits-mutant-shift out/bits-mutant-shift/exponent_f32.rs
-rustc --edition=2021 -Dwarnings -O bits_cpu.rs --extern exponent_f32=out/bits-mutant-shift/libexponent_f32.rlib \
-  -o out/bits-mutant-shift/bits_cpu
-set +e
-./out/bits-mutant-shift/bits_cpu exponent > out/bits-mutant-shift/exponent.log 2>&1
-rc=$?
-set -e
-cat out/bits-mutant-shift/exponent.log
-[ "$rc" -eq 1 ] || { echo "the mutant shift was not caught (exit code $rc)" >&2; exit 1; }
-python3 "$tc" grab-all "$rec" mutant.shift. out/bits-mutant-shift/exponent.log "$bits_exponent_re"
+for m in shift bias; do
+  step "bits: negative control, the mutant $m, must give other results"
+  mkdir -p "out/bits-mutant-$m"
+  lake exe generate bits-mutant "$m" > "out/bits-mutant-$m/exponent_f32.rs"
+  case "$m" in
+    shift) want='>> 24u32' ;;
+    bias) want='- (126.)' ;;
+  esac
+  grep -qF -e "$want" "out/bits-mutant-$m/exponent_f32.rs" \
+    || { echo "the mutant $m lacks: $want" >&2; exit 1; }
+  bash "$checker" rust "out/bits-mutant-$m" "out/bits-mutant-$m/exponent_f32.rs"
+  rustc --edition=2021 -Dwarnings -O bits_cpu.rs --extern "exponent_f32=out/bits-mutant-$m/libexponent_f32.rlib" \
+    -o "out/bits-mutant-$m/bits_cpu"
+  set +e
+  "./out/bits-mutant-$m/bits_cpu" exponent > "out/bits-mutant-$m/exponent.log" 2>&1
+  rc=$?
+  set -e
+  cat "out/bits-mutant-$m/exponent.log"
+  [ "$rc" -eq 1 ] || { echo "the mutant $m was not caught (exit code $rc)" >&2; exit 1; }
+  python3 "$tc" grab-all "$rec" "mutant.$m." "out/bits-mutant-$m/exponent.log" "$bits_exponent_re"
+done
 
 step "bits: tested claims: the manifest of the exponent states what the checks above observed"
 python3 "$tc" verify "$rec" tested-claims-bits.txt out/bits_manifest.json
-# Teeth: the manifest with a wrong count of the bit patterns with the sign bit clear.
-n=$(sed -n 's/^exponent: \([0-9]*\) values.*/\1/p' out/bits_cpu_exponent.log)
+# Teeth: the manifest with a wrong count of the finite bit patterns.
+n=$(sed -n 's/^exponent: \([0-9]*\) finite values.*/\1/p' out/bits_cpu_exponent.log)
 python3 "$tc" teeth "$rec" tested-claims-bits.txt out/bits_manifest.json bits_cpu_exponent \
-  "every one of the $n f32 bit patterns" "every one of the $((n + 1)) f32 bit patterns"
+  "every one of the $n finite f32 bit patterns" "every one of the $((n + 1)) finite f32 bit patterns"
 
 current=""
 echo "All f32-transcendentals checks passed."

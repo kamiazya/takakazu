@@ -38,8 +38,9 @@ expression in Rust); `f32` `<`, `+`, `-`, `*`, `/`, square root (`e.sqrt()` in R
 in WGSL), truncation (`e.trunc()`, `trunc(e)`), floor (`e.floor()`, `floor(e)`) and negation (`-e`); the conversions `u32` to `f32`
 (`e as f32`, `f32(e)`), `f32` to `u32` (`e as u32`, `u32(e)`) and, in Rust, `u32` to `usize`
 (`e as usize`, printed for an array index that is not a literal); the reading of a `u32` bit
-pattern as an `f32` value (`f32::from_bits(e)`, `bitcast<f32>(e)`) and of the bit pattern of an `f32` value as a `u32`
-value (`e.to_bits()`, `bitcast<u32>(e)`); and loads and stores of array elements, one per element:
+pattern as an `f32` value (`f32::from_bits(e)`, `bitcast<f32>(e)`) and of the bit pattern of an `f32`
+value as a `u32` value (`e.to_bits()`, `bitcast<u32>(e)`, printed for the exponent field, which also
+counts a `u32` shift, an and and a conversion to `f32`); and loads and stores of array elements, one per element:
 `*state = [...]` stores all `N` elements of the array. Not counted: reading a variable, a
 literal, a parenthesis, a declaration or an assignment of a value, building an array value,
 the parameters and the return.
@@ -131,7 +132,7 @@ def rustMethod : Rust.Method → Op
 /-- The operations of a Rust expression of type `f32` (`f32 = true`) or `u32`. Only `/`
 depends on the type: `+`, `-` and `*` are given a value on `f32` only, the wrapping methods on
 `u32` only, and `/` and `<` on both. The operands of `e as f32` and of `f32::from_bits(e)` are
-`u32`; the operands of `-e`, `e as u32`, `e.to_bits()`, `e.sqrt()`, `e.trunc()` and `e.floor()` are `f32`; the operands of the
+`u32`; the operands of `-e`, `e as u32`, `e.sqrt()`, `e.trunc()` and `e.floor()` are `f32`; the operands of the
 comparison of an `if` have the type of its values, as both semantics give them (an `f32` `if`
 compares `f32` values). -/
 def rustExpr (f32 : Bool) : Rust.Expr → List Op
@@ -146,7 +147,7 @@ def rustExpr (f32 : Bool) : Rust.Expr → List Op
   | .neg a => .negF32 :: rustExpr true a
   | .asU32 a => .f32ToU32 :: rustExpr true a
   | .fromBits a => .u32BitsToF32 :: rustExpr false a
-  | .toBits a => .f32BitsToU32 :: rustExpr true a
+  | .exponentField _ => [.u32ToF32, .and, .shr, .f32BitsToU32]
   | .ifElse op a b t f =>
     rustCmpOp f32 op :: .select :: rustExpr f32 a ++ rustExpr f32 b ++ rustExpr f32 t ++ rustExpr f32 f
 
@@ -206,7 +207,7 @@ def wgslCmpOp (f32 : Bool) : Wgsl.CmpOp → Op
   | .eq => .eq | .lt => if f32 then .ltF32 else .lt
 
 /-- The operations of a WGSL expression of type `f32` (`f32 = true`) or `u32`. The operands
-of a conversion `f32(e)` and of a bit cast `bitcast<f32>(e)` are `u32`; the operands of `u32(e)`, `bitcast<u32>(e)`,
+of a conversion `f32(e)` and of a bit cast `bitcast<f32>(e)` are `u32`; the operands of `u32(e)`,
 `sqrt(e)`, `trunc(e)`, `floor(e)` and `-e` are `f32`; the operands of the comparison of a `select` have the type
 of its values, as both semantics give them. -/
 def wgslExpr (f32 : Bool) : Wgsl.Expr → List Op
@@ -220,7 +221,7 @@ def wgslExpr (f32 : Bool) : Wgsl.Expr → List Op
   | .neg a => .negF32 :: wgslExpr true a
   | .u32Of a => .f32ToU32 :: wgslExpr true a
   | .bitcastF32 a => .u32BitsToF32 :: wgslExpr false a
-  | .bitcastU32 a => .f32BitsToU32 :: wgslExpr true a
+  | .exponentField _ => [.u32ToF32, .and, .shr, .f32BitsToU32]
   | .select op a b t f =>
     wgslCmpOp f32 op :: .select :: wgslExpr f32 a ++ wgslExpr f32 b ++ wgslExpr f32 t ++ wgslExpr f32 f
 

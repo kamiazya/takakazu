@@ -55,9 +55,7 @@ def topLit : FExpr := .lit 2540 1
 /-- A renaming of the `f32` variables of a word. -/
 def renameWord (f : String → String) : FWord → FWord
   | .ofF32 x => .ofF32 (f x)
-  | .bitsOf x => .bitsOf (f x)
   | .shl w k => .shl (renameWord f w) k
-  | .shr w k => .shr (renameWord f w) k
 
 /-- A renaming of the `f32` variables of an expression (the `u32` expressions of conversions
 read `u32` variables only and are kept). -/
@@ -74,6 +72,7 @@ def rename (f : String → String) : FExpr → FExpr
   | .trunc a => .trunc (rename f a)
   | .floor a => .floor (rename f a)
   | .ofBits w => .ofBits (renameWord f w)
+  | .exponentField x => .exponentField (f x)
   | .selectLt a b t f' => .selectLt (rename f a) (rename f b) (rename f t) (rename f f')
   | .neg a => .neg (rename f a)
 

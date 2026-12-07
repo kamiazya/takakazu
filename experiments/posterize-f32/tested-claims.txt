@@ -39,3 +39,8 @@ floor_negative_controls_rust	with rustc {rustc} on {host}
 floor_negative_controls_rust	(floor_trunc) mismatches on {floor_mutant.floor_trunc} of the {floor_cpu.count} vector inputs, {floor_mutant.floor_trunc.negative} of them negative
 floor_negative_controls_rust	in place of fract (fract_trunc) on {floor_mutant.fract_trunc}, {floor_mutant.fract_trunc.negative} of them negative
 floor_negative_controls_wesl	floor_trunc differs from the programs on {floor_wgsl_mutant.floor_trunc} of the vector inputs, {floor_wgsl_mutant.floor_trunc.nonneg} of them not negative, and fract_trunc on {floor_wgsl_mutant.fract_trunc}, {floor_wgsl_mutant.fract_trunc.nonneg} of them not negative
+select_le_wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate select-le-wesl`
+select_le_cpu_matches_oracle	with rustc {rustc} on {host}
+select_le_cpu_matches_oracle	agrees by bits with the oracle on the {step_cpu.step_of.inputs} inputs of select_le_cpu.rs
+select_le_cpu_matches_oracle	: {step_cpu.step_of.mismatched} mismatched, {step_cpu.step_of.ones} results 1.0, and select_le on all {le_cpu.select_le.pairs} ordered pairs of them: {le_cpu.select_le.mismatched} mismatched, {le_cpu.select_le.ones} results 1.0
+select_le_cpu_matches_oracle	on {step_cpu.step_of.lt} inputs and {le_cpu.select_le.lt} pairs
