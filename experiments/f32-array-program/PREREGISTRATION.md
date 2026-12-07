@@ -264,7 +264,7 @@ functions (tested). No timing. Smith's division is not moved.
    `ArrayProgram`." Read with decision 2: arrays only (H1, H2).
 2. "Its rewrite shares a subexpression used by several results, as the `u32` rewrite does." Read
    with decisions 3 and 4 (H3, H4). If H7 holds (rustc merges the identical square roots), the
-   timing done-condition would be met without the rewrite; therefore done item 2 is judged by
+   time saving would appear without the rewrite; therefore done item 2 is judged by
    H4's counts only; timing never credits share unless the unrewritten function is more than 10%
    slower.
 3. The third item, side by side:
@@ -333,7 +333,7 @@ functions (tested). No timing. Smith's division is not moved.
   one function with three results, in the same run. This control separates rustc's own merging of
   identical operations inside one function from the rewrite: if the unrewritten function is
   within 10% of the rewritten one, the gain of H6 is attributed to the one-function form, not to
-  `share`, and H6 is reported that way. If H7 holds, the timing done-condition would be met
+  `share`, and H6 is reported that way. If H7 holds, the time saving would appear
   without the rewrite: done item 2 is judged by H4's counts only; timing never credits share
   unless the unrewritten function is more than 10% slower.
 - **H8 (a second consumer; kernel-decided, proven, tested).** `divNaiveArray` (section 3.7) is
@@ -398,22 +398,27 @@ Kernel-decided, in `F32ArrayProgram/Controls.lean`:
 - **C6 (capture).** `share e t` with `t` already a declaration name, or mentioned by a result,
   returns the program unchanged.
 - **C10 (re-declaration).** The program `x = a; y = x + 1; x = b; z = x + 1` (parameters `a`,
-  `b`; results reading `y` and `z`): sharing `x + 1` would make `z` equal `a + 1`; `share` with
-  `e = x + 1` returns it unchanged (section 3.4).
+  `b`, `f32`; results `[.var "y", .var "z"]`; `1` is `.lit 1 0`) is not checked
+  (`declNamesFresh`), and is kernel-decided to be so; H3 is stated for every program, checked or
+  not, and without the guard of section 3.4 sharing `x + 1` before `y` would make `z` equal
+  `a + 1` (a later declaration hides an earlier one of the same name, as `execFDecls` prepends).
+  `share` with `e = x + 1` and `t = "t0"` returns the program unchanged (section 3.4).
 
 Tested, in `check.sh`:
 
 - **C7.** The Rust bits check (H5) run with the printed function of C2's mutant in place of the
   rewritten program must fail on at least one input. C2's program takes `x`, `y`, `z`, so the
-  colours of section 7.1 do not apply: it runs on its own inputs, which include
-  `(1, 2^-24, 2^-24)`.
+  colours of section 7.1 do not apply: it runs on its own inputs, fixed now: `(1, 2^-24, 2^-24)`,
+  `(2^-24, 2^-24, 1)`, and 1024 triples from the generator of section 7.3, each component
+  `(x >> 8) as f32 · 2^-24`; it must differ from the unmutated function in bits on at least one,
+  and is predicted to on the first (C2: `1` against `1 + 2^-23`).
 - **C8.** The Python check (section 7.2) must reject a copy of the Lean vectors with one bit of one
   output changed.
 - **C9.** `check.sh` fails if the printed text of the rewritten R has other than 12 square roots
   (H4), and is run once on the unrewritten R, where it must fail.
 
-Controls of the timing (H6, H7), in the same run: S (expected ≈ 281 ns in #441's setting), the
-reference (≈ 32 ns), the roots alone (≈ 92 ns), the unrewritten one-function R and D (H7), and D0
+Controls of the timing (H6, H7), in the same run: S, the reference, the roots alone (in #441:
+281 ns, 32 ns and 92 ns; given for context, not predicted here), the unrewritten one-function R and D (H7), and D0
 (the hand-written sharing, the floor for the rewrite).
 
 ## 7. Tests and measurements
