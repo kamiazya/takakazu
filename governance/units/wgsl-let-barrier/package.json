@@ -1,0 +1,8 @@
+{
+ "unit": "wgsl-let-barrier/package",
+ "experiment": "wgsl-let-barrier",
+ "destinations": [
+  "retain"
+ ],
+ "scope": "a let lowering of f32 programs that binds every inner grouping of a chain of + or * to a fresh let, proven to keep the value over every binary32 interface, decided to leave no exposed chain on the functions examined, and its observation on lavapipe, Lean v4.19.0"
+}

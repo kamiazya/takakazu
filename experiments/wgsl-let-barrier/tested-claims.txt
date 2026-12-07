@@ -1,0 +1,10 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+let_split_cpu_bits	with rustc {rustc.version} (rustc -O) on {lean.host}
+let_split_cpu_bits	on the {cpu.functions} functions, the Rust functions of O and S agree on {cpu.total.compared} inputs of V, G and R ({cpu.total.v} of V, {cpu.total.g} of G, {cpu.total.r} of R), {cpu.total.mismatched} mismatched, {cpu.total.nan} both NaN
+let_split_cpu_bits	on the {cpu.total.v} inputs of V, O has {cpu.total.lean_o} and S {cpu.total.lean_s} mismatches with the Lean value
+let_barrier_controls	with rustc {rustc.version} (rustc -O)
+let_barrier_controls	C2 (a) the reference differs from the tree on {c2a.v_differ} of the {c2a.v} inputs of V and on {c2a.vg_differ} inputs of V and G, of which {c2a.vg_admitted} are admitted in the sense of section 3.7 (in A(F), not the tree) and {c2a.vg_contraction_candidates} are also contraction candidates, so that C2 (a) with D^A of section 5.4 holds: {c2a.pass_section_5_4}
+let_barrier_controls	C2 (b) the four feeds give {c2b.1.verdict}, {c2b.2.verdict}, {c2b.3.verdict} and {c2b.4.verdict} over {c2b.1.items} inputs of V, G and R
+let_barrier_controls	C4 gives the values {c4.low} and {c4.high} for F3 at 0x3f974626, the tree's value {c4.tree} alone for fast_two_sum_err, and 0x00000000 classified {c4.zero} (not admitted)
