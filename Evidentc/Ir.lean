@@ -1531,8 +1531,8 @@ theorem FExpr.add_neg_mul_eval (env : Env) (fenv : List (String × BitVec 32)) (
     simp only [Option.bind_eq_bind, Option.none_bind, Option.some_bind, Option.pure_def,
       Binary32.rne_add_neg_mul]
 
-/-- The expression reads a variable: an `f32` parameter, or a `u32` variable in a
-conversion. -/
+/-- The expression reads a variable: an `f32` parameter or declaration, or a `u32` variable in
+a conversion. -/
 def FExpr.hasVar : FExpr → Bool
   | .var _ => true
   | .lit _ _ => false
@@ -1577,7 +1577,28 @@ and `x` instead, and the bound 16 bounds the printed tree, which has `n` leaves.
 comparisons keeps every comparison out of WGSL's const-expressions too, where it would compare
 `AbstractFloat` values, and gives the literal it compares the type `f32` in Rust, where a
 comparison of two literals would default to `f64`. A `selectLt` reads a variable (`hasVar`)
-when one of its two values does, which in Rust is what gives it the type `f32` by itself. -/
+when one of its two values does, which in Rust is what gives it the type `f32` by itself.
+
+An operation whose operands are all literals is therefore rejected, even where the source
+it is written from has one, such as `(-0.6) - (-1.0)` in `smoothstep(-1.0, -0.6, t)` or a product
+of two constant matrices. The intended way to write it is to bind one literal operand to an
+`f32` declaration of the program (`F32Program.decls`) and read the declaration as a variable:
+`.var` of a declaration reads a variable (`hasVar`), and both lowerings print the declaration
+as a `let`, which is not a const-expression in WGSL, so the operation runs in `f32` with one
+rounding, and the existing lowering theorems cover it. For example, with `t` an `f32` parameter,
+the result `((-0.6) - (-1.0)) * t`, written
+`.mul (.sub (.neg (.lit 6 1)) (.neg (.lit 10 1))) (.var "t")`, is rejected; with the
+declaration `("lo", .neg (.lit 10 1))` and the result
+`.mul (.sub (.neg (.lit 6 1)) (.var "lo")) (.var "t")` the program is checked, and the WGSL
+lowering prints
+
+```wgsl
+let lo: f32 = -1.0;
+return ((-0.6) - (lo)) * (t);
+```
+
+The declaration must be used (`F32Program.declsUsed`), and its name must be fresh
+(`F32Program.declNamesFresh`). -/
 def FExpr.checked : FExpr → Bool
   | .var _ => true
   | .lit m e => Binary32.literalOk m e
