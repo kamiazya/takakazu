@@ -1,0 +1,3 @@
+{
+  "tools": ["naga-cli", "rust-toolchain"]
+}

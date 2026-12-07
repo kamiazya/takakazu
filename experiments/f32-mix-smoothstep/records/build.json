@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-06",
+  "host": "x86_64 Linux",
+  "lean_toolchain": "leanprover/lean4:v4.19.0",
+  "memory_bound_kib": "4194304",
+  "note": "wall-clock seconds of one run on a machine shared with other work; an observation, not a tested claim",
+  "package_build_output_before": "none",
+  "seconds.evidentc": "0.1",
+  "seconds.package": "3.1",
+  "seconds.std": "0.2"
+}

@@ -1,0 +1,8 @@
+{
+ "unit": "f32-mix-smoothstep/package",
+ "experiment": "f32-mix-smoothstep",
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "mix and smoothstep of the f32 IR as fixed formulas on what the IR already has (a * (1 - t) + b * t; u * u * (3 - 2 * u) with u = clamp((x - lo) / (hi - lo), 0, 1)), printed as those formulas in Rust and WGSL, never as WGSL's built-ins, Lean v4.19.0"
+}
