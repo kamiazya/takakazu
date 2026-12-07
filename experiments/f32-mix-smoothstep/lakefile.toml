@@ -1,0 +1,17 @@
+# F32MixSmoothstep: mix and smoothstep written as fixed formulas on the f32 IR of evidentc, their
+# NaN behaviour, predicted values and lowerings (F32MixSmoothstep), and the generator of their
+# Rust, WGSL and manifest (Main.lean): Lean core and evidentc only.
+name = "f32-mix-smoothstep"
+defaultTargets = ["F32MixSmoothstep", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "F32MixSmoothstep"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
