@@ -19,6 +19,7 @@ def inlineExpr (m : List (String × Expr)) : Expr → Expr
   | .var n => match m.lookup n with | some r => .paren r | none => .var n
   | .paren a => .paren (inlineExpr m a)
   | .bin o a b => .bin o (inlineExpr m a) (inlineExpr m b)
+  | .neg a => .neg (inlineExpr m a)
   | .f32Of a => .f32Of (inlineExpr m a)
   | .sqrt a => .sqrt (inlineExpr m a)
   | .trunc a => .trunc (inlineExpr m a)
