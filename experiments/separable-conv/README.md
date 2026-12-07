@@ -46,12 +46,16 @@ over `Int` with its lemmas is written here because the `sum` of ntt-convolution 
 | H3 (a) finder sound, none without rank one | proven | `separate?_sound`, `separate?_none`, `separate?_sepC`, `separate?_sepL` |
 | H3 (b) named kernels | proven (kernel-decided) | `named_kernels`, `c1_rejected`, `c4_no_gcd`, `c6_degenerate` |
 | H3 (c) completeness on the listed sets | tested | `generate finder` against `check_vectors.py`, table below |
-| H4 counts and conv-cost-model | proven | `counts_cyclic`, `counts_linear`, `nMulC2_eq`, `nMulC1_eq`, `sep_lt_direct_iff`, `costModel_wMul`, `costModel_wOps`, `table` (kernel-decided) |
+| H4 counts and conv-cost-model | unknown: the direct counts and the cost-model readings are proven; the separable counts are proven in reading (i) and refuted in reading (ii) (Departure 2) | `counts_cyclic`, `counts_linear`, `nMulC2_eq`, `nMulC1_eq`, `sep_lt_direct_iff`, `costModel_wMul`, `costModel_wOps`, `table` (kernel-decided) |
 | H5 generated code | proven and tested | `direct2d_conv`, `sep2d_conv`, `kernels_conv`, `exact_under_bound`, `kernel_sums`, `programs_checked`, `rust_eval`, `wgsl_eval`, `wgsl_noConstArith`, `c7_overflow`; vectors, mutants, naga, `cost.json` |
 
-No hypothesis was refuted; no cap was reached. The theorems of H5 are proven for every `3 × 3`
-kernel (`direct2d_conv`) and every pair `(u, v)` (`sep2d_conv`, `exact_under_bound`), not only for
-A and B; for the emitted kernels A and B, `kernels_conv` gives that both programs return
+No cap was reached. H4 is recorded `unknown`, not `proven`: section 3.4's counting rule, applied to
+the nested expression of `sepC`, gives reading (ii), under which the separable rows of the table
+are refuted, while the closed forms of section 3.4's table and section 5 are those of reading (i),
+under which every row is as predicted (Departure 2). No other hypothesis was refuted. The theorems
+of H5 are proven for every `3 × 3` kernel (`direct2d_conv`) and every pair `(u, v)` (`sep2d_conv`,
+`exact_under_bound`), not only for A and B; the two programs agree on a kernel `K` when
+`K = outer u v`, that is, for a certificate the checker accepts; for the emitted kernels A and B, `kernels_conv` gives that both programs return
 `BitVec.ofInt 32 (cconv2 4 4 3 3 (fun i j => (w i j).toInt) K a b)` on every 16 words, and
 `kernel_sums` that the bound `X (Σ|u|)(Σ|v|) < 2^31` reads `16 X < 2^31` for A and `120 X < 2^31`
 for B.
@@ -154,11 +158,16 @@ dimensions, generated code for other sizes.
    value counted only inside a term of the column pass whose condition holds: `k1 (k2 + 1)` products
    per output (for `k1 ≤ n1`, `k2 ≤ n2`), 192 in the example. (iii) Every row value of the column
    pass recomputed for each output: `n1 k2 + k1` per output, 240 in the example. (The three numbers
-   were computed by a script of nested loops, not by a Lean theorem.) Under reading (ii) or (iii),
-   the separable rows of the H4 table (section 5) would be refuted. Reading (i) is the one under
-   which the table, its intermediate words and the predictions of section 5 are stated, and it is
-   the one taken here; the choice was made while writing `Cost.lean`, before the counts were
-   evaluated.
+   are computed by `records/count-readings.py`, a script of nested loops, not by a Lean theorem.
+   In (iii) the column pass can read the row value of each of the `n1` rows, hence `n1`, not `k1`.)
+   Under reading (ii) or (iii), the separable rows of the H4 table (section 5) are refuted. The
+   pre-registration does not leave the reading open: its rule gives (ii), while its table of closed
+   forms (section 3.4) and its predictions (section 5) are those of (i). The two disagree, and H4
+   is recorded `unknown` for that reason. The manifest's claim `counts_and_cost_model` stays `proven`: it states
+   reading (i) in its own words ("the row pass of the separable form stored"), and is a theorem in
+   that reading. `Cost.lean` implements (i); it was written in that form
+   before the counts were evaluated, but no record of that order exists other than the running log
+   below.
 3. **The second random image set** (64 images with every word below `2^8`) is not given a seed by
    the pre-registration; it uses xorshift32 from `0x1B873593`, each word the output modulo 256.
 4. **`1 × k` and `k × 1` kernels** are taken for `1 ≤ k ≤ 5`, both orientations for every `k`, so the
@@ -201,6 +210,10 @@ before the next was started:
 | `SeparableConv/Kernel.lean` | 2026-12-07T02:37Z | 229 | 257 | 442 | 236 | 243 | 252 | 1048 |
 | `Main.lean` | 2026-12-07T02:40Z | 218 | 257 | 442 | 454 | 243 | 470 | 1266 |
 | `SeparableConv/Cost.lean`, review fix of `counts_linear` | 2026-12-07T02:58Z | 231 | 257 | 448 | 456 | 254 | 472 | 1285 |
+
+The last row also takes in two changes made while the proofs were completed, between the rows of
+02:40Z and 02:58Z and not logged on their own: `Conv2.lean` 274 → 280 (H2) and `Main.lean`
+218 → 220 (H3, H5). Each of these is within its cap at every point.
 
 Final counts, after the proofs were completed: root 23, `Certificate.lean` 89, `Conv2.lean` 280,
 `Finder.lean` 68, `Cost.lean` 231, `Controls.lean` 145, `Kernel.lean` 229, `Main.lean` 220. Per
