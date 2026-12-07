@@ -296,7 +296,9 @@ Planned statuses are those of section 10. Modules are listed in section 9.
   (c) Tested (completeness on the rank-one kernels of the listed sets, the weaker claim):
   `separate?` returns `some` on every `Rank1` kernel of the following sets, evaluated by the
   compiled generator and checked by the independent oracle of section 7.2: every `2 × 2` kernel
-  with entries `0 … 15` (65536 kernels); every `3 × 3` kernel with entries `0 … 3` (262144);
+  with entries `0 … 15` (65536 kernels); every `3 × 3` kernel with entries in `{-1, 0, 1, 2}`
+  (`4^9 = 262144`; signed entries, so that the sign normalization of `find` is tested beyond the
+  Sobel kernel);
   every `u ⊗ v` with `u, v ∈ {0, …, 5}^3` (46656, with repeats); every `1 × k` and `k × 1` kernel
   with `k ≤ 5` and entries `0 … 3`. A proof of completeness is not attempted (section 3.3); if
   one is found anyway, `README.md` reports it, and this claim stays `tested`.
@@ -364,8 +366,10 @@ On the image with every word `2^32 - 1` (`.toInt` `-1`), they return the same wo
 `4294967280`, which is exact there: its `.toInt`, `-16`, is the integer convolution (inside the
 bound of H5).
 
-**Prediction (made now), H3.** No `Rank1` kernel of the sets of H3 (c) is rejected; every
-non-`Rank1` kernel is rejected (this half is proven, the count is reported).
+**Prediction (made now), H3.** No `Rank1` kernel of the sets of H3 (c) is rejected, the signed
+`3 × 3` set included: the number of kernels on which the verdict of `separate?` disagrees with
+`Rank1` is 0 in every set; every non-`Rank1` kernel is rejected (this half is proven, the count
+is reported).
 
 ## 6. Controls
 
@@ -537,7 +541,7 @@ kernels of each set and of each verdict.
   as a deviation with that hypothesis, and the statement as written is recorded `unknown`.
 - **H3**: (a) a kernel for which `separate?` returns a certificate that `check` rejects, or
   `some` on a non-`Rank1` kernel; (c) one `Rank1` kernel of the listed sets that `separate?`
-  rejects. Such a kernel would also refute the argument of section 3.3 that no scale factor is
+  rejects, in particular one with a negative entry in the signed `3 × 3` set. Such a kernel would also refute the argument of section 3.3 that no scale factor is
   needed; it is recorded, and the finder is not changed to pass.
 - **H4**: a count other than the closed forms, or a conv-cost-model reading with `wMul` that
   differs from them; a predicted number of section 5 missed.
@@ -583,7 +587,8 @@ case allows, and the hypothesis is recorded `unknown` if any of those counts pas
 planned, for `isum` and its lemmas, written here because ntt-convolution's are over `Nat`);
 H3 650 (`Finder.lean`, `Controls.lean`, `Main.lean`); H4 300 (`Cost.lean`); H5 800
 (`Kernel.lean`, `Main.lean`). Guide about 1200 Lean lines in all; package cap 2400 Lean lines,
-twice the guide. Non-Lean: `vectors_cpu.rs` 250 lines, `check_vectors.py` 250 lines. Any Lean
+twice the guide. The package cap binds the whole; the hypothesis caps are not meant to be
+reached together. Non-Lean: `vectors_cpu.rs` 250 lines, `check_vectors.py` 250 lines. Any Lean
 process needing more than 4 GiB, the package's `lake build` included, is a cap too.
 
 **At a cap.** Work on that hypothesis stops at once; its statement stays as written and is
