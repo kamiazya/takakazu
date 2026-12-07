@@ -32,7 +32,7 @@ was not fixed before the work, and the outcomes of every hypothesis changed beca
 The reasons given: the penalty rule of section 10 (a definition goes in the module of the first
 hypothesis that uses it; if not, every hypothesis that uses anything in a file counts the whole
 file) only has an effect under the narrow reading; in the experiment `wgsl-reassociation`,
-H3's cap of 120 is below the cap of 250 of H1, whose module H3 necessarily imports, so the broad
+H3's cap of 120 is below the cap of 250 of H1, whose module H3 imports there, so the broad
 reading made H3 impossible from the start (here, likewise, H2's cap of 100 is below H1's cap of
 200, and H2's `Lower.lean` imports H1's `Defs.lean`); and the merged experiment
 `experiments/finite-graphs` counts its root module by its own lines only. Section 10 also says
@@ -115,7 +115,8 @@ and `Controls.lean`. Counted so:
 
 **Every hypothesis, H1 included, is therefore recorded `unknown`** (under this broad reading,
 superseded on 2026-12-07), as written and not weakened;
-what was shown for them is reported in "Shown at this revision, past the caps", not as claims. The
+what was shown for them is reported in "Shown at this revision, past the caps" (now "Shown at
+this revision"), not as claims. The
 caps are not raised and the counts are not redone to come within a cap.
 
 Smaller readings, for information only and not used for any claim: counting each hypothesis by

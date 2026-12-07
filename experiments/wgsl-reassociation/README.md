@@ -17,7 +17,7 @@ H2, H3 and H5 changed because of it.
 The reasons given: the penalty rule of section 11 (a definition goes in the module of the first
 hypothesis that uses it; if not, every hypothesis that uses anything in a file counts the whole
 file) only has an effect under the narrow reading; H3's cap of 120 is below the cap of 250 of
-H1, whose module H3 necessarily imports, so the broad reading made H3 impossible from the start;
+H1, whose module H3 imports (`Comm.lean` builds on `Admits`), so the broad reading made H3 impossible from the start;
 and the merged experiment `experiments/finite-graphs` counts its root module by its own lines
 only. Section 11 also says that "where the counting is ambiguous, the reading that gives the
 larger count is used", and the earlier record applied that clause to this question; the
@@ -61,10 +61,23 @@ be 239 lines, still within 300. `Controls.lean` counts toward H4 only, although 
 uses its definitions `fnExposedInlined`, `e1`, `e2`, `e6` and `f8` (placed there by the rule
 above); counted toward H5 as well, H5 would be 367 lines, past its cap of 250.
 
+How "a module serving two hypotheses counts in full toward both" is read here: a module serves the
+hypotheses whose statements and proofs it holds, not every hypothesis that imports it. Three
+things support this for `Controls.lean`: section 8 assigns `Controls.lean` to H4 and
+`Application.lean` and `Main.lean` to H5; each of the five definitions is first used by a control
+of H4 (`fnExposedInlined` by C8, moved from `Exposure.lean` for that reason, Departures), so the
+placement rule puts them there; and not counting what a hypothesis imports is the content of the
+narrow reading itself. Section 8 also plans `Exposure.lean` for H2 and H3; H3 was written in its
+own file, `Comm.lean`, and `Exposure.lean` holds no statement or proof of H3. Read by section 8's
+plan instead, H3 would count `Exposure.lean` as well, 239 lines, past its cap of 120. Section 11
+says that the larger count is used where the counting is ambiguous; this record takes the
+assignments above as not ambiguous under the decided reading, and gives the other counts (H3
+239, H5 367) so that the maintainer can judge otherwise.
+
 **The package builds again at this revision**, with the case `neg` added for the negation node
-`Expr.neg` of the WGSL AST (Departures, "`Expr.neg`"); `check.sh` was run by CI at commit
-c322219 and passed, and locally at 6974114 (the recount): `lake build` and `check.sh` passed, with
-the committed records unchanged. So, under the narrow reading, H1,
+`Expr.neg` of the WGSL AST (Departures, "`Expr.neg`"); `check.sh` passed in CI on the pull
+request that added that case, and passed locally after the recount (`lake build` and `check.sh`),
+with the committed records unchanged. So, under the narrow reading, H1,
 H2, H3 and H5 are within their caps and are recorded by the criteria of the pre-registration
 (Outcome, below), and H4 is past its cap (261 > 200) and stays `unknown`. H1 is about `Admits`
 as now defined, with the case `neg`, which section 3.2 did not have.
@@ -171,7 +184,7 @@ above). Under the broad reading used before, every hypothesis was recorded unkno
 | Hypothesis | Outcome |
 |---|---|
 | H1 the tree is admitted | **proven** (`admits_tree`): `admits_of_evalF32`, `fnAdmits_of_evalF32`, for `Admits` as now defined, with the case `neg` added after the pre-registration (Departures, "`Expr.neg`"); within its cap of 250 lines (227) |
-| H2 unexposed means one value | **proven** under its premise `Comm ops` (`admits_unexposed_unique`): `admits_iff_evalF32`, `fnAdmits_iff_evalF32`, in the direction "not exposed ⇒ one value" only; within its cap of 300 lines (184). For `rne` it rests on H3 |
+| H2 unexposed means one value | **proven** under its premise `Comm ops` (`admits_unexposed_unique`): `admits_iff_evalF32`, `fnAdmits_iff_evalF32`, in the direction "not exposed ⇒ one value" only, for `Admits` as now defined (with the case `neg`); within its cap of 300 lines (184). For `rne` it rests on H3 |
 | H3 `rne` is commutative | **proven**: `rne_comm`, and with it `rne_admits_iff`, `rne_fnAdmits_iff`, H2 for `rne` without the premise; within its cap of 120 lines (60). Not a claim of its own in the manifest: its theorems are named in the evidence of `admits_unexposed_unique` |
 | H4 controls | **unknown** by the stopping rule (cap of 200 lines passed: 256 when found, 261 at this revision under the narrow reading; 800 before the `Expr.neg` fix and 814 after it under the broad reading) |
 | H5 application | **tested** (`exposure_application`): the generator and the oracle agree on 12 of 12 functions in both readings, 5 exposed, 6 with the `let`s inlined; the oracle's controls 6 of 6 as expected, the mutated oracle disagrees on C4; within its cap of 250 lines (174) |
@@ -182,8 +195,8 @@ failing for the definitions as written, H2 by an unexposed expression with `Comm
 commutative, H5 by one function on which the generator and the oracle disagree or an oracle
 control that does not give its expected result. The statuses are those planned in section 9 for
 H1, H2, H3 and H5; H4, planned proven, is unknown. H5 is about the 12 listed functions at this
-revision, not a guarantee about other functions. What was checked: `check.sh`, run by CI at
-commit c322219 (it passed); not rebuilt locally after that.
+revision, not a guarantee about other functions. What was checked: `check.sh`, in CI on the pull
+request that added the case `neg` and locally after the recount; it passed both times.
 
 ## Shown at this revision
 
@@ -352,7 +365,7 @@ scalar-params and storage-lowering, which is not printed through `Wgsl.F32FnDef`
 - `lake update` was run once to add the path dependencies to `lake-manifest.json`; every package
   is a local path, nothing was fetched.
 - **`Expr.neg` (2026-12-07).** The negation `-e` (§ 8.8) was added to the WGSL AST
-  (`Evidentc.Wgsl.Expr.neg`) by #459 before this experiment was merged; the experiment was
+  (`Evidentc.Wgsl.Expr.neg`) by #459 (negation in the WGSL AST) before this experiment was merged; the experiment was
   written against the AST without it, and did not build on `main` after its merge (the matches
   of `terms_of_admits` and `admits_of_evalF32` missed the case). This change adds the case
   `neg`, mirroring the other unary operators (`sqrt`, `trunc`, `floor`), with the side condition
