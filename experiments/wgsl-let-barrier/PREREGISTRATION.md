@@ -49,8 +49,10 @@ What changes if they merge differently:
   *definitions* (`exposed`, `fnExposed`, `fnExposedInlined`, `examined`; `Admits` as the
   definition the classifier of section 3.7 follows) and none of its *theorems* in a proof. Its
   theorem that an unexposed function has one admitted value under `rne` (`admits_unexposed_unique`,
-  `README.md:174-175` (1a1d0e3)) is used only in reading H2 and H3; if that claim is not proven
-  on main, every such reading here is stated "assuming `admits_unexposed_unique` (unknown)". The
+  `README.md:174-175` (1a1d0e3)) is used only in reading H2 and H3, and that reading holds only
+  under Admits' choice that a let is a term (section 1.1): it says nothing about a driver that
+  regroups across a `let`. If that claim is not proven on main, every such reading here is stated
+  "assuming `admits_unexposed_unique` (unknown)". The
   counting convention of section 12 is fixed here and does not depend on that merge.
 
 ## 1. Question
@@ -75,9 +77,9 @@ WGSL is reassociated?
 Out of scope: any driver-specific means (attributes, decorations, fused multiply-add flags, the
 run-time XOR guard of `experiments/float-float`); fusion and rewrites through `-` or `/`; any
 change to `Evidentc/`, `std/` or another experiment's Lean code or output, except the additions to
-`experiments/gpu-conformance` and its workflow named in section 5.5; a claim about what WGSL
-allows across a `let` (decision (c)); any driver but CI's lavapipe; a bound on the reassociated
-values.
+`experiments/gpu-conformance` named in section 5.5; any change to a workflow (section 5.5); a
+claim about what WGSL allows across a `let` (decision (c)); any driver but CI's lavapipe; a bound
+on the reassociated values.
 
 ### 1.1 Decisions of the maintainer (decision table)
 
@@ -211,7 +213,9 @@ return ((ord_1) * (4.0767416621)) - ((ord_3) * (3.3077115913));
 Nothing is merged or duplicated: every operation of the original is written exactly once, with
 the same operands, so the transformation removes no repeated work and adds none (H4). A program
 with no chain of three or more terms has nothing to bind: its core is the program with powers
-expanded, and `letSplit` (section 3.4) returns it unchanged (control C1).
+expanded, which differs from the program when it has a power (`x ^ 2` is expanded), so
+`letSplit` (section 3.4) is defined to return the program itself, unchanged, whenever the core
+binds nothing (control C1).
 
 ### 3.3 Names of the fresh declarations
 
@@ -221,7 +225,8 @@ the declarations are made (section 3.2): `ord_0`, `ord_1`, ... as `shareName` gi
 
 ### 3.4 The guard and the value theorem
 
-`F32Program.letSplit p` is `letSplitCore p` when (i) no name `ord_k` it makes is a parameter, a
+`F32Program.letSplit p` is `p` when `letSplitCore p` binds nothing. Otherwise it is
+`letSplitCore p` when (i) no name `ord_k` it makes is a parameter, a
 name of the `u32` statements (`stmtNames`, `declNames` of the body) or a declaration name of `p`,
 nor mentioned (`FExpr.mentions`) by a declaration or the result of `p`, and (ii)
 `(letSplitCore p).checked`; otherwise `p`, unchanged, as `shareAll` keeps a step only when the
@@ -234,7 +239,9 @@ The theorems (H1), over every interface `ops` and every argument list `args`:
   `p`, checked or not; `letSplit_eval` its case `rne`. Where a bound grouping has no value, the
   declaration or result that contained it has none either, since every operand of every operation
   is evaluated (`FExpr.evalWith_eq_none_of_contains`, `F32Rewrite.lean:278`).
-- `F32Program.letSplit_checked`: `p.checked = true → p.letSplit.checked = true`.
+- `F32Program.letSplit_checked`: `p.checked = true → p.letSplit.checked = true`. It is trivial
+  by guard (ii) (and by the case that binds nothing): it holds whether or not the split happens.
+  The only evidence that the split actually happens is H2's part (b) (section 3.5).
 - Composed with the checked lowerings, as `rewrite_toWgsl?_eval` (`F32Rewrite.lean:494`):
   `letSplit_toWgsl?_eval` and `letSplit_toRust?_eval`: whenever `p.letSplit.toWgsl? name = .ok f`
   (`toRust?`), `f.evalF32 ops args = p.evalWith ops args`. These rest on the existing theorems
@@ -252,7 +259,9 @@ false after `letSplit` for every checked program) is not attempted.
 Because deciding `checked` of a large program in the kernel can exceed the memory bound
 (`F32Rewrite.lean:816-821`), each function's statement is decided in two parts: (a)
 `fnExposed ((letSplitCore p).toWgsl name) = false`, and (b) `p.letSplit = p.letSplitCore` (the
-guard passes). Both are to be kernel-decided under 4 GiB. If (b) cannot be decided within the
+guard passes) for a function whose core binds a `let`; for one whose core binds none, (b) is
+`p.letSplit = p` (C1), and the statement follows from the original's `fnExposed` being false.
+Both are to be kernel-decided under 4 GiB. If (b) cannot be decided within the
 bound for a function, it is evaluated by `#guard` and the generator instead, and H2 is recorded
 `unknown` for that function, with what was shown; the statement is not weakened.
 
@@ -265,7 +274,9 @@ ten-digit literals; F3 and F4 are wgsl-reassociation's C1 and C2,
 
 - **F1** `cube_lit_diff(rl, rm)`: `((rl*rl)*rl)*k1 - ((rm*rm)*rm)*k2`, `k1 = .lit 40767416621 10`
   (4.0767416621), `k2 = .lit 33077115913 10` (3.3077115913), the products written as `mul` nodes,
-  not as powers: the issue's expression.
+  not as powers: the issue's expression. `k1` and `−k2` are the published first row of the OKLab
+  inverse matrix (+4.0767416621, −3.3077115913), and both literals satisfy `Binary32.literalOk`
+  (`Evidentc/Target/Binary32.lean:929`: eleven digits, far below the largest finite value).
 - **F2** `cube(r)`: `(r*r)*r`, the issue's second row.
 - **F3** `cube_tenth(r)`: `((r*r)*r)*0.1` (`.lit 1 1`).
 - **F4** `sum_lit(l, a, b)`: `(l + a*0.1) + b*0.3` (`.lit 1 1`, `.lit 3 1`), the issue's first row
@@ -297,14 +308,19 @@ the tree's value alone. For the other application functions no `A` is computed (
 - **H1 (the transformation keeps the value; proven).** The definitions of sections 3.2–3.4 with
   `letSplit_evalWith` and `letSplit_eval` for every program, interface and argument list,
   `letSplit_checked`, and `letSplit_toWgsl?_eval` and `letSplit_toRust?_eval` composed with the
-  existing lowering theorems. Kernel-decided: the core of F1 is the program printed in section 3.2.
+  existing lowering theorems.
 - **H2 (no exposed chain after it; kernel-decided).** On F1–F4 and the twelve application
   functions: `fnExposed` of the original lowered function is as wgsl-reassociation records it
   (true for F1–F4 and the five exposed ones, false for the seven others), and after the
   transformation it is false for all sixteen, by the two parts of section 3.5. `fnExposedInlined`
   after the transformation is evaluated and reported (kernel-decided on F1–F4 only).
-- **H3 (the lavapipe observation; an observation, recorded).** The run of section 5 on CI's
-  lavapipe, with its decision rule applied per decision function and the counts of section 5.4
+  Kernel-decided: the core of F1 is the program printed in section 3.2. H2 holds largely by
+  construction: `fnExposed` counts a `let`-bound name as a term, so H2 says nothing about whether
+  any implementation keeps the order; `fnExposedInlined` stays as the original's
+  (`experiments/wgsl-reassociation/WgslReassociation/Exposure.lean:24-40` (1a1d0e3), `fnExposed`
+  at `:39-40`).
+- **H3 (the lavapipe observation; an observation, recorded tested, section 10).** The run of
+  section 5 on CI's lavapipe, with its decision rule applied per decision function and the counts of section 5.4
   reported for the others. By decision (c) this is not a claim about WGSL; it says what one driver
   did on one run, on these functions and inputs. Supporting it, tested: the Rust functions of the
   original and of the let-split version return the same bits on every input of section 5.2, and
@@ -356,7 +372,8 @@ All inputs are binary32 values exact in their decimal or binary form; the same i
 - **Grid G**, `2^21` points per function. Decision functions, in `[0, 1)`: one parameter,
   `i · 2^-21` for `0 ≤ i < 2^21`; two, `(i · 2^-10, j · 2^-11)` for `i < 2^10`, `j < 2^11`; three,
   `(i · 2^-7, j · 2^-7, k · 2^-7)` for `i, j, k < 2^7`. Application functions, in `[1, 2)`: one
-  parameter, `1 + i · 2^-21`; two (`dekker_two_prod_err`), `(1 + i · 2^-10, 1 + j · 2^-11)`.
+  parameter, `1 + i · 2^-21`; two (`fast_two_sum_err`, `dekker_two_prod_err`),
+  `(1 + i · 2^-10, 1 + j · 2^-11)`.
 - **Random set R**, `2^20` items per function: the same xorshift32 generator and seed, each
   parameter in `[1, 2)`, drawn in parameter order.
 
@@ -380,14 +397,26 @@ admitted, and the number of inputs where the `S` result differs from the `O` res
 Per decision function `F`, over the union of V, G and R, with `D^A_O` the inputs where the GPU
 result of `O` differs from the tree's value in an admitted way (section 3.7), and `N = 100`:
 
-1. **"Not a barrier" on this run** if, on at least one input, the GPU result of `S` differs from
-   the tree's value and is in `A(F)` (a difference in the same way as an admitted reassociation).
-   This is evaluated first, and needs no power: one such input suffices.
-2. Otherwise, **"the let is a barrier" on this run** if `|D^A_O| ≥ N` (the test has power) and the
+On the CPU, for each input, the **contraction candidates** of `F` are computed by `decide.rs`: the
+values of `F` with each product fused into the `-` or `+` it feeds (that product and that `-` or
+`+` rounded once, as a fused multiply-add), for every combination of fused and not fused products.
+`D^A_S` is the set of inputs where the GPU result of `S` is in `A(F) \ {tree's value}` and is not
+among the contraction candidates; `D^C_S` the set where it differs from the tree's value and is a
+contraction candidate. Both are counted and recorded separately, with the number of inputs of
+`D^A_O` on which the GPU result of `S` equals that of `O`, so that every rule below is decided
+from the record.
+
+1. **"Not a barrier" on this run** if (a) `|D^A_S| ≥ N`, or (b) `|D^A_O| ≥ N`, `D^A_S` is not
+   empty, and the GPU result of `S` equals the GPU result of `O` on every input of `D^A_O`.
+   Values in `D^C_S` never count toward it.
+2. Otherwise, **"inconclusive: mixed"** if `D^A_S` is not empty (some, but too few, differences
+   of `S` in the same way as an admitted reassociation).
+3. Otherwise, **"the let is a barrier" on this run** if `|D^A_O| ≥ N` (the test has power) and the
    GPU result of `S` equals the tree's value on every input of `D^A_O`.
-3. Otherwise, **"inconclusive"**, in two recorded kinds: "no power" if `|D^A_O| < N` (the original
-   is not, or too rarely, reassociated, so nothing is concluded); "other differences" if there is
-   power but `S` differs from the tree's value on some input of `D^A_O` only in ways not in `A(F)`.
+4. Otherwise, **"inconclusive"**, in two further recorded kinds: "no power" if `|D^A_O| < N` (the
+   original is not, or too rarely, reassociated, so nothing is concluded); "other differences" if
+   there is power but `S` differs from the tree's value on some input of `D^A_O` (then only in
+   ways outside `D^A_S`: not in `A(F)`, or a contraction candidate).
 
 Each verdict is recorded with its counts; there is no verdict over all functions. F1 is the
 headline function, the issue's expression; F3 is its single-chain form. For the application
@@ -404,13 +433,25 @@ In `experiments/gpu-conformance`, as the other `f32` runs: a program `src/bin/le
 runs the controls of section 7 and the observation, writes `out/let-barrier-record.json`
 (`record.sh`) and fails unless it equals the committed `records/let-barrier.json`, the date apart,
 and a section of `experiments/gpu-conformance/README.md`. Unlike the runs of two-sum and float-float,
-it runs in CI: the `gpu-conformance` workflow gains a step that generates this experiment's output
-with Lean (`lake exe generate`), as it does for posterize-f32, and a step that runs
-`run-let-barrier.sh`. The script exits nonzero on a setup error, a failed control or a record
-that differs; not on a verdict, since every verdict is an outcome to record. When the driver
-changes, the record is regenerated as for the other records (`README.md:55`). The changes to the
-workflow are part of the implementation's pull request, which is therefore not a placement pull
-request (`docs/placement-policy.md:220`).
+it runs in CI, and the workflow is not changed: `run-let-barrier.sh` is called from the existing
+`experiments/gpu-conformance/run.sh`, which the `gpu-conformance` workflow already runs
+(`.github/workflows/gpu-conformance.yml:74-75`), at the place where `run.sh` calls the u32 step
+of scalar-params, generating its output with `lake exe generate` (`run.sh:173-217`), and
+`run-storage.sh` (`run.sh:219-220`); the script generates this experiment's output with
+`lake exe generate` in the same way. If a change to the workflow turns out to be needed, it is a
+separate pull request needing the maintainer's own approval, not mixed with placement
+(`docs/placement-policy.md:220`). Before the first run in CI, whether the builds of
+wgsl-reassociation's five dependencies (section 2) fit the workflow's timeout of 60 minutes
+(`.github/workflows/gpu-conformance.yml:46`), with the job's other steps, is measured first and
+recorded. The script exits nonzero on a setup error, a failed control or a record that differs;
+not on a verdict, since every verdict is an outcome to record. When the driver changes, the
+record is regenerated as for the other records (`README.md:55`).
+
+**Stages, fixed in advance.** The run is made in two stages. First, "measure `O` on CI first":
+only `O` of F1–F4 is run, and its counts (section 5.3) and `|D^A_O|` are recorded. Then `S`, the
+application functions and C5 are run. If `|D^A_O| < N` for both F1 and F3 in the first stage,
+the GPU part stops there, at "inconclusive: no power" for F1 and F3; nothing further is run on
+the GPU, and the record says so.
 
 ## 6. Predictions (made now)
 
@@ -422,10 +463,13 @@ store, and lavapipe's compilers (NIR, then LLVM) work on SSA values, so the let-
 original WGSL reach the optimizer as the same graph of operations, and a rule that regroups one
 regroups the other. Against this, CI's driver is Mesa 26.2.4 with LLVM 22.1.2, not the 25.2.8 of
 the issue, and whether it still reassociates the issue's products is not recorded anywhere.
+Behaviour does change between these driver versions: in posterize-f32, the flushing of
+subnormals appeared with Mesa 26.2.4, while with 25.2.8 every value agreed
+(`experiments/posterize-f32/README.md:227`, `:234-237`).
 
 - **Prediction (made now), F1: "not a barrier".** More precisely, the GPU result of `S` has the
   bits of the GPU result of `O` on every input of V, G and R. **Missed** if F1's verdict is
-  "barrier", or "inconclusive" of either kind. Should the verdict be "barrier", it is recorded and
+  "barrier", or "inconclusive" of any kind. Should the verdict be "barrier", it is recorded and
   written up as fully as this one: the counts, the inputs of `D^A_O`, and the statement scoped to
   this driver, this run, F1 and these inputs.
 - **Prediction (made now), power for F1.** `|D^A_O| ≥ N`, and on G between 20% and 80% of the
@@ -437,16 +481,17 @@ the issue, and whether it still reassociates the issue's products is not recorde
 - **Prediction (made now), F2 and F4: "inconclusive: no power"**, as in #443, where both agreed
   with the order written on every point. Missed if either has power; its verdict is then recorded
   as for F1.
-- **Prediction (made now), `fast_two_sum_err`:** differences from the tree's value on the inputs
-  with `|b| ≤ |a|`, none admitted (`A` is the tree's value alone), as on 25.2.8; **missed** if
-  there are none (the rewrite through `-` is gone on this driver). Either way none may be
+- **Prediction (made now), `fast_two_sum_err`:** differences from the tree's value on inputs whose
+  tree value is nonzero, where the GPU value is 0, none admitted (`A` is the tree's value
+  alone), as on 25.2.8; **missed** if there are none (the rewrite through `-` is gone on this driver). Either way none may be
   classified admitted (that would fail control C4).
 - **Prediction (made now), `dekker_two_prod_err`:** no difference from the tree's value outside
   NaN results, as on 25.2.8 (`experiments/gpu-conformance/README.md:224`). Missed if any.
 - `log_f32`, `sin_f32`, `cos_f32`, `rings_f32`: no prediction; no run of them on a GPU is recorded
   in the repository.
 - **Prediction (made now), H2 and H4:** every statement as stated; `fnExposedInlined` of the
-  let-split version equal to that of the original on all sixteen; the guard passes on all sixteen;
+  let-split version equal to that of the original on all sixteen; the guard passes on the nine
+  whose core binds a `let`, and `letSplit` returns the program itself on the seven others (C1);
   F1 binds 4 `let`s, F2 1, F3 2, F4 1, the seven unexposed application functions 0.
 
 A missed prediction is recorded, not hidden; no function, input or threshold is changed after a
@@ -473,13 +518,16 @@ Tested, in `check.sh` (CPU) and `run-let-barrier.sh` (both):
   every input of V (by construction) and on at least `N` inputs of V and G together, and every
   difference must be classified admitted: the comparison detects a reassociation. (b) The decision
   rule must give "barrier" when fed `O :=` this reference and `S :=` the tree's values; "not a
-  barrier" for `O := S :=` this reference; "inconclusive: no power" for `O := S :=` the tree's
-  values. Each of the three outcomes is thus shown reachable.
+  barrier" for `O := S :=` this reference; "inconclusive: mixed" for `O :=` this reference and
+  `S :=` this reference on the first input of V only and the tree's values elsewhere;
+  "inconclusive: no power" for `O := S :=` the tree's values. Each of the four outcomes is thus
+  shown reachable.
 - **C4 (the classifier).** The enumerator of section 3.7 must give, for F3 at
   `r = 0x3f974626`, both `0x3e29079b` and `0x3e29079c` (wgsl-reassociation's C1,
   `records/control-search.json:1` (1a1d0e3)); and for `fast_two_sum_err` at
-  `(a, b) = (0x3fa4b63a, 0x3f9a74ab)` the set `{0x3f9a74aa}`, so that `b = 0x3f9a74ab`, the value of
-  `(a + b) − a ↦ b`, is classified not admitted (wgsl-reassociation's C5).
+  `(a, b) = (0x3fa4b63a, 0x3f9a74ab)` the set `{0x34000000}` (with `(a+b)−a = 0x3f9a74aa`), so
+  that `0x00000000`, the value under `(a + b) − a ↦ b`, is classified not admitted
+  (wgsl-reassociation's C5, `records/control-search.json:1` (1a1d0e3)).
 - **C5 (the GPU comparison detects a changed result).** In `run-let-barrier.sh` only: a copy of the
   printed `S` of F1 with `4.0767416621` changed to `4.0768416621` must give differences from the
   tree's value on inputs of every set, not admitted, and must not yield the verdict "barrier".
@@ -541,10 +589,17 @@ Tested, in `check.sh` (CPU) and `run-let-barrier.sh` (both):
 ## 10. Claims and status (planned)
 
 The manifest's statuses are proven, tested, assumed, unknown and refuted, with no "observed"
-(`experiments/f32-maxnum/README.md:243-245`). An observation is therefore recorded as f32-maxnum
-records its observation of one compiled binary: status **unknown**, with the evidence text saying
-what was observed and on what scope (`experiments/f32-maxnum/Main.lean:51-52`; there the claim is
-also past its cap, which is not the reason here). wgsl-reassociation
+(`experiments/f32-maxnum/README.md:243-245`). An observation is therefore written **tested**,
+with the evidence text saying what was observed and on what scope, as two precedents do:
+`f32_max_zero_observed` of `experiments/f32-maxnum` at 1a1d0e3 ("an observation, written tested
+since the manifest has no status observed", `experiments/f32-maxnum/Main.lean:51` (1a1d0e3);
+`experiments/f32-maxnum/README.md:313-316` (1a1d0e3)), and two-sum's `gpu_dekker_lavapipe`, a
+run on lavapipe recorded tested with the record and the date of its run
+(`experiments/two-sum/Main.lean:189`, `experiments/two-sum/tested-claims.txt:17`, `:27-30`).
+`let_barrier_lavapipe` is tested with the scope: this driver (the record's
+`mesa-vulkan-drivers`, adapter), this run, F1–F4 and the listed inputs; not a claim about WGSL
+nor another driver. That a `let` is a barrier in WGSL is not claimed (decision (c)).
+wgsl-reassociation
 records the lavapipe observation of #443 as cited, not as a claim of its manifest
 (`experiments/wgsl-reassociation/PREREGISTRATION.md:257` (1a1d0e3)); this experiment makes its own
 run, so it states one.
@@ -557,14 +612,17 @@ run, so it states one.
 | `let_split_counts` (H4) | proven | kernel-decided, on the sixteen functions only |
 | `let_split_cpu_bits` (H3: Rust `O` = Rust `S` on V, G, R; Rust = Lean on V) | tested | `check.sh` and `run-let-barrier.sh`, pinned `rustc`, one machine |
 | `let_barrier_controls` (C2, C4, C5) | tested | `check.sh` and `run-let-barrier.sh`, recorded |
-| `let_barrier_lavapipe` (H3: the verdicts of F1–F4 and the counts of the others) | unknown | an observation of one run on CI's lavapipe, its driver and versions in `experiments/gpu-conformance/records/let-barrier.json`; not a claim about WGSL nor about another driver (decision (c)) |
+| `let_barrier_lavapipe` (H3: the verdicts of F1–F4 and the counts of the others) | tested | an observation of one run on CI's lavapipe, its driver and versions in `experiments/gpu-conformance/records/let-barrier.json`; scope: this driver (record's mesa-vulkan-drivers, adapter), this run, F1–F4 and the listed inputs; not a claim about WGSL nor another driver (decision (c)) |
 | time of the let-split version | not claimed | not measured (H4) |
 | a `let` is a barrier to reassociation in WGSL | not claimed | decision (c); no verbatim § 15.7.5 in the repository |
 | the AST semantics and printers match rustc and WGSL implementations; Rust `f32` is binary32 RNE without reassociation | assumed | as elsewhere in the repository |
 
 `scripts/tested-claims.py` checks that each tested claim states what the check observed; the
 evidence of `let_barrier_lavapipe` names the record and the date of its run, as other experiments
-name theirs (`experiments/gpu-conformance/README.md:55`).
+name theirs (`experiments/gpu-conformance/README.md:55`). This experiment's `tested-claims.txt`
+gets `record lavapipe ../gpu-conformance/records/let-barrier.json` and rules for this claim (the
+date of the run, the package `mesa-vulkan-drivers`, the adapter, the verdicts and counts), as
+two-sum's has for `gpu_dekker_lavapipe` (`experiments/two-sum/tested-claims.txt:17`, `:27-30`).
 
 ## 11. Mapping to #443
 
@@ -573,7 +631,9 @@ name theirs (`experiments/gpu-conformance/README.md:55`).
 - Item 3, "Optionally, a lowering that keeps the order on drivers that honour it, with the
   conditions stated", read in its three parts:
   - "a lowering": `letSplit` followed by the existing checked lowering, with the value kept over
-    every interface (H1) and no exposed chain left in the printed WGSL (H2);
+    every interface (H1) and no exposed chain left in the printed WGSL (H2), by construction:
+    `fnExposed` counts a `let`-bound name as a term, so H2 says nothing about whether any
+    implementation keeps the order; `fnExposedInlined` stays as the original's;
   - "that keeps the order on drivers that honour it": which drivers honour a `let` is what the
     repository cannot state as a claim (decision (c)); H3 observes one driver, CI's lavapipe, on
     one run;
@@ -652,8 +712,9 @@ explicit premise, or recorded `unknown` with it. At a cap of a script, the hypot
   inputs and both values for each), compared by `check.sh` on every run.
 - `records/cpu-check.json`: the CPU checks of H3 and the results of C2 and C4.
 - `experiments/gpu-conformance/records/let-barrier.json`: per function, version and set, the
-  counts of section 5.3; the verdicts of section 5.4 with `|D^A_O|`; for F1, the first 16 inputs
-  of `D^A_O` with the GPU results of `O` and `S` and the tree's value; the results of C2, C4 and
+  counts of section 5.3; the verdicts of section 5.4 with `|D^A_O|`, `|D^A_S|`, `|D^C_S|` and the
+  number of inputs of `D^A_O` where `S` equals `O`; the stage reached (section 5.5); for F1, the
+  first 16 inputs of `D^A_O` with the GPU results of `O` and `S` and the tree's value; the results of C2, C4 and
   C5; and the platform as `record.sh` writes it (date, host, `rustc`, the packages
   `mesa-vulkan-drivers` and `libvulkan1`, the adapter and driver, the wgpu and wesl versions).
   Compared on every CI run, the date apart.
