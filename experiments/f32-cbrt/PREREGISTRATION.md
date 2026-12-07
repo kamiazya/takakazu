@@ -5,8 +5,10 @@ describes, and is committed alone. It fixes the question, the program, the hypot
 predictions, the controls, what would refute each hypothesis, the stopping rule and the records,
 so that the results in `README.md` can be read against it. It is not updated as the work changes;
 a later deviation is recorded in `README.md` with its reason. Line numbers cited as `path:line`
-are those of the main branch at 191a3b8. The pull request #476 is not merged at that revision;
-its definitions are cited by name, not by line.
+are those of the main branch at 048ae1c. The pull request #476 (reading the exponent field of an
+`f32`) is not merged at that revision; its definitions are cited by name, as they are at its head
+2a98597, not by line. The names used here are brought in line with the names #476 has once it is
+merged, before implementation, and the change is recorded in `README.md` as a departure.
 
 Notation: `rne` is `Evidentc.Binary32.rne`; `u = 2^-24` (`Binary32Real.u`,
 `experiments/binary32-real/Binary32Real/Basic.lean:42`); `toReal` is the real value of a bit
@@ -42,12 +44,14 @@ claimed); a GPU run and a tolerance between CPU and GPU; WGSL's flushing of subn
 reassociation (§ 15.7.2, § 15.7.5, as summarized in `docs/transcendentals.md:18`); `f16` and
 vector types.
 
-### 1.1 Decisions of the maintainer reflected here
+### 1.1 Design decisions reflected here
 
-Three questions were settled before writing. Each is stated with the answer chosen and how this
+Three questions were settled before writing, by the author of this document under the
+maintainer's standing delegation of design choices, and reported when made; they are not
+decisions that the maintainer recorded. Each is stated with the answer chosen and how this
 document makes it precise.
 
-| # | Question | Answer of the maintainer | Made precise here |
+| # | Question | Answer chosen | Made precise here |
 |---|---|---|---|
 | 1 | Where and how is the error bound proven? | Over ℝ, with mathlib, through `experiments/binary32-real`, by the same route as `ln` and `sin` | The program and its lowerings are in a package with Lean core and evidentc only; the bound is in a second package that requires `experiments/binary32-real` (section 9), as `F32Transcendentals.Log` and `ExpF32.LogBound` are split |
 | 2 | What accuracy is targeted? | Within 1 ULP | `\|z − y\| ≤ ulp(y)` for every finite nonzero `x`, subnormals included, with `y` the real cube root and `ulp` as defined in section 3.1; a relative form `\|z − y\| ≤ 2·u·\|y\|` follows and is stated for comparison with the precedents (section 3.1) |
@@ -76,7 +80,7 @@ document makes it precise.
   integer is exact (`Binary32Real.toU32_of_pos`, `Convert.lean:139`). So no new operation is needed
   for `2^k`; there is no `u32` integer arithmetic on the exponent either, and none is needed: the
   exponent arithmetic is done on small `f32` integers, which is exact.
-- **The exponent field (#476, not merged).** The pull request adds `FExpr.exponentField x` for an
+- **The exponent field (#476, not merged; head 2a98597).** The pull request adds `FExpr.exponentField x` for an
   `f32` variable `x`: the biased exponent field `E` (bits 23 to 30) as an `f32` integer, through
   `Binary32Ops.exponentField` (a `u32` value) and `Binary32Ops.ofU32`; in `rne`
   (`Binary32.exponentField`) `E` for every finite pattern (`0` for `±0` and every subnormal,
@@ -88,9 +92,13 @@ document makes it precise.
   pattern, a finite `z` with `signedUnits z = E·2^149`: the conversion is exact) and
   `Evidentc.Binary32.ofU32_exact_of_lt` (every integer below 256 converts exactly, kernel-decided);
   the existing lowering theorems `Ir.FExpr.toRust_evalF32` and `Ir.FExpr.toWgsl_evalF32` gain the
-  case. It also adds the program `F32Transcendentals.Bits.program` (`exponentField(x) − 127`) with
-  `program_eval_exponent`. After #476 there is no operation that reads the bits of an `f32` as a
-  `u32` word.
+  case. The two `exponentField_evalWith_rne` theorems are stated for a variable at the head of the
+  `f32` environment (`(n, x) :: fenv`) only. In the program of section 3.2 each `exponentField`
+  reads the declaration made just before it (`e1` reads `xf`, `E` reads `xs`), which is the head
+  of the environment there; the declarations are kept in that order. An earlier version of #476
+  also added a program `F32Transcendentals.Bits.program` (`exponentField(x) − 127`); that use was
+  split into a later pull request, and this experiment does not rely on it. After #476 there is no
+  operation that reads the bits of an `f32` as a `u32` word.
 - **The precedents.** `exp`: `Evidentc.Ir.Exp.program` (`Evidentc/Ir/Exp.lean:86-94`, Lean core
   only), bound `Binary32Real.exp_f32_error` (`experiments/binary32-real/Binary32Real/Exp.lean:617`,
   `|z − e^x| ≤ 6·u·e^x` on `|x| ≤ 87`). `ln`: `F32Transcendentals.Log.program`
@@ -131,7 +139,7 @@ document makes it precise.
   `experiments/exp-f32/check.sh:90-100`, `experiments/binary32-real/check.sh:70-81`), do not compile
   mathlib's C code in the generator (`experiments/exp-f32/check.sh:27-29`), and run `lake build` of
   the mathlib layer **without** a memory bound (`experiments/exp-total/check.sh:8-11`, `:82-83`;
-  `experiments/assumed-ops/README.md:182-185`, recorded there as a departure: "mathlib's build
+  `experiments/assumed-ops/README.md:188-192`, recorded there as a departure: "mathlib's build
   cannot create its threads under 4 GiB of virtual memory"). This experiment uses that exemption
   only for the bound package's `lake build`, only if Step 0 shows it is needed, and then with a cap
   on the peak resident set size (section 9).
@@ -287,7 +295,7 @@ subset; the printers print the ASTs; Rust's `f32` `+`, `−`, `·`, `trunc`, com
 - **H1 (the program and its lowerings; proven, existing theorems).** `program.checked = true` and
   `stagesProgram.checked = true` (kernel-decided). For every interface `ops` and every `x`,
   `program.evalWith ops [.inr x] = value ops x` with `value : F → Option F` (as
-  `Exp.program_evalWith`, `Evidentc/Ir/Exp.lean:130-134`, and `Bits.program_evalWith` of #476).
+  `Exp.program_evalWith`, `Evidentc/Ir/Exp.lean:130-134`).
   The Rust and WGSL ASTs of the checked lowerings return that value over every interface, and no `+`, `−`, `·` of the WGSL AST is a
   const-expression: `cbrtRust_evalF32`, `cbrtWgsl_evalF32`, `cbrtWgsl_noConstArith`, obtained from
   the existing `Ir.F32Program.toRust?_eval` (`Evidentc/Ir/RustLower.lean:782`),
@@ -467,7 +475,7 @@ the program's package does not require mathlib (`docs/placement-policy.md:281`):
   - H2: `F32CbrtBound/Reduce.lean`, with copies of `nb`, `nb_parts`, `roundMag_grid`,
     `exactRat_grid` and `mul_nb` (`experiments/exp-f32/ExpF32/LogBound.lean:62-323`), named as
     copies, so that the package does not require `experiments/exp-f32` and imports no more of
-    mathlib than `experiments/binary32-real` does (as `experiments/assumed-ops/README.md:186-189`
+    mathlib than `experiments/binary32-real` does (as `experiments/assumed-ops/README.md:193-197`
     copies two lemmas);
   - H3: `F32CbrtBound/Ulp.lean`, `F32CbrtBound/Core.lean`, `F32CbrtBound/Bound.lean`;
   - every hypothesis of this package: the root `F32CbrtBound.lean`;
@@ -480,7 +488,7 @@ the program's package does not require mathlib (`docs/placement-policy.md:281`):
 - **Memory.** Every Lean process of `experiments/f32-cbrt`, and the builds of evident-std and the
   shared library, run under `ulimit -v 4194304` with `MALLOC_ARENA_MAX=2`. The bound package's
   `lake build` is tried under the same bound at Step 0 (imports only; exit code and stderr logged).
-  If it fails because threads cannot be created (as `experiments/assumed-ops/README.md:182-185`),
+  If it fails because threads cannot be created (as `experiments/assumed-ops/README.md:188-192`),
   that package builds without `ulimit -v`, and its cap is the peak resident set size: `check.sh`
   runs `lake build` through `python3 -I` reading `resource.getrusage(RUSAGE_CHILDREN).ru_maxrss` and
   fails above 4194304 KiB. This is decided at Step 0, before any proof, and is not a departure.
@@ -534,20 +542,24 @@ the program's package does not require mathlib (`docs/placement-policy.md:281`):
    package.
 3. The root module of a package (`F32Cbrt.lean`, `F32CbrtBound.lean`) counts toward every
    hypothesis of that package by its own lines only; its imports are not followed.
-4. A module that serves two or more hypotheses counts in full toward each (`Main.lean` and
-   `F32Cbrt/Stages.lean` toward H5 and H6).
+4. A module serves the hypotheses whose statements or proofs it holds; being imported, or having
+   a definition used, does not make it serve the importer. A module that serves two or more
+   hypotheses counts in full toward each (`Main.lean` and `F32Cbrt/Stages.lean` toward H5 and H6).
 5. A definition goes in the module of the first hypothesis, in the order H1, H4, H2, H3, H5, H6
    (the core package first, since it cannot import the bound package), that uses it. If that rule
-   is broken, the whole file that holds the definition counts toward every hypothesis that uses
-   anything in it. This rule overrides rule 2.
+   is broken, the case is recorded in `README.md` as a departure, with the count of each
+   hypothesis that uses the definition under each reading the case allows (with and without the
+   file that holds the definition); the hypothesis is recorded `unknown` if any of those counts
+   passes its cap.
 6. Lines are counted and logged in `README.md` when each module is first written, before the next
    module is started, not after the build.
 
-There is no clause that takes "the larger reading where ambiguous". A case that this convention
-does not cover is recorded in `README.md` as a departure, with the count under each reading the case
+No reading is chosen by the size of its count. A case that this convention does not cover, or
+that it allows more than one reading of, is recorded in `README.md` as a departure, with the count
+under each reading the case
 allows, and the hypothesis is recorded `unknown` if any of those counts passes its cap.
 
-**Size from the `ln` work** (counted with `wc -l` at 191a3b8):
+**Size from the `ln` work** (counted with `wc -l` at 191a3b8; none of these files changed up to 048ae1c):
 
 | Part of `ln` (and of the other precedents) | Lines |
 |---|---|
@@ -590,7 +602,7 @@ mutants), `check_vectors.py` 300, `bench_cbrt.rs` 250. **Memory:** Every Lean pr
 `experiments/f32-cbrt`, and the builds of evident-std and the shared library, run under
 `ulimit -v 4194304` with `MALLOC_ARENA_MAX=2`. The bound package's `lake build` is tried under the
 same bound at Step 0 (imports only; exit code and stderr logged). If it fails because threads cannot
-be created (as `experiments/assumed-ops/README.md:182-185`), that package builds without
+be created (as `experiments/assumed-ops/README.md:188-192`), that package builds without
 `ulimit -v`, and its cap is the peak resident set size: `check.sh` runs `lake build` through
 `python3 -I` reading `resource.getrusage(RUSAGE_CHILDREN).ru_maxrss` and fails above 4194304 KiB.
 This is decided at Step 0, before any proof, and is not a departure. A process that needs more
@@ -600,7 +612,8 @@ memory than the bound that applies to it (section 9) is a cap too.
 `unknown`; what is proven or tested of it is reported. A hypothesis that depends on it (H3 on H2;
 H2, H3 and H4 on H1; H5 on H1 and on H3 for its bound; H6 on H5's generator) is stated with the
 unknown one as an explicit premise, or recorded `unknown` with it. At the package cap, the remaining
-hypotheses are recorded "not done". No cap is raised after the work starts, no memory bound is
+hypotheses are recorded "not done". Neither a cap nor the counting reading is changed after the
+work starts or after any result is seen, no memory bound is
 lifted beyond the choice made at Step 0, and the bound of 1 ULP is never widened to pass a test or
 to close a proof; a proof that closes only at a larger constant records that constant, and H3 stays `unknown`.
 
