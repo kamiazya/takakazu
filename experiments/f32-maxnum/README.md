@@ -299,4 +299,7 @@ bash experiments/f32-maxnum/check.sh
 experiment's `lt_one_or_zero_lt` and `nanOr_val` are gone. The results above are those of the
 revision before the move; after it, the generated Rust, WGSL and manifest and the axioms of
 `Axioms.lean` were compared with those of that revision and are byte-identical. The line counts
-above are of that revision.
+above are of that revision. The pre-registration (section 3.2) and the first docstring of `Defs.lean` said that `a` is
+printed four times and `b` three times; the printed functions show `a` six times and `b` five
+times, as the core's docstring says. The docstring is corrected; the pre-registration is not
+changed.

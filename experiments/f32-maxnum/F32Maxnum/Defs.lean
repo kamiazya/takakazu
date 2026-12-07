@@ -5,8 +5,8 @@ import Evidentc.Ir
 # `maxNum` and `minNum` on `selectLt` and literals (section 3.2) and their bits (H1)
 
 `nanOr a b r` is `b` when `a` is a NaN, else `r`: a value that is not a NaN is below `1.0` or
-above `0.0` (`lt_one_or_zero_lt`), and a NaN gives false to both comparisons. `maxNum` and
-`minNum` put `FExpr.max` and `FExpr.min` inside it. `a` is printed four times and `b` three
+above `0.0` (`Binary32.lt_one_or_zero_lt`), and a NaN gives false to both comparisons. `maxNum` and
+`minNum` put `FExpr.max` and `FExpr.min` inside it. `a` is printed six times and `b` five
 times, so an operand that is not a variable or a literal is better bound by a declaration
 first. Lean core and evidentc only.
 -/
