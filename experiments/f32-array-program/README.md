@@ -66,9 +66,11 @@ so `decide +kernel` computes it on a concrete program.
 
 ## Results
 
-Line counts follow the narrow reading of section 11 of the pre-registration: the physical lines
-of the `.lean` files written here except `Axioms.lean` and `lakefile.toml`; each hypothesis
-counts its own modules (section 8) and the root module `F32ArrayProgram.lean`.
+Line counts follow the counting convention and rules 1–5 of section 11 of the pre-registration:
+the physical lines of the `.lean` files written here except `Axioms.lean` and `lakefile.toml`;
+each hypothesis counts the modules written for it (section 8, rule 1), not the modules it
+imports (rule 2), and the root module `F32ArrayProgram.lean` by its own lines (rule 3);
+`Main.lean` counts in full toward H5, H6, H7 and H8 (rule 4).
 
 | Module | Lines when first written | Lines now |
 | --- | --- | --- |
@@ -93,6 +95,18 @@ counts its own modules (section 8) and the root module `F32ArrayProgram.lean`.
 | H6, H7 | Main, root | 194 (300 each) | measured, unknown (one run by hand) |
 | H8 | ComplexPair, Main, root | 269 (450) | proven and tested, with H3 as a premise where it is used |
 
+Counting cases (covered by the rules, not departures):
+
+- `Defs.lean` holds `F32ArrayProgram.eval`, which H1's statement names (section 4: "`evalWith`,
+  `eval` and `checked` as in sections 3.1 and 3.2"; section 3.1 defines it), so H1 uses it and
+  rule 5 places it in H1's module, where it is. The reading that H1 does not use `eval` would
+  make H4 (which uses `eval` through `Controls.lean`) the first user and, by rule 5, count all of
+  `Defs.lean` (127 lines) toward H4 and H5: H4 354 and H5 321, both past their cap of 300. The
+  text does not allow that reading, since H1's statement names `eval`.
+- `F32ArrayProgram.checked_parts` (`Defs.lean`) is a theorem, not a definition; rule 5 is about
+  definitions, so rule 1 applies and `Defs.lean` counts toward H1 only. Were it read as a
+  definition first used by H2 (in `Lower.lean`), H2 would count 417 lines, within its cap of 500.
+
 The package has 1321 counted Lean lines (cap 2000). The non-Lean files: `check_bits.rs` 146
 lines (cap 250), `check_vectors.py` 139 (cap 200), `bench_oklab.rs` 135 (cap 250). The largest
 Lean process of the package's build used 2.0 GiB (`records/build.json`), under the bound of 4 GiB.
@@ -113,10 +127,19 @@ counterparts with `List.mapM` over the results, with no new reasoning about `FEx
 **H3 (unknown: the module exceeded its cap).** `Share.lean` was 362 lines when first written,
 367 with the root module as it was then, over the cap of 350; it is 369 now. The work did not
 stop at once: after the module was written, its compile errors were fixed in several rounds
-until it built. By the stopping rule the hypothesis is recorded unknown; what is proven of it is
+until it built. Those changes touched proofs (`fdeclsEval_replace`, `evalWith_share`,
+`rewrite_evalWith`, `length_rewrite`) and one definition: in `F32ArrayProgram.rewriteCore`, the
+function that expands the powers of the declarations got a type ascription,
+`fun (d : String × FExpr) => (d.1, d.2.expandPow)`, without which the definition did not
+elaborate. `share`, `shareFBlock`, `shareAllBy`, `shareAll` and the candidates were not changed
+after the cap. The kernel-decided counts of H4 and H8 (`oklab_counts`, `c3_results_only`,
+`c4_chains`, `divNaive_checked_counts`) and the outputs of H5 rest on `rewrite` as it is now,
+with that ascription. There is no standalone theorem for `shareAll`: its value is kept only
+through `shareAllBy_inv`, used inside `rewrite_evalWith` (and `length_rewrite`). By the stopping rule the hypothesis is recorded unknown; what is proven of it is
 reported: `Evidentc.Ir.F32ArrayProgram.evalWith_share` (for every program, `e` and `t`, over
 every interface), `rewrite_evalWith`, `rewrite_eval`, `rewrite_checked`, `length_rewrite`,
-`rewrite_toRust?_eval`, `rewrite_toWgsl?_eval`, with the axioms checked by `check.sh`. Where
+`rewrite_toRust?_eval`, `rewrite_toWgsl?_eval`, and `F32ArrayExp.divNaive_rewrite_values`
+(H8's rewritten program, from `rewrite_evalWith`), with the axioms checked by `check.sh`. Where
 `e` has no value, the first declaration or result that contains it has none either
 (`fdeclsEval_shareFBlock`, through the library's `FExpr.evalWith_eq_none_of_contains`). The
 claim `share_keeps_bits` of the manifest is `unknown`, and the claims that use the value of a
@@ -164,8 +187,9 @@ reference 0.343 (the stand-in is cheaper than `powf`, and the two compute differ
 two copies are checked; its rewrite binds `c·c + d·d` once (`cse_0`) and has 6 products, 3
 additions or subtractions and 2 divisions, against 8, 4 and 2 in the two single-result programs
 together, as predicted. Proven (`F32ArrayExp.divNaive_values`): for every interface its value is
-`[re, im]` of the two programs; for the rewritten program (`divNaive_rewrite_values`) through
-H3's `rewrite_evalWith`. Tested: on 1037 quadruples the compiled two-result function and the two
+`[re, im]` of the two programs. That the rewritten program keeps this value
+(`divNaive_rewrite_values`) rests on H3's `rewrite_evalWith` and is reported under H3, not as
+H8's proven claim. Tested: on 1037 quadruples the compiled two-result function and the two
 single-result functions return the bits of the Lean vectors, 4148 results compared, 28 NaN on
 both sides, 0 mismatched.
 
@@ -192,7 +216,9 @@ of the stand-in as a cube root, and the closeness of the outputs to OKLab.
   are `l_l`, `l_m`, `l_s`, `a_l`, ..., `b_s`, because rustc's `non_snake_case` lint, an error
   under `-D warnings`, rejects `L_l`. The program is otherwise as written.
 - **H3 over its cap.** Recorded above; the work went on past the cap to make the module build,
-  which the stopping rule does not allow. The status is unknown, not proven.
+  which the stopping rule does not allow: proofs, and one type ascription in the definition of
+  `rewriteCore`, which the kernel-decided counts of H4 and H8 and the outputs of H5 rest on. The
+  status is unknown, not proven.
 - **`run-timing.sh`.** Section 8 lists no script for the timing run; `run-timing.sh` builds the
   crate and `bench_oklab.rs` with the flags of section 7.3, runs it once and writes
   `records/timing.json`, as `experiments/assumed-ops` does.

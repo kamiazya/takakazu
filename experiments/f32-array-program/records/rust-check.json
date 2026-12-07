@@ -3,7 +3,7 @@
  "host": "x86_64 Linux",
  "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
  "flags": "the generated library: rustc --edition=2021 -C opt-level=3 --crate-type rlib; check_bits.rs: rustc --edition=2021 -Dwarnings -C opt-level=3 --extern f32_array_program=...",
- "revision": "2b42067 with the experiment's files uncommitted",
+ "revision": "2b42067 with the experiment's files uncommitted; the two SHA-256 and the line count reproduced by check.sh at 3ff553a with uncommitted fixes",
  "inputs": "the input words of the lines of `lake exe generate vectors` (out/vectors.txt): 1042 colours (18 fixed, 1024 generated), 1037 quadruples (13 fixed, 1024 generated), 1026 triples (2 fixed, 1024 generated); the generated ones from xorshift32 (13, 17, 5) with the seed 0x2545F491, each component (x >> 8) * 2^-24",
  "vectors_sha256": "7290c792e0b28c95c7fd1ce20ccefd4399717fc3be24f388da673f564c559cd9",
  "observed": "the bits of every variant on every input, printed by `check_bits out/vectors.txt --dump` as lines `observed VARIANT on LINE: BITS`",
@@ -18,5 +18,5 @@
  ],
  "c7": "assoc (assoc_mutant): 1026 triples, 176 differ from assoc, the first differs (check_bits --assoc-mutant, exit code 1)",
  "c8": "Lean vectors equal to the Python implementation: 1042 oklab lines and 1037 div lines, 1 mismatched (check_vectors.py on the vectors with the lowest bit of L of the third line flipped, exit code 1)",
- "c9": "the square-root count of the printed rewritten R and D is 12 in Rust (.sqrt()) and in WGSL (sqrt(); on the unrewritten R it is 36 in both, and the check fails"
+ "c9": "the square-root count of the printed rewritten R and D is 12, counting .sqrt() in Rust and sqrt( in WGSL; on the unrewritten R it is 36 in both, and the check fails"
 }

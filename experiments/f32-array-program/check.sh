@@ -13,7 +13,8 @@
 # Python implementation (check_vectors.py), and a copy with one bit of one output changed, which
 # it must reject (C8); the compiled Rust functions against the Lean vectors (check_bits.rs, H5,
 # H8), and C2's mutant in place of the rewritten program, which must differ on at least one
-# input, the first among them (C7); last, the tested claims of the manifest against what these
+# input, the first among them (C7); the SHA-256 of the vectors and of the observed bits against
+# records/rust-check.json; last, the tested claims of the manifest against what these
 # checks observed (scripts/tested-claims.py verify, and its negative control). It does not run
 # the timing (run-timing.sh, by hand).
 #
@@ -175,6 +176,20 @@ if [ "$rc" -ne 1 ] || ! grep -qE '^assoc \(assoc_mutant\): [0-9]+ triples, [1-9]
 fi
 python3 "$tc" grab-all "$rec" c7. out/check_bits_c7.log \
   '^assoc \((?P<key>assoc_mutant)\): (?P<triples>[0-9]+) triples, (?P<differ>[0-9]+) differ from assoc, the first differs$'
+
+step "records/rust-check.json: the SHA-256 of the vectors and of the observed bits match this run"
+./out/check_bits out/vectors.txt --dump > out/check_bits_dump.log
+python3 -I -c '
+import hashlib, json, sys
+rec = json.load(open(sys.argv[1]))
+vec = hashlib.sha256(open(sys.argv[2], "rb").read()).hexdigest()
+obs = [l for l in open(sys.argv[3]).read().split("\n") if l.startswith("observed ")]
+got = {"vectors_sha256": vec, "observed_lines": len(obs),
+       "observed_sha256": hashlib.sha256(("\n".join(obs) + "\n").encode()).hexdigest()}
+bad = [k for k in got if rec[k] != got[k]]
+for k in got:
+    print(k, got[k], "matches the record" if k not in bad else "differs from the record " + str(rec[k]))
+sys.exit(1 if bad else 0)' records/rust-check.json out/vectors.txt out/check_bits_dump.log
 
 step "tested claims: the manifest states what the checks above observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json

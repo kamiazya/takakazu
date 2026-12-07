@@ -4,5 +4,5 @@
  "destinations": [
   "evidentc-core"
  ],
- "scope": "F32ArrayProgram, an f32 program of the shared IR with several results beside F32Program: its check and semantics over every binary32 interface, F32Program.toArray, the Rust [f32; N] and WGSL array<f32, N> lowerings with their theorems, and the sharing of a subexpression across the results and the trailing declarations proven to keep every bit, with the OKLab-shaped programs, the naive complex division, the controls and the generator of its evidence, Lean v4.19.0"
+ "scope": "F32ArrayProgram, an f32 program of the shared IR with several results beside F32Program: its check and semantics over every binary32 interface, F32Program.toArray, the Rust [f32; N] and WGSL array<f32, N> lowerings with their theorems, and the sharing of a subexpression across the results and the trailing declarations, whose value theorem is proven in Lean but whose claim is unknown because its hypothesis (H3) passed its Lean-line cap; the OKLab-shaped programs, the naive complex division, the controls and the generator are evidence for the unit, not part of it (PREREGISTRATION.md section 8), Lean v4.19.0"
 }

@@ -58,6 +58,6 @@ theorem F32Program.toArray_checked (p : F32Program) : p.toArray.checked = p.chec
 
 /-- Kernel-decided: a program with no results is not checked. -/
 theorem F32ArrayProgram.noResults_not_checked :
-    (F32ArrayProgram.mk [("x", .f32)] [] [] []).checked = false := by decide
+    (F32ArrayProgram.mk [("x", .f32)] [] [] []).checked = false := by decide +kernel
 
 end Evidentc.Ir
