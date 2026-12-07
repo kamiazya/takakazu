@@ -47,7 +47,7 @@ In Rust, every function below except `sqrt` carries the same note: its precision
 - **Check:** the operand of a square root must read a variable (`Evidentc.Ir.FExpr.checked`). In WGSL `sqrt` of a literal is a const-expression, evaluated before the shader runs; in Rust a method call on a float literal of unknown type does not compile.
 - **Example:** `experiments/vector-length`, the length `√(x² + y²)`, with a proven bound of `(2u + u²)` relative on `2^-62 ≤ |x|, |y| ≤ 2^62` and a GPU tolerance derived by hand from the WGSL accuracy table.
 
-### Operations for argument reduction: truncation, conversion to `u32`, bit cast
+### Operations for argument reduction: truncation, conversion to `u32`, bit cast, exponent field
 
 A reduction needs an integer near a real number, that integer as an `f32` value, and a power of two built from it. The IR has three operations for this, and reads the exponent of a value with a fourth. The conversion and the bit cast are defined in the binary32 model only where both targets compute the model's value, so that a program that uses one outside that domain has no value, rather than a value that holds on one target only; `trunc` has a value everywhere, with WGSL's freedoms at infinities, NaN, zeros and subnormals as for the arithmetic.
 

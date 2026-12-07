@@ -28,8 +28,8 @@ let l: f32 = w + w * p;                                       // ln m
 return k * ln2Hi + (l + k * ln2Lo);                           // k ln 2 + ln m
 ```
 
-* **Exponent.** The IR has no bit cast from `f32` to `u32`, so the exponent is not read from
-  the bits. An input below `1` is first multiplied by `2^64` and by `2^63` (exactly: the
+* **Exponent.** When this was written the IR had no read of the bits of an `f32`, so the exponent
+  is not read from the bits. An input below `1` is first multiplied by `2^64` and by `2^63` (exactly: the
   product of a normal number below `1` stays below `2^127`), with the exponent's start `1`
   instead of `128`; then each level compares `y` with `2^j` and, when `y` is not below it,
   divides `y` by `2^j` (exactly) and adds `j` to `e` (exactly, an integer below `2^24`). Seven
