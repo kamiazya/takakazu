@@ -132,8 +132,9 @@ document makes it precise.
   mathlib's C code in the generator (`experiments/exp-f32/check.sh:27-29`), and run `lake build` of
   the mathlib layer **without** a memory bound (`experiments/exp-total/check.sh:8-11`, `:82-83`;
   `experiments/assumed-ops/README.md:182-185`, recorded there as a departure: "mathlib's build
-  cannot create its threads under 4 GiB of virtual memory"). This experiment does not adopt that
-  exemption (section 11).
+  cannot create its threads under 4 GiB of virtual memory"). This experiment uses that exemption
+  only for the bound package's `lake build`, only if Step 0 shows it is needed, and then with a cap
+  on the peak resident set size (section 9).
 - No cube root exists in the repository (searched, case-insensitive: `cbrt`, `cube root`,
   `cuberoot`, `cubeRoot`, `x^(1/3)`, `oklab`: no file). The 15-stage program of #440 is not in the
   repository; its stages are known from the issue's text only.
@@ -149,7 +150,9 @@ document makes it precise.
   binade of `y`. For every finite nonzero `x`, `2^-50 ≤ |cbrt x| < 2^43`, so `cbrt x` is in the
   normal range and its ULP is never that of a subnormal. Where `y` is not an `f32`, this is WGSL's
   ULP (`docs/transcendentals.md:18`); where `y` is a power of two (only for `x = ±2^(3k)`), it is the
-  spacing above `y`, the larger of the two. Whether #440's "0.9502 ULP" used the same definition is
+  spacing above `y`, the larger of the two, so the ULP used here is looser than WGSL's there. At
+  those points the result is exact (kernel-decided on all 184 inputs `±8^k`, H4 (d)), so the bound
+  holds there under either definition. Whether #440's "0.9502 ULP" used the same definition is
   not known; it is quoted, not compared.
 - **The relative form.** Since `ulp y ≤ 2^-23·|y| = 2·u·|y|`, a bound of 1 ULP implies
   `|z − y| ≤ 2·u·|y|`, the form of the precedents (`6·u` for `exp`, `5.5·u` for `ln`, `4.2·u` for
@@ -168,7 +171,8 @@ names are fixed now; the polynomial's coefficients are fixed in section 3.4):
 | `e1` | `exponentField(xf)` | biased exponent of `xf`; `0` exactly when `xf` is subnormal |
 | `xs` | `selectLt(e1, 1, xf · 16777216, xf)` | a subnormal multiplied by `2^24` (exact, normal) |
 | `E` | `exponentField(xs)` | `1 ≤ E ≤ 254` |
-| `qn` | `trunc((E + 2) · 0.3333333333333333)` | `⌊(E + 2)/3⌋`, so `E − 127 = 3·(qn − 43) + r`, `r ∈ {0, 1, 2}` |
+| `Ec` | `selectLt(E, 1, 1, E)` | `E` clamped away from `0` (`1` if `E < 1`, otherwise `E`); equal to `E` in `rne`, so that H4 (a) needs no lemma that `xs` is normal |
+| `qn` | `trunc((Ec + 2) · 0.3333333333333333)` | `⌊(Ec + 2)/3⌋`, so `E − 127 = 3·(qn − 43) + r`, `r ∈ {0, 1, 2}` |
 | `bm` | `256 − 3 · qn` | biased exponent of `2^(−3(qn − 43))`, in `[1, 253]` |
 | `bo` | `(qn + 84) − selectLt(e1, 1, 8, 0)` | biased exponent of the output scale `2^q`, `q = qn − 43` (`− 8` after the pre-scale) |
 | `m` | `xs · ofBits(ofF32 bm << 23)` | the reduced argument, `1 ≤ m < 8`, exact |
@@ -182,7 +186,7 @@ names are fixed now; the polynomial's coefficients are fixed in section 3.4):
 | `rho` | `m − y3` | `m − y0³`, exact (a multiple of `2^-23` below 2 in magnitude) |
 | `w` | `zz · z3` | `≈ 1/m` |
 | `s` | `rho · w` | `≈ 1 − y0³/m`, `\|s\| ≤ 0.012` |
-| `c` | `s·(1/3 + s·(2/9 + s·(14/81 + s·35/243)))` | `(1 − s)^(−1/3) − 1` to the term `s^4` |
+| `c` | `s·(0.3333333333333333 + s·(0.2222222222222222 + s·(0.1728395061728395 + s·0.1440329218106996)))` | `(1 − s)^(−1/3) − 1` to the term `s^4` (the series coefficients `1/3`, `2/9`, `14/81`, `35/243`) |
 | `y` | `y0 + y0 · c` | `≈ m^(1/3)`, one rounding of a small correction |
 | `so` | `ofBits(ofF32 bo << 23)` | `2^q`, a normal number |
 | `r` | `y · so` | `cbrt \|x\|`, exact scaling |
@@ -231,13 +235,14 @@ and the value at `±∞` and NaN is not fixed (`docs/transcendentals.md:18`); ne
 
 The four coefficients of the cubic `z0` are not fixed by this document. They are fixed in
 `F32Cbrt/Program.lean` when it is first written, before any proof, test or measurement, by a fit of
-`m^(−1/3)` on `[1, 8]` (minimax or least squares, the method and the script recorded in
-`README.md`), written as decimal literals of at most 17 significant digits, and never changed after
+`m^(−1/3)` by relative minimax, degree 3, on [1,8], 9 significant digits (the script
+recorded in `README.md`), written as decimal literals of 9 significant digits, and never changed after
 a proof attempt or a measurement has been seen except as a recorded departure. The bound H3 is
 proven for the coefficients so fixed. The order of the products inside each Newton step is fixed at
 the same time. **Prediction (made now):** the cubic's relative error `|z0·m^(1/3) − 1|` on `[1, 8]`
 is at most `0.07`, so that three Newton steps reach the rounding level (about `2^-22`); the proof
-of H3 needs it below `0.125`.
+of H3 is planned for a cubic error below 0.08 (three steps then leave |e3| ≤ 3·10^-7 before
+rounding).
 
 ### 3.5 The 15-stage variant `F32Cbrt.stagesProgram` (control and fallback)
 
@@ -281,9 +286,9 @@ subset; the printers print the ASTs; Rust's `f32` `+`, `−`, `·`, `trunc`, com
 
 - **H1 (the program and its lowerings; proven, existing theorems).** `program.checked = true` and
   `stagesProgram.checked = true` (kernel-decided). For every interface `ops` and every `x`,
-  `program.evalWith ops [.inr x] = some (value ops x)` with `value` a function written with the
-  operations of `ops` (as `Log.program_evalWith`). The Rust and WGSL ASTs of the checked lowerings
-  return that value over every interface, and no `+`, `−`, `·` of the WGSL AST is a
+  `program.evalWith ops [.inr x] = value ops x` with `value : F → Option F` (as
+  `Exp.program_evalWith`, `Evidentc/Ir/Exp.lean:130-134`, and `Bits.program_evalWith` of #476).
+  The Rust and WGSL ASTs of the checked lowerings return that value over every interface, and no `+`, `−`, `·` of the WGSL AST is a
   const-expression: `cbrtRust_evalF32`, `cbrtWgsl_evalF32`, `cbrtWgsl_noConstArith`, obtained from
   the existing `Ir.F32Program.toRust?_eval` (`Evidentc/Ir/RustLower.lean:782`),
   `Ir.F32Program.toWgsl?_eval` and `Ir.F32Program.toWgsl?_noConstArith`
@@ -292,9 +297,9 @@ subset; the printers print the ASTs; Rust's `f32` `+`, `−`, `·`, `trunc`, com
 - **H2 (the reduction is exact; proven over `rne`, with mathlib).** For every finite nonzero `x`,
   with `q = qn − 43 − 8·[x subnormal]` (an integer, `−50 ≤ q ≤ 42`): in `rne`, `m` is a finite
   normal value with `1 ≤ toReal m < 8` and `toReal m · 2^(3q) = |toReal x|`; `so` is the normal
-  value `2^q`; and `r = y · so` is exact, `toReal r = toReal y · 2^q`, whenever `1 ≤ toReal y ≤ 2`.
-  The integer chain from `E` to `qn`, `bm`, `bo` is kernel-decided for each of the 254 values of `E`
-  and both values of the pre-scale (`reduce_all`); the exactness of the products by powers of two is
+  value `2^q`; and `r = y · so` is exact, `toReal r = toReal y · 2^q`, whenever `1/2 ≤ toReal y ≤ 4`.
+  The integer chain from `E` through `Ec` to `qn`, `bm`, `bo` is kernel-decided for each of the 255
+  values `E ∈ [0, 254]` and both values of the pre-scale (`reduce_all`, the 510 cases of H4 (a)); the exactness of the products by powers of two is
   proven for every significand (with lemmas copied from `LogBound.lean:62-323`, section 9). Module:
   `F32CbrtBound/Reduce.lean`.
 - **H3 (the error bound; proven over ℝ, with mathlib).** For every finite `x` with
@@ -305,22 +310,24 @@ subset; the printers print the ASTs; Rust's `f32` `+`, `−`, `·`, `trunc`, com
   steps with their roundings; `128 ≤ N ≤ 256`; the exact `y0²`, `y0³` and `rho`
   (kernel-decided over `N`); the series `(1 − s)^(−1/3)` cut after `s^4`, bounded algebraically
   (by cubing `1 + c` against `1/(1 − s)`, no real power); the rounding of `w`, `s`, `c` and `y0·c`;
-  the last addition within half a ULP of its exact sum (a lemma new to this experiment, since
-  `binary32-real` has relative bounds only); the exact scaling and negation. Modules:
+  the last addition within half a ULP of its exact sum `S` (a lemma new to this experiment, since
+  `binary32-real` has relative bounds only); where y < 2^k ≤ S, z = 2^k and |z − y| ≤ |S − y| is
+  used instead; the exact scaling and negation. Modules:
   `F32CbrtBound/Ulp.lean` (the half-ULP rounding lemma and `ulp`), `F32CbrtBound/Core.lean` (from
   `m` to `y`), `F32CbrtBound/Bound.lean` (the assembly).
 - **H4 (special values, symmetry, a value everywhere; proven, Lean core and evidentc).**
-  (a) For every bit pattern `x`, `∃ z, program.eval [.inr x] = some z` (`program_total`).
+  (a) For every bit pattern `x`, `∃ z, program.eval [.inr x] = some z` (`program_total`); through
+  `Ec`, the integer chain is kernel-decided over the 510 cases `E ∈ [0, 254]` × {pre-scaled or not},
+  so (a) closes in Lean core and evidentc.
   (b) `program.eval [.inr x] = some x` for `x = +0`, `−0`, `+∞`, `−∞`, `0x7FC00000`, `0xFFC00000`,
   `0x7F800001` (kernel-decided), and for every NaN pattern (`program_eval_of_isNaN`) and both
   infinities (proven). (c) For every pattern that is not a NaN,
   `program.eval [.inr (neg x)] = (program.eval [.inr x]).map neg` (`program_eval_neg`), the
   decision `cbrt(x) = −cbrt(−x)` bit for bit. (d) Kernel-decided values: `1 → 1`, `8 → 2`,
-  `27 → 3`, `0.125 → 0.5`, `2^-149 → 2^-50`, and a finite value at the largest finite input
-  (recorded). Module: `F32Cbrt/Special.lean`. The lemma that `xf · 2^24` is normal for
-  every subnormal `xf` is needed by (a); if it does not close in Lean core within H4's cap, (a) is
-  proven in the bound package from H2 instead, which is recorded as a departure (the program unit is
-  then proposed for `model-kernel`, not `evidentc-core`, section 9).
+  `27 → 3`, `0.125 → 0.5`, `2^-147 → 2^-49` (0x00000004 → 0x27000000); at `2^-149` a finite value,
+  recorded; a finite value at the largest finite input (recorded); and the result is exactly
+  `±2^k` on each of the 184 inputs `±8^k` (`k` from `−49` to `42`, subnormals included). Module:
+  `F32Cbrt/Special.lean`.
 - **H5 (bits and the bound on the target; tested).** (a) The compiled Rust function returns, on
   **every one of the 2^32 bit patterns**, a value within 1 ULP of the cube root for finite nonzero
   `x` (checked by an exact integer test, section 7.1), the input itself for `±0`, `±∞` and NaN,
@@ -356,7 +363,7 @@ subset; the printers print the ASTs; Rust's `f32` `+`, `−`, `·`, `trunc`, com
     dependency chain against 15 dependent compare-select-multiply stages.
   - `T(program)/T(powf)` between `2.5` and `6`; **missed** if above `8`.
   - `T(stages)/T(powf)` between `4` and `8` (#440: 6.1 and 6.2 with its own core); recorded as a
-    reproduction, not a criterion.
+    comparison, not a criterion.
   No prediction is made in nanoseconds.
 - **Line counts. Prediction (made now):** H3's modules together 1000 to 1600 lines (section 11).
 
@@ -417,7 +424,7 @@ same vectors by bits, through `scripts/f32_results.rs`.
 Kernel-decided, in `F32Cbrt/Mutants.lean` (each mutant is checked, and differs from `program` on the
 stated input, by a kernel evaluation):
 
-- **C1 (series cut after the first term):** `c = s · (1/3)`. Prediction (made now): outside the
+- **C1 (series cut after the first term):** `c = s · 0.3333333333333333`. Prediction (made now): outside the
   bound on some inputs (the dropped `2s²/9` is up to about `3·10^-5` relative); differs from
   `program` at an input chosen when the mutant is written, recorded.
 - **C2 (output bias off by one):** `bo` with `83` in place of `84` (the result halved). Differs at
@@ -470,17 +477,21 @@ the program's package does not require mathlib (`docs/placement-policy.md:281`):
   `rustc` and `naga` through `scripts/check-generated.sh`, the checks of 7.1 and 7.2 and the
   controls C5–C9, and the tested claims; the second checks that its theorems are about
   `F32Cbrt.program` itself (by name in the statement).
-- **Every Lean process of both packages, both `lake build`s included, runs under
-  `ulimit -v 4194304` (4 GiB) with `MALLOC_ARENA_MAX=2`.** For the bound package, mathlib is not
-  compiled: its build cache is fetched with `lake exe cache get` (with the retries of
-  `experiments/exp-f32/check.sh:90-100`), the package imports mathlib only through
-  `experiments/binary32-real` (`Mathlib.Tactic`, `Basic.lean:1`) and states the cube root by
-  `y^3 = x`, so that no further mathlib module is imported, and the number of Lean's worker threads
-  may be lowered, which changes no bound. The exemption of `experiments/exp-total/check.sh:82-83` and
-  `experiments/assumed-ops/README.md:182-185` is not used. **Step 0**, before any proof is written in
-  the bound package: its root with the imports only is built by `lake build` under the bound, and
-  the outcome (exit code, peak resident set size) is logged in `README.md`. If it fails, the memory
-  cap of section 11 is reached for H2 and H3 at once.
+- **Memory.** Every Lean process of `experiments/f32-cbrt`, and the builds of evident-std and the
+  shared library, run under `ulimit -v 4194304` with `MALLOC_ARENA_MAX=2`. The bound package's
+  `lake build` is tried under the same bound at Step 0 (imports only; exit code and stderr logged).
+  If it fails because threads cannot be created (as `experiments/assumed-ops/README.md:182-185`),
+  that package builds without `ulimit -v`, and its cap is the peak resident set size: `check.sh`
+  runs `lake build` through `python3 -I` reading `resource.getrusage(RUSAGE_CHILDREN).ru_maxrss` and
+  fails above 4194304 KiB. This is decided at Step 0, before any proof, and is not a departure.
+  For the bound package, mathlib is not compiled: its build cache is fetched with
+  `lake exe cache get` (with the retries of `experiments/exp-f32/check.sh:90-100`), the package
+  imports mathlib only through `experiments/binary32-real` (`Mathlib.Tactic`, `Basic.lean:1`) and
+  states the cube root by `y^3 = x`, so that no further mathlib module is imported, and the number
+  of Lean's worker threads may be lowered, which changes no bound.
+- **CI and units.** Each package has its own `ci.json`; the bound package's is
+  `{"timeout-minutes":60,"lake-dependencies":["binary32-real","f32-cbrt"],"tools":["mathlib-cache"]}`.
+  Each package also has its own unit file under `governance/units/` for the unit proposed below.
 
 **Placement (proposed, not decided).** Assessed by `docs/placement-policy.md`; two units:
 
@@ -489,11 +500,11 @@ the program's package does not require mathlib (`docs/placement-policy.md:281`):
   it would later become `Evidentc/Ir/Cbrt.lean` beside `Evidentc/Ir/Exp.lean`, in its own pull
   request. It is definitions on what the core has after #476. It is not proposed as a small
   addition under `docs/placement-policy.md:41`: no experiment uses a workaround for it (section 2),
-  so this experiment is its incubation. If H4 (a) moves to the bound package (section 5), this unit
-  is proposed for `model-kernel` instead.
+  so this experiment is its incubation.
 - `f32-cbrt-bound/bound` (H2, H3) **proposed for `model-kernel`**, as `exp-f32/package` holds the
-  mathlib bounds of `exp`, `ln` and `sin`: `evidentc-core` is excluded by `core.dependency-closure`
-  and `shared-math` because the proofs require evidentc (`docs/placement-policy.md:35`).
+  mathlib bounds of `exp`, `ln` and `sin`: evidentc-core by core.dependency-closure (mathlib,
+  `docs/placement-policy.md:58`), shared-math by math.dependency-closure (evidentc,
+  `docs/placement-policy.md:35`, `:60`).
 - `stagesProgram`, the mutants and the generator are not part of either unit. The timings are
   observations and never change an assessment (`docs/placement-policy.md:171`).
 
@@ -575,17 +586,23 @@ Reasoning, per hypothesis:
 (`Stages.lean`, `Main.lean`). Guide about 2700 Lean lines in all; **package cap** 4000 Lean lines
 over both packages, which binds the whole: the hypothesis caps are not meant to be reached together.
 Non-Lean: `cbrt_cpu.rs` 350 lines (`log_cpu.rs` 155, plus the integer test, the identity and the
-mutants), `check_vectors.py` 300, `bench_cbrt.rs` 250. **Memory:** any Lean process of either
-package, either `lake build` included, that needs more than 4 GiB of virtual memory is a cap too,
-including at Step 0 (section 9).
+mutants), `check_vectors.py` 300, `bench_cbrt.rs` 250. **Memory:** Every Lean process of
+`experiments/f32-cbrt`, and the builds of evident-std and the shared library, run under
+`ulimit -v 4194304` with `MALLOC_ARENA_MAX=2`. The bound package's `lake build` is tried under the
+same bound at Step 0 (imports only; exit code and stderr logged). If it fails because threads cannot
+be created (as `experiments/assumed-ops/README.md:182-185`), that package builds without
+`ulimit -v`, and its cap is the peak resident set size: `check.sh` runs `lake build` through
+`python3 -I` reading `resource.getrusage(RUSAGE_CHILDREN).ru_maxrss` and fails above 4194304 KiB.
+This is decided at Step 0, before any proof, and is not a departure. A process that needs more
+memory than the bound that applies to it (section 9) is a cap too.
 
 **At a cap.** Work on that hypothesis stops at once; its statement stays as written and is recorded
 `unknown`; what is proven or tested of it is reported. A hypothesis that depends on it (H3 on H2;
 H2, H3 and H4 on H1; H5 on H1 and on H3 for its bound; H6 on H5's generator) is stated with the
 unknown one as an explicit premise, or recorded `unknown` with it. At the package cap, the remaining
 hypotheses are recorded "not done". No cap is raised after the work starts, no memory bound is
-lifted, and the bound of 1 ULP is never widened to pass a test or to close a proof; a proof that
-closes only at a larger constant records that constant, and H3 stays `unknown`.
+lifted beyond the choice made at Step 0, and the bound of 1 ULP is never widened to pass a test or
+to close a proof; a proof that closes only at a larger constant records that constant, and H3 stays `unknown`.
 
 ## 12. What would refute
 
@@ -628,7 +645,7 @@ closes only at a larger constant records that constant, and H3 stays `unknown`.
 | value over every interface; Rust and WGSL ASTs return it; no WGSL const arithmetic (H1) | proven | Lean theorems from the existing lowering theorems |
 | the reduction is exact on every finite nonzero `x` (H2) | proven | Lean theorems with mathlib; kernel decision over `E` |
 | within 1 ULP of the real cube root on every finite nonzero `x`, and within `2·u` relative (H3) | proven | Lean theorems with mathlib, standard axioms only |
-| a value on every bit pattern; `±0`, `±∞`, NaN returned unchanged; odd symmetry (H4) | proven | Lean core proofs and kernel decisions |
+| a value on every bit pattern; `±0`, `±∞`, NaN returned unchanged; odd symmetry; exact on the 184 inputs `±8^k` (H4) | proven | Lean core proofs and kernel decisions |
 | the emitted Rust within the bound, specials and symmetry on all 2^32 patterns (H5 a) | tested | `cbrt_cpu.rs`, integer test, one machine |
 | `stagesProgram` has the bits of `program` on all 2^32 patterns (H5 b) | tested | `cbrt_cpu.rs` |
 | Rust, Lean vectors and Python agree; vectors within the bound (H5 c) | tested | `cbrt_cpu.rs`, `check_vectors.py` |
