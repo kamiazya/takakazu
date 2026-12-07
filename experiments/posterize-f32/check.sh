@@ -27,11 +27,9 @@
 # rounding of fract predicted in PREREGISTRATION.md (counted with TwoSum), and two mutated programs
 # (trunc in place of floor, x - trunc(x) in place of fract) that the vectors must reject on
 # negative inputs only.
-# Then maxNum and minNum of two variables (PosterizeF32.MaxNum): their generated Rust and WESL
-# (rustc, naga, no built-in max or min), the Rust against the Lean vectors and against Rust's own
-# f32::max and f32::min on the same pairs (the pairs of two zeros with different signs reported,
-# not compared), and three mutated programs (max(a, b), max(b, a) and min(a, b) of the IR) that
-# the vectors must reject on pairs with a NaN operand.
+# Then step and selectLe (PosterizeF32.SelectLe): their generated Rust and WESL (rustc, naga; no
+# <= or built-in step printed), and the Rust against an oracle written with Rust's own <= on f32
+# on a fixed list of bit patterns and all ordered pairs of them (select_le_cpu.rs).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
 # experiments/gpu-conformance/run-posterize.sh (records/posterize.json), by
@@ -107,7 +105,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 56 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 48 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/posterize_f32.rs
@@ -356,72 +354,27 @@ for m in floor_trunc fract_trunc; do
   floor_mutant "$m"
 done
 
-step "maxNum and minNum (PosterizeF32.MaxNum): code generation, rustc and naga"
-lake exe generate maxnum-rust > out/maxnum.rs
-lake exe generate maxnum-wesl > out/maxnum.wesl
-lake exe generate maxnum-vectors > out/maxnum_vectors.txt
-for f in out/maxnum.rs out/maxnum.wesl out/maxnum_vectors.txt; do
+step "step and selectLe (PosterizeF32.SelectLe): code generation, rustc and naga"
+lake exe generate select-le-rust > out/select_le.rs
+lake exe generate select-le-wesl > out/select_le.wesl
+for f in out/select_le.rs out/select_le.wesl; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
-# maxNum and minNum are printed as comparisons and choices, never as a built-in max or min.
-grep -qF 'if (a) < (b) { b } else { if (a) < (1.) { a } else { if (0.) < (a) { a } else { b } } }' out/maxnum.rs \
-  || { echo "out/maxnum.rs does not print maxNum as comparisons" >&2; exit 1; }
-grep -qF 'return select(select(select(b, a, (0.) < (a)), a, (a) < (1.)), b, (a) < (b));' out/maxnum.wesl \
-  || { echo "out/maxnum.wesl does not print maxNum as select" >&2; exit 1; }
-if builtin_calls out/maxnum.rs out/maxnum.wesl; then
-  echo "the emitted maxNum and minNum call a built-in min, max or clamp" >&2
+# <= is printed as comparisons < and choices, never as Rust's <= or WGSL's built-in step.
+if grep -nE '<=|[^_a-z]step\(' out/select_le.rs out/select_le.wesl | grep -v ':[0-9]*: *//'; then
+  echo "the emitted code uses <= or a built-in step" >&2
   exit 1
 fi
-bash "$checker" rust out out/maxnum.rs
-bash "$checker" wgsl out/maxnum.wesl
+bash "$checker" rust out out/select_le.rs
+bash "$checker" wgsl out/select_le.wesl
 
-step "maxNum and minNum: the emitted Rust against the Lean vectors and against Rust's own f32::max and f32::min"
-rustc --edition=2021 -Dwarnings -O maxnum_cpu.rs --extern maxnum=out/libmaxnum.rlib -o out/maxnum_cpu
-./out/maxnum_cpu out/maxnum_vectors.txt | tee out/maxnum_cpu.log
-python3 "$tc" grab "$rec" maxnum_cpu.count out/maxnum_cpu.log '^reference vectors matched by the compiled max_num and min_num: ([0-9]+) of'
-python3 "$tc" grab-all "$rec" maxnum_cpu.agree. out/maxnum_cpu.log \
-  '^(?P<key>reference vectors|f32::max and f32::min): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
-python3 "$tc" grab-all "$rec" maxnum_cpu. out/maxnum_cpu.log \
-  '^pairs of (?P<key>zeros) with different signs, not compared: (?P<pairs>[0-9]+); f32::max gave the bits of max_num on (?P<max_same>[0-9]+) and f32::min those of min_num on (?P<min_same>[0-9]+)$'
-
-step "maxNum and minNum: negative controls (max(a, b), max(b, a) and min(a, b) of the IR in place of maxNum and minNum) are rejected on pairs with a NaN operand"
-# max_plain and min_plain differ only where an operand is a NaN; max_plain_swap also on the two
-# pairs of zeros with different signs, where it gives b.
-maxnum_mutant() {
-  local name="$1" only_nan="$2" dir="out/maxnum_mutants/$1"
-  mkdir -p "$dir"
-  lake exe generate maxnum-mutant "$name" > "$dir/maxnum.rs"
-  if cmp -s out/maxnum.rs "$dir/maxnum.rs"; then
-    echo "the mutant $name printed the same Rust" >&2
-    exit 1
-  fi
-  bash "$checker" rust "$dir" "$dir/maxnum.rs"
-  rustc --edition=2021 -Dwarnings -O maxnum_cpu.rs --extern maxnum="$dir/libmaxnum.rlib" -o "$dir/maxnum_cpu"
-  set +e
-  "./$dir/maxnum_cpu" out/maxnum_vectors.txt --vectors-only > "$dir/maxnum_cpu.log" 2>&1
-  local rc=$?
-  set -e
-  cat "$dir/maxnum_cpu.log"
-  local line
-  line=$(grep '^reference vectors mismatched: [0-9]* of [0-9]*, [0-9]* of them with a NaN operand$' "$dir/maxnum_cpu.log" || true)
-  if [ "$rc" -ne 1 ] || [ -z "$line" ]; then
-    echo "the vectors did not reject the mutant $name (exit code $rc)" >&2
-    exit 1
-  fi
-  local n nan
-  n=$(sed -n 's/^reference vectors mismatched: \([0-9]*\) of.*/\1/p' <<<"$line")
-  nan=$(sed -n 's/.*, \([0-9]*\) of them with a NaN operand$/\1/p' <<<"$line")
-  [ "$nan" -gt 0 ] || { echo "the mutant $name is not rejected on a pair with a NaN operand" >&2; exit 1; }
-  if [ "$only_nan" = yes ] && [ "$n" != "$nan" ]; then
-    echo "the mutant $name differs on a pair without a NaN operand" >&2
-    exit 1
-  fi
-  python3 "$tc" set "$rec" "maxnum_mutant.$name" "$n"
-  python3 "$tc" set "$rec" "maxnum_mutant.$name.nan" "$nan"
-}
-maxnum_mutant max_plain yes
-maxnum_mutant max_plain_swap no
-maxnum_mutant min_plain yes
+step "step and selectLe: the emitted Rust against an oracle written with Rust's <= on f32"
+rustc --edition=2021 -Dwarnings -O select_le_cpu.rs --extern select_le=out/libselect_le.rlib -o out/select_le_cpu
+./out/select_le_cpu | tee out/select_le_cpu.log
+python3 "$tc" grab-all "$rec" step_cpu. out/select_le_cpu.log \
+  '^(?P<key>step_of): (?P<inputs>[0-9]+) inputs, (?P<mismatched>[0-9]+) mismatched against the oracle, (?P<ones>[0-9]+) results 1\.0; the oracle differs from !\(x < 0\.5\) on (?P<lt>[0-9]+)$'
+python3 "$tc" grab-all "$rec" le_cpu. out/select_le_cpu.log \
+  '^(?P<key>select_le): (?P<pairs>[0-9]+) ordered pairs, (?P<mismatched>[0-9]+) mismatched against the oracle, (?P<ones>[0-9]+) results 1\.0; the oracle differs from x < y on (?P<lt>[0-9]+)$'
 
 step "tested claims: the manifest states what the checks above and the record of run-posterize.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json

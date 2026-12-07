@@ -287,3 +287,16 @@ infinite operand of `<` may be an indeterminate value under the Finite Math Assu
 ```sh
 bash experiments/f32-maxnum/check.sh
 ```
+
+## After the move to the core (2026-12-07)
+
+`nanOr`, `maxNum` and `minNum` moved to `Evidentc/Ir.lean` as `FExpr.nanOr`, `FExpr.maxNum` and
+`FExpr.minNum` (the same expressions; `maxNum a b` is `nanOr a b (FExpr.max a b)`), with
+`FExpr.nanOr_val`, `FExpr.maxNum_rne`, `FExpr.minNum_rne`, `FExpr.maxNum_checked` and
+`FExpr.minNum_checked`; the test for a NaN uses the core's `Binary32.lt_one_or_zero_lt`. Here
+`nanOr`, `maxNum` and `minNum` are abbreviations of the core's, and `maxnum_bits`,
+`minnum_bits`, `maxNum_checked` and `minNum_checked` are proved by the core's theorems, so this
+experiment's `lt_one_or_zero_lt` and `nanOr_val` are gone. The results above are those of the
+revision before the move; after it, the generated Rust, WGSL and manifest and the axioms of
+`Axioms.lean` were compared with those of that revision and are byte-identical. The line counts
+above are of that revision.

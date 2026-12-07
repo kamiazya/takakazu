@@ -1,7 +1,7 @@
 import PosterizeF32.Kernel
 import PosterizeF32.Mutant
 import PosterizeF32.Floor
-import PosterizeF32.MaxNum
+import PosterizeF32.SelectLe
 import Evidentc
 
 /-!
@@ -29,16 +29,12 @@ lowered from a mutated program (NAME `floor_trunc`: `trunc` in place of `floor`;
 the number of vector inputs on which the mutated function's AST differs from the program, in all
 and among the inputs that are not negative.
 
-`maxnum-rust` and `maxnum-wesl` print the functions `max_num` and `min_num` of
-`PosterizeF32.MaxNum` (`Evidentc.Ir.FExpr.maxNum` and `Evidentc.Ir.FExpr.minNum` of two
-parameters), `maxnum-vectors` the lines `a b max min` of their values in the IR's semantics, and
-`maxnum-mutant NAME` the Rust file with one function lowered from a mutated program (NAME
-`max_plain`: `Evidentc.Ir.FExpr.max a b` in place of `maxNum`; `max_plain_swap`:
-`Evidentc.Ir.FExpr.max b a`; `min_plain`: `Evidentc.Ir.FExpr.min a b` in place of `minNum`).
+`select-le-rust` and `select-le-wesl` print the functions `step_of` and `select_le` of
+`PosterizeF32.SelectLe` (`step(0.5, x)` and `selectLe x y 1.0 0.0`).
 
 Usage: `lake exe generate (rust | wesl | vectors | manifest | cost | check SPEC | mutant LANG NAME |
 mutant-eval LANG NAME | floor-rust | floor-wesl | floor-vectors | floor-mutant LANG NAME |
-floor-mutant-eval LANG NAME | maxnum-rust | maxnum-wesl | maxnum-vectors | maxnum-mutant NAME)`.
+floor-mutant-eval LANG NAME | select-le-rust | select-le-wesl)`.
 -/
 
 open PosterizeF32 Evidentc
@@ -102,26 +98,6 @@ def floorSpecials : List (BitVec 32) :=
 /-- The inputs of `generate floor-vectors`: the inputs of `generate vectors` and `floorSpecials`. -/
 def floorInputs : List (BitVec 32) := specials ++ floorSpecials ++ randomInputs 20000 0x9E3779B9
 
-/-- Special values for `maxNum` and `minNum`: both zeros, the smallest subnormals of both signs,
-the largest subnormals of both signs, the smallest normal, `0.5`, the largest value below `1`,
-`1`, `-1`, `2`, the largest finite values, both infinities, quiet NaNs of both signs, a
-signalling NaN and the NaN with every bit set. -/
-def maxnumSpecials : List (BitVec 32) :=
-  [0x00000000, 0x80000000, 0x00000001, 0x80000001, 0x007FFFFF, 0x807FFFFF, 0x00800000,
-   0x3F000000, 0x3F7FFFFF, 0x3F800000, 0xBF800000, 0x40000000, 0x7F7FFFFF, 0xFF7FFFFF,
-   0x7F800000, 0xFF800000, 0x7FC00000, 0xFFC00000, 0x7F800001, 0xFFFFFFFF]
-
-/-- Consecutive elements of a list as pairs. -/
-def pairUp : List (BitVec 32) → List (BitVec 32 × BitVec 32)
-  | a :: b :: r => (a, b) :: pairUp r
-  | _ => []
-
-/-- The inputs of `generate maxnum-vectors`: every ordered pair of `maxnumSpecials`, then 4000
-pairs of the sequence. -/
-def maxnumInputs : List (BitVec 32 × BitVec 32) :=
-  (maxnumSpecials.flatMap fun a => maxnumSpecials.map fun b => (a, b)) ++
-    pairUp (randomInputs 8000 0x2545F491)
-
 /-- The number of vector inputs whose result is a NaN, and of those whose result is `-0`. -/
 def nanCount : Nat :=
   (vectorInputs.filter fun x => Binary32.isNaN (value Binary32.rne x)).length
@@ -159,25 +135,17 @@ example := @fractWgsl_evalF32
 example := @floorWgsl_noConstArith
 example := @fractWgsl_noConstArith
 example := @Ir.FExpr.fract_evalWith
-example := @maxNumProgram_checked
-example := @minNumProgram_checked
-example := @maxNumProgram_evalWith
-example := @minNumProgram_evalWith
-example := @maxNumProgram_eval
-example := @minNumProgram_eval
-example := @maxNumRust_evalF32
-example := @minNumRust_evalF32
-example := @maxNumWgsl_evalF32
-example := @minNumWgsl_evalF32
-example := @maxNumWgsl_noConstArith
-example := @minNumWgsl_noConstArith
-example := @Ir.FExpr.maxNum_evalWith
-example := @Ir.FExpr.minNum_evalWith
-example := @Ir.FExpr.maxNum_eval
-example := @Ir.FExpr.minNum_eval
-example := @Ir.FExpr.maxNum_eval_zero
-example := @Ir.FExpr.minNum_eval_zero
-example := @Binary32.lt_one_or_zero_lt
+example := @stepProgram_checked
+example := @selectLeProgram_checked
+example := @stepProgram_eval
+example := @selectLeProgram_eval
+example := @select_le_examples
+example := @stepRust_evalF32
+example := @selectLeRust_evalF32
+example := @stepWgsl_evalF32
+example := @selectLeWgsl_evalF32
+example := @stepWgsl_noConstArith
+example := @selectLeWgsl_noConstArith
 
 def claims : List Claim := [
   ⟨"ir_value", .proven, "PosterizeF32.program_checked, PosterizeF32.program_eval, PosterizeF32.value_examples (decide +kernel)",
@@ -234,26 +202,12 @@ def claims : List Claim := [
     s!"the checks reject each mutated program. Rust, compiled and run: trunc in place of floor (floor_trunc) mismatches on 8036 of the {floorInputs.length} vector inputs, 8036 of them negative, and x - trunc(x), Rust's f32::fract, in place of fract (fract_trunc) on 8036, 8036 of them negative. Neither mutant differs on an input that is not negative, so the controls need negative inputs"⟩,
   ⟨"floor_negative_controls_wesl", .tested, "check.sh: two mutated programs (PosterizeF32.floorTruncProgram, PosterizeF32.fractTruncProgram, lake exe generate floor-mutant), lowered by the same checked lowerings; for WGSL each is validated by naga and its AST evaluated in the evidentc library's semantics of the WGSL AST against the program on the vector inputs (`generate floor-mutant-eval`)",
     s!"the checks reject each mutated program. WGSL, which nothing here runs: the mutants validate with naga, and in the Lean semantics of the WGSL AST floor_trunc differs from the programs on 8036 of the vector inputs, 0 of them not negative, and fract_trunc on 8036, 0 of them not negative"⟩,
-  ⟨"maxnum_ir_value", .proven, "PosterizeF32.maxNumProgram_checked, PosterizeF32.minNumProgram_checked, PosterizeF32.maxNumProgram_evalWith, PosterizeF32.minNumProgram_evalWith, PosterizeF32.maxNumProgram_eval, PosterizeF32.minNumProgram_eval, Evidentc.Ir.FExpr.maxNum_eval, Evidentc.Ir.FExpr.minNum_eval, Evidentc.Ir.FExpr.maxNum_eval_zero, Evidentc.Ir.FExpr.minNum_eval_zero, Evidentc.Binary32.lt_one_or_zero_lt",
-    "the f32 programs PosterizeF32.maxNumProgram (Evidentc.Ir.FExpr.maxNum a b: b if a < b, otherwise a if a < 1.0 or 0.0 < a, otherwise b; three selectLt, no new operation of the IR) and PosterizeF32.minNumProgram (Evidentc.Ir.FExpr.minNum a b: b if b < a, otherwise the same test) of two parameters are checked; in Evidentc.Binary32.rne, on every pair of bit patterns (a, b), each is b when a is a NaN, a when only b is a NaN, and otherwise b if a < b (b < a for minNum) and a if not (Evidentc.Binary32.lt), so the larger (smaller) value, and a on two zeros of either sign: maxNum(+0, -0) = +0 and maxNum(-0, +0) = -0, and the same for minNum. The test for a NaN uses that a value that is not a NaN is below 1.0 or above +0 (Evidentc.Binary32.lt_one_or_zero_lt). The tree evaluates a five times and b three times"⟩,
-  ⟨"maxnum_rust_ast_denotes_program", .proven, "PosterizeF32.maxNumRust_evalF32, PosterizeF32.minNumRust_evalF32, Evidentc.Ir.F32Program.toRust?_eval",
-    "lowered by the checked Rust lowering of the evidentc library, for every binary32 interface ops, the Rust ASTs of max_num and min_num (nested if (a) < (b) { t } else { f }) return the programs' values on every pair of arguments, in the f32 semantics of the evidentc library's Rust AST (Evidentc.Rust.Expr.evalF32). f32::max and f32::min are not used"⟩,
-  ⟨"maxnum_wgsl_ast_denotes_program", .proven, "PosterizeF32.maxNumWgsl_evalF32, PosterizeF32.minNumWgsl_evalF32, PosterizeF32.maxNumWgsl_noConstArith, PosterizeF32.minNumWgsl_noConstArith, Evidentc.Ir.F32Program.toWgsl?_eval",
-    "lowered by the checked WGSL lowering of the evidentc library, for every binary32 interface ops, the WGSL ASTs of max_num and min_num (nested select on <) return the programs' values on every pair of arguments, in the f32 semantics of the evidentc library's WGSL AST (Evidentc.Wgsl.Expr.evalF32); no comparison of them is a const-expression. WGSL's built-in max and min are not used"⟩,
-  ⟨"rust_max_is_maxnum", .assumed, "the documentation of f32::max and f32::min in Rust 1.97.1, read from the doc strings in the local toolchain's libcore metadata (lib/rustlib/x86_64-unknown-linux-gnu/lib/libcore-*.rmeta; the toolchain has no library source): \"If exactly one of the arguments is NaN (quiet or signaling), then the other argument is returned\"; if both are NaN the result is a NaN; inputs that compare equal, such as +0.0 and -0.0, \"either input may be returned non-deterministically\"; the handling of NaNs follows IEEE 754-2019 maximumNumber (minimumNumber) and that of signed zeros IEEE 754-2008 maxNum (minNum). The name of the claim is kept; max_num and min_num are not IEEE 754-2008 maxNum and minNum, which give a NaN on a signalling NaN",
-    "Rust's own f32::max and f32::min return the operand that is not a NaN, quiet or signalling, so max_num and min_num are meant to compute them; on two zeros with different signs Rust may return either, so no agreement with Rust is claimed there. Tested on finitely many pairs in maxnum_cpu_matches_rust_builtin"⟩,
-  ⟨"wgsl_maxnum_semantics_scope", .assumed, "WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026, https://www.w3.org/TR/2026/CRD-WGSL-20261128/) § 15.7.2, § 17.5.41, § 17.5.42; Evidentc.Wgsl",
-    "where the WGSL AST's semantics with Evidentc.Binary32.rne can differ from a WGSL implementation of max_num and min_num: a NaN or infinite operand may be an indeterminate value under the Finite Math Assumption (§ 15.7.2), so the NaN cases, which are the point of maxNum and minNum, are not guaranteed on a WGSL implementation; a subnormal operand may be flushed to zero, which can change a comparison, and the sign of a zero may be ignored. The built-in max and min, not used, may not return the expected result on NaNs and infinities (§ 15.7.2). Nothing here runs the WGSL"⟩,
-  ⟨"maxnum_rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate maxnum-rust`",
-    "the emitted Rust file with max_num and min_num parses and type-checks without warnings on the rustc used"⟩,
-  ⟨"maxnum_wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate maxnum-wesl`",
-    "the emitted WESL with max_num and min_num validates with naga"⟩,
-  ⟨"maxnum_cpu_matches_reference", .tested, "maxnum_cpu.rs against `generate maxnum-vectors`, run by check.sh: rustc -O with rustc 1.97.1 on x86_64 Linux",
-    s!"the compiled Rust max_num and min_num agree with the IR programs on the {maxnumInputs.length} vector pairs ({maxnumSpecials.length * maxnumSpecials.length} ordered pairs of {maxnumSpecials.length} special values: both zeros, subnormals of both signs, 0.5, the largest value below 1, ±1, 2, the largest finite values, both infinities and four NaNs, quiet, negative, signalling and with every bit set; and {maxnumInputs.length - maxnumSpecials.length * maxnumSpecials.length} pseudo-random pairs) under bit equality up to NaN (scripts/f32_results.rs): 8800 results compared (max and min of each pair), 32 were NaN on both sides, 0 of them with different bits. Says nothing about other platforms or other pairs"⟩,
-  ⟨"maxnum_cpu_matches_rust_builtin", .tested, "maxnum_cpu.rs on the pairs of `generate maxnum-vectors`, run by check.sh: rustc -O with rustc 1.97.1 on x86_64 Linux, against a.max(b) and a.min(b) compiled in the same program",
-    "the compiled Rust max_num and min_num agree with Rust's own f32::max and f32::min on the vector pairs, except the pairs of two zeros with different signs, under bit equality up to NaN (scripts/f32_results.rs): 8796 results compared, 32 were NaN on both sides, 24 of them with different bits, 0 mismatched. The 2 pairs of zeros with different signs are excluded: there f32::max gave the bits of max_num on 0 and f32::min those of min_num on 0 (Rust returned the second operand, max_num and min_num return the first), which Rust's documentation allows. Says nothing about other platforms, optimisation levels or pairs"⟩,
-  ⟨"maxnum_negative_controls_rust", .tested, "check.sh: three mutated programs (PosterizeF32.maxPlainProgram, PosterizeF32.maxPlainSwapProgram, PosterizeF32.minPlainProgram, lake exe generate maxnum-mutant), lowered by the same checked lowering; each printed file is compiled by scripts/check-generated.sh rust and run by maxnum_cpu.rs against `generate maxnum-vectors`, with rustc 1.97.1 on x86_64 Linux",
-    "the checks reject each mutated program. Evidentc.Ir.FExpr.max a b in place of maxNum (max_plain) mismatches on 64 of the vector pairs, 64 of them with a NaN operand; Evidentc.Ir.FExpr.max b a (max_plain_swap) on 83, 81 of them with a NaN operand, the other 2 the pairs of zeros with different signs; and Evidentc.Ir.FExpr.min a b in place of minNum (min_plain) on 64, 64 of them with a NaN operand. So neither order of the operands of max gives maxNum on two variables"⟩
+  ⟨"select_le_ir_value", .proven, "PosterizeF32.stepProgram_checked, PosterizeF32.selectLeProgram_checked, PosterizeF32.stepProgram_eval, PosterizeF32.selectLeProgram_eval, PosterizeF32.select_le_examples (decide +kernel), PosterizeF32.stepRust_evalF32, PosterizeF32.selectLeRust_evalF32, PosterizeF32.stepWgsl_evalF32, PosterizeF32.selectLeWgsl_evalF32, PosterizeF32.stepWgsl_noConstArith, PosterizeF32.selectLeWgsl_noConstArith; the last sentence, on what is printed, rests not on a theorem but on the #guard tests of PosterizeF32/SelectLe.lean and the grep of check.sh",
+    "the f32 programs PosterizeF32.stepProgram (step(0.5, x), Evidentc.Ir.FExpr.step) and PosterizeF32.selectLeProgram (selectLe x y 1.0 0.0, Evidentc.Ir.FExpr.selectLe), both definitions on selectLt in the evidentc library, are checked; in Evidentc.Binary32.rne their values are 1.0 if 0.5 <= x, respectively x <= y, and +0 otherwise, on every bit pattern, with <= IEEE 754 compareQuietLessEqual (Evidentc.Binary32.le); step(0.5, x) is +0 on a NaN and 1.0 on 0.5 and +∞, and selectLe x y 1.0 0.0 is 1.0 on (+0, -0) and (-0, +0) and +0 when x or y is a NaN. Lowered by the checked Rust and WGSL lowerings of the evidentc library, for every binary32 interface ops, the Rust and WGSL ASTs of step_of and select_le return the programs' values on every argument, in the f32 semantics of the evidentc library's Rust and WGSL ASTs; no comparison or choice of the WGSL ASTs is a const-expression. Neither Rust's <= nor WGSL's built-in step is printed"⟩,
+  ⟨"select_le_wesl_output_validates", .tested, "check.sh, through scripts/check-generated.sh wgsl: naga --input-kind wgsl (naga-cli 30.0.2) on `generate select-le-wesl`",
+    "the emitted WESL with step_of and select_le validates with naga. Nothing here runs the WGSL"⟩,
+  ⟨"select_le_cpu_matches_oracle", .tested, "check.sh: `generate select-le-rust` built by scripts/check-generated.sh rust (rustc --edition=2021 --crate-type lib -Dwarnings) and run by select_le_cpu.rs, rustc -O with rustc 1.97.1 on x86_64 Linux; the oracle is Rust's own <= on f32 (if edge <= x { 1.0 } else { 0.0 }, if x <= y { 1.0 } else { 0.0 }), independent of the Lean model; that Rust's <= on f32 is IEEE 754 compareQuietLessEqual is assumed from the Rust documentation, not proven (rust_f32_is_ieee_binary32 covers <, not <=)",
+    "the compiled Rust step_of agrees by bits with the oracle on the 19 inputs of select_le_cpu.rs (both zeros, subnormals, 0.5 and its neighbours, ±1, -0.5, the largest finite values, ±∞, a quiet NaN, a NaN with a payload, a negative NaN and a signalling NaN): 0 mismatched, 5 results 1.0, and select_le on all 361 ordered pairs of them: 0 mismatched, 121 results 1.0; on these inputs the oracle differs from the choice written with < (!(x < 0.5), x < y) on 4 inputs and 17 pairs. A test of finitely many inputs on this platform, not a Lean theorem"⟩
 ]
 
 /-- The static cost of the emitted function (`Evidentc.Cost`), as the manifest member `cost` at
@@ -276,14 +230,9 @@ def places : String → Option (Report.Target × Report.Layer)
   | "rust_floor_is_binary32_floor" | "floor_cpu_matches_reference" | "floor_cpu_exhaustive"
   | "fract_rounding_range" | "floor_negative_controls_rust" => some (.rust, .execution)
   | "wgsl_floor_semantics_scope" => some (.wesl, .execution)
-  | "maxnum_ir_value" => some (.shared, .lowering)
-  | "maxnum_rust_ast_denotes_program" => some (.rust, .lowering)
-  | "maxnum_wgsl_ast_denotes_program" => some (.wesl, .lowering)
-  | "maxnum_rust_output_parses" => some (.rust, .printing)
-  | "maxnum_wesl_output_validates" => some (.wesl, .printing)
-  | "rust_max_is_maxnum" | "maxnum_cpu_matches_reference" | "maxnum_cpu_matches_rust_builtin"
-  | "maxnum_negative_controls_rust" => some (.rust, .execution)
-  | "wgsl_maxnum_semantics_scope" => some (.wesl, .execution)
+  | "select_le_ir_value" => some (.shared, .lowering)
+  | "select_le_wesl_output_validates" => some (.wesl, .printing)
+  | "select_le_cpu_matches_oracle" => some (.rust, .execution)
   | _ => none
 
 -- No `#guard Report.allPlaced places claims`: evaluating `claims` in the interpreter recurses
@@ -317,6 +266,25 @@ def floorWeslTemplate : String :=
   "// an infinity as an indeterminate value (§ 15.7.2, § 15.7.4).\n" ++
   "$floor\n\n$fract\n"
 
+def selectLeRustTemplate : String :=
+  "//! step and a choice on x <= y of f32 values. Generated by takakazu; do not edit.\n\n" ++
+  "/// step(0.5, x): 1.0 if 0.5 <= x (IEEE 754 compareQuietLessEqual, false on a NaN), otherwise\n" ++
+  "/// 0.0, written with < and choices. Lean theorem PosterizeF32.stepRust_evalF32: the Rust AST\n" ++
+  "/// of this function returns the value of PosterizeF32.stepProgram over every binary32\n" ++
+  "/// interface, in the Rust semantics of the evidentc library.\n" ++
+  "$step\n\n" ++
+  "/// 1.0 if x <= y, otherwise 0.0. Lean theorem PosterizeF32.selectLeRust_evalF32.\n" ++
+  "$select_le\n"
+
+def selectLeWeslTemplate : String :=
+  "// step and a choice on x <= y of f32 values. Generated by takakazu; do not edit.\n" ++
+  "// step_of(x) is 1.0 if 0.5 <= x, otherwise 0.0, not the built-in step (Lean theorem\n" ++
+  "// PosterizeF32.stepWgsl_evalF32); select_le(x, y) is 1.0 if x <= y, otherwise 0.0 (Lean\n" ++
+  "// theorem PosterizeF32.selectLeWgsl_evalF32), with <= false on a NaN, in the WGSL semantics of\n" ++
+  "// the evidentc library. A WGSL implementation may flush subnormals, ignore the sign of zero,\n" ++
+  "// and treat a NaN or an infinity as an indeterminate value (§ 15.7.2).\n" ++
+  "$step\n\n$select_le\n"
+
 /-- The programs of the file `floor-rust` and `floor-wesl` print, with a mutant in place of one. -/
 def floorPrograms (mutant : Option String) : Option (Ir.F32Program × Ir.F32Program) :=
   match mutant with
@@ -332,45 +300,6 @@ def floorFile (lang : String) (mutant : Option String) : Option String := do
       [("floor", (f.toRust floorName).print), ("fract", (g.toRust fractName).print)])
   | "wesl" => some (Template.fill floorWeslTemplate
       [("floor", (f.toWgsl floorName).print), ("fract", (g.toWgsl fractName).print)])
-  | _ => none
-
-def maxnumRustTemplate : String :=
-  "//! maxNum and minNum of two f32 values. Generated by takakazu; do not edit.\n\n" ++
-  "/// maxNum(a, b): b if a is a NaN, a if b is a NaN, otherwise the larger, written as three\n" ++
-  "/// comparisons and choices, not as f32::max. Lean theorem PosterizeF32.maxNumRust_evalF32: the\n" ++
-  "/// Rust AST of this function returns the value of PosterizeF32.maxNumProgram over every binary32\n" ++
-  "/// interface, in the Rust semantics of the evidentc library. Two zeros give a.\n" ++
-  "$max\n\n" ++
-  "/// minNum(a, b): b if a is a NaN, a if b is a NaN, otherwise the smaller, not f32::min. Lean\n" ++
-  "/// theorem PosterizeF32.minNumRust_evalF32. Two zeros give a.\n" ++
-  "$min\n"
-
-def maxnumWeslTemplate : String :=
-  "// maxNum and minNum of two f32 values. Generated by takakazu; do not edit.\n" ++
-  "// max_num(a, b) and min_num(a, b) give b if a is a NaN and a if b is a NaN, written as\n" ++
-  "// select on <, not as the built-in max and min (Lean theorems PosterizeF32.maxNumWgsl_evalF32\n" ++
-  "// and PosterizeF32.minNumWgsl_evalF32, in the WGSL semantics of the evidentc library). A WGSL\n" ++
-  "// implementation may treat a NaN or an infinity as an indeterminate value and flush\n" ++
-  "// subnormals (§ 15.7.2), so the NaN cases are not guaranteed on a GPU.\n" ++
-  "$max\n\n$min\n"
-
-/-- The programs of the file `maxnum-rust` and `maxnum-wesl` print, with a mutant in place of
-one. -/
-def maxnumPrograms (mutant : Option String) : Option (Ir.F32Program × Ir.F32Program) :=
-  match mutant with
-  | none => some (maxNumProgram, minNumProgram)
-  | some "max_plain" => some (maxPlainProgram, minNumProgram)
-  | some "max_plain_swap" => some (maxPlainSwapProgram, minNumProgram)
-  | some "min_plain" => some (maxNumProgram, minPlainProgram)
-  | _ => none
-
-def maxnumFile (lang : String) (mutant : Option String) : Option String := do
-  let (f, g) ← maxnumPrograms mutant
-  match lang with
-  | "rust" => some (Template.fill maxnumRustTemplate
-      [("max", (f.toRust maxNumName).print), ("min", (g.toRust minNumName).print)])
-  | "wesl" => some (Template.fill maxnumWeslTemplate
-      [("max", (f.toWgsl maxNumName).print), ("min", (g.toWgsl minNumName).print)])
   | _ => none
 
 /-- The two results differ: not the same bits, unless both are NaN; no value differs. -/
@@ -404,7 +333,7 @@ def usage : IO UInt32 := do
   IO.eprintln ("usage: generate (rust | wesl | vectors | manifest | cost | check SPEC | " ++
     "mutant (rust | wesl) NAME | mutant-eval (rust | wesl) NAME | floor-rust | floor-wesl | " ++
     "floor-vectors | floor-mutant (rust | wesl) NAME | floor-mutant-eval wesl NAME | " ++
-    "maxnum-rust | maxnum-wesl | maxnum-vectors | maxnum-mutant NAME)")
+    "select-le-rust | select-le-wesl)")
   pure 2
 
 def main (args : List String) : IO UInt32 := do
@@ -461,18 +390,10 @@ def main (args : List String) : IO UInt32 := do
         s!"on {d.length} of {floorInputs.length} vector inputs, {nonneg} of them not negative")
       pure 0
     | none => usage
-  | ["maxnum-rust"] => IO.print ((maxnumFile "rust" none).getD ""); pure 0
-  | ["maxnum-wesl"] => IO.print ((maxnumFile "wesl" none).getD ""); pure 0
-  | ["maxnum-vectors"] =>
-    for (a, b) in maxnumInputs do
-      let txt (r : Option (BitVec 32)) := match r with
-        | some z => bits z
-        | none => "none"
-      IO.println (s!"{bits a} {bits b} {txt (maxNumProgram.eval [.inr a, .inr b])} " ++
-        s!"{txt (minNumProgram.eval [.inr a, .inr b])}")
-    pure 0
-  | ["maxnum-mutant", name] =>
-    match maxnumFile "rust" (some name) with
-    | some t => IO.print t; pure 0
-    | none => usage
+  | ["select-le-rust"] =>
+    IO.print (Template.fill selectLeRustTemplate
+      [("step", stepRust.print), ("select_le", selectLeRust.print)]); pure 0
+  | ["select-le-wesl"] =>
+    IO.print (Template.fill selectLeWeslTemplate
+      [("step", stepWgsl.print), ("select_le", selectLeWgsl.print)]); pure 0
   | _ => usage

@@ -116,64 +116,52 @@ and what WGSL allows for `floor` and `x - floor(x)` (`wgsl_floor_semantics_scope
 the WGSL sections was read from the editor's draft through a summarizing tool, not verbatim).
 Nothing here runs the WGSL on a GPU.
 
-## maxNum and minNum
+## step and selectLe
 
-The third part adds `maxNum` and `minNum` (the larger and the smaller operand, or the other operand
-when one is a NaN, quiet or signalling, as Rust documents `f32::max` and `f32::min`) to the shared
-`f32` IR as definitions on `selectLt`, with no new operation. The documentation of Rust 1.97.1,
-read from the doc strings in the local toolchain's libcore metadata (`libcore-*.rmeta`; the
-toolchain has no library source), says: "If exactly one of the arguments is NaN (quiet or
-signaling), then the other argument is returned", and for inputs that compare equal, such as `+0.0`
-and `-0.0`, "either input may be returned non-deterministically"; it names IEEE 754-2019
-`maximumNumber` (`minimumNumber`) for the handling of NaNs and IEEE 754-2008 `maxNum` (`minNum`)
-for that of signed zeros. These definitions are therefore not IEEE 754-2008 maxNum and minNum,
-which give a NaN when an operand is a signalling NaN; nor IEEE 754-2019 maximumNumber and
-minimumNumber, which order `-0` below `+0`. It has no pre-registration: it was written after the definitions and the
-proofs. It does not change the posterization kernel, the floor and fract programs, their outputs
-or their claims.
+The module and checks of this section were written after `selectLe` and `step` had been written
+and proven in the shared library, as a check of their use; they are not a test of a
+pre-registered hypothesis. They do not change the posterization kernel, the floor programs or
+their claims above.
 
-Before this part, the one workaround for the missing operation is in `exp-total`
-(`experiments/exp-total/ExpTotal/Program.lean`, lines 103 to 106): it orders comparisons against a
-constant, written with raw `selectLt`, so that the constant comes out on a NaN. There `qExpr`
-(`x` if `x < p`, otherwise `p`) equals `minNum(x, p)`, and `tcExpr` (if `e_t < 254`, then `e_t`
-if `1 < e_t`, otherwise `1`; otherwise `254`) equals `maxNum(minNum(e_t, 254), 1)`. These
-equalities were checked by reasoning on the definitions in `Binary32.rne` (the constants are not
-NaNs or zeros, a NaN compares false, and equal values that are not zeros have the same bits), not
-proven in Lean. The kernel above is not a workaround: it writes `max(x, 0)` and `min(m, 1)` with
-`Evidentc.Ir.FExpr.max` and `Evidentc.Ir.FExpr.min`, which keep their first operand on a NaN, so
-that a NaN stays a NaN on purpose (`PosterizeF32/Kernel.lean`, lines 23 to 27 and 41), where Rust's
-`f32::max` and `f32::min` would return `0`; it does not use `maxNum`.
+- `PosterizeF32.SelectLe` has two programs: `step_of`, `step(0.5, x)`
+  (`Evidentc.Ir.FExpr.step`: `1.0` if `0.5 ≤ x`, otherwise `0.0`), and `select_le`,
+  `selectLe x y 1.0 0.0` (`Evidentc.Ir.FExpr.selectLe`: `1.0` if `x ≤ y`, otherwise `0.0`). In
+  `Binary32.rne`, `≤` is IEEE 754 compareQuietLessEqual (`Evidentc.Binary32.le`): false when an
+  operand is a NaN, true on two zeros of either sign. Both are definitions on `selectLt` in the
+  library, so the existing lowerings print them as comparisons `<` and choices; neither Rust's
+  `<=` nor WGSL's built-in `step` is printed (check.sh searches the emitted files).
+- Proven (claim `select_le_ir_value`): both programs are checked (`stepProgram_checked`,
+  `selectLeProgram_checked`); their values in `Binary32.rne` are `1.0` if `0.5 ≤ x`,
+  respectively `x ≤ y`, and `+0` otherwise, on every bit pattern (`stepProgram_eval`,
+  `selectLeProgram_eval`, from the library's `FExpr.step_rne` and `FExpr.selectLe_rne`); at the
+  boundaries, decided by the kernel, `step(0.5, x)` is `+0` on a NaN and `1.0` on `0.5` and on
+  `+∞`, and `select_le` is `1.0` on `(+0, -0)` and `(-0, +0)` and `+0` when either operand is a
+  NaN (`select_le_examples`); for every binary32 interface the Rust and WGSL ASTs return the
+  programs' values (`stepRust_evalF32`, `selectLeRust_evalF32`, `stepWgsl_evalF32`,
+  `selectLeWgsl_evalF32`), and no comparison or choice of the WGSL is a const-expression
+  (`stepWgsl_noConstArith`, `selectLeWgsl_noConstArith`).
+- Tested (claim `select_le_wesl_output_validates`): the emitted WESL validates with naga-cli
+  30.0.2. Nothing here runs it.
+- Tested (claim `select_le_cpu_matches_oracle`): the emitted Rust, built with rustc 1.97.1 on
+  x86_64 Linux, is compared by bits with an oracle written with Rust's own `<=` on `f32`
+  (`select_le_cpu.rs`), independent of the Lean model: `step_of` on 19 bit patterns (both
+  zeros, subnormals, `0.5` and its neighbours `0x3EFFFFFF` and `0x3F000001`, `±1`, `-0.5`, the
+  largest finite values, `±∞`, a quiet NaN, a NaN with a payload, a negative NaN and a
+  signalling NaN), 0 mismatched and 5 results `1.0`, and `select_le` on all 361 ordered pairs of
+  them, 0 mismatched and 121 results `1.0`. On these inputs the oracle differs from the same
+  choice written with `<` on 4 inputs (the NaNs, for `!(x < 0.5)`) and 17 pairs (equal values
+  and the two zeros, for `x < y`), so the inputs tell `≤` from `<`. A test of finitely many
+  inputs on one platform, not a theorem; that Rust's `<` and `<=` on `f32` are compareQuietLess
+  and compareQuietLessEqual is assumed from the Rust documentation (as in
+  `rust_f32_is_ieee_binary32`), not proven.
 
-With a literal operand the order of the operands decides what a NaN gives; with two variables no
-order gives `maxNum`, since `max(NaN, y)` must be `y` and `max(x, NaN)` must be `x`. No experiment
-before this one needs `maxNum` or `minNum` of two variables; that use is this part's own:
-`PosterizeF32.MaxNum` has `max_num(a, b)` and `min_num(a, b)` of two parameters.
-
-- `Evidentc.Ir.FExpr.maxNum a b` is `b` if `a < b`, otherwise `a` if `a < 1.0` or `0.0 < a`,
-  otherwise `b`; `minNum` compares `b < a` first. The last two comparisons are both false exactly
-  when `a` is a NaN (`Evidentc.Binary32.lt_one_or_zero_lt`). `a` is evaluated five times and `b`
-  three times, and `F32Program.checked` admits the expression only when `a` reads a variable.
-- In `Binary32.rne` (`Evidentc.Ir.FExpr.maxNum_eval`, `minNum_eval`, proven): `b` when `a` is a
-  NaN, `a` when only `b` is, otherwise the larger (smaller) by `Binary32.lt`; on two zeros it is
-  `a`, whatever the signs (`maxNum_eval_zero`, `minNum_eval_zero`).
-- The lowering theorems (`maxNumRust_evalF32`, `minNumRust_evalF32`, `maxNumWgsl_evalF32`,
-  `minNumWgsl_evalF32`) follow from the existing ones; the Rust is nested `if`, the WGSL nested
-  `select`, never a built-in `max` or `min`.
-- Tested: the compiled Rust equals the Lean vectors on 4400 pairs (every ordered pair of 20
-  special values with NaNs, ±0, ±∞ and subnormals, and 4000 pseudo-random pairs), and Rust's own
-  `f32::max` and `f32::min` on the same pairs except the 2 pairs of zeros with different signs,
-  under bit equality up to NaN. On those 2 pairs Rust returned the second operand and `max_num`
-  and `min_num` return the first; Rust leaves that sign unspecified, so it is reported, not
-  compared. A finite set of pairs on one platform, not a proof about Rust.
-- Controls: `max(a, b)` and `min(a, b)` of the IR in place of `maxNum` and `minNum` differ on 64
-  pairs each, all with a NaN operand; `max(b, a)` on 83, 81 with a NaN operand.
-
-Assumed, not proven: Rust's description of `f32::max` and `f32::min`, read from the local Rust
-1.97.1 toolchain as quoted above (`rust_max_is_maxnum`; the name is kept, though the definitions
-are not IEEE 754-2008 maxNum and minNum), and
-what WGSL allows (`wgsl_maxnum_semantics_scope`): under the Finite Math Assumption a NaN operand
-may be an indeterminate value, so the NaN cases are not guaranteed on a WGSL implementation.
-Nothing here runs the WGSL.
+exp-total writes `x ≤ 87` as `x < P`, with `P = 0x42AE0001` the successor of `87`
+(`experiments/exp-total/ExpTotal/Program.lean` lines 12, 22 and 39;
+`experiments/exp-total/PREREGISTRATION.md` line 17), which `selectLe` replaces; that experiment is
+not changed here. The claims of this section are only the theorems and tested claims listed
+above. They add three claims to the manifest (`select_le_ir_value`,
+`select_le_wesl_output_validates`, `select_le_cpu_matches_oracle`), so the output of
+`lake exe generate manifest` changes; the claims of the sections above are unchanged.
 
 ## Prior work
 
