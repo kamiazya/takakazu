@@ -25,7 +25,7 @@ return ((ord_1) * (4.0767416621)) - ((ord_3) * (3.3077115913));
 
 | Hypothesis | Status | What was shown |
 |---|---|---|
-| H1, the split keeps the value | `unknown` (cap) | `letSplit_evalWith`, `letSplit_eval`, `letSplit_checked`, `letSplit_toWgsl?_eval`, `letSplit_toRust?_eval` are proven (axioms `propext`, `Classical.choice`, `Quot.sound` only), for every program, interface and argument list. `LetSplit.lean` has 514 lines (520 with the root module), above the cap of 400, so by the stopping rule H1 is recorded `unknown`. |
+| H1, the split keeps the value | `unknown` (cap) | `letSplit_evalWith`, `letSplit_eval`, `letSplit_checked`, `letSplit_toWgsl?_eval`, `letSplit_toRust?_eval` are proven (axioms `propext`, `Classical.choice`, `Quot.sound` only), for every program, interface and argument list. `LetSplit.lean` has 518 lines when first compiled (524 under placement A, 520 under B, with the root module), 514 after the move of `letSplit_eq_self` (520 and 516), above the cap of 400, so by the stopping rule H1 is recorded `unknown`. |
 | H2, no exposed chain after the split | proven (kernel-decided), assuming `let_split_value` (H1, unknown), on the sixteen functions only | `fnExposed` of the original: true for F1–F4 and the five exposed functions of `examined`, false for the seven others, as wgsl-reassociation records; of the let-split function: false for all sixteen, each by (a) the core and (b) the guard, decided separately, all within 4 GiB. `fnExposedInlined` unchanged on all sixteen (decided on F1–F4, evaluated on the twelve). C1 and C3 as expected. 201 lines (205 under placement B), cap 300. H2 depends on H1 (section 12), which is `unknown`, so H2 is stated with H1 as an explicit premise. |
 | H3, the lavapipe observation | `unknown` (cap of `decide.rs`) | Not run. Nothing of H3 was tested before the work should have stopped (Departures, "Work on H3 after its cap"). Observed after H3 stopped at its cap, not counted as evidence: the Rust functions of `O` and `S` agree on all 31457474 inputs of V, G and R of the ten functions, and equal the Lean values on the 194 inputs of V; C2 (b) and C4 as expected on the CPU; C2 (a) holds only under a reading settled after the result was seen, and is not counted as passed (C2 and the contraction candidates). |
 | H4, cost | proven (kernel-decided), assuming `let_split_value` (H1, unknown), on the sixteen functions only | Same counts of `+`, `-`, `*`, `/`, `sqrt`, `trunc`, `floor`, `select`, conversions, negations and `u32` binary operations; as many more `let`s as the split binds: F1 4, F2 1, F3 2, F4 1, `dekker_two_prod_err` 2, `log_f32` 2, `sin_f32` 2, `cos_f32` 2, `rings_f32` 4, the seven others 0, as predicted. Time not measured. 58 lines, cap 120. H4 depends on H1 (section 12), which is `unknown`, so H4 is stated with H1 as an explicit premise. |
@@ -200,7 +200,8 @@ The pre-registration (`PREREGISTRATION.md`, accepted at e39b384) leaves the poin
 ## Line counts (section 12), logged as each module was first written
 
 Physical lines of each `.lean` file, comments and blank lines included (`wc -l`), counted when
-the module was first complete, before the next module was started. The root module
+the module was first complete, before the next module was started, except `decide.rs` and
+`check_cpu.rs`, which were not counted then (see Departures). The root module
 `WgslLetBarrier.lean` has 6 lines and counts toward every hypothesis.
 
 1. `WgslLetBarrier/LetSplit.lean` (H1): 514 lines. With the root module, H1 counts 520 under
