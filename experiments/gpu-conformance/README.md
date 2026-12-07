@@ -345,3 +345,17 @@ Median time per step (ms, 5 runs) in the committed run, on lavapipe on an Intel 
 | 16 | 256 | 0.244 | 0.172 | 0.176 |
 | 32 | 16 | 0.544 | 0.324 | 0.305 |
 | 32 | 256 | 0.234 | 0.171 | 0.176 |
+
+## atan2: the built-in and an IR program: f32-transcendentals
+
+`run-atan2.sh` runs an opt-in program (`src/bin/atan2.rs`, built with the cargo feature `atan2`; S6 of `experiments/f32-transcendentals/PREREGISTRATION-atan2.md`). It wraps the WGSL function `atan2_f32` that `experiments/f32-transcendentals` generates (`out/atan2_f32.wesl`) in a compute entry that reads each pair `(y, x)` from a storage buffer, so that the shader compiler cannot evaluate the built-in as a const-expression, and writes two words: WGSL's built-in `atan2(y, x)` and `atan2_f32(y, x)`. The pairs are those of `generate atan2-vectors`: the 529 pairs of the special set `V × V` and 4000 pseudo-random pairs. `atan2_f32` is compared with the IR program's value from the vectors file under the equality of `scripts/f32_results.rs`; the built-in is observed at the 273 pairs of `V × V` with a zero, an infinity or a NaN, compared there with the values of the pre-registration's section 4 (C's Annex F), and its bits are recorded. The run observes and records; it does not judge (exit code 0 when it completed). Then a negative control: on a copy of the WGSL with the coefficient `1/5` as `1/4`, `atan2_f32` must differ from the IR program on pseudo-random pairs.
+
+Run `experiments/f32-transcendentals/check.sh` first, so that its `out/` holds the generated files; `run-atan2.sh` exits with 2 if they are missing. It uses the same lavapipe setup as `run.sh`. It is not in the `gpu-conformance` workflow: adding it there (a step `bash experiments/gpu-conformance/run-atan2.sh` after the check of f32-transcendentals, as `run-posterize.sh` runs after posterize-f32) needs an edit of `.github/workflows/`, proposed separately.
+
+| Claim | Status | Scope and evidence |
+|---|---|---|
+| On lavapipe, the WGSL `atan2_f32` has the bits of the IR program on the 4000 pseudo-random pairs and on 525 of the 529 pairs of `V × V` (NaN as NaN) | tested | `run-atan2.sh`, record `records/atan2.json` (run of 2026-12-07). Driver: Mesa lavapipe, package `mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5 (Ubuntu 24.04), adapter "llvmpipe (LLVM 20.1.2, 256 bits)", Vulkan backend of wgpu 30.0.2; Rust 1.97.1 on x86_64 Linux |
+| At the 4 pairs `(±∞, ±∞)` the WGSL `atan2_f32` returns a NaN where the IR program returns `±fl(π/4)` and `±fl(3π/4)` | tested | same run (`differs` in the record). This refutes the pre-registered prediction of equal bits on every pair; WGSL lets an implementation give an indeterminate value where a result is infinite or NaN (§ 15.7.2, § 15.7.3), and the program computes `d - d` of an infinite `d`. The cause on lavapipe is not investigated |
+| On lavapipe, WGSL's built-in `atan2` at the 273 special pairs differs from C's Annex F at 22 of them, and at the 129 pairs with a NaN gives a NaN, 87 of them with other bits than the NaN input | tested | same run; the bits of each pair are `builtin.bits` in the record (for example `atan2(+0, +0)` gives `0x4016cbd6`). WGSL states no value there, so this is not a failure of lavapipe |
+| The comparison detects a changed coefficient | tested | the negative control of the same run: with `1/5` as `1/4`, 2084 of the 4000 pseudo-random pairs and 36 of the 529 pairs of `V × V` differ |
+| The same on another driver or on GPU hardware | unknown | not run |

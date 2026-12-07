@@ -1,0 +1,20 @@
+{
+ "unit": "f32-transcendentals/atan2",
+ "experiment": "f32-transcendentals",
+ "modules": [
+  "F32Transcendentals.Atan2"
+ ],
+ "theorems": [
+  "F32Transcendentals.Atan2.program_checked",
+  "F32Transcendentals.Atan2.program_evalWith",
+  "F32Transcendentals.Atan2.program_eval",
+  "F32Transcendentals.Atan2.special_zero_inf",
+  "F32Transcendentals.Atan2.atan2Rust_evalF32",
+  "F32Transcendentals.Atan2.atan2Wgsl_evalF32",
+  "F32Transcendentals.Atan2.atan2Wgsl_noConstArith"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "atan2(y, x) on f32 as a program of the shared IR from +, -, *, /, neg, decimal literals and selectLt only (a ratio of magnitudes folded above 1/2, the Taylor polynomial of arctan of degree 23, an offset among 0, π/4, π/2, 3π/4, π split in two parts and chosen by comparisons, the signs of zeros read through 1/x and 1/y), checked, with its value, its values at the pairs of zeros and of infinities (by the kernel) and its Rust and WGSL lowerings proven over every binary32 interface; Lean core and evidentc only. No error bound is proven: its proof, ExpF32.Atan2Bound in experiments/exp-f32 (mathlib), is not complete; the bound is tested only. Lean v4.19.0"
+}

@@ -1,0 +1,30 @@
+# The tested claims of `lake exe generate atan2-manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json) or that experiments/gpu-conformance/run-atan2.sh observed (its
+# committed record). check.sh fails unless each rendered text below occurs in the claim. Format:
+# scripts/tested-claims.py.
+record gpu ../gpu-conformance/records/atan2.json
+atan2_rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate atan2-rust`
+atan2_wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate atan2-wesl`
+atan2_reference_matches_python	equals the Python implementation on {check_atan2.py.count} pairs
+atan2_reference_within_bound	on the {check_atan2.py.domain} pairs of `generate atan2-vectors` of finite values, not both zero
+atan2_cpu_matches_reference	has the bits of the IR program on the {atan2_cpu.rs.count} vector pairs
+atan2_cpu_matches_reference	{atan2_cpu.rs.agree.atan2 vectors.nan} results were NaN on both sides, {atan2_cpu.rs.agree.atan2 vectors.nan_differ} of them with different bits
+atan2_cpu_special_values	on the {atan2_cpu.rs.special.S4 against section 4.compared} pairs of the special set V × V
+atan2_cpu_special_values	x first), {atan2_cpu.rs.special.S4 against section 4.mismatched} mismatched, and so has Rust's f32::atan2 on that platform, {atan2_cpu.rs.special.S4 f32::atan2 against section 4.mismatched} mismatched
+atan2_cpu_special_values	on the {atan2_cpu.rs.special.S4 bound.pairs} pairs of V × V of finite values not both zero
+atan2_cpu_special_values	of f64::atan2 ({atan2_cpu.rs.special.S4 bound.outside} outside)
+atan2_cpu_within_bound	each of the {atan2_cpu.rs.bound.S1.pairs} finite y ≥ +0
+atan2_cpu_within_bound	{atan2_cpu.rs.bound.bound total.pairs} pairs in all, {atan2_cpu.rs.bound.bound total.outside} outside
+atan2_cpu_within_bound	the largest relative error over the pairs with |θ| ≥ 2^-100 was {atan2_cpu.rs.bound.bound total.max_u}·u (S3, y = {atan2_cpu.rs.bound.bound total.y}, x = {atan2_cpu.rs.bound.bound total.x}), on S1 {atan2_cpu.rs.bound.S1.max_u}·u and on S2 {atan2_cpu.rs.bound.S2.max_u}·u
+atan2_negative_controls	with the sign of the folded cases with x < 0 exchanged, {mutant.octant.mutant S3 total.outside} pairs of S3 are outside the bound
+atan2_negative_controls	with the coefficient 1/5 as 1/4, {mutant.coef.mutant S3 total.outside}; with the fold test d2 < n2, {mutant.threshold.mutant S3 total.outside}
+atan2_negative_controls	{mutant.zero-sign.S4 against section 4.mismatched} special pairs differ from section 4
+atan2_negative_controls	with the scaling by 0.25 never taken, {mutant.no-scale.mutant S3 total.outside} pairs of S3
+atan2_negative_controls	without the last coefficient 1/23, {mutant.no-23.S4 against section 4.mismatched} special pairs and {mutant.no-23.mutant S3 total.outside} pairs of S3
+atan2_lavapipe_values	(run of {gpu.date})
+atan2_lavapipe_values	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}
+atan2_lavapipe_values	on the {gpu.atan2_f32 S3.compared} pseudo-random pairs of `generate atan2-vectors` ({gpu.atan2_f32 S3.mismatched} mismatched)
+atan2_lavapipe_values	at the {gpu.atan2_f32 V x V.mismatched} pairs (±∞, ±∞)
+atan2_lavapipe_builtin	(run of {gpu.date}; the bits at each special pair under builtin.bits)
+atan2_lavapipe_builtin	at the {gpu.builtin atan2 special pairs against section 4.compared} pairs of V × V with a zero, an infinity or a NaN differs from the pre-registration's section 4 at {gpu.builtin atan2 special pairs against section 4.mismatched} of them
+atan2_lavapipe_builtin	{gpu.builtin atan2 special pairs against section 4.nan_differ} of them with other bits than the NaN input

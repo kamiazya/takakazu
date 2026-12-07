@@ -45,8 +45,20 @@
 # checker on the proven claims, the emitted Rust against the Lean vectors on the inputs where the
 # IR program has a value (and a changed vector that it must reject), and its tested claims with the
 # rules in tested-claims-bumps.txt, with a copy with a wrong count that must fail.
+# Then atan2 (F32Transcendentals.Atan2, PREREGISTRATION-atan2.md; its bound, ExpF32.Atan2Bound in
+# experiments/exp-f32, is not complete): its code generation and the static cost against the
+# committed atan2-cost.json, rustc and naga on the emitted code, the Lean vectors against a Python
+# implementation with exact rational arithmetic, against the special values of the
+# pre-registration and against the angle to 70 digits (and a changed vector that it must
+# reject), the requirement checker on the proven claims, the emitted Rust against the Lean
+# vectors, the special set against those values and Rust's f32::atan2, and the bound on S1, S2
+# and S3, the negative controls (six mutants: five must be caught, one must not), and its tested
+# claims with the rules in tested-claims-atan2.txt, with a copy with a wrong count that must fail.
+# Then the hue kernel (F32Transcendentals.Hue, cos and sin of the guarded atan2(b, a)): the same,
+# with the bound on S5 and two mutants that must leave it, and the rules in tested-claims-hue.txt.
 #
-# No GPU run is part of this experiment.
+# No GPU run is part of this experiment (the lavapipe run of atan2 is
+# experiments/gpu-conformance/run-atan2.sh, run by hand).
 #
 # Usage: bash experiments/f32-transcendentals/check.sh
 set -euo pipefail
@@ -116,7 +128,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 41 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 60 <<<"$axioms"
 
 step "log: code generation (log-rust, log-wesl, log-vectors, log-manifest) and the static cost"
 lake exe generate log-rust > out/log_f32.rs
@@ -258,8 +270,11 @@ lake exe generate bumps-cost > out/bumps_cost.json
 python3 ../../scripts/cost-check.py bumps-cost.json out/bumps_cost.json out/bumps_manifest.json
 
 step "every theorem named by a proven claim is listed in Axioms.lean, or for the bounds in ../exp-f32/Axioms.lean"
+# The manifests of atan2 and of the hue kernel, generated again in their own steps below.
+lake exe generate atan2-manifest > out/atan2_manifest.json
+lake exe generate hue-manifest > out/hue_manifest.json
 python3 - Axioms.lean ../exp-f32/Axioms.lean out/log_manifest.json out/sincos_manifest.json \
-  out/rings_manifest.json out/bumps_manifest.json <<'PY'
+  out/rings_manifest.json out/bumps_manifest.json out/atan2_manifest.json out/hue_manifest.json <<'PY'
 import json, re, sys
 axioms, bound_axioms, *manifests = sys.argv[1:]
 def listed(path):
@@ -444,6 +459,164 @@ python3 "$tc" verify "$rec" tested-claims-bumps.txt out/bumps_manifest.json
 n=$(sed -n 's/^vectors matched by the compiled Rust bumps_f32: \([0-9]*\) .*/\1/p' out/bumps_cpu.log)
 python3 "$tc" teeth "$rec" tested-claims-bumps.txt out/bumps_manifest.json bumps_cpu_matches_reference \
   "on the $n vector inputs" "on the $((n + 1)) vector inputs"
+
+step "atan2: code generation (atan2-rust, atan2-wesl, atan2-vectors, atan2-manifest) and the static cost"
+lake exe generate atan2-rust > out/atan2_f32.rs
+lake exe generate atan2-wesl > out/atan2_f32.wesl
+lake exe generate atan2-vectors > out/atan2_vectors.txt
+lake exe generate atan2-manifest > out/atan2_manifest.json
+for f in out/atan2_f32.rs out/atan2_f32.wesl out/atan2_vectors.txt out/atan2_manifest.json; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+# The literals of the Python implementation are those of the emitted code.
+for lit in 0.25 18446744073709551616. 4611686018427387904. 0.7853982 1.5707964 2.3561945 3.1415927 \
+    0.000000021855694 0.00000004371139 0.0000000059624403 0.00000008742278 0.3333333333333333 0.2 \
+    0.14285714285714285 0.1111111111111111 0.09090909090909091 0.07692307692307693 \
+    0.06666666666666667 0.058823529411764705 0.05263157894736842 0.047619047619047616 \
+    0.043478260869565216; do
+  # An operand is written in parentheses, a branch of a choice in braces.
+  grep -qF -e "($lit)" -e "{ $lit }" out/atan2_f32.rs || { echo "out/atan2_f32.rs lacks the literal $lit" >&2; exit 1; }
+  grep -qF "\"${lit%.}\"" check_atan2.py || { echo "check_atan2.py lacks the literal $lit" >&2; exit 1; }
+done
+lake exe generate atan2-cost > out/atan2_cost.json
+python3 ../../scripts/cost-check.py atan2-cost.json out/atan2_cost.json out/atan2_manifest.json
+
+step "atan2: rustc and naga on the emitted code (shared checker)"
+bash "$checker" rust out out/atan2_f32.rs
+bash "$checker" wgsl out/atan2_f32.wesl
+
+step "atan2: Lean vectors against a Python implementation, the special values, and theta to 70 digits"
+python3 check_atan2.py out/atan2_vectors.txt | tee out/check_atan2.log
+python3 "$tc" grab "$rec" check_atan2.py.count out/check_atan2.log '^Lean atan2 vectors equal to .*: ([0-9]+)$'
+python3 "$tc" grab "$rec" check_atan2.py.specials out/check_atan2.log '^vectors with a zero, an infinity or a NaN equal to the special values: ([0-9]+)$'
+python3 "$tc" grab "$rec" check_atan2.py.domain out/check_atan2.log '^vectors of finite pairs, .* \(70 digits\): ([0-9]+), largest'
+python3 "$tc" grab "$rec" check_atan2.py.max_u out/check_atan2.log '^vectors of finite pairs, .*, largest relative error ([0-9.]+) u '
+# Teeth: the result for (y, x) = (1, 1) (a line "1065353216 1065353216 z") moved by one unit in the
+# last place must be rejected.
+awk '$1 == 1065353216 && $2 == 1065353216 { $3 = $3 + 1 } { print }' out/atan2_vectors.txt > out/atan2_vectors_teeth.txt
+cmp -s out/atan2_vectors.txt out/atan2_vectors_teeth.txt \
+  && { echo "the negative control did not change the atan2 vectors" >&2; exit 1; }
+if python3 check_atan2.py out/atan2_vectors_teeth.txt > out/check_atan2_teeth.log 2>&1; then
+  echo "check_atan2.py accepted a changed result" >&2
+  exit 1
+fi
+grep -q '^mismatch: y=0x3f800000 x=0x3f800000' out/check_atan2_teeth.log \
+  || { cat out/check_atan2_teeth.log >&2; echo "check_atan2.py failed for another reason" >&2; exit 1; }
+echo "check_atan2.py rejects a result one unit in the last place off"
+lake exe generate atan2-check atan2_ir_value=proven,atan2_special_values=proven,atan2_rust_ast_denotes_program=proven,atan2_wgsl_ast_denotes_program=proven
+
+step "atan2: the emitted Rust against the Lean vectors, the special set against section 4 and f32::atan2, and the bound on S1, S2, S3"
+rustc --edition=2021 -Dwarnings -O atan2_cpu.rs --extern atan2_f32=out/libatan2_f32.rlib -o out/atan2_cpu
+./out/atan2_cpu vectors out/atan2_vectors.txt | tee out/atan2_cpu_vectors.log
+python3 "$tc" grab "$rec" atan2_cpu.rs.count out/atan2_cpu_vectors.log '^vectors matched by the compiled Rust atan2_f32: ([0-9]+)$'
+python3 "$tc" grab-all "$rec" atan2_cpu.rs.agree. out/atan2_cpu_vectors.log \
+  '^(?P<key>atan2 vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+# The S3 pairs of the vectors are those that atan2_cpu.rs draws.
+for i in 0 1 2 3 4; do
+  ./out/atan2_cpu pairs "$i" 800
+done > out/atan2_s3_rust.txt
+tail -n 4000 out/atan2_vectors.txt | cut -d' ' -f1,2 | cmp - out/atan2_s3_rust.txt \
+  || { echo "the S3 pairs of the Lean vectors are not those of atan2_cpu.rs" >&2; exit 1; }
+atan2_agree_re='^(?P<key>S4 against section 4|S4 f32::atan2 against section 4): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
+atan2_bound_re='^(?P<key>S1|S2|S3 \([a-e]\)|S4 bound|bound total|mutant S3 total): (?P<pairs>[0-9]+) pairs, (?P<outside>[0-9]+) outside [0-9.]+u\|theta\| \+ 2\^-149 \+ 2\^-40\|theta\|, (?P<excluded>[0-9]+) pairs of zeros excluded, largest relative error (?P<max_u>[0-9.]+) u \(y=(?P<y>0x[0-9a-f]+) x=(?P<x>0x[0-9a-f]+)\)$'
+./out/atan2_cpu special | tee out/atan2_cpu_special.log
+python3 "$tc" grab-all "$rec" atan2_cpu.rs.special. out/atan2_cpu_special.log "$atan2_agree_re"
+python3 "$tc" grab-all "$rec" atan2_cpu.rs.special. out/atan2_cpu_special.log "$atan2_bound_re"
+./out/atan2_cpu bound | tee out/atan2_cpu_bound.log
+python3 "$tc" grab-all "$rec" atan2_cpu.rs.bound. out/atan2_cpu_bound.log "$atan2_bound_re"
+
+step "atan2: negative controls, the mutants of F32Transcendentals.Atan2Mutant"
+# Five must leave section 4 on the special set or the bound on S3 (atan2_cpu.rs mutant exits with
+# 1); the last, without the coefficient 1/23, is predicted not to (exit code 0).
+for m in octant coef threshold zero-sign no-scale no-23; do
+  mkdir -p "out/atan2-mutant-$m"
+  lake exe generate atan2-mutant "$m" > "out/atan2-mutant-$m/atan2_f32.rs"
+  bash "$checker" rust "out/atan2-mutant-$m" "out/atan2-mutant-$m/atan2_f32.rs"
+  rustc --edition=2021 -Dwarnings -O atan2_cpu.rs --extern atan2_f32="out/atan2-mutant-$m/libatan2_f32.rlib" \
+    -o "out/atan2-mutant-$m/atan2_cpu"
+  set +e
+  "./out/atan2-mutant-$m/atan2_cpu" mutant > "out/atan2-mutant-$m/mutant.log" 2>&1
+  rc=$?
+  set -e
+  grep -E '^(S4 against|S4 bound|mutant S3 total)' "out/atan2-mutant-$m/mutant.log"
+  want=1
+  [ "$m" = no-23 ] && want=0
+  [ "$rc" -eq "$want" ] || { echo "the mutant $m: exit code $rc, expected $want" >&2; exit 1; }
+  python3 "$tc" grab-all "$rec" "mutant.$m." "out/atan2-mutant-$m/mutant.log" "$atan2_agree_re"
+  python3 "$tc" grab-all "$rec" "mutant.$m." "out/atan2-mutant-$m/mutant.log" "$atan2_bound_re"
+done
+
+step "atan2: tested claims: the manifest states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims-atan2.txt out/atan2_manifest.json
+# Teeth: the manifest with a wrong count of the pairs of the bound.
+n=$(sed -n 's/^bound total: \([0-9]*\) pairs.*/\1/p' out/atan2_cpu_bound.log)
+python3 "$tc" teeth "$rec" tested-claims-atan2.txt out/atan2_manifest.json atan2_cpu_within_bound \
+  "$n pairs in all" "$((n + 1)) pairs in all"
+
+step "hue: code generation (hue-rust, hue-wesl, hue-vectors, hue-manifest), the static cost, rustc and naga"
+lake exe generate hue-rust > out/hue_f32.rs
+lake exe generate hue-wesl > out/hue_f32.wesl
+lake exe generate hue-vectors > out/hue_vectors.txt
+lake exe generate hue-manifest > out/hue_manifest.json
+for f in out/hue_f32.rs out/hue_f32.wesl out/hue_vectors.txt out/hue_manifest.json; do
+  [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
+done
+# The guard, and atan2 reading b as y and a as x.
+for line in 'let g: f32 = ((a) * (a)) + ((b) * (b));' 'let t_ay: f32 = if (b) < (0.0) { -b } else { b };' \
+    'let t_ax: f32 = if (a) < (0.0) { -a } else { a };'; do
+  grep -qF "$line" out/hue_f32.rs || { echo "out/hue_f32.rs lacks: $line" >&2; exit 1; }
+done
+lake exe generate hue-cost > out/hue_cost.json
+python3 ../../scripts/cost-check.py hue-cost.json out/hue_cost.json out/hue_manifest.json
+bash "$checker" rust out out/hue_f32.rs
+bash "$checker" wgsl out/hue_f32.wesl
+lake exe generate hue-check hue_ir_value=proven,hue_rust_ast_denotes_program=proven,hue_wgsl_ast_denotes_program=proven
+
+step "hue: the emitted Rust against the Lean vectors, and the bound on S5"
+rustc --edition=2021 -Dwarnings -O hue_cpu.rs --extern hue_f32=out/libhue_f32.rlib -o out/hue_cpu
+./out/hue_cpu vectors out/hue_vectors.txt | tee out/hue_cpu_vectors.log
+python3 "$tc" grab "$rec" hue_cpu.rs.count out/hue_cpu_vectors.log '^vectors matched by the compiled Rust hue_cos_f32 and hue_sin_f32: ([0-9]+)$'
+for i in 0 1; do
+  ./out/hue_cpu pairs "$i" 1000
+done > out/hue_s5_rust.txt
+tail -n 2000 out/hue_vectors.txt | cut -d' ' -f1,2 | cmp - out/hue_s5_rust.txt \
+  || { echo "the S5 pairs of the Lean vectors are not those of hue_cpu.rs" >&2; exit 1; }
+# Teeth: the cos result for (a, b) = (0, 0) moved by one unit in the last place must be rejected.
+awk '$1 == 0 && $2 == 0 { $3 = $3 + 1 } { print }' out/hue_vectors.txt > out/hue_vectors_teeth.txt
+if ./out/hue_cpu vectors out/hue_vectors_teeth.txt > out/hue_cpu_teeth.log 2>&1; then
+  echo "hue_cpu.rs accepted a changed result" >&2
+  exit 1
+fi
+grep -q '^mismatch: cos a=0x00000000 b=0x00000000' out/hue_cpu_teeth.log \
+  || { cat out/hue_cpu_teeth.log >&2; echo "hue_cpu.rs failed for another reason" >&2; exit 1; }
+echo "hue_cpu.rs rejects a result one unit in the last place off"
+hue_bound_re='^(?P<key>S5 \([a-c]\)|hue bound total): (?P<pairs>[0-9]+) pairs, (?P<guarded>[0-9]+) with the guard, (?P<outside>[0-9]+) outside [0-9.]+u \+ 2\^-149 \+ 2\^-40, largest absolute error cos (?P<cos_u>[0-9.]+) u \(a=0x[0-9a-f]+ b=0x[0-9a-f]+\), sin (?P<sin_u>[0-9.]+) u \(a=0x[0-9a-f]+ b=0x[0-9a-f]+\)$'
+./out/hue_cpu bound | tee out/hue_cpu_bound.log
+python3 "$tc" grab-all "$rec" hue_cpu.rs.bound. out/hue_cpu_bound.log "$hue_bound_re"
+
+step "hue: negative controls, the mutants of F32Transcendentals.HueMutant"
+# cos and sin exchanged, and atan2(a, b): each must leave the bound on S5 (hue_cpu.rs bound exits
+# with 1).
+for m in swap-cs swap-ab; do
+  mkdir -p "out/hue-mutant-$m"
+  lake exe generate hue-mutant "$m" > "out/hue-mutant-$m/hue_f32.rs"
+  bash "$checker" rust "out/hue-mutant-$m" "out/hue-mutant-$m/hue_f32.rs"
+  rustc --edition=2021 -Dwarnings -O hue_cpu.rs --extern hue_f32="out/hue-mutant-$m/libhue_f32.rlib" \
+    -o "out/hue-mutant-$m/hue_cpu"
+  set +e
+  "./out/hue-mutant-$m/hue_cpu" bound > "out/hue-mutant-$m/bound.log" 2>&1
+  rc=$?
+  set -e
+  grep '^hue bound total' "out/hue-mutant-$m/bound.log"
+  [ "$rc" -eq 1 ] || { echo "the mutant $m was not caught (exit code $rc)" >&2; exit 1; }
+  python3 "$tc" grab-all "$rec" "mutant.$m." "out/hue-mutant-$m/bound.log" "$hue_bound_re"
+done
+
+step "hue: tested claims: the manifest states what the checks above observed"
+python3 "$tc" verify "$rec" tested-claims-hue.txt out/hue_manifest.json
+n=$(sed -n 's/^hue bound total: \([0-9]*\) pairs.*/\1/p' out/hue_cpu_bound.log)
+python3 "$tc" teeth "$rec" tested-claims-hue.txt out/hue_manifest.json hue_cpu_within_bound \
+  "$n pairs of S5" "$((n + 1)) pairs of S5"
 
 current=""
 echo "All f32-transcendentals checks passed."

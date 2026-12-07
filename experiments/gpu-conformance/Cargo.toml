@@ -84,6 +84,10 @@ scalar-params-u32 = []
 # experiments/stateful-lifecycle, which compiles in the Rust functions that experiments/heat-grid
 # generates into out/lifecycle/ of this directory; run-lifecycle.sh generates them and runs it.
 lifecycle = []
+# Builds the binary atan2 (src/bin/atan2.rs), which runs WGSL's built-in atan2 and the WGSL
+# function that experiments/f32-transcendentals generates into its out/ directory; run-atan2.sh
+# runs it.
+atan2 = []
 
 [[bin]]
 name = "rayleigh"
@@ -172,3 +176,7 @@ required-features = ["scalar-params-u32"]
 [[bin]]
 name = "lifecycle"
 required-features = ["lifecycle"]
+
+[[bin]]
+name = "atan2"
+required-features = ["atan2"]

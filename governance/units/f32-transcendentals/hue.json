@@ -1,0 +1,25 @@
+{
+ "unit": "f32-transcendentals/hue",
+ "experiment": "f32-transcendentals",
+ "modules": [
+  "F32Transcendentals.Hue"
+ ],
+ "theorems": [
+  "F32Transcendentals.Hue.cosProgram_checked",
+  "F32Transcendentals.Hue.sinProgram_checked",
+  "F32Transcendentals.Hue.cos_evalWith",
+  "F32Transcendentals.Hue.sin_evalWith",
+  "F32Transcendentals.Hue.cos_eval",
+  "F32Transcendentals.Hue.sin_eval",
+  "F32Transcendentals.Hue.cosRust_evalF32",
+  "F32Transcendentals.Hue.sinRust_evalF32",
+  "F32Transcendentals.Hue.cosWgsl_evalF32",
+  "F32Transcendentals.Hue.sinWgsl_evalF32",
+  "F32Transcendentals.Hue.cosWgsl_noConstArith",
+  "F32Transcendentals.Hue.sinWgsl_noConstArith"
+ ],
+ "destinations": [
+  "model-kernel"
+ ],
+ "scope": "The unit vector (cos h, sin h) of the hue angle h = atan2(b, a) of two chroma axes on f32, 0 for a grey colour (a·a + b·b ≤ 10^-12), as two programs of the shared IR built from the programs of atan2 and of cos and sin renamed by Evidentc.Ir.renameDecls, checked, with their values and their Rust and WGSL lowerings proven over every binary32 interface, and measured on 72351744 pairs against f64; Lean core and evidentc only. No error bound is proven (it is to be composed from that of atan2, which is not complete). Lean v4.19.0"
+}

@@ -1,0 +1,10 @@
+# The tested claims of `lake exe generate hue-manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+hue_rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate hue-rust`
+hue_wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate hue-wesl`
+hue_cpu_matches_reference	have the bits of the IR programs on the {hue_cpu.rs.count} vector pairs
+hue_cpu_within_bound	on the {hue_cpu.rs.bound.hue bound total.pairs} pairs of S5
+hue_cpu_within_bound	{hue_cpu.rs.bound.hue bound total.guarded} of them with the guard
+hue_cpu_within_bound	where it does not ({hue_cpu.rs.bound.hue bound total.outside} outside); the largest absolute errors were {hue_cpu.rs.bound.hue bound total.cos_u}·u for cos and {hue_cpu.rs.bound.hue bound total.sin_u}·u for sin
+hue_negative_controls	with cos and sin exchanged, {mutant.swap-cs.hue bound total.outside} pairs of S5 are outside the bound; with atan2(a, b) in place of atan2(b, a), {mutant.swap-ab.hue bound total.outside}
