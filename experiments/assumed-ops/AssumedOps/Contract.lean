@@ -15,7 +15,7 @@ result of the program over the binary32 interface `ops` when each call returns *
 that `C` permits, chosen independently at each call: Rust's documentation says the precision of
 `f32::exp` may differ between two calls in one run, so a realization that is a fixed function
 is only a special case. The concrete contracts of `exp`, stated against `Real.exp`, are in
-`AssumedOps.Bound` (mathlib); here a contract is any relation, and the theorems hold for all of
+`AssumedOps.Bound` of experiments/assumed-ops-bound (mathlib); here a contract is any relation, and the theorems hold for all of
 them.
 
 * `AProgram.checked`: the library's check (`Evidentc.Ir.F32Program.checked`) of the program in

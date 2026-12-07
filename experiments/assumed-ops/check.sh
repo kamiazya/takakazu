@@ -108,6 +108,32 @@ if grep -qF '.exp()' out/assumed_ops_poly.rs; then
   exit 1
 fi
 
+step "every theorem named by a proven claim is listed in Axioms.lean, or for the bound layer in ../assumed-ops-bound/Axioms.lean"
+python3 - Axioms.lean ../assumed-ops-bound/Axioms.lean out/manifest.json <<'PY'
+import json, re, sys
+axioms, bound_axioms, manifest = sys.argv[1:]
+def listed(path):
+    return set(re.findall(r"^#print axioms (\S+)$", open(path).read(), re.M))
+here, there = listed(axioms), listed(bound_axioms)
+missing, named = [], {"here": 0, "assumed-ops-bound": 0}
+for c in json.load(open(manifest))["claims"]:
+    if c["status"] != "proven":
+        continue
+    for name in re.findall(r"\b((?:AssumedOps|Binary32Real)\.[A-Za-z0-9_.?]+?)(?=[,; )`]|$)", c["evidence"]):
+        # The bound layer needs mathlib: it is proven in experiments/assumed-ops-bound, whose
+        # check.sh prints the axioms of its Axioms.lean. This package does not require it.
+        bound = name.startswith("AssumedOps.Bound.") or name.startswith("Binary32Real.")
+        where, names = ("assumed-ops-bound", there) if bound else ("here", here)
+        if any(n.startswith(name + ".") for n in names):
+            continue
+        named[where] += 1
+        if name not in names:
+            missing.append(f"{name} ({where})")
+if missing or named["here"] == 0 or named["assumed-ops-bound"] == 0:
+    sys.exit(f"theorems named by proven claims but not in the Axioms.lean that should list them: {missing} (named: {named})")
+print(f"theorems named by proven claims: {named['here']} in Axioms.lean, {named['assumed-ops-bound']} in ../assumed-ops-bound/Axioms.lean")
+PY
+
 step "rustc compiles the emitted Rust (printed from the Rust AST; shared checker, full library build)"
 bash "$checker" rust out out/assumed_ops.rs out/assumed_ops_poly.rs
 
