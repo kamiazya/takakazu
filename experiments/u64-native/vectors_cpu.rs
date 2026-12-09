@@ -1,5 +1,6 @@
-// Checks the generated Rust functions of the two kernels against the reference values of
-// `lake exe generate vectors` (lines "mix Z OUT" and "seed S OUT1 OUT2", decimal u64): the
+// Checks the generated Rust functions of the three kernels against the reference values of
+// `lake exe generate vectors` (lines "mix Z OUT", "seed S OUT1 OUT2" and "xorshift X OUT",
+// decimal u64): the
 // native functions (crate `u64_native`, from `generate rust native`) and the pair functions
 // (crate `u64_pairs`, from `generate rust pairs`, with each u64 as two u32 words, upper
 // first). For each kernel and each printing it prints the number of states and of mismatched
@@ -31,6 +32,7 @@ fn main() {
     // (states, native mismatched, pair mismatched) for mix and seed.
     let mut mix = (0u64, 0u64, 0u64);
     let mut seed = (0u64, 0u64, 0u64);
+    let mut xs = (0u64, 0u64, 0u64);
     for (i, line) in text.lines().enumerate() {
         let f: Vec<&str> = line.split_whitespace().collect();
         let n: Vec<u64> = f[1..].iter().map(|w| w.parse().unwrap_or_else(|_| {
@@ -62,13 +64,25 @@ fn main() {
                     seed.2 += 1;
                 }
             }
+            ("xorshift", 2) => {
+                let (x, want) = (n[0], n[1]);
+                xs.0 += 1;
+                if u64_native::xorshift64_step(x) != [want] {
+                    xs.1 += 1;
+                }
+                let (h, l) = split(x);
+                let w = u64_pairs::xorshift64_step(h, l);
+                if join(w[0], w[1]) != want {
+                    xs.2 += 1;
+                }
+            }
             _ => {
-                eprintln!("line {}: expected \"mix Z OUT\" or \"seed S OUT1 OUT2\"", i + 1);
+                eprintln!("line {}: expected \"mix Z OUT\", \"seed S OUT1 OUT2\" or \"xorshift X OUT\"", i + 1);
                 exit(2);
             }
         }
     }
-    if mix.0 == 0 || seed.0 == 0 {
+    if mix.0 == 0 || seed.0 == 0 || xs.0 == 0 {
         eprintln!("no vectors of a kernel");
         exit(2);
     }
@@ -76,5 +90,7 @@ fn main() {
     println!("mix pairs: {} states, {} mismatched", mix.0, mix.2);
     println!("seed native: {} states, {} mismatched", seed.0, seed.1);
     println!("seed pairs: {} states, {} mismatched", seed.0, seed.2);
-    exit(if mix.1 + mix.2 + seed.1 + seed.2 == 0 { 0 } else { 1 });
+    println!("xorshift native: {} states, {} mismatched", xs.0, xs.1);
+    println!("xorshift pairs: {} states, {} mismatched", xs.0, xs.2);
+    exit(if mix.1 + mix.2 + seed.1 + seed.2 + xs.1 + xs.2 == 0 { 0 } else { 1 });
 }
