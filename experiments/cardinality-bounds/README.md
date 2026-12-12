@@ -26,10 +26,6 @@ Every prediction of PREREGISTRATION.md section 5 held. In universe B the cover b
 tight: the largest feasible selection has 4 elements. A cover with fewer blocks would need larger
 blocks of pairwise conflicting values; that no cover with fewer than 6 blocks exists is reasoning
 in the pre-registration, not checked here.
-
-The Lean claims were checked by CI's build (the package was not built locally); every theorem
-depends on `propext`, `Classical.choice` and `Quot.sound` at most.
-
 ## Claims
 
 The manifest (`lake exe generate manifest`) lists:
@@ -55,10 +51,13 @@ any claim of scalability.
 
 Observations of one run each, not claims:
 
-- Proof checking: in the CI job `check (cardinality-bounds)` at 763cb6a (GitHub's Ubuntu runner,
-  with the shared library already built), `lake build` of the package, which checks every proof
-  and kernel-decides the two universes and the controls, took about 7 s; `lake env lean
-  Axioms.lean` about 0.3 s.
+- Build and proof checking, from the step times of the CI job `check (cardinality-bounds)` at
+  763cb6a (GitHub's runner image ubuntu-26.04, x86_64, with the build outputs of the shared
+  libraries restored from the cache): the builds of evident-std and of the shared evidentc
+  library about 47 s together; `lake build` of the package, which checks every proof and
+  kernel-decides the two universes and the controls, about 7 s; `lake env lean Axioms.lean`
+  about 0.3 s. Memory was not measured beyond the bound of 3 GiB that every Lean process ran
+  under.
 - Search: `exhaustive.py` took 0.002 s for both universes in that job, and 0.003 s in a run by
   hand before CI.
 
@@ -84,8 +83,6 @@ Totals with `Defs.lean` and the root module: H1 102 (cap 120), H2 141 (cap 250),
 - **The memory bound.** Section 9 names 4 GiB for any Lean process. The skeleton's `check.sh`
   bounds every Lean process at 3 GiB of resident memory (`scripts/lean-mem.py`), a stricter
   bound, kept as the skeleton sets it.
-- **Lean was not run before CI.** Every module was written and counted before the first build,
-  which is CI's (at 763cb6a). That build passed with no change to any module.
 
 ## Running
 
