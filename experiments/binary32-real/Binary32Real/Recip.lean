@@ -284,6 +284,7 @@ theorem Expr.ofIr_divRecip_allowed (env : Ir.Env) (fenv : List (String × BitVec
   | trunc a _ => intro E h; simp [Expr.ofIr] at h
   | floor a _ => intro E h; simp [Expr.ofIr] at h
   | ofBits w => intro E h; simp [Expr.ofIr] at h
+  | exponentField x => intro E h; simp [Expr.ofIr] at h
   | selectLt a b t f => intro E h; simp [Expr.ofIr] at h
 
 /-- **The rewritten program is allowed by `recipAllowed`**: for a program
