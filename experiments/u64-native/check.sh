@@ -8,14 +8,16 @@
 # evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory); no
 # native_decide; the axioms of the theorems (none may trust Lean.ofReduceBool); code
 # generation (the Rust functions with native u64 and with pairs, the WESL functions, the
-# vectors, the manifest, and the native functions printed with two faults); rustc on both Rust
+# vectors, the manifest, and the native functions printed with four faults); rustc on both Rust
 # files and naga on the WESL (through the shared checker, the pair files also with a u32 shift
-# by 32 that must be rejected); the three ASTs of each kernel evaluated in Lean against the
+# by 32 that must be rejected); the three ASTs of mix and of the seeding evaluated in Lean against the
 # reference on the vectors; the compiled native and pair functions against the vectors; the
 # negative controls: the native functions printed with the carry of each addition dropped,
-# and with the words of each literal exchanged, must each differ from the reference on the
-# vectors. Last, tested claims: the manifest must state what these checks observed
-# (out/tested-claims.json) and the committed record of bench.sh (records/timing.json), by
+# with the words of each literal exchanged, with the words of each parameter exchanged on entry,
+# and with the bits that each shift moves between the words dropped, must each differ from the
+# reference on the vectors. The kernels are SplitMix64's mix, its first two outputs and (phase
+# 2) the xorshift64 step. Last, tested claims: the manifest must state what these checks observed
+# (out/tested-claims.json) and the committed record of bench.sh (records/timing.json, and records/timing-phase2.json for phase 2), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; copies with a wrong
 # count and a wrong ratio must fail that verification. The times themselves are not measured
 # here (bench.sh, by hand).
@@ -90,7 +92,7 @@ axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 22 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 41 <<<"$axioms"
 
 step "code generation (rust native and pairs, wesl, vectors, manifest, native with faults)"
 lake exe generate rust native > out/u64_native.rs
@@ -100,8 +102,10 @@ lake exe generate vectors > out/vectors.txt
 lake exe generate manifest > out/manifest.json
 lake exe generate rust fault nocarry > out/nocarry.rs
 lake exe generate rust fault swap > out/swap.rs
+lake exe generate rust fault rotparams > out/rotparams.rs
+lake exe generate rust fault splitshift > out/splitshift.rs
 for f in out/u64_native.rs out/u64_pairs.rs out/u64_pairs.wesl out/vectors.txt out/manifest.json \
-    out/nocarry.rs out/swap.rs; do
+    out/nocarry.rs out/swap.rs out/rotparams.rs out/splitshift.rs; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
 
@@ -119,7 +123,7 @@ bash "$checker" wgsl out/u64_pairs.wesl
 python3 "$tc" set "$rec" naga-cli "$(naga --version)"
 bash "$checker" wgsl-shift32 out out/u64_pairs.wesl
 
-step "the native Rust, pair Rust and WGSL ASTs of each kernel, evaluated in Lean, against the reference"
+step "the native Rust, pair Rust and WGSL ASTs of mix and of the seeding, evaluated in Lean, against the reference"
 lake exe generate check-asts | tee out/check-asts.log
 python3 "$tc" grab "$rec" check-asts.mix out/check-asts.log '^mix: .* on ([0-9]+) of [0-9]+ states$'
 python3 "$tc" grab "$rec" check-asts.seed out/check-asts.log '^seed: .* on ([0-9]+) of [0-9]+ states$'
@@ -146,7 +150,7 @@ fault() {
     exit 1
   fi
   cat "out/vectors_cpu_$f.log"
-  for k in mix seed; do
+  for k in mix seed xorshift; do
     python3 "$tc" grab "$rec" "$f.$k" "out/vectors_cpu_$f.log" "^$k native: [0-9]+ states, ([0-9]+) mismatched$"
   done
 }
@@ -156,11 +160,22 @@ fault nocarry
 # mix has no addition, so this fault leaves it unchanged; the seeding function must differ.
 grep -qx "mix native: [0-9]* states, 0 mismatched" out/vectors_cpu_nocarry.log
 grep -q "^seed native: [0-9]* states, [1-9][0-9]* mismatched$" out/vectors_cpu_nocarry.log
+grep -qx "xorshift native: [0-9]* states, 0 mismatched" out/vectors_cpu_nocarry.log
 
 step "negative control: the native functions with the words of every literal exchanged differ from the reference"
 fault swap
 grep -q "^mix native: [0-9]* states, [1-9][0-9]* mismatched$" out/vectors_cpu_swap.log
 grep -q "^seed native: [0-9]* states, [1-9][0-9]* mismatched$" out/vectors_cpu_swap.log
+# The xorshift64 step has no literal, so this fault leaves it unchanged.
+grep -qx "xorshift native: [0-9]* states, 0 mismatched" out/vectors_cpu_swap.log
+
+for f in rotparams splitshift; do
+  step "negative control: the native functions printed with the fault $f differ from the reference, each kernel"
+  fault "$f"
+  for k in mix seed xorshift; do
+    grep -q "^$k native: [0-9]* states, [1-9][0-9]* mismatched$" "out/vectors_cpu_$f.log"
+  done
+done
 
 step "tested claims: the manifest states what the checks above and the record of bench.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
@@ -170,6 +185,7 @@ n=$(sed -n 's/^mix native: \([0-9]*\) states.*/\1/p' out/vectors_cpu.log)
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json cpu_matches_reference \
   "the $n states of each kernel" "the $((n + 1)) states of each kernel"
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json native_time "(ratio 0.97)" "(ratio 0.98)"
+python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json native_time_phase2 "(ratio 0.99)" "(ratio 1.00)"
 
 current=""
 echo "All u64-native checks passed."

@@ -1,0 +1,14 @@
+{
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "date": "2026-12-07",
+  "exit_code": "0",
+  "host": "x86_64 Linux",
+  "lean_toolchain": "leanprover/lean4:v4.19.0",
+  "memory_bound_kib": "4194304",
+  "note": "one run on a machine shared with other work; an observation, not a tested claim",
+  "package_build_output_before": "none",
+  "peak_rss_kib": "2295956",
+  "peak_rss_method": "getrusage(RUSAGE_CHILDREN).ru_maxrss after the build of the package: the largest single process",
+  "revision": "252e074 with uncommitted changes in experiments/separable-conv",
+  "seconds.package": "93.1"
+}

@@ -6,17 +6,23 @@ Generator. Each kernel is one pair program (`U64Native.mixProgram`, `U64Native.s
 The Rust functions are printed from it with the representation of the 64-bit values chosen
 by `U64Native.U64Repr` (`U64Native.rustText`): `rust pairs` through the library's lowering
 after its rewrites, `rust native` through `U64Native.toNative?`. The WESL functions are the
-library's, with pairs. `rust fault F` prints the native functions with the printer fault `F`
-(`nocarry`, `swap`), for the negative controls of check.sh. `vectors` prints the states of the
+library's, with pairs. The xorshift64 step (`U64Native.Xorshift64.stepProgram`, phase 2) is
+printed after the two SplitMix64 functions of each Rust file, whose text it leaves unchanged.
+`rust fault F` prints the native functions with the printer fault `F` (`nocarry`, `swap`;
+`rotparams`, `splitshift` of `U64Native.Rust.Fault2`), for the negative controls of check.sh. `vectors` prints the states of the
 vectors of experiments/splitmix64 with the reference values; `check-asts` evaluates the three
-ASTs of each kernel (native Rust, pair Rust, WGSL) in Lean on those states and compares them
+ASTs of mix and of the seeding (native Rust, pair Rust, WGSL) in Lean on those states and compares them
 with the reference.
 
-Usage: `lake exe generate (rust (pairs | native | fault (nocarry | swap)) | wesl | vectors |
-check-asts | manifest)`.
+Usage: `lake exe generate (rust (pairs | native | fault (nocarry | swap | rotparams |
+splitshift)) | wesl | vectors | check-asts | manifest)`.
 -/
 
-open U64Native Evidentc
+open U64Native U64Native.Xorshift64 Evidentc
+
+def stepHeader : String :=
+  "\n// The xorshift64 step (shifts 13, 7, 17), printed from U64Native.Xorshift64.stepProgram: " ++
+    "x ^= x << 13; x ^= x >> 7; x ^= x << 17, modulo 2^64.\n"
 
 def rustHeader (repr : String) : String :=
   "//! SplitMix64's mix and its first two outputs, with each 64-bit value " ++ repr ++
@@ -34,21 +40,23 @@ def weslHeader : String :=
   "// Printed from the pair programs U64Native.mixProgram and U64Native.seedProgram " ++
     "(Lean theorems U64Native.mixWgsl_eval, U64Native.seedWgsl_eval).\n\n"
 
-def nativeText (fault : Rust.Fault) : String :=
+def nativeText (pr : U64Native.Rust.FnDef → String) : String :=
   rustHeader "as u64 (U64Native.toNative?; Lean theorems U64Native.mixNative_eval, U64Native.seedNative_eval)" ++
-    mixNative.printWith fault ++ "\n\n" ++ seedNative.printWith fault ++ "\n"
+    pr mixNative ++ "\n\n" ++ pr seedNative ++ "\n" ++ stepHeader ++ pr stepNative ++ "\n"
 
 def pairText : Except String String := do
   let m ← rustText .pairs mixName mixProgram
   let s ← rustText .pairs seedName seedProgram
+  let x ← rustText .pairs stepName stepProgram
   pure (rustHeader "as two u32 words, upper first (Lean theorems U64Native.mixPairRust_eval, U64Native.seedPairRust_eval)" ++
-    m ++ "\n\n" ++ s ++ "\n")
+    m ++ "\n\n" ++ s ++ "\n" ++ stepHeader ++ x ++ "\n")
 
 def nativeFromProgram : Except String String := do
   let m ← rustText .native mixName mixProgram
   let s ← rustText .native seedName seedProgram
+  let x ← rustText .native stepName stepProgram
   pure (rustHeader "as u64 (U64Native.toNative?; Lean theorems U64Native.mixNative_eval, U64Native.seedNative_eval)" ++
-    m ++ "\n\n" ++ s ++ "\n")
+    m ++ "\n\n" ++ s ++ "\n" ++ stepHeader ++ x ++ "\n")
 
 /-- The states of the vectors of experiments/splitmix64 (`vectorInputs` of its Main.lean, the
 same construction): known values and edge cases, the states of the five calls from
@@ -68,7 +76,7 @@ def vectorInputs : List (BitVec 64) :=
 
 def edgeCount : Nat := 17
 
-/-- The three ASTs of each kernel on the states of the vectors, against the reference: the
+/-- The three ASTs of mix and of the seeding on the states of the vectors, against the reference: the
 number of states on which all three agree with it. -/
 def astAgreement : Nat × Nat :=
   let mixOk (z : BitVec 64) : Bool :=
@@ -104,6 +112,25 @@ example := @mixWgsl_noConstArith
 example := @seedWgsl_noConstArith
 example := @mixSwapped_checked
 example := @mixSwapped_refused
+example := @stepProgram_checked
+example := @step_toNative?
+example := @stepNative_eval
+example := @stepProgram_eval
+example := @stepPairRust_eval
+example := @stepWgsl_eval
+example := @stepSwapped_checked
+example := @stepSwapped_lift
+example := @stepSwapped_refused
+example := @stepHiRead_checked
+example := @stepHiRead_lift
+example := @stepHiRead_refused
+example := @step_predicted
+example := @stepNative_predicted
+example := @stepProgram_predicted
+example := @native_eq_wgsl
+example := @mixNative_wgsl
+example := @seedNative_wgsl
+example := @stepNative_wgsl
 
 def claims : List Claim := [
   ⟨"reference_vectors", .proven, "U64Native.reference_vectors (decide)",
@@ -130,12 +157,22 @@ def claims : List Claim := [
     "the emitted WESL parses and validates as a WGSL module with the naga version used; the WGSL functions are not run on a GPU here"⟩,
   ⟨"lean_asts_agree", .tested, "`generate check-asts`: the three ASTs of each kernel evaluated by compiled Lean (U64Native.Rust.FnDef.eval, Evidentc.Rust.ArrayFnDef.eval, Evidentc.Wgsl.ArrayFnDef.eval)",
     s!"on the {vectorInputs.length} states of the vectors of experiments/splitmix64 ({edgeCount} known values and edge cases and {vectorInputs.length - edgeCount} xorshift32-spread states), the native Rust AST, the pair Rust AST and the WGSL AST of each kernel return the reference: mix on {astAgreement.1} states, the two outputs on {astAgreement.2} states"⟩,
-  ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs, compiled by rustc with -C opt-level=3, against `generate vectors`",
+  ⟨"cpu_matches_reference", .tested, "vectors_cpu.rs, compiled by rustc with -C opt-level=3, against `generate vectors`; the kernels are mix, the two outputs and the xorshift64 step",
     s!"the compiled native and pair Rust functions of each kernel return the bits of the reference on the {vectorInputs.length} states of each kernel"⟩,
-  ⟨"native_negative_controls", .tested, "check.sh: vectors_cpu.rs linked with the native functions printed with a fault (`generate rust fault nocarry`, `generate rust fault swap`)",
-    s!"with the carry of every u64 addition dropped, the native seeding function differs from the reference on 1009 of the {vectorInputs.length} states (mix has no addition and is unchanged); with the two 32-bit words of every literal exchanged, the native mix differs on 1016 and the native seeding function on 1017 of the {vectorInputs.length} states. A printer fault that changes no value on these states would not be caught"⟩,
+  ⟨"native_negative_controls", .tested, "check.sh: vectors_cpu.rs linked with the native functions printed with a fault (`generate rust fault nocarry`, `swap`, `rotparams`, `splitshift`)",
+    s!"with the carry of every u64 addition dropped, the native seeding function differs from the reference on 1009 of the {vectorInputs.length} states (mix has no addition and is unchanged); with the two 32-bit words of every literal exchanged, the native mix differs on 1016 and the native seeding function on 1017 of the {vectorInputs.length} states. The native xorshift64 step differs on 0 with the carry dropped and on 0 with the literal words exchanged (it has no addition and no literal). With the two 32-bit words of every parameter exchanged on entry, the native mix differs on 1015, the native seeding function on 1015 and the native xorshift64 step on 1015 of the {vectorInputs.length} states; with the bits that each shift moves between the two words dropped, on 1016, 1017 and 1015. A printer fault that changes no value on these states would not be caught"⟩,
   ⟨"native_time", .tested, "bench.sh (run by hand, not in CI), recorded in records/timing.json (run of 2026-12-06): bench_cpu.rs, which holds the generated native and pair functions as modules beside the hand-written u64 functions, compiled by rustc 1.97.1 (8bab26f4f 2026-07-14) with -C opt-level=3 on x86_64 Linux, 4 logical CPUs; for each function the median of 31 timed runs of 2^22 calls on 4096 states, each input and result through std::hint::black_box, timed by std::time::Instant",
     "the pre-registered prediction, that the generated native function takes at most 1.2 times the time per call of the hand-written u64 function, held for both kernels in this run: mix 0.696 ns native and 0.716 ns hand-written (ratio 0.97), the two outputs 2.275 ns and 2.274 ns (ratio 1.00); the pair functions took 6.316 ns (ratio 8.82) and 11.724 ns (ratio 5.16). Every time includes the loop and black_box, 0.371 ns per call with the identity. One run on one machine: says nothing about other machines, compilers, optimization levels or callers"⟩,
+  ⟨"xorshift64_native_lowering", .proven, "U64Native.Xorshift64.stepProgram_checked, step_toNative? (rfl), stepNative_eval, stepProgram_eval (from toNative?_eval), stepPairRust_eval, stepWgsl_eval (from Evidentc.Ir.ArrayProgram.rewrite_toRust?_eval, rewrite_toWgsl?_eval)",
+    "the pair program of the xorshift64 step (shifts 13, 7, 17) passes Evidentc.Ir.ArrayProgram.checked and lowers, with no lowering code of its own, to the native AST xorshift64_step, which returns [step x] on every x; the pair program, the pair Rust AST and the WGSL AST return the halves of step x on the halves of every x"⟩,
+  ⟨"xorshift64_refuses_swapped", .proven, "U64Native.Xorshift64.stepSwapped_checked, stepSwapped_lift, stepSwapped_refused, stepHiRead_checked, stepHiRead_lift, stepHiRead_refused (decide)",
+    "the native lowering refuses two checked programs: the step with the two halves of the declaration a exchanged (at the read-back, liftProgram gives none), and the step with the lower word of one read of x replaced by a read of x_hi (at the comparison with the given program: the read-back gives xorshift64_step, whose pair program differs)"⟩,
+  ⟨"xorshift64_predicted", .proven, "U64Native.Xorshift64.step_predicted, stepNative_predicted, stepProgram_predicted (decide)",
+    "the five pre-registered values of the step, on 0, 1, 2^63, 2^32 - 1 and 2^64 - 1, for the reference, the native AST and the pair program on the halves"⟩,
+  ⟨"native_matches_wgsl_ast", .proven, "U64Native.native_eq_wgsl (from toNative?_eval and Evidentc.Ir.ArrayProgram.rewrite_toWgsl?_eval), U64Native.mixNative_wgsl, seedNative_wgsl, stepNative_wgsl",
+    "for each of the three kernels and every list of u64 arguments, the halves of what the native Rust AST returns are what the WGSL AST lowered from the rewritten pair program returns on the halves of the arguments, under the two target semantics; that a GPU computes the WGSL semantics is not claimed (gpu_values)"⟩,
+  ⟨"native_time_phase2", .tested, "bench.sh (run by hand, not in CI), recorded in records/timing-phase2.json (run of 2026-12-07), the protocol of PREREGISTRATION.md, section 6: compiled by rustc 1.97.1 (8bab26f4f 2026-07-14) with -C opt-level=3 on x86_64 Linux, 4 logical CPUs; the hand-written xorshift64 step was written before the generated one was printed, and no xorshift64 function was compiled or timed before this run",
+    "the pre-registered prediction (H4), that the generated native function takes at most 1.2 times the time per call of the hand-written u64 function, held for the three kernels in this run: mix 0.804 ns native and 0.819 ns hand-written (ratio 0.98), the two outputs 3.037 ns and 2.966 ns (ratio 1.02), the xorshift64 step 1.385 ns and 1.400 ns (ratio 0.99); the pair functions took 7.422 ns (ratio 9.06), 15.531 ns (ratio 5.24) and 2.472 ns (ratio 1.77), each above the detectability bound of 1.5. Every time includes the loop and black_box, 0.414 ns per call with the identity. One run on one machine: says nothing about other machines, compilers, optimization levels or callers"⟩,
   ⟨"gpu_values", .unknown, "none",
     "the WGSL functions are not run on a GPU in this experiment; their values are proven for the WGSL AST semantics only"⟩
 ]
@@ -154,8 +191,10 @@ def main (args : List String) : IO UInt32 := do
   match args with
   | ["rust", "native"] => emit nativeFromProgram
   | ["rust", "pairs"] => emit pairText
-  | ["rust", "fault", "nocarry"] => IO.print (nativeText .noCarry); pure 0
-  | ["rust", "fault", "swap"] => IO.print (nativeText .swapWords); pure 0
+  | ["rust", "fault", "nocarry"] => IO.print (nativeText (·.printWith .noCarry)); pure 0
+  | ["rust", "fault", "swap"] => IO.print (nativeText (·.printWith .swapWords)); pure 0
+  | ["rust", "fault", "rotparams"] => IO.print (nativeText (·.printFault .swapParams)); pure 0
+  | ["rust", "fault", "splitshift"] => IO.print (nativeText (·.printFault .splitShifts)); pure 0
   | ["wesl"] =>
     IO.print (weslHeader ++ mixWgsl.print ++ "\n\n" ++ seedWgsl.print ++ "\n"); pure 0
   | ["vectors"] =>
@@ -163,6 +202,8 @@ def main (args : List String) : IO UInt32 := do
       IO.println s!"mix {s.toNat} {(mix s).toNat}"
     for s in vectorInputs do
       IO.println (" ".intercalate ("seed" :: (s :: seed s).map (toString ·.toNat)))
+    for s in vectorInputs do
+      IO.println s!"xorshift {s.toNat} {(step s).toNat}"
     pure 0
   | ["check-asts"] =>
     let (m, s) := astAgreement
@@ -171,5 +212,6 @@ def main (args : List String) : IO UInt32 := do
     pure (if m == vectorInputs.length && s == vectorInputs.length then 0 else 1)
   | ["manifest"] => IO.println manifest; pure 0
   | _ =>
-    IO.eprintln "usage: generate (rust (pairs | native | fault (nocarry | swap)) | wesl | vectors | check-asts | manifest)"
+    IO.eprintln ("usage: generate (rust (pairs | native | fault (nocarry | swap | rotparams | " ++
+      "splitshift)) | wesl | vectors | check-asts | manifest)")
     pure 2
