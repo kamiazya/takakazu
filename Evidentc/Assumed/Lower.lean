@@ -1,4 +1,6 @@
-import AssumedOps.Target
+import Evidentc.Assumed.Target
+import Evidentc.Ir.RustLower
+import Evidentc.Ir.WgslLower
 
 /-!
 # Lowering programs with assumed calls to Rust and WGSL, correct relative to the assumption
@@ -23,10 +25,10 @@ The proofs reuse the library's lowering theorems (`Ir.FExpr.toRust_evalF32`,
 `Ir.bindParams_toRust`, `Ir.execStmts_stmtsToRust`, `Ir.execLet_rel`, `Ir.FExpr.evalWith_vals`
 and the WGSL ones) unchanged.
 
-This module depends on Lean core, evident-std and evidentc only.
+Incubated in experiments/assumed-ops (as `AssumedOps.Lower`, namespace `AssumedOps`).
 -/
 
-namespace AssumedOps
+namespace Evidentc.Assumed
 
 open Evidentc Evidentc.Ir
 
@@ -263,4 +265,4 @@ def AProgram.toWgsl? (name : String) (p : AProgram) : Except String Wgsl.FnDef :
   if p.checked then .ok (p.toWgsl name)
   else .error ("not checked: " ++ F32Program.uncheckedMessage ++ ", or a call is not unary")
 
-end AssumedOps
+end Evidentc.Assumed

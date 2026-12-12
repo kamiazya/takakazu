@@ -27,7 +27,7 @@ This module depends on Lean core, evident-std, evidentc and the core of assumed-
 
 namespace ExpRealizationChoice
 
-open Evidentc Evidentc.Ir AssumedOps
+open Evidentc Evidentc.Ir Evidentc.Assumed AssumedOps
 
 theorem ok_of_toOption {x : Except Refusal Choice} {c : Candidate}
     (h : x.toOption.map (·.cand) = some c) : ∃ ch, x = .ok ch ∧ ch.cand = c := by

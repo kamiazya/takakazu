@@ -19,7 +19,7 @@ This module depends on Lean core, evident-std, evidentc and the core of assumed-
 
 namespace ExpRealizationChoice
 
-open Evidentc Evidentc.Ir AssumedOps
+open Evidentc Evidentc.Ir Evidentc.Assumed AssumedOps
 
 /-- The channel with the call of the target's `exp`. -/
 def nativeProgram : AProgram := Channel.program
