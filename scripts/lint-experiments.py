@@ -229,10 +229,21 @@ HOW_TO_ALLOW = ("An intended difference is recorded in ALLOWED of scripts/lint-e
                 '("<code>", "<experiment>"): "<the reason>".')
 
 
-def bounded(line):
-    """Whether a line of check.sh runs under a memory bound: `ulimit -v`, or scripts/lean-mem.py
-    by its name or through the variable `$lean_mem`."""
-    return bool(re.search(r"ulimit -v|lean-mem\.py|\$lean_mem ", line))
+BOUND = re.compile(r"ulimit -v|lean-mem\.py|\$lean_mem ")
+
+
+def bounded(line, before):
+    """Whether a `lake` line of check.sh runs under a memory bound: `ulimit -v`, or
+    scripts/lean-mem.py by its name or through the variable `$lean_mem`, ahead of `lake` on the
+    line itself (not in a comment after it), or on the line before: `ulimit -v` anywhere in it,
+    scripts/lean-mem.py only when that line goes on to this one (it ends with `&&` or `\\`)."""
+    code = line.split(" #", 1)[0]
+    lake = re.search(r"\blake\b", code)
+    if BOUND.search(code[:lake.start()] if lake else code):
+        return True
+    if "ulimit -v" in before:
+        return True  # as before scripts/lean-mem.py, any line after `ulimit -v`
+    return bool(BOUND.search(before)) and before.rstrip().endswith(("&&", "\\"))
 
 
 class InputError(Exception):
@@ -576,7 +587,7 @@ def lint(root, allowed):
                     and not line.startswith(("step ", "echo "))):
                 own.append(number)
                 before = numbered[index - 1][1] if index else ""
-                if not (bounded(line) or bounded(before) or top_level):
+                if not (bounded(line, before) or top_level):
                     unbounded.append(f"{number}: {line}")
         row["_mem"] = f"{len(own) - len(unbounded)}/{len(own)}"
         if own and len(unbounded) == len(own):
@@ -1067,6 +1078,12 @@ CASES = [
      [], None),
     ("a variable named like lean_mem is not a bound", [sh(BUILD, '$lean_memory lake build\n')],
      ["W-mem-partial"], "line 28"),
+    ("lean-mem.py on the line before that does not go on to it",
+     [sh(BUILD, '$lean_mem self-test\nlake build\n')], ["W-mem-partial"], "line 29"),
+    ("lean-mem.py only in a comment after lake", [sh(BUILD, 'lake build  # not under lean-mem.py\n')],
+     ["W-mem-partial"], "line 28"),
+    ("lean-mem.py on the line before, going on with &&",
+     [sh(BUILD, '$lean_mem "$rss_kib" -- true &&\n  lake build\n')], [], None),
     ("single-quoted TOML path", [("lakefile.toml", LIB, REQUIRE % ("good", "'../good'") + LIB),
                                  ("ci.json", "{}", '{"lake-dependencies": ["good"]}')], [], None),
     ("theorems named with --native, on continued lines", [sh(CHECK, NATIVE), sh(NODECIDE, "")], [], None),

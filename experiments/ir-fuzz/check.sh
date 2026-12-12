@@ -6,8 +6,8 @@
 # Steps: the shared evidentc library on its own (its #guard tests run during the build), the
 # theorems about a named rewritten Ir.Program (Evidentc.Ir.U64.mixHiRewritten) checked under a
 # bound of 3 GiB of resident memory (scripts/lean-mem.py), with the negative control that
-# evaluating that rewrite in the kernel exceeds it, the fuzz generator, the teeth (programs that the checks reject for
-# scope, printed without the check, which rustc and naga must reject: an assignment to a parameter, to a loop counter and
+# evaluating that rewrite in the kernel exceeds it, the fuzz generator, the teeth (programs
+# that the checks reject for scope, printed without the check, which rustc and naga must reject: an assignment to a parameter, to a loop counter and
 # to a loaded value, and reads of unbound names, each in a loop of count 0), and the fuzz:
 # ROUNDS rounds from a fixed seed, each with a random program of every kind (Ir.Program,
 # Ir.ArrayProgram as an array and in place, Ir.F32Program, Ir.IndexedProgram,

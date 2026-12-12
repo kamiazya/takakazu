@@ -5,10 +5,9 @@
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
 # evident-std and the shared evidentc library each on its own, proofs (every Lean process under
-# a bound of 3 GiB of resident memory, scripts/lean-mem.py, with the negative control that evaluating the rewrite in
-# the kernel exceeds it), axioms of the
-# theorems (none may trust Lean.ofReduceBool), code generation (rust, wesl, vectors,
-# manifest), the static cost of the emitted function against the committed cost.json
+# a bound of 3 GiB of resident memory, scripts/lean-mem.py, with the negative control that
+# evaluating the rewrite in the kernel exceeds it), axioms of the theorems (none may trust
+# Lean.ofReduceBool), code generation (rust, wesl, vectors, manifest), the static cost of the emitted function against the committed cost.json
 # (scripts/cost-check.py, with its negative control), the rewrites that the manifest records
 # against the declarations of the emitted code (scripts/rewrites-check.py, with its negative
 # control), rustc on the emitted Rust and naga on
