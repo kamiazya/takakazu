@@ -42,16 +42,17 @@
 # in which Horner's form applies but is not kept. The run is
 # deterministic: the same seed gives the same programs.
 #
-# Usage: bash experiments/ir-fuzz/check.sh
+# Usage: bash experiments/ir-fuzz/check.sh [--exhaustive]
 set -euo pipefail
 
-ROUNDS=60000
+# A pull request runs 8000 rounds, in a few minutes; --exhaustive (pushes to main and manual runs,
+# ci.json) runs 60000. The minimum counts scale with the rounds: the rarest count, rewritten
+# Ir.IndexedProgram, was 138 in 60000 rounds (about 18 in 8000).
 SEED=1
-MIN_ACCEPTED=100
-
 case "${1:-}" in
-  "") ;;
-  *) echo "usage: check.sh" >&2; exit 2 ;;
+  "") ROUNDS=8000; MIN_ACCEPTED=10 ;;
+  --exhaustive) ROUNDS=60000; MIN_ACCEPTED=100 ;;
+  *) echo "usage: check.sh [--exhaustive]" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "$0")"
