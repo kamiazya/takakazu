@@ -117,7 +117,7 @@ def Identity.prod (I₁ : Identity L₁) (I₂ : Identity L₂) : Identity (Life
       rw [prod_apply_inl]
       cases b with
       | inl b =>
-        obtain ⟨a₁, ha, rfl⟩ := Option.map_eq_some'.mp ht
+        obtain ⟨a₁, ha, rfl⟩ := Option.map_eq_some_iff.mp ht
         simp only; rw [I₁.frame ha (fun h => hb (h ▸ rfl))]
       | inr b => rfl
     | inr op =>
@@ -125,7 +125,7 @@ def Identity.prod (I₁ : Identity L₁) (I₂ : Identity L₂) : Identity (Life
       cases b with
       | inl b => rfl
       | inr b =>
-        obtain ⟨a₂, ha, rfl⟩ := Option.map_eq_some'.mp ht
+        obtain ⟨a₂, ha, rfl⟩ := Option.map_eq_some_iff.mp ht
         simp only; rw [I₂.frame ha (fun h => hb (h ▸ rfl))]
   frame_none := by
     intro s op ht
@@ -168,22 +168,22 @@ def Points.prod {Id₁ Id₂ : Type} (P₁ : Points L₁ Id₁) (P₂ : Points L
       obtain ⟨s₁, o₁, h₁, rfl, rfl⟩ := prod_step_inl h
       cases a with
       | inl a =>
-        obtain ⟨x₁, hx₁, rfl⟩ := Option.map_eq_some'.mp hx
-        obtain ⟨x₁', hx₁', rfl⟩ := Option.map_eq_some'.mp hx'
+        obtain ⟨x₁, hx₁, rfl⟩ := Option.map_eq_some_iff.mp hx
+        obtain ⟨x₁', hx₁', rfl⟩ := Option.map_eq_some_iff.mp hx'
         rcases P₁.advance hs.1 h₁ hx₁ hx₁' (fun e => hne (e ▸ rfl)) with ⟨t, ht, ho⟩ | ht | ht | ht
-        · exact .inl ⟨.inl t, by simp only [ht, Option.map_some', Phase.map], by simp only [ho]⟩
-        all_goals simp only [ht, Option.map_some', Phase.map, true_or, or_true]
+        · exact .inl ⟨.inl t, by simp only [ht, Option.map_some, Phase.map], by simp only [ho]⟩
+        all_goals simp only [ht, Option.map_some, Phase.map, true_or, or_true]
       | inr a => exact absurd (Option.some.inj (hx.symm.trans hx')) hne
     | inr op =>
       obtain ⟨s₂, o₂, h₂, rfl, rfl⟩ := prod_step_inr h
       cases a with
       | inl a => exact absurd (Option.some.inj (hx.symm.trans hx')) hne
       | inr a =>
-        obtain ⟨x₂, hx₂, rfl⟩ := Option.map_eq_some'.mp hx
-        obtain ⟨x₂', hx₂', rfl⟩ := Option.map_eq_some'.mp hx'
+        obtain ⟨x₂, hx₂, rfl⟩ := Option.map_eq_some_iff.mp hx
+        obtain ⟨x₂', hx₂', rfl⟩ := Option.map_eq_some_iff.mp hx'
         rcases P₂.advance hs.2 h₂ hx₂ hx₂' (fun e => hne (e ▸ rfl)) with ⟨t, ht, ho⟩ | ht | ht | ht
-        · exact .inl ⟨.inr t, by simp only [ht, Option.map_some', Phase.map], by simp only [ho]⟩
-        all_goals simp only [ht, Option.map_some', Phase.map, true_or, or_true]
+        · exact .inl ⟨.inr t, by simp only [ht, Option.map_some, Phase.map], by simp only [ho]⟩
+        all_goals simp only [ht, Option.map_some, Phase.map, true_or, or_true]
   Can | .inl t => fun s => P₁.Can t s.1 | .inr t => fun s => P₂.Can t s.2
   Dead | .inl t => fun s => P₁.Dead t s.1 | .inr t => fun s => P₂.Dead t s.2
   can_empty | .inl t => P₁.can_empty t | .inr t => P₂.can_empty t
@@ -192,12 +192,12 @@ def Points.prod {Id₁ Id₂ : Type} (P₁ : Points L₁ Id₁) (P₂ : Points L
     cases op with
     | inl op =>
       obtain ⟨s₁, o₁, h₁, rfl, rfl⟩ := prod_step_inl h
-      obtain ⟨p₁, hp₁, hq⟩ := Option.map_eq_some'.mp hp
+      obtain ⟨p₁, hp₁, hq⟩ := Option.map_eq_some_iff.mp hp
       cases p₁ <;> cases hq
       exact P₁.commit_can hs.1 h₁ hp₁ hd
     | inr op =>
       obtain ⟨s₂, o₂, h₂, rfl, rfl⟩ := prod_step_inr h
-      obtain ⟨p₂, hp₂, hq⟩ := Option.map_eq_some'.mp hp
+      obtain ⟨p₂, hp₂, hq⟩ := Option.map_eq_some_iff.mp hp
       cases p₂ <;> cases hq
       exact P₂.commit_can hs.2 h₂ hp₂ hd
   can_step := by
@@ -206,24 +206,24 @@ def Points.prod {Id₁ Id₂ : Type} (P₁ : Points L₁ Id₁) (P₂ : Points L
     | inl op =>
       obtain ⟨s₁, o₁, h₁, rfl, rfl⟩ := prod_step_inl h
       cases t with
-      | inl t => exact (P₁.can_step hs.1 h₁ hc).imp id fun e => by simp only [e, Option.map_some', Phase.map]
+      | inl t => exact (P₁.can_step hs.1 h₁ hc).imp id fun e => by simp only [e, Option.map_some, Phase.map]
       | inr t => exact .inl hc
     | inr op =>
       obtain ⟨s₂, o₂, h₂, rfl, rfl⟩ := prod_step_inr h
       cases t with
       | inl t => exact .inl hc
-      | inr t => exact (P₂.can_step hs.2 h₂ hc).imp id fun e => by simp only [e, Option.map_some', Phase.map]
+      | inr t => exact (P₂.can_step hs.2 h₂ hc).imp id fun e => by simp only [e, Option.map_some, Phase.map]
   fault_dead := by
     intro s s' op o t hs h hp
     cases op with
     | inl op =>
       obtain ⟨s₁, o₁, h₁, rfl, rfl⟩ := prod_step_inl h
-      obtain ⟨p₁, hp₁, hq⟩ := Option.map_eq_some'.mp hp
+      obtain ⟨p₁, hp₁, hq⟩ := Option.map_eq_some_iff.mp hp
       cases p₁ <;> cases hq
       exact P₁.fault_dead hs.1 h₁ hp₁
     | inr op =>
       obtain ⟨s₂, o₂, h₂, rfl, rfl⟩ := prod_step_inr h
-      obtain ⟨p₂, hp₂, hq⟩ := Option.map_eq_some'.mp hp
+      obtain ⟨p₂, hp₂, hq⟩ := Option.map_eq_some_iff.mp hp
       cases p₂ <;> cases hq
       exact P₂.fault_dead hs.2 h₂ hp₂
   dead_step := by
@@ -265,11 +265,11 @@ def Reuse.prod (U₁ : Reuse L₁) (U₂ : Reuse L₂) : Reuse (LifecycleCompose
     cases op with
     | inl op =>
       obtain ⟨s₁, o₁, h₁, rfl, rfl⟩ := prod_step_inl h
-      obtain ⟨κ₁, hk₁, rfl⟩ := Option.map_eq_some'.mp hk
+      obtain ⟨κ₁, hk₁, rfl⟩ := Option.map_eq_some_iff.mp hk
       exact U₁.hits_permitted h₁ hk₁
     | inr op =>
       obtain ⟨s₂, o₂, h₂, rfl, rfl⟩ := prod_step_inr h
-      obtain ⟨κ₂, hk₂, rfl⟩ := Option.map_eq_some'.mp hk
+      obtain ⟨κ₂, hk₂, rfl⟩ := Option.map_eq_some_iff.mp hk
       exact U₂.hits_permitted h₂ hk₂
   vacuity := by
     obtain ⟨ops, κ, h⟩ := U₁.vacuity

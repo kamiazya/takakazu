@@ -175,7 +175,7 @@ theorem iter (E0 : Ir.Env) (k : Nat) (hk : k + 2 < P.n) (hn : P.n < 2 ^ 32) :
       · rw [if_pos hj', if_pos (by omega)]
       · rw [if_neg hj', if_neg (by omega)]
   simp only [Ir.iLoopIter, interiorBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Expr.eval, Ir.Env.lookup,
-    Option.map_some', Option.bind_eq_bind, Option.some_bind, Option.pure_def, if_true,
+    Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true,
     show ("prev" = "i") = False by decide, show ("c" = "i") = False by decide,
     show ("r" = "i") = False by decide, if_false, l1, l2, hstep, hstore]
   simp [Ir.Stmt.exec, Ir.Env.lookup, Ir.Env.set, Ir.Expr.eval, dropScope]
@@ -189,7 +189,7 @@ theorem loop_run (E0 : Ir.Env) (hn : P.n < 2 ^ 32) :
       some (("prev", true, cell u k) :: E0, midState P u k)
   | 0, _ => rfl
   | k + 1, hk => by
-    rw [forRange_succ, loop_run E0 hn k (by omega), Option.some_bind, iter P u E0 k (by omega) hn]
+    rw [forRange_succ, loop_run E0 hn k (by omega), Option.bind_some, iter P u E0 k (by omega) hn]
 
 /-- With held ends, the array after all interior cells is the next state. -/
 theorem midState_held (hb : P.boundary = .held) : midState P u (P.n - 2) = next P u := by
@@ -258,8 +258,8 @@ theorem exec_interior (E : Ir.Env) (hE : E.lookup "first" = some (false, cell u 
   split
   · next h3 =>
     simp only [Ir.execIStmts, Ir.IStmt.exec_loop]
-    simp only [Ir.IStmt.exec, Ir.Stmt.exec, Ir.Expr.eval, hE, Option.map_some', Option.map_some,
-      Option.bind_eq_bind, Option.some_bind, Option.pure_def, loop_run P u _ hn (P.n - 2) (by omega)]
+    simp only [Ir.IStmt.exec, Ir.Stmt.exec, Ir.Expr.eval, hE, Option.map_some, Option.map_some,
+      Option.bind_eq_bind, Option.bind_some, Option.pure_def, loop_run P u _ hn (P.n - 2) (by omega)]
     rfl
   · next h3 =>
     rw [show P.n - 2 = 0 by omega]
@@ -293,7 +293,7 @@ theorem exec_ends (hb : P.boundary = .reflecting) (h1 : 1 ≤ P.n) (hn : P.n < 2
       some (((midState P u (P.n - 2)).set 0 (cellNext P u 0)).set (P.n - 1) (cellNext P u (P.n - 1))) := by
     rw [Oob.store_eq _ (by rw [List.length_set, length_midState, il]; omega), il]
   simp only [Ir.execIStmts, Ir.IStmt.exec, idx, Ir.Expr.eval, v0, v1, s0, s1, Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def, final_reflecting P u h1]
+    Option.bind_some, Option.pure_def, final_reflecting P u h1]
 
 theorem loopProgram_exec (h1 : 1 ≤ P.n) (hn : P.n < 2 ^ 32) :
     (Ir.execIStmts Oob.trap ([], midState P u 0) (loopProgram P).body).map (·.2) =
@@ -305,9 +305,9 @@ theorem loopProgram_exec (h1 : 1 ≤ P.n) (hn : P.n < 2 ^ 32) :
     · rw [if_pos h3]
       simp only [Ir.execIStmts]
       simp only [Ir.IStmt.exec, idx, Ir.Expr.eval, load_first P u 0 (by omega) hn,
-        Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        Option.bind_eq_bind, Option.bind_some, Option.pure_def]
       rw [exec_interior P u _ (by simp [Ir.Env.lookup]) hn]
-      simp only [Option.map_some', midState_held P u hb]
+      simp only [Option.map_some, midState_held P u hb]
     · rw [if_neg h3]
       have i0 : (BitVec.ofNat 32 0).toNat = 0 := toNat_ofNat_lt (by omega)
       have hlen : 0 < (midState P u 0).length := by rw [length_midState]; omega
@@ -316,7 +316,7 @@ theorem loopProgram_exec (h1 : 1 ≤ P.n) (hn : P.n < 2 ^ 32) :
         rw [Oob.store_eq _ (by rw [i0]; exact hlen), i0, ← hget, List.set_getElem_self]
       have : midState P u 0 = midState P u (P.n - 2) := by rw [show P.n - 2 = 0 by omega]
       simp only [Ir.execIStmts, Ir.IStmt.exec, idx, Ir.Expr.eval, load_first P u 0 (by omega) hn,
-        Ir.Env.lookup, if_true, Option.map_some', Option.bind_eq_bind, Option.some_bind,
+        Ir.Env.lookup, if_true, Option.map_some, Option.bind_eq_bind, Option.bind_some,
         Option.pure_def, hs]
       rw [this, midState_held P u hb]
   | reflecting =>
@@ -327,10 +327,10 @@ theorem loopProgram_exec (h1 : 1 ≤ P.n) (hn : P.n < 2 ^ 32) :
           ("second", false, cell u (min 1 (P.n - 1))), ("first", false, cell u 0)], midState P u 0) := by
       simp only [Ir.execIStmts, Ir.IStmt.exec, idx, Ir.Expr.eval, load_first P u 0 (by omega) hn,
         load_first P u (min 1 (P.n - 1)) (by omega) hn, load_first P u (P.n - 2) (by omega) hn,
-        load_first P u (P.n - 1) (by omega) hn, Option.bind_eq_bind, Option.some_bind,
+        load_first P u (P.n - 1) (by omega) hn, Option.bind_eq_bind, Option.bind_some,
         Option.pure_def]
     simp only [loopProgram, hb, Ir.execIStmts_append]
-    rw [hloads, Option.some_bind, exec_interior P u _ (by simp [Ir.Env.lookup]) hn, Option.some_bind]
+    rw [hloads, Option.bind_some, exec_interior P u _ (by simp [Ir.Env.lookup]) hn, Option.bind_some]
     split
     · rw [exec_ends P u hb h1 hn _ (by simp [Ir.Env.lookup]) (by simp [Ir.Env.lookup])
         (by simp [Ir.Env.lookup]) (by simp [Ir.Env.lookup])]

@@ -210,7 +210,7 @@ theorem Contract.toExpr?_eval {env : Ir.Env} {ρ : RefinedValues.Env} :
       cases h2 : q.toExpr? with
       | none => simp [h1, h2] at he
       | some eq =>
-        simp only [h1, h2, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+        simp only [h1, h2, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
           Option.some.injEq] at he
         subst he
         rw [select_eval (toExpr?_eval h1 h.left) rfl rfl (toExpr?_eval h2 h.right)]
@@ -225,7 +225,7 @@ theorem Contract.toExpr?_eval {env : Ir.Env} {ρ : RefinedValues.Env} :
       cases h2 : q.toExpr? with
       | none => simp [h1, h2] at he
       | some eq =>
-        simp only [h1, h2, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+        simp only [h1, h2, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
           Option.some.injEq] at he
         subst he
         rw [select_eval (toExpr?_eval h1 h.left) rfl (toExpr?_eval h2 h.right) rfl]
@@ -237,7 +237,7 @@ theorem Contract.toExpr?_eval {env : Ir.Env} {ρ : RefinedValues.Env} :
     cases h1 : p.toExpr? with
     | none => simp [h1] at he
     | some ep =>
-      simp only [h1, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+      simp only [h1, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
         Option.some.injEq] at he
       subst he
       rw [select_eval (toExpr?_eval h1 h) rfl rfl rfl]
@@ -337,7 +337,7 @@ theorem monitor?_eval {sig : List String} {c : Contract} {m : Program}
     m.eval args = some (bit (c.Holds (envOf sig args))) := by
   obtain ⟨e, he, rfl, hn, hnd, -⟩ := monitor?_spec h
   simp only [Program.eval, hnd, hl, and_self, if_true, execStmts, Option.bind_eq_bind,
-    Option.some_bind]
+    Option.bind_some]
   exact Contract.toExpr?_eval he (fun x hx => agree_paramEnv hl x (hn x hx))
 
 /-- **A generated monitor returns `1` exactly where the contract holds.** -/

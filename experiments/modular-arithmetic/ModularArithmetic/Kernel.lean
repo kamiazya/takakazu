@@ -275,7 +275,7 @@ theorem loop_ladder {op : Expr → Expr → Expr} {opW : BitVec 32 → BitVec 32
       some (ladderEnv (iterW opW k s) rest) := by
   induction k with
   | zero => rw [Stmt.exec_loop]; rfl
-  | succ k ih => rw [Stmt.exec_loop_succ, ih, Option.some_bind, loopIter_ladder h]; rfl
+  | succ k ih => rw [Stmt.exec_loop_succ, ih, Option.bind_some, loopIter_ladder h]; rfl
 
 /-- The ladder program returns `r` after 32 iterations from `(init, a, b)`. -/
 theorem ladderProg_eval {op : Expr → Expr → Expr} {opW : BitVec 32 → BitVec 32 → BitVec 32}

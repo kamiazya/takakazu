@@ -124,7 +124,7 @@ theorem predict_words (s d : List Int) (hs : ∀ a ∈ s, a.natAbs ≤ 2 ^ 30 - 
   cases d[i]? with
   | none => rfl
   | some v =>
-    simp only [Option.map_some']
+    simp only [Option.map_some]
     have z : (0 : BitVec 32) = ofI 0 := rfl
     have b1 := sym_bound _ s hs i
     have b2 := sym_bound _ s hs ((i : Int) + 1)
@@ -139,7 +139,7 @@ theorem update_words (s d : List Int) (hd : ∀ a ∈ d, a.natAbs ≤ 2 ^ 30 - 2
   cases s[i]? with
   | none => rfl
   | some v =>
-    simp only [Option.map_some']
+    simp only [Option.map_some]
     have z : (0 : BitVec 32) = ofI 0 := rfl
     have b1 := sym_bound _ d hd ((i : Int) - 1)
     have b2 := sym_bound _ d hd i
@@ -154,7 +154,7 @@ theorem predict_bound (s d : List Int) (hs : ∀ a ∈ s, a.natAbs ≤ 2 ^ 29 - 
   cases hv : d[i]? with
   | none => simp [hv] at hi
   | some v =>
-    simp only [hv, Option.map_some', Option.some.injEq] at hi
+    simp only [hv, Option.map_some, Option.some.injEq] at hi
     subst hi
     have := hd v (List.mem_of_getElem? hv)
     have := sym_bound _ s hs i
@@ -171,7 +171,7 @@ theorem update_bound (s d : List Int) (hs : ∀ a ∈ s, a.natAbs ≤ 2 ^ 29 - 1
   cases hv : s[i]? with
   | none => simp [hv] at hi
   | some v =>
-    simp only [hv, Option.map_some', Option.some.injEq] at hi
+    simp only [hv, Option.map_some, Option.some.injEq] at hi
     subst hi
     have := hs v (List.mem_of_getElem? hv)
     have := sym_bound _ d hd ((i : Int) - 1)

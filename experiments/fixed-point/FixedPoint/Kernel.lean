@@ -211,7 +211,7 @@ theorem firFloor_eval (w0 w1 w2 w3 w4 : BitVec 32) (h0 : w0.toInt.natAbs ≤ 327
       some (divRound .floor (dotInt sgPlan.qcoeffs [w0.toInt, w1.toInt, w2.toInt, w3.toInt, w4.toInt])
         (2 ^ sgPlan.frac)) := by
   rw [firFloor, eval_shape]
-  simp only [Expr.eval, Env.lookup, if_true, Option.map_some', Option.map]
+  simp only [Expr.eval, Env.lookup, if_true, Option.map_some, Option.map]
   rw [asrWord_eq, sumWord_eq, asr_toInt (sum_bound h0 h1 h2 h3 h4)]
   rfl
 
@@ -224,7 +224,7 @@ theorem firNearest_eval (w0 w1 w2 w3 w4 : BitVec 32) (h0 : w0.toInt.natAbs ≤ 3
         (dotInt sgPlan.qcoeffs [w0.toInt, w1.toInt, w2.toInt, w3.toInt, w4.toInt]) (2 ^ sgPlan.frac)) := by
   rw [firNearest, eval_shape]
   simp (config := { decide := true }) only [Expr.eval, Env.lookup, if_true, if_false,
-    Option.bind_eq_bind, Option.some_bind, Option.pure_def, Option.map_some']
+    Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.map_some]
   rw [asrWord_eq, sumWord_eq, nearest_toInt (sum_bound h0 h1 h2 h3 h4)]
   rfl
 

@@ -95,7 +95,7 @@ theorem ushiftRight_31 (m : BitVec 32) : m >>> 31 = bit (m.getLsbD 31) := by
   by_cases h : j = 0
   · subst h
     cases hm : m.getLsbD 31 <;> simp [bit, hm]
-  · rw [BitVec.getLsbD_ge m (31 + j) (by omega)]
+  · rw [BitVec.getLsbD_of_ge m (31 + j) (by omega)]
     cases m.getLsbD 31 <;> simp [bit, h]
 
 /-- The outgoing state word of the program is the outgoing state of the prefix XOR. -/

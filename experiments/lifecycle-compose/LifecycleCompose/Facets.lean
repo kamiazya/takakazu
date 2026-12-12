@@ -160,7 +160,7 @@ theorem Reuse.hit_at {L : Lifecycle Op Fail} (U : Reuse L) {ops : List Op} {k : 
     (hk : U.hit op o = some κ) :
     U.Permits (ops.take k) κ := by
   rw [Lifecycle.results_getElem?, hop] at h
-  simp only [Option.map_some', Option.some.injEq] at h
+  simp only [Option.map_some, Option.some.injEq] at h
   unfold Lifecycle.apply at h
   split at h
   · rename_i hs; cases h; exact U.hits_permitted hs hk

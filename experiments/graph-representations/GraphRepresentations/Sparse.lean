@@ -275,7 +275,7 @@ theorem read_middle (P F R : List Edge) (u : Nat) :
   simp only [List.length_map, List.length_range'] at h1
   have hlt : P.length + j < (P ++ F ++ R).length := by simp; omega
   simp only [List.getElem_map, List.getElem_range', Nat.one_mul, List.getD_eq_getElem?_getD,
-    List.getElem?_map, List.getElem?_eq_getElem hlt, Option.map_some', Option.getD_some]
+    List.getElem?_map, List.getElem?_eq_getElem hlt, Option.map_some, Option.getD_some]
   have key : (P ++ F ++ R)[P.length + j]'hlt = F[j]'h1 := by
     simp only [List.append_assoc, List.getElem_append, Nat.add_sub_cancel_left]
     simp [h1]

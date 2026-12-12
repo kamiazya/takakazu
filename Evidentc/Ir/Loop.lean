@@ -128,10 +128,10 @@ theorem length_execStmts_assigns (i : String) :
     rw [h]
   | .assign n e :: ss, ha, env, env', h => by
     simp only [assignsOnly, Bool.and_eq_true] at ha
-    simp only [execStmts, Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some] at h
+    simp only [execStmts, Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨e₁, ⟨⟨mu, w₀⟩, -, he₁⟩, h⟩ := h
     split at he₁
-    · simp only [Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some,
+    · simp only [Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
         Option.some.injEq] at he₁
       obtain ⟨w, -, rfl⟩ := he₁
       rw [length_execStmts_assigns i ss ha.2 _ env' h, length_set]

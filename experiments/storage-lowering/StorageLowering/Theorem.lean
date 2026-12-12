@@ -289,7 +289,7 @@ theorem toKernel?_dispatch (name : String) (p : Ir.F32IndexedProgram) (k : Kerne
         | none => rw [he] at hn; cases hn
         | some c =>
           rw [he] at hn
-          simp only [Option.map_some', Option.some.injEq] at hn
+          simp only [Option.map_some, Option.some.injEq] at hn
           have hcell : cell t = c.toNat := by
             show (cellOf cs e₀ t).getD 0 = _
             rw [cellOf, he]; rfl

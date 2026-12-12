@@ -120,8 +120,8 @@ theorem iterWord_bit (src : BitVec 32) (adj : Nat → BitVec 32) :
     simp only [wordGraph, wordSet, iterWord_bit src adj k]
     by_cases hv : v < 32
     · simp [hv]
-    · have h1 : src.getLsbD v = false := BitVec.getLsbD_ge src v (by omega)
-      have h2 : ∀ u, (adj u).getLsbD v = false := fun u => BitVec.getLsbD_ge _ v (by omega)
+    · have h1 : src.getLsbD v = false := BitVec.getLsbD_of_ge src v (by omega)
+      have h2 : ∀ u, (adj u).getLsbD v = false := fun u => BitVec.getLsbD_of_ge _ v (by omega)
       simp [hv, h1, h2]
 
 /-! ## The program computes the word iteration -/
@@ -181,7 +181,7 @@ theorem exec_rows (r src : BitVec 32) (adjs : List (BitVec 32)) (hl : adjs.lengt
           ("r", true, r) :: paramEnv ("src" :: adjNames) (src :: adjs)) := by
       simp only [rowStmt, Stmt.exec, Expr.eval, hadj]
       simp [Env.lookup, Env.set, sel, CmpOp.apply]
-    simp only [List.map_cons, execStmts, hstep, Option.bind_eq_bind, Option.some_bind]
+    simp only [List.map_cons, execStmts, hstep, Option.bind_eq_bind, Option.bind_some]
     exact exec_rows r src adjs hl k us (fun u hu => hus u (List.mem_cons_of_mem _ hu)) _
 
 /-- One round of the loop. -/
@@ -196,8 +196,8 @@ theorem loopIter_round (r src : BitVec 32) (adjs : List (BitVec 32)) (hl : adjs.
   have hrows := exec_rows r src adjs hl (BitVec.ofNat 32 k) (List.range 32)
     (fun u hu => List.mem_range.1 hu) src
   unfold loopIter roundBody
-  simp only [execStmts, Stmt.exec, Expr.eval, hsrc, Option.map_some', Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def, execStmts_append, hrows]
+  simp only [execStmts, Stmt.exec, Expr.eval, hsrc, Option.map_some, Option.bind_eq_bind,
+    Option.bind_some, Option.pure_def, execStmts_append, hrows]
   simp [execStmts, Stmt.exec, Expr.eval, Env.lookup, Env.set, dropScope, stepWord,
     Nat.add_sub_cancel_left]
 
@@ -209,7 +209,7 @@ theorem forRange_rounds (src : BitVec 32) (adjs : List (BitVec 32)) (hl : adjs.l
         paramEnv ("src" :: adjNames) (src :: adjs))
   | 0 => rfl
   | k + 1 => by
-    rw [forRange_succ, forRange_rounds src adjs hl k, Option.some_bind,
+    rw [forRange_succ, forRange_rounds src adjs hl k, Option.bind_some,
       loopIter_round _ src adjs hl]
     rfl
 
@@ -221,7 +221,7 @@ theorem program_eval (rounds : Nat) (src : BitVec 32) (adjs : List (BitVec 32))
   have hc : ("src" :: adjNames).Nodup ∧ (src :: adjs).length = ("src" :: adjNames).length :=
     ⟨params_nodup, by simp [adjNames, hl]⟩
   simp only [Program.eval, program, if_pos hc]
-  simp only [execStmts, Stmt.exec, Expr.eval, Option.bind_eq_bind, Option.some_bind,
+  simp only [execStmts, Stmt.exec, Expr.eval, Option.bind_eq_bind, Option.bind_some,
     Option.pure_def]
   have hl' := forRange_rounds src adjs hl rounds
   unfold loopIter at hl'
@@ -277,7 +277,7 @@ theorem encodeRows_bit (g : Graph) (hn : g.n ≤ 32) (u v : Nat) :
     ((encodeRows g).getD u 0).getLsbD v = (decide (u < g.n) && decide (v < g.n) && g.E u v) := by
   by_cases hu : u < 32
   · simp only [encodeRows, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hu,
-      Option.map_some', Option.getD_some]
+      Option.map_some, Option.getD_some]
     rw [bitsWord_bit _ 32 (Nat.le_refl _)]
     by_cases hv : v < g.n
     · simp [hv, show v < 32 by omega]

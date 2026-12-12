@@ -273,7 +273,7 @@ theorem conv8Step_eq {m : Nat} {p : Params} (h : NttConvolution.Accepts m p.w p.
   unfold conv8Step words8
   rw [e, hy, hf]
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk,
-    Option.map_some', Option.getD_some]
+    Option.map_some, Option.getD_some]
   rw [toNat_ofNat_lt (Nat.mod_lt _ hm0) hm]
   exact cconv_mod_congr (fun j _ => Nat.mod_mod _ _) (fun j _ => Nat.mod_mod _ _) k
 

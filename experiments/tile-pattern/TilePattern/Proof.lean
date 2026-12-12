@@ -105,7 +105,7 @@ theorem loopMasked (a g0 g1 w channels mask width scale amp word : BitVec 32) (n
       mask width scale amp word) := by
   induction n with
   | zero => rfl
-  | succ n ih => rw [forRange_succ, ih, Option.some_bind, iterMasked]; rfl
+  | succ n ih => rw [forRange_succ, ih, Option.bind_some, iterMasked]; rfl
 
 theorem loopPlain (a g0 g1 w channels width scale amp word : BitVec 32) (n : Nat) :
     forRange (Ir.loopIter "j" plainBody) n (envPlain 0 a g0 g1 w channels width scale amp word) =
@@ -113,7 +113,7 @@ theorem loopPlain (a g0 g1 w channels width scale amp word : BitVec 32) (n : Nat
       scale amp word) := by
   induction n with
   | zero => rfl
-  | succ n ih => rw [forRange_succ, ih, Option.some_bind, iterPlain]; rfl
+  | succ n ih => rw [forRange_succ, ih, Option.bind_some, iterPlain]; rfl
 
 /-! ## From words to natural numbers -/
 
@@ -340,7 +340,7 @@ theorem programMasked_eval (g0 g1 w channels mask width scale amp word : BitVec 
         some (envMasked 0 (amp &&& 0xFF) g0 g1 w channels mask width scale amp word) := rfl
     have hb : programMasked.body = [.decl "a" (.and (.var "amp") (.lit 0xFF)), .decl "acc" (.lit 0)] ++
         [.loop "j" 4 (byteStmts ++ maskedStmts maskBit)] := rfl
-    rw [hb, Ir.execStmts_append, hd, Option.some_bind]
+    rw [hb, Ir.execStmts_append, hd, Option.bind_some]
     simp only [Ir.execStmts]
     rw [Ir.Stmt.exec_loop, loopMasked]
     rfl
@@ -372,7 +372,7 @@ theorem program_eval (g0 g1 w channels width scale amp word : BitVec 32) :
         some (envPlain 0 (amp &&& 0xFF) g0 g1 w channels width scale amp word) := rfl
     have hb : program.body = [.decl "a" (.and (.var "amp") (.lit 0xFF)), .decl "acc" (.lit 0)] ++
         [.loop "j" 4 plainBody] := rfl
-    rw [hb, Ir.execStmts_append, hd, Option.some_bind]
+    rw [hb, Ir.execStmts_append, hd, Option.bind_some]
     simp only [Ir.execStmts]
     rw [Ir.Stmt.exec_loop, loopPlain]
     rfl

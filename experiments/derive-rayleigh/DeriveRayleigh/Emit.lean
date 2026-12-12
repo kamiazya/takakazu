@@ -320,7 +320,7 @@ theorem rustFnOf_evalF32 {F : Type} (name param : String) (share : Option (Strin
     cases hr : p.rewrite.1.toRust? name with
     | error _ => simp [rustFnOf, hp, hr] at hf
     | ok g =>
-      simp only [rustFnOf, hp, hr, Option.bind_eq_bind, Option.some_bind,
+      simp only [rustFnOf, hp, hr, Option.bind_eq_bind, Option.bind_some,
         Option.some.injEq] at hf
       subst hf
       rw [Ir.F32Program.rewrite_toRust?_eval ops name p g hr,
@@ -351,7 +351,7 @@ theorem wgslFnOf_evalF32 {F : Type} (name param : String) (share : Option (Strin
     cases hr : p.rewrite.1.toWgsl? name with
     | error _ => simp [wgslFnOf, hp, hr] at hf
     | ok g =>
-      simp only [wgslFnOf, hp, hr, Option.bind_eq_bind, Option.some_bind,
+      simp only [wgslFnOf, hp, hr, Option.bind_eq_bind, Option.bind_some,
         Option.some.injEq] at hf
       subst hf
       exact ⟨by rw [Ir.F32Program.rewrite_toWgsl?_eval ops name p g hr,

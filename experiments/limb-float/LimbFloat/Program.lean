@@ -132,8 +132,8 @@ theorem mulProg_eval (a_hi a_lo b_hi b_lo : BitVec 32) :
         (sigDecls ++ ((mul2Decls ++ wordDecls) ++ roundDecls))).bind
         (fun env => mulResults.mapM (·.eval env))
     else none) = _
-  rw [if_pos hnd, execStmts_append, exec_sigDecls, Option.some_bind, execStmts_append, hexec,
-    Option.some_bind, exec_roundDecls rest a_hi b_hi _ _ _ _ ha' hb']
+  rw [if_pos hnd, execStmts_append, exec_sigDecls, Option.bind_some, execStmts_append, hexec,
+    Option.bind_some, exec_roundDecls rest a_hi b_hi _ _ _ _ ha' hb']
   rfl
 
 /-! ## Lowerings -/

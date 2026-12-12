@@ -174,7 +174,7 @@ theorem ParamProgram.runWith_eq_run {F : Type} (ops : Binary32Ops F) (o : OobOf 
     cases bindParams p.params args with
     | none => rfl
     | some ef =>
-      simp only [Option.bind_eq_bind, Option.some_bind]
+      simp only [Option.bind_eq_bind, Option.bind_some]
       rw [(execFIStmts_inRange ops o OobOf.trap p.core.len _ [] p.core.body hb (ef.1, ef.2, arrs)
         ⟨fun n c hc => by simp at hc, hl⟩).1]
   · rfl

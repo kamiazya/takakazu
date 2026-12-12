@@ -126,7 +126,7 @@ theorem upper_eval (env : Env) : ∀ (e : Expr) (v : BitVec 32), e.eval env = so
     subst h
     exact Nat.le_refl _
   | .and a b, v, h => by
-    simp only [Expr.eval, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some,
+    simp only [Expr.eval, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
       Option.some.injEq] at h
     obtain ⟨va, ha, vb, hb, rfl⟩ := h
     have h1 := upper_eval env a va ha
@@ -137,7 +137,7 @@ theorem upper_eval (env : Env) : ∀ (e : Expr) (v : BitVec 32), e.eval env = so
     simp only [upper, Nat.min_def]
     split <;> omega
   | .shr a k, v, h => by
-    simp only [Expr.eval, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some,
+    simp only [Expr.eval, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
       Option.some.injEq] at h
     obtain ⟨va, ha, rfl⟩ := h
     have h1 := upper_eval env a va ha
@@ -146,7 +146,7 @@ theorem upper_eval (env : Env) : ∀ (e : Expr) (v : BitVec 32), e.eval env = so
     rw [Nat.le_div_iff_mul_le (Nat.two_pow_pos k)]
     exact Nat.le_trans (Nat.div_mul_le_self _ _) h1
   | .select op a b t f, v, h => by
-    simp only [Expr.eval, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some,
+    simp only [Expr.eval, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
       Option.some.injEq] at h
     obtain ⟨_, _, _, _, vt, ht, vf, hf, rfl⟩ := h
     have h1 := upper_eval env t vt ht
@@ -210,7 +210,7 @@ include hx hy
 
 theorem wrapping_eval :
     (wrapping x y).eval env = some (BitVec.ofNat 32 (U32.wrappingAdd a.toNat b.toNat)) := by
-  simp only [wrapping, Expr.eval, hx, hy, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+  simp only [wrapping, Expr.eval, hx, hy, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
     Option.some.injEq]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, U32.wrappingAdd, Nat.mod_mod]
@@ -219,7 +219,7 @@ theorem saturatingFull_eval :
     (saturatingFull x y).eval env = some (BitVec.ofNat 32 (U32.saturatingAdd a.toNat b.toNat)) := by
   have ha := a.isLt
   have hb := b.isLt
-  simp only [saturatingFull, Expr.eval, hx, hy, Option.bind_eq_bind, Option.some_bind,
+  simp only [saturatingFull, Expr.eval, hx, hy, Option.bind_eq_bind, Option.bind_some,
     Option.pure_def, Option.some.injEq, CmpOp.apply, BitVec.ult_eq_decide_lt]
   apply BitVec.eq_of_toNat_eq
   have hs : U32.saturatingAdd a.toNat b.toNat < 2 ^ 32 := by
@@ -241,14 +241,14 @@ theorem checkedFull_eval :
     (checkedFull x y).mapM (Expr.eval env) =
       some (checkedWords ((U32.checkedAdd a.toNat b.toNat).map (BitVec.ofNat 32))) := by
   simp only [checkedFull, List.mapM_cons, List.mapM_nil, Expr.eval, hx, hy, Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def, CmpOp.apply, BitVec.ult_eq_decide_lt]
+    Option.bind_some, Option.pure_def, CmpOp.apply, BitVec.ult_eq_decide_lt]
   by_cases h : a + b < a
   · have := (add_lt_self_iff a b).1 h
     simp only [decide_eq_true h, if_true, U32.checkedAdd, if_neg (show ¬ a.toNat + b.toNat < 2 ^ 32 by omega),
-      Option.map_none', checkedWords]
+      Option.map_none, checkedWords]
   · have : a.toNat + b.toNat < 2 ^ 32 := by have := mt (add_lt_self_iff a b).2 h; omega
     simp only [h, decide_false, Bool.false_eq_true, if_false, U32.checkedAdd, if_pos this,
-      Option.map_some', checkedWords, Option.some.injEq, List.cons.injEq, and_true]
+      Option.map_some, checkedWords, Option.some.injEq, List.cons.injEq, and_true]
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.toNat_add, toNat_lit _ this]
     exact Nat.mod_eq_of_lt this
@@ -258,7 +258,7 @@ theorem wideningFull_eval : ∃ lo hi, (wideningFull x y).mapM (Expr.eval env) =
   have ha := a.isLt
   have hb := b.isLt
   simp only [wideningFull, List.mapM_cons, List.mapM_nil, Expr.eval, hx, hy, Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def, CmpOp.apply, BitVec.ult_eq_decide_lt]
+    Option.bind_some, Option.pure_def, CmpOp.apply, BitVec.ult_eq_decide_lt]
   refine ⟨_, _, rfl, ?_⟩
   rw [BitVec.toNat_add, U32.wideningAdd]
   by_cases h : a + b < a
@@ -291,7 +291,7 @@ theorem checked_eval :
     have hs := fits_sum env hf hx hy
     rw [(U32.policies_of_lt hs).2.2.1]
     simp only [List.mapM_cons, List.mapM_nil, Expr.eval, hx, hy, Option.bind_eq_bind,
-      Option.some_bind, Option.pure_def, Option.map_some', checkedWords, Option.some.injEq,
+      Option.bind_some, Option.pure_def, Option.map_some, checkedWords, Option.some.injEq,
       List.cons.injEq, and_true]
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.toNat_add, toNat_lit _ hs]
@@ -306,7 +306,7 @@ theorem widening_eval : ∃ lo hi, (widening x y).mapM (Expr.eval env) = some [l
   · next hf =>
     have hs := fits_sum env hf hx hy
     simp only [List.mapM_cons, List.mapM_nil, Expr.eval, hx, hy, Option.bind_eq_bind,
-      Option.some_bind, Option.pure_def]
+      Option.bind_some, Option.pure_def]
     refine ⟨_, _, rfl, ?_⟩
     rw [BitVec.toNat_add, U32.wideningAdd]
     show 0 % 2 ^ 32 * 2 ^ 32 + _ = _

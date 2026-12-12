@@ -63,7 +63,7 @@ theorem ParamProgram.toRust_runWith {F : Type} (ops : Binary32Ops F) (name : Str
     cases bindParams p.params args with
     | none => rfl
     | some ef =>
-      simp only [Option.bind_eq_bind, Option.some_bind]
+      simp only [Option.bind_eq_bind, Option.bind_some]
       rw [execFIStmts_toRust ops p.core.len _ [] p.core.body hb]
   · rw [if_neg (fun h' => hs ⟨h'.1, h'.2.1⟩), if_neg (fun h' => hs ⟨h'.2.1, h'.2.2⟩)]
 
@@ -113,7 +113,7 @@ theorem ParamProgram.toWgsl_runWith {F : Type} (ops : Binary32Ops F) (name : Str
     cases bindParams p.params args with
     | none => rfl
     | some ef =>
-      simp only [Option.bind_eq_bind, Option.some_bind]
+      simp only [Option.bind_eq_bind, Option.bind_some]
       rw [execFIStmts_toWgsl ops o p.core.len _ [] p.core.body hb]
   · rw [if_neg (fun h' => hs ⟨h'.1, h'.2.1⟩), if_neg (fun h' => hs ⟨h'.2.1, h'.2.2⟩)]
 

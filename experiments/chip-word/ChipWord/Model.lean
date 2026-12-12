@@ -159,7 +159,7 @@ theorem stepLoop (seed : BitVec 32) (n : Nat) :
   | zero => rfl
   | succ n ih =>
     rw [List.replicate_succ', List.flatten_append, Ir.execStmts_append, ih,
-      Option.some_bind, List.flatten_singleton, stepStmts_envX]
+      Option.bind_some, List.flatten_singleton, stepStmts_envX]
     rfl
 
 theorem chipLoop (seed : BitVec 32) (n : Nat) :
@@ -169,7 +169,7 @@ theorem chipLoop (seed : BitVec 32) (n : Nat) :
   | zero => rfl
   | succ n ih =>
     rw [List.replicate_succ', List.flatten_append, Ir.execStmts_append, ih,
-      Option.some_bind, List.flatten_singleton, chipStmts_envW]
+      Option.bind_some, List.flatten_singleton, chipStmts_envW]
     rfl
 
 /-- The shift-and-xor accumulation equals the reference sum, for every seed. The states
@@ -188,7 +188,7 @@ theorem state32Program_eval (seed : BitVec 32) :
   have hq : state32Program.params = ["seed"] := rfl
   have hr : state32Program.result = .var "x" := rfl
   rw [Ir.Program.eval, if_pos hp, hq, state32Program_unrolled, hr]
-  rw [Ir.execStmts_append, h0, Option.some_bind, stepLoop, state32]
+  rw [Ir.execStmts_append, h0, Option.bind_some, stepLoop, state32]
   exact rfl
 
 /-- The chip-word program returns `chips seed` on every seed. -/
@@ -201,7 +201,7 @@ theorem chipWordProgram_eval (seed : BitVec 32) :
   have hq : chipWordProgram.params = ["seed"] := rfl
   have hr : chipWordProgram.result = .var "w" := rfl
   rw [Ir.Program.eval, if_pos hp, hq, chipWordProgram_unrolled, hr]
-  rw [Ir.execStmts_append, h0, Option.some_bind, chipLoop, ← wAcc_eq_chips]
+  rw [Ir.execStmts_append, h0, Option.bind_some, chipLoop, ← wAcc_eq_chips]
   exact rfl
 
 end ChipWord

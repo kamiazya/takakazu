@@ -88,7 +88,7 @@ theorem isqrt_iloop (o : Oob) (E : Env) (mu : Bool) (n : BitVec 32) (a : List (B
       some (("bit", true, (wordIter n m).1) :: ("r", true, (wordIter n m).2) :: E, a)
   | 0 => rfl
   | m + 1 => by
-    rw [forRange_succ, isqrt_iloop o E mu n a hE m, Option.some_bind, iLoopIter_stmts,
+    rw [forRange_succ, isqrt_iloop o E mu n a hE m, Option.bind_some, iLoopIter_stmts,
       isqrt_iter E mu n _ _ hE m]
     rfl
 
@@ -118,7 +118,7 @@ theorem acc_iter (E : Env) (a : List (BitVec 32)) (k : Nat) (hk : k < a.length)
     rw [Oob.load_eq _ (by rw [e]; exact hk)]
     simp [e, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
   simp only [iLoopIter, accBody, execIStmts, IStmt.exec, Expr.eval, Env.lookup, if_true,
-    Option.map_some', Option.bind_eq_bind, Option.some_bind, Option.pure_def, l]
+    Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, l]
   simp [Stmt.exec, Env.lookup, Env.set, Expr.eval, dropScope, wsum, wsq]
   rw [show E.length + 2 - E.length = 2 by omega]
   rfl
@@ -130,7 +130,7 @@ theorem acc_loop (E : Env) (a : List (BitVec 32)) (hn : a.length < 2 ^ 32) :
       some (("q", true, wsq a k) :: ("s", true, wsum a k) :: E, a)
   | 0, _ => rfl
   | k + 1, hk => by
-    rw [forRange_succ, acc_loop E a hn k (by omega), Option.some_bind, acc_iter E a k (by omega) hn]
+    rw [forRange_succ, acc_loop E a hn k (by omega), Option.bind_some, acc_iter E a k (by omega) hn]
 
 /-- The sums of samples of at most `255` do not wrap: the words hold the sums. -/
 theorem wsum_toNat (a : List (BitVec 32)) :
@@ -247,16 +247,16 @@ theorem gainProgram_run (a : List (BitVec 32)) (hlen : a.length = 51)
   simp only [IndexedProgram.run, IndexedProgram.runWith, if_pos (show a.length = gainProgram.len from hlen)]
   simp only [gainProgram, List.cons_append, List.nil_append, List.append_assoc, isqrtInit,
     List.map_cons, List.map_nil, execIStmts, IStmt.exec_loop, Option.bind_eq_bind]
-  simp only [IStmt.exec, Stmt.exec, Expr.eval, Option.map_some', Option.some_bind, Option.pure_def,
+  simp only [IStmt.exec, Stmt.exec, Expr.eval, Option.map_some, Option.bind_some, Option.pure_def,
     Option.bind_eq_bind]
-  rw [acc_loop [] a (by omega) 49 (by omega), Option.some_bind,
+  rw [acc_loop [] a (by omega) 49 (by omega), Option.bind_some,
     execIStmts_append, radicand_exec [] a _ _ (by omega)]
-  simp only [Option.some_bind, execIStmts, IStmt.exec_loop, Option.bind_eq_bind]
-  simp only [IStmt.exec, Stmt.exec, Expr.eval, Option.map_some', Option.some_bind, Option.pure_def,
+  simp only [Option.bind_some, execIStmts, IStmt.exec_loop, Option.bind_eq_bind]
+  simp only [IStmt.exec, Stmt.exec, Expr.eval, Option.map_some, Option.bind_some, Option.pure_def,
     Option.bind_eq_bind]
   rw [isqrt_iloop Oob.trap _ true (radicandWord (wsum a 49) (wsq a 49) (a.getD 49 0)) a
     (by simp only [Env.lookup, if_true]) 16]
-  simp only [Option.some_bind, Env.lookup, Option.map_some', CmpOp.apply,
+  simp only [Option.bind_some, Env.lookup, Option.map_some, CmpOp.apply,
     show ("bit" = "r") = False by decide, if_false, if_true, clamp_word, hroot, hst]
   rfl
 

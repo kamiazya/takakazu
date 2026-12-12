@@ -317,7 +317,7 @@ theorem execFDecls_append_one (env : Env) (t : String) (e : FExpr) :
       execFDecls ops env (ds ++ [(t, e)]) fenv =
         (execFDecls ops env ds fenv).bind fun f => (e.evalWith ops env f).map fun v => (t, v) :: f
   | [], fenv => by
-    simp only [List.nil_append, execFDecls, Option.some_bind]
+    simp only [List.nil_append, execFDecls, Option.bind_some]
     cases e.evalWith ops env fenv <;> rfl
   | (n, d) :: ds, fenv => by
     simp only [List.cons_append, execFDecls]
@@ -336,7 +336,7 @@ theorem execFDecls_share (env : Env) (e r : FExpr) (t : String) (ds : List (Stri
   cases execFDecls ops env ds fenv with
   | none => rfl
   | some f =>
-    simp only [Option.some_bind]
+    simp only [Option.bind_some]
     cases hv : e.evalWith ops env f with
     | none => simp [FExpr.evalWith_eq_none_of_contains ops hv r hc]
     | some v => simpa using FExpr.evalWith_replace ops env f hv r hm
@@ -362,7 +362,7 @@ theorem F32Program.evalWith_congr (p q : F32Program) (hp : q.params = p.params)
     | none => rfl
     | some ef =>
       obtain ⟨env, fenv⟩ := ef
-      simp only [Option.bind_eq_bind, Option.some_bind]
+      simp only [Option.bind_eq_bind, Option.bind_some]
       cases execStmts env p.body with
       | none => rfl
       | some env' => exact h env' fenv

@@ -109,7 +109,7 @@ theorem poly_iff_permits (args : List (BitVec 32 ⊕ F)) (z : F) :
   constructor
   · intro h
     obtain ⟨paper, wash, v, k, rfl⟩ := polyProgram_args ops h
-    rw [polyProgram_evalWith, Option.map_eq_some'] at h
+    rw [polyProgram_evalWith, Option.map_eq_some_iff] at h
     obtain ⟨e, he, rfl⟩ := h
     exact (Channel.program_permits ops _ paper wash v k _).2 ⟨e, ⟨rfl, _, rfl, he⟩, rfl⟩
   · intro h

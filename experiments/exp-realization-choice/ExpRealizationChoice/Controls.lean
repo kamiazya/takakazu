@@ -117,7 +117,7 @@ theorem lavapipeTable_refuses (n : Nat) (tr : Trust) :
     | none => rw [hder] at hd; cases hd
     | some d =>
       rw [hder] at hd
-      simp only [Option.map_some', Option.some.injEq] at hd
+      simp only [Option.map_some, Option.some.injEq] at hd
       have hso : statusOk .refuted = false := by decide
       have hw : (lavapipeRow.premises.filter fun i =>
           match claims.find? (·.id == i) with

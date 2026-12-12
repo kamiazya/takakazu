@@ -248,7 +248,7 @@ theorem inv_fwd {m w winv ninv : Nat} (h : Accepts m w winv ninv) {x : Nat → B
   obtain ⟨ha, hwinv, hm0, hm⟩ := h
   have hy : ∀ j, j < 8 → (BitVec.ofNat 32 (ntt m 8 w (fun j => (x j).toNat) j)).toNat < m :=
     fun j _ => by rw [toNat_ofNat_lt (ntt_lt hm0 ..) hm]; exact ntt_lt hm0 ..
-  rw [fwdProg_ntt hm0 hm w hx, Option.some_bind, invProg_intt hm0 hm winv ninv hy]
+  rw [fwdProg_ntt hm0 hm w hx, Option.bind_some, invProg_intt hm0 hm winv ninv hy]
   refine congrArg some (List.map_congr_left fun k hk => ?_)
   have hk8 := List.mem_range.1 hk
   rw [show (fun j => (BitVec.ofNat 32 (ntt m 8 w (fun j => (x j).toNat) j)).toNat) =

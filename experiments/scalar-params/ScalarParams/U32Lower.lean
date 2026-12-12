@@ -67,7 +67,7 @@ theorem U32ParamProgram.toRust_runWith (name state : String) (p : U32ParamProgra
     cases bindParams (U32ParamProgram.typed p.params) (args.map (Sum.inl (β := Empty))) with
     | none => rfl
     | some ef =>
-      simp only [Option.bind_eq_bind, Option.some_bind]
+      simp only [Option.bind_eq_bind, Option.bind_some]
       rw [Ir.execIStmts_iStmtsToRust p.core.len [] [] p.core.body hb, Ir.execILet_words]
   · rw [if_neg (fun h' => hs h'.1), if_neg (fun h' => hs h'.2)]
 
@@ -128,7 +128,7 @@ theorem U32ParamProgram.toWgsl_runWith (name state : String) (p : U32ParamProgra
     cases bindParams (U32ParamProgram.typed p.params) (args.map (Sum.inl (β := Empty))) with
     | none => rfl
     | some ef =>
-      simp only [Option.bind_eq_bind, Option.some_bind]
+      simp only [Option.bind_eq_bind, Option.bind_some]
       rw [Ir.execIStmts_iStmtsToWgsl o p.core.len [] [] p.core.body hb, Ir.execILet_words]
   · rw [if_neg (fun h' => hs h'.1), if_neg (fun h' => hs h'.2)]
 

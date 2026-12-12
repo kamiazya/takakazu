@@ -80,7 +80,7 @@ theorem scanProgram_eval (I : Instance) (s x0 x1 x2 x3 : BitVec 32) :
   rw [ArrayProgram.eval,
     if_pos ⟨(by decide : ["s", "x0", "x1", "x2", "x3"].Nodup), rfl⟩]
   simp only [scanProgram, execStmts, Stmt.exec, h0, h1, h2, h3, Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def]
+    Option.bind_some, Option.pure_def]
   rfl
 
 /-- The summary of a block is the last word of the program from the identity candidate. -/

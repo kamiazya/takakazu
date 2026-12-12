@@ -80,7 +80,7 @@ theorem execStmts_toRust (p : Ir.Program) (h : Ir.Program.ShiftsBelow p) (s v : 
     have hi : i.shift < 32 := h i (List.mem_cons_self ..)
     have hp : Ir.Program.ShiftsBelow p := fun j hj => h j (List.mem_cons_of_mem _ hj)
     simp only [List.map_cons, execStmts, Ir.Instr.toRust_exec i hi, Option.bind_eq_bind,
-      Option.some_bind]
+      Option.bind_some]
     exact ih hp _
 
 theorem execStmts_toRust_none (p : Ir.Program) (h : ¬ Ir.Program.ShiftsBelow p) (s v : BitVec 32) :
@@ -90,7 +90,7 @@ theorem execStmts_toRust_none (p : Ir.Program) (h : ¬ Ir.Program.ShiftsBelow p)
   | cons i p ih =>
     simp only [List.map_cons, execStmts, Option.bind_eq_bind]
     by_cases hi : i.shift < 32
-    · rw [Ir.Instr.toRust_exec i hi, Option.some_bind]
+    · rw [Ir.Instr.toRust_exec i hi, Option.bind_some]
       apply ih
       intro hp
       apply h
@@ -98,7 +98,7 @@ theorem execStmts_toRust_none (p : Ir.Program) (h : ¬ Ir.Program.ShiftsBelow p)
       rcases List.mem_cons.mp hj with rfl | hj
       · exact hi
       · exact hp j hj
-    · rw [Ir.Instr.toRust_exec_none i hi, Option.none_bind]
+    · rw [Ir.Instr.toRust_exec_none i hi, Option.bind_none]
 
 /-- If every shift is below 32, the Rust AST returns the IR
 program's value on every input. -/
@@ -106,7 +106,7 @@ theorem Ir.Program.toRust_eval (name : String) (p : Ir.Program) (h : Ir.Program.
     (x : BitVec 32) : (p.toRust name).eval x = some (p.eval x) := by
   have := execStmts_toRust p h x x
   simp only [Ir.Program.toRust, FnDef.eval, execStmts, Stmt.exec, Expr.eval, Env.lookup,
-    Option.bind_eq_bind, Option.some_bind, Option.map_some', ite_true]
+    Option.bind_eq_bind, Option.bind_some, Option.map_some, ite_true]
   show (execStmts (bodyEnv x x) _ >>= _) = _
   rw [this]
   rfl
@@ -117,7 +117,7 @@ theorem Ir.Program.toRust_eval_none (name : String) (p : Ir.Program) (h : ¬ Ir.
     (x : BitVec 32) : (p.toRust name).eval x = none := by
   have := execStmts_toRust_none p h x x
   simp only [Ir.Program.toRust, FnDef.eval, execStmts, Stmt.exec, Expr.eval, Env.lookup,
-    Option.bind_eq_bind, Option.some_bind, Option.map_some', ite_true]
+    Option.bind_eq_bind, Option.bind_some, Option.map_some, ite_true]
   show (execStmts (bodyEnv x x) _ >>= _) = _
   rw [this]
   rfl

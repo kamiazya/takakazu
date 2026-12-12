@@ -150,7 +150,7 @@ theorem uNarrowChecked_spec {n : Nat} (k : Nat) :
         (uNarrowChecked k w).map BitVec.toNat = uChecked k w.toNat := by
   refine ⟨fun w => ⟨fun h => if_pos h, fun h => if_neg h⟩, fun w h => ⟨?_, ?_⟩⟩
   · rw [BitVec.toNat_setWidth]; exact Nat.mod_eq_of_lt h
-  · rw [uNarrowChecked, if_pos h, uChecked, if_pos h, Option.map_some', BitVec.toNat_setWidth,
+  · rw [uNarrowChecked, if_pos h, uChecked, if_pos h, Option.map_some, BitVec.toNat_setWidth,
       Nat.mod_eq_of_lt h]
 
 /-- The checked narrowing on words is the checked policy on values. -/
@@ -198,6 +198,6 @@ theorem i32ToI16Checked_spec :
     rw [← i32ToI16Wrapping, i32ToI16Wrapping_toInt]
     exact (sNarrow_agree (by decide) h).1
   refine ⟨hw, ?_⟩
-  rw [i32ToI16Checked, if_pos h, sChecked, if_pos h, Option.map_some', hw]
+  rw [i32ToI16Checked, if_pos h, sChecked, if_pos h, Option.map_some, hw]
 
 end Conversions

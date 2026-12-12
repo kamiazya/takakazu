@@ -151,7 +151,7 @@ and at least one digit before it, as (digits before the point, digits after it).
 def decimalParts (m e : Nat) : String × String :=
   let ds := toString m
   let ds := "".pushn '0' (e + 1 - ds.length) ++ ds
-  (ds.take (ds.length - e), ds.drop (ds.length - e))
+  ((ds.take (ds.length - e)).toString, (ds.drop (ds.length - e)).toString)
 
 #guard decimalParts 10000 1 = ("1000", "0")
 #guard decimalParts 124062 8 = ("0", "00124062")
@@ -276,7 +276,7 @@ def log2Aux : Nat → Nat → Nat
 theorem log2Aux_eq : ∀ fuel n, n ≤ fuel → log2Aux fuel n = n.log2
   | 0, n, h => by rw [Nat.le_zero.1 h, Nat.log2_zero]; rfl
   | fuel + 1, n, h => by
-    rw [log2Aux, Nat.log2]
+    rw [log2Aux, Nat.log2_def]
     split
     · rw [log2Aux_eq fuel (n / 2) (by omega)]
     · rfl
@@ -1007,7 +1007,7 @@ theorem example5_relErr :
       (50 * n + 15)) = true := by
   decide +kernel
 
-/-- info: 'Evidentc.Binary32.example5_relErr' depends on axioms: [propext] -/
+/-- info: 'Evidentc.Binary32.example5_relErr' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms example5_relErr
 

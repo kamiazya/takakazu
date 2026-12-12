@@ -214,7 +214,7 @@ theorem permits_ofCore (C : Contract F) (q : F32Program) (args : List (BitVec 32
     split at h
     · next hn =>
       refine ⟨hn, ?_⟩
-      simp only [Option.bind_eq_bind, Option.bind_eq_some, Prod.exists] at h
+      simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Prod.exists] at h
       obtain ⟨env, fenv, hb, env', hs, fenv', hd, hr⟩ := h
       exact ⟨env, fenv, env', fenv', hb, hs, hd, hr⟩
     · cases h

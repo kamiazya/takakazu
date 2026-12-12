@@ -307,12 +307,12 @@ theorem rewriteDivRecip_allowed (param : String) (r : Ir.FExpr) (E : Expr)
   · simp only [Ir.F32Program.eval, Ir.F32Program.evalWith, Ir.F32Program.divRecipRef,
       Ir.divRecipRefDecls, Ir.bindParams, Ir.execStmts, Ir.execFDecls, List.map,
       List.nodup_cons, List.mem_nil_iff, not_false_eq_true, List.nodup_nil, and_self,
-      if_true, Option.bind_eq_bind, Option.some_bind, Option.pure_def] at hz
+      if_true, Option.bind_eq_bind, Option.bind_some, Option.pure_def] at hz
     rw [← Ir.FExpr.evalWith_divRecip Binary32.rne Ir.rne_recipLitOk] at hz
     exact Expr.ofIr_divRecip_allowed [] [(param, x)] _ hp r E h z hz
   · simp only [Ir.F32Program.eval, Ir.F32Program.evalWith, Ir.bindParams, Ir.execStmts,
       Ir.execFDecls, List.map, List.nodup_cons, List.mem_nil_iff, not_false_eq_true,
-      List.nodup_nil, and_self, if_true, Option.bind_eq_bind, Option.some_bind,
+      List.nodup_nil, and_self, if_true, Option.bind_eq_bind, Option.bind_some,
       Option.pure_def] at hz
     rw [Expr.ofIr_evalWith Binary32.rne [] [(param, x)] _ hp r E h z hz]
     exact (E.allowed_rne _).recip_of_rne
@@ -332,7 +332,7 @@ theorem execFDecls_divRecip_allowed (env : Ir.Env) (r : Ir.FExpr) (r' : Expr)
   | [], ds', h, fenv, σ, hσ, z, hz => by
     simp only [declsOfIr, List.mapM_nil, Option.pure_def, Option.some.injEq] at h
     subst h
-    simp only [Ir.divRecipDecls, Ir.execFDecls, Option.bind_eq_bind, Option.some_bind] at hz
+    simp only [Ir.divRecipDecls, Ir.execFDecls, Option.bind_eq_bind, Option.bind_some] at hz
     exact Expr.ofIr_divRecip_allowed env fenv σ hσ r r' hr z hz
   | (n, d) :: ds, ds', h, fenv, σ, hσ, z, hz => by
     obtain ⟨d', ds'', hd, hds, rfl⟩ := declsOfIr_cons h
@@ -341,7 +341,7 @@ theorem execFDecls_divRecip_allowed (env : Ir.Env) (r : Ir.FExpr) (r' : Expr)
     | some y =>
       have hy := Expr.ofIr_divRecip_allowed env fenv σ hσ d d' hd y hvd
       simp only [Ir.divRecipDecls, Ir.execFDecls, hvd, Option.bind_eq_bind,
-        Option.some_bind] at hz
+        Option.bind_some] at hz
       exact Expr.allowed_subst recipAllowed σ n d' hy
         (execFDecls_divRecip_allowed env r r' hr ds ds'' hds _ _ (agree_cons hσ n y) z hz)
 

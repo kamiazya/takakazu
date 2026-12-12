@@ -116,7 +116,7 @@ theorem exec_loads (o : Oob) (s : List Word) (hs : s.length < 2 ^ 32) :
     have hlt : n < s.length := hn
     have hk : (BitVec.ofNat 32 n).toNat < s.length := by rw [lit_toNat (Nat.lt_trans hlt hs)]; exact hlt
     rw [List.range_succ, List.map_append, execIStmts_append, exec_loads o s hs n (Nat.le_of_lt hlt)]
-    simp only [Option.some_bind, List.map_cons, List.map_nil, execIStmts, IStmt.exec, lit, Expr.eval,
+    simp only [Option.bind_some, List.map_cons, List.map_nil, execIStmts, IStmt.exec, lit, Expr.eval,
       Option.bind_eq_bind, Oob.load_eq o hk, Option.pure_def, loaded,
       List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append,
       lit_toNat (Nat.lt_trans hlt hs), List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt,
@@ -136,7 +136,7 @@ theorem sumExpr_eval (env : Env) (f : Nat → Expr) (g : Nat → Word) :
   | x :: y :: ys, h => by
     have ih := sumExpr_eval env f g (y :: ys) fun z hz => h z (List.mem_cons_of_mem _ hz)
     simp only [List.map_cons, sumExpr, Expr.eval, List.foldr_cons] at ih ⊢
-    simp only [h x (List.mem_cons_self), ih, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+    simp only [h x (List.mem_cons_self), ih, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
 
 theorem mul_add_lt {i r l k : Nat} (hi : i < r) (hl : l < k) : i * k + l < r * k :=
   calc i * k + l < i * k + k := Nat.add_lt_add_left hl _
@@ -151,14 +151,14 @@ theorem cell_eval (r k c : Nat) (s : List Word) (hw : r * k + k * c ≤ maxWords
   have hj : q % c < c := Nat.mod_lt _ hc
   rw [cell, sumExpr_eval _ _ (fun l => s.getD (q / c * k + l) 0 * s.getD (r * k + l * c + q % c) 0)]
   · simp only [flatProduct, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hq,
-      Option.map_some', Option.getD_some]
+      Option.map_some, Option.getD_some]
   · intro l hl
     have hl := List.mem_range.mp hl
     have h1 : q / c * k + l < r * k + k * c := Nat.lt_of_lt_of_le (mul_add_lt hi hl) (Nat.le_add_right _ _)
     have h2 : r * k + l * c + q % c < r * k + k * c := by
       rw [Nat.add_assoc]; exact Nat.add_lt_add_left (mul_add_lt hl hj) _
-    simp only [term, Expr.eval, lookup_loaded s hw h1, lookup_loaded s hw h2, Option.map_some',
-      Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+    simp only [term, Expr.eval, lookup_loaded s hw h1, lookup_loaded s hw h2, Option.map_some,
+      Option.bind_eq_bind, Option.bind_some, Option.pure_def]
 
 theorem set_append_cons {α : Type} (xs : List α) (y v : α) (zs : List α) :
     (xs ++ y :: zs).set xs.length v = xs ++ v :: zs := by
@@ -185,7 +185,7 @@ theorem exec_stores (o : Oob) (env : Env) (base : Nat) (val : Nat → Expr) (v :
       rw [lit_toNat (Nat.lt_trans hlt ht), List.length_append, hlen, List.length_drop]
       omega
     rw [List.range_succ, List.map_append, execIStmts_append, ih]
-    simp only [Option.some_bind, List.map_cons, List.map_nil, execIStmts, IStmt.exec, lit, Expr.eval,
+    simp only [Option.bind_some, List.map_cons, List.map_nil, execIStmts, IStmt.exec, lit, Expr.eval,
       Option.bind_eq_bind, hv m (Nat.lt_succ_self m), Oob.store_eq o hk, Option.pure_def,
       lit_toNat (Nat.lt_trans hlt ht)]
     rw [List.drop_eq_getElem_cons hlt]
@@ -206,7 +206,7 @@ theorem kernel_runWith (o : Oob) (r k c : Nat) (hw : r * k + k * c ≤ maxWords)
   have hs' : s.length = (kernel r k c).len := hs
   rw [IndexedProgram.runWith, if_pos hs']
   simp only [kernel]
-  rw [execIStmts_append, exec_loads o s hs32 _ (by omega), Option.some_bind,
+  rw [execIStmts_append, exec_loads o s hs32 _ (by omega), Option.bind_some,
     exec_stores o _ _ _ (fun q => (flatProduct r k c s).getD q 0) s hs32 _ (by omega)
       fun q hq => cell_eval r k c s hw hq]
   have hd : s.drop (r * k + k * c + r * c) = [] := List.drop_eq_nil_of_le (by omega)

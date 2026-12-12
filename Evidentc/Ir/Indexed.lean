@@ -282,10 +282,10 @@ theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : HoldsAny ctx env) :
     subst he
     exact ⟨Nat.le_refl _, Nat.lt_succ_self _⟩
   | .var n, lo, hi, v, hb, he => by
-    simp only [Expr.bound, Option.map_eq_some', Prod.mk.injEq] at hb
+    simp only [Expr.bound, Option.map_eq_some_iff, Prod.mk.injEq] at hb
     obtain ⟨c, hc, rfl, rfl⟩ := hb
     obtain ⟨_, w, hw, hlt⟩ := hctx n c hc
-    simp only [Expr.eval, hw, Option.map_some', Option.some.injEq] at he
+    simp only [Expr.eval, hw, Option.map_some, Option.some.injEq] at he
     subst he
     exact ⟨Nat.zero_le _, hlt⟩
   | .add a c, lo, hi, v, hb, he => by
@@ -300,7 +300,7 @@ theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : HoldsAny ctx env) :
         obtain ⟨lb, hb'⟩ := y
         rw [ha, hc] at hb
         simp only at hb
-        simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+        simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
           Option.some.injEq] at he
         obtain ⟨va, hva, vc, hvc, rfl⟩ := he
         have h1 := Expr.bound_sound ctx env hctx a la ha' va ha hva
@@ -337,7 +337,7 @@ theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : HoldsAny ctx env) :
         · next hxy =>
           simp only [Option.some.injEq, Prod.mk.injEq] at hb
           obtain ⟨rfl, rfl⟩ := hb
-          simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+          simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
             Option.some.injEq] at he
           obtain ⟨va, hva, vc, hvc, rfl⟩ := he
           have h1 := Expr.bound_sound ctx env hctx a la ha' va ha hva
@@ -363,7 +363,7 @@ theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : HoldsAny ctx env) :
         · next hxy =>
           simp only [Option.some.injEq, Prod.mk.injEq] at hb
           obtain ⟨rfl, rfl⟩ := hb
-          simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+          simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
             Option.some.injEq] at he
           obtain ⟨va, hva, vc, hvc, rfl⟩ := he
           have h1 := Expr.bound_sound ctx env hctx a la ha' va ha hva
@@ -386,7 +386,7 @@ theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : HoldsAny ctx env) :
         rw [ht, hf] at hb
         simp only [Option.some.injEq, Prod.mk.injEq] at hb
         obtain ⟨rfl, rfl⟩ := hb
-        simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+        simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
           Option.some.injEq] at he
         obtain ⟨va, hva, vc, hvc, vt, hvt, vf, hvf, rfl⟩ := he
         split
@@ -394,11 +394,11 @@ theorem Expr.bound_sound (ctx : Ctx) (env : Env) (hctx : HoldsAny ctx env) :
           have : lt ≤ vt.toNat ∧ vt.toNat < ht' := by
             cases hg : Expr.guardBound op a c t with
             | some m =>
-              rw [hg, Option.map_some', Option.some_or, Option.some.injEq, Prod.mk.injEq] at ht
+              rw [hg, Option.map_some, Option.some_or, Option.some.injEq, Prod.mk.injEq] at ht
               obtain ⟨rfl, rfl⟩ := ht
               exact ⟨Nat.zero_le _, Expr.guardBound_sound env op a c t m va vc vt hg hva hvc hvt hcmp⟩
             | none =>
-              rw [hg, Option.map_none', Option.none_or] at ht
+              rw [hg, Option.map_none, Option.none_or] at ht
               exact Expr.bound_sound ctx env hctx t lt ht' vt ht hvt
           omega
         · have := Expr.bound_sound ctx env hctx f lf hf' vf hf hvf
@@ -717,7 +717,7 @@ theorem Env.Ext.dropScope {r e : Env} {b : String × Bool × BitVec 32} (h : Env
     have hl := Env.Same.length hs'
     have : Evidentc.dropScope e (d ++ (m', mu', v') :: r'') = r'' := by
       simp only [Evidentc.dropScope, List.length_append, List.length_cons, hl]
-      rw [show d.length + (e.length + 1) - e.length = d.length + 1 by omega, List.drop_append]
+      rw [show d.length + (e.length + 1) - e.length = d.length + 1 by omega, List.drop_length_add_append]
       rfl
     rw [this]
     exact hs'
@@ -734,24 +734,24 @@ theorem forRange_ext {α : Type} (step : Nat → α → Option α) (R : α → �
     cases hm : forRange step n a with
     | none => rw [hm] at hb; cases hb
     | some c =>
-      rw [hm, Option.some_bind] at hb
+      rw [hm, Option.bind_some] at hb
       exact htrans a c b (h n c b hb) (forRange_ext step R hrefl htrans h n a c hm)
 
 mutual
 /-- A scalar statement keeps the outer bindings: names, mutability and immutable values. -/
 theorem Stmt.exec_ext : ∀ (s : Stmt) (env r : Env), s.exec env = some r → Env.Ext r env
   | .decl n e, env, r, h => by
-    simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+    simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨v, -, rfl⟩ := h
     exact Env.Ext.cons _ (Env.Ext.refl env)
   | .assign n e, env, r, h => by
-    simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some] at h
+    simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨⟨mu, old⟩, hl, h⟩ := h
     cases mu with
     | false => simp at h
     | true =>
-      simp only [if_true, Option.bind_eq_some, Option.pure_def, Option.some.injEq] at h
+      simp only [if_true, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
       obtain ⟨w, -, rfl⟩ := h
       exact Env.Ext.of_same (Env.Same.set env n w old hl)
   | .loop i n body, env, r, h => by
@@ -759,7 +759,7 @@ theorem Stmt.exec_ext : ∀ (s : Stmt) (env r : Env), s.exec env = some r → En
     refine forRange_ext _ (fun b a => Env.Ext b a) Env.Ext.refl
       (by intro _ _ _ h1 h2; exact Env.Ext.trans h1 h2) ?_ n env r h
     intro k a b hab
-    simp only [loopIter, Option.map_eq_some'] at hab
+    simp only [loopIter, Option.map_eq_some_iff] at hab
     obtain ⟨r', hr', rfl⟩ := hab
     exact Env.Ext.of_same (Env.Ext.dropScope (execStmts_ext body _ r' hr'))
 
@@ -768,7 +768,7 @@ theorem execStmts_ext : ∀ (ss : List Stmt) (env r : Env), execStmts env ss = s
     simp only [execStmts, Option.some.injEq] at h
     exact h ▸ Env.Ext.refl env
   | s :: ss, env, r, h => by
-    simp only [execStmts, Option.bind_eq_bind, Option.bind_eq_some] at h
+    simp only [execStmts, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨env', h1, h2⟩ := h
     exact Env.Ext.trans (execStmts_ext ss env' r h2) (Stmt.exec_ext s env env' h1)
 end
@@ -778,16 +778,16 @@ mutual
 theorem IStmt.exec_ext (o : Oob) : ∀ (s : IStmt) (st r : Env × List (BitVec 32)),
     s.exec o st = some r → Env.Ext r.1 st.1
   | .stmt s, st, r, h => by
-    simp only [IStmt.exec, Option.map_eq_some'] at h
+    simp only [IStmt.exec, Option.map_eq_some_iff] at h
     obtain ⟨env', h1, rfl⟩ := h
     exact Stmt.exec_ext s st.1 env' h1
   | .load n e, st, r, h => by
-    simp only [IStmt.exec, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+    simp only [IStmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨_, _, _, _, rfl⟩ := h
     exact Env.Ext.cons _ (Env.Ext.refl _)
   | .store e x, st, r, h => by
-    simp only [IStmt.exec, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+    simp only [IStmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨_, _, _, _, _, _, rfl⟩ := h
     exact Env.Ext.refl _
@@ -796,7 +796,7 @@ theorem IStmt.exec_ext (o : Oob) : ∀ (s : IStmt) (st r : Env × List (BitVec 3
     refine forRange_ext _ (fun b a => Env.Ext b.1 a.1) (fun a => Env.Ext.refl a.1)
       (by intro _ _ _ h1 h2; exact Env.Ext.trans h1 h2) ?_ n st r h
     intro k a b hab
-    simp only [iLoopIter, Option.map_eq_some'] at hab
+    simp only [iLoopIter, Option.map_eq_some_iff] at hab
     obtain ⟨r', hr', rfl⟩ := hab
     exact Env.Ext.of_same (Env.Ext.dropScope (execIStmts_ext o body _ r' hr'))
 
@@ -806,7 +806,7 @@ theorem execIStmts_ext (o : Oob) : ∀ (ss : List IStmt) (st r : Env × List (Bi
     simp only [execIStmts, Option.some.injEq] at h
     exact h ▸ Env.Ext.refl _
   | s :: ss, st, r, h => by
-    simp only [execIStmts, Option.bind_eq_bind, Option.bind_eq_some] at h
+    simp only [execIStmts, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨st', h1, h2⟩ := h
     exact Env.Ext.trans (execIStmts_ext o ss st' r h2) (IStmt.exec_ext o s st st' h1)
 end
@@ -935,9 +935,9 @@ theorem IStmt.exec_inRange (o o' : Oob) (len : Nat) :
     simp only [IStmt.checked, Bool.and_eq_true] at h
     have hf := Ctx.fresh_append h.2
     refine ⟨rfl, fun r hr => ?_⟩
-    simp only [IStmt.exec, Option.map_eq_some'] at hr
+    simp only [IStmt.exec, Option.map_eq_some_iff] at hr
     obtain ⟨env', h1, rfl⟩ := hr
-    simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+    simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h1
     obtain ⟨v, hv, rfl⟩ := h1
     refine ⟨hi.1.cons hf.2 true v, hi.2.1, ?_⟩
@@ -949,15 +949,15 @@ theorem IStmt.exec_inRange (o o' : Oob) (len : Nat) :
     · exact hi.2.2.cons_fresh hf.1 true v
   | ctx, lets, .stmt (.assign n e), _, st, hi => by
     refine ⟨rfl, fun r hr => ?_⟩
-    simp only [IStmt.exec, Option.map_eq_some'] at hr
+    simp only [IStmt.exec, Option.map_eq_some_iff] at hr
     obtain ⟨env', h1, rfl⟩ := hr
     have hx := Stmt.exec_ext (.assign n e) st.1 env' h1
-    simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some] at h1
+    simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff] at h1
     obtain ⟨⟨mu, old⟩, hl, h1⟩ := h1
     cases mu with
     | false => simp at h1
     | true =>
-      simp only [if_true, Option.bind_eq_some, Option.pure_def, Option.some.injEq] at h1
+      simp only [if_true, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h1
       obtain ⟨w, -, rfl⟩ := h1
       exact ⟨hi.1.of_same (Env.Same.set st.1 n w old hl), hi.2.1, HoldsAny.nil _⟩
   | _, _, .stmt (.loop ..), h, _, _ => by simp [IStmt.checked] at h
@@ -970,10 +970,10 @@ theorem IStmt.exec_inRange (o o' : Oob) (len : Nat) :
       | none => rfl
       | some k =>
         have hk := Expr.inBounds_sound (hi.2.2.append hi.1) h.1.2 he
-        simp only [Option.bind_eq_bind, Option.some_bind]
+        simp only [Option.bind_eq_bind, Option.bind_some]
         rw [Oob.load_of_lt o o' (hi.2.1 ▸ hk)]
     refine ⟨heq, fun r hr => ?_⟩
-    simp only [IStmt.exec, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+    simp only [IStmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hr
     obtain ⟨_, _, v, _, rfl⟩ := hr
     exact ⟨hi.1.cons hf.2 false v, hi.2.1, hi.2.2.cons_fresh hf.1 false v⟩
@@ -984,11 +984,11 @@ theorem IStmt.exec_inRange (o o' : Oob) (len : Nat) :
     | some k =>
       have hk := hi.2.1 ▸ Expr.inBounds_sound (hi.2.2.append hi.1) h.2 he
       refine ⟨?_, fun r hr => ?_⟩
-      · simp only [IStmt.exec, he, Option.bind_eq_bind, Option.some_bind]
+      · simp only [IStmt.exec, he, Option.bind_eq_bind, Option.bind_some]
         cases x.eval st.1 with
         | none => rfl
-        | some v => simp only [Option.some_bind]; rw [Oob.store_of_lt o o' hk]
-      · simp only [IStmt.exec, he, Option.bind_eq_bind, Option.some_bind, Option.bind_eq_some,
+        | some v => simp only [Option.bind_some]; rw [Oob.store_of_lt o o' hk]
+      · simp only [IStmt.exec, he, Option.bind_eq_bind, Option.bind_some, Option.bind_eq_some_iff,
           Option.pure_def, Option.some.injEq] at hr
         obtain ⟨v, _, a, ha, rfl⟩ := hr
         rw [Oob.store_eq o hk, Option.some.injEq] at ha
@@ -1003,7 +1003,7 @@ theorem IStmt.exec_inRange (o o' : Oob) (len : Nat) :
     have hbody := execIStmts_inRange o o' len ((i, n) :: ctx) [] body hb
       ((i, false, BitVec.ofNat 32 k) :: a.1, a.2) ⟨ha.1.counter hk hn, ha.2.1, HoldsAny.nil _⟩
     refine ⟨by simp only [iLoopIter, hbody.1], fun b hab => ?_⟩
-    simp only [iLoopIter, Option.map_eq_some'] at hab
+    simp only [iLoopIter, Option.map_eq_some_iff] at hab
     obtain ⟨r', hr', rfl⟩ := hab
     have hs := Env.Ext.dropScope (execIStmts_ext o body _ r' hr')
     exact ⟨ha.1.of_same hs, (hbody.2 r' hr').2.1, HoldsAny.nil _⟩
@@ -1043,7 +1043,7 @@ theorem IndexedProgram.length_run (p : IndexedProgram) (h : p.checked = true)
   simp only [IndexedProgram.run, IndexedProgram.runWith] at hr
   split at hr
   · next hs =>
-    simp only [Option.map_eq_some'] at hr
+    simp only [Option.map_eq_some_iff] at hr
     obtain ⟨st, hst, rfl⟩ := hr
     exact ((execIStmts_inRange Oob.trap Oob.trap p.len [] [] p.body hb ([], s)
       ⟨fun n c hc => by simp at hc, hs, HoldsAny.nil _⟩).2 st hst).2.1

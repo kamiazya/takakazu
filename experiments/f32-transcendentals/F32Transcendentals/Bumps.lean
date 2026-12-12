@@ -100,11 +100,11 @@ theorem program_evalWith (a b : F) : program.evalWith ops [.inr a, .inr b] = val
   cases h1 : execFDecls ops [] (Exp.decls "ea_" argA) [("a", a), ("b", b)] with
   | none =>
     rw [h1] at hA
-    simp only [Option.none_bind] at hA ⊢
-    simp only [value, ← hA, Option.none_bind]
+    simp only [Option.bind_none] at hA ⊢
+    simp only [value, ← hA, Option.bind_none]
   | some f1 =>
     rw [h1] at hA
-    simp only [Option.some_bind] at hA ⊢
+    simp only [Option.bind_some] at hA ⊢
     have hb : argB.evalWith ops [] f1 = some (argVal ops b) := by
       have hl := execFDecls_lookup ops [] "b" (Exp.decls "ea_" argA) _ f1 (by decide) h1
       simp only [argB, FExpr.evalWith, hl, List.lookup_cons]
@@ -113,12 +113,12 @@ theorem program_evalWith (a b : F) : program.evalWith ops [.inr a, .inr b] = val
     cases h2 : execFDecls ops [] (Exp.decls "eb_" argB) f1 with
     | none =>
       rw [h2] at hB
-      simp only [Option.none_bind] at hB ⊢
-      simp only [value, ← hB, Option.none_bind]
+      simp only [Option.bind_none] at hB ⊢
+      simp only [value, ← hB, Option.bind_none]
       cases Exp.value ops (argVal ops a) <;> rfl
     | some f2 =>
       rw [h2] at hB
-      simp only [Option.some_bind] at hB ⊢
+      simp only [Option.bind_some] at hB ⊢
       have ha2 : (Exp.result "ea_").evalWith ops [] f2 = (Exp.result "ea_").evalWith ops [] f1 := by
         have hl : ∀ n ∈ ["ea_p", "ea_t"], f2.lookup (id n) = f1.lookup n := by
           intro n hn

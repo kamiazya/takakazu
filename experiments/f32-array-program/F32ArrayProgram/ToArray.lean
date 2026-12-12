@@ -22,15 +22,15 @@ theorem F32Program.toArray_evalWith {F : Type} (ops : Binary32Ops F) (p : F32Pro
   · cases bindParams p.params args with
     | none => rfl
     | some ef =>
-      simp only [Option.bind_eq_bind, Option.some_bind]
+      simp only [Option.bind_eq_bind, Option.bind_some]
       cases execStmts ef.1 p.body with
       | none => rfl
       | some env =>
-        simp only [Option.some_bind]
+        simp only [Option.bind_some]
         cases execFDecls ops env p.decls ef.2 with
         | none => rfl
         | some fenv =>
-          simp only [Option.some_bind, List.mapM_cons, List.mapM_nil]
+          simp only [Option.bind_some, List.mapM_cons, List.mapM_nil]
           cases p.result.evalWith ops env fenv <;> rfl
   · rfl
 

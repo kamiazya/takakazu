@@ -229,9 +229,9 @@ theorem execLets_toPair : ∀ (ls : List (String × Rust.Expr)) {nenv nenv' : Ru
     cases he : e.eval nenv with
     | none => simp [he] at h
     | some v =>
-      simp only [he, Option.some_bind] at h
+      simp only [he, Option.bind_some] at h
       have hp := Rust.Expr.eval_toPair hc e v he
-      rw [List.flatMap_cons, execStmts_append, execStmts_pairDecl hp hr.1, Option.some_bind]
+      rw [List.flatMap_cons, execStmts_append, execStmts_pairDecl hp hr.1, Option.bind_some]
       refine execLets_toPair ls (Corr.cons hc ⟨true, ?_⟩ ⟨true, by simp [Ir.Env.lookup]⟩ ?_) hr.2 h
       · rw [lookup_ne (Ne.symm (hi_ne_lo n n))]; simp [Ir.Env.lookup]
       · intro m hm
@@ -253,7 +253,7 @@ theorem mapM_toPair {nenv : Rust.Env} {env : Ir.Env} (hc : Corr nenv env) :
       cases hrs : rs.mapM (·.eval nenv) with
       | none => simp [hr, hrs] at h
       | some ws =>
-        simp only [hr, hrs, Option.some_bind, Option.some.injEq] at h
+        simp only [hr, hrs, Option.bind_some, Option.some.injEq] at h
         subst h
         have hp := Rust.Expr.eval_toPair hc r v hr
         simp only [List.flatMap_cons, List.cons_append, List.nil_append, List.mapM_cons,
@@ -299,7 +299,7 @@ theorem execLets_isSome : ∀ (results : List Rust.Expr) (ls : List (String × R
     ∃ ws, (Rust.execLets env ls).bind (fun r => results.mapM (·.eval r)) = some ws
   | results, [], vs, env, henv, hs, _, hr => by
     simp only [Rust.scoped, List.all_eq_true] at hs hr
-    simp only [Rust.execLets, Option.some_bind]
+    simp only [Rust.execLets, Option.bind_some]
     suffices ∀ rs : List Rust.Expr, (∀ e ∈ rs, e.within vs = true) →
         (∀ e ∈ rs, e.shiftsOk = true) → ∃ ws, rs.mapM (·.eval env) = some ws from
       this results hs hr
@@ -315,7 +315,7 @@ theorem execLets_isSome : ∀ (results : List Rust.Expr) (ls : List (String × R
     simp only [Rust.scoped, Bool.and_eq_true] at hs
     simp only [List.all_cons, Bool.and_eq_true] at hk
     obtain ⟨v, hv⟩ := Rust.Expr.eval_isSome henv e hs.1 hk.1
-    simp only [Rust.execLets, hv, Option.bind_eq_bind, Option.some_bind]
+    simp only [Rust.execLets, hv, Option.bind_eq_bind, Option.bind_some]
     apply execLets_isSome results ls (n :: vs) ((n, v) :: env) _ hs.2 hk.2 hr
     intro m hm
     simp only [List.mem_cons, List.map_cons] at hm ⊢
@@ -376,10 +376,10 @@ theorem Rust.FnDef.toPairProgram_eval (f : Rust.FnDef) (h : f.checked = true)
     cases hl : Rust.execLets (f.params.zip args) f.lets with
     | none => simp [hl] at hws
     | some nenv =>
-      simp only [hl, Option.some_bind] at hws
+      simp only [hl, Option.bind_some] at hws
       obtain ⟨env, he, hc⟩ := execLets_toPair f.lets (corr_params f.params args) hlo hl
-      simp only [he, Option.bind_eq_bind, Option.some_bind, hws, mapM_toPair hc f.results ws hws,
-        Option.map_some']
+      simp only [he, Option.bind_eq_bind, Option.bind_some, hws, mapM_toPair hc f.results ws hws,
+        Option.map_some]
   · rw [if_neg (fun h => hlen h.2), if_neg (fun h => hlen (by
       have := h.2; rw [length_halves, length_halfNames] at this; omega))]
     rfl
@@ -469,7 +469,7 @@ theorem toNative?_eval_of (name : String) (p : ArrayProgram) (f : Rust.FnDef)
   rw [h] at e
   cases hv : f.eval args with
   | none => simp [hv] at e
-  | some ws => simp only [hv, Option.map_some', Option.some.injEq] at e; rw [halves_inj e]
+  | some ws => simp only [hv, Option.map_some, Option.some.injEq] at e; rw [halves_inj e]
 
 /-! ## The lowering option of the Rust target -/
 

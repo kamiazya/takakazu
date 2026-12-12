@@ -441,7 +441,7 @@ theorem square_branch (x : BitVec 32) (hx : isFinite x = true) (hbig : 87 < |toR
     rw [hhv, abs_div, abs_two]; linarith
   obtain ⟨e, he, hef, heb⟩ := exp_value_some _ hhf hh87
   refine ⟨e, mul e e, ?_, rfl, hef, by rw [← hhv]; exact heb⟩
-  rw [program_eval, value, harg, expC_eq _ hhf hh87, he, Option.map_some', hpick]
+  rw [program_eval, value, harg, expC_eq _ hhf hh87, he, Option.map_some, hpick]
 
 theorem exp_half_sq (v : ℝ) : Real.exp (v / 2) * Real.exp (v / 2) = Real.exp v := by
   rw [← Real.exp_add]; congr 1; ring

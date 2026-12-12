@@ -200,7 +200,7 @@ theorem minFailing_from (rs : List (Outcome β ε)) (k : Nat) :
     cases r with
     | ok v => simp only [failIdx, isErr]; exact ih (k + 1)
     | err n e =>
-      simp only [failIdx, isErr, firstFailure, if_true, Option.map_some']
+      simp only [failIdx, isErr, firstFailure, if_true, Option.map_some]
       rw [foldl_minOpt, ih (k + 1)]
       cases hf : firstFailure (k + 1) rs with
       | none => rfl

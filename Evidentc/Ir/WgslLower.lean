@@ -320,7 +320,7 @@ theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
           Wgsl.BinOp.apply .xor l r) = some (x.rotateLeft k)
       have hs : 32 - k < 32 := by omega
       simp only [Wgsl.BinOp.apply, Ir.shiftAmount k h.1.1.2, Ir.shiftAmount (32 - k) hs,
-        if_pos h.1.1.2, if_pos hs, Option.bind_eq_bind, Option.some_bind,
+        if_pos h.1.1.2, if_pos hs, Option.bind_eq_bind, Option.bind_some,
         Ir.rotateLeft_eq_xor x k h.1.1.2]
   | .rem a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
@@ -333,7 +333,7 @@ theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y h.1.1 hb
-        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_neg hy]
   | .div a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
@@ -347,7 +347,7 @@ theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y h.1.1.1 hb
-        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_neg hy]
   | .shlBy a b, h | .shrBy a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
@@ -360,7 +360,7 @@ theorem Ir.Expr.toWgsl_eval (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y.toNat < 32 := Ir.Expr.below32_eval env b y h.1.1.1 hb
-        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_pos hy]
   | .select op a b t f, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
@@ -439,9 +439,9 @@ theorem Ir.Program.toWgsl_eval (name : String) (p : Ir.Program) (h : p.checked =
     (args : List (BitVec 32)) : (p.toWgsl name).eval args = p.eval args := by
   have h := Ir.Program.checked_parts h
   simp only [Wgsl.U32FnDef.eval, Ir.Program.eval, Ir.Program.toWgsl]
-  split
-  · exact Ir.execStmts_stmtsToWgsl_eval p.body h.1 _ p.result h.2
-  · rfl
+  by_cases hc : p.params.Nodup ∧ args.length = p.params.length
+  · simp only [hc, and_self, ↓reduceIte]; exact Ir.execStmts_stmtsToWgsl_eval p.body h.1 _ p.result h.2
+  · simp only [hc, ↓reduceIte]
 
 /-- In the lowering of a checked expression, no `+` or `*` is a const-expression. -/
 theorem Ir.Expr.toWgsl_noConstArith :

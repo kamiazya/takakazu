@@ -280,7 +280,7 @@ theorem eval_hornerExpr {x : String} {env : Env} {mu : Bool} {v : BitVec 32}
   | [c] => by simp [hornerExpr, Expr.eval, Poly.eval, BitVec.mul_zero]
   | c :: d :: ds => by
     rw [hornerExpr, eval_addLit, eval_mulVar hx (eval_hornerExpr hx (d :: ds))]
-    simp only [Option.map_some', Poly.eval]
+    simp only [Option.map_some, Poly.eval]
     rw [BitVec.add_comm]
 
 /-- Where `x` is unbound, the Horner form of a polynomial of degree at least `1` has no value. -/

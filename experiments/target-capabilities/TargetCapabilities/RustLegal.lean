@@ -91,7 +91,7 @@ theorem Expr.toRust_eval_of (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y hz hb'
-        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_neg hy]
   | .shlBy a b, h | .shrBy a b, h => by
     simp only [Expr.issues] at h
@@ -106,7 +106,7 @@ theorem Expr.toRust_eval_of (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y.toNat < 32 := Ir.Expr.below32_eval env b y hz hb'
-        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_pos hy]
   | .select op a b t f, h => by
     simp only [Expr.issues] at h

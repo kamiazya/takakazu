@@ -161,7 +161,7 @@ theorem get_ofEdgeList {g : EdgeList} {u v : Nat} (hu : u < g.n) (hv : v < g.n) 
 theorem mem_toEdgeList {d : Dense} {e : Edge} :
     e ∈ d.toEdgeList.edges ↔ e.1 < d.n ∧ e.2.1 < d.n ∧ d.get e.1 e.2.1 = some e.2.2 := by
   obtain ⟨a, b, c⟩ := e
-  simp only [toEdgeList, mem_blocks, rowEdges, List.mem_filterMap, List.mem_range, Option.map_eq_some']
+  simp only [toEdgeList, mem_blocks, rowEdges, List.mem_filterMap, List.mem_range, Option.map_eq_some_iff]
   constructor
   · rintro ⟨u, hu, v, hv, w, hw, he⟩
     cases he; exact ⟨hu, hv, hw⟩
@@ -222,13 +222,13 @@ theorem rowEdges_sorted (d : Dense) (u : Nat) : (d.rowEdges u).Pairwise fun a b 
   rw [rowEdges, List.pairwise_filterMap]
   refine List.Pairwise.imp ?_ List.pairwise_lt_range
   intro a b hab x hx y hy
-  obtain ⟨_, _, rfl⟩ := Option.map_eq_some'.mp hx
-  obtain ⟨_, _, rfl⟩ := Option.map_eq_some'.mp hy
+  obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hx
+  obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hy
   exact hab
 
 theorem rowEdges_src (d : Dense) : ∀ u, ∀ e ∈ d.rowEdges u, e.1 = u := by
   intro u e he
-  simp only [rowEdges, List.mem_filterMap, Option.map_eq_some'] at he
+  simp only [rowEdges, List.mem_filterMap, Option.map_eq_some_iff] at he
   obtain ⟨_, _, _, _, rfl⟩ := he
   rfl
 

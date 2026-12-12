@@ -112,15 +112,15 @@ theorem statusExpr_eval (env : Ir.Env) (a b : BitVec 32) (mu : Bool)
     (hs : env.lookup "s" = some (mu, a + b)) (ha : env.lookup "a" = some (false, a)) :
     (statusExpr lim).eval env = some (statusOf (elem lim (a, b))) := by
   rw [statusOf_elem]
-  simp only [statusExpr, Ir.Expr.eval, hs, ha, lit, Ir.CmpOp.apply, Option.map_some',
-    Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+  simp only [statusExpr, Ir.Expr.eval, hs, ha, lit, Ir.CmpOp.apply, Option.map_some,
+    Option.bind_eq_bind, Option.bind_some, Option.pure_def]
 
 theorem valueExpr_eval (env : Ir.Env) (a b : BitVec 32) (mu : Bool)
     (hs : env.lookup "s" = some (mu, a + b)) (ha : env.lookup "a" = some (false, a)) :
     (valueExpr lim).eval env = some (valueOf (elem lim (a, b))) := by
   rw [valueOf_elem]
-  simp only [valueExpr, Ir.Expr.eval, hs, ha, Option.map_some',
-    Option.bind_eq_bind, Option.some_bind, Option.pure_def, Ir.CmpOp.apply]
+  simp only [valueExpr, Ir.Expr.eval, hs, ha, Option.map_some,
+    Option.bind_eq_bind, Option.bind_some, Option.pure_def, Ir.CmpOp.apply]
 
 /-- One iteration of the first loop writes the status and value words of element `k`. -/
 theorem iter1 (k : Nat) (hk : k < N) (hn : 4 * N + 2 < 2 ^ 32) :
@@ -162,8 +162,8 @@ theorem iter1 (k : Nat) (hk : k < N) (hn : 4 * N + 2 < 2 ^ 32) :
     [("s", true, cell s k + cell s (N + k)), ("b", false, cell s (N + k)), ("a", false, cell s k),
       ("i", false, BitVec.ofNat 32 k)] (cell s k) (cell s (N + k)) true (by rfl) (by rfl)
   simp only [Ir.iLoopIter, elemBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hsv, hvv,
-    Ir.Expr.eval, Ir.Env.lookup, lit, Option.map_some', Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def, if_true, Ir.CmpOp.apply,
+    Ir.Expr.eval, Ir.Env.lookup, lit, Option.map_some, Option.bind_eq_bind,
+    Option.bind_some, Option.pure_def, if_true, Ir.CmpOp.apply,
     show ("a" = "i") = False by decide, show ("b" = "i") = False by decide,
     show ("s" = "i") = False by decide, show ("a" = "s") = False by decide,
     show ("b" = "s") = False by decide, show ("b" = "a") = False by decide,
@@ -197,7 +197,7 @@ theorem loop1 (hn : 4 * N + 2 < 2 ^ 32) :
       some ([], w1 N lim s k)
   | 0, _ => rfl
   | k + 1, hk => by
-    rw [forRange_succ, loop1 hn k (by omega), Option.some_bind, iter1 N lim s k (by omega) hn]
+    rw [forRange_succ, loop1 hn k (by omega), Option.bind_some, iter1 N lim s k (by omega) hn]
 
 /-! ## The aggregation loop -/
 
@@ -250,18 +250,18 @@ theorem kExpr_eval (o : Order) (env : Ir.Env) (c : Nat) (hc : c < N) (hn : N < 2
     have hl : (BitVec.ofNat 32 (N - 1 - c)).ult (BitVec.ofNat 32 N) = true := by
       simp only [BitVec.ult, toNat_ofNat_lt (show N - 1 - c < 2 ^ 32 by omega), toNat_ofNat_lt hn]
       exact decide_eq_true (by omega)
-    simp only [kExpr, Ir.Expr.eval, hj, lit, Option.map_some', Option.bind_eq_bind,
-      Option.some_bind, Option.pure_def, he, Ir.CmpOp.apply, hl, if_true, visit]
+    simp only [kExpr, Ir.Expr.eval, hj, lit, Option.map_some, Option.bind_eq_bind,
+      Option.bind_some, Option.pure_def, he, Ir.CmpOp.apply, hl, if_true, visit]
 
 theorem bitExpr_eval (env : Ir.Env) (st : BitVec 32) (h : env.lookup "st" = some (false, st)) :
     bitExpr.eval env = some (bitOf st) := by
-  simp only [bitExpr, Ir.Expr.eval, h, lit, Option.map_some', Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def, Ir.CmpOp.apply, bitOf]
+  simp only [bitExpr, Ir.Expr.eval, h, lit, Option.map_some, Option.bind_eq_bind,
+    Option.bind_some, Option.pure_def, Ir.CmpOp.apply, bitOf]
 
 theorem unionExpr_eval : UpdEval unionExpr unionStep := by
   intro env acc st mu hm h
-  simp only [unionExpr, Ir.Expr.eval, hm, bitExpr_eval env st h, Option.map_some',
-    Option.bind_eq_bind, Option.some_bind, Option.pure_def, unionStep]
+  simp only [unionExpr, Ir.Expr.eval, hm, bitExpr_eval env st h, Option.map_some,
+    Option.bind_eq_bind, Option.bind_some, Option.pure_def, unionStep]
 
 /-- One iteration of the aggregation loop folds the status of the element it visits. -/
 theorem iter2 (o : Order) (upd : Ir.Expr) (step : BitVec 32 → BitVec 32 → BitVec 32)
@@ -294,8 +294,8 @@ theorem iter2 (o : Order) (upd : Ir.Expr) (step : BitVec 32 → BitVec 32 → Bi
     simp only [minFold, List.range_succ, List.map_append, List.foldl_append, List.map_cons,
       List.map_nil, List.foldl_cons, List.foldl_nil]
   simp only [Ir.iLoopIter, aggBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hk, hld, ha,
-    Ir.Expr.eval, Ir.Env.lookup, Ir.Env.set, lit, Option.map_some', Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def, if_true, if_false, Ir.CmpOp.apply,
+    Ir.Expr.eval, Ir.Env.lookup, Ir.Env.set, lit, Option.map_some, Option.bind_eq_bind,
+    Option.bind_some, Option.pure_def, if_true, if_false, Ir.CmpOp.apply,
     show ("k" = "st") = False by decide, show ("j" = "st") = False by decide,
     show ("k" = "mask") = False by decide, show ("j" = "mask") = False by decide,
     show ("st" = "mask") = False by decide, show ("m" = "mask") = False by decide,
@@ -318,7 +318,7 @@ theorem loop2 (o : Order) (upd : Ir.Expr) (step : BitVec 32 → BitVec 32 → Bi
       some ([("m", true, minFold N lim s o m0 c), ("mask", true, aggFold N lim s o step c)], w1 N lim s N)
   | 0, _ => rfl
   | c + 1, hc => by
-    rw [forRange_succ, loop2 o upd step hupd m0 hn c (by omega), Option.some_bind,
+    rw [forRange_succ, loop2 o upd step hupd m0 hn c (by omega), Option.bind_some,
       iter2 N lim s o upd step hupd m0 c (by omega) hn]
 
 /-! ## The program -/
@@ -357,12 +357,12 @@ theorem run_loops (o : Order) (upd : Ir.Expr) (step : BitVec 32 → BitVec 32 �
       (BitVec.ofNat 32 (4 * N + 1)) (minFold N lim s o m0 c) = some (resultOf N lim s o step m0 c) := by
     rw [Oob.store_eq _ (by rw [List.length_set, length_w1, i5]; omega), i5]; rfl
   simp only [Ir.IndexedProgram.run, Ir.IndexedProgram.runWith, if_pos hs]
-  simp only [Ir.execIStmts, Ir.IStmt.exec_loop, l1, Option.bind_eq_bind, Option.some_bind]
-  simp only [Ir.IStmt.exec, Ir.Stmt.exec, Ir.Expr.eval, lit, Option.map_some', Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def]
+  simp only [Ir.execIStmts, Ir.IStmt.exec_loop, l1, Option.bind_eq_bind, Option.bind_some]
+  simp only [Ir.IStmt.exec, Ir.Stmt.exec, Ir.Expr.eval, lit, Option.map_some, Option.bind_eq_bind,
+    Option.bind_some, Option.pure_def]
   rw [l2]
-  simp only [Option.some_bind, Ir.execIStmts, Ir.IStmt.exec, Ir.Expr.eval, Ir.Env.lookup, lit,
-    Option.map_some', Option.bind_eq_bind, Option.some_bind, Option.pure_def, if_true, if_false,
+  simp only [Option.bind_some, Ir.execIStmts, Ir.IStmt.exec, Ir.Expr.eval, Ir.Env.lookup, lit,
+    Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true, if_false,
     show ("m" = "mask") = False by decide, s4, s5, Option.map_some]
 
 /-- The program leaves `resultOf` with the union, the sentinel `N` and every element. -/

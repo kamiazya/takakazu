@@ -81,7 +81,7 @@ theorem Expr.toWgsl_eval_of (env : Ir.Env) :
           Wgsl.BinOp.apply .xor l r) = some (x.rotateLeft k)
       have hs : 32 - k < 32 := by omega
       simp only [Wgsl.BinOp.apply, Ir.shiftAmount k hk32, Ir.shiftAmount (32 - k) hs,
-        if_pos hk32, if_pos hs, Option.bind_eq_bind, Option.some_bind,
+        if_pos hk32, if_pos hs, Option.bind_eq_bind, Option.bind_some,
         Ir.rotateLeft_eq_xor x k hk32]
   | .rem a b, h => by
     simp only [Expr.issues] at h
@@ -97,7 +97,7 @@ theorem Expr.toWgsl_eval_of (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y hz hb'
-        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_neg hy]
   | .div a b, h => by
     simp only [Expr.issues] at h
@@ -113,7 +113,7 @@ theorem Expr.toWgsl_eval_of (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y hz hb'
-        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_neg hy]
   | .shlBy a b, h | .shrBy a b, h => by
     simp only [Expr.issues] at h
@@ -129,7 +129,7 @@ theorem Expr.toWgsl_eval_of (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y.toNat < 32 := Ir.Expr.below32_eval env b y hz hb'
-        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_pos hy]
   | .select op a b t f, h => by
     simp only [Expr.issues] at h

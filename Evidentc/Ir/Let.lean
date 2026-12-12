@@ -120,7 +120,7 @@ theorem option_eq_of_map {α β : Type} :
     ∀ {a b : Option (α × β)}, a.map (·.1) = b.map (·.1) → a.map (·.2) = b.map (·.2) → a = b
   | none, none, _, _ => rfl
   | some (x, y), some (x', y'), h1, h2 => by
-    simp only [Option.map_some', Option.some.injEq] at h1 h2
+    simp only [Option.map_some, Option.some.injEq] at h1 h2
     rw [h1, h2]
   | none, some _, h, _ | some _, none, h, _ => by simp at h
 
@@ -177,12 +177,12 @@ theorem forRange_rel {α β : Type} (R : α → β → Prop) (f : Nat → α →
 theorem Stmt.exec_assign_same (n : String) (x : Expr) (env r : Env)
     (h : (Stmt.assign n x).exec env = some r) : Env.Same r env := by
   obtain ⟨d, r', rfl, hs⟩ := Stmt.exec_ext (.assign n x) env r h
-  simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some] at h
+  simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨⟨mu, old⟩, hl, h⟩ := h
   cases mu with
   | false => simp at h
   | true =>
-    simp only [if_true, Option.bind_eq_some, Option.pure_def, Option.some.injEq] at h
+    simp only [if_true, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
     obtain ⟨w, -, h⟩ := h
     rw [← h]
     exact Env.Same.set env n w old hl
@@ -195,7 +195,7 @@ theorem Stmt.exec_loop_same (i : String) (c : Nat) (body : List Stmt) (env r : E
   refine forRange_ext _ (fun b a => Env.Same b a) Env.Same.refl
     (by intro _ _ _ h1 h2; exact Env.Same.trans h1 h2) ?_ c env r h
   intro k a b hab
-  simp only [loopIter, Option.map_eq_some'] at hab
+  simp only [loopIter, Option.map_eq_some_iff] at hab
   obtain ⟨r', hr', rfl⟩ := hab
   exact Env.Ext.dropScope (execStmts_ext body _ r' hr')
 
@@ -334,11 +334,11 @@ theorem execLet_ext : ∀ (ss : List Stmt) (env r : Env), execLet env ss = some 
     simp only [execLet, Option.some.injEq] at h
     exact h ▸ Env.Ext.refl env
   | .decl n x :: ss, env, r, h => by
-    simp only [execLet, Option.bind_eq_bind, Option.bind_eq_some] at h
+    simp only [execLet, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨v, -, h⟩ := h
     exact Env.Ext.trans (execLet_ext ss _ r h) (Env.Ext.cons _ (Env.Ext.refl env))
   | .assign n x :: ss, env, r, h | .loop n _ x :: ss, env, r, h => by
-    simp only [execLet, Option.bind_eq_bind, Option.bind_eq_some] at h
+    simp only [execLet, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨env', h1, h2⟩ := h
     exact Env.Ext.trans (execLet_ext ss env' r h2) (Stmt.exec_ext _ env env' h1)
 
@@ -443,7 +443,7 @@ theorem execFDecls_vals {F : Type} (ops : Binary32Ops F) {r e : Env} (h : r.vals
 /-- A store keeps the environment. -/
 theorem IStmt.exec_store_same (o : Oob) (x v : Expr) (st r : Env × List (BitVec 32))
     (h : (IStmt.store x v).exec o st = some r) : Env.Same r.1 st.1 := by
-  simp only [IStmt.exec, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+  simp only [IStmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
     Option.some.injEq] at h
   obtain ⟨_, _, _, _, _, _, rfl⟩ := h
   exact Env.Same.refl _
@@ -456,14 +456,14 @@ theorem IStmt.exec_loop_same (o : Oob) (i : String) (c : Nat) (body : List IStmt
   refine forRange_ext _ (fun b a => Env.Same b.1 a.1) (fun a => Env.Same.refl a.1)
     (by intro _ _ _ h1 h2; exact Env.Same.trans h1 h2) ?_ c st r h
   intro k a b hab
-  simp only [iLoopIter, Option.map_eq_some'] at hab
+  simp only [iLoopIter, Option.map_eq_some_iff] at hab
   obtain ⟨r', hr', rfl⟩ := hab
   exact Env.Ext.dropScope (execIStmts_ext o body _ r' hr')
 
 /-- An assignment as an indexed statement keeps the names and mutability. -/
 theorem IStmt.exec_assign_same (o : Oob) (m : String) (x : Expr) (st r : Env × List (BitVec 32))
     (h : (IStmt.stmt (.assign m x)).exec o st = some r) : Env.Same r.1 st.1 := by
-  simp only [IStmt.exec, Option.map_eq_some'] at h
+  simp only [IStmt.exec, Option.map_eq_some_iff] at h
   obtain ⟨r', hr', rfl⟩ := h
   exact Stmt.exec_assign_same m x _ _ hr'
 
@@ -471,7 +471,7 @@ theorem IStmt.exec_assign_same (o : Oob) (m : String) (x : Expr) (st r : Env × 
 theorem IStmt.exec_stmt_loop_same (o : Oob) (i : String) (c : Nat) (body : List Stmt)
     (st r : Env × List (BitVec 32)) (h : (IStmt.stmt (.loop i c body)).exec o st = some r) :
     Env.Same r.1 st.1 := by
-  simp only [IStmt.exec, Option.map_eq_some'] at h
+  simp only [IStmt.exec, Option.map_eq_some_iff] at h
   obtain ⟨r', hr', rfl⟩ := h
   exact Stmt.exec_loop_same i c body _ _ hr'
 
@@ -491,7 +491,7 @@ theorem IStmt.exec_vals (o : Oob) : ∀ (s : IStmt) (r e : Env × List (BitVec 3
     cases Expr.eval e.1 x with
     | none => exact .none
     | some k =>
-      simp only [Option.some_bind]
+      simp only [Option.bind_some]
       cases o.load e.2 k with
       | none => exact .none
       | some v => exact .some ⟨by rw [Env.vals_cons, Env.vals_cons, h.1], rfl⟩
@@ -500,11 +500,11 @@ theorem IStmt.exec_vals (o : Oob) : ∀ (s : IStmt) (r e : Env × List (BitVec 3
     cases Expr.eval e.1 x with
     | none => exact .none
     | some k =>
-      simp only [Option.some_bind]
+      simp only [Option.bind_some]
       cases Expr.eval e.1 y with
       | none => exact .none
       | some v =>
-        simp only [Option.some_bind]
+        simp only [Option.bind_some]
         cases o.store e.2 k v with
         | none => exact .none
         | some a => exact .some ⟨h.1, rfl⟩
@@ -551,7 +551,7 @@ theorem execIStmts_vals (o : Oob) : ∀ (ss : List IStmt) (r e : Env × List (Bi
     cases Expr.eval e.1 x with
     | none => exact .none
     | some k =>
-      simp only [Option.some_bind]
+      simp only [Option.bind_some]
       cases o.load e.2 k with
       | none => exact .none
       | some v =>
@@ -614,12 +614,12 @@ theorem execILet_ext (o : Oob) : ∀ (ss : List IStmt) (st r : Env × List (BitV
     simp only [execILet, Option.some.injEq] at h
     exact h ▸ Env.Ext.refl _
   | .stmt (.decl n x) :: ss, st, r, h => by
-    simp only [execILet, Option.bind_eq_bind, Option.bind_eq_some] at h
+    simp only [execILet, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨v, -, h⟩ := h
     exact Env.Ext.trans (execILet_ext o ss _ r h) (Env.Ext.cons _ (Env.Ext.refl _))
   | .stmt (.assign _ _) :: ss, st, r, h | .stmt (.loop _ _ _) :: ss, st, r, h
   | .load _ _ :: ss, st, r, h | .store _ _ :: ss, st, r, h | .loop _ _ _ :: ss, st, r, h => by
-    simp only [execILet, Option.bind_eq_bind, Option.bind_eq_some] at h
+    simp only [execILet, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨st', h1, h2⟩ := h
     exact Env.Ext.trans (execILet_ext o ss st' r h2) (IStmt.exec_ext o _ st st' h1)
 
@@ -643,7 +643,7 @@ theorem execILet_vals (o : Oob) : ∀ (ss : List IStmt) (r e : Env × List (BitV
     cases Expr.eval e.1 x with
     | none => exact .none
     | some k =>
-      simp only [Option.some_bind]
+      simp only [Option.bind_some]
       cases o.load e.2 k with
       | none => exact .none
       | some v =>

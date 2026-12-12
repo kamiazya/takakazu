@@ -187,7 +187,7 @@ theorem toUKernel?_dispatch (name : String) (p : UProgram) (k : UKernel)
     cases hef : Ir.bindParams p.params args with
     | none => rfl
     | some ef =>
-    simp only [Option.bind_eq_bind, Option.some_bind]
+    simp only [Option.bind_eq_bind, Option.bind_some]
     obtain ⟨env₀, fenv₀⟩ := ef
     -- Names for the parts of the program.
     generalize hcs : PerCell.counters p.core = cs at h3 hcounts hown hcellsOk hids
@@ -246,7 +246,7 @@ theorem toUKernel?_dispatch (name : String) (p : UProgram) (k : UKernel)
         | none => rw [he] at hn; cases hn
         | some c =>
           rw [he] at hn
-          simp only [Option.map_some', Option.some.injEq] at hn
+          simp only [Option.map_some, Option.some.injEq] at hn
           have hcell : cell t = c.toNat := by
             show (cellOf cs e₀ t).getD 0 = _
             rw [cellOf, he]; rfl

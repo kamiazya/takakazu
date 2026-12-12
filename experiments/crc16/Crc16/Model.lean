@@ -161,9 +161,9 @@ theorem crcProgram_eval_stepU32 (magic id : BitVec 32) :
         (byteOf id 0)) (byteOf id 8)) (byteOf id 16)) (byteOf id 24)) := by
   have h0 : Ir.execStmts (Ir.paramEnv ["magic", "id"] [magic, id]) [.decl "c" (.lit 0xFFFF)] =
       some (env0 0xFFFF magic id) := rfl
-  simp only [crcProgram, Ir.Program.eval, Ir.execStmts_append, h0, Option.some_bind,
+  simp only [crcProgram, Ir.Program.eval, Ir.execStmts_append, h0, Option.bind_some,
     byteStmts_first, byteStmts_next, byteExpr_env0, byteExpr_env1_magic, byteExpr_env1_id,
-    Option.map_some', Option.bind_eq_bind]
+    Option.map_some, Option.bind_eq_bind]
   rfl
 
 /-- The branch-free update equals the bitwise one on every register and byte. By

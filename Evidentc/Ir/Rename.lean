@@ -62,10 +62,7 @@ def prefixDecls (p : String) (ds : List (String × FExpr)) : List (String × FEx
 /-- Adding a prefix is injective. -/
 theorem prefix_injective (p : String) : ∀ a b : String, p ++ a = p ++ b → a = b := by
   intro a b h
-  have h' := congrArg String.data h
-  simp only [String.data_append, List.append_cancel_left_eq] at h'
-  cases a; cases b
-  simp_all
+  exact (String.append_right_inj p).1 h
 
 section Rename
 

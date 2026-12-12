@@ -125,7 +125,7 @@ theorem exec_load (o : OobOf F) (st : Ir.FState F) (n : String) (a : Nat) (e : I
     (arr : List F) (v : F) (he : e.eval st.1 = some x) (ha : st.2.2[a]? = some arr)
     (hl : o.load arr x = some v) :
     (Ir.FIStmt.load n a e).exec ops o st = some (st.1, (n, v) :: st.2.1, st.2.2) := by
-  simp only [Ir.FIStmt.exec, Option.bind_eq_bind, he, ha, hl, Option.some_bind]
+  simp only [Ir.FIStmt.exec, Option.bind_eq_bind, he, ha, hl, Option.bind_some]
   rfl
 
 theorem exec_store (o : OobOf F) (st : Ir.FState F) (a : Nat) (e : Ir.Expr) (val : Ir.FExpr)
@@ -133,12 +133,12 @@ theorem exec_store (o : OobOf F) (st : Ir.FState F) (a : Nat) (e : Ir.Expr) (val
     (hv : val.evalWith ops st.1 st.2.1 = some v) (ha : st.2.2[a]? = some arr)
     (hs : o.store arr x v = some arr') :
     (Ir.FIStmt.store a e val).exec ops o st = some (st.1, st.2.1, st.2.2.set a arr') := by
-  simp only [Ir.FIStmt.exec, Option.bind_eq_bind, he, hv, ha, hs, Option.some_bind]
+  simp only [Ir.FIStmt.exec, Option.bind_eq_bind, he, hv, ha, hs, Option.bind_some]
   rfl
 
 theorem execFIStmts_cons (o : OobOf F) (st st' : Ir.FState F) (s : Ir.FIStmt) (ss : List Ir.FIStmt)
     (h : s.exec ops o st = some st') : Ir.execFIStmts ops o st (s :: ss) = Ir.execFIStmts ops o st' ss := by
-  simp only [Ir.execFIStmts, Option.bind_eq_bind, h, Option.some_bind]
+  simp only [Ir.execFIStmts, Option.bind_eq_bind, h, Option.bind_some]
 
 theorem length_mid (P : Params) (cur prev : List F) (j i : Nat) :
     (mid ops P cur prev j i).length = P.n * P.n := by simp [mid]
@@ -276,7 +276,7 @@ theorem inner_loop (P : Params) (hP : P.valid = true) (cur prev : List F) (hc : 
       some ([("j", false, BitVec.ofNat 32 j)], [], [cur, mid ops P cur prev j m])
   | 0, _ => rfl
   | m + 1, hm => by
-    rw [forRange_succ, inner_loop P hP cur prev hc j hj m (by omega), Option.some_bind,
+    rw [forRange_succ, inner_loop P hP cur prev hc j hj m (by omega), Option.bind_some,
       iter ops P hP cur prev hc j m hj (by omega)]
 
 /-- The end of a row is the start of the next one. -/
@@ -300,7 +300,7 @@ theorem outer_iter (P : Params) (hP : P.valid = true) (cur prev : List F) (hc : 
   unfold Ir.fLoopIter
   rw [execFIStmts_cons ops _ _ _ _ _ ((Ir.FIStmt.exec_loop ops _ _ _ _ _).trans
     (inner_loop ops P hP cur prev hc j hj (P.n - 2) (by omega)))]
-  simp only [Ir.execFIStmts, Option.map_some', mid_row]
+  simp only [Ir.execFIStmts, Option.map_some, mid_row]
 
 /-- The first `m` iterations of the outer loop do the first `m` rows. -/
 theorem outer_loop (P : Params) (hP : P.valid = true) (cur prev : List F) (hc : cur.length = P.n * P.n) :
@@ -308,7 +308,7 @@ theorem outer_loop (P : Params) (hP : P.valid = true) (cur prev : List F) (hc : 
       ([], [], [cur, mid ops P cur prev 0 0]) = some ([], [], [cur, mid ops P cur prev m 0])
   | 0, _ => rfl
   | m + 1, hm => by
-    rw [forRange_succ, outer_loop P hP cur prev hc m (by omega), Option.some_bind,
+    rw [forRange_succ, outer_loop P hP cur prev hc m (by omega), Option.bind_some,
       outer_iter ops P hP cur prev hc m (by omega)]
 
 theorem mid_start (P : Params) (cur prev : List F) (hp : prev.length = P.n * P.n) :
@@ -342,7 +342,7 @@ theorem program_runWith (P : Params) (hP : P.valid = true) (cur prev : List F)
     show [cur, prev] = [cur, mid ops P cur prev 0 0] by rw [mid_start ops P cur prev hp],
     execFIStmts_cons ops _ _ _ _ _ ((Ir.FIStmt.exec_loop ops _ _ _ _ _).trans
       (outer_loop ops P hP cur prev hc (P.n - 2) (by omega)))]
-  simp only [Ir.execFIStmts, Option.map_some', mid_end]
+  simp only [Ir.execFIStmts, Option.map_some, mid_end]
 
 end
 

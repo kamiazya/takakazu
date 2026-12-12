@@ -306,7 +306,7 @@ theorem lowerExpr_eval_of (env : Ir.Env) : ∀ (e : Ir.Expr),
       | none => rfl
       | some y =>
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y hz hb'
-        simp only [Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_neg hy]
   | .select op a b t f, h, g => by
     go_simp

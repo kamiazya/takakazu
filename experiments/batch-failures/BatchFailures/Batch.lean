@@ -136,7 +136,7 @@ theorem run_independent (f : α → Outcome β ε) (xs ys : List α) (σ : List 
 /-- A successful element is observed with its value, whatever the other elements return. -/
 theorem run_ok (f : α → Outcome β ε) (xs : List α) (σ : List Nat) (i : Nat) (x : α) (v : β)
     (hx : xs[i]? = some x) (hv : f x = .ok v) (hi : i ∈ σ) : run f xs σ i = some (.ok v) := by
-  rw [run_apply, if_pos hi, hx, Option.map_some', hv]
+  rw [run_apply, if_pos hi, hx, Option.map_some, hv]
 
 /-- Scalar correctness lifts to the batch: every written cell is admitted by the declaration
 at its input. -/
@@ -144,7 +144,7 @@ theorem run_admits [DecidableEq ε] {req : Requirement α} {d : Decl α β ε}
     {f : α → Outcome β ε} (hs : Satisfies req d f) (xs : List α) (σ : List Nat)
     (hd : ∀ x, x ∈ xs → d.space x = true) (i : Nat) (x : α) (hx : xs[i]? = some x)
     (hi : i ∈ σ) : ∃ o, run f xs σ i = some o ∧ d.Admits x o := by
-  refine ⟨f x, by rw [run_apply, if_pos hi, hx, Option.map_some'], ?_⟩
+  refine ⟨f x, by rw [run_apply, if_pos hi, hx, Option.map_some], ?_⟩
   exact (checkAt_parts (checkAt_of_satisfies hs x)).2 (hd x (List.mem_of_getElem? hx))
 
 /-! ## Input-index precedence: all-or-nothing -/

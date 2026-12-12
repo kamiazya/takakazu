@@ -496,7 +496,7 @@ theorem filterAt_sound (base : Gen) (s : Spec) :
       cases hr : filterAt base s rest with
       | none => simp [hr] at h
       | some p =>
-        simp only [hr, Option.map_some', Option.some.injEq, Prod.mk.injEq] at h
+        simp only [hr, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
         have := ih p.1 p.2 hr
         exact ⟨this.1, by simp; omega⟩

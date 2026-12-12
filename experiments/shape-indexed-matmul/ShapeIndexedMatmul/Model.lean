@@ -165,7 +165,7 @@ theorem getElem?_flat (A : Matrix m n) (i : Fin m) (j : Fin n) :
     rw [Nat.add_comm, Nat.add_mul_div_right _ _ hn, Nat.div_eq_of_lt j.isLt, Nat.zero_add]
   have hmod : (i * n + j) % n = j := by
     rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt j.isLt]
-  simp only [flat, List.getElem?_map, List.getElem?_range (index_lt i j), Option.map_some', hdiv,
+  simp only [flat, List.getElem?_map, List.getElem?_range (index_lt i j), Option.map_some, hdiv,
     hmod, getD_fin]
 
 /-- Reading a matrix back from its flat representation gives the matrix. -/

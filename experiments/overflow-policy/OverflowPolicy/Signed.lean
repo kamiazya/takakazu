@@ -72,7 +72,7 @@ include hx hy
 /-- The overflow flag is `1` exactly on signed overflow, and `0` otherwise. -/
 theorem signedOverflow_eval :
     (signedOverflow x y).eval env = some (if a.saddOverflow b then 1 else 0) := by
-  simp only [signedOverflow, Expr.eval, hx, hy, Option.bind_eq_bind, Option.some_bind,
+  simp only [signedOverflow, Expr.eval, hx, hy, Option.bind_eq_bind, Option.bind_some,
     Option.pure_def, Option.some.injEq]
   apply BitVec.eq_of_toNat_eq
   rw [ushiftRight_31, msb_overflow]
@@ -81,15 +81,15 @@ theorem signedOverflow_eval :
 /-- The wrapping `i32` sum. -/
 theorem i32Wrapping_eval :
     ((i32Wrapping x y).eval env).map BitVec.toInt = some (I32.wrappingAdd a.toInt b.toInt) := by
-  simp only [i32Wrapping, Expr.eval, hx, hy, Option.bind_eq_bind, Option.some_bind,
-    Option.pure_def, Option.map_some', BitVec.toInt_add, I32.wrappingAdd]
+  simp only [i32Wrapping, Expr.eval, hx, hy, Option.bind_eq_bind, Option.bind_some,
+    Option.pure_def, Option.map_some, BitVec.toInt_add, I32.wrappingAdd]
 
 /-- The saturating `i32` sum. -/
 theorem i32Saturating_eval :
     ((i32Saturating x y).eval env).map BitVec.toInt = some (I32.saturatingAdd a.toInt b.toInt) := by
   have ho := signedOverflow_eval env x y a b hx hy
-  simp only [i32Saturating, Expr.eval, ho, hx, hy, Option.bind_eq_bind, Option.some_bind,
-    Option.pure_def, Option.map_some', CmpOp.apply, Option.some.injEq]
+  simp only [i32Saturating, Expr.eval, ho, hx, hy, Option.bind_eq_bind, Option.bind_some,
+    Option.pure_def, Option.map_some, CmpOp.apply, Option.some.injEq]
   have hia := toInt_32 a
   have hib := toInt_32 b
   have ha := a.isLt
@@ -122,13 +122,13 @@ theorem i32Checked_eval :
       some (checkedWords ((I32.checkedAdd a.toInt b.toInt).map (BitVec.ofInt 32))) := by
   have ho := signedOverflow_eval env x y a b hx hy
   simp only [i32Checked, List.mapM_cons, List.mapM_nil, Expr.eval, ho, hx, hy,
-    Option.bind_eq_bind, Option.some_bind, Option.pure_def, CmpOp.apply, I32.checkedAdd_toInt]
+    Option.bind_eq_bind, Option.bind_some, Option.pure_def, CmpOp.apply, I32.checkedAdd_toInt]
   by_cases hov : a.saddOverflow b = true
   · simp only [hov, if_true, show ((1 : BitVec 32) == 0) = false by decide, Bool.false_eq_true,
-      if_false, Option.map_none', checkedWords]
+      if_false, Option.map_none, checkedWords]
   · simp only [Bool.not_eq_true] at hov
     simp only [hov, Bool.false_eq_true, if_false, show ((0 : BitVec 32) == 0) = true by decide,
-      if_true, Option.map_some', checkedWords, Option.some.injEq, List.cons.injEq, and_true]
+      if_true, Option.map_some, checkedWords, Option.some.injEq, List.cons.injEq, and_true]
     apply BitVec.eq_of_toInt_eq
     rw [BitVec.toInt_add, BitVec.toInt_ofInt]
 
@@ -136,7 +136,7 @@ theorem i32Checked_eval :
 theorem i32Widening_eval : ∃ lo hi, (i32Widening x y).mapM (Expr.eval env) = some [lo, hi] ∧
     hi.toInt * 2 ^ 32 + lo.toNat = I32.wideningAdd a.toInt b.toInt := by
   simp only [i32Widening, List.mapM_cons, List.mapM_nil, Expr.eval, hx, hy, Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def, CmpOp.apply, BitVec.ult_eq_decide_lt]
+    Option.bind_some, Option.pure_def, CmpOp.apply, BitVec.ult_eq_decide_lt]
   refine ⟨_, _, rfl, ?_⟩
   have ha := a.isLt
   have hb := b.isLt
@@ -171,8 +171,8 @@ include hx
 
 theorem toI32Saturating_eval :
     ((toI32Saturating x).eval env).map BitVec.toInt = some (U32.toI32Saturating a.toNat) := by
-  simp only [toI32Saturating, Expr.eval, hx, Option.bind_eq_bind, Option.some_bind,
-    Option.pure_def, Option.map_some', CmpOp.apply, BitVec.ult_eq_decide, Option.some.injEq,
+  simp only [toI32Saturating, Expr.eval, hx, Option.bind_eq_bind, Option.bind_some,
+    Option.pure_def, Option.map_some, CmpOp.apply, BitVec.ult_eq_decide, Option.some.injEq,
     U32.toI32Saturating, Nat.min_def, toNat_8]
   have := a.isLt
   by_cases h : a.toNat < 2 ^ 31
@@ -183,8 +183,8 @@ theorem toI32Saturating_eval :
 
 theorem toU32Saturating_eval :
     ((toU32Saturating x).eval env).map BitVec.toNat = some (I32.toU32Saturating a.toInt) := by
-  simp only [toU32Saturating, Expr.eval, hx, Option.bind_eq_bind, Option.some_bind,
-    Option.pure_def, Option.map_some', CmpOp.apply, BitVec.ult_eq_decide, Option.some.injEq,
+  simp only [toU32Saturating, Expr.eval, hx, Option.bind_eq_bind, Option.bind_some,
+    Option.pure_def, Option.map_some, CmpOp.apply, BitVec.ult_eq_decide, Option.some.injEq,
     I32.toU32Saturating, toNat_8]
   have := a.isLt
   rw [toInt_32]
@@ -201,7 +201,7 @@ theorem castChecked_toI32 :
     (castChecked x).mapM (Expr.eval env) =
       some (checkedWords ((U32.toI32Checked a.toNat).map (BitVec.ofInt 32))) := by
   simp only [castChecked, List.mapM_cons, List.mapM_nil, Expr.eval, hx, Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def, CmpOp.apply, BitVec.ult_eq_decide, U32.toI32Checked_eq, toNat_8]
+    Option.bind_some, Option.pure_def, CmpOp.apply, BitVec.ult_eq_decide, U32.toI32Checked_eq, toNat_8]
   by_cases h : a.toNat < 2 ^ 31
   · simp [h, checkedWords]
   · simp [h, checkedWords]
@@ -211,7 +211,7 @@ theorem castChecked_toU32 :
     (castChecked x).mapM (Expr.eval env) =
       some (checkedWords ((I32.toU32Checked a.toInt).map (BitVec.ofNat 32))) := by
   simp only [castChecked, List.mapM_cons, List.mapM_nil, Expr.eval, hx, Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def, CmpOp.apply, BitVec.ult_eq_decide, I32.toU32Checked_eq, toNat_8]
+    Option.bind_some, Option.pure_def, CmpOp.apply, BitVec.ult_eq_decide, I32.toU32Checked_eq, toNat_8]
   by_cases h : a.toNat < 2 ^ 31
   · simp [h, checkedWords]
   · simp [h, checkedWords]

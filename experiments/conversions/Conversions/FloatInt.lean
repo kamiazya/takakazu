@@ -242,7 +242,7 @@ theorem rust_wgsl_agree_u32 (x : BitVec 32) (hf : isFinite x = true) (h0 : 0 ≤
   · simp only [rustAsU32, hn, hi, Bool.false_eq_true, if_false, uSaturating, Nat.min_def]
     simp only [wgslU32Max] at hle
     split <;> omega
-  · simp only [wgslToU32, hf, if_true, Option.map_some', Option.some.injEq, wgslU32Max,
+  · simp only [wgslToU32, hf, if_true, Option.map_some, Option.some.injEq, wgslU32Max,
       Nat.min_def] at hle ⊢
     split <;> omega
 

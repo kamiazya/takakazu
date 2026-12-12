@@ -109,7 +109,7 @@ each with its criterion, its reason and the evidence that bears on it. -/
 theorem mem_gapsOf {rs : List Requirement} {x : Gap} :
     x ∈ q.gapsOf rs ↔
       ∃ r ∈ rs, ∃ g, q.judge r = some g ∧ x = ⟨r.criterion, g, q.gapEvidence r g⟩ := by
-  simp only [gapsOf, List.mem_filterMap, Option.map_eq_some']
+  simp only [gapsOf, List.mem_filterMap, Option.map_eq_some_iff]
   constructor
   · rintro ⟨r, hr, g, hg, rfl⟩; exact ⟨r, hr, g, hg, rfl⟩
   · rintro ⟨r, hr, g, hg, rfl⟩; exact ⟨r, hr, g, hg, rfl⟩
