@@ -1,4 +1,4 @@
-import Mathlib.Data.Complex.ExponentialBounds
+import Mathlib.Analysis.Complex.ExponentialBounds
 import Binary32Real.Convert
 import Evidentc.Ir.Exp
 
