@@ -36,7 +36,8 @@ theorem: NAME._native.TACTIC.ax_I or NAME._native.TACTIC.ax_I_J, as in
 Lean.ofReduceBool, for every option above, when the auxiliary axiom's prefix is the name of
 the theorem reported; an auxiliary axiom named after another theorem is an axiom like any
 other. Such a name could also be declared by hand with `axiom`; scripts/lint-experiments.py
-reports every declared axiom in the Lean sources of the experiments and shared packages.
+reports every declared axiom in the Lean sources of the experiments and shared packages: the
+keyword anywhere outside comments and strings, and an axiom that a program adds.
 
 Prints one line for each report it accepted, then a summary, and exits with code 0. Otherwise
 prints one line for each problem on standard error, which names the theorem and the axiom,

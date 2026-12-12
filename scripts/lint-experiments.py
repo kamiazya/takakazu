@@ -154,7 +154,9 @@ USED_FILES = ("tested-claims.txt", "cost.json", "check_vectors.py", "vectors_cpu
               "generate-crate.sh", "mutants.py")
 # What the Lean sources must not have, outside comments and strings: (code, pattern, what).
 SOURCE_CHECKS = [
-    ("E-source-axiom", r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|unsafe|noncomputable)\s+)*axiom\s",
+    # The keyword anywhere in the code, not only at the start of a line: after `in`, after
+    # attributes or another declaration on the same line. Also an axiom added by a program.
+    ("E-source-axiom", r"(?<![\w.'\u00ab!?])axiom(?=\s)|\baxiomDecl\b|\bAxiomVal\b",
      "declares an axiom, which a theorem outside Axioms.lean can use unseen"),
     ("E-source-sorry", r"\bsorry(?:Ax)?\b",
      "has `sorry`, which Lean accepts with a warning: a theorem outside Axioms.lean can be unproven"),
@@ -1229,6 +1231,21 @@ CASES = [
     ("a private axiom with an attribute, in a namespace", [
         ("Bad/Model.lean", None, "namespace Bad\n  @[simp] private axiom assumed : False\nend Bad\n")],
      ["E-source-axiom"], "Bad/Model.lean:2"),
+    # The name of an auxiliary axiom of native evaluation holds `native_decide`, which
+    # E-source-native reports as well.
+    *[(f"an axiom declared {where}", [("Model.lean", None, text)], codes, f"Model.lean:{line}")
+      for where, text, line, codes in (
+          ("after `in`", "set_option pp.all true in axiom @Name@.t._native.native_decide.ax_1 : False\n", 1,
+           ["E-source-axiom", "E-source-native"]),
+          ("after two attributes", "@[simp] @[reducible] axiom X : False\n", 1, ["E-source-axiom"]),
+          ("after a definition on the same line", "def a := 1 axiom X : False\n", 1, ["E-source-axiom"]),
+          ("after a namespace on the same line", "namespace M axiom t._native.native_decide.ax_1 : False\nend M\n", 1,
+           ["E-source-axiom", "E-source-native"]),
+          ("on the line after its attribute", "@[simp]\naxiom X : False\n", 2, ["E-source-axiom"]),
+          ("by a program", "open Lean in\ndef add : CoreM Unit := addDecl (.axiomDecl v)\n", 2, ["E-source-axiom"]))],
+    ("names and fields with the word axiom", [
+        ("Model.lean", None, "def axiom_free := 1\ndef x := Foo.axiom\ndef «axiom» := 2\n"
+                             "def y := axioms\ntheorem @Name@.t : True := trivial\n")], [], None),
     ("a proof by sorry", [("Model.lean", None, "theorem @Name@.c : 1 + 1 = 2 := by sorry\n")],
      ["E-source-sorry"], "Model.lean:1"),
     ("a theorem that the kernel does not check", [
