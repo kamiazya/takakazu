@@ -52,7 +52,7 @@ The manifest (`lake exe generate manifest`) lists:
 - `let_split_cpu_bits`: **unknown**; it states the values that `check.sh` observes (rustc
   1.97.1, `-O`, x86_64 Linux, one machine), observed after H3 stopped at its cap, not counted as evidence.
 - `let_barrier_controls` (C2, C4): **unknown**; it states what `check.sh` observes on the CPU
-  (C2 (b) and C4 as expected, C2 (a) under both readings), observed after H3 stopped at its cap, not counted as evidence; C5 not
+  (C2 (b) and C4 as expected, C2 (a) under both readings, failed under reading 11), observed after H3 stopped at its cap, not counted as evidence; C5 not
   run.
 - `let_barrier_lavapipe`: **unknown**, not run (H3 stopped at a cap).
 - `let_split_time`, `let_barrier_wgsl` (that a `let` is a barrier in WGSL): **unknown**, not
@@ -157,13 +157,17 @@ G, so `D^A_O` undercounts the reassociations that the comparison can see.
 
 **Decision on the reading of C2 (a) (2026-12-12).** The maintainer delegated this decision to
 the agent that maintains the repository during the research preview. C2 (a) is read under
-reading 11, the reading decided before the implementation, so **C2 (a) failed**: the reading of
-section 3.7 under which it holds was chosen after the other result was seen, and is not used.
-Reading 11 was written as a reading of the predictions of section 6; it is applied here to C2 (a)
-as well, since C2 (a) counts admitted values in the same way. C2 (a) checks that the comparison
+reading 11, so **C2 (a) failed**. Reading 11 was decided before the implementation, but as a
+reading of the predictions of section 6; C2 (a) goes through the comparison of section 5.3,
+which counts admitted values by the definition of section 3.7 (see above), and reading 10 reads
+C2 (a) as written. Applying reading 11 to C2 (a) is a choice made on 2026-12-12, after both
+results were seen; it is made because reading 11 states what "admitted" means in general (a
+contraction candidate "is not admitted, since `A(F)` holds reassociations only"), and it is the
+choice under which the control fails rather than passes. The reading of section 3.7, under
+which C2 (a) holds, is not used. C2 (a) checks that the comparison
 of section 5.3 detects a reassociation (C2 (b) is the control of the decision rule). With
 control C2 (a) failed, the comparison is not shown to detect a reassociation that it should, so
-by section 8 a run on lavapipe with this rule would give no verdict; a new
+by section 8 a run on lavapipe would give no verdict; a new
 pre-registration, with a decision rule whose count of admitted values handles values that are
 both reassociations and contraction candidates, is needed before any verdict. `check.sh` still
 follows `pass_section_3_7` in its exit code, as described above, so a passing `check.sh` does
