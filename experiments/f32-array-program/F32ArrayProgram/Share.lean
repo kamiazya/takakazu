@@ -34,7 +34,7 @@ theorem FWord.evalWith_congr {f g : List (String × F)} (h : ∀ m, f.lookup m =
 /-- Two environments with the same lookups give an expression the same value. -/
 theorem FExpr.evalWith_congr (env : Env) {f g : List (String × F)} (h : ∀ m, f.lookup m = g.lookup m) :
     ∀ r : FExpr, r.evalWith ops env f = r.evalWith ops env g
-  | .var _ | .pow _ _ => by simp only [FExpr.evalWith, h]
+  | .var _ | .pow _ _ | .exponentField _ => by simp only [FExpr.evalWith, h]
   | .lit _ _ | .ofU32 _ => rfl
   | .add a b | .sub a b | .mul a b | .div a b => by
     simp only [FExpr.evalWith, FExpr.evalWith_congr env h a, FExpr.evalWith_congr env h b]

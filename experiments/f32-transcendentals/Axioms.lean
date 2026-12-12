@@ -40,3 +40,8 @@ import F32Transcendentals
 #print axioms Evidentc.Ir.Exp.twoBumps_checked
 #print axioms Evidentc.Ir.FExpr.evalWith_rename
 #print axioms Evidentc.Ir.execFDecls_rename
+#print axioms Evidentc.Ir.FExpr.toRust_evalF32
+#print axioms Evidentc.Ir.FExpr.toWgsl_evalF32
+#print axioms Evidentc.Ir.FExpr.exponentField_evalWith_rne
+#print axioms Evidentc.Ir.FExpr.exponentField_evalWith_rne_exact
+#print axioms Evidentc.Binary32.ofU32_exact_of_lt

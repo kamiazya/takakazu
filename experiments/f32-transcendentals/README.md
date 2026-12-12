@@ -10,7 +10,7 @@ Each function has its own modules: the program (`F32Transcendentals/<Function>.l
 
 The work was done in `experiments/exp-f32` and then split: the program, its lowerings, the generator and the tests, which need no mathlib, moved here with the pre-registration; the error bound, which needs mathlib, stayed in `experiments/exp-f32` (`ExpF32/LogBound.lean`), which requires this package. The program, the emitted code (but for the theorem names in its comments), the vectors and the static cost are those before the move.
 
-- **Exponent.** The IR has no bit cast from `f32` to `u32`, so the exponent is found by comparisons: an input below `1` is scaled by `2^64·2^63`; seven levels `y < 2^j ? (y, e) : (y / 2^j, e + j)`, `j = 64, …, 1`, bring `y` into `[1, 2)`; a comparison with `1.41421356` (the binary32 value just below `√2`) gives `m` in `[√2/2, √2)` and `k = e - 128`. Each scaling and each sum of the exponent is exact.
+- **Exponent.** The program was written when the IR could not read the bits of an `f32` (`FExpr.exponentField` came later, [The exponent field](#the-exponent-field-a-core-operation)), so the exponent is found by comparisons: an input below `1` is scaled by `2^64·2^63`; seven levels `y < 2^j ? (y, e) : (y / 2^j, e + j)`, `j = 64, …, 1`, bring `y` into `[1, 2)`; a comparison with `1.41421356` (the binary32 value just below `√2`) gives `m` in `[√2/2, √2)` and `k = e - 128`. Each scaling and each sum of the exponent is exact.
 - **Series.** `f = m - 1` (exact), `s = f / (f + 2)`, `z = s·s`, `p = z·(1/3 + z·(1/5 + z·(1/7 + z/9)))`, `l = 2s + 2s·p`: the series of `2·atanh(s)` up to `s^9`.
 - **Reconstruction.** `k·ln2Hi + (l + k·ln2Lo)`, with the split of `ln 2` of `exp`; `k·ln2Hi` is exact.
 
@@ -73,13 +73,21 @@ This module and its checks were written after the core's splicing of the exponen
 
 Not done: no error bound of the kernel against `0.7·e^(-a²) + 0.6·e^(-b²)` (`bumps_bounded_error`, unknown; the bound of each exponential, `Binary32Real.exp_f32_error`, is not composed here), no comparison with a reference other than the Lean vectors, no GPU run (`bumps_gpu_values`, unknown).
 
+## The exponent field, a core operation
+
+`FExpr.exponentField x`, the biased exponent field `E` of an `f32` variable `x` converted to `f32`, is an operation of the shared IR (`Evidentc/Ir.lean`, `Evidentc/Target/Binary32.lean`), lowered to `((x.to_bits() >> 23u32) & 255u32) as f32` in Rust and `f32((bitcast<u32>(x) >> 23u) & 255u)` in WGSL. Its unit is `f32-transcendentals/bits` (`governance/units/f32-transcendentals/bits.json`): the workaround it replaces is the exponent of `log` above, found by seven levels of comparisons and exact divisions (`F32Transcendentals.Log`). `log` is not changed to use it. `Axioms.lean` prints the axioms of the core theorems of the operation; no claim of a manifest of this experiment names them.
+
+- **Proven.** In `Binary32.rne` its value is the conversion of `E` where `x` is finite and none on an infinity or a NaN (`Evidentc.Ir.FExpr.exponentField_evalWith_rne`), and that conversion is exact (`exponentField_evalWith_rne_exact`, from `Evidentc.Binary32.ofU32_exact_of_lt`, which the kernel decides on the integers below `256`). Both are stated for a variable at the head of the `f32` environment only, not for one bound behind other names. The lowering theorems `Evidentc.Ir.FExpr.toRust_evalF32` and `toWgsl_evalF32` cover the new case.
+- **By definition, and assumed.** The new cases of the lowering theorems hold by definition: the value of the Rust and WGSL AST node is defined as the IR's, `ops.ofU32` of `ops.exponentField x`. That the printed text computes it (`to_bits` and `bitcast<u32>` reinterpret the bits, `>>` and `&` are the logical shift and the bitwise and, the conversion is the model's) is assumed (`Evidentc/Target/Rust.lean`, `Evidentc/Target/Wgsl.lean`). WGSL may flush a subnormal to zero (§ 15.7.2), which is outside `Binary32.rne`.
+- **Tested.** The `#guard` tests of the operation in `Evidentc/Target/Binary32.lean` (against the build machine's bits on the test inputs), `Evidentc/Ir.lean`, `Evidentc/Target/Rust.lean`, `Evidentc/Target/Wgsl.lean`, `Evidentc/Ir/RustLower.lean` and `Evidentc/Ir/WgslLower.lean`, run by `lake build` of evidentc. No emitted code that uses it is compiled or run here, and no GPU run.
+
 ## Files
 
 - `F32Transcendentals/Log.lean`: the program and its value (Lean core and evidentc only), with `#guard` tests of the values outside the domain.
 - `F32Transcendentals/LogKernel.lean`: the Rust and WGSL ASTs from the checked lowerings, each proven to return the program's value over every binary32 interface (Lean core and evidentc only).
 - `F32Transcendentals.lean`: imports the modules above, so that `lake build` checks them.
 - `Main.lean`: the generator (`log-rust`, `log-wesl`, `log-vectors`, `log-manifest`, `log-cost`; `sincos-rust`, `sincos-wesl`, `sincos-vectors`, `sincos-mutant NAME`, `sincos-manifest`, `sincos-cost`, `sincos-check SPEC`; `rings-rust`, `rings-wesl`, `rings-vectors`, `rings-mutant NAME`, `rings-manifest`, `rings-cost`, `rings-check SPEC`; `bumps-rust`, `bumps-wesl`, `bumps-vectors`, `bumps-manifest`, `bumps-cost`, `bumps-check SPEC`).
-- `Axioms.lean`: prints the axioms of the theorems of this package that the claims name. The error bounds are printed by `experiments/exp-f32/Axioms.lean`.
+- `Axioms.lean`: prints the axioms of the theorems of this package that the claims name, and of the core theorems of the exponent field (above). The error bounds are printed by `experiments/exp-f32/Axioms.lean`.
 - `check_log_vectors.py`: an implementation in Python with exact rational arithmetic (it reuses the rounding and the operations of `../exp-f32/check_vectors.py`), and `ln x` at 60 digits.
 - `log_cpu.rs`: the compiled Rust against the Lean vectors and against the bound on every positive normal value.
 - `log-cost.json`: the static cost: 16 `f32.add`, 2 `f32.sub`, 11 `f32.mul`, 8 `f32.div`, 18 `f32.lt` and 18 `select`.

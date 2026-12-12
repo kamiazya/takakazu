@@ -580,6 +580,7 @@ def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
   | .trunc a => .trunc a.toRust
   | .floor a => .floor a.toRust
   | .ofBits w => .fromBits w.toRust
+  | .exponentField x => .exponentField x
   | .selectLt a b t f => .ifElse .lt (.paren a.toRust) (.paren b.toRust) t.toRust f.toRust
 
 /-- A lowered word reads a variable. -/
@@ -635,7 +636,7 @@ theorem Ir.FExpr.powToRust_hasVar (x : String) (n : Nat) (hn : 1 ≤ n) :
 
 /-- An `f32` expression that reads a variable in the IR's sense reads one in Rust. -/
 theorem Ir.FExpr.hasVar_toRust : ∀ e : Ir.FExpr, e.hasVar = true → e.toRust.hasVar = true
-  | .var _, _ => rfl
+  | .var _, _ | .exponentField _, _ => rfl
   | .lit _ _, h => by simp [Ir.FExpr.hasVar] at h
   | .add a b, h | .sub a b, h | .mul a b, h | .div a b, h => by
     simp only [Ir.FExpr.hasVar, Bool.or_eq_true] at h
@@ -669,7 +670,7 @@ theorem Ir.FExpr.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     (fenv : List (String × F)) :
     ∀ e : Ir.FExpr, e.checked = true →
       Rust.Expr.evalF32 ops env fenv e.toRust = e.evalWith ops env fenv
-  | .var n, _ => rfl
+  | .var _, _ | .exponentField _, _ => rfl
   | .lit m e, h => by
     simp only [Ir.FExpr.checked] at h
     simp only [Ir.FExpr.toRust, Rust.Expr.evalF32, h, if_true, Ir.FExpr.evalWith]
@@ -816,6 +817,14 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.sub (.var "a") (.neg (.var "b"))).toRust.print = "(a) - (-b)"
 #guard (Ir.FExpr.mul (.var "x") (.neg (.lit 15 1))).toRust.print = "(x) * (-1.5)"
 #guard (Ir.FExpr.neg (.add (.var "a") (.var "b"))).toRust.print = "-((a) + (b))"
+-- The exponent field (`exponentField`) prints as `((x.to_bits() >> 23u32) & 255u32) as f32`; the
+-- program's lowering has the IR's value (`E - 127` of `0.75` is `-1`; `+∞` has none).
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.sub (.exponentField "x") (.lit 127 0))).toRust "f").print =
+  "pub fn f(x: f32) -> f32 {\n    (((x.to_bits() >> 23u32) & 255u32) as f32) - (127.)\n}"
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.sub (.exponentField "x") (.lit 127 0))).toRust "f").evalF32
+  Binary32.rne [.inr 0x3F400000] = some 0xBF800000
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.sub (.exponentField "x") (.lit 127 0))).toRust "f").evalF32
+  Binary32.rne [.inr 0x7F800000] = none
 
 -- `min`, `max` and `clamp` print as the comparison and the choice that define them, not as
 -- `f32::min`, `f32::max` or `f32::clamp`, whose results on a NaN differ.
