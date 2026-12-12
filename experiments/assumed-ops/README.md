@@ -261,12 +261,11 @@ root, in namespace `Evidentc.Assumed` (it was `AssumedOps`), otherwise unchanged
 This experiment keeps `expOp` (in `AssumedOps/Contract.lean`, namespace `AssumedOps`), the channel,
 the claims and the generator, which import the library's modules and open `Evidentc.Assumed`; the
 bound layer stays in `experiments/assumed-ops-bound`. The statements of the hypotheses, their
-outcomes and the claims' statuses are unchanged. The theorems keep their statements and axioms;
-only the names of the moved declarations changed, from `AssumedOps.…` to `Evidentc.Assumed.…`:
-in `Axioms.lean` (still 16 `#print axioms` lines, those of the moved theorems included), in the claims' evidence
-and scope (the theorems, `AProgram.ofCore` and the module `Evidentc.Assumed.Target`), and in one
-doc comment of the generated Rust (`AProgram.toRust_results_iff`). `check.sh` reads the moved
-names in the claims' evidence and requires each in `Axioms.lean`, as before the move. The
-generated Rust, WGSL, vectors and manifest were compared byte for byte with those built from
-the commit before the move (`git archive`, `cmp`), with each moved name replaced by its old name:
-they are the same.
+outcomes, the claims (status, evidence and scope) and the generated files are unchanged. The
+claims of this experiment and of experiments/exp-realization-choice still name the theorems by
+their names before the move: `AssumedOps/Names.lean` declares each old name as a theorem with the
+moved theorem's statement, proven by it (and `AssumedOps.AProgram.ofCore` as the moved
+definition), and `AssumedOps/Target.lean`, which the claim `target_semantics_faithful` names,
+imports `Evidentc.Assumed.Target`. `Axioms.lean` prints the axioms of both names of each moved
+theorem; only `Axioms.lean` imports `AssumedOps/Names.lean`, so the modules that open both
+namespaces see one name for each theorem.

@@ -38,7 +38,7 @@ def rowClaimsAll : List Claim :=
 /-- This experiment's proven claims about the selector. -/
 def selectorClaims : List Claim := [
   ⟨"table_sound", .proven,
-    "ExpRealizationChoice.Bound.table_sound (ExpRealizationChoice.Bound.rustNative_sound from AssumedOps.Bound.channel_error_rust and Evidentc.Assumed.AProgram.toRust_results_iff; ExpRealizationChoice.Bound.rustPoly_sound from ExpRealizationChoice.Bound.poly_channel_error, Evidentc.Assumed.permits_ofCore and Evidentc.Assumed.AProgram.toRust_results_iff)",
+    "ExpRealizationChoice.Bound.table_sound (ExpRealizationChoice.Bound.rustNative_sound from AssumedOps.Bound.channel_error_rust and AssumedOps.AProgram.toRust_results_iff; ExpRealizationChoice.Bound.rustPoly_sound from ExpRealizationChoice.Bound.poly_channel_error, AssumedOps.permits_ofCore and AssumedOps.AProgram.toRust_results_iff)",
     "every Rust row of the table with a bound of n·u meets it: for finite paper, wash in [2^-8, 1] and finite v, k ≥ 0 with v·k ≤ 16, every result of the row's Rust AST, each call of exp returning any result that the Rust contract AssumedOps.Bound.rustExp permits, is finite and within n·u relative of paper·wash·e^(−v·k); the WGSL rows have no bound"⟩,
   ⟨"selector_sound", .proven,
     "ExpRealizationChoice.select_sound, ExpRealizationChoice.sound_select, ExpRealizationChoice.Bound.select_sound_bound",

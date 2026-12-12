@@ -27,7 +27,7 @@ def rustTemplate : String :=
   "/// |x| <= 87 (claim rust_exp_within_bound, assumed for x86_64 Linux with the C library's expf).\n" ++
   "$exp\n\n" ++
   "/// paper * wash * e^(-v k), with e^y by Rust's f32::exp. Lean theorem\n" ++
-  "/// Evidentc.Assumed.AProgram.toRust_results_iff: the results of this function's AST are those the IR\n" ++
+  "/// AssumedOps.AProgram.toRust_results_iff: the results of this function's AST are those the IR\n" ++
   "/// program AssumedOps.Channel.program permits; AssumedOps.Bound.channel_error_rust: under the\n" ++
   "/// assumed bound of exp, for paper, wash in [2^-8, 1] and v, k >= 0 with v k <= 16, within 21u\n" ++
   "/// relative, u = 2^-24. Outside that domain nothing is claimed.\n" ++

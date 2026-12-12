@@ -5,8 +5,7 @@
 #
 # Steps: evident-std and the shared evidentc library each on its own; the proofs of this package
 # (Lean core, evident-std and evidentc, no mathlib); the library, the proofs and the axioms under
-# a bound of 4 GiB of virtual memory; no native_decide; the axioms of the theorems, also of those
-# that moved to evidentc (Evidentc.Assumed); generation
+# a bound of 4 GiB of virtual memory; no native_decide; the axioms of the theorems; generation
 # (rust, rust-poly, wesl, vectors, manifest); rustc and naga on the
 # emitted code (scripts/check-generated.sh); the Lean vectors against Python, with a negative
 # control; the compiled channel against the vectors and the proven bound; Rust's f32::exp on every
@@ -80,8 +79,8 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
-# compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 16 <<<"$axioms"
+# compiler (Lean.ofReduceBool). 26: the moved theorems are printed under both names (AssumedOps.Names).
+python3 -I ../../scripts/check-axioms.py check --count 26 <<<"$axioms"
 
 checker=../../scripts/check-generated.sh
 # What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
@@ -109,7 +108,7 @@ if grep -qF '.exp()' out/assumed_ops_poly.rs; then
   exit 1
 fi
 
-step "every theorem named by a proven claim (also those moved to Evidentc.Assumed) is listed in Axioms.lean, or for the bound layer in ../assumed-ops-bound/Axioms.lean"
+step "every theorem named by a proven claim is listed in Axioms.lean, or for the bound layer in ../assumed-ops-bound/Axioms.lean"
 python3 - Axioms.lean ../assumed-ops-bound/Axioms.lean out/manifest.json <<'PY'
 import json, re, sys
 axioms, bound_axioms, manifest = sys.argv[1:]
@@ -120,9 +119,7 @@ missing, named = [], {"here": 0, "assumed-ops-bound": 0}
 for c in json.load(open(manifest))["claims"]:
     if c["status"] != "proven":
         continue
-    # Evidentc.Assumed: the theorems of H1 and H2, moved to the evidentc library; they are still
-    # listed and checked in this experiment's Axioms.lean.
-    for name in re.findall(r"\b((?:AssumedOps|Evidentc\.Assumed|Binary32Real)\.[A-Za-z0-9_.?]+?)(?=[,; )`]|$)", c["evidence"]):
+    for name in re.findall(r"\b((?:AssumedOps|Binary32Real)\.[A-Za-z0-9_.?]+?)(?=[,; )`]|$)", c["evidence"]):
         # The bound layer needs mathlib: it is proven in experiments/assumed-ops-bound, whose
         # check.sh prints the axioms of its Axioms.lean. This package does not require it.
         bound = name.startswith("AssumedOps.Bound.") or name.startswith("Binary32Real.")
