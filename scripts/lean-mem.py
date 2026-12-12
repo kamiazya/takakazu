@@ -9,7 +9,8 @@ Runs COMMAND with a bound of N KiB of virtual memory (RLIMIT_AS, as `ulimit -v N
 command runs, the resident set of every process in its session (COMMAND and the processes it
 starts, at any depth, unless one starts a session of its own) is read from /proc every 0.1 s;
 when one is over RSS_KIB, every process of the session is killed (SIGKILL), also one in a process
-group of its own. Swapped-out memory (VmSwap) counts with the resident set. When the command ends, the
+group of its own. Swapped-out memory (VmSwap) counts with the resident set (the self-test does
+not cover it: it needs a machine that swaps). When the command ends, the
 largest resident set of the processes that were waited for (getrusage(RUSAGE_CHILDREN)) is
 compared too, for a peak shorter than the interval. The exit code is 3 when a process was over
 RSS_KIB, with one line on standard error:
