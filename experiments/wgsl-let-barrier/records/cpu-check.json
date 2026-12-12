@@ -1,0 +1,16 @@
+{"function": "cube_lit_diff", "v": 64, "g": 2097152, "r": 1048576, "compared": 3145792, "nan": 0, "nan_differ": 0, "mismatched": 0, "lean_o_mismatched": 0, "lean_s_mismatched": 0}
+{"control": "C2a", "v": 64, "v_differ": 64, "vg_differ": 945303, "vg_admitted": 945303, "vg_contraction_candidates": 150729, "pass_section_3_7": true, "pass_section_5_4": false}
+{"control": "C2b1", "items": 3145728, "rule": "verdict: the let is a barrier; D^A_O 1368262, D^A_S 0, D^C_O 209961, D^C_S 0, S equals O on D^A_O 0, S equals the tree on D^A_O 1368262", "pass": true}
+{"control": "C2b2", "items": 3145728, "rule": "verdict: not a barrier; D^A_O 1368262, D^A_S 1368262, D^C_O 209961, D^C_S 209961, S equals O on D^A_O 1368262, S equals the tree on D^A_O 0", "pass": true}
+{"control": "C2b3", "items": 3145728, "rule": "verdict: inconclusive: mixed; D^A_O 1368262, D^A_S 1, D^C_O 209961, D^C_S 0, S equals O on D^A_O 1, S equals the tree on D^A_O 1368261", "pass": true}
+{"control": "C2b4", "items": 3145728, "rule": "verdict: inconclusive: no power; D^A_O 0, D^A_S 0, D^C_O 0, D^C_S 0, S equals O on D^A_O 0, S equals the tree on D^A_O 0", "pass": true}
+{"function": "cube", "v": 1, "g": 2097152, "r": 1048576, "compared": 3145729, "nan": 0, "nan_differ": 0, "mismatched": 0, "lean_o_mismatched": 0, "lean_s_mismatched": 0}
+{"function": "cube_tenth", "v": 64, "g": 2097152, "r": 1048576, "compared": 3145792, "nan": 0, "nan_differ": 0, "mismatched": 0, "lean_o_mismatched": 0, "lean_s_mismatched": 0}
+{"function": "sum_lit", "v": 64, "g": 2097152, "r": 1048576, "compared": 3145792, "nan": 0, "nan_differ": 0, "mismatched": 0, "lean_o_mismatched": 0, "lean_s_mismatched": 0}
+{"function": "fast_two_sum_err", "v": 1, "g": 2097152, "r": 1048576, "compared": 3145729, "nan": 0, "nan_differ": 0, "mismatched": 0, "lean_o_mismatched": 0, "lean_s_mismatched": 0}
+{"control": "C4", "cube_tenth_values": ["0x3e29079b", "0x3e29079c"], "fast_two_sum_err_tree": "0x34000000", "sum_minus_a": "0x3f9a74aa", "zero_class": "Other", "pass": true}
+{"function": "dekker_two_prod_err", "v": 0, "g": 2097152, "r": 1048576, "compared": 3145728, "nan": 0, "nan_differ": 0, "mismatched": 0, "lean_o_mismatched": 0, "lean_s_mismatched": 0}
+{"function": "log_f32", "v": 0, "g": 2097152, "r": 1048576, "compared": 3145728, "nan": 0, "nan_differ": 0, "mismatched": 0, "lean_o_mismatched": 0, "lean_s_mismatched": 0}
+{"function": "sin_f32", "v": 0, "g": 2097152, "r": 1048576, "compared": 3145728, "nan": 0, "nan_differ": 0, "mismatched": 0, "lean_o_mismatched": 0, "lean_s_mismatched": 0}
+{"function": "cos_f32", "v": 0, "g": 2097152, "r": 1048576, "compared": 3145728, "nan": 0, "nan_differ": 0, "mismatched": 0, "lean_o_mismatched": 0, "lean_s_mismatched": 0}
+{"function": "rings_f32", "v": 0, "g": 2097152, "r": 1048576, "compared": 3145728, "nan": 0, "nan_differ": 0, "mismatched": 0, "lean_o_mismatched": 0, "lean_s_mismatched": 0}
