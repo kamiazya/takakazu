@@ -1,4 +1,5 @@
 {
-  "timeout-minutes": 45,
+  "timeout-minutes": 60,
+  "exhaustive-args": ["--exhaustive"],
   "tools": ["naga-cli", "rust-toolchain"]
 }
