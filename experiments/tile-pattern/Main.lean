@@ -309,7 +309,7 @@ def cpuGpuAgreement (id : String) : Claim :=
 assumption about a host of the function of each target (`lang`). -/
 def pixelHostIteration (id lang : String) : Claim :=
   ⟨id, .assumed, "none: a property of the host, not of the generated function",
-    s!"a host that uses the {lang} function tile_pattern_masked_pixel visits every pixel of the image once, with its column x and row y, passes the first min(channels, 4) bytes of the pixel in the low lanes and writes back only those, and leaves the bytes of channels 4 and more unchanged; only then do the bridge theorems give the image of tile_pattern_masked_word"⟩
+    s!"a host that uses the {lang} function tile_pattern_masked_pixel visits every pixel of the image once, with its column x and row y, passes the first min(channels, 4) bytes of the pixel in the low lanes and writes back only those, and leaves the bytes of channels 4 and more unchanged, as the reference loop TilePattern.hostPixel does; only then does TilePattern.hostPixel_eq_hostWord (claim pixel_host_reference_loop) give the image of tile_pattern_masked_word"⟩
 
 def claims : List Claim := [
   ⟨"program_checked", .proven, "TilePattern.program_checked (decide), TilePattern.unmasked_not_checked (decide)",
@@ -396,6 +396,8 @@ def claims : List Claim := [
     s!"the pixel program returns TilePattern.referencePixel on the {knownPixelInputs.length} inputs of TilePattern.knownPixelInputs (the masks 0b0101, 0b100, 0b111, 0b1111, 0 and all ones, a pixel on either side of a cell boundary at scale 3, scale 0 and 1000, the second half of the pattern, amplitudes 0 and 255)"⟩,
   ⟨"pixel_controls_refuted", .proven, "TilePattern.swapsXY_checked, TilePattern.swapsXY_refuted, TilePattern.ignoresScale_checked, TilePattern.ignoresScale_refuted (decide, decide +kernel)",
     "the program that takes the cell of (y, x) and the program that does not divide x and y by the scale each pass the check and each return a word other than TilePattern.referencePixel on an input, on which the pixel program agrees"⟩,
+  ⟨"pixel_host_reference_loop", .proven, "TilePattern.hostPixel_eq_hostWord",
+    "on the models, over natural numbers: the reference host loop TilePattern.hostPixel (the rows in order and the pixels of each row in order, each once with its column x and row y; the first min(channels, 4) bytes of the pixel packed little-endian with 0 past the last channel, TilePattern.referencePixel applied, lane c written back for c < 4 and the byte unchanged for c >= 4) returns the same list of bytes as TilePattern.hostWord (TilePattern.referenceMasked on every word of the image padded with 0 to a multiple of 4 bytes, the first width * height * channels bytes kept), on every image with width * height * channels <= 2^32, when channels <= 4 or mask < 16. Says nothing about whether a real host runs that loop (claims pixel_host_iteration_rust and pixel_host_iteration_wesl)"⟩,
   pixelHostIteration "pixel_host_iteration_rust" "Rust",
   pixelHostIteration "pixel_host_iteration_wesl" "WGSL",
   ⟨"pixel_rust_output_parses", .tested, "check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust-pixel`",
@@ -423,7 +425,7 @@ def costMember (depth : Nat) : String :=
 place. -/
 def places : String → Option (Report.Target × Report.Layer)
   | "masked_reference_matches_python" | "pixel_reference_matches_python"
-  | "pixel_bridge_to_masked_word" => some (.shared, .model)
+  | "pixel_bridge_to_masked_word" | "pixel_host_reference_loop" => some (.shared, .model)
   | "program_checked" | "bounds_sound" | "program_matches_reference_known"
   | "program_matches_vectors" | "masked_program_checked" | "masked_program_matches_model"
   | "masked_known" | "masked_controls_refuted" | "masked_unselected_unchanged"
