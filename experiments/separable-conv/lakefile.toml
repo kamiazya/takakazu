@@ -1,0 +1,30 @@
+# SeparableConv: the exact two-dimensional convolution over the integers with a rank-one kernel,
+# the checked certificate of its separable realization, the untrusted finder, the operation counts
+# and the generated 4 x 4 programs (Lean core, the shared evidentc library,
+# experiments/ntt-convolution and experiments/conv-cost-model only, no mathlib).
+name = "separable-conv"
+defaultTargets = ["SeparableConv", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# NttConvolution: the sum of natural numbers `sum` and its lemmas, used for the operation counts
+# (experiments/ntt-convolution).
+[[require]]
+name = "ntt-convolution"
+path = "../ntt-convolution"
+
+# ConvCostModel: the one-dimensional cost model `directCost` with the weights `wMul` and `wOps`,
+# evaluated, not copied (experiments/conv-cost-model).
+[[require]]
+name = "conv-cost-model"
+path = "../conv-cost-model"
+
+[[lean_lib]]
+name = "SeparableConv"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

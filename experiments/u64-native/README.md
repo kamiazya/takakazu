@@ -124,5 +124,143 @@ The unit `u64-native/lowering` (`governance/units/u64-native/lowering.json`: `U6
 
 ```sh
 bash experiments/u64-native/check.sh
-bash experiments/u64-native/bench.sh   # by hand: the times, records/timing.json
+bash experiments/u64-native/bench.sh   # by hand: the times, records/timing-phase2.json (phase 1: records/timing.json)
 ```
+
+## Phase 2
+
+Pre-registered in `PREREGISTRATION.md` (phase 2), which this section is read against.
+
+### Line count log
+
+Counted as section 8 of the pre-registration fixes: the physical lines of each new file, and the
+added lines of `git diff --numstat f17a826` for a file that exists at f17a826. H1 to H5 are
+the running totals of each hypothesis (its own modules and the root module `U64Native.lean`);
+the package total counts each Lean file once, `Main.lean` included.
+
+| Time (UTC) | File | Lines | H1 | H2 | H3 | H5 | `Main.lean` | Package |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 03:58 | `U64Native/Xorshift64.lean` (first written) | 108 | 108 | 0 | 0 | 0 | 0 | 108 |
+| 03:58 | `U64Native/Xorshift64Values.lean` (first written) | 34 | 108 | 34 | 0 | 0 | 0 | 142 |
+| 03:58 | `U64Native/Faults.lean` (first written) | 53 | 108 | 34 | 53 | 0 | 0 | 195 |
+| 03:58 | `U64Native/Wgsl.lean` (first written) | 34 | 108 | 34 | 53 | 34 | 0 | 229 |
+| 04:01 | `U64Native.lean` (4 imports added) | 4 | 112 | 38 | 57 | 38 | 0 | 233 |
+| 04:02 | `Main.lean` (first written: generator, examples, proven claims) | 52 | 112 | 38 | 57 | 38 | 52 | 285 |
+| 04:02 | `Main.lean` (recount after a fix: `U64Native.Rust.FnDef` named in full) | 52 | 112 | 38 | 57 | 38 | 52 | 285 |
+| 04:02 | `vectors_cpu.rs` (first written; Rust total 21 of 220, not a Lean count) | 21 | 112 | 38 | 57 | 38 | 52 | 285 |
+| 04:03 | `bench_cpu.rs` (first written; the hand-written xorshift64 step first; Rust total 43 of 220) | 22 | 112 | 38 | 57 | 38 | 52 | 285 |
+| 04:03 | `bench.sh` (first written; shell total 9 of 90) | 9 | 112 | 38 | 57 | 38 | 52 | 285 |
+| 04:03 | `check.sh` (first written; shell total 29 of 90) | 20 | 112 | 38 | 57 | 38 | 52 | 285 |
+| 04:05 | `Main.lean` (recount: the tested claims with the observed values, `native_time_phase2`) | 57 | 112 | 38 | 57 | 38 | 57 | 290 |
+| 04:05 | `check.sh` (recount: teeth for `native_time_phase2`; shell total 30 of 90) | 21 | 112 | 38 | 57 | 38 | 57 | 290 |
+
+Readings of the convention that give other counts (none reaches a cap): if the root module
+counts toward a hypothesis only with its own import line (1 line, not 4), H1 is 109, H2 35, H3
+54 and H5 35. The Rust and shell files at the end: `vectors_cpu.rs` 21 of 120 and `check.sh` 21
+of 60 (H3), `bench_cpu.rs` 22 of 100 and `bench.sh` 9 of 30 (H4); Rust 43 of 220, shell 30 of
+90. Final Lean counts against the caps: H1 112 of 200, H2 38 of 80, H3 57 of 120, H5 38 of 60,
+`Main.lean` 57 of 150, package 290 of 450. Every Lean process of this phase ran under
+`ulimit -v 4194304` (lake build, `lake env lean Axioms.lean`, the generator).
+
+### Stopping rule
+
+No cap was reached; no hypothesis was stopped. No line of `U64Native/Lower.lean` or
+`U64Native/Target.lean` changed (`git diff --numstat f17a826` lists neither).
+
+### Results
+
+**H1, a third kernel lowers with no new lowering code: proven** (`xorshift64_native_lowering`,
+`xorshift64_refuses_swapped`). `U64Native/Xorshift64.lean`: `stepProgram_checked`,
+`step_toNative?` (by `rfl`: the lowering gives the AST of section 4), `stepNative_eval`
+(`[step x]` on every `x`), `stepProgram_eval` (from `toNative?_eval`), `stepPairRust_eval`
+and `stepWgsl_eval` (from `rewrite_toRust?_eval`, `rewrite_toWgsl?_eval`). The printed native
+function is the text of section 4 of the pre-registration, byte for byte:
+
+```rust
+pub fn xorshift64_step(x: u64) -> [u64; 1] {
+    let a = x ^ (x << 13u32);
+    let b = a ^ (a >> 7u32);
+    [b ^ (b << 17u32)]
+}
+```
+
+The Rust files of `generate rust native` and `generate rust pairs` begin with the whole output
+of f17a826, byte-identical (compared with `cmp` against that output, generated before any
+change of this phase); the xorshift64 step follows, after a comment line. The negative
+controls, each a checked program (`stepSwapped_checked`, `stepHiRead_checked`): the halves of
+`a` exchanged are refused at the read-back (`stepSwapped_lift`: `liftProgram` gives `none`;
+`stepSwapped_refused`); the lower word of the first read of `x` read from `x_hi` is read back
+as `xorshift64_step` itself (`stepHiRead_lift`) and refused at the comparison
+(`stepHiRead_refused`), as predicted.
+
+**H2, predicted values: proven, every row confirmed** (`xorshift64_predicted`:
+`step_predicted`, `stepNative_predicted`, `stepProgram_predicted`, each by `decide`). All five
+rows of the table, for `step`, for the native AST and for `stepProgram` on the halves.
+
+**H3, bits on the CPU and printer faults: tested** (`cpu_matches_reference`,
+`native_negative_controls`; `check.sh`, rustc 1.97.1, x86_64 Linux, the 1017 states). The
+compiled native and pair functions of the three kernels: 0 mismatched words. The controls,
+states that differ from the reference out of 1017 (native functions; the pair functions are not
+changed by a fault and stay at 0):
+
+| Fault | `mix64` | seeding | xorshift64 step | Prediction |
+|---|---:|---:|---:|---|
+| 1. carry dropped | 0 | 1009 | 0 | seeding at least 1000; 0 for the other two |
+| 2. words of each literal exchanged | 1016 | 1017 | 0 | at least 1000 for `mix64` and the seeding; not applicable to the step |
+| 3. words of each parameter exchanged on entry (`rotparams`) | 1015 | 1015 | 1015 | at least 1000 each |
+| 4. bits that a shift moves between the words dropped (`splitshift`) | 1016 | 1017 | 1015 | at least 1000 each |
+
+Every control is caught where it was predicted to be, and every count meets its prediction.
+The two new faults are printed by `U64Native/Faults.lean` (`Rust.FnDef.printFault`), a
+printer of its own. Assumed, not tested beyond these vectors: `native_semantics_faithful`,
+`native_printer_faithful`.
+
+**H4, time: tested, supported for the three kernels in this run** (`native_time_phase2`;
+`bench.sh` run once by hand, the first complete run, `records/timing-phase2.json`, 2026-12-07:
+rustc 1.97.1 with `-C opt-level=3`, x86_64 Linux, 4 logical CPUs; median of 31 runs of 2^22
+calls). The xorshift64 row is blind: the hand-written function was written into
+`bench_cpu.rs` before the generated one was printed, and this run was the first compile of any
+xorshift64 function of the experiment.
+
+| Kernel | Native (ns) | Pairs (ns) | Hand-written (ns) | Native / hand | Pairs / hand |
+|---|---:|---:|---:|---:|---:|
+| SplitMix64 mix (`mix64`) | 0.804 | 7.422 | 0.819 | 0.98 | 9.06 |
+| seeding (two SplitMix64 outputs) | 3.037 | 15.531 | 2.966 | 1.02 | 5.24 |
+| xorshift64 step | 1.385 | 2.472 | 1.400 | 0.99 | 1.77 |
+
+The identity takes 0.414 ns per call. Every native ratio is at most 1.2, and every pair ratio is
+above the detectability bound of 1.5 (1.77 for the step, below the 2.5 of #424 for its
+xorshift64 row, whose shift triple is not known). One run on one machine; for `mix64` and the
+seeding it is a replication of phase 1, not a blind test.
+
+**H5, native Rust value equals the WGSL value: proven** (`native_matches_wgsl_ast`:
+`native_eq_wgsl` from `toNative?_eval` and `rewrite_toWgsl?_eval`; `mixNative_wgsl`,
+`seedNative_wgsl`, `stepNative_wgsl`, in `U64Native/Wgsl.lean`), relative to the two target
+semantics. `gpu_values` stays unknown: no GPU or lavapipe run.
+
+The axioms of the 41 theorems of `Axioms.lean` are `propext`, `Classical.choice` and
+`Quot.sound` at most (`check.sh`, `scripts/check-axioms.py`); no `native_decide`, no
+`bv_decide`. The `unit_of` row of #424 is not claimed.
+
+### Departures from the pre-registration
+
+- The tested claim of the phase-2 times is `native_time_phase2`, with its record
+  `records/timing-phase2.json`; section 9 names it `native_time` with `records/timing.json`, but
+  section 6 keeps that claim and record of phase 1 as they are, so the two could not both hold.
+  `bench.sh` now writes `records/timing-phase2.json`, and runs its Lean processes under the
+  memory bound; it no longer rewrites the record of phase 1.
+- The xorshift64 step is appended to the existing Rust files rather than printed alone, so that
+  `vectors_cpu.rs` and `bench_cpu.rs` link it from the same crates; the byte identity of H1 is
+  therefore of the whole phase-1 output as a prefix.
+- Not extended to the step (not required by the pre-registration): the WESL file (so naga does
+  not validate the step's WGSL; its WGSL AST is covered by `stepWgsl_eval` and H5 only) and the
+  Lean evaluation of the ASTs on the vectors (`check-asts`, `lean_asts_agree`).
+- Added beyond the plan: `stepSwapped_lift` and `stepHiRead_lift`, which show where each
+  refusal of H1 happens, and a negative control of `tested-claims.py` for `native_time_phase2`
+  in `check.sh`. The definitions are in the namespace `U64Native.Xorshift64`.
+- The texts of the phase-1 claims are kept as they are (section 9, "as phase 1"), so two of them now read
+  narrower or wider than phase 2: `native_printer_faithful` says that the vectors catch two
+  faults of the printer, and they now catch the four of section 5; `lean_asts_agree` says "each
+  kernel", and it counts mix and the seeding only, as its numbers say, not the xorshift64 step.
+- `bench.sh` stops if `records/timing-phase2.json` exists, so a later run cannot replace the
+  first complete run (section 6).
