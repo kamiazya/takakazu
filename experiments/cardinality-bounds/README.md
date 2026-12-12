@@ -27,8 +27,8 @@ tight: the largest feasible selection has 4 elements. A cover with fewer blocks 
 blocks of pairwise conflicting values; that no cover with fewer than 6 blocks exists is reasoning
 in the pre-registration, not checked here.
 
-The status of the Lean claims is that of the build in CI at the head of the pull request: the
-package was not built locally.
+The Lean claims were checked by CI's build (the package was not built locally); every theorem
+depends on `propext`, `Classical.choice` and `Quot.sound` at most.
 
 ## Claims
 
@@ -53,9 +53,14 @@ any claim of scalability.
 
 ## Cost
 
-`exhaustive.py` took 0.003 s for both universes on the machine of the first run (a run by hand,
-before CI). The build and proof time of the package is in the CI log of the `check
-(cardinality-bounds)` job; it is not recorded as a claim.
+Observations of one run each, not claims:
+
+- Proof checking: in the CI job `check (cardinality-bounds)` at 763cb6a (GitHub's Ubuntu runner,
+  with the shared library already built), `lake build` of the package, which checks every proof
+  and kernel-decides the two universes and the controls, took about 7 s; `lake env lean
+  Axioms.lean` about 0.3 s.
+- Search: `exhaustive.py` took 0.002 s for both universes in that job, and 0.003 s in a run by
+  hand before CI.
 
 ## Line counts (PREREGISTRATION.md section 9), logged as each module was first written
 
@@ -80,7 +85,7 @@ Totals with `Defs.lean` and the root module: H1 102 (cap 120), H2 141 (cap 250),
   bounds every Lean process at 3 GiB of resident memory (`scripts/lean-mem.py`), a stricter
   bound, kept as the skeleton sets it.
 - **Lean was not run before CI.** Every module was written and counted before the first build,
-  which is CI's. A failed build is fixed in a later commit and recorded here.
+  which is CI's (at 763cb6a). That build passed with no change to any module.
 
 ## Running
 
