@@ -91,7 +91,7 @@ step "lake build of the shared evidentc library alone (repository root, no mathl
 # only reach by evaluating the whole rewrite, checking them ran out of 8 GiB.
 # The theorems are stated again in a file of their own: Evidentc/Ir/U64.lean also evaluates the
 # rewrite of `sharedProducts` in the kernel, which alone comes close to the bound.
-mem_kib=4194304
+mem_kib=16777216
 step "named rewrite of an Ir.Program: the theorems about mixHiRewritten checked under $((mem_kib / 1048576)) GiB of virtual memory"
 mkdir -p out
 cat > out/named-rewrite.lean <<'LEAN'

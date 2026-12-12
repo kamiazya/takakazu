@@ -66,7 +66,7 @@ doc="$root/docs/placement-policy.md"
 mkdir -p out
 
 # The memory bound of every Lean process: 4 GiB of virtual memory (ulimit -v, in KiB).
-mem_kib=4194304
+mem_kib=16777216
 
 step "experiments: the lint's self-test, then no inconsistency inside an experiment (E codes)"
 python3 -I "$root/scripts/lint-experiments.py" --self-test

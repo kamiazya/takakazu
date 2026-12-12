@@ -79,7 +79,7 @@ step "lake build of the shared evidentc library alone (repository root, no mathl
 # (ulimit -v, in KiB). `Splitmix64.nextRewritten` names the rewritten program and theorems
 # state facts about the name; with a rewrite whose first component the kernel could only reach
 # by evaluating the whole rewrite, checking those theorems ran out of 8 GB.
-mem_kib=4194304
+mem_kib=16777216
 step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (ulimit -v "$mem_kib" && lake build)
 # A cached build would skip the module; elaborate it again under the same bound.

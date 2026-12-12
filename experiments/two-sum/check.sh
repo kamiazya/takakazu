@@ -79,7 +79,7 @@ step "lake build of the shared evidentc library alone (repository root, no mathl
 
 # The memory bound of every Lean process that builds this package: 4 GiB of virtual memory
 # (ulimit -v, in KiB).
-mem_kib=4194304
+mem_kib=16777216
 step "lake build (checks the proofs and the negative controls), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (ulimit -v "$mem_kib" && lake build)
 

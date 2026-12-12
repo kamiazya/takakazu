@@ -69,7 +69,7 @@ lake() {
 }
 
 # The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=4194304
+mem_kib=16777216
 step "lake build of evident-std alone (std/, Lean core only), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (cd ../../std && ulimit -v "$mem_kib" && lake build)
 

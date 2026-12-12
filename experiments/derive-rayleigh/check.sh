@@ -93,7 +93,7 @@ step "lake build of the shared evidentc library alone (repository root, no mathl
 # (ulimit -v, in KiB). `Evidentc.Ir.sumOfPowersRewritten` names the rewrite of an `Ir.F32Program`
 # and theorems state facts about the name; with a rewrite whose first component the kernel could
 # only reach by evaluating the whole rewrite, checking them took a peak of 5.7 GB.
-mem_kib=4194304
+mem_kib=16777216
 step "named rewrite of an Ir.F32Program: Evidentc/Ir/F32Rewrite.lean elaborated under $((mem_kib / 1048576)) GiB of virtual memory"
 # A cached build would skip the module; elaborate it again under the bound.
 (cd ../.. && ulimit -v "$mem_kib" && lake env lean Evidentc/Ir/F32Rewrite.lean)

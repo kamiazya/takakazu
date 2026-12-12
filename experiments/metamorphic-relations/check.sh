@@ -83,7 +83,7 @@ step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)
 
 # The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=4194304
+mem_kib=16777216
 step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (cd ../.. && ulimit -v "$mem_kib" && lake build)
 

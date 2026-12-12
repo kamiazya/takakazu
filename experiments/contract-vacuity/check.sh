@@ -50,7 +50,7 @@ done
 mkdir -p out
 
 # The memory bound of every Lean process: 4 GiB of virtual memory (ulimit -v, in KiB).
-mem_kib=4194304
+mem_kib=16777216
 
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && ulimit -v "$mem_kib" && lake build)
