@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-07",
+  "host": "x86_64 Linux, 4 logical CPUs",
+  "identity": "0.414",
+  "mix.hand": "0.819",
+  "mix.native": "0.804",
+  "mix.native_ratio": "0.98",
+  "mix.pairs": "7.422",
+  "mix.pairs_ratio": "9.06",
+  "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "seed.hand": "2.966",
+  "seed.native": "3.037",
+  "seed.native_ratio": "1.02",
+  "seed.pairs": "15.531",
+  "seed.pairs_ratio": "5.24",
+  "xorshift.hand": "1.400",
+  "xorshift.native": "1.385",
+  "xorshift.native_ratio": "0.99",
+  "xorshift.pairs": "2.472",
+  "xorshift.pairs_ratio": "1.77"
+}

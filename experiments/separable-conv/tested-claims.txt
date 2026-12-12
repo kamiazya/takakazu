@@ -1,0 +1,16 @@
+# The tested claims of `lake exe generate manifest`, and the values of them that check.sh
+# observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
+# the claim. Format: scripts/tested-claims.py.
+rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
+finder_complete_on_sets	on the {finder.count} kernels of the sets of H3 (c)
+finder_complete_on_sets	is its kernel: {finder.mismatches} disagreements; {finder.s2x2.rank1}, {finder.s3x3.rank1}, {finder.outer.rank1} and {finder.line.rank1} kernels of the four sets have Rank1
+oracle_matches_vectors	on the {oracle.count} vectors of `generate vectors`
+oracle_matches_vectors	modulo 2^32, {oracle.mismatches} mismatches; in {oracle.exact} of them every result
+cpu_matches_vectors	with rustc {rustc} on {host}
+cpu_matches_vectors	on the {vectors.count} input vectors of `generate vectors`
+cpu_matches_vectors	of words below 2^8), {vectors.mismatches} mismatches
+cpu_mutants	compiled with rustc {rustc} on {host}
+cpu_mutants	each of the {mutants.count} mutated copies makes vectors_cpu.rs fail (exit code 1) with mismatches against the vectors of the changed function and of no other function
+oracle_teeth	each of the {teeth.count} copies (two of the vectors with one result changed, one of the finder lines with one verdict flipped) makes check_vectors.py fail (exit code 1) and report exactly the changed line
+static_cost	direct2d_a and direct2d_b: {cost.direct.mul} u32 products (wrapping_mul) and {cost.direct.add} sums (wrapping_add) each; sep2d_a and sep2d_b: {cost.sep.mul} products and {cost.sep.add} sums each; no other arithmetic operation

@@ -14,3 +14,11 @@ native_time	compiled by {timing.rustc} with -C opt-level=3 on {timing.host}
 native_time	mix {timing.mix.native} ns native and {timing.mix.hand} ns hand-written (ratio {timing.mix.native_ratio}), the two outputs {timing.seed.native} ns and {timing.seed.hand} ns (ratio {timing.seed.native_ratio})
 native_time	the pair functions took {timing.mix.pairs} ns (ratio {timing.mix.pairs_ratio}) and {timing.seed.pairs} ns (ratio {timing.seed.pairs_ratio})
 native_time	{timing.identity} ns per call with the identity
+native_negative_controls	The native xorshift64 step differs on {nocarry.xorshift} with the carry dropped and on {swap.xorshift} with the literal words exchanged
+native_negative_controls	With the two 32-bit words of every parameter exchanged on entry, the native mix differs on {rotparams.mix}, the native seeding function on {rotparams.seed} and the native xorshift64 step on {rotparams.xorshift} of the {vectors_cpu.rs.states} states; with the bits that each shift moves between the two words dropped, on {splitshift.mix}, {splitshift.seed} and {splitshift.xorshift}
+record timing2 records/timing-phase2.json
+native_time_phase2	recorded in records/timing-phase2.json (run of {timing2.date})
+native_time_phase2	compiled by {timing2.rustc} with -C opt-level=3 on {timing2.host}
+native_time_phase2	mix {timing2.mix.native} ns native and {timing2.mix.hand} ns hand-written (ratio {timing2.mix.native_ratio}), the two outputs {timing2.seed.native} ns and {timing2.seed.hand} ns (ratio {timing2.seed.native_ratio}), the xorshift64 step {timing2.xorshift.native} ns and {timing2.xorshift.hand} ns (ratio {timing2.xorshift.native_ratio})
+native_time_phase2	the pair functions took {timing2.mix.pairs} ns (ratio {timing2.mix.pairs_ratio}), {timing2.seed.pairs} ns (ratio {timing2.seed.pairs_ratio}) and {timing2.xorshift.pairs} ns (ratio {timing2.xorshift.pairs_ratio})
+native_time_phase2	{timing2.identity} ns per call with the identity
