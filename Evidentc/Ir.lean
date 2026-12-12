@@ -629,16 +629,29 @@ statement or by the result. -/
 def Program.valuesRead (p : Program) : Bool :=
   Ir.valuesRead p.result.reads p.result.reads [] p.body
 
+/-- The check before lowering (the section of that name). The declared names are compared with
+each other and with the parameters through their codes (`Target.nameCode`, `Target.wordIn`),
+which `decide +kernel` compares more cheaply than strings; `Program.checked_eq` states it with
+`String` equality. -/
 def Program.checked (p : Program) : Bool :=
   stmtsChecked p.body && p.result.checked &&
     (p.params ++ declNames p.body).all Target.validName && p.valuesRead &&
-    decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·) &&
+    decide ((declNames p.body).map Target.nameCode).Nodup &&
+    (declNames p.body).all (!Target.wordIn p.params ·) &&
     Ir.inScope p.params [] (fun vs => p.result.within vs) p.body
+
+theorem Program.checked_eq (p : Program) :
+    p.checked = (stmtsChecked p.body && p.result.checked &&
+      (p.params ++ declNames p.body).all Target.validName && p.valuesRead &&
+      decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·) &&
+      Ir.inScope p.params [] (fun vs => p.result.within vs) p.body) := by
+  simp only [Program.checked, Target.nodup_map_nameCode, Target.wordIn, Target.codeMem_nameCode]
 
 /-- The parts of `Program.checked` that the lowering proofs use, as propositions. -/
 theorem Program.checked_parts {p : Program} (h : p.checked = true) :
     stmtsChecked p.body = true ∧ p.result.checked = true := by
-  simp only [Program.checked, Bool.and_eq_true] at h
+  rw [Program.checked_eq] at h
+  simp only [Bool.and_eq_true] at h
   exact h.1.1.1.1.1
 
 /-- The error of the checked lowerings on a program that is not checked. -/
@@ -1046,18 +1059,32 @@ predeclared `array` and `u32` in their bodies, which a parameter or declaration 
 name would shadow (§ 5 Declaration and Scope; see `Evidentc.Target.WgslPredeclared`). The
 rule rejects every predeclared name, not only these two (see `Evidentc.Target.WgslPredeclared`
 for why). The semantics of the IR and of the
-WGSL AST give such a program a value; the rule is about the printed text. -/
+WGSL AST give such a program a value; the rule is about the printed text.
+
+The declared names are compared with each other and with the parameters through their codes
+(`Target.nameCode`, `Target.wordIn`), which `decide +kernel` compares more cheaply than
+strings; `ArrayProgram.checked_eq` states the check with `String` equality. -/
 def ArrayProgram.checked (p : ArrayProgram) : Bool :=
   stmtsChecked p.body && p.results.all (·.checked) && !p.results.isEmpty &&
-    decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·) &&
+    decide ((declNames p.body).map Target.nameCode).Nodup &&
+    (declNames p.body).all (!Target.wordIn p.params ·) &&
     (p.params ++ declNames p.body).all Target.validName && p.valuesRead &&
     Ir.inScope p.params [] (fun vs => p.results.all (·.within vs)) p.body
+
+theorem ArrayProgram.checked_eq (p : ArrayProgram) :
+    p.checked = (stmtsChecked p.body && p.results.all (·.checked) && !p.results.isEmpty &&
+      decide (declNames p.body).Nodup && (declNames p.body).all (!p.params.contains ·) &&
+      (p.params ++ declNames p.body).all Target.validName && p.valuesRead &&
+      Ir.inScope p.params [] (fun vs => p.results.all (·.within vs)) p.body) := by
+  simp only [ArrayProgram.checked, Target.nodup_map_nameCode, Target.wordIn,
+    Target.codeMem_nameCode]
 
 /-- The parts of `ArrayProgram.checked`, as propositions. -/
 theorem ArrayProgram.checked_parts {p : ArrayProgram} (h : p.checked = true) :
     stmtsChecked p.body = true ∧ (∀ e ∈ p.results, e.checked = true) ∧
       p.results ≠ [] ∧ (declNames p.body).Nodup ∧ (∀ n ∈ declNames p.body, n ∉ p.params) := by
-  simp only [ArrayProgram.checked, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true',
+  rw [ArrayProgram.checked_eq] at h
+  simp only [Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true',
     List.isEmpty_eq_false_iff, decide_eq_true_eq] at h
   refine ⟨h.1.1.1.1.1.1.1, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, fun n hn hp => ?_⟩
   have := h.1.1.1.2 n hn
