@@ -1,0 +1,17 @@
+# CardinalityBounds: certified lower and upper bounds on the largest feasible selection of a
+# finite universe with a membership predicate and an implicit conflict relation, and the
+# generator of its manifest. Requires the shared evidentc library only (no mathlib).
+name = "cardinality-bounds"
+defaultTargets = ["CardinalityBounds", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "CardinalityBounds"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
