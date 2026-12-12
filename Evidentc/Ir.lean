@@ -91,7 +91,8 @@ result expression (`FExpr`): an `f32` variable, a decimal literal `m / 10 ^ e`, 
 `a - b`, `a * b`, `a / b`, the negation `-a`, the square root `√a`, the integer part `trunc a` (truncated toward
 zero), `floor a` (rounded toward negative infinity), the conversion of a `u32` expression to `f32`, `x ^ n`, an `f32` variable `x` raised to
 a constant natural number `n`, the `f32` value whose bit pattern is a word `w` (`FWord`):
-an `f32` variable converted to `u32` (truncated toward zero), shifted left by constants, or
+an `f32` variable converted to `u32` (truncated toward zero), shifted left by constants, the
+biased exponent field of an `f32` variable as an `f32` integer (`exponentField x`), or
 `selectLt a b t f`, which is `t` if `a < b` and `f` otherwise (see Comparison below). An
 `f32` variable is an `f32` parameter or a declaration. A declaration `(n, e)` binds `n`,
 immutably, to the value of `e`, which reads the `u32` variables after the statements, the
@@ -1324,6 +1325,15 @@ inductive FExpr where
   /-- The `f32` value whose bit pattern is the word `w` (`Binary32.ofBits` in
   `Binary32.rne`: no value unless the pattern is a normal number). -/
   | ofBits (w : FWord)
+  /-- The biased exponent field of the `f32` variable `x` (bits 23 to 30 of its pattern, an
+  integer from `0` to `255`), converted to `f32` (`Binary32Ops.exponentField`, then
+  `Binary32Ops.ofU32`; in `Binary32.rne`, `Binary32.exponentField`: no value for an infinity or a
+  NaN, whose field is `255`, so the field that has a value is from `0` to `254`; `0` for a zero or
+  a subnormal; exact). For a positive normal `x` it is `⌊log₂ x⌋ + 127`; that is not proven here,
+  only checked on examples by `#guard` below.
+  Lowered to `((x.to_bits() >> 23u32) & 255u32) as f32` in Rust and
+  `f32((bitcast<u32>(x) >> 23u) & 255u)` in WGSL. -/
+  | exponentField (x : String)
   /-- `t` if `a < b`, otherwise `f` (`Binary32Ops.lt`; in `Binary32.rne`, `Binary32.lt`, IEEE 754
   compareQuietLess: false when `a` or `b` is a NaN, and false on two zeros of either sign). All
   four operands are evaluated, and the value is one of `t` and `f`, unchanged: nothing is
@@ -1457,6 +1467,7 @@ def FExpr.evalWith (env : Env) (fenv : List (String × F)) : FExpr → Option F
   | .trunc a => do pure (ops.trunc (← a.evalWith env fenv))
   | .floor a => do pure (ops.floor (← a.evalWith env fenv))
   | .ofBits w => do ops.ofBits (← w.evalWith ops fenv)
+  | .exponentField x => do pure (ops.ofU32 (← ops.exponentField (← fenv.lookup x)))
   | .selectLt a b t f => do
     let x ← a.evalWith env fenv
     let y ← b.evalWith env fenv
@@ -1556,6 +1567,34 @@ end F32
 IEEE 754 binary32 with round-to-nearest-even (`Binary32.rne`). -/
 def F32Program.eval (p : F32Program) (args : List (BitVec 32 ⊕ BitVec 32)) : Option (BitVec 32) :=
   p.evalWith Binary32.rne args
+
+/-- **The exponent field in `Binary32.rne`**: on every bit pattern `x` of the variable, the
+conversion to `f32` of its biased exponent field `E` where `x` is finite, and no value where it is
+an infinity or a NaN. Stated for a variable at the head of the `f32` environment
+(`(n, x) :: fenv`) only; a variable bound further down, behind other names, is not covered. -/
+theorem FExpr.exponentField_evalWith_rne (n : String) (x : BitVec 32) (env : Env)
+    (fenv : List (String × BitVec 32)) :
+    (FExpr.exponentField n).evalWith Binary32.rne env ((n, x) :: fenv) =
+      if Binary32.isFinite x then some (Binary32.ofU32 (BitVec.ofNat 32 (Binary32.expField x)))
+      else none := by
+  simp only [FExpr.evalWith, List.lookup, beq_self_eq_true, Binary32.rne, Binary32.exponentField,
+    Option.bind_eq_bind, Option.some_bind]
+  cases Binary32.isFinite x <;> rfl
+
+/-- **The exponent field is an exact integer**: on every finite bit pattern `x` with biased
+exponent field `E` (`0 ≤ E ≤ 254`), the value of `exponentField` in `Binary32.rne` is a finite `f32`
+whose value is `E` (in units of `2^-149`, `Binary32.signedUnits`); the conversion rounds nothing.
+The conversions are decided by the kernel on the 256 values below `256`
+(`Binary32.ofU32_exact_of_lt`), which include the 255 values of `E`. Stated, like
+`exponentField_evalWith_rne`, for a variable at the head of the `f32` environment only. -/
+theorem FExpr.exponentField_evalWith_rne_exact (n : String) (x : BitVec 32) (env : Env)
+    (fenv : List (String × BitVec 32)) (h : Binary32.isFinite x = true) :
+    ∃ z, (FExpr.exponentField n).evalWith Binary32.rne env ((n, x) :: fenv) = some z ∧
+      Binary32.isFinite z = true ∧ Binary32.signedUnits z = (Binary32.expField x : Int) * 2 ^ 149 := by
+  have hE : Binary32.expField x < 256 := by
+    have := x.isLt; simp only [Binary32.expField]; omega
+  rw [FExpr.exponentField_evalWith_rne, if_pos h]
+  exact ⟨_, rfl, Binary32.ofU32_exact_of_lt _ hE⟩
 
 /-- In `Binary32.rne`, `clamp x lo hi` is `min (max x lo) hi` whenever `hi < lo` is false (for
 `lo ≤ hi`, and when a bound is a NaN), by the transitivity of `<` (`Binary32.lt_trans`). -/
@@ -1701,7 +1740,7 @@ def FExpr.hasVar : FExpr → Bool
   | .ofU32 a => a.hasVar
   | .pow _ n => n != 0
   | .sqrt a | .trunc a | .floor a => a.hasVar
-  | .ofBits _ => true
+  | .ofBits _ | .exponentField _ => true
   | .selectLt _ _ t f => t.hasVar || f.hasVar
 
 /-- Every shift amount is below `32`: Rust rejects a constant shift of a `u32` by `32` or
@@ -1715,7 +1754,8 @@ def FWord.checked : FWord → Bool
 /-- Every literal is `Binary32.literalOk`; every `+`, `-`, `*` and `/` has an operand that
 reads a variable (a negation `-a` need not: `a` is checked); the operand of every conversion reads a variable and is
 `Expr.checked`; the operand of every square root, truncation and floor reads a variable; every word
-is `FWord.checked`; the exponent of every power is between 2 and 16; an operand of the
+is `FWord.checked` (an exponent field reads its variable, so it needs no rule); the exponent of
+every power is between 2 and 16; an operand of the
 comparison of every `selectLt` reads a variable.
 
 The literal bound keeps every literal finite in every rounding direction and within the
@@ -1768,6 +1808,7 @@ def FExpr.checked : FExpr → Bool
   | .pow _ n => decide (2 ≤ n) && decide (n ≤ 16)
   | .sqrt a | .trunc a | .floor a => a.hasVar && a.checked
   | .ofBits w => w.checked
+  | .exponentField _ => true
   | .selectLt a b t f => (a.hasVar || b.hasVar) && a.checked && b.checked && t.checked && f.checked
 
 /-- The names of the `f32` parameters. -/
@@ -1814,7 +1855,7 @@ def FWord.within (fs : List String) : FWord → Bool
 every power, and the variable of every word) is in `fs`, and every `u32` variable that a
 conversion reads is in `us` (see `Expr.within`). -/
 def FExpr.within (us fs : List String) : FExpr → Bool
-  | .var n | .pow n _ => fs.contains n
+  | .var n | .pow n _ | .exponentField n => fs.contains n
   | .lit _ _ => true
   | .add a b | .sub a b | .mul a b | .div a b => a.within us fs && b.within us fs
   | .neg a => a.within us fs
@@ -1836,7 +1877,7 @@ def FWord.reads (n : String) : FWord → Bool
 
 /-- The expression reads the `f32` variable `n`. -/
 def FExpr.reads (n : String) : FExpr → Bool
-  | .var m => m == n
+  | .var m | .exponentField m => m == n
   | .lit _ _ | .ofU32 _ => false
   | .add a b | .sub a b | .mul a b | .div a b => a.reads n || b.reads n
   | .neg a => a.reads n
@@ -1856,7 +1897,7 @@ def F32Program.declsUsed (p : F32Program) : Bool :=
 
 /-- The expression reads the `u32` variable `n`, in a conversion to `f32`. -/
 def FExpr.readsU32 (n : String) : FExpr → Bool
-  | .var _ | .lit _ _ | .pow _ _ | .ofBits _ => false
+  | .var _ | .lit _ _ | .pow _ _ | .ofBits _ | .exponentField _ => false
   | .ofU32 a => a.reads n
   | .add a b | .sub a b | .mul a b | .div a b => a.readsU32 n || b.readsU32 n
   | .neg a => a.readsU32 n
@@ -2010,6 +2051,28 @@ def F32Program.uncheckedMessage : String :=
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "w") 32))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [] (.ofBits (.shl (.ofF32 "v") 23))).checked = false
 #guard (F32Program.mk [("w", .f32)] [] [] (.trunc (.lit 25 1))).checked = false
+-- The biased exponent field (`exponentField`) as an `f32` integer: `127` for `1.0` and `-1.0`,
+-- `128` for `3.0`, `1` for the smallest normal, `254` for the largest finite value, `0` for `+0`,
+-- `-0` and the smallest and largest subnormals, no value for `+∞`, `-∞` and NaNs of either sign;
+-- the program `E - 127` gives `-1` for `0.75` (`⌊log₂ x⌋` on this example, not proven here); the
+-- variable must be in scope.
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x3F800000] = some 0x42FE0000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0xBF800000] = some 0x42FE0000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x40400000] = some 0x43000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x00800000] = some 0x3F800000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x7F7FFFFF] = some 0x437E0000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x00000000] = some 0x00000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x80000000] = some 0x00000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x00000001] = some 0x00000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x807FFFFF] = some 0x00000000
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x7F800000] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0xFF800000] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0x7FC00000] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "w")).eval [.inr 0xFFC00001] = none
+#guard (F32Program.mk [("w", .f32)] [] [] (.sub (.exponentField "w") (.lit 127 0))).eval
+  [.inr 0x3F400000] = some 0xBF800000
+#guard (F32Program.mk [("w", .f32)] [] [] (.sub (.exponentField "w") (.lit 127 0))).checked
+#guard (F32Program.mk [("w", .f32)] [] [] (.exponentField "v")).checked = false
 -- Floor and fract: `floor(-2.5) = -3`, `floor(-0) = -0`, `floor(2^23 + 2) = 2^23 + 2`;
 -- `fract(-2.5) = 0.5`, `fract(-0) = +0`, `fract(-2^-25) = 1`, `fract(-∞)` is a NaN.
 #guard (F32Program.mk [("w", .f32)] [] [] (.floor (.var "w"))).eval [.inr 0xC0200000] =

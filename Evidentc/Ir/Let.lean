@@ -413,7 +413,7 @@ theorem execLet_bind_mapM (env : Env) (ss : List Stmt) (xs : List Expr) :
 values. -/
 theorem FExpr.evalWith_vals {F : Type} (ops : Binary32Ops F) {r e : Env} (h : r.vals = e.vals)
     (fenv : List (String × F)) : ∀ x : FExpr, x.evalWith ops r fenv = x.evalWith ops e fenv
-  | .var _ | .lit _ _ | .pow _ _ => rfl
+  | .var _ | .lit _ _ | .pow _ _ | .exponentField _ => rfl
   | .add a b | .sub a b | .mul a b | .div a b => by
     simp only [FExpr.evalWith, a.evalWith_vals ops h fenv, b.evalWith_vals ops h fenv]
   | .ofU32 a => by simp only [FExpr.evalWith, a.eval_vals h]
