@@ -5,10 +5,11 @@
 #
 # Steps: the shared evidentc library on its own (its #guard tests run during the build), the
 # theorems about a named rewritten Ir.Program (Evidentc.Ir.U64.mixHiRewritten) checked under a
-# bound of 4 GiB of virtual memory, with the negative control that evaluating that rewrite in
-# the kernel exceeds it, the fuzz generator, the teeth (programs that the checks reject for
-# scope, printed without the check, which rustc and naga must reject: an assignment to a parameter, to a loop counter and
-# to a loaded value, and reads of unbound names, each in a loop of count 0), and the fuzz:
+# bound of 3 GiB of resident memory (scripts/lean-mem.py), with the negative control that
+# evaluating that rewrite in the kernel exceeds it, the fuzz generator, the teeth (programs
+# that the checks reject for scope, printed without the check, which rustc and naga must
+# reject: an assignment to a parameter, to a loop counter and to a loaded value, and reads of
+# unbound names, each in a loop of count 0), and the fuzz:
 # ROUNDS rounds from a fixed seed, each with a random program of every kind (Ir.Program,
 # Ir.ArrayProgram as an array and in place, Ir.F32Program, Ir.IndexedProgram,
 # Ir.F32IndexedProgram); the Rust and WGSL printed for every program that the checks accept
@@ -59,7 +60,7 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
+# reserves address space, which counts against the bound of virtual memory below. Two arenas keep
 # the reservation within the bound without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
@@ -86,14 +87,19 @@ echo "naga $(naga --version)"
 step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 (cd ../.. && lake build)
 
-# The memory bound of the Lean processes of the next two steps: 4 GiB of virtual memory
-# (ulimit -v, in KiB). `Evidentc.Ir.U64.mixHiRewritten` names the rewrite of an `Ir.Program`
-# and theorems state facts about the name; with a rewrite whose first component the kernel could
-# only reach by evaluating the whole rewrite, checking them ran out of 8 GiB.
+# The memory bound of the Lean processes of the next two steps: 3 GiB of resident memory per
+# process, with 16 GiB of virtual memory against a runaway allocation (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over the resident bound; in KiB).
+# `Evidentc.Ir.U64.mixHiRewritten` names the rewrite of an `Ir.Program` and theorems state facts
+# about the name; with a rewrite whose first component the kernel could only reach by evaluating
+# the whole rewrite, checking them ran out of 8 GiB.
 # The theorems are stated again in a file of their own: Evidentc/Ir/U64.lean also evaluates the
-# rewrite of `sharedProducts` in the kernel, which alone comes close to the bound.
-mem_kib=4194304
-step "named rewrite of an Ir.Program: the theorems about mixHiRewritten checked under $((mem_kib / 1048576)) GiB of virtual memory"
+# rewrite of `sharedProducts` in the kernel.
+rss_kib=3145728
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "self-test of scripts/lean-mem.py (the resident bound stops a process over it)"
+$lean_mem self-test
+step "named rewrite of an Ir.Program: the theorems about mixHiRewritten checked under $((rss_kib / 1048576)) GiB of resident memory"
 mkdir -p out
 cat > out/named-rewrite.lean <<'LEAN'
 import Evidentc.Ir.U64
@@ -103,23 +109,25 @@ open Evidentc.Ir in
 example (args : List (BitVec 32)) : U64.mixHiRewritten.eval args = U64.mixHi.eval args :=
   Program.rewrite_eval _ _
 LEAN
-(cd ../.. && ulimit -v "$mem_kib" && lake env lean "experiments/ir-fuzz/out/named-rewrite.lean")
+(cd ../.. && $lean_mem "$rss_kib" -- lake env lean "experiments/ir-fuzz/out/named-rewrite.lean")
 
 step "memory bound has teeth: deciding mixHiRewritten.checked by evaluation in the kernel exceeds it"
 cat > out/kernel-decide.lean <<'LEAN'
 import Evidentc.Ir.U64
 example : Evidentc.Ir.U64.mixHiRewritten.checked = true := by decide +kernel
 LEAN
-if (cd ../.. && ulimit -v "$mem_kib" && lake env lean "experiments/ir-fuzz/out/kernel-decide.lean") \
-    > out/kernel-decide.log 2>&1; then
+# Exit code 3 and its line: lean-mem.py stopped the command over the resident bound (the
+# measurements of 2026-12-12 saw 4.6 GiB with Lean 4.36 and more than 11 GiB with Lean 4.19).
+control=0
+(cd ../.. && $lean_mem "$rss_kib" -- lake env lean "experiments/ir-fuzz/out/kernel-decide.lean") \
+    > out/kernel-decide.log 2>&1 || control=$?
+if [ "$control" -eq 0 ]; then
   echo "decide +kernel on mixHiRewritten.checked succeeded within the bound; the negative control has no teeth" >&2
   exit 1
 fi
-# Lean reports an allocation that the bound refuses either as "out of memory" or, when the
-# allocation fails in C++ code of the runtime, as an uncaught std::bad_alloc.
-if ! grep -qE "out of memory|std::bad_alloc" out/kernel-decide.log; then
+if [ "$control" -ne 3 ] || ! grep -q "^lean-mem: the largest process used .* over the bound" out/kernel-decide.log; then
   cat out/kernel-decide.log >&2
-  echo "decide +kernel on mixHiRewritten.checked failed, but not by running out of memory" >&2
+  echo "decide +kernel on mixHiRewritten.checked failed (exit code $control), but not by exceeding the resident bound" >&2
   exit 1
 fi
 
