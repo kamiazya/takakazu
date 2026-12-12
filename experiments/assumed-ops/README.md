@@ -43,8 +43,10 @@ the specification excludes (lavapipe's results on the inputs run are within it; 
 
 ## Design
 
-- **Assumed operation** (`AssumedOps/Contract.lean`): an `AssumedOp` has a name, an arity, a
-  reference function, a domain and the target spellings (`x.exp()` in Rust, `exp(x)` in WGSL).
+- **Assumed operation** (`AssumedOps/Contract.lean`, now `Evidentc/Assumed.lean`, `expOp` apart;
+  see [After the move to the library](#after-the-move-to-the-library)): an `AssumedOp` has a
+  name, an arity, a reference function, a domain and the target spellings (`x.exp()` in Rust,
+  `exp(x)` in WGSL).
   A program (`AProgram`) is a list of declarations, each a core `let` of the library IR or a call
   of an assumed operation, and a core result.
 - **Contract**: `allowed : AssumedOp → List F → F → Prop`. A program *permits* a result when each
@@ -53,7 +55,8 @@ the specification excludes (lavapipe's results on the inputs run are within it; 
   documentation of `f32::exp` ("may differ between calls").
 - **Check**: an `AProgram` is checked by checking its *shape*, the core program in which a call is
   replaced by an IR expression of the same arity; core declarations are checked by the library.
-- **Lowerings** (`AssumedOps/Target.lean`, `AssumedOps/Lower.lean`): Rust and WGSL ASTs with a
+- **Lowerings** (`AssumedOps/Target.lean`, `AssumedOps/Lower.lean`, now
+  `Evidentc/Assumed/Target.lean`, `Evidentc/Assumed/Lower.lean`): Rust and WGSL ASTs with a
   call node whose semantics is again the contract; the core parts reuse the library's proven
   lowerings (`Evidentc.Ir.FExpr.toRust_evalF32` and its WGSL counterpart, `Ir.execLet_rel`).
 - **Bound layer** (`AssumedOpsBound/Bound.lean` in
@@ -237,3 +240,32 @@ bash experiments/assumed-ops/run-timing.sh     # by hand: H8, records/timing.jso
 The two run scripts fail unless their fresh record equals the committed one, the date apart. When
 a tool, driver or count changes, the claims are stale: if the new run is the one to claim, copy
 the fresh record into `records/`, update the claims in `AssumedOps/Claims.lean`, and regenerate.
+
+## After the move to the library
+
+2026-12-07. The general part of this experiment moved to the evidentc library at the repository
+root, in namespace `Evidentc.Assumed` (it was `AssumedOps`), otherwise unchanged:
+
+- from `AssumedOps/Contract.lean`, everything but `expOp`, to `Evidentc/Assumed.lean`: the
+  program family with calls of assumed operations (`AssumedOp`, `Decl`, `AProgram`), its check,
+  contracts (`Contract`, `Contract.Sub`), the relational semantics (`ExecDecls`,
+  `AProgram.Permits`) and the theorems of H1 (`AProgram.checked_ofCore`, `permits_ofCore`) and
+  `permits_mono`;
+- `AssumedOps/Target.lean` to `Evidentc/Assumed/Target.lean`: the Rust and WGSL functions with
+  calls, their semantics and printers (`Rust.FnDef.print_ofCore`, `Wgsl.FnDef.print_ofCore`);
+- `AssumedOps/Lower.lean` to `Evidentc/Assumed/Lower.lean`: the lowerings and the theorems of H1
+  (`AProgram.print_toRust_ofCore`, `AProgram.print_toWgsl_ofCore`) and H2
+  (`AProgram.toRust_results_iff`, `AProgram.toRust_sound`, `AProgram.toWgsl_results_iff`,
+  `AProgram.toWgsl_sound`, `AProgram.toWgsl_noConstArith`).
+
+This experiment keeps `expOp` (in `AssumedOps/Contract.lean`, namespace `AssumedOps`), the channel,
+the claims and the generator, which import the library's modules and open `Evidentc.Assumed`; the
+bound layer stays in `experiments/assumed-ops-bound`. The statements of the hypotheses, their
+outcomes, the claims (status, evidence and scope) and the generated files are unchanged. The
+claims of this experiment and of experiments/exp-realization-choice still name the theorems by
+their names before the move: `AssumedOps/Names.lean` declares each old name as a theorem with the
+moved theorem's statement, proven by it (and `AssumedOps.AProgram.ofCore` as the moved
+definition), and `AssumedOps/Target.lean`, which the claim `target_semantics_faithful` names,
+imports `Evidentc.Assumed.Target`. `Axioms.lean` prints the axioms of both names of each moved
+theorem; only `Axioms.lean` imports `AssumedOps/Names.lean`, so the modules that open both
+namespaces see one name for each theorem.

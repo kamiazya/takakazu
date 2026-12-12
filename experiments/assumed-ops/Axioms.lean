@@ -4,11 +4,22 @@ import AssumedOps
 `propext`, `Classical.choice` and `Quot.sound` only). -/
 
 -- H1: conservative extension.
+#print axioms Evidentc.Assumed.AProgram.checked_ofCore
+#print axioms Evidentc.Assumed.permits_ofCore
+#print axioms Evidentc.Assumed.AProgram.print_toRust_ofCore
+#print axioms Evidentc.Assumed.AProgram.print_toWgsl_ofCore
+-- H2: the lowerings relative to the contract.
+#print axioms Evidentc.Assumed.AProgram.toRust_results_iff
+#print axioms Evidentc.Assumed.AProgram.toRust_sound
+#print axioms Evidentc.Assumed.AProgram.toWgsl_results_iff
+#print axioms Evidentc.Assumed.AProgram.toWgsl_sound
+#print axioms Evidentc.Assumed.AProgram.toWgsl_noConstArith
+#print axioms Evidentc.Assumed.permits_mono
+-- The same theorems under their names before the move (AssumedOps.Names), which the claims name.
 #print axioms AssumedOps.AProgram.checked_ofCore
 #print axioms AssumedOps.permits_ofCore
 #print axioms AssumedOps.AProgram.print_toRust_ofCore
 #print axioms AssumedOps.AProgram.print_toWgsl_ofCore
--- H2: the lowerings relative to the contract.
 #print axioms AssumedOps.AProgram.toRust_results_iff
 #print axioms AssumedOps.AProgram.toRust_sound
 #print axioms AssumedOps.AProgram.toWgsl_results_iff
