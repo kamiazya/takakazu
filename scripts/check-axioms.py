@@ -29,6 +29,18 @@ not something to skip.
 
 sorryAx is never accepted, whatever --allowed says.
 
+Lean 4.19 reports a proof by native evaluation as depending on Lean.ofReduceBool. Later
+versions (4.36) instead report an axiom that the tactic adds for that proof, named after the
+theorem: NAME._native.TACTIC.ax_I or NAME._native.TACTIC.ax_I_J, as in
+'M.t' depends on axioms: [propext, M.t._native.native_decide.ax_1_1]. Both forms are read as
+Lean.ofReduceBool, for every option above, when the auxiliary axiom's prefix is the name of
+the theorem reported; an auxiliary axiom named after another theorem is an axiom like any
+other. Such a name could also be declared by hand with `axiom`; scripts/lint-experiments.py
+reports the keyword `axiom` anywhere outside comments and strings in the Lean sources of the
+experiments and shared packages, and the usual ways a program adds an axiom (axiomDecl,
+axiomInfo, AxiomVal, mkAxiomVal). A metaprogram that parses a string, or builds the command
+by the name of its syntax kind, is not found: it is read by the review of the change.
+
 Prints one line for each report it accepted, then a summary, and exits with code 0. Otherwise
 prints one line for each problem on standard error, which names the theorem and the axiom,
 and exits with code 1. Exit code 2: wrong usage.
@@ -43,6 +55,17 @@ import sys
 STANDARD = ("propext", "Classical.choice", "Quot.sound")
 NATIVE = "Lean.ofReduceBool"
 SORRY = "sorryAx"
+# The axiom that native_decide or bv_decide adds for one proof in Lean 4.36, after the name of
+# the theorem (Lean.Meta.Native: mkAuxDeclName (`_native ++ tacticName ++ `ax)).
+NATIVE_AUX = r"\._native\.[A-Za-z_][A-Za-z0-9_]*\.ax(?:_[0-9]+)+"
+
+
+def as_native(name, axiom):
+    """`axiom` as the check reads it in the report of `name`: Lean.ofReduceBool for an
+    auxiliary axiom of native evaluation named after `name`, else unchanged."""
+    if re.fullmatch(re.escape(name) + NATIVE_AUX, axiom):
+        return NATIVE
+    return axiom
 
 # A report starts at the beginning of a line and may continue on the following lines.
 REPORT = re.compile(r"'(?P<name>[^\n]+?)'\s+(?:does not depend on any axioms"
@@ -79,7 +102,8 @@ def check(text, allowed=STANDARD, count=None, native=(), exact=False):
     reports, problems = parse(text)
     complete = not problems
     accepted = []
-    for name, axioms in reports:
+    for name, printed in reports:
+        axioms = list(dict.fromkeys(as_native(name, axiom) for axiom in printed))
         found = []
         for axiom in axioms:
             if axiom == SORRY:
@@ -96,7 +120,7 @@ def check(text, allowed=STANDARD, count=None, native=(), exact=False):
         if found:
             problems += found
         else:
-            accepted.append(f"accepted: '{name}': {', '.join(axioms) or 'no axioms'}")
+            accepted.append(f"accepted: '{name}': {', '.join(printed) or 'no axioms'}")
     # A theorem printed twice fills the count in the place of another theorem.
     names = [name for name, _ in reports]
     for name in dict.fromkeys(names):
@@ -150,6 +174,11 @@ WRAPPED_NATIVE = """\
  Quot.sound]
 """
 WRAPPED_NATIVE_NAME = "M.bits_equal_by_bv_decide_with_a_name_long_enough_for_lean_to_break_the_report"
+# The form of Lean 4.36 (Lean.Meta.Native): an axiom of the proof, named after the theorem.
+NEW_NATIVE = """\
+'M.one' depends on axioms: [propext]
+'M.t' depends on axioms: [propext, M.t._native.native_decide.ax_1_1]
+"""
 
 # Each case: a name, the text, the options of check, and either None (every report must be
 # accepted) or the texts that must each occur in one problem; the number of problems must
@@ -196,6 +225,33 @@ CASES = [
     ("--native allows Lean.ofReduceBool only, not another axiom",
      WRAPPED_NATIVE.replace(" Quot.sound]", " M.assumed]"), {"native": (WRAPPED_NATIVE_NAME,)},
      [f"'{WRAPPED_NATIVE_NAME}' depends on M.assumed"]),
+    ("Lean 4.36: an auxiliary axiom of native evaluation, in a theorem named with --native",
+     NEW_NATIVE, {"count": 2, "native": ("M.t",)}, None),
+    ("Lean 4.36: two auxiliary axioms of one theorem, and Lean.ofReduceBool, read as one",
+     "'M.t' depends on axioms: [propext, M.t._native.native_decide.ax_1_1,\n"
+     " M.t._native.native_decide.ax_2, Lean.ofReduceBool]\n",
+     {"native": ("M.t",), "allowed": ("propext", "Lean.ofReduceBool"), "exact": True}, None),
+    ("Lean 4.36: an auxiliary axiom, Lean.ofReduceBool among the allowed axioms",
+     NEW_NATIVE, {"allowed": STANDARD + (NATIVE,)}, None),
+    ("Lean 4.36: an auxiliary axiom in a theorem that --native does not name",
+     NEW_NATIVE, {"native": ("M.one",)},
+     ["'M.t' depends on Lean.ofReduceBool"]),
+    ("Lean 4.36: an auxiliary axiom named after another theorem",
+     "'M.u' depends on axioms: [propext, M.t._native.native_decide.ax_1_1]\n",
+     {"native": ("M.t", "M.u")},
+     ["'M.u' depends on M.t._native.native_decide.ax_1_1, which is not an allowed axiom"]),
+    ("Lean 4.36: a name that only starts like an auxiliary axiom",
+     "'M.t' depends on axioms: [propext, M.t._native.native_decide.ax_1_1.extra]\n",
+     {"native": ("M.t",)},
+     ["'M.t' depends on M.t._native.native_decide.ax_1_1.extra, which is not an allowed axiom"]),
+    ("Lean 4.36: an auxiliary axiom without its index",
+     "'M.t' depends on axioms: [propext, M.t._native.native_decide.ax]\n",
+     {"native": ("M.t",)},
+     ["'M.t' depends on M.t._native.native_decide.ax, which is not an allowed axiom"]),
+    ("Lean 4.36: sorryAx is rejected beside an auxiliary axiom",
+     "'M.t' depends on axioms: [sorryAx, M.t._native.native_decide.ax_1_1]\n",
+     {"native": ("M.t",)},
+     ["'M.t' depends on sorryAx"]),
     ("a theorem reported twice, so that the count is met without another theorem",
      GOOD.replace("'M.two' does not depend on any axioms", "'M.one' depends on axioms: [propext]"),
      {"count": 4}, ["'M.one' is reported 2 times"]),
