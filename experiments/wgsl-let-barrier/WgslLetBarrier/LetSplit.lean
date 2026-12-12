@@ -121,7 +121,8 @@ theorem FExpr.evalWith_congr_lookup (env : Env) {f g : List (String × F)} :
       e.evalWith ops env f = e.evalWith ops env g := by
   intro e
   induction e with
-  | var n | pow n _ => intro h; simp only [FExpr.evalWith, h n (by simp [FExpr.mentions])]
+  | var n | pow n _ | exponentField n =>
+    intro h; simp only [FExpr.evalWith, h n (by simp [FExpr.mentions])]
   | lit _ _ | ofU32 _ => intro _; rfl
   | ofBits w => intro h; simp only [FExpr.evalWith, FWord.evalWith_congr_lookup ops w h]
   | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb =>
@@ -151,7 +152,7 @@ theorem FExpr.mentions_expandPow {x : String} :
     · exact powSq_induction FExpr.mul (.lit 1 0) (.var y) (fun e : FExpr => e.mentions x = false)
         (by simpa [FExpr.mentions] using h) (fun a b ha hb => by simp [FExpr.mentions, ha, hb]) n ‹_›
     · exact h
-  | var _ | lit _ _ | ofU32 _ | ofBits _ => exact id
+  | var _ | lit _ _ | ofU32 _ | ofBits _ | exponentField _ => exact id
   | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb =>
     intro h; simp only [FExpr.mentions, Bool.or_eq_false_iff] at h
     simp [FExpr.expandPow, FExpr.mentions, iha h.1, ihb h.2]
@@ -381,7 +382,7 @@ theorem FExpr.letSplit_spec (e : FExpr) : ∀ k, (∀ x ∈ M, e.mentions x = fa
     exact LetSplit.four_spec (iha k fun x hx => (hm x hx).1.1.1)
       (fun k => ihb k fun x hx => (hm x hx).1.1.2) (fun k => iht k fun x hx => (hm x hx).1.2)
       (fun k => ihf k fun x hx => (hm x hx).2) hnd hM
-  | var _ | lit _ _ | ofU32 _ | pow _ _ | ofBits _ =>
+  | var _ | lit _ _ | ofU32 _ | pow _ _ | ofBits _ | exponentField _ =>
     intro k hm _ _; exact SplitSpec.leaf hm
 
 theorem LookupAgree.cons {f g : List (String × F)} (h : LookupAgree M f g) (n : String) (v : F) :
