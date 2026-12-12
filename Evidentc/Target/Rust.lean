@@ -21,7 +21,8 @@ binding initializers are built from the binary operators `+`, `-`, `*` and `/`, 
 parameters and bindings, decimal literals such as `1000.0`, the conversion `e as f32` of a
 `u32` expression, the square root `e.sqrt()`, the integer part `e.trunc()`, the floor `e.floor()`, the value
 `f32::from_bits(w)` of a word `w`, which is `x as u32` (an `f32` variable converted to `u32`)
-shifted left by literals, `if a < b { t } else { f }` on `f32` operands, and parentheses. Functions with several `u32` result words: a function
+shifted left by literals, the biased exponent field `((x.to_bits() >> 23u32) & 255u32) as f32` of an
+`f32` variable `x`, `if a < b { t } else { f }` on `f32` operands, and parentheses. Functions with several `u32` result words: a function
 with `u32` parameters that returns an array (`ArrayFnDef`,
 `pub fn f(p: u32, ...) -> [u32; N] { ...; [e1, ..., eN] }`), and a function that updates an
 array in place through a mutable reference (`InPlaceFnDef`,
@@ -35,8 +36,8 @@ meaning, belong to the generator that defines the model.
 `FnDef.eval` and `U32FnDef.eval` give the value the function returns, as
 `Option (BitVec 32)`; `none` means the program is rejected or has no defined result. Every value has Rust type `u32`.
 The `f32` constructs (`+`, `-` and `*` as binary operators, decimal literals,
-`e as f32`, `e.sqrt()`, `e.trunc()`, `e.floor()`, `f32::from_bits(e)` and `e as u32`) are not given a `u32`
-value; `(e)` denotes `e`. What the semantics assumes about Rust (from the Rust reference and the
+`e as f32`, `e.sqrt()`, `e.trunc()`, `e.floor()`, `f32::from_bits(e)`, `e as u32` and the exponent field) are
+not given a `u32` value; `(e)` denotes `e`. What the semantics assumes about Rust (from the Rust reference and the
 documentation of the standard library, not proven here):
 
 * `a ^ b`, `a & b` and `a | b` on `u32` are bitwise xor, and and or (Arithmetic and Logical
@@ -182,6 +183,18 @@ in a list of (name, value). What the semantics assumes about Rust (not proven he
   (`Binary32.toU32`, `Binary32.ofBits`): the reference of Rust 1.97.1 (Numeric cast) rounds
   a float cast to an integer toward zero, gives `0` for a NaN and saturates out of range, and
   the standard library documents `f32::from_bits` as a transmutation of the bits;
+* `((x.to_bits() >> 23u32) & 255u32) as f32` for an `f32` variable `x` (one node, `Expr.exponentField`)
+  is `ops.ofU32 v`, where `v` is `ops.exponentField x`, the biased exponent field of `x`. With
+  `ops = Binary32.rne` it has a value only where `x` is finite (`Binary32.exponentField`), where it
+  is the integer `E` from `0` to `254`, which the conversion keeps exactly: the standard library of
+  Rust 1.97.1 documents `f32::to_bits` as a transmutation (`transmute::<f32, u32>`), `>>` on `u32`
+  is the logical shift and `&` the bitwise and (Arithmetic and Logical Binary Operators), and `as
+  f32` of a `u32` rounds to nearest (Numeric cast), which on the integers below `256` is exact in
+  the model (`Binary32.ofU32_exact_of_lt`). For an infinity or
+  a NaN Rust gives `255`, which the semantics does not give, since WGSL's value is indeterminate
+  there. That `x` holds the model's value is assumed, as for every operation. The node's value
+  is defined as the IR's, so `Ir.FExpr.toRust_evalF32` holds on it by definition; that the
+  printed text computes that value is this assumption, not a theorem;
 * `e as f32` is given a value only when `e` reads a variable: an integer literal without a
   suffix is inferred as `i32` there (the printed literals have the suffix `u32`, so the rule
   is stricter than Rust for the printed code);
@@ -298,6 +311,9 @@ inductive Expr where
   | asU32 (e : Expr)
   /-- `f32::from_bits(e)`, the `f32` value with the bits of the `u32` value `e`. -/
   | fromBits (e : Expr)
+  /-- `((x.to_bits() >> 23u32) & 255u32) as f32`: the biased exponent field of the `f32` variable
+  `x`, converted to `f32`. -/
+  | exponentField (x : String)
   /-- `if a op b { t } else { f }` -/
   | ifElse (op : CmpOp) (a b t f : Expr)
   deriving Repr, DecidableEq
@@ -448,7 +464,7 @@ def Method.apply : Method → BitVec 32 → BitVec 32 → Option (BitVec 32)
 /-- The expression reads a variable; for an `if`, one of its two values does (its type is
 theirs). -/
 def Expr.hasVar : Expr → Bool
-  | .var _ => true
+  | .var _ | .exponentField _ => true
   | .lit _ | .f32Lit _ _ => false
   | .paren a => a.hasVar
   | .bin _ a b | .method _ a b => a.hasVar || b.hasVar
@@ -462,7 +478,8 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .paren a => a.eval env
   | .bin op a b => do op.apply (← a.eval env) (← b.eval env)
   | .method m r a => if r.hasVar then do m.apply (← r.eval env) (← a.eval env) else none
-  | .neg _ | .asF32 _ | .sqrt _ | .trunc _ | .floor _ | .asU32 _ | .fromBits _ => none
+  | .neg _ | .asF32 _ | .sqrt _ | .trunc _ | .floor _ | .asU32 _ | .fromBits _ | .exponentField _ =>
+    none
   | .ifElse op a b t f => do
     let x ← a.eval env
     let y ← b.eval env
@@ -588,6 +605,7 @@ def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
   | .floor a => if a.hasVar then do pure (ops.floor (← a.evalF32 env fenv)) else none
   | .asU32 _ => none
   | .fromBits a => do ops.ofBits (← a.evalWord ops env fenv)
+  | .exponentField x => do pure (ops.ofU32 (← ops.exponentField (← fenv.lookup x)))
   | .ifElse .lt a b t f =>
     if a.hasVar || b.hasVar then do
       let x ← a.evalF32 env fenv
@@ -658,6 +676,7 @@ def truncTemplate : String := "$receiver.trunc()"
 def floorTemplate : String := "$receiver.floor()"
 def asU32Template : String := "$expr as u32"
 def fromBitsTemplate : String := "f32::from_bits($expr)"
+def exponentFieldTemplate : String := "(($var.to_bits() >> $shift) & $mask) as f32"
 def arrayTypeTemplate : String := "[$elem_type; $len]"
 def arrayTemplate : String := "[$elems]"
 def elemSeparator : String := ", "
@@ -704,10 +723,11 @@ example : ∀ t : Ty, t ∈ allTys := by intro t; cases t <;> decide
 
 /-- An operand of a binary operator or of a comparison, the receiver of a method call and
 the operand of `as` are parenthesized when they are a binary operation or an `if`
-expression; the receiver of `.sqrt()`, `.trunc()` and `.floor()` also when it is an `as` cast, since
-`x as f32.sqrt()` would read `f32.sqrt()` as the type; an operand of a binary operator or of a
-comparison also when it is `e as u32`, since `x as u32 << 23u32` would read `<` as the start of
-generic arguments of `u32`. A method call binds tighter than every binary operator, so it needs no
+expression; the receiver of `.sqrt()`, `.trunc()` and `.floor()` also when it is an `as` cast (the
+exponent field is one), since `x as f32.sqrt()` would read `f32.sqrt()` as the type; an operand of
+a binary operator or of a comparison also when it is `e as u32`, since `x as u32 << 23u32` would
+read `<` as the start of generic arguments of `u32`, and an operand of a comparison when it is the
+exponent field, for the same reason with `f32`. A method call binds tighter than every binary operator, so it needs no
 parentheses as an operand. The receiver of `.sqrt()`, `.trunc()` and `.floor()` is also
 parenthesized when it is a negation, since a method call binds tighter than unary `-`: `-x.sqrt()`
 is `-(x.sqrt())`. The operand of `-` is parenthesized when it is a binary operation, an `if`, an `as`
@@ -727,7 +747,8 @@ def Expr.print : Expr → String
     fill binTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print)]
   | .neg a =>
     let operand := match a with
-      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. | .neg .. => fill parenTemplate [("expr", a.print)]
+      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. | .neg .. | .exponentField .. =>
+        fill parenTemplate [("expr", a.print)]
       | _ => a.print
     fill negTemplate [("expr", operand)]
   | .method m r a =>
@@ -742,17 +763,20 @@ def Expr.print : Expr → String
     fill asF32Template [("expr", operand)]
   | .sqrt a =>
     let receiver := match a with
-      | .bin .. | .ifElse .. | .asF32 .. | .neg .. => fill parenTemplate [("expr", a.print)]
+      | .bin .. | .ifElse .. | .asF32 .. | .neg .. | .exponentField .. =>
+        fill parenTemplate [("expr", a.print)]
       | _ => a.print
     fill sqrtTemplate [("receiver", receiver)]
   | .trunc a =>
     let receiver := match a with
-      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. | .neg .. => fill parenTemplate [("expr", a.print)]
+      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. | .neg .. | .exponentField .. =>
+        fill parenTemplate [("expr", a.print)]
       | _ => a.print
     fill truncTemplate [("receiver", receiver)]
   | .floor a =>
     let receiver := match a with
-      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. | .neg .. => fill parenTemplate [("expr", a.print)]
+      | .bin .. | .ifElse .. | .asF32 .. | .asU32 .. | .neg .. | .exponentField .. =>
+        fill parenTemplate [("expr", a.print)]
       | _ => a.print
     fill floorTemplate [("receiver", receiver)]
   | .asU32 a =>
@@ -761,10 +785,13 @@ def Expr.print : Expr → String
       | _ => a.print
     fill asU32Template [("expr", operand)]
   | .fromBits a => fill fromBitsTemplate [("expr", a.print)]
+  | .exponentField x =>
+    let lit (n : Nat) := fill litTemplate [("digits", toString n), ("suffix", Ty.u32.token)]
+    fill exponentFieldTemplate [("var", x), ("shift", lit 23), ("mask", lit 255)]
   | .ifElse op a b t f =>
     let operand (e : Expr) (s : String) : String :=
       match e with
-      | .bin .. | .ifElse .. | .asU32 .. => fill parenTemplate [("expr", s)]
+      | .bin .. | .ifElse .. | .asU32 .. | .exponentField .. => fill parenTemplate [("expr", s)]
       | _ => s
     fill ifElseTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print),
       ("if_true", t.print), ("if_false", f.print)]
@@ -917,6 +944,20 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
   Binary32.rne [.inr 0x43008000] = some 0x43800000
 #guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.fromBits (.asU32 (.var "t")))).evalF32
   Binary32.rne [.inr 0x4F800000] = none
+-- The exponent field: printed with its own parentheses; parenthesized as an operand of `-`, as a
+-- receiver and as an operand of a comparison; `3.0` gives `128`, `+∞` no value.
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.bin .sub (.exponentField "t") (.f32Lit 127 0))).print =
+  "pub fn f(t: f32) -> f32 {\n    ((t.to_bits() >> 23u32) & 255u32) as f32 - 127.\n}"
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.ifElse .lt (.exponentField "t") (.var "t")
+  (.neg (.exponentField "t")) (.floor (.exponentField "t")))).print =
+  "pub fn f(t: f32) -> f32 {\n    if (((t.to_bits() >> 23u32) & 255u32) as f32) < t " ++
+  "{ -(((t.to_bits() >> 23u32) & 255u32) as f32) } else { (((t.to_bits() >> 23u32) & 255u32) as f32).floor() }\n}"
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.exponentField "t")).evalF32 Binary32.rne [.inr 0x40400000] =
+  some 0x43000000
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.exponentField "t")).evalF32 Binary32.rne [.inr 0x7F800000] =
+  none
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.exponentField "u")).evalF32 Binary32.rne [.inr 0x40400000] =
+  none
 #guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.trunc (.f32Lit 25 1))).evalF32 Binary32.rne [.inr 0] = none
 #guard (F32FnDef.mk "f" [("t", .f32)] [] []
   (.bin .sub (.var "t") (.floor (.bin .mul (.var "t") (.f32Lit 4 0))))).print =

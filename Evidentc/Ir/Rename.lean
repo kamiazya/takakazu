@@ -31,7 +31,7 @@ def FWord.rename (f : String → String) : FWord → FWord
   | .shl w k => .shl (w.rename f) k
 
 /-- A renaming of the `f32` variables of an expression: every variable, the base of every
-power and the variable of every word. The `u32` expressions of conversions read `u32`
+power, of every exponent field and of every word. The `u32` expressions of conversions read `u32`
 variables only and are kept. -/
 def FExpr.rename (f : String → String) : FExpr → FExpr
   | .var n => .var (f n)
@@ -46,6 +46,7 @@ def FExpr.rename (f : String → String) : FExpr → FExpr
   | .trunc a => .trunc (a.rename f)
   | .floor a => .floor (a.rename f)
   | .ofBits w => .ofBits (w.rename f)
+  | .exponentField x => .exponentField (f x)
   | .selectLt a b t e => .selectLt (a.rename f) (b.rename f) (t.rename f) (e.rename f)
   | .neg a => .neg (a.rename f)
 
@@ -93,7 +94,7 @@ theorem FExpr.evalWith_rename (f : String → String) (us fs : List String) (env
     simp only [FExpr.rename, FExpr.evalWith, FExpr.evalWith_rename f us fs env fenv fenv' h a he.1,
       FExpr.evalWith_rename f us fs env fenv fenv' h b he.2]
   | .ofU32 _, _ => rfl
-  | .pow x n, he => by
+  | .pow x _, he | .exponentField x, he => by
     simp only [FExpr.rename, FExpr.evalWith, h x (List.contains_iff_mem.mp he)]
   | .sqrt a, he | .trunc a, he | .floor a, he | .neg a, he => by
     simp only [FExpr.within] at he

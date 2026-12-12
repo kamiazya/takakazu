@@ -72,6 +72,7 @@ def rename (f : String → String) : FExpr → FExpr
   | .trunc a => .trunc (rename f a)
   | .floor a => .floor (rename f a)
   | .ofBits w => .ofBits (renameWord f w)
+  | .exponentField x => .exponentField (f x)
   | .selectLt a b t f' => .selectLt (rename f a) (rename f b) (rename f t) (rename f f')
   | .neg a => .neg (rename f a)
 
