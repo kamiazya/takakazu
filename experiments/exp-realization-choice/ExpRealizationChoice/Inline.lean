@@ -21,7 +21,7 @@ This module depends on Lean core, evident-std, evidentc and the core of assumed-
 
 namespace ExpRealizationChoice
 
-open Evidentc Evidentc.Ir AssumedOps AssumedOps.Channel
+open Evidentc Evidentc.Ir Evidentc.Assumed AssumedOps AssumedOps.Channel
 
 variable {F : Type} (ops : Binary32Ops F)
 
