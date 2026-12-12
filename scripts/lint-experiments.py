@@ -39,9 +39,9 @@ when a case differs. Every code has a case. No case covers the table columns lim
 axioms beyond one row (several limits, the labels `exact`, `+<axiom>` and `native:<n>`).
 
 The checks match text, so a check.sh that reaches the same goal with other text is
-reported. Known cases: a memory bound is recognised on the same line, on the line before
-it, or as an earlier line that starts with `ulimit -v`, not when a function or a wrapper
-script sets it; a tool is recognised as run only when its name is followed by a space; a
+reported. Known cases: a memory bound (`ulimit -v`, or scripts/lean-mem.py by its name or as
+`$lean_mem `) is recognised on the same line, on the line before it, or as an earlier line
+that starts with `ulimit -v`, not when a function or another wrapper script sets it; a tool is recognised as run only when its name is followed by a space; a
 step that is commented out counts as absent, and text inside a here-document counts as
 code, except that a `set` or an `exit` line there is not read as one of check.sh (a
 here-document is recognised by `<<WORD` or `<<-WORD`, quoted or not, and a later line that
@@ -124,8 +124,8 @@ BLOCKS = [
     ("step", r"^step\(\) \{" + END, "step() {"),
     ("tools", r"^for tool in .*; do" + END, "for tool in lake python3; do"),
     ("std", r"\(cd \.\./\.\./std && (ulimit -v \S+ && )?lake build\)", "(cd ../../std && lake build)"),
-    ("root", r"\(cd \.\./\.\. && (ulimit -v \S+ && )?lake build\)", "(cd ../.. && lake build)"),
-    ("mem", r"ulimit -v", None),
+    ("root", r"\(cd \.\./\.\. && (ulimit -v \S+ && |\$lean_mem \S+ -- )?lake build\)", "(cd ../.. && lake build)"),
+    ("mem", r"ulimit -v|lean-mem\.py|\$lean_mem ", None),
     ("cache", r"lake exe cache get", None),
     ("nodecide", r"grep -\w*r\w* (-\w+ )*[\"']?native_decide", None),
     ("axioms", r"lake env lean (\S*/)?Axioms\.lean", None),
@@ -231,6 +231,25 @@ CLAIMS_FILE = "tested-claims.txt"
 SCRIPTS = Path(__file__).resolve().parent
 HOW_TO_ALLOW = ("An intended difference is recorded in ALLOWED of scripts/lint-experiments.py: "
                 '("<code>", "<experiment>"): "<the reason>".')
+
+
+BOUND = re.compile(r"ulimit -v|lean-mem\.py|\$lean_mem ")
+
+
+def bounded(line, before):
+    """Whether a `lake` line of check.sh runs under a memory bound: `ulimit -v`, or
+    scripts/lean-mem.py by its name or through the variable `$lean_mem`, ahead of `lake` on the
+    line itself (not in a comment after it), or on the line before: `ulimit -v` anywhere in it,
+    scripts/lean-mem.py only when this line is the rest of its command (it ends with `\\`)."""
+    code = line.split(" #", 1)[0]
+    lake = re.search(r"\blake\b", code)
+    if BOUND.search(code[:lake.start()] if lake else code):
+        return True
+    if "ulimit -v" in before:
+        return True  # as before scripts/lean-mem.py, any line after `ulimit -v`
+    # A wrapper bounds only the command it runs: the line before counts when this line is the
+    # rest of its command (it ends with `\\`), not after `&&`, which starts another command.
+    return bool(BOUND.search(before)) and before.rstrip().endswith("\\")
 
 
 class InputError(Exception):
@@ -575,16 +594,16 @@ def lint(root, allowed):
                     and not line.startswith(("step ", "echo "))):
                 own.append(number)
                 before = numbered[index - 1][1] if index else ""
-                if not ("ulimit -v" in line or "ulimit -v" in before or top_level):
+                if not (bounded(line, before) or top_level):
                     unbounded.append(f"{number}: {line}")
         row["_mem"] = f"{len(own) - len(unbounded)}/{len(own)}"
         if own and len(unbounded) == len(own):
             report("W-mem", name, f"none of the {len(own)} lake build / lake env lean lines of "
-                                  "the package runs under ulimit -v")
+                                  "the package runs under a memory bound")
         elif unbounded:
-            report("W-mem-partial", name, "other lake lines of this check.sh run under ulimit -v, "
+            report("W-mem-partial", name, "other lake lines of this check.sh run under a memory bound, "
                                           "these do not: " + "; ".join(f"line {u}" for u in unbounded))
-        limits = sorted(set(re.findall(r"^mem\w*_kib=(\d+)", code, re.M)), key=int)
+        limits = sorted(set(re.findall(r"^(?:mem\w*|rss)_kib=(\d+)", code, re.M)), key=int)
         row["_limits"] = ",".join(f"{int(v) // 1048576}G" for v in limits) or "-"
 
         # Whether `set -e` is in effect, line by line (the last `set` line that is not
@@ -1059,6 +1078,21 @@ CASES = [
     ("ulimit on the line before", [sh(BUILD, '(ulimit -v "$mem_kib" &&\n  lake build)\n')], [], None),
     ("ulimit for the whole script", [sh(BUILD, 'ulimit -v "$mem_kib"\nlake build\n'),
                                      sh(RUN, "axioms=$(lake env lean Axioms.lean)\n")], [], None),
+    ("lean-mem.py through $lean_mem", [sh(BUILD, '$lean_mem "$rss_kib" -- lake build\n'),
+                                       sh(RUN, 'axioms=$($lean_mem "$rss_kib" -- lake env lean Axioms.lean)\n')],
+     [], None),
+    ("lean-mem.py by its name", [sh(BUILD, 'python3 -I ../../scripts/lean-mem.py "$rss_kib" -- lake build\n')],
+     [], None),
+    ("a variable named like lean_mem is not a bound", [sh(BUILD, '$lean_memory lake build\n')],
+     ["W-mem-partial"], "line 28"),
+    ("lean-mem.py on the line before that does not go on to it",
+     [sh(BUILD, '$lean_mem self-test\nlake build\n')], ["W-mem-partial"], "line 29"),
+    ("lean-mem.py only in a comment after lake", [sh(BUILD, 'lake build  # not under lean-mem.py\n')],
+     ["W-mem-partial"], "line 28"),
+    ("lean-mem.py on the line before, then another command after &&",
+     [sh(BUILD, '$lean_mem "$rss_kib" -- true &&\n  lake build\n')], ["W-mem-partial"], "line 29"),
+    ("lean-mem.py on the line before, its command going on after \\",
+     [sh(BUILD, '$lean_mem "$rss_kib" -- \\\n  lake build\n')], [], None),
     ("single-quoted TOML path", [("lakefile.toml", LIB, REQUIRE % ("good", "'../good'") + LIB),
                                  ("ci.json", "{}", '{"lake-dependencies": ["good"]}')], [], None),
     ("theorems named with --native, on continued lines", [sh(CHECK, NATIVE), sh(NODECIDE, "")], [], None),
