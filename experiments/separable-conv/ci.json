@@ -1,0 +1,5 @@
+{
+  "timeout-minutes": 30,
+  "lake-dependencies": ["conv-cost-model", "ntt-convolution", "radix2-fft", "modular-arithmetic"],
+  "tools": ["naga-cli", "rust-toolchain"]
+}
