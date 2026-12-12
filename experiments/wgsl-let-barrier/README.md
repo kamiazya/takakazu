@@ -155,6 +155,17 @@ in `let_barrier_controls`. What it shows either way: on
 F1, a reassociated value coincides with a fused value on about 16% of the differing inputs of
 G, so `D^A_O` undercounts the reassociations that the comparison can see.
 
+**Decision on the reading of C2 (a) (2026-12-12).** The maintainer delegated this decision to
+the agent that maintains the repository during the research preview. C2 (a) is read under
+reading 11, the reading decided before the implementation, so **C2 (a) failed**: the reading of
+section 3.7 under which it holds was chosen after the other result was seen, and is not used.
+With control C2 (a) failed, the decision rule is not shown to recognize a reassociation that it
+should, so by section 8 a run on lavapipe with this rule would give no verdict; a new
+pre-registration, with a decision rule whose count of admitted values handles values that are
+both reassociations and contraction candidates, is needed before any verdict. `check.sh` still
+follows `pass_section_3_7` in its exit code, as described above, so a passing `check.sh` does
+not mean that C2 (a) passed.
+
 ## Dependencies and build time (reading 8)
 
 `records/build.json` is one run of `check.sh`'s builds from a state with no build output
