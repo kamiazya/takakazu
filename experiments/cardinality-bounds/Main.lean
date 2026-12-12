@@ -21,7 +21,7 @@ def claims : List Claim := [
     "universe A (Fin 16, the values 0 and 15 reserved, conflict at Hamming distance 1): 14 members, a feasible selection of 8 elements and none of more; universe B (Fin 32, conflict at Hamming distance at most 2): 32 members, a feasible selection of 4 elements and none of more than 8; both conflict relations are symmetric. Bounds on these two universes only"⟩,
   ⟨"certificate_controls", .proven, "CardinalityBounds.c1_repeated, CardinalityBounds.c2_reserved, CardinalityBounds.c3_conflict, CardinalityBounds.c4_cover, CardinalityBounds.c5_bound (decide +kernel)",
     "in universe A, the witnesses [1, 1], [0, 7] and [1, 3] and the cover by blocks of four are rejected, and the bound of 7 is refuted"⟩,
-  ⟨"exhaustive_values", .tested, "check.sh: exhaustive.py, written from PREREGISTRATION.md section 4 independently of the Lean code, run by python3 3.14.4 on x86_64 Linux",
+  ⟨"exhaustive_values", .tested, "check.sh: exhaustive.py, written from PREREGISTRATION.md section 4 independently of the Lean code, run by python3 on x86_64 Linux",
     "an exhaustive search over every set of members gives 14 members and a largest feasible size of 8 in universe A, and 32 members and a largest feasible size of 4 in universe B; its own checker accepts the witnesses and covers of section 5"⟩,
   ⟨"exhaustive_controls", .tested, "check.sh: exhaustive.py --controls",
     "the checker of exhaustive.py rejects the 3 bad witnesses and the bad cover of C1–C4, and the search fails when told to expect 7 in universe A"⟩

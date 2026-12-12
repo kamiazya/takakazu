@@ -84,7 +84,6 @@ python3 -I -c 'import json, sys; json.load(open(sys.argv[1]))' out/manifest.json
 
 step "independent complete search of the two universes (H3; exhaustive.py, not from the Lean code)"
 python3 -I exhaustive.py | tee out/exhaustive.log
-python3 "$tc" set "$rec" python "$(python3 -I -c 'import platform; print(platform.python_version())')"
 python3 "$tc" set "$rec" host "$(uname -m) $(uname -s)"
 python3 "$tc" grab-all "$rec" exh. out/exhaustive.log \
   '^(?P<key>[AB]): (?P<members>[0-9]+) members, largest feasible size (?P<size>[0-9]+), witness valid, cover valid$'

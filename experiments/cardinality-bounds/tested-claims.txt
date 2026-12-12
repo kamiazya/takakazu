@@ -2,5 +2,5 @@
 # values that check.sh observes (out/tested-claims.json). Format: scripts/tested-claims.py.
 exhaustive_values	{exh.A.members} members and a largest feasible size of {exh.A.size} in universe A
 exhaustive_values	{exh.B.members} members and a largest feasible size of {exh.B.size} in universe B
-exhaustive_values	run by python3 {python} on {host}
+exhaustive_values	run by python3 on {host}
 exhaustive_controls	rejects the {ctl.rejected} bad witnesses
