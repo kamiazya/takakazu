@@ -49,3 +49,4 @@ import TilePattern
 #print axioms TilePattern.swapsXY_refuted
 #print axioms TilePattern.ignoresScale_checked
 #print axioms TilePattern.ignoresScale_refuted
+#print axioms TilePattern.hostPixel_eq_hostWord
