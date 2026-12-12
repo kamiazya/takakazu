@@ -155,8 +155,10 @@ USED_FILES = ("tested-claims.txt", "cost.json", "check_vectors.py", "vectors_cpu
 # What the Lean sources must not have, outside comments and strings: (code, pattern, what).
 SOURCE_CHECKS = [
     # The keyword anywhere in the code, not only at the start of a line: after `in`, after
-    # attributes or another declaration on the same line. Also an axiom added by a program.
-    ("E-source-axiom", r"(?<![\w.'\u00ab!?])axiom(?=\s)|\baxiomDecl\b|\bAxiomVal\b",
+    # attributes or another declaration on the same line, at the end of a line with the name
+    # on the next, or before `«`. Also an axiom added by a program.
+    ("E-source-axiom", r"(?<![\w.'\u00ab!?])axiom(?![\w'!?])|\baxiomDecl\b|\baxiomInfo\b|\bAxiomVal\b"
+                       r"|\bmkAxiomVal\w*",
      "declares an axiom, which a theorem outside Axioms.lean can use unseen"),
     ("E-source-sorry", r"\bsorry(?:Ax)?\b",
      "has `sorry`, which Lean accepts with a warning: a theorem outside Axioms.lean can be unproven"),
@@ -165,7 +167,7 @@ SOURCE_CHECKS = [
 ]
 NATIVE_USE = r"\bnative_decide\b|\bbv_decide\b|\bdecide\s*\+native\b|\bofReduceBool\b|\btrustCompiler\b"
 # A word that every match of SOURCE_CHECKS and NATIVE_USE holds: only lines with one are read.
-SOURCE_WORD = re.compile(r"axiom|sorry|skipKernelTC|native|bv_decide|ofReduceBool|trustCompiler")
+SOURCE_WORD = re.compile(r"axiom|Axiom|sorry|skipKernelTC|native|bv_decide|ofReduceBool|trustCompiler")
 # Where lean_code stops: a comment, a string, or a character literal of a quote (`'"'`,
 # `'\"'`; not after a letter, digit or `'`, where the `'` ends a name such as a').
 LEAN_TOKEN = re.compile(r"""/-|--|"|(?<![\w'!?])'\\?"'""")
@@ -284,7 +286,8 @@ def lean_code(text):
                     break
                 depth += 1 if edge.group() == "/-" else -1
                 i = edge.end()
-            out.append("\n" * text.count("\n", start, i))
+            # A comment within a line separates what stands on its two sides, as in Lean.
+            out.append("\n" * text.count("\n", start, i) or " ")
         elif token.group() == '"':
             start, i = i, LEAN_STRING_REST.match(text, i).end()
             out.append("\n" * text.count("\n", start, i) + '""')
@@ -1242,7 +1245,16 @@ CASES = [
           ("after a namespace on the same line", "namespace M axiom t._native.native_decide.ax_1 : False\nend M\n", 1,
            ["E-source-axiom", "E-source-native"]),
           ("on the line after its attribute", "@[simp]\naxiom X : False\n", 2, ["E-source-axiom"]),
-          ("by a program", "open Lean in\ndef add : CoreM Unit := addDecl (.axiomDecl v)\n", 2, ["E-source-axiom"]))],
+          ("by a program", "open Lean in\ndef add : CoreM Unit := addDecl (.axiomDecl v)\n", 2, ["E-source-axiom"]),
+          ("at the end of a line", "@[simp] axiom\n  M.t._native.native_decide.ax_1 : False\n", 1,
+           ["E-source-axiom", "E-source-native"]),
+          ("alone on a line", "axiom\nX : False\n", 1, ["E-source-axiom"]),
+          ("in a syntax quotation", "def q := `(axiom\n X : False)\n", 1, ["E-source-axiom"]),
+          ("before a comment without a space", "axiom/- c -/X : False\n", 1, ["E-source-axiom"]),
+          ("before a quoted name", "axiom\u00abX\u00bb : False\n", 1, ["E-source-axiom"]),
+          ("as an AxiomVal", "open Lean in\ndef v : AxiomVal := w\n", 2, ["E-source-axiom"]),
+          ("by mkAxiomValEx", "open Lean in\ndef v := mkAxiomValEx n [] t\n", 2, ["E-source-axiom"]),
+          ("as an axiomInfo", "open Lean in\ndef i := ConstantInfo.axiomInfo v\n", 2, ["E-source-axiom"]))],
     ("names and fields with the word axiom", [
         ("Model.lean", None, "def axiom_free := 1\ndef x := Foo.axiom\ndef «axiom» := 2\n"
                              "def y := axioms\ntheorem @Name@.t : True := trivial\n")], [], None),
