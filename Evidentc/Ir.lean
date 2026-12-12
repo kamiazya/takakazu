@@ -131,6 +131,9 @@ built-in function of the target. The built-ins differ from each other and from t
 NaN, on two zeros of different signs and, for WGSL's `clamp`, when `lo > hi` (see
 `FExpr.min`); printing the comparison keeps the result the model's, within the scope that the
 target semantics state for `<` (`Evidentc/Target/Rust.lean`, `Evidentc/Target/Wgsl.lean`).
+`FExpr.maxNum` and `FExpr.minNum` (the larger and the smaller operand, or the other operand when
+one is a NaN) are `selectLt` too: `max` and `min` inside `FExpr.nanOr`, a test for a NaN by two
+comparisons with literals (`FExpr.maxNum_rne`, `FExpr.minNum_rne`).
 
 ## Powers
 
@@ -1396,6 +1399,29 @@ Rust's `f32::clamp` panics when `lo > hi` or when a bound is a NaN, and computes
 operand that is not a variable or a literal is better bound by a declaration first. -/
 def FExpr.clamp (x lo hi : FExpr) : FExpr := .selectLt hi x hi (FExpr.max x lo)
 
+/-- `nanOr a b r`: `b` if `a` is a NaN, otherwise `r`. It is `r` if `a < 1.0` or `0.0 < a`, and
+`b` if neither: a value that is not a NaN is below `1.0` or above `+0`, and a NaN is neither
+(`Binary32.lt_one_or_zero_lt`, `FExpr.nanOr_val`). Unlike `FExpr.selectLeGuard`, a literal `a`
+is compared too, so `FExpr.checked` admits it only when `a` reads a variable. `a` and `r` are
+each printed twice and `b` once. -/
+def FExpr.nanOr (a b r : FExpr) : FExpr := .selectLt a (.lit 1 0) r (.selectLt (.lit 0 0) a r b)
+
+/-- `maxNum a b`: `b` if `a` is a NaN (a NaN if both are), `a` if only `b` is, and otherwise
+`FExpr.max a b`, so `a` on two operands that compare equal, two zeros of either sign included
+(`FExpr.maxNum_rne`). It is `FExpr.max` inside `FExpr.nanOr`, for ports of Rust code that calls
+`f32::max` and wants the operand that is not a NaN; not a fix of `FExpr.max`, which gives `a` on
+a NaN. Which zero Rust's `f32::max` returns on two zeros of different signs is not settled here.
+Both lowerings print the comparisons and the choices, never a built-in `max`. `a` is printed
+six times and `b` five times, so an operand that is not a variable or a literal is better bound
+by a declaration first; it is checked when `a` reads a variable (`FExpr.maxNum_checked`).
+Incubated in `experiments/f32-maxnum`. -/
+def FExpr.maxNum (a b : FExpr) : FExpr := FExpr.nanOr a b (FExpr.max a b)
+
+/-- `minNum a b`: `b` if `a` is a NaN (a NaN if both are), `a` if only `b` is, and otherwise
+`FExpr.min a b` (`FExpr.minNum_rne`); `FExpr.maxNum` with `FExpr.min` for `FExpr.max`, for ports
+of Rust's `f32::min`. Incubated in `experiments/f32-maxnum`. -/
+def FExpr.minNum (a b : FExpr) : FExpr := FExpr.nanOr a b (FExpr.min a b)
+
 /-- The NaN guard of `FExpr.selectLe`: for a literal `c`, just `y`, since a literal is never a
 NaN (`Binary32.isNaN_ofDecimal`) and comparing two literals would not be checked; otherwise `y`
 if `c < 1.0` or `0.0 < c`, and `n` if not. In `Binary32.rne` it is `y` when `c` is not a NaN and
@@ -1619,6 +1645,57 @@ theorem FExpr.clamp_eval_min_max (env : Env) (fenv : List (String × BitVec 32))
     · simp [hvl, huv, hul]
   · simp [hvl]
 
+/-- The value of `FExpr.nanOr` on bits: `y` if `x` is a NaN, otherwise `r`. -/
+theorem FExpr.nanOr_val (x y r : BitVec 32) :
+    (if Binary32.lt x (Binary32.ofDecimal 1 0) then r
+      else if Binary32.lt (Binary32.ofDecimal 0 0) x then r else y) =
+      if Binary32.isNaN x then y else r := by
+  have h1 : Binary32.ofDecimal 1 0 = 0x3F800000 := by decide +kernel
+  have h0 : Binary32.ofDecimal 0 0 = 0x00000000 := by decide +kernel
+  have g := Binary32.lt_one_or_zero_lt x
+  rw [h1, h0]
+  cases hx : Binary32.isNaN x
+  · cases h₁ : Binary32.lt x 0x3F800000 <;> cases h₂ : Binary32.lt 0x00000000 x <;> simp_all
+  · simp [Binary32.lt_of_isNaN_left hx, Binary32.lt_of_isNaN_right _ hx]
+
+/-- **`maxNum a b` in `Binary32.rne`**, on every pair of bit patterns: `y` if `x` is a NaN, else
+`x` if `y` is a NaN, else `y` if `x < y` and `x` if not; none when either operand has none. -/
+theorem FExpr.maxNum_rne (env : Env) (fenv : List (String × BitVec 32)) (a b : FExpr) :
+    (FExpr.maxNum a b).evalWith Binary32.rne env fenv = (do
+      let x ← a.evalWith Binary32.rne env fenv
+      let y ← b.evalWith Binary32.rne env fenv
+      pure (if Binary32.isNaN x then y else if Binary32.isNaN y then x
+        else if Binary32.lt x y then y else x)) := by
+  simp only [FExpr.maxNum, FExpr.nanOr, FExpr.max, FExpr.evalWith]
+  cases a.evalWith Binary32.rne env fenv with
+  | none => rfl
+  | some x =>
+    cases b.evalWith Binary32.rne env fenv with
+    | none => rfl
+    | some y =>
+      refine congrArg some ((FExpr.nanOr_val x y _).trans ?_)
+      cases hx : Binary32.isNaN x <;> cases hy : Binary32.isNaN y <;>
+        simp [Binary32.rne, hx, hy, Binary32.lt_of_isNaN_right]
+
+/-- **`minNum a b` in `Binary32.rne`**, on every pair of bit patterns: `y` if `x` is a NaN, else
+`x` if `y` is a NaN, else `y` if `y < x` and `x` if not; none when either operand has none. -/
+theorem FExpr.minNum_rne (env : Env) (fenv : List (String × BitVec 32)) (a b : FExpr) :
+    (FExpr.minNum a b).evalWith Binary32.rne env fenv = (do
+      let x ← a.evalWith Binary32.rne env fenv
+      let y ← b.evalWith Binary32.rne env fenv
+      pure (if Binary32.isNaN x then y else if Binary32.isNaN y then x
+        else if Binary32.lt y x then y else x)) := by
+  simp only [FExpr.minNum, FExpr.nanOr, FExpr.min, FExpr.evalWith]
+  cases a.evalWith Binary32.rne env fenv with
+  | none => rfl
+  | some x =>
+    cases b.evalWith Binary32.rne env fenv with
+    | none => rfl
+    | some y =>
+      refine congrArg some ((FExpr.nanOr_val x y _).trans ?_)
+      cases hx : Binary32.isNaN x <;> cases hy : Binary32.isNaN y <;>
+        simp [Binary32.rne, hx, hy, Binary32.lt_of_isNaN_left]
+
 /-- The guard of a `c` that is not a literal is the comparison with `1.0` and `+0`. -/
 theorem FExpr.selectLeGuard_of_not_lit {c : FExpr} (h : ∀ m e, c ≠ .lit m e) (y n : FExpr) :
     FExpr.selectLeGuard c y n = .selectLt c (.lit 1 0) y (.selectLt (.lit 0 0) c y n) := by
@@ -1810,6 +1887,18 @@ def FExpr.checked : FExpr → Bool
   | .ofBits w => w.checked
   | .exponentField _ => true
   | .selectLt a b t f => (a.hasVar || b.hasVar) && a.checked && b.checked && t.checked && f.checked
+
+/-- `maxNum a b` is checked when `a` reads a variable and `a` and `b` are checked. -/
+theorem FExpr.maxNum_checked {a b : FExpr} (ha : a.hasVar = true) (hca : a.checked = true)
+    (hcb : b.checked = true) : (FExpr.maxNum a b).checked = true := by
+  simp [FExpr.maxNum, FExpr.nanOr, FExpr.max, FExpr.checked, FExpr.hasVar, ha, hca, hcb,
+    show Binary32.literalOk 1 0 = true by decide, show Binary32.literalOk 0 0 = true by decide]
+
+/-- `minNum a b` is checked when `a` reads a variable and `a` and `b` are checked. -/
+theorem FExpr.minNum_checked {a b : FExpr} (ha : a.hasVar = true) (hca : a.checked = true)
+    (hcb : b.checked = true) : (FExpr.minNum a b).checked = true := by
+  simp [FExpr.minNum, FExpr.nanOr, FExpr.min, FExpr.checked, FExpr.hasVar, ha, hca, hcb,
+    show Binary32.literalOk 1 0 = true by decide, show Binary32.literalOk 0 0 = true by decide]
 
 /-- The names of the `f32` parameters. -/
 def F32Program.f32Params (p : F32Program) : List String :=
@@ -2141,6 +2230,27 @@ def F32Program.uncheckedMessage : String :=
   (0x80000000, 0x80000000), (0x3F000000, 0x3F000000), (0x40000000, 0x3F800000)].all fun (w, r) =>
   (F32Program.mk [("w", .f32)] [] [] (.clamp (.var "w") (.lit 0 0) (.lit 1 0))).eval [.inr w] = some r
 #guard (F32Program.mk [("w", .f32)] [] [] (.clamp (.var "w") (.lit 0 0) (.lit 1 0))).checked
+-- `maxNum a b` and `minNum a b` give the other operand on a NaN and the first on two zeros:
+-- `(a, b, maxNum, minNum)` for 0.5 (0x3F000000), 1.0, 2.0, ±0, ±∞, the smallest subnormal and
+-- the NaNs 0x7FC00000 and 0xFFC00001 (a NaN result is `b`'s bits).
+#guard [(0x7FC00000, 0x3F000000, 0x3F000000, 0x3F000000),
+  (0x3F000000, 0x7FC00000, 0x3F000000, 0x3F000000),
+  (0x7FC00000, 0xFFC00001, 0xFFC00001, 0xFFC00001),
+  (0x7FC00000, 0xFF800000, 0xFF800000, 0xFF800000),
+  (0x7F800000, 0x7FC00000, 0x7F800000, 0x7F800000),
+  (0x00000000, 0x80000000, 0x00000000, 0x00000000),
+  (0x80000000, 0x00000000, 0x80000000, 0x80000000),
+  (0x80000001, 0x00000001, 0x00000001, 0x80000001),
+  (0x3F800000, 0x40000000, 0x40000000, 0x3F800000),
+  (0x40000000, 0x3F800000, 0x40000000, 0x3F800000)].all fun (a, b, mx, mn) =>
+  (F32Program.mk [("a", .f32), ("b", .f32)] [] [] (.maxNum (.var "a") (.var "b"))).eval
+    [.inr a, .inr b] = some mx &&
+  (F32Program.mk [("a", .f32), ("b", .f32)] [] [] (.minNum (.var "a") (.var "b"))).eval
+    [.inr a, .inr b] = some mn
+-- Checked when `a` reads a variable; not when `a` is a literal, which `a < 1.0` would compare
+-- with a literal.
+#guard (F32Program.mk [("w", .f32)] [] [] (.maxNum (.var "w") (.lit 0 0))).checked
+#guard (F32Program.mk [("w", .f32)] [] [] (.maxNum (.lit 0 0) (.var "w"))).checked = false
 
 -- Powers: the tree of `powSq`.
 #guard powSq (fun a b => s!"({a} * {b})") "1" "x" 4 = "((x * x) * (x * x))"
