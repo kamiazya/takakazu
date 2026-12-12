@@ -56,11 +56,11 @@ None.
 
 ## `image/tile_pattern`
 
-54 claims, 57 supports.
+55 claims, 58 supports.
 
 | Target | Layer | Claims | proven | tested | assumed | unknown | refuted |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| shared | model | 4 | 1 | 3 | 0 | 0 | 0 |
+| shared | model | 5 | 2 | 3 | 0 | 0 | 0 |
 | shared | lowering | 15 | 14 | 1 | 0 | 0 | 0 |
 | rust | model | 0 | 0 | 0 | 0 | 0 | 0 |
 | rust | lowering | 5 | 5 | 0 | 0 | 0 | 0 |
@@ -72,7 +72,7 @@ None.
 | wesl | printing | 4 | 0 | 4 | 1 | 0 | 0 |
 | wesl | linking | 1 | 0 | 1 | 0 | 0 | 0 |
 | wesl | execution | 8 | 0 | 5 | 3 | 1 | 0 |
-| total |  | 54 | 25 | 24 | 7 | 1 | 0 |
+| total |  | 55 | 26 | 24 | 7 | 1 | 0 |
 
 | Claim | Target | Layer | Supports |
 | --- | --- | --- | --- |
@@ -119,6 +119,7 @@ None.
 | `pixel_unselected_unchanged` | shared | lowering | proven |
 | `pixel_known` | shared | lowering | proven |
 | `pixel_controls_refuted` | shared | lowering | proven |
+| `pixel_host_reference_loop` | shared | model | proven |
 | `pixel_host_iteration_rust` | rust | execution | assumed |
 | `pixel_host_iteration_wesl` | wesl | execution | assumed |
 | `pixel_rust_output_parses` | rust | printing | tested |
