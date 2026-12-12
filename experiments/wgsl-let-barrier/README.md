@@ -27,7 +27,7 @@ return ((ord_1) * (4.0767416621)) - ((ord_3) * (3.3077115913));
 |---|---|---|
 | H1, the split keeps the value | `unknown` (cap) | `letSplit_evalWith`, `letSplit_eval`, `letSplit_checked`, `letSplit_toWgsl?_eval`, `letSplit_toRust?_eval` are proven (axioms `propext`, `Classical.choice`, `Quot.sound` only), for every program, interface and argument list. `LetSplit.lean` has 518 lines when first compiled (524 under placement A, 520 under B, with the root module), 514 after the move of `letSplit_eq_self` (520 and 516), above the cap of 400, so by the stopping rule H1 is recorded `unknown`. |
 | H2, no exposed chain after the split | proven (kernel-decided), assuming `let_split_value` (H1, unknown), on the sixteen functions only | `fnExposed` of the original: true for F1–F4 and the five exposed functions of `examined`, false for the seven others, as wgsl-reassociation records; of the let-split function: false for all sixteen, each by (a) the core and (b) the guard, decided separately, all within 4 GiB. `fnExposedInlined` unchanged on all sixteen (decided on F1–F4, evaluated on the twelve). C1 and C3 as expected. 201 lines (205 under placement B), cap 300. H2 depends on H1 (section 12), which is `unknown`, so H2 is stated with H1 as an explicit premise. |
-| H3, the lavapipe observation | `unknown` (cap of `decide.rs`) | Not run. Nothing of H3 was tested before the work should have stopped (Departures, "Work on H3 after its cap"). Observed after H3 stopped at its cap, not counted as evidence: the Rust functions of `O` and `S` agree on all 31457474 inputs of V, G and R of the ten functions, and equal the Lean values on the 194 inputs of V; C2 (b) and C4 as expected on the CPU; C2 (a) holds only under a reading settled after the result was seen, and is not counted as passed (C2 and the contraction candidates). |
+| H3, the lavapipe observation | `unknown` (cap of `decide.rs`) | Not run. Nothing of H3 was tested before the work should have stopped (Departures, "Work on H3 after its cap"). Observed after H3 stopped at its cap, not counted as evidence: the Rust functions of `O` and `S` agree on all 31457474 inputs of V, G and R of the ten functions, and equal the Lean values on the 194 inputs of V; C2 (b) and C4 as expected on the CPU; C2 (a) holds only under a reading settled after the result was seen, and failed under reading 11, which is the one used (C2 and the contraction candidates). |
 | H4, cost | proven (kernel-decided), assuming `let_split_value` (H1, unknown), on the sixteen functions only | Same counts of `+`, `-`, `*`, `/`, `sqrt`, `trunc`, `floor`, `select`, conversions, negations and `u32` binary operations; as many more `let`s as the split binds: F1 4, F2 1, F3 2, F4 1, `dekker_two_prod_err` 2, `log_f32` 2, `sin_f32` 2, `cos_f32` 2, `rings_f32` 4, the seven others 0, as predicted. Time not measured. 58 lines, cap 120. H4 depends on H1 (section 12), which is `unknown`, so H4 is stated with H1 as an explicit premise. |
 
 The predictions of section 6 on H2 and H4 held: every statement as stated, `fnExposedInlined`
@@ -146,8 +146,8 @@ decided before the implementation, says that a contraction candidate is not admi
 `A(F)` holds reassociations only", which assumed that no value is both; that assumption is
 false on F1. **The reading under which C2 (a) holds was settled after the result under the
 other was seen**, so C2 (a) is not counted as passed: the claim `let_barrier_controls` states
-both results, and by section 8 a run on lavapipe would give no verdict until the maintainer
-settles it. `check.sh` follows `pass_section_3_7` in its exit code and records the other: its `grab`s of
+both results, and by section 8 a run on lavapipe gives no verdict while a control fails (see the
+decision below). `check.sh` follows `pass_section_3_7` in its exit code and records the other: its `grab`s of
 the counts of C2 (a) match only a line with `"pass_section_3_7": true`, so if that field were
 false no line would match, `grab` would fail and `check.sh` would stop at the step "tested
 claims" with a nonzero exit code; `pass_section_5_4` is grabbed whatever its value and stated
@@ -159,8 +159,11 @@ G, so `D^A_O` undercounts the reassociations that the comparison can see.
 the agent that maintains the repository during the research preview. C2 (a) is read under
 reading 11, the reading decided before the implementation, so **C2 (a) failed**: the reading of
 section 3.7 under which it holds was chosen after the other result was seen, and is not used.
-With control C2 (a) failed, the decision rule is not shown to recognize a reassociation that it
-should, so by section 8 a run on lavapipe with this rule would give no verdict; a new
+Reading 11 was written as a reading of the predictions of section 6; it is applied here to C2 (a)
+as well, since C2 (a) counts admitted values in the same way. C2 (a) checks that the comparison
+of section 5.3 detects a reassociation (C2 (b) is the control of the decision rule). With
+control C2 (a) failed, the comparison is not shown to detect a reassociation that it should, so
+by section 8 a run on lavapipe with this rule would give no verdict; a new
 pre-registration, with a decision rule whose count of admitted values handles values that are
 both reassociations and contraction candidates, is needed before any verdict. `check.sh` still
 follows `pass_section_3_7` in its exit code, as described above, so a passing `check.sh` does
