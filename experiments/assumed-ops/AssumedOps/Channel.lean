@@ -1,4 +1,4 @@
-import AssumedOps.Lower
+import AssumedOps.Contract
 import Evidentc.Ir.Exp
 
 /-!
@@ -31,7 +31,7 @@ This module depends on Lean core, evident-std and evidentc only.
 
 namespace AssumedOps.Channel
 
-open Evidentc Evidentc.Ir
+open Evidentc Evidentc.Ir Evidentc.Assumed
 
 /-- `v * k`. -/
 def aExpr : FExpr := .mul (.var "v") (.var "k")

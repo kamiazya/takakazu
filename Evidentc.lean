@@ -38,6 +38,9 @@ import Evidentc.Ir.Exp
 import Evidentc.Wesl.Package
 import Evidentc.Outcomes
 import Evidentc.Outcomes.Dsl
+import Evidentc.Assumed
+import Evidentc.Assumed.Target
+import Evidentc.Assumed.Lower
 
 /-!
 # evidentc
@@ -223,7 +226,20 @@ final public name is chosen). It holds what generators share regardless of their
   Lean core only. Moved from experiments/failure-outcomes, which keeps the examples and the
   falsification controls;
 * `Evidentc.Outcomes.Dsl`: the notation `declare_outcomes`, a macro that writes an
-  `Outcomes.Decl`; that it gives the intended object is shown per declaration, by `rfl`.
+  `Outcomes.Decl`; that it gives the intended object is shown per declaration, by `rfl`;
+* `Evidentc.Assumed` (namespace `Evidentc.Assumed`): `f32` programs with calls of assumed
+  operations (`Assumed.AssumedOp`, `Assumed.Decl`, `Assumed.AProgram`), operations such as `exp`
+  whose result a target provides and is only assumed to lie within a stated bound; their check
+  (`Assumed.AProgram.checked`), contracts (`Assumed.Contract`, the results an operation permits)
+  and a relational semantics (`Assumed.AProgram.Permits`, each call returning any permitted
+  result), a conservative extension of `Ir.F32Program` (`Assumed.AProgram.checked_ofCore`,
+  `Assumed.permits_ofCore`); `Evidentc.Assumed.Target`: Rust and WGSL functions with such calls,
+  their relational semantics and printers; `Evidentc.Assumed.Lower`: the lowerings, whose
+  results under every contract are, for every checked program, exactly those the program permits
+  (`Assumed.AProgram.toRust_results_iff`, `Assumed.AProgram.toWgsl_results_iff`), so a target
+  contract within the IR's gives only permitted results (`Assumed.AProgram.toRust_sound`,
+  `Assumed.AProgram.toWgsl_sound`). Moved from experiments/assumed-ops, which keeps the
+  operation `exp`, its Beer–Lambert channel and its claims.
 
 Other lowerings from a model to a target AST stay with the generator that defines the model.
 

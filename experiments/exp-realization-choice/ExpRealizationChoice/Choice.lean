@@ -44,7 +44,7 @@ This module depends on Lean core, evident-std, evidentc and the core of assumed-
 
 namespace ExpRealizationChoice
 
-open Evidentc Evidentc.Ir AssumedOps
+open Evidentc Evidentc.Ir Evidentc.Assumed AssumedOps
 
 abbrev SClaim := EvidentStd.Assurance.Claim
 abbrev SStatus := EvidentStd.Assurance.Status
@@ -199,12 +199,12 @@ theorem manifestExact_assumedOpsOf : ManifestExact assumedOpsOf := fun _ _ => me
 
 /-- The operations of a Rust function, by the kinds of `Evidentc.Cost`, and a call of an
 assumed operation as `f32.<name>`. -/
-def rustOps (f : AssumedOps.Rust.FnDef) : List String :=
+def rustOps (f : Evidentc.Assumed.Rust.FnDef) : List String :=
   (f.lets.flatMap fun
     | .core _ e => (Cost.rustExpr true e).map Cost.Op.key
     | .call _ op _ => ["f32." ++ op.name]) ++ (Cost.rustExpr true f.result).map Cost.Op.key
 
-def wgslOps (f : AssumedOps.Wgsl.FnDef) : List String :=
+def wgslOps (f : Evidentc.Assumed.Wgsl.FnDef) : List String :=
   (f.lets.flatMap fun
     | .core _ e => (Cost.wgslExpr true e).map Cost.Op.key
     | .call _ op _ => ["f32." ++ op.name]) ++ (Cost.wgslExpr true f.result).map Cost.Op.key
