@@ -19,7 +19,8 @@ declaration initializers are built from the binary operators `+`, `-`, `*` and `
 parameters and declarations, decimal literals such as `1000.0`, the square root `sqrt(e)`,
 the integer part `trunc(e)`, the floor `floor(e)`, the conversion `f32(e)` of a `u32` expression, the value
 `bitcast<f32>(w)` of a word `w`, which is `u32(x)` (an `f32` variable converted to `u32`)
-shifted left by literals, `select(f, t, a < b)` on `f32` operands, and parentheses. Functions with several `u32` result words: a function
+shifted left by literals, the biased exponent field `f32((bitcast<u32>(x) >> 23u) & 255u)` of an
+`f32` variable `x`, `select(f, t, a < b)` on `f32` operands, and parentheses. Functions with several `u32` result words: a function
 with `u32` parameters that returns an array (`ArrayFnDef`,
 `fn f(p: u32, ...) -> array<u32, N> { ...; return array<u32, N>(e1, ..., eN); }`), and a
 function that updates an array through a pointer (`InPlaceFnDef`,
@@ -229,6 +230,20 @@ are evaluated as in the `u32` subset, and the `f32` parameters are kept apart, i
   a word `a` and a `u32` expression `b` is evaluated as in the `u32` subset
   (`Expr.evalWord`). `u32(x)` is given a value only for a variable `x`, so it is never a
   const-expression;
+* `f32((bitcast<u32>(x) >> 23u) & 255u)` for an `f32` variable `x` (one node,
+  `Expr.exponentField`) is `ops.ofU32 v`, where `v` is `ops.exponentField x`, the biased exponent
+  field of `x`; it reads a variable, so it is never a const-expression. With `ops = Binary32.rne`
+  it has a value only where `x` is finite (`Binary32.exponentField`), where it is the integer `E`
+  from `0` to `254`: `bitcast<u32>` (§ 17.2.1) reinterprets the bits of an `f32`, which is IEEE 754
+  binary32 (§ 14.4.4), `>>` on `u32` is the logical shift and `&` the bitwise and (§ 8.10), and
+  `f32(e)` of a `u32` is the model's conversion (§ 17.1.2.4, § 15.7.6), which on the integers
+  below `256` is exact (`Binary32.ofU32_exact_of_lt`). Under the Finite Math
+  Assumption (§ 15.7.2) an infinity or a NaN may be an indeterminate value, so its field is not
+  fixed: hence no value there. A subnormal may be flushed to zero and the sign of a zero may be
+  ignored (§ 15.7.2), which leaves the field `0` either way. That `x` holds the model's value or
+  its flush to zero is assumed. The node's value is defined as the IR's, so
+  `Ir.FExpr.toWgsl_evalF32` holds on it by definition; that the printed text computes that value
+  is this assumption, not a theorem. Not tested on a GPU here;
 * `+`, `-`, `*` and `/` are given a value only when one of their operands reads a variable,
   that is, when the expression is not a const-expression (§ 8.1.1), as for `u32`. A
   const-expression is evaluated before the shader runs; with only literals as operands it
@@ -420,6 +435,9 @@ inductive Expr where
   | u32Of (e : Expr)
   /-- `bitcast<f32>(e)`, the `f32` value with the bits of the `u32` value `e` (§ 17.2.1). -/
   | bitcastF32 (e : Expr)
+  /-- `f32((bitcast<u32>(x) >> 23u) & 255u)`: the biased exponent field of the `f32` variable `x`,
+  converted to `f32`. -/
+  | exponentField (x : String)
   /-- `select(f, t, a op b)`: `t` if `a op b`, otherwise `f`. -/
   | select (op : CmpOp) (a b t f : Expr)
   deriving Repr, DecidableEq
@@ -562,7 +580,7 @@ def BinOp.canOverflow : BinOp → Bool
 
 /-- The expression reads a variable, so it is not a const-expression. -/
 def Expr.hasVar : Expr → Bool
-  | .var _ => true
+  | .var _ | .exponentField _ => true
   | .lit _ | .f32Lit _ _ => false
   | .paren a => a.hasVar
   | .bin _ a b => a.hasVar || b.hasVar
@@ -574,7 +592,7 @@ operand that reads a variable. A `u32` overflow can then only happen at run time
 operation is evaluated in `f32` at run time, not in `AbstractFloat` before the shader runs. A
 negation `-e` may be a const-expression: it is exact and cannot overflow in `AbstractFloat`. -/
 def Expr.noConstArith : Expr → Bool
-  | .var _ | .lit _ | .f32Lit _ _ => true
+  | .var _ | .lit _ | .f32Lit _ _ | .exponentField _ => true
   | .paren a => a.noConstArith
   | .bin op a b => (!op.canOverflow || a.hasVar || b.hasVar) && a.noConstArith && b.noConstArith
   | .neg a | .f32Of a => a.noConstArith
@@ -629,7 +647,8 @@ def Expr.eval (env : Env) : Expr → Option (BitVec 32)
   | .bin op a b =>
     if op.canOverflow && !a.hasVar && !b.hasVar then none
     else do op.apply (← a.eval env) (← b.eval env)
-  | .neg _ | .f32Of _ | .sqrt _ | .trunc _ | .floor _ | .u32Of _ | .bitcastF32 _ => none
+  | .neg _ | .f32Of _ | .sqrt _ | .trunc _ | .floor _ | .u32Of _ | .bitcastF32 _ | .exponentField _ =>
+    none
   | .select op a b t f => do
     let x ← a.eval env
     let y ← b.eval env
@@ -746,6 +765,7 @@ def Expr.evalF32 (env : Env) (fenv : List (String × F)) : Expr → Option F
   | .floor a => if a.hasVar then do pure (ops.floor (← a.evalF32 env fenv)) else none
   | .u32Of _ => none
   | .bitcastF32 a => do ops.ofBits (← a.evalWord ops env fenv)
+  | .exponentField x => do pure (ops.ofU32 (← ops.exponentField (← fenv.lookup x)))
   | .select .lt a b t f =>
     if a.hasVar || b.hasVar then do
       let x ← a.evalF32 env fenv
@@ -815,6 +835,7 @@ def truncTemplate : String := "trunc($expr)"
 def floorTemplate : String := "floor($expr)"
 def u32OfTemplate : String := "u32($expr)"
 def bitcastF32Template : String := "bitcast<f32>($expr)"
+def exponentFieldTemplate : String := "f32((bitcast<u32>($var) >> $shift) & $mask)"
 def arrayTypeTemplate : String := "array<$elem_type, $len>"
 def arrayTemplate : String := "$array_type($elems)"
 def elemSeparator : String := ", "
@@ -888,6 +909,9 @@ def Expr.print : Expr → String
   | .floor a => fill floorTemplate [("expr", a.print)]
   | .u32Of a => fill u32OfTemplate [("expr", a.print)]
   | .bitcastF32 a => fill bitcastF32Template [("expr", a.print)]
+  | .exponentField x =>
+    let lit (n : Nat) := fill litTemplate [("digits", toString n), ("suffix", Ty.u32.literalSuffix)]
+    fill exponentFieldTemplate [("var", x), ("shift", lit 23), ("mask", lit 255)]
   | .select op a b t f =>
     let operand (e : Expr) (s : String) : String :=
       match e with
@@ -1025,6 +1049,13 @@ def InPlaceFnDef.print (f : InPlaceFnDef) : String :=
 #guard (F32FnDef.mk "f" [("t", .f32)] [] []
   (.bin .mul (.trunc (.var "t")) (.bitcastF32 (.bin .shl (.u32Of (.var "t")) (.lit 23))))).evalF32
   Binary32.rne [.inr 0x43008000] = some 0x43800000
+-- The exponent field: a call, which needs no parentheses; `3.0` gives `128`, `+∞` no value.
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.bin .sub (.exponentField "t") (.f32Lit 127 0))).print =
+  "fn f(t: f32) -> f32 {\n    return f32((bitcast<u32>(t) >> 23u) & 255u) - 127.;\n}"
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.exponentField "t")).evalF32 Binary32.rne [.inr 0x40400000] =
+  some 0x43000000
+#guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.exponentField "t")).evalF32 Binary32.rne [.inr 0x7F800000] =
+  none
 #guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.bitcastF32 (.u32Of (.var "t")))).evalF32
   Binary32.rne [.inr 0x4F800000] = none
 #guard (F32FnDef.mk "f" [("t", .f32)] [] [] (.trunc (.f32Lit 25 1))).evalF32 Binary32.rne [.inr 0] = none
