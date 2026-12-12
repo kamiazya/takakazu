@@ -26,6 +26,7 @@ Every prediction of PREREGISTRATION.md section 5 held. In universe B the cover b
 tight: the largest feasible selection has 4 elements. A cover with fewer blocks would need larger
 blocks of pairwise conflicting values; that no cover with fewer than 6 blocks exists is reasoning
 in the pre-registration, not checked here.
+
 ## Claims
 
 The manifest (`lake exe generate manifest`) lists:

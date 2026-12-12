@@ -4,3 +4,4 @@ exhaustive_values	{exh.A.members} members and a largest feasible size of {exh.A.
 exhaustive_values	{exh.B.members} members and a largest feasible size of {exh.B.size} in universe B
 exhaustive_values	run by python3 on {host}
 exhaustive_controls	rejects the {ctl.rejected} bad witnesses
+exhaustive_controls	run by python3 on {host}

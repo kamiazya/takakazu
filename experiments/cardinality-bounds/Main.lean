@@ -23,7 +23,7 @@ def claims : List Claim := [
     "in universe A, the witnesses [1, 1], [0, 7] and [1, 3] and the cover by blocks of four are rejected, and the bound of 7 is refuted"⟩,
   ⟨"exhaustive_values", .tested, "check.sh: exhaustive.py, written from PREREGISTRATION.md section 4 independently of the Lean code, run by python3 on x86_64 Linux",
     "an exhaustive search over every set of members gives 14 members and a largest feasible size of 8 in universe A, and 32 members and a largest feasible size of 4 in universe B; its own checker accepts the witnesses and covers of section 5"⟩,
-  ⟨"exhaustive_controls", .tested, "check.sh: exhaustive.py --controls",
+  ⟨"exhaustive_controls", .tested, "check.sh: exhaustive.py --controls, run by python3 on x86_64 Linux",
     "the checker of exhaustive.py rejects the 3 bad witnesses and the bad cover of C1–C4, and the search fails when told to expect 7 in universe A"⟩
 ]
 
