@@ -5,11 +5,10 @@
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
 # evident-std and the shared evidentc library each on its own, proofs (every Lean process under
-# a bound of 4 GiB of virtual memory, with the negative control that evaluating the rewrite in
-# the kernel exceeds it), axioms of the
-# theorems (none may trust Lean.ofReduceBool), code generation (rust, wesl, vectors,
-# manifest), the static cost of the emitted function against the committed cost.json
-# (scripts/cost-check.py, with its negative control), the rewrites that the manifest records
+# a bound of 3 GiB of resident memory, scripts/lean-mem.py, with the negative control that
+# evaluating the rewrite in the kernel exceeds it), axioms of the theorems (none may trust
+# Lean.ofReduceBool), code generation (rust, wesl, vectors, manifest), the static cost of the
+# emitted function against the committed cost.json (scripts/cost-check.py, with its negative control), the rewrites that the manifest records
 # against the declarations of the emitted code (scripts/rewrites-check.py, with its negative
 # control), rustc on the emitted Rust and naga on
 # the emitted WESL (through the shared checker; each also with a u32 shift by 32 that must be
@@ -35,7 +34,7 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
+# reserves address space, which counts against the bound of virtual memory below. Two arenas keep
 # the reservation within the bound without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
@@ -75,30 +74,37 @@ step "lake build of evident-std alone (std/, Lean core only)"
 step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 (cd ../.. && lake build)
 
-# The memory bound of every Lean process that builds this package: 4 GiB of virtual memory
-# (ulimit -v, in KiB). `Splitmix64.nextRewritten` names the rewritten program and theorems
-# state facts about the name; with a rewrite whose first component the kernel could only reach
-# by evaluating the whole rewrite, checking those theorems ran out of 8 GB.
-mem_kib=4194304
-step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process that builds this package: 3 GiB of resident memory
+# per process, with 16 GiB of virtual memory against a runaway allocation (scripts/lean-mem.py,
+# which stops the command as soon as one of its processes is over the resident bound; in KiB).
+# `Splitmix64.nextRewritten` names the rewritten program and theorems state facts about the
+# name; with a rewrite whose first component the kernel could only reach by evaluating the whole
+# rewrite, checking those theorems ran out of 8 GB.
+rss_kib=3145728
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "self-test of scripts/lean-mem.py (the resident bound stops a process over it)"
+$lean_mem self-test
+step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" -- lake build
 # A cached build would skip the module; elaborate it again under the same bound.
-(ulimit -v "$mem_kib" && lake env lean Splitmix64/Kernel.lean)
+$lean_mem "$rss_kib" -- lake env lean Splitmix64/Kernel.lean
 
 step "memory bound has teeth: deciding nextRewritten.checked by evaluation in the kernel exceeds it"
 cat > out/kernel-decide.lean <<'LEAN'
 import Splitmix64
 example : Splitmix64.nextRewritten.checked = true := by decide +kernel
 LEAN
-if (ulimit -v "$mem_kib" && lake env lean out/kernel-decide.lean) > out/kernel-decide.log 2>&1; then
+# Exit code 3 and its line: lean-mem.py stopped the command over the resident bound (the
+# measurements of 2026-12-12 saw 4.2 GiB with Lean 4.36 and 10.6 GiB with Lean 4.19).
+control=0
+$lean_mem "$rss_kib" -- lake env lean out/kernel-decide.lean > out/kernel-decide.log 2>&1 || control=$?
+if [ "$control" -eq 0 ]; then
   echo "decide +kernel on nextRewritten.checked succeeded within the bound; the negative control has no teeth" >&2
   exit 1
 fi
-# Lean reports an allocation that the bound refuses either as "out of memory" or, when the
-# allocation fails in C++ code of the runtime, as an uncaught std::bad_alloc.
-if ! grep -qE "out of memory|std::bad_alloc" out/kernel-decide.log; then
+if [ "$control" -ne 3 ] || ! grep -q "^lean-mem: the largest process used .* over the bound" out/kernel-decide.log; then
   cat out/kernel-decide.log >&2
-  echo "decide +kernel on nextRewritten.checked failed, but not by running out of memory" >&2
+  echo "decide +kernel on nextRewritten.checked failed (exit code $control), but not by exceeding the resident bound" >&2
   exit 1
 fi
 
