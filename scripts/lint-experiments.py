@@ -524,19 +524,25 @@ def lint(root, allowed):
     root_toolchain = None
     if (root / "lean-toolchain").is_file():
         root_toolchain = read(root / "lean-toolchain").strip()
-    # A unit of an experiment that no longer exists. That every experiment has a unit is
-    # checked by experiments/placement-policy/collect_checks.py, not here.
-    # The units are the files governance/units/<experiment>/<name>.json, one unit each; the
-    # layout itself is checked by scripts/placement-collect.py.
-    experiments = set()
+    # A unit of an experiment that no longer exists, and a unit that has moved to an external
+    # research repository (its key `external`) while its experiment is still here. That every
+    # experiment has a unit is checked by experiments/placement-policy/collect_checks.py, not
+    # here. The units are the files governance/units/<experiment>/<name>.json, one unit each;
+    # the layout and the key `external` themselves are checked by scripts/placement-collect.py.
+    experiments, moved = set(), set()
     for unit_path in sorted((root / "governance" / "units").glob("*/*.json")):
-        experiment = read_json(unit_path, dict).get("experiment")
+        unit = read_json(unit_path, dict)
+        experiment = unit.get("experiment")
         if not isinstance(experiment, str):
             raise InputError(unit_path, 'a unit must be a JSON object with an "experiment"')
-        experiments.add(experiment)
+        (moved if "external" in unit else experiments).add(experiment)
     for extra in sorted(experiments):
         if not (exp_dir / extra).is_dir():
             report("E-unit", extra, "governance/units/ names an experiment with no directory")
+    for name in sorted(moved):
+        if (exp_dir / name).exists():
+            report("E-unit", name, "governance/units/ has a unit of this experiment that has moved "
+                   "to an external research repository, but the experiment is still under experiments/")
 
     # Every directory under experiments/, also one without a check.sh: another experiment may
     # run its scripts.
@@ -1413,14 +1419,17 @@ ERRORS = [
 ]
 
 
-def build(repo, bad_edits, units=("good", "mid", "bad")):
-    """A repository of the experiments good, mid (which requires good) and bad (edited)."""
+def build(repo, bad_edits, units=("good", "mid", "bad"), moved=()):
+    """A repository of the experiments good, mid (which requires good) and bad (edited), with
+    the units of `units`, and the units of `moved` marked as moved to an external repository."""
     (repo / "governance").mkdir(parents=True)
     (repo / "lean-toolchain").write_text("leanprover/lean4:v4.19.0\n")
-    for u in units:
+    for u in (*units, *moved):
         (repo / "governance" / "units" / u).mkdir(parents=True)
-        (repo / "governance" / "units" / u / "package.json").write_text(json.dumps(
-            {"unit": f"{u}/package", "experiment": u}))
+        unit = {"unit": f"{u}/package", "experiment": u}
+        if u in moved:
+            unit["external"] = {}
+        (repo / "governance" / "units" / u / "package.json").write_text(json.dumps(unit))
     mid = [("lakefile.toml", LIB, REQUIRE % ("good", '"../good"') + LIB),
            ("ci.json", "{}", '{"lake-dependencies": ["good"]}')]
     for name, edits in (("good", []), ("mid", mid), ("bad", bad_edits)):
@@ -1506,6 +1515,15 @@ def self_test():
                      "bad  x x x x . x x x x x . . x x x . . x x x . x x . . . . . x  2/2   4G     base"):
             if text not in report:
                 failures.append(f"ALLOWED: the report does not contain {text!r}")
+
+        # E-unit of a unit moved to an external research repository: its experiment gone is
+        # no finding (elsewhere), its experiment still under experiments/ is one (good).
+        repo = tmp / "moved"
+        build(repo, [], units=("mid", "bad"), moved=("good", "elsewhere"))
+        _, findings, intended = lint(repo, {})
+        if [(c, n) for c, n, _ in findings] != [("E-unit", "good")] or intended \
+                or "moved to an external research repository" not in findings[0][2]:
+            failures.append(f"moved units: the findings are {findings}, expected one E-unit of good")
 
         # E-reach: an entry of ALLOWED excuses every file of its experiment; a directory
         # without a check.sh is read too, under its name; a symbolic link is reported, not
