@@ -1604,7 +1604,7 @@ theorem FExpr.exponentField_evalWith_rne (n : String) (x : BitVec 32) (env : Env
       if Binary32.isFinite x then some (Binary32.ofU32 (BitVec.ofNat 32 (Binary32.expField x)))
       else none := by
   simp only [FExpr.evalWith, List.lookup, beq_self_eq_true, Binary32.rne, Binary32.exponentField,
-    Option.bind_eq_bind, Option.some_bind]
+    Option.bind_eq_bind, Option.bind_some]
   cases Binary32.isFinite x <;> rfl
 
 /-- **The exponent field is an exact integer**: on every finite bit pattern `x` with biased
@@ -1676,6 +1676,7 @@ theorem FExpr.maxNum_rne (env : Env) (fenv : List (String × BitVec 32)) (a b : 
       refine congrArg some ((FExpr.nanOr_val x y _).trans ?_)
       cases hx : Binary32.isNaN x <;> cases hy : Binary32.isNaN y <;>
         simp [Binary32.rne, hx, hy, Binary32.lt_of_isNaN_right]
+      all_goals rfl
 
 /-- **`minNum a b` in `Binary32.rne`**, on every pair of bit patterns: `y` if `x` is a NaN, else
 `x` if `y` is a NaN, else `y` if `y < x` and `x` if not; none when either operand has none. -/
@@ -1695,6 +1696,7 @@ theorem FExpr.minNum_rne (env : Env) (fenv : List (String × BitVec 32)) (a b : 
       refine congrArg some ((FExpr.nanOr_val x y _).trans ?_)
       cases hx : Binary32.isNaN x <;> cases hy : Binary32.isNaN y <;>
         simp [Binary32.rne, hx, hy, Binary32.lt_of_isNaN_left]
+      all_goals rfl
 
 /-- The guard of a `c` that is not a literal is the comparison with `1.0` and `+0`. -/
 theorem FExpr.selectLeGuard_of_not_lit {c : FExpr} (h : ∀ m e, c ≠ .lit m e) (y n : FExpr) :

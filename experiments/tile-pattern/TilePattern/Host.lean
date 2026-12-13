@@ -161,11 +161,11 @@ theorem hostPixel_getElem? (g0 g1 channels mask width height scale amp : Nat) (i
       rw [Nat.mul_comm width height, Nat.mul_assoc, Nat.mul_comm width channels] at hn
       exact hn
     have hr : n % (channels * width) < channels * width := Nat.mod_lt _ hcw
-    rw [List.getElem?_range hy, Option.some_bind,
+    rw [List.getElem?_range hy, Option.bind_some,
       getElem?_flatMap_uniform _ _ channels (length_writePixel _ _ _ _ _ _ _ _ _)]
     have hx : n % (channels * width) / channels < width := by
       rw [Nat.mod_mul_right_div_self]; exact Nat.mod_lt _ hw
-    rw [List.getElem?_range hx, Option.some_bind]
+    rw [List.getElem?_range hx, Option.bind_some]
     unfold writePixel
     rw [List.getElem?_map, List.getElem?_range (Nat.mod_lt _ hc), Option.map_some',
       Nat.mod_mul_right_div_self, Nat.mod_mul_right_mod, Nat.div_div_eq_div_mul]
@@ -195,7 +195,7 @@ theorem hostWord_getElem? (g0 g1 channels mask width height scale amp : Nat) (im
       getElem?_flatMap_uniform _ _ 4 (fun _ => by simp [unpack])]
     have hw : n / 4 < (width * height * channels + 3) / 4 := by
       generalize width * height * channels = L at hn ⊢; omega
-    rw [List.getElem?_range hw, Option.some_bind]
+    rw [List.getElem?_range hw, Option.bind_some]
     unfold unpack
     rw [List.getElem?_map, List.getElem?_range (Nat.mod_lt _ (by decide)), Option.map_some']
   · rw [if_neg hn, if_neg hn]

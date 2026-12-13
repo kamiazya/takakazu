@@ -180,7 +180,7 @@ theorem execFDecls_lookup (env : Env) : ∀ (ds : List (String × FExpr)) (f f' 
     cases hv : e.evalWith ops env f with
     | none => simp [hv] at h
     | some v =>
-      simp only [hv, Option.bind_eq_bind, Option.some_bind] at h
+      simp only [hv, Option.bind_eq_bind, Option.bind_some] at h
       rw [execFDecls_lookup env ds _ f' h x hx.2, fenvLookup_cons_ne hx.1]
 
 /-- The declarations `ds`, run in front of any `f` that agrees with `g` off `M`, then the
@@ -428,7 +428,7 @@ theorem letSplitDecls_spec {r : FExpr} (hr : ∀ x ∈ M, r.mentions x = false) 
       simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true,
         FExpr.evalWith_expandPow] at key
       rw [execFDecls_append, h1]
-      simp only [execFDecls, key, Option.bind_eq_bind, Option.some_bind]
+      simp only [execFDecls, key, Option.bind_eq_bind, Option.bind_some]
       cases e.evalWith ops env g with
       | none => rfl
       | some v =>
