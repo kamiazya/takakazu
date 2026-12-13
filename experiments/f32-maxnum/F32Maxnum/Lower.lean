@@ -18,14 +18,12 @@ namespace F32Maxnum
 open Evidentc Evidentc.Ir
 
 theorem maxNum_checked {a b : FExpr} (ha : a.hasVar = true) (hca : a.checked = true)
-    (hcb : b.checked = true) : (maxNum a b).checked = true := by
-  simp [maxNum, nanOr, one, zero, FExpr.checked, FExpr.hasVar, ha, hca, hcb,
-    show Binary32.literalOk 1 0 = true by decide, show Binary32.literalOk 0 0 = true by decide]
+    (hcb : b.checked = true) : (maxNum a b).checked = true :=
+  FExpr.maxNum_checked ha hca hcb
 
 theorem minNum_checked {a b : FExpr} (ha : a.hasVar = true) (hca : a.checked = true)
-    (hcb : b.checked = true) : (minNum a b).checked = true := by
-  simp [minNum, nanOr, one, zero, FExpr.checked, FExpr.hasVar, ha, hca, hcb,
-    show Binary32.literalOk 1 0 = true by decide, show Binary32.literalOk 0 0 = true by decide]
+    (hcb : b.checked = true) : (minNum a b).checked = true :=
+  FExpr.minNum_checked ha hca hcb
 
 variable (env : Env) (fenv : List (String × BitVec 32)) {a b : FExpr}
 

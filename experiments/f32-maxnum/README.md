@@ -204,8 +204,9 @@ Axioms (`Axioms.lean`, 15 theorems, `scripts/check-axioms.py`): `propext` and `Q
 the two library theorems they instantiate; no `Lean.ofReduceBool`.
 
 How the theorems of H1 are proven. A value `x` that is not a NaN has `signedUnits x < signedUnits 1.0` or
-`0 < signedUnits x` (`lt_one_or_zero_lt`, with the values of the two literals decided by the
-kernel), so `nanOr` gives `r` on it and `b` on a NaN (`nanOr_val`, by
+`0 < signedUnits x` (`lt_one_or_zero_lt`, since the move to the core
+`Binary32.lt_one_or_zero_lt`, with the values of the two literals decided by the kernel), so
+`nanOr` gives `r` on it and `b` on a NaN (`nanOr_val`, since the move `FExpr.nanOr_val`, by
 `Binary32.lt_of_isNaN_left` and `Binary32.lt_of_isNaN_right`); when `b` is a NaN and `a` is not,
 the inner choice gives `a`. The theorem is one equation: the value of `maxNum a b` is
 `do let x ← a; let y ← b; pure (maxNumSpec x y)`, which is `some (maxNumSpec x y)` when both
@@ -359,3 +360,19 @@ infinite operand of `<` may be an indeterminate value under the Finite Math Assu
 ```sh
 bash experiments/f32-maxnum/check.sh
 ```
+
+## After the move to the core (2026-12-07)
+
+`nanOr`, `maxNum` and `minNum` moved to `Evidentc/Ir.lean` as `FExpr.nanOr`, `FExpr.maxNum` and
+`FExpr.minNum` (the same expressions; `maxNum a b` is `nanOr a b (FExpr.max a b)`), with
+`FExpr.nanOr_val`, `FExpr.maxNum_rne`, `FExpr.minNum_rne`, `FExpr.maxNum_checked` and
+`FExpr.minNum_checked`; the test for a NaN uses the core's `Binary32.lt_one_or_zero_lt`. Here
+`nanOr`, `maxNum` and `minNum` are abbreviations of the core's, and `maxnum_bits`,
+`minnum_bits`, `maxNum_checked` and `minNum_checked` are proved by the core's theorems, so this
+experiment's `lt_one_or_zero_lt` and `nanOr_val` are gone. The results above are those of the
+revision before the move; after it, the generated Rust, WGSL and manifest and the axioms of
+`Axioms.lean` were compared with those of that revision and are byte-identical. The line counts
+above are of that revision. The pre-registration (section 3.2) and the first docstring of `Defs.lean` said that `a` is
+printed four times and `b` three times; the printed functions show `a` six times and `b` five
+times, as the core's docstring says. The docstring is corrected; the pre-registration is not
+changed.

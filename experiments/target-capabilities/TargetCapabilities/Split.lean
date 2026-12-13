@@ -396,7 +396,7 @@ def Program.wgslLegal (p : Ir.Program) : Bool := clearOf (·.scope.is .wgsl) (Pr
 
 /-- The existing check holds exactly when the program has no issue. -/
 theorem Program.checked_iff_issues (p : Ir.Program) : p.checked = true ↔ Program.issues p = [] := by
-  simp only [Ir.Program.checked, Program.issues, Bool.and_eq_true, List.append_eq_nil_iff,
+  simp only [Ir.Program.checked_eq, Program.issues, Bool.and_eq_true, List.append_eq_nil_iff,
     need_eq_nil, stmtsChecked_iff_issues, Expr.checked_iff_issues, all_validName_iff, and_assoc]
 
 /-- **H1 for programs.** `Ir.Program.checked` is the conjunction of the IR validity and the two

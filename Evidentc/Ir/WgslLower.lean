@@ -782,6 +782,7 @@ def Ir.FExpr.toWgsl : Ir.FExpr → Wgsl.Expr
   | .trunc a => .trunc a.toWgsl
   | .floor a => .floor a.toWgsl
   | .ofBits w => .bitcastF32 w.toWgsl
+  | .exponentField x => .exponentField x
   | .selectLt a b t f => .select .lt (.paren a.toWgsl) (.paren b.toWgsl) t.toWgsl f.toWgsl
 
 /-- A lowered word reads a variable, and has no const-expression. -/
@@ -852,7 +853,7 @@ def Ir.F32Program.toWgsl (name : String) (p : Ir.F32Program) : Wgsl.F32FnDef whe
 
 /-- An `f32` expression that reads a variable in the IR's sense reads one in WGSL. -/
 theorem Ir.FExpr.hasVar_toWgsl : ∀ e : Ir.FExpr, e.hasVar = true → e.toWgsl.hasVar = true
-  | .var _, _ => rfl
+  | .var _, _ | .exponentField _, _ => rfl
   | .lit _ _, h => by simp [Ir.FExpr.hasVar] at h
   | .add a b, h | .sub a b, h | .mul a b, h | .div a b, h => by
     simp only [Ir.FExpr.hasVar, Bool.or_eq_true] at h
@@ -881,7 +882,7 @@ theorem Ir.FExpr.toWgsl_evalF32 {F : Type} (ops : Binary32Ops F) (env : Ir.Env)
     (fenv : List (String × F)) :
     ∀ e : Ir.FExpr, e.checked = true →
       Wgsl.Expr.evalF32 ops env fenv e.toWgsl = e.evalWith ops env fenv
-  | .var n, _ => rfl
+  | .var _, _ | .exponentField _, _ => rfl
   | .lit m e, h => by
     simp only [Ir.FExpr.checked] at h
     simp only [Ir.FExpr.toWgsl, Wgsl.Expr.evalF32, h, if_true, Ir.FExpr.evalWith]
@@ -991,7 +992,7 @@ theorem Ir.F32Program.toWgsl_eval (name : String) (p : Ir.F32Program) (h : p.che
 `floor` is a const-expression. -/
 theorem Ir.FExpr.toWgsl_noConstArith :
     ∀ e : Ir.FExpr, e.checked = true → e.toWgsl.noConstArith = true
-  | .var _, _ | .lit _ _, _ => rfl
+  | .var _, _ | .lit _ _, _ | .exponentField _, _ => rfl
   | .add a b, h | .sub a b, h | .mul a b, h | .div a b, h => by
     simp only [Ir.FExpr.checked, Bool.and_eq_true, Bool.or_eq_true] at h
     have hv : (a.toWgsl.paren.hasVar || b.toWgsl.paren.hasVar) = true := by
@@ -1082,6 +1083,14 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard (Ir.FExpr.sub (.var "a") (.neg (.var "b"))).toWgsl.print = "(a) - (-b)"
 #guard (Ir.FExpr.mul (.var "x") (.neg (.lit 15 1))).toWgsl.print = "(x) * (-1.5)"
 #guard (Ir.FExpr.neg (.add (.var "a") (.var "b"))).toWgsl.print = "-((a) + (b))"
+-- The exponent field (`exponentField`) prints as `f32((bitcast<u32>(x) >> 23u) & 255u)`; the
+-- program's lowering has the IR's value (`E - 127` of `0.75` is `-1`; `+∞` has none).
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.sub (.exponentField "x") (.lit 127 0))).toWgsl "f").print =
+  "fn f(x: f32) -> f32 {\n    return (f32((bitcast<u32>(x) >> 23u) & 255u)) - (127.);\n}"
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.sub (.exponentField "x") (.lit 127 0))).toWgsl "f").evalF32
+  Binary32.rne [.inr 0x3F400000] = some 0xBF800000
+#guard ((Ir.F32Program.mk [("x", .f32)] [] [] (.sub (.exponentField "x") (.lit 127 0))).toWgsl "f").evalF32
+  Binary32.rne [.inr 0x7F800000] = none
 #guard (Ir.Expr.sub (.var "a") (.lit 1)).toWgsl.print = "a - 1u"
 #guard ((Ir.Program.mk ["a", "b"] [] (.sub (.var "a") (.var "b"))).toWgsl "f").eval [3, 5] =
   some 0xFFFFFFFE

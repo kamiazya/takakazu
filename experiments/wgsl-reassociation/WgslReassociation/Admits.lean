@@ -46,7 +46,8 @@ def isLink (op : BinOp) : Expr → Bool
 
 /-- The nodes with no `f32` operand to choose a value for: their value is `evalF32`'s. -/
 def atomic : Expr → Bool
-  | .var _ | .lit _ | .f32Lit .. | .f32Of _ | .u32Of _ | .bitcastF32 _ | .select .eq .. => true
+  | .var _ | .lit _ | .f32Lit .. | .f32Of _ | .u32Of _ | .bitcastF32 _ | .exponentField _
+  | .select .eq .. => true
   | _ => false
 
 mutual
@@ -126,14 +127,15 @@ theorem terms_of_admits {op : BinOp} (hop : chainOp op = true) (e : Expr) :
         | (simp [chainOp] at hop; done)
         | exact ⟨_, ‹_›, ‹_›⟩
     · exact ⟨[v], .leaf (by simp [isLink, ho]) h, .single v⟩
-  | var | lit | f32Lit | neg | f32Of | sqrt | trunc | floor | u32Of | bitcastF32 | select =>
+  | var | lit | f32Lit | neg | f32Of | sqrt | trunc | floor | u32Of | bitcastF32 | exponentField
+  | select =>
     intro v h; exact ⟨[v], .leaf rfl h, .single v⟩
 
 /-- H1: the value of the tree, as `evalF32` computes it, is admitted. -/
 theorem admits_of_evalF32 (e : Expr) :
     ∀ {v}, e.evalF32 ops env fenv = some v → Admits ops env fenv e v := by
   induction e with
-  | var | lit | f32Lit | f32Of | u32Of | bitcastF32 => intro v h; exact .leaf rfl h
+  | var | lit | f32Lit | f32Of | u32Of | bitcastF32 | exponentField => intro v h; exact .leaf rfl h
   | paren a ih => intro v h; exact .paren (ih h)
   | bin op a b iha ihb =>
     intro v h

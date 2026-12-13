@@ -859,20 +859,9 @@ theorem forRange_congr_inv {α : Type} (step step' : Nat → α → Option α) (
       obtain ⟨h1, h2⟩ := h n (Nat.lt_succ_self n) c (hP c hm)
       exact ⟨h1, h2⟩
 
-/-- `List.lookup` in an appended list: the first list first. (Lean core v4.19.0 has no such
-lemma for `List.lookup`.) -/
-theorem lookup_append (n : String) : ∀ (l₁ l₂ : Ctx),
-    List.lookup n (l₁ ++ l₂) = (List.lookup n l₁).or (List.lookup n l₂)
-  | [], _ => rfl
-  | (m, c) :: l₁, l₂ => by
-    simp only [List.cons_append, List.lookup]
-    split
-    · rfl
-    · exact lookup_append n l₁ l₂
-
 theorem Ctx.fresh_append {l₁ l₂ : Ctx} {n : String} (h : (l₁ ++ l₂).fresh n = true) :
     l₁.fresh n = true ∧ l₂.fresh n = true := by
-  simp only [Ctx.fresh, lookup_append, Option.isNone_iff_eq_none] at h ⊢
+  simp only [Ctx.fresh, List.lookup_append, Option.isNone_iff_eq_none] at h ⊢
   cases h₁ : List.lookup n l₁ with
   | none => rw [h₁] at h; exact ⟨rfl, h⟩
   | some _ => rw [h₁] at h; cases h
@@ -880,7 +869,7 @@ theorem Ctx.fresh_append {l₁ l₂ : Ctx} {n : String} (h : (l₁ ++ l₂).fres
 theorem HoldsAny.append {lets ctx : Ctx} {env : Env} (hl : HoldsAny lets env) (hc : Holds ctx env) :
     HoldsAny (lets ++ ctx) env := by
   intro n c h
-  rw [lookup_append] at h
+  rw [List.lookup_append] at h
   cases h₁ : List.lookup n lets with
   | none => rw [h₁] at h; exact hc.any n c h
   | some c' =>

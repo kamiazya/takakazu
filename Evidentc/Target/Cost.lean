@@ -38,7 +38,9 @@ expression in Rust); `f32` `<`, `+`, `-`, `*`, `/`, square root (`e.sqrt()` in R
 in WGSL), truncation (`e.trunc()`, `trunc(e)`), floor (`e.floor()`, `floor(e)`) and negation (`-e`); the conversions `u32` to `f32`
 (`e as f32`, `f32(e)`), `f32` to `u32` (`e as u32`, `u32(e)`) and, in Rust, `u32` to `usize`
 (`e as usize`, printed for an array index that is not a literal); the reading of a `u32` bit
-pattern as an `f32` value (`f32::from_bits(e)`, `bitcast<f32>(e)`); and loads and stores of array elements, one per element:
+pattern as an `f32` value (`f32::from_bits(e)`, `bitcast<f32>(e)`) and of the bit pattern of an `f32`
+value as a `u32` value (`e.to_bits()`, `bitcast<u32>(e)`, printed for the exponent field, which also
+counts a `u32` shift, an and and a conversion to `f32`); and loads and stores of array elements, one per element:
 `*state = [...]` stores all `N` elements of the array. Not counted: reading a variable, a
 literal, a parenthesis, a declaration or an assignment of a value, building an array value,
 the parameters and the return.
@@ -65,7 +67,7 @@ inductive Op where
   | xor | and | or | shl | shr | rotateLeft | addU32 | subU32 | mulU32 | divU32 | remU32
   | eq | lt | select
   | addF32 | subF32 | mulF32 | divF32 | sqrtF32 | truncF32 | floorF32 | negF32 | ltF32
-  | u32ToF32 | f32ToU32 | u32ToUsize | u32BitsToF32
+  | u32ToF32 | f32ToU32 | u32ToUsize | u32BitsToF32 | f32BitsToU32
   | load | store
   deriving Repr, DecidableEq
 
@@ -73,7 +75,7 @@ inductive Op where
 def Op.all : List Op :=
   [.xor, .and, .or, .shl, .shr, .rotateLeft, .addU32, .subU32, .mulU32, .divU32, .remU32, .eq, .lt,
     .select, .addF32, .subF32, .mulF32, .divF32, .sqrtF32, .truncF32, .floorF32, .negF32, .ltF32, .u32ToF32, .f32ToU32,
-    .u32ToUsize, .u32BitsToF32, .load, .store]
+    .u32ToUsize, .u32BitsToF32, .f32BitsToU32, .load, .store]
 
 /-- The name of the kind in the manifest. -/
 def Op.key : Op → String
@@ -86,7 +88,7 @@ def Op.key : Op → String
   | .negF32 => "f32.neg"
   | .ltF32 => "f32.lt"
   | .u32ToF32 => "u32_to_f32" | .f32ToU32 => "f32_to_u32" | .u32ToUsize => "u32_to_usize"
-  | .u32BitsToF32 => "u32_bits_to_f32"
+  | .u32BitsToF32 => "u32_bits_to_f32" | .f32BitsToU32 => "f32_bits_to_u32"
   | .load => "load" | .store => "store"
 
 /-- A loop: its depth, its trip count and the operations written in its body. -/
@@ -145,6 +147,7 @@ def rustExpr (f32 : Bool) : Rust.Expr → List Op
   | .neg a => .negF32 :: rustExpr true a
   | .asU32 a => .f32ToU32 :: rustExpr true a
   | .fromBits a => .u32BitsToF32 :: rustExpr false a
+  | .exponentField _ => [.u32ToF32, .and, .shr, .f32BitsToU32]
   | .ifElse op a b t f =>
     rustCmpOp f32 op :: .select :: rustExpr f32 a ++ rustExpr f32 b ++ rustExpr f32 t ++ rustExpr f32 f
 
@@ -218,6 +221,7 @@ def wgslExpr (f32 : Bool) : Wgsl.Expr → List Op
   | .neg a => .negF32 :: wgslExpr true a
   | .u32Of a => .f32ToU32 :: wgslExpr true a
   | .bitcastF32 a => .u32BitsToF32 :: wgslExpr false a
+  | .exponentField _ => [.u32ToF32, .and, .shr, .f32BitsToU32]
   | .select op a b t f =>
     wgslCmpOp f32 op :: .select :: wgslExpr f32 a ++ wgslExpr f32 b ++ wgslExpr f32 t ++ wgslExpr f32 f
 

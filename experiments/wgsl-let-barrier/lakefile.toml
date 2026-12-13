@@ -1,0 +1,28 @@
+# WgslLetBarrier: a let lowering of f32 programs that binds every inner grouping of a chain of
+# + or * to a fresh let, its value theorem, its exposure on the functions that
+# wgsl-reassociation examines, and the generator of the lavapipe observation. Lean core,
+# evident-std, evidentc and wgsl-reassociation (with the experiments it requires) only (no
+# mathlib).
+name = "wgsl-let-barrier"
+defaultTargets = ["WgslLetBarrier", "search", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# The exposure check and the functions examined (no mathlib).
+[[require]]
+name = "wgsl-reassociation"
+path = "../wgsl-reassociation"
+
+[[lean_lib]]
+name = "WgslLetBarrier"
+
+[[lean_exe]]
+name = "search"
+root = "Search"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

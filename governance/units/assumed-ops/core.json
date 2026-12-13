@@ -1,0 +1,25 @@
+{
+ "unit": "assumed-ops/core",
+ "experiment": "assumed-ops",
+ "modules": [
+  "Evidentc.Assumed",
+  "Evidentc.Assumed.Target",
+  "Evidentc.Assumed.Lower"
+ ],
+ "theorems": [
+  "Evidentc.Assumed.AProgram.checked_ofCore",
+  "Evidentc.Assumed.permits_ofCore",
+  "Evidentc.Assumed.AProgram.print_toRust_ofCore",
+  "Evidentc.Assumed.AProgram.print_toWgsl_ofCore",
+  "Evidentc.Assumed.AProgram.toRust_results_iff",
+  "Evidentc.Assumed.AProgram.toRust_sound",
+  "Evidentc.Assumed.AProgram.toWgsl_results_iff",
+  "Evidentc.Assumed.AProgram.toWgsl_sound",
+  "Evidentc.Assumed.AProgram.toWgsl_noConstArith",
+  "Evidentc.Assumed.permits_mono"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "f32 programs of the IR with calls of unary assumed operations (an operation whose result a target provides and is only assumed to lie within a stated bound), their check, contracts as any relation on results and a relational semantics with each call chosen independently, a conservative extension of the library's f32 programs; Rust and WGSL functions with such calls, their semantics and printers, and the lowerings, whose results under every contract are, for every checked program, exactly those the program permits; for every binary32 interface, Lean v4.19.0. Not the operation exp, its stated bounds or the Beer–Lambert channel, which stay in experiments/assumed-ops and experiments/assumed-ops-bound"
+}

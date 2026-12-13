@@ -1,6 +1,7 @@
 # assumed-ops: a contract for assumed operations of the f32 IR, with exp as the first
-# instance. The modules (AssumedOps.Contract, .Target, .Lower, .Channel, .Claims) and the
-# generator (Main.lean) depend on Lean core, evident-std and evidentc only. The bound layer (the
+# instance. The program family with assumed calls, its contracts and lowerings moved to evidentc
+# (Evidentc.Assumed, .Target, .Lower). The modules (AssumedOps.Contract, .Channel, .Claims) and
+# the generator (Main.lean) depend on Lean core, evident-std and evidentc only. The bound layer (the
 # predicates against Real.exp and the composed error bound of the model) needs mathlib and is in
 # experiments/assumed-ops-bound, which requires this package.
 name = "assumed-ops"

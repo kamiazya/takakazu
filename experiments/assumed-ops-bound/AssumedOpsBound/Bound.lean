@@ -40,7 +40,7 @@ set_option exponentiation.threshold 512
 
 namespace AssumedOps.Bound
 
-open Evidentc Evidentc.Binary32 Binary32Real AssumedOps
+open Evidentc Evidentc.Binary32 Binary32Real Evidentc.Assumed AssumedOps
 
 /-- The domain of the contracts of `exp`: finite `x` with `|x| ≤ 87`. -/
 def InDomain (x : BitVec 32) : Prop := isFinite x = true ∧ |toReal x| ≤ 87

@@ -194,6 +194,7 @@ def FExpr.divRecip : FExpr → FExpr
   | .trunc a => .trunc a.divRecip
   | .floor a => .floor a.divRecip
   | .ofBits w => .ofBits w
+  | .exponentField x => .exponentField x
   | .selectLt a b t f => .selectLt a.divRecip b.divRecip t.divRecip f.divRecip
 
 /-- The reference: the same divisions as `divRecip` replaced by `a * (1 / c)`, the reciprocal
@@ -215,6 +216,7 @@ def FExpr.divRecipRef : FExpr → FExpr
   | .trunc a => .trunc a.divRecipRef
   | .floor a => .floor a.divRecipRef
   | .ofBits w => .ofBits w
+  | .exponentField x => .exponentField x
   | .selectLt a b t f => .selectLt a.divRecipRef b.divRecipRef t.divRecipRef f.divRecipRef
 
 /-- A replaced division: the divisor literal `m / 10^e`, the reciprocal literal `m' / 10^e'`,
@@ -252,7 +254,7 @@ interface that converts the reciprocal literals as `RecipLitOk` says. -/
 theorem FExpr.evalWith_divRecip (h : RecipLitOk ops) (env : Env)
     (fenv : List (String × F)) :
     ∀ e : FExpr, e.divRecip.evalWith ops env fenv = e.divRecipRef.evalWith ops env fenv
-  | .var _ | .lit _ _ | .ofU32 _ | .ofBits _ | .pow _ _ => rfl
+  | .var _ | .lit _ _ | .ofU32 _ | .ofBits _ | .pow _ _ | .exponentField _ => rfl
   | .add a b | .sub a b | .mul a b => by
     simp only [FExpr.divRecip, FExpr.divRecipRef, FExpr.evalWith,
       FExpr.evalWith_divRecip h env fenv a, FExpr.evalWith_divRecip h env fenv b]

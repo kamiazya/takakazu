@@ -116,7 +116,7 @@ step "axioms of the theorems"
 axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 41 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 46 <<<"$axioms"
 
 step "log: code generation (log-rust, log-wesl, log-vectors, log-manifest) and the static cost"
 lake exe generate log-rust > out/log_f32.rs

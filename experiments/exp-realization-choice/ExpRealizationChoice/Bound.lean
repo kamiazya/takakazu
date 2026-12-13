@@ -29,7 +29,7 @@ set_option exponentiation.threshold 512
 
 namespace ExpRealizationChoice.Bound
 
-open Evidentc Evidentc.Binary32 Binary32Real AssumedOps AssumedOps.Bound ExpRealizationChoice
+open Evidentc Evidentc.Binary32 Binary32Real Evidentc.Assumed AssumedOps AssumedOps.Bound ExpRealizationChoice
 
 /-- The model domain `M`. -/
 def InM (paper wash v k : BitVec 32) : Prop :=

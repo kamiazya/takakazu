@@ -162,7 +162,8 @@ def places : String → Option (Target × Layer)
   | "masked_cpu_matches_reference" | "cpu_gpu_agreement_rust" => some (.rust, .execution)
   | "little_endian_buffer" | "cpu_gpu_agreement_wesl" | "masked_gpu_values" =>
     some (.wesl, .execution)
-  | "pixel_reference_matches_python" | "pixel_bridge_to_masked_word" => some (.shared, .model)
+  | "pixel_reference_matches_python" | "pixel_bridge_to_masked_word"
+  | "pixel_host_reference_loop" => some (.shared, .model)
   | "pixel_program_checked" | "pixel_program_matches_model" | "pixel_unselected_unchanged"
   | "pixel_known" | "pixel_controls_refuted" => some (.shared, .lowering)
   | "pixel_rust_ast_denotes_model" => some (.rust, .lowering)

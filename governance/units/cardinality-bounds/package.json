@@ -1,0 +1,8 @@
+{
+ "unit": "cardinality-bounds/package",
+ "experiment": "cardinality-bounds",
+ "destinations": [
+  "retain"
+ ],
+ "scope": "certified lower bounds by checked witnesses and upper bounds by the member count and checked block covers, for the largest feasible selection of a finite universe Fin n with a decidable membership predicate and an implicit conflict relation (pairwise constraints only), with two small universes of fixed-width identifiers checked against an independent complete search, Lean v4.19.0"
+}

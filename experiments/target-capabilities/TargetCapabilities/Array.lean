@@ -83,7 +83,7 @@ def ArrayProgram.wgslLegal (p : Ir.ArrayProgram) : Bool :=
 /-- The existing check holds exactly when the program has no issue. -/
 theorem ArrayProgram.checked_iff_issues (p : Ir.ArrayProgram) :
     p.checked = true ↔ ArrayProgram.issues p = [] := by
-  simp only [Ir.ArrayProgram.checked, ArrayProgram.issues, Bool.and_eq_true,
+  simp only [Ir.ArrayProgram.checked_eq, ArrayProgram.issues, Bool.and_eq_true,
     List.append_eq_nil_iff, need_eq_nil, stmtsChecked_iff_issues, all_checked_iff,
     all_validName_iff, and_assoc]
 

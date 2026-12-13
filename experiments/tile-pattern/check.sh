@@ -137,7 +137,7 @@ step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
-python3 -I ../../scripts/check-axioms.py check --count 50 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 51 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, the same of the masked and the pixel function, manifest)"
 lake exe generate rust > out/tile_pattern.rs

@@ -111,12 +111,13 @@ def FExpr.expandPow : FExpr → FExpr
   | .trunc a => .trunc a.expandPow
   | .floor a => .floor a.expandPow
   | .ofBits w => .ofBits w
+  | .exponentField x => .exponentField x
   | .selectLt a b t f => .selectLt a.expandPow b.expandPow t.expandPow f.expandPow
 
 /-- Expanding the powers keeps the value over every interface, in every environment. -/
 theorem FExpr.evalWith_expandPow (env : Env) (fenv : List (String × F)) :
     ∀ e : FExpr, e.expandPow.evalWith ops env fenv = e.evalWith ops env fenv
-  | .var _ | .lit _ _ | .ofU32 _ | .ofBits _ => rfl
+  | .var _ | .lit _ _ | .ofU32 _ | .ofBits _ | .exponentField _ => rfl
   | .add a b | .sub a b | .mul a b | .div a b => by
     simp only [FExpr.expandPow, FExpr.evalWith, FExpr.evalWith_expandPow env fenv a,
       FExpr.evalWith_expandPow env fenv b]
@@ -143,7 +144,7 @@ theorem FExpr.evalWith_expandPow (env : Env) (fenv : List (String × F)) :
 /-- The expression reads the `f32` name `n`: as a variable, as the base of a power (also
 `x ^ 0`, whose value the semantics gives only when `x` is bound), or in a word. -/
 def FExpr.mentions (n : String) : FExpr → Bool
-  | .var m | .pow m _ => m == n
+  | .var m | .pow m _ | .exponentField m => m == n
   | .lit _ _ | .ofU32 _ => false
   | .add a b | .sub a b | .mul a b | .div a b => a.mentions n || b.mentions n
   | .neg a | .sqrt a | .trunc a | .floor a => a.mentions n
@@ -186,6 +187,7 @@ def FExpr.subterms : FExpr → List FExpr
   | .var _ | .lit _ _ => []
   | .ofU32 a => [.ofU32 a]
   | .ofBits w => [.ofBits w]
+  | .exponentField x => [.exponentField x]
   | .pow x n => [.pow x n]
   | .add a b => .add a b :: (a.subterms ++ b.subterms)
   | .sub a b => .sub a b :: (a.subterms ++ b.subterms)
@@ -216,7 +218,7 @@ theorem FWord.evalWith_cons_of_not_reads {t : String} {v : F} (fenv : List (Stri
 theorem FExpr.evalWith_cons_of_not_mentions {t : String} {v : F} (env : Env)
     (fenv : List (String × F)) :
     ∀ r : FExpr, r.mentions t = false → r.evalWith ops env ((t, v) :: fenv) = r.evalWith ops env fenv
-  | .var n, h | .pow n _, h => by
+  | .var n, h | .pow n _, h | .exponentField n, h => by
     have hne : n ≠ t := fun h' => by simp [FExpr.mentions, h'] at h
     simp only [FExpr.evalWith, fenvLookup_cons_ne hne]
   | .lit _ _, _ | .ofU32 _, _ => rfl
@@ -266,7 +268,7 @@ theorem FExpr.evalWith_replace {e : FExpr} {t : String} {v : F} (env : Env)
     · next h => rw [h, he]; simp [FExpr.evalWith, List.lookup]
     · simp only [FExpr.mentions, Bool.or_eq_false_iff] at hr
       simp only [FExpr.evalWith, iha hr.1.1.1, ihb hr.1.1.2, iht hr.1.2, ihf hr.2]
-  | var n | lit n _ | ofU32 n | pow n _ | ofBits n =>
+  | var n | lit n _ | ofU32 n | pow n _ | ofBits n | exponentField n =>
     intro hr
     unfold FExpr.replace
     split
@@ -304,7 +306,7 @@ theorem FExpr.evalWith_eq_none_of_contains {e : FExpr} {env : Env} {fenv : List 
         simp [FExpr.evalWith, iht h, *]
     · cases a.evalWith ops env fenv <;> cases b.evalWith ops env fenv <;>
         cases t'.evalWith ops env fenv <;> simp [FExpr.evalWith, ihf h, *]
-  | var n | lit n _ | ofU32 n | pow n _ | ofBits n =>
+  | var n | lit n _ | ofU32 n | pow n _ | ofBits n | exponentField n =>
     intro hr
     simp only [FExpr.contains, beq_iff_eq] at hr
     rw [hr, he]
@@ -583,6 +585,7 @@ def FExpr.divPow2 : FExpr → FExpr
   | .trunc a => .trunc a.divPow2
   | .floor a => .floor a.divPow2
   | .ofBits w => .ofBits w
+  | .exponentField x => .exponentField x
   | .selectLt a b t f => .selectLt a.divPow2 b.divPow2 t.divPow2 f.divPow2
 
 /-- The number of divisions that `divPow2` replaces. -/
@@ -603,7 +606,7 @@ variable {F : Type} (ops : Binary32Ops F)
 divides by these literals as it multiplies by their reciprocals. -/
 theorem FExpr.evalWith_divPow2 (h : DivByReciprocalLit ops) (env : Env)
     (fenv : List (String × F)) : ∀ e : FExpr, e.divPow2.evalWith ops env fenv = e.evalWith ops env fenv
-  | .var _ | .lit _ _ | .ofU32 _ | .ofBits _ | .pow _ _ => rfl
+  | .var _ | .lit _ _ | .ofU32 _ | .ofBits _ | .pow _ _ | .exponentField _ => rfl
   | .add a b | .sub a b | .mul a b => by
     simp only [FExpr.divPow2, FExpr.evalWith, FExpr.evalWith_divPow2 h env fenv a,
       FExpr.evalWith_divPow2 h env fenv b]

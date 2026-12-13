@@ -1,4 +1,4 @@
-import AssumedOps.Lower
+import AssumedOps.Contract
 import Evidentc.Ir.Exp
 
 /-!
@@ -31,7 +31,7 @@ This module depends on Lean core, evident-std and evidentc only.
 
 namespace AssumedOps.Channel
 
-open Evidentc Evidentc.Ir
+open Evidentc Evidentc.Ir Evidentc.Assumed
 
 /-- `v * k`. -/
 def aExpr : FExpr := .mul (.var "v") (.var "k")
@@ -132,6 +132,7 @@ def rename (f : String → String) : FExpr → FExpr
   | .trunc a => .trunc (rename f a)
   | .floor a => .floor (rename f a)
   | .ofBits w => .ofBits (renameWord f w)
+  | .exponentField x => .exponentField (f x)
   | .selectLt a b t g => .selectLt (rename f a) (rename f b) (rename f t) (rename f g)
 
 /-- The names of `Evidentc.Ir.Exp.program` inside the channel: its argument `x` is `y`, and

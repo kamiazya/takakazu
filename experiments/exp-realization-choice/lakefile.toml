@@ -23,8 +23,9 @@ path = "../.."
 name = "binary32_real"
 path = "../binary32-real"
 
-# AssumedOps: the assumed call of exp, its contracts, the lowerings relative to them and the
-# channel (experiments/assumed-ops), reused unchanged.
+# AssumedOps: the assumed operation exp, the channel and the claims (experiments/assumed-ops),
+# reused unchanged; the assumed calls, their contracts and the lowerings relative to them are
+# evidentc's (Evidentc.Assumed).
 [[require]]
 name = "assumed-ops"
 path = "../assumed-ops"

@@ -1,0 +1,8 @@
+{
+ "unit": "wgsl-let-barrier/package",
+ "experiment": "wgsl-let-barrier",
+ "destinations": [
+  "retain"
+ ],
+ "scope": "a let lowering of f32 programs that binds every inner grouping of a chain of + or * to a fresh let, Lean v4.19.0: its value theorem is proven, but its module passes the pre-registered line cap, so the hypothesis (H1) is recorded unknown; that no exposed chain is left on the functions examined (H2) and the count of operations (H4) are proven, assuming H1; CPU checks of the Rust functions and of the controls exist, observed after H3 stopped at its cap and not counted as evidence; no run on lavapipe was built or made"
+}

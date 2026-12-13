@@ -17,8 +17,8 @@ NAME is the directory name: lowercase letters, digits and hyphens. The script wr
                       trap that names the failed step), the builds of evident-std and of the
                       shared library on their own, the build of the package, the search for
                       native_decide in every Lean file of the directory and the shared check
-                      of axiom reports, every Lean process under a bound of 4 GiB of virtual
-                      memory
+                      of axiom reports, every Lean process under a bound of 3 GiB of resident
+                      memory (scripts/lean-mem.py)
   ci.json             `{"tools": []}`: the check runs Lean and Python only
   README.md           the headings to fill in
 
@@ -63,7 +63,7 @@ and fails unless: the lint (scripts/lint-experiments.py) reports no finding of a
 the new experiment and no finding that it did not report before; scripts/experiments-matrix.py
 accepts its ci.json; the count that check.sh passes to the shared check equals the number of
 `#print axioms` lines; every unit file of the repository is in the format that the script
-writes; check.sh is valid bash, runs Lean under the bound of 4 GiB (read from
+writes; check.sh is valid bash, runs Lean under the bound of 3 GiB (read from
 check.sh, not from the lint's table) and searches a module directory and a Main.lean for
 native_decide, and no build output; the unit is added as its own file and no other file of
 governance/units/ changes; an experiment is created beside a pre-registration that is the
@@ -91,9 +91,9 @@ from pathlib import Path
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # The pre-registration of an experiment, which may be committed alone before the script runs.
 PREREGISTRATION = "PREREGISTRATION.md"
-# The bound of virtual memory of every Lean process, in KiB (4 GiB), as in the experiments
-# that do not use mathlib.
-MEM_KIB = 4194304
+# The bound of resident memory of every Lean process, in KiB (3 GiB), for an experiment that
+# does not use mathlib (scripts/lean-mem.py, with its bound of 16 GiB of virtual memory).
+RSS_KIB = 3145728
 
 CHECK_SH = r"""#!/usr/bin/env bash
 # Run the checks of the @NAME@ experiment.
@@ -101,7 +101,7 @@ CHECK_SH = r"""#!/usr/bin/env bash
 # and exit with a nonzero code.
 #
 # Steps: evident-std and the shared evidentc library each on its own; the proofs (Lean core
-# and evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory); no
+# and evidentc, no mathlib, every Lean process under a bound of 3 GiB of resident memory); no
 # native_decide; and the axioms of the theorems (none may trust Lean.ofReduceBool).
 #
 # Usage: bash experiments/@NAME@/check.sh
@@ -117,7 +117,7 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
+# reserves address space, which counts against the bound of virtual memory below. Two arenas keep
 # the reservation within the bound without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
@@ -144,13 +144,15 @@ mkdir -p out
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)
 
-# The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=@MEM_KIB@
-step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../.. && ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it).
+rss_kib=@RSS_KIB@
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../.. && $lean_mem "$rss_kib" -- lake build)
 
-step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" -- lake build
 
 step "no native_decide in the sources"
 # Every Lean file of the experiment, also a module directory or a Main.lean added later.
@@ -160,7 +162,7 @@ if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
@@ -327,7 +329,7 @@ def create(root, name, destinations=(), scope=None):
             raise Refused(f"{units_path}: the unit {entry['unit']} exists")
         units_text = unit_text(entry)
 
-    values = {"@NAME@": name, "@CAMEL@": camel(name), "@MEM_KIB@": str(MEM_KIB),
+    values = {"@NAME@": name, "@CAMEL@": camel(name), "@RSS_KIB@": str(RSS_KIB),
               "@LAKE_NAME@": f"«{name}»" if "-" in name else name}
 
     def fill(text):
@@ -576,18 +578,18 @@ def run_cases(root, failures, refusals):
             failures.append("the lint reports the new experiment")
 
         # The memory bound, read from check.sh itself and not from the lint's table: every Lean
-        # run of the package and of the shared library is under the one bound of 4 GiB, and
+        # run of the package and of the shared library is under the one bound of 3 GiB, and
         # no theorem is allowed to trust the compiler.
         check = (d / "check.sh").read_text(encoding="utf-8")
         runs = [line for line in check.splitlines()
                 if re.search(r"\blake (build|env)\b", line)
                 and not re.match(r"\s*(#|step |\(cd \.\./\.\./std )", line)]
-        unbound = [line for line in runs if 'ulimit -v "$mem_kib" && ' not in line]
+        unbound = [line for line in runs if '$lean_mem "$rss_kib" -- lake ' not in line]
         if len(runs) != 3 or unbound:
             failures.append(f"check.sh has {len(runs)} Lean runs beside that of evident-std, "
                             f"expected 3, all under the bound; not under it: {unbound}")
-        if re.findall(r"^mem\w*_kib=(\d+)$", check, re.M) != [str(4 * 1024 * 1024)]:
-            failures.append("check.sh does not set the one bound of 4 GiB (mem_kib=4194304)")
+        if re.findall(r"^(?:mem\w*|rss)_kib=(\d+)$", check, re.M) != [str(3 * 1024 * 1024)]:
+            failures.append("check.sh does not set the one bound of 3 GiB (rss_kib=3145728)")
         if "--native" in check:
             failures.append("check.sh allows a theorem to trust the compiler (--native)")
 
