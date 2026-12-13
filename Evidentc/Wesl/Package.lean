@@ -291,7 +291,7 @@ private theorem bnot_true : ∀ (b : Bool), (!b) = true ↔ b = false
 
 private theorem all_true {α : Type} (p : α → Bool) :
     ∀ l : List α, l.all p = true ↔ ∀ x ∈ l, p x = true
-  | [] => ⟨fun _ _ h => nomatch h, fun _ => rfl⟩
+  | [] => ⟨fun _ _ h => (nomatch h), fun _ => rfl⟩
   | a :: l => by
     show (p a && l.all p) = true ↔ _
     rw [band_true, all_true p l]
@@ -302,7 +302,7 @@ private theorem all_true {α : Type} (p : α → Bool) :
 
 private theorem any_true {α : Type} (p : α → Bool) :
     ∀ l : List α, l.any p = true ↔ ∃ x ∈ l, p x = true
-  | [] => ⟨fun h => absurd (h : false = true) (by decide), fun ⟨_, h, _⟩ => nomatch h⟩
+  | [] => ⟨fun h => absurd (h : false = true) (by decide), fun ⟨_, h, _⟩ => (nomatch h)⟩
   | a :: l => by
     show (p a || l.any p) = true ↔ _
     rw [bor_true, any_true p l]
