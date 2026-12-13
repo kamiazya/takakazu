@@ -4,5 +4,5 @@
  "destinations": [
   "evidentc-core"
  ],
- "scope": "assumed operations of the f32 IR (exp, with per-target stated bounds), their relational semantics and lowerings relative to the assumption, Lean v4.19.0; Lean core, evident-std and evidentc only (the bound layer, the predicates against Real.exp and the channel bound, needs mathlib and is in experiments/assumed-ops-bound, which requires this package)"
+ "scope": "the assumed operation exp of the f32 IR (AssumedOps.expOp, with Real.exp as its reference and its domain; its per-target stated bounds are recorded in the claims), the Beer–Lambert channel program that calls it, the claims of the experiment with the theorem names they keep from before the move (AssumedOps.Names), and the experiment's checks against rustc, naga and the reference, Lean v4.19.0; Lean core, evident-std and evidentc only. The program family with assumed calls, its check, contracts, relational semantics, target functions and lowerings are the unit assumed-ops/core in the library (Evidentc.Assumed); the bound layer, the predicates against Real.exp and the channel bound, needs mathlib and is in experiments/assumed-ops-bound, which requires this package"
 }
