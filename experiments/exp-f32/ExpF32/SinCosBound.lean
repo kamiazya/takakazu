@@ -507,7 +507,7 @@ theorem reduce (x : BitVec 32) (hx : isFinite x = true) (hπ : |toReal x| ≤ Re
     linarith
   refine ⟨ki, hki1, hki2, rfl, ?_⟩
   have e : X - ((ki : ℝ) - 4) * (Real.pi / 2) =
-      Real.pi / 2 * (X * (2 / Real.pi) - ((ki : ℝ) - 4)) := by field_simp; ring
+      Real.pi / 2 * (X * (2 / Real.pi) - ((ki : ℝ) - 4)) := by field_simp
   rw [e, abs_mul, abs_of_pos (by positivity)]
   have hd : |X * (2 / Real.pi) - ((ki : ℝ) - 4)| ≤ 1 / 2 + 6 / 10 ^ 7 := by
     rw [abs_le]; constructor <;> linarith
