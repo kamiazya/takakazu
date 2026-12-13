@@ -1,4 +1,0 @@
-{
-  "lake-dependencies": ["stateful-lifecycle", "derived-reuse", "failure-transitions", "heat-grid", "tile-pattern"],
-  "tools": []
-}

@@ -4,5 +4,11 @@
  "destinations": [
   "retain"
  ],
- "scope": "a selector between the proven exp program (inlined) and the assumed native exp for the Beer–Lambert channel of experiments/assumed-ops, per target, from a requested relative bound on the model domain and a set of granted assumptions, or a realization named explicitly, with its soundness, refusal, proven-only, monotonicity and manifest theorems and the composed 25u bound of the polynomial channel, Lean v4.19.0; retained because the selector is over one model's table and the bound layer needs mathlib through assumed-ops and binary32-real; the general mechanism belongs to the issues on several realizations per model and on target capabilities"
+ "scope": "a selector between the proven exp program (inlined) and the assumed native exp for the Beer–Lambert channel of experiments/assumed-ops, per target, from a requested relative bound on the model domain and a set of granted assumptions, or a realization named explicitly, with its soundness, refusal, proven-only, monotonicity and manifest theorems and the composed 25u bound of the polynomial channel, Lean v4.19.0; retained because the selector is over one model's table and the bound layer needs mathlib through assumed-ops and binary32-real; the general mechanism belongs to the issues on several realizations per model and on target capabilities",
+ "external": {
+  "repository": "kamiazya/takakazu-retained",
+  "commit": "56df7de60eae2dea6439270565eb873cdac161b9",
+  "path": "exp-realization-choice",
+  "last-revision": "1e6045f0937db2a5050843bafdbea819e5f96eeb"
+ }
 }
