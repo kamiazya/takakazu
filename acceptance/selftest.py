@@ -272,6 +272,7 @@ def build(tmp):
     branch("exhaustive-empty", beta, write("experiments/beta/ci.json", '{"tools": [], "exhaustive-args": []}\n'))
     branch("exhaustive-string", beta, write("experiments/beta/ci.json", '{"tools": [], "exhaustive-args": ""}\n'))
     branch("cache-false", beta, write("experiments/beta/ci.json", '{"tools": [], "cache-lake-packages": false}\n'))
+    branch("schedule-false", beta, write("experiments/beta/ci.json", '{"tools": [], "exhaustive-schedule": false}\n'))
     return repo, revs
 
 
@@ -351,6 +352,8 @@ def repo_controls(accept, fail, tmp):
         ("T11 exhaustive-args present as an empty string", "T11", "exhaustive-string", {}, "N",
          "N-new-experiment", {"A-resources"}, STAGE_UNKNOWN, False),
         ("T11 cache-lake-packages present as false", "T11", "cache-false", {}, "N", "N-new-experiment",
+         {"A-resources"}, STAGE_UNKNOWN, False),
+        ("T11 exhaustive-schedule present as false", "T11", "schedule-false", {}, "N", "N-new-experiment",
          {"A-resources"}, STAGE_UNKNOWN, False),
     ]
     fed = {}

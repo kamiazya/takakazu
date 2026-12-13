@@ -69,7 +69,7 @@ SPDX = "SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-with-takakazu-output-e
 # A-resources (policy, section 5): the keys and tools of ci.json that the base knows (AGENTS.md,
 # "Adding an experiment"), and the bounds of this version.
 CI_KEYS = {"timeout-minutes", "lake-dependencies", "tools", "exhaustive-args",
-           "cache-lake-packages"}
+           "exhaustive-schedule", "cache-lake-packages"}
 CI_TOOLS = {"naga-cli", "cargo-hack", "rust-toolchain", "mathlib-cache"}
 MAX_TIMEOUT, DEFAULT_TIMEOUT = 60, 15
 MAX_FILES, MAX_BYTES = 64, 1 << 20
@@ -361,7 +361,8 @@ def resources(repo, head, name, files, sizes):
         tools = ci.get("tools", [])
         if not strings(tools) or any(t not in CI_TOOLS for t in tools):
             problems.append(f"tools {tools!r} are not among those the base knows")
-        for key in ("exhaustive-args", "cache-lake-packages"):  # the policy: no such key, any value
+        # the policy: no such key, any value
+        for key in ("exhaustive-args", "exhaustive-schedule", "cache-lake-packages"):
             if key in ci:
                 problems.append(f"{key} is present ({ci[key]!r})")
     if len(sizes) > MAX_FILES:
