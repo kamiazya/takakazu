@@ -94,7 +94,7 @@ def subExpr (x y : Expr) : Expr :=
 theorem subExpr_eval {env : Ir.Env} {x y : Expr} {a b : BitVec 32} (hx : x.eval env = some a)
     (hy : y.eval env = some b) : (subExpr x y).eval env = some (a - b) := by
   have e : a + ~~~b + 1#32 = a - b := by
-    rw [BitVec.sub_toAdd, BitVec.neg_eq_not_add, BitVec.add_assoc]
+    rw [BitVec.sub_eq_add_neg, BitVec.neg_eq_not_add, BitVec.add_assoc]
   unfold subExpr
   split
   · simp [Expr.eval, hx, hy, e]

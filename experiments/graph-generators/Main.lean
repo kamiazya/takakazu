@@ -258,7 +258,7 @@ def classifyMain (path : String) : IO UInt32 := do
   let mut gs : Array Graph := #[]
   let mut malformedCount := 0
   for line in lines do
-    if line.trim.isEmpty then continue
+    if line.trimAscii.isEmpty then continue
     match parseGraph line with
     | some (id, g) =>
       if g.wellFormedB then

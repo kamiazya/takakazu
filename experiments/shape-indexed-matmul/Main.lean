@@ -178,7 +178,7 @@ def claims : List Claim := [
     "check.sh: `generate wesl-shape 2 3 2 2` and `generate wesl-shape 2 3 3 2`",
     "the generator prints nothing for 2×3 · 2×2 (exit code 1), with the message of ShapeIndexedMatmul.mismatch_refused, and prints the function matmul_2x3_3x2 of `generate wesl` for 2×3 · 3×2 (exit code 0)"⟩,
   ⟨"lean_mismatch_rejected", .tested,
-    "check.sh: lake env lean (Lean 4.19.0) on negative/MismatchedProduct.lean",
+    "check.sh: lake env lean (Lean 4.36.0) on negative/MismatchedProduct.lean",
     "the product of a Matrix 2 3 and a Matrix 2 2 does not elaborate: the file fails with exactly 1 error, failed to synthesize HMul (Matrix 2 3) (Matrix 2 2), at its last declaration; the product of a Matrix 2 3 and a Matrix 3 2 before it elaborates"⟩,
   ⟨"gpu_values", .unknown, "none",
     "the emitted WGSL is validated, not run: the values it computes on a GPU are not tested"⟩

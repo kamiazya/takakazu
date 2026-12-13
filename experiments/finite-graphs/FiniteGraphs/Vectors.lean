@@ -179,7 +179,7 @@ def perms3 : List (List (Fin 3)) := [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0],
 def relabelLines : List String :=
   (simpleTables 3).filterMap (fun t => ofTable? t) |>.flatMap fun s => perms3.filterMap fun p =>
     let f : Fin 3 → Fin 3 := fun x => p.getD x.val 0
-    let g : Fin 3 → Fin 3 := fun y => (Fin.ofNat' 3 ((p.findIdx? (· = y)).getD 0))
+    let g : Fin 3 → Fin 3 := fun y => (Fin.ofNat 3 ((p.findIdx? (· = y)).getD 0))
     if h : (∀ x, g (f x) = x) ∧ (∀ y, f (g y) = y) then
       let σ : Relabel 3 := ⟨f, g, h.1, h.2⟩
       some (s!"r relabel 3 perm={",".intercalate (p.map fun x => toString x.val)} " ++

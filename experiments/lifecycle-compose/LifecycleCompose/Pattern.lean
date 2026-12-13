@@ -274,7 +274,7 @@ def patPoints : Points pattern Nat where
     have hlt := ((hc.live id i hs).2 j hj).1
     cases hp : j.phase <;> rw [hp] at h' <;> try cases h'
     refine ⟨hlt, fun i' hs' j' hj' hjt => ?_⟩
-    simp at hs'; subst hs'
+    cases (DerivedReuse.Comp.set_slots_self c id _).symm.trans hs'
     rcases mem_replaceJob' hj' with rfl | ⟨-, hne⟩
     · rfl
     · exact absurd hjt hne

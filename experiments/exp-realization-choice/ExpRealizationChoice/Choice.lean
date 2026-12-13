@@ -609,8 +609,8 @@ theorem provenOnlySafe_select (hwf : WellFormed tbl cs)
       have hop : op ∈ assumedOpsOf ch.cand.program := by rw [hops]; exact List.mem_cons_self ..
       have hc := hwf _ hm d hd op hop
       have := hg _ hc
-      simp only [Trust.grants, decide_eq_true_eq] at this
-      exact absurd this (opContract_not_baseline _ _ (hexp _ hm op hop))
+      simp only [Trust.grants] at this
+      exact absurd (of_decide_eq_true this) (opContract_not_baseline _ _ (hexp _ hm op hop))
 
 /-! ## H8: monotonicity -/
 

@@ -46,6 +46,7 @@ theorem aggExpr_eval (g : Agg) : UpdEval (aggExpr g) (aggStep g) := by
     intro env acc st mu hm h
     simp only [aggExpr, Ir.Expr.eval, hm, h, lit, Option.map_some, Option.bind_eq_bind,
       Option.bind_some, Option.pure_def, Ir.CmpOp.apply, aggStep]
+    rfl
 
 /-- A variant of the program: the order of visit, the aggregate, the count of the
 aggregation loop and the sentinel. -/

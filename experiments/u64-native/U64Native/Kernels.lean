@@ -118,10 +118,21 @@ def seedNative : Rust.FnDef :=
       [("y", .add (.var "x") (.lit gamma))] ++ mixLets "y" "e" "f" "g" "h",
     [.xor (.var "d") (.shr (.var "d") 31), .xor (.var "h") (.shr (.var "h") 31)]⟩
 
-/-- The native lowering of `mixProgram` is `mixNative` (by evaluation in the kernel). -/
-theorem mix_toNative? : toNative? mixName mixProgram = .ok mixNative := by rfl
+/-- Equality of lowering results is decidable (Lean core has no such instance for `Except`);
+`decide +kernel` evaluates the lowerings below with it. -/
+instance {ε α : Type} [DecidableEq ε] [DecidableEq α] : DecidableEq (Except ε α) := fun a b =>
+  match a, b with
+  | .ok x, .ok y => if h : x = y then isTrue (by rw [h]) else isFalse fun e => h (by cases e; rfl)
+  | .error x, .error y =>
+    if h : x = y then isTrue (by rw [h]) else isFalse fun e => h (by cases e; rfl)
+  | .ok _, .error _ => isFalse fun e => by cases e
+  | .error _, .ok _ => isFalse fun e => by cases e
 
-theorem seed_toNative? : toNative? seedName seedProgram = .ok seedNative := by rfl
+/-- The native lowering of `mixProgram` is `mixNative` (by evaluation in the kernel,
+`decide +kernel`; with Lean v4.36 the elaborator's `rfl` does not reduce it). -/
+theorem mix_toNative? : toNative? mixName mixProgram = .ok mixNative := by decide +kernel
+
+theorem seed_toNative? : toNative? seedName seedProgram = .ok seedNative := by decide +kernel
 
 /-- The native function returns `mix z`, on every `z`. -/
 theorem mixNative_eval (z : BitVec 64) : mixNative.eval [z] = some [mix z] := by

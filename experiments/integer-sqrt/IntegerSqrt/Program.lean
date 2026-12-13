@@ -111,7 +111,6 @@ theorem isqrt_iter (E : Env) (mu : Bool) (n b r : BitVec 32) (hE : E.lookup "n" 
       some (("bit", true, b >>> 1) :: ("r", true, stepWord n b r) :: E) := by
   simp [loopIter, isqrtBody, execStmts, Stmt.exec, Expr.eval, Env.lookup, Env.set, hE, stepWord,
     CmpOp.apply, dropScope]
-  rw [show E.length + 2 - E.length = 2 by omega]
   rfl
 
 /-- `m` iterations of the loop leave `wordIter n m`. -/

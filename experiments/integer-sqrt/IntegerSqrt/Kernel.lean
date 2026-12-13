@@ -119,9 +119,7 @@ theorem acc_iter (E : Env) (a : List (BitVec 32)) (k : Nat) (hk : k < a.length)
     simp [e, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
   simp only [iLoopIter, accBody, execIStmts, IStmt.exec, Expr.eval, Env.lookup, if_true,
     Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, l]
-  simp [Stmt.exec, Env.lookup, Env.set, Expr.eval, dropScope, wsum, wsq]
-  rw [show E.length + 2 - E.length = 2 by omega]
-  rfl
+  simp [Stmt.exec, Env.lookup, Env.set, Expr.eval, dropScope, wsum, wsq] <;> rfl
 
 /-- The loop over the first `k` samples. -/
 theorem acc_loop (E : Env) (a : List (BitVec 32)) (hn : a.length < 2 ^ 32) :

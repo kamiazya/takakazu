@@ -122,13 +122,13 @@ $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean negative/MismatchedProd
 rc=$?
 set -e
 cat out/negative-lean.log
-if [ "$rc" -ne 1 ] || [ "$(grep -c 'error:' out/negative-lean.log)" -ne 1 ] \
-  || ! grep -q '^negative/MismatchedProduct.lean:13:[0-9]*: error: failed to synthesize$' out/negative-lean.log \
+if [ "$rc" -ne 1 ] || [ "$(grep -cE 'error(\([^)]*\))?:' out/negative-lean.log)" -ne 1 ] \
+  || ! grep -qE '^negative/MismatchedProduct.lean:13:[0-9]*: error(\(lean\.synthInstanceFailed\))?: failed to synthesize( instance of type class)?$' out/negative-lean.log \
   || ! grep -qF 'HMul (Matrix 2 3) (Matrix 2 2)' out/negative-lean.log; then
   echo "negative/MismatchedProduct.lean: expected exit code 1 and exactly one error, a missing HMul (Matrix 2 3) (Matrix 2 2) at line 13 (exit code $rc)" >&2
   exit 1
 fi
-python3 "$tc" set "$rec" negative.lean.errors "$(grep -c 'error:' out/negative-lean.log)"
+python3 "$tc" set "$rec" negative.lean.errors "$(grep -cE 'error(\([^)]*\))?:' out/negative-lean.log)"
 echo "negative/MismatchedProduct.lean: rejected at line 13, as expected"
 
 step "code generation (rust, wesl, vectors, manifest)"

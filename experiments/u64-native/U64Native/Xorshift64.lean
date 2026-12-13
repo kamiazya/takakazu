@@ -45,7 +45,7 @@ def stepNative : Rust.FnDef :=
 theorem stepProgram_checked : stepProgram.checked = true := by decide
 
 /-- The native lowering of `stepProgram` is `stepNative` (by evaluation in the kernel). -/
-theorem step_toNative? : toNative? stepName stepProgram = .ok stepNative := by rfl
+theorem step_toNative? : toNative? stepName stepProgram = .ok stepNative := by decide +kernel
 
 /-- The native function returns `step x`, on every `x`. -/
 theorem stepNative_eval (x : BitVec 64) : stepNative.eval [x] = some [step x] := by

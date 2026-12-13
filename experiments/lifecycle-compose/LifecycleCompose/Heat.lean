@@ -321,8 +321,8 @@ def heatPoints (P : Params) : Points (heat P) Nat where
     obtain ⟨htk, h'⟩ := withTicket_ok h'
     have hlt := Pending.ticket_lt (hc.live id i hs).2.2 htk
     cases hp : i.pending <;> rw [hp] at h' <;> try cases h'
-    refine ⟨by simpa using hlt, fun i' hs' => ?_⟩
-    simp at hs'; subst hs'; simp
+    refine ⟨hlt, fun i' hs' => ?_⟩
+    cases (StatefulLifecycle.Comp.set_slots_self c id _).symm.trans hs'; simp
   dead_step := by
     intro c c' op o k hc h ⟨hlt, hd⟩
     obtain ⟨hmono, hst⟩ := pend_step h

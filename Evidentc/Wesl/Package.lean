@@ -269,17 +269,61 @@ def checkLayout (pkg : Package) : Bool :=
   decide (pkg.modules.map (·.path)).Nodup && pkg.modules.all (Module.check pkg) &&
   importsLater pkg.modules
 
+/-! The lemmas on `&&`, `||`, `!`, `List.all` and `List.any` that the proofs below rewrite with
+are proved here by cases and by evaluation, not taken from Lean's `simp` set, so that the
+layout theorems need no axiom beyond `propext` and `Quot.sound`. -/
+
+private theorem band_true : ∀ (a b : Bool), (a && b) = true ↔ a = true ∧ b = true
+  | true, true => ⟨fun _ => ⟨rfl, rfl⟩, fun _ => rfl⟩
+  | true, false => ⟨fun h => absurd h (by decide), fun h => absurd h.2 (by decide)⟩
+  | false, true => ⟨fun h => absurd h (by decide), fun h => absurd h.1 (by decide)⟩
+  | false, false => ⟨fun h => absurd h (by decide), fun h => absurd h.1 (by decide)⟩
+
+private theorem bor_true : ∀ (a b : Bool), (a || b) = true ↔ a = true ∨ b = true
+  | true, _ => ⟨fun _ => .inl rfl, fun _ => rfl⟩
+  | false, true => ⟨fun _ => .inr rfl, fun _ => rfl⟩
+  | false, false => ⟨fun h => absurd h (by decide),
+      fun h => h.elim (fun h => absurd h (by decide)) (fun h => absurd h (by decide))⟩
+
+private theorem bnot_true : ∀ (b : Bool), (!b) = true ↔ b = false
+  | true => ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+  | false => ⟨fun _ => rfl, fun _ => rfl⟩
+
+private theorem all_true {α : Type} (p : α → Bool) :
+    ∀ l : List α, l.all p = true ↔ ∀ x ∈ l, p x = true
+  | [] => ⟨fun _ _ h => nomatch h, fun _ => rfl⟩
+  | a :: l => by
+    show (p a && l.all p) = true ↔ _
+    rw [band_true, all_true p l]
+    exact ⟨fun ⟨ha, hl⟩ x hx => match x, hx with
+        | _, .head _ => ha
+        | x, .tail _ h => hl x h,
+      fun h => ⟨h a (.head _), fun x hx => h x (.tail _ hx)⟩⟩
+
+private theorem any_true {α : Type} (p : α → Bool) :
+    ∀ l : List α, l.any p = true ↔ ∃ x ∈ l, p x = true
+  | [] => ⟨fun h => absurd (h : false = true) (by decide), fun ⟨_, h, _⟩ => nomatch h⟩
+  | a :: l => by
+    show (p a || l.any p) = true ↔ _
+    rw [bor_true, any_true p l]
+    exact ⟨fun h => h.elim (fun ha => ⟨a, .head _, ha⟩) (fun ⟨x, hx, h⟩ => ⟨x, .tail _ hx, h⟩),
+      fun ⟨x, hx, h⟩ => match x, hx, h with
+        | _, .head _, h => .inl h
+        | x, .tail _ hx, h => .inr ⟨x, hx, h⟩⟩
+
 theorem Module.check_iff (pkg : Package) (m : Module) : m.check pkg = true ↔ ModuleOk pkg m := by
-  simp [Module.check, ModuleOk, List.all_eq_true, List.any_eq_true, and_assoc]
+  simp only [Module.check, ModuleOk, band_true, bor_true, bnot_true, all_true, any_true,
+    decide_eq_true_eq, and_assoc]
 
 theorem importsLater_iff : ∀ ms : List Module, importsLater ms = true ↔ ImportsLater ms
-  | [] => by simp [importsLater, ImportsLater]
+  | [] => ⟨fun _ => trivial, fun _ => rfl⟩
   | m :: rest => by
-    simp [importsLater, ImportsLater, List.all_eq_true, importsLater_iff rest]
+    simp only [importsLater, ImportsLater, band_true, all_true, decide_eq_true_eq,
+      importsLater_iff rest]
 
 /-- The checker is sound and complete for the layout rule. -/
 theorem checkLayout_iff (pkg : Package) : checkLayout pkg = true ↔ Layout pkg := by
-  simp only [checkLayout, Layout, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
+  simp only [checkLayout, Layout, band_true, decide_eq_true_eq, all_true,
     Module.check_iff, importsLater_iff, and_assoc]
 
 instance (pkg : Package) : Decidable (Layout pkg) :=

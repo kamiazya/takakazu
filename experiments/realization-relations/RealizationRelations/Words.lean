@@ -70,7 +70,7 @@ theorem mod32_mul : mod32.Preserves₂ (fun _ _ => True) (· * ·) (· * ·) := 
 theorem mod32_sub : mod32.Preserves₂ (fun _ _ => True) (· - ·) (· - ·) := by
   intro r₁ r₂ d₁ d₂ h₁ h₂ _
   show r₁ - r₂ = BitVec.ofInt 32 (d₁ - d₂)
-  rw [h₁, h₂, Int.sub_eq_add_neg, BitVec.ofInt_add, BitVec.ofInt_neg, BitVec.sub_toAdd]
+  rw [h₁, h₂, Int.sub_eq_add_neg, BitVec.ofInt_add, BitVec.ofInt_neg, BitVec.sub_eq_add_neg]
 
 /-- Every word stands for an integer under `mod32` (its signed value), so the relation is not
 empty and the preservation theorems of `mod32` are not vacuous. -/
