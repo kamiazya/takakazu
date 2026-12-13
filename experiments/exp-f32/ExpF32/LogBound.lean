@@ -53,6 +53,9 @@ lemmas for every significand are written here (`roundMag_grid`, `exactRat_grid`)
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace ExpF32.LogBound
 
 open Evidentc Evidentc.Binary32 Binary32Real

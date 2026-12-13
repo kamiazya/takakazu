@@ -28,6 +28,9 @@ has relative error `u`; the upper bound keeps every result finite.
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace FloatFloat
 
 open Evidentc Evidentc.Binary32 Binary32Real
@@ -215,7 +218,6 @@ theorem mulFma_error {xh xl yh yl : BitVec 32}
     exact_mod_cast hrel
   rw [this]
   field_simp
-  ring
 
 /-- The product with Dekker's TwoProd, which the generated code computes, on the inputs where
 Dekker's error term is exact (`mulDekker_error` proves that premise on a range). -/
@@ -274,6 +276,5 @@ theorem mulDekker_error {xh xl yh yl : BitVec 32}
     exact_mod_cast hrel
   rw [this]
   field_simp
-  ring
 
 end FloatFloat

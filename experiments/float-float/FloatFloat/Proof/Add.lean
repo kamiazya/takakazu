@@ -26,6 +26,9 @@ finite (`twoSum_round`). No hypothesis excludes small values: sums of binary32 v
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace FloatFloat
 
 open Evidentc Evidentc.Binary32 Binary32Real

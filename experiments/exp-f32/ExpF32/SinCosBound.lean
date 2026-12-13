@@ -58,6 +58,9 @@ only, so the step with a subtraction is proven here (`sincos_step`).
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace ExpF32.SinCosBound
 
 open Evidentc Evidentc.Binary32 Binary32Real F32Transcendentals.SinCos
@@ -286,7 +289,7 @@ theorem taylor (ρ : ℝ) (h : |ρ| ≤ 1) :
     have h8 : Complex.I ^ 8 = 1 := by rw [pow_succ, h7]; rw [neg_mul, Complex.I_mul_I]; ring
     have h9 : Complex.I ^ 9 = Complex.I := by rw [pow_succ, h8]; ring
     have h10 : Complex.I ^ 10 = -1 := by rw [pow_succ, h9, Complex.I_mul_I]
-    rw [h2, h3, h4, h5, h6, h7, h8, h9, h10]
+    simp only [h2, h3, h4, h5, h6, h7, h8, h9, h10]
     ring
   rw [hsum, Complex.exp_mul_I, ← Complex.ofReal_cos, ← Complex.ofReal_sin, hn] at hb
   have e : (Real.cos ρ : ℂ) + (Real.sin ρ : ℂ) * Complex.I - ((cosT ρ : ℂ) + (sinT ρ : ℂ) * Complex.I) =
@@ -464,7 +467,7 @@ theorem reduce (x : BitVec 32) (hx : isFinite x = true) (hπ : |toReal x| ≤ Re
     rw [abs_le]; constructor <;> nlinarith
   have hXp : |X * (10680707 / 2 ^ 24) - X * (2 / Real.pi)| ≤ 81 / 10 ^ 9 := by
     have e : X * (10680707 / 2 ^ 24) - X * (2 / Real.pi) =
-        X / Real.pi * (10680707 / 2 ^ 24 * Real.pi - 2) := by field_simp; ring
+        X / Real.pi * (10680707 / 2 ^ 24 * Real.pi - 2) := by field_simp
     rw [e, abs_mul]
     have : |X / Real.pi| ≤ 1 := by
       rw [abs_div, abs_of_pos hP, div_le_one hP]; exact hπ
@@ -686,7 +689,7 @@ theorem reduced (x : BitVec 32) (hx : isFinite x = true) (ki : ℕ) (h1 : 2 ≤ 
       rw [signedUnits_neg, ← sub_eq_add_neg, hT, Int.natAbs_mul]; simp; ring
     have hTb : T.natAbs < 2 ^ 24 := by
       have hS' : |((signedUnits x - signedUnits (mul (kBitsOf ki) 0x3FC90FDB) : ℤ) : ℝ)| < 2 ^ 149 := by
-        push_cast; rw [signedUnits_eq, signedUnits_eq, hm1, ← sub_mul, abs_mul,
+        rw [Int.cast_sub, signedUnits_eq, signedUnits_eq, hm1, ← sub_mul, abs_mul,
           abs_of_pos (by positivity : (0 : ℝ) < 2 ^ 149)]
         calc |X - K * (13176795 / 2 ^ 23)| * 2 ^ 149 < 1 * 2 ^ 149 :=
               mul_lt_mul_of_pos_right hD (by positivity)
@@ -717,7 +720,10 @@ theorem reduced (x : BitVec 32) (hx : isFinite x = true) (ki : ℕ) (h1 : 2 ≤ 
           K * (Real.pi / 2 - (13176795 / 2 ^ 23 - 6151831 / 2 ^ 47 - 16198893 / 2 ^ 73)) := by
         rw [hρd]; ring
       rw [e, abs_mul]
-      exact mul_le_mul hKa (by rw [abs_le]; constructor <;> linarith) (abs_nonneg _) (by norm_num)
+      calc |K| * |Real.pi / 2 - (13176795 / 2 ^ 23 - 6151831 / 2 ^ 47 - 16198893 / 2 ^ 73)|
+          ≤ 2 * (1 / 10 ^ 20) :=
+            mul_le_mul hKa (by rw [abs_le]; constructor <;> linarith) (abs_nonneg _) (by norm_num)
+        _ = 2 / 10 ^ 20 := by ring
     have hA : |A| ≤ |ρ| + 344 / 10 ^ 17 + 2 / 10 ^ 20 := by
       have e : A = (X - K * (13176795 / 2 ^ 23) + K * (6151831 / 2 ^ 47) +
           K * (16198893 / 2 ^ 73) - ρ) + ρ - K * (16198893 / 2 ^ 73) := by
