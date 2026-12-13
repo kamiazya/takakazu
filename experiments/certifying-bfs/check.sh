@@ -32,9 +32,6 @@ fi
 # reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
 # the reservation within the bound without limiting the threads.
 export MALLOC_ARENA_MAX=2
-# Lean 4.36 aborts with "failed to create thread" under the bound below. Probe for the
-# v4.36 move: does capping Lean at 2 worker thread(s) keep it within the bound?
-export LEAN_NUM_THREADS=2
 
 current=""
 on_exit() {
@@ -66,7 +63,9 @@ step "lake build of evident-std alone (std/, Lean core only)"
 # The memory bound of every Lean process (ulimit -v, in KiB).
 mem_kib=16777216
 step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../.. && ulimit -v "$mem_kib" && lake build)
+# Probe for the v4.36 move: a 3 GiB resident bound (scripts/lean-mem.py) with 64 GiB of virtual
+# memory, for the shared library only.
+(cd ../.. && python3 -I scripts/lean-mem.py 3145728 --vm-kib 67108864 -- lake build)
 
 step "lake build (checks the proofs, builds the generator), every process under $((mem_kib / 1048576)) GiB of virtual memory"
 (ulimit -v "$mem_kib" && lake build)
