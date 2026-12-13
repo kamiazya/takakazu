@@ -302,7 +302,8 @@ private theorem all_true {α : Type} (p : α → Bool) :
 
 private theorem any_true {α : Type} (p : α → Bool) :
     ∀ l : List α, l.any p = true ↔ ∃ x ∈ l, p x = true
-  | [] => ⟨fun h => absurd (h : false = true) (by decide), fun ⟨_, h, _⟩ => (nomatch h)⟩
+  | [] => ⟨fun h => Bool.false_ne_true ((rfl : ([] : List α).any p = false).symm.trans h),
+      fun ⟨_, h, _⟩ => (nomatch h)⟩
   | a :: l => by
     show (p a || l.any p) = true ↔ _
     rw [bor_true, any_true p l]
