@@ -30,6 +30,9 @@ This module depends on the shared evidentc library (for the IR); evidentc does n
 this package or on mathlib.
 -/
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace Binary32Real
 
 open Evidentc

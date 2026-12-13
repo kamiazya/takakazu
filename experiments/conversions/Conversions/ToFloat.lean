@@ -228,29 +228,38 @@ theorem wgslOfU32_spec (up : Nat → Nat → Nat → Bool) (n : BitVec 32) (hn :
       ((units (wgslOfU32 up n) : Int) - (n.toNat * 2 ^ 149 : Nat)).natAbs <
         2 ^ (n.toNat.log2 + 126) ∧
       (units (wgslOfU32 up n) = n.toNat * 2 ^ 149 ↔ FitsIn24 n.toNat) := by
+  -- `Nat.log2` is a structural recursion in Lean v4.36 (a well-founded one, irreducible, in
+  -- v4.19), so a default-transparency unification that meets `(n.toNat * 2 ^ 149).log2` can
+  -- unfold it into `Nat.mul _ (2 ^ 149)` one unit at a time, past the heartbeat limit. So the
+  -- statement is first put in terms of `p = n.toNat * 2 ^ 149` and `s = log2 p - 23`, and the
+  -- rest of the proof is about `p`, `s` and `m` only.
   have hlt := n.isLt
   have hlo : 2 ^ 23 ≤ n.toNat * 2 ^ 149 :=
     Nat.le_trans (by decide) (Nat.le_mul_of_pos_left _ (by omega))
   have hhi : n.toNat * 2 ^ 149 < 2 ^ 276 :=
     Nat.lt_of_lt_of_le (Nat.mul_lt_mul_of_pos_right hlt (Nat.pow_pos (by decide))) (by decide)
-  obtain ⟨m, hr, hm1, hm2, hs, hb1, hb2, hex⟩ := magDir_spec up _ hlo hhi
-  have hlt' := mag_lt_infMag _ m hm2 hs
   have hb31 : (n.toNat * 2 ^ 149).log2 - 23 = n.toNat.log2 + 126 := by
     rw [log2_mul_pow _ _ hn]; omega
-  obtain ⟨hu, hsg⟩ := units_signed false (((n.toNat * 2 ^ 149).log2 - 23) * 2 ^ 23 + m)
+  have hfit : n.toNat * 2 ^ 149 % 2 ^ ((n.toNat * 2 ^ 149).log2 - 23) = 0 ↔ FitsIn24 n.toNat := by
+    rw [fitsIn24_iff, ← mod_scaled_iff _ 149 hn (by decide)]
+  have hx : wgslOfU32 up n = signed false (magDir up (n.toNat * 2 ^ 149)) := by
+    rw [wgslOfU32, if_neg hn]
+  rw [hx, ← hb31, ← hfit]
+  clear hx hb31 hfit
+  generalize n.toNat * 2 ^ 149 = p at hlo hhi ⊢
+  obtain ⟨m, hr, hm1, hm2, hs, hb1, hb2, hex⟩ := magDir_spec up p hlo hhi
+  rw [hr]
+  generalize p.log2 - 23 = s at hs hb1 hb2 hex ⊢
+  have hlt' := mag_lt_infMag s m hm2 hs
+  obtain ⟨hu, hsg⟩ := units_signed false (s * 2 ^ 23 + m)
     (Nat.lt_of_lt_of_le hlt' (by unfold infMag; decide))
-  rw [units_ofNat_mag _ m hm1 hm2 hs] at hu
-  have hx : wgslOfU32 up n = signed false (((n.toNat * 2 ^ 149).log2 - 23) * 2 ^ 23 + m) := by
-    rw [wgslOfU32, if_neg hn, hr]
-  rw [hx, hu]
-  refine ⟨isFinite_signed _ _ hlt', hsg, ?_, ?_⟩
-  · rw [← hb31]
-    clear hx hu hex hr hlo hhi hlt
-    generalize 2 ^ ((n.toNat * 2 ^ 149).log2 - 23) = D at hb1 hb2 ⊢
-    generalize m * D = u at hb1 hb2 ⊢
-    generalize n.toNat * 2 ^ 149 = p at hb1 hb2 ⊢
-    omega
-  · rw [hex, fitsIn24_iff, ← mod_scaled_iff _ 149 hn (by decide)]
+  rw [units_ofNat_mag s m hm1 hm2 hs] at hu
+  rw [hu]
+  refine ⟨isFinite_signed _ _ hlt', hsg, ?_, hex⟩
+  clear hu hsg hex hr hlo hhi hlt
+  generalize 2 ^ s = D at hb1 hb2 ⊢
+  generalize m * D = u at hb1 hb2 ⊢
+  omega
 
 /-- Rust's conversion (round to nearest, ties to even) is one of the choices WGSL allows. -/
 theorem ofU32_eq_wgsl (n : BitVec 32) : ofU32 n = wgslOfU32 rneUp n := by

@@ -69,9 +69,13 @@ theorem sNarrow_policies_32 (a b : Int) :
     sWrapping 32 (a + b) = I32.wrappingAdd a b ∧ sSaturating 32 (a + b) = I32.saturatingAdd a b ∧
       sChecked 32 (a + b) = I32.checkedAdd a b := by
   refine ⟨rfl, rfl, ?_⟩
-  simp only [sChecked, I32.checkedAdd, SInRange, I32.InRange, I32.min, I32.max, Nat.reduceSub]
-  -- The two `if`s test the same condition under different `Decidable` instances.
-  split <;> split <;> first | rfl | contradiction
+  -- The two `if`s test `SInRange 32 (a + b)` and `I32.InRange (a + b)`, equal by unfolding,
+  -- under different `Decidable` instances, which `split` does not handle. Each `if` is reduced
+  -- by `if_pos`/`if_neg` (which take any instance) on its own condition.
+  unfold sChecked I32.checkedAdd
+  by_cases hc : SInRange 32 (a + b)
+  · rw [if_pos hc, if_pos (show I32.InRange (a + b) from hc)]
+  · rw [if_neg hc, if_neg (show ¬I32.InRange (a + b) from hc)]
 
 /-- Where the value is in the range, the unsigned policies all give it. -/
 theorem uNarrow_agree {k a : Nat} (h : a < 2 ^ k) :

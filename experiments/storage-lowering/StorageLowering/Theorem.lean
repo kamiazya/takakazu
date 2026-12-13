@@ -202,7 +202,7 @@ theorem toKernel_valid {p : Ir.F32IndexedProgram} {e₀ : Ir.Expr} (h : CheckFac
     cases this
   simp only [Kernel.valid, toKernel, Bool.and_eq_true, decide_eq_true_eq, Ir.fDeclNames_toWgsl,
     storedArrays_toWgsl]
-  refine ⟨⟨⟨⟨decide_eq_true hpos, decide_eq_true h.len1⟩, h.len3⟩, ?_⟩, h.writable⟩
+  refine ⟨⟨⟨⟨decide_eq_true hpos, decide_eq_true h.len1⟩, decide_eq_true h.len3⟩, ?_⟩, h.writable⟩
   have hl : p.arrays.map (·.1) ++ (PerCell.counters p).map (·.1) ++ Ir.fDeclNames (PerCell.inner p) ++ ["gid"] =
       p.names ++ ["gid"] := by
     rw [hnames]; simp only [List.append_assoc]

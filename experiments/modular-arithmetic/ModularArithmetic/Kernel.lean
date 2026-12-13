@@ -153,15 +153,21 @@ theorem addE_computes (m : Nat) : Computes (addE m) (addW m) := by
   intro env x y
   cases hx : x.eval env <;> cases hy : y.eval env <;>
     simp [addE, Expr.eval, addW, CmpOp.apply, hx, hy] <;>
-    -- The two `if`s test the same condition under different `Decidable` instances.
-    split <;> split <;> first | rfl | contradiction
+    -- The two `if`s test the same condition under different `Decidable` instances, so a
+    -- second `split` finds no `if` to split (its condition is already a hypothesis); `if_pos`
+    -- and `if_neg` take any instance.
+    split <;> rename_i hc <;>
+      first | rw [if_pos hc] | rw [if_neg hc] | simp only [hc, eq_self_iff_true, ↓reduceIte]
 
 theorem subE_computes (m : Nat) : Computes (subE m) (subW m) := by
   intro env x y
   cases hx : x.eval env <;> cases hy : y.eval env <;>
     simp [subE, Expr.eval, subW, CmpOp.apply, hx, hy] <;>
-    -- The two `if`s test the same condition under different `Decidable` instances.
-    split <;> split <;> first | rfl | contradiction
+    -- The two `if`s test the same condition under different `Decidable` instances, so a
+    -- second `split` finds no `if` to split (its condition is already a hypothesis); `if_pos`
+    -- and `if_neg` take any instance.
+    split <;> rename_i hc <;>
+      first | rw [if_pos hc] | rw [if_neg hc] | simp only [hc, eq_self_iff_true, ↓reduceIte]
 
 theorem mulSmallE_computes (m : Nat) : Computes (mulSmallE m) (mulSmallW m) := by
   intro env x y

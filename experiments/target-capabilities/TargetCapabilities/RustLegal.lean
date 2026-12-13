@@ -176,11 +176,13 @@ theorem Program.toRust_eval_of (name : String) (p : Ir.Program)
   have hr := h.1.1.1.1.2
   simp only [Rust.U32FnDef.eval, Ir.Program.eval, Ir.Program.toRust]
   -- Both sides test the same condition, under `Decidable` instances that need not be the same,
-  -- so `split` would split only one of them; `simp only` rewrites each.
+  -- so `split` would split only one of them. `simp only [hc, ↓reduceIte]` decides each
+  -- condition from `hc` and reduces each `if` whatever its instance (as the shared library's
+  -- `Ir.Program.toWgsl_eval` and `Ir.Program.toRust_eval` do).
   by_cases hc : p.params.Nodup ∧ args.length = p.params.length
-  · simp only [ite_eq_left hc]
+  · simp only [hc, and_self, ↓reduceIte]
     exact stmtsToRust_eval_of p.body hb _ p.result hr
-  · simp only [ite_eq_right hc]
+  · simp only [hc, ↓reduceIte]
 
 /-- The corollary for programs legal for Rust (`Program.irValid ∧ Program.rustLegal`). -/
 theorem Program.toRust_eval_of_legal (name : String) (p : Ir.Program)

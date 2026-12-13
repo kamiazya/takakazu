@@ -165,6 +165,14 @@ theorem mul_exact {a b : BitVec 32} (ha : isFinite a = true) (hb : isFinite b = 
 
 /-! ## Veltkamp's splitting on the grid -/
 
+/-- `|4097 A| < 2^37 w` when `|A| ≤ (2^24 − 1) w` and `0 < w`. Stated apart from
+`veltkamp_nonneg`, where this step (`omega` in that proof's context, with its many `natAbs`
+terms) reached the maximum recursion depth under Lean v4.36, so that `omega` sees only these
+hypotheses. -/
+theorem natAbs_4097_lt {A : Int} {w : Nat} (hw : 0 < w) (h : A.natAbs ≤ (2 ^ 24 - 1) * w) :
+    (4097 * A).natAbs < w * 2 ^ 37 := by
+  omega
+
 /-- Veltkamp's split of a nonnegative grid value `A`: with `c = rn (4097 A)` and
 `d = rn (c − A)`, the high part `c − d` and the low part `A − (c − d)` are grid values, with
 the bounds that Dekker's product uses. -/
@@ -231,8 +239,7 @@ theorem veltkamp_nonneg {A : Int} (hA : RepI A) (h0 : 0 ≤ A) :
     rw [hw] at hAw
     have hEN : E (4097 * A) ≤ E A + 13 := ulpExp_le_of_lt (by
       rw [show E A + 13 + 24 = E A + 37 by omega, Nat.pow_add, hw]
-      have : (4097 * A).natAbs = 4097 * A.natAbs := by omega
-      omega)
+      exact natAbs_4097_lt a4 hAw)
     have hu13 : u ≤ 2 ^ 13 * w := by
       rw [← hu, ← hw, ← Nat.pow_add, Nat.add_comm 13]; exact Nat.pow_le_pow_right (by decide) hEN
     by_cases hlt : M.natAbs < 2 ^ (E A + 12 + 24)

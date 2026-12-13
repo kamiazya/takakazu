@@ -34,6 +34,15 @@ This file depends on mathlib; the shared library does not.
 
 set_option exponentiation.threshold 512
 
+-- `^` on `ℝ` is `npowRec` (the `npow` of `Real.commRing`), and Mathlib's `Real.lt` and
+-- `Real.mul` (Mathlib/Basic/Real/Basic.lean) are no longer irreducible: each is a `match` on its
+-- arguments. Putting a type such as `x < 2 ^ 149` in weak head normal form, which the
+-- elaborator does to the type of every term it elaborates (`fTypeIsForall` in
+-- Lean/Elab/App.lean) and the `constructorNameAsVariable` linter to the type of every named
+-- local, would unfold `2 ^ 149` one multiplication at a time, past the maximum recursion depth.
+-- No proof here unfolds `npowRec`.
+attribute [local irreducible] npowRec
+
 namespace Binary32Real
 
 open Evidentc Evidentc.Binary32
@@ -158,9 +167,9 @@ theorem range_nat (p q : ℕ) (hq : 0 < q) (h : InRange ((p : ℝ) / q / 2 ^ 149
     2 ^ 23 * q ≤ p ∧ p < 2 ^ 276 * q := by
   have hq' : (0 : ℝ) < q := by exact_mod_cast hq
   have hpos : 0 ≤ (p : ℝ) / q / 2 ^ 149 := by positivity
-  -- No local may have the type `|r| < 2 ^ 127` in `ℝ`: the `constructorNameAsVariable` linter
-  -- puts each local's type in weak head normal form, and `2 ^ 127` unfolds through `npowRec`
-  -- 127 times. So only the lower bound gets a name, and `h.2` is used in place.
+  -- Besides `npowRec` being irreducible here (see the top of the file), the proof elaborates no
+  -- term of type `|r| < 2 ^ 127` and names no local of that type: `h.1` (a `≤`, which unfolds to
+  -- an `Or`) is used, `h` is passed whole, and `key` states the bound with variable exponents.
   have h1 := h.1
   rw [abs_of_nonneg hpos] at h1
   constructor
@@ -171,11 +180,17 @@ theorem range_nat (p q : ℕ) (hq : 0 < q) (h : InRange ((p : ℝ) / q / 2 ^ 149
     exact_mod_cast this
   · -- `2 ^ 276` is above `exponentiation.threshold` (256), so no tactic may evaluate it:
     -- bound `p` by `2 ^ 127 * 2 ^ 149 * q` and fold the powers with `pow_add`.
-    have h3 : (p : ℝ) < ((2 ^ 127 * 2 ^ 149 * q : ℕ) : ℝ) := by
-      push_cast
-      linarith [(div_lt_iff₀ (by positivity : (0 : ℝ) < q * 2 ^ 149)).1
-        (by rw [← div_div, ← abs_of_nonneg hpos]; exact h.2 : (p : ℝ) / (q * 2 ^ 149) < 2 ^ 127)]
-    calc p < 2 ^ 127 * 2 ^ 149 * q := Nat.cast_lt.1 h3
+    have key : ∀ a b : ℕ,
+        (1 / 2 ^ 126 ≤ |(p : ℝ) / q / 2 ^ b| ∧ |(p : ℝ) / q / 2 ^ b| < 2 ^ a) →
+          p < 2 ^ a * 2 ^ b * q := by
+      intro a b hab
+      obtain ⟨-, hab⟩ := hab
+      have h0 : (0 : ℝ) ≤ (p : ℝ) / q / 2 ^ b := by positivity
+      rw [abs_of_nonneg h0, div_div, div_lt_iff₀ (mul_pos hq' (by positivity))] at hab
+      have e : ((2 ^ a * 2 ^ b * q : ℕ) : ℝ) = 2 ^ a * (q * 2 ^ b) := by push_cast; ring
+      exact Nat.cast_lt.1 (hab.trans_eq e.symm)
+    -- `h : InRange _` unfolds to the hypothesis of `key` at `a = 127`, `b = 149`, term for term.
+    calc p < 2 ^ 127 * 2 ^ 149 * q := key 127 149 h
       _ = 2 ^ 276 * q := by rw [← pow_add]
 
 /-- The sign `±1` of a bit. -/
