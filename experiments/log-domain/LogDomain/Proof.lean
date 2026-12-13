@@ -629,20 +629,17 @@ theorem nearestExp_real {p q : ℕ} {e : ℤ} (hp : 0 < p) (hq : 0 < q)
   have s128 : (step ^ e) ^ 128 = (2 : ℝ) ^ (2 * e) := by
     rw [← zpow_natCast (step ^ e) 128, ← zpow_mul, mul_comm, zpow_mul, zpow_natCast, h4,
       ← zpow_mul]
-  have hq128 : (0 : ℝ) < (q : ℝ) ^ 128 := by
-    generalize (128 : ℕ) = n
-    exact pow_pos hq' n
   have n1 : 0 ≤ halfStep⁻¹ * step ^ e :=
     (mul_pos (inv_pos.2 halfStep_pos) (zpow_pos step_pos e)).le
   have n2 : 0 ≤ halfStep * step ^ e := (mul_pos halfStep_pos (zpow_pos step_pos e)).le
   have n3 : 0 ≤ (p : ℝ) / q := (div_pos hp' hq').le
   have lo : (halfStep⁻¹ * step ^ e) ^ 128 ≤ ((p : ℝ) / q) ^ 128 := by
-    rw [mul_pow, inv_pow, h128, s128, div_pow, le_div_iff₀ hq128]
+    rw [mul_pow, inv_pow, h128, s128, div_pow, le_div_iff₀ (by positivity)]
     have : (2 : ℝ)⁻¹ * 2 ^ (2 * e) = 2 ^ (2 * e - 1) := by
       rw [zpow_sub₀ (by norm_num), zpow_one]; ring
     rw [this]; exact l
   have hi : ((p : ℝ) / q) ^ 128 ≤ (halfStep * step ^ e) ^ 128 := by
-    rw [mul_pow, h128, s128, div_pow, div_le_iff₀ hq128]
+    rw [mul_pow, h128, s128, div_pow, div_le_iff₀ (by positivity)]
     have : (2 : ℝ) * 2 ^ (2 * e) = 2 ^ (2 * e + 1) := by
       rw [zpow_add₀ (by norm_num), zpow_one]; ring
     rw [this]; exact u

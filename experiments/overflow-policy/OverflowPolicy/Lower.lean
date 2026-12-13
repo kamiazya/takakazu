@@ -226,12 +226,12 @@ theorem saturatingFull_eval :
     simp only [U32.saturatingAdd, U32.max, Nat.min_def]; split <;> omega
   rw [toNat_lit _ hs]
   by_cases h : a + b < a
-  · rw [if_pos (decide_eq_true h)]
+  · simp only [decide_eq_true h, ite_true]
     have := (add_lt_self_iff a b).1 h
     simp only [U32.saturatingAdd, U32.max, Nat.min_def]
     rw [if_neg (by omega)]
     rfl
-  · rw [if_neg (by simpa using h)]
+  · simp only [h, decide_false, Bool.false_eq_true, ite_false]
     have : a.toNat + b.toNat < 2 ^ 32 := by have := mt (add_lt_self_iff a b).2 h; omega
     simp only [U32.saturatingAdd, U32.max, Nat.min_def, BitVec.toNat_add]
     rw [if_pos (by omega)]
@@ -263,11 +263,11 @@ theorem wideningFull_eval : ∃ lo hi, (wideningFull x y).mapM (Expr.eval env) =
   rw [BitVec.toNat_add, U32.wideningAdd]
   by_cases h : a + b < a
   · have := (add_lt_self_iff a b).1 h
-    rw [if_pos (decide_eq_true h)]
+    simp only [decide_eq_true h, ite_true]
     show 1 % 2 ^ 32 * 2 ^ 32 + _ = _
     omega
   · have : a.toNat + b.toNat < 2 ^ 32 := by have := mt (add_lt_self_iff a b).2 h; omega
-    rw [if_neg (by simpa using h)]
+    simp only [h, decide_false, Bool.false_eq_true, ite_false]
     show 0 % 2 ^ 32 * 2 ^ 32 + _ = _
     omega
 

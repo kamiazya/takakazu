@@ -238,7 +238,7 @@ theorem wgslOfU32_spec (up : Nat → Nat → Nat → Bool) (n : BitVec 32) (hn :
   have hb31 : (n.toNat * 2 ^ 149).log2 - 23 = n.toNat.log2 + 126 := by
     rw [log2_mul_pow _ _ hn]; omega
   obtain ⟨hu, hsg⟩ := units_signed false (((n.toNat * 2 ^ 149).log2 - 23) * 2 ^ 23 + m)
-    (by unfold infMag at hlt'; omega)
+    (Nat.lt_of_lt_of_le hlt' (by unfold infMag; decide))
   rw [units_ofNat_mag _ m hm1 hm2 hs] at hu
   have hx : wgslOfU32 up n = signed false (((n.toNat * 2 ^ 149).log2 - 23) * 2 ^ 23 + m) := by
     rw [wgslOfU32, if_neg hn, hr]

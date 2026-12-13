@@ -167,7 +167,6 @@ theorem bitW_eq_zero (g : BitVec 32) (n : Nat) :
   have : (1 : BitVec 32).toNat = 1 := rfl
   rw [this, Nat.and_one_is_mod, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
   simp
-  omega
 
 /-- The same, as the comparison `== 0` that `select` makes. -/
 theorem bitW_beq (g : BitVec 32) (n : Nat) : ((g >>> n) &&& 1 == 0) = !g.toNat.testBit n := by

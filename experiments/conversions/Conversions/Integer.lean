@@ -69,7 +69,7 @@ theorem sNarrow_policies_32 (a b : Int) :
     sWrapping 32 (a + b) = I32.wrappingAdd a b ∧ sSaturating 32 (a + b) = I32.saturatingAdd a b ∧
       sChecked 32 (a + b) = I32.checkedAdd a b := by
   refine ⟨rfl, rfl, ?_⟩
-  simp only [sChecked, I32.checkedAdd, SInRange, I32.InRange, I32.min, I32.max]
+  simp only [sChecked, I32.checkedAdd, SInRange, I32.InRange, I32.min, I32.max, Nat.reduceSub]
 
 /-- Where the value is in the range, the unsigned policies all give it. -/
 theorem uNarrow_agree {k a : Nat} (h : a < 2 ^ k) :
@@ -182,9 +182,8 @@ theorem i32ToI16Wrapping_toInt (w : BitVec 32) :
 
 theorem i32ToI16Saturating_toInt (w : BitVec 32) :
     (i32ToI16Saturating w).toInt = sSaturating 16 w.toInt := by
-  rw [i32ToI16Saturating, BitVec.toInt_ofInt, Int.bmod_def]
-  simp only [sSaturating]
-  split <;> omega
+  rw [i32ToI16Saturating, BitVec.toInt_ofInt]
+  apply Int.bmod_eq_of_le <;> simp only [sSaturating] <;> omega
 
 /-- **Signed checked narrowing** is the checked form of `setWidth 16` on the `i32` values in the
 range of `i16`, and there `setWidth 16` keeps the value; it is `none` exactly outside that

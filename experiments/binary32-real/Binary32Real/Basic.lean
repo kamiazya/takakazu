@@ -166,11 +166,14 @@ theorem range_nat (p q : ℕ) (hq : 0 < q) (h : InRange ((p : ℝ) / q / 2 ^ 149
       have e : (1 : ℝ) / 2 ^ 126 * (q * 2 ^ 149) = 2 ^ 23 * q := by ring
       linarith
     exact_mod_cast this
-  · rw [div_div, div_lt_iff₀ (by positivity)] at h2
-    have h : ((p : ℕ) : ℝ) < ((2 ^ 127 * (q * 2 ^ 149) : ℕ) : ℝ) := by
-      rw [Nat.cast_mul, Nat.cast_mul, Nat.cast_pow, Nat.cast_pow, Nat.cast_two]; exact h2
-    calc p < 2 ^ 127 * (q * 2 ^ 149) := Nat.cast_lt.1 h
-      _ = 2 ^ 276 * q := by ring
+  · -- `2 ^ 276` is above `exponentiation.threshold` (256), so no tactic may evaluate it:
+    -- bound `p` by `2 ^ 127 * 2 ^ 149 * q` and fold the powers with `pow_add`.
+    rw [div_div, div_lt_iff₀ (by positivity)] at h2
+    have h3 : (p : ℝ) < ((2 ^ 127 * 2 ^ 149 * q : ℕ) : ℝ) := by
+      push_cast
+      linarith
+    calc p < 2 ^ 127 * 2 ^ 149 * q := Nat.cast_lt.1 h3
+      _ = 2 ^ 276 * q := by rw [← pow_add]
 
 /-- The sign `±1` of a bit. -/
 noncomputable def sgn (neg : Bool) : ℝ := if neg then -1 else 1

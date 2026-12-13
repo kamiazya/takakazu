@@ -179,8 +179,6 @@ theorem iter (E0 : Ir.Env) (k : Nat) (hk : k + 2 < P.n) (hn : P.n < 2 ^ 32) :
     show ("prev" = "i") = False by decide, show ("c" = "i") = False by decide,
     show ("r" = "i") = False by decide, if_false, l1, l2, hstep, hstore]
   simp [Ir.Stmt.exec, Ir.Env.lookup, Ir.Env.set, Ir.Expr.eval, dropScope]
-  rw [show E0.length + 3 - E0.length = 3 by omega]
-  rfl
 
 /-- `k` iterations replace the interior cells `1` to `k`. -/
 theorem loop_run (E0 : Ir.Env) (hn : P.n < 2 ^ 32) :

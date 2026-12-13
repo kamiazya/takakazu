@@ -38,7 +38,7 @@ theorem forRange_foldlM {α : Type} (step : Nat → α → Option α) :
   | 0, _ => rfl
   | n + 1, a => by
     rw [forRange_succ, forRange_foldlM step n a, List.range_succ, List.foldlM_append]
-    simp only [List.foldlM_cons, List.foldlM_nil, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+    simp only [List.foldlM_cons, List.foldlM_nil, Option.bind_eq_bind, Option.pure_def, Option.bind_fun_some]
 
 theorem foldlM_flatMap {α β γ : Type} (f : α → List β) (step : γ → β → Option γ) :
     ∀ (l : List α) (a : γ), (l.flatMap f).foldlM step a = l.foldlM (fun a x => (f x).foldlM step a) a
@@ -93,7 +93,7 @@ theorem execFIStmts_nestBody (inner : List Ir.FIStmt) :
       intro k B'
       rw [← execFIStmts_nestBody inner cs, Ir.fLoopIter, Option.map_map]
       rfl
-    simp only [nestBody, Ir.execFIStmts, Ir.FIStmt.exec_loop, Option.bind_eq_bind, Option.bind_some]
+    simp only [nestBody, Ir.execFIStmts, Ir.FIStmt.exec_loop, Option.bind_eq_bind, Option.bind_fun_some]
     rw [forRange_foldlM, foldlM_const env fenv _ _ hstep, Option.map_map]
     simp only [nestRun, lexIds, foldlM_flatMap, List.foldlM_map]
     show Option.map id _ = _
@@ -202,7 +202,7 @@ theorem toKernel_valid {p : Ir.F32IndexedProgram} {e₀ : Ir.Expr} (h : CheckFac
     cases this
   simp only [Kernel.valid, toKernel, Bool.and_eq_true, decide_eq_true_eq, Ir.fDeclNames_toWgsl,
     storedArrays_toWgsl]
-  refine ⟨⟨⟨⟨hpos, h.len1⟩, h.len3⟩, ?_⟩, h.writable⟩
+  refine ⟨⟨⟨⟨decide_eq_true hpos, h.len1⟩, h.len3⟩, ?_⟩, h.writable⟩
   have hl : p.arrays.map (·.1) ++ (PerCell.counters p).map (·.1) ++ Ir.fDeclNames (PerCell.inner p) ++ ["gid"] =
       p.names ++ ["gid"] := by
     rw [hnames]; simp only [List.append_assoc]
