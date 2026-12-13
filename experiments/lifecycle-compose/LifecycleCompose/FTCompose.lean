@@ -31,7 +31,7 @@ theorem re_dr_final_append (c : DerivedReuse.Comp) (a b : List DerivedReuse.Op) 
 theorem re_apply_error {cfg : Cfg} {c c' : Comp} {op : Op} {f : Failure}
     (h : apply cfg c op = (c', .error f)) : c' = c :=
   congrArg join (Lifecycle.apply_error (L := (layer cfg).toLifecycle) (s := parts c) (s' := parts c')
-    (by rw [apply_eq, h]))
+    (e := f) (by rw [apply_eq, h]))
 
 theorem re_apply_of_error {cfg : Cfg} {c : Comp} {op : Op} {f : Failure}
     (h : transition cfg c op = .error f) : apply cfg c op = (c, .error f) := by
@@ -271,7 +271,10 @@ operations. -/
 theorem re_results_getElem? (cfg : Cfg) (c : Comp) (ops : List Op) (k : Nat) :
     (results cfg c ops)[k]? = ops[k]?.map fun op => (apply cfg (final cfg c (ops.take k)) op).2 := by
   have := (layer cfg).toLifecycle.results_getElem? (parts c) ops k
-  rw [results_eq, final_eq] at this; simpa only [apply_eq] using this
+  rw [results_eq, final_eq] at this
+  -- `exact`, not `simpa`: the observation type is `(layer cfg).toLifecycle.Obs` in `this` and
+  -- `Obs` in the goal, equal by unfolding only.
+  simp only [apply_eq] at this; exact this
 
 /-- Every heat state observed in any sequence from the empty component answers a
 `queryState` of a live heat instance and is `HeatGrid.steps P v` of its initial cells

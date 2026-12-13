@@ -356,12 +356,15 @@ theorem lowerProgram_eval_of (name : String) (p : Ir.Program) (h : goReady p = t
     Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨hb, hr⟩, -⟩, -⟩, -⟩, -⟩, ⟨⟨⟨⟨gb, gr⟩, -⟩, -⟩, -⟩⟩ := h
   simp only [Go.FnDef.eval, Ir.Program.eval, lowerProgram]
-  split
-  · rw [lowerStmts_exec_of p.body hb gb]
+  -- `by_cases` and `if_pos`/`if_neg`, not `split`: under Lean v4.36.0 `split` splits one of the two
+  -- `if`s on the same condition and leaves the other.
+  by_cases hc : p.params.Nodup ∧ args.length = p.params.length
+  · simp only [if_pos hc]
+    rw [lowerStmts_exec_of p.body hb gb]
     cases Ir.execStmts (Ir.paramEnv p.params args) p.body with
     | none => rfl
     | some env => exact lowerExpr_eval_of env p.result hr gr
-  · rfl
+  · simp only [if_neg hc]
 
 /-- The corollary for programs legal for Go. -/
 theorem lowerProgram_eval_of_legal (name : String) (p : Ir.Program) (h : goLegal p = true)

@@ -165,8 +165,12 @@ step "generator negative control: a list of justified entries whose refined step
 # RefinementApi.mixed: the raw step of badOps next to the refined step of the model. Every entry
 # is justified (RefinementApi.mixed_justified), and the refined step would call the raw step by
 # name. The generator must print nothing and exit with code 1 and its message.
+# Lake writes its build log to stderr, and under Lean v4.36 it replays the saved warnings of
+# up-to-date modules on every `lake exe` (the `Replayed` lines in CI), so the build is quiet
+# below the error level here: on a successful build stderr then holds only what the generator
+# prints (a failed build still prints its errors, and the check below fails on them).
 set +e
-lake exe generate rust mixed > out/refinement_api_mixed.rs 2> out/mixed.log
+lake --log-level=error exe generate rust mixed > out/refinement_api_mixed.rs 2> out/mixed.log
 code=$?
 set -e
 cat out/mixed.log

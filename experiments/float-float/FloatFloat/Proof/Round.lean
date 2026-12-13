@@ -93,7 +93,7 @@ theorem roundedSum_of_rn {A B R : ℤ} (hA : TwoSum.RepI A) (hB : TwoSum.RepI B)
     have : |(R : ℝ) - (A + B)| ≤ |(A : ℝ) + B| / 2 ^ 24 := by
       rw [le_div_iff₀ (by positivity)]; linarith
     calc |(R : ℝ) - (A + B)| ≤ |(A : ℝ) + B| / 2 ^ 24 := this
-      _ = 1 / 2 ^ 24 * (|(A : ℝ) + B| / 2 ^ 149) * 2 ^ 149 := by field_simp; ring
+      _ = 1 / 2 ^ 24 * (|(A : ℝ) + B| / 2 ^ 149) * 2 ^ 149 := by field_simp
   · rcases rn_exact_or hA hB with h | h
     · left; rw [hR, h]; push_cast; ring
     · right
@@ -101,7 +101,7 @@ theorem roundedSum_of_rn {A B R : ℤ} (hA : TwoSum.RepI A) (hB : TwoSum.RepI B)
       push_cast at this
       rw [abs_div, abs_div, show (A : ℝ) / 2 ^ 149 + (B : ℝ) / 2 ^ 149 = ((A : ℝ) + B) / 2 ^ 149 by ring,
         abs_div, abs_of_pos hK]
-      rw [div_add_div_same, ← mul_div_assoc, div_lt_div_iff_of_pos_right hK]
+      rw [← add_div, ← mul_div_assoc, div_lt_div_iff_of_pos_right hK]
       exact this
   · intro h0
     have hA0 : A = 0 := by
@@ -161,7 +161,7 @@ theorem twoSum_round {a b : BitVec 32} (ha : isFinite a = true) (hb : isFinite b
   obtain ⟨he, hrel, -, -⟩ := TwoSum.twoSum_exact ha hb hs ha'
   have hsum : toReal (twoSum rne a b).1 + toReal (twoSum rne a b).2 = toReal a + toReal b := by
     show toReal (Binary32.add a b) + toReal (TwoSum.twoSumErr rne a b) = _
-    rw [toReal_def, toReal_def, toReal_def, toReal_def, div_add_div_same, div_add_div_same]
+    rw [toReal_def, toReal_def, toReal_def, toReal_def, ← add_div, ← add_div]
     congr 1
     exact_mod_cast hrel.symm
   refine ⟨hs, he, hsum, hR, ?_⟩

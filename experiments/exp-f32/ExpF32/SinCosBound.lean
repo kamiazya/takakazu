@@ -200,7 +200,7 @@ theorem add_rel (x y : BitVec 32) (hx : isFinite x = true) (hy : isFinite y = tr
   · rw [hz, h1 ht, add_zero, show (toReal x + toReal y) * (1 + δ) - (toReal x + toReal y) =
       (toReal x + toReal y) * δ by ring, abs_mul, mul_comm]
     exact mul_le_mul_of_nonneg_right hδ (abs_nonneg _)
-  · have hδ0 := h2 (lt_of_not_le ht)
+  · have hδ0 := h2 (lt_of_not_ge ht)
     simp only [hδ0, add_zero, mul_one] at hz
     -- `η` is a multiple of `2^-149` of magnitude at most `2^-150`, so zero.
     have hN : ((signedUnits (add x y) - (signedUnits x + signedUnits y) : ℤ) : ℝ) =
@@ -481,7 +481,7 @@ theorem reduce (x : BitVec 32) (hx : isFinite x = true) (hπ : |toReal x| ≤ Re
           (X * (10680707 / 2 ^ 24) - X * (2 / Real.pi))| := by ring_nf
       _ ≤ |T - (M + 9 / 2)| + |M - X * (10680707 / 2 ^ 24)| +
           |X * (10680707 / 2 ^ 24) - X * (2 / Real.pi)| :=
-        le_trans (abs_add_le _ _) (add_le_add_right (abs_add_le _ _) _)
+        le_trans (abs_add_le _ _) (add_le_add_left (abs_add_le _ _) _)
       _ ≤ 6 / 10 ^ 7 := by norm_num at *; linarith
   have hq : |X * (2 / Real.pi)| ≤ 2 := by
     rw [abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 2 / Real.pi)]
@@ -589,22 +589,22 @@ theorem far (n : ℤ) (k : ℝ) (hk : k = 1 ∨ k = 2 ∨ k = -1 ∨ k = -2) :
   have a := le_abs_self ((n : ℝ) / 2 ^ 23 - k * (Real.pi / 2))
   have b := neg_abs_le ((n : ℝ) / 2 ^ 23 - k * (Real.pi / 2))
   rcases hk with rfl | rfl | rfl | rfl
-  · rcases le_or_lt n 13176794 with h | h
+  · rcases le_or_gt n 13176794 with h | h
     · have : (n : ℝ) ≤ 13176794 := by exact_mod_cast h
       linarith
     · have : (13176795 : ℝ) ≤ n := by exact_mod_cast h
       linarith
-  · rcases le_or_lt n 26353589 with h | h
+  · rcases le_or_gt n 26353589 with h | h
     · have : (n : ℝ) ≤ 26353589 := by exact_mod_cast h
       linarith
     · have : (26353590 : ℝ) ≤ n := by exact_mod_cast h
       linarith
-  · rcases le_or_lt n (-13176795) with h | h
+  · rcases le_or_gt n (-13176795) with h | h
     · have : (n : ℝ) ≤ -13176795 := by exact_mod_cast h
       linarith
     · have : (-13176794 : ℝ) ≤ n := by exact_mod_cast h
       linarith
-  · rcases le_or_lt n (-26353590) with h | h
+  · rcases le_or_gt n (-26353590) with h | h
     · have : (n : ℝ) ≤ -26353590 := by exact_mod_cast h
       linarith
     · have : (-26353589 : ℝ) ≤ n := by exact_mod_cast h
@@ -1088,7 +1088,7 @@ theorem sinPoly (r : BitVec 32) (hr : isFinite r = true) (hR : |toReal r| ≤ 78
     calc |W - a ^ 2 * ps (a ^ 2)| = |(W - Yv * H) + Yv * (H - ps Yv) +
           (Yv * ps Yv - a ^ 2 * ps (a ^ 2))| := by ring_nf
       _ ≤ |W - Yv * H| + |Yv * (H - ps Yv)| + |Yv * ps Yv - a ^ 2 * ps (a ^ 2)| :=
-        le_trans (abs_add_le _ _) (add_le_add_right (abs_add_le _ _) _)
+        le_trans (abs_add_le _ _) (add_le_add_left (abs_add_le _ _) _)
       _ ≤ _ := by rw [hu] at h2 h3 h4 ew ⊢; ring_nf at h2 h3 h4 ew hlip ⊢; linarith [sq_nonneg a]
   have hz : |a ^ 2| ≤ 6172 / 10000 := by rw [abs_of_nonneg (sq_nonneg _)]; linarith
   have hG : |a ^ 2 * ps (a ^ 2)| ≤ a ^ 2 * (1718863 / 10000000) := by
@@ -1124,7 +1124,7 @@ theorem sinPoly (r : BitVec 32) (hr : isFinite r = true) (hR : |toReal r| ≤ 78
           have : 0 ≤ a ^ 3 := pow_nonneg ha 3
           linarith
     · -- `a < 2^-100`: `y`, `w` and `tt` are zero.
-      have hlt : a < 1 / 2 ^ 100 := lt_of_not_le hreg
+      have hlt : a < 1 / 2 ^ 100 := lt_of_not_ge hreg
       have ha2' : a ^ 2 ≤ 1 / 2 ^ 200 := by
         rw [sq]; have := mul_le_mul hlt.le hlt.le ha (by norm_num); norm_num at this ⊢; linarith
       have hy0 : Yv = 0 := gY (by rw [hu] at hYv; ring_nf at hYv ha2' ⊢; linarith [sq_nonneg a])
@@ -1175,7 +1175,7 @@ theorem sinPoly (r : BitVec 32) (hr : isFinite r = true) (hR : |toReal r| ≤ 78
           (R - R * (a ^ 2 * ps (a ^ 2)) - sinT R) - (Real.sin R - sinT R)| := by ring_nf
       _ ≤ |TT - R * (a ^ 2 * ps (a ^ 2))| + |R - R * (a ^ 2 * ps (a ^ 2)) - sinT R| +
           |Real.sin R - sinT R| := by
-        refine le_trans (abs_sub _ _) (add_le_add_right (le_trans (abs_add_le _ _) ?_) _)
+        refine le_trans (abs_sub _ _) (add_le_add_left (le_trans (abs_add_le _ _) ?_) _)
         rw [abs_neg]
       _ ≤ _ := add_le_add (add_le_add hD hT) hts
   have hsin := htb.1
@@ -1251,7 +1251,7 @@ theorem cosPoly (r : BitVec 32) (hr : isFinite r = true) (hR : |toReal r| ≤ 78
     calc |W - R ^ 2 * pc (R ^ 2)| = |(W - Yv * H) + Yv * (H - pc Yv) +
           (Yv * pc Yv - R ^ 2 * pc (R ^ 2))| := by ring_nf
       _ ≤ |W - Yv * H| + |Yv * (H - pc Yv)| + |Yv * pc Yv - R ^ 2 * pc (R ^ 2)| :=
-        le_trans (abs_add_le _ _) (add_le_add_right (abs_add_le _ _) _)
+        le_trans (abs_add_le _ _) (add_le_add_left (abs_add_le _ _) _)
       _ ≤ _ := by rw [hu] at h3 h4 h5 ew ⊢; linarith
   -- The coefficients: `|1 - H(r²) - cosT r| ≤ 1.3·10^-9`.
   have hz : |R ^ 2| ≤ 6172 / 10000 := by rw [abs_of_nonneg (sq_nonneg _)]; linarith
@@ -1280,7 +1280,7 @@ theorem cosPoly (r : BitVec 32) (hr : isFinite r = true) (hR : |toReal r| ≤ 78
     calc |1 - W - Real.cos R| = |-(W - R ^ 2 * pc (R ^ 2)) + (1 - R ^ 2 * pc (R ^ 2) - cosT R) -
           (Real.cos R - cosT R)| := by ring_nf
       _ ≤ |W - R ^ 2 * pc (R ^ 2)| + |1 - R ^ 2 * pc (R ^ 2) - cosT R| + |Real.cos R - cosT R| := by
-        refine le_trans (abs_sub _ _) (add_le_add_right (le_trans (abs_add_le _ _) ?_) _)
+        refine le_trans (abs_sub _ _) (add_le_add_left (le_trans (abs_add_le _ _) ?_) _)
         rw [abs_neg]
       _ ≤ _ := by linarith
   have hc := htb.2.1

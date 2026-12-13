@@ -33,6 +33,76 @@ theorem unexposed_of_nil {n : String} {p : F32Program} (ho : fnExposed (p.toWgsl
     (hb : p.letSplitCore.2 = []) : Unexposed n p false :=
   ⟨ho, by rw [letSplit_eq_self p hb]; exact ho⟩
 
+-- Each kernel decision of `unexposed_exposed` is its own declaration: under Lean v4.36.0 the
+-- twenty-seven decisions together exceed the heartbeat limit of one declaration (200000).
+section ExposedParts
+open TwoSum PosterizeF32 F32Transcendentals
+
+private theorem ux_f1_orig : fnExposed (f1.toWgsl "cube_lit_diff") = true := by
+  decide +kernel
+private theorem ux_f1_core : fnExposed (f1.letSplitCore.1.toWgsl "cube_lit_diff") = false := by
+  decide +kernel
+private theorem ux_f1_guard : (!f1.letSplitCore.2.isEmpty && f1.letSplitOk) = true := by
+  decide +kernel
+
+private theorem ux_f2_orig : fnExposed (f2.toWgsl "cube") = true := by
+  decide +kernel
+private theorem ux_f2_core : fnExposed (f2.letSplitCore.1.toWgsl "cube") = false := by
+  decide +kernel
+private theorem ux_f2_guard : (!f2.letSplitCore.2.isEmpty && f2.letSplitOk) = true := by
+  decide +kernel
+
+private theorem ux_f3_orig : fnExposed (f3.toWgsl "cube_tenth") = true := by
+  decide +kernel
+private theorem ux_f3_core : fnExposed (f3.letSplitCore.1.toWgsl "cube_tenth") = false := by
+  decide +kernel
+private theorem ux_f3_guard : (!f3.letSplitCore.2.isEmpty && f3.letSplitOk) = true := by
+  decide +kernel
+
+private theorem ux_f4_orig : fnExposed (f4.toWgsl "sum_lit") = true := by
+  decide +kernel
+private theorem ux_f4_core : fnExposed (f4.letSplitCore.1.toWgsl "sum_lit") = false := by
+  decide +kernel
+private theorem ux_f4_guard : (!f4.letSplitCore.2.isEmpty && f4.letSplitOk) = true := by
+  decide +kernel
+
+private theorem ux_dekker_orig : fnExposed (dekkerProgram.toWgsl dekkerName) = true := by
+  decide +kernel
+private theorem ux_dekker_core : fnExposed (dekkerProgram.letSplitCore.1.toWgsl dekkerName) = false := by
+  decide +kernel
+private theorem ux_dekker_guard : (!dekkerProgram.letSplitCore.2.isEmpty && dekkerProgram.letSplitOk) = true := by
+  decide +kernel
+
+private theorem ux_log_orig : fnExposed (Log.program.toWgsl logFnName) = true := by
+  decide +kernel
+private theorem ux_log_core : fnExposed (Log.program.letSplitCore.1.toWgsl logFnName) = false := by
+  decide +kernel
+private theorem ux_log_guard : (!Log.program.letSplitCore.2.isEmpty && Log.program.letSplitOk) = true := by
+  decide +kernel
+
+private theorem ux_sin_orig : fnExposed (SinCos.sinProgram.toWgsl SinCos.sinName) = true := by
+  decide +kernel
+private theorem ux_sin_core : fnExposed (SinCos.sinProgram.letSplitCore.1.toWgsl SinCos.sinName) = false := by
+  decide +kernel
+private theorem ux_sin_guard : (!SinCos.sinProgram.letSplitCore.2.isEmpty && SinCos.sinProgram.letSplitOk) = true := by
+  decide +kernel
+
+private theorem ux_cos_orig : fnExposed (SinCos.cosProgram.toWgsl SinCos.cosName) = true := by
+  decide +kernel
+private theorem ux_cos_core : fnExposed (SinCos.cosProgram.letSplitCore.1.toWgsl SinCos.cosName) = false := by
+  decide +kernel
+private theorem ux_cos_guard : (!SinCos.cosProgram.letSplitCore.2.isEmpty && SinCos.cosProgram.letSplitOk) = true := by
+  decide +kernel
+
+private theorem ux_rings_orig : fnExposed (Rings.program.toWgsl Rings.name) = true := by
+  decide +kernel
+private theorem ux_rings_core : fnExposed (Rings.program.letSplitCore.1.toWgsl Rings.name) = false := by
+  decide +kernel
+private theorem ux_rings_guard : (!Rings.program.letSplitCore.2.isEmpty && Rings.program.letSplitOk) = true := by
+  decide +kernel
+
+end ExposedParts
+
 open TwoSum PosterizeF32 F32Transcendentals in
 /-- The four decision functions and the five exposed functions of `examined`: exposed before,
 not after; (a) and (b) decided separately. -/
@@ -43,15 +113,15 @@ theorem unexposed_exposed :
     Unexposed SinCos.sinName SinCos.sinProgram true ∧
     Unexposed SinCos.cosName SinCos.cosProgram true ∧
     Unexposed Rings.name Rings.program true :=
-  ⟨unexposed_of_guard (by decide +kernel) (by decide +kernel) (by decide +kernel),
-    unexposed_of_guard (by decide +kernel) (by decide +kernel) (by decide +kernel),
-    unexposed_of_guard (by decide +kernel) (by decide +kernel) (by decide +kernel),
-    unexposed_of_guard (by decide +kernel) (by decide +kernel) (by decide +kernel),
-    unexposed_of_guard (by decide +kernel) (by decide +kernel) (by decide +kernel),
-    unexposed_of_guard (by decide +kernel) (by decide +kernel) (by decide +kernel),
-    unexposed_of_guard (by decide +kernel) (by decide +kernel) (by decide +kernel),
-    unexposed_of_guard (by decide +kernel) (by decide +kernel) (by decide +kernel),
-    unexposed_of_guard (by decide +kernel) (by decide +kernel) (by decide +kernel)⟩
+  ⟨unexposed_of_guard ux_f1_orig ux_f1_core ux_f1_guard,
+    unexposed_of_guard ux_f2_orig ux_f2_core ux_f2_guard,
+    unexposed_of_guard ux_f3_orig ux_f3_core ux_f3_guard,
+    unexposed_of_guard ux_f4_orig ux_f4_core ux_f4_guard,
+    unexposed_of_guard ux_dekker_orig ux_dekker_core ux_dekker_guard,
+    unexposed_of_guard ux_log_orig ux_log_core ux_log_guard,
+    unexposed_of_guard ux_sin_orig ux_sin_core ux_sin_guard,
+    unexposed_of_guard ux_cos_orig ux_cos_core ux_cos_guard,
+    unexposed_of_guard ux_rings_orig ux_rings_core ux_rings_guard⟩
 
 open TwoSum PosterizeF32 in
 /-- The seven unexposed functions of `examined`: the core binds nothing, so the split returns

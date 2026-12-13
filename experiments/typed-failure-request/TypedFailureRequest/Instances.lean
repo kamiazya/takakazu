@@ -89,8 +89,12 @@ theorem div_certified {t : Target} {art : Artifact t} (h : compile (divRequest t
   have : divImplOf art = FailureOutcomes.Examples.divImpl := by
     funext x
     obtain ⟨a, b⟩ := x
-    simp only [divImplOf, outcome_eq h [a, b] rfl, Option.getD_some,
-      show (divRequest t).model = divModel from rfl, divModel_run]
+    -- Stated over `t` and `divModel`: `simp` does not match the artifact's target
+    -- `(divRequest t).target` against `t` (Lean v4.36.0).
+    have ho : art.outcome [a, b] =
+        some (readback (divModel.run [a, b]).status (divModel.run [a, b]).word) :=
+      outcome_eq h [a, b] rfl
+    simp only [divImplOf, ho, Option.getD_some, divModel_run]
     by_cases hb : b = 0#32
     · simp [hb, readback, Res.status, Res.word, FailureOutcomes.Examples.divImpl, zeroDivisor]
     · have hb' : ¬ (b == 0) = true := by simpa using hb

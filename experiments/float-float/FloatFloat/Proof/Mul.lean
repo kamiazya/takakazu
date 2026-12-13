@@ -208,7 +208,7 @@ theorem mulFma_error {xh xl yh yl : BitVec 32}
   have fp := (mul_err xh yh fxh fyh (by linarith)).1
   obtain ⟨fe, hrel⟩ := TwoSum.twoProd_exact fxh fyh (exponent_condition hlo) fp
   refine mulWith_error TwoSum.twoProdErr hx hy hlo hhi ⟨fe, ?_⟩
-  rw [toReal_def, toReal_def, toReal_def, toReal_def, div_add_div_same,
+  rw [toReal_def, toReal_def, toReal_def, toReal_def, ← add_div,
     div_mul_div_comm, show ((2 : ℝ) ^ 149 * 2 ^ 149) = 2 ^ 149 * 2 ^ 149 from rfl]
   have : ((signedUnits xh : ℝ) * signedUnits yh) =
       ((signedUnits (Binary32.mul xh yh) : ℝ) + signedUnits (TwoSum.twoProdErr xh yh)) * 2 ^ 149 := by
@@ -267,7 +267,7 @@ theorem mulDekker_error {xh xl yh yl : BitVec 32}
     exact Nat.le_trans this (by norm_num)
   obtain ⟨-, fe, hrel⟩ := TwoSum.dekker_exact fxh fyh (split hxh) (split hyh) (exponent_condition hlo) hp
   refine mulDekker_error_of_exact hx hy hlo hhi ⟨fe, ?_⟩
-  rw [toReal_def, toReal_def, toReal_def, toReal_def, div_add_div_same,
+  rw [toReal_def, toReal_def, toReal_def, toReal_def, ← add_div,
     div_mul_div_comm, show ((2 : ℝ) ^ 149 * 2 ^ 149) = 2 ^ 149 * 2 ^ 149 from rfl]
   have : ((signedUnits xh : ℝ) * signedUnits yh) =
       ((signedUnits (Binary32.mul xh yh) : ℝ) + signedUnits (TwoSum.dekkerErr rne xh yh)) * 2 ^ 149 := by

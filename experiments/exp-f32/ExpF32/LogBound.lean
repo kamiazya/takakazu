@@ -117,7 +117,7 @@ theorem eq_nb (x : BitVec 32) (hx : isFinite x = true) (hpos : 1 / 2 ^ 126 ≤ t
 magnitude bits `s·2^23 + m = S·2^23 + N` (with `m = 2^24`, `s = S - 1` and `N = 2^23`). -/
 theorem grid_unique (s m S N : ℕ) (hm1 : 2 ^ 23 ≤ m) (hm2 : m ≤ 2 ^ 24) (hN1 : 2 ^ 23 ≤ N)
     (hN2 : N < 2 ^ 24) (h : m * 2 ^ s = N * 2 ^ S) : s * 2 ^ 23 + m = S * 2 ^ 23 + N := by
-  rcases le_or_lt s S with hle | hlt
+  rcases le_or_gt s S with hle | hlt
   · obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hle
     have h2 : m * 2 ^ s = N * 2 ^ d * 2 ^ s := by rw [h, pow_add]; ring
     have h' : m = N * 2 ^ d := Nat.eq_of_mul_eq_mul_right (by positivity) h2
@@ -1112,7 +1112,7 @@ theorem logM_bounds (M : ℝ) (hA : 11863283 / 2 ^ 24 ≤ M) (hB : M < 11863283 
     linarith
   refine ⟨?_, fun hF => ?_⟩
   · rw [abs_le]; constructor <;> nlinarith
-  · rcases le_or_lt M 1 with h | h
+  · rcases le_or_gt M 1 with h | h
     · have := Real.log_le_sub_one_of_pos hM
       rw [abs_of_nonpos (by linarith)] at hF
       rw [abs_of_nonpos (by linarith)]

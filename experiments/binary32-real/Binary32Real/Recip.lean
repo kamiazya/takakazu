@@ -151,7 +151,7 @@ theorem mul_recip_rel (x c : BitVec 32) (hx : isFinite x = true) (hc : isFinite 
   · rw [hz, h1 hn, ht, add_zero,
       show q * (1 + δ₁) * (1 + δ₂) - q = q * (δ₁ + δ₂ + δ₁ * δ₂) by ring, abs_mul, mul_comm]
     exact mul_le_mul_of_nonneg_right hs (abs_nonneg q)
-  · rw [hz, h2 (lt_of_not_le hn), ht, show q * (1 + δ₁) * (1 + 0) + η - q = q * δ₁ + η by ring]
+  · rw [hz, h2 (lt_of_not_ge hn), ht, show q * (1 + δ₁) * (1 + 0) + η - q = q * δ₁ + η by ring]
     have hηq : |η| ≤ u * |q| := by
       calc |η| ≤ 1 / 2 ^ 150 := hη
         _ = u * (1 / 2 ^ 126) := by unfold u; norm_num

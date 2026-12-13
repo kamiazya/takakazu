@@ -99,6 +99,12 @@ theorem exec_product (e0 : Env) (a_hi b_hi x0 x1 y0 y1 : BitVec 32)
       rest.lookup "a_hi" = some (false, a_hi) ∧ rest.lookup "b_hi" = some (false, b_hi) := by
   simp [wordDecls, mul2Decls, execStmts, Stmt.exec, Expr.eval,
     Env.lookup, carryExpr, CmpOp.apply, eval_mulHiExpr, mul2Words, carry, ha, hb]
+  -- Under Lean v4.36.0 `simp` stops at the existential, with words that it does not close as
+  -- equal to themselves; they are closed by `rfl` (or `congr`), the environment is the witness
+  -- and its lookups are closed by `simp`.
+  apply Exists.intro
+  and_intros
+  all_goals first | (simp [Env.lookup, ha, hb]; done) | rfl | congr
 
 /-- From an environment where `w0` to `w3` hold four words and `a_hi` and `b_hi` the upper
 words of the operands, the other declarations and the results give the two words that
@@ -113,6 +119,8 @@ theorem exec_roundDecls (rest : Env) (a_hi b_hi p0 p1 p2 p3 : BitVec 32)
         (roundWords p3 p2 p1 p0).2.1] := by
   simp [roundDecls, mulResults, isZeroExpr, execStmts, Stmt.exec, Expr.eval, Env.lookup, ha, hb,
     CmpOp.apply, roundWords, roundNorm, eqSel, ltSel]
+  -- Under Lean v4.36.0 `simp` leaves a word that it does not close as equal to itself.
+  first | rfl | congr
 
 /-- `mulProg` returns the two words of `mulWords`, on every list of 4 arguments. -/
 theorem mulProg_eval (a_hi a_lo b_hi b_lo : BitVec 32) :

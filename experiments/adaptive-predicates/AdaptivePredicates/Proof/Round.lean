@@ -28,6 +28,9 @@ floating point grid (`Mathlib/Data/FP/Basic.lean` has unsafe operations only).
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace AdaptivePredicates
 
 open Evidentc Evidentc.Binary32 Binary32Real

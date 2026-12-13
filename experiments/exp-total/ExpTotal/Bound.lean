@@ -542,7 +542,7 @@ theorem overflow_boundary (x : BitVec 32) (hx : isFinite x = true) :
   have hn := not_isNaN_of_isFinite hx
   constructor
   · intro hH
-    rcases le_or_lt (toReal x) 0 with h0 | hpos
+    rcases le_or_gt (toReal x) 0 with h0 | hpos
     · have : Real.exp (toReal x) ≤ 1 := Real.exp_le_one_iff.2 h0
       unfold overflowThreshold; linarith
     have hs : signBit x = false := Binary32Real.signBit_of_pos x hpos
@@ -582,7 +582,7 @@ theorem error_lower (x : BitVec 32) (hx : isFinite x = true) (hL : lt x 0xC2CFF1
   have hnn := not_isNaN_of_isFinite hnf
   have hge : toReal 0xC2CFF1B4 ≤ toReal x := by
     by_contra hc
-    rw [(lt_iff hn (by decide)).2 (lt_of_not_le hc)] at hL; exact Bool.noConfusion hL
+    rw [(lt_iff hn (by decide)).2 (lt_of_not_ge hc)] at hL; exact Bool.noConfusion hL
   rw [vL] at hge
   have hnpos : 0 < toReal (nxVal rne x) := by rw [hnv]; linarith
   have hns : signBit (nxVal rne x) = false := Binary32Real.signBit_of_pos _ hnpos

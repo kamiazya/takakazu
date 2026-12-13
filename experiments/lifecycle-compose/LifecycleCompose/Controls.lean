@@ -326,7 +326,9 @@ theorem ftInv_final (cfg : Cfg) : ∀ (ops : List Op) (xs : (FT.layer cfg).toLif
       (ps ++ phasesWith (FT.layer cfg).toLifecycle ftPhase xs ops)
   | [], _, _, _, hI => by simpa [Lifecycle.final, phasesWith] using hI
   | op :: ops, xs, ps, hn, hI => by
-    rw [Lifecycle.final_cons, phasesWith, show ∀ (p : Option (LifecycleCompose.Phase (Nat × Nat) Nat)) r,
+    -- The cons equation with its arguments given: under Lean v4.36.0, `rw [phasesWith]` finds no
+    -- equation that rewrites here (`ftPhase` is typed over `Obs`, not over the layer's `Obs`).
+    rw [Lifecycle.final_cons, phasesWith.eq_2 (FT.layer cfg).toLifecycle ftPhase, show ∀ (p : Option (LifecycleCompose.Phase (Nat × Nat) Nat)) r,
       ps ++ p :: r = (ps ++ [p]) ++ r by simp]
     refine ftInv_final cfg ops _ _ (fun id k a h => hn id k a (List.mem_cons_of_mem _ h)) ?_
     have hop : ∀ id k a, op ≠ .submitStep id k .pfx a := fun id k a h => hn id k a (h ▸ List.mem_cons_self ..)

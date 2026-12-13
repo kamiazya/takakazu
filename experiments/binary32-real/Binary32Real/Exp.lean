@@ -353,8 +353,8 @@ theorem reduced (x : BitVec 32) (hx : isFinite x = true) (ki : ℕ) (h1 : 1 ≤ 
     _ ≤ |ρ - (R1 - M2)| + |R1 - (toReal x - M1)| + |M2 - KC| +
           |((ki : ℝ) - 127) * (Real.log 2 - 11629056 / 2 ^ 24 - 12566158 / 2 ^ 43)| := by
       refine le_trans (abs_add_le _ _) ?_
-      refine add_le_add_right (le_trans (abs_sub _ _) ?_) _
-      exact add_le_add_right (abs_add_le _ _) _
+      refine add_le_add_left (le_trans (abs_sub _ _) ?_) _
+      exact add_le_add_left (abs_add_le _ _) _
     _ ≤ 55 / 10 ^ 9 := by linarith
 
 /-! ## The polynomial -/
@@ -650,7 +650,7 @@ theorem exp_f32_error (x : BitVec 32) (hx : isFinite x = true) (h87 : |toReal x|
           Real.exp (toReal r)) + (Real.exp (toReal r) - Real.exp ρt)| := by ring_nf
       _ ≤ |P - polyReal (toReal r)| + |polyReal (toReal r) - Real.exp (toReal r)| +
           |Real.exp (toReal r) - Real.exp ρt| :=
-        le_trans (abs_add_le _ _) (add_le_add_right (abs_add_le _ _) _)
+        le_trans (abs_add_le _ _) (add_le_add_left (abs_add_le _ _) _)
       _ ≤ _ := by linarith
   have hc : (71367 / 500000000000 + 61 / 10 ^ 10 : ℝ) ≤
       (71367 / 500000000000 + 61 / 10 ^ 10) / (6534 / 10000) * Real.exp ρt := by
