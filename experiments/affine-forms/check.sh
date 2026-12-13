@@ -39,6 +39,9 @@ fi
 # reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
 # the reservation within the bound without limiting the threads.
 export MALLOC_ARENA_MAX=2
+# Lean 4.36 aborts with "failed to create thread" under the bound below. Probe for the
+# v4.36 move: does capping Lean at 1 worker thread(s) keep it within the bound?
+export LEAN_NUM_THREADS=1
 
 current=""
 on_exit() {
