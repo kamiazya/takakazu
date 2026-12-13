@@ -173,7 +173,7 @@ theorem absSel_units (x : BitVec 32) (hx : isNaN x = false) :
       simp only [addWith, hzn, hnn, hzi, hni, Bool.or_false, Bool.false_eq_true, if_false,
         roundSum, hsum]
       rw [if_neg (by omega), ofRat, show decide ((units x : Int) < 0) = false by simp,
-        Int.natAbs_ofNat, roundMag_units x hf]
+        Int.natAbs_natCast, roundMag_units x hf]
       have hb : x.toNat % 2 ^ 31 < 2 ^ 31 := Nat.mod_lt _ (by norm_num)
       obtain ⟨hu, hs, hE⟩ := signed_units false (x.toNat % 2 ^ 31) hb
       have hux : units (BitVec.ofNat 32 (x.toNat % 2 ^ 31)) = units x := by

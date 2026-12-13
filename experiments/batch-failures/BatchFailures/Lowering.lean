@@ -114,6 +114,7 @@ theorem statusExpr_eval (env : Ir.Env) (a b : BitVec 32) (mu : Bool)
   rw [statusOf_elem]
   simp only [statusExpr, Ir.Expr.eval, hs, ha, lit, Ir.CmpOp.apply, Option.map_some,
     Option.bind_eq_bind, Option.bind_some, Option.pure_def]
+  rfl
 
 theorem valueExpr_eval (env : Ir.Env) (a b : BitVec 32) (mu : Bool)
     (hs : env.lookup "s" = some (mu, a + b)) (ha : env.lookup "a" = some (false, a)) :
@@ -121,6 +122,7 @@ theorem valueExpr_eval (env : Ir.Env) (a b : BitVec 32) (mu : Bool)
   rw [valueOf_elem]
   simp only [valueExpr, Ir.Expr.eval, hs, ha, Option.map_some,
     Option.bind_eq_bind, Option.bind_some, Option.pure_def, Ir.CmpOp.apply]
+  rfl
 
 /-- One iteration of the first loop writes the status and value words of element `k`. -/
 theorem iter1 (k : Nat) (hk : k < N) (hn : 4 * N + 2 < 2 ^ 32) :
@@ -257,6 +259,7 @@ theorem bitExpr_eval (env : Ir.Env) (st : BitVec 32) (h : env.lookup "st" = some
     bitExpr.eval env = some (bitOf st) := by
   simp only [bitExpr, Ir.Expr.eval, h, lit, Option.map_some, Option.bind_eq_bind,
     Option.bind_some, Option.pure_def, Ir.CmpOp.apply, bitOf]
+  rfl
 
 theorem unionExpr_eval : UpdEval unionExpr unionStep := by
   intro env acc st mu hm h
@@ -309,6 +312,7 @@ theorem iter2 (o : Order) (upd : Ir.Expr) (step : BitVec 32 → BitVec 32 → Bi
     Option.map_some]
   simp only [dropScope, List.length_cons, List.length_nil, List.drop_succ_cons, List.drop_zero,
     hagg, hmin, minStep]
+  rfl
 
 /-- The aggregation loop folds the status of every element it visits. -/
 theorem loop2 (o : Order) (upd : Ir.Expr) (step : BitVec 32 → BitVec 32 → BitVec 32)
@@ -485,8 +489,8 @@ theorem minFold_eq_minSentinel (o : Order) (hn : N < 2 ^ 32) :
   | forward => rfl
   | reverse =>
     simp only [visit, Function.comp_def]
-    rw [map_range_reverse N (fun j =>
-      if isErr (elem lim (cell s j, cell s (N + j))) then j else N)]
+    refine Eq.trans (congrArg (List.foldl Nat.min N) (map_range_reverse N (fun j =>
+      if isErr (elem lim (cell s j, cell s (N + j))) then j else N))) ?_
     exact foldl_perm Nat.min (List.reverse_perm _) _
 
 /-- The words of the program, in either order, are `expected`. -/

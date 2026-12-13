@@ -88,7 +88,7 @@ def patRefines : Refinement pattern patRef where
     subst hr
     show RelRes _ (transition c op) (projR (transition c.dropCache op))
     rw [← transition_dropCache hc]
-    rcases transition c op with e | ⟨c', o⟩ <;> simp [RelRes, projR]
+    rcases transition c op with e | ⟨c', o⟩ <;> simp [RelRes, projR] <;> rfl
 
 /-! ## The points facet -/
 
@@ -245,7 +245,9 @@ def patPoints : Points pattern Nat where
   commit_can := by
     intro c c' op o k hc h hp _
     cases op <;> simp only [patPhase] at hp <;> (try split at hp) <;> (try split at hp) <;>
-      simp only [Option.some.injEq, reduceCtorEq] at hp
+      first
+        | (cases o <;> cases hp); done
+        | simp only [Option.some.injEq, reduceCtorEq] at hp
     cases hp
     obtain ⟨i, hs, h⟩ := withLive_ok h
     obtain ⟨j, hj, hjt, h⟩ := withJob_ok h
@@ -262,7 +264,9 @@ def patPoints : Points pattern Nat where
   fault_dead := by
     intro c c' op o k hc h hp
     cases op <;> simp only [patPhase] at hp <;> (try split at hp) <;> (try split at hp) <;>
-      simp only [Option.some.injEq, reduceCtorEq, Phase.faulted.injEq] at hp
+      first
+        | (cases o <;> cases hp); done
+        | simp only [Option.some.injEq, reduceCtorEq, Phase.faulted.injEq] at hp
     rename_i id t ok hok
     simp only [Bool.not_eq_true] at hok; subst hok; subst hp
     obtain ⟨i, hs, h'⟩ := withLive_ok h

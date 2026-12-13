@@ -70,6 +70,8 @@ theorem sNarrow_policies_32 (a b : Int) :
       sChecked 32 (a + b) = I32.checkedAdd a b := by
   refine ⟨rfl, rfl, ?_⟩
   simp only [sChecked, I32.checkedAdd, SInRange, I32.InRange, I32.min, I32.max, Nat.reduceSub]
+  -- The two `if`s test the same condition under different `Decidable` instances.
+  split <;> split <;> first | rfl | contradiction
 
 /-- Where the value is in the range, the unsigned policies all give it. -/
 theorem uNarrow_agree {k a : Nat} (h : a < 2 ^ k) :

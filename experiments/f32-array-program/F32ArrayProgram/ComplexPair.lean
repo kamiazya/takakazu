@@ -57,7 +57,7 @@ theorem divNaive_values {F : Type} (ops : Binary32Ops F) (args : List (BitVec 32
     divNaiveArray.evalWith ops args =
       (do pure [← divNaiveRe.evalWith ops args, ← divNaiveIm.evalWith ops args]) := by
   simp only [F32ArrayProgram.evalWith, F32Program.evalWith, divNaiveArray, divNaiveRe, divNaiveIm,
-    if_pos (show (abcd.map (·.1)).Nodup by decide)]
+    eq_true (show (abcd.map (·.1)).Nodup by decide), ite_true]
   cases bindParams abcd args with
   | none => simp
   | some ef =>

@@ -146,10 +146,18 @@ def ranges(lines, decls):
         starts = [i for i, line in enumerate(lines) if line.startswith(decl)]
         if len(starts) != 1:
             sys.exit(f"declaration not found once: {decl!r}")
+        start = starts[0]
+        # Lean reports some errors at the declaration's doc comment, so the range starts there.
+        if start > 0 and lines[start - 1].rstrip().endswith("-/"):
+            doc = start - 1
+            while doc > 0 and not lines[doc].startswith("/--"):
+                doc -= 1
+            if lines[doc].startswith("/--"):
+                start = doc
         end = starts[0] + 1
         while end < len(lines) and not DECL.match(lines[end]):
             end += 1
-        found[decl.split()[1]] = (starts[0] + 1, end + 1)
+        found[decl.split()[1]] = (start + 1, end + 1)
     return found
 
 

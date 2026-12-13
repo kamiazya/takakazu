@@ -112,13 +112,13 @@ theorem hasDerivAt_eval :
   | .const n, x, _ => by
     simpa [Expr.D] using hasDerivAt_const x (n : ℝ)
   | .var, x, _ => by
-    simpa [Expr.D] using hasDerivAt_id x
+    simpa [Expr.D] using! hasDerivAt_id x
   | .add a b, x, h => (hasDerivAt_eval a x h.1).add (hasDerivAt_eval b x h.2)
   | .sub a b, x, h => (hasDerivAt_eval a x h.1).sub (hasDerivAt_eval b x h.2)
   | .mul a b, x, h => (hasDerivAt_eval a x h.1).mul (hasDerivAt_eval b x h.2)
   | .div a b, x, h => by
     have hd := (hasDerivAt_eval a x h.1).div (hasDerivAt_eval b x h.2.1) h.2.2
-    simpa [Expr.D, pow_two] using hd
+    simpa [Expr.D, pow_two] using! hd
 
 /-- The value component of the dual evaluation over `ℝ` is the value of the expression. -/
 theorem dual_val_eq (e : Expr) (x dx : ℝ) :

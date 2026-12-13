@@ -160,7 +160,6 @@ theorem denseToCsrCost_eq (d : Dense) : denseToCsrCost d = d.n * d.n + 2 * d.kSo
   simp only [denseToCsrCost, sum_ite, List.length_range, Dense.kSome]
   rw [sum_add, sum_const, sum_add, sum_const, sum_mul, List.length_range]
   rw [Nat.mul_comm 1, Nat.mul_one]
-  simp only [List.length_range, Nat.one_mul]
   omega
 
 /-- The CSR validator (`csr_valid`): the first and last offsets, two offsets per row, one read

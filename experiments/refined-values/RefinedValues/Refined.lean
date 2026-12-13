@@ -70,7 +70,7 @@ theorem check_complete [DecidablePred P] {x : α} (h : P x) : check P x = some �
 theorem check_eq_none_iff [DecidablePred P] (x : α) : check P x = none ↔ ¬ P x := by
   unfold check
   split
-  · next h => exact ⟨fun hn => Option.noConfusion hn, fun hn => absurd h hn⟩
+  · next h => exact ⟨fun hn => by cases hn, fun hn => absurd h hn⟩
   · next h => exact ⟨fun _ => h, fun _ => rfl⟩
 
 /-- On the representation, the check is the checked form of the identity on `P`. -/

@@ -1,6 +1,6 @@
 import ComplexPairs.Proof.Algebra
 import Binary32Real.Full
-import Mathlib.Data.Complex.Norm
+import Mathlib.Analysis.Complex.Norm
 
 /-!
 # Error propagation of `+` and `·` on binary32 pairs

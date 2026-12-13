@@ -53,18 +53,19 @@ open Evidentc Evidentc.Ir Evidentc.Ir.U64
 
 /-! ## Names of halves -/
 
-theorem append_data (a b : String) : (a ++ b).data = a.data ++ b.data := rfl
+theorem append_data (a b : String) : (a ++ b).toList = a.toList ++ b.toList :=
+  String.toList_append
 
 /-- `n_hi` names the upper half of `n` only: the names of halves determine `n`. -/
 theorem append_suffix_inj {n m s : String} (h : n ++ s = m ++ s) : n = m := by
-  have := congrArg String.data h
+  have := congrArg String.toList h
   simp only [append_data] at this
   exact String.ext (List.append_cancel_right this)
 
 /-- The name of an upper half is never the name of a lower half. -/
 theorem hi_ne_lo (n m : String) : n ++ "_hi" ≠ m ++ "_lo" := by
   intro h
-  have := congrArg (fun s => s.data.getLast?) h
+  have := congrArg (fun s => s.toList.getLast?) h
   simp [append_data] at this
 
 /-! ## The pair program of a `u64` function -/
@@ -357,7 +358,10 @@ theorem Rust.FnDef.toPairProgram_eval (f : Rust.FnDef) (h : f.checked = true)
   simp only [Rust.FnDef.eval, ArrayProgram.eval, Rust.FnDef.toPairProgram]
   by_cases hlen : args.length = f.params.length
   · have hp := nodup_of_halfNames hnd
-    rw [if_pos ⟨hp, hlen⟩, if_pos ⟨hnd, by rw [length_halves, length_halfNames, hlen]⟩]
+    rw [if_pos ⟨hp, hlen⟩]
+    refine Eq.trans ?_ (if_pos (c := (halfNames f.params).Nodup ∧
+      (halves args).length = (halfNames f.params).length)
+      ⟨hnd, by rw [length_halves, length_halfNames, hlen]⟩).symm
     have hk : f.lets.all (fun (_, e) => e.shiftsOk) = true := by
       simp only [List.all_eq_true] at hls ⊢
       intro x hx
@@ -380,14 +384,15 @@ theorem Rust.FnDef.toPairProgram_eval (f : Rust.FnDef) (h : f.checked = true)
       obtain ⟨env, he, hc⟩ := execLets_toPair f.lets (corr_params f.params args) hlo hl
       simp only [he, Option.bind_eq_bind, Option.bind_some, hws, mapM_toPair hc f.results ws hws,
         Option.map_some]
-  · rw [if_neg (fun h => hlen h.2), if_neg (fun h => hlen (by
-      have := h.2; rw [length_halves, length_halfNames] at this; omega))]
-    rfl
+  · rw [if_neg (fun h => hlen h.2)]
+    exact (if_neg (c := (halfNames f.params).Nodup ∧
+      (halves args).length = (halfNames f.params).length) (fun h => hlen (by
+      have := h.2; rw [length_halves, length_halfNames] at this; omega))).symm
 
 /-! ## Reading a pair program back as a `u64` function -/
 
 /-- The name `n` of the halves `n_hi` and `n_lo`, from the name of one of them. -/
-def baseName (s : String) : String := s.dropRight 3
+def baseName (s : String) : String := (s.dropEnd 3).copy
 
 /-- The `u64` expression of a pair of `u32` expressions, by the shape of the pair. The
 result is checked by `toNative?`, not trusted. -/

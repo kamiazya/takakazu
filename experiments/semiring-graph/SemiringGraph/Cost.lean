@@ -136,7 +136,7 @@ theorem pushAllC_eq (S : SR α) (x y : Vec α) (es : List (Nat × Nat × α)) :
     pushAllC S x y es = (pushAll S x y es, (es.length, es.length)) := by
   suffices h : ∀ (c : Cnt) y, es.foldl (fun r e => (push S x r.1 e, (r.2.1 + 1, r.2.2 + 1))) (y, c)
       = (pushAll S x y es, (c.1 + es.length, c.2 + es.length)) by
-    simpa using h (0, 0) y
+    simpa [pushAllC] using h (0, 0) y
   induction es with
   | nil => intro c y; rfl
   | cons e es ih =>

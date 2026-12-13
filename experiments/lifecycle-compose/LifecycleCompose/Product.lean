@@ -77,7 +77,8 @@ theorem final_prod (s : (prod L₁ L₂).State) (ops : List (Op₁ ⊕ Op₂)) :
   induction ops generalizing s with
   | nil => rfl
   | cons op ops ih =>
-    cases op <;> simp only [Lifecycle.final_cons, ih, prod_apply_inl, prod_apply_inr, lefts, rights]
+    cases op <;> simp only [Lifecycle.final_cons, prod_apply_inl, prod_apply_inr, lefts, rights] <;>
+      exact ih _
 
 /-- The product of two references. -/
 def Refinement.prod {A₁ : Lifecycle Op₁ F₁} {A₂ : Lifecycle Op₂ F₂} (ρ₁ : Refinement L₁ A₁)
@@ -131,14 +132,14 @@ def Identity.prod (I₁ : Identity L₁) (I₂ : Identity L₂) : Identity (Life
     intro s op ht
     cases op with
     | inl op =>
-      obtain ⟨a, ha⟩ := I₁.frame_none (s := s.1) (Option.map_eq_none'.mp ht)
+      obtain ⟨a, ha⟩ := I₁.frame_none (s := s.1) (Option.map_eq_none_iff.mp ht)
       refine ⟨.inl a, fun b hb => ?_⟩
       rw [prod_apply_inl]
       cases b with
       | inl b => simp only; rw [ha b (fun h => hb (h ▸ rfl))]
       | inr b => rfl
     | inr op =>
-      obtain ⟨a, ha⟩ := I₂.frame_none (s := s.2) (Option.map_eq_none'.mp ht)
+      obtain ⟨a, ha⟩ := I₂.frame_none (s := s.2) (Option.map_eq_none_iff.mp ht)
       refine ⟨.inr a, fun b hb => ?_⟩
       rw [prod_apply_inr]
       cases b with

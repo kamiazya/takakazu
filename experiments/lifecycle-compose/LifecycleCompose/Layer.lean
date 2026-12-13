@@ -89,7 +89,9 @@ theorem final_base (xs : Y.X × L.State) (cops : List COp) :
     (Y.toLifecycle.final xs cops).2 = L.final xs.2 (Y.fwdOf xs cops) := by
   induction cops generalizing xs with
   | nil => rfl
-  | cons cop cops ih => rw [Lifecycle.final_cons, ih, apply_base, fwdOf, Lifecycle.final_append]
+  | cons cop cops ih =>
+    rw [Lifecycle.final_cons (L := Y.toLifecycle) xs, ih (Y.toLifecycle.apply xs cop).1, apply_base,
+      fwdOf, Lifecycle.final_append]
 
 /-- The base part after a composite history is the base after the forwarded operations. -/
 theorem base_reachable (cops : List COp) :

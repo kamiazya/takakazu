@@ -176,9 +176,11 @@ theorem toI32Saturating_eval :
     U32.toI32Saturating, Nat.min_def, toNat_8]
   have := a.isLt
   by_cases h : a.toNat < 2 ^ 31
-  · rw [if_pos (decide_eq_true h), if_pos (by omega), toInt_32, if_pos h]
+  · simp only [h, decide_true, ite_true]
+    rw [if_pos (by omega), toInt_32, if_pos h]
     rfl
-  · rw [if_neg (by simpa using h), if_neg (by omega)]
+  · simp only [h, decide_false, Bool.false_eq_true, ite_false]
+    rw [if_neg (by omega)]
     rfl
 
 theorem toU32Saturating_eval :
@@ -189,9 +191,9 @@ theorem toU32Saturating_eval :
   have := a.isLt
   rw [toInt_32]
   by_cases h : a.toNat < 2 ^ 31
-  · rw [if_pos (decide_eq_true h), if_pos (by omega)]
+  · simp only [h, decide_true, ite_true]
     rfl
-  · rw [if_neg (by simpa using h), if_neg (by omega)]
+  · simp only [h, decide_false, Bool.false_eq_true, ite_false]
     show 0 = _
     omega
 

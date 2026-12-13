@@ -152,12 +152,16 @@ def Computes (op : Expr → Expr → Expr) (opW : BitVec 32 → BitVec 32 → Bi
 theorem addE_computes (m : Nat) : Computes (addE m) (addW m) := by
   intro env x y
   cases hx : x.eval env <;> cases hy : y.eval env <;>
-    simp [addE, Expr.eval, addW, CmpOp.apply, hx, hy]
+    simp [addE, Expr.eval, addW, CmpOp.apply, hx, hy] <;>
+    -- The two `if`s test the same condition under different `Decidable` instances.
+    split <;> split <;> first | rfl | contradiction
 
 theorem subE_computes (m : Nat) : Computes (subE m) (subW m) := by
   intro env x y
   cases hx : x.eval env <;> cases hy : y.eval env <;>
-    simp [subE, Expr.eval, subW, CmpOp.apply, hx, hy]
+    simp [subE, Expr.eval, subW, CmpOp.apply, hx, hy] <;>
+    -- The two `if`s test the same condition under different `Decidable` instances.
+    split <;> split <;> first | rfl | contradiction
 
 theorem mulSmallE_computes (m : Nat) : Computes (mulSmallE m) (mulSmallW m) := by
   intro env x y
@@ -266,8 +270,6 @@ theorem loopIter_ladder {op : Expr → Expr → Expr} {opW : BitVec 32 → BitVe
   obtain ⟨R, X, Y⟩ := s
   simp [loopIter, ladderStmts, ladderEnv, execStmts, Stmt.exec, Expr.eval, Env.lookup, Env.set,
     h _ _ _, stepW, dropScope, CmpOp.apply]
-  rw [Nat.add_sub_cancel_left]
-  rfl
 
 theorem loop_ladder {op : Expr → Expr → Expr} {opW : BitVec 32 → BitVec 32 → BitVec 32}
     (h : Computes op opW) (k : Nat) (s : State) (rest : Env) :

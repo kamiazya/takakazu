@@ -165,11 +165,11 @@ macro "abs_close" : tactic => `(tactic| first
   | rfl
   | (simp only [Except.map, Except.ok.injEq, Prod.mk.injEq, abs, Comp.set, RComp.set, RComp.mk.injEq,
       and_true, true_and]
-     funext j; split <;> rfl)
+     funext j; split <;> rename_i hj <;> (try simp only [hj, ite_true, ite_false]) <;> rfl)
   | simp_all [Except.map]
   | (simp_all only [Except.map, Except.ok.injEq, Prod.mk.injEq, abs, Comp.set, RComp.set, RComp.mk.injEq,
       and_true, true_and]
-     funext j; split <;> rfl))
+     funext j; split <;> rename_i hj <;> (try simp only [hj, ite_true, ite_false]) <;> rfl))
 
 /-- Under the invariant, the reference step of the abstraction is the abstraction of the step. -/
 theorem rstep_abs {P : Params} {c : Comp} (hc : c.Inv P) (op : Op) :
@@ -198,7 +198,7 @@ def heatRefines (P : Params) : Refinement (heat P) (heatRef P) where
     subst hr
     show RelRes _ (transition P c op) (rstep P (abs c) op)
     rw [rstep_abs hc]
-    rcases transition P c op with e | ⟨c', o⟩ <;> simp [RelRes, Except.map]
+    rcases transition P c op with e | ⟨c', o⟩ <;> simp [RelRes, Except.map] <;> exact ⟨rfl, rfl⟩
 
 /-! ## The points facet -/
 
@@ -290,7 +290,9 @@ def heatPoints (P : Params) : Points (heat P) Nat where
   commit_can := by
     intro c c' op o k hc h hp _
     cases op <;> simp only [heatPhase] at hp <;> (try split at hp) <;> (try split at hp) <;>
-      simp only [Option.some.injEq, reduceCtorEq] at hp
+      first
+        | (cases o <;> cases hp); done
+        | simp only [Option.some.injEq, reduceCtorEq] at hp
     cases hp
     rename_i id t
     obtain ⟨i, hs, h⟩ := withLive_ok h
@@ -310,7 +312,9 @@ def heatPoints (P : Params) : Points (heat P) Nat where
   fault_dead := by
     intro c c' op o k hc h hp
     cases op <;> simp only [heatPhase] at hp <;> (try split at hp) <;> (try split at hp) <;>
-      simp only [Option.some.injEq, reduceCtorEq, Phase.faulted.injEq] at hp
+      first
+        | (cases o <;> cases hp); done
+        | simp only [Option.some.injEq, reduceCtorEq, Phase.faulted.injEq] at hp
     rename_i id t ok hok
     simp only [Bool.not_eq_true] at hok; subst hok; subst hp
     obtain ⟨i, hs, h'⟩ := withLive_ok h

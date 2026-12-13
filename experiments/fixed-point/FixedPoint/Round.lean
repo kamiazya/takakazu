@@ -50,7 +50,7 @@ def divRound (m : Mode) (a : Int) (d : Nat) : Int :=
 /-- Floor division by a positive `d`: `a = q · d + r` with `0 ≤ r < d`. -/
 theorem ediv_spec (a : Int) {d : Nat} (hd : 0 < d) :
     a = a / d * d + a % d ∧ 0 ≤ a % d ∧ a % d < d := by
-  have h1 := Int.ediv_add_emod' a d
+  have h1 := Int.ediv_mul_add_emod a d
   have h2 := Int.emod_nonneg a (b := d) (by omega)
   have h3 := Int.emod_lt_of_pos a (b := d) (by omega)
   omega

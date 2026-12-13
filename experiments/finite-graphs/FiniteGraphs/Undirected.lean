@@ -146,7 +146,6 @@ theorem perm_iff_count' {α : Type} [BEq α] [LawfulBEq α] {l₁ l₂ : List α
         have h2 : @BEq.beq α instBEqOfDecidableEq b a = false := by simp [h]
         rw [h1, h2]
   rw [List.perm_iff_count]
-  simp only [e]
 
 theorem count_eq_sum {α : Type} [BEq α] [LawfulBEq α] [DecidableEq α] (l : List α) (x : α) :
     l.count x = (l.map fun e => if e = x then 1 else 0).sum := by

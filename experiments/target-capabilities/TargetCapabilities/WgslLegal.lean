@@ -200,9 +200,12 @@ theorem Program.toWgsl_eval_of (name : String) (p : Ir.Program)
     (args : List (BitVec 32)) : (p.toWgsl name).eval args = p.eval args := by
   simp only [Program.issues, clearOf_append, Bool.and_eq_true] at h
   simp only [Wgsl.U32FnDef.eval, Ir.Program.eval, Ir.Program.toWgsl]
-  split
-  · exact stmtsToWgsl_eval_of p.body h.1.1.1.1.1 _ p.result h.1.1.1.1.2
-  · rfl
+  -- Both sides test the same condition, under `Decidable` instances that need not be the same,
+  -- so `split` would split only one of them; `simp only` rewrites each.
+  by_cases hc : p.params.Nodup ∧ args.length = p.params.length
+  · simp only [ite_eq_left hc]
+    exact stmtsToWgsl_eval_of p.body h.1.1.1.1.1 _ p.result h.1.1.1.1.2
+  · simp only [ite_eq_right hc]
 
 /-- The corollary for programs legal for WGSL (`Program.irValid ∧ Program.wgslLegal`). -/
 theorem Program.toWgsl_eval_of_legal (name : String) (p : Ir.Program)

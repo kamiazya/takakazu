@@ -218,9 +218,11 @@ words. -/
 theorem program_eval (rounds : Nat) (src : BitVec 32) (adjs : List (BitVec 32))
     (hl : adjs.length = 32) :
     (program rounds).eval (src :: adjs) = some (iterWord src (fun u => adjs.getD u 0) rounds) := by
-  have hc : ("src" :: adjNames).Nodup ∧ (src :: adjs).length = ("src" :: adjNames).length :=
-    ⟨params_nodup, by simp [adjNames, hl]⟩
-  simp only [Program.eval, program, if_pos hc]
+  have hc : (program rounds).params.Nodup ∧
+      (src :: adjs).length = (program rounds).params.length :=
+    ⟨params_nodup, by simp [program, adjNames, hl]⟩
+  rw [Program.eval, if_pos hc]
+  simp only [program]
   simp only [execStmts, Stmt.exec, Expr.eval, Option.bind_eq_bind, Option.bind_some,
     Option.pure_def]
   have hl' := forRange_rounds src adjs hl rounds

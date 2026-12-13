@@ -41,7 +41,7 @@ def maxWords : Nat := 64
 theorem names_nodup_max : ((List.range maxWords).map name).Nodup := by decide +kernel
 
 theorem names_nodup {n : Nat} (h : n ≤ maxWords) : ((List.range n).map name).Nodup := by
-  apply names_nodup_max.sublist
+  refine List.Nodup.sublist ?_ names_nodup_max
   apply List.Sublist.map
   rw [List.range_eq_range', List.range_eq_range']
   exact List.range'_sublist_right.mpr h

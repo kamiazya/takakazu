@@ -120,7 +120,8 @@ theorem new_entry {cfg : Cfg} {c : Comp} {op : Op} {e : Eff} {o : Obs} {x : Deri
   all_goals repeat' (split at h)
   all_goals first
     | (cases h; done)
-    | (obtain ⟨_, _, _, rfl, _⟩ := fwdHeat_ok h; exact (hn (by simpa [DerivedReuse.final] using hx)).elim)
+    | (obtain ⟨_, _, _, rfl, _⟩ := fwdHeat_ok h
+       exact (hn (by simpa [Comp.eff, DerivedReuse.final] using hx)).elim)
     | (cases h; exact (hn (by simpa [Comp.eff, DerivedReuse.final] using hx)).elim)
     | (obtain ⟨p', o', ht, rfl, rfl⟩ := fwdPat_ok h; simp only [Comp.eff] at hx
        rcases fwd_new hc.pat ht hx hn with ⟨_, _, hb, hp⟩ | ⟨_, _, _, _, _, hb, _⟩ <;> cases hb

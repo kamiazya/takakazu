@@ -156,7 +156,7 @@ theorem twoSum_exact {a b : BitVec 32} (ha : isFinite a = true) (hb : isFinite b
       -- `|b| ≤ |s|`: the grid value of `b`'s magnitude with the sign of the sum is no closer.
       have hbs : B.natAbs ≤ s.natAbs := by
         have hr : RepI (if A + B < 0 then -(B.natAbs : Int) else (B.natAbs : Int)) := by
-          unfold RepI; split <;> simpa using (hB.1 : Rep B.natAbs)
+          unfold RepI; split <;> simpa using (show Rep B.natAbs from hB.1)
         have := rn_near (A + B) _ hr
         rw [hsdef] at this
         split at this <;> omega

@@ -106,8 +106,8 @@ set +e
 $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean negative/SubLawful.lean > out/negative-sub-lawful.log 2>&1
 rc=$?
 set -e
-if [ "$rc" -eq 0 ] || [ "$(grep -c 'error:' out/negative-sub-lawful.log)" -ne 1 ] \
-  || ! grep -q 'error: failed to synthesize' out/negative-sub-lawful.log \
+if [ "$rc" -eq 0 ] || [ "$(grep -cE 'error(\([^)]*\))?:' out/negative-sub-lawful.log)" -ne 1 ] \
+  || ! grep -qE 'error(\(lean\.synthInstanceFailed\))?: failed to synthesize' out/negative-sub-lawful.log \
   || ! grep -qxF '  Std.Associative MonoidScan.sub32' out/negative-sub-lawful.log; then
   cat out/negative-sub-lawful.log >&2
   echo "negative/SubLawful.lean did not fail with exactly one error, a missing instance of Std.Associative MonoidScan.sub32 (exit code $rc)" >&2

@@ -537,6 +537,9 @@ theorem legalize_without_ok (b : Backend) (op : Op) (env : List String) (reqs : 
     (hreq : ∀ r ∈ reqs, r.op ≠ op) (q : LegalProgram b.target)
     (h : legalize b env reqs p = .ok q) : legalize (b.without op) env reqs p = .ok q := by
   rw [legalize_without_eq b op env reqs p hb hop hreq, h]
+  -- The two `Except.ok q` differ in their implicit `(b.without op).target` and `b.target`,
+  -- equal only once `Backend.without` unfolds, which the reducible `rfl` of `rw` does not do.
+  exact rfl
 
 /-- **False declarations.** When the declaration check passes, every issue of every program
 that applies to the target is a declared prerequisite of its operation, unless the operation

@@ -93,7 +93,7 @@ theorem toC_smithC (z w : ℝ × ℝ) (hw : w ≠ (0, 0)) (hc : w.1 ≠ 0) :
     toC (smithC realOps z w) = toC z / toC w := by
   have h := (ne_zero_iff w).1 hw
   have ht : w.1 + w.2 * (w.2 / w.1) ≠ 0 := by
-    have : w.1 + w.2 * (w.2 / w.1) = (w.1 ^ 2 + w.2 ^ 2) / w.1 := by field_simp; ring
+    have : w.1 + w.2 * (w.2 / w.1) = (w.1 ^ 2 + w.2 ^ 2) / w.1 := by field_simp
     rw [this]; exact div_ne_zero h hc
   have ht' : w.1 * w.1 + w.2 * w.2 ≠ 0 := by rwa [← sq, ← sq]
   apply Complex.ext
@@ -106,7 +106,7 @@ theorem toC_smithD (z w : ℝ × ℝ) (hw : w ≠ (0, 0)) (hd : w.2 ≠ 0) :
     toC (smithD realOps z w) = toC z / toC w := by
   have h := (ne_zero_iff w).1 hw
   have ht : w.1 * (w.1 / w.2) + w.2 ≠ 0 := by
-    have : w.1 * (w.1 / w.2) + w.2 = (w.1 ^ 2 + w.2 ^ 2) / w.2 := by field_simp; ring
+    have : w.1 * (w.1 / w.2) + w.2 = (w.1 ^ 2 + w.2 ^ 2) / w.2 := by field_simp
     rw [this]; exact div_ne_zero h hd
   have ht' : w.1 * w.1 + w.2 * w.2 ≠ 0 := by rwa [← sq, ← sq]
   apply Complex.ext
@@ -114,7 +114,6 @@ theorem toC_smithD (z w : ℝ × ℝ) (hw : w ≠ (0, 0)) (hd : w.2 ≠ 0) :
     field_simp
   · simp only [smithD, realOps, toC_re, toC_im, Complex.div_re, Complex.div_im, Complex.normSq_apply]
     field_simp
-    ring
 
 /-- **Smith's algorithm is the division of ℂ**, for a divisor other than `(0, 0)`: in the
 branch `|d| ≤ |c|` the component `c` is not zero, in the other `d` is not. -/

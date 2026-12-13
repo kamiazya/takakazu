@@ -223,7 +223,7 @@ theorem term_err (a b X C : Int) (d cden K : Nat)
     omega
   rw [he]
   have h1 := Int.natAbs_add_le (C * cden * (X * d - a * K)) (a * K * (C * cden - b * K))
-  simp only [Int.natAbs_mul, Int.natAbs_ofNat] at h1
+  simp only [Int.natAbs_mul, Int.natAbs_natCast] at h1
   have h2 := Nat.mul_le_mul_left (C.natAbs * cden) hX
   have h3 := Nat.mul_le_mul_left (a.natAbs * K) hC
   simp only [Nat.two_mul, Nat.mul_two] at h1 h2 h3 ⊢
@@ -279,13 +279,13 @@ theorem absSum_range (lo hi : Int) (rden d : Nat) :
     have ih := absSum_range lo hi rden d as (fun y hy => h y (List.mem_cons_of_mem _ hy))
     have ha : a.natAbs * rden ≤ max lo.natAbs hi.natAbs * d := by
       have e1 : ((a.natAbs * rden : Nat) : Int) = (a * rden).natAbs := by
-        rw [Int.natAbs_mul, Int.natAbs_ofNat]
+        rw [Int.natAbs_mul, Int.natAbs_natCast]
       have e2 : ((max lo.natAbs hi.natAbs * d : Nat) : Int) =
           (max lo.natAbs hi.natAbs : Nat) * (d : Int) := Int.natCast_mul _ _
       have m1 : (lo * d).natAbs ≤ max lo.natAbs hi.natAbs * d := by
-        rw [Int.natAbs_mul, Int.natAbs_ofNat]; exact Nat.mul_le_mul_right _ (Nat.le_max_left ..)
+        rw [Int.natAbs_mul, Int.natAbs_natCast]; exact Nat.mul_le_mul_right _ (Nat.le_max_left ..)
       have m2 : (hi * d).natAbs ≤ max lo.natAbs hi.natAbs * d := by
-        rw [Int.natAbs_mul, Int.natAbs_ofNat]; exact Nat.mul_le_mul_right _ (Nat.le_max_right ..)
+        rw [Int.natAbs_mul, Int.natAbs_natCast]; exact Nat.mul_le_mul_right _ (Nat.le_max_right ..)
       omega
     simp only [absSum, List.length_cons, Nat.add_mul, Nat.one_mul]
     omega
@@ -303,7 +303,7 @@ theorem encode_le_xmax (P : Problem) (f : Nat) (hr : 0 < P.rden) {a : Int} {d : 
   -- 2 · |X| · d ≤ d + 2 · |a| · K, then times rden, and |a| · rden ≤ amax · d
   have h1 : 2 * (X.natAbs * d) ≤ d + 2 * (a.natAbs * 2 ^ f) := by
     have t := Int.natAbs_add_le (X * d - a * (2 ^ f : Nat)) (a * (2 ^ f : Nat))
-    rw [Int.sub_add_cancel, Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_ofNat, Int.natAbs_ofNat] at t
+    rw [Int.sub_add_cancel, Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_natCast, Int.natAbs_natCast] at t
     omega
   have h2 := Nat.mul_le_mul_right P.rden h1
   have h3 := Nat.mul_le_mul_left (2 * 2 ^ f) hA
@@ -401,7 +401,7 @@ theorem planAt_sound (P : Problem) (f : Nat) (hv : P.valid = true) (he : P.error
         rw [show S - (S - divRound P.mode S (2 ^ f) * (2 ^ f : Nat)) =
           divRound P.mode S (2 ^ f) * (2 ^ f : Nat) by omega] at this
         omega
-      rw [Int.natAbs_mul, Int.natAbs_ofNat] at t2
+      rw [Int.natAbs_mul, Int.natAbs_natCast] at t2
       have : 2 * (S - divRound P.mode S (2 ^ f) * (2 ^ f : Nat)).natAbs ≤ 2 * 2 ^ f :=
         Nat.le_trans hy (Nat.mul_le_mul_right _ hhalves)
       omega
@@ -440,7 +440,7 @@ theorem planAt_sound (P : Problem) (f : Nat) (hv : P.valid = true) (he : P.error
         (S - y * K).natAbs * (d * P.cden) + (S * (d * P.cden) - Pd * (K * K)).natAbs := by
       have t := Int.natAbs_add_le (-((S - y * K) * (d * P.cden))) (S * (d * P.cden) - Pd * (K * K))
       rw [← hid, Int.natAbs_neg] at t
-      simp only [Int.natAbs_mul, Int.natAbs_ofNat] at t
+      simp only [Int.natAbs_mul, Int.natAbs_natCast] at t
       exact t
     generalize (y * d * P.cden - K * Pd).natAbs = e at F1 ⊢
     generalize (S - y * K).natAbs = u at F1 hy

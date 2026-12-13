@@ -84,6 +84,7 @@ theorem add4_eval (a0 a1 a2 a3 b0 b1 b2 b3 : Limb) :
   rw [← add4Words_eq]
   simp [add4Prog, add4Decls, add4Params, ArrayProgram.eval, execStmts, Stmt.exec, Expr.eval,
     paramEnv, Env.lookup, carryExpr, CmpOp.apply, add4Words, carry]
+  repeat' constructor
 
 /-- The five limbs of `add4` are the sum, exactly. -/
 theorem toNat_add4Words (a0 a1 a2 a3 b0 b1 b2 b3 : Limb) :
@@ -153,6 +154,7 @@ theorem mul2_eval (a0 a1 b0 b1 : Limb) :
     mul2Prog.eval [a0, a1, b0, b1] = some (mul2Words a0 a1 b0 b1) := by
   simp [mul2Prog, mul2Decls, mul2Params, ArrayProgram.eval, execStmts, Stmt.exec, Expr.eval,
     paramEnv, Env.lookup, carryExpr, CmpOp.apply, eval_mulHiExpr, mul2Words, carry]
+  repeat' constructor
 
 /-- The limbs of `mul2` are the product: the product of two numbers of 2 limbs, exactly, in 4
 limbs. -/

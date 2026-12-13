@@ -186,7 +186,7 @@ theorem nearest_toInt {S : Int} (h : S.natAbs ≤ 2 ^ 31 - 1) :
   have hcl : c.toNat ≤ 1 := by omega
   have hci : c.toInt = c.toNat := by
     rw [BitVec.toInt_eq_toNat_cond, if_pos (by omega)]
-  rw [BitVec.toInt_add, hq, hci, Int.bmod_eq_self_of_le (by omega) (by omega)]
+  rw [BitVec.toInt_add, hq, hci, Int.bmod_eq_of_le (by omega) (by omega)]
   simp only [divRound]
   have : ((2 ^ 13 : Nat) : Int) = 8192 := rfl
   rw [this]

@@ -1,5 +1,5 @@
 import FiniteGraphs
-import Mathlib.Combinatorics.SimpleGraph.Path
+import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
 import Mathlib.Combinatorics.SimpleGraph.Maps
 import Mathlib.Combinatorics.Digraph.Orientation
 import Mathlib.Data.Sym.Sym2

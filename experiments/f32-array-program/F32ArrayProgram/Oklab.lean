@@ -101,7 +101,7 @@ theorem oklab_values {F : Type} (ops : Binary32Ops F) (args : List (BitVec 32 �
       oklabR.evalWith ops args = (do
         pure [← oklabL.evalWith ops args, ← oklabA.evalWith ops args, ← oklabB.evalWith ops args]) := by
   simp only [F32ArrayProgram.evalWith, F32Program.evalWith, oklabR, oklabD, oklabD0, oklabL, oklabA,
-    oklabB, if_pos (show (rgb.map (·.1)).Nodup by decide)]
+    oklabB, eq_true (show (rgb.map (·.1)).Nodup by decide), ite_true]
   cases bindParams rgb args with
   | none => simp
   | some ef =>

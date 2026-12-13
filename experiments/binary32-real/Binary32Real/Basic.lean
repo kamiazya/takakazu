@@ -158,8 +158,11 @@ theorem range_nat (p q : ℕ) (hq : 0 < q) (h : InRange ((p : ℝ) / q / 2 ^ 149
     2 ^ 23 * q ≤ p ∧ p < 2 ^ 276 * q := by
   have hq' : (0 : ℝ) < q := by exact_mod_cast hq
   have hpos : 0 ≤ (p : ℝ) / q / 2 ^ 149 := by positivity
-  obtain ⟨h1, h2⟩ := h
-  rw [abs_of_nonneg hpos] at h1 h2
+  -- No local may have the type `|r| < 2 ^ 127` in `ℝ`: the `constructorNameAsVariable` linter
+  -- puts each local's type in weak head normal form, and `2 ^ 127` unfolds through `npowRec`
+  -- 127 times. So only the lower bound gets a name, and `h.2` is used in place.
+  have h1 := h.1
+  rw [abs_of_nonneg hpos] at h1
   constructor
   · have : (2 : ℝ) ^ 23 * q ≤ p := by
       rw [div_div, le_div_iff₀ (by positivity)] at h1
@@ -168,10 +171,10 @@ theorem range_nat (p q : ℕ) (hq : 0 < q) (h : InRange ((p : ℝ) / q / 2 ^ 149
     exact_mod_cast this
   · -- `2 ^ 276` is above `exponentiation.threshold` (256), so no tactic may evaluate it:
     -- bound `p` by `2 ^ 127 * 2 ^ 149 * q` and fold the powers with `pow_add`.
-    rw [div_div, div_lt_iff₀ (by positivity)] at h2
     have h3 : (p : ℝ) < ((2 ^ 127 * 2 ^ 149 * q : ℕ) : ℝ) := by
       push_cast
-      linarith
+      linarith [(div_lt_iff₀ (by positivity : (0 : ℝ) < q * 2 ^ 149)).1
+        (by rw [← div_div, ← abs_of_nonneg hpos]; exact h.2 : (p : ℝ) / (q * 2 ^ 149) < 2 ^ 127)]
     calc p < 2 ^ 127 * 2 ^ 149 * q := Nat.cast_lt.1 h3
       _ = 2 ^ 276 * q := by rw [← pow_add]
 
