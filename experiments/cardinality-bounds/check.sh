@@ -52,12 +52,13 @@ step "lake build of evident-std alone (std/, Lean core only)"
 # The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
 # stops the command as soon as one of its processes is over it).
 rss_kib=3145728
+vm_kib=67108864  # 64 GiB of virtual memory: only a stop for a runaway allocation
 lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
 step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((rss_kib / 1048576)) GiB of resident memory"
-(cd ../.. && $lean_mem "$rss_kib" -- lake build)
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
 step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
-$lean_mem "$rss_kib" -- lake build
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 
 step "no native_decide in the sources"
 # Every Lean file of the experiment, also a module directory or a Main.lean added later.
@@ -67,7 +68,7 @@ if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
 fi
 
 step "axioms of the theorems"
-axioms=$($lean_mem "$rss_kib" -- lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).

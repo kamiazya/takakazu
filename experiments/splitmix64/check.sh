@@ -81,13 +81,14 @@ step "lake build of the shared evidentc library alone (repository root, no mathl
 # name; with a rewrite whose first component the kernel could only reach by evaluating the whole
 # rewrite, checking those theorems ran out of 8 GB.
 rss_kib=3145728
+vm_kib=67108864  # 64 GiB of virtual memory: only a stop for a runaway allocation
 lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
 step "self-test of scripts/lean-mem.py (the resident bound stops a process over it)"
 $lean_mem self-test
 step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
-$lean_mem "$rss_kib" -- lake build
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 # A cached build would skip the module; elaborate it again under the same bound.
-$lean_mem "$rss_kib" -- lake env lean Splitmix64/Kernel.lean
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Splitmix64/Kernel.lean
 
 step "memory bound has teeth: deciding nextRewritten.checked by evaluation in the kernel exceeds it"
 cat > out/kernel-decide.lean <<'LEAN'
@@ -97,7 +98,7 @@ LEAN
 # Exit code 3 and its line: lean-mem.py stopped the command over the resident bound (the
 # measurements of 2026-12-12 saw 4.2 GiB with Lean 4.36 and 10.6 GiB with Lean 4.19).
 control=0
-$lean_mem "$rss_kib" -- lake env lean out/kernel-decide.lean > out/kernel-decide.log 2>&1 || control=$?
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean out/kernel-decide.lean > out/kernel-decide.log 2>&1 || control=$?
 if [ "$control" -eq 0 ]; then
   echo "decide +kernel on nextRewritten.checked succeeded within the bound; the negative control has no teeth" >&2
   exit 1
