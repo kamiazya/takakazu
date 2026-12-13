@@ -45,9 +45,10 @@
 # Usage: bash experiments/ir-fuzz/check.sh [--exhaustive]
 set -euo pipefail
 
-# A pull request runs 8000 rounds, in a few minutes; --exhaustive (pushes to main and manual runs,
-# ci.json) runs 60000. The minimum counts scale with the rounds: the rarest count, rewritten
-# Ir.IndexedProgram, was 138 in 60000 rounds (about 18 in 8000).
+# Pull requests and pushes to main run 8000 rounds, in a few minutes; --exhaustive (the daily
+# scheduled run and manual runs, ci.json) runs 60000. Both run every step above, the teeth and
+# the negative control included. The minimum counts scale with the rounds: the rarest count,
+# rewritten Ir.IndexedProgram, was 138 in 60000 rounds (about 18 in 8000).
 SEED=1
 case "${1:-}" in
   "") ROUNDS=8000; MIN_ACCEPTED=10 ;;
