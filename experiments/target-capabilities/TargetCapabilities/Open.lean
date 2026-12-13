@@ -373,7 +373,8 @@ theorem rotlZero_open :
       wgslOpenAdapter.emit "rotl_zero" rotlZero = .error [⟨.rotl, .wgslRotationEmulation⟩] := by
   refine ⟨OpenAdapter.emit_of_legal rustOpenAdapter _ (by decide), ?_⟩
   rw [OpenAdapter.emit, if_neg (by decide)]
-  exact congrArg Except.error (show Program.issuesFor .wgsl rotlZero = _ by decide)
+  exact congrArg Except.error (show Program.issuesFor .wgsl rotlZero =
+    ([⟨.rotl, .wgslRotationEmulation⟩] : List TargetCapabilities.Issue) by decide)
 
 /-- `x < 0 ? x : 1`: emitted by the open WGSL adapter, rejected by the open Rust adapter with the
 single issue of the lint. -/
@@ -384,7 +385,8 @@ theorem uselessComparison_open :
         .error [⟨.select, .rustUselessComparison⟩] := by
   refine ⟨OpenAdapter.emit_of_legal wgslOpenAdapter _ (by decide), ?_⟩
   rw [OpenAdapter.emit, if_neg (by decide)]
-  exact congrArg Except.error (show Program.issuesFor .rust uselessComparison = _ by decide)
+  exact congrArg Except.error (show Program.issuesFor .rust uselessComparison =
+    ([⟨.select, .rustUselessComparison⟩] : List TargetCapabilities.Issue) by decide)
 
 /-- `x << 40`, valid for the IR, is rejected by both open adapters with the amount bound. -/
 theorem shiftFar_open_rejected :
@@ -392,9 +394,11 @@ theorem shiftFar_open_rejected :
       wgslOpenAdapter.emit "shift_far" shiftFar = .error [⟨.shl, .shiftAmountRange⟩] := by
   refine ⟨?_, ?_⟩
   · rw [OpenAdapter.emit, if_neg (by decide)]
-    exact congrArg Except.error (show Program.issuesFor .rust shiftFar = _ by decide)
+    exact congrArg Except.error (show Program.issuesFor .rust shiftFar =
+      ([⟨.shl, .shiftAmountRange⟩] : List TargetCapabilities.Issue) by decide)
   · rw [OpenAdapter.emit, if_neg (by decide)]
-    exact congrArg Except.error (show Program.issuesFor .wgsl shiftFar = _ by decide)
+    exact congrArg Except.error (show Program.issuesFor .wgsl shiftFar =
+      ([⟨.shl, .shiftAmountRange⟩] : List TargetCapabilities.Issue) by decide)
 
 /-- The WGSL adapter over the WGSL backend without rotation. -/
 def wgslNoRotationAdapter : Adapter := { wgslAdapter with backend := wgslBackend.without .rotl }

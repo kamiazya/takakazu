@@ -141,7 +141,7 @@ theorem twoSum_round {a b : BitVec 32} (ha : isFinite a = true) (hb : isFinite b
       RoundedSum (toReal a) (toReal b) (toReal (twoSum rne a b).1) ∧
       Normalized (twoSum rne a b).1 (twoSum rne a b).2 = true := by
   have hT := threshold_gt
-  have hab : |toReal a + toReal b| ≤ 2 ^ 126 := (abs_add _ _).trans h
+  have hab : |toReal a + toReal b| ≤ 2 ^ 126 := (abs_add_le _ _).trans h
   obtain ⟨hs, hR⟩ := add_round ha hb (by linarith)
   have hs1 : (twoSum rne a b).1 = Binary32.add a b := rfl
   -- `a' = s − b` is finite: `|s − b| ≤ (1 + u)·2^126 + 2^126`.

@@ -24,6 +24,9 @@ the eight real numbers directly; no matrix of mathlib is used.
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace IterativeRefinement
 
 open Evidentc Evidentc.Binary32 Binary32Real
@@ -141,11 +144,11 @@ theorem accepts_sound (s : System) (tol x1 x2 : BitVec 32) (hD : detU s ≠ 0)
         ((resNorm (residual s x1 x2) : ℝ) / 2 ^ 298)
       = (resNorm (residual s x1 x2) : ℝ) *
           (max (|toReal s.a22| + |toReal s.a12|) (|toReal s.a21| + |toReal s.a11|) * 2 ^ 149) /
-            2 ^ 447 := by field_simp; ring
+            2 ^ 447 := by field_simp; try ring
     _ ≤ |toReal tol| * 2 ^ 149 *
           (|toReal s.a11 * toReal s.a22 - toReal s.a12 * toReal s.a21| * 2 ^ 298) / 2 ^ 447 := this
     _ = |toReal tol| * |toReal s.a11 * toReal s.a22 - toReal s.a12 * toReal s.a21| := by
-          field_simp; ring
+          field_simp; try ring
 
 /-- **The exact solution**: when `det A ≠ 0`, `(n1 / d, n2 / d)` of `exactSolution` solves the
 system, and every real solution is that one. -/
@@ -161,15 +164,42 @@ theorem exactSolution_spec (s : System) (hD : detU s ≠ 0) :
   unfold detU at hD' ⊢
   unfold toReal
   push_cast at hD' ⊢
+  -- Without `field_simp`: `D * D⁻¹ = 1` for the determinant `D`, and each identity is a
+  -- polynomial one in the entries, `D⁻¹` and the unknowns.
+  have hinv := mul_inv_cancel₀ hD'
   constructor
-  · constructor <;> (field_simp; ring)
+  · constructor
+    · first
+        | (field_simp; ring)
+        | linear_combination ((signedUnits s.b1 : ℤ) : ℝ) / 2 ^ 149 * hinv
+    · first
+        | (field_simp; ring)
+        | linear_combination ((signedUnits s.b2 : ℤ) : ℝ) / 2 ^ 149 * hinv
   · rintro y1 y2 ⟨h1, h2⟩
-    field_simp at h1 h2
-    constructor
-    · field_simp
-      linear_combination (signedUnits s.a22 : ℝ) * h1 - (signedUnits s.a12 : ℝ) * h2
-    · field_simp
-      linear_combination (signedUnits s.a11 : ℝ) * h2 - (signedUnits s.a21 : ℝ) * h1
+    first
+      | (have g1 := h1
+         have g2 := h2
+         field_simp at g1 g2
+         constructor
+         · field_simp
+           linear_combination (signedUnits s.a22 : ℝ) * g1 - (signedUnits s.a12 : ℝ) * g2
+         · field_simp
+           linear_combination (signedUnits s.a11 : ℝ) * g2 - (signedUnits s.a21 : ℝ) * g1)
+      | constructor
+        · linear_combination (-y1) * hinv +
+            2 ^ 149 * (((signedUnits s.a11 : ℤ) : ℝ) * ((signedUnits s.a22 : ℤ) : ℝ) -
+              ((signedUnits s.a12 : ℤ) : ℝ) * ((signedUnits s.a21 : ℤ) : ℝ))⁻¹ *
+              ((signedUnits s.a22 : ℤ) : ℝ) * h1 -
+            2 ^ 149 * (((signedUnits s.a11 : ℤ) : ℝ) * ((signedUnits s.a22 : ℤ) : ℝ) -
+              ((signedUnits s.a12 : ℤ) : ℝ) * ((signedUnits s.a21 : ℤ) : ℝ))⁻¹ *
+              ((signedUnits s.a12 : ℤ) : ℝ) * h2
+        · linear_combination (-y2) * hinv +
+            2 ^ 149 * (((signedUnits s.a11 : ℤ) : ℝ) * ((signedUnits s.a22 : ℤ) : ℝ) -
+              ((signedUnits s.a12 : ℤ) : ℝ) * ((signedUnits s.a21 : ℤ) : ℝ))⁻¹ *
+              ((signedUnits s.a11 : ℤ) : ℝ) * h2 -
+            2 ^ 149 * (((signedUnits s.a11 : ℤ) : ℝ) * ((signedUnits s.a22 : ℤ) : ℝ) -
+              ((signedUnits s.a12 : ℤ) : ℝ) * ((signedUnits s.a21 : ℤ) : ℝ))⁻¹ *
+              ((signedUnits s.a21 : ℤ) : ℝ) * h1
 
 /-- **The test accepts an exact solution**: if `x` solves the system exactly over ℝ, it passes
 `accepts` for every tolerance. -/

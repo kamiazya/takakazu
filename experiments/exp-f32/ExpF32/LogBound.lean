@@ -763,7 +763,7 @@ theorem p_err (s : BitVec 32) (σ : ℝ) (hsf : isFinite s = true)
     have e : S * S - Z = (S - σ) * (S + σ) := by rw [← hZd]; ring
     rw [e, abs_mul, hZσ]
     have h2 : |S + σ| ≤ (2 + 2000001 / 1000000 * (1 / 2 ^ 24)) * |σ| := by
-      calc |S + σ| ≤ |S| + |σ| := abs_add _ _
+      calc |S + σ| ≤ |S| + |σ| := abs_add_le _ _
         _ ≤ _ := by linarith
     calc |S - σ| * |S + σ| ≤ (2000001 / 1000000 * (1 / 2 ^ 24) * |σ|) *
           ((2 + 2000001 / 1000000 * (1 / 2 ^ 24)) * |σ|) :=
@@ -780,7 +780,7 @@ theorem p_err (s : BitVec 32) (σ : ℝ) (hsf : isFinite s = true)
     have a2 : |Z * δ3| ≤ Z * (1 / 2 ^ 24) := by
       rw [abs_mul, abs_of_nonneg hZ0]
       exact mul_le_mul_of_nonneg_left hδ3 hZ0
-    have := abs_add ((S * S - Z) * (1 + δ3)) (Z * δ3)
+    have := abs_add_le ((S * S - Z) * (1 + δ3)) (Z * δ3)
     have hn : 2000001 / 1000000 * (1 / 2 ^ 24) * (2 + 2000001 / 1000000 * (1 / 2 ^ 24)) *
         (1 + 1 / 2 ^ 24) + 1 / 2 ^ 24 ≤ (500001 / 100000 * (1 / 2 ^ 24) : ℝ) := by norm_num
     linarith
@@ -896,11 +896,11 @@ theorem p_err (s : BitVec 32) (σ : ℝ) (hsf : isFinite s = true)
     rw [← hG]; ring
   have goal_eq : |Pc - Z * (1 / 3 + Z / 5 + Z ^ 2 / 7 + Z ^ 3 / 9)| ≤ 155 / 10 ^ 9 * Z := by
     rw [split]
-    have a := abs_add ((Pc - Zc * q1) + Zc * (q1 - Q1) +
+    have a := abs_add_le ((Pc - Zc * q1) + Zc * (q1 - Q1) +
       Zc * (Q1 - (1 / 3 + Zc / 5 + Zc ^ 2 / 7 + Zc ^ 3 / 9))) ((Zc - Z) * G)
-    have b := abs_add ((Pc - Zc * q1) + Zc * (q1 - Q1))
+    have b := abs_add_le ((Pc - Zc * q1) + Zc * (q1 - Q1))
       (Zc * (Q1 - (1 / 3 + Zc / 5 + Zc ^ 2 / 7 + Zc ^ 3 / 9)))
-    have c := abs_add (Pc - Zc * q1) (Zc * (q1 - Q1))
+    have c := abs_add_le (Pc - Zc * q1) (Zc * (q1 - Q1))
     rw [abs_of_nonneg t2'] at b
     have h150 : (1 : ℝ) / 2 ^ 150 ≤ 1 / 2 ^ 98 * Z := by
       calc (1 : ℝ) / 2 ^ 150 = 1 / 2 ^ 98 * (1 / 2 ^ 52) := by norm_num
@@ -993,9 +993,9 @@ theorem lm_real (σ s P t l R : ℝ) (hσ1 : 1 / 2 ^ 26 ≤ |σ|) (hσ2 : |σ| �
       |2 * (s - σ) * P| + |2 * σ * (P - Z * G)| + |2 * σ * R| := by
     rw [split]
     have := abs_sub ((t - 2 * s * P) + 2 * (s - σ) + 2 * (s - σ) * P + 2 * σ * (P - Z * G)) (2 * σ * R)
-    have := abs_add ((t - 2 * s * P) + 2 * (s - σ) + 2 * (s - σ) * P) (2 * σ * (P - Z * G))
-    have := abs_add ((t - 2 * s * P) + 2 * (s - σ)) (2 * (s - σ) * P)
-    have := abs_add (t - 2 * s * P) (2 * (s - σ))
+    have := abs_add_le ((t - 2 * s * P) + 2 * (s - σ) + 2 * (s - σ) * P) (2 * σ * (P - Z * G))
+    have := abs_add_le ((t - 2 * s * P) + 2 * (s - σ)) (2 * (s - σ) * P)
+    have := abs_add_le (t - 2 * s * P) (2 * (s - σ))
     linarith
   -- `|L| = 2·|σ|·A ≥ 2·|σ|`.
   have hL : |2 * σ * (1 + Z * G + R)| = 2 * a * (1 + Z * G + R) := by
@@ -1077,7 +1077,7 @@ theorem lm_err (m : BitVec 32) (hA : 11863283 / 2 ^ 24 ≤ toReal m) (hB : toRea
     have : u ≤ 1 / 4 := by rw [hu]; norm_num
     linarith
   obtain ⟨hlf, hl⟩ := add_err _ _ hwf htf (by
-    have := abs_add (toReal (add (sv m) (sv m)))
+    have := abs_add_le (toReal (add (sv m) (sv m)))
       (toReal (mul (add (sv m) (sv m)) (pv (mul (sv m) (sv m)))))
     linarith [thr])
   have hl' := hl.abs_sub_le
@@ -1258,29 +1258,29 @@ theorem recon_real (K L l lo inner z : ℝ) (hK1 : 1 ≤ |K|) (hL : |L| ≤ 3465
   have split : z - (K * Real.log 2 + L) = (z - (K * (11629056 / 2 ^ 24) + inner)) +
       (inner - (l + lo)) + (l - L) + (lo - K * (12566158 / 2 ^ 43)) +
       K * (11629056 / 2 ^ 24 + 12566158 / 2 ^ 43 - Real.log 2) := by ring
-  have hsplit := abs_add ((z - (K * (11629056 / 2 ^ 24) + inner)) + (inner - (l + lo)) + (l - L) +
+  have hsplit := abs_add_le ((z - (K * (11629056 / 2 ^ 24) + inner)) + (inner - (l + lo)) + (l - L) +
       (lo - K * (12566158 / 2 ^ 43))) (K * (11629056 / 2 ^ 24 + 12566158 / 2 ^ 43 - Real.log 2))
-  have h2 := abs_add ((z - (K * (11629056 / 2 ^ 24) + inner)) + (inner - (l + lo)) + (l - L))
+  have h2 := abs_add_le ((z - (K * (11629056 / 2 ^ 24) + inner)) + (inner - (l + lo)) + (l - L))
     (lo - K * (12566158 / 2 ^ 43))
-  have h3 := abs_add ((z - (K * (11629056 / 2 ^ 24) + inner)) + (inner - (l + lo))) (l - L)
-  have h4 := abs_add (z - (K * (11629056 / 2 ^ 24) + inner)) (inner - (l + lo))
+  have h3 := abs_add_le ((z - (K * (11629056 / 2 ^ 24) + inner)) + (inner - (l + lo))) (l - L)
+  have h4 := abs_add_le (z - (K * (11629056 / 2 ^ 24) + inner)) (inner - (l + lo))
   -- `|K·ln2Hi + inner| ≤ T + (the other errors)`.
   have e2 : K * (11629056 / 2 ^ 24) + inner - (K * Real.log 2 + L) = (inner - (l + lo)) + (l - L) +
       (lo - K * (12566158 / 2 ^ 43)) + K * (11629056 / 2 ^ 24 + 12566158 / 2 ^ 43 - Real.log 2) := by
     ring
   have g1 := abs_sub_abs_le_abs_sub (K * (11629056 / 2 ^ 24) + inner) (K * Real.log 2 + L)
   rw [hTd, e2] at g1
-  have g2 := abs_add ((inner - (l + lo)) + (l - L) + (lo - K * (12566158 / 2 ^ 43)))
+  have g2 := abs_add_le ((inner - (l + lo)) + (l - L) + (lo - K * (12566158 / 2 ^ 43)))
     (K * (11629056 / 2 ^ 24 + 12566158 / 2 ^ 43 - Real.log 2))
-  have g3 := abs_add ((inner - (l + lo)) + (l - L)) (lo - K * (12566158 / 2 ^ 43))
-  have g4 := abs_add (inner - (l + lo)) (l - L)
+  have g3 := abs_add_le ((inner - (l + lo)) + (l - L)) (lo - K * (12566158 / 2 ^ 43))
+  have g4 := abs_add_le (inner - (l + lo)) (l - L)
   -- `|l + lo| ≤ |L| + |l - L| + |K|·ln2Lo + |lo - K·ln2Lo|`.
   have f1 : l + lo = L + (l - L) + K * (12566158 / 2 ^ 43) + (lo - K * (12566158 / 2 ^ 43)) := by ring
   have f2 : |l + lo| ≤ |L| + |l - L| + |K| * (12566158 / 2 ^ 43) + |lo - K * (12566158 / 2 ^ 43)| := by
     rw [f1, ← hKc2]
-    have := abs_add (L + (l - L) + K * (12566158 / 2 ^ 43)) (lo - K * (12566158 / 2 ^ 43))
-    have := abs_add (L + (l - L)) (K * (12566158 / 2 ^ 43))
-    have := abs_add L (l - L)
+    have := abs_add_le (L + (l - L) + K * (12566158 / 2 ^ 43)) (lo - K * (12566158 / 2 ^ 43))
+    have := abs_add_le (L + (l - L)) (K * (12566158 / 2 ^ 43))
+    have := abs_add_le L (l - L)
     linarith
   rw [split]
   have hL0 := abs_nonneg L
@@ -1370,17 +1370,17 @@ theorem log_f32_error (x : BitVec 32) (hx : isFinite x = true) (hpos : 1 / 2 ^ 1
       rw [hu] at lo'
       linarith
     obtain ⟨inf, inn⟩ := add_err l _ hlf lof (by
-      have := abs_add (toReal l) (toReal (mul (kBits n) 0x35BFBE8E)); linarith [thr])
+      have := abs_add_le (toReal l) (toReal (mul (kBits n) 0x35BFBE8E)); linarith [thr])
     have inn' := inn.abs_sub_le
     have hinb : |toReal (add l (mul (kBits n) 0x35BFBE8E))| ≤ 3 := by
       have := abs_sub_abs_le_abs_sub (toReal (add l (mul (kBits n) 0x35BFBE8E)))
         (toReal l + toReal (mul (kBits n) 0x35BFBE8E))
-      have := abs_add (toReal l) (toReal (mul (kBits n) 0x35BFBE8E))
+      have := abs_add_le (toReal l) (toReal (mul (kBits n) 0x35BFBE8E))
       rw [hu] at inn'
       linarith
     obtain ⟨zf, zz⟩ := add_err _ _ Hf inf (by
       rw [Hv]
-      have := abs_add (((n : ℝ) - 128) * (11629056 / 2 ^ 24)) (toReal (add l (mul (kBits n) 0x35BFBE8E)))
+      have := abs_add_le (((n : ℝ) - 128) * (11629056 / 2 ^ 24)) (toReal (add l (mul (kBits n) 0x35BFBE8E)))
       rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 11629056 / 2 ^ 24)] at this
       have := mul_le_mul_of_nonneg_right hK2 (by norm_num : (0 : ℝ) ≤ 11629056 / 2 ^ 24)
       linarith [thr])

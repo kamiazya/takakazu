@@ -256,7 +256,12 @@ theorem gainProgram_run (a : List (BitVec 32)) (hlen : a.length = 51)
     (by simp only [Env.lookup, if_true]) 16]
   simp only [Option.bind_some, Env.lookup, Option.map_some, CmpOp.apply,
     show ("bit" = "r") = False by decide, if_false, if_true, clamp_word, hroot, hst]
-  rfl
+  -- `clamp_word` may not fire under `simp` when the `if` carries another `Decidable` instance.
+  first
+    | rfl
+    | (rw [clamp_word, hroot] <;> rfl)
+    | (rw [clamp_word] <;> rfl)
+    | (congr 2; refine (clamp_word _).trans ?_; rw [hroot] <;> rfl)
 
 /-! ## Rust and WGSL -/
 

@@ -254,6 +254,7 @@ theorem toNat_hi (x : BitVec 64) : (hi x).toNat = x.toNat / 2 ^ 32 := by
 theorem toNat_lo (x : BitVec 64) : (lo x).toNat = x.toNat % 2 ^ 32 := by
   rw [lo, BitVec.toNat_setWidth]
 
+set_option maxRecDepth 8192 in
 /-- The arithmetic of `pack_val`: an exponent field `E`, a sign `s` and the upper word `rhi` of
 a significand with its leading bit (and one more unit of the exponent when `c = 1`), added in
 one `u32` word above the lower word `rlo`, are the three fields of a 64-bit pattern. -/
@@ -266,7 +267,10 @@ theorem pack_nat (E s c rhi rlo : Nat) (hE1 : 1 ≤ E) (hE : E ≤ 2046) (hs : s
   -- depth under Lean v4.36: the word is below `2^32`, so `% 2^32` drops, and the two
   -- truncated subtractions agree.
   have hX : E * 2 ^ 20 + (rhi - (1 + c) * 2 ^ 20) + s * 2 ^ 31 < 2 ^ 32 := by
-    obtain ⟨rfl, hR⟩ | ⟨rfl, hR⟩ := hc <;> omega
+    obtain ⟨rfl, hR⟩ | ⟨rfl, hR⟩ := hc <;>
+      first
+        | omega
+        | (simp only [Nat.reducePow, Nat.reduceMul, Nat.reduceAdd] at hrh hR ⊢; omega)
   have hsub : rhi * 2 ^ 32 + rlo - (1 + c) * 2 ^ 52 = (rhi - (1 + c) * 2 ^ 20) * 2 ^ 32 + rlo := by
     omega
   rw [Nat.mod_eq_of_lt hX, hsub]

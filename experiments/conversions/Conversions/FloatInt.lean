@@ -61,7 +61,14 @@ theorem truncScaled_spec (e : Nat) (x : BitVec 32) :
   have hP : ((units x / 2 ^ e : Nat) : Int) * 2 ^ e = ((2 ^ e * (units x / 2 ^ e) : Nat) : Int) := by
     rw [Int.natCast_mul, Int.natCast_pow, Int.mul_comm]; rfl
   have hnat : (truncScaled e x).natAbs = units x / 2 ^ e := by
-    unfold truncScaled; split <;> simp
+    unfold truncScaled
+    split <;> first
+      | (simp; done)
+      | (simp only [Int.natAbs_neg, Int.natAbs_ofNat]; done)
+      | (simp only [Int.natAbs_neg, Int.natAbs_cast]; done)
+      | rfl
+      | (simp only [Int.natAbs_neg]; rfl)
+      | (simp only [Int.natAbs_neg]; omega)
   have hmul : truncScaled e x * 2 ^ e =
       if signBit x then -((2 ^ e * (units x / 2 ^ e) : Nat) : Int)
       else ((2 ^ e * (units x / 2 ^ e) : Nat) : Int) := by
@@ -271,6 +278,7 @@ theorem toU32_agrees (x : BitVec 32) (w : BitVec 32) (h : toU32 x = some w) :
     · rw [if_pos hs] at h
       cases h
       simp [hs]
+      try (constructor <;> split <;> (try rw [Int.toNat_eq_zero]) <;> omega)
     · rw [if_neg hs] at h
       split at h
       · cases h

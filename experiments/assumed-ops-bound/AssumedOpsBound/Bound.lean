@@ -214,7 +214,7 @@ theorem err_mul {a b A B : ℝ} (ha : |a| ≤ A) (hb : |b| ≤ B) :
   rw [show (1 + a) * (1 + b) - 1 = a + b + a * b by ring,
     show (1 + A) * (1 + B) - 1 = A + B + A * B by ring]
   calc |a + b + a * b| ≤ |a| + |b| + |a| * |b| := by
-        rw [← abs_mul]; exact (abs_add _ _).trans (add_le_add_right (abs_add _ _) _)
+        rw [← abs_mul]; exact (abs_add_le _ _).trans (add_le_add_right (abs_add_le _ _) _)
     _ ≤ A + B + A * B := by gcongr
 
 /-- `|e^s - 1| ≤ |s| + |s|²` for `|s| ≤ 1` (`Real.exp_bound` with two terms). -/
@@ -222,7 +222,7 @@ theorem exp_sub_one {s : ℝ} (hs : |s| ≤ 1) : |Real.exp s - 1| ≤ |s| + |s| 
   have h := Real.exp_bound hs (n := 2) (by norm_num)
   simp [Finset.sum_range_succ] at h
   calc |Real.exp s - 1| = |(Real.exp s - (1 + s)) + s| := by ring_nf
-    _ ≤ |Real.exp s - (1 + s)| + |s| := abs_add _ _
+    _ ≤ |Real.exp s - (1 + s)| + |s| := abs_add_le _ _
     _ ≤ |s| ^ 2 * (3 / 4) + |s| := by
         gcongr
         convert h using 2 <;> norm_num

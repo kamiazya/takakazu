@@ -83,8 +83,8 @@ theorem abs_two_le {δ₁ δ₂ : ℝ} (h₁ : |δ₁| ≤ u) (h₂ : |δ₂| �
     |δ₁ + δ₂ + δ₁ * δ₂| ≤ 2 * u + u ^ 2 := by
   have hm : |δ₁ * δ₂| ≤ u ^ 2 := by
     rw [abs_mul, sq]; exact mul_le_mul h₁ h₂ (abs_nonneg _) u_pos.le
-  calc |δ₁ + δ₂ + δ₁ * δ₂| ≤ |δ₁ + δ₂| + |δ₁ * δ₂| := abs_add _ _
-    _ ≤ |δ₁| + |δ₂| + |δ₁ * δ₂| := by gcongr; exact abs_add _ _
+  calc |δ₁ + δ₂ + δ₁ * δ₂| ≤ |δ₁ + δ₂| + |δ₁ * δ₂| := abs_add_le _ _
+    _ ≤ |δ₁| + |δ₂| + |δ₁ * δ₂| := by gcongr; exact abs_add_le _ _
     _ ≤ 2 * u + u ^ 2 := by linarith
 
 /-- The product `x · rne(1/c)` is the quotient times `1 + δ₁`, `|δ₁| ≤ u`, and is below
@@ -99,7 +99,7 @@ theorem mul_recip_exact (x c : BitVec 32) (hc : isFinite c = true)
   refine ⟨hrf, δ₁, hδ₁, ht, ?_⟩
   rw [ht, abs_mul]
   apply mul_le_mul_of_nonneg_left _ (abs_nonneg _)
-  calc |1 + δ₁| ≤ |(1 : ℝ)| + |δ₁| := abs_add _ _
+  calc |1 + δ₁| ≤ |(1 : ℝ)| + |δ₁| := abs_add_le _ _
     _ ≤ 1 + u := by rw [abs_one]; linarith
 
 /-- `2^127 · (1 + u)` is below the overflow threshold `2^128 − 2^103`. -/
@@ -121,7 +121,7 @@ theorem mul_recip_err (x c : BitVec 32) (hx : isFinite x = true) (hc : isFinite 
   refine ⟨hf, ?_⟩
   set q := toReal x / toReal c
   rw [hz, ht, show q * (1 + δ₁) * (1 + δ₂) + η - q = q * (δ₁ + δ₂ + δ₁ * δ₂) + η by ring]
-  calc |q * (δ₁ + δ₂ + δ₁ * δ₂) + η| ≤ |q * (δ₁ + δ₂ + δ₁ * δ₂)| + |η| := abs_add _ _
+  calc |q * (δ₁ + δ₂ + δ₁ * δ₂) + η| ≤ |q * (δ₁ + δ₂ + δ₁ * δ₂)| + |η| := abs_add_le _ _
     _ ≤ (2 * u + u ^ 2) * |q| + 1 / 2 ^ 150 := by
       rw [abs_mul, mul_comm]
       exact add_le_add (mul_le_mul_of_nonneg_right (abs_two_le hδ₁ hδ₂) (abs_nonneg q)) hη
@@ -156,7 +156,7 @@ theorem mul_recip_rel (x c : BitVec 32) (hx : isFinite x = true) (hc : isFinite 
       calc |η| ≤ 1 / 2 ^ 150 := hη
         _ = u * (1 / 2 ^ 126) := by unfold u; norm_num
         _ ≤ u * |q| := mul_le_mul_of_nonneg_left h.1 u_pos.le
-    calc |q * δ₁ + η| ≤ |q * δ₁| + |η| := abs_add _ _
+    calc |q * δ₁ + η| ≤ |q * δ₁| + |η| := abs_add_le _ _
       _ ≤ u * |q| + u * |q| := by
         rw [abs_mul, mul_comm]
         exact add_le_add (mul_le_mul_of_nonneg_right hδ₁ (abs_nonneg q)) hηq

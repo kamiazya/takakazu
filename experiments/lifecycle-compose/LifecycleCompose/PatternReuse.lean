@@ -112,11 +112,13 @@ theorem monInv_step {c a : Comp} {m : Mon} (hc : c.Inv) (hj : MonInv c a m) (op 
   have hr : patRef.step c.dropCache op = projR (transition c op) := (transition_dropCache hc op).symm
   cases h : transition c op with
   | error e =>
-    have : patRef.apply c.dropCache op = (c.dropCache, .error e) := by simp [Lifecycle.apply, hr, h, projR]
+    have : patRef.apply c.dropCache op = (c.dropCache, .error e) := by
+      simp [Lifecycle.apply, hr, h, projR] <;> rfl
     rw [this]; simp only [DerivedReuse.apply, h]; exact ⟨rfl, hv, hp⟩
   | ok r =>
     obtain ⟨c', o⟩ := r
-    have : patRef.apply c.dropCache op = (c'.dropCache, .ok o.erase) := by simp [Lifecycle.apply, hr, h, projR]
+    have : patRef.apply c.dropCache op = (c'.dropCache, .ok o.erase) := by
+      simp [Lifecycle.apply, hr, h, projR] <;> rfl
     rw [this, pattern_step_apply h]
     refine ⟨rfl, fun e he i' hs' hst => ?_, fun id i' hs' j' hj' => ?_⟩
     · by_cases hn : e ∈ c.cache
@@ -139,7 +141,10 @@ theorem monInv_step {c a : Comp} {m : Mon} (hc : c.Inv) (hj : MonInv c a m) (op 
         · simp [Mon.step, Mon.fill]
     · rcases (job_step h).2 id i' hs' j' hj' with ⟨i, hs, hj⟩ | ⟨x, y, p, rfl, rfl, he⟩ |
         ⟨i, j, ok, hs, hj, -, rfl, rfl⟩
-      · rw [pend_keep, hp id i hs j' hj]
+      · -- `refine` unifies up to unfolding `patRef` and the pair's `snd`, where `rw` does not.
+        first
+          | refine (pend_keep (o := o.erase) ?_).trans (hp id i hs j' hj)
+          | rw [pend_keep, hp id i hs j' hj]
         rintro a x y p t rfl ho
         have hlt := ((hc.live id i hs).2 j' hj).1
         obtain ⟨_, _, h⟩ := withLive_ok h
@@ -164,7 +169,7 @@ def patReuse : Reuse pattern where
     intro ops op c' o κ h hk
     rw [pattern_final] at h
     cases op <;> simp only [patHit] at hk <;> (try split at hk) <;> (try split at hk) <;>
-      simp only [Option.some.injEq, reduceCtorEq] at hk
+      (try simp only [Option.some.injEq, reduceCtorEq] at hk) <;> (try (simp at hk; done))
     subst hk
     rename_i v
     obtain ⟨i, e, hs, he, rfl, rfl, rfl, rfl, hst, -⟩ := query_hit_valid h

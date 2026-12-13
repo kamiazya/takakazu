@@ -279,7 +279,7 @@ theorem square_err (e A s η : ℝ) (hA : 0 < A) (he : |e - A| ≤ 6 * u * A)
       _ = (12 * u + 36 * u ^ 2) * (A * A) := by ring
   have h2 : e * e ≤ (1 + 6 * u) ^ 2 * (A * A) := by nlinarith
   have h3 : |s - A * A| ≤ |s - e * e| + |e * e - A * A| := by
-    have := abs_add (s - e * e) (e * e - A * A); rwa [show s - e * e + (e * e - A * A) = s - A * A by ring] at this
+    have := abs_add_le (s - e * e) (e * e - A * A); rwa [show s - e * e + (e * e - A * A) = s - A * A by ring] at this
   have h4 : u * (e * e) ≤ u * ((1 + 6 * u) ^ 2 * (A * A)) := mul_le_mul_of_nonneg_left h2 hu0.le
   have hc : (12 * u + 36 * u ^ 2) + u * (1 + 6 * u) ^ 2 ≤ 13.0001 * u := by
     have : u * (48 * u + 36 * u ^ 2) ≤ u * 0.0001 :=

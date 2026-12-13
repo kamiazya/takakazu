@@ -180,7 +180,7 @@ theorem reduce (x : BitVec 32) (hx : isFinite x = true) (h87 : |toReal x| ≤ 87
     have := abs_sub_abs_le_abs_sub (toReal (mul x 0x3FB8AA3B)) (toReal x * (12102203 / 2 ^ 23))
     linarith
   obtain ⟨htf, ht⟩ := add_err (mul x 0x3FB8AA3B) 0x42FF0000 hm0f (by decide) (by
-    rw [sv]; refine lt_of_le_of_lt (abs_add _ _) ?_
+    rw [sv]; refine lt_of_le_of_lt (abs_add_le _ _) ?_
     rw [abs_of_pos (by norm_num : (0 : ℝ) < 1275 / 10)]
     linarith)
   rw [sv] at ht
@@ -188,7 +188,7 @@ theorem reduce (x : BitVec 32) (hx : isFinite x = true) (h87 : |toReal x| ≤ 87
   rw [u_val] at et
   rw [← tVal_eq] at htf et
   have hut : |toReal (mul x 0x3FB8AA3B) + 1275 / 10| ≤ 254 := by
-    refine le_trans (abs_add _ _) ?_
+    refine le_trans (abs_add_le _ _) ?_
     rw [abs_of_pos (by norm_num : (0 : ℝ) < 1275 / 10)]; linarith
   -- `t` is within `2.3·10^-5` of `x·L + 127.5`.
   have heT : |toReal (tVal rne x) - (toReal x * (12102203 / 2 ^ 23) + 1275 / 10)| ≤
@@ -197,7 +197,7 @@ theorem reduce (x : BitVec 32) (hx : isFinite x = true) (h87 : |toReal x| ≤ 87
         = |(toReal (tVal rne x) - (toReal (mul x 0x3FB8AA3B) + 1275 / 10)) +
             (toReal (mul x 0x3FB8AA3B) - toReal x * (12102203 / 2 ^ 23))| := by ring_nf
       _ ≤ |toReal (tVal rne x) - (toReal (mul x 0x3FB8AA3B) + 1275 / 10)| +
-            |toReal (mul x 0x3FB8AA3B) - toReal x * (12102203 / 2 ^ 23)| := abs_add _ _
+            |toReal (mul x 0x3FB8AA3B) - toReal x * (12102203 / 2 ^ 23)| := abs_add_le _ _
       _ ≤ 23 / 10 ^ 6 := by nlinarith
   rw [abs_le] at heT hXL
   have hTpos : 0 < toReal (tVal rne x) := by linarith
@@ -243,7 +243,7 @@ theorem reduce (x : BitVec 32) (hx : isFinite x = true) (h87 : |toReal x| ≤ 87
       = |X * (1 - 12102203 / 2 ^ 23 * Real.log 2) +
           (X * (12102203 / 2 ^ 23) - ((ki : ℝ) - 127)) * Real.log 2| := by ring_nf
     _ ≤ |X * (1 - 12102203 / 2 ^ 23 * Real.log 2)| +
-          |(X * (12102203 / 2 ^ 23) - ((ki : ℝ) - 127)) * Real.log 2| := abs_add _ _
+          |(X * (12102203 / 2 ^ 23) - ((ki : ℝ) - 127)) * Real.log 2| := abs_add_le _ _
     _ ≤ 3466 / 10000 := by
       have : 87 * (2 / 10 ^ 8) + (1 / 2 + 23 / 10 ^ 6) * (287209 / 414355 + 1 / 10 ^ 10)
           ≤ (3466 / 10000 : ℝ) := by norm_num
@@ -281,7 +281,7 @@ theorem reduced (x : BitVec 32) (hx : isFinite x = true) (ki : ℕ) (h1 : 1 ≤ 
         = |(toReal x - ((ki : ℝ) - 127) * Real.log 2) +
             ((ki : ℝ) - 127) * (Real.log 2 - 11629056 / 2 ^ 24)| := by ring_nf
       _ ≤ |toReal x - ((ki : ℝ) - 127) * Real.log 2| +
-            |((ki : ℝ) - 127) * (Real.log 2 - 11629056 / 2 ^ 24)| := abs_add _ _
+            |((ki : ℝ) - 127) * (Real.log 2 - 11629056 / 2 ^ 24)| := abs_add_le _ _
       _ ≤ 3468 / 10000 := by
         have : (3466 / 10000 : ℝ) + 126 * (287209 / 414355 + 1 / 10 ^ 10 - 11629056 / 2 ^ 24)
             ≤ 3468 / 10000 := by norm_num
@@ -352,9 +352,9 @@ theorem reduced (x : BitVec 32) (hx : isFinite x = true) (ki : ℕ) (h1 : 1 ≤ 
         rw [hsplit]
     _ ≤ |ρ - (R1 - M2)| + |R1 - (toReal x - M1)| + |M2 - KC| +
           |((ki : ℝ) - 127) * (Real.log 2 - 11629056 / 2 ^ 24 - 12566158 / 2 ^ 43)| := by
-      refine le_trans (abs_add _ _) ?_
+      refine le_trans (abs_add_le _ _) ?_
       refine add_le_add_right (le_trans (abs_sub _ _) ?_) _
-      exact add_le_add_right (abs_add _ _) _
+      exact add_le_add_right (abs_add_le _ _) _
     _ ≤ 55 / 10 ^ 9 := by linarith
 
 /-! ## The polynomial -/
@@ -395,13 +395,13 @@ theorem horner_step (r q c : BitVec 32) (hr : isFinite r = true) (hq : isFinite 
   -- `|M - r·Q| ≤ u·R·(B + E) + 2^-150 + R·E`.
   have hMQ : |M - toReal r * Q| ≤ u * (R * (B + E)) + 1 / 2 ^ 150 + R * E := by
     calc |M - toReal r * Q| = |(M - toReal r * toReal q) + toReal r * (toReal q - Q)| := by ring_nf
-      _ ≤ |M - toReal r * toReal q| + |toReal r * (toReal q - Q)| := abs_add _ _
+      _ ≤ |M - toReal r * toReal q| + |toReal r * (toReal q - Q)| := abs_add_le _ _
       _ ≤ _ := by linarith
   have hcM : |toReal c + M| ≤ |toReal c| + R * B + (u * (R * (B + E)) + 1 / 2 ^ 150) + R * E := by
     calc |toReal c + M| = |toReal c + toReal r * Q + (M - toReal r * Q)| := by ring_nf
-      _ ≤ |toReal c + toReal r * Q| + |M - toReal r * Q| := abs_add _ _
+      _ ≤ |toReal c + toReal r * Q| + |M - toReal r * Q| := abs_add_le _ _
       _ ≤ |toReal c| + |toReal r * Q| + |M - toReal r * Q| := by
-        have := abs_add (toReal c) (toReal r * Q); linarith
+        have := abs_add_le (toReal c) (toReal r * Q); linarith
       _ ≤ _ := by linarith
   have hsmall : u * (R * (B + E)) + 1 / 2 ^ 150 ≤ 1 := by
     have : u * (R * (B + E)) ≤ u * 2 := mul_le_mul_of_nonneg_left hRBE u_pos.le
@@ -423,7 +423,7 @@ theorem horner_step (r q c : BitVec 32) (hr : isFinite r = true) (hq : isFinite 
   refine ⟨haf, ?_⟩
   calc |toReal (add c (mul r q)) - (toReal c + toReal r * Q)|
       = |(toReal (add c (mul r q)) - (toReal c + M)) + (M - toReal r * Q)| := by ring_nf
-    _ ≤ |toReal (add c (mul r q)) - (toReal c + M)| + |M - toReal r * Q| := abs_add _ _
+    _ ≤ |toReal (add c (mul r q)) - (toReal c + M)| + |M - toReal r * Q| := abs_add_le _ _
     _ ≤ E' := by linarith
 
 /-- `|c + ρ·Q| ≤ c + R·B` for `c ≥ 0`. -/
@@ -431,7 +431,7 @@ theorem horner_bound {c ρ Q R B B' : ℝ} (hρ : |ρ| ≤ R) (hQ : |Q| ≤ B) (
     (h : c + R * B ≤ B') : |c + ρ * Q| ≤ B' := by
   have hR0 : 0 ≤ R := le_trans (abs_nonneg _) hρ
   have : |ρ * Q| ≤ R * B := by rw [abs_mul]; exact mul_le_mul hρ hQ (abs_nonneg _) hR0
-  have := abs_add c (ρ * Q)
+  have := abs_add_le c (ρ * Q)
   rw [abs_of_nonneg hc] at this
   linarith
 
@@ -518,14 +518,14 @@ theorem approx (ρ : ℝ) (h : |ρ| ≤ 34661 / 100000) :
   have hc : |polyReal ρ - (1 + ρ + ρ ^ 2 / 2 + ρ ^ 3 / 6 + ρ ^ 4 / 24 + ρ ^ 5 / 120 +
       ρ ^ 6 / 720 + ρ ^ 7 / 5040)| ≤ 23 / 10 ^ 11 := by
     rw [hd]
-    have a1 := abs_add ((11184811 / 2 ^ 26 - 1 / 6) * ρ ^ 3 + (11184811 / 2 ^ 28 - 1 / 24) * ρ ^ 4 +
+    have a1 := abs_add_le ((11184811 / 2 ^ 26 - 1 / 6) * ρ ^ 3 + (11184811 / 2 ^ 28 - 1 / 24) * ρ ^ 4 +
       (8947849 / 2 ^ 30 - 1 / 120) * ρ ^ 5 + (11930465 / 2 ^ 33 - 1 / 720) * ρ ^ 6)
       ((13634817 / 2 ^ 36 - 1 / 5040) * ρ ^ 7)
-    have a2 := abs_add ((11184811 / 2 ^ 26 - 1 / 6) * ρ ^ 3 + (11184811 / 2 ^ 28 - 1 / 24) * ρ ^ 4 +
+    have a2 := abs_add_le ((11184811 / 2 ^ 26 - 1 / 6) * ρ ^ 3 + (11184811 / 2 ^ 28 - 1 / 24) * ρ ^ 4 +
       (8947849 / 2 ^ 30 - 1 / 120) * ρ ^ 5) ((11930465 / 2 ^ 33 - 1 / 720) * ρ ^ 6)
-    have a3 := abs_add ((11184811 / 2 ^ 26 - 1 / 6) * ρ ^ 3 + (11184811 / 2 ^ 28 - 1 / 24) * ρ ^ 4)
+    have a3 := abs_add_le ((11184811 / 2 ^ 26 - 1 / 6) * ρ ^ 3 + (11184811 / 2 ^ 28 - 1 / 24) * ρ ^ 4)
       ((8947849 / 2 ^ 30 - 1 / 120) * ρ ^ 5)
-    have a4 := abs_add ((11184811 / 2 ^ 26 - 1 / 6) * ρ ^ 3) ((11184811 / 2 ^ 28 - 1 / 24) * ρ ^ 4)
+    have a4 := abs_add_le ((11184811 / 2 ^ 26 - 1 / 6) * ρ ^ 3) ((11184811 / 2 ^ 28 - 1 / 24) * ρ ^ 4)
     have hn : |(11184811 / 2 ^ 26 - 1 / 6 : ℝ)| * (34661 / 100000) ^ 3 +
         |(11184811 / 2 ^ 28 - 1 / 24 : ℝ)| * (34661 / 100000) ^ 4 +
         |(8947849 / 2 ^ 30 - 1 / 120 : ℝ)| * (34661 / 100000) ^ 5 +
@@ -650,7 +650,7 @@ theorem exp_f32_error (x : BitVec 32) (hx : isFinite x = true) (h87 : |toReal x|
           Real.exp (toReal r)) + (Real.exp (toReal r) - Real.exp ρt)| := by ring_nf
       _ ≤ |P - polyReal (toReal r)| + |polyReal (toReal r) - Real.exp (toReal r)| +
           |Real.exp (toReal r) - Real.exp ρt| :=
-        le_trans (abs_add _ _) (add_le_add_right (abs_add _ _) _)
+        le_trans (abs_add_le _ _) (add_le_add_right (abs_add_le _ _) _)
       _ ≤ _ := by linarith
   have hc : (71367 / 500000000000 + 61 / 10 ^ 10 : ℝ) ≤
       (71367 / 500000000000 + 61 / 10 ^ 10) / (6534 / 10000) * Real.exp ρt := by
@@ -706,7 +706,7 @@ theorem exp_f32_error (x : BitVec 32) (hx : isFinite x = true) (h87 : |toReal x|
   have hn : (283 / 10 ^ 9 : ℝ) + u * (1 + 283 / 10 ^ 9) ≤ 6 * u := by rw [u_val]; norm_num
   calc |P * S * (1 + δ) - Real.exp ρt * S|
       = |(P * S - Real.exp ρt * S) + P * S * δ| := by ring_nf
-    _ ≤ |P * S - Real.exp ρt * S| + |P * S * δ| := abs_add _ _
+    _ ≤ |P * S - Real.exp ρt * S| + |P * S * δ| := abs_add_le _ _
     _ ≤ 283 / 10 ^ 9 * (Real.exp ρt * S) + u * ((1 + 283 / 10 ^ 9) * (Real.exp ρt * S)) :=
         add_le_add hdiff hδPS
     _ = (283 / 10 ^ 9 + u * (1 + 283 / 10 ^ 9)) * (Real.exp ρt * S) := by ring

@@ -80,19 +80,26 @@ theorem apply_eq (cfg : Cfg) (c : Comp) (op : Op) :
   | ok r =>
     obtain ⟨e, o⟩ := r
     simp [apply, h, final_prod, heat_final, pattern_final, parts, Comp.run]
-  | error f => simp [apply, h]
+    -- `simp` may stop at the product's `final` when its state type is the layer's, not `St`.
+    try (refine Prod.ext (Prod.ext rfl ?_) rfl
+         exact (final_prod _ _).trans (by simp [heat_final, pattern_final]))
+  | error f => simp [apply, h] <;> rfl
 
 theorem final_eq (cfg : Cfg) (c : Comp) (ops : List Op) :
     (layer cfg).toLifecycle.final (parts c) ops = parts (final cfg c ops) := by
   induction ops generalizing c with
   | nil => rfl
-  | cons op ops ih => rw [Lifecycle.final_cons, apply_eq, ih]; rfl
+  | cons op ops ih =>
+    first
+      | (rw [Lifecycle.final_cons, apply_eq, ih]; rfl)
+      | exact (congrArg (fun s => (layer cfg).toLifecycle.final s ops)
+          (congrArg Prod.fst (apply_eq cfg c op))).trans (ih _)
 
 theorem results_eq (cfg : Cfg) (c : Comp) (ops : List Op) :
     (layer cfg).toLifecycle.results (parts c) ops = results cfg c ops := by
   induction ops generalizing c with
   | nil => rfl
-  | cons op ops ih => simp only [Lifecycle.results, results, apply_eq, ih]
+  | cons op ops ih => simp only [Lifecycle.results, results, apply_eq, ih] <;> rfl
 
 theorem lefts_fwd (cfg : Cfg) (c : Comp) (op : Op) : lefts ((layer cfg).fwd (parts c) op) = fwdH cfg c op := by
   simp only [Layer.fwd, plan_eq, fwdH]
@@ -106,12 +113,26 @@ theorem lefts_fwdOf (cfg : Cfg) (c : Comp) (ops : List Op) :
     lefts ((layer cfg).fwdOf (parts c) ops) = hopsOf cfg c ops := by
   induction ops generalizing c with
   | nil => rfl
-  | cons op ops ih => rw [Layer.fwdOf, lefts_append, apply_eq, ih, lefts_fwd, hopsOf]
+  | cons op ops ih =>
+    first
+      | rw [Layer.fwdOf, lefts_append, apply_eq, ih, lefts_fwd, hopsOf]
+      | exact (lefts_append ((layer cfg).fwd (parts c) op)
+            ((layer cfg).fwdOf ((layer cfg).toLifecycle.apply (parts c) op).1 ops)).trans
+          (congrArg₂ (· ++ ·) (lefts_fwd cfg c op)
+            ((congrArg (fun s => lefts ((layer cfg).fwdOf s ops))
+              (congrArg Prod.fst (apply_eq cfg c op))).trans (ih _)))
 
 theorem rights_fwdOf (cfg : Cfg) (c : Comp) (ops : List Op) :
     rights ((layer cfg).fwdOf (parts c) ops) = popsOf cfg c ops := by
   induction ops generalizing c with
   | nil => rfl
-  | cons op ops ih => rw [Layer.fwdOf, rights_append, apply_eq, ih, rights_fwd, popsOf]
+  | cons op ops ih =>
+    first
+      | rw [Layer.fwdOf, rights_append, apply_eq, ih, rights_fwd, popsOf]
+      | exact (rights_append ((layer cfg).fwd (parts c) op)
+            ((layer cfg).fwdOf ((layer cfg).toLifecycle.apply (parts c) op).1 ops)).trans
+          (congrArg₂ (· ++ ·) (rights_fwd cfg c op)
+            ((congrArg (fun s => rights ((layer cfg).fwdOf s ops))
+              (congrArg Prod.fst (apply_eq cfg c op))).trans (ih _)))
 
 end LifecycleCompose.FT

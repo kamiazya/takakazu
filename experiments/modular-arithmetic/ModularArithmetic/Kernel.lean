@@ -157,7 +157,12 @@ theorem addE_computes (m : Nat) : Computes (addE m) (addW m) := by
     -- second `split` finds no `if` to split (its condition is already a hypothesis); `if_pos`
     -- and `if_neg` take any instance.
     split <;> rename_i hc <;>
-      first | rw [if_pos hc] | rw [if_neg hc] | simp only [hc, eq_self_iff_true, ↓reduceIte]
+      first
+        | rw [if_pos hc]
+        | rw [if_neg hc]
+        | (simp only [hc, Bool.false_eq_true, Bool.true_eq_false, ↓reduceIte]; done)
+        | (simp; done)
+        | simp only [hc, eq_self_iff_true, ↓reduceIte]
 
 theorem subE_computes (m : Nat) : Computes (subE m) (subW m) := by
   intro env x y
@@ -167,7 +172,12 @@ theorem subE_computes (m : Nat) : Computes (subE m) (subW m) := by
     -- second `split` finds no `if` to split (its condition is already a hypothesis); `if_pos`
     -- and `if_neg` take any instance.
     split <;> rename_i hc <;>
-      first | rw [if_pos hc] | rw [if_neg hc] | simp only [hc, eq_self_iff_true, ↓reduceIte]
+      first
+        | rw [if_pos hc]
+        | rw [if_neg hc]
+        | (simp only [hc, Bool.false_eq_true, Bool.true_eq_false, ↓reduceIte]; done)
+        | (simp; done)
+        | simp only [hc, eq_self_iff_true, ↓reduceIte]
 
 theorem mulSmallE_computes (m : Nat) : Computes (mulSmallE m) (mulSmallW m) := by
   intro env x y
