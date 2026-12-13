@@ -451,7 +451,7 @@ def translationUnit (text : String) : Except String (List (String × String)) :=
 start of each line, as in `check.sh` and `printer-check`. -/
 def stripPublic (text : String) : String :=
   "\n".intercalate ((text.splitOn "\n").map fun l =>
-    if l.startsWith "public fn " then l.drop "public ".length else l)
+    if l.startsWith "public fn " then (l.drop "public ".length).copy else l)
 
 /-- A single expression, in canonical form (for the fixtures below). -/
 def expr (text : String) : Except String String := do

@@ -120,10 +120,10 @@ def ilog2Aux : Nat → Nat → Nat
 theorem ilog2Aux_eq : ∀ fuel n, n ≤ fuel → ilog2Aux fuel n = n.log2
   | 0, n, h => by rw [Nat.le_zero.1 h, Nat.log2_zero]; rfl
   | fuel + 1, n, h => by
-    rw [ilog2Aux, Nat.log2]
-    split
-    · rw [ilog2Aux_eq fuel (n / 2) (by omega)]
-    · rfl
+    rw [ilog2Aux, Nat.log2_def]
+    by_cases h2 : 2 ≤ n
+    · rw [ite_eq_left (show n ≥ 2 from h2), ite_eq_left h2, ilog2Aux_eq fuel (n / 2) (by omega)]
+    · rw [ite_eq_right (show ¬n ≥ 2 from h2), ite_eq_right h2]
 
 /-- `⌊log2 n⌋` (`0` for `n = 0`), defined by structural recursion so that the kernel evaluates
 it and concrete statements are decided by `decide +kernel`. It is `Nat.log2` (`ilog2_eq`); the

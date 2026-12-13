@@ -84,7 +84,8 @@ theorem cellIndex_eval (P : Params) (hP : P.valid = true) (j i : Nat) (hj : j + 
     (hI : env.lookup "i" = some (false, BitVec.ofNat 32 i)) (d : Nat) (hd : d < 2 ^ 32) :
     ∃ x, (plus (cellIndex P) d).eval env = some x ∧
       x.toNat = ((j + 1) * P.n + (i + 1) + d) % 2 ^ 32 := by
-  simp only [Params.valid, Bool.and_eq_true, decide_eq_true_eq, maxSide] at hP
+  simp only [Params.valid, Bool.and_eq_true, decide_eq_true_eq] at hP
+  simp only [maxSide] at hP
   have hn : P.n ≤ 64 := hP.1.1.2
   refine ⟨_, by simp [plus, cellIndex, Ir.Expr.eval, hJ, hI]; rfl, ?_⟩
   have hk : (j + 1) * P.n + (i + 1) < 2 ^ 32 := by
@@ -195,7 +196,8 @@ theorem iter (P : Params) (hP : P.valid = true) (cur prev : List F) (hc : cur.le
       ([("j", false, BitVec.ofNat 32 j)], [], [cur, mid ops P cur prev j i]) =
       some ([("j", false, BitVec.ofNat 32 j)], [], [cur, mid ops P cur prev j (i + 1)]) := by
   have hv := hP
-  simp only [Params.valid, Bool.and_eq_true, decide_eq_true_eq, maxSide] at hv
+  simp only [Params.valid, Bool.and_eq_true, decide_eq_true_eq] at hv
+  simp only [maxSide] at hv
   have hJ : Ir.Env.lookup [("i", false, BitVec.ofNat 32 i), ("j", false, BitVec.ofNat 32 j)] "j" =
       some (false, BitVec.ofNat 32 j) := by simp [Ir.Env.lookup]
   have hI : Ir.Env.lookup [("i", false, BitVec.ofNat 32 i), ("j", false, BitVec.ofNat 32 j)] "i" =
@@ -337,9 +339,9 @@ theorem program_runWith (P : Params) (hP : P.valid = true) (cur prev : List F)
     (program P).runWith ops OobOf.trap [cur, prev] = some [cur, next ops P cur prev] := by
   have hv := hP
   simp only [Params.valid, Bool.and_eq_true, decide_eq_true_eq] at hv
-  simp only [Ir.F32IndexedProgram.runWith, program]
-  rw [if_pos ⟨rfl, by simp [hc, hp]⟩,
-    show [cur, prev] = [cur, mid ops P cur prev 0 0] by rw [mid_start ops P cur prev hp],
+  rw [Ir.F32IndexedProgram.runWith, if_pos ⟨rfl, by simp [hc, hp, program]⟩]
+  simp only [program]
+  rw [show [cur, prev] = [cur, mid ops P cur prev 0 0] by rw [mid_start ops P cur prev hp],
     execFIStmts_cons ops _ _ _ _ _ ((Ir.FIStmt.exec_loop ops _ _ _ _ _).trans
       (outer_loop ops P hP cur prev hc (P.n - 2) (by omega)))]
   simp only [Ir.execFIStmts, Option.map_some, mid_end]

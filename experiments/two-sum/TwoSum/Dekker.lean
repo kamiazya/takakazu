@@ -57,7 +57,7 @@ theorem prod_units {x y : Int} {i j : Nat} (h : 149 ≤ i + j) (hx : Dvd2 i x) (
 theorem natAbs_scaled {x y Y : Int} (h : x * y = Y * ((2 ^ 149 : Nat) : Int)) :
     Y.natAbs * 2 ^ 149 = x.natAbs * y.natAbs := by
   have := congrArg Int.natAbs h
-  rw [Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_ofNat] at this
+  rw [Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_natCast] at this
   exact this.symm
 
 /-- Bounds of the factors bound their product in units. -/

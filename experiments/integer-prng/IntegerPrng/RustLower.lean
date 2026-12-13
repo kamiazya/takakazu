@@ -56,7 +56,8 @@ theorem Ir.Instr.toRust_exec (i : Ir.Instr) (h : i.shift < 32) (s v : BitVec 32)
   rcases i with ⟨d, k⟩
   cases d <;>
     simp_all [Ir.Instr.toRust, Ir.Instr.eval, Ir.Dir.toRust, Stmt.exec, Expr.eval, bodyEnv,
-      Env.lookup, Env.set, BinOp.apply]
+      Env.lookup, Env.set, BinOp.apply] <;>
+    simp [Nat.mod_eq_of_lt hlt, h]
 
 theorem Ir.Instr.toRust_exec_none (i : Ir.Instr) (h : ¬ i.shift < 32) (s v : BitVec 32) :
     i.toRust.exec (bodyEnv s v) = none := by
@@ -67,7 +68,8 @@ theorem Ir.Instr.toRust_exec_none (i : Ir.Instr) (h : ¬ i.shift < 32) (s v : Bi
       simp [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
     cases d <;>
       simp_all [Ir.Instr.toRust, Ir.Dir.toRust, Stmt.exec, Expr.eval, bodyEnv,
-        Env.lookup, BinOp.apply]
+        Env.lookup, BinOp.apply] <;>
+      omega
   · have hlt' : ¬ k < 4294967296 := hlt
     cases d <;>
       simp [Ir.Instr.toRust, Ir.Dir.toRust, Stmt.exec, Expr.eval, bodyEnv, Env.lookup, hlt']

@@ -173,10 +173,12 @@ def divWord (a b : BitVec 32) : BitVec 32 :=
 theorem lnsMul_eval (a b : BitVec 32) : lnsMul.eval [a, b] = some (mulWord a b) := by
   simp [Program.eval, lnsMul, guarded, fitExpr, expOf, signXor, execStmts, Stmt.exec, Expr.eval,
     paramEnv, Env.lookup, mulWord, fitWord, signWord, CmpOp.apply]
+  rfl
 
 theorem lnsDiv_eval (a b : BitVec 32) : lnsDiv.eval [a, b] = some (divWord a b) := by
   simp [Program.eval, lnsDiv, guarded, fitExpr, expOf, signXor, execStmts, Stmt.exec, Expr.eval,
     paramEnv, Env.lookup, divWord, fitWord, signWord, CmpOp.apply]
+  rfl
 
 /-! ## The words compute the model -/
 
@@ -223,8 +225,10 @@ theorem fitWord_spec (t sw : BitVec 32) (s : Bool) (e : Int) (he : -65534 ≤ e 
   have c2 : (32769 : BitVec 32).toNat = 32769 := rfl
   have c3 : (98303 : BitVec 32).toNat = 98303 := rfl
   have c4 : (2 : Nat) ^ 32 = 4294967296 := rfl
+  have hE : eMax = 32767 := rfl
   unfold fitWord fit
-  simp only [BitVec.ult, eMax, c2, c3, decide_eq_true_eq]
+  rw [hE]
+  simp only [BitVec.ult, c2, c3, decide_eq_true_eq]
   by_cases h1 : e < -32767
   · rw [if_pos (by omega), if_neg (by omega), if_pos h1]
     simp only [Res.toWord]
@@ -266,7 +270,8 @@ theorem mulWord_spec (x y : Res) (hx : x.Valid) (hy : y.Valid) :
     | ok b =>
       have hy : b.Valid := hy
       have hb := valid_not_exceptional hy
-      simp only [mulWord, Res.toWord, Res.bind₂, if_neg ha, if_neg hb]
+      show mulWord a.toWord b.toWord = (mul a b).toWord
+      rw [mulWord, if_neg ha, if_neg hb]
       cases a with
       | zero => cases b <;> simp [Val.toWord, mul, Res.toWord]
       | nz sa ea =>
@@ -300,7 +305,8 @@ theorem divWord_spec (x y : Res) (hx : x.Valid) (hy : y.Valid) :
     | ok b =>
       have hy : b.Valid := hy
       have hb := valid_not_exceptional hy
-      simp only [divWord, Res.toWord, Res.bind₂, if_neg ha, if_neg hb]
+      show divWord a.toWord b.toWord = (div a b).toWord
+      rw [divWord, if_neg ha, if_neg hb]
       cases b with
       | zero => cases a <;> simp [Val.toWord, div, Res.toWord]
       | nz sb eb =>

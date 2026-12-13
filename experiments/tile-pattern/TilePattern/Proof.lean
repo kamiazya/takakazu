@@ -14,8 +14,8 @@ definitions of the IR's semantics (`iterMasked`, `iterPlain`, by `rfl`): it ors 
 new byte `nvW` (or `nbW`) shifted by `(j << 3) & 24`, words of `BitVec 32` written as the
 program writes them. The words are then related to the natural numbers of the models one
 operation at a time (`BitVec.toNat_add`, `BitVec.toNat_udiv`, `BitVec.toNat_umod`,
-`Nat.and_two_pow_sub_one_eq_mod`, `Nat.testBit_to_div_mod`, `Nat.two_pow_add_eq_or_of_lt`, all
-from Lean core) and `omega`. No proof here uses `bv_decide` or `native_decide`.
+`Nat.and_two_pow_sub_one_eq_mod`, `Nat.testBit_eq_decide_div_mod_eq`,
+`Nat.two_pow_add_eq_or_of_lt`, all from Lean core) and `omega`. No proof here uses `bv_decide` or `native_decide`.
 -/
 
 namespace TilePattern
@@ -165,7 +165,7 @@ theorem bitW_eq_zero (g : BitVec 32) (n : Nat) :
     ((g >>> n) &&& 1) = 0 ↔ g.toNat.testBit n = false := by
   rw [BitVec.toNat_eq, BitVec.toNat_and, BitVec.toNat_ushiftRight]
   have : (1 : BitVec 32).toNat = 1 := rfl
-  rw [this, Nat.and_one_is_mod, Nat.testBit_to_div_mod, Nat.shiftRight_eq_div_pow]
+  rw [this, Nat.and_one_is_mod, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
   simp
   omega
 
@@ -231,7 +231,8 @@ theorem nbW_toNat (g0 g1 w channels width scale amp word : BitVec 32) (j : Nat) 
   rw [satW_toNat _ _ _ (by rw [hv]; omega) (by rw [ha]; omega),
     patBitW_eq _ _ _ (by rw [cellW_toNat]; exact cellOf_lt ..), cellW_toNat, hv, ha]
   unfold tileByte
-  simp only [cellOf]
+  try simp only
+  rw [cellOf]
   split <;> split <;> simp_all
 
 theorem chanW_toNat (w channels : BitVec 32) (j : Nat) :

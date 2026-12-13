@@ -59,7 +59,8 @@ theorem Ir.Instr.toWgsl_exec (i : Ir.Instr) (h : i.shift < 32) (s v : BitVec 32)
   rcases i with ⟨d, k⟩
   cases d <;>
     simp_all [Ir.Instr.toWgsl, Ir.Instr.eval, Ir.Dir.toWgsl, Stmt.exec, Expr.eval, wgslBodyEnv,
-      Env.lookup, Env.set, BinOp.apply, BinOp.canOverflow]
+      Env.lookup, Env.set, BinOp.apply, BinOp.canOverflow] <;>
+    simp [Nat.mod_eq_of_lt hlt, h]
 
 theorem Ir.Instr.toWgsl_exec_none (i : Ir.Instr) (h : ¬ i.shift < 32) (s v : BitVec 32) :
     i.toWgsl.exec (wgslBodyEnv s v) = none := by

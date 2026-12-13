@@ -137,11 +137,15 @@ theorem policies_of_inRange {a b : Int} (h : InRange (a + b)) :
 /-- `checkedAdd` fails exactly where Lean core's `BitVec.saddOverflow` holds. -/
 theorem checkedAdd_toInt (a b : BitVec 32) :
     checkedAdd a.toInt b.toInt = if a.saddOverflow b then none else some (a.toInt + b.toInt) := by
-  simp only [checkedAdd, InRange, min, max, BitVec.saddOverflow, Nat.add_one_sub_one,
+  simp only [checkedAdd, BitVec.saddOverflow, Nat.add_one_sub_one,
     ge_iff_le, Bool.or_eq_true, decide_eq_true_eq]
-  by_cases h : -2 ^ 31 ≤ a.toInt + b.toInt ∧ a.toInt + b.toInt ≤ 2 ^ 31 - 1
-  · rw [if_pos h, if_neg (by omega)]
-  · rw [if_neg h, if_pos (by omega)]
+  by_cases h : InRange (a.toInt + b.toInt)
+  · have h' := h
+    simp only [InRange, min, max] at h'
+    rw [ite_eq_left h, ite_eq_right (by omega)]
+  · have h' := h
+    simp only [InRange, min, max] at h'
+    rw [ite_eq_right h, ite_eq_left (by omega)]
 
 /-- `i32` to `u32`, saturating: negative values become `0`. -/
 def toU32Saturating (a : Int) : Nat := a.toNat

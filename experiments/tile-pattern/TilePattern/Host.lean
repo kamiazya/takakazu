@@ -167,7 +167,7 @@ theorem hostPixel_getElem? (g0 g1 channels mask width height scale amp : Nat) (i
       rw [Nat.mod_mul_right_div_self]; exact Nat.mod_lt _ hw
     rw [List.getElem?_range hx, Option.bind_some]
     unfold writePixel
-    rw [List.getElem?_map, List.getElem?_range (Nat.mod_lt _ hc), Option.map_some',
+    rw [List.getElem?_map, List.getElem?_range (Nat.mod_lt _ hc), Option.map_some,
       Nat.mod_mul_right_div_self, Nat.mod_mul_right_mod, Nat.div_div_eq_div_mul]
   · rw [if_neg hn]
     have hy : ¬ n / (channels * width) < height := by
@@ -197,7 +197,7 @@ theorem hostWord_getElem? (g0 g1 channels mask width height scale amp : Nat) (im
       generalize width * height * channels = L at hn ⊢; omega
     rw [List.getElem?_range hw, Option.bind_some]
     unfold unpack
-    rw [List.getElem?_map, List.getElem?_range (Nat.mod_lt _ (by decide)), Option.map_some']
+    rw [List.getElem?_map, List.getElem?_range (Nat.mod_lt _ (by decide)), Option.map_some]
   · rw [if_neg hn, if_neg hn]
 
 /-- The byte at offset `b = (y · width + x) · channels + c` is the same in both hosts. -/

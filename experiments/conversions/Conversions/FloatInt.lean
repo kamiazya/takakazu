@@ -275,7 +275,7 @@ theorem toU32_agrees (x : BitVec 32) (w : BitVec 32) (h : toU32 x = some w) :
       split at h
       · cases h
         have := units_div_le x 32 (Or.inr rfl) ‹_›
-        simp only [hs, Bool.false_eq_true, if_false, Int.toNat_ofNat, BitVec.toNat_ofNat]
+        simp only [hs, Bool.false_eq_true, if_false, Int.toNat_natCast, BitVec.toNat_ofNat]
         constructor <;> split <;> omega
       · cases h
   · simp only [Bool.not_eq_true] at hf

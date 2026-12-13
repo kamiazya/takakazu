@@ -152,7 +152,7 @@ def program (P : Params) : Ir.ArrayProgram where
 theorem names_nodup_max : ((List.range maxCells).map name).Nodup := by decide
 
 theorem names_nodup {n : Nat} (h : n ≤ maxCells) : ((List.range n).map name).Nodup := by
-  apply names_nodup_max.sublist
+  refine List.Nodup.sublist ?_ names_nodup_max
   apply List.Sublist.map
   rw [List.range_eq_range' , List.range_eq_range']
   exact List.range'_sublist_right.mpr h
@@ -178,7 +178,7 @@ theorem lookup_name {n : Nat} (hn : n ≤ maxCells) (u : List (BitVec 32)) (hu :
     Ir.Env.lookup (Ir.paramEnv ((List.range n).map name) u) (name j) = some (false, cell u j) := by
   have := lookup_paramEnv ((List.range n).map name) u j (names_nodup hn) (by simp [hu])
     (by simp [hj])
-  simpa using this
+  simpa [cell] using this
 
 theorem cellExpr_eval (P : Params) (hn : P.n ≤ maxCells) (u : List (BitVec 32))
     (hu : u.length = P.n) {i : Nat} (hi : i < P.n) :

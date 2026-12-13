@@ -1,4 +1,4 @@
-import Mathlib.Data.Real.Pi.Bounds
+import Mathlib.Analysis.Real.Pi.Bounds
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 import Binary32Real.Exp
 import F32Transcendentals.SinCos

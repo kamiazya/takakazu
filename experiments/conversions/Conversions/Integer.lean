@@ -87,7 +87,7 @@ theorem sNarrow_agree {k : Nat} {a : Int} (hk : 0 < k) (h : SInRange k a) :
   refine ⟨?_, ?_, if_pos (by simp only [SInRange]; exact h)⟩
   · have hcast : ((2 ^ k : Nat) : Int) = 2 * 2 ^ (k - 1) := by rw [Int.natCast_pow]; exact hp
     simp only [sWrapping]
-    apply Int.bmod_eq_self_of_le <;> rw [hcast] <;> omega
+    apply Int.bmod_eq_of_le <;> rw [hcast] <;> omega
   · simp only [sSaturating]
     omega
 

@@ -111,6 +111,7 @@ theorem U32ParamProgram.checked_nil (c : IndexedProgram) :
     (U32ParamProgram.mk [] c).checked = c.checked := by
   simp [U32ParamProgram.checked, IndexedProgram.checked, U32ParamProgram.names,
     U32ParamProgram.paramsRead]
+  rfl
 
 /-- With the array named `state`, a program without parameters passes the check exactly when its
 core program does. -/

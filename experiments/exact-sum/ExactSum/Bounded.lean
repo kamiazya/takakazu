@@ -219,7 +219,7 @@ theorem encode_add (i j : Int) : (encode i + encode j) % (2 * half) = encode (i 
   have h1 := encode_cast i
   have h2 := encode_cast j
   have h3 := encode_cast (i + j)
-  simp only [Int.ofNat_eq_coe, Int.ofNat_emod, Int.natCast_add] at h1 h2 h3 ⊢
+  simp only [Int.ofNat_eq_coe, Int.natCast_emod, Int.natCast_add] at h1 h2 h3 ⊢
   rw [h1, h2, h3, ← Int.add_emod]
 
 theorem decode_encode (i : Int) (h1 : -(half : Int) ≤ i) (h2 : i < half) :
@@ -229,7 +229,7 @@ theorem decode_encode (i : Int) (h1 : -(half : Int) ≤ i) (h2 : i < half) :
   have hc := encode_cast i
   by_cases hn : i < 0
   · have : i % ((2 * half : Nat) : Int) = i + ((2 * half : Nat) : Int) := by
-      rw [← Int.add_emod_self]; exact Int.emod_eq_of_lt (by omega) (by omega)
+      rw [← Int.add_emod_right]; exact Int.emod_eq_of_lt (by omega) (by omega)
     rw [this] at hc
     rw [if_neg (by omega)]
     omega

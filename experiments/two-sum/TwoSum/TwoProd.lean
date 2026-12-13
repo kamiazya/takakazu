@@ -75,7 +75,7 @@ theorem mul_rn {a b : BitVec 32} (ha : isFinite a = true) (hb : isFinite b = tru
   have hs := signedUnits_mul a b
   have hn : units a * units b = X.natAbs * 2 ^ 149 := by
     have := congrArg Int.natAbs hX
-    rw [Int.natAbs_mul, Int.natAbs_mul, natAbs_signedUnits, natAbs_signedUnits, Int.natAbs_ofNat] at this
+    rw [Int.natAbs_mul, Int.natAbs_mul, natAbs_signedUnits, natAbs_signedUnits, Int.natAbs_natCast] at this
     exact this
   have e : mul a b = ofRat (signBit a != signBit b) X.natAbs 1 := by
     have e0 : mul a b = ofRat (signBit a != signBit b) (units a * units b) (2 ^ 149) := by
@@ -105,7 +105,7 @@ theorem fma_eq {a b c : BitVec 32} (ha : isFinite a = true) (hb : isFinite b = t
       (X + signedUnits c) * ((2 ^ 149 : Nat) : Int) := by rw [hX, Int.add_mul]
   have e2 : (X * ((2 ^ 149 : Nat) : Int) + signedUnits c * ((2 ^ 149 : Nat) : Int)).natAbs =
       (X + signedUnits c).natAbs * 2 ^ 149 := by
-    rw [← Int.add_mul, Int.natAbs_mul, Int.natAbs_ofNat]
+    rw [← Int.add_mul, Int.natAbs_mul, Int.natAbs_natCast]
   simp only [fma, not_isNaN_of_isFinite ha, not_isNaN_of_isFinite hb, not_isNaN_of_isFinite hc,
     not_isInf_of_isFinite ha, not_isInf_of_isFinite hb, not_isInf_of_isFinite hc, Bool.or_false,
     Bool.false_eq_true, if_false, hX, roundSum]
@@ -133,7 +133,7 @@ theorem prod_err_rep {A B X : Int} (hA : RepI A) (hB : RepI B) (hk : 149 ≤ E A
     RepI (X - rn X) ∧ (X - rn X).natAbs ≤ maxUnits := by
   have hn : A.natAbs * B.natAbs = X.natAbs * 2 ^ 149 := by
     have := congrArg Int.natAbs hX
-    rwa [Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_ofNat] at this
+    rwa [Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_natCast] at this
   have hK : E A + E B = (E A + E B - 149) + 149 := by omega
   generalize E A + E B - 149 = K at hK
   -- `2^K` divides `X`.
@@ -181,7 +181,7 @@ theorem twoProd_exact {a b : BitVec 32} (ha : isFinite a = true) (hb : isFinite 
     unfold E; rw [natAbs_signedUnits, natAbs_signedUnits]; exact hk
   -- The exact product is an integer number `X` of units.
   have hd : ((2 ^ 149 : Nat) : Int) ∣ signedUnits a * signedUnits b := by
-    rw [← Int.natAbs_dvd_natAbs, Int.natAbs_ofNat, Int.natAbs_mul]
+    rw [← Int.natAbs_dvd_natAbs, Int.natAbs_natCast, Int.natAbs_mul]
     have h1 : 2 ^ (E (signedUnits a) + E (signedUnits b)) ∣
         (signedUnits a).natAbs * (signedUnits b).natAbs := by
       rw [Nat.pow_add]

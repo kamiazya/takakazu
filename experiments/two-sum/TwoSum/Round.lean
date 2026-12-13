@@ -227,7 +227,7 @@ def Dvd2 (k : Nat) (z : Int) : Prop := ((2 ^ k : Nat) : Int) ∣ z
 
 theorem dvd2_iff {k : Nat} {z : Int} : Dvd2 k z ↔ 2 ^ k ∣ z.natAbs := by
   unfold Dvd2
-  rw [← Int.natAbs_dvd_natAbs, Int.natAbs_ofNat]
+  rw [← Int.natAbs_dvd_natAbs, Int.natAbs_natCast]
 
 theorem Dvd2.mono {j k : Nat} {z : Int} (h : j ≤ k) (hd : Dvd2 k z) : Dvd2 j z :=
   dvd2_iff.2 (Nat.dvd_trans (Nat.pow_dvd_pow 2 h) (dvd2_iff.1 hd))
@@ -291,7 +291,7 @@ theorem repI_two_mul {A : Int} (hA : RepI A) : RepI (2 * A) := by
   · have h := dvd2_of_repI hA
     unfold Dvd2 at *
     have e : ((2 ^ (E A + 1) : Nat) : Int) = 2 * ((2 ^ E A : Nat) : Int) := by
-      rw [Nat.pow_succ, Nat.mul_comm, Int.ofNat_mul]; rfl
+      rw [Nat.pow_succ, Nat.mul_comm, Int.natCast_mul]; rfl
     rw [e]
     obtain ⟨c, hc⟩ := h
     exact ⟨c, by rw [Int.mul_assoc, ← hc]⟩

@@ -166,11 +166,11 @@ theorem range_nat (p q : ℕ) (hq : 0 < q) (h : InRange ((p : ℝ) / q / 2 ^ 149
       have e : (1 : ℝ) / 2 ^ 126 * (q * 2 ^ 149) = 2 ^ 23 * q := by ring
       linarith
     exact_mod_cast this
-  · have : (p : ℝ) < 2 ^ 276 * q := by
-      rw [div_div, div_lt_iff₀ (by positivity)] at h2
-      have e : (2 : ℝ) ^ 127 * (q * 2 ^ 149) = 2 ^ 276 * q := by ring
-      linarith
-    exact_mod_cast this
+  · rw [div_div, div_lt_iff₀ (by positivity)] at h2
+    have h : ((p : ℕ) : ℝ) < ((2 ^ 127 * (q * 2 ^ 149) : ℕ) : ℝ) := by
+      rw [Nat.cast_mul, Nat.cast_mul, Nat.cast_pow, Nat.cast_pow, Nat.cast_two]; exact h2
+    calc p < 2 ^ 127 * (q * 2 ^ 149) := Nat.cast_lt.1 h
+      _ = 2 ^ 276 * q := by ring
 
 /-- The sign `±1` of a bit. -/
 noncomputable def sgn (neg : Bool) : ℝ := if neg then -1 else 1
@@ -208,7 +208,7 @@ theorem ofRat_rel (neg : Bool) (p q : ℕ) (hq : 0 < q) (h : InRange ((p : ℝ) 
     exact this
   have hdiff : |(m : ℝ) * 2 ^ s - t| ≤ 2 ^ s / 2 := by
     have e : (m : ℝ) * 2 ^ s - t = ((m : ℝ) * (q * 2 ^ s) - p) / q := by
-      rw [ht]; field_simp; ring
+      rw [ht]; field_simp
     rw [e, abs_div, abs_of_pos hq', div_le_iff₀ hq']
     linarith
   refine ⟨((m : ℝ) * 2 ^ s - t) / t, ?_, ?_⟩
@@ -218,6 +218,7 @@ theorem ofRat_rel (neg : Bool) (p q : ℕ) (hq : 0 < q) (h : InRange ((p : ℝ) 
       _ ≤ u * t := mul_le_mul_of_nonneg_left htpos u_pos.le
   · rw [toReal_eq, hsb, hu]
     field_simp
+    push_cast
     ring
 
 /-- An exact `ofRat`: when `q · 2^149` divides `p` and `2^23 · q ≤ p < 2^173 · q`, so that the
@@ -245,6 +246,7 @@ theorem ofRat_exact (neg : Bool) (p q : ℕ) (hq : 0 < q) (hlo : 2 ^ 23 * q ≤ 
   have hmpR : (m : ℝ) * (q * 2 ^ s) = p := by exact_mod_cast hmp
   rw [toReal_eq, hsb, hu, ← hmpR]
   field_simp
+  push_cast
   ring
 
 /-! ## The standard model per operation -/

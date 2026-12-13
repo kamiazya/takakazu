@@ -383,7 +383,7 @@ theorem add_int (a b : ℕ) (ha : 1 ≤ a) (hb : 1 ≤ b) (h : a + b < 2 ^ 24) :
   have e : ((a * 2 ^ 149 : ℕ) : ℤ) + ((b * 2 ^ 149 : ℕ) : ℤ) = (((a + b) * 2 ^ 149 : ℕ) : ℤ) := by
     rw [← Nat.cast_add, add_mul]
   have hpos : 0 < (a + b) * 2 ^ 149 := Nat.mul_pos (by omega) (Nat.two_pow_pos 149)
-  rw [e, if_neg (by exact_mod_cast hpos.ne'), Int.natAbs_ofNat]
+  rw [e, if_neg (by exact_mod_cast hpos.ne'), Int.natAbs_natCast]
   have hd : decide ((((a + b) * 2 ^ 149 : ℕ) : ℤ) < 0) = false :=
     decide_eq_false (not_lt.2 (Int.natCast_nonneg _))
   rw [hd]; rfl
@@ -1145,12 +1145,12 @@ theorem sub_one_exact (S T : ℕ) (hS : S = 125 ∨ (S = 126 ∧ 1 ≤ T)) (hT :
         rw [Nat.cast_mul, Nat.cast_mul, Nat.cast_sub hT.le]; push_cast; ring
       have hp : 0 < (2 ^ 23 - T) * 2 ^ 125 := Nat.mul_pos (by omega) (Nat.two_pow_pos 125)
       rw [e, if_neg (by simp only [neg_eq_zero]; exact_mod_cast hp.ne'), Int.natAbs_neg,
-        Int.natAbs_ofNat, Bool.true_and, Bool.true_and]
+        Int.natAbs_natCast, Bool.true_and, Bool.true_and]
       exact exactRat_small (2 ^ 23 - T) 125 (by omega) (by omega) (by norm_num) (by norm_num)
     · have e : (((2 ^ 23 + T) * 2 ^ 126 : ℕ) : ℤ) + -(2 ^ 149) = ((T * 2 ^ 126 : ℕ) : ℤ) := by
         push_cast; ring
       have hp : 0 < T * 2 ^ 126 := Nat.mul_pos (by omega) (Nat.two_pow_pos 126)
-      rw [e, if_neg (by exact_mod_cast hp.ne'), Int.natAbs_ofNat, Bool.true_and, Bool.true_and]
+      rw [e, if_neg (by exact_mod_cast hp.ne'), Int.natAbs_natCast, Bool.true_and, Bool.true_and]
       exact exactRat_small T 126 h1 (by omega) (by norm_num) (by norm_num)
   obtain ⟨hf, hv⟩ := sub_exact _ _ hx
   exact ⟨hf, by rw [hv, a0v]⟩

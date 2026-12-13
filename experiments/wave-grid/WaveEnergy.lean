@@ -210,14 +210,12 @@ theorem energy_step (C2 β : ℝ) (Ω : Finset (ℤ × ℤ)) (a b c : Field) (h 
     simp only [density, diff, g]
     linear_combination key + C2 * hp
   have hsum : ∑ᶠ x, (density C2 a b x - density C2 b c x + β * (a x - c x) ^ 2) = 0 := by
-    rw [finsum_congr pointwise, ← mul_finsum _ _ ((finite_of_vanish (hull Ω) fun x hx => ?_))]
-    · rw [finsum_add_distrib (finite_sub (fg e₁) (finite_shift (fg e₁) e₁))
-          (finite_sub (fg e₂) (finite_shift (fg e₂) e₂)),
-        finsum_sub_shift (fg e₁), finsum_sub_shift (fg e₂), add_zero, mul_zero]
-    · obtain ⟨h0, h1, h2⟩ := not_mem_hull hx
-      simp [g, ha x h0, hc x h0, ha _ h1, hc _ h1, ha _ h2, hc _ h2]
+    rw [finsum_congr pointwise, ← mul_finsum (R := ℝ) _ _]
+    rw [finsum_add_distrib (finite_sub (fg e₁) (finite_shift (fg e₁) e₁))
+        (finite_sub (fg e₂) (finite_shift (fg e₂) e₂)),
+      finsum_sub_shift (fg e₁), finsum_sub_shift (fg e₂), add_zero, mul_zero]
   rw [finsum_add_distrib (finite_sub fab fbc) (finite_const_mul fac β), finsum_sub_distrib fab fbc,
-    ← mul_finsum _ _ fac] at hsum
+    ← mul_finsum (fun x => (a x - c x) ^ 2) β] at hsum
   simp only [energy, sqDist]
   linarith
 
@@ -254,7 +252,7 @@ theorem energy_lower (C2 : ℝ) (hC : 0 ≤ C2) (Ω : Finset (ℤ × ℤ)) (a b 
   have hsum : ∑ᶠ x, low x = (1 - 2 * C2) * sqDist a b := by
     simp only [low]
     rw [finsum_add_distrib (finite_const_mul fv _) (finite_const_mul fdd _),
-      ← mul_finsum _ _ fv, ← mul_finsum _ _ fdd,
+      ← mul_finsum v (1 - 2 * C2), ← mul_finsum (R := ℝ) _ (C2 / 2),
       finsum_add_distrib (fd e₁) (fd e₂), finsum_sub_shift fv, finsum_sub_shift fv]
     simp [sqDist, v]
   rw [← hsum]

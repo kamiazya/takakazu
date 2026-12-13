@@ -66,7 +66,7 @@ theorem IsChecked.none_iff {α β : Type} {dom : α → Prop} {g : α → β} {f
   constructor
   · intro hn hd
     rw [(h x).1 hd] at hn
-    exact Option.noConfusion hn
+    cases hn
   · exact (h x).2
 
 /-- An exact conversion is rounded within `0` on every domain. -/

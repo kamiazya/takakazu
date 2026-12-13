@@ -141,7 +141,7 @@ theorem mul_eq_ofRat {a b : BitVec 32} (ha : isFinite a = true) (hb : isFinite b
     mul a b = ofRat (signBit a != signBit b) X.natAbs 1 := by
   have hn : units a * units b = X.natAbs * 2 ^ 149 := by
     have := congrArg Int.natAbs hX
-    rw [Int.natAbs_mul, Int.natAbs_mul, natAbs_signedUnits, natAbs_signedUnits, Int.natAbs_ofNat] at this
+    rw [Int.natAbs_mul, Int.natAbs_mul, natAbs_signedUnits, natAbs_signedUnits, Int.natAbs_natCast] at this
     exact this
   have e0 : mul a b = ofRat (signBit a != signBit b) (units a * units b) (2 ^ 149) := by
     simp only [mul, mulWith, not_isNaN_of_isFinite ha, not_isNaN_of_isFinite hb,
@@ -248,7 +248,7 @@ theorem veltkamp_nonneg {A : Int} (hA : RepI A) (h0 : 0 ≤ A) :
           rw [hc] at h1
           rw [← hM]
           have h3 : Dvd2 (E A + 12) (2 ^ 36 * 2 ^ E A : Nat) := by
-            rw [dvd2_iff, Int.natAbs_ofNat, Nat.pow_add]
+            rw [dvd2_iff, Int.natAbs_natCast, Nat.pow_add]
             exact ⟨2 ^ 24, by rw [Nat.mul_comm, Nat.mul_assoc, ← Nat.pow_add]⟩
           have hMe : M = ((2 ^ 36 * 2 ^ E A : Nat) : Int) := by rw [hw]; omega
           rw [hM, hMe]; exact h3
@@ -342,7 +342,7 @@ theorem bits_of_dvd2 {z : Int} {k b : Nat} (hd : Dvd2 k z) (h : z.natAbs ≤ 2 ^
     ∃ m : Int, z = m * ((2 ^ k : Nat) : Int) ∧ m.natAbs ≤ 2 ^ b := by
   obtain ⟨m, hm⟩ := hd
   refine ⟨m, by rw [hm, Int.mul_comm], ?_⟩
-  rw [hm, Int.natAbs_mul, Int.natAbs_ofNat, Nat.mul_comm] at h
+  rw [hm, Int.natAbs_mul, Int.natAbs_natCast, Nat.mul_comm] at h
   exact Nat.le_of_mul_le_mul_right h (Nat.two_pow_pos k)
 
 /-- **Veltkamp's splitting is exact** on binary32 with round-to-nearest-even: for a finite `a`
