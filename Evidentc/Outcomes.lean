@@ -1,3 +1,5 @@
+import Evidentc.StringEq
+
 /-!
 # Declared outcomes: success and failure as a specification
 

@@ -1,3 +1,5 @@
+import Evidentc.StringEq
+
 /-!
 # Iterating a step a constant number of times, and block scope
 

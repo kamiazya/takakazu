@@ -1,3 +1,4 @@
+import Evidentc.StringEq
 import Evidentc.Sha256
 import Evidentc.Json
 import Evidentc.Claim

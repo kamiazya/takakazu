@@ -1,3 +1,5 @@
+import Evidentc.StringEq
+
 /-!
 # SHA-256
 

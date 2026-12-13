@@ -1,3 +1,5 @@
+import Evidentc.StringEq
+
 /-!
 # Text templates with `$name` placeholders
 

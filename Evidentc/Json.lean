@@ -1,3 +1,5 @@
+import Evidentc.StringEq
+
 /-!
 # A small JSON writer for manifests
 

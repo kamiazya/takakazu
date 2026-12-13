@@ -1,3 +1,5 @@
+import Evidentc.StringEq
+
 /-!
 # Binary32 arithmetic: an interface, a finite model with round-to-nearest-even, and decimal literal text
 
