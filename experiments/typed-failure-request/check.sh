@@ -6,7 +6,7 @@
 # Steps: evident-std and the shared evidentc library each on its own; the proofs (Lean core,
 # evidentc and the experiments end-to-end-request, model-frontend, target-capabilities,
 # transform-composition, conformance-harness and failure-outcomes, no mathlib, every Lean
-# process under a bound of 4 GiB of virtual memory); no native_decide; the axioms of the
+# process under a bound of 3 GiB of resident memory); no native_decide; the axioms of the
 # theorems (none may trust Lean.ofReduceBool), and every theorem named by a proven claim listed
 # in Axioms.lean. Then the vectors of the independent oracle (oracle.py) for a / b and
 # (a / b) / c; for each suite (the request of each model, and the four controls): the Rust
@@ -31,8 +31,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -61,13 +61,17 @@ mkdir -p out
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)
 
-# The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=16777216
-step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../.. && ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). The bound of virtual memory
+# only stops a runaway allocation between two readings of the resident memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
-step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 python3 "$tc" grab "$rec" lean <(lake env lean --version) '^Lean \(version ([0-9.]+),'
 
 step "no native_decide in the sources"
@@ -78,14 +82,14 @@ if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
 python3 -I ../../scripts/check-axioms.py check --count 43 <<<"$axioms"
 
 step "report: the manifest"
-(ulimit -v "$mem_kib" && lake exe report manifest) > out/manifest.json
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe report manifest > out/manifest.json
 [ -s out/manifest.json ] || { echo "empty output: report manifest" >&2; exit 1; }
 
 step "every theorem named by a proven claim is listed in Axioms.lean"
@@ -130,18 +134,18 @@ record() {
 run() {
   local s="$1" runner="$2" vectors="$3" expected="$4" d="out/$1"
   mkdir -p "$d"
-  (ulimit -v "$mem_kib" && lake exe report source "$s.rust") > "$d/${s}_rs.rs"
+  $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe report source "$s.rust" > "$d/${s}_rs.rs"
   bash ../../scripts/check-generated.sh rust "$d" "$d/${s}_rs.rs"
   rustc --edition=2021 -Dwarnings -O "runner/$runner.rs" --extern "typed_$runner=$d/lib${s}_rs.rlib" \
     -o "$d/runner"
   "$d/runner" "$vectors" > "$d/rust.dump"
-  (ulimit -v "$mem_kib" && lake exe report judge "$s.rust" "$vectors" "$d/rust.dump") | tee "$d/rust.log"
+  $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe report judge "$s.rust" "$vectors" "$d/rust.dump" | tee "$d/rust.log"
   grep -qx "verdict: $expected" "$d/rust.log" || { echo "verdict $expected expected" >&2; exit 1; }
   record "$d/rust.log" "$s.rust"
-  (ulimit -v "$mem_kib" && lake exe report source "$s.wgsl") > "$d/artifact.wgsl"
+  $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe report source "$s.wgsl" > "$d/artifact.wgsl"
   bash ../../scripts/check-generated.sh wgsl "$d/artifact.wgsl"
-  (ulimit -v "$mem_kib" && lake exe report lean-run "$s.wgsl" "$vectors") > "$d/wgsl.dump"
-  (ulimit -v "$mem_kib" && lake exe report judge "$s.wgsl" "$vectors" "$d/wgsl.dump") | tee "$d/wgsl.log"
+  $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe report lean-run "$s.wgsl" "$vectors" > "$d/wgsl.dump"
+  $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe report judge "$s.wgsl" "$vectors" "$d/wgsl.dump" | tee "$d/wgsl.log"
   grep -qx "verdict: $expected" "$d/wgsl.log" || { echo "verdict $expected expected" >&2; exit 1; }
   record "$d/wgsl.log" "$s.wgsl"
   cmp "$d/rust.dump" "$d/wgsl.dump"

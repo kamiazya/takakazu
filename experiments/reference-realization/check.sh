@@ -9,8 +9,8 @@
 # the evaluator and Evidentc.Ir.Exp only) and the absence of any use of it from crates/ and
 # experiments/exp-f32 (no runtime dependency of the production kernel); the mathlib build
 # cache; the evaluator, the comparison and the generator, every Lean process under a bound of
-# 4 GiB of virtual memory; the proofs (ReferenceRealization/Proof, with mathlib), every Lean
-# process under 8 GiB; axioms of the theorems (none may trust Lean.ofReduceBool), and every
+# 3 GiB of resident memory; the proofs (ReferenceRealization/Proof, with mathlib), every Lean
+# process under 6 GiB; axioms of the theorems (none may trust Lean.ofReduceBool), and every
 # theorem that a proven claim of the manifest names must be among them; the manifest and the
 # requirement checker (the proven claims met, the sampled agreement not proven); the
 # comparison of the binary32 program of experiments/exp-f32 with the reference enclosures on
@@ -39,8 +39,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bounds of ulimit -v below. Two arenas keep
-# the reservation within the bounds without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -120,18 +120,23 @@ for attempt in 1 2 3; do
   sleep $((attempt * 20))
 done
 
-# The memory bounds of every Lean process (ulimit -v, in KiB). A Lean process that imports
-# mathlib failed to create its threads under 5 GiB where this was measured.
-mem_core_kib=4194304
-mem_mathlib_kib=8388608
-step "the evaluator, the comparison and the generator (no mathlib), every process under $((mem_core_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_core_kib" && lake build ReferenceRealization.Enclosure ReferenceRealization.Compare generate)
+# The memory bounds of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). A Lean process that imports
+# mathlib gets twice the bound of one without it, as under the former bounds of virtual memory
+# (where it failed to create its threads under 5 GiB). The bound of virtual memory only stops a
+# runaway allocation between two readings.
+rss_core_kib=3145728
+rss_mathlib_kib=6291456
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "the evaluator, the comparison and the generator (no mathlib), every process under $((rss_core_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_core_kib" --vm-kib "$vm_kib" -- lake build ReferenceRealization.Enclosure ReferenceRealization.Compare generate
 
-step "lake build (checks the proofs), every process under $((mem_mathlib_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_mathlib_kib" && lake build)
+step "lake build (checks the proofs), every process under $((rss_mathlib_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_mathlib_kib" --vm-kib "$vm_kib" -- lake build
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_mathlib_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_mathlib_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
 python3 -I ../../scripts/check-axioms.py check --count 13 <<<"$axioms"

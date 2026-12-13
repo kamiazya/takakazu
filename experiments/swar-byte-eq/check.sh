@@ -5,7 +5,7 @@
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
 # evident-std and the shared evidentc library each on its own, proofs (every Lean process under
-# a bound of 4 GiB of virtual memory), the negative control of the bv_decide proof (the program
+# a bound of 3 GiB of resident memory), the negative control of the bv_decide proof (the program
 # with the mask 0x7f7f7f7f of its carry guard dropped must be refuted), axioms of the theorems
 # (only SwarByteEq.program_eval, which uses bv_decide, and the theorems built on it may trust
 # Lean.ofReduceBool), code generation (rust, wesl, vectors, manifest), the static cost of the
@@ -33,8 +33,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -73,11 +73,15 @@ step "lake build of evident-std alone (std/, Lean core only)"
 step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 (cd ../.. && lake build)
 
-# The memory bound of every Lean process that builds this package: 4 GiB of virtual memory
-# (ulimit -v, in KiB).
-mem_kib=16777216
-step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process that builds this package: resident memory, in KiB
+# (scripts/lean-mem.py, which stops the command as soon as one of its processes is over it). The
+# bound of virtual memory only stops a runaway allocation between two readings of the resident
+# memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 
 step "bv_decide has teeth: the program without the mask of its carry guard is refuted"
 cat > out/teeth.lean <<'LEAN'
@@ -94,7 +98,7 @@ example (w c : BitVec 32) :
   simp only [matchMask, byteOf]
   bv_decide
 LEAN
-if (ulimit -v "$mem_kib" && lake env lean out/teeth.lean) > out/teeth.log 2>&1; then
+if $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean out/teeth.lean > out/teeth.log 2>&1; then
   echo "bv_decide proved the mutated program equal to the reference; the proof has no teeth" >&2
   exit 1
 fi

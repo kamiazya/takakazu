@@ -4,7 +4,7 @@
 # and exit with a nonzero code.
 #
 # Steps: evident-std and the shared evidentc library each on its own; the proofs (Lean core and
-# evidentc, no mathlib), every Lean process under a bound of 4 GiB of virtual memory; the
+# evidentc, no mathlib), every Lean process under a bound of 3 GiB of resident memory; the
 # model modules import neither evidentc nor mathlib; rustc rejects f16; no native_decide in the sources; axioms
 # of the theorems (none may trust Lean.ofReduceBool), and every theorem that a proven claim of
 # the manifest names must be among them; the vectors and the manifest; Rust's f64 and f32 and
@@ -32,8 +32,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bounds of ulimit -v below. Two arenas keep
-# the reservation within the bounds without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -66,11 +66,15 @@ step "lake build of evident-std alone (std/, Lean core only)"
 step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 (cd ../.. && lake build)
 
-# The memory bound of every Lean process that builds this package: 4 GiB of virtual memory
-# (ulimit -v, in KiB).
-mem_kib=16777216
-step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process that builds this package: resident memory, in KiB
+# (scripts/lean-mem.py, which stops the command as soon as one of its processes is over it). The
+# bound of virtual memory only stops a runaway allocation between two readings of the resident
+# memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 
 step "the model modules import Lean core and each other only"
 # The five model modules import nothing outside this package. BinaryFormat/Agree.lean and
@@ -96,7 +100,7 @@ if grep -rn "native_decide" BinaryFormat BinaryFormat.lean Main.lean; then
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
 python3 -I ../../scripts/check-axioms.py check --count 51 <<<"$axioms"

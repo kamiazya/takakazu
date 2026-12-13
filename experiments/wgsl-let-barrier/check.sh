@@ -5,8 +5,8 @@
 #
 # Steps: evident-std, the shared evidentc library, wgsl-reassociation and the experiments it
 # requires, each on its own, each build timed into out/build.json (measure.py); the proofs (Lean
-# core, evidentc and wgsl-reassociation, no mathlib, every Lean process under a bound of 4 GiB
-# of virtual memory); no native_decide; the axioms of the theorems (none may trust
+# core, evidentc and wgsl-reassociation, no mathlib, every Lean process under a bound of 3 GiB
+# of resident memory); no native_decide; the axioms of the theorems (none may trust
 # Lean.ofReduceBool); the search for the visible set V against its committed record, with the
 # inputs of V (i) against wgsl-reassociation's record; the generator (Rust, WGSL, manifest),
 # naga on every printed WGSL file; the CPU checks (check_cpu.rs with the pinned rustc: Rust O
@@ -26,8 +26,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -59,32 +59,38 @@ rm -f "$rec" out/build.json out/wgsl/*.wgsl
 # name of the package being built. out/ is not tracked: a run does not change the committed
 # records/build.json, which is the record of one run from a state with no build output. Every
 # other use of lake runs it unchanged.
+# The function puts the build under the memory bound (rss_kib, below), so a call of `lake build`
+# alone needs no bound of its own.
 lake() {
   if [ "$#" -eq 1 ] && [ "$1" = build ]; then
-    (ulimit -v "$mem_kib" && python3 -I "$here/measure.py" "$here/out/build.json" - . -- lake build)
+    $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- python3 -I "$here/measure.py" "$here/out/build.json" - . -- lake build
   else
     command lake "$@"
   fi
 }
 
-# The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=16777216
-step "lake build of evident-std alone (std/, Lean core only), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../../std && ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). The bound of virtual memory
+# only stops a runaway allocation between two readings of the resident memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build of evident-std alone (std/, Lean core only), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../../std && lake build)
 
-step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../.. && ulimit -v "$mem_kib" && lake build)
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../.. && lake build)
 
-step "lake build of wgsl-reassociation and the experiments it requires, each alone, every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../two-sum && ulimit -v "$mem_kib" && lake build)
-(cd ../fixed-point && ulimit -v "$mem_kib" && lake build)
-(cd ../posterize-f32 && ulimit -v "$mem_kib" && lake build)
-(cd ../f32-transcendentals && ulimit -v "$mem_kib" && lake build)
-(cd ../dimensioned-quantities && ulimit -v "$mem_kib" && lake build)
-(cd ../wgsl-reassociation && ulimit -v "$mem_kib" && lake build)
+step "lake build of wgsl-reassociation and the experiments it requires, each alone, every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../two-sum && lake build)
+(cd ../fixed-point && lake build)
+(cd ../posterize-f32 && lake build)
+(cd ../f32-transcendentals && lake build)
+(cd ../dimensioned-quantities && lake build)
+(cd ../wgsl-reassociation && lake build)
 
-step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
+lake build
 
 step "no native_decide in the sources"
 # Every Lean file of the experiment, also a module directory or a Main.lean added later.
@@ -94,16 +100,16 @@ if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
 python3 -I ../../scripts/check-axioms.py check --count 16 <<<"$axioms"
 
 step "search for the visible set V (lake exe search) equals records/search.json"
-(ulimit -v "$mem_kib" && lake exe search) > out/search.json
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe search > out/search.json
 cmp out/search.json records/search.json
-(ulimit -v "$mem_kib" && lake exe search text) > out/visible.txt
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe search text > out/visible.txt
 
 step "the inputs of V (i) are those of ../wgsl-reassociation/records/control-search.json"
 python3 -I - out/search.json ../wgsl-reassociation/records/control-search.json <<'EOF'
@@ -119,9 +125,9 @@ print("V (i) agrees with wgsl-reassociation's record")
 EOF
 
 step "generator: Rust, WGSL, manifest"
-(ulimit -v "$mem_kib" && lake exe generate rust) > out/let_barrier.rs
-(ulimit -v "$mem_kib" && lake exe generate wgsl out/wgsl)
-(ulimit -v "$mem_kib" && lake exe generate manifest) > out/manifest.json
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate rust > out/let_barrier.rs
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate wgsl out/wgsl
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate manifest > out/manifest.json
 
 step "naga accepts every printed WGSL file"
 naga --version | tee out/naga-version.txt
@@ -140,7 +146,7 @@ rustc --edition=2021 -O -D warnings check_cpu.rs -o out/check_cpu
 cmp out/cpu-check.json records/cpu-check.json
 
 step "tested claims: the manifest states what the checks observed"
-(ulimit -v "$mem_kib" && lake env lean --version) > out/lean-version.txt
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean --version > out/lean-version.txt
 python3 -I "$tc" grab "$rec" lean.host out/lean-version.txt '^Lean \(version [0-9.]+, ([^,]+),'
 python3 -I "$tc" grab "$rec" rustc.version out/rustc-version.txt '^rustc ([0-9.]+) '
 python3 -I "$tc" set "$rec" cpu.functions "$(grep -c '^{"function"' out/cpu-check.json)"
