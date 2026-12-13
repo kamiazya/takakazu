@@ -4,5 +4,11 @@
  "destinations": [
   "retain"
  ],
- "scope": "The models xoshiro128 output and SWAR byte comparison passed through the model-frontend experiment: the generated u32 Programs equal the hand-written ones, so their existing Rust and WGSL lowering theorems apply, Lean v4.19.0"
+ "scope": "The models xoshiro128 output and SWAR byte comparison passed through the model-frontend experiment: the generated u32 Programs equal the hand-written ones, so their existing Rust and WGSL lowering theorems apply, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu-retained",
+  "commit": "56df7de60eae2dea6439270565eb873cdac161b9",
+  "path": "model-frontend-models",
+  "last-revision": "1e6045f0937db2a5050843bafdbea819e5f96eeb"
+ }
 }
