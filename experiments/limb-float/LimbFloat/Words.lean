@@ -264,13 +264,11 @@ theorem pack_nat (E s c rhi rlo : Nat) (hE1 : 1 ≤ E) (hE : E ≤ 2046) (hs : s
     (E * 2 ^ 20 + (rhi - (1 + c) * 2 ^ 20) + s * 2 ^ 31) % 2 ^ 32 * 2 ^ 32 + rlo =
       s * 2 ^ 63 + E * 2 ^ 52 + (rhi * 2 ^ 32 + rlo - (1 + c) * 2 ^ 52) := by
   -- In smaller steps than one `omega` over the whole goal, which exceeded the maximum recursion
-  -- depth under Lean v4.36: the word is below `2^32`, so `% 2^32` drops, and the two
-  -- truncated subtractions agree.
-  have hX : E * 2 ^ 20 + (rhi - (1 + c) * 2 ^ 20) + s * 2 ^ 31 < 2 ^ 32 := by
-    obtain ⟨rfl, hR⟩ | ⟨rfl, hR⟩ := hc <;>
-      first
-        | omega
-        | (simp only [Nat.reducePow, Nat.reduceMul, Nat.reduceAdd] at hrh hR ⊢; omega)
+  -- depth under Lean v4.36: the upper word is at most `2^21`, the word is below `2^32`, so
+  -- `% 2^32` drops, and the two truncated subtractions agree. (Splitting `hc` with `rfl`
+  -- patterns before `omega` also exceeded it.)
+  have hrhi : rhi ≤ 2 ^ 21 := by omega
+  have hX : E * 2 ^ 20 + (rhi - (1 + c) * 2 ^ 20) + s * 2 ^ 31 < 2 ^ 32 := by omega
   have hsub : rhi * 2 ^ 32 + rlo - (1 + c) * 2 ^ 52 = (rhi - (1 + c) * 2 ^ 20) * 2 ^ 32 + rlo := by
     omega
   rw [Nat.mod_eq_of_lt hX, hsub]

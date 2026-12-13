@@ -160,6 +160,18 @@ theorem monInv_final {c a : Comp} {m : Mon} (hc : c.Inv) (hj : MonInv c a m) (op
   | nil => exact hj
   | cons op ops ih => exact ih (apply_inv hc op) (monInv_step hc hj op)
 
+/-- A hit is a query answered from the cache, and its key is the query's. -/
+theorem patHit_eq_some {op : Op} {o : Obs} {id x y : Nat} {p : Prof}
+    (h : patHit op o = some (id, x, y, p)) : ∃ v, o = .value v true ∧ op = .query id x y p := by
+  unfold patHit at h
+  cases o <;> try simp at h
+  rename_i v hit
+  cases hit
+  · simp at h
+  · cases op <;> simp at h
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+    exact ⟨v, rfl, rfl⟩
+
 /-- The reuse facet of derived-reuse. -/
 def patReuse : Reuse pattern where
   Key := Key
@@ -168,10 +180,8 @@ def patReuse : Reuse pattern where
   hits_permitted := by
     intro ops op c' o κ h hk
     rw [pattern_final] at h
-    cases op <;> simp only [patHit] at hk <;> (try split at hk) <;> (try split at hk) <;>
-      (try simp only [Option.some.injEq, reduceCtorEq] at hk) <;> (try (simp at hk; done))
-    subst hk
-    rename_i v
+    obtain ⟨id, x, y, p⟩ := κ
+    obtain ⟨v, rfl, rfl⟩ := patHit_eq_some hk
     obtain ⟨i, e, hs, he, rfl, rfl, rfl, rfl, hst, -⟩ := query_hit_valid h
     have hj := monInv_final (a := patRef.empty) (m := ⟨fun _ => false, fun _ => none⟩) empty_inv
       ⟨rfl, fun _ h => (by cases h), fun _ _ h => (by cases h)⟩ ops

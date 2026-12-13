@@ -172,9 +172,9 @@ theorem exactSolution_spec (s : System) (hD : detU s ≠ 0) :
     · first
         | (field_simp; ring)
         | linear_combination ((signedUnits s.b1 : ℤ) : ℝ) / 2 ^ 149 * hinv
-    · first
-        | (field_simp; ring)
-        | linear_combination ((signedUnits s.b2 : ℤ) : ℝ) / 2 ^ 149 * hinv
+    · -- `field_simp` does not clear this denominator (it is not `hD'` as written), and `ring`
+      -- then leaves the goal open without failing, so `first` would not reach the fallback.
+      linear_combination ((signedUnits s.b2 : ℤ) : ℝ) / 2 ^ 149 * hinv
   · rintro y1 y2 ⟨h1, h2⟩
     first
       | (have g1 := h1

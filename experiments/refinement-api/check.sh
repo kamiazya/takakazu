@@ -118,13 +118,13 @@ $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean negative/BadEvidence.le
 code=$?
 set -e
 cat out/negative-evidence.log
-if [ "$code" -ne 1 ] || [ "$(grep -c 'error:' out/negative-evidence.log)" -ne 1 ] \
-  || ! grep -q '^negative/BadEvidence.lean:18:[0-9]*: error: application type mismatch$' out/negative-evidence.log \
-  || ! grep -qF 'stepContract.Sound (evalOps badOps) : Prop' out/negative-evidence.log; then
+if [ "$code" -ne 1 ] || [ "$(grep -cE 'error(\([^)]*\))?:' out/negative-evidence.log)" -ne 1 ] \
+  || ! grep -qE '^negative/BadEvidence.lean:18:[0-9]*: error(\(lean\.[^)]*\))?: [Aa]pplication type mismatch(: The argument)?$' out/negative-evidence.log \
+  || ! grep -qxF '  stepContract.Sound (evalOps badOps)' out/negative-evidence.log; then
   echo "negative/BadEvidence.lean: expected exit code 1 and exactly one error, a type mismatch at line 18 (exit code $code)" >&2
   exit 1
 fi
-python3 "$tc" set "$rec" negative.evidence.errors "$(grep -c 'error:' out/negative-evidence.log)"
+python3 "$tc" set "$rec" negative.evidence.errors "$(grep -cE 'error(\([^)]*\))?:' out/negative-evidence.log)"
 echo "negative/BadEvidence.lean: rejected at line 18, as expected"
 
 step "code generation (rust, rust bad, wesl, describe, describe bad, vectors, rounding, manifest)"

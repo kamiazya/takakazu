@@ -216,8 +216,8 @@ theorem argsAgree_f32 {F : Type} (d : F) :
 theorem declsOfIr_cons {n : String} {d : Ir.FExpr} {ds : List (String × Ir.FExpr)}
     {ds' : List (String × Expr)} (h : declsOfIr ((n, d) :: ds) = some ds') :
     ∃ d' ds'', Expr.ofIr d = some d' ∧ declsOfIr ds = some ds'' ∧ ds' = (n, d') :: ds'' := by
-  cases hd : Expr.ofIr d <;> cases hds : declsOfIr ds <;>
-    simp_all [declsOfIr, List.mapM_cons]
+  rw [declsOfIr, List.mapM_cons, ← declsOfIr] at h
+  cases hd : Expr.ofIr d <;> cases hds : declsOfIr ds <;> simp_all
 
 /-- Reading the declaration `n` bound to `y` keeps the agreement of `σ` with the environment. -/
 theorem agree_cons {F : Type} {fenv : List (String × F)} {σ : String → F}

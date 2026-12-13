@@ -82,7 +82,7 @@ theorem apply_eq (cfg : Cfg) (c : Comp) (op : Op) :
     simp [apply, h, final_prod, heat_final, pattern_final, parts, Comp.run]
     -- `simp` may stop at the product's `final` when its state type is the layer's, not `St`.
     try (refine Prod.ext (Prod.ext rfl ?_) rfl
-         exact (final_prod _ _).trans (by simp [heat_final, pattern_final]))
+         exact (final_prod _ _).trans (by simp [heat_final, pattern_final] <;> rfl))
   | error f => simp [apply, h] <;> rfl
 
 theorem final_eq (cfg : Cfg) (c : Comp) (ops : List Op) :
@@ -118,7 +118,7 @@ theorem lefts_fwdOf (cfg : Cfg) (c : Comp) (ops : List Op) :
       | rw [Layer.fwdOf, lefts_append, apply_eq, ih, lefts_fwd, hopsOf]
       | exact (lefts_append ((layer cfg).fwd (parts c) op)
             ((layer cfg).fwdOf ((layer cfg).toLifecycle.apply (parts c) op).1 ops)).trans
-          (congrArg₂ (· ++ ·) (lefts_fwd cfg c op)
+          (congr (congrArg HAppend.hAppend (lefts_fwd cfg c op))
             ((congrArg (fun s => lefts ((layer cfg).fwdOf s ops))
               (congrArg Prod.fst (apply_eq cfg c op))).trans (ih _)))
 
@@ -131,7 +131,7 @@ theorem rights_fwdOf (cfg : Cfg) (c : Comp) (ops : List Op) :
       | rw [Layer.fwdOf, rights_append, apply_eq, ih, rights_fwd, popsOf]
       | exact (rights_append ((layer cfg).fwd (parts c) op)
             ((layer cfg).fwdOf ((layer cfg).toLifecycle.apply (parts c) op).1 ops)).trans
-          (congrArg₂ (· ++ ·) (rights_fwd cfg c op)
+          (congr (congrArg HAppend.hAppend (rights_fwd cfg c op))
             ((congrArg (fun s => rights ((layer cfg).fwdOf s ops))
               (congrArg Prod.fst (apply_eq cfg c op))).trans (ih _)))
 

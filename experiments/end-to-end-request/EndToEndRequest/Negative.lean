@@ -85,12 +85,12 @@ theorem rotlZero_wgsl_illegal :
 /-! ## 3. Pass whose postcondition does not fit the adapter -/
 
 /--
-error: type mismatch
+error: Type mismatch
   h
 has type
-  Negative.idPass.post x✝ : Prop
+  Negative.idPass.post x✝
 but is expected to have type
-  wgslOpenAdapter.legal x✝ = true : Prop
+  wgslOpenAdapter.legal x✝ = true
 -/
 #guard_msgs in
 example : Target where

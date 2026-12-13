@@ -479,7 +479,8 @@ theorem F32Program.letSplit_evalWith (p : F32Program) (args : List (BitVec 32 âŠ
     refine F32Program.evalWith_congr ops p { p with decls := ds, result := r } rfl rfl
       (fun env fenv => ?_) args
     have := letSplitDecls_spec (ops := ops) (M := made) (env := env) (fun x h => (hx x h).2)
-      p.decls 0 fenv fenv (fun d hd x h => (hx x h).1 d hd) (by rw [hs]; exact hsub.nodup hf.1)
+      p.decls 0 fenv fenv (fun d hd x h => (hx x h).1 d hd)
+      (by rw [hs]; exact hsub.nodup (of_decide_eq_true hf.1))
       (by rw [hs]; exact fun _ h => h) (fun _ _ => rfl)
     rw [hs] at this; exact this
   Â· rfl

@@ -113,13 +113,13 @@ reject() {
   code=$?
   set -e
   cat "$log"
-  if [ "$code" -ne 1 ] || [ "$(grep -c 'error:' "$log")" -ne 1 ] \
-    || ! grep -q "^$file:$line:[0-9]*: error: failed to synthesize\$" "$log" \
+  if [ "$code" -ne 1 ] || [ "$(grep -cE 'error(\([^)]*\))?:' "$log")" -ne 1 ] \
+    || ! grep -qE "^$file:$line:[0-9]*: error(\(lean\.synthInstanceFailed\))?: failed to synthesize( instance of type class)?\$" "$log" \
     || ! grep -qF "HAdd $types" "$log"; then
     echo "$file: expected exit code 1 and exactly one error, a missing HAdd $types at line $line (exit code $code)" >&2
     exit 1
   fi
-  python3 "$tc" set "$rec" "negative.$key.errors" "$(grep -c 'error:' "$log")"
+  python3 "$tc" set "$rec" "negative.$key.errors" "$(grep -cE 'error(\([^)]*\))?:' "$log")"
   echo "$file: rejected at line $line, as expected"
 }
 reject dimensions negative/AddDimensions.lean 12 '(Quantity Dim.L) (Quantity Dim.T)'
