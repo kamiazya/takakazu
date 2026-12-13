@@ -15,8 +15,12 @@ experiments/<name>/ci.json says how it differs from the defaults (see AGENTS.md)
                                            # and whose lean-toolchain and
                                            # lake-manifest.json are part of the cache key
     "tools": ["naga-cli"],                 # from TOOLS below; replaces the default list
-    "exhaustive-args": ["--exhaustive"]    # on pushes to main and manual runs, check.sh
+    "exhaustive-args": ["--exhaustive"],   # on pushes to main and manual runs, check.sh
                                            # runs with these arguments instead of none
+    "exhaustive-schedule": true,           # run them on the scheduled run (daily) and
+                                           # manual runs instead: a push to main then runs
+                                           # check.sh without arguments, as a pull request
+                                           # does (default false; needs exhaustive-args)
     "cache-lake-packages": true            # also cache the experiment's .lake/packages
                                            # (default false)
   }
@@ -24,8 +28,9 @@ experiments/<name>/ci.json says how it differs from the defaults (see AGENTS.md)
 Every key is optional; an unknown key, a wrong type or a tool outside TOOLS is an error.
 The file selects among installs that the workflow defines; it cannot add commands.
 
-Selection. Without --event, or with an event other than pull_request (a push to main, a
-manual run), every experiment is selected. With `--event pull_request --base REV --head REV`
+Selection. Without --event, or with an event other than pull_request and schedule (a push to
+main, a manual run), every experiment is selected. With `--event schedule` (the daily run of
+the default branch) the experiments with `exhaustive-schedule` are selected, and no other. With `--event pull_request --base REV --head REV`
 the paths that differ between the merge base of the two revisions and REV of --head decide
 (`select` below, a function of those paths and of what `read_tree` reads from REPO_ROOT):
 
@@ -104,6 +109,7 @@ DEFAULTS = {
     "lake-dependencies": [],
     "tools": ["naga-cli"],
     "exhaustive-args": [],
+    "exhaustive-schedule": False,
     "cache-lake-packages": False,
 }
 MAX_TIMEOUT = 360  # The GitHub-hosted runner limit.
@@ -151,6 +157,12 @@ def validate(name, config, experiments_dir):
     else:
         problems += [f"exhaustive-args: {arg!r} does not match {ARG.pattern}" for arg in args if not ARG.match(arg)]
 
+    scheduled = config.get("exhaustive-schedule", False)
+    if not isinstance(scheduled, bool):
+        problems.append("exhaustive-schedule must be true or false")
+    elif scheduled and not args:
+        problems.append("exhaustive-schedule needs exhaustive-args: the scheduled run would repeat the run of a push")
+
     if not isinstance(config.get("cache-lake-packages", False), bool):
         problems.append("cache-lake-packages must be true or false")
     return problems
@@ -172,6 +184,8 @@ def entry(name, config):
         # which hold the compiled C code of mathlib (cache-lake-packages).
         "lake-paths": "\n".join([f"{d}/.lake/build" for d in dirs] + packages),
         "exhaustive-args": " ".join(config.get("exhaustive-args", [])),
+        # The exhaustive-args run on the schedule and manual runs, not on pushes to main.
+        "exhaustive-schedule": config.get("exhaustive-schedule", False),
     }
     result.update({tool: tool in tools for tool in TOOLS})
     return result
@@ -497,10 +511,19 @@ def changed_paths(root, base, head):
     return [p.decode(errors="backslashreplace") for p in listing.split(b"\0") if p], None
 
 
-def decide(root, event, base, head, names):
+def decide(root, event, base, head, names, scheduled=()):
     """Returns (selected names, sentence for the report, reasons for the log). The sentence
-    says what is selected: it is written before any check runs."""
+    says what is selected: it is written before any check runs. `scheduled` holds the
+    experiments with exhaustive-schedule, which are all that a scheduled run selects."""
     every = f"This run selects every experiment ({len(names)})"
+    if event == "schedule":
+        selected = [name for name in names if name in scheduled]
+        if not selected:
+            return [], (f"This run selects no experiment (of {len(names)}): none runs its exhaustive checks on the "
+                        "schedule."), ["none: the event is schedule"]
+        return selected, (f"This run selects {len(selected)} of {len(names)} experiments, "
+                          f"{'the one' if len(selected) == 1 else 'those'} whose exhaustive checks run on the "
+                          f"schedule: {', '.join(selected)}."), [f"{name}: exhaustive-schedule" for name in selected]
     if event != "pull_request":
         why = f"the event is {event}" if event else "no event was given"
         return names, f"{every}: {why}.", [f"all: {why}"]
@@ -611,6 +634,18 @@ def self_test():
 
     for what, changed, want in SELECT_CASES:
         expect(what, select(changed, Tree(**TEST_TREE))[0], want)
+
+    # exhaustive-schedule: a boolean, and only beside exhaustive-args.
+    nowhere = Path("/nonexistent")
+    for what, config, want in (
+            ("exhaustive-schedule with exhaustive-args", {"exhaustive-args": ["--x"], "exhaustive-schedule": True}, []),
+            ("exhaustive-schedule false alone", {"exhaustive-schedule": False}, []),
+            ("exhaustive-schedule without exhaustive-args", {"exhaustive-schedule": True},
+             ["exhaustive-schedule needs exhaustive-args: the scheduled run would repeat the run of a push"]),
+            ("exhaustive-schedule not a boolean", {"exhaustive-args": ["--x"], "exhaustive-schedule": "yes"},
+             ["exhaustive-schedule must be true or false"])):
+        expect(f"validate: {what}", validate("x", config, nowhere), want)
+    expect("entry: exhaustive-schedule by default", entry("x", {})["exhaustive-schedule"], False)
 
     # A file that a shared script reads wherever git tracks it is not a document, whatever
     # directory holds it: scripts/placement-collect.py reads these names in the whole tree.
@@ -830,6 +865,7 @@ def self_test():
             write(repo / "experiments" / name / "check.sh", "echo ok\n")
         write(repo / "experiments" / "b" / "lakefile.toml", 'name = "b"\n' + require % "../a")
         write(repo / "experiments" / "c" / "old.txt", "old\n")
+        write(repo / "experiments" / "c" / "ci.json", '{"exhaustive-args": ["--x"], "exhaustive-schedule": true}')
         write(repo / "README.md", "readme\n")
         write(repo / "AGENTS.md", "agents\n")
         start = commit(repo, "start")
@@ -870,6 +906,7 @@ def self_test():
                 ("no event", (), everything),
                 ("a push", ("--event", "push", "--base", base, "--head", head), everything),
                 ("a manual run", ("--event", "workflow_dispatch"), everything),
+                ("a scheduled run", ("--event", "schedule"), ["c"]),
                 ("a pull request", ("--event", "pull_request", "--base", base, "--head", head), ["a", "b", "c", PP]),
                 ("a pull request without revisions", ("--event", "pull_request"), everything),
                 ("a pull request with an unknown base", ("--event", "pull_request", "--base", "0" * 40, "--head", head),
@@ -884,6 +921,16 @@ def self_test():
         # check runs, and it is shown also when a check failed.
         expect("command line: the sentence of a push", cli(repo, "--event", "push")[2]["selection"],
                "This run selects every experiment (5): the event is push.")
+        code, names, outputs, log = cli(repo, "--event", "schedule")
+        expect("command line: the sentence of a scheduled run", outputs.get("selection"),
+               "This run selects 1 of 5 experiments, the one whose exhaustive checks run on the schedule: c.")
+        expect("command line: the matrix says which arguments wait for the schedule",
+               {item["experiment"]: item["exhaustive-schedule"] for item in json.loads(outputs["matrix"])["include"]},
+               {"c": True})
+        expect("command line: the matrix of a push",
+               {item["experiment"]: item["exhaustive-schedule"]
+                for item in json.loads(cli(repo, "--event", "push")[2]["matrix"])["include"]},
+               {"a": False, "b": False, "c": True, "gone": False, PP: False})
         expect("command line: the sentence names the selection", pull_request(head)[2]["selection"],
                "This run selects 4 of 5 experiments, those that this pull request can affect: "
                "a, b, c, placement-policy. The others are checked on pushes to main.")
@@ -995,7 +1042,9 @@ def main(argv):
             print(f"error: {problem}", file=sys.stderr)
         return 1
     names = [item["experiment"] for item in check]
-    selected, sentence, reasons = decide(root, options["--event"], options["--base"], options["--head"], names)
+    scheduled = [item["experiment"] for item in check if item["exhaustive-schedule"]]
+    selected, sentence, reasons = decide(root, options["--event"], options["--base"], options["--head"], names,
+                                         scheduled)
     for reason in reasons:
         print(f"selection: {reason}", file=sys.stderr)
     print(f"selection: {sentence}", file=sys.stderr)

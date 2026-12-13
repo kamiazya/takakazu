@@ -56,6 +56,17 @@ cannot be listed twice, and two changes that add different units touch different
 file of another name or format, anything else in governance/units/, and a
 governance/units.json stop the collector.
 
+EXTERNAL. A unit whose result has moved, with its evidence, out of experiments/ into an
+external research repository keeps its file, its name and its other keys, and has the key
+`external` (docs/placement-policy.md, Moved to an external research repository): an object
+with exactly the keys of EXTERNAL_KEYS, `repository` as <owner>/<name>, `commit` and
+`last-revision` each a full commit SHA (40 lowercase hexadecimal digits), and `path` a
+relative path with no empty, `.` or `..` component. Its one destination is retain. Anything
+else stops the collector. Whether that commit exists and holds the result at that path, and
+whether last-revision is a commit of this repository, is not read here: the external
+repository is not in the repository, and the pull request that moves the result shows it.
+The unit is assessed as any other; its experiment is gone, so no evidence of it is read.
+
 What is read, and the trust boundary of each reading (docs/placement-policy.md, Trust
 boundaries):
 
@@ -167,6 +178,9 @@ APPROVAL_FIELDS = ("result", "revision", "destination", "policy-version", "polic
                    "evidence-snapshot", "decision")
 TRUSTED_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
+# The provenance of a unit that has moved to an external research repository (EXTERNAL).
+EXTERNAL_KEYS = ("repository", "commit", "path", "last-revision")
+REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+")
 
 
 class Failure(Exception):
@@ -806,14 +820,39 @@ def read_unit_files(root):
     return sorted(found, key=lambda pair: pair[1]["unit"])
 
 
+def external_problem(unit):
+    """Why the `external` key of a unit is not the provenance of a moved result (EXTERNAL), or
+    None when it is."""
+    e = unit["external"]
+    if not isinstance(e, dict) or set(e) != set(EXTERNAL_KEYS):
+        return "external must have exactly the keys " + ", ".join(EXTERNAL_KEYS)
+    if unit["destinations"] != ["retain"]:
+        return "a unit moved to an external repository has the one destination retain"
+    if not isinstance(e["repository"], str) or not REPOSITORY.fullmatch(e["repository"]):
+        return f"external repository {e['repository']!r} is not <owner>/<name>"
+    for key in ("commit", "last-revision"):
+        if not isinstance(e[key], str) or not HEX40.fullmatch(e[key]):
+            return (f"external {key} {e[key]!r} is not a full commit SHA "
+                    "(40 lowercase hexadecimal digits)")
+    path = e["path"]
+    if not isinstance(path, str) or not path or path.startswith("/") or "\\" in path \
+            or any(part in ("", ".", "..") for part in path.split("/")):
+        return f"external path {path!r} is not a relative path with no empty, . or .. component"
+    return None
+
+
 def load_units(repo):
-    keys = {"unit", "experiment", "modules", "theorems", "manifests", "destinations", "scope"}
+    keys = {"unit", "experiment", "modules", "theorems", "manifests", "destinations", "scope",
+            "external"}
     units = []
     for rel, u in read_unit_files(repo.root):
         if not set(u) <= keys or not {"unit", "experiment", "destinations", "scope"} <= set(u):
             raise Failure(f"{rel}: unit {u.get('unit')!r} has keys {sorted(u)}")
         if ("modules" in u) != ("theorems" in u):
             raise Failure(f"{rel}: unit {u['unit']}: modules and theorems go together")
+        problem = external_problem(u) if "external" in u else None
+        if problem:
+            raise Failure(f"{rel}: unit {u['unit']}: {problem}")
         expected = f"{u['experiment']}/package" if "modules" not in u else None
         if expected and u["unit"] != expected:
             raise Failure(f"{rel}: the package unit of {u['experiment']} is named {expected}")

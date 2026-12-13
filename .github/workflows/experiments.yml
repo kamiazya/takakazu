@@ -5,9 +5,10 @@ name: experiments
 # timeout, the Lake build outputs to cache and the tools to install (see AGENTS.md and
 # scripts/experiments-matrix.py). On a pull request the discover job selects the experiments
 # that the change can affect, and all of them when it cannot tell; a push to main and a
-# manual run check every experiment. The final job, `experiments`, is the required check; the
-# `placement-report` job, which is not required, assesses every placement unit from the
-# evidence that each check job uploads.
+# manual run check every experiment; the daily scheduled run checks only the experiments whose
+# ci.json sets exhaustive-schedule, with their exhaustive-args. The final job, `experiments`, is
+# the required check; the `placement-report` job, which is not required, assesses every
+# placement unit from the evidence that each check job uploads.
 on:
   # Runs on every pull request so that it can be a required status check.
   pull_request:
@@ -33,6 +34,10 @@ on:
       - "governance/**"
       - "docs/placement-policy.md"
       - "AGENTS.md"
+  # The exhaustive checks of the experiments with exhaustive-schedule in ci.json, which pushes
+  # to main run in their short form. GitHub runs a schedule on the default branch only.
+  schedule:
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -40,8 +45,8 @@ permissions:
 
 # A new push to a pull request cancels the run of its previous head: only the result for the
 # current head decides the required check, and an obsolete run holds runners that the current
-# one waits for. Runs on main and manual runs each get a group of their own (the run id), so
-# they are never cancelled and every commit of main keeps its result.
+# one waits for. Runs on main, scheduled runs and manual runs each get a group of their own (the
+# run id), so they are never cancelled and every commit of main keeps its result.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -92,7 +97,8 @@ jobs:
       # Fails on an unknown key, a wrong type or a tool outside the allowlist in any ci.json.
       # On a pull request, selects the experiments that the paths changed since the merge base
       # can affect (the rules are in scripts/experiments-matrix.py), and every experiment when
-      # in doubt; the log gives the reason for each. Any other event selects every experiment.
+      # in doubt; the log gives the reason for each. A scheduled run selects the experiments with
+      # exhaustive-schedule. Any other event selects every experiment.
       # The revisions are those of the event; the tree that is read is the checkout, the merge
       # of the pull request into its base.
       - name: List experiments, validate ci.json and select the affected ones
@@ -274,11 +280,12 @@ jobs:
           lake exe cache get
 
       # exhaustive-args are validated by the discover job (each matches ^--[a-z0-9-]+$), so
-      # word splitting is safe. They are used only on pushes to main and manual runs.
+      # word splitting is safe. They are used only on manual runs, on scheduled runs, and on
+      # pushes to main for an experiment without exhaustive-schedule.
       - name: Run checks
         id: run
         env:
-          EXHAUSTIVE_ARGS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && matrix.exhaustive-args || '' }}
+          EXHAUSTIVE_ARGS: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event_name == 'push' && !matrix.exhaustive-schedule)) && matrix.exhaustive-args || '' }}
         run: |
           # shellcheck disable=SC2086
           bash "$EXPERIMENT_DIR/check.sh" $EXHAUSTIVE_ARGS

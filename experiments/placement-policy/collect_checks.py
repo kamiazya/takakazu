@@ -24,7 +24,11 @@ on small git repositories built for each case.
    or on another commit, and failures of the collection itself (exit status 2), among them
    each way a unit can leave its layout: a file that holds another unit or a unit of another
    experiment, a file not in the format of the repository, one that is not JSON, a file or
-   directory that is not a unit's, and a governance/units.json.
+   directory that is not a unit's, and a governance/units.json; and each way the provenance of
+   a unit moved to an external research repository can be malformed (a short or uppercase
+   commit SHA, a SHA with a final newline, a missing or unknown field, a destination other
+   than retain, a path that leaves its repository, a repository that is not <owner>/<name>),
+   beside a well-formed one, which is read.
 
 An incomplete reading must make a closure incomplete, never allowed; every failure here is an
 error (exit code 1), never a skipped check.
@@ -867,6 +871,42 @@ name = "Alpha"
     failure("no assess command", "evidence", str(repo), str(Path(tmp) / "evidence"),
             "alpha/core", "shared-math", "--assess", str(Path(tmp) / "missing" / "assess"))
     failure("unknown unit", "graph", str(repo), "alpha/none", "shared-math", "--assess", assess)
+    # A unit moved to an external research repository (its experiment gone) is read when its
+    # provenance is well formed, and each way it can be malformed stops the collector.
+    def moved_unit(destinations=("retain",), drop=(), **provenance):
+        external = {"repository": "owner/research", "commit": "4" * 40,
+                    "path": "results/gone", "last-revision": "5" * 40, **provenance}
+        return {"unit": "gone/package", "experiment": "gone", "destinations": list(destinations),
+                "scope": "a result moved out",
+                "external": {k: v for k, v in external.items() if k not in drop}}
+
+    MOVED_CONTROLS = (
+        ("a short commit SHA", {"commit": "4" * 12},
+         "external commit '444444444444' is not a full commit SHA"),
+        ("a short last revision", {"last-revision": "5" * 7},
+         "external last-revision '5555555' is not a full commit SHA"),
+        ("an uppercase commit SHA", {"commit": "A" * 40}, "external commit 'AAAA"),
+        ("a commit SHA with a final newline", {"commit": "4" * 40 + "\n"},
+         "external commit '" + "4" * 40 + "\\n' is not a full commit SHA"),
+        ("no path", {"drop": ("path",)}, "external must have exactly the keys"),
+        ("no last revision", {"drop": ("last-revision",)}, "external must have exactly the keys"),
+        ("an unknown provenance field", {"branch": "main"}, "external must have exactly the keys"),
+        ("a destination other than retain", {"destinations": ("retain", "model-kernel")},
+         "a unit moved to an external repository has the one destination retain"),
+        ("a path that leaves its repository", {"path": "results/../../x"},
+         "external path 'results/../../x' is not a relative path"),
+        ("an absolute path", {"path": "/results/gone"},
+         "external path '/results/gone' is not a relative path"),
+        ("a repository that is a URL", {"repository": "https://example.invalid/owner/research"},
+         "external repository 'https://example.invalid/owner/research' is not <owner>/<name>"))
+    ok = build(tmp, unit_files([moved_unit()]))
+    code, _, err = collect_raw("graph", str(ok), "alpha/package", "evidentc-core",
+                               "--assess", assess)
+    if code != 0:
+        fail(f"a well-formed moved unit: exit {code}: {err.strip()}")
+    else:
+        print("read: a well-formed moved unit")
+
     # Each way a unit can leave its layout stops the collector, for that reason.
     core = json.loads(FILES["governance/units/alpha/core.json"])
     for name, edits, text in (
@@ -904,7 +944,10 @@ name = "Alpha"
             ("a governance/units.json beside governance/units/",
              {"governance/units.json": json.dumps({"schema": "takakazu.placement.units/1",
                                                    "units": [core]})},
-             "governance/units.json: the units are kept one per file")):
+             "governance/units.json: the units are kept one per file"),
+            *((f"a moved unit with {name}", unit_files([moved_unit(**change)]),
+               f"governance/units/gone/package.json: unit gone/package: {text}")
+              for name, change, text in MOVED_CONTROLS)):
         bad = build(tmp, edits)
         code, _, err = collect_raw("graph", str(bad), "alpha/package", "evidentc-core",
                                    "--assess", assess)
