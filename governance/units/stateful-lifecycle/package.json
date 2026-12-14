@@ -7,5 +7,11 @@
  "destinations": [
   "retain"
  ],
- "scope": "the lifecycle contract of a stateful component over the heat step of experiments/heat-grid (create, submit, complete, commit, discard, query, reset, dispose): an invariant over histories preserved by every sequence of operations, typed failures that leave the state unchanged, a differential test of a Rust host on the CPU, and a resident and a fresh GPU host tested against the same trace on lavapipe by experiments/gpu-conformance/run-lifecycle.sh (opt-in, not in CI); Lean v4.19.0"
+ "scope": "the lifecycle contract of a stateful component over the heat step of experiments/heat-grid (create, submit, complete, commit, discard, query, reset, dispose): an invariant over histories preserved by every sequence of operations, typed failures that leave the state unchanged, a differential test of a Rust host on the CPU, and a resident and a fresh GPU host tested against the same trace on lavapipe by experiments/gpu-conformance/run-lifecycle.sh (opt-in, not in CI); Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu-retained",
+  "commit": "02504a6b20090a2726c570b65d6b194a16a7bf35",
+  "path": "stateful-lifecycle",
+  "last-revision": "d4100d6863233e17c46a83a9a8a409f09d2988c4"
+ }
 }
