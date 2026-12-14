@@ -17,7 +17,7 @@ that `C` permits, chosen independently at each call: Rust's documentation says t
 is only a special case. Here a contract is any relation, and the theorems hold for all of them;
 the first assumed operation, `exp`, is `AssumedOps.expOp` of experiments/assumed-ops, and its
 concrete contracts, stated against `Real.exp`, are in `AssumedOps.Bound` of
-experiments/assumed-ops-bound (mathlib).
+assumed-ops-bound (mathlib), kept in kamiazya/takakazu-retained.
 
 * `AProgram.checked`: the library's check (`Evidentc.Ir.F32Program.checked`) of the program in
   which each call `y = op(x)` stands for the declaration `y = sqrt(x)`, a unary operation of a

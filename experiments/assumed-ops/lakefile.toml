@@ -3,7 +3,7 @@
 # (Evidentc.Assumed, .Target, .Lower). The modules (AssumedOps.Contract, .Channel, .Claims) and
 # the generator (Main.lean) depend on Lean core, evident-std and evidentc only. The bound layer (the
 # predicates against Real.exp and the composed error bound of the model) needs mathlib and is in
-# experiments/assumed-ops-bound, which requires this package.
+# assumed-ops-bound, which requires this package (kept in kamiazya/takakazu-retained).
 name = "assumed-ops"
 defaultTargets = ["AssumedOps", "generate"]
 
