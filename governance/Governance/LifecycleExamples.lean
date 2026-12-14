@@ -189,8 +189,9 @@ theorem delegated_rejected_without_ci_assessment :
       (delegated early { delegatedPullRequest with ciAssessedAt := none })).isNone := by
   decide
 
-/-- An assessment and an approval record for another revision than the head the pull request
-places: rejected. -/
+/-- An approval record for another revision than the head the pull request places, with the
+assessment of CI at that head: rejected by `binds` (the record does not bind to the head), not by
+the check of `ciAssessedAt`. -/
 theorem delegated_rejected_of_other_revision :
     (run authorized researching
       [(early, .assess judgedOpen), (early, .approve { record "agent" "snapshot-1" with revision := revision2 }

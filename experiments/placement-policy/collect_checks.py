@@ -25,7 +25,10 @@ on small git repositories built for each case.
    or on another commit, and failures of the collection itself (exit status 2), among them
    each way a unit can leave its layout: a file that holds another unit or a unit of another
    experiment, a file not in the format of the repository, one that is not JSON, a file or
-   directory that is not a unit's, and a governance/units.json; and each way the provenance of
+   directory that is not a unit's, a governance/units.json, an owner that does not hold the unit
+   (another experiment, an unknown form, a module with no file, a module prefix that only shares
+   its first characters with the unit's modules, a test suite without check.sh, archive for a unit
+   that was not moved out) and a unit with no experiment; and each way the provenance of
    a unit moved to an external research repository can be malformed (a short or uppercase
    commit SHA, a SHA with a final newline, a missing or unknown field, a destination other
    than retain, a path that leaves its repository, a repository that is not <owner>/<name>),
@@ -933,6 +936,10 @@ name = "Alpha"
         ("a module that does not hold the unit's modules",
          {**other_module, **unit_files([{**core, "owner": "Evidentc.Other"}])},
          "alpha/core: the modules ['Alpha.Core'] are not under the owner Evidentc.Other"),
+        ("a module that only shares its first characters with the unit's module",
+         {**other_module, **unit_files([{**core, "modules": ["Evidentc.OtherX"],
+                                          "owner": "Evidentc.Other"}])},
+         "alpha/core: the modules ['Evidentc.OtherX'] are not under the owner Evidentc.Other"),
         ("a module, for a unit without modules",
          {**other_module, **unit_files([{**package, "owner": "Evidentc.Other"}])},
          "alpha/package: the owner Evidentc.Other is a module, but the unit has no modules"),

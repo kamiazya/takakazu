@@ -150,7 +150,8 @@ approval to agents before the first release 0.1, which is part of the lifecycle
 (`Lifecycle.step`, `Lifecycle.World.beforeFirstRelease`), not of this data. Version 3 rewords
 `core.dependency-closure` and `std.dependency-closure` for the package's new name `evident`
 (formerly `evident-std`), and lets a result be incubated on a branch with a draft pull request
-as well as in an experiment; it changes no requirement and no applicability. The digest is
+as well as in an experiment, and names the owner of a result (checked by the collector, not used
+by the assessment); it changes no requirement and no applicability. The digest is
 filled when the version is published. -/
 def policy : Policy where
   version := { version := 3, digest := "unpublished" }

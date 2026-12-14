@@ -359,7 +359,7 @@ class Repo:
             pkg["node"] = self.node_of(rel, pkg["lake"])
             self.packages[rel] = pkg
         # A node is named after its Lake package outside experiments/, and a closure rule
-        # allows nodes by that name (evidentc, evident-std). So the name must stand for one
+        # allows nodes by that name (evidentc, evident). So the name must stand for one
         # package of this repository: two packages with one node name, or a git requirement
         # named like a package of this repository, would let another package pass as the
         # allowed one. Every package involved is read as incomplete, so a closure through it
