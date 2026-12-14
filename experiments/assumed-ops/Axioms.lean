@@ -34,3 +34,15 @@ import AssumedOps
 -- Control 4: the refusal.
 #print axioms AssumedOps.Claims.channelRust_assumed
 #print axioms AssumedOps.Claims.refuses_assumed_for_proven
+-- Calls of two arguments (AssumedOps.Binary): conservative extension, H2, the example and the
+-- negative control.
+#print axioms AssumedOps.Binary.checked_eq_of_unary
+#print axioms AssumedOps.Binary.print_toRust_of_unary
+#print axioms AssumedOps.Binary.print_toWgsl_of_unary
+#print axioms AssumedOps.Binary.toRust_results_iff
+#print axioms AssumedOps.Binary.toRust_sound
+#print axioms AssumedOps.Binary.toWgsl_results_iff
+#print axioms AssumedOps.Binary.toWgsl_sound
+#print axioms AssumedOps.Binary.toWgsl_noConstArith
+#print axioms AssumedOps.Binary.powNative_checked
+#print axioms AssumedOps.Binary.refuses_wrong_arity
