@@ -6,7 +6,7 @@ import Evidentc.Ir.Params.Target
 This module held the Rust and WGSL `f32` indexed functions with scalar parameters, their semantics
 and printers. They moved to the evidentc library, module `Evidentc.Ir.Params.Target`; this module
 imports it and declares the theorems and definitions that this module held under their names
-before the move, each theorem with the moved theorem's statement, proven by it. It stays under its old name because the governance units of scalar-params list it.
+before the move, each theorem with the moved theorem's statement, proven by it. It stays under its old name because the claims of this experiment name the theorems in it.
 -/
 
 namespace ScalarParams

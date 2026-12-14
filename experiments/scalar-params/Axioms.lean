@@ -35,7 +35,7 @@ import ScalarParams
 #print axioms Evidentc.Wgsl.U32PFnDef.print_nil
 #print axioms Evidentc.Wgsl.U32PFnDef.run_nil
 -- The same theorems under their names before the move (ScalarParams.Names), which the claims
--- and the governance units name, and the theorems of this experiment.
+-- name, and the theorems of this experiment.
 #print axioms ScalarParams.ParamProgram.runWith_nil
 #print axioms ScalarParams.ParamProgram.checked_nil
 #print axioms ScalarParams.ParamProgram.runWith_eq_run
