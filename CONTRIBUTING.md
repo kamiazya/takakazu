@@ -19,13 +19,15 @@ The project does not accept external pull requests at this stage; issues that re
 
 | Tool | Version | Pinned in | Install |
 |---|---|---|---|
-| Lean | v4.19.0 | `lean-toolchain` (the root, `std/`, `governance/` and every experiment except `gpu-conformance` hold the same file) | Install [elan](https://github.com/leanprover/elan); `lake` then takes the version from `lean-toolchain`. |
+| Lean | v4.36.0 | `lean-toolchain` (the root, `std/`, `governance/` and every experiment except `gpu-conformance` hold the same file) | Install [elan](https://github.com/leanprover/elan); `lake` then takes the version from `lean-toolchain`. |
 | Rust | 1.97.1 | `RUST_TOOLCHAIN` in `.github/workflows/experiments.yml` | Install [rustup](https://rustup.rs); `rustup toolchain install 1.97.1 --profile minimal`, then run checks with `RUSTUP_TOOLCHAIN=1.97.1`. There is no `rust-toolchain` file, so rustup does not select it on its own. |
 | naga-cli | 30.0.2 | `NAGA_CLI_VERSION` in the same file | `cargo install naga-cli --locked --version 30.0.2` |
 | cargo-hack | 0.6.46 | `CARGO_HACK_VERSION` in the same file | `cargo install cargo-hack --locked --version 0.6.46` (used by `experiments/evident-kernels` only) |
 | Python | 3.11 or later | not pinned | The scripts use the standard library only; `scripts/placement-collect.py` imports `tomllib`. |
 
 Which of these CI installs for an experiment is in its `ci.json` (`tools`; the default is naga-cli alone). Lean is always installed.
+
+The `lean-upstream` workflow checks every day whether a newer Lean release with a Mathlib tag of the same name exists, and keeps one issue open while any `lean-toolchain` or `mathlib` pin is older (`scripts/lean-upstream.py`). Lake dependencies are not covered by Dependabot.
 
 **Run checks with the pinned versions.** Tested claims name the rustc version, the naga-cli version and the host (x86_64 Linux) that CI uses. A check run with another version records that version, and its `tested claims` step then fails because the claim names the pinned one. The claim is right: run the check again with `RUSTUP_TOOLCHAIN=1.97.1` and naga-cli 30.0.2. Do not edit a claim to match your machine; CI would reject it.
 
@@ -76,6 +78,6 @@ Every claim has a status: proven (with the theorem name), tested (with the tools
 
 ## Pull requests
 
-- Required checks: `no-session-links` (no commit message of the pull request and not its body contains `claude.ai/code/session` or a line starting with `Claude-Session:`) and `experiments` (every selected `check (<name>)` job succeeded; a pull request selects the jobs that its change can affect, none for a change to documents only, and all of them when in doubt: AGENTS.md, Adding an experiment). The `gpu-conformance` workflow (check `GPU conformance on lavapipe`; only when a pull request changes `experiments/`, `crates/evident-kernels/`, `Evidentc/`, `std/` or the workflow) and `placement report` are not required.
+- Required checks: `no-session-links` (no commit message of the pull request and not its body contains `claude.ai/code/session` or a line starting with `Claude-Session:`) and `experiments` (every selected `check (<name>)` job succeeded; a pull request selects the jobs that its change can affect, none for a change to documents only, and all of them when in doubt: AGENTS.md, Adding an experiment). The `gpu-conformance` workflow (check `GPU conformance on lavapipe`; only when a pull request changes `experiments/`, `crates/evident-kernels/`, `Evidentc/`, `std/` or the workflow), `placement report` and `lean-upstream` (only when a pull request changes `scripts/lean-upstream.py` or its workflow) are not required.
 - Pull requests are merged by squash only, the history of `main` is linear, and every review thread must be resolved before the merge.
 - The subject of the squashed commit on `main` is the title of the pull request (for a pull request of one commit, GitHub proposes that commit's subject instead), followed by ` (#<number>)`. Existing titles are one English sentence in the imperative, without a prefix, for example `Add a fixed-point experiment: proven arithmetic and a format derived from a range and a tolerance`. No check enforces this.

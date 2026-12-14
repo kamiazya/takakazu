@@ -1,0 +1,48 @@
+name: lean-upstream
+
+# Keeps one issue open while the Lean toolchain or the Mathlib pins of this repository are
+# behind the newest Lean release that Mathlib has tagged (scripts/lean-upstream.py says what
+# counts). Upstream is read with `git ls-remote`, so no secret is needed; the issue is written
+# with the workflow's own token. Lake dependencies are not covered by Dependabot, hence this.
+on:
+  schedule:
+    # Daily. Lean releases monthly and Mathlib tags the release soon after; a daily check
+    # notices within a day, and a run that finds nothing new changes nothing.
+    - cron: "41 21 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/lean-upstream.py"
+      - ".github/workflows/lean-upstream.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lean and Mathlib against upstream
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Self-test
+        run: python3 -I scripts/lean-upstream.py self-test
+
+      # On a pull request, only print the comparison: the issue is written by the scheduled
+      # and manual runs of main.
+      - name: Compare (report only)
+        if: github.event_name == 'pull_request'
+        run: python3 -I scripts/lean-upstream.py report . | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Compare and update the issue
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 -I scripts/lean-upstream.py notify --repo "$REPO" . | tee -a "$GITHUB_STEP_SUMMARY"
