@@ -67,7 +67,7 @@ evident-std or the experiments.
 
 namespace RefinementApi
 
-open EvidentStd IntegerPrng RefinedValues
+open Evident.Verification IntegerPrng RefinedValues
 
 instance (p : StatePred) : DecidablePred p.holds := by
   cases p

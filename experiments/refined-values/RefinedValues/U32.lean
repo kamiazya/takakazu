@@ -7,7 +7,7 @@ import Conversions
 A `u32` is a `BitVec 32`, as in the IR of the evidentc library, whose `+` and `*` wrap modulo
 `2^32`. Two properties:
 
-* `NonZero x`: `x ≠ 0`. It is the predicate `EvidentStd.StatePred.nonzero` of evident-std
+* `NonZero x`: `x ≠ 0`. It is the predicate `Evident.Verification.StatePred.nonzero` of evident-std
   (`nonZero_iff_statePred`), whose Rust type is `NonZeroU32` (`Evidentc.ContractTarget.rustType`).
 * `Below n x`: `x < n` as natural numbers. Every word is `Below (2^32)` (`below_top`).
 
@@ -40,7 +40,7 @@ the operation in the range where the two agree, and a counterexample without it.
   (`ofU32_positive`); both from `Conversions.ofU32_spec`. That such a value is `Positive` is
   `positive_ofU32` of `RefinedValues.F32`, where `Positive` is defined.
 
-Searched before defining: `EvidentStd.StatePred.nonzero` (reused as the meaning of `NonZero`);
+Searched before defining: `Evident.Verification.StatePred.nonzero` (reused as the meaning of `NonZero`);
 `Evidentc.Ir.Expr.nonZero` and `Expr.below32` (properties of the syntax of an expression, not of
 a value); `OverflowPolicy.upper` (a bound read off the syntax); `Conversions.FitsIn24`,
 `uNarrowChecked`, `ofU32_spec` (reused). No existing definition of a value below a bound was
@@ -63,7 +63,7 @@ instance (n : Nat) : DecidablePred (Below n) := fun x => inferInstanceAs (Decida
 
 /-- `NonZero` is the predicate `nonzero` of the contract language of evident-std. -/
 theorem nonZero_iff_statePred (x : BitVec 32) :
-    NonZero x ↔ EvidentStd.StatePred.nonzero.holds x := Iff.rfl
+    NonZero x ↔ Evident.Verification.StatePred.nonzero.holds x := Iff.rfl
 
 theorem nonZero_iff_toNat (x : BitVec 32) : NonZero x ↔ x.toNat ≠ 0 := by
   unfold NonZero

@@ -11,7 +11,7 @@ support of a requirement, for a requirement to be satisfied, and for a result to
 
 namespace Governance
 
-open EvidentStd.Assurance (Status)
+open Evident.Verification.Assurance (Status)
 
 namespace Spec
 

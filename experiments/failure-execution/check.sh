@@ -74,7 +74,7 @@ if [ -n "$unexpected" ]; then
   echo "imports outside Lean core, evidentc and this package: $unexpected" >&2
   exit 1
 fi
-for sample in "import Mathlib.Logic.Basic" "import EvidentStd" "import FailureExecutionExtra" \
+for sample in "import Mathlib.Logic.Basic" "import EvidentStd" "import Evident" "import FailureExecutionExtra" \
     "import FailureOutcomes.Examples" "import FailureExecutionKernels"; do
   if echo "$sample" | grep -Eq "$allowed_import"; then
     echo "the import pattern accepts $sample" >&2

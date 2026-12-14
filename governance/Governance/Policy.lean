@@ -16,7 +16,7 @@ criterion is classified, exactly once, for every destination.
 
 namespace Governance
 
-open EvidentStd.Assurance (Status)
+open Evident.Verification.Assurance (Status)
 
 namespace V2
 

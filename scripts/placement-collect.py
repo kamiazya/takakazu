@@ -168,7 +168,7 @@ ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 # as unknown. This fails closed: a mention of an allowed axiom, or a sentence that denies one,
 # also lowers the claim, and nothing raises one.
 AXIOM_MENTION = re.compile(r"\baxioms?\b|ofReduceBool|sorryAx|trustCompiler", re.I)
-# The order of claim statuses (EvidentStd.Assurance.Status): proven is the top, refuted
+# The order of claim statuses (Evident.Verification.Assurance.Status): proven is the top, refuted
 # the bottom, tested and assumed are incomparable, unknown is below both.
 STATUSES = ("proven", "tested", "assumed", "unknown", "refuted")
 CLOSURE_CRITERIA = {"evidentc-core": "core.dependency-closure",

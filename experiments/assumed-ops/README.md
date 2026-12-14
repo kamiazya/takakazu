@@ -73,7 +73,7 @@ the specification excludes (lavapipe's results on the inputs run are within it; 
 - **Manifest**: the claims, and, in this experiment's own manifest, `assumed_operations` (per
   target: the operation, arity, reference, domain, stated bound, source, status and the claim
   that assumes it). The channel's bound on Rust is *derived* with evident-std's
-  `EvidentStd.Assurance.deriveFrom`, so its status `assumed` is computed from its premises, and
+  `Evident.Verification.Assurance.deriveFrom`, so its status `assumed` is computed from its premises, and
   the manifest lists the assumptions it carries.
 
 ## Theorems

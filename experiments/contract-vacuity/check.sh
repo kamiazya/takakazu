@@ -67,7 +67,7 @@ if [ "$required" != "evident-std" ]; then
   exit 1
 fi
 # An import outside Lean core (Init, Std, Lean), evident-std and this package is refused.
-allowed_import='^import[[:space:]]+(Init|Std|Lean|EvidentStd|ContractVacuity)([.[:space:]]|$)'
+allowed_import='^import[[:space:]]+(Init|Std|Lean|Evident|ContractVacuity)([.[:space:]]|$)'
 imports=$(cat ContractVacuity.lean ContractVacuity/*.lean | grep -E '^import[[:space:]]' || true)
 unexpected=$(echo "$imports" | grep -Ev "$allowed_import" || true)
 if [ -n "$unexpected" ]; then

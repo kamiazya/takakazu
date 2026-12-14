@@ -75,5 +75,5 @@ import RealizationRelations
 #print axioms OverflowPolicy.programs_checked
 #print axioms Evidentc.Ir.Program.toRust?_eval
 #print axioms Evidentc.Ir.Program.toWgsl?_eval
-#print axioms EvidentStd.Assurance.combineStatus_le
-#print axioms EvidentStd.Assurance.le_combineStatus
+#print axioms Evident.Verification.Assurance.combineStatus_le
+#print axioms Evident.Verification.Assurance.le_combineStatus

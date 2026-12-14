@@ -16,13 +16,13 @@ records:
   and the semantics assumed for it);
 * its further independent supports (`further_supports`, optional), each with a status,
   evidence and scope. The claim's own status, evidence and scope are its first support,
-  so a claim is the conclusion `EvidentStd.Assurance.Conclusion` with these supports
+  so a claim is the conclusion `Evident.Verification.Assurance.Conclusion` with these supports
   (`ManifestClaim.conclusion`). A manifest claim rests on no named assumption.
 
 The assurance report (`report`) reads such manifests and counts the supports by status for
 each kernel (manifest), target and layer: a claim with two supports is counted twice. It
 lists every claim with the statuses of its supports, and lists apart every claim with a
-refuted support: by `EvidentStd.Assurance.not_satisfied_of_refuted`, such a claim meets no
+refuted support: by `Evident.Verification.Assurance.not_satisfied_of_refuted`, such a claim meets no
 requirement, whatever its other supports.
 
 A claim without a target or a layer, or with a value that is not one of the above, is an
@@ -32,7 +32,7 @@ the report is proven.
 
 namespace Evidentc.Report
 
-open EvidentStd.Assurance (Support Conclusion)
+open Evident.Verification.Assurance (Support Conclusion)
 
 inductive Target where
   | shared
@@ -270,7 +270,7 @@ def report (title source : String) (ms : List (String × List ManifestClaim)) : 
     "Target `shared` marks a claim about neither target alone (the model, or an IR that both targets are lowered from). The layers are the steps of the pipeline: `model`, `lowering` (model to IR or target AST), `printing` (AST to text, and what a compiler or validator accepts of it), `linking` (the text combined with other code) and `execution` (what the compiled code computes, and the semantics assumed for it). Every layer of `rust` and `wesl` has a row, so a layer without a claim shows as zeros.",
     "",
     "## Claims with a refuted support", "",
-    "A claim with a refuted support meets no requirement, whatever its other supports (`EvidentStd.Assurance.not_satisfied_of_refuted`).",
+    "A claim with a refuted support meets no requirement, whatever its other supports (`Evident.Verification.Assurance.not_satisfied_of_refuted`).",
     ""] ++ "\n" ++
   (if refuted.isEmpty then "None.\n" else
     "\n".intercalate (refuted.map fun (k, c) => s!"- **{code k}: {code c}**") ++ "\n") ++

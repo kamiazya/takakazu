@@ -8,7 +8,7 @@ Target `shared` marks a claim about neither target alone (the model, or an IR th
 
 ## Claims with a refuted support
 
-A claim with a refuted support meets no requirement, whatever its other supports (`EvidentStd.Assurance.not_satisfied_of_refuted`).
+A claim with a refuted support meets no requirement, whatever its other supports (`Evident.Verification.Assurance.not_satisfied_of_refuted`).
 
 None.
 

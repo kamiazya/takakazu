@@ -24,7 +24,7 @@ relation between input and output.
 in this file mentions a generator or the IR: `RuntimeMonitor.Monitor` relates a generated
 program to `Holds`.
 
-Searched before defining: `EvidentStd.Contract` is a pair of predicates of one 32-bit state from
+Searched before defining: `Evident.Verification.Contract` is a pair of predicates of one 32-bit state from
 a vocabulary of one predicate (`nonzero`), with no relation between input and output;
 `ContractVacuity.Spec` is a pair of arbitrary propositions, with no syntax to generate from
 (`RuntimeMonitor.Kernel` gives the `Spec` of a contract); `RefinedValues.Pred` is the syntax of

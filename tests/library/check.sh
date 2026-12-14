@@ -5,6 +5,8 @@
 #   1. The import and package boundary, and that each root module imports every module
 #      (boundary.py, after its self-test).
 #   2. lake build of evident-std, then of evidentc: every module and every proof.
+#   2b. EntryModules.lean: each short name that an entry module of Evident exports, and each
+#      sampled deprecated alias in EvidentStd, is the canonical declaration.
 #   3. The axioms of every theorem of both libraries (Axioms.lean lists them all, from the
 #      environment): the output must equal axioms.txt, and scripts/check-axioms.py must accept
 #      it: sorryAx never, and Lean.ofReduceBool only for the theorems of evidentc named in
@@ -38,6 +40,9 @@ python3 -I "$here/boundary.py" check "$root"
 echo "== 2. build"
 (cd "$root/std" && mem lake build)
 (cd "$root" && mem lake build)
+
+echo "== 2b. entry modules and deprecated aliases"
+(cd "$root" && mem lake env lean "$here/EntryModules.lean")
 
 echo "== 3. axioms"
 out=$(mktemp)
