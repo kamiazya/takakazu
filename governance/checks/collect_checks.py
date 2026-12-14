@@ -1043,7 +1043,7 @@ name = "Alpha"
              "governance/units/alpha/notes.txt: not a file <name>.json"),
             ("a file directly under governance/units",
              {"governance/units/README.md": "notes\n"},
-             "governance/units/README.md: not a directory of the units of an experiment"),
+             "governance/units/README.md: not a directory of the units of a group"),
             ("a directory inside the units of an experiment",
              {"governance/units/alpha/more/x.json": "{}\n"},
              "governance/units/alpha/more: not a file <name>.json"),

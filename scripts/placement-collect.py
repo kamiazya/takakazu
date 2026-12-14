@@ -46,10 +46,12 @@ packages that package requires directly by path (a result promoted into evidentc
 experiment); a module that none of them holds, or more than one, is a problem. The dependency
 graph of a set of modules starts from their imports, from the packages that hold them and from
 the Lake requirements of the experiment's package, so its closure is never smaller than what
-that package requires.
+that package requires. A unit owned by a test suite `tests/<suite>` has no experiment: it is
+read with the suite's package and the evidence of the suite's job (`evidence_artifact`).
 
 LAYOUT. The unit <experiment>/<name> is the file governance/units/<experiment>/<name>.json,
-which holds that unit alone, its `unit` and `experiment` agreeing with the path, written as
+which holds that unit alone, its `unit` and `experiment` (when it has one) agreeing with the
+path, written as
 json.dumps(unit, indent=1, ensure_ascii=False) and a final newline. governance/units/ holds
 nothing else: a directory per experiment, and in it the files of its units. A unit therefore
 cannot be listed twice, and two changes that add different units touch different files. A
@@ -790,14 +792,14 @@ def read_unit_files(root):
     of the unit it holds, and on a governance/units.json, the registry's former place."""
     if (root / "governance" / "units.json").exists():
         raise Failure("governance/units.json: the units are kept one per file, "
-                      f"{UNITS_DIR}/<experiment>/<name>.json; move each unit to its file")
+                      f"{UNITS_DIR}/<group>/<name>.json; move each unit to its file")
     top = root / UNITS_DIR
     if not top.is_dir() or top.is_symlink():
         raise Failure(f"{UNITS_DIR}/: not a directory")
     found = []
     for d in sorted(top.iterdir()):
         if not d.is_dir() or d.is_symlink():
-            raise Failure(f"{UNITS_DIR}/{d.name}: not a directory of the units of an experiment")
+            raise Failure(f"{UNITS_DIR}/{d.name}: not a directory of the units of a group")
         for f in sorted(d.iterdir()):
             rel = f"{UNITS_DIR}/{d.name}/{f.name}"
             if not f.is_file() or f.is_symlink() or f.suffix != ".json":
