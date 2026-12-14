@@ -1,6 +1,7 @@
 {
  "unit": "scalar-params/u32",
  "experiment": "scalar-params",
+ "owner": "Evidentc.Ir.Params",
  "modules": [
   "Evidentc.Ir.Params.U32",
   "Evidentc.Ir.Params.U32Target",

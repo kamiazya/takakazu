@@ -1,6 +1,7 @@
 {
  "unit": "failure-outcomes/semantics",
  "experiment": "failure-outcomes",
+ "owner": "Evidentc.Outcomes",
  "modules": [
   "Evidentc.Outcomes",
   "Evidentc.Outcomes.Dsl"

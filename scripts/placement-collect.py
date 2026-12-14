@@ -820,6 +820,54 @@ def read_unit_files(root):
     return sorted(found, key=lambda pair: pair[1]["unit"])
 
 
+LEAN_LIBRARIES = {"Evident": "std", "Evidentc": "."}
+
+
+def owner_of(unit):
+    """The owner of a unit: its key `owner`, or, without it, `archive` for an external unit and
+    `experiments/<experiment>` for any other (docs/placement-policy.md, Result units)."""
+    if "owner" in unit:
+        return unit["owner"]
+    return "archive" if "external" in unit else f"experiments/{unit['experiment']}"
+
+
+def owner_problem(root, unit):
+    """Why the owner of a unit is not one of the forms of the policy, or None when it is.
+
+    A module owner (`Evident...`, `Evidentc...`) names a module file or a module directory of
+    that library, and every module of the unit is that module or lies under it; a test suite
+    `tests/<suite>` has its `check.sh`; `experiments/<name>` names the unit's own experiment;
+    `archive` goes with the key `external`, and an external unit has no other owner."""
+    owner = owner_of(unit)
+    if type(owner) is not str:
+        return "owner is not text"
+    if ("external" in unit) != (owner == "archive"):
+        return "the owner archive goes with external, and an external unit has the owner archive"
+    if owner == "archive":
+        return None
+    if owner.startswith("experiments/"):
+        return (None if owner == f"experiments/{unit['experiment']}"
+                else f"the owner {owner} is not the unit's experiment experiments/{unit['experiment']}")
+    if owner.startswith("tests/"):
+        suite = owner[len("tests/"):]
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", suite) or not (root / owner / "check.sh").is_file():
+            return f"the owner {owner} is not a test suite with a check.sh"
+        return None
+    parts = owner.split(".")
+    if parts[0] in LEAN_LIBRARIES and all(re.fullmatch(r"[A-Z][A-Za-z0-9_]*", p) for p in parts):
+        base = root / LEAN_LIBRARIES[parts[0]] / Path(*parts)
+        if not (base.with_suffix(".lean").is_file() or base.is_dir()):
+            return f"the owner {owner} is not a module or module directory of {parts[0]}"
+        if "modules" not in unit:
+            return f"the owner {owner} is a module, but the unit has no modules"
+        outside = [m for m in unit["modules"] if m != owner and not m.startswith(owner + ".")]
+        if outside:
+            return f"the modules {outside} are not under the owner {owner}"
+        return None
+    return (f"the owner {owner!r} is not a module of Evident or Evidentc, tests/<suite>, "
+            "experiments/<name> or archive")
+
+
 def external_problem(unit):
     """Why the `external` key of a unit is not the provenance of a moved result (EXTERNAL), or
     None when it is."""
@@ -842,15 +890,15 @@ def external_problem(unit):
 
 
 def load_units(repo):
-    keys = {"unit", "experiment", "modules", "theorems", "manifests", "destinations", "scope",
-            "external"}
+    keys = {"unit", "experiment", "owner", "modules", "theorems", "manifests", "destinations",
+            "scope", "external"}
     units = []
     for rel, u in read_unit_files(repo.root):
         if not set(u) <= keys or not {"unit", "experiment", "destinations", "scope"} <= set(u):
             raise Failure(f"{rel}: unit {u.get('unit')!r} has keys {sorted(u)}")
         if ("modules" in u) != ("theorems" in u):
             raise Failure(f"{rel}: unit {u['unit']}: modules and theorems go together")
-        problem = external_problem(u) if "external" in u else None
+        problem = (external_problem(u) if "external" in u else None) or owner_problem(repo.root, u)
         if problem:
             raise Failure(f"{rel}: unit {u['unit']}: {problem}")
         expected = f"{u['experiment']}/package" if "modules" not in u else None

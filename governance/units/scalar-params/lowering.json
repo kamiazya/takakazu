@@ -1,6 +1,7 @@
 {
  "unit": "scalar-params/lowering",
  "experiment": "scalar-params",
+ "owner": "Evidentc.Ir.Params",
  "modules": [
   "Evidentc.Ir.Params",
   "Evidentc.Ir.Params.Target",
