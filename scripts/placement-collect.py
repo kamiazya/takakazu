@@ -809,6 +809,10 @@ def read_unit_files(root):
                 raise Failure(f"{rel}: {e}") from e
             if not isinstance(u, dict):
                 raise Failure(f"{rel}: not a JSON object")
+            if "experiment" not in u:
+                raise Failure(f"{rel}: unit {u.get('unit')!r} has no experiment; a unit without "
+                              "one (owned by a module or a test suite alone) is not read until "
+                              "the evidence of its owner is collected")
             if u.get("unit") != f"{d.name}/{f.stem}" or u.get("experiment") != d.name:
                 raise Failure(f"{rel}: holds the unit {u.get('unit')!r} of the experiment "
                               f"{u.get('experiment')!r}; the unit <experiment>/<name> of "

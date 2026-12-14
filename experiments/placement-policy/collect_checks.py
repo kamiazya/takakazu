@@ -943,7 +943,7 @@ name = "Alpha"
         ("not text", unit_files([{**package, "owner": 3}]), "alpha/package: owner is not text"),
         ("missing: a unit with neither an experiment nor an owner",
          unit_files([{k: v for k, v in package.items() if k != "experiment"}]),
-         "governance/units/alpha/package.json: unit 'alpha/package' has keys"))
+         "governance/units/alpha/package.json: unit 'alpha/package' has no experiment"))
 
     # Each way a unit can leave its layout stops the collector, for that reason.
     for name, edits, text in (
