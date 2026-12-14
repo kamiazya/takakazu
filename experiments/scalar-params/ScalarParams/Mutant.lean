@@ -22,7 +22,7 @@ This module is not part of the lowerings: nothing here is used by the generated 
 
 namespace ScalarParams
 
-open Evidentc
+open Evidentc Evidentc.Ir
 
 inductive Mutant where
   | swap
@@ -60,17 +60,17 @@ def ParamProgram.mutate : Mutant → ParamProgram → ParamProgram
     | [] => p
 
 def ParamProgram.toRustMutant (m : Mutant) (name : String) (p : ParamProgram) : Rust.PFnDef :=
-  (p.mutate m).toRust name
+  (ParamProgram.mutate m p).toRust name
 
 def ParamProgram.toWgslMutant (m : Mutant) (name : String) (p : ParamProgram) : Wgsl.PFnDef :=
-  (p.mutate m).toWgsl name
+  (ParamProgram.mutate m p).toWgsl name
 
 /-- The check does not catch the exchange of two parameters. -/
-theorem swap_checked : (Wave.program.mutate .swap).checked = true := by decide
+theorem swap_checked : (ParamProgram.mutate .swap Wave.program).checked = true := by decide
 
-#guard (Wave.program.toRustMutant .swap Wave.fnName).print.startsWith
+#guard (ParamProgram.toRustMutant .swap Wave.fnName Wave.program).print.startsWith
   "pub fn wave_step(cur: &[f32; 64], prev: &mut [f32; 64], b: f32, a: f32, d: f32) {"
-#guard (Wave.program.toRustMutant .asElement Wave.fnName).print.startsWith
+#guard (ParamProgram.toRustMutant .asElement Wave.fnName Wave.program).print.startsWith
   "pub fn wave_step(cur: &[f32; 64], prev: &mut [f32; 64], _a: f32, b: f32, d: f32) {"
 
 end ScalarParams

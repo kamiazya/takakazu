@@ -9,3 +9,4 @@ import ScalarParams.U32Target
 import ScalarParams.U32Lower
 import ScalarParams.U32Heat
 import ScalarParams.U32Mutant
+import ScalarParams.Names

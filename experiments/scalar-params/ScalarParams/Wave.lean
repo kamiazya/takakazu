@@ -1,4 +1,4 @@
-import ScalarParams.Lower
+import Evidentc.Ir.Params.Lower
 
 /-!
 # A damped wave step whose coefficients are parameters
@@ -30,7 +30,7 @@ implementation of the formula (`check_vectors.py`).
 
 namespace ScalarParams.Wave
 
-open Evidentc
+open Evidentc Evidentc.Ir
 
 /-- The side of the grid. -/
 def side : Nat := 8

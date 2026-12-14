@@ -4,5 +4,11 @@
  "destinations": [
   "retain"
  ],
- "scope": "Demonstration that the Rust and WGSL adapters of target-capabilities emit, for the u32 programs of xoshiro128-output and tile-pattern, the ASTs and text of the existing checked lowerings, and that a WGSL backend without rotation rejects the first and accepts the second, Lean v4.19.0"
+ "scope": "Demonstration that the Rust and WGSL adapters of target-capabilities emit, for the u32 programs of xoshiro128-output and tile-pattern, the ASTs and text of the existing checked lowerings, and that a WGSL backend without rotation rejects the first and accepts the second, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu-retained",
+  "commit": "c83e8d50299b44ff106c917db5e833c1234125a4",
+  "path": "target-capabilities-models",
+  "last-revision": "d4100d6863233e17c46a83a9a8a409f09d2988c4"
+ }
 }
