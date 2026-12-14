@@ -141,4 +141,4 @@ These are counts of operations on these inputs, not times. They depend on the in
 bash experiments/adaptive-predicates/check.sh
 ```
 
-`check.sh` fetches the mathlib build cache, builds the definitions and the generator under a bound of 4 GiB of virtual memory and the proofs under 8 GiB (as `experiments/runtime-interval`), and needs `rustc` 1.97.1 for the tested claims (`RUSTUP_TOOLCHAIN=1.97.1`).
+`check.sh` fetches the mathlib build cache, builds the definitions and the generator under a bound of 3 GiB of resident memory and the proofs under 6 GiB (`scripts/lean-mem.py`, as `experiments/runtime-interval`), and needs `rustc` 1.97.1 for the tested claims (`RUSTUP_TOOLCHAIN=1.97.1`).

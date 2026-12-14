@@ -151,4 +151,4 @@ Lean core v4.19.0 (`Init`, `Std`) for an integer square root: none (a search for
 bash experiments/integer-sqrt/check.sh
 ```
 
-`check.sh` builds evident-std, evidentc and this package (Lean core only, every Lean process under 4 GiB of virtual memory), prints the axioms, generates `out/` (Rust, WESL, vectors, manifest, cost), checks the emitted files with rustc and naga, runs `vectors_cpu.rs` and the mutants, and verifies the tested claims. It needs the rustc pinned in CI (`RUSTUP_TOOLCHAIN=1.97.1`) and naga-cli 30.0.2.
+`check.sh` builds evident-std, evidentc and this package (Lean core only, every Lean process under a bound of 3 GiB of resident memory, `scripts/lean-mem.py`), prints the axioms, generates `out/` (Rust, WESL, vectors, manifest, cost), checks the emitted files with rustc and naga, runs `vectors_cpu.rs` and the mutants, and verifies the tested claims. It needs the rustc pinned in CI (`RUSTUP_TOOLCHAIN=1.97.1`) and naga-cli 30.0.2.

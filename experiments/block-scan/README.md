@@ -104,7 +104,7 @@ Not proven: that the AST semantics agree with rustc and with WGSL implementation
 
 ## Checks
 
-`bash experiments/block-scan/check.sh` builds the proofs with every Lean process limited to 4 GiB of virtual memory (`ulimit -v`). There are two negative controls of the statement. `decide` must refute it for the program with the complement of the prefix mask left out, on the input `(1, 2, 4, 0)`: a quote at position 0 hides the separator and the line break after it. It must also refute it for the program with the outgoing state taken from bit 30, on `(0x80000000, 0, 0, 0)`: a single quote at position 31. On the same inputs, `decide` must fail to refute it for the program itself.
+`bash experiments/block-scan/check.sh` builds the proofs with every Lean process limited to 3 GiB of resident memory (`scripts/lean-mem.py`, which stops the command as soon as one of its processes is over the bound). There are two negative controls of the statement. `decide` must refute it for the program with the complement of the prefix mask left out, on the input `(1, 2, 4, 0)`: a quote at position 0 hides the separator and the line break after it. It must also refute it for the program with the outgoing state taken from bit 30, on `(0x80000000, 0, 0, 0)`: a single quote at position 31. On the same inputs, `decide` must fail to refute it for the program itself.
 
 Then `check.sh` does the following:
 

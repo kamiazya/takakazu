@@ -203,6 +203,6 @@ bash experiments/contract-vacuity/check.sh
 
 The checks: evident-std on its own; the dependency boundary (the package requires
 evident-std only and imports only Lean core, evident-std and its own modules); `lake build`
-under 4 GiB of virtual memory; the axioms of the 65 theorems in `Axioms.lean` (only
-`propext`, `Classical.choice` and `Quot.sound`; none trusts `Lean.ofReduceBool`); and the ten
-mutants.
+under a bound of 3 GiB of resident memory (`scripts/lean-mem.py`); the axioms of the 65
+theorems in `Axioms.lean` (only `propext`, `Classical.choice` and `Quot.sound`; none trusts
+`Lean.ofReduceBool`); and the ten mutants.

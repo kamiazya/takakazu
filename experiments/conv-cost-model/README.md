@@ -241,7 +241,8 @@ Lines counted with `wc -l` on whole modules. H1 to H4, H6 and H7 with the contro
 850 and the stop at 1400. H5 (`chain_cconv_lconv`, `lconv_extend` in `Chain.lean`, 158 lines in
 all with the chains and tabulation): under its stop at 300. The `conv8` case of H2 (`conv8Step_eq`,
 `conv8Step_reads`) under its stop at 250. Not counted in the pre-registration: `Eval.lean`
-(146 lines), the evaluation by the generator. Every Lean process of check.sh runs under 4 GiB.
+(146 lines), the evaluation by the generator. Every Lean process of check.sh runs under a bound
+of 3 GiB of resident memory (`scripts/lean-mem.py`).
 
 ## Deviations from the pre-registration
 

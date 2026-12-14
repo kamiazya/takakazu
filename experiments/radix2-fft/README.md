@@ -167,7 +167,8 @@ included, so an upper bound on the proofs). The proofs of H1 to H7 (`Radix2Fft/F
 the stop at 1400 of the pre-registration. The proof of `fft8` (H8, `Radix2Fft/Kernel.lean`)
 takes 213 lines, against its budget of 400. Not counted: `Controls.lean` (75 lines, the
 negative controls), `Iter.lean` (47 lines, the iterative network, not proven) and `Main.lean`
-(the generator). Every Lean process of check.sh runs under 4 GiB of virtual memory.
+(the generator). Every Lean process of check.sh runs under a bound of 3 GiB of resident memory
+(`scripts/lean-mem.py`).
 
 ## Deviations from the pre-registration
 

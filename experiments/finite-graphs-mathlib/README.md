@@ -51,8 +51,8 @@ bash experiments/finite-graphs-mathlib/check.sh
 
 It builds evident-std and evidentc alone; checks that the model, evidentc and evident-std require
 neither mathlib nor this package; fetches the mathlib build cache (`lake exe cache get`); builds
-this package (every Lean process under 4 GiB of virtual memory); rejects `native_decide`; and
-checks the axioms (`--count 18`). CI runs it.
+this package (every Lean process under a bound of 3 GiB of resident memory, `scripts/lean-mem.py`);
+rejects `native_decide`; and checks the axioms (`--count 18`). CI runs it.
 
 In the development environment on 2026-12-06 (x86_64 Linux, 4 logical CPUs, Lean v4.19.0),
 `check.sh` was not run, because it downloads the cache. Instead, `.lake/packages` was filled by

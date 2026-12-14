@@ -128,7 +128,8 @@ Proven (theorem names; the axioms of each are listed in `Axioms.lean` and checke
   | identity without a bit | `narrowUnion_lost` |
 
 Tested (first phase): nothing beyond the proofs; `check.sh` builds them (Lean 4.19.0, as pinned by
-`lean-toolchain`) with every Lean process under 4 GiB of virtual memory.
+`lean-toolchain`) with every Lean process under a bound of 3 GiB of resident memory
+(`scripts/lean-mem.py`).
 
 Assumed:
 

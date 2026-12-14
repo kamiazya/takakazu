@@ -287,7 +287,8 @@ bash experiments/graph-representations/check.sh
 bash experiments/graph-representations/measure.sh   # by hand, rewrites records/timing.json
 ```
 
-check.sh builds evident-std, evidentc and this package (each Lean process under 4 GiB, no
-mathlib), checks the axioms, generates the code, the vectors, the summary, the manifest and the
-cost, runs rustc and naga on the emitted code, the Python oracle and the Rust checks on the
-vectors with their controls, and verifies the tested claims against what it observed.
+check.sh builds evident-std, evidentc and this package (each Lean process under a bound of 3 GiB
+of resident memory, `scripts/lean-mem.py`, no mathlib), checks the axioms, generates the code,
+the vectors, the summary, the manifest and the cost, runs rustc and naga on the emitted code,
+the Python oracle and the Rust checks on the vectors with their controls, and verifies the
+tested claims against what it observed.

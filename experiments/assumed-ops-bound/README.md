@@ -50,9 +50,10 @@ is weaker than the WGSL statement.
   put this module in that package. The module's text is unchanged; only its module name and
   package are new. The claims that its theorems prove stay in the manifest of assumed-ops,
   because its derived claim `channel_error_bound_rust` and its control 4 read them.
-- **The package build runs without `ulimit -v`.** mathlib's build cannot create its threads
+- **The package build runs without a memory bound.** mathlib's build cannot create its threads
   under 4 GiB of virtual memory, as in assumed-ops before the split; the shared library is still
-  built under the bound. CI fetches mathlib's build cache (`ci.json`, `mathlib-cache`).
+  built under a bound of 3 GiB of resident memory (`scripts/lean-mem.py`). CI fetches mathlib's
+  build cache (`ci.json`, `mathlib-cache`).
 
 ## Running
 

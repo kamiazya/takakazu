@@ -224,10 +224,11 @@ H3 (390 / 350) and H4+H5 (636 / 600), which exceeds both; H3, H4 and H5 are reco
 bash experiments/finite-graphs/check.sh
 ```
 
-It builds evident-std and evidentc alone, then this package (every Lean process under 4 GiB of
-virtual memory); checks the boundary (no `mathlib` in `lake-manifest.json`, no `import Mathlib`, no
-`noncomputable` declaration); rejects `native_decide`; checks the axioms (`--count 85`); runs
-`lake exe generate vectors` and `manifest`; runs `check_vectors.py` and its negative control (one
+It builds evident-std and evidentc alone, then this package (every Lean process under a bound of
+3 GiB of resident memory, `scripts/lean-mem.py`); checks the boundary (no `mathlib` in
+`lake-manifest.json`, no `import Mathlib`, no `noncomputable` declaration); rejects
+`native_decide`; checks the axioms (`--count 85`); runs `lake exe generate vectors` and
+`manifest`; runs `check_vectors.py` and its negative control (one
 field changed, exactly one mismatch); and verifies the tested claims of the manifest
 (`scripts/tested-claims.py verify`, with a teeth check). Run on 2026-12-06 on x86_64 Linux with
 Lean v4.19.0: all checks passed.
