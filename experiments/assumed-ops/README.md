@@ -269,3 +269,40 @@ definition), and `AssumedOps/Target.lean`, which the claim `target_semantics_fai
 imports `Evidentc.Assumed.Target`. `Axioms.lean` prints the axioms of both names of each moved
 theorem; only `Axioms.lean` imports `AssumedOps/Names.lean`, so the modules that open both
 namespaces see one name for each theorem.
+
+## Calls of two arguments
+
+2026-12-14, incubation of a change to the library's `Evidentc.Assumed`, which admits unary
+calls only. The library's contracts (`allowed : AssumedOp → List F → F → Prop`), relational
+semantics (`ExecDecls`, `AProgram.Permits`, the targets' `ExecLets` and `FnDef.Results`) and
+lowerings (`AProgram.toRust`, `AProgram.toWgsl`) already read a call's argument list; only its
+check (a call stands for `sqrt(x)`, arity 1) and its printers (the first argument only) are
+unary. `AssumedOps/Binary.lean` (namespace `AssumedOps.Binary`) adds those two parts for calls of
+one or two arguments, and reuses the rest unchanged:
+
+- `checked`: the library's check of the program in which a call `y = op(x)` stands for
+  `y = sqrt(x)`, as in the library, and a call `z = op(x, y)` for `z = x + y`, a core operation
+  of two variables (the same rules on names, scope and reads), and every call has as many
+  arguments as its operation's arity, 1 or 2.
+- `rustPrint`, `wgslPrint`: the library's printers, with a call of two arguments printed as the
+  method `x.powf(y)` in Rust and `pow(x, y)` in WGSL.
+- H2 with calls of two arguments, proven for every checked program, every binary32 interface and
+  every contract, stated as the library's with `checked` in place of `AProgram.checked`:
+  `toRust_results_iff`, `toRust_sound`, `toWgsl_results_iff`, `toWgsl_sound`,
+  `toWgsl_noConstArith`. Their proofs repeat the library's, which read the check only through
+  the facts that the statements, the result and the core declarations are checked.
+- Conservative extension: a program whose calls are all unary passes `checked` exactly when it
+  passes the library's check (`checked_eq_of_unary`) and prints the library's text
+  (`print_toRust_of_unary`, `print_toWgsl_of_unary`); its semantics is the library's definition,
+  so it means what it did.
+- `powOp` (in `AssumedOps/Contract.lean`, beside `expOp`): `x^y`, arity 2, reference `Real.rpow`,
+  `x.powf(y)` in Rust and `pow(x, y)` in WGSL. No contract of it is stated, no claim names it,
+  and nothing about the accuracy of `powf` or `pow` is tested.
+- `powNative`, `let p: f32 = x.powf(y); return p;` (`powNative_checked`), whose printed Rust and
+  WGSL are fixed by `#guard`. Negative control `refuses_wrong_arity`: the check refuses `pow`
+  with one argument and with three, and the unary `exp` with two, while the library's check of
+  each program's shape passes (`#guard`), so the arity rule is what refuses them.
+
+The claims, the records, the generator and the generated files are unchanged; `Axioms.lean`
+prints the axioms of the ten new theorems (36 lines). `powNative` is not generated, so rustc
+and naga do not check its text in `check.sh`.

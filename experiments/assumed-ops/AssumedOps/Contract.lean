@@ -27,4 +27,15 @@ def expOp : AssumedOp where
   rustMethod := "exp"
   wgslFn := "exp"
 
+/-- The power function `x^y` of two arguments, the first assumed operation of arity 2
+(`AssumedOps.Binary`): the real power `Real.rpow` of mathlib is its reference, `x.powf(y)` its
+Rust form and `pow(x, y)` its WGSL form. No contract of it is stated. -/
+def powOp : AssumedOp where
+  name := "pow"
+  arity := 2
+  reference := "Real.rpow"
+  domain := "finite x > 0 and finite y with finite x^y"
+  rustMethod := "powf"
+  wgslFn := "pow"
+
 end AssumedOps
