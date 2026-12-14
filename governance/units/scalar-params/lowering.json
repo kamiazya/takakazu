@@ -2,26 +2,26 @@
  "unit": "scalar-params/lowering",
  "experiment": "scalar-params",
  "modules": [
-  "ScalarParams.Ir",
-  "ScalarParams.Target",
-  "ScalarParams.Lower"
+  "Evidentc.Ir.Params",
+  "Evidentc.Ir.Params.Target",
+  "Evidentc.Ir.Params.Lower"
  ],
  "theorems": [
-  "ScalarParams.ParamProgram.runWith_nil",
-  "ScalarParams.ParamProgram.checked_nil",
-  "ScalarParams.ParamProgram.runWith_eq_run",
-  "ScalarParams.ParamProgram.toRust_runWith",
-  "ScalarParams.ParamProgram.toRust?_runWith",
-  "ScalarParams.ParamProgram.toWgsl_runWith",
-  "ScalarParams.ParamProgram.toWgsl?_runWith",
-  "ScalarParams.ParamProgram.toWgsl_noConstArith",
-  "ScalarParams.Rust.PFnDef.print_nil",
-  "ScalarParams.Rust.PFnDef.run_nil",
-  "ScalarParams.Wgsl.PFnDef.print_nil",
-  "ScalarParams.Wgsl.PFnDef.run_nil"
+  "Evidentc.Ir.ParamProgram.runWith_nil",
+  "Evidentc.Ir.ParamProgram.checked_nil",
+  "Evidentc.Ir.ParamProgram.runWith_eq_run",
+  "Evidentc.Ir.ParamProgram.toRust_runWith",
+  "Evidentc.Ir.ParamProgram.toRust?_runWith",
+  "Evidentc.Ir.ParamProgram.toWgsl_runWith",
+  "Evidentc.Ir.ParamProgram.toWgsl?_runWith",
+  "Evidentc.Ir.ParamProgram.toWgsl_noConstArith",
+  "Evidentc.Rust.PFnDef.print_nil",
+  "Evidentc.Rust.PFnDef.run_nil",
+  "Evidentc.Wgsl.PFnDef.print_nil",
+  "Evidentc.Wgsl.PFnDef.run_nil"
  ],
  "destinations": [
   "evidentc-core"
  ],
- "scope": "f32 and u32 scalar parameters, bound once per run, for the f32 indexed programs of the shared IR, lowered to function parameters in Rust and WGSL with the lowering theorems extended from the core ones, Lean v4.19.0"
+ "scope": "f32 and u32 scalar parameters, bound once per run, for the f32 indexed programs of the shared IR, lowered to function parameters in Rust and WGSL with the lowering theorems extended from the core ones, Lean v4.19.0; in evidentc since the move from experiments/scalar-params, which keeps the old names as theorems proven by these"
 }
