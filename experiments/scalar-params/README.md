@@ -97,7 +97,7 @@ The vectors include sets with a non-finite coefficient. On the CPU these are com
 - A lowering to a uniform binding, which the issue asks for together with the storage-buffer lowering; only the hand-written GPU entry point uses one.
 - For the `u32` parameter of the gather (an `f32` program): no GPU run, no mutated lowering, a loop bound is a literal of the IR, so a parameter cannot be one, and an index from a `u32` parameter without the clamp is refused by the check.
 - The negative controls are tests: the check of the IR passes a swap of two parameters of one type (`swap_checked`, `U32Heat.swap_checked`), and a test catches it only when the two values differ.
-- For `u32` indexed programs: that `U32Heat.program` computes the formula (tested against Python), any run on a GPU other than lavapipe, a storage-buffer lowering with one cell per invocation and the parameters in a uniform binding (only the hand-written GPU entry has one), `f32` parameters of a `u32` program, a parameter as a loop count, and parameters in the shared IR (`Evidentc/`).
+- For `u32` indexed programs: that `U32Heat.program` computes the formula (tested against Python), any run on a GPU other than lavapipe, a storage-buffer lowering with one cell per invocation and the parameters in a uniform binding (only the hand-written GPU entry has one), `f32` parameters of a `u32` program, and a parameter as a loop count. (Parameters in the shared IR, `Evidentc/`, were not part of this experiment; they have since moved there, see [After the move to the library](#after-the-move-to-the-library).)
 
 ## Running
 
@@ -129,10 +129,10 @@ This experiment keeps the wave step (`ScalarParams/Wave.lean`), the gather
 are called as `ParamProgram.mutate m p` and `ParamProgram.toRustMutant m name p` (and the `u32`
 ones) rather than with dot notation, since they stay in namespace `ScalarParams` and the programs'
 type is now the library's. The statements of the hypotheses, the claims (status, evidence and
-scope) and the generated files are unchanged. The claims and the governance units of
-scalar-params still name the theorems and definitions by their names before the move, and the
-units list the modules `ScalarParams/Ir.lean`, `Target.lean`, `Lower.lean`, `U32Ir.lean`,
-`U32Target.lean` and `U32Lower.lean`. Each of these modules stays: it imports its library module
+scope) and the generated files are unchanged. The claims still name the theorems and definitions by their names before the move (the
+governance units of scalar-params name the library's modules and theorems since #601). The
+modules `ScalarParams/Ir.lean`, `Target.lean`, `Lower.lean`, `U32Ir.lean`, `U32Target.lean` and
+`U32Lower.lean` stay: it imports its library module
 and declares the names it held, each old theorem name as a theorem with the moved theorem's
 statement, proven by it, and the definitions the claims name (`ParamProgram`,
 `ParamProgram.checked`, `ParamProgram.runWith`, `Rust.PFnDef`, `Wgsl.PFnDef` and the `u32`
