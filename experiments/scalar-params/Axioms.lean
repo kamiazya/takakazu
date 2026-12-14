@@ -1,5 +1,41 @@
 import ScalarParams
 
+-- The theorems moved to evidentc (Evidentc.Ir.Params and its submodules).
+#print axioms Evidentc.Ir.ParamProgram.runWith_nil
+#print axioms Evidentc.Ir.ParamProgram.checked_nil
+#print axioms Evidentc.Ir.ParamProgram.runWith_eq_run
+#print axioms Evidentc.Ir.ParamProgram.toRust_runWith
+#print axioms Evidentc.Ir.ParamProgram.toRust_run
+#print axioms Evidentc.Ir.ParamProgram.toRust?_runWith
+#print axioms Evidentc.Ir.ParamProgram.toWgsl_runWith
+#print axioms Evidentc.Ir.ParamProgram.toWgsl_run
+#print axioms Evidentc.Ir.ParamProgram.toWgsl?_runWith
+#print axioms Evidentc.Ir.ParamProgram.toWgsl_noConstArith
+#print axioms Evidentc.Ir.ParamProgram.toWgsl?_noConstArith
+#print axioms Evidentc.Rust.PFnDef.print_nil
+#print axioms Evidentc.Rust.PFnDef.run_nil
+#print axioms Evidentc.Wgsl.PFnDef.print_nil
+#print axioms Evidentc.Wgsl.PFnDef.run_nil
+#print axioms Evidentc.Ir.U32ParamProgram.runWith_nil
+#print axioms Evidentc.Ir.U32ParamProgram.checked_nil
+#print axioms Evidentc.Ir.U32ParamProgram.stateChecked_nil
+#print axioms Evidentc.Ir.U32ParamProgram.runWith_eq_run
+#print axioms Evidentc.Ir.U32ParamProgram.toRust_runWith
+#print axioms Evidentc.Ir.U32ParamProgram.toRust_run
+#print axioms Evidentc.Ir.U32ParamProgram.toRust?_runWith
+#print axioms Evidentc.Ir.U32ParamProgram.toRust_nil
+#print axioms Evidentc.Ir.U32ParamProgram.toWgsl_runWith
+#print axioms Evidentc.Ir.U32ParamProgram.toWgsl_run
+#print axioms Evidentc.Ir.U32ParamProgram.toWgsl?_runWith
+#print axioms Evidentc.Ir.U32ParamProgram.toWgsl_noConstArith
+#print axioms Evidentc.Ir.U32ParamProgram.toWgsl?_noConstArith
+#print axioms Evidentc.Ir.U32ParamProgram.toWgsl_nil
+#print axioms Evidentc.Rust.U32PFnDef.print_nil
+#print axioms Evidentc.Rust.U32PFnDef.run_nil
+#print axioms Evidentc.Wgsl.U32PFnDef.print_nil
+#print axioms Evidentc.Wgsl.U32PFnDef.run_nil
+-- The same theorems under their names before the move (ScalarParams.Names), which the claims
+-- and the governance units name, and the theorems of this experiment.
 #print axioms ScalarParams.ParamProgram.runWith_nil
 #print axioms ScalarParams.ParamProgram.checked_nil
 #print axioms ScalarParams.ParamProgram.runWith_eq_run

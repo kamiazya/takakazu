@@ -24,7 +24,7 @@ This module is not part of the lowerings: nothing here is used by the generated 
 
 namespace ScalarParams
 
-open Evidentc
+open Evidentc Evidentc.Ir
 
 mutual
 /-- Before each store whose value reads `n`, a load of `n` from the array at the stored index. -/
@@ -49,22 +49,22 @@ def U32ParamProgram.mutate : Mutant → U32ParamProgram → U32ParamProgram
 
 def U32ParamProgram.toRustMutant (m : Mutant) (name state : String) (p : U32ParamProgram) :
     Rust.U32PFnDef :=
-  (p.mutate m).toRust name state
+  (U32ParamProgram.mutate m p).toRust name state
 
 def U32ParamProgram.toWgslMutant (m : Mutant) (name state : String) (p : U32ParamProgram) :
     Wgsl.U32PFnDef :=
-  (p.mutate m).toWgsl name state
+  (U32ParamProgram.mutate m p).toWgsl name state
 
 /-- The check does not catch the exchange of two parameters. -/
-theorem U32Heat.swap_checked : (U32Heat.program.mutate .swap).stateChecked U32Heat.stateName = true := by
+theorem U32Heat.swap_checked : (U32ParamProgram.mutate .swap U32Heat.program).stateChecked U32Heat.stateName = true := by
   decide
 
 -- The check of the IR refuses the program of the other mutant: its parameter `_p` is not read.
-#guard (U32Heat.program.mutate .asElement).checked = false
+#guard (U32ParamProgram.mutate .asElement U32Heat.program).checked = false
 
-#guard (U32Heat.program.toRustMutant .swap U32Heat.fnName U32Heat.stateName).print.startsWith
+#guard (U32ParamProgram.toRustMutant .swap U32Heat.fnName U32Heat.stateName U32Heat.program).print.startsWith
   "pub fn heat_advance(state: &mut [u32; 16], q: u32, p: u32, s: u32) {"
-#guard (U32Heat.program.toRustMutant .asElement U32Heat.fnName U32Heat.stateName).print.startsWith
+#guard (U32ParamProgram.toRustMutant .asElement U32Heat.fnName U32Heat.stateName U32Heat.program).print.startsWith
   "pub fn heat_advance(state: &mut [u32; 16], _p: u32, q: u32, s: u32) {"
 
 end ScalarParams

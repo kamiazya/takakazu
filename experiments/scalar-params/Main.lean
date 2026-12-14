@@ -278,7 +278,7 @@ def u32SetsWith (differs : List (BitVec 32) → List (BitVec 32) → Bool) : Nat
 /-- Whether the mutated lowering `m`, as the Rust AST in the library's semantics, leaves other
 words than the program on parameter values `as` and state `u`. -/
 def u32MutantDiffers (m : Mutant) (as u : List (BitVec 32)) : Bool :=
-  (U32Heat.program.toRustMutant m U32Heat.fnName U32Heat.stateName).run as u != U32Heat.program.run as u
+  (U32ParamProgram.toRustMutant m U32Heat.fnName U32Heat.stateName U32Heat.program).run as u != U32Heat.program.run as u
 
 def u32MutantCount (m : Mutant) : Nat :=
   (u32Vectors.filter fun (_, as, u) => u32MutantDiffers m as u).length
@@ -356,16 +356,16 @@ def manifest : String :=
 def mutantRun (lang : String) (m : Mutant) :
     Option (List (BitVec 32 ⊕ BitVec 32) → List (List (BitVec 32)) → Option (List (List (BitVec 32)))) :=
   match lang with
-  | "rust" => some fun args arrs => (program.toRustMutant m fnName).run Binary32.rne args arrs
-  | "wesl" => some fun args arrs => (program.toWgslMutant m fnName).run Binary32.rne OobOf.trap args arrs
+  | "rust" => some fun args arrs => (ParamProgram.toRustMutant m fnName program).run Binary32.rne args arrs
+  | "wesl" => some fun args arrs => (ParamProgram.toWgslMutant m fnName program).run Binary32.rne OobOf.trap args arrs
   | _ => none
 
 def u32MutantRun (lang : String) (m : Mutant) :
     Option (List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32))) :=
   match lang with
-  | "rust" => some fun as u => (U32Heat.program.toRustMutant m U32Heat.fnName U32Heat.stateName).run as u
+  | "rust" => some fun as u => (U32ParamProgram.toRustMutant m U32Heat.fnName U32Heat.stateName U32Heat.program).run as u
   | "wesl" => some fun as u =>
-    (U32Heat.program.toWgslMutant m U32Heat.fnName U32Heat.stateName).run Oob.trap as u
+    (U32ParamProgram.toWgslMutant m U32Heat.fnName U32Heat.stateName U32Heat.program).run Oob.trap as u
   | _ => none
 
 def usage : IO UInt32 := do
@@ -424,10 +424,10 @@ def main (args : List String) : IO UInt32 := do
     match Mutant.ofName? name, lang with
     | some m, "rust" =>
       IO.print (Template.fill u32RustTemplate
-        [("fn", (U32Heat.program.toRustMutant m U32Heat.fnName U32Heat.stateName).print)]); pure 0
+        [("fn", (U32ParamProgram.toRustMutant m U32Heat.fnName U32Heat.stateName U32Heat.program).print)]); pure 0
     | some m, "wesl" =>
       IO.print (Template.fill u32WeslTemplate
-        [("fn", (U32Heat.program.toWgslMutant m U32Heat.fnName U32Heat.stateName).print)]); pure 0
+        [("fn", (U32ParamProgram.toWgslMutant m U32Heat.fnName U32Heat.stateName U32Heat.program).print)]); pure 0
     | _, _ => usage
   | ["u32-mutant-eval", lang, name] =>
     match Mutant.ofName? name, u32MutantRun lang =<< Mutant.ofName? name with
@@ -443,9 +443,9 @@ def main (args : List String) : IO UInt32 := do
   | ["mutant", lang, name] =>
     match Mutant.ofName? name, lang with
     | some m, "rust" =>
-      IO.print (Template.fill rustTemplate [("fn", (program.toRustMutant m fnName).print)]); pure 0
+      IO.print (Template.fill rustTemplate [("fn", (ParamProgram.toRustMutant m fnName program).print)]); pure 0
     | some m, "wesl" =>
-      IO.print (Template.fill weslTemplate [("fn", (program.toWgslMutant m fnName).print)]); pure 0
+      IO.print (Template.fill weslTemplate [("fn", (ParamProgram.toWgslMutant m fnName program).print)]); pure 0
     | _, _ => usage
   | ["mutant-eval", lang, name] =>
     match Mutant.ofName? name, mutantRun lang =<< Mutant.ofName? name with
