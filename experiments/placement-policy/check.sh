@@ -119,7 +119,7 @@ if [ -n "$importers" ]; then
   exit 1
 fi
 
-step "lake build of governance (checks every proof and Governance.V2.policy_wellFormed)"
+step "lake build of governance (checks every proof and Governance.V3.policy_wellFormed)"
 (cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
 step "the shared check of axiom reports catches its controls"
@@ -137,7 +137,7 @@ step "axioms of the theorems about the checker and the policy"
 # after the release, what it validates before the release, that it does not cover retain, and
 # the concrete traces that it admits and rejects.
 theorems="
-V2.policy_wellFormed
+V3.policy_wellFormed
 Request.outcome_eligible_iff
 Request.judge_none_iff
 Request.judge_invalidEvidence_iff
@@ -264,7 +264,7 @@ step "negative controls: policies the checker must reject"
 # A destination without requirements would make every request vacuously eligible; a
 # duplicated destination or a requirement that accepts nothing makes the policy ambiguous.
 # Each must make the outcome invalid, through the well-formedness check, while the same
-# request under V2 is not invalid.
+# request under V3 is not invalid.
 cat > "$generated/Controls.lean" <<'LEAN'
 import Governance
 open Governance
@@ -278,7 +278,7 @@ def request : Request where
   evidence := []
 
 def withSharedMath (f : DestinationPolicy → List DestinationPolicy) : Policy :=
-  { V2.policy with destinations := V2.policy.destinations.flatMap fun d =>
+  { V3.policy with destinations := V3.policy.destinations.flatMap fun d =>
       if d.destination = .sharedMath then f d else [d] }
 
 def emptyRequirements := withSharedMath fun d => [{ d with requirements := [] }]
@@ -286,7 +286,7 @@ def duplicated := withSharedMath fun d => [d, d]
 def acceptsNothing := withSharedMath fun d =>
   [{ d with requirements := d.requirements.map ({ · with accepts := [] }) }]
 
-#guard request.outcome V2.policy == .insufficient
+#guard request.outcome V3.policy == .insufficient
 #guard !emptyRequirements.wellFormed
 #guard request.outcome emptyRequirements == .invalid
 #guard (request.assess emptyRequirements).structural.contains "the policy is not well formed"
