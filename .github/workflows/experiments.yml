@@ -360,11 +360,13 @@ jobs:
   # governance/units/ at this commit, from the evidence of the check jobs
   # (scripts/placement-collect.py). It records gaps without failing, and it is not a required
   # check: the `experiments` job does not need it. On a pull request it has the evidence of
-  # the selected experiments only, and its first paragraph says so.
+  # the selected experiments only, and its first paragraph says so. It also runs when no
+  # experiment is selected (a pull request that changes only the policy or governance/), with
+  # no evidence, so that such a pull request still shows the assessment of every unit.
   placement-report:
     name: placement report
     needs: [discover, check]
-    if: always() && needs.check.result != 'skipped'
+    if: always() && needs.discover.result == 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -432,6 +434,8 @@ jobs:
           COUNT: ${{ needs.discover.outputs.count }}
           TOTAL: ${{ needs.discover.outputs.total }}
         run: |
+          # No check job ran when no experiment was selected, so no evidence was downloaded.
+          mkdir -p "$RUNNER_TEMP/placement-evidence"
           python3 -I scripts/placement-collect.py report . "$RUNNER_TEMP/placement-evidence" \
             "$RUNNER_TEMP/placement-report" --assess governance/.lake/build/bin/assess
           scope="**Scope of this run.** $SELECTION"
