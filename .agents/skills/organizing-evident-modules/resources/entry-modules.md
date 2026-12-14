@@ -28,12 +28,17 @@ end Evident
 ```
 
 - **Imports** of implementation modules only, never of another entry module.
+- **The namespace to export into.** Export into `Evident` when the entry module offers one or
+  two names that read on their own (`Evident.Contract`, `Evident.StatePred`). Export into
+  `Evident.<Name>` when it offers a vocabulary whose names would be ambiguous at the top
+  (`Evident.Assurance.Status`, `Evident.Assurance.check`). Say which in the docstring.
 - **A docstring** naming the supported short names.
 - **`export` of a curated set:** the main types and the operations a consumer calls. Do not export every theorem. Do not define anything new in an entry module; it holds no definitions or proofs.
 
 ## Rules that `tests/library/check.sh` enforces
 
 - **No upward import:** an implementation module (`Evident.<Area>.<...>`) never imports an entry module (`Evident.<Name>`).
+- **The root imports every module:** add both the implementation module and the entry module to `std/Evident.lean`.
 - **Same definitions both ways:** `tests/library/EntryModules.lean` states, for each exported name, that the short name and the canonical name are the same constant. Add a line there for each name you export.
 
 ## Light entries

@@ -14,6 +14,10 @@ Candidate areas, used only when there is content for them:
 | Computation composition | `Evident.Computation` (Relation, State, Dataflow, Outcome), `Evident.Language` (Grammar, Automata, Parser) |
 | Domain assets | `Evident.Algorithms` (Random, Scan, Sort, Search), `Evident.Coding` (Checksum, ErrorCorrection, Codec), `Evident.Signal`, `Evident.Image` |
 
+Choose the area by what the main definition is about, not by who uses it first: a relation
+between two representations is `Evident.Computation` (Relation), a law about numbers is
+`Evident.Math`. When two areas fit, name the choice and the alternative in the pull request.
+
 Do not create `Std`, `Models`, `Core`, `Foundations` or `Domains` directories. Do not create an
 empty module or a directory that only holds the future.
 

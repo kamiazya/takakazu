@@ -14,12 +14,15 @@ acyclic and light to import, and keep its public names stable while files move.
 1. **Decide whether it belongs in Evident at all.** Check the owner first. Evident takes
    target-independent semantics with a demonstrated consumer. Representation, IR, lowering and
    code generation go to Evidentc. Application-specific mathematics stays downstream. A result
-   with no clear reuse becomes an archived record.
+   with no clear reuse becomes an archived record. Search Lean core, Std, Batteries and Mathlib
+   first, and move a result out of an experiment only as `docs/placement-policy.md` allows
+   (see AGENTS.md).
    → [Where a result belongs](resources/boundary.md)
 2. **Choose the implementation module.** Put the canonical definition, with its proofs, in a
    responsibility-based module (for example `Evident.Verification.Contract` or
-   `Evident.Algorithms.Random.Xorshift32`). Name declarations after that module. Do not create
-   empty modules or catch-all directories.
+   `Evident.Algorithms.Random.Xorshift32`). Name declarations after that module. Import every
+   new module from the root `std/Evident.lean`. Do not create empty modules or catch-all
+   directories.
    → [Layout and names](resources/layout.md)
 3. **Add or extend an entry module only for a concrete consumer.** An entry module such as
    `Evident.Contract` imports implementation modules and `export`s a curated set of short

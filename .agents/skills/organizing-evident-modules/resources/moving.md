@@ -9,9 +9,10 @@ still use the old names, so moves are done in this order, in one pull request:
    @[deprecated Evident.Verification.Assurance.check (since := "YYYY-MM-DD")]
    abbrev EvidentStd.Assurance.check := @Evident.Verification.Assurance.check
    @[deprecated Evident.Verification.Assurance.check_met_iff (since := "YYYY-MM-DD")]
-   theorem EvidentStd.Assurance.check_met_iff := @Evident.Verification.Assurance.check_met_iff
+   theorem EvidentStd.Assurance.check_met_iff : type_of% @Evident.Verification.Assurance.check_met_iff :=
+     @Evident.Verification.Assurance.check_met_iff
    ```
-   Use `abbrev` for definitions and types, and `theorem` for theorems. Constructors and fields are reached through the aliased type. A fully qualified constructor name such as `Old.Type.ctor` does not survive, so say so in the pull request.
+   Use `abbrev` for definitions and types, and `theorem` with the type `type_of% @New` for theorems (a theorem needs its statement written out). Constructors and fields are reached through the aliased type. A fully qualified constructor name such as `Old.Type.ctor` does not survive, so say so in the pull request.
 3. **Migrate every consumer in this repository** (Evidentc, governance, tests, experiments, scripts that name modules) to the new names in the same pull request. A deprecation warning left in this repository is a failure.
 4. **Update `tests/library/axioms.txt`** with `bash tests/library/check.sh --update`. The diff shows the new names and the aliases.
 5. **Remove the aliases only after every downstream consumer has moved,** in a separate pull request that says which consumers were checked.
