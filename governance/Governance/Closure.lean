@@ -94,13 +94,13 @@ def check (g : Graph) (roots allowed : List String) : Verdict :=
 by destination; `none` for a destination with no closure criterion. Lean core is not a Lake
 package and never appears in the graph.
 
-A shared core allows its own package (`evidentc`, `evident-std`): a result for it is
+A shared core allows its own package (`evidentc`, `evident`): a result for it is
 incubated in an experiment that requires that package, and once admitted it is part of that
 package. Allowing a package does not allow what it requires: the check walks through it, so
-`evidentc` passes only while it requires nothing beyond `evident-std` (`Example`). -/
+`evidentc` passes only while it requires nothing beyond `evident` (`Example`). -/
 def allowedFor : Destination → Option (List String)
-  | .evidentcCore => some ["evidentc", "evident-std"]
-  | .evidentStdCore => some ["evident-std"]
+  | .evidentcCore => some ["evidentc", "evident"]
+  | .evidentStdCore => some ["evident"]
   | .sharedMath =>
     some ["mathlib", "plausible", "LeanSearchClient", "importGraph", "proofwidgets", "aesop",
       "Qq", "batteries", "Cli"]
@@ -272,9 +272,9 @@ through the packages it allows. -/
 
 namespace Example
 
-/-- The shared packages as the repository has them: `evidentc` requires `evident-std`, which
+/-- The shared packages as the repository has them: `evidentc` requires `evident`, which
 requires nothing. -/
-def shared : List (String × List String) := [("evidentc", ["evident-std"]), ("evident-std", [])]
+def shared : List (String × List String) := [("evidentc", ["evident"]), ("evident", [])]
 
 /-- The closure of the experiment package `exp/package`, which requires `reqs`, for `d`. -/
 def verdict (d : Destination) (reqs : List String)
@@ -293,10 +293,10 @@ theorem evidentcCore_forbids_experiment :
 
 theorem evidentcCore_forbids_through_evidentc :
     verdict .evidentcCore ["evidentc"]
-      [("evidentc", ["evident-std", "mathlib"]), ("evident-std", []), ("mathlib", [])] =
+      [("evidentc", ["evident", "mathlib"]), ("evident", []), ("mathlib", [])] =
       .forbidden ["mathlib"] := by decide
 
-theorem evidentStdCore_allows_evidentStd : verdict .evidentStdCore ["evident-std"] = .ok := by
+theorem evidentStdCore_allows_evident : verdict .evidentStdCore ["evident"] = .ok := by
   decide
 
 theorem evidentStdCore_forbids_evidentc :

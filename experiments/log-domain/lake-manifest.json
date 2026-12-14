@@ -21,7 +21,7 @@
    "configFile": "lakefile.lean"},
   {"type": "path",
    "scope": "",
-   "name": "«evident-std»",
+   "name": "evident",
    "manifestFile": "lake-manifest.json",
    "inherited": true,
    "dir": "./../.././std",

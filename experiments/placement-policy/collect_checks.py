@@ -5,9 +5,10 @@ on small git repositories built for each case.
    in the working tree; every experiment with a check.sh has a unit in governance/units/;
    and the closures that explain the hand assessments of
    governance/records/assessments-64fbd82.md come out the same through the collector:
-   binary32-real/rounding and prefix-xor/reference each reach exactly evident-std and
-   evidentc beyond what shared-math allows (prefix-xor/reference through the Lake
-   requirement of its package, since its own module imports Lean core only).
+   binary32-real/rounding and prefix-xor/reference each reach exactly evident (named
+   evident-std when the record was made) and evidentc beyond what shared-math allows
+   (prefix-xor/reference through the Lake requirement of its package, since its own module
+   imports Lean core only).
 2. A built repository (alpha requires beta by path, beta requires mathlib by git): the
    positive case (its edges by kind, a closure that reaches mathlib only through beta, a
    package that is allowed, a module unit whose closure includes the requirements of its
@@ -157,11 +158,11 @@ for check in sorted((root / "experiments").glob("*/check.sh")):
              "docs/placement-policy.md to assess it for (a proposal, not a decision)")
 for unit in ("binary32-real/rounding", "prefix-xor/reference"):
     verdict, _ = closure(root, unit, "shared-math")
-    if (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evident-std", "evidentc"]):
+    if (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evident", "evidentc"]):
         hint = (incomplete_hint(problems, facts["packages"], verdict["packages"])
                 if verdict["verdict"] == "incomplete" else "")
         fail(f"{unit} → shared-math: {verdict['verdict']} {verdict['packages']}, the record "
-             f"says forbidden through evident-std and evidentc{hint}")
+             f"says forbidden through evident-std (now evident) and evidentc{hint}")
 print(f"repository: {len(facts['packages'])} packages, {len(facts['edges'])} edges, "
       f"{len(units)} units")
 
@@ -476,8 +477,8 @@ name = "Alpha"
                      f"{verdict['packages']}, not incomplete")
     # An inherited git entry of a manifest named like a package of the repository: alpha
     # requires the root package evidentc by path, and its manifest also lists a git package
-    # named evident-std, the name of the package std/.
-    std = {"std/lakefile.toml": 'name = "evident-std"\n\n[[lean_lib]]\nname = "EvidentStd"\n',
+    # named evident, the name of the package std/.
+    std = {"std/lakefile.toml": 'name = "evident"\n\n[[lean_lib]]\nname = "EvidentStd"\n',
            "std/EvidentStd.lean": "-- no imports\n"}
     by_path = {**core, **std,
                "experiments/alpha/lakefile.toml": impostor["experiments/alpha/lakefile.toml"]
@@ -494,15 +495,15 @@ name = "Alpha"
         if verdict["verdict"] != "allowed":
             fail(f"control node names: without the git entry, {unit} → evidentc-core is "
                  f"{verdict['verdict']} {verdict['packages']}, not allowed")
-    inherited = {"url": "https://example.invalid/evident-std.git", "type": "git",
-                 "subDir": None, "scope": "", "rev": MATHLIB_REV, "name": "evident-std",
+    inherited = {"url": "https://example.invalid/evident.git", "type": "git",
+                 "subDir": None, "scope": "", "rev": MATHLIB_REV, "name": "evident",
                  "manifestFile": "lake-manifest.json", "inputRev": "main",
                  "inherited": True, "configFile": "lakefile.toml"}
     r = deps_control("inherited git entry named like a package of the repository",
                      {**by_path, "experiments/alpha/lake-manifest.json": json.dumps({
                          "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
                          "lakeDir": ".lake", "packages": entries + [inherited]})},
-                     "git entry evident-std has the name of the package",
+                     "git entry evident has the name of the package",
                      package="alpha/package")
     for unit in ("alpha/package", "alpha/core"):
         verdict, _ = closure(r, unit, "evidentc-core")
@@ -518,7 +519,7 @@ name = "Alpha"
     # A unit of an experiment may name modules of a package that the experiment requires
     # directly by path (a result promoted into the shared library keeps its experiment): the
     # module is read there, and the closure of the unit includes that package and what it
-    # requires. Here the root package evidentc requires evident-std, alpha requires evidentc,
+    # requires. Here the root package evidentc requires evident, alpha requires evidentc,
     # and the unit alpha/lib names Evidentc.Lib.
     def lib_units(*units):
         return only_units(*[
@@ -527,12 +528,12 @@ name = "Alpha"
             for unit, modules, theorems in units])
 
     lib = {**std, **by_path,
-           "lakefile.toml": 'name = "evidentc"\n\n[[require]]\nname = "evident-std"\n'
+           "lakefile.toml": 'name = "evidentc"\n\n[[require]]\nname = "evident"\n'
                             'path = "std"\n\n[[lean_lib]]\nname = "Evidentc"\n',
            "lake-manifest.json": json.dumps({
                "version": "1.1.0", "packagesDir": ".lake/packages", "name": "evidentc",
                "lakeDir": ".lake", "packages": [
-                   {"type": "path", "scope": "", "name": "evident-std",
+                   {"type": "path", "scope": "", "name": "evident",
                     "manifestFile": "lake-manifest.json", "inherited": False, "dir": "./std",
                     "configFile": "lakefile.toml"}]}),
            "Evidentc.lean": "import Evidentc.Lib\n",
@@ -540,7 +541,7 @@ name = "Alpha"
            "experiments/alpha/lake-manifest.json": json.dumps({
                "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
                "lakeDir": ".lake", "packages": entries + [
-                   {"type": "path", "scope": "", "name": "evident-std",
+                   {"type": "path", "scope": "", "name": "evident",
                     "manifestFile": "lake-manifest.json", "inherited": True,
                     "dir": "../../std", "configFile": "lakefile.toml"}]}),
            **lib_units(("alpha/lib", ["Evidentc.Lib"], ["Evidentc.Lib.t"]))}
@@ -549,12 +550,12 @@ name = "Alpha"
     graph = {p["name"]: p["requires"] for p in json.loads(out)["packages"]}
     verdict, _ = closure(r, "alpha/lib", "shared-math")
     if problems or "evidentc" not in graph.get("alpha/lib", []) \
-            or "evident-std" not in graph.get("evidentc", []) \
+            or "evident" not in graph.get("evidentc", []) \
             or (verdict["verdict"], verdict["packages"]) != ("forbidden",
-                                                             ["evident-std", "evidentc"]):
+                                                             ["evident", "evidentc"]):
         fail(f"positive: a module of a required package: graph {graph}, problems {problems}, "
              f"alpha/lib → shared-math {verdict['verdict']} {verdict['packages']}; the unit "
-             "must reach evidentc and, through it, evident-std")
+             "must reach evidentc and, through it, evident")
     else:
         print("caught: a module of a required package is read there, and its closure "
               "includes that package and what it requires")
@@ -562,7 +563,7 @@ name = "Alpha"
     if verdict["verdict"] != "allowed":
         fail(f"positive: alpha/lib → evidentc-core: {verdict['verdict']} {verdict['packages']}")
     # Only the experiment's package and the packages it requires directly by path hold its
-    # modules: evident-std, which alpha reaches only through evidentc, and beta, which alpha
+    # modules: evident, which alpha reaches only through evidentc, and beta, which alpha
     # does not require, hold none. A module that two of them hold is ambiguous, here one that
     # alpha also has as its own library Evidentc.
     for name, edits, text in (

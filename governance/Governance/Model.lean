@@ -9,7 +9,7 @@ assessed (a versioned result), where it may go (a destination), what a destinati
 assessment and an admission record. It contains definitions only. The policy itself, as
 data, is `Governance.Policy`; its evaluation and the theorems about it are separate.
 
-The statuses and their precedence are those of evident-std (`Evident.Verification.Assurance.Status`):
+The statuses and their precedence are those of evident (`Evident.Verification.Assurance.Status`):
 a requirement names the statuses that meet it, and a piece of evidence meets it when its
 status is at least one of them.
 

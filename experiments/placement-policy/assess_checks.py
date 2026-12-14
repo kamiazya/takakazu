@@ -346,9 +346,9 @@ closure_control("cycle through the root",
 closure_control("incomplete graph", [("r", ["mathlib", "unlisted"]), ("mathlib", [])],
                 ["r"], "incomplete", ["unlisted"], 2)
 # The shared cores allow their own package, and only through what it requires: an experiment
-# that requires evidentc (which requires evident-std) and nothing else is allowed for
+# that requires evidentc (which requires evident) and nothing else is allowed for
 # evidentc-core; mathlib or another experiment beside it is forbidden.
-SHARED = [("evidentc", ["evident-std"]), ("evident-std", [])]
+SHARED = [("evidentc", ["evident"]), ("evident", [])]
 closure_control("evidentc-core: an experiment that requires evidentc only",
                 [("e", ["evidentc"])] + SHARED, ["e"], "allowed", [], 0, "evidentc-core")
 closure_control("evidentc-core: an experiment that also requires mathlib",
@@ -357,8 +357,8 @@ closure_control("evidentc-core: an experiment that also requires mathlib",
 closure_control("evidentc-core: an experiment that also requires another experiment",
                 [("e", ["evidentc", "other/package"]), ("other/package", ["evidentc"])] + SHARED,
                 ["e"], "forbidden", ["other/package"], 1, "evidentc-core")
-closure_control("evident-std-core: an experiment that requires evident-std only",
-                [("e", ["evident-std"]), ("evident-std", [])], ["e"], "allowed", [], 0,
+closure_control("evident-std-core: an experiment that requires evident only",
+                [("e", ["evident"]), ("evident", [])], ["e"], "allowed", [], 0,
                 "evident-std-core")
 closure_control("evident-std-core: an experiment that requires evidentc",
                 [("e", ["evidentc"])] + SHARED, ["e"], "forbidden", ["evidentc"], 1,
