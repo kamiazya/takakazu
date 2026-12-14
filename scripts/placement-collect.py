@@ -920,7 +920,7 @@ def load_units(repo):
             "scope", "external"}
     units = []
     for rel, u in read_unit_files(repo.root):
-        if not set(u) <= keys or not {"unit", "experiment", "destinations", "scope"} <= set(u):
+        if not set(u) <= keys or not {"unit", "destinations", "scope"} <= set(u):
             raise Failure(f"{rel}: unit {u.get('unit')!r} has keys {sorted(u)}")
         if ("modules" in u) != ("theorems" in u):
             raise Failure(f"{rel}: unit {u['unit']}: modules and theorems go together")
