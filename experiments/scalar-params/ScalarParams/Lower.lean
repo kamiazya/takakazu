@@ -7,7 +7,7 @@ This module held the lowerings of `f32` indexed programs with scalar parameters 
 They moved to the evidentc library, module `Evidentc.Ir.Params.Lower`; this module imports it and declares
 the theorems and definitions that this module held under their names before the move, each
 theorem with the moved theorem's statement, proven by it. It stays under its
-old name because the governance units of scalar-params list it.
+old name because the claims of this experiment name the theorems in it.
 -/
 
 namespace ScalarParams
