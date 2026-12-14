@@ -1,4 +1,0 @@
-{
-  "lake-dependencies": ["heat-grid"],
-  "tools": ["naga-cli", "rust-toolchain"]
-}
