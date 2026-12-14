@@ -7,8 +7,10 @@
 #   2. lake build of evident-std, then of evidentc: every module and every proof.
 #   3. The axioms of every theorem of both libraries (Axioms.lean lists them all, from the
 #      environment): the output must equal axioms.txt, and scripts/check-axioms.py must accept
-#      it with the exact count, sorryAx never, and Lean.ofReduceBool only for the theorems in
-#      native.txt. A theorem added, renamed or removed, or a change of its axioms, therefore
+#      it: sorryAx never, and Lean.ofReduceBool only for the theorems in native.txt. The
+#      comparison with axioms.txt is what catches a theorem that disappears; the count given to
+#      check-axioms.py is taken from the same output and only guards against a report read
+#      twice or cut short. A theorem added, renamed or removed, or a change of its axioms, therefore
 #      changes axioms.txt in the same pull request.
 #
 # Usage: tests/library/check.sh [--update]

@@ -36,16 +36,34 @@ LIBRARIES = {
     "Evidentc": (".", CORE + ("EvidentStd", "Evidentc"), ("evident-std",)),
 }
 REQUIRE = re.compile(r'^\[\[require\]\]\s*\n\s*name\s*=\s*"([^"]+)"', re.M)
-IMPORT = re.compile(r"^import\s+(\S+)\s*$")
+IMPORT = re.compile(r"^(?:(?:public|private|meta)\s+)*import\s+(\S+)$")
 
 
 def imports(text):
-    """The modules that a Lean source imports. Imports come before anything else, so reading
-    stops at the first line that is neither an import, blank, a line comment nor `module`."""
+    """The modules that a Lean source imports. Imports come before any command, after blank
+    lines, line comments, block comments (`/- ... -/`, also doc comments) and `module`; a
+    comment after an import on the same line is ignored. Reading stops at the first command,
+    since Lean accepts no import after one."""
     found = []
+    depth = 0
     for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("--") or stripped == "module":
+        rest = line
+        # Drop block comments, which may span lines and nest.
+        kept = ""
+        i = 0
+        while i < len(rest):
+            if rest.startswith("/-", i):
+                depth += 1
+                i += 2
+            elif depth and rest.startswith("-/", i):
+                depth -= 1
+                i += 2
+            else:
+                if not depth:
+                    kept += rest[i]
+                i += 1
+        stripped = kept.split("--", 1)[0].strip()
+        if not stripped or stripped == "module":
             continue
         match = IMPORT.match(stripped)
         if not match:
@@ -119,6 +137,14 @@ CASES = [
     ("the root imports a missing module", {"Evidentc.lean": "import Evidentc.B\nimport Evidentc.Gone\n"},
      ["Evidentc.Gone, which has no file"]),
     ("no root module", {"Evidentc.lean": None}, ["no root module"]),
+    ("an import after a block comment", {"std/EvidentStd/A.lean": "/- licence\n   text -/\nimport Evidentc.B\n"},
+     ["imports Evidentc.B"]),
+    ("an import with a comment after it", {"std/EvidentStd/A.lean": "import Evidentc.B -- why\n"},
+     ["imports Evidentc.B"]),
+    ("a public import", {"std/EvidentStd/A.lean": "module\npublic import Evidentc.B\n"},
+     ["imports Evidentc.B"]),
+    ("an import after a doc comment of the module", {"Evidentc/B.lean": "/-! doc /- nested -/ -/\nimport Mathlib.X\n"},
+     ["imports Mathlib.X"]),
     ("std requires a package", {"std/lakefile.toml": '[[require]]\nname = "batteries"\n'},
      ["requires batteries"]),
     ("evidentc requires mathlib", {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident-std"\n'
