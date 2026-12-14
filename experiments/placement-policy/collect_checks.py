@@ -908,8 +908,44 @@ name = "Alpha"
     else:
         print("read: a well-formed moved unit")
 
-    # Each way a unit can leave its layout stops the collector, for that reason.
+    # A unit's owner: the forms of the policy are read, and each other owner stops the
+    # collector, for that reason.
     core = json.loads(FILES["governance/units/alpha/core.json"])
+    package = json.loads(FILES["governance/units/alpha/package.json"])
+    suite = {"tests/conformance/check.sh": "#!/usr/bin/env bash\ntrue\n"}
+    for name, edits in (
+            ("the unit's own experiment, named", unit_files([{**core, "owner": "experiments/alpha"}])),
+            ("a test suite", {**suite, **unit_files([{**package, "owner": "tests/conformance"}])})):
+        code, _, err = collect_raw("graph", str(build(tmp, edits)), "alpha/package",
+                                   "evidentc-core", "--assess", assess)
+        if code != 0:
+            fail(f"owner {name}: exit {code}: {err.strip()}")
+        else:
+            print(f"read: owner {name}")
+    other_module = {"Evidentc/Other.lean": "def other := 1\n"}
+    OWNER_CONTROLS = (
+        ("another experiment", unit_files([{**core, "owner": "experiments/beta"}]),
+         "alpha/core: the owner experiments/beta is not the unit's experiment experiments/alpha"),
+        ("an unknown form", unit_files([{**core, "owner": "somewhere"}]),
+         "alpha/core: the owner 'somewhere' is not a module of Evident or Evidentc"),
+        ("a module with no file", unit_files([{**core, "owner": "Evidentc.Nope"}]),
+         "alpha/core: the owner Evidentc.Nope is not a module or module directory of Evidentc"),
+        ("a module that does not hold the unit's modules",
+         {**other_module, **unit_files([{**core, "owner": "Evidentc.Other"}])},
+         "alpha/core: the modules ['Alpha.Core'] are not under the owner Evidentc.Other"),
+        ("a module, for a unit without modules",
+         {**other_module, **unit_files([{**package, "owner": "Evidentc.Other"}])},
+         "alpha/package: the owner Evidentc.Other is a module, but the unit has no modules"),
+        ("a test suite without a check.sh", unit_files([{**package, "owner": "tests/none"}]),
+         "alpha/package: the owner tests/none is not a test suite with a check.sh"),
+        ("archive, for a unit that is not external", unit_files([{**package, "owner": "archive"}]),
+         "alpha/package: the owner archive goes with external"),
+        ("not text", unit_files([{**package, "owner": 3}]), "alpha/package: owner is not text"),
+        ("missing: a unit with neither an experiment nor an owner",
+         unit_files([{k: v for k, v in package.items() if k != "experiment"}]),
+         "governance/units/alpha/package.json: unit 'alpha/package' has keys"))
+
+    # Each way a unit can leave its layout stops the collector, for that reason.
     for name, edits, text in (
             ("a file that holds another unit",
              {"governance/units/alpha/core.json": None,
@@ -948,7 +984,12 @@ name = "Alpha"
              "governance/units.json: the units are kept one per file"),
             *((f"a moved unit with {name}", unit_files([moved_unit(**change)]),
                f"governance/units/gone/package.json: unit gone/package: {text}")
-              for name, change, text in MOVED_CONTROLS)):
+              for name, change, text in MOVED_CONTROLS),
+            ("a moved unit with another owner",
+             unit_files([{**moved_unit(), "owner": "experiments/gone"}]),
+             "governance/units/gone/package.json: unit gone/package: the owner archive goes "
+             "with external"),
+            *((f"an owner that is {name}", edits, text) for name, edits, text in OWNER_CONTROLS)):
         bad = build(tmp, edits)
         code, _, err = collect_raw("graph", str(bad), "alpha/package", "evidentc-core",
                                    "--assess", assess)
