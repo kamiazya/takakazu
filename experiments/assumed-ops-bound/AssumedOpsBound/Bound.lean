@@ -343,7 +343,7 @@ theorem channel_error (c : ℝ → ℝ) (cm : ℝ) (hc : ∀ x, |x| ≤ 16001 / 
   replace heb : |toReal e - Real.exp Y| ≤ c Y * u * Real.exp Y := by rw [← hY]; exact heb
   have hEpos := Real.exp_pos Y
   have hθ := theta_le hEpos heb (hc Y hYb)
-  have he_eq : toReal e = Real.exp Y * (1 + (toReal e / Real.exp Y - 1)) := by field_simp
+  have he_eq : toReal e = Real.exp Y * (1 + (toReal e / Real.exp Y - 1)) := by field_simp; ring
   generalize toReal e / Real.exp Y - 1 = θ at hθ he_eq
   -- `e^y = e^(-v·k)·(1 + σ)`.
   have hσ := sigma_le hs
