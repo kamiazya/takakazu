@@ -18,6 +18,12 @@ It depends on Lean core only. It does not depend on mathlib, so that integer mod
 light, and it does not depend on the generator. How each predicate is represented in a
 target language is part of the generator, not of this library.
 
+Its theorems are checked by the Lean kernel alone: a proof may depend on `propext`,
+`Classical.choice` and `Quot.sound` only, never on `sorryAx` or on `Lean.ofReduceBool`, which
+proofs by native evaluation (`native_decide`, `bv_decide`) add. A result that needs native
+evaluation is proved again without it, or stays outside this library.
+`tests/library/check.sh` checks this for every theorem.
+
 To use it from a Lake package, require it as a dependency:
 
 ```toml
