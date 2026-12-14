@@ -46,3 +46,8 @@ import AssumedOps
 #print axioms AssumedOps.Binary.toWgsl_noConstArith
 #print axioms AssumedOps.Binary.powNative_checked
 #print axioms AssumedOps.Binary.refuses_wrong_arity
+-- The listing of the assumed calls and the example with sin and pow (AssumedOps.Calls).
+#print axioms AssumedOps.Calls.mem_assumedCalls
+#print axioms AssumedOps.Calls.assumedCalls_eq_nil_iff
+#print axioms AssumedOps.Calls.assumedCalls_ofCore
+#print axioms AssumedOps.Calls.sinPow_checked

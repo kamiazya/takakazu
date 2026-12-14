@@ -38,4 +38,15 @@ def powOp : AssumedOp where
   rustMethod := "powf"
   wgslFn := "pow"
 
+/-- The sine function, an assumed operation of arity 1 (`AssumedOps.Calls`): `Real.sin` of
+mathlib is its reference, `x.sin()` its Rust form and `sin(x)` its WGSL form. No contract of it is
+stated. -/
+def sinOp : AssumedOp where
+  name := "sin"
+  arity := 1
+  reference := "Real.sin"
+  domain := "finite x"
+  rustMethod := "sin"
+  wgslFn := "sin"
+
 end AssumedOps

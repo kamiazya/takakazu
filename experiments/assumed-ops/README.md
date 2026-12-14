@@ -312,3 +312,30 @@ one or two arguments, and reuses the rest unchanged:
 The claims, the records, the generator and the generated files are unchanged; `Axioms.lean`
 prints the axioms of the ten new theorems (36 lines). `powNative` is not generated, so rustc
 and naga do not check its text in `check.sh`.
+
+## `sin`, and the listing of a program's assumed calls
+
+2026-12-14. `AssumedOps/Calls.lean` (namespace `AssumedOps.Calls`):
+
+- `sinOp` (in `AssumedOps/Contract.lean`, beside `expOp` and `powOp`): the sine, arity 1,
+  reference `Real.sin`, domain finite x, `x.sin()` in Rust and `sin(x)` in WGSL. As for `powOp`,
+  no contract of it is stated, no claim names it, and nothing about the accuracy of Rust's `sin`
+  or WGSL's `sin` is tested.
+- `sinPow`, `s = sin(x); z = pow(s, x)`, a unary and a binary call in one program, passes the
+  check of `AssumedOps.Binary` (`sinPow_checked`, by `decide`); its printed Rust and WGSL are
+  fixed by `#guard`.
+- `assumedCalls`: the calls of a program in declaration order, each as the declared name, the
+  operation and the argument names. Proven: a call is listed exactly when the program declares
+  it (`mem_assumedCalls`); the listing is empty exactly when the program has no call
+  (`assumedCalls_eq_nil_iff`), so it is empty for every `AProgram.ofCore q`
+  (`assumedCalls_ofCore`). The declaration order and the multiplicity are checked by `#guard` on
+  the examples only.
+- `assumedOps`, `assumedOpsJson`: the distinct operations of a program's calls, in the order of
+  their first call, and their names and references as a one-line JSON array, with `#guard`s on
+  `sinPow`, `powNative`, `Channel.program`, a program calling `sin` twice and a program without
+  calls. Nothing writes it into the manifest.
+
+The claims, the records, the generator and the generated files are unchanged; `Axioms.lean`
+prints the axioms of the four new theorems (40 lines). `sinPow` is not generated: its printed
+Rust and WGSL were compiled by hand (rustc 1.97.1 with `-D warnings`, naga 30.0.2), not by
+`check.sh`.
