@@ -7,7 +7,8 @@
 #   2. lake build of evident-std, then of evidentc: every module and every proof.
 #   3. The axioms of every theorem of both libraries (Axioms.lean lists them all, from the
 #      environment): the output must equal axioms.txt, and scripts/check-axioms.py must accept
-#      it: sorryAx never, and Lean.ofReduceBool only for the theorems in native.txt. The
+#      it: sorryAx never, and Lean.ofReduceBool only for the theorems of evidentc named in
+#      native.txt (never for evident-std). The
 #      comparison with axioms.txt is what catches a theorem that disappears; the count given to
 #      check-axioms.py is taken from the same output and only guards against a report read
 #      twice or cut short. A theorem added, renamed or removed, or a change of its axioms, therefore
@@ -56,9 +57,17 @@ elif ! diff -u "$here/axioms.txt" "$out"; then
     "+ now). Review the change, then run tests/library/check.sh --update." >&2
   exit 1
 fi
+# Native evaluation (native_decide, bv_decide: Lean.ofReduceBool) is never allowed in
+# evident-std, the library that becomes Evident: its theorems are checked by the kernel alone.
+# native.txt may name theorems of evidentc only.
 native=()
 while IFS= read -r name; do
   case "$name" in ''|'#'*) continue ;; esac
+  case "$name" in
+    EvidentStd.*|_private.EvidentStd.*|Evident.*|_private.Evident.*)
+      echo "native.txt names $name: a theorem of evident-std may not depend on Lean.ofReduceBool" >&2
+      exit 1 ;;
+  esac
   native+=(--native "$name")
 done < "$here/native.txt"
 python3 -I "$root/scripts/check-axioms.py" check --count "$count" "${native[@]}" "$here/axioms.txt"
