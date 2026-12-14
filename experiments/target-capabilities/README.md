@@ -17,7 +17,7 @@ accepts a program with a proof of the target's legality or rejects it with expli
 diagnostics, and Rust and WGSL adapters that reuse the shared lowerings unchanged. Nothing
 under `Evidentc/` changes, and the package depends on evidentc only; the demonstration on two
 existing models (xoshiro128-output and tile-pattern) is the separate experiment
-[target-capabilities-models](../target-capabilities-models/README.md). The same split is applied
+[target-capabilities-models](https://github.com/kamiazya/takakazu-retained/blob/c83e8d50299b44ff106c917db5e833c1234125a4/target-capabilities-models/README.md). The same split is applied
 to a second family, `Ir.ArrayProgram` (see [The second family](#the-second-family)), and the
 adapters are given a form whose legality and issue type are their own (see
 [Open adapters](#open-adapters)). [PREREGISTRATION.md](PREREGISTRATION.md) fixes the
