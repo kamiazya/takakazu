@@ -6,7 +6,7 @@ import Governance.Model
 This is the data of `docs/placement-policy.md`: the criteria with their stable identifiers,
 and, for every destination, which criteria are mandatory requirements (with the evidence
 classes and statuses that meet them) and which do not apply, with the reason. The tables of
-the document are checked against `policy` by `experiments/placement-policy/check.sh`, so the
+the document are checked against `policy` by `governance/check.sh`, so the
 two cannot drift apart.
 
 The sanity theorems at the end are proven by `decide`: identifiers are unique, every managed

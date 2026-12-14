@@ -2,7 +2,7 @@ import Governance
 
 /-!
 Prints the current policy as tab-separated lines, so that
-`experiments/placement-policy/check.sh` can compare it with the tables of
+`governance/check.sh` can compare it with the tables of
 `docs/placement-policy.md`:
 
 - `admission<TAB>destination<TAB>mode`, for every destination, with the mode as in the

@@ -25,7 +25,7 @@
 # negative controls on small built repositories (collect_checks.py); and the references to
 # the document from AGENTS.md and experiments/README.md.
 #
-# Usage: bash experiments/placement-policy/check.sh
+# Usage: bash governance/check.sh
 set -euo pipefail
 
 case "${1:-}" in
@@ -60,7 +60,7 @@ for tool in lake python3 diff; do
   command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
 done
 
-root=../..
+root=..
 governance="$root/governance"
 doc="$root/docs/placement-policy.md"
 mkdir -p out
@@ -79,8 +79,8 @@ python3 -I "$root/scripts/lint-experiments.py" --strict "$root"
 step "a new experiment as scripts/new-experiment.py creates it gives no finding of the lint"
 python3 -I "$root/scripts/new-experiment.py" self-test --root "$root"
 
-step "toolchains: governance, this experiment, evident and the root package agree"
-for file in lean-toolchain "$governance/lean-toolchain" "$root/std/lean-toolchain"; do
+step "toolchains: governance, evident and the root package agree"
+for file in "$governance/lean-toolchain" "$root/std/lean-toolchain"; do
   if ! cmp -s "$file" "$root/lean-toolchain"; then
     echo "$file differs from $root/lean-toolchain" >&2
     exit 1
@@ -251,13 +251,13 @@ Lifecycle.Example.maintainer_rejected_of_own_unit
 "
 # The generated Lean files import Governance, so they are written under governance/.lake,
 # outside the trees that the dependency boundary scans.
-generated="$governance/.lake/placement-policy"
+generated="$governance/.lake/checks"
 mkdir -p "$generated"
 {
   echo "import Governance"
   for t in $theorems; do echo "#print axioms Governance.$t"; done
 } > "$generated/Axioms.lean"
-axioms=$(cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean .lake/placement-policy/Axioms.lean)
+axioms=$(cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean .lake/checks/Axioms.lean)
 echo "$axioms" | tee out/axioms.txt
 # One report for each theorem, and every axiom used is one of Lean's three standard axioms:
 # no sorry, no Lean.ofReduceBool (native evaluation), and no axiom of our own.
@@ -300,12 +300,12 @@ def acceptsNothing := withSharedMath fun d =>
 #guard !acceptsNothing.wellFormed
 #guard request.outcome acceptsNothing == .invalid
 LEAN
-(cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean .lake/placement-policy/Controls.lean)
+(cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean .lake/checks/Controls.lean)
 echo "caught: empty requirements, duplicated destination, requirement that accepts nothing"
 
 step "the tables of docs/placement-policy.md match the policy data"
 (cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe policy-table) | sort > out/policy.tsv
-python3 -I doc_tables.py "$doc" | sort > out/doc.tsv
+python3 -I checks/doc_tables.py "$doc" | sort > out/doc.tsv
 if [ "$(grep -c '^applies' out/policy.tsv)" -ne 133 ]; then
   echo "expected 133 applicability facts (19 criteria by 7 destinations)" >&2
   exit 1
@@ -325,7 +325,7 @@ control() {
     echo "control $name did not change the document" >&2
     exit 1
   fi
-  if python3 -I doc_tables.py out/control.md 2>/dev/null | sort | diff -q - out/policy.tsv >/dev/null; then
+  if python3 -I checks/doc_tables.py out/control.md 2>/dev/null | sort | diff -q - out/policy.tsv >/dev/null; then
     echo "control $name was not caught" >&2
     exit 1
   fi
@@ -370,11 +370,11 @@ open(sys.argv[2], "w").write(s.replace("\n## Applicability\n", "\n## Where crite
 
 step "the assessment command reproduces the hand assessments and catches its controls"
 (cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build assess)
-python3 -I assess_checks.py "$governance/.lake/build/bin/assess" \
-  "$governance/records/assessments-64fbd82.md" out/policy.tsv fixtures
+python3 -I checks/assess_checks.py "$governance/.lake/build/bin/assess" \
+  "$governance/records/assessments-64fbd82.md" out/policy.tsv checks/fixtures
 
 step "the collector reads the repository completely and catches its controls"
-python3 -I collect_checks.py "$root/scripts/placement-collect.py" \
+python3 -I checks/collect_checks.py "$root/scripts/placement-collect.py" \
   "$governance/.lake/build/bin/assess" "$root"
 
 step "references: AGENTS.md and experiments/README.md point to the policy"
