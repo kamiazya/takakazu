@@ -93,7 +93,7 @@ All in `RefinedValues/`; `lake env lean Axioms.lean` lists 97 names, those of th
 
 ## Composition, and the contracts of evident-std
 
-Evidence composes without a new proof about the composite. `Refined.map_map` composes two maps and their evidence. `EvidentStd.Contract.Sound c f` says that `f` maps every state satisfying `c.requires` to one satisfying `c.ensures`, which is the premise of `Refined.map`: a contract is sound for `f` if and only if `f` lifts to a function between the refined types of its predicates (`Refined.sound_iff_lift`), and two sound contracts compose when what the first ensures implies what the second requires (`Refined.sound_comp`). `kernelValue_exact` is an instance: each of its steps is one propagation rule, and no statement about the whole expression is proven apart from them.
+Evidence composes without a new proof about the composite. `Refined.map_map` composes two maps and their evidence. `Evident.Verification.Contract.Sound c f` says that `f` maps every state satisfying `c.requires` to one satisfying `c.ensures`, which is the premise of `Refined.map`: a contract is sound for `f` if and only if `f` lifts to a function between the refined types of its predicates (`Refined.sound_iff_lift`), and two sound contracts compose when what the first ensures implies what the second requires (`Refined.sound_comp`). `kernelValue_exact` is an instance: each of its steps is one propagation rule, and no statement about the whole expression is proven apart from them.
 
 This is the refinement part of making properties of generated code compositional. The dimension part is `experiments/dimensioned-quantities`, whose units are erased from the code in the same way as the proofs here. An error grade on binary32 values is not treated here.
 

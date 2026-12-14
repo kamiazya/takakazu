@@ -259,13 +259,13 @@ def gpuTestClaims (p : ModPath) : String :=
 crate. `n` is the number of rows of the test vector file of the model, and `rows` the number
 of rows of each test vector file of the model, by name. -/
 def furtherSupports (p : ModPath) (n : Nat) (rows : List (String × Nat)) (c : String) :
-    List EvidentStd.Assurance.Support :=
+    List Evident.Verification.Assurance.Support :=
   match c, (gpuTests p).find? (·.1 == c) with
   | _, some (_, false, f, file) =>
     [⟨.tested, lavapipeEvidence, lavapipeFnScope p f file ((rows.lookup file).getD 0), []⟩]
   | c, _ => supports c
 where
-  supports : String → List EvidentStd.Assurance.Support
+  supports : String → List Evident.Verification.Assurance.Support
   | "gpu_matches_lean" => [⟨.tested, lavapipeEvidence, lavapipeScope p n, []⟩]
   | "rust_printer_faithful" => [⟨.tested, printerEvidence "rust", rustPrinterScope p, []⟩]
   | "wgsl_printer_faithful" => [⟨.tested, printerEvidence "wgsl", wgslPrinterScope p, []⟩]

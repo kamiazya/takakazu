@@ -5,12 +5,18 @@ every module.
 Usage: boundary.py check ROOT
        boundary.py self-test
 
-`check` reads the Lean sources of evidentc (ROOT/Evidentc.lean, ROOT/Evidentc/) and of
-evident-std (ROOT/std/EvidentStd.lean, ROOT/std/EvidentStd/) and fails when:
+`check` reads the Lean sources of evidentc (ROOT/Evidentc.lean, ROOT/Evidentc/) and of the
+two libraries of the package evident-std: Evident (ROOT/std/Evident.lean, ROOT/std/Evident/)
+and EvidentStd (ROOT/std/EvidentStd.lean, ROOT/std/EvidentStd/, deprecated aliases only). It
+fails when:
 
-  * a module imports something outside what its library may depend on: evident-std depends
-    on Lean core only (Init, Std, Lean and its own modules), evidentc on Lean core and
-    evident-std;
+  * a module imports something outside what its library may depend on: Evident depends on
+    Lean core only (Init, Std, Lean and its own modules), EvidentStd on Lean core and
+    Evident, evidentc on Lean core and Evident (not on the deprecated EvidentStd);
+  * an implementation module of Evident (`Evident.<Area>.<...>`, three components or more)
+    imports an entry module (`Evident.<Name>`, two components) or the root module `Evident`:
+    entry modules import implementation modules, never the reverse;
+  * an entry module of Evident imports another entry module or the root module;
   * a module file is not imported by its library's root module, so that `lake build` of the
     library would not build or check it;
   * the root module imports a module that has no file;
@@ -32,9 +38,12 @@ CORE = ("Init", "Std", "Lean")
 # library root module -> (source directory relative to ROOT, roots it may import, packages
 # its lakefile.toml may require)
 LIBRARIES = {
-    "EvidentStd": ("std", CORE + ("EvidentStd",), ()),
-    "Evidentc": (".", CORE + ("EvidentStd", "Evidentc"), ("evident-std",)),
+    "Evident": ("std", CORE + ("Evident",), ()),
+    "EvidentStd": ("std", CORE + ("Evident", "EvidentStd"), ()),
+    "Evidentc": (".", CORE + ("Evident", "Evidentc"), ("evident-std",)),
 }
+# The library whose implementation modules may not import its entry modules.
+LAYERED = "Evident"
 REQUIRE = re.compile(r'^\[\[require\]\]\s*\n\s*name\s*=\s*"([^"]+)"', re.M)
 IMPORT = re.compile(r"^(?:(?:public|private|meta)\s+)*import\s+(\S+)$")
 
@@ -87,8 +96,8 @@ def problems(root):
                 found.append(f"{lakefile.relative_to(root)}: a [[require]] whose first line is not its name")
             for package in required:
                 if package not in packages:
-                    found.append(f"{lakefile.relative_to(root)}: requires {package}, outside {library}'s "
-                                 f"dependencies ({', '.join(packages) or 'none'})")
+                    found.append(f"{lakefile.relative_to(root)}: requires {package}, outside the "
+                                 f"dependencies of its package ({', '.join(packages) or 'none'})")
         main = base / f"{library}.lean"
         if not main.is_file():
             found.append(f"{library}: no root module {main.relative_to(root)}")
@@ -100,12 +109,22 @@ def problems(root):
                 if imported.split(".")[0] not in allowed:
                     found.append(f"{path.relative_to(root)}: imports {imported}, outside {library}'s "
                                  f"dependencies ({', '.join(allowed)})")
+        if library == LAYERED:
+            for module, path in modules.items():
+                kind = "an implementation module" if len(module.split(".")) >= 3 else "an entry module"
+                for imported in imports(path.read_text(encoding="utf-8")):
+                    parts = imported.split(".")
+                    if parts[0] == library and len(parts) <= 2:
+                        found.append(f"{path.relative_to(root)}: {kind}, {module}, imports "
+                                     f"{imported}, an entry module or the root")
         listed = set(imports(main.read_text(encoding="utf-8")))
         for module in sorted(set(modules) - listed):
             found.append(f"{library}: {module} is not imported by {main.relative_to(root)}")
         for module in sorted(m for m in listed - set(modules) if m.split(".")[0] == library):
             found.append(f"{library}: {main.relative_to(root)} imports {module}, which has no file")
-    return found
+    # The libraries Evident and EvidentStd share std/lakefile.toml, so a problem of it is found
+    # twice.
+    return list(dict.fromkeys(found))
 
 
 def check(root):
@@ -114,22 +133,39 @@ def check(root):
         print(line, file=sys.stderr)
     if found:
         return 1
-    print("boundary: every module of EvidentStd and Evidentc is imported by its root module and "
-          "imports only what its library may depend on")
+    print("boundary: every module of Evident, EvidentStd and Evidentc is imported by its root module "
+          "and imports only what its library may depend on; no implementation module of Evident "
+          "imports an entry module, and no entry module imports another")
     return 0
 
 
 GOOD = {
     "std/lakefile.toml": 'name = "evident-std"\n',
     "lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident-std"\npath = "std"\n',
+    "std/Evident.lean": "import Evident.A\nimport Evident.Area.Impl\nimport Evident.Area.Base\n",
+    "std/Evident/A.lean": "-- comment\nimport Evident.Area.Impl\nimport Std.Data\n\ndef a := 1\nimport Nope\n",
+    "std/Evident/Area/Impl.lean": "import Evident.Area.Base\n",
+    "std/Evident/Area/Base.lean": "def b := 1\n",
     "std/EvidentStd.lean": "import EvidentStd.A\n",
-    "std/EvidentStd/A.lean": "-- comment\nimport Std.Data\n\ndef a := 1\nimport Nope\n",
+    "std/EvidentStd/A.lean": "import Evident.Area.Impl\n",
     "Evidentc.lean": "import Evidentc.B\n",
-    "Evidentc/B.lean": "module\nimport EvidentStd.A\nimport Lean.Data.Json\n",
+    "Evidentc/B.lean": "module\nimport Evident.A\nimport Lean.Data.Json\n",
 }
 CASES = [
     ("a good tree", {}, []),
     ("std imports evidentc", {"std/EvidentStd/A.lean": "import Evidentc.B\n"}, ["imports Evidentc.B"]),
+    ("Evident imports evidentc", {"std/Evident/Area/Base.lean": "import Evidentc.B\n"}, ["imports Evidentc.B"]),
+    ("Evident imports the deprecated EvidentStd", {"std/Evident/A.lean": "import EvidentStd.A\n"},
+     ["imports EvidentStd.A"]),
+    ("an implementation module imports an entry module", {"std/Evident/Area/Base.lean": "import Evident.A\n"},
+     ["imports Evident.A, an entry module"]),
+    ("an implementation module imports the root", {"std/Evident/Area/Base.lean": "import Evident\n"},
+     ["imports Evident, an entry module or the root"]),
+    ("an entry module imports another", {"std/Evident/A.lean": "import Evident.B\n", "std/Evident/B.lean": "def b := 1\n",
+     "std/Evident.lean": "import Evident.A\nimport Evident.B\nimport Evident.Area.Impl\nimport Evident.Area.Base\n"},
+     ["an entry module, Evident.A, imports Evident.B"]),
+    ("evidentc imports the deprecated EvidentStd", {"Evidentc/B.lean": "import EvidentStd.A\n"},
+     ["imports EvidentStd.A"]),
     ("evidentc imports mathlib", {"Evidentc/B.lean": "import Mathlib.Data.Real.Basic\n"},
      ["imports Mathlib.Data.Real.Basic"]),
     ("a module not imported by the root", {"Evidentc/C.lean": "def c := 1\n"},

@@ -32,7 +32,7 @@ What the reports mean is proven in `Governance.Spec`, `Governance.Properties` an
 
 open Lean (Json)
 open Governance
-open EvidentStd.Assurance (Status)
+open Evident.Verification.Assurance (Status)
 
 namespace Assess
 

@@ -96,7 +96,7 @@ fi
 # Every import of governance's own modules names Lean core, evident-std or governance.
 bad=$(find "$governance" -path "$governance/.lake" -prune -o -name '*.lean' -print0 \
   | xargs -0 grep -hE '^import ' \
-  | grep -vE '^import (Init|Std|Lean|EvidentStd|Governance|PolicyTable)(\.|$| )' || true)
+  | grep -vE '^import (Init|Std|Lean|Evident|Governance|PolicyTable)(\.|$| )' || true)
 if [ -n "$bad" ]; then
   echo "governance imports outside Lean core, evident-std and itself:" >&2
   echo "$bad" >&2

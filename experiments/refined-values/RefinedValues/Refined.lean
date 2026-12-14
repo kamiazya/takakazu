@@ -1,4 +1,4 @@
-import EvidentStd
+import Evident
 import Conversions.Kinds
 
 /-!
@@ -26,7 +26,7 @@ rule below states what happens to that representation.
 
 ## Contracts of evident-std
 
-`EvidentStd.Contract.Sound c f` says that `f` maps every 32-bit state satisfying `c.requires` to
+`Evident.Verification.Contract.Sound c f` says that `f` maps every 32-bit state satisfying `c.requires` to
 one satisfying `c.ensures`. That is exactly the premise of `map`: a contract is sound for `f` if
 and only if `f` lifts to a function between the refined types of its two predicates
 (`sound_iff_lift`). Sound contracts therefore compose like maps: if `c` is sound for `f`, `d` is
@@ -110,7 +110,7 @@ theorem map_map (f : α → β) (hf : ∀ x, P x → R (f x)) (g : β → γ) (h
 
 /-! ## Contracts of evident-std -/
 
-open EvidentStd
+open Evident.Verification
 
 /-- **A contract is sound for `f` exactly when `f` lifts to the refined types** of its two
 predicates, with `f` as the representation of the lifted function. -/

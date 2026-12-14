@@ -6,7 +6,7 @@ Generator. Code is produced from the operation list `xorshift32`, not from a
 hand-written function. Every operation maps to one statement in each target.
 -/
 
-open IntegerPrng Evidentc EvidentStd
+open IntegerPrng Evidentc Evident.Verification
 
 /-! ## Mapping: from the model and the contract to target code
 
@@ -96,7 +96,7 @@ def mappingProbeWgsl : Wgsl.FnDef := (Ir.lower mappingProbe).toWgsl "xorshift32_
 * the remaining fixed text: Rust step doc line and step template, Rust API and host
   templates, the WESL step template (header comments around the printed function), and
   the Rust type and the WESL text (on a variable named `v`) of every contract predicate
-  (`EvidentStd.StatePred.all`).
+  (`Evident.Verification.StatePred.all`).
 
 The lowerings are covered through a probe, not through their source: a change that
 alters their output only on operation lists unlike `mappingProbe` (for example only for
@@ -360,7 +360,7 @@ def claims : List Claim := [
 ]
 
 /-- The conclusion "the generated Rust step equals the model", derived from the claims
-above with the assurance model of evident-std (`EvidentStd.Assurance.deriveFrom`). The
+above with the assurance model of evident-std (`Evident.Verification.Assurance.deriveFrom`). The
 step from the premises is the chaining of their statements: the printed text is the
 Rust AST (`rust_printer_faithful`), rustc computes what `Evidentc.Rust.FnDef.eval` says
 of that AST (`rust_semantics_faithful`), and that is `IntegerPrng.step`
@@ -371,7 +371,7 @@ would lower the conclusion to `unknown`, since tested and assumed are incomparab
 instead. The conclusion is not emitted in the manifest. -/
 def rustStepEqualsModel : Option Assurance.Claim :=
   Assurance.deriveFrom (claims.map Claim.toStd) "rust_step_equals_model"
-    "derived from the premises by EvidentStd.Assurance.deriveFrom"
+    "derived from the premises by Evident.Verification.Assurance.deriveFrom"
     "the Rust xorshift32_step printed by `generate rust`, compiled by rustc, returns IntegerPrng.step on every u32 input"
     ["rust_ast_denotes_model", "rust_semantics_faithful", "rust_printer_faithful"]
 
@@ -383,7 +383,7 @@ example : rustStepEqualsModel.map (·.premises) =
     some ["rust_ast_denotes_model", "rust_semantics_faithful", "rust_printer_faithful"] := by
   decide
 
-/-- The same conclusion with its two independent supports (`EvidentStd.Assurance.Conclusion`):
+/-- The same conclusion with its two independent supports (`Evident.Verification.Assurance.Conclusion`):
 the derivation above, proven under the assumptions `rust_semantics_faithful` and
 `rust_printer_faithful` (status `assumed`), and the oracle test `cpu_step_matches_oracle`,
 which compiles the printed Rust with rustc and compares it with the model on the inputs
@@ -392,7 +392,7 @@ on its own; neither is merged into the other. The conclusion is not emitted in t
 manifest. -/
 def rustStepEqualsModelSupported : Option Assurance.Conclusion := do
   let derived ← Assurance.Conclusion.deriveFrom (claims.map (Assurance.Conclusion.ofClaim ∘ Claim.toStd))
-    "rust_step_equals_model" "derived from the premises by EvidentStd.Assurance.Conclusion.deriveFrom"
+    "rust_step_equals_model" "derived from the premises by Evident.Verification.Assurance.Conclusion.deriveFrom"
     "the Rust xorshift32_step printed by `generate rust`, compiled by rustc, returns IntegerPrng.step on every u32 input"
     ["rust_ast_denotes_model", "rust_semantics_faithful", "rust_printer_faithful"]
   let test ← claims.find? (·.id == "cpu_step_matches_oracle")

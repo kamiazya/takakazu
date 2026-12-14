@@ -1,10 +1,10 @@
-import EvidentStd
+import Evident
 import Evidentc.StringEq
 
 /-!
 # Contract predicates in the targets
 
-How each predicate of the contract language (`EvidentStd.StatePred`) is represented in
+How each predicate of the contract language (`Evident.Verification.StatePred`) is represented in
 each target. This is the only place that defines it; generators fill their templates
 from these functions.
 
@@ -15,13 +15,13 @@ from these functions.
   (`weslText`). The Rust host path enforces a `requires` predicate with the Rust type
   before data reaches the GPU.
 
-The meaning of each predicate is `EvidentStd.StatePred.holds`; the texts here are not
+The meaning of each predicate is `Evident.Verification.StatePred.holds`; the texts here are not
 checked against it by proof.
 -/
 
 namespace Evidentc.ContractTarget
 
-open EvidentStd
+open Evident.Verification
 
 /-- The Rust type (in `core::num`) whose values are the 32-bit states satisfying `p`. -/
 def rustType : StatePred → String

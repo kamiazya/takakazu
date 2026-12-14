@@ -18,7 +18,7 @@ input.
 
 namespace Governance
 
-open EvidentStd.Assurance (Status)
+open Evident.Verification.Assurance (Status)
 
 /-- What an assessment is asked about: one result, at one revision, for one destination, on
 one scope, with the evidence of one snapshot. Observations are carried into the report and

@@ -1,11 +1,11 @@
 import IntegerPrng.Model
-import EvidentStd
+import Evident.Contract
 
 /-!
 # A user-facing contract, separate from the computational model
 
 The computational model (`step`) is defined on every 32-bit state. The contract, written
-in the contract language of evident-std (`EvidentStd.Contract`), states what the
+in the contract language of evident-std (`Evident.Verification.Contract`), states what the
 generated API promises and what it requires:
 
 * input: the state is nonzero (a zero seed makes the sequence stay at zero);
@@ -18,7 +18,7 @@ a runtime branch. The input requirement is enforced at the API boundary by the t
 
 namespace IntegerPrng
 
-open EvidentStd
+open Evident
 
 /-- The contract the generated API exposes. -/
 def stepContract : Contract := ⟨.nonzero, .nonzero⟩

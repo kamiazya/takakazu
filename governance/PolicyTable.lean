@@ -18,7 +18,7 @@ Prints the current policy as tab-separated lines, so that
 -/
 
 open Governance
-open EvidentStd.Assurance (Status)
+open Evident.Verification.Assurance (Status)
 
 def statusName : Status → String
   | .proven => "proven"

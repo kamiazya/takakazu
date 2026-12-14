@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# evident-std (working name): the standard library that models import. It depends on Lean
-# core only: not on mathlib, so that integer models stay light, and not on the generator.
+# evident-std (working name; to be renamed evident): the library of reusable definitions,
+# contracts, assurance and their proofs. It depends on Lean core only: not on mathlib, so that
+# integer models stay light, and not on the generator. Its modules are `Evident.*`; the
+# `EvidentStd.*` modules only hold deprecated aliases of the names that moved to `Evident`.
 name = "evident-std"
-defaultTargets = ["EvidentStd"]
+defaultTargets = ["Evident", "EvidentStd"]
+
+[[lean_lib]]
+name = "Evident"
 
 [[lean_lib]]
 name = "EvidentStd"

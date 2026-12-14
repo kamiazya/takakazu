@@ -5,7 +5,7 @@
 name = "governance"
 defaultTargets = ["Governance"]
 
-# evident-std, for the claim statuses and their precedence (EvidentStd.Assurance.Status).
+# evident-std, for the claim statuses and their precedence (Evident.Verification.Assurance.Status).
 [[require]]
 name = "evident-std"
 path = "../std"

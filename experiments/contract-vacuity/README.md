@@ -48,7 +48,7 @@ Proven:
 
 Non-vacuity does not mean that the specification says what was intended. A certificate
 (`Certificate s D`) has three parts, each with its own status in evident-std's order
-(`EvidentStd.Assurance.Status`):
+(`Evident.Verification.Assurance.Status`):
 
 | Part | How it is established | Status |
 |---|---|---|
@@ -99,7 +99,7 @@ no review.
 ## Policies
 
 `ContractVacuity/Policy.lean`. The *default policy* is evident-std's
-`EvidentStd.Assurance.check`, unchanged; an empty profile is met by every set of claims
+`Evident.Verification.Assurance.check`, unchanged; an empty profile is met by every set of claims
 (`default_empty`). The *strict policy* (`strictFailures`) checks a `StrictProfile`: the
 same requirements, an explicit flag `allowEmpty`, and an explicit list of non-vacuity
 requirements (`VacuityRequirement`: a claim id and the statuses required of coverage and

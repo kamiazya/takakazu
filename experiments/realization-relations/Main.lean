@@ -105,11 +105,11 @@ example := @OverflowPolicy.wgsl_eval
 example := @OverflowPolicy.programs_checked
 example := @Evidentc.Ir.Program.toRust?_eval
 example := @Evidentc.Ir.Program.toWgsl?_eval
-example := @EvidentStd.Assurance.combineStatus_le
-example := @EvidentStd.Assurance.le_combineStatus
+example := @Evident.Verification.Assurance.combineStatus_le
+example := @Evident.Verification.Assurance.le_combineStatus
 
 /-- A claim of the assurance model as a manifest claim. -/
-def ofStd (c : EvidentStd.Assurance.Claim) : Claim := ⟨c.id, c.status, c.evidence, c.scope⟩
+def ofStd (c : Evident.Verification.Assurance.Claim) : Claim := ⟨c.id, c.status, c.evidence, c.scope⟩
 
 def theoremClaims : List Claim := [
   ⟨"one_machine_type_several_domains", .proven,
@@ -140,7 +140,7 @@ def theoremClaims : List Claim := [
     "RealizationRelations.IsChecked.comp, RealizationRelations.uChecked_isChecked, RealizationRelations.through_narrower_isChecked, RealizationRelations.checked_through_narrower",
     "two checked conversions (Conversions.IsChecked) in sequence are the checked form of the composite on the first domain and the second domain at the converted value, so checked conversions are closed under composition. That domain can be smaller than the domain of a direct conversion: a natural number to 16 bits through 8 bits rejects 256, which the direct checked conversion accepts"⟩,
   ⟨"status_of_a_chain", .proven,
-    "RealizationRelations.endToEnd_status, RealizationRelations.endToEnd_tested, RealizationRelations.chain_proven_iff, RealizationRelations.endToEnd_not_proven (from EvidentStd.Assurance.combineStatus_le and EvidentStd.Assurance.le_combineStatus)",
+    "RealizationRelations.endToEnd_status, RealizationRelations.endToEnd_tested, RealizationRelations.chain_proven_iff, RealizationRelations.endToEnd_not_proven (from Evident.Verification.Assurance.combineStatus_le and Evident.Verification.Assurance.le_combineStatus)",
     "a statement about the records RealizationRelations.links in the assurance model of evident-std, not about any target: the claim derived from the four links is assumed and carries the assumption link_target_ast_to_tool; with that link tested it is tested; and a claim derived from premises is proven exactly when every premise is"⟩]
 
 /-- The number of example lines, for the tested claim. -/

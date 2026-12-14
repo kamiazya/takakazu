@@ -96,7 +96,7 @@ fn xorshift32_step(state: u32) -> u32 {
 
 ## Contract: what the API promises
 
-The model's `step` is defined on every 32-bit state. The user-facing API adds a contract: the state must be nonzero, and the result is nonzero. The contract is kept separate from the computational model. It is written in the contract language of evident-std (`std/` at the repository root, namespace `EvidentStd`), which defines what requires and ensures mean, the predicates a contract can name, and the soundness statement `Contract.Sound`: every input that satisfies `requires` gives an output that satisfies `ensures`.
+The model's `step` is defined on every 32-bit state. The user-facing API adds a contract: the state must be nonzero, and the result is nonzero. The contract is kept separate from the computational model. It is written in the contract language of evident-std (`std/` at the repository root, namespace `Evident`), which defines what requires and ensures mean, the predicates a contract can name, and the soundness statement `Contract.Sound`: every input that satisfies `requires` gives an output that satisfies `ensures`.
 
 ```lean
 def stepContract : Contract := ⟨.nonzero, .nonzero⟩

@@ -56,7 +56,7 @@ Reused through Lake path dependencies:
 
 New here: the formula language over several named words (`Term`, `Atom`, `Contract`); the translation to a verdict expression and its agreement theorem; the programs `monitor?`, `monitored?`, `enforced?`; `Outcome`, `judge`, `Policy`, `Plan`; `Context`, `Observation`, `finding`.
 
-Not used, and why: `EvidentStd.Contract` is a pair of predicates of one 32-bit state from a vocabulary of one predicate, with no relation between input and output; the erasure of checks of `experiments/refined-values` (`erase`) removes a check under evidence, which is the opposite direction and is not needed here; `EvidentStd.Assurance` has claims with a status and no record of an observation.
+Not used, and why: `Evident.Verification.Contract` is a pair of predicates of one 32-bit state from a vocabulary of one predicate, with no relation between input and output; the erasure of checks of `experiments/refined-values` (`erase`) removes a check under evidence, which is the opposite direction and is not needed here; `Evident.Verification.Assurance` has claims with a status and no record of an observation.
 
 ## Agreement
 
@@ -205,12 +205,12 @@ The vectors are: for `midpoint`, `midpoint_monitored` and `midpoint_enforced`, e
 - **No trap.** Enforcement by a panic or a trap on a target is not generated or modelled for the IR; in the reused model of `experiments/refined-values` a check stops.
 - **No time, no resource bound.** The overhead is a static count. The monitor has no loop and no allocation; nothing bounds the number of records an adapter writes, and exhaustion of memory or storage by records is not treated.
 - **No statistics.** Nothing is inferred about inputs that were not run: no confidence, no coverage of a domain, no sampling distribution.
-- **The records are not evidence in the assurance policy.** No claim of `EvidentStd.Assurance` is derived from a finding.
+- **The records are not evidence in the assurance policy.** No claim of `Evident.Verification.Assurance` is derived from a finding.
 - **Values on a GPU.** No GPU run was made.
 
 ## Searched before writing
 
-- evident-std: `EvidentStd.Contract` (a pair of predicates of one state, vocabulary `nonzero`), `Contract.Sound`; `EvidentStd.Assurance` (claims, status, profiles). No relation between input and output, no outcome of an observation, no record.
+- evident-std: `Evident.Verification.Contract` (a pair of predicates of one state, vocabulary `nonzero`), `Contract.Sound`; `Evident.Verification.Assurance` (claims, status, profiles). No relation between input and output, no outcome of an observation, no record.
 - The shared evidentc library: `Evidentc.Ir` has expressions, statements, the check and the lowerings (reused; its wrapping `-` is not used, see above), and no formula and no statement that stops; `Evidentc.ContractTarget` maps the predicate `nonzero` to a Rust type; `Evidentc.Sha256`, `Evidentc.Fingerprint` (hashes of layers of a generator; `Sha256.hex` is reused); `Evidentc.Binary32` has `isFinite`, `signedUnits` and `sub` (reused); its comparison `lt` of two values (IEEE 754 compareQuietLess) was added later and does not compare an exact difference with a tolerance.
 - The other experiments: `refined-values` (`Pred`, `Env`, `Stmt`, `run`, `Refined.check`: reused as above); `overflow-policy` (`checkedWords` and the lowering theorems: reused); `contract-vacuity` (`Spec`, `Spec.Sound`: reused; its certificates are about vacuity of a specification, not about observed calls); `runtime-interval` computes enclosures at run time (its package requires mathlib) and has no contract language; `bounded-u32` has a `[value, accepted]` result for one operation. No experiment has a formula language over named words, an outcome type, a policy, or an observation record.
 

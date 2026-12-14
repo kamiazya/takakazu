@@ -24,7 +24,7 @@ Searched for an existing definition of a relation between two executions, with t
 `metamorphic`, `followUp`, `follow-up` and `oracle`: Lean core v4.19.0, `Evidentc/`, `std/` and
 the other experiments; and, in the copies that the experiments with mathlib pin (mathlib at
 revision `c44e0c8e`, Plausible at `77e08edd`, Batteries as mathlib requires it), the sources of
-mathlib, Plausible and Batteries. No match in any of them. `EvidentStd.Contract` is a
+mathlib, Plausible and Batteries. No match in any of them. `Evident.Verification.Contract` is a
 precondition and a postcondition of one execution. Plausible's `Testable p` tests a proposition
 on generated values, with shrinking; `Spec.Holds` could be given to it as the proposition, but
 it has no notion of a source and a follow-up execution, and using it would make this module
