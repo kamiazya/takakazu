@@ -102,8 +102,9 @@ step "axioms of the theorems"
 axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
-# compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 47 <<<"$axioms"
+# compiler (Lean.ofReduceBool). 80: the 33 theorems moved to evidentc are printed under both names
+# (ScalarParams.Names).
+python3 -I ../../scripts/check-axioms.py check --count 80 <<<"$axioms"
 
 step "code generation (rust, wesl, vectors, manifest)"
 lake exe generate rust > out/scalar_params.rs

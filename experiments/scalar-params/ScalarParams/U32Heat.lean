@@ -1,4 +1,4 @@
-import ScalarParams.U32Lower
+import Evidentc.Ir.Params.U32Lower
 
 /-!
 # A fixed-point heat step with run-time weights and shift
@@ -23,7 +23,7 @@ program computes is tested against a Python implementation of the formula (`chec
 
 namespace ScalarParams.U32Heat
 
-open Evidentc
+open Evidentc Evidentc.Ir
 
 /-- The number of cells. -/
 def len : Nat := 16

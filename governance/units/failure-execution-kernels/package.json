@@ -4,5 +4,11 @@
  "destinations": [
   "retain"
  ],
- "scope": "kernels of the failure-execution language certified end to end against the phase-1 declarations of failure-outcomes, the falsification controls that separate safety, termination and correctness, and the relation of its expressions to the u32 IR and the Rust and WGSL ASTs, Lean v4.19.0"
+ "scope": "kernels of the failure-execution language certified end to end against the phase-1 declarations of failure-outcomes, the falsification controls that separate safety, termination and correctness, and the relation of its expressions to the u32 IR and the Rust and WGSL ASTs, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu-retained",
+  "commit": "c83e8d50299b44ff106c917db5e833c1234125a4",
+  "path": "failure-execution-kernels",
+  "last-revision": "d4100d6863233e17c46a83a9a8a409f09d2988c4"
+ }
 }
