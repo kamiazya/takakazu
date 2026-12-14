@@ -10,13 +10,14 @@ in the order of their names. The list is not written by hand: it is every theore
 declaration range in those modules, so a theorem that is added, renamed or removed changes
 the output, and `check.sh` compares the output with `axioms.txt`. Theorems that Lean
 generates (equation lemmas, `injEq`, `sizeOf_spec`) have no declaration range and are not
-listed.
+listed. Private theorems are listed under the name Lean gives them (`_private.<module>.0.<name>`).
 -/
 
 open Lean Elab Command
 
 /-- The theorems to report: declared in a module whose first component is `Evidentc` or
-`EvidentStd`, with a declaration range, and not an internal detail. -/
+`EvidentStd`, with a declaration range, and not an internal detail (a private theorem is
+judged by the name it was declared with). -/
 def libraryTheorems (env : Environment) : Array Name := Id.run do
   let roots := [`Evidentc, `EvidentStd]
   let mut found := #[]
@@ -25,7 +26,7 @@ def libraryTheorems (env : Environment) : Array Name := Id.run do
     let module := env.header.moduleNames[idx.toNat]!
     unless roots.contains module.getRoot do continue
     unless info matches .thmInfo _ do continue
-    if name.isInternalDetail then continue
+    if (privateToUserName? name).getD name |>.isInternalDetail then continue
     unless (declRangeExt.find? env name).isSome do continue
     found := found.push name
   return found.qsort (fun a b => a.toString < b.toString)
