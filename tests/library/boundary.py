@@ -6,7 +6,7 @@ Usage: boundary.py check ROOT
        boundary.py self-test
 
 `check` reads the Lean sources of evidentc (ROOT/Evidentc.lean, ROOT/Evidentc/) and of the
-two libraries of the package evident-std: Evident (ROOT/std/Evident.lean, ROOT/std/Evident/)
+two libraries of the package evident: Evident (ROOT/std/Evident.lean, ROOT/std/Evident/)
 and EvidentStd (ROOT/std/EvidentStd.lean, ROOT/std/EvidentStd/, deprecated aliases only). It
 fails when:
 
@@ -20,8 +20,8 @@ fails when:
   * a module file is not imported by its library's root module, so that `lake build` of the
     library would not build or check it;
   * the root module imports a module that has no file;
-  * a lakefile.toml requires a package other than the library's dependencies: evident-std
-    requires none, evidentc requires evident-std only.
+  * a lakefile.toml requires a package other than the library's dependencies: evident
+    requires none, evidentc requires evident only.
 
 Prints one line for each problem on standard error and exits with code 1, or prints a summary
 and exits with code 0. Exit code 2: wrong usage.
@@ -40,7 +40,7 @@ CORE = ("Init", "Std", "Lean")
 LIBRARIES = {
     "Evident": ("std", CORE + ("Evident",), ()),
     "EvidentStd": ("std", CORE + ("Evident", "EvidentStd"), ()),
-    "Evidentc": (".", CORE + ("Evident", "Evidentc"), ("evident-std",)),
+    "Evidentc": (".", CORE + ("Evident", "Evidentc"), ("evident",)),
 }
 # The library whose implementation modules may not import its entry modules.
 LAYERED = "Evident"
@@ -140,8 +140,8 @@ def check(root):
 
 
 GOOD = {
-    "std/lakefile.toml": 'name = "evident-std"\n',
-    "lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident-std"\npath = "std"\n',
+    "std/lakefile.toml": 'name = "evident"\n',
+    "lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n',
     "std/Evident.lean": "import Evident.A\nimport Evident.Area.Impl\nimport Evident.Area.Base\n",
     "std/Evident/A.lean": "-- comment\nimport Evident.Area.Impl\nimport Std.Data\n\ndef a := 1\nimport Nope\n",
     "std/Evident/Area/Impl.lean": "import Evident.Area.Base\n",
@@ -183,9 +183,9 @@ CASES = [
      ["imports Mathlib.X"]),
     ("std requires a package", {"std/lakefile.toml": '[[require]]\nname = "batteries"\n'},
      ["requires batteries"]),
-    ("evidentc requires mathlib", {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident-std"\n'
+    ("evidentc requires mathlib", {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\n'
                                    '[[require]]\nname = "mathlib"\n'}, ["requires mathlib"]),
-    ("a require written otherwise", {"lakefile.toml": '[[require]]\npath = "std"\nname = "evident-std"\n'},
+    ("a require written otherwise", {"lakefile.toml": '[[require]]\npath = "std"\nname = "evident"\n'},
      ["whose first line is not its name"]),
 ]
 

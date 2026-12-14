@@ -5,9 +5,10 @@ on small git repositories built for each case.
    in the working tree; every experiment with a check.sh has a unit in governance/units/;
    and the closures that explain the hand assessments of
    governance/records/assessments-64fbd82.md come out the same through the collector:
-   binary32-real/rounding and prefix-xor/reference each reach exactly evident-std and
-   evidentc beyond what shared-math allows (prefix-xor/reference through the Lake
-   requirement of its package, since its own module imports Lean core only).
+   binary32-real/rounding and prefix-xor/reference each reach exactly evident (named
+   evident-std when the record was made) and evidentc beyond what shared-math allows
+   (prefix-xor/reference through the Lake requirement of its package, since its own module
+   imports Lean core only).
 2. A built repository (alpha requires beta by path, beta requires mathlib by git): the
    positive case (its edges by kind, a closure that reaches mathlib only through beta, a
    package that is allowed, a module unit whose closure includes the requirements of its
@@ -24,7 +25,10 @@ on small git repositories built for each case.
    or on another commit, and failures of the collection itself (exit status 2), among them
    each way a unit can leave its layout: a file that holds another unit or a unit of another
    experiment, a file not in the format of the repository, one that is not JSON, a file or
-   directory that is not a unit's, and a governance/units.json; and each way the provenance of
+   directory that is not a unit's, a governance/units.json, an owner that does not hold the unit
+   (another experiment, an unknown form, a module with no file, a module prefix that only shares
+   its first characters with the unit's modules, a test suite without check.sh, archive for a unit
+   that was not moved out) and a unit with no experiment; and each way the provenance of
    a unit moved to an external research repository can be malformed (a short or uppercase
    commit SHA, a SHA with a final newline, a missing or unknown field, a destination other
    than retain, a path that leaves its repository, a repository that is not <owner>/<name>),
@@ -157,11 +161,11 @@ for check in sorted((root / "experiments").glob("*/check.sh")):
              "docs/placement-policy.md to assess it for (a proposal, not a decision)")
 for unit in ("binary32-real/rounding", "prefix-xor/reference"):
     verdict, _ = closure(root, unit, "shared-math")
-    if (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evident-std", "evidentc"]):
+    if (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evident", "evidentc"]):
         hint = (incomplete_hint(problems, facts["packages"], verdict["packages"])
                 if verdict["verdict"] == "incomplete" else "")
         fail(f"{unit} → shared-math: {verdict['verdict']} {verdict['packages']}, the record "
-             f"says forbidden through evident-std and evidentc{hint}")
+             f"says forbidden through evident-std (now evident) and evidentc{hint}")
 print(f"repository: {len(facts['packages'])} packages, {len(facts['edges'])} edges, "
       f"{len(units)} units")
 
@@ -476,8 +480,8 @@ name = "Alpha"
                      f"{verdict['packages']}, not incomplete")
     # An inherited git entry of a manifest named like a package of the repository: alpha
     # requires the root package evidentc by path, and its manifest also lists a git package
-    # named evident-std, the name of the package std/.
-    std = {"std/lakefile.toml": 'name = "evident-std"\n\n[[lean_lib]]\nname = "EvidentStd"\n',
+    # named evident, the name of the package std/.
+    std = {"std/lakefile.toml": 'name = "evident"\n\n[[lean_lib]]\nname = "EvidentStd"\n',
            "std/EvidentStd.lean": "-- no imports\n"}
     by_path = {**core, **std,
                "experiments/alpha/lakefile.toml": impostor["experiments/alpha/lakefile.toml"]
@@ -494,15 +498,15 @@ name = "Alpha"
         if verdict["verdict"] != "allowed":
             fail(f"control node names: without the git entry, {unit} → evidentc-core is "
                  f"{verdict['verdict']} {verdict['packages']}, not allowed")
-    inherited = {"url": "https://example.invalid/evident-std.git", "type": "git",
-                 "subDir": None, "scope": "", "rev": MATHLIB_REV, "name": "evident-std",
+    inherited = {"url": "https://example.invalid/evident.git", "type": "git",
+                 "subDir": None, "scope": "", "rev": MATHLIB_REV, "name": "evident",
                  "manifestFile": "lake-manifest.json", "inputRev": "main",
                  "inherited": True, "configFile": "lakefile.toml"}
     r = deps_control("inherited git entry named like a package of the repository",
                      {**by_path, "experiments/alpha/lake-manifest.json": json.dumps({
                          "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
                          "lakeDir": ".lake", "packages": entries + [inherited]})},
-                     "git entry evident-std has the name of the package",
+                     "git entry evident has the name of the package",
                      package="alpha/package")
     for unit in ("alpha/package", "alpha/core"):
         verdict, _ = closure(r, unit, "evidentc-core")
@@ -518,7 +522,7 @@ name = "Alpha"
     # A unit of an experiment may name modules of a package that the experiment requires
     # directly by path (a result promoted into the shared library keeps its experiment): the
     # module is read there, and the closure of the unit includes that package and what it
-    # requires. Here the root package evidentc requires evident-std, alpha requires evidentc,
+    # requires. Here the root package evidentc requires evident, alpha requires evidentc,
     # and the unit alpha/lib names Evidentc.Lib.
     def lib_units(*units):
         return only_units(*[
@@ -527,12 +531,12 @@ name = "Alpha"
             for unit, modules, theorems in units])
 
     lib = {**std, **by_path,
-           "lakefile.toml": 'name = "evidentc"\n\n[[require]]\nname = "evident-std"\n'
+           "lakefile.toml": 'name = "evidentc"\n\n[[require]]\nname = "evident"\n'
                             'path = "std"\n\n[[lean_lib]]\nname = "Evidentc"\n',
            "lake-manifest.json": json.dumps({
                "version": "1.1.0", "packagesDir": ".lake/packages", "name": "evidentc",
                "lakeDir": ".lake", "packages": [
-                   {"type": "path", "scope": "", "name": "evident-std",
+                   {"type": "path", "scope": "", "name": "evident",
                     "manifestFile": "lake-manifest.json", "inherited": False, "dir": "./std",
                     "configFile": "lakefile.toml"}]}),
            "Evidentc.lean": "import Evidentc.Lib\n",
@@ -540,7 +544,7 @@ name = "Alpha"
            "experiments/alpha/lake-manifest.json": json.dumps({
                "version": "1.1.0", "packagesDir": ".lake/packages", "name": "alpha",
                "lakeDir": ".lake", "packages": entries + [
-                   {"type": "path", "scope": "", "name": "evident-std",
+                   {"type": "path", "scope": "", "name": "evident",
                     "manifestFile": "lake-manifest.json", "inherited": True,
                     "dir": "../../std", "configFile": "lakefile.toml"}]}),
            **lib_units(("alpha/lib", ["Evidentc.Lib"], ["Evidentc.Lib.t"]))}
@@ -549,12 +553,12 @@ name = "Alpha"
     graph = {p["name"]: p["requires"] for p in json.loads(out)["packages"]}
     verdict, _ = closure(r, "alpha/lib", "shared-math")
     if problems or "evidentc" not in graph.get("alpha/lib", []) \
-            or "evident-std" not in graph.get("evidentc", []) \
+            or "evident" not in graph.get("evidentc", []) \
             or (verdict["verdict"], verdict["packages"]) != ("forbidden",
-                                                             ["evident-std", "evidentc"]):
+                                                             ["evident", "evidentc"]):
         fail(f"positive: a module of a required package: graph {graph}, problems {problems}, "
              f"alpha/lib → shared-math {verdict['verdict']} {verdict['packages']}; the unit "
-             "must reach evidentc and, through it, evident-std")
+             "must reach evidentc and, through it, evident")
     else:
         print("caught: a module of a required package is read there, and its closure "
               "includes that package and what it requires")
@@ -562,7 +566,7 @@ name = "Alpha"
     if verdict["verdict"] != "allowed":
         fail(f"positive: alpha/lib → evidentc-core: {verdict['verdict']} {verdict['packages']}")
     # Only the experiment's package and the packages it requires directly by path hold its
-    # modules: evident-std, which alpha reaches only through evidentc, and beta, which alpha
+    # modules: evident, which alpha reaches only through evidentc, and beta, which alpha
     # does not require, hold none. A module that two of them hold is ambiguous, here one that
     # alpha also has as its own library Evidentc.
     for name, edits, text in (
@@ -907,8 +911,48 @@ name = "Alpha"
     else:
         print("read: a well-formed moved unit")
 
-    # Each way a unit can leave its layout stops the collector, for that reason.
+    # A unit's owner: the forms of the policy are read, and each other owner stops the
+    # collector, for that reason.
     core = json.loads(FILES["governance/units/alpha/core.json"])
+    package = json.loads(FILES["governance/units/alpha/package.json"])
+    suite = {"tests/conformance/check.sh": "#!/usr/bin/env bash\ntrue\n"}
+    for name, edits in (
+            ("the unit's own experiment, named", unit_files([{**core, "owner": "experiments/alpha"}])),
+            ("a test suite", {**suite, **unit_files([{**package, "owner": "tests/conformance"}])})):
+        code, _, err = collect_raw("graph", str(build(tmp, edits)), "alpha/package",
+                                   "evidentc-core", "--assess", assess)
+        if code != 0:
+            fail(f"owner {name}: exit {code}: {err.strip()}")
+        else:
+            print(f"read: owner {name}")
+    other_module = {"Evidentc/Other.lean": "def other := 1\n"}
+    OWNER_CONTROLS = (
+        ("another experiment", unit_files([{**core, "owner": "experiments/beta"}]),
+         "alpha/core: the owner experiments/beta is not the unit's experiment experiments/alpha"),
+        ("an unknown form", unit_files([{**core, "owner": "somewhere"}]),
+         "alpha/core: the owner 'somewhere' is not a module of Evident or Evidentc"),
+        ("a module with no file", unit_files([{**core, "owner": "Evidentc.Nope"}]),
+         "alpha/core: the owner Evidentc.Nope is not a module or module directory of Evidentc"),
+        ("a module that does not hold the unit's modules",
+         {**other_module, **unit_files([{**core, "owner": "Evidentc.Other"}])},
+         "alpha/core: the modules ['Alpha.Core'] are not under the owner Evidentc.Other"),
+        ("a module that only shares its first characters with the unit's module",
+         {**other_module, **unit_files([{**core, "modules": ["Evidentc.OtherX"],
+                                          "owner": "Evidentc.Other"}])},
+         "alpha/core: the modules ['Evidentc.OtherX'] are not under the owner Evidentc.Other"),
+        ("a module, for a unit without modules",
+         {**other_module, **unit_files([{**package, "owner": "Evidentc.Other"}])},
+         "alpha/package: the owner Evidentc.Other is a module, but the unit has no modules"),
+        ("a test suite without a check.sh", unit_files([{**package, "owner": "tests/none"}]),
+         "alpha/package: the owner tests/none is not a test suite with a check.sh"),
+        ("archive, for a unit that is not external", unit_files([{**package, "owner": "archive"}]),
+         "alpha/package: the owner archive goes with external"),
+        ("not text", unit_files([{**package, "owner": 3}]), "alpha/package: owner is not text"),
+        ("missing: a unit with neither an experiment nor an owner",
+         unit_files([{k: v for k, v in package.items() if k != "experiment"}]),
+         "governance/units/alpha/package.json: unit 'alpha/package' has no experiment"))
+
+    # Each way a unit can leave its layout stops the collector, for that reason.
     for name, edits, text in (
             ("a file that holds another unit",
              {"governance/units/alpha/core.json": None,
@@ -947,7 +991,12 @@ name = "Alpha"
              "governance/units.json: the units are kept one per file"),
             *((f"a moved unit with {name}", unit_files([moved_unit(**change)]),
                f"governance/units/gone/package.json: unit gone/package: {text}")
-              for name, change, text in MOVED_CONTROLS)):
+              for name, change, text in MOVED_CONTROLS),
+            ("a moved unit with another owner",
+             unit_files([{**moved_unit(), "owner": "experiments/gone"}]),
+             "governance/units/gone/package.json: unit gone/package: the owner archive goes "
+             "with external"),
+            *((f"an owner that is {name}", edits, text) for name, edits, text in OWNER_CONTROLS)):
         bad = build(tmp, edits)
         code, _, err = collect_raw("graph", str(bad), "alpha/package", "evidentc-core",
                                    "--assess", assess)

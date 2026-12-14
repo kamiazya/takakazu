@@ -1,12 +1,12 @@
 # Contract vacuity: satisfiability witnesses, intended-domain coverage, and a strict policy
-# with explicit required-claim sets, over evident-std's contracts and requirement profiles.
-# It depends on evident-std only (Lean core only): not on mathlib, not on the shared
+# with explicit required-claim sets, over evident's contracts and requirement profiles.
+# It depends on evident only (Lean core only): not on mathlib, not on the shared
 # evidentc library and not on any generator.
 name = "contract-vacuity"
 defaultTargets = ["ContractVacuity"]
 
 [[require]]
-name = "evident-std"
+name = "evident"
 path = "../../std"
 
 [[lean_lib]]

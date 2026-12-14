@@ -1,6 +1,7 @@
 {
  "unit": "f32-transcendentals/bits",
  "experiment": "f32-transcendentals",
+ "owner": "Evidentc",
  "modules": [
   "Evidentc",
   "Evidentc.Target.Binary32",

@@ -7,9 +7,9 @@
 # Steps: the experiments agree with themselves (scripts/lint-experiments.py: its self-test,
 # then no finding of a code that starts with E; the other findings are printed and do not
 # fail), and the files that scripts/new-experiment.py creates give no finding (its
-# self-test); the toolchains agree; the dependency boundary (governance requires evident-std
-# only, its modules import only Lean core, evident-std and each other, and nothing in
-# Evidentc, evident-std or an experiment requires or imports it); the build of governance
+# self-test); the toolchains agree; the dependency boundary (governance requires evident
+# only, its modules import only Lean core, evident and each other, and nothing in
+# Evidentc, evident or an experiment requires or imports it); the build of governance
 # (every Lean process under a bound of 3 GiB of resident memory, scripts/lean-mem.py), which checks every proof of
 # the checker against its specification and proves that the policy is well formed; the
 # self-test of the shared check of axiom reports (scripts/check-axioms.py); the
@@ -79,7 +79,7 @@ python3 -I "$root/scripts/lint-experiments.py" --strict "$root"
 step "a new experiment as scripts/new-experiment.py creates it gives no finding of the lint"
 python3 -I "$root/scripts/new-experiment.py" self-test --root "$root"
 
-step "toolchains: governance, this experiment, evident-std and the root package agree"
+step "toolchains: governance, this experiment, evident and the root package agree"
 for file in lean-toolchain "$governance/lean-toolchain" "$root/std/lean-toolchain"; do
   if ! cmp -s "$file" "$root/lean-toolchain"; then
     echo "$file differs from $root/lean-toolchain" >&2
@@ -87,18 +87,18 @@ for file in lean-toolchain "$governance/lean-toolchain" "$root/std/lean-toolchai
   fi
 done
 
-step "dependency boundary: governance requires evident-std only and nothing requires governance"
+step "dependency boundary: governance requires evident only and nothing requires governance"
 required=$(python3 -I -c 'import sys, tomllib; print(" ".join(r["name"] for r in tomllib.load(open(sys.argv[1], "rb")).get("require", [])))' "$governance/lakefile.toml")
-if [ "$required" != "evident-std" ]; then
-  echo "governance/lakefile.toml must require evident-std only, got: $required" >&2
+if [ "$required" != "evident" ]; then
+  echo "governance/lakefile.toml must require evident only, got: $required" >&2
   exit 1
 fi
-# Every import of governance's own modules names Lean core, evident-std or governance.
+# Every import of governance's own modules names Lean core, evident or governance.
 bad=$(find "$governance" -path "$governance/.lake" -prune -o -name '*.lean' -print0 \
   | xargs -0 grep -hE '^import ' \
   | grep -vE '^import (Init|Std|Lean|Evident|Governance|PolicyTable)(\.|$| )' || true)
 if [ -n "$bad" ]; then
-  echo "governance imports outside Lean core, evident-std and itself:" >&2
+  echo "governance imports outside Lean core, evident and itself:" >&2
   echo "$bad" >&2
   exit 1
 fi
@@ -119,7 +119,7 @@ if [ -n "$importers" ]; then
   exit 1
 fi
 
-step "lake build of governance (checks every proof and Governance.V2.policy_wellFormed)"
+step "lake build of governance (checks every proof and Governance.V3.policy_wellFormed)"
 (cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
 step "the shared check of axiom reports catches its controls"
@@ -137,7 +137,7 @@ step "axioms of the theorems about the checker and the policy"
 # after the release, what it validates before the release, that it does not cover retain, and
 # the concrete traces that it admits and rejects.
 theorems="
-V2.policy_wellFormed
+V3.policy_wellFormed
 Request.outcome_eligible_iff
 Request.judge_none_iff
 Request.judge_invalidEvidence_iff
@@ -174,7 +174,7 @@ Closure.Example.evidentcCore_allows_evidentc
 Closure.Example.evidentcCore_forbids_mathlib
 Closure.Example.evidentcCore_forbids_experiment
 Closure.Example.evidentcCore_forbids_through_evidentc
-Closure.Example.evidentStdCore_allows_evidentStd
+Closure.Example.evidentStdCore_allows_evident
 Closure.Example.evidentStdCore_forbids_evidentc
 Lifecycle.admitted_safe
 Lifecycle.newly_admitted
@@ -222,6 +222,9 @@ Lifecycle.Example.delegated_admits
 Lifecycle.Example.delegated_rejected_after_release
 Lifecycle.Example.delegated_rejected_of_self_review
 Lifecycle.Example.delegated_rejected_of_unstated_gaps
+Lifecycle.Example.delegated_rejected_of_stale_head
+Lifecycle.Example.delegated_rejected_without_ci_assessment
+Lifecycle.Example.delegated_rejected_of_other_revision
 Lifecycle.step_validated_early
 Lifecycle.not_delegates_of_retain
 Lifecycle.approve_rejected_of_retained
@@ -264,7 +267,7 @@ step "negative controls: policies the checker must reject"
 # A destination without requirements would make every request vacuously eligible; a
 # duplicated destination or a requirement that accepts nothing makes the policy ambiguous.
 # Each must make the outcome invalid, through the well-formedness check, while the same
-# request under V2 is not invalid.
+# request under V3 is not invalid.
 cat > "$generated/Controls.lean" <<'LEAN'
 import Governance
 open Governance
@@ -278,7 +281,7 @@ def request : Request where
   evidence := []
 
 def withSharedMath (f : DestinationPolicy → List DestinationPolicy) : Policy :=
-  { V2.policy with destinations := V2.policy.destinations.flatMap fun d =>
+  { V3.policy with destinations := V3.policy.destinations.flatMap fun d =>
       if d.destination = .sharedMath then f d else [d] }
 
 def emptyRequirements := withSharedMath fun d => [{ d with requirements := [] }]
@@ -286,7 +289,7 @@ def duplicated := withSharedMath fun d => [d, d]
 def acceptsNothing := withSharedMath fun d =>
   [{ d with requirements := d.requirements.map ({ · with accepts := [] }) }]
 
-#guard request.outcome V2.policy == .insufficient
+#guard request.outcome V3.policy == .insufficient
 #guard !emptyRequirements.wellFormed
 #guard request.outcome emptyRequirements == .invalid
 #guard (request.assess emptyRequirements).structural.contains "the policy is not well formed"

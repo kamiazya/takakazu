@@ -38,7 +38,7 @@
    "configFile": "lakefile.toml"},
   {"type": "path",
    "scope": "",
-   "name": "«evident-std»",
+   "name": "evident",
    "manifestFile": "lake-manifest.json",
    "inherited": true,
    "dir": "./../refined-values/./../two-sum/./../.././std",

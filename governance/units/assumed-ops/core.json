@@ -1,6 +1,7 @@
 {
  "unit": "assumed-ops/core",
  "experiment": "assumed-ops",
+ "owner": "Evidentc.Assumed",
  "modules": [
   "Evidentc.Assumed",
   "Evidentc.Assumed.Target",

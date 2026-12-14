@@ -144,11 +144,11 @@ structure PullRequest where
   reviewedAt : Option Revision := none
   /-- The required checks of CI passed at the head of the pull request. -/
   ciGreen : Bool := false
-  /-- The assessment that the pull request carries is the one that the `placement report` job of
-  CI made for its current head (run on the merge commit of that head, as CI checks out a pull
-  request), cited by the link to that run and unedited; a run for an earlier head does not
-  count. -/
-  ciAssessment : Bool := false
+  /-- The head that the `placement report` run cited by the pull request was made for (run on
+  the merge commit of that head, as CI checks out a pull request), or `none` when it cites
+  none; the assessment it carries is that run's, cited by the link to the run and unedited. A
+  run for an earlier head does not count (`delegates`). -/
+  ciAssessedAt : Option Revision := none
   /-- The gaps of the assessment that the pull request states, by criterion and reason. -/
   statedGaps : List (CriterionId × GapReason) := []
   deriving DecidableEq, Repr
@@ -190,7 +190,7 @@ the assessment. -/
 def PullRequest.delegates (pr : PullRequest) (a : Assessment) : Bool :=
   a.destination != .retain &&
     (a.outcome == .eligible || a.outcome == .insufficient) && pr.ciGreen && pr.reviewer != "" &&
-    pr.reviewer != pr.author && pr.reviewedAt == some pr.head && pr.ciAssessment &&
+    pr.reviewer != pr.author && pr.reviewedAt == some pr.head && pr.ciAssessedAt == some pr.head &&
     pr.statedGaps == a.gaps.map fun g => (g.criterion, g.reason)
 
 /-- A maintainer's approval, apart from the binding of the record: an eligible assessment and an
@@ -512,7 +512,7 @@ theorem delegates_iff {pr : PullRequest} {a : Assessment} :
       a.destination ≠ .retain ∧
         (a.outcome = .eligible ∨ a.outcome = .insufficient) ∧ pr.ciGreen = true ∧
         pr.reviewer ≠ "" ∧ pr.reviewer ≠ pr.author ∧ pr.reviewedAt = some pr.head ∧
-        pr.ciAssessment = true ∧
+        pr.ciAssessedAt = some pr.head ∧
         pr.statedGaps = a.gaps.map fun g => (g.criterion, g.reason) := by
   simp [PullRequest.delegates, and_assoc]
 

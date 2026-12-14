@@ -1,13 +1,13 @@
 # The placement policy of takakazu (docs/placement-policy.md) as Lean types and data.
-# Governance code stays outside Evidentc and evident-std:
-# neither depends on this package. It depends on Lean core and evident-std only (no
+# Governance code stays outside Evidentc and evident:
+# neither depends on this package. It depends on Lean core and evident only (no
 # mathlib), so that it builds without any experiment.
 name = "governance"
 defaultTargets = ["Governance"]
 
-# evident-std, for the claim statuses and their precedence (Evident.Verification.Assurance.Status).
+# evident, for the claim statuses and their precedence (Evident.Verification.Assurance.Status).
 [[require]]
-name = "evident-std"
+name = "evident"
 path = "../std"
 
 [[lean_lib]]
