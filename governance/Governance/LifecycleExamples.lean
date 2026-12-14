@@ -149,7 +149,7 @@ def judgedOpen : Request :=
 def delegatedPullRequest : PullRequest :=
   { pullRequest with
     author := "agent", reviewer := "reviewer", reviewedAt := some revision, ciGreen := true
-    ciAssessment := true
+    ciAssessedAt := some revision
     statedGaps := (judgedOpen.assess V3.policy).gaps.map fun g => (g.criterion, g.reason) }
 
 def delegated (w : World) (pr : PullRequest) : List (World × Event) :=
@@ -175,6 +175,26 @@ theorem delegated_rejected_after_release :
 theorem delegated_rejected_of_self_review :
     (run authorized researching
       (delegated early { delegatedPullRequest with reviewer := "agent" })).isNone := by
+  decide
+
+/-- A pull request that cites the `placement report` of an earlier head: rejected. -/
+theorem delegated_rejected_of_stale_head :
+    (run authorized researching
+      (delegated early { delegatedPullRequest with ciAssessedAt := some revision2 })).isNone := by
+  decide
+
+/-- A pull request that cites no `placement report` run: rejected. -/
+theorem delegated_rejected_without_ci_assessment :
+    (run authorized researching
+      (delegated early { delegatedPullRequest with ciAssessedAt := none })).isNone := by
+  decide
+
+/-- An assessment and an approval record for another revision than the head the pull request
+places: rejected. -/
+theorem delegated_rejected_of_other_revision :
+    (run authorized researching
+      [(early, .assess judgedOpen), (early, .approve { record "agent" "snapshot-1" with revision := revision2 }
+        delegatedPullRequest), (early, .admit delegatedPullRequest)]).isNone := by
   decide
 
 /-- A pull request that does not state the gaps of the assessment: rejected. -/
