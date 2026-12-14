@@ -190,9 +190,9 @@ scripts write the committed records in `records/`, against which `check.sh` veri
   so a stratified subset was not needed.
 - **The package build ran without `ulimit -v`** until the split below: mathlib's build cannot
   create its threads under 4 GiB of virtual memory. Since the split this package has no mathlib,
-  and `check.sh` builds it and prints its axioms under the bound; the build of the bound layer
-  in `experiments/assumed-ops-bound` runs without it, and CI fetches mathlib's build cache for
-  that one.
+  and `check.sh` builds it and prints its axioms under a bound of 3 GiB of resident memory
+  (`scripts/lean-mem.py`); the build of the bound layer in `experiments/assumed-ops-bound` runs
+  without it, and CI fetches mathlib's build cache for that one.
 - **Two lemmas are copied, not imported**: `exactRat_grid` and `units_grid` in
   `AssumedOpsBound/Bound.lean` (formerly `AssumedOps/Bound.lean`) are copies of the lemmas of
   the same names in `experiments/exp-f32/ExpF32/SinCosBound.lean`, so that the bound layer does

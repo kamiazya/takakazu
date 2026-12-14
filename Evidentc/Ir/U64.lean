@@ -296,7 +296,7 @@ theorem ushiftRight_append_of_lt (h l : BitVec 32) {k : Nat} (hk : k < 32) :
     · simp only [h2, if_false]
       have : ¬ i < 32 - k := by omega
       have h3 : i - (32 - k) = k + i - 32 := by omega
-      simp [this, h1, h3, BitVec.getLsbD_ge l (k + i) (by omega)]
+      simp [this, h1, h3, BitVec.getLsbD_of_ge l (k + i) (by omega)]
   · simp only [h1, if_false]
     have : ¬ k + i < 32 := by omega
     simp only [this, if_false]
@@ -316,7 +316,7 @@ theorem ushiftRight_append_of_ge (h l : BitVec 32) {k : Nat} (hk : 32 ≤ k) :
     simp [this, h1, h3]
   · have : ¬ k + i < 32 := by omega
     simp only [this, h1, if_false]
-    exact BitVec.getLsbD_ge h _ (by omega)
+    exact BitVec.getLsbD_of_ge h _ (by omega)
 
 /-- A left shift by `0 < k < 32`: the lower half shifts, and its highest `k` bits move into the
 bottom of the upper half; `^` is `|` here. -/
@@ -342,7 +342,7 @@ theorem shiftLeft_append_of_lt (h l : BitVec 32) {k : Nat} (hk0 : 0 < k) (hk : k
         simp [h2, h5, h6, h7, show i - 32 < 32 by omega, show i < 64 by omega]
       · have h6 : ¬ i - k < 32 := by omega
         have h7 : i - k - 32 = i - 32 - k := by omega
-        simp [h2, h5, h6, h7, BitVec.getLsbD_ge l (32 - k + (i - 32)) (by omega),
+        simp [h2, h5, h6, h7, BitVec.getLsbD_of_ge l (32 - k + (i - 32)) (by omega),
           show i - 32 < 32 by omega, show i < 64 by omega]
 
 /-- A left shift by `32 ≤ k`: the lower half shifted by `k - 32` becomes the upper half, and the
@@ -474,7 +474,7 @@ theorem Pair.eval_add (env : Env) (a b : Pair) :
     (a.add b).eval env = (do let x ← a.eval env; let y ← b.eval env; pure (x + y)) := by
   simp only [Pair.eval, Pair.add, carryExpr, Expr.eval]
   cases a.hi.eval env <;> cases a.lo.eval env <;> cases b.hi.eval env <;>
-    cases b.lo.eval env <;> simp [add_append, carry, CmpOp.apply]
+    cases b.lo.eval env <;> simp [add_append, carry, CmpOp.apply] <;> rfl
 
 theorem eval_lo16Expr (env : Env) (e : Expr) :
     (lo16Expr e).eval env = (e.eval env).map U64.lo16 := by

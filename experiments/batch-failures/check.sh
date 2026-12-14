@@ -6,7 +6,7 @@
 # Steps: evident-std and the shared evidentc library each on its own; the dependency boundary
 # (this package requires evidentc only, and its modules import only Lean core,
 # Evidentc.Outcomes and each other; a sample import of mathlib must be refused); the proofs (no mathlib, every Lean
-# process under a bound of 4 GiB of virtual memory), including the falsification controls of
+# process under a bound of 3 GiB of resident memory), including the falsification controls of
 # BatchFailures/Controls.lean, which are theorems; no native_decide; and the axioms of the
 # theorems (none may trust Lean.ofReduceBool). The second phase (PREREGISTRATION.md, addendum
 # B): the generated Rust (rustc) and WGSL (naga, validation only); the reference vectors against
@@ -26,8 +26,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -57,10 +57,14 @@ rm -f "$rec"
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)
 
-# The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=4194304
-step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../.. && ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). The bound of virtual memory
+# only stops a runaway allocation between two readings of the resident memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
 step "dependency boundary: evidentc only; imports from Lean core, the named modules of Evidentc and this package"
 required=$(python3 -c 'import sys, tomllib; print(" ".join(r["name"] for r in tomllib.load(open(sys.argv[1], "rb")).get("require", [])))' lakefile.toml)
@@ -92,8 +96,8 @@ for sample in "import Mathlib.Logic.Basic" "import MonoidScan.Scan" "import Fail
   fi
 done
 
-step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 
 step "no native_decide in the sources"
 # Every Lean file of the experiment, also a module directory or a Main.lean added later.
@@ -103,7 +107,7 @@ if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
@@ -112,10 +116,10 @@ python3 -I ../../scripts/check-axioms.py check --count 145 <<<"$axioms"
 step "code generation (rust, wgsl, vectors, manifest)"
 gen=out/gen
 mkdir -p "$gen"
-(ulimit -v "$mem_kib" && lake exe generate rust) > "$gen/batch_failures.rs"
-(ulimit -v "$mem_kib" && lake exe generate wgsl) > "$gen/batch_failures.wgsl"
-(ulimit -v "$mem_kib" && lake exe generate vectors) > "$gen/vectors.txt"
-(ulimit -v "$mem_kib" && lake exe generate manifest) > "$gen/manifest.json"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate rust > "$gen/batch_failures.rs"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate wgsl > "$gen/batch_failures.wgsl"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate vectors > "$gen/vectors.txt"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate manifest > "$gen/manifest.json"
 for f in "$gen/batch_failures.rs" "$gen/batch_failures.wgsl" "$gen/vectors.txt" "$gen/manifest.json"; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done

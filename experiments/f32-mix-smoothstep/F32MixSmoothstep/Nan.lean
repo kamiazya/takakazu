@@ -58,7 +58,7 @@ theorem mix_nan (a b t : FExpr) {va vb vt : BitVec 32}
     (ht : t.evalWith rne env fenv = some vt)
     (h : isNaN va = true ∨ isNaN vb = true ∨ isNaN vt = true) :
     (mix a b t).evalWith rne env fenv = some nan := by
-  simp only [mix, FExpr.evalWith, ha, hb, ht, Option.bind_eq_bind, Option.some_bind,
+  simp only [mix, FExpr.evalWith, ha, hb, ht, Option.bind_eq_bind, Option.bind_some,
     Option.pure_def]
   rcases h with h | h | h
   · rw [(rne_nan_left h _).2.1, (rne_nan_left isNaN_nan _).1]
@@ -80,7 +80,7 @@ theorem smoothstep_nan (lo hi x : FExpr) {vl vh vx : BitVec 32}
   have hu : (smoothU lo hi x).evalWith rne env fenv =
       some (rne.div (rne.sub vx vl) (rne.sub vh vl)) :=
     clamp_nan env fenv _ _ _ (by simp [FExpr.evalWith, hx, hl, hh]) hd rfl rfl
-  simp only [smoothstep, FExpr.evalWith, hu, Option.bind_eq_bind, Option.some_bind,
+  simp only [smoothstep, FExpr.evalWith, hu, Option.bind_eq_bind, Option.bind_some,
     Option.pure_def]
   rw [(rne_nan_left hd _).2.1, (rne_nan_left isNaN_nan _).2.1]
 

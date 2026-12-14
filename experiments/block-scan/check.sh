@@ -5,8 +5,8 @@
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
 # evident-std and the shared evidentc library each on its own, proofs (every Lean process of
-# this package, which builds experiments/prefix-xor as a dependency, under a bound of 4 GiB of
-# virtual memory), two negative controls of the statement (the program with the complement of
+# this package, which builds experiments/prefix-xor as a dependency, under a bound of 3 GiB of
+# resident memory), two negative controls of the statement (the program with the complement of
 # the prefix mask left out, and with the outgoing state taken from bit 30, must each be refuted
 # by evaluation on an input that tells it from the program, while the same refutation of the
 # program itself must fail), axioms of the theorems (none may trust Lean.ofReduceBool), code
@@ -36,8 +36,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -76,11 +76,15 @@ step "lake build of evident-std alone (std/, Lean core only)"
 step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 (cd ../.. && lake build)
 
-# The memory bound of every Lean process that builds this package: 4 GiB of virtual memory
-# (ulimit -v, in KiB).
-mem_kib=4194304
-step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process that builds this package: resident memory, in KiB
+# (scripts/lean-mem.py, which stops the command as soon as one of its processes is over it). The
+# bound of virtual memory only stops a runaway allocation between two readings of the resident
+# memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 
 # teeth NAME PROGRAM INPUT: decide must refute the statement `PROGRAM.eval INPUT = some (words
 # (blockRef ...))` for the mutant NAME, and must fail to refute it for the program itself.
@@ -96,12 +100,12 @@ example : $p.eval [$q, $sep, $nl, $s] ≠
   decide
 LEAN
   done
-  if ! (ulimit -v "$mem_kib" && lake env lean "out/teeth-$name.lean") > "out/teeth-$name.log" 2>&1; then
+  if ! $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean "out/teeth-$name.lean" > "out/teeth-$name.log" 2>&1; then
     cat "out/teeth-$name.log" >&2
     echo "decide did not refute the mutant $name on the input ($q, $sep, $nl, $s)" >&2
     exit 1
   fi
-  if (ulimit -v "$mem_kib" && lake env lean out/teeth-program.lean) > out/teeth-program.log 2>&1; then
+  if $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean out/teeth-program.lean > out/teeth-program.log 2>&1; then
     echo "decide refuted the program itself on the input ($q, $sep, $nl, $s); the refutation proves nothing" >&2
     exit 1
   fi

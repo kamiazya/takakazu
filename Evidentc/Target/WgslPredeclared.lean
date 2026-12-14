@@ -1,3 +1,5 @@
+import Evidentc.StringEq
+
 /-!
 # The predeclared identifiers of WGSL
 

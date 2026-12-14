@@ -332,7 +332,9 @@ theorem ofInt_add_div (a b : Int) {q : Nat} (hq : q ≠ 0) :
       ((Frac.ofInt (a * q + b)).mul (Frac.ofInt q).inv).den =
     ((Frac.ofInt (a * q + b)).mul (Frac.ofInt q).inv).num *
       ((Frac.ofInt a).add ((Frac.ofInt b).mul (Frac.ofInt q).inv)).den
-  simp only [Frac.add, Frac.mul, Frac.inv, Frac.ofInt, hq', dite_false, Int.mul_one, Int.one_mul]
+  have e : (Frac.ofInt q).inv = ⟨1, q, hq'⟩ := dite_eq_right hq'
+  rw [e]
+  simp only [Frac.add, Frac.mul, Frac.ofInt, Int.mul_one, Int.one_mul]
 
 theorem ofInt_mul (a b : Int) : ofInt (a * b) = ofInt a * ofInt b :=
   sound (by show (a * b) * (1 * 1) = (a * b) * 1; simp)

@@ -140,7 +140,7 @@ theorem magDown_spec (p q : ℕ) (hq : 0 < q) :
   set d := q * 2 ^ s
   have hmd : magDown p q = min (s * 2 ^ 23 + p / d) maxMag := rfl
   refine ⟨by rw [hmd]; exact min_le_right _ _, ?_⟩
-  rcases le_or_lt (s * 2 ^ 23 + p / d) maxMag with hle | hgt
+  rcases le_or_gt (s * 2 ^ 23 + p / d) maxMag with hle | hgt
   · rw [hmd, min_eq_left hle, units_enc s (p / d) (by omega) h2 (by simp only [maxMag] at hle; simp only [infMag]; omega)]
     calc p / d * 2 ^ s * q = p / d * d := by rw [show d = q * 2 ^ s from rfl]; ring
       _ ≤ p := h3

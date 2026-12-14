@@ -17,6 +17,12 @@ and `u = 2^-24`:
 They follow from `enclose_sound` and `decode_val`; the comparison adds no assumption.
 -/
 
+-- `^` on `ℝ` is `npowRec`, and Mathlib's `Real.lt` and `Real.mul` are no longer irreducible, so
+-- putting a type such as `1 / 2 ^ 24 * H * 6 < x` in weak head normal form (the elaborator does
+-- it to the type of every term it elaborates) would unfold `2 ^ 24` one multiplication at a time,
+-- past the maximum recursion depth. No proof here unfolds `npowRec`.
+attribute [local irreducible] npowRec
+
 namespace ReferenceRealization
 
 open Evidentc Evidentc.Binary32
@@ -210,7 +216,11 @@ theorem measureWith_outside_sound {x z : BitVec 32} {m : Measure}
       6 * (1 / 2 ^ 24) * Real.exp (bitsVal x) < |bitsVal z - Real.exp (bitsVal x)| := by
   obtain ⟨L, H, hxf, hzf, -, hL, hH, -, hou, -⟩ := measureWith_reals h
   have hr := (enclosure_reading (Z := bitsVal z) hL hH).2
-  have hb := hou.1 ho
+  -- Not `have hb := hou.1 ho`: the elaborator puts the type of each term it elaborates in weak
+  -- head normal form, and `1 / 2 ^ 24 * H * 6 < _` unfolds there (Mathlib's `Real.lt` and
+  -- `Real.mul` are no longer irreducible) through `npowRec` past the maximum recursion depth.
+  -- `simp only` rewrites `hou` in place.
+  simp only [ho, eq_self_iff_true, true_iff] at hou
   refine ⟨hxf, hzf, ?_⟩
   nlinarith
 

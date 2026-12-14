@@ -300,15 +300,15 @@ theorem erase_run (Γ : Facts) (ss : List Stmt) (env : Env) (h : Γ.Hold env) :
       · next he =>
         have hp : p.holds (env x) := Facts.entails_sound h he
         rw [ih Γ env h]
-        simp only [run, Stmt.run, hp, if_true, Option.some_bind]
+        simp only [run, Stmt.run, hp, if_true, Option.bind_some]
       · simp only [run, Stmt.run]
         split
         · next hp =>
-          simp only [Option.some_bind]
+          simp only [Option.bind_some]
           exact ih _ env (Facts.step_sound (s := .check p x) h (by simp only [Stmt.run, hp, if_true]))
         · rfl
     | op dst o a b =>
-      simp only [erase, run, Stmt.run, Option.some_bind]
+      simp only [erase, run, Stmt.run, Option.bind_some]
       exact ih _ _ (Facts.step_sound (s := .op dst o a b) h rfl)
 
 /-- **With no evidence assumed, erasure is safe on every input.** -/
@@ -361,7 +361,7 @@ theorem boundary_check_needed {ss' : List Stmt} (h : checkFree ss' = true) (p : 
   have hs := checkFree_run h env
   intro heq
   rw [heq] at hs
-  simp only [run, Stmt.run, hv, if_false, Option.none_bind] at hs
+  simp only [run, Stmt.run, hv, if_false, Option.bind_none] at hs
   cases hs
 
 /-- **No program without checks equals a program that validates its input**, unless the property

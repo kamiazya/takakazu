@@ -46,13 +46,13 @@ mutual
     else if c == ',' then ws; strictArray acc
     else fail "unexpected character in array"
 
-  partial def strictObject (kvs : Lean.RBNode String (fun _ => Json)) :
-      Parser (Lean.RBNode String (fun _ => Json)) := do
+  partial def strictObject (kvs : Std.TreeMap.Raw String Json) :
+      Parser (Std.TreeMap.Raw String Json) := do
     lookahead (fun c => c == '"') "\""; skip
     let k ← str; ws
-    if (kvs.find compare k).isSome then fail s!"repeated key `{k}`"
+    if kvs.contains k then fail s!"repeated key `{k}`"
     lookahead (fun c => c == ':') ":"; skip; ws
-    let kvs := kvs.insert compare k (← strictAny)
+    let kvs := kvs.insert k (← strictAny)
     let c ← Std.Internal.Parsec.any
     if c == '}' then ws; return kvs
     else if c == ',' then ws; strictObject kvs
@@ -66,8 +66,8 @@ mutual
       else return Json.arr (← strictArray #[])
     else if c == '{' then
       skip; ws
-      if (← peek!) == '}' then skip; ws; return Json.obj .leaf
-      else return Json.obj (← strictObject .leaf)
+      if (← peek!) == '}' then skip; ws; return Json.obj ∅
+      else return Json.obj (← strictObject ∅)
     else if c == '"' then skip; let s ← str; ws; return Json.str s
     else if c == 'f' then skipString "false"; ws; return Json.bool false
     else if c == 't' then skipString "true"; ws; return Json.bool true
@@ -86,7 +86,7 @@ def decisionSchema := "takakazu.acceptance.decision/1"
 
 def keys (what : String) (j : Json) : Parse (List String) := do
   match j with
-  | .obj kvs => pure (kvs.fold (fun acc k _ => k :: acc) []).reverse
+  | .obj kvs => pure (kvs.foldl (fun acc k _ => k :: acc) []).reverse
   | _ => throw s!"{what}: expected an object"
 
 def onlyKeys (what : String) (j : Json) (allowed : List String) : Parse Unit := do

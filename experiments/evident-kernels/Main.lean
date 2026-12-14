@@ -43,7 +43,7 @@ def readPackage (root : System.FilePath) : IO (List (List String × String)) := 
   let mut out := #[]
   for p in paths do
     if ← p.isDir then continue
-    let rel := (p.toString.drop (root.toString.length + 1)).splitOn "/"
+    let rel := (p.toString.drop (root.toString.length + 1)).copy.splitOn "/"
     out := out.push (rel, ← IO.FS.readFile p)
   pure out.toList
 
@@ -328,7 +328,7 @@ def manifest (p : ModPath) (src vectors rustCounts weslCounts : System.FilePath)
   let claimLines := (lines.drop before.length).takeWhile isClaim
   let after := lines.drop (before.length + claimLines.length)
   let claims ← claimLines.mapM fun l =>
-    IO.ofExcept (Lean.Json.parse (l.trimRight.dropRightWhile (· == ',')) >>= Evidentc.Report.parseClaim)
+    IO.ofExcept (Lean.Json.parse (l.trimAsciiEnd.dropEndWhile (· == ',')).copy >>= Evidentc.Report.parseClaim)
   unless (claims.filter (·.id == "wesl_output_validates")).length == 1 do
     IO.eprintln s!"{src}: expected one claim wesl_output_validates"
     return 1
@@ -378,7 +378,7 @@ def report (dir : System.FilePath) : IO UInt32 := do
       unless f.fileName.endsWith ".json" do
         IO.eprintln s!"not a manifest: {f.path}"; return 1
       match Evidentc.Report.parseManifest (← IO.FS.readFile f.path) with
-      | .ok cs => ms := ms.push (s!"{d.fileName}/{f.fileName.dropRight 5}", cs)
+      | .ok cs => ms := ms.push (s!"{d.fileName}/{(f.fileName.dropEnd 5).copy}", cs)
       | .error e => IO.eprintln s!"{f.path}: {e}"; return 1
   IO.print (Evidentc.Report.report "Assurance report: crates/evident-kernels"
     "the manifests crates/evident-kernels/manifests/<domain>/<model>.json by `lake exe generate report` of experiments/evident-kernels"

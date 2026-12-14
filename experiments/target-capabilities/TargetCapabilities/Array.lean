@@ -180,10 +180,15 @@ theorem ArrayProgram.toRust_eval_of (name : String) (p : Ir.ArrayProgram)
   have h' := semFor_of_arraySemFor .rust h
   simp only [ArrayProgram.issues, clearOf_append, Bool.and_eq_true] at h'
   obtain ⟨⟨⟨⟨⟨⟨hb, hr⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := h'
-  simp only [Rust.ArrayFnDef.eval, Ir.ArrayProgram.eval, Ir.ArrayProgram.toRust]
-  split
-  · exact stmtsToRust_mapM_of p.body hb _ p.results hr
-  · rfl
+  -- Decide the condition before `toRust` is unfolded: unfolding it only in the condition of
+  -- the Rust `if` (and not in its `Decidable` instance) leaves a term that is not type-correct.
+  unfold Rust.ArrayFnDef.eval Ir.ArrayProgram.eval
+  by_cases hc : p.params.Nodup ∧ args.length = p.params.length
+  · have hc' : (p.toRust name).params.Nodup ∧ args.length = (p.toRust name).params.length := hc
+    rw [if_pos hc', if_pos hc]
+    exact stmtsToRust_mapM_of p.body hb _ p.results hr
+  · have hc' : ¬((p.toRust name).params.Nodup ∧ args.length = (p.toRust name).params.length) := hc
+    rw [if_neg hc', if_neg hc]
 
 theorem ArrayProgram.toRust_eval_of_legal (name : String) (p : Ir.ArrayProgram)
     (h : ArrayProgram.legalFor .rust p = true) (args : List (BitVec 32)) :

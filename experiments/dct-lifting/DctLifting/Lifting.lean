@@ -205,7 +205,7 @@ theorem analysis53_high (x : List Int) (i : Nat) (h : 2 * i + 1 < x.length) :
   have hd : i < (split x).2.length := by omega
   obtain ⟨c1, c2⟩ := clamp_even x.length i (by omega) (by omega)
   simp only [analysis53, fwd53, liftFwd, predictStep, sym, half, List.getD_eq_getElem?_getD,
-    List.getElem?_mapIdx, List.getElem?_eq_getElem hd, Option.map_some', Option.getD_some, hl.1]
+    List.getElem?_mapIdx, List.getElem?_eq_getElem hd, Option.map_some, Option.getD_some, hl.1]
   have e1 := (split_getD 0 x (clamp ((x.length + 1) / 2) i).toNat).1
   have e2 := (split_getD 0 x (clamp ((x.length + 1) / 2) (i + 1)).toNat).1
   have e3 := (split_getD 0 x i).2
@@ -254,7 +254,7 @@ theorem analysis53_low (x : List Int) (i : Nat) (hN : 2 ≤ x.length) (h : 2 * i
       (split x).1.getD i 0 + quarter (sym 0 (analysis53 x).2 ((i : Int) - 1))
         (sym 0 (analysis53 x).2 i) := by
     simp only [analysis53, fwd53, liftFwd, updateStep, List.getD_eq_getElem?_getD,
-      List.getElem?_mapIdx, List.getElem?_eq_getElem hs, Option.map_some', Option.getD_some]
+      List.getElem?_mapIdx, List.getElem?_eq_getElem hs, Option.map_some, Option.getD_some]
   rw [e, key, key, (split_getD 0 x i).1, quarter, c1, c2]
 
 /-- A signal of one sample is its own low-pass coefficient: there is no odd sample, the update

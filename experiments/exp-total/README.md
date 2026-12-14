@@ -83,7 +83,8 @@ comparisons. Without the comparisons that is 41, the predicted count.
 Layers:
 
 - **Core** (Lean core and evidentc): `ExpTotal/Program.lean`, `Total.lean`, `Lower.lean`,
-  `Mutants.lean` and `Main.lean`. `check.sh` checks their imports, and builds them under 4 GiB.
+  `Mutants.lean` and `Main.lean`. `check.sh` checks their imports, and builds them under
+  a bound of 3 GiB of resident memory (`scripts/lean-mem.py`).
 - **Bound** (mathlib, through `experiments/binary32-real` and `experiments/exp-f32`):
   `ExpTotal/Bound.lean`.
 

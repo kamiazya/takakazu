@@ -1,3 +1,5 @@
+import Evidentc.StringEq
+
 /-!
 # Iterating a step a constant number of times, and block scope
 
@@ -86,7 +88,7 @@ theorem forRange_invariant {α : Type} (step : Nat → α → Option α) (P : Na
     cases hm : forRange step n a with
     | none => rw [hm] at hb; cases hb
     | some c =>
-      rw [hm, Option.some_bind] at hb
+      rw [hm, Option.bind_some] at hb
       exact h n c b (forRange_invariant step P h n a c ha hm) hb
 
 /-- Dropping the scope of a block that declared nothing keeps everything. -/

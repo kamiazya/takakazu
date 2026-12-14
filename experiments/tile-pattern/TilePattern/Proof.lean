@@ -14,8 +14,8 @@ definitions of the IR's semantics (`iterMasked`, `iterPlain`, by `rfl`): it ors 
 new byte `nvW` (or `nbW`) shifted by `(j << 3) & 24`, words of `BitVec 32` written as the
 program writes them. The words are then related to the natural numbers of the models one
 operation at a time (`BitVec.toNat_add`, `BitVec.toNat_udiv`, `BitVec.toNat_umod`,
-`Nat.and_two_pow_sub_one_eq_mod`, `Nat.testBit_to_div_mod`, `Nat.two_pow_add_eq_or_of_lt`, all
-from Lean core) and `omega`. No proof here uses `bv_decide` or `native_decide`.
+`Nat.and_two_pow_sub_one_eq_mod`, `Nat.testBit_eq_decide_div_mod_eq`,
+`Nat.two_pow_add_eq_or_of_lt`, all from Lean core) and `omega`. No proof here uses `bv_decide` or `native_decide`.
 -/
 
 namespace TilePattern
@@ -105,7 +105,7 @@ theorem loopMasked (a g0 g1 w channels mask width scale amp word : BitVec 32) (n
       mask width scale amp word) := by
   induction n with
   | zero => rfl
-  | succ n ih => rw [forRange_succ, ih, Option.some_bind, iterMasked]; rfl
+  | succ n ih => rw [forRange_succ, ih, Option.bind_some, iterMasked]; rfl
 
 theorem loopPlain (a g0 g1 w channels width scale amp word : BitVec 32) (n : Nat) :
     forRange (Ir.loopIter "j" plainBody) n (envPlain 0 a g0 g1 w channels width scale amp word) =
@@ -113,7 +113,7 @@ theorem loopPlain (a g0 g1 w channels width scale amp word : BitVec 32) (n : Nat
       scale amp word) := by
   induction n with
   | zero => rfl
-  | succ n ih => rw [forRange_succ, ih, Option.some_bind, iterPlain]; rfl
+  | succ n ih => rw [forRange_succ, ih, Option.bind_some, iterPlain]; rfl
 
 /-! ## From words to natural numbers -/
 
@@ -165,9 +165,8 @@ theorem bitW_eq_zero (g : BitVec 32) (n : Nat) :
     ((g >>> n) &&& 1) = 0 ↔ g.toNat.testBit n = false := by
   rw [BitVec.toNat_eq, BitVec.toNat_and, BitVec.toNat_ushiftRight]
   have : (1 : BitVec 32).toNat = 1 := rfl
-  rw [this, Nat.and_one_is_mod, Nat.testBit_to_div_mod, Nat.shiftRight_eq_div_pow]
+  rw [this, Nat.and_one_is_mod, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
   simp
-  omega
 
 /-- The same, as the comparison `== 0` that `select` makes. -/
 theorem bitW_beq (g : BitVec 32) (n : Nat) : ((g >>> n) &&& 1 == 0) = !g.toNat.testBit n := by
@@ -231,7 +230,8 @@ theorem nbW_toNat (g0 g1 w channels width scale amp word : BitVec 32) (j : Nat) 
   rw [satW_toNat _ _ _ (by rw [hv]; omega) (by rw [ha]; omega),
     patBitW_eq _ _ _ (by rw [cellW_toNat]; exact cellOf_lt ..), cellW_toNat, hv, ha]
   unfold tileByte
-  simp only [cellOf]
+  try simp only
+  rw [cellOf]
   split <;> split <;> simp_all
 
 theorem chanW_toNat (w channels : BitVec 32) (j : Nat) :
@@ -340,7 +340,7 @@ theorem programMasked_eval (g0 g1 w channels mask width scale amp word : BitVec 
         some (envMasked 0 (amp &&& 0xFF) g0 g1 w channels mask width scale amp word) := rfl
     have hb : programMasked.body = [.decl "a" (.and (.var "amp") (.lit 0xFF)), .decl "acc" (.lit 0)] ++
         [.loop "j" 4 (byteStmts ++ maskedStmts maskBit)] := rfl
-    rw [hb, Ir.execStmts_append, hd, Option.some_bind]
+    rw [hb, Ir.execStmts_append, hd, Option.bind_some]
     simp only [Ir.execStmts]
     rw [Ir.Stmt.exec_loop, loopMasked]
     rfl
@@ -372,7 +372,7 @@ theorem program_eval (g0 g1 w channels width scale amp word : BitVec 32) :
         some (envPlain 0 (amp &&& 0xFF) g0 g1 w channels width scale amp word) := rfl
     have hb : program.body = [.decl "a" (.and (.var "amp") (.lit 0xFF)), .decl "acc" (.lit 0)] ++
         [.loop "j" 4 plainBody] := rfl
-    rw [hb, Ir.execStmts_append, hd, Option.some_bind]
+    rw [hb, Ir.execStmts_append, hd, Option.bind_some]
     simp only [Ir.execStmts]
     rw [Ir.Stmt.exec_loop, loopPlain]
     rfl

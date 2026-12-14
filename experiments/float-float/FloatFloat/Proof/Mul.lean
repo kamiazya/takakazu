@@ -28,13 +28,16 @@ has relative error `u`; the upper bound keeps every result finite.
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace FloatFloat
 
 open Evidentc Evidentc.Binary32 Binary32Real
 
 /-- `|lo| ≤ u/(1 − u)·|hi|` for a normalized pair, over ℝ. -/
 theorem lo_le {h l : ℝ} (hn : |l| ≤ 1 / 16777216 * |h + l|) : |l| ≤ 1 / 16777215 * |h| := by
-  have := abs_add h l
+  have := abs_add_le h l
   linarith [abs_nonneg l]
 
 /-- The algebraic core of the error bound of the product, over ℝ. -/
@@ -69,24 +72,24 @@ theorem mul_core {xh xl yh yl ch cl1 tl1 tl2 cl2 cl3 zh zl : ℝ}
   have ep : (xh + xl) * (yh + yl) = xh * yh + (xh * yl + (xl * yh + xl * yl)) := by ring
   rw [e, ep]
   have a1 := abs_sub ((tl1 - xh * yl) + (tl2 - xl * yh) + (cl2 - (tl1 + tl2)) + (cl3 - (cl1 + cl2))) (xl * yl)
-  have a2 := abs_add ((tl1 - xh * yl) + (tl2 - xl * yh) + (cl2 - (tl1 + tl2))) (cl3 - (cl1 + cl2))
-  have a3 := abs_add ((tl1 - xh * yl) + (tl2 - xl * yh)) (cl2 - (tl1 + tl2))
-  have a4 := abs_add (tl1 - xh * yl) (tl2 - xl * yh)
-  have a5 := abs_add tl1 tl2
-  have a6 := abs_add cl1 cl2
+  have a2 := abs_add_le ((tl1 - xh * yl) + (tl2 - xl * yh) + (cl2 - (tl1 + tl2))) (cl3 - (cl1 + cl2))
+  have a3 := abs_add_le ((tl1 - xh * yl) + (tl2 - xl * yh)) (cl2 - (tl1 + tl2))
+  have a4 := abs_add_le (tl1 - xh * yl) (tl2 - xl * yh)
+  have a5 := abs_add_le tl1 tl2
+  have a6 := abs_add_le cl1 cl2
   have b1 : |tl1| ≤ |xh * yl| + |tl1 - xh * yl| := by
-    have := abs_add (xh * yl) (tl1 - xh * yl); rwa [add_sub_cancel] at this
+    have := abs_add_le (xh * yl) (tl1 - xh * yl); rwa [add_sub_cancel] at this
   have b2 : |tl2| ≤ |xl * yh| + |tl2 - xl * yh| := by
-    have := abs_add (xl * yh) (tl2 - xl * yh); rwa [add_sub_cancel] at this
+    have := abs_add_le (xl * yh) (tl2 - xl * yh); rwa [add_sub_cancel] at this
   have b3 : |cl2| ≤ |tl1 + tl2| + |cl2 - (tl1 + tl2)| := by
-    have := abs_add (tl1 + tl2) (cl2 - (tl1 + tl2)); rwa [add_sub_cancel] at this
+    have := abs_add_le (tl1 + tl2) (cl2 - (tl1 + tl2)); rwa [add_sub_cancel] at this
   have b4 : |cl1| ≤ 1 / 16777216 * |xh * yh| := by
     rw [show cl1 = -(ch - xh * yh) by linarith, abs_neg]; exact h1'
-  have c1 := abs_add (xh * yh) (xh * yl + (xl * yh + xl * yl))
-  have c2 := abs_add (xh * yl) (xl * yh + xl * yl)
-  have c3 := abs_add (xl * yh) (xl * yl)
+  have c1 := abs_add_le (xh * yh) (xh * yl + (xl * yh + xl * yl))
+  have c2 := abs_add_le (xh * yl) (xl * yh + xl * yl)
+  have c3 := abs_add_le (xl * yh) (xl * yl)
   have c4 : |xh * yh| ≤ |xh * yh + (xh * yl + (xl * yh + xl * yl))| + |xh * yl + (xl * yh + xl * yl)| := by
-    have := abs_add (xh * yh + (xh * yl + (xl * yh + xl * yl))) (-(xh * yl + (xl * yh + xl * yl)))
+    have := abs_add_le (xh * yh + (xh * yl + (xl * yh + xl * yl))) (-(xh * yl + (xl * yh + xl * yl)))
     rwa [add_neg_cancel_right, abs_neg] at this
   linarith [abs_nonneg (xh * yh)]
 
@@ -164,19 +167,19 @@ theorem mulWith_error (prodErr : BitVec 32 → BitVec 32 → BitVec 32) {xh xl y
     have := abs_sub_abs_le_abs_sub (toReal (Binary32.mul xl yh)) (toReal xl * toReal yh); linarith
   -- The two sums.
   obtain ⟨fc2, c2R⟩ := add_round ft1 ft2 (by
-    linarith [abs_add (toReal (Binary32.mul xh yl)) (toReal (Binary32.mul xl yh))])
+    linarith [abs_add_le (toReal (Binary32.mul xh yl)) (toReal (Binary32.mul xl yh))])
   have e4 := c2R.err
   rw [hu] at e4
   have bc2 : |toReal (Binary32.add (Binary32.mul xh yl) (Binary32.mul xl yh))| ≤ 2 ^ 99 := by
     have := abs_sub_abs_le_abs_sub (toReal (Binary32.add (Binary32.mul xh yl) (Binary32.mul xl yh)))
       (toReal (Binary32.mul xh yl) + toReal (Binary32.mul xl yh))
-    linarith [abs_add (toReal (Binary32.mul xh yl)) (toReal (Binary32.mul xl yh))]
+    linarith [abs_add_le (toReal (Binary32.mul xh yl)) (toReal (Binary32.mul xl yh))]
   have bcl1 : |toReal (prodErr xh yh)| ≤ 2 ^ 97 := by
     rw [show toReal (prodErr xh yh) = -(toReal (Binary32.mul xh yh) - toReal xh * toReal yh) by linarith,
       abs_neg]
     linarith
   obtain ⟨fc3, c3R⟩ := add_round he.1 fc2 (by
-    linarith [abs_add (toReal (prodErr xh yh)) (toReal (Binary32.add (Binary32.mul xh yl) (Binary32.mul xl yh)))])
+    linarith [abs_add_le (toReal (prodErr xh yh)) (toReal (Binary32.add (Binary32.mul xh yl) (Binary32.mul xl yh)))])
   have e5 := c3R.err
   rw [hu] at e5
   have bc3 : |toReal (Binary32.add (prodErr xh yh) (Binary32.add (Binary32.mul xh yl) (Binary32.mul xl yh)))| ≤
@@ -184,7 +187,7 @@ theorem mulWith_error (prodErr : BitVec 32 → BitVec 32 → BitVec 32) {xh xl y
     have := abs_sub_abs_le_abs_sub
       (toReal (Binary32.add (prodErr xh yh) (Binary32.add (Binary32.mul xh yl) (Binary32.mul xl yh))))
       (toReal (prodErr xh yh) + toReal (Binary32.add (Binary32.mul xh yl) (Binary32.mul xl yh)))
-    linarith [abs_add (toReal (prodErr xh yh)) (toReal (Binary32.add (Binary32.mul xh yl) (Binary32.mul xl yh)))]
+    linarith [abs_add_le (toReal (prodErr xh yh)) (toReal (Binary32.add (Binary32.mul xh yl) (Binary32.mul xl yh)))]
   have bch : |toReal (Binary32.mul xh yh)| ≤ 2 ^ 121 := by
     have := abs_sub_abs_le_abs_sub (toReal (Binary32.mul xh yh)) (toReal xh * toReal yh); linarith
   -- The last TwoSum.
@@ -208,14 +211,13 @@ theorem mulFma_error {xh xl yh yl : BitVec 32}
   have fp := (mul_err xh yh fxh fyh (by linarith)).1
   obtain ⟨fe, hrel⟩ := TwoSum.twoProd_exact fxh fyh (exponent_condition hlo) fp
   refine mulWith_error TwoSum.twoProdErr hx hy hlo hhi ⟨fe, ?_⟩
-  rw [toReal_def, toReal_def, toReal_def, toReal_def, div_add_div_same,
+  rw [toReal_def, toReal_def, toReal_def, toReal_def, ← add_div,
     div_mul_div_comm, show ((2 : ℝ) ^ 149 * 2 ^ 149) = 2 ^ 149 * 2 ^ 149 from rfl]
   have : ((signedUnits xh : ℝ) * signedUnits yh) =
       ((signedUnits (Binary32.mul xh yh) : ℝ) + signedUnits (TwoSum.twoProdErr xh yh)) * 2 ^ 149 := by
     exact_mod_cast hrel
   rw [this]
   field_simp
-  ring
 
 /-- The product with Dekker's TwoProd, which the generated code computes, on the inputs where
 Dekker's error term is exact (`mulDekker_error` proves that premise on a range). -/
@@ -267,13 +269,12 @@ theorem mulDekker_error {xh xl yh yl : BitVec 32}
     exact Nat.le_trans this (by norm_num)
   obtain ⟨-, fe, hrel⟩ := TwoSum.dekker_exact fxh fyh (split hxh) (split hyh) (exponent_condition hlo) hp
   refine mulDekker_error_of_exact hx hy hlo hhi ⟨fe, ?_⟩
-  rw [toReal_def, toReal_def, toReal_def, toReal_def, div_add_div_same,
+  rw [toReal_def, toReal_def, toReal_def, toReal_def, ← add_div,
     div_mul_div_comm, show ((2 : ℝ) ^ 149 * 2 ^ 149) = 2 ^ 149 * 2 ^ 149 from rfl]
   have : ((signedUnits xh : ℝ) * signedUnits yh) =
       ((signedUnits (Binary32.mul xh yh) : ℝ) + signedUnits (TwoSum.dekkerErr rne xh yh)) * 2 ^ 149 := by
     exact_mod_cast hrel
   rw [this]
   field_simp
-  ring
 
 end FloatFloat

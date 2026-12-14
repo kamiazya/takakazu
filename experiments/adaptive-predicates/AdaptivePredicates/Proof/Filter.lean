@@ -35,6 +35,9 @@ of Higham's Lemma 3.1, `(1 + u)^3 - 1` for three factors, proven directly.
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace AdaptivePredicates
 
 open Evidentc Evidentc.Binary32 Binary32Real
@@ -56,12 +59,12 @@ theorem three_factor {a b c : ℝ} (ha : |a| ≤ u) (hb : |b| ≤ u) (hc : |c| �
   have hac := h2 ha hc
   have hbc := h2 hb hc
   rw [e]
-  calc _ ≤ |a + b + c + (a * b + a * c + b * c)| + |a * b * c| := abs_add _ _
-    _ ≤ |a + b + c| + |a * b + a * c + b * c| + |a * b * c| := by gcongr; exact abs_add _ _
+  calc _ ≤ |a + b + c + (a * b + a * c + b * c)| + |a * b * c| := abs_add_le _ _
+    _ ≤ |a + b + c| + |a * b + a * c + b * c| + |a * b * c| := by gcongr; exact abs_add_le _ _
     _ ≤ (|a + b| + |c|) + (|a * b + a * c| + |b * c|) + |a * b * c| := by
-        gcongr <;> exact abs_add _ _
+        gcongr <;> exact abs_add_le _ _
     _ ≤ (|a| + |b| + |c|) + (|a * b| + |a * c| + |b * c|) + |a * b * c| := by
-        gcongr <;> exact abs_add _ _
+        gcongr <;> exact abs_add_le _ _
     _ ≤ _ := by linarith
 
 /-- A product of two rounded differences, rounded: `p = P(1 + θ) + η` with `|θ| ≤ γ`, and
@@ -109,9 +112,9 @@ theorem orient_err_real {D1 D2 D3 D4 δ1 δ2 δ3 δ4 δ5 δ6 δ7 η5 η6 p q : �
     calc _ ≤ |(p - q) * δ7 + D1 * D2 * θp + η5| + |D3 * D4 * θq + η6| := abs_sub _ _
       _ ≤ _ := by
         gcongr
-        · calc _ ≤ |(p - q) * δ7 + D1 * D2 * θp| + |η5| := abs_add _ _
-            _ ≤ _ := by gcongr; exact abs_add _ _
-        · exact abs_add _ _
+        · calc _ ≤ |(p - q) * δ7 + D1 * D2 * θp| + |η5| := abs_add_le _ _
+            _ ≤ _ := by gcongr; exact abs_add_le _ _
+        · exact abs_add_le _ _
   rw [e]
   have hP0 := abs_nonneg (D1 * D2)
   have hQ0 := abs_nonneg (D3 * D4)
@@ -125,7 +128,7 @@ theorem overflow_of_le {t : ℝ} {k : ℕ} (h : |t| ≤ 2 ^ k) (hk : k ≤ 127) 
   lt_of_le_of_lt (le_trans h (pow_le_pow_right₀ (by norm_num) hk)) overflowThreshold_gt
 
 theorem abs_one_add_le {δ : ℝ} (h : |δ| ≤ u) : |1 + δ| ≤ 1 + u := by
-  calc |1 + δ| ≤ |1| + |δ| := abs_add _ _
+  calc |1 + δ| ≤ |1| + |δ| := abs_add_le _ _
     _ ≤ 1 + u := by rw [abs_one]; linarith
 
 /-- A difference of two inputs of the filter: finite, relative error only, at most `2^62`. -/
@@ -161,7 +164,7 @@ theorem prod_step {x y : BitVec 32} (hx : isFinite x = true) (hy : isFinite y = 
   refine ⟨hf, ?_, δ, η, hδ, hη, hv⟩
   rw [hv]
   have h1 := abs_one_add_le hδ
-  calc |toReal x * toReal y * (1 + δ) + η| ≤ |toReal x * toReal y * (1 + δ)| + |η| := abs_add _ _
+  calc |toReal x * toReal y * (1 + δ) + η| ≤ |toReal x * toReal y * (1 + δ)| + |η| := abs_add_le _ _
     _ ≤ 2 ^ 124 * (1 + u) + 1 / 2 ^ 150 := by
         rw [abs_mul]; gcongr
     _ ≤ 2 ^ 125 := by unfold u; norm_num

@@ -278,11 +278,12 @@ theorem add_cert (d : ℕ) :
     have hx : 0 < step ^ (483 + k) := pow_pos step_pos _
     constructor
     · calc step ^ (2 * 0 + 2 * (483 + k)) = (step ^ (483 + k)) ^ 2 := by ring
-        _ ≤ (step ^ (483 + k) + 1) ^ 2 := by nlinarith
+        _ ≤ (step ^ (483 + k) + 1) ^ 2 :=
+            pow_le_pow_left₀ hx.le (le_add_of_nonneg_right zero_le_one) 2
         _ ≤ step * (step ^ (483 + k) + 1) ^ 2 := le_mul_of_one_le_left (sq_nonneg _) one_lt_step.le
-    · have h483 : 0 < step ^ 483 := pow_pos step_pos _
-      have : step ^ (483 + k) + 1 ≤ step ^ k * (step ^ 483 + 1) := by
-        rw [pow_add]; nlinarith
+    · have : step ^ (483 + k) + 1 ≤ step ^ k * (step ^ 483 + 1) := by
+        rw [pow_add, show step ^ k * (step ^ 483 + 1) = step ^ 483 * step ^ k + step ^ k by ring]
+        exact add_le_add le_rfl hk
       calc (step ^ (483 + k) + 1) ^ 2 ≤ (step ^ k * (step ^ 483 + 1)) ^ 2 :=
             pow_le_pow_left₀ (by positivity) this 2
         _ = (step ^ k) ^ 2 * (step ^ 483 + 1) ^ 2 := by ring
@@ -310,7 +311,9 @@ theorem sub_cert (d : ℕ) (hd0 : 0 < d) :
     have hx : 1 ≤ step ^ (483 + k) := one_le_pow₀ one_lt_step.le
     constructor
     · have : step ^ k * (step ^ 483 - 1) ≤ step ^ (483 + k) - 1 := by
-        rw [pow_add]; nlinarith
+        rw [pow_add, show step ^ 483 * step ^ k - 1 =
+          step ^ k * (step ^ 483 - 1) + (step ^ k - 1) by ring]
+        exact le_add_of_nonneg_right (sub_nonneg.2 hk)
       calc step ^ (2 * (483 + k)) = (step ^ k) ^ 2 * step ^ (2 * 483) := by ring
         _ ≤ (step ^ k) ^ 2 * (step ^ (2 * 0 + 1) * (step ^ 483 - 1) ^ 2) :=
             mul_le_mul_of_nonneg_left c (sq_nonneg _)
@@ -320,7 +323,8 @@ theorem sub_cert (d : ℕ) (hd0 : 0 < d) :
               (pow_le_pow_left₀ (mul_nonneg (by linarith) (by linarith)) this 2)
               (pow_pos step_pos _).le
     · calc step ^ (2 * 0) * (step ^ (483 + k) - 1) ^ 2 = (step ^ (483 + k) - 1) ^ 2 := by ring
-        _ ≤ (step ^ (483 + k)) ^ 2 := by nlinarith
+        _ ≤ (step ^ (483 + k)) ^ 2 :=
+            pow_le_pow_left₀ (sub_nonneg.2 hx) (sub_le_self _ zero_le_one) 2
         _ ≤ (step ^ (483 + k)) ^ 2 * step := le_mul_of_one_le_right (sq_nonneg _) one_lt_step.le
         _ = step ^ (2 * (483 + k) + 1) := by ring
 
@@ -356,7 +360,7 @@ theorem add_same (e : ℤ) (d : ℕ) :
     le_of_sq_le (by positivity) (by nlinarith)
   have k2 : x + 1 ≤ halfStep * (y * x) :=
     le_of_sq_le (by positivity) (by nlinarith)
-  have hsum : P + P / x = P * ((x + 1) / x) := by field_simp; ring
+  have hsum : P + P / x = P * ((x + 1) / x) := by field_simp
   rw [hsum, inv_mul_le_iff₀ hh]
   have q1 : (x + 1) / x ≤ halfStep * y := by rw [div_le_iff₀ hx]; linarith
   have q2 : y ≤ halfStep * ((x + 1) / x) := by
@@ -395,7 +399,7 @@ theorem sub_same (e : ℤ) (d : ℕ) (hd : 0 < d) :
     le_of_sq_le (mul_nonneg hh.le (mul_nonneg hy.le (by linarith))) (by nlinarith)
   have k2 : y * (x - 1) ≤ halfStep * x :=
     le_of_sq_le (by positivity) (by nlinarith)
-  have hdiff : P - P / x = P * ((x - 1) / x) := by field_simp; ring
+  have hdiff : P - P / x = P * ((x - 1) / x) := by field_simp
   rw [hdiff, inv_mul_le_iff₀ hh]
   have q1 : (x - 1) / x ≤ halfStep * (1 / y) := by
     rw [div_le_iff₀ hx0, mul_one_div, div_mul_eq_mul_div, le_div_iff₀ hy]; linarith
@@ -625,18 +629,17 @@ theorem nearestExp_real {p q : ℕ} {e : ℤ} (hp : 0 < p) (hq : 0 < q)
   have s128 : (step ^ e) ^ 128 = (2 : ℝ) ^ (2 * e) := by
     rw [← zpow_natCast (step ^ e) 128, ← zpow_mul, mul_comm, zpow_mul, zpow_natCast, h4,
       ← zpow_mul]
-  have hq128 : (0 : ℝ) < (q : ℝ) ^ 128 := pow_pos hq' _
   have n1 : 0 ≤ halfStep⁻¹ * step ^ e :=
     (mul_pos (inv_pos.2 halfStep_pos) (zpow_pos step_pos e)).le
   have n2 : 0 ≤ halfStep * step ^ e := (mul_pos halfStep_pos (zpow_pos step_pos e)).le
   have n3 : 0 ≤ (p : ℝ) / q := (div_pos hp' hq').le
   have lo : (halfStep⁻¹ * step ^ e) ^ 128 ≤ ((p : ℝ) / q) ^ 128 := by
-    rw [mul_pow, inv_pow, h128, s128, div_pow, le_div_iff₀ hq128]
+    rw [mul_pow, inv_pow, h128, s128, div_pow, le_div_iff₀ (by positivity)]
     have : (2 : ℝ)⁻¹ * 2 ^ (2 * e) = 2 ^ (2 * e - 1) := by
       rw [zpow_sub₀ (by norm_num), zpow_one]; ring
     rw [this]; exact l
   have hi : ((p : ℝ) / q) ^ 128 ≤ (halfStep * step ^ e) ^ 128 := by
-    rw [mul_pow, h128, s128, div_pow, div_le_iff₀ hq128]
+    rw [mul_pow, h128, s128, div_pow, div_le_iff₀ (by positivity)]
     have : (2 : ℝ) * 2 ^ (2 * e) = 2 ^ (2 * e + 1) := by
       rw [zpow_add₀ (by norm_num), zpow_one]; ring
     rw [this]; exact u

@@ -68,7 +68,7 @@ def isqrtBits (n : Nat) : Nat → Nat → Nat
 /-- From a partial root `r` with `r² ≤ n < (r + 2^k)²`, `k` steps end at the square root. -/
 theorem isqrtBits_spec (n : Nat) : ∀ (k r : Nat), r * r ≤ n → n < (r + 2 ^ k) * (r + 2 ^ k) →
     isqrtBits n k r * isqrtBits n k r ≤ n ∧ n < (isqrtBits n k r + 1) * (isqrtBits n k r + 1)
-  | 0, r, h1, h2 => ⟨h1, by simpa using h2⟩
+  | 0, r, h1, h2 => ⟨h1, by simpa [isqrtBits] using h2⟩
   | k + 1, r, h1, h2 => by
     rw [isqrtBits]
     split

@@ -111,7 +111,7 @@ its tokens from its name to its end. -/
 structure Item where
   kind : DeclKind
   name : String
-  public : Bool
+  isPublic : Bool
   toks : Array Tok
 
 def entryAttrs : List String := ["compute", "vertex", "fragment"]
@@ -181,7 +181,7 @@ def scanModule (path : ModPath) (text : String) : Except String Module := do
     let ids := d.toks.toList.drop 1 |>.filterMap fun | .ident s => some s | _ => none
     { kind := d.kind, name := d.name, refs := (ids.filter (bound.contains ·)).eraseDups : Decl }
   pure { path, decls, imports := imps.toList,
-         exports := (ds.toList.filter (·.public)).map (·.name) }
+         exports := (ds.toList.filter (·.isPublic)).map (·.name) }
 
 /-- Order modules so that each comes before the modules it imports: repeatedly take a
 module that no remaining module imports. When the imports have a cycle, the modules on it
@@ -195,7 +195,7 @@ partial def importersFirst (ms : List Module) (acc : Array Module := #[]) : List
 def modPathOf (rel : List String) : Except String ModPath :=
   match rel with
   | [d, f] =>
-    if f.endsWith ".wesl" && f.length > 5 then .ok ⟨d, f.dropRight 5⟩
+    if f.endsWith ".wesl" && f.length > 5 then .ok ⟨d, (f.dropEnd 5).copy⟩
     else .error s!"not a .wesl module file: {d}/{f}"
   | _ => .error s!"not at <domain>/<model>.wesl: {"/".intercalate rel}"
 

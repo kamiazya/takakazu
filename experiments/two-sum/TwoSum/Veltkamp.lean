@@ -141,7 +141,7 @@ theorem mul_eq_ofRat {a b : BitVec 32} (ha : isFinite a = true) (hb : isFinite b
     mul a b = ofRat (signBit a != signBit b) X.natAbs 1 := by
   have hn : units a * units b = X.natAbs * 2 ^ 149 := by
     have := congrArg Int.natAbs hX
-    rw [Int.natAbs_mul, Int.natAbs_mul, natAbs_signedUnits, natAbs_signedUnits, Int.natAbs_ofNat] at this
+    rw [Int.natAbs_mul, Int.natAbs_mul, natAbs_signedUnits, natAbs_signedUnits, Int.natAbs_natCast] at this
     exact this
   have e0 : mul a b = ofRat (signBit a != signBit b) (units a * units b) (2 ^ 149) := by
     simp only [mul, mulWith, not_isNaN_of_isFinite ha, not_isNaN_of_isFinite hb,
@@ -164,6 +164,14 @@ theorem mul_exact {a b : BitVec 32} (ha : isFinite a = true) (hb : isFinite b = 
   exact ⟨hf, by rw [mul_rn ha hb X hX hf, rn_of_rep hr]⟩
 
 /-! ## Veltkamp's splitting on the grid -/
+
+/-- `|4097 A| < 2^37 w` when `|A| ≤ (2^24 − 1) w` and `0 < w`. Stated apart from
+`veltkamp_nonneg`, where this step (`omega` in that proof's context, with its many `natAbs`
+terms) reached the maximum recursion depth under Lean v4.36, so that `omega` sees only these
+hypotheses. -/
+theorem natAbs_4097_lt {A : Int} {w : Nat} (hw : 0 < w) (h : A.natAbs ≤ (2 ^ 24 - 1) * w) :
+    (4097 * A).natAbs < w * 2 ^ 37 := by
+  omega
 
 /-- Veltkamp's split of a nonnegative grid value `A`: with `c = rn (4097 A)` and
 `d = rn (c − A)`, the high part `c − d` and the low part `A − (c − d)` are grid values, with
@@ -231,8 +239,7 @@ theorem veltkamp_nonneg {A : Int} (hA : RepI A) (h0 : 0 ≤ A) :
     rw [hw] at hAw
     have hEN : E (4097 * A) ≤ E A + 13 := ulpExp_le_of_lt (by
       rw [show E A + 13 + 24 = E A + 37 by omega, Nat.pow_add, hw]
-      have : (4097 * A).natAbs = 4097 * A.natAbs := by omega
-      omega)
+      exact natAbs_4097_lt a4 hAw)
     have hu13 : u ≤ 2 ^ 13 * w := by
       rw [← hu, ← hw, ← Nat.pow_add, Nat.add_comm 13]; exact Nat.pow_le_pow_right (by decide) hEN
     by_cases hlt : M.natAbs < 2 ^ (E A + 12 + 24)
@@ -248,7 +255,7 @@ theorem veltkamp_nonneg {A : Int} (hA : RepI A) (h0 : 0 ≤ A) :
           rw [hc] at h1
           rw [← hM]
           have h3 : Dvd2 (E A + 12) (2 ^ 36 * 2 ^ E A : Nat) := by
-            rw [dvd2_iff, Int.natAbs_ofNat, Nat.pow_add]
+            rw [dvd2_iff, Int.natAbs_natCast, Nat.pow_add]
             exact ⟨2 ^ 24, by rw [Nat.mul_comm, Nat.mul_assoc, ← Nat.pow_add]⟩
           have hMe : M = ((2 ^ 36 * 2 ^ E A : Nat) : Int) := by rw [hw]; omega
           rw [hM, hMe]; exact h3
@@ -342,7 +349,7 @@ theorem bits_of_dvd2 {z : Int} {k b : Nat} (hd : Dvd2 k z) (h : z.natAbs ≤ 2 ^
     ∃ m : Int, z = m * ((2 ^ k : Nat) : Int) ∧ m.natAbs ≤ 2 ^ b := by
   obtain ⟨m, hm⟩ := hd
   refine ⟨m, by rw [hm, Int.mul_comm], ?_⟩
-  rw [hm, Int.natAbs_mul, Int.natAbs_ofNat, Nat.mul_comm] at h
+  rw [hm, Int.natAbs_mul, Int.natAbs_natCast, Nat.mul_comm] at h
   exact Nat.le_of_mul_le_mul_right h (Nat.two_pow_pos k)
 
 /-- **Veltkamp's splitting is exact** on binary32 with round-to-nearest-even: for a finite `a`

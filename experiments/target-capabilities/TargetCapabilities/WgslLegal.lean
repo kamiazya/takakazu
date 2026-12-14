@@ -81,7 +81,7 @@ theorem Expr.toWgsl_eval_of (env : Ir.Env) :
           Wgsl.BinOp.apply .xor l r) = some (x.rotateLeft k)
       have hs : 32 - k < 32 := by omega
       simp only [Wgsl.BinOp.apply, Ir.shiftAmount k hk32, Ir.shiftAmount (32 - k) hs,
-        if_pos hk32, if_pos hs, Option.bind_eq_bind, Option.some_bind,
+        if_pos hk32, if_pos hs, Option.bind_eq_bind, Option.bind_some,
         Ir.rotateLeft_eq_xor x k hk32]
   | .rem a b, h => by
     simp only [Expr.issues] at h
@@ -97,7 +97,7 @@ theorem Expr.toWgsl_eval_of (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y hz hb'
-        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_neg hy]
   | .div a b, h => by
     simp only [Expr.issues] at h
@@ -113,7 +113,7 @@ theorem Expr.toWgsl_eval_of (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y hz hb'
-        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_neg hy]
   | .shlBy a b, h | .shrBy a b, h => by
     simp only [Expr.issues] at h
@@ -129,7 +129,7 @@ theorem Expr.toWgsl_eval_of (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y.toNat < 32 := Ir.Expr.below32_eval env b y hz hb'
-        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Wgsl.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_pos hy]
   | .select op a b t f, h => by
     simp only [Expr.issues] at h
@@ -200,9 +200,14 @@ theorem Program.toWgsl_eval_of (name : String) (p : Ir.Program)
     (args : List (BitVec 32)) : (p.toWgsl name).eval args = p.eval args := by
   simp only [Program.issues, clearOf_append, Bool.and_eq_true] at h
   simp only [Wgsl.U32FnDef.eval, Ir.Program.eval, Ir.Program.toWgsl]
-  split
-  · exact stmtsToWgsl_eval_of p.body h.1.1.1.1.1 _ p.result h.1.1.1.1.2
-  · rfl
+  -- Both sides test the same condition, under `Decidable` instances that need not be the same,
+  -- so `split` would split only one of them. `simp only [hc, ↓reduceIte]` decides each
+  -- condition from `hc` and reduces each `if` whatever its instance (as the shared library's
+  -- `Ir.Program.toWgsl_eval` and `Ir.Program.toRust_eval` do).
+  by_cases hc : p.params.Nodup ∧ args.length = p.params.length
+  · simp only [hc, and_self, ↓reduceIte]
+    exact stmtsToWgsl_eval_of p.body h.1.1.1.1.1 _ p.result h.1.1.1.1.2
+  · simp only [hc, ↓reduceIte]
 
 /-- The corollary for programs legal for WGSL (`Program.irValid ∧ Program.wgslLegal`). -/
 theorem Program.toWgsl_eval_of_legal (name : String) (p : Ir.Program)

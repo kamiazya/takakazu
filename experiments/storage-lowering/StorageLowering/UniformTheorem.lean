@@ -135,7 +135,11 @@ theorem toUKernel_valid {p : UProgram} {e₀ : Ir.Expr} (h : UCheckFacts p e₀)
     cases hp : p.params with
     | nil => rw [hp] at this; cases this
     | cons _ _ => rfl
-  refine ⟨⟨⟨⟨⟨hpos, h.len1⟩, h.len3⟩, ?_⟩, h.writable⟩, hne⟩
+  -- Under Lean v4.36 `decide_eq_true_eq` may leave a `decide (…) = true` in place (as for
+  -- `len1` and `len3` in `toKernel_valid`), so each bound is given in either form.
+  refine ⟨⟨⟨⟨⟨(by first | exact hpos | exact decide_eq_true hpos),
+    (by first | exact h.len1 | exact decide_eq_true h.len1)⟩,
+    (by first | exact h.len3 | exact decide_eq_true h.len3)⟩, ?_⟩, h.writable⟩, hne⟩
   have hl : p.paramNames ++ p.core.arrays.map (·.1) ++ (PerCell.counters p.core).map (·.1) ++
       Ir.fDeclNames (PerCell.inner p.core) ++ ["gid", uniformName, uniformType] =
       p.names ++ ["gid", uniformName, uniformType] := by
@@ -187,7 +191,7 @@ theorem toUKernel?_dispatch (name : String) (p : UProgram) (k : UKernel)
     cases hef : Ir.bindParams p.params args with
     | none => rfl
     | some ef =>
-    simp only [Option.bind_eq_bind, Option.some_bind]
+    simp only [Option.bind_eq_bind, Option.bind_some]
     obtain ⟨env₀, fenv₀⟩ := ef
     -- Names for the parts of the program.
     generalize hcs : PerCell.counters p.core = cs at h3 hcounts hown hcellsOk hids
@@ -246,7 +250,7 @@ theorem toUKernel?_dispatch (name : String) (p : UProgram) (k : UKernel)
         | none => rw [he] at hn; cases hn
         | some c =>
           rw [he] at hn
-          simp only [Option.map_some', Option.some.injEq] at hn
+          simp only [Option.map_some, Option.some.injEq] at hn
           have hcell : cell t = c.toNat := by
             show (cellOf cs e₀ t).getD 0 = _
             rw [cellOf, he]; rfl

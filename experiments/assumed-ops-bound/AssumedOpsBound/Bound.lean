@@ -38,6 +38,9 @@ the exactness of `0.0 - a`.
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace AssumedOps.Bound
 
 open Evidentc Evidentc.Binary32 Binary32Real Evidentc.Assumed AssumedOps
@@ -214,7 +217,7 @@ theorem err_mul {a b A B : ℝ} (ha : |a| ≤ A) (hb : |b| ≤ B) :
   rw [show (1 + a) * (1 + b) - 1 = a + b + a * b by ring,
     show (1 + A) * (1 + B) - 1 = A + B + A * B by ring]
   calc |a + b + a * b| ≤ |a| + |b| + |a| * |b| := by
-        rw [← abs_mul]; exact (abs_add _ _).trans (add_le_add_right (abs_add _ _) _)
+        rw [← abs_mul]; exact (abs_add_le _ _).trans (add_le_add_left (abs_add_le _ _) _)
     _ ≤ A + B + A * B := by gcongr
 
 /-- `|e^s - 1| ≤ |s| + |s|²` for `|s| ≤ 1` (`Real.exp_bound` with two terms). -/
@@ -222,7 +225,7 @@ theorem exp_sub_one {s : ℝ} (hs : |s| ≤ 1) : |Real.exp s - 1| ≤ |s| + |s| 
   have h := Real.exp_bound hs (n := 2) (by norm_num)
   simp [Finset.sum_range_succ] at h
   calc |Real.exp s - 1| = |(Real.exp s - (1 + s)) + s| := by ring_nf
-    _ ≤ |Real.exp s - (1 + s)| + |s| := abs_add _ _
+    _ ≤ |Real.exp s - (1 + s)| + |s| := abs_add_le _ _
     _ ≤ |s| ^ 2 * (3 / 4) + |s| := by
         gcongr
         convert h using 2 <;> norm_num
@@ -340,7 +343,7 @@ theorem channel_error (c : ℝ → ℝ) (cm : ℝ) (hc : ∀ x, |x| ≤ 16001 / 
   replace heb : |toReal e - Real.exp Y| ≤ c Y * u * Real.exp Y := by rw [← hY]; exact heb
   have hEpos := Real.exp_pos Y
   have hθ := theta_le hEpos heb (hc Y hYb)
-  have he_eq : toReal e = Real.exp Y * (1 + (toReal e / Real.exp Y - 1)) := by field_simp
+  have he_eq : toReal e = Real.exp Y * (1 + (toReal e / Real.exp Y - 1)) := by field_simp; ring
   generalize toReal e / Real.exp Y - 1 = θ at hθ he_eq
   -- `e^y = e^(-v·k)·(1 + σ)`.
   have hσ := sigma_le hs

@@ -48,6 +48,9 @@ COMPONENT = r"[^\W\d][\w'!?₀-ₜ]*"
 ITEM = re.compile(rf"({COMPONENT}(?:\.{COMPONENT})+)(?: \(([^()]*)\))?")
 TRUSTED = "Lean.ofReduceBool"
 DISCLOSURE = f"trusts the {TRUSTED} axiom"
+# The axiom that native_decide or bv_decide adds for one proof in Lean 4.36, after the name of
+# the theorem; read as Lean.ofReduceBool, as scripts/check-axioms.py reads it.
+NATIVE_AUX = r"\._native\.[A-Za-z_][A-Za-z0-9_]*\.ax(?:_[0-9]+)+"
 
 
 class Rejected(Exception):
@@ -78,7 +81,9 @@ def read_reports(lines):
             raise Rejected(f"not an axiom report: {line!r}")
         if m.group(1) in axioms:
             raise Rejected(f"reported twice: {m.group(1)}")
-        axioms[m.group(1)] = [a.strip() for a in (m.group(2) or "").split(",") if a.strip()]
+        name = m.group(1)
+        axioms[name] = [TRUSTED if re.fullmatch(re.escape(name) + NATIVE_AUX, a) else a
+                        for a in (x.strip() for x in (m.group(2) or "").split(",")) if a]
     return axioms
 
 

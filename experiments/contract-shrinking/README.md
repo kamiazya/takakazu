@@ -124,7 +124,7 @@ The port in `shrink_cpu.rs` is written by hand. No theorem is about it, and it i
 
 - **Scope.** One generic greedy shrinker; one instance over pairs of `u32` words; a subject that is a function (Lean) or a compiled function called in the same process (Rust). No WESL is emitted and there is no GPU run.
 - **Trusted.** The Lean kernel, for the theorems (axioms: `propext`, `Classical.choice`, `Quot.sound` at most; no `native_decide`). The Lean compiler and runtime, for the vectors. That `Evidentc.Rust.ArrayFnDef.eval` and the printer agree with rustc on the emitted function. `rustc`, `sha256sum`, Python and `check.sh`, for the harness and the identity.
-- **Resource exhaustion.** In the model, the only resource is the fuel, and its exhaustion is an explicit result (`Stop.fuelExhausted`), never a silent stop. The number of oracle calls is not recorded: a step tries up to six candidates, each with `k` runs. Time and memory limits of a real target (a timeout, a crash of the runner) are not modelled; an adapter would have to map them to a verdict, and that mapping is not designed here. Every Lean process of `check.sh` runs under 4 GiB of virtual memory.
+- **Resource exhaustion.** In the model, the only resource is the fuel, and its exhaustion is an explicit result (`Stop.fuelExhausted`), never a silent stop. The number of oracle calls is not recorded: a step tries up to six candidates, each with `k` runs. Time and memory limits of a real target (a timeout, a crash of the runner) are not modelled; an adapter would have to map them to a verdict, and that mapping is not designed here. Every Lean process of `check.sh` runs under a bound of 3 GiB of resident memory (`scripts/lean-mem.py`).
 
 ## Prior work and reuse
 

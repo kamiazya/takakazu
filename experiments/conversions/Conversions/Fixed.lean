@@ -49,7 +49,7 @@ theorem fixOfI16_exact :
   have h2 := BitVec.toInt_lt (x := n)
   show (BitVec.ofInt 32 (n.toInt * 2 ^ 16)).toInt = n.toInt * 2 ^ 16
   rw [BitVec.toInt_ofInt]
-  apply Int.bmod_eq_self_of_le <;> simp only [Nat.reducePow, Nat.reduceSub, Int.reducePow] at * <;>
+  apply Int.bmod_eq_of_le <;> simp only [Nat.reducePow, Nat.reduceSub, Int.reducePow] at * <;>
     omega
 
 /-- **Q7.8 to Q15.16 is exact** (values in units of `2^-16`). -/
@@ -60,7 +60,7 @@ theorem fixOfQ7_8_exact :
   have h2 := BitVec.toInt_lt (x := q)
   show (BitVec.ofInt 32 (q.toInt * 2 ^ 8)).toInt = q.toInt * 2 ^ 8
   rw [BitVec.toInt_ofInt]
-  apply Int.bmod_eq_self_of_le <;> simp only [Nat.reducePow, Nat.reduceSub, Int.reducePow] at * <;>
+  apply Int.bmod_eq_of_le <;> simp only [Nat.reducePow, Nat.reduceSub, Int.reducePow] at * <;>
     omega
 
 /-- Q15.16 to an integer, rounding toward negative infinity (Rust's `r >> 16` on `i32`). -/
@@ -155,7 +155,7 @@ theorem truncScaled_of_exact (k : Nat) (x : BitVec 32) (v : Int) (h : signedUnit
   unfold signedUnits at h
   unfold truncScaled
   split at h <;> rename_i hs <;> simp only [hs, if_true, Bool.false_eq_true, if_false] <;>
-    rw [Int.ofNat_ediv, hc]
+    rw [Int.natCast_ediv, hc]
   · rw [show ((units x : Nat) : Int) = -(v * 2 ^ k) by omega, Int.neg_mul_eq_neg_mul,
       Int.mul_ediv_cancel _ hk, Int.neg_neg]
   · rw [h, Int.mul_ediv_cancel _ hk]

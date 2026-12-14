@@ -45,7 +45,7 @@ def stepNative : Rust.FnDef :=
 theorem stepProgram_checked : stepProgram.checked = true := by decide
 
 /-- The native lowering of `stepProgram` is `stepNative` (by evaluation in the kernel). -/
-theorem step_toNative? : toNative? stepName stepProgram = .ok stepNative := by rfl
+theorem step_toNative? : toNative? stepName stepProgram = .ok stepNative := by decide +kernel
 
 /-- The native function returns `step x`, on every `x`. -/
 theorem stepNative_eval (x : BitVec 64) : stepNative.eval [x] = some [step x] := by
@@ -102,7 +102,11 @@ def stepHiRead : ArrayProgram :=
 
 theorem stepHiRead_checked : stepHiRead.checked = true := by decide
 /-- The read-back takes the pair as `x`, so the refusal is the comparison's. -/
-theorem stepHiRead_lift : liftProgram stepName stepHiRead = some stepNative := by decide
-theorem stepHiRead_refused : (toNative? stepName stepHiRead).toBool = false := by decide
+theorem stepHiRead_lift : liftProgram stepName stepHiRead = some stepNative := by
+  -- The elaborator's `decide` gets stuck in `String.dropEnd`; the kernel reduces it.
+  first | decide | decide +kernel
+theorem stepHiRead_refused : (toNative? stepName stepHiRead).toBool = false := by
+  -- The elaborator's `decide` gets stuck in `String.dropEnd`; the kernel reduces it.
+  first | decide | decide +kernel
 
 end U64Native.Xorshift64

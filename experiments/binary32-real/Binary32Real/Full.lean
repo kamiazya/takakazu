@@ -25,6 +25,9 @@ Searched before writing (AGENTS.md): as for `Binary32Real.Basic`; mathlib v4.19.
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace Binary32Real
 
 open Evidentc Evidentc.Binary32
@@ -56,7 +59,7 @@ theorem Rounded.abs_of_lt {t z : ℝ} (h : Rounded t z) (ht : |t| < 1 / 2 ^ 126)
 theorem Rounded.abs_sub_le {t z : ℝ} (h : Rounded t z) : |z - t| ≤ u * |t| + 1 / 2 ^ 150 := by
   obtain ⟨δ, η, hδ, hη, -, -, hz⟩ := h
   rw [hz, show t * (1 + δ) + η - t = t * δ + η by ring]
-  calc |t * δ + η| ≤ |t * δ| + |η| := abs_add _ _
+  calc |t * δ + η| ≤ |t * δ| + |η| := abs_add_le _ _
     _ ≤ u * |t| + 1 / 2 ^ 150 := by
       rw [abs_mul, mul_comm]
       exact add_le_add (mul_le_mul_of_nonneg_right hδ (abs_nonneg t)) hη
@@ -262,7 +265,7 @@ theorem ofRat_err (neg : Bool) (p q : ℕ) (hq : 0 < q)
     exact this
   have hdiff : |(m : ℝ) * 2 ^ s - t| ≤ 2 ^ s / 2 := by
     have e : (m : ℝ) * 2 ^ s - t = ((m : ℝ) * (q * 2 ^ s) - p) / q := by
-      rw [ht]; field_simp; ring
+      rw [ht]; field_simp; try ring
     rw [e, abs_div, abs_of_pos hq', div_le_iff₀ hq']
     linarith
   have habs : |t / 2 ^ 149| = t / 2 ^ 149 := abs_of_nonneg (by positivity)

@@ -11,6 +11,9 @@ real value and is not enclosed: the theorem says nothing about `y = 0`.
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace RuntimeInterval
 
 open Evidentc Evidentc.Binary32 Binary32Real

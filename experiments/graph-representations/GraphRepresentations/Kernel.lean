@@ -115,7 +115,7 @@ theorem monoIter (hl : s.length < 2 ^ 32) (f l : BitVec 32) (b : Bool) (k : Nat)
   have h1 := load_at s (k := k) (by omega) (BitVec.ofNat 32 k) (toNat_lit (by omega))
   have h2 := load_at s (k := k + 1) hk (BitVec.ofNat 32 k + BitVec.ofNat 32 1) (toNat_add_lit (by omega))
   simp only [Ir.iLoopIter, monoBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Expr.eval, Ir.Env.lookup, Ir.Env.set,
-    env, lit, Ir.Stmt.exec, Option.map_some', Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+    env, lit, Ir.Stmt.exec, Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
     Function.comp_apply, if_true, if_false, h1, h2,
     show ("hi" = "i") = False by decide, show ("lo" = "i") = False by decide,
     show ("i" = "i") = True by decide, show ("hi" = "hi") = True by decide,
@@ -131,7 +131,7 @@ theorem monoLoop (hl : s.length < 2 ^ 32) (f l : BitVec 32) (b : Bool) :
       some (env f l (b && monoB s k), s)
   | 0, _ => by simp [forRange_zero, monoB]
   | k + 1, hk => by
-    rw [forRange_succ, monoLoop hl f l b k (by omega), Option.some_bind, monoIter s hl f l _ k hk]
+    rw [forRange_succ, monoLoop hl f l b k (by omega), Option.bind_some, monoIter s hl f l _ k hk]
     simp [monoB, List.range_succ, List.all_append, Bool.and_assoc]
 
 theorem colIter (hl : s.length < 2 ^ 32) (hbd : bound < 2 ^ 32) (f l : BitVec 32) (b : Bool) (k : Nat)
@@ -141,7 +141,7 @@ theorem colIter (hl : s.length < 2 ^ 32) (hbd : bound < 2 ^ 32) (f l : BitVec 32
   have h1 := load_at s (k := k + (n + 1)) hk (BitVec.ofNat 32 k + BitVec.ofNat 32 (n + 1)) (toNat_add_lit (by omega))
   have hn : (BitVec.ofNat 32 bound).toNat = bound := toNat_lit hbd
   simp only [Ir.iLoopIter, colBody, keep, Ir.execIStmts, Ir.IStmt.exec, Ir.Expr.eval, Ir.Env.lookup,
-    Ir.Env.set, env, lit, Ir.Stmt.exec, Option.map_some', Option.bind_eq_bind, Option.some_bind,
+    Ir.Env.set, env, lit, Ir.Stmt.exec, Option.map_some, Option.bind_eq_bind, Option.bind_some,
     Option.pure_def, Function.comp_apply, if_true, if_false, h1,
     show ("x" = "p") = False by decide, show ("p" = "p") = True by decide,
     show ("x" = "x") = True by decide, show ("x" = "ok") = False by decide,
@@ -155,7 +155,7 @@ theorem colLoop (hl : s.length < 2 ^ 32) (hbd : bound < 2 ^ 32) (f l : BitVec 32
       some (env f l (b && colsB s n bound k), s)
   | 0, _ => by simp [forRange_zero, colsB]
   | k + 1, hk => by
-    rw [forRange_succ, colLoop hl hbd f l b k (by omega), Option.some_bind, colIter n bound s hl hbd f l _ k (by omega)]
+    rw [forRange_succ, colLoop hl hbd f l b k (by omega), Option.bind_some, colIter n bound s hl hbd f l _ k (by omega)]
     simp [colsB, List.range_succ, List.all_append, Bool.and_assoc]
 
 /-- The validator leaves the array with its last word replaced by the Boolean that the loops
@@ -175,8 +175,8 @@ theorem validProgram_exec (hl : s.length = n + m + 2) (hb : n + m + 2 < 2 ^ 32) 
       [.stmt (.decl "ok" (lit 1)), .load "first" (lit 0), keep .eq (.var "first") (lit 0),
         .load "last" (lit n), keep .eq (.var "last") (lit m)] =
       some (env (s.getD 0 0) (s.getD n 0) (decide ((s.getD 0 0).toNat = 0) && decide ((s.getD n 0).toNat = m)), s) := by
-    simp only [Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, Ir.Expr.eval, lit, keep, Option.map_some',
-      Option.bind_eq_bind, Option.some_bind, Option.pure_def, l0, ln, Ir.Env.lookup, Ir.Env.set,
+    simp only [Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, Ir.Expr.eval, lit, keep, Option.map_some,
+      Option.bind_eq_bind, Option.bind_some, Option.pure_def, l0, ln, Ir.Env.lookup, Ir.Env.set,
       Function.comp_apply, if_true, if_false, e1, e2,
       show ("first" = "ok") = False by decide, show ("ok" = "ok") = True by decide,
       show ("first" = "first") = True by decide, show ("last" = "last") = True by decide,
@@ -193,12 +193,12 @@ theorem validProgram_exec (hl : s.length = n + m + 2) (hb : n + m + 2 < 2 ^ 32) 
         .load "last" (lit n), keep .eq (.var "last") (lit m)] ++
       [.loop "i" n monoBody, .loop "p" m (colBody n bound), .store (lit (n + m + 1)) (.var "ok")] := rfl
   rw [Ir.IndexedProgram.run, Ir.IndexedProgram.runWith, if_pos (show s.length = (validProgramGen n m bound).len from hl),
-    body, Ir.execIStmts_append, pre, Option.some_bind]
+    body, Ir.execIStmts_append, pre, Option.bind_some]
   simp only [Ir.execIStmts, Ir.IStmt.exec_loop, Option.bind_eq_bind]
-  rw [monoLoop s (by omega) _ _ _ n (by omega), Option.some_bind, colLoop n bound s (by omega) hbd _ _ _ m (by omega),
-    Option.some_bind]
-  simp only [Ir.IStmt.exec, Ir.Expr.eval, lit, env, Ir.Env.lookup, Option.map_some', Option.bind_eq_bind,
-    Option.some_bind, Option.pure_def, if_true, if_false, show ("last" = "ok") = False by decide,
+  rw [monoLoop s (by omega) _ _ _ n (by omega), Option.bind_some, colLoop n bound s (by omega) hbd _ _ _ m (by omega),
+    Option.bind_some]
+  simp only [Ir.IStmt.exec, Ir.Expr.eval, lit, env, Ir.Env.lookup, Option.map_some, Option.bind_eq_bind,
+    Option.bind_some, Option.pure_def, if_true, if_false, show ("last" = "ok") = False by decide,
     show ("first" = "ok") = False by decide, show ("ok" = "ok") = True by decide, hstore]
 
 theorem ptr_decode (hl : n + 1 ≤ s.length) {i : Nat} (hi : i ≤ n) : (decode n m s).ptr i = (s.getD i 0).toNat := by

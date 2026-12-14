@@ -48,7 +48,7 @@ abbrev Parse := Except String
 /-- The keys of a JSON object, failing on anything that is not one. -/
 def keys (what : String) (j : Json) : Parse (List String) := do
   match j with
-  | .obj kvs => pure (kvs.fold (fun acc k _ => k :: acc) []).reverse
+  | .obj kvs => pure (kvs.foldl (fun acc k _ => k :: acc) []).reverse
   | _ => throw s!"{what}: expected an object"
 
 /-- Fail on a key that is not one of `allowed`, so that a misspelt or unsupported field is
@@ -285,7 +285,7 @@ def assessmentSummary (i : Input) : String :=
 is always the same bytes. -/
 partial def canonical : Json → String
   | .obj kvs =>
-    let fields := (kvs.fold (fun acc k v => (k, v) :: acc) []).reverse
+    let fields := (kvs.foldl (fun acc k v => (k, v) :: acc) []).reverse
     "{" ++ ",".intercalate (fields.map fun (k, v) => (Json.str k).compress ++ ":" ++ canonical v)
       ++ "}"
   | .arr a => "[" ++ ",".intercalate (a.toList.map canonical) ++ "]"

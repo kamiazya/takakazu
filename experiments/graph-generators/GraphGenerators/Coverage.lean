@@ -147,8 +147,9 @@ theorem classOf_feasible (g : Graph) (hw : g.WellFormed) : feasible (classOf g) 
     clear f2 f3 f4 f5
     revert f1 g3 g4 g5
     generalize g.connectedB = c; generalize g.acyclicB = a; generalize g.selfLoopB = sl
-    generalize g.repeatedB = r; generalize g.isolatedB = i
-    cases c <;> cases a <;> cases sl <;> cases r <;> cases i <;> decide
+    generalize g.repeatedB = r
+    rcases Bool.eq_false_or_eq_true g.isolatedB with hi | hi <;> simp only [hi] <;>
+      cases c <;> cases a <;> cases sl <;> cases r <;> decide
   · have h2 : 2 ≤ g.n := by omega
     have g2 := f2 h2
     simp only [h1, if_false]
@@ -159,12 +160,13 @@ theorem classOf_feasible (g : Graph) (hw : g.WellFormed) : feasible (classOf g) 
     revert f1 g2 hb1 hb2
     generalize (if g.n ≤ 4 then 1 else if g.n ≤ 16 then 2 else 3) = b
     generalize g.connectedB = c; generalize g.acyclicB = a; generalize g.selfLoopB = sl
-    generalize g.repeatedB = r; generalize g.isolatedB = i
+    generalize g.repeatedB = r
     intro f1 g2 hb1 hb2
     have : (b == 0) = false := by simp [hb2]
     simp only [this, hb1, decide_true, Bool.true_and, Bool.false_eq_true, if_false]
     revert f1 g2
-    cases c <;> cases a <;> cases sl <;> cases r <;> cases i <;> decide
+    rcases Bool.eq_false_or_eq_true g.isolatedB with hi | hi <;> simp only [hi] <;>
+      cases c <;> cases a <;> cases sl <;> cases r <;> decide
 where
   no_selfLoop_of_acyclic' {g : Graph} (h : g.Acyclic) : ¬ g.HasSelfLoop := by
     rintro ⟨v, hv⟩

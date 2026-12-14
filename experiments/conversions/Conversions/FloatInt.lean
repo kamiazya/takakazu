@@ -61,7 +61,14 @@ theorem truncScaled_spec (e : Nat) (x : BitVec 32) :
   have hP : ((units x / 2 ^ e : Nat) : Int) * 2 ^ e = ((2 ^ e * (units x / 2 ^ e) : Nat) : Int) := by
     rw [Int.natCast_mul, Int.natCast_pow, Int.mul_comm]; rfl
   have hnat : (truncScaled e x).natAbs = units x / 2 ^ e := by
-    unfold truncScaled; split <;> simp
+    unfold truncScaled
+    split <;> first
+      | (simp; done)
+      | (simp only [Int.natAbs_neg, Int.natAbs_ofNat]; done)
+      | (simp only [Int.natAbs_neg, Int.natAbs_cast]; done)
+      | rfl
+      | (simp only [Int.natAbs_neg]; rfl)
+      | (simp only [Int.natAbs_neg]; omega)
   have hmul : truncScaled e x * 2 ^ e =
       if signBit x then -((2 ^ e * (units x / 2 ^ e) : Nat) : Int)
       else ((2 ^ e * (units x / 2 ^ e) : Nat) : Int) := by
@@ -242,7 +249,7 @@ theorem rust_wgsl_agree_u32 (x : BitVec 32) (hf : isFinite x = true) (h0 : 0 ≤
   · simp only [rustAsU32, hn, hi, Bool.false_eq_true, if_false, uSaturating, Nat.min_def]
     simp only [wgslU32Max] at hle
     split <;> omega
-  · simp only [wgslToU32, hf, if_true, Option.map_some', Option.some.injEq, wgslU32Max,
+  · simp only [wgslToU32, hf, if_true, Option.map_some, Option.some.injEq, wgslU32Max,
       Nat.min_def] at hle ⊢
     split <;> omega
 
@@ -271,11 +278,12 @@ theorem toU32_agrees (x : BitVec 32) (w : BitVec 32) (h : toU32 x = some w) :
     · rw [if_pos hs] at h
       cases h
       simp [hs]
+      try (constructor <;> split <;> (try rw [Int.toNat_eq_zero]) <;> omega)
     · rw [if_neg hs] at h
       split at h
       · cases h
         have := units_div_le x 32 (Or.inr rfl) ‹_›
-        simp only [hs, Bool.false_eq_true, if_false, Int.toNat_ofNat, BitVec.toNat_ofNat]
+        simp only [hs, Bool.false_eq_true, if_false, Int.toNat_natCast, BitVec.toNat_ofNat]
         constructor <;> split <;> omega
       · cases h
   · simp only [Bool.not_eq_true] at hf

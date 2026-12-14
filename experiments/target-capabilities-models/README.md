@@ -73,5 +73,6 @@ comparison would move into those experiments' own checks.
 bash experiments/target-capabilities-models/check.sh
 ```
 
-The proofs build under a bound of 4 GiB of virtual memory per Lean process. The check needs
-rustc and naga-cli at the versions CI pins (`RUSTUP_TOOLCHAIN=1.97.1`).
+The proofs build under a bound of 3 GiB of resident memory per Lean process
+(`scripts/lean-mem.py`). The check needs rustc and naga-cli at the versions CI pins
+(`RUSTUP_TOOLCHAIN=1.97.1`).

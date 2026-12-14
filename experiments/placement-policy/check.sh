@@ -10,7 +10,7 @@
 # self-test); the toolchains agree; the dependency boundary (governance requires evident-std
 # only, its modules import only Lean core, evident-std and each other, and nothing in
 # Evidentc, evident-std or an experiment requires or imports it); the build of governance
-# (every Lean process under a bound of 4 GiB of virtual memory), which checks every proof of
+# (every Lean process under a bound of 3 GiB of resident memory, scripts/lean-mem.py), which checks every proof of
 # the checker against its specification and proves that the policy is well formed; the
 # self-test of the shared check of axiom reports (scripts/check-axioms.py); the
 # axioms of those theorems (only propext, Classical.choice and Quot.sound; never sorryAx or
@@ -38,8 +38,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -65,8 +65,12 @@ governance="$root/governance"
 doc="$root/docs/placement-policy.md"
 mkdir -p out
 
-# The memory bound of every Lean process: 4 GiB of virtual memory (ulimit -v, in KiB).
-mem_kib=4194304
+# The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). The bound of virtual memory only
+# stops a runaway allocation between two readings of the resident memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $(cd "$root" && pwd)/scripts/lean-mem.py"
 
 step "experiments: the lint's self-test, then no inconsistency inside an experiment (E codes)"
 python3 -I "$root/scripts/lint-experiments.py" --self-test
@@ -116,7 +120,7 @@ if [ -n "$importers" ]; then
 fi
 
 step "lake build of governance (checks every proof and Governance.V2.policy_wellFormed)"
-(cd "$governance" && ulimit -v "$mem_kib" && lake build)
+(cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
 step "the shared check of axiom reports catches its controls"
 python3 -I "$root/scripts/check-axioms.py" self-test
@@ -250,7 +254,7 @@ mkdir -p "$generated"
   echo "import Governance"
   for t in $theorems; do echo "#print axioms Governance.$t"; done
 } > "$generated/Axioms.lean"
-axioms=$(cd "$governance" && ulimit -v "$mem_kib" && lake env lean .lake/placement-policy/Axioms.lean)
+axioms=$(cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean .lake/placement-policy/Axioms.lean)
 echo "$axioms" | tee out/axioms.txt
 # One report for each theorem, and every axiom used is one of Lean's three standard axioms:
 # no sorry, no Lean.ofReduceBool (native evaluation), and no axiom of our own.
@@ -293,11 +297,11 @@ def acceptsNothing := withSharedMath fun d =>
 #guard !acceptsNothing.wellFormed
 #guard request.outcome acceptsNothing == .invalid
 LEAN
-(cd "$governance" && ulimit -v "$mem_kib" && lake env lean .lake/placement-policy/Controls.lean)
+(cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean .lake/placement-policy/Controls.lean)
 echo "caught: empty requirements, duplicated destination, requirement that accepts nothing"
 
 step "the tables of docs/placement-policy.md match the policy data"
-(cd "$governance" && ulimit -v "$mem_kib" && lake exe policy-table) | sort > out/policy.tsv
+(cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe policy-table) | sort > out/policy.tsv
 python3 -I doc_tables.py "$doc" | sort > out/doc.tsv
 if [ "$(grep -c '^applies' out/policy.tsv)" -ne 133 ]; then
   echo "expected 133 applicability facts (19 criteria by 7 destinations)" >&2
@@ -362,7 +366,7 @@ assert "\n## Applicability\n" in s
 open(sys.argv[2], "w").write(s.replace("\n## Applicability\n", "\n## Where criteria apply\n", 1))'
 
 step "the assessment command reproduces the hand assessments and catches its controls"
-(cd "$governance" && ulimit -v "$mem_kib" && lake build assess)
+(cd "$governance" && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build assess)
 python3 -I assess_checks.py "$governance/.lake/build/bin/assess" \
   "$governance/records/assessments-64fbd82.md" out/policy.tsv fixtures
 

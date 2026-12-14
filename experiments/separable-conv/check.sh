@@ -7,7 +7,7 @@
 # evident-std and the shared evidentc library each on its own; the proofs, the negative controls
 # C1 to C8 (decided by the kernel) and the generator (Lean core, evidentc,
 # experiments/ntt-convolution and experiments/conv-cost-model, no mathlib, every Lean process
-# under a bound of 4 GiB of virtual memory), with the wall-clock time and the peak resident set
+# under a bound of 3 GiB of resident memory), with the wall-clock time and the peak resident set
 # size of the package's build written to out/build.json (never to records/); no native_decide;
 # the axioms of the theorems (none may trust Lean.ofReduceBool), and every theorem that a proven
 # claim names must be among them; code generation (rust, wesl, vectors, finder, manifest;
@@ -35,8 +35,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -73,19 +73,23 @@ bash "$checker" self-test out/check-generated-self-test
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)
 
-# The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=4194304
-step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../.. && ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). The bound of virtual memory
+# only stops a runaway allocation between two readings of the resident memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
-step "lake build (checks the proofs and the negative controls), every process under $((mem_kib / 1048576)) GiB of virtual memory, measured to out/build.json"
+step "lake build (checks the proofs and the negative controls), every process under $((rss_kib / 1048576)) GiB of resident memory, measured to out/build.json"
 # getrusage(RUSAGE_CHILDREN).ru_maxrss: the peak resident set size of the largest single process
 # of the build (lake and every Lean process it waited for), in KiB.
-python3 -I - out/build.json "$before" "$mem_kib" <<'PY'
+python3 -I - out/build.json "$before" "$rss_kib" "$vm_kib" <<'PY'
 import datetime, json, platform, resource, subprocess, sys, time
-path, before, mem = sys.argv[1:]
+path, before, mem, vm = sys.argv[1:]
 t0 = time.time()
-code = subprocess.run(["bash", "-c", f'ulimit -v {mem} && lake build']).returncode
+code = subprocess.run(["python3", "-I", "../../scripts/lean-mem.py", mem, "--vm-kib", vm, "--", "lake", "build"]).returncode
 seconds = time.time() - t0
 cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), "unknown")
 rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
@@ -119,7 +123,7 @@ if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).

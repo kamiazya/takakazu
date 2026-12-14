@@ -1,3 +1,5 @@
+import Evidentc.StringEq
+
 /-!
 # Reading and writing one word of a fixed-size array, and what happens out of range
 

@@ -395,13 +395,13 @@ theorem escape_append_inj : ∀ (a b r s : List Char), escape a ++ r = escape b 
 /-- The linked name: escaped domain, escaped model, then the declaration name. For example
 `random/xorshift32` and `xorshift32_step` give `random_0xorshift32_0xorshift32_step`. -/
 def QName.mangle (q : QName) : String :=
-  ⟨escape q.mod.domain.data ++ escape q.mod.model.data ++ q.name.data⟩
+  String.ofList (escape q.mod.domain.toList ++ escape q.mod.model.toList ++ q.name.toList)
 
 /-- No two qualified names get the same linked name. -/
 theorem QName.mangle_inj {q₁ q₂ : QName} (h : q₁.mangle = q₂.mangle) : q₁ = q₂ := by
   obtain ⟨⟨d₁, m₁⟩, n₁⟩ := q₁
   obtain ⟨⟨d₂, m₂⟩, n₂⟩ := q₂
-  simp only [QName.mangle, String.mk.injEq, List.append_assoc] at h
+  simp only [QName.mangle, String.ofList_inj, List.append_assoc] at h
   obtain ⟨hd, h⟩ := escape_append_inj _ _ _ _ h
   obtain ⟨hm, hn⟩ := escape_append_inj _ _ _ _ h
   have : d₁ = d₂ := String.ext hd
@@ -441,7 +441,7 @@ def Package.qnames (pkg : Package) : List QName :=
 theorem Package.decl?_spec {pkg : Package} {q : QName} {m : Module} {d : Decl}
     (h : pkg.decl? q = some (m, d)) :
     m ∈ pkg.modules ∧ m.path = q.mod ∧ d ∈ m.decls ∧ d.name = q.name := by
-  simp only [Package.decl?, Package.module?, Option.bind_eq_some, Option.map_eq_some'] at h
+  simp only [Package.decl?, Package.module?, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
   obtain ⟨m', hm, d', hd, he⟩ := h
   cases he
   exact ⟨List.mem_of_find?_eq_some hm, by simpa using List.find?_some hm,
@@ -700,7 +700,7 @@ theorem Package.linkDecl_spec {pkg : Package} {q : QName} {D : Decl}
       D = { kind := d.kind, name := q.mangle,
             refs := d.refs.filterMap fun r => (m.resolve r).map QName.mangle,
             body := d.body.map (·.withName q.mangle) } := by
-  simp only [Package.linkDecl, Option.map_eq_some'] at h
+  simp only [Package.linkDecl, Option.map_eq_some_iff] at h
   obtain ⟨⟨m, d⟩, h1, rfl⟩ := h
   exact ⟨m, d, h1, rfl⟩
 
@@ -818,7 +818,7 @@ theorem link_closed {pkg : Package} {entry : List QName} {ds : List Decl}
   intro d hd r hr
   obtain ⟨q, hq, h0⟩ := List.mem_filterMap.1 hd
   obtain ⟨m, d₀, hdecl, rfl⟩ := Package.linkDecl_spec h0
-  simp only [List.mem_filterMap, Option.map_eq_some'] at hr
+  simp only [List.mem_filterMap, Option.map_eq_some_iff] at hr
   obtain ⟨r₀, hr₀, q', hres, rfl⟩ := hr
   have hsucc : q' ∈ pkg.succ q := by
     simp only [Package.succ, hdecl, List.mem_filterMap]; exact ⟨r₀, hr₀, hres⟩
@@ -859,7 +859,7 @@ theorem evalFn_linkDecl (pkg : Package) {q : QName} {m : Module} {d : Decl}
   rw [hd] at hd'
   cases hd'
   unfold evalFn
-  rw [e, Option.some_bind]
+  rw [e, Option.bind_some]
   cases d.body with
   | none => rfl
   | some b => exact b.eval_withName q.mangle args

@@ -1,6 +1,6 @@
 import ComplexPairs.Proof.Algebra
 import Binary32Real.Full
-import Mathlib.Data.Complex.Norm
+import Mathlib.Analysis.Complex.Norm
 
 /-!
 # Error propagation of `+` and `·` on binary32 pairs
@@ -53,6 +53,9 @@ evidentc has a comparison of binary32 magnitudes, a complex product or a complex
 -/
 
 set_option exponentiation.threshold 512
+
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
 
 namespace ComplexPairs
 

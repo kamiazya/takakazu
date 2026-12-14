@@ -4,7 +4,7 @@
 # and exit with a nonzero code.
 #
 # Steps: evident-std and the shared evidentc library each on its own; the proofs (Lean core
-# and evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory); no
+# and evidentc, no mathlib, every Lean process under a bound of 3 GiB of resident memory); no
 # native_decide; the axioms of the theorems (none may trust Lean.ofReduceBool); the table of the
 # Lean decisions and the manifest (lake exe generate table, manifest), and every theorem that a
 # proven or refuted claim names listed in Axioms.lean. Then, for the models two-sum and splitmix64: their generators'
@@ -33,8 +33,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -63,13 +63,17 @@ mkdir -p out
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)
 
-# The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=4194304
-step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../.. && ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). The bound of virtual memory
+# only stops a runaway allocation between two readings of the resident memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
-step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 
 step "no native_decide in the sources"
 # Every Lean file of the experiment, also a module directory or a Main.lean added later.
@@ -79,15 +83,15 @@ if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
 python3 -I ../../scripts/check-axioms.py check --count 21 <<<"$axioms"
 
 step "the decisions of the Lean definitions on fixed inputs, and the manifest (lake exe generate)"
-(ulimit -v "$mem_kib" && lake exe generate table) > out/table.txt
-(ulimit -v "$mem_kib" && lake exe generate manifest) > out/manifest.json
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate table > out/table.txt
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate manifest > out/manifest.json
 for f in out/table.txt out/manifest.json; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done
@@ -113,12 +117,12 @@ PY
 step "the generators of two-sum and splitmix64: emitted Rust and vectors"
 mkdir -p out/two-sum out/splitmix64
 # lake build prints its progress on standard output: send it to standard error.
-(cd ../two-sum && ulimit -v "$mem_kib" && lake build generate >&2)
-(cd ../two-sum && ulimit -v "$mem_kib" && lake exe generate rust) > out/two-sum/two_sum.rs
-(cd ../two-sum && ulimit -v "$mem_kib" && lake exe generate vectors) > out/two-sum/vectors.txt
-(cd ../splitmix64 && ulimit -v "$mem_kib" && lake build generate >&2)
-(cd ../splitmix64 && ulimit -v "$mem_kib" && lake exe generate rust) > out/splitmix64/splitmix64.rs
-(cd ../splitmix64 && ulimit -v "$mem_kib" && lake exe generate vectors) > out/splitmix64/vectors.txt
+(cd ../two-sum && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build generate >&2)
+(cd ../two-sum && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate rust) > out/two-sum/two_sum.rs
+(cd ../two-sum && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate vectors) > out/two-sum/vectors.txt
+(cd ../splitmix64 && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build generate >&2)
+(cd ../splitmix64 && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate rust) > out/splitmix64/splitmix64.rs
+(cd ../splitmix64 && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate vectors) > out/splitmix64/vectors.txt
 for f in out/two-sum/two_sum.rs out/two-sum/vectors.txt out/splitmix64/splitmix64.rs out/splitmix64/vectors.txt; do
   [ -s "$f" ] || { echo "generated file is empty: $f" >&2; exit 1; }
 done

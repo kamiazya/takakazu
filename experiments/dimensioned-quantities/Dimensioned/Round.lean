@@ -87,9 +87,12 @@ theorem convU32_floor (n p q : Nat) (_hq : 0 < q) (hq32 : q < 2 ^ 32) (h : n * p
   rw [BitVec.toNat_udiv, hmul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hq32]
   simp only [convRound, divRound]
   have e : (n : Int) * (p : Int) / (q : Int) = ((n * p / q : Nat) : Int) := by
-    rw [Int.ofNat_ediv, Int.natCast_mul]
+    first
+      | rw [Int.natCast_ediv, Int.natCast_mul]
+      | rw [Int.ofNat_ediv, Int.natCast_mul]
+      | rfl
   rw [e]
-  first | omega | simp
+  try (first | rfl | omega | simp)
 
 /-- Outside that scope the word computation is wrong: 5 000 000 µm to nm (`p = 1000`). -/
 theorem convU32_overflow :

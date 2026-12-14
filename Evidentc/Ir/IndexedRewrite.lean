@@ -598,9 +598,9 @@ theorem Ins.dropScope_outer {t : String} {N : Nat} {x y : Env × List (BitVec 32
   simp only [Evidentc.dropScope, hx, hy, List.length_append, List.length_cons]
   rw [show a.length + (b.length + 1) - outer.length = (a ++ [(t, mu, v)]).length + (b.length - outer.length) by
       simp; omega,
-    show a ++ (t, mu, v) :: b = (a ++ [(t, mu, v)]) ++ b by simp, List.drop_append,
+    show a ++ (t, mu, v) :: b = (a ++ [(t, mu, v)]) ++ b by simp, List.drop_length_add_append,
     show a.length + b.length - outer.length = a.length + (b.length - outer.length) by omega,
-    List.drop_append]
+    List.drop_length_add_append]
 
 /-! ### Statements that do not use `t` keep `Ins` -/
 
@@ -629,7 +629,7 @@ theorem IStmt.exec_ins (o : Oob) {t : String} {N : Nat} : ∀ (s : IStmt) (x y :
       cases mu with
       | false => exact .none
       | true =>
-        simp only [if_true, Option.some_bind]
+        simp only [if_true, Option.bind_some]
         cases Expr.eval y.1 e with
         | none => exact .none
         | some w =>
@@ -643,7 +643,7 @@ theorem IStmt.exec_ins (o : Oob) {t : String} {N : Nat} : ∀ (s : IStmt) (x y :
     cases Expr.eval y.1 e with
     | none => exact .none
     | some k =>
-      simp only [Option.some_bind]
+      simp only [Option.bind_some]
       cases o.load y.2 k with
       | none => exact .none
       | some w => exact .some (by have := h.cons (n, false, w); rw [h.1] at this; exact this)
@@ -653,11 +653,11 @@ theorem IStmt.exec_ins (o : Oob) {t : String} {N : Nat} : ∀ (s : IStmt) (x y :
     cases Expr.eval y.1 e with
     | none => exact .none
     | some k =>
-      simp only [Option.some_bind]
+      simp only [Option.bind_some]
       cases Expr.eval y.1 v with
       | none => exact .none
       | some w =>
-        simp only [Option.some_bind]
+        simp only [Option.bind_some]
         cases o.store y.2 k w with
         | none => exact .none
         | some arr => exact .some ⟨rfl, h.2⟩
@@ -740,7 +740,7 @@ theorem execIStmts_replace (o : Oob) {e : Expr} {t : String} {N : Nat} {v : BitV
       cases Expr.eval y.1 r with
       | none => exact .none
       | some k =>
-        simp only [Option.some_bind]
+        simp only [Option.bind_some]
         cases o.load y.2 k with
         | none => exact .none
         | some w =>
@@ -755,11 +755,11 @@ theorem execIStmts_replace (o : Oob) {e : Expr} {t : String} {N : Nat} {v : BitV
       cases Expr.eval y.1 r with
       | none => exact .none
       | some k =>
-        simp only [Option.some_bind]
+        simp only [Option.bind_some]
         cases Expr.eval y.1 w with
         | none => exact .none
         | some u =>
-          simp only [Option.some_bind]
+          simp only [Option.bind_some]
           cases o.store y.2 k u with
           | none => exact .none
           | some arr => exact ih _ _ ⟨rfl, h.2⟩ ht he
@@ -795,7 +795,7 @@ theorem execIStmts_shareInsert (o : Oob) (e : Expr) (t : String) (l : List IStmt
     cases hv : e.eval st.1 with
     | none =>
       simp only [shareInsert, execIStmts, IStmt.exec, Stmt.exec, Option.bind_eq_bind, hv,
-        Option.bind_none, Option.map_none', Option.none_bind]
+        Option.bind_none, Option.map_none, Option.bind_none]
       rw [IStmt.exec_eq_none_of_contains o hv s hc]
       exact .none
     | some v =>
@@ -803,7 +803,7 @@ theorem execIStmts_shareInsert (o : Oob) (e : Expr) (t : String) (l : List IStmt
       conv => rhs; rw [← List.takeWhile_append_dropWhile (p := IStmt.isRun) (l := s :: ss)]
       rw [iUses_append, Bool.or_eq_false_iff] at hu
       simp only [shareInsert, execIStmts, IStmt.exec, Stmt.exec, Option.bind_eq_bind, hv,
-        Option.pure_def, Option.map_some', Option.some_bind, execIStmts_append]
+        Option.pure_def, Option.map_some, Option.bind_some, execIStmts_append]
       refine rel_bind (execIStmts_replace o _ _ _ (fun s hs => mem_takeWhile_imp hs) hu.1
         (fun s hs n hn => by simpa using hd s hs n hn)
         ⟨rfl, [], st.1, true, v, rfl, rfl, rfl⟩ (by simp [Env.lookup]) hv) ?_
@@ -844,13 +844,13 @@ theorem execIStmts_iShare (o : Oob) (e : Expr) (t : String) :
       · cases hr : iShare e t ss with
         | none => simp [hr] at h
         | some ss'' =>
-          simp only [hr, Option.map_some', Option.some.injEq] at h
+          simp only [hr, Option.map_some, Option.some.injEq] at h
           subst h
           simp only [execIStmts, Option.bind_eq_bind]
           cases hs : s.exec o st with
           | none => exact .none
           | some st' =>
-            simp only [Option.some_bind]
+            simp only [Option.bind_some]
             obtain ⟨d, r0, hd, hsame⟩ := IStmt.exec_ext o s st st' hs
             have hl : st.1.length ≤ st'.1.length := by
               rw [hd, List.length_append, Env.Same.length hsame]; omega
@@ -865,7 +865,7 @@ theorem IStmt.exec_shareIn (o : Oob) (e : Expr) (t : String) :
     cases hb : iShare e t body with
     | none => simp [hb] at h
     | some body' =>
-      simp only [hb, Option.map_some', Option.some.injEq] at h
+      simp only [hb, Option.map_some, Option.some.injEq] at h
       subst h
       have hstep : ∀ k st', iLoopIter o i body' k st' = iLoopIter o i body k st' := by
         intro k st'
@@ -887,7 +887,7 @@ theorem IndexedProgram.runWith_share (o : Oob) (p q : IndexedProgram) (e : Expr)
   cases hb : iShare e t p.body with
   | none => simp [hb] at h
   | some b =>
-    simp only [hb, Option.map_some', Option.some.injEq] at h
+    simp only [hb, Option.map_some, Option.some.injEq] at h
     subst h
     simp only [IndexedProgram.runWith]
     split

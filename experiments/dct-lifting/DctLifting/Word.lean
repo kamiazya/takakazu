@@ -39,7 +39,7 @@ def wAsr2 (t : BitVec 32) : BitVec 32 := ((t + 0x80000000#32) >>> 2) + 0xE000000
 def wsub (a b : BitVec 32) : BitVec 32 := a + ~~~b + 1#32
 
 theorem wsub_eq (a b : BitVec 32) : wsub a b = a - b := by
-  rw [wsub, BitVec.sub_toAdd, BitVec.neg_eq_not_add, BitVec.add_assoc]
+  rw [wsub, BitVec.sub_eq_add_neg, BitVec.neg_eq_not_add, BitVec.add_assoc]
 
 /-- `⌊(a + c) / 2⌋` on words. -/
 def whalf (a c : BitVec 32) : BitVec 32 := wAsr1 (a + c)
@@ -85,7 +85,7 @@ theorem wquarter_ofI {a b : Int} (h : (a + b + 2).natAbs ≤ 2 ^ 31 - 1) :
 theorem ofInt_sub (a b : Int) : ofI (a - b) = ofI a - ofI b := by
   first
     | (apply BitVec.eq_sub_iff_add_eq.mpr; rw [← BitVec.ofInt_add]; congr 1; omega)
-    | (rw [BitVec.sub_toAdd, ← BitVec.ofInt_neg, ← BitVec.ofInt_add]; congr 1)
+    | (rw [BitVec.sub_eq_add_neg, ← BitVec.ofInt_neg, ← BitVec.ofInt_add]; congr 1)
 
 theorem sym_map {α β : Type} (f : α → β) (z : α) (l : List α) (i : Int) :
     sym (f z) (l.map f) i = f (sym z l i) := by
@@ -124,7 +124,7 @@ theorem predict_words (s d : List Int) (hs : ∀ a ∈ s, a.natAbs ≤ 2 ^ 30 - 
   cases d[i]? with
   | none => rfl
   | some v =>
-    simp only [Option.map_some']
+    simp only [Option.map_some]
     have z : (0 : BitVec 32) = ofI 0 := rfl
     have b1 := sym_bound _ s hs i
     have b2 := sym_bound _ s hs ((i : Int) + 1)
@@ -139,7 +139,7 @@ theorem update_words (s d : List Int) (hd : ∀ a ∈ d, a.natAbs ≤ 2 ^ 30 - 2
   cases s[i]? with
   | none => rfl
   | some v =>
-    simp only [Option.map_some']
+    simp only [Option.map_some]
     have z : (0 : BitVec 32) = ofI 0 := rfl
     have b1 := sym_bound _ d hd ((i : Int) - 1)
     have b2 := sym_bound _ d hd i
@@ -154,7 +154,7 @@ theorem predict_bound (s d : List Int) (hs : ∀ a ∈ s, a.natAbs ≤ 2 ^ 29 - 
   cases hv : d[i]? with
   | none => simp [hv] at hi
   | some v =>
-    simp only [hv, Option.map_some', Option.some.injEq] at hi
+    simp only [hv, Option.map_some, Option.some.injEq] at hi
     subst hi
     have := hd v (List.mem_of_getElem? hv)
     have := sym_bound _ s hs i
@@ -171,7 +171,7 @@ theorem update_bound (s d : List Int) (hs : ∀ a ∈ s, a.natAbs ≤ 2 ^ 29 - 1
   cases hv : s[i]? with
   | none => simp [hv] at hi
   | some v =>
-    simp only [hv, Option.map_some', Option.some.injEq] at hi
+    simp only [hv, Option.map_some, Option.some.injEq] at hi
     subst hi
     have := hs v (List.mem_of_getElem? hv)
     have := sym_bound _ d hd ((i : Int) - 1)

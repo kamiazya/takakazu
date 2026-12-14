@@ -6,7 +6,7 @@
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh);
 # evident-std and the shared evidentc library each on its own; the proofs, the concrete
 # instances and the negative controls (decided by the kernel) and the generator (Lean core and
-# evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory); no
+# evidentc, no mathlib, every Lean process under a bound of 3 GiB of resident memory); no
 # native_decide and no sorry; axioms of the theorems (none may trust Lean.ofReduceBool), and
 # every theorem that a proven claim of the manifest names must be among them; the negative
 # control of the Lean types (negative/MismatchedProduct.lean must fail to elaborate with
@@ -54,8 +54,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -89,13 +89,17 @@ bash "$checker" self-test out/check-generated-self-test
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)
 
-# The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=4194304
-step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../.. && ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). The bound of virtual memory
+# only stops a runaway allocation between two readings of the resident memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
-step "lake build (checks the proofs, the concrete instances and the negative controls), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+step "lake build (checks the proofs, the concrete instances and the negative controls), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 
 step "no native_decide and no sorry in the sources"
 if grep -rnw -e "native_decide" -e "sorry" ShapeIndexedMatmul ShapeIndexedMatmul.lean Main.lean negative; then
@@ -104,27 +108,27 @@ if grep -rnw -e "native_decide" -e "sorry" ShapeIndexedMatmul ShapeIndexedMatmul
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
 python3 -I ../../scripts/check-axioms.py check --count 42 <<<"$axioms"
 
 step "negative control of the Lean types: the product of a 2×3 and a 2×2 matrix does not elaborate"
-python3 "$tc" set "$rec" lean "$( (ulimit -v "$mem_kib" && lake env lean --version) | sed -n 's/^Lean (version \([0-9.]*\),.*/\1/p')"
+python3 "$tc" set "$rec" lean "$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean --version | sed -n 's/^Lean (version \([0-9.]*\),.*/\1/p')"
 # The file must fail with exactly one error, at line 13 (the last declaration; the product of
 # matched shapes before it elaborates), a failure to synthesize HMul for the two types.
 set +e
-(ulimit -v "$mem_kib" && lake env lean negative/MismatchedProduct.lean) > out/negative-lean.log 2>&1
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean negative/MismatchedProduct.lean > out/negative-lean.log 2>&1
 rc=$?
 set -e
 cat out/negative-lean.log
-if [ "$rc" -ne 1 ] || [ "$(grep -c 'error:' out/negative-lean.log)" -ne 1 ] \
-  || ! grep -q '^negative/MismatchedProduct.lean:13:[0-9]*: error: failed to synthesize$' out/negative-lean.log \
+if [ "$rc" -ne 1 ] || [ "$(grep -cE 'error(\([^)]*\))?:' out/negative-lean.log)" -ne 1 ] \
+  || ! grep -qE '^negative/MismatchedProduct.lean:13:[0-9]*: error(\(lean\.synthInstanceFailed\))?: failed to synthesize( instance of type class)?$' out/negative-lean.log \
   || ! grep -qF 'HMul (Matrix 2 3) (Matrix 2 2)' out/negative-lean.log; then
   echo "negative/MismatchedProduct.lean: expected exit code 1 and exactly one error, a missing HMul (Matrix 2 3) (Matrix 2 2) at line 13 (exit code $rc)" >&2
   exit 1
 fi
-python3 "$tc" set "$rec" negative.lean.errors "$(grep -c 'error:' out/negative-lean.log)"
+python3 "$tc" set "$rec" negative.lean.errors "$(grep -cE 'error(\([^)]*\))?:' out/negative-lean.log)"
 echo "negative/MismatchedProduct.lean: rejected at line 13, as expected"
 
 step "code generation (rust, wesl, vectors, manifest)"

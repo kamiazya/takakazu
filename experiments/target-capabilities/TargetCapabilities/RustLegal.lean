@@ -91,7 +91,7 @@ theorem Expr.toRust_eval_of (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y hz hb'
-        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_neg hy]
   | .shlBy a b, h | .shrBy a b, h => by
     simp only [Expr.issues] at h
@@ -106,7 +106,7 @@ theorem Expr.toRust_eval_of (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y.toNat < 32 := Ir.Expr.below32_eval env b y hz hb'
-        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_pos hy]
   | .select op a b t f, h => by
     simp only [Expr.issues] at h
@@ -175,9 +175,14 @@ theorem Program.toRust_eval_of (name : String) (p : Ir.Program)
   have hb := h.1.1.1.1.1
   have hr := h.1.1.1.1.2
   simp only [Rust.U32FnDef.eval, Ir.Program.eval, Ir.Program.toRust]
-  split
-  · exact stmtsToRust_eval_of p.body hb _ p.result hr
-  · rfl
+  -- Both sides test the same condition, under `Decidable` instances that need not be the same,
+  -- so `split` would split only one of them. `simp only [hc, ↓reduceIte]` decides each
+  -- condition from `hc` and reduces each `if` whatever its instance (as the shared library's
+  -- `Ir.Program.toWgsl_eval` and `Ir.Program.toRust_eval` do).
+  by_cases hc : p.params.Nodup ∧ args.length = p.params.length
+  · simp only [hc, and_self, ↓reduceIte]
+    exact stmtsToRust_eval_of p.body hb _ p.result hr
+  · simp only [hc, ↓reduceIte]
 
 /-- The corollary for programs legal for Rust (`Program.irValid ∧ Program.rustLegal`). -/
 theorem Program.toRust_eval_of_legal (name : String) (p : Ir.Program)

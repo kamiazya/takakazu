@@ -5,7 +5,7 @@
 #
 # Steps: evident-std, the shared evidentc library and this package, each on its own, each build
 # timed into out/build.json (measure.py); the proofs (Lean core and evidentc, no mathlib, every
-# Lean process under a bound of 4 GiB of virtual memory); no native_decide; the axioms of the
+# Lean process under a bound of 3 GiB of resident memory); no native_decide; the axioms of the
 # theorems (none may trust Lean.ofReduceBool); the generator (rust, wgsl, rust-builtin,
 # manifest); rustc on the printed Rust and naga on the printed WGSL (scripts/check-generated.sh);
 # the Rust check of H4 (check_maxnum.rs against the printed max_num and min_num, which must pass);
@@ -26,8 +26,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -60,24 +60,30 @@ rm -f "$rec" out/build.json
 # name of the package being built. out/ is not tracked: a run does not change the committed
 # records/build.json, which is the record of one run from a state with no build output of this
 # package. Every other use of lake runs it unchanged.
+# The function puts the build under the memory bound (rss_kib, below), so a call of `lake build`
+# alone needs no bound of its own.
 lake() {
   if [ "$#" -eq 1 ] && [ "$1" = build ]; then
-    (ulimit -v "$mem_kib" && python3 -I "$here/measure.py" "$here/out/build.json" - . -- lake build)
+    $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- python3 -I "$here/measure.py" "$here/out/build.json" - . -- lake build
   else
     command lake "$@"
   fi
 }
 
-# The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=4194304
-step "lake build of evident-std alone (std/, Lean core only), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../../std && ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). The bound of virtual memory
+# only stops a runaway allocation between two readings of the resident memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build of evident-std alone (std/, Lean core only), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../../std && lake build)
 
-step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../.. && ulimit -v "$mem_kib" && lake build)
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../.. && lake build)
 
-step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
+lake build
 
 step "no native_decide in the sources"
 # Every Lean file of the experiment, also a module directory or a Main.lean added later.
@@ -87,17 +93,17 @@ if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
 python3 -I ../../scripts/check-axioms.py check --count 15 <<<"$axioms"
 
 step "generator: rust, wgsl, rust-builtin, manifest"
-(ulimit -v "$mem_kib" && lake exe generate rust) > out/maxnum.rs
-(ulimit -v "$mem_kib" && lake exe generate wgsl) > out/maxnum.wgsl
-(ulimit -v "$mem_kib" && lake exe generate rust-builtin) > out/builtin/maxnum.rs
-(ulimit -v "$mem_kib" && lake exe generate manifest) > out/manifest.json
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate rust > out/maxnum.rs
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate wgsl > out/maxnum.wgsl
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate rust-builtin > out/builtin/maxnum.rs
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake exe generate manifest > out/manifest.json
 # The printed functions are comparisons and choices, not built-in calls (comments not searched).
 if grep -nHE '\.(min|max)\(|[^._a-z](min|max)\(' out/maxnum.rs out/maxnum.wgsl | grep -v ':[0-9]*: *//'; then
   echo "the printed code calls a built-in min or max" >&2

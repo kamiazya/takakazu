@@ -122,7 +122,7 @@ theorem mutantProgram_eval (r u : BitVec 32) :
       simp only [mutantProgram, mutantDivisor, BoundedU32.divisor, mutantWords, Ir.paramEnv,
         Ir.execStmts, Ir.Expr.eval, Ir.Env.lookup, Ir.CmpOp.apply, List.zip_cons_cons,
         List.zip_nil_right, List.map_cons, List.map_nil, List.mapM_cons, List.mapM_nil,
-        Option.bind_eq_bind, Option.some_bind, Option.pure_def, Option.map_some', hb,
+        Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.map_some, hb,
         Bool.false_eq_true, if_false, if_true, BoundedU32.xor_add_eq_neg,
         BitVec.ult_eq_decide_lt, String.reduceEq, ite_true, ite_false, h2, beq_iff_eq]
       have h0' : ¬ u = 0#32 := h0

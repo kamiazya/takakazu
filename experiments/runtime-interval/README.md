@@ -103,4 +103,4 @@ mathlib v4.19.0 has `NonemptyInterval` and `Interval` (`Mathlib/Algebra/Order/In
 bash experiments/runtime-interval/check.sh
 ```
 
-`check.sh` fetches the mathlib build cache, builds the definitions and the generator under a bound of 4 GiB of virtual memory and the proofs under 8 GiB (a Lean process that imports mathlib failed to create its threads under 5 GiB where this was measured), and needs `rustc` 1.97.1 for the tested claims (`RUSTUP_TOOLCHAIN=1.97.1`).
+`check.sh` fetches the mathlib build cache, builds the definitions and the generator under a bound of 3 GiB of resident memory and the proofs under 6 GiB (`scripts/lean-mem.py`, with 64 GiB of virtual memory only as a stop for a runaway allocation; under the former bound of virtual memory, a Lean process that imports mathlib failed to create its threads under 5 GiB where this was measured), and needs `rustc` 1.97.1 for the tested claims (`RUSTUP_TOOLCHAIN=1.97.1`).

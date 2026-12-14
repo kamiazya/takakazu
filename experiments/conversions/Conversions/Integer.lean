@@ -69,7 +69,13 @@ theorem sNarrow_policies_32 (a b : Int) :
     sWrapping 32 (a + b) = I32.wrappingAdd a b ∧ sSaturating 32 (a + b) = I32.saturatingAdd a b ∧
       sChecked 32 (a + b) = I32.checkedAdd a b := by
   refine ⟨rfl, rfl, ?_⟩
-  simp only [sChecked, I32.checkedAdd, SInRange, I32.InRange, I32.min, I32.max]
+  -- The two `if`s test `SInRange 32 (a + b)` and `I32.InRange (a + b)`, equal by unfolding,
+  -- under different `Decidable` instances, which `split` does not handle. Each `if` is reduced
+  -- by `if_pos`/`if_neg` (which take any instance) on its own condition.
+  unfold sChecked I32.checkedAdd
+  by_cases hc : SInRange 32 (a + b)
+  · rw [if_pos hc, if_pos (show I32.InRange (a + b) from hc)]
+  · rw [if_neg hc, if_neg (show ¬I32.InRange (a + b) from hc)]
 
 /-- Where the value is in the range, the unsigned policies all give it. -/
 theorem uNarrow_agree {k a : Nat} (h : a < 2 ^ k) :
@@ -87,7 +93,7 @@ theorem sNarrow_agree {k : Nat} {a : Int} (hk : 0 < k) (h : SInRange k a) :
   refine ⟨?_, ?_, if_pos (by simp only [SInRange]; exact h)⟩
   · have hcast : ((2 ^ k : Nat) : Int) = 2 * 2 ^ (k - 1) := by rw [Int.natCast_pow]; exact hp
     simp only [sWrapping]
-    apply Int.bmod_eq_self_of_le <;> rw [hcast] <;> omega
+    apply Int.bmod_eq_of_le <;> rw [hcast] <;> omega
   · simp only [sSaturating]
     omega
 
@@ -150,7 +156,7 @@ theorem uNarrowChecked_spec {n : Nat} (k : Nat) :
         (uNarrowChecked k w).map BitVec.toNat = uChecked k w.toNat := by
   refine ⟨fun w => ⟨fun h => if_pos h, fun h => if_neg h⟩, fun w h => ⟨?_, ?_⟩⟩
   · rw [BitVec.toNat_setWidth]; exact Nat.mod_eq_of_lt h
-  · rw [uNarrowChecked, if_pos h, uChecked, if_pos h, Option.map_some', BitVec.toNat_setWidth,
+  · rw [uNarrowChecked, if_pos h, uChecked, if_pos h, Option.map_some, BitVec.toNat_setWidth,
       Nat.mod_eq_of_lt h]
 
 /-- The checked narrowing on words is the checked policy on values. -/
@@ -182,9 +188,8 @@ theorem i32ToI16Wrapping_toInt (w : BitVec 32) :
 
 theorem i32ToI16Saturating_toInt (w : BitVec 32) :
     (i32ToI16Saturating w).toInt = sSaturating 16 w.toInt := by
-  rw [i32ToI16Saturating, BitVec.toInt_ofInt, Int.bmod_def]
-  simp only [sSaturating]
-  split <;> omega
+  rw [i32ToI16Saturating, BitVec.toInt_ofInt]
+  apply Int.bmod_eq_of_le <;> simp only [sSaturating] <;> omega
 
 /-- **Signed checked narrowing** is the checked form of `setWidth 16` on the `i32` values in the
 range of `i16`, and there `setWidth 16` keeps the value; it is `none` exactly outside that
@@ -198,6 +203,6 @@ theorem i32ToI16Checked_spec :
     rw [← i32ToI16Wrapping, i32ToI16Wrapping_toInt]
     exact (sNarrow_agree (by decide) h).1
   refine ⟨hw, ?_⟩
-  rw [i32ToI16Checked, if_pos h, sChecked, if_pos h, Option.map_some', hw]
+  rw [i32ToI16Checked, if_pos h, sChecked, if_pos h, Option.map_some, hw]
 
 end Conversions

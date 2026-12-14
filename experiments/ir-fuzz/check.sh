@@ -97,6 +97,7 @@ step "lake build of the shared evidentc library alone (repository root, no mathl
 # The theorems are stated again in a file of their own: Evidentc/Ir/U64.lean also evaluates the
 # rewrite of `sharedProducts` in the kernel.
 rss_kib=3145728
+vm_kib=67108864  # 64 GiB of virtual memory: only a stop for a runaway allocation
 lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
 step "self-test of scripts/lean-mem.py (the resident bound stops a process over it)"
 $lean_mem self-test
@@ -110,7 +111,7 @@ open Evidentc.Ir in
 example (args : List (BitVec 32)) : U64.mixHiRewritten.eval args = U64.mixHi.eval args :=
   Program.rewrite_eval _ _
 LEAN
-(cd ../.. && $lean_mem "$rss_kib" -- lake env lean "experiments/ir-fuzz/out/named-rewrite.lean")
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean "experiments/ir-fuzz/out/named-rewrite.lean")
 
 step "memory bound has teeth: deciding mixHiRewritten.checked by evaluation in the kernel exceeds it"
 cat > out/kernel-decide.lean <<'LEAN'
@@ -120,7 +121,7 @@ LEAN
 # Exit code 3 and its line: lean-mem.py stopped the command over the resident bound (the
 # measurements of 2026-12-12 saw 4.6 GiB with Lean 4.36 and more than 11 GiB with Lean 4.19).
 control=0
-(cd ../.. && $lean_mem "$rss_kib" -- lake env lean "experiments/ir-fuzz/out/kernel-decide.lean") \
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean "experiments/ir-fuzz/out/kernel-decide.lean") \
     > out/kernel-decide.log 2>&1 || control=$?
 if [ "$control" -eq 0 ]; then
   echo "decide +kernel on mixHiRewritten.checked succeeded within the bound; the negative control has no teeth" >&2

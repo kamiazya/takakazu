@@ -111,7 +111,6 @@ theorem isqrt_iter (E : Env) (mu : Bool) (n b r : BitVec 32) (hE : E.lookup "n" 
       some (("bit", true, b >>> 1) :: ("r", true, stepWord n b r) :: E) := by
   simp [loopIter, isqrtBody, execStmts, Stmt.exec, Expr.eval, Env.lookup, Env.set, hE, stepWord,
     CmpOp.apply, dropScope]
-  rw [show E.length + 2 - E.length = 2 by omega]
   rfl
 
 /-- `m` iterations of the loop leave `wordIter n m`. -/
@@ -120,7 +119,7 @@ theorem isqrt_loop (E : Env) (mu : Bool) (n : BitVec 32) (hE : E.lookup "n" = so
       some (("bit", true, (wordIter n m).1) :: ("r", true, (wordIter n m).2) :: E)
   | 0 => rfl
   | m + 1 => by
-    rw [forRange_succ, isqrt_loop E mu n hE m, Option.some_bind, isqrt_iter E mu n _ _ hE m]
+    rw [forRange_succ, isqrt_loop E mu n hE m, Option.bind_some, isqrt_iter E mu n _ _ hE m]
     rfl
 
 /-- The program with `steps` iterations returns the partial root after `steps` iterations. -/

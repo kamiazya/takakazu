@@ -292,15 +292,15 @@ theorem FIStmt.exec_inRange (o o' : OobOf F) (len : Nat) (ws : List Bool) :
       | none => rfl
       | some k =>
         have hk := Expr.inBounds_sound hi.1.any h.1.2 he
-        simp only [Option.bind_eq_bind, Option.some_bind]
+        simp only [Option.bind_eq_bind, Option.bind_some]
         cases ha : st.2.2[a]? with
         | none => rfl
         | some arr =>
           have hl := hi.2 arr (List.mem_of_getElem? ha)
-          simp only [Option.some_bind]
+          simp only [Option.bind_some]
           rw [OobOf.load_of_lt o o' (hl ▸ hk)]
     refine ⟨heq, fun r hr => ?_⟩
-    simp only [FIStmt.exec, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+    simp only [FIStmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hr
     obtain ⟨_, _, _, _, _, _, rfl⟩ := hr
     exact hi
@@ -311,18 +311,18 @@ theorem FIStmt.exec_inRange (o o' : OobOf F) (len : Nat) (ws : List Bool) :
     | some k =>
       have hk := Expr.inBounds_sound hi.1.any h.1.1.2 he
       refine ⟨?_, fun r hr => ?_⟩
-      · simp only [FIStmt.exec, he, Option.bind_eq_bind, Option.some_bind]
+      · simp only [FIStmt.exec, he, Option.bind_eq_bind, Option.bind_some]
         cases x.evalWith ops st.1 st.2.1 with
         | none => rfl
         | some v =>
-          simp only [Option.some_bind]
+          simp only [Option.bind_some]
           cases ha : st.2.2[a]? with
           | none => rfl
           | some arr =>
             have hl := hi.2 arr (List.mem_of_getElem? ha)
-            simp only [Option.some_bind]
+            simp only [Option.bind_some]
             rw [OobOf.store_of_lt o o' (hl ▸ hk)]
-      · simp only [FIStmt.exec, he, Option.bind_eq_bind, Option.some_bind, Option.bind_eq_some,
+      · simp only [FIStmt.exec, he, Option.bind_eq_bind, Option.bind_some, Option.bind_eq_some_iff,
           Option.pure_def, Option.some.injEq] at hr
         obtain ⟨v, _, arr, ha, arr', hs, rfl⟩ := hr
         have hl := hi.2 arr (List.mem_of_getElem? ha)
@@ -338,7 +338,7 @@ theorem FIStmt.exec_inRange (o o' : OobOf F) (len : Nat) (ws : List Bool) :
     have hbody := execFIStmts_inRange o o' len ws ((i, n) :: ctx) body hb
       ((i, false, BitVec.ofNat 32 k) :: b.1, b.2.1, b.2.2) ⟨hb'.1.counter hk hn, hb'.2⟩
     refine ⟨by simp only [fLoopIter, hbody.1], fun c hc => ?_⟩
-    simp only [fLoopIter, Option.map_eq_some'] at hc
+    simp only [fLoopIter, Option.map_eq_some_iff] at hc
     obtain ⟨r', hr', rfl⟩ := hc
     exact ⟨hb'.1, (hbody.2 r' hr').2⟩
 

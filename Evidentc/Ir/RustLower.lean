@@ -256,7 +256,7 @@ theorem Ir.Expr.toRust_eval (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y h.1.1 hb
-        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_neg hy]
   | .div a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
@@ -269,7 +269,7 @@ theorem Ir.Expr.toRust_eval (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y ≠ 0 := Ir.Expr.nonZero_eval env b y h.1.1.1 hb
-        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_neg hy]
   | .shlBy a b, h | .shrBy a b, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
@@ -282,7 +282,7 @@ theorem Ir.Expr.toRust_eval (env : Ir.Env) :
       | none => rfl
       | some y =>
         have hy : y.toNat < 32 := Ir.Expr.below32_eval env b y h.1.1.1 hb
-        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+        simp only [Rust.BinOp.apply, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
         rw [if_pos hy]
   | .select op a b t f, h => by
     simp only [Ir.Expr.checked, Bool.and_eq_true] at h
@@ -357,9 +357,9 @@ theorem Ir.Program.toRust_eval (name : String) (p : Ir.Program) (h : p.checked =
     (args : List (BitVec 32)) : (p.toRust name).eval args = p.eval args := by
   have h := Ir.Program.checked_parts h
   simp only [Rust.U32FnDef.eval, Ir.Program.eval, Ir.Program.toRust]
-  split
-  · exact Ir.execStmts_stmtsToRust_eval p.body h.1 _ p.result h.2
-  · rfl
+  by_cases hc : p.params.Nodup ∧ args.length = p.params.length
+  · simp only [hc, and_self, ↓reduceIte]; exact Ir.execStmts_stmtsToRust_eval p.body h.1 _ p.result h.2
+  · simp only [hc, ↓reduceIte]
 
 /-- The checked lowering: refuses a program that is not `Ir.Program.checked`: one with a
 shift of 32 or more, a rotation by 0 or by 32 or more, or a shift, rotation, `+` or `*`
@@ -467,9 +467,9 @@ theorem Ir.ArrayProgram.toRust_eval (name : String) (p : Ir.ArrayProgram) (h : p
     (args : List (BitVec 32)) : (p.toRust name).eval args = p.eval args := by
   obtain ⟨hb, hr, -⟩ := Ir.ArrayProgram.checked_parts h
   simp only [Rust.ArrayFnDef.eval, Ir.ArrayProgram.eval, Ir.ArrayProgram.toRust]
-  split
-  · exact Ir.execStmts_stmtsToRust_mapM p.body hb _ p.results hr
-  · rfl
+  by_cases hc : p.params.Nodup ∧ args.length = p.params.length
+  · simp only [hc, and_self, ↓reduceIte]; exact Ir.execStmts_stmtsToRust_mapM p.body hb _ p.results hr
+  · simp only [hc, ↓reduceIte]
 
 /-- The checked lowering: refuses a program that is not `Ir.ArrayProgram.checked`. -/
 def Ir.ArrayProgram.toRust? (name : String) (p : Ir.ArrayProgram) : Except String Rust.ArrayFnDef :=

@@ -31,14 +31,14 @@ def rotlZero : Ir.Program where
 /-! ## 1. Mismatched intermediate language -/
 
 /--
-error: application type mismatch
-  (rustLower "f").comp (wgslLower "f")
-argument
+error: Application type mismatch: The argument
   wgslLower "f"
 has type
-  Pass irU32 wgslU32 : Type
+  Pass irU32 wgslU32
 but is expected to have type
-  Pass rustU32 wgslU32 : Type
+  Pass rustU32 wgslU32
+in the application
+  (rustLower "f").comp (wgslLower "f")
 -/
 #guard_msgs in
 example : Pass irU32 wgslU32 := (rustLower "f").comp (wgslLower "f") (fun _ h => h)
@@ -50,12 +50,12 @@ def idPass : Pass irU32 irU32 :=
   Pass.exact id (fun _ => True) (fun _ => True) (fun _ _ _ => rfl) (fun _ _ => trivial)
 
 /--
-error: type mismatch
+error: Type mismatch
   h
 has type
-  idPass.post x✝ : Prop
+  idPass.post x✝
 but is expected to have type
-  (wgslLower "f").pre x✝ : Prop
+  (wgslLower "f").pre x✝
 -/
 #guard_msgs in
 example : Pass irU32 wgslU32 := idPass.comp (wgslLower "f") (fun _ h => h)
@@ -79,7 +79,7 @@ theorem unchecked_wgsl_refuted :
   have h2 : (rotlZero.toWgsl "rotl_zero").eval [1] = none ∧ rotlZero.eval [1] = some 1 := by
     decide
   rw [h2.1, h2.2] at h1
-  exact Option.noConfusion h1
+  cases h1
 
 /-! ## 3. Rejected legalization -/
 

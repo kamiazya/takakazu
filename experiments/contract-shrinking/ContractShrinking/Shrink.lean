@@ -297,8 +297,8 @@ theorem shrink_ne_flaky (fuel : Nat) (id : Identity) (x y : α) :
     p.shrink fuel id x ≠ .flaky y := by
   unfold shrink
   split
-  · split <;> exact fun h => Outcome.noConfusion h
-  · exact fun h => Outcome.noConfusion h
+  · split <;> (intro h; cases h)
+  · intro h; cases h
 
 end Problem
 

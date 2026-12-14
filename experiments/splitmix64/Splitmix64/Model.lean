@@ -117,7 +117,7 @@ theorem nextProgram_eval (s : BitVec 64) :
   have ex : ((Pair.var "s").add (Pair.lit gamma)).eval
       (paramEnv ["s_hi", "s_lo"] [U64.hi s, U64.lo s]) = some x := by
     rw [Pair.eval_add, hs, Pair.eval_lit, ← hx]; rfl
-  rw [execStmts_append, execStmts_pairDecl ex (by decide), Option.some_bind]
+  rw [execStmts_append, execStmts_pairDecl ex (by decide), Option.bind_some]
   generalize paramEnv ["s_hi", "s_lo"] [U64.hi s, U64.lo s] = e0
   -- a = x ^ (x >> 30)
   generalize e1 : ("x" ++ "_lo", true, U64.lo x) :: ("x" ++ "_hi", true, U64.hi x) :: e0 = env1
@@ -125,7 +125,7 @@ theorem nextProgram_eval (s : BitVec 64) :
     rw [← e1, Pair.eval_var (mh := true) (ml := true) rfl rfl, hi_append_lo]
   have ea : ((Pair.var "x").xor ((Pair.var "x").shr 30)).eval env1 = some (x ^^^ x >>> 30) := by
     rw [Pair.eval_xor, vx, Pair.eval_shr vx (by decide)]; rfl
-  rw [execStmts_append, execStmts_pairDecl ea (by decide), Option.some_bind]
+  rw [execStmts_append, execStmts_pairDecl ea (by decide), Option.bind_some]
   generalize ha : x ^^^ x >>> 30 = a
   -- b = a * m1
   generalize e2 : ("a" ++ "_lo", true, U64.lo a) :: ("a" ++ "_hi", true, U64.hi a) :: env1 = env2
@@ -133,7 +133,7 @@ theorem nextProgram_eval (s : BitVec 64) :
     rw [← e2, Pair.eval_var (mh := true) (ml := true) rfl rfl, hi_append_lo]
   have eb : ((Pair.var "a").mul (Pair.lit m1)).eval env2 = some (a * m1) := by
     rw [Pair.eval_mul, va, Pair.eval_lit]; rfl
-  rw [execStmts_append, execStmts_pairDecl eb (by decide), Option.some_bind]
+  rw [execStmts_append, execStmts_pairDecl eb (by decide), Option.bind_some]
   generalize hb : a * m1 = b
   -- c = b ^ (b >> 27)
   generalize e3 : ("b" ++ "_lo", true, U64.lo b) :: ("b" ++ "_hi", true, U64.hi b) :: env2 = env3
@@ -141,7 +141,7 @@ theorem nextProgram_eval (s : BitVec 64) :
     rw [← e3, Pair.eval_var (mh := true) (ml := true) rfl rfl, hi_append_lo]
   have ec : ((Pair.var "b").xor ((Pair.var "b").shr 27)).eval env3 = some (b ^^^ b >>> 27) := by
     rw [Pair.eval_xor, vb, Pair.eval_shr vb (by decide)]; rfl
-  rw [execStmts_append, execStmts_pairDecl ec (by decide), Option.some_bind]
+  rw [execStmts_append, execStmts_pairDecl ec (by decide), Option.bind_some]
   generalize hc : b ^^^ b >>> 27 = c
   -- d = c * m2
   generalize e4 : ("c" ++ "_lo", true, U64.lo c) :: ("c" ++ "_hi", true, U64.hi c) :: env3 = env4
@@ -149,7 +149,7 @@ theorem nextProgram_eval (s : BitVec 64) :
     rw [← e4, Pair.eval_var (mh := true) (ml := true) rfl rfl, hi_append_lo]
   have ed : ((Pair.var "c").mul (Pair.lit m2)).eval env4 = some (c * m2) := by
     rw [Pair.eval_mul, vc, Pair.eval_lit]; rfl
-  rw [execStmts_pairDecl ed (by decide), Option.bind_eq_bind, Option.some_bind]
+  rw [execStmts_pairDecl ed (by decide), Option.bind_eq_bind, Option.bind_some]
   generalize hd : c * m2 = d
   -- The results: the halves of x and of d ^ (d >> 31).
   generalize e5 : ("d" ++ "_lo", true, U64.lo d) :: ("d" ++ "_hi", true, U64.hi d) :: env4 = env5
@@ -161,7 +161,7 @@ theorem nextProgram_eval (s : BitVec 64) :
   have ez : ((Pair.var "d").xor ((Pair.var "d").shr 31)).eval env5 = some (d ^^^ d >>> 31) := by
     rw [Pair.eval_xor, vd, Pair.eval_shr vd (by decide)]; rfl
   simp only [List.mapM_cons, List.mapM_nil, Pair.eval_hi vx5, Pair.eval_lo vx5, Pair.eval_hi ez,
-    Pair.eval_lo ez, Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+    Pair.eval_lo ez, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
   subst hd hc hb ha hx
   rfl
 

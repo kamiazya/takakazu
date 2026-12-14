@@ -19,20 +19,24 @@ theorem F32Program.toArray_evalWith {F : Type} (ops : Binary32Ops F) (p : F32Pro
     (args : List (BitVec 32 ⊕ F)) : p.toArray.evalWith ops args = (p.evalWith ops args).map ([·]) := by
   simp only [F32ArrayProgram.evalWith, F32Program.evalWith, F32Program.toArray]
   split
-  · cases bindParams p.params args with
+  · rename_i h
+    simp only [h, ite_true]
+    cases bindParams p.params args with
     | none => rfl
     | some ef =>
-      simp only [Option.bind_eq_bind, Option.some_bind]
+      simp only [Option.bind_eq_bind, Option.bind_some]
       cases execStmts ef.1 p.body with
       | none => rfl
       | some env =>
-        simp only [Option.some_bind]
+        simp only [Option.bind_some]
         cases execFDecls ops env p.decls ef.2 with
         | none => rfl
         | some fenv =>
-          simp only [Option.some_bind, List.mapM_cons, List.mapM_nil]
+          simp only [Option.bind_some, List.mapM_cons, List.mapM_nil]
           cases p.result.evalWith ops env fenv <;> rfl
-  · rfl
+  · rename_i h
+    simp only [h, ite_false]
+    rfl
 
 theorem fDeclsInScopeBy_single (us : List String) (r : FExpr) :
     ∀ (fs : List String) (ds : List (String × FExpr)),
@@ -55,6 +59,7 @@ theorem F32Program.toArray_checked (p : F32Program) : p.toArray.checked = p.chec
     F32ArrayProgram.declNamesFresh, F32Program.declNamesFresh, F32ArrayProgram.declNames,
     F32Program.declNames, List.all_cons, List.all_nil, List.any_cons, List.any_nil, Bool.or_false,
     Bool.and_true, List.isEmpty_cons, Bool.not_false, declsReadBy_single, fDeclsInScopeBy_single]
+  rfl
 
 /-- Kernel-decided: a program with no results is not checked. -/
 theorem F32ArrayProgram.noResults_not_checked :

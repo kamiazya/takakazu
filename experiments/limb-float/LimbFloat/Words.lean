@@ -254,6 +254,7 @@ theorem toNat_hi (x : BitVec 64) : (hi x).toNat = x.toNat / 2 ^ 32 := by
 theorem toNat_lo (x : BitVec 64) : (lo x).toNat = x.toNat % 2 ^ 32 := by
   rw [lo, BitVec.toNat_setWidth]
 
+set_option maxRecDepth 8192 in
 /-- The arithmetic of `pack_val`: an exponent field `E`, a sign `s` and the upper word `rhi` of
 a significand with its leading bit (and one more unit of the exponent when `c = 1`), added in
 one `u32` word above the lower word `rlo`, are the three fields of a 64-bit pattern. -/
@@ -262,7 +263,17 @@ theorem pack_nat (E s c rhi rlo : Nat) (hE1 : 1 ≤ E) (hE : E ≤ 2046) (hs : s
     (hc : (c = 0 ∧ rhi * 2 ^ 32 + rlo < 2 ^ 53) ∨ (c = 1 ∧ rhi * 2 ^ 32 + rlo = 2 ^ 53)) :
     (E * 2 ^ 20 + (rhi - (1 + c) * 2 ^ 20) + s * 2 ^ 31) % 2 ^ 32 * 2 ^ 32 + rlo =
       s * 2 ^ 63 + E * 2 ^ 52 + (rhi * 2 ^ 32 + rlo - (1 + c) * 2 ^ 52) := by
-  obtain ⟨rfl, hR⟩ | ⟨rfl, hR⟩ := hc <;> omega
+  -- In smaller steps than one `omega` over the whole goal, which exceeded the maximum recursion
+  -- depth under Lean v4.36: the upper word is at most `2^21`, the word is below `2^32`, so
+  -- `% 2^32` drops, and the two truncated subtractions agree. (Splitting `hc` with `rfl`
+  -- patterns before `omega` also exceeded it.)
+  have hrhi : rhi ≤ 2 ^ 21 := by omega
+  have hX : E * 2 ^ 20 + (rhi - (1 + c) * 2 ^ 20) + s * 2 ^ 31 < 2 ^ 32 := by omega
+  have hsub : rhi * 2 ^ 32 + rlo - (1 + c) * 2 ^ 52 = (rhi - (1 + c) * 2 ^ 20) * 2 ^ 32 + rlo := by
+    omega
+  rw [Nat.mod_eq_of_lt hX, hsub]
+  generalize rhi - (1 + c) * 2 ^ 20 = D
+  omega
 
 /-- The upper result word of `mulWords`, with the lower word, as a 64-bit number: for exponent
 fields `A` and `B`, the bit `n`, the constant `K = 2^32 - 1024` and the sign `S = s · 2^31`,

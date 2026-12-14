@@ -112,7 +112,7 @@ theorem clamp255_eval (env : Env) (s : Expr) (x y : Nat) (hx : x < 256) (hy : y 
     (clamp255 s).eval env = some (BitVec.ofNat 32 (Nat.min (x + y) 255)) := by
   have hs : U32.saturatingAdd x y = x + y := (U32.policies_of_lt (by omega)).2.1
   rw [hs] at h
-  simp only [clamp255, Expr.eval, h, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+  simp only [clamp255, Expr.eval, h, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
     CmpOp.apply, BitVec.ult_eq_decide, Option.some.injEq]
   have h256 : (256 : BitVec 32).toNat = 256 := rfl
   simp only [toNat_lit _ (show x + y < 2 ^ 32 by omega), h256, Nat.min_def]

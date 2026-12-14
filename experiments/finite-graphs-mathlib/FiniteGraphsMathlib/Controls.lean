@@ -22,7 +22,7 @@ open FiniteGraphs
 
 theorem loop_lost : ¬ (toSimpleGraph loopG).Adj 0 0 ∧
     ¬ ∃ p : (toSimpleGraph loopG).Walk 0 0, p.length = 1 := by
-  refine ⟨(toSimpleGraph loopG).loopless 0, ?_⟩
+  refine ⟨(toSimpleGraph loopG).irrefl, ?_⟩
   rintro ⟨p, hp⟩
   cases p with
   | nil => simp at hp

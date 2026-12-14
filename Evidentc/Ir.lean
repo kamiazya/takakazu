@@ -680,7 +680,7 @@ theorem Expr.nonZero_eval (env : Env) :
     exact he ▸ h
   | .select op a b t f, v, h, he => by
     simp only [Expr.nonZero, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
-    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at he
     obtain ⟨x, hx, y, hy, vt, ht, vf, hf, rfl⟩ := he
     by_cases hc : op.apply x y = true
@@ -709,7 +709,7 @@ theorem Expr.below32_eval (env : Env) :
     exact he ▸ h
   | .and a b, v, h, he => by
     simp only [Expr.below32, Bool.or_eq_true] at h
-    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at he
     obtain ⟨x, hx, y, hy, rfl⟩ := he
     rw [BitVec.toNat_and]
@@ -718,14 +718,14 @@ theorem Expr.below32_eval (env : Env) :
     · exact Nat.lt_of_le_of_lt Nat.and_le_right (Expr.below32_eval env b y hb hy)
   | .rem a (.lit m), v, h, he => by
     simp only [Expr.below32, Bool.and_eq_true, decide_eq_true_eq] at h
-    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
-      Option.some.injEq, Option.some_bind] at he
+    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq, Option.bind_some] at he
     obtain ⟨x, _, rfl⟩ := he
     rw [BitVec.toNat_umod]
     exact Nat.lt_of_lt_of_le (Nat.mod_lt _ h.1) h.2
   | .select op a b t f, v, h, he => by
     simp only [Expr.below32, Bool.and_eq_true] at h
-    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def,
+    simp only [Expr.eval, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at he
     obtain ⟨x, _, y, _, vt, ht, vf, hf, rfl⟩ := he
     split
@@ -765,7 +765,7 @@ theorem rotateLeft_eq_xor (x : BitVec 32) (k : Nat) (h : k < 32) :
     BitVec.getLsbD_ushiftRight, hk, hi, decide_true, Bool.true_and]
   by_cases hik : i < k
   · simp [hik]
-  · simp [hik, BitVec.getLsbD_ge x (32 - k + i) (by omega)]
+  · simp [hik, BitVec.getLsbD_of_ge x (32 - k + i) (by omega)]
 
 #guard (Program.mk ["a", "b"] [.decl "y" (.var "a"), .assign "y" (.xor (.var "y") (.var "b"))]
   (.var "y")).eval [5, 3] = some 6
@@ -1022,7 +1022,7 @@ theorem length_of_mapM_eq_some {α β : Type} (f : α → Option β) :
       cases hl : l.mapM f with
       | none => simp [hf, hl] at h
       | some bs =>
-        simp only [hf, hl, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+        simp only [hf, hl, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
           Option.some.injEq] at h
         subst h
         simp [length_of_mapM_eq_some f l bs hl]
@@ -1035,7 +1035,7 @@ theorem ArrayProgram.length_eval (p : ArrayProgram) (args : List (BitVec 32)) (w
   · cases he : execStmts (paramEnv p.params args) p.body with
     | none => simp [he] at h
     | some env =>
-      simp only [he, Option.bind_eq_bind, Option.some_bind] at h
+      simp only [he, Option.bind_eq_bind, Option.bind_some] at h
       exact length_of_mapM_eq_some _ _ _ h
   · cases h
 
@@ -1604,7 +1604,7 @@ theorem FExpr.exponentField_evalWith_rne (n : String) (x : BitVec 32) (env : Env
       if Binary32.isFinite x then some (Binary32.ofU32 (BitVec.ofNat 32 (Binary32.expField x)))
       else none := by
   simp only [FExpr.evalWith, List.lookup, beq_self_eq_true, Binary32.rne, Binary32.exponentField,
-    Option.bind_eq_bind, Option.some_bind]
+    Option.bind_eq_bind, Option.bind_some]
   cases Binary32.isFinite x <;> rfl
 
 /-- **The exponent field is an exact integer**: on every finite bit pattern `x` with biased
@@ -1676,6 +1676,7 @@ theorem FExpr.maxNum_rne (env : Env) (fenv : List (String × BitVec 32)) (a b : 
       refine congrArg some ((FExpr.nanOr_val x y _).trans ?_)
       cases hx : Binary32.isNaN x <;> cases hy : Binary32.isNaN y <;>
         simp [Binary32.rne, hx, hy, Binary32.lt_of_isNaN_right]
+      all_goals rfl
 
 /-- **`minNum a b` in `Binary32.rne`**, on every pair of bit patterns: `y` if `x` is a NaN, else
 `x` if `y` is a NaN, else `y` if `y < x` and `x` if not; none when either operand has none. -/
@@ -1695,6 +1696,7 @@ theorem FExpr.minNum_rne (env : Env) (fenv : List (String × BitVec 32)) (a b : 
       refine congrArg some ((FExpr.nanOr_val x y _).trans ?_)
       cases hx : Binary32.isNaN x <;> cases hy : Binary32.isNaN y <;>
         simp [Binary32.rne, hx, hy, Binary32.lt_of_isNaN_left]
+      all_goals rfl
 
 /-- The guard of a `c` that is not a literal is the comparison with `1.0` and `+0`. -/
 theorem FExpr.selectLeGuard_of_not_lit {c : FExpr} (h : ∀ m e, c ≠ .lit m e) (y n : FExpr) :
@@ -1720,7 +1722,7 @@ theorem FExpr.selectLeGuard_rne (env : Env) (fenv : List (String × BitVec 32)) 
     have h0 : Binary32.rne.ofDecimal 0 0 = 0x00000000 := by decide +kernel
     have hlt : Binary32.rne.lt = Binary32.lt := rfl
     have gx := Binary32.lt_one_or_zero_lt x
-    simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.some_bind,
+    simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.bind_some,
       Option.pure_def, Option.some.injEq]
     cases h₂ : Binary32.lt x 0x3F800000 <;> cases h₃ : Binary32.lt 0x00000000 x <;> simp_all
 
@@ -1804,7 +1806,7 @@ theorem FExpr.add_neg_mul_eval (env : Env) (fenv : List (String × BitVec 32)) (
   simp only [FExpr.evalWith]
   cases a.evalWith Binary32.rne env fenv <;> cases x.evalWith Binary32.rne env fenv <;>
     cases k.evalWith Binary32.rne env fenv <;>
-    simp only [Option.bind_eq_bind, Option.none_bind, Option.some_bind, Option.pure_def,
+    simp only [Option.bind_eq_bind, Option.bind_none, Option.bind_some, Option.pure_def,
       Binary32.rne_add_neg_mul]
 
 /-- The expression reads a variable: an `f32` parameter or declaration, or a `u32` variable in

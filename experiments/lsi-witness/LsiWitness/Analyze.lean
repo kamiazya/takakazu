@@ -62,7 +62,7 @@ theorem structural_sound {n m : Nat} :
     rw [cv_congr hd, cv_delta (fun _ _ => rfl) x hk]
     rfl
   | .shift s a, h, hs, x, k, hk => by
-    simp only [structural, Option.map_eq_some'] at hs
+    simp only [structural, Option.map_eq_some_iff] at hs
     obtain ⟨ha, hsa, rfl⟩ := hs
     show eval n m a x (cidx n s k) = _
     rw [structural_sound hsa x _ (cidx_lt hk), ← cv_shift s _ x hk]
@@ -70,7 +70,7 @@ theorem structural_sound {n m : Nat} :
     unfold cv
     exact sum_congr fun j hj => by rw [ofList, getD_map_range hj]; rfl
   | .scale c a, h, hs, x, k, hk => by
-    simp only [structural, Option.map_eq_some'] at hs
+    simp only [structural, Option.map_eq_some_iff] at hs
     obtain ⟨ha, hsa, rfl⟩ := hs
     show c * eval n m a x k % m = _
     rw [structural_sound hsa x k hk, Nat.mul_mod_mod, ← cv_scale_left]

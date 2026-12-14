@@ -146,7 +146,7 @@ and `UInt32`. A check decided by `decide +kernel` compares every name with every
 word and every declaration name with every other, and with `String` equality its memory grew
 with the number of comparisons. -/
 def nameCode (s : String) : Nat :=
-  s.data.foldr (fun c k => c.toNat + 1 + 0x100000001 * k) 0
+  s.toList.foldr (fun c k => c.toNat + 1 + 0x100000001 * k) 0
 
 private theorem foldr_code_inj : ∀ {a b : List Char},
     a.foldr (fun c k => c.toNat + 1 + 0x100000001 * k) 0 =
@@ -164,7 +164,7 @@ private theorem foldr_code_inj : ∀ {a b : List Char},
     exact congrArg (c :: ·) (foldr_code_inj (by omega))
 
 theorem nameCode_inj {s t : String} (h : nameCode s = nameCode t) : s = t := by
-  cases s; cases t; exact congrArg _ (foldr_code_inj h)
+  exact String.ext (foldr_code_inj h)
 
 /-- `k` is in `ks`, compared with `Nat.beq`. Written with the recursor `List.rec` rather than by
 structural recursion, for two reasons, both observed with Lean v4.19.0:

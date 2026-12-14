@@ -142,7 +142,7 @@ theorem fwdProgram_int (x0 x1 x2 x3 x4 x5 x6 x7 : Int)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢; omega)
   have e := wfwd53_toInt [x0, x2, x4, x6] [x1, x3, x5, x7] hs hd
   simp only [List.map_cons, List.map_nil] at e ⊢
-  rw [fwdProgram_eval, Option.map_some', List.map_append]
+  rw [fwdProgram_eval, Option.map_some, List.map_append]
   show _ = some ((fwd53 [x0, x2, x4, x6] [x1, x3, x5, x7]).1 ++ (fwd53 [x0, x2, x4, x6] [x1, x3, x5, x7]).2)
   rw [← e]
 

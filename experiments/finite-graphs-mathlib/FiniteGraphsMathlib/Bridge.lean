@@ -1,5 +1,5 @@
 import FiniteGraphs
-import Mathlib.Combinatorics.SimpleGraph.Path
+import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
 import Mathlib.Combinatorics.SimpleGraph.Maps
 import Mathlib.Combinatorics.Digraph.Orientation
 import Mathlib.Data.Sym.Sym2
@@ -34,8 +34,9 @@ variable {n : Nat}
 /-- The simple graph of an undirected multigraph: loops, repeated edges and weights dropped. -/
 def toSimpleGraph (g : UGraph n) : SimpleGraph (Fin n) where
   Adj a b := a ≠ b ∧ uadj g a b = true
-  symm a b h := ⟨h.1.symm, by rw [uadj_comm]; exact h.2⟩
-  loopless a h := h.1 rfl
+  -- mathlib's `SimpleGraph` takes the classes `Std.Symm` and `Std.Irrefl` here.
+  symm := ⟨fun a b h => ⟨h.1.symm, by rw [uadj_comm]; exact h.2⟩⟩
+  loopless := ⟨fun a h => h.1 rfl⟩
 
 instance (g : UGraph n) : DecidableRel (toSimpleGraph g).Adj :=
   fun a b => inferInstanceAs (Decidable (a ≠ b ∧ uadj g a b = true))

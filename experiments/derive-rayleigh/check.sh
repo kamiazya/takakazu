@@ -5,8 +5,8 @@
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
 # build evident-std and the shared evidentc library each on its own, the module with a named
-# rewritten Ir.F32Program (Evidentc/Ir/F32Rewrite.lean) elaborated under a bound of 4 GiB of
-# virtual memory (with the negative control that evaluating that rewrite in the kernel exceeds
+# rewritten Ir.F32Program (Evidentc/Ir/F32Rewrite.lean) elaborated under a bound of 3 GiB of
+# resident memory (with the negative control that evaluating that rewrite in the kernel exceeds
 # it), fetch the mathlib
 # build cache, build the DeriveRayleigh library and the Binary32Real package it requires
 # (experiments/binary32-real; checks the proofs), axioms of the
@@ -44,8 +44,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -89,30 +89,35 @@ step "lake build of the shared evidentc library alone (repository root, no mathl
 # only an experiment requires. Its #guard test vectors run during this build.
 (cd ../.. && lake build)
 
-# The memory bound of the Lean processes of the next two steps: 4 GiB of virtual memory
-# (ulimit -v, in KiB). `Evidentc.Ir.sumOfPowersRewritten` names the rewrite of an `Ir.F32Program`
-# and theorems state facts about the name; with a rewrite whose first component the kernel could
-# only reach by evaluating the whole rewrite, checking them took a peak of 5.7 GB.
-mem_kib=4194304
-step "named rewrite of an Ir.F32Program: Evidentc/Ir/F32Rewrite.lean elaborated under $((mem_kib / 1048576)) GiB of virtual memory"
+# The memory bound of the Lean processes of the next two steps: 3 GiB of resident memory per
+# process, with 64 GiB of virtual memory against a runaway allocation (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over the resident bound; in KiB).
+# `Evidentc.Ir.sumOfPowersRewritten` names the rewrite of an `Ir.F32Program` and theorems state
+# facts about the name; with a rewrite whose first component the kernel could only reach by
+# evaluating the whole rewrite, checking them took a peak of 5.7 GB.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "named rewrite of an Ir.F32Program: Evidentc/Ir/F32Rewrite.lean elaborated under $((rss_kib / 1048576)) GiB of resident memory"
 # A cached build would skip the module; elaborate it again under the bound.
-(cd ../.. && ulimit -v "$mem_kib" && lake env lean Evidentc/Ir/F32Rewrite.lean)
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Evidentc/Ir/F32Rewrite.lean)
 
 step "memory bound has teeth: deciding sumOfPowersRewritten.checked by evaluation in the kernel exceeds it"
 cat > out/kernel-decide.lean <<'LEAN'
 import Evidentc.Ir.F32Rewrite
 example : Evidentc.Ir.sumOfPowersRewritten.checked = true := by decide +kernel
 LEAN
-if (cd ../.. && ulimit -v "$mem_kib" && lake env lean "experiments/derive-rayleigh/out/kernel-decide.lean") \
-    > out/kernel-decide.log 2>&1; then
+# Exit code 3 and its line: lean-mem.py stopped the command over the resident bound.
+control=0
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean "experiments/derive-rayleigh/out/kernel-decide.lean") \
+  > out/kernel-decide.log 2>&1 || control=$?
+if [ "$control" -eq 0 ]; then
   echo "decide +kernel on sumOfPowersRewritten.checked succeeded within the bound; the negative control has no teeth" >&2
   exit 1
 fi
-# Lean reports an allocation that the bound refuses either as "out of memory" or, when the
-# allocation fails in C++ code of the runtime, as an uncaught std::bad_alloc.
-if ! grep -qE "out of memory|std::bad_alloc" out/kernel-decide.log; then
+if [ "$control" -ne 3 ] || ! grep -q "^lean-mem: the largest process used .* over the bound" out/kernel-decide.log; then
   cat out/kernel-decide.log >&2
-  echo "decide +kernel on sumOfPowersRewritten.checked failed, but not by running out of memory" >&2
+  echo "decide +kernel on sumOfPowersRewritten.checked failed (exit code $control), but not by exceeding the resident bound" >&2
   exit 1
 fi
 

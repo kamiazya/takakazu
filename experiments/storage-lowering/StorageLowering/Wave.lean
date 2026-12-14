@@ -160,7 +160,7 @@ theorem noBounds_caught {F : Type} (ops : Binary32Ops F) (cur prev : List F) (hc
   have hload : (OobOf.trap : OobOf F).load cur 72 = none := by
     simp only [OobOf.load, hc, OobOf.trap]; rfl
   simp only [Kernel.invoke, hcheck, hbody, Wgsl.execFIStmts, Wgsl.FIStmt.exec, hidx, Option.bind_eq_bind,
-    Option.some_bind, curArray, List.getElem?_cons_zero, hload, Option.none_bind, Option.map_none', if_false]
+    Option.bind_some, curArray, List.getElem?_cons_zero, hload, Option.bind_none, Option.map_none, if_false]
   rfl
 
 /-- An access out of range reads `0` and drops a write (one of the outcomes that WGSL allows,

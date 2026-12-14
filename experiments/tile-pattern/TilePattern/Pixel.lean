@@ -179,7 +179,7 @@ theorem loopPixel (bit k a g0 g1 x y mask scale amp pixel : BitVec 32) (n : Nat)
     some (envPixel (accW (laneW bit mask a pixel) n) bit k a g0 g1 x y mask scale amp pixel) := by
   induction n with
   | zero => rfl
-  | succ n ih => rw [forRange_succ, ih, Option.some_bind, iterPixel]; rfl
+  | succ n ih => rw [forRange_succ, ih, Option.bind_some, iterPixel]; rfl
 
 /-! ## From words to natural numbers -/
 
@@ -241,7 +241,7 @@ theorem programPixel_eval (g0 g1 x y mask scale amp pixel : BitVec 32) :
         (programPixel.body.take 4) =
         some (envPixel 0 bit k (amp &&& 0xFF) g0 g1 x y mask scale amp pixel) := rfl
     have hb : programPixel.body = programPixel.body.take 4 ++ [.loop "j" 4 pixelBody] := rfl
-    rw [hb, Ir.execStmts_append, hd, Option.some_bind]
+    rw [hb, Ir.execStmts_append, hd, Option.bind_some]
     simp only [Ir.execStmts]
     rw [Ir.Stmt.exec_loop, loopPixel]
     rfl

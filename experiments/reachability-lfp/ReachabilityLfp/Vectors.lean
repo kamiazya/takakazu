@@ -45,7 +45,7 @@ theorem iterList_getD (g : Graph) (S : VSet) :
     simp only [iterList, stepList, List.getD_eq_getElem?_getD, List.getElem?_map]
     by_cases hv : v < g.n
     · rw [List.getElem?_range hv]
-      simp only [Option.map_some', Option.getD_some]
+      simp only [Option.map_some, Option.getD_some]
       have : (fun u => (iterList (F g S) g.n k)[u]?.getD false) = iter g S k := by
         funext u
         have := iterList_getD g S k u

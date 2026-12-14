@@ -55,6 +55,15 @@ theorem bit_eq_one_iff (p : Prop) [Decidable p] : bit p = 1 ↔ p := by
 theorem bit_eq_zero_iff (p : Prop) [Decidable p] : bit p = 0 ↔ ¬ p := by
   unfold bit; split <;> simp [*]
 
+/-- `bit` of equivalent propositions, whatever their `Decidable` instances: used to replace the
+instance of `Atom.Holds` (a `match` on the atom) by the instance of the unfolded proposition,
+before `simp` unfolds the proposition (and not the instance) and `split` cannot read the `if`. -/
+theorem bit_iff {p q : Prop} {_ : Decidable p} [Decidable q] (h : p ↔ q) : bit p = bit q := by
+  unfold bit
+  by_cases hp : p
+  · rw [if_pos hp, if_pos (h.1 hp)]
+  · rw [if_neg hp, if_neg (fun hq => hp (h.2 hq))]
+
 /-- The IR environment gives every name of `names` the value that `ρ` gives it. -/
 def Agree (env : Ir.Env) (ρ : RefinedValues.Env) (names : List String) : Prop :=
   ∀ x ∈ names, (env.lookup x).map (·.2) = some (ρ x)
@@ -94,7 +103,7 @@ def subExpr (x y : Expr) : Expr :=
 theorem subExpr_eval {env : Ir.Env} {x y : Expr} {a b : BitVec 32} (hx : x.eval env = some a)
     (hy : y.eval env = some b) : (subExpr x y).eval env = some (a - b) := by
   have e : a + ~~~b + 1#32 = a - b := by
-    rw [BitVec.sub_toAdd, BitVec.neg_eq_not_add, BitVec.add_assoc]
+    rw [BitVec.sub_eq_add_neg, BitVec.neg_eq_not_add, BitVec.add_assoc]
   unfold subExpr
   split
   · simp [Expr.eval, hx, hy, e]
@@ -124,20 +133,25 @@ theorem Atom.toExpr?_eval {env : Ir.Env} {ρ : RefinedValues.Env} {a : Atom} {e 
   cases a with
   | le a b =>
     cases he
-    rw [select_eval (Term.toExpr_eval b h.right) (Term.toExpr_eval a h.left) rfl rfl]
-    simp only [CmpOp.apply, BitVec.ult, bit, Atom.Holds, decide_eq_true_eq]
+    rw [select_eval (Term.toExpr_eval b h.right) (Term.toExpr_eval a h.left) rfl rfl,
+      bit_iff (p := (Atom.le a b).Holds ρ) (q := (a.val ρ).toNat ≤ (b.val ρ).toNat) Iff.rfl]
+    simp only [CmpOp.apply, BitVec.ult, bit, decide_eq_true_eq]
     congr 1
     split <;> split <;> first | rfl | omega
   | eq a b =>
     cases he
-    rw [select_eval (Term.toExpr_eval a h.left) (Term.toExpr_eval b h.right) rfl rfl]
-    simp [CmpOp.apply, bit, Atom.Holds]
+    rw [select_eval (Term.toExpr_eval a h.left) (Term.toExpr_eval b h.right) rfl rfl,
+      bit_iff (p := (Atom.eq a b).Holds ρ) (q := a.val ρ = b.val ρ) Iff.rfl]
+    by_cases hab : a.val ρ = b.val ρ <;> simp [CmpOp.apply, bit, hab]
   | within a b tol =>
     cases he
     have ha := Term.toExpr_eval a h.left
     have hb := Term.toExpr_eval b h.right
-    rw [select_eval rfl (select_eval ha hb (subExpr_eval hb ha) (subExpr_eval ha hb)) rfl rfl]
-    simp only [CmpOp.apply, BitVec.ult, bit, Atom.Holds, decide_eq_true_eq]
+    rw [select_eval rfl (select_eval ha hb (subExpr_eval hb ha) (subExpr_eval ha hb)) rfl rfl,
+      bit_iff (p := (Atom.within a b tol).Holds ρ)
+        (q := (a.val ρ).toNat ≤ (b.val ρ).toNat + tol.toNat ∧
+          (b.val ρ).toNat ≤ (a.val ρ).toNat + tol.toNat) Iff.rfl]
+    simp only [CmpOp.apply, BitVec.ult, bit, decide_eq_true_eq]
     congr 1
     have ha' := (a.val ρ).isLt
     have hb' := (b.val ρ).isLt
@@ -151,16 +165,18 @@ theorem Atom.toExpr?_eval {env : Ir.Env} {ρ : RefinedValues.Env} {a : Atom} {e 
     cases p with
     | nonzero =>
       cases he
-      rw [select_eval ht rfl rfl rfl]
-      by_cases hz : t.val ρ = 0 <;> simp [CmpOp.apply, bit, Atom.Holds, Pred.holds, NonZero, hz]
+      rw [select_eval ht rfl rfl rfl,
+        bit_iff (p := (Atom.pred .nonzero t).Holds ρ) (q := ¬ t.val ρ = 0) Iff.rfl]
+      by_cases hz : t.val ρ = 0 <;> simp [CmpOp.apply, bit, hz]
     | below n =>
       simp only [Atom.toExpr?, Option.some.injEq] at he
       subst he
       split
       · next hn =>
-        rw [select_eval ht rfl rfl rfl]
-        simp only [CmpOp.apply, BitVec.ult, bit, Atom.Holds, Pred.holds, Below, decide_eq_true_eq,
-          BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
+        rw [select_eval ht rfl rfl rfl,
+          bit_iff (p := (Atom.pred (.below n) t).Holds ρ) (q := (t.val ρ).toNat < n) Iff.rfl]
+        simp only [CmpOp.apply, BitVec.ult, bit, decide_eq_true_eq, BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt hn]
       · next hn =>
         have := (t.val ρ).isLt
         have hb : Below n (t.val ρ) := by unfold Below; omega
@@ -210,7 +226,7 @@ theorem Contract.toExpr?_eval {env : Ir.Env} {ρ : RefinedValues.Env} :
       cases h2 : q.toExpr? with
       | none => simp [h1, h2] at he
       | some eq =>
-        simp only [h1, h2, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+        simp only [h1, h2, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
           Option.some.injEq] at he
         subst he
         rw [select_eval (toExpr?_eval h1 h.left) rfl rfl (toExpr?_eval h2 h.right)]
@@ -225,7 +241,7 @@ theorem Contract.toExpr?_eval {env : Ir.Env} {ρ : RefinedValues.Env} :
       cases h2 : q.toExpr? with
       | none => simp [h1, h2] at he
       | some eq =>
-        simp only [h1, h2, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+        simp only [h1, h2, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
           Option.some.injEq] at he
         subst he
         rw [select_eval (toExpr?_eval h1 h.left) rfl (toExpr?_eval h2 h.right) rfl]
@@ -237,7 +253,7 @@ theorem Contract.toExpr?_eval {env : Ir.Env} {ρ : RefinedValues.Env} :
     cases h1 : p.toExpr? with
     | none => simp [h1] at he
     | some ep =>
-      simp only [h1, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+      simp only [h1, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
         Option.some.injEq] at he
       subst he
       rw [select_eval (toExpr?_eval h1 h) rfl rfl rfl]
@@ -337,7 +353,7 @@ theorem monitor?_eval {sig : List String} {c : Contract} {m : Program}
     m.eval args = some (bit (c.Holds (envOf sig args))) := by
   obtain ⟨e, he, rfl, hn, hnd, -⟩ := monitor?_spec h
   simp only [Program.eval, hnd, hl, and_self, if_true, execStmts, Option.bind_eq_bind,
-    Option.some_bind]
+    Option.bind_some]
   exact Contract.toExpr?_eval he (fun x hx => agree_paramEnv hl x (hn x hx))
 
 /-- **A generated monitor returns `1` exactly where the contract holds.** -/

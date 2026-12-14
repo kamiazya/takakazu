@@ -1,4 +1,5 @@
 import EvidentStd
+import Evidentc.StringEq
 
 /-!
 # Contract predicates in the targets

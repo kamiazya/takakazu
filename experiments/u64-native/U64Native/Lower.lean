@@ -53,18 +53,19 @@ open Evidentc Evidentc.Ir Evidentc.Ir.U64
 
 /-! ## Names of halves -/
 
-theorem append_data (a b : String) : (a ++ b).data = a.data ++ b.data := rfl
+theorem append_data (a b : String) : (a ++ b).toList = a.toList ++ b.toList :=
+  String.toList_append
 
 /-- `n_hi` names the upper half of `n` only: the names of halves determine `n`. -/
 theorem append_suffix_inj {n m s : String} (h : n ++ s = m ++ s) : n = m := by
-  have := congrArg String.data h
+  have := congrArg String.toList h
   simp only [append_data] at this
   exact String.ext (List.append_cancel_right this)
 
 /-- The name of an upper half is never the name of a lower half. -/
 theorem hi_ne_lo (n m : String) : n ++ "_hi" ≠ m ++ "_lo" := by
   intro h
-  have := congrArg (fun s => s.data.getLast?) h
+  have := congrArg (fun s => s.toList.getLast?) h
   simp [append_data] at this
 
 /-! ## The pair program of a `u64` function -/
@@ -229,9 +230,9 @@ theorem execLets_toPair : ∀ (ls : List (String × Rust.Expr)) {nenv nenv' : Ru
     cases he : e.eval nenv with
     | none => simp [he] at h
     | some v =>
-      simp only [he, Option.some_bind] at h
+      simp only [he, Option.bind_some] at h
       have hp := Rust.Expr.eval_toPair hc e v he
-      rw [List.flatMap_cons, execStmts_append, execStmts_pairDecl hp hr.1, Option.some_bind]
+      rw [List.flatMap_cons, execStmts_append, execStmts_pairDecl hp hr.1, Option.bind_some]
       refine execLets_toPair ls (Corr.cons hc ⟨true, ?_⟩ ⟨true, by simp [Ir.Env.lookup]⟩ ?_) hr.2 h
       · rw [lookup_ne (Ne.symm (hi_ne_lo n n))]; simp [Ir.Env.lookup]
       · intro m hm
@@ -253,7 +254,7 @@ theorem mapM_toPair {nenv : Rust.Env} {env : Ir.Env} (hc : Corr nenv env) :
       cases hrs : rs.mapM (·.eval nenv) with
       | none => simp [hr, hrs] at h
       | some ws =>
-        simp only [hr, hrs, Option.some_bind, Option.some.injEq] at h
+        simp only [hr, hrs, Option.bind_some, Option.some.injEq] at h
         subst h
         have hp := Rust.Expr.eval_toPair hc r v hr
         simp only [List.flatMap_cons, List.cons_append, List.nil_append, List.mapM_cons,
@@ -299,7 +300,7 @@ theorem execLets_isSome : ∀ (results : List Rust.Expr) (ls : List (String × R
     ∃ ws, (Rust.execLets env ls).bind (fun r => results.mapM (·.eval r)) = some ws
   | results, [], vs, env, henv, hs, _, hr => by
     simp only [Rust.scoped, List.all_eq_true] at hs hr
-    simp only [Rust.execLets, Option.some_bind]
+    simp only [Rust.execLets, Option.bind_some]
     suffices ∀ rs : List Rust.Expr, (∀ e ∈ rs, e.within vs = true) →
         (∀ e ∈ rs, e.shiftsOk = true) → ∃ ws, rs.mapM (·.eval env) = some ws from
       this results hs hr
@@ -315,7 +316,7 @@ theorem execLets_isSome : ∀ (results : List Rust.Expr) (ls : List (String × R
     simp only [Rust.scoped, Bool.and_eq_true] at hs
     simp only [List.all_cons, Bool.and_eq_true] at hk
     obtain ⟨v, hv⟩ := Rust.Expr.eval_isSome henv e hs.1 hk.1
-    simp only [Rust.execLets, hv, Option.bind_eq_bind, Option.some_bind]
+    simp only [Rust.execLets, hv, Option.bind_eq_bind, Option.bind_some]
     apply execLets_isSome results ls (n :: vs) ((n, v) :: env) _ hs.2 hk.2 hr
     intro m hm
     simp only [List.mem_cons, List.map_cons] at hm ⊢
@@ -357,7 +358,10 @@ theorem Rust.FnDef.toPairProgram_eval (f : Rust.FnDef) (h : f.checked = true)
   simp only [Rust.FnDef.eval, ArrayProgram.eval, Rust.FnDef.toPairProgram]
   by_cases hlen : args.length = f.params.length
   · have hp := nodup_of_halfNames hnd
-    rw [if_pos ⟨hp, hlen⟩, if_pos ⟨hnd, by rw [length_halves, length_halfNames, hlen]⟩]
+    rw [if_pos ⟨hp, hlen⟩]
+    refine Eq.trans ?_ (if_pos (c := (halfNames f.params).Nodup ∧
+      (halves args).length = (halfNames f.params).length)
+      ⟨hnd, by rw [length_halves, length_halfNames, hlen]⟩).symm
     have hk : f.lets.all (fun (_, e) => e.shiftsOk) = true := by
       simp only [List.all_eq_true] at hls ⊢
       intro x hx
@@ -376,18 +380,19 @@ theorem Rust.FnDef.toPairProgram_eval (f : Rust.FnDef) (h : f.checked = true)
     cases hl : Rust.execLets (f.params.zip args) f.lets with
     | none => simp [hl] at hws
     | some nenv =>
-      simp only [hl, Option.some_bind] at hws
+      simp only [hl, Option.bind_some] at hws
       obtain ⟨env, he, hc⟩ := execLets_toPair f.lets (corr_params f.params args) hlo hl
-      simp only [he, Option.bind_eq_bind, Option.some_bind, hws, mapM_toPair hc f.results ws hws,
-        Option.map_some']
-  · rw [if_neg (fun h => hlen h.2), if_neg (fun h => hlen (by
-      have := h.2; rw [length_halves, length_halfNames] at this; omega))]
-    rfl
+      simp only [he, Option.bind_eq_bind, Option.bind_some, hws, mapM_toPair hc f.results ws hws,
+        Option.map_some]
+  · rw [if_neg (fun h => hlen h.2)]
+    exact (if_neg (c := (halfNames f.params).Nodup ∧
+      (halves args).length = (halfNames f.params).length) (fun h => hlen (by
+      have := h.2; rw [length_halves, length_halfNames] at this; omega))).symm
 
 /-! ## Reading a pair program back as a `u64` function -/
 
 /-- The name `n` of the halves `n_hi` and `n_lo`, from the name of one of them. -/
-def baseName (s : String) : String := s.dropRight 3
+def baseName (s : String) : String := (s.dropEnd 3).copy
 
 /-- The `u64` expression of a pair of `u32` expressions, by the shape of the pair. The
 result is checked by `toNative?`, not trusted. -/
@@ -469,7 +474,7 @@ theorem toNative?_eval_of (name : String) (p : ArrayProgram) (f : Rust.FnDef)
   rw [h] at e
   cases hv : f.eval args with
   | none => simp [hv] at e
-  | some ws => simp only [hv, Option.map_some', Option.some.injEq] at e; rw [halves_inj e]
+  | some ws => simp only [hv, Option.map_some, Option.some.injEq] at e; rw [halves_inj e]
 
 /-! ## The lowering option of the Rust target -/
 

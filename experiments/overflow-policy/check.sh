@@ -5,7 +5,7 @@
 #
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh),
 # evident-std and the shared evidentc library each on its own, proofs (every Lean process under
-# a bound of 4 GiB of virtual memory), the negative control of the policy lowerings (three
+# a bound of 3 GiB of resident memory), the negative control of the policy lowerings (three
 # mutated programs, the overflow check of u32_checked_add dropped without a bound, the i32
 # saturating sum with the unsigned overflow test, and the checked sum that the lowering
 # checkedWith builds with the bound test of fits written with <= in place of <, must each pass the IR check and be refuted on known arguments by evaluation in the
@@ -35,8 +35,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -75,11 +75,15 @@ step "lake build of evident-std alone (std/, Lean core only)"
 step "lake build of the shared evidentc library alone (repository root, no mathlib)"
 (cd ../.. && lake build)
 
-# The memory bound of every Lean process that builds this package: 4 GiB of virtual memory
-# (ulimit -v, in KiB).
-mem_kib=4194304
-step "lake build (checks the proofs), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process that builds this package: resident memory, in KiB
+# (scripts/lean-mem.py, which stops the command as soon as one of its processes is over it). The
+# bound of virtual memory only stops a runaway allocation between two readings of the resident
+# memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build (checks the proofs), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 
 step "the known arguments have teeth: three mutated programs pass the check and are refuted on them"
 cat > out/teeth-mutants.lean <<'LEAN'
@@ -128,7 +132,7 @@ example : known.all (fun (a, b) => offByOne.eval [a, b] ==
 -- The same statements for the programs of OverflowPolicy are refuted by their theorems
 -- (u32CheckedAdd_eval, i32SaturatingAdd_eval, checked_eval), which hold on every argument.
 LEAN
-if ! (ulimit -v "$mem_kib" && lake env lean out/teeth-mutants.lean) > out/teeth-mutants.log 2>&1; then
+if ! $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean out/teeth-mutants.lean > out/teeth-mutants.log 2>&1; then
   cat out/teeth-mutants.log >&2
   echo "the mutated programs were not all refuted on the known arguments" >&2
   exit 1

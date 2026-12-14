@@ -703,7 +703,7 @@ theorem declsEval_shareBlock (e : Expr) (t : String) (he : e.reads t = false) :
     · cases h' : shareBlock e t ds rs with
       | none => simp [h'] at h
       | some r' =>
-        simp only [h', Option.map_some', Option.some.injEq] at h
+        simp only [h', Option.map_some, Option.some.injEq] at h
         subst h
         simp only [declsEval_cons]
         congr 1
@@ -813,7 +813,7 @@ theorem shareBlock_length (e : Expr) (t : String) :
     · cases h' : shareBlock e t ds rs with
       | none => simp [h'] at h
       | some r' =>
-        simp only [h', Option.map_some', Option.some.injEq] at h
+        simp only [h', Option.map_some, Option.some.injEq] at h
         subst h
         exact shareBlock_length e t ds rs r' h'
 
@@ -916,23 +916,24 @@ def ArrayProgram.shareHorner (p : ArrayProgram) : ArrayProgram × List String ×
 
 theorem ArrayProgram.eval_shareHorner (p : ArrayProgram) (args : List (BitVec 32)) :
     p.shareHorner.1.eval args = p.eval args := by
-  simp only [ArrayProgram.shareHorner, ArrayProgram.shared]
+  simp only [ArrayProgram.shareHorner]
   split
-  · split
-    · rw [ArrayProgram.eval_shareAll, ArrayProgram.eval_hornerForm]
-    · rw [ArrayProgram.eval_shareAll]
-  · rw [ArrayProgram.eval_shareAll]
+  · by_cases hc : p.hornerForm.shared.fst.cheaper p.shared.fst = true
+    · rw [if_pos hc]; simp only [ArrayProgram.shared]
+      rw [ArrayProgram.eval_shareAll, ArrayProgram.eval_hornerForm]
+    · rw [if_neg hc]; simp only [ArrayProgram.shared]; rw [ArrayProgram.eval_shareAll]
+  · simp only [ArrayProgram.shared]; rw [ArrayProgram.eval_shareAll]
 
 theorem ArrayProgram.checked_shareHorner (p : ArrayProgram) (h : p.checked = true) :
     p.shareHorner.1.checked = true := by
-  simp only [ArrayProgram.shareHorner, ArrayProgram.shared]
+  simp only [ArrayProgram.shareHorner]
   split
   · next hh =>
     simp only [Bool.and_eq_true] at hh
-    split
-    · exact ArrayProgram.checked_shareAll _ _ _ hh.2
-    · exact ArrayProgram.checked_shareAll _ _ _ h
-  · exact ArrayProgram.checked_shareAll _ _ _ h
+    by_cases hc : p.hornerForm.shared.fst.cheaper p.shared.fst = true
+    · rw [if_pos hc]; simp only [ArrayProgram.shared]; exact ArrayProgram.checked_shareAll _ _ _ hh.2
+    · rw [if_neg hc]; simp only [ArrayProgram.shared]; exact ArrayProgram.checked_shareAll _ _ _ h
+  · simp only [ArrayProgram.shared]; exact ArrayProgram.checked_shareAll _ _ _ h
 
 /-- The rewrite and its record, computed together: folding, kept if the result is checked,
 then sharing, after Horner's form where that is cheaper (`shareHorner`). Use
@@ -988,12 +989,13 @@ theorem ArrayProgram.length_shareAll :
 
 theorem ArrayProgram.length_shareHorner (p : ArrayProgram) :
     p.shareHorner.1.results.length = p.results.length := by
-  simp only [ArrayProgram.shareHorner, ArrayProgram.shared]
+  simp only [ArrayProgram.shareHorner]
   split
-  · split
-    · rw [ArrayProgram.length_shareAll]; simp [ArrayProgram.hornerForm]
-    · rw [ArrayProgram.length_shareAll]
-  · rw [ArrayProgram.length_shareAll]
+  · by_cases hc : p.hornerForm.shared.fst.cheaper p.shared.fst = true
+    · rw [if_pos hc]; simp only [ArrayProgram.shared]
+      rw [ArrayProgram.length_shareAll]; simp [ArrayProgram.hornerForm]
+    · rw [if_neg hc]; simp only [ArrayProgram.shared]; rw [ArrayProgram.length_shareAll]
+  · simp only [ArrayProgram.shared]; rw [ArrayProgram.length_shareAll]
 
 theorem ArrayProgram.length_rewrite (p : ArrayProgram) : p.rewrite.1.results.length = p.results.length := by
   simp only [ArrayProgram.rewrite, ArrayProgram.rewritten, ArrayProgram.rewriteCore]
@@ -1020,14 +1022,14 @@ def Program.toArray (p : Program) : ArrayProgram := ⟨p.params, p.body, [p.resu
 
 theorem Program.toArray_eval (p : Program) (args : List (BitVec 32)) :
     p.toArray.eval args = (p.eval args).map ([·]) := by
-  simp only [ArrayProgram.eval, Program.eval, Program.toArray]
-  split
-  · cases execStmts (paramEnv p.params args) p.body with
+  by_cases hc : p.params.Nodup ∧ args.length = p.params.length
+  · simp only [ArrayProgram.eval, Program.eval, Program.toArray, hc, and_self, ↓reduceIte]
+    cases execStmts (paramEnv p.params args) p.body with
     | none => rfl
     | some env =>
-      simp only [Option.bind_eq_bind, Option.some_bind, List.mapM_cons, List.mapM_nil]
+      simp only [Option.bind_eq_bind, Option.bind_some, List.mapM_cons, List.mapM_nil]
       cases p.result.eval env <;> rfl
-  · rfl
+  · simp only [ArrayProgram.eval, Program.eval, Program.toArray, hc, ↓reduceIte]; rfl
 
 /-- The rewrite of the program with the one result (`ArrayProgram.rewrite`), kept if it is
 checked, and its record, computed together. Use `Program.rewrite`. -/

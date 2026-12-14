@@ -65,6 +65,9 @@ rounding has the same extremes, at `δ = ±ε`, as the product of `k` independen
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace DeriveRayleigh
 
 open Evidentc Evidentc.Binary32 Binary32Real
@@ -177,7 +180,7 @@ theorem sky_f32_error (x : BitVec 32) (hx : isFinite x = true) (h1 : 1 ≤ toRea
   have hmax : max ((1 + u) ^ 2 / (1 - u) ^ 7 - 1) (1 - (1 - u) ^ 2 / (1 + u) ^ 7) =
       (1 + u) ^ 2 / (1 - u) ^ 7 - 1 := by
     apply max_eq_left; unfold u; norm_num
-  simpa only [hmax] using he
+  simpa only [hmax, skyExpr] using he
 
 /-! ### WGSL -/
 

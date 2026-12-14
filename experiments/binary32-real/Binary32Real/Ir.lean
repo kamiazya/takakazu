@@ -30,6 +30,9 @@ This module depends on the shared evidentc library (for the IR); evidentc does n
 this package or on mathlib.
 -/
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace Binary32Real
 
 open Evidentc
@@ -143,7 +146,7 @@ theorem ofIrProgram_evalWith_let {F : Type} (ops : Binary32Ops F) (param n : Str
     have hy := Expr.ofIr_evalWith ops [] _ _ hp d d' hd.1 y hvd
     simp only [Ir.F32Program.evalWith, Ir.bindParams, Ir.execStmts, Ir.execFDecls, hvd,
       List.map, List.nodup_cons, List.mem_nil_iff, not_false_eq_true, List.nodup_nil, and_self,
-      if_true, Option.bind_eq_bind, Option.some_bind, Option.bind_some, Option.pure_def] at hz
+      if_true, Option.bind_eq_bind, Option.bind_some, Option.bind_some, Option.pure_def] at hz
     apply Expr.ofIr_evalWith ops [] ((n, y) :: [(param, x)]) _ _ r r' hd.2 z hz
     intro m v hm
     by_cases hmn : m = n
@@ -170,7 +173,7 @@ def ArgsAgree {F : Type} (params : List (String × Ir.Ty)) (args : List (BitVec 
 theorem argsAgree_single {F : Type} (param : String) (x : F) :
     ArgsAgree [(param, .f32)] [.inr x] (fun _ => x) := by
   intro env fenv hb n y hn
-  simp only [Ir.bindParams, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
+  simp only [Ir.bindParams, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
     Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨-, rfl⟩ := hb
   by_cases hnp : n = param
@@ -198,7 +201,7 @@ theorem argsAgree_f32 {F : Type} (d : F) :
     | some ef =>
       obtain ⟨env', fenv'⟩ := ef
       rw [hr] at hb
-      simp only [Option.some_bind, Option.some.injEq, Prod.mk.injEq] at hb
+      simp only [Option.bind_some, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨-, rfl⟩ := hb
       by_cases hnm : n = m
       · subst hnm
@@ -213,8 +216,8 @@ theorem argsAgree_f32 {F : Type} (d : F) :
 theorem declsOfIr_cons {n : String} {d : Ir.FExpr} {ds : List (String × Ir.FExpr)}
     {ds' : List (String × Expr)} (h : declsOfIr ((n, d) :: ds) = some ds') :
     ∃ d' ds'', Expr.ofIr d = some d' ∧ declsOfIr ds = some ds'' ∧ ds' = (n, d') :: ds'' := by
-  cases hd : Expr.ofIr d <;> cases hds : declsOfIr ds <;>
-    simp_all [declsOfIr, List.mapM_cons]
+  rw [declsOfIr, List.mapM_cons, ← declsOfIr] at h
+  cases hd : Expr.ofIr d <;> cases hds : declsOfIr ds <;> simp_all
 
 /-- Reading the declaration `n` bound to `y` keeps the agreement of `σ` with the environment. -/
 theorem agree_cons {F : Type} {fenv : List (String × F)} {σ : String → F}
@@ -244,7 +247,7 @@ theorem execFDecls_substDecls {F : Type} (ops : Binary32Ops F) (env : Ir.Env) (r
   | [], ds', h, fenv, σ, hσ, z, hz => by
     simp only [declsOfIr, List.mapM_nil, Option.pure_def, Option.some.injEq] at h
     subst h
-    simp only [Ir.execFDecls, Option.bind_eq_bind, Option.some_bind] at hz
+    simp only [Ir.execFDecls, Option.bind_eq_bind, Option.bind_some] at hz
     exact Expr.ofIr_evalWith ops env fenv σ hσ r r' hr z hz
   | (n, d) :: ds, ds', h, fenv, σ, hσ, z, hz => by
     obtain ⟨d', ds'', hd, hds, rfl⟩ := declsOfIr_cons h
@@ -252,7 +255,7 @@ theorem execFDecls_substDecls {F : Type} (ops : Binary32Ops F) (env : Ir.Env) (r
     | none => simp [Ir.execFDecls, hvd] at hz
     | some y =>
       have hy := Expr.ofIr_evalWith ops env fenv σ hσ d d' hd y hvd
-      simp only [Ir.execFDecls, hvd, Option.bind_eq_bind, Option.some_bind] at hz
+      simp only [Ir.execFDecls, hvd, Option.bind_eq_bind, Option.bind_some] at hz
       rw [execFDecls_substDecls ops env r r' hr ds ds'' hds _ _ (agree_cons hσ n y) z hz, hy]
       simp only [Expr.substDecls, Expr.evalF32_subst]
 
@@ -272,7 +275,7 @@ theorem F32Program.evalWith_some {F : Type} (ops : Binary32Ops F) (p : Ir.F32Pro
       cases hs : Ir.execStmts env p.body with
       | none => simp [hb, hs] at hz
       | some env' =>
-        simp only [hb, hs, Option.bind_eq_bind, Option.some_bind] at hz
+        simp only [hb, hs, Option.bind_eq_bind, Option.bind_some] at hz
         exact ⟨env, fenv, env', rfl, hs, hz⟩
   · cases hz
 

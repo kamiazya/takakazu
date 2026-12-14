@@ -52,7 +52,7 @@ theorem F32ArrayProgram.length_evalWith (p : F32ArrayProgram) (args : List (BitV
         cases hd : execFDecls ops env p.decls ef.2 with
         | none => simp [hb, hs, hd] at h
         | some fenv =>
-          simp only [hb, hs, hd, Option.bind_eq_bind, Option.some_bind] at h
+          simp only [hb, hs, hd, Option.bind_eq_bind, Option.bind_some] at h
           exact length_of_mapM_eq_some _ _ _ h
   · cases h
 

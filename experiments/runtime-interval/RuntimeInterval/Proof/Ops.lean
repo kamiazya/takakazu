@@ -19,6 +19,9 @@ by `toReal`.
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace RuntimeInterval
 
 open Evidentc Evidentc.Binary32 Binary32Real
@@ -344,7 +347,7 @@ theorem lo_split {a : BitVec 32} {x : ℝ} (ha : LoOk a x) :
     Neg a ∨ (isFinite a = true ∧ 0 ≤ toReal a ∧ toReal a ≤ x) := by
   rcases ha with h | ⟨hf, h⟩
   · exact Or.inl (Or.inl h)
-  · rcases lt_or_le (toReal a) 0 with h0 | h0
+  · rcases lt_or_ge (toReal a) 0 with h0 | h0
     · exact Or.inl (Or.inr ⟨hf, h0⟩)
     · exact Or.inr ⟨hf, h0, h⟩
 
@@ -352,7 +355,7 @@ theorem hi_split {b : BitVec 32} {x : ℝ} (hb : HiOk b x) :
     Pos b ∨ (isFinite b = true ∧ toReal b ≤ 0 ∧ x ≤ toReal b) := by
   rcases hb with h | ⟨hf, h⟩
   · exact Or.inl (Or.inl h)
-  · rcases lt_or_le 0 (toReal b) with h0 | h0
+  · rcases lt_or_ge 0 (toReal b) with h0 | h0
     · exact Or.inl (Or.inr ⟨hf, h0⟩)
     · exact Or.inr ⟨hf, h0, h⟩
 
@@ -372,7 +375,7 @@ theorem loMul_loOk {a b c d : BitVec 32} {x y : ℝ} (ha : LoOk a x) (hb : HiOk 
     (hc : LoOk c y) (hd : HiOk d y) : LoOk (loMul a b c d) (x * y) := by
   unfold loMul
   apply loOk_min4
-  rcases le_or_lt 0 x with hx | hx <;> rcases le_or_lt 0 y with hy | hy
+  rcases le_or_gt 0 x with hx | hx <;> rcases le_or_gt 0 y with hy | hy
   · -- x ≥ 0, y ≥ 0
     have ht : 0 ≤ x * y := mul_nonneg hx hy
     rcases lo_split ha with hna | ⟨hfa, ha0, hax⟩

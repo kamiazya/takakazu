@@ -34,8 +34,10 @@ versions (4.36) instead report an axiom that the tactic adds for that proof, nam
 theorem: NAME._native.TACTIC.ax_I or NAME._native.TACTIC.ax_I_J, as in
 'M.t' depends on axioms: [propext, M.t._native.native_decide.ax_1_1]. Both forms are read as
 Lean.ofReduceBool, for every option above, when the auxiliary axiom's prefix is the name of
-the theorem reported; an auxiliary axiom named after another theorem is an axiom like any
-other. Such a name could also be declared by hand with `axiom`; scripts/lint-experiments.py
+the theorem reported or of a theorem that --native names: a theorem that uses a proof by
+native evaluation depends on that proof's auxiliary axiom, named after the proof, and must
+itself be named with --native to be accepted. An auxiliary axiom named after any other
+theorem is an axiom like any other. Such a name could also be declared by hand with `axiom`; scripts/lint-experiments.py
 reports the keyword `axiom` anywhere outside comments and strings in the Lean sources of the
 experiments and shared packages, and the usual ways a program adds an axiom (axiomDecl,
 axiomInfo, AxiomVal, mkAxiomVal). A metaprogram that parses a string, or builds the command
@@ -60,10 +62,11 @@ SORRY = "sorryAx"
 NATIVE_AUX = r"\._native\.[A-Za-z_][A-Za-z0-9_]*\.ax(?:_[0-9]+)+"
 
 
-def as_native(name, axiom):
+def as_native(name, axiom, native=()):
     """`axiom` as the check reads it in the report of `name`: Lean.ofReduceBool for an
-    auxiliary axiom of native evaluation named after `name`, else unchanged."""
-    if re.fullmatch(re.escape(name) + NATIVE_AUX, axiom):
+    auxiliary axiom of native evaluation named after `name` or after a theorem in `native`,
+    else unchanged."""
+    if any(re.fullmatch(re.escape(owner) + NATIVE_AUX, axiom) for owner in (name, *native)):
         return NATIVE
     return axiom
 
@@ -103,7 +106,7 @@ def check(text, allowed=STANDARD, count=None, native=(), exact=False):
     complete = not problems
     accepted = []
     for name, printed in reports:
-        axioms = list(dict.fromkeys(as_native(name, axiom) for axiom in printed))
+        axioms = list(dict.fromkeys(as_native(name, axiom, native) for axiom in printed))
         found = []
         for axiom in axioms:
             if axiom == SORRY:
@@ -236,9 +239,18 @@ CASES = [
     ("Lean 4.36: an auxiliary axiom in a theorem that --native does not name",
      NEW_NATIVE, {"native": ("M.one",)},
      ["'M.t' depends on Lean.ofReduceBool"]),
-    ("Lean 4.36: an auxiliary axiom named after another theorem",
+    ("Lean 4.36: an auxiliary axiom named after another theorem that --native names, "
+     "in a theorem that --native names",
      "'M.u' depends on axioms: [propext, M.t._native.native_decide.ax_1_1]\n",
-     {"native": ("M.t", "M.u")},
+     {"native": ("M.t", "M.u")}, None),
+    ("Lean 4.36: an auxiliary axiom named after another theorem that --native names, "
+     "in a theorem that --native does not name",
+     "'M.u' depends on axioms: [propext, M.t._native.native_decide.ax_1_1]\n",
+     {"native": ("M.t",)},
+     ["'M.u' depends on Lean.ofReduceBool"]),
+    ("Lean 4.36: an auxiliary axiom named after a theorem that --native does not name",
+     "'M.u' depends on axioms: [propext, M.t._native.native_decide.ax_1_1]\n",
+     {"native": ("M.u",)},
      ["'M.u' depends on M.t._native.native_decide.ax_1_1, which is not an allowed axiom"]),
     ("Lean 4.36: a name that only starts like an auxiliary axiom",
      "'M.t' depends on axioms: [propext, M.t._native.native_decide.ax_1_1.extra]\n",

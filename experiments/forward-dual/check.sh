@@ -6,9 +6,9 @@
 # Steps: the self-test of the shared checker of emitted code (scripts/check-generated.sh);
 # evident-std and the shared evidentc library each on its own; the mathlib build cache; the
 # definitions (ForwardDual.Defs, Lean core and evidentc only) and the generator executable,
-# every Lean process under a bound of 4 GiB of virtual memory; the proofs (ForwardDual.Proof.*,
+# every Lean process under a bound of 3 GiB of resident memory; the proofs (ForwardDual.Proof.*,
 # with mathlib; the negative controls of the model, ForwardDual/Proof/Controls.lean, are
-# theorems, checked by the build), every Lean process under 8 GiB; no native_decide; axioms of
+# theorems, checked by the build), every Lean process under 6 GiB; no native_decide; axioms of
 # the theorems (none may trust Lean.ofReduceBool), and every theorem that a proven or refuted
 # claim of the manifest names must be among them; code generation (rust, wesl, vectors,
 # manifest); the member `guarantees` of the manifest (the value and the derivative each name
@@ -40,8 +40,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bounds of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -93,14 +93,19 @@ for attempt in 1 2 3; do
   sleep $((attempt * 20))
 done
 
-# The memory bounds of every Lean process (ulimit -v, in KiB).
-mem_core_kib=4194304
-mem_mathlib_kib=8388608
-step "the definitions and the generator (no mathlib), every process under $((mem_core_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_core_kib" && lake build ForwardDual.Defs generate)
+# The memory bounds of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). A Lean process that imports
+# mathlib gets twice the bound of one without it, as under the former bounds of virtual memory.
+# The bound of virtual memory only stops a runaway allocation between two readings.
+rss_core_kib=3145728
+rss_mathlib_kib=6291456
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "the definitions and the generator (no mathlib), every process under $((rss_core_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_core_kib" --vm-kib "$vm_kib" -- lake build ForwardDual.Defs generate
 
-step "lake build (checks the proofs and the negative controls), every process under $((mem_mathlib_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_mathlib_kib" && lake build)
+step "lake build (checks the proofs and the negative controls), every process under $((rss_mathlib_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_mathlib_kib" --vm-kib "$vm_kib" -- lake build
 
 step "the definitions and the generator import no mathlib"
 if grep -n "^import Mathlib" ForwardDual/Defs.lean Main.lean; then
@@ -115,7 +120,7 @@ if grep -rnw -e "native_decide" -e "sorry" -e "axiom" ForwardDual ForwardDual.le
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_mathlib_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_mathlib_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
 python3 -I ../../scripts/check-axioms.py check --count 25 <<<"$axioms"

@@ -23,6 +23,9 @@ used for `⌊x⌋`.
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace Binary32Real
 
 open Evidentc Evidentc.Binary32
@@ -152,7 +155,8 @@ theorem toReal_ofRat_nat (n : ℕ) (h1 : 1 ≤ n) (h2 : n < 2 ^ 24) :
   refine ⟨hf, ?_⟩
   rw [hv]; unfold sgn
   have : (2 : ℝ) ^ 149 ≠ 0 := by positivity
-  simp only [if_false, one_mul, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, Nat.cast_one, div_one]
+  simp only [Bool.false_eq_true, ↓reduceIte, one_mul, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat,
+    Nat.cast_one, div_one]
   field_simp
 
 /-- `units x / 2^149` is `⌊x⌋` for `x ≥ 0`: it is at most `x`, and `x` is below its successor. -/

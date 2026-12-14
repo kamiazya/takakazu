@@ -111,6 +111,7 @@ theorem U32ParamProgram.checked_nil (c : IndexedProgram) :
     (U32ParamProgram.mk [] c).checked = c.checked := by
   simp [U32ParamProgram.checked, IndexedProgram.checked, U32ParamProgram.names,
     U32ParamProgram.paramsRead]
+  rfl
 
 /-- With the array named `state`, a program without parameters passes the check exactly when its
 core program does. -/
@@ -166,7 +167,7 @@ theorem U32ParamProgram.runWith_eq_run (o : Oob) (p : U32ParamProgram) (h : p.ch
     cases bindParams (U32ParamProgram.typed p.params) (U32ParamProgram.args args) with
     | none => rfl
     | some ef =>
-      simp only [Option.bind_eq_bind, Option.some_bind]
+      simp only [Option.bind_eq_bind, Option.bind_some]
       rw [(execIStmts_inRange o Oob.trap p.core.len [] [] p.core.body hb (ef.1, s)
         ⟨fun n c hc => by simp at hc, hs.2, HoldsAny.nil _⟩).1]
   · rfl

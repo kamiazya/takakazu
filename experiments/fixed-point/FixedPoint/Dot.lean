@@ -202,7 +202,7 @@ theorem dotChecked_eq (acc : Format) (hacc : acc = ⟨true, 32, acc.frac⟩) (xm
     have h2 : acc.fit .checked (c * x + dotInt cs xs) = some (c * x + dotInt cs xs) :=
       Format.fit_of_inRange acc (by rw [hacc]; exact Nat.zero_lt_succ _) _ (hin _ (by omega))
     refine ⟨?_, hsum⟩
-    simp only [dotChecked, h1, ih, h2, dotInt, Option.bind_eq_bind, Option.some_bind]
+    simp only [dotChecked, h1, ih, h2, dotInt, Option.bind_eq_bind, Option.bind_some]
 
 theorem mapM_fit (F : Format) (hw : 0 < F.width) :
     ∀ (xs : List Int), (∀ x ∈ xs, F.InRange x) → xs.mapM (F.fit .checked) = some xs
@@ -223,7 +223,7 @@ theorem term_err (a b X C : Int) (d cden K : Nat)
     omega
   rw [he]
   have h1 := Int.natAbs_add_le (C * cden * (X * d - a * K)) (a * K * (C * cden - b * K))
-  simp only [Int.natAbs_mul, Int.natAbs_ofNat] at h1
+  simp only [Int.natAbs_mul, Int.natAbs_natCast] at h1
   have h2 := Nat.mul_le_mul_left (C.natAbs * cden) hX
   have h3 := Nat.mul_le_mul_left (a.natAbs * K) hC
   simp only [Nat.two_mul, Nat.mul_two] at h1 h2 h3 ⊢
@@ -279,13 +279,13 @@ theorem absSum_range (lo hi : Int) (rden d : Nat) :
     have ih := absSum_range lo hi rden d as (fun y hy => h y (List.mem_cons_of_mem _ hy))
     have ha : a.natAbs * rden ≤ max lo.natAbs hi.natAbs * d := by
       have e1 : ((a.natAbs * rden : Nat) : Int) = (a * rden).natAbs := by
-        rw [Int.natAbs_mul, Int.natAbs_ofNat]
+        rw [Int.natAbs_mul, Int.natAbs_natCast]
       have e2 : ((max lo.natAbs hi.natAbs * d : Nat) : Int) =
           (max lo.natAbs hi.natAbs : Nat) * (d : Int) := Int.natCast_mul _ _
       have m1 : (lo * d).natAbs ≤ max lo.natAbs hi.natAbs * d := by
-        rw [Int.natAbs_mul, Int.natAbs_ofNat]; exact Nat.mul_le_mul_right _ (Nat.le_max_left ..)
+        rw [Int.natAbs_mul, Int.natAbs_natCast]; exact Nat.mul_le_mul_right _ (Nat.le_max_left ..)
       have m2 : (hi * d).natAbs ≤ max lo.natAbs hi.natAbs * d := by
-        rw [Int.natAbs_mul, Int.natAbs_ofNat]; exact Nat.mul_le_mul_right _ (Nat.le_max_right ..)
+        rw [Int.natAbs_mul, Int.natAbs_natCast]; exact Nat.mul_le_mul_right _ (Nat.le_max_right ..)
       omega
     simp only [absSum, List.length_cons, Nat.add_mul, Nat.one_mul]
     omega
@@ -303,7 +303,7 @@ theorem encode_le_xmax (P : Problem) (f : Nat) (hr : 0 < P.rden) {a : Int} {d : 
   -- 2 · |X| · d ≤ d + 2 · |a| · K, then times rden, and |a| · rden ≤ amax · d
   have h1 : 2 * (X.natAbs * d) ≤ d + 2 * (a.natAbs * 2 ^ f) := by
     have t := Int.natAbs_add_le (X * d - a * (2 ^ f : Nat)) (a * (2 ^ f : Nat))
-    rw [Int.sub_add_cancel, Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_ofNat, Int.natAbs_ofNat] at t
+    rw [Int.sub_add_cancel, Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_natCast, Int.natAbs_natCast] at t
     omega
   have h2 := Nat.mul_le_mul_right P.rden h1
   have h3 := Nat.mul_le_mul_left (2 * 2 ^ f) hA
@@ -319,7 +319,7 @@ theorem dotChecked_some (acc : Format) :
   | [], _, v, h => by simp [dotChecked] at h; simp [dotInt, h]
   | _ :: _, [], v, h => by simp [dotChecked] at h; simp [dotInt, h]
   | c :: cs, x :: xs, v, h => by
-    simp only [dotChecked, Option.bind_eq_bind, Option.bind_eq_some] at h
+    simp only [dotChecked, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨p, hp, t, ht, hv⟩ := h
     have hp' : p = c * x := by
       simp only [Format.fit] at hp; split at hp <;> simp_all
@@ -332,7 +332,7 @@ theorem mapM_fit_some (F : Format) :
   | [], ys, h => by simp at h; exact h
   | x :: xs, ys, h => by
     rw [List.mapM_cons] at h
-    simp only [Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def, Option.some.injEq] at h
+    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
     obtain ⟨y, hy, zs, hzs, rfl⟩ := h
     have : y = x := by simp only [Format.fit] at hy; split at hy <;> simp_all
     rw [this, mapM_fit_some F xs zs hzs]
@@ -340,7 +340,7 @@ theorem mapM_fit_some (F : Format) :
 /-- The value of a run: the sum of products rounded by the mode. -/
 theorem run_some {pl : Plan} {mode : Mode} {xs : List Int} {y : Int} (h : pl.run mode xs = some y) :
     y = divRound mode (dotInt pl.qcoeffs xs) (2 ^ pl.frac) := by
-  simp only [Plan.run, Option.bind_eq_bind, Option.bind_eq_some] at h
+  simp only [Plan.run, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨ys, hys, s, hs, hy⟩ := h
   rw [mapM_fit_some _ xs ys hys] at hs
   rw [← dotChecked_some _ _ _ s hs]
@@ -401,7 +401,7 @@ theorem planAt_sound (P : Problem) (f : Nat) (hv : P.valid = true) (he : P.error
         rw [show S - (S - divRound P.mode S (2 ^ f) * (2 ^ f : Nat)) =
           divRound P.mode S (2 ^ f) * (2 ^ f : Nat) by omega] at this
         omega
-      rw [Int.natAbs_mul, Int.natAbs_ofNat] at t2
+      rw [Int.natAbs_mul, Int.natAbs_natCast] at t2
       have : 2 * (S - divRound P.mode S (2 ^ f) * (2 ^ f : Nat)).natAbs ≤ 2 * 2 ^ f :=
         Nat.le_trans hy (Nat.mul_le_mul_right _ hhalves)
       omega
@@ -413,7 +413,7 @@ theorem planAt_sound (P : Problem) (f : Nat) (hv : P.valid = true) (he : P.error
     Format.fit_of_inRange _ (by simp [Problem.planAt]) _
       (signed_inRange (Nat.lt_of_le_of_lt hyb (lt_bitsFor _)))
   refine ⟨divRound P.mode S (2 ^ f), ?_, ?_⟩
-  · simp only [Plan.run, hin, Option.bind_eq_bind, Option.some_bind]
+  · simp only [Plan.run, hin, Option.bind_eq_bind, Option.bind_some]
     simp only [Problem.planAt] at hdot hout ⊢
     rw [hdot]
     exact hout
@@ -440,7 +440,7 @@ theorem planAt_sound (P : Problem) (f : Nat) (hv : P.valid = true) (he : P.error
         (S - y * K).natAbs * (d * P.cden) + (S * (d * P.cden) - Pd * (K * K)).natAbs := by
       have t := Int.natAbs_add_le (-((S - y * K) * (d * P.cden))) (S * (d * P.cden) - Pd * (K * K))
       rw [← hid, Int.natAbs_neg] at t
-      simp only [Int.natAbs_mul, Int.natAbs_ofNat] at t
+      simp only [Int.natAbs_mul, Int.natAbs_natCast] at t
       exact t
     generalize (y * d * P.cden - K * Pd).natAbs = e at F1 ⊢
     generalize (S - y * K).natAbs = u at F1 hy
@@ -468,7 +468,7 @@ theorem derive_sound {P : Problem} {pl : Plan} (h : P.derive = some pl) (as : Li
   simp only [Problem.derive] at h
   split at h
   · rename_i hv
-    obtain ⟨f, hf, rfl⟩ := Option.map_eq_some'.1 h
+    obtain ⟨f, hf, rfl⟩ := Option.map_eq_some_iff.1 h
     have hp := List.find?_some hf
     simp only [Bool.and_eq_true] at hp
     exact planAt_sound P f hv hp.1 hp.2 as d hd hlen hr

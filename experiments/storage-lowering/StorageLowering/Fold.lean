@@ -71,7 +71,7 @@ theorem fold_frames (G : List τ) (hG : Frames inv cell W m len A G) :
       have ih := fold_frames G hG L (fun t' ht' => hsub t' (List.mem_cons_of_mem _ ht'))
         (List.nodup_cons.mp hnd).2
         (fun a ha b hb => hd a (List.mem_cons_of_mem _ ha) b (List.mem_cons_of_mem _ hb)) S' hS' hag'
-      simp only [Option.bind_eq_bind, Option.some_bind]
+      simp only [Option.bind_eq_bind, Option.bind_some]
       refine ⟨?_, fun R hR => ?_⟩
       · rw [ih.1]
         constructor
@@ -193,11 +193,11 @@ theorem mapM_some {α : Type} (f : α → Option Nat) :
     cases hx : f x with
     | none => rw [hx] at h; cases h
     | some y =>
-      rw [hx, Option.some_bind] at h
+      rw [hx, Option.bind_some] at h
       cases hxs : xs.mapM f with
       | none => rw [hxs] at h; cases h
       | some ys' =>
-        rw [hxs, Option.some_bind, Option.some.injEq] at h
+        rw [hxs, Option.bind_some, Option.some.injEq] at h
         subst h
         obtain ⟨h1, h2⟩ := mapM_some f xs ys' hxs
         refine ⟨by rw [List.map_cons, hx, h1]; rfl, fun z hz => ?_⟩

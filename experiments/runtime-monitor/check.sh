@@ -7,8 +7,8 @@
 # evident-std and the shared evidentc library each on its own; the proofs, the concrete
 # instances and the negative controls (decided by the kernel) and the generator (Lean core,
 # evidentc, experiments/refined-values, experiments/overflow-policy and
-# experiments/contract-vacuity, no mathlib, every Lean process under a bound of 4 GiB of
-# virtual memory); no native_decide; the direct imports of the three files of the core
+# experiments/contract-vacuity, no mathlib, every Lean process under a bound of 3 GiB of
+# resident memory); no native_decide; the direct imports of the three files of the core
 # (Contract, Outcome, Record), which must not name the IR or a lowering (what they reach
 # through those imports is not examined); axioms of the
 # theorems (none may trust Lean.ofReduceBool), and every theorem that a proven claim of the
@@ -45,8 +45,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -82,13 +82,17 @@ bash "$checker" self-test out/check-generated-self-test
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)
 
-# The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=4194304
-step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../.. && ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). The bound of virtual memory
+# only stops a runaway allocation between two readings of the resident memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
-step "lake build (checks the proofs, the concrete instances and the negative controls), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+step "lake build (checks the proofs, the concrete instances and the negative controls), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 
 step "no native_decide in the sources"
 if grep -rn "native_decide" RuntimeMonitor RuntimeMonitor.lean Main.lean; then
@@ -105,7 +109,7 @@ want='import Evidentc.Target.Binary32;import RefinedValues.Erase;import RuntimeM
 [ "$imports" = "$want" ] || { echo "the imports of the core are '$imports', expected '$want'" >&2; exit 1; }
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # No proof here may trust the compiler (Lean.ofReduceBool).
 python3 -I ../../scripts/check-axioms.py check --count 68 <<<"$axioms"

@@ -34,6 +34,9 @@ bit patterns are about this repository's `Evidentc.Binary32` and are stated here
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace ExpTotal.Bound
 
 open Evidentc Evidentc.Binary32 Binary32Real ExpTotal
@@ -279,7 +282,7 @@ theorem square_err (e A s η : ℝ) (hA : 0 < A) (he : |e - A| ≤ 6 * u * A)
       _ = (12 * u + 36 * u ^ 2) * (A * A) := by ring
   have h2 : e * e ≤ (1 + 6 * u) ^ 2 * (A * A) := by nlinarith
   have h3 : |s - A * A| ≤ |s - e * e| + |e * e - A * A| := by
-    have := abs_add (s - e * e) (e * e - A * A); rwa [show s - e * e + (e * e - A * A) = s - A * A by ring] at this
+    have := abs_add_le (s - e * e) (e * e - A * A); rwa [show s - e * e + (e * e - A * A) = s - A * A by ring] at this
   have h4 : u * (e * e) ≤ u * ((1 + 6 * u) ^ 2 * (A * A)) := mul_le_mul_of_nonneg_left h2 hu0.le
   have hc : (12 * u + 36 * u ^ 2) + u * (1 + 6 * u) ^ 2 ≤ 13.0001 * u := by
     have : u * (48 * u + 36 * u ^ 2) ≤ u * 0.0001 :=
@@ -441,7 +444,7 @@ theorem square_branch (x : BitVec 32) (hx : isFinite x = true) (hbig : 87 < |toR
     rw [hhv, abs_div, abs_two]; linarith
   obtain ⟨e, he, hef, heb⟩ := exp_value_some _ hhf hh87
   refine ⟨e, mul e e, ?_, rfl, hef, by rw [← hhv]; exact heb⟩
-  rw [program_eval, value, harg, expC_eq _ hhf hh87, he, Option.map_some', hpick]
+  rw [program_eval, value, harg, expC_eq _ hhf hh87, he, Option.map_some, hpick]
 
 theorem exp_half_sq (v : ℝ) : Real.exp (v / 2) * Real.exp (v / 2) = Real.exp v := by
   rw [← Real.exp_add]; congr 1; ring
@@ -542,7 +545,7 @@ theorem overflow_boundary (x : BitVec 32) (hx : isFinite x = true) :
   have hn := not_isNaN_of_isFinite hx
   constructor
   · intro hH
-    rcases le_or_lt (toReal x) 0 with h0 | hpos
+    rcases le_or_gt (toReal x) 0 with h0 | hpos
     · have : Real.exp (toReal x) ≤ 1 := Real.exp_le_one_iff.2 h0
       unfold overflowThreshold; linarith
     have hs : signBit x = false := Binary32Real.signBit_of_pos x hpos
@@ -582,7 +585,7 @@ theorem error_lower (x : BitVec 32) (hx : isFinite x = true) (hL : lt x 0xC2CFF1
   have hnn := not_isNaN_of_isFinite hnf
   have hge : toReal 0xC2CFF1B4 ≤ toReal x := by
     by_contra hc
-    rw [(lt_iff hn (by decide)).2 (lt_of_not_le hc)] at hL; exact Bool.noConfusion hL
+    rw [(lt_iff hn (by decide)).2 (lt_of_not_ge hc)] at hL; exact Bool.noConfusion hL
   rw [vL] at hge
   have hnpos : 0 < toReal (nxVal rne x) := by rw [hnv]; linarith
   have hns : signBit (nxVal rne x) = false := Binary32Real.signBit_of_pos _ hnpos

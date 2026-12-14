@@ -69,7 +69,7 @@ theorem fdeclsEval_replace {e : FExpr} {t : String} {v : F} (env : Env) :
       fdeclsEval ops env (ds.map fun d => (d.1, d.2.replace e (.var t)))
         (rs.map (·.replace e (.var t))) fenv = fdeclsEval ops env ds rs fc
   | [], rs, fenv, fc, hl, he, _, hr => by
-    simp only [fdeclsEval, List.map_nil, execFDecls, Option.some_bind]
+    simp only [fdeclsEval, List.map_nil, execFDecls, Option.bind_some]
     exact mapM_map_congr rs fun r hm => by
       rw [FExpr.evalWith_congr ops env hl, FExpr.evalWith_replace ops env fc he r (hr r hm)]
   | (n, x) :: ds, rs, fenv, fc, hl, he, hd, hr => by
@@ -124,7 +124,7 @@ theorem fdeclsEval_shareFBlock {F : Type} (ops : Binary32Ops F) (e : FExpr) (t :
       rw [fdeclsEval_cons]
       cases hv : e.evalWith ops env fenv with
       | none =>
-        simp only [Option.none_bind, fdeclsEval, execFDecls, Option.some_bind]
+        simp only [Option.bind_none, fdeclsEval, execFDecls, Option.bind_some]
         rw [mapM_eq_none_of_mem rs x hxm (FExpr.evalWith_eq_none_of_contains ops hv x hxc)]
       | some v =>
         exact fdeclsEval_replace ops env [] rs _ fenv (fun _ => rfl) hv (by simp) hr
@@ -147,7 +147,7 @@ theorem fdeclsEval_shareFBlock {F : Type} (ops : Binary32Ops F) (e : FExpr) (t :
     · cases h' : shareFBlock e t ds rs with
       | none => simp [h'] at h
       | some r' =>
-        simp only [h', Option.map_some', Option.some.injEq] at h
+        simp only [h', Option.map_some, Option.some.injEq] at h
         subst h
         simp only [fdeclsEval_cons]
         congr 1
@@ -167,7 +167,7 @@ theorem shareFBlock_length (e : FExpr) (t : String) :
       | (cases h' : shareFBlock e t ds rs with
           | none => simp [h'] at h
           | some r' =>
-            simp only [h', Option.map_some', Option.some.injEq] at h
+            simp only [h', Option.map_some, Option.some.injEq] at h
             subst h; exact shareFBlock_length e t ds rs r' h')
 
 /-- See the module docstring. -/
@@ -190,7 +190,7 @@ theorem F32ArrayProgram.evalWith_congr {F : Type} (ops : Binary32Ops F) (p q : F
     | none => rfl
     | some ef =>
       obtain ⟨env, fenv⟩ := ef
-      simp only [Option.bind_eq_bind, Option.some_bind]
+      simp only [Option.bind_eq_bind, Option.bind_some]
       cases execStmts env p.body with
       | none => rfl
       | some env' => exact h env' fenv

@@ -28,6 +28,9 @@ This file depends on mathlib; the shared library does not.
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace Binary32Real
 
 open Evidentc Evidentc.Binary32
@@ -45,7 +48,7 @@ theorem units_lt (x : BitVec 32) (hx : isFinite x = true) : units x < 2 ^ 277 :=
   · calc (2 ^ 23 + fracField x) * 2 ^ (expField x - 1) < 2 ^ 24 * 2 ^ (expField x - 1) :=
           Nat.mul_lt_mul_of_pos_right (by omega) (by positivity)
       _ ≤ 2 ^ 24 * 2 ^ 253 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by norm_num) (by omega))
-      _ = 2 ^ 277 := by norm_num
+      _ = 2 ^ 277 := by rw [← pow_add]
 
 /-- **The standard model for square root**: for a finite `x > 0`, `Binary32.sqrt x` is
 finite, positive, and equal to `√x · (1 + δ)` with `|δ| ≤ u`. -/

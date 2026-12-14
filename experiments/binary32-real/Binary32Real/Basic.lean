@@ -34,6 +34,15 @@ This file depends on mathlib; the shared library does not.
 
 set_option exponentiation.threshold 512
 
+-- `^` on `ℝ` is `npowRec` (the `npow` of `Real.commRing`), and Mathlib's `Real.lt` and
+-- `Real.mul` (Mathlib/Basic/Real/Basic.lean) are no longer irreducible: each is a `match` on its
+-- arguments. Putting a type such as `x < 2 ^ 149` in weak head normal form, which the
+-- elaborator does to the type of every term it elaborates (`fTypeIsForall` in
+-- Lean/Elab/App.lean) and the `constructorNameAsVariable` linter to the type of every named
+-- local, would unfold `2 ^ 149` one multiplication at a time, past the maximum recursion depth.
+-- No proof here unfolds `npowRec`.
+attribute [local irreducible] npowRec
+
 namespace Binary32Real
 
 open Evidentc Evidentc.Binary32
@@ -158,19 +167,31 @@ theorem range_nat (p q : ℕ) (hq : 0 < q) (h : InRange ((p : ℝ) / q / 2 ^ 149
     2 ^ 23 * q ≤ p ∧ p < 2 ^ 276 * q := by
   have hq' : (0 : ℝ) < q := by exact_mod_cast hq
   have hpos : 0 ≤ (p : ℝ) / q / 2 ^ 149 := by positivity
-  obtain ⟨h1, h2⟩ := h
-  rw [abs_of_nonneg hpos] at h1 h2
+  -- Besides `npowRec` being irreducible here (see the top of the file), the proof elaborates no
+  -- term of type `|r| < 2 ^ 127` and names no local of that type: `h.1` (a `≤`, which unfolds to
+  -- an `Or`) is used, `h` is passed whole, and `key` states the bound with variable exponents.
+  have h1 := h.1
+  rw [abs_of_nonneg hpos] at h1
   constructor
   · have : (2 : ℝ) ^ 23 * q ≤ p := by
       rw [div_div, le_div_iff₀ (by positivity)] at h1
       have e : (1 : ℝ) / 2 ^ 126 * (q * 2 ^ 149) = 2 ^ 23 * q := by ring
       linarith
     exact_mod_cast this
-  · have : (p : ℝ) < 2 ^ 276 * q := by
-      rw [div_div, div_lt_iff₀ (by positivity)] at h2
-      have e : (2 : ℝ) ^ 127 * (q * 2 ^ 149) = 2 ^ 276 * q := by ring
-      linarith
-    exact_mod_cast this
+  · -- `2 ^ 276` is above `exponentiation.threshold` (256), so no tactic may evaluate it:
+    -- bound `p` by `2 ^ 127 * 2 ^ 149 * q` and fold the powers with `pow_add`.
+    have key : ∀ a b : ℕ,
+        (1 / 2 ^ 126 ≤ |(p : ℝ) / q / 2 ^ b| ∧ |(p : ℝ) / q / 2 ^ b| < 2 ^ a) →
+          p < 2 ^ a * 2 ^ b * q := by
+      intro a b hab
+      obtain ⟨-, hab⟩ := hab
+      have h0 : (0 : ℝ) ≤ (p : ℝ) / q / 2 ^ b := by positivity
+      rw [abs_of_nonneg h0, div_div, div_lt_iff₀ (mul_pos hq' (by positivity))] at hab
+      have e : ((2 ^ a * 2 ^ b * q : ℕ) : ℝ) = 2 ^ a * (q * 2 ^ b) := by push_cast; ring
+      exact Nat.cast_lt.1 (hab.trans_eq e.symm)
+    -- `h : InRange _` unfolds to the hypothesis of `key` at `a = 127`, `b = 149`, term for term.
+    calc p < 2 ^ 127 * 2 ^ 149 * q := key 127 149 h
+      _ = 2 ^ 276 * q := by rw [← pow_add]
 
 /-- The sign `±1` of a bit. -/
 noncomputable def sgn (neg : Bool) : ℝ := if neg then -1 else 1
@@ -208,7 +229,7 @@ theorem ofRat_rel (neg : Bool) (p q : ℕ) (hq : 0 < q) (h : InRange ((p : ℝ) 
     exact this
   have hdiff : |(m : ℝ) * 2 ^ s - t| ≤ 2 ^ s / 2 := by
     have e : (m : ℝ) * 2 ^ s - t = ((m : ℝ) * (q * 2 ^ s) - p) / q := by
-      rw [ht]; field_simp; ring
+      rw [ht]; field_simp
     rw [e, abs_div, abs_of_pos hq', div_le_iff₀ hq']
     linarith
   refine ⟨((m : ℝ) * 2 ^ s - t) / t, ?_, ?_⟩
@@ -218,6 +239,7 @@ theorem ofRat_rel (neg : Bool) (p q : ℕ) (hq : 0 < q) (h : InRange ((p : ℝ) 
       _ ≤ u * t := mul_le_mul_of_nonneg_left htpos u_pos.le
   · rw [toReal_eq, hsb, hu]
     field_simp
+    push_cast
     ring
 
 /-- An exact `ofRat`: when `q · 2^149` divides `p` and `2^23 · q ≤ p < 2^173 · q`, so that the
@@ -245,6 +267,7 @@ theorem ofRat_exact (neg : Bool) (p q : ℕ) (hq : 0 < q) (hlo : 2 ^ 23 * q ≤ 
   have hmpR : (m : ℝ) * (q * 2 ^ s) = p := by exact_mod_cast hmp
   rw [toReal_eq, hsb, hu, ← hmpR]
   field_simp
+  push_cast
   ring
 
 /-! ## The standard model per operation -/

@@ -116,8 +116,8 @@ theorem tryProgram_eval (r bound : BitVec 32) :
       have hb : (bound == 0) = false := by simpa using h0
       simp only [tryProgram, divisor, Ir.paramEnv, Ir.execStmts, Ir.Expr.eval, Ir.Env.lookup,
         Ir.CmpOp.apply, List.zip_cons_cons, List.zip_nil_right, List.map_cons, List.map_nil,
-        List.mapM_cons, List.mapM_nil, Option.bind_eq_bind, Option.some_bind, Option.pure_def,
-        Option.map_some', hb, Bool.false_eq_true, if_false, if_true, xor_add_eq_neg,
+        List.mapM_cons, List.mapM_nil, Option.bind_eq_bind, Option.bind_some, Option.pure_def,
+        Option.map_some, hb, Bool.false_eq_true, if_false, if_true, xor_add_eq_neg,
         BitVec.ult_eq_decide_lt, String.reduceEq, ite_true, ite_false]
       by_cases hr : r < -bound % bound
       · simp [hr, BitVec.not_le.mpr hr]

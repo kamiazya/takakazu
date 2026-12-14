@@ -34,7 +34,7 @@ theorem ext_of_cellAt {F : Type} {m len : Nat} {R₁ R₂ : List (List F)} (h₁
     apply List.ext_getElem?
     intro k
     have := h a k
-    simp only [cellAt, List.getElem?_eq_getElem ha1, List.getElem?_eq_getElem ha2, Option.some_bind] at this
+    simp only [cellAt, List.getElem?_eq_getElem ha1, List.getElem?_eq_getElem ha2, Option.bind_some] at this
     exact this
   · rw [List.getElem?_eq_none (by rw [h₁.1]; omega), List.getElem?_eq_none (by rw [h₂.1]; omega)]
 
@@ -48,7 +48,7 @@ theorem cellAt_set {F : Type} (S : List (List F)) (a c : Nat) (row : List F) (v 
   simp only [cellAt, List.getElem?_set]
   by_cases h1 : a = a'
   · subst h1
-    simp only [if_pos ha, Option.some_bind, List.getElem?_set, hrow, true_and]
+    simp only [if_pos ha, Option.bind_some, List.getElem?_set, hrow, true_and]
     by_cases h2 : c = k
     · subst h2; simp [hc]
     · simp [h2, Ne.symm h2]
@@ -88,7 +88,7 @@ theorem load_same {W : List Nat} {c : BitVec 32} {m len : Nat} (hc : c.toNat < l
   by_cases ha : a < m
   · have ha1 : a < B.length := hB.1 ▸ ha
     have ha2 : a < S.length := hS.1 ▸ ha
-    rw [List.getElem?_eq_getElem ha1, List.getElem?_eq_getElem ha2, Option.some_bind, Option.some_bind]
+    rw [List.getElem?_eq_getElem ha1, List.getElem?_eq_getElem ha2, Option.bind_some, Option.bind_some]
     by_cases hw : a ∈ W
     · have hkc := hk hw
       subst hkc
@@ -96,7 +96,7 @@ theorem load_same {W : List Nat} {c : BitVec 32} {m len : Nat} (hc : c.toNat < l
       have hl2 : S[a].length = len := hS.2 _ (List.getElem_mem ha2)
       rw [o.load_eq (by omega), o.load_eq (by omega)]
       have := (hF a k.toNat).1 hw rfl
-      simp only [cellAt, List.getElem?_eq_getElem ha1, List.getElem?_eq_getElem ha2, Option.some_bind,
+      simp only [cellAt, List.getElem?_eq_getElem ha1, List.getElem?_eq_getElem ha2, Option.bind_some,
         List.getElem?_eq_getElem (show k.toNat < B[a].length by omega),
         List.getElem?_eq_getElem (show k.toNat < S[a].length by omega)] at this
       rw [this]
@@ -106,7 +106,7 @@ theorem load_same {W : List Nat} {c : BitVec 32} {m len : Nat} (hc : c.toNat < l
         have h1 := (hF a k').2 (fun h => hw h.1)
         have h2 := hag a k' (.inl hw)
         have : cellAt B a k' = cellAt S a k' := by rw [h1.2, h2, h1.1]
-        simpa only [cellAt, List.getElem?_eq_getElem ha1, List.getElem?_eq_getElem ha2, Option.some_bind]
+        simpa only [cellAt, List.getElem?_eq_getElem ha1, List.getElem?_eq_getElem ha2, Option.bind_some]
           using this
       rw [heq]
   · rw [List.getElem?_eq_none (by rw [hB.1]; omega), List.getElem?_eq_none (by rw [hS.1]; omega)]
@@ -132,9 +132,9 @@ theorem frame_stmts (W : List Nat) (e₀ : Ir.Expr) (env : Ir.Env) (c : BitVec 3
         rcases h.1 with h1 | h1
         · simp [List.contains_iff_mem, hw] at h1
         · subst h1; rw [he] at hk; cases hk; rfl)
-      simp only [Option.some_bind]
+      simp only [Option.bind_some]
       revert hsame
-      cases B[a]? <;> cases S[a]? <;> simp only [Option.none_bind, Option.some_bind] <;> intro hsame
+      cases B[a]? <;> cases S[a]? <;> simp only [Option.bind_none, Option.bind_some] <;> intro hsame
       · exact .none
       · rw [← hsame]; exact .none
       · rw [hsame]; exact .none
@@ -147,19 +147,19 @@ theorem frame_stmts (W : List Nat) (e₀ : Ir.Expr) (env : Ir.Env) (c : BitVec 3
     obtain ⟨⟨hw, hee⟩, hrest⟩ := h
     have he' : e.eval env = some c := hee ▸ he
     have ih := frame_stmts W e₀ env c he m len hc A₀ S₀ hag ss hrest
-    simp only [Ir.execFIStmts, Ir.FIStmt.exec, Option.bind_eq_bind, he', Option.some_bind]
+    simp only [Ir.execFIStmts, Ir.FIStmt.exec, Option.bind_eq_bind, he', Option.bind_some]
     cases x.evalWith ops env fenv with
     | none => exact .none
     | some v =>
-      simp only [Option.some_bind]
+      simp only [Option.bind_some]
       by_cases ha : a < m
       · have ha1 : a < B.length := hB.1 ▸ ha
         have ha2 : a < S.length := hS.1 ▸ ha
         have hl1 : B[a].length = len := hB.2 _ (List.getElem_mem ha1)
         have hl2 : S[a].length = len := hS.2 _ (List.getElem_mem ha2)
-        rw [List.getElem?_eq_getElem ha1, List.getElem?_eq_getElem ha2, Option.some_bind, Option.some_bind,
-          o.store_eq (by omega), o.store_eq (by omega), Option.some_bind, Option.some_bind]
-        simp only [Option.pure_def, Option.some_bind]
+        rw [List.getElem?_eq_getElem ha1, List.getElem?_eq_getElem ha2, Option.bind_some, Option.bind_some,
+          o.store_eq (by omega), o.store_eq (by omega), Option.bind_some, Option.bind_some]
+        simp only [Option.pure_def, Option.bind_some]
         apply ih fenv _ _ (hB.set a _ _ v (List.getElem?_eq_getElem ha1))
           (hS.set a _ _ v (List.getElem?_eq_getElem ha2))
         intro a' k

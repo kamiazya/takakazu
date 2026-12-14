@@ -140,4 +140,4 @@ Unknown: `other_experiments_links`, `double_rounding_between_formats`, `not_cove
 bash experiments/realization-relations/check.sh
 ```
 
-`check.sh` builds evident-std, evidentc and this package (no mathlib, every Lean process under 4 GiB of virtual memory), prints the axioms of the 78 theorems of `Axioms.lean`, generates `out/` (examples, manifest), compares the examples with Python, searches the proven claims for the name of a tool, runs the requirement checker, and verifies the tested claims. It needs Lean (through elan) and python3; it does not need rustc or naga. `out/` and `.lake/` are build output and are not committed.
+`check.sh` builds evident-std, evidentc and this package (no mathlib, every Lean process under a bound of 3 GiB of resident memory, `scripts/lean-mem.py`), prints the axioms of the 78 theorems of `Axioms.lean`, generates `out/` (examples, manifest), compares the examples with Python, searches the proven claims for the name of a tool, runs the requirement checker, and verifies the tested claims. It needs Lean (through elan) and python3; it does not need rustc or naga. `out/` and `.lake/` are build output and are not committed.

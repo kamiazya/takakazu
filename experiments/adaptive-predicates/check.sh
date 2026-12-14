@@ -5,9 +5,9 @@
 #
 # Steps: evident-std and the shared evidentc library each on its own; the mathlib build cache;
 # the definitions (AdaptivePredicates.Defs, Lean core and evidentc only) and the generator
-# executable, every Lean process under a bound of 4 GiB of virtual memory; the proofs
+# executable, every Lean process under a bound of 3 GiB of resident memory; the proofs
 # (AdaptivePredicates.Proof.*, with mathlib and experiments/binary32-real), every Lean process
-# under 8 GiB of virtual memory (as experiments/runtime-interval); axioms of the theorems (none
+# under 6 GiB of resident memory (as experiments/runtime-interval); axioms of the theorems (none
 # may trust Lean.ofReduceBool), and every theorem that a proven claim of the manifest names must
 # be among them; the vectors and the manifest; rustc on the hand-written Rust prototype
 # (through the shared checker); the prototype against the vectors, its filter against its exact
@@ -32,8 +32,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bounds of ulimit -v below. Two arenas keep
-# the reservation within the bounds without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -80,14 +80,19 @@ for attempt in 1 2 3; do
   sleep $((attempt * 20))
 done
 
-# The memory bounds of every Lean process (ulimit -v, in KiB).
-mem_core_kib=4194304
-mem_mathlib_kib=8388608
-step "the definitions and the generator (no mathlib), every process under $((mem_core_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_core_kib" && lake build AdaptivePredicates.Defs generate)
+# The memory bounds of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). A Lean process that imports
+# mathlib gets twice the bound of one without it, as under the former bounds of virtual memory.
+# The bound of virtual memory only stops a runaway allocation between two readings.
+rss_core_kib=3145728
+rss_mathlib_kib=6291456
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "the definitions and the generator (no mathlib), every process under $((rss_core_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_core_kib" --vm-kib "$vm_kib" -- lake build AdaptivePredicates.Defs generate
 
-step "lake build (checks the proofs), every process under $((mem_mathlib_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_mathlib_kib" && lake build)
+step "lake build (checks the proofs), every process under $((rss_mathlib_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_mathlib_kib" --vm-kib "$vm_kib" -- lake build
 
 step "no native_decide in the sources"
 if grep -rn "native_decide" AdaptivePredicates AdaptivePredicates.lean Main.lean; then
@@ -96,7 +101,7 @@ if grep -rn "native_decide" AdaptivePredicates AdaptivePredicates.lean Main.lean
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_mathlib_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_mathlib_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # Lean's three standard axioms only: no proof here may trust Lean.ofReduceBool.
 python3 -I ../../scripts/check-axioms.py check --count 31 <<<"$axioms"

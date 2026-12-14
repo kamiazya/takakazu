@@ -25,6 +25,9 @@ The model rejects both iterates (`ctl_bits`). On the same inputs it returns `not
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace IterativeRefinement
 
 open Evidentc Evidentc.Binary32 Binary32Real
@@ -69,7 +72,7 @@ theorem err_gt (s : System) (tol x1 : BitVec 32) (hD : detU s ≠ 0)
     Int.cast_ofNat] at hR
   have e : toReal x1 - y1 = ((signedUnits x1 : ℝ) * detU s - (exactSolution s).1 * 2 ^ 149) /
       (2 ^ 149 * detU s) := by
-    rw [hy1]; unfold toReal; field_simp; ring
+    rw [hy1]; unfold toReal; field_simp
   rw [e, abs_div, abs_mul, abs_of_pos hc]
   unfold toReal
   rw [abs_div, abs_of_pos hc, div_lt_div_iff₀ hc (by positivity)]

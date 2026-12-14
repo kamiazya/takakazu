@@ -76,7 +76,7 @@ theorem sub2Swapped_refuted : sub2Swapped.eval [1, 0] ≠ some (sub2 1 0) := by 
 /--
 error: could not synthesize default value for parameter 'h' using tactics
 ---
-error: tactic 'decide' proved that the proposition
+error: Tactic `decide` proved that the proposition
   1 < 1
 is false
 -/
@@ -162,7 +162,7 @@ def innerLet (x : BitVec 32) : BitVec 32 := (let y := x + 1; y) * 2
 
 /--
 error: model_frontend: in ModelFrontend.Negative.innerLet, a let inside an expression
-  let y := x + 1;
+  have y := x + 1;
   y
 is not supported; bind it before the result
 -/

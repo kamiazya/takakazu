@@ -101,7 +101,7 @@ theorem encode_eq (x : W) :
   cases he : u32ToI32Saturating.eval [x] with
   | none => rw [he] at h; cases h
   | some y =>
-    rw [he, Option.map_some', Option.some.injEq] at h
+    rw [he, Option.map_some, Option.some.injEq] at h
     simp only [U32.toI32Saturating, Nat.min_def, Int.ofNat_eq_coe] at h
     congr 1
     apply BitVec.eq_of_toInt_eq
@@ -118,7 +118,7 @@ theorem decode_eq (y : W) : decode [y] = some (if y.toNat < 2 ^ 31 then y else 0
   cases he : i32ToU32Saturating.eval [y] with
   | none => rw [he] at h; cases h
   | some z =>
-    rw [he, Option.map_some', Option.some.injEq] at h
+    rw [he, Option.map_some, Option.some.injEq] at h
     simp only [I32.toU32Saturating] at h
     congr 1
     apply BitVec.eq_of_toNat_eq

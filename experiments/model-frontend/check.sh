@@ -4,7 +4,7 @@
 # and exit with a nonzero code.
 #
 # Steps: evident-std and the shared evidentc library each on its own; the proofs (Lean core
-# and evidentc, no mathlib, every Lean process under a bound of 4 GiB of virtual memory), with
+# and evidentc, no mathlib, every Lean process under a bound of 3 GiB of resident memory), with
 # the elaboration controls of ModelFrontend/Negative.lean (#guard_msgs); a copy of those
 # controls in which the call of another function is replaced by a supported term, which must
 # fail; no native_decide; the axioms of the theorems (none may trust Lean.ofReduceBool), and
@@ -24,8 +24,8 @@ if [ -d "$HOME/.elan/bin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
 fi
 # Lean elaborates the theorems of a module in parallel threads; each thread's malloc arena
-# reserves address space, which counts against the bound of ulimit -v below. Two arenas keep
-# the reservation within the bound without limiting the threads.
+# reserves address space, which counts against the bound of virtual memory below (only a stop
+# for a runaway allocation). Two arenas keep the reservation small without limiting the threads.
 export MALLOC_ARENA_MAX=2
 
 current=""
@@ -55,13 +55,17 @@ mkdir -p out
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)
 
-# The memory bound of every Lean process (ulimit -v, in KiB).
-mem_kib=4194304
-step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(cd ../.. && ulimit -v "$mem_kib" && lake build)
+# The memory bound of every Lean process: resident memory, in KiB (scripts/lean-mem.py, which
+# stops the command as soon as one of its processes is over it). The bound of virtual memory
+# only stops a runaway allocation between two readings of the resident memory.
+rss_kib=3145728
+vm_kib=67108864
+lean_mem="python3 -I $PWD/../../scripts/lean-mem.py"
+step "lake build of the shared evidentc library alone (repository root, no mathlib), every process under $((rss_kib / 1048576)) GiB of resident memory"
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
-step "lake build (checks the proofs and the elaboration controls), every process under $((mem_kib / 1048576)) GiB of virtual memory"
-(ulimit -v "$mem_kib" && lake build)
+step "lake build (checks the proofs and the elaboration controls), every process under $((rss_kib / 1048576)) GiB of resident memory"
+$lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build
 python3 "$tc" grab "$rec" lean <(lake env lean --version) '^Lean \(version ([0-9.]+),'
 
 # expect_rejected LOG PATTERN COMMAND...: COMMAND must fail, not for a missing tool (exit code
@@ -82,7 +86,7 @@ sed 's/^def callsRotl (x : BitVec 32) : BitVec 32 := rotl x 7$/def callsRotl (x 
   ModelFrontend/Negative.lean > out/NegativeTeeth.lean
 cmp -s ModelFrontend/Negative.lean out/NegativeTeeth.lean && { echo "the control changed nothing" >&2; exit 1; }
 expect_rejected out/NegativeTeeth.log "does not match" \
-  bash -c "ulimit -v $mem_kib && lake env lean out/NegativeTeeth.lean"
+  $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean out/NegativeTeeth.lean
 
 step "no native_decide in the sources"
 # Every Lean file of the experiment, also a module directory or a Main.lean added later.
@@ -92,7 +96,7 @@ if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake .; then
 fi
 
 step "axioms of the theorems"
-axioms=$(ulimit -v "$mem_kib" && lake env lean Axioms.lean)
+axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
@@ -130,7 +134,7 @@ step "tested claims: the manifest states what the checks above observed"
 cp out/manifest.txt out/manifest.json
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json
 # Teeth: the manifest with another Lean version must fail.
-v=$(ulimit -v "$mem_kib" && lake env lean --version | sed -n 's/^Lean (version \([0-9.]*\),.*/\1/p')
+v=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean --version | sed -n 's/^Lean (version \([0-9.]*\),.*/\1/p')
 python3 "$tc" teeth "$rec" tested-claims.txt out/manifest.json elaboration_controls \
   "(Lean $v)" "(Lean $v.0)"
 

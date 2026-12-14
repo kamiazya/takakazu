@@ -133,4 +133,4 @@ Lean core v4.19.0: `Fin n` with `+`, `-` and `*` modulo `n` (`Init/Data/Fin/Basi
 bash experiments/modular-arithmetic/check.sh
 ```
 
-`check.sh` builds evident-std, evidentc and this package (Lean core only, every Lean process under 4 GiB of virtual memory), prints the axioms, generates `out/` (Rust, WESL, vectors, manifest, cost), checks the emitted files with rustc and naga, runs `vectors_cpu.rs` and the mutants, and verifies the tested claims. It needs the pinned rustc (`RUSTUP_TOOLCHAIN=1.97.1`) and naga-cli 30.0.2. `out/` and `.lake/` are build output and are not committed.
+`check.sh` builds evident-std, evidentc and this package (Lean core only, every Lean process under a bound of 3 GiB of resident memory, `scripts/lean-mem.py`), prints the axioms, generates `out/` (Rust, WESL, vectors, manifest, cost), checks the emitted files with rustc and naga, runs `vectors_cpu.rs` and the mutants, and verifies the tested claims. It needs the pinned rustc (`RUSTUP_TOOLCHAIN=1.97.1`) and naga-cli 30.0.2. `out/` and `.lake/` are build output and are not committed.

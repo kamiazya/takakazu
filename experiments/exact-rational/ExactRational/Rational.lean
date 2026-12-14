@@ -197,7 +197,7 @@ theorem reduce_normal (p : Frac) (h : 0 < p.den) : p.reduce.Normal := by
   show Nat.gcd k.natAbs d = 1
   have e : g = g * Nat.gcd k.natAbs d := by
     have := hgd
-    rw [hk, hd, Int.natAbs_mul, Int.natAbs_ofNat, Nat.gcd_mul_left] at this
+    rw [hk, hd, Int.natAbs_mul, Int.natAbs_natCast, Nat.gcd_mul_left] at this
     exact this
   have : g * 1 = g * Nat.gcd k.natAbs d := by rw [Nat.mul_one]; exact e
   exact (Nat.eq_of_mul_eq_mul_left hg this).symm
@@ -213,7 +213,7 @@ theorem reduce_eqv (p : Frac) (h : 0 < p.den) : p.reduce.Eqv p := by
 theorem reduce_le (p : Frac) (h : 0 < p.den) :
     p.reduce.den ≤ p.den ∧ p.reduce.num.natAbs ≤ p.num.natAbs := by
   obtain ⟨g, k, d, hg, hgd, hk, hd, hr⟩ := reduce_parts p h
-  rw [hr, hk, hd, Int.natAbs_mul, Int.natAbs_ofNat]
+  rw [hr, hk, hd, Int.natAbs_mul, Int.natAbs_natCast]
   exact ⟨Nat.le_mul_of_pos_left _ hg, Nat.le_mul_of_pos_left _ hg⟩
 
 /-- `k ∣ m · n` and `gcd k n = 1` give `k ∣ m`. -/
@@ -230,7 +230,7 @@ theorem eq_of_eqv {p q : Frac} (hp : p.Normal) (hq : q.Normal) (h : p.Eqv q) : p
   simp only [Normal, Eqv] at hp hq h
   have hn : pn.natAbs * qd = qn.natAbs * pd := by
     have := congrArg Int.natAbs h
-    rw [Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_ofNat, Int.natAbs_ofNat] at this
+    rw [Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_natCast, Int.natAbs_natCast] at this
     exact this
   have d1 : pd ∣ qd := by
     apply dvd_of_dvd_mul_of_gcd_eq_one (m := qd) (n := pn.natAbs)

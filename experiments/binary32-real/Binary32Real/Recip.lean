@@ -48,6 +48,9 @@ the per-operation lemmas are this package's (`div_rel`, `mul_err`).
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace Binary32Real
 
 open Evidentc Evidentc.Binary32
@@ -80,8 +83,8 @@ theorem abs_two_le {δ₁ δ₂ : ℝ} (h₁ : |δ₁| ≤ u) (h₂ : |δ₂| �
     |δ₁ + δ₂ + δ₁ * δ₂| ≤ 2 * u + u ^ 2 := by
   have hm : |δ₁ * δ₂| ≤ u ^ 2 := by
     rw [abs_mul, sq]; exact mul_le_mul h₁ h₂ (abs_nonneg _) u_pos.le
-  calc |δ₁ + δ₂ + δ₁ * δ₂| ≤ |δ₁ + δ₂| + |δ₁ * δ₂| := abs_add _ _
-    _ ≤ |δ₁| + |δ₂| + |δ₁ * δ₂| := by gcongr; exact abs_add _ _
+  calc |δ₁ + δ₂ + δ₁ * δ₂| ≤ |δ₁ + δ₂| + |δ₁ * δ₂| := abs_add_le _ _
+    _ ≤ |δ₁| + |δ₂| + |δ₁ * δ₂| := by gcongr; exact abs_add_le _ _
     _ ≤ 2 * u + u ^ 2 := by linarith
 
 /-- The product `x · rne(1/c)` is the quotient times `1 + δ₁`, `|δ₁| ≤ u`, and is below
@@ -96,7 +99,7 @@ theorem mul_recip_exact (x c : BitVec 32) (hc : isFinite c = true)
   refine ⟨hrf, δ₁, hδ₁, ht, ?_⟩
   rw [ht, abs_mul]
   apply mul_le_mul_of_nonneg_left _ (abs_nonneg _)
-  calc |1 + δ₁| ≤ |(1 : ℝ)| + |δ₁| := abs_add _ _
+  calc |1 + δ₁| ≤ |(1 : ℝ)| + |δ₁| := abs_add_le _ _
     _ ≤ 1 + u := by rw [abs_one]; linarith
 
 /-- `2^127 · (1 + u)` is below the overflow threshold `2^128 − 2^103`. -/
@@ -118,7 +121,7 @@ theorem mul_recip_err (x c : BitVec 32) (hx : isFinite x = true) (hc : isFinite 
   refine ⟨hf, ?_⟩
   set q := toReal x / toReal c
   rw [hz, ht, show q * (1 + δ₁) * (1 + δ₂) + η - q = q * (δ₁ + δ₂ + δ₁ * δ₂) + η by ring]
-  calc |q * (δ₁ + δ₂ + δ₁ * δ₂) + η| ≤ |q * (δ₁ + δ₂ + δ₁ * δ₂)| + |η| := abs_add _ _
+  calc |q * (δ₁ + δ₂ + δ₁ * δ₂) + η| ≤ |q * (δ₁ + δ₂ + δ₁ * δ₂)| + |η| := abs_add_le _ _
     _ ≤ (2 * u + u ^ 2) * |q| + 1 / 2 ^ 150 := by
       rw [abs_mul, mul_comm]
       exact add_le_add (mul_le_mul_of_nonneg_right (abs_two_le hδ₁ hδ₂) (abs_nonneg q)) hη
@@ -148,12 +151,12 @@ theorem mul_recip_rel (x c : BitVec 32) (hx : isFinite x = true) (hc : isFinite 
   · rw [hz, h1 hn, ht, add_zero,
       show q * (1 + δ₁) * (1 + δ₂) - q = q * (δ₁ + δ₂ + δ₁ * δ₂) by ring, abs_mul, mul_comm]
     exact mul_le_mul_of_nonneg_right hs (abs_nonneg q)
-  · rw [hz, h2 (lt_of_not_le hn), ht, show q * (1 + δ₁) * (1 + 0) + η - q = q * δ₁ + η by ring]
+  · rw [hz, h2 (lt_of_not_ge hn), ht, show q * (1 + δ₁) * (1 + 0) + η - q = q * δ₁ + η by ring]
     have hηq : |η| ≤ u * |q| := by
       calc |η| ≤ 1 / 2 ^ 150 := hη
         _ = u * (1 / 2 ^ 126) := by unfold u; norm_num
         _ ≤ u * |q| := mul_le_mul_of_nonneg_left h.1 u_pos.le
-    calc |q * δ₁ + η| ≤ |q * δ₁| + |η| := abs_add _ _
+    calc |q * δ₁ + η| ≤ |q * δ₁| + |η| := abs_add_le _ _
       _ ≤ u * |q| + u * |q| := by
         rw [abs_mul, mul_comm]
         exact add_le_add (mul_le_mul_of_nonneg_right hδ₁ (abs_nonneg q)) hηq
@@ -308,12 +311,12 @@ theorem rewriteDivRecip_allowed (param : String) (r : Ir.FExpr) (E : Expr)
   · simp only [Ir.F32Program.eval, Ir.F32Program.evalWith, Ir.F32Program.divRecipRef,
       Ir.divRecipRefDecls, Ir.bindParams, Ir.execStmts, Ir.execFDecls, List.map,
       List.nodup_cons, List.mem_nil_iff, not_false_eq_true, List.nodup_nil, and_self,
-      if_true, Option.bind_eq_bind, Option.some_bind, Option.pure_def] at hz
+      if_true, Option.bind_eq_bind, Option.bind_some, Option.pure_def] at hz
     rw [← Ir.FExpr.evalWith_divRecip Binary32.rne Ir.rne_recipLitOk] at hz
     exact Expr.ofIr_divRecip_allowed [] [(param, x)] _ hp r E h z hz
   · simp only [Ir.F32Program.eval, Ir.F32Program.evalWith, Ir.bindParams, Ir.execStmts,
       Ir.execFDecls, List.map, List.nodup_cons, List.mem_nil_iff, not_false_eq_true,
-      List.nodup_nil, and_self, if_true, Option.bind_eq_bind, Option.some_bind,
+      List.nodup_nil, and_self, if_true, Option.bind_eq_bind, Option.bind_some,
       Option.pure_def] at hz
     rw [Expr.ofIr_evalWith Binary32.rne [] [(param, x)] _ hp r E h z hz]
     exact (E.allowed_rne _).recip_of_rne
@@ -333,7 +336,7 @@ theorem execFDecls_divRecip_allowed (env : Ir.Env) (r : Ir.FExpr) (r' : Expr)
   | [], ds', h, fenv, σ, hσ, z, hz => by
     simp only [declsOfIr, List.mapM_nil, Option.pure_def, Option.some.injEq] at h
     subst h
-    simp only [Ir.divRecipDecls, Ir.execFDecls, Option.bind_eq_bind, Option.some_bind] at hz
+    simp only [Ir.divRecipDecls, Ir.execFDecls, Option.bind_eq_bind, Option.bind_some] at hz
     exact Expr.ofIr_divRecip_allowed env fenv σ hσ r r' hr z hz
   | (n, d) :: ds, ds', h, fenv, σ, hσ, z, hz => by
     obtain ⟨d', ds'', hd, hds, rfl⟩ := declsOfIr_cons h
@@ -342,7 +345,7 @@ theorem execFDecls_divRecip_allowed (env : Ir.Env) (r : Ir.FExpr) (r' : Expr)
     | some y =>
       have hy := Expr.ofIr_divRecip_allowed env fenv σ hσ d d' hd y hvd
       simp only [Ir.divRecipDecls, Ir.execFDecls, hvd, Option.bind_eq_bind,
-        Option.some_bind] at hz
+        Option.bind_some] at hz
       exact Expr.allowed_subst recipAllowed σ n d' hy
         (execFDecls_divRecip_allowed env r r' hr ds ds'' hds _ _ (agree_cons hσ n y) z hz)
 

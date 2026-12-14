@@ -56,6 +56,9 @@ on the derivation of a result.
 
 set_option exponentiation.threshold 512
 
+-- `2 ^ k` on `ℝ` must not unfold through `npowRec`: see `Binary32Real/Basic.lean`.
+attribute [local irreducible] npowRec
+
 namespace Binary32Real
 
 open Evidentc Evidentc.Binary32
@@ -249,7 +252,7 @@ theorem rneAllowed_within : rneAllowed.Within rneModel := by
 `z = t · (1 + δ)` with `|δ| ≤ c`. For arithmetics described by such bounds (as WGSL's). -/
 theorem rel_of_abs {z t c : ℝ} (ht : t ≠ 0) (h : |z - t| ≤ c * |t|) :
     ∃ δ : ℝ, |δ| ≤ c ∧ z = t * (1 + δ) := by
-  refine ⟨(z - t) / t, ?_, by field_simp⟩
+  refine ⟨(z - t) / t, ?_, by field_simp; try ring⟩
   rw [abs_div, div_le_iff₀ (abs_pos.2 ht)]; exact h
 
 /-! ## Composition -/

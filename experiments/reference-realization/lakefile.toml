@@ -10,7 +10,7 @@ defaultTargets = ["ReferenceRealization", "generate"]
 [[require]]
 name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4"
-rev = "v4.19.0"
+rev = "v4.36.0"
 
 # The shared evidentc library at the repository root (no mathlib): the binary32 program
 # Evidentc.Ir.Exp.program and its value, and the claims of the manifest.
