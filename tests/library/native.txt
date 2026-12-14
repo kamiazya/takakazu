@@ -1,0 +1,3 @@
+# Theorems of the shared libraries that may depend on Lean.ofReduceBool (native_decide,
+# bv_decide), one full name per line, as tests/library/check.sh passes them to
+# scripts/check-axioms.py --native.
