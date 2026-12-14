@@ -966,24 +966,36 @@ name = "Alpha"
 
     # A unit placed in a test suite has no experiment, and is read with the CI evidence of its
     # suite: the artifact placement-evidence-tests-<suite>, whose envelope names the suite.
-    placed = {**suite, **unit_files([{**{k: v for k, v in package.items() if k != "experiment"},
-                                      "owner": "tests/conformance"}])}
+    # The pull request that places it moves the experiment's package to the suite, and keeps
+    # the other units.
+    placed = {**{path: None for path in FILES if path.startswith("experiments/alpha/")},
+              **{"tests/conformance/" + path[len("experiments/alpha/"):]:
+                 text.replace('"../beta"', '"../../experiments/beta"')
+                 for path, text in FILES.items() if path.startswith("experiments/alpha/")},
+              **only_units(json.loads(FILES["governance/units/beta/package.json"]),
+                           {**{k: v for k, v in package.items() if k != "experiment"},
+                            "owner": "tests/conformance"})}
     repo = build(tmp, placed)
 
-    def suite_evidence(**envelope):
-        where = Path(tmp) / "suite-evidence"
+    def suite_evidence(name, **envelope):
+        """The evidence directory `name`: the artifact of the suite, in the form of an
+        experiment's, with `envelope` over its envelope; no artifact when `envelope` is empty."""
+        where = Path(tmp) / name
         if where.exists():
             shutil.rmtree(where)
         if envelope:
             d = where / "placement-evidence-tests-conformance"
-            d.mkdir(parents=True)
+            (d / "out").mkdir(parents=True)
             (d / "envelope.json").write_text(json.dumps(
                 {"suite": "conformance", "outcome": "success", "sha": head(repo), **envelope}))
+            (d / "axioms.txt").write_text("'Alpha.t' depends on axioms: [propext]\n")
+            (d / "out" / "manifest.json").write_text(json.dumps({"claims": [
+                {"claim": "t", "target": "shared", "status": "proven", "scope": "1 = 1"}]}))
         else:
             where.mkdir(parents=True)
         return where
 
-    req, problems = request(repo, suite_evidence(outcome="success"), "alpha/package",
+    req, problems = request(repo, suite_evidence("suite-ok", outcome="success"), "alpha/package",
                             "evidentc-core")
     reproducible = claims(req).get("common.reproducible")
     if problems or not reproducible or reproducible["status"] != "tested" \
@@ -992,12 +1004,12 @@ name = "Alpha"
     else:
         print("read: a unit placed in a test suite, with the evidence of its suite")
     for name, where, text in (
-            ("an envelope that names another suite", suite_evidence(suite="other"),
+            ("an envelope that names another suite", suite_evidence("suite-other", suite="other"),
              "placement-evidence-tests-conformance/envelope.json names the suite 'other'"),
             ("an envelope that names an experiment, not the suite",
-             suite_evidence(suite=None, experiment="conformance"),
+             suite_evidence("suite-experiment", suite=None, experiment="conformance"),
              "placement-evidence-tests-conformance/envelope.json names the suite None"),
-            ("no evidence of the suite", suite_evidence(),
+            ("no evidence of the suite", suite_evidence("suite-none"),
              "tests/conformance: no envelope.json in placement-evidence-tests-conformance")):
         _, problems = request(repo, where, "alpha/package", "evidentc-core")
         expect_problem(f"a unit placed in a test suite, with {name}", problems, text)
