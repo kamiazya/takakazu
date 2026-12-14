@@ -60,7 +60,7 @@ the specification excludes (lavapipe's results on the inputs run are within it; 
   call node whose semantics is again the contract; the core parts reuse the library's proven
   lowerings (`Evidentc.Ir.FExpr.toRust_evalF32` and its WGSL counterpart, `Ir.execLet_rel`).
 - **Bound layer** (`AssumedOpsBound/Bound.lean` in
-  [`experiments/assumed-ops-bound`](../assumed-ops-bound/), mathlib through binary32-real; the
+  [`experiments/assumed-ops-bound`](https://github.com/kamiazya/takakazu-retained/tree/3c1be83050ec17cca25cb949b26e66677c30db98/assumed-ops-bound), mathlib through binary32-real; the
   namespace stays `AssumedOps.Bound`): the two contracts
   `rustExp` and `wgslExp` as predicates over `BitVec 32` against `Real.exp`. **On the domain**
   `D` (finite `x`, `|x| ≤ 87`) each requires a finite `z` with `|z − e^x| ≤ c(x)·u·e^x`,
@@ -81,7 +81,7 @@ the specification excludes (lavapipe's results on the inputs run are within it; 
 All in `Axioms.lean` (16 `#print axioms` lines; `propext`, `Classical.choice` and `Quot.sound`
 only, accepted by `scripts/check-axioms.py`), except those of H3 and H4 and
 `Binary32Real.exp_f32_error`, which need mathlib: they are in the `Axioms.lean` of
-[`experiments/assumed-ops-bound`](../assumed-ops-bound/) (8 lines, the same check), whose
+[`experiments/assumed-ops-bound`](https://github.com/kamiazya/takakazu-retained/tree/3c1be83050ec17cca25cb949b26e66677c30db98/assumed-ops-bound) (8 lines, the same check), whose
 `check.sh` builds them. The two together print the 24 lines that this file printed before the
 split.
 
@@ -210,6 +210,13 @@ scripts write the committed records in `records/`, against which `check.sh` veri
   derived claim `channel_error_bound_rust` and control 4 read them; their theorems are checked
   by `experiments/assumed-ops-bound/check.sh`, not by this one. The generated Rust, WGSL,
   vectors and manifest are unchanged.
+- **The bound layer moved to takakazu-retained (2026-12-14).** `experiments/assumed-ops-bound`,
+  whose destination is `retain`, is kept byte for byte as at takakazu `d4100d6` in
+  [kamiazya/takakazu-retained](https://github.com/kamiazya/takakazu-retained/tree/3c1be83050ec17cca25cb949b26e66677c30db98/assumed-ops-bound) (commit `3c1be83`), whose CI builds it
+  and checks its axioms in that source tree. The claims that name its theorems stay here,
+  and their evidence names that repository and commit; `check.sh` requires it, and checks
+  `Binary32Real.exp_f32_error` against `experiments/binary32-real/Axioms.lean`. To run the
+  bound layer, check out takakazu at `d4100d6` and run `bash experiments/assumed-ops-bound/check.sh`.
 - **The GPU host has its own `Cargo.lock`**: the lock of `experiments/gpu-conformance`, pruned
   offline by cargo to the crates this host uses (wgpu 30.0.2, pollster 1.0.3); no new crate. It
   builds with `cargo --offline --locked`.
@@ -231,7 +238,6 @@ relation: within the stated bound; assurance: assumed. It is not imported, becau
 
 ```sh
 bash experiments/assumed-ops/check.sh          # proofs, generation, tests, verification of the records
-bash experiments/assumed-ops-bound/check.sh    # the bound layer (H3, H4; mathlib)
 bash experiments/assumed-ops/run-rust-sweep.sh # by hand: H5 in full, writes out/rust-exp-record.json
 bash experiments/assumed-ops/run-gpu.sh        # by hand, needs lavapipe: H6, out/gpu-exp-record.json
 bash experiments/assumed-ops/run-timing.sh     # by hand: H8, records/timing.json

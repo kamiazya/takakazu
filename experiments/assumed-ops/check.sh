@@ -17,8 +17,8 @@
 #
 # The full sweep of H5 (run-rust-sweep.sh), the lavapipe run of H6 (run-gpu.sh) and the timing
 # (run-timing.sh) are run by hand; this script verifies the claims against their records. The
-# theorems of the bound layer (H3, H4), which need mathlib, are checked by
-# experiments/assumed-ops-bound/check.sh.
+# theorems of the bound layer (H3, H4), which need mathlib, are in assumed-ops-bound, moved to
+# kamiazya/takakazu-retained (3c1be83), whose CI checks them.
 #
 # Usage: bash experiments/assumed-ops/check.sh
 set -euo pipefail
@@ -112,30 +112,36 @@ if grep -qF '.exp()' out/assumed_ops_poly.rs; then
   exit 1
 fi
 
-step "every theorem named by a proven claim is listed in Axioms.lean, or for the bound layer in ../assumed-ops-bound/Axioms.lean"
-python3 - Axioms.lean ../assumed-ops-bound/Axioms.lean out/manifest.json <<'PY'
+step "every theorem named by a proven claim is listed in Axioms.lean, or in ../binary32-real/Axioms.lean, or is in the bound layer and its claim names takakazu-retained"
+python3 - Axioms.lean ../binary32-real/Axioms.lean out/manifest.json <<'PY'
 import json, re, sys
-axioms, bound_axioms, manifest = sys.argv[1:]
+axioms, b32_axioms, manifest = sys.argv[1:]
 def listed(path):
     return set(re.findall(r"^#print axioms (\S+)$", open(path).read(), re.M))
-here, there = listed(axioms), listed(bound_axioms)
-missing, named = [], {"here": 0, "assumed-ops-bound": 0}
+here, b32 = listed(axioms), listed(b32_axioms)
+# The bound layer (AssumedOps.Bound, mathlib) was moved to kamiazya/takakazu-retained, whose CI
+# builds it and prints its axioms in the source tree it was moved from. A claim naming one of
+# its theorems must name that repository and commit.
+retained = "proven in kamiazya/takakazu-retained at 3c1be83050ec17cca25cb949b26e66677c30db98, path assumed-ops-bound"
+missing, named = [], {"here": 0, "binary32-real": 0, "assumed-ops-bound": 0}
 for c in json.load(open(manifest))["claims"]:
     if c["status"] != "proven":
         continue
     for name in re.findall(r"\b((?:AssumedOps|Binary32Real)\.[A-Za-z0-9_.?]+?)(?=[,; )`]|$)", c["evidence"]):
-        # The bound layer needs mathlib: it is proven in experiments/assumed-ops-bound, whose
-        # check.sh prints the axioms of its Axioms.lean. This package does not require it.
-        bound = name.startswith("AssumedOps.Bound.") or name.startswith("Binary32Real.")
-        where, names = ("assumed-ops-bound", there) if bound else ("here", here)
+        if name.startswith("AssumedOps.Bound."):
+            named["assumed-ops-bound"] += 1
+            if retained not in c["evidence"]:
+                missing.append(f"{name} ({c['claim']} does not name takakazu-retained)")
+            continue
+        where, names = ("binary32-real", b32) if name.startswith("Binary32Real.") else ("here", here)
         if any(n.startswith(name + ".") for n in names):
             continue
         named[where] += 1
         if name not in names:
             missing.append(f"{name} ({where})")
-if missing or named["here"] == 0 or named["assumed-ops-bound"] == 0:
-    sys.exit(f"theorems named by proven claims but not in the Axioms.lean that should list them: {missing} (named: {named})")
-print(f"theorems named by proven claims: {named['here']} in Axioms.lean, {named['assumed-ops-bound']} in ../assumed-ops-bound/Axioms.lean")
+if missing or 0 in named.values():
+    sys.exit(f"theorems named by proven claims but not where they should be listed: {missing} (named: {named})")
+print(f"theorems named by proven claims: {named['here']} in Axioms.lean, {named['binary32-real']} in ../binary32-real/Axioms.lean, {named['assumed-ops-bound']} in takakazu-retained")
 PY
 
 step "rustc compiles the emitted Rust (printed from the Rust AST; shared checker, full library build)"
