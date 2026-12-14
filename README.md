@@ -182,7 +182,7 @@ This is a static measure, not a benchmark. Operations of different kinds cost di
 | `docs/horner-form.md` | Polynomials in Horner's form: the exact rewrite of `u32` polynomials, when lowering applies it, and why `f32` polynomials are not rewritten (an error model that composes additions is needed) |
 | `docs/bit-operations.md` | Which bit operations belong in the `u32` IR (and, or, complement, population count, count of trailing zeros), from what the Rust and WGSL specifications promise for each |
 | `docs/placement-policy.md` | Where a result of an experiment may go (Evidentc, evident-std, shared mathematics, a model kernel, test infrastructure, an external integration, or retained where it is), what each destination requires, how evidence and claim statuses meet a requirement, and who decides a placement |
-| `governance/` | The placement policy as Lean types and data, with the theorem that the policy is well formed. It depends on Lean core and evident-std only, and nothing depends on it; `experiments/placement-policy/` checks its tables against the document |
+| `governance/` | The placement policy as Lean types and data, with the theorem that the policy is well formed. It depends on Lean core and evident only, and nothing depends on it. `governance/check.sh`, which CI runs on every event, builds it, checks its tables against the document, replays the hand assessments and runs the collector of placement facts with its negative controls |
 | `docs/assets/` | Images used in this README |
 
 Progress and open questions are tracked in the issue tracker, not in this file.

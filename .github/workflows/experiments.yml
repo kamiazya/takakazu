@@ -8,7 +8,8 @@ name: experiments
 # manual run check every experiment; the daily scheduled run checks only the experiments whose
 # ci.json sets exhaustive-schedule, with their exhaustive-args. The final job, `experiments`, is
 # the required check; the `placement-report` job, which is not required, assesses every
-# placement unit from the evidence that each check job uploads.
+# placement unit from the evidence that each check job uploads. The `library` and
+# `governance` jobs run on every event.
 on:
   # Runs on every pull request so that it can be a required status check.
   pull_request:
@@ -32,7 +33,7 @@ on:
       - "std/**"
       # The checks of the shared libraries on their own (the library job).
       - "tests/**"
-      # The placement policy and its machine form, which experiments/placement-policy checks.
+      # The placement policy, its machine form and its evaluator (the governance job).
       - "governance/**"
       - "docs/placement-policy.md"
       - "AGENTS.md"
@@ -495,16 +496,59 @@ jobs:
       - name: Check the libraries
         run: bash tests/library/check.sh
 
+  # The placement policy, its machine form and its evaluator, on every event: the build of
+  # governance/ with every proof, the axioms of its theorems, the tables of
+  # docs/placement-policy.md against the machine form, the replay of the hand assessments, the
+  # collector of placement facts on the repository and its negative controls, and the
+  # self-tests of the lint and of the scaffolding (governance/check.sh). It reads every
+  # experiment, so it runs whatever the pull request changes, and on the daily schedule. It
+  # restores the governance build that the placement-report job saves on main, and saves none.
+  governance:
+    name: governance
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Hash the Lean toolchain versions
+        id: elan-key
+        run: |
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - name: Restore elan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ steps.elan-key.outputs.hash }}
+      - name: Restore the governance build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            governance/.lake
+            std/.lake
+          key: placement-report-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('governance/lean-toolchain', 'governance/lake-manifest.json', 'std/lean-toolchain', 'std/lake-manifest.json') }}
+      - name: Install elan (toolchain from lean-toolchain)
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  $RUNNER_TEMP/elan-init.sh" | sha256sum -c -
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Check the placement policy and its evaluator
+        run: bash governance/check.sh
+
   # The single check that a ruleset requires: it fails unless discovery and every selected
   # experiment job succeeded, also when some of them failed or were cancelled. When discovery
   # selected no experiment (a pull request that changes documents only), the check job is
   # skipped and this job succeeds; a check job skipped for any other reason fails it. The
-  # library job must succeed on every event. Discovery must find at least one experiment: a
+  # library and governance jobs must succeed on every event. Discovery must find at least one experiment: a
   # tree without any would otherwise pass with nothing checked but the libraries, so it fails
   # until the checks that replace the experiments are required here.
   experiments:
     name: experiments
-    needs: [discover, check, library]
+    needs: [discover, check, library, governance]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -514,14 +558,16 @@ jobs:
           DISCOVER: ${{ needs.discover.result }}
           CHECK: ${{ needs.check.result }}
           LIBRARY: ${{ needs.library.result }}
+          GOVERNANCE: ${{ needs.governance.result }}
           COUNT: ${{ needs.discover.outputs.count }}
           TOTAL: ${{ needs.discover.outputs.total }}
           SELECTION: ${{ needs.discover.outputs.selection }}
         run: |
-          echo "discover: $DISCOVER, check: $CHECK, library: $LIBRARY, selected experiments: $COUNT of $TOTAL"
+          echo "discover: $DISCOVER, check: $CHECK, library: $LIBRARY, governance: $GOVERNANCE, selected experiments: $COUNT of $TOTAL"
           echo "$SELECTION"
           test "$DISCOVER" = success
           test "$LIBRARY" = success
+          test "$GOVERNANCE" = success
           test "$TOTAL" -gt 0
           if [ "$COUNT" = 0 ]; then
             test "$CHECK" = skipped

@@ -153,7 +153,7 @@ units = [json.loads(p.read_text(encoding="utf-8"))
 unit_experiments = {u["experiment"] for u in units}
 for check in sorted((root / "experiments").glob("*/check.sh")):
     exp = check.parent.name
-    if exp != "placement-policy" and exp not in unit_experiments:
+    if exp not in unit_experiments:
         fail(f"governance/units/: no unit for the experiment {exp}, which has a check.sh: "
              f'add the file governance/units/{exp}/package.json with {{"unit": "{exp}/package", '
              f'"experiment": "{exp}", "destinations": [...], "scope": "..."}}, in the format of '

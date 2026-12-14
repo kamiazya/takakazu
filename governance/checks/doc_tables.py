@@ -12,7 +12,7 @@ check.sh sorts both outputs and compares them, so the order of the lines does no
 here. A table or list that cannot be found, or a row that does not parse, is an error
 (exit code 2), never an empty result.
 
-Usage: python3 doc_tables.py docs/placement-policy.md
+Usage: python3 governance/checks/doc_tables.py docs/placement-policy.md
 """
 
 import re

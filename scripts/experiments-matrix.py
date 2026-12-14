@@ -37,10 +37,9 @@ the paths that differ between the merge base of the two revisions and REV of --h
   * a path that every experiment builds against or is checked with (SHARED_DIRS,
     SHARED_FILES) selects all experiments;
   * a path under experiments/<name>/ selects <name>, and every experiment that depends on
-    it, directly or through others, also through a directory without check.sh. The
-    experiments of READS_EVERY_EXPERIMENT depend on every other one;
-  * the placement policy and its machine form (POLICY_DIRS, POLICY_FILES) select
-    placement-policy;
+    it, directly or through others, also through a directory without check.sh;
+  * the placement policy, its machine form and its evaluator (POLICY_DIRS, POLICY_FILES)
+    select nothing: the governance job checks them on every event (governance/check.sh);
   * a document that no check reads selects nothing: the files of DOC_FILES, and under
     DOC_DIRS a file of a document type (DOC_SUFFIXES) only;
   * anything else selects all experiments: a path outside these lists (any other file under
@@ -196,22 +195,19 @@ def entry(name, config):
 # versions from experiments.yml).
 SHARED_DIRS = ("Evidentc", "std", "scripts", "crates", ".github")
 SHARED_FILES = ("Evidentc.lean", "lakefile.toml", "lean-toolchain", "lake-manifest.json")
-# What only experiments/placement-policy/check.sh reads.
-POLICY_EXPERIMENT = "placement-policy"
+# What only governance/check.sh reads, which the governance job runs on every event.
 POLICY_DIRS = ("governance",)
 POLICY_FILES = ("AGENTS.md", "docs/placement-policy.md", "experiments/README.md")
 # Documents that no check reads. (A README.md inside an experiment is not one of them: the
 # lint requires its sections, and a check.sh may compare it with what it measures.) Under a
 # directory of documents only a file of a document type is one: scripts/placement-collect.py
 # reads every tracked lakefile.lean, lakefile.toml, lake-manifest.json, Cargo.toml,
-# Cargo.lock and tested-claims.txt, wherever it is, and placement-policy fails on what it
-# finds there. The types are those that docs/ holds.
+# Cargo.lock and tested-claims.txt, wherever it is, and governance/check.sh fails on what
+# it finds there; such a file selects every experiment, since one may read it too. The types
+# are those that docs/ holds.
 DOC_DIRS = ("docs",)
 DOC_SUFFIXES = (".md", ".svg")
 DOC_FILES = ("README.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "OUTPUT-EXCEPTION.md")
-# Experiments whose check.sh reads every experiment (the lint and the collector of placement
-# facts), so that a change to any experiment selects them.
-READS_EVERY_EXPERIMENT = (POLICY_EXPERIMENT,)
 # Directories of build output, which hold no source.
 OUTPUT_DIRS = (".lake", "out", "target", "__pycache__")
 # A file of another experiment, named from the experiment's directory or from the root.
@@ -273,11 +269,8 @@ class Tree:
         self.depends = {name: set() for name in self.dirs}
         for name, deps in (depends or {}).items():
             self.depends[name] = self.dirs - {name} if deps is ALL_DIRS else set(deps)
-        for name in READS_EVERY_EXPERIMENT:
-            if name in self.dirs:
-                self.depends[name] = self.dirs - {name}
         self.reads = {name: set((reads or {}).get(name, ())) for name in self.dirs}
-        self.wide = {name: why for name, why in (wide or {}).items() if name not in READS_EVERY_EXPERIMENT}
+        self.wide = dict(wide or {})
         self.doubt = doubt
 
 
@@ -433,7 +426,7 @@ def select(changed, tree):
         return None, [f"all: {tree.doubt}"]
     if not changed:
         return None, ["all: no changed path was found"]
-    touched, policy, reasons = {}, [], []
+    touched, reasons = {}, []
     for path in sorted(changed):
         parts = path.split("/")
         if not path or path.startswith("/") or "" in parts or "." in parts or ".." in parts:
@@ -442,7 +435,7 @@ def select(changed, tree):
         if path in SHARED_FILES or (top in SHARED_DIRS and len(parts) > 1):
             return None, [f"all: {path!r} is shared by every experiment"]
         if path in POLICY_FILES or (top in POLICY_DIRS and len(parts) > 1):
-            policy.append(path)
+            reasons.append(f"nothing: {path!r} is checked by the governance job on every event")
         elif top == "experiments" and len(parts) > 2:
             if parts[1] not in tree.dirs:
                 return None, [f"all: {path!r} is under experiments/{parts[1]}, which the tree does not "
@@ -458,10 +451,6 @@ def select(changed, tree):
         else:
             return None, [f"all: {path!r} is outside every classified area"]
     selected = {}
-    if policy:
-        if POLICY_EXPERIMENT not in tree.checked:
-            return None, [f"all: {policy[0]!r} changed and there is no experiment {POLICY_EXPERIMENT}"]
-        selected[POLICY_EXPERIMENT] = f"{policy[0]!r} changed"
     # Every directory that reaches a touched one along the dependencies, and every reader of
     # a record of a touched one with what depends on that reader.
     reached = {name: f"{path!r} changed" for name, path in touched.items()}
@@ -552,14 +541,13 @@ def decide(root, event, base, head, names, scheduled=()):
 
 
 # The tree of the self-test: b requires a, c requires b, d reads a record of gpu, which has
-# no check.sh and whose sources name e, f runs a script of lib, which has no check.sh and
-# runs a script of e, and placement-policy reads every experiment.
-TEST_TREE = dict(checked=["a", "b", "c", "d", "e", "f", "placement-policy"],
-                 dirs=["a", "b", "c", "d", "e", "f", "gpu", "lib", "placement-policy"],
+# no check.sh and whose sources name e, and f runs a script of lib, which has no check.sh and
+# runs a script of e.
+TEST_TREE = dict(checked=["a", "b", "c", "d", "e", "f"],
+                 dirs=["a", "b", "c", "d", "e", "f", "gpu", "lib"],
                  depends={"b": {"a"}, "c": {"b"}, "gpu": {"e"}, "f": {"lib"}, "lib": {"e"}},
                  reads={"d": {"gpu"}})
 ALL = None
-PP = "placement-policy"
 # (what the case shows, changed paths, selected experiments or ALL)
 SELECT_CASES = [
     ("the shared library", ["Evidentc/Ir.lean"], ALL),
@@ -572,17 +560,17 @@ SELECT_CASES = [
     ("the root manifest", ["lake-manifest.json"], ALL),
     ("the workflow", [".github/workflows/experiments.yml"], ALL),
     ("another workflow", [".github/dependabot.yml"], ALL),
-    ("one experiment", ["experiments/c/C.lean"], ["c", PP]),
-    ("one experiment, two files", ["experiments/c/C.lean", "experiments/c/check.sh"], ["c", PP]),
-    ("the README of an experiment", ["experiments/c/README.md"], ["c", PP]),
-    ("through a directory without check.sh, and not through a record", ["experiments/e/E.lean"], ["e", "f", PP]),
-    ("a directory without check.sh selects those that run it", ["experiments/lib/run.sh"], ["f", PP]),
-    ("an experiment and its dependent", ["experiments/b/B.lean"], ["b", "c", PP]),
-    ("dependents through another experiment", ["experiments/a/A.lean"], ["a", "b", "c", PP]),
-    ("a leaf has no dependents", ["experiments/c/C.lean"], ["c", PP]),
-    ("a record selects its readers", ["experiments/gpu/records/d.json"], ["d", PP]),
+    ("one experiment", ["experiments/c/C.lean"], ["c"]),
+    ("one experiment, two files", ["experiments/c/C.lean", "experiments/c/check.sh"], ["c"]),
+    ("the README of an experiment", ["experiments/c/README.md"], ["c"]),
+    ("through a directory without check.sh, and not through a record", ["experiments/e/E.lean"], ["e", "f"]),
+    ("a directory without check.sh selects those that run it", ["experiments/lib/run.sh"], ["f"]),
+    ("an experiment and its dependent", ["experiments/b/B.lean"], ["b", "c"]),
+    ("dependents through another experiment", ["experiments/a/A.lean"], ["a", "b", "c"]),
+    ("a leaf has no dependents", ["experiments/c/C.lean"], ["c"]),
+    ("a record selects its readers", ["experiments/gpu/records/d.json"], ["d"]),
     ("a record and what its directory names", ["experiments/gpu/records/d.json", "experiments/a/A.lean"],
-     ["a", "b", "c", "d", PP]),
+     ["a", "b", "c", "d"]),
     ("the root README", ["README.md"], []),
     ("documents", ["docs/horner-form.md", "docs/assets/overview.svg", "CONTRIBUTING.md", "SECURITY.md",
                    "LICENSE", "OUTPUT-EXCEPTION.md"], []),
@@ -590,11 +578,11 @@ SELECT_CASES = [
     ("a document and a file under docs/ that is not one", ["docs/a.md", "docs/examples/Cargo.toml"], ALL),
     ("a file under docs/ without an extension", ["docs/Makefile"], ALL),
     ("a document under docs/ in other letters", ["docs/NOTES.MD"], ALL),
-    ("the machine form of the policy", ["governance/PolicyTable.lean"], [PP]),
-    ("a unit", ["governance/units/c/package.json"], [PP]),
-    ("the policy document", ["docs/placement-policy.md"], [PP]),
-    ("AGENTS.md", ["AGENTS.md"], [PP]),
-    ("the README of experiments/", ["experiments/README.md"], [PP]),
+    ("the machine form of the policy", ["governance/PolicyTable.lean"], []),
+    ("a unit", ["governance/units/c/package.json"], []),
+    ("the policy document", ["docs/placement-policy.md"], []),
+    ("AGENTS.md", ["AGENTS.md"], []),
+    ("the README of experiments/", ["experiments/README.md"], []),
     ("an unknown file at the top", ["Makefile"], ALL),
     ("an unknown document at the top", ["NOTES.md"], ALL),
     ("an unknown directory", ["tools/x.py"], ALL),
@@ -611,10 +599,10 @@ SELECT_CASES = [
     ("an empty path", [""], ALL),
     ("a path that leaves the documents", ["docs/../scripts/check-axioms.py"], ALL),
     ("a path with an empty part", ["docs//x.md"], ALL),
-    ("documents and an experiment", ["README.md", "experiments/c/C.lean"], ["c", PP]),
+    ("documents and an experiment", ["README.md", "experiments/c/C.lean"], ["c"]),
     ("documents, the policy and an experiment", ["docs/horner-form.md", "governance/Governance.lean",
-                                                 "experiments/b/B.lean"], ["b", "c", PP]),
-    ("two experiments", ["experiments/d/D.lean", "experiments/c/C.lean"], ["c", "d", PP]),
+                                                 "experiments/b/B.lean"], ["b", "c"]),
+    ("two experiments", ["experiments/d/D.lean", "experiments/c/C.lean"], ["c", "d"]),
     ("an experiment and a shared file", ["experiments/c/C.lean", "scripts/required-bump"], ALL),
     ("documents and an unknown file", ["README.md", "Makefile"], ALL),
     ("documents and a deleted experiment", ["README.md", "experiments/gone/x"], ALL),
@@ -653,26 +641,26 @@ def self_test():
                  "tested-claims.txt", "ci.json", "lean-toolchain", "Example.lean", "lib.rs", "tool.py", "run.sh"):
         expect(f"docs/examples/{file}", select([f"docs/examples/{file}"], Tree(**TEST_TREE))[0], ALL)
     # The order of the paths does not matter.
-    expect("reversed order", select(["experiments/c/x", "README.md"], Tree(**TEST_TREE))[0], ["c", PP])
-    # A new experiment is in the tree, so it is selected, with placement-policy, which
-    # requires its unit in governance/units/.
+    expect("reversed order", select(["experiments/c/x", "README.md"], Tree(**TEST_TREE))[0], ["c"])
+    # A new experiment is in the tree, so it is selected; its unit in governance/units/ is
+    # checked by the governance job.
     new = Tree(checked=TEST_TREE["checked"] + ["new"], dirs=TEST_TREE["dirs"] + ["new"], depends=TEST_TREE["depends"])
-    expect("a new experiment", select(["experiments/new/check.sh", "experiments/new/ci.json"], new)[0], ["new", PP])
+    expect("a new experiment", select(["experiments/new/check.sh", "experiments/new/ci.json"], new)[0], ["new"])
     expect("a new experiment and its unit",
            select(["experiments/new/check.sh", "governance/units/new/package.json"], new)[0],
-           ["new", PP])
+           ["new"])
     # Dependencies that could not be read select everything, whatever changed.
     expect("unread dependencies", select(["README.md"], Tree(**TEST_TREE, doubt="unreadable"))[0], ALL)
-    # Without placement-policy there is nothing to run for a change to the policy.
-    bare = Tree(checked=["a"], dirs=["a"])
-    expect("the policy without its experiment", select(["governance/units/a/package.json"], bare)[0], ALL)
-    expect("an experiment without placement-policy", select(["experiments/a/x"], bare)[0], ["a"])
+    # The policy selects no experiment: the governance job checks it on every event.
+    expect("the reason for the policy", select(["governance/units/c/package.json"], Tree(**TEST_TREE))[1],
+           ["nothing: 'governance/units/c/package.json' is checked by the governance job on every event"])
     # An experiment that depends on every other one, and the reason for it in the log.
-    wide = Tree(checked=["a", "w", PP], dirs=["a", "w", "x"], depends={"w": ALL_DIRS},
-                wide={"w": "check.sh holds 'cd ..'", PP: "check.sh holds '/experiments'"})
-    expect("depends on every experiment", select(["experiments/x/f"], wide)[0], [PP, "w"])
+    wide = Tree(checked=["a", "v", "w"], dirs=["a", "v", "w", "x"], depends={"v": ALL_DIRS, "w": ALL_DIRS},
+                wide={"v": "check.sh holds '/experiments'", "w": "check.sh holds 'cd ..'"})
+    expect("depends on every experiment", select(["experiments/x/f"], wide)[0], ["v", "w"])
     expect("the reasons for the experiments that depend on every one", select(["experiments/x/f"], wide)[1][-2:],
-           ["placement-policy: depends on x", "w: depends on x, as on every experiment: check.sh holds 'cd ..'"])
+           ["v: depends on x, as on every experiment: check.sh holds '/experiments'",
+            "w: depends on x, as on every experiment: check.sh holds 'cd ..'"])
     # A record is read by those that name it, and by what depends on them; what the directory
     # of the record depends on does not reach them.
     record = Tree(checked=["r", "s", "t"], dirs=["g", "r", "s", "t"], depends={"g": {"t"}, "s": {"r"}}, reads={"r": {"g"}})
@@ -685,7 +673,7 @@ def self_test():
     reasons = select(["experiments/a/A.lean"], Tree(**TEST_TREE))[1]
     expect("reasons", [r for r in reasons if r.startswith(("a:", "c:"))],
            ["a: 'experiments/a/A.lean' changed", "c: depends on b"])
-    expect("the reason for a reader of a record", select(["experiments/gpu/records/d.json"], Tree(**TEST_TREE))[1][-2],
+    expect("the reason for a reader of a record", select(["experiments/gpu/records/d.json"], Tree(**TEST_TREE))[1][-1],
            "d: reads a committed record of gpu")
     # The reason for everything names the kind of path, so that the log tells a shared path
     # from one that is merely unknown.
@@ -810,13 +798,12 @@ def self_test():
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp) / "tree"
         exp = repo / "experiments"
-        wants = {PP: EVERY}
+        wants = {}
         for name, file, text, want in files:
             wants[name] = want
             if name not in ("records", "lib") and file != "check.sh":
                 write(exp / name / "check.sh", "echo ok\n")
             write(exp / name / file, text)
-        write(exp / PP / "check.sh", "echo ok\n")
         (exp / "link").mkdir()
         write(exp / "link" / "check.sh", "bash run.sh\n")
         os.symlink("../base/generate.sh", exp / "link" / "run.sh")
@@ -829,7 +816,7 @@ def self_test():
         expect("read_tree: checked", tree.checked, sorted(others - {"records", "lib"}))
         for name, want in sorted(wants.items()):
             expect(f"read_tree: dependencies of {name}", tree.depends[name], others - {name} if want == EVERY else want)
-            expect(f"read_tree: a reason in the log for {name}", name in tree.wide, want == EVERY and name != PP)
+            expect(f"read_tree: a reason in the log for {name}", name in tree.wide, want == EVERY)
         expect("read_tree: records read", {name: sorted(read) for name, read in tree.reads.items() if read},
                {"claims": ["records"]})
         expect("read_tree: the reason names the file and what it holds", tree.wide.get("cd-parent"),
@@ -861,7 +848,7 @@ def self_test():
         repo = Path(tmp) / "git"
         repo.mkdir()
         run_git(repo, "init", "-q", "-b", "main")
-        for name in ("a", "b", "c", "gone", PP):
+        for name in ("a", "b", "c", "gone"):
             write(repo / "experiments" / name / "check.sh", "echo ok\n")
         write(repo / "experiments" / "b" / "lakefile.toml", 'name = "b"\n' + require % "../a")
         write(repo / "experiments" / "c" / "old.txt", "old\n")
@@ -901,13 +888,13 @@ def self_test():
         def pull_request(revision):
             return cli(repo, "--event", "pull_request", "--base", base, "--head", revision)
 
-        everything = ["a", "b", "c", "gone", PP]
+        everything = ["a", "b", "c", "gone"]
         for what, args, want in (
                 ("no event", (), everything),
                 ("a push", ("--event", "push", "--base", base, "--head", head), everything),
                 ("a manual run", ("--event", "workflow_dispatch"), everything),
                 ("a scheduled run", ("--event", "schedule"), ["c"]),
-                ("a pull request", ("--event", "pull_request", "--base", base, "--head", head), ["a", "b", "c", PP]),
+                ("a pull request", ("--event", "pull_request", "--base", base, "--head", head), ["a", "b", "c"]),
                 ("a pull request without revisions", ("--event", "pull_request"), everything),
                 ("a pull request with an unknown base", ("--event", "pull_request", "--base", "0" * 40, "--head", head),
                  everything)):
@@ -915,25 +902,25 @@ def self_test():
             expect(f"command line: {what}: exit code", code, 0)
             expect(f"command line: {what}: matrix", names, want)
             expect(f"command line: {what}: count", outputs.get("count"), str(len(want)))
-            expect(f"command line: {what}: total", outputs.get("total"), "5")
+            expect(f"command line: {what}: total", outputs.get("total"), "4")
             check("selection:" in log and outputs.get("selection"), f"command line: {what}: no reason in the log or the outputs")
         # The sentence says what is selected, not what was checked: it is written before any
         # check runs, and it is shown also when a check failed.
         expect("command line: the sentence of a push", cli(repo, "--event", "push")[2]["selection"],
-               "This run selects every experiment (5): the event is push.")
+               "This run selects every experiment (4): the event is push.")
         code, names, outputs, log = cli(repo, "--event", "schedule")
         expect("command line: the sentence of a scheduled run", outputs.get("selection"),
-               "This run selects 1 of 5 experiments, the one whose exhaustive checks run on the schedule: c.")
+               "This run selects 1 of 4 experiments, the one whose exhaustive checks run on the schedule: c.")
         expect("command line: the matrix says which arguments wait for the schedule",
                {item["experiment"]: item["exhaustive-schedule"] for item in json.loads(outputs["matrix"])["include"]},
                {"c": True})
         expect("command line: the matrix of a push",
                {item["experiment"]: item["exhaustive-schedule"]
                 for item in json.loads(cli(repo, "--event", "push")[2]["matrix"])["include"]},
-               {"a": False, "b": False, "c": True, "gone": False, PP: False})
+               {"a": False, "b": False, "c": True, "gone": False})
         expect("command line: the sentence names the selection", pull_request(head)[2]["selection"],
-               "This run selects 4 of 5 experiments, those that this pull request can affect: "
-               "a, b, c, placement-policy. The others are checked on pushes to main.")
+               "This run selects 3 of 4 experiments, those that this pull request can affect: "
+               "a, b, c. The others are checked on pushes to main.")
         # A pull request of documents selects nothing, and says so.
         run_git(repo, "checkout", "-q", "-b", "docs", start)
         write(repo / "README.md", "another readme\n")
@@ -942,20 +929,25 @@ def self_test():
         expect("command line: documents", (code, names, outputs.get("count"), outputs.get("matrix")),
                (0, [], "0", '{"include":[]}'))
         expect("command line: the sentence of documents", outputs.get("selection"),
-               "This run selects no experiment (of 5): this pull request changes nothing that one reads.")
-        # One selected experiment, in the singular.
+               "This run selects no experiment (of 4): this pull request changes nothing that one reads.")
+        # The policy selects no experiment: the governance job checks it.
         run_git(repo, "checkout", "-q", "-b", "policy", start)
         write(repo / "AGENTS.md", "other agents\n")
         code, names, outputs, log = pull_request(commit(repo, "the policy"))
+        expect("command line: the policy", (code, names, outputs.get("count")), (0, [], "0"))
+        # One selected experiment, in the singular.
+        run_git(repo, "checkout", "-q", "-b", "one", start)
+        write(repo / "experiments" / "gone" / "x.txt", "x\n")
+        code, names, outputs, log = pull_request(commit(repo, "one experiment"))
         expect("command line: the sentence of one experiment", outputs.get("selection"),
-               "This run selects 1 of 5 experiments, the one that this pull request can affect: "
-               "placement-policy. The others are checked on pushes to main.")
+               "This run selects 1 of 4 experiments, the one that this pull request can affect: "
+               "gone. The others are checked on pushes to main.")
         # A pull request that changes a shared file selects everything, and says why.
         run_git(repo, "checkout", "-q", "-b", "shared", start)
         write(repo / "scripts" / "other.py", "pass\n")
         code, names, outputs, log = pull_request(commit(repo, "a shared file"))
         expect("command line: a shared file", (code, names), (0, everything))
-        check(outputs.get("selection", "").startswith("This run selects every experiment (5): this pull request changes"),
+        check(outputs.get("selection", "").startswith("This run selects every experiment (4): this pull request changes"),
               f"command line: a shared file: the sentence is {outputs.get('selection')!r}")
         # A pull request that can affect every experiment does not speak of the others.
         run_git(repo, "checkout", "-q", "-b", "each", start)
@@ -963,20 +955,20 @@ def self_test():
             write(repo / "experiments" / name / "x.txt", "x\n")
         code, names, outputs, log = pull_request(commit(repo, "every experiment"))
         expect("command line: every experiment, one by one", (code, names, outputs.get("selection")),
-               (0, everything, "This run selects every experiment (5): this pull request can affect each of them."))
+               (0, everything, "This run selects every experiment (4): this pull request can affect each of them."))
         # A pull request that deletes an experiment selects everything.
         run_git(repo, "checkout", "-q", "-b", "delete", start)
         run_git(repo, "rm", "-q", "-r", "experiments/gone")
         deleted = commit(repo, "delete an experiment")
         code, names, outputs, log = pull_request(deleted)
-        expect("command line: a deleted experiment", (code, names), (0, ["a", "b", "c", PP]))
+        expect("command line: a deleted experiment", (code, names), (0, ["a", "b", "c"]))
         check("deleted or renamed" in log, f"command line: a deleted experiment: the log is {log!r}")
         # An experiment that depends on every other one is named in the log, with the reason.
         run_git(repo, "checkout", "-q", "-b", "wide", start)
         write(repo / "experiments" / "c" / "check.sh", "cd .. && bash a/check.sh\n")
         write(repo / "experiments" / "b" / "B.lean", "theorem b : True := trivial\n")
         code, names, outputs, log = pull_request(commit(repo, "an experiment that leaves its directory"))
-        expect("command line: an experiment that depends on every other one", (code, names), (0, ["b", "c", PP]))
+        expect("command line: an experiment that depends on every other one", (code, names), (0, ["b", "c"]))
         check("selection: experiments/c is taken to depend on every experiment: experiments/c/check.sh holds 'cd ..'" in log,
               f"command line: an experiment that depends on every other one: the log is {log!r}")
         # A path with a line break reaches the log only, quoted, and no output.
@@ -985,7 +977,7 @@ def self_test():
         odd = commit(repo, "a path with a line break")
         code, names, outputs, log = pull_request(odd)
         expect("command line: a path with a line break", (code, names, sorted(outputs)),
-               (0, ["a", "b", PP], ["count", "matrix", "selection", "total"]))
+               (0, ["a", "b"], ["count", "matrix", "selection", "total"]))
         # An invalid ci.json fails whatever is selected.
         write(repo / "experiments" / "c" / "ci.json", '{"unknown": 1}')
         expect("command line: an invalid ci.json", pull_request(docs)[0], 1)

@@ -107,7 +107,7 @@ Readings where the prose leaves room, each the stricter one:
 (the default) Lean 4.19 runs about one thread per theorem of the module at once, and each
 thread reserves a stack and its own region of the allocator: with the 79 theorems here that
 reserved about 4.1 GiB of virtual memory, above the bound of
-experiments/placement-policy/check.sh. One after another, the module stays below 1.5 GiB. -/
+governance/check.sh. One after another, the module stays below 1.5 GiB. -/
 set_option Elab.async false
 
 namespace Governance
@@ -117,8 +117,8 @@ namespace Lifecycle
 /-- A pull request that places or creates a result, as far as the lifecycle needs it: what it
 places, which units it adds to or changes in `governance/units/`, and whether it also
 changes the rest of the policy (`docs/placement-policy.md`, `governance/` apart from those units,
-the placement rule of `AGENTS.md`), the evaluator (`experiments/placement-policy/`, and what defines
-the required checks of CI and the evidence they produce: `.github/workflows/`,
+the placement rule of `AGENTS.md`), the evaluator (`governance/check.sh` and `governance/checks/`,
+and what defines the required checks of CI and the evidence they produce: `.github/workflows/`,
 `scripts/experiments-matrix.py`, `scripts/placement-collect.py`, and `scripts/tested-claims.py`
 and `scripts/check-axioms.py`, which verify the evidence of every experiment's tested claims and
 axioms) or the evidence of another result. -/

@@ -32,8 +32,8 @@ copy lacks or contradicts.
                    for the destination D, one of the table of Destinations of
                    docs/placement-policy.md (a destination here is a proposal, not a
                    decision). May be given more than once. Without
-                   it the script prints the entry to add; `experiments/placement-policy/
-                   check.sh` fails while an experiment with a check.sh has no unit.
+                   it the script prints the entry to add; `governance/check.sh`
+                   fails while an experiment with a check.sh has no unit.
   --scope TEXT     The `scope` of that unit: one sentence on what the package holds. Required
                    with --destination.
   --root REPO_ROOT The repository to write to. Default: the repository of this script.
@@ -273,7 +273,7 @@ def unit_path(root, entry):
 
 def policy_destinations(root):
     """The destinations that docs/placement-policy.md defines: the first column of the table
-    of its section Destinations, which experiments/placement-policy/check.sh compares with
+    of its section Destinations, which governance/check.sh compares with
     the machine form in governance/."""
     path = Path(root) / "docs" / "placement-policy.md"
     try:
@@ -393,14 +393,14 @@ def create(root, name, destinations=(), scope=None):
         entry = json.dumps(unit_entry(name, ["<destination>"], "<one sentence>"))
         lines.append(f"add the unit as the file governance/units/{name}/package.json, in the "
                      "format of the others (json.dumps with indent 1), or "
-                     f"experiments/placement-policy/check.sh fails: {entry}")
+                     f"governance/check.sh fails: {entry}")
     lines += ["next:",
               f"  bash experiments/{name}/check.sh",
               "  python3 -I scripts/lint-experiments.py --strict . "
               f"| grep -E '^[EWX]-[a-z0-9-]+ {name}:'   # no line: nothing differs from the others",
               "  python3 -I scripts/experiments-matrix.py . > /dev/null",
               f"  git add experiments/{name} governance/units/{name}",
-              "  bash experiments/placement-policy/check.sh   # the unit, the lakefile, the lint; "
+              "  bash governance/check.sh   # the unit, the lakefile, the lint; "
               "it reads a new experiment only once git tracks it"]
     return lines
 

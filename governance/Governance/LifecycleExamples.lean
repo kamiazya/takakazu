@@ -4,7 +4,7 @@ import Governance.Lifecycle
 # Concrete traces of the lifecycle
 
 The concrete traces of `Governance.Lifecycle`, in a module of their own so that each module
-builds within the memory bound of `experiments/placement-policy/check.sh`.
+builds within the memory bound of `governance/check.sh`.
 -/
 
 namespace Governance
