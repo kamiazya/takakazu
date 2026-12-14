@@ -48,6 +48,7 @@ acyclic and light to import, and keep its public names stable while files move.
 ## Sources
 
 The rules come from the architecture decision in
-[issue #604](https://github.com/kamiazya/takakazu/issues/604) and the validation criteria of
-[issue #516](https://github.com/kamiazya/takakazu/issues/516). When this skill and those
+[Adopt a Lean-first Evident / Evidentc architecture](https://github.com/kamiazya/takakazu/issues/604)
+and the validation criteria in
+[Investigate composable mathematical libraries](https://github.com/kamiazya/takakazu/issues/516). When this skill and those
 issues disagree, the issues win. Update the skill in the same pull request.

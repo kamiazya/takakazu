@@ -1,5 +1,5 @@
 import IntegerPrng.Model
-import Evident
+import Evident.Contract
 
 /-!
 # A user-facing contract, separate from the computational model
@@ -18,7 +18,7 @@ a runtime branch. The input requirement is enforced at the API boundary by the t
 
 namespace IntegerPrng
 
-open Evident.Verification
+open Evident
 
 /-- The contract the generated API exposes. -/
 def stepContract : Contract := ⟨.nonzero, .nonzero⟩

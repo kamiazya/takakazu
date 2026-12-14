@@ -9,18 +9,51 @@ module `Evident.Assurance`). This module keeps each public name as a deprecated 
 name, so that code written against the old names still builds, with a deprecation warning.
 Use the new names. The aliases are removed once no downstream consumer uses them.
 
-A constructor or a field is reached through the aliased type with dot notation (`.nonzero`); a
-fully qualified constructor name under the old namespace is not kept.
+Constructors and fields have aliases too, so `Status.proven` and `Claim.status` under the old
+namespace still resolve; a constructor alias also works as a pattern.
 -/
 
+@[deprecated Evident.Verification.Assurance.Profile (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Profile := @Evident.Verification.Assurance.Profile
+
+@[deprecated Evident.Verification.Assurance.Claim (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Claim := @Evident.Verification.Assurance.Claim
+
+@[deprecated Evident.Verification.Assurance.Conclusion (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Conclusion := @Evident.Verification.Assurance.Conclusion
+
+@[deprecated Evident.Verification.Assurance.Extended (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Extended := @Evident.Verification.Assurance.Extended
+
+@[deprecated Evident.Verification.Assurance.Requirement (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Requirement := @Evident.Verification.Assurance.Requirement
+
+@[deprecated Evident.Verification.Assurance.Status (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Status := @Evident.Verification.Assurance.Status
+
+@[deprecated Evident.Verification.Assurance.Strengthened (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Strengthened := @Evident.Verification.Assurance.Strengthened
+
+@[deprecated Evident.Verification.Assurance.Support (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Support := @Evident.Verification.Assurance.Support
+
+@[deprecated Evident.Verification.Assurance.SupportRequirement (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.SupportRequirement := @Evident.Verification.Assurance.SupportRequirement
+
+@[deprecated Evident.Verification.Assurance.Verdict (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Verdict := @Evident.Verification.Assurance.Verdict
+
 @[deprecated Evident.Verification.Assurance.Claim.carried (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Claim.carried := @Evident.Verification.Assurance.Claim.carried
+abbrev EvidentStd.Assurance.Claim.carried (self : EvidentStd.Assurance.Claim) :=
+  @Evident.Verification.Assurance.Claim.carried self
 
 @[deprecated Evident.Verification.Assurance.Claim.support (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Claim.support := @Evident.Verification.Assurance.Claim.support
+abbrev EvidentStd.Assurance.Claim.support (self : EvidentStd.Assurance.Claim) :=
+  @Evident.Verification.Assurance.Claim.support self
 
 @[deprecated Evident.Verification.Assurance.Conclusion.addSupports (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Conclusion.addSupports := @Evident.Verification.Assurance.Conclusion.addSupports
+abbrev EvidentStd.Assurance.Conclusion.addSupports (self : EvidentStd.Assurance.Conclusion) :=
+  @Evident.Verification.Assurance.Conclusion.addSupports self
 
 @[deprecated Evident.Verification.Assurance.Conclusion.derive (since := "2026-12-14")]
 abbrev EvidentStd.Assurance.Conclusion.derive := @Evident.Verification.Assurance.Conclusion.derive
@@ -31,23 +64,25 @@ abbrev EvidentStd.Assurance.Conclusion.deriveFrom := @Evident.Verification.Assur
 @[deprecated Evident.Verification.Assurance.Conclusion.ofClaim (since := "2026-12-14")]
 abbrev EvidentStd.Assurance.Conclusion.ofClaim := @Evident.Verification.Assurance.Conclusion.ofClaim
 
-@[deprecated Evident.Verification.Assurance.Profile (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Profile := @Evident.Verification.Assurance.Profile
-
 @[deprecated Evident.Verification.Assurance.Requirement.Satisfied (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Requirement.Satisfied := @Evident.Verification.Assurance.Requirement.Satisfied
+abbrev EvidentStd.Assurance.Requirement.Satisfied (a0 : _) (self : EvidentStd.Assurance.Requirement) :=
+  @Evident.Verification.Assurance.Requirement.Satisfied a0 self
 
 @[deprecated Evident.Verification.Assurance.Requirement.holds (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Requirement.holds := @Evident.Verification.Assurance.Requirement.holds
+abbrev EvidentStd.Assurance.Requirement.holds (a0 : _) (self : EvidentStd.Assurance.Requirement) :=
+  @Evident.Verification.Assurance.Requirement.holds a0 self
 
 @[deprecated Evident.Verification.Assurance.Status.ble (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Status.ble := @Evident.Verification.Assurance.Status.ble
+abbrev EvidentStd.Assurance.Status.ble (self : EvidentStd.Assurance.Status) :=
+  @Evident.Verification.Assurance.Status.ble self
 
 @[deprecated Evident.Verification.Assurance.Status.meet (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Status.meet := @Evident.Verification.Assurance.Status.meet
+abbrev EvidentStd.Assurance.Status.meet (self : EvidentStd.Assurance.Status) :=
+  @Evident.Verification.Assurance.Status.meet self
 
 @[deprecated Evident.Verification.Assurance.Support.Le (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Support.Le := @Evident.Verification.Assurance.Support.Le
+abbrev EvidentStd.Assurance.Support.Le (self : EvidentStd.Assurance.Support) :=
+  @Evident.Verification.Assurance.Support.Le self
 
 @[deprecated Evident.Verification.Assurance.Support.combine (since := "2026-12-14")]
 abbrev EvidentStd.Assurance.Support.combine := @Evident.Verification.Assurance.Support.combine
@@ -56,16 +91,20 @@ abbrev EvidentStd.Assurance.Support.combine := @Evident.Verification.Assurance.S
 abbrev EvidentStd.Assurance.SupportProfile := @Evident.Verification.Assurance.SupportProfile
 
 @[deprecated Evident.Verification.Assurance.SupportRequirement.Meets (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.SupportRequirement.Meets := @Evident.Verification.Assurance.SupportRequirement.Meets
+abbrev EvidentStd.Assurance.SupportRequirement.Meets (self : EvidentStd.Assurance.SupportRequirement) :=
+  @Evident.Verification.Assurance.SupportRequirement.Meets self
 
 @[deprecated Evident.Verification.Assurance.SupportRequirement.Satisfied (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.SupportRequirement.Satisfied := @Evident.Verification.Assurance.SupportRequirement.Satisfied
+abbrev EvidentStd.Assurance.SupportRequirement.Satisfied (a0 : _) (self : EvidentStd.Assurance.SupportRequirement) :=
+  @Evident.Verification.Assurance.SupportRequirement.Satisfied a0 self
 
 @[deprecated Evident.Verification.Assurance.SupportRequirement.holds (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.SupportRequirement.holds := @Evident.Verification.Assurance.SupportRequirement.holds
+abbrev EvidentStd.Assurance.SupportRequirement.holds (a0 : _) (self : EvidentStd.Assurance.SupportRequirement) :=
+  @Evident.Verification.Assurance.SupportRequirement.holds a0 self
 
 @[deprecated Evident.Verification.Assurance.SupportRequirement.meets (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.SupportRequirement.meets := @Evident.Verification.Assurance.SupportRequirement.meets
+abbrev EvidentStd.Assurance.SupportRequirement.meets (self : EvidentStd.Assurance.SupportRequirement) :=
+  @Evident.Verification.Assurance.SupportRequirement.meets self
 
 @[deprecated Evident.Verification.Assurance.check (since := "2026-12-14")]
 abbrev EvidentStd.Assurance.check := @Evident.Verification.Assurance.check
@@ -101,7 +140,9 @@ abbrev EvidentStd.Assurance.meetAll := @Evident.Verification.Assurance.meetAll
 theorem EvidentStd.Assurance.Extended.addSupports : type_of% @Evident.Verification.Assurance.Extended.addSupports := @Evident.Verification.Assurance.Extended.addSupports
 
 @[deprecated Evident.Verification.Assurance.Extended.length_eq (since := "2026-12-14")]
-theorem EvidentStd.Assurance.Extended.length_eq : type_of% @Evident.Verification.Assurance.Extended.length_eq := @Evident.Verification.Assurance.Extended.length_eq
+theorem EvidentStd.Assurance.Extended.length_eq {a0 : _} {a1 : _} (self : EvidentStd.Assurance.Extended _ _) :
+    type_of% (@Evident.Verification.Assurance.Extended.length_eq a0 a1 self) :=
+  @Evident.Verification.Assurance.Extended.length_eq a0 a1 self
 
 @[deprecated Evident.Verification.Assurance.Extended.refl (since := "2026-12-14")]
 theorem EvidentStd.Assurance.Extended.refl : type_of% @Evident.Verification.Assurance.Extended.refl := @Evident.Verification.Assurance.Extended.refl
@@ -110,7 +151,9 @@ theorem EvidentStd.Assurance.Extended.refl : type_of% @Evident.Verification.Assu
 theorem EvidentStd.Assurance.Requirement.Satisfied.mono : type_of% @Evident.Verification.Assurance.Requirement.Satisfied.mono := @Evident.Verification.Assurance.Requirement.Satisfied.mono
 
 @[deprecated Evident.Verification.Assurance.Requirement.holds_iff (since := "2026-12-14")]
-theorem EvidentStd.Assurance.Requirement.holds_iff : type_of% @Evident.Verification.Assurance.Requirement.holds_iff := @Evident.Verification.Assurance.Requirement.holds_iff
+theorem EvidentStd.Assurance.Requirement.holds_iff (a0 : _) (self : EvidentStd.Assurance.Requirement) :
+    type_of% (@Evident.Verification.Assurance.Requirement.holds_iff a0 self) :=
+  @Evident.Verification.Assurance.Requirement.holds_iff a0 self
 
 @[deprecated Evident.Verification.Assurance.Status.le_antisymm (since := "2026-12-14")]
 theorem EvidentStd.Assurance.Status.le_antisymm : type_of% @Evident.Verification.Assurance.Status.le_antisymm := @Evident.Verification.Assurance.Status.le_antisymm
@@ -119,25 +162,35 @@ theorem EvidentStd.Assurance.Status.le_antisymm : type_of% @Evident.Verification
 theorem EvidentStd.Assurance.Status.le_meet : type_of% @Evident.Verification.Assurance.Status.le_meet := @Evident.Verification.Assurance.Status.le_meet
 
 @[deprecated Evident.Verification.Assurance.Status.le_proven (since := "2026-12-14")]
-theorem EvidentStd.Assurance.Status.le_proven : type_of% @Evident.Verification.Assurance.Status.le_proven := @Evident.Verification.Assurance.Status.le_proven
+theorem EvidentStd.Assurance.Status.le_proven (self : EvidentStd.Assurance.Status) :
+    type_of% (@Evident.Verification.Assurance.Status.le_proven self) :=
+  @Evident.Verification.Assurance.Status.le_proven self
 
 @[deprecated Evident.Verification.Assurance.Status.le_refl (since := "2026-12-14")]
-theorem EvidentStd.Assurance.Status.le_refl : type_of% @Evident.Verification.Assurance.Status.le_refl := @Evident.Verification.Assurance.Status.le_refl
+theorem EvidentStd.Assurance.Status.le_refl (self : EvidentStd.Assurance.Status) :
+    type_of% (@Evident.Verification.Assurance.Status.le_refl self) :=
+  @Evident.Verification.Assurance.Status.le_refl self
 
 @[deprecated Evident.Verification.Assurance.Status.le_trans (since := "2026-12-14")]
 theorem EvidentStd.Assurance.Status.le_trans : type_of% @Evident.Verification.Assurance.Status.le_trans := @Evident.Verification.Assurance.Status.le_trans
 
 @[deprecated Evident.Verification.Assurance.Status.meet_le_left (since := "2026-12-14")]
-theorem EvidentStd.Assurance.Status.meet_le_left : type_of% @Evident.Verification.Assurance.Status.meet_le_left := @Evident.Verification.Assurance.Status.meet_le_left
+theorem EvidentStd.Assurance.Status.meet_le_left (self : EvidentStd.Assurance.Status) :
+    type_of% (@Evident.Verification.Assurance.Status.meet_le_left self) :=
+  @Evident.Verification.Assurance.Status.meet_le_left self
 
 @[deprecated Evident.Verification.Assurance.Status.meet_le_right (since := "2026-12-14")]
-theorem EvidentStd.Assurance.Status.meet_le_right : type_of% @Evident.Verification.Assurance.Status.meet_le_right := @Evident.Verification.Assurance.Status.meet_le_right
+theorem EvidentStd.Assurance.Status.meet_le_right (self : EvidentStd.Assurance.Status) :
+    type_of% (@Evident.Verification.Assurance.Status.meet_le_right self) :=
+  @Evident.Verification.Assurance.Status.meet_le_right self
 
 @[deprecated Evident.Verification.Assurance.Status.not_total (since := "2026-12-14")]
 theorem EvidentStd.Assurance.Status.not_total : type_of% @Evident.Verification.Assurance.Status.not_total := @Evident.Verification.Assurance.Status.not_total
 
 @[deprecated Evident.Verification.Assurance.Status.refuted_le (since := "2026-12-14")]
-theorem EvidentStd.Assurance.Status.refuted_le : type_of% @Evident.Verification.Assurance.Status.refuted_le := @Evident.Verification.Assurance.Status.refuted_le
+theorem EvidentStd.Assurance.Status.refuted_le (self : EvidentStd.Assurance.Status) :
+    type_of% (@Evident.Verification.Assurance.Status.refuted_le self) :=
+  @Evident.Verification.Assurance.Status.refuted_le self
 
 @[deprecated Evident.Verification.Assurance.Status.tested_assumed_incomparable (since := "2026-12-14")]
 theorem EvidentStd.Assurance.Status.tested_assumed_incomparable : type_of% @Evident.Verification.Assurance.Status.tested_assumed_incomparable := @Evident.Verification.Assurance.Status.tested_assumed_incomparable
@@ -149,10 +202,14 @@ theorem EvidentStd.Assurance.SupportRequirement.Meets.mono : type_of% @Evident.V
 theorem EvidentStd.Assurance.SupportRequirement.Satisfied.mono : type_of% @Evident.Verification.Assurance.SupportRequirement.Satisfied.mono := @Evident.Verification.Assurance.SupportRequirement.Satisfied.mono
 
 @[deprecated Evident.Verification.Assurance.SupportRequirement.holds_iff (since := "2026-12-14")]
-theorem EvidentStd.Assurance.SupportRequirement.holds_iff : type_of% @Evident.Verification.Assurance.SupportRequirement.holds_iff := @Evident.Verification.Assurance.SupportRequirement.holds_iff
+theorem EvidentStd.Assurance.SupportRequirement.holds_iff (a0 : _) (self : EvidentStd.Assurance.SupportRequirement) :
+    type_of% (@Evident.Verification.Assurance.SupportRequirement.holds_iff a0 self) :=
+  @Evident.Verification.Assurance.SupportRequirement.holds_iff a0 self
 
 @[deprecated Evident.Verification.Assurance.SupportRequirement.meets_iff (since := "2026-12-14")]
-theorem EvidentStd.Assurance.SupportRequirement.meets_iff : type_of% @Evident.Verification.Assurance.SupportRequirement.meets_iff := @Evident.Verification.Assurance.SupportRequirement.meets_iff
+theorem EvidentStd.Assurance.SupportRequirement.meets_iff (self : EvidentStd.Assurance.SupportRequirement) :
+    type_of% (@Evident.Verification.Assurance.SupportRequirement.meets_iff self) :=
+  @Evident.Verification.Assurance.SupportRequirement.meets_iff self
 
 @[deprecated Evident.Verification.Assurance.checkSupports_addSupports_refuted (since := "2026-12-14")]
 theorem EvidentStd.Assurance.checkSupports_addSupports_refuted : type_of% @Evident.Verification.Assurance.checkSupports_addSupports_refuted := @Evident.Verification.Assurance.checkSupports_addSupports_refuted
@@ -256,29 +313,118 @@ theorem EvidentStd.Assurance.no_silent_weakening : type_of% @Evident.Verificatio
 @[deprecated Evident.Verification.Assurance.not_satisfied_of_refuted (since := "2026-12-14")]
 theorem EvidentStd.Assurance.not_satisfied_of_refuted : type_of% @Evident.Verification.Assurance.not_satisfied_of_refuted := @Evident.Verification.Assurance.not_satisfied_of_refuted
 
-@[deprecated Evident.Verification.Assurance.Claim (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Claim := @Evident.Verification.Assurance.Claim
+@[deprecated Evident.Verification.Assurance.Claim.mk (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Claim.mk := @Evident.Verification.Assurance.Claim.mk
 
-@[deprecated Evident.Verification.Assurance.Conclusion (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Conclusion := @Evident.Verification.Assurance.Conclusion
+@[deprecated Evident.Verification.Assurance.Conclusion.mk (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Conclusion.mk := @Evident.Verification.Assurance.Conclusion.mk
 
-@[deprecated Evident.Verification.Assurance.Extended (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Extended := @Evident.Verification.Assurance.Extended
+@[deprecated Evident.Verification.Assurance.Extended.cons (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Extended.cons := @Evident.Verification.Assurance.Extended.cons
 
-@[deprecated Evident.Verification.Assurance.Requirement (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Requirement := @Evident.Verification.Assurance.Requirement
+@[deprecated Evident.Verification.Assurance.Extended.nil (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Extended.nil := @Evident.Verification.Assurance.Extended.nil
 
-@[deprecated Evident.Verification.Assurance.Status (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Status := @Evident.Verification.Assurance.Status
+@[deprecated Evident.Verification.Assurance.Requirement.mk (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Requirement.mk := @Evident.Verification.Assurance.Requirement.mk
 
-@[deprecated Evident.Verification.Assurance.Strengthened (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Strengthened := @Evident.Verification.Assurance.Strengthened
+@[deprecated Evident.Verification.Assurance.Status.assumed (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Status.assumed := @Evident.Verification.Assurance.Status.assumed
 
-@[deprecated Evident.Verification.Assurance.Support (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Support := @Evident.Verification.Assurance.Support
+@[deprecated Evident.Verification.Assurance.Status.proven (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Status.proven := @Evident.Verification.Assurance.Status.proven
 
-@[deprecated Evident.Verification.Assurance.SupportRequirement (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.SupportRequirement := @Evident.Verification.Assurance.SupportRequirement
+@[deprecated Evident.Verification.Assurance.Status.refuted (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Status.refuted := @Evident.Verification.Assurance.Status.refuted
 
-@[deprecated Evident.Verification.Assurance.Verdict (since := "2026-12-14")]
-abbrev EvidentStd.Assurance.Verdict := @Evident.Verification.Assurance.Verdict
+@[deprecated Evident.Verification.Assurance.Status.tested (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Status.tested := @Evident.Verification.Assurance.Status.tested
+
+@[deprecated Evident.Verification.Assurance.Status.unknown (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Status.unknown := @Evident.Verification.Assurance.Status.unknown
+
+@[deprecated Evident.Verification.Assurance.Strengthened.cons (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Strengthened.cons := @Evident.Verification.Assurance.Strengthened.cons
+
+@[deprecated Evident.Verification.Assurance.Strengthened.nil (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Strengthened.nil := @Evident.Verification.Assurance.Strengthened.nil
+
+@[deprecated Evident.Verification.Assurance.Support.mk (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Support.mk := @Evident.Verification.Assurance.Support.mk
+
+@[deprecated Evident.Verification.Assurance.SupportRequirement.mk (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.SupportRequirement.mk := @Evident.Verification.Assurance.SupportRequirement.mk
+
+@[deprecated Evident.Verification.Assurance.Verdict.met (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Verdict.met := @Evident.Verification.Assurance.Verdict.met
+
+@[deprecated Evident.Verification.Assurance.Verdict.unmet (since := "2026-12-14"), match_pattern]
+abbrev EvidentStd.Assurance.Verdict.unmet := @Evident.Verification.Assurance.Verdict.unmet
+
+@[deprecated Evident.Verification.Assurance.Claim.assumptions (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Claim.assumptions (self : EvidentStd.Assurance.Claim) :=
+  @Evident.Verification.Assurance.Claim.assumptions self
+
+@[deprecated Evident.Verification.Assurance.Claim.evidence (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Claim.evidence (self : EvidentStd.Assurance.Claim) :=
+  @Evident.Verification.Assurance.Claim.evidence self
+
+@[deprecated Evident.Verification.Assurance.Claim.id (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Claim.id (self : EvidentStd.Assurance.Claim) :=
+  @Evident.Verification.Assurance.Claim.id self
+
+@[deprecated Evident.Verification.Assurance.Claim.premises (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Claim.premises (self : EvidentStd.Assurance.Claim) :=
+  @Evident.Verification.Assurance.Claim.premises self
+
+@[deprecated Evident.Verification.Assurance.Claim.scope (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Claim.scope (self : EvidentStd.Assurance.Claim) :=
+  @Evident.Verification.Assurance.Claim.scope self
+
+@[deprecated Evident.Verification.Assurance.Claim.status (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Claim.status (self : EvidentStd.Assurance.Claim) :=
+  @Evident.Verification.Assurance.Claim.status self
+
+@[deprecated Evident.Verification.Assurance.Conclusion.id (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Conclusion.id (self : EvidentStd.Assurance.Conclusion) :=
+  @Evident.Verification.Assurance.Conclusion.id self
+
+@[deprecated Evident.Verification.Assurance.Conclusion.supports (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Conclusion.supports (self : EvidentStd.Assurance.Conclusion) :=
+  @Evident.Verification.Assurance.Conclusion.supports self
+
+@[deprecated Evident.Verification.Assurance.Requirement.claim (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Requirement.claim (self : EvidentStd.Assurance.Requirement) :=
+  @Evident.Verification.Assurance.Requirement.claim self
+
+@[deprecated Evident.Verification.Assurance.Requirement.required (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Requirement.required (self : EvidentStd.Assurance.Requirement) :=
+  @Evident.Verification.Assurance.Requirement.required self
+
+@[deprecated Evident.Verification.Assurance.Support.assumptions (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Support.assumptions (self : EvidentStd.Assurance.Support) :=
+  @Evident.Verification.Assurance.Support.assumptions self
+
+@[deprecated Evident.Verification.Assurance.Support.evidence (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Support.evidence (self : EvidentStd.Assurance.Support) :=
+  @Evident.Verification.Assurance.Support.evidence self
+
+@[deprecated Evident.Verification.Assurance.Support.scope (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Support.scope (self : EvidentStd.Assurance.Support) :=
+  @Evident.Verification.Assurance.Support.scope self
+
+@[deprecated Evident.Verification.Assurance.Support.status (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.Support.status (self : EvidentStd.Assurance.Support) :=
+  @Evident.Verification.Assurance.Support.status self
+
+@[deprecated Evident.Verification.Assurance.SupportRequirement.allowed (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.SupportRequirement.allowed (self : EvidentStd.Assurance.SupportRequirement) :=
+  @Evident.Verification.Assurance.SupportRequirement.allowed self
+
+@[deprecated Evident.Verification.Assurance.SupportRequirement.conclusion (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.SupportRequirement.conclusion (self : EvidentStd.Assurance.SupportRequirement) :=
+  @Evident.Verification.Assurance.SupportRequirement.conclusion self
+
+@[deprecated Evident.Verification.Assurance.SupportRequirement.required (since := "2026-12-14")]
+abbrev EvidentStd.Assurance.SupportRequirement.required (self : EvidentStd.Assurance.SupportRequirement) :=
+  @Evident.Verification.Assurance.SupportRequirement.required self

@@ -1,4 +1,4 @@
-import Evident.Verification.Assurance
+import Evident.Assurance
 
 /-!
 # Specifications, vacuity and non-vacuity certificates
@@ -42,7 +42,7 @@ vacuity by a proof.
 Lean core and evident-std only.
 -/
 
-open Evident.Verification.Assurance (Status)
+open Evident.Assurance (Status)
 
 namespace ContractVacuity
 

@@ -38,8 +38,9 @@ end Evident
 ## Rules that `tests/library/check.sh` enforces
 
 - **No upward import:** an implementation module (`Evident.<Area>.<...>`) never imports an entry module (`Evident.<Name>`).
+- **No import between entry modules:** an entry module imports implementation modules only.
 - **The root imports every module:** add both the implementation module and the entry module to `std/Evident.lean`.
-- **Same definitions both ways:** `tests/library/EntryModules.lean` states, for each exported name, that the short name and the canonical name are the same constant. Add a line there for each name you export.
+- **Same definitions both ways:** `tests/library/EntryModules.lean` states, for each exported name, that the short name and the canonical name are the same constant. Add a line there for each name you export, and add the name to its `#exports_are` list, which fails when an exported name is missing from the list.
 
 ## Light entries
 
