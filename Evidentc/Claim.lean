@@ -31,7 +31,7 @@ requirement on the code in general. (A build profile is not a requirement profil
 of requirements below.)
 
 The statuses, their order, how claims combine and the requirement check are the
-assurance model of evident-std (`Evident.Verification.Assurance`). `Status` is its type. A
+assurance model of evident (`Evident.Verification.Assurance`). `Status` is its type. A
 manifest claim has no premises and no assumptions; `Claim.toStd` reads it as a claim of
 that model.
 
@@ -42,7 +42,7 @@ A requirement asks that a claim reach a level (`Level`): proven, or at least tes
 
 namespace Evidentc
 
-/-- The status of a claim, as defined by evident-std. -/
+/-- The status of a claim, as defined by evident. -/
 abbrev Status := Evident.Verification.Assurance.Status
 
 /-- The status as written in manifests. -/
@@ -148,7 +148,7 @@ def Level.toStatus : Level → Status
   | .tested => .tested
 
 /-- Whether a claim with status `s` meets level `l`: `s` is at least as strong as the
-level's status in the order of evident-std. -/
+level's status in the order of evident. -/
 def Level.satisfiedBy (l : Level) (s : Status) : Bool :=
   l.toStatus.ble s
 

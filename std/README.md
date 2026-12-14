@@ -1,7 +1,6 @@
-# evident-std
+# evident
 
-evident-std (a working name until the final public name is chosen; the package is to be renamed
-`evident`) is the Lean library of reusable definitions, contracts, assurance and their proofs,
+evident is the Lean library of reusable definitions, contracts, assurance and their proofs,
 under the namespace `Evident`. It defines the contract language
 (`Evident.Verification.Contract`): what `requires` and `ensures` mean, which predicates a
 contract can name, and the soundness statement that a model proves to discharge its contract.
@@ -37,7 +36,7 @@ To use it from a Lake package, require it as a dependency:
 
 ```toml
 [[require]]
-name = "evident-std"
+name = "evident"
 path = "path/to/std"
 ```
 

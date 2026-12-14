@@ -7,7 +7,7 @@ The project does not accept external pull requests at this stage; issues that re
 | Path | What it is |
 |---|---|
 | `Evidentc/`, `Evidentc.lean` | evidentc, the shared Lean library of the generators |
-| `std/` | evident-std, the Lean library that model authors import |
+| `std/` | evident, the Lean library that model authors import |
 | `experiments/<name>/` | one experiment each, in most cases a Lean package, with its claims and a `check.sh`; `gpu-conformance/` is a Rust package without one ([experiments/README.md](experiments/README.md)) |
 | `crates/` | generated Rust crates, committed; their generated files are regenerated, never edited by hand (`Cargo.toml` is written by hand) |
 | `governance/` | the placement policy as Lean data, and `units/`, the results that can be placed, one file per result |

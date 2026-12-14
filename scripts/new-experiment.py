@@ -14,7 +14,7 @@ NAME is the directory name: lowercase letters, digits and hyphens. The script wr
   <CamelName>.lean    one theorem to replace
   Axioms.lean         `#print axioms` for that theorem
   check.sh            the blocks that the experiments share: the frame (arguments, PATH, the
-                      trap that names the failed step), the builds of evident-std and of the
+                      trap that names the failed step), the builds of evident and of the
                       shared library on their own, the build of the package, the search for
                       native_decide in every Lean file of the directory and the shared check
                       of axiom reports, every Lean process under a bound of 3 GiB of resident
@@ -586,7 +586,7 @@ def run_cases(root, failures, refusals):
                 and not re.match(r"\s*(#|step |\(cd \.\./\.\./std )", line)]
         unbound = [line for line in runs if '$lean_mem "$rss_kib" -- lake ' not in line]
         if len(runs) != 3 or unbound:
-            failures.append(f"check.sh has {len(runs)} Lean runs beside that of evident-std, "
+            failures.append(f"check.sh has {len(runs)} Lean runs beside that of evident, "
                             f"expected 3, all under the bound; not under it: {unbound}")
         if re.findall(r"^(?:mem\w*|rss)_kib=(\d+)$", check, re.M) != [str(3 * 1024 * 1024)]:
             failures.append("check.sh does not set the one bound of 3 GiB (rss_kib=3145728)")
