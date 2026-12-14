@@ -133,7 +133,11 @@ structure PullRequest where
   changesOtherEvidence : Bool
   /-- The results whose units the pull request adds to `governance/units/`. -/
   unitsAdded : List ResultId := []
-  /-- The pull request changes or removes a unit that `governance/units/` already has. -/
+  /-- The pull request changes or removes a unit that `governance/units/` already has. The
+  change that places its own result is not counted: in the unit of that result, the owner set
+  to the destination's owner, and the key `experiment` removed with the experiment
+  (`docs/placement-policy.md`, Before 0.1, condition 5); whether a change is only that is
+  read by the independent reviewer, as an added unit is. -/
   changesUnits : Bool := false
   /-- The author of the pull request (a person or an agent). -/
   author : String := ""
