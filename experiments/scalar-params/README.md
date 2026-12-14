@@ -130,15 +130,15 @@ are called as `ParamProgram.mutate m p` and `ParamProgram.toRustMutant m name p`
 ones) rather than with dot notation, since they stay in namespace `ScalarParams` and the programs'
 type is now the library's. The statements of the hypotheses, the claims (status, evidence and
 scope) and the generated files are unchanged. The claims and the governance units of
-scalar-params still name the theorems and definitions by their names before the move:
-`ScalarParams/Names.lean` declares each old theorem name as a theorem with the moved theorem's
+scalar-params still name the theorems and definitions by their names before the move, and the
+units list the modules `ScalarParams/Ir.lean`, `Target.lean`, `Lower.lean`, `U32Ir.lean`,
+`U32Target.lean` and `U32Lower.lean`. Each of these modules stays: it imports its library module
+and declares the names it held, each old theorem name as a theorem with the moved theorem's
 statement, proven by it, and the definitions the claims name (`ParamProgram`,
 `ParamProgram.checked`, `ParamProgram.runWith`, `Rust.PFnDef`, `Wgsl.PFnDef` and the `u32`
-ones) as the moved definitions. `ScalarParams/Ir.lean`, `Target.lean`, `Lower.lean`,
-`U32Ir.lean`, `U32Target.lean` and `U32Lower.lean`, which the units list, stay as modules that
-import the library's module and `ScalarParams.Names`. `Axioms.lean` prints the axioms of both
-names of each moved theorem (80 lines). The modules of this experiment that open `Evidentc.Ir`
-do not import `ScalarParams.Names`, so they see one name for each theorem.
+ones) as the moved definitions. `ScalarParams/Names.lean` imports the six. `Axioms.lean` prints
+the axioms of both names of each moved theorem (80 lines). The modules of this experiment that open `Evidentc.Ir`
+import none of these six modules, so they see one name for each theorem.
 
 The uniform binding of experiments/storage-lowering (`StorageLowering/Uniform.lean`,
 `StorageLowering/UniformTheorem.lean`) did not move: it lowers to that experiment's per-cell
