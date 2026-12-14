@@ -42,6 +42,12 @@ import Evidentc.Outcomes.Dsl
 import Evidentc.Assumed
 import Evidentc.Assumed.Target
 import Evidentc.Assumed.Lower
+import Evidentc.Ir.Params
+import Evidentc.Ir.Params.Target
+import Evidentc.Ir.Params.Lower
+import Evidentc.Ir.Params.U32
+import Evidentc.Ir.Params.U32Target
+import Evidentc.Ir.Params.U32Lower
 
 /-!
 # evidentc
@@ -240,7 +246,19 @@ final public name is chosen). It holds what generators share regardless of their
   (`Assumed.AProgram.toRust_results_iff`, `Assumed.AProgram.toWgsl_results_iff`), so a target
   contract within the IR's gives only permitted results (`Assumed.AProgram.toRust_sound`,
   `Assumed.AProgram.toWgsl_sound`). Moved from experiments/assumed-ops, which keeps the
-  operation `exp`, its Beer–Lambert channel and its claims.
+  operation `exp`, its Beer–Lambert channel and its claims;
+* `Evidentc.Ir.Params` (namespace `Evidentc.Ir`): `f32` indexed programs with `f32` and `u32`
+  scalar parameters bound once per run (`Ir.ParamProgram`, its semantics `runWith` and check
+  `checked`), with no parameters the core program (`Ir.ParamProgram.runWith_nil`,
+  `Ir.ParamProgram.checked_nil`); `Evidentc.Ir.Params.Target`: the Rust and WGSL `f32` indexed
+  functions with scalar parameters after the arrays (`Rust.PFnDef`, `Wgsl.PFnDef`, in the
+  namespaces `Evidentc.Rust` and `Evidentc.Wgsl`), their semantics and printers;
+  `Evidentc.Ir.Params.Lower`: the lowerings, proven for every checked program
+  (`Ir.ParamProgram.toRust_runWith`, `Ir.ParamProgram.toWgsl_runWith`); `Evidentc.Ir.Params.U32`,
+  `.U32Target` and `.U32Lower`: the same for `u32` indexed programs with `u32` parameters
+  (`Ir.U32ParamProgram`, `Rust.U32PFnDef`, `Wgsl.U32PFnDef`). Moved from
+  experiments/scalar-params, which keeps the wave, gather and heat programs, the mutated
+  lowerings and the claims.
 
 Other lowerings from a model to a target AST stay with the generator that defines the model.
 

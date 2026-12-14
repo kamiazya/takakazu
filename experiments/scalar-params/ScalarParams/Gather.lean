@@ -1,4 +1,4 @@
-import ScalarParams.Lower
+import Evidentc.Ir.Params.Lower
 
 /-!
 # A window read at a clamped `u32` offset
@@ -19,7 +19,7 @@ program computes is tested against a Python implementation (`check_gather.py`).
 
 namespace ScalarParams.Gather
 
-open Evidentc
+open Evidentc Evidentc.Ir
 
 /-- The source length; the destination uses the first 8 cells of its 16. -/
 def len : Nat := 16

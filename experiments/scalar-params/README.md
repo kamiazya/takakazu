@@ -12,11 +12,11 @@ fn wave_step(cur: ptr<function, array<f32, 64>>, prev: ptr<function, array<f32, 
 
 ## Model
 
-`ScalarParams.ParamProgram` (`ScalarParams/Ir.lean`) is a list of parameters, each a name and a type `u32` or `f32` (`Evidentc.Ir.Ty`), and a core `F32IndexedProgram`, whose body is unchanged: it reads an `f32` parameter as `FExpr.var`, like a loaded value, and a `u32` parameter as `Expr.var`, like a loop counter (in a value through `FExpr.ofU32`). The semantics `ParamProgram.runWith` binds the parameters once with the library's `Evidentc.Ir.bindParams`, then runs the core body (`Evidentc.Ir.execFIStmts`) from those environments instead of empty ones; no statement writes a parameter, so each has one value for the whole run.
+`ScalarParams.ParamProgram` (`ScalarParams/Ir.lean`, now `Evidentc.Ir.ParamProgram` in `Evidentc/Ir/Params.lean`; see [After the move to the library](#after-the-move-to-the-library)) is a list of parameters, each a name and a type `u32` or `f32` (`Evidentc.Ir.Ty`), and a core `F32IndexedProgram`, whose body is unchanged: it reads an `f32` parameter as `FExpr.var`, like a loaded value, and a `u32` parameter as `Expr.var`, like a loop counter (in a value through `FExpr.ofU32`). The semantics `ParamProgram.runWith` binds the parameters once with the library's `Evidentc.Ir.bindParams`, then runs the core body (`Evidentc.Ir.execFIStmts`) from those environments instead of empty ones; no statement writes a parameter, so each has one value for the whole run.
 
 `ParamProgram.checked` is the core check with the parameters added: all names (parameters, arrays, declarations) distinct and `Target.validName`, the parameters in scope at the start of the body (`Evidentc.Ir.fInScope`), and every parameter read (rustc's `unused_variables` under `-D warnings`). A `u32` parameter has no interval, so an index that needs one is refused, except through the clamp that `Expr.bound` knows.
 
-`ScalarParams/Target.lean` defines `Rust.PFnDef` and `Wgsl.PFnDef`: the library's `FIndexedFnDef` with scalar parameters after the arrays, bound by the library's `bindParams`, printed through the library's templates. `ScalarParams/Lower.lean` lowers the core with the library's lowering and each parameter with `Ir.Ty.toRust` / `Ir.Ty.toWgsl`.
+`ScalarParams/Target.lean` (now `Evidentc/Ir/Params/Target.lean`) defines `Rust.PFnDef` and `Wgsl.PFnDef`: the library's `FIndexedFnDef` with scalar parameters after the arrays, bound by the library's `bindParams`, printed through the library's templates. `ScalarParams/Lower.lean` (now `Evidentc/Ir/Params/Lower.lean`) lowers the core with the library's lowering and each parameter with `Ir.Ty.toRust` / `Ir.Ty.toWgsl`.
 
 The stencil (`ScalarParams/Wave.lean`) is the damped 2-D wave step of `experiments/wave-grid` on an `8 × 8` grid, with the coefficients as parameters: at each interior cell, `prev[k] = ((a * ((w + e) + (n + s))) + (b * c)) - (d * prev[k])`, each operation rounded once. The caller computes `a = C²/(1+β)`, `b = (2-4C²)/(1+β)`, `d = (1-β)/(1+β)`.
 
@@ -28,7 +28,7 @@ pub fn gather(src: &[f32; 16], dst: &mut [f32; 16], s: f32, k: u32)
 
 ## `u32` indexed programs with `u32` parameters
 
-`ScalarParams.U32ParamProgram` (`ScalarParams/U32Ir.lean`) is a list of names of `u32` parameters and a core `Evidentc.Ir.IndexedProgram` (one array of `u32` words updated in place), with the names and statements of `ParamProgram`: `runWith` binds the parameters once with `Evidentc.Ir.bindParams` and runs the core body (`Evidentc.Ir.execIStmts`) from that environment; `checked` is `IndexedProgram.checked` with the parameters in scope and not mutable, their names distinct from the declared ones and valid, and each read (`paramsRead`); `stateChecked` adds the name of the array. `ScalarParams/U32Target.lean` defines `Rust.U32PFnDef` and `Wgsl.U32PFnDef`, the library's indexed functions with the parameters after the array, and `ScalarParams/U32Lower.lean` lowers the body with the library's checked lowering of indexed programs. Without parameters, `runWith_nil`, `checked_nil` and `run_nil` give back the library's program, check and function, and `toRust_nil` and `toWgsl_nil` derive the library's `Ir.IndexedProgram.toRust_run` and `toWgsl_run` from the theorems with parameters.
+`ScalarParams.U32ParamProgram` (`ScalarParams/U32Ir.lean`, now `Evidentc.Ir.U32ParamProgram` in `Evidentc/Ir/Params/U32.lean`) is a list of names of `u32` parameters and a core `Evidentc.Ir.IndexedProgram` (one array of `u32` words updated in place), with the names and statements of `ParamProgram`: `runWith` binds the parameters once with `Evidentc.Ir.bindParams` and runs the core body (`Evidentc.Ir.execIStmts`) from that environment; `checked` is `IndexedProgram.checked` with the parameters in scope and not mutable, their names distinct from the declared ones and valid, and each read (`paramsRead`); `stateChecked` adds the name of the array. `ScalarParams/U32Target.lean` (now `Evidentc/Ir/Params/U32Target.lean`) defines `Rust.U32PFnDef` and `Wgsl.U32PFnDef`, the library's indexed functions with the parameters after the array, and `ScalarParams/U32Lower.lean` (now `Evidentc/Ir/Params/U32Lower.lean`) lowers the body with the library's checked lowering of indexed programs. Without parameters, `runWith_nil`, `checked_nil` and `run_nil` give back the library's program, check and function, and `toRust_nil` and `toWgsl_nil` derive the library's `Ir.IndexedProgram.toRust_run` and `toWgsl_run` from the theorems with parameters.
 
 The instance (`ScalarParams/U32Heat.lean`) is `heat_advance` of `experiments/heat-grid` on 16 cells, with the weights and the shift as parameters: `u'[i] = ((p * u[i-1] + q * u[i]) + p * u[i+1]) >> (s & 31)` for `0 < i < 15`, modulo `2^32`, the end cells held. The shift is masked because the check of the IR requires a shift by an expression to be below 32; the same program with `>> s` is refused.
 
@@ -105,3 +105,42 @@ The vectors include sets with a non-finite coefficient. On the CPU these are com
 bash experiments/scalar-params/check.sh
 bash experiments/gpu-conformance/run-scalar-params.sh   # by hand, needs lavapipe; after check.sh
 ```
+
+## After the move to the library
+
+2026-12-14. The general part of this experiment moved to the evidentc library at the repository
+root, otherwise unchanged (only namespaces, imports and docstrings changed):
+
+- `ScalarParams/Ir.lean` to `Evidentc/Ir/Params.lean` (namespace `Evidentc.Ir`, it was
+  `ScalarParams`): `ParamProgram`, its semantics (`runWith`, `run`), its check (`checked`) and
+  the theorems `runWith_nil`, `checked_nil` and `runWith_eq_run`;
+- `ScalarParams/Target.lean` to `Evidentc/Ir/Params/Target.lean` (namespaces `Evidentc.Rust` and
+  `Evidentc.Wgsl`, they were `ScalarParams.Rust` and `ScalarParams.Wgsl`): `PFnDef`, its
+  semantics and printer, `print_nil` and `run_nil`;
+- `ScalarParams/Lower.lean` to `Evidentc/Ir/Params/Lower.lean` (namespace `Evidentc.Ir`): the
+  lowerings `toRust`, `toWgsl`, `toRust?`, `toWgsl?` and their theorems;
+- `ScalarParams/U32Ir.lean`, `U32Target.lean` and `U32Lower.lean` to `Evidentc/Ir/Params/U32.lean`,
+  `U32Target.lean` and `U32Lower.lean`, the same for `U32ParamProgram` and `U32PFnDef`.
+
+This experiment keeps the wave step (`ScalarParams/Wave.lean`), the gather
+(`ScalarParams/Gather.lean`), the heat step (`ScalarParams/U32Heat.lean`), the mutated lowerings
+(`ScalarParams/Mutant.lean`, `ScalarParams/U32Mutant.lean`), the claims, the generator and
+`check.sh`; they import the library's modules and open `Evidentc.Ir`. The mutated lowerings
+are called as `ParamProgram.mutate m p` and `ParamProgram.toRustMutant m name p` (and the `u32`
+ones) rather than with dot notation, since they stay in namespace `ScalarParams` and the programs'
+type is now the library's. The statements of the hypotheses, the claims (status, evidence and
+scope) and the generated files are unchanged. The claims and the governance units of
+scalar-params still name the theorems and definitions by their names before the move:
+`ScalarParams/Names.lean` declares each old theorem name as a theorem with the moved theorem's
+statement, proven by it, and the definitions the claims name (`ParamProgram`,
+`ParamProgram.checked`, `ParamProgram.runWith`, `Rust.PFnDef`, `Wgsl.PFnDef` and the `u32`
+ones) as the moved definitions. `ScalarParams/Ir.lean`, `Target.lean`, `Lower.lean`,
+`U32Ir.lean`, `U32Target.lean` and `U32Lower.lean`, which the units list, stay as modules that
+import the library's module and `ScalarParams.Names`. `Axioms.lean` prints the axioms of both
+names of each moved theorem (80 lines). The modules of this experiment that open `Evidentc.Ir`
+do not import `ScalarParams.Names`, so they see one name for each theorem.
+
+The uniform binding of experiments/storage-lowering (`StorageLowering/Uniform.lean`,
+`StorageLowering/UniformTheorem.lean`) did not move: it lowers to that experiment's per-cell
+`Kernel` and its proof uses the kernel's theorems (`StorageLowering/Kernel.lean`, `Lower.lean`,
+`Theorem.lean`), which would have to move with it.
