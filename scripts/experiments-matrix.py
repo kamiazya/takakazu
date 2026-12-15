@@ -42,8 +42,10 @@ the paths that differ between the merge base of the two revisions and REV of --h
     selects every experiment that still names <name> (`../<name>` in a file, `lake-
     dependencies` of a ci.json) or depends on every other one, and what depends on those: the
     others cannot read a directory that they do not name. A name of it in any other form
-    (`experiments/<name>`, `@<name>` in tested-claims.txt, a record, a `path` requirement)
-    already makes its experiment depend on every other one, or is a doubt;
+    that is read (`experiments/<name>` outside a *.lean file, `@<name>` in tested-claims.txt,
+    a record, a `path` requirement) already makes its experiment depend on every other one, or
+    is a doubt; a Lean file that opens a file under another spelling than `../<name>` is not
+    seen (below);
   * the placement policy, its machine form and its evaluator (POLICY_DIRS, POLICY_FILES)
     select nothing: the governance job checks them on every event (governance/check.sh);
   * a document that no check reads selects nothing: the files of DOC_FILES, and under
