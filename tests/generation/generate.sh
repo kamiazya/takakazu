@@ -542,7 +542,6 @@ pub(crate) fn link(entry: &str) -> String {
 /// message to standard error (which the test harness does not capture) and checks nothing.
 #[cfg(feature = "gpu-test")]
 pub(crate) fn check_gpu(module: &str, rows: &[Vec<u32>], f: Function) {
-    use std::io::Write;
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::VULKAN,
         ..wgpu::InstanceDescriptor::new_without_display_handle()
@@ -550,13 +549,14 @@ pub(crate) fn check_gpu(module: &str, rows: &[Vec<u32>], f: Function) {
     let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
         Ok(adapter) => adapter,
         Err(e) => {
-            // One write of the whole line: writeln! on the unbuffered stderr writes each piece
-            // of the format separately, so the test harness's output could split the line.
+            // Through the test harness's capture (eprint!), not straight to stderr: check.sh
+            // runs the tests with --show-output, so the harness prints the line whole, after the
+            // tests, where its own `test ... ok` lines cannot split it.
             let line = format!(
                 "generation-reference gpu-test: SKIPPED, no Vulkan adapter ({e}): the WESL function {module}::{} was not run\n",
                 f.name
             );
-            let _ = std::io::stderr().write_all(line.as_bytes());
+            eprint!("{line}");
             return;
         }
     };
@@ -614,7 +614,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {{
         info.backend,
         info.driver_info
     );
-    let _ = std::io::stderr().write_all(line.as_bytes());
+    eprint!("{line}");
 }
 
 /// Runs the compute entry point `main` of `wgsl` on `input` (binding 0) and returns the
