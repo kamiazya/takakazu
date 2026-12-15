@@ -8,8 +8,9 @@ name: experiments
 # manual run check every experiment; the daily scheduled run checks only the experiments whose
 # ci.json sets exhaustive-schedule, with their exhaustive-args. The final job, `experiments`, is
 # the required check; the `placement-report` job, which is not required, assesses every
-# placement unit from the evidence that each check job (and the ir-fuzz and generation jobs) uploads. The
-# `library`, `governance`, `ir-fuzz` and `generation` jobs run on every event.
+# placement unit from the evidence that each check job (and the ir-fuzz, graph-generators, reference-realization and generation jobs) uploads. The
+# `library`, `governance`, `ir-fuzz`, `graph-generators`, `reference-realization` and
+# `generation` jobs run on every event.
 on:
   # Runs on every pull request so that it can be a required status check.
   pull_request:
@@ -35,8 +36,9 @@ on:
       - "docs/placement-policy.md"
       - "AGENTS.md"
   # The exhaustive checks of the ir-fuzz job, and of any experiment with exhaustive-schedule in
-  # ci.json (none at present), which pushes to main run in their short form. GitHub runs a
-  # schedule on the default branch only.
+  # ci.json (none at present), which pushes to main run in their short form, and those of the
+  # reference-realization job, which pushes to main also run. GitHub runs a schedule on the
+  # default branch only.
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -503,7 +505,7 @@ jobs:
   # no evidence, so that such a pull request still shows the assessment of every unit.
   placement-report:
     name: placement report
-    needs: [discover, check, ir-fuzz, generation]
+    needs: [discover, check, ir-fuzz, graph-generators, reference-realization, generation]
     if: always() && needs.discover.result == 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -770,6 +772,201 @@ jobs:
           path: tests/ir-fuzz/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
+  # The generators of bounded families of finite directed graphs (tests/graph-generators/
+  # check.sh), on every event. It uploads the evidence of the unit it owns
+  # (governance/units/graph-generators/) for the placement report, with the suite named in the
+  # envelope. It restores the shared library builds and saves its own build on main.
+  graph-generators:
+    name: graph-generators
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      SUITE_DIR: tests/graph-generators
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Hash the Lean toolchain versions
+        id: elan-key
+        run: |
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain tests/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - name: Restore elan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ steps.elan-key.outputs.hash }}
+      - name: Restore the shared library builds
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .lake/build
+            std/.lake/build
+          key: shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-${{ hashFiles('Evidentc.lean', 'Evidentc/**/*.lean', 'std/**/*.lean') }}
+          restore-keys: |
+            shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-
+      - name: Restore the build of the suite
+        id: lake-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tests/graph-generators/.lake/build
+          key: tests-graph-generators-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/graph-generators/lean-toolchain', 'tests/graph-generators/lake-manifest.json') }}
+      - name: Install elan (toolchain from lean-toolchain)
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  $RUNNER_TEMP/elan-init.sh" | sha256sum -c -
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Show tool versions
+        run: |
+          cat "$SUITE_DIR/lean-toolchain"
+          lean --version
+          lake --version
+          python3 --version
+      - name: Run the suite
+        id: run
+        run: bash "$SUITE_DIR/check.sh"
+      # The evidence of this run for the placement report, in the form of a check job's, with
+      # the suite named in the envelope (scripts/placement-collect.py, evidence_artifact).
+      - name: Collect placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        env:
+          OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          dest="$RUNNER_TEMP/placement-evidence-tests-graph-generators"
+          mkdir -p "$dest"
+          outcome="$OUTCOME"
+          # The claim manifests and the axioms, as the check job collects them for an
+          # experiment: a manifest that cannot be copied makes the outcome a failure, and the
+          # axioms are those of a build that check.sh completed.
+          if [ -d "$SUITE_DIR/out" ]; then
+            (cd "$SUITE_DIR" && find out -name manifest.json -print0 | xargs -0 -r cp --parents -t "$dest") ||
+              outcome=failure
+          fi
+          OUTCOME="$outcome" python3 -I -c 'import json, os, sys
+          json.dump({"suite": "graph-generators", "outcome": os.environ["OUTCOME"],
+                     "sha": os.environ["GITHUB_SHA"]}, sys.stdout)' > "$dest/envelope.json"
+          if [ "$outcome" = success ] && [ -f "$SUITE_DIR/Axioms.lean" ]; then
+            (cd "$SUITE_DIR" && lake env lean Axioms.lean) > "$dest/axioms.txt" || true
+          fi
+      - name: Upload placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: placement-evidence-tests-graph-generators
+          path: ${{ runner.temp }}/placement-evidence-tests-graph-generators
+          if-no-files-found: error
+          retention-days: 30
+      - name: Save the build of the suite
+        if: github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tests/graph-generators/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
+
+  # The reference realization of e^x (tests/reference-realization/check.sh), on every event,
+  # with --exhaustive (every input of the binade [1, 2) added to the comparison) on every event
+  # but a pull request, as when it was an experiment with exhaustive-args, and under the 30
+  # minutes of its former ci.json. check.sh fetches the mathlib build cache itself. It uploads the
+  # evidence of the unit it owns (governance/units/reference-realization/) for the placement
+  # report, with the suite named in the envelope. It restores the shared library builds and
+  # saves its own build on main.
+  reference-realization:
+    name: reference-realization
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    env:
+      SUITE_DIR: tests/reference-realization
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Hash the Lean toolchain versions
+        id: elan-key
+        run: |
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain tests/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - name: Restore elan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ steps.elan-key.outputs.hash }}
+      - name: Restore the shared library builds
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .lake/build
+            std/.lake/build
+          key: shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-${{ hashFiles('Evidentc.lean', 'Evidentc/**/*.lean', 'std/**/*.lean') }}
+          restore-keys: |
+            shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-
+      - name: Restore the build of the suite
+        id: lake-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tests/reference-realization/.lake/build
+          key: tests-reference-realization-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/reference-realization/lean-toolchain', 'tests/reference-realization/lake-manifest.json') }}
+      - name: Install elan (toolchain from lean-toolchain)
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  $RUNNER_TEMP/elan-init.sh" | sha256sum -c -
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Show tool versions
+        run: |
+          cat "$SUITE_DIR/lean-toolchain"
+          lean --version
+          lake --version
+          python3 --version
+      - name: Run the suite
+        id: run
+        env:
+          EXHAUSTIVE_ARGS: ${{ github.event_name != 'pull_request' && '--exhaustive' || '' }}
+        run: |
+          # shellcheck disable=SC2086
+          timeout --kill-after=60 30m bash "$SUITE_DIR/check.sh" $EXHAUSTIVE_ARGS
+      # The evidence of this run for the placement report, in the form of a check job's, with
+      # the suite named in the envelope (scripts/placement-collect.py, evidence_artifact).
+      - name: Collect placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        env:
+          OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          dest="$RUNNER_TEMP/placement-evidence-tests-reference-realization"
+          mkdir -p "$dest"
+          outcome="$OUTCOME"
+          # The claim manifests and the axioms, as the check job collects them for an
+          # experiment: a manifest that cannot be copied makes the outcome a failure, and the
+          # axioms are those of a build that check.sh completed.
+          if [ -d "$SUITE_DIR/out" ]; then
+            (cd "$SUITE_DIR" && find out -name manifest.json -print0 | xargs -0 -r cp --parents -t "$dest") ||
+              outcome=failure
+          fi
+          OUTCOME="$outcome" python3 -I -c 'import json, os, sys
+          json.dump({"suite": "reference-realization", "outcome": os.environ["OUTCOME"],
+                     "sha": os.environ["GITHUB_SHA"]}, sys.stdout)' > "$dest/envelope.json"
+          if [ "$outcome" = success ] && [ -f "$SUITE_DIR/Axioms.lean" ]; then
+            (cd "$SUITE_DIR" && lake env lean Axioms.lean) > "$dest/axioms.txt" || true
+          fi
+      - name: Upload placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: placement-evidence-tests-reference-realization
+          path: ${{ runner.temp }}/placement-evidence-tests-reference-realization
+          if-no-files-found: error
+          retention-days: 30
+      - name: Save the build of the suite
+        if: github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tests/reference-realization/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
+
   # The downstream generation suite (tests/generation/check.sh), on every event: a reference
   # consumer that generates Rust and WESL from the xorshift32 model through the libraries, and
   # checks its committed output (drift, layer fingerprints, printer round trip, WESL link, cargo
@@ -944,12 +1141,12 @@ jobs:
   # experiment job succeeded, also when some of them failed or were cancelled. When discovery
   # selected no experiment (a pull request that changes documents only), the check job is
   # skipped and this job succeeds; a check job skipped for any other reason fails it. The
-  # library, governance, ir-fuzz and generation jobs must succeed on every event. Discovery must find at least one experiment: a
+  # library, governance, ir-fuzz, graph-generators, reference-realization and generation jobs must succeed on every event. Discovery must find at least one experiment: a
   # tree without any would otherwise pass with nothing checked but the libraries, so it fails
   # until the checks that replace the experiments are required here.
   experiments:
     name: experiments
-    needs: [discover, check, library, governance, ir-fuzz, generation]
+    needs: [discover, check, library, governance, ir-fuzz, graph-generators, reference-realization, generation]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -961,17 +1158,21 @@ jobs:
           LIBRARY: ${{ needs.library.result }}
           GOVERNANCE: ${{ needs.governance.result }}
           IR_FUZZ: ${{ needs.ir-fuzz.result }}
+          GRAPH_GENERATORS: ${{ needs.graph-generators.result }}
+          REFERENCE_REALIZATION: ${{ needs.reference-realization.result }}
           GENERATION: ${{ needs.generation.result }}
           COUNT: ${{ needs.discover.outputs.count }}
           TOTAL: ${{ needs.discover.outputs.total }}
           SELECTION: ${{ needs.discover.outputs.selection }}
         run: |
-          echo "discover: $DISCOVER, check: $CHECK, library: $LIBRARY, governance: $GOVERNANCE, ir-fuzz: $IR_FUZZ, generation: $GENERATION, selected experiments: $COUNT of $TOTAL"
+          echo "discover: $DISCOVER, check: $CHECK, library: $LIBRARY, governance: $GOVERNANCE, ir-fuzz: $IR_FUZZ, graph-generators: $GRAPH_GENERATORS, reference-realization: $REFERENCE_REALIZATION, generation: $GENERATION, selected experiments: $COUNT of $TOTAL"
           echo "$SELECTION"
           test "$DISCOVER" = success
           test "$LIBRARY" = success
           test "$GOVERNANCE" = success
           test "$IR_FUZZ" = success
+          test "$GRAPH_GENERATORS" = success
+          test "$REFERENCE_REALIZATION" = success
           test "$GENERATION" = success
           test "$TOTAL" -gt 0
           if [ "$COUNT" = 0 ]; then

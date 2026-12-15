@@ -1,6 +1,6 @@
 {
  "unit": "reference-realization/package",
- "experiment": "reference-realization",
+ "owner": "tests/reference-realization",
  "destinations": [
   "test-infrastructure"
  ],
