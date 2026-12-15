@@ -17,27 +17,15 @@ wgpu = { version = "=30.0.2", default-features = false, features = ["std", "park
 pollster = "=1.0.3"
 
 [features]
-# Builds the binary rayleigh (src/bin/rayleigh.rs), which compiles in the Rust function that
-# experiments/derive-rayleigh generates into its out/ directory; run-rayleigh.sh runs it.
-rayleigh = []
-# Builds the binary heat (src/bin/heat.rs), which compiles in the Rust functions that
-# experiments/heat-grid generates into its out/ directory; run-heat.sh runs it.
-heat = []
 # Builds the binary wave (src/bin/wave.rs), which compiles in the Rust function that
 # experiments/wave-grid generates into its out/ directory; run-wave.sh runs it.
 wave = []
 # Builds the binary splitmix64 (src/bin/splitmix64.rs), which compiles in the Rust function that
 # experiments/splitmix64 generates into its out/ directory; run-splitmix64.sh runs it.
 splitmix64 = []
-# Builds the binary length (src/bin/length.rs), which compiles in the Rust function that
-# experiments/vector-length generates into its out/ directory; run-length.sh runs it.
-length = []
 # Builds the binary exp (src/bin/exp.rs), which compiles in the Rust function that
 # experiments/exp-f32 generates into its out/ directory; run-exp.sh runs it.
 exp = []
-# Builds the binary byte_eq (src/bin/byte_eq.rs), which compiles in the Rust function that
-# experiments/swar-byte-eq generates into its out/ directory; run-byte-eq.sh runs it.
-byte-eq = []
 # Builds the binary prefix_xor (src/bin/prefix_xor.rs), which compiles in the Rust functions that
 # experiments/prefix-xor generates into its out/ directory; run-prefix-xor.sh runs it.
 prefix-xor = []
@@ -51,15 +39,9 @@ tile-pattern = []
 # functions that experiments/overflow-policy generates into its out/ directory;
 # run-overflow-policy.sh runs it.
 overflow-policy = []
-# Builds the binary exact_sum (src/bin/exact_sum.rs), which compiles in the hand-written Rust
-# prototype of experiments/exact-sum (prototype/exact_sum.rs); run-exact-sum.sh runs it.
-exact-sum = []
 # Builds the binary two_sum (src/bin/two_sum.rs), which compiles in the Rust functions that
 # experiments/two-sum generates into its out/ directory; run-two-sum.sh runs it.
 two-sum = []
-# Builds the binary float_float (src/bin/float_float.rs), which compiles in the Rust functions
-# that experiments/float-float generates into its out/ directory; run-float-float.sh runs it.
-float-float = []
 # Builds the binary fixed_point (src/bin/fixed_point.rs), which compiles in the Rust functions
 # that experiments/fixed-point generates into its out/ directory; run-fixed-point.sh runs it.
 fixed-point = []
@@ -82,14 +64,6 @@ scalar-params = []
 scalar-params-u32 = []
 
 [[bin]]
-name = "rayleigh"
-required-features = ["rayleigh"]
-
-[[bin]]
-name = "heat"
-required-features = ["heat"]
-
-[[bin]]
 name = "wave"
 required-features = ["wave"]
 
@@ -98,16 +72,8 @@ name = "splitmix64"
 required-features = ["splitmix64"]
 
 [[bin]]
-name = "length"
-required-features = ["length"]
-
-[[bin]]
 name = "exp"
 required-features = ["exp"]
-
-[[bin]]
-name = "byte_eq"
-required-features = ["byte-eq"]
 
 [[bin]]
 name = "prefix_xor"
@@ -126,16 +92,8 @@ name = "overflow_policy"
 required-features = ["overflow-policy"]
 
 [[bin]]
-name = "exact_sum"
-required-features = ["exact-sum"]
-
-[[bin]]
 name = "two_sum"
 required-features = ["two-sum"]
-
-[[bin]]
-name = "float_float"
-required-features = ["float-float"]
 
 [[bin]]
 name = "fixed_point"
