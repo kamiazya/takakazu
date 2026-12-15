@@ -835,9 +835,20 @@ jobs:
         run: |
           dest="$RUNNER_TEMP/placement-evidence-tests-graph-generators"
           mkdir -p "$dest"
-          python3 -I -c 'import json, os, sys
+          outcome="$OUTCOME"
+          # The claim manifests and the axioms, as the check job collects them for an
+          # experiment: a manifest that cannot be copied makes the outcome a failure, and the
+          # axioms are those of a build that check.sh completed.
+          if [ -d "$SUITE_DIR/out" ]; then
+            (cd "$SUITE_DIR" && find out -name manifest.json -print0 | xargs -0 -r cp --parents -t "$dest") ||
+              outcome=failure
+          fi
+          OUTCOME="$outcome" python3 -I -c 'import json, os, sys
           json.dump({"suite": "graph-generators", "outcome": os.environ["OUTCOME"],
                      "sha": os.environ["GITHUB_SHA"]}, sys.stdout)' > "$dest/envelope.json"
+          if [ "$outcome" = success ] && [ -f "$SUITE_DIR/Axioms.lean" ]; then
+            (cd "$SUITE_DIR" && lake env lean Axioms.lean) > "$dest/axioms.txt" || true
+          fi
       - name: Upload placement evidence
         if: always() && steps.run.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

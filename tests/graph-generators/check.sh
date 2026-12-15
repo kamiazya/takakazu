@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the checks of the graph-generators experiment.
+# Run the checks of the graph-generators test suite.
 # Exit code 0 means every check passed. On the first failure, print which check failed
 # and exit with a nonzero code.
 #
