@@ -65,14 +65,15 @@ with exactly the keys of EXTERNAL_KEYS, `repository` as <owner>/<name>, `commit`
 `last-revision` each a full commit SHA (40 lowercase hexadecimal digits), and `path` a
 relative path with no empty, `.` or `..` component. A unit whose destinations are other
 than the one destination retain is an archived record of an experiment without a consumer
-(ARCHIVED below). Anything else stops the collector. Whether that commit exists and holds
+outside this repository (ARCHIVED below). Anything else stops the collector. Whether that commit exists and holds
 the result at that path, and whether last-revision is a commit of this repository, is not
 read here: the external repository is not in the repository, and the pull request that
 moves the result shows it.
 The unit is assessed as any other; its experiment is gone, so no evidence of it is read.
 
-ARCHIVED. An experiment without a consumer may be archived in this repository itself
-(docs/placement-policy.md, Archived in this repository): its units keep their destinations,
+ARCHIVED. An experiment without a consumer outside this repository may be archived in this
+repository itself (docs/placement-policy.md, Archived in this repository): its units keep
+their destinations,
 whatever they are, and gain `external` with `repository` this repository, `commit` and
 `last-revision` the same commit of main at which its check last passed, and `path`
 experiments/<experiment>. For a unit of any destination other than the one destination
