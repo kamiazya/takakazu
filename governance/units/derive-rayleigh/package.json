@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "the sea-level Rayleigh scattering coefficient of air, derived and generated as f32 code, Lean v4.19.0"
+ "scope": "the sea-level Rayleigh scattering coefficient of air, derived and generated as f32 code, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "540f891462239698131dc7bcde925bd302ebdf90",
+  "path": "experiments/derive-rayleigh",
+  "last-revision": "540f891462239698131dc7bcde925bd302ebdf90"
+ }
 }

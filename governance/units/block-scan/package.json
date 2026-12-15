@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "one step of a block-wise scanner of quoted, separated text, as Rust and WESL, Lean v4.19.0"
+ "scope": "one step of a block-wise scanner of quoted, separated text, as Rust and WESL, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "1dfe0eef92370c9bc3be63e38ebe336abf226708",
+  "path": "experiments/block-scan",
+  "last-revision": "1dfe0eef92370c9bc3be63e38ebe336abf226708"
+ }
 }

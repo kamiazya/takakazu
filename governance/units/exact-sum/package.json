@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "the order-independent sum of f32 values through an exact accumulator, as hand-written Rust and WGSL prototypes, Lean v4.19.0"
+ "scope": "the order-independent sum of f32 values through an exact accumulator, as hand-written Rust and WGSL prototypes, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "540f891462239698131dc7bcde925bd302ebdf90",
+  "path": "experiments/exact-sum",
+  "last-revision": "540f891462239698131dc7bcde925bd302ebdf90"
+ }
 }

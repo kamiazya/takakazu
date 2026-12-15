@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "the length of a 2-D f32 vector as a program of the shared IR, lowered to Rust and WGSL, Lean v4.19.0"
+ "scope": "the length of a 2-D f32 vector as a program of the shared IR, lowered to Rust and WGSL, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "540f891462239698131dc7bcde925bd302ebdf90",
+  "path": "experiments/vector-length",
+  "last-revision": "540f891462239698131dc7bcde925bd302ebdf90"
+ }
 }
