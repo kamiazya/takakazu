@@ -118,6 +118,12 @@ if [ "$code" = 0 ] || [ "$failed" != "random_xorshift32_tests::wesl_on_gpu_match
 fi
 echo "crate gpu-test negative control: only $failed failed"
 
+# Mutation testing of that GPU test (wesl-mutants.py): 19 mutants of the WESL body of
+# xorshift32_step in five semantic classes must each fail only the GPU test, on its
+# vector-mismatch assertion, and 3 invalid mutants must each be rejected when the crate builds.
+echo "== crate gpu-test mutation testing"
+python3 wesl-mutants.py --crate "$crate" --work out/wesl-mutants --target-dir target | tee out/wesl-mutants.txt
+
 echo "== record"
 r=out/lavapipe-record.json
 record_platform "$r" out/conformance.txt
@@ -126,6 +132,8 @@ python3 "$tc" grab-all "$r" conformance. out/conformance.txt \
   '^(?P<key>[a-z0-9_]+ (vectors|random)): (?P<items>[0-9]+) items, (?P<mismatched>[0-9]+) mismatched words'
 python3 "$tc" grab-all "$r" gpu-test. out/crate-gpu-test.txt \
   '(^|[.][.][.] )generation-reference gpu-test: (?P<key>[a-z0-9_:]+) matched (?P<vectors>[0-9]+) vectors'
+python3 "$tc" grab-all "$r" mutants-wesl. out/wesl-mutants.txt \
+  '^  (?P<key>[a-z0-9-]+) (?P<mutants>[0-9]+) (?P<detected>[0-9]+) (?P<rejected>[0-9]+)$'
 check_record lavapipe "$r"
 
 # The u32 heat step of experiments/scalar-params, with its parameters in a uniform binding.
