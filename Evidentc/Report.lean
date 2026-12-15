@@ -4,8 +4,8 @@ import Evidentc.Claim
 /-!
 # Manifest claims with a target and a layer, and the assurance report
 
-A claim in the manifest of a crate with several targets (`crates/evident-kernels`) also
-records:
+A claim in a manifest that covers several targets (for example that of `tests/generation`)
+also records:
 
 * its target (`Target`): `rust`, `wesl`, or `shared` for a claim that is about neither
   target alone (the model, or an IR that both targets are lowered from);
@@ -103,8 +103,9 @@ def ManifestClaim.refuted (c : ManifestClaim) : Bool :=
 
 /-! ## Placing claims -/
 
-/-- The shared table of targets and layers: the claim ids of the table that evident-kernels had,
-and the ids that several experiments share, which the experiments and the crate's manifests use.
+/-- The shared table of targets and layers: the claim ids of the table that the retired crate
+evident-kernels had, and the ids that several manifests share, which the experiments and
+`tests/generation` use.
 An experiment places its other ids in its own table (`placeWith`). A claim is in the layer of
 the last step of the pipeline that its scope or evidence covers; an assumption that the
 semantics of a target AST agrees with the language is in the layer `execution`. An id that is

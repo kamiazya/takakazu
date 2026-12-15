@@ -25,7 +25,7 @@ Counted from the files of `experiments/` (the presence of a file, or a word in `
 | `vectors_cpu.rs`: emitted Rust against vectors printed by the Lean model | 42 |
 | `check_vectors.py`: an independent Python implementation checked against the Lean vectors | 31, no two identical; all but contract-shrinking and runtime-monitor also have a `vectors_cpu.rs` |
 | `check.sh` mentions mutants or mutated programs | 40 (counted by the word only) |
-| a committed GPU record of `tests/gpu-conformance` named in `tested-claims.txt` | 20: block-scan, conversions, derive-rayleigh, evident-kernels, exact-sum, exp-f32, fixed-point, float-float, heat-grid, overflow-policy, posterize-f32, prefix-xor, scalar-params, splitmix64, storage-lowering, swar-byte-eq, tile-pattern, two-sum, vector-length, wave-grid |
+| a committed GPU record of `tests/gpu-conformance` named in `tested-claims.txt` | 19: block-scan, conversions, derive-rayleigh, exact-sum, exp-f32, fixed-point, float-float, heat-grid, overflow-policy, posterize-f32, prefix-xor, scalar-params, splitmix64, storage-lowering, swar-byte-eq, tile-pattern, two-sum, vector-length, wave-grid |
 | a program that includes `scripts/f32_results.rs` | 9: binary-format, complex-pairs, exact-sum, exp-f32, float-float, forward-dual, posterize-f32, two-sum, vector-length |
 
 How the existing programs divide the four concerns:

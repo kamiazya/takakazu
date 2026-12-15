@@ -16,9 +16,10 @@ the emitted functions (`Evidentc.Cost`), the member `cost` of the manifest, whic
 compares with the committed `cost.json`.
 
 `rust-crate` and `wesl-crate` print the files of `rust` and `wesl` with the end of the doc comment
-naming `TilePattern.program_eval` (the program returns the model on every input), for
-crates/evident-kernels; `rust` and `wesl` keep the earlier text, which says that this is tested on
-the vectors, so that the files that the runs of this experiment name do not change.
+naming `TilePattern.program_eval` (the program returns the model on every input); they wrote the
+files of the retired crate evident-kernels, and no check uses them now. `rust` and `wesl` keep the
+earlier text, which says that this is tested on the vectors, so that the files that the runs of
+this experiment name do not change.
 
 Usage: `lake exe generate (rust | wesl | rust-crate | wesl-crate | vectors | rust-masked |
 wesl-masked | vectors-masked | rust-pixel | wesl-pixel | vectors-pixel | manifest | cost)`.
@@ -56,8 +57,7 @@ def weslTemplate : String :=
 /-- The end of the doc comment of `rustTemplate`, `$program_claim`: what is known of
 `TilePattern.program` against the model. `stale` is the text of `generate rust`, which predates
 `TilePattern.program_eval` and is kept so that the files of the runs that name it do not change;
-otherwise the text of `generate rust-crate` (for crates/evident-kernels), which names the
-theorem. -/
+otherwise the text of `generate rust-crate`, which names the theorem. -/
 def rustProgramClaim (stale : Bool) : String :=
   if stale then
     "/// TilePattern.program returns, on every list of arguments; that the program is the model\n" ++

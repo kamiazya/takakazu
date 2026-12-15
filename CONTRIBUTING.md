@@ -10,7 +10,6 @@ The project does not accept external pull requests at this stage; issues that re
 | `std/` | evident, the Lean library that model authors import |
 | `experiments/<name>/` | one experiment each, in most cases a Lean package, with its claims and a `check.sh` ([experiments/README.md](experiments/README.md)) |
 | `tests/<suite>/` | maintained test suites, each with a `check.sh`: `library` (the shared libraries on their own), `ir-fuzz` (the fuzz of the IR's checked lowerings), `generation` (a reference consumer that generates Rust and WESL from one model and checks the output) and `gpu-conformance` (a Rust package that runs the WESL kernels on lavapipe, with the records that experiments cite) |
-| `crates/` | generated Rust crates, committed; their generated files are regenerated, never edited by hand (`Cargo.toml` is written by hand) |
 | `governance/` | the placement policy as Lean data, and `units/`, the results that can be placed, one file per result |
 | `scripts/` | checkers shared by the experiments |
 | `docs/` | design documents |
@@ -23,7 +22,7 @@ The project does not accept external pull requests at this stage; issues that re
 | Lean | v4.36.0 | `lean-toolchain` (the root, `std/`, `governance/`, every suite under `tests/` with a Lake package and every experiment hold the same file) | Install [elan](https://github.com/leanprover/elan); `lake` then takes the version from `lean-toolchain`. |
 | Rust | 1.97.1 | `RUST_TOOLCHAIN` in `.github/workflows/experiments.yml` | Install [rustup](https://rustup.rs); `rustup toolchain install 1.97.1 --profile minimal`, then run checks with `RUSTUP_TOOLCHAIN=1.97.1`. There is no `rust-toolchain` file, so rustup does not select it on its own. |
 | naga-cli | 30.0.2 | `NAGA_CLI_VERSION` in the same file | `cargo install naga-cli --locked --version 30.0.2` |
-| cargo-hack | 0.6.46 | `CARGO_HACK_VERSION` in the same file | `cargo install cargo-hack --locked --version 0.6.46` (used by `experiments/evident-kernels` and `tests/generation`) |
+| cargo-hack | 0.6.46 | `CARGO_HACK_VERSION` in the same file | `cargo install cargo-hack --locked --version 0.6.46` (used by `tests/generation`) |
 | Python | 3.11 or later | not pinned | The scripts use the standard library only; `scripts/placement-collect.py` imports `tomllib`. |
 
 Which of these CI installs for an experiment is in its `ci.json` (`tools`; the default is naga-cli alone). Lean is always installed.
@@ -54,7 +53,7 @@ The first three run nothing of an experiment and take about a second. The lint p
 
 A `check.sh` takes no arguments on a pull request, prints each step, and exits nonzero on any failure. The lightest one, `experiments/contract-vacuity/check.sh`, needs Lean only and takes under a minute from an empty `.lake`. Build output (`.lake/`, `out/`, `target/`) is ignored by git.
 
-`experiments/evident-kernels/check.sh` fails when `crates/evident-kernels/` differs from what the generators produce; `bash experiments/evident-kernels/generate-crate.sh` regenerates it.
+`tests/generation/check.sh` fails when `tests/generation/expected/` differs from what the generator produces; `bash tests/generation/generate.sh tests/generation/expected` regenerates it.
 
 ## Adding an experiment
 
@@ -79,6 +78,6 @@ Every claim has a status: proven (with the theorem name), tested (with the tools
 
 ## Pull requests
 
-- Required checks: `no-session-links` (no commit message of the pull request and not its body contains `claude.ai/code/session` or a line starting with `Claude-Session:`) and `experiments` (every selected `check (<name>)` job succeeded, and so did the jobs `library`, `governance`, `ir-fuzz` and `generation`, which run on every event; a pull request selects the jobs that its change can affect, none for a change to documents only, and all of them when in doubt: AGENTS.md, Adding an experiment). The `gpu-conformance` workflow (check `GPU conformance on lavapipe`; only when a pull request changes `experiments/`, `tests/gpu-conformance/`, `crates/evident-kernels/`, `Evidentc/`, `std/` or the workflow), `placement report` and `lean-upstream` (only when a pull request changes `scripts/lean-upstream.py` or its workflow) are not required.
+- Required checks: `no-session-links` (no commit message of the pull request and not its body contains `claude.ai/code/session` or a line starting with `Claude-Session:`) and `experiments` (every selected `check (<name>)` job succeeded, and so did the jobs `library`, `governance`, `ir-fuzz` and `generation`, which run on every event; a pull request selects the jobs that its change can affect, none for a change to documents only, and all of them when in doubt: AGENTS.md, Adding an experiment). The `gpu-conformance` workflow (check `GPU conformance on lavapipe`; only when a pull request changes `experiments/`, `tests/gpu-conformance/`, `tests/generation/expected/`, `Evidentc/`, `std/` or the workflow), `placement report` and `lean-upstream` (only when a pull request changes `scripts/lean-upstream.py` or its workflow) are not required.
 - Pull requests are merged by squash only, the history of `main` is linear, and every review thread must be resolved before the merge.
 - The subject of the squashed commit on `main` is the title of the pull request (for a pull request of one commit, GitHub proposes that commit's subject instead), followed by ` (#<number>)`. Existing titles are one English sentence in the imperative, without a prefix, for example `Add a fixed-point experiment: proven arithmetic and a format derived from a range and a tolerance`. No check enforces this.

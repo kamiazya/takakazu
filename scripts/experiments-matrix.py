@@ -192,9 +192,9 @@ def entry(name, config):
 
 
 # What every experiment builds against or is checked with: the shared Lean libraries, the
-# shared checkers, the generated crates, and the workflows (tested-claims.py reads the pinned
-# versions from experiments.yml).
-SHARED_DIRS = ("Evidentc", "std", "scripts", "crates", ".github")
+# shared checkers, and the workflows (tested-claims.py reads the pinned versions from
+# experiments.yml).
+SHARED_DIRS = ("Evidentc", "std", "scripts", ".github")
 SHARED_FILES = ("Evidentc.lean", "lakefile.toml", "lean-toolchain", "lake-manifest.json")
 # What only governance/check.sh reads, which the governance job runs on every event.
 POLICY_DIRS = ("governance",)
@@ -555,7 +555,6 @@ SELECT_CASES = [
     ("the root module of the shared library", ["Evidentc.lean"], ALL),
     ("evident", ["std/EvidentStd/Basic.lean"], ALL),
     ("a shared checker", ["scripts/check-axioms.py"], ALL),
-    ("a generated crate", ["crates/evident-kernels/src/lib.rs"], ALL),
     ("the root lakefile", ["lakefile.toml"], ALL),
     ("the root toolchain", ["lean-toolchain"], ALL),
     ("the root manifest", ["lake-manifest.json"], ALL),
@@ -604,7 +603,7 @@ SELECT_CASES = [
     ("documents, the policy and an experiment", ["docs/horner-form.md", "governance/Governance.lean",
                                                  "experiments/b/B.lean"], ["b", "c"]),
     ("two experiments", ["experiments/d/D.lean", "experiments/c/C.lean"], ["c", "d"]),
-    ("an experiment and a shared file", ["experiments/c/C.lean", "scripts/required-bump"], ALL),
+    ("an experiment and a shared file", ["experiments/c/C.lean", "scripts/cost-check.py"], ALL),
     ("documents and an unknown file", ["README.md", "Makefile"], ALL),
     ("documents and a deleted experiment", ["README.md", "experiments/gone/x"], ALL),
 ]

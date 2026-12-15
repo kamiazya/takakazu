@@ -9,11 +9,8 @@
 # on the emitted Rust and naga on the emitted WESL (through the shared checker; each also
 # with the divisor of a % made the constant 0, which must be rejected), the known values and
 # the Lean reference vectors against a Python implementation, the emitted Rust function
-# against the known values and the reference vectors, and the output of
-# generate-crate.sh (rustc must build its src/lib.rs and pass its
-# unit test, and scripts/required-bump must refuse it because its manifest has no layer
-# fingerprints). experiments/evident-kernels/check.sh compares that output, moved into
-# crates/evident-kernels, with the committed crate.
+# against the known values and the reference vectors, and unit tests on the emitted Rust
+# (rustc --test): the known values, and the caller's loop.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
 # tested-claims.txt; a copy with a wrong count must fail that verification.
@@ -108,27 +105,51 @@ rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern bounded_u32=out/libbo
 ./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
 python3 "$tc" grab "$rec" vectors_cpu.rs.count out/vectors_cpu.log '^reference vectors matched.*: ([0-9]+)$'
 
-step "generate-crate.sh output: rustc builds src/lib.rs and passes its unit test"
-# The files that experiments/evident-kernels/generate-crate.sh moves into
-# crates/evident-kernels; its check.sh compares them with the committed crate.
-crate=out/crate
-rm -rf "$crate"
-bash generate-crate.sh "$crate"
-rustc --edition=2021 -Dwarnings --crate-type lib "$crate/src/lib.rs" --out-dir out/crate-build
-rustc --edition=2021 -Dwarnings --test "$crate/src/lib.rs" -o out/crate-build/unit-tests
-./out/crate-build/unit-tests
+step "unit tests of the emitted Rust"
+mkdir -p out/unit
+{
+  cat out/bounded_u32.rs
+  echo
+  cat <<'RS'
+#[cfg(test)]
+mod tests {
+    use super::bounded_u32_try;
 
-step "required bump: scripts/required-bump refuses the generated files (manifest without layer fingerprints)"
-set +e
-python3 ../../scripts/required-bump --version 0.0.1 "$crate" "$crate" > out/required-bump.out 2> out/required-bump.log
-rc=$?
-set -e
-if [ "$rc" -ne 2 ] || [ -s out/required-bump.out ] || ! grep -q 'no layer fingerprints' out/required-bump.log; then
-  cat out/required-bump.out out/required-bump.log >&2
-  echo "required-bump did not exit with code 2 and a no-layer-fingerprints message (exit code $rc)" >&2
-  exit 1
-fi
-echo "required-bump: exit code 2 ($(cat out/required-bump.log))"
+    /// The known values: the bound 3, whose threshold 2^32 mod 3 is 1, and the bound 0.
+    #[test]
+    fn known_values() {
+        assert_eq!(bounded_u32_try(0, 3), [0, 0]);
+        assert_eq!(bounded_u32_try(1, 3), [1, 1]);
+        assert_eq!(bounded_u32_try(0xffff_ffff, 3), [0, 1]);
+        assert_eq!(bounded_u32_try(12345, 0), [0, 1]);
+    }
+
+    /// The caller's loop: draw candidates until one is accepted. Every value is below the
+    /// bound. A try with the bound 10 rejects only the 6 candidates below 2^32 mod 10, so
+    /// the test fails, rather than loop for ever, if 64 tries in a row are rejected.
+    #[test]
+    fn caller_loop() {
+        let mut x: u32 = 1;
+        for _ in 0..1000 {
+            let mut value = None;
+            for _ in 0..64 {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                let [v, accepted] = bounded_u32_try(x, 10);
+                if accepted == 1 {
+                    value = Some(v);
+                    break;
+                }
+            }
+            assert!(value.expect("64 tries rejected") < 10);
+        }
+    }
+}
+RS
+} > out/unit/lib.rs
+rustc --edition=2021 -Dwarnings --test out/unit/lib.rs -o out/unit/unit-tests
+./out/unit/unit-tests
 
 step "tested claims: the manifest states what the checks above observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json

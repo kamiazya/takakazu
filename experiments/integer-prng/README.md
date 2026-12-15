@@ -190,31 +190,7 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | Rust callers can pass only nonzero states to `xorshift32_next` and only nonzero seeds to `gpu_seed_buffer` | assumed | the Rust type system (`NonZeroU32` cannot hold 0 outside `unsafe` code); `check.sh` checks that rustc rejects a `&[u32]` argument |
 | Callers that write the GPU seed buffer directly pass only nonzero seeds | assumed | nothing: WGSL cannot express `state != 0u`; the GPU test here takes this path with seeds 1, 42 and 0xdeadbeef |
 | The generated host helper compiles without warnings and passes seeds through unchanged | tested | `rustc --crate-type lib -Dwarnings` (`scripts/check-generated.sh`); `host_cpu.rs` on seeds 1, 42 and 0xdeadbeef |
-| GPU output equals the Lean reference | unknown | `run_gpu.mjs` and `compare_gpu.py` were run once by hand (same seeds, Chrome on WebGPU with SwiftShader and with an AMD RDNA 2 GPU via Vulkan), but no record of that run exists and it has not been reproduced. The emitted step is run on lavapipe by the crate's GPU test (`tests/gpu-conformance`), a further support of this claim in the crate's manifest |
-
-## The crate files
-
-The generated code is distributed as the module `random::xorshift32` of the Rust crate `crates/evident-kernels/` at the repository root. Unlike `out/`, that crate is committed, so that a release can be attributed to the changes under its path. `bash generate-crate.sh DIR` writes the files of this model into `DIR`; `experiments/evident-kernels/generate-crate.sh` runs it and moves them into the crate (`src/random/xorshift32.rs`, `src/random/xorshift32/host.rs`, `src/shaders/random/xorshift32.wesl` with `public` functions, and `manifests/random/xorshift32.json` with the claims about the WESL module as the crate ships it):
-
-| File | Source |
-|---|---|
-| `src/lib.rs` | `generate rust-api`, followed by `pub mod host;` |
-| `src/host.rs` | `generate rust-host` |
-| `xorshift32.wgsl` | `generate wesl` (plain WGSL) |
-| `manifest.json` | `generate manifest`, with the claims and the layer fingerprints |
-
-`check.sh` runs `generate-crate.sh out/crate` and compiles `out/crate/src/lib.rs` with its host module. `experiments/evident-kernels/check.sh` regenerates `crates/evident-kernels/` and fails when it differs from the committed crate.
-
-The layer fingerprints in the manifest decide the version bump that a release needs. `scripts/required-bump --version VERSION OLD_DIR NEW_DIR` compares the crate as last released (at version `VERSION`) with the crate now, and prints one word:
-
-| Changed layer | Required bump |
-|---|---|
-| model | major |
-| contract (in either direction) | major |
-| mapping, with changed generated code | patch |
-| mapping, with identical generated code | none (no release) |
-
-Before 1.0 (`VERSION` 0.y.z), a breaking change is printed as `minor`. When no fingerprint changed but the generated code did, the fingerprints missed a change (for example the `pub mod host;` line, which is not in the mapping layer), and the script exits with code 1 so that the bump is decided by hand. `check.sh` tests it on each row, from version 1.2.3 and 0.4.0, with `out/crate` as the old directory: the model row with mutant 0, the other rows with small edits of the layer texts and the generated files.
+| GPU output equals the Lean reference | unknown | `run_gpu.mjs` and `compare_gpu.py` were run once by hand (same seeds, Chrome on WebGPU with SwiftShader and with an AMD RDNA 2 GPU via Vulkan), but no record of that run exists and it has not been reproduced. The same step, as the reference consumer `tests/generation` generates it, is run on lavapipe by `tests/gpu-conformance`; the output of this experiment is not |
 
 ## Reproduce
 
@@ -279,10 +255,6 @@ rustc --edition=2021 -O oracle_cpu.rs --extern xorshift32_api=out/libxorshift32_
 lake exe generate mutants                          # index and description of each mutant
 lake exe generate mutant 0 > out/mutant0.rs        # then build and run as above
 lake exe generate mutant-fingerprints 0            # model differs; contract and mapping equal
-
-# The files that experiments/evident-kernels/generate-crate.sh moves into the crate must build
-bash generate-crate.sh out/crate
-rustc --edition=2021 -Dwarnings --crate-type lib out/crate/src/lib.rs --out-dir out/crate-build
 
 # Exhaustive (check.sh --exhaustive)
 rustc --edition=2021 -O api_cpu.rs -o out/api_cpu && ./out/api_cpu        # every nonzero input

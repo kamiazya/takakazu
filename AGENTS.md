@@ -4,7 +4,7 @@
 - Keep claims honest. Distinguish proven (with the theorem name), tested (with platform and inputs), assumed, unknown, and refuted. Do not present a test over finitely many inputs as a guarantee.
 - Do not weaken a requirement to make a check pass. Report it as unmet.
 - Do not commit generated build output (`.lake/`, `out/`). Record how to regenerate it instead.
-- The one exception is the distributable crates under `crates/`: each is generated from one or more models and committed, so that releases can be attributed by path. Do not edit their generated files by hand; regenerate them with the experiment's command (for `crates/evident-kernels/`, `bash experiments/evident-kernels/generate-crate.sh`, which runs the `generate-crate.sh` of the experiments integer-prng, chip-word, xoshiro128-output, xoshiro128-state, bounded-u32 and crc16) and commit the result. CI regenerates each crate and fails when it differs from the committed files (for `crates/evident-kernels/`, the `check (evident-kernels)` job of the experiments workflow runs `experiments/evident-kernels/check.sh`, without `--exhaustive`). Only `Cargo.toml`, the package metadata and version, is written by hand; `Cargo.lock` is committed too and kept by cargo.
+- The one exception is the reference output of the downstream generation suite, `tests/generation/expected/`: it is committed so that CI can compare it with a fresh regeneration. Do not edit its generated files by hand; regenerate them with `bash tests/generation/generate.sh tests/generation/expected` and commit the result. CI regenerates it and fails when it differs from the committed files (the `generation` job of the experiments workflow runs `tests/generation/check.sh`). Only `Cargo.toml` is written by hand; `Cargo.lock` is committed too and kept by cargo. This repository distributes no generated crate: downstream projects generate their own code from the models and check it the same way.
 - Write README and design documents about the intended final design and its principles, not about current status. Current status, progress and open questions belong in issues. A status line in a document goes stale and has to be maintained.
 - The README may also be shown on package registries such as crates.io or npm, which do not render mermaid. Use images stored in this repository (`docs/assets/`, SVG with plain text labels and a white background) and real sample code and output. Keep image alt text descriptive. Take samples from code that actually runs, and update them when the code changes.
 - Never put links to AI assistant sessions (for example `claude.ai/code/session_...` or a `Claude-Session:` trailer) in commit messages, pull requests, issues or files. They point to private conversations. Run `git config core.hooksPath .githooks` once per clone; the commit-msg hook strips such lines, and CI rejects pull requests that contain them.
@@ -59,13 +59,13 @@ What differs from the defaults goes in an optional `experiments/<name>/ci.json`.
 | `exhaustive-schedule` | `false` | `true` moves the `exhaustive-args` from pushes to `main` to the daily scheduled run of the default branch, which checks only the experiments with this key; manual runs keep them. Pushes to `main` then run `check.sh` without arguments, as pull requests do. For a check whose exhaustive form is too slow for every push; requires `exhaustive-args`. |
 | `cache-lake-packages` | `false` | CI caches the Lake build outputs (`.lake/build`) and fetches the dependencies under `.lake/packages` in every job (`lake exe cache get` for mathlib). `true` also caches the experiment's `.lake/packages`, about 2 GB with mathlib of the 10 GB that the repository's caches may hold: set it only where an executable imports mathlib, so that Lake compiles the C code of mathlib into the packages (`derive-rayleigh`). |
 
-For example, `experiments/evident-kernels/ci.json`:
+For example, `experiments/decimal/ci.json`:
 
 ```json
 {
   "timeout-minutes": 30,
-  "lake-dependencies": ["integer-prng", "chip-word", "crc16"],
-  "tools": ["naga-cli", "cargo-hack", "rust-toolchain"]
+  "lake-dependencies": ["fixed-point", "overflow-policy"],
+  "tools": ["naga-cli", "rust-toolchain"]
 }
 ```
 

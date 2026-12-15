@@ -73,7 +73,7 @@ UNIT_MODE = "100644"
 # base do not show (the policy, "Protected experiments"). The experiments that another one
 # requires are computed from the base and protected too: required_experiments.
 PROTECTED = frozenset({
-    "placement-policy", "evident-kernels", "integer-prng", "chip-word", "xoshiro128-output",
+    "placement-policy", "integer-prng", "chip-word", "xoshiro128-output",
     "xoshiro128-state", "bounded-u32", "crc16", "gpu-conformance", "reference-realization",
     "exp-f32",
 })
