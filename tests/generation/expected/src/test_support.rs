@@ -130,11 +130,13 @@ pub(crate) fn check_gpu(module: &str, rows: &[Vec<u32>], f: Function) {
     let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
         Ok(adapter) => adapter,
         Err(e) => {
-            let _ = writeln!(
-                std::io::stderr(),
-                "generation-reference gpu-test: SKIPPED, no Vulkan adapter ({e}): the WESL function {module}::{} was not run",
+            // One write of the whole line: writeln! on the unbuffered stderr writes each piece
+            // of the format separately, so the test harness's output could split the line.
+            let line = format!(
+                "generation-reference gpu-test: SKIPPED, no Vulkan adapter ({e}): the WESL function {module}::{} was not run\n",
                 f.name
             );
+            let _ = std::io::stderr().write_all(line.as_bytes());
             return;
         }
     };
@@ -184,15 +186,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {{
             &row[..f.arity]
         );
     }
-    let _ = writeln!(
-        std::io::stderr(),
-        "generation-reference gpu-test: {module}::{} matched {} vectors on {:?} ({:?}, driver {:?})",
+    let line = format!(
+        "generation-reference gpu-test: {module}::{} matched {} vectors on {:?} ({:?}, driver {:?})\n",
         f.name,
         rows.len(),
         info.name,
         info.backend,
         info.driver_info
     );
+    let _ = std::io::stderr().write_all(line.as_bytes());
 }
 
 /// Runs the compute entry point `main` of `wgsl` on `input` (binding 0) and returns the
