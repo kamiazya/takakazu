@@ -145,7 +145,13 @@ def ofWgsl (f : Wgsl.FnDef) : Printed := ⟨f.name, f.print, wgslFn f⟩
 def kernels : List (Evidentc.Wesl.ModPath × List Printed × List Printed) := [
   (modulePath, [ofRust xorshift32Rust], [ofWgsl xorshift32Wgsl])]
 
-#guard kernels.map (·.1) = referencePackage.modules.map (·.path)
+/-- The modules of the package whose printed functions printer-check does not compare with
+their ASTs: the fixtures of `Constructs`, whose functions return an array or store one through
+a pointer, which the canonical forms above do not cover. Every module of the package is in
+`kernels` or here. -/
+def notRoundTripped : List Evidentc.Wesl.ModPath := [arrayStatePath, guardedDivPath]
+
+#guard kernels.map (·.1) ++ notRoundTripped = referencePackage.modules.map (·.path)
 #guard kernels.all fun (_, r, w) => r.map (·.name) == w.map (·.name)
 
 end Reference.Canonical

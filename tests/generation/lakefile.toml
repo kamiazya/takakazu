@@ -1,5 +1,5 @@
 name = "generation"
-defaultTargets = ["Reference", "generate", "F32NegPrint", "neg-print-cases"]
+defaultTargets = ["Constructs", "Reference", "generate", "F32NegPrint", "neg-print-cases"]
 
 # The shared evidentc library at the repository root (no mathlib), by path, so that a pull
 # request is tested against its own tree.
@@ -12,6 +12,12 @@ path = "../.."
 [[require]]
 name = "evident"
 path = "../../std"
+
+# The fixtures of four constructs of the lowerings of Evidentc.Ir (an array result, an
+# array stored through a pointer, a guarded / and %, nine parameters): value models, IR
+# programs and their proofs, lowered by Evidentc.Ir.RustLower and Evidentc.Ir.WgslLower.
+[[lean_lib]]
+name = "Constructs"
 
 [[lean_lib]]
 name = "Reference"
