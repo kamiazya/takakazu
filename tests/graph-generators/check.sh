@@ -16,7 +16,7 @@
 # tested claims of the manifest against what these checks observed and that record
 # (scripts/tested-claims.py verify), and a copy of the manifest with a wrong count must fail.
 #
-# Usage: bash experiments/graph-generators/check.sh
+# Usage: bash tests/graph-generators/check.sh
 set -euo pipefail
 
 case "${1:-}" in
