@@ -28,6 +28,8 @@ The job `library` of `.github/workflows/experiments.yml` runs `tests/library/che
 
 The job `ir-fuzz` of the same workflow runs `tests/ir-fuzz/check.sh`, the fuzz of the checked lowerings of the IR, on every event: 8000 rounds on pull requests and pushes to `main`, 60000 (`--exhaustive`) on the daily schedule and manual runs. The required job `experiments` fails unless it succeeds. It uploads the evidence of the unit `ir-fuzz/package`, which the suite owns, for the `placement report`.
 
+The job `generation` of the same workflow runs `tests/generation/check.sh` on every event, `--exhaustive` on the daily schedule and manual runs: a reference consumer that generates Rust and WESL from one model through the libraries and checks its committed output, its tests and their teeth (tests/generation/README.md). The required job `experiments` fails unless it succeeds. It is test infrastructure and owns no unit.
+
 Before adding, moving, renaming or splitting a module of `Evident` (in `std/`), or deciding whether a result belongs in `Evident`, `Evidentc`, downstream or an archived record, follow the skill [organizing-evident-modules](.agents/skills/organizing-evident-modules/SKILL.md).
 
 ## Adding an experiment
