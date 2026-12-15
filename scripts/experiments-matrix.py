@@ -134,6 +134,9 @@ MIN_JOBS = 10
 # job timeout adds them for each member, so that a member that runs to its timeout does not end
 # the job before the others.
 MEMBER_SLACK = 10
+# An experiment whose timeout-minutes is at least this runs in a job of its own: a long check
+# delays every member after it, and the job then ends long after the others.
+LONG_TIMEOUT = 60
 WORKFLOW = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "experiments.yml"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 ARG = re.compile(r"^--[a-z0-9][a-z0-9-]*$")
@@ -213,8 +216,10 @@ def entry(name, config, mathlib=False):
     }
     result.update({tool: tool in tools for tool in TOOLS})
     # Its own job: a mathlib that it fetches or keeps (under .lake/packages, which the job keeps
-    # for the next member) fills a runner's disk for one experiment.
-    result["alone"] = result["mathlib-cache"] or bool(packages) or mathlib
+    # for the next member) fills a runner's disk for one experiment; a long check (LONG_TIMEOUT)
+    # would hold back the members after it.
+    result["alone"] = (result["mathlib-cache"] or bool(packages) or mathlib
+                       or result["timeout-minutes"] >= LONG_TIMEOUT)
     return result
 
 
@@ -824,6 +829,8 @@ def self_test():
         expect(f"validate: {what}", validate("x", config, nowhere), want)
     expect("entry: exhaustive-schedule by default", entry("x", {})["exhaustive-schedule"], False)
     expect("entry: alone without mathlib", entry("x", {})["alone"], False)
+    expect("entry: alone below LONG_TIMEOUT", entry("x", {"timeout-minutes": LONG_TIMEOUT - 1})["alone"], False)
+    expect("entry: alone at LONG_TIMEOUT", entry("x", {"timeout-minutes": LONG_TIMEOUT})["alone"], True)
     expect("entry: alone when the manifest requires mathlib", entry("x", {}, True)["alone"], True)
     expect("entry: alone with mathlib-cache", entry("x", {"tools": ["mathlib-cache"]})["alone"], True)
     expect("entry: alone with cache-lake-packages", entry("x", {"cache-lake-packages": True})["alone"], True)
