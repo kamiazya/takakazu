@@ -533,9 +533,13 @@ def check_runs(path, head, name, cls):
         if run.get("status") != "completed" or run.get("conclusion") != "success":
             problems.append(f"{run.get('name')!r}: {run.get('status')}, {run.get('conclusion')}")
     names = {run.get("name") for run in runs if isinstance(run.get("name"), str)}
-    for required in ["experiments"] + ([f"check ({name})"] if cls == "N" and name else []):
-        if required not in names:
-            problems.append(f"no run {required!r}")
+    if "experiments" not in names:
+        problems.append("no run 'experiments'")
+    # The workflow checks up to eight experiments in one job, `check (<a>, <b>, ...)`, and an
+    # experiment alone in `check (<name>)`.
+    if cls == "N" and name and not any(n.startswith("check (") and n.endswith(")")
+                                       and name in n[len("check ("):-1].split(", ") for n in names):
+        problems.append(f"no run 'check ({name})' nor a check job that lists {name}")
     if problems:
         return fact("unmet", "; ".join(problems))
     return fact("unknown", "every run read concluded with success; that none that the base's workflow "

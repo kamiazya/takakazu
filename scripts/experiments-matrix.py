@@ -91,7 +91,8 @@ a comment (in a here-document). An experiment that reads a file in such a way is
 selected, and its failure then shows on main, where every experiment runs.
 
 Prints, in the format of $GITHUB_OUTPUT: `matrix=<json>`, a job matrix `{"include": [...]}`
-with one entry per selected experiment (none: `{"include":[]}`, which a job must not expand);
+with one entry per check job (none: `{"include":[]}`, which a job must not expand), each of
+which runs the selected experiments in its `members` one after another (`group` below);
 `count=<n>`, the number of selected experiments; `total=<n>`, the number of experiments; and
 `selection=<text>`, one sentence that says what is selected and why. The reasons, with the
 changed paths, go to stderr.
@@ -120,6 +121,23 @@ DEFAULTS = {
     "cache-lake-packages": False,
 }
 MAX_TIMEOUT = 360  # The GitHub-hosted runner limit.
+# A check job runs up to MAX_MEMBERS experiments one after another: each job pays for its
+# runner, checkout and toolchains once, and experiments that share a Lake dependency build it
+# once. The workflow has a step that restores, and one that saves, the Lake build of each
+# member (a slot), MAX_MEMBERS of each; the self-test compares the two. A selection of MIN_JOBS
+# experiments or fewer runs one job per experiment, and a larger one at least MIN_JOBS jobs, so
+# that a pull request that selects a few experiments still runs them side by side.
+MAX_MEMBERS = 8
+MIN_JOBS = 10
+# The minutes a member of a job takes besides its check.sh, which only check.sh's own
+# timeout-minutes bounds: restoring its Lake build, the tool versions and the axiom report. The
+# job timeout adds them for each member, so that a member that runs to its timeout does not end
+# the job before the others.
+MEMBER_SLACK = 10
+# An experiment whose timeout-minutes is at least this runs in a job of its own: a long check
+# delays every member after it, and the job then ends long after the others.
+LONG_TIMEOUT = 60
+WORKFLOW = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "experiments.yml"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 ARG = re.compile(r"^--[a-z0-9][a-z0-9-]*$")
 
@@ -175,7 +193,9 @@ def validate(name, config, experiments_dir):
     return problems
 
 
-def entry(name, config):
+def entry(name, config, mathlib=False):
+    """The matrix entry of experiment `name` with its ci.json `config`; `mathlib` is whether its
+    lake-manifest.json requires mathlib, which its check.sh may fetch with `lake exe cache get`."""
     deps = config.get("lake-dependencies", [])
     tools = config.get("tools", DEFAULTS["tools"])
     dirs = [f"experiments/{name}"] + [f"experiments/{dep}" for dep in deps]
@@ -195,7 +215,97 @@ def entry(name, config):
         "exhaustive-schedule": config.get("exhaustive-schedule", False),
     }
     result.update({tool: tool in tools for tool in TOOLS})
+    # Its own job: a mathlib that it fetches or keeps (under .lake/packages, which the job keeps
+    # for the next member) fills a runner's disk for one experiment; a long check (LONG_TIMEOUT)
+    # would hold back the members after it.
+    result["alone"] = (result["mathlib-cache"] or bool(packages) or mathlib
+                       or result["timeout-minutes"] >= LONG_TIMEOUT)
     return result
+
+
+def job_minutes(members):
+    """The timeout of a job of `members`, before the runner limit: their timeouts and slack."""
+    return sum(item["timeout-minutes"] + MEMBER_SLACK for item in members)
+
+
+def group(items):
+    """The check jobs for the selected entries `items` (of `entry`): a list of matrix entries,
+    each with its `members` (entries, by name), a `name` that lists them, a `timeout-minutes`
+    of `job_minutes` (each member keeps its own, which the workflow enforces) and,
+    for each tool, whether a member needs it.
+
+    An entry with `alone` gets a job of its own. The others are split into at least
+    min(MIN_JOBS, their number) jobs of at most MAX_MEMBERS: the experiments joined by a
+    Lake dependency (`lake-dirs` in common), so that a job builds a shared dependency once, are
+    cut into pieces of at most the average number of members and the average total timeout of
+    a job (and halved while there are fewer pieces than jobs), and the pieces go, the longest
+    first by timeout, to the job with the least total timeout that has room for them."""
+    alone = [item for item in items if item["alone"]]
+    rest = sorted((item for item in items if not item["alone"]), key=lambda item: item["experiment"])
+    parent = {}
+
+    def find(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for item in rest:
+        dirs = item["lake-dirs"].split()
+        for other in dirs[1:]:
+            parent[find(other)] = find(dirs[0])
+    components = {}
+    for item in rest:
+        components.setdefault(find(item["lake-dirs"].split()[0]), []).append(item)
+    jobs_wanted = min(len(rest), max(MIN_JOBS, -(-len(rest) // MAX_MEMBERS)))
+    weight = job_minutes
+    # A piece holds at most the average number of members of a job, and at most the average
+    # total timeout of a job unless it has one member only.
+    size = -(-len(rest) // jobs_wanted) if rest else 1
+    budget = -(-weight(rest) // jobs_wanted) if rest else 0
+    pieces = []
+    for members in components.values():
+        piece = []
+        for item in members:
+            if piece and (len(piece) == size or weight(piece) + item["timeout-minutes"] > budget):
+                pieces.append(piece)
+                piece = []
+            piece.append(item)
+        pieces.append(piece)
+    # Fewer pieces than jobs (experiments joined by dependencies): halve the largest, so that
+    # each job gets one. A piece of two or more members is left while there are fewer pieces
+    # than jobs, since there are at least as many members.
+    while len(pieces) < jobs_wanted:
+        largest = max(pieces, key=len)
+        pieces.remove(largest)
+        half = len(largest) // 2
+        pieces += [largest[:half], largest[half:]]
+    bins = [[] for _ in range(jobs_wanted)]
+
+    def place(members):
+        """Into the job with the least total timeout that has room, or a new one."""
+        room = [b for b in bins if len(b) + len(members) <= MAX_MEMBERS
+                and weight(b) + weight(members) <= MAX_TIMEOUT]
+        if not room:
+            return False
+        min(room, key=lambda b: (weight(b), len(b))).extend(members)
+        return True
+
+    for piece in sorted(pieces, key=lambda members: (-weight(members), members[0]["experiment"])):
+        if not place(piece):
+            for item in piece:
+                if not place([item]):
+                    bins.append([item])
+    jobs = []
+    for members in [[item] for item in alone] + [b for b in bins if b]:
+        members = sorted(members, key=lambda item: item["experiment"])
+        job = {"name": ", ".join(item["experiment"] for item in members),
+               "members": members,
+               "timeout-minutes": min(MAX_TIMEOUT, job_minutes(members))}
+        job.update({tool: any(item[tool] for item in members) for tool in TOOLS})
+        jobs.append(job)
+    return sorted(jobs, key=lambda job: job["name"])
 
 
 # What every experiment builds against or is checked with: the shared Lean libraries, the
@@ -651,6 +761,62 @@ def self_test():
     for what, changed, want in SELECT_CASES:
         expect(what, select(changed, Tree(**TEST_TREE))[0], want)
 
+    # The check jobs (group): every selected experiment in exactly one job, at most
+    # MAX_MEMBERS in a job and a total timeout within MAX_TIMEOUT, an experiment with mathlib
+    # alone, one job each for up to MIN_JOBS experiments and at least MIN_JOBS jobs above that,
+    # a tool where a member needs it, and the same jobs for the same selection in any order.
+    import random
+    rng = random.Random(4)
+
+    def made(name, timeout=15, deps=(), tools=("naga-cli",), mathlib=False, packages=False, requires=False):
+        config = {"timeout-minutes": timeout, "lake-dependencies": list(deps),
+                  "tools": list(tools) + (["mathlib-cache"] if mathlib else []), "cache-lake-packages": packages}
+        return entry(name, config, requires)
+
+    for n in (0, 1, 2, MIN_JOBS, MIN_JOBS + 1, 15, 40, 75, 120):
+        names = [f"e{i:03d}" for i in range(n)]
+        items = [made(name, timeout=rng.choice((15, 15, 30, 60, 90, 360)),
+                      deps=rng.sample(names[:i], min(i, rng.choice((0, 0, 1, 2)))),
+                      tools=rng.choice(((), ("naga-cli",), ("naga-cli", "rust-toolchain"))),
+                      mathlib=rng.random() < 0.03, packages=rng.random() < 0.02,
+                      requires=rng.random() < 0.05)
+                 for i, name in enumerate(names)]
+        jobs = group(items)
+        members = [m["experiment"] for job in jobs for m in job["members"]]
+        expect(f"group of {n}: each experiment once", sorted(members), names)
+        check(all(len(job["members"]) <= MAX_MEMBERS for job in jobs), f"group of {n}: a job above MAX_MEMBERS")
+        check(all(job["timeout-minutes"] == min(MAX_TIMEOUT, sum(m["timeout-minutes"] + MEMBER_SLACK
+                                                                 for m in job["members"]))
+                  for job in jobs), f"group of {n}: a job timeout that is not the sum of its members' and slack")
+        check(all(len(job["members"]) == 1
+                  or sum(m["timeout-minutes"] + MEMBER_SLACK for m in job["members"]) <= MAX_TIMEOUT
+                  for job in jobs), f"group of {n}: members whose timeouts exceed the runner limit")
+        check(all(len(job["members"]) == 1 for job in jobs if any(m["alone"] for m in job["members"])),
+              f"group of {n}: an experiment with mathlib shares a job")
+        light = [item for item in items if not item["alone"]]
+        light_jobs = [job for job in jobs if not job["members"][0]["alone"]]
+        expect(f"group of {n}: the number of jobs", len(light_jobs) >= min(len(light), MIN_JOBS), True)
+        if len(light) <= MIN_JOBS:
+            expect(f"group of {n}: one job each", len(light_jobs), len(light))
+        check(all(job[tool] == any(m[tool] for m in job["members"]) for job in jobs for tool in TOOLS),
+              f"group of {n}: the tools of a job")
+        check(all(job["name"] == ", ".join(m["experiment"] for m in job["members"]) for job in jobs),
+              f"group of {n}: the name of a job")
+        shuffled = items[:]
+        rng.shuffle(shuffled)
+        expect(f"group of {n}: the order of the selection", group(shuffled), jobs)
+    # Experiments joined by a Lake dependency share a job when they fit in one.
+    items = [made("base")] + [made(f"user{i}", deps=["base"]) for i in range(2)] + [made(f"x{i:02d}") for i in range(30)]
+    together = [job for job in group(items) if any(m["experiment"] == "base" for m in job["members"])]
+    expect("group: a dependency and its users together",
+           {"base", "user0", "user1"} <= {m["experiment"] for m in together[0]["members"]}, True)
+    # The workflow has a slot (a restore and a save step) for each member of a job.
+    if WORKFLOW.is_file():
+        text = WORKFLOW.read_text(encoding="utf-8")
+        for kind in ("restore", "save"):
+            found = sorted(int(i) for i in re.findall(rf"id: lake-{kind}-(\d+)\n", text))
+            expect(f"the workflow: a {kind} step for each member", found, list(range(MAX_MEMBERS)))
+
     # exhaustive-schedule: a boolean, and only beside exhaustive-args.
     nowhere = Path("/nonexistent")
     for what, config, want in (
@@ -662,6 +828,12 @@ def self_test():
              ["exhaustive-schedule must be true or false"])):
         expect(f"validate: {what}", validate("x", config, nowhere), want)
     expect("entry: exhaustive-schedule by default", entry("x", {})["exhaustive-schedule"], False)
+    expect("entry: alone without mathlib", entry("x", {})["alone"], False)
+    expect("entry: alone below LONG_TIMEOUT", entry("x", {"timeout-minutes": LONG_TIMEOUT - 1})["alone"], False)
+    expect("entry: alone at LONG_TIMEOUT", entry("x", {"timeout-minutes": LONG_TIMEOUT})["alone"], True)
+    expect("entry: alone when the manifest requires mathlib", entry("x", {}, True)["alone"], True)
+    expect("entry: alone with mathlib-cache", entry("x", {"tools": ["mathlib-cache"]})["alone"], True)
+    expect("entry: alone with cache-lake-packages", entry("x", {"cache-lake-packages": True})["alone"], True)
 
     # A file that a shared script reads wherever git tracks it is not a document, whatever
     # directory holds it: scripts/placement-collect.py reads these names in the whole tree.
@@ -932,7 +1104,8 @@ def self_test():
         def cli(root, *args):
             result = subprocess.run([sys.executable, "-I", __file__, str(root), *args], capture_output=True, text=True)
             outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
-            names = [item["experiment"] for item in json.loads(outputs.get("matrix", '{"include":[]}'))["include"]]
+            names = sorted(member["experiment"] for job in json.loads(outputs.get("matrix", '{"include":[]}'))["include"]
+                           for member in job["members"])
             return result.returncode, names, outputs, result.stderr
 
         def pull_request(revision):
@@ -962,11 +1135,12 @@ def self_test():
         expect("command line: the sentence of a scheduled run", outputs.get("selection"),
                "This run selects 1 of 4 experiments, the one whose exhaustive checks run on the schedule: c.")
         expect("command line: the matrix says which arguments wait for the schedule",
-               {item["experiment"]: item["exhaustive-schedule"] for item in json.loads(outputs["matrix"])["include"]},
+               {item["experiment"]: item["exhaustive-schedule"] for job in json.loads(outputs["matrix"])["include"]
+             for item in job["members"]},
                {"c": True})
         expect("command line: the matrix of a push",
                {item["experiment"]: item["exhaustive-schedule"]
-                for item in json.loads(cli(repo, "--event", "push")[2]["matrix"])["include"]},
+                for job in json.loads(cli(repo, "--event", "push")[2]["matrix"])["include"] for item in job["members"]},
                {"a": False, "b": False, "c": True, "gone": False})
         expect("command line: the sentence names the selection", pull_request(head)[2]["selection"],
                "This run selects 3 of 4 experiments, those that this pull request can affect: "
@@ -1088,7 +1262,11 @@ def main(argv):
             if found:
                 problems += [f"experiments/{name}/ci.json: {p}" for p in found]
                 continue
-        check.append(entry(name, config))
+        manifest = script.parent / "lake-manifest.json"
+        mathlib = manifest.is_file() and any(
+            package.get("name") == "mathlib"
+            for package in json.loads(manifest.read_text(encoding="utf-8")).get("packages", []))
+        check.append(entry(name, config, mathlib))
     if not check:
         problems.append("no experiments/*/check.sh found")
     if problems:
@@ -1105,7 +1283,7 @@ def main(argv):
     # One line each: `sentence` holds validated experiment names and fixed text only, never
     # a path of the pull request, which could hold a line break.
     assert "\n" not in sentence and "\r" not in sentence
-    print("matrix=" + json.dumps({"include": [item for item in check if item["experiment"] in selected]},
+    print("matrix=" + json.dumps({"include": group([item for item in check if item["experiment"] in selected])},
                                  separators=(",", ":")))
     print(f"count={len(selected)}")
     print(f"total={len(names)}")
