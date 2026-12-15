@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "the orthonormal 8-point DCT-II and DCT-III, exactly over the reals and in fixed point, and the reversible LeGall 5/3 and S-transform lifting schemes with a generated 8-sample Rust and WESL kernel, Lean v4.19.0"
+ "scope": "the orthonormal 8-point DCT-II and DCT-III, exactly over the reals and in fixed point, and the reversible LeGall 5/3 and S-transform lifting schemes with a generated 8-sample Rust and WESL kernel, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "540f891462239698131dc7bcde925bd302ebdf90",
+  "path": "experiments/dct-lifting",
+  "last-revision": "540f891462239698131dc7bcde925bd302ebdf90"
+ }
 }
