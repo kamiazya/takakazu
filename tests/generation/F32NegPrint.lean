@@ -64,6 +64,10 @@ def random : List FExpr :=
 
 def cases : List FExpr := fixed ++ random
 
+-- The numbers that README.md states; check.sh step 6 counts the printed functions.
+#guard fixed.length = 14
+#guard random.length = 47
+
 def binName : String → String
   | "+" => "add" | "-" => "sub" | "*" => "mul" | "/" => "div" | "<<" => "shl" | t => s!"other:{t}"
 
@@ -97,7 +101,7 @@ def constBits : Wgsl.Expr → Option (BitVec 32)
 
 def hex8 (v : BitVec 32) : String :=
   let d := Nat.toDigits 16 v.toNat
-  String.mk (List.replicate (8 - d.length) '0' ++ d)
+  String.ofList (List.replicate (8 - d.length) '0' ++ d)
 
 /-- The tree of a WGSL expression, without parentheses, constants folded. -/
 def wgslForm (e : Wgsl.Expr) : String :=

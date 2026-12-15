@@ -1,5 +1,5 @@
 name = "generation"
-defaultTargets = ["Reference", "generate"]
+defaultTargets = ["Reference", "generate", "F32NegPrint", "neg-print-cases"]
 
 # The shared evidentc library at the repository root (no mathlib), by path, so that a pull
 # request is tested against its own tree.
@@ -19,3 +19,12 @@ name = "Reference"
 [[lean_exe]]
 name = "generate"
 root = "Main"
+
+# The negation cases (F32NegPrint.lean): expressions with unary minus that the shared printers
+# must parenthesize, and the program that prints them (NegPrintCases.lean); check.sh step 6.
+[[lean_lib]]
+name = "F32NegPrint"
+
+[[lean_exe]]
+name = "neg-print-cases"
+root = "NegPrintCases"
