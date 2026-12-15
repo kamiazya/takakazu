@@ -7,8 +7,8 @@
  "scope": "a selector among realizations of the cyclic and padded linear convolution modulo m with fixed filters (direct, quadratic and radix-2 transforms filter by filter, the generated 8-point conv8), proven for every request, cost function and input to return an applicable candidate with the values of the direct convolution, with the padding of a chain of linear convolutions, two static cost models and their crossovers, negative controls, and a CPU timing recorded on one machine; no floating point, Lean v4.19.0",
  "external": {
   "repository": "kamiazya/takakazu",
-  "commit": "c3e7ef235ead6e6b24fe2b4a246aadac52f712ce",
+  "commit": "d46f62d5af1384aed4dc4220aa32721c37932829",
   "path": "experiments/conv-cost-model",
-  "last-revision": "c3e7ef235ead6e6b24fe2b4a246aadac52f712ce"
+  "last-revision": "d46f62d5af1384aed4dc4220aa32721c37932829"
  }
 }
