@@ -58,7 +58,7 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Sha256`: SHA-256 (FIPS 180-4), checked against standard test vectors;
 * `Evidentc.Json`: the small JSON writer used for manifests;
 * `Evidentc.Claim`: claims with a status, evidence and scope, their manifest rendering,
-  and the requirement checker, over the assurance model of evident-std
+  and the requirement checker, over the assurance model of evident
   (`Evident.Verification.Assurance`);
 * `Evidentc.Report`: manifest claims with a target, a layer and further independent
   supports, read from a manifest (with `Lean.Json`), and the assurance report that counts
@@ -262,6 +262,6 @@ final public name is chosen). It holds what generators share regardless of their
 
 Other lowerings from a model to a target AST stay with the generator that defines the model.
 
-It depends on Lean core and on evident-std (`Evident`, in `std/`), which depends on
+It depends on Lean core and on evident (`Evident`, in `std/`), which depends on
 Lean core only.
 -/

@@ -1,4 +1,4 @@
 # Theorems of evidentc that may depend on Lean.ofReduceBool (native_decide, bv_decide), one
 # full name per line, as tests/library/check.sh passes them to scripts/check-axioms.py --native.
-# A theorem of evident-std (Evident) may never be named here: its proofs are checked by the
+# A theorem of evident (Evident) may never be named here: its proofs are checked by the
 # kernel alone, and check.sh fails on such a name.

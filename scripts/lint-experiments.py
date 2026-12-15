@@ -92,7 +92,7 @@ from pathlib import Path
 # report under "intended". An entry that matches no finding is itself reported (X-stale),
 # so that the list cannot outlive what it excuses.
 ALLOWED = {
-    ("W-shared-build", "contract-vacuity"): "it requires evident-std only, not the shared library",
+    ("W-shared-build", "contract-vacuity"): "it requires evident only, not the shared library",
     ("W-shared-build", "evident-kernels"): "the experiments it requires build both on their own",
 }
 
