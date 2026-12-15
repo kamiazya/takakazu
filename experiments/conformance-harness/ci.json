@@ -1,4 +1,0 @@
-{
-  "timeout-minutes": 30,
-  "tools": ["rust-toolchain"]
-}
