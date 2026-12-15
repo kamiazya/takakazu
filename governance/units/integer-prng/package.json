@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "one step of xorshift32, as Rust and WESL, Lean v4.19.0"
+ "scope": "one step of xorshift32, as Rust and WESL, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "fa0fd4276584e95b6938d60d8287314134dcd7df",
+  "path": "experiments/integer-prng",
+  "last-revision": "fa0fd4276584e95b6938d60d8287314134dcd7df"
+ }
 }

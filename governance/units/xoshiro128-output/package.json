@@ -7,8 +7,8 @@
  "scope": "the output functions of xoshiro128++ and xoshiro128**, as Rust and WESL, Lean v4.19.0",
  "external": {
   "repository": "kamiazya/takakazu",
-  "commit": "d46f62d5af1384aed4dc4220aa32721c37932829",
+  "commit": "fa0fd4276584e95b6938d60d8287314134dcd7df",
   "path": "experiments/xoshiro128-output",
-  "last-revision": "d46f62d5af1384aed4dc4220aa32721c37932829"
+  "last-revision": "fa0fd4276584e95b6938d60d8287314134dcd7df"
  }
 }
