@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "matrices indexed by their shape over integers modulo 2^32 with their product, its associativity and identity, the flat row-major representation, a per-shape indexed program of the shared IR with generated Rust and WESL, a hand-written const-generic Rust type tested against the model, and recorded probes of what the Rust and WGSL type systems reject, Lean v4.19.0"
+ "scope": "matrices indexed by their shape over integers modulo 2^32 with their product, its associativity and identity, the flat row-major representation, a per-shape indexed program of the shared IR with generated Rust and WESL, a hand-written const-generic Rust type tested against the model, and recorded probes of what the Rust and WGSL type systems reject, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "d46f62d5af1384aed4dc4220aa32721c37932829",
+  "path": "experiments/shape-indexed-matmul",
+  "last-revision": "d46f62d5af1384aed4dc4220aa32721c37932829"
+ }
 }
