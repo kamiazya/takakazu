@@ -120,7 +120,8 @@ echo "crate gpu-test negative control: only $failed failed"
 
 # Mutation testing of that GPU test (wesl-mutants.py): 19 mutants of the WESL body of
 # xorshift32_step in five semantic classes must each fail only the GPU test, on its
-# vector-mismatch assertion, and 3 invalid mutants must each be rejected when the crate builds.
+# vector-mismatch assertion, and 3 invalid mutants must each be rejected before execution (at
+# build or by naga at link).
 echo "== crate gpu-test mutation testing"
 python3 wesl-mutants.py --crate "$crate" --work out/wesl-mutants --target-dir target | tee out/wesl-mutants.txt
 
