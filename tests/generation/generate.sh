@@ -539,7 +539,8 @@ pub(crate) fn link(entry: &str) -> String {
 /// each output word against the expected columns: the result of a `Value` function, the words
 /// of the array of an `Array` function, and the words that an `InPlace` function leaves in a
 /// function-scope `var` that holds the arguments. When there is no Vulkan adapter, writes a
-/// message to standard error (which the test harness does not capture) and checks nothing.
+/// message through the test harness's capture (check.sh shows it with --show-output) and
+/// checks nothing.
 #[cfg(feature = "gpu-test")]
 pub(crate) fn check_gpu(module: &str, rows: &[Vec<u32>], f: Function) {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
