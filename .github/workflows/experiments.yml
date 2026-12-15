@@ -8,8 +8,8 @@ name: experiments
 # manual run check every experiment; the daily scheduled run checks only the experiments whose
 # ci.json sets exhaustive-schedule, with their exhaustive-args. The final job, `experiments`, is
 # the required check; the `placement-report` job, which is not required, assesses every
-# placement unit from the evidence that each check job uploads. The `library` and
-# `governance` jobs run on every event.
+# placement unit from the evidence that each check job (and the ir-fuzz job) uploads. The
+# `library`, `governance` and `ir-fuzz` jobs run on every event.
 on:
   # Runs on every pull request so that it can be a required status check.
   pull_request:
@@ -37,8 +37,9 @@ on:
       - "governance/**"
       - "docs/placement-policy.md"
       - "AGENTS.md"
-  # The exhaustive checks of the experiments with exhaustive-schedule in ci.json, which pushes
-  # to main run in their short form. GitHub runs a schedule on the default branch only.
+  # The exhaustive checks of the experiments with exhaustive-schedule in ci.json and of the
+  # ir-fuzz job, which pushes to main run in their short form. GitHub runs a schedule on the
+  # default branch only.
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -150,7 +151,7 @@ jobs:
       - name: Hash the Lean toolchain versions
         id: elan-key
         run: |
-          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain tests/*/lean-toolchain | sha256sum | cut -d' ' -f1)
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - name: Restore elan
         id: elan-cache
@@ -365,7 +366,7 @@ jobs:
   # no evidence, so that such a pull request still shows the assessment of every unit.
   placement-report:
     name: placement report
-    needs: [discover, check]
+    needs: [discover, check, ir-fuzz]
     if: always() && needs.discover.result == 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -378,7 +379,7 @@ jobs:
       - name: Hash the Lean toolchain versions
         id: elan-key
         run: |
-          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain tests/*/lean-toolchain | sha256sum | cut -d' ' -f1)
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - name: Restore elan
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -473,7 +474,7 @@ jobs:
       - name: Hash the Lean toolchain versions
         id: elan-key
         run: |
-          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain tests/*/lean-toolchain | sha256sum | cut -d' ' -f1)
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - name: Restore elan
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -500,6 +501,107 @@ jobs:
       - name: Check the libraries
         run: bash tests/library/check.sh
 
+  # The fuzz of the checked lowerings of the IR (tests/ir-fuzz/check.sh), on every event: 8000
+  # rounds on pull requests and pushes to main, 60000 (--exhaustive) on the daily schedule and
+  # manual runs. It uploads the evidence of the unit it owns (governance/units/ir-fuzz/) for the
+  # placement report, as a check job does for an experiment, with the suite named in the
+  # envelope. It restores the caches of the check jobs and saves its own build on main.
+  ir-fuzz:
+    name: ir-fuzz
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      SUITE_DIR: tests/ir-fuzz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Hash the Lean toolchain versions
+        id: elan-key
+        run: |
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain tests/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - name: Restore elan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ steps.elan-key.outputs.hash }}
+      - name: Restore the shared library builds
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .lake/build
+            std/.lake/build
+          key: shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-${{ hashFiles('Evidentc.lean', 'Evidentc/**/*.lean', 'std/**/*.lean') }}
+          restore-keys: |
+            shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-
+      - name: Restore the build of the suite
+        id: lake-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tests/ir-fuzz/.lake/build
+          key: tests-ir-fuzz-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/ir-fuzz/lean-toolchain', 'tests/ir-fuzz/lake-manifest.json') }}
+      - name: Install elan (toolchain from lean-toolchain)
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  $RUNNER_TEMP/elan-init.sh" | sha256sum -c -
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install Rust ${{ env.RUST_TOOLCHAIN }}
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
+      - name: Cache naga-cli
+        id: naga-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/naga
+          key: naga-cli-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-${{ env.NAGA_CLI_VERSION }}
+      - name: Install naga-cli
+        env:
+          CACHE_HIT: ${{ steps.naga-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" != "true" ]; then
+            cargo install naga-cli --locked --version "$NAGA_CLI_VERSION" --root "$HOME/.local/naga"
+          fi
+          test "$("$HOME/.local/naga/bin/naga" --version)" = "$NAGA_CLI_VERSION"
+          echo "$HOME/.local/naga/bin" >> "$GITHUB_PATH"
+      - name: Run the fuzz
+        id: run
+        env:
+          EXHAUSTIVE_ARGS: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && '--exhaustive' || '' }}
+        run: |
+          # shellcheck disable=SC2086
+          bash "$SUITE_DIR/check.sh" $EXHAUSTIVE_ARGS
+      # The evidence of this run for the placement report, in the form of a check job's, with
+      # the suite named in the envelope (scripts/placement-collect.py, evidence_artifact).
+      - name: Collect placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        env:
+          OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          dest="$RUNNER_TEMP/placement-evidence-tests-ir-fuzz"
+          mkdir -p "$dest"
+          python3 -I -c 'import json, os, sys
+          json.dump({"suite": "ir-fuzz", "outcome": os.environ["OUTCOME"],
+                     "sha": os.environ["GITHUB_SHA"]}, sys.stdout)' > "$dest/envelope.json"
+      - name: Upload placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: placement-evidence-tests-ir-fuzz
+          path: ${{ runner.temp }}/placement-evidence-tests-ir-fuzz
+          if-no-files-found: error
+          retention-days: 30
+      - name: Save the build of the suite
+        if: github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tests/ir-fuzz/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
+
   # The placement policy, its machine form and its evaluator, on every event: the build of
   # governance/ with every proof, the axioms of its theorems, the tables of
   # docs/placement-policy.md against the machine form, the replay of the hand assessments, the
@@ -518,7 +620,7 @@ jobs:
       - name: Hash the Lean toolchain versions
         id: elan-key
         run: |
-          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain tests/*/lean-toolchain | sha256sum | cut -d' ' -f1)
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - name: Restore elan
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -547,12 +649,12 @@ jobs:
   # experiment job succeeded, also when some of them failed or were cancelled. When discovery
   # selected no experiment (a pull request that changes documents only), the check job is
   # skipped and this job succeeds; a check job skipped for any other reason fails it. The
-  # library and governance jobs must succeed on every event. Discovery must find at least one experiment: a
+  # library, governance and ir-fuzz jobs must succeed on every event. Discovery must find at least one experiment: a
   # tree without any would otherwise pass with nothing checked but the libraries, so it fails
   # until the checks that replace the experiments are required here.
   experiments:
     name: experiments
-    needs: [discover, check, library, governance]
+    needs: [discover, check, library, governance, ir-fuzz]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -563,15 +665,17 @@ jobs:
           CHECK: ${{ needs.check.result }}
           LIBRARY: ${{ needs.library.result }}
           GOVERNANCE: ${{ needs.governance.result }}
+          IR_FUZZ: ${{ needs.ir-fuzz.result }}
           COUNT: ${{ needs.discover.outputs.count }}
           TOTAL: ${{ needs.discover.outputs.total }}
           SELECTION: ${{ needs.discover.outputs.selection }}
         run: |
-          echo "discover: $DISCOVER, check: $CHECK, library: $LIBRARY, governance: $GOVERNANCE, selected experiments: $COUNT of $TOTAL"
+          echo "discover: $DISCOVER, check: $CHECK, library: $LIBRARY, governance: $GOVERNANCE, ir-fuzz: $IR_FUZZ, selected experiments: $COUNT of $TOTAL"
           echo "$SELECTION"
           test "$DISCOVER" = success
           test "$LIBRARY" = success
           test "$GOVERNANCE" = success
+          test "$IR_FUZZ" = success
           test "$TOTAL" -gt 0
           if [ "$COUNT" = 0 ]; then
             test "$CHECK" = skipped

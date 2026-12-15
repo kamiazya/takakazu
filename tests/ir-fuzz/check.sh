@@ -42,11 +42,11 @@
 # in which Horner's form applies but is not kept. The run is
 # deterministic: the same seed gives the same programs.
 #
-# Usage: bash experiments/ir-fuzz/check.sh [--exhaustive]
+# Usage: bash tests/ir-fuzz/check.sh [--exhaustive]
 set -euo pipefail
 
 # Pull requests and pushes to main run 8000 rounds, in a few minutes; --exhaustive (the daily
-# scheduled run and manual runs, ci.json) runs 60000. Both run every step above, the teeth and
+# scheduled run and manual runs, by the job ir-fuzz of the experiments workflow) runs 60000. Both run every step above, the teeth and
 # the negative control included. The minimum counts scale with the rounds: the rarest count,
 # rewritten Ir.IndexedProgram, was 138 in 60000 rounds (about 18 in 8000).
 SEED=1
@@ -111,7 +111,7 @@ open Evidentc.Ir in
 example (args : List (BitVec 32)) : U64.mixHiRewritten.eval args = U64.mixHi.eval args :=
   Program.rewrite_eval _ _
 LEAN
-(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean "experiments/ir-fuzz/out/named-rewrite.lean")
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean "tests/ir-fuzz/out/named-rewrite.lean")
 
 step "memory bound has teeth: deciding mixHiRewritten.checked by evaluation in the kernel exceeds it"
 cat > out/kernel-decide.lean <<'LEAN'
@@ -121,7 +121,7 @@ LEAN
 # Exit code 3 and its line: lean-mem.py stopped the command over the resident bound (the
 # measurements of 2026-12-12 saw 4.6 GiB with Lean 4.36 and more than 11 GiB with Lean 4.19).
 control=0
-(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean "experiments/ir-fuzz/out/kernel-decide.lean") \
+(cd ../.. && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean "tests/ir-fuzz/out/kernel-decide.lean") \
     > out/kernel-decide.log 2>&1 || control=$?
 if [ "$control" -eq 0 ]; then
   echo "decide +kernel on mixHiRewritten.checked succeeded within the bound; the negative control has no teeth" >&2
