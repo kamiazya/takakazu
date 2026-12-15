@@ -30,7 +30,7 @@
 
 ## Example 🔍
 
-The example below comes from the [derive-rayleigh experiment](experiments/derive-rayleigh/). It computes the Rayleigh scattering coefficient of air at sea level.
+The example below comes from the [derive-rayleigh experiment](https://github.com/kamiazya/takakazu/tree/540f891462239698131dc7bcde925bd302ebdf90/experiments/derive-rayleigh), which is archived at that commit with its GPU runner. It computes the Rayleigh scattering coefficient of air at sea level.
 
 ### 1. The author writes a relation and a domain
 
