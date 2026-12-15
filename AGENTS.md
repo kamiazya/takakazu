@@ -28,6 +28,8 @@ The job `library` of `.github/workflows/experiments.yml` runs `tests/library/che
 
 The job `ir-fuzz` of the same workflow runs `tests/ir-fuzz/check.sh`, the fuzz of the checked lowerings of the IR, on every event: 8000 rounds on pull requests and pushes to `main`, 60000 (`--exhaustive`) on the daily schedule and manual runs. The required job `experiments` fails unless it succeeds. It uploads the evidence of the unit `ir-fuzz/package`, which the suite owns, for the `placement report`.
 
+The job `graph-generators` of the same workflow runs `tests/graph-generators/check.sh`, the generators of bounded families of finite directed graphs with their proofs, vectors and coverage classes, on every event. The required job `experiments` fails unless it succeeds. It uploads the evidence of the unit `graph-generators/package`, which the suite owns, for the `placement report`.
+
 The job `generation` of the same workflow runs `tests/generation/check.sh` on every event, `--exhaustive` on the daily schedule and manual runs: a reference consumer that generates Rust and WESL through the libraries from one model and from fixtures of compiler constructs stated in the shared IR and checks its committed output, its tests and their teeth (tests/generation/README.md). The required job `experiments` fails unless it succeeds. It uploads the evidence of the unit `f32-neg-print/package`, which the suite owns, for the `placement report`.
 
 Before adding, moving, renaming or splitting a module of `Evident` (in `std/`), or deciding whether a result belongs in `Evident`, `Evidentc`, downstream or an archived record, follow the skill [organizing-evident-modules](.agents/skills/organizing-evident-modules/SKILL.md).

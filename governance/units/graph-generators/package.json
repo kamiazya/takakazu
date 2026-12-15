@@ -1,6 +1,6 @@
 {
  "unit": "graph-generators/package",
- "experiment": "graph-generators",
+ "owner": "tests/graph-generators",
  "destinations": [
   "test-infrastructure"
  ],

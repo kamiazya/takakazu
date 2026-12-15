@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the checks of the graph-generators experiment.
+# Run the checks of the graph-generators test suite.
 # Exit code 0 means every check passed. On the first failure, print which check failed
 # and exit with a nonzero code.
 #
@@ -16,7 +16,7 @@
 # tested claims of the manifest against what these checks observed and that record
 # (scripts/tested-claims.py verify), and a copy of the manifest with a wrong count must fail.
 #
-# Usage: bash experiments/graph-generators/check.sh
+# Usage: bash tests/graph-generators/check.sh
 set -euo pipefail
 
 case "${1:-}" in
