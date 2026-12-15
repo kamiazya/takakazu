@@ -75,7 +75,7 @@ Theorems:
   `Evidentc.Wgsl.ArrayFnDef.eval`, or the words `Evidentc.Wgsl.InPlaceFnDef.run` leaves in
   the array), and what it returns in the unstripped linked package (`Package.linkAll`).
 
-## The packages Evident emits
+## Assembling a package from kernels
 
 `Package.ofKernels` turns a list of modules, each a path and a list of functions without
 references (`KernelFn`: a name, and its AST), into a package; `ofKernels_layout` proves it satisfies the rule when the paths are distinct and
