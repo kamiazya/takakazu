@@ -5,5 +5,5 @@
  "destinations": [
   "test-infrastructure"
  ],
- "scope": "the WESL package evident_kernels run through wgpu against its Rust modules"
+ "scope": "the WESL package generation_reference of tests/generation/expected run through wgpu against its Rust module"
 }

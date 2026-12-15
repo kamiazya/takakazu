@@ -14,7 +14,7 @@ trust `Lean.ofReduceBool` (`bv_decide`).
 The straight-line IR and its lowerings live in the evidentc library (`Evidentc.Ir`,
 `Evidentc.Ir.RustLower`, `Evidentc.Ir.WgslLower`). The theorems `Crc16.Ir.Program.toRust_eval`
 and the five after it restate the lowering theorems of that library under the names that
-the crate's manifest cites; each is proven by the library theorem of the same suffix.
+the manifest cites; each is proven by the library theorem of the same suffix.
 -/
 
 namespace Crc16

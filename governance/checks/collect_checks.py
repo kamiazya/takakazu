@@ -764,8 +764,8 @@ name = "Alpha"
         None,
         check=lambda c, _: None if c.get("common.semantic-assurance", {}).get("status") == "unknown"
         else f"common.semantic-assurance is {c.get('common.semantic-assurance')}")
-    # A manifest records the axioms of a proven claim only in the text of its evidence (the
-    # crate manifests of crates/evident-kernels write "trusts the Lean.ofReduceBool axiom").
+    # A manifest may record the axioms of a proven claim only in the text of its evidence (for
+    # example "trusts the Lean.ofReduceBool axiom").
     # Such a claim is not proven here, as an axiom report with that axiom is not; the same
     # claims with evidence that names no axiom stay proven.
     def proven_claims(shared_evidence, rust_evidence):

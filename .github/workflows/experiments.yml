@@ -18,10 +18,7 @@ on:
     paths:
       - "experiments/**"
       - ".github/workflows/experiments.yml"
-      # The generated crates, which check.sh of evident-kernels compares with the generator output.
-      - "crates/**"
-      # The shared checker of emitted Rust and WGSL, the required-bump script and the
-      # discovery script.
+      # The shared checker of emitted Rust and WGSL and the discovery script.
       - "scripts/**"
       # The shared evidentc library at the repository root, which the experiments require.
       - "Evidentc/**"
@@ -70,7 +67,8 @@ env:
   # WGSL validator used by check.sh.
   NAGA_CLI_VERSION: 30.0.2
   CARGO_HACK_VERSION: 0.6.46
-  # The MSRV of wesl 0.6.0, which the evident-kernels crate builds its WESL package with.
+  # The MSRV of wesl 0.6.0, which the reference crate of tests/generation builds its WESL package
+  # with.
   RUST_TOOLCHAIN: 1.97.1
 
 jobs:

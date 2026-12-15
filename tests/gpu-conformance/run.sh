@@ -9,20 +9,14 @@
 # apt-get install mesa-vulkan-drivers libvulkan1), and lake (elan) for the last two steps. LVP_ICD
 # overrides the path of the lavapipe ICD file.
 #
-# Steps: build; run every entry in shaders/ on both input sets and require every output
-# word to equal the Rust module (exit code 0); then a negative control: a copy of the
-# entries in which xorshift32_step flips bit 0 of item 7, xoshiro128_next, which writes
-# four words per item, flips bit 0 of word 2 of item 7, and the entry of xoshiro128_advance
-# (the update in place) flips bit 0 of word 1 of item 7 in the array behind the pointer after
-# the call, must fail with exactly one mismatched word in each set of these three functions
-# and none elsewhere. Then the opt-in GPU
-# test of the crate (cargo test --features gpu-test), which must run all 12 functions, and
-# its negative control: a copy of the crate with one changed WESL constant must fail exactly
-# that module's GPU test. Last, mutation testing of that GPU test
-# (experiments/evident-kernels/mutants.py wesl): each mutant of a WESL kernel (one operator or
-# one integer constant replaced, or the first two arguments of a select swapped; the list is in
-# mutants.py) must fail the GPU test of its model, and no test of another
-# model, unless mutants.py lists it as equivalent. Then the record of the run (record.sh):
+# Steps: build; run every entry in shaders/ (the WESL package of tests/generation/expected,
+# the reference output of the downstream generation suite) on both input sets and require
+# every output word to equal the Rust module of that crate (exit code 0); then a negative
+# control: a copy of the entry in which xorshift32_step flips bit 0 of item 7 must fail with
+# exactly one mismatched word in each set. Then the opt-in GPU test of that crate (cargo test
+# --features gpu-test), which must run its four functions, and its negative control: a copy of
+# the crate with one changed WESL constant must fail exactly that module's GPU test. Then the
+# record of the run (record.sh):
 # out/lavapipe-record.json must equal records/lavapipe.json, the date apart. Then the u32 heat
 # step of experiments/scalar-params, whose weights and shift p, q and s are u32 function
 # parameters: lake exe generate writes its Rust, WGSL, vectors and mutated lowerings to out/u32 of
@@ -54,7 +48,7 @@ if command -v dpkg-query > /dev/null; then
 fi
 
 cargo build --release --locked
-bin=target/release/evident-kernels-gpu-conformance
+bin=target/release/gpu-conformance
 
 mkdir -p out/mutant
 echo "== conformance"
@@ -65,12 +59,6 @@ cp shaders/*.wesl out/mutant/
 sed -i 's/output\[i\] = xorshift32_step(input\[i\]);/output[i] = xorshift32_step(input[i]) ^ select(0u, 1u, i == 7u);/' \
   out/mutant/xorshift32_step.wesl
 grep -q 'select(0u, 1u, i == 7u)' out/mutant/xorshift32_step.wesl
-sed -i 's/output\[4u \* i + 2u\] = next\[2\];/output[4u * i + 2u] = next[2] ^ select(0u, 1u, i == 7u);/' \
-  out/mutant/xoshiro128_next.wesl
-grep -q 'select(0u, 1u, i == 7u)' out/mutant/xoshiro128_next.wesl
-sed -i 's/xoshiro128_advance(&state);/xoshiro128_advance(\&state);\n        state[1] = state[1] ^ select(0u, 1u, i == 7u);/' \
-  out/mutant/xoshiro128_advance.wesl
-grep -q 'state\[1\] = state\[1\] ^ select(0u, 1u, i == 7u);' out/mutant/xoshiro128_advance.wesl
 set +e
 "$bin" 1024 out/mutant > out/mutant.txt
 code=$?
@@ -82,68 +70,47 @@ if [ "$code" != 1 ]; then
 fi
 mismatch_lines=$(grep -E '^[a-z0-9_]+ (vectors|random): ' out/mutant.txt | sed -E 's/^([a-z0-9_]+ [a-z]+): [0-9]+ items, ([0-9]+) mismatched.*/\1 \2/')
 expected="xorshift32_step vectors 1
-xorshift32_step random 1
-xorshift32_chip_word vectors 0
-xorshift32_chip_word random 0
-xorshift32_state32 vectors 0
-xorshift32_state32 random 0
-crc16_ccitt_false_magic_id vectors 0
-crc16_ccitt_false_magic_id random 0
-xoshiro128pp_output vectors 0
-xoshiro128pp_output random 0
-xoshiro128ss_output vectors 0
-xoshiro128ss_output random 0
-xoshiro128_next vectors 1
-xoshiro128_next random 1
-xoshiro128_advance vectors 1
-xoshiro128_advance random 1
-bounded_u32_try vectors 0
-bounded_u32_try random 0
-tile_pattern_word vectors 0
-tile_pattern_word random 0
-tile_pattern_masked_word vectors 0
-tile_pattern_masked_word random 0"
+xorshift32_step random 1"
 if [ "$mismatch_lines" != "$expected" ]; then
   echo "negative control: mismatch counts differ from the expected ones:" >&2
   echo "$mismatch_lines" >&2
   exit 1
 fi
-if ! grep -q '^  item 7, word 2: ' out/mutant.txt; then
-  echo "negative control: the flipped word of xoshiro128_next was not reported as item 7, word 2" >&2
+if [ "$(grep -c '^  item 7, word 0: ' out/mutant.txt)" -ne 2 ]; then
+  echo "negative control: the flipped word of xorshift32_step was not reported as item 7, word 0 in both sets" >&2
   exit 1
 fi
-for set in vectors random; do
-  if ! grep -A1 "^xoshiro128_advance $set: " out/mutant.txt | grep -q '^  item 7, word 1: '; then
-    echo "negative control: the flipped word of xoshiro128_advance ($set) was not reported as item 7, word 1" >&2
-    exit 1
-  fi
-done
-echo "negative control: the flipped bits were found, once in each set of xorshift32_step, of xoshiro128_next (item 7, word 2) and of xoshiro128_advance (item 7, word 1)"
+echo "negative control: the flipped bit was found, once in each set of xorshift32_step (item 7, word 0)"
 
-# The crate's own opt-in GPU test (cargo test --features gpu-test of crates/evident-kernels),
-# on the same driver: it must run (not print that it skipped) and match on all 12 functions.
-# Then a copy of the crate whose WESL module random/xorshift32 has its first shift amount
-# changed from 13u to 12u must make exactly the GPU test of that module fail.
-crate=../../crates/evident-kernels
+# The opt-in GPU test of the reference crate (cargo test --features gpu-test of
+# tests/generation/expected), on the same driver: it must run (not print that it skipped) and
+# match on its four functions: xorshift32_step, and the fixtures of compiler constructs
+# array_state_next (an array return value), array_state_advance (a whole-array store through a
+# pointer) and guarded_div_rem (nine parameters, a division and a remainder by a guarded
+# divisor). The generation job of the experiments workflow has no Vulkan
+# driver, so there that test only prints that it skipped; this is where it runs. Then a copy of
+# the crate whose WESL module random/xorshift32 has its first shift amount changed from 13u to
+# 12u must make exactly the GPU test of that module fail.
+crate=../generation/expected
 echo "== crate gpu-test"
 cargo test --locked --manifest-path "$crate/Cargo.toml" --target-dir target --features gpu-test \
-  -- --test-threads=1 > out/crate-gpu-test.txt 2>&1 || { cat out/crate-gpu-test.txt; echo "crate gpu-test failed" >&2; exit 1; }
-grep 'evident-kernels gpu-test:' out/crate-gpu-test.txt
+  -- --test-threads=1 --show-output > out/crate-gpu-test.txt 2>&1 || { cat out/crate-gpu-test.txt; echo "crate gpu-test failed" >&2; exit 1; }
+grep 'generation-reference gpu-test:' out/crate-gpu-test.txt
 if grep -q 'gpu-test: SKIPPED' out/crate-gpu-test.txt \
-  || [ "$(grep -c 'evident-kernels gpu-test: .* matched' out/crate-gpu-test.txt)" -ne 12 ]; then
-  echo "crate gpu-test: expected 12 functions run and matched, none skipped" >&2
+  || [ "$(grep -c 'generation-reference gpu-test: .* matched' out/crate-gpu-test.txt)" -ne 4 ]; then
+  echo "crate gpu-test: expected 4 functions run and matched, none skipped" >&2
   exit 1
 fi
 
 echo "== crate gpu-test negative control"
 rm -rf out/crate-mutant
 mkdir -p out/crate-mutant
-cp -r "$crate/Cargo.toml" "$crate/Cargo.lock" "$crate/build.rs" "$crate/src" "$crate/manifests" out/crate-mutant/
+cp -r "$crate/Cargo.toml" "$crate/Cargo.lock" "$crate/build.rs" "$crate/src" out/crate-mutant/
 sed -i '0,/x << 13u/s//x << 12u/' out/crate-mutant/src/shaders/random/xorshift32.wesl
 grep -q 'x << 12u' out/crate-mutant/src/shaders/random/xorshift32.wesl
 set +e
 cargo test --locked --manifest-path out/crate-mutant/Cargo.toml --target-dir target --features gpu-test \
-  --no-fail-fast -- --test-threads=1 > out/crate-mutant.txt 2>&1
+  --no-fail-fast -- --test-threads=1 --show-output > out/crate-mutant.txt 2>&1
 code=$?
 set -e
 failed=$(grep -E '^test .* \.\.\. FAILED$' out/crate-mutant.txt | sed -E 's/^test (.*) \.\.\. FAILED$/\1/')
@@ -154,9 +121,12 @@ if [ "$code" = 0 ] || [ "$failed" != "random_xorshift32_tests::wesl_on_gpu_match
 fi
 echo "crate gpu-test negative control: only $failed failed"
 
+# Mutation testing of those GPU tests (wesl-mutants.py): each semantic mutant of a generated
+# WESL module, in classes by compiler construct, must fail only the GPU test of the mutated
+# function, on its vector-mismatch assertion; 3 equivalent mutants must survive, and 3 invalid
+# ones must each be rejected before execution (at build or by naga at link).
 echo "== crate gpu-test mutation testing"
-python3 ../../experiments/evident-kernels/mutants.py wesl --crate "$crate" --work out/mutants-wesl --target-dir target \
-  | tee out/mutants-wesl.txt
+python3 wesl-mutants.py --crate "$crate" --work out/wesl-mutants --target-dir target | tee out/wesl-mutants.txt
 
 echo "== record"
 r=out/lavapipe-record.json
@@ -165,9 +135,9 @@ python3 "$tc" lock "$r" crate-test. "$crate/Cargo.lock" wgpu wesl
 python3 "$tc" grab-all "$r" conformance. out/conformance.txt \
   '^(?P<key>[a-z0-9_]+ (vectors|random)): (?P<items>[0-9]+) items, (?P<mismatched>[0-9]+) mismatched words'
 python3 "$tc" grab-all "$r" gpu-test. out/crate-gpu-test.txt \
-  '(^|[.][.][.] )evident-kernels gpu-test: (?P<key>[a-z0-9_:]+) matched (?P<vectors>[0-9]+) vectors'
-python3 "$tc" grab-all "$r" mutants-wesl. out/mutants-wesl.txt \
-  '^  (?P<key>(?!total )[a-z0-9_]+) (?P<mutants>[0-9]+) (?P<detected>[0-9]+) (?P<equivalent>[0-9]+)$'
+  '(^|[.][.][.] )generation-reference gpu-test: (?P<key>[a-z0-9_:]+) matched (?P<vectors>[0-9]+) vectors'
+python3 "$tc" grab-all "$r" mutants-wesl. out/wesl-mutants.txt \
+  '^  (?P<key>[a-z0-9-]+) (?P<mutants>[0-9]+) (?P<detected>[0-9]+) (?P<rejected>[0-9]+)$'
 check_record lavapipe "$r"
 
 # The u32 heat step of experiments/scalar-params, with its parameters in a uniform binding.

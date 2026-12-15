@@ -9,10 +9,7 @@
 # the emitted WESL (through the shared checker, each also with a u32 shift by 32 that must
 # be rejected), the known vectors and the Lean reference vectors against a Python
 # implementation, the emitted Rust functions against the known vectors and the reference
-# vectors, and the output of generate-crate.sh (rustc must build its src/lib.rs and pass its
-# unit test, and scripts/required-bump must refuse it because its manifest has no layer
-# fingerprints). experiments/evident-kernels/check.sh compares that output, moved into
-# crates/evident-kernels, with the committed crate.
+# vectors, and a unit test of the known vectors on the emitted Rust (rustc --test).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
 # tested-claims.txt; a copy with a wrong count must fail that verification.
@@ -112,27 +109,28 @@ rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern chip_word=out/libchip
 ./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
 python3 "$tc" grab "$rec" vectors_cpu.rs.count out/vectors_cpu.log '^reference vectors matched.*: ([0-9]+)$'
 
-step "generate-crate.sh output: rustc builds src/lib.rs and passes its unit test"
-# The files that experiments/evident-kernels/generate-crate.sh moves into
-# crates/evident-kernels; its check.sh compares them with the committed crate.
-crate=out/crate
-rm -rf "$crate"
-bash generate-crate.sh "$crate"
-rustc --edition=2021 -Dwarnings --crate-type lib "$crate/src/lib.rs" --out-dir out/crate-build
-rustc --edition=2021 -Dwarnings --test "$crate/src/lib.rs" -o out/crate-build/unit-tests
-./out/crate-build/unit-tests
+step "unit tests of the emitted Rust"
+mkdir -p out/unit
+{
+  cat out/chip_word.rs
+  echo
+  cat <<'RS'
+#[cfg(test)]
+mod tests {
+    use super::{xorshift32_chip_word, xorshift32_state32};
 
-step "required bump: scripts/required-bump refuses the generated files (manifest without layer fingerprints)"
-set +e
-python3 ../../scripts/required-bump --version 0.0.1 "$crate" "$crate" > out/required-bump.out 2> out/required-bump.log
-rc=$?
-set -e
-if [ "$rc" -ne 2 ] || [ -s out/required-bump.out ] || ! grep -q 'no layer fingerprints' out/required-bump.log; then
-  cat out/required-bump.out out/required-bump.log >&2
-  echo "required-bump did not exit with code 2 and a no-layer-fingerprints message (exit code $rc)" >&2
-  exit 1
-fi
-echo "required-bump: exit code 2 ($(cat out/required-bump.log))"
+    /// The known vectors: two consecutive chip words from seed 0xd5976a94.
+    #[test]
+    fn known_vectors() {
+        assert_eq!(xorshift32_chip_word(0xd597_6a94), 0x5b8e_e2c9);
+        assert_eq!(xorshift32_state32(0xd597_6a94), 0xb663_51fb);
+        assert_eq!(xorshift32_chip_word(0xb663_51fb), 0x4164_8457);
+    }
+}
+RS
+} > out/unit/lib.rs
+rustc --edition=2021 -Dwarnings --test out/unit/lib.rs -o out/unit/unit-tests
+./out/unit/unit-tests
 
 step "tested claims: the manifest states what the checks above observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json

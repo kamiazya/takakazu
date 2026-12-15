@@ -22,7 +22,7 @@ theorem Ir.Program.toWgsl_eval (name : String) (p : Ir.Program) (h : p.checked =
     (args : List (BitVec 32)) : (p.toWgsl name).eval args = p.eval args
 ```
 
-`Crc16/Kernel.lean` restates these and the checked-lowering theorems as `Crc16.Ir.Program.toRust_eval` and so on, the names that the crate's manifest cites.
+`Crc16/Kernel.lean` restates these and the checked-lowering theorems as `Crc16.Ir.Program.toRust_eval` and so on, the names that the manifest cites.
 
 ## Reference and equivalence
 
@@ -41,8 +41,5 @@ Not proven: that the AST semantics agree with rustc and with WGSL implementation
 
 ## Checks
 
-`bash experiments/crc16/check.sh` builds the proofs, prints their axioms (and fails if a lowering theorem uses `Lean.ofReduceBool`), generates `out/crc16.rs`, `out/crc16.wesl` and `out/vectors.txt`, compiles the Rust with rustc and validates the WESL with naga through `scripts/check-generated.sh` (with a shift by 32 that must be rejected), checks the Lean reference vectors against Python's `binascii.crc_hqx`, and runs the compiled Rust function on a fixed vector (bytes `52 4B 00 00 00 01`, CRC `0x1872`) and on the reference vectors. The WESL function is validated, not run. Finally it runs `generate-crate.sh out/crate`, compiles the resulting `src/lib.rs` with rustc and runs its unit test, and checks that `scripts/required-bump` refuses the output with exit code 2, because its manifest has no layer fingerprints.
+`bash experiments/crc16/check.sh` builds the proofs, prints their axioms (and fails if a lowering theorem uses `Lean.ofReduceBool`), generates `out/crc16.rs`, `out/crc16.wesl` and `out/vectors.txt`, compiles the Rust with rustc and validates the WESL with naga through `scripts/check-generated.sh` (with a shift by 32 that must be rejected), checks the Lean reference vectors against Python's `binascii.crc_hqx`, and runs the compiled Rust function on a fixed vector (bytes `52 4B 00 00 00 01`, CRC `0x1872`) and on the reference vectors. The WESL function is validated, not run. Finally it appends a unit test of the fixed vector to the emitted Rust and runs it with `rustc --test`.
 
-## Crate
-
-`bash experiments/crc16/generate-crate.sh DIR` writes `src/lib.rs` (`generate rust`, then a unit test for magic `0x524B`, id `1`, CRC `0x1872`), `crc16_ccitt_false.wgsl` (`generate wesl`) and `manifest.json` (`generate manifest`, the claims) into `DIR`. `experiments/evident-kernels/generate-crate.sh` runs it and moves these files into `crates/evident-kernels/` (`checksum::crc16_ccitt_false`); `experiments/evident-kernels/check.sh` fails when the committed crate differs from that output.

@@ -1,8 +1,9 @@
 name: gpu-conformance
 
-# Runs every WESL kernel through wgpu on Mesa lavapipe (a Vulkan driver that runs on the
-# CPU) and compares each output word with the Rust module. Not a required check, so the
-# path filter applies to pull requests too.
+# Runs the WESL package of the reference crate of tests/generation, and the generated WGSL of
+# some experiments, through wgpu on Mesa lavapipe (a Vulkan driver that runs on the CPU) and
+# compares each output word with the Rust function. Not a required check, so the path filter
+# applies to pull requests too.
 on:
   pull_request:
     paths:
@@ -10,7 +11,8 @@ on:
       - "experiments/**"
       - "tests/gpu-conformance/**"
       - ".github/workflows/gpu-conformance.yml"
-      - "crates/evident-kernels/**"
+      # The reference crate whose WESL package run.sh runs.
+      - "tests/generation/expected/**"
       - "Evidentc/**"
       - "std/**"
   push:
@@ -20,7 +22,8 @@ on:
       - "experiments/**"
       - "tests/gpu-conformance/**"
       - ".github/workflows/gpu-conformance.yml"
-      - "crates/evident-kernels/**"
+      # The reference crate whose WESL package run.sh runs.
+      - "tests/generation/expected/**"
       - "Evidentc/**"
       - "std/**"
   workflow_dispatch:
@@ -80,6 +83,21 @@ jobs:
       - name: Run GPU conformance
         id: run
         run: bash tests/gpu-conformance/check.sh
+
+      # What the run observed (the records it compared with records/ and the outputs of the
+      # mutation testing), so that a committed record can be checked against, or replaced by,
+      # an observed one rather than edited by hand.
+      - name: Upload observed records
+        if: always() && steps.run.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gpu-conformance-observed
+          path: |
+            tests/gpu-conformance/out/*-record.json
+            tests/gpu-conformance/out/wesl-mutants.txt
+            tests/gpu-conformance/out/crate-gpu-test.txt
+          if-no-files-found: warn
+          retention-days: 30
 
       # The evidence of this run for the unit gpu-conformance/package, which the suite owns, in
       # the form of a check job's (scripts/placement-collect.py, evidence_artifact). The

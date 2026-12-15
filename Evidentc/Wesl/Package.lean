@@ -4,7 +4,7 @@ import Evidentc.Target.Wgsl
 # A model of a WESL package, its layout rule and linking
 
 Generated GPU code is meant to be shipped as a WESL package from which a consumer imports
-single items, as in `import evident_kernels::random::xorshift32::xorshift32_step;`. This
+single items, as in `import generation_reference::random::xorshift32::xorshift32_step;`. This
 module states the layout rule such a package follows, gives a checker for it, and models
 how a linker joins an entry with what it imports. It works on an abstract representation:
 it does not parse or print WESL text.

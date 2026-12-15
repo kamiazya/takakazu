@@ -1,5 +1,5 @@
-// Applies xorshift32_step of the evident_kernels package to each input word.
-import evident_kernels::random::xorshift32::xorshift32_step;
+// Applies xorshift32_step of the generation_reference package to each input word.
+import generation_reference::random::xorshift32::xorshift32_step;
 
 @group(0) @binding(0) var<storage, read> input: array<u32>;
 @group(0) @binding(1) var<storage, read_write> output: array<u32>;

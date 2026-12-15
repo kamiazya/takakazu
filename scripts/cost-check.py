@@ -7,9 +7,7 @@ of each kind in the emitted Rust and WGSL (`Evidentc.Cost`, in Evidentc/Target/C
 the member `cost` of the manifest, which `lake exe generate ... cost` also prints alone. An
 experiment whose manifest is not committed commits that output instead (for example
 experiments/heat-grid/cost-held.json), so that a change of the emitted code that changes the
-measure shows in the diff of a pull request. The manifests of crates/evident-kernels are
-committed and hold the member themselves; the crate drift check of
-experiments/evident-kernels/check.sh compares them.
+measure shows in the diff of a pull request.
 
 Usage: cost-check.py COMMITTED GENERATED MANIFEST...
 

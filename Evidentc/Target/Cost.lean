@@ -11,8 +11,8 @@ For each function printed from a target AST (`Evidentc.Rust`, `Evidentc.Wgsl` an
 indexed extensions), the number of operations of each kind (`Op`) that its text contains,
 computed from the AST. The printers print each node of these ASTs as one construct of the
 language, so the count is that of the printed text as far as the printers are faithful,
-which is assumed, not proven (for the kernels of crates/evident-kernels, the printer check
-of experiments/evident-kernels tests it by parsing the text back).
+which is assumed, not proven (for the reference output of tests/generation, its printer check
+tests it by parsing the text back).
 
 Two counts are given for each function:
 

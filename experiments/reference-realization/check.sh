@@ -6,7 +6,7 @@
 # Steps: evident-std and the shared evidentc library each on its own; the independence of the
 # reference evaluator (ReferenceRealization/Enclosure.lean imports nothing, so Lean core only;
 # ReferenceRealization/Compare.lean, the only module that meets the binary32 program, imports
-# the evaluator and Evidentc.Ir.Exp only) and the absence of any use of it from crates/ and
+# the evaluator and Evidentc.Ir.Exp only) and the absence of any use of it from
 # experiments/exp-f32 (no runtime dependency of the production kernel); the mathlib build
 # cache; the evaluator, the comparison and the generator, every Lean process under a bound of
 # 3 GiB of resident memory; the proofs (ReferenceRealization/Proof, with mathlib), every Lean
@@ -90,16 +90,16 @@ if hits:
 print("ReferenceRealization/Enclosure.lean: no floating-point type, operation or literal outside comments")
 PY
 python3 "$tc" set "$rec" independence.imports "none"
-# No production code may use the reference: nothing under crates/ or experiments/exp-f32
+# No production code may use the reference: nothing in experiments/exp-f32
 # names this experiment or its package.
 uses=$(grep -rlE 'ReferenceRealization|reference_realization|reference-realization' \
-  ../../crates ../exp-f32 --exclude-dir=.lake --exclude-dir=out || true)
+  ../exp-f32 --exclude-dir=.lake --exclude-dir=out || true)
 if [ -n "$uses" ]; then
   echo "production code or the target experiment uses the reference: $uses" >&2
   exit 1
 fi
 python3 "$tc" set "$rec" independence.uses "0"
-echo "the evaluator imports nothing; crates/ and experiments/exp-f32 do not use it"
+echo "the evaluator imports nothing; experiments/exp-f32 does not use it"
 
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)

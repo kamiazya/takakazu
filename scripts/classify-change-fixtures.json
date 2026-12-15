@@ -11,7 +11,7 @@
    "alpha",
    "gamma",
    "crc16",
-   "evident-kernels",
+   "chip-word",
    "unregistered",
    "lemma"
   ],
@@ -967,7 +967,7 @@
      "M",
      "100644",
      "100644",
-     "crates/evident-kernels/src/lib.rs"
+     "crates/kernels/src/lib.rs"
     ]
    ],
    "add": [
@@ -1791,7 +1791,7 @@
      "A",
      "000000",
      "100644",
-     "experiments/evident-kernels/extra.sh"
+     "experiments/chip-word/extra.sh"
     ]
    ]
   },
@@ -5022,7 +5022,7 @@
       ],
       "scope": "the scope of beta",
       "manifests": [
-       "../../crates/evident-kernels/manifests/random/chip_word.json"
+       "../../crates/kernels/manifests/random/chip_word.json"
       ]
      }
     ]
