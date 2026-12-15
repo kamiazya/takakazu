@@ -37,9 +37,9 @@ on:
       - "governance/**"
       - "docs/placement-policy.md"
       - "AGENTS.md"
-  # The exhaustive checks of the experiments with exhaustive-schedule in ci.json and of the
-  # ir-fuzz job, which pushes to main run in their short form. GitHub runs a schedule on the
-  # default branch only.
+  # The exhaustive checks of the ir-fuzz job, and of any experiment with exhaustive-schedule in
+  # ci.json (none at present), which pushes to main run in their short form. GitHub runs a
+  # schedule on the default branch only.
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -568,6 +568,14 @@ jobs:
           fi
           test "$("$HOME/.local/naga/bin/naga" --version)" = "$NAGA_CLI_VERSION"
           echo "$HOME/.local/naga/bin" >> "$GITHUB_PATH"
+      - name: Show tool versions
+        run: |
+          cat "$SUITE_DIR/lean-toolchain"
+          lean --version
+          lake --version
+          rustc --version
+          python3 --version
+          naga --version
       - name: Run the fuzz
         id: run
         env:
