@@ -65,7 +65,7 @@ either order. Its claim says which equality it used, and how many results were N
 of those differed in bits; where none did, it may say that plain bit equality held on its inputs.
 For the Rust programs of the tests, the equality is defined in `scripts/f32_results.rs`. The
 comparisons of the CPU programs (`vectors_cpu.rs`) of posterize-f32, two-sum, vector-length,
-exp-f32, float-float, forward-dual, complex-pairs, exact-sum, binary-format, scalar-params (and its
+exp-f32, float-float, complex-pairs, exact-sum, binary-format, scalar-params (and its
 `gather_cpu.rs`), wave-grid, fixed-point and dimensioned-quantities use it (binary-format at
 binary32, and the same rule at binary16 and binary64). So do the comparison of `powi` with its
 reference in derive-rayleigh (`reference_cpu.rs`), the contract `nan-equal` of the runner of
