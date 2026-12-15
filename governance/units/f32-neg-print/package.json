@@ -1,6 +1,6 @@
 {
  "unit": "f32-neg-print/package",
- "experiment": "f32-neg-print",
+ "owner": "tests/generation",
  "destinations": [
   "test-infrastructure"
  ],

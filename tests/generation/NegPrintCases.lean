@@ -1,8 +1,9 @@
 import F32NegPrint
 
-/-! `lake exe cases rust`: the Rust functions `c0`, `c1`, ... of `F32NegPrint.cases`, as the
-shared printer prints them; `wgsl`: the WGSL functions; `forms`: one line per function and
-language, `rust|wgsl <tab> name <tab> the canonical form of the AST it was printed from`. -/
+/-! `lake exe neg-print-cases rust`: the Rust functions `c0`, `c1`, ... of
+`F32NegPrint.cases`, as the shared printer prints them; `wgsl`: the WGSL functions; `forms`:
+one line per function and language, `rust|wgsl <tab> name <tab> the canonical form of the AST
+it was printed from`. -/
 
 open Evidentc Evidentc.Ir F32NegPrint
 
@@ -24,4 +25,4 @@ def main (args : List String) : IO UInt32 := do
       IO.println s!"rust\t{n}\t{rustForm ((prog e).toRust n).result}"
       IO.println s!"wgsl\t{n}\t{wgslForm ((prog e).toWgsl n).result}"
     pure 0
-  | _ => IO.eprintln "usage: cases (rust | wgsl | forms)"; pure 2
+  | _ => IO.eprintln "usage: neg-print-cases (rust | wgsl | forms)"; pure 2

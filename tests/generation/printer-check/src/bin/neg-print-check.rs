@@ -1,8 +1,9 @@
-// Parses the printed Rust (syn) and WGSL (naga, validated) of f32-neg-print back and compares
-// the result expression of each function with the canonical form of the AST it was printed
-// from (F32NegPrint.rustForm and F32NegPrint.wgslForm, written by `lake exe cases forms`).
+// Parses the printed Rust (syn) and WGSL (naga, validated) of the negation cases of
+// tests/generation (F32NegPrint.lean) back and compares the result expression of each function
+// with the canonical form of the AST it was printed from (F32NegPrint.rustForm and
+// F32NegPrint.wgslForm, written by `lake exe neg-print-cases forms`).
 //
-// Usage: parse-check FORMS RUST_FILE WGSL_FILE
+// Usage: neg-print-check FORMS RUST_FILE WGSL_FILE
 //
 // FORMS holds lines `rust|wgsl <tab> name <tab> form`. Prints `MISMATCH` lines and a summary.
 // Exit code 0 if every function parsed and matched, 1 if not (a file that does not parse or
@@ -139,7 +140,7 @@ fn wgsl_forms(text: &str) -> Result<BTreeMap<String, String>, String> {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 4 {
-        eprintln!("usage: parse-check FORMS RUST_FILE WGSL_FILE");
+        eprintln!("usage: neg-print-check FORMS RUST_FILE WGSL_FILE");
         exit(2);
     }
     let read = |p: &str| std::fs::read_to_string(p).unwrap_or_else(|e| {
