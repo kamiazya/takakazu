@@ -67,12 +67,14 @@ execution:
   in src/shaders is not valid", and no test runs. The build script parses the package; it
   does not resolve names or types;
 * at link (reject-type, reject-name): the crate builds, and the module's link-and-validate test
-  fails because naga rejects the linked WGSL ("naga cannot parse the linked WGSL" or "naga
+  fails, its own output saying that naga rejects the linked WGSL ("naga cannot parse the linked WGSL" or "naga
   rejects the linked WGSL"); the module's GPU test, which links the same entry first, fails
   too, without the vector-mismatch assertion.
 
 A rejection mutant is never counted as detected, and a semantic mutant that is rejected is an
-error. A skipped GPU test (no Vulkan adapter) is an error of every mutant, never an outcome.
+error. A skipped GPU test (no Vulkan adapter) is an error of every mutant, never an outcome, and
+so is a mutant that cargo did not recompile (an outcome would then be that of an earlier build);
+a survivor counts only if every GPU test reported its `matched` line.
 
 Before the mutants, the unmutated copy must pass every test with every WESL function run on
 the GPU (no SKIPPED line, one `matched` line per GPU test). Everything runs `cargo test --locked
@@ -202,9 +204,17 @@ def cargo_test(work, target_dir):
     return p, failed, passed
 
 
+def failure_text(stdout, test):
+    """The captured output that cargo test prints for a failed test."""
+    m = re.search(rf"^---- {re.escape(test)} stdout ----\n(.*?)(?=^---- |^failures:$)", stdout, re.M | re.S)
+    return m.group(1) if m else ""
+
+
 def outcome(module, function, p, failed, passed):
     """'detected', 'rejected-build', 'rejected-link', 'survived' or 'error: ...'."""
     out = p.stdout + p.stderr
+    if "Compiling generation-reference" not in p.stderr:
+        return "error: cargo did not recompile the mutated copy"
     mod = MODULES[module]
     gpu = mod["gpu"][function]
     mismatch = f"{function} on the GPU ("
@@ -215,8 +225,12 @@ def outcome(module, function, p, failed, passed):
             return "rejected-build"
         return f"error: cargo failed (exit {p.returncode}) without running tests or the build-script message"
     if p.returncode == 0:
+        if len(MATCHED.findall(out)) != sum(len(d["gpu"]) for d in MODULES.values()):
+            return "error: every test passed, but not every GPU test reported a match"
         return "survived"
-    if sorted(failed) == sorted([mod["link"]] + list(mod["gpu"].values())) and any(n in out for n in NAGA):
+    link_failure = failure_text(p.stdout, mod["link"])
+    if (sorted(failed) == sorted([mod["link"]] + list(mod["gpu"].values()))
+            and any(n in link_failure for n in NAGA)):
         if any(f"{f} on the GPU (" in out for f in mod["gpu"]):
             return "error: a link rejection that also reports a vector mismatch"
         return "rejected-link"
