@@ -59,7 +59,7 @@ An experiment is **protected** when something outside its directory depends on i
 1. **Required experiments, computed from the base.** Every experiment that an experiment of the base names in `lake-dependencies` of its `ci.json`, or in the `path` of a `require` of its `lakefile.toml`. If one of those files cannot be read, the class is X.
 2. **Listed experiments**, protected for a reason that those files do not show (plan, section 2.3): they are the evaluator of the placement policy, write or feed a released crate, hold committed records that are evidence for others, or are read by another experiment's check:
 
-`placement-policy`, `integer-prng`, `chip-word`, `xoshiro128-output`, `xoshiro128-state`, `bounded-u32`, `crc16`, `gpu-conformance`, `reference-realization`, `exp-f32`.
+`placement-policy`, `evident-kernels`, `integer-prng`, `chip-word`, `xoshiro128-output`, `xoshiro128-state`, `bounded-u32`, `crc16`, `gpu-conformance`, `reference-realization`, `exp-f32`.
 
 The list is part of this policy; changing it is a change of the policy. The maintainer confirmed the list and the computed set as they stand for version 0.2.0. A dependency of the second kind that arises later (a check that reads another experiment's files) is not seen by the first set and needs the list to be extended.
 
