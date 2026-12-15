@@ -1,0 +1,18 @@
+# F32Maxnum: maxNum and minNum (Rust's f32::max and f32::min on a NaN) written on the IR's
+# selectLt and literals, their bits under rne, their Rust and WGSL lowerings and controls; and
+# the generator of the Rust and WGSL functions and the manifest (Main.lean). Lean core,
+# evident-std and evidentc only (no mathlib).
+name = "f32-maxnum"
+defaultTargets = ["F32Maxnum", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "F32Maxnum"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
