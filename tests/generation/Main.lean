@@ -276,10 +276,13 @@ example := @wgslStepOf_eval
 example := @wgslStepOf_ok_iff
 example := @xorshift32Wgsl_eval
 
-/-- The naga-cli version that check.sh requires. The claims name no rustc version: check.sh
-accepts any rustc from 1.97.1 on. The crates (syn, wesl, naga, wgpu) are pinned by the
-Cargo.lock files, which every cargo command of check.sh uses with --locked. -/
+/-- The tools, the platform and the crate versions that the claims name: those of CI (`env` of
+.github/workflows/experiments.yml, an x86_64 Linux runner) and of the Cargo.lock files, which
+every cargo command of check.sh uses with --locked. check.sh records what it observes in
+out/tested-claims.json and fails unless these texts say the same (tested-claims.txt,
+scripts/tested-claims.py). -/
 def nagaText : String := "naga-cli 30.0.2"
+def ciText : String := "rustc 1.97.1, x86_64 Linux"
 
 /-- The claims of the manifest. `mutants` is the number of Rust mutants of `xorshift32_step`
 that `mutants.py` makes; check.sh requires every one of them to be detected. -/
@@ -295,23 +298,23 @@ def claims (mutants : Nat) : List Claim := [
   ⟨"rust_semantics_faithful", .assumed, "Rust reference",
     "Evidentc.Rust.FnDef.eval agrees with rustc on the emitted subset: u32 xor, u32 << and >> by a constant below 32 (logical shifts), let mut, compound assignment, tail expression"⟩,
   ⟨"rust_printer_faithful", .assumed, "none in general: Evidentc.Rust.FnDef.print is not proven to print text that parses back to the same AST",
-    s!"the printed Rust step is the AST that the proofs are about. tests/generation/check.sh tests this one output: printer-check parses src/random/xorshift32.rs with syn 2.0.119 and requires xorshift32_step to equal Reference.xorshift32Rust in the canonical form of Reference.Canonical, and fails on the text as two broken printers would print it (the tokens << and >> swapped, the token ^ printed as |). Says nothing about other ASTs, or about rustc where it would parse the text differently from syn"⟩,
-  ⟨"rust_output_parses", .tested, s!"tests/generation/check.sh (rustc 1.97.1 or later): RUSTFLAGS=-Dwarnings cargo test, cargo hack test --each-feature and cargo hack test --all-features of expected/, which build src/random/xorshift32.rs (`generate rust-api`) and src/random/xorshift32/host.rs (`generate rust-host`)",
+    s!"the printed Rust step is the AST that the proofs are about. tests/generation/check.sh tests this one output: printer-check parses src/random/xorshift32.rs with syn 2.0.119 and requires xorshift32_step to equal Reference.xorshift32Rust in the canonical form of Reference.Canonical, and fails on the text as two broken printers would print it (the tokens << and >> swapped, the token ^ printed as |); {ciText}. Says nothing about other ASTs, or about rustc where it would parse the text differently from syn"⟩,
+  ⟨"rust_output_parses", .tested, s!"tests/generation/check.sh ({ciText}): RUSTFLAGS=-Dwarnings cargo test, cargo hack test --each-feature and cargo hack test --all-features of expected/, which build src/random/xorshift32.rs (`generate rust-api`) and src/random/xorshift32/host.rs (`generate rust-host`)",
     "the emitted Rust files parse and type-check without warnings on the rustc used"⟩,
   ⟨"wesl_output_validates", .tested, s!"tests/generation/check.sh: naga --input-kind wgsl ({nagaText}) on src/shaders/random/xorshift32.wesl of expected/ with `public ` removed before `fn` at the start of each line, which is `generate wesl`; the same with its first shift amount replaced by 32u must be rejected",
     "the emitted WESL uses no WESL-only syntax but `public` and, with `public` removed, parses and validates as a WGSL module with the naga version used. Says nothing about other WGSL implementations (for example a browser's) or about the values computed on a GPU"⟩,
-  ⟨"wesl_package_links", .tested, s!"tests/generation/check.sh: link-check links src/random/xorshift32/link_entry.wesl (`generate entry`), which imports xorshift32_step from the WESL package generation_reference of expected/, with the wesl crate 0.6.0 (default CompileOptions), requires as many package functions in the result as Evidentc.Wesl.Package.link keeps, and validates the linked WGSL with naga --input-kind wgsl ({nagaText}); the generated test wesl_module_links_and_validates of expected/ links the same entry and validates it with the naga crate 30.0.2. An entry that imports an undeclared name must fail both",
-    "importing xorshift32_step into one entry links with wesl 0.6.0 and the linked WGSL validates with the naga version used. Says nothing about other entries, other WESL linkers or versions, or the values computed on a GPU"⟩,
+  ⟨"wesl_package_links", .tested, s!"tests/generation/check.sh: link-check links src/random/xorshift32/link_entry.wesl (`generate entry`), which imports xorshift32_step from the WESL package generation_reference of expected/, with the wesl crate 0.6.0 (default CompileOptions), requires as many package functions in the result as Evidentc.Wesl.Package.link keeps, and validates the linked WGSL with naga --input-kind wgsl ({nagaText}); the generated test wesl_module_links_and_validates of expected/ links the same entry and validates it with the naga crate 30.0.2. An entry that imports and calls a name that the module does not declare must fail both, with the message of wesl that the module has no declaration of that name",
+    "importing xorshift32_step into one entry links with wesl 0.6.0 and the linked WGSL validates with the naga version used. Says nothing about an import that the entry does not use: wesl 0.6.0 links an entry with an unused import of an undeclared name without an error, and no check rejects it. Says nothing about other entries, other WESL linkers or versions, or the values computed on a GPU"⟩,
   ⟨"wgsl_ast_denotes_model", .proven, "Reference.Ir.lower_toWgsl_eval, Reference.wgslStepOf_eval, Reference.wgslStepOf_ok_iff, Reference.xorshift32Wgsl_eval",
     "for every operation list whose shifts are all below 32, the checked lowering succeeds and the WGSL AST it produces returns evalOps on every input under the semantics Evidentc.Wgsl.FnDef.eval; for xorshift32 it returns Reference.step. Lists with a shift of 32 or more are refused"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification",
     "Evidentc.Wgsl.FnDef.eval agrees with WGSL on the emitted subset: u32 xor, u32 << and >> of a var by a u32 literal below 32 (logical shifts), u32 literals, var declaration, assignment, return. A const-expression shift amount of 32 or more is a shader-creation error in WGSL and has no value in the semantics; const-evaluation rules for a constant left operand of a shift are not modelled (the emitted code has none)"⟩,
   ⟨"wgsl_printer_faithful", .assumed, "none in general: Evidentc.Wgsl.FnDef.print is not proven to print text that parses back to the same AST",
     s!"the printed WESL step is the AST that the proofs are about. tests/generation/check.sh tests this one output: printer-check parses src/shaders/random/xorshift32.wesl with `public` removed with naga 30.0.2 (parse_str, then the validator) and requires xorshift32_step to equal Reference.xorshift32Wgsl in the canonical form of Reference.Canonical, and fails on the text as two broken printers would print it (the tokens << and >> swapped, the token ^ printed as |). The comparison is on naga's IR, which accepts text that the WGSL grammar rejects. Says nothing about other ASTs, other naga versions or other WGSL implementations"⟩,
-  ⟨"period_full", .tested, "tests/generation/check.sh --exhaustive: the ignored test exhaustive_period_from_seed_1 of expected/ (cargo test --release -- --ignored)",
+  ⟨"period_full", .tested, s!"tests/generation/check.sh --exhaustive ({ciText}): the ignored test exhaustive_period_from_seed_1 of expected/ (cargo test --release -- --ignored)",
     "from seed 1 the sequence of the generated Rust xorshift32_step returns to 1 after exactly 2^32 - 1 = 4294967295 steps on the CPU; run only with --exhaustive"⟩,
   ⟨"cpu_step_matches_oracle", .tested,
-    s!"the test rust_matches_lean_vectors of expected/ (cargo test, run by tests/generation/check.sh) against src/random/xorshift32/vectors.txt, `generate oracle` (the oracle is Reference.step evaluated by compiled Lean)",
+    s!"the test rust_matches_lean_vectors of expected/ (cargo test, run by tests/generation/check.sh, {ciText}) against src/random/xorshift32/vectors.txt, `generate oracle` (the oracle is Reference.step evaluated by compiled Lean)",
     s!"generated Rust xorshift32_step equals the model on {boundaryInputs.length} boundary inputs (0, 1, 2, 0x7fffffff, 0x80000000, 0xffffffff, 2^k and 2^k - 1 for k = 0..31) and {vectorCount} splitmix64 inputs from seed {vectorSeed}; not checked on other inputs by default"⟩,
   ⟨"contract_output_nonzero", .proven, "Reference.stepContract_sound",
     "xorshift32_next: for a nonzero input the output is nonzero, so the Rust result type NonZeroU32 needs no runtime check"⟩,
@@ -320,15 +323,15 @@ def claims (mutants : Nat) : List Claim := [
     "Rust callers only: xorshift32_next and gpu_seed_buffer accept only NonZeroU32, so on these paths the contract's requires (state != 0) is enforced by the type of the parameter, not by a runtime check. Holds unless unsafe code (e.g. NonZeroU32::new_unchecked(0)) breaks the NonZeroU32 invariant"⟩,
   ⟨"contract_input_wgsl_direct", .assumed, "none: WGSL cannot express state != 0u in a type",
     "a caller that writes the GPU seed buffer without gpu_seed_buffer must ensure state != 0u itself; nothing checks it. The opt-in GPU test of expected/ (wesl_on_gpu_matches_lean_vectors) writes its input buffer directly from vectors.txt, which holds the input 0, and takes this direct path"⟩,
-  ⟨"host_helper_compiles", .tested, s!"tests/generation/check.sh (rustc 1.97.1 or later): RUSTFLAGS=-Dwarnings cargo test of expected/ builds src/random/xorshift32/host.rs (`generate rust-host`) and runs the doctest of `pub mod host`",
+  ⟨"host_helper_compiles", .tested, s!"tests/generation/check.sh ({ciText}): RUSTFLAGS=-Dwarnings cargo test of expected/ builds src/random/xorshift32/host.rs (`generate rust-host`) and runs the doctest of `pub mod host`",
     "the generated gpu_seed_buffer compiles without warnings on the rustc used, and returns the seeds 1, 42, 0xdeadbeef unchanged as u32 words"⟩,
-  ⟨"generated_code_keeps_nonzero", .tested, "tests/generation/check.sh --exhaustive: the ignored test exhaustive_nonzero_and_next of expected/ (cargo test --release -- --ignored)",
-    "the emitted Rust step maps every nonzero u32 to a nonzero u32, and xorshift32_next agrees with xorshift32_step on every nonzero u32; run only with --exhaustive"⟩,
+  ⟨"generated_code_keeps_nonzero", .tested, s!"tests/generation/check.sh --exhaustive ({ciText}): the ignored test exhaustive_nonzero_and_next of expected/ (cargo test --release -- --ignored)",
+    "the emitted Rust step maps every nonzero u32 (4294967295 inputs) to a nonzero u32, and xorshift32_next agrees with xorshift32_step on every nonzero u32; run only with --exhaustive"⟩,
   ⟨"rust_tests_detect_mutants", .tested,
-    s!"tests/generation/mutants.py, run by tests/generation/check.sh: RUSTFLAGS=-Dwarnings cargo test --features xorshift32 on each mutated copy of expected/; the script fails unless every mutant fails the test rust_matches_lean_vectors, and check.sh fails unless the numbers of mutants and of detected mutants equal the numbers fixed in it",
+    s!"tests/generation/mutants.py, run by tests/generation/check.sh ({ciText}): RUSTFLAGS=-Dwarnings cargo test --features xorshift32 on each mutated copy of expected/; the script fails unless every mutant fails the test rust_matches_lean_vectors, and check.sh fails unless the numbers of mutants and of detected mutants equal the numbers fixed in it",
     s!"the mutants of xorshift32_step in src/random/xorshift32.rs that mutants.py makes (one change in one line: ^= by |= and by &=, << by >> and >> by <<, a shift amount n by n - 1 and by n + 1, keeping it below 32): xorshift32_step: {mutants} mutants, {mutants} detected. Says nothing about other kinds of faults (a deleted line, a wrong variable, two changes at once)"⟩,
   ⟨"gpu_matches_lean", .unknown, "none recorded: the opt-in test wesl_on_gpu_matches_lean_vectors of expected/ (cargo test --features gpu-test) runs the WESL step with wgpu 30.0.2 where a Vulkan adapter is found, and otherwise only prints that it was skipped; tests/generation/check.sh does not require an adapter and records no run",
-    "whether xorshift32_step of src/shaders/random/xorshift32.wesl, run on a GPU, returns the Lean reference on the rows of vectors.txt"⟩
+    s!"whether xorshift32_step of src/shaders/random/xorshift32.wesl, run on a GPU, returns the Lean reference on the {boundaryInputs.length + vectorCount} rows of vectors.txt"⟩
 ]
 
 /-- The target and the layer of the claims of this manifest that `Report.place` does not

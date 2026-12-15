@@ -61,6 +61,7 @@ fn exhaustive_nonzero_and_next() {
         inputs += 1;
     }
     assert_eq!(inputs, (1u64 << 32) - 1);
+    println!("exhaustive: {inputs} nonzero inputs mapped to nonzero values, xorshift32_next equal to the step");
 }
 
 /// From seed 1 the Rust step returns to 1 after exactly 2^32 - 1 steps, and never reaches 0.
@@ -81,4 +82,5 @@ fn exhaustive_period_from_seed_1() {
         assert!(steps < 1u64 << 32, "no return to 1 within 2^32 steps");
     }
     assert_eq!(steps, (1u64 << 32) - 1, "period from seed 1");
+    println!("exhaustive: period from seed 1: {steps}");
 }

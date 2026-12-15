@@ -1,0 +1,30 @@
+# The claims of expected/manifest.json (`lake exe generate manifest`) that name what a check
+# ran or observed, and the values that check.sh records in out/tested-claims.json. check.sh
+# fails unless each rendered text below occurs in its claim. Format: scripts/tested-claims.py.
+# Every tested claim has a rule; the rules on the assumed and unknown claims check the
+# versions that those claims name.
+rust_output_parses	tests/generation/check.sh (rustc {rustc}, {host}): RUSTFLAGS=-Dwarnings cargo test, cargo hack test --each-feature and cargo hack test --all-features of expected/
+wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on src/shaders/random/xorshift32.wesl
+wesl_package_links	with the wesl crate {link-check.wesl} (default CompileOptions)
+wesl_package_links	validates the linked WGSL with naga --input-kind wgsl (naga-cli {naga-cli})
+wesl_package_links	validates it with the naga crate {expected.naga}.
+wesl_package_links	links with wesl {link-check.wesl} and the linked WGSL validates
+cpu_step_matches_oracle	(cargo test, run by tests/generation/check.sh, rustc {rustc}, {host}) against
+cpu_step_matches_oracle	equals the model on {vectors.boundary} boundary inputs
+cpu_step_matches_oracle	and {vectors.random} splitmix64 inputs from seed {vectors.seed}
+host_helper_compiles	tests/generation/check.sh (rustc {rustc}, {host}): RUSTFLAGS=-Dwarnings cargo test of expected/
+rust_tests_detect_mutants	run by tests/generation/check.sh (rustc {rustc}, {host})
+rust_tests_detect_mutants	xorshift32_step: {mutants.mutants} mutants, {mutants.detected} detected
+# period_full and generated_code_keeps_nonzero are verified only when check.sh runs with
+# --exhaustive, which records exhaustive.*; otherwise they are reported as not checked.
+period_full	if:exhaustive.period tests/generation/check.sh --exhaustive (rustc {rustc}, {host})
+period_full	if:exhaustive.period after exactly 2^32 - 1 = {exhaustive.period} steps
+generated_code_keeps_nonzero	if:exhaustive.inputs tests/generation/check.sh --exhaustive (rustc {rustc}, {host})
+generated_code_keeps_nonzero	if:exhaustive.inputs maps every nonzero u32 ({exhaustive.inputs} inputs) to a nonzero u32
+rust_printer_faithful	printer-check parses src/random/xorshift32.rs with syn {printer-check.syn} and requires
+rust_printer_faithful	printed as |); rustc {rustc}, {host}.
+wgsl_printer_faithful	with naga {printer-check.naga} (parse_str, then the validator)
+# gpu_matches_lean stays unknown: CI need not have a Vulkan adapter and no run is recorded.
+# Where the GPU test runs, check.sh records how many vectors it matched.
+gpu_matches_lean	runs the WESL step with wgpu {expected.wgpu} where a Vulkan adapter is found
+gpu_matches_lean	if:gpu.vectors returns the Lean reference on the {gpu.vectors} rows of vectors.txt

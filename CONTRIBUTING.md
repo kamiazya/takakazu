@@ -23,7 +23,7 @@ The project does not accept external pull requests at this stage; issues that re
 | Lean | v4.36.0 | `lean-toolchain` (the root, `std/`, `governance/`, every suite under `tests/` with a Lake package and every experiment hold the same file) | Install [elan](https://github.com/leanprover/elan); `lake` then takes the version from `lean-toolchain`. |
 | Rust | 1.97.1 | `RUST_TOOLCHAIN` in `.github/workflows/experiments.yml` | Install [rustup](https://rustup.rs); `rustup toolchain install 1.97.1 --profile minimal`, then run checks with `RUSTUP_TOOLCHAIN=1.97.1`. There is no `rust-toolchain` file, so rustup does not select it on its own. |
 | naga-cli | 30.0.2 | `NAGA_CLI_VERSION` in the same file | `cargo install naga-cli --locked --version 30.0.2` |
-| cargo-hack | 0.6.46 | `CARGO_HACK_VERSION` in the same file | `cargo install cargo-hack --locked --version 0.6.46` (used by `experiments/evident-kernels` only) |
+| cargo-hack | 0.6.46 | `CARGO_HACK_VERSION` in the same file | `cargo install cargo-hack --locked --version 0.6.46` (used by `experiments/evident-kernels` and `tests/generation`) |
 | Python | 3.11 or later | not pinned | The scripts use the standard library only; `scripts/placement-collect.py` imports `tomllib`. |
 
 Which of these CI installs for an experiment is in its `ci.json` (`tools`; the default is naga-cli alone). Lean is always installed.

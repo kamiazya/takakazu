@@ -24,18 +24,24 @@
 #     fail;
 #  6. link: link-check links the link entry of the model with the wesl compiler against the
 #     WESL package of expected/, requires as many package functions as the Lean linking model
-#     keeps, and naga validates the linked WGSL; an entry that imports an undeclared name, and
-#     one with a wrong expected count, must fail;
+#     keeps, and naga validates the linked WGSL; an entry that imports and calls an undeclared
+#     name must fail with wesl's message that the module has no such declaration, and one with
+#     a wrong expected count must fail;
 #  7. cargo test of expected/, then cargo hack test --each-feature and --all-features (the
 #     opt-in GPU test runs where a Vulkan adapter is found, and otherwise prints that it was
 #     skipped);
 #  8. teeth: in a copy of expected/ with the first shift amount of the Rust step changed, exactly
-#     the vector test fails; in a copy whose link entry imports an undeclared name, exactly the
-#     link test fails;
+#     the vector test fails; in a copy whose link entry imports and calls an undeclared name,
+#     exactly the link test fails, with the same message;
 #  9. mutation testing (mutants.py): every mutant of the generated Rust step fails the vector
 #     test; the numbers of mutants and of detected mutants must equal MUTANTS below;
 # 10. --exhaustive only: in release mode, every nonzero u32 stays nonzero under the Rust step
-#     and xorshift32_next agrees with it, and the period from seed 1 is 2^32 - 1.
+#     and xorshift32_next agrees with it, and the period from seed 1 is 2^32 - 1;
+# 11. tested claims: the steps above record what they observe (rustc, naga-cli and host, the
+#     crate versions of the Cargo.lock files, the vector counts, the mutant counts, the GPU
+#     count when an adapter is found, the exhaustive counts) in out/tested-claims.json;
+#     scripts/tested-claims.py verify requires expected/manifest.json to state them (rules in
+#     tested-claims.txt), and fails on the manifest with a wrong count of detected mutants.
 #
 # Requires lake, cargo and rustc 1.97.1 or later (the MSRV of wesl 0.6.0; with rustup, for
 # example RUSTUP_TOOLCHAIN=1.97.1), cargo-hack, naga-cli 30.0.2, python3, sha256sum, and
@@ -84,12 +90,18 @@ if [ "$(printf '%s\n1.97.1\n' "$rust_version" | sort -V | head -n1)" != "1.97.1"
 fi
 rustc --version
 cargo hack --version
-# The manifest names naga-cli 30.0.2 as the version that validates the WESL.
-naga_version=$(naga --version)
-echo "naga $naga_version"
-[ "$naga_version" = "30.0.2" ] || { echo "FAIL: naga-cli $naga_version, the manifest names 30.0.2" >&2; exit 127; }
+echo "naga $(naga --version)"
 
 mkdir -p out
+# What the checks observe, for the tested claims of expected/manifest.json
+# (scripts/tested-claims.py; rules in tested-claims.txt, verified in step 11). The claims name
+# CI's rustc, naga-cli and host; a run with others fails there and says how to run with CI's.
+tc=../../scripts/tested-claims.py
+rec=out/tested-claims.json
+rm -f "$rec"
+python3 -I "$tc" set "$rec" rustc "$rust_version"
+python3 -I "$tc" set "$rec" naga-cli "$(naga --version)"
+python3 -I "$tc" set "$rec" host "$(uname -m) $(uname -s)"
 target="${CARGO_TARGET_DIR:-$PWD/out/cargo-target}"
 # Every cargo command denies warnings with the same flags, so that they share their builds.
 export RUSTFLAGS=-Dwarnings
@@ -123,6 +135,19 @@ if ! diff -r --exclude=target out/regen "$crate"; then
   exit 1
 fi
 echo "expected/ matches the generator output ($(find out/regen -type f | wc -l) files)"
+# The crate versions that cargo builds: every cargo command below runs with --locked.
+python3 -I "$tc" lock "$rec" expected. "$crate/Cargo.lock" wesl wesl-core naga wgpu pollster
+python3 -I "$tc" lock "$rec" printer-check. printer-check/Cargo.lock syn@2 naga
+python3 -I "$tc" lock "$rec" link-check. link-check/Cargo.lock wesl
+# The inputs of the vector test, from the header of vectors.txt, which must hold as many rows.
+v="$crate/src/random/xorshift32/vectors.txt"
+python3 -I "$tc" grab "$rec" vectors.boundary "$v" '^# boundary ([0-9]+)$'
+python3 -I "$tc" grab "$rec" vectors.random "$v" '^# random ([0-9]+)$'
+python3 -I "$tc" grab "$rec" vectors.seed "$v" '^# seed ([0-9]+)$'
+rows=$(grep -vc '^#' "$v")
+header() { sed -n "s/^# $1 \([0-9][0-9]*\)\$/\1/p" "$v"; }
+[ "$rows" -eq $(( $(header boundary) + $(header random) )) ] \
+  || { echo "$v: $rows rows, not the boundary and random counts of its header" >&2; exit 1; }
 
 step "3. fingerprints: each layer's SHA-256, recomputed with sha256sum, equals Lean's and the manifest's"
 lake exe generate fingerprints > out/fingerprints.txt
@@ -206,12 +231,18 @@ cp "$crate/src/random/xorshift32/link_entry.wesl" out/link/xorshift32.wesl
 "$link_check" out/link out/link/xorshift32.wesl
 naga --input-kind wgsl out/link/xorshift32.wgsl
 echo "out/link/xorshift32.wgsl: naga ok"
-# Teeth: an import of a name the module does not declare fails to link, and a wrong expected
-# count is reported.
-sed 's/::xorshift32_step;/::xorshift32_nope;/' out/link/xorshift32.wesl > out/link-teeth/missing.wesl
+# Teeth: an entry that imports and calls a name the module does not declare (xorshift32_nope)
+# fails to link, with wesl's message that the module has no such declaration; an entry with a
+# wrong expected count is reported. (wesl 0.6.0 does not resolve an import that the entry does
+# not use: an entry with an unused import of an undeclared name links without an error, so
+# the import is used here.)
+undeclared='s/::xorshift32_step;/::xorshift32_nope;/;s/= xorshift32_step(/= xorshift32_nope(/'
+nodecl='has no declaration `xorshift32_nope`'
+sed "$undeclared" out/link/xorshift32.wesl > out/link-teeth/undeclared.wesl
 sed 's/lean-link-keeps: 1/lean-link-keeps: 2/' out/link/xorshift32.wesl > out/link-teeth/count.wesl
-for t in missing count; do
-  cmp -s out/link/xorshift32.wesl "out/link-teeth/$t.wesl" && { echo "could not make the $t entry" >&2; exit 1; }
+for t in undeclared count; do
+  [ "$(diff out/link/xorshift32.wesl "out/link-teeth/$t.wesl" | grep -c '^>')" -eq "$([ "$t" = count ] && echo 1 || echo 2)" ] \
+    || { echo "could not make the $t entry" >&2; exit 1; }
   set +e
   "$link_check" out/link-teeth "out/link-teeth/$t.wesl" > "out/link-teeth/$t.log" 2>&1
   rc=$?
@@ -219,6 +250,9 @@ for t in missing count; do
   [ "$rc" -eq 1 ] || { cat "out/link-teeth/$t.log" >&2; echo "link-check accepted the $t entry (exit code $rc)" >&2; exit 1; }
   echo "link-check rejects the $t entry: exit code 1"
 done
+grep -q "$nodecl" out/link-teeth/undeclared.log \
+  || { cat out/link-teeth/undeclared.log >&2; echo "the undeclared entry failed, but not with: $nodecl" >&2; exit 1; }
+echo "the undeclared entry fails with: $nodecl"
 
 # The copies of expected/ in steps 8 and 9 build a package of the same name and version into
 # the same target directory, with the same artifact names; cargo decides by modification times
@@ -240,13 +274,18 @@ for log in out/cargo-hack-each.log out/cargo-hack-all.log; do
     || { echo "$log: no line of the GPU test" >&2; exit 1; }
 done
 grep -h '^generation-reference gpu-test: ' out/cargo-hack-all.log
+# The number of vectors the GPU test matched, when a Vulkan adapter was found.
+if grep -q '^generation-reference gpu-test: .* matched' out/cargo-hack-all.log; then
+  python3 -I "$tc" grab "$rec" gpu.vectors out/cargo-hack-all.log \
+    '^generation-reference gpu-test: random::xorshift32::xorshift32_step matched ([0-9]+) vectors'
+fi
 grep -q '^test random_xorshift32_tests::rust_matches_lean_vectors \.\.\. ok$' out/cargo-hack-all.log \
   || { echo "the vector test did not run with --all-features" >&2; exit 1; }
 grep -q 'compile fail \.\.\. ok$' out/cargo-hack-all.log \
   || { echo "the compile_fail doctest of the host helper did not run" >&2; exit 1; }
 
 step "8. teeth: a changed Rust constant fails exactly the vector test, a bad link entry exactly the link test"
-teeth() { # NAME EXPECTED-FAILED-TEST FILE SED-SCRIPT CHANGED-TEXT
+teeth() { # NAME EXPECTED-FAILED-TEST FILE SED-SCRIPT CHANGED-TEXT [MESSAGE IN THE LOG]
   local d="out/teeth/$1" failed rc
   rm -rf "$d"
   mkdir -p out/teeth
@@ -265,12 +304,17 @@ teeth() { # NAME EXPECTED-FAILED-TEST FILE SED-SCRIPT CHANGED-TEXT
     echo "teeth $1: expected exactly the test $2 to fail (exit code $rc)" >&2
     exit 1
   fi
+  if [ -n "${6:-}" ] && ! grep -q "$6" "$d.log"; then
+    cat "$d.log" >&2
+    echo "teeth $1: the test failed, but not with: $6" >&2
+    exit 1
+  fi
   echo "teeth $1: failed as expected: $failed"
 }
 teeth rust-constant random_xorshift32_tests::rust_matches_lean_vectors src/random/xorshift32.rs \
   '0,/x \^= x << 13u32;/s//x ^= x << 12u32;/' 'x ^= x << 12u32;'
 teeth link-entry random_xorshift32_tests::wesl_module_links_and_validates src/random/xorshift32/link_entry.wesl \
-  's/::xorshift32_step;/::xorshift32_nope;/' '::xorshift32_nope;'
+  "$undeclared" '= xorshift32_nope(' "$nodecl"
 
 step "9. mutation testing: every Rust mutant of xorshift32_step fails the vector test ($MUTANTS expected)"
 python3 -I mutants.py --crate "$crate" --work out/mutants --target-dir "$target" | tee out/mutants.txt
@@ -278,17 +322,27 @@ score=$(sed -n 's/^score: //p' out/mutants.txt)
 [ "$score" = "$MUTANTS $MUTANTS" ] \
   || { echo "mutants and detected: $score, expected $MUTANTS $MUTANTS" >&2; exit 1; }
 echo "mutants: $MUTANTS, detected: $MUTANTS"
+python3 -I "$tc" grab "$rec" mutants.mutants out/mutants.txt '^score: ([0-9]+) [0-9]+$'
+python3 -I "$tc" grab "$rec" mutants.detected out/mutants.txt '^score: [0-9]+ ([0-9]+)$'
 
 if [ "$exhaustive" -eq 1 ]; then
   step "10. exhaustive (release): every nonzero u32, xorshift32_next against the step, the period from seed 1"
   clean_crate "$crate/Cargo.toml"
-  cargo test "${lt[@]}" --manifest-path "$crate/Cargo.toml" --release --features xorshift32 --lib -- --ignored \
+  cargo test "${lt[@]}" --manifest-path "$crate/Cargo.toml" --release --features xorshift32 --lib -- --ignored --nocapture \
     2>&1 | tee out/exhaustive.log
   for t in exhaustive_nonzero_and_next exhaustive_period_from_seed_1; do
     grep -q "^test random_xorshift32_tests::$t \.\.\. ok$" out/exhaustive.log \
       || { echo "the exhaustive test $t did not pass" >&2; exit 1; }
   done
+  python3 -I "$tc" grab "$rec" exhaustive.inputs out/exhaustive.log '^exhaustive: ([0-9]+) nonzero inputs'
+  python3 -I "$tc" grab "$rec" exhaustive.period out/exhaustive.log '^exhaustive: period from seed 1: ([0-9]+)$'
 fi
+
+step "11. tested claims: expected/manifest.json states what the checks above observed"
+python3 -I "$tc" verify "$rec" tested-claims.txt "$crate/manifest.json"
+# Teeth: the manifest with one count of detected mutants changed must fail.
+python3 -I "$tc" teeth "$rec" tested-claims.txt "$crate/manifest.json" rust_tests_detect_mutants \
+  "xorshift32_step: $MUTANTS mutants, $MUTANTS detected" "xorshift32_step: $MUTANTS mutants, $((MUTANTS - 1)) detected"
 
 current=""
 if [ "$exhaustive" -eq 1 ]; then
