@@ -150,7 +150,7 @@ for pkg in facts["packages"]:
         fail(f"repository: package {pkg['node']} is not read completely")
 units = [json.loads(p.read_text(encoding="utf-8"))
          for p in sorted((root / "governance" / "units").glob("*/*.json"))]
-unit_experiments = {u["experiment"] for u in units}
+unit_experiments = {u.get("experiment") for u in units}
 for check in sorted((root / "experiments").glob("*/check.sh")):
     exp = check.parent.name
     if exp not in unit_experiments:
@@ -950,7 +950,69 @@ name = "Alpha"
         ("not text", unit_files([{**package, "owner": 3}]), "alpha/package: owner is not text"),
         ("missing: a unit with neither an experiment nor an owner",
          unit_files([{k: v for k, v in package.items() if k != "experiment"}]),
-         "governance/units/alpha/package.json: unit 'alpha/package' has no experiment"))
+         "governance/units/alpha/package.json: unit 'alpha/package' has no experiment"),
+        ("an experiment, for a unit without an experiment",
+         unit_files([{**{k: v for k, v in package.items() if k != "experiment"},
+                      "owner": "experiments/alpha"}]),
+         "governance/units/alpha/package.json: unit 'alpha/package' has no experiment"),
+        ("a module, for a unit without an experiment",
+         {**other_module, **unit_files([{**{k: v for k, v in core.items() if k != "experiment"},
+                                          "modules": ["Evidentc.Other"], "owner": "Evidentc.Other"}])},
+         "governance/units/alpha/core.json: unit 'alpha/core' has no experiment"),
+        ("a test suite without a check.sh, for a unit without an experiment",
+         unit_files([{**{k: v for k, v in package.items() if k != "experiment"},
+                      "owner": "tests/none"}]),
+         "alpha/package: the owner tests/none is not a test suite with a check.sh"))
+
+    # A unit placed in a test suite has no experiment, and is read with the CI evidence of its
+    # suite: the artifact placement-evidence-tests-<suite>, whose envelope names the suite.
+    # The pull request that places it moves the experiment's package to the suite, and keeps
+    # the other units.
+    placed = {**{path: None for path in FILES if path.startswith("experiments/alpha/")},
+              **{"tests/conformance/" + path[len("experiments/alpha/"):]:
+                 text.replace('"../beta"', '"../../experiments/beta"')
+                 for path, text in FILES.items() if path.startswith("experiments/alpha/")},
+              **only_units(json.loads(FILES["governance/units/beta/package.json"]),
+                           {**{k: v for k, v in package.items() if k != "experiment"},
+                            "owner": "tests/conformance"})}
+    repo = build(tmp, placed)
+
+    def suite_evidence(name, **envelope):
+        """The evidence directory `name`: the artifact of the suite, in the form of an
+        experiment's, with `envelope` over its envelope; no artifact when `envelope` is empty."""
+        where = Path(tmp) / name
+        if where.exists():
+            shutil.rmtree(where)
+        if envelope:
+            d = where / "placement-evidence-tests-conformance"
+            (d / "out").mkdir(parents=True)
+            (d / "envelope.json").write_text(json.dumps(
+                {"suite": "conformance", "outcome": "success", "sha": head(repo), **envelope}))
+            (d / "axioms.txt").write_text("'Alpha.t' depends on axioms: [propext]\n")
+            (d / "out" / "manifest.json").write_text(json.dumps({"claims": [
+                {"claim": "t", "target": "shared", "status": "proven", "scope": "1 = 1"}]}))
+        else:
+            where.mkdir(parents=True)
+        return where
+
+    req, problems = request(repo, suite_evidence("suite-ok", outcome="success"), "alpha/package",
+                            "evidentc-core")
+    reproducible = claims(req).get("common.reproducible")
+    if problems or not reproducible or reproducible["status"] != "tested" \
+            or "CI: tests/conformance/check.sh success" not in reproducible["source"]:
+        fail(f"a unit placed in a test suite: {problems} {reproducible}")
+    else:
+        print("read: a unit placed in a test suite, with the evidence of its suite")
+    for name, where, text in (
+            ("an envelope that names another suite", suite_evidence("suite-other", suite="other"),
+             "placement-evidence-tests-conformance/envelope.json names the suite 'other'"),
+            ("an envelope that names an experiment, not the suite",
+             suite_evidence("suite-experiment", suite=None, experiment="conformance"),
+             "placement-evidence-tests-conformance/envelope.json names the suite None"),
+            ("no evidence of the suite", suite_evidence("suite-none"),
+             "tests/conformance: no envelope.json in placement-evidence-tests-conformance")):
+        _, problems = request(repo, where, "alpha/package", "evidentc-core")
+        expect_problem(f"a unit placed in a test suite, with {name}", problems, text)
 
     # Each way a unit can leave its layout stops the collector, for that reason.
     for name, edits, text in (
@@ -981,7 +1043,7 @@ name = "Alpha"
              "governance/units/alpha/notes.txt: not a file <name>.json"),
             ("a file directly under governance/units",
              {"governance/units/README.md": "notes\n"},
-             "governance/units/README.md: not a directory of the units of an experiment"),
+             "governance/units/README.md: not a directory of the units of a group"),
             ("a directory inside the units of an experiment",
              {"governance/units/alpha/more/x.json": "{}\n"},
              "governance/units/alpha/more: not a file <name>.json"),

@@ -46,10 +46,12 @@ packages that package requires directly by path (a result promoted into evidentc
 experiment); a module that none of them holds, or more than one, is a problem. The dependency
 graph of a set of modules starts from their imports, from the packages that hold them and from
 the Lake requirements of the experiment's package, so its closure is never smaller than what
-that package requires.
+that package requires. A unit owned by a test suite `tests/<suite>` has no experiment: it is
+read with the suite's package and the evidence of the suite's job (`evidence_artifact`).
 
 LAYOUT. The unit <experiment>/<name> is the file governance/units/<experiment>/<name>.json,
-which holds that unit alone, its `unit` and `experiment` agreeing with the path, written as
+which holds that unit alone, its `unit` and `experiment` (when it has one) agreeing with the
+path, written as
 json.dumps(unit, indent=1, ensure_ascii=False) and a final newline. governance/units/ holds
 nothing else: a directory per experiment, and in it the files of its units. A unit therefore
 cannot be listed twice, and two changes that add different units touch different files. A
@@ -699,10 +701,10 @@ class Repo:
     def graph(self, unit, destination):
         """The dependency graph of a unit (a dict read from governance/units/) for a
         destination."""
-        exp = unit["experiment"]
-        pkg = self.packages.get(f"experiments/{exp}")
+        home = home_of(unit)
+        pkg = self.packages.get(home)
         if pkg is None:
-            raise Failure(f"unit {unit['unit']}: no Lake package experiments/{exp}")
+            raise Failure(f"unit {unit['unit']}: no Lake package {home}")
         entries = {}
         if "modules" in unit:
             found, holders, complete = {}, {}, True
@@ -790,14 +792,14 @@ def read_unit_files(root):
     of the unit it holds, and on a governance/units.json, the registry's former place."""
     if (root / "governance" / "units.json").exists():
         raise Failure("governance/units.json: the units are kept one per file, "
-                      f"{UNITS_DIR}/<experiment>/<name>.json; move each unit to its file")
+                      f"{UNITS_DIR}/<group>/<name>.json; move each unit to its file")
     top = root / UNITS_DIR
     if not top.is_dir() or top.is_symlink():
         raise Failure(f"{UNITS_DIR}/: not a directory")
     found = []
     for d in sorted(top.iterdir()):
         if not d.is_dir() or d.is_symlink():
-            raise Failure(f"{UNITS_DIR}/{d.name}: not a directory of the units of an experiment")
+            raise Failure(f"{UNITS_DIR}/{d.name}: not a directory of the units of a group")
         for f in sorted(d.iterdir()):
             rel = f"{UNITS_DIR}/{d.name}/{f.name}"
             if not f.is_file() or f.is_symlink() or f.suffix != ".json":
@@ -809,14 +811,17 @@ def read_unit_files(root):
                 raise Failure(f"{rel}: {e}") from e
             if not isinstance(u, dict):
                 raise Failure(f"{rel}: not a JSON object")
-            if "experiment" not in u:
+            owner = u.get("owner")
+            if "experiment" not in u and not (type(owner) is str and owner.startswith("tests/")):
                 raise Failure(f"{rel}: unit {u.get('unit')!r} has no experiment; a unit without "
-                              "one (owned by a module or a test suite alone) is not read until "
-                              "the evidence of its owner is collected")
-            if u.get("unit") != f"{d.name}/{f.stem}" or u.get("experiment") != d.name:
+                              "one is read only when a test suite tests/<suite> owns it, with "
+                              "the evidence of that suite (one owned by a module alone is not "
+                              "read until the evidence of its owner is collected)")
+            if u.get("unit") != f"{d.name}/{f.stem}" or u.get("experiment", d.name) != d.name:
                 raise Failure(f"{rel}: holds the unit {u.get('unit')!r} of the experiment "
-                              f"{u.get('experiment')!r}; the unit <experiment>/<name> of "
-                              f"<experiment> is the file {UNITS_DIR}/<experiment>/<name>.json")
+                              f"{u.get('experiment')!r}; the unit <group>/<name> (for a unit of "
+                              f"an experiment, <group> is the experiment) is the file "
+                              f"{UNITS_DIR}/<group>/<name>.json")
             if text != unit_text(u):
                 raise Failure(f"{rel}: not in the format of the repository (json.dumps with "
                               "indent 1 and ensure_ascii=False, and a final newline)")
@@ -835,6 +840,23 @@ def owner_of(unit):
     return "archive" if "external" in unit else f"experiments/{unit['experiment']}"
 
 
+def home_of(unit):
+    """The directory whose package, check, axioms and manifests are the unit's evidence:
+    `experiments/<experiment>` for a unit of an experiment, and otherwise the test suite
+    `tests/<suite>` that owns it (read_unit_files reads no other unit)."""
+    return f"experiments/{unit['experiment']}" if "experiment" in unit else unit["owner"]
+
+
+def evidence_artifact(unit):
+    """The CI artifact of a unit's evidence, and the key and value that its envelope.json must
+    hold: placement-evidence-<experiment> for a unit of an experiment, and
+    placement-evidence-tests-<suite> for a unit of the test suite tests/<suite>."""
+    if "experiment" in unit:
+        return f"placement-evidence-{unit['experiment']}", "experiment", unit["experiment"]
+    suite = unit["owner"][len("tests/"):]
+    return f"placement-evidence-tests-{suite}", "suite", suite
+
+
 def owner_problem(root, unit):
     """Why the owner of a unit is not one of the forms of the policy, or None when it is.
 
@@ -850,6 +872,8 @@ def owner_problem(root, unit):
     if owner == "archive":
         return None
     if owner.startswith("experiments/"):
+        if "experiment" not in unit:
+            return f"the owner {owner} is an experiment, but the unit has none"
         return (None if owner == f"experiments/{unit['experiment']}"
                 else f"the owner {owner} is not the unit's experiment experiments/{unit['experiment']}")
     if owner.startswith("tests/"):
@@ -898,16 +922,17 @@ def load_units(repo):
             "scope", "external"}
     units = []
     for rel, u in read_unit_files(repo.root):
-        if not set(u) <= keys or not {"unit", "experiment", "destinations", "scope"} <= set(u):
+        if not set(u) <= keys or not {"unit", "destinations", "scope"} <= set(u):
             raise Failure(f"{rel}: unit {u.get('unit')!r} has keys {sorted(u)}")
         if ("modules" in u) != ("theorems" in u):
             raise Failure(f"{rel}: unit {u['unit']}: modules and theorems go together")
         problem = (external_problem(u) if "external" in u else None) or owner_problem(repo.root, u)
         if problem:
             raise Failure(f"{rel}: unit {u['unit']}: {problem}")
-        expected = f"{u['experiment']}/package" if "modules" not in u else None
+        group = u["unit"].split("/")[0]
+        expected = f"{group}/package" if "modules" not in u else None
         if expected and u["unit"] != expected:
-            raise Failure(f"{rel}: the package unit of {u['experiment']} is named {expected}")
+            raise Failure(f"{rel}: the package unit of {group} is named {expected}")
         units.append(u)
     names = [u["unit"] for u in units]
     if len(set(names)) != len(names):
@@ -926,7 +951,7 @@ def check_theorems(repo, unit):
     """Each theorem of a module unit is declared in one of its modules (by its last name
     component, the only part a declaration inside a namespace shows), each read in the package
     that holds it (Repo.unit_module_holder)."""
-    pkg = repo.packages.get(f"experiments/{unit['experiment']}")
+    pkg = repo.packages.get(home_of(unit))
     declared = set()
     for m in unit["modules"]:
         holder, why = repo.unit_module_holder(pkg, m) if pkg else (None, "has no file")
@@ -992,10 +1017,11 @@ class Evidence:
 
     def __init__(self, repo, evidence_dir, unit):
         self.repo, self.unit = repo, unit
-        exp = unit["experiment"]
-        self.where = Path(evidence_dir) / f"placement-evidence-{exp}"
+        exp = self.home = home_of(unit)
+        artifact, key, name = evidence_artifact(unit)
+        self.where = Path(evidence_dir) / artifact
         self.items = []
-        self.has_check = (repo.root / "experiments" / exp / "check.sh").exists()
+        self.has_check = (repo.root / exp / "check.sh").exists()
         self.envelope = read_json(self.where / "envelope.json")
         self.ran = False
         self.commit = repo.revision
@@ -1005,9 +1031,9 @@ class Evidence:
                              "its check is unknown")
         else:
             self.commit = str(self.envelope.get("sha", ""))
-            if self.envelope.get("experiment") != exp:
-                repo.problem(f"{self.where.name}/envelope.json names the experiment "
-                             f"{self.envelope.get('experiment')!r}")
+            if self.envelope.get(key) != name:
+                repo.problem(f"{self.where.name}/envelope.json names the {key} "
+                             f"{self.envelope.get(key)!r}")
                 self.commit = ""
             if self.commit != repo.revision:
                 repo.problem(f"{exp}: the CI evidence is from {self.commit[:12] or 'no commit'}, "
@@ -1032,7 +1058,7 @@ class Evidence:
         if self.envelope is None:
             return
         outcome = self.envelope.get("outcome")
-        source = f"CI: experiments/{self.unit['experiment']}/check.sh {outcome} at {self.commit[:12]}"
+        source = f"CI: {self.home}/check.sh {outcome} at {self.commit[:12]}"
         if outcome == "success":
             self.add("common.reproducible", "empirical", "supports", "tested", source)
         elif outcome == "failure":
@@ -1046,8 +1072,8 @@ class Evidence:
         """proven when every listed theorem depends only on ALLOWED_AXIOMS, unknown when one
         depends on another axiom (sorryAx or Lean.ofReduceBool, for two); None when it cannot
         be read or lists no theorem."""
-        exp = self.unit["experiment"]
-        axioms_lean = self.repo.root / "experiments" / exp / "Axioms.lean"
+        exp = self.home
+        axioms_lean = self.repo.root / exp / "Axioms.lean"
         if not axioms_lean.exists():
             return None, "no Axioms.lean"
         printed = re.findall(r"(?m)^#print axioms (\S+)", axioms_lean.read_text())
@@ -1085,7 +1111,7 @@ class Evidence:
     def manifests(self):
         """The claims of the unit's manifests: under out/ from the CI artifact, elsewhere from
         the repository at the revision."""
-        exp = self.unit["experiment"]
+        exp = self.home
         paths = self.unit.get("manifests", ["out/manifest.json"] if "modules" not in self.unit
                               else [])
         claims, missing = [], []
@@ -1093,7 +1119,7 @@ class Evidence:
             if p.startswith("out/"):
                 data = read_json(self.where / p)
             else:
-                data = read_json(self.repo.root / "experiments" / exp / p)
+                data = read_json(self.repo.root / exp / p)
             if not isinstance(data, dict) or not isinstance(data.get("claims"), list):
                 missing.append(p)
                 continue
@@ -1102,7 +1128,7 @@ class Evidence:
         return claims, missing
 
     def assurance_and_model(self, required):
-        exp = self.unit["experiment"]
+        exp = self.home
         axioms, axioms_note = self.axioms_status()
         claims, missing = self.manifests()
         for p in missing:

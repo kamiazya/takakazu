@@ -520,14 +520,17 @@ def lint(root, allowed):
     # A unit of an experiment that no longer exists, and a unit that has moved to an external
     # research repository (its key `external`) while its experiment is still here. That every
     # experiment has a unit is checked by governance/checks/collect_checks.py, not
-    # here. The units are the files governance/units/<experiment>/<name>.json, one unit each;
+    # here. The units are the files governance/units/<group>/<name>.json, one unit each;
     # the layout and the key `external` themselves are checked by scripts/placement-collect.py.
     experiments, moved = set(), set()
     for unit_path in sorted((root / "governance" / "units").glob("*/*.json")):
         unit = read_json(unit_path, dict)
         experiment = unit.get("experiment")
+        if experiment is None and isinstance(unit.get("owner"), str) and unit["owner"].startswith("tests/"):
+            continue  # a unit placed in a test suite; its owner is checked by placement-collect.py
         if not isinstance(experiment, str):
-            raise InputError(unit_path, 'a unit must be a JSON object with an "experiment"')
+            raise InputError(unit_path, 'a unit must be a JSON object with an "experiment", '
+                             'or an "owner" under tests/')
         (moved if "external" in unit else experiments).add(experiment)
     for extra in sorted(experiments):
         if not (exp_dir / extra).is_dir():
