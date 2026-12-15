@@ -71,7 +71,9 @@ final public name is chosen). It holds what generators share regardless of their
   of IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with
   exactness predicates and the theorems that an exact operation gives the same bits under
   every rounding function that keeps representable values (`Binary32.KeepsRepresentable`,
-  `Binary32.mulWith_eq_of_exact` and its siblings); and the text
+  `Binary32.mulWith_eq_of_exact` and its siblings), all defined in evident
+  (`Evident.Numerics.Binary32`) and named here by their former names; how a target's NaN
+  results compare with the model, the literals every target accepts, and the text
   of decimal literals;
 * `Evidentc.Target.Loop`: the iteration of a step a constant number of times by structural
   recursion on the count (`forRange`) and the block scope of a loop body (`dropScope`), which
