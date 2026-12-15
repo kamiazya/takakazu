@@ -74,7 +74,7 @@ The counts of these runs are in the claims `negative_controls` and `agreeing_mut
 ## Running
 
 ```sh
-bash experiments/conformance-harness/check.sh
+bash tests/conformance-harness/check.sh
 ```
 
 It needs Lean (through elan), Python 3 and rustc. It runs the generators of `experiments/two-sum` and `experiments/splitmix64`, building their packages if needed.

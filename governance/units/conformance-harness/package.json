@@ -1,6 +1,6 @@
 {
  "unit": "conformance-harness/package",
- "experiment": "conformance-harness",
+ "owner": "tests/conformance-harness",
  "destinations": [
   "test-infrastructure"
  ],
