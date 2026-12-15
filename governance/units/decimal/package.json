@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "decimal fixed-point values in an i32 with a scale, explicit rounding and checked overflow (add, mul, rescale, conversions from integers and digit lists), a model of finite decimal floating point, and generated Rust and WESL kernels for the scales 2 and 4, Lean v4.19.0"
+ "scope": "decimal fixed-point values in an i32 with a scale, explicit rounding and checked overflow (add, mul, rescale, conversions from integers and digit lists), a model of finite decimal floating point, and generated Rust and WESL kernels for the scales 2 and 4, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "540f891462239698131dc7bcde925bd302ebdf90",
+  "path": "experiments/decimal",
+  "last-revision": "540f891462239698131dc7bcde925bd302ebdf90"
+ }
 }
