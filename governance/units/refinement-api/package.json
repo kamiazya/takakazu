@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "a refined API for the nonzero state of xorshift32 derived from a contract and its evidence (proof-backed introduction, boundary validation, invariant preservation), with a step that does not preserve the refinement as a control, generated Rust and WESL, and the loss of positivity under rounding, Lean v4.19.0"
+ "scope": "a refined API for the nonzero state of xorshift32 derived from a contract and its evidence (proof-backed introduction, boundary validation, invariant preservation), with a step that does not preserve the refinement as a control, generated Rust and WESL, and the loss of positivity under rounding, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "c3e7ef235ead6e6b24fe2b4a246aadac52f712ce",
+  "path": "experiments/refinement-api",
+  "last-revision": "c3e7ef235ead6e6b24fe2b4a246aadac52f712ce"
+ }
 }
