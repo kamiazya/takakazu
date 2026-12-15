@@ -4,11 +4,5 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "iterative refinement of a 2x2 linear system with f32 entries and a proven error bound, as a hand-written Rust prototype, Lean v4.19.0",
- "external": {
-  "repository": "kamiazya/takakazu",
-  "commit": "0c83191dcdec797eaa2bcf5238eca55232cce838",
-  "path": "experiments/iterative-refinement",
-  "last-revision": "0c83191dcdec797eaa2bcf5238eca55232cce838"
- }
+ "scope": "iterative refinement of a 2x2 linear system with f32 entries and a proven error bound, as a hand-written Rust prototype, Lean v4.19.0"
 }

@@ -18,7 +18,7 @@ Agreement between two targets is reported (`agree`) but is not an input of a ver
 
 ## Inventory of the existing checks
 
-Counted from the files of `experiments/` (the presence of a file, or a word in `check.sh`; not from reading each check):
+Counted at commit 0c83191dcdec797eaa2bcf5238eca55232cce838 from the files of `experiments/` (the presence of a file, or a word in `check.sh`; not from reading each check):
 
 | What | Experiments |
 | --- | --- |
