@@ -14,7 +14,7 @@ cpu_step_matches_oracle	equals the model on {vectors.boundary} boundary inputs
 cpu_step_matches_oracle	and {vectors.random} splitmix64 inputs from seed {vectors.seed}
 host_helper_compiles	tests/generation/check.sh (rustc {rustc}, {host}): RUSTFLAGS=-Dwarnings cargo test of expected/
 rust_tests_detect_mutants	run by tests/generation/check.sh (rustc {rustc}, {host})
-rust_tests_detect_mutants	xorshift32_step: {mutants.mutants} mutants, {mutants.detected} detected
+rust_tests_detect_mutants	xorshift32_step: {mutants.xorshift32_step.mutants} mutants, {mutants.xorshift32_step.detected} detected
 # period_full and generated_code_keeps_nonzero are verified only when check.sh runs with
 # --exhaustive, which records exhaustive.*; otherwise they are reported as not checked.
 period_full	if:exhaustive.period tests/generation/check.sh --exhaustive (rustc {rustc}, {host})
@@ -28,3 +28,24 @@ wgsl_printer_faithful	with naga {printer-check.naga} (parse_str, then the valida
 # Where the GPU test runs, check.sh records how many vectors it matched.
 gpu_matches_lean	runs the WESL step with wgpu {expected.wgpu} where a Vulkan adapter is found
 gpu_matches_lean	if:gpu.vectors returns the Lean reference on the {gpu.vectors} rows of vectors.txt
+# The fixtures of Constructs (array_state, guarded_div).
+fixture_wgsl_constructs	grep -F on src/shaders/fixture/array_state.wesl and src/shaders/fixture/guarded_div.wesl
+fixture_wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on src/shaders/fixture/array_state.wesl
+fixture_wesl_package_links	with the wesl crate {link-check.wesl} (default CompileOptions)
+fixture_wesl_package_links	validates the linked WGSL with naga --input-kind wgsl (naga-cli {naga-cli})
+fixture_wesl_package_links	validates it with the naga crate {expected.naga}
+fixture_wesl_package_links	links with wesl {link-check.wesl} and the linked WGSL validates
+fixture_cpu_matches_oracle	run by tests/generation/check.sh, rustc {rustc}, {host}) against
+fixture_cpu_matches_oracle	equal Constructs.ArrayState.next on {vectors.array_state.boundary} boundary states and {vectors.array_state.random} splitmix64 states from seed {vectors.array_state.seed}
+fixture_cpu_matches_oracle	equals Constructs.GuardedDiv.divRem on {vectors.guarded_div.boundary} boundary inputs
+fixture_cpu_matches_oracle	and {vectors.guarded_div.random} splitmix64 inputs from seed {vectors.guarded_div.seed}
+fixture_rust_tests_detect_mutants	run by tests/generation/check.sh (rustc {rustc}, {host})
+fixture_rust_tests_detect_mutants	array_state_next: {mutants.array_state_next.mutants} mutants, {mutants.array_state_next.detected} detected
+fixture_rust_tests_detect_mutants	array_state_advance: {mutants.array_state_advance.mutants} mutants, {mutants.array_state_advance.detected} detected
+fixture_rust_tests_detect_mutants	guarded_div_rem: {mutants.guarded_div_rem.mutants} mutants, {mutants.guarded_div_rem.detected} detected
+# fixture_gpu_matches_lean stays unknown, as gpu_matches_lean; where the GPU tests run, check.sh
+# records how many vectors each function matched.
+fixture_gpu_matches_lean	runs its WESL functions with wgpu {expected.wgpu} where a Vulkan adapter is found
+fixture_gpu_matches_lean	if:gpu.array_state_next.vectors the Lean reference on the {gpu.array_state_next.vectors} rows of its vectors.txt
+fixture_gpu_matches_lean	if:gpu.array_state_advance.vectors the Lean reference on the {gpu.array_state_advance.vectors} rows of its vectors.txt
+fixture_gpu_matches_lean	if:gpu.guarded_div_rem.vectors on the {gpu.guarded_div_rem.vectors} rows of its vectors.txt

@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Run the checks of the downstream generation suite: the reference model xorshift32, its
-# generator, and the reference crate expected/, which holds the generated Rust and WESL and
-# their generated tests.
+# Run the checks of the downstream generation suite: the reference model xorshift32, the
+# fixtures of Constructs (array_state, guarded_div), their generator, and the reference crate
+# expected/, which holds the generated Rust and WESL and their generated tests.
 # Exit code 0 means every check passed. On the first failure, print which check failed and
 # exit with a nonzero code.
 #
 # Steps:
 #  1. lake build of evident-std alone and of the shared evidentc library alone, then of this
-#     package (the model, its contract, the lowerings with their proofs, the WESL package with
-#     its layout theorem, the generator, the negation cases of step 6); every Lean process of
+#     package (the model, its contract, the lowerings with their proofs, the fixtures with
+#     their proofs, the WESL package with its layout theorem, the generator, the negation cases
+#     of step 6); every Lean process of
 #     the evidentc build, of the negation cases and of the axioms under a bound of 3 GiB of
 #     resident memory (scripts/lean-mem.py); no native_decide in the Lean files; the axioms of
 #     the main theorems;
@@ -19,8 +20,12 @@
 #  3. fingerprints: the SHA-256 of the canonical text of each layer (`generate layer NAME`),
 #     computed by sha256sum, equals the fingerprint that Lean prints and the one in
 #     expected/manifest.json;
-#  4. naga validates the WESL module with `public` removed (plain WGSL), and rejects it with a
-#     shift amount of 32;
+#  4. naga validates the WESL modules with `public` removed (plain WGSL), and rejects the one
+#     of xorshift32 with a shift amount of 32; the WGSL of the fixtures has the four constructs
+#     they are for (an array<u32, N> result, a whole-array store through a
+#     ptr<function, array<u32, 4>> parameter, / and % by select(d, 1u, d == 0u), nine
+#     parameters), and naga rejects it with a wrong array result type, a store of a u32 through
+#     the pointer, the guard replaced by 0u, and a u32 condition of select;
 #  5. printers: printer-check parses the Rust step (syn) and the WESL step (naga) of expected/
 #     and the text the printers print for the ASTs, and requires each function to equal the
 #     AST it was printed from (canonical form of Reference.Canonical); the text as four broken
@@ -34,19 +39,22 @@
 #     NEG_RECEIVER functions, with `-(n as f32)` written `-n as f32` on exactly NEG_CONVERSION,
 #     and parse in both; `-(-x)` written `--x` must not parse as WGSL and must not compile as
 #     Rust under -D warnings (the lint double_negations);
-#  7. link: link-check links the link entry of the model with the wesl compiler against the
-#     WESL package of expected/, requires as many package functions as the Lean linking model
-#     keeps, and naga validates the linked WGSL; an entry that imports and calls an undeclared
-#     name must fail with wesl's message that the module has no such declaration, and one with
-#     a wrong expected count must fail;
+#  7. link: link-check links the link entry of the model and of each fixture with the wesl
+#     compiler against the WESL package of expected/, requires as many package functions as the
+#     Lean linking model keeps, and naga validates the linked WGSL; an entry that imports and
+#     calls an undeclared name must fail with wesl's message that the module has no such
+#     declaration, and one with a wrong expected count must fail (for each entry); an entry
+#     that calls guarded_div_rem with eight arguments must be rejected;
 #  8. cargo test of expected/, then cargo hack test --each-feature and --all-features (the
 #     opt-in GPU test runs where a Vulkan adapter is found, and otherwise prints that it was
 #     skipped);
 #  9. teeth: in a copy of expected/ with the first shift amount of the Rust step changed, exactly
-#     the vector test fails; in a copy whose link entry imports and calls an undeclared name,
+#     the vector test fails; the same with a constant of each fixture changed and the vector
+#     test of that fixture; in a copy whose link entry imports and calls an undeclared name,
 #     exactly the link test fails, with the same message;
-# 10. mutation testing (mutants.py): every mutant of the generated Rust step fails the vector
-#     test; the numbers of mutants and of detected mutants must equal MUTANTS below;
+# 10. mutation testing (mutants.py): every mutant of the generated Rust step and of the Rust
+#     functions of the fixtures fails the vector test of its model and no other test; the
+#     numbers of mutants and of detected mutants of each function must equal MUTANTS_* below;
 # 11. --exhaustive only: in release mode, every nonzero u32 stays nonzero under the Rust step
 #     and xorshift32_next agrees with it, and the period from seed 1 is 2^32 - 1;
 # 12. tested claims: the steps above record what they observe (rustc, naga-cli and host, the
@@ -55,7 +63,8 @@
 #     step 6) in out/tested-claims.json; scripts/tested-claims.py verify requires
 #     expected/manifest.json to state them (rules in tested-claims.txt; the negation counts
 #     are stated in README.md, not in the manifest, and step 6 requires them to equal the
-#     NEG_* numbers below), and fails on the manifest with a wrong count of detected mutants.
+#     NEG_* numbers below), and fails on the manifest with a wrong count of detected mutants,
+#     of xorshift32_step and of a fixture.
 #
 # Requires lake, cargo and rustc 1.97.1 or later (the MSRV of wesl 0.6.0; with rustup, for
 # example RUSTUP_TOOLCHAIN=1.97.1), cargo-hack, naga-cli 30.0.2, python3, sha256sum, and
@@ -65,8 +74,13 @@
 # Usage: bash tests/generation/check.sh [--exhaustive]
 set -euo pipefail
 
-# The number of Rust mutants of xorshift32_step that mutants.py makes; all must be detected.
+# The number of Rust mutants of each function that mutants.py makes; all must be detected.
 MUTANTS=15
+MUTANTS_ARRAY_STATE_NEXT=16
+MUTANTS_ARRAY_STATE_ADVANCE=22
+MUTANTS_GUARDED_DIV_REM=23
+# The Cargo features of the Rust modules (not gpu-test).
+features=xorshift32,array_state,guarded_div
 # Step 6: the number of negation cases (functions in each language), and of Rust functions
 # that the receiver and the conversion teeth change; README.md states these numbers.
 NEG_FUNCTIONS=61
@@ -162,8 +176,9 @@ echo "$axioms"
 # Only the bv_decide proof (step_injective) may trust the compiler (Lean.ofReduceBool); in
 # particular step_ne_zero and stepContract_sound, on which the generated unsafe code
 # (NonZeroU32::new_unchecked) rests, the lowering theorems and F32NegPrint.fixed_checked must
-# not. --count is the number of `#print axioms` lines of Axioms.lean.
-python3 -I ../../scripts/check-axioms.py check --count 18 --native Reference.step_injective <<<"$axioms"
+# not; nor may the theorems of the fixtures (Constructs). --count is the number of
+# `#print axioms` lines of Axioms.lean.
+python3 -I ../../scripts/check-axioms.py check --count 29 --native Reference.step_injective <<<"$axioms"
 
 step "2. drift: the regenerated output equals expected/"
 rm -rf out/regen
@@ -194,6 +209,16 @@ rows=$(grep -vc '^#' "$v")
 header() { sed -n "s/^# $1 \([0-9][0-9]*\)\$/\1/p" "$v"; }
 [ "$rows" -eq $(( $(header boundary) + $(header random) )) ] \
   || { echo "$v: $rows rows, not the boundary and random counts of its header" >&2; exit 1; }
+# The same for the vectors of each fixture.
+for f in array_state guarded_div; do
+  v="$crate/src/fixture/$f/vectors.txt"
+  python3 -I "$tc" grab "$rec" "vectors.$f.boundary" "$v" '^# boundary ([0-9]+)$'
+  python3 -I "$tc" grab "$rec" "vectors.$f.random" "$v" '^# random ([0-9]+)$'
+  python3 -I "$tc" grab "$rec" "vectors.$f.seed" "$v" '^# seed ([0-9]+)$'
+  rows=$(grep -vc '^#' "$v")
+  [ "$rows" -eq $(( $(header boundary) + $(header random) )) ] \
+    || { echo "$v: $rows rows, not the boundary and random counts of its header" >&2; exit 1; }
+done
 
 step "3. fingerprints: each layer's SHA-256, recomputed with sha256sum, equals Lean's and the manifest's"
 lake exe generate fingerprints > out/fingerprints.txt
@@ -207,9 +232,9 @@ while read -r name hash; do
   [ "$manifest" = "$ext" ] || { echo "layer $name: manifest $manifest, sha256sum $ext" >&2; exit 1; }
   echo "layer $name: $ext"
 done < out/fingerprints.txt
-[ "$layers" -eq 3 ] || { echo "expected 3 layers, got $layers" >&2; exit 1; }
-python3 -I -c 'import json, sys; l = json.load(open(sys.argv[1]))["layers"]; sys.exit(sorted(l) != ["contract", "mapping", "model"])' \
-  "$crate/manifest.json" || { echo "the manifest does not have exactly the layers model, contract and mapping" >&2; exit 1; }
+[ "$layers" -eq 5 ] || { echo "expected 5 layers, got $layers" >&2; exit 1; }
+python3 -I -c 'import json, sys; l = json.load(open(sys.argv[1]))["layers"]; sys.exit(sorted(l) != ["contract", "fixture.array_state", "fixture.guarded_div", "mapping", "model"])' \
+  "$crate/manifest.json" || { echo "the manifest does not have exactly the layers model, contract, mapping, fixture.array_state and fixture.guarded_div" >&2; exit 1; }
 
 step "4. naga validates the WESL module as WGSL once \`public\` is removed"
 rm -rf out/plain
@@ -227,6 +252,67 @@ if NO_COLOR=1 naga --input-kind wgsl out/plain/shift32.wgsl > out/plain/shift32.
   exit 1
 fi
 echo "with << 32u: rejected by naga (Shift amount exceeds the bit width)"
+
+step "4. fixtures: naga validates their WESL modules as WGSL, which have the four constructs"
+for f in array_state guarded_div; do
+  sed 's/^public fn /fn /' "$crate/src/shaders/fixture/$f.wesl" > "out/plain/$f.wgsl"
+  naga --input-kind wgsl "out/plain/$f.wgsl"
+  echo "out/plain/$f.wgsl: naga ok"
+  # The code of the module, without its comment lines, which name the constructs too.
+  grep -v '^ *//' "out/plain/$f.wgsl" > "out/plain/$f.code"
+done
+# The constructs that the fixtures are for, in the emitted WGSL (fixed strings, one per line).
+construct() { # FIXTURE WHAT TEXT
+  grep -Fq -- "$3" "out/plain/$1.code" \
+    || { echo "out/plain/$1.wgsl: no $2: $3" >&2; exit 1; }
+  echo "$1: $2: $1.wgsl:$(grep -Fn -- "$3" "out/plain/$1.wgsl" | grep -v '^[0-9]*: *//' | head -n1)"
+}
+constructs=(
+  array_state "array result" 'fn array_state_next(s0: u32, s1: u32, s2: u32, s3: u32) -> array<u32, 4> {'
+  array_state "array returned" 'return array<u32, 4>(a0, a1, a2, a3);'
+  array_state "pointer parameter" 'fn array_state_advance(state: ptr<function, array<u32, 4>>) {'
+  array_state "whole-array store" '*state = array<u32, 4>(a0, a1, a2, a3);'
+  guarded_div "nine parameters and an array result" 'fn guarded_div_rem(a0: u32, a1: u32, a2: u32, a3: u32, a4: u32, a5: u32, a6: u32, a7: u32, d: u32) -> array<u32, 2> {'
+  guarded_div "guarded / and %" 'return array<u32, 2>(t / select(d, 1u, d == 0u), t % select(d, 1u, d == 0u));'
+)
+for ((i = 0; i < ${#constructs[@]}; i += 3)); do
+  f=${constructs[i]} what=${constructs[i+1]} text=${constructs[i+2]}
+  construct "$f" "$what" "$text"
+  # Teeth: the same module with that line changed (a different return type, parameter or
+  # expression) must lack the construct.
+  grep -vF -- "$text" "out/plain/$f.code" > "out/plain/$f-without.code"
+  grep -F -- "$text" "out/plain/$f.code" | sed 's/array<u32, \([24]\)>/array<i32, \1>/g; s/select(d, 1u, d == 0u)/d/g; s/d: u32)/d: i32)/' \
+    >> "out/plain/$f-without.code"
+  if ( construct "$f-without" "$what" "$text" ) > /dev/null 2>&1; then
+    echo "teeth: the check of the $what of $f passed on a module without it" >&2; exit 1
+  fi
+  echo "teeth: $f without the $what: rejected"
+done
+# No store through the pointer but the whole-array one, and nine parameters exactly.
+[ "$(grep -c '^ *\*state' out/plain/array_state.code)" -eq 1 ] \
+  || { echo "out/plain/array_state.wgsl: not exactly one store through the pointer" >&2; exit 1; }
+[ "$(sed -n 's/^fn guarded_div_rem(\(.*\)) -> .*/\1/p' out/plain/guarded_div.code | tr ',' '\n' | grep -c ': u32$')" -eq 9 ] \
+  || { echo "out/plain/guarded_div.wgsl: guarded_div_rem does not have nine u32 parameters" >&2; exit 1; }
+# Teeth: naga must reject each module changed on one code line (four spaces of indent or a
+# function header), with the message of the construct.
+naga_rejects() { # FIXTURE NAME SED-SCRIPT MESSAGE
+  local d="out/plain/$1-$2.wgsl" log="out/plain/$1-$2.log"
+  sed "$3" "out/plain/$1.wgsl" > "$d"
+  [ "$(diff "out/plain/$1.wgsl" "$d" | grep -c '^>')" -eq 1 ] || { echo "naga teeth $1 $2: not one line changed" >&2; exit 1; }
+  if NO_COLOR=1 naga --input-kind wgsl "$d" > "$log" 2>&1 || ! grep -qF -- "$4" "$log"; then
+    cat "$log" >&2
+    echo "naga did not reject $d with: $4" >&2
+    exit 1
+  fi
+  echo "naga teeth $1 $2: rejected ($4)"
+}
+naga_rejects array_state result-type 's/^\(fn array_state_next(.*\) -> array<u32, 4> {$/\1 -> array<u32, 3> {/' \
+  'does not match the declared return type'
+naga_rejects array_state store-u32 's/^    \*state = array<u32, 4>(a0, a1, a2, a3);$/    *state = a0;/' \
+  "doesn't match the type stored in"
+naga_rejects guarded_div guard-zero '/^    return /s/t \/ select(d, 1u, d == 0u)/t \/ 0u/' 'Division by zero'
+naga_rejects guarded_div select-u32 '/^    return /s/t \/ select(d, 1u, d == 0u)/t \/ select(d, 1u, d)/' \
+  'Expected selection condition to be a boolean value'
 
 step "5. printers: the Rust and WESL steps parsed back (syn, naga) equal the ASTs they were printed from"
 p=out/printer
@@ -366,6 +452,39 @@ grep -q "$nodecl" out/link-teeth/undeclared.log \
   || { cat out/link-teeth/undeclared.log >&2; echo "the undeclared entry failed, but not with: $nodecl" >&2; exit 1; }
 echo "the undeclared entry fails with: $nodecl"
 
+step "7. link: the link entries of the fixtures, linked with wesl against the WESL package, validated by naga"
+link_rejects() { # DIR ENTRY MESSAGE: link-check must exit with 1, and print MESSAGE if not empty
+  local rc
+  set +e
+  "$link_check" "$1" "$2" > "${2%.wesl}.log" 2>&1
+  rc=$?
+  set -e
+  [ "$rc" -eq 1 ] || { cat "${2%.wesl}.log" >&2; echo "link-check accepted $2 (exit code $rc)" >&2; exit 1; }
+  if [ -n "$3" ] && ! grep -qF -- "$3" "${2%.wesl}.log"; then
+    cat "${2%.wesl}.log" >&2
+    echo "link-check rejected $2, but not with: $3" >&2
+    exit 1
+  fi
+  echo "link-check rejects $2: exit code 1${3:+, with: $3}"
+}
+for f in array_state guarded_div; do
+  cp "$crate/src/fixture/$f/link_entry.wesl" "out/link/$f.wesl"
+  "$link_check" out/link "out/link/$f.wesl"
+  naga --input-kind wgsl "out/link/$f.wgsl"
+  echo "out/link/$f.wgsl: naga ok"
+  # Teeth: the entry with one more expected function.
+  keeps=$(sed -n 's/^\/\/ lean-link-keeps: \([0-9]*\)$/\1/p' "out/link/$f.wesl")
+  sed "s/^\/\/ lean-link-keeps: $keeps\$/\/\/ lean-link-keeps: $((keeps + 1))/" "out/link/$f.wesl" > "out/link-teeth/$f-count.wesl"
+  [ "$(diff "out/link/$f.wesl" "out/link-teeth/$f-count.wesl" | grep -c '^>')" -eq 1 ] \
+    || { echo "could not make the $f count entry" >&2; exit 1; }
+  link_rejects out/link-teeth "out/link-teeth/$f-count.wesl" ""
+done
+# Teeth: guarded_div_rem called with eight of its nine arguments.
+sed 's/, io\[8\]);$/);/' out/link/guarded_div.wesl > out/link-teeth/guarded_div-arity.wesl
+[ "$(diff out/link/guarded_div.wesl out/link-teeth/guarded_div-arity.wesl | grep -c '^>')" -eq 1 ] \
+  || { echo "could not make the guarded_div arity entry" >&2; exit 1; }
+link_rejects out/link-teeth out/link-teeth/guarded_div-arity.wesl 'incorrect number of arguments'
+
 # The copies of expected/ in steps 9 and 10 build a package of the same name and version into
 # the same target directory, with the same artifact names; cargo decides by modification times
 # whether an artifact is up to date, so a copy with older files could reuse the artifact of
@@ -382,21 +501,33 @@ cargo hack test "${lt[@]}" --manifest-path "$crate/Cargo.toml" --all-features 2>
 # What the opt-in GPU test did: matched on an adapter, or skipped without one.
 # Each run with the feature gpu-test must print one of the two; nothing else is required.
 for log in out/cargo-hack-each.log out/cargo-hack-all.log; do
-  grep -Eq '^generation-reference gpu-test: (SKIPPED|random::xorshift32::xorshift32_step matched [0-9]+ vectors)' "$log" \
+  grep -Eq '^generation-reference gpu-test: (SKIPPED, .*: the WESL function random::xorshift32::xorshift32_step was not run|random::xorshift32::xorshift32_step matched [0-9]+ vectors)' "$log" \
     || { echo "$log: no line of the GPU test" >&2; exit 1; }
+  # The GPU test of each function of the fixtures: matched, or skipped for that function.
+  for fn in fixture::array_state::array_state_next fixture::array_state::array_state_advance \
+    fixture::guarded_div::guarded_div_rem; do
+    grep -Eq "^generation-reference gpu-test: (SKIPPED, .*: the WESL function $fn was not run|$fn matched [0-9]+ vectors)" "$log" \
+      || { echo "$log: no line of the GPU test of $fn" >&2; exit 1; }
+  done
 done
 grep -h '^generation-reference gpu-test: ' out/cargo-hack-all.log
 # The number of vectors the GPU test matched, when a Vulkan adapter was found.
 if grep -q '^generation-reference gpu-test: .* matched' out/cargo-hack-all.log; then
   python3 -I "$tc" grab "$rec" gpu.vectors out/cargo-hack-all.log \
     '^generation-reference gpu-test: random::xorshift32::xorshift32_step matched ([0-9]+) vectors'
+  for fn in array_state::array_state_next array_state::array_state_advance guarded_div::guarded_div_rem; do
+    python3 -I "$tc" grab "$rec" "gpu.${fn#*::}.vectors" out/cargo-hack-all.log \
+      "^generation-reference gpu-test: fixture::$fn matched ([0-9]+) vectors"
+  done
 fi
-grep -q '^test random_xorshift32_tests::rust_matches_lean_vectors \.\.\. ok$' out/cargo-hack-all.log \
-  || { echo "the vector test did not run with --all-features" >&2; exit 1; }
+for t in random_xorshift32_tests fixture_array_state_tests fixture_guarded_div_tests; do
+  grep -q "^test $t::rust_matches_lean_vectors \.\.\. ok\$" out/cargo-hack-all.log \
+    || { echo "the vector test $t::rust_matches_lean_vectors did not run with --all-features" >&2; exit 1; }
+done
 grep -q 'compile fail \.\.\. ok$' out/cargo-hack-all.log \
   || { echo "the compile_fail doctest of the host helper did not run" >&2; exit 1; }
 
-step "9. teeth: a changed Rust constant fails exactly the vector test, a bad link entry exactly the link test"
+step "9. teeth: a changed Rust constant fails exactly the vector test of its model, a bad link entry exactly the link test"
 teeth() { # NAME EXPECTED-FAILED-TEST FILE SED-SCRIPT CHANGED-TEXT [MESSAGE IN THE LOG]
   local d="out/teeth/$1" failed rc
   rm -rf "$d"
@@ -406,7 +537,7 @@ teeth() { # NAME EXPECTED-FAILED-TEST FILE SED-SCRIPT CHANGED-TEXT [MESSAGE IN T
   grep -q "$5" "$d/$3" || { echo "teeth $1: could not change $3" >&2; exit 1; }
   clean_crate "$d/Cargo.toml"
   set +e
-  cargo test "${lt[@]}" --manifest-path "$d/Cargo.toml" --features xorshift32 --no-fail-fast > "$d.log" 2>&1
+  cargo test "${lt[@]}" --manifest-path "$d/Cargo.toml" --features "$features" --no-fail-fast > "$d.log" 2>&1
   rc=$?
   set -e
   grep -q 'Compiling generation-reference' "$d.log" || { cat "$d.log" >&2; echo "teeth $1: the copy was not compiled" >&2; exit 1; }
@@ -427,15 +558,31 @@ teeth rust-constant random_xorshift32_tests::rust_matches_lean_vectors src/rando
   '0,/x \^= x << 13u32;/s//x ^= x << 12u32;/' 'x ^= x << 12u32;'
 teeth link-entry random_xorshift32_tests::wesl_module_links_and_validates src/random/xorshift32/link_entry.wesl \
   "$undeclared" '= xorshift32_nope(' "$nodecl"
+# The fixtures: the shift amount 9 of array_state_next (its first occurrence) made 8, and the
+# 1 of the guard of the / of guarded_div_rem made 2.
+teeth array-state-constant fixture_array_state_tests::rust_matches_lean_vectors src/fixture/array_state.rs \
+  '0,/a2 = a2 ^ (s1 << 9u32);/s//a2 = a2 ^ (s1 << 8u32);/' 'a2 = a2 ^ (s1 << 8u32);'
+teeth guarded-div-constant fixture_guarded_div_tests::rust_matches_lean_vectors src/fixture/guarded_div.rs \
+  's/\[t \/ (if d == 0u32 { 1u32 }/[t \/ (if d == 0u32 { 2u32 }/' '\[t / (if d == 0u32 { 2u32 }'
 
-step "10. mutation testing: every Rust mutant of xorshift32_step fails the vector test ($MUTANTS expected)"
+step "10. mutation testing: every Rust mutant of xorshift32_step and of the fixtures fails the vector test of its model"
 python3 -I mutants.py --crate "$crate" --work out/mutants --target-dir "$target" | tee out/mutants.txt
-score=$(sed -n 's/^score: //p' out/mutants.txt)
-[ "$score" = "$MUTANTS $MUTANTS" ] \
-  || { echo "mutants and detected: $score, expected $MUTANTS $MUTANTS" >&2; exit 1; }
-echo "mutants: $MUTANTS, detected: $MUTANTS"
-python3 -I "$tc" grab "$rec" mutants.mutants out/mutants.txt '^score: ([0-9]+) [0-9]+$'
-python3 -I "$tc" grab "$rec" mutants.detected out/mutants.txt '^score: [0-9]+ ([0-9]+)$'
+mutant_score() { # FUNCTION EXPECTED
+  local score
+  score=$(sed -n "s/^score $1: //p" out/mutants.txt)
+  [ "$score" = "$2 $2" ] \
+    || { echo "$1: mutants and detected: $score, expected $2 $2" >&2; exit 1; }
+  echo "$1: mutants: $2, detected: $2"
+  python3 -I "$tc" grab "$rec" "mutants.$1.mutants" out/mutants.txt "^score $1: ([0-9]+) [0-9]+\$"
+  python3 -I "$tc" grab "$rec" "mutants.$1.detected" out/mutants.txt "^score $1: [0-9]+ ([0-9]+)\$"
+}
+mutant_score xorshift32_step "$MUTANTS"
+mutant_score array_state_next "$MUTANTS_ARRAY_STATE_NEXT"
+mutant_score array_state_advance "$MUTANTS_ARRAY_STATE_ADVANCE"
+mutant_score guarded_div_rem "$MUTANTS_GUARDED_DIV_REM"
+total=$((MUTANTS + MUTANTS_ARRAY_STATE_NEXT + MUTANTS_ARRAY_STATE_ADVANCE + MUTANTS_GUARDED_DIV_REM))
+[ "$(sed -n 's/^score: //p' out/mutants.txt)" = "$total $total" ] \
+  || { echo "mutants and detected of all functions: expected $total $total" >&2; exit 1; }
 
 if [ "$exhaustive" -eq 1 ]; then
   step "11. exhaustive (release): every nonzero u32, xorshift32_next against the step, the period from seed 1"
@@ -455,6 +602,9 @@ python3 -I "$tc" verify "$rec" tested-claims.txt "$crate/manifest.json"
 # Teeth: the manifest with one count of detected mutants changed must fail.
 python3 -I "$tc" teeth "$rec" tested-claims.txt "$crate/manifest.json" rust_tests_detect_mutants \
   "xorshift32_step: $MUTANTS mutants, $MUTANTS detected" "xorshift32_step: $MUTANTS mutants, $((MUTANTS - 1)) detected"
+python3 -I "$tc" teeth "$rec" tested-claims.txt "$crate/manifest.json" fixture_rust_tests_detect_mutants \
+  "guarded_div_rem: $MUTANTS_GUARDED_DIV_REM mutants, $MUTANTS_GUARDED_DIV_REM detected" \
+  "guarded_div_rem: $MUTANTS_GUARDED_DIV_REM mutants, $((MUTANTS_GUARDED_DIV_REM - 1)) detected"
 
 current=""
 if [ "$exhaustive" -eq 1 ]; then
