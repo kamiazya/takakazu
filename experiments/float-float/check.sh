@@ -24,7 +24,7 @@
 # counts; out/tested-claims.json), by scripts/tested-claims.py verify with the rules in
 # tested-claims.txt; a copy with a wrong count must fail that verification.
 #
-# The GPU run is by hand: bash ../gpu-conformance/run-float-float.sh after this script.
+# The GPU run is by hand: bash ../../tests/gpu-conformance/run-float-float.sh after this script.
 #
 # Usage: bash experiments/float-float/check.sh
 set -euo pipefail

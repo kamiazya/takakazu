@@ -25,14 +25,14 @@ Counted from the files of `experiments/` (the presence of a file, or a word in `
 | `vectors_cpu.rs`: emitted Rust against vectors printed by the Lean model | 42 |
 | `check_vectors.py`: an independent Python implementation checked against the Lean vectors | 31, no two identical; all but contract-shrinking and runtime-monitor also have a `vectors_cpu.rs` |
 | `check.sh` mentions mutants or mutated programs | 40 (counted by the word only) |
-| a committed GPU record of `experiments/gpu-conformance` named in `tested-claims.txt` | 20: block-scan, conversions, derive-rayleigh, evident-kernels, exact-sum, exp-f32, fixed-point, float-float, heat-grid, overflow-policy, posterize-f32, prefix-xor, scalar-params, splitmix64, storage-lowering, swar-byte-eq, tile-pattern, two-sum, vector-length, wave-grid |
+| a committed GPU record of `tests/gpu-conformance` named in `tested-claims.txt` | 20: block-scan, conversions, derive-rayleigh, evident-kernels, exact-sum, exp-f32, fixed-point, float-float, heat-grid, overflow-policy, posterize-f32, prefix-xor, scalar-params, splitmix64, storage-lowering, swar-byte-eq, tile-pattern, two-sum, vector-length, wave-grid |
 | a program that includes `scripts/f32_results.rs` | 9: binary-format, complex-pairs, exact-sum, exp-f32, float-float, forward-dual, posterize-f32, two-sum, vector-length |
 
 How the existing programs divide the four concerns:
 
 - A `vectors_cpu.rs` holds all four in one program: it parses the vectors (specification), calls the emitted functions with `from_bits` and `to_bits` (invocation), compares with `f32_results.rs` or `==`, chosen in its code (comparison), and prints lines that `check.sh` reads with `tested-claims.py grab` (evidence). All words of a line are compared in one counter; operations are not counted on their own. Many also test relations on pseudo-random inputs in the same program.
 - A `check_vectors.py` is the independent oracle and only that: it checks the model's vectors, not a target.
-- Each program of `experiments/gpu-conformance` requests its own adapter and builds its own pipeline (invocation), and compares the GPU's words with the emitted Rust on the CPU, that is with another target (comparison); exact-sum also compares with the model's vectors, and several also compare with a native implementation, a formula or relations checked on the GPU's results. Each prints the lines of a committed record (evidence). Where agreement with the CPU is the only comparison, the oracle of the GPU run is the CPU target.
+- Each program of `tests/gpu-conformance` requests its own adapter and builds its own pipeline (invocation), and compares the GPU's words with the emitted Rust on the CPU, that is with another target (comparison); exact-sum also compares with the model's vectors, and several also compare with a native implementation, a formula or relations checked on the GPU's results. Each prints the lines of a committed record (evidence). Where agreement with the CPU is the only comparison, the oracle of the GPU run is the CPU target.
 - `scripts/tested-claims.py` (the evidence format) and `scripts/f32_results.rs` (the NaN equality) are already shared. This experiment reuses both and adds no record format.
 
 ## Claims

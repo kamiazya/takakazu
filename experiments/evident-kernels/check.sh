@@ -54,7 +54,7 @@
 #   implementations and the host loop of experiments/tile-pattern) and CRC-16 vectors.
 # * tested claims: the committed manifests of the crate state what these checks observe (tool
 #   versions, counts; out/tested-claims.json) and the committed record of
-#   experiments/gpu-conformance/run.sh (records/lavapipe.json), by scripts/tested-claims.py
+#   tests/gpu-conformance/run.sh (records/lavapipe.json), by scripts/tested-claims.py
 #   verify with the rules in tested-claims.txt; a manifest with a wrong count must fail it.
 # --exhaustive: additionally the exhaustive xorshift32 checks (every nonzero u32, and the
 # full period from seed 1) against the crate.
@@ -547,7 +547,7 @@ step "teeth: the crate's generated tests fail on a changed Rust constant and on 
 # xorshift32_step (13) set to 12, and the link entry of crc16_ccitt_false importing a name
 # the module does not declare. Exactly the two generated tests that cover them must fail.
 # (The opt-in GPU test is checked the same way, with a changed WESL constant, by
-# experiments/gpu-conformance/run.sh, which needs a Vulkan driver.)
+# tests/gpu-conformance/run.sh, which needs a Vulkan driver.)
 rm -rf out/teeth
 cp -r out/crate out/teeth
 sed -i '0,/x \^= x << 13u32;/s//x ^= x << 12u32;/' out/teeth/src/random/xorshift32.rs
@@ -572,7 +572,7 @@ fi
 echo "failed as expected:" $failed
 
 step "mutation testing: every Rust mutant of the kernels must fail the crate's tests or be a listed equivalent"
-# The WESL mutants are run by experiments/gpu-conformance/run.sh, which needs a Vulkan driver.
+# The WESL mutants are run by tests/gpu-conformance/run.sh, which needs a Vulkan driver.
 python3 mutants.py rust --crate "$crate" --work out/mutants-rust --target-dir "$target" | tee out/mutants-rust.txt
 python3 "$tc" grab-all "$rec" mutants-rust. out/mutants-rust.txt \
   '^  (?P<key>(?!total )[a-z0-9_]+) (?P<mutants>[0-9]+) (?P<detected>[0-9]+) (?P<equivalent>[0-9]+)$'

@@ -68,7 +68,7 @@ def rustProgramClaim (stale : Bool) : String :=
     "/// input.\n"
 
 /-- The end of the comment of `weslTemplate`, as `rustProgramClaim` (`generate wesl`, whose text
-the GPU record of experiments/gpu-conformance/run-tile-pattern.sh names by its SHA-256, and
+the GPU record of tests/gpu-conformance/run-tile-pattern.sh names by its SHA-256, and
 `generate wesl-crate`). -/
 def weslProgramClaim (stale : Bool) : String :=
   if stale then
@@ -302,7 +302,7 @@ example := @ignoresScale_refuted
 /-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the
 WGSL on the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
 def cpuGpuAgreement (id : String) : Claim :=
-  ⟨id, .tested, "experiments/gpu-conformance/run-tile-pattern.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/tile-pattern.json (run of 2026-12-05): the emitted WGSL tile_pattern_word on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native implementation of the model; negative controls with the byte read at a wrong position and with the bit order of the pattern reversed each fail",
+  ⟨id, .tested, "tests/gpu-conformance/run-tile-pattern.sh (run by hand, not in CI), recorded in tests/gpu-conformance/records/tile-pattern.json (run of 2026-12-05): the emitted WGSL tile_pattern_word on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native implementation of the model; negative controls with the byte read at a wrong position and with the bit order of the pattern reversed each fail",
     s!"bitwise: on the {vectorInputs.length} inputs of `generate vectors` and 4194304 pseudo-random inputs, every output word was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native implementation (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩
 
 /-- The claims `pixel_host_iteration_rust` and `pixel_host_iteration_wesl`: the same

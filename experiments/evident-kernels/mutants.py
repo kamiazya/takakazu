@@ -39,7 +39,7 @@ occurrences); `--all` makes every mutant of every occurrence. Both are determini
 Target `rust` runs `cargo test --features random,checksum,image` (RUSTFLAGS=-Dwarnings) on a copy
 of the crate with the mutated Rust module; target `wesl` runs `cargo test --features gpu-test
 -- --test-threads=1` on a copy with the mutated WESL module, which needs a Vulkan adapter
-(lavapipe in experiments/gpu-conformance/run.sh). A mutant is detected when the crate
+(lavapipe in tests/gpu-conformance/run.sh). A mutant is detected when the crate
 compiles, cargo test exits with code 101, the vector test of the mutated model
 (`rust_matches_lean_vectors` or `wesl_on_gpu_matches_lean_vectors`) fails, and no test of
 another model fails. A mutant that fails to compile is an error of this script, not a

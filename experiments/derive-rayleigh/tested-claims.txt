@@ -1,16 +1,16 @@
 # The claims of `lake exe generate manifest` (the tested ones, and the refuted
 # powi_reference_bits_release), and the values of them that check.sh observes
-# (out/tested-claims.json) or that experiments/gpu-conformance/run-rayleigh.sh observed (its
+# (out/tested-claims.json) or that tests/gpu-conformance/run-rayleigh.sh observed (its
 # committed record). check.sh fails unless each rendered text below occurs in the claim.
 # Format: scripts/tested-claims.py.
-record gpu ../gpu-conformance/records/rayleigh.json
+record gpu ../../tests/gpu-conformance/records/rayleigh.json
 rust_error_within_bound	on every f32 input from 1 to 10^6 ({edge.count} inputs) is finite and within the bound
 rust_error_within_bound	the largest observed relative error was {edge.max_rel_over_u}·u on {host}
-cpu_gpu_agreement_rust	experiments/gpu-conformance/run-rayleigh.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/rayleigh.json (run of {gpu.date})
+cpu_gpu_agreement_rust	tests/gpu-conformance/run-rayleigh.sh (run by hand, not in CI), recorded in tests/gpu-conformance/records/rayleigh.json (run of {gpu.date})
 cpu_gpu_agreement_rust	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host};
 cpu_gpu_agreement_rust	on every f32 input from 1 to 10^6 ({gpu.rayleigh.inputs} inputs) the GPU result is finite and within it; all {gpu.rayleigh.identical} results were bit-identical
 cpu_gpu_agreement_rust	compared under bit equality up to NaN, scripts/f32_results.rs, and {gpu.agree.total.nan} results were NaN, so this is plain bit equality
-cpu_gpu_agreement_wesl	experiments/gpu-conformance/run-rayleigh.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/rayleigh.json (run of {gpu.date})
+cpu_gpu_agreement_wesl	tests/gpu-conformance/run-rayleigh.sh (run by hand, not in CI), recorded in tests/gpu-conformance/records/rayleigh.json (run of {gpu.date})
 cpu_gpu_agreement_wesl	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host};
 cpu_gpu_agreement_wesl	on every f32 input from 1 to 10^6 ({gpu.rayleigh.inputs} inputs) the GPU result is finite and within it; all {gpu.rayleigh.identical} results were bit-identical
 cpu_gpu_agreement_wesl	compared under bit equality up to NaN, scripts/f32_results.rs, and {gpu.agree.total.nan} results were NaN, so this is plain bit equality

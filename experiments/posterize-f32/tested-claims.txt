@@ -1,8 +1,8 @@
 # The tested claims of `lake exe generate manifest`, and the values of them that check.sh
-# observes (out/tested-claims.json) or that experiments/gpu-conformance/run-posterize.sh
+# observes (out/tested-claims.json) or that tests/gpu-conformance/run-posterize.sh
 # observed (its committed record). check.sh fails unless each rendered text below occurs in the
 # claim. Format: scripts/tested-claims.py.
-record gpu ../gpu-conformance/records/posterize.json
+record gpu ../../tests/gpu-conformance/records/posterize.json
 rust_output_parses	check.sh, through scripts/check-generated.sh rust: rustc --edition=2021 --crate-type lib -Dwarnings (full library build) on `generate rust`
 wesl_output_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate wesl`
 reference_matches_python	has the bits of the Python implementation on {check_vectors.py.count} inputs
@@ -19,7 +19,7 @@ negative_controls_rust	on {mutant.max_swap} (the NaN inputs and -0, which give +
 negative_controls_rust	other operand, on {mutant.builtin_min_max} (
 negative_controls_wesl	min_swap differs on {wgsl_mutant.min_swap} and max_swap on {wgsl_mutant.max_swap} of the vector inputs
 negative_controls_wesl	the built-in mutant differs on all {wgsl_mutant.builtin_min_max} of them
-gpu_values	experiments/gpu-conformance/run-posterize.sh (run by the gpu-conformance workflow, not a required check), recorded in experiments/gpu-conformance/records/posterize.json (run of {gpu.date})
+gpu_values	tests/gpu-conformance/run-posterize.sh (run by the gpu-conformance workflow, not a required check), recorded in tests/gpu-conformance/records/posterize.json (run of {gpu.date})
 gpu_values	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, against the emitted Rust compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
 gpu_values	differs on {gpu.mutant.vectors.mismatched} vector inputs and {gpu.mutant.exhaustive.mismatched} bit patterns and fails
 gpu_values	{gpu.total.mismatched} mismatched of the {gpu.exhaustive.compared} such inputs among all {gpu.exhaustive.items} f32 bit patterns and of the {gpu.vectors.compared} such inputs among the {gpu.vectors.items} inputs of `generate vectors`; {gpu.total.zero_sign} results differed only in the sign of zero. Among the excluded inputs, {gpu.agree.exhaustive.mismatched} bit patterns and {gpu.agree.vectors.mismatched} vector inputs gave different results on this platform; {gpu.exhaustive.identical} bit patterns and {gpu.vectors.identical} vector inputs gave equal results under that equality, {gpu.agree.exhaustive.nan} and {gpu.agree.vectors.nan} of them NaN on both sides, {gpu.agree.total.nan_differ} of them with different bits

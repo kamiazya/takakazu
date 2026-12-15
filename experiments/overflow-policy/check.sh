@@ -18,7 +18,7 @@
 # against the vectors and the Rust standard library on 2^24 argument pairs.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
-# experiments/gpu-conformance/run-overflow-policy.sh (records/overflow-policy.json), by
+# tests/gpu-conformance/run-overflow-policy.sh (records/overflow-policy.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count
 # must fail that verification.
 #

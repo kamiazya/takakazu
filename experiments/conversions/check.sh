@@ -10,7 +10,7 @@
 # among them; the vectors and the manifest; rustc on the hand-written Rust prototype (through
 # the shared checker); the prototype against the vectors (vectors_cpu.rs); its negative control
 # (nine mutated copies of the prototype must each fail vectors_cpu.rs); naga on the hand-written
-# WGSL that experiments/gpu-conformance/run-conversions.sh runs. The negative controls of the
+# WGSL that tests/gpu-conformance/run-conversions.sh runs. The negative controls of the
 # model are theorems (Conversions/Examples.lean), checked by the build. Last, tested claims: the
 # manifest must state what these checks observe (tool versions, counts; out/tested-claims.json)
 # and the committed record of run-conversions.sh (records/conversions.json), by

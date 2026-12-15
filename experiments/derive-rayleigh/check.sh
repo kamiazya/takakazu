@@ -27,7 +27,7 @@
 # imports; without a warm .lake directory this takes more than ten minutes.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
-# experiments/gpu-conformance/run-rayleigh.sh (records/rayleigh.json), by
+# tests/gpu-conformance/run-rayleigh.sh (records/rayleigh.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong
 # count must fail that verification.
 #

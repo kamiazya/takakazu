@@ -1,6 +1,6 @@
 {
  "unit": "gpu-conformance/package",
- "experiment": "gpu-conformance",
+ "owner": "tests/gpu-conformance",
  "manifests": [],
  "destinations": [
   "test-infrastructure"

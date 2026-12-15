@@ -175,9 +175,9 @@ def places : String → Option (Target × Layer)
   | "pixel_gpu_values" | "pixel_host_iteration_wesl" => some (.wesl, .execution)
   | _ => none
 
-/-- The GPU test of this crate on lavapipe, as run by experiments/gpu-conformance/run.sh. -/
+/-- The GPU test of this crate on lavapipe, as run by tests/gpu-conformance/run.sh. -/
 def lavapipeEvidence : String :=
-  "cargo test --features gpu-test of this crate (wesl_on_gpu_matches_lean_vectors, which links the entry that imports the function from evident_kernels::shaders::PACKAGE with wesl 0.6.0 and runs it as a compute shader with wgpu 30.0.2, Vulkan backend), run by experiments/gpu-conformance/run.sh on Mesa lavapipe (the llvmpipe Vulkan driver, which runs on the CPU; tested with mesa-vulkan-drivers 26.2.4-1ubuntu1~26.04.1, adapter \"llvmpipe (LLVM 22.1.2, 256 bits)\"); run.sh fails unless the test ran all functions of the package, none skipped; recorded in experiments/gpu-conformance/records/lavapipe.json (run of 2026-12-06)"
+  "cargo test --features gpu-test of this crate (wesl_on_gpu_matches_lean_vectors, which links the entry that imports the function from evident_kernels::shaders::PACKAGE with wesl 0.6.0 and runs it as a compute shader with wgpu 30.0.2, Vulkan backend), run by tests/gpu-conformance/run.sh on Mesa lavapipe (the llvmpipe Vulkan driver, which runs on the CPU; tested with mesa-vulkan-drivers 26.2.4-1ubuntu1~26.04.1, adapter \"llvmpipe (LLVM 22.1.2, 256 bits)\"); run.sh fails unless the test ran all functions of the package, none skipped; recorded in tests/gpu-conformance/records/lavapipe.json (run of 2026-12-06)"
 
 /-- The scope of the GPU test of module `p` on lavapipe, on `n` vectors. -/
 def lavapipeScope (p : ModPath) (n : Nat) : String :=
@@ -283,7 +283,7 @@ def mutantClaim (p : ModPath) (target : String) (rows : List (String × Nat × N
   let run := if rust then
       "experiments/evident-kernels/check.sh (rustc 1.97.1, x86_64 Linux): cargo test --features random,checksum,image"
     else
-      s!"experiments/gpu-conformance/run.sh on Mesa lavapipe (see {see}; recorded in experiments/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test"
+      s!"tests/gpu-conformance/run.sh on Mesa lavapipe (see {see}; recorded in tests/gpu-conformance/records/lavapipe.json): cargo test --features gpu-test"
   let ops := if rust then
       "^ by | and by &, ^= by |= and by &=, << by >> and >> by <<, & by | and | by &, the methods wrapping_add by wrapping_sub and by wrapping_mul, wrapping_mul by wrapping_add, wrapping_sub by wrapping_add and rotate_left by rotate_right, % by / and / by %, < by <= and == by !=, the two values of an if expression swapped"
     else

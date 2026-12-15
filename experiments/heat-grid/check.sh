@@ -23,7 +23,7 @@
 # requirement.
 # Last, tested claims: the manifests must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
-# experiments/gpu-conformance/run-heat.sh (records/heat.json), by scripts/tested-claims.py
+# tests/gpu-conformance/run-heat.sh (records/heat.json), by scripts/tested-claims.py
 # verify with the rules in tested-claims.txt; a copy with a wrong count must fail that
 # verification.
 #

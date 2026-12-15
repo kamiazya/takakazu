@@ -70,7 +70,7 @@ The mechanics and the keys of `ci.json` are in [AGENTS.md](AGENTS.md), Adding an
 | `tested-claims.txt` | with claims of status `tested` | Used by the experiment's own `check.sh` through `scripts/tested-claims.py` (AGENTS.md, Tested claims). |
 | `cost.json` | where `check.sh` compares a cost | Compared by the experiment's own `check.sh` (through `scripts/cost-check.py` for the static cost). |
 | `README.md` | by convention | Not checked. |
-| In `experiments/gpu-conformance/`: `run-<short>.sh`, `records/<short>.json`, `src/bin/<short>.rs`, a feature and a `[[bin]]` entry with `required-features` in `Cargo.toml`, and a section in its `README.md` (`<short>` need not be the experiment's name) | when a claim cites a GPU run | `tested-claims.txt` reads the committed record (`record gpu ../gpu-conformance/records/<short>.json`). CI does not check that an experiment that emits WESL has one. The run scripts other than `run.sh` are run by hand on lavapipe; see `experiments/gpu-conformance/README.md`. |
+| In `tests/gpu-conformance/`: `run-<short>.sh`, `records/<short>.json`, `src/bin/<short>.rs`, a feature and a `[[bin]]` entry with `required-features` in `Cargo.toml`, and a section in its `README.md` (`<short>` need not be the experiment's name) | when a claim cites a GPU run | `tested-claims.txt` reads the committed record (`record gpu ../../tests/gpu-conformance/records/<short>.json`). CI does not check that an experiment that emits WESL has one. The run scripts other than `run.sh` are run by hand on lavapipe; see `tests/gpu-conformance/README.md`. |
 
 ## Wording of claims
 

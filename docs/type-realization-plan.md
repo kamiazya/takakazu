@@ -58,7 +58,7 @@ Everything in this section was read from the files named.
 - rustc `1.97.1`, selected per experiment with the tool `rust-toolchain` in `ci.json`. Only stable features of that version count as available.
 - naga-cli `30.0.2`. It validates WGSL; it does not link WESL.
 - The WESL linker is available only as the crate `wesl = "=0.6.0"`, which `crates/evident-kernels` uses under cargo. No experiment job installs a WESL command-line tool, and a new tool needs a workflow edit. An experiment that needs linking or conditional translation must either use that crate through cargo with a committed lock file, or state the WESL question as unanswered.
-- CI runs on x86_64 Linux. GPU execution is not repeated on every pull request (`experiments/gpu-conformance` keeps records of runs on a software Vulkan driver).
+- CI runs on x86_64 Linux. GPU execution is not repeated on every pull request (`tests/gpu-conformance` keeps records of runs on a software Vulkan driver).
 
 ## 3. Hypotheses
 

@@ -14,5 +14,5 @@ Cargo.lock
 !/experiments/f32-neg-print/parse-check/Cargo.lock
 # The GPU conformance test pins its dependencies (wgpu among them), so that run.sh can run
 # cargo with --locked.
-!/experiments/gpu-conformance/Cargo.lock
+!/tests/gpu-conformance/Cargo.lock
 __pycache__/

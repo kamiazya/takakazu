@@ -69,7 +69,7 @@ exp-f32, float-float, forward-dual, complex-pairs, exact-sum, binary-format, sca
 `gather_cpu.rs`), wave-grid, fixed-point and dimensioned-quantities use it (binary-format at
 binary32, and the same rule at binary16 and binary64). So do the comparison of `powi` with its
 reference in derive-rayleigh (`reference_cpu.rs`), the contract `nan-equal` of the runner of
-conformance-harness (`runner/harness.rs`), and the programs of `experiments/gpu-conformance` that
+conformance-harness (`runner/harness.rs`), and the programs of `tests/gpu-conformance` that
 compare `f32` results of a WGSL function on the GPU with the Rust function (posterize, exp, length,
 rayleigh, two_sum, float_float, scalar_params, wave and storage). Where WGSL leaves more open than
 a NaN's bits (the sign of a zero, values outside the domain, the accuracy of a built-in), those GPU
