@@ -276,7 +276,7 @@ lake exe neg-print-cases rust > "$n/cases.rs"
 lake exe neg-print-cases wgsl > "$n/cases.wgsl"
 lake exe neg-print-cases forms > "$n/forms.txt"
 for lang in rust wgsl; do
-  c=$(grep -c "^$lang"$'\t' "$n/forms.txt")
+  c=$(grep -c "^$lang"$'\t' "$n/forms.txt" || true)
   [ "$c" -eq "$NEG_FUNCTIONS" ] || { echo "expected $NEG_FUNCTIONS $lang forms, found $c" >&2; exit 1; }
 done
 [ "$(wc -l < "$n/forms.txt")" -eq $((2 * NEG_FUNCTIONS)) ] || { echo "unexpected lines in forms.txt" >&2; exit 1; }
@@ -303,7 +303,7 @@ neg_teeth() { # NAME SED-SCRIPT EXPECTED-COUNT
   set -e
   [ "$rc" -eq 1 ] || { cat "$log" >&2; echo "negation teeth $1: expected exit code 1, got $rc" >&2; exit 1; }
   if grep '^ERROR' "$log" >&2; then echo "negation teeth $1: the Rust did not parse" >&2; exit 1; fi
-  c=$(grep -c '^MISMATCH rust ' "$log")
+  c=$(grep -c '^MISMATCH rust ' "$log" || true)
   [ "$c" -eq "$3" ] && [ "$(grep -c '^MISMATCH ' "$log")" -eq "$3" ] \
     || { cat "$log" >&2; echo "negation teeth $1: expected $3 Rust mismatches and no other, found $c" >&2; exit 1; }
   python3 -I "$tc" set "$rec" "neg.$1" "$c"

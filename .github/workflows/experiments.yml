@@ -614,8 +614,7 @@ jobs:
   # consumer that generates Rust and WESL from the xorshift32 model through the libraries, and
   # checks its committed output (drift, layer fingerprints, printer round trip, WESL link, cargo
   # tests per feature, teeth, mutation testing), and how the printers write unary minus;
-  # --exhaustive (every nonzero u32 and the full
-  # period) on the daily schedule and manual runs. It uploads the evidence of the units that the
+  # --exhaustive (every nonzero u32 and the full period) on the daily schedule and manual runs. It uploads the evidence of the units that the
   # suite owns (governance/units/f32-neg-print/) for the placement report, with the suite named
   # in the envelope. It restores the shared library builds and saves its own build on main.
   generation:
