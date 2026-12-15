@@ -1,0 +1,15 @@
+# Float32ModelBridge: a bridge between Lean core's logical model of `Float32`
+# (`Float32.Model`, Lean v4.36.0) and the shared library's binary32 model on bit patterns
+# (`Evidentc.Binary32`): proofs that they agree bit for bit, checks on samples, the runtime
+# `Float32` against its model, and witnesses of the differences. Lean core and evidentc only
+# (no mathlib).
+name = "float32-model-bridge"
+defaultTargets = ["Float32ModelBridge"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "Float32ModelBridge"
