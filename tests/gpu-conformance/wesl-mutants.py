@@ -238,7 +238,7 @@ def outcome(module, function, p, failed, passed):
         return f"error: failed tests {failed}, expected only {gpu}"
     if mod["link"] not in passed:
         return f"error: {mod['link']} did not pass"
-    if mismatch not in out:
+    if mismatch not in failure_text(p.stdout, gpu):
         return "error: the GPU test failed without the vector-mismatch assertion"
     return "detected"
 
