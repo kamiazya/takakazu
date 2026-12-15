@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "arithmetic of residues modulo m on u32 (add, sub, neg, mul, pow) and reconstruction from two coprime moduli by Garner's formula, with generated Rust and WESL kernels, Lean v4.19.0"
+ "scope": "arithmetic of residues modulo m on u32 (add, sub, neg, mul, pow) and reconstruction from two coprime moduli by Garner's formula, with generated Rust and WESL kernels, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "cbb4eea4ab85a1f64ca39a8b6fa229ba28f75e61",
+  "path": "experiments/modular-arithmetic",
+  "last-revision": "cbb4eea4ab85a1f64ca39a8b6fa229ba28f75e61"
+ }
 }
