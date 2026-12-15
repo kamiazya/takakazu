@@ -118,10 +118,11 @@ boundaries):
               [target.*]) of each Cargo.toml, and its Cargo.lock, which must exist and hold
               every direct dependency. Cargo edges are facts only: no closure rule reads
               them.
-  CI          For each experiment, the artifact placement-evidence-<experiment>/ of the
-              experiments workflow: envelope.json (the outcome of its check.sh, and the commit
-              it ran on), axioms.txt (the output of `lake env lean Axioms.lean` after a
-              successful check) and the claims manifests under out/. Their content is trusted
+  CI          For each experiment, the directory placement-evidence-<experiment>/ of the
+              experiments workflow (in the artifact of its check job, which the
+              placement-report job moves up): envelope.json (the outcome of its check.sh,
+              and the commit it ran on), axioms.txt (the output of `lake env lean
+              Axioms.lean` after a successful check) and the claims manifests under out/. Their content is trusted
               as written by the workflow at the commit it names; a different commit is a
               problem, and the evidence then does not bind to the revision. A theorem
               counts as proven only on ALLOWED_AXIOMS: in axioms.txt by its report, in a

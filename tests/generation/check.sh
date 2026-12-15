@@ -495,10 +495,11 @@ clean_crate() { # MANIFEST
 
 step "8. cargo test of expected/, then cargo hack test --each-feature and --all-features"
 clean_crate "$crate/Cargo.toml"
-cargo test "${lt[@]}" --manifest-path "$crate/Cargo.toml" 2>&1 | tee out/cargo-test.log
-cargo hack test "${lt[@]}" --manifest-path "$crate/Cargo.toml" --each-feature 2>&1 | tee out/cargo-hack-each.log
-cargo hack test "${lt[@]}" --manifest-path "$crate/Cargo.toml" --all-features 2>&1 | tee out/cargo-hack-all.log
+cargo test "${lt[@]}" --manifest-path "$crate/Cargo.toml" -- --show-output 2>&1 | tee out/cargo-test.log
+cargo hack test "${lt[@]}" --manifest-path "$crate/Cargo.toml" --each-feature -- --show-output 2>&1 | tee out/cargo-hack-each.log
+cargo hack test "${lt[@]}" --manifest-path "$crate/Cargo.toml" --all-features -- --show-output 2>&1 | tee out/cargo-hack-all.log
 # What the opt-in GPU test did: matched on an adapter, or skipped without one.
+# The line goes through the harness's capture and --show-output prints it after the tests, whole.
 # Each run with the feature gpu-test must print one of the two; nothing else is required.
 for log in out/cargo-hack-each.log out/cargo-hack-all.log; do
   grep -Eq '^generation-reference gpu-test: (SKIPPED, .*: the WESL function random::xorshift32::xorshift32_step was not run|random::xorshift32::xorshift32_step matched [0-9]+ vectors)' "$log" \
