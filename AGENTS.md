@@ -59,7 +59,7 @@ What differs from the defaults goes in an optional `experiments/<name>/ci.json`.
 | `exhaustive-schedule` | `false` | `true` moves the `exhaustive-args` from pushes to `main` to the daily scheduled run of the default branch, which checks only the experiments with this key; manual runs keep them. Pushes to `main` then run `check.sh` without arguments, as pull requests do. For a check whose exhaustive form is too slow for every push; requires `exhaustive-args`. |
 | `cache-lake-packages` | `false` | CI caches the Lake build outputs (`.lake/build`) and fetches the dependencies under `.lake/packages` in every job (`lake exe cache get` for mathlib). `true` also caches the experiment's `.lake/packages`, about 2 GB with mathlib of the 10 GB that the repository's caches may hold: set it only where an executable imports mathlib, so that Lake compiles the C code of mathlib into the packages (`derive-rayleigh`). |
 
-For example, `experiments/decimal/ci.json`:
+For example, a `ci.json` for an experiment that uses two others and Rust:
 
 ```json
 {

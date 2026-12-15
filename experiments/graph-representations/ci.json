@@ -1,4 +1,0 @@
-{
-  "tools": ["naga-cli", "rust-toolchain"],
-  "lake-dependencies": ["certifying-bfs", "graph-generators"]
-}
