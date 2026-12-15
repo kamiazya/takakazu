@@ -767,7 +767,6 @@
 'Evidentc.Wesl.close_sound' depends on axioms: [propext, Quot.sound]
 'Evidentc.Wesl.close_visited' depends on axioms: [propext, Quot.sound]
 'Evidentc.Wesl.close_work' depends on axioms: [propext, Quot.sound]
-'Evidentc.Wesl.emittedPackage_layout' depends on axioms: [propext, Quot.sound]
 'Evidentc.Wesl.escape_append_inj' depends on axioms: [propext]
 'Evidentc.Wesl.evalFn_linkDecl' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Wesl.find?_linkDecl' depends on axioms: [propext, Classical.choice, Quot.sound]
