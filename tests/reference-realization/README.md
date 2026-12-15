@@ -1,6 +1,6 @@
 # reference-realization
 
-A reference realization of `e^x`, independent of the fixed-precision lowering, against which the binary32 program of [`experiments/exp-f32`](../exp-f32/) is compared. The reference computes, for a binary32 input `x`, two dyadic numbers `lo ≤ e^x ≤ hi` with exact integer and rational arithmetic rounded outward, and a theorem proves that every enclosure it returns contains `e^x` (`ReferenceRealization.enclose_sound`, against mathlib's `Real.exp`). The comparison then measures the program's result against the enclosure, exactly, on a stated sample, and reports what it observed separately from what exp-f32 proves for every input.
+A reference realization of `e^x`, independent of the fixed-precision lowering, against which the binary32 program of [`experiments/exp-f32`](../../experiments/exp-f32/) is compared. The reference computes, for a binary32 input `x`, two dyadic numbers `lo ≤ e^x ≤ hi` with exact integer and rational arithmetic rounded outward, and a theorem proves that every enclosure it returns contains `e^x` (`ReferenceRealization.enclose_sound`, against mathlib's `Real.exp`). The comparison then measures the program's result against the enclosure, exactly, on a stated sample, and reports what it observed separately from what exp-f32 proves for every input.
 
 The two kinds of evidence answer different questions:
 

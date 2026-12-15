@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the checks of the reference-realization experiment.
+# Run the checks of the reference-realization test suite.
 # Exit code 0 means every check passed. On the first failure, print which check failed
 # and exit with a nonzero code.
 #
@@ -24,7 +24,7 @@
 # by scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong
 # count must fail that verification.
 #
-# Usage: bash experiments/reference-realization/check.sh [--exhaustive]
+# Usage: bash tests/reference-realization/check.sh [--exhaustive]
 set -euo pipefail
 
 exhaustive=0
@@ -93,7 +93,7 @@ python3 "$tc" set "$rec" independence.imports "none"
 # No production code may use the reference: nothing in experiments/exp-f32
 # names this experiment or its package.
 uses=$(grep -rlE 'ReferenceRealization|reference_realization|reference-realization' \
-  ../exp-f32 --exclude-dir=.lake --exclude-dir=out || true)
+  ../../experiments/exp-f32 --exclude-dir=.lake --exclude-dir=out || true)
 if [ -n "$uses" ]; then
   echo "production code or the target experiment uses the reference: $uses" >&2
   exit 1
