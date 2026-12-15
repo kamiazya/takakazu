@@ -7,8 +7,8 @@
  "scope": "CRC-16/CCITT-FALSE over six bytes, as Rust and WESL, Lean v4.19.0",
  "external": {
   "repository": "kamiazya/takakazu",
-  "commit": "fa0fd4276584e95b6938d60d8287314134dcd7df",
+  "commit": "6b76a4282c22d0db4a8812f206755a609385a3a8",
   "path": "experiments/crc16",
-  "last-revision": "fa0fd4276584e95b6938d60d8287314134dcd7df"
+  "last-revision": "6b76a4282c22d0db4a8812f206755a609385a3a8"
  }
 }
