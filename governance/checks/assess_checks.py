@@ -363,6 +363,17 @@ closure_control("evident-std-core: an experiment that requires evident only",
 closure_control("evident-std-core: an experiment that requires evidentc",
                 [("e", ["evidentc"])] + SHARED, ["e"], "forbidden", ["evidentc"], 1,
                 "evident-std-core")
+# Shared mathematics allows mathlib and evident (version 4), and still forbids evidentc, also
+# when only evident would reach it.
+closure_control("shared-math: an experiment that requires mathlib and evident",
+                [("e", ["mathlib", "evident"]), ("mathlib", ["batteries"]), ("batteries", [])] + SHARED,
+                ["e"], "allowed", [], 0)
+closure_control("shared-math: an experiment that requires evidentc",
+                [("e", ["mathlib", "evidentc"]), ("mathlib", [])] + SHARED,
+                ["e"], "forbidden", ["evidentc"], 1)
+closure_control("shared-math: an evident that required evidentc",
+                [("e", ["evident"]), ("evident", ["evidentc"]), ("evidentc", [])],
+                ["e"], "forbidden", ["evidentc"], 1)
 code, out, err = run({"schema": "takakazu.placement.dependency-graph/1", "destination": "retain",
                       "roots": [], "packages": []})
 if code != 2 or "no dependency-closure rule" not in err:
