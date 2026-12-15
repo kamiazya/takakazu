@@ -8,7 +8,7 @@ name: experiments
 # manual run check every experiment; the daily scheduled run checks only the experiments whose
 # ci.json sets exhaustive-schedule, with their exhaustive-args. The final job, `experiments`, is
 # the required check; the `placement-report` job, which is not required, assesses every
-# placement unit from the evidence that each check job (and the ir-fuzz job) uploads. The
+# placement unit from the evidence that each check job (and the ir-fuzz and generation jobs) uploads. The
 # `library`, `governance`, `ir-fuzz` and `generation` jobs run on every event.
 on:
   # Runs on every pull request so that it can be a required status check.
@@ -366,7 +366,7 @@ jobs:
   # no evidence, so that such a pull request still shows the assessment of every unit.
   placement-report:
     name: placement report
-    needs: [discover, check, ir-fuzz]
+    needs: [discover, check, ir-fuzz, generation]
     if: always() && needs.discover.result == 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -614,9 +614,9 @@ jobs:
   # consumer that generates Rust and WESL from the xorshift32 model through the libraries, and
   # checks its committed output (drift, layer fingerprints, printer round trip, WESL link, cargo
   # tests per feature, teeth, mutation testing); --exhaustive (every nonzero u32 and the full
-  # period) on the daily schedule and manual runs. It is test infrastructure, not a placement
-  # unit, so it uploads no placement evidence. It restores the shared library builds and saves
-  # its own build on main.
+  # period) on the daily schedule and manual runs. It uploads the evidence of the units that the
+  # suite owns (governance/units/f32-neg-print/) for the placement report, with the suite named
+  # in the envelope. It restores the shared library builds and saves its own build on main.
   generation:
     name: generation
     runs-on: ubuntu-26.04
@@ -710,6 +710,26 @@ jobs:
         run: |
           # shellcheck disable=SC2086
           bash "$SUITE_DIR/check.sh" $EXHAUSTIVE_ARGS
+      # The evidence of this run for the placement report, in the form of a check job's, with
+      # the suite named in the envelope (scripts/placement-collect.py, evidence_artifact).
+      - name: Collect placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        env:
+          OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          dest="$RUNNER_TEMP/placement-evidence-tests-generation"
+          mkdir -p "$dest"
+          python3 -I -c 'import json, os, sys
+          json.dump({"suite": "generation", "outcome": os.environ["OUTCOME"],
+                     "sha": os.environ["GITHUB_SHA"]}, sys.stdout)' > "$dest/envelope.json"
+      - name: Upload placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: placement-evidence-tests-generation
+          path: ${{ runner.temp }}/placement-evidence-tests-generation
+          if-no-files-found: error
+          retention-days: 30
       - name: Save the build of the suite
         if: github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.lake-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
