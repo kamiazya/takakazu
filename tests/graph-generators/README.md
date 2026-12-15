@@ -172,7 +172,7 @@ generators.
 ## Running
 
 ```sh
-bash experiments/graph-generators/check.sh
+bash tests/graph-generators/check.sh
 ```
 
 It needs Lean (through `elan`) and Python 3. The coverage of the certifying-bfs graphs is measured
@@ -180,6 +180,6 @@ by hand. The script needs the branch `certifying-bfs` fetched as `origin/certify
 writable `$TMPDIR`:
 
 ```sh
-bash experiments/graph-generators/measure-bfs-coverage.sh            # compare with the record
-bash experiments/graph-generators/measure-bfs-coverage.sh --update   # replace the record
+bash tests/graph-generators/measure-bfs-coverage.sh            # compare with the record
+bash tests/graph-generators/measure-bfs-coverage.sh --update   # replace the record
 ```

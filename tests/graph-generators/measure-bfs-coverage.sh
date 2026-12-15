@@ -10,7 +10,7 @@
 # classify`), write the record (coverage_record.py) and compare it with the committed
 # records/certifying-bfs.json, the date apart. The worktree is removed at the end.
 #
-# Usage: bash experiments/graph-generators/measure-bfs-coverage.sh [REV]
+# Usage: bash tests/graph-generators/measure-bfs-coverage.sh [REV]
 #   --update  write the new record to records/certifying-bfs.json instead of comparing
 set -euo pipefail
 
