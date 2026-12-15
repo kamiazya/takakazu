@@ -94,7 +94,7 @@ echo "negative control: the flipped bit was found, once in each set of xorshift3
 crate=../generation/expected
 echo "== crate gpu-test"
 cargo test --locked --manifest-path "$crate/Cargo.toml" --target-dir target --features gpu-test \
-  -- --test-threads=1 > out/crate-gpu-test.txt 2>&1 || { cat out/crate-gpu-test.txt; echo "crate gpu-test failed" >&2; exit 1; }
+  -- --test-threads=1 --show-output > out/crate-gpu-test.txt 2>&1 || { cat out/crate-gpu-test.txt; echo "crate gpu-test failed" >&2; exit 1; }
 grep 'generation-reference gpu-test:' out/crate-gpu-test.txt
 if grep -q 'gpu-test: SKIPPED' out/crate-gpu-test.txt \
   || [ "$(grep -c 'generation-reference gpu-test: .* matched' out/crate-gpu-test.txt)" -ne 4 ]; then
@@ -110,7 +110,7 @@ sed -i '0,/x << 13u/s//x << 12u/' out/crate-mutant/src/shaders/random/xorshift32
 grep -q 'x << 12u' out/crate-mutant/src/shaders/random/xorshift32.wesl
 set +e
 cargo test --locked --manifest-path out/crate-mutant/Cargo.toml --target-dir target --features gpu-test \
-  --no-fail-fast -- --test-threads=1 > out/crate-mutant.txt 2>&1
+  --no-fail-fast -- --test-threads=1 --show-output > out/crate-mutant.txt 2>&1
 code=$?
 set -e
 failed=$(grep -E '^test .* \.\.\. FAILED$' out/crate-mutant.txt | sed -E 's/^test (.*) \.\.\. FAILED$/\1/')

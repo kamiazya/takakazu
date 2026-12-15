@@ -78,7 +78,8 @@ a survivor counts only if every GPU test reported its `matched` line.
 
 Before the mutants, the unmutated copy must pass every test with every WESL function run on
 the GPU (no SKIPPED line, one `matched` line per GPU test). Everything runs `cargo test --locked
---features gpu-test --no-fail-fast -- --test-threads=1` (RUSTFLAGS=-Dwarnings), so it needs a
+--features gpu-test --no-fail-fast -- --test-threads=1 --show-output` (RUSTFLAGS=-Dwarnings;
+the test lines go through the harness capture, which --show-output prints), so it needs a
 Vulkan adapter (run.sh makes lavapipe the only one).
 
 The output has one line per mutant, then per class `  CLASS MUTANTS DETECTED REJECTED`, then
@@ -197,7 +198,7 @@ def cargo_test(work, target_dir):
     env["RUSTFLAGS"] = "-Dwarnings"
     cmd = ["cargo", "test", "--locked", "--manifest-path", os.path.join(work, "Cargo.toml"),
            "--target-dir", target_dir, "--features", "gpu-test", "--no-fail-fast",
-           "--", "--test-threads=1"]
+           "--", "--test-threads=1", "--show-output"]
     p = subprocess.run(cmd, env=env, capture_output=True, text=True)
     failed = re.findall(r"^test (\S+) \.\.\. FAILED$", p.stdout, re.M)
     passed = re.findall(r"^test (\S+) \.\.\. ok$", p.stdout, re.M)
