@@ -14,7 +14,7 @@
 # every output word to equal the Rust module of that crate (exit code 0); then a negative
 # control: a copy of the entry in which xorshift32_step flips bit 0 of item 7 must fail with
 # exactly one mismatched word in each set. Then the opt-in GPU test of that crate (cargo test
-# --features gpu-test), which must run its one function, and its negative control: a copy of
+# --features gpu-test), which must run its four functions, and its negative control: a copy of
 # the crate with one changed WESL constant must fail exactly that module's GPU test. Then the
 # record of the run (record.sh):
 # out/lavapipe-record.json must equal records/lavapipe.json, the date apart. Then the u32 heat
@@ -84,7 +84,10 @@ echo "negative control: the flipped bit was found, once in each set of xorshift3
 
 # The opt-in GPU test of the reference crate (cargo test --features gpu-test of
 # tests/generation/expected), on the same driver: it must run (not print that it skipped) and
-# match on its one function. The generation job of the experiments workflow has no Vulkan
+# match on its four functions: xorshift32_step, and the fixtures of compiler constructs
+# array_state_next (an array return value), array_state_advance (a whole-array store through a
+# pointer) and guarded_div_rem (nine parameters, a division and a remainder by a guarded
+# divisor). The generation job of the experiments workflow has no Vulkan
 # driver, so there that test only prints that it skipped; this is where it runs. Then a copy of
 # the crate whose WESL module random/xorshift32 has its first shift amount changed from 13u to
 # 12u must make exactly the GPU test of that module fail.
@@ -94,8 +97,8 @@ cargo test --locked --manifest-path "$crate/Cargo.toml" --target-dir target --fe
   -- --test-threads=1 > out/crate-gpu-test.txt 2>&1 || { cat out/crate-gpu-test.txt; echo "crate gpu-test failed" >&2; exit 1; }
 grep 'generation-reference gpu-test:' out/crate-gpu-test.txt
 if grep -q 'gpu-test: SKIPPED' out/crate-gpu-test.txt \
-  || [ "$(grep -c 'generation-reference gpu-test: .* matched' out/crate-gpu-test.txt)" -ne 1 ]; then
-  echo "crate gpu-test: expected 1 function run and matched, none skipped" >&2
+  || [ "$(grep -c 'generation-reference gpu-test: .* matched' out/crate-gpu-test.txt)" -ne 4 ]; then
+  echo "crate gpu-test: expected 4 functions run and matched, none skipped" >&2
   exit 1
 fi
 
@@ -118,10 +121,10 @@ if [ "$code" = 0 ] || [ "$failed" != "random_xorshift32_tests::wesl_on_gpu_match
 fi
 echo "crate gpu-test negative control: only $failed failed"
 
-# Mutation testing of that GPU test (wesl-mutants.py): 19 mutants of the WESL body of
-# xorshift32_step in five semantic classes must each fail only the GPU test, on its
-# vector-mismatch assertion, and 3 invalid mutants must each be rejected before execution (at
-# build or by naga at link).
+# Mutation testing of those GPU tests (wesl-mutants.py): each semantic mutant of a generated
+# WESL module, in classes by compiler construct, must fail only the GPU test of the mutated
+# function, on its vector-mismatch assertion; 3 equivalent mutants must survive, and 3 invalid
+# ones must each be rejected before execution (at build or by naga at link).
 echo "== crate gpu-test mutation testing"
 python3 wesl-mutants.py --crate "$crate" --work out/wesl-mutants --target-dir target | tee out/wesl-mutants.txt
 
