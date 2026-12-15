@@ -44,4 +44,4 @@ import F32Transcendentals
 #print axioms Evidentc.Ir.FExpr.toWgsl_evalF32
 #print axioms Evidentc.Ir.FExpr.exponentField_evalWith_rne
 #print axioms Evidentc.Ir.FExpr.exponentField_evalWith_rne_exact
-#print axioms Evidentc.Binary32.ofU32_exact_of_lt
+#print axioms Evident.Numerics.Binary32.ofU32_exact_of_lt

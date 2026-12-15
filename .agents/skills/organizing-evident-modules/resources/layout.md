@@ -10,6 +10,7 @@ Candidate areas, used only when there is content for them:
 | Responsibility | Implementation area |
 | --- | --- |
 | Contracts and evidence | `Evident.Verification` (Contract, Assurance, Certificate) |
+| Number formats and their arithmetic | `Evident.Numerics` (Binary32) |
 | Mathematical building blocks | `Evident.Math` (Types, Algebra, Numeric, ...), `Evident.Data` (Array, Sequence, Shape, Tensor, Graph, Stream) |
 | Computation composition | `Evident.Computation` (Relation, State, Dataflow, Outcome), `Evident.Language` (Grammar, Automata, Parser) |
 | Domain assets | `Evident.Algorithms` (Random, Scan, Sort, Search), `Evident.Coding` (Checksum, ErrorCorrection, Codec), `Evident.Signal`, `Evident.Image` |

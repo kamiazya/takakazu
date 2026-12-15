@@ -28,3 +28,13 @@ still use the old names, so moves are done in this order, in one pull request:
 
 Generated files that embed names (manifests, reports) must regenerate to the same bytes, or the
 pull request explains each difference.
+
+**Exception: a move out of Evidentc whose names are used in many places.** When the moved names
+are written in many files, often as short names inside `namespace Evidentc`, and many of those
+files need mathlib, the old names may instead be kept by `export` in the old namespace (as
+`Evidentc/Target/Binary32.lean` does for `Evident.Numerics.Binary32`). An exported name is the
+same constant, so `rw`, `simp` and instances keep working, where an `abbrev` or `theorem` alias is
+a different constant; and it gives no deprecation warning. Steps 2 and 3 then become: export
+every public name, check in `tests/library/EntryModules.lean` that each old name resolves to the
+same constant, and migrate the consumers in later pull requests, before the export is deprecated.
+The pull request names the exception and why.
