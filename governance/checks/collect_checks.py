@@ -31,8 +31,10 @@ on small git repositories built for each case.
    that was not moved out) and a unit with no experiment; and each way the provenance of
    a unit moved to an external research repository can be malformed (a short or uppercase
    commit SHA, a SHA with a final newline, a missing or unknown field, a destination other
-   than retain, a path that leaves its repository, a repository that is not <owner>/<name>),
-   beside a well-formed one, which is read.
+   than retain at a commit other than its last revision or at a path other than its
+   experiment's, a path that leaves its repository, a repository that is not <owner>/<name>),
+   beside a well-formed one and a well-formed archived one of another destination, which are
+   read.
 
 An incomplete reading must make a closure incomplete, never allowed; every failure here is an
 error (exit code 1), never a skipped check.
@@ -895,8 +897,15 @@ name = "Alpha"
         ("no path", {"drop": ("path",)}, "external must have exactly the keys"),
         ("no last revision", {"drop": ("last-revision",)}, "external must have exactly the keys"),
         ("an unknown provenance field", {"branch": "main"}, "external must have exactly the keys"),
-        ("a destination other than retain", {"destinations": ("retain", "model-kernel")},
-         "a unit moved to an external repository has the one destination retain"),
+        ("another destination at a commit other than its last revision",
+         {"destinations": ("model-kernel",), "path": "experiments/gone"},
+         "a unit with a destination other than retain is archived in this repository"),
+        ("another destination at a path other than its experiment",
+         {"destinations": ("model-kernel",), "commit": "5" * 40},
+         "a unit with a destination other than retain is archived in this repository"),
+        ("retain and another destination at an external path",
+         {"destinations": ("retain", "model-kernel")},
+         "a unit with a destination other than retain is archived in this repository"),
         ("a path that leaves its repository", {"path": "results/../../x"},
          "external path 'results/../../x' is not a relative path"),
         ("an absolute path", {"path": "/results/gone"},
@@ -910,6 +919,16 @@ name = "Alpha"
         fail(f"a well-formed moved unit: exit {code}: {err.strip()}")
     else:
         print("read: a well-formed moved unit")
+    # An experiment without a consumer archived in this repository: a unit of another
+    # destination, at the revision where its check last passed, with its experiment's path.
+    archived = build(tmp, unit_files([moved_unit(destinations=("model-kernel",),
+                                                 commit="5" * 40, path="experiments/gone")]))
+    code, _, err = collect_raw("graph", str(archived), "alpha/package", "evidentc-core",
+                               "--assess", assess)
+    if code != 0:
+        fail(f"a well-formed archived unit: exit {code}: {err.strip()}")
+    else:
+        print("read: a well-formed archived unit")
 
     # A unit's owner: the forms of the policy are read, and each other owner stops the
     # collector, for that reason.
