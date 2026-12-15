@@ -36,8 +36,9 @@ on:
       - "docs/placement-policy.md"
       - "AGENTS.md"
   # The exhaustive checks of the ir-fuzz job, and of any experiment with exhaustive-schedule in
-  # ci.json (none at present), which pushes to main run in their short form. GitHub runs a
-  # schedule on the default branch only.
+  # ci.json (none at present), which pushes to main run in their short form, and those of the
+  # reference-realization job, which pushes to main also run. GitHub runs a schedule on the
+  # default branch only.
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -867,14 +868,15 @@ jobs:
 
   # The reference realization of e^x (tests/reference-realization/check.sh), on every event,
   # with --exhaustive (every input of the binade [1, 2) added to the comparison) on every event
-  # but a pull request, as when it was an experiment with exhaustive-args. check.sh fetches the mathlib build cache itself. It uploads the
+  # but a pull request, as when it was an experiment with exhaustive-args, and under the 30
+  # minutes of its former ci.json. check.sh fetches the mathlib build cache itself. It uploads the
   # evidence of the unit it owns (governance/units/reference-realization/) for the placement
   # report, with the suite named in the envelope. It restores the shared library builds and
   # saves its own build on main.
   reference-realization:
     name: reference-realization
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 40
     env:
       SUITE_DIR: tests/reference-realization
     steps:
@@ -926,7 +928,7 @@ jobs:
           EXHAUSTIVE_ARGS: ${{ github.event_name != 'pull_request' && '--exhaustive' || '' }}
         run: |
           # shellcheck disable=SC2086
-          bash "$SUITE_DIR/check.sh" $EXHAUSTIVE_ARGS
+          timeout --kill-after=60 30m bash "$SUITE_DIR/check.sh" $EXHAUSTIVE_ARGS
       # The evidence of this run for the placement report, in the form of a check job's, with
       # the suite named in the envelope (scripts/placement-collect.py, evidence_artifact).
       - name: Collect placement evidence
