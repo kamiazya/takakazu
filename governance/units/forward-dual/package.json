@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "dual numbers and forward-mode differentiation of one-variable rational expressions, with the derivative proven over the reals with mathlib and value and tangent functions generated as Rust and WESL over binary32, Lean v4.19.0"
+ "scope": "dual numbers and forward-mode differentiation of one-variable rational expressions, with the derivative proven over the reals with mathlib and value and tangent functions generated as Rust and WESL over binary32, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "0c83191dcdec797eaa2bcf5238eca55232cce838",
+  "path": "experiments/forward-dual",
+  "last-revision": "0c83191dcdec797eaa2bcf5238eca55232cce838"
+ }
 }
