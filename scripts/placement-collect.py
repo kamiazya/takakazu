@@ -63,11 +63,24 @@ external research repository keeps its file, its name and its other keys, and ha
 `external` (docs/placement-policy.md, Moved to an external research repository): an object
 with exactly the keys of EXTERNAL_KEYS, `repository` as <owner>/<name>, `commit` and
 `last-revision` each a full commit SHA (40 lowercase hexadecimal digits), and `path` a
-relative path with no empty, `.` or `..` component. Its one destination is retain. Anything
-else stops the collector. Whether that commit exists and holds the result at that path, and
-whether last-revision is a commit of this repository, is not read here: the external
-repository is not in the repository, and the pull request that moves the result shows it.
+relative path with no empty, `.` or `..` component. A unit whose destinations are other
+than the one destination retain is an archived record of an experiment without a consumer
+outside this repository (ARCHIVED below). Anything else stops the collector. Whether that
+commit exists and holds the result at that path, and whether last-revision is a commit of
+this repository, is not read here: the external repository is not in the repository, and
+the pull request that moves the result shows it.
 The unit is assessed as any other; its experiment is gone, so no evidence of it is read.
+
+ARCHIVED. An experiment without a consumer outside this repository may be archived in this
+repository itself (docs/placement-policy.md, Archived in this repository): its units keep
+their destinations,
+whatever they are, and gain `external` with `repository` this repository, `commit` and
+`last-revision` the same commit of main at which its check last passed, and `path`
+experiments/<experiment>. For a unit of any destination other than the one destination
+retain, a `commit` other than its `last-revision`, or a `path` other than
+experiments/<experiment>, stops the collector. That `repository` names this repository is
+not read here (the collector does not know the name of the repository it reads); the pull
+request that archives the experiment shows it.
 
 What is read, and the trust boundary of each reading (docs/placement-policy.md, Trust
 boundaries):
@@ -902,8 +915,6 @@ def external_problem(unit):
     e = unit["external"]
     if not isinstance(e, dict) or set(e) != set(EXTERNAL_KEYS):
         return "external must have exactly the keys " + ", ".join(EXTERNAL_KEYS)
-    if unit["destinations"] != ["retain"]:
-        return "a unit moved to an external repository has the one destination retain"
     if not isinstance(e["repository"], str) or not REPOSITORY.fullmatch(e["repository"]):
         return f"external repository {e['repository']!r} is not <owner>/<name>"
     for key in ("commit", "last-revision"):
@@ -914,6 +925,12 @@ def external_problem(unit):
     if not isinstance(path, str) or not path or path.startswith("/") or "\\" in path \
             or any(part in ("", ".", "..") for part in path.split("/")):
         return f"external path {path!r} is not a relative path with no empty, . or .. component"
+    # A unit of any other destination is archived only in this repository, at the revision
+    # where its check last passed (ARCHIVED).
+    if unit["destinations"] != ["retain"] and (
+            e["commit"] != e["last-revision"] or path != f"experiments/{unit.get('experiment')}"):
+        return ("a unit with a destination other than retain is archived in this repository: "
+                "its commit is its last-revision and its path is experiments/<experiment>")
     return None
 
 
