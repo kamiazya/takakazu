@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "the xorshift32 chip word and the state after 32 steps, as Rust and WESL, Lean v4.19.0"
+ "scope": "the xorshift32 chip word and the state after 32 steps, as Rust and WESL, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "6b76a4282c22d0db4a8812f206755a609385a3a8",
+  "path": "experiments/chip-word",
+  "last-revision": "6b76a4282c22d0db4a8812f206755a609385a3a8"
+ }
 }
