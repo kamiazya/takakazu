@@ -1,6 +1,7 @@
 # The check of the Rust and WGSL printers of evidentc on the reference output of
 # tests/generation, used by check.sh: it parses the printed text back (syn for Rust, naga for
-# WGSL) and compares the result with the AST it was printed from. Not distributed.
+# WGSL) and compares the result with the AST it was printed from; and src/bin/neg-print-check.rs,
+# the same on the negation cases (F32NegPrint.lean, check.sh step 6). Not distributed.
 [package]
 name = "generation-printer-check"
 version = "0.0.0"

@@ -6,8 +6,12 @@
 # exit with a nonzero code.
 #
 # Steps:
-#  1. lake build (the model, its contract, the lowerings with their proofs, the WESL package
-#     with its layout theorem, the generator) and the axioms of the main theorems;
+#  1. lake build of evident-std alone and of the shared evidentc library alone, then of this
+#     package (the model, its contract, the lowerings with their proofs, the WESL package with
+#     its layout theorem, the generator, the negation cases of step 6); every Lean process of
+#     the evidentc build, of the negation cases and of the axioms under a bound of 3 GiB of
+#     resident memory (scripts/lean-mem.py); no native_decide in the Lean files; the axioms of
+#     the main theorems;
 #  2. drift: generate.sh writes the generated files into a temporary directory; with the
 #     hand-kept Cargo.toml and Cargo.lock of expected/ they must equal expected/, the manifest
 #     with its layer fingerprints and cost included, and Cargo.lock must be up to date with
@@ -22,26 +26,36 @@
 #     AST it was printed from (canonical form of Reference.Canonical); the text as four broken
 #     printers would print it (<< and >> swapped, ^ printed as |, in Rust and in WGSL) must
 #     fail;
-#  6. link: link-check links the link entry of the model with the wesl compiler against the
+#  6. negation: the Rust and WGSL that the shared printers print for the negation cases
+#     (F32NegPrint.lean, NEG_FUNCTIONS functions in each language), parsed back with syn and
+#     with naga (validated), have the trees they were printed from (neg-print-check); naga-cli
+#     validates the WGSL and rustc -D warnings compiles the Rust. Teeth: the Rust with the
+#     parentheses of a negated receiver dropped must fail the comparison on exactly
+#     NEG_RECEIVER functions, with `-(n as f32)` written `-n as f32` on exactly NEG_CONVERSION,
+#     and parse in both; `-(-x)` written `--x` must not parse as WGSL and must not compile as
+#     Rust under -D warnings (the lint double_negations);
+#  7. link: link-check links the link entry of the model with the wesl compiler against the
 #     WESL package of expected/, requires as many package functions as the Lean linking model
 #     keeps, and naga validates the linked WGSL; an entry that imports and calls an undeclared
 #     name must fail with wesl's message that the module has no such declaration, and one with
 #     a wrong expected count must fail;
-#  7. cargo test of expected/, then cargo hack test --each-feature and --all-features (the
+#  8. cargo test of expected/, then cargo hack test --each-feature and --all-features (the
 #     opt-in GPU test runs where a Vulkan adapter is found, and otherwise prints that it was
 #     skipped);
-#  8. teeth: in a copy of expected/ with the first shift amount of the Rust step changed, exactly
+#  9. teeth: in a copy of expected/ with the first shift amount of the Rust step changed, exactly
 #     the vector test fails; in a copy whose link entry imports and calls an undeclared name,
 #     exactly the link test fails, with the same message;
-#  9. mutation testing (mutants.py): every mutant of the generated Rust step fails the vector
+# 10. mutation testing (mutants.py): every mutant of the generated Rust step fails the vector
 #     test; the numbers of mutants and of detected mutants must equal MUTANTS below;
-# 10. --exhaustive only: in release mode, every nonzero u32 stays nonzero under the Rust step
+# 11. --exhaustive only: in release mode, every nonzero u32 stays nonzero under the Rust step
 #     and xorshift32_next agrees with it, and the period from seed 1 is 2^32 - 1;
-# 11. tested claims: the steps above record what they observe (rustc, naga-cli and host, the
+# 12. tested claims: the steps above record what they observe (rustc, naga-cli and host, the
 #     crate versions of the Cargo.lock files, the vector counts, the mutant counts, the GPU
-#     count when an adapter is found, the exhaustive counts) in out/tested-claims.json;
-#     scripts/tested-claims.py verify requires expected/manifest.json to state them (rules in
-#     tested-claims.txt), and fails on the manifest with a wrong count of detected mutants.
+#     count when an adapter is found, the exhaustive counts, and the negation counts of
+#     step 6) in out/tested-claims.json; scripts/tested-claims.py verify requires
+#     expected/manifest.json to state them (rules in tested-claims.txt; the negation counts
+#     are stated in README.md, not in the manifest, and step 6 requires them to equal the
+#     NEG_* numbers below), and fails on the manifest with a wrong count of detected mutants.
 #
 # Requires lake, cargo and rustc 1.97.1 or later (the MSRV of wesl 0.6.0; with rustup, for
 # example RUSTUP_TOOLCHAIN=1.97.1), cargo-hack, naga-cli 30.0.2, python3, sha256sum, and
@@ -53,6 +67,11 @@ set -euo pipefail
 
 # The number of Rust mutants of xorshift32_step that mutants.py makes; all must be detected.
 MUTANTS=15
+# Step 6: the number of negation cases (functions in each language), and of Rust functions
+# that the receiver and the conversion teeth change; README.md states these numbers.
+NEG_FUNCTIONS=61
+NEG_RECEIVER=6
+NEG_CONVERSION=1
 
 exhaustive=0
 case "${1:-}" in
@@ -94,7 +113,7 @@ echo "naga $(naga --version)"
 
 mkdir -p out
 # What the checks observe, for the tested claims of expected/manifest.json
-# (scripts/tested-claims.py; rules in tested-claims.txt, verified in step 11). The claims name
+# (scripts/tested-claims.py; rules in tested-claims.txt, verified in step 12). The claims name
 # CI's rustc, naga-cli and host; a run with others fails there and says how to run with CI's.
 tc=../../scripts/tested-claims.py
 rec=out/tested-claims.json
@@ -108,16 +127,43 @@ export RUSTFLAGS=-Dwarnings
 crate=expected
 lt=(--locked --target-dir "$target")
 
+# The memory bound of a Lean process: resident memory, in KiB (scripts/lean-mem.py, which stops
+# the command as soon as one of its processes is over it). The bound of virtual memory only
+# stops a runaway allocation between two readings of the resident memory. Lean elaborates the
+# theorems of a module in parallel threads; each thread's malloc arena reserves address space,
+# which counts against that bound, and two arenas keep the reservation small.
+export MALLOC_ARENA_MAX=2
+rss_kib=3145728
+vm_kib=67108864
+lean_mem=(python3 -I "$PWD/../../scripts/lean-mem.py" "$rss_kib" --vm-kib "$vm_kib" --)
+gib=$((rss_kib / 1048576))
+
+step "1. lake build of evident-std alone (std/, Lean core only)"
+(cd ../../std && lake build)
+
+step "1. lake build of the shared evidentc library alone (repository root), every process under $gib GiB"
+(cd ../.. && "${lean_mem[@]}" lake build)
+
+step "1. lake build of the negation cases (F32NegPrint), every process under $gib GiB"
+"${lean_mem[@]}" lake build F32NegPrint neg-print-cases
+
 step "1. lake build (the reference model, its proofs, the WESL package and the generator)"
 lake build
 
-step "1. axioms of the main theorems"
-axioms=$(lake env lean Axioms.lean)
+step "1. no native_decide in the Lean files (the kernel must decide concrete statements)"
+if grep -rn "native_decide" --include='*.lean' --exclude-dir=.lake --exclude-dir=out .; then
+  echo "native_decide is not allowed" >&2
+  exit 1
+fi
+
+step "1. axioms of the main theorems, every process under $gib GiB"
+axioms=$("${lean_mem[@]}" lake env lean Axioms.lean)
 echo "$axioms"
 # Only the bv_decide proof (step_injective) may trust the compiler (Lean.ofReduceBool); in
 # particular step_ne_zero and stepContract_sound, on which the generated unsafe code
-# (NonZeroU32::new_unchecked) rests, and the lowering theorems must not.
-python3 -I ../../scripts/check-axioms.py check --count 17 --native Reference.step_injective <<<"$axioms"
+# (NonZeroU32::new_unchecked) rests, the lowering theorems and F32NegPrint.fixed_checked must
+# not. --count is the number of `#print axioms` lines of Axioms.lean.
+python3 -I ../../scripts/check-axioms.py check --count 18 --native Reference.step_injective <<<"$axioms"
 
 step "2. drift: the regenerated output equals expected/"
 rm -rf out/regen
@@ -222,7 +268,73 @@ printer_teeth wgsl swap-shifts "$swap" MISMATCH
 printer_teeth rust xor-as-or '/^    /s/\^/|/g' ERROR
 printer_teeth wgsl xor-as-or '/^    /s/\^/|/g' MISMATCH
 
-step "6. link: the link entry, linked with wesl against the WESL package, validated by naga"
+step "6. negation: the printed Rust and WGSL of the negation cases parse back to their trees"
+n=out/neg
+rm -rf "$n"
+mkdir -p "$n/teeth"
+lake exe neg-print-cases rust > "$n/cases.rs"
+lake exe neg-print-cases wgsl > "$n/cases.wgsl"
+lake exe neg-print-cases forms > "$n/forms.txt"
+for lang in rust wgsl; do
+  c=$(grep -c "^$lang"$'\t' "$n/forms.txt" || true)
+  [ "$c" -eq "$NEG_FUNCTIONS" ] || { echo "expected $NEG_FUNCTIONS $lang forms, found $c" >&2; exit 1; }
+done
+[ "$(wc -l < "$n/forms.txt")" -eq $((2 * NEG_FUNCTIONS)) ] || { echo "unexpected lines in forms.txt" >&2; exit 1; }
+# printer-check/ holds the binary neg-print-check (src/bin), built in step 5.
+neg_check="$target/debug/neg-print-check"
+"$neg_check" "$n/forms.txt" "$n/cases.rs" "$n/cases.wgsl" | tee "$n/check.log"
+grep -qx "$((2 * NEG_FUNCTIONS)) of $((2 * NEG_FUNCTIONS)) functions parsed back to the tree they were printed from" \
+  "$n/check.log" || { echo "not every function of the negation cases parsed back to its tree" >&2; exit 1; }
+python3 -I "$tc" grab "$rec" neg.equal "$n/check.log" '^([0-9]+) of [0-9]+ functions parsed back'
+naga "$n/cases.wgsl"
+echo "$n/cases.wgsl: naga ok"
+rustc --edition 2021 --crate-type lib -D warnings --out-dir "$n" "$n/cases.rs"
+echo "$n/cases.rs: rustc -D warnings ok"
+# Teeth. A negated receiver of .sqrt(), .trunc() or .floor() without its parentheses; a
+# negated conversion without them, where it is not a receiver (`-n as f32.trunc()` would not
+# parse at all). Both still parse, so the comparison of trees has to catch them.
+neg_teeth() { # NAME SED-SCRIPT EXPECTED-COUNT
+  local f="$n/teeth/$1.rs" log="$n/teeth/$1.log" c rc
+  sed -E "$2" "$n/cases.rs" > "$f"
+  cmp -s "$n/cases.rs" "$f" && { echo "negation teeth $1: no function changed" >&2; exit 1; }
+  set +e
+  "$neg_check" "$n/forms.txt" "$f" "$n/cases.wgsl" > "$log" 2>&1
+  rc=$?
+  set -e
+  [ "$rc" -eq 1 ] || { cat "$log" >&2; echo "negation teeth $1: expected exit code 1, got $rc" >&2; exit 1; }
+  if grep '^ERROR' "$log" >&2; then echo "negation teeth $1: the Rust did not parse" >&2; exit 1; fi
+  c=$(grep -c '^MISMATCH rust ' "$log" || true)
+  [ "$c" -eq "$3" ] && [ "$(grep -c '^MISMATCH ' "$log")" -eq "$3" ] \
+    || { cat "$log" >&2; echo "negation teeth $1: expected $3 Rust mismatches and no other, found $c" >&2; exit 1; }
+  python3 -I "$tc" set "$rec" "neg.$1" "$c"
+  echo "negation teeth $1: $c Rust functions differ"
+}
+neg_teeth receiver 's/\((-[a-z]+)\)\.(sqrt|trunc|floor)\(/\1.\2(/g' "$NEG_RECEIVER"
+neg_teeth conversion 's/-\(n as f32\)($|\))/-n as f32\1/' "$NEG_CONVERSION"
+# A double negation `-(-x)` written `--x`: not WGSL (`--` is the decrement token), and in Rust
+# a double negation that rustc rejects under -D warnings (the lint double_negations).
+double='s/-\(-([a-z]+)\)/--\1/g'
+sed -E "$double" "$n/cases.wgsl" > "$n/teeth/double.wgsl"
+sed -E "$double" "$n/cases.rs" > "$n/teeth/double.rs"
+cmp -s "$n/cases.wgsl" "$n/teeth/double.wgsl" && { echo "negation teeth double: no WGSL changed" >&2; exit 1; }
+cmp -s "$n/cases.rs" "$n/teeth/double.rs" && { echo "negation teeth double: no Rust changed" >&2; exit 1; }
+set +e
+"$neg_check" "$n/forms.txt" "$n/cases.rs" "$n/teeth/double.wgsl" > "$n/teeth/double-wgsl.log" 2>&1
+rc=$?
+set -e
+[ "$rc" -eq 1 ] && grep -q '^ERROR wgsl' "$n/teeth/double-wgsl.log" \
+  || { cat "$n/teeth/double-wgsl.log" >&2; echo "negation teeth double: the WGSL with -- parsed" >&2; exit 1; }
+grep '^ERROR wgsl' "$n/teeth/double-wgsl.log"
+set +e
+rustc --edition 2021 --crate-type lib -D warnings --out-dir "$n/teeth" "$n/teeth/double.rs" \
+  > "$n/teeth/double-rustc.log" 2>&1
+rc=$?
+set -e
+[ "$rc" -ne 0 ] && grep -q '^error: use of a double negation' "$n/teeth/double-rustc.log" \
+  || { cat "$n/teeth/double-rustc.log" >&2; echo "negation teeth double: the Rust with -- compiled" >&2; exit 1; }
+grep -m1 '^error: use of a double negation' "$n/teeth/double-rustc.log"
+
+step "7. link: the link entry, linked with wesl against the WESL package, validated by naga"
 rm -rf out/link
 mkdir -p out/link out/link-teeth
 cargo build "${lt[@]}" --manifest-path link-check/Cargo.toml
@@ -254,7 +366,7 @@ grep -q "$nodecl" out/link-teeth/undeclared.log \
   || { cat out/link-teeth/undeclared.log >&2; echo "the undeclared entry failed, but not with: $nodecl" >&2; exit 1; }
 echo "the undeclared entry fails with: $nodecl"
 
-# The copies of expected/ in steps 8 and 9 build a package of the same name and version into
+# The copies of expected/ in steps 9 and 10 build a package of the same name and version into
 # the same target directory, with the same artifact names; cargo decides by modification times
 # whether an artifact is up to date, so a copy with older files could reuse the artifact of
 # another copy. Every build of the crate or of a copy therefore starts from `cargo clean -p`.
@@ -262,7 +374,7 @@ clean_crate() { # MANIFEST
   cargo clean --locked --target-dir "$target" --manifest-path "$1" -p generation-reference --quiet
 }
 
-step "7. cargo test of expected/, then cargo hack test --each-feature and --all-features"
+step "8. cargo test of expected/, then cargo hack test --each-feature and --all-features"
 clean_crate "$crate/Cargo.toml"
 cargo test "${lt[@]}" --manifest-path "$crate/Cargo.toml" 2>&1 | tee out/cargo-test.log
 cargo hack test "${lt[@]}" --manifest-path "$crate/Cargo.toml" --each-feature 2>&1 | tee out/cargo-hack-each.log
@@ -284,7 +396,7 @@ grep -q '^test random_xorshift32_tests::rust_matches_lean_vectors \.\.\. ok$' ou
 grep -q 'compile fail \.\.\. ok$' out/cargo-hack-all.log \
   || { echo "the compile_fail doctest of the host helper did not run" >&2; exit 1; }
 
-step "8. teeth: a changed Rust constant fails exactly the vector test, a bad link entry exactly the link test"
+step "9. teeth: a changed Rust constant fails exactly the vector test, a bad link entry exactly the link test"
 teeth() { # NAME EXPECTED-FAILED-TEST FILE SED-SCRIPT CHANGED-TEXT [MESSAGE IN THE LOG]
   local d="out/teeth/$1" failed rc
   rm -rf "$d"
@@ -316,7 +428,7 @@ teeth rust-constant random_xorshift32_tests::rust_matches_lean_vectors src/rando
 teeth link-entry random_xorshift32_tests::wesl_module_links_and_validates src/random/xorshift32/link_entry.wesl \
   "$undeclared" '= xorshift32_nope(' "$nodecl"
 
-step "9. mutation testing: every Rust mutant of xorshift32_step fails the vector test ($MUTANTS expected)"
+step "10. mutation testing: every Rust mutant of xorshift32_step fails the vector test ($MUTANTS expected)"
 python3 -I mutants.py --crate "$crate" --work out/mutants --target-dir "$target" | tee out/mutants.txt
 score=$(sed -n 's/^score: //p' out/mutants.txt)
 [ "$score" = "$MUTANTS $MUTANTS" ] \
@@ -326,7 +438,7 @@ python3 -I "$tc" grab "$rec" mutants.mutants out/mutants.txt '^score: ([0-9]+) [
 python3 -I "$tc" grab "$rec" mutants.detected out/mutants.txt '^score: [0-9]+ ([0-9]+)$'
 
 if [ "$exhaustive" -eq 1 ]; then
-  step "10. exhaustive (release): every nonzero u32, xorshift32_next against the step, the period from seed 1"
+  step "11. exhaustive (release): every nonzero u32, xorshift32_next against the step, the period from seed 1"
   clean_crate "$crate/Cargo.toml"
   cargo test "${lt[@]}" --manifest-path "$crate/Cargo.toml" --release --features xorshift32 --lib -- --ignored --nocapture \
     2>&1 | tee out/exhaustive.log
@@ -338,7 +450,7 @@ if [ "$exhaustive" -eq 1 ]; then
   python3 -I "$tc" grab "$rec" exhaustive.period out/exhaustive.log '^exhaustive: period from seed 1: ([0-9]+)$'
 fi
 
-step "11. tested claims: expected/manifest.json states what the checks above observed"
+step "12. tested claims: expected/manifest.json states what the checks above observed"
 python3 -I "$tc" verify "$rec" tested-claims.txt "$crate/manifest.json"
 # Teeth: the manifest with one count of detected mutants changed must fail.
 python3 -I "$tc" teeth "$rec" tested-claims.txt "$crate/manifest.json" rust_tests_detect_mutants \
