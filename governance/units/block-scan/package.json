@@ -7,8 +7,8 @@
  "scope": "one step of a block-wise scanner of quoted, separated text, as Rust and WESL, Lean v4.19.0",
  "external": {
   "repository": "kamiazya/takakazu",
-  "commit": "cbb4eea4ab85a1f64ca39a8b6fa229ba28f75e61",
+  "commit": "1dfe0eef92370c9bc3be63e38ebe336abf226708",
   "path": "experiments/block-scan",
-  "last-revision": "cbb4eea4ab85a1f64ca39a8b6fa229ba28f75e61"
+  "last-revision": "1dfe0eef92370c9bc3be63e38ebe336abf226708"
  }
 }
