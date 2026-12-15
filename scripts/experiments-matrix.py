@@ -129,6 +129,11 @@ MAX_TIMEOUT = 360  # The GitHub-hosted runner limit.
 # that a pull request that selects a few experiments still runs them side by side.
 MAX_MEMBERS = 8
 MIN_JOBS = 10
+# The minutes a member of a job takes besides its check.sh, which only check.sh's own
+# timeout-minutes bounds: restoring its Lake build, the tool versions and the axiom report. The
+# job timeout adds them for each member, so that a member that runs to its timeout does not end
+# the job before the others.
+MEMBER_SLACK = 10
 WORKFLOW = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "experiments.yml"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 ARG = re.compile(r"^--[a-z0-9][a-z0-9-]*$")
@@ -185,7 +190,9 @@ def validate(name, config, experiments_dir):
     return problems
 
 
-def entry(name, config):
+def entry(name, config, mathlib=False):
+    """The matrix entry of experiment `name` with its ci.json `config`; `mathlib` is whether its
+    lake-manifest.json requires mathlib, which its check.sh may fetch with `lake exe cache get`."""
     deps = config.get("lake-dependencies", [])
     tools = config.get("tools", DEFAULTS["tools"])
     dirs = [f"experiments/{name}"] + [f"experiments/{dep}" for dep in deps]
@@ -205,23 +212,29 @@ def entry(name, config):
         "exhaustive-schedule": config.get("exhaustive-schedule", False),
     }
     result.update({tool: tool in tools for tool in TOOLS})
-    # Its own job: a mathlib that it fetches or keeps fills a runner's disk for one experiment.
-    result["alone"] = result["mathlib-cache"] or bool(packages)
+    # Its own job: a mathlib that it fetches or keeps (under .lake/packages, which the job keeps
+    # for the next member) fills a runner's disk for one experiment.
+    result["alone"] = result["mathlib-cache"] or bool(packages) or mathlib
     return result
+
+
+def job_minutes(members):
+    """The timeout of a job of `members`, before the runner limit: their timeouts and slack."""
+    return sum(item["timeout-minutes"] + MEMBER_SLACK for item in members)
 
 
 def group(items):
     """The check jobs for the selected entries `items` (of `entry`): a list of matrix entries,
     each with its `members` (entries, by name), a `name` that lists them, a `timeout-minutes`
-    that is the sum of theirs (each member keeps its own, which the workflow enforces) and,
+    of `job_minutes` (each member keeps its own, which the workflow enforces) and,
     for each tool, whether a member needs it.
 
     An entry with `alone` gets a job of its own. The others are split into at least
     min(MIN_JOBS, their number) jobs of at most MAX_MEMBERS: the experiments joined by a
     Lake dependency (`lake-dirs` in common), so that a job builds a shared dependency once, are
     cut into pieces of at most the average number of members and the average total timeout of
-    a job, and the pieces go, the longest first by timeout, to the job with the least total
-    timeout that has room for them."""
+    a job (and halved while there are fewer pieces than jobs), and the pieces go, the longest
+    first by timeout, to the job with the least total timeout that has room for them."""
     alone = [item for item in items if item["alone"]]
     rest = sorted((item for item in items if not item["alone"]), key=lambda item: item["experiment"])
     parent = {}
@@ -241,7 +254,7 @@ def group(items):
     for item in rest:
         components.setdefault(find(item["lake-dirs"].split()[0]), []).append(item)
     jobs_wanted = min(len(rest), max(MIN_JOBS, -(-len(rest) // MAX_MEMBERS)))
-    weight = lambda members: sum(item["timeout-minutes"] for item in members)
+    weight = job_minutes
     # A piece holds at most the average number of members of a job, and at most the average
     # total timeout of a job unless it has one member only.
     size = -(-len(rest) // jobs_wanted) if rest else 1
@@ -255,6 +268,14 @@ def group(items):
                 piece = []
             piece.append(item)
         pieces.append(piece)
+    # Fewer pieces than jobs (experiments joined by dependencies): halve the largest, so that
+    # each job gets one. A piece of two or more members is left while there are fewer pieces
+    # than jobs, since there are at least as many members.
+    while len(pieces) < jobs_wanted:
+        largest = max(pieces, key=len)
+        pieces.remove(largest)
+        half = len(largest) // 2
+        pieces += [largest[:half], largest[half:]]
     bins = [[] for _ in range(jobs_wanted)]
 
     def place(members):
@@ -276,7 +297,7 @@ def group(items):
         members = sorted(members, key=lambda item: item["experiment"])
         job = {"name": ", ".join(item["experiment"] for item in members),
                "members": members,
-               "timeout-minutes": min(MAX_TIMEOUT, weight(members))}
+               "timeout-minutes": min(MAX_TIMEOUT, job_minutes(members))}
         job.update({tool: any(item[tool] for item in members) for tool in TOOLS})
         jobs.append(job)
     return sorted(jobs, key=lambda job: job["name"])
@@ -742,25 +763,28 @@ def self_test():
     import random
     rng = random.Random(4)
 
-    def made(name, timeout=15, deps=(), tools=("naga-cli",), mathlib=False, packages=False):
+    def made(name, timeout=15, deps=(), tools=("naga-cli",), mathlib=False, packages=False, requires=False):
         config = {"timeout-minutes": timeout, "lake-dependencies": list(deps),
                   "tools": list(tools) + (["mathlib-cache"] if mathlib else []), "cache-lake-packages": packages}
-        return entry(name, config)
+        return entry(name, config, requires)
 
     for n in (0, 1, 2, MIN_JOBS, MIN_JOBS + 1, 15, 40, 75, 120):
         names = [f"e{i:03d}" for i in range(n)]
         items = [made(name, timeout=rng.choice((15, 15, 30, 60, 90, 360)),
                       deps=rng.sample(names[:i], min(i, rng.choice((0, 0, 1, 2)))),
                       tools=rng.choice(((), ("naga-cli",), ("naga-cli", "rust-toolchain"))),
-                      mathlib=rng.random() < 0.03, packages=rng.random() < 0.02)
+                      mathlib=rng.random() < 0.03, packages=rng.random() < 0.02,
+                      requires=rng.random() < 0.05)
                  for i, name in enumerate(names)]
         jobs = group(items)
         members = [m["experiment"] for job in jobs for m in job["members"]]
         expect(f"group of {n}: each experiment once", sorted(members), names)
         check(all(len(job["members"]) <= MAX_MEMBERS for job in jobs), f"group of {n}: a job above MAX_MEMBERS")
-        check(all(job["timeout-minutes"] == min(MAX_TIMEOUT, sum(m["timeout-minutes"] for m in job["members"]))
-                  for job in jobs), f"group of {n}: a job timeout that is not the sum of its members'")
-        check(all(len(job["members"]) == 1 or sum(m["timeout-minutes"] for m in job["members"]) <= MAX_TIMEOUT
+        check(all(job["timeout-minutes"] == min(MAX_TIMEOUT, sum(m["timeout-minutes"] + MEMBER_SLACK
+                                                                 for m in job["members"]))
+                  for job in jobs), f"group of {n}: a job timeout that is not the sum of its members' and slack")
+        check(all(len(job["members"]) == 1
+                  or sum(m["timeout-minutes"] + MEMBER_SLACK for m in job["members"]) <= MAX_TIMEOUT
                   for job in jobs), f"group of {n}: members whose timeouts exceed the runner limit")
         check(all(len(job["members"]) == 1 for job in jobs if any(m["alone"] for m in job["members"])),
               f"group of {n}: an experiment with mathlib shares a job")
@@ -799,6 +823,10 @@ def self_test():
              ["exhaustive-schedule must be true or false"])):
         expect(f"validate: {what}", validate("x", config, nowhere), want)
     expect("entry: exhaustive-schedule by default", entry("x", {})["exhaustive-schedule"], False)
+    expect("entry: alone without mathlib", entry("x", {})["alone"], False)
+    expect("entry: alone when the manifest requires mathlib", entry("x", {}, True)["alone"], True)
+    expect("entry: alone with mathlib-cache", entry("x", {"tools": ["mathlib-cache"]})["alone"], True)
+    expect("entry: alone with cache-lake-packages", entry("x", {"cache-lake-packages": True})["alone"], True)
 
     # A file that a shared script reads wherever git tracks it is not a document, whatever
     # directory holds it: scripts/placement-collect.py reads these names in the whole tree.
@@ -1227,7 +1255,11 @@ def main(argv):
             if found:
                 problems += [f"experiments/{name}/ci.json: {p}" for p in found]
                 continue
-        check.append(entry(name, config))
+        manifest = script.parent / "lake-manifest.json"
+        mathlib = manifest.is_file() and any(
+            package.get("name") == "mathlib"
+            for package in json.loads(manifest.read_text(encoding="utf-8")).get("packages", []))
+        check.append(entry(name, config, mathlib))
     if not check:
         problems.append("no experiments/*/check.sh found")
     if problems:

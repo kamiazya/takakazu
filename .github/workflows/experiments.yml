@@ -359,18 +359,18 @@ jobs:
             fi
             echo "::group::check ($name)"
             outcome=success
+            # Joined by &&: set -e does not apply in a subshell on the left of ||.
             (
-              set -e
-              cd "$EXPERIMENT_DIR"
-              cat lean-toolchain
-              lean --version
-              lake --version
-              rustc --version
-              cargo --version
-              python3 --version
-              if [ "$(member naga-cli)" = true ]; then naga --version; fi
-              if [ "$(member cargo-hack)" = true ]; then cargo hack --version; fi
-              if [ "$(member mathlib-cache)" = true ]; then lake exe cache get; fi
+              cd "$EXPERIMENT_DIR" &&
+              cat lean-toolchain &&
+              lean --version &&
+              lake --version &&
+              rustc --version &&
+              cargo --version &&
+              python3 --version &&
+              { [ "$(member naga-cli)" != true ] || naga --version; } &&
+              { [ "$(member cargo-hack)" != true ] || cargo hack --version; } &&
+              { [ "$(member mathlib-cache)" != true ] || lake exe cache get; }
             ) || outcome=failure
             if [ "$outcome" = success ]; then
               # shellcheck disable=SC2086
@@ -378,6 +378,12 @@ jobs:
             fi
             dest="$RUNNER_TEMP/evidence/placement-evidence-$name"
             mkdir -p "$dest"
+            # The manifests first: one that cannot be copied fails the member, not the job (the
+            # step runs under bash -e), and the envelope then records the failure.
+            if [ -d "$EXPERIMENT_DIR/out" ]; then
+              (cd "$EXPERIMENT_DIR" && find out -name manifest.json -print0 | xargs -0 -r cp --parents -t "$dest") ||
+                outcome=failure
+            fi
             EXPERIMENT="$name" OUTCOME="$outcome" python3 -I -c 'import json, os, sys
           json.dump({k: os.environ[v] for k, v in
                      (("experiment", "EXPERIMENT"), ("outcome", "OUTCOME"), ("sha", "GITHUB_SHA"))},
@@ -385,9 +391,6 @@ jobs:
             # The axioms of a build that check.sh completed; after a failure there are none.
             if [ "$outcome" = success ] && [ -f "$EXPERIMENT_DIR/Axioms.lean" ]; then
               (cd "$EXPERIMENT_DIR" && lake env lean Axioms.lean) > "$dest/axioms.txt" || true
-            fi
-            if [ -d "$EXPERIMENT_DIR/out" ]; then
-              (cd "$EXPERIMENT_DIR" && find out -name manifest.json -print0 | xargs -0 -r cp --parents -t "$dest")
             fi
             # Back to the commit for the next member, with the Lake builds that the caches save.
             git checkout -q -- "$EXPERIMENT_DIR"

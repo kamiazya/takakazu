@@ -52,7 +52,7 @@ What differs from the defaults goes in an optional `experiments/<name>/ci.json`.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `timeout-minutes` | `15` | Timeout of `check.sh`, an integer from 1 to 360; a job's timeout is the sum of its experiments'. |
+| `timeout-minutes` | `15` | Timeout of `check.sh`, an integer from 1 to 360; a job's timeout is the sum of its experiments' and 10 minutes for each, at most 360. An experiment whose `lake-manifest.json` requires mathlib, or with `mathlib-cache` or `cache-lake-packages`, runs in a job of its own. |
 | `lake-dependencies` | `[]` | Other experiments that this one uses as Lake path dependencies. Their `.lake/build` is cached with the experiment's own, and their `lean-toolchain` and `lake-manifest.json` are part of the cache key (the root package's and the experiment's always are). |
 | `tools` | `["naga-cli"]` | Tools to install, from `naga-cli`, `cargo-hack`, `rust-toolchain` (sets `RUSTUP_TOOLCHAIN` for `check.sh`) and `mathlib-cache` (runs `lake exe cache get` in the experiment before `check.sh`). The list replaces the default, so keep `naga-cli` if `check.sh` needs it. The versions are pinned in the workflow; `ci.json` only selects among them, and a new tool needs a workflow edit. |
 | `exhaustive-args` | `[]` | Arguments, each matching `^--[a-z0-9][a-z0-9-]*$`, with which `check.sh` runs instead of none on pushes to `main` and manual runs (for example `["--exhaustive"]`). Pull requests run `check.sh` without arguments, so these checks must include the default ones. |
