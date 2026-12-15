@@ -1,0 +1,7 @@
+.lake/
+out/
+# The root .gitignore ignores Cargo.lock; these crates pin their dependencies so that check.sh
+# can run cargo with --locked.
+!expected/Cargo.lock
+!printer-check/Cargo.lock
+!link-check/Cargo.lock

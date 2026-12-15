@@ -9,7 +9,7 @@ name: experiments
 # ci.json sets exhaustive-schedule, with their exhaustive-args. The final job, `experiments`, is
 # the required check; the `placement-report` job, which is not required, assesses every
 # placement unit from the evidence that each check job (and the ir-fuzz job) uploads. The
-# `library`, `governance` and `ir-fuzz` jobs run on every event.
+# `library`, `governance`, `ir-fuzz` and `generation` jobs run on every event.
 on:
   # Runs on every pull request so that it can be a required status check.
   pull_request:
@@ -610,6 +610,113 @@ jobs:
           path: tests/ir-fuzz/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
+  # The downstream generation suite (tests/generation/check.sh), on every event: a reference
+  # consumer that generates Rust and WESL from the xorshift32 model through the libraries, and
+  # checks its committed output (drift, layer fingerprints, printer round trip, WESL link, cargo
+  # tests per feature, teeth, mutation testing); --exhaustive (every nonzero u32 and the full
+  # period) on the daily schedule and manual runs. It is test infrastructure, not a placement
+  # unit, so it uploads no placement evidence. It restores the shared library builds and saves
+  # its own build on main.
+  generation:
+    name: generation
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      SUITE_DIR: tests/generation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Hash the Lean toolchain versions
+        id: elan-key
+        run: |
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain tests/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - name: Restore elan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ steps.elan-key.outputs.hash }}
+      - name: Restore the shared library builds
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .lake/build
+            std/.lake/build
+          key: shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-${{ hashFiles('Evidentc.lean', 'Evidentc/**/*.lean', 'std/**/*.lean') }}
+          restore-keys: |
+            shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-
+      - name: Restore the build of the suite
+        id: lake-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tests/generation/.lake/build
+          key: tests-generation-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/generation/lean-toolchain', 'tests/generation/lake-manifest.json') }}
+      - name: Install elan (toolchain from lean-toolchain)
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  $RUNNER_TEMP/elan-init.sh" | sha256sum -c -
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install Rust ${{ env.RUST_TOOLCHAIN }}
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
+      - name: Cache naga-cli
+        id: naga-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/naga
+          key: naga-cli-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-${{ env.NAGA_CLI_VERSION }}
+      - name: Install naga-cli
+        env:
+          CACHE_HIT: ${{ steps.naga-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" != "true" ]; then
+            cargo install naga-cli --locked --version "$NAGA_CLI_VERSION" --root "$HOME/.local/naga"
+          fi
+          test "$("$HOME/.local/naga/bin/naga" --version)" = "$NAGA_CLI_VERSION"
+          echo "$HOME/.local/naga/bin" >> "$GITHUB_PATH"
+      - name: Cache cargo-hack
+        id: hack-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/cargo-hack
+          key: cargo-hack-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-${{ env.CARGO_HACK_VERSION }}
+      - name: Install cargo-hack
+        env:
+          CACHE_HIT: ${{ steps.hack-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" != "true" ]; then
+            cargo install cargo-hack --locked --version "$CARGO_HACK_VERSION" --root "$HOME/.local/cargo-hack"
+          fi
+          echo "$HOME/.local/cargo-hack/bin" >> "$GITHUB_PATH"
+      - name: Show tool versions
+        run: |
+          cat "$SUITE_DIR/lean-toolchain"
+          lean --version
+          lake --version
+          rustc --version
+          cargo --version
+          python3 --version
+          naga --version
+          cargo hack --version
+      - name: Run the generation checks
+        id: run
+        env:
+          EXHAUSTIVE_ARGS: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && '--exhaustive' || '' }}
+        run: |
+          # shellcheck disable=SC2086
+          bash "$SUITE_DIR/check.sh" $EXHAUSTIVE_ARGS
+      - name: Save the build of the suite
+        if: github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tests/generation/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
+
   # The placement policy, its machine form and its evaluator, on every event: the build of
   # governance/ with every proof, the axioms of its theorems, the tables of
   # docs/placement-policy.md against the machine form, the replay of the hand assessments, the
@@ -657,12 +764,12 @@ jobs:
   # experiment job succeeded, also when some of them failed or were cancelled. When discovery
   # selected no experiment (a pull request that changes documents only), the check job is
   # skipped and this job succeeds; a check job skipped for any other reason fails it. The
-  # library, governance and ir-fuzz jobs must succeed on every event. Discovery must find at least one experiment: a
+  # library, governance, ir-fuzz and generation jobs must succeed on every event. Discovery must find at least one experiment: a
   # tree without any would otherwise pass with nothing checked but the libraries, so it fails
   # until the checks that replace the experiments are required here.
   experiments:
     name: experiments
-    needs: [discover, check, library, governance, ir-fuzz]
+    needs: [discover, check, library, governance, ir-fuzz, generation]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -674,16 +781,18 @@ jobs:
           LIBRARY: ${{ needs.library.result }}
           GOVERNANCE: ${{ needs.governance.result }}
           IR_FUZZ: ${{ needs.ir-fuzz.result }}
+          GENERATION: ${{ needs.generation.result }}
           COUNT: ${{ needs.discover.outputs.count }}
           TOTAL: ${{ needs.discover.outputs.total }}
           SELECTION: ${{ needs.discover.outputs.selection }}
         run: |
-          echo "discover: $DISCOVER, check: $CHECK, library: $LIBRARY, governance: $GOVERNANCE, ir-fuzz: $IR_FUZZ, selected experiments: $COUNT of $TOTAL"
+          echo "discover: $DISCOVER, check: $CHECK, library: $LIBRARY, governance: $GOVERNANCE, ir-fuzz: $IR_FUZZ, generation: $GENERATION, selected experiments: $COUNT of $TOTAL"
           echo "$SELECTION"
           test "$DISCOVER" = success
           test "$LIBRARY" = success
           test "$GOVERNANCE" = success
           test "$IR_FUZZ" = success
+          test "$GENERATION" = success
           test "$TOTAL" -gt 0
           if [ "$COUNT" = 0 ]; then
             test "$CHECK" = skipped

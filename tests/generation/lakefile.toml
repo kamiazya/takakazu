@@ -1,0 +1,21 @@
+name = "generation"
+defaultTargets = ["Reference", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib), by path, so that a pull
+# request is tested against its own tree.
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# evident, the model-facing standard library (Lean core only); the contract of the reference
+# model is written in its contract language.
+[[require]]
+name = "evident"
+path = "../../std"
+
+[[lean_lib]]
+name = "Reference"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
