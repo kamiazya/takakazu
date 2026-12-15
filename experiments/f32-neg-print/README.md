@@ -38,7 +38,7 @@ function `c<i>(x, a, b: f32, n: u32) -> f32`, lowered by `Ir.F32Program.toRust` 
   check.sh prints).
 - **Not tested:** other printers than those of `Evidentc.Target.Rust` and
   `Evidentc.Target.Wgsl`; what a target computes for `-e` (assumed, see
-  `Evidentc.Target.Rust` and `Evidentc.Target.Wgsl`). The generator of `experiments/ir-fuzz`
+  `Evidentc.Target.Rust` and `Evidentc.Target.Wgsl`). The generator of `tests/ir-fuzz`
   does not produce `neg`; extending it is later work.
 
 ## Size

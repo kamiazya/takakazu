@@ -1,6 +1,6 @@
 {
  "unit": "ir-fuzz/package",
- "experiment": "ir-fuzz",
+ "owner": "tests/ir-fuzz",
  "manifests": [],
  "destinations": [
   "test-infrastructure"
