@@ -38,13 +38,20 @@ the paths that differ between the merge base of the two revisions and REV of --h
     SHARED_FILES) selects all experiments;
   * a path under experiments/<name>/ selects <name>, and every experiment that depends on
     it, directly or through others, also through a directory without check.sh;
+  * a path under an experiments/<name>/ that the tree does not hold (deleted or renamed)
+    selects every experiment that still names <name> (`../<name>` in a file, `lake-
+    dependencies` of a ci.json) or depends on every other one, and what depends on those: the
+    others cannot read a directory that they do not name. A name of it in any other form
+    that is read (`experiments/<name>` outside a *.lean file, `@<name>` in tested-claims.txt,
+    a record, a `path` requirement) already makes its experiment depend on every other one, or
+    is a doubt; a Lean file that opens a file under another spelling than `../<name>` is not
+    seen (below);
   * the placement policy, its machine form and its evaluator (POLICY_DIRS, POLICY_FILES)
     select nothing: the governance job checks them on every event (governance/check.sh);
   * a document that no check reads selects nothing: the files of DOC_FILES, and under
     DOC_DIRS a file of a document type (DOC_SUFFIXES) only;
   * anything else selects all experiments: a path outside these lists (any other file under
-    docs/ among them), a path under an experiments/<name>/ that the tree does not hold
-    (deleted or renamed), no changed path at all, a dependency that cannot be read (a
+    docs/ among them), no changed path at all, a dependency that cannot be read (a
     lakefile.toml that is not TOML, a lakefile.lean, a required path that does not exist, a
     tested-claims.txt that scripts/tested-claims.py rejects), a shallow clone, a failed git
     command.
@@ -261,10 +268,12 @@ class Tree:
     experiments/; `checked`, those with a check.sh; `depends`, for each name of `dirs` the
     set of names it depends on (ALL_DIRS for every other one); `reads`, for each name the
     set of names of which it reads a committed record and nothing else; `wide`, for a name
-    that depends on every other one because of what a file holds, that reason; `doubt`, a
-    reason why the dependencies could not be read completely, or None."""
+    that depends on every other one because of what a file holds, that reason; `mentions`,
+    for each name the names that it gives as `../<name>` or in `lake-dependencies` and that
+    are not in `dirs` (a deleted experiment that it still names); `doubt`, a reason why the
+    dependencies could not be read completely, or None."""
 
-    def __init__(self, checked, dirs=None, depends=None, doubt=None, reads=None, wide=None):
+    def __init__(self, checked, dirs=None, depends=None, doubt=None, reads=None, wide=None, mentions=None):
         self.checked = sorted(checked)
         self.dirs = set(dirs if dirs is not None else checked) | set(checked)
         self.depends = {name: set() for name in self.dirs}
@@ -272,6 +281,7 @@ class Tree:
             self.depends[name] = self.dirs - {name} if deps is ALL_DIRS else set(deps)
         self.reads = {name: set((reads or {}).get(name, ())) for name in self.dirs}
         self.wide = dict(wide or {})
+        self.mentions = {name: set((mentions or {}).get(name, ())) for name in self.dirs}
         self.doubt = doubt
 
 
@@ -299,11 +309,11 @@ def read_tree(root):
     experiments_dir = Path(root) / "experiments"
     dirs = sorted(p.name for p in experiments_dir.iterdir() if p.is_dir()) if experiments_dir.is_dir() else []
     checked = [name for name in dirs if (experiments_dir / name / "check.sh").is_file()]
-    depends, reads, wide, doubts = {}, {}, {}, []
+    depends, reads, wide, mentions, doubts = {}, {}, {}, {}, []
     parse_rules = None
     for name in dirs:
         here = experiments_dir / name
-        deps, records, unresolved = set(), set(), []
+        deps, records, unresolved, missing = set(), set(), [], set()
 
         def refer(file, found, what):
             """`file` names the directory `found` under experiments/."""
@@ -342,6 +352,7 @@ def read_tree(root):
             config = json.loads((here / "ci.json").read_text(encoding="utf-8"))
             listed = config.get("lake-dependencies", []) if isinstance(config, dict) else []
             deps |= {dep for dep in listed if isinstance(dep, str) and dep in dirs and dep != name}
+            missing |= {dep for dep in listed if isinstance(dep, str) and dep not in dirs}
         except (OSError, ValueError):
             pass  # No ci.json; an invalid one fails the validation in main.
         # Every file is read, in every subdirectory and of every type but *.md, also in a
@@ -408,13 +419,19 @@ def read_tree(root):
                 for found in SIBLING.findall(code):
                     if found in dirs:
                         deps.update({found} - {name})
+                    else:
+                        # Perhaps a directory of the experiment itself (`../src` from a
+                        # subdirectory); it counts only when an experiment of that name is
+                        # deleted, and then selecting this one too is only cautious.
+                        missing.add(found)
                 if match:
                     unresolved.append(f"experiments/{name}/{shown} holds {match.group(0)!r}")
         depends[name] = ALL_DIRS if unresolved else deps
         reads[name] = records - deps
+        mentions[name] = missing
         if unresolved:
             wide[name] = unresolved[0]
-    return Tree(checked, dirs, depends, "; ".join(doubts) or None, reads, wide)
+    return Tree(checked, dirs, depends, "; ".join(doubts) or None, reads, wide, mentions)
 
 
 def select(changed, tree):
@@ -427,7 +444,7 @@ def select(changed, tree):
         return None, [f"all: {tree.doubt}"]
     if not changed:
         return None, ["all: no changed path was found"]
-    touched, reasons = {}, []
+    touched, gone, reasons = {}, {}, []
     for path in sorted(changed):
         parts = path.split("/")
         if not path or path.startswith("/") or "" in parts or "." in parts or ".." in parts:
@@ -439,9 +456,9 @@ def select(changed, tree):
             reasons.append(f"nothing: {path!r} is checked by the governance job on every event")
         elif top == "experiments" and len(parts) > 2:
             if parts[1] not in tree.dirs:
-                return None, [f"all: {path!r} is under experiments/{parts[1]}, which the tree does not "
-                              "hold (deleted or renamed)"]
-            touched.setdefault(parts[1], path)
+                gone.setdefault(parts[1], path)
+            else:
+                touched.setdefault(parts[1], path)
         elif top in DOC_DIRS and len(parts) > 1:
             if not path.endswith(DOC_SUFFIXES):
                 return None, [f"all: {path!r} is under {top}/ and is not a document "
@@ -455,6 +472,15 @@ def select(changed, tree):
     # Every directory that reaches a touched one along the dependencies, and every reader of
     # a record of a touched one with what depends on that reader.
     reached = {name: f"{path!r} changed" for name, path in touched.items()}
+    # A deleted or renamed directory: what still names it, and what may read any directory.
+    for removed, path in sorted(gone.items()):
+        reasons.append(f"removed: {path!r} is under experiments/{removed}, which the tree does not hold "
+                       "(deleted or renamed); what still names it is selected")
+        for name in sorted(tree.dirs - set(reached)):
+            if removed in tree.mentions.get(name, ()):
+                reached[name] = f"names experiments/{removed}, which is not in the tree"
+            elif name in tree.wide:
+                reached[name] = f"may read experiments/{removed}, as every experiment: {tree.wide[name]}"
     queue = sorted(reached)
     while queue:
         target = queue.pop(0)
@@ -592,8 +618,8 @@ SELECT_CASES = [
     ("another spelling of a document", ["readme.md"], ALL),
     ("an unknown file directly under experiments/", ["experiments/Makefile"], ALL),
     ("a file named as a shared directory", ["scripts"], ALL),
-    ("a deleted experiment", ["experiments/gone/check.sh"], ALL),
-    ("a renamed experiment", ["experiments/gone/check.sh", "experiments/c/check.sh"], ALL),
+    ("a deleted experiment that nothing names", ["experiments/gone/check.sh"], []),
+    ("a renamed experiment", ["experiments/gone/check.sh", "experiments/c/check.sh"], ["c"]),
     ("no changed path", [], ALL),
     ("a path that leaves the repository", ["../x"], ALL),
     ("an absolute path", ["/etc/passwd"], ALL),
@@ -606,7 +632,8 @@ SELECT_CASES = [
     ("two experiments", ["experiments/d/D.lean", "experiments/c/C.lean"], ["c", "d"]),
     ("an experiment and a shared file", ["experiments/c/C.lean", "scripts/required-bump"], ALL),
     ("documents and an unknown file", ["README.md", "Makefile"], ALL),
-    ("documents and a deleted experiment", ["README.md", "experiments/gone/x"], ALL),
+    ("documents and a deleted experiment", ["README.md", "experiments/gone/x"], []),
+    ("a deleted experiment and a shared file", ["experiments/gone/x", "scripts/check-axioms.py"], ALL),
 ]
 
 
@@ -667,6 +694,21 @@ def self_test():
     record = Tree(checked=["r", "s", "t"], dirs=["g", "r", "s", "t"], depends={"g": {"t"}, "s": {"r"}}, reads={"r": {"g"}})
     expect("a record: its readers and their dependents", select(["experiments/g/records/x.json"], record)[0], ["r", "s"])
     expect("a record: not through its directory", select(["experiments/t/x"], record)[0], ["t"])
+    # A deleted experiment selects what still names it, what depends on every other one, and
+    # what depends on those; nothing else.
+    named = Tree(checked=["a", "b", "c", "v"], dirs=["a", "b", "c", "v"], depends={"b": {"a"}, "v": ALL_DIRS},
+                 wide={"v": "check.sh holds 'cd ..'"}, mentions={"a": {"gone"}, "c": {"other"}})
+    expect("a deleted experiment: what names it and depends on it", select(["experiments/gone/x"], named)[0],
+           ["a", "b", "v"])
+    expect("a deleted experiment: the reasons", select(["experiments/gone/x"], named)[1],
+           ["removed: 'experiments/gone/x' is under experiments/gone, which the tree does not hold (deleted or "
+            "renamed); what still names it is selected",
+            "a: names experiments/gone, which is not in the tree",
+            "b: depends on a",
+            "v: may read experiments/gone, as every experiment: check.sh holds 'cd ..'"])
+    expect("a deleted experiment: another name", select(["experiments/other/x"], named)[0], ["c", "v"])
+    expect("a deleted experiment beside a changed one", select(["experiments/gone/x", "experiments/c/x"], named)[0],
+           ["a", "b", "c", "v"])
     # A cycle of dependencies ends.
     cycle = Tree(checked=["a", "b"], depends={"a": {"b"}, "b": {"a"}})
     expect("a cycle", select(["experiments/a/x"], cycle)[0], ["a", "b"])
@@ -795,6 +837,9 @@ def self_test():
         ("records", "r.json", "{}", {"readme"}),
         ("lib", "run.sh", "bash ../base/generate.sh\n", {"base"}),
         ("uses-lib", "check.sh", "bash ../lib/run.sh\n", {"lib"}),
+        # An experiment that is not in the tree (deleted), named as a sibling.
+        ("names-removed", "check.sh", "bash ../removed/generate.sh\n", set()),
+        ("ci-removed", "ci.json", '{"lake-dependencies": ["removed"]}', set()),
     ]
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp) / "tree"
@@ -829,6 +874,10 @@ def self_test():
         expect("read_tree: not through a record", select(["experiments/readme/x"], tree)[0], sorted(set(every) | {"readme"}))
         expect("read_tree: through a directory without check.sh", select(["experiments/lib/x"], tree)[0],
                sorted(set(every) | {"uses-lib"}))
+        expect("read_tree: a deleted experiment that is named", {n for n, m in tree.mentions.items() if "removed" in m},
+               {"names-removed", "ci-removed"})
+        expect("read_tree: a deleted experiment", select(["experiments/removed/x"], tree)[0],
+               sorted(set(every) | {"names-removed", "ci-removed"}))
         # What cannot be read is a doubt.
         for what, file, text in (
                 ("a lakefile that is not TOML", "lakefile.toml", "name = "),
@@ -957,13 +1006,25 @@ def self_test():
         code, names, outputs, log = pull_request(commit(repo, "every experiment"))
         expect("command line: every experiment, one by one", (code, names, outputs.get("selection")),
                (0, everything, "This run selects every experiment (4): this pull request can affect each of them."))
-        # A pull request that deletes an experiment selects everything.
+        # A pull request that deletes an experiment selects what still names it, and what
+        # depends on that; here a names it, and b requires a.
         run_git(repo, "checkout", "-q", "-b", "delete", start)
         run_git(repo, "rm", "-q", "-r", "experiments/gone")
         deleted = commit(repo, "delete an experiment")
         code, names, outputs, log = pull_request(deleted)
-        expect("command line: a deleted experiment", (code, names), (0, ["a", "b", "c"]))
+        expect("command line: a deleted experiment that nothing names", (code, names), (0, []))
         check("deleted or renamed" in log, f"command line: a deleted experiment: the log is {log!r}")
+        # The same deletion after a commit in which a names it: the pull request changes only
+        # experiments/gone, and a is selected for naming it.
+        run_git(repo, "checkout", "-q", "-b", "named", start)
+        write(repo / "experiments" / "a" / "check.sh", "cat ../gone/check.sh\n")
+        naming = commit(repo, "an experiment that names another")
+        run_git(repo, "rm", "-q", "-r", "experiments/gone")
+        code, names, outputs, log = cli(repo, "--event", "pull_request", "--base", naming,
+                                        "--head", commit(repo, "delete the named experiment"))
+        expect("command line: a deleted experiment that one names", (code, names), (0, ["a", "b"]))
+        check("a: names experiments/gone, which is not in the tree" in log,
+              f"command line: a deleted experiment that one names: the log is {log!r}")
         # An experiment that depends on every other one is named in the log, with the reason.
         run_git(repo, "checkout", "-q", "-b", "wide", start)
         write(repo / "experiments" / "c" / "check.sh", "cd .. && bash a/check.sh\n")
