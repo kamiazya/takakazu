@@ -936,7 +936,7 @@ theorem link_standalone {pkg : Package} (hl : Layout pkg) {m : Module} (hm : m �
     obtain ⟨hm', _, hd', _⟩ := Package.decl?_spec hdecl
     exact (hl.2.1 m' hm').1 d' hd'
 
-/-! ## The packages Evident emits -/
+/-! ## Assembling a package from kernels -/
 
 /-- A function of a kernel module: its name, and its AST. A function without an AST is a
 declaration that the value theorems of linking (`link_eval`, `strip_eval`) say nothing
