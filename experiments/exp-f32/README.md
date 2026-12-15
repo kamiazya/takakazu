@@ -41,7 +41,7 @@ fn exp_f32(x: f32) -> f32 {
 - `check_vectors.py`: an independent implementation in Python, with exact rational arithmetic, of the program (every `+`, `-`, `*` and literal rounded to nearest, ties to even; truncation, conversion and bit cast on bit patterns), against the Lean vectors; and `e^x` computed with the `decimal` module at 60 digits, against the proven bound.
 - `vectors_cpu.rs`: the compiled Rust against the Lean vectors, Rust's `f32::trunc` and `as u32` against the Lean model's `Binary32.trunc` and `Binary32.toU32` (the `f32` results under bit equality up to NaN, `scripts/f32_results.rs`: the same bits on results that are not NaN, and a NaN for a NaN; no result of the vectors is a NaN, so they have the model's bits, while 29 of the 30 NaN results of `f32::trunc` have other bits than the model's NaN), and the compiled Rust against the proven bound on every `f32` value with `|x| ≤ 87`, with `f64::exp` as the reference.
 - `cost.json`: the static cost of the emitted function (`lake exe generate cost`): 8 `f32.add`, 3 `f32.sub`, 11 `f32.mul`, one `f32.trunc`, one `f32_to_u32`, one `u32.shl` and one `u32_bits_to_f32` in each language.
-- `tested-claims.txt`: the rules that tie the tested claims of the manifest to what `check.sh` and `experiments/gpu-conformance/run-exp.sh` observed (`scripts/tested-claims.py`).
+- `tested-claims.txt`: the rules that tie the tested claims of the manifest to what `check.sh` and `tests/gpu-conformance/run-exp.sh` observed (`scripts/tested-claims.py`).
 
 ## Claims
 
@@ -57,7 +57,7 @@ fn exp_f32(x: f32) -> f32 {
 | Every result the WGSL accuracy table allows, without reassociation of the reduction, is within `17·u` of the CPU result | unknown | the derivation below, by hand, not formalised |
 | The Lean vectors equal an independent Python implementation, and are within the bound of `e^x` to 60 digits | tested | `check_vectors.py` |
 | The compiled Rust is within the proven bound on every `f32` with `\|x\| ≤ 87` | tested | `vectors_cpu.rs` (reference `f64::exp`) |
-| On lavapipe, the WGSL result is within `17·u` of the Rust result | tested | `experiments/gpu-conformance/run-exp.sh`, recorded in `experiments/gpu-conformance/records/exp.json` |
+| On lavapipe, the WGSL result is within `17·u` of the Rust result | tested | `tests/gpu-conformance/run-exp.sh`, recorded in `tests/gpu-conformance/records/exp.json` |
 
 The manifest (`lake exe generate manifest`) lists every claim, with its scope and the counts that the checks observed.
 
@@ -121,7 +121,7 @@ lake exe generate check bounded_numeric_error=proven                          # 
 lake exe generate check bounded_numeric_error=proven,gpu_tolerance_from_wgsl=proven   # exits 1: not proven
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern exp_f32=out/libexp_f32.rlib -o out/vectors_cpu
 ./out/vectors_cpu out/vectors.txt out/convert_vectors.txt   # about a minute: every f32 with |x| <= 87
-bash ../gpu-conformance/run-exp.sh   # optional, not in check.sh: needs lavapipe
+bash ../../tests/gpu-conformance/run-exp.sh   # optional, not in check.sh: needs lavapipe
 ```
 
 `cost.json` is committed, and `check.sh` fails when the generator produces something else. After a change of the emitted code, regenerate it with `lake exe generate cost > cost.json`.

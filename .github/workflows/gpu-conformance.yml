@@ -8,6 +8,7 @@ on:
     paths:
       # Every experiment, so that a new one is covered without a workflow edit.
       - "experiments/**"
+      - "tests/gpu-conformance/**"
       - ".github/workflows/gpu-conformance.yml"
       - "crates/evident-kernels/**"
       - "Evidentc/**"
@@ -17,6 +18,7 @@ on:
     paths:
       # Every experiment, so that a new one is covered without a workflow edit.
       - "experiments/**"
+      - "tests/gpu-conformance/**"
       - ".github/workflows/gpu-conformance.yml"
       - "crates/evident-kernels/**"
       - "Evidentc/**"
@@ -69,22 +71,35 @@ jobs:
           sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
           dpkg-query -W -f='${Package} ${Version}\n' mesa-vulkan-drivers libvulkan1
 
-      # run.sh exits non-zero when the lavapipe ICD or a Vulkan adapter is missing, so the
-      # job fails instead of skipping.
+      # check.sh runs run.sh, which exits non-zero when the lavapipe ICD or a Vulkan adapter is
+      # missing, so the job fails instead of skipping; then it generates the Rust and WGSL of
+      # posterize-f32 and its vectors (the proofs are checked by the experiments workflow) and
+      # compares them on lavapipe on every f32 input (run-posterize.sh exits non-zero on a
+      # mismatch, a passing negative control or a record that differs from
+      # records/posterize.json).
       - name: Run GPU conformance
-        run: bash experiments/gpu-conformance/run.sh
+        id: run
+        run: bash tests/gpu-conformance/check.sh
 
-      # Generates the Rust and WGSL of posterize-f32 and its vectors (the proofs are checked by
-      # the experiments workflow), then compares them on lavapipe on every f32 input
-      # (run-posterize.sh exits non-zero on a mismatch, a passing negative control or a record
-      # that differs from records/posterize.json).
-      - name: Generate posterize-f32
-        working-directory: experiments/posterize-f32
+      # The evidence of this run for the unit gpu-conformance/package, which the suite owns, in
+      # the form of a check job's (scripts/placement-collect.py, evidence_artifact). The
+      # placement report of the experiments workflow does not read the artifacts of this
+      # workflow, so its report lists this evidence as missing.
+      - name: Collect placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        env:
+          OUTCOME: ${{ steps.run.outcome }}
         run: |
-          mkdir -p out
-          lake exe generate rust > out/posterize_f32.rs
-          lake exe generate wesl > out/posterize_f32.wesl
-          lake exe generate vectors > out/vectors.txt
-
-      - name: Run posterize GPU conformance
-        run: bash experiments/gpu-conformance/run-posterize.sh
+          dest="$RUNNER_TEMP/placement-evidence-tests-gpu-conformance"
+          mkdir -p "$dest"
+          python3 -I -c 'import json, os, sys
+          json.dump({"suite": "gpu-conformance", "outcome": os.environ["OUTCOME"],
+                     "sha": os.environ["GITHUB_SHA"]}, sys.stdout)' > "$dest/envelope.json"
+      - name: Upload placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: placement-evidence-tests-gpu-conformance
+          path: ${{ runner.temp }}/placement-evidence-tests-gpu-conformance
+          if-no-files-found: error
+          retention-days: 30

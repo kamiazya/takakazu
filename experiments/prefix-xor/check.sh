@@ -17,7 +17,7 @@
 # inputs, and, chained over 8 words, on 2^16 blocks of 256 bits.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
-# experiments/gpu-conformance/run-prefix-xor.sh (records/prefix-xor.json), by
+# tests/gpu-conformance/run-prefix-xor.sh (records/prefix-xor.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count
 # must fail that verification.
 #

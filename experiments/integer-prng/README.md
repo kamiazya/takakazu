@@ -190,7 +190,7 @@ The counts below (inputs, seed, mutants) mirror `out/manifest.json`, which is ge
 | Rust callers can pass only nonzero states to `xorshift32_next` and only nonzero seeds to `gpu_seed_buffer` | assumed | the Rust type system (`NonZeroU32` cannot hold 0 outside `unsafe` code); `check.sh` checks that rustc rejects a `&[u32]` argument |
 | Callers that write the GPU seed buffer directly pass only nonzero seeds | assumed | nothing: WGSL cannot express `state != 0u`; the GPU test here takes this path with seeds 1, 42 and 0xdeadbeef |
 | The generated host helper compiles without warnings and passes seeds through unchanged | tested | `rustc --crate-type lib -Dwarnings` (`scripts/check-generated.sh`); `host_cpu.rs` on seeds 1, 42 and 0xdeadbeef |
-| GPU output equals the Lean reference | unknown | `run_gpu.mjs` and `compare_gpu.py` were run once by hand (same seeds, Chrome on WebGPU with SwiftShader and with an AMD RDNA 2 GPU via Vulkan), but no record of that run exists and it has not been reproduced. The emitted step is run on lavapipe by the crate's GPU test (`experiments/gpu-conformance`), a further support of this claim in the crate's manifest |
+| GPU output equals the Lean reference | unknown | `run_gpu.mjs` and `compare_gpu.py` were run once by hand (same seeds, Chrome on WebGPU with SwiftShader and with an AMD RDNA 2 GPU via Vulkan), but no record of that run exists and it has not been reproduced. The emitted step is run on lavapipe by the crate's GPU test (`tests/gpu-conformance`), a further support of this claim in the crate's manifest |
 
 ## The crate files
 

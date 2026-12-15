@@ -20,7 +20,7 @@
 # to +0, and a +0 result changed to a NaN, each fail with exactly one mismatch).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
-# experiments/gpu-conformance/run-length.sh (records/length.json), by
+# tests/gpu-conformance/run-length.sh (records/length.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count
 # must fail that verification.
 #

@@ -23,7 +23,7 @@ fn vector_length(x: f32, y: f32) -> f32 {
 - `check_vectors.py`: an independent implementation in Python, with exact rational arithmetic and `math.isqrt`, of the program and of `Binary32.sqrt`, against the Lean vectors.
 - `vectors_cpu.rs`: the compiled Rust against the Lean vectors, Rust's `f32::sqrt` against the Lean square roots (both under bit equality up to NaN, `scripts/f32_results.rs`: the same bits on results that are not NaN, and a NaN for a NaN; 13 of the 50 NaN results of the vectors and all 16446 of the square roots have other bits than the model's NaN, so plain bit equality does not hold), and the compiled Rust against the proven bound on 2^26 pseudo-random pairs of the domain (with `√(x² + y²)` in `f64` as the reference).
 - `cost.json`: the static cost of the emitted function (`lake exe generate cost`): one `f32.sqrt`, one `f32.add` and two `f32.mul` in each language.
-- `tested-claims.txt`: the rules that tie the tested claims of the manifest to what `check.sh` and `experiments/gpu-conformance/run-length.sh` observed (`scripts/tested-claims.py`).
+- `tested-claims.txt`: the rules that tie the tested claims of the manifest to what `check.sh` and `tests/gpu-conformance/run-length.sh` observed (`scripts/tested-claims.py`).
 
 ## Claims
 
@@ -39,7 +39,7 @@ fn vector_length(x: f32, y: f32) -> f32 {
 | Where the WGSL AST's semantics can differ from WGSL | assumed | WGSL § 15.7.2–§ 15.7.5, § 17.5.58 |
 | Every result the WGSL accuracy table allows is within `13.000005·u` of the CPU result | unknown | the derivation below, by hand, not formalised |
 | The compiled Rust is within the proven bound on pseudo-random pairs of the domain | tested | `vectors_cpu.rs` |
-| On lavapipe, the WGSL result is within `14·u` of the Rust result | tested | `experiments/gpu-conformance/run-length.sh`, recorded in `experiments/gpu-conformance/records/length.json` |
+| On lavapipe, the WGSL result is within `14·u` of the Rust result | tested | `tests/gpu-conformance/run-length.sh`, recorded in `tests/gpu-conformance/records/length.json` |
 
 The manifest (`lake exe generate manifest`) lists every claim, with its scope and the counts that the checks observed.
 
@@ -81,7 +81,7 @@ lake exe generate check bounded_numeric_error=proven                          # 
 lake exe generate check bounded_numeric_error=proven,gpu_tolerance_from_wgsl=proven   # exits 1: not proven
 rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern vector_length=out/libvector_length.rlib -o out/vectors_cpu
 ./out/vectors_cpu out/vectors.txt out/sqrt_vectors.txt
-bash ../gpu-conformance/run-length.sh   # optional, not in check.sh: needs lavapipe
+bash ../../tests/gpu-conformance/run-length.sh   # optional, not in check.sh: needs lavapipe
 ```
 
 `cost.json` is committed, and `check.sh` fails when the generator produces something else. After a change of the emitted code, regenerate it with `lake exe generate cost > cost.json`.

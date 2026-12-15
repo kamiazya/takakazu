@@ -93,7 +93,7 @@ The proofs end at the Rust and WGSL ASTs of evidentc. That rustc and WGSL implem
 
 ## GPU
 
-`experiments/gpu-conformance/run-fixed-point.sh` (run by hand, not in CI) runs `fir_floor` and `fir_nearest` on Mesa lavapipe through wgpu and compares every output word with the emitted Rust: on the 27776 vector inputs and 4194304 pseudo-random inputs in the domain (one in four a tie of the rounding), 0 mismatched words; the WGSL with the shift by 12, or without the parity term, mismatches in both sets. The record is `experiments/gpu-conformance/records/fixed-point.json`.
+`tests/gpu-conformance/run-fixed-point.sh` (run by hand, not in CI) runs `fir_floor` and `fir_nearest` on Mesa lavapipe through wgpu and compares every output word with the emitted Rust: on the 27776 vector inputs and 4194304 pseudo-random inputs in the domain (one in four a tie of the rounding), 0 mismatched words; the WGSL with the shift by 12, or without the parity term, mismatches in both sets. The record is `tests/gpu-conformance/records/fixed-point.json`.
 
 ## Comparison with exact values and binary32
 
@@ -129,7 +129,7 @@ Lean core v4.19.0 for a rounded integer quotient (`Int.ediv`, `Int.tdiv`, `Int.b
 
 ```
 bash experiments/fixed-point/check.sh
-bash experiments/gpu-conformance/run-fixed-point.sh   # by hand, after check.sh; needs lavapipe
+bash tests/gpu-conformance/run-fixed-point.sh   # by hand, after check.sh; needs lavapipe
 ```
 
 `check.sh` builds evident-std, evidentc and this package (Lean core only, every Lean process under a bound of 3 GiB of resident memory, `scripts/lean-mem.py`), prints the axioms, generates `out/` (Rust, WESL, vectors, manifest, cost), checks the emitted files with rustc and naga, runs `vectors_cpu.rs` and the mutants, and verifies the tested claims. It needs the rustc pinned in CI (`RUSTUP_TOOLCHAIN=1.97.1`) and naga-cli 30.0.2.

@@ -217,7 +217,7 @@ scripts write the committed records in `records/`, against which `check.sh` veri
   and their evidence names that repository and commit; `check.sh` requires it, and checks
   `Binary32Real.exp_f32_error` against `experiments/binary32-real/Axioms.lean`. To run the
   bound layer, check out takakazu at `d4100d6` and run `bash experiments/assumed-ops-bound/check.sh`.
-- **The GPU host has its own `Cargo.lock`**: the lock of `experiments/gpu-conformance`, pruned
+- **The GPU host has its own `Cargo.lock`**: the lock of `tests/gpu-conformance`, pruned
   offline by cargo to the crates this host uses (wgpu 30.0.2, pollster 1.0.3); no new crate. It
   builds with `cargo --offline --locked`.
 - **Control 2 cannot discriminate** on this driver, because the unmutated run fails too (above).

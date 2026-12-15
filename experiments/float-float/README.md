@@ -80,7 +80,7 @@ So float-float is **not** IEEE 754 binary64 in either direction: it represents s
 
 ## GPU
 
-`experiments/gpu-conformance/run-float-float.sh` (run by hand, not in CI) runs the four WGSL functions on Mesa lavapipe (`mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5, adapter "llvmpipe (LLVM 20.1.2, 256 bits)", wgpu 30.0.2, x86_64 Linux), compares each word with the generated Rust and checks the bounds on the GPU's results, on the 20484 vector inputs and 4194304 random inputs. The record is `experiments/gpu-conformance/records/float-float.json` (run of 2026-12-05). Words are compared under bit equality up to NaN (`scripts/f32_results.rs`).
+`tests/gpu-conformance/run-float-float.sh` (run by hand, not in CI) runs the four WGSL functions on Mesa lavapipe (`mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5, adapter "llvmpipe (LLVM 20.1.2, 256 bits)", wgpu 30.0.2, x86_64 Linux), compares each word with the generated Rust and checks the bounds on the GPU's results, on the 20484 vector inputs and 4194304 random inputs. The record is `tests/gpu-conformance/records/float-float.json` (run of 2026-12-05). Words are compared under bit equality up to NaN (`scripts/f32_results.rs`).
 
 | Variant | Sum: bound fails | Product: bound fails | Low part zeroed (sum, product) |
 |---|---|---|---|
@@ -146,4 +146,4 @@ Lean core v4.19.0, Batteries and mathlib v4.19.0 have no floating point model wi
 bash experiments/float-float/check.sh
 ```
 
-`check.sh` fetches the mathlib build cache, builds the definitions, the negative controls and the generator under a bound of 3 GiB of resident memory and the proofs under 6 GiB (`scripts/lean-mem.py`), checks the axioms, emits `out/float_float.rs`, `out/float_float.wesl`, `out/vectors.txt`, `out/manifest.json` and `out/cost.json`, checks them (rustc, naga, the cost file), runs `vectors_cpu.rs` and the 8 mutants, and verifies the tested claims. It needs rustc 1.97.1 (`RUSTUP_TOOLCHAIN=1.97.1`; the tested claims name the version) and naga-cli 30.0.2. The GPU run, by hand, after `check.sh`: `bash experiments/gpu-conformance/run-float-float.sh` (see `experiments/gpu-conformance/README.md`).
+`check.sh` fetches the mathlib build cache, builds the definitions, the negative controls and the generator under a bound of 3 GiB of resident memory and the proofs under 6 GiB (`scripts/lean-mem.py`), checks the axioms, emits `out/float_float.rs`, `out/float_float.wesl`, `out/vectors.txt`, `out/manifest.json` and `out/cost.json`, checks them (rustc, naga, the cost file), runs `vectors_cpu.rs` and the 8 mutants, and verifies the tested claims. It needs rustc 1.97.1 (`RUSTUP_TOOLCHAIN=1.97.1`; the tested claims name the version) and naga-cli 30.0.2. The GPU run, by hand, after `check.sh`: `bash tests/gpu-conformance/run-float-float.sh` (see `tests/gpu-conformance/README.md`).

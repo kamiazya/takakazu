@@ -112,7 +112,7 @@ The manifest (`lake exe generate manifest`) lists each claim with its status and
 
 - That the semantics of the `u64` subset agrees with rustc, and that the printer prints the AST (assumed; the negative controls show only that the vectors catch two printer faults).
 - The lowering reads back only the shapes listed above. A program with a shift by 32 or more, a rotation, a `select` of its own, or halves computed outside `Evidentc.Ir.U64.Pair` is refused, not lowered; such programs keep the pair printing.
-- The WGSL functions are not run on a GPU in this experiment (`gpu_values` is unknown); `experiments/gpu-conformance` runs the WGSL step of `experiments/splitmix64`, not these functions.
+- The WGSL functions are not run on a GPU in this experiment (`gpu_values` is unknown); `tests/gpu-conformance` runs the WGSL step of `experiments/splitmix64`, not these functions.
 - The times are one run on one shared machine, not a tested property of other machines; `check.sh` measures no time.
 - The xorshift64 and `unit_of` rows of the issue are not reproduced (see Kernels above).
 

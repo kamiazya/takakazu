@@ -56,7 +56,7 @@ flowchart LR
 | WGSL's f32 results lie in `wgslAllowed` (`2u` for `*`, 2.5 ULP as `5u` for `/`, `2u + 2^-51` for literals) | assumed | WGSL § 3.5.2, § 15.7.2, § 15.7.4.1, § 15.7.6 |
 | Every result allowed by `wgslAllowed` is finite and within `33.0001·u` of `k / λ^4` on the domain, also for the generated code, which computes `λ` and `λ²` once each | proven | `sky_wgsl_error`, `sky_wgsl_error_shared` |
 | Every result allowed by `wgslAllowed` is within `43·u` (about `2.56·10^-6`) of the binary32 result, also for the generated code | proven | `sky_cpu_gpu`, `sky_cpu_gpu_shared` |
-| On lavapipe, the WGSL result is within `43·u` of the Rust result on every f32 input from 1 to 10^6 | tested | `experiments/gpu-conformance/run-rayleigh.sh`, run by hand (not in CI); all 166994945 results were bit-identical |
+| On lavapipe, the WGSL result is within `43·u` of the Rust result on every f32 input from 1 to 10^6 | tested | `tests/gpu-conformance/run-rayleigh.sh`, run by hand (not in CI); all 166994945 results were bit-identical |
 | Release build: the generated Rust returns the bits of the `powi` reference | refuted | `reference_cpu.rs`, `-C opt-level=3`: they differ at 455 of the 1000 constant wavelengths, where `powi` of a constant is evaluated at compile time; the same on every input from 1 to 10^6 at run time |
 | Debug build: the generated Rust returns the bits of the `powi` reference | tested | `reference_cpu.rs`, `-C opt-level=0`: the same at the 1000 constant wavelengths and on every input from 1 to 10^6 |
 | Release and debug builds: the `powi` reference is within the proven bound | tested (one claim per build profile) | `reference_cpu.rs`, the 1000 constant wavelengths and every input from 1 to 10^6 |
@@ -97,7 +97,7 @@ rustc --edition=2021 -Dwarnings -O edge_cpu.rs -o out/edge_cpu && ./out/edge_cpu
 # reference_cpu.rs reads out/reference_constants.rs, which check.sh writes (the 1000 constant calls)
 rustc --edition=2021 -Dwarnings -C opt-level=3 reference_cpu.rs -o out/reference_cpu_release && ./out/reference_cpu_release
 rustc --edition=2021 -Dwarnings -C opt-level=0 -C debug-assertions=on -C overflow-checks=on reference_cpu.rs -o out/reference_cpu_debug && ./out/reference_cpu_debug
-bash ../gpu-conformance/run-rayleigh.sh   # optional, not in check.sh: needs lavapipe; the GPU tolerance test
+bash ../../tests/gpu-conformance/run-rayleigh.sh   # optional, not in check.sh: needs lavapipe; the GPU tolerance test
 ```
 
 Building the generator executable compiles mathlib's C code, which took more than ten minutes on one machine.

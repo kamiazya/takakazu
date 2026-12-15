@@ -21,11 +21,11 @@
 # make vectors_cpu.rs fail.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts, errors; out/tested-claims.json) and the committed record of
-# experiments/gpu-conformance/run-fixed-point.sh (records/fixed-point.json), by
+# tests/gpu-conformance/run-fixed-point.sh (records/fixed-point.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count
 # must fail that verification.
 #
-# The GPU run is by hand: bash ../gpu-conformance/run-fixed-point.sh after this script.
+# The GPU run is by hand: bash ../../tests/gpu-conformance/run-fixed-point.sh after this script.
 #
 # Usage: bash experiments/fixed-point/check.sh
 set -euo pipefail

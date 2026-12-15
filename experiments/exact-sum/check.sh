@@ -20,7 +20,7 @@
 # vectors_cpu.rs).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
-# experiments/gpu-conformance/run-exact-sum.sh (records/exact-sum.json), by
+# tests/gpu-conformance/run-exact-sum.sh (records/exact-sum.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count
 # must fail that verification.
 #

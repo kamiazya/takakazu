@@ -57,8 +57,9 @@ experiments/:
   * in its tested-claims.txt, read with the parser of scripts/tested-claims.py: a rule
     `CLAIM<TAB>@OTHER`, and a `record` line. A record outside build output is committed data,
     so it selects its readers when its own directory changes and not when something changes
-    that this directory depends on (the records of gpu-conformance, whose scripts name the
-    experiments whose output they run). The templates of the rules are text, not paths;
+    that this directory depends on. A record under tests/ (those of tests/gpu-conformance,
+    whose scripts name the experiments whose output they run) is outside experiments/, and a
+    change there selects every experiment. The templates of the rules are text, not paths;
   * in every other file that is not *.md, in every subdirectory but build output (.lake,
     out, target), on a line that is not a comment (`#`, `//`): `../<other>`, and
     `experiments/<other>`, the same directory named from the root. Of a *.lean file only
