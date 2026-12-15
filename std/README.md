@@ -13,9 +13,15 @@ meets it and none of them is refuted. Adding a support that is not refuted never
 requirement into an unmet one; adding a refuted support makes every requirement on that
 conclusion unmet, since a refutation is evidence that the conclusion is false.
 
+It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
+IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its
+exactness predicates, comparison and their theorems (`Evident.Numerics.Binary32`). The
+compiler names them by their former names in `Evidentc.Target.Binary32`.
+
 Modules come in two levels. Entry modules (`Evident.Contract`, `Evident.Assurance`) are short
 imports that export a curated set of short names. Implementation modules
-(`Evident.Verification.*`) hold the canonical definitions and proofs, named after the module.
+(`Evident.Verification.*`, `Evident.Numerics.*`) hold the canonical definitions and proofs,
+named after the module.
 The rules for adding and moving modules are in the skill
 `.agents/skills/organizing-evident-modules` at the repository root.
 

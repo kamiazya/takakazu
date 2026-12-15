@@ -17,7 +17,6 @@
   "Evidentc.Ir.WgslLower"
  ],
  "theorems": [
-  "Evidentc.Binary32.ofU32_exact_of_lt",
   "Evidentc.Ir.FExpr.exponentField_evalWith_rne",
   "Evidentc.Ir.FExpr.exponentField_evalWith_rne_exact",
   "Evidentc.Ir.FExpr.toRust_evalF32",

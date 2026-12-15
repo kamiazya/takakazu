@@ -8,7 +8,7 @@ import VectorLength
 #print axioms Evidentc.Ir.F32Program.toRust?_eval
 #print axioms Evidentc.Ir.F32Program.toWgsl?_eval
 #print axioms Evidentc.Ir.F32Program.toWgsl?_noConstArith
-#print axioms Evidentc.Binary32.natSqrt_spec
+#print axioms Evident.Numerics.Binary32.natSqrt_spec
 #print axioms Binary32Real.mul_rel
 #print axioms Binary32Real.add_rel
 #print axioms Binary32Real.sqrt_rel

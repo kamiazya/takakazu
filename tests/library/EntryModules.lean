@@ -1,6 +1,7 @@
 import Evident.Contract
 import Evident.Assurance
 import EvidentStd
+import Evidentc.Target.Binary32
 import Lean
 
 /-!
@@ -12,7 +13,10 @@ missing from its list, so that importing through the
 entry module gives the same definitions and theorems as importing the implementation module.
 For a sample of each kind of deprecated alias in `EvidentStd`, `rfl` checks that it is the
 canonical declaration, and code written against the old names (constructors, patterns, fields
-and dot notation) still elaborates. Any failure is an error, which fails `check.sh`.
+and dot notation) still elaborates. Every public declaration of `Evident.Numerics.Binary32`
+keeps its former name in `Evidentc` (`Evidentc.Binary32.*`, `Evidentc.Binary32Ops`), which
+resolves to the same constant (`#binary32_names_kept`). Any failure is an error, which fails
+`check.sh`.
 Add a pair to `#exports_are` for each name an entry module exports.
 -/
 
@@ -80,3 +84,40 @@ example : EvidentStd.StatePred.nonzero = Evident.Verification.StatePred.nonzero 
 end
 set_option linter.deprecated false in
 example : @EvidentStd.Assurance.check_met_iff = @Evident.Verification.Assurance.check_met_iff := rfl
+
+/-- `#binary32_names_kept`: every public declaration of the module `Evident.Numerics.Binary32`
+that has a declaration range (definitions, theorems, the structure, its constructor and fields)
+is reached by its former name, the same name with `Evidentc` in place of `Evident.Numerics`,
+and that name resolves to it alone. -/
+elab "#binary32_names_kept" : command => do
+  let env ← getEnv
+  let some idx := env.getModuleIdx? `Evident.Numerics.Binary32
+    | throwError "Evident.Numerics.Binary32 is not imported"
+  let mut kept : Nat := 0
+  for (name, _) in env.constants.map₁.toList do
+    unless env.getModuleIdxFor? name == some idx do continue
+    if isPrivateName name || name.isInternalDetail then continue
+    unless (declRangeExt.find? env name).isSome do continue
+    let old := name.replacePrefix `Evident.Numerics `Evidentc
+    let found := ResolveName.resolveGlobalName env (← getOptions) .anonymous [] old
+    unless found == [(name, [])] do
+      throwError "{old} resolves to {found}, not to {name}"
+    kept := kept + 1
+  -- Non-vacuity: the module has more than a hundred such declarations.
+  unless kept > 100 do
+    throwError "only {kept} declarations of Evident.Numerics.Binary32 were checked"
+  logInfo m!"{kept} former names kept"
+
+/-- info: 117 former names kept -/
+#guard_msgs in
+#binary32_names_kept
+
+-- Code written against the former names: the structure, a field and dot notation, and the
+-- short names of an opened namespace.
+example (ops : Evidentc.Binary32Ops (BitVec 32)) (x : BitVec 32) :
+    ops.neg x = Evident.Numerics.Binary32Ops.neg ops x := rfl
+example : Evidentc.Binary32.rne.mul = Evident.Numerics.Binary32.mul := rfl
+section
+open Evidentc.Binary32
+example (x : BitVec 32) : neg (neg x) = x := neg_neg_self x
+end
