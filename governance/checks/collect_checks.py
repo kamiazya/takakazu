@@ -5,10 +5,11 @@ on small git repositories built for each case.
    in the working tree; every experiment with a check.sh has a unit in governance/units/;
    and the closures that explain the hand assessments of
    governance/records/assessments-64fbd82.md come out the same through the collector:
-   binary32-real/rounding and prefix-xor/reference each reach exactly evident (named
-   evident-std when the record was made) and evidentc beyond what shared-math allows
-   (prefix-xor/reference through the Lake requirement of its package, since its own module
-   imports Lean core only).
+   binary32-real/rounding and prefix-xor/reference are each forbidden for shared-math. The
+   record found evident (named evident-std when it was made) and evidentc beyond what
+   shared-math allowed; since policy version 4 shared-math allows evident, so exactly evidentc
+   remains (prefix-xor/reference through the Lake requirement of its package, since its own
+   module imports Lean core only).
 2. A built repository (alpha requires beta by path, beta requires mathlib by git): the
    positive case (its edges by kind, a closure that reaches mathlib only through beta, a
    package that is allowed, a module unit whose closure includes the requirements of its
@@ -163,11 +164,11 @@ for check in sorted((root / "experiments").glob("*/check.sh")):
              "docs/placement-policy.md to assess it for (a proposal, not a decision)")
 for unit in ("binary32-real/rounding", "prefix-xor/reference"):
     verdict, _ = closure(root, unit, "shared-math")
-    if (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evident", "evidentc"]):
+    if (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evidentc"]):
         hint = (incomplete_hint(problems, facts["packages"], verdict["packages"])
                 if verdict["verdict"] == "incomplete" else "")
         fail(f"{unit} → shared-math: {verdict['verdict']} {verdict['packages']}, the record "
-             f"says forbidden through evident-std (now evident) and evidentc{hint}")
+             f"says forbidden, and under policy version 4 through evidentc only{hint}")
 print(f"repository: {len(facts['packages'])} packages, {len(facts['edges'])} edges, "
       f"{len(units)} units")
 
@@ -556,11 +557,11 @@ name = "Alpha"
     verdict, _ = closure(r, "alpha/lib", "shared-math")
     if problems or "evidentc" not in graph.get("alpha/lib", []) \
             or "evident" not in graph.get("evidentc", []) \
-            or (verdict["verdict"], verdict["packages"]) != ("forbidden",
-                                                             ["evident", "evidentc"]):
+            or (verdict["verdict"], verdict["packages"]) != ("forbidden", ["evidentc"]):
         fail(f"positive: a module of a required package: graph {graph}, problems {problems}, "
              f"alpha/lib → shared-math {verdict['verdict']} {verdict['packages']}; the unit "
-             "must reach evidentc and, through it, evident")
+             "must reach evidentc and, through it, evident, and shared-math must forbid "
+             "evidentc only (it allows evident since policy version 4)")
     else:
         print("caught: a module of a required package is read there, and its closure "
               "includes that package and what it requires")

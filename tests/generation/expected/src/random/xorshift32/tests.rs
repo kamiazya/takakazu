@@ -8,7 +8,7 @@
 //! function of the WESL module.
 use crate::test_support::link;
 #[cfg(any(feature = "xorshift32", feature = "gpu-test"))]
-use crate::test_support::{rows, Function};
+use crate::test_support::{rows, Function, Kind};
 
 #[cfg(any(feature = "xorshift32", feature = "gpu-test"))]
 const VECTORS: &str = include_str!("vectors.txt");
@@ -16,7 +16,7 @@ const VECTORS: &str = include_str!("vectors.txt");
 /// The function of the model: its argument is the first column of a row of `vectors.txt`, and
 /// its result the second.
 #[cfg(any(feature = "xorshift32", feature = "gpu-test"))]
-const FUNCTION: Function = Function { name: "xorshift32_step", arity: 1, expected: 1 };
+const FUNCTION: Function = Function { name: "xorshift32_step", arity: 1, expected: 1, words: 1, kind: Kind::Value };
 
 /// The Rust function equals the Lean reference on every row of `vectors.txt`.
 #[cfg(feature = "xorshift32")]
@@ -25,7 +25,7 @@ fn rust_matches_lean_vectors() {
     use crate::random::xorshift32::xorshift32_step;
     use crate::test_support::check_rust;
     let rows = rows(VECTORS, 16, 2);
-    check_rust(&rows, FUNCTION, |a| xorshift32_step(a[0]));
+    check_rust(&rows, FUNCTION, |a| vec![xorshift32_step(a[0])]);
 }
 
 /// The entry that imports every public function of the WESL module links with wesl against
