@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "integer square root on u32 by a fixed digit recurrence and a windowed-variance gain kernel built on it, with generated Rust and WESL kernels, Lean v4.19.0"
+ "scope": "integer square root on u32 by a fixed digit recurrence and a windowed-variance gain kernel built on it, with generated Rust and WESL kernels, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "0c83191dcdec797eaa2bcf5238eca55232cce838",
+  "path": "experiments/integer-sqrt",
+  "last-revision": "0c83191dcdec797eaa2bcf5238eca55232cce838"
+ }
 }
