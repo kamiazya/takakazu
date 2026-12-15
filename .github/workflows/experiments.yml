@@ -29,7 +29,7 @@ on:
       - "lakefile.toml"
       - "lean-toolchain"
       - "lake-manifest.json"
-      # evident-std, which the shared library requires.
+      # evident (std/), which the shared library requires.
       - "std/**"
       # The checks of the shared libraries on their own (the library job).
       - "tests/**"
@@ -176,7 +176,7 @@ jobs:
           sha256sum "${files[@]}"
           echo "hash=$(sha256sum "${files[@]}" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      # The builds of the shared libraries, evidentc (.lake/build) and evident-std
+      # The builds of the shared libraries, evidentc (.lake/build) and evident
       # (std/.lake/build), are one cache for every experiment, keyed by their sources as well as
       # the toolchain and the root manifest: a key of the manifests alone is hit after every
       # change to the library, so the saved build never moved and every job rebuilt what had
@@ -457,7 +457,7 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # The shared libraries on their own, on every event: evident-std and evidentc are built, their
+  # The shared libraries on their own, on every event: evident and evidentc are built, their
   # import and package boundary is checked, and the axioms of every theorem they declare are
   # compared with tests/library/axioms.txt (tests/library/check.sh). Before this job, the
   # libraries were built and their theorems' axioms reported only inside the experiments that

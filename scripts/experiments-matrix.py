@@ -552,7 +552,7 @@ ALL = None
 SELECT_CASES = [
     ("the shared library", ["Evidentc/Ir.lean"], ALL),
     ("the root module of the shared library", ["Evidentc.lean"], ALL),
-    ("evident-std", ["std/EvidentStd/Basic.lean"], ALL),
+    ("evident", ["std/EvidentStd/Basic.lean"], ALL),
     ("a shared checker", ["scripts/check-axioms.py"], ALL),
     ("a generated crate", ["crates/evident-kernels/src/lib.rs"], ALL),
     ("the root lakefile", ["lakefile.toml"], ALL),

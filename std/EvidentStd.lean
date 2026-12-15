@@ -3,7 +3,7 @@ import EvidentStd.Contract
 import EvidentStd.Assurance
 
 /-!
-# evident-std: deprecated names
+# EvidentStd: deprecated names
 
 The modules `EvidentStd.Contract` and `EvidentStd.Assurance` moved to `Evident`: the
 definitions and theorems are in `Evident.Verification.Contract` and
