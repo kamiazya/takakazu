@@ -1,7 +1,7 @@
 import Governance.Model
 
 /-!
-# The placement policy, version 3, as data
+# The placement policy, version 4, as data
 
 This is the data of `docs/placement-policy.md`: the criteria with their stable identifiers,
 and, for every destination, which criteria are mandatory requirements (with the evidence
@@ -18,7 +18,7 @@ namespace Governance
 
 open Evident.Verification.Assurance (Status)
 
-namespace V3
+namespace V4
 
 private def c (name : String) : CriterionId := ⟨name⟩
 
@@ -35,7 +35,7 @@ def criteria : List Criterion :=
   , ⟨c "common.ownership", "Has a maintainer who accepts it"⟩
   , ⟨c "core.dependency-closure", "Depends on Lean core, evident and evidentc only"⟩
   , ⟨c "std.dependency-closure", "Depends on Lean core and evident only"⟩
-  , ⟨c "math.dependency-closure", "Depends on Lean core and mathlib only"⟩
+  , ⟨c "math.dependency-closure", "Depends on Lean core, mathlib and evident only"⟩
   , ⟨c "model.claim-scope", "Every claim names its domain and target"⟩
   , ⟨c "model.conformance", "Generated code is checked against the model"⟩
   , ⟨c "test.negative-controls", "Has negative controls that it must reject"⟩
@@ -144,23 +144,24 @@ def retain : DestinationPolicy where
     , "common.reproducible", "common.ownership" ].map (na · why)
       ++ others ["retain.record"]
 
-/-- Version 3 of the policy. Version 1 allowed the destination's own package in the closures of
+/-- Version 4 of the policy. Version 1 allowed the destination's own package in the closures of
 `evidentc-core` and `evident-std-core` (`Closure.allowedFor`). Version 2 added the delegation of
 approval to agents before the first release 0.1, which is part of the lifecycle
 (`Lifecycle.step`, `Lifecycle.World.beforeFirstRelease`), not of this data. Version 3 rewords
 `core.dependency-closure` and `std.dependency-closure` for the package's new name `evident`
 (formerly `evident-std`), and lets a result be incubated on a branch with a draft pull request
 as well as in an experiment, and names the owner of a result (checked by the collector, not used
-by the assessment); it changes no requirement and no applicability. The digest is
-filled when the version is published. -/
+by the assessment); it changes no requirement and no applicability. Version 4 changes the
+requirement `math.dependency-closure`: shared mathematics may also depend on `evident`, and still
+not on `evidentc` (`Closure.allowedFor`). The digest is filled when the version is published. -/
 def policy : Policy where
-  version := { version := 3, digest := "unpublished" }
+  version := { version := 4, digest := "unpublished" }
   criteria := criteria
   destinations :=
     [evidentcCore, evidentStdCore, sharedMath, modelKernel, testInfrastructure,
       externalIntegration, retain]
 
-end V3
+end V4
 
 /-! ## Well-formedness -/
 
@@ -187,6 +188,6 @@ def Policy.wellFormed (p : Policy) : Bool :=
         nodup d.classified && d.classified.length == ids.length &&
         ids.all (d.classified.contains ·)
 
-theorem V3.policy_wellFormed : V3.policy.wellFormed = true := by decide
+theorem V4.policy_wellFormed : V4.policy.wellFormed = true := by decide
 
 end Governance
