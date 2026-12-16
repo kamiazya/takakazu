@@ -1365,9 +1365,19 @@
 'Evidentc.Transform.Checked.Exact.comp' does not depend on any axioms
 'Evidentc.Transform.Checked.Exact.eval_eq' does not depend on any axioms
 'Evidentc.Transform.Checked.bind_eq_ok' does not depend on any axioms
+'Evidentc.Transform.Checked.eval_after' does not depend on any axioms
 'Evidentc.Transform.Checked.ofTotal_accepts' does not depend on any axioms
 'Evidentc.Transform.Checked.ofTotal_exact' does not depend on any axioms
 'Evidentc.Transform.Checked.sound' does not depend on any axioms
+'Evidentc.Transform.Checked.sound_after' does not depend on any axioms
+'Evidentc.Transform.F32Program.rewriteDivPow2_toRust?_eval'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.F32Program.rewriteDivPow2_toWgsl?_eval'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.F32Program.rewriteDivRecip_toRust?_eval'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.F32Program.rewriteDivRecip_toWgsl?_eval'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.F32Program.rewrite_toRust?_eval'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.F32Program.rewrite_toWgsl?_eval'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.IndexedProgram.rewrite_toRust?_run'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.IndexedProgram.rewrite_toWgsl?_run'' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Transform.Negative.no_bridge' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Transform.Negative.rotlZero_not_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Transform.Negative.rotlZero_rewrite_not_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -1384,6 +1394,12 @@
 'Evidentc.Transform.Pass.toChecked_accepts' depends on axioms: [propext]
 'Evidentc.Transform.Pass.toChecked_ensures' depends on axioms: [propext]
 'Evidentc.Transform.Pass.toChecked_run_of_not' depends on axioms: [propext]
+'Evidentc.Transform.divRecipThird_divRecipResult_evalWith_five' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Transform.divRecipThird_evalWith_five' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.divRecip_id_hr_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.divRecip_id_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Transform.rewriteChecked_ensures' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Transform.rewritePass_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Transform.rewrite_toRust?_eval'' depends on axioms: [propext, Classical.choice, Quot.sound]
