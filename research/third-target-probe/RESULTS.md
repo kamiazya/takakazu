@@ -13,11 +13,30 @@ its environment and inputs; finitely many inputs, not a guarantee), **assumed** 
 specification that nothing here checks), **unknown**, **refuted**. Source and AST proofs, Go
 compiler validation (`go build`, `go vet`) and execution are kept apart.
 
+## Decision and scope of the claims
+
+The maintainer reviewed these results and decided (2026-12-16) that neither Go nor Kotlin/JVM is
+adopted as a supported target now; adoption is reconsidered after the shared compiler gains the
+missing abstractions. Read every claim below within these limits:
+
+* **H1 is only partly established.** Model 1 meets the support criteria; the pre-registered H1 as
+  a whole stays **unknown**, because model 2 as registered could not be built. It is to be
+  re-tested as registered once the IR can express a declared failure.
+* **Proof, execution and specification are separate.** A *proven* claim is a Lean theorem about
+  the Go AST under an *assumed* reading of the Go specification. No theorem covers the printer,
+  the emitted `.go` text, the Go compiler or the runtime; those are *tested* on finitely many
+  inputs, or *assumed*.
+* **Other architectures were not executed.** For arm64, riscv64, ppc64le and s390x the evidence is
+  the compiler's assembly output only (`go build -gcflags=-S`); no binary ran on them.
+* **Kotlin/JVM is a limited contrast.** A handwritten Kotlin file, one kotlinc version (2.1.0) on
+  one JVM (OpenJDK 21, amd64, C2). Nothing here supports a conclusion about Kotlin in general,
+  other Kotlin platforms (Native, JS, Wasm) or a generated Kotlin backend.
+
 ## Summary
 
 | | Verdict | Short reason |
 | --- | --- | --- |
-| H1 | **unknown** as pre-registered (not refuted) | model 1 meets every criterion; model 2 as written ("returns a declared failure") cannot be expressed in `Evidentc.Ir`, which has no declared failure. The IR's existing `[value, ok]` encoding of model 2 meets the criteria |
+| H1 | **unknown** as pre-registered (not refuted); model 1 alone meets the criteria | model 1 meets every criterion; model 2 as written ("returns a declared failure") cannot be expressed in `Evidentc.Ir`, which has no declared failure. The IR's existing `[value, ok]` encoding of model 2 meets the criteria |
 | H2 | **supported** | with the boundary check the zero value is refused with `ErrZeroDivisor`; without it the same zero value reaches `a / d.v` and panics |
 | H3 | **supported** | `FMADDS` in the plain form on arm64 (and riscv64, ppc64le, s390x), none in the converted form; the constructed input gives `+0` with two roundings and `2^-24` fused; the converted form equals `Binary32.rne` on amd64 on 2 x 10^6 random inputs and the constructed one |
 
