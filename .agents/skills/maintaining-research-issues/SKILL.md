@@ -20,7 +20,13 @@ them. It does not change research scope, merge eligibility, assurance policy or 
    pre-registration of hypotheses, criteria and negative controls on the issue; pinned
    revisions, reproducible commands and results, negative ones included, in the linked issue
    and pull request; durable results admitted only through independently reviewed,
-   destination-specific pull requests under #604 and `docs/placement-policy.md`.
+   destination-specific pull requests under #604 and `docs/placement-policy.md`. What is retired
+   is a new *permanent* `experiments/` entry *on main* created merely to conduct research.
+   Incubating a result for admission still follows the placement policy in force: version 5
+   keeps it in `experiments/<name>/` on the incubating branch, with its unit, and the shared
+   cores admit by incubation only. Do not write a route that contradicts the policy in force;
+   where the decision and the policy still differ, link both and leave the change to the
+   policy's own migration.
 2. **Do not copy a workflow paragraph from an older issue.** Copy the research question and
    its criteria, not the process text around them. If you reuse wording, check it against the
    controlling decision first.
@@ -47,5 +53,5 @@ python3 -I .agents/skills/maintaining-research-issues/scripts/drift_check.py sca
 - **Input:** `ITEMS.json` is a list of issues in the GitHub REST shape, with `number` and `body`. `DIR` holds `<number>.md` files.
 - **What it flags:** sentences that still set up research through a new `experiments/` package or a legacy experiment placement unit.
 - **What it does not flag:** historical references to existing experiments, migration work that moves or retires them, the placement policy as the admission route, questions, and quoted old text (block quotes, `Superseded:` notes).
-- **It is a reviewer aid, not a gate.** A finding is a sentence to read, and a record reviewed as policy or migration history can be skipped with `--exclude N,M`.
+- **It is a reviewer aid, not a gate.** It misses rephrasings it has no pattern for, and its examples come mostly from this repository's own wording, so a clean scan does not show that a body is consistent with the decision: read the bodies too. A finding is a sentence to read, and a record reviewed as policy or migration history can be skipped with `--exclude N,M`.
 - **When the decision changes again,** update its patterns and self-test examples together.

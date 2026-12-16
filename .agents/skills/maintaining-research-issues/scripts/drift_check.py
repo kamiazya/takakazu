@@ -7,10 +7,37 @@ it does not require a new permanent `experiments/<name>` package on main or a
 legacy experiment placement unit. This check flags sentences that still
 instruct that route. It does not flag historical references to existing
 experiments, migration work that moves or retires `experiments/`, the
-placement policy as the admission route for durable results, or quoted old
-text in a "Superseded:" note or block quote.
+placement policy as the admission route for durable results, questions,
+generic uses of "experiment", the approved replacement wording, or quoted old
+text (block quotes, "Superseded:" notes, text in double quotes).
+
+How it decides, per sentence (split on ". " and "; "):
+  1. Skip quoted text, questions, and sentences with a history or meta cue
+     (previously, earlier, historically, before #N, said, was moved,
+     never created, instruct..., obsolete, drift).
+  2. Match one of the POSITIVE phrase families below.
+  3. Drop the match only when a negation or retirement cue (not, no, do not,
+     rather than, instead of, without, retire, move, migrate, replace ...)
+     stands in the same clause BEFORE it (no , ; : ( ) "but" or "then" in
+     between). A negation after the match ("X experiment first, not a shared
+     abstraction") does not suppress it.
 
 It is a heuristic reviewer aid, not a gate: read every finding.
+
+Known misses and false positives (accepted to keep the rules simple):
+  - Any history cue anywhere in the sentence suppresses it, so
+    "As previously agreed, add a new experiment" is missed.
+  - Any negation/retirement word earlier in the same clause suppresses it,
+    so "Move fast and create experiments/foo" is missed.
+  - Only listed phrase families are seen: paraphrases such as "a sibling Lake
+    package next to the other experiments", "the experiments tree" or "an
+    entry in the units table" are missed, as are instructions split across
+    sentences ("Create a package. It goes under experiments/.").
+  - Only double quotes and block quotes count as quoting; old text in single
+    quotes or after "Old text:" without a "Superseded:" paragraph is flagged.
+  - Records that discuss the experiment policy itself in present tense (for
+    example #253) are flagged; review them and pass --exclude.
+  - English text only; sentence splitting is naive.
 
 Usage (stdlib only; run with python3 -I):
   python3 -I .agents/skills/maintaining-research-issues/scripts/drift_check.py scan ITEMS.json [--overlay DIR]   # JSON list with number/body (GitHub issues API shape)
@@ -21,31 +48,58 @@ Exit status: 0 = no findings / self-test passed, 1 = findings / self-test failed
 """
 import json, os, re, sys
 
+# Words that may describe an experiment between an article and the noun.
+_ADJ = r"(?:(?:new|permanent|separate|scoped|independent|dedicated|research|small|own|its|their|legacy|[\w-]+-using)\s+)*"
+_EXP = r"`?experiments?\b/?"            # "experiment", "experiments", "experiments/"
+_PATH = r"`?experiments/"               # a path under experiments/
+
 # Sentences that set up research through the legacy experiment route.
+# Each rule is one plain phrase family; read the finding, do not trust it.
 POSITIVE = [
-    ("experiment-first", r"\b(?:independent |scoped )?(?:research )?experiments? first\b"),
-    ("scoped-experiment-route", r"\b(?:in|through|with) (?:a |an )?scoped (?:research )?experiments?\b"),
-    ("start-with-experiment", r"\bstart with an? (?:scoped )?(?:research )?experiment\b"),
-    ("new-experiment", r"\b(?:a|an|one) new experiment\b|\bnew experiments?/|\bat least one more experiment\b"),
-    ("create-experiments-dir", r"\b(?:add|create|place it in|put it in)\b[^.;]{0,40}\b(?:experiment\b|`?experiments/)"),
-    ("register-units", r"\bregister(?:s|ing)? (?:new |the |its )?(?:experiment |result |placement )+units?\b"),
+    ("experiment-first", r"\b(?:in |through |with |use |an? )?" + _ADJ + r"experiments? first\b"),
+    ("prototype-in-experiments", r"\b(?:prototype|implement\w*|build|develop|write|put|place|keep|land|lives?|kept|stored?|"
+                                 r"run|start|begin|do|work|study|research)\b[^.;,]{0,40}?\b(?:in|under|into)\s+(?:an?\s+|the\s+)?"
+                                 + _ADJ + _PATH),
+    ("scoped-experiment", r"\bscoped (?:research )?experiments?\b|\bscoped as independent experiments\b"),
+    ("new-experiment", r"\b(?:a|an|one) new " + _ADJ + _EXP + r"|\bnew " + _ADJ + _PATH + r"|\bat least one more experiment\b"),
+    ("create-experiment", r"\b(?:add|create|open|write|set up|spin up|make|start|place it in|put it in)\b[^.;]{0,40}?"
+                          r"\b(?:experiment\b|" + _PATH + r")"),
+    ("as-an-experiment", r"\bas an? " + _ADJ + r"experiment\b|\bretain(?:ed)? as an experiment\b"),
+    ("own-experiment", r"\bown experiment|\bexperiment (?:package|directory|dir|folder|workspace|project)\b"),
+    ("register-units", r"\bregister(?:s|ing)?\b[^.;]{0,40}?\b(?:(?:placement|experiment|result) units?|governance/units|placement table)"),
     ("experiment-placement-policy", r"\b(?:follow|use)s? (?:the )?(?:existing )?experiment placement\b"),
-    ("retain-as-experiment", r"\bretain(?:ed)? as an experiment\b"),
     ("preregistered-experiment", r"\bpre-?registered experiment\b"),
-    ("independent-experiments-gate", r"\b(?:scoped as )?independent experiments? (?:demonstrate|precede|compare|first|before)\w*\b|\bscoped as independent experiments\b"),
+    ("independent-experiments-gate", r"\bindependent experiments? (?:demonstrate|precede|compare|first|before)\w*\b"),
+    ("merged-to-main", r"\b" + _PATH + r"\S*[^.;]{0,40}\bmerged? (?:in)?to main\b"),
 ]
-# Context that makes a matched sentence non-prescriptive: negation, retirement,
-# migration of existing experiments, or the #604 replacement wording.
-NEGATIVE_CONTEXT = re.compile(
-    r"\b(?:do not|don't|never|not as|not an?|not new|rather than|instead of|no (?:new|permanent)|"
-    r"retir\w*|supersed\w*|instruct\w*|migrat\w*|moving|move[sd]?\b|obsolete|legacy route|without (?:a|an) new)\b",
-    re.I)
 POS = [(name, re.compile(rx, re.I)) for name, rx in POSITIVE]
+
+# Negation or retirement that applies to the matched phrase: it must stand in
+# the same clause (no , ; : between) BEFORE the match. "X first, not a shared
+# abstraction" negates the abstraction, not the experiment, so it still counts.
+NEGATION_BEFORE = re.compile(
+    r"\b(?:do not|don't|does not|doesn't|never|not|no|nor|rather than|instead of|without|avoid\w*|"
+    r"retir\w*|remov\w*|delet\w*|mov(?:e|es|ed|ing)|migrat\w*|replac\w*|supersed\w*|out of|stop\w*)\b", re.I)
+# Whole-sentence cues that the sentence reports history or the drift itself
+# rather than instructing anyone.
+HISTORY = re.compile(
+    r"\b(?:historically|previously|formerly|originally|earlier\b(?! than)|used to|before #\d+|until #\d+|"
+    r"said|wrote|(?:was|were|had been) (?:moved|retired|removed|deleted|migrated|replaced|never created)|"
+    r"never created|instruct\w*|obsolete|legacy route|drift)\b", re.I)
+CLAUSE_BREAK = re.compile(r"[,;:()]|\bbut\b|\bthen\b", re.I)
+
+
+def negated(sentence, start):
+    """True when a negation/retirement cue sits in the same clause before `start`."""
+    before = sentence[:start]
+    breaks = list(CLAUSE_BREAK.finditer(before))
+    clause = before[breaks[-1].end():] if breaks else before
+    return bool(NEGATION_BEFORE.search(clause))
 
 
 def sentences(text):
     """Yield (sentence, quoted) pairs. Block quotes and paragraphs that are
-    'Superseded:' notes, and text in double quotes or backtick spans, are quoted."""
+    'Superseded:' notes are quoted; text in double quotes is dropped."""
     for para in re.split(r"\n\s*\n", text.replace("\r\n", "\n")):
         note = bool(re.match(r"\s*(?:\*\*|_)?(?:superseded|previous wording|old wording)\b", para, re.I))
         for line in para.split("\n"):
@@ -60,18 +114,12 @@ def sentences(text):
 def check(text):
     out = []
     for s, quoted in sentences(text or ""):
-        if quoted or s.rstrip().endswith("?"):
-            continue  # quoted old text, or a question rather than an instruction
+        if quoted or s.rstrip().endswith("?") or HISTORY.search(s):
+            continue  # quoted old text, a question, or a historical/meta remark
         for name, rx in POS:
-            m = rx.search(s)
-            if not m:
-                continue
-            # negation/migration context before or right after the match suppresses it
-            window = s[max(0, m.start() - 80): m.end() + 40]
-            if NEGATIVE_CONTEXT.search(window):
-                continue
-            out.append((name, s))
-            break
+            if any(not negated(s, m.start()) for m in rx.finditer(s)):
+                out.append((name, s))
+                break
     return out
 
 
@@ -107,6 +155,29 @@ POS_EX = [
     "- Independent experiments precede any shared abstraction.",
     "Tracking issue; experiments first under existing placement and assurance policies.",
     "Create `experiments/graph-semantics` with its own lakefile and register its placement units.",
+    # adversarial positives from an independent review
+    "Implement this as an experiment under `experiments/` with its own check.sh.",
+    "Add a new experiment package for the graph semantics.",
+    "Run the study in a dedicated experiment directory and register it in governance/units.",
+    "Prototype in `experiments/graph-ir` first.",
+    "Open a new experiment and add it to the placement table.",
+    "Research experiment first, not a shared abstraction.",
+    "Research experiment first; a public package is not implied.",
+    "Create `experiments/foo` to migrate the existing scan lemmas.",
+    "Scoped experiment; no universal DCE framework.",
+    "Extend the PRNG through scoped experiments, rather than assuming a new universal state IR.",
+    "The study lives in experiments/bitset and is merged to main once checks pass.",
+    "Register a placement unit for the result.",
+    "Each candidate gets its own experiment with a lakefile and check.sh.",
+    "Write an experiment that may use Mathlib.",
+    "Use an experiment first.",
+    "Add the lemmas to a Mathlib-using experiment.",
+    # more realistic positives
+    "Put the prototype under `experiments/lowering` and add a placement unit.",
+    "Spin up a new `experiments/` package for the benchmark.",
+    "Keep the code in `experiments/fusion` until the abstraction is stable.",
+    "Research experiment first, then promote the result to the shared library.",
+    "Follow-up work is scoped as independent experiments before any shared abstraction or public packaging is adopted.",
 ]
 NEG_EX = [
     "The integer-prng experiment added a first contract layer (see #2).",
@@ -129,6 +200,30 @@ NEG_EX = [
     "Replace experiment-placement gates with responsibility-based integration gates.",
     "#604 retires permanent `experiments/` on main, but open research issues still instruct agents to create legacy experiment packages and placement units.",
     "What makes an abstraction go through an experiment first?",
+    # adversarial negatives from an independent review
+    "The scan experiment showed a negative result.",
+    "Earlier issues said: Research experiment first.",
+    "Historically, research ran experiments first; #604 changed that.",
+    "A numerical experiment contrasts sampled observations with a certified argument.",
+    "The experiment of #147 was never created; this issue now uses tests/perf.",
+    "Before #604, agents would add a new experiment per study.",
+    "experiments/gpu-conformance was moved to tests/ in #650.",
+    "Do they become tested claims, as in experiments/gpu-conformance?",
+    "Superseded wording (kept for history): register new experiment units.",
+    "#3 previously required at least one more experiment.",
+    # approved replacement wording (both the "directory" and the "permanent ... on main" forms)
+    "Research first on a scoped research branch with a draft pull request; do not add a new permanent `experiments/` entry on main or a legacy experiment placement unit merely to conduct the research.",
+    "Do not add a new permanent `experiments/` entry on main or register new experiment placement units merely to conduct the research.",
+    "Research first on a scoped research branch with a draft pull request; do not add new permanent `experiments/` entries on main or legacy experiment placement units merely to conduct the research.",
+    "Scoped research branches with draft pull requests, not new permanent `experiments/` entries on main, precede any shared abstraction.",
+    "Run it on a research branch and draft PR; do not create a legacy experiment placement unit merely to run the study.",
+    # more realistic negatives
+    "Rather than in a new `experiments/` package, prototype on a research branch with a draft pull request.",
+    "Results from `experiments/integer-prng` show the bound holds.",
+    "Lowerings for a model stay in the experiment that defines the model.",
+    "Do not create a new experiment for this; use a research branch.",
+    "Move `experiments/binary32-real` out of experiments/ into a shared Lean package.",
+    "Reuse existing admitted definitions and related experiments.",
 ]
 
 
