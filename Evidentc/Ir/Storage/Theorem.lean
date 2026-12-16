@@ -1,4 +1,4 @@
-import StorageLowering.Fold
+import Evidentc.Ir.Storage.Fold
 
 /-!
 # Running the kernel once for every id gives the arrays of the loop program
@@ -23,11 +23,11 @@ The proof:
    (`fold_eq`).
 
 What it does not say: that a GPU runs the invocations so (the modelled semantics of
-`Kernel.dispatch`, see `StorageLowering.Kernel`), that the printer prints this AST
+`Kernel.dispatch`, see `Evidentc.Ir.Storage.Kernel`), that the printer prints this AST
 faithfully, and that a WGSL implementation computes `ops`.
 -/
 
-namespace StorageLowering
+namespace Evidentc.Ir.Storage
 
 open Evidentc
 
@@ -325,4 +325,4 @@ theorem toKernel?_dispatch (name : String) (p : Ir.F32IndexedProgram) (k : Kerne
 
 end Main
 
-end StorageLowering
+end Evidentc.Ir.Storage

@@ -1,17 +1,18 @@
 {
  "unit": "storage-lowering/uniform",
  "experiment": "storage-lowering",
+ "owner": "Evidentc.Ir.Storage",
  "modules": [
-  "StorageLowering.Uniform",
-  "StorageLowering.UniformTheorem"
+  "Evidentc.Ir.Storage.Uniform",
+  "Evidentc.Ir.Storage.UniformTheorem"
  ],
  "theorems": [
-  "StorageLowering.toUKernel?_dispatch",
-  "StorageLowering.toUKernel_valid",
-  "StorageLowering.uCheckFacts",
-  "StorageLowering.eval_append",
-  "StorageLowering.lookup_append_of_some",
-  "StorageLowering.bindCounters_append"
+  "Evidentc.Ir.Storage.toUKernel?_dispatch",
+  "Evidentc.Ir.Storage.toUKernel_valid",
+  "Evidentc.Ir.Storage.uCheckFacts",
+  "Evidentc.Ir.Storage.eval_append",
+  "Evidentc.Ir.Storage.lookup_append_of_some",
+  "Evidentc.Ir.Storage.bindCounters_append"
  ],
  "destinations": [
   "evidentc-core"

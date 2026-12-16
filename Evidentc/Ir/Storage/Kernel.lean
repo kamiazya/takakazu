@@ -39,8 +39,8 @@ same `Wgsl.Expr` ASTs and are printed by the same expression printer (`Wgsl.Expr
   other, each to its end, in the order of the list. This is the modelled assumption about
   the GPU: WGSL runs the invocations of a dispatch concurrently, and the model says that the
   result is that of some sequential order of whole invocations. The theorem of
-  `StorageLowering.Theorem` holds for every order, and for the programs that the generator
-  accepts no invocation reads or writes a cell that another one writes, so every
+  `Evidentc.Ir.Storage.Theorem` holds for every order, and for the programs that the per-cell
+  lowering accepts no invocation reads or writes a cell that another one writes, so every
   interleaving of their accesses has the same result as such an order; that a WGSL
   implementation behaves so (the memory model of WGSL for accesses without a data
   race) is assumed, not proven.
@@ -51,7 +51,7 @@ same `Wgsl.Expr` ASTs and are printed by the same expression printer (`Wgsl.Expr
 This module depends on Lean core and the shared evidentc library only.
 -/
 
-namespace StorageLowering
+namespace Evidentc.Ir.Storage
 
 open Evidentc
 open Evidentc.Template (fill)
@@ -193,4 +193,4 @@ def Kernel.print (k : Kernel) : String :=
     fill entryTemplate [("size", ", ".intercalate ((workgroupSize k.counters.length).map toString)),
       ("fn_name", k.name), ("body", check ++ String.join counters ++ String.join body)]
 
-end StorageLowering
+end Evidentc.Ir.Storage

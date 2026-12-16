@@ -1,4 +1,4 @@
-import StorageLowering.Kernel
+import Evidentc.Ir.Storage.Kernel
 
 /-!
 # Lowering the loop nest of an `f32` indexed program to a kernel, and the per-cell check
@@ -31,7 +31,7 @@ writes or reads: an invocation writes only cells `e₀(t)` of the stored arrays,
 stored array only at `e₀(t)`, and `e₀` takes distinct values on distinct ids.
 -/
 
-namespace StorageLowering
+namespace Evidentc.Ir.Storage
 
 open Evidentc
 
@@ -172,4 +172,4 @@ def perCellMessage : String :=
 def toKernel? (name : String) (p : Ir.F32IndexedProgram) : Except String Kernel :=
   if perCellChecked p && entryNameOk name p then .ok (toKernel name p) else .error perCellMessage
 
-end StorageLowering
+end Evidentc.Ir.Storage

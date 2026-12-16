@@ -1,4 +1,4 @@
-import StorageLowering.Frame
+import Evidentc.Ir.Storage.Frame
 
 /-!
 # Invocations at distinct own cells, in any order
@@ -12,7 +12,7 @@ there, and `A` everywhere else (`fold_frames`). So the result depends on the mem
 list only, not on its order (`fold_eq`).
 -/
 
-namespace StorageLowering
+namespace Evidentc.Ir.Storage
 
 open Evidentc
 
@@ -206,4 +206,4 @@ theorem mapM_some {α : Type} (f : α → Option Nat) :
         · obtain ⟨w, hw, hw'⟩ := h2 z hz
           exact ⟨w, hw, List.mem_cons_of_mem _ hw'⟩
 
-end StorageLowering
+end Evidentc.Ir.Storage

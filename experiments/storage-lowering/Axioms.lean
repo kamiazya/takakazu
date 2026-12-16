@@ -1,14 +1,14 @@
 import StorageLowering
 
-#print axioms StorageLowering.nestBody_nest
-#print axioms StorageLowering.frame_stmts
-#print axioms StorageLowering.fold_frames
-#print axioms StorageLowering.fold_eq
-#print axioms StorageLowering.foldlM_filter
-#print axioms StorageLowering.execFIStmts_nestBody
-#print axioms StorageLowering.checkFacts
-#print axioms StorageLowering.toKernel_valid
-#print axioms StorageLowering.toKernel?_dispatch
+#print axioms Evidentc.Ir.Storage.nestBody_nest
+#print axioms Evidentc.Ir.Storage.frame_stmts
+#print axioms Evidentc.Ir.Storage.fold_frames
+#print axioms Evidentc.Ir.Storage.fold_eq
+#print axioms Evidentc.Ir.Storage.foldlM_filter
+#print axioms Evidentc.Ir.Storage.execFIStmts_nestBody
+#print axioms Evidentc.Ir.Storage.checkFacts
+#print axioms Evidentc.Ir.Storage.toKernel_valid
+#print axioms Evidentc.Ir.Storage.toKernel?_dispatch
 #print axioms StorageLowering.Wave.kernel_runWith
 #print axioms StorageLowering.Wave.default_perCell
 #print axioms StorageLowering.Wave.default_entryNameOk
@@ -19,12 +19,12 @@ import StorageLowering
 #print axioms StorageLowering.Wave.readsShifted_refused
 #print axioms StorageLowering.Wave.sharedCell_refused
 #print axioms StorageLowering.Wave.noBounds_caught
-#print axioms StorageLowering.lookup_append_of_some
-#print axioms StorageLowering.eval_append
-#print axioms StorageLowering.bindCounters_append
-#print axioms StorageLowering.uCheckFacts
-#print axioms StorageLowering.toUKernel_valid
-#print axioms StorageLowering.toUKernel?_dispatch
+#print axioms Evidentc.Ir.Storage.lookup_append_of_some
+#print axioms Evidentc.Ir.Storage.eval_append
+#print axioms Evidentc.Ir.Storage.bindCounters_append
+#print axioms Evidentc.Ir.Storage.uCheckFacts
+#print axioms Evidentc.Ir.Storage.toUKernel_valid
+#print axioms Evidentc.Ir.Storage.toUKernel?_dispatch
 #print axioms StorageLowering.Wave.uWave_runWith
 #print axioms StorageLowering.Wave.default_uWave_lowers
 #print axioms StorageLowering.Wave.default_uWave_dispatchIds

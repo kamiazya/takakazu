@@ -1,4 +1,4 @@
-import StorageLowering.Lower
+import Evidentc.Ir.Storage.Lower
 
 /-!
 # One invocation touches only its own cell
@@ -11,7 +11,7 @@ differ from the arrays they started from only at the cell `c` of the stored arra
 they agree.
 -/
 
-namespace StorageLowering
+namespace Evidentc.Ir.Storage
 
 open Evidentc
 
@@ -177,4 +177,4 @@ theorem frame_stmts (W : List Nat) (e₀ : Ir.Expr) (env : Ir.Env) (c : BitVec 3
 
 end Frame
 
-end StorageLowering
+end Evidentc.Ir.Storage
