@@ -1,22 +1,279 @@
-import ExpTotal.Program
+import Evidentc.Ir.Exp
+import Evidentc.Ir.RustLower
+import Evidentc.Ir.WgslLower
 
 /-!
-# Totality and the special values, in Lean core
+# `e^x` on every `f32` input, as a program of the IR
 
-* **H2** `total`: the program has a value on every bit pattern. The one lemma is about the
+`ExpTotal.program` computes `e^x` for every `f32` bit pattern `x` with the IR's own operations:
+
+```
+nx  = 0.0 - x
+h   = x * 0.5
+a   = selectLt x P (selectLt nx P x h) h       // x on |x| ≤ 87, else x / 2
+e_t, e_k, e_r, e_p = Exp.program's t, k, r, p, reading a
+tc  = selectLt e_t 254.0 (selectLt 1.0 e_t e_t 1.0) 254.0
+e   = e_p * bitcast<f32>(u32(tc) << 23)
+sq  = e * e
+q   = selectLt x P x P
+inf = 1.0 / (q - q)
+result = selectLt (-L) nx 0.0 (selectLt x P (selectLt nx P e sq) (selectLt x H sq (selectLt P x inf x)))
+```
+
+with `P = 87.00000762939453125` (the successor of `87`), `H = 88.72283935546875` (the least `f32`
+whose `e^x` rounds to `+∞`) and `L = -103.972076416015625` (the least `f32` whose `e^x` does not
+round to `+0`). The four declarations `e_t`, `e_k`, `e_r`, `e_p` are those of
+`Evidentc.Ir.Exp.program`, renamed (`expDecls`, `expDecls_eq`); the clamp `tc` makes the bit cast
+have a value on every input (`ExpTotal.total`).
+
+`ExpTotal.guard` is the guard that lets a caller of `Exp.program` drop the `Option`: `x` on
+`|x| ≤ 87`, `+0` otherwise; `ExpTotal.guarded` is the guard followed by `Exp.program`.
+
+* **Totality** `total`: the program has a value on every bit pattern. The one lemma is about the
   clamp: for every bit pattern `t`, `u32(clamp t)` is between `1` and `254` (`toU32_between`,
   from the definition of `<` through `signedUnits`), and the bit cast of `n << 23` has a value
   for each of those `254` words (`ofBits_shift_all`, by the kernel).
-* **H3** `value_of_isNaN`, `value_of_not_lt_H`, `value_of_lt_nx`: a NaN gives itself, `+∞` and a
-  finite `x` from `H` up give `+∞`, `-∞` and a finite `x` with `-L < 0 - x` give `+0`. `0 - x` is
-  negative for a positive finite `x` (`signBit_nxVal`), and a NaN for a NaN (`isNaN_nxVal`).
+* **Special values** `value_of_isNaN`, `value_of_not_lt_H`, `value_of_lt_nx`: a NaN gives itself,
+  `+∞` and a finite `x` from `H` up give `+∞`, `-∞` and a finite `x` with `-L < 0 - x` give `+0`.
+  `0 - x` is negative for a positive finite `x` (`signBit_nxVal`), and a NaN for a NaN
+  (`isNaN_nxVal`).
+* **Lowerings** `rust` and `wgsl` are the outputs of the checked lowerings of the library on
+  `ExpTotal.program`. `rust_evalF32` and `wgsl_evalF32` prove that each AST returns
+  `ExpTotal.value ops x` over every binary32 interface `ops`, on every argument. Whether Rust's
+  and WGSL's operations are those of one interface is not proven here.
+
+The statements over ℝ (the agreement with `Exp.program` on `|x| ≤ 87`, the set the guard accepts,
+the error bounds and the `+0` below `L` as the correctly rounded value) need mathlib and are not
+in this module; they were proven in experiments/exp-total, where this module was incubated and
+which was removed when it moved here.
 
 This module depends on Lean core and evidentc only.
 -/
 
-namespace ExpTotal
+namespace Evidentc.Ir.ExpTotal
 
-open Evidentc Evidentc.Ir Evidentc.Binary32
+/-! ## Literals -/
+
+/-- `P = 87.00000762939453125`, the successor of `87` (`0x42AE0001`). -/
+def pLit : FExpr := .lit 8700000762939453125 17
+
+/-- `H = 88.72283935546875` (`0x42B17218`). -/
+def hLit : FExpr := .lit 8872283935546875 14
+
+/-- `-L = 103.972076416015625` (`L = 0xC2CFF1B4`). -/
+def lMagLit : FExpr := .lit 103972076416015625 15
+
+def zeroLit : FExpr := .lit 0 1
+def halfLit : FExpr := .lit 5 1
+def oneLit : FExpr := .lit 10 1
+def topLit : FExpr := .lit 2540 1
+
+/-! ## The splice of `Exp.program` -/
+
+/-- A renaming of the `f32` variables of a word. -/
+def renameWord (f : String → String) : FWord → FWord
+  | .ofF32 x => .ofF32 (f x)
+  | .shl w k => .shl (renameWord f w) k
+
+/-- A renaming of the `f32` variables of an expression (the `u32` expressions of conversions
+read `u32` variables only and are kept). -/
+def rename (f : String → String) : FExpr → FExpr
+  | .var n => .var (f n)
+  | .lit m e => .lit m e
+  | .add a b => .add (rename f a) (rename f b)
+  | .sub a b => .sub (rename f a) (rename f b)
+  | .mul a b => .mul (rename f a) (rename f b)
+  | .div a b => .div (rename f a) (rename f b)
+  | .ofU32 a => .ofU32 a
+  | .pow x n => .pow (f x) n
+  | .sqrt a => .sqrt (rename f a)
+  | .trunc a => .trunc (rename f a)
+  | .floor a => .floor (rename f a)
+  | .ofBits w => .ofBits (renameWord f w)
+  | .exponentField x => .exponentField (f x)
+  | .selectLt a b t f' => .selectLt (rename f a) (rename f b) (rename f t) (rename f f')
+  | .neg a => .neg (rename f a)
+
+/-- `Exp.program`'s parameter `x` becomes `a`, each declaration `n` becomes `e_n`. -/
+def spliceName (n : String) : String := if n = "x" then "a" else "e_" ++ n
+
+/-- `Exp.program`'s declarations, renamed. -/
+def expDecls : List (String × FExpr) :=
+  Exp.program.decls.map fun d => (spliceName d.1, rename spliceName d.2)
+
+/-- `Exp.horner` in the variable `e_r`. -/
+def hornerR : List FExpr → FExpr
+  | [] => .lit 0 0
+  | [c] => c
+  | c :: cs => .add c (.mul (.var "e_r") (hornerR cs))
+
+/-- The renamed declarations, written out. -/
+theorem expDecls_eq : expDecls = [
+    ("e_t", .add (.mul (.var "a") Exp.log2e) Exp.shift),
+    ("e_k", .sub (.trunc (.var "e_t")) Exp.bias),
+    ("e_r", .sub (.sub (.var "a") (.mul (.var "e_k") Exp.ln2Hi)) (.mul (.var "e_k") Exp.ln2Lo)),
+    ("e_p", hornerR Exp.coeffs)] := by decide
+
+/-! ## The program -/
+
+def nxExpr : FExpr := .sub zeroLit (.var "x")
+def hExpr : FExpr := .mul (.var "x") halfLit
+def aExpr : FExpr := .selectLt (.var "x") pLit (.selectLt (.var "nx") pLit (.var "x") (.var "h")) (.var "h")
+def tcExpr : FExpr :=
+  .selectLt (.var "e_t") topLit (.selectLt oneLit (.var "e_t") (.var "e_t") oneLit) topLit
+def eExpr : FExpr := .mul (.var "e_p") (.ofBits (.shl (.ofF32 "tc") 23))
+def qExpr : FExpr := .selectLt (.var "x") pLit (.var "x") pLit
+def infExpr : FExpr := .div oneLit (.sub (.var "q") (.var "q"))
+
+/-- The result: `+0` below `L`, `e` on `|x| ≤ 87`, `sq` on `[L, -87)` and `(87, H)`, `+∞` from
+`H` up, and `x` itself for a NaN. -/
+def resultExpr : FExpr :=
+  .selectLt lMagLit (.var "nx") zeroLit
+    (.selectLt (.var "x") pLit (.selectLt (.var "nx") pLit (.var "e") (.var "sq"))
+      (.selectLt (.var "x") hLit (.var "sq") (.selectLt pLit (.var "x") (.var "inf") (.var "x"))))
+
+/-- The middle of the declarations: the clamp, the scaled value and the rest. -/
+def tailDecls : List (String × FExpr) :=
+  [("tc", tcExpr), ("e", eExpr), ("sq", .mul (.var "e") (.var "e")), ("q", qExpr),
+    ("inf", infExpr)]
+
+def program : F32Program where
+  params := [("x", .f32)]
+  body := []
+  decls := [("nx", nxExpr), ("h", hExpr), ("a", aExpr)] ++ expDecls ++ tailDecls
+  result := resultExpr
+
+theorem program_checked : program.checked = true := by decide
+
+/-! ## The guard -/
+
+/-- `x` on `|x| ≤ 87`, `+0` otherwise (NaN and infinities included); it reads `nx = 0.0 - x`. -/
+def guard : FExpr :=
+  .selectLt (.var "x") pLit (.selectLt (.var "nx") pLit (.var "x") zeroLit) zeroLit
+
+/-- The guard followed by `Exp.program`, as a caller splices it: the declarations `nx` and `g`,
+and `Exp.program` reading `g`. -/
+def guarded : F32Program where
+  params := [("x", .f32)]
+  body := []
+  decls := [("nx", nxExpr), ("a", guard)] ++ expDecls
+  result := .mul (.var "e_p") (.ofBits (.shl (.ofF32 "e_t") 23))
+
+theorem guarded_checked : guarded.checked = true := by decide
+
+/-! ## The value over every binary32 interface -/
+
+section Value
+
+variable {F : Type} (ops : Binary32Ops F)
+
+open Exp (litVal tVal kVal rVal pVal sVal)
+
+/-- `0.0 - x`. -/
+def nxVal (x : F) : F := ops.sub (litVal ops zeroLit) x
+
+/-- The argument of the splice: `x` when `x < P` and `0 - x < P`, else `x * 0.5`. -/
+def argVal (x : F) : F :=
+  if ops.lt x (litVal ops pLit) then
+    (if ops.lt (nxVal ops x) (litVal ops pLit) then x else ops.mul x (litVal ops halfLit))
+  else ops.mul x (litVal ops halfLit)
+
+/-- `t` clamped to `[1, 254]`; `254` for a NaN. -/
+def clampVal (t : F) : F :=
+  if ops.lt t (litVal ops topLit) then
+    (if ops.lt (litVal ops oneLit) t then t else litVal ops oneLit)
+  else litVal ops topLit
+
+/-- The splice with the clamp: `p · 2^k` at the argument `a`, where the bit cast has a value. -/
+def expC (a : F) : Option F :=
+  (sVal ops (clampVal ops (tVal ops a))).map
+    (ops.mul (pVal ops (rVal ops a (kVal ops (tVal ops a)))))
+
+/-- `+∞` where it is chosen: `1.0 / (q - q)`, `q = x` if `x < P`, else `P`. -/
+def infVal (x : F) : F :=
+  ops.div (litVal ops oneLit)
+    (ops.sub (if ops.lt x (litVal ops pLit) then x else litVal ops pLit)
+      (if ops.lt x (litVal ops pLit) then x else litVal ops pLit))
+
+/-- The result, given the value `e` of the splice. -/
+def pick (x e : F) : F :=
+  if ops.lt (litVal ops lMagLit) (nxVal ops x) then litVal ops zeroLit
+  else if ops.lt x (litVal ops pLit) then
+    (if ops.lt (nxVal ops x) (litVal ops pLit) then e else ops.mul e e)
+  else if ops.lt x (litVal ops hLit) then ops.mul e e
+  else if ops.lt (litVal ops pLit) x then infVal ops x
+  else x
+
+/-- The program's value over `ops`. -/
+def value (x : F) : Option F := (expC ops (argVal ops x)).map (pick ops x)
+
+/-- The guard's value. -/
+def guardVal (x : F) : F :=
+  if ops.lt x (litVal ops pLit) then
+    (if ops.lt (nxVal ops x) (litVal ops pLit) then x else litVal ops zeroLit)
+  else litVal ops zeroLit
+
+/-- The guard's test: `x < P` and `0 - x < P`. -/
+def accepts (x : F) : Bool := ops.lt x (litVal ops pLit) && ops.lt (nxVal ops x) (litVal ops pLit)
+
+/-- The `f32` environment before the declaration `e`: the values of `x` up to `tc`. -/
+def envBeforeE (x : F) : List (String × F) :=
+  [("tc", clampVal ops (tVal ops (argVal ops x))),
+   ("e_p", pVal ops (rVal ops (argVal ops x) (kVal ops (tVal ops (argVal ops x))))),
+   ("e_r", rVal ops (argVal ops x) (kVal ops (tVal ops (argVal ops x)))),
+   ("e_k", kVal ops (tVal ops (argVal ops x))), ("e_t", tVal ops (argVal ops x)),
+   ("a", argVal ops x), ("h", ops.mul x (litVal ops halfLit)), ("nx", nxVal ops x), ("x", x)]
+
+/-- The program's value over every binary32 interface is `value`. The declaration `e`
+is the only one that can have no value (the conversion and the bit cast); the program is the
+bind of it, then of the rest. -/
+theorem program_evalWith (x : F) : program.evalWith ops [.inr x] = value ops x := by
+  have h : program.evalWith ops [.inr x] =
+      (((((ops.toU32 (clampVal ops (tVal ops (argVal ops x)))).bind fun v => pure (v <<< 23)).bind
+        ops.ofBits).bind fun s =>
+          pure (ops.mul (pVal ops (rVal ops (argVal ops x) (kVal ops (tVal ops (argVal ops x))))) s)).bind
+        fun v => execFDecls ops [] (tailDecls.drop 2) (("e", v) :: envBeforeE ops x)).bind
+        fun fenv => resultExpr.evalWith ops [] fenv := rfl
+  rw [h]
+  simp only [value, expC, sVal]
+  cases ops.toU32 (clampVal ops (tVal ops (argVal ops x))) with
+  | none => rfl
+  | some w =>
+    show (((ops.ofBits (w <<< 23)).bind fun s => some (ops.mul _ s)).bind _).bind _ =
+      ((ops.ofBits (w <<< 23)).map _).map _
+    cases ops.ofBits (w <<< 23) <;> rfl
+
+/-- The guarded call's value over every binary32 interface: `Exp.value` of the guard's value. -/
+theorem guarded_evalWith (x : F) : guarded.evalWith ops [.inr x] = Exp.value ops (guardVal ops x) := by
+  have h : guarded.evalWith ops [.inr x] =
+      (((ops.toU32 (tVal ops (guardVal ops x))).bind fun v => pure (v <<< 23)).bind
+        ops.ofBits).bind fun s =>
+          pure (ops.mul (pVal ops (rVal ops (guardVal ops x)
+            (kVal ops (tVal ops (guardVal ops x))))) s) := rfl
+  rw [h]
+  simp only [Exp.value, sVal]
+  cases ops.toU32 (tVal ops (guardVal ops x)) with
+  | none => rfl
+  | some w =>
+    show ((ops.ofBits (w <<< 23)).bind fun s => some (ops.mul _ s)) = (ops.ofBits (w <<< 23)).map _
+    cases ops.ofBits (w <<< 23) <;> rfl
+
+end Value
+
+/-- The IR's value of the program, on every bit pattern `x`. -/
+theorem program_eval (x : BitVec 32) : program.eval [.inr x] = value Binary32.rne x :=
+  program_evalWith Binary32.rne x
+
+theorem guarded_eval (x : BitVec 32) :
+    guarded.eval [.inr x] = Exp.value Binary32.rne (guardVal Binary32.rne x) :=
+  guarded_evalWith Binary32.rne x
+
+
+/-! ## Totality and the special values -/
+
+section Total
+
+open Evidentc.Binary32
 open Exp (litVal tVal kVal rVal pVal sVal)
 
 /-! ## The constants -/
@@ -117,7 +374,7 @@ theorem signBit_nxVal {x : BitVec 32} (hf : isFinite x = true) (hs : signBit x =
   have : roundMag (-(units x : Int)).natAbs 1 ≤ infMag := Nat.min_le_right _ _
   simp only [infMag] at this; omega
 
-/-! ## The clamp: H2 -/
+/-! ## The clamp -/
 
 /-- Between `1` and `254` (exclusive), `u32(t)` is between `1` and `253`. -/
 theorem toU32_between (t : BitVec 32) (h1 : lt 0x3F800000 t = true) (h2 : lt t 0x437E0000 = true) :
@@ -176,7 +433,7 @@ theorem sVal_clamp (t : BitVec 32) : ∃ s, sVal rne (clampVal rne t) = some s :
     · rw [if_neg h1]; exact ⟨_, rfl⟩
   · rw [if_neg h2]; exact ⟨_, rfl⟩
 
-/-- **H2**: the program has a value on every bit pattern. -/
+/-- The program has a value on every bit pattern. -/
 theorem total (x : BitVec 32) : ∃ z, program.eval [.inr x] = some z := by
   rw [program_eval]
   obtain ⟨s, hs⟩ := sVal_clamp (tVal rne (argVal rne x))
@@ -188,9 +445,9 @@ theorem value_eq_pick (x : BitVec 32) :
   obtain ⟨s, hs⟩ := sVal_clamp (tVal rne (argVal rne x))
   exact ⟨_, by simp only [value, expC, hs]; rfl⟩
 
-/-! ## The special values: H3 -/
+/-! ## The special values -/
 
-/-- **H3 (a)**: a NaN gives itself, the same bits. -/
+/-- A NaN gives itself, the same bits. -/
 theorem value_of_isNaN {x : BitVec 32} (h : isNaN x = true) : value rne x = some x := by
   obtain ⟨e, he⟩ := value_eq_pick x
   rw [he]
@@ -204,7 +461,7 @@ theorem value_of_isNaN {x : BitVec 32} (h : isNaN x = true) : value rne x = some
 theorem value_inf : value rne 0x7F800000 = some 0x7F800000 ∧ value rne 0xFF800000 = some 0x00000000 := by
   decide +kernel
 
-/-- **H3 (b)**: `+∞`, and a finite `x` that is not below `H`, give `+∞`. -/
+/-- `+∞`, and a finite `x` that is not below `H`, give `+∞`. -/
 theorem value_of_not_lt_H {x : BitVec 32}
     (h : x = 0x7F800000 ∨ (isFinite x = true ∧ lt x 0x42B17218 = false)) :
     value rne x = some 0x7F800000 := by
@@ -247,7 +504,7 @@ theorem value_of_not_lt_H {x : BitVec 32}
   unfold pick
   simp only [rne_lt, hP, hHl, hL, hLnx, hxP, hH0, hPx, hinf, Bool.false_eq_true, if_false, if_true]
 
-/-- **H3 (c)**: `-∞`, and a finite `x` with `-L < 0 - x`, give `+0`. -/
+/-- `-∞`, and a finite `x` with `-L < 0 - x`, give `+0`. -/
 theorem value_of_lt_nx {x : BitVec 32}
     (h : x = 0xFF800000 ∨ (isFinite x = true ∧ lt 0x42CFF1B4 (nxVal rne x) = true)) :
     value rne x = some 0x00000000 := by
@@ -322,17 +579,49 @@ theorem expC_eq_value {a : BitVec 32} {n : Nat} (h1 : 1 ≤ n) (h2 : n ≤ 253)
     rw [toU32_clamp h1 h2 ht, ht]
   simp only [expC, Exp.value, hs]
 
-/-- The sentence "the clamped splice has the value of `Exp.value` wherever `Exp.value` has one"
-of H4 is refuted: at `119.5` (`0x42EF0000`), `u32(t) = 299 = 256 + 43`, whose shifted word is a normal
+/-- The clamped splice does not have the value of `Exp.value` wherever `Exp.value` has one: at `119.5` (`0x42EF0000`), `u32(t) = 299 = 256 + 43`, whose shifted word is a normal
 negative pattern, so `Exp.value` has a value (`-6.8·10^-26`), and the clamp gives another. -/
 theorem expC_ne_value : Exp.value rne 0x42EF0000 = some 0x95A92357 ∧
     expC rne 0x42EF0000 ≠ Exp.value rne 0x42EF0000 := by
   decide +kernel
 
-/-- Recorded, not claimed (PREREGISTRATION.md, section 9): beyond `87`, `Exp.value` itself has a
+/-- Beyond `87`, `Exp.value` itself has a
 value at `88` (`k = 127`) but none at `-88` (`u32(t) = 0`) nor at `H`'s predecessor. -/
 theorem exp_value_beyond : Exp.value rne 0x42B00000 = some 0x7EF882B7 ∧
     Exp.value rne 0xC2B00000 = none ∧ Exp.value rne 0x42B17217 = none := by
   decide +kernel
 
-end ExpTotal
+end Total
+
+/-! ## `exp_total` in Rust and WGSL -/
+/-- The name of the emitted function. -/
+def fnName : String := "exp_total"
+
+def rust : Rust.F32FnDef := program.toRust fnName
+def wgsl : Wgsl.F32FnDef := program.toWgsl fnName
+
+theorem toRust?_eq : program.toRust? fnName = .ok rust := by
+  unfold Ir.F32Program.toRust?
+  rw [if_pos program_checked]
+  rfl
+
+theorem toWgsl?_eq : program.toWgsl? fnName = .ok wgsl := by
+  unfold Ir.F32Program.toWgsl?
+  rw [if_pos program_checked]
+  rfl
+
+/-- The Rust AST returns the program's value over every binary32 interface. -/
+theorem rust_evalF32 {F : Type} (ops : Binary32Ops F) (x : F) :
+    rust.evalF32 ops [.inr x] = value ops x := by
+  rw [Ir.F32Program.toRust?_eval ops fnName program rust toRust?_eq, program_evalWith]
+
+/-- The WGSL AST returns the program's value over every binary32 interface. -/
+theorem wgsl_evalF32 {F : Type} (ops : Binary32Ops F) (x : F) :
+    wgsl.evalF32 ops [.inr x] = value ops x := by
+  rw [Ir.F32Program.toWgsl?_eval ops fnName program wgsl toWgsl?_eq, program_evalWith]
+
+/-- No `+`, `-`, `*`, `/` or `trunc` of the WGSL AST is a const-expression. -/
+theorem wgsl_noConstArith : wgsl.noConstArith = true :=
+  program.toWgsl?_noConstArith fnName wgsl toWgsl?_eq
+
+end Evidentc.Ir.ExpTotal

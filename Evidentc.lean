@@ -52,6 +52,7 @@ import Evidentc.Ir.U64Native.Rust
 import Evidentc.Ir.U64Native
 import Evidentc.Ir.Rename
 import Evidentc.Ir.Exp
+import Evidentc.Ir.ExpTotal
 import Evidentc.Wesl.Package
 import Evidentc.Outcomes
 import Evidentc.Outcomes.Dsl
@@ -266,6 +267,18 @@ final public name is chosen). It holds what generators share regardless of their
   its error bound against the real exponential is proven in experiments/binary32-real;
   `Ir.Exp.decls p x` and `Ir.Exp.result p` are its declarations and result with the prefix `p` on
   the argument expression `x`, of value `Ir.Exp.value` (`Ir.Exp.decls_evalWith`);
+* `Evidentc.Ir.ExpTotal` (namespace `Evidentc.Ir.ExpTotal`): `exp` on every binary32 bit
+  pattern as a checked `f32` program (`Ir.ExpTotal.program`, `Ir.ExpTotal.program_checked`), a
+  renamed splice of `Ir.Exp.program`'s declarations at `x` on `|x| ≤ 87` and at `x / 2`, squared,
+  outside it, with the scale clamped and the thresholds as `selectLt`; its value is stated over
+  every binary32 interface (`Ir.ExpTotal.program_evalWith`), it has a value on every bit pattern
+  (`Ir.ExpTotal.total`), returns a NaN unchanged, `+∞` from `H = 88.72283935546875` up and `+0`
+  where `0 - x` exceeds `103.972076416015625` (`Ir.ExpTotal.value_of_isNaN`,
+  `Ir.ExpTotal.value_of_not_lt_H`, `Ir.ExpTotal.value_of_lt_nx`), and its Rust and WGSL
+  lowerings return that value (`Ir.ExpTotal.rust_evalF32`, `Ir.ExpTotal.wgsl_evalF32`); the guard
+  `x` on `|x| ≤ 87`, `+0` otherwise, followed by `Ir.Exp.program`, is the program
+  `Ir.ExpTotal.guarded` (`Ir.ExpTotal.guarded_evalWith`). The bounds over ℝ need mathlib and are
+  not here. Incubated in experiments/exp-total, removed when it moved here;
 * `Evidentc.Ir.Indexed`: indexed programs (`Ir.IndexedProgram`), which update one array of
   words in place with `load` and `store` at index expressions, and loops over them; every index
   of a checked program is proven within the length of the array, from an interval computed
