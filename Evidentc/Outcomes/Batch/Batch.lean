@@ -35,7 +35,7 @@ Theorems:
   execution on those elements is safe is the scalar execution question, not modelled here).
 -/
 
-namespace BatchFailures
+namespace Evidentc.Outcomes.Batch
 
 open Evidentc.Outcomes
 
@@ -224,4 +224,4 @@ theorem firstFailure_get (rs : List (Outcome β ε)) (k i : Nat) (n : String) (e
       have : i - k = (i - (k + 1)) + 1 := by omega
       rw [this, List.getElem?_cons_succ, hr]
 
-end BatchFailures
+end Evidentc.Outcomes.Batch
