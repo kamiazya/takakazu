@@ -998,7 +998,9 @@ def load_units(repo):
     if len(set(names)) != len(names):
         raise Failure(f"{UNITS_DIR}: a unit is listed twice")
     for u in units:
-        if "theorems" in u:
+        # An external unit's modules are at its pinned commit, not at the revision: its
+        # experiment is gone from this repository, so there is nothing here to read.
+        if "theorems" in u and "external" not in u:
             check_theorems(repo, u)
     return units
 
