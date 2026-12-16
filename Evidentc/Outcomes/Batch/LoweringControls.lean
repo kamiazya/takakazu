@@ -1,23 +1,24 @@
-import BatchFailures.Lowering
+import Evidentc.Outcomes.Batch.Lowering
 
 /-!
 # Falsification controls of the lowered batch
 
-The controls of PREREGISTRATION.md, addendum B.4. Each is a variant of the program of
-`BatchFailures.Layout`, built from the same parts, with another count of the aggregation loop,
+The controls of the preregistration of batch-failures, addendum B.4. Each is a variant of the program of
+`Evidentc.Outcomes.Batch.Layout`, built from the same parts, with another count of the aggregation loop,
 another sentinel, or an aggregate that keeps the first failure it visits. They are defined here
-and not in `BatchFailures.Layout`, so that the layout and its lowering do not hold forms that
+and not in `Evidentc.Outcomes.Batch.Layout`, so that the layout and its lowering do not hold forms that
 only the controls use. The words of a variant are `result` (`run_control`, an instance of
 `run_loops`, for every `N` and array), and whenever the checked lowerings succeed, its Rust and
 WGSL functions leave them (`rust_run_control`, `wgsl_run_control`). Each control theorem shows,
 on a batch of two elements with the bound `10` decided by the kernel, that the property it
-targets fails. The driver of `check.sh` runs the same variants, lowered to Rust, on the vectors
-and must report the verdict `fail` for each.
+targets fails. The driver of the experiment batch-failures ran the same variants, lowered to
+Rust, on its vectors and reported the verdict `fail` for each; it was removed with the
+experiment.
 -/
 
-namespace BatchFailures.Layout.Controls
+namespace Evidentc.Outcomes.Batch.Layout.Controls
 
-open Evidentc Evidentc.Outcomes BatchFailures BatchFailures.Layout
+open Evidentc Evidentc.Outcomes Evidentc.Outcomes.Batch Evidentc.Outcomes.Batch.Layout
 
 /-! ## The variants -/
 
@@ -75,8 +76,8 @@ def sentinelInRange : Variant := { sentinelBelow := 1 }
 def firstForward : Variant := { agg := .firstVisited }
 def firstReverse : Variant := { agg := .firstVisited, order := .reverse }
 
-/-- The variants that check.sh compiles and runs, with the names of their functions in the
-generated code. -/
+/-- The variants that the driver of batch-failures compiled and ran, with the names of their
+functions in the generated code. -/
 def variants : List (String × Variant) :=
   [("batch_lost", lost), ("batch_sentinel", sentinelInRange), ("first_forward", firstForward),
    ("first_reverse", firstReverse)]
@@ -166,4 +167,4 @@ theorem sentinel_collides :
     run_control 2 10 lastFails sentinelInRange (by decide) rfl,
     by decide, by decide, by decide⟩
 
-end BatchFailures.Layout.Controls
+end Evidentc.Outcomes.Batch.Layout.Controls

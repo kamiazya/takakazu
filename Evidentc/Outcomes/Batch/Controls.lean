@@ -1,18 +1,18 @@
-import BatchFailures.Scope
-import BatchFailures.Aggregate
+import Evidentc.Outcomes.Batch.Scope
+import Evidentc.Outcomes.Batch.Aggregate
 
 /-!
 # Falsification controls
 
-Each control is an observation, a schedule or an aggregation that a property of this
-experiment must reject; each theorem shows, on a concrete batch decided by the kernel
+Each control is an observation, a schedule or an aggregation that a property of
+`Evidentc.Outcomes.Batch` must reject; each theorem shows, on a concrete batch decided by the kernel
 (`decide`), that the targeted property fails for it. The scalar computation is a checked
 reciprocal on naturals, `recip x`, which fails with the identity `zero` (payload `x`) at `0`.
 -/
 
-namespace BatchFailures.Controls
+namespace Evidentc.Outcomes.Batch.Controls
 
-open Evidentc.Outcomes BatchFailures
+open Evidentc.Outcomes Evidentc.Outcomes.Batch
 
 /-- The scalar computation of the controls. -/
 def recip (x : Nat) : Outcome Nat Nat := if x = 0 then .err "zero" x else .ok (100 / x)
@@ -139,4 +139,4 @@ theorem narrowUnion_lost :
     failureSet (w := 1) ["a", "b"] [(.err "b" 0 : Outcome Nat Nat)] = 0#1 ∧
     [(.err "b" 0 : Outcome Nat Nat)].any (hasName "b") = true := by decide
 
-end BatchFailures.Controls
+end Evidentc.Outcomes.Batch.Controls

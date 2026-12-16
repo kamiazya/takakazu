@@ -1,12 +1,12 @@
-import BatchFailures.Aggregate
+import Evidentc.Outcomes.Batch.Aggregate
 import Evidentc.Ir.Indexed
 
 /-!
 # A batch lowered to one array of `u32` words
 
-The second phase (PREREGISTRATION.md, addendum B). A batch of `N` pairs of `u32` words is
-held, with its results and two aggregates, in one array of `4N + 2` words, and an indexed
-program of the shared evidentc library (`Evidentc.Ir.IndexedProgram`) computes them in place:
+The second phase (the preregistration of batch-failures, addendum B). A batch of `N` pairs of
+`u32` words is held, with its results and two aggregates, in one array of `4N + 2` words, and an
+indexed program of the shared evidentc library (`Evidentc.Ir.IndexedProgram`) computes them in place:
 
 | Words | Content |
 |---|---|
@@ -28,15 +28,15 @@ minimum failing index, which are then stored. The second loop visits element `kE
 iteration `j`; `forward` visits them in input order and `reverse` in reverse order, through a
 clamp that the bound analysis of the IR accepts. The variants of the falsification controls
 (another count of the second loop, another sentinel, an aggregate that keeps the first failure
-it visits) are defined with their theorems in `BatchFailures.LoweringControls`, from the same
+it visits) are defined with their theorems in `Evidentc.Outcomes.Batch.LoweringControls`, from the same
 parts (`elemBody`, `aggBody`).
 
-The proofs are in `BatchFailures.Lowering` and `BatchFailures.LoweringControls`.
+The proofs are in `Evidentc.Outcomes.Batch.Lowering` and `Evidentc.Outcomes.Batch.LoweringControls`.
 -/
 
-namespace BatchFailures.Layout
+namespace Evidentc.Outcomes.Batch.Layout
 
-open Evidentc Evidentc.Outcomes BatchFailures
+open Evidentc Evidentc.Outcomes Evidentc.Outcomes.Batch
 
 /-! ## The scalar computation and its encoding -/
 
@@ -169,4 +169,4 @@ def defaultLim : BitVec 32 := 1000
 /-- The name of the array in both targets. -/
 def stateName : String := "state"
 
-end BatchFailures.Layout
+end Evidentc.Outcomes.Batch.Layout
