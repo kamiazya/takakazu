@@ -1,4 +1,4 @@
-import FailureExecution.Bound
+import Evidentc.Outcomes.Execution.Bound
 import Evidentc.Outcomes
 
 /-!
@@ -20,7 +20,7 @@ input of the declared space reaches an abnormal event, exhausts the fuel or depe
 target's treatment of such events.
 -/
 
-namespace FailureExecution
+namespace Evidentc.Outcomes.Execution
 
 open Evidentc Evidentc.Outcomes
 
@@ -71,4 +71,4 @@ theorem realizes_of_check {α ε : Type} [DecidableEq ε] {req : Requirement α}
     (hj : d.Justified) : Realizes req d p pre enc dec :=
   ⟨ha, hh, satisfies_of_check req d _ hs hp, hj⟩
 
-end FailureExecution
+end Evidentc.Outcomes.Execution
