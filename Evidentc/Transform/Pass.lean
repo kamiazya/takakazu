@@ -19,7 +19,7 @@ Passes compose (`Pass.comp`) when the postcondition of the first implies the pre
 the second; that implication (`bridge`) is the only proof obligation of the composition, and
 the composite's soundness is proven once, in `Pass.comp`, for every pair of passes. Relations
 compose as relations, as the realizations of `experiments/realization-relations` do
-(`Realization.comp`, `Preserves₂.comp`); that package is not required here, since it requires
+(`Realization.comp`, `Preserves₂.comp`); that experiment is not imported here, since it requires
 other experiments.
 
 A checked pass (`Checked S T`) returns a program or a diagnostic. Its soundness is about what
@@ -37,7 +37,7 @@ composition is the one of mathlib's `Relation.Comp` (`Mathlib/Logic/Relation.lea
 out here because evidentc does not depend on mathlib.
 -/
 
-namespace TransformComposition
+namespace Evidentc.Transform
 
 /-- A language: programs and their evaluation from inputs `I` to observations `O`. -/
 structure Lang (I O : Type) where
@@ -240,4 +240,4 @@ theorem Exact.toChecked {S T : Lang I O} {P : Pass S T} [DecidablePred P.pre] (h
 
 end Pass
 
-end TransformComposition
+end Evidentc.Transform

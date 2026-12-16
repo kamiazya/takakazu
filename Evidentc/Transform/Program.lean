@@ -1,5 +1,5 @@
-import Evidentc
-import TransformComposition.Pass
+import Evidentc.Ir.Rewrite
+import Evidentc.Transform.Pass
 
 /-!
 # The `u32` Program passes as instances of the contract
@@ -30,7 +30,7 @@ program (`rewriteChecked`, from `Ir.Program.rewrite_eval` alone), with the lower
 (`rustChecked_accepts`, `wgslChecked_accepts`).
 -/
 
-namespace TransformComposition
+namespace Evidentc.Transform
 
 open Evidentc
 
@@ -155,4 +155,4 @@ theorem wgslChecked_ensures (name : String) :
     (wgslChecked name).Ensures Checked32 (fun f => f.noConstArith = true) :=
   rewriteChecked_ensures.comp ((wgslLower name).toChecked_ensures _) (fun _ h => h)
 
-end TransformComposition
+end Evidentc.Transform
