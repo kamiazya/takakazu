@@ -1,0 +1,15 @@
+'Evidentc.Binary32.le_eq_controls' does not depend on any axioms
+'Evidentc.Binary32.le_nan_controls' does not depend on any axioms
+'Evidentc.Binary32.lt_succ87_controls' does not depend on any axioms
+'Evidentc.Ir.FExpr.selectLeGuard_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.selectLe_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.selectLe_lit_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.selectLe_lits_not_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.selectLe_lowered_succ87_controls' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.selectLe_toRust' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.selectLe_toWgsl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.step_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.step_controls' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.step_lit_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.step_toRust' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.step_toWgsl' depends on axioms: [propext, Classical.choice, Quot.sound]

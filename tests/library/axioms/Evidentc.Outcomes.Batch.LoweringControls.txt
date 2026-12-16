@@ -1,0 +1,12 @@
+'Evidentc.Outcomes.Batch.Layout.Controls.aggExpr_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.Layout.Controls.firstVisited_order_dependent' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Outcomes.Batch.Layout.Controls.lost_misses' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.Layout.Controls.lowerings_ok_control' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Outcomes.Batch.Layout.Controls.run_control' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.Layout.Controls.rust_run_control' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.Layout.Controls.sentinel_collides' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.Layout.Controls.wgsl_run_control' depends on axioms: [propext, Classical.choice, Quot.sound]

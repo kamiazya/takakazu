@@ -1,0 +1,7 @@
+'Evidentc.dropScope_append' depends on axioms: [propext]
+'Evidentc.dropScope_self' depends on axioms: [propext]
+'Evidentc.forRange_add' does not depend on any axioms
+'Evidentc.forRange_congr' does not depend on any axioms
+'Evidentc.forRange_invariant' depends on axioms: [propext]
+'Evidentc.forRange_succ' does not depend on any axioms
+'Evidentc.forRange_zero' does not depend on any axioms
