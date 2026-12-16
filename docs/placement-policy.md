@@ -4,6 +4,8 @@ The experiments under `experiments/`, incubation branches and the test suites un
 
 The policy assesses results; it does not move them. A move is an ordinary pull request that cites an assessment and an approval.
 
+Whether a target backend, or a fragment of one, is admitted, supported or certified for production is decided by the [backend lifecycle policy](backend-lifecycle-policy.md), not by this policy. A placement under this policy puts code in a place; it admits nothing under that policy, and an admission under that policy places no code. Each policy has its own approvals and its own delegation.
+
 ## Principles
 
 1. **Destinations are alternatives, not a ladder.** A model that stays a model, a test harness that stays a test harness, and a negative result that is retained are placements, not failures to be promoted. No destination is the goal of every result.
