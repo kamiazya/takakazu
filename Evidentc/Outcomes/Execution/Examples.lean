@@ -1,4 +1,4 @@
-import FailureExecution.Analysis
+import Evidentc.Outcomes.Execution.Analysis
 
 /-!
 # What the safety analysis accepts and rejects
@@ -18,7 +18,7 @@ decided by the kernel, show that it accepts and rejects concrete programs that d
   program is abnormal (`divZero`).
 -/
 
-namespace FailureExecution
+namespace Evidentc.Outcomes.Execution
 
 /-- The host precondition of the examples: both parameters are initialized. -/
 def divPre : List Fact := [.init "a", .init "b"]
@@ -52,4 +52,4 @@ theorem lazyIte_accepted : lazyIte.safeUnder divPre = true := by decide
 theorem eagerSelect_abn (a : U32) (n : Nat) :
     eagerSelect.run Policy.strict (n + 1) ⟨[a, 0], []⟩ = .abn (.divZero a) := rfl
 
-end FailureExecution
+end Evidentc.Outcomes.Execution

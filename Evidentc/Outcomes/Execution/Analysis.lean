@@ -1,4 +1,4 @@
-import FailureExecution.Facts
+import Evidentc.Outcomes.Execution.Facts
 
 /-!
 # The analysis of statements, and its soundness
@@ -23,7 +23,7 @@ when it rejects, and otherwise a `Post`: `some P`, the facts known after the sta
   what it learns when it fails.
 
 The analysis checks safety only. It accepts `whileLoop`, which may not terminate:
-termination and the fuel bound are a separate analysis (`FailureExecution.Bound`).
+termination and the fuel bound are a separate analysis (`Evidentc.Outcomes.Execution.Bound`).
 
 `exec_sound`: when `ana F ss` accepts and the state meets `F`, no fuel gives an abnormal event,
 and when the statements end, the state meets the facts after them. `run_safe` lifts this to
@@ -31,7 +31,7 @@ programs: `Program.safeUnder pre p` accepts the body and the result expression u
 precondition `pre`.
 -/
 
-namespace FailureExecution
+namespace Evidentc.Outcomes.Execution
 
 open Evidentc Evidentc.Outcomes
 
@@ -716,4 +716,4 @@ theorem run_safe {pre : List Fact} {p : Program} (h : p.safeUnder pre = true) :
     | abn a' => exact h1 a' he
     | fuel => simp [he] at ha
 
-end FailureExecution
+end Evidentc.Outcomes.Execution
