@@ -1,0 +1,26 @@
+=== RUN   TestFixedVectors
+    probe_test.go:109: xorshift [00000001]: got 40462021, want 00042021
+    probe_test.go:109: xorshift [00000002]: got 808c4042, want 00084042
+    probe_test.go:109: xorshift [7fffffff]: got 403de01f, want 800ba01f
+    probe_test.go:109: xorshift [80000000]: got 80000000, want 80084000
+    probe_test.go:109: xorshift [fffffffe]: got 807bc03e, want 0007c03e
+    probe_test.go:109: xorshift [ffffffff]: got c03de01f, want 0003e01f
+    probe_test.go:109: xorshift [92d68ca2]: got 9adf58e2, want 2b1f4d63
+    probe_test.go:109: xorshift [12345678]: got b5619978, want 87985aa5
+    probe_test.go:109: xorshift [deadbeef]: got 4165830f, want 477d20b7
+    probe_test.go:113: fixed vectors checked: map[addwords:100 divnz_checked:100 divnz_unchecked:100 muladd_fused:1 muladd_tworound:1 xorshift:10]
+--- FAIL: TestFixedVectors (0.00s)
+=== RUN   TestRandomAgreement
+    probe_test.go:151: Xorshift(89025cc1) = 5817e4e1, want 91d9ac0c
+    probe_test.go:151: Xorshift(658eec67) = b94d8087, want b8485ca6
+    probe_test.go:151: Xorshift(fb32555e) = ff973e9e, want 82a07fd2
+    probe_test.go:151: Xorshift(ee42c90b) = 4bc0886b, want 5b1da5fa
+    probe_test.go:151: Xorshift(d101b5b9) = 54562299, want 116a2a22
+    probe_test.go:143: AGREEMENT xorshift: 1000000 records, 1000000 mismatches
+    probe_test.go:143: AGREEMENT addwords: 1000000 records, 0 mismatches
+    probe_test.go:143: AGREEMENT divnz: 1000000 records, 0 mismatches
+    probe_test.go:175: 1000000 mismatches
+--- FAIL: TestRandomAgreement (0.46s)
+FAIL
+FAIL	example.com/probe	0.470s
+FAIL

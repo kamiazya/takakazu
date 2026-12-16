@@ -1,0 +1,125 @@
+
+== versions
+lean-toolchain: leanprover/lean4:v4.36.0
+Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+go version go1.24.7 linux/amd64
+openjdk version "21.0.13.1" 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)
+kotlinc: not given (KOTLINC unset)
+git: 05e2bd9cbed9c81e5cb4229e69062adacc0ffcb6
+
+== lean build (Probe)
+Build completed successfully (105 jobs).
+lake build Probe: 0 s
+
+== axiom inventory
+'Probe.Go.lowerExpr_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.execStmts_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.toGo_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.toGoArray_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.toGoE?_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.toGoArrayE?_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.goCheckedE' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.goChecked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.goArrayChecked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.goChecked_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.goArrayChecked_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.goChain_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.rewrite_toGo_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.goOpenAdapter' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.xorshift_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.xorshift_go_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.addWords_go_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.xorshift40_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.shiftByVar_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.go_shift40_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.divPlain_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.rotProg_capability' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.loopProg_capability' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.rotProg_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.checked_never_panics' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.checked_zero_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.checked_agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.unchecked_zero_reaches_division' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.unchecked_agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Probe.Go.F32.twoRound_constructed' depends on axioms: [propext, Quot.sound]
+'Probe.Go.F32.fmaFinite_constructed' does not depend on any axioms
+'Probe.Go.F32.constructed_differs' depends on axioms: [propext, Quot.sound]
+'Probe.Go.F32.noContraction_refuted' depends on axioms: [propext, Quot.sound]
+axioms: only propext, Classical.choice, Quot.sound (33 declarations)
+
+== generate Go and vectors
+records: xorshift 1000000, addwords 1000000, divnz 1000000, muladd 1000000, muladd_near1 1000000
+generation: 70 s
+9bc481a5edd3a80299abfca27dcb3c38789edb298a4904761818de6590768561  ir_gen.go
+e0a529a2baba81d3d677e69903eea9340dd86dee0117e2c6ba6810289c124f6f  divnz_gen.go
+216decfcae134659e7655d38791a9c4acd8653244acfa418e571cb422b454f00  testdata/vectors.txt
+
+== go build / vet / test (amd64)
+go build: ok
+go vet: ok
+go test: ok
+    probe_test.go:113: fixed vectors checked: map[addwords:100 divnz_checked:100 divnz_unchecked:100 muladd_fused:1 muladd_tworound:1 xorshift:10]
+    probe_test.go:143: AGREEMENT xorshift: 1000000 records, 0 mismatches
+    probe_test.go:143: AGREEMENT addwords: 1000000 records, 0 mismatches
+    probe_test.go:143: AGREEMENT divnz: 1000000 records, 0 mismatches
+    probe_test.go:214: AGREEMENT muladd_conv muladd.bin: 1000000 records (11461 NaN expected), 0 mismatches
+    probe_test.go:215: OBSERVATION muladd_plain (amd64) muladd.bin: 1000000 records, 0 mismatches
+    probe_test.go:214: AGREEMENT muladd_conv muladd_near1.bin: 1000000 records (0 NaN expected), 0 mismatches
+    probe_test.go:215: OBSERVATION muladd_plain (amd64) muladd_near1.bin: 1000000 records, 0 mismatches
+    probe_test.go:230: CONTROL2 inside: var d NonZero -> checked: ErrZeroDivisor, unchecked: panic
+    probe_test.go:239: CONTROL3 go: x<<40 == 0 and x>>40 == 0 at run time
+    probe_test.go:248: CONTROL5 go: 7 / 0 panics (runtime error: integer divide by zero)
+    probe_test.go:284: AGREEMENT xorshift rust-oracle (tests/generation): 1088 rows, 0 mismatches
+    external_test.go:28: CONTROL2 outside: var d probe.NonZero and probe.NonZero{} -> checked: ErrZeroDivisor, unchecked: panic
+ok  	example.com/probe	0.680s
+
+== control 3: a constant shift of 40 in Go (build accepts, vet reports)
+go build: accepts x << 40
+# c3
+./c3.go:4:9: x (32 bits) too small for shift of 40
+go vet: reports it (above)
+
+== assembly (H3, control 1)
+-- arm64
+MulAddPlain: fused=1 ['FMADDS'] instructions=['TEXT', 'FMADDS', 'RET']
+MulAddConv: fused=0 [] instructions=['TEXT', 'FMULS', 'FADDS', 'RET']
+-- riscv64
+MulAddPlain: fused=1 ['FMADDS'] instructions=['TEXT', 'FMADDS', 'JALR']
+MulAddConv: fused=0 [] instructions=['TEXT', 'FMULS', 'FADDS', 'JALR']
+-- ppc64le
+MulAddPlain: fused=1 ['FMADDS'] instructions=['TEXT', 'FMADDS', 'JMP']
+MulAddConv: fused=0 [] instructions=['TEXT', 'FMULS', 'FADDS', 'JMP']
+-- s390x
+MulAddPlain: fused=1 ['FMADDS'] instructions=['TEXT', 'FMOVS', 'FMOVS', 'FMOVS', 'FMADDS', 'FMOVS', 'JMP']
+MulAddConv: fused=0 [] instructions=['TEXT', 'FMOVS', 'FMOVS', 'FMULS', 'FMOVS', 'FADDS', 'FMOVS', 'JMP']
+-- amd64:v1
+MulAddPlain: fused=0 [] instructions=['TEXT', 'MULSS', 'ADDSS', 'RET']
+MulAddConv: fused=0 [] instructions=['TEXT', 'MULSS', 'ADDSS', 'RET']
+-- amd64:v3
+MulAddPlain: fused=0 [] instructions=['TEXT', 'MULSS', 'ADDSS', 'RET']
+MulAddConv: fused=0 [] instructions=['TEXT', 'MULSS', 'ADDSS', 'RET']
+
+== control 7: >> printed as << (printer), agreement test must fail
+Build completed successfully (102 jobs).
+7:	var b uint32 = (a ^ (a << 17))
+--- FAIL: TestFixedVectors (0.00s)
+    probe_test.go:143: AGREEMENT xorshift: 1000000 records, 1000000 mismatches
+    probe_test.go:143: AGREEMENT addwords: 1000000 records, 0 mismatches
+    probe_test.go:143: AGREEMENT divnz: 1000000 records, 0 mismatches
+--- FAIL: TestRandomAgreement (0.46s)
+FAIL
+FAIL	example.com/probe	0.470s
+FAIL
+control 7 (printer): caught by the agreement test
+Build completed successfully (102 jobs).
+
+== control 7': .shr lowered as a left shift (lowering), the proof must fail
+Probe/Go/Lower.lean:125:39: error: unsolved goals
+control 7' (lowering): rejected by Lean
+
+== Kotlin/JVM contrast
+not run: KOTLINC is not set
+
+== done: results in $SCRATCH/rerun
