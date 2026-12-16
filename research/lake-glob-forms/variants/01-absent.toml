@@ -1,0 +1,5 @@
+name = "scratch"
+defaultTargets = ["L"]
+
+[[lean_lib]]
+name = "L"

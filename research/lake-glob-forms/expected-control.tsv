@@ -1,0 +1,15 @@
+# variant	lake-exit	.olean files under .lake/build/lib/lean (paths without .olean, C-sorted)
+01-absent	0	L L/A L/B/C
+02-empty	0	
+03-root	0	L L/A L/B/C
+04-sub	0	L L/A L/B/C L/Orphan
+05-root-and-sub	0	L L/A L/B/C L/Orphan
+06-star	0	L L/A L/B/C L/Orphan
+07-roots-and-glob	0	L/Orphan
+08-roots-only	0	L/A L/Orphan
+09-string-singleton	0	L/A L/B/C L/Orphan
+10-trailing-junk	0	L/A L/B/C L/Orphan
+11-invalid	nonzero	
+12-dotted-file	0	L/A L/B/C L/Foo.Bar L/Orphan
+13-dash-dir	0	L/A L/B/C L/Orphan L/my-dir/X
+14-digit-file	0	L/1X L/A L/B/C L/Orphan
