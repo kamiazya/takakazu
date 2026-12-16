@@ -6,7 +6,8 @@ import Evidentc.Ir.Indexed
 
 The second phase (the preregistration of batch-failures at a066544, addendum B). A batch of `N`
 pairs of `u32` words is held, with its results and two aggregates, in one array of `4N + 2`
-words, and an indexed program of the shared evidentc library (`Evidentc.Ir.IndexedProgram`) computes them in place:
+words, and an indexed program of the shared evidentc library (`Evidentc.Ir.IndexedProgram`)
+computes them in place:
 
 | Words | Content |
 |---|---|
