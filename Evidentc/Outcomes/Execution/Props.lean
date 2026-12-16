@@ -15,8 +15,8 @@ import Evidentc.Outcomes.Execution.Lang
     than `fuel` (a uniform resource bound; it implies `Terminates`, `terminates_of_fuelBound`);
   - `Diverges p inp`: every fuel gives `fuel`.
   Safety says nothing of termination and the bound nothing of safety; the controls that show
-  programs with one and not the other are not in this library; they were in the archived
-  package failure-execution-kernels.
+  programs with one and not the other are not in this library; they are in
+  failure-execution-kernels, retained in kamiazya/takakazu-retained.
 -/
 
 namespace Evidentc.Outcomes.Execution

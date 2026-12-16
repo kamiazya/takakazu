@@ -258,8 +258,9 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Outcomes.Execution` (namespace `Evidentc.Outcomes.Execution`): a small language
   of `u32` programs (`Lang`) whose runs keep a returned outcome of `Evidentc.Outcomes`, an
   abnormal event and exhausted fuel apart, with the abnormal events' treatment a parameter
-  (`Policy`); the properties safety, termination and a fuel bound, kept apart (`Props`,
-  `Facts`); a decidable safety analysis proven sound against the strict semantics
+  (`Policy`); the properties safety, termination and a fuel bound, kept apart (`Props`); the
+  facts the analysis tracks and the soundness of its reading of expressions (`Facts`,
+  `eval_sound`); a decidable safety analysis proven sound against the strict semantics
   (`Analysis`, `exec_sound`, `run_safe`) and a static fuel bound (`Bound`, `exec_bound`); and
   the end-to-end link to a declaration (`Certify`, `Realizes.exec`): an accepted program whose
   outcomes are `Certified` returns, for every declared input, every policy and every fuel at
