@@ -12,12 +12,16 @@
 #             and `lake build` of tests/ir-fuzz (the generator and every module it imports, with
 #             their #guard tests and proofs). A mutant whose build fails is recorded as killed by
 #             the build (results/build.tsv); if the build log shows only failing #guard tests,
-#             the mutant is built again with every `#guard` of the mutated file turned into
-#             `#eval` (variant ID+noguard), so that the fuzz is also measured without the guards.
+#             the mutant is built again with every `#guard` of each file with a failing one
+#             turned into `#eval`, repeatedly (variant ID+noguard), so that the fuzz is also
+#             measured without the guards.
 #   fuzz      every binary through eval-one.sh at 8000 rounds from seed 1 (check.sh's default
 #             mode, minimum count 10), three at a time.
 #   extra     every mutant binary that survived `fuzz`, and the base, at 8000 rounds from seeds 2
-#             and 3, and at 24000 rounds from seed 1 (minimum count 10 throughout).
+#             and 3, and at 24000 rounds from seed 1 (minimum count 10 throughout); with LONG set
+#             (a space-separated list of binary names), the 24000-round run covers only those.
+#   fragile   every mutant that `fuzz` killed through at most 5 rejected programs, at 8000 rounds
+#             from seeds 2 and 3: is the kill robust to the seed?
 #   summary   results/summary.tsv from the result files.
 #
 # Every Lean build waits while another Lean or cargo build runs on the machine, and every
@@ -27,7 +31,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 scratch=${1:?usage: run.sh SCRATCH [phase...]}
 shift
-phases=${*:-prepare build fuzz extra summary}
+phases=${*:-prepare build fuzz extra fragile summary}
 BASE=${BASE:-298993e}
 tree=$scratch/tree
 bins=$scratch/bins
@@ -77,10 +81,21 @@ build() {
     errors=$(grep -c '^error: [^ ]*\.lean:[0-9]' "$log" || true)
     guards=$(grep -c '^error: [^ ]*\.lean:[0-9]*:[0-9]*: Expression' "$log" || true)
     if [ "$errors" -gt 0 ] && [ "$errors" -eq "$guards" ]; then
-      file=$(sed -n 's|^+++ b/||p' "$patch")
-      sed -i 's/^#guard /#eval /' "$tree/$file"
-      if build_one "$id+noguard"; then nb=ok; else nb=failed; fi
-      printf '%s\tguard-failed(%s)\t%s\n' "$id" "$guards" "$nb" >> "$res/build.tsv"
+      # Turn the #guard tests of every file with a failing one into #eval, and build again,
+      # until the build passes or fails for another reason (at most six rounds).
+      nb=failed files=0
+      for _ in 1 2 3 4 5 6; do
+        for file in $(sed -n 's/^error: \([^ :]*\.lean\):[0-9]*:[0-9]*: Expression$/\1/p' "$log" | sort -u); do
+          sed -i 's/^#guard /#eval /' "$tree/$file"
+          files=$((files + 1))
+        done
+        if build_one "$id+noguard"; then nb=ok; break; fi
+        log=$res/build-$id+noguard.log
+        e=$(grep -c '^error: [^ ]*\.lean:[0-9]' "$log" || true)
+        g=$(grep -c '^error: [^ ]*\.lean:[0-9]*:[0-9]*: Expression' "$log" || true)
+        if [ "$e" -eq 0 ] || [ "$e" -ne "$g" ]; then nb="failed($e errors, $g guards)"; break; fi
+      done
+      printf '%s\tguard-failed(%s)\t%s, guards off in %s files\n' "$id" "$guards" "$nb" "$files" >> "$res/build.tsv"
     else
       printf '%s\tfailed(%s errors, %s guards)\t-\n' "$id" "$errors" "$guards" >> "$res/build.tsv"
     fi
@@ -106,10 +121,26 @@ extra() {
     id=$(basename "$f" .s1r8000)
     [ "$id" = base ] && continue
     grep -q 'verdict=survived' "$f" && names+=("$id")
+    true
   done
   eval_many 8000 2 s2r8000 "${names[@]}"
   eval_many 8000 3 s3r8000 "${names[@]}"
-  eval_many 24000 1 s1r24000 "${names[@]}"
+  # The longer run is limited to LONG (binary names) when it is set: about 16 minutes each.
+  # shellcheck disable=SC2086
+  if [ -n "${LONG:-}" ]; then eval_many 24000 1 s1r24000 $LONG; else eval_many 24000 1 s1r24000 "${names[@]}"; fi
+}
+
+fragile() {
+  # Kills by at most 5 rejected programs at seed 1: do seeds 2 and 3 kill them too?
+  local names=()
+  for f in "$res"/*.s1r8000; do
+    id=$(basename "$f" .s1r8000)
+    n=$(sed -n 's/.*verdict=killed step=compile first_round=[0-9]* rejected=\([0-9]*\).*/\1/p' "$f")
+    if [ -n "$n" ] && [ "$n" -le 5 ]; then names+=("$id"); fi
+  done
+  [ "${#names[@]}" -gt 0 ] || return 0
+  eval_many 8000 2 s2r8000 "${names[@]}"
+  eval_many 8000 3 s3r8000 "${names[@]}"
 }
 
 summary() {

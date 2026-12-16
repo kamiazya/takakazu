@@ -1,0 +1,2605 @@
+rust: 5 programs in 5 batches, 6 rejections, 0 allowed (unread parameter or loop counter)
+wgsl: 4 programs in 4 batches, 4 rejections
+  rejected as expected: teeth_assign_counter: error[E0384]: cannot assign twice to immutable variable `i`
+  rejected as expected: teeth_assign_counter: error: value assigned to `i` is never read
+  rejected as expected: teeth_assign_load: error[E0384]: cannot assign twice to immutable variable `x`
+  rejected as expected: teeth_assign_param: error[E0384]: cannot assign to immutable argument `a`
+  rejected as expected: teeth_f32_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_read_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_assign_load: error: invalid left-hand side of assignment
+  rejected as expected: teeth_assign_param: error: invalid left-hand side of assignment
+  rejected as expected: teeth_f32_unbound: error: no definition in scope for identifier: `zz`
+  rejected as expected: teeth_read_unbound: error: no definition in scope for identifier: `zz`
+accepted: program 171, array 134, in place 45, f32 726, indexed 52, f32 indexed 64, indexed runs 1967
+rewritten: program 43, array 74, in place 20, indexed 27, f32 indexed 44, indexed runs 1399, f32 154
+divided by a power of two: f32 62, f32 indexed 23
+divided by a rounded reciprocal: f32 178, rounding changed 29
+accepted u32 programs and arrays with: / 52, << by an expression 36, >> by an expression 49, - 57
+polynomials: accepted 8000, in Horner's form 7498, Horner's form not kept 387
+  rustc rejected f32_10: error[E0308]: mismatched types
+  rustc rejected f32_1011: error[E0308]: mismatched types
+  rustc rejected f32_1011: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1024: error[E0308]: mismatched types
+  rustc rejected f32_1030: error[E0308]: mismatched types
+  rustc rejected f32_1047: error[E0308]: mismatched types
+  rustc rejected f32_1047: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1057: error[E0308]: mismatched types
+  rustc rejected f32_1076: error[E0308]: mismatched types
+  rustc rejected f32_1089: error[E0308]: mismatched types
+  rustc rejected f32_1089: error[E0308]: mismatched types
+  rustc rejected f32_1089: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1091: error[E0308]: mismatched types
+  rustc rejected f32_1091: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1092: error[E0308]: mismatched types
+  rustc rejected f32_1092: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_1092: error[E0308]: mismatched types
+  rustc rejected f32_1104: error[E0308]: mismatched types
+  rustc rejected f32_1104: error[E0308]: mismatched types
+  rustc rejected f32_1104: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1114: error[E0308]: mismatched types
+  rustc rejected f32_1114: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1114: error[E0308]: mismatched types
+  rustc rejected f32_1114: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1126: error[E0308]: mismatched types
+  rustc rejected f32_1126: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1128: error[E0308]: mismatched types
+  rustc rejected f32_1128: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1135: error[E0308]: mismatched types
+  rustc rejected f32_1135: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1140: error[E0308]: mismatched types
+  rustc rejected f32_1140: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1152: error[E0308]: mismatched types
+  rustc rejected f32_1152: error[E0277]: cannot divide `f64` by `f32`
+  rustc rejected f32_1152: error[E0308]: mismatched types
+  rustc rejected f32_1152: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_1152: error[E0308]: mismatched types
+  rustc rejected f32_117: error[E0308]: mismatched types
+  rustc rejected f32_117: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_118: error[E0308]: mismatched types
+  rustc rejected f32_118: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1188: error[E0308]: mismatched types
+  rustc rejected f32_1188: error[E0308]: mismatched types
+  rustc rejected f32_1188: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1189: error[E0308]: mismatched types
+  rustc rejected f32_1189: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1199: error[E0308]: mismatched types
+  rustc rejected f32_1199: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1210: error[E0308]: mismatched types
+  rustc rejected f32_1210: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1218: error[E0308]: mismatched types
+  rustc rejected f32_1218: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1219: error[E0308]: mismatched types
+  rustc rejected f32_1232: error[E0308]: mismatched types
+  rustc rejected f32_1232: error[E0308]: mismatched types
+  rustc rejected f32_1232: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1235: error[E0308]: mismatched types
+  rustc rejected f32_1235: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1236: error[E0308]: mismatched types
+  rustc rejected f32_1246: error[E0308]: mismatched types
+  rustc rejected f32_1253: error[E0308]: mismatched types
+  rustc rejected f32_1260: error[E0308]: mismatched types
+  rustc rejected f32_1260: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1275: error[E0308]: mismatched types
+  rustc rejected f32_1275: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1306: error[E0308]: mismatched types
+  rustc rejected f32_1306: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1309: error[E0308]: mismatched types
+  rustc rejected f32_1309: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_1309: error[E0308]: mismatched types
+  rustc rejected f32_1309: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1310: error[E0308]: mismatched types
+  rustc rejected f32_1336: error[E0308]: mismatched types
+  rustc rejected f32_1336: error[E0308]: mismatched types
+  rustc rejected f32_1336: error[E0277]: cannot divide `f64` by `f32`
+  rustc rejected f32_1336: error[E0308]: mismatched types
+  rustc rejected f32_1336: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1343: error[E0308]: mismatched types
+  rustc rejected f32_1343: error[E0308]: mismatched types
+  rustc rejected f32_1343: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1350: error[E0308]: mismatched types
+  rustc rejected f32_1350: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1378: error[E0308]: mismatched types
+  rustc rejected f32_1397: error[E0308]: mismatched types
+  rustc rejected f32_1397: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1409: error[E0308]: mismatched types
+  rustc rejected f32_1409: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_141: error[E0308]: mismatched types
+  rustc rejected f32_141: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1417: error[E0308]: mismatched types
+  rustc rejected f32_1417: error[E0308]: mismatched types
+  rustc rejected f32_1417: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1427: error[E0308]: mismatched types
+  rustc rejected f32_1427: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1433: error[E0308]: mismatched types
+  rustc rejected f32_1433: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_146: error[E0308]: mismatched types
+  rustc rejected f32_146: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1460: error[E0308]: mismatched types
+  rustc rejected f32_1460: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_1460: error[E0308]: mismatched types
+  rustc rejected f32_1460: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_1460: error[E0308]: mismatched types
+  rustc rejected f32_1460: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1463: error[E0308]: mismatched types
+  rustc rejected f32_1463: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1476: error[E0308]: mismatched types
+  rustc rejected f32_1476: error[E0308]: mismatched types
+  rustc rejected f32_1476: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1485: error[E0308]: mismatched types
+  rustc rejected f32_1485: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_1485: error[E0308]: mismatched types
+  rustc rejected f32_1493: error[E0308]: mismatched types
+  rustc rejected f32_1498: error[E0308]: mismatched types
+  rustc rejected f32_150: error[E0308]: mismatched types
+  rustc rejected f32_150: error[E0308]: mismatched types
+  rustc rejected f32_150: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_150: error[E0308]: mismatched types
+  rustc rejected f32_150: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1500: error[E0308]: mismatched types
+  rustc rejected f32_1502: error[E0308]: mismatched types
+  rustc rejected f32_1502: error[E0308]: mismatched types
+  rustc rejected f32_1502: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1506: error[E0308]: mismatched types
+  rustc rejected f32_1506: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1509: error[E0308]: mismatched types
+  rustc rejected f32_1509: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_1509: error[E0308]: mismatched types
+  rustc rejected f32_1509: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_151: error[E0308]: mismatched types
+  rustc rejected f32_151: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_151: error[E0308]: mismatched types
+  rustc rejected f32_1516: error[E0308]: mismatched types
+  rustc rejected f32_1519: error[E0308]: mismatched types
+  rustc rejected f32_1523: error[E0308]: mismatched types
+  rustc rejected f32_1523: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1542: error[E0308]: mismatched types
+  rustc rejected f32_1542: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_1542: error[E0308]: mismatched types
+  rustc rejected f32_1542: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1543: error[E0308]: mismatched types
+  rustc rejected f32_1543: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1565: error[E0308]: mismatched types
+  rustc rejected f32_1565: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1567: error[E0308]: mismatched types
+  rustc rejected f32_1567: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1583: error[E0308]: mismatched types
+  rustc rejected f32_1583: error[E0308]: mismatched types
+  rustc rejected f32_1583: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_1583: error[E0308]: mismatched types
+  rustc rejected f32_1583: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_159: error[E0308]: mismatched types
+  rustc rejected f32_159: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1604: error[E0308]: mismatched types
+  rustc rejected f32_1612: error[E0308]: mismatched types
+  rustc rejected f32_1612: error[E0308]: mismatched types
+  rustc rejected f32_1612: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1658: error[E0308]: mismatched types
+  rustc rejected f32_1658: error[E0308]: mismatched types
+  rustc rejected f32_1658: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1662: error[E0308]: mismatched types
+  rustc rejected f32_1662: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1663: error[E0308]: mismatched types
+  rustc rejected f32_1663: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1672: error[E0308]: mismatched types
+  rustc rejected f32_1672: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1688: error[E0308]: mismatched types
+  rustc rejected f32_1688: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1688: error[E0308]: mismatched types
+  rustc rejected f32_1688: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1691: error[E0308]: mismatched types
+  rustc rejected f32_1691: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1696: error[E0308]: mismatched types
+  rustc rejected f32_1696: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1700: error[E0308]: mismatched types
+  rustc rejected f32_1700: error[E0277]: cannot divide `f64` by `f32`
+  rustc rejected f32_1700: error[E0308]: mismatched types
+  rustc rejected f32_1700: error[E0308]: mismatched types
+  rustc rejected f32_1700: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_172: error[E0308]: mismatched types
+  rustc rejected f32_172: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1739: error[E0308]: mismatched types
+  rustc rejected f32_174: error[E0308]: mismatched types
+  rustc rejected f32_174: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1741: error[E0308]: mismatched types
+  rustc rejected f32_1741: error[E0308]: mismatched types
+  rustc rejected f32_1741: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1747: error[E0308]: mismatched types
+  rustc rejected f32_1747: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1749: error[E0308]: mismatched types
+  rustc rejected f32_1749: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1755: error[E0308]: mismatched types
+  rustc rejected f32_1755: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1768: error[E0308]: mismatched types
+  rustc rejected f32_1768: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1797: error[E0308]: mismatched types
+  rustc rejected f32_1798: error[E0308]: mismatched types
+  rustc rejected f32_1800: error[E0308]: mismatched types
+  rustc rejected f32_1800: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1815: error[E0308]: mismatched types
+  rustc rejected f32_1815: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1815: error[E0308]: mismatched types
+  rustc rejected f32_1815: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected f32_1815: error[E0308]: mismatched types
+  rustc rejected f32_1815: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1816: error[E0308]: mismatched types
+  rustc rejected f32_1830: error[E0308]: mismatched types
+  rustc rejected f32_1830: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1832: error[E0308]: mismatched types
+  rustc rejected f32_1832: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1833: error[E0308]: mismatched types
+  rustc rejected f32_1837: error[E0308]: mismatched types
+  rustc rejected f32_1837: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1838: error[E0308]: mismatched types
+  rustc rejected f32_1838: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1857: error[E0308]: mismatched types
+  rustc rejected f32_1857: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_1857: error[E0308]: mismatched types
+  rustc rejected f32_1857: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_1857: error[E0308]: mismatched types
+  rustc rejected f32_1859: error[E0308]: mismatched types
+  rustc rejected f32_1860: error[E0308]: mismatched types
+  rustc rejected f32_1860: error[E0308]: mismatched types
+  rustc rejected f32_1860: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1863: error[E0308]: mismatched types
+  rustc rejected f32_1863: error[E0308]: mismatched types
+  rustc rejected f32_1863: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1868: error[E0308]: mismatched types
+  rustc rejected f32_1868: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1871: error[E0308]: mismatched types
+  rustc rejected f32_1871: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_1871: error[E0308]: mismatched types
+  rustc rejected f32_1871: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1876: error[E0308]: mismatched types
+  rustc rejected f32_1876: error[E0308]: mismatched types
+  rustc rejected f32_1876: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1880: error[E0308]: mismatched types
+  rustc rejected f32_1880: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1884: error[E0308]: mismatched types
+  rustc rejected f32_1884: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_189: error[E0308]: mismatched types
+  rustc rejected f32_189: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_189: error[E0308]: mismatched types
+  rustc rejected f32_189: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_189: error[E0308]: mismatched types
+  rustc rejected f32_189: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_189: error[E0308]: mismatched types
+  rustc rejected f32_1891: error[E0308]: mismatched types
+  rustc rejected f32_1891: error[E0308]: mismatched types
+  rustc rejected f32_1891: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1911: error[E0308]: mismatched types
+  rustc rejected f32_1911: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1916: error[E0308]: mismatched types
+  rustc rejected f32_1916: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1935: error[E0308]: mismatched types
+  rustc rejected f32_1946: error[E0308]: mismatched types
+  rustc rejected f32_1946: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_196: error[E0308]: mismatched types
+  rustc rejected f32_196: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1963: error[E0308]: mismatched types
+  rustc rejected f32_1963: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1964: error[E0308]: mismatched types
+  rustc rejected f32_1964: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1971: error[E0308]: mismatched types
+  rustc rejected f32_1971: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1978: error[E0308]: mismatched types
+  rustc rejected f32_1978: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1982: error[E0308]: mismatched types
+  rustc rejected f32_1982: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_1982: error[E0308]: mismatched types
+  rustc rejected f32_1982: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1985: error[E0308]: mismatched types
+  rustc rejected f32_1985: error[E0308]: mismatched types
+  rustc rejected f32_1985: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_1985: error[E0308]: mismatched types
+  rustc rejected f32_1986: error[E0308]: mismatched types
+  rustc rejected f32_1986: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_1996: error[E0308]: mismatched types
+  rustc rejected f32_1996: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2013: error[E0308]: mismatched types
+  rustc rejected f32_2013: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2015: error[E0308]: mismatched types
+  rustc rejected f32_2018: error[E0308]: mismatched types
+  rustc rejected f32_2018: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2018: error[E0308]: mismatched types
+  rustc rejected f32_2022: error[E0308]: mismatched types
+  rustc rejected f32_2050: error[E0308]: mismatched types
+  rustc rejected f32_2050: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2079: error[E0308]: mismatched types
+  rustc rejected f32_2083: error[E0308]: mismatched types
+  rustc rejected f32_2083: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2105: error[E0308]: mismatched types
+  rustc rejected f32_2105: error[E0308]: mismatched types
+  rustc rejected f32_2105: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2119: error[E0308]: mismatched types
+  rustc rejected f32_2119: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2123: error[E0308]: mismatched types
+  rustc rejected f32_2123: error[E0308]: mismatched types
+  rustc rejected f32_2123: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2125: error[E0308]: mismatched types
+  rustc rejected f32_2125: error[E0308]: mismatched types
+  rustc rejected f32_2125: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2133: error[E0308]: mismatched types
+  rustc rejected f32_2133: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2135: error[E0308]: mismatched types
+  rustc rejected f32_2135: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2145: error[E0308]: mismatched types
+  rustc rejected f32_2145: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2153: error[E0308]: mismatched types
+  rustc rejected f32_2153: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2155: error[E0308]: mismatched types
+  rustc rejected f32_2155: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2155: error[E0308]: mismatched types
+  rustc rejected f32_217: error[E0308]: mismatched types
+  rustc rejected f32_2173: error[E0308]: mismatched types
+  rustc rejected f32_2173: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2175: error[E0308]: mismatched types
+  rustc rejected f32_2175: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_2175: error[E0308]: mismatched types
+  rustc rejected f32_2175: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_2175: error[E0308]: mismatched types
+  rustc rejected f32_2175: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2175: error[E0308]: mismatched types
+  rustc rejected f32_219: error[E0308]: mismatched types
+  rustc rejected f32_219: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_219: error[E0308]: mismatched types
+  rustc rejected f32_2212: error[E0308]: mismatched types
+  rustc rejected f32_2212: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2217: error[E0308]: mismatched types
+  rustc rejected f32_2217: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2217: error[E0308]: mismatched types
+  rustc rejected f32_2217: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2217: error[E0308]: mismatched types
+  rustc rejected f32_2233: error[E0308]: mismatched types
+  rustc rejected f32_2233: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2236: error[E0308]: mismatched types
+  rustc rejected f32_2236: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2240: error[E0308]: mismatched types
+  rustc rejected f32_2240: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2240: error[E0308]: mismatched types
+  rustc rejected f32_2240: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2240: error[E0308]: mismatched types
+  rustc rejected f32_2241: error[E0308]: mismatched types
+  rustc rejected f32_2241: error[E0308]: mismatched types
+  rustc rejected f32_2241: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2252: error[E0308]: mismatched types
+  rustc rejected f32_2252: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2252: error[E0308]: mismatched types
+  rustc rejected f32_2253: error[E0308]: mismatched types
+  rustc rejected f32_2253: error[E0308]: mismatched types
+  rustc rejected f32_2253: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2268: error[E0308]: mismatched types
+  rustc rejected f32_2268: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2272: error[E0308]: mismatched types
+  rustc rejected f32_2272: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2279: error[E0308]: mismatched types
+  rustc rejected f32_229: error[E0308]: mismatched types
+  rustc rejected f32_229: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2300: error[E0308]: mismatched types
+  rustc rejected f32_2300: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2300: error[E0308]: mismatched types
+  rustc rejected f32_231: error[E0308]: mismatched types
+  rustc rejected f32_231: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2330: error[E0308]: mismatched types
+  rustc rejected f32_2330: error[E0308]: mismatched types
+  rustc rejected f32_2330: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_235: error[E0308]: mismatched types
+  rustc rejected f32_2367: error[E0308]: mismatched types
+  rustc rejected f32_2367: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2374: error[E0308]: mismatched types
+  rustc rejected f32_2374: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2393: error[E0308]: mismatched types
+  rustc rejected f32_2393: error[E0308]: mismatched types
+  rustc rejected f32_2393: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2396: error[E0308]: mismatched types
+  rustc rejected f32_2396: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_2396: error[E0308]: mismatched types
+  rustc rejected f32_2396: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2424: error[E0308]: mismatched types
+  rustc rejected f32_2432: error[E0308]: mismatched types
+  rustc rejected f32_2432: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2433: error[E0308]: mismatched types
+  rustc rejected f32_2438: error[E0308]: mismatched types
+  rustc rejected f32_2438: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_245: error[E0308]: mismatched types
+  rustc rejected f32_245: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2466: error[E0308]: mismatched types
+  rustc rejected f32_2466: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2471: error[E0308]: mismatched types
+  rustc rejected f32_2471: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_2471: error[E0308]: mismatched types
+  rustc rejected f32_2471: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2471: error[E0308]: mismatched types
+  rustc rejected f32_2486: error[E0308]: mismatched types
+  rustc rejected f32_2486: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2491: error[E0308]: mismatched types
+  rustc rejected f32_2504: error[E0308]: mismatched types
+  rustc rejected f32_2504: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2509: error[E0308]: mismatched types
+  rustc rejected f32_2509: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2546: error[E0308]: mismatched types
+  rustc rejected f32_2546: error[E0308]: mismatched types
+  rustc rejected f32_2546: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2546: error[E0308]: mismatched types
+  rustc rejected f32_2546: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2563: error[E0308]: mismatched types
+  rustc rejected f32_2586: error[E0308]: mismatched types
+  rustc rejected f32_2602: error[E0308]: mismatched types
+  rustc rejected f32_2602: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2614: error[E0308]: mismatched types
+  rustc rejected f32_2614: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2627: error[E0308]: mismatched types
+  rustc rejected f32_2627: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2653: error[E0308]: mismatched types
+  rustc rejected f32_2666: error[E0308]: mismatched types
+  rustc rejected f32_2668: error[E0308]: mismatched types
+  rustc rejected f32_2668: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2686: error[E0308]: mismatched types
+  rustc rejected f32_2686: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2703: error[E0308]: mismatched types
+  rustc rejected f32_2714: error[E0308]: mismatched types
+  rustc rejected f32_2720: error[E0308]: mismatched types
+  rustc rejected f32_2720: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2721: error[E0308]: mismatched types
+  rustc rejected f32_2721: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2730: error[E0308]: mismatched types
+  rustc rejected f32_2730: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2746: error[E0308]: mismatched types
+  rustc rejected f32_2746: error[E0308]: mismatched types
+  rustc rejected f32_2746: error[E0308]: mismatched types
+  rustc rejected f32_2746: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2757: error[E0308]: mismatched types
+  rustc rejected f32_2757: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2763: error[E0308]: mismatched types
+  rustc rejected f32_2763: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2769: error[E0308]: mismatched types
+  rustc rejected f32_2769: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2786: error[E0308]: mismatched types
+  rustc rejected f32_2786: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_2786: error[E0308]: mismatched types
+  rustc rejected f32_2786: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2787: error[E0308]: mismatched types
+  rustc rejected f32_2787: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_279: error[E0308]: mismatched types
+  rustc rejected f32_279: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2794: error[E0308]: mismatched types
+  rustc rejected f32_2794: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2810: error[E0308]: mismatched types
+  rustc rejected f32_2815: error[E0308]: mismatched types
+  rustc rejected f32_2815: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2822: error[E0308]: mismatched types
+  rustc rejected f32_2839: error[E0308]: mismatched types
+  rustc rejected f32_2839: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_2839: error[E0308]: mismatched types
+  rustc rejected f32_2839: error[E0308]: mismatched types
+  rustc rejected f32_2839: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_284: error[E0308]: mismatched types
+  rustc rejected f32_284: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2846: error[E0308]: mismatched types
+  rustc rejected f32_2850: error[E0308]: mismatched types
+  rustc rejected f32_2850: error[E0308]: mismatched types
+  rustc rejected f32_2850: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2855: error[E0308]: mismatched types
+  rustc rejected f32_2855: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2859: error[E0308]: mismatched types
+  rustc rejected f32_2860: error[E0308]: mismatched types
+  rustc rejected f32_2860: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2867: error[E0308]: mismatched types
+  rustc rejected f32_2894: error[E0308]: mismatched types
+  rustc rejected f32_2894: error[E0308]: mismatched types
+  rustc rejected f32_2894: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2898: error[E0308]: mismatched types
+  rustc rejected f32_2898: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_2898: error[E0308]: mismatched types
+  rustc rejected f32_2898: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2905: error[E0308]: mismatched types
+  rustc rejected f32_2905: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2934: error[E0308]: mismatched types
+  rustc rejected f32_2934: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_2934: error[E0308]: mismatched types
+  rustc rejected f32_2937: error[E0308]: mismatched types
+  rustc rejected f32_2941: error[E0308]: mismatched types
+  rustc rejected f32_2941: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2951: error[E0308]: mismatched types
+  rustc rejected f32_2951: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2964: error[E0308]: mismatched types
+  rustc rejected f32_2964: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2968: error[E0308]: mismatched types
+  rustc rejected f32_2968: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2971: error[E0308]: mismatched types
+  rustc rejected f32_2971: error[E0308]: mismatched types
+  rustc rejected f32_2971: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2971: error[E0308]: mismatched types
+  rustc rejected f32_2971: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2974: error[E0308]: mismatched types
+  rustc rejected f32_2974: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2990: error[E0308]: mismatched types
+  rustc rejected f32_2990: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_2995: error[E0308]: mismatched types
+  rustc rejected f32_2995: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3008: error[E0308]: mismatched types
+  rustc rejected f32_3008: error[E0308]: mismatched types
+  rustc rejected f32_3008: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3012: error[E0308]: mismatched types
+  rustc rejected f32_3012: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3015: error[E0308]: mismatched types
+  rustc rejected f32_3015: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3021: error[E0308]: mismatched types
+  rustc rejected f32_3021: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3021: error[E0308]: mismatched types
+  rustc rejected f32_3052: error[E0308]: mismatched types
+  rustc rejected f32_3052: error[E0308]: mismatched types
+  rustc rejected f32_3052: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3066: error[E0308]: mismatched types
+  rustc rejected f32_3066: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3073: error[E0308]: mismatched types
+  rustc rejected f32_3073: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3083: error[E0308]: mismatched types
+  rustc rejected f32_3083: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3087: error[E0308]: mismatched types
+  rustc rejected f32_3087: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3089: error[E0308]: mismatched types
+  rustc rejected f32_310: error[E0308]: mismatched types
+  rustc rejected f32_3100: error[E0308]: mismatched types
+  rustc rejected f32_3100: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_3100: error[E0308]: mismatched types
+  rustc rejected f32_3100: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3101: error[E0308]: mismatched types
+  rustc rejected f32_3101: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3114: error[E0308]: mismatched types
+  rustc rejected f32_3114: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3115: error[E0308]: mismatched types
+  rustc rejected f32_3115: error[E0308]: mismatched types
+  rustc rejected f32_3115: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3126: error[E0308]: mismatched types
+  rustc rejected f32_3135: error[E0308]: mismatched types
+  rustc rejected f32_3135: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3139: error[E0308]: mismatched types
+  rustc rejected f32_3139: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3149: error[E0308]: mismatched types
+  rustc rejected f32_3149: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3156: error[E0308]: mismatched types
+  rustc rejected f32_3156: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3164: error[E0308]: mismatched types
+  rustc rejected f32_3164: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_3164: error[E0308]: mismatched types
+  rustc rejected f32_3164: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3175: error[E0308]: mismatched types
+  rustc rejected f32_3175: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3182: error[E0308]: mismatched types
+  rustc rejected f32_3182: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3211: error[E0308]: mismatched types
+  rustc rejected f32_3221: error[E0308]: mismatched types
+  rustc rejected f32_3221: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3226: error[E0308]: mismatched types
+  rustc rejected f32_3226: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3230: error[E0308]: mismatched types
+  rustc rejected f32_3230: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3262: error[E0308]: mismatched types
+  rustc rejected f32_3262: error[E0308]: mismatched types
+  rustc rejected f32_3262: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected f32_3262: error[E0308]: mismatched types
+  rustc rejected f32_3262: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3266: error[E0308]: mismatched types
+  rustc rejected f32_3267: error[E0308]: mismatched types
+  rustc rejected f32_3267: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3272: error[E0308]: mismatched types
+  rustc rejected f32_3272: error[E0277]: cannot divide `f64` by `f32`
+  rustc rejected f32_3272: error[E0308]: mismatched types
+  rustc rejected f32_3272: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3272: error[E0308]: mismatched types
+  rustc rejected f32_3272: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3290: error[E0308]: mismatched types
+  rustc rejected f32_3290: error[E0308]: mismatched types
+  rustc rejected f32_3290: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3296: error[E0308]: mismatched types
+  rustc rejected f32_3296: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3296: error[E0308]: mismatched types
+  rustc rejected f32_3296: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3308: error[E0308]: mismatched types
+  rustc rejected f32_3308: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3313: error[E0308]: mismatched types
+  rustc rejected f32_3313: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3315: error[E0308]: mismatched types
+  rustc rejected f32_3315: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3334: error[E0308]: mismatched types
+  rustc rejected f32_3334: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3339: error[E0308]: mismatched types
+  rustc rejected f32_3339: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3361: error[E0308]: mismatched types
+  rustc rejected f32_3361: error[E0308]: mismatched types
+  rustc rejected f32_3361: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3379: error[E0308]: mismatched types
+  rustc rejected f32_3379: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3385: error[E0308]: mismatched types
+  rustc rejected f32_3385: error[E0308]: mismatched types
+  rustc rejected f32_3385: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_3385: error[E0308]: mismatched types
+  rustc rejected f32_3385: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3389: error[E0308]: mismatched types
+  rustc rejected f32_3389: error[E0308]: mismatched types
+  rustc rejected f32_3389: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3415: error[E0308]: mismatched types
+  rustc rejected f32_3415: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3415: error[E0308]: mismatched types
+  rustc rejected f32_3432: error[E0308]: mismatched types
+  rustc rejected f32_3432: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3432: error[E0308]: mismatched types
+  rustc rejected f32_3444: error[E0308]: mismatched types
+  rustc rejected f32_3444: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3446: error[E0308]: mismatched types
+  rustc rejected f32_3446: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3446: error[E0308]: mismatched types
+  rustc rejected f32_3448: error[E0308]: mismatched types
+  rustc rejected f32_3448: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_3448: error[E0308]: mismatched types
+  rustc rejected f32_3448: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3453: error[E0308]: mismatched types
+  rustc rejected f32_3453: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3457: error[E0308]: mismatched types
+  rustc rejected f32_3457: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3468: error[E0308]: mismatched types
+  rustc rejected f32_3482: error[E0308]: mismatched types
+  rustc rejected f32_3482: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3482: error[E0308]: mismatched types
+  rustc rejected f32_3511: error[E0308]: mismatched types
+  rustc rejected f32_3511: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3511: error[E0308]: mismatched types
+  rustc rejected f32_3512: error[E0308]: mismatched types
+  rustc rejected f32_3512: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3512: error[E0308]: mismatched types
+  rustc rejected f32_3512: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3532: error[E0308]: mismatched types
+  rustc rejected f32_3532: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3532: error[E0308]: mismatched types
+  rustc rejected f32_3532: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_3532: error[E0308]: mismatched types
+  rustc rejected f32_3532: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3532: error[E0308]: mismatched types
+  rustc rejected f32_3560: error[E0308]: mismatched types
+  rustc rejected f32_3560: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3561: error[E0308]: mismatched types
+  rustc rejected f32_3561: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3566: error[E0308]: mismatched types
+  rustc rejected f32_3567: error[E0308]: mismatched types
+  rustc rejected f32_3567: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3571: error[E0308]: mismatched types
+  rustc rejected f32_3575: error[E0308]: mismatched types
+  rustc rejected f32_3575: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected f32_3575: error[E0308]: mismatched types
+  rustc rejected f32_3575: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3583: error[E0308]: mismatched types
+  rustc rejected f32_3583: error[E0308]: mismatched types
+  rustc rejected f32_3583: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3589: error[E0308]: mismatched types
+  rustc rejected f32_3589: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3593: error[E0308]: mismatched types
+  rustc rejected f32_3593: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3593: error[E0308]: mismatched types
+  rustc rejected f32_3599: error[E0308]: mismatched types
+  rustc rejected f32_3599: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_36: error[E0308]: mismatched types
+  rustc rejected f32_3624: error[E0308]: mismatched types
+  rustc rejected f32_3624: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3626: error[E0308]: mismatched types
+  rustc rejected f32_3627: error[E0308]: mismatched types
+  rustc rejected f32_3632: error[E0308]: mismatched types
+  rustc rejected f32_3633: error[E0308]: mismatched types
+  rustc rejected f32_3633: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3642: error[E0308]: mismatched types
+  rustc rejected f32_3642: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3647: error[E0308]: mismatched types
+  rustc rejected f32_3647: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3672: error[E0308]: mismatched types
+  rustc rejected f32_3672: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3677: error[E0308]: mismatched types
+  rustc rejected f32_3677: error[E0308]: mismatched types
+  rustc rejected f32_3677: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3681: error[E0308]: mismatched types
+  rustc rejected f32_3681: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3686: error[E0308]: mismatched types
+  rustc rejected f32_3686: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3694: error[E0308]: mismatched types
+  rustc rejected f32_3694: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3713: error[E0308]: mismatched types
+  rustc rejected f32_3729: error[E0308]: mismatched types
+  rustc rejected f32_3729: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3731: error[E0308]: mismatched types
+  rustc rejected f32_3731: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3740: error[E0308]: mismatched types
+  rustc rejected f32_3740: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3745: error[E0308]: mismatched types
+  rustc rejected f32_3745: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3745: error[E0308]: mismatched types
+  rustc rejected f32_3771: error[E0308]: mismatched types
+  rustc rejected f32_3771: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3774: error[E0308]: mismatched types
+  rustc rejected f32_3774: error[E0308]: mismatched types
+  rustc rejected f32_3774: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3776: error[E0308]: mismatched types
+  rustc rejected f32_3776: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3777: error[E0308]: mismatched types
+  rustc rejected f32_3777: error[E0308]: mismatched types
+  rustc rejected f32_3777: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_3777: error[E0308]: mismatched types
+  rustc rejected f32_3798: error[E0308]: mismatched types
+  rustc rejected f32_3798: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3806: error[E0308]: mismatched types
+  rustc rejected f32_3806: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_381: error[E0308]: mismatched types
+  rustc rejected f32_3820: error[E0308]: mismatched types
+  rustc rejected f32_3820: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_3820: error[E0308]: mismatched types
+  rustc rejected f32_3820: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3820: error[E0308]: mismatched types
+  rustc rejected f32_3854: error[E0308]: mismatched types
+  rustc rejected f32_3854: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3862: error[E0308]: mismatched types
+  rustc rejected f32_3862: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3869: error[E0308]: mismatched types
+  rustc rejected f32_3869: error[E0308]: mismatched types
+  rustc rejected f32_3869: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_3869: error[E0308]: mismatched types
+  rustc rejected f32_3869: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3869: error[E0308]: mismatched types
+  rustc rejected f32_3896: error[E0308]: mismatched types
+  rustc rejected f32_3896: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3924: error[E0308]: mismatched types
+  rustc rejected f32_3924: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3925: error[E0308]: mismatched types
+  rustc rejected f32_3930: error[E0308]: mismatched types
+  rustc rejected f32_3931: error[E0308]: mismatched types
+  rustc rejected f32_3931: error[E0308]: mismatched types
+  rustc rejected f32_3931: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3938: error[E0308]: mismatched types
+  rustc rejected f32_3938: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3941: error[E0308]: mismatched types
+  rustc rejected f32_3941: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_3941: error[E0308]: mismatched types
+  rustc rejected f32_3941: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_3941: error[E0308]: mismatched types
+  rustc rejected f32_3942: error[E0308]: mismatched types
+  rustc rejected f32_3942: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3942: error[E0308]: mismatched types
+  rustc rejected f32_3942: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3950: error[E0308]: mismatched types
+  rustc rejected f32_3950: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3961: error[E0308]: mismatched types
+  rustc rejected f32_3961: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3961: error[E0308]: mismatched types
+  rustc rejected f32_3961: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_397: error[E0308]: mismatched types
+  rustc rejected f32_397: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_3992: error[E0308]: mismatched types
+  rustc rejected f32_3992: error[E0308]: mismatched types
+  rustc rejected f32_3992: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_3992: error[E0308]: mismatched types
+  rustc rejected f32_3992: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4013: error[E0308]: mismatched types
+  rustc rejected f32_4013: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected f32_4013: error[E0308]: mismatched types
+  rustc rejected f32_4013: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4047: error[E0308]: mismatched types
+  rustc rejected f32_4047: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4071: error[E0308]: mismatched types
+  rustc rejected f32_4071: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_4071: error[E0308]: mismatched types
+  rustc rejected f32_4078: error[E0308]: mismatched types
+  rustc rejected f32_4078: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4081: error[E0308]: mismatched types
+  rustc rejected f32_409: error[E0308]: mismatched types
+  rustc rejected f32_409: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4097: error[E0308]: mismatched types
+  rustc rejected f32_4097: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4098: error[E0308]: mismatched types
+  rustc rejected f32_4098: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_4098: error[E0308]: mismatched types
+  rustc rejected f32_4098: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_4098: error[E0308]: mismatched types
+  rustc rejected f32_4102: error[E0308]: mismatched types
+  rustc rejected f32_4102: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4108: error[E0308]: mismatched types
+  rustc rejected f32_4108: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_411: error[E0308]: mismatched types
+  rustc rejected f32_411: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4121: error[E0308]: mismatched types
+  rustc rejected f32_4121: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4134: error[E0308]: mismatched types
+  rustc rejected f32_4135: error[E0308]: mismatched types
+  rustc rejected f32_4135: error[E0308]: mismatched types
+  rustc rejected f32_4135: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4137: error[E0308]: mismatched types
+  rustc rejected f32_4167: error[E0308]: mismatched types
+  rustc rejected f32_4167: error[E0308]: mismatched types
+  rustc rejected f32_4167: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4188: error[E0308]: mismatched types
+  rustc rejected f32_4188: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_4188: error[E0308]: mismatched types
+  rustc rejected f32_4188: error[E0308]: mismatched types
+  rustc rejected f32_4188: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_4188: error[E0308]: mismatched types
+  rustc rejected f32_4188: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_4188: error[E0308]: mismatched types
+  rustc rejected f32_4188: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_4188: error[E0308]: mismatched types
+  rustc rejected f32_419: error[E0308]: mismatched types
+  rustc rejected f32_419: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_419: error[E0308]: mismatched types
+  rustc rejected f32_419: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_419: error[E0308]: mismatched types
+  rustc rejected f32_4191: error[E0308]: mismatched types
+  rustc rejected f32_4191: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4203: error[E0308]: mismatched types
+  rustc rejected f32_4203: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4219: error[E0308]: mismatched types
+  rustc rejected f32_4219: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_422: error[E0308]: mismatched types
+  rustc rejected f32_422: error[E0308]: mismatched types
+  rustc rejected f32_422: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4220: error[E0308]: mismatched types
+  rustc rejected f32_4220: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_4220: error[E0308]: mismatched types
+  rustc rejected f32_4220: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4241: error[E0308]: mismatched types
+  rustc rejected f32_4241: error[E0308]: mismatched types
+  rustc rejected f32_4241: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4246: error[E0308]: mismatched types
+  rustc rejected f32_4285: error[E0308]: mismatched types
+  rustc rejected f32_4285: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4304: error[E0308]: mismatched types
+  rustc rejected f32_4304: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4334: error[E0308]: mismatched types
+  rustc rejected f32_4334: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4339: error[E0308]: mismatched types
+  rustc rejected f32_4359: error[E0308]: mismatched types
+  rustc rejected f32_4359: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4361: error[E0308]: mismatched types
+  rustc rejected f32_4361: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4370: error[E0308]: mismatched types
+  rustc rejected f32_4370: error[E0308]: mismatched types
+  rustc rejected f32_4370: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4376: error[E0308]: mismatched types
+  rustc rejected f32_4376: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4377: error[E0308]: mismatched types
+  rustc rejected f32_4377: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4390: error[E0308]: mismatched types
+  rustc rejected f32_4396: error[E0308]: mismatched types
+  rustc rejected f32_4396: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4414: error[E0308]: mismatched types
+  rustc rejected f32_4414: error[E0308]: mismatched types
+  rustc rejected f32_4414: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4426: error[E0308]: mismatched types
+  rustc rejected f32_4426: error[E0308]: mismatched types
+  rustc rejected f32_4426: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4436: error[E0308]: mismatched types
+  rustc rejected f32_4459: error[E0308]: mismatched types
+  rustc rejected f32_4459: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_4459: error[E0308]: mismatched types
+  rustc rejected f32_4459: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_4459: error[E0308]: mismatched types
+  rustc rejected f32_4466: error[E0308]: mismatched types
+  rustc rejected f32_4466: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4472: error[E0308]: mismatched types
+  rustc rejected f32_4488: error[E0308]: mismatched types
+  rustc rejected f32_4488: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4510: error[E0308]: mismatched types
+  rustc rejected f32_4510: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4522: error[E0308]: mismatched types
+  rustc rejected f32_4522: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4529: error[E0308]: mismatched types
+  rustc rejected f32_4529: error[E0308]: mismatched types
+  rustc rejected f32_4529: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_4529: error[E0308]: mismatched types
+  rustc rejected f32_4529: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected f32_4529: error[E0308]: mismatched types
+  rustc rejected f32_4529: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4539: error[E0308]: mismatched types
+  rustc rejected f32_4539: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_4539: error[E0308]: mismatched types
+  rustc rejected f32_4539: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4583: error[E0308]: mismatched types
+  rustc rejected f32_4583: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4586: error[E0308]: mismatched types
+  rustc rejected f32_4586: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4601: error[E0308]: mismatched types
+  rustc rejected f32_4601: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_4601: error[E0308]: mismatched types
+  rustc rejected f32_4601: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4601: error[E0308]: mismatched types
+  rustc rejected f32_4601: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4626: error[E0308]: mismatched types
+  rustc rejected f32_4626: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4641: error[E0308]: mismatched types
+  rustc rejected f32_4641: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4653: error[E0308]: mismatched types
+  rustc rejected f32_4653: error[E0308]: mismatched types
+  rustc rejected f32_4653: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4656: error[E0308]: mismatched types
+  rustc rejected f32_4665: error[E0308]: mismatched types
+  rustc rejected f32_4665: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4673: error[E0308]: mismatched types
+  rustc rejected f32_4673: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4674: error[E0308]: mismatched types
+  rustc rejected f32_4674: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4675: error[E0308]: mismatched types
+  rustc rejected f32_4675: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4682: error[E0308]: mismatched types
+  rustc rejected f32_4682: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4684: error[E0308]: mismatched types
+  rustc rejected f32_4684: error[E0308]: mismatched types
+  rustc rejected f32_4684: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4687: error[E0308]: mismatched types
+  rustc rejected f32_4687: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4691: error[E0308]: mismatched types
+  rustc rejected f32_4691: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_47: error[E0308]: mismatched types
+  rustc rejected f32_4712: error[E0308]: mismatched types
+  rustc rejected f32_4712: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4712: error[E0308]: mismatched types
+  rustc rejected f32_4712: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4727: error[E0308]: mismatched types
+  rustc rejected f32_4727: error[E0308]: mismatched types
+  rustc rejected f32_4727: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4736: error[E0308]: mismatched types
+  rustc rejected f32_4736: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4741: error[E0308]: mismatched types
+  rustc rejected f32_4741: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4744: error[E0308]: mismatched types
+  rustc rejected f32_4744: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_4744: error[E0308]: mismatched types
+  rustc rejected f32_4744: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_4744: error[E0308]: mismatched types
+  rustc rejected f32_475: error[E0308]: mismatched types
+  rustc rejected f32_475: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4766: error[E0308]: mismatched types
+  rustc rejected f32_4787: error[E0308]: mismatched types
+  rustc rejected f32_4787: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4794: error[E0308]: mismatched types
+  rustc rejected f32_4794: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4794: error[E0308]: mismatched types
+  rustc rejected f32_4794: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4816: error[E0308]: mismatched types
+  rustc rejected f32_4816: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4821: error[E0308]: mismatched types
+  rustc rejected f32_4821: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4834: error[E0308]: mismatched types
+  rustc rejected f32_4834: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4834: error[E0308]: mismatched types
+  rustc rejected f32_4834: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_484: error[E0308]: mismatched types
+  rustc rejected f32_484: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4868: error[E0308]: mismatched types
+  rustc rejected f32_4868: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4879: error[E0308]: mismatched types
+  rustc rejected f32_4879: error[E0308]: mismatched types
+  rustc rejected f32_4879: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4901: error[E0308]: mismatched types
+  rustc rejected f32_4901: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_4901: error[E0308]: mismatched types
+  rustc rejected f32_4901: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4950: error[E0308]: mismatched types
+  rustc rejected f32_4950: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_4950: error[E0308]: mismatched types
+  rustc rejected f32_4958: error[E0308]: mismatched types
+  rustc rejected f32_4958: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4959: error[E0308]: mismatched types
+  rustc rejected f32_4971: error[E0308]: mismatched types
+  rustc rejected f32_4971: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4977: error[E0308]: mismatched types
+  rustc rejected f32_4977: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_499: error[E0308]: mismatched types
+  rustc rejected f32_499: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_4990: error[E0308]: mismatched types
+  rustc rejected f32_4990: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5024: error[E0308]: mismatched types
+  rustc rejected f32_5024: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5032: error[E0308]: mismatched types
+  rustc rejected f32_5032: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5053: error[E0308]: mismatched types
+  rustc rejected f32_5053: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5120: error[E0308]: mismatched types
+  rustc rejected f32_5120: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_513: error[E0308]: mismatched types
+  rustc rejected f32_5130: error[E0308]: mismatched types
+  rustc rejected f32_5130: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5133: error[E0308]: mismatched types
+  rustc rejected f32_5133: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5138: error[E0308]: mismatched types
+  rustc rejected f32_5138: error[E0308]: mismatched types
+  rustc rejected f32_5138: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5161: error[E0308]: mismatched types
+  rustc rejected f32_5161: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_5161: error[E0308]: mismatched types
+  rustc rejected f32_5161: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5161: error[E0308]: mismatched types
+  rustc rejected f32_5161: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5161: error[E0308]: mismatched types
+  rustc rejected f32_5178: error[E0308]: mismatched types
+  rustc rejected f32_5178: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5207: error[E0308]: mismatched types
+  rustc rejected f32_5207: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5207: error[E0308]: mismatched types
+  rustc rejected f32_5215: error[E0308]: mismatched types
+  rustc rejected f32_5215: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_5215: error[E0308]: mismatched types
+  rustc rejected f32_5215: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_522: error[E0308]: mismatched types
+  rustc rejected f32_5220: error[E0308]: mismatched types
+  rustc rejected f32_5220: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5223: error[E0308]: mismatched types
+  rustc rejected f32_5223: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_5223: error[E0308]: mismatched types
+  rustc rejected f32_5223: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_525: error[E0308]: mismatched types
+  rustc rejected f32_525: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5266: error[E0308]: mismatched types
+  rustc rejected f32_5266: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5266: error[E0308]: mismatched types
+  rustc rejected f32_5266: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5268: error[E0308]: mismatched types
+  rustc rejected f32_5268: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5286: error[E0308]: mismatched types
+  rustc rejected f32_5286: error[E0308]: mismatched types
+  rustc rejected f32_5286: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5293: error[E0308]: mismatched types
+  rustc rejected f32_5293: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5300: error[E0308]: mismatched types
+  rustc rejected f32_5300: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_532: error[E0308]: mismatched types
+  rustc rejected f32_532: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5324: error[E0308]: mismatched types
+  rustc rejected f32_5324: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_5324: error[E0308]: mismatched types
+  rustc rejected f32_5324: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_5324: error[E0308]: mismatched types
+  rustc rejected f32_5324: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5324: error[E0308]: mismatched types
+  rustc rejected f32_5327: error[E0308]: mismatched types
+  rustc rejected f32_5328: error[E0308]: mismatched types
+  rustc rejected f32_5328: error[E0308]: mismatched types
+  rustc rejected f32_5328: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5332: error[E0308]: mismatched types
+  rustc rejected f32_534: error[E0308]: mismatched types
+  rustc rejected f32_534: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5363: error[E0308]: mismatched types
+  rustc rejected f32_5363: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5379: error[E0308]: mismatched types
+  rustc rejected f32_5379: error[E0277]: cannot divide `f64` by `f32`
+  rustc rejected f32_5379: error[E0308]: mismatched types
+  rustc rejected f32_5379: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5379: error[E0308]: mismatched types
+  rustc rejected f32_5391: error[E0308]: mismatched types
+  rustc rejected f32_5391: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_54: error[E0308]: mismatched types
+  rustc rejected f32_54: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5402: error[E0308]: mismatched types
+  rustc rejected f32_5402: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5413: error[E0308]: mismatched types
+  rustc rejected f32_5413: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5429: error[E0308]: mismatched types
+  rustc rejected f32_5429: error[E0308]: mismatched types
+  rustc rejected f32_5429: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5429: error[E0308]: mismatched types
+  rustc rejected f32_5429: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5439: error[E0308]: mismatched types
+  rustc rejected f32_5439: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5455: error[E0308]: mismatched types
+  rustc rejected f32_5455: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5459: error[E0308]: mismatched types
+  rustc rejected f32_5459: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5466: error[E0308]: mismatched types
+  rustc rejected f32_5474: error[E0308]: mismatched types
+  rustc rejected f32_549: error[E0308]: mismatched types
+  rustc rejected f32_549: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5500: error[E0308]: mismatched types
+  rustc rejected f32_5500: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5503: error[E0308]: mismatched types
+  rustc rejected f32_5503: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5515: error[E0308]: mismatched types
+  rustc rejected f32_5515: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_5515: error[E0308]: mismatched types
+  rustc rejected f32_5515: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_552: error[E0308]: mismatched types
+  rustc rejected f32_552: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5524: error[E0308]: mismatched types
+  rustc rejected f32_5524: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5535: error[E0308]: mismatched types
+  rustc rejected f32_5535: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_5535: error[E0308]: mismatched types
+  rustc rejected f32_5535: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5537: error[E0308]: mismatched types
+  rustc rejected f32_5537: error[E0308]: mismatched types
+  rustc rejected f32_5537: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5539: error[E0308]: mismatched types
+  rustc rejected f32_5539: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5568: error[E0308]: mismatched types
+  rustc rejected f32_5568: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_557: error[E0308]: mismatched types
+  rustc rejected f32_557: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5576: error[E0308]: mismatched types
+  rustc rejected f32_5576: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5585: error[E0308]: mismatched types
+  rustc rejected f32_5585: error[E0308]: mismatched types
+  rustc rejected f32_5585: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_5585: error[E0308]: mismatched types
+  rustc rejected f32_5585: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5603: error[E0308]: mismatched types
+  rustc rejected f32_5603: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_5603: error[E0308]: mismatched types
+  rustc rejected f32_5603: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5616: error[E0308]: mismatched types
+  rustc rejected f32_5616: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_5616: error[E0308]: mismatched types
+  rustc rejected f32_5616: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_562: error[E0308]: mismatched types
+  rustc rejected f32_562: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5657: error[E0308]: mismatched types
+  rustc rejected f32_5657: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5676: error[E0308]: mismatched types
+  rustc rejected f32_570: error[E0308]: mismatched types
+  rustc rejected f32_570: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_570: error[E0308]: mismatched types
+  rustc rejected f32_5701: error[E0308]: mismatched types
+  rustc rejected f32_5701: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5702: error[E0308]: mismatched types
+  rustc rejected f32_5702: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5726: error[E0308]: mismatched types
+  rustc rejected f32_5727: error[E0308]: mismatched types
+  rustc rejected f32_5727: error[E0308]: mismatched types
+  rustc rejected f32_5727: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5733: error[E0308]: mismatched types
+  rustc rejected f32_5733: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_5733: error[E0308]: mismatched types
+  rustc rejected f32_5733: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5740: error[E0308]: mismatched types
+  rustc rejected f32_5740: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5740: error[E0308]: mismatched types
+  rustc rejected f32_5744: error[E0308]: mismatched types
+  rustc rejected f32_5744: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5774: error[E0308]: mismatched types
+  rustc rejected f32_5774: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_5774: error[E0308]: mismatched types
+  rustc rejected f32_5774: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5776: error[E0308]: mismatched types
+  rustc rejected f32_5776: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5776: error[E0308]: mismatched types
+  rustc rejected f32_5785: error[E0308]: mismatched types
+  rustc rejected f32_5785: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5808: error[E0308]: mismatched types
+  rustc rejected f32_5808: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5808: error[E0308]: mismatched types
+  rustc rejected f32_5808: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5808: error[E0308]: mismatched types
+  rustc rejected f32_581: error[E0308]: mismatched types
+  rustc rejected f32_5817: error[E0308]: mismatched types
+  rustc rejected f32_5817: error[E0308]: mismatched types
+  rustc rejected f32_5817: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5817: error[E0308]: mismatched types
+  rustc rejected f32_5817: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5828: error[E0308]: mismatched types
+  rustc rejected f32_5828: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5828: error[E0308]: mismatched types
+  rustc rejected f32_583: error[E0308]: mismatched types
+  rustc rejected f32_583: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5867: error[E0308]: mismatched types
+  rustc rejected f32_5876: error[E0308]: mismatched types
+  rustc rejected f32_5876: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_588: error[E0308]: mismatched types
+  rustc rejected f32_588: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5883: error[E0308]: mismatched types
+  rustc rejected f32_5883: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5884: error[E0308]: mismatched types
+  rustc rejected f32_5884: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5884: error[E0308]: mismatched types
+  rustc rejected f32_5894: error[E0308]: mismatched types
+  rustc rejected f32_5894: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5900: error[E0308]: mismatched types
+  rustc rejected f32_5904: error[E0308]: mismatched types
+  rustc rejected f32_5904: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_5904: error[E0308]: mismatched types
+  rustc rejected f32_5904: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5904: error[E0308]: mismatched types
+  rustc rejected f32_5904: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5904: error[E0308]: mismatched types
+  rustc rejected f32_5911: error[E0308]: mismatched types
+  rustc rejected f32_5911: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5918: error[E0308]: mismatched types
+  rustc rejected f32_5918: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_5918: error[E0308]: mismatched types
+  rustc rejected f32_5918: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5918: error[E0308]: mismatched types
+  rustc rejected f32_5918: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5931: error[E0308]: mismatched types
+  rustc rejected f32_5931: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5940: error[E0308]: mismatched types
+  rustc rejected f32_5940: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5956: error[E0308]: mismatched types
+  rustc rejected f32_5965: error[E0308]: mismatched types
+  rustc rejected f32_5965: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_597: error[E0308]: mismatched types
+  rustc rejected f32_597: error[E0308]: mismatched types
+  rustc rejected f32_597: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5986: error[E0308]: mismatched types
+  rustc rejected f32_5986: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_5999: error[E0308]: mismatched types
+  rustc rejected f32_5999: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5999: error[E0308]: mismatched types
+  rustc rejected f32_5999: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_5999: error[E0308]: mismatched types
+  rustc rejected f32_6005: error[E0308]: mismatched types
+  rustc rejected f32_6005: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6008: error[E0308]: mismatched types
+  rustc rejected f32_6008: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_602: error[E0308]: mismatched types
+  rustc rejected f32_602: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6020: error[E0308]: mismatched types
+  rustc rejected f32_6020: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_6020: error[E0308]: mismatched types
+  rustc rejected f32_6020: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_6020: error[E0308]: mismatched types
+  rustc rejected f32_6029: error[E0308]: mismatched types
+  rustc rejected f32_6029: error[E0308]: mismatched types
+  rustc rejected f32_6029: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6031: error[E0308]: mismatched types
+  rustc rejected f32_6031: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6034: error[E0308]: mismatched types
+  rustc rejected f32_6034: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_6034: error[E0308]: mismatched types
+  rustc rejected f32_6064: error[E0308]: mismatched types
+  rustc rejected f32_6070: error[E0308]: mismatched types
+  rustc rejected f32_6070: error[E0308]: mismatched types
+  rustc rejected f32_6070: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6084: error[E0308]: mismatched types
+  rustc rejected f32_6084: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6092: error[E0308]: mismatched types
+  rustc rejected f32_6107: error[E0308]: mismatched types
+  rustc rejected f32_6107: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6114: error[E0308]: mismatched types
+  rustc rejected f32_6114: error[E0308]: mismatched types
+  rustc rejected f32_6114: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6120: error[E0308]: mismatched types
+  rustc rejected f32_6120: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6122: error[E0308]: mismatched types
+  rustc rejected f32_6122: error[E0308]: mismatched types
+  rustc rejected f32_6122: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6125: error[E0308]: mismatched types
+  rustc rejected f32_6125: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6130: error[E0308]: mismatched types
+  rustc rejected f32_6130: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_6130: error[E0308]: mismatched types
+  rustc rejected f32_6131: error[E0308]: mismatched types
+  rustc rejected f32_6131: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_614: error[E0308]: mismatched types
+  rustc rejected f32_614: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6141: error[E0308]: mismatched types
+  rustc rejected f32_6142: error[E0308]: mismatched types
+  rustc rejected f32_6142: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6144: error[E0308]: mismatched types
+  rustc rejected f32_6144: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6145: error[E0308]: mismatched types
+  rustc rejected f32_6149: error[E0308]: mismatched types
+  rustc rejected f32_6149: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6154: error[E0308]: mismatched types
+  rustc rejected f32_6154: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_6154: error[E0308]: mismatched types
+  rustc rejected f32_6161: error[E0308]: mismatched types
+  rustc rejected f32_6161: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_6161: error[E0308]: mismatched types
+  rustc rejected f32_6161: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_6161: error[E0308]: mismatched types
+  rustc rejected f32_6161: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_6161: error[E0308]: mismatched types
+  rustc rejected f32_6171: error[E0308]: mismatched types
+  rustc rejected f32_6171: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6206: error[E0308]: mismatched types
+  rustc rejected f32_6206: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6206: error[E0308]: mismatched types
+  rustc rejected f32_6206: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6207: error[E0308]: mismatched types
+  rustc rejected f32_6207: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6213: error[E0308]: mismatched types
+  rustc rejected f32_6227: error[E0308]: mismatched types
+  rustc rejected f32_6227: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_6227: error[E0308]: mismatched types
+  rustc rejected f32_6229: error[E0308]: mismatched types
+  rustc rejected f32_6229: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6238: error[E0308]: mismatched types
+  rustc rejected f32_6243: error[E0308]: mismatched types
+  rustc rejected f32_6243: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6265: error[E0308]: mismatched types
+  rustc rejected f32_6265: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6268: error[E0308]: mismatched types
+  rustc rejected f32_6281: error[E0308]: mismatched types
+  rustc rejected f32_6281: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_6281: error[E0308]: mismatched types
+  rustc rejected f32_6283: error[E0308]: mismatched types
+  rustc rejected f32_6283: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6312: error[E0308]: mismatched types
+  rustc rejected f32_6318: error[E0308]: mismatched types
+  rustc rejected f32_6318: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6321: error[E0308]: mismatched types
+  rustc rejected f32_6321: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6322: error[E0308]: mismatched types
+  rustc rejected f32_6322: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6328: error[E0308]: mismatched types
+  rustc rejected f32_6328: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6328: error[E0308]: mismatched types
+  rustc rejected f32_6328: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_6328: error[E0308]: mismatched types
+  rustc rejected f32_6328: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_6328: error[E0308]: mismatched types
+  rustc rejected f32_6350: error[E0308]: mismatched types
+  rustc rejected f32_6350: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6364: error[E0308]: mismatched types
+  rustc rejected f32_6364: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6372: error[E0308]: mismatched types
+  rustc rejected f32_6378: error[E0308]: mismatched types
+  rustc rejected f32_6378: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6405: error[E0308]: mismatched types
+  rustc rejected f32_6405: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6408: error[E0308]: mismatched types
+  rustc rejected f32_6408: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6435: error[E0308]: mismatched types
+  rustc rejected f32_6435: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6459: error[E0308]: mismatched types
+  rustc rejected f32_6459: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6470: error[E0308]: mismatched types
+  rustc rejected f32_6470: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_6470: error[E0308]: mismatched types
+  rustc rejected f32_6472: error[E0308]: mismatched types
+  rustc rejected f32_6472: error[E0308]: mismatched types
+  rustc rejected f32_6472: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6486: error[E0308]: mismatched types
+  rustc rejected f32_6486: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6507: error[E0308]: mismatched types
+  rustc rejected f32_6507: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_6507: error[E0308]: mismatched types
+  rustc rejected f32_6507: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6519: error[E0308]: mismatched types
+  rustc rejected f32_6519: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_652: error[E0308]: mismatched types
+  rustc rejected f32_652: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6542: error[E0308]: mismatched types
+  rustc rejected f32_6542: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6544: error[E0308]: mismatched types
+  rustc rejected f32_6544: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6582: error[E0308]: mismatched types
+  rustc rejected f32_6582: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6584: error[E0308]: mismatched types
+  rustc rejected f32_6584: error[E0308]: mismatched types
+  rustc rejected f32_6584: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6600: error[E0308]: mismatched types
+  rustc rejected f32_6600: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_6600: error[E0308]: mismatched types
+  rustc rejected f32_6600: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6627: error[E0308]: mismatched types
+  rustc rejected f32_6627: error[E0308]: mismatched types
+  rustc rejected f32_6627: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6630: error[E0308]: mismatched types
+  rustc rejected f32_6638: error[E0308]: mismatched types
+  rustc rejected f32_6638: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6645: error[E0308]: mismatched types
+  rustc rejected f32_6645: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6650: error[E0308]: mismatched types
+  rustc rejected f32_6650: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6668: error[E0308]: mismatched types
+  rustc rejected f32_6672: error[E0308]: mismatched types
+  rustc rejected f32_6672: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6691: error[E0308]: mismatched types
+  rustc rejected f32_6691: error[E0308]: mismatched types
+  rustc rejected f32_6691: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6702: error[E0308]: mismatched types
+  rustc rejected f32_6702: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6732: error[E0308]: mismatched types
+  rustc rejected f32_6732: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6740: error[E0308]: mismatched types
+  rustc rejected f32_677: error[E0308]: mismatched types
+  rustc rejected f32_677: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6774: error[E0308]: mismatched types
+  rustc rejected f32_6774: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6785: error[E0308]: mismatched types
+  rustc rejected f32_6785: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6790: error[E0308]: mismatched types
+  rustc rejected f32_6790: error[E0308]: mismatched types
+  rustc rejected f32_6790: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_6790: error[E0308]: mismatched types
+  rustc rejected f32_6790: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6796: error[E0308]: mismatched types
+  rustc rejected f32_6796: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6809: error[E0308]: mismatched types
+  rustc rejected f32_6809: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6810: error[E0308]: mismatched types
+  rustc rejected f32_6810: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_6810: error[E0308]: mismatched types
+  rustc rejected f32_6810: error[E0308]: mismatched types
+  rustc rejected f32_6810: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6822: error[E0308]: mismatched types
+  rustc rejected f32_6822: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6824: error[E0308]: mismatched types
+  rustc rejected f32_6824: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_683: error[E0308]: mismatched types
+  rustc rejected f32_683: error[E0308]: mismatched types
+  rustc rejected f32_683: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6846: error[E0308]: mismatched types
+  rustc rejected f32_6846: error[E0308]: mismatched types
+  rustc rejected f32_6846: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6848: error[E0308]: mismatched types
+  rustc rejected f32_6848: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6873: error[E0308]: mismatched types
+  rustc rejected f32_6873: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_688: error[E0308]: mismatched types
+  rustc rejected f32_688: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6887: error[E0308]: mismatched types
+  rustc rejected f32_6887: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6898: error[E0308]: mismatched types
+  rustc rejected f32_6898: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6906: error[E0308]: mismatched types
+  rustc rejected f32_6906: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6938: error[E0308]: mismatched types
+  rustc rejected f32_6938: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_6938: error[E0308]: mismatched types
+  rustc rejected f32_6938: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6940: error[E0308]: mismatched types
+  rustc rejected f32_6948: error[E0308]: mismatched types
+  rustc rejected f32_6948: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_6981: error[E0308]: mismatched types
+  rustc rejected f32_7: error[E0308]: mismatched types
+  rustc rejected f32_7: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7009: error[E0308]: mismatched types
+  rustc rejected f32_7009: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7011: error[E0308]: mismatched types
+  rustc rejected f32_7011: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7018: error[E0308]: mismatched types
+  rustc rejected f32_7018: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7019: error[E0308]: mismatched types
+  rustc rejected f32_7030: error[E0308]: mismatched types
+  rustc rejected f32_7030: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7044: error[E0308]: mismatched types
+  rustc rejected f32_7044: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7064: error[E0308]: mismatched types
+  rustc rejected f32_7064: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7066: error[E0308]: mismatched types
+  rustc rejected f32_7066: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7075: error[E0308]: mismatched types
+  rustc rejected f32_7075: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7088: error[E0308]: mismatched types
+  rustc rejected f32_7090: error[E0308]: mismatched types
+  rustc rejected f32_7090: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7101: error[E0308]: mismatched types
+  rustc rejected f32_712: error[E0308]: mismatched types
+  rustc rejected f32_7121: error[E0308]: mismatched types
+  rustc rejected f32_7121: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_7121: error[E0308]: mismatched types
+  rustc rejected f32_7121: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_7121: error[E0308]: mismatched types
+  rustc rejected f32_7126: error[E0308]: mismatched types
+  rustc rejected f32_7126: error[E0308]: mismatched types
+  rustc rejected f32_7126: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_7126: error[E0308]: mismatched types
+  rustc rejected f32_7126: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7126: error[E0308]: mismatched types
+  rustc rejected f32_7126: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7143: error[E0308]: mismatched types
+  rustc rejected f32_7143: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_7143: error[E0308]: mismatched types
+  rustc rejected f32_7143: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_7143: error[E0308]: mismatched types
+  rustc rejected f32_7147: error[E0308]: mismatched types
+  rustc rejected f32_7147: error[E0308]: mismatched types
+  rustc rejected f32_7147: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_7147: error[E0308]: mismatched types
+  rustc rejected f32_7147: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_7147: error[E0308]: mismatched types
+  rustc rejected f32_7147: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7152: error[E0308]: mismatched types
+  rustc rejected f32_7167: error[E0308]: mismatched types
+  rustc rejected f32_7167: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_7167: error[E0308]: mismatched types
+  rustc rejected f32_7167: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7194: error[E0308]: mismatched types
+  rustc rejected f32_72: error[E0308]: mismatched types
+  rustc rejected f32_72: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7211: error[E0308]: mismatched types
+  rustc rejected f32_7211: error[E0308]: mismatched types
+  rustc rejected f32_7211: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7213: error[E0308]: mismatched types
+  rustc rejected f32_7213: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7213: error[E0308]: mismatched types
+  rustc rejected f32_7213: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7221: error[E0308]: mismatched types
+  rustc rejected f32_7242: error[E0308]: mismatched types
+  rustc rejected f32_7242: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7243: error[E0308]: mismatched types
+  rustc rejected f32_7243: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_7243: error[E0308]: mismatched types
+  rustc rejected f32_7243: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_7243: error[E0308]: mismatched types
+  rustc rejected f32_7245: error[E0308]: mismatched types
+  rustc rejected f32_7245: error[E0308]: mismatched types
+  rustc rejected f32_7245: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7247: error[E0308]: mismatched types
+  rustc rejected f32_7247: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7260: error[E0308]: mismatched types
+  rustc rejected f32_7262: error[E0308]: mismatched types
+  rustc rejected f32_7262: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_7262: error[E0308]: mismatched types
+  rustc rejected f32_7262: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7263: error[E0308]: mismatched types
+  rustc rejected f32_7263: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_7263: error[E0308]: mismatched types
+  rustc rejected f32_7266: error[E0308]: mismatched types
+  rustc rejected f32_7266: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7277: error[E0308]: mismatched types
+  rustc rejected f32_7277: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7285: error[E0308]: mismatched types
+  rustc rejected f32_7285: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected f32_7285: error[E0308]: mismatched types
+  rustc rejected f32_7285: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_7285: error[E0308]: mismatched types
+  rustc rejected f32_7285: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7307: error[E0308]: mismatched types
+  rustc rejected f32_7307: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_7307: error[E0308]: mismatched types
+  rustc rejected f32_7315: error[E0308]: mismatched types
+  rustc rejected f32_7315: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7317: error[E0308]: mismatched types
+  rustc rejected f32_7317: error[E0308]: mismatched types
+  rustc rejected f32_7317: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7329: error[E0308]: mismatched types
+  rustc rejected f32_7329: error[E0308]: mismatched types
+  rustc rejected f32_7329: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_733: error[E0308]: mismatched types
+  rustc rejected f32_7332: error[E0308]: mismatched types
+  rustc rejected f32_7332: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7333: error[E0308]: mismatched types
+  rustc rejected f32_7333: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_734: error[E0308]: mismatched types
+  rustc rejected f32_734: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_734: error[E0308]: mismatched types
+  rustc rejected f32_734: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7343: error[E0308]: mismatched types
+  rustc rejected f32_7343: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7345: error[E0308]: mismatched types
+  rustc rejected f32_7345: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7348: error[E0308]: mismatched types
+  rustc rejected f32_7348: error[E0308]: mismatched types
+  rustc rejected f32_7348: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7395: error[E0308]: mismatched types
+  rustc rejected f32_7395: error[E0308]: mismatched types
+  rustc rejected f32_7395: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7397: error[E0308]: mismatched types
+  rustc rejected f32_7397: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_741: error[E0308]: mismatched types
+  rustc rejected f32_741: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_743: error[E0308]: mismatched types
+  rustc rejected f32_743: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7432: error[E0308]: mismatched types
+  rustc rejected f32_7432: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7433: error[E0308]: mismatched types
+  rustc rejected f32_7433: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_7433: error[E0308]: mismatched types
+  rustc rejected f32_7445: error[E0308]: mismatched types
+  rustc rejected f32_7445: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7447: error[E0308]: mismatched types
+  rustc rejected f32_7447: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7460: error[E0308]: mismatched types
+  rustc rejected f32_7465: error[E0308]: mismatched types
+  rustc rejected f32_7465: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_747: error[E0308]: mismatched types
+  rustc rejected f32_7500: error[E0308]: mismatched types
+  rustc rejected f32_7500: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7513: error[E0308]: mismatched types
+  rustc rejected f32_7535: error[E0308]: mismatched types
+  rustc rejected f32_7535: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7543: error[E0308]: mismatched types
+  rustc rejected f32_7543: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7561: error[E0308]: mismatched types
+  rustc rejected f32_7561: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7564: error[E0308]: mismatched types
+  rustc rejected f32_757: error[E0308]: mismatched types
+  rustc rejected f32_757: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7571: error[E0308]: mismatched types
+  rustc rejected f32_7571: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7604: error[E0308]: mismatched types
+  rustc rejected f32_7604: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7607: error[E0308]: mismatched types
+  rustc rejected f32_7607: error[E0308]: mismatched types
+  rustc rejected f32_7607: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7630: error[E0308]: mismatched types
+  rustc rejected f32_7630: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7643: error[E0308]: mismatched types
+  rustc rejected f32_7643: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7648: error[E0308]: mismatched types
+  rustc rejected f32_7652: error[E0308]: mismatched types
+  rustc rejected f32_7652: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7658: error[E0308]: mismatched types
+  rustc rejected f32_7658: error[E0308]: mismatched types
+  rustc rejected f32_7658: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7694: error[E0308]: mismatched types
+  rustc rejected f32_7697: error[E0308]: mismatched types
+  rustc rejected f32_7714: error[E0308]: mismatched types
+  rustc rejected f32_7714: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7718: error[E0308]: mismatched types
+  rustc rejected f32_772: error[E0308]: mismatched types
+  rustc rejected f32_772: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7736: error[E0308]: mismatched types
+  rustc rejected f32_7737: error[E0308]: mismatched types
+  rustc rejected f32_7737: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_7737: error[E0308]: mismatched types
+  rustc rejected f32_7737: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected f32_7737: error[E0308]: mismatched types
+  rustc rejected f32_7737: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_7737: error[E0308]: mismatched types
+  rustc rejected f32_7737: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7745: error[E0308]: mismatched types
+  rustc rejected f32_7745: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7757: error[E0308]: mismatched types
+  rustc rejected f32_7759: error[E0308]: mismatched types
+  rustc rejected f32_7759: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7765: error[E0308]: mismatched types
+  rustc rejected f32_777: error[E0308]: mismatched types
+  rustc rejected f32_777: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7771: error[E0308]: mismatched types
+  rustc rejected f32_7771: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7791: error[E0308]: mismatched types
+  rustc rejected f32_7792: error[E0308]: mismatched types
+  rustc rejected f32_7792: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_7792: error[E0308]: mismatched types
+  rustc rejected f32_7792: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7800: error[E0308]: mismatched types
+  rustc rejected f32_7800: error[E0308]: mismatched types
+  rustc rejected f32_7800: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7831: error[E0308]: mismatched types
+  rustc rejected f32_7838: error[E0308]: mismatched types
+  rustc rejected f32_7838: error[E0308]: mismatched types
+  rustc rejected f32_7838: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7852: error[E0308]: mismatched types
+  rustc rejected f32_7852: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7854: error[E0308]: mismatched types
+  rustc rejected f32_7854: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7876: error[E0308]: mismatched types
+  rustc rejected f32_7878: error[E0308]: mismatched types
+  rustc rejected f32_7895: error[E0308]: mismatched types
+  rustc rejected f32_7895: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_79: error[E0308]: mismatched types
+  rustc rejected f32_7901: error[E0308]: mismatched types
+  rustc rejected f32_7901: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_791: error[E0308]: mismatched types
+  rustc rejected f32_7913: error[E0308]: mismatched types
+  rustc rejected f32_7914: error[E0308]: mismatched types
+  rustc rejected f32_7914: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_792: error[E0308]: mismatched types
+  rustc rejected f32_793: error[E0308]: mismatched types
+  rustc rejected f32_793: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7935: error[E0308]: mismatched types
+  rustc rejected f32_7937: error[E0308]: mismatched types
+  rustc rejected f32_7937: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_7937: error[E0308]: mismatched types
+  rustc rejected f32_7937: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7939: error[E0308]: mismatched types
+  rustc rejected f32_7939: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7944: error[E0308]: mismatched types
+  rustc rejected f32_7944: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_7944: error[E0308]: mismatched types
+  rustc rejected f32_7944: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_7944: error[E0308]: mismatched types
+  rustc rejected f32_7950: error[E0308]: mismatched types
+  rustc rejected f32_7950: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7951: error[E0308]: mismatched types
+  rustc rejected f32_7951: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected f32_7951: error[E0308]: mismatched types
+  rustc rejected f32_7951: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7960: error[E0308]: mismatched types
+  rustc rejected f32_7960: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7972: error[E0308]: mismatched types
+  rustc rejected f32_7972: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7981: error[E0308]: mismatched types
+  rustc rejected f32_799: error[E0308]: mismatched types
+  rustc rejected f32_799: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7993: error[E0308]: mismatched types
+  rustc rejected f32_7993: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_7998: error[E0308]: mismatched types
+  rustc rejected f32_7998: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_810: error[E0308]: mismatched types
+  rustc rejected f32_810: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_838: error[E0308]: mismatched types
+  rustc rejected f32_838: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_838: error[E0308]: mismatched types
+  rustc rejected f32_840: error[E0308]: mismatched types
+  rustc rejected f32_840: error[E0308]: mismatched types
+  rustc rejected f32_840: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_85: error[E0308]: mismatched types
+  rustc rejected f32_85: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected f32_85: error[E0308]: mismatched types
+  rustc rejected f32_86: error[E0308]: mismatched types
+  rustc rejected f32_86: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_863: error[E0308]: mismatched types
+  rustc rejected f32_863: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_878: error[E0308]: mismatched types
+  rustc rejected f32_891: error[E0308]: mismatched types
+  rustc rejected f32_891: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_892: error[E0308]: mismatched types
+  rustc rejected f32_892: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_907: error[E0308]: mismatched types
+  rustc rejected f32_907: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_908: error[E0308]: mismatched types
+  rustc rejected f32_908: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected f32_908: error[E0308]: mismatched types
+  rustc rejected f32_908: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_91: error[E0308]: mismatched types
+  rustc rejected f32_91: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_910: error[E0308]: mismatched types
+  rustc rejected f32_910: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_917: error[E0308]: mismatched types
+  rustc rejected f32_917: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_921: error[E0308]: mismatched types
+  rustc rejected f32_946: error[E0308]: mismatched types
+  rustc rejected f32_956: error[E0308]: mismatched types
+  rustc rejected f32_956: error[E0308]: mismatched types
+  rustc rejected f32_956: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_970: error[E0308]: mismatched types
+  rustc rejected f32_970: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_979: error[E0308]: mismatched types
+  rustc rejected f32_979: error[E0308]: mismatched types
+  rustc rejected f32_979: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected f32_994: error[E0308]: mismatched types
+  rustc rejected f32_994: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected fidx_1137: error[E0308]: mismatched types
+  rustc rejected fidx_1320: error[E0308]: mismatched types
+  rustc rejected fidx_2016: error[E0308]: mismatched types
+  rustc rejected fidx_2117: error[E0308]: mismatched types
+  rustc rejected fidx_2613: error[E0308]: mismatched types
+  rustc rejected fidx_275: error[E0308]: mismatched types
+  rustc rejected fidx_275: error[E0308]: mismatched types
+  rustc rejected fidx_275: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected fidx_2860: error[E0308]: mismatched types
+  rustc rejected fidx_2860: error[E0308]: mismatched types
+  rustc rejected fidx_2860: error[E0308]: mismatched types
+  rustc rejected fidx_5387: error[E0308]: mismatched types
+  rustc rejected fidx_6665: error[E0308]: mismatched types
+  rustc rejected fidx_6975: error[E0308]: mismatched types
+  rustc rejected fidx_7405: error[E0308]: mismatched types
+  rustc rejected rr_f32_1024: error[E0308]: mismatched types
+  rustc rejected rr_f32_1091: error[E0308]: mismatched types
+  rustc rejected rr_f32_1091: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1114: error[E0308]: mismatched types
+  rustc rejected rr_f32_1114: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1114: error[E0308]: mismatched types
+  rustc rejected rr_f32_1114: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1218: error[E0308]: mismatched types
+  rustc rejected rr_f32_1218: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1219: error[E0308]: mismatched types
+  rustc rejected rr_f32_1219: error[E0308]: mismatched types
+  rustc rejected rr_f32_1219: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected rr_f32_1219: error[E0308]: mismatched types
+  rustc rejected rr_f32_1219: error[E0308]: mismatched types
+  rustc rejected rr_f32_1219: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_1232: error[E0308]: mismatched types
+  rustc rejected rr_f32_1232: error[E0308]: mismatched types
+  rustc rejected rr_f32_1232: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1253: error[E0308]: mismatched types
+  rustc rejected rr_f32_1253: error[E0308]: mismatched types
+  rustc rejected rr_f32_1253: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected rr_f32_1253: error[E0308]: mismatched types
+  rustc rejected rr_f32_1253: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rr_f32_1260: error[E0308]: mismatched types
+  rustc rejected rr_f32_1260: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1343: error[E0308]: mismatched types
+  rustc rejected rr_f32_1343: error[E0308]: mismatched types
+  rustc rejected rr_f32_1343: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1350: error[E0308]: mismatched types
+  rustc rejected rr_f32_1350: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1409: error[E0308]: mismatched types
+  rustc rejected rr_f32_1409: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1493: error[E0308]: mismatched types
+  rustc rejected rr_f32_1502: error[E0308]: mismatched types
+  rustc rejected rr_f32_1502: error[E0308]: mismatched types
+  rustc rejected rr_f32_1502: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1567: error[E0308]: mismatched types
+  rustc rejected rr_f32_1567: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1658: error[E0308]: mismatched types
+  rustc rejected rr_f32_1658: error[E0308]: mismatched types
+  rustc rejected rr_f32_1658: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1672: error[E0308]: mismatched types
+  rustc rejected rr_f32_1672: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1700: error[E0308]: mismatched types
+  rustc rejected rr_f32_1700: error[E0277]: cannot divide `f64` by `f32`
+  rustc rejected rr_f32_1700: error[E0308]: mismatched types
+  rustc rejected rr_f32_1700: error[E0308]: mismatched types
+  rustc rejected rr_f32_1700: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_174: error[E0308]: mismatched types
+  rustc rejected rr_f32_174: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1749: error[E0308]: mismatched types
+  rustc rejected rr_f32_1749: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1755: error[E0308]: mismatched types
+  rustc rejected rr_f32_1755: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1800: error[E0308]: mismatched types
+  rustc rejected rr_f32_1800: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1815: error[E0308]: mismatched types
+  rustc rejected rr_f32_1815: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1815: error[E0308]: mismatched types
+  rustc rejected rr_f32_1815: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected rr_f32_1815: error[E0308]: mismatched types
+  rustc rejected rr_f32_1815: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1837: error[E0308]: mismatched types
+  rustc rejected rr_f32_1837: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1838: error[E0308]: mismatched types
+  rustc rejected rr_f32_1838: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_1859: error[E0308]: mismatched types
+  rustc rejected rr_f32_1891: error[E0308]: mismatched types
+  rustc rejected rr_f32_1891: error[E0308]: mismatched types
+  rustc rejected rr_f32_1891: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2022: error[E0308]: mismatched types
+  rustc rejected rr_f32_2022: error[E0308]: mismatched types
+  rustc rejected rr_f32_2022: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected rr_f32_2050: error[E0308]: mismatched types
+  rustc rejected rr_f32_2050: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2083: error[E0308]: mismatched types
+  rustc rejected rr_f32_2083: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2155: error[E0308]: mismatched types
+  rustc rejected rr_f32_2173: error[E0308]: mismatched types
+  rustc rejected rr_f32_2173: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2233: error[E0308]: mismatched types
+  rustc rejected rr_f32_2233: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2236: error[E0308]: mismatched types
+  rustc rejected rr_f32_2236: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2252: error[E0308]: mismatched types
+  rustc rejected rr_f32_2252: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_2252: error[E0308]: mismatched types
+  rustc rejected rr_f32_2253: error[E0308]: mismatched types
+  rustc rejected rr_f32_2253: error[E0308]: mismatched types
+  rustc rejected rr_f32_2253: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2272: error[E0308]: mismatched types
+  rustc rejected rr_f32_2272: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_231: error[E0308]: mismatched types
+  rustc rejected rr_f32_231: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2374: error[E0308]: mismatched types
+  rustc rejected rr_f32_2374: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2438: error[E0308]: mismatched types
+  rustc rejected rr_f32_2438: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2466: error[E0308]: mismatched types
+  rustc rejected rr_f32_2466: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2471: error[E0308]: mismatched types
+  rustc rejected rr_f32_2471: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected rr_f32_2471: error[E0308]: mismatched types
+  rustc rejected rr_f32_2471: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_2471: error[E0308]: mismatched types
+  rustc rejected rr_f32_2486: error[E0308]: mismatched types
+  rustc rejected rr_f32_2486: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2586: error[E0308]: mismatched types
+  rustc rejected rr_f32_2602: error[E0308]: mismatched types
+  rustc rejected rr_f32_2602: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2686: error[E0308]: mismatched types
+  rustc rejected rr_f32_2686: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2720: error[E0308]: mismatched types
+  rustc rejected rr_f32_2720: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2746: error[E0308]: mismatched types
+  rustc rejected rr_f32_2746: error[E0308]: mismatched types
+  rustc rejected rr_f32_2746: error[E0308]: mismatched types
+  rustc rejected rr_f32_2746: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2787: error[E0308]: mismatched types
+  rustc rejected rr_f32_2787: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2839: error[E0308]: mismatched types
+  rustc rejected rr_f32_2839: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected rr_f32_2839: error[E0308]: mismatched types
+  rustc rejected rr_f32_2839: error[E0308]: mismatched types
+  rustc rejected rr_f32_2839: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2859: error[E0308]: mismatched types
+  rustc rejected rr_f32_2971: error[E0308]: mismatched types
+  rustc rejected rr_f32_2971: error[E0308]: mismatched types
+  rustc rejected rr_f32_2971: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2971: error[E0308]: mismatched types
+  rustc rejected rr_f32_2971: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_2990: error[E0308]: mismatched types
+  rustc rejected rr_f32_2990: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3052: error[E0308]: mismatched types
+  rustc rejected rr_f32_3052: error[E0308]: mismatched types
+  rustc rejected rr_f32_3052: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3066: error[E0308]: mismatched types
+  rustc rejected rr_f32_3066: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3115: error[E0308]: mismatched types
+  rustc rejected rr_f32_3115: error[E0308]: mismatched types
+  rustc rejected rr_f32_3115: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3139: error[E0308]: mismatched types
+  rustc rejected rr_f32_3139: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3164: error[E0308]: mismatched types
+  rustc rejected rr_f32_3164: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected rr_f32_3164: error[E0308]: mismatched types
+  rustc rejected rr_f32_3164: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3230: error[E0308]: mismatched types
+  rustc rejected rr_f32_3230: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3262: error[E0308]: mismatched types
+  rustc rejected rr_f32_3262: error[E0308]: mismatched types
+  rustc rejected rr_f32_3262: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected rr_f32_3262: error[E0308]: mismatched types
+  rustc rejected rr_f32_3262: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3266: error[E0308]: mismatched types
+  rustc rejected rr_f32_3267: error[E0308]: mismatched types
+  rustc rejected rr_f32_3267: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3272: error[E0308]: mismatched types
+  rustc rejected rr_f32_3272: error[E0277]: cannot divide `f64` by `f32`
+  rustc rejected rr_f32_3272: error[E0308]: mismatched types
+  rustc rejected rr_f32_3272: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3272: error[E0308]: mismatched types
+  rustc rejected rr_f32_3272: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3296: error[E0308]: mismatched types
+  rustc rejected rr_f32_3296: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3296: error[E0308]: mismatched types
+  rustc rejected rr_f32_3296: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3308: error[E0308]: mismatched types
+  rustc rejected rr_f32_3308: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3313: error[E0308]: mismatched types
+  rustc rejected rr_f32_3313: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3315: error[E0308]: mismatched types
+  rustc rejected rr_f32_3315: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3379: error[E0308]: mismatched types
+  rustc rejected rr_f32_3379: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3385: error[E0308]: mismatched types
+  rustc rejected rr_f32_3385: error[E0308]: mismatched types
+  rustc rejected rr_f32_3385: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected rr_f32_3385: error[E0308]: mismatched types
+  rustc rejected rr_f32_3385: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3389: error[E0308]: mismatched types
+  rustc rejected rr_f32_3389: error[E0308]: mismatched types
+  rustc rejected rr_f32_3389: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3457: error[E0308]: mismatched types
+  rustc rejected rr_f32_3457: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3511: error[E0308]: mismatched types
+  rustc rejected rr_f32_3511: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_3511: error[E0308]: mismatched types
+  rustc rejected rr_f32_3560: error[E0308]: mismatched types
+  rustc rejected rr_f32_3560: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3575: error[E0308]: mismatched types
+  rustc rejected rr_f32_3575: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected rr_f32_3575: error[E0308]: mismatched types
+  rustc rejected rr_f32_3575: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3599: error[E0308]: mismatched types
+  rustc rejected rr_f32_3599: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3633: error[E0308]: mismatched types
+  rustc rejected rr_f32_3633: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3731: error[E0308]: mismatched types
+  rustc rejected rr_f32_3731: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_381: error[E0308]: mismatched types
+  rustc rejected rr_f32_3862: error[E0308]: mismatched types
+  rustc rejected rr_f32_3862: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3931: error[E0308]: mismatched types
+  rustc rejected rr_f32_3931: error[E0308]: mismatched types
+  rustc rejected rr_f32_3931: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3961: error[E0308]: mismatched types
+  rustc rejected rr_f32_3961: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3961: error[E0308]: mismatched types
+  rustc rejected rr_f32_3961: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_397: error[E0308]: mismatched types
+  rustc rejected rr_f32_397: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_3992: error[E0308]: mismatched types
+  rustc rejected rr_f32_3992: error[E0308]: mismatched types
+  rustc rejected rr_f32_3992: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected rr_f32_3992: error[E0308]: mismatched types
+  rustc rejected rr_f32_3992: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_409: error[E0308]: mismatched types
+  rustc rejected rr_f32_409: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_4098: error[E0308]: mismatched types
+  rustc rejected rr_f32_4098: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected rr_f32_4098: error[E0308]: mismatched types
+  rustc rejected rr_f32_4098: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_4098: error[E0308]: mismatched types
+  rustc rejected rr_f32_4203: error[E0308]: mismatched types
+  rustc rejected rr_f32_4203: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_4285: error[E0308]: mismatched types
+  rustc rejected rr_f32_4285: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_4334: error[E0308]: mismatched types
+  rustc rejected rr_f32_4334: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_4361: error[E0308]: mismatched types
+  rustc rejected rr_f32_4361: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_4376: error[E0308]: mismatched types
+  rustc rejected rr_f32_4376: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_4414: error[E0308]: mismatched types
+  rustc rejected rr_f32_4414: error[E0308]: mismatched types
+  rustc rejected rr_f32_4414: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_4459: error[E0308]: mismatched types
+  rustc rejected rr_f32_4459: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_4459: error[E0308]: mismatched types
+  rustc rejected rr_f32_4459: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_4459: error[E0308]: mismatched types
+  rustc rejected rr_f32_4626: error[E0308]: mismatched types
+  rustc rejected rr_f32_4626: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_4674: error[E0308]: mismatched types
+  rustc rejected rr_f32_4674: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_4675: error[E0308]: mismatched types
+  rustc rejected rr_f32_4675: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_4794: error[E0308]: mismatched types
+  rustc rejected rr_f32_4794: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_4794: error[E0308]: mismatched types
+  rustc rejected rr_f32_4794: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5053: error[E0308]: mismatched types
+  rustc rejected rr_f32_5053: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5133: error[E0308]: mismatched types
+  rustc rejected rr_f32_5133: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5138: error[E0308]: mismatched types
+  rustc rejected rr_f32_5138: error[E0308]: mismatched types
+  rustc rejected rr_f32_5138: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5178: error[E0308]: mismatched types
+  rustc rejected rr_f32_5178: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_522: error[E0308]: mismatched types
+  rustc rejected rr_f32_5223: error[E0308]: mismatched types
+  rustc rejected rr_f32_5223: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rr_f32_5223: error[E0308]: mismatched types
+  rustc rejected rr_f32_5223: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5266: error[E0308]: mismatched types
+  rustc rejected rr_f32_5268: error[E0308]: mismatched types
+  rustc rejected rr_f32_5268: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5286: error[E0308]: mismatched types
+  rustc rejected rr_f32_5286: error[E0308]: mismatched types
+  rustc rejected rr_f32_5286: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5293: error[E0308]: mismatched types
+  rustc rejected rr_f32_5293: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_532: error[E0308]: mismatched types
+  rustc rejected rr_f32_532: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5327: error[E0308]: mismatched types
+  rustc rejected rr_f32_5328: error[E0308]: mismatched types
+  rustc rejected rr_f32_5328: error[E0308]: mismatched types
+  rustc rejected rr_f32_5328: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5363: error[E0308]: mismatched types
+  rustc rejected rr_f32_5363: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5413: error[E0308]: mismatched types
+  rustc rejected rr_f32_5413: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5515: error[E0308]: mismatched types
+  rustc rejected rr_f32_5515: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rr_f32_5515: error[E0308]: mismatched types
+  rustc rejected rr_f32_5515: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_552: error[E0308]: mismatched types
+  rustc rejected rr_f32_552: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5535: error[E0308]: mismatched types
+  rustc rejected rr_f32_5535: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rr_f32_5535: error[E0308]: mismatched types
+  rustc rejected rr_f32_5535: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5539: error[E0308]: mismatched types
+  rustc rejected rr_f32_5539: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5701: error[E0308]: mismatched types
+  rustc rejected rr_f32_5701: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5740: error[E0308]: mismatched types
+  rustc rejected rr_f32_5740: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_5740: error[E0308]: mismatched types
+  rustc rejected rr_f32_5828: error[E0308]: mismatched types
+  rustc rejected rr_f32_5828: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_5828: error[E0308]: mismatched types
+  rustc rejected rr_f32_583: error[E0308]: mismatched types
+  rustc rejected rr_f32_583: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_5884: error[E0308]: mismatched types
+  rustc rejected rr_f32_5884: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_5884: error[E0308]: mismatched types
+  rustc rejected rr_f32_5894: error[E0308]: mismatched types
+  rustc rejected rr_f32_5894: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6029: error[E0308]: mismatched types
+  rustc rejected rr_f32_6029: error[E0308]: mismatched types
+  rustc rejected rr_f32_6029: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6084: error[E0308]: mismatched types
+  rustc rejected rr_f32_6084: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6114: error[E0308]: mismatched types
+  rustc rejected rr_f32_6114: error[E0308]: mismatched types
+  rustc rejected rr_f32_6114: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6125: error[E0308]: mismatched types
+  rustc rejected rr_f32_6125: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6130: error[E0308]: mismatched types
+  rustc rejected rr_f32_6130: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_6130: error[E0308]: mismatched types
+  rustc rejected rr_f32_614: error[E0308]: mismatched types
+  rustc rejected rr_f32_614: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6144: error[E0308]: mismatched types
+  rustc rejected rr_f32_6144: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6145: error[E0308]: mismatched types
+  rustc rejected rr_f32_6206: error[E0308]: mismatched types
+  rustc rejected rr_f32_6206: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6206: error[E0308]: mismatched types
+  rustc rejected rr_f32_6206: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6207: error[E0308]: mismatched types
+  rustc rejected rr_f32_6207: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6243: error[E0308]: mismatched types
+  rustc rejected rr_f32_6243: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6321: error[E0308]: mismatched types
+  rustc rejected rr_f32_6321: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6378: error[E0308]: mismatched types
+  rustc rejected rr_f32_6378: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6507: error[E0308]: mismatched types
+  rustc rejected rr_f32_6507: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected rr_f32_6507: error[E0308]: mismatched types
+  rustc rejected rr_f32_6507: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6582: error[E0308]: mismatched types
+  rustc rejected rr_f32_6582: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6600: error[E0308]: mismatched types
+  rustc rejected rr_f32_6600: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected rr_f32_6600: error[E0308]: mismatched types
+  rustc rejected rr_f32_6600: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6691: error[E0308]: mismatched types
+  rustc rejected rr_f32_6691: error[E0308]: mismatched types
+  rustc rejected rr_f32_6691: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6732: error[E0308]: mismatched types
+  rustc rejected rr_f32_6732: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6740: error[E0308]: mismatched types
+  rustc rejected rr_f32_677: error[E0308]: mismatched types
+  rustc rejected rr_f32_677: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6809: error[E0308]: mismatched types
+  rustc rejected rr_f32_6809: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6824: error[E0308]: mismatched types
+  rustc rejected rr_f32_6824: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_683: error[E0308]: mismatched types
+  rustc rejected rr_f32_683: error[E0308]: mismatched types
+  rustc rejected rr_f32_683: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6848: error[E0308]: mismatched types
+  rustc rejected rr_f32_6848: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6873: error[E0308]: mismatched types
+  rustc rejected rr_f32_6873: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_6898: error[E0308]: mismatched types
+  rustc rejected rr_f32_6898: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7018: error[E0308]: mismatched types
+  rustc rejected rr_f32_7018: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7044: error[E0308]: mismatched types
+  rustc rejected rr_f32_7044: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7090: error[E0308]: mismatched types
+  rustc rejected rr_f32_7090: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7143: error[E0308]: mismatched types
+  rustc rejected rr_f32_7143: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected rr_f32_7143: error[E0308]: mismatched types
+  rustc rejected rr_f32_7143: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_7143: error[E0308]: mismatched types
+  rustc rejected rr_f32_7147: error[E0308]: mismatched types
+  rustc rejected rr_f32_7147: error[E0308]: mismatched types
+  rustc rejected rr_f32_7147: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected rr_f32_7147: error[E0308]: mismatched types
+  rustc rejected rr_f32_7147: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rr_f32_7147: error[E0308]: mismatched types
+  rustc rejected rr_f32_7147: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7213: error[E0308]: mismatched types
+  rustc rejected rr_f32_7213: error[E0308]: mismatched types
+  rustc rejected rr_f32_7213: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected rr_f32_7213: error[E0308]: mismatched types
+  rustc rejected rr_f32_7213: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7263: error[E0308]: mismatched types
+  rustc rejected rr_f32_7263: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rr_f32_7263: error[E0308]: mismatched types
+  rustc rejected rr_f32_7266: error[E0308]: mismatched types
+  rustc rejected rr_f32_7266: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7277: error[E0308]: mismatched types
+  rustc rejected rr_f32_7277: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7332: error[E0308]: mismatched types
+  rustc rejected rr_f32_7332: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7343: error[E0308]: mismatched types
+  rustc rejected rr_f32_7343: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7445: error[E0308]: mismatched types
+  rustc rejected rr_f32_7445: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_757: error[E0308]: mismatched types
+  rustc rejected rr_f32_757: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7643: error[E0308]: mismatched types
+  rustc rejected rr_f32_7643: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7697: error[E0308]: mismatched types
+  rustc rejected rr_f32_7745: error[E0308]: mismatched types
+  rustc rejected rr_f32_7745: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7759: error[E0308]: mismatched types
+  rustc rejected rr_f32_7759: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7765: error[E0308]: mismatched types
+  rustc rejected rr_f32_7852: error[E0308]: mismatched types
+  rustc rejected rr_f32_7852: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7901: error[E0308]: mismatched types
+  rustc rejected rr_f32_7901: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_793: error[E0308]: mismatched types
+  rustc rejected rr_f32_793: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7937: error[E0308]: mismatched types
+  rustc rejected rr_f32_7937: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected rr_f32_7937: error[E0308]: mismatched types
+  rustc rejected rr_f32_7937: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_7972: error[E0308]: mismatched types
+  rustc rejected rr_f32_7972: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_799: error[E0308]: mismatched types
+  rustc rejected rr_f32_799: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_863: error[E0308]: mismatched types
+  rustc rejected rr_f32_863: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_878: error[E0308]: mismatched types
+  rustc rejected rr_f32_891: error[E0308]: mismatched types
+  rustc rejected rr_f32_891: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_908: error[E0308]: mismatched types
+  rustc rejected rr_f32_908: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rr_f32_908: error[E0308]: mismatched types
+  rustc rejected rr_f32_908: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_910: error[E0308]: mismatched types
+  rustc rejected rr_f32_910: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_956: error[E0308]: mismatched types
+  rustc rejected rr_f32_956: error[E0308]: mismatched types
+  rustc rejected rr_f32_956: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_970: error[E0308]: mismatched types
+  rustc rejected rr_f32_970: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rr_f32_979: error[E0308]: mismatched types
+  rustc rejected rr_f32_979: error[E0308]: mismatched types
+  rustc rejected rr_f32_979: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1091: error[E0308]: mismatched types
+  rustc rejected rw_f32_1091: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1218: error[E0308]: mismatched types
+  rustc rejected rw_f32_1218: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1219: error[E0308]: mismatched types
+  rustc rejected rw_f32_1219: error[E0308]: mismatched types
+  rustc rejected rw_f32_1219: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected rw_f32_1219: error[E0308]: mismatched types
+  rustc rejected rw_f32_1219: error[E0308]: mismatched types
+  rustc rejected rw_f32_1219: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_f32_1232: error[E0308]: mismatched types
+  rustc rejected rw_f32_1232: error[E0308]: mismatched types
+  rustc rejected rw_f32_1232: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1253: error[E0308]: mismatched types
+  rustc rejected rw_f32_1253: error[E0308]: mismatched types
+  rustc rejected rw_f32_1253: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected rw_f32_1253: error[E0308]: mismatched types
+  rustc rejected rw_f32_1253: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rw_f32_1260: error[E0308]: mismatched types
+  rustc rejected rw_f32_1260: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1343: error[E0308]: mismatched types
+  rustc rejected rw_f32_1343: error[E0308]: mismatched types
+  rustc rejected rw_f32_1343: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1350: error[E0308]: mismatched types
+  rustc rejected rw_f32_1350: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1409: error[E0308]: mismatched types
+  rustc rejected rw_f32_1409: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1493: error[E0308]: mismatched types
+  rustc rejected rw_f32_1502: error[E0308]: mismatched types
+  rustc rejected rw_f32_1502: error[E0308]: mismatched types
+  rustc rejected rw_f32_1502: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1567: error[E0308]: mismatched types
+  rustc rejected rw_f32_1567: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1658: error[E0308]: mismatched types
+  rustc rejected rw_f32_1658: error[E0308]: mismatched types
+  rustc rejected rw_f32_1658: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1672: error[E0308]: mismatched types
+  rustc rejected rw_f32_1672: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1700: error[E0308]: mismatched types
+  rustc rejected rw_f32_1700: error[E0277]: cannot divide `f64` by `f32`
+  rustc rejected rw_f32_1700: error[E0308]: mismatched types
+  rustc rejected rw_f32_1700: error[E0308]: mismatched types
+  rustc rejected rw_f32_1700: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_174: error[E0308]: mismatched types
+  rustc rejected rw_f32_174: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1749: error[E0308]: mismatched types
+  rustc rejected rw_f32_1749: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1755: error[E0308]: mismatched types
+  rustc rejected rw_f32_1755: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1800: error[E0308]: mismatched types
+  rustc rejected rw_f32_1800: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1837: error[E0308]: mismatched types
+  rustc rejected rw_f32_1837: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1838: error[E0308]: mismatched types
+  rustc rejected rw_f32_1838: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_1891: error[E0308]: mismatched types
+  rustc rejected rw_f32_1891: error[E0308]: mismatched types
+  rustc rejected rw_f32_1891: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2022: error[E0308]: mismatched types
+  rustc rejected rw_f32_2022: error[E0308]: mismatched types
+  rustc rejected rw_f32_2022: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected rw_f32_2050: error[E0308]: mismatched types
+  rustc rejected rw_f32_2050: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2083: error[E0308]: mismatched types
+  rustc rejected rw_f32_2083: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2155: error[E0308]: mismatched types
+  rustc rejected rw_f32_2173: error[E0308]: mismatched types
+  rustc rejected rw_f32_2173: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2233: error[E0308]: mismatched types
+  rustc rejected rw_f32_2233: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2236: error[E0308]: mismatched types
+  rustc rejected rw_f32_2236: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2252: error[E0308]: mismatched types
+  rustc rejected rw_f32_2252: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_f32_2252: error[E0308]: mismatched types
+  rustc rejected rw_f32_2272: error[E0308]: mismatched types
+  rustc rejected rw_f32_2272: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_231: error[E0308]: mismatched types
+  rustc rejected rw_f32_231: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2374: error[E0308]: mismatched types
+  rustc rejected rw_f32_2374: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2438: error[E0308]: mismatched types
+  rustc rejected rw_f32_2438: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2466: error[E0308]: mismatched types
+  rustc rejected rw_f32_2466: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2471: error[E0308]: mismatched types
+  rustc rejected rw_f32_2471: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected rw_f32_2471: error[E0308]: mismatched types
+  rustc rejected rw_f32_2471: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_f32_2471: error[E0308]: mismatched types
+  rustc rejected rw_f32_2486: error[E0308]: mismatched types
+  rustc rejected rw_f32_2486: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2586: error[E0308]: mismatched types
+  rustc rejected rw_f32_2602: error[E0308]: mismatched types
+  rustc rejected rw_f32_2602: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2686: error[E0308]: mismatched types
+  rustc rejected rw_f32_2686: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2720: error[E0308]: mismatched types
+  rustc rejected rw_f32_2720: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2787: error[E0308]: mismatched types
+  rustc rejected rw_f32_2787: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2839: error[E0308]: mismatched types
+  rustc rejected rw_f32_2839: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected rw_f32_2839: error[E0308]: mismatched types
+  rustc rejected rw_f32_2839: error[E0308]: mismatched types
+  rustc rejected rw_f32_2839: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_2859: error[E0308]: mismatched types
+  rustc rejected rw_f32_2990: error[E0308]: mismatched types
+  rustc rejected rw_f32_2990: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3052: error[E0308]: mismatched types
+  rustc rejected rw_f32_3052: error[E0308]: mismatched types
+  rustc rejected rw_f32_3052: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3115: error[E0308]: mismatched types
+  rustc rejected rw_f32_3115: error[E0308]: mismatched types
+  rustc rejected rw_f32_3115: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3139: error[E0308]: mismatched types
+  rustc rejected rw_f32_3139: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3164: error[E0308]: mismatched types
+  rustc rejected rw_f32_3164: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected rw_f32_3164: error[E0308]: mismatched types
+  rustc rejected rw_f32_3164: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3230: error[E0308]: mismatched types
+  rustc rejected rw_f32_3230: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3272: error[E0308]: mismatched types
+  rustc rejected rw_f32_3272: error[E0277]: cannot divide `f64` by `f32`
+  rustc rejected rw_f32_3272: error[E0308]: mismatched types
+  rustc rejected rw_f32_3272: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3272: error[E0308]: mismatched types
+  rustc rejected rw_f32_3272: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3296: error[E0308]: mismatched types
+  rustc rejected rw_f32_3296: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3296: error[E0308]: mismatched types
+  rustc rejected rw_f32_3296: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3308: error[E0308]: mismatched types
+  rustc rejected rw_f32_3308: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3313: error[E0308]: mismatched types
+  rustc rejected rw_f32_3313: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3315: error[E0308]: mismatched types
+  rustc rejected rw_f32_3315: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3379: error[E0308]: mismatched types
+  rustc rejected rw_f32_3379: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3385: error[E0308]: mismatched types
+  rustc rejected rw_f32_3385: error[E0308]: mismatched types
+  rustc rejected rw_f32_3385: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected rw_f32_3385: error[E0308]: mismatched types
+  rustc rejected rw_f32_3385: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3389: error[E0308]: mismatched types
+  rustc rejected rw_f32_3389: error[E0308]: mismatched types
+  rustc rejected rw_f32_3389: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3457: error[E0308]: mismatched types
+  rustc rejected rw_f32_3457: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3511: error[E0308]: mismatched types
+  rustc rejected rw_f32_3511: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_f32_3511: error[E0308]: mismatched types
+  rustc rejected rw_f32_3560: error[E0308]: mismatched types
+  rustc rejected rw_f32_3560: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3575: error[E0308]: mismatched types
+  rustc rejected rw_f32_3575: error[E0277]: cannot divide `f32` by `f64`
+  rustc rejected rw_f32_3575: error[E0308]: mismatched types
+  rustc rejected rw_f32_3575: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3599: error[E0308]: mismatched types
+  rustc rejected rw_f32_3599: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3633: error[E0308]: mismatched types
+  rustc rejected rw_f32_3633: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3731: error[E0308]: mismatched types
+  rustc rejected rw_f32_3731: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_381: error[E0308]: mismatched types
+  rustc rejected rw_f32_3862: error[E0308]: mismatched types
+  rustc rejected rw_f32_3862: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_397: error[E0308]: mismatched types
+  rustc rejected rw_f32_397: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_3992: error[E0308]: mismatched types
+  rustc rejected rw_f32_3992: error[E0308]: mismatched types
+  rustc rejected rw_f32_3992: error[E0277]: cannot multiply `f32` by `f64`
+  rustc rejected rw_f32_3992: error[E0308]: mismatched types
+  rustc rejected rw_f32_3992: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_409: error[E0308]: mismatched types
+  rustc rejected rw_f32_409: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_4098: error[E0308]: mismatched types
+  rustc rejected rw_f32_4098: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected rw_f32_4098: error[E0308]: mismatched types
+  rustc rejected rw_f32_4098: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_f32_4098: error[E0308]: mismatched types
+  rustc rejected rw_f32_4203: error[E0308]: mismatched types
+  rustc rejected rw_f32_4203: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_4285: error[E0308]: mismatched types
+  rustc rejected rw_f32_4285: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_4334: error[E0308]: mismatched types
+  rustc rejected rw_f32_4334: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_4361: error[E0308]: mismatched types
+  rustc rejected rw_f32_4361: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_4376: error[E0308]: mismatched types
+  rustc rejected rw_f32_4376: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_4414: error[E0308]: mismatched types
+  rustc rejected rw_f32_4414: error[E0308]: mismatched types
+  rustc rejected rw_f32_4414: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_4459: error[E0308]: mismatched types
+  rustc rejected rw_f32_4459: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_f32_4459: error[E0308]: mismatched types
+  rustc rejected rw_f32_4459: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_f32_4459: error[E0308]: mismatched types
+  rustc rejected rw_f32_4674: error[E0308]: mismatched types
+  rustc rejected rw_f32_4674: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_4675: error[E0308]: mismatched types
+  rustc rejected rw_f32_4675: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_4794: error[E0308]: mismatched types
+  rustc rejected rw_f32_4794: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_4794: error[E0308]: mismatched types
+  rustc rejected rw_f32_4794: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5053: error[E0308]: mismatched types
+  rustc rejected rw_f32_5053: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5133: error[E0308]: mismatched types
+  rustc rejected rw_f32_5133: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5138: error[E0308]: mismatched types
+  rustc rejected rw_f32_5138: error[E0308]: mismatched types
+  rustc rejected rw_f32_5138: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5178: error[E0308]: mismatched types
+  rustc rejected rw_f32_5178: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_522: error[E0308]: mismatched types
+  rustc rejected rw_f32_5223: error[E0308]: mismatched types
+  rustc rejected rw_f32_5223: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rw_f32_5223: error[E0308]: mismatched types
+  rustc rejected rw_f32_5223: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5266: error[E0308]: mismatched types
+  rustc rejected rw_f32_5268: error[E0308]: mismatched types
+  rustc rejected rw_f32_5268: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5286: error[E0308]: mismatched types
+  rustc rejected rw_f32_5286: error[E0308]: mismatched types
+  rustc rejected rw_f32_5286: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5293: error[E0308]: mismatched types
+  rustc rejected rw_f32_5293: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_532: error[E0308]: mismatched types
+  rustc rejected rw_f32_532: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5327: error[E0308]: mismatched types
+  rustc rejected rw_f32_5328: error[E0308]: mismatched types
+  rustc rejected rw_f32_5328: error[E0308]: mismatched types
+  rustc rejected rw_f32_5328: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5363: error[E0308]: mismatched types
+  rustc rejected rw_f32_5363: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5413: error[E0308]: mismatched types
+  rustc rejected rw_f32_5413: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5515: error[E0308]: mismatched types
+  rustc rejected rw_f32_5515: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rw_f32_5515: error[E0308]: mismatched types
+  rustc rejected rw_f32_5515: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_552: error[E0308]: mismatched types
+  rustc rejected rw_f32_552: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5535: error[E0308]: mismatched types
+  rustc rejected rw_f32_5535: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rw_f32_5535: error[E0308]: mismatched types
+  rustc rejected rw_f32_5535: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5539: error[E0308]: mismatched types
+  rustc rejected rw_f32_5539: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5701: error[E0308]: mismatched types
+  rustc rejected rw_f32_5701: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5828: error[E0308]: mismatched types
+  rustc rejected rw_f32_5828: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_f32_5828: error[E0308]: mismatched types
+  rustc rejected rw_f32_583: error[E0308]: mismatched types
+  rustc rejected rw_f32_583: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_5884: error[E0308]: mismatched types
+  rustc rejected rw_f32_5884: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_f32_5884: error[E0308]: mismatched types
+  rustc rejected rw_f32_5894: error[E0308]: mismatched types
+  rustc rejected rw_f32_5894: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6029: error[E0308]: mismatched types
+  rustc rejected rw_f32_6029: error[E0308]: mismatched types
+  rustc rejected rw_f32_6029: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6084: error[E0308]: mismatched types
+  rustc rejected rw_f32_6084: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6125: error[E0308]: mismatched types
+  rustc rejected rw_f32_6125: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6130: error[E0308]: mismatched types
+  rustc rejected rw_f32_6130: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_f32_6130: error[E0308]: mismatched types
+  rustc rejected rw_f32_614: error[E0308]: mismatched types
+  rustc rejected rw_f32_614: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6144: error[E0308]: mismatched types
+  rustc rejected rw_f32_6144: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6206: error[E0308]: mismatched types
+  rustc rejected rw_f32_6206: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6206: error[E0308]: mismatched types
+  rustc rejected rw_f32_6206: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6207: error[E0308]: mismatched types
+  rustc rejected rw_f32_6207: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6243: error[E0308]: mismatched types
+  rustc rejected rw_f32_6243: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6321: error[E0308]: mismatched types
+  rustc rejected rw_f32_6321: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6378: error[E0308]: mismatched types
+  rustc rejected rw_f32_6378: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6582: error[E0308]: mismatched types
+  rustc rejected rw_f32_6582: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6691: error[E0308]: mismatched types
+  rustc rejected rw_f32_6691: error[E0308]: mismatched types
+  rustc rejected rw_f32_6691: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6732: error[E0308]: mismatched types
+  rustc rejected rw_f32_6732: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6740: error[E0308]: mismatched types
+  rustc rejected rw_f32_677: error[E0308]: mismatched types
+  rustc rejected rw_f32_677: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6809: error[E0308]: mismatched types
+  rustc rejected rw_f32_6809: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6824: error[E0308]: mismatched types
+  rustc rejected rw_f32_6824: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_683: error[E0308]: mismatched types
+  rustc rejected rw_f32_683: error[E0308]: mismatched types
+  rustc rejected rw_f32_683: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6848: error[E0308]: mismatched types
+  rustc rejected rw_f32_6848: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6873: error[E0308]: mismatched types
+  rustc rejected rw_f32_6873: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_6898: error[E0308]: mismatched types
+  rustc rejected rw_f32_6898: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7018: error[E0308]: mismatched types
+  rustc rejected rw_f32_7018: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7044: error[E0308]: mismatched types
+  rustc rejected rw_f32_7044: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7090: error[E0308]: mismatched types
+  rustc rejected rw_f32_7090: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7143: error[E0308]: mismatched types
+  rustc rejected rw_f32_7143: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected rw_f32_7143: error[E0308]: mismatched types
+  rustc rejected rw_f32_7143: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_f32_7143: error[E0308]: mismatched types
+  rustc rejected rw_f32_7147: error[E0308]: mismatched types
+  rustc rejected rw_f32_7147: error[E0308]: mismatched types
+  rustc rejected rw_f32_7147: error[E0277]: cannot subtract `f32` from `f64`
+  rustc rejected rw_f32_7147: error[E0308]: mismatched types
+  rustc rejected rw_f32_7147: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rw_f32_7147: error[E0308]: mismatched types
+  rustc rejected rw_f32_7147: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7213: error[E0308]: mismatched types
+  rustc rejected rw_f32_7213: error[E0308]: mismatched types
+  rustc rejected rw_f32_7213: error[E0277]: cannot multiply `f64` by `f32`
+  rustc rejected rw_f32_7213: error[E0308]: mismatched types
+  rustc rejected rw_f32_7213: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7266: error[E0308]: mismatched types
+  rustc rejected rw_f32_7266: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7277: error[E0308]: mismatched types
+  rustc rejected rw_f32_7277: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7332: error[E0308]: mismatched types
+  rustc rejected rw_f32_7332: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7343: error[E0308]: mismatched types
+  rustc rejected rw_f32_7343: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_757: error[E0308]: mismatched types
+  rustc rejected rw_f32_757: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7643: error[E0308]: mismatched types
+  rustc rejected rw_f32_7643: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7697: error[E0308]: mismatched types
+  rustc rejected rw_f32_7745: error[E0308]: mismatched types
+  rustc rejected rw_f32_7745: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7759: error[E0308]: mismatched types
+  rustc rejected rw_f32_7759: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7765: error[E0308]: mismatched types
+  rustc rejected rw_f32_7852: error[E0308]: mismatched types
+  rustc rejected rw_f32_7852: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_793: error[E0308]: mismatched types
+  rustc rejected rw_f32_793: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_7972: error[E0308]: mismatched types
+  rustc rejected rw_f32_7972: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_799: error[E0308]: mismatched types
+  rustc rejected rw_f32_799: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_863: error[E0308]: mismatched types
+  rustc rejected rw_f32_863: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_878: error[E0308]: mismatched types
+  rustc rejected rw_f32_891: error[E0308]: mismatched types
+  rustc rejected rw_f32_891: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_908: error[E0308]: mismatched types
+  rustc rejected rw_f32_908: error[E0277]: cannot subtract `f64` from `f32`
+  rustc rejected rw_f32_908: error[E0308]: mismatched types
+  rustc rejected rw_f32_908: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_910: error[E0308]: mismatched types
+  rustc rejected rw_f32_910: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_970: error[E0308]: mismatched types
+  rustc rejected rw_f32_970: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_f32_979: error[E0308]: mismatched types
+  rustc rejected rw_f32_979: error[E0308]: mismatched types
+  rustc rejected rw_f32_979: error[E0277]: cannot add `f64` to `f32`
+  rustc rejected rw_fidx_2016: error[E0308]: mismatched types
+  rustc rejected rw_fidx_2117: error[E0308]: mismatched types
+  rustc rejected rw_fidx_2613: error[E0308]: mismatched types
+  rustc rejected rw_fidx_275: error[E0308]: mismatched types
+  rustc rejected rw_fidx_275: error[E0308]: mismatched types
+  rustc rejected rw_fidx_275: error[E0277]: cannot add `f32` to `f64`
+  rustc rejected rw_fidx_2860: error[E0308]: mismatched types
+  rustc rejected rw_fidx_2860: error[E0308]: mismatched types
+  rustc rejected rw_fidx_2860: error[E0308]: mismatched types
+  rustc rejected rw_fidx_5387: error[E0308]: mismatched types
+  rustc rejected rw_fidx_6665: error[E0308]: mismatched types
+  rustc rejected rw_fidx_6975: error[E0308]: mismatched types
+  rustc rejected rw_fidx_7405: error[E0308]: mismatched types
+rust: 20596 programs in 412 batches, 2585 rejections, 5396 allowed (unread parameter or loop counter)
+wgsl: 20596 programs in 412 batches, 0 rejections

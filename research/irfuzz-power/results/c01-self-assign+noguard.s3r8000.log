@@ -1,0 +1,20 @@
+rust: 5 programs in 5 batches, 6 rejections, 0 allowed (unread parameter or loop counter)
+wgsl: 4 programs in 4 batches, 4 rejections
+  rejected as expected: teeth_assign_counter: error[E0384]: cannot assign twice to immutable variable `i`
+  rejected as expected: teeth_assign_counter: error: value assigned to `i` is never read
+  rejected as expected: teeth_assign_load: error[E0384]: cannot assign twice to immutable variable `x`
+  rejected as expected: teeth_assign_param: error[E0384]: cannot assign to immutable argument `a`
+  rejected as expected: teeth_f32_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_read_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_assign_load: error: invalid left-hand side of assignment
+  rejected as expected: teeth_assign_param: error: invalid left-hand side of assignment
+  rejected as expected: teeth_f32_unbound: error: no definition in scope for identifier: `zz`
+  rejected as expected: teeth_read_unbound: error: no definition in scope for identifier: `zz`
+accepted: program 169, array 113, in place 38, f32 675, indexed 27, f32 indexed 58, indexed runs 1945
+rewritten: program 50, array 64, in place 20, indexed 10, f32 indexed 40, indexed runs 1339, f32 164
+divided by a power of two: f32 56, f32 indexed 23
+divided by a rounded reciprocal: f32 193, rounding changed 33
+accepted u32 programs and arrays with: / 55, << by an expression 40, >> by an expression 35, - 64
+polynomials: accepted 8000, in Horner's form 7520, Horner's form not kept 391
+rust: 20425 programs in 409 batches, 0 rejections, 5371 allowed (unread parameter or loop counter)
+wgsl: 20425 programs in 409 batches, 0 rejections
