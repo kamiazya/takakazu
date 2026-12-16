@@ -6,7 +6,9 @@
 #      evidentc's library builds every module by its globs (boundary.py, after its self-test).
 #   2. lake build of evident, then of evidentc: every module and every proof.
 #   2a. Every module of the three libraries, found from their files (boundary.py modules), has
-#      a .olean that lake build left (boundary.py built): what is listed is what Lake built.
+#      a .olean under .lake/build (boundary.py built). This checks that the file exists, not
+#      that this build wrote it: a stale .olean of a module Lake no longer selects passes here,
+#      and step 1 is what rejects such a module (outside Evidentc, one the root does not import).
 #   2b. EntryModules.lean: each short name that an entry module of Evident exports, and each
 #      sampled deprecated alias in EvidentStd, is the canonical declaration.
 #   3. The axioms of every theorem of both libraries (Axioms.lean lists them all, from the
@@ -112,6 +114,8 @@ python3 -I "$root/scripts/check-axioms.py" check --count "$count" ${native[@]+"$
 if [ -z "${DISCOVERY_TEST_INNER:-}" ]; then
   echo "== 4. discovery, end to end"
   bash "$here/discovery-test.sh"
+else
+  echo "== 4. discovery: skipped (DISCOVERY_TEST_INNER is set, as in the test's own copies)"
 fi
 
 # Every check has passed: publish the candidate under the name that the workflow uploads.

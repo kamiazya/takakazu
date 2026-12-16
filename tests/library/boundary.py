@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Check the import boundary of the shared libraries, and that their root modules import
-every module.
+"""Check the import boundary of the shared libraries, and that every module is built: the roots
+of Evident and EvidentStd import every module, and Evidentc's globs select its submodules.
 
 Usage: boundary.py check ROOT
        boundary.py modules ROOT
