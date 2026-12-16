@@ -83,6 +83,8 @@ import Evidentc.Ir.Params.U32Lower
 import Evidentc.Transform.Pass
 import Evidentc.Transform.Program
 import Evidentc.Transform.Negative
+import Evidentc.Transform.After
+import Evidentc.Transform.RewriteLower
 import Evidentc.Frontend.Term
 import Evidentc.Frontend.Translate
 import Evidentc.Frontend.Reify
@@ -402,6 +404,18 @@ final public name is chosen). It holds what generators share regardless of their
   `Ir.Program.rewrite_toRust?_eval` and `Ir.Program.rewrite_toWgsl?_eval` derived from it
   (`rewrite_toRust?_eval'`, `rewrite_toWgsl?_eval'`); and negative controls (`Negative`).
   Moved from experiments/transform-composition;
+* `Evidentc.Transform.After`: a checked pass after a transformation of source programs that
+  computes a chosen reference program (`Checked.sound_after`, `Checked.eval_after`), keeping
+  the pass's own relations; with a reference other than the program itself, correctness
+  relative to that reference, not equivalence to the original program;
+* `Evidentc.Transform.RewriteLower`: the checked `f32` lowerings to Rust and WGSL, generic over
+  `Binary32Ops` (`f32Rust`, `f32Wgsl`), and the indexed lowerings (`indexedRust`, and
+  `indexedWgsl`, whose input carries the behaviour out of range), as instances; the eight
+  rewrite-then-lower theorems of `Ir.F32Program` (`rewrite`, `rewriteDivPow2`,
+  `rewriteDivRecip`) and `Ir.IndexedProgram` (`rewrite`) rederived from `Checked.eval_after`
+  with identical statements (`F32Program.rewrite_toRust?_eval'` and the others); and the
+  refutation of `rewriteDivRecip` with the program itself as reference
+  (`divRecip_id_hr_refuted`, `divRecip_id_refuted`: `x / 3` at `x = 5` in `Binary32.rne`);
 * `Evidentc.Frontend` (namespace `Evidentc.Frontend`): a bounded frontend from ordinary Lean
   functions on `BitVec 32` to the shared `u32` `Ir.Program`: a well-scoped term language whose
   variables cannot leave their scope (the module `Term`: `Exp`, `Body`, `Model` and its
