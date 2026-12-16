@@ -86,6 +86,15 @@ starts it (`counterRead_runs`). (h) Negative result: the chains on `pruneSafe` a
 `lowLane_safe'_*` theorems) and keep `trapping` (`trapping_safe'_kept`). (i) Negative result:
 they accept `counterParam`, `counterKeyword` and `counterTwice`, whose originals fail name rules
 of `Program.checked` that the removed loops escape (`nameEscapes`, `nameEscapes_accepted`).
+
+## Fifth round
+
+`checkedPrune` refuses an original that is not checked, removes dead variables with `prune`, and
+keeps the original when the pruned form is not checked. The chains `firstRust`, `firstWgsl`
+accept exactly the checked originals (`first_ok_iff`), so they refuse the five programs of (e),
+(h), (i) (`first_refuses`); they give what the earlier chains give where those accept a checked
+original (`first_eq_safe`), lower `partialProgram` unchanged (`partial_first`) and prune `faint`
+(`faint_first`).
 -/
 
 namespace Evidentc.Transform.Prune
@@ -850,5 +859,126 @@ theorem nameEscapes_accepted (name : String) :
     (safeWgsl'_ok_iff name _).2 ⟨nameEscapes.2.1.1, nameEscapes.2.1.2.2.2.2⟩,
     (safeRust'_ok_iff name _).2 ⟨nameEscapes.2.2.1, nameEscapes.2.2.2.2.2.2⟩,
     (safeWgsl'_ok_iff name _).2 ⟨nameEscapes.2.2.1, nameEscapes.2.2.2.2.2.2⟩⟩
+
+/-! ## Fifth round: checking the original first -/
+
+/-- Refuse an original that is not checked; otherwise remove dead variables with `prune`, and
+keep the original when the pruned form is not checked. -/
+def checkedPrune : Checked irU32 irU32 where
+  run p := if p.checked then .ok (if p.prune.checked then p.prune else p)
+    else .error Ir.Program.uncheckedMessage
+  inRel y x := y = x
+  outRel a b := a = b
+  sound p q hq y x hyx := by
+    subst hyx
+    by_cases hc : p.checked = true
+    · by_cases hp : p.prune.checked = true <;> simp only [hc, hp, ↓reduceIte, Except.ok.injEq] at hq <;>
+        subst hq
+      · exact (Program.prune_eval_of_checked hc y).symm
+      · rfl
+    · simp [hc] at hq
+
+theorem checkedPrune_exact : checkedPrune.Exact := ⟨fun _ => rfl, fun _ _ h => h⟩
+
+def firstRust (name : String) : Checked irU32 rustU32 :=
+  checkedPrune.comp ((rustLower name).toChecked Ir.Program.uncheckedMessage)
+
+def firstWgsl (name : String) : Checked irU32 wgslU32 :=
+  checkedPrune.comp ((wgslLower name).toChecked Ir.Program.uncheckedMessage)
+
+theorem firstRust_eval (name : String) (p : Ir.Program) (f : Rust.U32FnDef)
+    (hf : (firstRust name).run p = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args :=
+  (checkedPrune_exact.comp ((rustLower_exact name).toChecked _)).eval_eq (S := irU32) (T := rustU32)
+    hf args
+
+theorem firstWgsl_eval (name : String) (p : Ir.Program) (f : Wgsl.U32FnDef)
+    (hf : (firstWgsl name).run p = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args :=
+  (checkedPrune_exact.comp ((wgslLower_exact name).toChecked _)).eval_eq (S := irU32) (T := wgslU32)
+    hf args
+
+/-- On a checked original, the chains lower `prune` when it is checked and the original otherwise. -/
+theorem first_run {name : String} {p : Ir.Program} (hc : p.checked = true) :
+    (firstRust name).run p = ((rustLower name).toChecked Ir.Program.uncheckedMessage).run
+      (if p.prune.checked then p.prune else p) ∧
+    (firstWgsl name).run p = ((wgslLower name).toChecked Ir.Program.uncheckedMessage).run
+      (if p.prune.checked then p.prune else p) := by
+  simp only [firstRust, firstWgsl, Checked.comp, checkedPrune, hc, ↓reduceIte]
+  exact ⟨rfl, rfl⟩
+
+/-- (a), (c) The chains accept exactly the checked originals. -/
+theorem first_ok_iff (name : String) (p : Ir.Program) :
+    ((∃ f, (firstRust name).run p = .ok f) ↔ p.checked = true) ∧
+    ((∃ f, (firstWgsl name).run p = .ok f) ↔ p.checked = true) := by
+  by_cases hc : p.checked = true
+  · have hq : (if p.prune.checked then p.prune else p).checked = true := by split <;> assumption
+    rw [(first_run hc).1, (first_run hc).2]
+    simp only [Pass.toChecked, rustLower, wgslLower, Pass.exact, Checked32, hq, ↓reduceIte, hc]
+    exact ⟨⟨fun _ => trivial, fun _ => ⟨_, rfl⟩⟩, ⟨fun _ => trivial, fun _ => ⟨_, rfl⟩⟩⟩
+  · simp [firstRust, firstWgsl, Checked.comp, checkedPrune, hc, Except.bind]
+
+/-- (a) The five programs of negative results (e), (h) and (i) are refused by both chains. -/
+theorem first_refuses (name : String) :
+    [trapping, emptyLoop, counterParam, counterKeyword, counterTwice].all
+      (fun p => p.checked = false) = true ∧
+    ∀ p ∈ [trapping, emptyLoop, counterParam, counterKeyword, counterTwice],
+      (¬ ∃ f, (firstRust name).run p = .ok f) ∧ ¬ ∃ f, (firstWgsl name).run p = .ok f := by
+  have hall : [trapping, emptyLoop, counterParam, counterKeyword, counterTwice].all
+      (fun p => p.checked = false) = true := by decide
+  refine ⟨hall, fun p hp => ?_⟩
+  have hc : p.checked = false := by
+    have := List.all_eq_true.1 hall p hp
+    simpa using this
+  rw [(first_ok_iff name p).1, (first_ok_iff name p).2, hc]
+  exact ⟨by decide, by decide⟩
+
+/-- (b) On a checked original whose pruned form is checked, the chains give what the third- and
+fourth-round chains give. -/
+theorem first_eq_safe {name : String} {p : Ir.Program} (hc : p.checked = true)
+    (hp : p.prune.checked = true) :
+    (firstRust name).run p = (safeRust name).run p ∧ (firstRust name).run p = (safeRust' name).run p ∧
+    (firstWgsl name).run p = (safeWgsl name).run p ∧ (firstWgsl name).run p = (safeWgsl' name).run p := by
+  have hb := (Program.checked_parts hc).1
+  have he : p.pruneSafe = p.prune := (Program.pruneSafe_of_checked hb).2
+  have he' : p.pruneSafe' = p.prune := by
+    rw [Program.pruneSafe'_of_counts (countsChecked_of_checked _ hb), he]
+  have hs := Program.scoped_of_checked hc
+  rw [(first_run hc).1, (first_run hc).2]
+  simp only [safeRust, safeWgsl, safeRust', safeWgsl', Checked.comp, pruneSafeChecked,
+    pruneSafeChecked', hs, hp, he, he', ↓reduceIte]
+  exact ⟨rfl, rfl, rfl, rfl⟩
+
+/-- What the chains remove from a checked original has, where the execution starts it, a value
+in the IR, Rust and WGSL: on a checked original `dead = deadSafe`. -/
+theorem dead_runs_isSome_of_checked {p : Program} (hc : p.checked = true)
+    {args : List (BitVec 32)} (hp : args.length = p.params.length) {F : Env} {t : Stmt}
+    (h : Runs (paramEnv p.params args) p.body F t) {n : String} (hn : n ∈ p.dead) {e : Expr}
+    (ht : t = .decl n e ∨ t = .assign n e) :
+    ∃ w, e.eval F = some w ∧ Rust.Expr.eval F e.toRust = some w ∧
+      Wgsl.Expr.eval F e.toWgsl = some w :=
+  Program.deadSafe_runs_isSome (Program.scoped_of_checked hc) hp h
+    (by rw [(Program.pruneSafe_of_checked (Program.checked_parts hc).1).1]; exact hn) ht
+
+/-- Non-vacuity: `faint` is checked, its pruned form too, and the chains lower the pruned form. -/
+theorem faint_first (name : String) :
+    (firstRust name).run faint = ((rustLower name).toChecked Ir.Program.uncheckedMessage).run
+      faint.prune ∧ ∃ f, (firstRust name).run faint = .ok f := by
+  refine ⟨?_, (first_ok_iff name faint).1.2 faint_checked⟩
+  rw [(first_run faint_checked).1]
+  simp only [faint_pruned_checked, ↓reduceIte]
+
+/-- (c) Control (f): the chains lower `partialProgram` unchanged, where the earlier chains refuse
+it; the cost is the removal of `y` (5 statements kept where `prune` leaves 2). -/
+theorem partial_first (name : String) :
+    (firstRust name).run partialProgram = ((rustLower name).toChecked Ir.Program.uncheckedMessage).run
+      partialProgram ∧ (∃ f, (firstRust name).run partialProgram = .ok f) ∧
+    (¬ ∃ f, (safeRust name).run partialProgram = .ok f) ∧
+    stmtsSize partialProgram.body = 5 ∧ stmtsSize partialProgram.prune.body = 2 := by
+  refine ⟨?_, (first_ok_iff name _).1.2 partial_not_checked.1, fun h => ?_, by decide, by decide⟩
+  · rw [(first_run partial_not_checked.1).1]
+    simp only [partial_not_checked.2.2, Bool.false_eq_true, ↓reduceIte]
+  · have := ((safeRust_ok_iff name partialProgram).1 h).2
+    rw [(Program.pruneSafe_of_checked (Program.checked_parts partial_not_checked.1).1).2,
+      partial_not_checked.2.2] at this
+    cases this
 
 end Evidentc.Transform.Prune

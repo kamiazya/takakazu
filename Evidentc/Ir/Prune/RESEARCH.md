@@ -532,3 +532,120 @@ of `/tmp/ax`): 199 theorems in the two Prune shards (101 and 98), `scripts/check
 native evaluation); the other 14 shards that the command produced equal the committed ones;
 `tests/library/boundary.py check .` passes. Not run: the full library suite
 (`tests/library/check.sh`), rustc or a GPU on emitted code.
+
+## Fifth round: checking the original first
+
+### Pre-registration (written before the code of this round; not edited afterwards)
+
+Appended; the sections above are unchanged. Starting point: negative results (e), (h) and (i).
+Each time, a chain accepted a program whose original `Program.checked` rejects, because the
+removal took away the part that the check rejected. Each fix (`pruneSafe`, `pruneSafe'`) closed
+one rule and the next escape came from another rule of `Program.checked`.
+
+**What is known before writing the code.** `Program.checked` contains `stmtsChecked` of the body
+(`Program.checked_parts`), so on a checked original `Program.pruneSafe_of_checked` gives
+`pruneSafe = prune` and `deadSafe = dead`, and `countsChecked_of_checked` gives
+`pruneSafe' = pruneSafe`. `Program.prune_eval_of_checked` gives exactness on checked programs.
+The ordinary lowerings are `(rustLower name).toChecked Ir.Program.uncheckedMessage` and the WGSL
+form, which refuse with `Ir.Program.uncheckedMessage` a program that is not checked.
+`partial_not_checked` (control (f)): a checked original whose `prune` is not checked.
+
+**Hypothesis H7.** A checked pass that refuses with `Ir.Program.uncheckedMessage` every program
+whose original is not checked (the test is `Program.checked` itself, not a restatement of its
+rules), and otherwise removes dead variables with the plain `prune` of the first round, composed
+by `Checked.comp` with the existing Rust and WGSL lowerings of `Program`, satisfies:
+
+* (a) it refuses every program whose original is not checked; in particular `trapping`,
+  `emptyLoop`, `counterParam`, `counterKeyword` and `counterTwice` (each proven, Rust and WGSL);
+* (b) it is exact, its end-to-end Rust and WGSL `eval` equals the original IR `eval`, and on a
+  checked original whose pruned form is checked its result equals that of the third-round and
+  fourth-round chains (`safeRust`, `safeWgsl`, `safeRust'`, `safeWgsl'`), through the existing
+  `*_of_checked` lemmas;
+* (c) decision for control (f): when the pruned form of a checked original is not checked, the
+  pass keeps the original (no removal) instead of refusing. Expected and to be proven: the chains
+  accept exactly the checked programs (the same acceptance as the ordinary lowering, read from its definition, not proven as a
+  theorem), and on
+  `partialProgram` the output is the lowering of the original, so the removal of `y` is lost
+  (the cost, stated as a statement count); the earlier chains refuse that program;
+* (d) the new code is compared, in lines, with the code that `pruneSafe` and `pruneSafe'` needed
+  (in `Evidentc.Ir.Prune` and in the chain module), as a judgement on which design to recommend.
+
+**Justification of a removal.** On a checked original, `dead = deadSafe`, so the fourth-round
+theorem `Program.deadSafe_runs_isSome` covers what this chain removes; this is to be stated as a
+theorem, not argued.
+
+**Refuting outcomes.** H7 is refuted in part if any of the five programs is accepted, if the
+acceptance is not exactly the checked programs, or if (b) cannot be proven.
+
+**Out of scope of this round.** `ArrayProgram` chains (the same construction would apply; not
+written in this round unless cheap); the incompleteness (g) (`oddDivisor` is not checked, so it
+stays refused); compiled code, failure semantics and security observations.
+
+### Findings of the fifth round
+
+Appended after the work; the pre-registration of this round is unchanged. Base `17c5519`, Lean
+`v4.36.0`. Only `Evidentc/Ir/Prune/Chain.lean` (a new section at its end and a paragraph of its
+module documentation) and its axiom shard changed; `Evidentc.Ir.Prune` and every earlier theorem
+are unchanged. Only `Program` is covered; the array form was not written.
+
+* Fact (proven). `checkedPrune` (`Checked irU32 irU32`): refuses with
+  `Ir.Program.uncheckedMessage` an original that `Program.checked` rejects; otherwise returns
+  `prune` when it is checked and the original when it is not. Exact (`checkedPrune_exact`, from
+  `Program.prune_eval_of_checked`). The chains `firstRust`, `firstWgsl` are `checkedPrune` composed
+  by `Checked.comp` with `(rustLower name).toChecked Ir.Program.uncheckedMessage` and the WGSL form.
+  `first_run`: on a checked original they are that lowering applied to `prune` or to the original.
+* **(a) Supported.** `first_ok_iff`: each chain accepts a program if and only if it is checked.
+  `first_refuses`: `trapping`, `emptyLoop`, `counterParam`, `counterKeyword`, `counterTwice` are
+  not checked (by `decide`), and both chains refuse each. Unlike the third and fourth rounds, this
+  does not depend on which rule of `Program.checked` a removal escapes.
+* **(b) Supported.** `firstRust_eval`, `firstWgsl_eval` (`Checked.Exact.eval_eq`): what the chains
+  emit returns, on every list of arguments, what the original IR program returns. `first_eq_safe`:
+  on a checked original whose `prune` is checked, both chains give the same result as `safeRust`,
+  `safeRust'`, `safeWgsl`, `safeWgsl'` (through `Program.pruneSafe_of_checked`,
+  `countsChecked_of_checked`, `Program.pruneSafe'_of_counts`). `dead_runs_isSome_of_checked`: on a
+  checked original `dead = deadSafe`, so every removed expression has, where the execution starts
+  it, the same value in the IR, Rust and WGSL (the fourth-round `Program.deadSafe_runs_isSome`).
+* **(c) Decision: keep the original.** `partial_first`: the Rust chain lowers `partialProgram`
+  unchanged and accepts it, while `safeRust` refuses it (proven for `safeRust` only; the
+  pre-registration said "the earlier chains", and the refusals by `safeWgsl`, `safeRust'` and
+  `safeWgsl'`, and the WGSL side of `partial_first` and `faint_first`, are not proven). The cost is the lost removal of `y`: 5
+  statements (loop bodies included) are kept where `prune` leaves 2. With this decision the
+  acceptance is that of `(rustLower name).toChecked` (`first_ok_iff`); refusing instead would have
+  lost a whole program that the ordinary lowering accepts. The comparison is with
+  `(rustLower name).toChecked`, not with `rustChecked` (which runs `rewrite` first); the relation to
+  `rustChecked` was not proven.
+* Fact (proven, non-vacuity). `faint_first`: `faint` is accepted and the chain lowers `faint.prune`
+  (the faint `y` is removed).
+* **(d) Size.** The new pass, the two chains and the general theorems (`checkedPrune` to
+  `first_ok_iff`) take 57 lines; the comparisons, the justification corollary and the witnesses 64
+  more (121 lines in total, `Program` only, no new definition in `Evidentc.Ir.Prune`). For
+  comparison, `pruneSafe` took 163 lines in `Evidentc.Ir.Prune` and 103 in the chain module
+  (passes and chains) plus 65 of witnesses; `pruneSafe'` 131 and 126 plus 106 of witnesses. Those
+  include the array forms, which would add to the 57 lines here a second pass and two chains of the
+  same shape (not written, not counted).
+
+**Cost found (judgement, not a theorem beyond what is cited).** A checked original has no
+declaration that nothing later reads (`valuesRead`, first round), so on what this chain accepts,
+`prune` can remove only faint variables (read only by their own updates), such as `y` of `faint`.
+The lane specialization of the first round is lost: `lowLane` is not checked
+(`lowLane_not_checked`) because its upper lane is unread, so the array form of this chain would
+refuse it; this was not proven as a chain theorem, since the array form was not written. The
+checked-first chain closes negative results (e), (h), (i) and any further escape of the same shape,
+in fewer lines than `pruneSafe'`, but it keeps almost none of the optimisation that motivated the
+pass.
+
+**Judgement on the design.** For soundness against the ordinary lowering, checking the original
+first is the smaller and complete design: it does not need `safeToRemove` or `countsChecked`, and
+it removes the cause of (e), (h), (i) rather than one rule at a time. For the specialization use,
+it is too strict, because the program that is checked is the one whose observations were already
+chosen. Not tried: checking the program before the observations are chosen (for `lowLane`, the
+checked `program64`), then choosing the results, then pruning; whether such a chain keeps the
+refusals of (a) is open.
+
+Verification at this round: `lake build Evidentc.Ir.Prune.Chain` (about 110 s for the module);
+the axiom shards regenerated by the command of "Reproducing" (with a scratch directory in place of
+`/tmp/ax`): 209 theorems in the two Prune shards (101 and 108, the first unchanged),
+`scripts/check-axioms.py check --count 209` accepts all (`propext`, `Classical.choice`,
+`Quot.sound` or fewer; no `sorry`, no native evaluation); the other 14 shards that the command
+produced equal the committed ones; `tests/library/boundary.py check .` passes. Not run: the full
+library suite (`tests/library/check.sh`), rustc or a GPU on emitted code.
