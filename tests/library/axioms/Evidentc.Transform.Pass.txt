@@ -1,0 +1,18 @@
+'Evidentc.Transform.Checked.Accepts.comp' does not depend on any axioms
+'Evidentc.Transform.Checked.Ensures.comp' does not depend on any axioms
+'Evidentc.Transform.Checked.Exact.comp' does not depend on any axioms
+'Evidentc.Transform.Checked.Exact.eval_eq' does not depend on any axioms
+'Evidentc.Transform.Checked.bind_eq_ok' does not depend on any axioms
+'Evidentc.Transform.Checked.ofTotal_accepts' does not depend on any axioms
+'Evidentc.Transform.Checked.ofTotal_exact' does not depend on any axioms
+'Evidentc.Transform.Checked.sound' does not depend on any axioms
+'Evidentc.Transform.Pass.Exact.comp' does not depend on any axioms
+'Evidentc.Transform.Pass.Exact.eval_eq' does not depend on any axioms
+'Evidentc.Transform.Pass.Exact.toChecked' depends on axioms: [propext]
+'Evidentc.Transform.Pass.comp_run' does not depend on any axioms
+'Evidentc.Transform.Pass.establishes' does not depend on any axioms
+'Evidentc.Transform.Pass.exact_exact' does not depend on any axioms
+'Evidentc.Transform.Pass.sound' does not depend on any axioms
+'Evidentc.Transform.Pass.toChecked_accepts' depends on axioms: [propext]
+'Evidentc.Transform.Pass.toChecked_ensures' depends on axioms: [propext]
+'Evidentc.Transform.Pass.toChecked_run_of_not' depends on axioms: [propext]

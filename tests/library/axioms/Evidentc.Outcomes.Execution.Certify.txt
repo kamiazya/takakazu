@@ -1,0 +1,6 @@
+'Evidentc.Outcomes.Execution.Realizes.accepted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Execution.Realizes.certified' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Execution.Realizes.exec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Execution.Realizes.host' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Execution.admits_of_satisfies' does not depend on any axioms
+'Evidentc.Outcomes.Execution.realizes_of_check' depends on axioms: [propext, Classical.choice, Quot.sound]
