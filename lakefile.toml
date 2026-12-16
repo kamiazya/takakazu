@@ -10,3 +10,7 @@ path = "std"
 
 [[lean_lib]]
 name = "Evidentc"
+
+# Research probe only (branch research/third-target-probe, not for merging).
+[[lean_lib]]
+name = "Probe"
