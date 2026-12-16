@@ -34,6 +34,8 @@ import Evidentc.Ir.F32Rewrite
 import Evidentc.Ir.F32DivRecip
 import Evidentc.Ir.IndexedRewrite
 import Evidentc.Ir.U64
+import Evidentc.Ir.U64Native.Rust
+import Evidentc.Ir.U64Native
 import Evidentc.Ir.Rename
 import Evidentc.Ir.Exp
 import Evidentc.Wesl.Package
@@ -191,6 +193,16 @@ final public name is chosen). It holds what generators share regardless of their
   32 × 32 → 64 product), shifts by constants and the halves, each proven to compute the
   `BitVec 64` operation (`Ir.U64.Pair.eval_add`, `Ir.U64.Pair.eval_mul`, ...); a program built
   from them is lowered by the lowerings above, whose theorems cover it unchanged;
+* `Evidentc.Ir.U64Native` (namespace `Evidentc.Ir.U64Native`): a second Rust lowering of such a
+  pair program, a lowering option (`Ir.U64Native.U64Repr`, pairs or native), to the `u64`
+  subset of Rust of `Evidentc.Ir.U64Native.Rust` (its AST, semantics and printer,
+  `Ir.U64Native.Rust.FnDef`): `Ir.U64Native.toNative?` reads the program back as a `u64`
+  function and accepts it only where the pair program built back from it is the given program,
+  with the theorem that the halves of its values are the words of the pair program on every
+  list of arguments (`Ir.U64Native.Rust.FnDef.toPairProgram_eval`, `Ir.U64Native.toNative?_eval`,
+  `Ir.U64Native.toNative?_eval_of`); it takes the pair program before the rewrites and refuses
+  the rewritten one, and WGSL keeps the pairs. Incubated in experiments/u64-native, removed when
+  it moved here;
 * `Evidentc.Ir.Rename`: the renaming of the `f32` variables of expressions and declarations
   (`Ir.FExpr.rename`, `Ir.renameDecls`, with a prefix `Ir.prefixDecls`), proven to keep the
   value of declarations that read only names in scope, for an injective renaming
