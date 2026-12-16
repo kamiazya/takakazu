@@ -24,4 +24,6 @@ Evidentc, which may name such theorems in `tests/library/native.txt`, or downstr
 an Evident theorem to `native.txt`; the check fails on it.
 
 `tests/library/check.sh` lists the axioms of every theorem, private ones included, and compares
-them with `tests/library/axioms.txt`.
+them, module by module, with the committed shards in `tests/library/axioms/`. It then writes
+their aggregate to `tests/library/axioms.txt` (generated, not committed), which
+`scripts/check-axioms.py` checks against the allowed axioms.
