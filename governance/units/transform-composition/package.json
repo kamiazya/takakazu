@@ -7,13 +7,11 @@
   "Evidentc.Transform.Negative"
  ],
  "theorems": [
-  "Evidentc.Transform.Pass.comp",
   "Evidentc.Transform.Pass.comp_run",
   "Evidentc.Transform.Pass.exact_exact",
   "Evidentc.Transform.Pass.Exact.eval_eq",
   "Evidentc.Transform.Pass.Exact.comp",
   "Evidentc.Transform.Checked.bind_eq_ok",
-  "Evidentc.Transform.Checked.comp",
   "Evidentc.Transform.Checked.Ensures.comp",
   "Evidentc.Transform.Checked.Accepts.comp",
   "Evidentc.Transform.Checked.Exact.eval_eq",
@@ -44,5 +42,5 @@
  "destinations": [
   "evidentc-core"
  ],
- "scope": "A contract for semantics-preserving passes (source and target semantics, precondition, established postcondition, relation of inputs and outputs) and its composition theorems, instantiated on the shared u32 Program rewrite and the Rust and WGSL lowerings, Lean v4.19.0"
+ "scope": "A contract for semantics-preserving passes (source and target semantics, precondition, established postcondition, relation of inputs and outputs) and its composition theorems, instantiated on the shared u32 Program rewrite and the Rust and WGSL lowerings"
 }
