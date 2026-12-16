@@ -126,7 +126,7 @@ theorem Ir.FExpr.selectLe_lits_not_checked :
   decide +kernel
 
 /-- The lowered Rust and the lowered WGSL of `x ≤ 87.0` (`selectLe x 87.0 1.0 0.0`) have the
-values of the lowered exp-total workaround `selectLt x P 1.0 0.0`, with `P` its literal
+values of the lowered workaround of `Ir.ExpTotal`, `selectLt x P 1.0 0.0`, with `P` its literal
 `87.00000762939453125` (`0x42AE0001`, `Binary32.lt_succ87_controls`), at `x` = `87.0`, `P`,
 `0x42ADFFFF`, a NaN, `+∞`, `-∞`, `-87.0` and `+0`. -/
 theorem Ir.FExpr.selectLe_lowered_succ87_controls :
@@ -165,7 +165,7 @@ theorem Ir.FExpr.step_controls :
         [("e", 0x3F800000), ("x", 0x3F800000)] = some 0x3F800000 := by
   decide +kernel
 
-/-- The literals `87.0` and `P = 87.00000762939453125` (exp-total's `pLit`) are `0x42AE0000` and
+/-- The literals `87.0` and `P = 87.00000762939453125` (`Ir.ExpTotal.pLit`) are `0x42AE0000` and
 `0x42AE0001`; and `x < P` is `x ≤ 87.0` on `x` = `87.0`, `P`, the predecessor `0x42ADFFFF` of
 `87.0`, a NaN, `+∞`, `-∞`, `-87.0` and `+0`. -/
 theorem Binary32.lt_succ87_controls :

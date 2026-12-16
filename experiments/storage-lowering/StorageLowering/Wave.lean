@@ -1,4 +1,4 @@
-import StorageLowering.Theorem
+import Evidentc.Ir.Storage.Theorem
 import StorageLowering.Stencil
 
 /-!
@@ -22,7 +22,7 @@ dispatch has ids past the grid, as a dispatch of whole workgroups of `8 × 8` ha
 
 namespace StorageLowering.Wave
 
-open Evidentc
+open Evidentc Evidentc.Ir.Storage
 
 def entryName : String := "wave_step"
 

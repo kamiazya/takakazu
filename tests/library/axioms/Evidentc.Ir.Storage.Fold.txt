@@ -1,0 +1,7 @@
+'Evidentc.Ir.Storage.fold_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.Storage.fold_frames' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.Storage.foldlM_filter' depends on axioms: [propext]
+'Evidentc.Ir.Storage.increasingFrom_pairwise' depends on axioms: [propext]
+'Evidentc.Ir.Storage.increasing_pairwise' depends on axioms: [propext]
+'Evidentc.Ir.Storage.mapM_some' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.Storage.pairwise_lt_distinct' depends on axioms: [propext]
