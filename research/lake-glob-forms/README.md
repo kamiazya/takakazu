@@ -128,6 +128,8 @@ research/lake-glob-forms/item3.sh               # boundary.py against Lake and L
   sha256: `bin/lean` `db7f559d…e20c00`, `bin/lake` `42678ccb…1a52d2`,
   `Lake/Config/Glob.lean` `2b6e32b0…a6e7d`, `Lean/Util/Path.lean` `d882f4f9…d0d95`,
   `Lake/Load/Toml.lean` `55591d25…1fe21e`.
+  Lake has its own version number, separate from Lean's: `5.0.0-src` is the Lake bundled
+  with Lean 4.36.0 (same commit `611c117`), and "Lake v4.36.0" elsewhere means that Lake.
 - Python 3.13, Linux x86_64. `boundary.py` at repository commit `07e05fe`, unmodified.
 
 ### Item 2: every form matched its prediction (tested)
@@ -178,24 +180,41 @@ and `import Evidentc`, `import Evidentc.A` succeed (positive controls). The prob
 and `EvidentStd` fail because this scratch tree does not build `std`; they are not part of
 the finding.
 
-So the mismatch is real for all three names: the dotted file is caught first by step 2a
-(`built`) with a misleading "no .olean" message, and the other two pass step 2a and fail only
-at step 3 (the axiom listing's imports), as the issue describes. A direct diagnostic in
+So the mismatch is real for all three names. The dotted file is caught first by step 2a
+(`built`), with a misleading "no .olean" message, and the other two pass step 2a and fail only
+at step 3 (the axiom listing's imports), as the issue describes. That step 1
+(`boundary.py check`) lets all three pass is from reading the source, not run (the scratch
+tree has no `std/lakefile.toml`): for a library of `RELAXED` with a `.+` glob, `check` counts
+every module found from files as built (`boundary.py`, the `built = set(modules) if library
+in RELAXED ...` line). A direct diagnostic in
 `boundary.py` would need to reject a path component that is not a Lean identifier (or a file
 stem containing `.`), or else print the escaped name.
 
 ### Negative controls (observed)
 
+Commands, run from `research/lake-glob-forms/` after `./run.sh`:
+
+```sh
+./run.sh expected.tsv results/rerun 04-sub
+{ ./run.sh compare results/03-root.oleans results/04-sub.oleans; echo "EXIT $?"
+  ./run.sh compare results/04-sub.oleans results/rerun/04-sub.oleans; echo "EXIT $?"
+} > results/control-compare.txt
+./run.sh expected-control.tsv results/control-wrong-expectation 04-sub \
+  > results/control-wrong-expectation.txt; echo "EXIT $?" >> results/control-wrong-expectation.txt
+```
+
 1. `run.sh compare` of 03 and 04: `different` (`L` only in 03, `L/Orphan` only in 04), exit 1.
    A second clean build of 04 compared with the first: `same`, exit 0
    (`results/control-compare.txt`, `results/rerun/`).
-2. `run.sh expected-control.tsv … 04-sub`: `MISMATCH 04-sub … (expected L L/A L/B/C L/Orphan)`,
-   exit 1 (`results/control-wrong-expectation.txt`).
+2. `run.sh expected-control.tsv results/control-wrong-expectation 04-sub`:
+   `MISMATCH 04-sub … (expected L L/A L/B/C L/Orphan)`, exit 1
+   (`results/control-wrong-expectation.txt`).
 
 ### Timing (reference only)
 
-The whole `run.sh` (14 clean builds of a 4–5 module package) takes about 11 s; the first
-build about 4 s (cold caches), later ones under 1 s each (`results/summary.tsv`). These are
+Per-variant clean-build times in the committed run (`results/summary.tsv`, wall clock of
+`lake build -v`): 0.1 s (11-invalid) to 0.8 s (03-root, 05-root-and-sub); 01-absent took
+0.7 s; the 14 builds sum to 7.4 s. The total time of that run was not recorded. These are
 not timings of the repository's library suite (item 4).
 
 ### Classification
