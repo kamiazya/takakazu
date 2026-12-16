@@ -2,9 +2,9 @@ import Evidentc.Target.RustF32Indexed
 import Evidentc.Target.WgslF32Indexed
 
 /-!
-# Rust and WGSL functions that return several `f32` values (H2)
+# Rust and WGSL functions that return several `f32` values
 
-Two new AST nodes beside `Rust.F32FnDef` and `Wgsl.F32FnDef`, with their semantics over every
+Two AST nodes beside `Rust.F32FnDef` and `Wgsl.F32FnDef`, with their semantics over every
 binary32 interface and their printers: a Rust function that returns `[f32; N]` and a WGSL
 function that returns `array<f32, N>`, `N` the number of results. Their statements, `let`
 bindings and expressions are those of the existing `f32` functions, evaluated by the existing

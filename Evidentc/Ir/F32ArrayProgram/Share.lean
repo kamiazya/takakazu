@@ -1,8 +1,8 @@
 import Evidentc.Ir.F32Rewrite
-import F32ArrayProgram.Lower
+import Evidentc.Ir.F32ArrayProgram.Lower
 
 /-!
-# Sharing a subexpression across the results and the trailing declarations (H3)
+# Sharing a subexpression across the results and the trailing declarations
 
 `F32ArrayProgram.share p e t` computes `e` once, by a declaration `t = e` inserted before the
 first declaration whose right-hand side contains `e` (after all of them when only results

@@ -1,14 +1,15 @@
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
-import F32ArrayProgram.Defs
-import F32ArrayProgram.Target
+import Evidentc.Ir.F32ArrayProgram.Defs
+import Evidentc.Ir.F32ArrayProgram.Target
 
 /-!
-# The lowerings of `F32ArrayProgram` and their theorems (H2)
+# The lowerings of `F32ArrayProgram` and their theorems
 
 `Ir.F32ArrayProgram.toRust` and `toWgsl` print the statements, the declarations and the results
 with the existing lowerings (`Ir.stmtsToRust`, `Ir.FExpr.toRust`, and the WGSL ones). The
-theorems are new, about the new ASTs, and are proven from the existing ones on statements,
+theorems are about the ASTs of `Evidentc.Ir.F32ArrayProgram.Target`, and are proven from the
+existing ones on statements,
 declarations and expressions (`Ir.execStmts_stmtsToRust`, `Ir.execFDecls_toRust`,
 `Ir.FExpr.toRust_evalF32`, and the WGSL ones), with `List.mapM` over the results.
 -/

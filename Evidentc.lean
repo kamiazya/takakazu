@@ -40,6 +40,12 @@ import Evidentc.Ir.Horner
 import Evidentc.Ir.Rewrite
 import Evidentc.Ir.F32Rewrite
 import Evidentc.Ir.F32DivRecip
+import Evidentc.Ir.F32ArrayProgram.Defs
+import Evidentc.Ir.F32ArrayProgram.ToArray
+import Evidentc.Ir.F32ArrayProgram.Target
+import Evidentc.Ir.F32ArrayProgram.Lower
+import Evidentc.Ir.F32ArrayProgram.Share
+import Evidentc.Ir.F32ArrayProgram
 import Evidentc.Ir.IndexedRewrite
 import Evidentc.Ir.U64
 import Evidentc.Ir.U64Native.Rust
@@ -198,6 +204,23 @@ final public name is chosen). It holds what generators share regardless of their
   correctly rounded, it can only narrow the results allowed (an argument by hand in the
   module); the rewrites that change the rounding in `Binary32.rne` are in
   `Evidentc.Ir.F32DivRecip`;
+* `Evidentc.Ir.F32ArrayProgram`, with `.Defs`, `.ToArray`, `.Target`, `.Lower` and `.Share`
+  (namespace `Evidentc.Ir`, and `Evidentc.Rust`, `Evidentc.Wgsl` for the target ASTs): `f32`
+  programs with several results (`Ir.F32ArrayProgram`), beside `Ir.F32Program`, with their
+  check and their semantics over every binary32 interface (`Ir.F32ArrayProgram.checked`,
+  `Ir.F32ArrayProgram.evalWith`, `Ir.F32ArrayProgram.length_evalWith`; a program with no
+  result is not checked), `Ir.F32Program.toArray`, which keeps the value and the check
+  (`Ir.F32Program.toArray_evalWith`, `Ir.F32Program.toArray_checked`), the Rust function that
+  returns `[f32; N]` and the WGSL function that returns `array<f32, N>`
+  (`Rust.F32ArrayFnDef`, `Wgsl.F32ArrayFnDef`) with the lowerings proven to return the list the
+  program returns over every binary32 interface (`Ir.F32ArrayProgram.toRust?_eval`,
+  `Ir.F32ArrayProgram.toWgsl?_eval`, `Ir.F32ArrayProgram.toWgsl?_noConstArith`), and the
+  sharing of a subexpression across the results and the trailing declarations with the
+  powers expanded first (`Ir.F32ArrayProgram.rewrite`), proven to keep the value over every
+  binary32 interface and the check (`Ir.F32ArrayProgram.rewrite_evalWith`,
+  `Ir.F32ArrayProgram.rewrite_checked`, `Ir.F32ArrayProgram.rewrite_toRust?_eval`,
+  `Ir.F32ArrayProgram.rewrite_toWgsl?_eval`). Incubated in experiments/f32-array-program,
+  removed when it moved here;
 * `Evidentc.Ir.F32DivRecip`: the division by a literal constant `c` as a multiplication by the
   literal of `rne(1/c)` (`Ir.F32Program.rewriteDivRecip`), opt-in and separate from the
   exact rewrites, because it changes the rounding: proven to return in `Binary32.rne` the bits
