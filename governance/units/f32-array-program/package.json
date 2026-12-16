@@ -1,8 +1,29 @@
 {
  "unit": "f32-array-program/package",
- "experiment": "f32-array-program",
+ "owner": "Evidentc.Ir.F32ArrayProgram",
+ "modules": [
+  "Evidentc.Ir.F32ArrayProgram.Defs",
+  "Evidentc.Ir.F32ArrayProgram.ToArray",
+  "Evidentc.Ir.F32ArrayProgram.Target",
+  "Evidentc.Ir.F32ArrayProgram.Lower",
+  "Evidentc.Ir.F32ArrayProgram.Share",
+  "Evidentc.Ir.F32ArrayProgram"
+ ],
+ "theorems": [
+  "Evidentc.Ir.F32ArrayProgram.length_evalWith",
+  "Evidentc.Ir.F32Program.toArray_evalWith",
+  "Evidentc.Ir.F32Program.toArray_checked",
+  "Evidentc.Ir.F32ArrayProgram.noResults_not_checked",
+  "Evidentc.Ir.F32ArrayProgram.toRust?_eval",
+  "Evidentc.Ir.F32ArrayProgram.toWgsl?_eval",
+  "Evidentc.Ir.F32ArrayProgram.toWgsl?_noConstArith",
+  "Evidentc.Ir.F32ArrayProgram.rewrite_evalWith",
+  "Evidentc.Ir.F32ArrayProgram.rewrite_checked",
+  "Evidentc.Ir.F32ArrayProgram.rewrite_toRust?_eval",
+  "Evidentc.Ir.F32ArrayProgram.rewrite_toWgsl?_eval"
+ ],
  "destinations": [
   "evidentc-core"
  ],
- "scope": "F32ArrayProgram, an f32 program of the shared IR with several results beside F32Program: its check and semantics over every binary32 interface, F32Program.toArray, the Rust [f32; N] and WGSL array<f32, N> lowerings with their theorems, and the sharing of a subexpression across the results and the trailing declarations, whose value theorem is proven in Lean but whose claim is unknown because its hypothesis (H3) passed its Lean-line cap; the OKLab-shaped programs, the naive complex division, the controls and the generator are evidence for the unit, not part of it (PREREGISTRATION.md section 8), Lean v4.19.0"
+ "scope": "Evidentc.Ir.F32ArrayProgram, an f32 program of the shared IR with several results beside F32Program: its check (no program without a result is checked) and its semantics over every binary32 interface, F32Program.toArray, which keeps the value and the check, the Rust [f32; N] and WGSL array<f32, N> function ASTs (Evidentc.Rust.F32ArrayFnDef, Evidentc.Wgsl.F32ArrayFnDef) and the checked lowerings to them, proven to return the list the program returns over every binary32 interface, and the sharing of a subexpression across the results and the trailing declarations after the expansion of powers, proven in Lean to keep the value over every binary32 interface and the check; Lean core and evidentc only"
 }

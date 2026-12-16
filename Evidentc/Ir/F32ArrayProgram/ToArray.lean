@@ -1,7 +1,7 @@
-import F32ArrayProgram.Defs
+import Evidentc.Ir.F32ArrayProgram.Defs
 
 /-!
-# `F32Program` as a program with one result (H1)
+# `F32Program` as a program with one result
 
 `F32Program.toArray` keeps the parameters, the statements and the declarations, and makes the
 result a list of one. It keeps the value, as a list of one (`F32Program.toArray_evalWith`), and

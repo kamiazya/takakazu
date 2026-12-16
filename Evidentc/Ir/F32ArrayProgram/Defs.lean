@@ -1,7 +1,7 @@
 import Evidentc.Ir
 
 /-!
-# An `f32` program with several results (H1)
+# An `f32` program with several results
 
 `F32ArrayProgram` is `F32Program` with a list of results in place of one: parameters, `u32`
 statements, `f32` declarations, then the results, each evaluated after the declarations
@@ -9,7 +9,7 @@ statements, `f32` declarations, then the results, each evaluated after the decla
 (`F32ArrayProgram.checked`) is `F32Program.checked` with every rule on the result applied to
 every result, and at least one result, since a WGSL array type has at least one element. The
 rules that depend on the result are written here as functions of a predicate on names
-(`fDeclsInScopeBy`, `declsReadBy`); the library's helpers are not changed.
+(`fDeclsInScopeBy`, `declsReadBy`); the helpers of `F32Program` are not changed.
 -/
 
 namespace Evidentc.Ir
