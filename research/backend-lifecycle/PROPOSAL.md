@@ -60,7 +60,11 @@ Before 0.1 delegation should also cover `admittedFragment` is an open decision (
 
 Each row is one condition. Status: met, unmet, not applicable, unknown. Level: the first decision
 at which it applies. Fresh failed evidence makes a condition unmet even when the claims make it
-not applicable: a failed control is never ignored.
+not applicable: a failed control is never ignored. Beyond the profile, every failed piece of
+evidence (fresh or stale, of any kind, for an applicable condition or not) is an **open problem**
+that keeps the fragment ineligible until a resolution record exists: an independent review (not
+the author) with a rationale, and fresh evidence of an accepted kind that shows the fix.
+Staleness or an unaccepted kind never resolves a failure.
 
 | Condition | Applies | Accepted evidence | Reuses | Stale when |
 | --- | --- | --- | --- | --- |
@@ -134,7 +138,9 @@ justify immediate suspension. Production readiness is cleared by any move out of
 5. Negative controls run, with counts; non-vacuity witness.
 6. Consumer, alternatives (including existing targets), cost (adapter size, CI time, toolchain),
    dependencies and licences, security contact.
-7. Gaps listed as gaps, with blocker or related work; nothing relaxed.
+7. Gaps listed as gaps, with blocker or related work; nothing relaxed. Every failed piece of
+   evidence with its resolution record (reviewer, rationale, resolving evidence), or listed as
+   an open problem.
 8. Reviewer, role, decision, rationale, the evidence snapshot reviewed, date.
 9. Next review trigger for a deferred or deprecated fragment.
 

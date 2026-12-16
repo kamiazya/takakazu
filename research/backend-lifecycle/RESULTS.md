@@ -31,25 +31,37 @@ Rust, WGSL and Go rows are transcribed into it from `APPLICATION.md` (assumed).
 | 5. adapter that cannot preserve a refinement | `neg5` (claims a refined input; zero-value control fails) | refinement boundary: unmet | `neg5_gaps` |
 | 5u. the same adapter, not declaring the refined input | `neg5u` | refinement boundary: unmet (a fresh failed control is never ignored, even when not applicable by claims) | `neg5u_gaps`, `failed_evidence_blocks` |
 
-All six also stay rejected with a maintainer's approval in hand (`negatives_not_admitted`).
+| 6. stale failed control on an undeclared property, after an adapter version change | `neg6` | no gap; one open problem | `neg6_neg7_rejected` |
+| 7. failed sample run | `neg7` | no gap; one open problem | `neg6_neg7_rejected` |
+| positive: 6 with a recorded independent resolution and a fresh rerun | `posResolved` | none: eligible | `resolution_clears`, `resolution_requirements` |
+
+Examples 1 to 5u also stay rejected with a maintainer's approval in hand (`negatives_not_admitted`).
 
 **Assumed:** claims are declared honestly beyond what failed evidence reveals. A candidate that
 omits a property and has no evidence about it at all is evaluated on the properties it claims;
 the profile catches an undeclared property only through fresh failed evidence (`neg5u`). The
 first version of the model checked applicability before failed evidence and let `neg5u` through;
 an independent review found it, and `status` now checks fresh failed evidence first.
-Two gaps remain in the model, both found by the second review and left as limits rather than
-rules: a failed control on an undeclared property stops counting once it is stale (for example
-after the adapter's version changes), and failed evidence of a kind that a condition does not
-accept (for example a failed sample run) is not counted at all, although it is a counterexample.
-A reviewer applying the profile must still read such evidence.
+Both attacks of the second review are now closed in the model, by a maintainer's decision:
+every failed piece of evidence, fresh or stale, of an accepted kind or not, for an applicable
+condition or not, is an **open problem** (`openProblems`), a category distinct from unmet and
+unknown, that keeps the candidate ineligible under every rule set until a `Resolution` records
+an independent review (not the author) with a rationale and the candidate's own fresh,
+accepted, holding evidence of the fix (`failed_blocks_until_resolved`, proven for all
+candidates). Controls: `neg6` (a failed control on an undeclared property, stale after the
+adapter's version changed) and `neg7` (a failed sample run) pass every condition of the profile
+and are still rejected (`neg6_neg7_rejected`, `mutations_keep_open_problems`); `posResolved`
+is cleared by a recorded independent resolution (`resolution_clears`), and an author's
+resolution, a missing one, resolving evidence the candidate lacks, a passing sample as the fix,
+or a stale fix do not clear it (`resolution_requirements`). This is a property of the model:
+whether a real resolution record is honest and its evidence sound is for the reviewer.
 
 ## H3
 
 `step_requires_review` (every event needs a review), `entry_requires_review`,
 `productionReady_requires_review`, `run_all_reviewed` (every event of every successful trace had a
-valid review), `evaluate_eligible` (meeting every applicable condition yields only
-`eligibleForReview`), `base_needs_review` (author, independent reviewer, empty rationale, or a
+valid review), `evaluate_eligible` (meeting every applicable condition, with no open problem,
+yields only `eligibleForReview`), `base_needs_review` (author, independent reviewer, empty rationale, or a
 review bound to another snapshot: refused; maintainer: accepted). Also `unknown_blocks`,
 `stale_not_met`, `status_scoped` (scoped invalidation), `toolchain_change_scoped`,
 `consumer_change_scoped`, `deprecate_needs_review_only`.
@@ -59,6 +71,7 @@ review bound to another snapshot: refused; maintainer: accepted). Also `unknown_
 | Control | Caught? | How |
 | --- | --- | --- |
 | 1-5 and 5u (above) | yes, each | `neg1_gaps` to `neg5_gaps`, `neg5u_gaps`, `negatives_rejected` |
+| 6, 7 (open problems) | yes, each, under every rule set | `neg6_neg7_rejected`, `mutations_keep_open_problems` |
 | M1 `unknown` counted as `met` | yes | lets example 1 through (`m1_lets_neg1`) |
 | M2 applicability ignored (parity) | yes, **but not by a negative example** | rejects the integer-only positive for seven unrelated conditions (`m2_forces_parity`); still rejects all six negatives (`m2_rejects_negatives`) |
 | M3 review step removed | yes, **but not by a negative example** | admits the eligible positive with no review, automatic adoption (`m3_admits_without_review`); still admits none of the six (`m3_rejects_negatives`) |
@@ -88,6 +101,14 @@ See `APPLICATION.md`. Computed by `rust_gaps`, `wgsl_gaps`, `go_gaps`:
   #677 records. The probe's runs are taken as unbound (the stricter reading of #677 rows 5 and 7;
   `APPLICATION.md`, "Difference from #677").
 
+## Changes to earlier theorems
+
+The open-problem rule changed three statements, not their content for the earlier examples:
+`eligible` also requires `openProblems c = []`, so `eligible_iff` gained that conjunct (its first
+half is now `gaps_nil_iff`); `evaluate_eligible` takes the hypothesis that there is no open
+problem; `Outcome.notEligible` also lists the open problems. Every other theorem, and every gap
+list, is unchanged.
+
 ## Not done
 
 - No `lake build` of the repository and no re-run of any check: the Rust/WGSL evidence is read
@@ -106,11 +127,13 @@ $ export PATH=$HOME/.elan/bin:$PATH
 $ lean --version
 Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
 $ lean research/backend-lifecycle/Lifecycle.lean; echo "exit=$?"
+'BackendLifecycle.gaps_nil_iff' depends on axioms: [propext, Quot.sound]
 'BackendLifecycle.eligible_iff' depends on axioms: [propext, Quot.sound]
 'BackendLifecycle.evaluate_eligible' depends on axioms: [propext, Quot.sound]
 'BackendLifecycle.unknown_blocks' depends on axioms: [propext, Quot.sound]
 'BackendLifecycle.unmet_blocks' depends on axioms: [propext, Quot.sound]
 'BackendLifecycle.failed_evidence_blocks' depends on axioms: [propext, Quot.sound]
+'BackendLifecycle.failed_blocks_until_resolved' depends on axioms: [propext, Quot.sound]
 'BackendLifecycle.stale_not_met' depends on axioms: [propext, Classical.choice, Quot.sound]
 'BackendLifecycle.status_scoped' depends on axioms: [propext, Classical.choice, Quot.sound]
 'BackendLifecycle.step_requires_review' depends on axioms: [propext]
@@ -127,6 +150,10 @@ $ lean research/backend-lifecycle/Lifecycle.lean; echo "exit=$?"
 'BackendLifecycle.neg5_gaps' depends on axioms: [propext]
 'BackendLifecycle.neg5u_gaps' depends on axioms: [propext]
 'BackendLifecycle.negatives_rejected' depends on axioms: [propext]
+'BackendLifecycle.neg6_neg7_rejected' depends on axioms: [propext]
+'BackendLifecycle.resolution_clears' depends on axioms: [propext]
+'BackendLifecycle.resolution_requirements' depends on axioms: [propext]
+'BackendLifecycle.mutations_keep_open_problems' depends on axioms: [propext]
 'BackendLifecycle.m1_lets_neg1' depends on axioms: [propext]
 'BackendLifecycle.m4_lets_neg3' depends on axioms: [propext]
 'BackendLifecycle.m2_forces_parity' depends on axioms: [propext]
@@ -145,6 +172,6 @@ $ lean research/backend-lifecycle/Lifecycle.lean; echo "exit=$?"
 exit=0
 ```
 
-36 reports, 36 theorems; no `sorryAx`, no `Lean.ofReduceBool`, no warning. The file uses Lean core
+42 reports, 42 theorems; no `sorryAx`, no `Lean.ofReduceBool`, no warning. The file uses Lean core
 only and contains no `sorry` or `native_decide`. SHA-256 of `Lifecycle.lean`:
-`6eca187ce8e32eb735a5c146b88b1fad3c4549a8340131aa5e0a7b36fafb47a0`. About 5 s on this machine.
+`f4a72012160106d688e344c19a3d06fa5bab1bacb60b4c88865d89d355a8f502`. About 5 s on this machine.

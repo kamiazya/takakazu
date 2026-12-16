@@ -17,7 +17,10 @@ is checked with `lean research/backend-lifecycle/Lifecycle.lean` (no Lake build,
   the components the condition depends on (`Condition.deps`); stale evidence neither supports
   nor opposes. Only accepted kinds count (`Condition.accepts`): a passing sample is not a proof,
   and an agent's reading or a project-level statement is no attestation. Fresh failed evidence
-  makes its condition unmet even where the claims make it not applicable.
+  makes its condition unmet even where the claims make it not applicable. Beyond that, every
+  failed piece of evidence (fresh or stale, of any kind, applicable or not) is an open problem
+  (`openProblems`) that keeps the candidate ineligible until a `Resolution` records an
+  independent review and fresh, accepted, holding evidence of the fix.
 * **Evaluation.** `evaluate` returns `eligibleForReview` or the list of gaps. It never moves a
   stage.
 * **Transitions.** `step` moves a stage only with a valid recorded review (role, decision,
@@ -185,13 +188,43 @@ structure Evidence where
 def Evidence.fresh (cur : Identity) (e : Evidence) : Bool :=
   e.cond.deps.all (fun c => e.ident.get c == cur.get c)
 
+inductive Role where
+  | author | independentReviewer | maintainer
+  deriving DecidableEq, Repr
+
+/-- The record that resolves a failed piece of evidence: an independent review (not by the
+author) with a rationale, and the evidence that shows the problem fixed. -/
+structure Resolution where
+  failed : Evidence
+  reviewer : Role
+  rationale : String
+  resolving : Evidence
+  deriving DecidableEq, Repr
+
 /-- A backend fragment proposed for a level. No name: the evaluator sees only data. -/
 structure Candidate where
   claims : List Property
   provides : List Property
   current : Identity
   evidence : List Evidence
+  resolutions : List Resolution
   deriving Repr
+
+/-- A resolution counts when it is independent, has a rationale, names failed evidence of the
+candidate, and the resolving evidence is the candidate's own, for the same condition, of an
+accepted kind, fresh and holding. -/
+def Resolution.valid (c : Candidate) (r : Resolution) : Bool :=
+  r.reviewer != .author && !r.rationale.isEmpty && c.evidence.contains r.failed &&
+    !r.failed.holds && c.evidence.contains r.resolving && r.resolving.cond == r.failed.cond &&
+    r.failed.cond.accepts r.resolving.kind && r.resolving.fresh c.current && r.resolving.holds
+
+def resolved (c : Candidate) (e : Evidence) : Bool :=
+  c.resolutions.any (fun r => r.failed == e && r.valid c)
+
+/-- Open problems: every failed piece of evidence, fresh or stale, of an accepted kind or not,
+for an applicable condition or not, that no valid resolution covers. -/
+def openProblems (c : Candidate) : List Evidence :=
+  c.evidence.filter (fun e => !e.holds && !resolved c e)
 
 /-! ## Evaluation, with the switches of the mutated rules -/
 
@@ -235,24 +268,19 @@ def gaps (R : Rules) (c : Candidate) (L : Level) : List (Condition × CondStatus
     let s := status R c L k
     if s.counts R then none else some (k, s))
 
-def eligible (R : Rules) (c : Candidate) (L : Level) : Bool := (gaps R c L).isEmpty
+def eligible (R : Rules) (c : Candidate) (L : Level) : Bool :=
+  (gaps R c L).isEmpty && (openProblems c).isEmpty
 
 /-- The only outcomes of an evaluation. Neither is a stage. -/
 inductive Outcome where
   | eligibleForReview
-  | notEligible (gaps : List (Condition × CondStatus))
+  | notEligible (gaps : List (Condition × CondStatus)) (openProblems : List Evidence)
   deriving DecidableEq, Repr
 
 def evaluate (R : Rules) (c : Candidate) (L : Level) : Outcome :=
-  match gaps R c L with
-  | [] => .eligibleForReview
-  | g => .notEligible g
+  if eligible R c L then .eligibleForReview else .notEligible (gaps R c L) (openProblems c)
 
 /-! ## Reviews and transitions -/
-
-inductive Role where
-  | author | independentReviewer | maintainer
-  deriving DecidableEq, Repr
 
 inductive Decision where
   | approve | reject
@@ -368,10 +396,10 @@ def needsRevalidation (R : Rules) (c : Candidate) (s : State) : Bool :=
 /-! ## General theorems -/
 
 /-- Eligibility is exactly: every condition counts under the rules. -/
-theorem eligible_iff (R : Rules) (c : Candidate) (L : Level) :
-    eligible R c L = true ↔ ∀ k ∈ Condition.all, (status R c L k).counts R = true := by
-  unfold eligible gaps
-  rw [List.isEmpty_iff, List.filterMap_eq_nil_iff]
+theorem gaps_nil_iff (R : Rules) (c : Candidate) (L : Level) :
+    gaps R c L = [] ↔ ∀ k ∈ Condition.all, (status R c L k).counts R = true := by
+  unfold gaps
+  rw [List.filterMap_eq_nil_iff]
   constructor
   · intro h k hk
     have := h k hk
@@ -382,19 +410,43 @@ theorem eligible_iff (R : Rules) (c : Candidate) (L : Level) :
   · intro h k hk
     simp only [h k hk, ite_true]
 
+/-- Eligibility is exactly: every condition counts under the rules, and no open problem. -/
+theorem eligible_iff (R : Rules) (c : Candidate) (L : Level) :
+    eligible R c L = true ↔
+      (∀ k ∈ Condition.all, (status R c L k).counts R = true) ∧ openProblems c = [] := by
+  unfold eligible
+  rw [Bool.and_eq_true, List.isEmpty_iff, List.isEmpty_iff, gaps_nil_iff]
+
 /-- Meeting every applicable condition yields `eligibleForReview`, and only that: an evaluation
 is not a stage. -/
 theorem evaluate_eligible (c : Candidate) (L : Level)
-    (h : ∀ k ∈ Condition.all, status base c L k = .met ∨ status base c L k = .notApplicable) :
+    (h : ∀ k ∈ Condition.all, status base c L k = .met ∨ status base c L k = .notApplicable)
+    (ho : openProblems c = []) :
     evaluate base c L = .eligibleForReview := by
   have he : eligible base c L = true := by
     rw [eligible_iff]
+    refine ⟨?_, ho⟩
     intro k hk
     rcases h k hk with h1 | h1 <;> rw [h1] <;> rfl
-  unfold eligible at he
   unfold evaluate
-  rw [List.isEmpty_iff] at he
   rw [he]
+  rfl
+
+/-- The maintainer's rule: failed evidence keeps every candidate ineligible, under any rules,
+whether fresh or stale, of an accepted kind or not, for an applicable condition or not, until a
+valid resolution covers it. -/
+theorem failed_blocks_until_resolved (R : Rules) (c : Candidate) (L : Level) (e : Evidence)
+    (he : e ∈ c.evidence) (hn : e.holds = false) (hr : resolved c e = false) :
+    eligible R c L = false := by
+  cases hel : eligible R c L
+  · rfl
+  · have ho := ((eligible_iff R c L).1 hel).2
+    have : e ∈ openProblems c := by
+      unfold openProblems
+      rw [List.mem_filter]
+      exact ⟨he, by simp [hn, hr]⟩
+    rw [ho] at this
+    cases this
 
 /-- Under the proposal, `unknown` never counts: one unknown applicable condition blocks
 eligibility. -/
@@ -402,7 +454,7 @@ theorem unknown_blocks (c : Candidate) (L : Level) (k : Condition) (hk : k ∈ C
     (hu : status base c L k = .unknown) : eligible base c L = false := by
   cases he : eligible base c L
   · rfl
-  · have := (eligible_iff base c L).1 he k hk
+  · have := ((eligible_iff base c L).1 he).1 k hk
     rw [hu] at this
     cases this
 
@@ -410,7 +462,7 @@ theorem unmet_blocks (R : Rules) (c : Candidate) (L : Level) (k : Condition)
     (hk : k ∈ Condition.all) (hu : status R c L k = .unmet) : eligible R c L = false := by
   cases he : eligible R c L
   · rfl
-  · have := (eligible_iff R c L).1 he k hk
+  · have := ((eligible_iff R c L).1 he).1 k hk
     rw [hu] at this
     cases this
 
@@ -575,30 +627,30 @@ def intEvidence : List Evidence :=
    ev .maintenance .maintainerAttestation]
 
 /-- Positive control: an integer-only backend, refusing everything else. -/
-def pos : Candidate := ⟨[.u32], [.u32], cur0, intEvidence⟩
+def pos : Candidate := ⟨[.u32], [.u32], cur0, intEvidence, []⟩
 
 /-- 1. A passing sample without proof: the lowering's only evidence is a sample run. -/
 def neg1 : Candidate :=
   ⟨[.u32], [.u32], cur0,
-   intEvidence.map (fun e => if e.cond == .loweringProof then { e with kind := .sampleRun } else e)⟩
+   intEvidence.map (fun e => if e.cond == .loweringProof then { e with kind := .sampleRun } else e), []⟩
 
 /-- 2. An unsupported floating-point feature requested from an integer-only backend. -/
-def neg2 : Candidate := ⟨[.u32, .f32], [.u32], cur0, intEvidence⟩
+def neg2 : Candidate := ⟨[.u32, .f32], [.u32], cur0, intEvidence, []⟩
 
 /-- 3. Stale toolchain evidence: the toolchain moved on since the evidence was produced. -/
-def neg3 : Candidate := ⟨[.u32], [.u32], cur0.bump .toolchain, intEvidence⟩
+def neg3 : Candidate := ⟨[.u32], [.u32], cur0.bump .toolchain, intEvidence, []⟩
 
 /-- 4. A backend that always refuses: its soundness proof holds vacuously; the search for an
 accepted program of the fragment found none. -/
 def neg4 : Candidate :=
   ⟨[.u32], [.u32], cur0,
-   intEvidence.map (fun e => if e.cond == .nonVacuity then { e with holds := false } else e)⟩
+   intEvidence.map (fun e => if e.cond == .nonVacuity then { e with holds := false } else e), []⟩
 
 /-- 5. An independent adapter that cannot preserve a refinement: the zero-value control reaches
 the division. -/
 def neg5 : Candidate :=
   ⟨[.u32, .refinedInput], [.u32, .refinedInput], cur0,
-   intEvidence ++ [ev .refinementBoundary .controlRun false]⟩
+   intEvidence ++ [ev .refinementBoundary .controlRun false], []⟩
 
 theorem pos_eligible : eligible base pos .admission = true := by decide
 theorem pos_evaluate : evaluate base pos .admission = .eligibleForReview := by decide
@@ -623,12 +675,74 @@ theorem neg5_gaps : gaps base neg5 .admission = [(.refinementBoundary, .unmet)] 
 /-- 5u. The same adapter, which does not declare the refined input: the failed control is
 still seen. -/
 def neg5u : Candidate :=
-  ⟨[.u32], [.u32], cur0, intEvidence ++ [ev .refinementBoundary .controlRun false]⟩
+  ⟨[.u32], [.u32], cur0, intEvidence ++ [ev .refinementBoundary .controlRun false], []⟩
 
 theorem neg5u_gaps : gaps base neg5u .admission = [(.refinementBoundary, .unmet)] := by decide
 
 theorem negatives_rejected :
     [neg1, neg2, neg3, neg4, neg5, neg5u].all (fun c => !eligible base c .admission) = true := by
+  decide
+
+/-! ## Failed evidence stays an open problem until resolved -/
+
+/-- The identity before the adapter's version changed. -/
+def oldAdapter : Identity := { cur0 with adapter := 0 }
+
+/-- The failed zero-value control of the old adapter version. -/
+def oldFailure : Evidence := ev .refinementBoundary .controlRun false oldAdapter
+
+/-- 6. A stale failed control on an undeclared property after an adapter version change. -/
+def neg6 : Candidate := ⟨[.u32], [.u32], cur0, intEvidence ++ [oldFailure], []⟩
+
+/-- 7. A failed sample run (a kind no condition accepts for the lowering proof). -/
+def failedSample : Evidence := ev .loweringProof .sampleRun false
+
+def neg7 : Candidate := ⟨[.u32], [.u32], cur0, intEvidence ++ [failedSample], []⟩
+
+/-- Both pass every condition of the profile, and are still rejected: an open problem is a
+category of its own, neither unmet nor unknown. -/
+theorem neg6_neg7_rejected :
+    gaps base neg6 .admission = [] ∧ openProblems neg6 = [oldFailure] ∧
+    eligible base neg6 .admission = false ∧
+    gaps base neg7 .admission = [] ∧ openProblems neg7 = [failedSample] ∧
+    eligible base neg7 .admission = false := by
+  decide
+
+/-- The rerun of the control on the current adapter, which holds. -/
+def rerun : Evidence := ev .refinementBoundary .controlRun true
+
+def resolution (role : Role) (fix : Evidence) (failed : Evidence := oldFailure) : Resolution :=
+  ⟨failed, role, "zero-value bypass fixed by the boundary check; control rerun", fix⟩
+
+/-- Positive control: an independent review with resolving evidence clears the open problem. -/
+def posResolved : Candidate :=
+  ⟨[.u32], [.u32], cur0, intEvidence ++ [oldFailure, rerun],
+   [resolution .independentReviewer rerun]⟩
+
+theorem resolution_clears :
+    openProblems posResolved = [] ∧ eligible base posResolved .admission = true := by decide
+
+/-- What a resolution needs: not the author; resolving evidence that the candidate has; of an
+accepted kind (a passing sample does not resolve a failed sample); fresh. -/
+theorem resolution_requirements :
+    eligible base { posResolved with resolutions := [resolution .author rerun] } .admission
+      = false ∧
+    eligible base { posResolved with resolutions := [] } .admission = false ∧
+    eligible base { neg6 with resolutions := [resolution .maintainer rerun] } .admission = false ∧
+    eligible base
+      { neg7 with evidence := neg7.evidence ++ [ev .loweringProof .sampleRun true],
+                  resolutions := [resolution .maintainer (ev .loweringProof .sampleRun true)
+                    failedSample] } .admission = false ∧
+    eligible base
+      { posResolved with evidence := intEvidence ++ [oldFailure, { rerun with ident := oldAdapter }],
+                         resolutions := [resolution .maintainer { rerun with ident := oldAdapter }] }
+      .admission = false := by
+  decide
+
+/-- Every mutated rule still rejects 6 and 7: the rule does not depend on the switches. -/
+theorem mutations_keep_open_problems :
+    [base, m1, m2, m3, m4].all (fun R => !eligible R neg6 .admission && !eligible R neg7 .admission)
+      = true := by
   decide
 
 /-! ## Mutated rules -/
@@ -739,7 +853,7 @@ def projectJudged (es : List Evidence) : List Evidence :=
 /-- Rust, the `u32` fragment (`Ir.Program`, `Ir.ArrayProgram`), at the pinned revision. -/
 def rustU32 : Candidate :=
   ⟨[.u32], [.u32, .f32], cur0,
-   projectJudged intEvidence ++ [ev .targetExecution .targetExecution]⟩
+   projectJudged intEvidence ++ [ev .targetExecution .targetExecution], []⟩
 
 /-- WGSL, the same fragment. The only executed comparison with an independent oracle (the
 native `u64` SplitMix64 on lavapipe) is a by-hand record on an older runtime; the CI run
@@ -747,7 +861,7 @@ compares with the Rust output and the Lean vectors, which #377 does not count as
 def wgslU32 : Candidate :=
   ⟨[.u32], [.u32, .f32], cur0,
    (projectJudged intEvidence).filter (fun e => e.cond != .oracleAgreement) ++
-     [ev .oracleAgreement .oracleRun true lavapipeOld]⟩
+     [ev .oracleAgreement .oracleRun true lavapipeOld], []⟩
 
 /-- Go, the deferred `u32` candidate of the third-target probe (the readiness record of the
 Go follow-up). It declares no capability: the shared capability interface is closed over Rust
@@ -765,7 +879,7 @@ def goU32 : Candidate :=
    [ev .sharedContract .proof, ev .refusal .proof, ev .loweringProof .proof,
     ev .nonVacuity .witness, ev .negativeControls .controlRun true unbound,
     ev .oracleAgreement .oracleRun true unbound,
-    ev .toolchainValidation .sampleRun, ev .consumerBenefit .agentReading]⟩
+    ev .toolchainValidation .sampleRun, ev .consumerBenefit .agentReading], []⟩
 
 theorem rust_gaps :
     gaps base rustU32 .admission = [(.consumerBenefit, .unknown), (.maintenance, .unknown)] ∧
@@ -792,11 +906,13 @@ end BackendLifecycle
 
 /-! ## Axioms -/
 
+#print axioms BackendLifecycle.gaps_nil_iff
 #print axioms BackendLifecycle.eligible_iff
 #print axioms BackendLifecycle.evaluate_eligible
 #print axioms BackendLifecycle.unknown_blocks
 #print axioms BackendLifecycle.unmet_blocks
 #print axioms BackendLifecycle.failed_evidence_blocks
+#print axioms BackendLifecycle.failed_blocks_until_resolved
 #print axioms BackendLifecycle.stale_not_met
 #print axioms BackendLifecycle.status_scoped
 #print axioms BackendLifecycle.step_requires_review
@@ -813,6 +929,10 @@ end BackendLifecycle
 #print axioms BackendLifecycle.neg5_gaps
 #print axioms BackendLifecycle.neg5u_gaps
 #print axioms BackendLifecycle.negatives_rejected
+#print axioms BackendLifecycle.neg6_neg7_rejected
+#print axioms BackendLifecycle.resolution_clears
+#print axioms BackendLifecycle.resolution_requirements
+#print axioms BackendLifecycle.mutations_keep_open_problems
 #print axioms BackendLifecycle.m1_lets_neg1
 #print axioms BackendLifecycle.m4_lets_neg3
 #print axioms BackendLifecycle.m2_forces_parity
