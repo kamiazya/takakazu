@@ -5,11 +5,13 @@
 #   1. The import and package boundary, and that each root module imports every module
 #      (boundary.py, after its self-test).
 #   2. lake build of evident, then of evidentc: every module and every proof.
+#   2a. Every module of the three libraries, found from their files (boundary.py modules), has
+#      a .olean that lake build left (boundary.py built): what is listed is what Lake built.
 #   2b. EntryModules.lean: each short name that an entry module of Evident exports, and each
 #      sampled deprecated alias in EvidentStd, is the canonical declaration.
 #   3. The axioms of every theorem of both libraries (Axioms.lean lists them all, from the
-#      environment; it is run with an import of every module file of evidentc added before its
-#      own imports, so a module that the root module Evidentc does not import, built by the
+#      environment; it is run with an import of every module file of the three libraries added
+#      before its own imports, so a module that its root module does not import, built by the
 #      library's glob, is listed too): the output must equal axioms.txt, and scripts/check-axioms.py must accept
 #      it: sorryAx never, and Lean.ofReduceBool only for the theorems of evidentc named in
 #      native.txt (never for evident). The
@@ -17,6 +19,8 @@
 #      check-axioms.py is taken from the same output and only guards against a report read
 #      twice or cut short. A theorem added, renamed or removed, or a change of its axioms, therefore
 #      changes axioms.txt in the same pull request.
+#   4. discovery-test.sh: module discovery end to end, in scratch copies with fixtures that no
+#      module imports (skipped when DISCOVERY_TEST_INNER is set, as in those copies).
 #
 # Usage: tests/library/check.sh [--update]
 #   --update  rewrites axioms.txt from the current output instead of comparing with it; the
@@ -43,6 +47,9 @@ echo "== 2. build"
 (cd "$root/std" && mem lake build)
 (cd "$root" && mem lake build)
 
+echo "== 2a. lake build built every module of the three libraries"
+python3 -I "$here/boundary.py" built "$root"
+
 echo "== 2b. entry modules and deprecated aliases"
 (cd "$root" && mem lake env lean "$here/EntryModules.lean")
 
@@ -50,10 +57,11 @@ echo "== 3. axioms"
 out=$(mktemp)
 every=$(mktemp -d)
 trap 'rm -rf "$out" "$every"' EXIT
-# Every module file of evidentc, then Axioms.lean as it is. Lean reads the imports before the
-# first command, so they must come first in one file.
-(cd "$root" && find Evidentc -name '*.lean' | LC_ALL=C sort | sed 's/\.lean$//; s#/#.#g; s/^/import /'
-  cat "$here/Axioms.lean") > "$every/Axioms.lean"
+# Every module of the three libraries, from their files (boundary.py modules, the same list that
+# step 2a checks against what Lake built), then Axioms.lean as it is. Lean reads the imports
+# before the first command, so they must come first in one file.
+{ python3 -I "$here/boundary.py" modules "$root" | sed 's/^/import /'
+  cat "$here/Axioms.lean"; } > "$every/Axioms.lean"
 (cd "$root" && mem lake env lean "$every/Axioms.lean") > "$out"
 count=$(grep -c "^'" "$out" || true)
 # Non-vacuity: the libraries have theorems, so an empty list means the listing broke.
@@ -83,5 +91,10 @@ while IFS= read -r name; do
   native+=(--native "$name")
 done < "$here/native.txt"
 python3 -I "$root/scripts/check-axioms.py" check --count "$count" "${native[@]}" "$here/axioms.txt"
+
+if [ -z "${DISCOVERY_TEST_INNER:-}" ]; then
+  echo "== 4. discovery, end to end"
+  bash "$here/discovery-test.sh"
+fi
 
 echo "library: boundary, build and the axioms of $count theorems checked"

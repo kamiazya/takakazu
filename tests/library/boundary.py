@@ -3,6 +3,8 @@
 every module.
 
 Usage: boundary.py check ROOT
+       boundary.py modules ROOT
+       boundary.py built ROOT
        boundary.py self-test
 
 `check` reads the Lean sources of evidentc (ROOT/Evidentc.lean, ROOT/Evidentc/) and of the
@@ -17,13 +19,21 @@ fails when:
     imports an entry module (`Evident.<Name>`, two components) or the root module `Evident`:
     entry modules import implementation modules, never the reverse;
   * an entry module of Evident imports another entry module or the root module;
-  * a module file is neither imported by its library's root module nor built by a glob of its
-    library in lakefile.toml (`globs = ["<Library>", "<Library>.+"]`), so that `lake build` of
-    the library would not build or check it. A glob decides what is built, not what the root
-    module exports: `import <Library>` gives only the modules the root module imports;
+  * a module file is not imported by its library's root module, so that `lake build` of the
+    library would not build or check it. For a library of RELAXED (Evidentc), a module that a
+    glob of the library in lakefile.toml builds (`globs = ["<Library>", "<Library>.+"]`) need
+    not be imported by the root module. A glob decides what is built, not what the root module
+    exports: `import <Library>` gives only the modules the root module imports;
   * the root module imports a module that has no file;
   * a lakefile.toml requires a package other than the library's dependencies: evident
     requires none, evidentc requires evident only.
+
+`modules` prints, one per line, every module of the three libraries found from their files (the
+root module and every file under its directory): the one list from which check.sh builds the
+imports of the axiom listing, so a module is listed whether or not a root module imports it.
+`built` fails unless `lake build` left a .olean for each of those modules (Evident and
+EvidentStd under std/.lake, Evidentc under .lake): that what the boundary and the axiom listing
+count as the library is what Lake built.
 
 Prints one line for each problem on standard error and exits with code 1, or prints a summary
 and exits with code 0. Exit code 2: wrong usage.
@@ -45,6 +55,10 @@ LIBRARIES = {
     "EvidentStd": ("std", CORE + ("Evident", "EvidentStd"), ()),
     "Evidentc": (".", CORE + ("Evident", "Evidentc"), ("evident",)),
 }
+# The libraries whose modules may be built by a glob instead of an import of the root module.
+# Only Evidentc: the axiom listing imports every module of all three libraries, but the
+# relaxed rule is enabled where the regression test (discovery-test.sh) exercises it.
+RELAXED = ("Evidentc",)
 # The library whose implementation modules may not import its entry modules.
 LAYERED = "Evident"
 REQUIRE = re.compile(r'^\[\[require\]\]\s*\n\s*name\s*=\s*"([^"]+)"', re.M)
@@ -145,7 +159,8 @@ def problems(root):
                                      f"expected only {', '.join(sorted(allowed_globs))}")
                 globs |= set(value)
         # `<Library>.+` builds every module under the library's directory (Lake's submodule glob).
-        built = set(modules) if globs & {f"{library}.+", f"{library}.*"} else set()
+        built = set(modules) if library in RELAXED and globs & {f"{library}.+", f"{library}.*"} \
+            else set()
         for module in sorted(set(modules) - listed - built):
             found.append(f"{library}: {module} is not imported by {main.relative_to(root)} "
                          f"and not built by a glob of {library}")
@@ -154,6 +169,42 @@ def problems(root):
     # The libraries Evident and EvidentStd share std/lakefile.toml, so a problem of it is found
     # twice.
     return list(dict.fromkeys(found))
+
+
+def library_modules(root):
+    """library -> (its package directory, its modules from files, the root module first)."""
+    root = pathlib.Path(root)
+    found = {}
+    for library, (directory, _, _) in LIBRARIES.items():
+        base = root / directory
+        files = sorted((base / library).rglob("*.lean"))
+        found[library] = (base, [library] + sorted(
+            ".".join(f.relative_to(base).with_suffix("").parts) for f in files))
+    return found
+
+
+def modules(root):
+    for _, names in library_modules(root).values():
+        for name in names:
+            print(name)
+    return 0
+
+
+def built(root):
+    missing = []
+    count = 0
+    for library, (base, names) in library_modules(root).items():
+        for name in names:
+            count += 1
+            olean = base / ".lake/build/lib/lean" / (name.replace(".", "/") + ".olean")
+            if not olean.is_file():
+                missing.append(f"{library}: lake build left no {olean.relative_to(root)} for {name}")
+    for line in missing:
+        print(line, file=sys.stderr)
+    if missing:
+        return 1
+    print(f"built: lake build left a .olean for each of the {count} modules of the three libraries")
+    return 0
 
 
 def check(root):
@@ -204,6 +255,9 @@ CASES = [
      {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\n'
                        'name = "Evidentc"\nglobs = ["Evidentc", "Evidentc.+"]\n',
       "Evidentc/C.lean": "def c := 1\n"}, []),
+    ("a glob of Evident does not exempt its modules: the relaxed rule is Evidentc's only",
+     {"std/lakefile.toml": 'name = "evident"\n\n[[lean_lib]]\nname = "Evident"\nglobs = ["Evident", "Evident.+"]\n',
+      "std/Evident/C.lean": "def c := 1\n"}, ["Evident.C is not imported"]),
     ("a glob of the root module alone does not build the others",
      {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\n'
                        'name = "Evidentc"\nglobs = ["Evidentc"]\n',
@@ -266,8 +320,8 @@ def self_test():
 def main(argv):
     if len(argv) == 2 and argv[1] == "self-test":
         return self_test()
-    if len(argv) == 3 and argv[1] == "check":
-        return check(argv[2])
+    if len(argv) == 3 and argv[1] in ("check", "modules", "built"):
+        return {"check": check, "modules": modules, "built": built}[argv[1]](argv[2])
     print(__doc__, file=sys.stderr)
     return 2
 
