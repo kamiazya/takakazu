@@ -1,5 +1,5 @@
-import ModelFrontend.Reify
-import ModelFrontend.Translate
+import Evidentc.Frontend.Reify
+import Evidentc.Frontend.Translate
 
 /-!
 # Negative controls
@@ -27,7 +27,7 @@ import ModelFrontend.Translate
    its parameters (`pointFree`) are each refused with an error that names the term.
 -/
 
-namespace ModelFrontend.Negative
+namespace Evidentc.Frontend.Negative
 
 open Evidentc
 
@@ -86,7 +86,7 @@ example : Exp 1 := .var 1
 def typed (x : BitVec 32) (b : Bool) : BitVec 32 := if b then x else 0
 
 /--
-error: model_frontend: the parameter b of ModelFrontend.Negative.typed has type
+error: model_frontend: the parameter b of Evidentc.Frontend.Negative.typed has type
   Bool
 the fragment accepts parameters of type BitVec 32 only
 -/
@@ -98,7 +98,7 @@ def natLet (x : BitVec 32) : BitVec 32 :=
   x <<< k
 
 /--
-error: model_frontend: in ModelFrontend.Negative.natLet, the let k has type
+error: model_frontend: in Evidentc.Frontend.Negative.natLet, the let k has type
   Nat
 the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
 -/
@@ -138,7 +138,7 @@ theorem masked_refuted : masked 1 32 ≠ shiftBy 1 32 := by decide
 def cond (x : BitVec 32) : BitVec 32 := if x < 5 then x else 0
 
 /--
-error: model_frontend: in ModelFrontend.Negative.cond, unsupported term
+error: model_frontend: in Evidentc.Frontend.Negative.cond, unsupported term
   if x < 5 then x else 0
 the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
 -/
@@ -151,7 +151,7 @@ def rotl (x : BitVec 32) (k : Nat) : BitVec 32 := (x <<< k) ||| (x >>> (32 - k))
 def callsRotl (x : BitVec 32) : BitVec 32 := rotl x 7
 
 /--
-error: model_frontend: in ModelFrontend.Negative.callsRotl, unsupported term
+error: model_frontend: in Evidentc.Frontend.Negative.callsRotl, unsupported term
   rotl x 7
 the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
 -/
@@ -161,7 +161,7 @@ model_frontend callsRotlModel from callsRotl
 def innerLet (x : BitVec 32) : BitVec 32 := (let y := x + 1; y) * 2
 
 /--
-error: model_frontend: in ModelFrontend.Negative.innerLet, a let inside an expression
+error: model_frontend: in Evidentc.Frontend.Negative.innerLet, a let inside an expression
   have y := x + 1;
   y
 is not supported; bind it before the result
@@ -172,11 +172,11 @@ model_frontend innerLetModel from innerLet
 def pointFree : BitVec 32 → BitVec 32 := BitVec.not
 
 /--
-error: model_frontend: the value of ModelFrontend.Negative.pointFree is not written with its parameters, or its result
+error: model_frontend: the value of Evidentc.Frontend.Negative.pointFree is not written with its parameters, or its result
   BitVec 32 → BitVec 32
 is not BitVec 32
 -/
 #guard_msgs in
 model_frontend pointFreeModel from pointFree
 
-end ModelFrontend.Negative
+end Evidentc.Frontend.Negative

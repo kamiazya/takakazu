@@ -1,11 +1,11 @@
-import ModelFrontend.Term
+import Evidentc.Frontend.Term
 import Lean.Elab.Command
 
 /-!
 # Reading a model from an ordinary Lean definition
 
 `model_frontend M from f` reads the Lean definition `f` and adds two declarations: the model
-`M : ModelFrontend.Model`, its typed representation, and the theorem `M.denote_eq`, that the
+`M : Evidentc.Frontend.Model`, its typed representation, and the theorem `M.denote_eq`, that the
 model's denotation equals `f` on every input:
 
 ```
@@ -14,7 +14,9 @@ theorem M.denote_eq : ∀ (x₁ … xₖ : BitVec 32), M.denote [x₁, …, xₖ
 
 The theorem's proof is `rfl`, checked by the kernel when it is added, so the reader below is
 not trusted: a reader that built the wrong term fails with a kernel error, which fails the
-build (the unchecked constant left in the file's environment would appear as its own axiom).
+build (the unchecked constant left in the file's environment would appear as its own axiom of
+`M.denote_eq`; the library's axiom inventory does not list these generated theorems, since they
+have no declaration range, so that is not checked by the library suite).
 What the
 theorem relates is the elaborated definition, not the intent of its author; a definition that
 says something else than was meant is read as it is.
@@ -40,7 +42,7 @@ the kernel checks `denote_eq` for it like for every other term, but such a call 
 constant, not as an operation of the fragment.
 -/
 
-namespace ModelFrontend.Reify
+namespace Evidentc.Frontend.Reify
 
 open Lean Meta Elab Command
 
@@ -159,4 +161,4 @@ def elabModelFrontend : CommandElab := fun stx => do
       let value ← mkLambdaFVars xs (← mkEqRefl rhs)
       addDecl <| .thmDecl { name := name ++ `denote_eq, levelParams := [], type, value }
 
-end ModelFrontend.Reify
+end Evidentc.Frontend.Reify

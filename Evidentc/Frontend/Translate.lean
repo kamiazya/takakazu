@@ -1,4 +1,4 @@
-import ModelFrontend.Term
+import Evidentc.Frontend.Term
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
 
@@ -21,7 +21,7 @@ existing checked lowerings and their theorems (`Ir.Program.toRust?_eval`,
 `Ir.Program.toWgsl?_eval`).
 -/
 
-namespace ModelFrontend
+namespace Evidentc.Frontend
 
 open Evidentc
 
@@ -233,4 +233,4 @@ theorem Model.toChecked_lowerings {m : Model} {p : Ir.Program} (name : String)
   have hc := Model.toChecked_checked h
   exact ⟨by simp [Ir.Program.toRust?, hc], by simp [Ir.Program.toWgsl?, hc]⟩
 
-end ModelFrontend
+end Evidentc.Frontend
