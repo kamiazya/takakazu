@@ -1,0 +1,24 @@
+'Evidentc.Outcomes.Satisfies.allowed' does not depend on any axioms
+'Evidentc.Outcomes.Satisfies.covers' does not depend on any axioms
+'Evidentc.Outcomes.Satisfies.distinct' does not depend on any axioms
+'Evidentc.Outcomes.Satisfies.failureComplete' does not depend on any axioms
+'Evidentc.Outcomes.Satisfies.failureSound' does not depend on any axioms
+'Evidentc.Outcomes.Satisfies.nonVacuous' does not depend on any axioms
+'Evidentc.Outcomes.Satisfies.successComplete' does not depend on any axioms
+'Evidentc.Outcomes.Satisfies.successReachable' does not depend on any axioms
+'Evidentc.Outcomes.Satisfies.successSound' does not depend on any axioms
+'Evidentc.Outcomes.Satisfies.total' does not depend on any axioms
+'Evidentc.Outcomes.checkAll_eq_false_of_unmet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.checkAt_of_satisfies' depends on axioms: [propext]
+'Evidentc.Outcomes.checkAt_parts' depends on axioms: [propext]
+'Evidentc.Outcomes.distinctNames_pairwise' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.firstCase_eq_none_iff' depends on axioms: [propext]
+'Evidentc.Outcomes.firstCase_of_firstIdx' depends on axioms: [propext]
+'Evidentc.Outcomes.justified_of_justifiedAll' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.not_justified_of' does not depend on any axioms
+'Evidentc.Outcomes.satisfies_of_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.satisfies_of_checkAll' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.staticCheck_eq_false_of_unmet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.staticCheck_eq_true_iff_unmet_eq_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.staticCheck_parts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.witnessesSelect_spec' depends on axioms: [propext, Classical.choice, Quot.sound]

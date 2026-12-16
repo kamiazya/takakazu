@@ -607,8 +607,9 @@ jobs:
   # The shared libraries on their own, on every event: evident and evidentc are built (every
   # module file of evidentc, by the globs of its library, whether or not its root imports it),
   # their import and package boundary is checked, and the axioms of every theorem in their
-  # module files are compared with tests/library/axioms.txt (tests/library/check.sh, whose
-  # discovery test checks that with fixtures). Before this job, the
+  # module files are compared, module by module, with the committed shards in
+  # tests/library/axioms/ (tests/library/check.sh, whose discovery test checks that with
+  # fixtures). Before this job, the
   # libraries were built and their theorems' axioms reported only inside the experiments that
   # use them. It restores the same caches as the check jobs, and saves the build of the shared
   # libraries for them. It uploads the evidence of the units owned by a module of a library
@@ -669,8 +670,11 @@ jobs:
           key: ${{ steps.shared-cache.outputs.cache-primary-key }}
       # The evidence of this run for the placement report, in the form of a check job's, with
       # the suite named in the envelope (scripts/placement-collect.py, evidence_artifact). The
-      # axiom report is tests/library/axioms.txt as committed: check.sh passes only when it
-      # equals what Lean reports for every theorem of both libraries at this commit.
+      # axiom report is tests/library/axioms.txt, the aggregate that check.sh generates at this
+      # commit: check.sh deletes any earlier one before its first step and publishes it only after
+      # the shards in tests/library/axioms/ equal what Lean reports for every theorem of both
+      # libraries and scripts/check-axioms.py accepts it, so a failed run leaves none; it is
+      # copied only when check.sh succeeded.
       - name: Collect placement evidence
         if: always() && steps.run.outcome != 'skipped'
         env:

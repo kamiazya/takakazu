@@ -1,0 +1,15 @@
+'Evidentc.Backend.Negative.missing_assumption_rejected' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Negative.tested_rotation_accepted_for_tested' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Backend.Negative.tested_rotation_rejected_for_proven' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Backend.Negative.upToNaN_rejected_for_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Negative.wgslNativeRotation_flagged' depends on axioms: [propext]
+'Evidentc.Backend.Negative.wgslNativeRotation_rejects' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Negative.wgslShiftByUnbounded_flagged' depends on axioms: [propext]
+'Evidentc.Backend.Negative.wgslShiftByUnbounded_rejects' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Negative.wgslShiftBy_below32_exact' depends on axioms: [propext]
+'Evidentc.Backend.Negative.wgslShiftBy_unconditional_refuted' does not depend on any axioms
+'Evidentc.Backend.Negative.wgsl_rotation_zero_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]

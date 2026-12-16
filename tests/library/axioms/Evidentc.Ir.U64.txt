@@ -1,0 +1,66 @@
+'Evidentc.Ir.U64.Pair.eval_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.Pair.eval_hi' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.Pair.eval_lit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.Pair.eval_lo' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.Pair.eval_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.Pair.eval_shl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.Pair.eval_shr' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.Pair.eval_var' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.Pair.eval_xor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.add_append' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.div_two_pow_32' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.eval_hi16Expr' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.eval_lo16Expr' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.eval_mulHiExpr' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.execStmts_pairDecl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.hi_append' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.hi_append_lo' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.lo_append' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.mixHiRewritten_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.mixHiRewritten_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.mul_append' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.shiftLeft_append_of_ge' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.shiftLeft_append_of_lt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64.toNat_append'' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.toNat_hi16' depends on axioms: [propext]
+'Evidentc.Ir.U64.toNat_lo16' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.toNat_mulHi' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.toNat_mul_of_lt' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.ushiftRight_append_of_ge' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.U64.ushiftRight_append_of_lt' depends on axioms: [propext, Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.rewrite_fst_of_shareAll' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.shareAll_fst_of_shareChoice' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.shareAll_fst_of_shareChoice_none' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.sharedProducts_rewrite' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.sharedProducts_shareChoice_0' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.sharedProducts_shareChoice_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.sharedProducts_shareChoice_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.sharedProducts_shareChoice_3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.sharedProducts_shareChoice_4' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.sharedProducts_shareChoice_5' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.sharedProducts_shareChoice_6' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Ir.U64.0.Evidentc.Ir.U64.sharedProducts_shareChoice_7' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

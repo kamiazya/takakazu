@@ -9,10 +9,12 @@
 #
 #   1. an unimported module is built, and its theorem is listed: check.sh --update succeeds and
 #      the inventory then names the theorem, and check.sh then passes;
-#   2. an unregistered theorem is rejected: check.sh with the committed inventory fails;
+#   2. an unregistered theorem is rejected: check.sh with the committed shards fails on the
+#      missing shard of the fixture's module;
 #   3. a forbidden axiom is rejected although the inventory is updated: check.sh --update fails
 #      in scripts/check-axioms.py, naming the axiom;
 #   4. an unimported module that does not compile fails the build;
+#   after each failure, the copy has no aggregate axioms.txt (no evidence of a failed run);
 #   5. teeth: without the library's globs, case 1 fails (the boundary rejects the module), and
 #      without the generated imports of the axiom listing, case 1 fails too (the module is
 #      built but its theorem is not listed).
@@ -35,6 +37,8 @@ copy() {
   (cd "$root" && cp -a lakefile.toml lake-manifest.json lean-toolchain Evidentc.lean Evidentc std "$dest/")
   [ -d "$root/.lake" ] && cp -a "$root/.lake" "$dest/"
   cp -a "$root/tests/library" "$dest/tests/"
+  # The outer run's candidate and aggregate are not the copy's.
+  rm -f "$dest/tests/library/axioms.txt" "$dest"/tests/library/.axioms.txt.*
   cp -a "$root/scripts/lean-mem.py" "$root/scripts/check-axioms.py" "$dest/scripts/"
   if [ -n "${2:-}" ]; then
     mkdir -p "$dest/Evidentc/DiscoveryFixture"
@@ -65,6 +69,8 @@ expect_failure() {
   run "$1" "${3:-}" || rc=$?
   { [ "$rc" -ne 0 ] && [ "$rc" -ne 127 ] && grep -qF -- "$2" "$1.log"; } \
     || fail "check.sh in $(basename "$1") ${3:-} exited $rc, expected a failure that says: $2"
+  [ ! -e "$1/tests/library/axioms.txt" ] \
+    || fail "check.sh in $(basename "$1") failed but left axioms.txt"
 }
 
 # Case 1, as a function so that the teeth can run it on a copy with discovery disabled.
@@ -82,7 +88,7 @@ rm -rf "$d"
 
 echo "-- 2. an unregistered theorem is rejected"
 d=$(copy unregistered Good)
-expect_failure "$d" "DiscoveryFixture"
+expect_failure "$d" "missing shard tests/library/axioms/Evidentc.DiscoveryFixture.Good.txt"
 rm -rf "$d"
 
 echo "-- 3. a forbidden axiom is rejected although the inventory is updated"

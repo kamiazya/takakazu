@@ -1,0 +1,6 @@
+'Evidentc.Ir.Exp.decls_evalWith' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.Exp.program_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.Exp.program_decls_evalWith' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.Exp.program_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.Exp.program_evalWith' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.Exp.twoBumps_checked' depends on axioms: [propext, Classical.choice, Quot.sound]

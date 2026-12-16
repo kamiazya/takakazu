@@ -38,10 +38,11 @@ acyclic and light to import, and keep its public names stable while files move.
 6. **Run the checks, and fix until they pass.** Do not open the pull request before they pass.
    ```sh
    bash tests/library/check.sh            # boundary, entry-module rule, build, axioms
-   bash tests/library/check.sh --update   # after reviewing an intended change to axioms.txt
+   bash tests/library/check.sh --update   # after reviewing an intended change of axioms
    ```
-   Review the diff of `tests/library/axioms.txt`. Every added, removed or renamed theorem, and
-   every change of axioms, must be intended.
+   Review the diff of `tests/library/axioms/`, one shard per module (`<Module>.txt`). Every
+   added, removed, renamed or moved theorem, every new or removed shard, and every change of
+   axioms, must be intended. A moved theorem leaves one shard and enters another.
 7. **Record what you did not do.** In the pull request, list the abstractions you rejected and
    why, and any measured dependency, build or proof cost.
 

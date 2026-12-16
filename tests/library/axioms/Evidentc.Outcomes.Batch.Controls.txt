@@ -1,0 +1,15 @@
+'Evidentc.Outcomes.Batch.Controls.allOk_loses' does not depend on any axioms
+'Evidentc.Outcomes.Batch.Controls.completion_ne_index' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.Controls.completion_order_dependent' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.Controls.dispatch_loses_success' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.Controls.fill_drops' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.Controls.firstOp_schedule_dependent' does not depend on any axioms
+'Evidentc.Outcomes.Batch.Controls.minOpt_duplicate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.Controls.narrowUnion_lost' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.Controls.noErrors_lost' does not depend on any axioms
+'Evidentc.Outcomes.Batch.Controls.omitted_lost' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.Controls.omitted_not_covers' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.Controls.satCount_duplicate' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.Controls.sentinelInRange_collides' does not depend on any axioms
+'Evidentc.Outcomes.Batch.Controls.sentinelInRange_not_realizes' does not depend on any axioms
+'Evidentc.Outcomes.Batch.Controls.wrap_loses_errors' depends on axioms: [propext, Quot.sound]

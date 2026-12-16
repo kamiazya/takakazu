@@ -1,0 +1,6 @@
+'Evidentc.Ir.Storage.Framed.start' depends on axioms: [propext]
+'Evidentc.Ir.Storage.Shape.set' depends on axioms: [propext]
+'Evidentc.Ir.Storage.cellAt_set' depends on axioms: [propext]
+'Evidentc.Ir.Storage.ext_of_cellAt' depends on axioms: [propext, Quot.sound]
+'Evidentc.Ir.Storage.frame_stmts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.Storage.load_same' depends on axioms: [propext, Classical.choice, Quot.sound]

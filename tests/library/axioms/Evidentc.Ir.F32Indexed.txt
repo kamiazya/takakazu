@@ -1,0 +1,7 @@
+'Evidentc.Ir.F32IndexedProgram.checked_parts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.F32IndexedProgram.runWith_eq_run' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FIStmt.exec_inRange' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FIStmt.exec_loop' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FInv.set' depends on axioms: [propext]
+'Evidentc.Ir.execFIStmts_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execFIStmts_inRange' depends on axioms: [propext, Classical.choice, Quot.sound]

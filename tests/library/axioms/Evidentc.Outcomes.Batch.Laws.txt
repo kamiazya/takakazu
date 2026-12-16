@@ -1,0 +1,26 @@
+'Evidentc.Outcomes.Batch.firstOp_assoc' does not depend on any axioms
+'Evidentc.Outcomes.Batch.firstOp_idempotent' does not depend on any axioms
+'Evidentc.Outcomes.Batch.firstOp_identity' does not depend on any axioms
+'Evidentc.Outcomes.Batch.firstOp_not_comm' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.foldl_append_dup' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.foldl_groups' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.foldl_perm' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.minOpt_assoc' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.minOpt_comm' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.minOpt_idempotent' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.minOpt_identity' does not depend on any axioms
+'Evidentc.Outcomes.Batch.op_foldl' does not depend on any axioms
+'Evidentc.Outcomes.Batch.op_summary' does not depend on any axioms
+'Evidentc.Outcomes.Batch.orOp_assoc' does not depend on any axioms
+'Evidentc.Outcomes.Batch.orOp_comm' does not depend on any axioms
+'Evidentc.Outcomes.Batch.orOp_idempotent' does not depend on any axioms
+'Evidentc.Outcomes.Batch.orOp_identity' does not depend on any axioms
+'Evidentc.Outcomes.Batch.satAdd_assoc' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.satAdd_comm' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.satAdd_identity' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.satAdd_not_idempotent' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.schedule_independent' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.unionOp_assoc' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.unionOp_comm' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.unionOp_idempotent' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.unionOp_identity' depends on axioms: [propext, Quot.sound]
