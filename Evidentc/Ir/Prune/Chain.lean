@@ -95,6 +95,19 @@ accept exactly the checked originals (`first_ok_iff`), so they refuse the five p
 (h), (i) (`first_refuses`); they give what the earlier chains give where those accept a checked
 original (`first_eq_safe`), lower `partialProgram` unchanged (`partial_first`) and prune `faint`
 (`faint_first`).
+
+## Sixth round
+
+`narrowPrune keep` refuses a wide `ArrayProgram` that is not checked, keeps the results at the
+positions `keep` (`narrow`), and removes dead variables with `prune`; the chains `narrowRust`,
+`narrowWgsl` compose it with `arrayRust`, `arrayWgsl`. They accept exactly the checked wide
+programs whose narrowed, pruned form is checked (`narrow_ok_iff`), and what they emit returns
+the narrowed observation `narrowWords keep` of the wide original's value (`narrowRust_eval`,
+`narrowWgsl_eval`; through `narrow_eval`). On `program64` with `keep = [1]` they give what the
+first-round chains give on `lowLane` (`program64_narrow`, `program64_narrowed`). Every wide form
+of the five escapes is refused (`escapes_wide_unchecked`, `escapes_wide_refused`), also when the
+failing work is read only by a dropped result (`narrow_attempts`); `narrow_runs_isSome` gives the
+removed expressions a value in the IR, Rust and WGSL where the execution starts them.
 -/
 
 namespace Evidentc.Transform.Prune
@@ -980,5 +993,225 @@ theorem partial_first (name : String) :
     rw [(Program.pruneSafe_of_checked (Program.checked_parts partial_not_checked.1).1).2,
       partial_not_checked.2.2] at this
     cases this
+
+/-! ## Sixth round: checking the wide program, then narrowing the observation -/
+
+/-- The words at the positions `keep`, in that order; positions out of range are dropped. -/
+def narrowWords (keep : List Nat) (ws : List (BitVec 32)) : List (BitVec 32) :=
+  keep.filterMap (ws[·]?)
+
+/-- The program observing only its results at the positions `keep`. -/
+def narrow (keep : List Nat) (p : ArrayProgram) : ArrayProgram :=
+  { p with results := keep.filterMap (p.results[·]?) }
+
+theorem getElem?_bind_of_mapM {α β : Type} (f : α → Option β) :
+    ∀ (l : List α) (ws : List β), l.mapM f = some ws → ∀ i : Nat, (l[i]?).bind f = ws[i]?
+  | [], ws, h, i => by
+    simp only [List.mapM_nil, Option.pure_def, Option.some.injEq] at h
+    subst h; simp
+  | a :: l, ws, h, i => by
+    simp only [List.mapM_cons, Option.pure_def, Option.bind_eq_bind, Option.bind_eq_some_iff,
+      Option.some.injEq] at h
+    obtain ⟨b, hb, bs, hbs, rfl⟩ := h
+    cases i with
+    | zero => simp [hb]
+    | succ i => simpa using getElem?_bind_of_mapM f l bs hbs i
+
+theorem mapM_filterMap {α β : Type} (f : α → Option β) {l : List α} {ws : List β}
+    (h : l.mapM f = some ws) :
+    ∀ keep : List Nat, (keep.filterMap (l[·]?)).mapM f = some (keep.filterMap (ws[·]?))
+  | [] => rfl
+  | k :: keep => by
+    have hk := getElem?_bind_of_mapM f l ws h k
+    have ih := mapM_filterMap f h keep
+    cases hl : l[k]? with
+    | none =>
+      rw [hl] at hk
+      simp only [List.filterMap_cons, hl, ← hk, Option.bind_none, ih]
+    | some e =>
+      rw [hl] at hk
+      simp only [Option.bind_some] at hk
+      simp only [List.filterMap_cons, hl, ← hk]
+      cases hw : f e with
+      | none =>
+        rw [hw, eq_comm, List.getElem?_eq_none_iff, length_of_mapM_eq_some f l ws h,
+          ← List.getElem?_eq_none_iff] at hk
+        simp [hl] at hk
+      | some w => simp [List.mapM_cons, hw, ih]
+
+theorem inScope_after {after after' : List String → Bool}
+    (h : ∀ vs, after vs = true → after' vs = true) :
+    ∀ (ss : List Stmt) (vars muts : List String),
+      inScope vars muts after ss = true → inScope vars muts after' ss = true
+  | [], vars, _, hs => by simp only [inScope] at hs ⊢; exact h vars hs
+  | s :: ss, vars, muts, hs => by
+    cases s <;> simp only [inScope, Bool.and_eq_true] at hs ⊢ <;>
+      exact ⟨hs.1, inScope_after h ss _ _ hs.2⟩
+
+theorem mem_narrow {keep : List Nat} {p : ArrayProgram} {e : Expr}
+    (he : e ∈ (narrow keep p).results) : e ∈ p.results := by
+  obtain ⟨i, _, hi⟩ := List.mem_filterMap.1 he
+  exact List.mem_of_getElem? hi
+
+theorem narrow_scoped {keep : List Nat} {p : ArrayProgram} (hs : p.Scoped) :
+    (narrow keep p).Scoped :=
+  inScope_after (fun _ h => List.all_eq_true.2 fun e he => List.all_eq_true.1 h e (mem_narrow he))
+    p.body p.params [] hs
+
+/-- On a scoped program, the narrowed program returns the narrowed observation. -/
+theorem narrow_eval {keep : List Nat} {p : ArrayProgram} (hs : p.Scoped) (args : List (BitVec 32)) :
+    (narrow keep p).eval args = (p.eval args).map (narrowWords keep) := by
+  by_cases hp : p.params.Nodup ∧ args.length = p.params.length
+  · obtain ⟨ws, hws⟩ := ArrayProgram.eval_isSome_of_scoped hs hp
+    rw [hws]
+    revert hws
+    simp only [ArrayProgram.eval, narrow, hp, and_self, ↓reduceIte, Option.bind_eq_bind,
+      Option.bind_eq_some_iff, Option.map_some, narrowWords]
+    rintro ⟨F, hF, hr⟩
+    simp [hF, mapM_filterMap _ hr keep]
+  · simp [ArrayProgram.eval, narrow, hp]
+
+/-- Refuse a wide program that is not checked; otherwise keep the results at `keep` and remove
+dead variables with `prune`. The target value is the narrowed observation of the source value. -/
+def narrowPrune (keep : List Nat) : Checked irArray irArray where
+  run p := if p.checked then .ok (narrow keep p).prune else .error ArrayProgram.uncheckedMessage
+  inRel y x := y = x
+  outRel a b := b = a.map (narrowWords keep)
+  sound p q hq y x hyx := by
+    subst hyx
+    by_cases hc : p.checked = true
+    · simp only [hc, ↓reduceIte, Except.ok.injEq] at hq
+      subst hq
+      have hs := ArrayProgram.scoped_of_checked hc
+      show ArrayProgram.eval _ y = _
+      rw [ArrayProgram.prune_eval (narrow_scoped hs), narrow_eval hs]
+    · simp [hc] at hq
+
+def narrowRust (keep : List Nat) (name : String) : Checked irArray rustArray :=
+  (narrowPrune keep).comp (arrayRust name)
+
+def narrowWgsl (keep : List Nat) (name : String) : Checked irArray wgslArray :=
+  (narrowPrune keep).comp (arrayWgsl name)
+
+/-- (a) What the chains emit returns, on every list of arguments, the narrowed observation of
+the wide original. -/
+theorem narrowRust_eval {keep : List Nat} {name : String} {p : ArrayProgram} {f : Rust.ArrayFnDef}
+    (hf : (narrowRust keep name).run p = .ok f) (args : List (BitVec 32)) :
+    f.eval args = (p.eval args).map (narrowWords keep) := by
+  obtain ⟨b, hb, hbf⟩ := (narrowRust keep name).sound p f hf args args ⟨args, rfl, rfl⟩
+  exact hbf.symm.trans hb
+
+theorem narrowWgsl_eval {keep : List Nat} {name : String} {p : ArrayProgram} {f : Wgsl.ArrayFnDef}
+    (hf : (narrowWgsl keep name).run p = .ok f) (args : List (BitVec 32)) :
+    f.eval args = (p.eval args).map (narrowWords keep) := by
+  obtain ⟨b, hb, hbf⟩ := (narrowWgsl keep name).sound p f hf args args ⟨args, rfl, rfl⟩
+  exact hbf.symm.trans hb
+
+/-- (a) The chains accept exactly the checked wide programs whose narrowed, pruned form is
+checked. -/
+theorem narrow_ok_iff (keep : List Nat) (name : String) (p : ArrayProgram) :
+    ((∃ f, (narrowRust keep name).run p = .ok f) ↔
+      p.checked = true ∧ (narrow keep p).prune.checked = true) ∧
+    ((∃ f, (narrowWgsl keep name).run p = .ok f) ↔
+      p.checked = true ∧ (narrow keep p).prune.checked = true) := by
+  by_cases hc : p.checked = true
+  · simp only [narrowRust, narrowWgsl, Checked.comp, narrowPrune, arrayRust, arrayWgsl, hc,
+      ↓reduceIte, true_and]
+    exact ⟨ArrayProgram.toRust?_ok_iff name _, ArrayProgram.toWgsl?_ok_iff name _⟩
+  · simp [narrowRust, narrowWgsl, Checked.comp, narrowPrune, hc, Except.bind]
+
+/-- (c) Justification: on a checked wide program, every expression that the chains remove has,
+where the execution starts it, the same value in the IR, Rust and WGSL. -/
+theorem narrow_runs_isSome {keep : List Nat} {p : ArrayProgram} (hc : p.checked = true)
+    {args : List (BitVec 32)} (hp : args.length = p.params.length) {F : Env} {t : Stmt}
+    (h : Runs (paramEnv p.params args) p.body F t) {n : String} (hn : n ∈ (narrow keep p).dead)
+    {e : Expr} (ht : t = .decl n e ∨ t = .assign n e) :
+    ∃ w, e.eval F = some w ∧ Rust.Expr.eval F e.toRust = some w ∧
+      Wgsl.Expr.eval F e.toWgsl = some w :=
+  ArrayProgram.deadSafe_runs_isSome (p := narrow keep p)
+    (narrow_scoped (ArrayProgram.scoped_of_checked hc)) hp h
+    (by rw [(ArrayProgram.pruneSafe_of_checked (p := narrow keep p)
+      (ArrayProgram.checked_parts hc).1).1]; exact hn) ht
+
+/-! ### (b) `program64` narrowed to its lower word -/
+
+theorem program64_narrow : narrow [1] program64 = lowLane := rfl
+
+/-- (b) On `program64` with `keep = [1]` the chains give what the first-round array chains give
+on `lowLane`, accept it, and leave 6 of 13 statements. -/
+theorem program64_narrowed (name : String) :
+    (narrowRust [1] name).run program64 = (arrayPrunedRust name).run lowLane ∧
+    (narrowWgsl [1] name).run program64 = (arrayPrunedWgsl name).run lowLane ∧
+    (∃ f, (narrowRust [1] name).run program64 = .ok f) ∧
+    (∃ f, (narrowWgsl [1] name).run program64 = .ok f) ∧
+    stmtsSize program64.body = 13 ∧ stmtsSize (narrow [1] program64).prune.body = 6 := by
+  have hr : (narrowRust [1] name).run program64 = (arrayPrunedRust name).run lowLane := by
+    simp only [narrowRust, arrayPrunedRust, Checked.comp, narrowPrune, arrayPruneChecked,
+      program64_checked, lowLane_scoped, ↓reduceIte, program64_narrow]
+  have hw : (narrowWgsl [1] name).run program64 = (arrayPrunedWgsl name).run lowLane := by
+    simp only [narrowWgsl, arrayPrunedWgsl, Checked.comp, narrowPrune, arrayPruneChecked,
+      program64_checked, lowLane_scoped, ↓reduceIte, program64_narrow]
+  refine ⟨hr, hw, by rw [hr]; exact lowLane_rust_ok name, by rw [hw]; exact lowLane_wgsl_ok name,
+    lowLane_size.1, ?_⟩
+  rw [program64_narrow]; exact lowLane_size.2
+
+/-! ### (c) The escapes as wide programs -/
+
+/-- A wide program with the parameters and body of `p` and the results `rs`. -/
+abbrev widen (p : Program) (rs : List Expr) : ArrayProgram := ⟨p.params, p.body, rs⟩
+
+/-- (c) For each of the five escapes, every wide program with its parameters and body is not
+checked, whatever its results: each fails a rule on the body or the parameters. -/
+theorem escapes_wide_unchecked (rs : List Expr) :
+    ∀ p ∈ [trapping, emptyLoop, counterParam, counterKeyword, counterTwice],
+      (widen p rs).checked = false := by
+  have h1 : stmtsChecked trapping.body = false := by decide
+  have h2 : stmtsChecked emptyLoop.body = false := by decide
+  have h3 : (declNames counterParam.body).all (!Target.wordIn counterParam.params ·) = false := by
+    decide
+  have h4 : (counterKeyword.params ++ declNames counterKeyword.body).all Target.validName = false := by
+    decide
+  have h5 : decide ((declNames counterTwice.body).map Target.nameCode).Nodup = false := by decide
+  intro p hp
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp [ArrayProgram.checked, *]
+
+/-- (c) Hence the chains refuse every wide form of the five escapes, for every `keep`. -/
+theorem escapes_wide_refused (keep : List Nat) (name : String) (rs : List Expr) :
+    ∀ p ∈ [trapping, emptyLoop, counterParam, counterKeyword, counterTwice],
+      (¬ ∃ f, (narrowRust keep name).run (widen p rs) = .ok f) ∧
+      ¬ ∃ f, (narrowWgsl keep name).run (widen p rs) = .ok f := by
+  intro p hp
+  rw [(narrow_ok_iff keep name _).1, (narrow_ok_iff keep name _).2, escapes_wide_unchecked rs p hp]
+  simp
+
+/-- (c) Attempted counterexample: the dead `a / 0` of `trapping` read only by a result that
+narrowing drops. -/
+def trappingWide : ArrayProgram := widen trapping [.var "a", .var "y"]
+
+/-- (c) Attempted counterexample: the failing expression is itself a result that narrowing
+drops. -/
+def resultTrap : ArrayProgram where
+  params := ["a"]
+  body := []
+  results := [.var "a", .div (.var "a") (.lit 0)]
+
+/-- (c) Narrowing before the check re-opens the escape: the first-round array chain accepts the
+narrowed `trappingWide` (it removes the `a / 0`), and the ordinary lowering accepts the narrowed
+`resultTrap`. The chains of this round refuse both wide programs, for every `keep`. -/
+theorem narrow_attempts (keep : List Nat) (name : String) :
+    (∃ f, (arrayPrunedRust name).run (narrow [0] trappingWide) = .ok f) ∧
+    (narrow [0] trappingWide).dead = ["y"] ∧
+    (∃ f, (arrayRust name).run (narrow [0] resultTrap) = .ok f) ∧
+    trappingWide.checked = false ∧ resultTrap.checked = false ∧
+    (¬ ∃ f, (narrowRust keep name).run trappingWide = .ok f) ∧
+    (¬ ∃ f, (narrowWgsl keep name).run trappingWide = .ok f) ∧
+    (¬ ∃ f, (narrowRust keep name).run resultTrap = .ok f) ∧
+    ¬ ∃ f, (narrowWgsl keep name).run resultTrap = .ok f := by
+  have ht : trappingWide.checked = false := escapes_wide_unchecked _ trapping (by simp)
+  have hr : resultTrap.checked = false := by decide
+  refine ⟨(arrayPrunedRust_ok_iff name _).2 ⟨by decide, by decide⟩, by decide,
+    (ArrayProgram.toRust?_ok_iff name (narrow [0] resultTrap)).2 (by decide), ht, hr, ?_, ?_, ?_, ?_⟩ <;>
+    simp [(narrow_ok_iff keep name _).1, (narrow_ok_iff keep name _).2, ht, hr]
 
 end Evidentc.Transform.Prune
