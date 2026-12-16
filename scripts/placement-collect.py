@@ -69,7 +69,9 @@ outside this repository (ARCHIVED below). Anything else stops the collector. Whe
 commit exists and holds the result at that path, and whether last-revision is a commit of
 this repository, is not read here: the external repository is not in the repository, and
 the pull request that moves the result shows it.
-The unit is assessed as any other; its experiment is gone, so no evidence of it is read.
+The unit is assessed as any other; its experiment is gone, so no evidence of it is read,
+its dependency closure included: a destination with a closure criterion (CLOSURE_CRITERIA)
+gets no evidence for that criterion, which stays unknown.
 
 ARCHIVED. An experiment without a consumer outside this repository may be archived in this
 repository itself (docs/placement-policy.md, Archived in this repository): its units keep
@@ -1290,7 +1292,9 @@ class Collector:
         ev.assurance_and_model(required)
         criterion = CLOSURE_CRITERIA.get(destination)
         closure = None
-        if criterion in required:
+        # An external unit has no package in this repository to walk (EXTERNAL): its closure
+        # criterion gets no evidence, so it stays unknown, never met.
+        if criterion in required and "external" not in unit:
             _, closure = self.closure(unit, destination)
             ev.closure(criterion, closure, destination)
         request = {
