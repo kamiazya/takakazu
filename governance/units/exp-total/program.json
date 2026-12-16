@@ -1,29 +1,27 @@
 {
  "unit": "exp-total/program",
- "experiment": "exp-total",
+ "owner": "Evidentc.Ir.ExpTotal",
  "modules": [
-  "ExpTotal.Program",
-  "ExpTotal.Total",
-  "ExpTotal.Lower"
+  "Evidentc.Ir.ExpTotal"
  ],
  "theorems": [
-  "ExpTotal.program_checked",
-  "ExpTotal.program_evalWith",
-  "ExpTotal.program_eval",
-  "ExpTotal.total",
-  "ExpTotal.value_of_isNaN",
-  "ExpTotal.value_of_not_lt_H",
-  "ExpTotal.value_of_lt_nx",
-  "ExpTotal.expC_eq_value",
-  "ExpTotal.guarded_checked",
-  "ExpTotal.guarded_evalWith",
-  "ExpTotal.guarded_eval",
-  "ExpTotal.rust_evalF32",
-  "ExpTotal.wgsl_evalF32",
-  "ExpTotal.wgsl_noConstArith"
+  "Evidentc.Ir.ExpTotal.program_checked",
+  "Evidentc.Ir.ExpTotal.program_evalWith",
+  "Evidentc.Ir.ExpTotal.program_eval",
+  "Evidentc.Ir.ExpTotal.total",
+  "Evidentc.Ir.ExpTotal.value_of_isNaN",
+  "Evidentc.Ir.ExpTotal.value_of_not_lt_H",
+  "Evidentc.Ir.ExpTotal.value_of_lt_nx",
+  "Evidentc.Ir.ExpTotal.expC_eq_value",
+  "Evidentc.Ir.ExpTotal.guarded_checked",
+  "Evidentc.Ir.ExpTotal.guarded_evalWith",
+  "Evidentc.Ir.ExpTotal.guarded_eval",
+  "Evidentc.Ir.ExpTotal.rust_evalF32",
+  "Evidentc.Ir.ExpTotal.wgsl_evalF32",
+  "Evidentc.Ir.ExpTotal.wgsl_noConstArith"
  ],
  "destinations": [
   "evidentc-core"
  ],
- "scope": "e^x on every f32 bit pattern as a program of the shared IR from today's FExpr operations and a renamed splice of Evidentc.Ir.Exp.program (selectLt for the thresholds, the argument halved and squared outside |x| <= 87, t clamped to [1, 254], +inf as 1 / (q - q)), checked, with its value over every binary32 interface, a value on every bit pattern, a NaN returned unchanged, +inf from H = 88.72283935546875 up and +0 where 0 - x exceeds 103.972076416015625 (x below L = -103.972076416015625 by ExpTotal.Bound.flush, with mathlib), the guard (x on |x| <= 87, +0 otherwise) as a program, and its Rust and WGSL lowerings; Lean core and evidentc only (the agreement with Exp.program, the guard's characterization and the error bounds need mathlib and are in ExpTotal.Bound of the same experiment), Lean v4.19.0"
+ "scope": "e^x on every f32 bit pattern as a program of the shared IR from FExpr operations and a renamed splice of Evidentc.Ir.Exp.program (selectLt for the thresholds, the argument halved and squared outside x < P and 0 - x < P with P the successor of 87, t clamped to [1, 254], +inf as 1 / (q - q)), checked, with its value over every binary32 interface, a value on every bit pattern, a NaN returned unchanged, +inf for +inf and for finite x not below H = 88.72283935546875, +0 for -inf and for finite x where 0 - x exceeds 103.972076416015625, the clamped splice equal to Exp.value where u32(t) is between 1 and 253, the guard (x where x < P and 0 - x < P, +0 otherwise) followed by Exp.program as a checked program with its value, and Rust and WGSL lowerings that return the program's value, with no +, -, * or / of the WGSL function a const-expression; Lean core and evidentc only, no statement over the reals"
 }
