@@ -1,5 +1,5 @@
-import StorageLowering.Theorem
-import StorageLowering.Uniform
+import Evidentc.Ir.Storage.Theorem
+import Evidentc.Ir.Storage.Uniform
 
 /-!
 # The kernel with a uniform binding leaves the arrays of the program with parameters
@@ -20,7 +20,7 @@ without the parameters; it has the same value with them bound below the counters
 (`eval_append`).
 -/
 
-namespace StorageLowering
+namespace Evidentc.Ir.Storage
 
 open Evidentc
 
@@ -294,4 +294,4 @@ theorem toUKernel?_dispatch (name : String) (p : UProgram) (k : UKernel)
 
 end Main
 
-end StorageLowering
+end Evidentc.Ir.Storage

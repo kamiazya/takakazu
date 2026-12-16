@@ -1040,6 +1040,18 @@ name = "Alpha"
         fail(f"a well-formed archived unit: exit {code}: {err.strip()}")
     else:
         print("read: a well-formed archived unit")
+    # An archived module unit lists modules and theorems that its experiment, gone from this
+    # repository, held: they are at its pinned commit, so reading them here is no problem.
+    module_archived = build(tmp, unit_files([{
+        **moved_unit(destinations=("evidentc-core",), commit="5" * 40, path="experiments/gone"),
+        "unit": "gone/kernel", "modules": ["Gone.Kernel"], "theorems": ["Gone.kernel_eval"]}]))
+    code, _, err = collect_raw("graph", str(module_archived), "alpha/package", "evidentc-core",
+                               "--assess", assess)
+    stray = [line for line in err.splitlines() if "gone/kernel" in line]
+    if code != 0 or stray:
+        fail(f"an archived module unit: exit {code}, problems {stray}")
+    else:
+        print("read: an archived module unit, without reading its modules")
     # An archived unit whose destination has a closure criterion is assessed without a
     # closure: it has no package here, and the criterion stays unknown rather than met.
     core_archived = build(tmp, unit_files([moved_unit(destinations=("evidentc-core",),

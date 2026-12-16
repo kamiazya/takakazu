@@ -1,22 +1,23 @@
 {
  "unit": "storage-lowering/lowering",
  "experiment": "storage-lowering",
+ "owner": "Evidentc.Ir.Storage",
  "modules": [
-  "StorageLowering.Kernel",
-  "StorageLowering.Lower",
-  "StorageLowering.Frame",
-  "StorageLowering.Fold",
-  "StorageLowering.Theorem"
+  "Evidentc.Ir.Storage.Kernel",
+  "Evidentc.Ir.Storage.Lower",
+  "Evidentc.Ir.Storage.Frame",
+  "Evidentc.Ir.Storage.Fold",
+  "Evidentc.Ir.Storage.Theorem"
  ],
  "theorems": [
-  "StorageLowering.toKernel?_dispatch",
-  "StorageLowering.toKernel_valid",
-  "StorageLowering.checkFacts",
-  "StorageLowering.frame_stmts",
-  "StorageLowering.fold_eq",
-  "StorageLowering.fold_frames",
-  "StorageLowering.execFIStmts_nestBody",
-  "StorageLowering.foldlM_filter"
+  "Evidentc.Ir.Storage.toKernel?_dispatch",
+  "Evidentc.Ir.Storage.toKernel_valid",
+  "Evidentc.Ir.Storage.checkFacts",
+  "Evidentc.Ir.Storage.frame_stmts",
+  "Evidentc.Ir.Storage.fold_eq",
+  "Evidentc.Ir.Storage.fold_frames",
+  "Evidentc.Ir.Storage.execFIStmts_nestBody",
+  "Evidentc.Ir.Storage.foldlM_filter"
  ],
  "destinations": [
   "evidentc-core"

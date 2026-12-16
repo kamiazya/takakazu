@@ -1,17 +1,17 @@
-import StorageLowering.Lower
+import Evidentc.Ir.Storage.Lower
 
 /-!
 # Scalar parameters of the per-cell kernel, in a uniform binding
 
 A `UProgram` is an `f32` indexed program (`core`) with `f32` and `u32` scalar parameters, as
-in `experiments/scalar-params` (`ScalarParams.ParamProgram`): the body reads an `f32` parameter
-as a loaded value (`Ir.FExpr.var`) and a `u32` parameter as a counter (`Ir.Expr.var`), and
+`Evidentc.Ir.ParamProgram` (`Evidentc.Ir.Params`): the body reads an `f32` parameter as a loaded
+value (`Ir.FExpr.var`) and a `u32` parameter as a counter (`Ir.Expr.var`), and
 `UProgram.runWith` binds the parameters once, with `Evidentc.Ir.bindParams`, and runs the core
-body from those environments. An experiment cannot require another one without leaving the
-dependency closure of `evidentc-core`, so the definition is written here again with the same
+body from those environments. The definition was written while both were experiments, which
+cannot require one another, so it repeats that of `Evidentc.Ir.ParamProgram` with the same
 meaning; that the two are the same is stated, not proven.
 
-A `UKernel` is a per-cell `Kernel` of this experiment with scalar parameters read from one
+A `UKernel` is a per-cell `Kernel` of `Evidentc.Ir.Storage` with scalar parameters read from one
 uniform binding, a struct with one member per parameter, in the order of the parameters:
 
 ```
@@ -54,7 +54,7 @@ value of the member `p`. What this assumes about WGSL and the host, beyond `Kern
 
 ## The check
 
-`uPerCellChecked` is the per-cell check of `StorageLowering.Lower` (`perCellWith`) with
+`uPerCellChecked` is the per-cell check of `Evidentc.Ir.Storage.Lower` (`perCellWith`) with
 `F32IndexedProgram.checked` replaced by `UProgram.checked`, the check of scalar-params without
 its rule that every parameter is read (an unread `let` is not an error in WGSL): the
 parameters are in scope at the start of the body, and their names, the arrays' and the
@@ -66,7 +66,7 @@ that reads a parameter is refused.
 This module depends on Lean core and the shared evidentc library only.
 -/
 
-namespace StorageLowering
+namespace Evidentc.Ir.Storage
 
 open Evidentc
 open Evidentc.Template (fill)
@@ -245,4 +245,4 @@ def uPerCellMessage : String :=
 def toUKernel? (name : String) (p : UProgram) : Except String UKernel :=
   if uPerCellChecked p && uEntryNameOk name p then .ok (toUKernel name p) else .error uPerCellMessage
 
-end StorageLowering
+end Evidentc.Ir.Storage

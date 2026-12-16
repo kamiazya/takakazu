@@ -1,10 +1,10 @@
-import StorageLowering.Kernel
-import StorageLowering.Lower
-import StorageLowering.Frame
-import StorageLowering.Fold
-import StorageLowering.Theorem
+import Evidentc.Ir.Storage.Kernel
+import Evidentc.Ir.Storage.Lower
+import Evidentc.Ir.Storage.Frame
+import Evidentc.Ir.Storage.Fold
+import Evidentc.Ir.Storage.Theorem
 import StorageLowering.Stencil
 import StorageLowering.Wave
-import StorageLowering.Uniform
-import StorageLowering.UniformTheorem
+import Evidentc.Ir.Storage.Uniform
+import Evidentc.Ir.Storage.UniformTheorem
 import StorageLowering.UniformWave

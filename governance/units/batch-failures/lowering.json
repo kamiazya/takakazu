@@ -1,19 +1,19 @@
 {
  "unit": "batch-failures/lowering",
- "experiment": "batch-failures",
+ "owner": "Evidentc.Outcomes.Batch",
  "modules": [
-  "BatchFailures.Layout",
-  "BatchFailures.Lowering"
+  "Evidentc.Outcomes.Batch.Layout",
+  "Evidentc.Outcomes.Batch.Lowering"
  ],
  "theorems": [
-  "BatchFailures.Layout.run_batch",
-  "BatchFailures.Layout.run_observe",
-  "BatchFailures.Layout.run_mask_bit",
-  "BatchFailures.Layout.run_sentinel_decode",
-  "BatchFailures.Layout.run_batchReverse",
-  "BatchFailures.Layout.rust_run",
-  "BatchFailures.Layout.wgsl_run",
-  "BatchFailures.Layout.lowered_batch"
+  "Evidentc.Outcomes.Batch.Layout.run_batch",
+  "Evidentc.Outcomes.Batch.Layout.run_observe",
+  "Evidentc.Outcomes.Batch.Layout.run_mask_bit",
+  "Evidentc.Outcomes.Batch.Layout.run_sentinel_decode",
+  "Evidentc.Outcomes.Batch.Layout.run_batchReverse",
+  "Evidentc.Outcomes.Batch.Layout.rust_run",
+  "Evidentc.Outcomes.Batch.Layout.wgsl_run",
+  "Evidentc.Outcomes.Batch.Layout.lowered_batch"
  ],
  "destinations": [
   "evidentc-core"

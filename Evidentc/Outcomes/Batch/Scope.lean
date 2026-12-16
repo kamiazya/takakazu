@@ -1,4 +1,4 @@
-import BatchFailures.Batch
+import Evidentc.Outcomes.Batch.Batch
 
 /-!
 # Invalidation scope and dependency-aware propagation
@@ -31,7 +31,7 @@ is mathematically valid for exactly the outputs whose inputs succeeded, and each
 output of a batch in which every element succeeded with the same values at those inputs.
 -/
 
-namespace BatchFailures
+namespace Evidentc.Outcomes.Batch
 
 open Evidentc.Outcomes
 
@@ -300,4 +300,4 @@ theorem stage_run {α : Type} (f : α → Outcome β ε) (xs : List α) (σ : Li
   rw [observe_run f xs σ hc, List.filterMap_map]
   simp only [Function.comp_def, id, List.filterMap_some]
 
-end BatchFailures
+end Evidentc.Outcomes.Batch
