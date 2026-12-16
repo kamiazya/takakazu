@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "an 8x8 bit pattern tiled over the bytes of an image word, as Rust and WESL, Lean v4.19.0"
+ "scope": "an 8x8 bit pattern tiled over the bytes of an image word, as Rust and WESL, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "746b2427a096d0b38d84c4c809342878c3a179f8",
+  "path": "experiments/tile-pattern",
+  "last-revision": "746b2427a096d0b38d84c4c809342878c3a179f8"
+ }
 }
