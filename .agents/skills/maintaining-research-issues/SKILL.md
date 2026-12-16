@@ -50,8 +50,8 @@ python3 -I .agents/skills/maintaining-research-issues/scripts/drift_check.py sca
 python3 -I .agents/skills/maintaining-research-issues/scripts/drift_check.py scan DIR
 ```
 
-- **Input:** `ITEMS.json` is a list of issues in the GitHub REST shape, with `number` and `body`. `DIR` holds `<number>.md` files.
+- **Input:** `ITEMS.json` is a list of issues in the GitHub REST shape, with `number` and `body`. `DIR` holds `<number>.md` files; to check a draft body or a handoff note, save it as `0.md` in an empty directory.
 - **What it flags:** sentences that still set up research through a new `experiments/` package or a legacy experiment placement unit.
-- **What it does not flag:** historical references to existing experiments, migration work that moves or retires them, the placement policy as the admission route, questions, and quoted old text (block quotes, `Superseded:` notes).
+- **What it does not flag:** historical references to existing experiments, migration work that moves or retires them, the placement policy as the admission route, incubation on a branch under that policy, questions, and quoted old text (block quotes, `Superseded:` notes).
 - **It is a reviewer aid, not a gate.** It misses rephrasings it has no pattern for, and its examples come mostly from this repository's own wording, so a clean scan does not show that a body is consistent with the decision: read the bodies too. A finding is a sentence to read, and a record reviewed as policy or migration history can be skipped with `--exclude N,M`.
-- **When the decision changes again,** update its patterns and self-test examples together.
+- **It knows only the experiment-placement decision.** For a different decision (for example a new evidence format), its patterns do not apply: run the checklist by reading, and add patterns and self-test examples only if the wording repeats across many items.

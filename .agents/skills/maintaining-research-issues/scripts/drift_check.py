@@ -71,6 +71,8 @@ POSITIVE = [
     ("preregistered-experiment", r"\bpre-?registered experiment\b"),
     ("independent-experiments-gate", r"\bindependent experiments? (?:demonstrate|precede|compare|first|before)\w*\b"),
     ("merged-to-main", r"\b" + _PATH + r"\S*[^.;]{0,40}\bmerged? (?:in)?to main\b"),
+    ("experiments-on-main", r"\b" + _PATH + r"\S*[^.;]{0,40}\bon main\b"),
+    ("add-units", r"\b(?:add|create|open|introduce)\w*\b(?:(?!\b(?:no|not|never)\b)[^.;]){0,40}?\b(?:placement|experiment|result) units?\b"),
 ]
 POS = [(name, re.compile(rx, re.I)) for name, rx in POSITIVE]
 
@@ -86,6 +88,11 @@ HISTORY = re.compile(
     r"\b(?:historically|previously|formerly|originally|earlier\b(?! than)|used to|before #\d+|until #\d+|"
     r"said|wrote|(?:was|were|had been) (?:moved|retired|removed|deleted|migrated|replaced|never created)|"
     r"never created|instruct\w*|obsolete|legacy route|drift)\b", re.I)
+# Incubation on a branch under the placement policy in force (version 5 keeps the
+# incubating result in experiments/<name>/ on that branch) is not drift.
+INCUBATION = re.compile(r"\bincubat\w*\b", re.I)
+INCUBATION_ROUTE = re.compile(r"\b(?:branch|placement policy)\b", re.I)
+ON_MAIN = re.compile(r"\bon main\b", re.I)
 CLAUSE_BREAK = re.compile(r"[,;:()]|\bbut\b|\bthen\b", re.I)
 
 
@@ -116,6 +123,8 @@ def check(text):
     for s, quoted in sentences(text or ""):
         if quoted or s.rstrip().endswith("?") or HISTORY.search(s):
             continue  # quoted old text, a question, or a historical/meta remark
+        if INCUBATION.search(s) and INCUBATION_ROUTE.search(s) and not ON_MAIN.search(s):
+            continue  # incubation on a branch under the placement policy
         for name, rx in POS:
             if any(not negated(s, m.start()) for m in rx.finditer(s)):
                 out.append((name, s))
@@ -178,8 +187,14 @@ POS_EX = [
     "Keep the code in `experiments/fusion` until the abstraction is stable.",
     "Research experiment first, then promote the result to the shared library.",
     "Follow-up work is scoped as independent experiments before any shared abstraction or public packaging is adopted.",
+    # from the second independent review
+    "Add a placement unit for each lemma.",
+    "Incubate it in experiments/ on main.",
 ]
 NEG_EX = [
+    "It adds no `experiments/` directory, no placement unit and no CI job.",
+    "On the research branch, keep the incubating result in experiments/foo/ with its unit, per placement policy v5.",
+    "Incubation on the branch keeps the result in `experiments/<name>/` with its unit until the admission pull request.",
     "The integer-prng experiment added a first contract layer (see #2).",
     "A theorem instantiates `Binary32Ops` with `ℝ` (as in `experiments/derive-rayleigh`).",
     "The storage-lowering experiment establishes a scoped loop-to-per-cell equivalence.",
