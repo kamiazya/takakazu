@@ -1,4 +1,4 @@
-import StorageLowering.UniformTheorem
+import Evidentc.Ir.Storage.UniformTheorem
 import StorageLowering.Wave
 
 /-!
@@ -25,7 +25,7 @@ What the two programs compute is tested against a Python implementation of the f
 
 namespace StorageLowering.Wave
 
-open Evidentc
+open Evidentc Evidentc.Ir.Storage
 
 /-! ## The wave step with its coefficients as parameters -/
 
