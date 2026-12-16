@@ -26,6 +26,10 @@ step in the issue that carries the migration, so that a reviewer can check it.
    policy that admits durable results are not drift.
 6. **Track the exceptions.** List each record left unchanged on purpose, with the reason, and
    each unresolved case, with what decides it.
+   When an old pull request is closed instead of updated, first record on it the branch, the
+   head SHA and the commits, the results with their evidence status (proved, tested, argued,
+   unverified), the stated caveats such as semantic differences, and the issue that tracks the
+   re-evaluation; keep the branch. Closing the pull request does not close that question.
 7. **Verify and reconcile.** Re-read the updated bodies from the API, record exactly when that
    read happened and which items were opened or closed since the snapshot, run the drift check
    on them, and resolve any contradiction between the new decision and a document still in force

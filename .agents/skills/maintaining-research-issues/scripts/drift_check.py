@@ -71,7 +71,7 @@ POSITIVE = [
     ("preregistered-experiment", r"\bpre-?registered experiment\b"),
     ("independent-experiments-gate", r"\bindependent experiments? (?:demonstrate|precede|compare|first|before)\w*\b"),
     ("merged-to-main", r"\b" + _PATH + r"\S*[^.;]{0,40}\bmerged? (?:in)?to main\b"),
-    ("experiments-on-main", r"\b" + _PATH + r"\S*[^.;]{0,40}\bon main\b"),
+    ("experiments-on-main", r"\b" + _PATH + r"\S*[^.;]{0,40}\bon (?:the )?(?:main\b|default branch\b)"),
     ("add-units", r"\b(?:add|create|open|introduce)\w*\b(?:(?!\b(?:no|not|never)\b)[^.;]){0,40}?\b(?:placement|experiment|result) units?\b"),
 ]
 POS = [(name, re.compile(rx, re.I)) for name, rx in POSITIVE]
@@ -92,7 +92,11 @@ HISTORY = re.compile(
 # incubating result in experiments/<name>/ on that branch) is not drift.
 INCUBATION = re.compile(r"\bincubat\w*\b", re.I)
 INCUBATION_ROUTE = re.compile(r"\b(?:branch|placement policy)\b", re.I)
-ON_MAIN = re.compile(r"\bon main\b", re.I)
+# ...unless the same sentence also sets up a permanent entry, a new package or units, or main.
+INCUBATION_RISK = re.compile(r"\b(?:on main|main branch|default branch|permanent\w*|register\w*|new|creat\w*|add\w*|"
+                             r"(?:placement|experiment|result) units?)\b", re.I)
+# Adding result units at admission, through the placement policy, is the route in force.
+ADMISSION = re.compile(r"\badmi(?:t|ts|tted|ssion)\b", re.I)
 CLAUSE_BREAK = re.compile(r"[,;:()]|\bbut\b|\bthen\b", re.I)
 
 
@@ -123,9 +127,11 @@ def check(text):
     for s, quoted in sentences(text or ""):
         if quoted or s.rstrip().endswith("?") or HISTORY.search(s):
             continue  # quoted old text, a question, or a historical/meta remark
-        if INCUBATION.search(s) and INCUBATION_ROUTE.search(s) and not ON_MAIN.search(s):
+        if INCUBATION.search(s) and INCUBATION_ROUTE.search(s) and not INCUBATION_RISK.search(s):
             continue  # incubation on a branch under the placement policy
         for name, rx in POS:
+            if name == "add-units" and ADMISSION.search(s):
+                continue
             if any(not negated(s, m.start()) for m in rx.finditer(s)):
                 out.append((name, s))
                 break
@@ -190,9 +196,16 @@ POS_EX = [
     # from the second independent review
     "Add a placement unit for each lemma.",
     "Incubate it in experiments/ on main.",
+    # from the final review
+    "Incubate on a branch, then create a permanent `experiments/foo` entry and register its placement unit.",
+    "Incubate it on a branch and add a placement unit for each lemma.",
+    "Incubate it in experiments/foo on the main branch.",
+    "Following the placement policy, incubate the study in a new experiments/ package.",
 ]
 NEG_EX = [
     "It adds no `experiments/` directory, no placement unit and no CI job.",
+    "Admission adds result units through the placement policy v5.",
+    "When admitted, add placement units under the placement policy.",
     "On the research branch, keep the incubating result in experiments/foo/ with its unit, per placement policy v5.",
     "Incubation on the branch keeps the result in `experiments/<name>/` with its unit until the admission pull request.",
     "The integer-prng experiment added a first contract layer (see #2).",
