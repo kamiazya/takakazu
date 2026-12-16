@@ -388,14 +388,15 @@ final public name is chosen). It holds what generators share regardless of their
   says whose restriction it is and whether a lowering theorem needs it, and the check is
   exactly the absence of issues (`Split`, `Program.checked_iff_split`). The Rust and WGSL
   lowering theorems need only the IR's validity and their own target's legality (`RustLegal`,
-  `WgslLegal`, `Program.toRust_eval_of`, `Program.toWgsl_eval_of`). A capability interface
+  `WgslLegal`, `Program.toRust_eval_of_legal`, `Program.toWgsl_eval_of_legal`). A capability interface
   says what a backend realizes, with which relation to the IR and which assurance, and a
   legalization accepts a program with a proof of the target's legality or rejects it with
   explicit diagnostics (`Capability`, `legalize_ok`). The Rust and WGSL adapters reuse the
   shared lowerings unchanged (`Adapter`), and their prerequisites are declared exactly
   (`Declarations`). The same split is made for `Ir.ArrayProgram` (`Array`). Open adapters
   carry their own legality and issue type (`Open`). Controls show the capability differences
-  between the targets (`Difference`, `ArrayDifference`, `Negative`). Moved from
+  between the targets (`Difference`, `ArrayDifference`) and reject wrong declarations
+  (`Negative`). Moved from
   experiments/target-capabilities, whose demonstration on two models is archived as
   target-capabilities-models.
 

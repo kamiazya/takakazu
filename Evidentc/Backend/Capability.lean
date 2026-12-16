@@ -76,8 +76,8 @@ inductive Relation where
   deriving DecidableEq, Repr
 
 /-! The binary32 vocabulary of `Relation.accepts`: the same definitions as the comparator
-contracts of experiments/conformance-harness (`isNaN`, `key`, `ulpDist`), repeated here so that
-the library does not depend on that experiment. -/
+contracts of tests/conformance-harness (`isNaN`, `key`, `ulpDist`), repeated here so that
+the library does not depend on that suite. -/
 namespace F32
 
 /-- The bit pattern is a binary32 NaN: exponent field all ones, nonzero trailing significand. -/
