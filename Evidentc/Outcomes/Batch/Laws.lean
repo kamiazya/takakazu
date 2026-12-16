@@ -42,10 +42,8 @@ def summary (e : A) (b : List A) : A := b.foldl op e
 
 /-- With associativity, `op s` moves into the start of a fold. -/
 theorem op_foldl [Std.Associative op] (s t : A) (xs : List A) :
-    op s (xs.foldl op t) = xs.foldl op (op s t) := by
-  induction xs generalizing t with
-  | nil => rfl
-  | cons x xs ih => rw [List.foldl_cons, List.foldl_cons, ih, Std.Associative.assoc (op := op)]
+    op s (xs.foldl op t) = xs.foldl op (op s t) :=
+  List.foldl_assoc.symm
 
 /-- With associativity and a right identity `e`, a state combined with the summary of a group
 is the fold of the group from that state. -/
