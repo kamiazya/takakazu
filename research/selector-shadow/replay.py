@@ -72,7 +72,7 @@ def parse_discover(log):
     names = None
     if matrix:
         try:
-            names = sorted(m["experiment"] for job in json.loads(matrix.group(1))["include"] for m in job["members"])
+            names = sorted(m["experiment"] for job in json.loads(matrix.group(1))["include"] for m in job.get("members", [job]))
         except (ValueError, KeyError, TypeError):
             names = None
     reasons = re.findall(r"Z selection: (.*)", text)
@@ -101,7 +101,7 @@ def rerun_matrix(repo, base, head):
     if p.returncode != 0:
         return {"error": p.stderr[-500:]}
     out = dict(line.split("=", 1) for line in p.stdout.splitlines() if "=" in line)
-    names = sorted(m["experiment"] for job in json.loads(out["matrix"])["include"] for m in job["members"])
+    names = sorted(m["experiment"] for job in json.loads(out["matrix"])["include"] for m in job.get("members", [job]))
     return {"names": names, "total": int(out["total"])}
 
 

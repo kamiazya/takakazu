@@ -1,0 +1,263 @@
+{
+ "runs_replayed": 314,
+ "runs_completed": 209,
+ "distinct_heads": 314,
+ "matrix_rerun_disagreements": [
+  "49703088558",
+  "49520996709"
+ ],
+ "failed_job_ids": 1310,
+ "failed_runs": 119,
+ "fn_candidates": [
+  {
+   "run": "49520527503",
+   "branch": "float-model-bridge",
+   "job": "generation",
+   "job_id": 152458529323,
+   "id": "generation",
+   "group_size": 1,
+   "precise": false,
+   "strict": false,
+   "matrix": true
+  },
+  {
+   "run": "49513645948",
+   "branch": "float-model-bridge",
+   "job": "generation",
+   "job_id": 152434588245,
+   "id": "generation",
+   "group_size": 1,
+   "precise": false,
+   "strict": false,
+   "matrix": true
+  }
+ ],
+ "precise_selects_everything": 82,
+ "strict_selects_everything": null,
+ "cost_job_minutes_total": {
+  "full": 34235.7,
+  "matrix": 27172.6,
+  "strict": 23172.6,
+  "precise": 22609.7
+ },
+ "saving": {
+  "matrix_vs_full": {
+   "total_saving_share": 0.2063,
+   "median_saving_share": 0.0,
+   "mean_saving_share": 0.2293,
+   "runs_with_any_saving": 59,
+   "total_saved_job_minutes": 7063.1
+  },
+  "precise_vs_full": {
+   "total_saving_share": 0.3396,
+   "median_saving_share": 0.1285,
+   "mean_saving_share": 0.3786,
+   "runs_with_any_saving": 125,
+   "total_saved_job_minutes": 11626.1
+  },
+  "precise_vs_matrix": {
+   "total_saving_share": 0.1679,
+   "median_saving_share": 0.0017,
+   "mean_saving_share": 0.2651,
+   "runs_with_any_saving": 110,
+   "total_saved_job_minutes": 4562.9
+  },
+  "strict_vs_matrix": {
+   "total_saving_share": 0.1472,
+   "median_saving_share": 0.0013,
+   "mean_saving_share": 0.2412,
+   "runs_with_any_saving": 109,
+   "total_saved_job_minutes": 4000.0
+  },
+  "strict_vs_full": {
+   "total_saving_share": 0.3231,
+   "median_saving_share": 0.0059,
+   "mean_saving_share": 0.3548,
+   "runs_with_any_saving": 125,
+   "total_saved_job_minutes": 11063.2
+  }
+ },
+ "by_era": {
+  "single": {
+   "precise_vs_matrix": {
+    "total_saving_share": 0.1577,
+    "median_saving_share": 0.0,
+    "mean_saving_share": 0.1682,
+    "runs_with_any_saving": 38,
+    "total_saved_job_minutes": 3242.7
+   },
+   "precise_vs_full": {
+    "total_saving_share": 0.3088,
+    "median_saving_share": 0.0013,
+    "mean_saving_share": 0.3425,
+    "runs_with_any_saving": 53,
+    "total_saved_job_minutes": 7737.5
+   },
+   "matrix_vs_full": {
+    "total_saving_share": 0.1794,
+    "median_saving_share": 0.0,
+    "mean_saving_share": 0.19,
+    "runs_with_any_saving": 20,
+    "total_saved_job_minutes": 4494.8
+   }
+  },
+  "groups": {
+   "precise_vs_matrix": {
+    "total_saving_share": 0.1997,
+    "median_saving_share": 0.1537,
+    "mean_saving_share": 0.354,
+    "runs_with_any_saving": 72,
+    "total_saved_job_minutes": 1320.2
+   },
+   "precise_vs_full": {
+    "total_saving_share": 0.4236,
+    "median_saving_share": 0.1537,
+    "mean_saving_share": 0.4118,
+    "runs_with_any_saving": 72,
+    "total_saved_job_minutes": 3888.6
+   },
+   "matrix_vs_full": {
+    "total_saving_share": 0.2798,
+    "median_saving_share": 0.0,
+    "mean_saving_share": 0.2652,
+    "runs_with_any_saving": 39,
+    "total_saved_job_minutes": 2568.4
+   }
+  }
+ },
+ "selector_seconds": {
+  "median": 7.92,
+  "max": 15.58
+ },
+ "unmodelled_jobs": [],
+ "precise_everything_first_cause": [
+  [
+   ".github/workflows",
+   22
+  ],
+  [
+   "lean-toolchain",
+   16
+  ],
+  [
+   ".agents/*",
+   10
+  ],
+  [
+   "tests/*",
+   10
+  ],
+  [
+   "scripts/*",
+   7
+  ],
+  [
+   ".gitignore",
+   6
+  ],
+  [
+   "experiments/*",
+   4
+  ],
+  [
+   "governance/*",
+   3
+  ],
+  [
+   "lakefile.toml",
+   2
+  ],
+  [
+   "research/*",
+   1
+  ],
+  [
+   "Probe.lean",
+   1
+  ]
+ ],
+ "precise_vs_matrix_decomposition_job_minutes": {
+  "suites": 925.3,
+  "experiments_and_always": 3637.7,
+  "strict_minus_precise": 562.9
+ },
+ "by_window": {
+  "before #658 window (2026-12-12)": {
+   "completed_runs": 26,
+   "branches": 13,
+   "job_minutes": {
+    "full": 6549.7,
+    "matrix": 4114.6,
+    "strict": 3638.9,
+    "precise": 3521.8
+   },
+   "precise_vs_matrix": {
+    "total_saving_share": 0.1441,
+    "median_saving_share": 0.0011,
+    "mean_saving_share": 0.0495,
+    "runs_with_any_saving": 14,
+    "total_saved_job_minutes": 592.8
+   },
+   "precise_vs_full": {
+    "total_saving_share": 0.4623,
+    "median_saving_share": 0.4753,
+    "mean_saving_share": 0.4797,
+    "runs_with_any_saving": 24,
+    "total_saved_job_minutes": 3027.9
+   }
+  },
+  "#658 baseline window": {
+   "completed_runs": 123,
+   "branches": 65,
+   "job_minutes": {
+    "full": 23248.3,
+    "matrix": 19689.4,
+    "strict": 16538.8,
+    "precise": 16233.9
+   },
+   "precise_vs_matrix": {
+    "total_saving_share": 0.1755,
+    "median_saving_share": 0.0,
+    "mean_saving_share": 0.2819,
+    "runs_with_any_saving": 61,
+    "total_saved_job_minutes": 3455.4
+   },
+   "precise_vs_full": {
+    "total_saving_share": 0.3017,
+    "median_saving_share": 0.1061,
+    "mean_saving_share": 0.3589,
+    "runs_with_any_saving": 66,
+    "total_saved_job_minutes": 7014.3
+   }
+  },
+  "after the #658 pin": {
+   "completed_runs": 60,
+   "branches": 22,
+   "job_minutes": {
+    "full": 4437.8,
+    "matrix": 3368.6,
+    "strict": 2994.8,
+    "precise": 2854.0
+   },
+   "precise_vs_matrix": {
+    "total_saving_share": 0.1528,
+    "median_saving_share": 0.1444,
+    "mean_saving_share": 0.3239,
+    "runs_with_any_saving": 35,
+    "total_saved_job_minutes": 514.7
+   },
+   "precise_vs_full": {
+    "total_saving_share": 0.3569,
+    "median_saving_share": 0.1444,
+    "mean_saving_share": 0.3754,
+    "runs_with_any_saving": 35,
+    "total_saved_job_minutes": 1583.8
+   }
+  }
+ },
+ "replayed_runs_all_conclusions": 314,
+ "branches": 93,
+ "precise_fewer_experiments_than_matrix": 67,
+ "precise_more_experiments_than_matrix": 5,
+ "precise_fewer_suites": 175
+}
