@@ -138,8 +138,9 @@ Environment: Intel Xeon @ 2.10GHz (virtual machine), 4 CPUs, Linux 6.18.44, rust
 machine was otherwise idle as far as `pgrep` showed (no build running), but it is a shared
 virtual machine, as a CI runner is. Two complete runs: `results/raw.json` (the pre-registered
 run) and `results/raw_rep.json` (a replicate, not pre-registered, run afterwards because the
-wall outcome of H2b was close to its band). Both ran with the repository at `c9f9f53` and the
-harness as committed with these results. Summaries: `results/summary.json`,
+wall outcome of H2b was close to its band). Both ran with the repository at `c9f9f53` plus the
+working-tree harness that was committed with these results in the next commit (see Deviations:
+three harness edits made after `c9f9f53`, all before run 1 started). Summaries: `results/summary.json`,
 `results/summary_rep.json`; tables: `results/tables.md`, `results/tables_rep.md`.
 
 Rerun: `./run.sh` (about 8 minutes), `./run.sh raw_rep.json` for a replicate.
@@ -152,7 +153,11 @@ Rerun: `./run.sh` (about 8 minutes), `./run.sh raw_rep.json` for a replicate.
 | H1b wall A/A spread > 1% for at least half | holds: 31 of 31 over 1%; spread min 2.6%, median 25%, max 77% | holds: 31 of 31; min 3.3%, median 24%, max 52% | tested |
 | H1c kernel Ir independent of environment | holds for all 3 kernels | not rerun differently (same values) | tested for the 4 conditions tried |
 | H2a Ir detects every plant, size within 10% | detection: 9 of 9; size: exact for xorshift32 and splitmix64, **off for prefix XOR** (see below) | same values | **refuted** (size part, prefix XOR); detection part tested |
-| H2b wall detects plant20 always, misses plant1 somewhere | holds: plant1 missed for splitmix64 (+0.78% < band 1.65%) | **refuted**: plant1 detected for all three | not reproducible: inconclusive |
+| H2b wall detects plant20 always, misses plant1 somewhere | holds: plant1 missed for splitmix64 (+0.78% < band 1.65%) | **refuted**: plant1 detected for all three | holds by the pre-registered rule (run 1); judged inconclusive post hoc, from the replicate |
+
+By the pre-registered rule, which names one run, H2b holds: `analyze.py` on `results/raw.json`
+prints `H2b True`. Calling it inconclusive is a judgement made after the fact, on the strength of
+the replicate, which was not pre-registered.
 
 ### Generated kernel versus baseline (run 1; the replicate is within a few percent)
 
@@ -172,7 +177,7 @@ Rerun: `./run.sh` (about 8 minutes), `./run.sh raw_rep.json` for a replicate.
   native `u64`, and takes 3.4 and 5.1 times the time.
 - prefix XOR as two 32-bit scans executes 1.7-1.8 times the instructions of one 64-bit scan.
 - The Ir ratio is not the time ratio: they differ by up to a factor 1.55 (splitmix64 chain) and in
-  either direction. Ir measures how much work the code does, not how long it takes.
+  either direction. Ir counts executed instructions, not time.
 
 ### Planted slowdowns (chain shape)
 
@@ -201,8 +206,8 @@ Rerun: `./run.sh` (about 8 minutes), `./run.sh raw_rep.json` for a replicate.
   around them retire more than one instruction per cycle. At 1% the ratio ranged from 0.8 to 2.2
   between the two runs, which is noise as much as signal.
 - The wall band `T` came from three median ratios and was small (0.25-7%) even though single
-  processes spread by about 25%: the process medians are bimodal (a few processes run about 20%
-  faster than the rest, e.g. 24.5 ms against 31.5 ms for xorshift32), and the median of 15 hides
+  processes spread by about 25%: one or two outlier processes per binary run about 20% faster
+  than the rest (e.g. 24.5 ms against about 31.5 ms for xorshift32 `gen`, one of 15), and the median of 15 hides
   that. Whether the 1% plant counts as detected changed between two identical runs, so a 1%
   wall difference is at the edge of what this protocol resolves here, and the three-ratio band is
   probably optimistic.
@@ -236,7 +241,9 @@ Rerun: `./run.sh` (about 8 minutes), `./run.sh raw_rep.json` for a replicate.
 | prefix XOR empty `asm!` | **no** | +50,331,648 (+7.7%) | yes | +2.42% / +2.83% | yes / yes |
 
 - NC1: three controls that do not change the work are not detected by either measure. The prefix
-  XOR "no-op" was not one: it changed the machine code (54 to 61 instructions in the function),
+  XOR "no-op" was not one: it changed the machine code (54 to 61 instructions in `kernel_chain`,
+  counted by a manual `objdump` after the runs on rebuilt binaries whose SHA-256 equals the one
+  recorded in `results/raw.json`; the counts are not stored in the results),
   Ir reports the change and wall reports a slowdown too. By the pre-registered rule this is a
   real code change, not a false positive; it is also a warning that a "work-preserving" edit can
   change codegen, and that only the machine code settles which it was.
@@ -247,6 +254,30 @@ Rerun: `./run.sh` (about 8 minutes), `./run.sh raw_rep.json` for a replicate.
   baseline, plants, controls); the xorshift32 mutant (13 changed to 12) gave a different checksum
   on both shapes. So each baseline computes the same values as its generated kernel on these
   inputs (tested on these inputs, not proven).
+
+### Deviations from the pre-registration
+
+1. **The empty control's `asm!` form.** The pre-registration says "an `asm!` block with no
+   instruction". The first form, `asm!("", inout(reg) v, ...)`, does not compile (rustc: "argument
+   never used"); the harness uses `asm!("/* {0:e} */", inout(reg) v, ...)`, an assembler comment
+   that names the operand and emits no instruction. The first run attempt stopped at this
+   compile error, before any measurement; no data exists from the old form.
+2. **`env -i`.** The harness first passed an empty environment to the subprocess as well as
+   prefixing `env -i`; it now inherits the environment and lets `env -i` clear it, so that the
+   `env` and `valgrind` executables are looked up normally. Changed before run 1.
+3. **The 1 MiB environment** is 16 variables of 64 KiB, not one variable: one string of the
+   environment is limited to 128 KiB on Linux, and a run attempt with a single 1 MiB variable
+   failed with E2BIG. That attempt had already taken Ir measurements, which were discarded (no
+   file was written); run 1 then repeated everything from the start.
+4. **The inlining check** fails if any other function *whose name starts with `bench::`* apart
+   from `main` and `fill` has Ir, not any function at all as the pre-registration says: the
+   standard library's start-up and allocation functions always have Ir outside the kernel.
+5. **Output file option.** `--out` was added to `bench.py` for the replicate. A variable-shadowing
+   bug wrote the replicate to `results/prefix_xor`, renamed by hand to `results/raw_rep.json`;
+   the bug was fixed afterwards. The replicate itself was not pre-registered.
+
+Edits 1-3 were made after `c9f9f53` and before run 1; the harness committed with the results is
+the one both runs used, apart from edit 5.
 
 ### Limitations
 
@@ -271,8 +302,9 @@ Rerun: `./run.sh` (about 8 minutes), `./run.sh raw_rep.json` for a replicate.
 
 1. **Two measures with two jobs.** Kernel Ir from cachegrind, which needs no Rust dependency and
    was exact here across repetitions, rebuilds, environment size and ASLR, could be the signal
-   that compares base and head of a pull request: any change is real (a different instruction
-   stream), so it could be reported without false alarms. Wall-clock, as medians of interleaved
+   that compares base and head of a pull request: any change is a real codegen change (a
+   different instruction stream), though not necessarily different algorithmic work: the prefix
+   XOR control changed Ir by +7.7% for the same work, so it could be reported without false alarms. Wall-clock, as medians of interleaved
    processes, stays the measure that answers "is it faster", reported on `main` and never
    gating, as #148 already says.
 2. **Do not read Ir as speed.** The gen/base Ir ratio and the time ratio differed by up to 1.55x
@@ -282,7 +314,7 @@ Rerun: `./run.sh` (about 8 minutes), `./run.sh raw_rep.json` for a replicate.
    ratio pinned to a toolchain and target is the kind of statement that a committed record could
    hold as a `tested` claim with its environment, as the GPU records do; wall times could stay
    outside the manifests (they moved by several percent between identical runs).
-4. **Wall protocol.** Single process pairs ranged from 0.74 to 1.40 for identical machine code,
+4. **Wall protocol.** Single process pairs ranged from 0.74 to 1.40 over both runs for identical machine code,
    so a comparison needs many interleaved processes per side, and even 15 did not reproducibly
    resolve 1% here. A band computed from more A/A pairs, or a rank test, would need its own
    pre-registered check.
