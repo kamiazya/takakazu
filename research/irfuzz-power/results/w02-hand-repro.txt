@@ -1,0 +1,32 @@
+# w02-select-swapped: hand reproduction of the suspected cause (naga-cli 30.0.2).
+# This reproduces the mechanism on a hand-written input; that the two fuzz rejections
+# (arr_6623, ridx_795; naga reported only 'Function [0] ... is invalid') are this case is inferred.
+# The guarded divisor as printed at the base: select(0u, 1u, 0u == 0u) is 1u.
+$ cat ok.wgsl
+fn f(a: u32) -> u32 {
+    return a % select(0u, 1u, 0u == 0u);
+}
+$ naga ok.wgsl
+Validation successful
+exit 0
+
+# The same divisor with the mutant's argument order: select(1u, 0u, 0u == 0u) is 0u.
+$ cat swapped.wgsl
+fn f(a: u32) -> u32 {
+    return a % select(1u, 0u, 0u == 0u);
+}
+$ naga swapped.wgsl
+error: Function [0] 'f' is invalid
+  ┌─ swapped.wgsl:1:1
+  │  
+1 │ ╭ fn f(a: u32) -> u32 {
+2 │ │     return a % select(1u, 0u, 0u == 0u);
+  │ │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ naga::ir::Expression [2]
+3 │ │ }
+  │ ╰─^ naga::ir::Function [0]
+  │  
+  = Expression [2] is invalid
+  = Division by zero
+
+exit 255
+

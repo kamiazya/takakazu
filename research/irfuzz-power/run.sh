@@ -40,6 +40,18 @@ mkdir -p "$scratch" "$bins" "$res"
 export PATH="$HOME/.elan/bin:$PATH" MALLOC_ARENA_MAX=2 LEAN_NUM_THREADS=3 TMPDIR="$scratch"
 pin="taskset -c 0-2"
 
+# Logs are committed: replace the scratch directory and the Lean toolchain directory, which may
+# name private paths, by $SCRATCH and $LEAN_HOME.
+lean_home=$(lean --print-prefix 2>/dev/null || true)
+normalise() {
+  local f
+  for f in "$@"; do
+    [ -f "$f" ] || continue
+    sed -i -e "s#$scratch#\$SCRATCH#g" "$f"
+    if [ -n "$lean_home" ]; then sed -i -e "s#$lean_home#\$LEAN_HOME#g" "$f"; fi
+  done
+}
+
 wait_builds() {
   while pgrep -f 'lean |lake |cargo |rustc ' >/dev/null; do sleep 30; done
 }
@@ -57,7 +69,10 @@ prepare() {
 build_one() {  # name -> 0 if built, binary copied to bins/name
   local name=$1 log=$res/build-$1.log
   wait_builds
-  if (cd "$tree/tests/ir-fuzz" && $pin lake build) > "$log" 2>&1; then
+  local ok=0
+  (cd "$tree/tests/ir-fuzz" && $pin lake build) > "$log" 2>&1 || ok=1
+  normalise "$log"
+  if [ "$ok" -eq 0 ]; then
     cp "$tree/tests/ir-fuzz/.lake/build/bin/fuzz" "$bins/$name"
     return 0
   fi
@@ -108,6 +123,8 @@ eval_many() {  # rounds seed tag names...
   shift 3
   printf '%s\n' "$@" | $pin xargs -P 3 -I{} bash "$here/eval-one.sh" "$bins/{}" \
     "$tree/tests/ir-fuzz/compile.py" "$rounds" "$seed" 10 "$res/{}.$tag"
+  local n
+  for n in "$@"; do normalise "$res/$n.$tag" "$res/$n.$tag.log"; done
 }
 
 fuzz() {

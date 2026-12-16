@@ -24,6 +24,11 @@ loops) because those still compile and validate.
   too, but it is not the fuzz; it is reported apart. If only `#guard` tests fail, the mutant
   is built again with the `#guard`s of the mutated file turned into `#eval`s, to measure the
   fuzz alone (variant `+noguard`).
+  *Deviation from this plan (decided during the build phase, before any fuzz run):* turning
+  off the guards of the mutated file alone was not enough for most printer mutants, since
+  guards in downstream files compare the printed text too. `run.sh` therefore turns off the
+  failing guards of every file whose guards fail, rebuilding up to six times, as long as
+  every build error is a failing guard (`results/build.tsv` gives the number of file edits).
 - Semantic mutant classes: `printer-semantic`, `lowering-semantic`. Syntax/type classes:
   `printer-syntax`, `printer-type`, `printer-precedence` is reported apart (it can be either).
 - H is **refuted** if the fuzz-alone kill rate of the semantic printer mutants that reach the
@@ -61,7 +66,9 @@ loops) because those still compile and validate.
   4.36.0, rustc **1.97.0** (CI pins 1.97.1), naga-cli 30.0.2, Python 3.13.18. 8000 rounds take
   about 5.5 minutes per binary here (generation dominates; rustc and naga about 10 s).
 - Raw data: `results/` (`build.tsv`, `build-*.log`, one `ID.sSEEDrROUNDS` verdict file and
-  its `.log` per run; three large logs gzipped), `results/summary.tsv`.
+  its `.log` per run; three large logs gzipped), `results/summary.tsv`. In the logs the scratch
+  directory is written `$SCRATCH` and the Lean toolchain directory `$LEAN_HOME` (`run.sh`
+  normalises them).
 
 ## Results
 
@@ -84,7 +91,7 @@ round k, n programs rejected. s1/s2/s3: seed, 8000 rounds; s1x3: seed 1, 24000 r
 | r10-for-inclusive | printer-semantic | 2 #guard fail | survived | survived | survived | - | `0..=n` |
 | r11-param-separator | equivalent | 5 #guard fail | survived | survived | survived | - | text-only change; the guards compare text |
 | w01-shr-as-shl | printer-semantic | 3 #guard fail | survived | survived | survived | - | |
-| w02-select-swapped | printer-semantic | 2 #guard fail | killed@795 (2) | killed@4859 (1) | **survived** | - | only via naga's constant division by zero: the swapped guard `select(1u, 0u, 0u == 0u)` is `0u` (reproduced by hand) |
+| w02-select-swapped | printer-semantic | 2 #guard fail | killed@795 (2) | killed@4859 (1) | **survived** | - | naga reported only `Function [0] ... is invalid`; the cause, a constant division by zero (the swapped guard `select(1u, 0u, 0u == 0u)` is `0u`), is inferred, with the mechanism reproduced on a hand-written input in `results/w02-hand-repro.txt` |
 | w03-lit-i | printer-type | 14 #guard fail | killed@0 (17933) | | | | |
 | w04-for-le | printer-semantic | 2 #guard fail | survived | survived | survived | - | `<=` |
 | w05-no-bin-parens | printer-precedence | 5 #guard fail | killed@586 (38) | | | | naga `<<` overflow on a constant and invalid functions |
@@ -94,7 +101,7 @@ round k, n programs rejected. s1/s2/s3: seed, 8000 rounds; s1x3: seed 1, 24000 r
 | c01-self-assign | checker-accept | 1 #guard fail | killed@4194 (1) | killed@7296 (1) | **survived** | - | one `rw_prog_*`/program per run; fragile |
 | c02-live-end | checker-accept | 3 #guard fail | killed@15 (243) | | | | `unused_variables` |
 | c03-assign-immutable | checker-accept | 2 #guard fail | killed (teeth generator: "teeth_assign_param is checked") | | | | |
-| c04-counter-mutable | checker-accept, likely equivalent | ok | survived | survived | survived | survived | `Program.checked` also requires distinct declared names (counters included), so the filter is a no-op wherever the conjunction can be true (reasoning, not proven); `Backend/Split.lean` and `Backend/Array.lean` call `Ir.inScope` on its own, where it is not equivalent |
+| c04-counter-mutable | checker-accept (judged likely equivalent after the results) | ok | survived | survived | survived | survived | `Program.checked` also requires distinct declared names (counters included), so the filter is a no-op wherever the conjunction can be true (reasoning, not proven); `Backend/Split.lean` and `Backend/Array.lean` call `Ir.inScope` on its own, where it is not equivalent |
 | c05-cmp-lint | checker-accept | 2 #guard fail | killed@197 (17) | | | | `unused_comparisons` |
 | c06-rem-zero | checker-accept | 4 #guard fail; with guards off, 12 proof errors (RustLower, WgslLower) | not reached | | | | killed by the lowering proofs |
 | c07-keyword-dyn | checker-accept | 1 #guard fail | survived | survived | survived | - | the generator's name pool has no keyword; undetectable by construction |
@@ -110,10 +117,14 @@ show r02, r03, r07 and w01; that is reasoning, not an observation.
 
 ## Summary (tested, 8000 rounds unless stated)
 
-Denominator: the 25 mutants that reach the fuzz (c06, l01, l02 do not build), minus the 3
-equivalent or likely-equivalent ones (w08, r11, c04) = 22.
+Denominator: the 25 mutants that reach the fuzz (c06, l01, l02 do not build), minus the 2
+equivalent controls labelled before measuring (w08, r11) = 23. c04 was labelled
+`checker-accept` before measuring; it is judged likely equivalent only after the results
+(and it is not equivalent for the callers in `Backend/`), so both figures are given.
 
-- Fuzz alone, seed 1: **12 / 22 killed** (55%). Two of these kills (c01, w02) do not happen at seed 3; the other ten were run at seed 1 only.
+- Fuzz alone, seed 1: **12 / 23 killed** (52%); 12 / 22 (55%) if c04 is excluded after the
+  fact. Two of these kills (c01, w02) do not happen at seed 3; the other ten were run at
+  seed 1 only.
 - Semantic printer mutants: **2 / 10** killed at seed 1 (r08, w02), each only through a side
   effect (a lint, a constant division by zero), and w02 survives seed 3. 8 / 10 survive
   seeds 1, 2 and 3.
@@ -121,16 +132,19 @@ equivalent or likely-equivalent ones (w08, r11, c04) = 22.
   thousands of programs; the survivor (w06) uses a construct that the generator never emits.
 - Precedence mutants: 2 / 2 killed, but only via constant-overflow diagnostics, 19 and 38
   programs.
-- Checker mutants that reach the fuzz (c01, c02, c03, c05, c07): 4 / 5 killed; c07 is
+- Checker mutants that reach the fuzz (c01, c02, c03, c05, c07; c04 apart): 4 / 5 killed
+  (4 / 6 with c04); c07 is
   undetectable by construction; c01's kill rests on one program per run and fails at seed 3.
 - Lowering mutants: 0 / 2 reach the fuzz; the proofs kill them (proven layer, not tested).
 - Library build with guards on: 26 / 28 killed; it kills every printer mutant, the
   equivalent r11 included (the guards compare text).
 
-**Verdict on H: supported, not refuted.** The semantic printer kill rate (20%) is 60
-points below the syntax/type rate (80%), beyond the 20-point refutation margin, and 8 / 10
-semantic mutants survive three seeds. The criterion "syntax/type mutants are killed" holds
-for 4 / 5 only; the miss is a construct gap of the generator, not a weakness of the oracle.
+**Verdict on H: not refuted; the pre-registered support criterion is only partly met** (no
+24000-round runs for the semantic survivors; w06 survived). Refutation arithmetic: the
+semantic printer kill rate (2 / 10 = 20%) is 60 points below the syntax/type rate
+(4 / 5 = 80%), beyond the 20-point refutation margin. Support criterion: 8 / 10 semantic
+mutants survive seeds 1, 2 and 3 at 8000 rounds, but none of them was run at 24000 rounds,
+and only 4 / 5 syntax/type mutants were killed (w06's construct is never generated).
 
 ## What ir-fuzz cannot detect, by construction
 
@@ -157,6 +171,7 @@ for 4 / 5 only; the miss is a construct gap of the generator, not a weakness of 
   generator does not read them, but this was not otherwise checked.
 - The root `lake build` and the memory-bound steps of `check.sh` were not run per mutant, nor
   `check.sh` itself end to end (the baseline was observed passing through `eval-one.sh`).
+- `tests/generation` was not run against the mutants.
 - `c04`'s equivalence and the construct gaps (w06, c07) are reasoning from the source, not
   proofs.
 - `run.sh` was edited while its `extra` phase ran; that phase had finished all its runs
