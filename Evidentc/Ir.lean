@@ -1414,12 +1414,12 @@ a NaN. Which zero Rust's `f32::max` returns on two zeros of different signs is n
 Both lowerings print the comparisons and the choices, never a built-in `max`. `a` is printed
 six times and `b` five times, so an operand that is not a variable or a literal is better bound
 by a declaration first; it is checked when `a` reads a variable (`FExpr.maxNum_checked`).
-Incubated in `experiments/f32-maxnum`. -/
+Incubated in `experiments/f32-maxnum`, archived at 746b242 (`governance/units/f32-maxnum/`). -/
 def FExpr.maxNum (a b : FExpr) : FExpr := FExpr.nanOr a b (FExpr.max a b)
 
 /-- `minNum a b`: `b` if `a` is a NaN (a NaN if both are), `a` if only `b` is, and otherwise
 `FExpr.min a b` (`FExpr.minNum_rne`); `FExpr.maxNum` with `FExpr.min` for `FExpr.max`, for ports
-of Rust's `f32::min`. Incubated in `experiments/f32-maxnum`. -/
+of Rust's `f32::min`. Incubated in `experiments/f32-maxnum`, archived at 746b242. -/
 def FExpr.minNum (a b : FExpr) : FExpr := FExpr.nanOr a b (FExpr.min a b)
 
 /-- The NaN guard of `FExpr.selectLe`: for a literal `c`, just `y`, since a literal is never a
