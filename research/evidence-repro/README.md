@@ -71,9 +71,9 @@ Same-commit pairs found on main: `f21848b` (push 49817633830, schedule 498180799
 
 | Artifact kind | Zip digest equal at same sha | Zip size equal at same sha | Content | Fields that vary / why | Significance |
 |---|---|---|---|---|---|
-| any (all 13 common same-sha artifacts) | **0 / 13** (tested) | — | — | zip metadata (assumed: entry mtimes); no digest repeats among 12 617 artifacts | GitHub's artifact digest is **not a content fingerprint**; it cannot key reuse |
-| `placement-evidence-tests-ir-fuzz`, `-tests-generation` (envelope only) | 0/2 at f21848b | 2/2 | identical by construction (assumed from the producer: `json.dump` of suite, outcome, sha; both jobs `success`, tested) | none — but push ran 8 000 fuzz rounds and schedule 60 000 (`--exhaustive`, workflow lines 777, 1201) | **evidence of different strength is byte-identical**: the option is not recorded |
-| `placement-evidence-tests-{library,graph-generators,reference-realization,conformance-harness}` (envelope + manifests/axioms) | 0/4 | 4/4 at f21848b, 4/4 at 6b76a42 | unknown; consistent with identical (chance size agreement between different commits per kind 0.105–0.37; product over the six f21848b kinds ≈ 4×10⁻⁴ under an independence assumption) | none expected: no clock or random source found in the generators (text search, not a proof); `reference-realization` is exhaustive on both events | probably reproducible; **unknown** until compared |
+| any (all 15 common same-sha artifacts: 7 at f21848b, 6 at 6b76a42, 2 at 19c2bae) | **0 / 15** (tested) | — | — | zip metadata (assumed: entry mtimes); no digest repeats among 12 617 artifacts | GitHub's artifact digest is **not a content fingerprint**; it cannot key reuse |
+| `placement-evidence-tests-ir-fuzz`, `-tests-generation` (envelope only) | 0/2 at f21848b | 2/2 | identical by construction if both outcomes were equal (assumed from the producer: `json.dump` of suite, outcome, sha). Both runs concluded `success` (tested, run level only; `meta.json` has no per-job conclusion, and the zip size cannot tell `success` from `failure`, both 7 characters), so equal outcomes are assumed | none — but push ran 8 000 fuzz rounds and schedule 60 000 (`--exhaustive`, workflow lines 777, 1201) | **evidence of different strength is byte-identical**: the option is not recorded |
+| `placement-evidence-tests-{library,graph-generators,reference-realization,conformance-harness}` (envelope + manifests/axioms) | 0/4 | 4/4 at f21848b, 3/3 at 6b76a42 (no tests-library there) | unknown; consistent with identical. Chance size agreement between consecutive runs at different commits, per kind (`census.py rates`, `results/rates.json`): library 0.105, conformance-harness 0.13, reference-realization 0.28, graph-generators 0.37, ir-fuzz 0.51, generation 0.52; the product over the six kinds equal in size at f21848b is ≈ 3.8×10⁻⁴, an inference that assumes independence | none expected: no clock or random source found in the generators (text search, not a proof); `reference-realization` is exhaustive on both events | probably reproducible; **unknown** until compared |
 | `placement-evidence-check.<n>` (experiments) | — | — | unknown | scheduled runs select only `exhaustive-schedule` experiments, so no same-sha pair exists; the artifact **name is a matrix job index**, so `check.8` is a different experiment set at another commit | reuse must key on the unit directory inside, never on the artifact name |
 | `placement-report` | 0/3 | **0/3** (30 496 vs 32 810; 30 598 vs 34 446; 32 524 vs 39 179) | differs (size, tested); cause read from code (assumed): the evidence set depends on the event's selection, recorded only in `scope.txt` | `assessments[].request.evidence`, `problems`, `scope.txt` | content a verifier reads; a report is a function of (sha, **selection**, evidence set, assess binary), not of the sha |
 
@@ -106,13 +106,40 @@ this for rustc, naga-cli and the coarse host, at check time only.
 |---|---|
 | N3 differ against itself | no difference (tested, `results/selftest.json`) |
 | N2 differ on perturbed synthetic files (envelope sha, manifest status, axioms line) | each found, at the field (tested); a key-order-only change is reported as bytes-differ with no JSON field, i.e. benign |
-| N2 real reader (`results/reader.json`) | envelope sha of another commit → problem reported; envelope naming another experiment → problem reported; **manifest claim proven→refuted, axioms with `sorryAx`, outcome success→failure, a manifest with a claim dropped → the derived statuses change but no problem is reported** (the reader takes contents at face value: nothing binds manifest or axioms bytes to the envelope or the sha); manifest text naming another rustc → no change and no problem (only `check.sh` checks that text) ; axioms.txt missing → problem reported, yet `common.semantic-assurance` stays `proven` from the shared claims |
+| N2 real reader (`results/reader.json`) | envelope sha of another commit → problem reported; envelope naming another experiment → problem reported. Manifest claim proven→refuted, axioms with `sorryAx`, outcome success→failure, a manifest with a claim dropped → the derived statuses change and no problem is reported, **by design**: statuses come from the content, and integrity rests on the sha and the envelope (which, for reuse, means nothing binds manifest or axioms bytes to the envelope; see condition 5). Manifest text naming another rustc → no change and no problem (only `check.sh` checks that text). A missing or malformed axioms.txt is a **defect**, below |
 | N1 inputs changed must differ | **not executed** (contents unavailable). The digest proxy cannot serve: it differs at identical content (ir-fuzz above), so it has no specificity. Size differs across the docs-only change f21848b→298993e for most kinds, from the 40-hex sha alone, so size cannot separate "inputs changed" from "sha changed" either |
+
+### Defect found: a missing or malformed axioms.txt fails open (tested)
+
+`scripts/placement-collect.py`, `Evidence.assurance_and_model` (lines 1244–1257): when
+`axioms.txt` is missing or unreadable as axiom reports, `axioms_status` returns `None`, the
+status stays `None`, the shared claims' `proven` flows in, and for a **package** unit the
+guard `axioms is not None or "modules" not in self.unit` lets `common.semantic-assurance` be
+emitted as `proven/validated`. A present `axioms.txt` that names `sorryAx` gives `unknown`,
+so **missing or malformed evidence scores higher than bad evidence** (the reading is not
+monotone). A problem is printed to stderr, but `main` still returns 0 and the problem is not
+part of the assess request, which contradicts the report's own statement that each problem
+"leaves the facts it concerns unknown" (line ~1448). The existing control
+(`governance/checks/collect_checks.py`, lines 973–977) covers only a unit with `modules`
+(`alpha/core`), so package units escape it.
+
+Minimal repro, the unchanged reader on synthetic inputs (`two-sum/package`, outcome success,
+one shared proven claim): `python3 -I research/evidence-repro/repro_fail_open.py`
+(`results/fail-open.txt`):
+
+| axioms.txt | common.semantic-assurance | problem |
+|---|---|---|
+| good (52 reports, `propext`) | proven/validated | none |
+| one report names `sorryAx` | unknown/validated | none |
+| missing | **proven/validated** | `no axioms.txt in placement-evidence-two-sum` |
+| `nothing\n` (malformed) | **proven/validated** | `axioms.txt has 0 reports for 52 #print axioms lines` |
+
+It should be tracked as its own issue; this study does not change the evaluator.
 
 ## Verdict on the hypotheses
 
 - **H1 supported at the artifact level (tested)**: no artifact is byte-identical as uploaded
-  at the same commit (0/13 digests); the placement report differs in content size at every
+  at the same commit (0/15 digests); the placement report differs in content size at every
   same-sha pair (3/3). At the level of the unzipped evidence of a unit, **unknown**;
   envelope-only evidence is identical by construction and the other tests-* kinds are
   size-consistent with identity.
@@ -137,18 +164,25 @@ Stated as conditions on any reuse scheme, not as a design:
    artifacts can come from anywhere but the producing job; today only identity fields are
    checked.
 6. Before relying on 1, measure content identity on real pairs (the blocked step), including
-   a same-event re-run pair, which the window did not contain.
+   a same-event re-run pair, which the window did not contain. That comparison is
+   time-limited: the evidence artifacts are retained for 30 days (`retention-days: 30` in
+   `.github/workflows/experiments.yml`, lines 421, 800, 894, 995, 1097, 1224; the report 90
+   days, line 605; `tests-library` sets none and gets the repository default).
+7. A missing or malformed piece of evidence must never read as stronger than a present one
+   that is bad; today it can (the defect above).
 
 ## Reproduce
 
 ```bash
-cd research/evidence-repro            # paths below are relative to the repository root
+cd research/evidence-repro            # paths below are relative to this directory
 python3 -I census.py selftest         # N2/N3 on the differ
 python3 -I census.py reader           # perturbations through scripts/placement-collect.py
+python3 -I repro_fail_open.py         # the fail-open defect, four outcomes
 python3 -I census.py meta 2           # metadata census (writes data/meta.json, ~2.6 MB, ignored)
+python3 -I census.py rates            # per-kind chance size agreement, from data/meta.json
 python3 -I census.py fetch && python3 -I census.py all   # content census, needs the blob host
 ```
 
-Run from any directory (`python3 -I` keeps the data directory off the import path). Recorded
+The scripts find their files from their own path, so they run from any directory; the `cd` only shortens the commands (`python3 -I` keeps the data directory off the import path). Recorded
 with gh 2.89.0, Python 3.13.18, at base commit 298993e (reader revision c464a4e = base plus
 the pre-registration commit), on 2026-12-16. Runs and artifact ids: `results/meta-summary.json`.

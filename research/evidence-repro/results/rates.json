@@ -1,0 +1,35 @@
+{
+ "kinds": {
+  "placement-evidence-tests-conformance-harness": {
+   "equal": 3,
+   "pairs": 23,
+   "rate": 0.13
+  },
+  "placement-evidence-tests-generation": {
+   "equal": 25,
+   "pairs": 48,
+   "rate": 0.521
+  },
+  "placement-evidence-tests-graph-generators": {
+   "equal": 10,
+   "pairs": 27,
+   "rate": 0.37
+  },
+  "placement-evidence-tests-ir-fuzz": {
+   "equal": 26,
+   "pairs": 51,
+   "rate": 0.51
+  },
+  "placement-evidence-tests-library": {
+   "equal": 2,
+   "pairs": 19,
+   "rate": 0.105
+  },
+  "placement-evidence-tests-reference-realization": {
+   "equal": 7,
+   "pairs": 25,
+   "rate": 0.28
+  }
+ },
+ "product_assuming_independence": 0.00038
+}

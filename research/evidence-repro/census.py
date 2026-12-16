@@ -9,6 +9,7 @@ Usage (run with python3 -I; downloaded data is untrusted and lives in data/):
   python3 -I census.py all                      the pairs recorded in README.md, as JSON lines
   python3 -I census.py meta [PAGES]             metadata census of every experiments run on main
                                                 (artifact names, sizes, digests; no download)
+  python3 -I census.py rates [NAME...]          per-kind chance size agreement (needs data/meta.json)
   python3 -I census.py reader                   perturbations fed to the real reader
                                                 (scripts/placement-collect.py, class Evidence)
   python3 -I census.py selftest                 negative controls of this script's differ on
@@ -289,9 +290,34 @@ def meta_summary(out):
         "size_equal_across_different_commits": {"pairs": total, "equal": same,
                                                 "rate": round(same / total, 3) if total else None},
         "same_sha": [{"sha": p["sha"][:12], "a": p["a"], "b": p["b"],
-                      "only_in_push_or_b": len(p["only_b"]), "only_in_a": len(p["only_a"]),
+                      "only_in_b": len(p["only_b"]), "only_in_a": len(p["only_a"]),
                       "common": p["common"]} for p in out["same_sha"]],
     }
+
+
+def rates(names=None):
+    """Per artifact kind, how often the zip size is equal between consecutive runs at
+    DIFFERENT commits (chance agreement of the size proxy), and the product of the rates of
+    the kinds equal in size at f21848b (an inference that assumes independence)."""
+    out = json.loads((DATA / "meta.json").read_text())
+    runs = [r for r in out["runs"] if r["artifacts"]]
+    count = {}
+    for newer, older in zip(runs, runs[1:]):
+        if newer["sha"] == older["sha"]:
+            continue
+        for n in set(newer["artifacts"]) & set(older["artifacts"]):
+            c = count.setdefault(n, [0, 0])
+            c[1] += 1
+            c[0] += newer["artifacts"][n]["size"] == older["artifacts"][n]["size"]
+    names = names or sorted(n for n in count if n.startswith("placement-evidence-tests-"))
+    rows = {n: {"equal": count[n][0], "pairs": count[n][1],
+                "rate": round(count[n][0] / count[n][1], 3)} for n in names if n in count}
+    product = 1.0
+    for n in rows:
+        product *= rows[n]["equal"] / rows[n]["pairs"]
+    result = {"kinds": rows, "product_assuming_independence": float(f"{product:.2g}")}
+    print(json.dumps(result, indent=1))
+    return result
 
 
 def load_reader():
@@ -428,6 +454,8 @@ def main(argv):
         meta(int(args[0]) if args else 2)
     elif cmd == "meta-summary":
         print(json.dumps(meta_summary(json.loads((DATA / "meta.json").read_text())), indent=1))
+    elif cmd == "rates":
+        rates(args or None)
     elif cmd == "reader":
         reader()
     elif cmd == "selftest":

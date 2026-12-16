@@ -24,7 +24,7 @@
     49817633830,
     "push"
    ],
-   "only_in_push_or_b": 16,
+   "only_in_b": 16,
    "only_in_a": 0,
    "common": {
     "placement-evidence-tests-conformance-harness": {
@@ -95,7 +95,7 @@
     49627730951,
     "push"
    ],
-   "only_in_push_or_b": 17,
+   "only_in_b": 17,
    "only_in_a": 0,
    "common": {
     "placement-evidence-tests-conformance-harness": {
@@ -158,7 +158,7 @@
     49302681527,
     "push"
    ],
-   "only_in_push_or_b": 83,
+   "only_in_b": 83,
    "only_in_a": 0,
    "common": {
     "placement-evidence-ir-fuzz": {
