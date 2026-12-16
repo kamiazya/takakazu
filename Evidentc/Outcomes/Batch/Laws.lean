@@ -31,7 +31,7 @@ Operations, with the laws proven or refuted:
 | `firstOp` (first by completion) | `Option X` | `none` | yes | no | yes |
 -/
 
-namespace BatchFailures
+namespace Evidentc.Outcomes.Batch
 
 section Generic
 
@@ -189,4 +189,4 @@ theorem firstOp_not_comm : ¬ Std.Commutative (firstOp (X := Nat)) := by
   have := h.comm (some 0) (some 1)
   simp [firstOp] at this
 
-end BatchFailures
+end Evidentc.Outcomes.Batch
