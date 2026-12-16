@@ -93,7 +93,6 @@ from pathlib import Path
 # so that the list cannot outlive what it excuses.
 ALLOWED = {
     ("W-shared-build", "contract-vacuity"): "it requires evident only, not the shared library",
-    ("W-shared-build", "evident-kernels"): "the experiments it requires build both on their own",
 }
 
 END = r"(\s+#.*)?$"  # A line may end with a comment.
@@ -524,11 +523,15 @@ def lint(root, allowed):
     for unit_path in sorted((root / "governance" / "units").glob("*/*.json")):
         unit = read_json(unit_path, dict)
         experiment = unit.get("experiment")
-        if experiment is None and isinstance(unit.get("owner"), str) and unit["owner"].startswith("tests/"):
-            continue  # a unit placed in a test suite; its owner is checked by placement-collect.py
+        owner = unit.get("owner")
+        if experiment is None and isinstance(owner, str) and (
+                owner.startswith("tests/") or owner.split(".")[0] in ("Evident", "Evidentc")):
+            # a unit placed in a test suite or a library; its owner is checked by
+            # placement-collect.py
+            continue
         if not isinstance(experiment, str):
             raise InputError(unit_path, 'a unit must be a JSON object with an "experiment", '
-                             'or an "owner" under tests/')
+                             'or an "owner" under tests/ or a module of Evident or Evidentc')
         (moved if "external" in unit else experiments).add(experiment)
     for extra in sorted(experiments):
         if not (exp_dir / extra).is_dir():

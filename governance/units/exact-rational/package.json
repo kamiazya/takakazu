@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "natural numbers of any size as lists of u32 limbs, integers as a sign and a magnitude, and rationals in lowest terms over them (add, mul, and div that fails exactly for a divisor with the numerator zero) proven against fractions of Int and Nat, with bounds on the limbs of results, and generated Rust and WESL kernels for the sum of 4 limbs and the product of 2 limbs, Lean v4.19.0"
+ "scope": "natural numbers of any size as lists of u32 limbs, integers as a sign and a magnitude, and rationals in lowest terms over them (add, mul, and div that fails exactly for a divisor with the numerator zero) proven against fractions of Int and Nat, with bounds on the limbs of results, and generated Rust and WESL kernels for the sum of 4 limbs and the product of 2 limbs, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "540f891462239698131dc7bcde925bd302ebdf90",
+  "path": "experiments/exact-rational",
+  "last-revision": "540f891462239698131dc7bcde925bd302ebdf90"
+ }
 }

@@ -1,8 +1,8 @@
-# Runs the WESL functions of the evident_kernels package (crates/evident-kernels) as wgpu
-# compute shaders and compares every output word with the crate's Rust modules. Not
-# distributed.
+# Runs the WESL function of the generation_reference package (tests/generation/expected, the
+# reference output of the generation suite) as a wgpu compute shader and compares every output
+# word with the Rust module of the same crate, and runs the binaries below. Not distributed.
 [package]
-name = "evident-kernels-gpu-conformance"
+name = "gpu-conformance"
 version = "0.0.0"
 edition = "2021"
 rust-version = "1.97.1"
@@ -10,40 +10,25 @@ license = "LicenseRef-AGPL-3.0-only-with-takakazu-output-exception"
 publish = false
 
 [dependencies]
-evident-kernels = { path = "../../crates/evident-kernels", features = ["random", "checksum", "image"] }
+generation-reference = { path = "../generation/expected", features = ["xorshift32"] }
 wesl = "=0.6.0"
 # The Vulkan backend only, with the WGSL front end.
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
 pollster = "=1.0.3"
 
 [features]
-# Builds the binary rayleigh (src/bin/rayleigh.rs), which compiles in the Rust function that
-# experiments/derive-rayleigh generates into its out/ directory; run-rayleigh.sh runs it.
-rayleigh = []
-# Builds the binary heat (src/bin/heat.rs), which compiles in the Rust functions that
-# experiments/heat-grid generates into its out/ directory; run-heat.sh runs it.
-heat = []
 # Builds the binary wave (src/bin/wave.rs), which compiles in the Rust function that
 # experiments/wave-grid generates into its out/ directory; run-wave.sh runs it.
 wave = []
 # Builds the binary splitmix64 (src/bin/splitmix64.rs), which compiles in the Rust function that
 # experiments/splitmix64 generates into its out/ directory; run-splitmix64.sh runs it.
 splitmix64 = []
-# Builds the binary length (src/bin/length.rs), which compiles in the Rust function that
-# experiments/vector-length generates into its out/ directory; run-length.sh runs it.
-length = []
 # Builds the binary exp (src/bin/exp.rs), which compiles in the Rust function that
 # experiments/exp-f32 generates into its out/ directory; run-exp.sh runs it.
 exp = []
-# Builds the binary byte_eq (src/bin/byte_eq.rs), which compiles in the Rust function that
-# experiments/swar-byte-eq generates into its out/ directory; run-byte-eq.sh runs it.
-byte-eq = []
 # Builds the binary prefix_xor (src/bin/prefix_xor.rs), which compiles in the Rust functions that
 # experiments/prefix-xor generates into its out/ directory; run-prefix-xor.sh runs it.
 prefix-xor = []
-# Builds the binary block_scan (src/bin/block_scan.rs), which compiles in the Rust function that
-# experiments/block-scan generates into its out/ directory; run-block-scan.sh runs it.
-block-scan = []
 # Builds the binary tile_pattern (src/bin/tile_pattern.rs), which compiles in the Rust function
 # that experiments/tile-pattern generates into its out/ directory; run-tile-pattern.sh runs it.
 tile-pattern = []
@@ -51,15 +36,9 @@ tile-pattern = []
 # functions that experiments/overflow-policy generates into its out/ directory;
 # run-overflow-policy.sh runs it.
 overflow-policy = []
-# Builds the binary exact_sum (src/bin/exact_sum.rs), which compiles in the hand-written Rust
-# prototype of experiments/exact-sum (prototype/exact_sum.rs); run-exact-sum.sh runs it.
-exact-sum = []
 # Builds the binary two_sum (src/bin/two_sum.rs), which compiles in the Rust functions that
 # experiments/two-sum generates into its out/ directory; run-two-sum.sh runs it.
 two-sum = []
-# Builds the binary float_float (src/bin/float_float.rs), which compiles in the Rust functions
-# that experiments/float-float generates into its out/ directory; run-float-float.sh runs it.
-float-float = []
 # Builds the binary fixed_point (src/bin/fixed_point.rs), which compiles in the Rust functions
 # that experiments/fixed-point generates into its out/ directory; run-fixed-point.sh runs it.
 fixed-point = []
@@ -82,14 +61,6 @@ scalar-params = []
 scalar-params-u32 = []
 
 [[bin]]
-name = "rayleigh"
-required-features = ["rayleigh"]
-
-[[bin]]
-name = "heat"
-required-features = ["heat"]
-
-[[bin]]
 name = "wave"
 required-features = ["wave"]
 
@@ -98,24 +69,12 @@ name = "splitmix64"
 required-features = ["splitmix64"]
 
 [[bin]]
-name = "length"
-required-features = ["length"]
-
-[[bin]]
 name = "exp"
 required-features = ["exp"]
 
 [[bin]]
-name = "byte_eq"
-required-features = ["byte-eq"]
-
-[[bin]]
 name = "prefix_xor"
 required-features = ["prefix-xor"]
-
-[[bin]]
-name = "block_scan"
-required-features = ["block-scan"]
 
 [[bin]]
 name = "tile_pattern"
@@ -126,16 +85,8 @@ name = "overflow_policy"
 required-features = ["overflow-policy"]
 
 [[bin]]
-name = "exact_sum"
-required-features = ["exact-sum"]
-
-[[bin]]
 name = "two_sum"
 required-features = ["two-sum"]
-
-[[bin]]
-name = "float_float"
-required-features = ["float-float"]
 
 [[bin]]
 name = "fixed_point"

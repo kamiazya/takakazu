@@ -623,6 +623,116 @@ name = "Alpha"
         fail(f"control unresolved import of a module of a required package: alpha/lib → "
              f"evidentc-core is {verdict['verdict']} {verdict['packages']}, not incomplete "
              "through alpha/lib")
+    # A result moved into a library has no experiment: its unit, owned by a module of
+    # Evidentc or Evident, is read in that library's package and with the evidence of the
+    # library suite tests/library (policy version 5): the outcome of its check.sh, and its
+    # axiom report, read by the names it prints, since its Axioms.lean prints them from the
+    # environment. The closure of an Evidentc unit includes evidentc and, through it, evident;
+    # that of an Evident unit only evident.
+    library = {**lib,
+               "std/lakefile.toml": std["std/lakefile.toml"] + '\n[[lean_lib]]\nname = "Evident"\n',
+               "std/Evident.lean": "import Evident.X\n",
+               "std/Evident/X.lean": "theorem Evident.X.s : 1 = 1 := rfl\n",
+               "tests/library/check.sh": "#!/usr/bin/env bash\ntrue\n",
+               "tests/library/Axioms.lean": "-- prints the axioms of every theorem\n",
+               **only_units(
+                   {"unit": "alpha/lib", "owner": "Evidentc.Lib", "modules": ["Evidentc.Lib"],
+                    "theorems": ["Evidentc.Lib.t"], "destinations": ["evidentc-core"],
+                    "scope": "a module of evidentc"},
+                   {"unit": "alpha/std", "owner": "Evident.X", "modules": ["Evident.X"],
+                    "theorems": ["Evident.X.s"], "destinations": ["evident-std-core"],
+                    "scope": "a module of evident"})}
+    LIBRARY_AXIOMS = ("'Evident.X.s' depends on axioms: [propext]\n"
+                      "'Evidentc.Lib.t' depends on axioms: [propext]\n"
+                      "'Evidentc.Other.u' does not depend on any axioms\n")
+
+    def library_evidence(repo, name, axioms=LIBRARY_AXIOMS, artifact=True, **envelope):
+        """The evidence directory `name`: the artifact of the library suite, with `envelope`
+        over its envelope; no artifact when `artifact` is False."""
+        where = Path(tmp) / name
+        if where.exists():
+            shutil.rmtree(where)
+        where.mkdir(parents=True)
+        if artifact:
+            d = where / "placement-evidence-tests-library"
+            d.mkdir()
+            (d / "envelope.json").write_text(json.dumps(
+                {"suite": "library", "outcome": "success", "sha": head(repo), **envelope}))
+            if axioms is not None:
+                (d / "axioms.txt").write_text(axioms)
+        return where
+
+    r = build(tmp, library)
+    for unit, allowed, forbidden in (("alpha/lib", "evidentc-core", "evident-std-core"),
+                                     ("alpha/std", "evident-std-core", None)):
+        req, problems = request(r, library_evidence(r, "lib-ok"), unit, allowed)
+        got = claims(req)
+        reproducible, assurance = got.get("common.reproducible"), got.get("common.semantic-assurance")
+        verdict, closure_problems = closure(r, unit, allowed)
+        if problems or closure_problems or not reproducible \
+                or reproducible["status"] != "tested" \
+                or "CI: tests/library/check.sh success" not in reproducible["source"] \
+                or not assurance or assurance["status"] != "proven" \
+                or verdict["verdict"] != "allowed":
+            fail(f"positive: {unit}, owned by a module of a library: problems "
+                 f"{problems + closure_problems}, reproducible {reproducible}, assurance "
+                 f"{assurance}, {allowed} {verdict['verdict']} {verdict['packages']}")
+        else:
+            print(f"read: {unit}, owned by a module of a library, with the library suite")
+        if forbidden:
+            verdict, _ = closure(r, unit, forbidden)
+            if verdict["verdict"] != "forbidden" or verdict["packages"] != ["evidentc"]:
+                fail(f"positive: {unit} → {forbidden} is {verdict['verdict']} "
+                     f"{verdict['packages']}, not forbidden for evidentc: the unit is part of "
+                     "evidentc")
+    for name, where, text, criterion, status in (
+            ("no evidence of the library suite", library_evidence(r, "lib-none", artifact=False),
+             "tests/library: no envelope.json in placement-evidence-tests-library", None, None),
+            ("an envelope that names no suite", library_evidence(r, "lib-nosuite", suite=None),
+             "placement-evidence-tests-library/envelope.json names the suite None", None, None),
+            ("evidence of another suite", library_evidence(r, "lib-other", suite="other"),
+             "placement-evidence-tests-library/envelope.json names the suite 'other'", None, None),
+            ("evidence of another commit", library_evidence(r, "lib-commit", sha="1" * 40),
+             "tests/library: the CI evidence is from 111111111111", None, None),
+            ("a failed check", library_evidence(r, "lib-failed", outcome="failure"),
+             None, "common.reproducible", "refuted"),
+            ("a report without the unit's theorem",
+             library_evidence(r, "lib-missing", axioms="'Evidentc.Other.u' does not depend on any axioms\n"),
+             "unit alpha/lib: no axiom report for Evidentc.Lib.t", None, None),
+            ("a theorem reported twice",
+             library_evidence(r, "lib-twice", axioms=LIBRARY_AXIOMS + LIBRARY_AXIOMS.splitlines(True)[1]),
+             "tests/library: axioms.txt reports no theorem, or one twice", None, None),
+            ("an axiom outside the allowed set",
+             library_evidence(r, "lib-native", axioms=LIBRARY_AXIOMS.replace(
+                 "'Evidentc.Lib.t' depends on axioms: [propext]",
+                 "'Evidentc.Lib.t' depends on axioms: [propext, Lean.ofReduceBool]")),
+             None, "common.semantic-assurance", "unknown")):
+        req, problems = request(r, where, "alpha/lib", "evidentc-core")
+        if text is not None:
+            expect_problem(f"a unit of a library, with {name}", problems, text)
+        else:
+            got = claims(req).get(criterion)
+            if not got or got["status"] != status:
+                fail(f"control a unit of a library, with {name}: {criterion} is {got}, not {status}")
+            else:
+                print(f"caught: a unit of a library, with {name}")
+    for name, edits, text in (
+            ("manifests", unit_files([{"unit": "alpha/lib", "owner": "Evidentc.Lib",
+                                       "modules": ["Evidentc.Lib"], "theorems": ["Evidentc.Lib.t"],
+                                       "manifests": ["out/manifest.json"],
+                                       "destinations": ["evidentc-core"], "scope": "x"}]),
+             "alpha/lib: the owner Evidentc.Lib has no experiment, and a unit without one reads "
+             "no manifests"),
+            ("no check.sh of the library suite", {"tests/library/check.sh": False},
+             "alpha/lib: the owner Evidentc.Lib has no experiment, and tests/library has no "
+             "check.sh")):
+        files = {k: v for k, v in {**library, **edits}.items() if v is not False}
+        code, _, err = collect_raw("graph", str(build(tmp, files)), "alpha/lib",
+                                   "evidentc-core", "--assess", assess)
+        if code != 2 or text not in err:
+            fail(f"control a unit of a library with {name}: exit {code}: {err.strip()[-300:]}")
+        else:
+            print(f"caught: a unit of a library with {name}")
     r = deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
                      "experiments/alpha/Alpha.lean: changed from", commit_edits=False,
                      package="alpha/package")
@@ -764,8 +874,8 @@ name = "Alpha"
         None,
         check=lambda c, _: None if c.get("common.semantic-assurance", {}).get("status") == "unknown"
         else f"common.semantic-assurance is {c.get('common.semantic-assurance')}")
-    # A manifest records the axioms of a proven claim only in the text of its evidence (the
-    # crate manifests of crates/evident-kernels write "trusts the Lean.ofReduceBool axiom").
+    # A manifest may record the axioms of a proven claim only in the text of its evidence (for
+    # example "trusts the Lean.ofReduceBool axiom").
     # Such a claim is not proven here, as an axiom report with that axiom is not; the same
     # claims with evidence that names no axiom stay proven.
     def proven_claims(shared_evidence, rust_evidence):
@@ -930,6 +1040,24 @@ name = "Alpha"
         fail(f"a well-formed archived unit: exit {code}: {err.strip()}")
     else:
         print("read: a well-formed archived unit")
+    # An archived unit whose destination has a closure criterion is assessed without a
+    # closure: it has no package here, and the criterion stays unknown rather than met.
+    core_archived = build(tmp, unit_files([moved_unit(destinations=("evidentc-core",),
+                                                      commit="5" * 40,
+                                                      path="experiments/gone")]))
+    try:
+        req, _ = request(core_archived, Path(tmp) / "no-evidence", "gone/package",
+                         "evidentc-core")
+    except RuntimeError as e:
+        fail(f"an archived unit of evidentc-core: {e}")
+    else:
+        result = run_assess(req)
+        gap = [g for g in result.get("gaps", []) if g["criterion"] == "core.dependency-closure"]
+        if "core.dependency-closure" in claims(req) or [g["reason"] for g in gap] != ["unknown"]:
+            fail("an archived unit of evidentc-core: its closure must stay unknown, "
+                 f"gaps {result.get('gaps')}, evidence {sorted(claims(req))}")
+        else:
+            print("caught: an archived unit of evidentc-core keeps its closure unknown")
 
     # A unit's owner: the forms of the policy are read, and each other owner stops the
     # collector, for that reason.
@@ -975,10 +1103,11 @@ name = "Alpha"
          unit_files([{**{k: v for k, v in package.items() if k != "experiment"},
                       "owner": "experiments/alpha"}]),
          "governance/units/alpha/package.json: unit 'alpha/package' has no experiment"),
-        ("a module, for a unit without an experiment",
+        ("a module, for a unit without an experiment, with no library suite",
          {**other_module, **unit_files([{**{k: v for k, v in core.items() if k != "experiment"},
                                           "modules": ["Evidentc.Other"], "owner": "Evidentc.Other"}])},
-         "governance/units/alpha/core.json: unit 'alpha/core' has no experiment"),
+         "alpha/core: the owner Evidentc.Other has no experiment, and tests/library has no "
+         "check.sh"),
         ("a test suite without a check.sh, for a unit without an experiment",
          unit_files([{**{k: v for k, v in package.items() if k != "experiment"},
                       "owner": "tests/none"}]),
