@@ -73,6 +73,19 @@ import that module and its dependencies (the `u64` native lowering and the assum
 on `faint` (`faint_safe`). (g) Known incompleteness: `oddDivisor`, a dead `a / (b | 1)` whose
 divisor is never zero (`oddDivisor_nonZero`), is kept, while `prune` removes it
 (`oddDivisor_kept`).
+
+## Fourth round
+
+`counterRead_removed_isSome`: a removed `y = k` inside a loop has a value where the execution
+starts it (`counterRead_runs`). (h) Negative result: the chains on `pruneSafe` accept
+`emptyLoop`, a loop of count `2^32` around a dead declaration (`emptyLoop_gap`,
+`emptyLoop_safe_accepted`). The chains `safeRust'`, `safeWgsl'`, `arraySafeRust'`,
+`arraySafeWgsl'` on `Ir.Program.pruneSafe'` refuse every program with a rejected count
+(`safe'_refuses_counts`, `arraySafe'_refuses_counts`), so `emptyLoop` (`emptyLoop_kept`,
+`emptyLoop_refused`); they remove 7 of 13 statements of `lowLane` (`lowLane_safe'` and the
+`lowLane_safe'_*` theorems) and keep `trapping` (`trapping_safe'_kept`). (i) Negative result:
+they accept `counterParam`, `counterKeyword` and `counterTwice`, whose originals fail name rules
+of `Program.checked` that the removed loops escape (`nameEscapes`, `nameEscapes_accepted`).
 -/
 
 namespace Evidentc.Transform.Prune
@@ -576,5 +589,266 @@ removes, although it never divides by zero. -/
 theorem oddDivisor_kept :
     oddDivisor.dead = ["y"] ∧ oddDivisor.deadSafe = [] ∧ oddDivisor.pruneSafe = oddDivisor ∧
       oddDivisor.prune.checked = true := by decide
+
+/-! ## Fourth round: a removed expression that reads a loop counter -/
+
+/-- A dead declaration inside a loop that reads the loop's counter. -/
+def counterRead : Program where
+  params := ["a"]
+  body := [.loop "k" 3 [.decl "y" (.var "k")]]
+  result := .var "a"
+
+theorem counterRead_dead : counterRead.Scoped ∧ counterRead.deadSafe = ["y"] := by decide
+
+/-- The execution of `counterRead` starts the removed declaration in the third iteration, with the
+counter bound to `2`. -/
+theorem counterRead_runs (v : BitVec 32) :
+    Runs (paramEnv counterRead.params [v]) counterRead.body
+      (("k", false, BitVec.ofNat 32 2) :: paramEnv counterRead.params [v]) (.decl "y" (.var "k")) :=
+  .inLoop (k := 2) (by decide) (by simp [loopIter, forRange_succ, forRange_zero, execStmts,
+    Stmt.exec, Expr.eval, Env.lookup, paramEnv, counterRead, Evidentc.dropScope]) .here
+
+/-- (b) The removed `y = k` has, where it runs, a value in the IR, Rust and WGSL. -/
+theorem counterRead_removed_isSome (v : BitVec 32) :
+    ∃ w, (Expr.var "k").eval (("k", false, BitVec.ofNat 32 2) :: paramEnv counterRead.params [v]) =
+        some w ∧
+      Rust.Expr.eval (("k", false, BitVec.ofNat 32 2) :: paramEnv counterRead.params [v])
+        (Expr.var "k").toRust = some w ∧
+      Wgsl.Expr.eval (("k", false, BitVec.ofNat 32 2) :: paramEnv counterRead.params [v])
+        (Expr.var "k").toWgsl = some w :=
+  Program.deadSafe_runs_isSome counterRead_dead.1 rfl (counterRead_runs v)
+    (by rw [counterRead_dead.2]; simp) (.inl rfl)
+
+/-! ## Fourth round: the chains on `pruneSafe'` -/
+
+def pruneSafeChecked' : Checked irU32 irU32 where
+  run p := if p.Scoped then .ok p.pruneSafe' else .error scopeMessage
+  inRel y x := y = x
+  outRel a b := a = b
+  sound p q hq y x hyx := by
+    subst hyx
+    by_cases hs : p.Scoped
+    · simp only [hs, ↓reduceIte, Except.ok.injEq] at hq
+      subst hq
+      exact (Ir.Program.pruneSafe'_eval hs y).symm
+    · simp [hs] at hq
+
+theorem pruneSafeChecked'_exact : pruneSafeChecked'.Exact := ⟨fun _ => rfl, fun _ _ h => h⟩
+
+def arrayPruneSafeChecked' : Checked irArray irArray where
+  run p := if p.Scoped then .ok p.pruneSafe' else .error scopeMessage
+  inRel y x := y = x
+  outRel a b := a = b
+  sound p q hq y x hyx := by
+    subst hyx
+    by_cases hs : p.Scoped
+    · simp only [hs, ↓reduceIte, Except.ok.injEq] at hq
+      subst hq
+      exact (Ir.ArrayProgram.pruneSafe'_eval hs y).symm
+    · simp [hs] at hq
+
+theorem arrayPruneSafeChecked'_exact : arrayPruneSafeChecked'.Exact :=
+  ⟨fun _ => rfl, fun _ _ h => h⟩
+
+def safeRust' (name : String) : Checked irU32 rustU32 :=
+  pruneSafeChecked'.comp ((rustLower name).toChecked Ir.Program.uncheckedMessage)
+
+def safeWgsl' (name : String) : Checked irU32 wgslU32 :=
+  pruneSafeChecked'.comp ((wgslLower name).toChecked Ir.Program.uncheckedMessage)
+
+def arraySafeRust' (name : String) : Checked irArray rustArray :=
+  arrayPruneSafeChecked'.comp (arrayRust name)
+
+def arraySafeWgsl' (name : String) : Checked irArray wgslArray :=
+  arrayPruneSafeChecked'.comp (arrayWgsl name)
+
+theorem safeRust'_exact (name : String) : (safeRust' name).Exact :=
+  pruneSafeChecked'_exact.comp ((rustLower_exact name).toChecked _)
+
+theorem safeWgsl'_exact (name : String) : (safeWgsl' name).Exact :=
+  pruneSafeChecked'_exact.comp ((wgslLower_exact name).toChecked _)
+
+theorem arraySafeRust'_exact (name : String) : (arraySafeRust' name).Exact :=
+  arrayPruneSafeChecked'_exact.comp ⟨fun _ => rfl, fun _ _ h => h⟩
+
+theorem arraySafeWgsl'_exact (name : String) : (arraySafeWgsl' name).Exact :=
+  arrayPruneSafeChecked'_exact.comp ⟨fun _ => rfl, fun _ _ h => h⟩
+
+theorem safeRust'_eval (name : String) (p : Ir.Program) (f : Rust.U32FnDef)
+    (hf : (safeRust' name).run p = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args :=
+  (safeRust'_exact name).eval_eq (S := irU32) (T := rustU32) hf args
+
+theorem safeWgsl'_eval (name : String) (p : Ir.Program) (f : Wgsl.U32FnDef)
+    (hf : (safeWgsl' name).run p = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args :=
+  (safeWgsl'_exact name).eval_eq (S := irU32) (T := wgslU32) hf args
+
+theorem arraySafeRust'_eval (name : String) (p : Ir.ArrayProgram) (f : Rust.ArrayFnDef)
+    (hf : (arraySafeRust' name).run p = .ok f) (args : List (BitVec 32)) :
+    f.eval args = p.eval args :=
+  (arraySafeRust'_exact name).eval_eq (S := irArray) (T := rustArray) hf args
+
+theorem arraySafeWgsl'_eval (name : String) (p : Ir.ArrayProgram) (f : Wgsl.ArrayFnDef)
+    (hf : (arraySafeWgsl' name).run p = .ok f) (args : List (BitVec 32)) :
+    f.eval args = p.eval args :=
+  (arraySafeWgsl'_exact name).eval_eq (S := irArray) (T := wgslArray) hf args
+
+theorem safeRust'_ok_iff (name : String) (p : Ir.Program) :
+    (∃ f, (safeRust' name).run p = .ok f) ↔ p.Scoped ∧ p.pruneSafe'.checked = true := by
+  simp only [safeRust', Checked.comp, pruneSafeChecked', Pass.toChecked, rustLower, Pass.exact]
+  by_cases hs : p.Scoped <;> by_cases hc : p.pruneSafe'.checked = true <;>
+    simp [hs, hc, Except.bind, Checked32]
+
+theorem safeWgsl'_ok_iff (name : String) (p : Ir.Program) :
+    (∃ f, (safeWgsl' name).run p = .ok f) ↔ p.Scoped ∧ p.pruneSafe'.checked = true := by
+  simp only [safeWgsl', Checked.comp, pruneSafeChecked', Pass.toChecked, wgslLower, Pass.exact]
+  by_cases hs : p.Scoped <;> by_cases hc : p.pruneSafe'.checked = true <;>
+    simp [hs, hc, Except.bind, Checked32]
+
+theorem arraySafeRust'_ok_iff (name : String) (p : Ir.ArrayProgram) :
+    (∃ f, (arraySafeRust' name).run p = .ok f) ↔ p.Scoped ∧ p.pruneSafe'.checked = true := by
+  simp only [arraySafeRust', Checked.comp, arrayPruneSafeChecked', arrayRust]
+  by_cases hs : p.Scoped
+  · simp only [hs, ↓reduceIte, true_and]
+    exact Ir.ArrayProgram.toRust?_ok_iff name p.pruneSafe'
+  · simp [hs, Except.bind]
+
+theorem arraySafeWgsl'_ok_iff (name : String) (p : Ir.ArrayProgram) :
+    (∃ f, (arraySafeWgsl' name).run p = .ok f) ↔ p.Scoped ∧ p.pruneSafe'.checked = true := by
+  simp only [arraySafeWgsl', Checked.comp, arrayPruneSafeChecked', arrayWgsl]
+  by_cases hs : p.Scoped
+  · simp only [hs, ↓reduceIte, true_and]
+    exact Ir.ArrayProgram.toWgsl?_ok_iff name p.pruneSafe'
+  · simp [hs, Except.bind]
+
+/-- The chains on `pruneSafe'` refuse every program with a loop count that `Stmt.checked`
+rejects. -/
+theorem safe'_refuses_counts (name : String) (p : Ir.Program) (h : countsChecked p.body = false) :
+    (¬ ∃ f, (safeRust' name).run p = .ok f) ∧ ¬ ∃ f, (safeWgsl' name).run p = .ok f := by
+  have hc := (Program.pruneSafe'_of_not_counts h).2
+  refine ⟨fun hf => ?_, fun hf => ?_⟩
+  · have := ((safeRust'_ok_iff name p).1 hf).2
+    rw [hc] at this
+    cases this
+  · have := ((safeWgsl'_ok_iff name p).1 hf).2
+    rw [hc] at this
+    cases this
+
+theorem arraySafe'_refuses_counts (name : String) (p : Ir.ArrayProgram)
+    (h : countsChecked p.body = false) :
+    (¬ ∃ f, (arraySafeRust' name).run p = .ok f) ∧ ¬ ∃ f, (arraySafeWgsl' name).run p = .ok f := by
+  have hc := (ArrayProgram.pruneSafe'_of_not_counts h).2
+  refine ⟨fun hf => ?_, fun hf => ?_⟩
+  · have := ((arraySafeRust'_ok_iff name p).1 hf).2
+    rw [hc] at this
+    cases this
+  · have := ((arraySafeWgsl'_ok_iff name p).1 hf).2
+    rw [hc] at this
+    cases this
+
+/-! ## Fourth round: the empty-loop gap and `pruneSafe'` -/
+
+/-- A loop whose count `2^32` cannot be printed as a `u32`, around a dead declaration. -/
+def emptyLoop : Program where
+  params := ["a"]
+  body := [.loop "i" (2 ^ 32) [.decl "y" (.lit 0)]]
+  result := .var "a"
+
+/-- (h) The gap of the third round: `pruneSafe` removes the loop with its dead declaration, and the
+pruned program is checked while the original is not. -/
+theorem emptyLoop_gap :
+    emptyLoop.Scoped ∧ emptyLoop.checked = false ∧ emptyLoop.deadSafe = ["y"] ∧
+      emptyLoop.pruneSafe.body = [] ∧ emptyLoop.pruneSafe.checked = true := by decide
+
+/-- (h) Negative result: the chains on `pruneSafe` accept `emptyLoop`. -/
+theorem emptyLoop_safe_accepted (name : String) :
+    (∃ f, (safeRust name).run emptyLoop = .ok f) ∧ ∃ f, (safeWgsl name).run emptyLoop = .ok f :=
+  ⟨(safeRust_ok_iff name emptyLoop).2 ⟨emptyLoop_gap.1, emptyLoop_gap.2.2.2.2⟩,
+    (safeWgsl_ok_iff name emptyLoop).2 ⟨emptyLoop_gap.1, emptyLoop_gap.2.2.2.2⟩⟩
+
+/-- `pruneSafe'` keeps `emptyLoop` unchanged. -/
+theorem emptyLoop_kept : countsChecked emptyLoop.body = false ∧ emptyLoop.pruneSafe' = emptyLoop :=
+  ⟨by decide, (Program.pruneSafe'_of_not_counts (by decide)).1⟩
+
+/-- The chains on `pruneSafe'` refuse `emptyLoop`. -/
+theorem emptyLoop_refused (name : String) :
+    (¬ ∃ f, (safeRust' name).run emptyLoop = .ok f) ∧ ¬ ∃ f, (safeWgsl' name).run emptyLoop = .ok f :=
+  safe'_refuses_counts name emptyLoop emptyLoop_kept.1
+
+theorem trapping_safe'_kept : trapping.pruneSafe' = trapping := by
+  rw [Program.pruneSafe'_of_counts (by decide)]
+  exact trapping_safe_kept.2
+
+/-- On `lowLane` (no loops), `pruneSafe'` is `pruneSafe`: 7 of 13 statements are removed. -/
+theorem lowLane_safe' : lowLane.pruneSafe' = lowLane.prune ∧ stmtsSize lowLane.pruneSafe'.body = 6 := by
+  have he : lowLane.pruneSafe' = lowLane.prune := by
+    rw [ArrayProgram.pruneSafe'_of_counts (countsChecked_of_checked _ lowLane_safe.1)]
+    exact lowLane_safe.2.1
+  exact ⟨he, by rw [he]; exact lowLane_size.2⟩
+
+theorem lowLane_safe'_rust_ok (name : String) : ∃ f, (arraySafeRust' name).run lowLane = .ok f :=
+  (arraySafeRust'_ok_iff name lowLane).2
+    ⟨lowLane_scoped, by rw [lowLane_safe'.1]; exact lowLane_pruned_checked⟩
+
+theorem lowLane_safe'_wgsl_ok (name : String) : ∃ f, (arraySafeWgsl' name).run lowLane = .ok f :=
+  (arraySafeWgsl'_ok_iff name lowLane).2
+    ⟨lowLane_scoped, by rw [lowLane_safe'.1]; exact lowLane_pruned_checked⟩
+
+theorem lowLane_safe'_rust_eval (name : String) (f : Rust.ArrayFnDef)
+    (hf : (arraySafeRust' name).run lowLane = .ok f) (args : List (BitVec 32)) :
+    f.eval args = (program64.eval args).map (fun ws => [ws[1]!]) := by
+  rw [arraySafeRust'_eval name lowLane f hf args, lowLane_eval]
+
+theorem lowLane_safe'_wgsl_eval (name : String) (f : Wgsl.ArrayFnDef)
+    (hf : (arraySafeWgsl' name).run lowLane = .ok f) (args : List (BitVec 32)) :
+    f.eval args = (program64.eval args).map (fun ws => [ws[1]!]) := by
+  rw [arraySafeWgsl'_eval name lowLane f hf args, lowLane_eval]
+
+/-! ## Fourth round: negative result (i), escapes of the name rules -/
+
+/-- A loop whose counter is named like the parameter, around a dead declaration. -/
+def counterParam : Program where
+  params := ["a"]
+  body := [.loop "a" 3 [.decl "y" (.lit 0)]]
+  result := .var "a"
+
+/-- A loop whose counter is not a valid name (`fn`), around a dead declaration. -/
+def counterKeyword : Program where
+  params := ["a"]
+  body := [.loop "fn" 3 [.decl "y" (.lit 0)]]
+  result := .var "a"
+
+/-- Two loops with the same counter name, each around a dead declaration. -/
+def counterTwice : Program where
+  params := ["a"]
+  body := [.loop "i" 3 [.decl "y" (.lit 0)], .loop "i" 3 [.decl "z" (.lit 0)]]
+  result := .var "a"
+
+/-- (i) Each is scoped and not checked, passes the count rule, and `pruneSafe'` leaves an empty,
+checked body. -/
+theorem nameEscapes :
+    (counterParam.Scoped ∧ counterParam.checked = false ∧ countsChecked counterParam.body = true ∧
+      counterParam.pruneSafe'.body = [] ∧ counterParam.pruneSafe'.checked = true) ∧
+    (counterKeyword.Scoped ∧ counterKeyword.checked = false ∧
+      countsChecked counterKeyword.body = true ∧ counterKeyword.pruneSafe'.body = [] ∧
+      counterKeyword.pruneSafe'.checked = true) ∧
+    (counterTwice.Scoped ∧ counterTwice.checked = false ∧ countsChecked counterTwice.body = true ∧
+      counterTwice.pruneSafe'.body = [] ∧ counterTwice.pruneSafe'.checked = true) := by
+  decide
+
+/-- (i) Negative result: the chains on `pruneSafe'` accept the three programs, whose originals are
+not checked. -/
+theorem nameEscapes_accepted (name : String) :
+    (∃ f, (safeRust' name).run counterParam = .ok f) ∧
+    (∃ f, (safeWgsl' name).run counterParam = .ok f) ∧
+    (∃ f, (safeRust' name).run counterKeyword = .ok f) ∧
+    (∃ f, (safeWgsl' name).run counterKeyword = .ok f) ∧
+    (∃ f, (safeRust' name).run counterTwice = .ok f) ∧
+    ∃ f, (safeWgsl' name).run counterTwice = .ok f :=
+  ⟨(safeRust'_ok_iff name _).2 ⟨nameEscapes.1.1, nameEscapes.1.2.2.2.2⟩,
+    (safeWgsl'_ok_iff name _).2 ⟨nameEscapes.1.1, nameEscapes.1.2.2.2.2⟩,
+    (safeRust'_ok_iff name _).2 ⟨nameEscapes.2.1.1, nameEscapes.2.1.2.2.2.2⟩,
+    (safeWgsl'_ok_iff name _).2 ⟨nameEscapes.2.1.1, nameEscapes.2.1.2.2.2.2⟩,
+    (safeRust'_ok_iff name _).2 ⟨nameEscapes.2.2.1, nameEscapes.2.2.2.2.2.2⟩,
+    (safeWgsl'_ok_iff name _).2 ⟨nameEscapes.2.2.1, nameEscapes.2.2.2.2.2.2⟩⟩
 
 end Evidentc.Transform.Prune

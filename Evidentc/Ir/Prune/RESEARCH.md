@@ -380,3 +380,155 @@ theorems in the two Prune shards (76 and 67), `scripts/check-axioms.py check --c
 accepts all (`propext`, `Classical.choice`, `Quot.sound` or fewer); the other 14 shards that the
 command produced equal the committed ones; `tests/library/boundary.py check .` passes. Not run:
 the full library suite (`tests/library/check.sh`), rustc or a GPU on emitted code.
+
+## Fourth round: the removed expressions in the execution, and empty loops
+
+### Pre-registration (written before the code of this round; not edited afterwards)
+
+Appended; the sections above are unchanged. Starting points: the paragraphs "The justification is
+weaker than pre-registered" (gaps (a) and (b)) and "Not covered by the side condition" (a loop
+whose body becomes empty is removed without a check of its count) of the third round.
+
+**What is known before writing the code.** `Stmt.exec` runs a loop `.loop i c body` as
+`forRange (loopIter i body) c`; the `k`-th iteration runs `body` from `(i, false, k) :: a`, where
+`a` is the environment after the first `k` iterations. `Ir.Stmt.exec_total` and
+`Ir.execStmts_total` (second round) already show, under `inScope` and `Bound`, that each statement
+runs and that `Bound` is kept; their loop case binds the counter. `Stmt.checked` contains the
+count rule `decide (n < 2 ^ 32)` of a loop together with two rules on its body. `pruneStmts D`
+removes every loop whose body becomes empty, also when `D = []`.
+
+**H5 (gaps (a) and (b)).** A relation `Runs E ss F t` ("while running the block `ss` from `E`,
+the statement `t` starts in the environment `F`"), defined by the execution itself (`Stmt.exec`
+for the statements before `t`; for a statement inside a loop, the environment after `k`
+completed iterations, `k` below the count, with the counter bound to `k`), and a theorem: for a
+scoped program, distinct parameters and arguments of the right length, if `Runs (paramEnv params
+args) body F t` and `t` is `decl m e` or `assign m e` with `m ∈ deadSafe`, then `e` has a value
+`w` in the IR at `F`, and its Rust and WGSL lowerings have the value `w` at `F`
+(`Expr.checked_targets_isSome` at `F`). Both `Program` and `ArrayProgram`. The theorem is about
+the environments that the execution reaches, not about every environment.
+
+**H6 (empty loops).** A variant `pruneSafe'` (keeping `pruneSafe` and its theorems unchanged as
+the record) that removes nothing from a body containing, at any depth, a loop whose count the
+count rule of `Stmt.checked` rejects (the rule is reused by evaluating `Stmt.checked` on the loop
+with an empty body, not restated), and otherwise is `pruneSafe`. Expected:
+
+* (i) `.loop "i" (2^32) [.decl "y" (.lit 0)]` (in a program returning a parameter): the
+  third-round chain accepts it (proven, turning the third round's observation into a theorem),
+  `pruneSafe'` keeps it unchanged, and the chains on `pruneSafe'` refuse it;
+* (ii) H1 to H3 for `pruneSafe'`: equality under the scope check, refinement, statement count
+  never larger, and strictly smaller when the counts pass and `deadSafe` is not empty;
+* (iii) exact checked passes and the four chains on `pruneSafe'`, with `_eval` and `_ok_iff`;
+* (iv) on `lowLane` (no loops) `pruneSafe'` is `pruneSafe`: 7 of 13 statements removed, both
+  array chains accept it, with the end-to-end equalities to the second word of `program64`.
+
+**Expected incompleteness.** `pruneSafe'` is coarse: one loop with a rejected count anywhere
+stops every removal, also of variables outside that loop. Since such a loop, kept, makes the
+pruned program unchecked, the chains on `pruneSafe'` lose no program that they could accept
+without the gap; the IR pass alone does lose removals. Recorded, not counted as a failure.
+
+**Refuting outcomes.** H5 is refuted in part if only a weaker statement (for example one over all
+environments, or without the loop case) can be proven; H6 if the example is still accepted, or
+any of (ii) to (iv) cannot be proven.
+
+**Out of scope of this round.** Other rules of `Stmt.checked` and `Program.checked` that a
+removed loop or declaration escapes (the counter's name being a valid, distinct name; a body that
+declares the counter) are not about the count; they are noted if observed, not closed. Failure
+semantics of #360 and the security observations of #558 are not modelled.
+
+### Findings of the fourth round
+
+Appended after the work; the pre-registration of this round is unchanged. Base `5e5b14b`, Lean
+`v4.36.0`. `prune`, `pruneSafe`, their chains and every earlier theorem are unchanged.
+
+**H5: supported in the pre-registered form.**
+
+* Fact (proven). `Ir.Runs` is an inductive relation whose three rules follow `Stmt.exec`: `here`
+  (the first statement starts in the current environment), `next` (after `s.exec E = some E'`),
+  `inLoop` (iteration `k < c`, after `forRange (loopIter i body) k E = some a`, from
+  `(i, false, k) :: a`). `Ir.Runs.inScope`: under `inScope` and `Bound`, every statement that
+  `Runs` reaches is `Stmt.inScope` for names bound where it starts; the loop case uses
+  `Ir.forRange_inv` and `Ir.loopIter_bound` (an iteration keeps the names bound before it). The
+  binding of a loop counter is part of the environment that `inLoop` gives.
+* Fact (proven, completeness of `Runs` level by level). `Ir.Runs.append`: if a prefix `pre` runs
+  from `E` to `E'` (`execStmts E pre = some E'`) and `Runs E' rest F t`, then
+  `Runs E (pre ++ rest) F t`. `Ir.Runs.of_execStmts`: `execStmts E pre = some F` gives
+  `Runs E (pre ++ t :: post) F t`. `Ir.Runs.of_loop`: `k < c`,
+  `forRange (loopIter i (pre ++ t :: post)) k E = some a` and
+  `execStmts ((i, false, k) :: a) pre = some F` give
+  `Runs E (.loop i c (pre ++ t :: post) :: ss) F t`. A start point at any depth is reached by
+  composing these with the rule `inLoop` (one application per enclosing loop, `Runs.append` for
+  the statements before each loop). So gaps (a) and (b) are closed for every start point so
+  described. Not proven: one theorem over every depth at once (for example over a path of loop
+  indices and prefixes); the composition is by these lemmas, not by a single statement.
+* Fact (proven). `Ir.Runs.removed_targets_isSome` (blocks), `Ir.Program.deadSafe_runs_isSome`,
+  `Ir.ArrayProgram.deadSafe_runs_isSome`: for a scoped program and arguments of the right length,
+  if `Runs (paramEnv params args) body F t` and `t` is `decl n e` or `assign n e` with
+  `n ∈ deadSafe`, then `e.eval F = some w`, `Rust.Expr.eval F e.toRust = some w` and
+  `Wgsl.Expr.eval F e.toWgsl = some w` for one `w`. The hypothesis on parameters is only their
+  number; distinct parameters are not needed.
+* Fact (proven, non-vacuity of `Runs` inside a loop). `counterRead` (a dead `y = k` in a loop
+  over `k`): `counterRead_dead`, `counterRead_runs` (the declaration starts in the third
+  iteration, with `k` bound to `2`), `counterRead_removed_isSome`.
+* Judgement. `Runs` is a definition written for this round, not a part of the existing
+  semantics. Its soundness (that it reaches only places where the execution starts a statement)
+  is checked by reading its three rules against `Stmt.exec`, `execStmts` and `loopIter`, not
+  proven. Its completeness is proven at the top level and one loop level at a time, as above.
+
+**H6: supported for the count rule only; the name rules give negative result (i).**
+
+* Fact (proven, negative result (h), the third round's observation turned into theorems).
+  `emptyLoop` (`.loop "i" (2^32) [.decl "y" (.lit 0)]`, result the parameter): scoped, not
+  checked, `deadSafe = ["y"]`, `pruneSafe` leaves an empty body which is checked
+  (`emptyLoop_gap`), and both third-round chains accept it (`emptyLoop_safe_accepted`).
+* Fact (proven). `Ir.countsChecked` reuses the count rule through `Stmt.checked` of the loop with
+  an empty body; `Ir.Stmt.checked_loop_nil` states that this is `decide (c < 2 ^ 32)`, and
+  `Ir.countsChecked_of_checked` that a block of checked statements passes it.
+  `Ir.Program.pruneSafe'` (and the array form) is `pruneSafe` when `countsChecked` holds and the
+  program itself otherwise (`pruneSafe'_of_counts`, `pruneSafe'_of_not_counts`, the latter also
+  giving that the result is not checked).
+* Fact (proven). (i) `emptyLoop_kept`, `emptyLoop_refused`; in general `safe'_refuses_counts`,
+  `arraySafe'_refuses_counts`: the chains on `pruneSafe'` refuse every program with a rejected
+  count. (ii) `Ir.Program.pruneSafe'_eval`, `pruneSafe'_eval_of_some`, `size_pruneSafe'`,
+  `size_pruneSafe'_lt` (under `countsChecked` and `deadSafe ≠ []`) and the array forms. (iii)
+  `pruneSafeChecked'`, `arrayPruneSafeChecked'` (exact), `safeRust'`, `safeWgsl'`,
+  `arraySafeRust'`, `arraySafeWgsl'` with `_exact`, `_eval`, `_ok_iff`. (iv) `lowLane_safe'`
+  (`pruneSafe' = prune`, 6 statements left of 13), `lowLane_safe'_rust_ok`,
+  `lowLane_safe'_wgsl_ok`, `lowLane_safe'_rust_eval`, `lowLane_safe'_wgsl_eval`; also
+  `trapping_safe'_kept`. The pre-registration states (iv) as `pruneSafe' = pruneSafe`;
+  `lowLane_safe'` states `pruneSafe' = prune`, and its proof goes through
+  `ArrayProgram.pruneSafe'_of_counts` (`= pruneSafe`) and `lowLane_safe.2.1`
+  (`pruneSafe = prune`), so both equalities hold. Since the item-1 theorem is about `deadSafe`, and `pruneSafe'` removes
+  either what `pruneSafe` removes or nothing, it covers `pruneSafe'` too (by the definition; not
+  restated as a separate theorem).
+* Judgement (pre-registered incompleteness). `pruneSafe'` removes nothing from a body with one
+  rejected count anywhere. For the chains this loses nothing: such a loop, kept, leaves the
+  pruned program unchecked. For the IR pass alone it does lose removals.
+* Fact (proven, negative result (i), of the same shape as (e) and (h): a chain accepts programs
+  whose originals are not checked). `counterParam` (a counter named like the parameter `"a"`),
+  `counterKeyword` (a counter `"fn"`, not a valid name) and `counterTwice` (two loops with the
+  same counter `"i"`), each with loops of count 3 around dead declarations: scoped, not checked,
+  `countsChecked`, and `pruneSafe'` leaves an empty, checked body (`nameEscapes`, by `decide`);
+  the Rust and WGSL chains on `pruneSafe'` accept all three (`nameEscapes_accepted`). They escape
+  rules of `Program.checked` on declared names, not the count rule; none is about a failure of
+  the targets. They were declared out of scope of this round, and are not closed.
+
+**Open.**
+
+* A proof of the soundness of `Runs` against `execStmts`, and a single completeness theorem over
+  every depth (see H5).
+* Negative result (i): the name rules of `Program.checked` that a removed loop escapes; the same
+  reuse would apply (for example refusing when a removed loop's counter fails those rules), not
+  attempted.
+* `Expr.checked` rules that are not about failure still refuse some removals (third round); the
+  incompleteness (g) (`oddDivisor_kept`) remains.
+* As before: compiled code, rustc or a GPU on emitted code, the failure semantics of #360, the
+  security observations of #558.
+
+Verification at this round: `lake build Evidentc.Ir.Prune.Chain` (about 96 s for the module
+at the final revision of this round);
+the axiom shards regenerated by the command of "Reproducing" (with a scratch directory in place
+of `/tmp/ax`): 199 theorems in the two Prune shards (101 and 98), `scripts/check-axioms.py check
+--count 199` accepts all (`propext`, `Classical.choice`, `Quot.sound` or fewer; no `sorry`, no
+native evaluation); the other 14 shards that the command produced equal the committed ones;
+`tests/library/boundary.py check .` passes. Not run: the full library suite
+(`tests/library/check.sh`), rustc or a GPU on emitted code.

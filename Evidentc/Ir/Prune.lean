@@ -57,6 +57,18 @@ array forms) and removes exactly what `prune` removes on a block of checked stat
 (`Program.pruneSafe_of_checked`). It may keep work that cannot fail but that `Expr.checked`
 does not admit (`oddDivisor_kept` in `Evidentc.Ir.Prune.Chain`).
 
+Fourth round. `Runs E ss F t` follows the execution of a block to the environment `F` in which a
+statement `t` starts, inside loops with the counter bound. Under the scope check, every
+declaration or assignment that `pruneSafe` removes has, in every such environment of the
+original program's execution, the IR's value in the Rust and WGSL AST semantics
+(`Program.deadSafe_runs_isSome`, `ArrayProgram.deadSafe_runs_isSome`); `Runs` reaches every
+statement after a prefix that has run, at the top level and in an iteration of a loop
+(`Runs.append`, `Runs.of_execStmts`, `Runs.of_loop`). `pruneSafe'` is
+`pruneSafe` unless a loop of the body has a count that `Stmt.checked` rejects
+(`countsChecked`), in which case it removes nothing (`Program.pruneSafe'_of_not_counts`); it
+keeps the theorems of `pruneSafe` (`Program.pruneSafe'_eval`, `Program.pruneSafe'_eval_of_some`,
+`Program.size_pruneSafe'`, `Program.size_pruneSafe'_lt` and the array forms).
+
 This module depends on Lean core and evident.
 -/
 
@@ -1027,5 +1039,288 @@ theorem Program.size_pruneSafe_lt (p : Program) (h : p.deadSafe ≠ []) :
 theorem ArrayProgram.size_pruneSafe_lt (p : ArrayProgram) (h : p.deadSafe ≠ []) :
     stmtsSize p.pruneSafe.body < stmtsSize p.body :=
   lt_of_dead_ne_nil h fun _ hn => deadNames_sub _ hn
+
+/-! ## Fourth round: the removed expressions in the execution
+
+`Runs E ss F t`: while the block `ss` runs from `E`, the statement `t` starts in the environment
+`F`. It follows `Stmt.exec`: the statements before `t` have run (`next`), and a statement inside a
+loop starts in an iteration `k` below the count, after the first `k` iterations have run, with the
+counter bound to `k` (`inLoop`, the environment of `loopIter`). Under the scope check, every
+statement that the execution starts reads only bound names (`Runs.inScope`), so every expression
+that `pruneSafe` removes has, where it would have run, the IR's value in the Rust and WGSL AST
+semantics (`Program.deadSafe_runs_isSome`, `ArrayProgram.deadSafe_runs_isSome`). -/
+
+/-- While the block runs from the first environment, the statement starts in the second. -/
+inductive Runs : Env → List Stmt → Env → Stmt → Prop
+  | here {E : Env} {s : Stmt} {ss : List Stmt} : Runs E (s :: ss) E s
+  | next {E E' F : Env} {s t : Stmt} {ss : List Stmt} :
+      s.exec E = some E' → Runs E' ss F t → Runs E (s :: ss) F t
+  | inLoop {E a F : Env} {i : String} {c k : Nat} {body ss : List Stmt} {t : Stmt} :
+      k < c → forRange (loopIter i body) k E = some a →
+      Runs ((i, false, BitVec.ofNat 32 k) :: a) body F t → Runs E (.loop i c body :: ss) F t
+
+/-- An invariant of every step holds after the loop. -/
+theorem forRange_inv {α : Type} (step : Nat → α → Option α) (P : α → Prop)
+    (h : ∀ k a b, P a → step k a = some b → P b) :
+    ∀ (n : Nat) (a b : α), P a → forRange step n a = some b → P b
+  | 0, a, b, ha, hb => by
+    simp only [forRange_zero, Option.some.injEq] at hb
+    exact hb ▸ ha
+  | n + 1, a, b, ha, hb => by
+    rw [forRange_succ] at hb
+    cases hm : forRange step n a with
+    | none => rw [hm] at hb; cases hb
+    | some c =>
+      rw [hm, Option.bind_some] at hb
+      exact h n c b (forRange_inv step P h n a c ha hm) hb
+
+/-- An iteration of a loop keeps the names bound before it. -/
+theorem loopIter_bound {i : String} {body : List Stmt} {vars muts : List String} :
+    ∀ k a b, Bound vars muts a → loopIter i body k a = some b → Bound vars muts b := by
+  intro k a b ha hab
+  simp only [loopIter, Option.map_eq_some_iff] at hab
+  obtain ⟨r, hr, rfl⟩ := hab
+  exact Bound.of_flags (Env.Same.lookup_flag (Env.Ext.dropScope (execStmts_ext body _ r hr))) ha
+
+/-- Under the scope check, every statement that the execution starts is in scope where it
+starts: the names it reads are bound there, including the counters of the enclosing loops. -/
+theorem Runs.inScope {E F : Env} {ss : List Stmt} {t : Stmt} (h : Runs E ss F t) :
+    ∀ {vars muts : List String} {after : List String → Bool}, Ir.inScope vars muts after ss = true →
+      Bound vars muts E → ∃ vars' muts', t.inScope vars' muts' = true ∧ Bound vars' muts' F := by
+  induction h with
+  | here =>
+    intro vars muts after hs hb
+    simp only [Ir.inScope, Bool.and_eq_true] at hs
+    exact ⟨vars, muts, hs.1, hb⟩
+  | @next E E' F s t ss hE _ ih =>
+    intro vars muts after hs hb
+    simp only [Ir.inScope, Bool.and_eq_true] at hs
+    obtain ⟨F', h1, hb'⟩ := Stmt.exec_total s vars muts E hs.1 hb
+    rw [hE, Option.some.injEq] at h1
+    subst h1
+    cases s with
+    | decl n e => exact ih hs.2 hb'
+    | assign n e => exact ih hs.2 hb'
+    | loop i c body => exact ih hs.2 hb'
+  | @inLoop E a F i c k body ss t _ hk _ ih =>
+    intro vars muts after hs hb
+    simp only [Ir.inScope, Stmt.inScope, Bool.and_eq_true] at hs
+    have ha := forRange_inv _ (Bound vars muts) loopIter_bound k E a hb hk
+    exact ih hs.1 (Bound.mono_muts (ha.cons i false (BitVec.ofNat 32 k)) (fun m hm => by simpa using hm))
+
+/-- A statement that the execution starts is a statement of the block, at some depth. -/
+theorem Runs.safeToRemove {n : String} {E F : Env} {ss : List Stmt} {t : Stmt} (h : Runs E ss F t) :
+    Ir.safeToRemove n ss = true → t.safeToRemove n = true := by
+  induction h with
+  | here =>
+    intro hs
+    simp only [Ir.safeToRemove, Bool.and_eq_true] at hs
+    exact hs.1
+  | next _ _ ih =>
+    intro hs
+    simp only [Ir.safeToRemove, Bool.and_eq_true] at hs
+    exact ih hs.2
+  | inLoop _ _ _ ih =>
+    intro hs
+    simp only [Ir.safeToRemove, Stmt.safeToRemove, Bool.and_eq_true] at hs
+    exact ih hs.1
+
+/-- **Completeness of `Runs`, by blocks.** Where `Runs` reaches a statement from the environment
+after a prefix has run, it reaches it from before the prefix. -/
+theorem Runs.append {E' F : Env} {t : Stmt} {rest : List Stmt} (h : Runs E' rest F t) :
+    ∀ (pre : List Stmt) (E : Env), execStmts E pre = some E' → Runs E (pre ++ rest) F t
+  | [], E, hE => by
+    simp only [execStmts, Option.some.injEq] at hE
+    subst hE
+    exact h
+  | s :: pre, E, hE => by
+    simp only [execStmts, Option.bind_eq_bind, Option.bind_eq_some_iff] at hE
+    obtain ⟨E1, h1, h2⟩ := hE
+    exact .next h1 (Runs.append h pre E1 h2)
+
+/-- **Completeness of `Runs`, top level.** If a prefix of the block runs from `E` to `F`, the
+statement after it starts in `F`. -/
+theorem Runs.of_execStmts {E F : Env} {pre post : List Stmt} {t : Stmt}
+    (h : execStmts E pre = some F) : Runs E (pre ++ t :: post) F t :=
+  Runs.append .here pre E h
+
+/-- **Completeness of `Runs`, in a loop.** If the first `k` iterations run from `E` to `a`,
+`k` is below the count, and a prefix of the body runs from `a` with the counter bound to `k` to
+`F`, the statement after it starts in `F`. -/
+theorem Runs.of_loop {E a F : Env} {i : String} {c k : Nat} {pre post ss : List Stmt} {t : Stmt}
+    (hk : k < c) (ha : forRange (loopIter i (pre ++ t :: post)) k E = some a)
+    (h : execStmts ((i, false, BitVec.ofNat 32 k) :: a) pre = some F) :
+    Runs E (.loop i c (pre ++ t :: post) :: ss) F t :=
+  .inLoop hk ha (Runs.of_execStmts h)
+
+/-- In a block in scope, a declaration or assignment of a name that is `safeToRemove` has, in
+every environment where the execution starts it, the IR's value in the Rust and WGSL AST
+semantics. -/
+theorem Runs.removed_targets_isSome {E F : Env} {ss : List Stmt} {t : Stmt}
+    {vars muts : List String} {after : List String → Bool} (hs : Ir.inScope vars muts after ss = true)
+    (hb : Bound vars muts E) (h : Runs E ss F t) {n : String} (hn : Ir.safeToRemove n ss = true)
+    {e : Expr} (ht : t = .decl n e ∨ t = .assign n e) :
+    ∃ w, e.eval F = some w ∧ Rust.Expr.eval F e.toRust = some w ∧
+      Wgsl.Expr.eval F e.toWgsl = some w := by
+  obtain ⟨vars', muts', hin, hb'⟩ := h.inScope hs hb
+  have hsafe := h.safeToRemove hn
+  have hc : e.checked = true ∧ e.within vars' = true := by
+    rcases ht with rfl | rfl <;>
+      simp only [Stmt.safeToRemove, Stmt.inScope, bne_self_eq_false, Bool.false_or,
+        Bool.and_eq_true] at hsafe hin
+    · exact ⟨hsafe, hin⟩
+    · exact ⟨hsafe, hin.2⟩
+  exact Expr.checked_targets_isSome hb'.1 hc.1 hc.2
+
+/-- **The removed expressions, where they would have run.** For a program that passes the scope
+check and a list of arguments of the right length, every declaration or assignment of a name that
+`pruneSafe` removes has, in every environment where the original program's execution starts it
+(inside loops too, with the counters bound), a value in the IR, and its Rust and WGSL lowerings
+have that value there. -/
+theorem Program.deadSafe_runs_isSome {p : Program} (hs : p.Scoped) {args : List (BitVec 32)}
+    (hp : args.length = p.params.length) {F : Env} {t : Stmt}
+    (h : Runs (paramEnv p.params args) p.body F t) {n : String} (hn : n ∈ p.deadSafe) {e : Expr}
+    (ht : t = .decl n e ∨ t = .assign n e) :
+    ∃ w, e.eval F = some w ∧ Rust.Expr.eval F e.toRust = some w ∧
+      Wgsl.Expr.eval F e.toWgsl = some w :=
+  Runs.removed_targets_isSome hs (paramEnv_bound p.params args hp) h (p.deadSafe_safe n hn) ht
+
+theorem ArrayProgram.deadSafe_runs_isSome {p : ArrayProgram} (hs : p.Scoped)
+    {args : List (BitVec 32)} (hp : args.length = p.params.length) {F : Env} {t : Stmt}
+    (h : Runs (paramEnv p.params args) p.body F t) {n : String} (hn : n ∈ p.deadSafe) {e : Expr}
+    (ht : t = .decl n e ∨ t = .assign n e) :
+    ∃ w, e.eval F = some w ∧ Rust.Expr.eval F e.toRust = some w ∧
+      Wgsl.Expr.eval F e.toWgsl = some w :=
+  Runs.removed_targets_isSome hs (paramEnv_bound p.params args hp) h (p.deadSafe_safe n hn) ht
+
+/-! ## Fourth round: refusing to remove a loop whose count is rejected (`pruneSafe'`)
+
+`pruneStmts` removes a loop whose body becomes empty without looking at its count, so `pruneSafe`
+can turn a loop whose count `Stmt.checked` rejects into nothing. `pruneSafe'` removes nothing from
+a body with such a loop at any depth, and is `pruneSafe` otherwise. The count rule is that of
+`Stmt.checked`, applied to the loop with an empty body (`Stmt.checked_loop_nil`). -/
+
+mutual
+/-- Every loop of the statement, at every depth, has a count that `Stmt.checked` accepts. -/
+def Stmt.countsChecked : Stmt → Bool
+  | .decl .. | .assign .. => true
+  | .loop i c body => (Stmt.loop i c []).checked && countsChecked body
+
+/-- `Stmt.countsChecked` of every statement. -/
+def countsChecked : List Stmt → Bool
+  | [] => true
+  | s :: ss => s.countsChecked && countsChecked ss
+end
+
+/-- On a loop with an empty body, `Stmt.checked` is its count rule. -/
+theorem Stmt.checked_loop_nil (i : String) (c : Nat) :
+    (Stmt.loop i c []).checked = decide (c < 2 ^ 32) := by
+  simp [Stmt.checked, Ir.declNames, stmtsChecked]
+
+mutual
+theorem Stmt.countsChecked_of_checked : ∀ s : Stmt, s.checked = true → s.countsChecked = true
+  | .decl .., _ | .assign .., _ => rfl
+  | .loop i c body, h => by
+    simp only [Stmt.checked, Bool.and_eq_true] at h
+    simp only [Stmt.countsChecked, Stmt.checked_loop_nil, h.1.1, countsChecked_of_checked body h.2,
+      Bool.and_self]
+
+/-- In a block of checked statements, every count is accepted. -/
+theorem countsChecked_of_checked : ∀ ss : List Stmt, stmtsChecked ss = true → countsChecked ss = true
+  | [], _ => rfl
+  | s :: ss, h => by
+    simp only [stmtsChecked, Bool.and_eq_true] at h
+    simp [countsChecked, Stmt.countsChecked_of_checked s h.1, countsChecked_of_checked ss h.2]
+end
+
+/-- `pruneSafe`, unless a loop of the body has a count that `Stmt.checked` rejects. -/
+def Program.pruneSafe' (p : Program) : Program := if countsChecked p.body then p.pruneSafe else p
+
+def ArrayProgram.pruneSafe' (p : ArrayProgram) : ArrayProgram :=
+  if countsChecked p.body then p.pruneSafe else p
+
+theorem Program.pruneSafe'_of_counts {p : Program} (h : countsChecked p.body = true) :
+    p.pruneSafe' = p.pruneSafe := by simp [Program.pruneSafe', h]
+
+theorem ArrayProgram.pruneSafe'_of_counts {p : ArrayProgram} (h : countsChecked p.body = true) :
+    p.pruneSafe' = p.pruneSafe := by simp [ArrayProgram.pruneSafe', h]
+
+/-- A program with a rejected count is left unchanged, and it is not checked. -/
+theorem Program.pruneSafe'_of_not_counts {p : Program} (h : countsChecked p.body = false) :
+    p.pruneSafe' = p ∧ p.pruneSafe'.checked = false := by
+  have he : p.pruneSafe' = p := by simp [Program.pruneSafe', h]
+  refine ⟨he, ?_⟩
+  rw [he]
+  cases hc : p.checked with
+  | false => rfl
+  | true =>
+    have := countsChecked_of_checked _ (Program.checked_parts hc).1
+    rw [h] at this
+    cases this
+
+theorem ArrayProgram.pruneSafe'_of_not_counts {p : ArrayProgram} (h : countsChecked p.body = false) :
+    p.pruneSafe' = p ∧ p.pruneSafe'.checked = false := by
+  have he : p.pruneSafe' = p := by simp [ArrayProgram.pruneSafe', h]
+  refine ⟨he, ?_⟩
+  rw [he]
+  cases hc : p.checked with
+  | false => rfl
+  | true =>
+    have := countsChecked_of_checked _ (ArrayProgram.checked_parts hc).1
+    rw [h] at this
+    cases this
+
+/-- `pruneSafe'` keeps the value of every program that passes the scope check. -/
+theorem Program.pruneSafe'_eval {p : Program} (hs : p.Scoped) (args : List (BitVec 32)) :
+    p.pruneSafe'.eval args = p.eval args := by
+  unfold Program.pruneSafe'
+  split
+  · exact Program.pruneSafe_eval hs args
+  · rfl
+
+theorem ArrayProgram.pruneSafe'_eval {p : ArrayProgram} (hs : p.Scoped) (args : List (BitVec 32)) :
+    p.pruneSafe'.eval args = p.eval args := by
+  unfold ArrayProgram.pruneSafe'
+  split
+  · exact ArrayProgram.pruneSafe_eval hs args
+  · rfl
+
+/-- On every program, `pruneSafe'` refines: a value of the original is kept. -/
+theorem Program.pruneSafe'_eval_of_some {p : Program} {args : List (BitVec 32)} {w : BitVec 32}
+    (h : p.eval args = some w) : p.pruneSafe'.eval args = some w := by
+  unfold Program.pruneSafe'
+  split
+  · exact Program.pruneSafe_eval_of_some h
+  · exact h
+
+theorem ArrayProgram.pruneSafe'_eval_of_some {p : ArrayProgram} {args : List (BitVec 32)}
+    {ws : List (BitVec 32)} (h : p.eval args = some ws) : p.pruneSafe'.eval args = some ws := by
+  unfold ArrayProgram.pruneSafe'
+  split
+  · exact ArrayProgram.pruneSafe_eval_of_some h
+  · exact h
+
+theorem Program.size_pruneSafe' (p : Program) : stmtsSize p.pruneSafe'.body ≤ stmtsSize p.body := by
+  unfold Program.pruneSafe'
+  split
+  · exact p.size_pruneSafe
+  · exact Nat.le_refl _
+
+theorem ArrayProgram.size_pruneSafe' (p : ArrayProgram) :
+    stmtsSize p.pruneSafe'.body ≤ stmtsSize p.body := by
+  unfold ArrayProgram.pruneSafe'
+  split
+  · exact p.size_pruneSafe
+  · exact Nat.le_refl _
+
+theorem Program.size_pruneSafe'_lt (p : Program) (hc : countsChecked p.body = true)
+    (h : p.deadSafe ≠ []) : stmtsSize p.pruneSafe'.body < stmtsSize p.body := by
+  rw [Program.pruneSafe'_of_counts hc]
+  exact p.size_pruneSafe_lt h
+
+theorem ArrayProgram.size_pruneSafe'_lt (p : ArrayProgram) (hc : countsChecked p.body = true)
+    (h : p.deadSafe ≠ []) : stmtsSize p.pruneSafe'.body < stmtsSize p.body := by
+  rw [ArrayProgram.pruneSafe'_of_counts hc]
+  exact p.size_pruneSafe_lt h
 
 end Evidentc.Ir
