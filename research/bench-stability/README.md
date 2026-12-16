@@ -6,10 +6,13 @@ on shared runners, so which measure can compare generated code with a baseline? 
 compares two measures on committed generated Rust, with std only and no dependency:
 
 - **Ir**: the instruction count of the kernel function, from valgrind's cachegrind
-  (`--cache-sim=no --toggle-collect=<kernel function>`);
+  (`--cache-sim=no`), summed over the kernel function in cachegrind's per-function output;
 - **wall**: `std::time::Instant` around the same kernel function.
 
-Status: pre-registration (this section was committed before any measurement). Results are added
+Status: pre-registration (this section was committed before any measurement, and amended once
+before any measurement, after a smoke run of the harness: `--toggle-collect` is a callgrind
+option that cachegrind 3.22 rejects, so the kernel Ir is taken from the per-function output
+instead; and the doc comment of the stripped `pub mod host;` is stripped with it). Results are added
 below it in a later commit; the pre-registration is not edited after that commit.
 
 ## Pre-registration
@@ -27,7 +30,7 @@ mutated copy is rejected). The two README excerpts are documentation of the gene
 not the output file itself; that they match the current generator is assumed, not checked here
 (checking it needs a Lean build, which is out of scope).
 
-The harness strips the line `pub mod host;` from the xorshift32 copy when it assembles a bench
+The harness strips the line `pub mod host;` and the doc comment above it from the xorshift32 copy when it assembles a bench
 program (the host module is not used); nothing else in a kernel is changed.
 
 ### Workloads (the two input shapes of #147)
@@ -66,8 +69,11 @@ invocation: an A/A pair), `base` (hand-written baseline) on both shapes; on the 
 ### Protocol
 
 - **Ir**: each binary runs once per repetition under
-  `valgrind --tool=cachegrind --cache-sim=no --toggle-collect='*kernel_*'`, 3 repetitions, one
-  call of the kernel function, output files under `build/` (ignored by git).
+  `valgrind --tool=cachegrind --cache-sim=no`, 3 repetitions, one call of the kernel function,
+  output files under `build/` (ignored by git). The kernel Ir is the sum of the Ir that the output
+  file attributes to the functions `bench::kernel_*`; the harness fails if any other function of
+  the program apart from `main` and `fill` has Ir (so every kernel is inlined into the measured
+  function). The whole-process Ir is the file's total.
 - **wall**: binaries of one (kernel, shape) group run in `P = 15` rounds; each round runs every
   binary of the group once, the order rotated by one each round (interleaved A/B). Each process
   pins to CPU 3 (`taskset -c 3`), calls the kernel once as a warmup, then times 5 calls; the
