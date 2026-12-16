@@ -37,6 +37,13 @@ Known misses and false positives (accepted to keep the rules simple):
     quotes or after "Old text:" without a "Superseded:" paragraph is flagged.
   - Records that discuss the experiment policy itself in present tense (for
     example #253) are flagged; review them and pass --exclude.
+  - Any admit/admission word in the sentence suppresses add-units, so
+    "Create a result unit and admit it later." is missed.
+  - An incubation sentence on a branch or under the placement policy is
+    skipped unless it names a permanent entry, units, new/create/add/register
+    or main; other wording ("keep it there for good") is missed.
+  - Sentences that state a fact rather than an instruction can be flagged
+    ("Results from experiments/foo are on main already.").
   - English text only; sentence splitting is naive.
 
 Usage (stdlib only; run with python3 -I):
