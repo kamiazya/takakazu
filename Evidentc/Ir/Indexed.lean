@@ -217,7 +217,7 @@ theorem Expr.guardBound_sound (env : Env) :
 /-- `x % 2^32` for `2^32 ≤ x < 2^33`: the sum of two words that wraps once. -/
 theorem mod_two_pow_32_of_wrap {x : Nat} (h1 : 2 ^ 32 ≤ x) (h2 : x < 2 ^ 32 + 2 ^ 32) :
     x % 2 ^ 32 = x - 2 ^ 32 := by
-  rw [Nat.mod_eq_sub_mod h1, Nat.mod_eq_of_lt (by omega)]
+  omega
 
 /-- An interval `[lo, hi)` that holds every value of the expression, from the counters in
 scope (`Expr.bound_sound`); `none` when there is none of this form.
