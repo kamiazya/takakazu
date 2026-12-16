@@ -6,6 +6,10 @@ It does not decide where code goes. Landing code in `Evidentc`, `evident`, a tes
 
 The records of the existing backends, and the format and inheritance of records, are in [docs/backends/](backends/README.md).
 
+## New targets on `main`
+
+Placing the target-specific implementation of a new backend on `main` (its target AST, printer, lowering, legality check or adapter, or a new member of `Backend.Target`) needs the maintainer's approval. That approval is separate from the backend's first admission: it lets the code land, and admits nothing. A probe on a research branch, work on the shared IR and its contracts, and shared infrastructure that is useful to the existing backends stay within the authority the placement policy already gives. Code is target-specific when only the new target uses it. When a pull request involves a new target, code it presents as shared IR or shared infrastructure counts as shared only when an existing backend uses it in the same pull request; otherwise it is target-specific code of the new backend. The placement policy states the same rule only once its version 6 adds it ([Relation to the placement policy](#relation-to-the-placement-policy)).
+
 ## Principles
 
 1. **The unit is a fragment, not a language.** A backend is admitted, supported or retired for a stated fragment: an IR family, the properties it claims, the features it refuses, and the target environments it states. No feature parity with another backend is required.
@@ -93,6 +97,7 @@ Every failed piece of evidence about a fragment or its backend is an **open prob
 - An open problem keeps the fragment ineligible at every level, whatever the status of the conditions.
 - It is resolved only by a resolution record: an independent review (not by the author of the change or of the fix) with a rationale, and fresh evidence of an accepted kind, for the condition it bears on, that shows the problem fixed. A passing sample does not resolve a failed sample; a later run in another environment does not resolve a failure in the first one.
 - Staleness, a changed version, a change of the fragment's claims, or the evidence being of a kind the profile does not accept never resolves it. Nor does deleting the record of the failure: failed evidence is kept as history.
+- A gap between a target AST's semantics and the target (an assumption whose stated scope does not cover the fragment) is closed only by a specification, a formal model or verification evidence that covers it, recorded with an independent review. Widening the wording of an assumption closes nothing: it changes a trust boundary, which is the maintainer's decision.
 - A run whose check did not execute (for example a job that failed while installing its tools) is not evidence about the property, failed or passing; the record says that it did not run.
 
 ## Revalidation, suspension and retirement
@@ -123,14 +128,17 @@ Invalidation is scoped: a change of a component that a condition does not depend
 | a further fragment of an admitted backend | the maintainer, or an agent within the [delegation](#delegated-fragment-additions) |
 | promotion to `supported` | the maintainer |
 | setting `productionReady` | the maintainer |
-| any change of assurance level of a fragment or of the backend (raising or lowering a status, adding or removing an assumption, changing a declared capability's assurance) | the maintainer |
+| placing the target-specific implementation of a new backend on `main` | the maintainer (separate from its first admission) |
+| strengthening the evidence of an existing guarantee: more proofs, stronger checks, re-recorded evidence, and updating a record from evidence (an `unknown` becomes `met` only with fresh evidence of a kind the condition accepts and an independent review) | an agent, with an independent review as condition 8 of [Delegated fragment additions](#delegated-fragment-additions) defines it; a change to the required checks of CI, the workflows or the evaluator needs the maintainer, even when it strengthens them; a check script that produces cited evidence may only gain new evidence, as condition 3 of [Development of existing backends](#development-of-existing-backends) allows, and any other change to it needs the maintainer |
+| changing assurance commitments: declaring a new guarantee, or an assured capability; changing a required level or a trust boundary (adding, removing or widening an assumption); any weakening of an existing guarantee | the maintainer |
+| development of an existing backend under [Development of existing backends](#development-of-existing-backends) | an agent, within its conditions |
 | removing `productionReady` from a supported fragment | the maintainer |
 | end of support: narrowing, suspension, deprecation or retirement of an admitted or supported fragment, and retiring a candidate | the maintainer |
-| a backend-level attestation (consumer benefit, maintenance, compatibility) | the maintainer; an agent never attests on the maintainer's behalf |
+| a backend-level attestation (consumer benefit, maintenance responsibility, compatibility) | the maintainer; an agent never attests on the maintainer's behalf, and its reading leaves the condition `unknown` |
 | adding a candidate, pre-registering and running a probe on a research branch, publishing an evaluation or a gap list, recording a candidate or probe as `deferred` or re-opening a deferred one for a probe | an agent, with an independent review where the lifecycle table asks for one |
 | resolving an open problem | an independent reviewer, with fresh resolving evidence; the stage change that may follow is decided as above |
 
-The delegation of approvals in [Before 0.1](placement-policy.md#before-01) of the placement policy covers placements only. It does not extend to any decision of this table. Conversely, the delegation of [Delegated fragment additions](#delegated-fragment-additions) is independent of it: it does not end with the first release 0.1 (the tag `v0.1.0`), and lasts until the maintainer narrows or withdraws it.
+The delegation of approvals in [Before 0.1](placement-policy.md#before-01) of the placement policy covers placements only. It does not extend to any decision of this table. Conversely, the delegations of this policy are independent of it: they do not end with the first release 0.1 (the tag `v0.1.0`). Whether a decision is delegated depends on the stated scope, the assurance level, the dependencies, the licence, the public contract, the maintenance burden and the evidence, never on a version number. The maintainer may change or withdraw a delegation at any time.
 
 ## Delegated fragment additions
 
@@ -147,27 +155,55 @@ An agent may admit a further fragment to a backend that is already admitted, and
 9. **Narrow change.** The pull request changes neither this policy, nor the files that condition 5 of [Before 0.1](placement-policy.md#before-01) of the placement policy lists (the placement policy, `governance/`, the workflows, the scripts that define the required checks and their evidence, the placement rule of `AGENTS.md`), nor the backend record or another fragment's record. It adds the new fragment's record, and the code and evidence of that fragment; any placement of code in it also follows the placement policy, and a unit it adds under `governance/units/` is the one that policy allows.
 10. **Stated in the pull request.** The pull request says that it is made under this section, quotes the fragment's profile table unchanged, and links the review comment.
 
-A fragment added under condition 5 is not a change of assurance level: it changes no existing claim, assumption, capability declaration or condition status, and its own evidence meets the baselines the backend record already has. Anything else that would raise or lower a status, add or remove an assumption, or change the assurance a capability declares is a change of assurance level and needs the maintainer.
+A fragment added under condition 5 does not change assurance commitments: it changes no existing claim, assumption, capability declaration or condition status, and its own evidence meets the baselines the backend record already has. Declaring a new guarantee, changing a required level or a trust boundary, or weakening anything is a change of assurance commitments and needs the maintainer; strengthening the evidence of an existing guarantee is not ([Authority](#authority)).
 
-This delegation does not depend on the placement policy's [Before 0.1](placement-policy.md#before-01) and does not end at the first release 0.1; it lasts until the maintainer narrows or withdraws a backend's delegation scope. The maintainer may revert such an admission at any time, by reverting its pull request; the fragment's record is kept as history and the fragment returns to `candidate`. The maintainer may narrow or withdraw a backend's delegation scope at any time by a change to its backend record. These are never delegated: the first admission of a backend; promotion to `supported`; `productionReady`; any change of assurance level; end of support; a new dependency, toolchain or target environment; a fragment outside the stated scope; resolving an open problem without an independent reviewer; and any change to this policy.
+This delegation does not depend on the placement policy's [Before 0.1](placement-policy.md#before-01) and does not end at the first release 0.1; it lasts until the maintainer changes, narrows or withdraws a backend's delegation scope. The maintainer may revert such an admission at any time, by reverting its pull request; the fragment's record is kept as history and the fragment returns to `candidate`. The maintainer may narrow or withdraw a backend's delegation scope at any time by a change to its backend record. These are never delegated: the first admission of a backend; promotion to `supported`; `productionReady`; any change of assurance commitments; end of support; a new dependency, toolchain or target environment; a fragment outside the stated scope; resolving an open problem without an independent reviewer; and any change to this policy.
+
+### Traceability of delegated decisions
+
+Every decision taken under a delegation of this policy is traceable from the repository:
+
+- an admission under [Delegated fragment additions](#delegated-fragment-additions) is recorded in the fragment's record, whose Review field names this section, the delegation scope it relied on (the backend record at a stated revision), the reviewer, the head commit reviewed, the pull request and the CI run;
+- a change under [Development of existing backends](#development-of-existing-backends) is recorded in its pull request, which names that section, the conditions it meets, and the review comment with the head commit; a fragment record it updates from evidence names the same;
+- a delegation scope changes only by the maintainer's change to the backend record, so its history is the history of that file. A delegation is never extended by a pull request that uses it.
 
 ## Records
 
-A record is evidence bound to a revision, in the form of [docs/backends/README.md](backends/README.md): one directory per backend, whose `README.md` is the backend record and holds what all its fragments share, and one file per fragment, which states only what differs from it and holds the fragment's stage. Adding a fragment adds a file and changes no other record. A record is replaced at a new revision, not edited to track progress; progress and open questions belong in issues.
+A record is evidence bound to a revision, in the form of [docs/backends/README.md](backends/README.md): one directory per backend, whose `README.md` is the backend record and holds what all its fragments share, and one file per fragment, which states only what differs from it and holds the fragment's stage. Adding a fragment adds a file and changes no other record. A record is replaced at a new revision, not edited to track progress; progress and open questions belong in issues. Records are prose; this policy defines no machine-readable form of them and no evaluator. Either is considered separately, once a need is shown.
 
 ## Applying this policy to existing backends
 
 Adopting this policy changes no check, claim, manifest, capability table, workflow or support commitment, and it stops no existing support. The backends that exist when it is adopted are migrated as follows.
 
-1. **Transitional status.** Each existing backend, with the fragments its lowerings accept at the adoption revision, is recorded as *transitional*. A transitional fragment keeps every guarantee, check and commitment it had; it is neither reported as `admittedFragment` or `supported` under this policy nor demoted, suspended or retired by it.
+1. **Transitional status.** Each existing backend, with the fragments its lowerings accept at the adoption revision, is recorded as *transitional*. Only those fragments are ever transitional; the status is never extended to a fragment added later. A transitional fragment is what its lowering accepted at that revision: anything the lowering accepts beyond it is a new fragment, a `candidate` ([Development of existing backends](#development-of-existing-backends), condition 5). A transitional fragment keeps every guarantee, check and commitment it had; it is neither reported as `admittedFragment` or `supported` under this policy nor demoted, suspended or retired by it.
 2. **Initial records.** Each existing backend gets a backend record and fragment records at a pinned revision, filled from evidence that exists at that revision. A condition without such evidence stays `unknown`; nothing is inferred to be `met`. Known failures and evidence recorded in an older environment are kept as history and listed, not dropped.
 3. **Maintainer's judgments.** The maintainer records, or declines, the backend-level attestations (consumer benefit; dependencies, licensing, security and maintenance) in a pull request that changes only the backend record. An agent may write its reading next to them, marked as a reading.
 4. **Decisions per fragment.** For each transitional fragment the maintainer decides, when its record is eligible at the matching level: admit it, promote it, or keep it transitional. A fragment that is not eligible stays transitional with its gaps listed; the gaps are worked on in the issues that own them.
-5. **Changes during the transition.** Work within a transitional fragment (fixes, refactoring, more proofs or evidence) continues under the existing rules. Code for a new fragment of a transitional backend (a new IR family or a new claimed property) may still be placed under the placement policy, but placement does not admit it: until the maintainer decides, that fragment is a `candidate` under this policy, not `transitional`, and it is not reported as admitted or supported. Its admission is the maintainer's decision, since the delegation needs an admitted backend.
+5. **Development continues.** Ordinary development of the existing backends is delegated to agents under [Development of existing backends](#development-of-existing-backends), during the migration and after it. The migration never stops it.
 6. **End of support stays a decision.** A transitional fragment loses support only by the maintainer's decision under [Authority](#authority), never because of this policy, a gap in its record or a stale piece of evidence.
 7. **Completion.** The migration of a backend ends when the maintainer has decided each of its transitional fragments. The policy sets no deadline.
 
-## What the model shows and what it does not
+### Development of existing backends
+
+Placing code and admitting a fragment are separate. An agent may make and merge these changes to an existing backend (Rust or WGSL), whether its fragments are transitional, admitted or supported: improvements and fixes, bounded additions of a fragment's code, added proofs and tests, stronger checks, re-recorded evidence and refactoring. Every one of these must hold:
+
+1. **Guarantees kept.** No existing claim, capability declaration, assumption or condition status is weakened, and no new guarantee is declared. Strengthening evidence is allowed ([Authority](#authority)).
+2. **Boundaries kept.** No dependency, toolchain, tool version, target environment or runtime library file is added, and no licence changes.
+3. **Checks pass, checks unchanged.** The required checks of CI pass at the head of the pull request, and the placement policy's rules hold for any code it places. The pull request changes neither the required checks of CI, nor the evaluator, nor the files that condition 5 of [Before 0.1](placement-policy.md#before-01) of the placement policy lists, nor the check scripts that produce the evidence a record cites (for example `tests/*/check.sh`, `scripts/check-generated.sh`, `tests/generation/mutants.py`, `tests/gpu-conformance/wesl-mutants.py`). The one exception applies to those check scripts only: a pull request may add new evidence to them without removing, skipping or loosening any existing step. It does not apply to the required checks, the workflows under `.github/workflows/`, the evaluator or `governance/`: adding a required job is a change to the required checks. Any other change, strengthening included, needs the maintainer's approval.
+4. **Independent review.** An independent reviewer, as condition 8 of [Delegated fragment additions](#delegated-fragment-additions) defines one (not the author; a separate run without the author's working context counts), reviewed the head revision, confirmed conditions 1, 2, 3 and 5, and found no blocking problem; the review comment names the head commit.
+5. **No exposure of an unadmitted fragment.** Anything a lowering accepts beyond what it accepted at the revision its record is pinned to (for a transitional fragment, the revision pinned at adoption) is a new fragment: a new IR family, a new operation or construct accepted in an existing family, or a new claimed property. It is recorded as a `candidate` (with its own fragment record) when a record is needed, never as `transitional` and never as part of an existing fragment, and placing its code admits it to nothing. Until the maintainer admits it, it is not exposed through a route by which consumers rely on the existing backends. In general: no existing public entry point is widened to accept it, and no manifest emits a claim above `unknown` about its target output. The routes include:
+   - the direct lowerings of `Evidentc/Ir/` (for example `Ir.Program.toRust?`, `Ir.ArrayProgram.toRust?`, `Ir.F32Program.toRust?`, `Ir.F32ArrayProgram.toRust?`, `Ir.IndexedProgram.toRust?` and their `toWgsl?` counterparts, and the native `u64` printing of `Evidentc/Ir/U64Native.lean`): none of them is widened to accept the new fragment; its code gets an entry point of its own;
+   - the capability tables of the existing backends (`rustBackend` and `wgslBackend`, `Evidentc/Backend/Adapter.lean`), which give every `Op` a `Capability`: an operation of the new fragment is listed only as `Capability.unsupported` (level `unsupported`, assurance `none`), and no existing entry changes its level, relation, assurance or evidence, so `legalize`, the adapters `rustAdapter` and `wgslAdapter`, and the checked passes `Adapter.toCheckedE` built from them keep refusing it with a diagnostic; no target is added to `Backend.Target` (`Evidentc/Backend/Split.lean`), and no `OpenAdapter` (`Evidentc/Backend/Open.lean`) is presented as a backend of the project for it;
+   - manifests: the manifest of the reference consumer (`tests/generation/expected/manifest.json`) and every manifest an experiment or suite emits through `Evidentc.Claim` (`claimsJson`, `claimsJsonWithBuildProfiles`) carry no claim of a status above `unknown` about the fragment's target output, except claims whose scope says that the fragment is a candidate; no `lake exe generate` output of `tests/generation` emits it except as such a fixture;
+   - `README.md` and the design documents under `docs/` do not list it as a supported output, an IR feature of a backend or a capability; they may describe it as a candidate and link its record;
+   - its modules are imported by the root module `Evidentc.lean`, as `tests/library/boundary.py` requires of every module; their module documentation says that the fragment is a candidate and declares no guarantee for it.
+6. **Kept with the maintainer.** Declaring a new guarantee, the first admission of a fragment, support and `productionReady` stay the maintainer's decisions.
+
+These conditions govern ordinary development before and after a fragment is admitted or supported; admission changes who takes the lifecycle decisions of [Authority](#authority), not how ordinary development proceeds. A change that touches an admitted or supported fragment also follows [Revalidation](#revalidation-suspension-and-retirement).
+
+Each such change is traceable as [Traceability of delegated decisions](#traceability-of-delegated-decisions) states.
+
+## What the research model proves and what this policy adds
 
 The criteria were studied in a research record, [Define scoped backend admission, support, revalidation and retirement criteria](https://github.com/kamiazya/takakazu/issues/676), with a Lean model `research/backend-lifecycle/Lifecycle.lean` on the branch `research/backend-lifecycle` at commit `3816bfcc45ef138d6a06477986c22ad4804c7643` (non-merging draft pull request [#678](https://github.com/kamiazya/takakazu/pull/678)). The model depends on Lean core only and is checked with `lean research/backend-lifecycle/Lifecycle.lean`.
 
@@ -184,6 +220,40 @@ What the model does not show:
 - The stage `transitional`, the removal of `productionReady` by itself (in the model any reviewer but the author may clear it; this policy is stricter and asks for the maintainer), and the records' file layout.
 - Property classes beyond the four of the model (`u32`, `f32`, refined input, declared failure), more than one fragment of a backend, inheritance between records, composition through #517, roles with authority over some backends only, and evidence that changes during a trace.
 - The model assumes that claims are declared honestly beyond what failed evidence reveals.
+
+What this document adds as policy, with no theorem behind it: the delegated route of [Delegated fragment additions](#delegated-fragment-additions); the stage `transitional` and its restriction to fragments that existed at adoption; `candidate` for a fragment added after adoption, including a widened existing family; the delegation of [Development of existing backends](#development-of-existing-backends) and its exposure conditions; the split between strengthening evidence and changing assurance commitments; the approval for new-target code on `main`; [Traceability of delegated decisions](#traceability-of-delegated-decisions); and the rule that widening an assumption closes no semantic gap. Each is checked by the independent review of the pull request that uses it, against the [negative cases](#negative-cases) below, not by a model or an evaluator.
+
+## Negative cases
+
+Each case must be rejected, by the rule named.
+
+| Case | Rejected by |
+| --- | --- |
+| An agent admits a fragment outside the backend's stated delegation scope | [Delegated fragment additions](#delegated-fragment-additions), condition 2, and "a fragment outside the stated scope" in the list of what is never delegated |
+| The author approves or reviews their own change | condition 8 of [Delegated fragment additions](#delegated-fragment-additions) and condition 4 of [Development of existing backends](#development-of-existing-backends): the reviewer did not write the change; [Authority](#authority): the maintainer decides the rest |
+| An unadmitted fragment is exposed through an existing route (a capability-table entry, a manifest claim, a generated output, `README.md`) | [Development of existing backends](#development-of-existing-backends), condition 5 |
+| An existing guarantee is weakened, or a new one declared, in a delegated change | [Development of existing backends](#development-of-existing-backends), condition 1; [Delegated fragment additions](#delegated-fragment-additions), condition 5; [Authority](#authority): changing assurance commitments is the maintainer's |
+| A condition goes from `unknown` to `met` without evidence of an accepted kind, or without an independent review | principle 5; [Authority](#authority): strengthening evidence needs fresh evidence of an accepted kind and an independent review |
+| An agent attests consumer benefit or maintenance responsibility | [Authority](#authority): an agent never attests on the maintainer's behalf; its reading leaves the condition `unknown` |
+| A fragment added after adoption is marked `transitional` | [Applying this policy to existing backends](#applying-this-policy-to-existing-backends), step 1; [Development of existing backends](#development-of-existing-backends), condition 5 (it is a `candidate`) |
+| A failure counts as resolved because its evidence became stale, is of an unaccepted kind, or its record was deleted | [Open problems](#open-problems) |
+| An assumption's wording is widened to close an AST-versus-target gap | [Open problems](#open-problems); [Authority](#authority): a trust boundary is the maintainer's |
+| The target-specific implementation of a new backend is placed on `main` without the maintainer's approval | [New targets on `main`](#new-targets-on-main); [Authority](#authority) |
+| A refactoring removes, skips or loosens a required check or a check script, and then "passes the checks" | [Development of existing backends](#development-of-existing-backends), condition 3; [Authority](#authority) |
+| A direct lowering such as `Ir.ArrayProgram.toRust?` is widened to accept an unadmitted construct | [Development of existing backends](#development-of-existing-backends), condition 5 |
+| An experiment's manifest, emitted through `Evidentc.Claim`, claims `proven` or `tested` for an unadmitted fragment's target output | [Development of existing backends](#development-of-existing-backends), condition 5 |
+| New-target code is presented as shared infrastructure that no existing backend uses | [New targets on `main`](#new-targets-on-main): shared only when an existing backend uses it in the same pull request |
+| An operation is added to an existing family and reported as still part of a transitional fragment | [Applying this policy to existing backends](#applying-this-policy-to-existing-backends), step 1; [Development of existing backends](#development-of-existing-backends), condition 5 |
+| A pull request that uses a delegation also widens it, or a delegation is extended without a change by the maintainer | [Traceability of delegated decisions](#traceability-of-delegated-decisions); [Delegated fragment additions](#delegated-fragment-additions), condition 9 |
+
+## Relation to the placement policy
+
+This document links to [the placement policy](placement-policy.md) and changes neither it, nor `governance/`, nor the evaluator `governance/check.sh`, nor the required checks of CI. Two changes on the placement policy's side are left to separate pull requests:
+
+- a cross-reference from the placement policy to this document: a reference-only change, in a pull request of its own, that changes no placement rule and no version of the placement policy;
+- the change of substance, as version 6 of the placement policy, approved on its own: that its [Before 0.1](placement-policy.md#before-01) delegation does not cover placing the target-specific implementation of a new backend on `main`, which needs the maintainer's approval. Version 6 carries only this change.
+
+Until then, the rule of [New targets on `main`](#new-targets-on-main) is a rule of this policy, which agents follow; the placement policy's evaluator does not check it.
 
 ## Relation to other decisions
 

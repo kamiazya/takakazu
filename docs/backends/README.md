@@ -2,7 +2,7 @@
 
 The admission records of [the backend lifecycle policy](../backend-lifecycle-policy.md).
 
-**These are records, not design documents.** `AGENTS.md` asks design documents to describe the intended design and not to carry status. A record is different: like the hand assessments in `governance/records/`, it is evidence bound to a pinned revision, and its statuses are statements about that revision only. A record is replaced at a new revision when its evidence changes, not edited to track progress; progress and open questions belong in issues. Whether records belong under `docs/backends/` or elsewhere (for example next to `governance/records/`) is for the maintainer to confirm.
+**These are records, not design documents.** `AGENTS.md` asks design documents to describe the intended design and not to carry status. A record is different: like the hand assessments in `governance/records/`, it is evidence bound to a pinned revision, and its statuses are statements about that revision only. A record is replaced at a new revision when its evidence changes, not edited to track progress; progress and open questions belong in issues. Records are prose: there is no machine-readable form of them and no evaluator; either is considered separately, once a need is shown.
 
 **Layout.** One directory per backend. Its `README.md` is the backend record; every other file of the directory is the record of one fragment, named after the fragment, and holds that fragment's stage. Adding a fragment adds one file and changes no other record, which is what a delegated fragment addition may do ([Delegated fragment additions](../backend-lifecycle-policy.md#delegated-fragment-additions), condition 9).
 
@@ -66,5 +66,5 @@ Items that every fragment of a backend shares are written once, in the backend r
 | Profile | Every condition: applies, status, evidence (path and theorem name, or record and run), label, identity. |
 | Delta | Only what differs from the backend record. |
 | Gaps | Each gap, with the blocker or the issue that owns it; nothing relaxed. |
-| Review | Reviewer, role, decision, rationale, the evidence snapshot reviewed, date; or *none yet*. |
+| Review | Reviewer, role, decision, rationale, the evidence snapshot reviewed, date; or *none yet*. For a decision taken under a delegation: the section of the policy used, the delegation scope relied on (the backend record at a stated revision), the head commit reviewed, the pull request and the CI run ([Traceability of delegated decisions](../backend-lifecycle-policy.md#traceability-of-delegated-decisions)). |
 | Next review trigger | For a deferred, deprecated or transitional fragment. |
