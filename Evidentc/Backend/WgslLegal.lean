@@ -1,9 +1,9 @@
-import TargetCapabilities.Split
+import Evidentc.Backend.Split
 
 /-!
 # The WGSL lowering needs no Rust restriction
 
-The WGSL counterpart of `TargetCapabilities.RustLegal`: value preservation of the shared
+The WGSL counterpart of `Evidentc.Backend.RustLegal`: value preservation of the shared
 `Ir.Program.toWgsl` (`Evidentc.Ir.Program.toWgsl_eval`) and the absence of a const-expression
 `+`, `-`, `*` or `/` (`Evidentc.Ir.Program.toWgsl_noConstArith`), proven under the hypothesis
 that the program has no issue whose reason applies to WGSL and that WGSL's AST semantics needs
@@ -11,7 +11,7 @@ that the program has no issue whose reason applies to WGSL and that WGSL's AST s
 WGSL's tool-only reasons (const-expression shifts, reserved names, redeclarations).
 -/
 
-namespace TargetCapabilities
+namespace Evidentc.Backend
 
 open Evidentc Evidentc.Ir
 
@@ -306,4 +306,4 @@ theorem Program.toWgsl_noConstArith_of (name : String) (p : Ir.Program)
     stmtsToWgsl_noConstArith_of _ h.1.1.1.1.1, Expr.toWgsl_noConstArith_of p.result h.1.1.1.1.2,
     Bool.and_self]
 
-end TargetCapabilities
+end Evidentc.Backend

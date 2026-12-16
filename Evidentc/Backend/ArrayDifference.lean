@@ -1,4 +1,4 @@
-import TargetCapabilities.Array
+import Evidentc.Backend.Array
 
 /-!
 # A capability difference of the second family
@@ -17,9 +17,9 @@ those of this family do (`wgslRedeclaration_needed`: the WGSL AST of the array f
 no value).
 -/
 
-namespace TargetCapabilities.ArrayDifference
+namespace Evidentc.Backend.ArrayDifference
 
-open Evidentc Evidentc.Ir TargetCapabilities
+open Evidentc Evidentc.Ir Evidentc.Backend
 
 /-- A program of no result word. -/
 def emptyResults : Ir.ArrayProgram where
@@ -86,4 +86,4 @@ theorem shadowParamU32_wgsl_value :
       shadowParamU32.eval [1] = some 2 := by
   decide
 
-end TargetCapabilities.ArrayDifference
+end Evidentc.Backend.ArrayDifference

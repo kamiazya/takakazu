@@ -80,6 +80,17 @@ import Evidentc.Ir.Params.Lower
 import Evidentc.Ir.Params.U32
 import Evidentc.Ir.Params.U32Target
 import Evidentc.Ir.Params.U32Lower
+import Evidentc.Backend.Split
+import Evidentc.Backend.RustLegal
+import Evidentc.Backend.WgslLegal
+import Evidentc.Backend.Capability
+import Evidentc.Backend.Adapter
+import Evidentc.Backend.Difference
+import Evidentc.Backend.Negative
+import Evidentc.Backend.Array
+import Evidentc.Backend.ArrayDifference
+import Evidentc.Backend.Declarations
+import Evidentc.Backend.Open
 
 /-!
 # evidentc
@@ -371,7 +382,22 @@ final public name is chosen). It holds what generators share regardless of their
   `.U32Target` and `.U32Lower`: the same for `u32` indexed programs with `u32` parameters
   (`Ir.U32ParamProgram`, `Rust.U32PFnDef`, `Wgsl.U32PFnDef`). Moved from
   experiments/scalar-params, which keeps the wave, gather and heat programs, the mutated
-  lowerings and the claims.
+  lowerings and the claims;
+* `Evidentc.Backend` (namespace `Evidentc.Backend`): the check of the shared `u32` IR split
+  per target. Every conjunct of `Ir.Program.checked` becomes an issue with a reason code that
+  says whose restriction it is and whether a lowering theorem needs it, and the check is
+  exactly the absence of issues (`Split`, `Program.checked_iff_split`). The Rust and WGSL
+  lowering theorems need only the IR's validity and their own target's legality (`RustLegal`,
+  `WgslLegal`, `Program.toRust_eval_of`, `Program.toWgsl_eval_of`). A capability interface
+  says what a backend realizes, with which relation to the IR and which assurance, and a
+  legalization accepts a program with a proof of the target's legality or rejects it with
+  explicit diagnostics (`Capability`, `legalize_ok`). The Rust and WGSL adapters reuse the
+  shared lowerings unchanged (`Adapter`), and their prerequisites are declared exactly
+  (`Declarations`). The same split is made for `Ir.ArrayProgram` (`Array`). Open adapters
+  carry their own legality and issue type (`Open`). Controls show the capability differences
+  between the targets (`Difference`, `ArrayDifference`, `Negative`). Moved from
+  experiments/target-capabilities, whose demonstration on two models is archived as
+  target-capabilities-models.
 
 Other lowerings from a model to a target AST stay with the generator that defines the model.
 

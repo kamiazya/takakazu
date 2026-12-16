@@ -1,4 +1,4 @@
-import TargetCapabilities.Split
+import Evidentc.Backend.Split
 
 /-!
 # Capabilities, legalization and diagnostics
@@ -42,7 +42,7 @@ Theorems:
   operation (`Expr.issues_table`, `Program.issues_table` give the table of reasons).
 -/
 
-namespace TargetCapabilities
+namespace Evidentc.Backend
 
 open Evidentc Evidentc.Ir
 
@@ -77,7 +77,7 @@ inductive Relation where
 
 /-! The binary32 vocabulary of `Relation.accepts`: the same definitions as the comparator
 contracts of experiments/conformance-harness (`isNaN`, `key`, `ulpDist`), repeated here so that
-this experiment depends on evidentc only. -/
+the library does not depend on that experiment. -/
 namespace F32
 
 /-- The bit pattern is a binary32 NaN: exponent field all ones, nonzero trailing significand. -/
@@ -697,4 +697,4 @@ theorem Relation.satisfies_iff_accepts (r s : Relation) :
       · simp [Relation.accepts, ha, hb, hd]; omega
       · simp [Relation.accepts, ha, hb, hd]
 
-end TargetCapabilities
+end Evidentc.Backend

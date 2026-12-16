@@ -1,4 +1,4 @@
-import TargetCapabilities.Negative
+import Evidentc.Backend.Negative
 
 /-!
 # Adapters whose legality and issues are their own
@@ -33,7 +33,7 @@ The capability interface (`Backend`, `legalize`, `Diagnostic`) stays on the clos
 open adapter has no capability table and no requests.
 -/
 
-namespace TargetCapabilities
+namespace Evidentc.Backend
 
 open Evidentc Evidentc.Ir
 
@@ -197,7 +197,7 @@ theorem OpenAdapter.emitFor_error {a : OpenAdapter} {required : Relation} {name 
     cases h
     exact .inl ⟨by simpa using hs, rfl⟩
 
-/-! ## The adapters of this experiment as open adapters -/
+/-! ## The Rust and WGSL adapters as open adapters -/
 
 /-- The issues of a program that apply to `t`. -/
 def Program.issuesFor (t : Target) (p : Ir.Program) : List Issue :=
@@ -374,7 +374,7 @@ theorem rotlZero_open :
   refine ⟨OpenAdapter.emit_of_legal rustOpenAdapter _ (by decide), ?_⟩
   rw [OpenAdapter.emit, if_neg (by decide)]
   exact congrArg Except.error (show Program.issuesFor .wgsl rotlZero =
-    ([⟨.rotl, .wgslRotationEmulation⟩] : List TargetCapabilities.Issue) by decide)
+    ([⟨.rotl, .wgslRotationEmulation⟩] : List Evidentc.Backend.Issue) by decide)
 
 /-- `x < 0 ? x : 1`: emitted by the open WGSL adapter, rejected by the open Rust adapter with the
 single issue of the lint. -/
@@ -386,7 +386,7 @@ theorem uselessComparison_open :
   refine ⟨OpenAdapter.emit_of_legal wgslOpenAdapter _ (by decide), ?_⟩
   rw [OpenAdapter.emit, if_neg (by decide)]
   exact congrArg Except.error (show Program.issuesFor .rust uselessComparison =
-    ([⟨.select, .rustUselessComparison⟩] : List TargetCapabilities.Issue) by decide)
+    ([⟨.select, .rustUselessComparison⟩] : List Evidentc.Backend.Issue) by decide)
 
 /-- `x << 40`, valid for the IR, is rejected by both open adapters with the amount bound. -/
 theorem shiftFar_open_rejected :
@@ -395,10 +395,10 @@ theorem shiftFar_open_rejected :
   refine ⟨?_, ?_⟩
   · rw [OpenAdapter.emit, if_neg (by decide)]
     exact congrArg Except.error (show Program.issuesFor .rust shiftFar =
-      ([⟨.shl, .shiftAmountRange⟩] : List TargetCapabilities.Issue) by decide)
+      ([⟨.shl, .shiftAmountRange⟩] : List Evidentc.Backend.Issue) by decide)
   · rw [OpenAdapter.emit, if_neg (by decide)]
     exact congrArg Except.error (show Program.issuesFor .wgsl shiftFar =
-      ([⟨.shl, .shiftAmountRange⟩] : List TargetCapabilities.Issue) by decide)
+      ([⟨.shl, .shiftAmountRange⟩] : List Evidentc.Backend.Issue) by decide)
 
 /-- The WGSL adapter over the WGSL backend without rotation. -/
 def wgslNoRotationAdapter : Adapter := { wgslAdapter with backend := wgslBackend.without .rotl }
@@ -417,4 +417,4 @@ theorem toOpen_accepts_more :
 
 end Difference
 
-end TargetCapabilities
+end Evidentc.Backend

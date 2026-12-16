@@ -1,4 +1,6 @@
-import Evidentc
+import Evidentc.Ir.RustLower
+import Evidentc.Ir.WgslLower
+import Evidentc.Ir.IndexedLower
 
 /-!
 # The check of the `u32` IR, split by where each restriction comes from
@@ -34,7 +36,7 @@ target can define a shift by `40` (Go does), so they are `Scope.rustAndWgsl`, wh
 so does `Expr.wgslLegal`.
 -/
 
-namespace TargetCapabilities
+namespace Evidentc.Backend
 
 open Evidentc Evidentc.Ir
 
@@ -447,4 +449,4 @@ macro "issue_simp" : tactic =>
     Bool.not_false, Bool.true_or, Bool.false_or, Bool.and_eq_true, Bool.not_eq_true',
     decide_eq_true_eq, and_assoc, and_true, true_and] at *)
 
-end TargetCapabilities
+end Evidentc.Backend

@@ -1,4 +1,4 @@
-import TargetCapabilities.Adapter
+import Evidentc.Backend.Adapter
 
 /-!
 # Extra prerequisites
@@ -12,7 +12,7 @@ target (`prerequisites_exact`). `legalize` does not call this check; its legalit
 by the target.
 -/
 
-namespace TargetCapabilities
+namespace Evidentc.Backend
 
 open Evidentc Evidentc.Ir
 
@@ -66,4 +66,4 @@ theorem Negative.wgslRustReason_flagged :
         [.extraDeclaration .select .rustUselessComparison] := by
   decide
 
-end TargetCapabilities
+end Evidentc.Backend
