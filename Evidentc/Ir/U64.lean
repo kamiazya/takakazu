@@ -84,11 +84,14 @@ Expressions are trees: an operand that occurs twice is computed twice. A program
 halves of intermediate values as variables (`Pair.decl`) to compute them once, and the rewrite
 `Ir.ArrayProgram.rewrite` computes the other repeated subexpressions once.
 
-Searched before defining: Lean core v4.19.0 (`Init/Data/BitVec/Lemmas.lean`,
-`Init/Data/Nat/Bitwise`) has `BitVec.append`, `BitVec.toNat_append`, `BitVec.xor_append`,
-`BitVec.extractLsb'`, `BitVec.setWidth`, `BitVec.toNat_add`, `BitVec.toNat_mul` and
-`Nat.two_pow_add_eq_or_of_lt`, used below, but no lemma for `+`, `*` or a shift of an append
-(`BitVec.append_add_append_eq_append` is about operands with no common bits), nor an upper half
+Searched before defining: Lean core v4.36.0 (`Init/Data/BitVec/Lemmas.lean`,
+`Init/Data/Nat/Bitwise`) has `BitVec.append`, `BitVec.toNat_append_eq_mul_add`,
+`BitVec.extractLsb'_append_eq_left`, `BitVec.setWidth_append_eq_right` (the halves of an
+append, which prove `toNat_append'`, `hi_append` and `lo_append`), `BitVec.xor_append`,
+`BitVec.extractLsb'`, `BitVec.setWidth`, `BitVec.toNat_add` and `BitVec.toNat_mul`, used below,
+but no lemma for `+`, `*` or a shift of an append
+(`BitVec.append_zero_add_zero_append` and `BitVec.zero_append_add_append_zero` are about
+operands with no common bits), nor an upper half
 of a product; these are proven here. No proof here uses `bv_decide`, so none trusts the
 compiler (`Lean.ofReduceBool`).
 
@@ -105,22 +108,12 @@ def hi (x : BitVec 64) : BitVec 32 := x.extractLsb' 32 32
 /-- The lower 32 bits. -/
 def lo (x : BitVec 64) : BitVec 32 := x.setWidth 32
 
-theorem toNat_append' (h l : BitVec 32) : (h ++ l).toNat = h.toNat * 2 ^ 32 + l.toNat := by
-  rw [BitVec.toNat_append, Nat.shiftLeft_eq, Nat.mul_comm,
-    Nat.two_pow_add_eq_or_of_lt l.isLt]
+theorem toNat_append' (h l : BitVec 32) : (h ++ l).toNat = h.toNat * 2 ^ 32 + l.toNat :=
+  BitVec.toNat_append_eq_mul_add h l
 
-theorem hi_append (h l : BitVec 32) : hi (h ++ l) = h := by
-  apply BitVec.eq_of_toNat_eq
-  rw [hi, BitVec.extractLsb'_toNat, toNat_append']
-  have := l.isLt; have := h.isLt
-  rw [Nat.shiftRight_eq_div_pow]
-  omega
+theorem hi_append (h l : BitVec 32) : hi (h ++ l) = h := BitVec.extractLsb'_append_eq_left
 
-theorem lo_append (h l : BitVec 32) : lo (h ++ l) = l := by
-  apply BitVec.eq_of_toNat_eq
-  rw [lo, BitVec.toNat_setWidth, toNat_append']
-  have := l.isLt
-  omega
+theorem lo_append (h l : BitVec 32) : lo (h ++ l) = l := BitVec.setWidth_append_eq_right
 
 theorem hi_append_lo (x : BitVec 64) : hi x ++ lo x = x := by
   apply BitVec.eq_of_toNat_eq
@@ -194,20 +187,6 @@ products, from their 16-bit halves. -/
 theorem div_two_pow_32 (q00 q01 q10 q11 : Nat) :
     (q11 * 2 ^ 32 + (q01 + q10) * 2 ^ 16 + q00) / 2 ^ 32 =
       q11 + q01 / 2 ^ 16 + q10 / 2 ^ 16 + (q00 / 2 ^ 16 + q01 % 2 ^ 16 + q10 % 2 ^ 16) / 2 ^ 16 := by
-  have h0 := Nat.div_add_mod q00 (2 ^ 16)
-  have h1 := Nat.div_add_mod q01 (2 ^ 16)
-  have h2 := Nat.div_add_mod q10 (2 ^ 16)
-  have m0 := Nat.mod_lt q00 (show 2 ^ 16 > 0 by decide)
-  have m1 := Nat.mod_lt q01 (show 2 ^ 16 > 0 by decide)
-  have m2 := Nat.mod_lt q10 (show 2 ^ 16 > 0 by decide)
-  generalize q00 / 2 ^ 16 = d0 at *
-  generalize q01 / 2 ^ 16 = d1 at *
-  generalize q10 / 2 ^ 16 = d2 at *
-  generalize q00 % 2 ^ 16 = r0 at *
-  generalize q01 % 2 ^ 16 = r1 at *
-  generalize q10 % 2 ^ 16 = r2 at *
-  subst h0 h1 h2
-  simp only [Nat.reducePow] at *
   omega
 
 /-- `mulHi x y` is the upper word of the product: `⌊x · y / 2^32⌋`. -/
