@@ -23,7 +23,7 @@ Each `let` keeps its name, and the parameters theirs, so that the generated IR r
 hand-written one; the names do not take part in the denotation.
 -/
 
-namespace ModelFrontend
+namespace Evidentc.Frontend
 
 /-- An expression over `n` variables in scope. -/
 inductive Exp (n : Nat) : Type where
@@ -98,4 +98,4 @@ def Body.denote {n : Nat} : Body n → List (BitVec 32) → BitVec 32
 /-- The value of a model on its arguments, in the order of its parameters. -/
 def Model.denote (m : Model) (args : List (BitVec 32)) : BitVec 32 := m.body.denote args
 
-end ModelFrontend
+end Evidentc.Frontend

@@ -1,11 +1,11 @@
-import ModelFrontend.Term
+import Evidentc.Frontend.Term
 import Lean.Elab.Command
 
 /-!
 # Reading a model from an ordinary Lean definition
 
 `model_frontend M from f` reads the Lean definition `f` and adds two declarations: the model
-`M : ModelFrontend.Model`, its typed representation, and the theorem `M.denote_eq`, that the
+`M : Evidentc.Frontend.Model`, its typed representation, and the theorem `M.denote_eq`, that the
 model's denotation equals `f` on every input:
 
 ```
@@ -40,7 +40,7 @@ the kernel checks `denote_eq` for it like for every other term, but such a call 
 constant, not as an operation of the fragment.
 -/
 
-namespace ModelFrontend.Reify
+namespace Evidentc.Frontend.Reify
 
 open Lean Meta Elab Command
 
@@ -159,4 +159,4 @@ def elabModelFrontend : CommandElab := fun stx => do
       let value ← mkLambdaFVars xs (← mkEqRefl rhs)
       addDecl <| .thmDecl { name := name ++ `denote_eq, levelParams := [], type, value }
 
-end ModelFrontend.Reify
+end Evidentc.Frontend.Reify

@@ -80,6 +80,10 @@ import Evidentc.Ir.Params.Lower
 import Evidentc.Ir.Params.U32
 import Evidentc.Ir.Params.U32Target
 import Evidentc.Ir.Params.U32Lower
+import Evidentc.Frontend.Term
+import Evidentc.Frontend.Translate
+import Evidentc.Frontend.Reify
+import Evidentc.Frontend.Negative
 
 /-!
 # evidentc
@@ -371,7 +375,18 @@ final public name is chosen). It holds what generators share regardless of their
   `.U32Target` and `.U32Lower`: the same for `u32` indexed programs with `u32` parameters
   (`Ir.U32ParamProgram`, `Rust.U32PFnDef`, `Wgsl.U32PFnDef`). Moved from
   experiments/scalar-params, which keeps the wave, gather and heat programs, the mutated
-  lowerings and the claims.
+  lowerings and the claims;
+* `Evidentc.Frontend` (namespace `Evidentc.Frontend`): a bounded frontend from ordinary Lean
+  functions on `BitVec 32` to the shared `u32` `Ir.Program`: a well-scoped term language whose
+  variables cannot leave their scope (`Term`, `Exp`, `Body`, `Model` and its denotation); a
+  translation to `Ir.Program` that refuses a name bound twice and keeps the value
+  (`Translate`, `Model.toProgram_eval`), a checked translation that returns only programs
+  `Ir.Program.checked` accepts, composed with the Rust and WGSL lowerings
+  (`Model.toChecked_lowerings`, `Model.toRust_eval`, `Model.toWgsl_eval`); the command
+  `model_frontend M from f` that reads a Lean definition into a model and adds the theorem
+  `M.denote_eq`, checked by the kernel, so the reader is not trusted (`Reify`); and negative
+  controls for wrong bindings, scope and type mismatches, a silently narrowed domain and
+  unsupported Lean terms (`Negative`). Moved from experiments/model-frontend.
 
 Other lowerings from a model to a target AST stay with the generator that defines the model.
 

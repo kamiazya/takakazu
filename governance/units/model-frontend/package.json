@@ -1,6 +1,26 @@
 {
  "unit": "model-frontend/package",
- "experiment": "model-frontend",
+ "owner": "Evidentc.Frontend",
+ "modules": [
+  "Evidentc.Frontend.Term",
+  "Evidentc.Frontend.Translate",
+  "Evidentc.Frontend.Reify",
+  "Evidentc.Frontend.Negative"
+ ],
+ "theorems": [
+  "Evidentc.Frontend.getD_mem",
+  "Evidentc.Frontend.lookup_agrees",
+  "Evidentc.Frontend.Exp.toIr_eval",
+  "Evidentc.Frontend.Body.toIr_eval",
+  "Evidentc.Frontend.agrees_paramEnv",
+  "Evidentc.Frontend.Model.toProgram_eval",
+  "Evidentc.Frontend.Model.toChecked_checked",
+  "Evidentc.Frontend.Model.toChecked_toProgram",
+  "Evidentc.Frontend.Model.toChecked_of_not_checked",
+  "Evidentc.Frontend.Model.toRust_eval",
+  "Evidentc.Frontend.Model.toWgsl_eval",
+  "Evidentc.Frontend.Model.toChecked_lowerings"
+ ],
  "destinations": [
   "evidentc-core"
  ],
