@@ -1,4 +1,4 @@
-import U64Native.Target
+import Evidentc.Ir.U64Native.Rust
 import Evidentc.Ir.U64
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
@@ -11,7 +11,7 @@ A program over 64-bit values is written once, as a program of the IR over `u32` 
 `n_lo`, and each operation is the pair expression of `Evidentc.Ir.U64`. The library lowers it
 to Rust and to WGSL with the pairs (`Evidentc.Ir.ArrayProgram.toRust?`, `toWgsl?`). This
 module adds a second Rust lowering of the same program, `toNative?`, to the `u64` subset of
-`U64Native.Rust`: one `u64` value for each pair, and one `u64` operation for each pair
+`Evidentc.Ir.U64Native.Rust`: one `u64` value for each pair, and one `u64` operation for each pair
 operation (`^`, `>>`, `<<`, `wrapping_add`, `wrapping_mul`). Which of the two the Rust target
 prints is a lowering option, `U64Repr`; WGSL has no 64-bit integer and keeps the pairs.
 
@@ -47,7 +47,7 @@ expression computes the `BitVec 64` operation, over environments in which each `
 trusts the compiler (`Lean.ofReduceBool`).
 -/
 
-namespace U64Native
+namespace Evidentc.Ir.U64Native
 
 open Evidentc Evidentc.Ir Evidentc.Ir.U64
 
@@ -492,4 +492,4 @@ def rustText (repr : U64Repr) (name : String) (p : ArrayProgram) : Except String
   | .pairs => (p.rewrite.1.toRust? name).map (·.print)
   | .native => (toNative? name p).map (·.print)
 
-end U64Native
+end Evidentc.Ir.U64Native

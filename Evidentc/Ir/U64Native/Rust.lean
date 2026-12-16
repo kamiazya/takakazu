@@ -3,7 +3,7 @@ import Evidentc.Template
 /-!
 # A Rust AST for a small `u64` subset, its semantics and the printer
 
-The target of the native printing (`U64Native.Lower`): a function with `u64` parameters that
+The target of the native printing (`Evidentc.Ir.U64Native`): a function with `u64` parameters that
 returns an array of `u64` values,
 
 ```
@@ -46,14 +46,14 @@ standard library, not proven here):
 
 `FnDef.print` turns the AST into Rust source through the templates below, filled by
 `Evidentc.Template.fill`. The printer is not proven to produce text that parses to the same
-AST. `FnDef.printWith` prints with a fault (`Fault`), for the negative controls of
-`check.sh`: the carry of every addition dropped, or the two 32-bit words of every literal
-exchanged.
+AST. `FnDef.printWith` prints with a fault (`Fault`), for the negative controls of a
+consumer's checks: the carry of every addition dropped, or the two 32-bit words of every
+literal exchanged.
 
 This module depends on Lean core and `Evidentc.Template` only.
 -/
 
-namespace U64Native.Rust
+namespace Evidentc.Ir.U64Native.Rust
 
 open Evidentc.Template (fill)
 
@@ -173,4 +173,4 @@ def FnDef.print (f : FnDef) : String := f.printWith .none
     [.mul (.var "a") (.lit 5)]).print ==
   "pub fn f(z: u64) -> [u64; 1] {\n    let a = z ^ (z >> 30u32);\n    [a.wrapping_mul(5u64)]\n}"
 
-end U64Native.Rust
+end Evidentc.Ir.U64Native.Rust
