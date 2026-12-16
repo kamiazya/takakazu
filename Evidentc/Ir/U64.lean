@@ -40,8 +40,8 @@ WGSL, was not taken, for these reasons:
   16-bit halves for the upper word of the product of the lower halves, and 3 more; the
   expression tree computes two of the 4 twice, so it has 9, and 7 after the rewrite
   `Ir.ArrayProgram.rewrite` (see "Shared partial products" below). Rust would do it with one `u64`
-  multiplication. If that cost matters, a native Rust path is an optimisation that can be
-  added later, as a rewrite with its own proof, without changing what a model means.
+  multiplication. Where that cost matters, `Evidentc.Ir.U64Native` adds a native Rust path as a
+  lowering option of a pair program, with its own proof, without changing what a model means.
 
 ## Operations
 
