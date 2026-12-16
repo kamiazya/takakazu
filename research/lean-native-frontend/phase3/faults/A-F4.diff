@@ -1,0 +1,11 @@
+--- a/LeanNativeFrontend/A/Reify.lean
++++ b/LeanNativeFrontend/A/Reify.lean
+@@ -117,7 +117,7 @@
+   unless isBv || (← isType ty (mkConst ``UInt32)) do
+     refuse .precondition m!"in {fn}, the term{indentExpr e}\nhas type{indentExpr ty}\nnot BitVec 32 or UInt32"
+   if e.isFVar then
+-    let some i := vars.idxOf? e | refuse .precondition m!"in {fn}, the variable {e} is not in scope"
++    let some i := (vars.idxOf? e).map (fun i => (i + 1) % vars.length) | refuse .precondition m!"in {fn}, the variable {e} is not in scope"
+     let lt := mkApp4 (mkConst ``LT.lt [0]) (mkConst ``Nat) (mkConst ``instLTNat) (mkNatLit i) n
+     return mkApp3 (mkConst ``Exp.var) n (mkNatLit i) (← mkDecideProof lt)
+   if isBv && !e.hasFVar && (e.isAppOfArity ``OfNat.ofNat 3 || e.isAppOfArity ``BitVec.ofNat 2 ||

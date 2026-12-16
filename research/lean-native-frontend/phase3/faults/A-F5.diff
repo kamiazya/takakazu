@@ -1,0 +1,10 @@
+--- a/LeanNativeFrontend/A/Reify.lean
++++ b/LeanNativeFrontend/A/Reify.lean
+@@ -234,6 +234,7 @@
+       let word (e : Expr) := if u then mkApp (mkConst ``UInt32.toBitVec) e else e
+       let lhs := mkApp2 (mkConst ``Model.denote) (mkConst name) (← mkListLit bv32 (xs.toList.map word))
+       let rhs := word (mkAppN spec xs)
++      let lhs := rhs
+       let type ← mkForallFVars xs (← mkEq lhs rhs)
+       addModel name model type (← mkLambdaFVars xs (← mkEqRefl rhs))
+ 

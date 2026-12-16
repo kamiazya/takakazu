@@ -1,0 +1,11 @@
+--- a/LeanNativeFrontend/A/Reify.lean
++++ b/LeanNativeFrontend/A/Reify.lean
+@@ -100,7 +100,7 @@
+   table.filterMapM fun r => do
+     let some v := (← getConstInfo r.1).value? | return none
+     lambdaTelescope v fun xs body => do
+-      let some σ := matchRef xs body e (Array.replicate xs.size none) | return none
++      let some σ := matchRef xs body (if e.getAppNumArgs == 6 && body.getAppNumArgs == 6 then mkAppN e.getAppFn (e.getAppArgs.set! 3 (body.getArg! 3)) else e) (Array.replicate xs.size none) | return none
+       return some (r, ← (σ.zip xs).mapM fun (o, x) => return (o.getD default, ← inferType x))
+ 
+ def closedNat (fn : Name) (k : Expr) : MetaM Expr := do
