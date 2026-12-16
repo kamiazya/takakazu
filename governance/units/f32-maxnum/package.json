@@ -4,5 +4,11 @@
  "destinations": [
   "evidentc-core"
  ],
- "scope": "maxNum and minNum of binary32 as definitions on selectLt of the f32 IR, equal bit for bit on every input to their specification, with their Rust and WGSL lowerings, Lean v4.19.0"
+ "scope": "maxNum and minNum of binary32 as definitions on selectLt of the f32 IR, equal bit for bit on every input to their specification, with their Rust and WGSL lowerings, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "0f2a0b193179354b6c2261596fd41d16fe5ba6d1",
+  "path": "experiments/f32-maxnum",
+  "last-revision": "0f2a0b193179354b6c2261596fd41d16fe5ba6d1"
+ }
 }
