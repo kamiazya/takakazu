@@ -32,7 +32,7 @@ statement executed takes one step, and so does reaching the end of a list). Its 
 (`Res`) is one of: `ok (next st)`, the end of the statements in state `st`; `ok (exit o)`, an
 early exit with outcome `o`; `abn a`, an abnormal event `a` (`Abn`); `fuel`, the fuel ran out.
 Fuel is not a resource of the program: a result `fuel` says only that the interpreter stopped
-(`Diverges`, in `FailureExecution.Props`, is `fuel` for every fuel).
+(`Diverges`, in `Evidentc.Outcomes.Execution.Props`, is `fuel` for every fuel).
 
 ## Policies
 
@@ -40,16 +40,16 @@ What an abnormal event does depends on the target, so it is a parameter (`Policy
 substituted for a division by zero or an overflowing checked sum, the behaviour out of range
 (evidentc's `Oob`, shared with the indexed IR), and a value for an uninitialized variable;
 `none` stops with `abn`. `Policy.strict` stops at every event; it is the semantics that the
-analysis is proven against. The target policies are assumptions about the targets (see the
-README): `Policy.rustRelease` (overflow checks off: the checked `+` wraps), `Policy.wgsl o`
-(division by zero gives the dividend, § 8.8 of the WGSL specification; `+` wraps; an access
+analysis is proven against. The target policies are assumptions about the targets:
+`Policy.rustRelease` (overflow checks off: the checked `+` wraps), `Policy.wgsl o` (division by
+zero gives the dividend, § 8.8 of the WGSL specification; `+` wraps; an access
 out of range does what `o` says; a variable reads its zero value). Rust with overflow checks
 on is `Policy.strict`.
 
 This module depends on Lean core and evidentc (with `Evidentc.Outcomes`).
 -/
 
-namespace FailureExecution
+namespace Evidentc.Outcomes.Execution
 
 open Evidentc Evidentc.Outcomes
 
@@ -293,4 +293,4 @@ def Program.run (pol : Policy) (n : Nat) (p : Program) (inp : Input) :
   | .abn a => .abn a
   | .fuel => .fuel
 
-end FailureExecution
+end Evidentc.Outcomes.Execution

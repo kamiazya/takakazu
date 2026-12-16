@@ -1,4 +1,4 @@
-import FailureExecution.Analysis
+import Evidentc.Outcomes.Execution.Analysis
 
 /-!
 # The fuel bound, apart from safety
@@ -14,7 +14,7 @@ bound); `accepts_returns` is what the two give together: from an input that meet
 policy and every fuel at least `Program.bound p` return the same outcome.
 -/
 
-namespace FailureExecution
+namespace Evidentc.Outcomes.Execution
 
 open Evidentc Evidentc.Outcomes
 
@@ -234,4 +234,4 @@ theorem accepts_returns {pre : List Fact} {p : Program} (h : p.accepts pre = tru
   simp only [Program.accepts, Bool.and_eq_true] at h
   exact returns_of_safe (run_safe h.1) (fuelBound_of_bounded h.2 _) inp hinv
 
-end FailureExecution
+end Evidentc.Outcomes.Execution
