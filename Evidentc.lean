@@ -24,23 +24,53 @@ import Evidentc.Ir.Let
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
 import Evidentc.Ir.SelectLe
+import Evidentc.Ir.MixSmoothstep
 import Evidentc.Ir.Indexed
 import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32Indexed
 import Evidentc.Ir.F32IndexedLower
+import Evidentc.Ir.Storage.Kernel
+import Evidentc.Ir.Storage.Lower
+import Evidentc.Ir.Storage.Frame
+import Evidentc.Ir.Storage.Fold
+import Evidentc.Ir.Storage.Theorem
+import Evidentc.Ir.Storage.Uniform
+import Evidentc.Ir.Storage.UniformTheorem
 import Evidentc.Ir.Horner
 import Evidentc.Ir.Rewrite
 import Evidentc.Ir.F32Rewrite
 import Evidentc.Ir.F32DivRecip
+import Evidentc.Ir.F32ArrayProgram.Defs
+import Evidentc.Ir.F32ArrayProgram.ToArray
+import Evidentc.Ir.F32ArrayProgram.Target
+import Evidentc.Ir.F32ArrayProgram.Lower
+import Evidentc.Ir.F32ArrayProgram.Share
+import Evidentc.Ir.F32ArrayProgram
 import Evidentc.Ir.IndexedRewrite
 import Evidentc.Ir.U64
 import Evidentc.Ir.U64Native.Rust
 import Evidentc.Ir.U64Native
 import Evidentc.Ir.Rename
 import Evidentc.Ir.Exp
+import Evidentc.Ir.ExpTotal
 import Evidentc.Wesl.Package
 import Evidentc.Outcomes
 import Evidentc.Outcomes.Dsl
+import Evidentc.Outcomes.Execution.Lang
+import Evidentc.Outcomes.Execution.Props
+import Evidentc.Outcomes.Execution.Facts
+import Evidentc.Outcomes.Execution.Analysis
+import Evidentc.Outcomes.Execution.Bound
+import Evidentc.Outcomes.Execution.Certify
+import Evidentc.Outcomes.Execution.Examples
+import Evidentc.Outcomes.Batch.Batch
+import Evidentc.Outcomes.Batch.Scope
+import Evidentc.Outcomes.Batch.Laws
+import Evidentc.Outcomes.Batch.Aggregate
+import Evidentc.Outcomes.Batch.Layout
+import Evidentc.Outcomes.Batch.Lowering
+import Evidentc.Outcomes.Batch.Controls
+import Evidentc.Outcomes.Batch.LoweringControls
 import Evidentc.Assumed
 import Evidentc.Assumed.Target
 import Evidentc.Assumed.Lower
@@ -141,6 +171,13 @@ final public name is chosen). It holds what generators share regardless of their
   `step`, written with `selectLt` and literals (`Ir.FExpr.selectLe`, `Ir.FExpr.step`), through
   both lowerings (`Ir.FExpr.selectLe_toRust`, `Ir.FExpr.selectLe_toWgsl`), with a sufficient
   condition for them to be checked and kernel-decided controls;
+* `Evidentc.Ir.MixSmoothstep` (namespace `Evidentc.Ir.MixSmoothstep`): `mix` and `smoothstep`
+  as fixed formulas on `Ir.FExpr` with the operations the IR already has
+  (`Ir.MixSmoothstep.mix`: `a * (1 - t) + b * t`; `Ir.MixSmoothstep.smoothstep`:
+  `u * u * (3 - 2 * u)` with `u = clamp((x - lo) / (hi - lo), 0, 1)`), lowered by the
+  lowerings above as any expression, and the theorems that a NaN operand gives `Binary32.nan`
+  in `Binary32.rne` (`Ir.MixSmoothstep.mix_nan`, `Ir.MixSmoothstep.smoothstep_nan`). Incubated
+  in experiments/f32-mix-smoothstep, removed when it moved here;
 * `Evidentc.Ir.Horner`: polynomials in one `u32` variable (sums and products of the variable
   and literals) recognized with their coefficients in `BitVec 32` (`Ir.Expr.polyIn`) and
   written in Horner's form, `x * (...) + c`, where that has fewer operations (`Ir.Expr.horner`),
@@ -168,6 +205,23 @@ final public name is chosen). It holds what generators share regardless of their
   correctly rounded, it can only narrow the results allowed (an argument by hand in the
   module); the rewrites that change the rounding in `Binary32.rne` are in
   `Evidentc.Ir.F32DivRecip`;
+* `Evidentc.Ir.F32ArrayProgram`, with `.Defs`, `.ToArray`, `.Target`, `.Lower` and `.Share`
+  (namespace `Evidentc.Ir`, and `Evidentc.Rust`, `Evidentc.Wgsl` for the target ASTs): `f32`
+  programs with several results (`Ir.F32ArrayProgram`), beside `Ir.F32Program`, with their
+  check and their semantics over every binary32 interface (`Ir.F32ArrayProgram.checked`,
+  `Ir.F32ArrayProgram.evalWith`, `Ir.F32ArrayProgram.length_evalWith`; a program with no
+  result is not checked), `Ir.F32Program.toArray`, which keeps the value and the check
+  (`Ir.F32Program.toArray_evalWith`, `Ir.F32Program.toArray_checked`), the Rust function that
+  returns `[f32; N]` and the WGSL function that returns `array<f32, N>`
+  (`Rust.F32ArrayFnDef`, `Wgsl.F32ArrayFnDef`) with the lowerings proven to return the list the
+  program returns over every binary32 interface (`Ir.F32ArrayProgram.toRust?_eval`,
+  `Ir.F32ArrayProgram.toWgsl?_eval`, `Ir.F32ArrayProgram.toWgsl?_noConstArith`), and the
+  sharing of a subexpression across the results and the trailing declarations with the
+  powers expanded first (`Ir.F32ArrayProgram.rewrite`), proven to keep the value over every
+  binary32 interface and the check (`Ir.F32ArrayProgram.rewrite_evalWith`,
+  `Ir.F32ArrayProgram.rewrite_checked`, `Ir.F32ArrayProgram.rewrite_toRust?_eval`,
+  `Ir.F32ArrayProgram.rewrite_toWgsl?_eval`). Incubated in experiments/f32-array-program,
+  removed when it moved here;
 * `Evidentc.Ir.F32DivRecip`: the division by a literal constant `c` as a multiplication by the
   literal of `rne(1/c)` (`Ir.F32Program.rewriteDivRecip`), opt-in and separate from the
   exact rewrites, because it changes the rounding: proven to return in `Binary32.rne` the bits
@@ -213,6 +267,18 @@ final public name is chosen). It holds what generators share regardless of their
   its error bound against the real exponential is proven in experiments/binary32-real;
   `Ir.Exp.decls p x` and `Ir.Exp.result p` are its declarations and result with the prefix `p` on
   the argument expression `x`, of value `Ir.Exp.value` (`Ir.Exp.decls_evalWith`);
+* `Evidentc.Ir.ExpTotal` (namespace `Evidentc.Ir.ExpTotal`): `exp` on every binary32 bit
+  pattern as a checked `f32` program (`Ir.ExpTotal.program`, `Ir.ExpTotal.program_checked`), a
+  renamed splice of `Ir.Exp.program`'s declarations at `x` on `|x| ≤ 87` and at `x / 2`, squared,
+  outside it, with the scale clamped and the thresholds as `selectLt`; its value is stated over
+  every binary32 interface (`Ir.ExpTotal.program_evalWith`), it has a value on every bit pattern
+  (`Ir.ExpTotal.total`), returns a NaN unchanged, `+∞` from `H = 88.72283935546875` up and `+0`
+  where `0 - x` exceeds `103.972076416015625` (`Ir.ExpTotal.value_of_isNaN`,
+  `Ir.ExpTotal.value_of_not_lt_H`, `Ir.ExpTotal.value_of_lt_nx`), and its Rust and WGSL
+  lowerings return that value (`Ir.ExpTotal.rust_evalF32`, `Ir.ExpTotal.wgsl_evalF32`); the guard
+  `x` on `|x| ≤ 87`, `+0` otherwise, followed by `Ir.Exp.program`, is the program
+  `Ir.ExpTotal.guarded` (`Ir.ExpTotal.guarded_evalWith`). The bounds over ℝ need mathlib and are
+  not here. Incubated in experiments/exp-total, removed when it moved here;
 * `Evidentc.Ir.Indexed`: indexed programs (`Ir.IndexedProgram`), which update one array of
   words in place with `load` and `store` at index expressions, and loops over them; every index
   of a checked program is proven within the length of the array, from an interval computed
@@ -231,6 +297,15 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Ir.F32IndexedLower`: their lowerings to Rust and WGSL, proven to leave the same
   arrays over every binary32 interface (`Ir.F32IndexedProgram.toRust_runWith`;
   `Ir.F32IndexedProgram.toWgsl_runWith`, for every out-of-bounds outcome);
+* `Evidentc.Ir.Storage` (namespace `Evidentc.Ir.Storage`): a WGSL compute entry point over
+  storage buffers with one cell per invocation (`Kernel`, its printer and a modelled semantics
+  of a dispatch as some sequential order of whole invocations), the checked per-cell lowering
+  of an `f32` indexed program to it (`Lower`, `toKernel?`), and the theorem that a dispatch of
+  every id of the grid once, in any order, leaves the arrays the loop program leaves
+  (`Frame`, `Fold`, `Theorem`: `toKernel?_dispatch`, `toKernel_valid`); the same with `f32`
+  and `u32` scalar parameters in one uniform binding (`Uniform`, `UniformTheorem`:
+  `toUKernel?_dispatch`). Moved from experiments/storage-lowering, which keeps the wave
+  step, its generator and its negative controls;
 * `Evidentc.Wesl.Package` (namespace `Evidentc.Wesl`): a model of a WESL package
   (modules, declarations, imports, exports), its layout rule `Layout` with the checker
   `checkLayout` (`checkLayout_iff`), and a model of linking (resolution, stripping,
@@ -248,6 +323,30 @@ final public name is chosen). It holds what generators share regardless of their
   falsification controls;
 * `Evidentc.Outcomes.Dsl`: the notation `declare_outcomes`, a macro that writes an
   `Outcomes.Decl`; that it gives the intended object is shown per declaration, by `rfl`;
+* `Evidentc.Outcomes.Execution` (namespace `Evidentc.Outcomes.Execution`): a small language
+  of `u32` programs (`Lang`) whose runs keep a returned outcome of `Evidentc.Outcomes`, an
+  abnormal event and exhausted fuel apart, with the abnormal events' treatment a parameter
+  (`Policy`); the properties safety, termination and a fuel bound, kept apart (`Props`); the
+  facts the analysis tracks and the soundness of its reading of expressions (`Facts`,
+  `eval_sound`); a decidable safety analysis proven sound against the strict semantics
+  (`Analysis`, `exec_sound`, `run_safe`) and a static fuel bound (`Bound`, `exec_bound`); and
+  the end-to-end link to a declaration (`Certify`, `Realizes.exec`): an accepted program whose
+  outcomes are `Certified` returns, for every declared input, every policy and every fuel at
+  least the bound, one outcome the declaration admits; and concrete programs the analysis
+  accepts and rejects, decided by the kernel, so that it is not vacuous (`Examples`). It has no
+  lowering to the IR or the target ASTs. Moved from experiments/failure-execution;
+* `Evidentc.Outcomes.Batch` (namespace `Evidentc.Outcomes.Batch`): a batch of scalar outcomes
+  of `Evidentc.Outcomes` and its observation (`Batch`): agreement with the sequential reference
+  under every schedule that covers the batch (`observe_run`), each cell admitted by a
+  declaration the scalar function satisfies (`run_admits`); invalidation scopes and dependent
+  stages with no silent drop (`Scope`, `stage_no_silent_drop`); aggregates independent of the
+  schedule (`Laws`, `schedule_independent`) and the failure aggregates of a batch (`Aggregate`,
+  `failureSet_bit`, `minSentinel_decode`); the batch lowered to one `u32` array of
+  the indexed IR, with status and value words, a bit mask and a sentinel, preserved by the Rust
+  and WGSL lowerings (`Layout`; `Lowering`: `Layout.run_batch`, `Layout.lowered_batch`); and
+  falsification controls decided by the kernel (`Controls`, `LoweringControls`). Concurrent
+  execution is modelled only as orders of whole invocations. Moved from
+  experiments/batch-failures;
 * `Evidentc.Assumed` (namespace `Evidentc.Assumed`): `f32` programs with calls of assumed
   operations (`Assumed.AssumedOp`, `Assumed.Decl`, `Assumed.AProgram`), operations such as `exp`
   whose result a target provides and is only assumed to lie within a stated bound; their check

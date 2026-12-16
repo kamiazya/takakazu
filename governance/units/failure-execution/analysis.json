@@ -1,23 +1,23 @@
 {
  "unit": "failure-execution/analysis",
- "experiment": "failure-execution",
+ "owner": "Evidentc.Outcomes.Execution",
  "modules": [
-  "FailureExecution.Lang",
-  "FailureExecution.Props",
-  "FailureExecution.Facts",
-  "FailureExecution.Analysis",
-  "FailureExecution.Bound",
-  "FailureExecution.Certify"
+  "Evidentc.Outcomes.Execution.Lang",
+  "Evidentc.Outcomes.Execution.Props",
+  "Evidentc.Outcomes.Execution.Facts",
+  "Evidentc.Outcomes.Execution.Analysis",
+  "Evidentc.Outcomes.Execution.Bound",
+  "Evidentc.Outcomes.Execution.Certify"
  ],
  "theorems": [
-  "FailureExecution.exec_policy",
-  "FailureExecution.exec_mono",
-  "FailureExecution.eval_sound",
-  "FailureExecution.exec_sound",
-  "FailureExecution.run_safe",
-  "FailureExecution.exec_bound",
-  "FailureExecution.accepts_returns",
-  "FailureExecution.Realizes.exec"
+  "Evidentc.Outcomes.Execution.exec_policy",
+  "Evidentc.Outcomes.Execution.exec_mono",
+  "Evidentc.Outcomes.Execution.eval_sound",
+  "Evidentc.Outcomes.Execution.exec_sound",
+  "Evidentc.Outcomes.Execution.run_safe",
+  "Evidentc.Outcomes.Execution.exec_bound",
+  "Evidentc.Outcomes.Execution.accepts_returns",
+  "Evidentc.Outcomes.Execution.Realizes.exec"
  ],
  "destinations": [
   "evidentc-core"
