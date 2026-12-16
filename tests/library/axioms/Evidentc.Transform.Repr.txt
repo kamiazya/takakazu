@@ -1,0 +1,14 @@
+'Evidentc.Transform.AProgram.toRust?_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.AProgram.toRust?_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.AProgram.toRust_sound'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.AProgram.toWgsl?_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.AProgram.toWgsl?_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.AProgram.toWgsl_sound'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.ReprControl.assumedRust_without_sub_refuted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Transform.ReprControl.not_anyContract_sub' does not depend on any axioms
+'Evidentc.Transform.ReprControl.toNative?_idU64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.ReprControl.u64Native_loHi_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.U64Native.toNative?_eval'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.U64Native.toNative?_eval_of'' depends on axioms: [propext, Classical.choice, Quot.sound]
