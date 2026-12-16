@@ -3,6 +3,7 @@
 #   runs.tsv            every run of the experiments workflow created since SINCE
 #   jobs/<run>.json     the jobs of each run (latest attempt), one JSON object per line
 #   discover/<run>.log  the log of the discover job of each pull-request run (BASE, HEAD, selection)
+#   failed/<job>.log    the last 80 lines of each failed generation job
 # and fetches the head commits of those runs into the object store (no ref is written).
 # Usage: bash research/selector-shadow/fetch.sh [SINCE]   (default 2026-12-12)
 set -euo pipefail
@@ -41,6 +42,23 @@ PY
 while read -r rid jid; do
   [ -s "$raw/discover/$rid.log" ] || gh api "repos/$repo/actions/jobs/$jid/logs" > "$raw/discover/$rid.log"
 done < "$raw/discover_jobs.tsv"
+# The last 80 lines of the log of each failed `generation` job (the replay's false-negative
+# candidates were all of this job; README §3.1).
+mkdir -p "$raw/failed"
+python3 -I - "$raw" <<'PY' > "$raw/failed/ids.txt"
+import json, os, sys, glob
+for f in glob.glob(os.path.join(sys.argv[1], "jobs", "*.json")):
+    for line in open(f):
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        if o.get("name") == "generation" and o.get("conclusion") == "failure":
+            print(o["id"])
+PY
+while read -r jid; do
+  [ -s "$raw/failed/$jid.log" ] || gh api "repos/$repo/actions/jobs/$jid/logs" | tail -n 80 > "$raw/failed/$jid.log"
+done < "$raw/failed/ids.txt"
 missing=$(awk -F'\t' '$2=="pull_request"{print $3}' "$raw/runs.tsv" | sort -u | while read -r s; do
   git -C "$here" cat-file -e "$s^{commit}" 2>/dev/null || echo "$s"; done)
 # shellcheck disable=SC2086

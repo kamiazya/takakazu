@@ -3,7 +3,6 @@
 
 Usage:
   select.py [--repo DIR] [--mode precise|strict] [--drop-transitive] BASE HEAD
-  select.py self-test
 
 It reads two commits of the repository (never the working tree), computes the paths changed
 between the merge base of BASE and HEAD and HEAD (a rename is its two paths), builds a

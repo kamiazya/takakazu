@@ -231,6 +231,83 @@
    }
   }
  },
+ "precise_vs_matrix_by_matrix_reason": {
+  "all: deleted experiment directory": {
+   "runs": 13,
+   "matrix_job_minutes": 2741.4,
+   "saved_job_minutes": 1851.0
+  },
+  "all: tests/": {
+   "runs": 17,
+   "matrix_job_minutes": 1658.6,
+   "saved_job_minutes": 773.9
+  },
+  "some or none": {
+   "runs": 58,
+   "matrix_job_minutes": 945.5,
+   "saved_job_minutes": 555.8
+  },
+  "all: Evidentc.lean": {
+   "runs": 33,
+   "matrix_job_minutes": 4133.1,
+   "saved_job_minutes": 459.0
+  },
+  "all: scripts/": {
+   "runs": 11,
+   "matrix_job_minutes": 1835.3,
+   "saved_job_minutes": 345.9
+  },
+  "all: acceptance/": {
+   "runs": 1,
+   "matrix_job_minutes": 279.1,
+   "saved_job_minutes": 275.6
+  },
+  "all: crates/": {
+   "runs": 1,
+   "matrix_job_minutes": 219.8,
+   "saved_job_minutes": 169.4
+  },
+  "all: Evidentc/": {
+   "runs": 32,
+   "matrix_job_minutes": 8842.3,
+   "saved_job_minutes": 132.3
+  },
+  "all: research/": {
+   "runs": 1,
+   "matrix_job_minutes": 79.3,
+   "saved_job_minutes": 0.0
+  },
+  "all: .agents/": {
+   "runs": 10,
+   "matrix_job_minutes": 1219.4,
+   "saved_job_minutes": 0.0
+  },
+  "all: lakefile.toml": {
+   "runs": 2,
+   "matrix_job_minutes": 161.8,
+   "saved_job_minutes": 0.0
+  },
+  "all: .gitignore": {
+   "runs": 6,
+   "matrix_job_minutes": 431.1,
+   "saved_job_minutes": 0.0
+  },
+  "all: .github/": {
+   "runs": 22,
+   "matrix_job_minutes": 4177.5,
+   "saved_job_minutes": 0.0
+  },
+  "all: Probe.lean": {
+   "runs": 1,
+   "matrix_job_minutes": 93.6,
+   "saved_job_minutes": 0.0
+  },
+  "all: lake-manifest.json": {
+   "runs": 1,
+   "matrix_job_minutes": 354.6,
+   "saved_job_minutes": 0.0
+  }
+ },
  "replayed_runs_all_conclusions": 314,
  "branches": 93,
  "precise_fewer_experiments_than_matrix": 67,

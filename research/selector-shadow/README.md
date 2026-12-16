@@ -62,6 +62,11 @@ run and `experiments-matrix.py`.
 - No Lean or cargo build is run. Whether an injected change actually fails a job is not
   observed; the oracle states which jobs *read* the change.
 
+> **Post-registration notes (added after review; the text above is unchanged).**
+> Criterion 2's refutation condition can be read conjunctively or disjunctively; §3.2 and §6
+> report the result under both. The "independent oracle" of criterion 1 is only partly
+> independent of select.py (§4).
+
 ## 2. What was built
 
 | File | Role |
@@ -74,7 +79,8 @@ run and `experiments-matrix.py`.
 
 The selector reuses, read-only, the `UNRESOLVED`/`ANY_SIBLING` patterns of
 `scripts/experiments-matrix.py` (text that reaches outside its directory without naming where),
-so that it is never less cautious than the current script about such text. Two shared scripts
+so that it is never less cautious than the current script about such text (but see §7 for
+symbolic links, where it is). Two shared scripts
 whose reach-anywhere text was read and bounded by hand are recorded in `BOUNDED_SCRIPTS`
 (`scripts/tested-claims.py` climbs only to the workflow file; `tests/library/axioms_shards.py`
 only to `scripts/check-axioms.py`).
@@ -112,17 +118,27 @@ Adjudication, which I report next to the literal result and do not substitute fo
 
 - float-model-bridge changed 17 paths, all under the new `experiments/float32-model-bridge/` and
   its `governance/units/` record. No file of `tests/generation` reads or imports any of them.
-- Both failures are `FAIL: 8. cargo test of expected/ …` with
-  `out/cargo-hack-all.log: no line of the GPU test` (`data/raw.tar.gz`: `raw/failed/*.log`).
-  The same message ends **all five** `generation` failures in the data, on four unrelated PRs
-  (binary32-to-evident, ci-archive-selection, retire-evident-kernels, float-model-bridge ×2).
-  The log shows the GPU-skip lines of stderr interleaved into the test lines that check.sh
-  greps, so the step is order-dependent. 12 other heads of float-model-bridge passed
-  `generation` with the same change (2 more were cancelled).
-- Classification: the two misses are a **nondeterministic check failing on a change it does
-  not read** (flaky), not a regression the selector failed to route. A selector that skips such a
-  job makes the PR green where the full run would have been red by chance; it hides the flake from
-  the PR, and the flake stays visible on main, where every job runs.
+- All five `generation` failures in the data, on four unrelated PRs (binary32-to-evident,
+  ci-archive-selection, retire-evident-kernels, float-model-bridge ×2), fail in
+  `FAIL: 8. cargo test of expected/ …` in **the same step-8 grep family** of
+  `tests/generation/check.sh`, but not with the same message (`data/raw.tar.gz`:
+  `raw/failed/*.log`, 80-line tails):
+  - job 152458529323 (float-model-bridge, run 49520527503): `out/cargo-hack-all.log: no line of
+    the GPU test` (the xorshift32 grep, check.sh line 506);
+  - jobs 152434588245 (float-model-bridge, run 49513645948) and 152460178971: `… no line of the
+    GPU test of fixture::guarded_div::guarded_div_rem`; 152436321891: `… of
+    fixture::array_state::array_state_next`; 152516066150: `… of
+    fixture::array_state::array_state_advance` (the per-function grep, line 511).
+- Cause: stderr GPU-skip lines interleaved into the test lines that step 8 greps for is
+  **observed in 1 log (152458529323) and inferred in the other 4**, whose tails do not show it.
+  12 other heads of float-model-bridge passed `generation` with the same change (2 more were
+  cancelled).
+- Classification, as far as this evidence goes: the two misses are **probably** a
+  nondeterministic check failing on a change it does not read, not a regression the selector
+  failed to route. That the step is order-dependent is shown for one failure only. **The 2
+  literal false negatives stand as the pre-registered result.** If the classification is right,
+  a selector that skips such a job makes the PR green where the full run would have been red by
+  chance: it hides the flake from the PR, while main, where every job runs, still shows it.
 
 Excluding these two, no failed job was outside the selection. That is *tested* on 34 failing
 runs, most of which selected everything, so the replay has little power to show safety; the
@@ -145,12 +161,20 @@ Current era only (runs after check groups, #631; 109 runs): precise vs the matri
 **median −15.4%** per run; vs full −42.4%. After the #658 pin (60 runs): −15.3% total, median
 −14.4%.
 
-Pre-registered rule: H(b) is refuted only if both the median and the total saving vs the matrix
-are below 10%. Over all runs the median is 0.2% and the total 16.8%, so **H(b) is not refuted,
-but only on the total**; in the current era both are above 10%.
+Pre-registered rule (§1, criterion 2): "refuted if the median … is below 10%, and the total …
+is below 10%". The sentence has two readings, and the result differs between them:
+
+- **Conjunctive** (refuted only when both are below 10%): the total is 16.8%, so H(b) is **not
+  refuted**.
+- **Disjunctive** (refuted when either is below 10%): the median over all runs is 0.2%, so
+  H(b) is **refuted**.
+
+The text does not settle which was meant, so both are reported. The current-era split above
+(109 runs, median 15.4%) and the window split are **post-hoc analysis**, chosen after seeing
+the data, and do not count towards the pre-registered criterion.
 
 Where the saving comes from (precise vs matrix, 4,563 job-minutes), by the reason the matrix
-gave for its own selection (disjoint rows; computed from `data/replay.*.jsonl.gz`):
+gave for its own selection (disjoint rows; `summary.json`, key `precise_vs_matrix_by_matrix_reason`):
 
 | The matrix selected … because of | Runs | Matrix job-min | Saved by precise |
 |---|---|---|---|
@@ -167,7 +191,11 @@ Across all rows, suite jobs that would not run (library, ir-fuzz, graph-generato
 today run on every event) account for 925 job-minutes, and **import precision alone (strict −
 precise) for 563, 2.1% of the matrix's minutes.** Note the deleted-directory row: the matrix at
 those commits selected everything for a removal; the current script selects only what still
-names the removed directory, so part of that row is already recovered on main.
+names the removed directory, so part of that row is already recovered on main. That row is
+41% of the saving. If the current script recovers all of it, the matrix's cost falls to
+27,173 − 1,851 = 25,322 job-minutes and the saving of precise to 4,563 − 1,851 = 2,712, which is
+**10.7%**, at the 10% threshold. How much the current script actually recovers was not
+measured (the replay runs each head's own script).
 
 Selections that select everything: 82 of 209 runs, first cause `.github/workflows` 22,
 `lean-toolchain` 16 (the Lean upgrade survey), `.agents/` 10, `tests/` 10, `scripts/` 7,
@@ -184,10 +212,13 @@ use instead of the root.
 ## 4. Results: injected changes (negative controls)
 
 Base `aea8c83` (= `298993e` plus this directory); commits are scratch and on no branch
-(`data/controls.json` holds their SHAs). The oracle is independent of select.py in its parts
-that matter: Lean's own header parser for imports, a separate lakefile reader, `grep` for script
-names (documents excluded), and the fixed rules "toolchain / root Lake file / unknown path:
-everything". "Sel/miss" counts jobs selected / oracle jobs missed (universe 38 jobs).
+(`data/controls.json` holds their SHAs). The oracle is **only partly independent** of
+select.py. Its import edges come from Lean's own header parser, its script readers from `grep`
+(documents excluded), and the fixed rules "toolchain / root Lake file / unknown path:
+everything". But it was written by the same author with the same model: it extracts the jobs
+from the workflow and resolves module → file along the lakefile requires in the same way as
+select.py. A mistake shared by both (for example, a job the workflow runs that neither
+extracts, or a resolution rule Lake does not follow) would not show here. "Sel/miss" counts jobs selected / oracle jobs missed (universe 38 jobs).
 
 | Control | Oracle precise/strict | precise sel/miss | strict sel/miss | broken: drop transitive | broken: U selects nothing | broken: no merge-base graph |
 |---|---|---|---|---|---|---|
@@ -238,8 +269,20 @@ everything". "Sel/miss" counts jobs selected / oracle jobs missed (universe 38 j
   its output was discarded. Changes after it: the replay driver's parsing of pre-#631 matrix
   output, the summary script, and the oracle's grep (documents excluded, §4). select.py is
   unchanged since `aea8c83`.
-- Every number above is regenerated by `bash research/selector-shadow/run.sh`; data fetched by
-  `fetch.sh`.
+- Reproducibility, stated exactly:
+  - **Offline, from the committed data:** `python3 -P summarize.py` regenerates
+    `summary.json` (including the reason breakdown of §3.2, key `precise_vs_matrix_by_matrix_reason`)
+    and `per_run.csv` from `data/replay.*.jsonl.gz`.
+  - **Needs the git objects of the replayed heads (network, once, via `fetch.sh`):** the replay
+    itself (`replay.py`), which reads the commits with `git archive`.
+  - **Needs `lean` of `lean-toolchain` on PATH (header parsing only):** `check_imports.py`
+    (both trees, HEAD and `2f6d532`) and `controls.py`.
+  - `bash run.sh` runs all of these in order. `fetch.sh` fetches the runs, jobs, discover logs,
+    the tails of the failed `generation` job logs, and the head commits; its output is not
+    byte-identical to `data/raw.tar.gz`, whose job and log files were reduced afterwards to the
+    fields and lines that are read.
+  - Branch names that started with `claude/` are replaced by `branch-<hash8>` in the committed
+    data.
 
 Environment: Linux x86_64, Python 3.13.18, git 2.43.0, Lean 4.36.0 (header parsing only), gh
 2.89.0. Repository base `298993e`; research commit `aea8c83` and later on branch
@@ -251,15 +294,27 @@ Environment: Linux x86_64, Python 3.13.18, git 2.43.0, Lean 4.36.0 (header parsi
 |---|---|
 | select.py's import parser equals Lean's header parser on two trees | tested |
 | No change-attributable false negative on 34 failing replayed runs | tested (weak: 28 of them selected everything) |
-| Literal FN criterion on the replay | **refuted** (2 misses, both the flaky `generation` step) |
+| Literal FN criterion on the replay | **refuted** (2 misses, both in `generation` step 8; flaky observed in 1 log, inferred in the others) |
 | No false negative on 18 injected changes, against the oracle | tested (one oracle false alarm, adjudicated by reading) |
 | Controls detect broken selectors (drop transitive edges, unclassified → nothing) | tested |
 | Merge-base graph needed for deleted/renamed modules | unknown (its fault control is not live) |
-| Savings: 16.8% of the matrix's job-minutes in total, 15.4% median per run in the current era | tested, under the cost model (an estimate) |
+| Savings: 16.8% of the matrix's job-minutes in total (median per run 0.2%) | tested, under the cost model (an estimate) |
+| H(b) | not refuted under the conjunctive reading of §1, refuted under the disjunctive one |
+| Savings in the current era: median 15.4% per run (109 runs) | post-hoc analysis, not pre-registered |
+| Savings without the deleted-directory row: 10.7% | estimate; how much the current script recovers was not measured |
 | A1: a failure of the whole-library build in any job is also a failure of `library` | assumed (same command and tree; not tested here) |
 | Selection is complete for every unseen kind of change | unknown; "no miss observed" is not a proof |
 
 ## 7. Limitations
+
+- **Symbolic links are a known gap (latent).** select.py reads a link's target content through
+  the extracted tree but adds no edge to the target path, and it does not mark the link as
+  reading everything. Reproduced on scratch commits: with
+  `experiments/two-sum/linked-cost.json -> ../fixed-point/cost.json` added, a change to
+  `experiments/fixed-point/cost.json` does not select two-sum, while `experiments-matrix.py`
+  marks any experiment with a link as depending on every experiment. So README §2's "never less
+  cautious" holds for text patterns, not for links. No tracked link exists today. Fix
+  (not applied, because select.py is pre-registered): treat a tree entry of mode 120000 as wide.
 
 - **A1 is an assumption.** The precise mode's extra 2.1% rests on it. The library job runs the
   build under `scripts/lean-mem.py`'s bound and the experiments do not, which only makes the

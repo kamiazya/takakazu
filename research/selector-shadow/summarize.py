@@ -98,6 +98,15 @@ def main():
         costs = {k: sum(cost(i) for i in v) for k, v in sets.items()}
         suite_cost = {k: sum(cost(i) for i in v if i in SUITES) for k, v in sets.items()}
         n_exp = len([i for i in universe if i.startswith("check:")])
+        alls = [x for x in d["matrix_reasons"] if x.startswith("all:")]
+        if alls:
+            m = re.search(r"'([^']*)'", alls[0])
+            path = m.group(1) if m else alls[0][:40]
+            reason = "all: " + (path.split("/")[0] + "/" if "/" in path else path)
+            if "which the tree does not hold" in alls[0]:
+                reason = "all: deleted experiment directory"
+        else:
+            reason = "some or none"
         per_run.append({
             "run_id": r["run_id"], "branch": r["branch"], "created": r["created"], "era": era,
             "conclusion": r["conclusion"], "changed": r["precise"]["changed"],
@@ -109,6 +118,7 @@ def main():
             "first_global_or_unclassified": (r["precise"]["unclassified"] or [""])[0],
             **{f"cost_{k}": round(v) for k, v in costs.items()},
             **{f"suitecost_{k}": round(v) for k, v in suite_cost.items()},
+            "matrix_reason": reason,
             "selector_seconds": r["precise"]["seconds"], "unmodelled": " ".join(sorted(unmodelled)),
         })
     for f in failures:
@@ -170,6 +180,15 @@ def main():
             "job_minutes": {k: round(sum(p[f"cost_{k}"] for p in sel) / 60, 1) for k in ("full", "matrix", "strict", "precise")},
             "precise_vs_matrix": share(sel, "matrix", "precise") if sel else None,
             "precise_vs_full": share(sel, "full", "precise") if sel else None}
+    by_reason = defaultdict(lambda: [0, 0, 0])
+    for p in completed:
+        b = by_reason[p["matrix_reason"]]
+        b[0] += 1
+        b[1] += p["cost_matrix"]
+        b[2] += p["cost_matrix"] - p["cost_precise"]
+    summary["precise_vs_matrix_by_matrix_reason"] = {
+        k: {"runs": n, "matrix_job_minutes": round(c / 60, 1), "saved_job_minutes": round(v / 60, 1)}
+        for k, (n, c, v) in sorted(by_reason.items(), key=lambda kv: -kv[1][2])}
     summary["replayed_runs_all_conclusions"] = len(per_run)
     summary["branches"] = len({p["branch"] for p in per_run})
     # How often each selector picks fewer experiments than the matrix.
