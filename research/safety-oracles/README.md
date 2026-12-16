@@ -86,6 +86,150 @@ Negative-control rule: every falsifier in `controls.py` is first run on the unmo
 (must pass) and then on each planted defect (must fail). A falsifier that passes a planted
 defect is reported as **blind** to it, which is a result, not an error of the script.
 
-## 2. Results
+## 2. Reproduce
 
-Written after the measurement; see sections below.
+```sh
+python3 -I research/safety-oracles/controls.py   # about 6 s; writes research/safety-oracles/out/results.json
+```
+
+Environment of the recorded run: Python 3.13.18, naga-cli 30.0.2 (section N; reported as unknown
+without it), x86_64 Linux, base revision above. No cargo, rustc or Lean process was run. Inputs
+read: the committed vectors and WESL of `tests/generation/expected/` and
+`experiments/overflow-policy/check_vectors.py` (run unmodified as a subprocess). Exit code 0
+means every unmodified copy passed its oracle and every planted defect was detected or blind
+exactly as predicted in the script (`expected` field); `out/results.json` holds every record.
+
+## 3. Claims and independent falsifiers
+
+Status uses the repository's vocabulary. "Independent falsifier" is the strongest one an
+existing suite actually runs (kinds 1-4 of section 1). Full records: `claims.json`.
+
+| Claim | Status in the repo | Independent falsifier run by a suite | Boundary gap | Result |
+|---|---|---|---|---|
+| P2 `guarded_div_rem`, Rust | proven (AST model) + assumed (semantics, printer) + tested | kind 2: Rust panics on `/ 0` in `cargo test`; values against the Lean model only | dividend `t = 2^32-1` never occurs (0 of 326 rows) | falsifier exists |
+| P2 `guarded_div_rem`, WGSL | proven + assumed + tested (naga, grep) + unknown (GPU) | kind 3 (naga, constants) and a text grep for the guard | no WGSL execution in CI | **syntactic only** |
+| P2 IR divisor rule, general | proven | kind 3 for fuzzed programs (compiled, never run); kind 2 where an experiment runs its Rust | fuzzed programs never executed | model + acceptance for the general case |
+| P3 overflow policies (13 functions) | proven + tested (Python, Rust std, lavapipe) | kind 1: `check_vectors.py`, Rust std on 2^24 pairs | none found | **strongest**; blind to `+` printed for `wrapping_add` (built with `-O`) |
+| P3/P4 `wrapping_add` printing | assumed (printer) | kind 2 only in `tests/generation` (debug `cargo test`) | experiments run `-O` | covered by one suite (predicted, not run here) |
+| P4 run-time shift amount < 32 | proven | **none executed**: only a debug-build panic would show it, and no suite runs such code in debug | `s` = 31, 32 not exercised; `s` = 40, max only under `-O` | **model-only** |
+| P4 constant shift < 32 | proven + tested | kind 3 with controls (rustc lint, naga) | none | falsifier exists |
+| P1 constant indices (`array_state`) | proven + tested (compile, validate) | kind 3 (rustc, naga constant index) | no `index = len` control in the suite | acceptance only |
+| P1 run-time indices (`IndexedProgram`) | proven | kind 2 for Rust that an experiment executes; **none** for WGSL (no trap; naga accepts run-time indices) | length-1 arrays and fuzzed programs never executed | model-only for WGSL |
+| P1/P5 gather clamp `min(k, 7)` | proven + tested | kind 1 (Python) and kind 2 (Rust bounds check) | `k` = 1, 6, 9 absent (not needed by any defect tried) | falsifier exists |
+| P4 `unsafe new_unchecked` (nonzero) | proven (bv_decide, trusts `Lean.ofReduceBool`) + tested (`--exhaustive` only) | kind 2: exhaustive run, only with `--exhaustive` | none with `--exhaustive` | falsifier exists |
+| P5 contract `requires state != 0` | assumed (Rust type; WGSL nothing) | kind 3 (compile_fail doctest) for Rust; none for WGSL | WGSL path is fed input 0 by design | assumed, and stated so |
+| P5 `bounded_u32_try` value < bound | proven + tested | kind 1 (Python from OpenBSD C) | none | falsifier exists |
+
+## 4. Falsification controls (observed)
+
+All rows below were observed by `controls.py` at the base revision. "Detected" means a panic or
+a value different from the independent oracle on at least one existing input; "BLIND" means
+the planted defect gives the oracle's value on every input.
+
+**G, `guarded_div_rem` (committed vectors, 326 rows: 70 boundary, 256 random).** The
+independent Python oracle (written from the Rust doc comment and u32 semantics) equals all 326
+committed rows; a copy with one flipped quotient bit gives exactly one mismatch.
+
+| Planted defect | rust-debug | rust-release | WGSL semantics |
+|---|---|---|---|
+| guard dropped (`t / d`) | detected, 15 rows (panic) | detected, 15 (panic) | **BLIND** (0) |
+| guard value `1` made `0` | detected, 15 (panic) | detected, 15 | **BLIND** (0) |
+| guard value `1` made `2` | detected, 13 | detected, 13 | detected, 13 |
+| guard condition negated | detected, 296 | detected, 296 | detected, 281 |
+| `wrapping_add` printed as `+` | detected, 186 (panic) | **BLIND** | **BLIND** |
+| `wrapping_add`/`_sub`/`_mul` made saturating | detected, 186/156/296 | same | same |
+
+The WGSL blindness is a property of WGSL, not of the tests: a run-time `e1 / 0` is `e1` and
+`e1 % 0` is `0` (WGSL § 8.8, as `Evidentc/Ir.lean` also states), which are `t / 1` and `t % 1`.
+So in WGSL the guard `select(d, 1u, d == 0u)` changes no value, and no output comparison, GPU
+included, can falsify its absence. The same holds for `bounded_u32_try` (section B: guard
+dropped is detected by a Rust panic on the 9 bound-0 inputs and blind in WGSL). naga accepts the
+dropped guard and rejects `t / 0u` (section N, observed).
+
+**O, overflow-policy (transliteration of the emitted expressions as its README prints or
+describes them).** Inputs: the experiment's 14 edges in all pairs plus its 4096 SplitMix64
+pairs (reproduced from `Main.lean`, 55250 argument lists), and a type-derived set of 21 values.
+This oracle (from the Rust std documentation) and the experiment's `check_vectors.py` agree on
+all 4473 spec-set inputs. The experiment's own `check_vectors.py`, run unmodified on a vectors
+file written from each copy: unmodified exit 0 (55250 vectors); each of 7 defects exit 1
+(u32 saturation check dropped; checked flag constant 1; signed overflow test made unsigned;
+i32 saturation bound off by one; widening carry dropped; cast compare `<=`; byte clamp `<=`).
+`wrapping_add` printed as `+` exits 0: it is value-equivalent under `-O` and WGSL, and the
+experiment builds `vectors_cpu.rs` with `rustc -O`. The type-derived extra values detected no
+defect that the existing edges missed.
+
+**S, shift by a run-time amount (scalar-params `heat_advance`, `>> (s & 31)`).** With the mask
+dropped: rust-debug detected (12 of 42 existing inputs, panic); rust-release and WGSL BLIND on
+all 42 existing and 72 spec inputs, since both take the amount modulo 32. The heat vectors
+include `s = 40` and `2^32 - 1` but are run with `-O`.
+
+**I, gather index (scalar-params).** Index traces over `src` of length 16: clamp dropped,
+clamp `else 9`, clamp test `<=` and clamp `k < 9 else 8` are each detected on the existing
+`k` values {0, 3, 7, 8, 1000, 2^24+1, 2^32-1}; the first two index out of bounds in Rust for
+`k >= 9` (resp. `k >= 8`).
+
+**X, xorshift32 nonzero (the `unsafe new_unchecked`).** Committed vectors equal Marsaglia's
+xorshift32 (13, 17, 5) on 1088/1088 rows, and `array_state` equals the xoshiro128 state update
+on 280/280. The step is linear over GF(2) with rank 32, so no nonzero word maps to 0, for all
+inputs, independently of the Lean proof. `^=` made `&=` in the first or third line: witness
+input 1 maps to 0 (detected). `^=` made `|=` in the second line: nonzero still preserved
+(correctly not flagged; that defect is a value defect, not a safety one).
+
+**N, naga 30.0.2 on the committed WESL (`public` removed).** Unmodified: accepted (3 files).
+`(*state)[4u]`: rejected ("Accessing index 4 is out of [0] bounds"). `t / 0u`: rejected
+("Division by zero"). `<< 32u`: rejected ("Shift amount exceeds the bit width"). A run-time
+index `(*state)[(*state)[0u]]` and the dropped division guard: accepted. Acceptance sees
+constants only.
+
+## 5. Verdict on the hypothesis
+
+H is **not refuted (supported)** at this revision. Every claim has a proof in the model, but
+three claims have no independent falsifier that runs on their boundary: the run-time shift
+amount bound (P4; only a debug-build panic would show it, and no suite runs that code in
+debug), WGSL index bounds at run time (P1; WGSL never traps and naga accepts run-time indices),
+and the WGSL division guard (P2; value-unobservable by the WGSL definition, checked only by a
+text grep). Boundary values not exercised by any falsifier: `t = 2^32 - 1` in `guarded_div`,
+`s = 31`/`32` exactly for run-time shifts, `index = len` as a suite control for constant
+indices, and length-1 arrays at run time.
+
+Claims with a strong independent falsifier and boundary coverage: the overflow policies
+(Python and Rust std, boundary pairs, coverage assertions), `bounded_u32_try` (OpenBSD C
+reference), the gather clamp, the Rust side of `guarded_div_rem`, constant shifts, and
+nonzero preservation (with `--exhaustive`).
+
+No defect was found in the generated code. The blind spots are blind spots of the oracles;
+in each case the production configuration (rustc `-O`, WGSL) gives the same value with or
+without the safety construct, so a missing guard or mask there changes no result. The only
+observable consequence would be a panic in a debug build of a downstream consumer.
+
+## 6. Gaps (proposals, not changes)
+
+1. Run the emitted Rust of the experiments once in the debug profile (overflow checks on) on
+   their existing vectors; this makes run-time shift amounts and `+`-for-`wrapping_add`
+   printing falsifiable, with the boundary values that already exist.
+2. Add `t = 2^32 - 1` (with `d = 0` and `d = 2^32 - 1`) to the `guarded_div` boundary rows, and
+   an external (non-Lean) value oracle to `tests/generation`, as the experiments already have.
+3. State in the claims that the WGSL division guard is not observable at run time, so its
+   evidence is the text grep and the proof, not a test.
+4. For WGSL index bounds, record that no run-time falsifier exists by construction; the
+   evidence is the proof plus naga for constant indices.
+
+## 7. Limitations
+
+- The transliterations in sections O, S, I and B are written from the emitted text that the
+  READMEs print or describe, not from freshly generated files (generating them needs a Lean
+  build). A defect in a transliteration would make a control vacuous; the unmodified copies
+  passing their oracles on every input is the check against that, not a proof.
+- The target semantics are modelled in Python from the Rust reference and WGSL § 8.8/8.9,
+  and the out-of-bounds WGSL outcome is modelled by one allowed behaviour (clamping); they
+  were not observed on rustc or a GPU here. The rust-release masking and wrapping are as
+  `Evidentc/Target/Rust.lean` documents.
+- Detection counts are on the listed inputs only; "no miss observed" is not a proof.
+- The CWE column is a mapping of what each falsifier would observe, not a certification.
+- Not attempted (needs a cargo or Lean build): the generation suite's debug `cargo test`
+  (`bash tests/generation/check.sh`), the exhaustive nonzero run
+  (`bash tests/generation/check.sh --exhaustive`), the rustc side of the constant-index
+  control, and executing fuzzed indexed programs (no harness exists). Their status here is
+  unknown.
+- SARD and SV-COMP (named in the issue) were not evaluated; this record covers only the
+  repository's existing generated code.
