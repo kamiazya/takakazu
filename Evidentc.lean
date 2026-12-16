@@ -49,6 +49,14 @@ import Evidentc.Outcomes.Execution.Analysis
 import Evidentc.Outcomes.Execution.Bound
 import Evidentc.Outcomes.Execution.Certify
 import Evidentc.Outcomes.Execution.Examples
+import Evidentc.Outcomes.Batch.Batch
+import Evidentc.Outcomes.Batch.Scope
+import Evidentc.Outcomes.Batch.Laws
+import Evidentc.Outcomes.Batch.Aggregate
+import Evidentc.Outcomes.Batch.Layout
+import Evidentc.Outcomes.Batch.Lowering
+import Evidentc.Outcomes.Batch.Controls
+import Evidentc.Outcomes.Batch.LoweringControls
 import Evidentc.Assumed
 import Evidentc.Assumed.Target
 import Evidentc.Assumed.Lower
@@ -275,6 +283,18 @@ final public name is chosen). It holds what generators share regardless of their
   least the bound, one outcome the declaration admits; and concrete programs the analysis
   accepts and rejects, decided by the kernel, so that it is not vacuous (`Examples`). It has no
   lowering to the IR or the target ASTs. Moved from experiments/failure-execution;
+* `Evidentc.Outcomes.Batch` (namespace `Evidentc.Outcomes.Batch`): a batch of scalar outcomes
+  of `Evidentc.Outcomes` and its observation (`Batch`): agreement with the sequential reference
+  under every schedule that covers the batch (`observe_run`), each cell admitted by a
+  declaration the scalar function satisfies (`run_admits`); invalidation scopes and dependent
+  stages with no silent drop (`Scope`, `stage_no_silent_drop`); aggregates independent of the
+  schedule (`Laws`, `schedule_independent`) and the failure aggregates of a batch (`Aggregate`,
+  `failureSet_bit`, `minSentinel_decode`); the batch lowered to one `u32` array of
+  the indexed IR, with status and value words, a bit mask and a sentinel, preserved by the Rust
+  and WGSL lowerings (`Layout`; `Lowering`: `Layout.run_batch`, `Layout.lowered_batch`); and
+  falsification controls decided by the kernel (`Controls`, `LoweringControls`). Concurrent
+  execution is modelled only as orders of whole invocations. Moved from
+  experiments/batch-failures;
 * `Evidentc.Assumed` (namespace `Evidentc.Assumed`): `f32` programs with calls of assumed
   operations (`Assumed.AssumedOp`, `Assumed.Decl`, `Assumed.AProgram`), operations such as `exp`
   whose result a target provides and is only assumed to lie within a stated bound; their check

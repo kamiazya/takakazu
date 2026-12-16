@@ -1,17 +1,17 @@
-import BatchFailures.Layout
+import Evidentc.Outcomes.Batch.Layout
 import Evidentc.Ir.IndexedLower
 
 /-!
 # The lowered batch leaves the observation and the aggregates
 
-Proofs about `BatchFailures.Layout.program`, for every `N` with `4N + 2 < 2^32` (also `N = 0`)
-and every array of `4N + 2` words (PREREGISTRATION.md, addendum B).
+Proofs about `Evidentc.Outcomes.Batch.Layout.program`, for every `N` with `4N + 2 < 2^32` (also `N = 0`)
+and every array of `4N + 2` words (the preregistration of batch-failures at a066544, addendum B).
 
 * `run_loops`: the loop over the elements followed by an aggregation loop over `c ≤ N` elements,
   in either order, whose update of the word `4N` computes a step function (`UpdEval`), leaves
   the operand words, the status and value words of the reference, and in the words `4N` and
   `4N + 1` the folds of the step and of the minimum over the elements it visits (`resultOf`).
-  `run_program` is its instance for `program`; the controls of `BatchFailures.LoweringControls`
+  `run_program` is its instance for `program`; the controls of `Evidentc.Outcomes.Batch.LoweringControls`
   are other instances.
 * `run_batch`: the program leaves `expected`, whose cells are the reference (`readCells_expected`),
   whose word `4N` is `failureSet names` of the reference and whose word `4N + 1` is
@@ -25,9 +25,9 @@ and every array of `4N + 2` words (PREREGISTRATION.md, addendum B).
   (`toRust?_run`, `toWgsl?_run`); `lowerings_ok` decides that they succeed for `N = 8`.
 -/
 
-namespace BatchFailures.Layout
+namespace Evidentc.Outcomes.Batch.Layout
 
-open Evidentc Evidentc.Outcomes BatchFailures
+open Evidentc Evidentc.Outcomes Evidentc.Outcomes.Batch
 
 section Proof
 
@@ -561,7 +561,7 @@ schedule that covers the batch (`observe_run`). -/
 theorem run_observe (hn : 4 * N + 2 < 2 ^ 32) (hs : s.length = 4 * N + 2) (σ : List Nat)
     (hσ : Covers (pairs N s) σ) :
     ∃ out, (program N lim).run s = some out ∧
-      (readCells N out).map some = observe (BatchFailures.run (elem lim) (pairs N s) σ) N := by
+      (readCells N out).map some = observe (Evidentc.Outcomes.Batch.run (elem lim) (pairs N s) σ) N := by
   refine ⟨_, run_batch N lim s hn hs, ?_⟩
   have := observe_run (elem lim) (pairs N s) σ hσ
   rw [show (pairs N s).length = N by simp [pairs]] at this
@@ -623,4 +623,4 @@ theorem lowerings_ok :
     variants.all (fun p => (program defaultN defaultLim p.2).stateChecked stateName) = true := by
   decide
 
-end BatchFailures.Layout
+end Evidentc.Outcomes.Batch.Layout
