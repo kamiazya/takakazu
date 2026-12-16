@@ -1174,6 +1174,46 @@
 'Evidentc.Target.nameCode_inj' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Target.nodup_map_nameCode' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Target.validName_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.Checked.Accepts.comp' does not depend on any axioms
+'Evidentc.Transform.Checked.Ensures.comp' does not depend on any axioms
+'Evidentc.Transform.Checked.Exact.comp' does not depend on any axioms
+'Evidentc.Transform.Checked.Exact.eval_eq' does not depend on any axioms
+'Evidentc.Transform.Checked.bind_eq_ok' does not depend on any axioms
+'Evidentc.Transform.Checked.ofTotal_accepts' does not depend on any axioms
+'Evidentc.Transform.Checked.ofTotal_exact' does not depend on any axioms
+'Evidentc.Transform.Checked.sound' does not depend on any axioms
+'Evidentc.Transform.Negative.no_bridge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.Negative.rotlZero_not_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.Negative.rotlZero_rewrite_not_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.Negative.rustChecked_rejects' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.Negative.unchecked_wgsl_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.Negative.wgslChecked_rejects' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.Pass.Exact.comp' does not depend on any axioms
+'Evidentc.Transform.Pass.Exact.eval_eq' does not depend on any axioms
+'Evidentc.Transform.Pass.Exact.toChecked' depends on axioms: [propext]
+'Evidentc.Transform.Pass.comp_run' does not depend on any axioms
+'Evidentc.Transform.Pass.establishes' does not depend on any axioms
+'Evidentc.Transform.Pass.exact_exact' does not depend on any axioms
+'Evidentc.Transform.Pass.sound' does not depend on any axioms
+'Evidentc.Transform.Pass.toChecked_accepts' depends on axioms: [propext]
+'Evidentc.Transform.Pass.toChecked_ensures' depends on axioms: [propext]
+'Evidentc.Transform.Pass.toChecked_run_of_not' depends on axioms: [propext]
+'Evidentc.Transform.rewriteChecked_ensures' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.rewritePass_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.rewrite_toRust?_eval'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.rewrite_toWgsl?_eval'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.rustChain_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.rustChecked_accepts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.rustChecked_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.rustChecked_run' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.rustLower_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.wgslChain_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.wgslChain_noConstArith' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.wgslChecked_accepts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.wgslChecked_ensures' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.wgslChecked_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.wgslChecked_run' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Transform.wgslLower_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Wesl.FnBody.eval_withName' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Wesl.Layout.acyclic' depends on axioms: [propext, Quot.sound]
 'Evidentc.Wesl.Module.check_iff' depends on axioms: [propext, Quot.sound]

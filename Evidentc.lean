@@ -80,6 +80,9 @@ import Evidentc.Ir.Params.Lower
 import Evidentc.Ir.Params.U32
 import Evidentc.Ir.Params.U32Target
 import Evidentc.Ir.Params.U32Lower
+import Evidentc.Transform.Pass
+import Evidentc.Transform.Program
+import Evidentc.Transform.Negative
 import Evidentc.Frontend.Term
 import Evidentc.Frontend.Translate
 import Evidentc.Frontend.Reify
@@ -376,6 +379,18 @@ final public name is chosen). It holds what generators share regardless of their
   (`Ir.U32ParamProgram`, `Rust.U32PFnDef`, `Wgsl.U32PFnDef`). Moved from
   experiments/scalar-params, which keeps the wave, gather and heat programs, the mutated
   lowerings and the claims;
+* `Evidentc.Transform` (namespace `Evidentc.Transform`): a contract for semantics-preserving
+  passes (`Pass`: source and target languages, a precondition, the postcondition it
+  establishes, and relations of inputs and of observations, with its soundness) whose
+  composition needs only the bridge from one postcondition to the next precondition
+  (`Pass.comp`), and checked passes that return a program or a diagnostic and compose with no
+  bridge (`Checked.comp`); the shared `u32` `Ir.Program` rewrite and the Rust and WGSL
+  lowerings as instances (`Program`, `rewritePass_exact`, `rustLower_exact`,
+  `wgslLower_exact`), the end-to-end theorems obtained by composition (`rustChain_eval`,
+  `wgslChain_eval`, `rustChecked_run`, `wgslChecked_run`), and the existing
+  `Ir.Program.rewrite_toRust?_eval` and `Ir.Program.rewrite_toWgsl?_eval` derived from it
+  (`rewrite_toRust?_eval'`, `rewrite_toWgsl?_eval'`); and negative controls (`Negative`).
+  Moved from experiments/transform-composition;
 * `Evidentc.Frontend` (namespace `Evidentc.Frontend`): a bounded frontend from ordinary Lean
   functions on `BitVec 32` to the shared `u32` `Ir.Program`: a well-scoped term language whose
   variables cannot leave their scope (the module `Term`: `Exp`, `Body`, `Model` and its
