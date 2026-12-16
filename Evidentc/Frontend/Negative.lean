@@ -25,6 +25,9 @@ import Evidentc.Frontend.Translate
 4. **Unsupported Lean terms.** A conditional (`cond`), a call of another function
    (`callsRotl`), a `let` inside an expression (`innerLet`) and a definition not written with
    its parameters (`pointFree`) are each refused with an error that names the term.
+5. **No model without its theorem.** `addOdd` adds through an `Add` instance that subtracts;
+   the reader takes the `+` for an addition, so the kernel rejects `addOddModel.denote_eq`, and
+   the command leaves neither `addOddModel` nor `addOddModel.denote_eq` in the environment.
 -/
 
 namespace Evidentc.Frontend.Negative
@@ -178,5 +181,26 @@ is not BitVec 32
 -/
 #guard_msgs in
 model_frontend pointFreeModel from pointFree
+
+/-! ## 5. No model without its theorem -/
+
+@[instance_reducible] def SubAsAdd : Add (BitVec 32) := ⟨fun a b => a - b⟩
+
+def addOdd (a b : BitVec 32) : BitVec 32 := @HAdd.hAdd _ _ _ (@instHAdd _ SubAsAdd) a b
+
+/--
+error: (kernel) declaration type mismatch, 'Evidentc.Frontend.Negative.addOddModel.denote_eq' has type
+  ∀ (a b : BitVec 32), addOdd a b = addOdd a b
+but it is expected to have type
+  ∀ (a b : BitVec 32), addOddModel.denote [a, b] = addOdd a b
+-/
+#guard_msgs in
+model_frontend addOddModel from addOdd
+
+run_meta do
+  let env ← Lean.getEnv
+  if env.contains `Evidentc.Frontend.Negative.addOddModel ||
+      env.contains `Evidentc.Frontend.Negative.addOddModel.denote_eq then
+    Lean.throwError "a failed model_frontend left a declaration behind"
 
 end Evidentc.Frontend.Negative
