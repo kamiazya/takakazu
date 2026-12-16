@@ -62,6 +62,17 @@ import that module and its dependencies (the `u64` native lowering and the assum
 * (f) `partialProgram`: a checked program whose pruned form is not checked
   (`partial_not_checked`): removing `y` leaves the initial value of `x` unread. The chains refuse
   it (`partial_rust_refused`).
+
+## Third round: `pruneSafe`
+
+`pruneSafeChecked`, `arrayPruneSafeChecked` and the chains `safeRust`, `safeWgsl`,
+`arraySafeRust`, `arraySafeWgsl`, built as above on `Ir.Program.pruneSafe`, with
+`safeRust_eval` and the acceptance theorems (`safeRust_ok_iff` and the three others). They refuse
+`trapping` (`trapping_safe_kept`, `trapping_safe_refused`), remove 7 of the 13 statements of
+`lowLane` (`lowLane_safe`, `lowLane_safe_rust_ok`, `lowLane_safe_rust_eval`) and act as `prune`
+on `faint` (`faint_safe`). (g) Known incompleteness: `oddDivisor`, a dead `a / (b | 1)` whose
+divisor is never zero (`oddDivisor_nonZero`), is kept, while `prune` removes it
+(`oddDivisor_kept`).
 -/
 
 namespace Evidentc.Transform.Prune
@@ -396,5 +407,174 @@ theorem partial_rust_refused (name : String) : ¬ ∃ f, (prunedRust name).run p
     have := ((prunedRust_ok_iff name partialProgram).1 h).2
     rw [partial_not_checked.2.2] at this
     cases this
+
+
+/-! ## Third round: the chains on `pruneSafe` -/
+
+/-- Removing dead variables whose every removed expression is checked, on programs that pass the
+scope check. -/
+def pruneSafeChecked : Checked irU32 irU32 where
+  run p := if p.Scoped then .ok p.pruneSafe else .error scopeMessage
+  inRel y x := y = x
+  outRel a b := a = b
+  sound p q hq y x hyx := by
+    subst hyx
+    by_cases hs : p.Scoped
+    · simp only [hs, ↓reduceIte, Except.ok.injEq] at hq
+      subst hq
+      exact (Ir.Program.pruneSafe_eval hs y).symm
+    · simp [hs] at hq
+
+theorem pruneSafeChecked_exact : pruneSafeChecked.Exact := ⟨fun _ => rfl, fun _ _ h => h⟩
+
+def arrayPruneSafeChecked : Checked irArray irArray where
+  run p := if p.Scoped then .ok p.pruneSafe else .error scopeMessage
+  inRel y x := y = x
+  outRel a b := a = b
+  sound p q hq y x hyx := by
+    subst hyx
+    by_cases hs : p.Scoped
+    · simp only [hs, ↓reduceIte, Except.ok.injEq] at hq
+      subst hq
+      exact (Ir.ArrayProgram.pruneSafe_eval hs y).symm
+    · simp [hs] at hq
+
+theorem arrayPruneSafeChecked_exact : arrayPruneSafeChecked.Exact :=
+  ⟨fun _ => rfl, fun _ _ h => h⟩
+
+def safeRust (name : String) : Checked irU32 rustU32 :=
+  pruneSafeChecked.comp ((rustLower name).toChecked Ir.Program.uncheckedMessage)
+
+def safeWgsl (name : String) : Checked irU32 wgslU32 :=
+  pruneSafeChecked.comp ((wgslLower name).toChecked Ir.Program.uncheckedMessage)
+
+def arraySafeRust (name : String) : Checked irArray rustArray :=
+  arrayPruneSafeChecked.comp (arrayRust name)
+
+def arraySafeWgsl (name : String) : Checked irArray wgslArray :=
+  arrayPruneSafeChecked.comp (arrayWgsl name)
+
+theorem safeRust_exact (name : String) : (safeRust name).Exact :=
+  pruneSafeChecked_exact.comp ((rustLower_exact name).toChecked _)
+
+theorem safeWgsl_exact (name : String) : (safeWgsl name).Exact :=
+  pruneSafeChecked_exact.comp ((wgslLower_exact name).toChecked _)
+
+theorem arraySafeRust_exact (name : String) : (arraySafeRust name).Exact :=
+  arrayPruneSafeChecked_exact.comp ⟨fun _ => rfl, fun _ _ h => h⟩
+
+theorem arraySafeWgsl_exact (name : String) : (arraySafeWgsl name).Exact :=
+  arrayPruneSafeChecked_exact.comp ⟨fun _ => rfl, fun _ _ h => h⟩
+
+theorem safeRust_eval (name : String) (p : Ir.Program) (f : Rust.U32FnDef)
+    (hf : (safeRust name).run p = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args :=
+  (safeRust_exact name).eval_eq (S := irU32) (T := rustU32) hf args
+
+theorem safeWgsl_eval (name : String) (p : Ir.Program) (f : Wgsl.U32FnDef)
+    (hf : (safeWgsl name).run p = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args :=
+  (safeWgsl_exact name).eval_eq (S := irU32) (T := wgslU32) hf args
+
+theorem arraySafeRust_eval (name : String) (p : Ir.ArrayProgram) (f : Rust.ArrayFnDef)
+    (hf : (arraySafeRust name).run p = .ok f) (args : List (BitVec 32)) :
+    f.eval args = p.eval args :=
+  (arraySafeRust_exact name).eval_eq (S := irArray) (T := rustArray) hf args
+
+theorem arraySafeWgsl_eval (name : String) (p : Ir.ArrayProgram) (f : Wgsl.ArrayFnDef)
+    (hf : (arraySafeWgsl name).run p = .ok f) (args : List (BitVec 32)) :
+    f.eval args = p.eval args :=
+  (arraySafeWgsl_exact name).eval_eq (S := irArray) (T := wgslArray) hf args
+
+theorem safeRust_ok_iff (name : String) (p : Ir.Program) :
+    (∃ f, (safeRust name).run p = .ok f) ↔ p.Scoped ∧ p.pruneSafe.checked = true := by
+  simp only [safeRust, Checked.comp, pruneSafeChecked, Pass.toChecked, rustLower, Pass.exact]
+  by_cases hs : p.Scoped <;> by_cases hc : p.pruneSafe.checked = true <;>
+    simp [hs, hc, Except.bind, Checked32]
+
+theorem safeWgsl_ok_iff (name : String) (p : Ir.Program) :
+    (∃ f, (safeWgsl name).run p = .ok f) ↔ p.Scoped ∧ p.pruneSafe.checked = true := by
+  simp only [safeWgsl, Checked.comp, pruneSafeChecked, Pass.toChecked, wgslLower, Pass.exact]
+  by_cases hs : p.Scoped <;> by_cases hc : p.pruneSafe.checked = true <;>
+    simp [hs, hc, Except.bind, Checked32]
+
+theorem arraySafeRust_ok_iff (name : String) (p : Ir.ArrayProgram) :
+    (∃ f, (arraySafeRust name).run p = .ok f) ↔ p.Scoped ∧ p.pruneSafe.checked = true := by
+  simp only [arraySafeRust, Checked.comp, arrayPruneSafeChecked, arrayRust]
+  by_cases hs : p.Scoped
+  · simp only [hs, ↓reduceIte, true_and]
+    exact Ir.ArrayProgram.toRust?_ok_iff name p.pruneSafe
+  · simp [hs, Except.bind]
+
+theorem arraySafeWgsl_ok_iff (name : String) (p : Ir.ArrayProgram) :
+    (∃ f, (arraySafeWgsl name).run p = .ok f) ↔ p.Scoped ∧ p.pruneSafe.checked = true := by
+  simp only [arraySafeWgsl, Checked.comp, arrayPruneSafeChecked, arrayWgsl]
+  by_cases hs : p.Scoped
+  · simp only [hs, ↓reduceIte, true_and]
+    exact Ir.ArrayProgram.toWgsl?_ok_iff name p.pruneSafe
+  · simp [hs, Except.bind]
+
+/-! ## Third round: witnesses and controls -/
+
+/-- (i) `pruneSafe` keeps the dead `a / 0` of `trapping`. -/
+theorem trapping_safe_kept : trapping.deadSafe = [] ∧ trapping.pruneSafe = trapping := by decide
+
+/-- (i) The chains on `pruneSafe` refuse `trapping`, as the ordinary checked lowering does. -/
+theorem trapping_safe_refused (name : String) :
+    (¬ ∃ f, (safeRust name).run trapping = .ok f) ∧ ¬ ∃ f, (safeWgsl name).run trapping = .ok f := by
+  have hc : trapping.pruneSafe.checked = false := by rw [trapping_safe_kept.2]; exact trapping_checked.1
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · have := ((safeRust_ok_iff name trapping).1 h).2
+    rw [hc] at this
+    cases this
+  · have := ((safeWgsl_ok_iff name trapping).1 h).2
+    rw [hc] at this
+    cases this
+
+/-- (v) On `lowLane`, whose statements are all checked, `pruneSafe` removes what `prune`
+removes: 7 of 13 statements. -/
+theorem lowLane_safe :
+    stmtsChecked lowLane.body = true ∧ lowLane.pruneSafe = lowLane.prune ∧
+      stmtsSize lowLane.pruneSafe.body = 6 := by
+  have hc : stmtsChecked lowLane.body = true := by decide
+  have he := (ArrayProgram.pruneSafe_of_checked hc).2
+  exact ⟨hc, he, by rw [he]; exact lowLane_size.2⟩
+
+theorem lowLane_safe_rust_ok (name : String) : ∃ f, (arraySafeRust name).run lowLane = .ok f :=
+  (arraySafeRust_ok_iff name lowLane).2
+    ⟨lowLane_scoped, by rw [lowLane_safe.2.1]; exact lowLane_pruned_checked⟩
+
+theorem lowLane_safe_wgsl_ok (name : String) : ∃ f, (arraySafeWgsl name).run lowLane = .ok f :=
+  (arraySafeWgsl_ok_iff name lowLane).2
+    ⟨lowLane_scoped, by rw [lowLane_safe.2.1]; exact lowLane_pruned_checked⟩
+
+theorem lowLane_safe_rust_eval (name : String) (f : Rust.ArrayFnDef)
+    (hf : (arraySafeRust name).run lowLane = .ok f) (args : List (BitVec 32)) :
+    f.eval args = (program64.eval args).map (fun ws => [ws[1]!]) := by
+  rw [arraySafeRust_eval name lowLane f hf args, lowLane_eval]
+
+theorem lowLane_safe_wgsl_eval (name : String) (f : Wgsl.ArrayFnDef)
+    (hf : (arraySafeWgsl name).run lowLane = .ok f) (args : List (BitVec 32)) :
+    f.eval args = (program64.eval args).map (fun ws => [ws[1]!]) := by
+  rw [arraySafeWgsl_eval name lowLane f hf args, lowLane_eval]
+
+theorem faint_safe : faint.pruneSafe = faint.prune :=
+  (Program.pruneSafe_of_checked (Program.checked_parts faint_checked).1).2
+
+/-- (g) A dead division whose divisor `b | 1` is odd, so never zero, but which `Expr.checked`
+cannot show non-zero (`Expr.nonZero` admits literals and guarded `select`s only). -/
+def oddDivisor : Program where
+  params := ["a", "b"]
+  body := [.decl "y" (.div (.var "a") (.or (.var "b") (.lit 1)))]
+  result := .var "a"
+
+theorem oddDivisor_nonZero (b : BitVec 32) : b ||| 1 ≠ 0 := by
+  intro h
+  have := congrArg (fun x : BitVec 32 => x.getLsbD 0) h
+  simp at this
+
+/-- (g) Known incompleteness: `pruneSafe` keeps the dead division of `oddDivisor`, which `prune`
+removes, although it never divides by zero. -/
+theorem oddDivisor_kept :
+    oddDivisor.dead = ["y"] ∧ oddDivisor.deadSafe = [] ∧ oddDivisor.pruneSafe = oddDivisor ∧
+      oddDivisor.prune.checked = true := by decide
 
 end Evidentc.Transform.Prune

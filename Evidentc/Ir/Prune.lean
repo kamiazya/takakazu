@@ -48,6 +48,15 @@ The pass therefore removes a dead `a / 0`, which panics in Rust in every build p
 any evidence that it cannot fail, and the chain then lowers a program whose original the checked
 lowering refuses (`trapping_rust_ok` in `Evidentc.Ir.Prune.Chain`, a negative result).
 
+`pruneSafe` (third round) removes a variable only if every declaration and assignment of it has an
+`Expr.checked` expression (`safeToRemove`, `Program.deadSafe_safe`), so that each removed
+expression has a value in the Rust and WGSL AST semantics wherever its names are bound
+(`Expr.checked_targets_isSome`). It keeps the theorems of `prune` (`Program.pruneSafe_eval`,
+`Program.pruneSafe_eval_of_some`, `Program.size_pruneSafe`, `Program.size_pruneSafe_lt` and the
+array forms) and removes exactly what `prune` removes on a block of checked statements
+(`Program.pruneSafe_of_checked`). It may keep work that cannot fail but that `Expr.checked`
+does not admit (`oddDivisor_kept` in `Evidentc.Ir.Prune.Chain`).
+
 This module depends on Lean core and evident.
 -/
 
@@ -854,6 +863,169 @@ theorem Program.size_prune_lt (p : Program) (h : p.dead ≠ []) :
 
 theorem ArrayProgram.size_prune_lt (p : ArrayProgram) (h : p.dead ≠ []) :
     stmtsSize p.prune.body < stmtsSize p.body :=
+  lt_of_dead_ne_nil h fun _ hn => deadNames_sub _ hn
+
+/-! ## Removing only work that cannot fail in the targets (`pruneSafe`)
+
+`prune` removes a dead `a / 0`, which the Rust AST semantics gives no value (negative result (e)
+in `Evidentc/Ir/Prune/RESEARCH.md`). `pruneSafe` removes a variable only if every declaration and
+every assignment of it, at every depth, has an expression that is `Expr.checked`
+(`Stmt.safeToRemove`): the rule that the lowering theorems use. A name that fails the rule is
+treated as observed, so `deadNames` keeps it and every name it reads. -/
+
+mutual
+/-- Every declaration and every assignment of `n` in the statement, at every depth, has an
+`Expr.checked` expression. -/
+def Stmt.safeToRemove (n : String) : Stmt → Bool
+  | .decl m e | .assign m e => m != n || e.checked
+  | .loop _ _ body => safeToRemove n body
+
+/-- `Stmt.safeToRemove` of every statement. -/
+def safeToRemove (n : String) : List Stmt → Bool
+  | [] => true
+  | s :: ss => s.safeToRemove n && safeToRemove n ss
+end
+
+/-- `deadNames`, with every name that is not `safeToRemove` counted as observed. -/
+def deadNamesSafe (keep : List String) (obs : String → Bool) (ss : List Stmt) : List String :=
+  deadNames keep (fun n => obs n || !safeToRemove n ss) ss
+
+def Program.deadSafe (p : Program) : List String :=
+  deadNamesSafe p.params p.result.reads p.body
+
+/-- The program without its dead variables whose every removed expression is checked. -/
+def Program.pruneSafe (p : Program) : Program := p.pruneWith p.deadSafe
+
+def ArrayProgram.deadSafe (p : ArrayProgram) : List String :=
+  deadNamesSafe p.params (fun n => p.results.any (·.reads n)) p.body
+
+def ArrayProgram.pruneSafe (p : ArrayProgram) : ArrayProgram := p.pruneWith p.deadSafe
+
+/-- The names that `deadNamesSafe` returns are a dead set that is safe to remove. -/
+theorem deadNamesSafe_ok {keep : List String} {obs : String → Bool} {ss : List Stmt} :
+    pruneOk (deadNamesSafe keep obs ss) ss = true ∧
+      ∀ n ∈ deadNamesSafe keep obs ss, !keep.contains n ∧ !obs n ∧ safeToRemove n ss := by
+  obtain ⟨h1, h2⟩ := deadNames_ok (keep := keep) (obs := fun n => obs n || !safeToRemove n ss)
+    (ss := ss)
+  refine ⟨h1, fun n hn => ?_⟩
+  have := (List.all_eq_true.1 h2) n hn
+  simp only [Bool.not_or, Bool.not_not, Bool.and_eq_true] at this
+  exact ⟨this.1, this.2.1, this.2.2⟩
+
+theorem Program.deadSafe_ok (p : Program) : p.pruneOk p.deadSafe = true := by
+  obtain ⟨h1, h2⟩ := deadNamesSafe_ok (keep := p.params) (obs := p.result.reads) (ss := p.body)
+  simp only [Program.pruneOk, Program.deadSafe, h1, Bool.and_true, Bool.and_eq_true,
+    List.all_eq_true, Bool.not_eq_true'] at h2 ⊢
+  refine ⟨fun n hn => ?_, fun n hn => by simpa using (h2 n hn).2.1⟩
+  cases hc : (deadNamesSafe p.params p.result.reads p.body).contains n with
+  | false => rfl
+  | true =>
+    have := (h2 n (by simpa using hc)).1
+    simp [hn] at this
+
+theorem ArrayProgram.deadSafe_ok (p : ArrayProgram) : p.pruneOk p.deadSafe = true := by
+  obtain ⟨h1, h2⟩ := deadNamesSafe_ok (keep := p.params)
+    (obs := fun n => p.results.any (·.reads n)) (ss := p.body)
+  simp only [ArrayProgram.pruneOk, ArrayProgram.deadSafe, h1, Bool.and_true, Bool.and_eq_true,
+    List.all_eq_true, Bool.not_eq_true'] at h2 ⊢
+  refine ⟨fun n hn => ?_, fun n hn r hr => ?_⟩
+  · cases hc : (deadNamesSafe p.params (fun n => p.results.any (·.reads n)) p.body).contains n with
+    | false => rfl
+    | true =>
+      have := (h2 n (by simpa using hc)).1
+      simp [hn] at this
+  · have := (h2 n hn).2.1
+    simp only [List.any_eq_false] at this
+    simpa using this r hr
+
+/-- **Side condition.** Every name that `Program.pruneSafe` removes is `safeToRemove`. -/
+theorem Program.deadSafe_safe (p : Program) : ∀ n ∈ p.deadSafe, safeToRemove n p.body = true :=
+  fun _ hn => (deadNamesSafe_ok.2 _ hn).2.2
+
+theorem ArrayProgram.deadSafe_safe (p : ArrayProgram) :
+    ∀ n ∈ p.deadSafe, safeToRemove n p.body = true :=
+  fun _ hn => (deadNamesSafe_ok.2 _ hn).2.2
+
+/-- A removed expression has a value in the Rust and WGSL AST semantics wherever its names are
+bound, the IR's value: `Ir.Expr.toRust_eval`, `Ir.Expr.toWgsl_eval`, `Expr.eval_isSome`. -/
+theorem Expr.checked_targets_isSome {vars : List String} {E : Env}
+    (hv : ∀ v ∈ vars, (E.lookup v).isSome = true) {e : Expr} (hc : e.checked = true)
+    (hw : e.within vars = true) :
+    ∃ w, e.eval E = some w ∧ Rust.Expr.eval E e.toRust = some w ∧
+      Wgsl.Expr.eval E e.toWgsl = some w := by
+  obtain ⟨w, h⟩ := Expr.eval_isSome hv e hw
+  exact ⟨w, h, by rw [Ir.Expr.toRust_eval E e hc, h], by rw [Ir.Expr.toWgsl_eval E e hc, h]⟩
+
+mutual
+/-- In a block of checked statements, every name is safe to remove. -/
+theorem Stmt.safeToRemove_of_checked (n : String) :
+    ∀ s : Stmt, s.checked = true → s.safeToRemove n = true
+  | .decl _ e, h | .assign _ e, h => by
+    simp only [Stmt.checked] at h
+    simp [Stmt.safeToRemove, h]
+  | .loop _ _ body, h => by
+    simp only [Stmt.checked, Bool.and_eq_true] at h
+    exact safeToRemove_of_checked n body h.2
+
+theorem safeToRemove_of_checked (n : String) :
+    ∀ ss : List Stmt, stmtsChecked ss = true → safeToRemove n ss = true
+  | [], _ => rfl
+  | s :: ss, h => by
+    simp only [stmtsChecked, Bool.and_eq_true] at h
+    simp [safeToRemove, Stmt.safeToRemove_of_checked n s h.1, safeToRemove_of_checked n ss h.2]
+end
+
+/-- On a block whose statements are all checked, the safe dead set is the dead set. -/
+theorem deadNamesSafe_of_checked {keep : List String} {obs : String → Bool} {ss : List Stmt}
+    (h : stmtsChecked ss = true) : deadNamesSafe keep obs ss = deadNames keep obs ss := by
+  unfold deadNamesSafe
+  congr 1
+  funext n
+  simp [safeToRemove_of_checked n ss h]
+
+/-- **Checked programs.** `pruneSafe` removes exactly what `prune` removes when the statements
+are all checked (part of `Program.checked`). -/
+theorem Program.pruneSafe_of_checked {p : Program} (h : stmtsChecked p.body = true) :
+    p.deadSafe = p.dead ∧ p.pruneSafe = p.prune := by
+  have : p.deadSafe = p.dead := deadNamesSafe_of_checked h
+  exact ⟨this, by simp only [Program.pruneSafe, Program.prune, this]⟩
+
+theorem ArrayProgram.pruneSafe_of_checked {p : ArrayProgram} (h : stmtsChecked p.body = true) :
+    p.deadSafe = p.dead ∧ p.pruneSafe = p.prune := by
+  have : p.deadSafe = p.dead := deadNamesSafe_of_checked h
+  exact ⟨this, by simp only [ArrayProgram.pruneSafe, ArrayProgram.prune, this]⟩
+
+/-- `pruneSafe` keeps the value of every program that passes the scope check. -/
+theorem Program.pruneSafe_eval {p : Program} (hs : p.Scoped) (args : List (BitVec 32)) :
+    p.pruneSafe.eval args = p.eval args :=
+  Program.pruneWith_eval p.deadSafe_ok hs args
+
+theorem ArrayProgram.pruneSafe_eval {p : ArrayProgram} (hs : p.Scoped) (args : List (BitVec 32)) :
+    p.pruneSafe.eval args = p.eval args :=
+  ArrayProgram.pruneWith_eval p.deadSafe_ok hs args
+
+/-- On every program, `pruneSafe` refines: a value of the original is kept. -/
+theorem Program.pruneSafe_eval_of_some {p : Program} {args : List (BitVec 32)} {w : BitVec 32}
+    (h : p.eval args = some w) : p.pruneSafe.eval args = some w :=
+  Program.pruneWith_eval_of_some p.deadSafe_ok h
+
+theorem ArrayProgram.pruneSafe_eval_of_some {p : ArrayProgram} {args : List (BitVec 32)}
+    {ws : List (BitVec 32)} (h : p.eval args = some ws) : p.pruneSafe.eval args = some ws :=
+  ArrayProgram.pruneWith_eval_of_some p.deadSafe_ok h
+
+theorem Program.size_pruneSafe (p : Program) : stmtsSize p.pruneSafe.body ≤ stmtsSize p.body :=
+  stmtsSize_pruneStmts _ _
+
+theorem ArrayProgram.size_pruneSafe (p : ArrayProgram) :
+    stmtsSize p.pruneSafe.body ≤ stmtsSize p.body :=
+  stmtsSize_pruneStmts _ _
+
+theorem Program.size_pruneSafe_lt (p : Program) (h : p.deadSafe ≠ []) :
+    stmtsSize p.pruneSafe.body < stmtsSize p.body :=
+  lt_of_dead_ne_nil h fun _ hn => deadNames_sub _ hn
+
+theorem ArrayProgram.size_pruneSafe_lt (p : ArrayProgram) (h : p.deadSafe ≠ []) :
+    stmtsSize p.pruneSafe.body < stmtsSize p.body :=
   lt_of_dead_ne_nil h fun _ hn => deadNames_sub _ hn
 
 end Evidentc.Ir

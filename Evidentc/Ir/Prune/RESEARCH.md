@@ -262,3 +262,121 @@ measured.
   `checked`" (`partial_not_checked`); removal of only the declaration (`declOnly_refuted`);
   removal of read declarations (`readDecl_refuted`, `shadowDecl_refuted`); the requirement to
   refuse removing possibly failing work (`trapping_rust_ok`).
+
+## Third round: refusing to remove possibly failing work
+
+### Pre-registration (written before the code of this round; not edited afterwards)
+
+Appended; the sections above are unchanged. Starting point: negative result (e), the chain
+removes a dead `a / 0` (`trapping`) and lowers a program that the ordinary checked lowering
+refuses.
+
+**What is known before writing the code.** `Expr.checked` (`Evidentc/Ir.lean`) is the rule on
+expressions that the lowering theorems use: `Ir.Expr.toRust_eval` and `Ir.Expr.toWgsl_eval` give
+a lowered checked expression the IR's value in the Rust and WGSL AST semantics, in which `/` and
+`%` by zero and a shift by an expression of 32 or more have no value. Its operand rules are a
+non-zero divisor (`Expr.nonZero`), a shift amount by an expression below 32 (`Expr.below32`),
+literal shift and rotation amounts in range, a left operand that reads a variable, and the rule
+on comparisons. A checked program has every statement expression checked (`stmtsChecked`).
+
+**Hypothesis H4.** A pass `pruneSafe` that removes a variable only if every declaration and
+every assignment of it, at every depth, has an expression that satisfies `Expr.checked` (the
+side condition reuses `Expr.checked`; it does not restate its rules) satisfies:
+
+* (i) the chain built on it refuses `trapping`, or `pruneSafe` keeps its dead variable;
+* (ii) H1 to H3 hold for what it removes: equality of `eval` on scoped programs, refinement
+  (`some w` kept) on every program, statement count never larger and strictly smaller when its
+  dead set is not empty;
+* (iii) it is an exact `Transform.Checked` pass and composes with the Rust and WGSL lowerings
+  of `Program` and `ArrayProgram` as `prune` does, with end-to-end equalities and acceptance
+  characterized;
+* (iv) on checked programs it removes exactly what `prune` removes (expected: equality of the
+  dead sets on every block whose statements are all checked, which is weaker than `checked`);
+  if not, the precise relation is stated and proven;
+* (v) on `lowLane` it still removes 7 of 13 statements.
+
+**Justification of a removal.** Each removed expression is `Expr.checked`, so by
+`Ir.Expr.toRust_eval`, `Ir.Expr.toWgsl_eval` and `Expr.eval_isSome` its lowered form has a value
+in the Rust and WGSL AST semantics wherever its names are bound. This is to be proven as a
+theorem on the removed expressions, not argued in prose. It is a statement about the target AST
+semantics of `Evidentc/Target/` (the existing trust boundary), not about compiled code.
+
+**Negative control (g), expected incompleteness.** A dead declaration whose expression cannot
+fail for the inputs where it runs but that `Expr.checked` cannot show so (a division by a
+variable, `a / b`): `pruneSafe` keeps it, `prune` removes it. Recorded as a known
+incompleteness, not as a failure of H4.
+
+**Refuting outcomes.** H4 is refuted in part if `trapping` is still accepted by the new chain, if
+any of (ii) to (v) cannot be proven, or if the dead sets differ on a checked program.
+
+**Kept as the record.** `prune`, its chains and the theorems of negative results (b), (e), (f)
+are not changed.
+
+**Out of scope of this round.** A removed loop whose body becomes empty carries no expression;
+its count is not checked by the side condition (the count is a literal and nothing in the
+loop runs). Failure semantics of #360 and the security observations of #558 are not modelled.
+
+### Findings of the third round
+
+Appended after the work; the pre-registration of this round is unchanged. Base `23142db`, Lean
+`v4.36.0`. The new definitions are `Ir.Stmt.safeToRemove`, `Ir.safeToRemove` (the side
+condition: every declaration and assignment of the name, at every depth, has an `Expr.checked`
+expression), `Ir.deadNamesSafe` (`deadNames` with every name that is not `safeToRemove` counted
+as observed), `Ir.Program.deadSafe`, `Ir.Program.pruneSafe` and the array forms. `prune` and
+every earlier theorem are unchanged.
+
+* **(i) Supported.** `trapping_safe_kept` (`trapping.deadSafe = []`, `trapping.pruneSafe =
+  trapping`) and `trapping_safe_refused` (the Rust and WGSL chains on `pruneSafe` refuse
+  `trapping`). The side condition is a theorem: `Ir.Program.deadSafe_safe`,
+  `Ir.ArrayProgram.deadSafe_safe`; and each expression that satisfies it has, wherever its names
+  are bound, the IR's value in the Rust and WGSL AST semantics (`Ir.Expr.checked_targets_isSome`,
+  from `Ir.Expr.toRust_eval`, `Ir.Expr.toWgsl_eval` and `Ir.Expr.eval_isSome`). This is a
+  statement about the target AST semantics, not about compiled code.
+* **(ii) Supported.** `Ir.Program.pruneSafe_eval`, `Ir.ArrayProgram.pruneSafe_eval` (equality
+  under the scope check), `Ir.Program.pruneSafe_eval_of_some`,
+  `Ir.ArrayProgram.pruneSafe_eval_of_some` (refinement), `Ir.Program.size_pruneSafe`,
+  `Ir.Program.size_pruneSafe_lt` and the array forms. Each is a corollary of the existing
+  `pruneWith` and size lemmas through `Ir.Program.deadSafe_ok`, `Ir.ArrayProgram.deadSafe_ok`
+  (from `Ir.deadNamesSafe_ok`, which reuses `deadNames_ok`).
+* **(iii) Supported.** `pruneSafeChecked`, `arrayPruneSafeChecked` (exact), the chains
+  `safeRust`, `safeWgsl`, `arraySafeRust`, `arraySafeWgsl` by `Checked.comp`, their `_exact`,
+  `_eval` and `_ok_iff` theorems (acceptance: scoped and `pruneSafe` checked).
+* **(iv) Supported in the expected form.** `Ir.deadNamesSafe_of_checked`,
+  `Ir.Program.pruneSafe_of_checked`, `Ir.ArrayProgram.pruneSafe_of_checked`: when every
+  statement of the body is checked (`stmtsChecked`, a part of `checked`), the dead sets and the
+  pruned programs are equal. So on checked programs the new pass inherits control (f): it is the
+  same program as `prune` there. `faint_safe` is an instance.
+* **(v) Supported.** `lowLane_safe` (`stmtsChecked lowLane.body`, `lowLane.pruneSafe =
+  lowLane.prune`, 6 statements left of 13), `lowLane_safe_rust_ok`, `lowLane_safe_wgsl_ok`,
+  `lowLane_safe_rust_eval`, `lowLane_safe_wgsl_eval`.
+* **(g) Known incompleteness, proven.** `oddDivisor`: a dead `a / (b | 1)`. The divisor is never
+  zero (`oddDivisor_nonZero`), but `Expr.nonZero` admits only literals and guarded `select`s, so
+  `pruneSafe` keeps the division while `prune` removes it (`oddDivisor_kept`). The original is
+  therefore refused by the new chains (it is not checked), where removing the division would be
+  justified.
+
+The justification is weaker than pre-registered. The pre-registration promised a theorem about
+the removed expressions themselves. `Expr.checked_targets_isSome` is a general lemma: any
+expression that is checked and `within vars` has a value in the Rust and WGSL semantics in every
+environment that binds `vars`. The step from a removed statement to that lemma is made by
+`deadSafe_safe` and by prose, not by a theorem. Two gaps remain unproven: (a) that each removed
+expression is `within` the names bound where it runs (which should follow from `Scoped`), and
+(b) for an expression inside a loop, that the counter's name is bound there.
+
+Not covered by the side condition: a loop whose body becomes empty is removed without a check of
+its count (as pre-registered). The consequence was observed and not proven:
+`.loop "i" (2^32) [.decl "y" (.lit 0)]` is not checked (its count cannot be printed), but its
+`deadSafe` is `["y"]`, the pruned program is checked, and by `safeRust_ok_iff` the new chain
+accepts it. This is an acceptance of the same shape as (e), caused by a count that cannot be
+printed rather than by a possible failure. A loop whose body declares the counter's name is kept
+(`deadSafe = []`); `Expr.checked` includes rules that are not about failure (a left
+operand that reads a variable, the comparison rule), so some removals are refused for reasons of
+the printed text, not of failure; that is a second source of incompleteness, not proven by a
+separate witness.
+
+Verification at this round: `lake build Evidentc.Ir.Prune.Chain` (about 70 s for the module,
+mostly `decide`); the axiom shards regenerated by the command of "Reproducing" above: 143
+theorems in the two Prune shards (76 and 67), `scripts/check-axioms.py check --count 143`
+accepts all (`propext`, `Classical.choice`, `Quot.sound` or fewer); the other 14 shards that the
+command produced equal the committed ones; `tests/library/boundary.py check .` passes. Not run:
+the full library suite (`tests/library/check.sh`), rustc or a GPU on emitted code.
