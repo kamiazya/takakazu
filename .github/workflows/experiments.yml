@@ -604,10 +604,12 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # The shared libraries on their own, on every event: evident and evidentc are built, their
-  # import and package boundary is checked, and the axioms of every theorem they declare are
-  # compared, module by module, with the committed shards in tests/library/axioms/
-  # (tests/library/check.sh). Before this job, the
+  # The shared libraries on their own, on every event: evident and evidentc are built (every
+  # module file of evidentc, by the globs of its library, whether or not its root imports it),
+  # their import and package boundary is checked, and the axioms of every theorem in their
+  # module files are compared, module by module, with the committed shards in
+  # tests/library/axioms/ (tests/library/check.sh, whose discovery test checks that with
+  # fixtures). Before this job, the
   # libraries were built and their theorems' axioms reported only inside the experiments that
   # use them. It restores the same caches as the check jobs, and saves the build of the shared
   # libraries for them. It uploads the evidence of the units owned by a module of a library
