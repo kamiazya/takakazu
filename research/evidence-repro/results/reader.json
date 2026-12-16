@@ -1,0 +1,259 @@
+{
+ "revision": "c464a4e46430f8a852ef381f07ac2c644ae39ae7",
+ "results": [
+  {
+   "case": "baseline",
+   "evidence": {
+    "common.reproducible": [
+     "tested",
+     "validated",
+     "c464a4e"
+    ],
+    "common.semantic-assurance": [
+     "proven",
+     "validated",
+     "c464a4e"
+    ],
+    "model.conformance": [
+     "tested",
+     "validated",
+     "c464a4e"
+    ],
+    "model.claim-scope": [
+     "proven",
+     "validated",
+     "c464a4e"
+    ]
+   },
+   "problems": [],
+   "status_changed": false,
+   "problem_reported": false
+  },
+  {
+   "case": "envelope sha of another commit",
+   "evidence": {
+    "common.reproducible": [
+     "tested",
+     "validated",
+     "f21848b"
+    ],
+    "common.semantic-assurance": [
+     "proven",
+     "validated",
+     "f21848b"
+    ],
+    "model.conformance": [
+     "tested",
+     "validated",
+     "f21848b"
+    ],
+    "model.claim-scope": [
+     "proven",
+     "validated",
+     "f21848b"
+    ]
+   },
+   "problems": [
+    "experiments/two-sum: the CI evidence is from f21848b00000, not c464a4e46430"
+   ],
+   "status_changed": true,
+   "problem_reported": true
+  },
+  {
+   "case": "envelope names another experiment",
+   "evidence": {
+    "common.reproducible": [
+     "tested",
+     "validated",
+     ""
+    ],
+    "common.semantic-assurance": [
+     "proven",
+     "validated",
+     ""
+    ],
+    "model.conformance": [
+     "tested",
+     "validated",
+     ""
+    ],
+    "model.claim-scope": [
+     "proven",
+     "validated",
+     ""
+    ]
+   },
+   "problems": [
+    "placement-evidence-two-sum/envelope.json names the experiment 'splitmix64'",
+    "experiments/two-sum: the CI evidence is from no commit, not c464a4e46430"
+   ],
+   "status_changed": true,
+   "problem_reported": true
+  },
+  {
+   "case": "envelope outcome failure",
+   "evidence": {
+    "common.reproducible": [
+     "refuted",
+     "validated",
+     "c464a4e"
+    ],
+    "common.semantic-assurance": [
+     "proven",
+     "unverified",
+     "c464a4e"
+    ],
+    "model.conformance": [
+     "tested",
+     "unverified",
+     "c464a4e"
+    ],
+    "model.claim-scope": [
+     "proven",
+     "unverified",
+     "c464a4e"
+    ]
+   },
+   "problems": [],
+   "status_changed": true,
+   "problem_reported": false
+  },
+  {
+   "case": "manifest claim proven -> refuted",
+   "evidence": {
+    "common.reproducible": [
+     "tested",
+     "validated",
+     "c464a4e"
+    ],
+    "common.semantic-assurance": [
+     "refuted",
+     "validated",
+     "c464a4e"
+    ],
+    "model.conformance": [
+     "tested",
+     "validated",
+     "c464a4e"
+    ],
+    "model.claim-scope": [
+     "proven",
+     "validated",
+     "c464a4e"
+    ]
+   },
+   "problems": [],
+   "status_changed": true,
+   "problem_reported": false
+  },
+  {
+   "case": "manifest claim tested text: other rustc",
+   "evidence": {
+    "common.reproducible": [
+     "tested",
+     "validated",
+     "c464a4e"
+    ],
+    "common.semantic-assurance": [
+     "proven",
+     "validated",
+     "c464a4e"
+    ],
+    "model.conformance": [
+     "tested",
+     "validated",
+     "c464a4e"
+    ],
+    "model.claim-scope": [
+     "proven",
+     "validated",
+     "c464a4e"
+    ]
+   },
+   "problems": [],
+   "status_changed": false,
+   "problem_reported": false
+  },
+  {
+   "case": "manifest from another commit (one claim dropped)",
+   "evidence": {
+    "common.reproducible": [
+     "tested",
+     "validated",
+     "c464a4e"
+    ],
+    "common.semantic-assurance": [
+     "proven",
+     "validated",
+     "c464a4e"
+    ],
+    "model.claim-scope": [
+     "proven",
+     "validated",
+     "c464a4e"
+    ]
+   },
+   "problems": [],
+   "status_changed": true,
+   "problem_reported": false
+  },
+  {
+   "case": "axioms.txt adds sorryAx to one theorem",
+   "evidence": {
+    "common.reproducible": [
+     "tested",
+     "validated",
+     "c464a4e"
+    ],
+    "common.semantic-assurance": [
+     "unknown",
+     "validated",
+     "c464a4e"
+    ],
+    "model.conformance": [
+     "tested",
+     "validated",
+     "c464a4e"
+    ],
+    "model.claim-scope": [
+     "proven",
+     "validated",
+     "c464a4e"
+    ]
+   },
+   "problems": [],
+   "status_changed": true,
+   "problem_reported": false
+  },
+  {
+   "case": "axioms.txt missing",
+   "evidence": {
+    "common.reproducible": [
+     "tested",
+     "validated",
+     "c464a4e"
+    ],
+    "common.semantic-assurance": [
+     "proven",
+     "validated",
+     "c464a4e"
+    ],
+    "model.conformance": [
+     "tested",
+     "validated",
+     "c464a4e"
+    ],
+    "model.claim-scope": [
+     "proven",
+     "validated",
+     "c464a4e"
+    ]
+   },
+   "problems": [
+    "experiments/two-sum: no axioms.txt in placement-evidence-two-sum"
+   ],
+   "status_changed": false,
+   "problem_reported": true
+  }
+ ]
+}

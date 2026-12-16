@@ -1,0 +1,55 @@
+{
+ "N3_self_identical": true,
+ "N2": [
+  {
+   "case": "envelope sha",
+   "found": [
+    {
+     "key": "placement-evidence-x/envelope.json",
+     "result": "differs",
+     "json_fields": [
+      ".sha"
+     ],
+     "json_paths": 1
+    }
+   ]
+  },
+  {
+   "case": "manifest status",
+   "found": [
+    {
+     "key": "placement-evidence-x/out/manifest.json",
+     "result": "differs",
+     "json_fields": [
+      ".claims[].status"
+     ],
+     "json_paths": 1
+    }
+   ]
+  },
+  {
+   "case": "key order only",
+   "found": [
+    {
+     "key": "placement-evidence-x/envelope.json",
+     "result": "differs",
+     "json_fields": [],
+     "json_paths": 0
+    }
+   ]
+  },
+  {
+   "case": "axioms line",
+   "found": [
+    {
+     "key": "placement-evidence-x/axioms.txt",
+     "result": "differs",
+     "text": [
+      "-'T' depends on axioms: [propext]",
+      "+'T' depends on axioms: [propext, sorryAx]"
+     ]
+    }
+   ]
+  }
+ ]
+}
