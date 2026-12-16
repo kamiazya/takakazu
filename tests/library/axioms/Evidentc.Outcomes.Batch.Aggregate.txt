@@ -1,0 +1,22 @@
+'Evidentc.Outcomes.Batch.anyError_iff' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.anyError_not_realizes_allOrNothing' does not depend on any axioms
+'Evidentc.Outcomes.Batch.decode_foldl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.failureSet_bit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.foldl_minOpt' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.foldl_orOp' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.foldl_satAdd' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.foldl_unionOp' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.idBit_getLsbD' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.minFailingIndex_allOrNothing' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.minFailingIndex_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.minFailingIndex_realizes_anyError' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.minFailing_from' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.minSentinel_decode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.not_realizes' does not depend on any axioms
+'Evidentc.Outcomes.Batch.perElement_realizes' does not depend on any axioms
+'Evidentc.Outcomes.Batch.pos_get' depends on axioms: [propext]
+'Evidentc.Outcomes.Batch.satCount_eq_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.satCount_not_realizes_failureSet' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.satCount_not_realizes_perElement' depends on axioms: [propext, Quot.sound]
+'Evidentc.Outcomes.Batch.satCount_realizes_anyError' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Batch.satCount_val' depends on axioms: [propext, Quot.sound]

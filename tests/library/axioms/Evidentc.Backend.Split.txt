@@ -1,0 +1,20 @@
+'Evidentc.Backend.Expr.checked_iff_issues' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Expr.checked_iff_split' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Program.checked_iff_issues' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Program.checked_iff_split' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Program.legalFor_rust' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Program.legalFor_wgsl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Stmt.checked_iff_issues' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.all_validName_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.clearOf_append' depends on axioms: [propext]
+'Evidentc.Backend.clearOf_appliesTo' depends on axioms: [propext, Quot.sound]
+'Evidentc.Backend.clearOf_cons' does not depend on any axioms
+'Evidentc.Backend.clearOf_iff' depends on axioms: [propext, Quot.sound]
+'Evidentc.Backend.clearOf_mono' depends on axioms: [propext, Quot.sound]
+'Evidentc.Backend.clearOf_need' does not depend on any axioms
+'Evidentc.Backend.clearOf_nil' does not depend on any axioms
+'Evidentc.Backend.eq_nil_iff_clear' depends on axioms: [propext, Quot.sound]
+'Evidentc.Backend.need_eq_nil' depends on axioms: [propext]
+'Evidentc.Backend.semReady_of_legalFor' depends on axioms: [propext, Quot.sound]
+'Evidentc.Backend.stmtsChecked_iff_issues' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.validName_eq' depends on axioms: [propext, Classical.choice, Quot.sound]

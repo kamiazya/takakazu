@@ -856,7 +856,8 @@ def read_unit_files(root):
 LEAN_LIBRARIES = {"Evident": "std", "Evidentc": "."}
 # The test suite whose evidence is that of a unit owned by a module of Evident or Evidentc
 # without an experiment: the outcome of its check.sh, which builds both libraries and compares
-# the axioms of all their theorems with tests/library/axioms.txt, and that axiom report.
+# the axioms of all their theorems with the committed shards in tests/library/axioms/, and the
+# axiom report it then generates from them, tests/library/axioms.txt.
 LIBRARY_SUITE = "tests/library"
 
 
@@ -1141,8 +1142,8 @@ class Evidence:
         printed = re.findall(r"(?m)^#print axioms (\S+)", axioms_lean.read_text())
         if exp == LIBRARY_SUITE:
             # The library suite prints its reports from the environment, not by #print axioms
-            # lines, and check.sh compares them with the committed axioms.txt: its reports are
-            # read by the names they print.
+            # lines, and check.sh compares them with the committed shards before it writes
+            # axioms.txt, their aggregate: its reports are read by the names they print.
             printed = None
         try:
             text = (self.where / "axioms.txt").read_text()

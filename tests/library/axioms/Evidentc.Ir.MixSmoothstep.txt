@@ -1,0 +1,7 @@
+'Evidentc.Ir.MixSmoothstep.clamp_nan' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.MixSmoothstep.isNaN_nan' does not depend on any axioms
+'Evidentc.Ir.MixSmoothstep.mix_nan' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.MixSmoothstep.rne_nan_left' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.MixSmoothstep.rne_nan_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.MixSmoothstep.rne_nan_right' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.MixSmoothstep.smoothstep_nan' depends on axioms: [propext, Classical.choice, Quot.sound]
