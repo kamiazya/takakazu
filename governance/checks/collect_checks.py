@@ -19,7 +19,8 @@ on small git repositories built for each case.
    a changed input, an import of no known package, a module of a unit in a package that is
    required only transitively or not at all, a module of a unit in two packages, a module of
    a unit whose file is outside the libraries of the package that has it, an unresolved import
-   of a module of a unit in a required package, an unknown lakefile key, a lakefile.lean, a
+   of a module of a unit in a required package, an unknown lakefile key (also in a
+   [[lean_lib]]), a glob outside its library or of the wrong type, a lakefile.lean, a
    missing Cargo.lock, CI evidence from another commit or of a failed check, an axiom outside the
    allowed set (in an axiom report, or named in the evidence of a proven manifest claim),
    missing axiom reports, a missing manifest, approvals from an outside author
@@ -835,6 +836,57 @@ name = "Alpha"
                  {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
                   + "\n[[lean_exe]]\nname = \"x\"\nroot = \"Alpha\"\nmoreReqs = 1\n"},
                  "[[lean_exe]] with keys", package="alpha/package")
+    # A library's globs over its own modules add no dependency: read as complete.
+    r = build(tmp, {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
+                    + 'globs = ["Alpha", "Alpha.+"]\n'})
+    _, out, problems = collect("deps", str(r))
+    pkg = {p["node"]: p for p in json.loads(out)["packages"]}["alpha/package"]
+    if problems or not pkg["complete"]:
+        fail(f"positive control: globs of the library's own modules: problems {problems}, "
+             f"complete {pkg['complete']}")
+    print("accepted: globs of the library's own modules")
+    # A module the globs select is built though the root does not import it, so its imports
+    # are read too; without the globs Lake does not build it, and it is not read.
+    loose = {"experiments/beta/Beta/Loose.lean": "import Alpha.Core\n"}
+    deps_control("an import of a module only the globs select",
+                 {**loose, "experiments/beta/lakefile.toml":
+                  FILES["experiments/beta/lakefile.toml"] + 'globs = ["Beta", "Beta.+"]\n'},
+                 "Beta.Loose: imports Alpha.Core", package="beta/package")
+    r = build(tmp, loose)
+    _, out, problems = collect("deps", str(r))
+    if problems:
+        fail(f"positive control: a module no root imports and no glob selects is read: "
+             f"{problems}")
+    print("accepted: a module no root imports and no glob selects is not read")
+    deps_control("unknown lean_lib key",
+                 {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
+                  + 'moreLeanArgs = ["-DmaxHeartbeats=0"]\n'},
+                 "[[lean_lib]] with keys", package="alpha/package")
+    # Each library's globs are judged against its own name: a second library of the package
+    # may glob its own modules, not the first library's.
+    r = build(tmp, {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
+                    + 'globs = ["Alpha.+"]\n\n[[lean_lib]]\nname = "Extra"\nglobs = ["Extra.*"]\n',
+                    "experiments/alpha/Extra.lean": "def extra := 1\n"})
+    _, out, problems = collect("deps", str(r))
+    pkg = {p["node"]: p for p in json.loads(out)["packages"]}["alpha/package"]
+    if problems or not pkg["complete"]:
+        fail(f"positive control: two libraries, each with its own globs: problems {problems}")
+    print("accepted: two libraries, each with globs of its own modules")
+    deps_control("a library with the globs of another library of the package",
+                 {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
+                  + '\n[[lean_lib]]\nname = "Extra"\nglobs = ["Alpha.+"]\n',
+                  "experiments/alpha/Extra.lean": "def extra := 1\n"},
+                 "[[lean_lib]] Extra with globs", package="alpha/package")
+    for what, value in (("globs that is a string", '"Alpha.+"'),
+                        ("a glob that is a number", '["Alpha", 1]'),
+                        ("a glob that is a table", '["Alpha", {x = 1}]')):
+        deps_control(what, {"experiments/alpha/lakefile.toml":
+                            FILES["experiments/alpha/lakefile.toml"] + f"globs = {value}\n"},
+                     "[[lean_lib]] Alpha with globs", package="alpha/package")
+    deps_control("a glob outside the library",
+                 {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
+                  + 'globs = ["Alpha", "Beta.+"]\n'},
+                 "[[lean_lib]] Alpha with globs", package="alpha/package")
     deps_control("lakefile.lean", {"experiments/alpha/lakefile.lean": "import Lake\n"},
                  "lakefile.lean is not read")
     deps_control("missing Cargo.lock", {"crates/gamma/Cargo.lock": None},
