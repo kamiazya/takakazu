@@ -7,5 +7,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "four storages of a finite directed weighted graph (edge list, adjacency lists, dense matrix, CSR) with validity predicates and Boolean validators proven equivalent, conversions proven to keep validity and the multigraph or least-weight abstraction, neighbour and reachability correspondence, round trips stated exactly (identity and grouping by row; the characterizations of the dense round trips were obtained after the cap, outside the pre-registration), malformed CSRs and dense matrices rejected by proof and malformed edge lists by tests, memory and access costs in closed form, a CSR validator in the shared IR proven for every shape and lowered to Rust and WGSL for the shapes where the lowering succeeds (checked for three shapes), and a counting-sort builder tested only; independent of experiments/semiring-graph, Lean v4.19.0"
+ "scope": "four storages of a finite directed weighted graph (edge list, adjacency lists, dense matrix, CSR) with validity predicates and Boolean validators proven equivalent, conversions proven to keep validity and the multigraph or least-weight abstraction, neighbour and reachability correspondence, round trips stated exactly (identity and grouping by row; the characterizations of the dense round trips were obtained after the cap, outside the pre-registration), malformed CSRs and dense matrices rejected by proof and malformed edge lists by tests, memory and access costs in closed form, a CSR validator in the shared IR proven for every shape and lowered to Rust and WGSL for the shapes where the lowering succeeds (checked for three shapes), and a counting-sort builder tested only; independent of experiments/semiring-graph, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "d46f62d5af1384aed4dc4220aa32721c37932829",
+  "path": "experiments/graph-representations",
+  "last-revision": "d46f62d5af1384aed4dc4220aa32721c37932829"
+ }
 }

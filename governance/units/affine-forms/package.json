@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "affine forms with shared noise symbols over exact integer scalars, their sound enclosures and the comparison with exact intervals, with generated Rust and WESL for four noise symbols, Lean v4.19.0"
+ "scope": "affine forms with shared noise symbols over exact integer scalars, their sound enclosures and the comparison with exact intervals, with generated Rust and WESL for four noise symbols, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "c3e7ef235ead6e6b24fe2b4a246aadac52f712ce",
+  "path": "experiments/affine-forms",
+  "last-revision": "c3e7ef235ead6e6b24fe2b4a246aadac52f712ce"
+ }
 }

@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "the direct number-theoretic transform over residues modulo m with a principal root of unity, its inverse, the convolution theorem and exact integer cyclic convolution under a coefficient bound, with generated 8-point Rust and WESL kernels modulo 65521, Lean v4.19.0"
+ "scope": "the direct number-theoretic transform over residues modulo m with a principal root of unity, its inverse, the convolution theorem and exact integer cyclic convolution under a coefficient bound, with generated 8-point Rust and WESL kernels modulo 65521, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "cbb4eea4ab85a1f64ca39a8b6fa229ba28f75e61",
+  "path": "experiments/ntt-convolution",
+  "last-revision": "cbb4eea4ab85a1f64ca39a8b6fa229ba28f75e61"
+ }
 }
