@@ -16,6 +16,27 @@
    "share_strict": 0.775,
    "share_lenient": 0.408
   },
+  "value_claims_hand_all": {
+   "claims": 99,
+   "gaps_strict": 73,
+   "gaps_lenient": 52,
+   "share_strict": 0.737,
+   "share_lenient": 0.525
+  },
+  "value_claims_hand_tested_or_check_no_fixtures": {
+   "claims": 80,
+   "gaps_strict": 55,
+   "gaps_lenient": 35,
+   "share_strict": 0.688,
+   "share_lenient": 0.438
+  },
+  "value_claims_without_fself_only": {
+   "claims": 129,
+   "gaps_strict": 97,
+   "gaps_lenient": 45,
+   "share_strict": 0.752,
+   "share_lenient": 0.349
+  },
   "value_claims_hand": {
    "claims": 83,
    "gaps_strict": 58,
@@ -478,6 +499,52 @@
     "experiments/binary-format:rust_matches_vectors hand=['A-ext'] auto=B"
    ]
   },
+  "auto_verdict_vs_hand": {
+   "compared": 46,
+   "agree_lenient": 39,
+   "agree_strict": 38,
+   "value_compared": 30,
+   "value_agree_lenient": 23,
+   "value_agree_strict": 22,
+   "differences": [
+    "experiments/splitmix64:cpu_gpu_agreement_rust hand=True/True auto=False/False",
+    "experiments/splitmix64:cpu_gpu_agreement_wesl hand=True/True auto=False/False",
+    "experiments/two-sum:reference_matches_python hand=True/True auto=True/False",
+    "experiments/two-sum:cpu_matches_reference hand=True/True auto=True/False",
+    "experiments/two-sum:cpu_relation_random auto=['unclassified'] (drops out)",
+    "experiments/two-sum:dekker_two_prod_tested auto=['unclassified'] (drops out)",
+    "experiments/two-sum:gpu_sum_relation_lavapipe hand=True/True auto=False/False",
+    "experiments/two-sum:gpu_dekker_lavapipe hand=True/True auto=False/False",
+    "experiments/exp-f32:reference_matches_python hand=True/False auto=True/True",
+    "experiments/exp-f32:trunc_convert_match_cpu auto=['unclassified'] (drops out)",
+    "experiments/certifying-bfs:lean_vectors auto=['measurement'] (drops out)",
+    "experiments/dimensioned-quantities:generator_refuses_rejected_models_rust auto=['unclassified'] (drops out)",
+    "experiments/dimensioned-quantities:generator_refuses_rejected_models_wesl auto=['unclassified'] (drops out)",
+    "experiments/dimensioned-quantities:metadata_retained_rust auto=['unclassified'] (drops out)",
+    "experiments/dimensioned-quantities:metadata_retained_wesl auto=['unclassified'] (drops out)",
+    "experiments/conversions:gpu_conversions_lavapipe hand=True/False auto=False/False",
+    "experiments/fixed-point:f32_literals_nearest auto=['unclassified'] (drops out)",
+    "experiments/fixed-point:comparison_measured auto=['measurement'] (drops out)",
+    "experiments/storage-lowering:lean_kernel_matches_loop auto=['unclassified'] (drops out)",
+    "experiments/storage-lowering:same_loop_as_wave_grid auto=['unclassified'] (drops out)",
+    "experiments/storage-lowering:uniform_lean_kernel_matches_program auto=['unclassified'] (drops out)",
+    "experiments/storage-lowering:uniform_gpu_values hand=True/False auto=False/False",
+    "experiments/binary-format:rust_matches_vectors hand=True/True auto=False/False"
+   ]
+  },
+  "auto_rows_as_measurement": [
+   "experiments/assumed-ops:rust_exp_exhaustive",
+   "experiments/assumed-ops:rust_exp_sample",
+   "experiments/assumed-ops:time_measurements",
+   "experiments/finite-graphs:lean_vectors",
+   "experiments/posterize-f32:fract_rounding_range",
+   "experiments/realization-relations:proven_claims_name_no_tool",
+   "experiments/scalar-params:u32_parameter_compiled",
+   "experiments/semiring-graph:lean_vectors",
+   "experiments/semiring-graph:timing_t1",
+   "experiments/semiring-graph:timing_t2",
+   "experiments/semiring-graph:timing_t3"
+  ],
   "python_checkers": {
    "experiments/assumed-ops/check_vectors.py": {
     "grade": "A-int",
@@ -5519,6 +5586,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/assumed-ops/check_vectors.py:1"
     }
    ],
@@ -6015,6 +6083,7 @@
     {
      "cls": "A-ext",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/bounded-u32/check_vectors.py:1"
     }
    ],
@@ -6152,6 +6221,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/contract-shrinking/check_vectors.py:1"
     }
    ],
@@ -6238,6 +6308,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/contract-shrinking/check_vectors.py:1"
     }
    ],
@@ -6371,6 +6442,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/metamorphic-relations/check_relations.py:1"
     }
    ],
@@ -6551,6 +6623,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/metamorphic-relations/check_relations.py:1"
     }
    ],
@@ -6672,6 +6745,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/overflow-policy/check_vectors.py:1"
     }
    ],
@@ -7064,6 +7138,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/posterize-f32/check_vectors.py:1"
     }
    ],
@@ -7115,6 +7190,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/posterize-f32/check_vectors.py:1"
     }
    ],
@@ -7364,6 +7440,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/posterize-f32/check_vectors.py:1"
     }
    ],
@@ -7415,6 +7492,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/posterize-f32/check_vectors.py:1"
     }
    ],
@@ -7784,6 +7862,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/prefix-xor/check_vectors.py:1"
     }
    ],
@@ -8000,6 +8079,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/refined-values/check_vectors.py:1"
     }
    ],
@@ -8176,6 +8256,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/refined-values/check_vectors.py:1"
     }
    ],
@@ -8462,16 +8543,19 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/scalar-params/check_gather.py:1"
     },
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/scalar-params/check_u32_heat.py:1"
     },
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/scalar-params/check_vectors.py:1"
     }
    ],
@@ -8797,16 +8881,19 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/scalar-params/check_gather.py:1"
     },
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/scalar-params/check_u32_heat.py:1"
     },
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/scalar-params/check_vectors.py:1"
     }
    ],
@@ -8879,16 +8966,19 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/scalar-params/check_gather.py:1"
     },
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/scalar-params/check_u32_heat.py:1"
     },
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/scalar-params/check_vectors.py:1"
     }
    ],
@@ -9160,6 +9250,7 @@
     {
      "cls": "A-int",
      "compares": "same vectors checked by Python (auto; assumed same file)",
+     "via": "anchor",
      "producer_at": "experiments/semiring-graph/check_vectors.py:1"
     }
    ],

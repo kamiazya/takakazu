@@ -27,7 +27,7 @@
   },
   {
    "id": "C1b-Aext-catches-S",
-   "oracle_class": "A-ext",
+   "oracle_class": "A-ext (hypothetical, not in any suite)",
    "step": "emulated",
    "defect_class": "S",
    "plant": "the same wrong model's vectors vs Marsaglia's xorshift32",
@@ -221,9 +221,9 @@
   {
    "id": "C7b-E-accepts-committed-defect",
    "oracle_class": "E",
-   "step": "suite",
+   "step": "suite (by construction)",
    "defect_class": "S",
-   "plant": "the same output regenerated and committed to expected/",
+   "plant": "the same output regenerated and committed to expected/ (a directory diffed with its own copy)",
    "expected_caught": false,
    "caught": false,
    "as_expected": true,
@@ -254,9 +254,9 @@
   {
    "id": "C8b-M-inherits-oracle",
    "oracle_class": "M",
-   "step": "suite",
+   "step": "suite (by construction)",
    "defect_class": "S (via C1)",
-   "plant": "record of a run against a wrong-model oracle (0 mismatches, as in C1)",
+   "plant": "the record a run against a wrong-model oracle would write (0 mismatches, as in C1); same inputs as the baseline",
    "expected_caught": false,
    "caught": false,
    "as_expected": true,

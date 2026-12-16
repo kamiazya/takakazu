@@ -181,8 +181,10 @@ def xorshift_controls():
     record("C1-B-shared-S", "B", "emulated", "S, SH", "model op list 13->12; vectors and Rust regenerated from it",
            False, mism > 0, f"{mism} mismatches of {len(rows)}: the vector test passes")
     # C1b: the same wrong model, against an independent oracle (Marsaglia's published code).
+    # Hypothetical: no suite has this comparator; the suite's only A-ext check of this model is
+    # period_full (C3), which runs only with --exhaustive.
     mism_a = sum(1 for x, y in bad_rows if marsaglia(x) != y)
-    record("C1b-Aext-catches-S", "A-ext", "emulated", "S", "the same wrong model's vectors vs Marsaglia's xorshift32",
+    record("C1b-Aext-catches-S", "A-ext (hypothetical, not in any suite)", "emulated", "S", "the same wrong model's vectors vs Marsaglia's xorshift32",
            True, mism_a > 0, f"{mism_a} of {len(rows)} rows differ")
     # C1c: the same wrong model, GPU vs CPU (class C): both generated from the one op list.
     wesl_bad = lower(bad)
@@ -370,7 +372,9 @@ def drift_controls(tmp):
     shutil.copytree(b, a)
     b2 = regen(False, False)
     r2 = run(["diff", "-r", "--exclude=target", b2, a])
-    record("C7b-E-accepts-committed-defect", "E", "suite", "S", "the same output regenerated and committed to expected/", False, r2.returncode != 0, "diff exit " + str(r2.returncode))
+    # Follows from construction: the directory is compared with a copy of itself, so exit 0 is
+    # certain. It illustrates what E accepts; it is not a measurement.
+    record("C7b-E-accepts-committed-defect", "E", "suite (by construction)", "S", "the same output regenerated and committed to expected/ (a directory diffed with its own copy)", False, r2.returncode != 0, "diff exit " + str(r2.returncode))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -400,7 +404,9 @@ def claims_controls(tmp):
     # vectors): the record and the manifest agree, and verify passes.
     manifest(1088, 0)
     r2 = run([sys.executable, "-I", tc, "verify", rec, rules, man])
-    record("C8b-M-inherits-oracle", "M", "suite", "S (via C1)", "record of a run against a wrong-model oracle (0 mismatches, as in C1)",
+    # Follows from construction: the inputs equal those of C8-baseline; no run against a wrong
+    # model happened. It illustrates that verify checks the text against the record only.
+    record("C8b-M-inherits-oracle", "M", "suite (by construction)", "S (via C1)", "the record a run against a wrong-model oracle would write (0 mismatches, as in C1); same inputs as the baseline",
            False, r2.returncode != 0, "verify exit " + str(r2.returncode))
 
 

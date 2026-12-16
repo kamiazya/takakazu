@@ -132,7 +132,14 @@ Python 3.13.18, naga-cli 30.0.2, x86_64 Linux, base `07df11b`.
   by identifier. The identifier classifier agrees with the hand classification on 55 of the 72
   sampled rows (76 %); 13 of the 17 disagreements are claims it leaves unclassified or calls a
   measurement, and 4 change the class (for example a hand-written GPU prototype taken for a CPU
-  comparison). Treat the automatic rows as indicative.
+  comparison). That is agreement on the class. On the verdict (independent or not), the
+  automatic rules applied to the sample agree with the hand verdict on 39 of 46 correctness
+  claims under the lenient reading and 38 of 46 under the strict one (23 and 22 of the 30 value
+  claims); 13 sampled claims drop out of the automatic side as unclassified or measurement
+  (`summary.auto_verdict_vs_hand`). Treat the automatic rows as indicative. Some claims that
+  are about correctness fall into "measurement" there and are not counted: assumed-ops
+  `rust_exp_exhaustive` and `rust_exp_sample`, posterize-f32 `fract_rounding_range` and
+  scalar-params `u32_parameter_compiled` (`summary.auto_rows_as_measurement`).
 - 235 rows in all: 185 correctness claims (142 value, 43 acceptance) and 50 controls or
   measurements, which are not oracles (M: mutants, teeth, evidence bookkeeping).
 
@@ -141,15 +148,26 @@ Python 3.13.18, naga-cli 30.0.2, x86_64 Linux, base `07df11b`.
 | Set | Claims | Gaps, lenient (no A-ext, A-int or F-ext) | Gaps, strict (no A-ext or F-ext) |
 | --- | --- | --- | --- |
 | value claims, all rows | 142 | 58 (40.8 %) | 110 (77.5 %) |
-| value claims, traced by hand | 83 | 37 (44.6 %) | 58 (69.9 %) |
+| value claims, all rows traced by hand (no automatic row) | 99 | 52 (52.5 %) | 73 (73.7 %) |
+| value claims traced by hand, status tested or check only (proven 13, unknown 2, refuted 1 left out) | 83 | 37 (44.6 %) | 58 (69.9 %) |
+| the same, compiler fixtures excluded | 80 | 35 (43.8 %) | 55 (68.8 %) |
 | value claims, automatic rows | 43 | 6 (14.0 %) | 37 (86.0 %) |
+| value claims, all rows, the 13 whose only oracle is an F-self proof excluded | 129 | 45 (34.9 %) | 97 (75.2 %) |
 | tested value claims, proofs and compiler fixtures excluded | 123 | 41 (33.3 %) | 92 (74.8 %) |
 | proven claims (generation, harness) | 13 | 12 | 12 |
 | acceptance claims (D only) | 43 | 43 | 43 |
 
+The rows overlap: 99 hand + 43 automatic = 142 value claims; 83 is a subset of the 99. The
+row without the F-self proofs gives 45 lenient and 97 strict gaps (an independent review that
+subtracted the 12 proven gaps rather than the 13 F-self-only rows had 46 and 98).
+
 The hypothesis H is **supported (tested, not proven)**: under either reading, a large share of
-the value claims has no independent oracle, and the controls below show that the classes these
-claims rely on do not detect an error shared by the model and the generated code.
+the value claims has no independent oracle, and H holds on the rows traced by hand alone,
+without the automatic rows (52 of 99 lenient, 73 of 99 strict). The controls below illustrate
+that the classes these claims rely on do not detect an error shared by the model and the
+generated code. Among the not-caught results, only C6 (naga, class D) is an empirical
+observation of a tool; C1 and C1c (emulated), C5b, C7b and C8b follow from how the comparison is
+built.
 
 The lenient gaps by oracle signature: C only 23, F-self only 13, B only 11, B+D 4, B+C 3, E 3,
 C+E 1. Of the 19 GPU-vs-CPU claims with C only, 15 are anchored transitively on the `vectors`
@@ -169,7 +187,10 @@ Value claims with no A-ext, A-int or F-ext oracle (lenient gaps), grouped by wha
     (control C1). The one independent oracle of this model is `period_full` (A-ext, a published
     property). It rejects every single-constant mutant of the triple (C3), but runs only with
     `--exhaustive`, on the daily schedule and manual runs, not on pull requests. It also cannot
-    reject a wrong triple among the 81 full-period ones.
+    reject a wrong triple among the 81 full-period ones. Criterion 3 of the pre-registration could
+    count `period_full` as an A-ext oracle over all inputs; it is still counted a gap here
+    because it does not run on pull requests, and it constrains only the period of the step,
+    not each value (any of the 81 full-period triples passes it).
   - `tests/generation` `gpu_matches_lean` and `tests/gpu-conformance` "gpu-test of the
     reference crate": the same vectors, on a GPU.
   - `experiments/dimensioned-quantities` `cpu_matches_vectors`: the vectors are the lowered IR
@@ -177,7 +198,8 @@ Value claims with no A-ext, A-int or F-ext oracle (lenient gaps), grouped by wha
     Python or other independent check, so a wrong constant of the Rayleigh formula in the IR
     reaches both sides. `generator_refuses_rejected_models_*` likewise.
   - `experiments/fixed-point` `cpu_matches_vectors`: the IR programs evaluated, with no
-    independent check of the vectors. `comparison_measured` (A-ext, the exact filter within a
+    independent check of the vectors. `generate vectors` also fails unless every result equals
+    Lean's value model (`Main.lean:246-249`): B against B, which changes no conclusion. `comparison_measured` (A-ext, the exact filter within a
     tolerance) covers other inputs, with the coefficients written again from the same design.
   - `tests/conformance-harness` `runner_matches_lean`: a hand port compared with the Lean
     definitions it ports. No specification exists outside the repository.
@@ -187,9 +209,14 @@ Value claims with no A-ext, A-int or F-ext oracle (lenient gaps), grouped by wha
     implementation.
 - **C only: agreement between two outputs of one generator.** 19 GPU-vs-CPU claims, the
   conformance harness's NaN-bit count, `tests/ir-fuzz` (Horner rewrite vs original, both evaluated by the same IR evaluator), and
-  storage-lowering's Lean kernel vs Lean loop program. The CPU side of each GPU program is the
+  storage-lowering's Lean kernel vs Lean loop program. The CPU side of the GPU programs is the
   emitted Rust of the same generator, included by `#[path]` from the experiment's `out/` (traced
-  mechanically, `inventory.py`). exp-f32's GPU claims compare within 17 ulp of that CPU result.
+  mechanically, `inventory.py`), with two exceptions: `conversions.rs` includes the hand-written
+  prototype of experiments/conversions, and `storage_uniform.rs` includes no generated code (it
+  compares with the Lean vectors). exp-f32's GPU claims compare within 17 ulp of that CPU result.
+  The same GPU comparison is often counted twice, once as a row of `tests/gpu-conformance` and
+  once as a claim of the experiment's manifest (exp, wave, posterize, scalar-params, fixed-point,
+  storage); the counts are of claims as written, not of distinct runs.
 - **F-self only: proofs that relate the repository's definitions to each other.** The 13 proven
   claims of the generation manifest and the harness, and every theorem of `tests/library`
   (1527 axiom reports, not classified one by one; a few relate a definition to a Lean core
@@ -393,7 +420,7 @@ the committed Lean source, because no Lean or cargo build was run.
 | --- | --- | --- | --- | --- | --- |
 | C0 | B, A-ext | emulated | none: committed vectors vs committed Rust, and vs Marsaglia's xorshift32 | no | 1088 rows, 0 and 0 mismatches |
 | C1 | B | emulated | model op list 13 -> 12, vectors and Rust both from it | **no** | 0 of 1088 differ |
-| C1b | A-ext | emulated | the same wrong vectors vs Marsaglia's published step | yes | 1075 of 1088 |
+| C1b | A-ext, hypothetical | emulated | the same wrong vectors vs Marsaglia's published step, a comparator that exists only in `controls.py`, in no suite (the suite's only A-ext check of this model is `period_full`, C3) | yes | 1075 of 1088 |
 | C1c | C | emulated | the same wrong model, WGSL vs Rust | **no** | 0 differ |
 | C2 | B | emulated | generated Rust 13 -> 12, model right | yes | 1075 of 1088 |
 | C2b | C | emulated | Rust 13 -> 12, WGSL right | yes | 1075 of 1088 |
@@ -406,9 +433,9 @@ the committed Lean source, because no Lean or cargo build was run.
 | C6 | D | suite: naga-cli 30.0.2 | WGSL `<< 13u` -> `<< 12u`; `>> 17u` -> `<< 17u` | **no**, no | both validate |
 | C6 | D | suite: naga-cli 30.0.2 | `13u` -> `13i`; a missing `;` | yes, yes | rejected |
 | C7 | E | suite: `diff -r` | the wrong model's output, expected/ not updated | yes | diff exit 1 |
-| C7b | E | suite: `diff -r` | the same output committed to expected/ | **no** | diff exit 0 |
+| C7b | E | `diff -r`, by construction | the same output committed to expected/: a directory diffed with its own copy, so exit 0 is certain; an illustration, not a measurement | **no** | diff exit 0 |
 | C8 | M | suite: `scripts/tested-claims.py verify` | manifest count 1088 -> 1087 | yes | verify exit 1 |
-| C8b | M | suite: `scripts/tested-claims.py verify` | a record of a run against the wrong model (0 mismatches, as C1) | **no** | verify exit 0 |
+| C8b | M | `scripts/tested-claims.py verify`, by construction | the record a run against the wrong model would write (0 mismatches, as C1); the inputs are those of the baseline and no such run happened; an illustration, not a measurement | **no** | verify exit 0 |
 
 Further negative controls of the instruments themselves: `inventory.py` stops when a producer
 locator matches no line (observed while it was written: `locator not found:
@@ -420,7 +447,9 @@ Lean. The repository has kernel-checked negative controls of its own, for exampl
 `noRemainder_not_sound` in `tests/reference-realization`, which this study did not run. The B
 and C controls are emulated, not runs of the suites' Rust tests. Their result follows from the
 construction of the vectors (`Main.lean:695`, `Reference.step`) and the code
-(`Ir.lower xorshift32`), which the emulation reads from the committed sources.
+(`Ir.lower xorshift32`), which the emulation reads from the committed sources. C7b and C8b
+likewise follow from construction. Of the not-caught results, only C6 (naga accepting a wrong
+value or direction) is an empirical observation.
 
 ## Limitations
 
@@ -436,7 +465,10 @@ construction of the vectors (`Main.lean:695`, `Reference.step`) and the code
   classification (two-sum: A-int automatically, A-ext by hand; exp-f32 the other way round).
 - Claims are counted with equal weight. One claim may cover 4 million GPU inputs and another one
   printed line. The shares are about claims, not about inputs or risk.
-- The emulated controls show what an oracle class can see on these artifacts. They do not show
+- Attaching an experiment's Python checkers to its B claims in the automatic rows assumes that
+  they check the same vectors file the B claim compares with; this was not traced
+  (`auto_row` in `inventory.py`).
+- The emulated controls illustrate what an oracle class can see on these artifacts. They do not show
   that the suites' Rust tests behave the same way, though they compare the same words.
 - No control was run for F. Proven claims are classified, not exercised.
 - Only `tests/` and 23 of 28 experiments with a `check.sh` were covered (the 10 sampled, and 13

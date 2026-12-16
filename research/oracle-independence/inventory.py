@@ -473,6 +473,27 @@ def claims_of(path):
     return ids
 
 
+def auto_row(tc, cid, anchors):
+    """A row classified by identifier. Attaching the experiment's Python checkers to a B claim
+    assumes that they check the same vectors file the B claim compares with (not traced)."""
+    cls = auto_class(cid)
+    checks = []
+    if cls == "A?":
+        for a in anchors:
+            checks.append(chk(a["grade"], (a["file"], r"."), "independent Python checker (auto)"))
+        if not anchors:
+            checks.append(chk("unclassified", None, "python named but no checker found"))
+    elif cls == "B":
+        checks.append(chk("B", (f"{E}/{tc}/Main.lean", r"."), "emitted code vs Lean vectors (auto)"))
+        for a in anchors:
+            checks.append(chk(a["grade"], (a["file"], r"."), "same vectors checked by Python (auto; assumed same file)", ) | {"via": "anchor"})
+    else:
+        checks.append(chk(cls, None, "(auto)"))
+    return dict(suite=f"{E}/{tc}", claim=cid, status="tested", checks=checks,
+                shared="unknown", note="classified by identifier pattern, not traced by hand",
+                s_applicable=True, gated=None, traced="auto", python_checkers=anchors)
+
+
 AUTO = []
 for tc in sorted(os.listdir(os.path.join(ROOT, E))):
     p = f"{E}/{tc}/tested-claims.txt"
@@ -480,23 +501,7 @@ for tc in sorted(os.listdir(os.path.join(ROOT, E))):
         continue
     anchors = python_anchor(tc)
     for cid in claims_of(p):
-        cls = auto_class(cid)
-        checks = []
-        if cls == "A?":
-            for a in anchors:
-                checks.append(chk(a["grade"], (a["file"], r"."), "independent Python checker (auto)"))
-            if not anchors:
-                checks.append(chk("unclassified", None, "python named but no checker found"))
-        elif cls == "B":
-            checks.append(chk("B", (f"{E}/{tc}/Main.lean", r"."), "emitted code vs Lean vectors (auto)"))
-            for a in anchors:
-                checks.append(chk(a["grade"], (a["file"], r"."), "same vectors checked by Python (auto; assumed same file)"))
-        else:
-            checks.append(chk(cls, None, "(auto)"))
-        AUTO.append(dict(suite=f"{E}/{tc}", claim=cid, status="tested", checks=checks,
-                         shared="unknown", note="classified by identifier pattern, not traced by hand",
-                         s_applicable=True, gated=None, traced="auto",
-                         python_checkers=anchors))
+        AUTO.append(auto_row(tc, cid, anchors))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -555,6 +560,9 @@ def main():
     summary = dict(
         all_correctness=stats(corr),
         value_claims=stats(val),
+        value_claims_hand_all=stats([r for r in val if r["traced"] == "hand"]),
+        value_claims_hand_tested_or_check_no_fixtures=stats([r for r in val if r["traced"] == "hand" and r["status"] in ("tested", "check") and r["s_applicable"]]),
+        value_claims_without_fself_only=stats([r for r in val if r["classes"] != ["F-self"]]),
         value_claims_hand=stats([r for r in val if r["traced"] == "hand" and r["status"] in ("tested", "check")]),
         value_claims_auto=stats([r for r in val if r["traced"] == "auto"]),
         acceptance_claims=stats([r for r in corr if r["claim_kind"] == "acceptance"]),
@@ -599,6 +607,34 @@ def main():
     summary["tested_value_claims_excl_proofs_and_fixtures"] = stats(tv)
     summary["tested_value_claims_excl_proofs_and_fixtures_hand"] = stats([r for r in tv if r["traced"] == "hand"])
     summary["auto_classifier_vs_hand"] = dict(claims=total, agree=agree, disagreements=diffs)
+    # Agreement on the verdict (independent or not), not only on the class: the automatic rules
+    # applied to the sampled claims, compared with the hand verdicts.
+    vl = vs = vn = 0
+    vval = [0, 0, 0]
+    vdiff = []
+    for r in rows:
+        if r["traced"] != "hand" or not r["suite"].startswith(E + "/") or r["suite"].split("/")[1] not in SAMPLED:
+            continue
+        if r["kind"] != "correctness":
+            continue
+        e = r["suite"].split("/")[1]
+        a = judge(resolve(auto_row(e, r["claim"], python_anchor(e))))
+        if a["kind"] != "correctness":
+            vdiff.append(f"{r['suite']}:{r['claim']} auto={a['classes']} (drops out)")
+            continue
+        vn += 1
+        if r["claim_kind"] == "value":
+            vval[0] += 1
+            vval[1] += a["independent_lenient"] == r["independent_lenient"]
+            vval[2] += a["independent_strict"] == r["independent_strict"]
+        vl += a["independent_lenient"] == r["independent_lenient"]
+        vs += a["independent_strict"] == r["independent_strict"]
+        if a["independent_lenient"] != r["independent_lenient"] or a["independent_strict"] != r["independent_strict"]:
+            vdiff.append(f"{r['suite']}:{r['claim']} hand={r['independent_lenient']}/{r['independent_strict']} auto={a['independent_lenient']}/{a['independent_strict']}")
+    summary["auto_verdict_vs_hand"] = dict(compared=vn, agree_lenient=vl, agree_strict=vs,
+                                          value_compared=vval[0], value_agree_lenient=vval[1], value_agree_strict=vval[2],
+                                          differences=vdiff)
+    summary["auto_rows_as_measurement"] = [f"{r['suite']}:{r['claim']}" for r in rows if r["traced"] == "auto" and r["classes"] == ["measurement"]]
     checkers = {}
     for e in sorted(os.listdir(os.path.join(ROOT, E))):
         if os.path.exists(os.path.join(ROOT, E, e, "check.sh")):
