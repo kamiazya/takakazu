@@ -155,10 +155,9 @@ their claims above.
   and compareQuietLessEqual is assumed from the Rust documentation (as in
   `rust_f32_is_ieee_binary32`), not proven.
 
-exp-total writes `x ≤ 87` as `x < P`, with `P = 0x42AE0001` the successor of `87`
-(`experiments/exp-total/ExpTotal/Program.lean` lines 12, 22 and 39;
-`experiments/exp-total/PREREGISTRATION.md` line 17), which `selectLe` replaces; that experiment is
-not changed here. The claims of this section are only the theorems and tested claims listed
+exp-total (now `Evidentc.Ir.ExpTotal`) writes `x ≤ 87` as `x < P`, with `P = 0x42AE0001` the
+successor of `87` (`Evidentc/Ir/ExpTotal.lean` lines 13, 23 and 59), which `selectLe` replaces;
+that program is not changed here. The claims of this section are only the theorems and tested claims listed
 above. They add three claims to the manifest (`select_le_ir_value`,
 `select_le_wesl_output_validates`, `select_le_cpu_matches_oracle`), so the output of
 `lake exe generate manifest` changes; the claims of the sections above are unchanged.
