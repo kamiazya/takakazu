@@ -38,6 +38,11 @@ omits a property and has no evidence about it at all is evaluated on the propert
 the profile catches an undeclared property only through fresh failed evidence (`neg5u`). The
 first version of the model checked applicability before failed evidence and let `neg5u` through;
 an independent review found it, and `status` now checks fresh failed evidence first.
+Two gaps remain in the model, both found by the second review and left as limits rather than
+rules: a failed control on an undeclared property stops counting once it is stale (for example
+after the adapter's version changes), and failed evidence of a kind that a condition does not
+accept (for example a failed sample run) is not counted at all, although it is a counterexample.
+A reviewer applying the profile must still read such evidence.
 
 ## H3
 
