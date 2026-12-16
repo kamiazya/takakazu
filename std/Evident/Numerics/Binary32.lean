@@ -19,9 +19,15 @@ not taken from a library: a search of Lean core, Batteries and mathlib found no 
 with round-to-nearest-even that can be reasoned about in a package that depends on Lean core
 only:
 
-* Lean core (v4.19.0) has `Float32` (`Init/Data/Float32.lean`), whose operations are opaque
-  `@[extern]` functions: no proof can rest on their behaviour. Its `Float32.ofBits` and
-  `Float32.toBits` are used below, in tests only, to compare this model with the build
+* Lean core (v4.36.0) has `Float32` (`Init/Data/Float/Float32.lean`), a structure over the
+  logical model `Float32.Model` (`Init/Data/Float/Model/Float32.lean`: round to nearest, ties
+  to even, with `add`, `sub`, `mul`, `div`, `sqrt`, `lt`, `ofBits`, `toBits`, ...), and
+  `Float32.add` and the other operations are `@[extern]` definitions whose bodies are that
+  model. It is not reused: the model has no rounding parameter (`Rounding` below), it maps
+  every NaN to one canonical NaN, its documentation says it is not meant as the basis of a
+  floating point library, and this model has not been proven equal to it. Its `Float32.ofBits`
+  and `Float32.toBits` (compiled code: the build machine's `float`) are used below, in tests
+  only, to compare this model with the build
   machine's floating point arithmetic on a fixed list of 419 inputs (every ordered pair of
   them for `+`, `-`, `*`, `/`, and each of them for square root; see the tests at the end);
 * Batteries (`Batteries/Lean/Float.lean`) has helpers for the 64-bit `Float`
@@ -243,14 +249,13 @@ theorem log2Aux_eq : ∀ fuel n, n ≤ fuel → log2Aux fuel n = n.log2
 finitely many results of the operations below can then be proven by `decide +kernel`, without
 `native_decide` and its axiom `Lean.ofReduceBool`.
 
-`Nat.log2` (Lean core v4.19.0, `Init/Data/Nat/Log2.lean`) is defined by well-founded
-recursion and is not among the `Nat` operations the kernel evaluates on literals, so the
-kernel does not reduce it: in v4.19.0, `decide +kernel` fails on `Nat.log2 1000000 = 19`.
-A search of Lean core and Std (v4.19.0) for a bit length or base-2 logarithm by structural
-recursion found none: the `Nat.log2` lemmas (`Nat.le_log2`, `Nat.log2_lt`, ...) are about the
-same definition, and there is no `Nat.size`, `Nat.bits` or `BitVec` leading-zero count
-(mathlib's `Nat.size` and `Nat.log` are not available here). The recursion on the fuel `n`
-takes `log2 n + 1` steps, each a kernel division of a literal by 2. Compiled code calls
+This definition was written for Lean core v4.19.0, where `Nat.log2` was defined by
+well-founded recursion and the kernel did not reduce it. In Lean core v4.36.0,
+`Nat.log2` (`Init/Data/Nat/Log2.lean`) is defined by `Nat.rec`, and `decide +kernel` proves
+`Nat.log2 1000000 = 19`; `log2` is kept, unchanged, so that the kernel evaluates the
+operations below as before (its cost against `Nat.log2` has not been measured). The recursion
+on the fuel `n` takes `log2 n + 1` steps, each a kernel division of a literal by 2. Compiled
+code calls
 `Nat.log2` instead (`log2_eq_nat_log2`, `@[csimp]`). -/
 def log2 (n : Nat) : Nat := log2Aux n n
 
@@ -383,11 +388,13 @@ theorem sqrtAux_spec : ∀ fuel n, n ≤ fuel →
 /-- The integer square root `⌊√n⌋` (`natSqrt_spec`), defined so that the kernel can evaluate
 it, as `log2` is.
 
-Lean core (v4.19.0) has no integer square root: a search of `Init` and `Std` for `sqrt` finds
-only the opaque `Float.sqrt` and `Float32.sqrt`. Batteries has `Nat.sqrt` (Newton's method by
-well-founded recursion, `Batteries/Data/Nat/Basic.lean`), and mathlib proves its lemmas, but
-this library depends on Lean core only. The recursion takes about `log4 n` steps, each a
-kernel division of a literal by 4 and a product. -/
+Lean core v4.36.0 has `Nat.sqrt` (`Init/Data/Nat/Sqrt/Basic.lean`, Newton's method by
+well-founded recursion) with `Nat.sqrt_le` and `Nat.lt_succ_sqrt`
+(`Init/Data/Nat/Sqrt/Lemmas.lean`), which state `natSqrt_spec`
+for it; the core of v4.19.0, for which this definition was written, had none. `natSqrt` is
+kept, unchanged, so that the kernel evaluates `sqrt` as before (its cost against `Nat.sqrt`
+has not been measured). The recursion takes about `log4 n` steps, each a kernel division of
+a literal by 4 and a product. -/
 def natSqrt (n : Nat) : Nat := sqrtAux n n
 
 /-- `natSqrt n` is `⌊√n⌋`: its square is at most `n`, and the square of its successor is more. -/
@@ -522,11 +529,13 @@ Searched before defining `lt`, by the names `IEEE 754`, `compareQuiet`, `binary3
 in Batteries (revision `f5d04a9`) and in mathlib (revision `c44e0c8`, the one the experiments
 pin). Neither gives a comparison on binary32 bit patterns that a proof can use:
 
-* Lean core: `Float32.lt` (`Init/Data/Float32.lean`) is `float32Spec.lt` of the `opaque`
-  specification `float32Spec`, and `Float32.decLt`, `Float32.ofBits` and `Float32.toBits` are
-  `@[extern]` `opaque` definitions, so the kernel can neither evaluate nor reason about them.
-  Not reused; it is the oracle of the `#guard` tests of this module only. `Std` has no file
-  on floating point.
+* Lean core: in v4.19.0, `Float32.lt` (`Init/Data/Float32.lean`) was `float32Spec.lt` of the
+  `opaque` specification `float32Spec`, and `Float32.decLt`, `Float32.ofBits` and
+  `Float32.toBits` were `@[extern]` `opaque` definitions, so the kernel could neither evaluate
+  nor reason about them. In v4.36.0, `Float32.lt`, `Float32.ofBits` and `Float32.toBits` are
+  `@[extern]` definitions with bodies in the model `Float32.Model` (`Float32.Model.lt`); this
+  `lt` has not been proven equal to it. Not reused; it is the
+  oracle of the `#guard` tests of this module only. `Std` has no file on floating point.
 * Batteries: `Batteries/Lean/Float.lean` has helpers for the 64-bit `Float` (`Float.toRatParts`,
   `Float.toStringFull`), no comparison and no binary32. Not reused.
 * mathlib: `Mathlib/Data/FP/Basic.lean` has an experimental `FP.Float` (`inf`, `nan`, `finite`)
