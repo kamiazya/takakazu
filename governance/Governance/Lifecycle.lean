@@ -161,7 +161,8 @@ structure PullRequest where
   code that only a new target uses, an output language or format that no existing backend emits
   (`docs/placement-policy.md`, Before 0.1, What is not delegated; policy version 6). Whether it
   does is what the pull request states and the independent reviewer confirms, as for an added
-  unit. -/
+  unit. The default `false` is only the model's value for a pull request that states "none";
+  it is never a basis for approving a pull request that states nothing. -/
   newTargetCode : Bool := false
   deriving DecidableEq, Repr
 
