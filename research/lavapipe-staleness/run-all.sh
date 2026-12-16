@@ -25,7 +25,7 @@ if [ ! -d "$work" ]; then
   mkdir -p "$work"
   git -C "$repo" archive "$base" | tar -x -C "$work"
 fi
-mkdir -p "$here/results/fresh" "$here/results/logs" "$here/out"
+mkdir -p "$here/results/fresh" "$here/results/logs"
 
 wait_heavy() {
   while pgrep -f 'lean |lake |cargo |rustc ' > /dev/null; do sleep 30; done
@@ -106,5 +106,5 @@ for n in "${names[@]}"; do
   echo "run-$n.sh exit code: $code" | tee -a "$log"
   g="$work/tests/gpu-conformance/out"
   [ -f "$g/$n-record.json" ] && cp "$g/$n-record.json" "$here/results/fresh/$n.json"
-  mkdir -p "$here/out/$n" && cp "$g"/"$n"*.txt "$here/out/$n/" 2> /dev/null
+  mkdir -p "$here/results/program-output/$n" && cp "$g"/"$n"*.txt "$here/results/program-output/$n/" 2> /dev/null
 done

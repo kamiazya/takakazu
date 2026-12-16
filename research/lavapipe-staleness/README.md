@@ -134,9 +134,9 @@ renders a `{gpu.*}` key of one of the nine records). Line numbers are at `07e05f
 | 2 | conversions / `gpu_out_of_range_lavapipe` | `Main.lean:248`, `tested-claims.txt:16` | same | **a** | observed values of out-of-range, infinite and NaN conversions, which WGSL leaves indeterminate or clamps per implementation (`README.md` lines 66–68) |
 | 3 | exp-f32 / `cpu_gpu_agreement_rust` | `experiments/exp-f32/Main.lean:139`, `tested-claims.txt:16` | `exp_f32.wesl` (f32 polynomial), tolerance 17·u; `src/bin/exp.rs` | **a** | states the number of bit-identical results (`{gpu.random.identical}`) and of NaNs with different bits — codegen/NaN-payload counts. The bound part ("0 outside 17u") is float → would be c |
 | 4 | exp-f32 / `cpu_gpu_agreement_wesl` | `Main.lean:140`, `tested-claims.txt:20` | same | **a** | same as 3 |
-| 5 | fixed-point / `cpu_gpu_agreement_rust` | `experiments/fixed-point/Main.lean:202`, `tested-claims.txt:19` | `fir_floor`, `fir_nearest`: u32 `*`, `+`, `^`, `&`, `>>` only (generated `fixed_point.wesl` lines 13–25); entry calls only these two (`src/bin/fixed_point.rs:90–104`); `fir_f32` is in the module but never called ("compiled in but not run", line 22); comparison bitwise per word | **b** | integer-only, bit-exact |
+| 5 | fixed-point / `cpu_gpu_agreement_rust` | `experiments/fixed-point/Main.lean:202`, `tested-claims.txt:19` | `fir_floor`, `fir_nearest`: u32 `+`, `*`, `^`, `&`, `>>` by a literal only (`experiments/fixed-point/Main.lean:183`, the emitted WGSL subset); entry calls only these two (`src/bin/fixed_point.rs:90–104`); `fir_f32` is in the module but never called ("compiled in but not run", line 22); comparison bitwise per word | **b** | integer-only, bit-exact |
 | 6 | fixed-point / `cpu_gpu_agreement_wesl` | `Main.lean:203`, `tested-claims.txt:23` | same | **b** | same |
-| 7 | overflow-policy / `cpu_gpu_agreement` | `experiments/overflow-policy/Main.lean:206`, `tested-claims.txt:13` | 13 functions, all `u32` parameters and results; operators `+ - & ^ >> <` and `select`, no float type or literal in the generated WGSL; bitwise per word (`src/bin/overflow_policy.rs:1–6`). The "native" part is CPU-only (Rust vs std) | **b** | integer-only, bit-exact |
+| 7 | overflow-policy / `cpu_gpu_agreement` | `experiments/overflow-policy/Main.lean:206`, `tested-claims.txt:13` | 13 functions, all `u32` parameters and results; the emitted WGSL subset is u32 `+`, `*`, `^`, `&`, `>>` by a literal, and `select` on `==`/`<` (`experiments/overflow-policy/Main.lean:191,193`), no float type or literal; bitwise per word (`src/bin/overflow_policy.rs:1–6`). The "native" part is CPU-only (Rust vs std) | **b** | integer-only, bit-exact |
 | 8 | prefix-xor / `cpu_gpu_agreement_rust` | `experiments/prefix-xor/Main.lean:162`, `tested-claims.txt:12` | `^`, `<<`/`>>` by constants, `select` on u32 (`experiments/prefix-xor/README.md`, "The program"); bitwise | **b** | integer-only, bit-exact |
 | 9 | prefix-xor / `cpu_gpu_agreement_wesl` | `Main.lean:163`, `tested-claims.txt:15` | same | **b** | same |
 | 10 | scalar-params / `gpu_values` | `experiments/scalar-params/Main.lean:319`, `tested-claims.txt:17` | f32 damped wave step with run-time coefficients; bit equality up to NaN | **a** | states that the 24675 pairs outside WGSL's f32 semantics (non-finite coefficients) "gave equal results on this platform", NaN-bit counts, and mutant mismatch counts. The in-scope agreement part is float → would be c |
@@ -149,9 +149,17 @@ renders a `{gpu.*}` key of one of the nine records). Line numbers are at `07e05f
 
 Totals: a = 7, b = 7, c = 2.
 
+**Found out of scope: `experiments/assumed-ops/records/gpu-exp.json`.** This is also a Mesa 25.2.8 /
+LLVM 20.1.2 record (`driver-info` "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", run of 2026-12-06),
+and three claims cite it: `lavapipe_exp_within_wgsl_bound`, `lavapipe_exp_within_relative_reading`
+and `gpu_control` (`experiments/assumed-ops/tested-claims.txt:21-27`). It is not under
+`tests/gpu-conformance/records/`, so the pre-registered scope excludes it. These three claims were
+not classified and not rerun; their status on 26.2.4 is **unknown**. The in-scope list above is
+therefore not every claim in the repository that cites a 25.2.8 record.
+
 **The (b) argument, stated once for claims 5–9, 11, 12.** Every compared word is computed by
-`u32` operations only (wrapping `+`, `-`, `*`, `^`, `&`, shifts by constants below 32,
-comparisons, `select`); the comparison is per word and bit-exact; and the property is "the
+`u32` operations only (wrapping `+` and `*`, `^`, `&`, shifts by constants below 32,
+comparisons, `select`; the exact subset per experiment is in the table); the comparison is per word and bit-exact; and the property is "the
 emitted WGSL computes the same words as the emitted Rust". If WGSL defines these operations
 exactly, every conforming implementation produces the same words, so the 25.2.8 run is evidence
 about the emitted WGSL that does not depend on float code generation, and the LLVM 20 → 22 change
@@ -193,7 +201,7 @@ generated-artifact digests: `results/artifact-digests.txt`.
 
 Every identity field other than `date` (host, rustc, both package versions, adapter, driver-info,
 wgpu, wesl) matched. Every result field matched, including the codegen-dependent counts of the
-(a) claims (e.g. two-sum `two_fail` 3043257, exp `identical` 16784477). Per-key detail:
+(a) claims (e.g. two-sum `two_fail` 3043257, exp `total.identical` 16784477). Per-key detail:
 `results/comparison.json`.
 
 What this shows: the nine records are reproducible in the same software environment (same
@@ -215,11 +223,21 @@ change of the generated code that leaves every count equal would still pass `che
 | identical copy | not flagged | not flagged, 9/9 |
 | one bit of a mismatch count flipped (e.g. `0 -> 1`, `770 -> 771`) | flagged as result difference | flagged, 9/9 |
 | one bit of an observed output word flipped (`00000001 -> 00000000`; only conversions keeps words) | flagged | flagged, 1/1 |
-| one bit of another count flipped (e.g. `4194304 -> 4194305`) | flagged | flagged, 9/9 |
+| one bit of another count flipped (e.g. `4194304 -> 4194305`; added after the pre-registration) | flagged | flagged, 9/9 |
 | `driver-info` changed to `Mesa 26.2.4-1ubuntu1~26.04.1 (LLVM 22.1.2)` | flagged as identity difference | flagged, 9/9 |
 | a result key deleted | flagged as missing | flagged, 9/9 |
-| committed record checked against target Mesa 26.2.4 / LLVM 22.1.2 | stale | stale, 9/9 (`results/stale.txt`) |
-| copy carrying the target identity | not stale | not stale, 9/9 |
+| committed record checked against target Mesa 26.2.4 / LLVM 22.1.2 | identity-mismatch | identity-mismatch, 9/9 (`results/stale.txt`) |
+| copy carrying the target identity (added after the pre-registration) | no identity-mismatch | no identity-mismatch, 9/9 |
+
+Terminology: the check above, called `stale` in `compare.py` and `results/stale.txt` (and in
+pre-registered control 5), is a **driver-identity check only** — "identity-mismatch": the record's
+`driver-info`/`adapter` do not name Mesa 26.2.4 / LLVM 22.1.2. It flags all nine records, including
+the ones behind the (b)-reusable claims, and is separate from the (b) argument. The "stale" of
+Question 1 means "no (b) argument"; a record can be identity-mismatched and still support a (b)
+claim by that argument.
+
+Two controls were added after the pre-registration (marked in the table). No control exercises
+the `only_fresh` branch (a key present only in the fresh record); that branch is untested.
 
 Control of the controls (`compare.py broken`, `results/broken-comparator.txt`): with a
 deliberately broken comparator that ignores result keys, 3 or 4 controls per record report
@@ -234,13 +252,13 @@ deliberately broken comparator that ignores result keys, 3 or 4 controls per rec
 | 3 | exp-f32 / cpu_gpu_agreement_rust | a | unknown |
 | 4 | exp-f32 / cpu_gpu_agreement_wesl | a | unknown |
 | 5 | fixed-point / cpu_gpu_agreement_rust | b | reused by argument (assumed WGSL u32 semantics); not tested on 26.2.4 |
-| 6 | fixed-point / cpu_gpu_agreement_wesl | b | reused by argument; not tested on 26.2.4 |
-| 7 | overflow-policy / cpu_gpu_agreement | b | reused by argument; not tested on 26.2.4 |
-| 8 | prefix-xor / cpu_gpu_agreement_rust | b | reused by argument; not tested on 26.2.4 |
-| 9 | prefix-xor / cpu_gpu_agreement_wesl | b | reused by argument; not tested on 26.2.4 |
+| 6 | fixed-point / cpu_gpu_agreement_wesl | b | reused by argument (assumed WGSL u32 semantics); not tested on 26.2.4 |
+| 7 | overflow-policy / cpu_gpu_agreement | b | reused by argument (assumed WGSL u32 semantics); not tested on 26.2.4 |
+| 8 | prefix-xor / cpu_gpu_agreement_rust | b | reused by argument (assumed WGSL u32 semantics); not tested on 26.2.4 |
+| 9 | prefix-xor / cpu_gpu_agreement_wesl | b | reused by argument (assumed WGSL u32 semantics); not tested on 26.2.4 |
 | 10 | scalar-params / gpu_values | a | unknown |
-| 11 | splitmix64 / cpu_gpu_agreement_rust | b | reused by argument; not tested on 26.2.4 |
-| 12 | splitmix64 / cpu_gpu_agreement_wesl | b | reused by argument; not tested on 26.2.4 |
+| 11 | splitmix64 / cpu_gpu_agreement_rust | b | reused by argument (assumed WGSL u32 semantics); not tested on 26.2.4 |
+| 12 | splitmix64 / cpu_gpu_agreement_wesl | b | reused by argument (assumed WGSL u32 semantics); not tested on 26.2.4 |
 | 13 | two-sum / gpu_sum_relation_lavapipe | a | unknown |
 | 14 | two-sum / gpu_dekker_lavapipe | a | unknown |
 | 15 | wave-grid / cpu_gpu_agreement_rust | c | unknown |
@@ -259,8 +277,22 @@ any physical GPU.
   `Evidentc`). The proofs of these experiments were not built or checked. That the generated code
   is the code that produced the committed records is supported only by the fact that the fresh
   records equal the committed ones on every result key.
-- The committed logs keep only the part from the run script onward (`ICD:` line); the Lean build
-  output was dropped for size.
+- The other seven experiments also built only the `generate` executable (`lake build generate`);
+  none of their proofs were built or checked here either.
+- Artefacts produced by hand, not by `run-all.sh` (commands as run, from the repository root,
+  with the disposable copy still under `work/repo`):
+  - `results/environment.txt`: `/etc/os-release`, `dpkg-query -W mesa-vulkan-drivers libllvm20
+    libvulkan1 libllvm22`, `cat`/`sha256sum` of `lvp_icd.json`, `uname -m -s -r`,
+    `RUSTUP_TOOLCHAIN=1.97.1 rustc --version`, `ldd libvulkan_lvp.so | grep -i llvm`;
+  - `results/artifact-digests.txt`: `sha256sum` of the generated `.rs`, `.wesl` and `vectors.txt`
+    files in `work/repo/experiments/*/out/` and of `experiments/conversions/prototype/*`;
+  - `results/logs/*.log`: `run-all.sh` writes the full log there; the committed copies were then
+    trimmed by hand to the first line plus everything from the `ICD:` line on, with cargo
+    `Compiling`/`Downloaded` lines removed (the Lean build output was dropped for size);
+  - `results/comparison.*`, `results/stale.txt`, `results/broken-comparator.txt`: `compare.py`
+    `report`, `stale` and `broken` respectively.
+  `results/program-output/` was copied by hand from `out/` at the time; `run-all.sh` now writes it
+  there directly (path changed after the runs; not re-run).
 - `compare.py`'s bit-flip helper first treated `00000001` as decimal; it was fixed before the
   reported control run.
 
