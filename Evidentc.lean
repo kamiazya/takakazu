@@ -80,6 +80,24 @@ import Evidentc.Ir.Params.Lower
 import Evidentc.Ir.Params.U32
 import Evidentc.Ir.Params.U32Target
 import Evidentc.Ir.Params.U32Lower
+import Evidentc.Transform.Pass
+import Evidentc.Transform.Program
+import Evidentc.Transform.Negative
+import Evidentc.Frontend.Term
+import Evidentc.Frontend.Translate
+import Evidentc.Frontend.Reify
+import Evidentc.Frontend.Negative
+import Evidentc.Backend.Split
+import Evidentc.Backend.RustLegal
+import Evidentc.Backend.WgslLegal
+import Evidentc.Backend.Capability
+import Evidentc.Backend.Adapter
+import Evidentc.Backend.Difference
+import Evidentc.Backend.Negative
+import Evidentc.Backend.Array
+import Evidentc.Backend.ArrayDifference
+import Evidentc.Backend.Declarations
+import Evidentc.Backend.Open
 
 /-!
 # evidentc
@@ -371,7 +389,46 @@ final public name is chosen). It holds what generators share regardless of their
   `.U32Target` and `.U32Lower`: the same for `u32` indexed programs with `u32` parameters
   (`Ir.U32ParamProgram`, `Rust.U32PFnDef`, `Wgsl.U32PFnDef`). Moved from
   experiments/scalar-params, which keeps the wave, gather and heat programs, the mutated
-  lowerings and the claims.
+  lowerings and the claims;
+* `Evidentc.Transform` (namespace `Evidentc.Transform`): a contract for semantics-preserving
+  passes (`Pass`: source and target languages, a precondition, the postcondition it
+  establishes, and relations of inputs and of observations, with its soundness) whose
+  composition needs only the bridge from one postcondition to the next precondition
+  (`Pass.comp`), and checked passes that return a program or a diagnostic and compose with no
+  bridge (`Checked.comp`); the shared `u32` `Ir.Program` rewrite and the Rust and WGSL
+  lowerings as instances (`Program`, `rewritePass_exact`, `rustLower_exact`,
+  `wgslLower_exact`), the end-to-end theorems obtained by composition (`rustChain_eval`,
+  `wgslChain_eval`, `rustChecked_run`, `wgslChecked_run`), and the existing
+  `Ir.Program.rewrite_toRust?_eval` and `Ir.Program.rewrite_toWgsl?_eval` derived from it
+  (`rewrite_toRust?_eval'`, `rewrite_toWgsl?_eval'`); and negative controls (`Negative`).
+  Moved from experiments/transform-composition;
+* `Evidentc.Frontend` (namespace `Evidentc.Frontend`): a bounded frontend from ordinary Lean
+  functions on `BitVec 32` to the shared `u32` `Ir.Program`: a well-scoped term language whose
+  variables cannot leave their scope (the module `Term`: `Exp`, `Body`, `Model` and its
+  denotation); a translation to `Ir.Program` that refuses a name bound twice and keeps the value
+  (`Translate`, `Model.toProgram_eval`), a checked translation that returns only programs
+  `Ir.Program.checked` accepts, composed with the Rust and WGSL lowerings
+  (`Model.toChecked_lowerings`, `Model.toRust_eval`, `Model.toWgsl_eval`); the command
+  `model_frontend M from f` that reads a Lean definition into a model and adds the theorem
+  `M.denote_eq`, checked by the kernel, so the reader is not trusted (`Reify`); and negative
+  controls for wrong bindings, scope and type mismatches, a silently narrowed domain and
+  unsupported Lean terms (`Negative`). Moved from experiments/model-frontend;
+* `Evidentc.Backend` (namespace `Evidentc.Backend`): the check of the shared `u32` IR split
+  per target. Every conjunct of `Ir.Program.checked` becomes an issue with a reason code that
+  says whose restriction it is and whether a lowering theorem needs it, and the check is
+  exactly the absence of issues (`Split`, `Program.checked_iff_split`). The Rust and WGSL
+  lowering theorems need only the IR's validity and their own target's legality (`RustLegal`,
+  `WgslLegal`, `Program.toRust_eval_of_legal`, `Program.toWgsl_eval_of_legal`). A capability interface
+  says what a backend realizes, with which relation to the IR and which assurance, and a
+  legalization accepts a program with a proof of the target's legality or rejects it with
+  explicit diagnostics (`Capability`, `legalize_ok`). The Rust and WGSL adapters reuse the
+  shared lowerings unchanged (`Adapter`), and their prerequisites are declared exactly
+  (`Declarations`). The same split is made for `Ir.ArrayProgram` (`Array`). Open adapters
+  carry their own legality and issue type (`Open`). Controls show the capability differences
+  between the targets (`Difference`, `ArrayDifference`) and reject wrong declarations
+  (`Negative`). Moved from
+  experiments/target-capabilities, whose demonstration on two models is archived as
+  target-capabilities-models.
 
 Other lowerings from a model to a target AST stay with the generator that defines the model.
 
