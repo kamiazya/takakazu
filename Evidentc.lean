@@ -86,6 +86,8 @@ import Evidentc.Transform.Negative
 import Evidentc.Transform.After
 import Evidentc.Transform.RewriteLower
 import Evidentc.Transform.Repr
+import Evidentc.Transform.Refusal
+import Evidentc.Transform.NonVacuous
 import Evidentc.Frontend.Term
 import Evidentc.Frontend.Translate
 import Evidentc.Frontend.Reify
@@ -101,6 +103,8 @@ import Evidentc.Backend.Array
 import Evidentc.Backend.ArrayDifference
 import Evidentc.Backend.Declarations
 import Evidentc.Backend.Open
+import Evidentc.Backend.ToChecked
+import Evidentc.Backend.Status
 
 /-!
 # evidentc
@@ -428,6 +432,17 @@ final public name is chosen). It holds what generators share regardless of their
   and the others); and the refutations of the halves read lower first
   (`ReprControl.u64Native_loHi_refuted`) and of the lowering without `B.Sub C`
   (`ReprControl.assumedRust_without_sub_refuted`);
+* `Evidentc.Transform.Refusal`: the kinds of a compile-time refusal (`Refusal.Kind`:
+  capability, precondition, evidence, internal; run-time outcomes such as traps, `Oob`, `Abn`
+  and NaN are observations, not refusals), checked passes whose diagnostics have a type `E`
+  (`CheckedE`, `CheckedE.comp`) and their rendering to `Checked`, which accepts the same
+  programs (`CheckedE.toChecked_run_ok`, `toChecked_accepts`, `toChecked_ensures`) and commutes
+  with composition (`CheckedE.toChecked_comp`); and acceptance of at least one program
+  (`Checked.AcceptsSome`, `CheckedE.AcceptsSome`, from `Accepts` and a witness);
+* `Evidentc.Transform.NonVacuous`: each checked lowering of `Evidentc.Transform` (`u64Native`,
+  `assumedRust`, `assumedWgsl`, `rustChecked`, `wgslChecked`, `f32Rust`, `f32Wgsl`,
+  `indexedRust`, `indexedWgsl`) accepts a small concrete program (`u64Native_acceptsSome` and
+  the others), so their soundness is not vacuous;
 * `Evidentc.Frontend` (namespace `Evidentc.Frontend`): a bounded frontend from ordinary Lean
   functions on `BitVec 32` to the shared `u32` `Ir.Program`: a well-scoped term language whose
   variables cannot leave their scope (the module `Term`: `Exp`, `Body`, `Model` and its
@@ -452,7 +467,14 @@ final public name is chosen). It holds what generators share regardless of their
   (`Declarations`). The same split is made for `Ir.ArrayProgram` (`Array`). Open adapters
   carry their own legality and issue type (`Open`). Controls show the capability differences
   between the targets (`Difference`, `ArrayDifference`) and reject wrong declarations
-  (`Negative`). Moved from
+  (`Negative`). Each diagnostic has a kind of refusal (`ToChecked`, `Diagnostic.kind`, with a
+  concrete refusal of each kind), and an adapter is a checked pass with its diagnostics as the
+  error (`Adapter.toCheckedE`) that accepts every checked program for the Rust and WGSL
+  adapters (`rustAdapter_toCheckedE_accepts`, `wgslAdapter_toCheckedE_accepts`). A capability's
+  assurance is read as a claim's status by the greatest monotone map below the map by name,
+  which sends `assumed` to `unknown`, since the backend's order puts `assumed` below `tested`
+  and the order of statuses does not (`Status`, `Assurance.toStatus`,
+  `Assurance.status_not_monotone`). Moved from
   experiments/target-capabilities, whose demonstration on two models is archived as
   target-capabilities-models.
 

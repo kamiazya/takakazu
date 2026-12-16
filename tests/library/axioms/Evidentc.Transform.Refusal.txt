@@ -1,0 +1,10 @@
+'Evidentc.Transform.Checked.Accepts.acceptsSome' does not depend on any axioms
+'Evidentc.Transform.CheckedE.Accepts.acceptsSome' does not depend on any axioms
+'Evidentc.Transform.CheckedE.sound' does not depend on any axioms
+'Evidentc.Transform.CheckedE.toChecked_accepts' depends on axioms: [propext, Quot.sound]
+'Evidentc.Transform.CheckedE.toChecked_acceptsSome' depends on axioms: [propext, Quot.sound]
+'Evidentc.Transform.CheckedE.toChecked_comp' depends on axioms: [propext, Quot.sound]
+'Evidentc.Transform.CheckedE.toChecked_ensures' depends on axioms: [propext, Quot.sound]
+'Evidentc.Transform.CheckedE.toChecked_run_ok' depends on axioms: [propext]
+'_private.Evidentc.Transform.Refusal.0.Evidentc.Transform.CheckedE.bind_eq_ok' does not depend on any axioms
+'_private.Evidentc.Transform.Refusal.0.Evidentc.Transform.CheckedE.mapError_eq_ok' depends on axioms: [propext]
