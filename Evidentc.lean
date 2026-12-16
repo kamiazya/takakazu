@@ -24,6 +24,7 @@ import Evidentc.Ir.Let
 import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
 import Evidentc.Ir.SelectLe
+import Evidentc.Ir.MixSmoothstep
 import Evidentc.Ir.Indexed
 import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32Indexed
@@ -163,6 +164,13 @@ final public name is chosen). It holds what generators share regardless of their
   `step`, written with `selectLt` and literals (`Ir.FExpr.selectLe`, `Ir.FExpr.step`), through
   both lowerings (`Ir.FExpr.selectLe_toRust`, `Ir.FExpr.selectLe_toWgsl`), with a sufficient
   condition for them to be checked and kernel-decided controls;
+* `Evidentc.Ir.MixSmoothstep` (namespace `Evidentc.Ir.MixSmoothstep`): `mix` and `smoothstep`
+  as fixed formulas on `Ir.FExpr` with the operations the IR already has
+  (`Ir.MixSmoothstep.mix`: `a * (1 - t) + b * t`; `Ir.MixSmoothstep.smoothstep`:
+  `u * u * (3 - 2 * u)` with `u = clamp((x - lo) / (hi - lo), 0, 1)`), lowered by the
+  lowerings above as any expression, and the theorems that a NaN operand gives `Binary32.nan`
+  in `Binary32.rne` (`Ir.MixSmoothstep.mix_nan`, `Ir.MixSmoothstep.smoothstep_nan`). Incubated
+  in experiments/f32-mix-smoothstep, removed when it moved here;
 * `Evidentc.Ir.Horner`: polynomials in one `u32` variable (sums and products of the variable
   and literals) recognized with their coefficients in `BitVec 32` (`Ir.Expr.polyIn`) and
   written in Horner's form, `x * (...) + c`, where that has fewer operations (`Ir.Expr.horner`),

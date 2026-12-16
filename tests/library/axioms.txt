@@ -465,6 +465,13 @@
 'Evidentc.Ir.Ins.eval' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Ir.Ins.lookup' depends on axioms: [propext]
 'Evidentc.Ir.Inv.drop' depends on axioms: [propext]
+'Evidentc.Ir.MixSmoothstep.clamp_nan' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.MixSmoothstep.isNaN_nan' does not depend on any axioms
+'Evidentc.Ir.MixSmoothstep.mix_nan' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.MixSmoothstep.rne_nan_left' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.MixSmoothstep.rne_nan_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.MixSmoothstep.rne_nan_right' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.MixSmoothstep.smoothstep_nan' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Ir.ParamProgram.checked_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Ir.ParamProgram.checked_parts' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Ir.ParamProgram.names_parts' depends on axioms: [propext, Quot.sound]
