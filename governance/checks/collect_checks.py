@@ -20,7 +20,7 @@ on small git repositories built for each case.
    required only transitively or not at all, a module of a unit in two packages, a module of
    a unit whose file is outside the libraries of the package that has it, an unresolved import
    of a module of a unit in a required package, an unknown lakefile key (also in a
-   [[lean_lib]]), a glob outside its library, a lakefile.lean, a
+   [[lean_lib]]), a glob outside its library or of the wrong type, a lakefile.lean, a
    missing Cargo.lock, CI evidence from another commit or of a failed check, an axiom outside the
    allowed set (in an axiom report, or named in the evidence of a proven manifest claim),
    missing axiom reports, a missing manifest, approvals from an outside author
@@ -849,6 +849,27 @@ name = "Alpha"
                  {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
                   + 'moreLeanArgs = ["-DmaxHeartbeats=0"]\n'},
                  "[[lean_lib]] with keys", package="alpha/package")
+    # Each library's globs are judged against its own name: a second library of the package
+    # may glob its own modules, not the first library's.
+    r = build(tmp, {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
+                    + 'globs = ["Alpha.+"]\n\n[[lean_lib]]\nname = "Extra"\nglobs = ["Extra.*"]\n',
+                    "experiments/alpha/Extra.lean": "def extra := 1\n"})
+    _, out, problems = collect("deps", str(r))
+    pkg = {p["node"]: p for p in json.loads(out)["packages"]}["alpha/package"]
+    if problems or not pkg["complete"]:
+        fail(f"positive control: two libraries, each with its own globs: problems {problems}")
+    print("accepted: two libraries, each with globs of its own modules")
+    deps_control("a library with the globs of another library of the package",
+                 {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
+                  + '\n[[lean_lib]]\nname = "Extra"\nglobs = ["Alpha.+"]\n',
+                  "experiments/alpha/Extra.lean": "def extra := 1\n"},
+                 "[[lean_lib]] Extra with globs", package="alpha/package")
+    for what, value in (("globs that is a string", '"Alpha.+"'),
+                        ("a glob that is a number", '["Alpha", 1]'),
+                        ("a glob that is a table", '["Alpha", {x = 1}]')):
+        deps_control(what, {"experiments/alpha/lakefile.toml":
+                            FILES["experiments/alpha/lakefile.toml"] + f"globs = {value}\n"},
+                     "[[lean_lib]] Alpha with globs", package="alpha/package")
     deps_control("a glob outside the library",
                  {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
                   + 'globs = ["Alpha", "Beta.+"]\n'},

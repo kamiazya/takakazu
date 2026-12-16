@@ -379,8 +379,8 @@ class Repo:
                     # this reading does not assign to the library.
                     globs = entry.get("globs", [])
                     allowed = {entry["name"], entry["name"] + ".+", entry["name"] + ".*"}
-                    if table == "lean_lib" and (not isinstance(globs, list)
-                                                or any(g not in allowed for g in globs)):
+                    if table == "lean_lib" and (not isinstance(globs, list) or any(
+                            not isinstance(g, str) or g not in allowed for g in globs)):
                         self.problem(f"{f}: [[lean_lib]] {entry['name']} with globs {globs!r}; "
                                      "expected only " + ", ".join(sorted(allowed)))
                         pkg["complete"] = False

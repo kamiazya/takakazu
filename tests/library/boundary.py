@@ -35,6 +35,7 @@ import pathlib
 import re
 import sys
 import tempfile
+import tomllib
 
 CORE = ("Init", "Std", "Lean")
 # library root module -> (source directory relative to ROOT, roots it may import, packages
@@ -47,7 +48,6 @@ LIBRARIES = {
 # The library whose implementation modules may not import its entry modules.
 LAYERED = "Evident"
 REQUIRE = re.compile(r'^\[\[require\]\]\s*\n\s*name\s*=\s*"([^"]+)"', re.M)
-GLOBS = re.compile(r'^globs\s*=\s*\[([^\]]*)\]', re.M)
 IMPORT = re.compile(r"^(?:(?:public|private|meta)\s+)*import\s+(\S+)$")
 
 
@@ -123,10 +123,29 @@ def problems(root):
         listed = set(imports(main.read_text(encoding="utf-8")))
         globs = set()
         if lakefile.is_file():
-            for match in GLOBS.findall(lakefile.read_text(encoding="utf-8")):
-                globs |= set(re.findall(r'"([^"]*)"', match))
+            try:
+                config = tomllib.loads(lakefile.read_text(encoding="utf-8"))
+            except tomllib.TOMLDecodeError as e:
+                config = {}
+                found.append(f"{lakefile.relative_to(root)}: not TOML: {e}")
+            # Only the [[lean_lib]] of this library: another library of the same package (std
+            # has Evident and EvidentStd) does not build this library's modules.
+            for lib in config.get("lean_lib", []):
+                if not isinstance(lib, dict) or lib.get("name") != library or "globs" not in lib:
+                    continue
+                value = lib["globs"]
+                allowed_globs = {library, f"{library}.+", f"{library}.*"}
+                if not isinstance(value, list) or not all(isinstance(g, str) for g in value):
+                    found.append(f"{lakefile.relative_to(root)}: globs of {library} is "
+                                 f"{value!r}; expected a list of strings")
+                    continue
+                for g in value:
+                    if g not in allowed_globs:
+                        found.append(f"{lakefile.relative_to(root)}: glob {g!r} of {library}; "
+                                     f"expected only {', '.join(sorted(allowed_globs))}")
+                globs |= set(value)
         # `<Library>.+` builds every module under the library's directory (Lake's submodule glob).
-        built = set(modules) if f"{library}.+" in globs else set()
+        built = set(modules) if globs & {f"{library}.+", f"{library}.*"} else set()
         for module in sorted(set(modules) - listed - built):
             found.append(f"{library}: {module} is not imported by {main.relative_to(root)} "
                          f"and not built by a glob of {library}")
@@ -189,6 +208,18 @@ CASES = [
      {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\n'
                        'name = "Evidentc"\nglobs = ["Evidentc"]\n',
       "Evidentc/C.lean": "def c := 1\n"}, ["Evidentc.C is not imported"]),
+    ("the glob of another library of the package does not build this one's modules",
+     {"std/lakefile.toml": 'name = "evident"\n\n[[lean_lib]]\nname = "Evident"\n\n'
+                           '[[lean_lib]]\nname = "EvidentStd"\nglobs = ["EvidentStd", "EvidentStd.+"]\n',
+      "std/Evident/C.lean": "def c := 1\n"}, ["Evident.C is not imported"]),
+    ("a glob of evidentc that names another library",
+     {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\nname = "Evidentc"\nglobs = ["Evidentc", "Evident.+"]\n',
+      "Evidentc/C.lean": "def c := 1\n"}, ["glob 'Evident.+' of Evidentc", "Evidentc.C is not imported"]),
+    ("globs that is a string",
+     {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\nname = "Evidentc"\nglobs = "Evidentc.+"\n'}, ["expected a list of strings"]),
+    ("globs with a value that is not a string",
+     {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\nname = "Evidentc"\nglobs = ["Evidentc", 1]\n'}, ["expected a list of strings"]),
+    ("a lakefile that is not TOML", {"lakefile.toml": 'name = "evidentc\n'}, ["not TOML"]),
     ("the root imports a missing module", {"Evidentc.lean": "import Evidentc.B\nimport Evidentc.Gone\n"},
      ["Evidentc.Gone, which has no file"]),
     ("no root module", {"Evidentc.lean": None}, ["no root module"]),
