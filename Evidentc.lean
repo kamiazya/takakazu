@@ -41,6 +41,13 @@ import Evidentc.Ir.Exp
 import Evidentc.Wesl.Package
 import Evidentc.Outcomes
 import Evidentc.Outcomes.Dsl
+import Evidentc.Outcomes.Execution.Lang
+import Evidentc.Outcomes.Execution.Props
+import Evidentc.Outcomes.Execution.Facts
+import Evidentc.Outcomes.Execution.Analysis
+import Evidentc.Outcomes.Execution.Bound
+import Evidentc.Outcomes.Execution.Certify
+import Evidentc.Outcomes.Execution.Examples
 import Evidentc.Assumed
 import Evidentc.Assumed.Target
 import Evidentc.Assumed.Lower
@@ -248,6 +255,17 @@ final public name is chosen). It holds what generators share regardless of their
   falsification controls;
 * `Evidentc.Outcomes.Dsl`: the notation `declare_outcomes`, a macro that writes an
   `Outcomes.Decl`; that it gives the intended object is shown per declaration, by `rfl`;
+* `Evidentc.Outcomes.Execution` (namespace `Evidentc.Outcomes.Execution`): a small language
+  of `u32` programs (`Lang`) whose runs keep a returned outcome of `Evidentc.Outcomes`, an
+  abnormal event and exhausted fuel apart, with the abnormal events' treatment a parameter
+  (`Policy`); the properties safety, termination and a fuel bound, kept apart (`Props`,
+  `Facts`); a decidable safety analysis proven sound against the strict semantics
+  (`Analysis`, `exec_sound`, `run_safe`) and a static fuel bound (`Bound`, `exec_bound`); and
+  the end-to-end link to a declaration (`Certify`, `Realizes.exec`): an accepted program whose
+  outcomes are `Certified` returns, for every declared input, every policy and every fuel at
+  least the bound, one outcome the declaration admits; and concrete programs the analysis
+  accepts and rejects, decided by the kernel, so that it is not vacuous (`Examples`). It has no
+  lowering to the IR or the target ASTs. Moved from experiments/failure-execution;
 * `Evidentc.Assumed` (namespace `Evidentc.Assumed`): `f32` programs with calls of assumed
   operations (`Assumed.AssumedOp`, `Assumed.Decl`, `Assumed.AProgram`), operations such as `exp`
   whose result a target provides and is only assumed to lie within a stated bound; their check

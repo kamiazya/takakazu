@@ -1,4 +1,4 @@
-import FailureExecution.Lang
+import Evidentc.Outcomes.Execution.Lang
 
 /-!
 # Properties of the semantics: fuel, policies, and the separate execution properties
@@ -15,11 +15,11 @@ import FailureExecution.Lang
     than `fuel` (a uniform resource bound; it implies `Terminates`, `terminates_of_fuelBound`);
   - `Diverges p inp`: every fuel gives `fuel`.
   Safety says nothing of termination and the bound nothing of safety; the controls that show
-  programs with one and not the other are planned for the separate package
-  failure-execution-kernels, not in this package.
+  programs with one and not the other are not in this library; they were in the archived
+  package failure-execution-kernels.
 -/
 
-namespace FailureExecution
+namespace Evidentc.Outcomes.Execution
 
 open Evidentc Evidentc.Outcomes
 
@@ -273,4 +273,4 @@ theorem returns_of_safe {p : Program} {pre : Input → Prop} {B : Nat} (hs : Saf
   | abn a => exact absurd hr (hs inp hp B a)
   | fuel => exact absurd hr (hb inp hp B (Nat.le_refl B))
 
-end FailureExecution
+end Evidentc.Outcomes.Execution
