@@ -505,7 +505,7 @@ jobs:
   # no evidence, so that such a pull request still shows the assessment of every unit.
   placement-report:
     name: placement report
-    needs: [discover, check, ir-fuzz, graph-generators, reference-realization, conformance-harness, generation]
+    needs: [discover, check, library, ir-fuzz, graph-generators, reference-realization, conformance-harness, generation]
     if: always() && needs.discover.result == 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -609,7 +609,9 @@ jobs:
   # compared with tests/library/axioms.txt (tests/library/check.sh). Before this job, the
   # libraries were built and their theorems' axioms reported only inside the experiments that
   # use them. It restores the same caches as the check jobs, and saves the build of the shared
-  # libraries for them.
+  # libraries for them. It uploads the evidence of the units owned by a module of a library
+  # without an experiment (placement-evidence-tests-library, with the suite named in the
+  # envelope) for the placement report.
   library:
     name: library
     runs-on: ubuntu-26.04
@@ -647,6 +649,7 @@ jobs:
           fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Check the libraries
+        id: run
         run: bash tests/library/check.sh
 
       # The build that the check made under its memory bound, for the check jobs, which wait for
@@ -662,6 +665,30 @@ jobs:
             .lake/build
             std/.lake/build
           key: ${{ steps.shared-cache.outputs.cache-primary-key }}
+      # The evidence of this run for the placement report, in the form of a check job's, with
+      # the suite named in the envelope (scripts/placement-collect.py, evidence_artifact). The
+      # axiom report is tests/library/axioms.txt as committed: check.sh passes only when it
+      # equals what Lean reports for every theorem of both libraries at this commit.
+      - name: Collect placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        env:
+          OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          dest="$RUNNER_TEMP/placement-evidence-tests-library"
+          mkdir -p "$dest"
+          python3 -I -c 'import json, os, sys
+          json.dump({"suite": "library", "outcome": os.environ["OUTCOME"],
+                     "sha": os.environ["GITHUB_SHA"]}, sys.stdout)' > "$dest/envelope.json"
+          if [ "$OUTCOME" = success ]; then
+            cp tests/library/axioms.txt "$dest/axioms.txt"
+          fi
+      - name: Upload placement evidence
+        if: always() && steps.run.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: placement-evidence-tests-library
+          path: ${{ runner.temp }}/placement-evidence-tests-library
+          if-no-files-found: error
 
   # The fuzz of the checked lowerings of the IR (tests/ir-fuzz/check.sh), on every event: 8000
   # rounds on pull requests and pushes to main, 60000 (--exhaustive) on the daily schedule and

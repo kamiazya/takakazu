@@ -47,7 +47,11 @@ experiment); a module that none of them holds, or more than one, is a problem. T
 graph of a set of modules starts from their imports, from the packages that hold them and from
 the Lake requirements of the experiment's package, so its closure is never smaller than what
 that package requires. A unit owned by a test suite `tests/<suite>` has no experiment: it is
-read with the suite's package and the evidence of the suite's job (`evidence_artifact`).
+read with the suite's package and the evidence of the suite's job (`evidence_artifact`). A unit
+owned by a module of Evident or Evidentc without an experiment (a result moved into the
+library) is read in that library's package (std/ or the root) and with the evidence of the
+library suite tests/library: the outcome of its check.sh, and its axiom report axioms.txt,
+read by the names it prints (LIBRARY_SUITE).
 
 LAYOUT. The unit <experiment>/<name> is the file governance/units/<experiment>/<name>.json,
 which holds that unit alone, its `unit` and `experiment` (when it has one) agreeing with the
@@ -717,7 +721,7 @@ class Repo:
     def graph(self, unit, destination):
         """The dependency graph of a unit (a dict read from governance/units/) for a
         destination."""
-        home = home_of(unit)
+        home = package_of(unit)
         pkg = self.packages.get(home)
         if pkg is None:
             raise Failure(f"unit {unit['unit']}: no Lake package {home}")
@@ -747,7 +751,10 @@ class Repo:
                 # requirements of the experiment's package (docs/placement-policy.md,
                 # Criteria): a unit that imports less than its package still builds only
                 # with what the package requires.
-                entries[unit["unit"]] = sorted(set(found) | set(self.require_nodes(pkg)))
+                own = {pkg["node"]} if library_of(unit) is not None else set()
+                # A unit of a library is part of that library's package, which is therefore in
+                # its closure (its own imports name no package).
+                entries[unit["unit"]] = sorted(set(found) | own | set(self.require_nodes(pkg)))
             todo = list(entries.get(unit["unit"], []))
         else:
             if pkg["complete"]:
@@ -828,11 +835,12 @@ def read_unit_files(root):
             if not isinstance(u, dict):
                 raise Failure(f"{rel}: not a JSON object")
             owner = u.get("owner")
-            if "experiment" not in u and not (type(owner) is str and owner.startswith("tests/")):
+            if "experiment" not in u and not (type(owner) is str and owner.startswith("tests/")) \
+                    and library_of(u) is None:
                 raise Failure(f"{rel}: unit {u.get('unit')!r} has no experiment; a unit without "
-                              "one is read only when a test suite tests/<suite> owns it, with "
-                              "the evidence of that suite (one owned by a module alone is not "
-                              "read until the evidence of its owner is collected)")
+                              "one is read only when a test suite tests/<suite> or a module of "
+                              "Evident or Evidentc owns it, with the evidence of that suite or "
+                              "of the library suite tests/library")
             if u.get("unit") != f"{d.name}/{f.stem}" or u.get("experiment", d.name) != d.name:
                 raise Failure(f"{rel}: holds the unit {u.get('unit')!r} of the experiment "
                               f"{u.get('experiment')!r}; the unit <group>/<name> (for a unit of "
@@ -846,6 +854,21 @@ def read_unit_files(root):
 
 
 LEAN_LIBRARIES = {"Evident": "std", "Evidentc": "."}
+# The test suite whose evidence is that of a unit owned by a module of Evident or Evidentc
+# without an experiment: the outcome of its check.sh, which builds both libraries and compares
+# the axioms of all their theorems with tests/library/axioms.txt, and that axiom report.
+LIBRARY_SUITE = "tests/library"
+
+
+def library_of(unit):
+    """The directory of the library package (`std`, or `""` for the root) that holds a unit
+    owned by a module of Evident or Evidentc without an experiment, or None for any other
+    unit."""
+    owner = unit.get("owner")
+    if "experiment" in unit or "external" in unit or type(owner) is not str:
+        return None
+    lib = LEAN_LIBRARIES.get(owner.split(".")[0])
+    return None if lib is None else ("" if lib == "." else lib)
 
 
 def owner_of(unit):
@@ -859,17 +882,28 @@ def owner_of(unit):
 def home_of(unit):
     """The directory whose package, check, axioms and manifests are the unit's evidence:
     `experiments/<experiment>` for a unit of an experiment, and otherwise the test suite
-    `tests/<suite>` that owns it (read_unit_files reads no other unit)."""
-    return f"experiments/{unit['experiment']}" if "experiment" in unit else unit["owner"]
+    `tests/<suite>` that owns it, or the library suite for a unit owned by a module of a library
+    (read_unit_files reads no other unit)."""
+    if "experiment" in unit:
+        return f"experiments/{unit['experiment']}"
+    return LIBRARY_SUITE if library_of(unit) is not None else unit["owner"]
+
+
+def package_of(unit):
+    """The directory of the Lake package a unit is read in: its library's for a unit owned by
+    a module of a library without an experiment, and otherwise that of its home."""
+    lib = library_of(unit)
+    return lib if lib is not None else home_of(unit)
 
 
 def evidence_artifact(unit):
     """The CI artifact of a unit's evidence, and the key and value that its envelope.json must
     hold: placement-evidence-<experiment> for a unit of an experiment, and
-    placement-evidence-tests-<suite> for a unit of the test suite tests/<suite>."""
+    placement-evidence-tests-<suite> for a unit of the test suite tests/<suite>, and
+    placement-evidence-tests-library for a unit owned by a module of a library."""
     if "experiment" in unit:
         return f"placement-evidence-{unit['experiment']}", "experiment", unit["experiment"]
-    suite = unit["owner"][len("tests/"):]
+    suite = home_of(unit)[len("tests/"):]
     return f"placement-evidence-tests-{suite}", "suite", suite
 
 
@@ -907,6 +941,12 @@ def owner_problem(root, unit):
         outside = [m for m in unit["modules"] if m != owner and not m.startswith(owner + ".")]
         if outside:
             return f"the modules {outside} are not under the owner {owner}"
+        if library_of(unit) is not None:
+            if "manifests" in unit:
+                return (f"the owner {owner} has no experiment, and a unit without one reads no "
+                        "manifests")
+            if not (root / LIBRARY_SUITE / "check.sh").is_file():
+                return f"the owner {owner} has no experiment, and {LIBRARY_SUITE} has no check.sh"
         return None
     return (f"the owner {owner!r} is not a module of Evident or Evidentc, tests/<suite>, "
             "experiments/<name> or archive")
@@ -971,7 +1011,7 @@ def check_theorems(repo, unit):
     """Each theorem of a module unit is declared in one of its modules (by its last name
     component, the only part a declaration inside a namespace shows), each read in the package
     that holds it (Repo.unit_module_holder)."""
-    pkg = repo.packages.get(home_of(unit))
+    pkg = repo.packages.get(package_of(unit))
     declared = set()
     for m in unit["modules"]:
         holder, why = repo.unit_module_holder(pkg, m) if pkg else (None, "has no file")
@@ -1097,6 +1137,11 @@ class Evidence:
         if not axioms_lean.exists():
             return None, "no Axioms.lean"
         printed = re.findall(r"(?m)^#print axioms (\S+)", axioms_lean.read_text())
+        if exp == LIBRARY_SUITE:
+            # The library suite prints its reports from the environment, not by #print axioms
+            # lines, and check.sh compares them with the committed axioms.txt: its reports are
+            # read by the names they print.
+            printed = None
         try:
             text = (self.where / "axioms.txt").read_text()
         except OSError:
@@ -1104,6 +1149,12 @@ class Evidence:
                 self.repo.problem(f"{exp}: no axioms.txt in {self.where.name}")
             return None, "no axioms.txt"
         reports = AXIOM_REPORT.findall(text)
+        if printed is None:
+            names = [r[0] for r in reports]
+            if not names or len(set(names)) != len(names):
+                self.repo.problem(f"{exp}: axioms.txt reports no theorem, or one twice")
+                return None, "axiom reports are not one per theorem"
+            printed = names
         if len(reports) != len(printed):
             self.repo.problem(f"{exp}: axioms.txt has {len(reports)} reports for "
                               f"{len(printed)} #print axioms lines")
