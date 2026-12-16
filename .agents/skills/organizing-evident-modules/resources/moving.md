@@ -23,7 +23,7 @@ still use the old names, so moves are done in this order, in one pull request:
      A plain `abbrev Old.Type.f := @New.Type.f` breaks dot notation on values of the old type.
    - **Test the old spellings** in `tests/library/EntryModules.lean`: a constructor, a pattern, a field and dot notation.
 3. **Migrate every consumer in this repository** (Evidentc, governance, tests, experiments, scripts that name modules) to the new names in the same pull request. Leave no deprecation warning in this repository. `tests/library/boundary.py` rejects an import of `EvidentStd` in Evident and Evidentc; for governance, tests and experiments, search for the old names before you open the pull request.
-4. **Update `tests/library/axioms.txt`** with `bash tests/library/check.sh --update`. The diff shows the new names and the aliases.
+4. **Update the axiom shards in `tests/library/axioms/`** with `bash tests/library/check.sh --update`. The diff shows the new names and the aliases, in the shard of each module they are now declared in; a shard of a module that no longer declares theorems is removed.
 5. **Remove the aliases only after every downstream consumer has moved,** in a separate pull request that says which consumers were checked.
 
 Generated files that embed names (manifests, reports) must regenerate to the same bytes, or the

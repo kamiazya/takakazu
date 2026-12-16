@@ -1,0 +1,4 @@
+'Evidentc.Rust.U32PFnDef.print_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Rust.U32PFnDef.run_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Wgsl.U32PFnDef.print_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Wgsl.U32PFnDef.run_nil' depends on axioms: [propext, Classical.choice, Quot.sound]

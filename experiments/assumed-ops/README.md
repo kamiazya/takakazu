@@ -229,8 +229,9 @@ As section 8 of the pre-registration: choosing between the polynomial and the na
 a requirement profile beyond the one refusal; shared subexpressions across outputs; assumed
 operations other than `exp`, other arities, and the indexed, array and `u32` families; a WGSL
 tolerance for the channel; other platforms, Rust versions, drivers and hardware; changes to
-`docs/transcendentals.md`, to the library or to `experiments/target-capabilities`. In that
-experiment's vocabulary the contract reads: `exp` is library-backed in Rust and native in WGSL;
+`docs/transcendentals.md` or to the library, including its capability interface
+`Evidentc.Backend` (moved from experiments/target-capabilities). In that vocabulary the
+contract reads: `exp` is library-backed in Rust and native in WGSL;
 relation: within the stated bound; assurance: assumed. It is not imported, because its
 `Relation.boundedUlps n` has a constant `n`, and WGSL's bound depends on `x`.
 

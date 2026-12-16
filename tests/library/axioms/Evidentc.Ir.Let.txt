@@ -1,0 +1,42 @@
+'Evidentc.Ir.Env.Same.flag' depends on axioms: [propext]
+'Evidentc.Ir.Env.eq_of_vals' depends on axioms: [propext]
+'Evidentc.Ir.Env.flag_cons' depends on axioms: [propext]
+'Evidentc.Ir.Env.length_vals' depends on axioms: [propext]
+'Evidentc.Ir.Env.lookup_vals' depends on axioms: [propext]
+'Evidentc.Ir.Env.vals_cons' does not depend on any axioms
+'Evidentc.Ir.Env.vals_dropScope' depends on axioms: [propext]
+'Evidentc.Ir.Env.vals_set' depends on axioms: [propext]
+'Evidentc.Ir.Expr.eval_vals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.FExpr.evalWith_vals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.IStmt.exec_assign_same' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.IStmt.exec_loop_same' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.IStmt.exec_stmt_loop_same' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.IStmt.exec_store_same' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.IStmt.exec_vals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.Stmt.exec_assign_same' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.Stmt.exec_loop_same' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.Stmt.exec_vals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execFDecls_vals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execILet_dropScope' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execILet_ext' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execILet_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execILet_vals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execILet_words' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execIStmts_vals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execLet_bind_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execLet_bind_mapM' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execLet_dropScope' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execLet_ext' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execLet_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execLet_vals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.execStmts_vals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.flags_after' depends on axioms: [propext]
+'Evidentc.Ir.flags_after_decl' depends on axioms: [propext]
+'Evidentc.Ir.forRange_rel' does not depend on any axioms
+'Evidentc.Ir.option_eq_of_map' depends on axioms: [propext]
+'Evidentc.Ir.rel_bind' does not depend on any axioms
+'Evidentc.Ir.rel_bind_eq' does not depend on any axioms
+'Evidentc.Ir.rel_map' does not depend on any axioms
+'Evidentc.Ir.rel_map_eq' does not depend on any axioms
+'Evidentc.Ir.rel_mono' does not depend on any axioms
+'Evidentc.Ir.rel_with' does not depend on any axioms

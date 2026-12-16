@@ -1,0 +1,5 @@
+'Evidentc.Outcomes.Execution.eagerSelect_abn' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Execution.eagerSelect_rejected' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Execution.guardedDiv_accepted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Execution.lazyIte_accepted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Outcomes.Execution.unguardedDiv_rejected' depends on axioms: [propext, Classical.choice, Quot.sound]

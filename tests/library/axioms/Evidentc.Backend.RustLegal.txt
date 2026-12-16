@@ -1,0 +1,6 @@
+'Evidentc.Backend.Expr.toRust_eval_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Program.toRust_eval_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Program.toRust_eval_of_legal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Stmt.toRust_exec_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.stmtsToRust_eval_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.stmtsToRust_exec_of' depends on axioms: [propext, Classical.choice, Quot.sound]
