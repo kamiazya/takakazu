@@ -32,12 +32,12 @@
 # control), rustc on the emitted Rust and naga on the emitted WESL (through the shared checker,
 # whose self-test also rejects a u32 shift by 32 in each), the known values and the vectors
 # against a Python implementation, and the emitted Rust function against the vectors and a
-# native implementation on 2^24 inputs. Then the files of generate-crate.sh (for
-# crates/evident-kernels): rustc on src/lib.rs and its unit tests, naga on the WGSL, and
-# scripts/required-bump, which must refuse them (no layer fingerprints).
+# native implementation on 2^24 inputs. Then unit tests on the emitted Rust of the three
+# functions in one module (rustc --test): their known values, and instances of
+# TilePattern.maskedRust_allOnes and TilePattern.maskedByte_eq_pixelLane on inputs from xorshift32.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
-# experiments/gpu-conformance/run-tile-pattern.sh (records/tile-pattern.json), by
+# tests/gpu-conformance/run-tile-pattern.sh (records/tile-pattern.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count
 # must fail that verification.
 #
@@ -194,28 +194,102 @@ python3 "$tc" grab "$rec" vectors_cpu.rs.pixel out/vectors_cpu.log '^pixel vecto
 python3 "$tc" grab "$rec" vectors_cpu.rs.pixel_native out/vectors_cpu.log '^pixel native comparison: ([0-9]+) inputs, 0 mismatched$'
 python3 "$tc" grab "$rec" vectors_cpu.rs.host_images out/vectors_cpu.log '^host loop against tile_pattern_masked_word: ([0-9]+) images, [0-9]+ bytes, 0 differing images$'
 
-step "generate-crate.sh output: rustc builds src/lib.rs and passes its unit tests, naga validates the WGSL"
-# The files that experiments/evident-kernels/generate-crate.sh moves into
-# crates/evident-kernels; its check.sh compares them with the committed crate.
-crate=out/crate
-rm -rf "$crate"
-bash generate-crate.sh "$crate"
-rustc --edition=2021 -Dwarnings --crate-type lib "$crate/src/lib.rs" --out-dir out/crate-build
-rustc --edition=2021 -Dwarnings --test "$crate/src/lib.rs" -o out/crate-build/unit-tests
-./out/crate-build/unit-tests
-bash "$checker" wgsl "$crate/tile_pattern.wgsl"
+step "unit tests of the emitted Rust (the three functions in one module)"
+mkdir -p out/unit
+{
+  cat out/tile_pattern.rs
+  # A Rust file may have inner doc comments (//!) only before its first item.
+  for f in out/tile_pattern_masked.rs out/tile_pattern_pixel.rs; do
+    echo
+    sed 's#^//!#//#' "$f"
+  done
+  echo
+  cat <<'RS'
+#[cfg(test)]
+mod tests {
+    use super::{tile_pattern_masked_pixel, tile_pattern_masked_word, tile_pattern_word};
 
-step "required bump: scripts/required-bump refuses the generated files (manifest without layer fingerprints)"
-set +e
-python3 ../../scripts/required-bump --version 0.0.1 "$crate" "$crate" > out/required-bump.out 2> out/required-bump.log
-rc=$?
-set -e
-if [ "$rc" -ne 2 ] || [ -s out/required-bump.out ] || ! grep -q 'no layer fingerprints' out/required-bump.log; then
-  cat out/required-bump.out out/required-bump.log >&2
-  echo "required-bump did not exit with code 2 and a no-layer-fingerprints message (exit code $rc)" >&2
-  exit 1
-fi
-echo "required-bump: exit code 2 ($(cat out/required-bump.log))"
+    /// The known values: a checkerboard on an RGBA image 16 pixels wide, raised by 16 at
+    /// scale 1, and at scale 2 with saturation at 255; every byte lowered to 0.
+    #[test]
+    fn known_values() {
+        assert_eq!(tile_pattern_word(0xAA55AA55, 0xAA55AA55, 0, 4, 16, 1, 16, 0x80808080), 0x90909090);
+        assert_eq!(tile_pattern_word(0xAA55AA55, 0xAA55AA55, 1, 4, 16, 2, 0x20, 0xFF01F00E), 0xFF21FF2E);
+        assert_eq!(tile_pattern_word(0xFFFFFFFF, 0, 10, 1, 8, 1, 255, 0x01020304), 0);
+    }
+
+    /// The known values of the masked function: channels 0 and 2 of an RGBA pixel selected;
+    /// channel 32 of an image of 33 channels never selected; the mask 0 changes nothing.
+    #[test]
+    fn masked_known_values() {
+        assert_eq!(tile_pattern_masked_word(0xAA55AA55, 0xAA55AA55, 0, 4, 0b0101, 16, 1, 16, 0x80808080), 0x80908090);
+        assert_eq!(tile_pattern_masked_word(0xFFFFFFFF, 0xFFFFFFFF, 8, 33, 1, 8, 1, 9, 0x10101010), 0x10101910);
+        assert_eq!(tile_pattern_masked_word(0x12345678, 0x9ABCDEF0, 7, 4, 0, 8, 1, 7, 0xDEADBEEF), 0xDEADBEEF);
+    }
+
+    /// With the mask 0xFFFFFFFF and at most 32 channels, the masked function returns what
+    /// tile_pattern_word returns (TilePattern.maskedRust_allOnes), here on 10000 inputs.
+    #[test]
+    fn all_ones_mask() {
+        let mut x: u32 = 1;
+        let mut next = || {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x
+        };
+        for _ in 0..10000 {
+            let (g0, g1, w, word) = (next(), next(), next() % 4096, next());
+            let (channels, width, scale, amp) = (next() % 33, next() % 70, next() % 5, next() % 512);
+            assert_eq!(
+                tile_pattern_masked_word(g0, g1, w, channels, 0xFFFFFFFF, width, scale, amp, word),
+                tile_pattern_word(g0, g1, w, channels, width, scale, amp, word)
+            );
+        }
+    }
+
+    /// The known values of the pixel function: lane 2 of a pixel raised in cell 0 at scale 3
+    /// (x = 2) and lowered to 0 in cell 1 (x = 3); lanes 0 and 2 of an RGBA pixel selected;
+    /// the mask 0 changes nothing.
+    #[test]
+    fn pixel_known_values() {
+        assert_eq!(tile_pattern_masked_pixel(0x80000000, 0, 2, 0, 0b100, 3, 0x20, 0xFF01F00E), 0xFF21F00E);
+        assert_eq!(tile_pattern_masked_pixel(0x80000000, 0, 3, 0, 0b100, 3, 0x20, 0xFF01F00E), 0xFF00F00E);
+        assert_eq!(tile_pattern_masked_pixel(0xAA55AA55, 0xAA55AA55, 0, 0, 0b0101, 1, 16, 0x80808080), 0x80908090);
+        assert_eq!(tile_pattern_masked_pixel(0x12345678, 0x9ABCDEF0, 7, 4, 0, 1, 7, 0xDEADBEEF), 0xDEADBEEF);
+    }
+
+    /// For x < width, j < channels, j < 4 and an offset b = (y * width + x) * channels + j
+    /// below 2^32, lane j of the pixel function at (x, y) equals byte b % 4 of the masked
+    /// function on word b / 4, where that byte of the image word is lane j of the pixel word
+    /// (TilePattern.maskedByte_eq_pixelLane), here on 10000 inputs.
+    #[test]
+    fn pixel_lane_is_masked_word_byte() {
+        let mut x: u32 = 1;
+        let mut next = || {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x
+        };
+        for _ in 0..10000 {
+            let (g0, g1, mask, word, pixel) = (next(), next(), next(), next(), next());
+            let (channels, width, scale, amp) = (1 + next() % 6, 1 + next() % 70, next() % 5, next() % 512);
+            let (px, py, j) = (next() % width, next() % 70, next() % channels.min(4));
+            let b = (py * width + px) * channels + j;
+            let (i, lane) = (8 * (b % 4), 8 * j);
+            let word = (word & !(255 << i)) | (((pixel >> lane) & 255) << i);
+            assert_eq!(
+                (tile_pattern_masked_word(g0, g1, b / 4, channels, mask, width, scale, amp, word) >> i) & 255,
+                (tile_pattern_masked_pixel(g0, g1, px, py, mask, scale, amp, pixel) >> lane) & 255
+            );
+        }
+    }
+}
+RS
+} > out/unit/lib.rs
+rustc --edition=2021 -Dwarnings --test out/unit/lib.rs -o out/unit/unit-tests
+./out/unit/unit-tests
 
 step "tested claims: the manifest states what the checks above and the record of run-tile-pattern.sh observed"
 python3 "$tc" verify "$rec" tested-claims.txt out/manifest.json

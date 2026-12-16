@@ -60,14 +60,14 @@ step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake build)
 
 step "dependency boundary: evident-std only, imports from Lean core, evident-std and this package"
-# The requirements of lakefile.toml: evident-std only.
+# The requirements of lakefile.toml: the package evident (std/) only.
 required=$(python3 -c 'import sys, tomllib; print(" ".join(r["name"] for r in tomllib.load(open(sys.argv[1], "rb")).get("require", [])))' lakefile.toml)
-if [ "$required" != "evident-std" ]; then
-  echo "lakefile.toml must require evident-std only, got: $required" >&2
+if [ "$required" != "evident" ]; then
+  echo "lakefile.toml must require evident only, got: $required" >&2
   exit 1
 fi
 # An import outside Lean core (Init, Std, Lean), evident-std and this package is refused.
-allowed_import='^import[[:space:]]+(Init|Std|Lean|EvidentStd|ContractVacuity)([.[:space:]]|$)'
+allowed_import='^import[[:space:]]+(Init|Std|Lean|Evident|ContractVacuity)([.[:space:]]|$)'
 imports=$(cat ContractVacuity.lean ContractVacuity/*.lean | grep -E '^import[[:space:]]' || true)
 unexpected=$(echo "$imports" | grep -Ev "$allowed_import" || true)
 if [ -n "$unexpected" ]; then

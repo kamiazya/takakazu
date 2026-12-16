@@ -2,17 +2,7 @@
 out/
 target/
 Cargo.lock
-# The library crate with dependencies pins them, so that cargo package --locked and the
-# provenance of its .crate are reproducible.
-!/crates/evident-kernels/Cargo.lock
-# The link check of its WESL package pins its dependencies too, so that check.sh can run
-# cargo with --locked.
-!/experiments/evident-kernels/link-check/Cargo.lock
-# So does the printer check of the same crate.
-!/experiments/evident-kernels/printer-check/Cargo.lock
-# And the parse check of f32-neg-print, with the same crates.
-!/experiments/f32-neg-print/parse-check/Cargo.lock
 # The GPU conformance test pins its dependencies (wgpu among them), so that run.sh can run
 # cargo with --locked.
-!/experiments/gpu-conformance/Cargo.lock
+!/tests/gpu-conformance/Cargo.lock
 __pycache__/

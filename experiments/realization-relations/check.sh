@@ -114,7 +114,7 @@ for c in json.load(open(manifest, encoding="utf-8"))["claims"]:
     if c["status"] != "proven":
         continue
     for name in re.findall(
-        r"((?:RealizationRelations|Conversions|OverflowPolicy|EvidentStd|Evidentc)\.[A-Za-z0-9_.'?₁₂]+?)(?=[,; )]|$)",
+        r"((?:RealizationRelations|Conversions|OverflowPolicy|Evident|EvidentStd|Evidentc)\.[A-Za-z0-9_.'?₁₂]+?)(?=[,; )]|$)",
         c["evidence"],
     ):
         named += 1

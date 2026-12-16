@@ -1,11 +1,11 @@
 import ContractVacuity.Spec
-import EvidentStd.Contract
+import Evident.Verification.Contract
 
 /-!
 # The contracts of evident-std are not vacuous
 
-evident-std's contracts (`EvidentStd.Contract`) are pairs of predicates from a closed
-vocabulary (`EvidentStd.StatePred`) over `BitVec 32`. A contract is a specification here
+evident-std's contracts (`Evident.Verification.Contract`) are pairs of predicates from a closed
+vocabulary (`Evident.Verification.StatePred`) over `BitVec 32`. A contract is a specification here
 (`Contract.toSpec`) with the same soundness (`Contract.sound_iff`).
 
 Every predicate of the vocabulary has an input that satisfies it and one that does not
@@ -22,7 +22,7 @@ precondition covers the intended domain, every nonzero state. That this domain i
 intended is not proven (`Review.none`).
 -/
 
-open EvidentStd
+open Evident.Verification
 
 namespace ContractVacuity
 

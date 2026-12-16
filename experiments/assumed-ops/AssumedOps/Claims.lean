@@ -9,7 +9,7 @@ the operation, its arity, its reference, its domain, the stated bound, its sourc
 the claim that assumes it.
 
 A claim about the generated code that rests on an assumption is *derived* with evident-std's
-`EvidentStd.Assurance.derive` from its premises, so its status is computed, not written: the
+`Evident.Verification.Assurance.derive` from its premises, so its status is computed, not written: the
 channel's bound on Rust (`channel_error_bound_rust`) is `assumed` because three of its premises
 are. The manifest renders a derived claim with the extra key `assumptions`, the ids it carries.
 
@@ -103,13 +103,13 @@ def base : List Claim := [
     "Rust's f32::exp on other targets, C libraries or Rust versions; WGSL's exp on other drivers or GPU hardware"⟩]
 
 /-- The claims of `base` as claims of the assurance model. -/
-def baseStd : List EvidentStd.Assurance.Claim := base.map Claim.toStd
+def baseStd : List Evident.Verification.Assurance.Claim := base.map Claim.toStd
 
 /-- The channel's bound on the Rust code: derived from the proven theorem and the assumptions
 it rests on. -/
-def channelRust : EvidentStd.Assurance.Claim :=
-  match EvidentStd.Assurance.deriveFrom baseStd "channel_error_bound_rust"
-    "derived (EvidentStd.Assurance.derive) from channel_bound_under_rust_contract, rust_lowering_relative, rust_exp_within_bound, rust_f32_is_ieee_binary32 and target_semantics_faithful"
+def channelRust : Evident.Verification.Assurance.Claim :=
+  match Evident.Verification.Assurance.deriveFrom baseStd "channel_error_bound_rust"
+    "derived (Evident.Verification.Assurance.derive) from channel_bound_under_rust_contract, rust_lowering_relative, rust_exp_within_bound, rust_f32_is_ieee_binary32 and target_semantics_faithful"
     "the compiled Rust beer_lambert returns, for finite paper, wash in [2^-8, 1] and finite v, k ≥ 0 with v·k ≤ 16, a finite result within 21·u relative of paper·wash·e^(−v·k); it rests on the assumptions rust_exp_within_bound, rust_f32_is_ieee_binary32 and target_semantics_faithful"
     ["channel_bound_under_rust_contract", "rust_lowering_relative", "rust_exp_within_bound",
       "rust_f32_is_ieee_binary32", "target_semantics_faithful"] with
@@ -117,7 +117,7 @@ def channelRust : EvidentStd.Assurance.Claim :=
   | none => ⟨"channel_error_bound_rust", .unknown, "a premise is missing", "", [], []⟩
 
 /-- A derived claim as a manifest claim (its premises and assumptions are rendered separately). -/
-def ofStd (c : EvidentStd.Assurance.Claim) : Claim := ⟨c.id, c.status, c.evidence, c.scope⟩
+def ofStd (c : Evident.Verification.Assurance.Claim) : Claim := ⟨c.id, c.status, c.evidence, c.scope⟩
 
 /-- Every claim, as the requirement checker reads them. -/
 def all : List Claim := base ++ [ofStd channelRust]
@@ -154,7 +154,7 @@ def assumedJson (r : AssumedRecord) : String :=
     ("status", Json.str "assumed"), ("claim", Json.str r.claim)]
 
 /-- A derived claim with its premises and the assumptions it carries. -/
-def derivedJson (c : EvidentStd.Assurance.Claim) : String :=
+def derivedJson (c : Evident.Verification.Assurance.Claim) : String :=
   Json.inlineObject [("claim", Json.str c.id), ("status", Json.str (Status.text c.status)),
     ("evidence", Json.str c.evidence), ("scope", Json.str c.scope),
     ("premises", "[" ++ ", ".intercalate (c.premises.map Json.str) ++ "]"),

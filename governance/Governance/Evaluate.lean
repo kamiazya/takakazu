@@ -12,13 +12,13 @@ means is stated separately, as propositions, in `Governance.Spec`, and the theor
 prove that the two agree.
 
 The policy is a parameter, so that the theorems hold of every policy; the command
-(`Assess.lean`) only ever evaluates `V2.policy`, compiled in, never a policy read from its
+(`Assess.lean`) only ever evaluates `V5.policy`, compiled in, never a policy read from its
 input.
 -/
 
 namespace Governance
 
-open EvidentStd.Assurance (Status)
+open Evident.Verification.Assurance (Status)
 
 /-- What an assessment is asked about: one result, at one revision, for one destination, on
 one scope, with the evidence of one snapshot. Observations are carried into the report and

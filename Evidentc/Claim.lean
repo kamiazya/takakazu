@@ -1,5 +1,5 @@
 import Evidentc.Json
-import EvidentStd.Assurance
+import Evident.Verification.Assurance
 
 /-!
 # Claims, their manifest rendering, and the requirement checker
@@ -31,19 +31,19 @@ requirement on the code in general. (A build profile is not a requirement profil
 of requirements below.)
 
 The statuses, their order, how claims combine and the requirement check are the
-assurance model of evident-std (`EvidentStd.Assurance`). `Status` is its type. A
+assurance model of evident (`Evident.Verification.Assurance`). `Status` is its type. A
 manifest claim has no premises and no assumptions; `Claim.toStd` reads it as a claim of
 that model.
 
 A requirement asks that a claim reach a level (`Level`): proven, or at least tested.
 `runCheck` reads requirements as `claim=level,claim=level`, checks them with
-`EvidentStd.Assurance.check`, and reports every one that the claims do not meet.
+`Evident.Verification.Assurance.check`, and reports every one that the claims do not meet.
 -/
 
 namespace Evidentc
 
-/-- The status of a claim, as defined by evident-std. -/
-abbrev Status := EvidentStd.Assurance.Status
+/-- The status of a claim, as defined by evident. -/
+abbrev Status := Evident.Verification.Assurance.Status
 
 /-- The status as written in manifests. -/
 def Status.text : Status → String
@@ -61,7 +61,7 @@ structure Claim where
 
 /-- A manifest claim as a claim of the assurance model, with no premises and no
 assumptions. -/
-def Claim.toStd (c : Claim) : EvidentStd.Assurance.Claim :=
+def Claim.toStd (c : Claim) : Evident.Verification.Assurance.Claim :=
   { id := c.id, status := c.status, evidence := c.evidence, scope := c.scope,
     premises := [], assumptions := [] }
 
@@ -112,7 +112,7 @@ def claimsWellFormed (cs : List Claim) (ps : List BuildProfileClaim) : Bool :=
 /-- Build-profile claims change no requirement on an id that none of them has: such a requirement is
 satisfied with them exactly when it is satisfied by the other claims alone. -/
 theorem satisfied_withBuildProfiles {cs : List Claim} {ps : List BuildProfileClaim}
-    {r : EvidentStd.Assurance.Requirement} (h : ∀ p ∈ ps, p.id ≠ r.claim) :
+    {r : Evident.Verification.Assurance.Requirement} (h : ∀ p ∈ ps, p.id ≠ r.claim) :
     r.Satisfied ((withBuildProfiles cs ps).map Claim.toStd) ↔ r.Satisfied (cs.map Claim.toStd) := by
   have hnone :
       ((ps.map BuildProfileClaim.toClaim).map Claim.toStd).find? (·.id == r.claim) = none := by
@@ -121,7 +121,7 @@ theorem satisfied_withBuildProfiles {cs : List Claim} {ps : List BuildProfileCla
     simp only [List.map_map, List.mem_map, Function.comp_apply] at hc
     obtain ⟨p, hp, rfl⟩ := hc
     simpa [Claim.toStd] using h p hp
-  simp only [EvidentStd.Assurance.Requirement.Satisfied, withBuildProfiles, List.map_append,
+  simp only [Evident.Verification.Assurance.Requirement.Satisfied, withBuildProfiles, List.map_append,
     List.find?_append, hnone, Option.or_none]
 
 /-! ## Requirements -/
@@ -148,7 +148,7 @@ def Level.toStatus : Level → Status
   | .tested => .tested
 
 /-- Whether a claim with status `s` meets level `l`: `s` is at least as strong as the
-level's status in the order of evident-std. -/
+level's status in the order of evident. -/
 def Level.satisfiedBy (l : Level) (s : Status) : Bool :=
   l.toStatus.ble s
 
@@ -167,7 +167,7 @@ theorem Level.satisfiedBy_tested (s : Status) :
 
 /-- The profile written as `spec` (`claim=level,claim=level`), in its order. An error
 for the first malformed item or unknown level. -/
-def parseProfile (spec : String) : Except String EvidentStd.Assurance.Profile :=
+def parseProfile (spec : String) : Except String Evident.Verification.Assurance.Profile :=
   (spec.splitOn ",").mapM fun item =>
     match item.splitOn "=" with
     | [id, lvl] =>
@@ -177,7 +177,7 @@ def parseProfile (spec : String) : Except String EvidentStd.Assurance.Profile :=
     | _ => throw s!"bad requirement {item}"
 
 /-- The message for a requirement that `claims` do not meet. -/
-def unmetMessage (claims : List Claim) (r : EvidentStd.Assurance.Requirement) : String :=
+def unmetMessage (claims : List Claim) (r : Evident.Verification.Assurance.Requirement) : String :=
   match claims.find? (·.id == r.claim) with
   | none => s!"{r.claim}: no such claim"
   | some c =>
@@ -185,26 +185,26 @@ def unmetMessage (claims : List Claim) (r : EvidentStd.Assurance.Requirement) : 
 
 /-- The requirements in `spec` (`claim=level,claim=level`) that `claims` do not meet,
 one message each, in the order of `spec`: the failing requirements of
-`EvidentStd.Assurance.check`. An error for a malformed item or an unknown level;
+`Evident.Verification.Assurance.check`. An error for a malformed item or an unknown level;
 nothing is reported then. -/
 def unmetRequirements (claims : List Claim) (spec : String) : Except String (List String) := do
   let p ← parseProfile spec
-  match EvidentStd.Assurance.check (claims.map Claim.toStd) p with
+  match Evident.Verification.Assurance.check (claims.map Claim.toStd) p with
   | .met => pure []
   | .unmet f => pure (f.map (unmetMessage claims))
 
 /-- `unmetRequirements` reports nothing exactly when every requirement of the parsed
 profile is satisfied in the assurance model. -/
 theorem unmetRequirements_eq_nil_iff {claims : List Claim} {spec : String}
-    {p : EvidentStd.Assurance.Profile} (hp : parseProfile spec = .ok p) :
+    {p : Evident.Verification.Assurance.Profile} (hp : parseProfile spec = .ok p) :
     unmetRequirements claims spec = .ok [] ↔
       ∀ r ∈ p, r.Satisfied (claims.map Claim.toStd) := by
-  rw [← EvidentStd.Assurance.check_met_iff]
+  rw [← Evident.Verification.Assurance.check_met_iff]
   simp only [unmetRequirements, hp, bind, Except.bind]
-  cases h : EvidentStd.Assurance.check (claims.map Claim.toStd) p with
+  cases h : Evident.Verification.Assurance.check (claims.map Claim.toStd) p with
   | met => simp [pure, Except.pure]
   | unmet f =>
-    have hne := (EvidentStd.Assurance.check_unmet_iff.1 h).2
+    have hne := (Evident.Verification.Assurance.check_unmet_iff.1 h).2
     cases f with
     | nil => exact absurd rfl hne
     | cons _ _ => simp [pure, Except.pure]

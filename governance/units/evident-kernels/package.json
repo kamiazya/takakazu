@@ -13,5 +13,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "the kernels of several models in one crate, as Rust modules and the WESL package evident_kernels, Lean v4.19.0"
+ "scope": "the kernels of several models in one crate, as Rust modules and the WESL package evident_kernels, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "eba647486ab0c46770c277ebe6e6cccd116bbaa9",
+  "path": "experiments/evident-kernels",
+  "last-revision": "eba647486ab0c46770c277ebe6e6cccd116bbaa9"
+ }
 }

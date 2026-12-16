@@ -92,17 +92,7 @@ from pathlib import Path
 # report under "intended". An entry that matches no finding is itself reported (X-stale),
 # so that the list cannot outlive what it excuses.
 ALLOWED = {
-    ("W-axioms", "ir-fuzz"): "an executable only: it has no theorems of its own",
-    ("W-axioms", "placement-policy"): "its theorems are those of governance/, whose axioms it checks",
-    ("W-readme", "placement-policy"): "documented by docs/placement-policy.md",
-    ("W-lakefile", "placement-policy"): "it builds governance/, not a package of its own",
-    ("W-block", "placement-policy"): "it ends with `OK: placement policy`",
-    ("W-shared-build", "placement-policy"): "it builds governance/, which requires evident-std only",
-    ("W-shared-build", "contract-vacuity"): "it requires evident-std only, not the shared library",
-    ("W-shared-build", "ir-fuzz"): "it builds the shared library, which builds evident-std",
-    ("W-shared-build", "evident-kernels"): "the experiments it requires build both on their own",
-    ("E-reach", "placement-policy"): "its check.sh runs this lint and scripts/placement-collect.py, "
-                                     "which read every experiment, on the root of the repository",
+    ("W-shared-build", "contract-vacuity"): "it requires evident only, not the shared library",
 }
 
 END = r"(\s+#.*)?$"  # A line may end with a comment.
@@ -526,15 +516,22 @@ def lint(root, allowed):
         root_toolchain = read(root / "lean-toolchain").strip()
     # A unit of an experiment that no longer exists, and a unit that has moved to an external
     # research repository (its key `external`) while its experiment is still here. That every
-    # experiment has a unit is checked by experiments/placement-policy/collect_checks.py, not
-    # here. The units are the files governance/units/<experiment>/<name>.json, one unit each;
+    # experiment has a unit is checked by governance/checks/collect_checks.py, not
+    # here. The units are the files governance/units/<group>/<name>.json, one unit each;
     # the layout and the key `external` themselves are checked by scripts/placement-collect.py.
     experiments, moved = set(), set()
     for unit_path in sorted((root / "governance" / "units").glob("*/*.json")):
         unit = read_json(unit_path, dict)
         experiment = unit.get("experiment")
+        owner = unit.get("owner")
+        if experiment is None and isinstance(owner, str) and (
+                owner.startswith("tests/") or owner.split(".")[0] in ("Evident", "Evidentc")):
+            # a unit placed in a test suite or a library; its owner is checked by
+            # placement-collect.py
+            continue
         if not isinstance(experiment, str):
-            raise InputError(unit_path, 'a unit must be a JSON object with an "experiment"')
+            raise InputError(unit_path, 'a unit must be a JSON object with an "experiment", '
+                             'or an "owner" under tests/ or a module of Evident or Evidentc')
         (moved if "external" in unit else experiments).add(experiment)
     for extra in sorted(experiments):
         if not (exp_dir / extra).is_dir():

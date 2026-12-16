@@ -1,4 +1,4 @@
-import EvidentStd.Assurance
+import Evident.Verification.Assurance
 
 /-!
 # The domain model of the placement policy
@@ -9,7 +9,7 @@ assessed (a versioned result), where it may go (a destination), what a destinati
 assessment and an admission record. It contains definitions only. The policy itself, as
 data, is `Governance.Policy`; its evaluation and the theorems about it are separate.
 
-The statuses and their precedence are those of evident-std (`EvidentStd.Assurance.Status`):
+The statuses and their precedence are those of evident (`Evident.Verification.Assurance.Status`):
 a requirement names the statuses that meet it, and a piece of evidence meets it when its
 status is at least one of them.
 
@@ -19,7 +19,7 @@ collector supplies. Whether those facts are true is outside the model.
 
 namespace Governance
 
-open EvidentStd.Assurance (Status)
+open Evident.Verification.Assurance (Status)
 
 /-- A stable identifier of a result: `<experiment>/<unit>` for a result of an experiment
 (for example `prefix-xor/composition`), or a path-like name for a result outside `experiments/`.

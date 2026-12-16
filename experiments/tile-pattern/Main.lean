@@ -16,9 +16,10 @@ the emitted functions (`Evidentc.Cost`), the member `cost` of the manifest, whic
 compares with the committed `cost.json`.
 
 `rust-crate` and `wesl-crate` print the files of `rust` and `wesl` with the end of the doc comment
-naming `TilePattern.program_eval` (the program returns the model on every input), for
-crates/evident-kernels; `rust` and `wesl` keep the earlier text, which says that this is tested on
-the vectors, so that the files that the runs of this experiment name do not change.
+naming `TilePattern.program_eval` (the program returns the model on every input); they wrote the
+files of the retired crate evident-kernels, and no check uses them now. `rust` and `wesl` keep the
+earlier text, which says that this is tested on the vectors, so that the files that the runs of
+this experiment name do not change.
 
 Usage: `lake exe generate (rust | wesl | rust-crate | wesl-crate | vectors | rust-masked |
 wesl-masked | vectors-masked | rust-pixel | wesl-pixel | vectors-pixel | manifest | cost)`.
@@ -56,8 +57,7 @@ def weslTemplate : String :=
 /-- The end of the doc comment of `rustTemplate`, `$program_claim`: what is known of
 `TilePattern.program` against the model. `stale` is the text of `generate rust`, which predates
 `TilePattern.program_eval` and is kept so that the files of the runs that name it do not change;
-otherwise the text of `generate rust-crate` (for crates/evident-kernels), which names the
-theorem. -/
+otherwise the text of `generate rust-crate`, which names the theorem. -/
 def rustProgramClaim (stale : Bool) : String :=
   if stale then
     "/// TilePattern.program returns, on every list of arguments; that the program is the model\n" ++
@@ -68,7 +68,7 @@ def rustProgramClaim (stale : Bool) : String :=
     "/// input.\n"
 
 /-- The end of the comment of `weslTemplate`, as `rustProgramClaim` (`generate wesl`, whose text
-the GPU record of experiments/gpu-conformance/run-tile-pattern.sh names by its SHA-256, and
+the GPU record of tests/gpu-conformance/run-tile-pattern.sh names by its SHA-256, and
 `generate wesl-crate`). -/
 def weslProgramClaim (stale : Bool) : String :=
   if stale then
@@ -302,7 +302,7 @@ example := @ignoresScale_refuted
 /-- The claims `cpu_gpu_agreement_rust` and `cpu_gpu_agreement_wesl`: one run compares the
 WGSL on the GPU with the Rust on the CPU, so the claim of each target has the same text. -/
 def cpuGpuAgreement (id : String) : Claim :=
-  ⟨id, .tested, "experiments/gpu-conformance/run-tile-pattern.sh (run by hand, not in CI), recorded in experiments/gpu-conformance/records/tile-pattern.json (run of 2026-12-05): the emitted WGSL tile_pattern_word on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native implementation of the model; negative controls with the byte read at a wrong position and with the bit order of the pattern reversed each fail",
+  ⟨id, .tested, "tests/gpu-conformance/run-tile-pattern.sh (run by hand, not in CI), recorded in tests/gpu-conformance/records/tile-pattern.json (run of 2026-12-05): the emitted WGSL tile_pattern_word on Mesa lavapipe (mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\", a CPU Vulkan driver) through wgpu 30.0.2, against the emitted Rust compiled by rustc 1.97.1 (release profile) on x86_64 Linux and a native implementation of the model; negative controls with the byte read at a wrong position and with the bit order of the pattern reversed each fail",
     s!"bitwise: on the {vectorInputs.length} inputs of `generate vectors` and 4194304 pseudo-random inputs, every output word was equal to the CPU (0 mismatched words), and the emitted Rust equal to the native implementation (0 mismatched words). Says nothing about other inputs, drivers or GPU hardware"⟩
 
 /-- The claims `pixel_host_iteration_rust` and `pixel_host_iteration_wesl`: the same

@@ -9,7 +9,7 @@
 # Requires out/assumed_ops.wesl (run check.sh first), cargo and rustc, and the lavapipe ICD.
 # Steps:
 # 1. build the host gpu/ (cargo --offline --locked; its Cargo.lock is that of
-#    experiments/gpu-conformance, pruned to the crates this host uses);
+#    tests/gpu-conformance, pruned to the crates this host uses);
 # 2. run it on exp_native of the emitted WGSL: every magnitude of the domain whose low 5 bits are
 #    zero, with both signs, and 2^24 pseudo-random inputs (seed 0). Its exit code (0: no input
 #    outside the bound, 1: some) is recorded, not required: H6 is the observation;

@@ -21,7 +21,7 @@
 # +0, and a +0 result changed to a NaN, each fail with exactly one mismatch).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
-# experiments/gpu-conformance/run-exp.sh (records/exp.json), by scripts/tested-claims.py verify
+# tests/gpu-conformance/run-exp.sh (records/exp.json), by scripts/tested-claims.py verify
 # with the rules in tested-claims.txt; a copy with a wrong count must fail that verification.
 #
 # The generator imports ExpF32.Kernel only (Lean core and evidentc), so building it does not

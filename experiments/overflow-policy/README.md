@@ -96,7 +96,7 @@ The sums are written as expression trees, so `a + b` is printed at each use; the
 | The AST semantics agree with rustc and WGSL on the emitted subset; `as` and `bitcast` keep the bits of an `i32` | assumed | Rust reference, WGSL specification (manifest claims `rust_semantics_faithful`, `wgsl_semantics_faithful`, `signed_bits_assumed`) |
 | The printers print the ASTs | assumed | not proven; rustc and naga accept the output |
 | The compiled Rust equals the vectors and the standard library's `wrapping_add`, `saturating_add`, `checked_add`, `u64`/`i64` sums, `try_from` and `u8::saturating_add` | tested | `vectors_cpu.rs`: 55250 vectors and 2^24 argument pairs |
-| On Mesa lavapipe, the WGSL functions equal the Rust functions on every result word | tested | `experiments/gpu-conformance/run-overflow-policy.sh`, record `records/overflow-policy.json` (claim `cpu_gpu_agreement`) |
+| On Mesa lavapipe, the WGSL functions equal the Rust functions on every result word | tested | `tests/gpu-conformance/run-overflow-policy.sh`, record `records/overflow-policy.json` (claim `cpu_gpu_agreement`) |
 | The WGSL functions on other drivers or GPU hardware | unknown | not tested |
 | Other operations (subtraction, multiplication, shifts, division), other widths, widening conversions in code, and a policy chosen per operation inside a larger model | unknown | not defined or lowered here (claim `other_operations`) |
 
@@ -108,6 +108,6 @@ None of the proofs uses `bv_decide`, so none trusts the Lean compiler through `L
 
 The vectors (`generate vectors`, lines `name args = results`) are, for each function, every pair (or every value) of 14 edge values (the ends of the `u32`, `i32` and byte ranges and their neighbours), then 4096 arguments from a SplitMix64 sequence; `generate vectors` fails unless each program returns its policy, computed from the definitions of `Policy.lean`.
 
-The GPU run is by hand: `bash experiments/gpu-conformance/run-overflow-policy.sh` (after this check, which leaves the generated files in `out/`) calls the 13 WGSL functions from one compute entry on Mesa lavapipe and compares every result word with the Rust functions, with two negative controls (see the README of `experiments/gpu-conformance`). Its record is `experiments/gpu-conformance/records/overflow-policy.json`, which the claim `cpu_gpu_agreement` names and `check.sh` verifies.
+The GPU run is by hand: `bash tests/gpu-conformance/run-overflow-policy.sh` (after this check, which leaves the generated files in `out/`) calls the 13 WGSL functions from one compute entry on Mesa lavapipe and compares every result word with the Rust functions, with two negative controls (see the README of `tests/gpu-conformance`). Its record is `tests/gpu-conformance/records/overflow-policy.json`, which the claim `cpu_gpu_agreement` names and `check.sh` verifies.
 
 The claims about the generated code, each with its status, evidence and scope, are in the manifest (`lake exe generate manifest`); `check.sh` verifies the tested ones against what it and the GPU record observed.

@@ -94,16 +94,19 @@ def check (g : Graph) (roots allowed : List String) : Verdict :=
 by destination; `none` for a destination with no closure criterion. Lean core is not a Lake
 package and never appears in the graph.
 
-A shared core allows its own package (`evidentc`, `evident-std`): a result for it is
+A shared core allows its own package (`evidentc`, `evident`): a result for it is
 incubated in an experiment that requires that package, and once admitted it is part of that
 package. Allowing a package does not allow what it requires: the check walks through it, so
-`evidentc` passes only while it requires nothing beyond `evident-std` (`Example`). -/
+`evidentc` passes only while it requires nothing beyond `evident` (`Example`).
+
+Shared mathematics also allows `evident`, so that a result built on mathlib can use the
+lightweight shared library; it still forbids `evidentc`, the compiler (version 4). -/
 def allowedFor : Destination → Option (List String)
-  | .evidentcCore => some ["evidentc", "evident-std"]
-  | .evidentStdCore => some ["evident-std"]
+  | .evidentcCore => some ["evidentc", "evident"]
+  | .evidentStdCore => some ["evident"]
   | .sharedMath =>
     some ["mathlib", "plausible", "LeanSearchClient", "importGraph", "proofwidgets", "aesop",
-      "Qq", "batteries", "Cli"]
+      "Qq", "batteries", "Cli", "evident"]
   | _ => none
 
 /-! ## Correctness -/
@@ -266,15 +269,16 @@ theorem check_ok_iff {g : Graph} {roots allowed : List String} :
 
 The rule of each shared core on small graphs. An experiment that requires the destination's
 own package, and nothing else, is allowed; one that also requires mathlib or another
-experiment is forbidden, as is one that requires the package of the other core; and an
+experiment is forbidden, as is one that requires the package of the other core; shared
+mathematics allows mathlib and `evident` but not `evidentc`; and an
 `evidentc` that required mathlib would make the experiment forbidden, because the check walks
 through the packages it allows. -/
 
 namespace Example
 
-/-- The shared packages as the repository has them: `evidentc` requires `evident-std`, which
+/-- The shared packages as the repository has them: `evidentc` requires `evident`, which
 requires nothing. -/
-def shared : List (String × List String) := [("evidentc", ["evident-std"]), ("evident-std", [])]
+def shared : List (String × List String) := [("evidentc", ["evident"]), ("evident", [])]
 
 /-- The closure of the experiment package `exp/package`, which requires `reqs`, for `d`. -/
 def verdict (d : Destination) (reqs : List String)
@@ -293,14 +297,25 @@ theorem evidentcCore_forbids_experiment :
 
 theorem evidentcCore_forbids_through_evidentc :
     verdict .evidentcCore ["evidentc"]
-      [("evidentc", ["evident-std", "mathlib"]), ("evident-std", []), ("mathlib", [])] =
+      [("evidentc", ["evident", "mathlib"]), ("evident", []), ("mathlib", [])] =
       .forbidden ["mathlib"] := by decide
 
-theorem evidentStdCore_allows_evidentStd : verdict .evidentStdCore ["evident-std"] = .ok := by
+theorem evidentStdCore_allows_evident : verdict .evidentStdCore ["evident"] = .ok := by
   decide
 
 theorem evidentStdCore_forbids_evidentc :
     verdict .evidentStdCore ["evidentc"] = .forbidden ["evidentc"] := by decide
+
+theorem sharedMath_allows_mathlib_and_evident :
+    verdict .sharedMath ["mathlib", "evident"] (("mathlib", []) :: shared) = .ok := by decide
+
+theorem sharedMath_forbids_evidentc :
+    verdict .sharedMath ["mathlib", "evidentc"] (("mathlib", []) :: shared) =
+      .forbidden ["evidentc"] := by decide
+
+theorem sharedMath_forbids_through_evident :
+    verdict .sharedMath ["evident"] [("evident", ["evidentc"]), ("evidentc", [])] =
+      .forbidden ["evidentc"] := by decide
 
 end Example
 

@@ -1,12 +1,12 @@
 # The tested claims of `lake exe generate manifest`, and the values of them that check.sh
 # observes (out/tested-claims.json). check.sh fails unless each rendered text below occurs in
 # the claim. Format: scripts/tested-claims.py.
-record gpu ../gpu-conformance/records/storage.json
+record gpu ../../tests/gpu-conformance/records/storage.json
 kernel_validates	naga --input-kind wgsl (naga-cli {naga-cli}) on `generate kernel`, `generate kernel-no-bounds` and `generate loop-wesl`
 lean_kernel_matches_loop	(Kernel.dispatch over the {compare.ids} ids of whole workgroups of 8 × 8
 lean_kernel_matches_loop	bit for bit on the {compare.count} pairs of fields of `generate vectors`
 lean_kernel_matches_loop	differs from the loop program on {compare.mutant} of them
-gpu_values	recorded in experiments/gpu-conformance/records/storage.json (run of {gpu.date})
+gpu_values	recorded in tests/gpu-conformance/records/storage.json (run of {gpu.date})
 gpu_values	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}
 gpu_values	compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
 gpu_values	on {gpu.storage.total.pairs} pairs of fields
@@ -24,7 +24,7 @@ uniform_negative_controls	on {ucompare.same}, per set default {ucompare.set.defa
 uniform_negative_controls	has no value on {ucompare.u32} of
 uniform_as_element_control	differs from the program on {ucompare.aelem} of the
 uniform_as_element_control	per set default {ucompare.aset.default.aelem}, undamped {ucompare.aset.undamped.aelem}, negative_b {ucompare.aset.negative_b.aelem}, a_inf {ucompare.aset.a_inf.aelem}, b_nan {ucompare.aset.b_nan.aelem}, d_neg_inf {ucompare.aset.d_neg_inf.aelem}.
-uniform_gpu_values	recorded in experiments/gpu-conformance/records/storage.json (run of {gpu.date})
+uniform_gpu_values	recorded in tests/gpu-conformance/records/storage.json (run of {gpu.date})
 uniform_gpu_values	on Mesa lavapipe (mesa-vulkan-drivers {gpu.package.mesa-vulkan-drivers}, adapter "{gpu.adapter}", a CPU Vulkan driver) through wgpu {gpu.crate.wgpu}, host compiled by rustc {gpu.rustc} (release profile) on {gpu.host}
 uniform_gpu_values	the wave sets default, undamped and negative_b had {gpu.uniform.wave default.compared}, {gpu.uniform.wave undamped.compared} and {gpu.uniform.wave negative_b.compared} of {gpu.uniform.wave default.vectors} vectors compared, with {gpu.uniform.wave default.mismatched}, {gpu.uniform.wave undamped.mismatched} and {gpu.uniform.wave negative_b.mismatched} mismatched values, and the gather {gpu.uniform.gather.compared} of {gpu.uniform.gather.vectors}, with {gpu.uniform.gather.mismatched} mismatched values
 uniform_gpu_values	are not compared: {gpu.uniform.wave a_inf.identical}, {gpu.uniform.wave b_nan.identical} and {gpu.uniform.wave d_neg_inf.identical} of {gpu.uniform.wave a_inf.vectors} left arrays equal

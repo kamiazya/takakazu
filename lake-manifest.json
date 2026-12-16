@@ -3,7 +3,7 @@
  "packages":
  [{"type": "path",
    "scope": "",
-   "name": "«evident-std»",
+   "name": "evident",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
    "dir": "./std",

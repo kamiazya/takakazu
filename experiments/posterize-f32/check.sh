@@ -32,7 +32,7 @@
 # on a fixed list of bit patterns and all ordered pairs of them (select_le_cpu.rs).
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
-# experiments/gpu-conformance/run-posterize.sh (records/posterize.json), by
+# tests/gpu-conformance/run-posterize.sh (records/posterize.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count must fail that verification.
 #
 # Usage: bash experiments/posterize-f32/check.sh

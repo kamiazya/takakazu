@@ -1,5 +1,5 @@
 // Conversions of experiments/conversions written with WGSL's own built-ins, for a run on a GPU
-// (experiments/gpu-conformance/run-conversions.sh, by hand, not in CI). Hand-written, not
+// (tests/gpu-conformance/run-conversions.sh, by hand, not in CI). Hand-written, not
 // generated and not proven. Every function takes and returns a u32 word: an f32 as its bits, an
 // i32 as its two's complement bits.
 //

@@ -12,7 +12,7 @@ the default policy, rejected by the strict policy unless marked intended
 (`empty_default`, `empty_strict`, `empty_strict_intended`).
 -/
 
-open EvidentStd.Assurance
+open Evident.Verification.Assurance
 
 namespace ContractVacuity.Controls
 

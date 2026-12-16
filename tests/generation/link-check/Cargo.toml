@@ -1,0 +1,13 @@
+# A consumer of the WESL package of the reference crate (expected/), used by check.sh: it links
+# WESL entry modules that import from the package with the wesl compiler. Not distributed.
+[package]
+name = "generation-link-check"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.97.1"
+license = "LicenseRef-AGPL-3.0-only-with-takakazu-output-exception"
+publish = false
+
+[dependencies]
+generation-reference = { path = "../expected" }
+wesl = "=0.6.0"

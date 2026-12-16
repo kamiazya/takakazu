@@ -107,7 +107,7 @@ Readings where the prose leaves room, each the stricter one:
 (the default) Lean 4.19 runs about one thread per theorem of the module at once, and each
 thread reserves a stack and its own region of the allocator: with the 79 theorems here that
 reserved about 4.1 GiB of virtual memory, above the bound of
-experiments/placement-policy/check.sh. One after another, the module stays below 1.5 GiB. -/
+governance/check.sh. One after another, the module stays below 1.5 GiB. -/
 set_option Elab.async false
 
 namespace Governance
@@ -117,8 +117,8 @@ namespace Lifecycle
 /-- A pull request that places or creates a result, as far as the lifecycle needs it: what it
 places, which units it adds to or changes in `governance/units/`, and whether it also
 changes the rest of the policy (`docs/placement-policy.md`, `governance/` apart from those units,
-the placement rule of `AGENTS.md`), the evaluator (`experiments/placement-policy/`, and what defines
-the required checks of CI and the evidence they produce: `.github/workflows/`,
+the placement rule of `AGENTS.md`), the evaluator (`governance/check.sh` and `governance/checks/`,
+and what defines the required checks of CI and the evidence they produce: `.github/workflows/`,
 `scripts/experiments-matrix.py`, `scripts/placement-collect.py`, and `scripts/tested-claims.py`
 and `scripts/check-axioms.py`, which verify the evidence of every experiment's tested claims and
 axioms) or the evidence of another result. -/
@@ -133,7 +133,12 @@ structure PullRequest where
   changesOtherEvidence : Bool
   /-- The results whose units the pull request adds to `governance/units/`. -/
   unitsAdded : List ResultId := []
-  /-- The pull request changes or removes a unit that `governance/units/` already has. -/
+  /-- The pull request changes or removes a unit that `governance/units/` already has. The
+  change that places its own result is not counted: in the unit of that result, the owner set
+  to the destination's owner, and the key `experiment` removed with the experiment, and, for a
+  result moved into `Evident` or `Evidentc`, its modules and theorems renamed to where it now
+  lies and its key `manifests` removed (`docs/placement-policy.md`, Before 0.1, condition 5);
+  whether a change is only that is read by the independent reviewer, as an added unit is. -/
   changesUnits : Bool := false
   /-- The author of the pull request (a person or an agent). -/
   author : String := ""
@@ -144,11 +149,11 @@ structure PullRequest where
   reviewedAt : Option Revision := none
   /-- The required checks of CI passed at the head of the pull request. -/
   ciGreen : Bool := false
-  /-- The assessment that the pull request carries is the one that the `placement report` job of
-  CI made for its current head (run on the merge commit of that head, as CI checks out a pull
-  request), cited by the link to that run and unedited; a run for an earlier head does not
-  count. -/
-  ciAssessment : Bool := false
+  /-- The head that the `placement report` run cited by the pull request was made for (run on
+  the merge commit of that head, as CI checks out a pull request), or `none` when it cites
+  none; the assessment it carries is that run's, cited by the link to the run and unedited. A
+  run for an earlier head does not count (`delegates`). -/
+  ciAssessedAt : Option Revision := none
   /-- The gaps of the assessment that the pull request states, by criterion and reason. -/
   statedGaps : List (CriterionId × GapReason) := []
   deriving DecidableEq, Repr
@@ -190,7 +195,7 @@ the assessment. -/
 def PullRequest.delegates (pr : PullRequest) (a : Assessment) : Bool :=
   a.destination != .retain &&
     (a.outcome == .eligible || a.outcome == .insufficient) && pr.ciGreen && pr.reviewer != "" &&
-    pr.reviewer != pr.author && pr.reviewedAt == some pr.head && pr.ciAssessment &&
+    pr.reviewer != pr.author && pr.reviewedAt == some pr.head && pr.ciAssessedAt == some pr.head &&
     pr.statedGaps == a.gaps.map fun g => (g.criterion, g.reason)
 
 /-- A maintainer's approval, apart from the binding of the record: an eligible assessment and an
@@ -512,7 +517,7 @@ theorem delegates_iff {pr : PullRequest} {a : Assessment} :
       a.destination ≠ .retain ∧
         (a.outcome = .eligible ∨ a.outcome = .insufficient) ∧ pr.ciGreen = true ∧
         pr.reviewer ≠ "" ∧ pr.reviewer ≠ pr.author ∧ pr.reviewedAt = some pr.head ∧
-        pr.ciAssessment = true ∧
+        pr.ciAssessedAt = some pr.head ∧
         pr.statedGaps = a.gaps.map fun g => (g.criterion, g.reason) := by
   simp [PullRequest.delegates, and_assoc]
 

@@ -4,7 +4,7 @@ import ContractVacuity.Spec
 # A strict policy: required non-vacuity next to evident-std's requirement profiles
 
 evident-std checks a set of claims against a requirement profile
-(`EvidentStd.Assurance.check`). That check is the *default policy* here, unchanged: in
+(`Evident.Verification.Assurance.check`). That check is the *default policy* here, unchanged: in
 particular an empty profile is met by every set of claims (`default_empty`), which is
 intended (a user who requires nothing gets nothing checked).
 
@@ -42,7 +42,7 @@ without a witness; a record of a certificate written as data (outside Lean) woul
 carry that guarantee.
 -/
 
-open EvidentStd.Assurance
+open Evident.Verification.Assurance
 
 namespace ContractVacuity
 

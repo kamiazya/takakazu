@@ -14,7 +14,7 @@ NAME is the directory name: lowercase letters, digits and hyphens. The script wr
   <CamelName>.lean    one theorem to replace
   Axioms.lean         `#print axioms` for that theorem
   check.sh            the blocks that the experiments share: the frame (arguments, PATH, the
-                      trap that names the failed step), the builds of evident-std and of the
+                      trap that names the failed step), the builds of evident and of the
                       shared library on their own, the build of the package, the search for
                       native_decide in every Lean file of the directory and the shared check
                       of axiom reports, every Lean process under a bound of 3 GiB of resident
@@ -32,8 +32,8 @@ copy lacks or contradicts.
                    for the destination D, one of the table of Destinations of
                    docs/placement-policy.md (a destination here is a proposal, not a
                    decision). May be given more than once. Without
-                   it the script prints the entry to add; `experiments/placement-policy/
-                   check.sh` fails while an experiment with a check.sh has no unit.
+                   it the script prints the entry to add; `governance/check.sh`
+                   fails while an experiment with a check.sh has no unit.
   --scope TEXT     The `scope` of that unit: one sentence on what the package holds. Required
                    with --destination.
   --root REPO_ROOT The repository to write to. Default: the repository of this script.
@@ -198,7 +198,7 @@ MANIFEST = """{"version": "1.1.0",
    "configFile": "lakefile.toml"},
   {"type": "path",
    "scope": "",
-   "name": "«evident-std»",
+   "name": "evident",
    "manifestFile": "lake-manifest.json",
    "inherited": true,
    "dir": "./../.././std",
@@ -273,7 +273,7 @@ def unit_path(root, entry):
 
 def policy_destinations(root):
     """The destinations that docs/placement-policy.md defines: the first column of the table
-    of its section Destinations, which experiments/placement-policy/check.sh compares with
+    of its section Destinations, which governance/check.sh compares with
     the machine form in governance/."""
     path = Path(root) / "docs" / "placement-policy.md"
     try:
@@ -393,14 +393,14 @@ def create(root, name, destinations=(), scope=None):
         entry = json.dumps(unit_entry(name, ["<destination>"], "<one sentence>"))
         lines.append(f"add the unit as the file governance/units/{name}/package.json, in the "
                      "format of the others (json.dumps with indent 1), or "
-                     f"experiments/placement-policy/check.sh fails: {entry}")
+                     f"governance/check.sh fails: {entry}")
     lines += ["next:",
               f"  bash experiments/{name}/check.sh",
               "  python3 -I scripts/lint-experiments.py --strict . "
               f"| grep -E '^[EWX]-[a-z0-9-]+ {name}:'   # no line: nothing differs from the others",
               "  python3 -I scripts/experiments-matrix.py . > /dev/null",
               f"  git add experiments/{name} governance/units/{name}",
-              "  bash experiments/placement-policy/check.sh   # the unit, the lakefile, the lint; "
+              "  bash governance/check.sh   # the unit, the lakefile, the lint; "
               "it reads a new experiment only once git tracks it"]
     return lines
 
@@ -586,7 +586,7 @@ def run_cases(root, failures, refusals):
                 and not re.match(r"\s*(#|step |\(cd \.\./\.\./std )", line)]
         unbound = [line for line in runs if '$lean_mem "$rss_kib" -- lake ' not in line]
         if len(runs) != 3 or unbound:
-            failures.append(f"check.sh has {len(runs)} Lean runs beside that of evident-std, "
+            failures.append(f"check.sh has {len(runs)} Lean runs beside that of evident, "
                             f"expected 3, all under the bound; not under it: {unbound}")
         if re.findall(r"^(?:mem\w*|rss)_kib=(\d+)$", check, re.M) != [str(3 * 1024 * 1024)]:
             failures.append("check.sh does not set the one bound of 3 GiB (rss_kib=3145728)")

@@ -62,7 +62,7 @@ jobs:
       - name: Hash the Lean toolchain versions
         id: elan-key
         run: |
-          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain tests/*/lean-toolchain | sha256sum | cut -d' ' -f1)
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - name: Restore elan
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

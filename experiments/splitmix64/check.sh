@@ -17,7 +17,7 @@
 # u64 implementation on 2^25 states.
 # Last, tested claims: the manifest must state what these checks observe (tool versions,
 # counts; out/tested-claims.json) and the committed record of
-# experiments/gpu-conformance/run-splitmix64.sh (records/splitmix64.json), by
+# tests/gpu-conformance/run-splitmix64.sh (records/splitmix64.json), by
 # scripts/tested-claims.py verify with the rules in tested-claims.txt; a copy with a wrong count
 # must fail that verification.
 #

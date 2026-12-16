@@ -4,5 +4,11 @@
  "destinations": [
   "model-kernel"
  ],
- "scope": "f32 intervals rounded outward, their arithmetic and refinement by bisection, as a hand-written Rust prototype, Lean v4.19.0"
+ "scope": "f32 intervals rounded outward, their arithmetic and refinement by bisection, as a hand-written Rust prototype, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "d46f62d5af1384aed4dc4220aa32721c37932829",
+  "path": "experiments/runtime-interval",
+  "last-revision": "d46f62d5af1384aed4dc4220aa32721c37932829"
+ }
 }

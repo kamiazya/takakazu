@@ -73,7 +73,7 @@ the specification excludes (lavapipe's results on the inputs run are within it; 
 - **Manifest**: the claims, and, in this experiment's own manifest, `assumed_operations` (per
   target: the operation, arity, reference, domain, stated bound, source, status and the claim
   that assumes it). The channel's bound on Rust is *derived* with evident-std's
-  `EvidentStd.Assurance.deriveFrom`, so its status `assumed` is computed from its premises, and
+  `Evident.Verification.Assurance.deriveFrom`, so its status `assumed` is computed from its premises, and
   the manifest lists the assumptions it carries.
 
 ## Theorems
@@ -217,7 +217,7 @@ scripts write the committed records in `records/`, against which `check.sh` veri
   and their evidence names that repository and commit; `check.sh` requires it, and checks
   `Binary32Real.exp_f32_error` against `experiments/binary32-real/Axioms.lean`. To run the
   bound layer, check out takakazu at `d4100d6` and run `bash experiments/assumed-ops-bound/check.sh`.
-- **The GPU host has its own `Cargo.lock`**: the lock of `experiments/gpu-conformance`, pruned
+- **The GPU host has its own `Cargo.lock`**: the lock of `tests/gpu-conformance`, pruned
   offline by cargo to the crates this host uses (wgpu 30.0.2, pollster 1.0.3); no new crate. It
   builds with `cargo --offline --locked`.
 - **Control 2 cannot discriminate** on this driver, because the unmutated run fails too (above).

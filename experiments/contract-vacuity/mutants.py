@@ -23,7 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-CONTRACT = Path("../../std/EvidentStd/Contract.lean")
+CONTRACT = Path("../../std/Evident/Verification/Contract.lean")
 TRIVIAL_PREDICATE = [
     ("  | nonzero\n", "  | nonzero\n  /-- Every state. -/\n  | any\n"),
     ("  | .nonzero, x => x ≠ 0\n", "  | .nonzero, x => x ≠ 0\n  | .any, _ => True\n"),
@@ -37,7 +37,7 @@ MUTANTS = {
     # The strict policy ignores certificates: its characterization, the rejection of vacuous
     # and of unreviewed specifications, and the controls fail.
     "strict-ignores-certificates": (
-        ["EvidentStd.Assurance", "ContractVacuity.Spec", "ContractVacuity.Vocabulary",
+        ["Evident.Assurance", "Evident.Verification.Assurance", "ContractVacuity.Spec", "ContractVacuity.Vocabulary",
          "ContractVacuity.Controls"],
         [("Policy", [("(if ks.any (r.meets ·.record) then [] else [.noCertificate r])", "[]")]),
          ("Profiles", [])],
@@ -47,13 +47,13 @@ MUTANTS = {
     ),
     # A review counts as proof of adequacy.
     "review-is-proof": (
-        ["EvidentStd.Assurance"],
+        ["Evident.Assurance", "Evident.Verification.Assurance"],
         [("Spec", [("| .reviewed _ _ => .assumed", "| .reviewed _ _ => .proven")])],
         ["theorem Review.status_ne_proven "],
     ),
     # The strict policy no longer reports an empty profile that is not marked intended.
     "empty-profile-not-reported": (
-        ["EvidentStd.Assurance", "ContractVacuity.Spec", "ContractVacuity.Vocabulary",
+        ["Evident.Assurance", "Evident.Verification.Assurance", "ContractVacuity.Spec", "ContractVacuity.Vocabulary",
          "ContractVacuity.Controls"],
         [("Policy", [("(if p.requirements.isEmpty && !p.allowEmpty then [.emptyProfile] else [])",
                       "[]")]),
@@ -63,7 +63,7 @@ MUTANTS = {
     # The strict policy no longer reports a non-vacuity requirement on a claim that the
     # profile does not require.
     "not-required-not-reported": (
-        ["EvidentStd.Assurance", "ContractVacuity.Spec", "ContractVacuity.Vocabulary",
+        ["Evident.Assurance", "Evident.Verification.Assurance", "ContractVacuity.Spec", "ContractVacuity.Vocabulary",
          "ContractVacuity.Controls"],
         [("Policy", [("(if p.requires r.claim then [] else [.notRequired r])", "[]")]),
          ("Profiles", [])],
@@ -71,7 +71,7 @@ MUTANTS = {
     ),
     # A sample may be empty: tested coverage no longer implies an accepted input.
     "empty-sample": (
-        ["EvidentStd.Assurance"],
+        ["Evident.Assurance", "Evident.Verification.Assurance"],
         [("Spec", [("  | sampled (xs : List α) (ne : xs ≠ []) (h : ∀ x ∈ xs, D x ∧ s.pre x)",
                     "  | sampled (xs : List α) (h : ∀ x ∈ xs, D x ∧ s.pre x)"),
                    ("| .sampled _ _ _ => .tested", "| .sampled _ _ => .tested")])],
@@ -79,14 +79,14 @@ MUTANTS = {
     ),
     # A review may be anonymous.
     "anonymous-review": (
-        ["EvidentStd.Assurance"],
+        ["Evident.Assurance", "Evident.Verification.Assurance"],
         [("Spec", [("  | reviewed (by_ : String) (named : by_ ≠ \"\")", "  | reviewed (by_ : String)"),
                    ("| .reviewed _ _ => .assumed", "| .reviewed _ => .assumed")])],
         ["theorem Review.named_of_assumed "],
     ),
     # A sampled coverage counts as proven coverage.
     "sample-is-proof": (
-        ["EvidentStd.Assurance"],
+        ["Evident.Assurance", "Evident.Verification.Assurance"],
         [("Spec", [("| .sampled _ _ _ => .tested", "| .sampled _ _ _ => .proven")])],
         ["theorem Coverage.covers_of_status "],
     ),
@@ -112,7 +112,7 @@ MUTANTS = {
     # vacuous, and the proof that every predicate has a state outside it fails. The
     # vocabulary then has four contracts, not one.
     "vocabulary-trivial-predicate": (
-        ["EvidentStd.Assurance", "ContractVacuity.Spec"],
+        ["Evident.Assurance", "Evident.Verification.Assurance", "ContractVacuity.Spec"],
         [("contract", TRIVIAL_PREDICATE),
          ("Vocabulary", [("  | .nonzero => 1\n", "  | .nonzero => 1\n  | .any => 0\n"),
                          ("  | .nonzero => 0\n", "  | .nonzero => 0\n  | .any => 0\n")])],

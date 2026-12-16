@@ -68,13 +68,13 @@ What is proven is about the definitions above. Which definitions a target comput
 | `f32` to integer, infinity | saturates | indeterminate under the Finite Math Assumption (§ 15.7.2) | invalid operation | Rust tested; lavapipe observed the clamp of a finite value |
 | `f32` to and from `u32` bits | `to_bits`, `from_bits` (a transmutation) | `bitcast` (§ 17.2.1); a subnormal may be flushed and a NaN or infinity indeterminate (§ 15.7.2) | — (the encoding of § 3.4) | holds by definition in the model; Rust tested on NaN payloads and subnormals; lavapipe observed every bit kept |
 
-The WGSL statements are about a model of the text of the WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026), not of an implementation; `wgsl_spec_examples` only checks the model against the specification's own examples. The lavapipe observations are of one driver version on the recorded inputs (`experiments/gpu-conformance/run-conversions.sh`, `records/conversions.json`); another driver may give other values wherever WGSL leaves them open.
+The WGSL statements are about a model of the text of the WGSL specification (W3C Candidate Recommendation Draft, 28 November 2026), not of an implementation; `wgsl_spec_examples` only checks the model against the specification's own examples. The lavapipe observations are of one driver version on the recorded inputs (`tests/gpu-conformance/run-conversions.sh`, `records/conversions.json`); another driver may give other values wherever WGSL leaves them open.
 
 ## The Rust prototype and the GPU run
 
 `prototype/conversions.rs` writes every conversion with Rust's own operators (`as`, `TryFrom`, `clamp`, `>>`, `f32::to_bits` and `from_bits`), by hand. `vectors_cpu.rs` compares it with `lake exe generate vectors`: 28 functions on 3145 input words (73 boundary words and 3072 pseudo-random ones). Since the vectors are computed from the Lean definitions, this tests the assumption that those definitions are what Rust computes. Nine mutated copies must each fail (a cast through `i64`, an off-by-one bound, zero extension of a signed value, saturation by masking, rounding toward zero, the WGSL clamp at `2^31 - 1`, `/` for `>>`, a bitcast through `+ 0.0`, and `i32` to `f32` through `u32`).
 
-`prototype/conversions.wgsl` writes six of them with WGSL's built-ins; `experiments/gpu-conformance/run-conversions.sh` runs it on lavapipe by hand (not in CI) and records the result, which `check.sh` verifies against the claims. `check.sh` validates the WGSL with naga.
+`prototype/conversions.wgsl` writes six of them with WGSL's built-ins; `tests/gpu-conformance/run-conversions.sh` runs it on lavapipe by hand (not in CI) and records the result, which `check.sh` verifies against the claims. `check.sh` validates the WGSL with naga.
 
 ## Claims
 
@@ -118,7 +118,7 @@ Each tested claim states its counts and versions, and `check.sh` verifies them a
 
 ```sh
 bash experiments/conversions/check.sh
-bash experiments/gpu-conformance/run-conversions.sh   # by hand: needs lavapipe, after check.sh
+bash tests/gpu-conformance/run-conversions.sh   # by hand: needs lavapipe, after check.sh
 ```
 
 `check.sh` needs Lean (elan; the toolchain in `lean-toolchain`), Python 3, rustc 1.97.1 (for example `RUSTUP_TOOLCHAIN=1.97.1`, the version the tested claims name) and naga-cli 30.0.2. It builds evident-std, the shared library and this package (every Lean process under a bound of 3 GiB of resident memory, `scripts/lean-mem.py`), checks the axioms (`propext`, `Classical.choice` and `Quot.sound` only; no `native_decide`), generates the vectors and the manifest, checks the prototype and its mutants, validates the WGSL, and verifies the tested claims. Generated files go to `out/` and `.lake/`, which are not committed.

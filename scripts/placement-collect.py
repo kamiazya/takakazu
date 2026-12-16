@@ -46,10 +46,16 @@ packages that package requires directly by path (a result promoted into evidentc
 experiment); a module that none of them holds, or more than one, is a problem. The dependency
 graph of a set of modules starts from their imports, from the packages that hold them and from
 the Lake requirements of the experiment's package, so its closure is never smaller than what
-that package requires.
+that package requires. A unit owned by a test suite `tests/<suite>` has no experiment: it is
+read with the suite's package and the evidence of the suite's job (`evidence_artifact`). A unit
+owned by a module of Evident or Evidentc without an experiment (a result moved into the
+library) is read in that library's package (std/ or the root) and with the evidence of the
+library suite tests/library: the outcome of its check.sh, and its axiom report axioms.txt,
+read by the names it prints (LIBRARY_SUITE).
 
 LAYOUT. The unit <experiment>/<name> is the file governance/units/<experiment>/<name>.json,
-which holds that unit alone, its `unit` and `experiment` agreeing with the path, written as
+which holds that unit alone, its `unit` and `experiment` (when it has one) agreeing with the
+path, written as
 json.dumps(unit, indent=1, ensure_ascii=False) and a final newline. governance/units/ holds
 nothing else: a directory per experiment, and in it the files of its units. A unit therefore
 cannot be listed twice, and two changes that add different units touch different files. A
@@ -61,11 +67,26 @@ external research repository keeps its file, its name and its other keys, and ha
 `external` (docs/placement-policy.md, Moved to an external research repository): an object
 with exactly the keys of EXTERNAL_KEYS, `repository` as <owner>/<name>, `commit` and
 `last-revision` each a full commit SHA (40 lowercase hexadecimal digits), and `path` a
-relative path with no empty, `.` or `..` component. Its one destination is retain. Anything
-else stops the collector. Whether that commit exists and holds the result at that path, and
-whether last-revision is a commit of this repository, is not read here: the external
-repository is not in the repository, and the pull request that moves the result shows it.
-The unit is assessed as any other; its experiment is gone, so no evidence of it is read.
+relative path with no empty, `.` or `..` component. A unit whose destinations are other
+than the one destination retain is an archived record of an experiment without a consumer
+outside this repository (ARCHIVED below). Anything else stops the collector. Whether that
+commit exists and holds the result at that path, and whether last-revision is a commit of
+this repository, is not read here: the external repository is not in the repository, and
+the pull request that moves the result shows it.
+The unit is assessed as any other; its experiment is gone, so no evidence of it is read,
+its dependency closure included: a destination with a closure criterion (CLOSURE_CRITERIA)
+gets no evidence for that criterion, which stays unknown.
+
+ARCHIVED. An experiment without a consumer outside this repository may be archived in this
+repository itself (docs/placement-policy.md, Archived in this repository): its units keep
+their destinations,
+whatever they are, and gain `external` with `repository` this repository, `commit` and
+`last-revision` the same commit of main at which its check last passed, and `path`
+experiments/<experiment>. For a unit of any destination other than the one destination
+retain, a `commit` other than its `last-revision`, or a `path` other than
+experiments/<experiment>, stops the collector. That `repository` names this repository is
+not read here (the collector does not know the name of the repository it reads); the pull
+request that archives the experiment shows it.
 
 What is read, and the trust boundary of each reading (docs/placement-policy.md, Trust
 boundaries):
@@ -103,10 +124,11 @@ boundaries):
               [target.*]) of each Cargo.toml, and its Cargo.lock, which must exist and hold
               every direct dependency. Cargo edges are facts only: no closure rule reads
               them.
-  CI          For each experiment, the artifact placement-evidence-<experiment>/ of the
-              experiments workflow: envelope.json (the outcome of its check.sh, and the commit
-              it ran on), axioms.txt (the output of `lake env lean Axioms.lean` after a
-              successful check) and the claims manifests under out/. Their content is trusted
+  CI          For each experiment, the directory placement-evidence-<experiment>/ of the
+              experiments workflow (in the artifact of its check job, which the
+              placement-report job moves up): envelope.json (the outcome of its check.sh,
+              and the commit it ran on), axioms.txt (the output of `lake env lean
+              Axioms.lean` after a successful check) and the claims manifests under out/. Their content is trusted
               as written by the workflow at the commit it names; a different commit is a
               problem, and the evidence then does not bind to the revision. A theorem
               counts as proven only on ALLOWED_AXIOMS: in axioms.txt by its report, in a
@@ -168,7 +190,7 @@ ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 # as unknown. This fails closed: a mention of an allowed axiom, or a sentence that denies one,
 # also lowers the claim, and nothing raises one.
 AXIOM_MENTION = re.compile(r"\baxioms?\b|ofReduceBool|sorryAx|trustCompiler", re.I)
-# The order of claim statuses (EvidentStd.Assurance.Status): proven is the top, refuted
+# The order of claim statuses (Evident.Verification.Assurance.Status): proven is the top, refuted
 # the bottom, tested and assumed are incomparable, unknown is below both.
 STATUSES = ("proven", "tested", "assumed", "unknown", "refuted")
 CLOSURE_CRITERIA = {"evidentc-core": "core.dependency-closure",
@@ -359,7 +381,7 @@ class Repo:
             pkg["node"] = self.node_of(rel, pkg["lake"])
             self.packages[rel] = pkg
         # A node is named after its Lake package outside experiments/, and a closure rule
-        # allows nodes by that name (evidentc, evident-std). So the name must stand for one
+        # allows nodes by that name (evidentc, evident). So the name must stand for one
         # package of this repository: two packages with one node name, or a git requirement
         # named like a package of this repository, would let another package pass as the
         # allowed one. Every package involved is read as incomplete, so a closure through it
@@ -699,10 +721,10 @@ class Repo:
     def graph(self, unit, destination):
         """The dependency graph of a unit (a dict read from governance/units/) for a
         destination."""
-        exp = unit["experiment"]
-        pkg = self.packages.get(f"experiments/{exp}")
+        home = package_of(unit)
+        pkg = self.packages.get(home)
         if pkg is None:
-            raise Failure(f"unit {unit['unit']}: no Lake package experiments/{exp}")
+            raise Failure(f"unit {unit['unit']}: no Lake package {home}")
         entries = {}
         if "modules" in unit:
             found, holders, complete = {}, {}, True
@@ -729,7 +751,10 @@ class Repo:
                 # requirements of the experiment's package (docs/placement-policy.md,
                 # Criteria): a unit that imports less than its package still builds only
                 # with what the package requires.
-                entries[unit["unit"]] = sorted(set(found) | set(self.require_nodes(pkg)))
+                own = {pkg["node"]} if library_of(unit) is not None else set()
+                # A unit of a library is part of that library's package, which is therefore in
+                # its closure (its own imports name no package).
+                entries[unit["unit"]] = sorted(set(found) | own | set(self.require_nodes(pkg)))
             todo = list(entries.get(unit["unit"], []))
         else:
             if pkg["complete"]:
@@ -790,14 +815,14 @@ def read_unit_files(root):
     of the unit it holds, and on a governance/units.json, the registry's former place."""
     if (root / "governance" / "units.json").exists():
         raise Failure("governance/units.json: the units are kept one per file, "
-                      f"{UNITS_DIR}/<experiment>/<name>.json; move each unit to its file")
+                      f"{UNITS_DIR}/<group>/<name>.json; move each unit to its file")
     top = root / UNITS_DIR
     if not top.is_dir() or top.is_symlink():
         raise Failure(f"{UNITS_DIR}/: not a directory")
     found = []
     for d in sorted(top.iterdir()):
         if not d.is_dir() or d.is_symlink():
-            raise Failure(f"{UNITS_DIR}/{d.name}: not a directory of the units of an experiment")
+            raise Failure(f"{UNITS_DIR}/{d.name}: not a directory of the units of a group")
         for f in sorted(d.iterdir()):
             rel = f"{UNITS_DIR}/{d.name}/{f.name}"
             if not f.is_file() or f.is_symlink() or f.suffix != ".json":
@@ -809,15 +834,122 @@ def read_unit_files(root):
                 raise Failure(f"{rel}: {e}") from e
             if not isinstance(u, dict):
                 raise Failure(f"{rel}: not a JSON object")
-            if u.get("unit") != f"{d.name}/{f.stem}" or u.get("experiment") != d.name:
+            owner = u.get("owner")
+            if "experiment" not in u and not (type(owner) is str and owner.startswith("tests/")) \
+                    and library_of(u) is None:
+                raise Failure(f"{rel}: unit {u.get('unit')!r} has no experiment; a unit without "
+                              "one is read only when a test suite tests/<suite> or a module of "
+                              "Evident or Evidentc owns it, with the evidence of that suite or "
+                              "of the library suite tests/library")
+            if u.get("unit") != f"{d.name}/{f.stem}" or u.get("experiment", d.name) != d.name:
                 raise Failure(f"{rel}: holds the unit {u.get('unit')!r} of the experiment "
-                              f"{u.get('experiment')!r}; the unit <experiment>/<name> of "
-                              f"<experiment> is the file {UNITS_DIR}/<experiment>/<name>.json")
+                              f"{u.get('experiment')!r}; the unit <group>/<name> (for a unit of "
+                              f"an experiment, <group> is the experiment) is the file "
+                              f"{UNITS_DIR}/<group>/<name>.json")
             if text != unit_text(u):
                 raise Failure(f"{rel}: not in the format of the repository (json.dumps with "
                               "indent 1 and ensure_ascii=False, and a final newline)")
             found.append((rel, u))
     return sorted(found, key=lambda pair: pair[1]["unit"])
+
+
+LEAN_LIBRARIES = {"Evident": "std", "Evidentc": "."}
+# The test suite whose evidence is that of a unit owned by a module of Evident or Evidentc
+# without an experiment: the outcome of its check.sh, which builds both libraries and compares
+# the axioms of all their theorems with tests/library/axioms.txt, and that axiom report.
+LIBRARY_SUITE = "tests/library"
+
+
+def library_of(unit):
+    """The directory of the library package (`std`, or `""` for the root) that holds a unit
+    owned by a module of Evident or Evidentc without an experiment, or None for any other
+    unit."""
+    owner = unit.get("owner")
+    if "experiment" in unit or "external" in unit or type(owner) is not str:
+        return None
+    lib = LEAN_LIBRARIES.get(owner.split(".")[0])
+    return None if lib is None else ("" if lib == "." else lib)
+
+
+def owner_of(unit):
+    """The owner of a unit: its key `owner`, or, without it, `archive` for an external unit and
+    `experiments/<experiment>` for any other (docs/placement-policy.md, Result units)."""
+    if "owner" in unit:
+        return unit["owner"]
+    return "archive" if "external" in unit else f"experiments/{unit['experiment']}"
+
+
+def home_of(unit):
+    """The directory whose package, check, axioms and manifests are the unit's evidence:
+    `experiments/<experiment>` for a unit of an experiment, and otherwise the test suite
+    `tests/<suite>` that owns it, or the library suite for a unit owned by a module of a library
+    (read_unit_files reads no other unit)."""
+    if "experiment" in unit:
+        return f"experiments/{unit['experiment']}"
+    return LIBRARY_SUITE if library_of(unit) is not None else unit["owner"]
+
+
+def package_of(unit):
+    """The directory of the Lake package a unit is read in: its library's for a unit owned by
+    a module of a library without an experiment, and otherwise that of its home."""
+    lib = library_of(unit)
+    return lib if lib is not None else home_of(unit)
+
+
+def evidence_artifact(unit):
+    """The CI artifact of a unit's evidence, and the key and value that its envelope.json must
+    hold: placement-evidence-<experiment> for a unit of an experiment, and
+    placement-evidence-tests-<suite> for a unit of the test suite tests/<suite>, and
+    placement-evidence-tests-library for a unit owned by a module of a library."""
+    if "experiment" in unit:
+        return f"placement-evidence-{unit['experiment']}", "experiment", unit["experiment"]
+    suite = home_of(unit)[len("tests/"):]
+    return f"placement-evidence-tests-{suite}", "suite", suite
+
+
+def owner_problem(root, unit):
+    """Why the owner of a unit is not one of the forms of the policy, or None when it is.
+
+    A module owner (`Evident...`, `Evidentc...`) names a module file or a module directory of
+    that library, and every module of the unit is that module or lies under it; a test suite
+    `tests/<suite>` has its `check.sh`; `experiments/<name>` names the unit's own experiment;
+    `archive` goes with the key `external`, and an external unit has no other owner."""
+    owner = owner_of(unit)
+    if type(owner) is not str:
+        return "owner is not text"
+    if ("external" in unit) != (owner == "archive"):
+        return "the owner archive goes with external, and an external unit has the owner archive"
+    if owner == "archive":
+        return None
+    if owner.startswith("experiments/"):
+        if "experiment" not in unit:
+            return f"the owner {owner} is an experiment, but the unit has none"
+        return (None if owner == f"experiments/{unit['experiment']}"
+                else f"the owner {owner} is not the unit's experiment experiments/{unit['experiment']}")
+    if owner.startswith("tests/"):
+        suite = owner[len("tests/"):]
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", suite) or not (root / owner / "check.sh").is_file():
+            return f"the owner {owner} is not a test suite with a check.sh"
+        return None
+    parts = owner.split(".")
+    if parts[0] in LEAN_LIBRARIES and all(re.fullmatch(r"[A-Z][A-Za-z0-9_]*", p) for p in parts):
+        base = root / LEAN_LIBRARIES[parts[0]] / Path(*parts)
+        if not (base.with_suffix(".lean").is_file() or base.is_dir()):
+            return f"the owner {owner} is not a module or module directory of {parts[0]}"
+        if "modules" not in unit:
+            return f"the owner {owner} is a module, but the unit has no modules"
+        outside = [m for m in unit["modules"] if m != owner and not m.startswith(owner + ".")]
+        if outside:
+            return f"the modules {outside} are not under the owner {owner}"
+        if library_of(unit) is not None:
+            if "manifests" in unit:
+                return (f"the owner {owner} has no experiment, and a unit without one reads no "
+                        "manifests")
+            if not (root / LIBRARY_SUITE / "check.sh").is_file():
+                return f"the owner {owner} has no experiment, and {LIBRARY_SUITE} has no check.sh"
+        return None
+    return (f"the owner {owner!r} is not a module of Evident or Evidentc, tests/<suite>, "
+            "experiments/<name> or archive")
 
 
 def external_problem(unit):
@@ -826,8 +958,6 @@ def external_problem(unit):
     e = unit["external"]
     if not isinstance(e, dict) or set(e) != set(EXTERNAL_KEYS):
         return "external must have exactly the keys " + ", ".join(EXTERNAL_KEYS)
-    if unit["destinations"] != ["retain"]:
-        return "a unit moved to an external repository has the one destination retain"
     if not isinstance(e["repository"], str) or not REPOSITORY.fullmatch(e["repository"]):
         return f"external repository {e['repository']!r} is not <owner>/<name>"
     for key in ("commit", "last-revision"):
@@ -838,24 +968,31 @@ def external_problem(unit):
     if not isinstance(path, str) or not path or path.startswith("/") or "\\" in path \
             or any(part in ("", ".", "..") for part in path.split("/")):
         return f"external path {path!r} is not a relative path with no empty, . or .. component"
+    # A unit of any other destination is archived only in this repository, at the revision
+    # where its check last passed (ARCHIVED).
+    if unit["destinations"] != ["retain"] and (
+            e["commit"] != e["last-revision"] or path != f"experiments/{unit.get('experiment')}"):
+        return ("a unit with a destination other than retain is archived in this repository: "
+                "its commit is its last-revision and its path is experiments/<experiment>")
     return None
 
 
 def load_units(repo):
-    keys = {"unit", "experiment", "modules", "theorems", "manifests", "destinations", "scope",
-            "external"}
+    keys = {"unit", "experiment", "owner", "modules", "theorems", "manifests", "destinations",
+            "scope", "external"}
     units = []
     for rel, u in read_unit_files(repo.root):
-        if not set(u) <= keys or not {"unit", "experiment", "destinations", "scope"} <= set(u):
+        if not set(u) <= keys or not {"unit", "destinations", "scope"} <= set(u):
             raise Failure(f"{rel}: unit {u.get('unit')!r} has keys {sorted(u)}")
         if ("modules" in u) != ("theorems" in u):
             raise Failure(f"{rel}: unit {u['unit']}: modules and theorems go together")
-        problem = external_problem(u) if "external" in u else None
+        problem = (external_problem(u) if "external" in u else None) or owner_problem(repo.root, u)
         if problem:
             raise Failure(f"{rel}: unit {u['unit']}: {problem}")
-        expected = f"{u['experiment']}/package" if "modules" not in u else None
+        group = u["unit"].split("/")[0]
+        expected = f"{group}/package" if "modules" not in u else None
         if expected and u["unit"] != expected:
-            raise Failure(f"{rel}: the package unit of {u['experiment']} is named {expected}")
+            raise Failure(f"{rel}: the package unit of {group} is named {expected}")
         units.append(u)
     names = [u["unit"] for u in units]
     if len(set(names)) != len(names):
@@ -874,7 +1011,7 @@ def check_theorems(repo, unit):
     """Each theorem of a module unit is declared in one of its modules (by its last name
     component, the only part a declaration inside a namespace shows), each read in the package
     that holds it (Repo.unit_module_holder)."""
-    pkg = repo.packages.get(f"experiments/{unit['experiment']}")
+    pkg = repo.packages.get(package_of(unit))
     declared = set()
     for m in unit["modules"]:
         holder, why = repo.unit_module_holder(pkg, m) if pkg else (None, "has no file")
@@ -940,10 +1077,11 @@ class Evidence:
 
     def __init__(self, repo, evidence_dir, unit):
         self.repo, self.unit = repo, unit
-        exp = unit["experiment"]
-        self.where = Path(evidence_dir) / f"placement-evidence-{exp}"
+        exp = self.home = home_of(unit)
+        artifact, key, name = evidence_artifact(unit)
+        self.where = Path(evidence_dir) / artifact
         self.items = []
-        self.has_check = (repo.root / "experiments" / exp / "check.sh").exists()
+        self.has_check = (repo.root / exp / "check.sh").exists()
         self.envelope = read_json(self.where / "envelope.json")
         self.ran = False
         self.commit = repo.revision
@@ -953,9 +1091,9 @@ class Evidence:
                              "its check is unknown")
         else:
             self.commit = str(self.envelope.get("sha", ""))
-            if self.envelope.get("experiment") != exp:
-                repo.problem(f"{self.where.name}/envelope.json names the experiment "
-                             f"{self.envelope.get('experiment')!r}")
+            if self.envelope.get(key) != name:
+                repo.problem(f"{self.where.name}/envelope.json names the {key} "
+                             f"{self.envelope.get(key)!r}")
                 self.commit = ""
             if self.commit != repo.revision:
                 repo.problem(f"{exp}: the CI evidence is from {self.commit[:12] or 'no commit'}, "
@@ -980,7 +1118,7 @@ class Evidence:
         if self.envelope is None:
             return
         outcome = self.envelope.get("outcome")
-        source = f"CI: experiments/{self.unit['experiment']}/check.sh {outcome} at {self.commit[:12]}"
+        source = f"CI: {self.home}/check.sh {outcome} at {self.commit[:12]}"
         if outcome == "success":
             self.add("common.reproducible", "empirical", "supports", "tested", source)
         elif outcome == "failure":
@@ -994,11 +1132,16 @@ class Evidence:
         """proven when every listed theorem depends only on ALLOWED_AXIOMS, unknown when one
         depends on another axiom (sorryAx or Lean.ofReduceBool, for two); None when it cannot
         be read or lists no theorem."""
-        exp = self.unit["experiment"]
-        axioms_lean = self.repo.root / "experiments" / exp / "Axioms.lean"
+        exp = self.home
+        axioms_lean = self.repo.root / exp / "Axioms.lean"
         if not axioms_lean.exists():
             return None, "no Axioms.lean"
         printed = re.findall(r"(?m)^#print axioms (\S+)", axioms_lean.read_text())
+        if exp == LIBRARY_SUITE:
+            # The library suite prints its reports from the environment, not by #print axioms
+            # lines, and check.sh compares them with the committed axioms.txt: its reports are
+            # read by the names they print.
+            printed = None
         try:
             text = (self.where / "axioms.txt").read_text()
         except OSError:
@@ -1006,6 +1149,12 @@ class Evidence:
                 self.repo.problem(f"{exp}: no axioms.txt in {self.where.name}")
             return None, "no axioms.txt"
         reports = AXIOM_REPORT.findall(text)
+        if printed is None:
+            names = [r[0] for r in reports]
+            if not names or len(set(names)) != len(names):
+                self.repo.problem(f"{exp}: axioms.txt reports no theorem, or one twice")
+                return None, "axiom reports are not one per theorem"
+            printed = names
         if len(reports) != len(printed):
             self.repo.problem(f"{exp}: axioms.txt has {len(reports)} reports for "
                               f"{len(printed)} #print axioms lines")
@@ -1033,7 +1182,7 @@ class Evidence:
     def manifests(self):
         """The claims of the unit's manifests: under out/ from the CI artifact, elsewhere from
         the repository at the revision."""
-        exp = self.unit["experiment"]
+        exp = self.home
         paths = self.unit.get("manifests", ["out/manifest.json"] if "modules" not in self.unit
                               else [])
         claims, missing = [], []
@@ -1041,7 +1190,7 @@ class Evidence:
             if p.startswith("out/"):
                 data = read_json(self.where / p)
             else:
-                data = read_json(self.repo.root / "experiments" / exp / p)
+                data = read_json(self.repo.root / exp / p)
             if not isinstance(data, dict) or not isinstance(data.get("claims"), list):
                 missing.append(p)
                 continue
@@ -1050,7 +1199,7 @@ class Evidence:
         return claims, missing
 
     def assurance_and_model(self, required):
-        exp = self.unit["experiment"]
+        exp = self.home
         axioms, axioms_note = self.axioms_status()
         claims, missing = self.manifests()
         for p in missing:
@@ -1194,7 +1343,9 @@ class Collector:
         ev.assurance_and_model(required)
         criterion = CLOSURE_CRITERIA.get(destination)
         closure = None
-        if criterion in required:
+        # An external unit has no package in this repository to walk (EXTERNAL): its closure
+        # criterion gets no evidence, so it stays unknown, never met.
+        if criterion in required and "external" not in unit:
             _, closure = self.closure(unit, destination)
             ev.closure(criterion, closure, destination)
         request = {
@@ -1237,12 +1388,14 @@ class Collector:
 
 def markdown(report):
     rev = report["revision"]
+    versions = sorted({str(a["assessment"].get("policy", {}).get("version", "?"))
+                       for a in report["assessments"]}) or ["?"]
     lines = [f"# Placement baseline at `{rev[:7]}`", "",
              f"Generated by `scripts/placement-collect.py report` from commit `{rev}` and the "
              "artifacts of the experiments workflow at that commit. Every verdict is that of "
-             "`lake exe assess` (governance/) under policy version 2. A gap is the expected "
-             "state of a baseline: this record says what the evidence shows, not what to do "
-             "about it.", "", "## Assessments", "",
+             f"`lake exe assess` (governance/) under policy version {', '.join(versions)}. "
+             "A gap is the expected state of a baseline: this record says what the evidence "
+             "shows, not what to do about it.", "", "## Assessments", "",
              "| Unit | Destination | Outcome | Gaps |", "|---|---|---|---|"]
     for a in report["assessments"]:
         gaps = a["assessment"].get("gaps", [])

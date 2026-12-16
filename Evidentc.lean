@@ -58,8 +58,8 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Sha256`: SHA-256 (FIPS 180-4), checked against standard test vectors;
 * `Evidentc.Json`: the small JSON writer used for manifests;
 * `Evidentc.Claim`: claims with a status, evidence and scope, their manifest rendering,
-  and the requirement checker, over the assurance model of evident-std
-  (`EvidentStd.Assurance`);
+  and the requirement checker, over the assurance model of evident
+  (`Evident.Verification.Assurance`);
 * `Evidentc.Report`: manifest claims with a target, a layer and further independent
   supports, read from a manifest (with `Lean.Json`), and the assurance report that counts
   their supports by status for each kernel, target and layer;
@@ -71,7 +71,9 @@ final public name is chosen). It holds what generators share regardless of their
   of IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with
   exactness predicates and the theorems that an exact operation gives the same bits under
   every rounding function that keeps representable values (`Binary32.KeepsRepresentable`,
-  `Binary32.mulWith_eq_of_exact` and its siblings); and the text
+  `Binary32.mulWith_eq_of_exact` and its siblings), all defined in evident
+  (`Evident.Numerics.Binary32`) and named here by their former names; how a target's NaN
+  results compare with the model, the literals every target accepts, and the text
   of decimal literals;
 * `Evidentc.Target.Loop`: the iteration of a step a constant number of times by structural
   recursion on the count (`forRange`) and the block scope of a loop body (`dropScope`), which
@@ -105,7 +107,7 @@ final public name is chosen). It holds what generators share regardless of their
   the IR print: a lower snake case ASCII identifier that is not a keyword or reserved word of
   Rust or WGSL, nor a predeclared WGSL identifier, with the sources and the reasons;
 * `Evidentc.ContractTarget`: how each predicate of the contract language
-  (`EvidentStd.StatePred`) is represented in Rust and in WGSL;
+  (`Evident.Verification.StatePred`) is represented in Rust and in WGSL;
 * `Evidentc.Ir` (namespace `Evidentc.Ir`): an IR over several `u32` variables (`^`, `&`,
   `|`, complement, `<<` and `>>` by constants and by an amount proven below `32`, wrapping `+`
   and `*`, rotations, `/` and `%` by a divisor proven non-zero, and `select` on an unsigned comparison `==` or `<`), with the constant-bound loop
@@ -262,6 +264,6 @@ final public name is chosen). It holds what generators share regardless of their
 
 Other lowerings from a model to a target AST stay with the generator that defines the model.
 
-It depends on Lean core and on evident-std (`EvidentStd`, in `std/`), which depends on
+It depends on Lean core and on evident (`Evident`, in `std/`), which depends on
 Lean core only.
 -/

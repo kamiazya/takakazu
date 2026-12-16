@@ -247,7 +247,7 @@ for n in 3 4 5 13 64; do
   if [ "$n" != 64 ]; then
     lake exe generate --n "$n" --count 20 compare
   else
-    # The 64 x 64 grid: the inputs of experiments/gpu-conformance/run-storage.sh.
+    # The 64 x 64 grid: the inputs of tests/gpu-conformance/run-storage.sh.
     lake exe generate --n 64 --count 2 compare
     lake exe generate --n 64 rust > "$sub/wave_loop.rs"
     lake exe generate --n 64 --count 4 vectors > "$sub/vectors.txt"
@@ -268,7 +268,7 @@ python3 "$tc" teeth "$rec" tested-claims.txt "$dir/manifest.json" uniform_as_ele
   "on $aelem of the" "on $((aelem + 1)) of the"
 # The GPU run of the entry points with a uniform binding (PREREGISTRATION-uniform-gpu.md), from the
 # committed record: a mismatched value or a changed count of a control must fail.
-grec=../gpu-conformance/records/storage.json
+grec=../../tests/gpu-conformance/records/storage.json
 gkey() { python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$grec" "$1"; }
 gc=$(gkey "uniform.gather.compared")
 gm=$(gkey "uniform.gather.mismatched")

@@ -31,7 +31,7 @@ On a finite domain the kernel decides vacuity itself: `ContractVacuity/Finite.le
 The default and the strict policy on these specifications: `ContractVacuity/Profiles.lean`.
 -/
 
-open EvidentStd.Assurance
+open Evident.Verification.Assurance
 
 namespace ContractVacuity.Controls
 

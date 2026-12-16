@@ -1,6 +1,6 @@
 import RealizationRelations.Words
 import OverflowPolicy.Kernel
-import EvidentStd.Assurance
+import Evident.Verification.Assurance
 
 /-!
 # The chain of evidence from a domain to target execution
@@ -24,7 +24,7 @@ about Lean objects and has no theorem; this package prints no target text and ru
 here it is an assumption. `experiments/overflow-policy` emits the text of this function and
 tests it.
 
-The statuses combine by the assurance model of evident-std (`EvidentStd.Assurance`): a
+The statuses combine by the assurance model of evident-std (`Evident.Verification.Assurance`): a
 conclusion derived from premises has the greatest lower bound of their statuses. The record
 `links` holds the four links with their statuses, and the end-to-end claim derived from them
 is `assumed`, carrying the assumption by name (`endToEnd_status`); with link 4 tested instead,
@@ -35,7 +35,7 @@ proven.
 
 namespace RealizationRelations
 
-open OverflowPolicy EvidentStd.Assurance
+open OverflowPolicy Evident.Verification.Assurance
 
 /-- Link 2: the program returns the sum of words. -/
 theorem program_add (a b : BitVec 32) : u32WrappingAdd.eval [a, b] = some (a + b) := by
@@ -98,7 +98,7 @@ def links : List Claim :=
 /-- The end-to-end claim, derived from the links. -/
 def endToEndOf (ps : List Claim) : Claim :=
   derive "target_execution_realizes_domain"
-    "derived from the four links by EvidentStd.Assurance.derive: the greatest lower bound of their statuses"
+    "derived from the four links by Evident.Verification.Assurance.derive: the greatest lower bound of their statuses"
     "target execution of u32_wrapping_add realizes + of integers modulo 2^32"
     ps
 
@@ -119,7 +119,7 @@ theorem endToEnd_tested (evidence : String) :
 
 /-- **A conclusion is `proven` only if every premise is**: with premises, the derived status
 is `proven` exactly when each premise is `proven`
-(`EvidentStd.Assurance.combineStatus_le`, `EvidentStd.Assurance.le_combineStatus`). -/
+(`Evident.Verification.Assurance.combineStatus_le`, `Evident.Verification.Assurance.le_combineStatus`). -/
 theorem chain_proven_iff {ps : List Claim} (hne : ps ≠ []) :
     combineStatus ps = .proven ↔ ∀ p ∈ ps, p.status = .proven := by
   constructor
