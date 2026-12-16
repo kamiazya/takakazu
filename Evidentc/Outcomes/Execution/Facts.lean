@@ -1,4 +1,4 @@
-import FailureExecution.Props
+import Evidentc.Outcomes.Execution.Props
 
 /-!
 # Facts and the analysis of expressions
@@ -25,7 +25,7 @@ all four are evaluated; for the lazy `ite`, each value is checked under what its
 `eval_sound` proves that an accepted expression has a value in the strict semantics.
 -/
 
-namespace FailureExecution
+namespace Evidentc.Outcomes.Execution
 
 open Evidentc Evidentc.Outcomes
 
@@ -591,4 +591,4 @@ theorem inv_store {F : List Fact} {st : State} (hi : Inv F st) {a : String} {A A
   | ltLen x b => simpa only [Fact.Holds, hl] using h
   | arr b n => simpa only [Fact.Holds, hl] using h
 
-end FailureExecution
+end Evidentc.Outcomes.Execution
